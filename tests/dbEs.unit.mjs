@@ -93,3 +93,108 @@ describe('getIndices', () => {
     assert.equal(await first.getIndices(utc(2026, 0, 8, 6), utc(2026, 0, 8, 18), 'last', 'weekly'), 'arkime_sessions3-26w01', 'Jan 8 is week 1');
   });
 });
+
+// A shard only caches a search with no hits, so hits and aggregations asked for together go as two searches
+describe('a search for hits and aggregations', () => {
+  const newImpl = (opts = {}) => {
+    const calls = [];
+    const db = new DbESImpl({
+      Db: {
+        merge: (to, from) => Object.assign(to, from),
+        search: async (index, query, options) => {
+          calls.push({ index, query: structuredClone(query), options: { ...options } });
+          // like Db.search, which takes the cancelId out of the options it is given
+          if (options) { delete options.cancelId; }
+          const isAggs = query.size === 0;
+          if (opts.fail === (isAggs ? 'aggs' : 'hits')) { throw new Error(`${opts.fail} failed`); }
+          return isAggs
+            ? { took: 40, timed_out: false, _shards: { total: 3, failed: opts.aggsFailed ?? 0 }, hits: { total: 7, hits: [] }, aggregations: { dbHisto: { buckets: [{ key: 1, doc_count: 7 }] } } }
+            : { took: 5, timed_out: false, _shards: { total: 3, failed: 0 }, hits: { total: 7, hits: [{ _id: 'a' }, { _id: 'b' }] } };
+        }
+      },
+      internals: { multiES: opts.multiES, regressionTests: false, debug: 0 },
+      fixIndex: (index) => index
+    });
+    return { db, calls };
+  };
+  const aggregations = { dbHisto: { histogram: { field: 'lastPacket', interval: 60000 } }, mapG1: { terms: { field: 'source.geo.country_iso_code' } } };
+  const sessionsQuery = () => ({
+    from: 100,
+    size: 50,
+    timeout: '300s',
+    query: { bool: { filter: [{ term: { protocol: 'tls' } }] } },
+    sort: [{ firstPacket: { order: 'desc' } }],
+    _source: false,
+    fields: ['source.ip'],
+    aggregations: structuredClone(aggregations)
+  });
+
+  test('is a hits search without the aggregations and an aggregations search without hits', async () => {
+    const { db, calls } = newImpl();
+    const query = sessionsQuery();
+    await db.searchScroll('sessions3-*', query, { cancelId: 'bob::1', preference: 'primaries' });
+
+    assert.equal(calls.length, 2);
+    const hits = calls.find(c => c.query.size !== 0).query;
+    const aggs = calls.find(c => c.query.size === 0).query;
+    assert.deepEqual(hits, { from: 100, size: 50, timeout: '300s', query: query.query, sort: query.sort, _source: false, fields: ['source.ip'] });
+    assert.deepEqual(aggs, { size: 0, timeout: '300s', query: query.query, aggregations });
+    assert.deepEqual(query, sessionsQuery(), "the caller's query is not changed");
+  });
+
+  test('gives both searches the cancelId and options', async () => {
+    const { db, calls } = newImpl();
+    await db.searchScroll('sessions3-*', sessionsQuery(), { cancelId: 'bob::1', preference: 'primaries', cluster: 'c1' });
+    for (const call of calls) {
+      assert.deepEqual(call.options, { cancelId: 'bob::1', preference: 'primaries', cluster: 'c1' });
+      assert.equal(call.index, 'sessions3-*');
+    }
+  });
+
+  test('returns the hits with the aggregations, the longer time and the shard failures of either', async () => {
+    const { db } = newImpl({ aggsFailed: 2 });
+    const result = await db.searchScroll('sessions3-*', sessionsQuery(), {});
+    assert.deepEqual(result.hits, { total: 7, hits: [{ _id: 'a' }, { _id: 'b' }] });
+    assert.deepEqual(result.aggregations, { dbHisto: { buckets: [{ key: 1, doc_count: 7 }] } });
+    assert.equal(result.took, 40);
+    assert.equal(result.timed_out, false);
+    assert.deepEqual(result._shards, { total: 3, failed: 2 });
+  });
+
+  test('aggs works like aggregations, and a multi viewer splits too', async () => {
+    const { db, calls } = newImpl({ multiES: true });
+    const query = sessionsQuery();
+    query.aggs = query.aggregations;
+    delete query.aggregations;
+    const result = await db.searchScroll('sessions3-*', query, {});
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls.find(c => c.query.size === 0).query.aggs, aggregations);
+    assert.equal(calls.find(c => c.query.size !== 0).query.aggs, undefined);
+    assert.ok(result.aggregations);
+  });
+
+  test('stays one search with no hits, no aggregations or a scroll', async () => {
+    const one = async (change, options = {}) => {
+      const { db, calls } = newImpl();
+      const query = sessionsQuery();
+      change(query);
+      await db.searchScroll('sessions3-*', query, options);
+      return calls.length;
+    };
+    assert.equal(await one(q => { q.size = 0; delete q.from; }), 1, 'no hits');
+    assert.equal(await one(q => { delete q.aggregations; }), 1, 'no aggregations');
+    assert.equal(await one(q => { q.aggregations = {}; }), 1, 'empty aggregations');
+    assert.equal(await one(() => {}, { scroll: '1m' }), 1, 'scroll');
+  });
+
+  test('fails when either search fails, and answers a callback', async () => {
+    await assert.rejects(newImpl({ fail: 'aggs' }).db.searchScroll('sessions3-*', sessionsQuery(), {}), /aggs failed/);
+    await assert.rejects(newImpl({ fail: 'hits' }).db.searchScroll('sessions3-*', sessionsQuery(), {}), /hits failed/);
+
+    const result = await new Promise((resolve, reject) => newImpl().db.searchScroll('sessions3-*', sessionsQuery(), {}, (err, r) => err ? reject(err) : resolve(r)));
+    assert.equal(result.hits.hits.length, 2);
+    assert.ok(result.aggregations);
+    const err = await new Promise((resolve) => newImpl({ fail: 'aggs' }).db.searchScroll('sessions3-*', sessionsQuery(), {}, (e) => resolve(e)));
+    assert.match(err.message, /aggs failed/);
+  });
+});

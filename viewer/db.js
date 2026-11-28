@@ -787,9 +787,9 @@ Db.cancelByOpaqueId = async (cancelId, cluster) => {
       result.headers['X-Opaque-Id'] &&
       result.headers['X-Opaque-Id'] === cancelId) {
       found = true;
-      // don't need to wait for task to cancel, just break out and return
+      // don't need to wait for the task to cancel. Keep looking, a search for hits and
+      // aggregations is two tasks with the one id
       internals.client7.tasks.cancel({ taskId: resultKey, cluster });
-      break;
     }
   }
 
