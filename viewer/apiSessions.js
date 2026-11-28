@@ -2059,6 +2059,8 @@ class SessionAPIs {
    *
    * @name /sessions
    * @param {SessionsQuery} See_List - This API supports a common set of parameters documented in the SessionsQuery section
+   * @param {boolean} metricOnly=false - The graph carries only sessions and the metric's series, not the user's timeline data filters (each a sum per time bucket). The Sessions page sets it, the timeline draws one series at a time.
+   * @param {string} metric - Optional numeric (integer) field exp whose sum per time bucket the graph also carries, the <dbField>Histo series. 'sessions' and non-numeric fields are ignored.
    * @returns {object} map - The data to populate the sessions map
    * @returns {object} graph - The data to populate the sessions timeline graph
    * @returns {array} data - The list of sessions with the requested fields
@@ -2071,6 +2073,10 @@ class SessionAPIs {
   static async getSessions (req, res) {
     let map = {}; // eslint-disable-line no-useless-assignment
     let graph = {};
+
+    // The graph's extra series is the metric's, a numeric field resolved to its dbField so
+    // buildQuery sums it and graphMerge emits it (see timelineFilters)
+    req.query.metricField = ViewerUtils.metricDbField(req.query.metric);
 
     let options = {};
     if (req.query.cancelId) {

@@ -45,7 +45,10 @@ export default {
       cancelId: true,
       expression: true,
       cluster: true,
-      map: true
+      map: true,
+      // only the series the timeline's graph type draws, see graphTypeParams
+      metricOnly: true,
+      metric: true
     };
 
     if (includePagination) {
