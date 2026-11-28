@@ -1,4 +1,4 @@
-use Test::More tests => 285;
+use Test::More tests => 295;
 use Cwd;
 use IO::Socket::INET;
 use URI::Escape;
@@ -834,4 +834,30 @@ SKIP: {
     my $mmPackets = ($mmSrc->{source}->{packets} // 0) + ($mmSrc->{destination}->{packets} // 0);
     is ($mmMulti->{sessionsTotal}, $mmSingle->{sessionsTotal} + 1, "multi viewer counts the second cluster's session");
     is ($mmMulti->{"network.packetsTotal"}, $mmSingle->{"network.packetsTotal"} + $mmPackets, "multi viewer sums packets across clusters");
+}
+
+# The graph only carries what the timeline draws: with metricOnly just sessions, and with a
+# metric that field's series too, each the same as in the full graph
+{
+    my $gtUrl = "/api/sessions?date=-1&facets=1&length=2&expression=" . uri_escape("file=$pwd/bigendian.pcap|file=$pwd/socks-http-example.pcap|file=$pwd/bt-tcp.pcap");
+    my $gtFull = viewerGet($gtUrl);
+    my $histos = sub { [sort grep { /Histo$/ } keys %{$_[0]->{graph}}] };
+    eq_or_diff ($histos->($gtFull), [sort qw(sessionsHisto source.packetsHisto destination.packetsHisto source.bytesHisto destination.bytesHisto client.bytesHisto server.bytesHisto)], "graph type: every timeline series without metricOnly");
+
+    my $gtSessions = viewerGet("$gtUrl&metricOnly=true");
+    eq_or_diff ($histos->($gtSessions), ['sessionsHisto'], "graph type: metricOnly is only the sessions series");
+    eq_or_diff ($gtSessions->{graph}->{sessionsHisto}, $gtFull->{graph}->{sessionsHisto}, "graph type: the same sessions series", { context => 3 });
+    eq_or_diff ($gtSessions->{data}, $gtFull->{data}, "graph type: the same sessions", { context => 3 });
+    is ($gtSessions->{recordsFiltered}, $gtFull->{recordsFiltered}, "graph type: the same count");
+
+    my $gtBytes = viewerGet("$gtUrl&metricOnly=true&metric=bytes");
+    eq_or_diff ($histos->($gtBytes), ['destination.bytesHisto', 'sessionsHisto', 'source.bytesHisto'], "graph type: a metric adds only its series");
+    eq_or_diff ([map { $gtBytes->{graph}->{$_} } qw(sessionsHisto source.bytesHisto destination.bytesHisto network.bytesTotal)], [map { $gtFull->{graph}->{$_} } qw(sessionsHisto source.bytesHisto destination.bytesHisto network.bytesTotal)], "graph type: the same metric series and total", { context => 3 });
+
+    my $gtData = viewerGet("$gtUrl&metricOnly=true&metric=databytes");
+    eq_or_diff ($histos->($gtData), ['client.bytesHisto', 'server.bytesHisto', 'sessionsHisto'], "graph type: data bytes is the client and server series");
+
+    # a metric that isn't a numeric field, or a raw db field name in metricField, sums nothing
+    eq_or_diff ($histos->(viewerGet("$gtUrl&metricOnly=true&metric=ip.src")), ['sessionsHisto'], "graph type: a non numeric metric is ignored");
+    eq_or_diff ($histos->(viewerGet("$gtUrl&metricOnly=true&metricField=source.ip")), ['sessionsHisto'], "graph type: metricField can't be set by the request");
 }

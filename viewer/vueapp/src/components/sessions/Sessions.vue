@@ -823,6 +823,7 @@ import ArkimeSessionDetail from './SessionDetail.vue';
 import ArkimeCollapsible from '../utils/CollapsibleWrapper.vue';
 import PageLayout from '../utils/PageLayout.vue';
 import ArkimeVisualizations from '../visualizations/Visualizations.vue';
+import { selectedGraphType, graphTypeParams, graphHasType } from '../visualizations/metrics.js';
 import ArkimeStickySessions from './StickySessions.vue';
 import FieldActions from './FieldActions.vue';
 import FieldSelectDropdown from '../utils/FieldSelectDropdown.vue';
@@ -1001,8 +1002,15 @@ export default {
         spanning: this.$route.query.spanning === 'true' ? true : undefined,
         view: this.$route.query.view || undefined,
         expression: this.$store.state.expression || undefined,
-        cluster: this.$route.query.cluster || undefined
+        cluster: this.$route.query.cluster || undefined,
+        // the graph only carries the series its type draws
+        ...graphTypeParams(this.graphType, this.timelineDataFilters)
       };
+    },
+    // the timeline's graph type, worked out the way the visualizations do so the
+    // first search, sent before they exist, already asks for the right series
+    graphType: function () {
+      return selectedGraphType(this.$route.query.graphType, this.$store.state.graphType, this.$store.state.user.settings.timelineDataFilters);
     },
     sorts: {
       get: function () {
@@ -1118,6 +1126,12 @@ export default {
     },
     '$store.state.fetchGraphData': function (value) {
       if (value) { this.fetchGraphData(); }
+    },
+    // the graph was fetched with another type's series, get this type's
+    graphType: function (newType) {
+      if (this.graphData && !graphHasType(this.graphData, newType) && this.shouldIssueQuery()) {
+        this.cancelAndLoad(true);
+      }
     }
   },
   methods: {

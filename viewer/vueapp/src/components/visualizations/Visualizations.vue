@@ -327,6 +327,7 @@ import { commaString } from '@common/vueFilters.js';
 import StatsService from '../stats/StatsService';
 import TimelineGraph from './TimelineGraph.vue';
 import WorldMap from './WorldMap.vue';
+import { selectedGraphType } from './metrics.js';
 
 let timeout;
 let basePath;
@@ -502,20 +503,9 @@ export default {
   methods: {
     commaString,
     getDefaultGraphType: function () {
-      const storedFilters = this.$store.state.user.settings.timelineDataFilters;
-      const routeFilter = this.$route.query.graphType;
-
-      // filter is included in route and is enabled in settings
-      if (routeFilter && storedFilters.includes(routeFilter.slice(0, -5))) {
-        return routeFilter;
-      }
-
-      // user has selected a filter and it hasn't been removed from settings page
-      if (this.graphType && storedFilters.includes(this.graphType.slice(0, -5))) {
-        return this.graphType;
-      }
-
-      return 'sessionsHisto';
+      // the url's filter when it is enabled in settings, else the one the user
+      // picked when it hasn't been removed from the settings page, else sessions
+      return selectedGraphType(this.$route.query.graphType, this.graphType, this.$store.state.user.settings.timelineDataFilters);
     },
     /* exposed functions --------------------------------------------------- */
     /* exposed MAP functions */
