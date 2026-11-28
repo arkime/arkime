@@ -85,6 +85,9 @@ function rankEmptyMetricsLast (aggs) {
   }
 }
 
+// The parts of a search that only matter to its hits, left out of an aggregations only search
+const HITS_ONLY_KEYS = ['from', 'sort', '_source', 'fields', 'docvalue_fields', 'stored_fields', 'script_fields', 'search_after', 'highlight'];
+
 class DbESImpl {
   #Db;
   #internals;
@@ -121,6 +124,35 @@ class DbESImpl {
   }
 
   // --------------------------------------------------------------------------
+  // A search for both hits and aggregations (a sessions list with its graph and map) is sent as
+  // a hits search and an aggregations search, at the same time. A shard only keeps a search
+  // with no hits in its request cache, so on its own the aggregations are answered from the cache
+  // when the same search is repeated (a refresh, the next page, another sort order) by every
+  // shard the time range covers whole, and the hits search no longer visits every matching
+  // session to feed the aggregations.
+  async #searchHitsAndAggs (index, query, options) {
+    const hitsQuery = { ...query };
+    delete hitsQuery.aggregations;
+    delete hitsQuery.aggs;
+    const aggsQuery = { ...query, size: 0 };
+    for (const key of HITS_ONLY_KEYS) { delete aggsQuery[key]; }
+
+    // Each search gets its own options, Db.search takes the cancelId out of the ones it is given
+    const [result, aggsResult] = await Promise.all([
+      this.searchScroll(index, hitsQuery, { ...options }),
+      this.#Db.search(index, aggsQuery, { ...options })
+    ]);
+
+    result.aggregations = aggsResult.aggregations;
+    result.took = Math.max(result.took ?? 0, aggsResult.took ?? 0);
+    result.timed_out = !!(result.timed_out || aggsResult.timed_out);
+    if ((aggsResult._shards?.failed ?? 0) > (result._shards?.failed ?? 0)) {
+      result._shards = aggsResult._shards;
+    }
+    return result;
+  }
+
+  // --------------------------------------------------------------------------
   async searchScroll (index, query, options, cb) {
     const Db = this.#Db;
     const internals = this.#internals;
@@ -132,6 +164,18 @@ class DbESImpl {
     // and the failed shards silently drop out of the aggregations), or (not
     // regressionTests AND lesseq 10000), do a normal search which does its own Promise conversion
     const wanted = (query.size ?? 0) + (parseInt(query.from ?? 0, 10) || 0);
+
+    // Hits and aggregations are two searches, see #searchHitsAndAggs
+    if (wanted > 0 && options?.scroll === undefined && Object.keys(query.aggregations ?? query.aggs ?? {}).length > 0) {
+      try {
+        const result = await this.#searchHitsAndAggs(index, query, options);
+        return cb ? cb(null, result) : result;
+      } catch (err) {
+        if (cb) { return cb(err); }
+        throw err;
+      }
+    }
+
     if (options?.scroll !== undefined || internals.multiES || wanted === 0 || (!internals.regressionTests && wanted <= 10000)) {
       if (!cb) {
         return Db.search(index, query, options);
