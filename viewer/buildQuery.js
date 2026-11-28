@@ -65,13 +65,19 @@ class BuildQuery {
         const field = parts[0];
         if (ArkimeUtil.isPP(field)) { continue; }
 
-        const sort = { order: parts[1], unmapped_type: 'string' };
+        // An index without the field sorts it as this type. It has to be a real type,
+        // 'string' isn't one and fails the search on every index missing the field
+        const sort = { order: parts[1], unmapped_type: 'keyword' };
         const fieldInfo = Config.getDBFieldsMap()[field];
         if (fieldInfo) {
           if (fieldInfo.type === 'ip') {
             sort.unmapped_type = 'ip';
           } else if (fieldInfo.type === 'integer') {
             sort.unmapped_type = 'long';
+          } else if (fieldInfo.type === 'seconds' || fieldInfo.type === 'date') {
+            sort.unmapped_type = 'date';
+          } else if (fieldInfo.type === 'float') {
+            sort.unmapped_type = 'float';
           }
         }
         // Every session has firstPacket and lastPacket so missing changes nothing for them,
@@ -235,11 +241,20 @@ class BuildQuery {
         const files = await Db.fileNameToFiles(fileName);
         if (files === null || files.length === 0) {
           err = "File '" + fileName + "' not found";
+        } else if (files.total > files.length) {
+          err = `File '${fileName}' matches ${files.total} files, only ${files.length} can be searched`;
         } else if (files.length > 1) {
-          obj.bool = { should: [] };
+          // A node's files are one terms, a clause per file runs into the db's clause limit
+          const nodes = new Map();
           for (const file of files) {
-            obj.bool.should.push({ bool: { filter: [{ term: { node: file.node } }, { term: { fileId: file.num } }] } });
+            if (!nodes.has(file.node)) { nodes.set(file.node, []); }
+            nodes.get(file.node).push(file.num);
           }
+          const ors = [];
+          for (const [node, nums] of nodes) {
+            ors.push({ bool: { filter: [{ term: { node } }, nums.length === 1 ? { term: { fileId: nums[0] } } : { terms: { fileId: nums } }] } });
+          }
+          obj.bool = ors.length === 1 ? ors[0].bool : { should: ors };
         } else {
           obj.bool = { filter: [{ term: { node: files[0].node } }, { term: { fileId: files[0].num } }] };
         }

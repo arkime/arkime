@@ -1759,9 +1759,11 @@ Db.fileIdToFile = async (node, num) => {
   return file;
 };
 
+// The files a file expression names. A wildcard or regex is every file matching it, the
+// returned array's total is how many matched when that is more than could be returned
 Db.fileNameToFiles = async (fileName) => {
   let where;
-  let size = 10;
+  let size = 10000;
   if (fileName[0] === '/' && fileName[fileName.length - 1] === '/') {
     where = { name: { $regex: fileName.substring(1, fileName.length - 1) } };
   } else if (fileName.indexOf('*') !== -1) {
@@ -1774,12 +1776,12 @@ Db.fileNameToFiles = async (fileName) => {
       return [internals.fileName2File.get(fileName)];
     }
     where = { name: fileName };
-    size = 100;
   }
 
   try {
-    const { data } = await internals.clusterImpl.files.find({ where, sort: { num: 'desc' }, size });
+    const { data, total } = await internals.clusterImpl.files.find({ where, sort: { num: 'desc' }, size });
     const files = [];
+    files.total = total;
     for (const hit of data) {
       const file = hit.doc;
       const key = file.node + '!' + file.num;
@@ -1972,9 +1974,11 @@ Db.clusterCollection = (collName) => {
   return internals.regressionTests ? internals.clusterImpl.testCollection(collName) : undefined;
 };
 
-// [{ id, doc }] every field definition
+// [{ id, doc }] every field definition, sorted by id so field groups (like ip) expand
+// in the same order whatever order the backend returns unsorted hits in
 Db.loadFields = async () => {
-  return (await internals.clusterImpl.fields.find({ size: 10000 })).data;
+  return (await internals.clusterImpl.fields.find({ size: 10000 })).data
+    .sort((a, b) => a.id.localeCompare(b.id));
 };
 
 Db.getSessionIndices = function (excludeExtra) {

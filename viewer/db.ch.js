@@ -55,6 +55,8 @@ const MAX_OPTIMIZES = 2;
 
 // A longer body can't become a string
 const MAX_RESPONSE_BYTES = require('buffer').constants.MAX_STRING_LENGTH;
+// ClickHouse's default max_query_size, a larger statement is sent with its own size as the limit
+const DEFAULT_MAX_QUERY_SIZE = 262144;
 
 const ARRAY_FIELDS = new Set(['protocol', 'tags', 'fileId', 'packetPos', 'packetLen', 'huntId', 'huntName']);
 const DATE_FIELDS = new Set(['timestamp', '@timestamp', 'firstPacket', 'lastPacket', 'cert.notBefore', 'cert.notAfter']);
@@ -586,6 +588,11 @@ class DbCHImpl {
     reqUrl.searchParams.set('query_id', `${QUERY_ID_PREFIX}${tag ? encodeURIComponent(tag) : ''}::${cryptoLib.randomUUID()}`);
 
     const body = opts.raw || opts.text ? sql : (opts.format === 'TabSeparated' ? sql : `${sql}\nFORMAT JSON`);
+    // ClickHouse only parses max_query_size bytes of a statement, a long value list (ip == [1000 ips])
+    // is more than its default. An insert's rows (raw) aren't parsed as part of the statement
+    if (!opts.raw && Buffer.byteLength(body) > DEFAULT_MAX_QUERY_SIZE) {
+      reqUrl.searchParams.set('max_query_size', String(Buffer.byteLength(body) + 1024));
+    }
 
     return new Promise((resolve, reject) => {
       const req = this.httpModule.request(reqUrl, {
