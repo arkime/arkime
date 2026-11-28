@@ -201,7 +201,7 @@ function newRecordingCH (reply = () => ({ data: [] })) {
       req.destroy = (err) => req.emit('error', err);
       req.end = (body) => {
         const sql = body.replace(/\nFORMAT JSON$/, '');
-        ch.requests.push({ queryId: url.searchParams.get('query_id'), sql, timeout: opts.timeout });
+        ch.requests.push({ queryId: url.searchParams.get('query_id'), sql, timeout: opts.timeout, maxQuerySize: url.searchParams.get('max_query_size') });
         const res = new EventEmitter();
         res.statusCode = 200;
         cb(res);
@@ -263,6 +263,31 @@ describe('ClickHouse query ids', () => {
     assert.deepEqual(queries.map(q => [q.user, q.dbUser, q.cancelled]), [['bob', 'arkime', false], ['', 'arkime', true], ['', 'default', false]]);
     assert.equal(queries[0].elapsed, 2.5);
     assert.match(ch.requests[0].sql, /FROM system\.processes WHERE query_id != queryID\(\)/);
+    ch.close();
+  });
+});
+
+// ClickHouse parses 256 KiB of a statement unless max_query_size says more, ip == [1000 ips] on every ip field is more
+describe('ClickHouse statements larger than max_query_size', () => {
+  const ips = Array.from({ length: 30000 }, (_, i) => `'10.${Math.floor(i / 62500)}.${Math.floor(i / 250) % 250}.${i % 250}'`).join(', ');
+  const big = `SELECT count() AS count FROM (SELECT '10.0.1.7' AS ip) WHERE ip IN (${ips})`;
+
+  test('a large statement is sent with its size as the limit, a small one or an insert is not', async () => {
+    const ch = newRecordingCH();
+    assert.ok(big.length > 262144);
+    await ch.query('SELECT 1');
+    await ch.query(big);
+    await ch.query(`INSERT INTO t FORMAT JSONEachRow\n${'{"a":1}\n'.repeat(40000)}`, { raw: true, text: true });
+    assert.equal(ch.requests[0].maxQuerySize, null);
+    assert.ok(Number(ch.requests[1].maxQuerySize) > Buffer.byteLength(big), `max_query_size ${ch.requests[1].maxQuerySize} covers ${Buffer.byteLength(big)} bytes`);
+    assert.equal(ch.requests[2].maxQuerySize, null);
+    ch.close();
+  });
+
+  test('a large statement runs on a real ClickHouse', { skip: !process.env.ARKIME_TEST_CH_URL }, async () => {
+    const url = new URL(process.env.ARKIME_TEST_CH_URL);
+    const ch = new DbCHImpl({ sessionsDbUrl: `clickhouse://${url.host}/default`, prefix: 'tests_' });
+    assert.deepEqual((await ch.queryInternal(big)).data, [{ count: 1 }]);
     ch.close();
   });
 });
