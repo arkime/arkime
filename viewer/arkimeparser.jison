@@ -230,6 +230,7 @@ function parseIpPort (yy, field, ipPortStr) {
 
   // We really have a list of them
   if (isArrayFull(ipPortStr)) {
+    if (ListToArray(ipPortStr).some(item => item === '')) { throw ipPortStr + ' not a valid ip'; }
     const listAND = ListToArrayMap(ipPortStr, str => parseIpPort(yy, field, str));
 
     // Optimize 1 item in array
@@ -241,13 +242,18 @@ function parseIpPort (yy, field, ipPortStr) {
       return { bool: { filter: listAND } };
     }
 
-    // Optimize OR by combining term into terms when we can
+    // Optimize OR by combining term into terms when we can. An item on every ip
+    // field (ip == [a,b]) is itself the ors of those fields, combined per field too
     const listOR = [];
-    let terms = {};
-    for (const l of listAND) {
+    const terms = {};
+    const combine = (l) => {
+      if (l.bool?.should && Object.keys(l).length === 1 && Object.keys(l.bool).length === 1) {
+        l.bool.should.forEach(combine);
+        return;
+      }
       if (l.term === undefined) {
         listOR.push(l);
-        continue;
+        return;
       }
       const key = Object.keys(l.term)[0];
       if (terms[key] === undefined) {
@@ -255,7 +261,8 @@ function parseIpPort (yy, field, ipPortStr) {
         listOR.push({ terms: { [ key ]: terms[key] } });
       }
       terms[key].push(l.term[key]);
-    }
+    };
+    listAND.forEach(combine);
 
     return { bool: { should: listOR } };
   }
@@ -277,43 +284,61 @@ function parseIpPort (yy, field, ipPortStr) {
   let port = -1;
   const colons = ipPortStr.split(':');
 
-  if (ipPortStr.includes('::')) { // Double colon is ip6 with 0 filled
-    // Everything after . is port
-    const dots = ipPortStr.split('.');
-    if (dots.length > 1 && dots[1] !== '') {
-      port = dots[1];
-    }
-    // Everything before . is ip and slash
-    ip = dots[0];
-  } else if (colons.length > 2) { // More than 1 colon is ip6
-    // Everything after . is port
-    const dots = ipPortStr.split('.');
-    if (dots.length > 1 && dots[1] !== '') {
-      port = dots[1];
-    }
-
-    const slash = dots[0].split('/');
-    const colons2 = slash[0].split(':');
-
-    // If the last one is empty just pretend : isn't there, for auto complete
-    if (colons2[colons2.length - 1] === '') {
-      colons2.length--;
-    }
-
-    if (slash[1] === undefined) {
-      slash[1] = `${16*colons2.length}`;
-    }
-
-    if (colons2.length < 8) {
-      ip = colons2.join(':') + '::';
+  if (ipPortStr.includes('::') || colons.length > 2) { // Double colon or more than 1 colon is ip6
+    // Everything after . is port, except an ip6 can end in an ip4 (::ffff:1.2.3.4) whose dots aren't
+    let ip6;
+    let port6;
+    const ip4end = ipPortStr.match(/^(.*:\d+\.\d+\.\d+\.\d+)(\/\d+)?(?:\.(.*))?$/);
+    if (ip4end) {
+      ip6 = ip4end[1] + (ip4end[2] ?? '');
+      port6 = ip4end[3];
     } else {
-      ip = colons2.join(':');
+      const dots = ipPortStr.split('.');
+      if (dots.length > 2) { throw ipPortStr + ' not a valid ip'; }
+      ip6 = dots[0];
+      port6 = dots[1];
+    }
+    if (!ip6.includes(':')) { throw ipPortStr + ' not a valid ip'; }
+    if (port6 !== undefined && port6 !== '') {
+      port = port6;
     }
 
+    // An ip4 written as ip6 is searched as the ip4 it is
+    const mapped = ip6.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)(?:\/(\d+))?$/i);
+    if (mapped && (mapped[2] === undefined || +mapped[2] >= 96)) {
+      ip = mapped[1];
+      if (mapped[2] !== undefined && mapped[2] !== '128') {
+        ip = `${ip}/${+mapped[2] - 96}`;
+      }
+    } else if (ipPortStr.includes('::')) { // Double colon is ip6 with 0 filled
+      // Everything before the port is ip and slash
+      ip = ip6;
+    } else {
+      const slash = ip6.split('/');
+      const colons2 = slash[0].split(':');
 
-    // Add the slash back to the ip
-    if (slash[1] && slash[1] !== '128') {
-      ip = `${ip}/${slash[1]}`;
+      // If the last one is empty just pretend : isn't there, for auto complete
+      if (colons2[colons2.length - 1] === '') {
+        colons2.length--;
+      }
+
+      // An ip4 at the end is 2 of the 8 groups
+      const groups = colons2.length + (ip4end ? 1 : 0);
+
+      if (slash[1] === undefined) {
+        slash[1] = `${16*groups}`;
+      }
+
+      if (groups < 8) {
+        ip = colons2.join(':') + '::';
+      } else {
+        ip = colons2.join(':');
+      }
+
+      // Add the slash back to the ip
+      if (slash[1] && slash[1] !== '128') {
+        ip = `${ip}/${slash[1]}`;
+      }
     }
   } else {
     // everything after : is port
@@ -355,6 +380,9 @@ function parseIpPort (yy, field, ipPortStr) {
       ip = `${ip}/${slash[1]}`;
     }
   }
+
+  // Nothing to search for (1.2.3.4.5, a-b) used to be a query matching everything
+  if (ip === undefined && port === -1) { throw ipPortStr + ' not a valid ip'; }
 
   if (dbField !== 'ipall') {
     return parseSingleIp(field, dbField, ip, port);
@@ -510,12 +538,18 @@ function formatShortcutsQuery (yy, field, op, value, shortcutParent) {
       }
       break;
     case 'integer':
-      terms[info.dbField] = {
-        index: `${yy.prefix}lookups`,
-        id: shortcutObj._id,
-        path: 'number'
-      };
-      obj.bool[operation].push({ terms });
+      // a shorthand (port) has no column of its own, each of its fields looks the shortcut up
+      for (const intInfo of (info.regex ? getRegexInfoList(yy, info) : [info])) {
+        obj.bool[operation].push({
+          terms: {
+            [intInfo.dbField]: {
+              index: `${yy.prefix}lookups`,
+              id: shortcutObj._id,
+              path: 'number'
+            }
+          }
+        });
+      }
       break;
     case 'lotermfield':
     case 'lotextfield':
@@ -583,9 +617,13 @@ function formatNormalQuery (yy, field, op, value, completed) {
 
     if (value === 'ipv4') {
       value = '0.0.0.0/0';
-    } if (value === 'ipv6') {
-      value = '0.0.0.0/0';
-      if (op === 'ne') { op = 'eq'; } else { op = 'ne'; }
+    } else if (value === 'ipv6' && (op === 'eq' || op === 'ne')) {
+      // Every address outside the ip4 block. Not "isn't ip4", a session without the field is that too
+      const ip6 = (ip6DbField) => {
+        return { bool: { should: [{ range: { [ip6DbField]: { lt: '0.0.0.0' } } }, { range: { [ip6DbField]: { gt: '255.255.255.255' } } }] } };
+      };
+      obj = field === 'ip' ? { bool: { should: getIpInfoList(yy, false).map(ipInfo => ip6(ipInfo.dbField)) } } : ip6(info.dbField);
+      return op === 'eq' ? obj : { bool: { must_not: obj } };
     }
 
     if (op === 'eq') {
@@ -624,7 +662,7 @@ function formatNormalQuery (yy, field, op, value, completed) {
 
     obj = { range: {} };
     obj.range[info.dbField] = {};
-    obj.range[info.dbField][op] = parseInt(intTransform(value, fieldTransform(info)));
+    obj.range[info.dbField][op] = toInt(intTransform(stripQuotes(value), fieldTransform(info)));
     return obj;
   case 'float':
     if (value[0] === '/') { throw value + ' - Regex queries not supported for float queries'; }
@@ -738,13 +776,19 @@ function stringQuery (yy, field, str) {
     checkRegex(str);
 
     str = str.substring(1, str.length - 1);
-    const transform = fieldTransform(info);
-    if (transform) {
-      str = transform(str).replace(/2e/g, '.');
+    if (info.transform === 'utf8ToHex') {
+      str = utf8RegexToHex(str);
+    } else {
+      const transform = fieldTransform(info);
+      if (transform) {
+        str = transform(str);
+      }
+      // Only a / had to be escaped to be in the regex, every other \ is the regex's own (\. is a dot)
+      str = str.replace(/\\(.)/g, (m, c) => c === '/' ? '/' : m);
     }
     dbField = field2Raw(yy, field);
     obj = { regexp: {} };
-    obj.regexp[dbField] = str.replace(/\\(.)/g, '$1');
+    obj.regexp[dbField] = str;
     return obj;
   }
 
@@ -825,7 +869,8 @@ function stringQuery (yy, field, str) {
     str = transform(str);
   }
 
-  if (!isNaN(str) && !quoted) {
+  // A text field is analyzed, 5.0 is the tokens 5 and 0 there and never the term 5.0
+  if (!isNaN(str) && !quoted && !info.type.match(/textfield/)) {
     obj = { term: {} };
     obj.term[dbField] = str;
   } else if (typeof str === 'string' && str.indexOf('*') !== -1) {
@@ -852,6 +897,57 @@ global.arkime.utf8ToHex = function (utf8) {
   hex = hex.replace(/2a/g, '*');
   return hex;
 };
+
+// A regex on a field stored as hex (payload8): each character becomes its hex
+// bytes and . one byte (2 hex digits). What a repeat applies to is made a
+// group, since a character is 2 or more hex digits.
+function utf8RegexToHex (re) {
+  const chars = Array.from(re);
+  const hex = (c) => Buffer.from(c).toString('hex');
+  const atom = (h, next) => (next < chars.length && '*+?{'.includes(chars[next])) ? `(${h})` : h;
+  let out = '';
+
+  for (let i = 0; i < chars.length; i++) {
+    const c = chars[i];
+    if (c === '\\') {
+      if (++i >= chars.length) { throw re + ' - a regex can not end with a \\'; }
+      out += atom(hex(chars[i]), i + 1);
+    } else if (c === '.') {
+      out += atom('..', i + 1);
+    } else if ('()|*+?'.includes(c)) {
+      out += c;
+    } else if (c === '{') {
+      const end = chars.indexOf('}', i);
+      const repeat = end === -1 ? '' : chars.slice(i, end + 1).join('');
+      if (!/^\{\d+(,\d*)?\}$/.test(repeat)) { throw re + ' - a { is a repeat like {2,3}, or use \\{'; }
+      out += repeat;
+      i = end;
+    } else if (c === '[') {
+      if (chars[i + 1] === '^') { throw re + ' - a negated character class is not supported on this field'; }
+      const alts = [];
+      for (i++; i < chars.length && chars[i] !== ']'; i++) {
+        const from = chars[i] === '\\' ? chars[++i] : chars[i];
+        if (from === undefined) { break; }
+        if (chars[i + 1] === '-' && chars[i + 2] !== undefined && chars[i + 2] !== ']') {
+          i += 2;
+          const to = chars[i] === '\\' ? chars[++i] : chars[i];
+          const first = from.codePointAt(0);
+          const last = to === undefined ? -1 : to.codePointAt(0);
+          if (first > last || last > 0x7f) { throw re + ' - a character class range has to be ascii on this field'; }
+          for (let cp = first; cp <= last; cp++) { alts.push(hex(String.fromCodePoint(cp))); }
+        } else {
+          alts.push(hex(from));
+        }
+      }
+      if (chars[i] !== ']' || alts.length === 0) { throw re + ' - a character class has to end with ]'; }
+      out += `(${alts.join('|')})`;
+    } else {
+      out += atom(hex(c), i + 1);
+    }
+  }
+
+  return out;
+}
 
 global.arkime.dash2Colon = function (str) {
   return str.replace(/-/g, ':');
@@ -1050,22 +1146,36 @@ function intTransform (str, transform) {
   return transform ? String(transform(str)) : str;
 }
 
+// parseInt takes the digits a string starts with (1e3 is 1, 5.5 is 5) and is NaN for the rest
+function toInt (str) {
+  if (!/^-?\d+$/.test(str)) { throw str + ' is not a number'; }
+  return parseInt(str);
+}
+
 function termOrTermsInt (dbField, str, transform) {
   let obj = {};
   if (isArrayFull(str)) {
+    // A list item is a number or a range of them
+    const items = ListToArray(str).map(x => {
+      x = intTransform(stripQuotes(x), transform);
+      const match = x.match(/^(-?\d+)-(-?\d+)$/);
+      if (match) {
+        return { range: { [dbField]: { gte: parseInt(match[1]), lte: parseInt(match[2]) } } };
+      }
+      return toInt(x);
+    });
+
     if (isArrayAND(str)) {
-      obj.bool = {
-        filter: ListToArray(str).map(x => {
-          const o = { term: {} };
-          o.term[dbField] = parseInt(intTransform(x, transform));
-          return o;
-        })
-      };
-      return obj;
+      return { bool: { filter: items.map(item => typeof item === 'number' ? { term: { [dbField]: item } } : item) } };
     }
 
-    obj = { terms: {} };
-    obj.terms[dbField] = ListToArray(str).map(x => parseInt(intTransform(x, transform)));
+    const numbers = items.filter(item => typeof item === 'number');
+    const ranges = items.filter(item => typeof item !== 'number');
+    if (ranges.length === 0) {
+      return { terms: { [dbField]: numbers } };
+    }
+    const ors = numbers.length > 0 ? [{ terms: { [dbField]: numbers } }, ...ranges] : ranges;
+    return ors.length === 1 ? ors[0] : { bool: { should: ors } };
   } else {
     str = intTransform(stripQuotes(str), transform);
     let match;

@@ -1,4 +1,4 @@
-use Test::More tests => 759;
+use Test::More tests => 763;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -29,6 +29,19 @@ my $pwd = "*/pcap";
     countTest(5, "date=-1&expression=file=$pwd/bt-*.pcap");
     countTest(5, "date=-1&expression=file=/.*\\/bt-.*.pcap/");
     errTest("date=-1&expression=file=[$pwd/bt-udp.pcap,$pwd/bt-tcp.pcap]");
+
+# A wildcard or regex file is every file it matches, it used to be just the 10 newest
+    my $smtpFiles = 0;
+    my $smtpSessions = 0;
+    foreach my $file (@{viewerGet("/api/files?length=1000")->{data}}) {
+        next if ($file->{name} !~ m|/pcap/(smtp[^/]*\.pcap)$|);
+        $smtpFiles++;
+        $smtpSessions += viewerGet("/api/sessions?date=-1&length=1&expression=" . uri_escape("file == $pwd/$1"))->{recordsFiltered};
+    }
+    cmp_ok($smtpFiles, '>', 10, "more than 10 smtp pcap files");
+    cmp_ok($smtpSessions, '>', 10, "the smtp pcap files have sessions");
+    is(viewerGet("/api/sessions?date=-1&length=1&expression=" . uri_escape("file == $pwd/smtp*.pcap"))->{recordsFiltered}, $smtpSessions, "wildcard file matches the sessions of every smtp file");
+    is(viewerGet("/api/sessions?date=-1&length=1&expression=" . uri_escape("file == /.*\\/pcap\\/smtp.*\\.pcap/"))->{recordsFiltered}, $smtpSessions, "regex file matches the sessions of every smtp file");
     countTest(2, "date=-1&expression=file=$pwd/dns-tcp.pcap");
     countTest(4, "date=-1&expression=" . uri_escape("(file=$pwd/bt-udp.pcap||file=$pwd/smtp-starttls.pcap)"));
 # node tests

@@ -57,3 +57,39 @@ describe('rankEmptyMetricsLast', () => {
     }
   });
 });
+
+describe('getIndices', () => {
+  const impl = (names) => new DbESImpl({
+    Db: { getAliasesCache: async () => Object.fromEntries(names.map(n => [n, {}])) },
+    internals: { queryExtraIndicesRegex: [], prefix: 'arkime_', sessionIndices: ['sessions3-*'], debug: 0 },
+    fixIndex: (index) => index.join(',')
+  });
+  const utc = (...args) => Date.UTC(...args) / 1000;
+
+  test('lists the indices oldest first whatever order the aliases come in', async () => {
+    // SPI View keeps the last spiDataMaxIndices of this list, they have to be the newest
+    const days = ['261128', '261127', '261122', '261121', '261124', '261123', '261126', '261125'];
+    const db = impl(days.map(d => 'arkime_sessions3-' + d));
+    const got = await db.getIndices(utc(2026, 10, 21, 12), utc(2026, 10, 28, 12), 'last', 'daily');
+    assert.equal(got, [...days].sort().map(d => 'arkime_sessions3-' + d).join(','));
+  });
+
+  test('a partial- index sorts with the day it is for', async () => {
+    const db = impl(['arkime_sessions3-261123', 'partial-arkime_sessions3-261122', 'arkime_sessions3-261121']);
+    const got = await db.getIndices(utc(2026, 10, 21, 12), utc(2026, 10, 23, 12), 'last', 'daily');
+    assert.equal(got, 'arkime_sessions3-261121,partial-arkime_sessions3-261122,arkime_sessions3-261123');
+  });
+
+  test('a weekly index covers the 7 days capture writes to it', async () => {
+    // capture names a weekly index tm_yday / 7 with tm_yday 0 for Jan 1: 26w47 is Nov 26 to Dec 2
+    const db = impl(['arkime_sessions3-26w46', 'arkime_sessions3-26w47', 'arkime_sessions3-26w48']);
+    assert.equal(await db.getIndices(utc(2026, 11, 2, 6), utc(2026, 11, 2, 18), 'last', 'weekly'), 'arkime_sessions3-26w47', 'its last day');
+    assert.equal(await db.getIndices(utc(2026, 10, 26, 6), utc(2026, 10, 26, 18), 'last', 'weekly'), 'arkime_sessions3-26w47', 'its first day');
+    assert.equal(await db.getIndices(utc(2026, 10, 25, 6), utc(2026, 10, 25, 18), 'last', 'weekly'), 'arkime_sessions3-26w46', 'the day before');
+    assert.equal(await db.getIndices(utc(2026, 0, 1, 6), utc(2026, 0, 1, 18), 'last', 'weekly'), 'sessions3-*', 'no index, every index');
+
+    const first = impl(['arkime_sessions3-26w00', 'arkime_sessions3-26w01']);
+    assert.equal(await first.getIndices(utc(2026, 0, 1, 6), utc(2026, 0, 1, 18), 'last', 'weekly'), 'arkime_sessions3-26w00', 'Jan 1 is week 0');
+    assert.equal(await first.getIndices(utc(2026, 0, 8, 6), utc(2026, 0, 8, 18), 'last', 'weekly'), 'arkime_sessions3-26w01', 'Jan 8 is week 1');
+  });
+});

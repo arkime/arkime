@@ -478,9 +478,10 @@ class DbESImpl {
           }
 
           if (index[2] === 'w') {
+            // capture's week is tm_yday / 7 and Jan 1 is tm_yday 0, so week 0 starts Jan 1
             len = 7 * 24 * 60 * 60;
             month = 1;
-            day = (+index[3] * 10 + (+index[4])) * 7;
+            day = (+index[3] * 10 + (+index[4])) * 7 + 1;
           } else if (index[2] === 'm') {
             month = (+index[3]) * 10 + (+index[4]);
             day = 1;
@@ -505,7 +506,7 @@ class DbESImpl {
           default:
           case 'last':
             if (stop >= startTime && start <= stopTime) {
-              indices.push(iname);
+              indices.push({ iname, start });
             }
             break;
           case 'first':
@@ -513,14 +514,14 @@ class DbESImpl {
           case 'either':
           case 'database':
             if (stop >= (startTime - len) && start <= (stopTime + len)) {
-              indices.push(iname);
+              indices.push({ iname, start });
             }
             break;
           }
         } else if (isQueryExtraIndex) {
           // this is an extra user-specified index pattern from queryExtraIndices, and
           //   we couldn't grok it, so just query the whole thing
-          indices.push(iname);
+          indices.push({ iname, start: Infinity });
         }
       } // for (const iname in aliases)
 
@@ -528,10 +529,14 @@ class DbESImpl {
         return this.#fixIndex(this.#internals.sessionIndices);
       }
 
+      // Oldest first, the aliases come in no order and a caller that only
+      // searches some of the list (spiDataMaxIndices) keeps the newest
+      const names = indices.sort((a, b) => (a.start - b.start) || a.iname.localeCompare(b.iname)).map(i => i.iname);
+
       if (this.#internals.debug > 2) {
-        console.log(`getIndices: ${indices}`);
+        console.log(`getIndices: ${names}`);
       }
-      return indices.join(',');
+      return names.join(',');
     } catch {
       return '';
     }
