@@ -167,26 +167,32 @@ class DbESImpl {
 
     // Hits and aggregations are two searches, see #searchHitsAndAggs
     if (wanted > 0 && options?.scroll === undefined && Object.keys(query.aggregations ?? query.aggs ?? {}).length > 0) {
+      if (!cb) { return this.#searchHitsAndAggs(index, query, options); }
+      // cb is called outside the try, so an error it throws doesn't call it again
+      let result;
       try {
-        const result = await this.#searchHitsAndAggs(index, query, options);
-        return cb ? cb(null, result) : result;
+        result = await this.#searchHitsAndAggs(index, query, options);
       } catch (err) {
-        if (cb) { return cb(err); }
-        throw err;
+        return cb(err);
       }
+      return cb(null, result);
     }
 
     if (options?.scroll !== undefined || internals.multiES || wanted === 0 || (!internals.regressionTests && wanted <= 10000)) {
       if (!cb) {
         return Db.search(index, query, options);
       }
+      let result;
       try {
-        return cb(null, await Db.search(index, query, options));
+        result = await Db.search(index, query, options);
       } catch (err) {
         return cb(err);
       }
+      return cb(null, result);
     }
 
+    // cb is called outside the try here too
+    let totalResults;
     try {
       // Now actually do the search scroll
       const from = +query.from || 0;
@@ -195,7 +201,6 @@ class DbESImpl {
       const querySize = from + size;
       delete query.from;
 
-      let totalResults;
       const params = { scroll: '2m' };
       Db.merge(params, options);
       query.size = 1000; // Get 1000 items per scroll call
@@ -236,13 +241,13 @@ class DbESImpl {
       if (response._scroll_id) {
         await Db.clearScroll({ body: { scroll_id: response._scroll_id } });
       }
-
-      if (cb) { cb(null, totalResults); }
-      return totalResults;
     } catch (err) {
       if (cb) { return cb(err); }
       throw err;
     }
+
+    if (cb) { cb(null, totalResults); }
+    return totalResults;
   }
 
   // --------------------------------------------------------------------------
@@ -564,8 +569,9 @@ class DbESImpl {
           }
         } else if (isQueryExtraIndex) {
           // this is an extra user-specified index pattern from queryExtraIndices, and
-          //   we couldn't grok it, so just query the whole thing
-          indices.push({ iname, start: Infinity });
+          //   we couldn't grok it, so just query the whole thing. It sorts as the oldest, so a
+          //   caller keeping the newest (spiDataMaxIndices) keeps the dated indices over it
+          indices.push({ iname, start: -Infinity });
         }
       } // for (const iname in aliases)
 

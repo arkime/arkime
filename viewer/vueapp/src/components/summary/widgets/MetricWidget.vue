@@ -182,8 +182,9 @@ const valueColor = (value) => {
 // a progress bar's full value, 0 for none
 const progressMax = computed(() => (props.widget.gaugeMax > 0 ? props.widget.gaugeMax : 0));
 // the bar's share of the maximum, in the number's level color
+// (an empty bar for no value: a NaN width would be dropped and the bar drawn full)
 const progressStyle = (value) => ({
-  width: `${Math.min(100, Math.max(0, value / progressMax.value * 100))}%`,
+  width: `${Number.isFinite(value) ? Math.min(100, Math.max(0, value / progressMax.value * 100)) : 0}%`,
   ...(thresholdColor(props.widget, value) ? { background: thresholdColor(props.widget, value) } : {})
 });
 

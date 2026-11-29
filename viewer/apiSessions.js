@@ -2061,6 +2061,7 @@ class SessionAPIs {
    * @param {SessionsQuery} See_List - This API supports a common set of parameters documented in the SessionsQuery section
    * @param {boolean} metricOnly=false - The graph carries only sessions and the metric's series, not the user's timeline data filters (each a sum per time bucket). The Sessions page sets it, the timeline draws one series at a time.
    * @param {string} metric - Optional numeric (integer) field exp whose sum per time bucket the graph also carries, the <dbField>Histo series. 'sessions' and non-numeric fields are ignored.
+   * @param {boolean} graphOnly=false - Only the graph: no sessions (data is empty) and no map, one search with no hits. The Sessions page sets it when its graph type changes to one whose series it doesn't have.
    * @returns {object} map - The data to populate the sessions map
    * @returns {object} graph - The data to populate the sessions timeline graph
    * @returns {array} data - The list of sessions with the requested fields
@@ -2077,6 +2078,13 @@ class SessionAPIs {
     // The graph's extra series is the metric's, a numeric field resolved to its dbField so
     // buildQuery sums it and graphMerge emits it (see timelineFilters)
     req.query.metricField = ViewerUtils.metricDbField(req.query.metric);
+
+    // just the graph, which needs the facets and nothing else
+    const graphOnly = req.query.graphOnly === true || req.query.graphOnly === 'true';
+    if (graphOnly) {
+      req.query.facets = 1;
+      req.query.map = false;
+    }
 
     let options = {};
     if (req.query.cancelId) {
@@ -2116,6 +2124,12 @@ class SessionAPIs {
           'destination.geo.country_iso_code', 'email.subject', 'email.src', 'email.dst', 'email.filename',
           'dns.host', 'cert', 'irc.channel', 'http.xffGEO'
         ];
+      }
+
+      // no hits, so it is one aggregations search
+      if (graphOnly) {
+        query.size = 0;
+        for (const key of ['from', 'sort', 'fields', '_source']) { delete query[key]; }
       }
 
       if (query.aggregations && query.aggregations.dbHisto) {
@@ -2521,13 +2535,14 @@ class SessionAPIs {
         }
       }
 
-      // each value's percentile over the whole range (its total)
-      if (pct) { Object.assign(query.aggregations, ViewerUtils.percentileAggs(pct.key, pct.field, pct.percent)); }
-
       // Rank the candidate Top-N pool by the sort metric. Without this the terms agg
       // returns the top size*2 BY SESSION COUNT (ES default) before the metric sort
       // runs, dropping high-metric/low-count values. Order by the <dbField>Histo sum.
       const sortPercentile = !graphOnly && pct && req.query.sort === `${pct.key}Histo`;
+
+      // the search's percentile over the whole range (its total): the same digest whatever
+      // the sort, so the graph says the same as a graphOnly one
+      if (pct) { Object.assign(query.aggregations, ViewerUtils.percentileAggs(pct.key, pct.field, pct.percent)); }
       const sortMetricField = !graphOnly && !sortPercentile && /Histo$/.test(req.query.sort || '') && req.query.sort !== 'sessionsHisto'
         ? req.query.sort.replace(/Histo$/, '')
         : undefined;
@@ -2572,6 +2587,11 @@ class SessionAPIs {
         }
 
         delete query.aggregations.field;
+
+        // each value's own search follows. Ranked by the percentile, a value's total is the
+        // t-digest the candidates were ranked by, so the values shown are the ones ranked first
+        // (ip.dst:port and fileand aren't ranked by it, their totals stay the HDR one)
+        if (rankPercentile) { Object.assign(query.aggregations, ViewerUtils.percentileAggs(pct.key, pct.field, pct.percent, true)); }
 
         let queriesInfo = [];
         async function endCb () {

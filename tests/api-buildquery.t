@@ -1,4 +1,4 @@
-use Test::More tests => 335;
+use Test::More tests => 340;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -466,6 +466,9 @@ doTest('ethertype > arp', '{"range":{"ethertype":{"gt":2054}}}');
 
 #### An ip that can't be parsed is an error, it used to match everything
 doTest('ip.src == 1.2.3.4.80', '1.2.3.4.80 not a valid ip');
+doTest('ip.src == 1.2.3.4.5/16', '1.2.3.4.5/16 not a valid ip');
+doTest('ip.src == 1.2.3.4.5:80', '1.2.3.4.5:80 not a valid ip');
+doTest('ip == 1.2.3.4.5/16:80', '1.2.3.4.5/16:80 not a valid ip');
 doTest('ip.src != 1.2.3.4.80', '1.2.3.4.80 not a valid ip');
 doTest('ip == 1.2.3.4.80', '1.2.3.4.80 not a valid ip');
 doTest('ip.src == 192.168.1.1-192.168.1.9', '192.168.1.1-192.168.1.9 not a valid ip');
@@ -529,6 +532,15 @@ my $portshort1 = viewerPostToken("/api/shortcut", '{"name":"portshort1","type":"
 my @portFields = qw(dns.answers.port destination.port socks.port source.port radius.nasPort socks.boundPort stun.xorPeerPort);
 doTest('port == $portshort1', '{"bool":{"should":[' . join(',', map { qq({"terms":{"$_":{"index":"tests_lookups","id":"$portshort1","path":"number"}}}) } @portFields) . ']}}');
 doTest('port != $portshort1', '{"bool":{"must_not":[' . join(',', map { qq({"terms":{"$_":{"index":"tests_lookups","id":"$portshort1","path":"number"}}}) } @portFields) . ']}}');
+
+#### A file name that several nodes have is every one of them, the second time from the cache too
+clusterPut(8123, "files", "samename1-9101", '{"num": 9101, "name": "/samename/same.pcap", "first": 1000000000, "node": "samename1", "filesize": 100, "locked": 0}');
+clusterPut(8123, "files", "samename2-9102", '{"num": 9102, "name": "/samename/same.pcap", "first": 1000000000, "node": "samename2", "filesize": 100, "locked": 0}');
+my $sameName = '{"bool":{"should":[{"bool":{"filter":[{"term":{"node":"samename2"}},{"term":{"fileId":9102}}]}},{"bool":{"filter":[{"term":{"node":"samename1"}},{"term":{"fileId":9101}}]}}]}}';
+doTest('file == /samename/same.pcap', $sameName);
+doTest('file == /samename/same.pcap', $sameName);
+clusterDelete(8123, "files", "samename1-9101");
+clusterDelete(8123, "files", "samename2-9102");
 
 # Delete shortcuts
 viewerGet("/regressionTests/deleteAllShortcuts");

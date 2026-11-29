@@ -571,15 +571,20 @@ function parseIpPort (yy, field, ipPortStr) {
         if (slash[1] === undefined) { slash[1] = '8'; }
       }
       break;
+    case 0:
+      break;
+    default:
+      // too many parts, with a port (1.2.3.4.5:80) it used to search the port alone
+      throw ipPortStr + ' not a valid ip';
     }
 
-    // Add the slash back to the ip
-    if (slash[1] && slash[1] !== '32') {
+    // Add the slash back to the ip, when there is one (:80 has none)
+    if (ip !== undefined && slash[1] && slash[1] !== '32') {
       ip = `${ip}/${slash[1]}`;
     }
   }
 
-  // Nothing to search for (1.2.3.4.5, a-b) used to be a query matching everything
+  // Nothing to search for (an empty ip, /16 alone) used to be a query matching everything
   if (ip === undefined && port === -1) { throw ipPortStr + ' not a valid ip'; }
 
   if (dbField !== 'ipall') {

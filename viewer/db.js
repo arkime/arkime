@@ -1751,8 +1751,8 @@ Db.fileIdToFile = async (node, num) => {
   } catch (err) {
   }
   if (file) {
+    // not fileName2File, other nodes can have a file with this name
     internals.fileId2File.set(key, file);
-    internals.fileName2File.set(file.name, file);
   } else { // Cache file is unknown
     internals.fileId2File.delete(key);
   }
@@ -1770,11 +1770,13 @@ Db.fileNameToFiles = async (fileName) => {
     where = { name: { $wildcard: fileName } };
   }
 
-  // Not wildcard/regex check the cache
-  if (!where) {
-    if (internals.fileName2File.has(fileName)) {
-      return [internals.fileName2File.get(fileName)];
-    }
+  // Not wildcard/regex check the cache. Only an exact name's files are cached, a wildcard
+  // or regex can match thousands and the caches are never trimmed. The cache has every
+  // file with the name, several nodes can each have one
+  const exact = !where;
+  if (exact) {
+    const cached = internals.fileName2File.get(fileName);
+    if (cached) { return cached; }
     where = { name: fileName };
   }
 
@@ -1784,11 +1786,11 @@ Db.fileNameToFiles = async (fileName) => {
     files.total = total;
     for (const hit of data) {
       const file = hit.doc;
-      const key = file.node + '!' + file.num;
-      internals.fileId2File.set(key, file);
-      internals.fileName2File.set(file.name, file);
+      if (exact) { internals.fileId2File.set(file.node + '!' + file.num, file); }
       files.push(file);
     }
+    // not found isn't cached, the file can show up later
+    if (exact && files.length > 0) { internals.fileName2File.set(fileName, files); }
     return files;
   } catch (err) {
     return null;
