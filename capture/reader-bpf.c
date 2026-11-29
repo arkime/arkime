@@ -128,6 +128,15 @@ LOCAL void *reader_bpf_thread(gpointer readerv)
                         caplen, bh->bh_datalen);
             }
 
+            // pktlen is 16 bits, usually LRO is still enabled
+            if (unlikely(bh->bh_caplen > ARKIME_PACKET_MAX_LEN)) {
+                LOG_RATE(60, "WARNING - Skipping packet of %u bytes, max is %d\n"
+                         "See https://arkime.com/faq#arkime_requires_full_packet_captures_error",
+                         bh->bh_caplen, ARKIME_PACKET_MAX_LEN);
+                p += BPF_WORDALIGN(bh->bh_hdrlen + bh->bh_caplen);
+                continue;
+            }
+
             ArkimePacket_t *packet = arkime_packet_alloc();
             packet->pkt           = pkt;
             packet->pktlen        = caplen;

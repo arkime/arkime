@@ -355,7 +355,7 @@ LOCAL void arkime_packet_process(ArkimePacket_t *packet, int thread)
             g_array_append_val(session->filePosArray, packet->writerFilePos);
 
             if (config.enablePacketLen) {
-                len = 16 + packet->pktlen;
+                len = MIN(16 + packet->pktlen, 0xffff);
                 g_array_append_val(session->fileLenArray, len);
             }
         }

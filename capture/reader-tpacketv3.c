@@ -127,11 +127,19 @@ LOCAL void *reader_tpacketv3_thread(gpointer infov)
 
         th = (struct tpacket3_hdr *)((uint8_t *) tbd + tbd->hdr.bh1.offset_to_first_pkt);
 
-        for (uint32_t p = 0; p < tbd->hdr.bh1.num_pkts; p++) {
+        for (uint32_t p = 0; p < tbd->hdr.bh1.num_pkts; p++, th = (struct tpacket3_hdr *)((uint8_t *) th + th->tp_next_offset)) {
             if (unlikely(th->tp_snaplen != th->tp_len) && !config.readTruncatedPackets && !config.ignoreErrors) {
                 LOGEXIT("ERROR - Arkime requires full packet captures caplen: %d pktlen: %d\n"
                         "See https://arkime.com/faq#arkime_requires_full_packet_captures_error",
                         th->tp_snaplen, th->tp_len);
+            }
+
+            // pktlen is 16 bits, usually GRO/LRO is still enabled
+            if (unlikely(th->tp_snaplen > ARKIME_PACKET_MAX_LEN)) {
+                LOG_RATE(60, "WARNING - Skipping packet of %u bytes, max is %d\n"
+                         "See https://arkime.com/faq#arkime_requires_full_packet_captures_error",
+                         th->tp_snaplen, ARKIME_PACKET_MAX_LEN);
+                continue;
             }
 
             ArkimePacket_t *packet = arkime_packet_alloc();
@@ -144,7 +152,7 @@ LOCAL void *reader_tpacketv3_thread(gpointer infov)
             if ((th->tp_status & TP_STATUS_VLAN_VALID) && th->hv1.tp_vlan_tci) {
                 if (tpacketv3OldVlan) {
                     packet->vlan = th->hv1.tp_vlan_tci & 0xfff;
-                } else if (th->tp_mac >= 4) {
+                } else if (th->tp_mac >= 4 && packet->pktlen <= ARKIME_PACKET_MAX_LEN - 4) {
                     // AFPacket removes the first VLAN so add it back in. Thanks to Suricata for the idea.
                     packet->pktlen += 4;
                     packet->pkt -= 4;
@@ -156,14 +164,12 @@ LOCAL void *reader_tpacketv3_thread(gpointer infov)
                     vlanHeader = htonl((0x8100u << 16) | (th->hv1.tp_vlan_tci & 0xfff));
                     memcpy(packet->pkt + 12, &vlanHeader, 4);
                 } else {
-                    // Not enough headroom to reinsert the VLAN tag - record TCI only
+                    // No headroom or pktlen room to reinsert the VLAN tag - record TCI only
                     packet->vlan = th->hv1.tp_vlan_tci & 0xfff;
                 }
             }
 
             arkime_packet_batch(&batch, packet);
-
-            th = (struct tpacket3_hdr *)((uint8_t *) th + th->tp_next_offset);
         }
         arkime_packet_batch_flush(&batch);
 

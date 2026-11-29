@@ -97,6 +97,14 @@ LOCAL void *reader_snf_thread(gpointer posv)
         if (useBpf && bpf_filter(bpf.bf_insns, (u_char *)req.pkt_addr, req.length, req.length) == 0)
             continue;
 
+        // pktlen is 16 bits, usually LRO is still enabled
+        if (unlikely(req.length > ARKIME_PACKET_MAX_LEN)) {
+            LOG_RATE(60, "WARNING - Skipping packet of %u bytes, max is %d\n"
+                     "See https://arkime.com/faq#arkime_requires_full_packet_captures_error",
+                     req.length, ARKIME_PACKET_MAX_LEN);
+            continue;
+        }
+
         ArkimePacket_t *packet = arkime_packet_alloc();
 
         packet->pkt           = (u_char *)req.pkt_addr;
