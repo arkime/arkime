@@ -1,4 +1,4 @@
-use Test::More tests => 295;
+use Test::More tests => 300;
 use Cwd;
 use IO::Socket::INET;
 use URI::Escape;
@@ -860,4 +860,14 @@ SKIP: {
     # a metric that isn't a numeric field, or a raw db field name in metricField, sums nothing
     eq_or_diff ($histos->(viewerGet("$gtUrl&metricOnly=true&metric=ip.src")), ['sessionsHisto'], "graph type: a non numeric metric is ignored");
     eq_or_diff ($histos->(viewerGet("$gtUrl&metricOnly=true&metricField=source.ip")), ['sessionsHisto'], "graph type: metricField can't be set by the request");
+
+    # graphOnly is the same graph with no sessions or map, facets or not
+    my $gtGraphUrl = "/api/sessions?date=-1&length=2&map=true&graphOnly=true&metricOnly=true&metric=bytes&expression=" . uri_escape("file=$pwd/bigendian.pcap|file=$pwd/socks-http-example.pcap|file=$pwd/bt-tcp.pcap");
+    my $gtGraph = viewerGet($gtGraphUrl);
+    eq_or_diff ($gtGraph->{graph}, $gtBytes->{graph}, "graph only: the same graph", { context => 3 });
+    eq_or_diff ($gtGraph->{data}, [], "graph only: no sessions");
+    eq_or_diff ($gtGraph->{map}, {}, "graph only: no map");
+    is ($gtGraph->{recordsFiltered}, $gtFull->{recordsFiltered}, "graph only: the same count");
+    my $gtGraphMulti = multiGet($gtGraphUrl);
+    eq_or_diff ([@{$gtGraphMulti}{qw(graph data map recordsFiltered)}], [@{$gtGraph}{qw(graph data map recordsFiltered)}], "graph only: the same from the multi viewer", { context => 3 });
 }

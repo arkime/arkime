@@ -116,6 +116,29 @@ export default {
   },
 
   /**
+   * Gets just the timeline graph of a sessions search: no sessions, map or
+   * per value items, a much lighter search than get
+   * @param {object} query Parameters to query the server, as for get
+   * @returns {Object} Object with controller (AbortController) and fetcher (Promise).
+   */
+  getGraph: function (query) {
+    const params = this.buildSessionParams(query, {
+      includePagination: false,
+      includeSort: false,
+      includeFields: false,
+      flatten: false
+    });
+    // a sessions search (logged in History as one), with no sessions or map
+    params.graphOnly = true;
+
+    return cancelFetchWrapper({
+      url: 'api/sessions',
+      method: 'POST',
+      data: params
+    });
+  },
+
+  /**
    * Gets details about the session
    * @param {string} id         The unique id of the session
    * @param {string} node       The node that the session belongs to

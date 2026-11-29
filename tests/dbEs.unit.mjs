@@ -74,6 +74,17 @@ describe('getIndices', () => {
     assert.equal(got, [...days].sort().map(d => 'arkime_sessions3-' + d).join(','));
   });
 
+  test('an extra index without a date sorts as the oldest', async () => {
+    // so SPI View's newest spiDataMaxIndices are the dated ones
+    const db = new DbESImpl({
+      Db: { getAliasesCache: async () => ({ 'arkime_sessions3-261123': {}, 'otherdata-b': {}, 'arkime_sessions3-261122': {}, 'otherdata-a': {} }) },
+      internals: { queryExtraIndicesRegex: [/^otherdata-/], prefix: 'arkime_', sessionIndices: ['sessions3-*'], debug: 0 },
+      fixIndex: (index) => index.join(',')
+    });
+    const got = await db.getIndices(utc(2026, 10, 22, 12), utc(2026, 10, 23, 12), 'last', 'daily');
+    assert.equal(got, 'otherdata-a,otherdata-b,arkime_sessions3-261122,arkime_sessions3-261123');
+  });
+
   test('a partial- index sorts with the day it is for', async () => {
     const db = impl(['arkime_sessions3-261123', 'partial-arkime_sessions3-261122', 'arkime_sessions3-261121']);
     const got = await db.getIndices(utc(2026, 10, 21, 12), utc(2026, 10, 23, 12), 'last', 'daily');
@@ -101,6 +112,9 @@ describe('a search for hits and aggregations', () => {
     const db = new DbESImpl({
       Db: {
         merge: (to, from) => Object.assign(to, from),
+        // the rest of the 7 hits, so the scroll loop ends
+        scroll: async () => ({ body: { hits: { total: 7, hits: [{ _id: 'c' }, { _id: 'd' }, { _id: 'e' }, { _id: 'f' }, { _id: 'g' }] } } }),
+        clearScroll: async () => {},
         search: async (index, query, options) => {
           calls.push({ index, query: structuredClone(query), options: { ...options } });
           // like Db.search, which takes the cancelId out of the options it is given
@@ -112,7 +126,7 @@ describe('a search for hits and aggregations', () => {
             : { took: 5, timed_out: false, _shards: { total: 3, failed: 0 }, hits: { total: 7, hits: [{ _id: 'a' }, { _id: 'b' }] } };
         }
       },
-      internals: { multiES: opts.multiES, regressionTests: false, debug: 0 },
+      internals: { multiES: opts.multiES, regressionTests: opts.regressionTests ?? false, debug: 0 },
       fixIndex: (index) => index
     });
     return { db, calls };
@@ -196,5 +210,17 @@ describe('a search for hits and aggregations', () => {
     assert.ok(result.aggregations);
     const err = await new Promise((resolve) => newImpl({ fail: 'aggs' }).db.searchScroll('sessions3-*', sessionsQuery(), {}, (e) => resolve(e)));
     assert.match(err.message, /aggs failed/);
+  });
+
+  test('calls a callback that throws once', async () => {
+    // the scroll loop is how regression tests (and more than 10000 hits) search without aggregations
+    for (const [label, change, opts] of [['hits and aggregations', () => {}], ['one search', (q) => { delete q.aggregations; }],
+      ['a scroll', (q) => { delete q.aggregations; }, { regressionTests: true }]]) {
+      const query = sessionsQuery();
+      change(query);
+      let calls = 0;
+      await assert.rejects(newImpl(opts).db.searchScroll('sessions3-*', query, {}, () => { calls++; throw new Error('cb threw'); }), /cb threw/, label);
+      assert.equal(calls, 1, label);
+    }
   });
 });

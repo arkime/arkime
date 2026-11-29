@@ -864,6 +864,17 @@ const MIN_COL_WIDTH = 70;
 
 // save a pending promise to be able to cancel it
 let pendingPromise;
+// a graph only fetch in flight (loadGraph), { controller, cancelId }
+let graphPromise;
+
+// drops the graph only fetch in flight, and its search, so it can't replace a newer graph
+function abortGraph () {
+  if (!graphPromise) { return; }
+  const { controller, cancelId } = graphPromise;
+  graphPromise = null;
+  controller.abort();
+  ConfigService.cancelEsTask(cancelId).catch(() => {}); // best effort
+}
 
 const ColumnLayoutService = createLayoutService('sessionsTableLayout');
 const InfoFieldLayoutService = createLayoutService('sessionsInfoLayout');
@@ -1128,9 +1139,16 @@ export default {
       if (value) { this.fetchGraphData(); }
     },
     // the graph was fetched with another type's series, get this type's
+    // graph alone, the sessions and map don't change. A search still in
+    // flight (even the first, before there is a graph) asked for the old
+    // type's series, loadData gets this type's graph when it lands
     graphType: function (newType) {
+      if (pendingPromise) { return; }
+      // a graph fetch still in flight is for the type just left: landing, it
+      // would replace a graph that has this type with one that doesn't
+      abortGraph();
       if (this.graphData && !graphHasType(this.graphData, newType) && this.shouldIssueQuery()) {
-        this.cancelAndLoad(true);
+        this.loadGraph();
       }
     }
   },
@@ -1161,6 +1179,7 @@ export default {
      */
     cancelAndLoad: function (runNewQuery, updateTable) {
       searchIssued = true;
+      abortGraph(); // the search brings its own graph
 
       const clientCancel = () => {
         if (pendingPromise) {
@@ -1188,6 +1207,27 @@ export default {
         });
       } else if (runNewQuery) {
         this.loadData(updateTable);
+      }
+    },
+    /* Gets just the timeline graph, with the series the current graph type
+       draws (the query's graphTypeParams), and replaces the page's graph */
+    loadGraph: async function () {
+      abortGraph();
+      const cancelId = Utils.createRandomString();
+      const { controller, fetcher } = SessionsService.getGraph({ ...this.query, cancelId });
+      const pending = graphPromise = { controller, cancelId };
+
+      try {
+        const response = await fetcher;
+        if (graphPromise !== pending) { return; } // aborted, or a newer fetch
+        graphPromise = null;
+        if (response.error) { throw new Error(response.error); }
+        this.graphData = response.graph;
+      } catch (error) {
+        if (graphPromise !== pending) { return; }
+        graphPromise = null;
+        // the sessions shown are still right, so not the page's error
+        this.showConfigSnackbar(resolveMessage(error, this.$t), 'error');
       }
     },
     fetchGraphData: function () {
@@ -2044,6 +2084,8 @@ export default {
         this.sessions = response;
         this.mapData = response.map;
         this.graphData = response.graph;
+        // the graph type changed while the search ran, it carries the old type's series
+        if (!graphHasType(this.graphData, this.graphType)) { this.loadGraph(); }
 
         if (updateTable) { this.reloadTable(); }
 
@@ -2323,6 +2365,7 @@ export default {
       pendingPromise.controller.abort(this.$t('sessions.sessions.closingCancelsSearchErr'));
       pendingPromise = null;
     }
+    abortGraph();
 
     if (timeout) { clearTimeout(timeout); }
     if (resizeTimeout) { clearTimeout(resizeTimeout); }
