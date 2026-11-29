@@ -415,13 +415,14 @@ export function hierarchyFields (widget) {
  * A widget's title when it has none of its own, from its fields' names: a
  * matrix's or mosaic's "Rows × Columns", a nested or split pie's, a treemap's,
  * an icicle's, a sankey's and a split waffle's levels outermost first ("Split / Field"),
- * else its field's. The dashboard's first-load cards use it too, so a card
+ * a flow map's "Source → Destination", else its field's. The dashboard's first-load cards use it too, so a card
  * keeps its title once its data is in.
  */
 export function defaultWidgetTitle (widget) {
   const friendly = (exp) => FieldService.getField(exp, true)?.friendlyName || exp;
   const mode = widget?.viewMode;
   if (mode === 'matrix' || mode === 'mosaic') { return widgetFields(widget).map(friendly).join(' × '); }
+  if (mode === 'flowmap') { return widgetFields(widget).map(friendly).join(' → '); }
   if (mode === 'pie' || mode === 'treemap' || mode === 'icicle' || mode === 'sankey' || (mode === 'waffle' && widget.splitField)) {
     return hierarchyFields(widget).map(friendly).join(' / ');
   }

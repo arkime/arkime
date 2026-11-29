@@ -70,7 +70,7 @@ SPDX-License-Identifier: Apache-2.0
               class="arkime-input-label cursor-help">
               {{ $t('common.source') }}<sup>*</sup>
               <v-tooltip activator="#widgetSrcField">
-                {{ $t('connections.sourceFieldTip') }}
+                {{ $t(flowMapMode ? 'sessions.summary.widget.flowSrcTip' : 'connections.sourceFieldTip') }}
               </v-tooltip>
             </span>
             <ArkimeFieldTypeahead
@@ -84,7 +84,7 @@ SPDX-License-Identifier: Apache-2.0
               class="arkime-input-label cursor-help">
               {{ $t('common.destination') }}<sup>*</sup>
               <v-tooltip activator="#widgetDstField">
-                {{ $t('connections.dstFieldTip') }}
+                {{ $t(flowMapMode ? 'sessions.summary.widget.flowDstTip' : 'connections.dstFieldTip') }}
               </v-tooltip>
             </span>
             <ArkimeFieldTypeahead
@@ -396,6 +396,12 @@ SPDX-License-Identifier: Apache-2.0
             {{ $t('sessions.summary.widget.compareTip') }}
           </v-tooltip>
         </div>
+
+        <!-- a timeline's notes and searches drawn over it -->
+        <AnnotationsEditor
+          v-if="timelineSplit && !graphOnly"
+          v-model="form.annotations"
+          :default-time="annotationDefaultTime" />
 
         <!-- split by a second field: a bar's stacked/grouped segments, one
              small pie per split value, or one timeline series per value -->
@@ -750,11 +756,14 @@ import { CIRCLE_MAX_NODES, DEFAULT_CIRCLE_MAX_NODES } from './widgets/connection
 import FieldService from '../search/FieldService';
 import { createShareableService } from '../users/ShareableService';
 import { metricIsAdditive, fieldIsAggregatable, circleColorFieldUsable, circleColorDbField, metricLabel } from './widgets/widgetData';
-import { hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, lengthOptions, defaultLength, fieldCountLimits, fieldUsableBy, isFieldPair, isFieldMode, isGeoFieldMode, isOptionalFieldMode, isStaticMode, isNavMode, isGaugeMode, allowsBucketInterval, allowsMultiField, allowsMultiMetric, allowsSplit, allowsOther, isListMode, hasLocalFilter, METRIC_AGGS, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, VIEW_MODE_LABEL_KEYS, isTreeMode, TREE_DEPTHS, DEFAULT_TREE_DEPTH, isTimelineMode, metricSlots, slotMetrics, metricAggsFor, isControlMode, allowsCompare, hasLevels, COMPARES, GAUGE_SHAPES, isBoxMode, boxMetric, boxRank, DEFAULT_BOX_METRIC } from './widgets/viewModes';
+import { hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, lengthOptions, defaultLength, fieldCountLimits, fieldUsableBy, isFieldPair, isFieldMode, isGeoFieldMode, isOptionalFieldMode, isStaticMode, isNavMode, isGaugeMode, allowsBucketInterval, allowsMultiField, allowsMultiMetric, allowsSplit, allowsOther, isListMode, hasLocalFilter, METRIC_AGGS, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, VIEW_MODE_LABEL_KEYS, isTreeMode, TREE_DEPTHS, DEFAULT_TREE_DEPTH, isTimelineMode, metricSlots, slotMetrics, metricAggsFor, isControlMode, allowsCompare, hasLevels, COMPARES, GAUGE_SHAPES, isBoxMode, boxMetric, boxRank, DEFAULT_BOX_METRIC, isFlowMapMode, isGeoField } from './widgets/viewModes';
 import { defaultVariableName, VARIABLE_NAME_RE, CONTROL_TYPES } from './widgets/dashboardVariables';
 import { GRAPH_VIEW_MODES, graphFromWidget, nonNeg } from './dashboardConfig';
 import { columnSortDbField, fieldHasColumn } from './widgets/sessionsWidgetData';
 import { MAX_TEXT } from './widgets/miniMarkdown';
+import AnnotationsEditor from './widgets/AnnotationsEditor.vue';
+import { normalizeAnnotations } from './widgets/timelineAnnotations';
+import { noteTimeText, parseNoteTime } from './widgets/annotationTime';
 
 const GraphService = createShareableService('spigraphConfig');
 
@@ -814,6 +823,7 @@ const blankForm = () => ({
   gaugeWarn: 0,
   gaugeCrit: 0,
   compare: '',
+  annotations: [], // the editor's rows (AnnotationsEditor), not the widget's
   other: false,
   text: '',
   treeRoot: '',
@@ -853,6 +863,8 @@ const maxFields = computed(() => fieldCountLimits(form.value.viewMode)[1]);
 const usableFields = computed(() => fields.value.filter(f => fieldUsableBy(form.value.viewMode, f)));
 // connections: an ordered pair, so each end filters the list for its own position
 const fieldPair = computed(() => isFieldPair(form.value.viewMode));
+// flow map: the pair is a source and a destination country field
+const flowMapMode = computed(() => isFlowMapMode(form.value.viewMode));
 const srcFields = computed(() => fields.value.filter(f => fieldUsableBy(form.value.viewMode, f, 'src')));
 const dstFields = computed(() => fields.value.filter(f => fieldUsableBy(form.value.viewMode, f, 'dst')));
 const pairFriendlyName = (i) => {
@@ -919,6 +931,13 @@ const variableRef = computed(() => `\${${form.value.variable?.trim() || variable
 // a widget switched to a control starts as one row, a control is a single picker
 watch(() => form.value.viewMode, (vm) => {
   if (vm === 'control' && props.widget?.viewMode !== 'control' && form.value.height > 2) { form.value.height = 1; }
+});
+// a widget switched to a flow map starts on the source and destination countries
+watch(() => form.value.viewMode, (vm, prev) => {
+  if (!isFlowMapMode(vm) || !prev || isFlowMapMode(prev)) { return; }
+  const geo = (exp) => isGeoField(FieldService.getField(exp, true));
+  const [src, dst] = form.value.fields || [];
+  form.value.fields = [geo(src) ? src : 'country.src', geo(dst) ? dst : 'country.dst'];
 });
 // connection tree: a root value and a depth on top of the connections pair
 const treeMode = computed(() => isTreeMode(form.value.viewMode));
@@ -996,6 +1015,9 @@ const splitEnabled = computed(() => allowsSplit(form.value.viewMode));
 const barSplit = computed(() => form.value.viewMode === 'bar');
 const timelineSplit = computed(() => isTimelineMode(form.value.viewMode));
 const areaMode = computed(() => form.value.viewMode === 'area');
+// a note's time is typed in the user's timezone; a new one starts at the search's start
+const timezoneSetting = computed(() => store.state.user?.settings?.timezone || 'local');
+const annotationDefaultTime = computed(() => noteTimeText(Number(store.state.time?.startTime), timezoneSetting.value));
 const timeOfDaySplit = computed(() => form.value.viewMode === 'timeofday');
 const waffleSplit = computed(() => form.value.viewMode === 'waffle');
 // a trend line only means something for a summed metric over the whole
@@ -1060,8 +1082,7 @@ const sampleSize = computed(() => isSampleSize(form.value.viewMode));
 const localFilterEnabled = computed(() => hasLocalFilter(form.value.viewMode));
 
 // geo fields (country codes) offered for the map: exp `country.*` or a *GEO dbField
-const geoFields = computed(() => fields.value.filter(f =>
-  f.exp?.startsWith('country.') || /GEO$/.test(f.dbField || '') || /GEO$/.test(f.dbField2 || '')));
+const geoFields = computed(() => fields.value.filter(isGeoField));
 
 // a sessions list is titled by its type, not its first column
 const titlePlaceholder = computed(() => (listMode.value ? '' : fieldFriendlyName.value) || viewModeLabel(form.value.viewMode));
@@ -1204,6 +1225,13 @@ const fillForm = (w) => {
     gaugeWarn: w.gaugeWarn > 0 ? w.gaugeWarn : 0,
     gaugeCrit: w.gaugeCrit > 0 ? w.gaugeCrit : 0,
     compare: w.compare || '',
+    annotations: normalizeAnnotations(w.annotations).map(a => ({
+      kind: a.kind,
+      time: a.kind === 'note' ? noteTimeText(a.time, timezoneSetting.value) : '',
+      expression: a.expression || '',
+      label: a.label,
+      color: a.color
+    })),
     text: w.text || '',
     sortField: w.sortField || '',
     variable: w.variable || '',
@@ -1338,6 +1366,26 @@ const save = () => {
     error.value = t('sessions.summary.widget.controlRangeNumeric');
     return;
   }
+  // a timeline's annotations: a note needs a time, a search an expression
+  const annotations = [];
+  if (timelineSplit.value && !props.graphOnly) {
+    for (const row of form.value.annotations || []) {
+      if (row.kind === 'note') {
+        const time = parseNoteTime(row.time, timezoneSetting.value);
+        if (!time) {
+          error.value = t('sessions.summary.widget.annotationTimeInvalid', { time: row.time || '' });
+          return;
+        }
+        annotations.push({ kind: 'note', time, label: row.label, color: row.color });
+      } else {
+        if (!row.expression?.trim()) {
+          error.value = t('sessions.summary.widget.annotationExpressionRequired');
+          return;
+        }
+        annotations.push({ kind: 'search', expression: row.expression, label: row.label, color: row.color });
+      }
+    }
+  }
   const varName = variable || defaultVariableName(fieldList[0]);
   if (controlMode.value && props.takenVariables.includes(varName)) {
     error.value = t('sessions.summary.widget.variableTaken', { ref: `\${${varName}}` });
@@ -1404,6 +1452,7 @@ const save = () => {
     gaugeWarn: gaugeMode.value || levelsMode.value ? nonNeg(form.value.gaugeWarn) : 0,
     gaugeCrit: gaugeMode.value || levelsMode.value ? nonNeg(form.value.gaugeCrit) : 0,
     compare: compareEnabled.value && COMPARES.includes(form.value.compare) ? form.value.compare : '',
+    annotations: normalizeAnnotations(annotations),
     text: staticMode.value ? (form.value.text || '') : '',
     treeRoot: treeMode.value ? (form.value.treeRoot?.trim() || '') : '',
     colorField: circleMode.value ? (form.value.colorField || '') : '',

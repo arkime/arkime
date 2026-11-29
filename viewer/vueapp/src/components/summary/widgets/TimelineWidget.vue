@@ -9,8 +9,10 @@ per-widget View/expression. The plotted series follows the widget's metric:
 field it draws one series per top value of that field instead (stacked, or
 overlaid lines), from each value's own graph. Bars or lines, on a linear or log
 y axis, per the widget; the area widget is the same timeline drawn as filled
-areas (stacked bands, or overlaid). Drag-select emits a new time range to
-the host.
+areas (stacked bands, or overlaid). Its annotations draw over it: a note at
+its time, a search's runs of buckets with matching sessions (one more graph
+fetch each, the widget's with the search ANDed in). Drag-select emits a new
+time range to the host.
 -->
 <template>
   <WidgetCard
@@ -27,10 +29,10 @@ the host.
     @retry="fetchData">
     <div class="timeline-widget">
       <div
-        v-if="seriesDefs"
+        v-if="seriesDefs || marks.length"
         class="timeline-widget__legend">
         <span
-          v-for="s in seriesDefs"
+          v-for="s in (seriesDefs || [])"
           :key="s.key"
           class="timeline-widget__legend-item"
           :title="s.label">
@@ -38,6 +40,23 @@ the host.
             class="timeline-widget__swatch"
             :style="{ background: s.color }" />
           {{ s.label }}
+        </span>
+        <!-- the annotations: a dashed swatch for a note, a solid one for a search -->
+        <span
+          v-for="m in marks"
+          :key="m.key"
+          class="timeline-widget__legend-item"
+          :title="m.error || m.label">
+          <span
+            class="timeline-widget__mark"
+            :class="{ 'timeline-widget__mark--note': m.kind === 'note' }"
+            :style="{ borderColor: m.color }" />
+          {{ m.label }}
+          <v-icon
+            v-if="m.error"
+            icon="mdi-alert-circle-outline"
+            size="x-small"
+            color="error" />
         </span>
       </div>
       <div class="timeline-widget__plot">
@@ -51,6 +70,7 @@ the host.
           fit-height
           :timeline-data-filters="timelineDataFilters"
           :thresholds="thresholds"
+          :annotations="marks"
           :timezone="timezone"
           @update-time-range="$emit('time-range', $event)" />
       </div>
@@ -67,6 +87,8 @@ import TimelineGraph from '../../visualizations/TimelineGraph.vue';
 import FieldService from '../../search/FieldService';
 import { useSpigraphWidget } from './useSpigraphWidget';
 import { metricHistoKey, widgetPercentile, fetchGraph, fetchSplitGraph, compareOffset, widgetThresholds, metricLabel as metricLabelFor } from './widgetData';
+import { annotationMarks, annotationSearches, annotationWidget } from './timelineAnnotations';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import { colorRange } from './chartColors';
 import { metricSeries } from '../../visualizations/metrics.js';
 
@@ -87,6 +109,8 @@ const props = defineProps({
 defineEmits(['edit', 'remove', 'time-range']);
 
 const graphData = ref(null);
+// the annotations' markers (annotationMarks), [] for none
+const marks = ref([]);
 // [{ label, key, color }] when split by a field, else null (the single series)
 const seriesDefs = ref(null);
 const split = computed(() => !!props.widget.splitField);
@@ -166,17 +190,31 @@ const { loading, error, fetchData } = useSpigraphWidget(
   () => props.reloadNonce,
   (res) => {
     const seq = ++resultSeq;
+    marks.value = annotationMarks(props.widget.annotations, res.annotations, (res.graph?.interval || 60) * 1000);
     if (split.value) { applySplit(res, seq); return; }
     if (res.prevGraph) { applyCompare(res, seq); return; }
     seriesDefs.value = null;
     graphData.value = res.graph || null;
   },
   async (route, s, widget, opts) => {
-    if (widget.splitField) { return fetchSplitGraph(route, s, widget, opts); }
-    const shift = compareShift.value;
-    if (!shift) { return fetchGraph(route, s, widget, opts); }
-    const [now, prev] = await Promise.all([fetchGraph(route, s, widget, opts), fetchGraph(route, s, widget, { ...opts, timeShift: shift })]);
-    return { ...now, prevGraph: prev?.graph || {}, shift };
+    // each search annotation's own timeline, beside the widget's; one that
+    // fails (a bad expression) is shown as an error, the graph still draws
+    const annotations = Promise.all(annotationSearches(widget.annotations).map(a =>
+      fetchGraph(route, s, annotationWidget(widget, a), opts)
+        .then(r => ({ points: r?.graph?.sessionsHisto || [] }))
+        .catch(err => {
+          if (err.name === 'AbortError') { throw err; }
+          return { error: resolveMessage(err, t) || String(err) };
+        })));
+    const graph = async () => {
+      if (widget.splitField) { return fetchSplitGraph(route, s, widget, opts); }
+      const shift = compareShift.value;
+      if (!shift) { return fetchGraph(route, s, widget, opts); }
+      const [now, prev] = await Promise.all([fetchGraph(route, s, widget, opts), fetchGraph(route, s, widget, { ...opts, timeShift: shift })]);
+      return { ...now, prevGraph: prev?.graph || {}, shift };
+    };
+    const [res, annotationResults] = await Promise.all([graph(), annotations]);
+    return { ...res, annotations: annotationResults };
   }
 );
 
@@ -230,6 +268,17 @@ const timezone = computed(() => store.state.user?.settings?.timezone || 'local')
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* an annotation's swatch: a short line in its color, dashed for a note */
+.timeline-widget__mark {
+  display: inline-block;
+  width: 0;
+  height: 0.8rem;
+  border-left: 2px solid;
+  flex-shrink: 0;
+}
+.timeline-widget__mark--note {
+  border-left-style: dashed;
 }
 .timeline-widget__swatch {
   display: inline-block;

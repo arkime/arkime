@@ -7,6 +7,7 @@ import { CIRCLE_MAX_NODES, DEFAULT_CIRCLE_MAX_NODES } from './widgets/connection
 import FieldService from '../search/FieldService';
 import { VARIABLE_NAME_RE, CONTROL_TYPES } from './widgets/dashboardVariables';
 import Utils from '../utils/utils';
+import { normalizeAnnotations } from './widgets/timelineAnnotations';
 
 // Saved and shared dashboards can hold any JSON (a shared one is written by
 // another user), so each widget value is only kept when it has the right type;
@@ -51,6 +52,7 @@ export const makeWidgetDef = (fieldExp, overrides = {}) => {
     gaugeWarn: 0, // gauge/metric/table/bar/timeline: the warning level, amber at or above it (0 = none)
     gaugeCrit: 0, // the critical level, red at or above it (0 = none)
     compare: '', // timeline/area/metric: also the same window a 'day' or a 'week' earlier ('' = no)
+    annotations: [], // timeline/area: notes and searches drawn over it (timelineAnnotations.js)
     text: '', // markdown widget content
     treeRoot: '', // connection tree: the value the tree starts from ('' = the busiest source)
     treeDepth: DEFAULT_TREE_DEPTH, // connection tree: hops drawn from the root
@@ -109,6 +111,7 @@ export const normalizeWidget = (w) => {
     gaugeWarn: nonNeg(w.gaugeWarn),
     gaugeCrit: nonNeg(w.gaugeCrit),
     compare: COMPARES.includes(w.compare) ? w.compare : '',
+    annotations: normalizeAnnotations(w.annotations),
     text: str(w.text),
     treeRoot: str(w.treeRoot),
     colorField: str(w.colorField),

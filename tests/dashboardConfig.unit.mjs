@@ -58,7 +58,7 @@ const {
   graphFromSpigraphQuery, spigraphQueryFromGraph, graphOnSpigraph, graphDrawnAsWidget, graphIsHierarchyFed, sameSpigraphGraph,
   migrateDashboard, DASHBOARD_VERSION
 } = await import('../viewer/vueapp/src/components/summary/dashboardConfig.js');
-const { viewModeLabelKey, fieldCountLimits, MAX_FIELDS, metricAggsFor, allowsCompare, hasLevels, boxMetric, boxRank } = await import('../viewer/vueapp/src/components/summary/widgets/viewModes.js');
+const { viewModeLabelKey, fieldCountLimits, MAX_FIELDS, metricAggsFor, allowsCompare, hasLevels, boxMetric, boxRank, isFieldPair, isFlowMapMode, fieldUsableBy } = await import('../viewer/vueapp/src/components/summary/widgets/viewModes.js');
 const { widgetFullPageLink, widgetFields, hierarchyFields, defaultWidgetTitle, pageExpression, combinedExpression, metricHistoKey, compareOffset, widgetThresholds, thresholdColor, summaryRequestWidget, circleColorFieldUsable, circleColorDbField } = await import('../viewer/vueapp/src/components/summary/widgets/widgetData.js');
 const { findTreeRoot, buildConnectionTree, MAX_TREE_CHILDREN, MAX_TREE_NODES } = await import('../viewer/vueapp/src/components/summary/widgets/connectionTree.js');
 const { showsOwnLayout, defaultDashboardId, FALLBACK_DEFAULT_ID } = await import('../viewer/vueapp/src/components/summary/systemDashboards.js');
@@ -165,7 +165,8 @@ describe('normalizeWidget', () => {
     const saved = {
       id: 'w', viewMode: 'bar', field: 'port.dst', fields: ['port.dst'], orderBy: 'key', bucketInterval: 10,
       orientation: 'horizontal', treeRoot: '10.0.0.1', treeDepth: 4, gaugeMax: 100, gaugeShape: 'circle', gaugeWarn: 50, gaugeCrit: 90,
-      seriesType: 'lines', yScale: 'log', width: 3, height: 2, title: 'Ports'
+      seriesType: 'lines', yScale: 'log', width: 3, height: 2, title: 'Ports',
+      annotations: [{ kind: 'note', time: 1700000000, label: 'Change', color: '#1e88e5' }]
     };
     const entry = { ...normalizeWidget(saved), data: [{ item: 80 }], loading: false, error: null, otherData: null };
     const again = normalizeWidget(entry);
@@ -180,6 +181,29 @@ describe('normalizeWidget', () => {
     assert.equal(normalizeWidget({ viewMode: 'gauge' }).gaugeShape, 'arc');
     assert.equal(normalizeWidget({ viewMode: 'gauge', gaugeShape: 'donut' }).gaugeShape, 'arc');
     assert.equal(normalizeWidget({ viewMode: 'gauge', gaugeShape: 5 }).gaugeShape, 'arc');
+  });
+
+  test('a widget keeps its valid annotations only', () => {
+    assert.deepEqual(normalizeWidget({ viewMode: 'timeline' }).annotations, []);
+    assert.deepEqual(normalizeWidget({ viewMode: 'timeline', annotations: 'nope' }).annotations, []);
+    assert.deepEqual(normalizeWidget({
+      viewMode: 'timeline',
+      annotations: [{ kind: 'search', expression: ' tags == x ', label: 'X', color: '#e53935' }, { kind: 'note' }, 7]
+    }).annotations, [{ kind: 'search', expression: 'tags == x', label: 'X', color: '#e53935' }]);
+  });
+});
+
+describe('flow map view mode', () => {
+  test('takes a source and a destination geo field', () => {
+    assert.deepEqual(fieldCountLimits('flowmap'), [2, 2]);
+    assert.equal(isFieldPair('flowmap'), true);
+    assert.equal(isFlowMapMode('flowmap'), true);
+    assert.equal(isFlowMapMode('map'), false);
+    assert.equal(fieldUsableBy('flowmap', { exp: 'country.src', dbField: 'source.geo.country_iso_code' }, 'src'), true);
+    assert.equal(fieldUsableBy('flowmap', { exp: 'asn.src', dbField: 'srcASN' }, 'src'), false);
+    assert.equal(fieldUsableBy('flowmap', { exp: 'http.xff.country', dbField: 'http.xffGEO' }, 'dst'), true);
+    assert.equal(fieldUsableBy('flowmap', undefined, 'dst'), false);
+    assert.equal(viewModeLabelKey('flowmap'), 'sessions.summary.flowmapView');
   });
 });
 
