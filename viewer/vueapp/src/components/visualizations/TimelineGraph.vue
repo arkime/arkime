@@ -497,6 +497,9 @@ export default {
         // clipped by the canvas edge.
         padding: [4, 4, 0, 0],
         legend: { show: false }, // tooltip overlay carries the same info
+        // the time axis in the timezone setting, like the tooltip: GMT is
+        // UTC, local and localtz the browser's zone (uPlot's default)
+        ...(this.timezone === 'gmt' ? { tzDate: (ts) => uPlot.tzDate(new Date(ts * 1000), 'Etc/UTC') } : {}),
         scales: {
           x: { time: true },
           // asinh scale (distr:4) compresses outliers like log but is

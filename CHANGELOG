@@ -154,6 +154,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4513 Timeline and area widgets can have up to 3 annotations: a note marks a time, a search marks each run of time buckets with sessions matching its expression
   - #4514 Dashboard widgets of destination ip and port (ip.dst:port, the Servers table of most dashboards) ranked by sessions or by a sum are several times faster on OpenSearch/Elasticsearch: the top addresses and their top ports are searched as two fields instead of running a script on every session, falling back to the script when that can't be shown to give the same values
   - #4515 Fix ip.src == 1.2.3.4.5/16 not being an error and 1.2.3.4.5:80 searching the port alone; file == a name that several nodes have searching only one of them; and the SPI View index limit (spiDataMaxIndices) keeping an undated queryExtraIndices index over newer ones
+  - #4516 Dashboards can have up to 3 annotations of their own, set in the dashboard settings and drawn on every timeline and area widget beside each widget's own
+  - #4516 Fix the time axis of timeline graphs showing the browser's time zone instead of the time zone setting (GMT, say)
 ## Cont3xt
   - #4488 New VPNDetection integration for IPs, shows VPN, Tor exit, privacy relay and proxy flags (thanks @UmanShahzad)
   - #4494 New SourceIP.io integration for IPs, shows the operators that publish an IP and how they use it, plus its ASN origins with RPKI status and registry allocation; works without a key at 100 lookups a day (thanks @AlanKK)

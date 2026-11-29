@@ -542,6 +542,8 @@
       "colorPalette": "チャートのカラーパレット",
       "dashboardFilter": "ダッシュボードフィルター",
       "dashboardFilterTip": "グローバル検索に加えて、このダッシュボードのすべてのウィジェットに適用される検索式。ウィジェットのローカルフィルターはさらにその上に適用されます",
+      "dashboardAnnotation": "ダッシュボードの注釈",
+      "dashboardAnnotationsTip": "このダッシュボードのすべてのタイムラインとエリアのウィジェットに、各ウィジェット自身の注釈と並べて描かれるメモと検索。メモはその時刻に、検索はそのセッションがある所に描かれます",
       "dashboardSettings": "ダッシュボード設定",
       "invalidField": "無効なフィールド",
       "configureWidget": "編集をクリックしてこのウィジェットを設定してください",

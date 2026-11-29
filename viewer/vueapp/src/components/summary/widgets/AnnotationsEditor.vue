@@ -11,14 +11,12 @@ widget editor turns them into the widget's annotations on save.
 <template>
   <div class="annotations-editor mb-3">
     <div class="d-flex align-center mb-1">
-      <span
-        id="widgetAnnotations"
-        class="annotations-editor__title cursor-help">
+      <span class="annotations-editor__title cursor-help">
         {{ $t('sessions.summary.widget.annotations') }}
         <v-tooltip
-          activator="#widgetAnnotations"
+          activator="parent"
           max-width="400">
-          {{ $t('sessions.summary.widget.annotationsTip') }}
+          {{ tip || $t('sessions.summary.widget.annotationsTip') }}
         </v-tooltip>
       </span>
       <v-btn
@@ -79,7 +77,7 @@ widget editor turns them into the widget's annotations on save.
         </template>
         <div class="annotations-editor__colors">
           <button
-            v-for="c in ANNOTATION_COLORS"
+            v-for="c in colors"
             :key="c"
             type="button"
             class="annotations-editor__color"
@@ -112,7 +110,11 @@ const props = defineProps({
   // [{ kind, time (text), expression, label, color }]
   modelValue: { type: Array, required: true },
   // a new note starts at this time (text), the search's start, say
-  defaultTime: { type: String, default: '' }
+  defaultTime: { type: String, default: '' },
+  // the title's tooltip, the widget editor's when ''
+  tip: { type: String, default: '' },
+  // the colors a row can take, a new row the first one no other row has
+  colors: { type: Array, default: () => ANNOTATION_COLORS }
 });
 const emit = defineEmits(['update:modelValue']);
 
@@ -129,7 +131,7 @@ const remove = (i) => {
 const add = () => {
   if (props.modelValue.length >= MAX_ANNOTATIONS) { return; }
   const used = new Set(props.modelValue.map(r => r.color));
-  const color = ANNOTATION_COLORS.find(c => !used.has(c)) || ANNOTATION_COLORS[0];
+  const color = props.colors.find(c => !used.has(c)) || props.colors[0];
   emit('update:modelValue', [...props.modelValue, { kind: 'search', time: props.defaultTime, expression: '', label: '', color }]);
 };
 </script>

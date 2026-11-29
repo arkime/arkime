@@ -204,6 +204,7 @@ SPDX-License-Identifier: Apache-2.0
     <DashboardSettingsModal
       :show="settingsShow"
       :expression="dashboardExpression"
+      :annotations="dashboardAnnotations"
       @close="settingsShow = false"
       @apply="applyDashboardSettings" />
 
@@ -247,6 +248,7 @@ import { createShareableService } from '../users/ShareableService';
 import { CHART_PALETTES, normalizePalette } from '../summary/widgets/chartColors';
 import { toV6Shape, makeWidgetDef, defaultWidgets, widgetsFromConfig, migrateDashboard, DASHBOARD_VERSION } from '../summary/dashboardConfig';
 import { systemDashboard, isSystemId, defaultDashboardId, pickedDefaultId, showsOwnLayout } from '../summary/systemDashboards';
+import { normalizeAnnotations } from '../summary/widgets/timelineAnnotations';
 import { ArkimeError } from '@common/fetchWrapper.js';
 import { dashboardVariables, controlFilter, variableText, withoutVariableParams } from '../summary/widgets/dashboardVariables';
 
@@ -274,6 +276,9 @@ export default {
       // the dashboard's own filter (data.expression), ANDed with the search
       // for every widget; edited in the settings dialog
       dashboardExpression: '',
+      // the dashboard's annotations (data.annotations), drawn on every
+      // timeline and area widget; edited in the settings dialog
+      dashboardAnnotations: [],
       settingsShow: false,
       // bumped when a dashboard is saved, renamed or deleted, so the lists
       // on the page (the navigation widget) reload
@@ -353,6 +358,7 @@ export default {
         version: DASHBOARD_VERSION,
         colorScheme: this.colorScheme,
         ...(this.dashboardExpression ? { expression: this.dashboardExpression } : {}),
+        ...(this.dashboardAnnotations.length ? { annotations: this.dashboardAnnotations } : {}),
         widgets: this.widgets,
         ...toV6Shape(this.widgets)
       };
@@ -421,10 +427,17 @@ export default {
       this.dashboardExpression = typeof value === 'string' ? value.trim() : '';
       this.$store.commit('setDashboardExpression', this.dashboardExpression);
     },
-    // the settings dialog's Apply: a changed filter reloads every widget
-    applyDashboardSettings: function ({ expression }) {
-      if ((expression || '') === this.dashboardExpression) { return; }
+    setDashboardAnnotations: function (value) {
+      this.dashboardAnnotations = normalizeAnnotations(value);
+      this.$store.commit('setDashboardAnnotations', this.dashboardAnnotations);
+    },
+    // the settings dialog's Apply: a changed filter or annotations reloads
+    // every widget
+    applyDashboardSettings: function ({ expression, annotations }) {
+      const sameAnnotations = JSON.stringify(normalizeAnnotations(annotations)) === JSON.stringify(this.dashboardAnnotations);
+      if ((expression || '') === this.dashboardExpression && sameAnnotations) { return; }
       this.setDashboardExpression(expression);
+      this.setDashboardAnnotations(annotations);
       this.reloadSummaryView();
       this.saveDashboardConfig();
     },
@@ -511,6 +524,7 @@ export default {
       this.widgets = widgetsFromConfig(cfg);
       this.colorScheme = normalizePalette(cfg?.colorScheme);
       this.setDashboardExpression(cfg?.expression);
+      this.setDashboardAnnotations(cfg?.annotations);
     },
     loadDashboardConfig: async function () {
       // a dashboard named in the url comes first; an unknown one is dropped
@@ -572,6 +586,7 @@ export default {
 
       this.widgets = this.defaultWidgets();
       this.setDashboardExpression('');
+      this.setDashboardAnnotations([]);
       this.configLoaded = true;
     },
     // the per-user state: what the page shows, with the saved or system
@@ -607,6 +622,7 @@ export default {
         this.widgets = this.defaultWidgets();
         this.colorScheme = 'rainbow';
         this.setDashboardExpression('');
+        this.setDashboardAnnotations([]);
         this.setDashboardParam('');
       }
       this.reloadSummaryView();

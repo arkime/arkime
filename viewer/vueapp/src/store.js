@@ -31,6 +31,9 @@ const store = createStore({
     expression: undefined,
     // the shown dashboard's own filter (data.expression), ANDed with the search
     dashboardExpression: '',
+    // the shown dashboard's annotations (data.annotations), drawn on every
+    // timeline and area widget beside the widget's own
+    dashboardAnnotations: [],
     // the dashboard's control widgets' variables and their picked values:
     // { name: { field, applyAll, values } } (see dashboardVariables.js)
     dashboardVariables: {},
@@ -173,6 +176,9 @@ const store = createStore({
     },
     setDashboardExpression (state, value) {
       state.dashboardExpression = typeof value === 'string' ? value.trim() : '';
+    },
+    setDashboardAnnotations (state, value) {
+      state.dashboardAnnotations = Array.isArray(value) ? value : [];
     },
     setDashboardVariables (state, value) {
       state.dashboardVariables = value && typeof value === 'object' ? value : {};

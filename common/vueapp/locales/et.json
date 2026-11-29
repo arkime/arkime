@@ -542,6 +542,8 @@
       "colorPalette": "Diagrammi värvipalett",
       "dashboardFilter": "Töölaua filter",
       "dashboardFilterTip": "Otsinguavaldis, mida rakendatakse lisaks üldotsingule kõigile selle töölaua vidinatele; vidina kohalik filter rakendub selle peale",
+      "dashboardAnnotation": "Töölaua märge",
+      "dashboardAnnotationsTip": "Märkmed ja otsingud, mis joonistatakse selle töölaua igale ajajoone ja pindala vidinale lisaks vidina enda omadele: märge oma ajal, otsing seal, kus on selle seansid",
       "dashboardSettings": "Töölaua seaded",
       "invalidField": "Vigane väli",
       "configureWidget": "Selle vidina seadistamiseks klõpsa muutmisel",

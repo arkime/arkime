@@ -9,10 +9,10 @@ per-widget View/expression. The plotted series follows the widget's metric:
 field it draws one series per top value of that field instead (stacked, or
 overlaid lines), from each value's own graph. Bars or lines, on a linear or log
 y axis, per the widget; the area widget is the same timeline drawn as filled
-areas (stacked bands, or overlaid). Its annotations draw over it: a note at
-its time, a search's runs of buckets with matching sessions (one more graph
-fetch each, the widget's with the search ANDed in). Drag-select emits a new
-time range to the host.
+areas (stacked bands, or overlaid). Its annotations, the dashboard's then its
+own, draw over it: a note at its time, a search's runs of buckets with
+matching sessions (one more graph fetch each, the widget's with the search
+ANDed in). Drag-select emits a new time range to the host.
 -->
 <template>
   <WidgetCard
@@ -41,12 +41,18 @@ time range to the host.
             :style="{ background: s.color }" />
           {{ s.label }}
         </span>
-        <!-- the annotations: a dashed swatch for a note, a solid one for a search -->
+        <!-- the annotations: a dashed swatch for a note, a solid one for a
+             search; the dashboard's (on every timeline) have its icon -->
         <span
           v-for="m in marks"
           :key="m.key"
           class="timeline-widget__legend-item"
-          :title="m.error || m.label">
+          :title="m.error || (m.dashboard ? `${$t('sessions.summary.dashboardAnnotation')}: ${m.label}` : m.label)">
+          <v-icon
+            v-if="m.dashboard"
+            icon="mdi-view-dashboard-outline"
+            size="x-small"
+            class="timeline-widget__mark-dashboard" />
           <span
             class="timeline-widget__mark"
             :class="{ 'timeline-widget__mark--note': m.kind === 'note' }"
@@ -87,7 +93,7 @@ import TimelineGraph from '../../visualizations/TimelineGraph.vue';
 import FieldService from '../../search/FieldService';
 import { useSpigraphWidget } from './useSpigraphWidget';
 import { metricHistoKey, widgetPercentile, fetchGraph, fetchSplitGraph, compareOffset, widgetThresholds, metricLabel as metricLabelFor } from './widgetData';
-import { annotationMarks, annotationSearches, annotationWidget } from './timelineAnnotations';
+import { annotationMarks, annotationSearches, annotationWidget, timelineAnnotations } from './timelineAnnotations';
 import { resolveMessage } from '@common/resolveI18nMessage';
 import { colorRange } from './chartColors';
 import { metricSeries } from '../../visualizations/metrics.js';
@@ -190,7 +196,7 @@ const { loading, error, fetchData } = useSpigraphWidget(
   () => props.reloadNonce,
   (res) => {
     const seq = ++resultSeq;
-    marks.value = annotationMarks(props.widget.annotations, res.annotations, (res.graph?.interval || 60) * 1000);
+    marks.value = annotationMarks(res.annotationList, res.annotations, (res.graph?.interval || 60) * 1000);
     if (split.value) { applySplit(res, seq); return; }
     if (res.prevGraph) { applyCompare(res, seq); return; }
     seriesDefs.value = null;
@@ -198,8 +204,10 @@ const { loading, error, fetchData } = useSpigraphWidget(
   },
   async (route, s, widget, opts) => {
     // each search annotation's own timeline, beside the widget's; one that
-    // fails (a bad expression) is shown as an error, the graph still draws
-    const annotations = Promise.all(annotationSearches(widget.annotations).map(a =>
+    // fails (a bad expression) is shown as an error, the graph still draws.
+    // The list goes with the results, so a later change can't mismatch them
+    const annotationList = timelineAnnotations(store.state.dashboardAnnotations, widget.annotations);
+    const annotations = Promise.all(annotationSearches(annotationList).map(a =>
       fetchGraph(route, s, annotationWidget(widget, a), opts)
         .then(r => ({ points: r?.graph?.sessionsHisto || [] }))
         .catch(err => {
@@ -214,7 +222,7 @@ const { loading, error, fetchData } = useSpigraphWidget(
       return { ...now, prevGraph: prev?.graph || {}, shift };
     };
     const [res, annotationResults] = await Promise.all([graph(), annotations]);
-    return { ...res, annotations: annotationResults };
+    return { ...res, annotations: annotationResults, annotationList };
   }
 );
 
@@ -279,6 +287,10 @@ const timezone = computed(() => store.state.user?.settings?.timezone || 'local')
 }
 .timeline-widget__mark--note {
   border-left-style: dashed;
+}
+.timeline-widget__mark-dashboard {
+  opacity: 0.7;
+  margin-right: -0.15rem;
 }
 .timeline-widget__swatch {
   display: inline-block;

@@ -93,7 +93,7 @@ export function annotationSpans (points, intervalMs) {
 
 /**
  * The markers a timeline draws for a widget's annotations: [{ key, kind,
- * label, color, spans: [{ from, to, count }], error }]. A note is one span
+ * label, color, dashboard, spans: [{ from, to, count }], error }]. A note is one span
  * of no width at its time (count null); a search's spans are its matching
  * runs of buckets, from results[i] ({ points } or { error }), one per search
  * in order.
@@ -101,7 +101,7 @@ export function annotationSpans (points, intervalMs) {
 export function annotationMarks (annotations, results, intervalMs) {
   let s = 0;
   return (annotations || []).map((a, i) => {
-    const base = { key: `a${i}`, kind: a.kind, label: annotationLabel(a), color: a.color };
+    const base = { key: `a${i}`, kind: a.kind, label: annotationLabel(a), color: a.color, dashboard: !!a.dashboard };
     if (a.kind === 'note') {
       const ms = a.time * 1000;
       return { ...base, spans: [{ from: ms, to: ms, count: null }], error: '' };
@@ -109,4 +109,48 @@ export function annotationMarks (annotations, results, intervalMs) {
     const res = results?.[s++] || {};
     return { ...base, spans: res.error ? [] : annotationSpans(res.points, intervalMs), error: res.error || '' };
   });
+}
+
+/**
+ * What a timeline widget draws: the dashboard's annotations (on every
+ * timeline and area widget, each marked dashboard: true) then the widget's
+ * own, up to MAX_ANNOTATIONS of each.
+ */
+export function timelineAnnotations (dashboard, own) {
+  return [
+    ...normalizeAnnotations(dashboard).map(a => ({ ...a, dashboard: true })),
+    ...normalizeAnnotations(own)
+  ];
+}
+
+/**
+ * An editor's rows (AnnotationsEditor: { kind, time (text), expression,
+ * label, color }) as annotations, a note's time read by parseTime (text ->
+ * seconds, 0 when it isn't one). Returns { annotations } or, for the first
+ * row that isn't complete, { error, params } (an i18n key and its values).
+ */
+export function annotationsFromRows (rows, parseTime) {
+  const annotations = [];
+  for (const row of rows || []) {
+    if (row.kind === 'note') {
+      const time = parseTime(row.time);
+      if (!time) { return { error: 'sessions.summary.widget.annotationTimeInvalid', params: { time: row.time || '' } }; }
+      annotations.push({ kind: 'note', time, label: row.label, color: row.color });
+    } else {
+      if (!row.expression?.trim()) { return { error: 'sessions.summary.widget.annotationExpressionRequired', params: {} }; }
+      annotations.push({ kind: 'search', expression: row.expression, label: row.label, color: row.color });
+    }
+  }
+  return { annotations: normalizeAnnotations(annotations) };
+}
+
+/** Saved annotations as an editor's rows, a note's time shown by timeText (seconds -> text). */
+export function annotationRows (annotations, timeText) {
+  return normalizeAnnotations(annotations).map(a => ({
+    kind: a.kind,
+    time: a.kind === 'note' ? timeText(a.time) : '',
+    expression: a.expression || '',
+    label: a.label,
+    color: a.color
+  }));
 }
