@@ -14,7 +14,7 @@ by rank. Metric columns are the widget's metrics[] (falls back to metricType).
     :loading="loading"
     :error="error"
     :has-data="hasData"
-    :info-items="infoItems"
+    :info-items="cardInfoItems"
     :link="link"
     :graph="graphDef"
     :show-export="hasData"
@@ -115,6 +115,16 @@ const { loading, error, fetchData } = useSpigraphWidget(
 const fieldObjs = computed(() => fieldsData.value.map(fd => FieldService.getField(fd.exp, true)));
 const maxRows = computed(() => fieldsData.value.reduce((m, fd) => Math.max(m, fd.data?.length || 0), 0));
 const hasData = computed(() => maxRows.value > 0);
+
+// a percentile ranks the values with the most sessions: say so when a field has more
+const cardInfoItems = computed(() => {
+  const among = fieldsData.value.reduce((m, fd) => Math.max(m, fd.rankedAmong || 0), 0);
+  if (!among) { return props.infoItems; }
+  return [...props.infoItems, {
+    label: t('sessions.summary.widget.rankedAmong'),
+    value: t('sessions.summary.widget.rankedAmongValue', { count: among.toLocaleString() })
+  }];
+});
 
 const title = computed(() => props.widget.title ||
   fieldsData.value.map(fd => fd.friendlyName).join(' / ') ||

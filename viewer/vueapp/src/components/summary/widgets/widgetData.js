@@ -547,7 +547,9 @@ export async function fetchSummaryFields (route, store, widget, { signal, exclud
       exp,
       friendlyName: FieldService.getField(exp, true)?.friendlyName || exp,
       data: chunk?.data || [],
-      error: chunk?.error || null
+      error: chunk?.error || null,
+      // a percentile ranking only looked at this many of the field's values
+      rankedAmong: chunk?.rankedAmong || 0
     };
   });
 }

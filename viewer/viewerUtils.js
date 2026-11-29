@@ -121,12 +121,22 @@ class ViewerUtils {
   // values are bucket bounds, so readers clamp them to the bucket's min and
   // max (percentileAggs adds them), which keeps one session's value exact.
   static PERCENTILE_HDR_DIGITS = 2;
-  static percentileAgg (field, percents) {
+  // A ranking's candidates (see PERCENTILE_RANK_CANDIDATES) each get a digest
+  // on every shard, and there a t-digest is the one to use: many HDR
+  // histograms take GBs the request circuit breaker doesn't count (2000
+  // candidates over 94 daily indices tripped the parent breaker of a 12 GB
+  // heap), a t-digest's memory is counted and several times less. At the
+  // default compression (100) its p95 of a long tailed field was 8 to 34% too
+  // high, at 300 within 2%, as the HDR histogram is.
+  static PERCENTILE_TDIGEST_COMPRESSION = 300;
+  static percentileAgg (field, percents, tdigest = false) {
     return {
       percentiles: {
         field,
         percents: [...new Set([].concat(percents))],
-        hdr: { number_of_significant_value_digits: ViewerUtils.PERCENTILE_HDR_DIGITS }
+        ...(tdigest
+          ? { tdigest: { compression: ViewerUtils.PERCENTILE_TDIGEST_COMPRESSION } }
+          : { hdr: { number_of_significant_value_digits: ViewerUtils.PERCENTILE_HDR_DIGITS } })
       }
     };
   }
@@ -134,9 +144,9 @@ class ViewerUtils {
   // ----------------------------------------------------------------------------
   // A percentile aggregation named aggName, plus the min and max of the field
   // (aggName + 'Mn', aggName + 'Mx') that percentileIn clamps it with.
-  static percentileAggs (aggName, field, percents) {
+  static percentileAggs (aggName, field, percents, tdigest = false) {
     return {
-      [aggName]: ViewerUtils.percentileAgg(field, percents),
+      [aggName]: ViewerUtils.percentileAgg(field, percents, tdigest),
       [`${aggName}Mn`]: { min: { field } },
       [`${aggName}Mx`]: { max: { field } }
     };
@@ -147,6 +157,30 @@ class ViewerUtils {
   // multi-value metric syntax, name[95.0]).
   static percentileOrderKey (aggName, percent) {
     return `${aggName}[${Number(percent).toFixed(1)}]`;
+  }
+
+  // ----------------------------------------------------------------------------
+  // A ranking by a percentile looks at the values with the most sessions and
+  // ranks those here, rather than having the database order by the percentile:
+  // that keeps a digest for every value of the field on every shard (GBs for
+  // a field like an ip, and minutes), and the values that win are mostly the
+  // ones with a session or two, whose percentile is that session's own
+  static PERCENTILE_RANK_CANDIDATES = 1000;
+
+  // ----------------------------------------------------------------------------
+  // Terms buckets (each with the percentile aggregation aggName built by
+  // percentileAggs) ranked by that percentile, clamped as percentileIn does;
+  // the ones with no value keep their order, after the rest
+  static rankByPercentile (buckets, aggName, percent, order = 'desc') {
+    const dir = order === 'asc' ? 1 : -1;
+    const ranked = [];
+    const unranked = [];
+    for (const bucket of buckets ?? []) {
+      (ViewerUtils.percentileHasValue(bucket[aggName], percent) ? ranked : unranked).push(bucket);
+    }
+    const value = new Map(ranked.map(bucket => [bucket, ViewerUtils.percentileIn(bucket, aggName, percent)]));
+    ranked.sort((a, b) => dir * (value.get(a) - value.get(b)));
+    return [...ranked, ...unranked];
   }
 
   // ----------------------------------------------------------------------------
