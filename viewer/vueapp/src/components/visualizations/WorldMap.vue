@@ -43,13 +43,52 @@ methods exposed on this ref, and dispatches the country-click filter.
           @mouseenter="(e) => onHover(e, feat)"
           @mouseleave="onLeave"
           @click="onClick(feat)" />
+        <!-- a flow map's source -> destination lines, the busiest first so
+             the thinner ones stay on top; a pair inside one country is a ring -->
+        <g
+          v-if="flowLines.length"
+          class="world-map-flows">
+          <template
+            v-for="f in flowLines"
+            :key="f.key">
+            <circle
+              v-if="f.self"
+              :cx="f.start[0]"
+              :cy="f.start[1]"
+              :r="2 + f.width"
+              :stroke-width="Math.max(1, f.width / 2)"
+              class="world-map-flow world-map-flow--self"
+              @mouseenter="(e) => onFlowHover(e, f)"
+              @mouseleave="onLeave"
+              @click="onFlowClick(f)" />
+            <template v-else>
+              <path
+                :d="f.d"
+                :stroke-width="f.width"
+                class="world-map-flow"
+                @mouseenter="(e) => onFlowHover(e, f)"
+                @mouseleave="onLeave"
+                @click="onFlowClick(f)" />
+              <circle
+                :cx="f.end[0]"
+                :cy="f.end[1]"
+                :r="1.5 + f.width / 2"
+                class="world-map-flow-end" />
+            </template>
+          </template>
+        </g>
       </g>
     </svg>
     <div
       v-if="hover"
       class="world-map-tooltip"
       :style="{left: hover.x + 'px', top: hover.y + 'px'}">
-      <strong>{{ hover.name }}</strong>{{ hover.code ? ` (${hover.code})` : '' }} —
+      <template v-if="hover.flow">
+        <strong>{{ hover.flow }}</strong> —
+      </template>
+      <template v-else>
+        <strong>{{ hover.name }}</strong>{{ hover.code ? ` (${hover.code})` : '' }} —
+      </template>
       {{ formatValue ? formatValue(hover.value || 0) : commaString(hover.value || 0) }}
     </div>
     <div class="world-map-zoom-buttons">
@@ -77,6 +116,7 @@ methods exposed on this ref, and dispatches the country-click filter.
 import { commaString } from '@common/vueFilters.js';
 import { themedColor } from '@common/themes/themedColor.js';
 import { ALPHA2_TO_NUMERIC } from '@common/alpha2ToNumeric.js';
+import { flowArc, flowWidth } from '../summary/widgets/flowMap.js';
 
 const ZOOM_STEP = 1.4;
 const ZOOM_MIN = 1;
@@ -97,9 +137,11 @@ export default {
     // when set it replaces the src/dst/xffGeo layers
     layerValues: { type: Object, default: null },
     // how the tooltip shows a layerValues value (eg bytes), a comma count by default
-    formatValue: { type: Function, default: null }
+    formatValue: { type: Function, default: null },
+    // a flow map's lines, [{ src, dst, value }] (alpha-2 codes), busiest first
+    flows: { type: Array, default: null }
   },
-  emits: ['regionClick', 'updateLegend'],
+  emits: ['regionClick', 'flowClick', 'updateLegend'],
   data () {
     return {
       ready: false,
@@ -109,6 +151,7 @@ export default {
       sphere: null,
       d3: null,
       pathGen: null,
+      projection: null,
       colorScale: null,
       values: {},
       hover: null,
@@ -131,6 +174,54 @@ export default {
         transform: `translate(${this.panX}px, ${this.panY}px) scale(${this.zoomLevel})`,
         transformOrigin: 'center'
       };
+    },
+    // where a country's flow lines start and end, by numeric id: the middle of
+    // its largest piece of land, so the US's is in the lower 48, not off
+    // toward Alaska, and France's in Europe rather than near French Guiana
+    anchors () {
+      const d3 = this.d3;
+      if (!d3 || !this.projection) { return {}; }
+      const out = {};
+      for (const feat of this.features) {
+        let geom = feat.geometry;
+        if (!geom) { continue; }
+        if (geom.type === 'MultiPolygon') {
+          let best = null;
+          let bestArea = -1;
+          for (const coordinates of geom.coordinates) {
+            const piece = { type: 'Polygon', coordinates };
+            const area = d3.geoArea(piece);
+            if (area > bestArea) { bestArea = area; best = piece; }
+          }
+          geom = best;
+        }
+        const p = this.projection(d3.geoCentroid(geom));
+        if (p && Number.isFinite(p[0]) && Number.isFinite(p[1])) { out[feat.id] = p; }
+      }
+      return out;
+    },
+    // the flows as drawn: a curve from source to destination (a ring for one
+    // country to itself), as wide as its sessions; pairs off the map are left out
+    flowLines () {
+      if (!this.flows?.length) { return []; }
+      const at = (code) => this.anchors[ALPHA2_TO_NUMERIC[code]];
+      const max = Math.max(...this.flows.map(f => f.value));
+      const out = [];
+      for (const f of this.flows) {
+        const start = at(f.src);
+        const end = at(f.dst);
+        if (!start || !end) { continue; }
+        const width = flowWidth(f.value, max);
+        const self = f.src === f.dst;
+        out.push({ ...f, key: `${f.src}>${f.dst}`, start, end, width, self, d: self ? '' : flowArc(start, end).d });
+      }
+      return out;
+    },
+    // country names by numeric id, for the flow tooltip
+    namesById () {
+      const out = {};
+      for (const feat of this.features) { out[feat.id] = feat.properties?.name || feat.id; }
+      return out;
     },
     // Reverse alpha-2 → numeric lookup, materialized once for hover labels.
     numericToAlpha2 () {
@@ -198,6 +289,7 @@ export default {
       this.height = Math.max(120, host.clientHeight || Math.round(this.width * 0.45));
       const projection = this.d3.geoNaturalEarth1()
         .fitSize([this.width, this.height], fc);
+      this.projection = projection;
       this.pathGen = this.d3.geoPath(projection);
     },
     recomputeValues () {
@@ -264,6 +356,20 @@ export default {
       };
     },
     onLeave () { this.hover = null; },
+    onFlowHover (e, f) {
+      const rect = this.$refs.host.getBoundingClientRect();
+      const country = (code) => this.namesById[ALPHA2_TO_NUMERIC[code]] || code;
+      this.hover = {
+        x: e.clientX - rect.left + 8,
+        y: e.clientY - rect.top + 8,
+        flow: f.self ? `${country(f.src)} (${f.src})` : `${country(f.src)} → ${country(f.dst)}`,
+        value: f.value
+      };
+    },
+    onFlowClick (f) {
+      if (this.wasDragged) return;
+      this.$emit('flowClick', { src: f.src, dst: f.dst });
+    },
     onClick (feat) {
       // Suppress click-to-filter when the user just panned. wasDragged
       // resets on the next mousedown.
@@ -383,6 +489,29 @@ export default {
 .world-map-country:hover {
   stroke: #fff;
   stroke-width: 1;
+}
+/* the flow lines: no fill, so the countries under a curve's bend stay
+   hoverable; the stroke keeps its width as the map zooms */
+.world-map-flow {
+  fill: none;
+  stroke: #ff6d00;
+  stroke-opacity: 0.75;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+.world-map-flow:hover {
+  stroke-opacity: 1;
+}
+.world-map-flow--self {
+  fill: rgba(255, 109, 0, 0.15);
+}
+.world-map-flow-end {
+  fill: #ff6d00;
+  pointer-events: none;
+}
+.arkime-world-map svg.is-dragging .world-map-flow {
+  pointer-events: none;
 }
 .world-map-tooltip {
   position: absolute;

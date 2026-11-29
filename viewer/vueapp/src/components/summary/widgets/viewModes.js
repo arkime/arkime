@@ -46,6 +46,7 @@ export const VIEW_MODE_LABEL_KEYS = {
   mosaic: 'sessions.summary.mosaicView',
   waffle: 'sessions.summary.waffleView',
   map: 'sessions.summary.mapView',
+  flowmap: 'sessions.summary.flowmapView',
   stats: 'sessions.summary.statsView',
   time: 'sessions.summary.timeView',
   metric: 'sessions.summary.metricView',
@@ -60,7 +61,7 @@ export const VIEW_MODE_LABEL_KEYS = {
 export const viewModeLabelKey = (viewMode) => (Object.hasOwn(VIEW_MODE_LABEL_KEYS, viewMode) ? VIEW_MODE_LABEL_KEYS[viewMode] : undefined);
 
 // Field-bound types: aggregate one field's top-N values (require a field).
-export const FIELD_VIEW_MODES = ['bar', 'pie', 'table', 'heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'tagcloud', 'waffle', 'combo', 'scatter', 'boxplot', 'control'];
+export const FIELD_VIEW_MODES = ['bar', 'pie', 'table', 'heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'tagcloud', 'waffle', 'combo', 'scatter', 'boxplot', 'control', 'flowmap'];
 
 // Session-wide types: describe the whole result set (no field, fed by the host's
 // global stats chunk). (map is field-bound — it plots a chosen geo field.)
@@ -72,6 +73,14 @@ export const TIMELINE_VIEW_MODES = ['timeline', 'area'];
 
 // Field-bound to a geo field only (country/*.geo): the map choropleth.
 export const GEO_FIELD_VIEW_MODES = ['map'];
+
+// A source and a destination geo field: the flow map's lines between the
+// countries of each of their top pairs.
+export const FLOW_MAP_VIEW_MODES = ['flowmap'];
+/** True for the flow map. */
+export const isFlowMapMode = (viewMode) => FLOW_MAP_VIEW_MODES.includes(viewMode);
+/** True for a geo field (a country code: country.* or a *GEO db field). */
+export const isGeoField = (f) => !!f && (!!f.exp?.startsWith('country.') || /GEO$/.test(f.dbField || '') || /GEO$/.test(f.dbField2 || ''));
 
 // Field is optional: a big-number metric over the whole result set, or one
 // number per top-N value when a field is chosen.
@@ -208,7 +217,7 @@ export const Y_SCALES = ['linear', 'log', 'percent'];
 // Types that honor a result limit. bar/pie/table/heatmap/treemap/sankey/
 // intersection cap their top-N values; connections uses it as a session sample
 // size (see SAMPLE_SIZE_VIEW_MODES).
-export const LENGTH_VIEW_MODES = ['bar', 'pie', 'table', 'heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'metric', 'sessions', 'tagcloud', 'waffle', 'combo', 'scatter', 'boxplot', 'control'];
+export const LENGTH_VIEW_MODES = ['bar', 'pie', 'table', 'heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'metric', 'sessions', 'tagcloud', 'waffle', 'combo', 'scatter', 'boxplot', 'control', 'flowmap'];
 
 // Types that also honor an order (direction). Only the /api/sessions/summary
 // paths pass one through; /api/spigraph, /api/spigraphhierarchy and
@@ -236,7 +245,7 @@ export const DB_FIELD_VIEW_MODES = ['connections', 'tree', 'circle'];
 // unordered set, so the editor gives each end its own picker over its own list.
 // This is a different axis from FIELD_COUNT_LIMITS: that says how many fields a
 // mode takes, this says the positions mean different things.
-export const FIELD_PAIR_VIEW_MODES = ['connections', 'tree', 'circle'];
+export const FIELD_PAIR_VIEW_MODES = ['connections', 'tree', 'circle', 'flowmap'];
 
 // A rooted tree of the src -> dst pairs: one host's connections fanned out
 // hop by hop (prototype), fed by the same /api/connections sample.
@@ -255,7 +264,7 @@ export const BUCKET_INTERVAL_VIEW_MODES = ['bar', 'pie', 'table', 'metric', 'tag
 // Types that fetch their own endpoint (spigraph / spigraphhierarchy / summary).
 // table self-fetches (one summary sub-widget per field) so it can carry multiple
 // fields and multiple metric columns.
-export const SELF_FETCH_VIEW_MODES = ['heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'map', 'table', 'metric', 'combo', 'scatter', 'boxplot', 'control'];
+export const SELF_FETCH_VIEW_MODES = ['heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'map', 'flowmap', 'table', 'metric', 'combo', 'scatter', 'boxplot', 'control'];
 
 // [min, max] fields each view mode accepts — nested combinations (pie/treemap/
 // icicle/sankey/intersection via spigraphhierarchy), side-by-side columns (table via
@@ -276,6 +285,8 @@ export const FIELD_COUNT_LIMITS = {
   // a mosaic one field's values as columns, each split by another's
   matrix: [2, 2],
   mosaic: [2, 2],
+  // a flow map's source and destination geo fields
+  flowmap: [2, 2],
   connections: [2, 2],
   tree: [2, 2],
   circle: [2, 2],
@@ -395,6 +406,8 @@ export const fieldUsableBy = (viewMode, field, position) => {
   if (isControlMode(viewMode)) {
     return !!field && !field.noFacet && !field.regex && !/textfield/.test(field.type || '') && field.exp !== 'ip.dst:port' && field.exp !== 'destination.ip:port';
   }
+  // a flow map's ends are countries
+  if (isFlowMapMode(viewMode)) { return isGeoField(field); }
   if (!DB_FIELD_VIEW_MODES.includes(viewMode)) { return true; }
   if (field?.exp === 'ip.dst:port' || field?.exp === 'destination.ip:port') {
     return position === 'dst';

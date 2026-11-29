@@ -261,6 +261,15 @@ SPDX-License-Identifier: Apache-2.0
             :link="widgetLinks[w.id]"
             @edit="openEdit(w.id)"
             @remove="removeWidgetLocal(w)" />
+          <!-- lines between the source and destination countries of the top pairs -->
+          <FlowMapWidget
+            v-else-if="w.viewMode === 'flowmap'"
+            :widget="w"
+            :reload-nonce="reloadNonce"
+            :info-items="widgetInfo(w)"
+            :link="widgetLinks[w.id]"
+            @edit="openEdit(w.id)"
+            @remove="removeWidgetLocal(w)" />
           <!-- big number(s): the metric over the result set, or per top-N value -->
           <MetricWidget
             v-else-if="w.viewMode === 'metric'"
@@ -381,6 +390,9 @@ import HierarchyWidget from './widgets/HierarchyWidget.vue';
 import MultiFieldTableWidget from './widgets/MultiFieldTableWidget.vue';
 import TimelineWidget from './widgets/TimelineWidget.vue';
 import MapWidget from './widgets/MapWidget.vue';
+import FlowMapWidget from './widgets/FlowMapWidget.vue';
+import { annotationLabel } from './widgets/timelineAnnotations';
+import { noteTimeText } from './widgets/annotationTime';
 import StatsWidget from './widgets/StatsWidget.vue';
 import TimeWidget from './widgets/TimeWidget.vue';
 import MetricWidget from './widgets/MetricWidget.vue';
@@ -714,6 +726,9 @@ const widgetInfo = (w) => {
     if (w.gaugeWarn > 0) { parts.push(`${t('sessions.summary.widget.gaugeWarn')} ${w.gaugeWarn}`); }
     if (w.gaugeCrit > 0) { parts.push(`${t('sessions.summary.widget.gaugeCrit')} ${w.gaugeCrit}`); }
     rows.push({ label: t('sessions.summary.widget.levels'), value: parts.join(', ') });
+  }
+  if (isTimelineMode(w.viewMode) && w.annotations?.length) {
+    rows.push({ label: t('sessions.summary.widget.annotations'), value: w.annotations.map(a => annotationLabel(a) || noteTimeText(a.time, store.state.user?.settings?.timezone)).join(', ') });
   }
   if (w.compare && allowsCompare(w)) {
     rows.push({ label: t('sessions.summary.widget.compare'), value: t(`sessions.summary.widget.compare-${w.compare}`) });

@@ -149,6 +149,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4509 The Sessions page timeline only has the database add up the series its graph type draws, so a new search is 2 to 4 times faster on the Sessions graph; switching to a graph type it doesn't have yet fetches that type. /api/sessions takes metric and metricOnly like /api/spigraph
   - #4510 Gauge widgets can be a half circle, three quarters of a circle, a full circle, or a horizontal or vertical bar; a metric widget with a maximum shows a progress bar under each number; fix the gauge's track being invisible
   - #4510 Dashboard widgets with nested fields (sankey, treemap, icicle, nested pie, matrix, mosaic, intersection) no longer have the database count each value's unique source and destination ips, which no widget shows, a search that could use several GB of OpenSearch/Elasticsearch memory on a large database; /api/spigraphhierarchy takes ipCounts=false to leave them out
+  - #4512 Add a flow map dashboard widget, a line from country to country for each of the busiest pairs of a source and a destination geo field, as wide as its sessions
+  - #4512 Timeline and area widgets can have up to 3 annotations: a note marks a time, a search marks each run of time buckets with sessions matching its expression
 ## Cont3xt
   - #4488 New VPNDetection integration for IPs, shows VPN, Tor exit, privacy relay and proxy flags (thanks @UmanShahzad)
   - #4494 New SourceIP.io integration for IPs, shows the operators that publish an IP and how they use it, plus its ASN origins with RPKI status and registry allocation; works without a key at 100 lookups a day (thanks @AlanKK)

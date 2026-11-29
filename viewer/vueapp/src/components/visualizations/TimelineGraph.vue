@@ -65,7 +65,12 @@ export default {
     stacked: { type: Boolean, default: false },
     // reference lines across the plot, [{ value, color }] (a widget's warning
     // and critical levels); the y axis stretches to show them
-    thresholds: { type: Array, default: () => [] }
+    thresholds: { type: Array, default: () => [] },
+    // markers over the plot at the times something happened, [{ key, kind
+    // ('note' | 'search'), label, color, spans: [{ from, to (ms), count }] }]
+    // (a widget's annotations): a note's span has no width, a search's
+    // covers its run of buckets with matches
+    annotations: { type: Array, default: () => [] }
   },
   emits: ['updateTimeRange'],
   data () {
@@ -81,6 +86,7 @@ export default {
     seriesDefs () { this.rebuild(); },
     stacked () { this.rebuild(); },
     thresholds () { this.rebuild(); },
+    annotations () { this.rebuild(); },
     showCapStartTimes () { this.rebuild(); },
     timezone () { this.rebuild(); }
   },
@@ -279,6 +285,8 @@ export default {
         ctx.restore();
       }
 
+      this.drawAnnotations(u);
+
       // Capture-restart markers — dashed red vertical + bottom triangle notch
       if (this.showCapStartTimes && this.capStartTimes?.length) {
         const restartC = '#dc3545';
@@ -306,6 +314,94 @@ export default {
         }
       }
       ctx.restore();
+    },
+    /**
+     * Annotations: a note is a dashed line at its time, a search's run of one
+     * bucket a solid line across its middle, a longer run a shaded band; each
+     * flies a small flag at the top
+     */
+    drawAnnotations (u) {
+      if (!this.annotations?.length) { return; }
+      const ctx = u.ctx;
+      const pr = uPlot.pxRatio || 1;
+      const plotTop = u.bbox.top;
+      const bottom = u.bbox.top + u.bbox.height;
+      const flag = (x, color) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x, plotTop);
+        ctx.lineTo(x + 8 * pr, plotTop + 4 * pr);
+        ctx.lineTo(x, plotTop + 8 * pr);
+        ctx.closePath();
+        ctx.fill();
+      };
+      const line = (x, color, width, dash) => {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width * pr;
+        ctx.setLineDash(dash.map(d => d * pr));
+        ctx.beginPath();
+        ctx.moveTo(x, plotTop);
+        ctx.lineTo(x, bottom);
+        ctx.stroke();
+        ctx.restore();
+      };
+      ctx.save();
+      for (const a of this.annotations) {
+        for (const span of a.spans || []) {
+          const pos = this.annotationSpanPos(u, span, true);
+          if (!pos) { continue; }
+          if (a.kind === 'note') {
+            line(pos.left, a.color, 1.5, [4, 3]);
+            flag(pos.left, a.color);
+          } else if (pos.right - pos.left <= this.bucketPx(u, true) * 1.5) {
+            const x = (pos.left + pos.right) / 2;
+            line(x, a.color, 2, []);
+            flag(x, a.color);
+          } else {
+            ctx.fillStyle = withAlpha(a.color, 0.14);
+            ctx.fillRect(pos.left, plotTop, pos.right - pos.left, bottom - plotTop);
+            line(pos.left, a.color, 1, []);
+            line(pos.right, a.color, 1, []);
+            flag(pos.left, a.color);
+          }
+        }
+      }
+      ctx.restore();
+    },
+    // a span's left and right in the plot (canvas pixels when canvas, else
+    // css pixels from the plot's left), clipped to it; null when it is outside
+    annotationSpanPos (u, span, canvas) {
+      const xMin = u.scales.x.min;
+      const xMax = u.scales.x.max;
+      const from = span.from / 1000;
+      const to = span.to / 1000;
+      if (to < xMin || from > xMax) { return null; }
+      return {
+        left: u.valToPos(Math.max(from, xMin), 'x', canvas),
+        right: u.valToPos(Math.min(to, xMax), 'x', canvas)
+      };
+    },
+    // one of the graph's own time buckets, in pixels
+    bucketPx (u, canvas) {
+      const interval = this.graphData?.interval || 60;
+      return Math.abs(u.valToPos(u.scales.x.min + interval, 'x', canvas) - u.valToPos(u.scales.x.min, 'x', canvas));
+    },
+    // the tooltip lines of the annotations under the cursor (css px from the
+    // plot's left), within a few pixels of a line
+    annotationLines (u, cursorX) {
+      const lines = [];
+      for (const a of this.annotations || []) {
+        for (const span of a.spans || []) {
+          const pos = this.annotationSpanPos(u, span, false);
+          if (!pos || cursorX < pos.left - 5 || cursorX > pos.right + 5) { continue; }
+          const count = span.count == null ? '' : ` <strong>${commaString(span.count)}</strong>`;
+          const at = span.count == null ? ` ${this.escapeHtml(timezoneDateString(span.from, this.timezone, false))}` : '';
+          lines.push(`<span style="color:${a.color}">&#9873;</span> ${this.escapeHtml(a.label)}${count}${at}`);
+          break;
+        }
+      }
+      return lines;
     },
     computeBusinessHourBands (xMinSec, xMaxSec) {
       const out = [];
@@ -540,7 +636,20 @@ export default {
         }
       }
 
+      const xRel = rect.left - hostRect.left + cursorX;
+      const flipX = xRel + 12 > hostRect.width * 0.6;
+      const annLines = this.annotationLines(u, cursorX);
+      const show = (lines) => {
+        this.tooltip = {
+          x: flipX ? xRel - 12 : xRel + 12,
+          y: rect.top - hostRect.top + cursorY - 28,
+          flipX,
+          html: `<div class="graph-tooltip-inner">${lines.join('<br>')}</div>`
+        };
+      };
+
       if (dataIdx == null || seriesIdx == null || seriesIdx === 0) {
+        if (annLines.length) { show(annLines); return; }
         this.tooltip = null;
         return;
       }
@@ -571,18 +680,14 @@ export default {
           chips.push(`<strong>${valStr}</strong>`);
         }
       });
-      if (!chips.length) { this.tooltip = null; return; }
-      // a split timeline lists one series per line; the composite pair fits on one
-      const lines = [chips.join(this.seriesDefs ? '<br>' : ' · '), this.escapeHtml(dateStr)];
-
-      const xRel = rect.left - hostRect.left + cursorX;
-      const flipX = xRel + 12 > hostRect.width * 0.6;
-      this.tooltip = {
-        x: flipX ? xRel - 12 : xRel + 12,
-        y: rect.top - hostRect.top + cursorY - 28,
-        flipX,
-        html: `<div class="graph-tooltip-inner">${lines.join('<br>')}</div>`
-      };
+      if (!chips.length) {
+        if (annLines.length) { show(annLines); return; }
+        this.tooltip = null;
+        return;
+      }
+      // a split timeline lists one series per line; the composite pair fits
+      // on one; the annotations here follow
+      show([chips.join(this.seriesDefs ? '<br>' : ' · '), this.escapeHtml(dateStr), ...annLines]);
     },
     escapeHtml (s) {
       return String(s).replace(/[&<>"']/g, (c) => ({
