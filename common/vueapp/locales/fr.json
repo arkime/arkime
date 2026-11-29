@@ -542,6 +542,8 @@
       "colorPalette": "Palette de couleurs du graphique",
       "dashboardFilter": "Filtre du tableau de bord",
       "dashboardFilterTip": "Une expression de recherche appliquée en plus de la recherche globale à tous les widgets de ce tableau de bord ; le filtre local d'un widget s'applique par-dessus",
+      "dashboardAnnotation": "Annotation du tableau de bord",
+      "dashboardAnnotationsTip": "Notes et recherches dessinées sur chaque widget de chronologie et d'aire de ce tableau de bord, à côté de celles du widget : une note à son heure, une recherche là où sont ses sessions",
       "dashboardSettings": "Paramètres du tableau de bord",
       "invalidField": "Champ invalide",
       "configureWidget": "Cliquez sur modifier pour configurer ce widget",

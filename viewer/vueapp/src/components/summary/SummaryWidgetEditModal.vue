@@ -762,7 +762,7 @@ import { GRAPH_VIEW_MODES, graphFromWidget, nonNeg } from './dashboardConfig';
 import { columnSortDbField, fieldHasColumn } from './widgets/sessionsWidgetData';
 import { MAX_TEXT } from './widgets/miniMarkdown';
 import AnnotationsEditor from './widgets/AnnotationsEditor.vue';
-import { normalizeAnnotations } from './widgets/timelineAnnotations';
+import { annotationsFromRows, annotationRows } from './widgets/timelineAnnotations';
 import { noteTimeText, parseNoteTime } from './widgets/annotationTime';
 
 const GraphService = createShareableService('spigraphConfig');
@@ -1225,13 +1225,7 @@ const fillForm = (w) => {
     gaugeWarn: w.gaugeWarn > 0 ? w.gaugeWarn : 0,
     gaugeCrit: w.gaugeCrit > 0 ? w.gaugeCrit : 0,
     compare: w.compare || '',
-    annotations: normalizeAnnotations(w.annotations).map(a => ({
-      kind: a.kind,
-      time: a.kind === 'note' ? noteTimeText(a.time, timezoneSetting.value) : '',
-      expression: a.expression || '',
-      label: a.label,
-      color: a.color
-    })),
+    annotations: annotationRows(w.annotations, (sec) => noteTimeText(sec, timezoneSetting.value)),
     text: w.text || '',
     sortField: w.sortField || '',
     variable: w.variable || '',
@@ -1367,24 +1361,12 @@ const save = () => {
     return;
   }
   // a timeline's annotations: a note needs a time, a search an expression
-  const annotations = [];
-  if (timelineSplit.value && !props.graphOnly) {
-    for (const row of form.value.annotations || []) {
-      if (row.kind === 'note') {
-        const time = parseNoteTime(row.time, timezoneSetting.value);
-        if (!time) {
-          error.value = t('sessions.summary.widget.annotationTimeInvalid', { time: row.time || '' });
-          return;
-        }
-        annotations.push({ kind: 'note', time, label: row.label, color: row.color });
-      } else {
-        if (!row.expression?.trim()) {
-          error.value = t('sessions.summary.widget.annotationExpressionRequired');
-          return;
-        }
-        annotations.push({ kind: 'search', expression: row.expression, label: row.label, color: row.color });
-      }
-    }
+  const annotated = timelineSplit.value && !props.graphOnly
+    ? annotationsFromRows(form.value.annotations, (text) => parseNoteTime(text, timezoneSetting.value))
+    : { annotations: [] };
+  if (annotated.error) {
+    error.value = t(annotated.error, annotated.params);
+    return;
   }
   const varName = variable || defaultVariableName(fieldList[0]);
   if (controlMode.value && props.takenVariables.includes(varName)) {
@@ -1452,7 +1434,7 @@ const save = () => {
     gaugeWarn: gaugeMode.value || levelsMode.value ? nonNeg(form.value.gaugeWarn) : 0,
     gaugeCrit: gaugeMode.value || levelsMode.value ? nonNeg(form.value.gaugeCrit) : 0,
     compare: compareEnabled.value && COMPARES.includes(form.value.compare) ? form.value.compare : '',
-    annotations: normalizeAnnotations(annotations),
+    annotations: annotated.annotations,
     text: staticMode.value ? (form.value.text || '') : '',
     treeRoot: treeMode.value ? (form.value.treeRoot?.trim() || '') : '',
     colorField: circleMode.value ? (form.value.colorField || '') : '',

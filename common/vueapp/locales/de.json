@@ -542,6 +542,8 @@
       "colorPalette": "Farbpalette des Diagramms",
       "dashboardFilter": "Dashboard-Filter",
       "dashboardFilterTip": "Ein Suchausdruck, der zusätzlich zur globalen Suche auf alle Widgets dieses Dashboards angewendet wird; der lokale Filter eines Widgets kommt noch obendrauf",
+      "dashboardAnnotation": "Dashboard-Annotation",
+      "dashboardAnnotationsTip": "Notizen und Suchen, die auf jedem Zeitleisten- und Flächen-Widget dieses Dashboards neben den eigenen des Widgets gezeichnet werden: eine Notiz zu ihrer Zeit, eine Suche dort, wo ihre Sessions sind",
       "dashboardSettings": "Dashboard-Einstellungen",
       "invalidField": "Ungültiges Feld",
       "configureWidget": "Klicken Sie auf Bearbeiten, um dieses Widget zu konfigurieren",

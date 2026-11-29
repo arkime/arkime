@@ -542,6 +542,8 @@
       "colorPalette": "Paleta de cores do gráfico",
       "dashboardFilter": "Filtro do painel",
       "dashboardFilterTip": "Uma expressão de busca aplicada sobre a busca global a todos os widgets deste painel; o filtro local de um widget é aplicado por cima",
+      "dashboardAnnotation": "Anotação do painel",
+      "dashboardAnnotationsTip": "Notas e buscas desenhadas em todos os widgets de linha do tempo e de área deste painel, ao lado das próprias de cada widget: uma nota no seu horário, uma busca onde estão suas sessões",
       "dashboardSettings": "Configurações do painel",
       "invalidField": "Campo inválido",
       "configureWidget": "Clique em editar para configurar este widget",

@@ -10,7 +10,8 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 const {
-  normalizeAnnotations, annotationLabel, annotationSearches, annotationWidget, annotationSpans, annotationMarks, MAX_ANNOTATIONS, ANNOTATION_COLORS
+  normalizeAnnotations, annotationLabel, annotationSearches, annotationWidget, annotationSpans, annotationMarks, MAX_ANNOTATIONS, ANNOTATION_COLORS,
+  timelineAnnotations, annotationsFromRows, annotationRows
 } = await import('../viewer/vueapp/src/components/summary/widgets/timelineAnnotations.js');
 const { noteTimeText, parseNoteTime } = await import('../viewer/vueapp/src/components/summary/widgets/annotationTime.js');
 
@@ -98,9 +99,9 @@ describe('annotationMarks', () => {
     ];
     const marks = annotationMarks(annotations, [{ points: [[0, 4]] }, { error: 'Bad query' }], HOUR);
     assert.deepEqual(marks, [
-      { key: 'a0', kind: 'search', label: 'a', color: '#e53935', spans: [{ from: 0, to: HOUR, count: 4 }], error: '' },
-      { key: 'a1', kind: 'note', label: 'Change', color: '#8e24aa', spans: [{ from: 7200000, to: 7200000, count: null }], error: '' },
-      { key: 'a2', kind: 'search', label: 'B', color: '#1e88e5', spans: [], error: 'Bad query' }
+      { key: 'a0', kind: 'search', label: 'a', color: '#e53935', dashboard: false, spans: [{ from: 0, to: HOUR, count: 4 }], error: '' },
+      { key: 'a1', kind: 'note', label: 'Change', color: '#8e24aa', dashboard: false, spans: [{ from: 7200000, to: 7200000, count: null }], error: '' },
+      { key: 'a2', kind: 'search', label: 'B', color: '#1e88e5', dashboard: false, spans: [], error: 'Bad query' }
     ]);
     assert.deepEqual(annotationMarks(undefined, undefined, HOUR), []);
   });
@@ -124,5 +125,45 @@ describe('note times', () => {
 
   test('a local time round trips', () => {
     assert.equal(parseNoteTime(noteTimeText(1700000000, 'local'), 'local'), 1700000000);
+  });
+});
+
+describe('dashboard annotations', () => {
+  const note = { kind: 'note', time: 1700000000, label: 'Change', color: '#757575' };
+  const search = { kind: 'search', expression: 'tags == bad', label: '', color: '#e53935' };
+
+  test('a timeline draws the dashboard\'s then its own, up to the max of each', () => {
+    const many = Array.from({ length: 5 }, (_, i) => ({ kind: 'search', expression: `port == ${i}` }));
+    const all = timelineAnnotations(many, many);
+    assert.equal(all.length, 2 * MAX_ANNOTATIONS);
+    assert.deepEqual(all.map(a => !!a.dashboard), [true, true, true, false, false, false]);
+    assert.deepEqual(timelineAnnotations(undefined, [note]), [note]);
+    assert.deepEqual(timelineAnnotations([note], null), [{ ...note, dashboard: true }]);
+  });
+
+  test('the marks say which are the dashboard\'s', () => {
+    const marks = annotationMarks(timelineAnnotations([search], [note]), [{ points: [[0, 2]] }], HOUR);
+    assert.deepEqual(marks.map(m => [m.kind, m.dashboard]), [['search', true], ['note', false]]);
+    assert.deepEqual(marks[0].spans, [{ from: 0, to: HOUR, count: 2 }]);
+  });
+
+  test('editor rows become annotations, or the first problem', () => {
+    const parse = (text) => (text === 'now' ? 1700000000 : 0);
+    assert.deepEqual(annotationsFromRows([
+      { kind: 'note', time: 'now', expression: '', label: 'Change', color: '#757575' },
+      { kind: 'search', time: '', expression: ' tags == bad ', label: '', color: '#e53935' }
+    ], parse), { annotations: [note, search] });
+    assert.deepEqual(annotationsFromRows([{ kind: 'note', time: 'later' }], parse),
+      { error: 'sessions.summary.widget.annotationTimeInvalid', params: { time: 'later' } });
+    assert.deepEqual(annotationsFromRows([{ kind: 'search', expression: '  ' }], parse),
+      { error: 'sessions.summary.widget.annotationExpressionRequired', params: {} });
+    assert.deepEqual(annotationsFromRows(undefined, parse), { annotations: [] });
+  });
+
+  test('annotations become editor rows', () => {
+    assert.deepEqual(annotationRows([note, search], (sec) => `t${sec}`), [
+      { kind: 'note', time: 't1700000000', expression: '', label: 'Change', color: '#757575' },
+      { kind: 'search', time: '', expression: 'tags == bad', label: '', color: '#e53935' }
+    ]);
   });
 });

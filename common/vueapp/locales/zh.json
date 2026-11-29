@@ -542,6 +542,8 @@
       "colorPalette": "图表调色板",
       "dashboardFilter": "仪表板筛选",
       "dashboardFilterTip": "在全局搜索之上应用于此仪表板所有小部件的搜索表达式；小部件的本地筛选在其之上再应用",
+      "dashboardAnnotation": "仪表板注释",
+      "dashboardAnnotationsTip": "在此仪表板的每个时间线和面积小部件上绘制的备注和搜索，与各小部件自己的注释并列：备注画在其时间，搜索画在其会话所在之处",
       "dashboardSettings": "仪表板设置",
       "invalidField": "无效字段",
       "configureWidget": "点击编辑以配置此小部件",

@@ -542,6 +542,8 @@
       "colorPalette": "차트 색상 팔레트",
       "dashboardFilter": "대시보드 필터",
       "dashboardFilterTip": "전역 검색에 더해 이 대시보드의 모든 위젯에 적용되는 검색 식입니다. 위젯의 로컬 필터는 그 위에 적용됩니다",
+      "dashboardAnnotation": "대시보드 주석",
+      "dashboardAnnotationsTip": "이 대시보드의 모든 타임라인 및 영역 위젯에 각 위젯의 주석과 함께 그려지는 메모와 검색입니다. 메모는 해당 시각에, 검색은 그 세션이 있는 곳에 그려집니다",
       "dashboardSettings": "대시보드 설정",
       "invalidField": "잘못된 필드",
       "configureWidget": "편집을 클릭하여 이 위젯을 구성하세요",

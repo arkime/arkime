@@ -542,6 +542,8 @@
       "colorPalette": "Chart color palette",
       "dashboardFilter": "Dashboard filter",
       "dashboardFilterTip": "A search expression applied on top of the global search for every widget on this dashboard; a widget's local filter is applied on top of it",
+      "dashboardAnnotation": "Dashboard annotation",
+      "dashboardAnnotationsTip": "Notes and searches drawn on every timeline and area widget on this dashboard, beside each widget's own: a note at its time, a search where its sessions are",
       "dashboardSettings": "Dashboard settings",
       "invalidField": "Invalid field",
       "configureWidget": "Click edit to configure this widget",
