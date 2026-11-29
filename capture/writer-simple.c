@@ -278,16 +278,30 @@ LOCAL ArkimeSimple_t *writer_simple_process_buf(int thread, int closing)
     } else {
         switch (compressionMode) {
         case ARKIME_COMPRESSION_GZIP:
-            deflate(&info->file->z_strm, Z_FINISH);
+            // Not finished until Z_STREAM_END, queue each buffer that fills up
+            while (deflate(&info->file->z_strm, Z_FINISH) != Z_STREAM_END && info->file->z_strm.avail_out == 0) {
+                info->bufpos = (uint8_t *)info->file->z_strm.next_out - info->buf;
+                info = writer_simple_process_buf(thread, 0);
+            }
+            info->closing = 1;
             info->bufpos = (uint8_t *)info->file->z_strm.next_out - info->buf;
             info->file->pos += info->bufpos;
             break;
 #ifdef HAVE_ZSTD
-        case ARKIME_COMPRESSION_ZSTD:
-            ZSTD_endStream(info->file->zstd_strm, &info->file->zstd_out);
+        case ARKIME_COMPRESSION_ZSTD: {
+            // Not finished until 0 is returned, queue each buffer that fills up
+            size_t left;
+            while ((left = ZSTD_endStream(info->file->zstd_strm, &info->file->zstd_out)) != 0 && !ZSTD_isError(left)) {
+                if (info->file->zstd_out.pos == info->file->zstd_out.size) {
+                    info->bufpos = info->file->zstd_out.pos;
+                    info = writer_simple_process_buf(thread, 0);
+                }
+            }
+            info->closing = 1;
             info->bufpos = (uint8_t *)info->file->zstd_out.dst + info->file->zstd_out.pos - info->buf;
             info->file->pos += info->bufpos;
             break;
+        }
 #endif
         default:
             break;
@@ -503,7 +517,11 @@ LOCAL void writer_simple_gzip_make_new_block(int thread)
 {
     ArkimeSimple_t *info = simpleThreadData[thread].currentInfo;
 
-    deflate(&info->file->z_strm, Z_FULL_FLUSH);
+    // The flush isn't complete until deflate returns with room left in the buffer
+    while (deflate(&info->file->z_strm, Z_FULL_FLUSH), info->file->z_strm.avail_out == 0) {
+        info->bufpos = (uint8_t *)info->file->z_strm.next_out - info->buf;
+        info = writer_simple_process_buf(thread, 0);
+    }
     info->bufpos = (uint8_t *)info->file->z_strm.next_out - info->buf;
     info->file->blockStart = info->file->z_strm.total_out;
     info->file->posInBlock = 0;
