@@ -689,6 +689,8 @@
         "metricSlotNone": "Ninguna",
         "rankBy": "Clasificar por",
         "rankByTip": "Qué valores se muestran: los que tienen más (o menos) sesiones, o según una agregación de la métrica, como la mediana más alta",
+        "rankedAmong": "Clasificado entre",
+        "rankedAmongValue": "Los {count} valores con más sesiones",
         "variable": "Variable",
         "variableTip": "Los valores elegidos son esta variable: {ref} en el título o filtro de otro widget, o en el filtro del panel, se reemplaza por ellos. Sin selección, un título muestra Todos y se omite la parte de un filtro que la usa.",
         "variableInvalid": "Un nombre de variable tiene letras, dígitos y _, y no empieza por un dígito",

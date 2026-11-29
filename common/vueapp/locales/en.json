@@ -689,6 +689,8 @@
         "metricSlotNone": "None",
         "rankBy": "Rank by",
         "rankByTip": "Which values are shown: those with the most (or fewest) sessions, or by an aggregation of the metric, such as the highest median",
+        "rankedAmong": "Ranked among",
+        "rankedAmongValue": "The {count} values with the most sessions",
         "variable": "Variable",
         "variableTip": "The picked values are this variable: {ref} in another widget's title or filter, or in the dashboard filter, is replaced by them. With nothing picked a title shows All, and the part of a filter that uses it is left out.",
         "variableInvalid": "A variable name is letters, digits and _, and doesn't start with a digit",

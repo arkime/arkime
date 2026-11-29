@@ -644,6 +644,10 @@ const widgetInfo = (w) => {
       rows.push({ label: t('sessions.summary.widget.sortBy'), value: metricName(w.sortMetric) });
     }
   }
+  // a percentile ranks the values with the most sessions, and the field has more
+  if (w.rankedAmong > 0) {
+    rows.push({ label: t('sessions.summary.widget.rankedAmong'), value: t('sessions.summary.widget.rankedAmongValue', { count: commaString(w.rankedAmong) }) });
+  }
   // a combo's bars and line, a scatter's x, y and bubble size
   const slots = metricSlots(w.viewMode);
   if (slots) {
@@ -840,6 +844,7 @@ const mergeFieldChunk = (chunk) => {
     ...summary.value.fields[index],
     data: chunk.data || [],
     otherData: chunk.other || null, // the pie's "Other" share, when asked for
+    rankedAmong: chunk.rankedAmong || 0, // a percentile ranking only looked at this many values
     loading: false,
     error: chunk.error || null
   };

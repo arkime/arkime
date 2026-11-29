@@ -689,6 +689,8 @@
         "metricSlotNone": "无",
         "rankBy": "排名依据",
         "rankByTip": "显示哪些值：会话最多（或最少）的值，或按指标的聚合（例如最高的中位数）",
+        "rankedAmong": "排名范围",
+        "rankedAmongValue": "会话数最多的 {count} 个值",
         "variable": "变量",
         "variableTip": "所选的值即为此变量：其他部件的标题或筛选条件中，以及仪表板筛选条件中的 {ref} 会被替换为这些值。未选择时，标题显示“全部”，筛选条件中使用它的部分会被省略。",
         "variableInvalid": "变量名由字母、数字和 _ 组成，且不能以数字开头",
