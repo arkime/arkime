@@ -689,6 +689,8 @@
         "metricSlotNone": "Puudub",
         "rankBy": "Järjesta",
         "rankByTip": "Milliseid väärtusi näidatakse: kõige rohkemate (või vähemate) seanssidega või mõõdiku koondväärtuse järgi, näiteks suurima mediaaniga",
+        "rankedAmong": "Järjestatud hulgast",
+        "rankedAmongValue": "{count} kõige rohkemate seanssidega väärtust",
         "variable": "Muutuja",
         "variableTip": "Valitud väärtused on see muutuja: {ref} teise vidina pealkirjas või filtris või töölaua filtris asendatakse nendega. Kui midagi pole valitud, näitab pealkiri „Kõik“ ja filtri seda kasutav osa jäetakse välja.",
         "variableInvalid": "Muutuja nimi koosneb tähtedest, numbritest ja _ ning ei alga numbriga",

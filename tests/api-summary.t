@@ -1,4 +1,4 @@
-use Test::More tests => 255;
+use Test::More tests => 257;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -412,6 +412,7 @@ my $pctBody = to_json({
     widgets => [
         { id => 'wP50', field => 'ip.src', length => 5, metricType => 'bytes', metricAgg => 'p50' },
         { id => 'wP95', field => 'ip.src', length => 5, metricType => 'bytes', metricAgg => 'p95' },
+        { id => 'wP95All', field => 'ip.src', length => 1000, metricType => 'bytes', metricAgg => 'p95' },
         { id => 'wPMax', field => 'ip.src', length => 1000, metricType => 'bytes', metricAgg => 'max' },
         { id => 'wPTotal', total => JSON::true, metricType => 'bytes', metricAgg => 'p50' }
     ]
@@ -433,6 +434,11 @@ foreach my $item (@{$p95Chunk->{data}}) {
     if ($item->{sessions} == 1) { $singles++; $singleOk = 0 if abs($item->{value} - $max) > $max * 0.000001 + 0.5; }
 }
 ok($sorted, "p95 widget is ranked by its p95 descending");
+# a percentile ranks the 1000 values with the most sessions: with fewer values
+# than that every one is ranked, and nothing says the ranking was cut short
+my @p95All = @{getChunk($chunks, 'wP95All')->{data}};
+eq_or_diff([map { [$_->{item}, $_->{value}] } @{$p95Chunk->{data}}], [map { [$_->{item}, $_->{value}] } @p95All[0 .. 4]], "the top 5 by p95 are the first 5 of every value ranked");
+ok(@p95All > 5 && @p95All < 1000 && !exists $p95Chunk->{rankedAmong} && !exists getChunk($chunks, 'wP95All')->{rankedAmong}, "no rankedAmong when every value was ranked");
 ok($pctOk, "each value's p95 of bytes is between 0 and its max");
 ok($singleOk, "a single session value's p95 is its bytes");
 my %p95ByIp = map { $_->{item} => $_->{value} } @{$p95Chunk->{data}};

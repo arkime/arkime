@@ -2442,7 +2442,7 @@ class SessionAPIs {
    * @param {string} exp - The expression field to return data for. Either exp or field is required, field is given priority if both are present.
    * @param {string} field=node - The database field to return data for. Either exp or field is required, field is given priority if both are present.
    * @param {string} metric - Optional numeric (integer) field exp (dashboard widgets). When set, its per-value sum is added as a <dbField>Histo timeline series and per-item total (drives heatmap intensity / treemap size). 'sessions' and non-numeric fields are ignored (doc_count is used).
-   * @param {string} metricAgg - Optional percentile of the metric instead of its sum: 'p50' (the median), 'p90', 'p95' or 'p99'. The graph and each item then carry a <dbField>:p<N>Histo series, the percentile of each time bucket, and the item's <dbField>:p<N>Histo total is the percentile over the whole time range (sort by it to rank the values). Not with interval=hourOfWeek, and refused by a multi viewer.
+   * @param {string} metricAgg - Optional percentile of the metric instead of its sum: 'p50' (the median), 'p90', 'p95' or 'p99'. The graph and each item then carry a <dbField>:p<N>Histo series, the percentile of each time bucket, and the item's <dbField>:p<N>Histo total is the percentile over the whole time range (sort by it to rank the values: the 1000 with the most sessions, or twice size when that is more, are ranked). Not with interval=hourOfWeek, and refused by a multi viewer.
    * @param {boolean} graphOnly=false - Only the search's own graph and map: no per-value items (items is empty), so no search per value
    * @param {boolean} metricOnly=false - The graphs carry only sessions and the metric's series, not the user's timeline data filters (each a sum per time bucket and value)
    * @returns {object} map - The data to populate the main/aggregate spigraph sessions map
@@ -2531,9 +2531,12 @@ class SessionAPIs {
       const sortMetricField = !graphOnly && !sortPercentile && /Histo$/.test(req.query.sort || '') && req.query.sort !== 'sessionsHisto'
         ? req.query.sort.replace(/Histo$/, '')
         : undefined;
-      if (sortPercentile && !query.aggregations.field.aggregations) {
-        query.aggregations.field.aggregations = ViewerUtils.percentileAggs('metricValue', pct.field, pct.percent);
-        query.aggregations.field.terms.order = { [ViewerUtils.percentileOrderKey('metricValue', pct.percent)]: 'desc' };
+      // A percentile ranks the values with the most sessions (ES's default order), see
+      // ViewerUtils.PERCENTILE_RANK_CANDIDATES
+      const rankPercentile = sortPercentile && !query.aggregations.field.aggregations;
+      if (rankPercentile) {
+        query.aggregations.field.aggregations = ViewerUtils.percentileAggs('metricValue', pct.field, pct.percent, true);
+        query.aggregations.field.terms.size = Math.max(size * 2, ViewerUtils.PERCENTILE_RANK_CANDIDATES);
       } else if (sortMetricField && !query.aggregations.field.aggregations) {
         query.aggregations.field.aggregations = { metricValue: { sum: { field: sortMetricField } } };
         query.aggregations.field.terms.order = { metricValue: 'desc' };
@@ -2557,7 +2560,9 @@ class SessionAPIs {
           result.aggregations = { field: { buckets: [] } };
         }
 
-        const aggs = result.aggregations.field.buckets;
+        const aggs = rankPercentile
+          ? ViewerUtils.rankByPercentile(result.aggregations.field.buckets, 'metricValue', pct.percent).slice(0, size * 2)
+          : result.aggregations.field.buckets;
         const filter = { term: {} };
         const sfilter = { term: {} };
         query.query.bool.filter.push(filter);
@@ -3835,7 +3840,7 @@ class SessionAPIs {
    * @param {boolean} noStats - When true, skip the top-level stats/map/graph chunk (incremental single-widget fetches that don't change the dashboard totals).
    * @param {number} length - Default top/bottom N for widgets that don't set their own. Default: 20
    * @param {string} order - Default sort order ('asc'|'desc') for widgets that don't set their own. Default: desc
-   * @returns {array} summary - A streamed JSON array: [ {stats/map/graph}, {widget}, ..., {} ]. Each widget chunk carries { id, field, viewMode, metricType, metricAgg, length, order, orderBy, expression, data[] } or { id, field, error } on per-widget failure; a widget asking for other also carries other: { sessions, value } for the sessions outside its top N. Each data[] item carries { item, sessions, bytes, packets, value (the sort metric's aggregate, or session count), metricValues (each requested metric's aggregate keyed by exp, + 'sessions'), split (only with splitField: [{ item, sessions, value, metricValues }] for the value's top sub-values), box (only with box: { count (how many values of the metric, one per session that has a single valued one), min, q1, median, q3, max, mean } of the metric over the value's sessions, just { count: 0 } when none has it) }.
+   * @returns {array} summary - A streamed JSON array: [ {stats/map/graph}, {widget}, ..., {} ]. Each widget chunk carries { id, field, viewMode, metricType, metricAgg, length, order, orderBy, expression, data[] } or { id, field, error } on per-widget failure; a widget asking for other also carries other: { sessions, value } for the sessions outside its top N; a widget ranked by a percentile ranks the 1000 values with the most sessions (its length when that is more) and carries rankedAmong, that count, when the field has more values than that. Each data[] item carries { item, sessions, bytes, packets, value (the sort metric's aggregate, or session count), metricValues (each requested metric's aggregate keyed by exp, + 'sessions'), split (only with splitField: [{ item, sessions, value, metricValues }] for the value's top sub-values), box (only with box: { count (how many values of the metric, one per session that has a single valued one), min, q1, median, q3, max, mean } of the metric over the value's sessions, just { count: 0 } when none has it) }.
    *
    */
   static summary (req, res) {
@@ -3996,6 +4001,12 @@ class SessionAPIs {
       } else {
         spec.orderAggKey = spec.sortAggKey;
       }
+      // a percentile ranks the values with the most sessions, here rather than
+      // in the database (see ViewerUtils.PERCENTILE_RANK_CANDIDATES); ranges of
+      // a number are few enough for the database to order
+      spec.rankCandidates = spec.percent && spec.orderAggKey && spec.orderBy !== 'key' && !total && !spec.bucketInterval
+        ? Math.max(spec.length, ViewerUtils.PERCENTILE_RANK_CANDIDATES)
+        : 0;
       // a box plot: the spread of the first metric (a numeric field) over
       // each value's sessions, its quartiles are percentiles too
       if ((w.box === true || w.box === 'true') && !total && spec.metrics.length) {
@@ -4048,7 +4059,7 @@ class SessionAPIs {
         bxavg: { avg: { field } },
         bxcnt: { value_count: { field } }
       };
-      if (boxPctKey(spec) === 'bxq') { aggs.bxq = ViewerUtils.percentileAgg(field, BOX_PERCENTS); }
+      if (boxPctKey(spec) === 'bxq') { aggs.bxq = ViewerUtils.percentileAgg(field, BOX_PERCENTS, !!spec.rankCandidates); }
       return aggs;
     }
 
@@ -4082,7 +4093,7 @@ class SessionAPIs {
         } else if (spec.percent) {
           // the box plot's quartiles ride along on the first metric's digest
           const percents = m === spec.metrics[0] && boxPctKey(spec) === m.aggKey ? [spec.percent, ...BOX_PERCENTS] : spec.percent;
-          Object.assign(aggs, ViewerUtils.percentileAggs(m.aggKey, m.dbField, percents));
+          Object.assign(aggs, ViewerUtils.percentileAggs(m.aggKey, m.dbField, percents, !!spec.rankCandidates));
         } else {
           aggs[m.aggKey] = { [spec.metricAgg]: { field: m.dbField } };
         }
@@ -4095,13 +4106,16 @@ class SessionAPIs {
         return [];
       }
 
-      // ES ranks by the raw HDR percentile, which is then clamped to each
-      // value's min and max, so the values that have one are ranked again
+      // A percentile is clamped to each value's min and max after the database
+      // answers, so the values are ranked here by the clamped one (the ones
+      // with no percentile last: as 0 they would lead a bottom N). With
+      // rankCandidates every bucket is a candidate, else the database ordered
+      // them and only the first limit are ranked again
       const rerank = !!(spec.percent && spec.orderAggKey && spec.orderBy !== 'key');
-      const unranked = []; // the values with no percentile: ES ranked them last
+      let buckets = spec.rankCandidates ? agg.buckets : agg.buckets.slice(0, limit);
+      if (rerank) { buckets = ViewerUtils.rankByPercentile(buckets, spec.sortAggKey, spec.percent, spec.order).slice(0, limit); }
       const results = [];
-      for (let i = 0; i < Math.min(agg.buckets.length, limit); i++) {
-        const bucket = agg.buckets[i];
+      for (const bucket of buckets) {
         const metricValues = bucketMetrics(bucket, spec);
         const split = spec.splitField
           ? (bucket.split?.buckets ?? []).map(sb => {
@@ -4111,8 +4125,7 @@ class SessionAPIs {
           : undefined;
         // a histogram bucket's key is the range's lower bound
         const range = spec.bucketInterval ? [bucket.key, bucket.key + spec.bucketInterval - 1] : undefined;
-        const ranked = !rerank || ViewerUtils.percentileHasValue(bucket[spec.sortAggKey], spec.percent);
-        (ranked ? results : unranked).push({
+        results.push({
           item: range ? (spec.bucketInterval > 1 ? `${range[0]}-${range[1]}` : String(range[0])) : bucket.key,
           ...(range ? { range } : {}),
           sessions: bucket.doc_count,
@@ -4123,13 +4136,6 @@ class SessionAPIs {
           ...(split ? { split } : {}),
           ...(spec.boxDbField ? { box: bucketBox(bucket, spec) } : {})
         });
-      }
-      // put any value the clamp moved back in order, the ones without a
-      // percentile still last (as 0 they would lead a bottom N)
-      if (rerank) {
-        const dir = spec.order === 'asc' ? 1 : -1;
-        results.sort((a, b) => dir * (a.value - b.value));
-        results.push(...unranked);
       }
       return results;
     }
@@ -4435,15 +4441,19 @@ class SessionAPIs {
           // bucket and order Top/Bottom N by that sum; otherwise order by count.
           const metricAggs = metricAggsFor(spec);
           // by the sort metric (or count), or by the bucket's own key (the field value)
+          // a percentile's candidates are the values with the most sessions,
+          // whichever end of the ranking is wanted (convert ranks them)
+          const byCount = !spec.orderAggKey || spec.rankCandidates;
           const termsOrder = spec.orderBy === 'key'
             ? { _key: spec.order }
-            : (spec.orderAggKey ? { [spec.orderAggKey]: spec.order } : { _count: spec.order });
+            : (byCount ? { _count: spec.rankCandidates ? 'desc' : spec.order } : { [spec.orderAggKey]: spec.order });
+          const termsSize = spec.rankCandidates || spec.length;
 
           const widgetAggs = { ...extraAggs, ...metricAggs, ...boxAggsFor(spec) };
           if (spec.splitDbField) {
             // a bar is always split by its top sub-values, whichever end of
             // the ranking the bars themselves come from
-            const splitOrder = spec.orderAggKey ? { [spec.orderAggKey]: 'desc' } : { _count: 'desc' };
+            const splitOrder = byCount ? { _count: 'desc' } : { [spec.orderAggKey]: 'desc' };
             widgetAggs.split = {
               terms: { field: spec.splitDbField, size: spec.splitLength, order: splitOrder },
               aggs: metricAggs
@@ -4463,7 +4473,7 @@ class SessionAPIs {
             wquery.aggregations[spec.aggName] = {
               terms: {
                 script: { source, lang: 'painless' },
-                size: spec.length,
+                size: termsSize,
                 order: termsOrder
               },
               aggs: widgetAggs
@@ -4493,7 +4503,7 @@ class SessionAPIs {
             wquery.aggregations[spec.aggName] = {
               terms: {
                 field: spec.dbField,
-                size: spec.length,
+                size: termsSize,
                 order: termsOrder
               },
               aggs: widgetAggs
@@ -4542,6 +4552,8 @@ class SessionAPIs {
             data = data.map(ipDstPortProcessor);
           }
           field.data = data;
+          // the field has more values than the percentile ranking looked at
+          if (spec.rankCandidates && phase2.aggregations?.[spec.aggName]?.sum_other_doc_count > 0) { field.rankedAmong = spec.rankCandidates; }
           if (spec.other) { field.other = otherBucket(phase2.aggregations, spec); }
           field.took = Date.now() - specStart;
           sendSpec(spec, field);

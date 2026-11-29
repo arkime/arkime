@@ -51,6 +51,17 @@ describe('ViewerUtils percentiles', () => {
     assert.deepEqual(ViewerUtils.percentileAgg('length', [50, 25, 50, 75]).percentiles.percents, [50, 25, 75]);
   });
 
+  test('a ranking candidate\'s percentile is a t-digest, not an HDR histogram', () => {
+    assert.deepEqual(ViewerUtils.percentileAgg('length', 95, true), {
+      percentiles: { field: 'length', percents: [95], tdigest: { compression: ViewerUtils.PERCENTILE_TDIGEST_COMPRESSION } }
+    });
+    assert.ok(ViewerUtils.PERCENTILE_TDIGEST_COMPRESSION >= 300, 'the default 100 is far off on a long tailed field');
+    const aggs = ViewerUtils.percentileAggs('m0', 'length', 95, true);
+    assert.deepEqual(Object.keys(aggs), ['m0', 'm0Mn', 'm0Mx']);
+    assert.ok(aggs.m0.percentiles.tdigest && !aggs.m0.percentiles.hdr);
+    assert.ok(ViewerUtils.percentileAggs('m0', 'length', 95).m0.percentiles.hdr, 'everything else keeps the HDR histogram');
+  });
+
   test('percentileAggs adds the field min and max', () => {
     assert.deepEqual(Object.keys(ViewerUtils.percentileAggs('m0', 'length', 95)), ['m0', 'm0Mn', 'm0Mx']);
     assert.deepEqual(ViewerUtils.percentileAggs('m0', 'length', 95).m0Mx, { max: { field: 'length' } });
@@ -84,6 +95,38 @@ describe('ViewerUtils percentiles', () => {
     assert.equal(ViewerUtils.percentileIn(bucket, 'm0', 95), 123969);
     assert.equal(ViewerUtils.percentileIn(bucket, 'm0', 25), 123969);
     assert.equal(ViewerUtils.percentileIn({}, 'm0', 95), 0);
+  });
+
+  // buckets as a terms aggregation ordered by sessions answers them
+  const pctBucket = (key, sessions, p95, min, max) => ({
+    key, doc_count: sessions, m0: { values: { '95.0': p95 } }, m0Mn: { value: min }, m0Mx: { value: max }
+  });
+  const keys = (buckets) => buckets.map(b => b.key);
+
+  test('rankByPercentile ranks the candidates by their percentile, whatever their sessions', () => {
+    const buckets = [pctBucket('busy', 900, 20, 1, 5000), pctBucket('slow', 50, 800, 1, 900), pctBucket('mid', 10, 300, 1, 400)];
+    assert.deepEqual(keys(ViewerUtils.rankByPercentile(buckets, 'm0', 95)), ['slow', 'mid', 'busy']);
+    assert.deepEqual(keys(ViewerUtils.rankByPercentile(buckets, 'm0', 95, 'asc')), ['busy', 'mid', 'slow']);
+    assert.deepEqual(keys(buckets), ['busy', 'slow', 'mid'], 'the buckets given are left as they were');
+  });
+
+  test('rankByPercentile ranks by the clamped value and keeps ties in the order given', () => {
+    // HDR says 1200 for a value whose sessions are at most 1000
+    const buckets = [pctBucket('a', 9, 1100, 1, 1100), pctBucket('b', 8, 1200, 1, 1000), pctBucket('c', 7, 1100, 1, 1100)];
+    assert.deepEqual(keys(ViewerUtils.rankByPercentile(buckets, 'm0', 95)), ['a', 'c', 'b']);
+  });
+
+  test('rankByPercentile puts the values with no percentile last, either way', () => {
+    const none = { key: 'none', doc_count: 500, m0: { values: { '95.0': null } }, m0Mn: { value: null }, m0Mx: { value: null } };
+    const buckets = [none, pctBucket('x', 5, 10, 1, 10), pctBucket('y', 4, 30, 1, 30)];
+    assert.deepEqual(keys(ViewerUtils.rankByPercentile(buckets, 'm0', 95)), ['y', 'x', 'none']);
+    assert.deepEqual(keys(ViewerUtils.rankByPercentile(buckets, 'm0', 95, 'asc')), ['x', 'y', 'none']);
+    assert.deepEqual(ViewerUtils.rankByPercentile(undefined, 'm0', 95), []);
+  });
+
+  test('rankByPercentile reads a single value answer (ClickHouse)', () => {
+    const buckets = [{ key: 'a', m0: { value: 5 } }, { key: 'b', m0: { value: 9 } }];
+    assert.deepEqual(keys(ViewerUtils.rankByPercentile(buckets, 'm0', 95)), ['b', 'a']);
   });
 });
 

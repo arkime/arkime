@@ -690,6 +690,8 @@
         "metricSlotNone": "Onenay",
         "rankBy": "Ankray ybay",
         "rankByTip": "Ichwhay aluesvay areway ownshay: osethay ithway ethay ostmay (orway ewestfay) essionssay, orway ybay anway aggregationway ofway ethay etricmay, uchsay asway ethay ighesthay edianmay",
+        "rankedAmong": "Ankedray amongway",
+        "rankedAmongValue": "Ethay {count} aluesvay ithway ethay ostmay essionssay",
         "variable": "Ariablevay",
         "variableTip": "Ethay ickedpay aluesvay areway isthay ariablevay: {ref} inway anotherway idgetway's itletay orway ilterfay, orway inway ethay ashboardday ilterfay, isway eplacedray ybay emthay. Ithway othingnay ickedpay away itletay owsshay Allway, andway ethay artpay ofway away ilterfay atthay usesway itway isway eftlay outway.",
         "variableInvalid": "Away ariablevay amenay isway etterslay, igitsday andway _, andway oesnday't artstay ithway away igitday",

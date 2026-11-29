@@ -689,6 +689,8 @@
         "metricSlotNone": "Keine",
         "rankBy": "Rangfolge nach",
         "rankByTip": "Welche Werte angezeigt werden: die mit den meisten (oder wenigsten) Sitzungen oder nach einer Aggregation der Metrik, etwa dem höchsten Median",
+        "rankedAmong": "Rangfolge unter",
+        "rankedAmongValue": "Den {count} Werten mit den meisten Sitzungen",
         "variable": "Variable",
         "variableTip": "Die gewählten Werte bilden diese Variable: {ref} im Titel oder Filter eines anderen Widgets oder im Dashboard-Filter wird durch sie ersetzt. Ohne Auswahl zeigt ein Titel „Alle“ und der Teil eines Filters, der sie verwendet, entfällt.",
         "variableInvalid": "Ein Variablenname besteht aus Buchstaben, Ziffern und _ und beginnt nicht mit einer Ziffer",
