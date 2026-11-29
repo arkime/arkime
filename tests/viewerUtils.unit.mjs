@@ -130,6 +130,65 @@ describe('ViewerUtils percentiles', () => {
   });
 });
 
+describe('ViewerUtils.ipPortPairs', () => {
+  // an address bucket with its ports, as a two level terms aggregation answers
+  const ip = (key, total, ports) => ({ key, doc_count: total, port: { buckets: ports.map(([port, n]) => ({ key: port, doc_count: n, bytes: { value: n * 10 } })) } });
+  const sessions = (bucket) => bucket.doc_count;
+  const keys = (buckets) => buckets.map(b => [b.key, b.doc_count]);
+
+  test('the pairs of every address are ranked together, keyed ip_port', () => {
+    const ips = [ip('10.0.0.1', 100, [[443, 60], [80, 40]]), ip('10.0.0.2', 70, [[53, 70]]), ip('fe80::1', 5, [[22, 5]])];
+    const { buckets, complete } = ViewerUtils.ipPortPairs(ips, 3, 3, sessions);
+    assert.deepEqual(keys(buckets), [['10.0.0.2_53', 70], ['10.0.0.1_443', 60], ['10.0.0.1_80', 40]]);
+    assert.equal(buckets[0].bytes.value, 700, 'a pair keeps its own sub aggregations');
+    assert.equal(complete, true, 'every address was looked at');
+  });
+
+  test('ties are broken by key, as a terms aggregation does', () => {
+    const ips = [ip('10.0.0.2', 9, [[80, 9]]), ip('10.0.0.1', 9, [[443, 9]]), ip('10.0.0.10', 9, [[25, 9]])];
+    assert.deepEqual(keys(ViewerUtils.ipPortPairs(ips, 3, 3, sessions).buckets).map(k => k[0]), ['10.0.0.10_25', '10.0.0.1_443', '10.0.0.2_80']);
+  });
+
+  test('complete when the last address looked at has less than the last pair kept', () => {
+    const ips = [ip('a', 100, [[1, 90], [2, 10]]), ip('b', 80, [[1, 80]]), ip('c', 30, [[1, 30]])];
+    // top 2 pairs are 90 and 80, the addresses not answered have at most 30
+    assert.equal(ViewerUtils.ipPortPairs(ips, 3, 2, sessions, true).complete, true);
+    // top 3 pairs end at 30: an address not answered could have a pair of 30 too
+    assert.equal(ViewerUtils.ipPortPairs(ips, 3, 3, sessions, true).complete, false);
+    // the same, when nothing says there are more addresses
+    assert.equal(ViewerUtils.ipPortPairs(ips, 3, 3, sessions, false).complete, true);
+  });
+
+  test('an address spread over many ports can hide a better pair behind it', () => {
+    // each address answered has 50 sessions, 10 a port; one not answered could have 49 on one port
+    const spread = (key) => ip(key, 50, [[1, 10], [2, 10], [3, 10]]);
+    const res = ViewerUtils.ipPortPairs([spread('a'), spread('b')], 2, 2, sessions, true);
+    assert.equal(res.complete, false);
+    assert.equal(res.buckets.length, 2);
+  });
+
+  test('addresses past ipSize (a multi viewer answers more) are not looked at, and count as more', () => {
+    const ips = [ip('a', 100, [[1, 100]]), ip('b', 90, [[1, 90]]), ip('c', 95, [[1, 95]])];
+    const res = ViewerUtils.ipPortPairs(ips, 2, 2, sessions);
+    assert.deepEqual(keys(res.buckets), [['a_1', 100], ['b_1', 90]]);
+    assert.equal(res.complete, false, 'the last address looked at has as much as the last pair');
+    assert.equal(ViewerUtils.ipPortPairs(ips, 2, 1, sessions).complete, true);
+  });
+
+  test('fewer pairs than wanted is only complete when every address was looked at', () => {
+    const ips = [ip('a', 10, [[1, 10]])];
+    assert.equal(ViewerUtils.ipPortPairs(ips, 3, 5, sessions, true).complete, false);
+    assert.equal(ViewerUtils.ipPortPairs(ips, 3, 5, sessions).complete, true);
+    assert.deepEqual(ViewerUtils.ipPortPairs(undefined, 3, 5, sessions), { buckets: [], complete: true });
+    assert.equal(ViewerUtils.ipPortPairs([ip('a', 10, [])], 3, 5, sessions).buckets.length, 0, 'an address with no port has no pair');
+  });
+
+  test('each address gives at most count ports', () => {
+    const ips = [ip('a', 100, [[1, 40], [2, 30], [3, 20], [4, 10]])];
+    assert.deepEqual(keys(ViewerUtils.ipPortPairs(ips, 3, 2, sessions).buckets), [['a_1', 40], ['a_2', 30]]);
+  });
+});
+
 describe('ViewerUtils.timelineFilters', () => {
   const req = (query, timelineDataFilters) => ({ query, user: { settings: timelineDataFilters ? { timelineDataFilters } : {} } });
 

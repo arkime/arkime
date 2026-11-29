@@ -4239,6 +4239,43 @@ class SessionAPIs {
       return { ...exact, aggregations: { [spec.aggName]: { buckets: buckets.slice(0, spec.length) } } };
     }
 
+    // ip.dst:port is each session's destination address and port as one value.
+    // Its script builds that string for every session, most of such a
+    // widget's time on OpenSearch/Elasticsearch. A widget ranked by its
+    // sessions or by a sum, top values first, is instead searched by its two
+    // fields: the top addresses (3 for every value wanted), each with its top
+    // ports, and the pairs are ranked here. A pair can't have more than its
+    // address has, so no pair was missed when the last address fetched has
+    // less than the last pair shown (see ViewerUtils.ipPortPairs). When it
+    // doesn't, more addresses are fetched (12 for every value wanted), and
+    // failing that the script runs as before.
+    const IP_DST_PORT_MAX_PAIRS = 12000; // pair buckets asked for, well under the database's limit
+    function ipDstPortLevels (spec) {
+      return !spec.total && spec.field === 'ip.dst:port' && Db.sessionsOnEs() && spec.orderBy !== 'key' && spec.order === 'desc' &&
+        !spec.splitDbField && !spec.boxDbField && !spec.percent && !spec.other && (!spec.sortAggKey || spec.metricAgg === 'sum') &&
+        spec.length * 3 * spec.length <= IP_DST_PORT_MAX_PAIRS;
+    }
+
+    // undefined when the pairs can't be told complete: the caller runs the script
+    async function searchIpDstPortLevels (indices, options, wquery, spec, widgetAggs, termsOrder) {
+      const rank = (bucket) => (spec.sortExp ? bucketMetrics(bucket, spec)[spec.sortExp] : bucket.doc_count);
+      const maxIps = Math.floor(IP_DST_PORT_MAX_PAIRS / spec.length);
+      const ipSizes = [...new Set([spec.length * 3, Math.min(spec.length * 12, maxIps)])];
+      for (const ipSize of ipSizes) {
+        const aggregations = {
+          ips: {
+            terms: { field: 'destination.ip', size: ipSize, order: termsOrder },
+            aggs: { ...widgetAggs, port: { terms: { field: 'destination.port', size: spec.length, order: termsOrder }, aggs: widgetAggs } }
+          }
+        };
+        const result = await Db.searchSessions(indices, { ...wquery, aggregations }, { ...options });
+        const ips = result.aggregations?.ips;
+        const { buckets, complete } = ViewerUtils.ipPortPairs(ips?.buckets, ipSize, spec.length, rank, (ips?.sum_other_doc_count ?? 0) > 0);
+        if (complete) { return { ...result, aggregations: { [spec.aggName]: { buckets } } }; }
+      }
+      return undefined;
+    }
+
     function ipDstPortProcessor(ipPortItem) {
       if (ipPortItem.item.indexOf(':') === -1) {
         // IPv4: replace _ with :
@@ -4515,9 +4552,13 @@ class SessionAPIs {
             wquery.aggregations.othertotal = { filter: { exists: { field: spec.dbField } }, aggs: { total: { sum: { field: sortDbField } } } };
           }
 
-          const phase2 = ipBothSides(spec)
-            ? await searchIpBothSides(indices, options, wquery, spec, widgetAggs, termsOrder)
-            : await Db.searchSessions(indices, wquery, options);
+          let phase2;
+          if (ipBothSides(spec)) {
+            phase2 = await searchIpBothSides(indices, options, wquery, spec, widgetAggs, termsOrder);
+          } else {
+            if (ipDstPortLevels(spec)) { phase2 = await searchIpDstPortLevels(indices, options, wquery, spec, widgetAggs, termsOrder); }
+            phase2 ??= await Db.searchSessions(indices, wquery, options);
+          }
           const field = {
             id: spec.id,
             field: spec.field,
