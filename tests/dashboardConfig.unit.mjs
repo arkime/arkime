@@ -164,13 +164,22 @@ describe('normalizeWidget', () => {
   test('a render entry round trips every saved setting', () => {
     const saved = {
       id: 'w', viewMode: 'bar', field: 'port.dst', fields: ['port.dst'], orderBy: 'key', bucketInterval: 10,
-      orientation: 'horizontal', treeRoot: '10.0.0.1', treeDepth: 4, gaugeMax: 100, gaugeWarn: 50, gaugeCrit: 90,
+      orientation: 'horizontal', treeRoot: '10.0.0.1', treeDepth: 4, gaugeMax: 100, gaugeShape: 'circle', gaugeWarn: 50, gaugeCrit: 90,
       seriesType: 'lines', yScale: 'log', width: 3, height: 2, title: 'Ports'
     };
     const entry = { ...normalizeWidget(saved), data: [{ item: 80 }], loading: false, error: null, otherData: null };
     const again = normalizeWidget(entry);
     for (const [k, v] of Object.entries(saved)) { assert.deepEqual(again[k], v, k); }
     for (const k of ['data', 'loading', 'error', 'otherData']) { assert.equal(k in again, false, k); }
+  });
+
+  test('a gauge keeps a known shape, anything else is the half circle', () => {
+    for (const shape of ['arc', 'major', 'circle', 'horizontal', 'vertical']) {
+      assert.equal(normalizeWidget({ viewMode: 'gauge', gaugeShape: shape }).gaugeShape, shape);
+    }
+    assert.equal(normalizeWidget({ viewMode: 'gauge' }).gaugeShape, 'arc');
+    assert.equal(normalizeWidget({ viewMode: 'gauge', gaugeShape: 'donut' }).gaugeShape, 'arc');
+    assert.equal(normalizeWidget({ viewMode: 'gauge', gaugeShape: 5 }).gaugeShape, 'arc');
   });
 });
 

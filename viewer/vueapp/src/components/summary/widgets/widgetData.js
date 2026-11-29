@@ -437,7 +437,8 @@ export function defaultWidgetTitle (widget) {
  */
 export async function fetchHierarchy (route, store, widget, { signal } = {}) {
   const fields = hierarchyFields(widget);
-  const extra = { exp: fields.join(','), size: widget.length };
+  // no widget shows a value's unique ip counts, and counting them is most of a nested search's memory
+  const extra = { exp: fields.join(','), size: widget.length, ipCounts: false };
   // a split pie (waffle) draws splitLength pies, each cut to the widget's limit
   if (fields.length > widgetFields(widget).length) {
     extra.sizes = [widget.splitLength || 5, ...fields.slice(1).map(() => widget.length)].join(',');

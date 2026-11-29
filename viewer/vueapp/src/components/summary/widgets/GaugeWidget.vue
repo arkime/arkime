@@ -3,8 +3,9 @@ Copyright Yahoo Inc.
 SPDX-License-Identifier: Apache-2.0
 
 Gauge widget: one metric over the whole result set (session count, or a
-field's sum/avg/min/max/unique count) drawn as an arc against a maximum, with
-the arc colored by the widget's warning / critical thresholds. Self-fetches
+field's sum/avg/min/max/unique count) drawn against a maximum on a track
+(an arc, a ring or a bar, see gaugeShapes), colored by the widget's warning /
+critical thresholds. Self-fetches
 /api/sessions/summary (global search AND the widget's local filter) the same
 way the metric widget does.
 -->
@@ -23,13 +24,13 @@ way the metric widget does.
     <div class="gauge-widget">
       <svg
         class="gauge-svg"
-        viewBox="0 0 200 120"
+        :viewBox="shape.viewBox"
         preserveAspectRatio="xMidYMid meet"
         role="img"
         :aria-label="`${title}: ${formatted}`">
         <!-- the track -->
         <path
-          :d="arcPath(1)"
+          :d="shape.path(1)"
           class="gauge-track"
           fill="none"
           stroke-linecap="round"
@@ -37,7 +38,7 @@ way the metric widget does.
         <!-- the value -->
         <path
           v-if="fraction > 0"
-          :d="arcPath(fraction)"
+          :d="shape.path(fraction)"
           :stroke="color"
           fill="none"
           stroke-linecap="round"
@@ -53,17 +54,17 @@ way the metric widget does.
           :stroke="tick.color"
           stroke-width="2" />
         <text
-          x="100"
-          y="96"
-          text-anchor="middle"
+          :x="shape.value.x"
+          :y="shape.value.y"
+          :text-anchor="shape.value.anchor"
           class="gauge-value"
           :fill="color">
           {{ formatted }}
         </text>
         <text
-          x="100"
-          y="114"
-          text-anchor="middle"
+          :x="shape.label.x"
+          :y="shape.label.y"
+          :text-anchor="shape.label.anchor"
           class="gauge-label">
           {{ metricLabel }}<template v-if="max"> / {{ formatMax }}</template>
         </text>
@@ -78,6 +79,7 @@ import { useI18n } from 'vue-i18n';
 import WidgetCard from './WidgetCard.vue';
 import { useSpigraphWidget } from './useSpigraphWidget';
 import { fetchMetric, formatMetricValue, metricLabel as metricLabelFor } from './widgetData';
+import { gaugeShape } from './gaugeShapes';
 
 const { t } = useI18n();
 
@@ -111,7 +113,7 @@ const title = computed(() => props.widget.title || `${t('sessions.summary.gaugeV
 const format = (v) => formatMetricValue(metricType.value, v, metricAgg.value);
 const formatted = computed(() => format(value.value));
 
-// the arc's full value: the configured maximum, else the value itself (a full arc)
+// the track's full value: the configured maximum, else the value itself (a full track)
 const max = computed(() => (props.widget.gaugeMax > 0 ? props.widget.gaugeMax : 0));
 const formatMax = computed(() => format(max.value));
 const fraction = computed(() => {
@@ -130,20 +132,7 @@ const color = computed(() => {
   return GREEN;
 });
 
-// a half circle from the left (180°) to the right (0°), centered at (100,100)
-const CX = 100;
-const CY = 100;
-const R = 80;
-const point = (frac) => {
-  const angle = Math.PI - frac * Math.PI;
-  return [CX + R * Math.cos(angle), CY - R * Math.sin(angle)];
-};
-const arcPath = (frac) => {
-  const f = Math.min(1, Math.max(0.001, frac));
-  const [x0, y0] = point(0);
-  const [x1, y1] = point(f);
-  return `M ${x0} ${y0} A ${R} ${R} 0 0 1 ${x1} ${y1}`;
-};
+const shape = computed(() => gaugeShape(props.widget.gaugeShape));
 
 // threshold marks on the track, when a maximum gives them a position
 const ticks = computed(() => {
@@ -151,18 +140,7 @@ const ticks = computed(() => {
   const marks = [];
   for (const [key, val, c] of [['warn', props.widget.gaugeWarn, AMBER], ['crit', props.widget.gaugeCrit, RED]]) {
     if (!(val > 0) || val > max.value) { continue; }
-    const frac = val / max.value;
-    const angle = Math.PI - frac * Math.PI;
-    const inner = R - 11;
-    const outer = R + 11;
-    marks.push({
-      key,
-      color: c,
-      x1: CX + inner * Math.cos(angle),
-      y1: CY - inner * Math.sin(angle),
-      x2: CX + outer * Math.cos(angle),
-      y2: CY - outer * Math.sin(angle)
-    });
+    marks.push({ key, color: c, ...shape.value.tick(val / max.value) });
   }
   return marks;
 });
@@ -181,8 +159,11 @@ const ticks = computed(() => {
   height: 100%;
   max-height: 100%;
 }
+/* a tint of the text color, not a theme fill: the card's own background is
+   quaternary-lightest, which hid the track */
 .gauge-track {
-  stroke: rgb(var(--v-theme-quaternary-lightest));
+  stroke: rgb(var(--v-theme-foreground));
+  stroke-opacity: 0.12;
 }
 .gauge-value {
   font-size: 26px;

@@ -83,6 +83,9 @@ export const STATIC_VIEW_MODES = ['markdown'];
 // No field: one metric over the whole result set drawn as an arc against a
 // maximum, colored by its warning / critical thresholds.
 export const GAUGE_VIEW_MODES = ['gauge'];
+// how a gauge draws its track: a half circle, three quarters of one, a whole
+// ring, or a straight (bullet) bar across or up the card
+export const GAUGE_SHAPES = ['arc', 'major', 'circle', 'horizontal', 'vertical'];
 
 // No session data at all: links to the built-in and saved dashboards.
 export const NAV_VIEW_MODES = ['navigation'];

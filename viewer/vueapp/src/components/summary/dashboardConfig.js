@@ -2,7 +2,7 @@
 Copyright Yahoo Inc.
 SPDX-License-Identifier: Apache-2.0
 */
-import { isFieldMode, DEFAULT_VIEW_MODES, defaultLength, METRIC_AGGS, isPercentileAgg, metricAggsFor, hasOrder, hasLevels, allowsBucketInterval, COMPARES, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, MAX_FIELDS, TREE_DEPTHS, DEFAULT_TREE_DEPTH, slotMetrics, boxMetric, boxRank, BOX_RANK_AGGS } from './widgets/viewModes';
+import { isFieldMode, DEFAULT_VIEW_MODES, defaultLength, METRIC_AGGS, isPercentileAgg, metricAggsFor, hasOrder, hasLevels, allowsBucketInterval, COMPARES, GAUGE_SHAPES, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, MAX_FIELDS, TREE_DEPTHS, DEFAULT_TREE_DEPTH, slotMetrics, boxMetric, boxRank, BOX_RANK_AGGS } from './widgets/viewModes';
 import { CIRCLE_MAX_NODES, DEFAULT_CIRCLE_MAX_NODES } from './widgets/connectionCircle';
 import FieldService from '../search/FieldService';
 import { VARIABLE_NAME_RE, CONTROL_TYPES } from './widgets/dashboardVariables';
@@ -46,7 +46,8 @@ export const makeWidgetDef = (fieldExp, overrides = {}) => {
     yScale: 'linear', // timeline: 'linear' or 'log'
     other: false, // pie: an "Other" slice for what falls outside the top N
     bucketInterval: 0, // numeric field: range width per bucket (0 = one bucket per value)
-    gaugeMax: 0, // gauge: the arc's full value (0 = the value itself)
+    gaugeMax: 0, // gauge: the track's full value (0 = the value itself); metric: a progress bar's (0 = none)
+    gaugeShape: 'arc', // gauge: its track's shape (GAUGE_SHAPES)
     gaugeWarn: 0, // gauge/metric/table/bar/timeline: the warning level, amber at or above it (0 = none)
     gaugeCrit: 0, // the critical level, red at or above it (0 = none)
     compare: '', // timeline/area/metric: also the same window a 'day' or a 'week' earlier ('' = no)
@@ -104,6 +105,7 @@ export const normalizeWidget = (w) => {
     other: w.other === true,
     bucketInterval: nonNeg(w.bucketInterval),
     gaugeMax: nonNeg(w.gaugeMax),
+    gaugeShape: GAUGE_SHAPES.includes(w.gaugeShape) ? w.gaugeShape : 'arc',
     gaugeWarn: nonNeg(w.gaugeWarn),
     gaugeCrit: nonNeg(w.gaugeCrit),
     compare: COMPARES.includes(w.compare) ? w.compare : '',

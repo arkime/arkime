@@ -17,7 +17,7 @@ import { fetchSpigraph } from './widgetData';
 // The settings that only change how a widget is drawn, and what the dashboard
 // keeps beside a definition. A change of any other setting fetches again, so
 // one missing from here costs a fetch, never stale data
-const DRAWN_KEYS = new Set(['id', 'title', 'width', 'height', 'text', 'barMode', 'orientation', 'seriesType', 'yScale', 'gaugeMax', 'gaugeWarn', 'gaugeCrit',
+const DRAWN_KEYS = new Set(['id', 'title', 'width', 'height', 'text', 'barMode', 'orientation', 'seriesType', 'yScale', 'gaugeMax', 'gaugeShape', 'gaugeWarn', 'gaugeCrit',
   'sparkline', 'treeRoot', 'treeDepth', 'maxNodes', 'data', 'otherData', 'loading', 'error']);
 
 /**

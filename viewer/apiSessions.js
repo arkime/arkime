@@ -2710,6 +2710,7 @@ class SessionAPIs {
    * @param {string} sizes - Comma separated per-field sizes, overriding size for the fields they line up with
    * @param {boolean} other=false - When set each level gets an "Other" child holding the sessions outside its top values
    * @param {string} mode - 'unique' returns each field's own top values (independent lists, like /unique per field, not combinations like /multiunique) in columns instead of the nested results
+   * @param {boolean} ipCounts=true - When false the unique source and destination ip counts of each value (srcips, dstips) are left out, a much lighter search for nested fields
    * @param {boolean} strictly=false - When set the entire session must be inside the date range to be observed, otherwise if it overlaps it is displayed. Overwrites the bounding parameter, sets bounding to 'both'
    * @returns {object} hierarchicalResults - The nested data to populate the treemap or pie (an "Other" child carries other: true)
    * @returns {array} tableResults - The list data to populate the table
@@ -2751,17 +2752,25 @@ class SessionAPIs {
       const other = req.query.other === true || req.query.other === 'true';
       // unique: each field's own top values, not their combinations
       const unique = req.query.mode === 'unique';
+      // The unique ip counts are two sketches for every value of every level on every shard,
+      // most of a nested search's memory, so a caller that doesn't show them leaves them out
+      const ipCounts = req.query.ipCounts !== false && req.query.ipCounts !== 'false';
 
       // Only our own scriptAggs supply painless, never a field doc
-      const termsAgg = (i) => ({
-        terms: Object.hasOwn(SessionAPIs.#scriptAggs, parts[i])
-          ? { script: { lang: 'painless', source: SessionAPIs.#scriptAggs[parts[i]].script }, size: levelSizes[i] }
-          : { field: fields[i].dbField, size: levelSizes[i] },
-        aggregations: {
-          srcip: { cardinality: { field: 'source.ip' } },
-          dstip: { cardinality: { field: 'destination.ip' } }
+      const termsAgg = (i) => {
+        const agg = {
+          terms: Object.hasOwn(SessionAPIs.#scriptAggs, parts[i])
+            ? { script: { lang: 'painless', source: SessionAPIs.#scriptAggs[parts[i]].script }, size: levelSizes[i] }
+            : { field: fields[i].dbField, size: levelSizes[i] }
+        };
+        if (ipCounts) {
+          agg.aggregations = {
+            srcip: { cardinality: { field: 'source.ip' } },
+            dstip: { cardinality: { field: 'destination.ip' } }
+          };
         }
-      });
+        return agg;
+      };
 
       if (!query.query.bool.filter) {
         query.query.bool.filter = [];
