@@ -220,6 +220,33 @@ class ViewerUtils {
   }
 
   // ----------------------------------------------------------------------------
+  // The top destination ip and port pairs out of a two level terms
+  // aggregation: the top ipSize addresses (ipBuckets, ranked by value, the
+  // database may answer more or fewer), each with its top ports in
+  // bucket.port.buckets ranked the same way. value(bucket) is what both levels
+  // are ranked by, most first; it must be one a pair can't have more of than
+  // its address does (sessions, or a sum of a field that is never negative).
+  // more says the database has addresses it didn't answer.
+  // Returns the top count pairs as buckets keyed ip_port, ties by key as a
+  // terms aggregation breaks them, and complete: true when no pair of an
+  // address that wasn't looked at can belong among them, because every
+  // address was looked at or the last one has less than the last pair kept.
+  static ipPortPairs (ipBuckets, ipSize, count, value, more = false) {
+    const ips = (ipBuckets ?? []).slice(0, ipSize);
+    const pairs = [];
+    for (const ip of ips) {
+      for (const port of (ip.port?.buckets ?? []).slice(0, count)) {
+        pairs.push({ ...port, key: `${ip.key}_${port.key}` });
+      }
+    }
+    pairs.sort((a, b) => (value(b) - value(a)) || (a.key < b.key ? -1 : (a.key > b.key ? 1 : 0)));
+    const buckets = pairs.slice(0, count);
+    const unseen = more || (ipBuckets ?? []).length > ipSize;
+    const complete = !unseen || (buckets.length === count && value(ips[ips.length - 1]) < value(buckets[buckets.length - 1]));
+    return { buckets, complete };
+  }
+
+  // ----------------------------------------------------------------------------
   // A requested count (eg a terms size) as an integer from 1 to max (if given);
   // anything else is the fallback. A fractional size reaches array lengths in
   // multies.

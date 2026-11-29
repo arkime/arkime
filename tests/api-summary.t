@@ -1,4 +1,4 @@
-use Test::More tests => 257;
+use Test::More tests => 261;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -839,3 +839,23 @@ eq_or_diff(getChunk($chunks, 'tIp')->{data}, getChunk($chunks, 'tAll')->{data}, 
 
 # the summary widget chunks checked above all had a took
 ok($tookOk, "every widget chunk has a took");
+
+# ip.dst:port ranked by its sessions or by a sum is searched by address then
+# port, without the script. More than 63 values still runs the script (the
+# pairs asked for would pass the bucket limit): its first values are the same
+my $pairBody = to_json({
+    widgets => [
+        { id => 'wPairs', field => 'ip.dst:port', length => 5, metrics => ['sessions', 'bytes'] },
+        { id => 'wPairsScript', field => 'ip.dst:port', length => 64, metrics => ['sessions', 'bytes'] },
+        { id => 'wPairsBytes', field => 'ip.dst:port', length => 10, metricType => 'bytes', metrics => ['sessions', 'bytes', 'packets'], sortMetric => 'bytes' },
+        { id => 'wPairsBytesScript', field => 'ip.dst:port', length => 64, metricType => 'bytes', metrics => ['sessions', 'bytes', 'packets'], sortMetric => 'bytes' }
+    ]
+});
+$chunks = viewerPost("/api/sessions/summary?date=-1", $pairBody);
+my @pairsScript = @{getChunk($chunks, 'wPairsScript')->{data}};
+my @pairsBytesScript = @{getChunk($chunks, 'wPairsBytesScript')->{data}};
+ok(!getChunk($chunks, 'wPairs')->{error} && @{getChunk($chunks, 'wPairs')->{data}} == 5 && @pairsScript == 64, "ip.dst:port by sessions has its 5 values, the script its 64");
+eq_or_diff(getChunk($chunks, 'wPairs')->{data}, [@pairsScript[0 .. 4]], "ip.dst:port by sessions matches the script's first values");
+eq_or_diff(getChunk($chunks, 'wPairsBytes')->{data}, [@pairsBytesScript[0 .. 9]], "ip.dst:port by bytes matches the script's first values");
+my $mPairs = multiPost("/api/sessions/summary?date=-1", $pairBody);
+eq_or_diff(getChunk($mPairs, 'wPairsBytes')->{data}, [@{getChunk($mPairs, 'wPairsBytesScript')->{data}}[0 .. 9]], "multi viewer: ip.dst:port by bytes matches the script's first values");
