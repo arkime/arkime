@@ -330,13 +330,23 @@ SPDX-License-Identifier: Apache-2.0
           </v-tooltip>
         </label>
 
-        <!-- gauge: the arc's full value and the thresholds that color it -->
+        <!-- gauge: its shape, its track's full value and the thresholds that
+             color it; metric: its progress bar's full value and its levels -->
         <div
           v-if="gaugeMode || levelsMode"
           id="widgetGauge"
           class="d-flex flex-wrap gap-3 mb-3">
-          <v-text-field
+          <v-select
             v-if="gaugeMode"
+            v-model="form.gaugeShape"
+            :items="gaugeShapeItems"
+            :label="$t('sessions.summary.widget.gaugeShape')"
+            density="compact"
+            variant="outlined"
+            hide-details
+            style="min-width: 160px" />
+          <v-text-field
+            v-if="gaugeMode || progressMode"
             v-model.number="form.gaugeMax"
             type="number"
             min="0"
@@ -364,7 +374,7 @@ SPDX-License-Identifier: Apache-2.0
             hide-details
             style="min-width: 140px" />
           <v-tooltip activator="#widgetGauge">
-            {{ $t(gaugeMode ? 'sessions.summary.widget.gaugeTip' : 'sessions.summary.widget.levelsTip') }}
+            {{ $t(gaugeMode ? 'sessions.summary.widget.gaugeTip' : progressMode ? 'sessions.summary.widget.progressTip' : 'sessions.summary.widget.levelsTip') }}
           </v-tooltip>
         </div>
 
@@ -740,7 +750,7 @@ import { CIRCLE_MAX_NODES, DEFAULT_CIRCLE_MAX_NODES } from './widgets/connection
 import FieldService from '../search/FieldService';
 import { createShareableService } from '../users/ShareableService';
 import { metricIsAdditive, fieldIsAggregatable, circleColorFieldUsable, circleColorDbField, metricLabel } from './widgets/widgetData';
-import { hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, lengthOptions, defaultLength, fieldCountLimits, fieldUsableBy, isFieldPair, isFieldMode, isGeoFieldMode, isOptionalFieldMode, isStaticMode, isNavMode, isGaugeMode, allowsBucketInterval, allowsMultiField, allowsMultiMetric, allowsSplit, allowsOther, isListMode, hasLocalFilter, METRIC_AGGS, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, VIEW_MODE_LABEL_KEYS, isTreeMode, TREE_DEPTHS, DEFAULT_TREE_DEPTH, isTimelineMode, metricSlots, slotMetrics, metricAggsFor, isControlMode, allowsCompare, hasLevels, COMPARES, isBoxMode, boxMetric, boxRank, DEFAULT_BOX_METRIC } from './widgets/viewModes';
+import { hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, lengthOptions, defaultLength, fieldCountLimits, fieldUsableBy, isFieldPair, isFieldMode, isGeoFieldMode, isOptionalFieldMode, isStaticMode, isNavMode, isGaugeMode, allowsBucketInterval, allowsMultiField, allowsMultiMetric, allowsSplit, allowsOther, isListMode, hasLocalFilter, METRIC_AGGS, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, VIEW_MODE_LABEL_KEYS, isTreeMode, TREE_DEPTHS, DEFAULT_TREE_DEPTH, isTimelineMode, metricSlots, slotMetrics, metricAggsFor, isControlMode, allowsCompare, hasLevels, COMPARES, GAUGE_SHAPES, isBoxMode, boxMetric, boxRank, DEFAULT_BOX_METRIC } from './widgets/viewModes';
 import { defaultVariableName, VARIABLE_NAME_RE, CONTROL_TYPES } from './widgets/dashboardVariables';
 import { GRAPH_VIEW_MODES, graphFromWidget, nonNeg } from './dashboardConfig';
 import { columnSortDbField, fieldHasColumn } from './widgets/sessionsWidgetData';
@@ -800,6 +810,7 @@ const blankForm = () => ({
   sparkline: false,
   bucketInterval: 0,
   gaugeMax: 0,
+  gaugeShape: 'arc',
   gaugeWarn: 0,
   gaugeCrit: 0,
   compare: '',
@@ -892,6 +903,8 @@ const navMode = computed(() => isNavMode(form.value.viewMode));
 const gaugeMode = computed(() => isGaugeMode(form.value.viewMode));
 // the other types with warning / critical levels (colors, reference lines)
 const levelsMode = computed(() => !gaugeMode.value && hasLevels(form.value.viewMode));
+// a metric's maximum draws a progress bar under each number
+const progressMode = computed(() => form.value.viewMode === 'metric');
 // an unsplit timeline or a metric's single number can show an earlier window
 const compareEnabled = computed(() => allowsCompare({ viewMode: form.value.viewMode, field: form.value.field, splitField: form.value.splitField }));
 const controlTypeItems = computed(() => CONTROL_TYPES.map(c => ({ title: t(`sessions.summary.widget.controlType-${c}`), value: c })));
@@ -1018,6 +1031,7 @@ const yScaleItems = computed(() => Y_SCALES
 watch(yScaleItems, (items) => {
   if (!items.some(i => i.value === form.value.yScale)) { form.value.yScale = 'linear'; }
 });
+const gaugeShapeItems = computed(() => GAUGE_SHAPES.map(m => ({ title: t(`sessions.summary.widget.gaugeShape-${m}`), value: m })));
 const orientationItems = computed(() => BAR_ORIENTATIONS.map(m => ({ title: t(`sessions.summary.widget.orientation-${m}`), value: m })));
 const splitFields = computed(() => fields.value.filter(f => fieldIsAggregatable(f) && f.exp !== 'ip' && f.exp !== 'ip.dst:port' &&
   f.exp !== form.value.field && !(form.value.fields || []).includes(f.exp)));
@@ -1186,6 +1200,7 @@ const fillForm = (w) => {
     other: w.other === true,
     bucketInterval: w.bucketInterval > 0 ? w.bucketInterval : 0,
     gaugeMax: w.gaugeMax > 0 ? w.gaugeMax : 0,
+    gaugeShape: GAUGE_SHAPES.includes(w.gaugeShape) ? w.gaugeShape : 'arc',
     gaugeWarn: w.gaugeWarn > 0 ? w.gaugeWarn : 0,
     gaugeCrit: w.gaugeCrit > 0 ? w.gaugeCrit : 0,
     compare: w.compare || '',
@@ -1384,7 +1399,8 @@ const save = () => {
     sparkline: sparklineEnabled.value && !!form.value.sparkline,
     other: otherEnabled.value && additiveMetric.value && !!form.value.other,
     bucketInterval: bucketEnabled.value ? nonNeg(form.value.bucketInterval) : 0,
-    gaugeMax: gaugeMode.value ? nonNeg(form.value.gaugeMax) : 0,
+    gaugeMax: gaugeMode.value || progressMode.value ? nonNeg(form.value.gaugeMax) : 0,
+    gaugeShape: gaugeMode.value && GAUGE_SHAPES.includes(form.value.gaugeShape) ? form.value.gaugeShape : 'arc',
     gaugeWarn: gaugeMode.value || levelsMode.value ? nonNeg(form.value.gaugeWarn) : 0,
     gaugeCrit: gaugeMode.value || levelsMode.value ? nonNeg(form.value.gaugeCrit) : 0,
     compare: compareEnabled.value && COMPARES.includes(form.value.compare) ? form.value.compare : '',

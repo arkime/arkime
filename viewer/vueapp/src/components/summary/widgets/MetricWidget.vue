@@ -4,8 +4,9 @@ SPDX-License-Identifier: Apache-2.0
 
 Metric widget: one big number — the chosen metric (session count, or a field's
 sum/avg/min/max/unique count) over the whole result set — or one number per
-top-N value when a split field is chosen. Self-fetches /api/sessions/summary
-(global search AND the widget's local filter).
+top-N value when a split field is chosen, each with a progress bar toward the
+widget's maximum when it has one. Self-fetches /api/sessions/summary (global
+search AND the widget's local filter).
 -->
 <template>
   <WidgetCard
@@ -53,6 +54,19 @@ top-N value when a split field is chosen. Self-fetches /api/sessions/summary
           :style="valueColor(row.value)"
           :title="String(row.value)">
           {{ format(row.value) }}
+        </div>
+        <!-- how far the number is toward the widget's maximum -->
+        <div
+          v-if="progressMax"
+          class="metric-progress"
+          role="progressbar"
+          aria-valuemin="0"
+          :aria-valuemax="progressMax"
+          :aria-valuenow="row.value"
+          :title="`${format(row.value)} / ${format(progressMax)}`">
+          <div
+            class="metric-progress__bar"
+            :style="progressStyle(row.value)" />
         </div>
         <!-- the change from the same window a day or a week earlier -->
         <div
@@ -164,6 +178,14 @@ const valueColor = (value) => {
   const color = thresholdColor(props.widget, value);
   return color ? { color } : {};
 };
+
+// a progress bar's full value, 0 for none
+const progressMax = computed(() => (props.widget.gaugeMax > 0 ? props.widget.gaugeMax : 0));
+// the bar's share of the maximum, in the number's level color
+const progressStyle = (value) => ({
+  width: `${Math.min(100, Math.max(0, value / progressMax.value * 100))}%`,
+  ...(thresholdColor(props.widget, value) ? { background: thresholdColor(props.widget, value) } : {})
+});
 
 // the trend line: the metric's timeline (the same <dbField>Histo series the
 // timeline widget draws) fetched beside the number, for a summed metric over
@@ -277,6 +299,18 @@ const format = (v) => formatMetricValue(metricType.value, v, metricAgg.value);
 .metric-sublabel {
   font-size: 0.7rem;
   opacity: 0.7;
+}
+.metric-progress {
+  height: 6px;
+  margin: 0.2rem 0.25rem 0.15rem;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgb(var(--v-theme-background));
+}
+.metric-progress__bar {
+  height: 100%;
+  border-radius: 3px;
+  background: rgb(var(--v-theme-foreground-accent));
 }
 .metric-spark {
   display: block;

@@ -1,4 +1,4 @@
-use Test::More tests => 82;
+use Test::More tests => 90;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -199,3 +199,36 @@ eq_or_diff (pairs($uniqueScript->{columns}->[0]->{values}), [['10.180.156.249:10
 # an unknown field is an error, whatever the mode
 my $uniqueBad = get("date=-1&exp=ip.src,unknownfield&mode=unique");
 eq_or_diff ($uniqueBad, from_json('{"success":false,"text":"Unknown expression unknownfield\n"}'), "unique: unknown field");
+
+# ipCounts=false leaves each value's unique ip counts out (the dashboard's
+# widgets don't show them) and changes nothing else
+sub hasIpCounts {
+    my ($node) = @_;
+    if (ref($node) eq 'HASH') {
+        return 1 if exists $node->{srcips} || exists $node->{dstips};
+        foreach my $kid (values %{$node}) { return 1 if hasIpCounts($kid); }
+    } elsif (ref($node) eq 'ARRAY') {
+        foreach my $kid (@{$node}) { return 1 if hasIpCounts($kid); }
+    }
+    return 0;
+}
+
+sub withoutIpCounts {
+    my ($node) = @_;
+    if (ref($node) eq 'HASH') {
+        return { map { $_ => withoutIpCounts($node->{$_}) } grep { $_ ne 'srcips' && $_ ne 'dstips' } keys %{$node} };
+    } elsif (ref($node) eq 'ARRAY') {
+        return [map { withoutIpCounts($_) } @{$node}];
+    }
+    return $node;
+}
+
+my $counted = get("date=-1&exp=node,ip.src,ip.dst&expression=$files");
+my $uncounted = get("date=-1&exp=node,ip.src,ip.dst&ipCounts=false&expression=$files");
+ok (hasIpCounts($counted) && !hasIpCounts($uncounted), "ipCounts=false leaves out the unique ip counts");
+eq_or_diff ($uncounted, withoutIpCounts($counted), "ipCounts=false changes nothing else");
+
+$counted = get("date=-1&exp=ip.src,port.dst&size=5&mode=unique");
+$uncounted = get("date=-1&exp=ip.src,port.dst&size=5&mode=unique&ipCounts=false");
+ok (hasIpCounts($counted) && !hasIpCounts($uncounted), "ipCounts=false leaves out the unique ip counts of unique columns");
+eq_or_diff ($uncounted, withoutIpCounts($counted), "ipCounts=false changes nothing else of unique columns");

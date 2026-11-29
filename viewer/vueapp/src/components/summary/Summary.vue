@@ -703,12 +703,14 @@ const widgetInfo = (w) => {
 
   if (isGaugeMode(w.viewMode)) {
     const parts = [];
+    if (w.gaugeShape && w.gaugeShape !== 'arc') { parts.push(t(`sessions.summary.widget.gaugeShape-${w.gaugeShape}`)); }
     if (w.gaugeMax > 0) { parts.push(`${t('sessions.summary.widget.gaugeMax')} ${w.gaugeMax}`); }
     if (w.gaugeWarn > 0) { parts.push(`${t('sessions.summary.widget.gaugeWarn')} ${w.gaugeWarn}`); }
     if (w.gaugeCrit > 0) { parts.push(`${t('sessions.summary.widget.gaugeCrit')} ${w.gaugeCrit}`); }
     if (parts.length) { rows.push({ label: t('sessions.summary.gaugeView'), value: parts.join(', ') }); }
-  } else if (hasLevels(w.viewMode) && (w.gaugeWarn > 0 || w.gaugeCrit > 0)) {
+  } else if (hasLevels(w.viewMode) && (w.gaugeWarn > 0 || w.gaugeCrit > 0 || (w.viewMode === 'metric' && w.gaugeMax > 0))) {
     const parts = [];
+    if (w.viewMode === 'metric' && w.gaugeMax > 0) { parts.push(`${t('sessions.summary.widget.gaugeMax')} ${w.gaugeMax}`); }
     if (w.gaugeWarn > 0) { parts.push(`${t('sessions.summary.widget.gaugeWarn')} ${w.gaugeWarn}`); }
     if (w.gaugeCrit > 0) { parts.push(`${t('sessions.summary.widget.gaugeCrit')} ${w.gaugeCrit}`); }
     rows.push({ label: t('sessions.summary.widget.levels'), value: parts.join(', ') });
