@@ -68,7 +68,7 @@ search AND the widget's local filter).
             class="metric-progress__bar"
             :style="progressStyle(row.value)" />
         </div>
-        <!-- the change from the same window a day or a week earlier -->
+        <!-- the change from the same window earlier (compare) -->
         <div
           v-if="!fieldObj && previous !== null"
           class="metric-compare"
@@ -125,7 +125,7 @@ const props = defineProps({
 defineEmits(['edit', 'remove']);
 
 const rows = ref([]); // [{ item, sessions, value, metricValues }]
-// the single number over the same window a day or a week earlier, null when
+// the single number over the same window earlier (compare), null when
 // not compared (a split metric, an all time search)
 const previous = ref(null);
 
@@ -254,12 +254,17 @@ const format = (v) => formatMetricValue(metricType.value, v, metricAgg.value);
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 0.4rem;
-  align-content: center;
+  /* centered while it fits; taller, it overflows (and scrolls) at the
+     bottom rather than cutting off its top */
+  align-content: safe center;
   flex: 1;
+  min-height: 0;
   overflow: auto;
 }
+/* the single number (and its sparkline) sizes itself to the card's height (cqh) */
 .metric-grid--single {
   grid-template-columns: 1fr;
+  container-type: size;
 }
 .metric-card {
   padding: 0.35rem 0.5rem;
@@ -284,7 +289,8 @@ const format = (v) => formatMetricValue(metricType.value, v, metricAgg.value);
   white-space: nowrap;
 }
 .metric-grid--single .metric-value {
-  font-size: 3rem;
+  font-size: clamp(1.25rem, 30cqh, 3rem);
+  line-height: 1.1;
 }
 .metric-compare {
   font-size: 0.75rem;
@@ -316,8 +322,8 @@ const format = (v) => formatMetricValue(metricType.value, v, metricAgg.value);
 .metric-spark {
   display: block;
   width: 100%;
-  height: 28px;
-  margin-top: 0.25rem;
+  height: clamp(10px, 14cqh, 28px);
+  margin-top: 0.2rem;
 }
 .metric-spark__line {
   fill: none;

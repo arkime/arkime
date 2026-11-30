@@ -161,6 +161,12 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4516 Fix the time axis of timeline graphs showing the browser's time zone instead of the time zone setting (GMT, say)
   - #4518 New built-in dashboards: Perimeter (sessions crossing the network edge, in and out), Lateral Movement (remote access and admin shares between internal hosts), Anomalies (corrupt and unknown packets, protocols off their port, bare IP hosts, TLS alerts), Network Management, ICMP, and MISP (listed once the WISE misp source's fields exist)
   - #4518 The built-in dashboards gain hunting widgets: long connections, TCP resets, top uploaders and fan-out on Connections; TLS server names (SNI), JA3S, key exchange groups and alerts; HTTP referrers, redirects and uploads; DNS TXT/NULL and short TTL answers; Kerberos RC4 tickets; certificate SHA-256 and serials; and session tags. Security's metrics compare against the week before and turn amber or red, several timelines carry search annotations, and Routing includes RIP
+  - #4520 New Movers dashboard widget: a field's values whose sessions (or another metric) changed the most against the same time range an hour, a day, a week or four weeks earlier, rising or falling, with the change and percent; Top Talkers shows the sources, sites, destinations and protocols that changed the most since the day before
+  - #4520 SPI Graph has Movers and Flow map graph types, so those widgets open in SPI Graph and can be saved as graphs
+  - #4520 Dashboard widgets can be shown full screen and duplicated from their menu
+  - #4520 Timeline and area widgets can show their values per second, as a moving average or as a running total, and compare to the previous hour or four weeks earlier as well as the previous day or week
+  - #4520 The HTTP, TLS and RDP dashboards include HTTP/2, DTLS and RDP over UDP sessions
+  - #4520 Dashboards load faster: widgets no longer have the database sum each value's bytes and packets, which nothing shows (/api/sessions/summary noValueTotals), and a widget ranked by a percentile no longer pushes the rest of the dashboard out of the database's request cache, so loading a dashboard again comes from the cache
 ## Cont3xt
   - #4488 New VPNDetection integration for IPs, shows VPN, Tor exit, privacy relay and proxy flags (thanks @UmanShahzad)
   - #4494 New SourceIP.io integration for IPs, shows the operators that publish an IP and how they use it, plus its ASN origins with RPKI status and registry allocation; works without a key at 100 lookups a day (thanks @AlanKK)

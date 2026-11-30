@@ -1,11 +1,11 @@
 {
   "name": "RDP",
-  "description": "RDP sessions: protocols == rdp",
+  "description": "RDP sessions: protocols == [rdp, rdpudp]",
   "data": {
     "version": 1,
     "folder": "Protocols",
     "colorScheme": "rainbow",
-    "expression": "protocols == rdp",
+    "expression": "protocols == [rdp, rdpudp]",
     "widgets": [
       {
         "id": "w0",
@@ -130,7 +130,7 @@
   "i18n": {
     "de": {
       "RDP": "RDP",
-      "RDP sessions: protocols == rdp": "RDP-Sitzungen: protocols == rdp",
+      "RDP sessions: protocols == [rdp, rdpudp]": "RDP-Sitzungen: protocols == [rdp, rdpudp]",
       "Protocols": "Protokolle",
       "RDP sessions by rdp.selected-protocol": "RDP-Sitzungen nach rdp.selected-protocol",
       "RDP sessions": "RDP-Sitzungen",
@@ -141,7 +141,7 @@
     },
     "es": {
       "RDP": "RDP",
-      "RDP sessions: protocols == rdp": "Sesiones RDP: protocols == rdp",
+      "RDP sessions: protocols == [rdp, rdpudp]": "Sesiones RDP: protocols == [rdp, rdpudp]",
       "Protocols": "Protocolos",
       "RDP sessions by rdp.selected-protocol": "Sesiones RDP por rdp.selected-protocol",
       "RDP sessions": "Sesiones RDP",
@@ -152,7 +152,7 @@
     },
     "et": {
       "RDP": "RDP",
-      "RDP sessions: protocols == rdp": "RDP-seansid: protocols == rdp",
+      "RDP sessions: protocols == [rdp, rdpudp]": "RDP-seansid: protocols == [rdp, rdpudp]",
       "Protocols": "Protokollid",
       "RDP sessions by rdp.selected-protocol": "RDP-seansid rdp.selected-protocol järgi",
       "RDP sessions": "RDP-seansid",
@@ -163,7 +163,7 @@
     },
     "fr": {
       "RDP": "RDP",
-      "RDP sessions: protocols == rdp": "Sessions RDP : protocols == rdp",
+      "RDP sessions: protocols == [rdp, rdpudp]": "Sessions RDP : protocols == [rdp, rdpudp]",
       "Protocols": "Protocoles",
       "RDP sessions by rdp.selected-protocol": "Sessions RDP par rdp.selected-protocol",
       "RDP sessions": "Sessions RDP",
@@ -174,7 +174,7 @@
     },
     "ja": {
       "RDP": "RDP",
-      "RDP sessions: protocols == rdp": "RDP セッション: protocols == rdp",
+      "RDP sessions: protocols == [rdp, rdpudp]": "RDP セッション: protocols == [rdp, rdpudp]",
       "Protocols": "プロトコル",
       "RDP sessions by rdp.selected-protocol": "rdp.selected-protocol 別 RDP セッション",
       "RDP sessions": "RDP セッション",
@@ -185,7 +185,7 @@
     },
     "ko": {
       "RDP": "RDP",
-      "RDP sessions: protocols == rdp": "RDP 세션: protocols == rdp",
+      "RDP sessions: protocols == [rdp, rdpudp]": "RDP 세션: protocols == [rdp, rdpudp]",
       "Protocols": "프로토콜",
       "RDP sessions by rdp.selected-protocol": "rdp.selected-protocol별 RDP 세션",
       "RDP sessions": "RDP 세션",
@@ -196,7 +196,7 @@
     },
     "pt-BR": {
       "RDP": "RDP",
-      "RDP sessions: protocols == rdp": "Sessões RDP: protocols == rdp",
+      "RDP sessions: protocols == [rdp, rdpudp]": "Sessões RDP: protocols == [rdp, rdpudp]",
       "Protocols": "Protocolos",
       "RDP sessions by rdp.selected-protocol": "Sessões RDP por rdp.selected-protocol",
       "RDP sessions": "Sessões RDP",
@@ -207,7 +207,7 @@
     },
     "zh": {
       "RDP": "RDP",
-      "RDP sessions: protocols == rdp": "RDP 会话：protocols == rdp",
+      "RDP sessions: protocols == [rdp, rdpudp]": "RDP 会话：protocols == [rdp, rdpudp]",
       "Protocols": "协议",
       "RDP sessions by rdp.selected-protocol": "按 rdp.selected-protocol 的 RDP 会话",
       "RDP sessions": "RDP 会话",
@@ -218,7 +218,7 @@
     },
     "x-pl": {
       "RDP": "RDPay",
-      "RDP sessions: protocols == rdp": "RDPay essionssay: otocolspray == rdpay",
+      "RDP sessions: protocols == [rdp, rdpudp]": "RDPay essionssay: otocolspray == [rdpay, udprdpay]",
       "Protocols": "Otocolspray",
       "RDP sessions by rdp.selected-protocol": "RDPay essionssay byay rdpay.electedsay-otocolpray",
       "RDP sessions": "RDPay essionssay",

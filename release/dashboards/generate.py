@@ -116,8 +116,8 @@ def timeline_plain(title, w=3, h=2, expression=None, metricType=None, lines=Fals
     d = {'viewMode': 'timeline', 'width': w, 'height': h, 'title': title}
     if metricType: d['metricType'] = metricType
     metric_agg(d, agg)  # a percentile is drawn per time bucket
-    if compare:  # also the same window a 'day' or a 'week' earlier, dashed
-        assert compare in ('day', 'week'), f'unknown compare {compare}'
+    if compare:  # also the same window an hour, a day, a week or four weeks earlier, dashed
+        assert compare in ('hour', 'day', 'week', 'fourWeeks'), f'unknown compare {compare}'
         d['compare'] = compare
     if lines: d['seriesType'] = 'lines'
     if log: d['yScale'] = 'log'
@@ -128,8 +128,8 @@ def metric(title, metricType=None, w=1, h=1, expression=None, agg=None, sparklin
     if metricType: d['metricType'] = metricType
     if agg: d['metricAgg'] = agg
     if sparkline: d['sparkline'] = True  # the metric over time under the number (a sum)
-    if compare:  # also the change from the same window a 'day' or a 'week' earlier
-        assert compare in ('day', 'week'), f'unknown compare {compare}'
+    if compare:  # also the change from the same window an hour, a day, a week or four weeks earlier
+        assert compare in ('hour', 'day', 'week', 'fourWeeks'), f'unknown compare {compare}'
         d['compare'] = compare
     if expression: d['expression'] = expression
     return levels(d, warn, crit)
@@ -149,6 +149,13 @@ def table(field, length=20, w=2, h=3, title=None, metrics=None, sortMetric=None,
     if sortMetric: d['sortMetric'] = sortMetric; d['metricType'] = sortMetric
     metric_agg(d, agg)  # every metric column but sessions
     if title: d['title'] = title
+    if expression: d['expression'] = expression
+    return d
+def movers(field, title, length=15, w=2, h=3, compare='day', metricType=None, expression=None):
+    # the field's values whose metric changed the most against the same window earlier
+    assert compare in ('hour', 'day', 'week', 'fourWeeks'), f'unknown compare {compare}'
+    d = {'field': field, 'viewMode': 'movers', 'width': w, 'height': h, 'length': length, 'compare': compare, 'title': title}
+    if metricType: d['metricType'] = metricType
     if expression: d['expression'] = expression
     return d
 def bar(field, length=15, w=2, h=3, title=None, bucketInterval=None, split=None, expression=None, metricType=None, horizontal=False, agg=None):
@@ -340,7 +347,7 @@ D['connections'] = plain('Connections', 'Sessions by endpoint, port, protocol an
 ])
 
 # ---- Protocols --------------------------------------------------------------
-D['http'] = protocol('HTTP', 'http', P, [
+D['http'] = protocol('HTTP', '[http, http2]', P, [
     tagcloud('host.http'), pie('http.method'),
     pie('http.bodymagic', title='Response content types'), table('http.user', h=2, title='HTTP users'),
     table('http.uri'), table('http.user-agent'),
@@ -368,7 +375,7 @@ D['dns'] = protocol('DNS', 'dns', P, [
 ], ['ip.src', 'ip.dst', 'dns.query.host', 'dns.query.type', 'dns.status', 'ip.dns'], 'dns.query.type',
    annotations=[mark('dns.query.type == NULL', 'NULL queries (a tunneling sign)')])
 
-D['tls'] = protocol('TLS', 'tls', P, [
+D['tls'] = protocol('TLS', '[tls, dtls]', P, [
     tagcloud('cert.subject.cn'), pie('tls.cipher'),
     pie('tls.alpn', title='ALPN'), pie('tls.version'),
     table('tls.ja4'), table('tls.ja3'),
@@ -436,7 +443,7 @@ D['postgresql'] = protocol('PostgreSQL', 'postgresql', P, [
     table('postgresql.user', h=2, title='Users'), table('postgresql.db', h=2, title='Databases'),
 ], ['ip.src', 'ip.dst', 'postgresql.user', 'postgresql.db', 'postgresql.app'], 'postgresql.user')
 
-D['rdp'] = protocol('RDP', 'rdp', P, [
+D['rdp'] = protocol('RDP', '[rdp, rdpudp]', P, [
     tagcloud('rdp.client-name'), pie('rdp.keyboard-layout'),
     table('rdp.client-build'), table('rdp.requested-protocols'),
 ], ['ip.src', 'ip.dst', 'rdp.client-name', 'rdp.client-build', 'rdp.selected-protocol'], 'rdp.selected-protocol', tree_title='RDP tree: who reached what (click a host to re-root)')
@@ -773,6 +780,10 @@ D['talkers'] = plain('Top Talkers', 'Who is behind a change in traffic: the busi
     metric('Bytes vs yesterday', 'bytes', sparkline=True, compare='day'),
     metric('Sources vs yesterday', 'ip.src', agg='cardinality', compare='day'),
     timeline_plain('Sessions over time, and the day before', w=4, compare='day'),
+    movers('ip.src', 'Sources that changed the most since the day before'),
+    movers('host.http', 'Sites that changed the most since the day before'),
+    movers('ip.dst:port', 'Destinations that changed the most since the day before'),
+    movers('protocols', 'Protocols that changed the most since the day before'),
     timeline('ip.src', 'Top sources over time', length=10, w=4, h=3, lines=True, overlaid=True),
     timeline('host.http', 'Top HTTP hosts and TLS server names over time', length=10, w=4, h=3, lines=True, overlaid=True),
     timeline('ip.dst', 'Top destinations over time', length=10, w=2, h=3, lines=True, overlaid=True),
@@ -1458,7 +1469,7 @@ I18N["connections"] = {
 I18N["http"] = {
     "de": {
         "HTTP": "HTTP",
-        "HTTP sessions: protocols == http": "HTTP-Sitzungen: protocols == http",
+        "HTTP sessions: protocols == [http, http2]": "HTTP-Sitzungen: protocols == [http, http2]",
         "Protocols": "Protokolle",
         "HTTP sessions by http.statuscode": "HTTP-Sitzungen nach http.statuscode",
         "HTTP sessions": "HTTP-Sitzungen",
@@ -1478,7 +1489,7 @@ I18N["http"] = {
     },
     "es": {
         "HTTP": "HTTP",
-        "HTTP sessions: protocols == http": "Sesiones HTTP: protocols == http",
+        "HTTP sessions: protocols == [http, http2]": "Sesiones HTTP: protocols == [http, http2]",
         "Protocols": "Protocolos",
         "HTTP sessions by http.statuscode": "Sesiones HTTP por http.statuscode",
         "HTTP sessions": "Sesiones HTTP",
@@ -1498,7 +1509,7 @@ I18N["http"] = {
     },
     "et": {
         "HTTP": "HTTP",
-        "HTTP sessions: protocols == http": "HTTP-seansid: protocols == http",
+        "HTTP sessions: protocols == [http, http2]": "HTTP-seansid: protocols == [http, http2]",
         "Protocols": "Protokollid",
         "HTTP sessions by http.statuscode": "HTTP-seansid http.statuscode järgi",
         "HTTP sessions": "HTTP-seansid",
@@ -1518,7 +1529,7 @@ I18N["http"] = {
     },
     "fr": {
         "HTTP": "HTTP",
-        "HTTP sessions: protocols == http": "Sessions HTTP : protocols == http",
+        "HTTP sessions: protocols == [http, http2]": "Sessions HTTP : protocols == [http, http2]",
         "Protocols": "Protocoles",
         "HTTP sessions by http.statuscode": "Sessions HTTP par http.statuscode",
         "HTTP sessions": "Sessions HTTP",
@@ -1538,7 +1549,7 @@ I18N["http"] = {
     },
     "ja": {
         "HTTP": "HTTP",
-        "HTTP sessions: protocols == http": "HTTP セッション: protocols == http",
+        "HTTP sessions: protocols == [http, http2]": "HTTP セッション: protocols == [http, http2]",
         "Protocols": "プロトコル",
         "HTTP sessions by http.statuscode": "http.statuscode 別 HTTP セッション",
         "HTTP sessions": "HTTP セッション",
@@ -1558,7 +1569,7 @@ I18N["http"] = {
     },
     "ko": {
         "HTTP": "HTTP",
-        "HTTP sessions: protocols == http": "HTTP 세션: protocols == http",
+        "HTTP sessions: protocols == [http, http2]": "HTTP 세션: protocols == [http, http2]",
         "Protocols": "프로토콜",
         "HTTP sessions by http.statuscode": "http.statuscode별 HTTP 세션",
         "HTTP sessions": "HTTP 세션",
@@ -1578,7 +1589,7 @@ I18N["http"] = {
     },
     "pt-BR": {
         "HTTP": "HTTP",
-        "HTTP sessions: protocols == http": "Sessões HTTP: protocols == http",
+        "HTTP sessions: protocols == [http, http2]": "Sessões HTTP: protocols == [http, http2]",
         "Protocols": "Protocolos",
         "HTTP sessions by http.statuscode": "Sessões HTTP por http.statuscode",
         "HTTP sessions": "Sessões HTTP",
@@ -1598,7 +1609,7 @@ I18N["http"] = {
     },
     "zh": {
         "HTTP": "HTTP",
-        "HTTP sessions: protocols == http": "HTTP 会话：protocols == http",
+        "HTTP sessions: protocols == [http, http2]": "HTTP 会话：protocols == [http, http2]",
         "Protocols": "协议",
         "HTTP sessions by http.statuscode": "按 http.statuscode 的 HTTP 会话",
         "HTTP sessions": "HTTP 会话",
@@ -1822,7 +1833,7 @@ I18N["dns"] = {
 I18N["tls"] = {
     "de": {
         "TLS": "TLS",
-        "TLS sessions: protocols == tls": "TLS-Sitzungen: protocols == tls",
+        "TLS sessions: protocols == [tls, dtls]": "TLS-Sitzungen: protocols == [tls, dtls]",
         "Protocols": "Protokolle",
         "TLS sessions by tls.version": "TLS-Sitzungen nach tls.version",
         "TLS sessions": "TLS-Sitzungen",
@@ -1842,7 +1853,7 @@ I18N["tls"] = {
     },
     "es": {
         "TLS": "TLS",
-        "TLS sessions: protocols == tls": "Sesiones TLS: protocols == tls",
+        "TLS sessions: protocols == [tls, dtls]": "Sesiones TLS: protocols == [tls, dtls]",
         "Protocols": "Protocolos",
         "TLS sessions by tls.version": "Sesiones TLS por tls.version",
         "TLS sessions": "Sesiones TLS",
@@ -1862,7 +1873,7 @@ I18N["tls"] = {
     },
     "et": {
         "TLS": "TLS",
-        "TLS sessions: protocols == tls": "TLS-seansid: protocols == tls",
+        "TLS sessions: protocols == [tls, dtls]": "TLS-seansid: protocols == [tls, dtls]",
         "Protocols": "Protokollid",
         "TLS sessions by tls.version": "TLS-seansid tls.version järgi",
         "TLS sessions": "TLS-seansid",
@@ -1882,7 +1893,7 @@ I18N["tls"] = {
     },
     "fr": {
         "TLS": "TLS",
-        "TLS sessions: protocols == tls": "Sessions TLS : protocols == tls",
+        "TLS sessions: protocols == [tls, dtls]": "Sessions TLS : protocols == [tls, dtls]",
         "Protocols": "Protocoles",
         "TLS sessions by tls.version": "Sessions TLS par tls.version",
         "TLS sessions": "Sessions TLS",
@@ -1902,7 +1913,7 @@ I18N["tls"] = {
     },
     "ja": {
         "TLS": "TLS",
-        "TLS sessions: protocols == tls": "TLS セッション: protocols == tls",
+        "TLS sessions: protocols == [tls, dtls]": "TLS セッション: protocols == [tls, dtls]",
         "Protocols": "プロトコル",
         "TLS sessions by tls.version": "tls.version 別 TLS セッション",
         "TLS sessions": "TLS セッション",
@@ -1922,7 +1933,7 @@ I18N["tls"] = {
     },
     "ko": {
         "TLS": "TLS",
-        "TLS sessions: protocols == tls": "TLS 세션: protocols == tls",
+        "TLS sessions: protocols == [tls, dtls]": "TLS 세션: protocols == [tls, dtls]",
         "Protocols": "프로토콜",
         "TLS sessions by tls.version": "tls.version별 TLS 세션",
         "TLS sessions": "TLS 세션",
@@ -1942,7 +1953,7 @@ I18N["tls"] = {
     },
     "pt-BR": {
         "TLS": "TLS",
-        "TLS sessions: protocols == tls": "Sessões TLS: protocols == tls",
+        "TLS sessions: protocols == [tls, dtls]": "Sessões TLS: protocols == [tls, dtls]",
         "Protocols": "Protocolos",
         "TLS sessions by tls.version": "Sessões TLS por tls.version",
         "TLS sessions": "Sessões TLS",
@@ -1962,7 +1973,7 @@ I18N["tls"] = {
     },
     "zh": {
         "TLS": "TLS",
-        "TLS sessions: protocols == tls": "TLS 会话：protocols == tls",
+        "TLS sessions: protocols == [tls, dtls]": "TLS 会话：protocols == [tls, dtls]",
         "Protocols": "协议",
         "TLS sessions by tls.version": "按 tls.version 的 TLS 会话",
         "TLS sessions": "TLS 会话",
@@ -2986,7 +2997,7 @@ I18N["postgresql"] = {
 I18N["rdp"] = {
     "de": {
         "RDP": "RDP",
-        "RDP sessions: protocols == rdp": "RDP-Sitzungen: protocols == rdp",
+        "RDP sessions: protocols == [rdp, rdpudp]": "RDP-Sitzungen: protocols == [rdp, rdpudp]",
         "Protocols": "Protokolle",
         "RDP sessions by rdp.selected-protocol": "RDP-Sitzungen nach rdp.selected-protocol",
         "RDP sessions": "RDP-Sitzungen",
@@ -2997,7 +3008,7 @@ I18N["rdp"] = {
     },
     "es": {
         "RDP": "RDP",
-        "RDP sessions: protocols == rdp": "Sesiones RDP: protocols == rdp",
+        "RDP sessions: protocols == [rdp, rdpudp]": "Sesiones RDP: protocols == [rdp, rdpudp]",
         "Protocols": "Protocolos",
         "RDP sessions by rdp.selected-protocol": "Sesiones RDP por rdp.selected-protocol",
         "RDP sessions": "Sesiones RDP",
@@ -3008,7 +3019,7 @@ I18N["rdp"] = {
     },
     "et": {
         "RDP": "RDP",
-        "RDP sessions: protocols == rdp": "RDP-seansid: protocols == rdp",
+        "RDP sessions: protocols == [rdp, rdpudp]": "RDP-seansid: protocols == [rdp, rdpudp]",
         "Protocols": "Protokollid",
         "RDP sessions by rdp.selected-protocol": "RDP-seansid rdp.selected-protocol järgi",
         "RDP sessions": "RDP-seansid",
@@ -3019,7 +3030,7 @@ I18N["rdp"] = {
     },
     "fr": {
         "RDP": "RDP",
-        "RDP sessions: protocols == rdp": "Sessions RDP : protocols == rdp",
+        "RDP sessions: protocols == [rdp, rdpudp]": "Sessions RDP : protocols == [rdp, rdpudp]",
         "Protocols": "Protocoles",
         "RDP sessions by rdp.selected-protocol": "Sessions RDP par rdp.selected-protocol",
         "RDP sessions": "Sessions RDP",
@@ -3030,7 +3041,7 @@ I18N["rdp"] = {
     },
     "ja": {
         "RDP": "RDP",
-        "RDP sessions: protocols == rdp": "RDP セッション: protocols == rdp",
+        "RDP sessions: protocols == [rdp, rdpudp]": "RDP セッション: protocols == [rdp, rdpudp]",
         "Protocols": "プロトコル",
         "RDP sessions by rdp.selected-protocol": "rdp.selected-protocol 別 RDP セッション",
         "RDP sessions": "RDP セッション",
@@ -3041,7 +3052,7 @@ I18N["rdp"] = {
     },
     "ko": {
         "RDP": "RDP",
-        "RDP sessions: protocols == rdp": "RDP 세션: protocols == rdp",
+        "RDP sessions: protocols == [rdp, rdpudp]": "RDP 세션: protocols == [rdp, rdpudp]",
         "Protocols": "프로토콜",
         "RDP sessions by rdp.selected-protocol": "rdp.selected-protocol별 RDP 세션",
         "RDP sessions": "RDP 세션",
@@ -3052,7 +3063,7 @@ I18N["rdp"] = {
     },
     "pt-BR": {
         "RDP": "RDP",
-        "RDP sessions: protocols == rdp": "Sessões RDP: protocols == rdp",
+        "RDP sessions: protocols == [rdp, rdpudp]": "Sessões RDP: protocols == [rdp, rdpudp]",
         "Protocols": "Protocolos",
         "RDP sessions by rdp.selected-protocol": "Sessões RDP por rdp.selected-protocol",
         "RDP sessions": "Sessões RDP",
@@ -3063,7 +3074,7 @@ I18N["rdp"] = {
     },
     "zh": {
         "RDP": "RDP",
-        "RDP sessions: protocols == rdp": "RDP 会话：protocols == rdp",
+        "RDP sessions: protocols == [rdp, rdpudp]": "RDP 会话：protocols == [rdp, rdpudp]",
         "Protocols": "协议",
         "RDP sessions by rdp.selected-protocol": "按 rdp.selected-protocol 的 RDP 会话",
         "RDP sessions": "RDP 会话",
@@ -7831,6 +7842,10 @@ I18N["talkers"] = {
         "Bytes vs yesterday": "Bytes ggü. gestern",
         "Sources vs yesterday": "Quellen ggü. gestern",
         "Sessions over time, and the day before": "Sitzungen im Zeitverlauf und der Vortag",
+        "Sources that changed the most since the day before": "Quellen mit der größten Veränderung seit dem Vortag",
+        "Sites that changed the most since the day before": "Websites mit der größten Veränderung seit dem Vortag",
+        "Destinations that changed the most since the day before": "Ziele mit der größten Veränderung seit dem Vortag",
+        "Protocols that changed the most since the day before": "Protokolle mit der größten Veränderung seit dem Vortag",
         "Top sources over time": "Top-Quellen im Zeitverlauf",
         "Top HTTP hosts and TLS server names over time": "Top-HTTP-Hosts und TLS-Servernamen im Zeitverlauf",
         "Top destinations over time": "Top-Ziele im Zeitverlauf",
@@ -7852,6 +7867,10 @@ I18N["talkers"] = {
         "Bytes vs yesterday": "Bytes vs. ayer",
         "Sources vs yesterday": "Orígenes vs. ayer",
         "Sessions over time, and the day before": "Sesiones en el tiempo y el día anterior",
+        "Sources that changed the most since the day before": "Orígenes que más cambiaron desde el día anterior",
+        "Sites that changed the most since the day before": "Sitios que más cambiaron desde el día anterior",
+        "Destinations that changed the most since the day before": "Destinos que más cambiaron desde el día anterior",
+        "Protocols that changed the most since the day before": "Protocolos que más cambiaron desde el día anterior",
         "Top sources over time": "Principales orígenes en el tiempo",
         "Top HTTP hosts and TLS server names over time": "Principales hosts HTTP y nombres de servidor TLS en el tiempo",
         "Top destinations over time": "Principales destinos en el tiempo",
@@ -7873,6 +7892,10 @@ I18N["talkers"] = {
         "Bytes vs yesterday": "Baidid vs eile",
         "Sources vs yesterday": "Allikad vs eile",
         "Sessions over time, and the day before": "Seansid ajas ja eelmisel päeval",
+        "Sources that changed the most since the day before": "Allikad, mis muutusid eelmise päevaga võrreldes kõige rohkem",
+        "Sites that changed the most since the day before": "Saidid, mis muutusid eelmise päevaga võrreldes kõige rohkem",
+        "Destinations that changed the most since the day before": "Sihtkohad, mis muutusid eelmise päevaga võrreldes kõige rohkem",
+        "Protocols that changed the most since the day before": "Protokollid, mis muutusid eelmise päevaga võrreldes kõige rohkem",
         "Top sources over time": "Peamised allikad ajas",
         "Top HTTP hosts and TLS server names over time": "Peamised HTTP-hostid ja TLS-serverinimed ajas",
         "Top destinations over time": "Peamised sihtkohad ajas",
@@ -7894,6 +7917,10 @@ I18N["talkers"] = {
         "Bytes vs yesterday": "Octets vs hier",
         "Sources vs yesterday": "Sources vs hier",
         "Sessions over time, and the day before": "Sessions dans le temps, et la veille",
+        "Sources that changed the most since the day before": "Sources ayant le plus changé depuis la veille",
+        "Sites that changed the most since the day before": "Sites ayant le plus changé depuis la veille",
+        "Destinations that changed the most since the day before": "Destinations ayant le plus changé depuis la veille",
+        "Protocols that changed the most since the day before": "Protocoles ayant le plus changé depuis la veille",
         "Top sources over time": "Principales sources dans le temps",
         "Top HTTP hosts and TLS server names over time": "Principaux hôtes HTTP et noms de serveur TLS dans le temps",
         "Top destinations over time": "Principales destinations dans le temps",
@@ -7915,6 +7942,10 @@ I18N["talkers"] = {
         "Bytes vs yesterday": "バイト (前日比)",
         "Sources vs yesterday": "送信元 (前日比)",
         "Sessions over time, and the day before": "セッションの推移と前日",
+        "Sources that changed the most since the day before": "前日から最も変化した送信元",
+        "Sites that changed the most since the day before": "前日から最も変化したサイト",
+        "Destinations that changed the most since the day before": "前日から最も変化した宛先",
+        "Protocols that changed the most since the day before": "前日から最も変化したプロトコル",
         "Top sources over time": "上位送信元の推移",
         "Top HTTP hosts and TLS server names over time": "上位 HTTP ホストと TLS サーバー名の推移",
         "Top destinations over time": "上位宛先の推移",
@@ -7936,6 +7967,10 @@ I18N["talkers"] = {
         "Bytes vs yesterday": "바이트 (어제 대비)",
         "Sources vs yesterday": "출발지 (어제 대비)",
         "Sessions over time, and the day before": "시간별 세션 (전날 대비)",
+        "Sources that changed the most since the day before": "전날 대비 가장 많이 변한 출발지",
+        "Sites that changed the most since the day before": "전날 대비 가장 많이 변한 사이트",
+        "Destinations that changed the most since the day before": "전날 대비 가장 많이 변한 목적지",
+        "Protocols that changed the most since the day before": "전날 대비 가장 많이 변한 프로토콜",
         "Top sources over time": "시간별 상위 출발지",
         "Top HTTP hosts and TLS server names over time": "시간별 상위 HTTP 호스트 및 TLS 서버 이름",
         "Top destinations over time": "시간별 상위 목적지",
@@ -7957,6 +7992,10 @@ I18N["talkers"] = {
         "Bytes vs yesterday": "Bytes vs. ontem",
         "Sources vs yesterday": "Origens vs. ontem",
         "Sessions over time, and the day before": "Sessões ao longo do tempo e no dia anterior",
+        "Sources that changed the most since the day before": "Origens que mais mudaram desde o dia anterior",
+        "Sites that changed the most since the day before": "Sites que mais mudaram desde o dia anterior",
+        "Destinations that changed the most since the day before": "Destinos que mais mudaram desde o dia anterior",
+        "Protocols that changed the most since the day before": "Protocolos que mais mudaram desde o dia anterior",
         "Top sources over time": "Principais origens ao longo do tempo",
         "Top HTTP hosts and TLS server names over time": "Principais hosts HTTP e nomes de servidor TLS ao longo do tempo",
         "Top destinations over time": "Principais destinos ao longo do tempo",
@@ -7978,6 +8017,10 @@ I18N["talkers"] = {
         "Bytes vs yesterday": "字节（对比昨天）",
         "Sources vs yesterday": "源（对比昨天）",
         "Sessions over time, and the day before": "会话随时间变化，及前一天",
+        "Sources that changed the most since the day before": "与前一天相比变化最大的源",
+        "Sites that changed the most since the day before": "与前一天相比变化最大的站点",
+        "Destinations that changed the most since the day before": "与前一天相比变化最大的目的地",
+        "Protocols that changed the most since the day before": "与前一天相比变化最大的协议",
         "Top sources over time": "热门源随时间变化",
         "Top HTTP hosts and TLS server names over time": "热门 HTTP 主机和 TLS 服务器名称随时间变化",
         "Top destinations over time": "热门目标随时间变化",

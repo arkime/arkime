@@ -1,4 +1,4 @@
-use Test::More tests => 261;
+use Test::More tests => 264;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -321,6 +321,19 @@ ok($valuesMatch, "value is the bytes sort metric and matches the bytes agg");
 ok($sessionsMatch, "metricValues.sessions matches the session count");
 ok($packetsMatch, "metricValues.packets matches the packets agg");
 ok($sorted, "multi-metric data is ranked by the sort metric descending");
+
+# noValueTotals - the same values and counts, without each value's bytes and packets
+$chunks = postSummary("/api/sessions/summary?date=-1", {
+    noValueTotals => JSON::true,
+    widgets => [ { id => 'wNoTotals', field => 'ip.src', length => 5, metrics => ['bytes', 'packets'], sortMetric => 'bytes' },
+                 { id => 'wNoTotalsCount', field => 'protocols', length => 5 } ]
+});
+my $ntChunk = getChunk($chunks, 'wNoTotals');
+eq_or_diff([map { [$_->{item}, $_->{sessions}, $_->{value}, $_->{metricValues}->{packets}] } @{$ntChunk->{data}}],
+    [map { [$_->{item}, $_->{sessions}, $_->{value}, $_->{metricValues}->{packets}] } @{$mChunk->{data}}],
+    "noValueTotals keeps the values, counts and metrics");
+ok(!grep({ exists $_->{bytes} || exists $_->{packets} } (@{$ntChunk->{data}}, @{getChunk($chunks, 'wNoTotalsCount')->{data}})),
+    "noValueTotals leaves out each value's bytes and packets");
 
 # Bottom-N by metric - order=asc ranks ascending by the sort metric
 $chunks = postSummary("/api/sessions/summary?date=-1", {

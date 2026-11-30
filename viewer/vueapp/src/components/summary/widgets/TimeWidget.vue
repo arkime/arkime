@@ -8,6 +8,7 @@ for the current search, fed by the host's global stats chunk (no self-fetch).
 <template>
   <WidgetCard
     :png="false"
+    :widget-id="widgetId"
     :title="displayTitle"
     :loading="loading"
     :has-data="hasData"
@@ -52,7 +53,9 @@ const props = defineProps({
   loading: { type: Boolean, default: false },
   title: { type: String, default: '' },
   infoItems: { type: Array, default: () => [] },
-  link: { type: Object, default: null }
+  link: { type: Object, default: null },
+  // the dashboard widget's id, for its menu's full screen and duplicate
+  widgetId: { type: [String, Number], default: undefined }
 });
 
 defineEmits(['edit', 'remove']);

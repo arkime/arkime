@@ -2,7 +2,8 @@
 Copyright Yahoo Inc.
 SPDX-License-Identifier: Apache-2.0
 */
-import { isFieldMode, DEFAULT_VIEW_MODES, defaultLength, METRIC_AGGS, isPercentileAgg, metricAggsFor, hasOrder, hasLevels, allowsBucketInterval, COMPARES, GAUGE_SHAPES, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, MAX_FIELDS, TREE_DEPTHS, DEFAULT_TREE_DEPTH, slotMetrics, boxMetric, boxRank, BOX_RANK_AGGS } from './widgets/viewModes';
+import { isFieldMode, DEFAULT_VIEW_MODES, defaultLength, METRIC_AGGS, isPercentileAgg, metricAggsFor, hasOrder, hasLevels, allowsBucketInterval, COMPARES, GAUGE_SHAPES, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, MAX_FIELDS, TREE_DEPTHS, DEFAULT_TREE_DEPTH, slotMetrics, boxMetric, boxRank, BOX_RANK_AGGS, isMoversMode } from './widgets/viewModes';
+import { SERIES_MATHS } from './widgets/seriesMath';
 import { CIRCLE_MAX_NODES, DEFAULT_CIRCLE_MAX_NODES } from './widgets/connectionCircle';
 import FieldService from '../search/FieldService';
 import { VARIABLE_NAME_RE, CONTROL_TYPES } from './widgets/dashboardVariables';
@@ -51,7 +52,8 @@ export const makeWidgetDef = (fieldExp, overrides = {}) => {
     gaugeShape: 'arc', // gauge: its track's shape (GAUGE_SHAPES)
     gaugeWarn: 0, // gauge/metric/table/bar/timeline: the warning level, amber at or above it (0 = none)
     gaugeCrit: 0, // the critical level, red at or above it (0 = none)
-    compare: '', // timeline/area/metric: also the same window a 'day' or a 'week' earlier ('' = no)
+    seriesMath: '', // timeline/area: 'rate' per second, 'movingAvg' or 'cumulative' running total ('' = none)
+    compare: '', // timeline/area/metric: also the same window an 'hour', a 'day', a 'week' or 'fourWeeks' earlier ('' = no)
     annotations: [], // timeline/area: notes and searches drawn over it (timelineAnnotations.js)
     text: '', // markdown widget content
     treeRoot: '', // connection tree: the value the tree starts from ('' = the busiest source)
@@ -111,6 +113,7 @@ export const normalizeWidget = (w) => {
     gaugeWarn: nonNeg(w.gaugeWarn),
     gaugeCrit: nonNeg(w.gaugeCrit),
     compare: COMPARES.includes(w.compare) ? w.compare : '',
+    seriesMath: SERIES_MATHS.includes(w.seriesMath) ? w.seriesMath : '',
     annotations: normalizeAnnotations(w.annotations),
     text: str(w.text),
     treeRoot: str(w.treeRoot),
@@ -238,7 +241,7 @@ export const GRAPH_KEYS = ['field', 'fields', 'viewMode', 'metricType', 'metrics
 // view modes a graph can have: the field-bound dashboard types SPI Graph
 // draws, and a timeline, area or time of day grid split by a field (SPI
 // Graph's Timeline, Area and Time of day)
-export const GRAPH_VIEW_MODES = ['bar', 'pie', 'table', 'tagcloud', 'intersection', 'treemap', 'icicle', 'sankey', 'heatmap', 'matrix', 'mosaic', 'waffle', 'connections', 'tree', 'circle', 'timeline', 'area', 'timeofday', 'combo', 'scatter', 'boxplot'];
+export const GRAPH_VIEW_MODES = ['bar', 'pie', 'table', 'movers', 'tagcloud', 'intersection', 'treemap', 'icicle', 'sankey', 'heatmap', 'matrix', 'mosaic', 'waffle', 'connections', 'tree', 'circle', 'flowmap', 'timeline', 'area', 'timeofday', 'combo', 'scatter', 'boxplot'];
 
 // the session-wide types that are a graph once split by a field
 const SPLIT_GRAPH_VIEW_MODES = ['timeline', 'area', 'timeofday'];
@@ -286,8 +289,11 @@ export const graphDrawnAsWidget = (graph) => {
   case 'combo':
   case 'scatter':
     return ordered || g.metricAgg !== 'sum';
-  // SPI Graph's own charts have no spread of a metric
+  // SPI Graph's own charts have no spread of a metric, no change and no
+  // lines between countries
   case 'boxplot':
+  case 'movers':
+  case 'flowmap':
     return true;
   default:
     return false;
@@ -307,7 +313,7 @@ export const widgetFromGraph = (graph, overrides = {}) => normalizeWidget({ ...(
 
 // SPI Graph's types and the graph each is (its Timeline, one histogram per
 // value, is a timeline split by the field)
-const SPIGRAPH_TO_VIEW_MODE = { default: 'timeline', area: 'area', timeofday: 'timeofday', bar: 'bar', pie: 'pie', tagcloud: 'tagcloud', treemap: 'treemap', icicle: 'icicle', sankey: 'sankey', heatmap: 'heatmap', matrix: 'matrix', mosaic: 'mosaic', waffle: 'waffle', connections: 'connections', tree: 'tree', circle: 'circle', table: 'table', combo: 'combo', scatter: 'scatter', boxplot: 'boxplot' };
+const SPIGRAPH_TO_VIEW_MODE = { default: 'timeline', area: 'area', timeofday: 'timeofday', bar: 'bar', pie: 'pie', tagcloud: 'tagcloud', treemap: 'treemap', icicle: 'icicle', sankey: 'sankey', heatmap: 'heatmap', matrix: 'matrix', mosaic: 'mosaic', waffle: 'waffle', connections: 'connections', tree: 'tree', circle: 'circle', table: 'table', combo: 'combo', scatter: 'scatter', boxplot: 'boxplot', movers: 'movers', flowmap: 'flowmap' };
 
 /**
  * The graph the SPI Graph page is showing, from its url query and the current
@@ -433,6 +439,15 @@ export const graphFromSpigraphQuery = (query, { expression, fieldsArr } = {}) =>
     if (type === 'scatter') { metrics.push(str(query.sizeMetric) ? (histoMetric(query.sizeMetric) || 'sessions') : ''); }
     overrides = { metrics, metricType: first, sortMetric: first, metricAgg: aggOf(viewMode, metrics) };
     if (type === 'scatter' && query.yScale === 'log') { overrides.yScale = 'log'; }
+  } else if (type === 'flowmap') {
+    // a source and a destination country: the page's field, then its first
+    // other field (the destination's country when it has none)
+    fields = exp ? [exp, subFields[0] || 'country.dst'] : [];
+  } else if (type === 'movers') {
+    // one field, its metric a <dbField>Histo key like a bar's, against the
+    // same time range earlier (?compare=, a day back when left out)
+    fields = exp ? [exp] : [];
+    overrides = { metricType: histoMetric(query.graphType) || 'sessions', compare: COMPARES.includes(query.compare) ? query.compare : 'day' };
   } else if (type === 'boxplot') {
     // one field; its metric (the spread drawn) is a <dbField>Histo key, never
     // the session count. rankBy, when set, is the aggregation of it the
@@ -540,6 +555,12 @@ export const spigraphQueryFromGraph = (graph) => {
     return { ...base, spiGraphType: 'pie', subFields: fields.slice(1).join(',') || undefined, other: g.other ? 'true' : undefined };
   case 'tagcloud':
     return { ...base, spiGraphType: 'tagcloud' };
+  case 'flowmap':
+    // the destination is SPI Graph's other field
+    return { ...base, spiGraphType: 'flowmap', subFields: fields[1] || undefined };
+  case 'movers':
+    // a day back is the page's default
+    return { ...base, exp: fields[0], spiGraphType: 'movers', compare: g.compare && g.compare !== 'day' ? g.compare : undefined };
   case 'waffle':
     // a split waffle's split field is SPI Graph's first field
     if (g.splitField) {
@@ -631,8 +652,8 @@ const LOSSY_KEYS = ['splitLength', 'length'];
 
 /**
  * The graph SPI Graph shows, as saved-graph data: what the page shows on top of
- * the saved graph it loaded, if any. The saved graph keeps compare, which no
- * graph SPI Graph draws can have, and a value the url can't hold exactly while
+ * the saved graph it loaded, if any. The saved graph keeps compare, which only
+ * a movers table SPI Graph draws can have, and a value the url can't hold exactly while
  * the page still shows the graph the same with it.
  * @param {object|null} saved - the loaded saved graph's data
  * @param {object|null} page - graphFromSpigraphQuery for the page (null: no graph)
@@ -643,7 +664,8 @@ export const graphOnSpigraph = (saved, page) => {
   const kept = graphFromWidget(saved);
   // an unchanged page is the saved graph
   if (sameSpigraphGraph(kept, page)) { return kept; }
-  let merged = graphFromWidget({ ...saved, ...page, compare: saved.compare });
+  // a movers table's compare is the page's, the others SPI Graph draws have none
+  let merged = graphFromWidget({ ...saved, ...page, compare: isMoversMode(page.viewMode) ? page.compare : saved.compare });
   for (const key of LOSSY_KEYS) {
     const withSaved = { ...merged, [key]: kept[key] };
     if (kept[key] !== merged[key] && sameSpigraphGraph(withSaved, merged)) { merged = withSaved; }
@@ -653,7 +675,7 @@ export const graphOnSpigraph = (saved, page) => {
 
 // map v7-only field view modes to the closest mode a v6 viewer can render
 // (v6 knows only bar/pie/table) for the dual-written legacy fields[] shape
-const V6_VIEW_MODES = { bar: 'bar', pie: 'pie', table: 'table', intersection: 'table', heatmap: 'bar', treemap: 'bar', icicle: 'bar', sankey: 'table', connections: 'table', tagcloud: 'bar', matrix: 'table', combo: 'bar', scatter: 'table', boxplot: 'bar' };
+const V6_VIEW_MODES = { bar: 'bar', pie: 'pie', table: 'table', intersection: 'table', heatmap: 'bar', treemap: 'bar', icicle: 'bar', sankey: 'table', connections: 'table', tagcloud: 'bar', matrix: 'table', combo: 'bar', scatter: 'table', boxplot: 'bar', movers: 'table' };
 
 /**
  * Projects a widget list onto the v6 summaryConfig shape that is dual-written

@@ -3858,9 +3858,10 @@ class SessionAPIs {
    * @param {object[]} widgets - Per-widget aggregation specs. Each: { id (stable widget id), field (Arkime field exp; may be omitted with total:true), total (when true, aggregate the metrics over the whole result set instead of per field value — a single data item), length (top/bottom N, clamped 1-1000), order ('asc'|'desc'), orderBy ('value' default: the Top/Bottom N by the sort metric or session count; 'key': by the field's own value, so asc is the N smallest values or names), metricType ('sessions' or a numeric field exp aggregated per value), metrics (array of field exps, each aggregated per value — the multi-metric table's columns; falls back to [metricType]), metricAgg ('sum' default, 'avg', 'min', 'max', 'cardinality', or a percentile 'p50' (the median), 'p90', 'p95' or 'p99'; cardinality accepts any field, the others numeric fields only; in a multi viewer a cardinality is the largest cluster's count, a lower bound, and a percentile is refused), sortMetric (which of metrics orders the Top/Bottom N; 'sessions' or unset orders by session count), splitField (optional second field exp; each value's top splitLength sub-values are returned in data[].split for stacked/grouped bars), splitLength (sub-values per value, clamped 1-50, default 5), bucketInterval (numeric fields only: bucket the field's values into ranges of this width instead of one bucket per value; each data[] item is then a range, item '<start>-<end>' with range: [start, end]), other (when true and the metric is the session count or a sum, also return what falls outside the top N), box (when true, also return the spread of the first numeric metric over each value's sessions, for a box plot; refused by a multi viewer), expression (local filter ANDed with the global search) }. An empty array yields a stats-only response. At most 100 widgets.
    * @param {string} fields - Legacy alternative to widgets: a comma-separated string of field exps (each becomes a default widget), at most 100. One of widgets or fields is required.
    * @param {boolean} noStats - When true, skip the top-level stats/map/graph chunk (incremental single-widget fetches that don't change the dashboard totals).
+   * @param {boolean} noValueTotals - When true, data[] items leave out bytes and packets: summing them for every value is most of a count only widget's search, and the dashboard doesn't show them.
    * @param {number} length - Default top/bottom N for widgets that don't set their own. Default: 20
    * @param {string} order - Default sort order ('asc'|'desc') for widgets that don't set their own. Default: desc
-   * @returns {array} summary - A streamed JSON array: [ {stats/map/graph}, {widget}, ..., {} ]. Each widget chunk carries { id, field, viewMode, metricType, metricAgg, length, order, orderBy, expression, data[] } or { id, field, error } on per-widget failure; a widget asking for other also carries other: { sessions, value } for the sessions outside its top N; a widget ranked by a percentile ranks the 1000 values with the most sessions (its length when that is more) and carries rankedAmong, that count, when the field has more values than that. Each data[] item carries { item, sessions, bytes, packets, value (the sort metric's aggregate, or session count), metricValues (each requested metric's aggregate keyed by exp, + 'sessions'), split (only with splitField: [{ item, sessions, value, metricValues }] for the value's top sub-values), box (only with box: { count (how many values of the metric, one per session that has a single valued one), min, q1, median, q3, max, mean } of the metric over the value's sessions, just { count: 0 } when none has it) }.
+   * @returns {array} summary - A streamed JSON array: [ {stats/map/graph}, {widget}, ..., {} ]. Each widget chunk carries { id, field, viewMode, metricType, metricAgg, length, order, orderBy, expression, data[] } or { id, field, error } on per-widget failure; a widget asking for other also carries other: { sessions, value } for the sessions outside its top N; a widget ranked by a percentile ranks the 1000 values with the most sessions (its length when that is more) and carries rankedAmong, that count, when the field has more values than that. Each data[] item carries { item, sessions, bytes, packets (both left out with noValueTotals), value (the sort metric's aggregate, or session count), metricValues (each requested metric's aggregate keyed by exp, + 'sessions'), split (only with splitField: [{ item, sessions, value, metricValues }] for the value's top sub-values), box (only with box: { count (how many values of the metric, one per session that has a single valued one), min, q1, median, q3, max, mean } of the metric over the value's sessions, just { count: 0 } when none has it) }.
    *
    */
   static summary (req, res) {
@@ -3871,6 +3872,10 @@ class SessionAPIs {
     const defaultTopNum = clampLength(req.query.length, 20);
     // from req.query like length: a POST body is merged into it by fillQueryFromBody
     const defaultOrder = req.query.order === 'asc' ? 'asc' : 'desc';
+    // each value's bytes and packets, unless the caller has no use for them:
+    // the sums take a count only terms search off the database's fast path
+    // (4 to 10 times slower), and the dashboard shows neither
+    const valueTotals = !(req.query.noValueTotals === true || req.query.noValueTotals === 'true');
 
     // Field metadata configuration with default viewMode and metricType for each field
     const fieldMetadata = {
@@ -4149,8 +4154,7 @@ class SessionAPIs {
           item: range ? (spec.bucketInterval > 1 ? `${range[0]}-${range[1]}` : String(range[0])) : bucket.key,
           ...(range ? { range } : {}),
           sessions: bucket.doc_count,
-          bytes: bucket.bytes.value,
-          packets: bucket.packets.value,
+          ...(valueTotals ? { bytes: bucket.bytes?.value ?? 0, packets: bucket.packets?.value ?? 0 } : {}),
           value: spec.sortExp ? metricValues[spec.sortExp] : bucket.doc_count,
           metricValues,
           ...(split ? { split } : {}),
@@ -4349,18 +4353,10 @@ class SessionAPIs {
         console.log('summary query', JSON.stringify(query, null, 1));
       }
 
-      const extraAggs = {
-        bytes: {
-          sum: {
-            field: 'network.bytes'
-          }
-        },
-        packets: {
-          sum: {
-            field: 'network.packets'
-          }
-        }
-      };
+      // each value's bytes and packets (see valueTotals)
+      const extraAggs = valueTotals
+        ? { bytes: { sum: { field: 'network.bytes' } }, packets: { sum: { field: 'network.packets' } } }
+        : {};
 
       const options = ViewerUtils.addCluster(req.query.cluster);
       if (req.query.cancelId) {
@@ -4572,12 +4568,18 @@ class SessionAPIs {
             wquery.aggregations.othertotal = { filter: { exists: { field: spec.dbField } }, aggs: { total: { sum: { field: sortDbField } } } };
           }
 
+          // A percentile's ranking keeps a t-digest of each of its candidates
+          // on every shard: over a month of daily indices that one answer is
+          // larger than the database's whole request cache (1% of heap), so
+          // caching it would push out every other widget's. It isn't cached,
+          // and the rest of the dashboard stays cached for its next load
+          const searchOptions = spec.rankCandidates ? { ...options, request_cache: false } : options;
           let phase2;
           if (ipBothSides(spec)) {
             phase2 = await searchIpBothSides(indices, options, wquery, spec, widgetAggs, termsOrder);
           } else {
             if (ipDstPortLevels(spec)) { phase2 = await searchIpDstPortLevels(indices, options, wquery, spec, widgetAggs, termsOrder); }
-            phase2 ??= await Db.searchSessions(indices, wquery, options);
+            phase2 ??= await Db.searchSessions(indices, wquery, searchOptions);
           }
           const field = {
             id: spec.id,
@@ -4601,8 +4603,7 @@ class SessionAPIs {
             data = [{
               item: '',
               sessions: bucket.doc_count,
-              bytes: aggs.bytes?.value ?? 0,
-              packets: aggs.packets?.value ?? 0,
+              ...(valueTotals ? { bytes: aggs.bytes?.value ?? 0, packets: aggs.packets?.value ?? 0 } : {}),
               value: spec.sortExp ? metricValues[spec.sortExp] : bucket.doc_count,
               metricValues
             }];

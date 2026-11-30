@@ -8,7 +8,7 @@ summary stream). Combines the global search expression with the widget's local
 filter and the global time window.
 */
 import { dashboardRequest } from './dashboardRequests';
-import { commaString, humanReadableBytes } from '@common/vueFilters.js';
+import { commaString, humanReadableBytes, buildListExpression } from '@common/vueFilters.js';
 import FieldService from '../../search/FieldService';
 import { defaultLength, fieldCountLimits, slotMetrics, isPercentileAgg, PERCENTILE_VIEW_MODES, allowsSplit, allowsOther, allowsBucketInterval, boxMetric, boxRank } from './viewModes';
 import { spigraphQueryFromGraph } from '../dashboardConfig';
@@ -247,11 +247,11 @@ export function thresholdColor (widget, value) {
 }
 
 // how far back a widget's comparison looks (its compare setting), in seconds
-export const COMPARE_OFFSETS = { day: 86400, week: 604800 };
+export const COMPARE_OFFSETS = { hour: 3600, day: 86400, week: 604800, fourWeeks: 2419200 };
 
 /**
- * The seconds a widget's comparison reaches back (the same window a day or a
- * week earlier), 0 for none: no compare setting, or an all time search, which
+ * The seconds a widget's comparison reaches back (the same window an hour, a
+ * day, a week or four weeks earlier), 0 for none: no compare setting, or an all time search, which
  * has no earlier window.
  */
 export function compareOffset (widget, store) {
@@ -696,6 +696,9 @@ async function postSummary (route, store, body, signal, excludeVariable, timeShi
   const pageExp = pageExpression(route, store, excludeVariable); // global search + dashboard filter + controls
   if (pageExp) { body.expression = pageExp; }
   body.dashboardPage = dashboardPageQuery(route);
+  // no widget shows a value's bytes and packets, and summing them is most of
+  // a count only search
+  body.noValueTotals = true;
   for (const p of ['view', 'bounding', 'interval', 'cluster']) {
     if (route.query[p]) { body[p] = route.query[p]; }
   }
@@ -746,4 +749,75 @@ export async function fetchMetric (route, store, widget, { signal, timeShift } =
   const chunk = (Array.isArray(res) ? res : []).find(c => c && c.id === 'm');
   if (chunk?.error) { throw new Error(chunk.error); }
   return chunk?.data || [];
+}
+
+// A movers table looks at more of each window's top values than it shows, so
+// a value that rose or fell a lot is among them even when it isn't near the top
+export const MOVERS_LOOK_AT = { per: 3, min: 50, max: 300 };
+
+/**
+ * The values that changed the most between two windows: each value's metric
+ * now and in the earlier window (0 where it had none), the change and the
+ * change as a share of the earlier value (null for a value that is new). The
+ * biggest changes first, either way, ties by the larger value now.
+ * @param {Map<string, {item, value}>} now - the values' metric now
+ * @param {Map<string, {item, value}>} before - and in the earlier window
+ * @param {number} keep - how many to keep
+ * @returns {Array<{ item, now, before, change, ratio }>}
+ */
+export function moversRows (now, before, keep) {
+  const keys = new Set([...now.keys(), ...before.keys()]);
+  const rows = [];
+  for (const key of keys) {
+    const n = now.get(key)?.value || 0;
+    const b = before.get(key)?.value || 0;
+    if (n === b) { continue; }
+    rows.push({ item: (now.get(key) || before.get(key)).item, now: n, before: b, change: n - b, ratio: b ? (n - b) / b : null });
+  }
+  rows.sort((x, y) => Math.abs(y.change) - Math.abs(x.change) || y.now - x.now);
+  return rows.slice(0, keep);
+}
+
+/**
+ * Fetch a movers table: its field's top values now and in the same window
+ * earlier (its compare, a day by default), then, for each value that is only
+ * in one window's top values, its metric in the other window, so every
+ * change is exact. Not for an all time search, which has no earlier window.
+ * Returns moversRows.
+ */
+export async function fetchMovers (route, store, widget, { signal } = {}) {
+  const shift = compareOffset({ compare: widget.compare || 'day' }, store);
+  if (!shift) { throw { i18n: 'sessions.summary.widget.moversNoWindow' }; }
+  const field = widgetFields(widget)[0];
+  const localExp = widgetLocalExpression(widget, store.state.views, store.state.dashboardVariables);
+  const metricType = widget.metricType || 'sessions';
+  const shown = widget.length || defaultLength(widget.viewMode);
+  const lookAt = Math.min(MOVERS_LOOK_AT.max, Math.max(MOVERS_LOOK_AT.min, shown * MOVERS_LOOK_AT.per));
+
+  // one window's values of the field (only those listed, when given)
+  const topValues = async (timeShift, values) => {
+    const exp = values ? buildListExpression(field, values, '==') : '';
+    const expression = localExp && exp ? `(${localExp}) && ${exp}` : (localExp || exp);
+    const body = {
+      facets: 1,
+      noStats: true,
+      widgets: [{ id: 'm', field, length: values ? values.length : lookAt, metricType, metricAgg: 'sum', ...(expression ? { expression } : {}) }]
+    };
+    const res = await postSummary(route, store, body, signal, undefined, timeShift, widget);
+    const chunk = (Array.isArray(res) ? res : []).find(c => c && c.id === 'm');
+    if (chunk?.error) { throw new Error(chunk.error); }
+    return new Map((chunk?.data || []).map(r => [String(r.item), { item: r.item, value: r.value ?? r.sessions ?? 0 }]));
+  };
+
+  const [now, before] = await Promise.all([topValues(0), topValues(shift)]);
+  const onlyIn = (a, b) => [...a.entries()].filter(([key]) => !b.has(key)).map(([, v]) => v.item);
+  const missingNow = onlyIn(before, now);
+  const missingBefore = onlyIn(now, before);
+  const [fillNow, fillBefore] = await Promise.all([
+    missingNow.length ? topValues(0, missingNow) : new Map(),
+    missingBefore.length ? topValues(shift, missingBefore) : new Map()
+  ]);
+  for (const [key, v] of fillNow) { now.set(key, v); }
+  for (const [key, v] of fillBefore) { before.set(key, v); }
+  return moversRows(now, before, shown);
 }

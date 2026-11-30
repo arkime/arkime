@@ -379,7 +379,7 @@ SPDX-License-Identifier: Apache-2.0
         </div>
 
         <!-- an unsplit timeline or a metric's number beside the same window
-             a day or a week earlier -->
+             earlier (an hour, a day, a week or four weeks) -->
         <div
           v-if="compareEnabled"
           id="widgetCompare"
@@ -394,6 +394,25 @@ SPDX-License-Identifier: Apache-2.0
             style="min-width: 200px" />
           <v-tooltip activator="#widgetCompare">
             {{ $t('sessions.summary.widget.compareTip') }}
+          </v-tooltip>
+        </div>
+
+        <!-- a timeline's values per second, a moving average or a running
+             total (a saved graph has none) -->
+        <div
+          v-if="seriesMathEnabled && !graphOnly"
+          id="widgetSeriesMath"
+          class="d-flex flex-wrap gap-3 mb-3">
+          <v-select
+            v-model="form.seriesMath"
+            :items="seriesMathItems"
+            :label="$t('sessions.summary.widget.seriesMath')"
+            density="compact"
+            variant="outlined"
+            hide-details
+            style="min-width: 200px" />
+          <v-tooltip activator="#widgetSeriesMath">
+            {{ $t('sessions.summary.widget.seriesMathTip', { buckets: MOVING_AVG_BUCKETS }) }}
           </v-tooltip>
         </div>
 
@@ -757,7 +776,8 @@ import { CIRCLE_MAX_NODES, DEFAULT_CIRCLE_MAX_NODES } from './widgets/connection
 import FieldService from '../search/FieldService';
 import { createShareableService } from '../users/ShareableService';
 import { metricIsAdditive, fieldIsAggregatable, circleColorFieldUsable, circleColorDbField, metricLabel } from './widgets/widgetData';
-import { hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, lengthOptions, defaultLength, fieldCountLimits, fieldUsableBy, isFieldPair, isFieldMode, isGeoFieldMode, isOptionalFieldMode, isStaticMode, isNavMode, isGaugeMode, allowsBucketInterval, allowsMultiField, allowsMultiMetric, allowsSplit, allowsOther, isListMode, hasLocalFilter, METRIC_AGGS, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, VIEW_MODE_LABEL_KEYS, isTreeMode, TREE_DEPTHS, DEFAULT_TREE_DEPTH, isTimelineMode, metricSlots, slotMetrics, metricAggsFor, isControlMode, allowsCompare, hasLevels, COMPARES, GAUGE_SHAPES, isBoxMode, boxMetric, boxRank, DEFAULT_BOX_METRIC, isFlowMapMode, isGeoField } from './widgets/viewModes';
+import { hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, lengthOptions, defaultLength, fieldCountLimits, fieldUsableBy, isFieldPair, isFieldMode, isGeoFieldMode, isOptionalFieldMode, isStaticMode, isNavMode, isGaugeMode, allowsBucketInterval, allowsMultiField, allowsMultiMetric, allowsSplit, allowsOther, isListMode, hasLocalFilter, METRIC_AGGS, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, VIEW_MODE_LABEL_KEYS, isTreeMode, TREE_DEPTHS, DEFAULT_TREE_DEPTH, isTimelineMode, metricSlots, slotMetrics, metricAggsFor, isControlMode, allowsCompare, hasLevels, COMPARES, GAUGE_SHAPES, isBoxMode, boxMetric, boxRank, DEFAULT_BOX_METRIC, isFlowMapMode, isGeoField, isPercentileAgg, isMoversMode } from './widgets/viewModes';
+import { SERIES_MATHS, MOVING_AVG_BUCKETS } from './widgets/seriesMath';
 import { defaultVariableName, VARIABLE_NAME_RE, CONTROL_TYPES } from './widgets/dashboardVariables';
 import { GRAPH_VIEW_MODES, graphFromWidget, nonNeg } from './dashboardConfig';
 import { columnSortDbField, fieldHasColumn } from './widgets/sessionsWidgetData';
@@ -824,6 +844,7 @@ const blankForm = () => ({
   gaugeWarn: 0,
   gaugeCrit: 0,
   compare: '',
+  seriesMath: '',
   annotations: [], // the editor's rows (AnnotationsEditor), not the widget's
   other: false,
   text: '',
@@ -920,9 +941,17 @@ const levelsMode = computed(() => !gaugeMode.value && hasLevels(form.value.viewM
 const progressMode = computed(() => form.value.viewMode === 'metric');
 // an unsplit timeline or a metric's single number can show an earlier window
 const compareEnabled = computed(() => allowsCompare({ viewMode: form.value.viewMode, field: form.value.field, splitField: form.value.splitField }));
+// a timeline's series math; a percentile per bucket has none
+const seriesMathEnabled = computed(() => isTimelineMode(form.value.viewMode) && !isPercentileAgg(form.value.metricAgg));
+const seriesMathItems = computed(() => [
+  { title: t('sessions.summary.widget.seriesMathNone'), value: '' },
+  ...SERIES_MATHS.map(m => ({ title: t(`sessions.summary.widget.seriesMath-${m}`), value: m }))
+]);
 const controlTypeItems = computed(() => CONTROL_TYPES.map(c => ({ title: t(`sessions.summary.widget.controlType-${c}`), value: c })));
+// a movers table always compares (a day back unless set)
+const moversMode = computed(() => isMoversMode(form.value.viewMode));
 const compareItems = computed(() => [
-  { title: t('sessions.summary.widget.compareNone'), value: '' },
+  ...(moversMode.value ? [] : [{ title: t('sessions.summary.widget.compareNone'), value: '' }]),
   ...COMPARES.map(c => ({ title: t(`sessions.summary.widget.compare-${c}`), value: c }))
 ]);
 // control: a variable name (from its field when blank) and whether it filters every widget
@@ -933,6 +962,8 @@ const variableRef = computed(() => `\${${form.value.variable?.trim() || variable
 watch(() => form.value.viewMode, (vm) => {
   if (vm === 'control' && props.widget?.viewMode !== 'control' && form.value.height > 2) { form.value.height = 1; }
 });
+// a movers table always compares, a day back unless picked
+watch(moversMode, (movers) => { if (movers && !COMPARES.includes(form.value.compare)) { form.value.compare = 'day'; } });
 // a widget switched to a flow map starts on the source and destination countries
 watch(() => form.value.viewMode, (vm, prev) => {
   if (!isFlowMapMode(vm) || !prev || isFlowMapMode(prev)) { return; }
@@ -1225,7 +1256,8 @@ const fillForm = (w) => {
     gaugeShape: GAUGE_SHAPES.includes(w.gaugeShape) ? w.gaugeShape : 'arc',
     gaugeWarn: w.gaugeWarn > 0 ? w.gaugeWarn : 0,
     gaugeCrit: w.gaugeCrit > 0 ? w.gaugeCrit : 0,
-    compare: w.compare || '',
+    compare: w.compare || (isMoversMode(w.viewMode) ? 'day' : ''),
+    seriesMath: SERIES_MATHS.includes(w.seriesMath) ? w.seriesMath : '',
     annotations: annotationRows(w.annotations, (sec) => noteTimeText(sec, timezoneSetting.value)),
     text: w.text || '',
     sortField: w.sortField || '',
@@ -1434,7 +1466,8 @@ const save = () => {
     gaugeShape: gaugeMode.value && GAUGE_SHAPES.includes(form.value.gaugeShape) ? form.value.gaugeShape : 'arc',
     gaugeWarn: gaugeMode.value || levelsMode.value ? nonNeg(form.value.gaugeWarn) : 0,
     gaugeCrit: gaugeMode.value || levelsMode.value ? nonNeg(form.value.gaugeCrit) : 0,
-    compare: compareEnabled.value && COMPARES.includes(form.value.compare) ? form.value.compare : '',
+    compare: compareEnabled.value && COMPARES.includes(form.value.compare) ? form.value.compare : (moversMode.value ? 'day' : ''),
+    seriesMath: seriesMathEnabled.value && !props.graphOnly && SERIES_MATHS.includes(form.value.seriesMath) ? form.value.seriesMath : '',
     annotations: annotated.annotations,
     text: staticMode.value ? (form.value.text || '') : '',
     treeRoot: treeMode.value ? (form.value.treeRoot?.trim() || '') : '',

@@ -51,7 +51,7 @@ SPDX-License-Identifier: Apache-2.0
           :key="w.id"
           :data-widget-id="w.id"
           class="widget-wrapper"
-          :class="{ 'widget-flash': w.id === flashWidgetId }"
+          :class="{ 'widget-flash': w.id === flashWidgetId, 'widget-wrapper--max': w.id === maximizedId }"
           :style="spanStyle(w)">
           <!-- reorder handle lives in the card header (.widget-drag) -->
           <!-- drag-to-resize handles: right edge (width), bottom edge (height),
@@ -122,6 +122,15 @@ SPDX-License-Identifier: Apache-2.0
             :info-items="widgetInfo(w)"
             :link="widgetLinks[w.id]"
             :graph-def="widgetGraphs[w.id]"
+            @edit="openEdit(w.id)"
+            @remove="removeWidgetLocal(w)" />
+          <!-- a field's values that changed the most against an earlier window -->
+          <MoversWidget
+            v-else-if="w.viewMode === 'movers'"
+            :widget="w"
+            :reload-nonce="reloadNonce"
+            :info-items="widgetInfo(w)"
+            :link="widgetLinks[w.id]"
             @edit="openEdit(w.id)"
             @remove="removeWidgetLocal(w)" />
           <SummaryWidget
@@ -315,6 +324,7 @@ SPDX-License-Identifier: Apache-2.0
             @remove="removeWidgetLocal(w)" />
           <StatsWidget
             v-else-if="w.viewMode === 'stats'"
+            :widget-id="w.id"
             :stats="statsChunk"
             :loading="streaming && !statsChunk"
             :title="w.title"
@@ -324,6 +334,7 @@ SPDX-License-Identifier: Apache-2.0
             @remove="removeWidgetLocal(w)" />
           <TimeWidget
             v-else-if="w.viewMode === 'time'"
+            :widget-id="w.id"
             :stats="statsChunk"
             :loading="streaming && !statsChunk"
             :title="w.title"
@@ -333,6 +344,11 @@ SPDX-License-Identifier: Apache-2.0
             @remove="removeWidgetLocal(w)" />
         </div>
       </div> <!-- /charts-container -->
+      <!-- behind a full screen widget: a click (or Escape) puts it back -->
+      <div
+        v-if="maximizedId"
+        class="widget-max-backdrop"
+        @click="toggleMaximize(maximizedId)" />
     </div>
 
     <!-- Per-widget edit modal -->
@@ -388,6 +404,7 @@ import TreeWidget from './widgets/TreeWidget.vue';
 import CircleWidget from './widgets/CircleWidget.vue';
 import HierarchyWidget from './widgets/HierarchyWidget.vue';
 import MultiFieldTableWidget from './widgets/MultiFieldTableWidget.vue';
+import MoversWidget from './widgets/MoversWidget.vue';
 import TimelineWidget from './widgets/TimelineWidget.vue';
 import MapWidget from './widgets/MapWidget.vue';
 import FlowMapWidget from './widgets/FlowMapWidget.vue';
@@ -402,7 +419,7 @@ import NavigationWidget from './widgets/NavigationWidget.vue';
 import ControlWidget from './widgets/ControlWidget.vue';
 import { controlVariable, substituteExpression, withoutVariableParams } from './widgets/dashboardVariables';
 import SummaryChartTooltip from './SummaryChartTooltip.vue';
-import { isStreamMode, isFieldMode, isGeoFieldMode, isListMode, hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, defaultLength, allowsMultiField, allowsSplit, allowsBucketInterval, isGaugeMode, isTreeMode, isNavMode, isStaticMode, isTimelineMode, metricSlots, slotMetrics, hasLevels, allowsCompare, isBoxMode, boxMetric, boxRank } from './widgets/viewModes';
+import { isStreamMode, isFieldMode, isGeoFieldMode, isListMode, hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, defaultLength, allowsMultiField, allowsSplit, allowsBucketInterval, isGaugeMode, isTreeMode, isNavMode, isStaticMode, isTimelineMode, metricSlots, slotMetrics, hasLevels, allowsCompare, isMoversMode, isBoxMode, boxMetric, boxRank } from './widgets/viewModes';
 import { summaryRequestWidget, pageExpression, widgetFields, metricLabel, widgetFullPageLink, widgetThresholds, defaultWidgetTitle, dashboardPageQuery, circleColorDbField } from './widgets/widgetData';
 import { DEFAULT_CIRCLE_MAX_NODES } from './widgets/connectionCircle';
 import { setVisibilityProbe } from './widgets/dashboardRequests';
@@ -734,8 +751,13 @@ const widgetInfo = (w) => {
   if (isTimelineMode(w.viewMode) && w.annotations?.length) {
     rows.push({ label: t('sessions.summary.widget.annotations'), value: w.annotations.map(a => annotationLabel(a) || noteTimeText(a.time, store.state.user?.settings?.timezone)).join(', ') });
   }
-  if (w.compare && allowsCompare(w)) {
-    rows.push({ label: t('sessions.summary.widget.compare'), value: t(`sessions.summary.widget.compare-${w.compare}`) });
+  if (isTimelineMode(w.viewMode) && w.seriesMath) {
+    rows.push({ label: t('sessions.summary.widget.seriesMath'), value: t(`sessions.summary.widget.seriesMath-${w.seriesMath}`) });
+  }
+  // a movers table always compares, a day back unless set
+  const compare = w.compare || (isMoversMode(w.viewMode) ? 'day' : '');
+  if (compare && allowsCompare(w)) {
+    rows.push({ label: t('sessions.summary.widget.compare'), value: t(`sessions.summary.widget.compare-${compare}`) });
   }
 
   // The limit row reads as a session sample for connections, a Top/Bottom N for
@@ -814,6 +836,9 @@ const buildRequestBody = (widgetDefs, cancelId, statsless = false) => {
   };
 
   if (statsless) { body.noStats = true; }
+  // no widget shows a value's bytes and packets, and summing them is most of
+  // a count only search
+  body.noValueTotals = true;
 
   // the global search AND the dashboard's own filter; the server ANDs each
   // widget's local filter on top
@@ -1452,6 +1477,7 @@ onMounted(() => {
 // On unmount
 onBeforeUnmount(() => {
   document.removeEventListener('click', handleClickOutside);
+  window.removeEventListener('keydown', onMaximizedKey);
   setVisibilityProbe(null);
 
   // Cancel any pending request on unmount
@@ -1598,6 +1624,41 @@ const addWidget = (def) => {
   // bring the new widget into view + flash it (it may be below the fold)
   scrollToWidget(def.id);
 };
+
+// A widget shown over the whole page (its menu's Full screen), '' for none.
+// Charts redraw at their new size on the window resize event, as after a
+// drag resize
+const maximizedId = ref('');
+const toggleMaximize = (id) => {
+  maximizedId.value = maximizedId.value === id ? '' : id;
+  nextTick(() => window.dispatchEvent(new Event('resize')));
+};
+const onMaximizedKey = (e) => {
+  if (e.key === 'Escape' && maximizedId.value) { toggleMaximize(maximizedId.value); }
+};
+watch(maximizedId, (id) => {
+  if (id) { window.addEventListener('keydown', onMaximizedKey); } else { window.removeEventListener('keydown', onMaximizedKey); }
+});
+// a widget that is removed, or a dashboard that is replaced, ends it
+watch(() => summary.value?.fields?.map(f => f.id), (ids) => {
+  if (maximizedId.value && !ids?.includes(maximizedId.value)) { toggleMaximize(maximizedId.value); }
+});
+
+// A copy of a widget, right after it (its menu's Duplicate), with its own id.
+// Not a control's: two controls can't set the same variable
+const canDuplicate = (id) => summary.value?.fields?.find(f => f.id === id)?.viewMode !== 'control';
+const duplicateWidget = (id) => {
+  const fields = summary.value?.fields;
+  const index = fields ? fields.findIndex(f => f.id === id) : -1;
+  if (index === -1 || !canDuplicate(id)) { return; }
+  const def = { ...normalizeWidget(fields[index]), id: Utils.createRandomString() };
+  fields.splice(index + 1, 0, makeEntry(def));
+  if (def.field && isStreamMode(def.viewMode) && !selfFetches(def)) { fetchWidgets([def]); }
+  emitWidgetConfigChange();
+  scrollToWidget(def.id);
+};
+// the cards' menus reach these without an event through every widget
+provide('widgetActions', { maximizedId, toggleMaximize, canDuplicate, duplicate: duplicateWidget });
 
 // Remove a single widget by id without re-fetching (parent-initiated)
 const removeWidget = (id) => {
@@ -1769,6 +1830,23 @@ defineExpose({
 /* Widget wrapper for drag-and-drop */
 .widget-wrapper {
   position: relative;
+}
+
+/* a full screen widget covers the page, above its backdrop (the chart
+   tooltip, 1900, and menus stay above both) */
+.widget-wrapper.widget-wrapper--max {
+  position: fixed;
+  inset: 1rem;
+  z-index: 1500;
+}
+.widget-wrapper--max .widget-resize {
+  display: none;
+}
+.widget-max-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1499;
+  background: rgba(0, 0, 0, 0.45);
 }
 
 /* Briefly ring a freshly-added widget so it's noticed after scrolling */

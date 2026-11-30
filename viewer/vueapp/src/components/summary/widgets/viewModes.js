@@ -28,6 +28,7 @@ export const VIEW_MODE_LABEL_KEYS = {
   bar: 'sessions.summary.barChart',
   pie: 'sessions.summary.pieChart',
   table: 'sessions.summary.tableView',
+  movers: 'sessions.summary.moversView',
   intersection: 'sessions.summary.intersectionView',
   heatmap: 'sessions.summary.heatmapView',
   treemap: 'sessions.summary.treemapView',
@@ -61,7 +62,7 @@ export const VIEW_MODE_LABEL_KEYS = {
 export const viewModeLabelKey = (viewMode) => (Object.hasOwn(VIEW_MODE_LABEL_KEYS, viewMode) ? VIEW_MODE_LABEL_KEYS[viewMode] : undefined);
 
 // Field-bound types: aggregate one field's top-N values (require a field).
-export const FIELD_VIEW_MODES = ['bar', 'pie', 'table', 'heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'tagcloud', 'waffle', 'combo', 'scatter', 'boxplot', 'control', 'flowmap'];
+export const FIELD_VIEW_MODES = ['bar', 'pie', 'table', 'movers', 'heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'tagcloud', 'waffle', 'combo', 'scatter', 'boxplot', 'control', 'flowmap'];
 
 // Session-wide types: describe the whole result set (no field, fed by the host's
 // global stats chunk). (map is field-bound — it plots a chosen geo field.)
@@ -111,7 +112,7 @@ export const LIST_VIEW_MODES = ['sessions'];
 // Types that visualize a single selectable metric (Sessions or a numeric field).
 // timeline plots the metric's <dbField>Histo series over time; map shades each
 // country by it.
-export const METRIC_VIEW_MODES = ['bar', 'pie', 'table', 'heatmap', 'treemap', 'timeline', 'area', 'timeofday', 'metric', 'gauge', 'tagcloud', 'waffle', 'map', 'boxplot'];
+export const METRIC_VIEW_MODES = ['bar', 'pie', 'table', 'movers', 'heatmap', 'treemap', 'timeline', 'area', 'timeofday', 'metric', 'gauge', 'tagcloud', 'waffle', 'map', 'boxplot'];
 
 // Types that chart several metrics of each top value, one per named slot
 // (metrics[i]): a combo's bars and line (on its own right axis), a scatter's
@@ -157,14 +158,19 @@ export const boxRank = (w) => (w?.sortMetric && w.sortMetric !== 'sessions' && B
 // treemap, whose parts add up, nor time of day, which folds buckets by adding.
 export const PERCENTILE_VIEW_MODES = ['timeline', 'heatmap'];
 
-// Types that can be drawn beside the same window a day or a week earlier: an
-// unsplit timeline or area (a dashed line), and a metric's single number (its
-// change). Not for an all time search, which has no earlier window.
-export const COMPARE_VIEW_MODES = ['timeline', 'area', 'metric'];
-export const COMPARES = ['day', 'week'];
+// Types that can be drawn beside the same window an hour, a day, a week or
+// four weeks earlier: an unsplit timeline or area (a dashed line), a metric's
+// single number (its change), and a movers table, which is the values that
+// changed the most and always compares (a day, unless set). Not for an all
+// time search, which has no earlier window. Four weeks keeps the weekday, a
+// month wouldn't
+export const COMPARE_VIEW_MODES = ['timeline', 'area', 'metric', 'movers'];
+export const COMPARES = ['hour', 'day', 'week', 'fourWeeks'];
 /** True when the widget (as configured) can compare to an earlier window. */
 export const allowsCompare = (w) => COMPARE_VIEW_MODES.includes(w?.viewMode) &&
   (w.viewMode === 'metric' ? !w.field : !w.splitField);
+/** True for the movers table: a field's values that changed the most. */
+export const isMoversMode = (viewMode) => viewMode === 'movers';
 
 // Types with warning / critical levels (the gauge's thresholds): a gauge's arc
 // and a metric's number change color at them, a table's sort metric column
@@ -217,7 +223,7 @@ export const Y_SCALES = ['linear', 'log', 'percent'];
 // Types that honor a result limit. bar/pie/table/heatmap/treemap/sankey/
 // intersection cap their top-N values; connections uses it as a session sample
 // size (see SAMPLE_SIZE_VIEW_MODES).
-export const LENGTH_VIEW_MODES = ['bar', 'pie', 'table', 'heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'metric', 'sessions', 'tagcloud', 'waffle', 'combo', 'scatter', 'boxplot', 'control', 'flowmap'];
+export const LENGTH_VIEW_MODES = ['bar', 'pie', 'table', 'movers', 'heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'metric', 'sessions', 'tagcloud', 'waffle', 'combo', 'scatter', 'boxplot', 'control', 'flowmap'];
 
 // Types that also honor an order (direction). Only the /api/sessions/summary
 // paths pass one through; /api/spigraph, /api/spigraphhierarchy and
@@ -264,7 +270,7 @@ export const BUCKET_INTERVAL_VIEW_MODES = ['bar', 'pie', 'table', 'metric', 'tag
 // Types that fetch their own endpoint (spigraph / spigraphhierarchy / summary).
 // table self-fetches (one summary sub-widget per field) so it can carry multiple
 // fields and multiple metric columns.
-export const SELF_FETCH_VIEW_MODES = ['heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'map', 'flowmap', 'table', 'metric', 'combo', 'scatter', 'boxplot', 'control'];
+export const SELF_FETCH_VIEW_MODES = ['heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'map', 'flowmap', 'table', 'movers', 'metric', 'combo', 'scatter', 'boxplot', 'control'];
 
 // [min, max] fields each view mode accepts — nested combinations (pie/treemap/
 // icicle/sankey/intersection via spigraphhierarchy), side-by-side columns (table via
