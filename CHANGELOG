@@ -166,6 +166,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4520 Dashboard widgets can be shown full screen and duplicated from their menu
   - #4520 Timeline and area widgets can show their values per second, as a moving average or as a running total, and compare to the previous hour or four weeks earlier as well as the previous day or week
   - #4520 The HTTP, TLS and RDP dashboards include HTTP/2, DTLS and RDP over UDP sessions
+  - #4520 Dashboards load faster: widgets no longer have the database sum each value's bytes and packets, which nothing shows (/api/sessions/summary noValueTotals), and a widget ranked by a percentile no longer pushes the rest of the dashboard out of the database's request cache, so loading a dashboard again comes from the cache
 ## Cont3xt
   - #4488 New VPNDetection integration for IPs, shows VPN, Tor exit, privacy relay and proxy flags (thanks @UmanShahzad)
   - #4494 New SourceIP.io integration for IPs, shows the operators that publish an IP and how they use it, plus its ASN origins with RPKI status and registry allocation; works without a key at 100 lookups a day (thanks @AlanKK)

@@ -836,6 +836,9 @@ const buildRequestBody = (widgetDefs, cancelId, statsless = false) => {
   };
 
   if (statsless) { body.noStats = true; }
+  // no widget shows a value's bytes and packets, and summing them is most of
+  // a count only search
+  body.noValueTotals = true;
 
   // the global search AND the dashboard's own filter; the server ANDs each
   // widget's local filter on top

@@ -696,6 +696,9 @@ async function postSummary (route, store, body, signal, excludeVariable, timeShi
   const pageExp = pageExpression(route, store, excludeVariable); // global search + dashboard filter + controls
   if (pageExp) { body.expression = pageExp; }
   body.dashboardPage = dashboardPageQuery(route);
+  // no widget shows a value's bytes and packets, and summing them is most of
+  // a count only search
+  body.noValueTotals = true;
   for (const p of ['view', 'bounding', 'interval', 'cluster']) {
     if (route.query[p]) { body[p] = route.query[p]; }
   }
