@@ -158,7 +158,7 @@ class VPNDetectionIntegration extends Integration {
       data._cont3xt = { count: flags.filter(f => data[f] === true).length };
       return data;
     } catch (err) {
-      console.log(this.name, ip, err);
+      this.logError(ip, err);
       return null;
     }
   }

@@ -1,5 +1,5 @@
 # Test cont3xt.js
-use Test::More tests => 361;
+use Test::More tests => 363;
 use Test::Differences;
 use Data::Dumper;
 use ArkimeTest;
@@ -1379,6 +1379,12 @@ eq_or_diff($json, from_json('{"success": false, "text": "settings.Twilio must be
 
 $json = cont3xtPutToken('/api/integration/settings', '{"settings": {"Twilio": {"disabled": true}}}', $token);
 eq_or_diff($json, from_json('{"success": true, "text": "Saved"}'), "valid integration settings saved");
+
+# a user's own SourceIP.io endpoint or Threatstream host must be in allowedEndpoints/allowedHosts
+$json = cont3xtPutToken('/api/integration/settings', '{"settings": {"SourceIP.io": {"endpoint": "https://evil.example"}}}', $token);
+eq_or_diff($json, from_json('{"success": false, "text": "SourceIP.io endpoint must be one of: https://localhost:9998, https://127.0.0.1:1"}'), "sourceip endpoint not in allowedEndpoints refused");
+$json = cont3xtPutToken('/api/integration/settings', '{"settings": {"Threatstream": {"host": "internal.example"}}}', $token);
+eq_or_diff($json, from_json('{"success": false, "text": "Threatstream host must be one of: api.threatstream.com"}'), "threatstream host not in allowedHosts refused");
 
 # a user's own SourceIP.io endpoint is only used with the user's own key, so
 # the configured key isn't sent to a host the user picked

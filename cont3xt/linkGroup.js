@@ -70,19 +70,15 @@ class LinkGroup {
     const settings = req.user.cont3xt ?? {};
     // don't trust the stored shape, older/hand edited users may have anything
     if (Array.isArray(settings.linkGroup?.order)) {
-      for (const group of linkGroups) {
-        if (settings.linkGroup.order.indexOf(group._id) === -1) {
-          unordered.push(group);
-        }
-      }
-
+      const byId = new Map(linkGroups.map(group => [group._id, group]));
       for (const id of settings.linkGroup.order) {
-        for (const group of linkGroups) {
-          if (group._id === id) {
-            reordered.push(group);
-          }
+        const group = byId.get(id);
+        if (group) {
+          reordered.push(group);
+          byId.delete(id);
         }
       }
+      unordered.push(...byId.values());
     }
 
     if (reordered.length) {

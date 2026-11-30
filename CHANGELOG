@@ -53,6 +53,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4498 The new default rule "Stop saving pcap once encrypted" stops saving pcap 2 packets after a TLS, QUIC or SSH handshake finishes, SPI data is still saved for the whole session; turn it off with disabled: true in your own rules file if you decrypt saved pcap
   - #4501 IP fragments are saved to pcap as they were seen on the wire instead of as the reassembled packet, so session packet and byte counts include every fragment and firstPacket is the first fragment's time; older viewers show the fragments without putting them back together
   - #4501 Removed the disableIp4Defrag setting, fragments are always reassembled
+  - #4522 Cont3xt users can only set their own Threatstream host or SourceIP.io endpoint if it is in that section's allowedHosts or allowedEndpoints, which default to just the configured host or endpoint
+  - #4522 Cont3xt disabled, viewRoles, locked, cachePolicy and cacheTimeout in the [VirusTotal] or [IPQualityScore] section now apply to all of their integrations, not just the one with that name
 ## All
   - #4490 db.pl and ch.pl now skip the cert check for localhost, 127.x.x.x or ::1, matching capture and the node tools. ch.pl didn't skip it at all and db.pl only matched localhost and 127.0.0.1
   - #4490 Shark tab tshark minimum is now per release series, 4.4.19 on the 4.4 line and 4.6.4 on 4.6, up from a flat 4.4.15. Per series because a 4.6.0 is numerically above the 4.4 floor but was released before it
@@ -174,6 +176,14 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
 ## Cont3xt
   - #4488 New VPNDetection integration for IPs, shows VPN, Tor exit, privacy relay and proxy flags (thanks @UmanShahzad)
   - #4494 New SourceIP.io integration for IPs, shows the operators that publish an IP and how they use it, plus its ASN origins with RPKI status and registry allocation; works without a key at 100 lookups a day (thanks @AlanKK)
+  - #4522 Results fetched with a user's own IPQualityScore key are only cached for that user, and error results aren't cached
+  - #4522 EmailVerify no longer uses email-deep-validator, its mailbox check now works with mail servers that send a multi-line greeting and no longer leaves a connection open to one that never answers
+  - #4522 Whois follows at most one referral, read from its own line in the registry answer
+  - #4522 Integration failures log just the error message, not the request with its api keys
+  - #4522 EmailVerify only connects to mail servers with public addresses
+  - #4522 A second integration with the same name is skipped with an error instead of sharing the first one's cached results
+  - #4522 Fix requests with a cookie token missing its date not timing out
+  - #4522 Saved integration settings keep only the settings each integration has, and linkGroup order and doIntegrations are size limited
 ## ch.pl
   - #4493 Schema version 3 gives only the 256 most used session fields their own subcolumns instead of 4096, so parts have far fewer files and inserts and merges keep up on busy sites; upgrade changes an existing table in place, then ClickHouse rewrites the whole sessions table once in the background; --max-dynamic-paths picks a different number
 ## ESProxy
