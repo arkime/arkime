@@ -134,6 +134,24 @@
       },
       {
         "id": "w14",
+        "field": "cert.sha256",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Certificate SHA-256 hashes"
+      },
+      {
+        "id": "w15",
+        "field": "cert.serial",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Serial numbers"
+      },
+      {
+        "id": "w16",
         "field": "ip.src",
         "fields": [
           "ip.src",

@@ -1,0 +1,148 @@
+{
+  "name": "Network Management",
+  "description": "The network looking after itself: syslog, SNMP, NetFlow/IPFIX/sFlow export, TACACS+, LLDP, HSRP, PIM and IGMP",
+  "data": {
+    "version": 1,
+    "folder": "Analysis",
+    "colorScheme": "rainbow",
+    "expression": "protocols == [syslog, snmp, netflow, ipfix, sflow, tacacs, lldp, hsrp, hsrpv2, pim, igmp]",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "protocols",
+        "splitLength": 10,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "Management sessions by protocol"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Management sessions",
+        "sparkline": true
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Devices",
+        "metricType": "ip.src",
+        "metricAgg": "cardinality"
+      },
+      {
+        "id": "w4",
+        "field": "protocols",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 3,
+        "length": 11,
+        "other": true,
+        "title": "Management protocols"
+      },
+      {
+        "id": "w5",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Devices"
+      },
+      {
+        "id": "w6",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Collectors and managers"
+      },
+      {
+        "id": "w7",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "protocols"
+        ],
+        "viewMode": "matrix",
+        "width": 4,
+        "height": 2,
+        "length": 10,
+        "title": "Devices by protocol"
+      },
+      {
+        "id": "w8",
+        "field": "snmp.version",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "SNMP versions",
+        "expression": "protocols == snmp"
+      },
+      {
+        "id": "w9",
+        "field": "snmp.community",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "SNMP communities",
+        "expression": "protocols == snmp"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "ip.dst"
+        ],
+        "viewMode": "connections",
+        "width": 4,
+        "height": 3,
+        "length": 500,
+        "title": "Devices to collectors"
+      },
+      {
+        "id": "w11",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "ip.dst",
+          "port.dst",
+          "protocols",
+          "bytes",
+          "packets"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  }
+}

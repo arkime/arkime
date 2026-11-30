@@ -25,6 +25,22 @@ def metric_agg(d, agg):
         d['metricAgg'] = agg
     return d
 def nav(): return {'viewMode': 'navigation', 'width': 4, 'height': 1}
+# a search annotation of a timeline or area widget: each run of time buckets
+# with sessions matching expression is drawn as a band (at most 3 a widget)
+ANNOTATION_COLORS = ('#e53935', '#8e24aa', '#1e88e5', '#00897b', '#fb8c00', '#757575')
+def mark(expression, label, color='#e53935'):
+    assert color in ANNOTATION_COLORS, f'annotation color {color} is not one of {ANNOTATION_COLORS}'
+    return {'kind': 'search', 'expression': expression, 'label': label, 'color': color}
+def annotate(d, annotations):
+    if annotations:
+        assert len(annotations) <= 3, 'a widget draws at most 3 annotations'
+        d['annotations'] = list(annotations)
+    return d
+# warning (amber) and critical (red) levels, at or above each (0 = none)
+def levels(d, warn=0, crit=0):
+    if warn: d['gaugeWarn'] = warn
+    if crit: d['gaugeCrit'] = crit
+    return d
 # a picker of a field's top values (with their session counts), a range
 # slider of a numeric field (kind='range') or a text box (kind='text'): the
 # picks filter every widget, or with applyAll=False only fill ${variable}
@@ -38,21 +54,21 @@ def control(field, title=None, variable=None, length=20, w=1, h=1, applyAll=True
     if not applyAll: d['applyAll'] = False
     if title: d['title'] = title
     return d
-def timeline(split, title, length=5, w=3, h=2, expression=None, lines=False, log=False, percent=False):
+def timeline(split, title, length=5, w=3, h=2, expression=None, lines=False, log=False, percent=False, annotations=None):
     d = {'viewMode': 'timeline', 'splitField': split, 'splitLength': split_length(length), 'barMode': 'stacked', 'width': w, 'height': h, 'title': title}
     if lines: d['seriesType'] = 'lines'
     if log: d['yScale'] = 'log'
     if percent: d['yScale'] = 'percent'  # each value's share of the plotted values in the bucket
     if expression: d['expression'] = expression
-    return d
+    return annotate(d, annotations)
 # a timeline drawn as filled areas: the split field's top values stacked into
 # bands (or each value's share, percent), or overlaid on each other
-def area(split, title, length=5, w=3, h=2, expression=None, percent=False, overlaid=False, metricType=None):
+def area(split, title, length=5, w=3, h=2, expression=None, percent=False, overlaid=False, metricType=None, annotations=None):
     d = {'viewMode': 'area', 'splitField': split, 'splitLength': split_length(length), 'barMode': 'grouped' if overlaid else 'stacked', 'width': w, 'height': h, 'title': title}
     if percent: d['yScale'] = 'percent'
     if metricType: d['metricType'] = metricType
     if expression: d['expression'] = expression
-    return d
+    return annotate(d, annotations)
 # a field's top values as bars of one metric, with a line of another on its own axis
 def combo(field, bars='sessions', line='bytes', length=20, w=2, h=3, title=None, expression=None):
     d = {'field': field, 'viewMode': 'combo', 'width': w, 'height': h, 'length': length,
@@ -102,13 +118,16 @@ def timeline_plain(title, w=3, h=2, expression=None, metricType=None, lines=Fals
     if log: d['yScale'] = 'log'
     if expression: d['expression'] = expression
     return d
-def metric(title, metricType=None, w=1, h=1, expression=None, agg=None, sparkline=False):
+def metric(title, metricType=None, w=1, h=1, expression=None, agg=None, sparkline=False, compare=None, warn=0, crit=0):
     d = {'viewMode': 'metric', 'width': w, 'height': h, 'title': title}
     if metricType: d['metricType'] = metricType
     if agg: d['metricAgg'] = agg
     if sparkline: d['sparkline'] = True  # the metric over time under the number (a sum)
+    if compare:  # also the change from the same window a 'day' or a 'week' earlier
+        assert compare in ('day', 'week'), f'unknown compare {compare}'
+        d['compare'] = compare
     if expression: d['expression'] = expression
-    return d
+    return levels(d, warn, crit)
 def tagcloud(field, length=20, w=2, h=2, title=None, expression=None):
     d = {'field': field, 'viewMode': 'tagcloud', 'width': w, 'height': h, 'length': length}
     if title: d['title'] = title
@@ -166,6 +185,15 @@ def stats(w=2, h=1): return {'viewMode': 'stats', 'width': w, 'height': h}
 def timew(w=2, h=1): return {'viewMode': 'time', 'width': w, 'height': h}
 def gauge(title, metricType, agg='avg', w=1, h=1):
     return {'viewMode': 'gauge', 'metricType': metricType, 'metricAgg': agg, 'width': w, 'height': h, 'title': title}
+# a line from country to country for each of the busiest source -> destination
+# pairs of two geo fields, as wide as its sessions. Only sessions with both
+# ends geolocated draw one, and a private address has no country, so on most
+# networks (a tap inside the edge) it is empty: none of these use it
+def flowmap(src='country.src', dst='country.dst', length=20, w=2, h=3, title=None, expression=None):
+    d = {'field': src, 'fields': [src, dst], 'viewMode': 'flowmap', 'width': w, 'height': h, 'length': length}
+    if title: d['title'] = title
+    if expression: d['expression'] = expression
+    return d
 def geomap(field, w=2, h=3, title=None, metricType=None, expression=None):
     d = {'field': field, 'viewMode': 'map', 'width': w, 'height': h}
     if metricType: d['metricType'] = metricType
@@ -199,10 +227,10 @@ def clients(): return bar('ip.src', title='Clients', length=15)
 def servers(): return table('ip.dst:port', title='Servers', length=20, metrics=['sessions', 'bytes'], sortMetric='sessions')
 
 # a protocol dashboard: the common frame around the protocol's own widgets
-def protocol(name, proto, folder, own, cols, split, desc=None, expression=None, tree_title=None, extra_metrics=()):
+def protocol(name, proto, folder, own, cols, split, desc=None, expression=None, tree_title=None, extra_metrics=(), annotations=None):
     expression = expression or f'protocols == {proto}'
     widgets = [nav(),
-               timeline(split, f'{name} sessions by {split}'),
+               timeline(split, f'{name} sessions by {split}', annotations=annotations),
                metric(f'{name} sessions'),
                metric(f'{name} bytes', 'bytes')]
     widgets += list(own)
@@ -225,6 +253,23 @@ def plain(name, desc, widgets, folder=None, expression=None, requires=None):
     return d
 
 P, A = 'Protocols', 'Analysis'
+
+# ---- shared expressions -----------------------------------------------------
+LEGACY_TLS = 'tls.version == ["SSLv2", "SSLv3", "TLSv1", "TLSv1.1"]'
+SMB1 = 'smb.dialect == ["NT LM 0.12", "NT LANMAN 1.0", "PC NETWORK PROGRAM 1.0", "LANMAN1.0", "LM1.2X002", "LANMAN2.1"]'
+CLEARTEXT = 'http.authtype == basic || ftp.command == PASS || protocols == [telnet, pop3, imap]'
+REMOTE = 'protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]'
+LONG = 'session.length > 3600000'  # over an hour
+RC4_TICKET = 'krb5.ticketEtype == [rc4-hmac, rc4-hmac-exp]'  # Kerberoastable
+TXT_NULL = 'dns.query.type == [TXT, NULL]'
+# the private, shared (CGNAT), link local and unique local ranges: a session
+# between one of these and an address outside them crossed the network's edge
+PRIVATE = '[10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]'
+MULTICAST_BROADCAST = '[224.0.0.0/4, 255.255.255.255, ff00::/8]'
+OUTBOUND = f'ip.src == {PRIVATE} && ip.dst != {PRIVATE} && ip.dst != {MULTICAST_BROADCAST}'
+INBOUND = f'ip.src != {PRIVATE} && ip.dst == {PRIVATE}'
+INTERNAL = f'ip.src == {PRIVATE} && ip.dst == {PRIVATE}'
+ADMIN_SHARES = 'smb.share == [*ADMIN$, *C$, *D$, *E$]'
 D = {}
 # dashboards that ship beside a capture plugin, written to PLUGIN_OUT
 PLUGINS = {}
@@ -243,6 +288,7 @@ D['overview'] = plain('Overview', 'The starter dashboard: capture statistics, to
     table('ip.dst:port', w=2, h=3, metrics=['sessions', 'bytes', 'packets'], sortMetric='bytes', title='Destinations by bytes'),
     heatmap('ip.dst', metricType='packets'),
     treemap('ip.src', metricType='bytes'),
+    tagcloud('tags', w=4, h=2, title='Session tags'),
 ])
 
 D['connections'] = plain('Connections', 'Sessions by endpoint, port, protocol and size, with the connection graph, circle and tree', [
@@ -267,6 +313,15 @@ D['connections'] = plain('Connections', 'Sessions by endpoint, port, protocol an
     metric('SYN with no SYN-ACK', expression='tcpflags.syn > 0 && tcpflags.syn-ack == 0', sparkline=True),
     gauge('Avg initial RTT, ms', 'initRTT'),
     metric('Bytes sent', 'bytes.src', sparkline=True), metric('Bytes received', 'bytes.dst', sparkline=True),
+    metric('Long connections (over an hour)', w=2, expression=LONG, sparkline=True),
+    metric('Sessions with a TCP reset', w=2, expression='tcpflags.rst > 0', sparkline=True),
+    table('ip.dst:port', metrics=['sessions', 'session.length'], sortMetric='session.length', agg='max', expression=LONG,
+          title='Long connections: destinations by longest session (ms)'),
+    table('ip.src', metrics=['bytes.src', 'bytes.dst'], sortMetric='bytes.src', title='Top uploaders: sources by bytes sent'),
+    table('ip.src', metrics=['sessions', 'session.length'], sortMetric='session.length', agg='max', expression=LONG,
+          title='Long connections: sources by longest session (ms)'),
+    table('ip.src', metrics=['sessions', 'ip.dst', 'port.dst'], sortMetric='ip.dst', agg='cardinality',
+          title='Fan-out: sources by distinct destinations and ports'),
     table('oui.src', h=2, title='Source MAC vendors'), table('oui.dst', h=2, title='Destination MAC vendors'),
     geomap('country.src', h=2, metricType='bytes', title='Source countries by bytes'),
     geomap('country.dst', h=2, metricType='bytes', title='Destination countries by bytes'),
@@ -285,6 +340,9 @@ D['http'] = protocol('HTTP', 'http', P, [
     pie('http.version', h=3, title='HTTP versions'), matrix(['http.method', 'http.statuscode'], title='Methods by status code'),
     table('host.http', metrics=['sessions', 'session.length'], sortMetric='session.length', agg='p95', title='Slowest sites: p95 session length (ms)'),
     timeline_plain('p95 HTTP session length over time (ms)', w=2, h=3, metricType='session.length', agg='p95', lines=True),
+    table('http.request.referer', title='Referrers'), table('http.response.location', title='Redirect targets'),
+    table('http.uri.path', title='URI paths'),
+    table('ip.src', metrics=['sessions', 'http.bodylen.src'], sortMetric='http.bodylen.src', title='Top uploaders: request body bytes'),
 ], ['ip.src', 'ip.dst', 'http.method', 'host.http', 'http.uri', 'http.statuscode'], 'http.statuscode')
 
 D['dns'] = protocol('DNS', 'dns', P, [
@@ -297,7 +355,11 @@ D['dns'] = protocol('DNS', 'dns', P, [
     pie('dns.query.type', title='Query types'), pie('dns.answer.type', title='Answer types'),
     table('dns.puny', h=2, title='Punycode names'), table('dns.opcode', h=2, title='Opcodes'),
     matrix(['dns.query.type', 'dns.status'], w=4, h=2, title='Query types by status'),
-], ['ip.src', 'ip.dst', 'dns.query.host', 'dns.query.type', 'dns.status', 'ip.dns'], 'dns.query.type')
+    table('dns.query.host', title='TXT and NULL queries', expression=TXT_NULL),
+    table('dns.query.host', title='Short lived answers (TTL under a minute, not mDNS)', expression='dns.answer.ttl < 60 && port.dst != 5353'),
+    table('dns.answer.cname', h=2, title='CNAME answers'), table('dns.answer.txt', h=2, title='TXT answers'),
+], ['ip.src', 'ip.dst', 'dns.query.host', 'dns.query.type', 'dns.status', 'ip.dns'], 'dns.query.type',
+   annotations=[mark('dns.status == NXDOMAIN', 'NXDOMAIN'), mark(TXT_NULL, 'TXT and NULL queries', '#8e24aa')])
 
 D['tls'] = protocol('TLS', 'tls', P, [
     tagcloud('cert.subject.cn'), pie('tls.cipher'),
@@ -305,8 +367,10 @@ D['tls'] = protocol('TLS', 'tls', P, [
     table('tls.ja4'), table('tls.ja3'),
     table('cert.issuer.on', title='Certificate issuers'),
     bar('cert.remainingDays', length=20, bucketInterval=30, title='Days until certificate expiry (ranges of 30)'),
-    area('tls.version', 'TLS version share over time', w=4, percent=True),
+    area('tls.version', 'TLS version share over time', w=4, percent=True, annotations=[mark(LEGACY_TLS, 'Legacy TLS')]),
     table('ip.dst', metrics=['sessions', 'session.length'], sortMetric='session.length', agg='p95', title='Slowest TLS servers: p95 session length (ms)'),
+    table('host.http', title='Server names (SNI)'), table('tls.ja3s', title='JA3S'),
+    pie('tls.group', title='Key exchange groups (X25519MLKEM768 is post-quantum)'), pie('tls.alert', title='Handshake alerts'),
 ], ['ip.src', 'ip.dst', 'tls.version', 'tls.cipher', 'cert.subject.cn', 'tls.ja4'], 'tls.version')
 
 D['quic'] = protocol('QUIC', 'quic', P, [
@@ -346,7 +410,10 @@ D['krb5'] = protocol('Kerberos', 'krb5', P, [
     table('krb5.sname', title='Services (sname)'), table('krb5.realm'),
     pie('krb5.msgType', title='Message types'), table('krb5.error', h=2, title='Errors'),
     pie('krb5.options', title='Ticket options'), pie('krb5.ticketEtype', title='Ticket encryption types'),
-], ['ip.src', 'ip.dst', 'krb5.realm', 'krb5.cname', 'krb5.sname', 'krb5.error'], 'krb5.msgType', tree_title='Kerberos tree: clients to KDCs and services (click a host to re-root)')
+    table('krb5.sname', title='Services issued RC4 tickets (Kerberoasting)', expression=RC4_TICKET),
+    table('krb5.cname', title='Clients issued RC4 tickets', expression=RC4_TICKET),
+], ['ip.src', 'ip.dst', 'krb5.realm', 'krb5.cname', 'krb5.sname', 'krb5.error'], 'krb5.msgType',
+   annotations=[mark(RC4_TICKET, 'RC4 tickets')], tree_title='Kerberos tree: clients to KDCs and services (click a host to re-root)')
 
 D['ldap'] = protocol('LDAP', 'ldap', P, [
     tagcloud('ldap.bindname'), pie('ldap.authtype'),
@@ -570,6 +637,7 @@ D['certificates'] = plain('Certificates', 'Sessions that carried an X.509 certif
     table('cert.hash', title='Certificate hashes'), table('cert.alt', title='Alternative names'),
     pie('cert.curve', h=3, title='Curves'),
     bar('cert.validfor', length=20, bucketInterval=365, title='Validity length in days (ranges of a year)'),
+    table('cert.sha256', title='Certificate SHA-256 hashes'), table('cert.serial', title='Serial numbers'),
     sessions(['ip.src', 'ip.dst', 'port.dst', 'cert.subject.cn', 'cert.issuer.on', 'cert.notafter', 'cert.hash']),
 ], folder=A, expression='cert.cnt > 0')
 
@@ -619,17 +687,18 @@ D['software'] = plain('Software', 'Client and server software seen on the wire: 
     table('email.x-mailer', h=2, title='Mailers'), table('stun.software', h=2, title='STUN software'),
 ], folder=A)
 
-LEGACY_TLS = 'tls.version == ["SSLv2", "SSLv3", "TLSv1", "TLSv1.1"]'
-SMB1 = 'smb.dialect == ["NT LM 0.12", "NT LANMAN 1.0", "PC NETWORK PROGRAM 1.0", "LANMAN1.0", "LM1.2X002", "LANMAN2.1"]'
-CLEARTEXT = 'http.authtype == basic || ftp.command == PASS || protocols == [telnet, pop3, imap]'
-REMOTE = 'protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]'
 # only core fields: intel (zeekintel, MISP) fields exist only where that plugin or source runs
 D['security'] = plain('Security', 'Weak and legacy protocols, cleartext logins, failed lookups and remote access paths', [
     nav(),
-    timeline('protocols', 'Remote access sessions by protocol', length=10, expression=REMOTE),
-    metric('Legacy TLS', expression=LEGACY_TLS, sparkline=True), metric('SMBv1', expression=SMB1, sparkline=True),
-    metric('Cleartext logins', expression=CLEARTEXT, sparkline=True), metric('SSH v1', expression='ssh.ver == "ssh-1.*"', sparkline=True),
-    metric('NXDOMAIN lookups', expression='dns.status == NXDOMAIN', sparkline=True), metric('Remote access sessions', expression=REMOTE, sparkline=True),
+    timeline('protocols', 'Remote access sessions by protocol', length=10, expression=REMOTE,
+             annotations=[mark(CLEARTEXT, 'Cleartext logins')]),
+    # each against the week before; amber or red as soon as there is one
+    metric('Legacy TLS', expression=LEGACY_TLS, sparkline=True, compare='week', warn=1),
+    metric('SMBv1', expression=SMB1, sparkline=True, compare='week', crit=1),
+    metric('Cleartext logins', expression=CLEARTEXT, sparkline=True, compare='week', crit=1),
+    metric('SSH v1', expression='ssh.ver == "ssh-1.*"', sparkline=True, compare='week', crit=1),
+    metric('NXDOMAIN lookups', expression='dns.status == NXDOMAIN', sparkline=True, compare='week'),
+    metric('Remote access sessions', expression=REMOTE, sparkline=True, compare='week'),
     timeofday('Remote access by hour of the week', split='protocols', length=5, w=4, expression=REMOTE),
     matrix(['ip.src', 'protocols'], h=2, title='Remote access clients by protocol', expression=REMOTE),
     pie('tls.version', title='TLS versions', expression='protocols == tls'), bar('http.authtype', title='HTTP authentication types'),
@@ -638,11 +707,12 @@ D['security'] = plain('Security', 'Weak and legacy protocols, cleartext logins, 
     table('dns.query.host', title='NXDOMAIN queries', expression='dns.status == NXDOMAIN'),
     scatter('ip.src', w=4, title='Remote access clients by sessions and bytes', expression=REMOTE),
     tree('Remote access tree: SSH, RDP, SMB, Kerberos, DCE/RPC, NTLM, WinRM, VNC, Telnet (click a host to re-root)', expression=REMOTE),
+    tagcloud('tags', w=4, h=2, title='Session tags'),
     sessions(['ip.src', 'ip.dst', 'port.dst', 'protocols', 'user', 'http.authtype'], title='Cleartext login sessions', expression=CLEARTEXT),
 ], folder=A)
 
-ROUTING = 'protocols == [ospf, bgp, isis]'
-D['routing'] = plain('Routing', 'Routing protocol sessions: OSPF, BGP and IS-IS routers, areas and message types', [
+ROUTING = 'protocols == [ospf, bgp, isis, rip]'
+D['routing'] = plain('Routing', 'Routing protocol sessions: OSPF, BGP, IS-IS and RIP routers, areas and message types', [
     nav(),
     timeline('protocols', 'Routing sessions by protocol', length=3),
     metric('Routing sessions'), metric('Routers', 'ip.src', agg='cardinality'),
@@ -709,6 +779,119 @@ D['hosts'] = plain('Hosts', 'The hosts on the wire: how many there are, their MA
     sankey(['oui.src', 'port.dst'], title='MAC vendors to destination ports'),
     sessions(['ip.src', 'mac.src', 'oui.src', 'ip.dst', 'port.dst', 'vlan', 'asn.dst']),
 ], folder=A)
+
+D['icmp'] = plain('ICMP', 'ICMP and ICMPv6 sessions: message types and codes, sweeps of many hosts and sessions big enough to carry data', [
+    nav(),
+    timeline('icmp.type', 'ICMP sessions by type'),
+    metric('ICMP sessions'), metric('ICMP bytes', 'bytes'),
+    pie('icmp.type', title='Types'), pie('icmp.code', title='Codes'),
+    matrix(['icmp.type', 'icmp.code'], length=15, h=2, title='Types by code'),
+    table('ip.src', metrics=['sessions', 'ip.dst'], sortMetric='ip.dst', agg='cardinality', title='Sweeps: sources by distinct destinations'),
+    table('ip.dst', metrics=['sessions', 'bytes'], sortMetric='bytes', title='Destinations by bytes'),
+    boxplot('icmp.type', metric='bytes', title='Bytes per session by type'),
+    table('ip.src', metrics=['sessions', 'bytes'], sortMetric='bytes', expression='bytes > 10000', title='Sessions over 10 KB: sources (possible tunnels)'),
+    sessions(['ip.src', 'ip.dst', 'icmp.type', 'icmp.code', 'bytes', 'packets']),
+], folder=P, expression='protocols == icmp')
+
+D['perimeter'] = plain('Perimeter', 'Sessions crossing the network edge, between a private address and the internet: what goes out, what comes in, and how', [
+    nav(),
+    timeline('protocols', 'Outbound sessions by protocol', length=10, w=2, h=2, expression=OUTBOUND),
+    timeline('protocols', 'Inbound sessions by protocol', length=10, w=2, h=2, expression=INBOUND),
+    metric('Outbound sessions', expression=OUTBOUND, sparkline=True, compare='week'),
+    metric('Bytes sent out', 'bytes.src', expression=OUTBOUND, sparkline=True, compare='week'),
+    metric('Inbound sessions', expression=INBOUND, sparkline=True, compare='week'),
+    metric('Internal hosts reached from outside', 'ip.dst', agg='cardinality', expression=INBOUND),
+    geomap('country.dst', expression=OUTBOUND, title='Outbound: destination countries'),
+    geomap('country.src', expression=INBOUND, title='Inbound: source countries'),
+    table('asn.dst', metrics=['sessions', 'bytes'], sortMetric='sessions', expression=OUTBOUND, title='Outbound: destination networks (ASN)'),
+    table('ip.src', metrics=['bytes.src', 'bytes.dst'], sortMetric='bytes.src', expression=OUTBOUND, title='Outbound: top uploaders by bytes sent'),
+    table('host.http', expression=OUTBOUND, title='Outbound: HTTP hosts and TLS server names'),
+    table('ip.dst:port', metrics=['sessions', 'bytes'], sortMetric='sessions', expression=INBOUND, title='Inbound: internal services reached from the internet'),
+    metric('Outbound legacy TLS', expression=f'({OUTBOUND}) && {LEGACY_TLS}', sparkline=True, warn=1),
+    metric('Inbound cleartext logins', expression=f'({INBOUND}) && ({CLEARTEXT})', sparkline=True, crit=1),
+    metric('Inbound remote access', expression=f'({INBOUND}) && {REMOTE}', sparkline=True, warn=1),
+    metric('Outbound long connections', expression=f'({OUTBOUND}) && {LONG}', sparkline=True),
+    timeofday('Outbound sessions by hour of the week', w=4, h=2, expression=OUTBOUND),
+    sessions(['ip.src', 'ip.dst', 'port.dst', 'protocols', 'country.dst', 'bytes.src', 'bytes.dst'], title='Inbound sessions', expression=INBOUND),
+], folder=A, expression=f'({OUTBOUND}) || ({INBOUND})')
+
+D['lateral'] = plain('Lateral Movement', 'Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others', [
+    nav(),
+    timeline('protocols', 'Internal remote access by protocol', length=10, expression=REMOTE,
+             annotations=[mark(ADMIN_SHARES, 'Admin shares')]),
+    metric('Internal remote access', expression=REMOTE, sparkline=True, compare='week'),
+    metric('Admin share sessions', expression=ADMIN_SHARES, sparkline=True, compare='week', warn=1),
+    table('ip.src', metrics=['sessions', 'ip.dst', 'port.dst'], sortMetric='ip.dst', agg='cardinality', expression=REMOTE,
+          title='Fan-out: sources by distinct hosts and ports reached'),
+    matrix(['ip.src', 'protocols'], title='Remote access clients by protocol', expression=REMOTE),
+    table('smb.share', title='SMB shares', metrics=['sessions', 'ip.src'], sortMetric='sessions', agg='cardinality'),
+    table('ip.src', title='Admin share clients', metrics=['sessions', 'ip.dst'], sortMetric='sessions', agg='cardinality', expression=ADMIN_SHARES),
+    table('dcerpc.interface', h=2, title='DCE/RPC interfaces'), table('smb.fn', h=2, title='SMB files'),
+    table('ntlm.host', h=2, title='NTLM hosts'), table('ntlm.domain', h=2, title='NTLM domains'),
+    table('smb.user', h=2, title='SMB users'), table('krb5.cname', h=2, title='Kerberos clients'),
+    circle('Who reaches whom over remote access, by protocol', expression=REMOTE),
+    tree('Remote access tree (click a host to re-root)', expression=REMOTE),
+    sessions(['ip.src', 'ip.dst', 'port.dst', 'protocols', 'smb.share', 'smb.user', 'ntlm.host'], expression=REMOTE),
+], folder=A, expression=INTERNAL)
+
+CORRUPT = 'protocols == [corrupt-ip, corrupt-ether, unknown-ip, unknown-ether]'
+# 9200 is OpenSearch/Elasticsearch, which most Arkime networks talk to
+OFF_PORT = ('(protocols == http && port.dst != [80, 8000, 8008, 8080, 8888, 3128, 9200]) || '
+            '(protocols == tls && port.dst != [443, 8443, 465, 563, 636, 853, 989, 990, 992, 993, 994, 995, 3269, 5061]) || '
+            '(protocols == ssh && port.dst != [22, 2222]) || '
+            '(protocols == dns && port.dst != [53, 5353, 5355])')
+# an HTTP host or TLS server name that is an internet address, not a name
+BARE_IP_HOST = r'host.http == /[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(:[0-9]+)?/' + f' && ip.dst != {PRIVATE}'
+D['anomalies'] = plain('Anomalies', 'Traffic that is off: corrupt and unknown packets, protocols on unexpected ports, bare IP hosts, TLS handshake alerts and known malware protocols', [
+    nav(),
+    timeline('protocols', 'Corrupt and unknown packets by type', length=5, w=4, expression=CORRUPT,
+             annotations=[mark(OFF_PORT, 'Protocol off its port', '#fb8c00'), mark('tls.alert == EXISTS!', 'TLS alerts', '#8e24aa')]),
+    metric('Corrupt and unknown', expression=CORRUPT, sparkline=True, compare='week'),
+    metric('Protocols off their port', expression=OFF_PORT, sparkline=True, compare='week'),
+    metric('TLS handshake alerts', expression='tls.alert == EXISTS!', sparkline=True, compare='week'),
+    metric('gh0st RAT', expression='protocols == gh0st', crit=1),
+    table('port.dst', metrics=['sessions', 'ip.dst'], sortMetric='sessions', agg='cardinality', expression=OFF_PORT, title='Unexpected ports'),
+    table('ip.dst:port', metrics=['sessions', 'bytes'], sortMetric='sessions', expression=OFF_PORT, title='Servers speaking a protocol off its port'),
+    table('host.http', title='Internet hosts by bare IP (HTTP and TLS)', expression=BARE_IP_HOST),
+    table('ip.src', title='Clients of internet hosts by bare IP', expression=BARE_IP_HOST),
+    pie('tls.alert', title='TLS handshake alerts'),
+    table('ip.dst:port', h=2, title='Servers sending TLS alerts', expression='tls.alert == EXISTS!'),
+    table('ip.protocol', h=2, title='Unknown IP protocols', expression='protocols == unknown-ip'),
+    table('ethertype', h=2, title='Unknown ethertypes', expression='protocols == unknown-ether'),
+    table('ip.src', h=2, title='Sources of corrupt packets', expression='protocols == [corrupt-ip, corrupt-ether]'),
+    table('ip.dst:port', h=2, title='gh0st RAT servers', expression='protocols == gh0st'),
+    sessions(['ip.src', 'ip.dst', 'port.dst', 'protocols', 'host.http', 'tls.alert'], expression=f'{CORRUPT} || {OFF_PORT}'),
+], folder=A)
+
+NETMGMT = 'protocols == [syslog, snmp, netflow, ipfix, sflow, tacacs, lldp, hsrp, hsrpv2, pim, igmp]'
+D['management'] = plain('Network Management', 'The network looking after itself: syslog, SNMP, NetFlow/IPFIX/sFlow export, TACACS+, LLDP, HSRP, PIM and IGMP', [
+    nav(),
+    timeline('protocols', 'Management sessions by protocol', length=10),
+    metric('Management sessions', sparkline=True), metric('Devices', 'ip.src', agg='cardinality'),
+    pie('protocols', length=11, h=3, title='Management protocols'),
+    table('ip.src', title='Devices', metrics=['sessions', 'bytes'], sortMetric='sessions'),
+    table('ip.dst:port', title='Collectors and managers', metrics=['sessions', 'bytes'], sortMetric='sessions'),
+    matrix(['ip.src', 'protocols'], w=4, h=2, title='Devices by protocol'),
+    pie('snmp.version', h=2, title='SNMP versions', expression='protocols == snmp'),
+    table('snmp.community', h=2, title='SNMP communities', expression='protocols == snmp'),
+    connections(title='Devices to collectors', w=4),
+    sessions(['ip.src', 'ip.dst', 'port.dst', 'protocols', 'bytes', 'packets']),
+], folder=A, expression=NETMGMT)
+
+# MISP indicators come from the WISE misp source; hidden until its fields exist
+D['misp'] = plain('MISP', 'Sessions that matched a MISP indicator (WISE misp source): events, categories, tags, threat levels and the hosts involved', [
+    nav(),
+    timeline('misp.category', 'MISP hits by category', length=5),
+    metric('Sessions with MISP hits'), metric('Events', 'misp.event', agg='cardinality'),
+    tagcloud('misp.tag', title='Tags'), pie('misp.threat-level', title='Threat levels'),
+    bar('misp.category', length=15, h=3, horizontal=True, title='Categories'),
+    table('misp.event', title='Top events', metrics=['sessions', 'bytes'], sortMetric='sessions'),
+    pie('misp.org', h=2, title='Organizations'), table('misp.event-id', h=2, title='Event IDs'),
+    table('ip.src', title='Hosts with MISP hits', metrics=['sessions', 'bytes'], sortMetric='sessions'),
+    table('ip.dst:port', title='MISP destinations', metrics=['sessions', 'bytes'], sortMetric='sessions'),
+    tree('MISP tree: hosts to what they reached (click a host to re-root)'),
+    sessions(['ip.src', 'ip.dst', 'port.dst', 'misp.event', 'misp.category', 'misp.threat-level', 'misp.tag']),
+], folder=A, expression='misp.event == EXISTS!', requires=['misp.event'])
 
 # ---- plugin dashboards -------------------------------------------------------------
 PLUGINS['suricata'] = plain('Suricata', 'Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved', [
