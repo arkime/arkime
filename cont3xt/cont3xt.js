@@ -134,7 +134,7 @@ function checkCookieToken (req, res, next) {
   const cookie = req.headers['x-cont3xt-cookie'];
   req.token = Auth.auth2obj(cookie);
   const diff = Math.abs(Date.now() - req.token.date);
-  if (diff > 2400000 || req.token.userId !== req.user.userId) {
+  if (!(diff <= 2400000) || req.token.userId !== req.user.userId) { // NaN when date is missing
     console.trace('bad token', req.token, diff, req.token.userId, req.user.userId);
     return res.status(500).send({ success: false, text: 'Timeout - Please try reloading page and repeating the action' });
   }
@@ -310,8 +310,8 @@ app.put('/api/banner', [jsonParser, ArkimeUtil.noCacheJson, checkCookieToken, Us
 app.post('/api/banner/sync', [jsonParser, ArkimeUtil.noCacheJson, checkCookieToken, User.checkRole('cont3xtAdmin')], Banner.apiSyncBanner);
 app.post('/api/viewconfig/totp', [jsonParser, ArkimeUtil.noCacheJson, checkCookieToken, ViewConfig.checkAccess], ViewConfig.apiVerifyTotp);
 app.get('/api/viewconfig', [ArkimeUtil.noCacheJson, ViewConfig.checkAccess, ViewConfig.checkTotp, setCookie], ViewConfig.apiGetConfig);
-app.get('/api/integration/settings', [setCookie], Integration.apiGetSettings);
-app.put('/api/integration/settings', [jsonParser, checkCookieToken], Integration.apiPutSettings);
+app.get('/api/integration/settings', [ArkimeUtil.noCacheJson, setCookie], Integration.apiGetSettings);
+app.put('/api/integration/settings', [jsonParser, ArkimeUtil.noCacheJson, checkCookieToken], Integration.apiPutSettings);
 app.get('/api/integration/stats', [setCookie], Integration.apiStats);
 
 app.get('/api/views', [setCookie], View.apiGet);
@@ -363,8 +363,14 @@ function verifyLinkGroupSettings (linkGroup) {
 
   linkGroup = (({ order }) => ({ order }))(linkGroup); // only allow order
 
-  if (linkGroup.order !== undefined && !ArkimeUtil.isStringArray(linkGroup.order)) {
-    return { msg: 'linkGroup.order must be an array of strings' };
+  if (linkGroup.order !== undefined) {
+    if (!ArkimeUtil.isStringArray(linkGroup.order)) {
+      return { msg: 'linkGroup.order must be an array of strings' };
+    }
+    linkGroup.order = [...new Set(linkGroup.order)];
+    if (linkGroup.order.length > 1000) {
+      return { msg: 'linkGroup.order must have at most 1000 entries' };
+    }
   }
 
   return { linkGroup };
@@ -535,6 +541,9 @@ function processArgs (argv) {
 // Config - temporary
 // ----------------------------------------------------------------------------
 
+// Decrypted keys per user object, so each lookup doesn't decrypt them again
+const cont3xtKeysCache = new WeakMap();
+
 User.prototype.getCont3xtKeys = function () {
   const v = this.cont3xt?.keys;
 
@@ -542,8 +551,13 @@ User.prototype.getCont3xtKeys = function () {
     return undefined;
   }
 
+  const cached = cont3xtKeysCache.get(this);
+  if (cached?.v === v) { return cached.keys; }
+
   try {
-    return Auth.auth2obj(v, Auth.passwordSecret256, { stored: true });
+    const keys = Auth.auth2obj(v, Auth.passwordSecret256, { stored: true });
+    cont3xtKeysCache.set(this, { v, keys });
+    return keys;
   } catch (err) {
     console.log('ERROR - decrypting cont3xt keys for', this.userId, err.message);
     return undefined;

@@ -37,8 +37,10 @@ class SourceIPIntegration extends Integration {
       required: false
     },
     endpoint: {
-      help: `The endpoint that came with your key, default ${DEFAULT_ENDPOINT}. Only used with your own key`,
-      required: false
+      help: `The endpoint that came with your key, default ${DEFAULT_ENDPOINT}. Only used with your own key, and must be one the admin allows`,
+      required: false,
+      allowList: 'allowedEndpoints',
+      configDefault: DEFAULT_ENDPOINT
     }
   };
 
@@ -127,8 +129,13 @@ class SourceIPIntegration extends Integration {
       // a user's own endpoint is only used with the user's own key, so the
       // configured key is never sent to a host a user picked
       let endpoint = this.#endpoint;
-      if (this.hasUserConfig(user, 'key') && this.hasUserConfig(user, 'endpoint')) {
-        endpoint = ArkimeUtil.removeTrailingSlashes(this.getUserConfig(user, 'endpoint'));
+      if (this.hasUserConfig(user, 'key')) {
+        const userEndpoint = this.allowedUserConfig(user, 'endpoint');
+        if (userEndpoint === false) {
+          console.log("userId: '%s' SourceIP endpoint not in allowedEndpoints", user.userId);
+          return undefined;
+        }
+        endpoint = userEndpoint ?? endpoint;
       }
 
       const headers = { 'User-Agent': this.userAgent() };
@@ -139,7 +146,8 @@ class SourceIPIntegration extends Integration {
         params: { ip },
         headers,
         timeout: 30 * 1000,
-        ...(key && endpoint === this.#endpoint ? this.#axiosTls : {})
+        maxContentLength: 10 * 1024 * 1024,
+        ...(key ? (endpoint === this.#endpoint ? this.#axiosTls : this.allowedRedirects('endpoint')) : {})
       });
       const d = res.data;
 
@@ -192,7 +200,7 @@ class SourceIPIntegration extends Integration {
         return undefined;
       }
 
-      console.log(this.name, ip, err?.message ?? err);
+      this.logError(ip, err);
       return undefined;
     }
   }

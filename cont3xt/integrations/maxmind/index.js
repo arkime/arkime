@@ -86,7 +86,7 @@ class MaxmindIntegration extends Integration {
 
       return result;
     } catch (err) {
-      console.log(this.name, ip, err);
+      this.logError(ip, err);
       return undefined;
     }
   }

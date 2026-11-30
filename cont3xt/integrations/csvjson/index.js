@@ -306,7 +306,7 @@ class CsvJsonIntegration extends Integration {
     if (this.#redisClient && this.#redisKey) {
       this.#redisClient.get(this.#redisKey, (err, data) => {
         if (err) {
-          console.log(this.section, '- ERROR', err);
+          console.log(this.section, '- ERROR', err?.message ?? err);
           return;
         }
         if (data === null) {
@@ -332,7 +332,7 @@ class CsvJsonIntegration extends Integration {
         if (error.response && error.response.status === 404) {
           return;
         }
-        console.log(this.section, '- ERROR', error);
+        console.log(this.section, '- ERROR', error?.message ?? error);
       });
   }
 }

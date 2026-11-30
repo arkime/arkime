@@ -17,7 +17,9 @@ class VirusTotalIntegration extends Integration {
     key: {
       help: 'Your virustotal api key',
       password: true,
-      required: true
+      required: true,
+      // every key gets the same report, so results stay in the shared cache to save the rate limit
+      sameResults: true
     }
   };
 
@@ -190,7 +192,7 @@ class VirusTotalDomainIntegration extends Integration {
       response.data._cont3xt = { count: 1 };
       return response.data;
     } catch (err) {
-      console.log(this.name, domain, err);
+      this.logError(domain, err);
       return null;
     }
   }
@@ -323,7 +325,7 @@ class VirusTotalIPIntegration extends Integration {
       response.data._cont3xt = { count: 1 };
       return response.data;
     } catch (err) {
-      console.log(this.name, ip, err);
+      this.logError(ip, err);
       return null;
     }
   }
@@ -411,7 +413,7 @@ class VirusTotalHashIntegration extends Integration {
       return response.data;
     } catch (err) {
       if (Integration.debug <= 1 && err?.response?.status === 404) { return null; }
-      console.log(this.name, hash, err);
+      this.logError(hash, err);
       return null;
     }
   }

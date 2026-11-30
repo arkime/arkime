@@ -155,7 +155,7 @@ class RDAPIPIntegration extends Integration {
       }
     } catch (err) {
       if (Integration.debug <= 1 && err?.response?.status === 404) { return null; }
-      console.log(this.name, ip, err);
+      this.logError(ip, err);
       return undefined;
     }
   }
@@ -312,7 +312,7 @@ class RDAPDomainIntegration extends Integration {
       }
     } catch (err) {
       if (Integration.debug <= 1 && err?.response?.status === 404) { return null; }
-      console.log(this.name, domain, err);
+      this.logError(domain, err);
       return undefined;
     }
   }

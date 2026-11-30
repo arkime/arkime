@@ -42,7 +42,8 @@ const template = (value, { param: templateStr }, { data }) => {
 };
 
 const wildcardRegex = (value) => {
-  return new RegExp(`^${value?.replaceAll('*', '[\\s\\S]*?')}$`);
+  // only * is special, so stored overviews can't build a slow regex
+  return new RegExp(`^${value?.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '[\\s\\S]*?')}$`);
 };
 
 const map = (value, { param: postProcess }, shared) => {
