@@ -58,7 +58,7 @@ const {
   graphFromSpigraphQuery, spigraphQueryFromGraph, graphOnSpigraph, graphDrawnAsWidget, graphIsHierarchyFed, sameSpigraphGraph,
   migrateDashboard, DASHBOARD_VERSION
 } = await import('../viewer/vueapp/src/components/summary/dashboardConfig.js');
-const { viewModeLabelKey, fieldCountLimits, MAX_FIELDS, metricAggsFor, allowsCompare, isMoversMode, hasLevels, boxMetric, boxRank, isFieldPair, isFlowMapMode, fieldUsableBy } = await import('../viewer/vueapp/src/components/summary/widgets/viewModes.js');
+const { viewModeLabelKey, fieldCountLimits, MAX_FIELDS, metricAggsFor, allowsCompare, isMoversMode, COMPARE_BASELINE_HOURS, hasLevels, boxMetric, boxRank, isFieldPair, isFlowMapMode, fieldUsableBy } = await import('../viewer/vueapp/src/components/summary/widgets/viewModes.js');
 const { widgetFullPageLink, widgetFields, hierarchyFields, defaultWidgetTitle, pageExpression, combinedExpression, metricHistoKey, compareOffset, widgetThresholds, thresholdColor, summaryRequestWidget, circleColorFieldUsable, circleColorDbField, moversRows } = await import('../viewer/vueapp/src/components/summary/widgets/widgetData.js');
 const { seriesMath, bucketSeconds, widgetSeriesMath, MOVING_AVG_BUCKETS } = await import('../viewer/vueapp/src/components/summary/widgets/seriesMath.js');
 const { findTreeRoot, buildConnectionTree, MAX_TREE_CHILDREN, MAX_TREE_NODES } = await import('../viewer/vueapp/src/components/summary/widgets/connectionTree.js');
@@ -1185,5 +1185,40 @@ describe('movers table', () => {
     assert.ok(isMoversMode('movers'));
     assert.ok(allowsCompare({ viewMode: 'movers', field: 'ip.src' }));
     assert.equal(normalizeWidget({ viewMode: 'movers', field: 'ip.src', compare: 'fourWeeks' }).compare, 'fourWeeks');
+  });
+});
+
+const { sparkPath, onGrid } = await import('../viewer/vueapp/src/components/summary/widgets/sparkline.js');
+
+describe('trend lines', () => {
+  test('a path across the box, the largest value near the top', () => {
+    assert.equal(sparkPath([[0, 0], [10, 10]]), 'M0.00,24.00 L100.00,2.00');
+    assert.equal(sparkPath([[0, 5]]), '', 'one point draws nothing');
+    assert.equal(sparkPath(null), '');
+  });
+
+  test('a series on its graph\'s grid, a missing bucket as 0', () => {
+    assert.deepEqual(onGrid([[0, 1], [120000, 3]], { xmin: 0, xmax: 180000, interval: 60 }), [[0, 1], [60000, 0], [120000, 3], [180000, 0]]);
+    assert.deepEqual(onGrid([[0, 1]], {}), [[0, 1]], 'no grid leaves it as it is');
+  });
+});
+
+describe('connection graph baseline and conversations', () => {
+  test('a connection graph can compare, its compare is the baseline in hours', () => {
+    assert.ok(allowsCompare({ viewMode: 'connections', fields: ['ip.src', 'ip.dst'] }));
+    assert.deepEqual(COMPARE_BASELINE_HOURS, { hour: 1, day: 24, week: 168, fourWeeks: 672 });
+    const g = graph({ viewMode: 'connections', fields: ['ip.src', 'ip.dst'], compare: 'week' });
+    const q = spigraphQueryFromGraph(g);
+    assert.equal(q.baselineDate, '168');
+    assert.equal(spigraphQueryFromGraph(graph({ viewMode: 'connections', fields: ['ip.src', 'ip.dst'] })).baselineDate, undefined);
+    assert.equal(spigraphQueryFromGraph(graph({ viewMode: 'tree', fields: ['ip.src', 'ip.dst'], compare: 'week' })).baselineDate, undefined, 'only the graph has one');
+  });
+
+  test('a conversation table takes a pair of fields the summary aggregates on their own', () => {
+    assert.ok(isFieldPair('conversations'));
+    assert.deepEqual(fieldCountLimits('conversations'), [2, 2]);
+    assert.ok(fieldUsableBy('conversations', { exp: 'ip.src', dbField: 'source.ip' }, 'src'));
+    assert.ok(!fieldUsableBy('conversations', { exp: 'ip.dst:port' }, 'dst'));
+    assert.ok(!fieldUsableBy('conversations', { exp: 'ip', noFacet: true }, 'src'));
   });
 });

@@ -4,8 +4,10 @@ SPDX-License-Identifier: Apache-2.0
 
 Connections widget: a display-only force-directed graph of a src → dst field
 pair, self-fetched from /api/connections. Unlike the SPI Graph connections view
-this is just the picture + hover popover — no dragging, zooming, node locking,
-popup action menus or baseline. The layout is settled synchronously (static
+this is just the picture + hover popover — no dragging, zooming, node locking
+or popup action menus. Compared to an earlier time (the connections baseline,
+the hours before the search) its new hosts get a ring and its gone ones fade,
+as SPI Graph marks them (✨ new, 🚫 gone). The layout is settled synchronously (static
 ticks) and fit to the widget box, so nothing jiggles. Node colors mirror the
 SPI Graph page: src = primary, dst = quaternary, both = tertiary theme colors.
 -->
@@ -28,12 +30,20 @@ SPI Graph page: src = primary, dst = quaternary, both = tertiary theme colors.
       <svg
         v-show="hasData"
         ref="svgEl" />
+      <!-- compared to an earlier time: how many hosts are new and gone -->
+      <div
+        v-if="baseline && hasData"
+        class="conn-legend">
+        <span class="conn-legend__new">✨ {{ $t('sessions.summary.widget.connectionsNew', { count: baselineCounts.new }) }}</span>
+        <span class="conn-legend__gone">🚫 {{ $t('sessions.summary.widget.connectionsGone', { count: baselineCounts.gone }) }}</span>
+      </div>
     </div>
   </WidgetCard>
 </template>
 
 <script setup>
 import { ref, computed, onBeforeUnmount, nextTick } from 'vue';
+import { useStore } from 'vuex';
 import WidgetCard from './WidgetCard.vue';
 import FieldService from '../../search/FieldService';
 import { useSpigraphWidget } from './useSpigraphWidget';
@@ -49,6 +59,7 @@ const props = defineProps({
 
 const emit = defineEmits(['edit', 'remove', 'show-tooltip']);
 
+const store = useStore();
 const container = ref(null);
 const svgEl = ref(null);
 const graph = ref(null); // { nodes, links } from /api/connections
@@ -69,6 +80,16 @@ const fieldObjs = computed(() => fieldExps.value.map(exp => FieldService.getFiel
 const title = computed(() => props.widget.title ||
   fieldObjs.value.map((f, i) => f?.friendlyName || fieldExps.value[i]).join(' → '));
 const hasData = computed(() => !!graph.value?.nodes?.length);
+// compared to an earlier time: each node's inresult says where it was seen,
+// 1 only now (new), 2 only in the earlier time (gone), 3 both (not for an
+// all time search, which has no earlier time)
+const baseline = computed(() => !!props.widget.compare && parseInt(store.state.timeRange, 10) !== -1);
+const baselineState = (n) => (!baseline.value ? '' : n.inresult === 1 ? 'new' : (n.inresult === 2 ? 'gone' : ''));
+const baselineCounts = computed(() => {
+  const nodes = graph.value?.nodes || [];
+  return { new: nodes.filter(n => baselineState(n) === 'new').length, gone: nodes.filter(n => baselineState(n) === 'gone').length };
+});
+const BASELINE_MARK = { new: ' ✨', gone: ' 🚫' };
 
 // hover → shared popover; src nodes resolve to the first field, dst to the
 // second (a "both" node's value exists in either — use the src field)
@@ -120,8 +141,10 @@ const buildLayout = (d3, aspect) => {
     minY: Math.min(...nodes.map(n => n.by)),
     maxY: Math.max(...nodes.map(n => n.by))
   };
-  // label the biggest talkers (keeps dense graphs legible)
-  const labeled = [...nodes].sort((a, b) => (b.sessions || 0) - (a.sessions || 0)).slice(0, 30);
+  // label the biggest talkers (keeps dense graphs legible), and the new and
+  // gone hosts of a comparison, the point of it
+  const byTalk = [...nodes].sort((a, b) => (b.sessions || 0) - (a.sessions || 0));
+  const labeled = [...new Set([...byTalk.slice(0, 30), ...byTalk.filter(n => baselineState(n)).slice(0, 30)])];
   return { nodes, links, radius, linkWidth, extent, labeled };
 };
 
@@ -185,7 +208,7 @@ const render = async () => {
     .attr('cx', d => d.x)
     .attr('cy', d => d.y)
     .attr('r', d => radius(d))
-    .attr('class', d => `conn-node conn-node--${d.type === 1 ? 'src' : (d.type === 2 ? 'dst' : 'both')}`)
+    .attr('class', d => `conn-node conn-node--${d.type === 1 ? 'src' : (d.type === 2 ? 'dst' : 'both')}${baselineState(d) ? ` conn-node--${baselineState(d)}` : ''}`)
     .style('cursor', 'pointer')
     .on('mouseover', onHover);
 
@@ -196,9 +219,9 @@ const render = async () => {
     .attr('x', d => d.x + radius(d) + 2)
     .attr('y', d => d.y)
     .attr('dy', '0.35em')
-    .attr('class', 'conn-label')
+    .attr('class', d => `conn-label${baselineState(d) ? ` conn-label--${baselineState(d)}` : ''}`)
     .style('font-size', '9px')
-    .text(d => d.id);
+    .text(d => d.id + (BASELINE_MARK[baselineState(d)] || ''));
 };
 
 // (re)attach the resize observer once the container is in the DOM, then render
@@ -239,6 +262,31 @@ onBeforeUnmount(() => { if (ro) { ro.disconnect(); } });
 }
 .connections-container :deep(.conn-label) {
   fill: rgb(var(--v-theme-foreground));
+  pointer-events: none;
+}
+/* compared to an earlier time: a new host is ringed and bold, a gone one
+   faded and dashed, its label italic (as SPI Graph's connections) */
+.connections-container :deep(.conn-node--new) {
+  stroke: rgb(var(--v-theme-success));
+  stroke-width: 2.5;
+}
+.connections-container :deep(.conn-node--gone) {
+  fill-opacity: 0.3;
+  stroke: rgb(var(--v-theme-foreground));
+  stroke-dasharray: 2 2;
+}
+.connections-container :deep(.conn-label--new) { font-weight: bold; }
+.connections-container :deep(.conn-label--gone) {
+  font-style: italic;
+  opacity: 0.6;
+}
+.conn-legend {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  display: flex;
+  gap: 0.75rem;
+  font-size: 0.72rem;
   pointer-events: none;
 }
 </style>

@@ -8,9 +8,10 @@ summary stream). Combines the global search expression with the widget's local
 filter and the global time window.
 */
 import { dashboardRequest } from './dashboardRequests';
+import { metricSeries } from '../../visualizations/metrics.js';
 import { commaString, humanReadableBytes, buildListExpression } from '@common/vueFilters.js';
 import FieldService from '../../search/FieldService';
-import { defaultLength, fieldCountLimits, slotMetrics, isPercentileAgg, PERCENTILE_VIEW_MODES, allowsSplit, allowsOther, allowsBucketInterval, boxMetric, boxRank } from './viewModes';
+import { defaultLength, fieldCountLimits, slotMetrics, isPercentileAgg, PERCENTILE_VIEW_MODES, allowsSplit, allowsOther, allowsBucketInterval, boxMetric, boxRank, COMPARE_BASELINE_HOURS } from './viewModes';
 import { spigraphQueryFromGraph } from '../dashboardConfig';
 import { DEFAULT_CIRCLE_COLOR_FIELD } from './connectionCircle';
 import { controlFilters, substituteExpression, withoutPicks } from './dashboardVariables';
@@ -503,9 +504,14 @@ export async function fetchConnections (route, store, widget, { signal } = {}) {
       i18nParams: { field: FieldService.getField(bad, true)?.friendlyName || bad }
     };
   }
+  // a connection graph compared to the hours before the search marks its
+  // hosts new, gone or seen in both (not for an all time search)
+  const baseline = widget.viewMode === 'connections' && Object.hasOwn(COMPARE_BASELINE_HOURS, widget.compare || '') &&
+    parseInt(store.state.timeRange, 10) !== -1 ? String(COMPARE_BASELINE_HOURS[widget.compare]) : undefined;
   const data = buildWidgetParams(route, store, widget, {
     srcField,
     dstField,
+    ...(baseline ? { baselineDate: baseline } : {}),
     length: widget.length || defaultLength(widget.viewMode),
     // the field the circle colors its arcs by comes with the sample
     ...(widget.viewMode === 'circle' ? { fields: circleColorDbField(widget.colorField) } : {})
@@ -823,4 +829,60 @@ export async function fetchMovers (route, store, widget, { signal } = {}) {
   for (const [key, v] of fillNow) { now.set(key, v); }
   for (const [key, v] of fillBefore) { before.set(key, v); }
   return moversRows(now, before, shown, widget.moversShow);
+}
+
+/**
+ * A table's trend lines: each of its rows' values' metric over the time range,
+ * from one SPI Graph search of just those values (their own timelines, the
+ * graph endpoint's per value graphs). The metric is the table's sort metric
+ * when it adds up (sessions, or a summed field), else sessions.
+ * Returns { graph (the time grid: xmin, xmax, interval), series: Map(String(value) -> [[time, value], ...]) }.
+ */
+export async function fetchRowTrends (route, store, widget, values, { signal } = {}) {
+  const field = widgetFields(widget)[0];
+  if (!field || !values.length) { return { graph: null, series: new Map() }; }
+  const sort = widget.sortMetric || widget.metricType || 'sessions';
+  const metricType = sort === 'sessions' || (widget.metricAgg || 'sum') === 'sum' ? sort : 'sessions';
+  const list = buildListExpression(field, values, '==');
+  const expression = widget.expression ? `(${widget.expression}) && ${list}` : list;
+  const trendWidget = { ...widget, field, fields: [field], viewMode: 'bar', length: values.length, metricType, metricAgg: 'sum', expression };
+  const res = await fetchSpigraph(route, store, trendWidget, { signal });
+  const key = metricHistoKey(trendWidget);
+  const series = new Map();
+  for (const item of res?.items || []) {
+    series.set(String(item.name), metricSeries(item.graph, key));
+  }
+  return { graph: res?.graph || null, series };
+}
+
+/**
+ * Fetch a conversation table: the top pairs of its two fields (a source and a
+ * destination, say), ranked by sessions or its summed metric, each with its
+ * bytes and packets each way and its first and last session in the time
+ * range (the summary endpoint's pair). Returns the widget chunk's data[]
+ * ({ item, pair, sessions, value, metricValues, conversation }).
+ */
+export async function fetchConversations (route, store, widget, { signal } = {}) {
+  const [field, pair] = widgetFields(widget);
+  if (!field || !pair) { throw { i18n: 'sessions.summary.widget.exactFieldsRequired', i18nParams: { count: 2 } }; }
+  const localExp = widgetLocalExpression(widget, store.state.views, store.state.dashboardVariables);
+  const metricType = widget.metricType || 'sessions';
+  const body = {
+    facets: 1,
+    noStats: true,
+    widgets: [{
+      id: 'c',
+      field,
+      pair,
+      length: widget.length || defaultLength(widget.viewMode),
+      metricType,
+      metricAgg: 'sum',
+      ...(metricType !== 'sessions' ? { metrics: [metricType], sortMetric: metricType } : {}),
+      ...(localExp ? { expression: localExp } : {})
+    }]
+  };
+  const res = await postSummary(route, store, body, signal, undefined, undefined, widget);
+  const chunk = (Array.isArray(res) ? res : []).find(c => c && c.id === 'c');
+  if (chunk?.error) { throw new Error(chunk.error); }
+  return chunk?.data || [];
 }

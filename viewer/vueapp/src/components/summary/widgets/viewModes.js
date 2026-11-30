@@ -29,6 +29,7 @@ export const VIEW_MODE_LABEL_KEYS = {
   pie: 'sessions.summary.pieChart',
   table: 'sessions.summary.tableView',
   movers: 'sessions.summary.moversView',
+  conversations: 'sessions.summary.conversationsView',
   intersection: 'sessions.summary.intersectionView',
   heatmap: 'sessions.summary.heatmapView',
   treemap: 'sessions.summary.treemapView',
@@ -62,7 +63,7 @@ export const VIEW_MODE_LABEL_KEYS = {
 export const viewModeLabelKey = (viewMode) => (Object.hasOwn(VIEW_MODE_LABEL_KEYS, viewMode) ? VIEW_MODE_LABEL_KEYS[viewMode] : undefined);
 
 // Field-bound types: aggregate one field's top-N values (require a field).
-export const FIELD_VIEW_MODES = ['bar', 'pie', 'table', 'movers', 'heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'tagcloud', 'waffle', 'combo', 'scatter', 'boxplot', 'control', 'flowmap'];
+export const FIELD_VIEW_MODES = ['bar', 'pie', 'table', 'movers', 'conversations', 'heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'tagcloud', 'waffle', 'combo', 'scatter', 'boxplot', 'control', 'flowmap'];
 
 // Session-wide types: describe the whole result set (no field, fed by the host's
 // global stats chunk). (map is field-bound — it plots a chosen geo field.)
@@ -112,7 +113,7 @@ export const LIST_VIEW_MODES = ['sessions'];
 // Types that visualize a single selectable metric (Sessions or a numeric field).
 // timeline plots the metric's <dbField>Histo series over time; map shades each
 // country by it.
-export const METRIC_VIEW_MODES = ['bar', 'pie', 'table', 'movers', 'heatmap', 'treemap', 'timeline', 'area', 'timeofday', 'metric', 'gauge', 'tagcloud', 'waffle', 'map', 'boxplot'];
+export const METRIC_VIEW_MODES = ['bar', 'pie', 'table', 'movers', 'conversations', 'heatmap', 'treemap', 'timeline', 'area', 'timeofday', 'metric', 'gauge', 'tagcloud', 'waffle', 'map', 'boxplot'];
 
 // Types that chart several metrics of each top value, one per named slot
 // (metrics[i]): a combo's bars and line (on its own right axis), a scatter's
@@ -160,12 +161,17 @@ export const PERCENTILE_VIEW_MODES = ['timeline', 'heatmap'];
 
 // Types that can be drawn beside the same window an hour, a day, a week or
 // four weeks earlier: an unsplit timeline or area (a dashed line), a metric's
-// single number (its change), and a movers table, which is the values that
-// changed the most and always compares (a day, unless set). Not for an all
-// time search, which has no earlier window. Four weeks keeps the weekday, a
-// month wouldn't
-export const COMPARE_VIEW_MODES = ['timeline', 'area', 'metric', 'movers'];
+// single number (its change), a movers table, which is the values that
+// changed the most and always compares (a day, unless set), and a connection
+// graph, which marks the hosts new since that much time before the search
+// and the ones gone from it (the connections baseline). Not for an all time
+// search, which has no earlier window. Four weeks keeps the weekday, a month
+// wouldn't
+export const COMPARE_VIEW_MODES = ['timeline', 'area', 'metric', 'movers', 'connections'];
 export const COMPARES = ['hour', 'day', 'week', 'fourWeeks'];
+// a connection graph's compare as the connections baseline: the hours before
+// the search's start it is compared to (/api/connections baselineDate)
+export const COMPARE_BASELINE_HOURS = { hour: 1, day: 24, week: 168, fourWeeks: 672 };
 /** True when the widget (as configured) can compare to an earlier window. */
 export const allowsCompare = (w) => COMPARE_VIEW_MODES.includes(w?.viewMode) &&
   (w.viewMode === 'metric' ? !w.field : !w.splitField);
@@ -226,7 +232,7 @@ export const Y_SCALES = ['linear', 'log', 'percent'];
 // Types that honor a result limit. bar/pie/table/heatmap/treemap/sankey/
 // intersection cap their top-N values; connections uses it as a session sample
 // size (see SAMPLE_SIZE_VIEW_MODES).
-export const LENGTH_VIEW_MODES = ['bar', 'pie', 'table', 'movers', 'heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'metric', 'sessions', 'tagcloud', 'waffle', 'combo', 'scatter', 'boxplot', 'control', 'flowmap'];
+export const LENGTH_VIEW_MODES = ['bar', 'pie', 'table', 'movers', 'conversations', 'heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'metric', 'sessions', 'tagcloud', 'waffle', 'combo', 'scatter', 'boxplot', 'control', 'flowmap'];
 
 // Types that also honor an order (direction). Only the /api/sessions/summary
 // paths pass one through; /api/spigraph, /api/spigraphhierarchy and
@@ -254,7 +260,7 @@ export const DB_FIELD_VIEW_MODES = ['connections', 'tree', 'circle'];
 // unordered set, so the editor gives each end its own picker over its own list.
 // This is a different axis from FIELD_COUNT_LIMITS: that says how many fields a
 // mode takes, this says the positions mean different things.
-export const FIELD_PAIR_VIEW_MODES = ['connections', 'tree', 'circle', 'flowmap'];
+export const FIELD_PAIR_VIEW_MODES = ['connections', 'tree', 'circle', 'flowmap', 'conversations'];
 
 // A rooted tree of the src -> dst pairs: one host's connections fanned out
 // hop by hop (prototype), fed by the same /api/connections sample.
@@ -273,7 +279,7 @@ export const BUCKET_INTERVAL_VIEW_MODES = ['bar', 'pie', 'table', 'metric', 'tag
 // Types that fetch their own endpoint (spigraph / spigraphhierarchy / summary).
 // table self-fetches (one summary sub-widget per field) so it can carry multiple
 // fields and multiple metric columns.
-export const SELF_FETCH_VIEW_MODES = ['heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'map', 'flowmap', 'table', 'movers', 'metric', 'combo', 'scatter', 'boxplot', 'control'];
+export const SELF_FETCH_VIEW_MODES = ['heatmap', 'treemap', 'icicle', 'sankey', 'connections', 'tree', 'circle', 'intersection', 'matrix', 'mosaic', 'map', 'flowmap', 'table', 'movers', 'conversations', 'metric', 'combo', 'scatter', 'boxplot', 'control'];
 
 // [min, max] fields each view mode accepts — nested combinations (pie/treemap/
 // icicle/sankey/intersection via spigraphhierarchy), side-by-side columns (table via
@@ -296,6 +302,8 @@ export const FIELD_COUNT_LIMITS = {
   mosaic: [2, 2],
   // a flow map's source and destination geo fields
   flowmap: [2, 2],
+  // a conversation table's two sides (a source and a destination field)
+  conversations: [2, 2],
   connections: [2, 2],
   tree: [2, 2],
   circle: [2, 2],
@@ -417,6 +425,11 @@ export const fieldUsableBy = (viewMode, field, position) => {
   }
   // a flow map's ends are countries
   if (isFlowMapMode(viewMode)) { return isGeoField(field); }
+  // a conversation's two sides are each a field the summary can aggregate
+  // on its own (not one of the combined ones like ip.dst:port or all IPs)
+  if (viewMode === 'conversations') {
+    return !!field && !field.noFacet && !field.regex && !['ip.dst:port', 'destination.ip:port', 'ip.srcdst', 'ip'].includes(field.exp);
+  }
   if (!DB_FIELD_VIEW_MODES.includes(viewMode)) { return true; }
   if (field?.exp === 'ip.dst:port' || field?.exp === 'destination.ip:port') {
     return position === 'dst';

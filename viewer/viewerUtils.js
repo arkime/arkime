@@ -227,7 +227,8 @@ class ViewerUtils {
   // are ranked by, most first; it must be one a pair can't have more of than
   // its address does (sessions, or a sum of a field that is never negative).
   // more says the database has addresses it didn't answer.
-  // Returns the top count pairs as buckets keyed ip_port, ties by key as a
+  // Returns the top count pairs as buckets keyed ip_port (pair: [ip, port],
+  // the two values apart), ties by key as a
   // terms aggregation breaks them, and complete: true when no pair of an
   // address that wasn't looked at can belong among them, because every
   // address was looked at or the last one has less than the last pair kept.
@@ -236,7 +237,7 @@ class ViewerUtils {
     const pairs = [];
     for (const ip of ips) {
       for (const port of (ip.port?.buckets ?? []).slice(0, count)) {
-        pairs.push({ ...port, key: `${ip.key}_${port.key}` });
+        pairs.push({ ...port, key: `${ip.key}_${port.key}`, pair: [ip.key, port.key] });
       }
     }
     pairs.sort((a, b) => (value(b) - value(a)) || (a.key < b.key ? -1 : (a.key > b.key ? 1 : 0)));

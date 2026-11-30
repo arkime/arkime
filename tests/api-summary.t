@@ -1,4 +1,4 @@
-use Test::More tests => 264;
+use Test::More tests => 270;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -334,6 +334,28 @@ eq_or_diff([map { [$_->{item}, $_->{sessions}, $_->{value}, $_->{metricValues}->
     "noValueTotals keeps the values, counts and metrics");
 ok(!grep({ exists $_->{bytes} || exists $_->{packets} } (@{$ntChunk->{data}}, @{getChunk($chunks, 'wNoTotalsCount')->{data}})),
     "noValueTotals leaves out each value's bytes and packets");
+
+# pair - the top source and destination pairs, each with its traffic each way and its first and last session
+$chunks = postSummary("/api/sessions/summary?date=-1", {
+    widgets => [ { id => 'wPair', field => 'ip.src', pair => 'ip.dst', length => 5 },
+                 { id => 'wPairBad', field => 'ip.src', pair => 'ip.dst', length => 5, order => 'asc' } ]
+});
+my $pChunk = getChunk($chunks, 'wPair');
+ok(defined $pChunk && @{$pChunk->{data}} == 5, "pair widget has 5 pairs");
+my ($pairOk, $pairSorted, $pPrev) = (1, 1, undef);
+foreach my $item (@{$pChunk->{data}}) {
+    my $c = $item->{conversation};
+    $pairOk = 0 if !defined $item->{pair} || !defined $c || $c->{firstSeen} > $c->{lastSeen} || $c->{packetsSrc} + $c->{packetsDst} < $item->{sessions};
+    $pairSorted = 0 if defined $pPrev && $item->{sessions} > $pPrev;
+    $pPrev = $item->{sessions};
+}
+ok($pairOk, "each pair has its second value, traffic each way and first and last seen in order");
+ok($pairSorted, "pairs are ranked by sessions");
+my $top = $pChunk->{data}->[0];
+# only the total: a pair can have more sessions than one page of them
+my $pairSessions = viewerGet("/sessions.json?date=-1&length=1&expression=" . uri_escape("ip.src == $top->{item} && ip.dst == $top->{pair}"));
+is($pairSessions->{recordsFiltered}, $top->{sessions}, "the top pair's session count matches a search for it");
+like(getChunk($chunks, 'wPairBad')->{error}, qr/ranks its pairs/, "a pair widget can't rank bottom first");
 
 # Bottom-N by metric - order=asc ranks ascending by the sort metric
 $chunks = postSummary("/api/sessions/summary?date=-1", {

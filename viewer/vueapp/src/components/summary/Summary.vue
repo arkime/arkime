@@ -124,6 +124,15 @@ SPDX-License-Identifier: Apache-2.0
             :graph-def="widgetGraphs[w.id]"
             @edit="openEdit(w.id)"
             @remove="removeWidgetLocal(w)" />
+          <!-- the top pairs of two fields, with their traffic each way -->
+          <ConversationsWidget
+            v-else-if="w.viewMode === 'conversations'"
+            :widget="w"
+            :reload-nonce="reloadNonce"
+            :info-items="widgetInfo(w)"
+            :link="widgetLinks[w.id]"
+            @edit="openEdit(w.id)"
+            @remove="removeWidgetLocal(w)" />
           <!-- a field's values that changed the most against an earlier window -->
           <MoversWidget
             v-else-if="w.viewMode === 'movers'"
@@ -405,6 +414,7 @@ import CircleWidget from './widgets/CircleWidget.vue';
 import HierarchyWidget from './widgets/HierarchyWidget.vue';
 import MultiFieldTableWidget from './widgets/MultiFieldTableWidget.vue';
 import MoversWidget from './widgets/MoversWidget.vue';
+import ConversationsWidget from './widgets/ConversationsWidget.vue';
 import TimelineWidget from './widgets/TimelineWidget.vue';
 import MapWidget from './widgets/MapWidget.vue';
 import FlowMapWidget from './widgets/FlowMapWidget.vue';
@@ -420,7 +430,7 @@ import ControlWidget from './widgets/ControlWidget.vue';
 import { controlVariable, substituteExpression, withoutVariableParams } from './widgets/dashboardVariables';
 import SummaryChartTooltip from './SummaryChartTooltip.vue';
 import { isStreamMode, isFieldMode, isGeoFieldMode, isListMode, hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, defaultLength, allowsMultiField, allowsSplit, allowsBucketInterval, isGaugeMode, isTreeMode, isNavMode, isStaticMode, isTimelineMode, metricSlots, slotMetrics, hasLevels, allowsCompare, isMoversMode, isBoxMode, boxMetric, boxRank } from './widgets/viewModes';
-import { summaryRequestWidget, pageExpression, widgetFields, metricLabel, widgetFullPageLink, widgetThresholds, defaultWidgetTitle, dashboardPageQuery, circleColorDbField } from './widgets/widgetData';
+import { summaryRequestWidget, pageExpression, combinedExpression, widgetFields, metricLabel, widgetFullPageLink, widgetThresholds, defaultWidgetTitle, dashboardPageQuery, circleColorDbField } from './widgets/widgetData';
 import { DEFAULT_CIRCLE_MAX_NODES } from './widgets/connectionCircle';
 import { setVisibilityProbe } from './widgets/dashboardRequests';
 import FieldService from '../search/FieldService';
@@ -710,7 +720,7 @@ const widgetInfo = (w) => {
   if ((isTimelineMode(w.viewMode) || w.viewMode === 'scatter' || isBoxMode(w.viewMode)) && w.yScale && w.yScale !== 'linear') {
     rows.push({ label: t('sessions.summary.widget.yScale'), value: t(`sessions.summary.widget.yScale-${w.yScale}`) });
   }
-  if (w.viewMode === 'metric' && w.sparkline && !w.field) {
+  if (w.sparkline && ((w.viewMode === 'metric' && !w.field) || (w.viewMode === 'table' && widgetFields(w).length === 1))) {
     rows.push({ label: t('sessions.summary.widget.sparkline'), value: t('common.yes') });
   }
 
@@ -795,6 +805,11 @@ const widgetInfo = (w) => {
   }
   if (store.state.dashboardExpression && !isNavMode(w.viewMode) && !isStaticMode(w.viewMode)) {
     rows.push({ label: t('sessions.summary.widget.dashboardFilter'), value: store.state.dashboardExpression });
+  }
+  // the search the widget actually sends: the search bar, the dashboard
+  // filter, the controls' picks and its own filter and view, ANDed
+  if (!isNavMode(w.viewMode) && !isStaticMode(w.viewMode)) {
+    rows.push({ label: t('sessions.summary.widget.fullSearch'), value: combinedExpression(route, store, w) || t('sessions.summary.widget.fullSearchNone') });
   }
 
   return rows;

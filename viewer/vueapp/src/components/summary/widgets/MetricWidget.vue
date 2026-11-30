@@ -105,6 +105,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useStore } from 'vuex';
 import WidgetCard from './WidgetCard.vue';
+import { sparkPath as sparkPathFor } from './sparkline';
 import ArkimeSessionField from '../../sessions/SessionField.vue';
 import FieldService from '../../search/FieldService';
 import { useSpigraphWidget } from './useSpigraphWidget';
@@ -225,14 +226,7 @@ watch(wantsSpark, loadSpark);
 onBeforeUnmount(() => { if (sparkController) { sparkController.abort(); } });
 
 // the line in a 100 x 24 box: x by time, y by value, so it scales with the card
-const sparkPath = computed(() => {
-  const pts = spark.value;
-  if (!pts || pts.length < 2) { return ''; }
-  const max = Math.max(...pts.map(p => p[1]), 0) || 1;
-  const t0 = pts[0][0];
-  const span = (pts[pts.length - 1][0] - t0) || 1;
-  return pts.map(([ts, v], i) => `${i ? 'L' : 'M'}${((ts - t0) / span * 100).toFixed(2)},${(24 - (v / max) * 22).toFixed(2)}`).join(' ');
-});
+const sparkPath = computed(() => sparkPathFor(spark.value));
 
 const fieldObj = computed(() => (props.widget.field ? FieldService.getField(props.widget.field, true) : null));
 const hasData = computed(() => rows.value.length > 0);

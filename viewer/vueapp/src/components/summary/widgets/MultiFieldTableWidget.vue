@@ -6,6 +6,8 @@ Table widget with 1-7 fields shown side by side: each selected field's independe
 top-N values (NOT combinations). Self-fetches one /api/sessions/summary batch (a
 sub-widget per field) and renders [Value | metric columns] per field, rows aligned
 by rank. Metric columns are the widget's metrics[] (falls back to metricType).
+A one field table with its trend line on draws each value's metric over the
+time range beside it, from one more search of just its values.
 -->
 <template>
   <WidgetCard
@@ -43,6 +45,11 @@ by rank. Metric columns are the widget's metrics[] (falls back to metricType).
                 :title="fd.error" />
             </th>
             <th
+              v-if="trendsOn && i === 0"
+              class="mf-trend-col">
+              {{ $t('sessions.summary.widget.sparkline') }}
+            </th>
+            <th
               v-for="m in metricCols"
               :key="m"
               class="num">
@@ -69,6 +76,22 @@ by rank. Metric columns are the widget's metrics[] (falls back to metricType).
                 :pull-left="true" />
             </td>
             <td
+              v-if="trendsOn && i === 0"
+              class="mf-trend-col">
+              <svg
+                v-if="fd.data[r - 1] && trendPath(fd.data[r - 1].item)"
+                class="mf-trend"
+                viewBox="0 0 100 24"
+                preserveAspectRatio="none">
+                <path
+                  :d="trendPath(fd.data[r - 1].item) + ' L100,24 L0,24 Z'"
+                  class="mf-trend__fill" />
+                <path
+                  :d="trendPath(fd.data[r - 1].item)"
+                  class="mf-trend__line" />
+              </svg>
+            </td>
+            <td
               v-for="m in metricCols"
               :key="m"
               class="num"
@@ -83,15 +106,20 @@ by rank. Metric columns are the widget's metrics[] (falls back to metricType).
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
+import { useStore } from 'vuex';
 import WidgetCard from './WidgetCard.vue';
 import ArkimeSessionField from '../../sessions/SessionField.vue';
 import FieldService from '../../search/FieldService';
 import { useSpigraphWidget } from './useSpigraphWidget';
-import { fetchSummaryFields, formatMetricValue, downloadCSV, metricLabel as metricLabelFor, thresholdColor } from './widgetData';
+import { fetchSummaryFields, fetchRowTrends, formatMetricValue, downloadCSV, metricLabel as metricLabelFor, thresholdColor } from './widgetData';
+import { sparkPath, onGrid } from './sparkline';
 
 const { t } = useI18n();
+const route = useRoute();
+const store = useStore();
 
 const props = defineProps({
   widget: { type: Object, required: true },
@@ -108,9 +136,36 @@ const fieldsData = ref([]); // [{ exp, friendlyName, data: [{item, value, ...}] 
 const { loading, error, fetchData } = useSpigraphWidget(
   () => props.widget,
   () => props.reloadNonce,
-  (res) => { fieldsData.value = Array.isArray(res) ? res : []; },
+  (res) => { fieldsData.value = Array.isArray(res) ? res : []; fetchTrends(); },
   fetchSummaryFields
 );
+
+// a one field table's trend lines: each row's value over the time range
+const trendsOn = computed(() => !!props.widget.sparkline && fieldsData.value.length === 1);
+const trends = ref(null); // { graph, series: Map(value -> points) }
+let trendController;
+let trendSeq = 0;
+const fetchTrends = async () => {
+  if (trendController) { trendController.abort(); }
+  trends.value = null;
+  const values = fieldsData.value[0]?.data?.map(row => row.item) ?? [];
+  if (!trendsOn.value || !values.length) { return; }
+  const seq = ++trendSeq;
+  trendController = new AbortController();
+  try {
+    const res = await fetchRowTrends(route, store, props.widget, values, { signal: trendController.signal });
+    if (seq === trendSeq) { trends.value = res; }
+  } catch (err) {
+    // the table stands without them
+    if (err?.name !== 'AbortError') { console.warn('Table trend lines failed', err); }
+  }
+};
+// the setting isn't one the table's own search depends on
+watch(trendsOn, fetchTrends);
+const trendPath = (value) => {
+  const pts = trends.value?.series.get(String(value));
+  return pts ? sparkPath(onGrid(pts, trends.value.graph || {})) : '';
+};
 
 const fieldObjs = computed(() => fieldsData.value.map(fd => FieldService.getField(fd.exp, true)));
 const maxRows = computed(() => fieldsData.value.reduce((m, fd) => Math.max(m, fd.data?.length || 0), 0));
@@ -193,6 +248,25 @@ const exportCSV = () => {
 }
 .mf-table .num {
   text-align: right;
+}
+.mf-table .mf-trend-col {
+  width: 90px;
+  min-width: 70px;
+}
+.mf-trend {
+  display: block;
+  width: 100%;
+  height: 16px;
+}
+.mf-trend__line {
+  fill: none;
+  stroke: rgb(var(--v-theme-foreground-accent));
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+.mf-trend__fill {
+  fill: rgb(var(--v-theme-foreground-accent));
+  opacity: 0.15;
 }
 .mf-table tbody tr:nth-of-type(odd) > td {
   background-color: rgb(var(--v-theme-neutral-lighter));
