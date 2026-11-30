@@ -1,11 +1,11 @@
 {
   "name": "TLS",
-  "description": "TLS sessions: protocols == tls",
+  "description": "TLS sessions: protocols == [tls, dtls]",
   "data": {
     "version": 1,
     "folder": "Protocols",
     "colorScheme": "rainbow",
-    "expression": "protocols == tls",
+    "expression": "protocols == [tls, dtls]",
     "widgets": [
       {
         "id": "w0",
@@ -228,7 +228,7 @@
   "i18n": {
     "de": {
       "TLS": "TLS",
-      "TLS sessions: protocols == tls": "TLS-Sitzungen: protocols == tls",
+      "TLS sessions: protocols == [tls, dtls]": "TLS-Sitzungen: protocols == [tls, dtls]",
       "Protocols": "Protokolle",
       "TLS sessions by tls.version": "TLS-Sitzungen nach tls.version",
       "TLS sessions": "TLS-Sitzungen",
@@ -248,7 +248,7 @@
     },
     "es": {
       "TLS": "TLS",
-      "TLS sessions: protocols == tls": "Sesiones TLS: protocols == tls",
+      "TLS sessions: protocols == [tls, dtls]": "Sesiones TLS: protocols == [tls, dtls]",
       "Protocols": "Protocolos",
       "TLS sessions by tls.version": "Sesiones TLS por tls.version",
       "TLS sessions": "Sesiones TLS",
@@ -268,7 +268,7 @@
     },
     "et": {
       "TLS": "TLS",
-      "TLS sessions: protocols == tls": "TLS-seansid: protocols == tls",
+      "TLS sessions: protocols == [tls, dtls]": "TLS-seansid: protocols == [tls, dtls]",
       "Protocols": "Protokollid",
       "TLS sessions by tls.version": "TLS-seansid tls.version järgi",
       "TLS sessions": "TLS-seansid",
@@ -288,7 +288,7 @@
     },
     "fr": {
       "TLS": "TLS",
-      "TLS sessions: protocols == tls": "Sessions TLS : protocols == tls",
+      "TLS sessions: protocols == [tls, dtls]": "Sessions TLS : protocols == [tls, dtls]",
       "Protocols": "Protocoles",
       "TLS sessions by tls.version": "Sessions TLS par tls.version",
       "TLS sessions": "Sessions TLS",
@@ -308,7 +308,7 @@
     },
     "ja": {
       "TLS": "TLS",
-      "TLS sessions: protocols == tls": "TLS セッション: protocols == tls",
+      "TLS sessions: protocols == [tls, dtls]": "TLS セッション: protocols == [tls, dtls]",
       "Protocols": "プロトコル",
       "TLS sessions by tls.version": "tls.version 別 TLS セッション",
       "TLS sessions": "TLS セッション",
@@ -328,7 +328,7 @@
     },
     "ko": {
       "TLS": "TLS",
-      "TLS sessions: protocols == tls": "TLS 세션: protocols == tls",
+      "TLS sessions: protocols == [tls, dtls]": "TLS 세션: protocols == [tls, dtls]",
       "Protocols": "프로토콜",
       "TLS sessions by tls.version": "tls.version별 TLS 세션",
       "TLS sessions": "TLS 세션",
@@ -348,7 +348,7 @@
     },
     "pt-BR": {
       "TLS": "TLS",
-      "TLS sessions: protocols == tls": "Sessões TLS: protocols == tls",
+      "TLS sessions: protocols == [tls, dtls]": "Sessões TLS: protocols == [tls, dtls]",
       "Protocols": "Protocolos",
       "TLS sessions by tls.version": "Sessões TLS por tls.version",
       "TLS sessions": "Sessões TLS",
@@ -368,7 +368,7 @@
     },
     "zh": {
       "TLS": "TLS",
-      "TLS sessions: protocols == tls": "TLS 会话：protocols == tls",
+      "TLS sessions: protocols == [tls, dtls]": "TLS 会话：protocols == [tls, dtls]",
       "Protocols": "协议",
       "TLS sessions by tls.version": "按 tls.version 的 TLS 会话",
       "TLS sessions": "TLS 会话",
@@ -388,7 +388,7 @@
     },
     "x-pl": {
       "TLS": "TLSay",
-      "TLS sessions: protocols == tls": "TLSay essionssay: otocolspray == tlsay",
+      "TLS sessions: protocols == [tls, dtls]": "TLSay essionssay: otocolspray == [tlsay, dtlsay]",
       "Protocols": "Otocolspray",
       "TLS sessions by tls.version": "TLSay essionssay byay tlsay.ersionvay",
       "TLS sessions": "TLSay essionssay",

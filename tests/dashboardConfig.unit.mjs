@@ -58,8 +58,9 @@ const {
   graphFromSpigraphQuery, spigraphQueryFromGraph, graphOnSpigraph, graphDrawnAsWidget, graphIsHierarchyFed, sameSpigraphGraph,
   migrateDashboard, DASHBOARD_VERSION
 } = await import('../viewer/vueapp/src/components/summary/dashboardConfig.js');
-const { viewModeLabelKey, fieldCountLimits, MAX_FIELDS, metricAggsFor, allowsCompare, hasLevels, boxMetric, boxRank, isFieldPair, isFlowMapMode, fieldUsableBy } = await import('../viewer/vueapp/src/components/summary/widgets/viewModes.js');
-const { widgetFullPageLink, widgetFields, hierarchyFields, defaultWidgetTitle, pageExpression, combinedExpression, metricHistoKey, compareOffset, widgetThresholds, thresholdColor, summaryRequestWidget, circleColorFieldUsable, circleColorDbField } = await import('../viewer/vueapp/src/components/summary/widgets/widgetData.js');
+const { viewModeLabelKey, fieldCountLimits, MAX_FIELDS, metricAggsFor, allowsCompare, isMoversMode, hasLevels, boxMetric, boxRank, isFieldPair, isFlowMapMode, fieldUsableBy } = await import('../viewer/vueapp/src/components/summary/widgets/viewModes.js');
+const { widgetFullPageLink, widgetFields, hierarchyFields, defaultWidgetTitle, pageExpression, combinedExpression, metricHistoKey, compareOffset, widgetThresholds, thresholdColor, summaryRequestWidget, circleColorFieldUsable, circleColorDbField, moversRows } = await import('../viewer/vueapp/src/components/summary/widgets/widgetData.js');
+const { seriesMath, bucketSeconds, widgetSeriesMath, MOVING_AVG_BUCKETS } = await import('../viewer/vueapp/src/components/summary/widgets/seriesMath.js');
 const { findTreeRoot, buildConnectionTree, MAX_TREE_CHILDREN, MAX_TREE_NODES } = await import('../viewer/vueapp/src/components/summary/widgets/connectionTree.js');
 const { showsOwnLayout, defaultDashboardId, FALLBACK_DEFAULT_ID } = await import('../viewer/vueapp/src/components/summary/systemDashboards.js');
 
@@ -1050,8 +1051,10 @@ describe('compare and levels', () => {
     assert.ok(!allowsCompare({ viewMode: 'bar' }));
   });
 
-  test('a compare reaches back a day or a week, not from an all time search', () => {
+  test('a compare reaches back an hour, a day, a week or four weeks, not from an all time search', () => {
     const store = (timeRange) => ({ state: { timeRange, time: { startTime: 1000000, stopTime: 1003600 } } });
+    assert.equal(compareOffset({ compare: 'hour' }, store(1)), 3600);
+    assert.equal(compareOffset({ compare: 'fourWeeks' }, store(1)), 2419200);
     assert.equal(compareOffset({ compare: 'day' }, store(1)), 86400);
     assert.equal(compareOffset({ compare: 'week' }, store(0)), 604800);
     assert.equal(compareOffset({ compare: 'week' }, store(-1)), 0);
@@ -1076,5 +1079,97 @@ describe('compare and levels', () => {
     assert.equal(normalizeWidget({ viewMode: 'control', field: 'port.dst', controlType: 'slider' }).controlType, 'list');
     // a saved graph carries both
     assert.equal(graphFromWidget({ viewMode: 'timeline', splitField: 'ip.src', compare: 'day', gaugeWarn: 3 }).gaugeWarn, 3);
+  });
+});
+
+describe('timeline series math', () => {
+  const values = [60, 120, 0, 240, null];
+
+  test('a drawn bucket lasts until the next, the last until the end', () => {
+    assert.deepEqual(bucketSeconds([0, 60, 120], 300), [60, 60, 180]);
+  });
+
+  test('per second divides each bucket by its own seconds', () => {
+    assert.deepEqual(seriesMath(values, 'rate', [60, 60, 60, 120, 60]), [1, 2, 0, 2, 0]);
+  });
+
+  test('a running total adds up every bucket, an empty one counting 0', () => {
+    assert.deepEqual(seriesMath(values, 'cumulative'), [60, 180, 180, 420, 420]);
+  });
+
+  test('a moving average over the last buckets, fewer at the start', () => {
+    assert.equal(MOVING_AVG_BUCKETS, 5);
+    assert.deepEqual(seriesMath(values, 'movingAvg'), [60, 90, 60, 105, 84]);
+    const long = seriesMath([50, 0, 0, 0, 0, 0, 10], 'movingAvg');
+    assert.equal(long[5], 0, 'the first bucket has left the window');
+    assert.equal(long[6], 2);
+  });
+
+  test('no math leaves the values as they are', () => {
+    assert.equal(seriesMath(values, ''), values);
+  });
+
+  test('a percentile has none, an unknown math is none', () => {
+    assert.equal(widgetSeriesMath({ seriesMath: 'rate' }, false), 'rate');
+    assert.equal(widgetSeriesMath({ seriesMath: 'rate' }, true), '');
+    assert.equal(widgetSeriesMath({ seriesMath: 'median' }, false), '');
+  });
+
+  test('a saved widget keeps a known series math only', () => {
+    assert.equal(normalizeWidget({ viewMode: 'timeline', seriesMath: 'movingAvg' }).seriesMath, 'movingAvg');
+    assert.equal(normalizeWidget({ viewMode: 'timeline', seriesMath: 'bogus' }).seriesMath, '');
+  });
+});
+
+describe('movers table', () => {
+  const map = (o) => new Map(Object.entries(o).map(([k, v]) => [k, { item: k, value: v }]));
+
+  test('the biggest changes first either way, a new value has no ratio', () => {
+    const rows = moversRows(map({ a: 100, b: 10, c: 50, d: 7 }), map({ a: 90, b: 60, d: 7, e: 30 }), 10);
+    // c and b both moved 50, c is larger now
+    assert.deepEqual(rows.map(r => r.item), ['c', 'b', 'e', 'a'], 'd did not change');
+    assert.deepEqual(rows[1], { item: 'b', now: 10, before: 60, change: -50, ratio: -50 / 60 });
+    assert.equal(rows[0].ratio, null);
+    assert.equal(rows[2].now, 0);
+  });
+
+  test('ties go to the larger value now, the rest is cut to its length', () => {
+    const rows = moversRows(map({ a: 20, b: 30 }), map({ a: 10, b: 20 }), 1);
+    assert.deepEqual(rows.map(r => r.item), ['b']);
+  });
+
+  test('SPI Graph draws a flow map with the widget, its destination the other field', () => {
+    const g = graph({ viewMode: 'flowmap', fields: ['country.src', 'country.dst'], length: 20 });
+    const q = spigraphQueryFromGraph(g);
+    assert.equal(q.spiGraphType, 'flowmap');
+    assert.equal(q.exp, 'country.src');
+    assert.equal(q.subFields, 'country.dst');
+    const back = graphFromSpigraphQuery({ spiGraphType: 'flowmap', exp: 'country.src', subFields: 'country.dst', size: '20' });
+    assert.equal(back.viewMode, 'flowmap');
+    assert.deepEqual(back.fields, ['country.src', 'country.dst']);
+    assert.deepEqual(graphFromSpigraphQuery({ spiGraphType: 'flowmap', exp: 'country.src' }).fields, ['country.src', 'country.dst'], 'the destination country by default');
+    assert.ok(graphDrawnAsWidget(back));
+    assert.ok(widgetIsGraph(back));
+  });
+
+  test('SPI Graph draws a movers table with the widget, its compare in the url', () => {
+    const g = graph({ viewMode: 'movers', field: 'ip.src', compare: 'week', length: 20 });
+    const q = spigraphQueryFromGraph(g);
+    assert.equal(q.spiGraphType, 'movers');
+    assert.equal(q.compare, 'week');
+    assert.equal(spigraphQueryFromGraph(graph({ viewMode: 'movers', field: 'ip.src', compare: 'day' })).compare, undefined, 'a day back is the default');
+    const back = graphFromSpigraphQuery({ spiGraphType: 'movers', exp: 'ip.src', size: '20', compare: 'week' });
+    assert.equal(back.viewMode, 'movers');
+    assert.equal(back.compare, 'week');
+    assert.equal(graphFromSpigraphQuery({ spiGraphType: 'movers', exp: 'ip.src' }).compare, 'day');
+    assert.ok(graphDrawnAsWidget(back));
+    assert.ok(widgetIsGraph(back));
+    assert.equal(graphOnSpigraph(graph({ viewMode: 'movers', field: 'ip.src', compare: 'day' }), back).compare, 'week', 'the page picks the compare');
+  });
+
+  test('a movers table always compares, an editor offers it the earlier windows', () => {
+    assert.ok(isMoversMode('movers'));
+    assert.ok(allowsCompare({ viewMode: 'movers', field: 'ip.src' }));
+    assert.equal(normalizeWidget({ viewMode: 'movers', field: 'ip.src', compare: 'fourWeeks' }).compare, 'fourWeeks');
   });
 });

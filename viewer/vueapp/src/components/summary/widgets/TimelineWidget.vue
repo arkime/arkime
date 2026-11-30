@@ -77,6 +77,7 @@ ANDed in). Drag-select emits a new time range to the host.
           :timeline-data-filters="timelineDataFilters"
           :thresholds="thresholds"
           :annotations="marks"
+          :series-math="math"
           :timezone="timezone"
           @update-time-range="$emit('time-range', $event)" />
       </div>
@@ -97,6 +98,7 @@ import { annotationMarks, annotationSearches, annotationWidget, timelineAnnotati
 import { resolveMessage } from '@common/resolveI18nMessage';
 import { colorRange } from './chartColors';
 import { metricSeries } from '../../visualizations/metrics.js';
+import { widgetSeriesMath } from './seriesMath';
 
 const { t } = useI18n();
 const store = useStore();
@@ -121,7 +123,7 @@ const marks = ref([]);
 const seriesDefs = ref(null);
 const split = computed(() => !!props.widget.splitField);
 const isArea = computed(() => props.widget.viewMode === 'area');
-// drawn beside the same window a day or a week earlier: overlaid lines
+// drawn beside the same window earlier (compare): overlaid lines
 const comparing = computed(() => !!seriesDefs.value?.some(d => d.key === 'prev'));
 // a percentile per time bucket (p95, ...): its values don't stack, so a
 // split one is overlaid lines
@@ -137,6 +139,8 @@ const seriesType = computed(() => {
 // the numeric field's <dbField>Histo (the graph fetch requests it via
 // `metric`), or its <dbField>:p<N>Histo for a percentile
 const graphType = computed(() => metricHistoKey(props.widget));
+// per second, a moving average or a running total of what it draws ('' for none)
+const math = computed(() => widgetSeriesMath(props.widget, percentile.value));
 
 let d3 = null;
 const seriesColors = async (n) => {
@@ -165,7 +169,7 @@ const applySplit = async (res, seq) => {
   graphData.value = data;
 };
 
-// compare an unsplit timeline to the same window a day or a week earlier
+// compare an unsplit timeline to the same window earlier (compare)
 // (none for an all time search, which has no earlier window)
 const compareShift = computed(() => (split.value ? 0 : compareOffset(props.widget, store)));
 const COMPARE_COLOR = '#9e9e9e';
@@ -241,8 +245,12 @@ const splitName = computed(() => (props.widget.splitField
   ? (FieldService.getField(props.widget.splitField, true)?.friendlyName || props.widget.splitField)
   : ''));
 const typeLabel = computed(() => t(isArea.value ? 'sessions.summary.areaView' : 'sessions.summary.timelineView'));
-const displayTitle = computed(() => props.widget.title ||
-  (split.value ? `${typeLabel.value} / ${splitName.value}` : typeLabel.value));
+const mathLabel = computed(() => (math.value ? t(`sessions.summary.widget.seriesMath-${math.value}`) : ''));
+const displayTitle = computed(() => {
+  if (props.widget.title) { return props.widget.title; }
+  const base = split.value ? `${typeLabel.value} / ${splitName.value}` : typeLabel.value;
+  return mathLabel.value ? `${base} (${mathLabel.value})` : base;
+});
 const timezone = computed(() => store.state.user?.settings?.timezone || 'local');
 </script>
 

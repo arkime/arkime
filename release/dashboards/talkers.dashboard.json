@@ -60,6 +60,46 @@
       },
       {
         "id": "w6",
+        "field": "ip.src",
+        "viewMode": "movers",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "compare": "day",
+        "title": "Sources that changed the most since the day before"
+      },
+      {
+        "id": "w7",
+        "field": "host.http",
+        "viewMode": "movers",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "compare": "day",
+        "title": "Sites that changed the most since the day before"
+      },
+      {
+        "id": "w8",
+        "field": "ip.dst:port",
+        "viewMode": "movers",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "compare": "day",
+        "title": "Destinations that changed the most since the day before"
+      },
+      {
+        "id": "w9",
+        "field": "protocols",
+        "viewMode": "movers",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "compare": "day",
+        "title": "Protocols that changed the most since the day before"
+      },
+      {
+        "id": "w10",
         "viewMode": "timeline",
         "splitField": "ip.src",
         "splitLength": 10,
@@ -70,7 +110,7 @@
         "seriesType": "lines"
       },
       {
-        "id": "w7",
+        "id": "w11",
         "viewMode": "timeline",
         "splitField": "host.http",
         "splitLength": 10,
@@ -81,7 +121,7 @@
         "seriesType": "lines"
       },
       {
-        "id": "w8",
+        "id": "w12",
         "viewMode": "timeline",
         "splitField": "ip.dst",
         "splitLength": 10,
@@ -92,7 +132,7 @@
         "seriesType": "lines"
       },
       {
-        "id": "w9",
+        "id": "w13",
         "viewMode": "timeline",
         "splitField": "protocols",
         "splitLength": 10,
@@ -103,7 +143,7 @@
         "seriesType": "lines"
       },
       {
-        "id": "w10",
+        "id": "w14",
         "viewMode": "timeline",
         "splitField": "asn.dst",
         "splitLength": 5,
@@ -114,7 +154,7 @@
         "seriesType": "lines"
       },
       {
-        "id": "w11",
+        "id": "w15",
         "viewMode": "timeline",
         "splitField": "tls.ja4",
         "splitLength": 5,
@@ -125,7 +165,7 @@
         "seriesType": "lines"
       },
       {
-        "id": "w12",
+        "id": "w16",
         "field": "ip.src",
         "viewMode": "table",
         "width": 2,
@@ -140,7 +180,7 @@
         "title": "Sources"
       },
       {
-        "id": "w13",
+        "id": "w17",
         "field": "host.http",
         "viewMode": "table",
         "width": 2,
@@ -155,7 +195,7 @@
         "title": "HTTP hosts and TLS server names"
       },
       {
-        "id": "w14",
+        "id": "w18",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -170,7 +210,7 @@
         "title": "Destinations"
       },
       {
-        "id": "w15",
+        "id": "w19",
         "field": "ip.src",
         "viewMode": "table",
         "width": 2,
@@ -186,7 +226,7 @@
         "title": "Sources by distinct sites"
       },
       {
-        "id": "w16",
+        "id": "w20",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -199,7 +239,7 @@
         "title": "Top sources to sites"
       },
       {
-        "id": "w17",
+        "id": "w21",
         "field": "stoptime",
         "fields": [
           "stoptime",
@@ -228,6 +268,10 @@
       "Bytes vs yesterday": "Bytes ggü. gestern",
       "Sources vs yesterday": "Quellen ggü. gestern",
       "Sessions over time, and the day before": "Sitzungen im Zeitverlauf und der Vortag",
+      "Sources that changed the most since the day before": "Quellen mit der größten Veränderung seit dem Vortag",
+      "Sites that changed the most since the day before": "Websites mit der größten Veränderung seit dem Vortag",
+      "Destinations that changed the most since the day before": "Ziele mit der größten Veränderung seit dem Vortag",
+      "Protocols that changed the most since the day before": "Protokolle mit der größten Veränderung seit dem Vortag",
       "Top sources over time": "Top-Quellen im Zeitverlauf",
       "Top HTTP hosts and TLS server names over time": "Top-HTTP-Hosts und TLS-Servernamen im Zeitverlauf",
       "Top destinations over time": "Top-Ziele im Zeitverlauf",
@@ -249,6 +293,10 @@
       "Bytes vs yesterday": "Bytes vs. ayer",
       "Sources vs yesterday": "Orígenes vs. ayer",
       "Sessions over time, and the day before": "Sesiones en el tiempo y el día anterior",
+      "Sources that changed the most since the day before": "Orígenes que más cambiaron desde el día anterior",
+      "Sites that changed the most since the day before": "Sitios que más cambiaron desde el día anterior",
+      "Destinations that changed the most since the day before": "Destinos que más cambiaron desde el día anterior",
+      "Protocols that changed the most since the day before": "Protocolos que más cambiaron desde el día anterior",
       "Top sources over time": "Principales orígenes en el tiempo",
       "Top HTTP hosts and TLS server names over time": "Principales hosts HTTP y nombres de servidor TLS en el tiempo",
       "Top destinations over time": "Principales destinos en el tiempo",
@@ -270,6 +318,10 @@
       "Bytes vs yesterday": "Baidid vs eile",
       "Sources vs yesterday": "Allikad vs eile",
       "Sessions over time, and the day before": "Seansid ajas ja eelmisel päeval",
+      "Sources that changed the most since the day before": "Allikad, mis muutusid eelmise päevaga võrreldes kõige rohkem",
+      "Sites that changed the most since the day before": "Saidid, mis muutusid eelmise päevaga võrreldes kõige rohkem",
+      "Destinations that changed the most since the day before": "Sihtkohad, mis muutusid eelmise päevaga võrreldes kõige rohkem",
+      "Protocols that changed the most since the day before": "Protokollid, mis muutusid eelmise päevaga võrreldes kõige rohkem",
       "Top sources over time": "Peamised allikad ajas",
       "Top HTTP hosts and TLS server names over time": "Peamised HTTP-hostid ja TLS-serverinimed ajas",
       "Top destinations over time": "Peamised sihtkohad ajas",
@@ -291,6 +343,10 @@
       "Bytes vs yesterday": "Octets vs hier",
       "Sources vs yesterday": "Sources vs hier",
       "Sessions over time, and the day before": "Sessions dans le temps, et la veille",
+      "Sources that changed the most since the day before": "Sources ayant le plus changé depuis la veille",
+      "Sites that changed the most since the day before": "Sites ayant le plus changé depuis la veille",
+      "Destinations that changed the most since the day before": "Destinations ayant le plus changé depuis la veille",
+      "Protocols that changed the most since the day before": "Protocoles ayant le plus changé depuis la veille",
       "Top sources over time": "Principales sources dans le temps",
       "Top HTTP hosts and TLS server names over time": "Principaux hôtes HTTP et noms de serveur TLS dans le temps",
       "Top destinations over time": "Principales destinations dans le temps",
@@ -312,6 +368,10 @@
       "Bytes vs yesterday": "バイト (前日比)",
       "Sources vs yesterday": "送信元 (前日比)",
       "Sessions over time, and the day before": "セッションの推移と前日",
+      "Sources that changed the most since the day before": "前日から最も変化した送信元",
+      "Sites that changed the most since the day before": "前日から最も変化したサイト",
+      "Destinations that changed the most since the day before": "前日から最も変化した宛先",
+      "Protocols that changed the most since the day before": "前日から最も変化したプロトコル",
       "Top sources over time": "上位送信元の推移",
       "Top HTTP hosts and TLS server names over time": "上位 HTTP ホストと TLS サーバー名の推移",
       "Top destinations over time": "上位宛先の推移",
@@ -333,6 +393,10 @@
       "Bytes vs yesterday": "바이트 (어제 대비)",
       "Sources vs yesterday": "출발지 (어제 대비)",
       "Sessions over time, and the day before": "시간별 세션 (전날 대비)",
+      "Sources that changed the most since the day before": "전날 대비 가장 많이 변한 출발지",
+      "Sites that changed the most since the day before": "전날 대비 가장 많이 변한 사이트",
+      "Destinations that changed the most since the day before": "전날 대비 가장 많이 변한 목적지",
+      "Protocols that changed the most since the day before": "전날 대비 가장 많이 변한 프로토콜",
       "Top sources over time": "시간별 상위 출발지",
       "Top HTTP hosts and TLS server names over time": "시간별 상위 HTTP 호스트 및 TLS 서버 이름",
       "Top destinations over time": "시간별 상위 목적지",
@@ -354,6 +418,10 @@
       "Bytes vs yesterday": "Bytes vs. ontem",
       "Sources vs yesterday": "Origens vs. ontem",
       "Sessions over time, and the day before": "Sessões ao longo do tempo e no dia anterior",
+      "Sources that changed the most since the day before": "Origens que mais mudaram desde o dia anterior",
+      "Sites that changed the most since the day before": "Sites que mais mudaram desde o dia anterior",
+      "Destinations that changed the most since the day before": "Destinos que mais mudaram desde o dia anterior",
+      "Protocols that changed the most since the day before": "Protocolos que mais mudaram desde o dia anterior",
       "Top sources over time": "Principais origens ao longo do tempo",
       "Top HTTP hosts and TLS server names over time": "Principais hosts HTTP e nomes de servidor TLS ao longo do tempo",
       "Top destinations over time": "Principais destinos ao longo do tempo",
@@ -375,6 +443,10 @@
       "Bytes vs yesterday": "字节（对比昨天）",
       "Sources vs yesterday": "源（对比昨天）",
       "Sessions over time, and the day before": "会话随时间变化，及前一天",
+      "Sources that changed the most since the day before": "与前一天相比变化最大的源",
+      "Sites that changed the most since the day before": "与前一天相比变化最大的站点",
+      "Destinations that changed the most since the day before": "与前一天相比变化最大的目的地",
+      "Protocols that changed the most since the day before": "与前一天相比变化最大的协议",
       "Top sources over time": "热门源随时间变化",
       "Top HTTP hosts and TLS server names over time": "热门 HTTP 主机和 TLS 服务器名称随时间变化",
       "Top destinations over time": "热门目标随时间变化",
@@ -396,6 +468,10 @@
       "Bytes vs yesterday": "Esbytay vsay esterdayyay",
       "Sources vs yesterday": "Ourcessay vsay esterdayyay",
       "Sessions over time, and the day before": "Essionssay overway imetay, andway ethay ayday eforebay",
+      "Sources that changed the most since the day before": "Ourcessay atthay angedchay ethay ostmay incesay ethay ayday eforebay",
+      "Sites that changed the most since the day before": "Itessay atthay angedchay ethay ostmay incesay ethay ayday eforebay",
+      "Destinations that changed the most since the day before": "Estinationsday atthay angedchay ethay ostmay incesay ethay ayday eforebay",
+      "Protocols that changed the most since the day before": "Otocolspray atthay angedchay ethay ostmay incesay ethay ayday eforebay",
       "Top sources over time": "Optay ourcessay overway imetay",
       "Top HTTP hosts and TLS server names over time": "Optay HTTPay ostshay andway TLSay erversay amesnay overway imetay",
       "Top destinations over time": "Optay estinationsday overway imetay",

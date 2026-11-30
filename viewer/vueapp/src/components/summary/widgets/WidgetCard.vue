@@ -88,6 +88,19 @@ The widget content is provided via the default slot.
           </v-tooltip>
         </span>
       </div>
+      <!-- a full screen widget's way back, beside its menu -->
+      <v-btn
+        v-if="maximized"
+        variant="text"
+        size="small"
+        density="comfortable"
+        icon
+        class="widget-menu-btn widget-max-exit"
+        :title="$t('sessions.summary.exitFullScreen')"
+        :aria-label="$t('sessions.summary.exitFullScreen')"
+        @click="widgetActions.toggleMaximize(widgetId)">
+        <v-icon icon="mdi-fullscreen-exit" />
+      </v-btn>
       <v-menu location="bottom end">
         <template #activator="{ props: menuProps }">
           <v-btn
@@ -193,6 +206,8 @@ import { ownerTook } from '@common/queryTimes.js';
 const saveWidgetGraph = inject('saveWidgetGraph', null);
 // SPI Graph provides this: the widget is the page's graph, not a dashboard card
 const bare = inject('widgetBare', false);
+// the dashboard provides these: full screen and duplicate
+const widgetActions = inject('widgetActions', null);
 const store = useStore();
 const { t } = useI18n();
 
@@ -240,9 +255,20 @@ const runExport = async () => {
   }
 };
 
+// this card's widget covers the page
+const onDashboard = computed(() => !!widgetActions && props.widgetId !== undefined);
+const maximized = computed(() => onDashboard.value && widgetActions.maximizedId.value === props.widgetId);
+
 // the menu's items; an erroring widget has no export
 const actions = computed(() => [
   { key: 'edit', icon: 'mdi-pencil', title: t('sessions.summary.editWidget'), run: () => emit('edit') },
+  onDashboard.value && {
+    key: 'max',
+    icon: maximized.value ? 'mdi-fullscreen-exit' : 'mdi-fullscreen',
+    title: t(maximized.value ? 'sessions.summary.exitFullScreen' : 'sessions.summary.fullScreen'),
+    run: () => widgetActions.toggleMaximize(props.widgetId)
+  },
+  onDashboard.value && widgetActions.canDuplicate(props.widgetId) && { key: 'duplicate', icon: 'mdi-content-copy', title: t('sessions.summary.duplicateWidget'), run: () => widgetActions.duplicate(props.widgetId) },
   props.link && { key: 'open', icon: 'mdi-open-in-new', title: openLabel.value, to: props.link },
   props.graph && saveWidgetGraph && { key: 'save', icon: 'mdi-bookmark-plus-outline', title: t('sessions.summary.widget.saveAsGraph'), run: () => saveWidgetGraph(props.graph) },
   !props.error && props.hasData && (props.showExport || props.png) && { key: 'export', icon: 'mdi-download', title: (props.showExport && props.exportLabel) || t('sessions.summary.downloadPNG'), run: runExport },
@@ -258,6 +284,12 @@ const shownTitle = computed(() => substituteTitle(props.title, store.state.dashb
 .widget-heading {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+/* the full screen exit stays bright: it's the way back */
+.widget-menu-btn.widget-max-exit {
+  opacity: 1;
+  margin-right: 0;
 }
 
 /* dim until hovered, like the reorder grip */

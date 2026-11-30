@@ -211,6 +211,31 @@ SPDX-License-Identifier: Apache-2.0
                 </select>
               </div> <!-- /metric -->
 
+              <!-- movers: the earlier time range the values are compared to -->
+              <div
+                class="arkime-input-group"
+                v-if="spiGraphType === 'movers'">
+                <span
+                  id="moversCompare"
+                  class="arkime-input-label cursor-help">
+                  {{ $t('sessions.summary.widget.compare') }}:
+                </span>
+                <v-tooltip activator="#moversCompare">
+                  {{ $t('spigraph.moversTip') }}
+                </v-tooltip>
+                <select
+                  class="arkime-input-control"
+                  :value="moversCompare"
+                  @change="changeMoversCompare($event.target.value)">
+                  <option
+                    v-for="c in compares"
+                    :key="c"
+                    :value="c">
+                    {{ $t(`sessions.summary.widget.compare-${c}`) }}
+                  </option>
+                </select>
+              </div> <!-- /movers compare -->
+
               <!-- combo and scatter: a timeline metric per slot (the first
                    ranks the values, like the heatmap's intensity) -->
               <template v-if="isMetricsChartType">
@@ -305,7 +330,7 @@ SPDX-License-Identifier: Apache-2.0
               <!-- hierarchy "add another field" anchor (own full-width row); a
                    tag cloud draws one field, so it has none -->
               <div
-                v-if="['bar', 'pie', 'waffle', 'table', 'treemap', 'icicle', 'sankey', 'matrix', 'mosaic'].includes(spiGraphType)"
+                v-if="['bar', 'pie', 'waffle', 'table', 'treemap', 'icicle', 'sankey', 'matrix', 'mosaic', 'flowmap'].includes(spiGraphType)"
                 id="spigraph-subfield-anchor"
                 class="spigraph-subfield-anchor d-flex flex-wrap align-center gap-1" />
             </div>
@@ -624,7 +649,7 @@ import SpigraphMetricsChart from './SpigraphMetricsChart.vue';
 import SpigraphWidgetView from './SpigraphWidgetView.vue';
 import SummaryWidgetEditModal from '../summary/SummaryWidgetEditModal.vue';
 import { graphFromSpigraphQuery, spigraphQueryFromGraph, graphFromWidget, graphDrawnAsWidget, graphIsHierarchyFed } from '../summary/dashboardConfig';
-import { SPLIT_LENGTHS, METRIC_SLOTS, PERCENTILE_AGGS, BOX_RANK_AGGS, slotMetrics, fieldCountLimits, boxMetric } from '../summary/widgets/viewModes';
+import { SPLIT_LENGTHS, METRIC_SLOTS, PERCENTILE_AGGS, BOX_RANK_AGGS, slotMetrics, fieldCountLimits, boxMetric, COMPARES, isGeoField } from '../summary/widgets/viewModes';
 import { widgetThresholds, fieldIsAggregatable } from '../summary/widgets/widgetData';
 import { commaString, humanReadableBytes } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
@@ -691,7 +716,7 @@ export default {
       maxElementsOptions: [5, 10, 15, 20, 30, 50, 100, 200, 500],
       refreshOptions: [0, 5, 10, 15, 30, 45, 60],
       snackbar: { show: false, text: '', color: 'success', link: '' },
-      graphTypeOptions: ['default', 'area', 'timeofday', 'heatmap', 'bar', 'combo', 'scatter', 'boxplot', 'pie', 'tagcloud', 'waffle', 'table', 'treemap', 'icicle', 'sankey', 'matrix', 'mosaic', 'connections', 'tree', 'circle'],
+      graphTypeOptions: ['default', 'area', 'timeofday', 'heatmap', 'bar', 'combo', 'scatter', 'boxplot', 'pie', 'tagcloud', 'waffle', 'table', 'movers', 'treemap', 'icicle', 'sankey', 'matrix', 'mosaic', 'flowmap', 'connections', 'tree', 'circle'],
       timelineModes: ['separate', 'stacked', 'percent', 'overlaid'],
       showSettings: false,
       settingsDraft: { sortBy: 'graph', refresh: 0 }, // the dialog's page settings, until applied
@@ -699,7 +724,8 @@ export default {
       areaModes: ['stacked', 'percent', 'overlaid'],
       // the types that can draw a percentile of their metric (?metricAgg=p95)
       percentileTypes: ['default', 'heatmap'],
-      stackedColors: [] // one per top value, for the stacked timeline
+      stackedColors: [], // one per top value, for the stacked timeline
+      compares: COMPARES // the earlier time ranges a movers table compares to
     };
   },
   computed: {
@@ -962,12 +988,16 @@ export default {
     },
     // the types with one metric the toolbar picks (a combo's and scatter's
     // have their own, a table's are in the settings)
+    // a movers table's earlier time range, a day back unless the url says
+    moversCompare: function () {
+      return COMPARES.includes(this.$route.query.compare) ? this.$route.query.compare : 'day';
+    },
     hasMetricSelect: function () {
-      return ['default', 'area', 'timeofday', 'heatmap', 'bar', 'pie', 'tagcloud', 'waffle', 'treemap'].includes(this.spiGraphType);
+      return ['default', 'area', 'timeofday', 'heatmap', 'bar', 'pie', 'tagcloud', 'waffle', 'treemap', 'movers'].includes(this.spiGraphType);
     },
     // the types sized by the url's metric (the others draw the store's)
     isSizedType: function () {
-      return ['bar', 'pie', 'tagcloud', 'waffle', 'treemap'].includes(this.spiGraphType);
+      return ['bar', 'pie', 'tagcloud', 'waffle', 'treemap', 'movers'].includes(this.spiGraphType);
     },
     // a split or nested pie, a split waffle and a nested treemap only count sessions
     sessionsOnly: function () {
@@ -1284,6 +1314,9 @@ export default {
     changeBoxRank: function (rank) {
       this.$router.push({ query: { ...this.$route.query, rankBy: rank === 'sessions' ? undefined : rank } });
     },
+    changeMoversCompare: function (compare) {
+      this.$router.push({ query: { ...this.$route.query, compare: compare === 'day' ? undefined : compare } });
+    },
     changeBarMode: function (barMode) {
       this.$router.push({
         query: {
@@ -1362,7 +1395,7 @@ export default {
     changeSpiGraphType: function (spiGraphType) {
       this.spiGraphType = spiGraphType;
       if (this.spiGraphType === 'pie' || this.spiGraphType === 'bar' || this.spiGraphType === 'tagcloud' || this.spiGraphType === 'waffle' ||
-        this.spiGraphType === 'table' || this.spiGraphType === 'treemap' || this.spiGraphType === 'icicle' || this.spiGraphType === 'sankey' || this.spiGraphType === 'matrix' || this.spiGraphType === 'mosaic') {
+        this.spiGraphType === 'table' || this.spiGraphType === 'treemap' || this.spiGraphType === 'icicle' || this.spiGraphType === 'sankey' || this.spiGraphType === 'matrix' || this.spiGraphType === 'mosaic' || this.spiGraphType === 'movers') {
         if (!this.$route.query.size) {
           this.query.size = 5; // set default size to 5
         }
@@ -1383,6 +1416,11 @@ export default {
           size: this.query.size,
           sort: this.sortBy,
           spiGraphType: this.spiGraphType,
+          // a flow map draws countries: from a field that isn't one, it
+          // starts on the source's and the destination's
+          ...(this.spiGraphType === 'flowmap' && !isGeoField(FieldService.getField(this.$route.query.exp || this.baseField, true))
+            ? { exp: 'country.src', subFields: 'country.dst' }
+            : {}),
           // the tree's own params go with it
           treeRoot: this.spiGraphType === 'tree' ? this.$route.query.treeRoot : undefined,
           treeDepth: this.spiGraphType === 'tree' ? this.$route.query.treeDepth : undefined,

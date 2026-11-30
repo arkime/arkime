@@ -1,4 +1,4 @@
-use Test::More tests => 267;
+use Test::More tests => 268;
 use ArkimeTest;
 use JSON;
 use Test::Differences;
@@ -435,6 +435,9 @@ ok($info->{success}, "create spigraphConfig with viewMode and a field string suc
 $info = viewerPostToken("/api/shareable?arkimeRegressionUser=sac-test1", '{"name":"graph tag cloud","type":"spigraphConfig","data":{"field":"protocols","viewMode":"tagcloud"}}', $token);
 ok($info->{success}, "create spigraphConfig with the tag cloud view succeeds");
 my $idGraph2 = $info->{id};
+$info = viewerPostToken("/api/shareable?arkimeRegressionUser=sac-test1", '{"name":"graph movers","type":"spigraphConfig","data":{"field":"source.ip","viewMode":"movers","compare":"week","length":20}}', $token);
+ok($info->{success}, "create spigraphConfig with the movers view and its compare succeeds");
+viewerDeleteToken("/api/shareable/$info->{id}?arkimeRegressionUser=sac-test1", $token);
 $info = viewerPostToken("/api/shareable?arkimeRegressionUser=sac-test1", '{"name":"graph tree","type":"spigraphConfig","data":{"field":"source.ip","fields":["source.ip","destination.ip"],"viewMode":"tree","treeRoot":"10.0.0.1","treeDepth":3,"orderBy":"key"}}', $token);
 ok($info->{success}, "create spigraphConfig with the tree view, its root, depth and order by succeeds");
 viewerDeleteToken("/api/shareable/$info->{id}?arkimeRegressionUser=sac-test1", $token);

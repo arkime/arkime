@@ -37,7 +37,7 @@ is($http->{name}, "HTTP", "http name");
 is($http->{data}->{folder}, "Protocols", "http is in the Protocols folder");
 is($http->{data}->{colorScheme}, "rainbow", "http color scheme");
 ok((grep { $_->{viewMode} eq "navigation" } @{$http->{data}->{widgets}}) == 1, "http has one navigation widget");
-is($http->{data}->{expression}, "protocols == http", "http filters on the protocol with a dashboard filter");
+is($http->{data}->{expression}, "protocols == [http, http2]", "http filters on the protocol with a dashboard filter");
 ok((grep { $_->{expression} } @{$http->{data}->{widgets}}) == 0, "no http widget has its own filter");
 my ($sessions) = grep { $_->{viewMode} eq "sessions" } @{$http->{data}->{widgets}};
 ok($sessions, "http has a sessions widget");

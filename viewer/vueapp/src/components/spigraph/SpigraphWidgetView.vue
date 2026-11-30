@@ -45,6 +45,14 @@ with the page's search, view and time, and reloads with the page.
       :widget="widget"
       :reload-nonce="reloadNonce"
       @show-tooltip="showTooltip" />
+    <FlowMapWidget
+      v-else-if="graph.viewMode === 'flowmap'"
+      :widget="widget"
+      :reload-nonce="reloadNonce" />
+    <MoversWidget
+      v-else-if="graph.viewMode === 'movers'"
+      :widget="widget"
+      :reload-nonce="reloadNonce" />
     <BoxPlotWidget
       v-else-if="graph.viewMode === 'boxplot'"
       :widget="widget"
@@ -100,12 +108,14 @@ import MultiFieldTableWidget from '../summary/widgets/MultiFieldTableWidget.vue'
 import TreemapWidget from '../summary/widgets/TreemapWidget.vue';
 import MetricsChartWidget from '../summary/widgets/MetricsChartWidget.vue';
 import BoxPlotWidget from '../summary/widgets/BoxPlotWidget.vue';
+import MoversWidget from '../summary/widgets/MoversWidget.vue';
+import FlowMapWidget from '../summary/widgets/FlowMapWidget.vue';
 import ArkimeFieldTypeahead from '../utils/FieldTypeahead.vue';
 import DragList from '../utils/DragList.vue';
 import FieldService from '../search/FieldService';
 import { useSpigraphWidget } from '../summary/widgets/useSpigraphWidget';
 import { fetchSummaryWidget, widgetThresholds } from '../summary/widgets/widgetData';
-import { isStreamMode } from '../summary/widgets/viewModes';
+import { isStreamMode, isGeoField } from '../summary/widgets/viewModes';
 
 const props = defineProps({
   // the page's graph (saved-graph data)
@@ -138,8 +148,12 @@ const { loading, error, fetchData } = useSpigraphWidget(
 const thresholds = computed(() => widgetThresholds(props.graph));
 
 // the fields after the first: a bar's split field, a table's other columns
-const fields = computed(() => FieldService.addIpDstPortField(store.state.fieldsArr));
-const maxSubFields = computed(() => (props.graph.viewMode === 'bar' ? 1 : props.graph.viewMode === 'table' ? 6 : props.graph.viewMode === 'pie' || props.graph.viewMode === 'waffle' || props.graph.viewMode === 'treemap' ? 1 : 0));
+// a flow map's destination is a country too
+const fields = computed(() => {
+  const all = FieldService.addIpDstPortField(store.state.fieldsArr);
+  return props.graph.viewMode === 'flowmap' ? all.filter(isGeoField) : all;
+});
+const maxSubFields = computed(() => (props.graph.viewMode === 'bar' || props.graph.viewMode === 'flowmap' ? 1 : props.graph.viewMode === 'table' ? 6 : props.graph.viewMode === 'pie' || props.graph.viewMode === 'waffle' || props.graph.viewMode === 'treemap' ? 1 : 0));
 const subFields = computed(() => String(route.query.subFields || '').split(',').filter(Boolean)
   .map(exp => FieldService.getField(exp, true)).filter(Boolean));
 const setSubFields = (list) => {

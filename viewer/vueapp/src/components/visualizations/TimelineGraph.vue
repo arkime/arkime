@@ -24,6 +24,7 @@ import { themedColor } from '@common/themes/themedColor.js';
 import 'uplot/dist/uPlot.min.css';
 import { commaString, timezoneDateString, humanReadableBytes, humanReadableNumber } from '@common/vueFilters.js';
 import { COMPOSITE_METRICS, isPercentileKey, parsePercentileKey } from './metrics.js';
+import { seriesMath, bucketSeconds } from '../summary/widgets/seriesMath.js';
 import moment from 'moment-timezone';
 
 const HOST_HEIGHT = 180;
@@ -70,7 +71,11 @@ export default {
     // ('note' | 'search'), label, color, spans: [{ from, to (ms), count }] }]
     // (a widget's annotations): a note's span has no width, a search's
     // covers its run of buckets with matches
-    annotations: { type: Array, default: () => [] }
+    annotations: { type: Array, default: () => [] },
+    // what each drawn bucket shows: '' its value, 'rate' per second,
+    // 'movingAvg' the average of the last few, 'cumulative' a running total
+    // (seriesMath.js); a percentile ignores it
+    seriesMath: { type: String, default: '' }
   },
   emits: ['updateTimeRange'],
   data () {
@@ -87,6 +92,7 @@ export default {
     stacked () { this.rebuild(); },
     thresholds () { this.rebuild(); },
     annotations () { this.rebuild(); },
+    seriesMath () { this.rebuild(); },
     showCapStartTimes () { this.rebuild(); },
     timezone () { this.rebuild(); }
   },
@@ -452,6 +458,15 @@ export default {
 
       const defs = this.seriesDefsFor(this.graphType);
       let data = this.aggregateIfDense(this.buildAlignedData(defs), host.clientWidth || 800);
+      // the math goes on the buckets drawn, so a rate is per second of each
+      // and a moving average spans buckets you can see
+      if (this.seriesMath && !isPercentileKey(this.graphType)) {
+        const interval = this.graphData.interval || 60;
+        const xs = data[0];
+        const end = this.graphData.xmax ? this.graphData.xmax / 1000 + interval : (xs[xs.length - 1] || 0) + interval;
+        const seconds = bucketSeconds(xs, end);
+        data = [xs, ...data.slice(1).map(y => seriesMath(y, this.seriesMath, seconds))];
+      }
 
       // stacked: each series is drawn at its running total, back (the full
       // stack) to front (the first series), so every band stays visible; the

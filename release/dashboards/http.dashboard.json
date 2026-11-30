@@ -1,11 +1,11 @@
 {
   "name": "HTTP",
-  "description": "HTTP sessions: protocols == http",
+  "description": "HTTP sessions: protocols == [http, http2]",
   "data": {
     "version": 1,
     "folder": "Protocols",
     "colorScheme": "rainbow",
-    "expression": "protocols == http",
+    "expression": "protocols == [http, http2]",
     "widgets": [
       {
         "id": "w0",
@@ -227,7 +227,7 @@
   "i18n": {
     "de": {
       "HTTP": "HTTP",
-      "HTTP sessions: protocols == http": "HTTP-Sitzungen: protocols == http",
+      "HTTP sessions: protocols == [http, http2]": "HTTP-Sitzungen: protocols == [http, http2]",
       "Protocols": "Protokolle",
       "HTTP sessions by http.statuscode": "HTTP-Sitzungen nach http.statuscode",
       "HTTP sessions": "HTTP-Sitzungen",
@@ -247,7 +247,7 @@
     },
     "es": {
       "HTTP": "HTTP",
-      "HTTP sessions: protocols == http": "Sesiones HTTP: protocols == http",
+      "HTTP sessions: protocols == [http, http2]": "Sesiones HTTP: protocols == [http, http2]",
       "Protocols": "Protocolos",
       "HTTP sessions by http.statuscode": "Sesiones HTTP por http.statuscode",
       "HTTP sessions": "Sesiones HTTP",
@@ -267,7 +267,7 @@
     },
     "et": {
       "HTTP": "HTTP",
-      "HTTP sessions: protocols == http": "HTTP-seansid: protocols == http",
+      "HTTP sessions: protocols == [http, http2]": "HTTP-seansid: protocols == [http, http2]",
       "Protocols": "Protokollid",
       "HTTP sessions by http.statuscode": "HTTP-seansid http.statuscode järgi",
       "HTTP sessions": "HTTP-seansid",
@@ -287,7 +287,7 @@
     },
     "fr": {
       "HTTP": "HTTP",
-      "HTTP sessions: protocols == http": "Sessions HTTP : protocols == http",
+      "HTTP sessions: protocols == [http, http2]": "Sessions HTTP : protocols == [http, http2]",
       "Protocols": "Protocoles",
       "HTTP sessions by http.statuscode": "Sessions HTTP par http.statuscode",
       "HTTP sessions": "Sessions HTTP",
@@ -307,7 +307,7 @@
     },
     "ja": {
       "HTTP": "HTTP",
-      "HTTP sessions: protocols == http": "HTTP セッション: protocols == http",
+      "HTTP sessions: protocols == [http, http2]": "HTTP セッション: protocols == [http, http2]",
       "Protocols": "プロトコル",
       "HTTP sessions by http.statuscode": "http.statuscode 別 HTTP セッション",
       "HTTP sessions": "HTTP セッション",
@@ -327,7 +327,7 @@
     },
     "ko": {
       "HTTP": "HTTP",
-      "HTTP sessions: protocols == http": "HTTP 세션: protocols == http",
+      "HTTP sessions: protocols == [http, http2]": "HTTP 세션: protocols == [http, http2]",
       "Protocols": "프로토콜",
       "HTTP sessions by http.statuscode": "http.statuscode별 HTTP 세션",
       "HTTP sessions": "HTTP 세션",
@@ -347,7 +347,7 @@
     },
     "pt-BR": {
       "HTTP": "HTTP",
-      "HTTP sessions: protocols == http": "Sessões HTTP: protocols == http",
+      "HTTP sessions: protocols == [http, http2]": "Sessões HTTP: protocols == [http, http2]",
       "Protocols": "Protocolos",
       "HTTP sessions by http.statuscode": "Sessões HTTP por http.statuscode",
       "HTTP sessions": "Sessões HTTP",
@@ -367,7 +367,7 @@
     },
     "zh": {
       "HTTP": "HTTP",
-      "HTTP sessions: protocols == http": "HTTP 会话：protocols == http",
+      "HTTP sessions: protocols == [http, http2]": "HTTP 会话：protocols == [http, http2]",
       "Protocols": "协议",
       "HTTP sessions by http.statuscode": "按 http.statuscode 的 HTTP 会话",
       "HTTP sessions": "HTTP 会话",
@@ -387,7 +387,7 @@
     },
     "x-pl": {
       "HTTP": "HTTPay",
-      "HTTP sessions: protocols == http": "HTTPay essionssay: otocolspray == httpay",
+      "HTTP sessions: protocols == [http, http2]": "HTTPay essionssay: otocolspray == [httpay, httpay2]",
       "Protocols": "Otocolspray",
       "HTTP sessions by http.statuscode": "HTTPay essionssay byay httpay.atuscodestay",
       "HTTP sessions": "HTTPay essionssay",
