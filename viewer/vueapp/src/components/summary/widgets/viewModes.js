@@ -171,6 +171,9 @@ export const allowsCompare = (w) => COMPARE_VIEW_MODES.includes(w?.viewMode) &&
   (w.viewMode === 'metric' ? !w.field : !w.splitField);
 /** True for the movers table: a field's values that changed the most. */
 export const isMoversMode = (viewMode) => viewMode === 'movers';
+// what a movers table lists: every change, only the values the earlier
+// window didn't have (new) or only those it had and the window now hasn't (gone)
+export const MOVERS_SHOWS = ['all', 'new', 'gone'];
 
 // Types with warning / critical levels (the gauge's thresholds): a gauge's arc
 // and a metric's number change color at them, a table's sort metric column

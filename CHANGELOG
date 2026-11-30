@@ -107,6 +107,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4501 Fix reassembled IP fragments using the IP header of the last fragment seen instead of the first one, so a different protocol in a later fragment could change how capture parsed the datagram
   - #4501 With enablePacketDedup, reading files goes by packet time instead of the clock, so packets sent again minutes later in a file are no longer dropped as duplicates
   - #4502 Like hosts, IP fragments are only reassembled with fragments from the same tunnel layer, so an outer and inner header with the same addresses and id no longer drop the datagram
+  - #4521 New tcpflags.srcZero and tcpflags.dstZero fields, the count of packets each side sent advertising a zero receive window, already saved but not searchable
 ## Viewer
   - #4456 Add a connection circle widget and SPI Graph type, hosts on a ring with an arc between each talking pair, colored by protocol or a chosen field
   - #4456 Fix the settings editor resetting a connections widget or graph sample size to 100 when opened
@@ -167,6 +168,9 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4520 Timeline and area widgets can show their values per second, as a moving average or as a running total, and compare to the previous hour or four weeks earlier as well as the previous day or week
   - #4520 The HTTP, TLS and RDP dashboards include HTTP/2, DTLS and RDP over UDP sessions
   - #4520 Dashboards load faster: widgets no longer have the database sum each value's bytes and packets, which nothing shows (/api/sessions/summary noValueTotals), and a widget ranked by a percentile no longer pushes the rest of the dashboard out of the database's request cache, so loading a dashboard again comes from the cache
+  - #4521 New Network Health dashboard: initial round trip times, resets, unanswered SYNs and zero windows by peer, and the DSCP, TTL and VLAN of the traffic
+  - #4521 Movers widgets and SPI Graph's Movers can show only new values or only gone ones; Top Talkers shows new destination ports, TLS clients and destinations since the week before and sources gone quiet since the day before, Suricata new signatures
+  - #4521 Built-in dashboards: encrypted and cleartext application sessions on Security; unanswered inbound SYNs, possible UDP amplification and brute force on Perimeter and Lateral Movement; HTTP responses by status class; top sources to destination networks on Top Talkers
 ## Cont3xt
   - #4488 New VPNDetection integration for IPs, shows VPN, Tor exit, privacy relay and proxy flags (thanks @UmanShahzad)
   - #4494 New SourceIP.io integration for IPs, shows the operators that publish an IP and how they use it, plus its ASN origins with RPKI status and registry allocation; works without a key at 100 lookups a day (thanks @AlanKK)

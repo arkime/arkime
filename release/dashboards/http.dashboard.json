@@ -183,6 +183,16 @@
       },
       {
         "id": "w18",
+        "field": "http.statuscode",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 6,
+        "bucketInterval": 100,
+        "title": "Responses by status class (100-199, 200-299, ...)"
+      },
+      {
+        "id": "w19",
         "field": "ip.src",
         "viewMode": "bar",
         "width": 2,
@@ -191,7 +201,7 @@
         "title": "Clients"
       },
       {
-        "id": "w19",
+        "id": "w20",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -206,7 +216,7 @@
         "title": "Servers"
       },
       {
-        "id": "w20",
+        "id": "w21",
         "field": "stoptime",
         "fields": [
           "stoptime",
@@ -242,6 +252,7 @@
       "Redirect targets": "Weiterleitungsziele",
       "URI paths": "URI-Pfade",
       "Top uploaders: request body bytes": "Top-Uploader: Bytes im Request-Body",
+      "Responses by status class (100-199, 200-299, ...)": "Antworten nach Statusklasse (100-199, 200-299, ...)",
       "Clients": "Clients",
       "Servers": "Server"
     },
@@ -262,6 +273,7 @@
       "Redirect targets": "Destinos de redirección",
       "URI paths": "Rutas URI",
       "Top uploaders: request body bytes": "Mayores emisores: bytes del cuerpo de la solicitud",
+      "Responses by status class (100-199, 200-299, ...)": "Respuestas por clase de estado (100-199, 200-299, ...)",
       "Clients": "Clientes",
       "Servers": "Servidores"
     },
@@ -282,6 +294,7 @@
       "Redirect targets": "Ümbersuunamise sihtmärgid",
       "URI paths": "URI-teed",
       "Top uploaders: request body bytes": "Suurimad üleslaadijad: päringu keha baidid",
+      "Responses by status class (100-199, 200-299, ...)": "Vastused olekuklassi järgi (100-199, 200-299, ...)",
       "Clients": "Kliendid",
       "Servers": "Serverid"
     },
@@ -302,6 +315,7 @@
       "Redirect targets": "Cibles de redirection",
       "URI paths": "Chemins d'URI",
       "Top uploaders: request body bytes": "Plus gros envois : octets du corps de requête",
+      "Responses by status class (100-199, 200-299, ...)": "Réponses par classe de statut (100-199, 200-299, ...)",
       "Clients": "Clients",
       "Servers": "Serveurs"
     },
@@ -322,6 +336,7 @@
       "Redirect targets": "リダイレクト先",
       "URI paths": "URI パス",
       "Top uploaders: request body bytes": "上位アップローダー: リクエストボディのバイト",
+      "Responses by status class (100-199, 200-299, ...)": "ステータスクラス別のレスポンス (100-199, 200-299, ...)",
       "Clients": "クライアント",
       "Servers": "サーバー"
     },
@@ -342,6 +357,7 @@
       "Redirect targets": "리디렉션 대상",
       "URI paths": "URI 경로",
       "Top uploaders: request body bytes": "상위 업로더: 요청 본문 바이트",
+      "Responses by status class (100-199, 200-299, ...)": "상태 클래스별 응답 (100-199, 200-299, ...)",
       "Clients": "클라이언트",
       "Servers": "서버"
     },
@@ -362,6 +378,7 @@
       "Redirect targets": "Destinos de redirecionamento",
       "URI paths": "Caminhos de URI",
       "Top uploaders: request body bytes": "Maiores envios: bytes do corpo da requisição",
+      "Responses by status class (100-199, 200-299, ...)": "Respostas por classe de status (100-199, 200-299, ...)",
       "Clients": "Clientes",
       "Servers": "Servidores"
     },
@@ -382,6 +399,7 @@
       "Redirect targets": "重定向目标",
       "URI paths": "URI 路径",
       "Top uploaders: request body bytes": "上传大户：请求体字节",
+      "Responses by status class (100-199, 200-299, ...)": "按状态类别的响应 (100-199, 200-299, ...)",
       "Clients": "客户端",
       "Servers": "服务器"
     },
@@ -402,6 +420,7 @@
       "Redirect targets": "Edirectray argetstay",
       "URI paths": "URIway athspay",
       "Top uploaders: request body bytes": "Optay uploadersway: equestray odybay esbytay",
+      "Responses by status class (100-199, 200-299, ...)": "Esponsesray byay atusstay assclay (100-199, 200-299, ...)",
       "Clients": "Ientsclay",
       "Servers": "Erverssay"
     }

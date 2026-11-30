@@ -116,7 +116,9 @@ const fieldName = computed(() => fieldObj.value?.friendlyName || props.widget.fi
 const metricType = computed(() => props.widget.metricType || 'sessions');
 const metricName = computed(() => metricLabel(metricType.value, 'sum', t));
 const compareLabel = computed(() => t(`sessions.summary.widget.compare-${props.widget.compare || 'day'}`));
-const title = computed(() => props.widget.title || `${t('sessions.summary.moversView')}: ${fieldName.value}`);
+// a new or gone only table says so; it has its own empty text too
+const show = computed(() => (['new', 'gone'].includes(props.widget.moversShow) ? props.widget.moversShow : 'all'));
+const title = computed(() => props.widget.title || `${t(show.value === 'all' ? 'sessions.summary.moversView' : `sessions.summary.widget.moversShow-${show.value}`)}: ${fieldName.value}`);
 
 const format = (v) => formatMetricValue(metricType.value, v);
 // +38% from the earlier window, ×12 once it grew tenfold or more; a value

@@ -1133,6 +1133,20 @@ describe('movers table', () => {
     assert.equal(rows[2].now, 0);
   });
 
+  test('only the new values, or only the gone ones', () => {
+    const now = map({ a: 100, b: 10, c: 50 });
+    const before = map({ a: 90, b: 60, e: 30 });
+    assert.deepEqual(moversRows(now, before, 10, 'new').map(r => r.item), ['c']);
+    assert.deepEqual(moversRows(now, before, 10, 'gone').map(r => r.item), ['e']);
+    assert.deepEqual(moversRows(now, before, 10, 'all').map(r => r.item), ['c', 'b', 'e', 'a']);
+    assert.equal(normalizeWidget({ viewMode: 'movers', field: 'ip.src', moversShow: 'new' }).moversShow, 'new');
+    assert.equal(normalizeWidget({ viewMode: 'movers', field: 'ip.src', moversShow: 'bogus' }).moversShow, 'all');
+    const g = graph({ viewMode: 'movers', field: 'ip.src', compare: 'week', moversShow: 'gone' });
+    assert.equal(spigraphQueryFromGraph(g).moversShow, 'gone');
+    assert.equal(graphFromSpigraphQuery(spigraphQueryFromGraph(g)).moversShow, 'gone');
+    assert.equal(spigraphQueryFromGraph({ ...g, moversShow: 'all' }).moversShow, undefined, 'every change is the default');
+  });
+
   test('ties go to the larger value now, the rest is cut to its length', () => {
     const rows = moversRows(map({ a: 20, b: 30 }), map({ a: 10, b: 20 }), 1);
     assert.deepEqual(rows.map(r => r.item), ['b']);

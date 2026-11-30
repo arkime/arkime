@@ -187,7 +187,7 @@ class ShareableAPIs {
       if (!graphField) { return missingGraph; }
       // a scatter with no bubble size leaves its third metric ''
       if (data.metrics !== undefined && !ArkimeUtil.isStringArray(data.metrics, 0)) { return invalidGraph; }
-      for (const key of ['metricType', 'metricAgg', 'sortMetric', 'splitField', 'barMode', 'orientation', 'seriesType', 'yScale', 'order', 'orderBy', 'treeRoot', 'colorField', 'compare', 'expression', 'view']) {
+      for (const key of ['metricType', 'metricAgg', 'sortMetric', 'splitField', 'barMode', 'orientation', 'seriesType', 'yScale', 'order', 'orderBy', 'treeRoot', 'colorField', 'compare', 'moversShow', 'expression', 'view']) {
         if (!optString(data[key])) { return invalidGraph; }
       }
       for (const key of ['length', 'splitLength', 'treeDepth', 'maxNodes', 'gaugeWarn', 'gaugeCrit']) {

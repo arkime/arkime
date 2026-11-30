@@ -763,15 +763,18 @@ export const MOVERS_LOOK_AT = { per: 3, min: 50, max: 300 };
  * @param {Map<string, {item, value}>} now - the values' metric now
  * @param {Map<string, {item, value}>} before - and in the earlier window
  * @param {number} keep - how many to keep
+ * @param {string} [show] - 'all' (default), 'new' (only values the earlier
+ *   window didn't have) or 'gone' (only values that window had and now hasn't)
  * @returns {Array<{ item, now, before, change, ratio }>}
  */
-export function moversRows (now, before, keep) {
+export function moversRows (now, before, keep, show = 'all') {
   const keys = new Set([...now.keys(), ...before.keys()]);
   const rows = [];
   for (const key of keys) {
     const n = now.get(key)?.value || 0;
     const b = before.get(key)?.value || 0;
     if (n === b) { continue; }
+    if ((show === 'new' && b) || (show === 'gone' && n)) { continue; }
     rows.push({ item: (now.get(key) || before.get(key)).item, now: n, before: b, change: n - b, ratio: b ? (n - b) / b : null });
   }
   rows.sort((x, y) => Math.abs(y.change) - Math.abs(x.change) || y.now - x.now);
@@ -819,5 +822,5 @@ export async function fetchMovers (route, store, widget, { signal } = {}) {
   ]);
   for (const [key, v] of fillNow) { now.set(key, v); }
   for (const [key, v] of fillBefore) { before.set(key, v); }
-  return moversRows(now, before, shown);
+  return moversRows(now, before, shown, widget.moversShow);
 }

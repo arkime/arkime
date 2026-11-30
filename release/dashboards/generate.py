@@ -151,10 +151,15 @@ def table(field, length=20, w=2, h=3, title=None, metrics=None, sortMetric=None,
     if title: d['title'] = title
     if expression: d['expression'] = expression
     return d
-def movers(field, title, length=15, w=2, h=3, compare='day', metricType=None, expression=None):
-    # the field's values whose metric changed the most against the same window earlier
+def movers(field, title, length=15, w=2, h=3, compare='day', metricType=None, expression=None, show=None):
+    # the field's values whose metric changed the most against the same window
+    # earlier; show 'new' lists only the values that window didn't have, 'gone'
+    # only the ones it had and this one hasn't
     assert compare in ('hour', 'day', 'week', 'fourWeeks'), f'unknown compare {compare}'
     d = {'field': field, 'viewMode': 'movers', 'width': w, 'height': h, 'length': length, 'compare': compare, 'title': title}
+    if show:
+        assert show in ('new', 'gone'), f'unknown movers show {show}'
+        d['moversShow'] = show
     if metricType: d['metricType'] = metricType
     if expression: d['expression'] = expression
     return d
@@ -284,6 +289,23 @@ OUTBOUND = f'ip.src == {PRIVATE} && ip.dst != {PRIVATE} && ip.dst != {MULTICAST_
 INBOUND = f'ip.src != {PRIVATE} && ip.dst == {PRIVATE}'
 INTERNAL = f'ip.src == {PRIVATE} && ip.dst == {PRIVATE}'
 ADMIN_SHARES = 'smb.share == [*ADMIN$, *C$, *D$, *E$]'
+# TCP health
+SYN_UNANSWERED = 'tcpflags.syn > 0 && tcpflags.syn-ack == 0'
+RESET = 'tcpflags.rst > 0'
+ZERO_WINDOW = 'tcpflags.srcZero > 0 || tcpflags.dstZero > 0'
+# a session that finished a handshake and went encrypted, and one of an
+# application protocol with an encrypted way to run it (not DNS, DHCP and the
+# like, always cleartext) that didn't
+ENCRYPTED = 'encrypted == EXISTS!'
+CLEARTEXT_APP = ('encrypted != EXISTS! && protocols == [http, ftp, telnet, pop3, imap, smtp, ldap, snmp, syslog, sip, irc, mqtt, '
+                 'mysql, postgresql, tds, oracle, redis, vnc, tftp, socks, rlogin, rsh]')
+# UDP services that answer a small request with a large reply, so a forged
+# request makes them flood its "source": replies arriving with no request
+# from the address they arrive at
+REFLECTOR_PORTS = '[19, 53, 111, 123, 137, 161, 389, 520, 1434, 1900, 3283, 3702, 5353, 5683, 10001, 11211, 27015, 37810]'
+AMPLIFICATION = f'ip.protocol == udp && port.src == {REFLECTOR_PORTS} && packets.dst == 0 && bytes.src > 1000'
+# many short logins to the remote access ports
+BRUTE_FORCE = 'port.dst == [22, 23, 3389, 5900, 5901, 5902, 5903, 5904] && session.length < 5000'
 D = {}
 # dashboards that ship beside a capture plugin, written to PLUGIN_OUT
 PLUGINS = {}
@@ -357,6 +379,7 @@ D['http'] = protocol('HTTP', '[http, http2]', P, [
     table('http.request.referer', title='Referrers'), table('http.response.location', title='Redirect targets'),
     table('http.uri.path', title='URI paths'),
     table('ip.src', metrics=['sessions', 'http.bodylen.src'], sortMetric='http.bodylen.src', title='Top uploaders: request body bytes'),
+    bar('http.statuscode', length=6, bucketInterval=100, title='Responses by status class (100-199, 200-299, ...)'),
 ], ['ip.src', 'ip.dst', 'http.method', 'host.http', 'http.uri', 'http.statuscode'], 'http.statuscode')
 
 D['dns'] = protocol('DNS', 'dns', P, [
@@ -713,6 +736,10 @@ D['security'] = plain('Security', 'Weak and legacy protocols, cleartext logins, 
     metric('SSH v1', expression='ssh.ver == "ssh-1.*"', sparkline=True, compare='week', crit=1),
     metric('NXDOMAIN lookups', expression='dns.status == NXDOMAIN', sparkline=True, compare='week'),
     metric('Remote access sessions', expression=REMOTE, sparkline=True, compare='week'),
+    metric('Encrypted sessions', expression=ENCRYPTED, sparkline=True, compare='week'),
+    metric('Cleartext application sessions', expression=CLEARTEXT_APP, sparkline=True, compare='week'),
+    pie('encrypted', title='Encrypted sessions by protocol'),
+    table('protocols', metrics=['sessions', 'bytes'], sortMetric='sessions', expression=CLEARTEXT_APP, title='Protocols of cleartext application sessions'),
     timeofday('Remote access by hour of the week', split='protocols', length=5, w=4, expression=REMOTE),
     matrix(['ip.src', 'protocols'], h=2, title='Remote access clients by protocol', expression=REMOTE),
     pie('tls.version', title='TLS versions', expression='protocols == tls'), bar('http.authtype', title='HTTP authentication types'),
@@ -784,6 +811,10 @@ D['talkers'] = plain('Top Talkers', 'Who is behind a change in traffic: the busi
     movers('host.http', 'Sites that changed the most since the day before'),
     movers('ip.dst:port', 'Destinations that changed the most since the day before'),
     movers('protocols', 'Protocols that changed the most since the day before'),
+    movers('port.dst', 'New destination ports since the week before', compare='week', show='new'),
+    movers('tls.ja4', 'New TLS clients (JA4) since the week before', compare='week', show='new'),
+    movers('ip.dst', 'New destinations since the week before', compare='week', show='new'),
+    movers('ip.src', 'Sources gone quiet since the day before', show='gone'),
     timeline('ip.src', 'Top sources over time', length=10, w=4, h=3, lines=True, overlaid=True),
     timeline('host.http', 'Top HTTP hosts and TLS server names over time', length=10, w=4, h=3, lines=True, overlaid=True),
     timeline('ip.dst', 'Top destinations over time', length=10, w=2, h=3, lines=True, overlaid=True),
@@ -795,6 +826,7 @@ D['talkers'] = plain('Top Talkers', 'Who is behind a change in traffic: the busi
     table('ip.dst:port', metrics=['sessions', 'bytes'], sortMetric='sessions', title='Destinations'),
     table('ip.src', metrics=['sessions', 'host.http'], sortMetric='host.http', agg='cardinality', title='Sources by distinct sites'),
     sankey(['ip.src', 'host.http'], title='Top sources to sites'),
+    sankey(['ip.src', 'asn.dst'], title='Top sources to destination networks (ASN)'),
     sessions(['ip.src', 'ip.dst', 'port.dst', 'protocols', 'host.http', 'tls.ja4', 'bytes']),
 ], folder=A)
 
@@ -834,6 +866,30 @@ D['icmp'] = plain('ICMP', 'ICMP and ICMPv6 sessions: message types and codes, sw
     sessions(['ip.src', 'ip.dst', 'icmp.type', 'icmp.code', 'bytes', 'packets']),
 ], folder=P, expression='protocols == icmp')
 
+D['health'] = plain('Network Health', 'TCP health: handshake round trip times, resets, unanswered SYNs and zero windows by peer, and the DSCP, TTL and VLAN of the traffic', [
+    nav(),
+    metric('p95 initial RTT (ms)', 'initRTT', agg='p95'),
+    metric('Unanswered SYNs', expression=SYN_UNANSWERED, sparkline=True, compare='day'),
+    metric('Sessions with a reset', expression=RESET, sparkline=True, compare='day'),
+    metric('Sessions with a zero window', expression=ZERO_WINDOW, sparkline=True, compare='day'),
+    timeline_plain('p95 initial RTT over time (ms)', w=2, h=2, metricType='initRTT', agg='p95', lines=True),
+    timeline('protocols', 'Sessions with a reset by protocol', length=5, w=2, h=2, expression=RESET),
+    table('ip.dst', metrics=['sessions', 'initRTT'], sortMetric='initRTT', agg='p95', expression='initRTT == EXISTS!', title='Slowest destinations: p95 initial RTT (ms)'),
+    boxplot('protocols', metric='initRTT', expression='initRTT == EXISTS!', title='Initial RTT by protocol (ms)'),
+    table('ip.dst:port', metrics=['sessions', 'ip.src'], sortMetric='sessions', agg='cardinality', expression=SYN_UNANSWERED,
+          title='Unanswered SYNs: destinations by sessions and distinct sources'),
+    table('ip.dst:port', metrics=['sessions', 'tcpflags.rst'], sortMetric='tcpflags.rst', expression=RESET, title='Resets: destinations by reset packets'),
+    table('ip.src', metrics=['sessions', 'tcpflags.srcZero'], sortMetric='tcpflags.srcZero', expression='tcpflags.srcZero > 0',
+          title="Zero windows from clients: sources that couldn't keep up"),
+    table('ip.dst:port', metrics=['sessions', 'tcpflags.dstZero'], sortMetric='tcpflags.dstZero', expression='tcpflags.dstZero > 0',
+          title="Zero windows from servers: destinations that couldn't keep up"),
+    matrix(['ip.src', 'ip.dst'], w=4, title='Zero windows: clients by peer', expression=ZERO_WINDOW),
+    pie('dscp.src', title='DSCP marks (source)'), bar('ttl.src', title='TTLs (source)'),
+    bar('vlan', title='VLANs'), bar('ttl.dst', title='TTLs (destination)'),
+    sessions(['ip.src', 'ip.dst', 'port.dst', 'initRTT', 'tcpflags.rst', 'tcpflags.srcZero', 'tcpflags.dstZero'],
+             title='Sessions with a reset, an unanswered SYN or a zero window', expression=f'{RESET} || {ZERO_WINDOW} || ({SYN_UNANSWERED})'),
+], folder=A)
+
 D['perimeter'] = plain('Perimeter', 'Sessions crossing the network edge, between a private address and the internet: what goes out, what comes in, and how', [
     nav(),
     timeline('protocols', 'Outbound sessions by protocol', length=10, w=2, h=2, expression=OUTBOUND),
@@ -853,6 +909,12 @@ D['perimeter'] = plain('Perimeter', 'Sessions crossing the network edge, between
     metric('Inbound remote access', expression=f'({INBOUND}) && {REMOTE}', sparkline=True, warn=1),
     metric('Outbound long connections', expression=f'({OUTBOUND}) && {LONG}', sparkline=True),
     timeofday('Outbound sessions by hour of the week', w=4, h=2, expression=OUTBOUND),
+    table('ip.dst:port', metrics=['sessions', 'ip.src'], sortMetric='ip.src', agg='cardinality', expression=f'({INBOUND}) && {SYN_UNANSWERED}',
+          title='Unanswered inbound SYNs: targets by distinct sources (scans and floods)'),
+    table('ip.dst', metrics=['sessions', 'ip.src'], sortMetric='ip.src', agg='cardinality', expression=f'({INBOUND}) && {AMPLIFICATION}',
+          title='Possible UDP amplification: internal hosts by distinct reflectors'),
+    table('ip.src', metrics=['sessions', 'ip.dst'], sortMetric='sessions', agg='cardinality', expression=f'({INBOUND}) && {BRUTE_FORCE}',
+          title='Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions'),
     sessions(['ip.src', 'ip.dst', 'port.dst', 'protocols', 'country.dst', 'bytes.src', 'bytes.dst'], title='Inbound sessions', expression=INBOUND),
 ], folder=A, expression=f'({OUTBOUND}) || ({INBOUND})')
 
@@ -868,6 +930,8 @@ D['lateral'] = plain('Lateral Movement', 'Remote access and administration betwe
     table('smb.share', title='SMB shares', metrics=['sessions', 'ip.src'], sortMetric='sessions', agg='cardinality'),
     table('ip.src', title='Admin share clients', metrics=['sessions', 'ip.dst'], sortMetric='sessions', agg='cardinality', expression=ADMIN_SHARES),
     table('dcerpc.interface', h=2, title='DCE/RPC interfaces'), table('smb.fn', h=2, title='SMB files'),
+    table('ip.src', metrics=['sessions', 'ip.dst'], sortMetric='sessions', agg='cardinality', expression=BRUTE_FORCE,
+          title='Brute force: sources by short SSH, Telnet, RDP and VNC sessions'),
     table('ntlm.host', h=2, title='NTLM hosts'), table('ntlm.domain', h=2, title='NTLM domains'),
     table('smb.user', h=2, title='SMB users'), table('krb5.cname', h=2, title='Kerberos clients'),
     circle('Who reaches whom over remote access, by protocol', expression=REMOTE),
@@ -945,6 +1009,7 @@ PLUGINS['suricata'] = plain('Suricata', 'Sessions with a Suricata alert (suricat
     tagcloud('suricata.signature', title='Signatures'), pie('suricata.severity', title='Severity'),
     bar('suricata.category', length=15, h=3, horizontal=True, title='Categories'),
     table('suricata.signature', title='Top signatures', metrics=['sessions', 'bytes'], sortMetric='sessions'),
+    movers('suricata.signature', 'New signatures since the week before', compare='week', show='new'),
     pie('suricata.action', h=2, title='Actions'), table('suricata.signatureId', h=2, title='Signature IDs'),
     table('ip.src', title='Alert sources', metrics=['sessions', 'bytes'], sortMetric='sessions'),
     table('ip.dst:port', title='Alert targets', metrics=['sessions', 'bytes'], sortMetric='sessions'),
@@ -1468,6 +1533,7 @@ I18N["connections"] = {
 }
 I18N["http"] = {
     "de": {
+        "Responses by status class (100-199, 200-299, ...)": "Antworten nach Statusklasse (100-199, 200-299, ...)",
         "HTTP": "HTTP",
         "HTTP sessions: protocols == [http, http2]": "HTTP-Sitzungen: protocols == [http, http2]",
         "Protocols": "Protokolle",
@@ -1488,6 +1554,7 @@ I18N["http"] = {
         "Servers": "Server",
     },
     "es": {
+        "Responses by status class (100-199, 200-299, ...)": "Respuestas por clase de estado (100-199, 200-299, ...)",
         "HTTP": "HTTP",
         "HTTP sessions: protocols == [http, http2]": "Sesiones HTTP: protocols == [http, http2]",
         "Protocols": "Protocolos",
@@ -1508,6 +1575,7 @@ I18N["http"] = {
         "Servers": "Servidores",
     },
     "et": {
+        "Responses by status class (100-199, 200-299, ...)": "Vastused olekuklassi järgi (100-199, 200-299, ...)",
         "HTTP": "HTTP",
         "HTTP sessions: protocols == [http, http2]": "HTTP-seansid: protocols == [http, http2]",
         "Protocols": "Protokollid",
@@ -1528,6 +1596,7 @@ I18N["http"] = {
         "Servers": "Serverid",
     },
     "fr": {
+        "Responses by status class (100-199, 200-299, ...)": "Réponses par classe de statut (100-199, 200-299, ...)",
         "HTTP": "HTTP",
         "HTTP sessions: protocols == [http, http2]": "Sessions HTTP : protocols == [http, http2]",
         "Protocols": "Protocoles",
@@ -1548,6 +1617,7 @@ I18N["http"] = {
         "Servers": "Serveurs",
     },
     "ja": {
+        "Responses by status class (100-199, 200-299, ...)": "ステータスクラス別のレスポンス (100-199, 200-299, ...)",
         "HTTP": "HTTP",
         "HTTP sessions: protocols == [http, http2]": "HTTP セッション: protocols == [http, http2]",
         "Protocols": "プロトコル",
@@ -1568,6 +1638,7 @@ I18N["http"] = {
         "Servers": "サーバー",
     },
     "ko": {
+        "Responses by status class (100-199, 200-299, ...)": "상태 클래스별 응답 (100-199, 200-299, ...)",
         "HTTP": "HTTP",
         "HTTP sessions: protocols == [http, http2]": "HTTP 세션: protocols == [http, http2]",
         "Protocols": "프로토콜",
@@ -1588,6 +1659,7 @@ I18N["http"] = {
         "Servers": "서버",
     },
     "pt-BR": {
+        "Responses by status class (100-199, 200-299, ...)": "Respostas por classe de status (100-199, 200-299, ...)",
         "HTTP": "HTTP",
         "HTTP sessions: protocols == [http, http2]": "Sessões HTTP: protocols == [http, http2]",
         "Protocols": "Protocolos",
@@ -1608,6 +1680,7 @@ I18N["http"] = {
         "Servers": "Servidores",
     },
     "zh": {
+        "Responses by status class (100-199, 200-299, ...)": "按状态类别的响应 (100-199, 200-299, ...)",
         "HTTP": "HTTP",
         "HTTP sessions: protocols == [http, http2]": "HTTP 会话：protocols == [http, http2]",
         "Protocols": "协议",
@@ -7226,6 +7299,10 @@ I18N["software"] = {
 }
 I18N["security"] = {
     "de": {
+        "Encrypted sessions": "Verschlüsselte Sitzungen",
+        "Cleartext application sessions": "Anwendungssitzungen im Klartext",
+        "Encrypted sessions by protocol": "Verschlüsselte Sitzungen nach Protokoll",
+        "Protocols of cleartext application sessions": "Protokolle der Anwendungssitzungen im Klartext",
         "Security": "Sicherheit",
         "Weak and legacy protocols, cleartext logins, failed lookups and remote access paths": "Schwache und veraltete Protokolle, Klartext-Anmeldungen, fehlgeschlagene Namensauflösungen und Fernzugriffswege",
         "Analysis": "Analyse",
@@ -7250,6 +7327,10 @@ I18N["security"] = {
         "Cleartext login sessions": "Sitzungen mit Klartext-Anmeldung",
     },
     "es": {
+        "Encrypted sessions": "Sesiones cifradas",
+        "Cleartext application sessions": "Sesiones de aplicación en texto claro",
+        "Encrypted sessions by protocol": "Sesiones cifradas por protocolo",
+        "Protocols of cleartext application sessions": "Protocolos de las sesiones de aplicación en texto claro",
         "Security": "Seguridad",
         "Weak and legacy protocols, cleartext logins, failed lookups and remote access paths": "Protocolos débiles y heredados, inicios de sesión en texto claro, búsquedas fallidas y vías de acceso remoto",
         "Analysis": "Análisis",
@@ -7274,6 +7355,10 @@ I18N["security"] = {
         "Cleartext login sessions": "Sesiones con inicio de sesión en texto claro",
     },
     "et": {
+        "Encrypted sessions": "Krüpteeritud seansid",
+        "Cleartext application sessions": "Krüpteerimata rakendusseansid",
+        "Encrypted sessions by protocol": "Krüpteeritud seansid protokolli järgi",
+        "Protocols of cleartext application sessions": "Krüpteerimata rakendusseansside protokollid",
         "Security": "Turvalisus",
         "Weak and legacy protocols, cleartext logins, failed lookups and remote access paths": "Nõrgad ja aegunud protokollid, avatekstis sisselogimised, ebaõnnestunud päringud ja kaugjuurdepääsu teed",
         "Analysis": "Analüüs",
@@ -7298,6 +7383,10 @@ I18N["security"] = {
         "Cleartext login sessions": "Avatekstis sisselogimise seansid",
     },
     "fr": {
+        "Encrypted sessions": "Sessions chiffrées",
+        "Cleartext application sessions": "Sessions applicatives en clair",
+        "Encrypted sessions by protocol": "Sessions chiffrées par protocole",
+        "Protocols of cleartext application sessions": "Protocoles des sessions applicatives en clair",
         "Security": "Sécurité",
         "Weak and legacy protocols, cleartext logins, failed lookups and remote access paths": "Protocoles faibles et obsolètes, connexions en clair, résolutions échouées et chemins d'accès à distance",
         "Analysis": "Analyse",
@@ -7322,6 +7411,10 @@ I18N["security"] = {
         "Cleartext login sessions": "Sessions de connexion en clair",
     },
     "ja": {
+        "Encrypted sessions": "暗号化されたセッション",
+        "Cleartext application sessions": "平文のアプリケーションセッション",
+        "Encrypted sessions by protocol": "プロトコル別の暗号化されたセッション",
+        "Protocols of cleartext application sessions": "平文のアプリケーションセッションのプロトコル",
         "Security": "セキュリティ",
         "Weak and legacy protocols, cleartext logins, failed lookups and remote access paths": "脆弱・レガシーなプロトコル、平文ログイン、失敗したルックアップ、リモートアクセス経路",
         "Analysis": "分析",
@@ -7346,6 +7439,10 @@ I18N["security"] = {
         "Cleartext login sessions": "平文ログインセッション",
     },
     "ko": {
+        "Encrypted sessions": "암호화된 세션",
+        "Cleartext application sessions": "평문 애플리케이션 세션",
+        "Encrypted sessions by protocol": "프로토콜별 암호화된 세션",
+        "Protocols of cleartext application sessions": "평문 애플리케이션 세션의 프로토콜",
         "Security": "보안",
         "Weak and legacy protocols, cleartext logins, failed lookups and remote access paths": "취약 및 레거시 프로토콜, 평문 로그인, 실패한 조회 및 원격 접속 경로",
         "Analysis": "분석",
@@ -7370,6 +7467,10 @@ I18N["security"] = {
         "Cleartext login sessions": "평문 로그인 세션",
     },
     "pt-BR": {
+        "Encrypted sessions": "Sessões criptografadas",
+        "Cleartext application sessions": "Sessões de aplicação em texto claro",
+        "Encrypted sessions by protocol": "Sessões criptografadas por protocolo",
+        "Protocols of cleartext application sessions": "Protocolos das sessões de aplicação em texto claro",
         "Security": "Segurança",
         "Weak and legacy protocols, cleartext logins, failed lookups and remote access paths": "Protocolos fracos e legados, logins em texto claro, consultas com falha e caminhos de acesso remoto",
         "Analysis": "Análise",
@@ -7394,6 +7495,10 @@ I18N["security"] = {
         "Cleartext login sessions": "Sessões com login em texto claro",
     },
     "zh": {
+        "Encrypted sessions": "加密会话",
+        "Cleartext application sessions": "明文应用会话",
+        "Encrypted sessions by protocol": "按协议的加密会话",
+        "Protocols of cleartext application sessions": "明文应用会话的协议",
         "Security": "安全",
         "Weak and legacy protocols, cleartext logins, failed lookups and remote access paths": "弱协议和旧版协议、明文登录、失败的查询以及远程访问路径",
         "Analysis": "分析",
@@ -7832,8 +7937,200 @@ I18N["databases"] = {
         "Database tree: clients to servers (click a host to re-root)": "数据库树：客户端到服务器（点击主机可重设根节点）",
     },
 }
+I18N["health"] = {
+    "de": {
+        "Network Health": "Netzwerkzustand",
+        "TCP health: handshake round trip times, resets, unanswered SYNs and zero windows by peer, and the DSCP, TTL and VLAN of the traffic": "TCP-Zustand: Handshake-Umlaufzeiten, Resets, unbeantwortete SYNs und Zero Windows nach Gegenstelle sowie DSCP, TTL und VLAN des Verkehrs",
+        "Analysis": "Analyse",
+        "p95 initial RTT (ms)": "p95 anfängliche RTT (ms)",
+        "Unanswered SYNs": "Unbeantwortete SYNs",
+        "Sessions with a reset": "Sitzungen mit Reset",
+        "Sessions with a zero window": "Sitzungen mit Zero Window",
+        "p95 initial RTT over time (ms)": "p95 anfängliche RTT im Zeitverlauf (ms)",
+        "Sessions with a reset by protocol": "Sitzungen mit Reset nach Protokoll",
+        "Slowest destinations: p95 initial RTT (ms)": "Langsamste Ziele: p95 anfängliche RTT (ms)",
+        "Initial RTT by protocol (ms)": "Anfängliche RTT nach Protokoll (ms)",
+        "Unanswered SYNs: destinations by sessions and distinct sources": "Unbeantwortete SYNs: Ziele nach Sitzungen und eindeutigen Quellen",
+        "Resets: destinations by reset packets": "Resets: Ziele nach Reset-Paketen",
+        "Zero windows from clients: sources that couldn't keep up": "Zero Windows von Clients: Quellen, die nicht mithalten konnten",
+        "Zero windows from servers: destinations that couldn't keep up": "Zero Windows von Servern: Ziele, die nicht mithalten konnten",
+        "Zero windows: clients by peer": "Zero Windows: Clients nach Gegenstelle",
+        "DSCP marks (source)": "DSCP-Markierungen (Quelle)",
+        "TTLs (source)": "TTLs (Quelle)",
+        "VLANs": "VLANs",
+        "TTLs (destination)": "TTLs (Ziel)",
+        "Sessions with a reset, an unanswered SYN or a zero window": "Sitzungen mit Reset, unbeantwortetem SYN oder Zero Window",
+    },
+    "es": {
+        "Network Health": "Salud de la red",
+        "TCP health: handshake round trip times, resets, unanswered SYNs and zero windows by peer, and the DSCP, TTL and VLAN of the traffic": "Salud de TCP: tiempos de ida y vuelta del handshake, resets, SYN sin respuesta y ventanas cero por par, y el DSCP, TTL y VLAN del tráfico",
+        "Analysis": "Análisis",
+        "p95 initial RTT (ms)": "RTT inicial p95 (ms)",
+        "Unanswered SYNs": "SYN sin respuesta",
+        "Sessions with a reset": "Sesiones con reset",
+        "Sessions with a zero window": "Sesiones con ventana cero",
+        "p95 initial RTT over time (ms)": "RTT inicial p95 en el tiempo (ms)",
+        "Sessions with a reset by protocol": "Sesiones con reset por protocolo",
+        "Slowest destinations: p95 initial RTT (ms)": "Destinos más lentos: RTT inicial p95 (ms)",
+        "Initial RTT by protocol (ms)": "RTT inicial por protocolo (ms)",
+        "Unanswered SYNs: destinations by sessions and distinct sources": "SYN sin respuesta: destinos por sesiones y orígenes distintos",
+        "Resets: destinations by reset packets": "Resets: destinos por paquetes de reset",
+        "Zero windows from clients: sources that couldn't keep up": "Ventanas cero de clientes: orígenes que no daban abasto",
+        "Zero windows from servers: destinations that couldn't keep up": "Ventanas cero de servidores: destinos que no daban abasto",
+        "Zero windows: clients by peer": "Ventanas cero: clientes por par",
+        "DSCP marks (source)": "Marcas DSCP (origen)",
+        "TTLs (source)": "TTL (origen)",
+        "VLANs": "VLAN",
+        "TTLs (destination)": "TTL (destino)",
+        "Sessions with a reset, an unanswered SYN or a zero window": "Sesiones con un reset, un SYN sin respuesta o una ventana cero",
+    },
+    "et": {
+        "Network Health": "Võrgu tervis",
+        "TCP health: handshake round trip times, resets, unanswered SYNs and zero windows by peer, and the DSCP, TTL and VLAN of the traffic": "TCP tervis: kätlemise edasi-tagasi ajad, lähtestused, vastamata SYN-id ja nullaknad partneri järgi ning liikluse DSCP, TTL ja VLAN",
+        "Analysis": "Analüüs",
+        "p95 initial RTT (ms)": "p95 algne RTT (ms)",
+        "Unanswered SYNs": "Vastamata SYN-id",
+        "Sessions with a reset": "Lähtestusega seansid",
+        "Sessions with a zero window": "Nullaknaga seansid",
+        "p95 initial RTT over time (ms)": "p95 algne RTT ajas (ms)",
+        "Sessions with a reset by protocol": "Lähtestusega seansid protokolli järgi",
+        "Slowest destinations: p95 initial RTT (ms)": "Aeglaseimad sihtkohad: p95 algne RTT (ms)",
+        "Initial RTT by protocol (ms)": "Algne RTT protokolli järgi (ms)",
+        "Unanswered SYNs: destinations by sessions and distinct sources": "Vastamata SYN-id: sihtkohad seansside ja erinevate allikate järgi",
+        "Resets: destinations by reset packets": "Lähtestused: sihtkohad lähtestuspakettide järgi",
+        "Zero windows from clients: sources that couldn't keep up": "Kliendite nullaknad: allikad, kes ei jõudnud järele",
+        "Zero windows from servers: destinations that couldn't keep up": "Serverite nullaknad: sihtkohad, kes ei jõudnud järele",
+        "Zero windows: clients by peer": "Nullaknad: kliendid partneri järgi",
+        "DSCP marks (source)": "DSCP märgised (allikas)",
+        "TTLs (source)": "TTL-id (allikas)",
+        "VLANs": "VLAN-id",
+        "TTLs (destination)": "TTL-id (sihtkoht)",
+        "Sessions with a reset, an unanswered SYN or a zero window": "Seansid lähtestuse, vastamata SYN-i või nullaknaga",
+    },
+    "fr": {
+        "Network Health": "Santé du réseau",
+        "TCP health: handshake round trip times, resets, unanswered SYNs and zero windows by peer, and the DSCP, TTL and VLAN of the traffic": "Santé TCP : temps aller-retour de la poignée de main, réinitialisations, SYN sans réponse et fenêtres nulles par pair, et le DSCP, le TTL et le VLAN du trafic",
+        "Analysis": "Analyse",
+        "p95 initial RTT (ms)": "RTT initial p95 (ms)",
+        "Unanswered SYNs": "SYN sans réponse",
+        "Sessions with a reset": "Sessions avec réinitialisation",
+        "Sessions with a zero window": "Sessions avec fenêtre nulle",
+        "p95 initial RTT over time (ms)": "RTT initial p95 dans le temps (ms)",
+        "Sessions with a reset by protocol": "Sessions avec réinitialisation par protocole",
+        "Slowest destinations: p95 initial RTT (ms)": "Destinations les plus lentes : RTT initial p95 (ms)",
+        "Initial RTT by protocol (ms)": "RTT initial par protocole (ms)",
+        "Unanswered SYNs: destinations by sessions and distinct sources": "SYN sans réponse : destinations par sessions et sources distinctes",
+        "Resets: destinations by reset packets": "Réinitialisations : destinations par paquets de réinitialisation",
+        "Zero windows from clients: sources that couldn't keep up": "Fenêtres nulles des clients : sources qui ne suivaient pas",
+        "Zero windows from servers: destinations that couldn't keep up": "Fenêtres nulles des serveurs : destinations qui ne suivaient pas",
+        "Zero windows: clients by peer": "Fenêtres nulles : clients par pair",
+        "DSCP marks (source)": "Marquages DSCP (source)",
+        "TTLs (source)": "TTL (source)",
+        "VLANs": "VLAN",
+        "TTLs (destination)": "TTL (destination)",
+        "Sessions with a reset, an unanswered SYN or a zero window": "Sessions avec réinitialisation, SYN sans réponse ou fenêtre nulle",
+    },
+    "ja": {
+        "Network Health": "ネットワークの健全性",
+        "TCP health: handshake round trip times, resets, unanswered SYNs and zero windows by peer, and the DSCP, TTL and VLAN of the traffic": "TCP の健全性: ハンドシェイクの往復時間、リセット、応答のない SYN、相手別のゼロウィンドウ、トラフィックの DSCP・TTL・VLAN",
+        "Analysis": "分析",
+        "p95 initial RTT (ms)": "p95 初期 RTT (ms)",
+        "Unanswered SYNs": "応答のない SYN",
+        "Sessions with a reset": "リセットのあるセッション",
+        "Sessions with a zero window": "ゼロウィンドウのあるセッション",
+        "p95 initial RTT over time (ms)": "p95 初期 RTT の推移 (ms)",
+        "Sessions with a reset by protocol": "プロトコル別のリセットのあるセッション",
+        "Slowest destinations: p95 initial RTT (ms)": "最も遅い宛先: p95 初期 RTT (ms)",
+        "Initial RTT by protocol (ms)": "プロトコル別の初期 RTT (ms)",
+        "Unanswered SYNs: destinations by sessions and distinct sources": "応答のない SYN: セッション数と異なる送信元数別の宛先",
+        "Resets: destinations by reset packets": "リセット: リセットパケット数別の宛先",
+        "Zero windows from clients: sources that couldn't keep up": "クライアントからのゼロウィンドウ: 処理が追いつかなかった送信元",
+        "Zero windows from servers: destinations that couldn't keep up": "サーバーからのゼロウィンドウ: 処理が追いつかなかった宛先",
+        "Zero windows: clients by peer": "ゼロウィンドウ: 相手別のクライアント",
+        "DSCP marks (source)": "DSCP マーク (送信元)",
+        "TTLs (source)": "TTL (送信元)",
+        "VLANs": "VLAN",
+        "TTLs (destination)": "TTL (宛先)",
+        "Sessions with a reset, an unanswered SYN or a zero window": "リセット・応答のない SYN・ゼロウィンドウのあるセッション",
+    },
+    "ko": {
+        "Network Health": "네트워크 상태",
+        "TCP health: handshake round trip times, resets, unanswered SYNs and zero windows by peer, and the DSCP, TTL and VLAN of the traffic": "TCP 상태: 핸드셰이크 왕복 시간, 리셋, 응답 없는 SYN, 상대별 제로 윈도우, 트래픽의 DSCP, TTL, VLAN",
+        "Analysis": "분석",
+        "p95 initial RTT (ms)": "p95 초기 RTT (ms)",
+        "Unanswered SYNs": "응답 없는 SYN",
+        "Sessions with a reset": "리셋이 있는 세션",
+        "Sessions with a zero window": "제로 윈도우가 있는 세션",
+        "p95 initial RTT over time (ms)": "시간별 p95 초기 RTT (ms)",
+        "Sessions with a reset by protocol": "프로토콜별 리셋이 있는 세션",
+        "Slowest destinations: p95 initial RTT (ms)": "가장 느린 목적지: p95 초기 RTT (ms)",
+        "Initial RTT by protocol (ms)": "프로토콜별 초기 RTT (ms)",
+        "Unanswered SYNs: destinations by sessions and distinct sources": "응답 없는 SYN: 세션 및 고유 출발지 수별 목적지",
+        "Resets: destinations by reset packets": "리셋: 리셋 패킷 수별 목적지",
+        "Zero windows from clients: sources that couldn't keep up": "클라이언트의 제로 윈도우: 처리가 따라가지 못한 출발지",
+        "Zero windows from servers: destinations that couldn't keep up": "서버의 제로 윈도우: 처리가 따라가지 못한 목적지",
+        "Zero windows: clients by peer": "제로 윈도우: 상대별 클라이언트",
+        "DSCP marks (source)": "DSCP 표시 (출발지)",
+        "TTLs (source)": "TTL (출발지)",
+        "VLANs": "VLAN",
+        "TTLs (destination)": "TTL (목적지)",
+        "Sessions with a reset, an unanswered SYN or a zero window": "리셋, 응답 없는 SYN 또는 제로 윈도우가 있는 세션",
+    },
+    "pt-BR": {
+        "Network Health": "Saúde da rede",
+        "TCP health: handshake round trip times, resets, unanswered SYNs and zero windows by peer, and the DSCP, TTL and VLAN of the traffic": "Saúde do TCP: tempos de ida e volta do handshake, resets, SYNs sem resposta e janelas zero por par, e o DSCP, TTL e VLAN do tráfego",
+        "Analysis": "Análise",
+        "p95 initial RTT (ms)": "RTT inicial p95 (ms)",
+        "Unanswered SYNs": "SYNs sem resposta",
+        "Sessions with a reset": "Sessões com reset",
+        "Sessions with a zero window": "Sessões com janela zero",
+        "p95 initial RTT over time (ms)": "RTT inicial p95 ao longo do tempo (ms)",
+        "Sessions with a reset by protocol": "Sessões com reset por protocolo",
+        "Slowest destinations: p95 initial RTT (ms)": "Destinos mais lentos: RTT inicial p95 (ms)",
+        "Initial RTT by protocol (ms)": "RTT inicial por protocolo (ms)",
+        "Unanswered SYNs: destinations by sessions and distinct sources": "SYNs sem resposta: destinos por sessões e origens distintas",
+        "Resets: destinations by reset packets": "Resets: destinos por pacotes de reset",
+        "Zero windows from clients: sources that couldn't keep up": "Janelas zero dos clientes: origens que não deram conta",
+        "Zero windows from servers: destinations that couldn't keep up": "Janelas zero dos servidores: destinos que não deram conta",
+        "Zero windows: clients by peer": "Janelas zero: clientes por par",
+        "DSCP marks (source)": "Marcações DSCP (origem)",
+        "TTLs (source)": "TTLs (origem)",
+        "VLANs": "VLANs",
+        "TTLs (destination)": "TTLs (destino)",
+        "Sessions with a reset, an unanswered SYN or a zero window": "Sessões com reset, SYN sem resposta ou janela zero",
+    },
+    "zh": {
+        "Network Health": "网络健康状况",
+        "TCP health: handshake round trip times, resets, unanswered SYNs and zero windows by peer, and the DSCP, TTL and VLAN of the traffic": "TCP 健康状况：握手往返时间、重置、未应答的 SYN、按对端的零窗口，以及流量的 DSCP、TTL 和 VLAN",
+        "Analysis": "分析",
+        "p95 initial RTT (ms)": "p95 初始 RTT (ms)",
+        "Unanswered SYNs": "未应答的 SYN",
+        "Sessions with a reset": "有重置的会话",
+        "Sessions with a zero window": "有零窗口的会话",
+        "p95 initial RTT over time (ms)": "p95 初始 RTT 随时间变化 (ms)",
+        "Sessions with a reset by protocol": "按协议的有重置的会话",
+        "Slowest destinations: p95 initial RTT (ms)": "最慢的目的地：p95 初始 RTT (ms)",
+        "Initial RTT by protocol (ms)": "按协议的初始 RTT (ms)",
+        "Unanswered SYNs: destinations by sessions and distinct sources": "未应答的 SYN：按会话和不同源数的目的地",
+        "Resets: destinations by reset packets": "重置：按重置数据包的目的地",
+        "Zero windows from clients: sources that couldn't keep up": "来自客户端的零窗口：处理不过来的源",
+        "Zero windows from servers: destinations that couldn't keep up": "来自服务器的零窗口：处理不过来的目的地",
+        "Zero windows: clients by peer": "零窗口：按对端的客户端",
+        "DSCP marks (source)": "DSCP 标记（源）",
+        "TTLs (source)": "TTL（源）",
+        "VLANs": "VLAN",
+        "TTLs (destination)": "TTL（目的地）",
+        "Sessions with a reset, an unanswered SYN or a zero window": "有重置、未应答 SYN 或零窗口的会话",
+    },
+}
+
 I18N["talkers"] = {
     "de": {
+        "New destination ports since the week before": "Neue Zielports seit der Vorwoche",
+        "New TLS clients (JA4) since the week before": "Neue TLS-Clients (JA4) seit der Vorwoche",
+        "New destinations since the week before": "Neue Ziele seit der Vorwoche",
+        "Sources gone quiet since the day before": "Seit dem Vortag verstummte Quellen",
+        "Top sources to destination networks (ASN)": "Top-Quellen zu Zielnetzen (ASN)",
         "Top Talkers": "Top-Talker",
         "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before": "Wer hinter einer Verkehrsänderung steckt: die aktivsten Quellen, Websites, Ziele, Protokolle und TLS-Clients im Zeitverlauf, verglichen mit Vortag und Vorwoche",
         "Analysis": "Analyse",
@@ -7859,6 +8156,11 @@ I18N["talkers"] = {
         "Top sources to sites": "Top-Quellen zu Websites",
     },
     "es": {
+        "New destination ports since the week before": "Puertos de destino nuevos desde la semana anterior",
+        "New TLS clients (JA4) since the week before": "Clientes TLS nuevos (JA4) desde la semana anterior",
+        "New destinations since the week before": "Destinos nuevos desde la semana anterior",
+        "Sources gone quiet since the day before": "Orígenes que dejaron de transmitir desde el día anterior",
+        "Top sources to destination networks (ASN)": "Principales orígenes a redes de destino (ASN)",
         "Top Talkers": "Principales interlocutores",
         "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before": "Quién está detrás de un cambio en el tráfico: los orígenes, sitios, destinos, protocolos y clientes TLS más activos en el tiempo, frente al día y la semana anteriores",
         "Analysis": "Análisis",
@@ -7884,6 +8186,11 @@ I18N["talkers"] = {
         "Top sources to sites": "Principales orígenes a sitios",
     },
     "et": {
+        "New destination ports since the week before": "Uued sihtpordid võrreldes eelmise nädalaga",
+        "New TLS clients (JA4) since the week before": "Uued TLS-kliendid (JA4) võrreldes eelmise nädalaga",
+        "New destinations since the week before": "Uued sihtkohad võrreldes eelmise nädalaga",
+        "Sources gone quiet since the day before": "Eelmise päevaga võrreldes vaikseks jäänud allikad",
+        "Top sources to destination networks (ASN)": "Peamised allikad sihtvõrkudeni (ASN)",
         "Top Talkers": "Aktiivseimad suhtlejad",
         "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before": "Kes on liikluse muutuse taga: aktiivseimad allikad, saidid, sihtkohad, protokollid ja TLS-kliendid ajas, võrrelduna eelmise päeva ja nädalaga",
         "Analysis": "Analüüs",
@@ -7909,6 +8216,11 @@ I18N["talkers"] = {
         "Top sources to sites": "Peamised allikad saitidesse",
     },
     "fr": {
+        "New destination ports since the week before": "Nouveaux ports de destination depuis la semaine précédente",
+        "New TLS clients (JA4) since the week before": "Nouveaux clients TLS (JA4) depuis la semaine précédente",
+        "New destinations since the week before": "Nouvelles destinations depuis la semaine précédente",
+        "Sources gone quiet since the day before": "Sources devenues silencieuses depuis la veille",
+        "Top sources to destination networks (ASN)": "Principales sources vers réseaux de destination (ASN)",
         "Top Talkers": "Principaux interlocuteurs",
         "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before": "Qui est à l'origine d'un changement de trafic : les sources, sites, destinations, protocoles et clients TLS les plus actifs dans le temps, comparés à la veille et à la semaine précédente",
         "Analysis": "Analyse",
@@ -7934,6 +8246,11 @@ I18N["talkers"] = {
         "Top sources to sites": "Principales sources vers les sites",
     },
     "ja": {
+        "New destination ports since the week before": "前週から新しい宛先ポート",
+        "New TLS clients (JA4) since the week before": "前週から新しい TLS クライアント (JA4)",
+        "New destinations since the week before": "前週から新しい宛先",
+        "Sources gone quiet since the day before": "前日から通信がなくなった送信元",
+        "Top sources to destination networks (ASN)": "上位の送信元から宛先ネットワーク (ASN)",
         "Top Talkers": "トップトーカー",
         "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before": "トラフィック変化の要因: 最も活発な送信元、サイト、宛先、プロトコル、TLS クライアントの推移を前日・前週と比較",
         "Analysis": "分析",
@@ -7959,6 +8276,11 @@ I18N["talkers"] = {
         "Top sources to sites": "上位送信元からサイトへ",
     },
     "ko": {
+        "New destination ports since the week before": "전주 대비 새 목적지 포트",
+        "New TLS clients (JA4) since the week before": "전주 대비 새 TLS 클라이언트 (JA4)",
+        "New destinations since the week before": "전주 대비 새 목적지",
+        "Sources gone quiet since the day before": "전날 대비 조용해진 출발지",
+        "Top sources to destination networks (ASN)": "상위 출발지에서 목적지 네트워크로 (ASN)",
         "Top Talkers": "주요 통신 호스트",
         "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before": "트래픽 변화의 주체: 가장 활발한 출발지, 사이트, 목적지, 프로토콜 및 TLS 클라이언트의 시간별 추이를 전날 및 지난주와 비교",
         "Analysis": "분석",
@@ -7984,6 +8306,11 @@ I18N["talkers"] = {
         "Top sources to sites": "상위 출발지에서 사이트로",
     },
     "pt-BR": {
+        "New destination ports since the week before": "Portas de destino novas desde a semana anterior",
+        "New TLS clients (JA4) since the week before": "Clientes TLS novos (JA4) desde a semana anterior",
+        "New destinations since the week before": "Destinos novos desde a semana anterior",
+        "Sources gone quiet since the day before": "Origens que silenciaram desde o dia anterior",
+        "Top sources to destination networks (ASN)": "Principais origens para redes de destino (ASN)",
         "Top Talkers": "Maiores geradores de tráfego",
         "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before": "Quem está por trás de uma mudança no tráfego: as origens, sites, destinos, protocolos e clientes TLS mais ativos ao longo do tempo, comparados com o dia e a semana anteriores",
         "Analysis": "Análise",
@@ -8009,6 +8336,11 @@ I18N["talkers"] = {
         "Top sources to sites": "Principais origens para sites",
     },
     "zh": {
+        "New destination ports since the week before": "与前一周相比的新目的端口",
+        "New TLS clients (JA4) since the week before": "与前一周相比的新 TLS 客户端 (JA4)",
+        "New destinations since the week before": "与前一周相比的新目的地",
+        "Sources gone quiet since the day before": "与前一天相比不再活动的源",
+        "Top sources to destination networks (ASN)": "主要源到目的网络 (ASN)",
         "Top Talkers": "流量大户",
         "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before": "流量变化的幕后来源：最繁忙的源、站点、目标、协议和 TLS 客户端随时间的变化，并与前一天和前一周对比",
         "Analysis": "分析",
@@ -8376,6 +8708,9 @@ I18N["icmp"] = {
 }
 I18N["perimeter"] = {
     "de": {
+        "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "Unbeantwortete eingehende SYNs: Ziele nach eindeutigen Quellen (Scans und Floods)",
+        "Possible UDP amplification: internal hosts by distinct reflectors": "Mögliche UDP-Amplification: interne Hosts nach eindeutigen Reflektoren",
+        "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Eingehende Brute-Force-Angriffe: Quellen nach kurzen SSH-, Telnet-, RDP- und VNC-Sitzungen",
         "Perimeter": "Perimeter",
         "Sessions crossing the network edge, between a private address and the internet: what goes out, what comes in, and how": "Sitzungen über die Netzwerkgrenze zwischen einer privaten Adresse und dem Internet: was hinausgeht, was hereinkommt und wie",
         "Analysis": "Analyse",
@@ -8398,6 +8733,9 @@ I18N["perimeter"] = {
         "Outbound sessions by hour of the week": "Ausgehende Sitzungen nach Wochenstunde",
     },
     "es": {
+        "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "SYN entrantes sin respuesta: objetivos por orígenes distintos (escaneos e inundaciones)",
+        "Possible UDP amplification: internal hosts by distinct reflectors": "Posible amplificación UDP: hosts internos por reflectores distintos",
+        "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Fuerza bruta entrante: orígenes por sesiones cortas de SSH, Telnet, RDP y VNC",
         "Perimeter": "Perímetro",
         "Sessions crossing the network edge, between a private address and the internet: what goes out, what comes in, and how": "Sesiones que cruzan el borde de la red, entre una dirección privada e internet: qué sale, qué entra y cómo",
         "Analysis": "Análisis",
@@ -8420,6 +8758,9 @@ I18N["perimeter"] = {
         "Outbound sessions by hour of the week": "Sesiones salientes por hora de la semana",
     },
     "et": {
+        "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "Vastamata sissetulevad SYN-id: sihtmärgid erinevate allikate järgi (skaneerimised ja üleujutused)",
+        "Possible UDP amplification: internal hosts by distinct reflectors": "Võimalik UDP võimendus: sisemised hostid erinevate peegeldajate järgi",
+        "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Sissetulev jõurünne: allikad lühikeste SSH-, Telnet-, RDP- ja VNC-seansside järgi",
         "Perimeter": "Perimeeter",
         "Sessions crossing the network edge, between a private address and the internet: what goes out, what comes in, and how": "Võrgu piiri ületavad seansid privaataadressi ja interneti vahel: mis läheb välja, mis tuleb sisse ja kuidas",
         "Analysis": "Analüüs",
@@ -8442,6 +8783,9 @@ I18N["perimeter"] = {
         "Outbound sessions by hour of the week": "Väljaminevad seansid nädala tunni järgi",
     },
     "fr": {
+        "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "SYN entrants sans réponse : cibles par sources distinctes (scans et inondations)",
+        "Possible UDP amplification: internal hosts by distinct reflectors": "Amplification UDP possible : hôtes internes par réflecteurs distincts",
+        "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Force brute entrante : sources par sessions SSH, Telnet, RDP et VNC courtes",
         "Perimeter": "Périmètre",
         "Sessions crossing the network edge, between a private address and the internet: what goes out, what comes in, and how": "Sessions traversant la bordure du réseau, entre une adresse privée et Internet : ce qui sort, ce qui entre, et comment",
         "Analysis": "Analyse",
@@ -8464,6 +8808,9 @@ I18N["perimeter"] = {
         "Outbound sessions by hour of the week": "Sessions sortantes par heure de la semaine",
     },
     "ja": {
+        "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "応答のない着信 SYN: 異なる送信元数別のターゲット (スキャンとフラッド)",
+        "Possible UDP amplification: internal hosts by distinct reflectors": "UDP 増幅の可能性: 異なるリフレクター数別の内部ホスト",
+        "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "着信ブルートフォース: 短い SSH・Telnet・RDP・VNC セッション別の送信元",
         "Perimeter": "境界",
         "Sessions crossing the network edge, between a private address and the internet: what goes out, what comes in, and how": "ネットワーク境界を越える、プライベートアドレスとインターネット間のセッション: 何が出て、何が入り、どう通信しているか",
         "Analysis": "分析",
@@ -8486,6 +8833,9 @@ I18N["perimeter"] = {
         "Outbound sessions by hour of the week": "曜日・時間帯別アウトバウンドセッション",
     },
     "ko": {
+        "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "응답 없는 인바운드 SYN: 고유 출발지 수별 대상 (스캔 및 플러드)",
+        "Possible UDP amplification: internal hosts by distinct reflectors": "UDP 증폭 가능성: 고유 반사기 수별 내부 호스트",
+        "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "인바운드 무차별 대입: 짧은 SSH, Telnet, RDP, VNC 세션별 출발지",
         "Perimeter": "경계",
         "Sessions crossing the network edge, between a private address and the internet: what goes out, what comes in, and how": "사설 주소와 인터넷 사이에서 네트워크 경계를 넘는 세션: 무엇이 나가고 들어오며 어떤 방식인지",
         "Analysis": "분석",
@@ -8508,6 +8858,9 @@ I18N["perimeter"] = {
         "Outbound sessions by hour of the week": "요일·시간대별 아웃바운드 세션",
     },
     "pt-BR": {
+        "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "SYNs de entrada sem resposta: alvos por origens distintas (varreduras e inundações)",
+        "Possible UDP amplification: internal hosts by distinct reflectors": "Possível amplificação UDP: hosts internos por refletores distintos",
+        "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Força bruta de entrada: origens por sessões curtas de SSH, Telnet, RDP e VNC",
         "Perimeter": "Perímetro",
         "Sessions crossing the network edge, between a private address and the internet: what goes out, what comes in, and how": "Sessões que cruzam a borda da rede, entre um endereço privado e a internet: o que sai, o que entra e como",
         "Analysis": "Análise",
@@ -8530,6 +8883,9 @@ I18N["perimeter"] = {
         "Outbound sessions by hour of the week": "Sessões de saída por hora da semana",
     },
     "zh": {
+        "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "未应答的入站 SYN：按不同源数的目标（扫描和泛洪）",
+        "Possible UDP amplification: internal hosts by distinct reflectors": "可能的 UDP 放大：按不同反射器数的内部主机",
+        "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "入站暴力破解：按短 SSH、Telnet、RDP 和 VNC 会话的源",
         "Perimeter": "边界",
         "Sessions crossing the network edge, between a private address and the internet: what goes out, what comes in, and how": "跨越网络边界、在私有地址与互联网之间的会话：出站内容、入站内容及其方式",
         "Analysis": "分析",
@@ -8554,6 +8910,7 @@ I18N["perimeter"] = {
 }
 I18N["lateral"] = {
     "de": {
+        "Brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Brute-Force-Angriffe: Quellen nach kurzen SSH-, Telnet-, RDP- und VNC-Sitzungen",
         "Lateral Movement": "Lateral Movement",
         "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others": "Fernzugriff und Administration zwischen internen Hosts: Admin-Freigaben, DCE/RPC, NTLM und Kerberos sowie die Hosts, die viele andere erreichen",
         "Analysis": "Analyse",
@@ -8575,6 +8932,7 @@ I18N["lateral"] = {
         "Remote access tree (click a host to re-root)": "Fernzugriffsbaum (Host anklicken, um ihn zur Wurzel zu machen)",
     },
     "es": {
+        "Brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Fuerza bruta: orígenes por sesiones cortas de SSH, Telnet, RDP y VNC",
         "Lateral Movement": "Movimiento lateral",
         "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others": "Acceso remoto y administración entre hosts internos: recursos compartidos administrativos, DCE/RPC, NTLM y Kerberos, y los hosts que alcanzan a muchos otros",
         "Analysis": "Análisis",
@@ -8596,6 +8954,7 @@ I18N["lateral"] = {
         "Remote access tree (click a host to re-root)": "Árbol de acceso remoto (haz clic en un host para cambiar la raíz)",
     },
     "et": {
+        "Brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Jõurünne: allikad lühikeste SSH-, Telnet-, RDP- ja VNC-seansside järgi",
         "Lateral Movement": "Külgliikumine",
         "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others": "Kaugjuurdepääs ja haldus sisehostide vahel: haldusjagamised, DCE/RPC, NTLM ja Kerberos ning hostid, mis jõuavad paljude teisteni",
         "Analysis": "Analüüs",
@@ -8617,6 +8976,7 @@ I18N["lateral"] = {
         "Remote access tree (click a host to re-root)": "Kaugjuurdepääsu puu (juure muutmiseks klõpsa hostil)",
     },
     "fr": {
+        "Brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Force brute : sources par sessions SSH, Telnet, RDP et VNC courtes",
         "Lateral Movement": "Mouvement latéral",
         "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others": "Accès à distance et administration entre hôtes internes : partages d'administration, DCE/RPC, NTLM et Kerberos, et les hôtes qui en atteignent beaucoup d'autres",
         "Analysis": "Analyse",
@@ -8638,6 +8998,7 @@ I18N["lateral"] = {
         "Remote access tree (click a host to re-root)": "Arbre d'accès à distance (cliquez sur un hôte pour en faire la racine)",
     },
     "ja": {
+        "Brute force: sources by short SSH, Telnet, RDP and VNC sessions": "ブルートフォース: 短い SSH・Telnet・RDP・VNC セッション別の送信元",
         "Lateral Movement": "ラテラルムーブメント",
         "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others": "内部ホスト間のリモートアクセスと管理: 管理共有、DCE/RPC、NTLM、Kerberos、多数のホストに接続するホスト",
         "Analysis": "分析",
@@ -8659,6 +9020,7 @@ I18N["lateral"] = {
         "Remote access tree (click a host to re-root)": "リモートアクセスツリー (ホストをクリックでルート変更)",
     },
     "ko": {
+        "Brute force: sources by short SSH, Telnet, RDP and VNC sessions": "무차별 대입: 짧은 SSH, Telnet, RDP, VNC 세션별 출발지",
         "Lateral Movement": "측면 이동",
         "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others": "내부 호스트 간 원격 접속 및 관리: 관리 공유, DCE/RPC, NTLM 및 Kerberos, 그리고 다수의 호스트에 접속하는 호스트",
         "Analysis": "분석",
@@ -8680,6 +9042,7 @@ I18N["lateral"] = {
         "Remote access tree (click a host to re-root)": "원격 접속 트리 (호스트를 클릭해 루트 변경)",
     },
     "pt-BR": {
+        "Brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Força bruta: origens por sessões curtas de SSH, Telnet, RDP e VNC",
         "Lateral Movement": "Movimento lateral",
         "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others": "Acesso remoto e administração entre hosts internos: compartilhamentos administrativos, DCE/RPC, NTLM e Kerberos, e os hosts que acessam muitos outros",
         "Analysis": "Análise",
@@ -8701,6 +9064,7 @@ I18N["lateral"] = {
         "Remote access tree (click a host to re-root)": "Árvore de acesso remoto (clique em um host para torná-lo a raiz)",
     },
     "zh": {
+        "Brute force: sources by short SSH, Telnet, RDP and VNC sessions": "暴力破解：按短 SSH、Telnet、RDP 和 VNC 会话的源",
         "Lateral Movement": "横向移动",
         "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others": "内部主机之间的远程访问和管理：管理共享、DCE/RPC、NTLM 和 Kerberos，以及访问大量其他主机的主机",
         "Analysis": "分析",
@@ -9130,6 +9494,7 @@ I18N["misp"] = {
 }
 I18N["suricata"] = {
     "de": {
+        "New signatures since the week before": "Neue Signaturen seit der Vorwoche",
         "Suricata": "Suricata",
         "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved": "Sitzungen mit einem Suricata-Alarm (Plugin suricata): Signaturen, Kategorien, Schweregrade und Beteiligte",
         "Analysis": "Analyse",
@@ -9148,6 +9513,7 @@ I18N["suricata"] = {
         "Alert tree: sources to targets (click a host to re-root)": "Alarmbaum: Quellen zu Zielen (Host anklicken, um ihn zur Wurzel zu machen)",
     },
     "es": {
+        "New signatures since the week before": "Firmas nuevas desde la semana anterior",
         "Suricata": "Suricata",
         "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved": "Sesiones con una alerta de Suricata (plugin suricata): firmas, categorías, severidades y quién estuvo involucrado",
         "Analysis": "Análisis",
@@ -9166,6 +9532,7 @@ I18N["suricata"] = {
         "Alert tree: sources to targets (click a host to re-root)": "Árbol de alertas: orígenes a objetivos (haz clic en un host para cambiar la raíz)",
     },
     "et": {
+        "New signatures since the week before": "Uued signatuurid võrreldes eelmise nädalaga",
         "Suricata": "Suricata",
         "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved": "Suricata hoiatusega seansid (suricata plugin): signatuurid, kategooriad, tõsidusastmed ja osalejad",
         "Analysis": "Analüüs",
@@ -9184,6 +9551,7 @@ I18N["suricata"] = {
         "Alert tree: sources to targets (click a host to re-root)": "Hoiatuste puu: allikad sihtmärkideni (juure muutmiseks klõpsa hostil)",
     },
     "fr": {
+        "New signatures since the week before": "Nouvelles signatures depuis la semaine précédente",
         "Suricata": "Suricata",
         "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved": "Sessions avec une alerte Suricata (plugin suricata) : signatures, catégories, sévérités et acteurs impliqués",
         "Analysis": "Analyse",
@@ -9202,6 +9570,7 @@ I18N["suricata"] = {
         "Alert tree: sources to targets (click a host to re-root)": "Arbre des alertes : des sources vers les cibles (cliquez sur un hôte pour en faire la racine)",
     },
     "ja": {
+        "New signatures since the week before": "前週から新しいシグネチャ",
         "Suricata": "Suricata",
         "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved": "Suricata アラートのあるセッション (suricata プラグイン): シグネチャ、カテゴリ、重大度、関与したホスト",
         "Analysis": "分析",
@@ -9220,6 +9589,7 @@ I18N["suricata"] = {
         "Alert tree: sources to targets (click a host to re-root)": "アラートツリー: 送信元から対象へ (ホストをクリックでルート変更)",
     },
     "ko": {
+        "New signatures since the week before": "전주 대비 새 시그니처",
         "Suricata": "Suricata",
         "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved": "Suricata 경보가 있는 세션 (suricata 플러그인): 시그니처, 카테고리, 심각도 및 관련 호스트",
         "Analysis": "분석",
@@ -9238,6 +9608,7 @@ I18N["suricata"] = {
         "Alert tree: sources to targets (click a host to re-root)": "경보 트리: 출발지에서 대상으로 (호스트를 클릭해 루트 변경)",
     },
     "pt-BR": {
+        "New signatures since the week before": "Assinaturas novas desde a semana anterior",
         "Suricata": "Suricata",
         "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved": "Sessões com alerta do Suricata (plugin suricata): assinaturas, categorias, severidades e quem estava envolvido",
         "Analysis": "Análise",
@@ -9256,6 +9627,7 @@ I18N["suricata"] = {
         "Alert tree: sources to targets (click a host to re-root)": "Árvore de alertas: origens para alvos (clique em um host para torná-lo a raiz)",
     },
     "zh": {
+        "New signatures since the week before": "与前一周相比的新签名",
         "Suricata": "Suricata",
         "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved": "含 Suricata 告警的会话（suricata 插件）：签名、类别、严重性和相关方",
         "Analysis": "分析",
