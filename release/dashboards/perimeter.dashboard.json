@@ -235,6 +235,23 @@
       },
       {
         "id": "w20",
+        "field": "http.user-agent",
+        "viewMode": "table",
+        "width": 4,
+        "height": 2,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "ip.src"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "metricAgg": "cardinality",
+        "title": "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources",
+        "expression": "(ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8]) && http.user-agent == [curl/*, Wget/*, python-requests/*, Python-urllib/*, python-httpx/*, aiohttp/*, Go-http-client/*, libwww-perl/*, *WindowsPowerShell/*, Nim*httpclient*]"
+      },
+      {
+        "id": "w21",
         "field": "ip.src",
         "viewMode": "table",
         "width": 2,
@@ -251,7 +268,24 @@
         "expression": "(ip.src != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]) && port.dst == [22, 23, 3389, 5900, 5901, 5902, 5903, 5904] && session.length < 5000"
       },
       {
-        "id": "w21",
+        "id": "w22",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "host.http"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "metricAgg": "cardinality",
+        "title": "Outbound scripted clients: sources by distinct sites",
+        "expression": "(ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8]) && http.user-agent == [curl/*, Wget/*, python-requests/*, Python-urllib/*, python-httpx/*, aiohttp/*, Go-http-client/*, libwww-perl/*, *WindowsPowerShell/*, Nim*httpclient*]"
+      },
+      {
+        "id": "w23",
         "field": "stoptime",
         "fields": [
           "stoptime",
@@ -296,7 +330,9 @@
       "Outbound sessions by hour of the week": "Ausgehende Sitzungen nach Wochenstunde",
       "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "Unbeantwortete eingehende SYNs: Ziele nach eindeutigen Quellen (Scans und Floods)",
       "Possible UDP amplification: internal hosts by distinct reflectors": "Mögliche UDP-Amplification: interne Hosts nach eindeutigen Reflektoren",
-      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Eingehende Brute-Force-Angriffe: Quellen nach kurzen SSH-, Telnet-, RDP- und VNC-Sitzungen"
+      "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources": "Ausgehende skriptgesteuerte Clients (curl, Wget, Python, Go, Perl, PowerShell): User-Agents nach eindeutigen Quellen",
+      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Eingehende Brute-Force-Angriffe: Quellen nach kurzen SSH-, Telnet-, RDP- und VNC-Sitzungen",
+      "Outbound scripted clients: sources by distinct sites": "Ausgehende skriptgesteuerte Clients: Quellen nach eindeutigen Sites"
     },
     "es": {
       "Perimeter": "Perímetro",
@@ -321,7 +357,9 @@
       "Outbound sessions by hour of the week": "Sesiones salientes por hora de la semana",
       "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "SYN entrantes sin respuesta: objetivos por orígenes distintos (escaneos e inundaciones)",
       "Possible UDP amplification: internal hosts by distinct reflectors": "Posible amplificación UDP: hosts internos por reflectores distintos",
-      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Fuerza bruta entrante: orígenes por sesiones cortas de SSH, Telnet, RDP y VNC"
+      "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources": "Clientes con scripts salientes (curl, Wget, Python, Go, Perl, PowerShell): user agents por orígenes distintos",
+      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Fuerza bruta entrante: orígenes por sesiones cortas de SSH, Telnet, RDP y VNC",
+      "Outbound scripted clients: sources by distinct sites": "Clientes con scripts salientes: orígenes por sitios distintos"
     },
     "et": {
       "Perimeter": "Perimeeter",
@@ -346,7 +384,9 @@
       "Outbound sessions by hour of the week": "Väljaminevad seansid nädala tunni järgi",
       "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "Vastamata sissetulevad SYN-id: sihtmärgid erinevate allikate järgi (skaneerimised ja üleujutused)",
       "Possible UDP amplification: internal hosts by distinct reflectors": "Võimalik UDP võimendus: sisemised hostid erinevate peegeldajate järgi",
-      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Sissetulev jõurünne: allikad lühikeste SSH-, Telnet-, RDP- ja VNC-seansside järgi"
+      "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources": "Väljaminevad skriptitud kliendid (curl, Wget, Python, Go, Perl, PowerShell): kasutajaagendid erinevate allikate järgi",
+      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Sissetulev jõurünne: allikad lühikeste SSH-, Telnet-, RDP- ja VNC-seansside järgi",
+      "Outbound scripted clients: sources by distinct sites": "Väljaminevad skriptitud kliendid: allikad erinevate saitide järgi"
     },
     "fr": {
       "Perimeter": "Périmètre",
@@ -371,7 +411,9 @@
       "Outbound sessions by hour of the week": "Sessions sortantes par heure de la semaine",
       "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "SYN entrants sans réponse : cibles par sources distinctes (scans et inondations)",
       "Possible UDP amplification: internal hosts by distinct reflectors": "Amplification UDP possible : hôtes internes par réflecteurs distincts",
-      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Force brute entrante : sources par sessions SSH, Telnet, RDP et VNC courtes"
+      "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources": "Clients scriptés sortants (curl, Wget, Python, Go, Perl, PowerShell) : user agents par sources distinctes",
+      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Force brute entrante : sources par sessions SSH, Telnet, RDP et VNC courtes",
+      "Outbound scripted clients: sources by distinct sites": "Clients scriptés sortants : sources par sites distincts"
     },
     "ja": {
       "Perimeter": "境界",
@@ -396,7 +438,9 @@
       "Outbound sessions by hour of the week": "曜日・時間帯別アウトバウンドセッション",
       "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "応答のない着信 SYN: 異なる送信元数別のターゲット (スキャンとフラッド)",
       "Possible UDP amplification: internal hosts by distinct reflectors": "UDP 増幅の可能性: 異なるリフレクター数別の内部ホスト",
-      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "着信ブルートフォース: 短い SSH・Telnet・RDP・VNC セッション別の送信元"
+      "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources": "送信方向のスクリプトクライアント (curl、Wget、Python、Go、Perl、PowerShell): 異なる送信元数別のユーザーエージェント",
+      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "着信ブルートフォース: 短い SSH・Telnet・RDP・VNC セッション別の送信元",
+      "Outbound scripted clients: sources by distinct sites": "送信方向のスクリプトクライアント: 異なるサイト数別の送信元"
     },
     "ko": {
       "Perimeter": "경계",
@@ -421,7 +465,9 @@
       "Outbound sessions by hour of the week": "요일·시간대별 아웃바운드 세션",
       "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "응답 없는 인바운드 SYN: 고유 출발지 수별 대상 (스캔 및 플러드)",
       "Possible UDP amplification: internal hosts by distinct reflectors": "UDP 증폭 가능성: 고유 반사기 수별 내부 호스트",
-      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "인바운드 무차별 대입: 짧은 SSH, Telnet, RDP, VNC 세션별 출발지"
+      "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources": "아웃바운드 스크립트 클라이언트 (curl, Wget, Python, Go, Perl, PowerShell): 고유 출발지 수별 사용자 에이전트",
+      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "인바운드 무차별 대입: 짧은 SSH, Telnet, RDP, VNC 세션별 출발지",
+      "Outbound scripted clients: sources by distinct sites": "아웃바운드 스크립트 클라이언트: 고유 사이트 수별 출발지"
     },
     "pt-BR": {
       "Perimeter": "Perímetro",
@@ -446,7 +492,9 @@
       "Outbound sessions by hour of the week": "Sessões de saída por hora da semana",
       "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "SYNs de entrada sem resposta: alvos por origens distintas (varreduras e inundações)",
       "Possible UDP amplification: internal hosts by distinct reflectors": "Possível amplificação UDP: hosts internos por refletores distintos",
-      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Força bruta de entrada: origens por sessões curtas de SSH, Telnet, RDP e VNC"
+      "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources": "Clientes com scripts de saída (curl, Wget, Python, Go, Perl, PowerShell): user agents por origens distintas",
+      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Força bruta de entrada: origens por sessões curtas de SSH, Telnet, RDP e VNC",
+      "Outbound scripted clients: sources by distinct sites": "Clientes com scripts de saída: origens por sites distintos"
     },
     "zh": {
       "Perimeter": "边界",
@@ -471,7 +519,9 @@
       "Outbound sessions by hour of the week": "按一周中各小时的出站会话",
       "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "未应答的入站 SYN：按不同源数的目标（扫描和泛洪）",
       "Possible UDP amplification: internal hosts by distinct reflectors": "可能的 UDP 放大：按不同反射器数的内部主机",
-      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "入站暴力破解：按短 SSH、Telnet、RDP 和 VNC 会话的源"
+      "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources": "出站脚本客户端（curl、Wget、Python、Go、Perl、PowerShell）：按不同源数的用户代理",
+      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "入站暴力破解：按短 SSH、Telnet、RDP 和 VNC 会话的源",
+      "Outbound scripted clients: sources by distinct sites": "出站脚本客户端：按不同站点数的源"
     },
     "x-pl": {
       "Perimeter": "Erimeterpay",
@@ -496,7 +546,9 @@
       "Outbound sessions by hour of the week": "Outboundway essionssay byay ourhay ofway ethay eekway",
       "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "Unansweredway inboundway SYNsay: argetstay byay istinctday ourcessay (ansscay andway oodsflay)",
       "Possible UDP amplification: internal hosts by distinct reflectors": "Ossiblepay UDPway amplificationway: internalway ostshay byay istinctday eflectorsray",
-      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Inboundway utebray orcefay: ourcessay byay ortshay SSHay, Elnettay, RDPay andway VNCay essionssay"
+      "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources": "Outboundway iptedscray ientsclay (urlcay, Etwgay, Onpythay, Ogay, Erlpay, OwerShellpay): userway agentsway byay istinctday ourcessay",
+      "Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Inboundway utebray orcefay: ourcessay byay ortshay SSHay, Elnettay, RDPay andway VNCay essionssay",
+      "Outbound scripted clients: sources by distinct sites": "Outboundway iptedscray ientsclay: ourcessay byay istinctday itessay"
     }
   }
 }

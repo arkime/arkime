@@ -143,8 +143,9 @@ def pie(field, length=8, w=2, h=2, title=None, expression=None, other=True):
     if title: d['title'] = title
     if expression: d['expression'] = expression
     return d
-def table(field, length=20, w=2, h=3, title=None, metrics=None, sortMetric=None, expression=None, agg=None, sparkline=False):
+def table(field, length=20, w=2, h=3, title=None, metrics=None, sortMetric=None, expression=None, agg=None, sparkline=False, order=None):
     d = {'field': field, 'viewMode': 'table', 'width': w, 'height': h, 'length': length}
+    if order: d['order'] = order  # asc: the bottom N, fewest first
     if sparkline: d['sparkline'] = True  # each row's value over the time range
     if metrics: d['metrics'] = metrics
     if sortMetric: d['sortMetric'] = sortMetric; d['metricType'] = sortMetric
@@ -317,6 +318,35 @@ REFLECTOR_PORTS = '[19, 53, 111, 123, 137, 161, 389, 520, 1434, 1900, 3283, 3702
 AMPLIFICATION = f'ip.protocol == udp && port.src == {REFLECTOR_PORTS} && packets.dst == 0 && bytes.src > 1000'
 # many short logins to the remote access ports
 BRUTE_FORCE = 'port.dst == [22, 23, 3389, 5900, 5901, 5902, 5903, 5904] && session.length < 5000'
+# failed logins: Kerberos bad password, unknown or locked account; LDAP binds
+# refused; HTTP and SIP challenges never answered with a success (a 401 alone
+# is just the first step of digest, NTLM and Negotiate)
+AUTH_FAIL = ('krb5.error == [KDC_ERR_PREAUTH_FAILED, KDC_ERR_C_PRINCIPAL_UNKNOWN, KDC_ERR_CLIENT_REVOKED, KDC_ERR_KEY_EXPIRED] || '
+             'ldap.result == [invalidCredentials, inappropriateAuthentication] || '
+             '(http.statuscode == 401 && http.statuscode != [200, 204, 206, 301, 302, 304]) || '
+             '(sip.statuscode == [401, 403, 407] && sip.statuscode != 200)')
+KRB5_FAIL = 'krb5.error == [KDC_ERR_PREAUTH_FAILED, KDC_ERR_C_PRINCIPAL_UNKNOWN, KDC_ERR_CLIENT_REVOKED, KDC_ERR_KEY_EXPIRED]'
+# what a capture should never see much of. Each needs the start of the
+# connection (its SYN or SYN-ACK), so the tail of an idle connection, split
+# into a session of its own by the idle timeout, doesn't count. TCP data after
+# a SYN with nothing back: only one direction of the link reaches the sensor.
+# A connection that happened (a SYN-ACK, or data back) with its SYN or SYN-ACK
+# missing: dropped packets. Traffic between two internet addresses: a tap on
+# transit traffic. And port 443 that isn't TLS
+ONE_WAY = 'ip.protocol == tcp && tcpflags.syn > 0 && databytes.src > 0 && packets.dst == 0'
+MISSED_HANDSHAKE = ('ip.protocol == tcp && ((tcpflags.syn == 0 && tcpflags.syn-ack > 0) || '
+                    '(tcpflags.syn > 0 && tcpflags.syn-ack == 0 && databytes.dst > 0))')
+REMOTE_TO_REMOTE = f'ip.protocol == [tcp, udp] && ip.src != {PRIVATE} && ip.dst != {PRIVATE} && ip.dst != {MULTICAST_BROADCAST} && ip.src != 0.0.0.0'
+NOT_TLS_443 = 'ip.protocol == tcp && tcpflags.syn > 0 && port.dst == 443 && databytes.src > 0 && protocols != [tls, http2]'
+# scripted and command line HTTP clients
+TOOL_UA = ('http.user-agent == [curl/*, Wget/*, python-requests/*, Python-urllib/*, python-httpx/*, aiohttp/*, '
+           'Go-http-client/*, libwww-perl/*, *WindowsPowerShell/*, Nim*httpclient*]')
+# an executable whose URL path doesn't say so (a path is stored as sent, so
+# both cases), but not Windows and Edge updates from Microsoft's delivery
+# optimization CDN, which name every file by a GUID
+HIDDEN_EXE = ('http.bodymagic == [application/x-dosexec, application/x-executable, application/x-msdownload, '
+              'application/vnd.microsoft.portable-executable, application/x-elf, application/x-mach-binary] && '
+              'http.uri.path != [*.exe, *.EXE, *.Exe, *.dll, *.DLL, *.msi, *.MSI, *.msu, *.sys, *.scr, *.com, *.bin, *.so, *.elf, *.dylib, /filestreamingservice/files/*]')
 D = {}
 # dashboards that ship beside a capture plugin, written to PLUGIN_OUT
 PLUGINS = {}
@@ -407,6 +437,8 @@ D['dns'] = protocol('DNS', 'dns', P, [
     table('dns.query.host', title='TXT and NULL queries', expression=TXT_NULL),
     table('dns.query.host', title='Short lived answers (TTL under a minute, not mDNS)', expression='dns.answer.ttl < 60 && port.dst != 5353'),
     table('dns.answer.cname', h=2, title='CNAME answers'), table('dns.answer.txt', h=2, title='TXT answers'),
+    table('ip.src', w=4, h=2, metrics=['sessions', 'databytes.src'], sortMetric='databytes.src', expression='databytes.src > 5000',
+          title='Clients sending over 5 KB of queries in a session (tunnels, exfiltration)'),
 ], ['ip.src', 'ip.dst', 'dns.query.host', 'dns.query.type', 'dns.status', 'ip.dns'], 'dns.query.type',
    annotations=[mark('dns.query.type == NULL', 'NULL queries (a tunneling sign)')])
 
@@ -706,8 +738,10 @@ D['tunnels'] = plain('Tunnels', 'Encapsulated sessions: GRE, VXLAN, Geneve, ERSP
 # email.bodymagic (an encoded MIME part, in practice an attachment) rather than
 # email.fn: searching by email fields needs the emailSearch permission, and a
 # dashboard filter that fails takes every widget with it
-FILES = 'http.md5 == EXISTS! || email.bodymagic == EXISTS! || smb.fn == EXISTS! || ftp.filename == EXISTS! || tftp.filename == EXISTS!'
 EXE = 'http.bodymagic == [application/x-dosexec, application/x-executable, application/x-msdownload, application/vnd.microsoft.portable-executable, application/x-elf, application/x-mach-binary, application/zip, application/x-rar, application/x-7z-compressed, application/gzip, application/x-gzip]'
+# a file by its hash, name or type: an HTTP body without an MD5 (a partial
+# download, say) still counts when it's an executable or archive
+FILES = 'http.md5 == EXISTS! || email.bodymagic == EXISTS! || smb.fn == EXISTS! || ftp.filename == EXISTS! || tftp.filename == EXISTS! || ' + EXE
 D['files'] = plain('Files', 'Sessions that carried a file: HTTP bodies, SMB and FTP files and email attachments', [
     nav(),
     timeline('protocols', 'Sessions with files by protocol', length=10),
@@ -718,6 +752,7 @@ D['files'] = plain('Files', 'Sessions that carried a file: HTTP bodies, SMB and 
     table('http.uri', title='Executable and archive URIs', expression=EXE), table('http.md5', title='HTTP body MD5s'),
     table('host.http', title='Hosts serving executables and archives', expression=EXE),
     table('ip.src', title='Clients fetching executables and archives', expression=EXE),
+    sessions(['ip.src', 'ip.dst', 'host.http', 'http.uri.path', 'http.bodymagic'], title='Executables served under a name that hides it', expression=HIDDEN_EXE),
     sessions(['ip.src', 'ip.dst', 'protocols', 'http.uri', 'smb.fn', 'email.fn', 'ftp.filename']),
 ], folder=A, expression=FILES)
 
@@ -734,12 +769,19 @@ D['software'] = plain('Software', 'Client and server software seen on the wire: 
     table('dhcp.classId', h=2, title='DHCP class IDs'), table('rdp.client-build', h=2, title='RDP client builds'),
     table('sip.user-agent', h=2, title='SIP user agents'), table('ssdp.server', h=2, title='SSDP servers'),
     table('email.x-mailer', h=2, title='Mailers'), table('stun.software', h=2, title='STUN software'),
+    # the least common: seen from the fewest internal hosts, rarest first
+    table('tls.ja4', metrics=['sessions', 'ip.src'], sortMetric='ip.src', agg='cardinality', order='asc', expression=f'ip.src == {PRIVATE}',
+          title='Rarest TLS clients (JA4): fewest internal hosts'),
+    table('ssh.hassh', metrics=['sessions', 'ip.src'], sortMetric='ip.src', agg='cardinality', order='asc', expression=f'ip.src == {PRIVATE}',
+          title='Rarest SSH clients (HASSH): fewest internal hosts'),
+    table('host.http', w=4, metrics=['sessions', 'ip.src'], sortMetric='ip.src', agg='cardinality', order='asc', expression=f'ip.src == {PRIVATE} && protocols == tls',
+          title='Rarest TLS server names: fewest internal hosts'),
 ], folder=A)
 
 # only core fields: intel (zeekintel, MISP) fields exist only where that plugin or source runs
-D['security'] = plain('Security', 'Weak and legacy protocols, cleartext logins, failed lookups and remote access paths', [
+D['security'] = plain('Security', 'Weak and legacy protocols, cleartext and failed logins, failed lookups and remote access paths', [
     nav(),
-    timeline('protocols', 'Remote access sessions by protocol', length=10, expression=REMOTE,
+    timeline('protocols', 'Remote access sessions by protocol', length=10, w=4, expression=REMOTE,
              annotations=[mark(SMB1, 'SMBv1'), mark('ssh.ver == "ssh-1.*"', 'SSH v1', '#8e24aa'), mark('protocols == telnet', 'Telnet', '#fb8c00')]),
     # each against the week before; amber or red as soon as there is one
     metric('Legacy TLS', expression=LEGACY_TLS, sparkline=True, compare='week', warn=1),
@@ -750,7 +792,7 @@ D['security'] = plain('Security', 'Weak and legacy protocols, cleartext logins, 
     metric('Remote access sessions', expression=REMOTE, sparkline=True, compare='week'),
     metric('Encrypted sessions', expression=ENCRYPTED, sparkline=True, compare='week'),
     metric('Cleartext application sessions', expression=CLEARTEXT_APP, sparkline=True, compare='week'),
-    pie('encrypted', title='Encrypted sessions by protocol'),
+    pie('encrypted', h=3, title='Encrypted sessions by protocol'),
     table('protocols', metrics=['sessions', 'bytes'], sortMetric='sessions', expression=CLEARTEXT_APP, title='Protocols of cleartext application sessions'),
     timeofday('Remote access by hour of the week', split='protocols', length=5, w=4, expression=REMOTE),
     matrix(['ip.src', 'protocols'], h=2, title='Remote access clients by protocol', expression=REMOTE),
@@ -760,6 +802,18 @@ D['security'] = plain('Security', 'Weak and legacy protocols, cleartext logins, 
     table('dns.query.host', title='NXDOMAIN queries', expression='dns.status == NXDOMAIN'),
     scatter('ip.src', w=4, title='Remote access clients by sessions and bytes', expression=REMOTE),
     tree('Remote access tree: SSH, RDP, SMB, Kerberos, DCE/RPC, NTLM, WinRM, VNC, Telnet (click a host to re-root)', expression=REMOTE),
+    # failed logins: password spraying and brute force against Kerberos, LDAP, HTTP and SIP
+    metric('Failed logins', expression=AUTH_FAIL, sparkline=True, compare='week', w=2),
+    timeline('protocols', 'Failed logins by protocol', length=5, w=2, h=1, expression=AUTH_FAIL),
+    table('ip.src', metrics=['sessions', 'ip.dst'], sortMetric='sessions', agg='cardinality', expression=AUTH_FAIL,
+          title='Failed logins: clients by sessions and distinct servers'),
+    table('ip.dst:port', metrics=['sessions', 'ip.src'], sortMetric='sessions', agg='cardinality', expression=AUTH_FAIL,
+          title='Failed logins: servers by sessions and distinct clients'),
+    table('ip.src', metrics=['sessions', 'krb5.cname'], sortMetric='krb5.cname', agg='cardinality', expression=KRB5_FAIL,
+          title='Password spraying: clients by distinct Kerberos accounts that failed'),
+    pie('krb5.error', h=3, title='Kerberos errors', expression='krb5.error == EXISTS! && krb5.error != KDC_ERR_PREAUTH_REQUIRED'),
+    table('krb5.cname', title='Kerberos accounts that failed', expression=KRB5_FAIL),
+    table('ldap.bindname', title='LDAP binds that failed', expression='ldap.result == [invalidCredentials, inappropriateAuthentication]'),
     tagcloud('tags', w=4, h=2, title='Session tags'),
     sessions(['ip.src', 'ip.dst', 'port.dst', 'protocols', 'user', 'http.authtype'], title='Cleartext login sessions', expression=CLEARTEXT),
 ], folder=A)
@@ -902,6 +956,29 @@ D['health'] = plain('Network Health', 'TCP health: handshake round trip times, r
              title='Sessions with a reset, an unanswered SYN or a zero window', expression=f'{RESET} || {ZERO_WINDOW} || ({SYN_UNANSWERED})'),
 ], folder=A)
 
+D['capture'] = plain('Capture Quality', "Signs the sensor isn't seeing all of the traffic: TCP seen one way only, TCP missing a handshake packet, traffic between two internet addresses and port 443 that isn't TLS, by capture node and VLAN", [
+    nav(),
+    metric('TCP sessions seen one way only', expression=ONE_WAY, sparkline=True, compare='day'),
+    metric('TCP sessions missing a handshake packet', expression=MISSED_HANDSHAKE, sparkline=True, compare='day'),
+    metric('Sessions between two internet addresses', expression=REMOTE_TO_REMOTE, sparkline=True, compare='day'),
+    metric("Port 443 sessions that aren't TLS", expression=NOT_TLS_443, sparkline=True, compare='day'),
+    timeline('node', 'TCP seen one way only by capture node', length=10, w=2, h=2, expression=ONE_WAY, lines=True),
+    timeline('node', 'TCP missing a handshake packet by capture node', length=10, w=2, h=2, expression=MISSED_HANDSHAKE, lines=True),
+    bar('vlan', title='TCP seen one way only by VLAN', expression=ONE_WAY),
+    table('ip.dst:port', metrics=['sessions', 'ip.src'], sortMetric='sessions', agg='cardinality', expression=ONE_WAY,
+          title='TCP seen one way only: destinations by sessions and distinct sources'),
+    bar('vlan', title='TCP missing a handshake packet by VLAN', expression=MISSED_HANDSHAKE),
+    table('ip.dst:port', metrics=['sessions', 'ip.src'], sortMetric='sessions', agg='cardinality', expression=MISSED_HANDSHAKE,
+          title='TCP missing a handshake packet: destinations by sessions and distinct sources'),
+    sankey(['ip.src', 'ip.dst'], w=2, title='Between two internet addresses: sources to destinations', expression=REMOTE_TO_REMOTE),
+    table('node', metrics=['sessions', 'bytes'], sortMetric='sessions', expression=REMOTE_TO_REMOTE, title='Between two internet addresses: capture nodes'),
+    pie('protocols', h=3, title="What port 443 carries when it isn't TLS", expression=NOT_TLS_443),
+    table('ip.dst', metrics=['sessions', 'ip.src'], sortMetric='sessions', agg='cardinality', expression=NOT_TLS_443,
+          title="Port 443 servers that don't speak TLS"),
+    sessions(['node', 'ip.src', 'ip.dst', 'port.dst', 'protocols', 'packets.src', 'packets.dst'],
+             title='TCP seen one way only', expression=ONE_WAY),
+], folder=A)
+
 D['perimeter'] = plain('Perimeter', 'Sessions crossing the network edge, between a private address and the internet: what goes out, what comes in, and how', [
     nav(),
     timeline('protocols', 'Outbound sessions by protocol', length=10, w=2, h=2, expression=OUTBOUND),
@@ -925,8 +1002,12 @@ D['perimeter'] = plain('Perimeter', 'Sessions crossing the network edge, between
           title='Unanswered inbound SYNs: targets by distinct sources (scans and floods)'),
     table('ip.dst', metrics=['sessions', 'ip.src'], sortMetric='ip.src', agg='cardinality', expression=f'({INBOUND}) && {AMPLIFICATION}',
           title='Possible UDP amplification: internal hosts by distinct reflectors'),
+    table('http.user-agent', w=4, h=2, metrics=['sessions', 'ip.src'], sortMetric='sessions', agg='cardinality', expression=f'({OUTBOUND}) && {TOOL_UA}',
+          title='Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources'),
     table('ip.src', metrics=['sessions', 'ip.dst'], sortMetric='sessions', agg='cardinality', expression=f'({INBOUND}) && {BRUTE_FORCE}',
           title='Inbound brute force: sources by short SSH, Telnet, RDP and VNC sessions'),
+    table('ip.src', metrics=['sessions', 'host.http'], sortMetric='sessions', agg='cardinality', expression=f'({OUTBOUND}) && {TOOL_UA}',
+          title='Outbound scripted clients: sources by distinct sites'),
     sessions(['ip.src', 'ip.dst', 'port.dst', 'protocols', 'country.dst', 'bytes.src', 'bytes.dst'], title='Inbound sessions', expression=INBOUND),
 ], folder=A, expression=f'({OUTBOUND}) || ({INBOUND})')
 
@@ -1025,6 +1106,8 @@ PLUGINS['suricata'] = plain('Suricata', 'Sessions with a Suricata alert (suricat
     pie('suricata.action', h=2, title='Actions'), table('suricata.signatureId', h=2, title='Signature IDs'),
     table('ip.src', title='Alert sources', metrics=['sessions', 'bytes'], sortMetric='sessions'),
     table('ip.dst:port', title='Alert targets', metrics=['sessions', 'bytes'], sortMetric='sessions'),
+    table('ip.src', metrics=['sessions', 'suricata.signature'], sortMetric='suricata.signature', agg='cardinality', title='Sources by distinct signatures'),
+    table('ip.dst', metrics=['sessions', 'suricata.signature'], sortMetric='suricata.signature', agg='cardinality', title='Targets by distinct signatures'),
     geomap('country.src', h=2, title='Source countries'), geomap('country.dst', h=2, title='Destination countries'),
     tree('Alert tree: sources to targets (click a host to re-root)'),
     sessions(['ip.src', 'ip.dst', 'port.dst', 'suricata.signature', 'suricata.category', 'suricata.severity', 'suricata.action']),
@@ -1746,6 +1829,7 @@ I18N["dns"] = {
         "TXT answers": "TXT-Antworten",
         "Clients": "Clients",
         "Servers": "Server",
+        "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)": "Clients, die über 5 KB Abfragen in einer Sitzung senden (Tunnel, Exfiltration)",
     },
     "es": {
         "DNS": "DNS",
@@ -1771,6 +1855,7 @@ I18N["dns"] = {
         "TXT answers": "Respuestas TXT",
         "Clients": "Clientes",
         "Servers": "Servidores",
+        "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)": "Clientes que envían más de 5 KB de consultas en una sesión (túneles, exfiltración)",
     },
     "et": {
         "DNS": "DNS",
@@ -1796,6 +1881,7 @@ I18N["dns"] = {
         "TXT answers": "TXT-vastused",
         "Clients": "Kliendid",
         "Servers": "Serverid",
+        "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)": "Kliendid, kes saadavad ühes seansis üle 5 KB päringuid (tunnelid, andmete väljaviimine)",
     },
     "fr": {
         "DNS": "DNS",
@@ -1821,6 +1907,7 @@ I18N["dns"] = {
         "TXT answers": "Réponses TXT",
         "Clients": "Clients",
         "Servers": "Serveurs",
+        "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)": "Clients envoyant plus de 5 Ko de requêtes dans une session (tunnels, exfiltration)",
     },
     "ja": {
         "DNS": "DNS",
@@ -1846,6 +1933,7 @@ I18N["dns"] = {
         "TXT answers": "TXT 応答",
         "Clients": "クライアント",
         "Servers": "サーバー",
+        "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)": "1 セッションで 5 KB を超えるクエリを送信するクライアント (トンネル、データ持ち出し)",
     },
     "ko": {
         "DNS": "DNS",
@@ -1871,6 +1959,7 @@ I18N["dns"] = {
         "TXT answers": "TXT 응답",
         "Clients": "클라이언트",
         "Servers": "서버",
+        "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)": "한 세션에서 5KB 넘는 쿼리를 보내는 클라이언트 (터널, 데이터 유출)",
     },
     "pt-BR": {
         "DNS": "DNS",
@@ -1896,6 +1985,7 @@ I18N["dns"] = {
         "TXT answers": "Respostas TXT",
         "Clients": "Clientes",
         "Servers": "Servidores",
+        "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)": "Clientes que enviam mais de 5 KB de consultas em uma sessão (túneis, exfiltração)",
     },
     "zh": {
         "DNS": "DNS",
@@ -1921,6 +2011,7 @@ I18N["dns"] = {
         "TXT answers": "TXT 应答",
         "Clients": "客户端",
         "Servers": "服务器",
+        "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)": "单个会话中发送超过 5 KB 查询的客户端（隧道、数据外泄）",
     },
 }
 I18N["tls"] = {
@@ -7035,6 +7126,7 @@ I18N["files"] = {
         "HTTP body MD5s": "HTTP-Body-MD5s",
         "Hosts serving executables and archives": "Hosts, die ausführbare Dateien und Archive ausliefern",
         "Clients fetching executables and archives": "Clients, die ausführbare Dateien und Archive abrufen",
+        "Executables served under a name that hides it": "Ausführbare Dateien unter einem verschleiernden Namen",
     },
     "es": {
         "Files": "Archivos",
@@ -7053,6 +7145,7 @@ I18N["files"] = {
         "HTTP body MD5s": "MD5 de cuerpos HTTP",
         "Hosts serving executables and archives": "Hosts que sirven ejecutables y archivos comprimidos",
         "Clients fetching executables and archives": "Clientes que descargan ejecutables y archivos comprimidos",
+        "Executables served under a name that hides it": "Ejecutables servidos con un nombre que lo oculta",
     },
     "et": {
         "Files": "Failid",
@@ -7071,6 +7164,7 @@ I18N["files"] = {
         "HTTP body MD5s": "HTTP-keha MD5-d",
         "Hosts serving executables and archives": "Käivitatavaid faile ja arhiive pakkuvad hostid",
         "Clients fetching executables and archives": "Käivitatavaid faile ja arhiive laadivad kliendid",
+        "Executables served under a name that hides it": "Käivitatavad failid, mille nimi seda varjab",
     },
     "fr": {
         "Files": "Fichiers",
@@ -7089,6 +7183,7 @@ I18N["files"] = {
         "HTTP body MD5s": "MD5 des corps HTTP",
         "Hosts serving executables and archives": "Hôtes servant des exécutables et archives",
         "Clients fetching executables and archives": "Clients récupérant des exécutables et archives",
+        "Executables served under a name that hides it": "Exécutables servis sous un nom qui le masque",
     },
     "ja": {
         "Files": "ファイル",
@@ -7107,6 +7202,7 @@ I18N["files"] = {
         "HTTP body MD5s": "HTTP ボディ MD5",
         "Hosts serving executables and archives": "実行ファイルとアーカイブを配信するホスト",
         "Clients fetching executables and archives": "実行ファイルとアーカイブを取得するクライアント",
+        "Executables served under a name that hides it": "実行ファイルと分からない名前で配信された実行ファイル",
     },
     "ko": {
         "Files": "파일",
@@ -7125,6 +7221,7 @@ I18N["files"] = {
         "HTTP body MD5s": "HTTP 본문 MD5",
         "Hosts serving executables and archives": "실행 파일 및 압축 파일을 제공하는 호스트",
         "Clients fetching executables and archives": "실행 파일 및 압축 파일을 가져오는 클라이언트",
+        "Executables served under a name that hides it": "실행 파일임을 숨기는 이름으로 제공된 실행 파일",
     },
     "pt-BR": {
         "Files": "Arquivos",
@@ -7143,6 +7240,7 @@ I18N["files"] = {
         "HTTP body MD5s": "MD5s de corpos HTTP",
         "Hosts serving executables and archives": "Hosts que servem executáveis e arquivos compactados",
         "Clients fetching executables and archives": "Clientes que baixam executáveis e arquivos compactados",
+        "Executables served under a name that hides it": "Executáveis servidos com um nome que o esconde",
     },
     "zh": {
         "Files": "文件",
@@ -7161,6 +7259,7 @@ I18N["files"] = {
         "HTTP body MD5s": "HTTP 正文 MD5",
         "Hosts serving executables and archives": "提供可执行文件和压缩包的主机",
         "Clients fetching executables and archives": "获取可执行文件和压缩包的客户端",
+        "Executables served under a name that hides it": "以隐藏其性质的名称提供的可执行文件",
     },
 }
 I18N["software"] = {
@@ -7182,6 +7281,9 @@ I18N["software"] = {
         "SSDP servers": "SSDP-Server",
         "Mailers": "Mailer",
         "STUN software": "STUN-Software",
+        "Rarest TLS clients (JA4): fewest internal hosts": "Seltenste TLS-Clients (JA4): die wenigsten internen Hosts",
+        "Rarest TLS server names: fewest internal hosts": "Seltenste TLS-Servernamen: die wenigsten internen Hosts",
+        "Rarest SSH clients (HASSH): fewest internal hosts": "Seltenste SSH-Clients (HASSH): die wenigsten internen Hosts",
     },
     "es": {
         "Software": "Software",
@@ -7201,6 +7303,9 @@ I18N["software"] = {
         "SSDP servers": "Servidores SSDP",
         "Mailers": "Clientes de correo",
         "STUN software": "Software STUN",
+        "Rarest TLS clients (JA4): fewest internal hosts": "Clientes TLS más raros (JA4): menos hosts internos",
+        "Rarest TLS server names: fewest internal hosts": "Nombres de servidor TLS más raros: menos hosts internos",
+        "Rarest SSH clients (HASSH): fewest internal hosts": "Clientes SSH más raros (HASSH): menos hosts internos",
     },
     "et": {
         "Software": "Tarkvara",
@@ -7220,6 +7325,9 @@ I18N["software"] = {
         "SSDP servers": "SSDP-serverid",
         "Mailers": "Meiliprogrammid",
         "STUN software": "STUN-tarkvara",
+        "Rarest TLS clients (JA4): fewest internal hosts": "Haruldaseimad TLS-kliendid (JA4): kõige vähem sisemisi hoste",
+        "Rarest TLS server names: fewest internal hosts": "Haruldaseimad TLS-serverinimed: kõige vähem sisemisi hoste",
+        "Rarest SSH clients (HASSH): fewest internal hosts": "Haruldaseimad SSH-kliendid (HASSH): kõige vähem sisemisi hoste",
     },
     "fr": {
         "Software": "Logiciels",
@@ -7239,6 +7347,9 @@ I18N["software"] = {
         "SSDP servers": "Serveurs SSDP",
         "Mailers": "Clients de messagerie",
         "STUN software": "Logiciels STUN",
+        "Rarest TLS clients (JA4): fewest internal hosts": "Clients TLS les plus rares (JA4) : le moins d'hôtes internes",
+        "Rarest TLS server names: fewest internal hosts": "Noms de serveur TLS les plus rares : le moins d'hôtes internes",
+        "Rarest SSH clients (HASSH): fewest internal hosts": "Clients SSH les plus rares (HASSH) : le moins d'hôtes internes",
     },
     "ja": {
         "Software": "ソフトウェア",
@@ -7258,6 +7369,9 @@ I18N["software"] = {
         "SSDP servers": "SSDP サーバー",
         "Mailers": "メーラー",
         "STUN software": "STUN ソフトウェア",
+        "Rarest TLS clients (JA4): fewest internal hosts": "最も珍しい TLS クライアント (JA4): 内部ホスト数が最少",
+        "Rarest TLS server names: fewest internal hosts": "最も珍しい TLS サーバー名: 内部ホスト数が最少",
+        "Rarest SSH clients (HASSH): fewest internal hosts": "最も珍しい SSH クライアント (HASSH): 内部ホスト数が最少",
     },
     "ko": {
         "Software": "소프트웨어",
@@ -7277,6 +7391,9 @@ I18N["software"] = {
         "SSDP servers": "SSDP 서버",
         "Mailers": "메일러",
         "STUN software": "STUN 소프트웨어",
+        "Rarest TLS clients (JA4): fewest internal hosts": "가장 드문 TLS 클라이언트 (JA4): 내부 호스트 수가 가장 적음",
+        "Rarest TLS server names: fewest internal hosts": "가장 드문 TLS 서버 이름: 내부 호스트 수가 가장 적음",
+        "Rarest SSH clients (HASSH): fewest internal hosts": "가장 드문 SSH 클라이언트 (HASSH): 내부 호스트 수가 가장 적음",
     },
     "pt-BR": {
         "Software": "Software",
@@ -7296,6 +7413,9 @@ I18N["software"] = {
         "SSDP servers": "Servidores SSDP",
         "Mailers": "Programas de e-mail",
         "STUN software": "Software STUN",
+        "Rarest TLS clients (JA4): fewest internal hosts": "Clientes TLS mais raros (JA4): menos hosts internos",
+        "Rarest TLS server names: fewest internal hosts": "Nomes de servidor TLS mais raros: menos hosts internos",
+        "Rarest SSH clients (HASSH): fewest internal hosts": "Clientes SSH mais raros (HASSH): menos hosts internos",
     },
     "zh": {
         "Software": "软件",
@@ -7315,6 +7435,9 @@ I18N["software"] = {
         "SSDP servers": "SSDP 服务器",
         "Mailers": "邮件客户端",
         "STUN software": "STUN 软件",
+        "Rarest TLS clients (JA4): fewest internal hosts": "最罕见的 TLS 客户端 (JA4)：内部主机最少",
+        "Rarest TLS server names: fewest internal hosts": "最罕见的 TLS 服务器名称：内部主机最少",
+        "Rarest SSH clients (HASSH): fewest internal hosts": "最罕见的 SSH 客户端 (HASSH)：内部主机最少",
     },
 }
 I18N["security"] = {
@@ -7324,7 +7447,6 @@ I18N["security"] = {
         "Encrypted sessions by protocol": "Verschlüsselte Sitzungen nach Protokoll",
         "Protocols of cleartext application sessions": "Protokolle der Anwendungssitzungen im Klartext",
         "Security": "Sicherheit",
-        "Weak and legacy protocols, cleartext logins, failed lookups and remote access paths": "Schwache und veraltete Protokolle, Klartext-Anmeldungen, fehlgeschlagene Namensauflösungen und Fernzugriffswege",
         "Analysis": "Analyse",
         "Remote access sessions by protocol": "Fernzugriffssitzungen nach Protokoll",
         "SMBv1": "SMBv1",
@@ -7345,6 +7467,15 @@ I18N["security"] = {
         "Remote access tree: SSH, RDP, SMB, Kerberos, DCE/RPC, NTLM, WinRM, VNC, Telnet (click a host to re-root)": "Fernzugriffsbaum: SSH, RDP, SMB, Kerberos, DCE/RPC, NTLM, WinRM, VNC, Telnet (Host anklicken, um ihn zur Wurzel zu machen)",
         "Session tags": "Sitzungs-Tags",
         "Cleartext login sessions": "Sitzungen mit Klartext-Anmeldung",
+        "Weak and legacy protocols, cleartext and failed logins, failed lookups and remote access paths": "Schwache und veraltete Protokolle, Klartext- und fehlgeschlagene Anmeldungen, fehlgeschlagene Namensauflösungen und Fernzugriffswege",
+        "Failed logins": "Fehlgeschlagene Anmeldungen",
+        "Failed logins by protocol": "Fehlgeschlagene Anmeldungen nach Protokoll",
+        "Failed logins: clients by sessions and distinct servers": "Fehlgeschlagene Anmeldungen: Clients nach Sitzungen und eindeutigen Servern",
+        "Failed logins: servers by sessions and distinct clients": "Fehlgeschlagene Anmeldungen: Server nach Sitzungen und eindeutigen Clients",
+        "Password spraying: clients by distinct Kerberos accounts that failed": "Password Spraying: Clients nach eindeutigen fehlgeschlagenen Kerberos-Konten",
+        "Kerberos errors": "Kerberos-Fehler",
+        "Kerberos accounts that failed": "Fehlgeschlagene Kerberos-Konten",
+        "LDAP binds that failed": "Fehlgeschlagene LDAP-Binds",
     },
     "es": {
         "Encrypted sessions": "Sesiones cifradas",
@@ -7352,7 +7483,6 @@ I18N["security"] = {
         "Encrypted sessions by protocol": "Sesiones cifradas por protocolo",
         "Protocols of cleartext application sessions": "Protocolos de las sesiones de aplicación en texto claro",
         "Security": "Seguridad",
-        "Weak and legacy protocols, cleartext logins, failed lookups and remote access paths": "Protocolos débiles y heredados, inicios de sesión en texto claro, búsquedas fallidas y vías de acceso remoto",
         "Analysis": "Análisis",
         "Remote access sessions by protocol": "Sesiones de acceso remoto por protocolo",
         "SMBv1": "SMBv1",
@@ -7373,6 +7503,15 @@ I18N["security"] = {
         "Remote access tree: SSH, RDP, SMB, Kerberos, DCE/RPC, NTLM, WinRM, VNC, Telnet (click a host to re-root)": "Árbol de acceso remoto: SSH, RDP, SMB, Kerberos, DCE/RPC, NTLM, WinRM, VNC, Telnet (haz clic en un host para cambiar la raíz)",
         "Session tags": "Etiquetas de sesión",
         "Cleartext login sessions": "Sesiones con inicio de sesión en texto claro",
+        "Weak and legacy protocols, cleartext and failed logins, failed lookups and remote access paths": "Protocolos débiles y heredados, inicios de sesión en texto claro y fallidos, búsquedas fallidas y vías de acceso remoto",
+        "Failed logins": "Inicios de sesión fallidos",
+        "Failed logins by protocol": "Inicios de sesión fallidos por protocolo",
+        "Failed logins: clients by sessions and distinct servers": "Inicios de sesión fallidos: clientes por sesiones y servidores distintos",
+        "Failed logins: servers by sessions and distinct clients": "Inicios de sesión fallidos: servidores por sesiones y clientes distintos",
+        "Password spraying: clients by distinct Kerberos accounts that failed": "Password spraying: clientes por cuentas Kerberos distintas que fallaron",
+        "Kerberos errors": "Errores de Kerberos",
+        "Kerberos accounts that failed": "Cuentas Kerberos que fallaron",
+        "LDAP binds that failed": "Binds LDAP que fallaron",
     },
     "et": {
         "Encrypted sessions": "Krüpteeritud seansid",
@@ -7380,7 +7519,6 @@ I18N["security"] = {
         "Encrypted sessions by protocol": "Krüpteeritud seansid protokolli järgi",
         "Protocols of cleartext application sessions": "Krüpteerimata rakendusseansside protokollid",
         "Security": "Turvalisus",
-        "Weak and legacy protocols, cleartext logins, failed lookups and remote access paths": "Nõrgad ja aegunud protokollid, avatekstis sisselogimised, ebaõnnestunud päringud ja kaugjuurdepääsu teed",
         "Analysis": "Analüüs",
         "Remote access sessions by protocol": "Kaugjuurdepääsu seansid protokolli järgi",
         "SMBv1": "SMBv1",
@@ -7401,6 +7539,15 @@ I18N["security"] = {
         "Remote access tree: SSH, RDP, SMB, Kerberos, DCE/RPC, NTLM, WinRM, VNC, Telnet (click a host to re-root)": "Kaugjuurdepääsu puu: SSH, RDP, SMB, Kerberos, DCE/RPC, NTLM, WinRM, VNC, Telnet (juure muutmiseks klõpsa hostil)",
         "Session tags": "Seansi sildid",
         "Cleartext login sessions": "Avatekstis sisselogimise seansid",
+        "Weak and legacy protocols, cleartext and failed logins, failed lookups and remote access paths": "Nõrgad ja aegunud protokollid, avatekstis ja ebaõnnestunud sisselogimised, ebaõnnestunud päringud ja kaugjuurdepääsu teed",
+        "Failed logins": "Ebaõnnestunud sisselogimised",
+        "Failed logins by protocol": "Ebaõnnestunud sisselogimised protokolli järgi",
+        "Failed logins: clients by sessions and distinct servers": "Ebaõnnestunud sisselogimised: kliendid seansside ja erinevate serverite järgi",
+        "Failed logins: servers by sessions and distinct clients": "Ebaõnnestunud sisselogimised: serverid seansside ja erinevate klientide järgi",
+        "Password spraying: clients by distinct Kerberos accounts that failed": "Paroolipihustamine: kliendid ebaõnnestunud erinevate Kerberose kontode järgi",
+        "Kerberos errors": "Kerberose vead",
+        "Kerberos accounts that failed": "Ebaõnnestunud Kerberose kontod",
+        "LDAP binds that failed": "Ebaõnnestunud LDAP-sidumised",
     },
     "fr": {
         "Encrypted sessions": "Sessions chiffrées",
@@ -7408,7 +7555,6 @@ I18N["security"] = {
         "Encrypted sessions by protocol": "Sessions chiffrées par protocole",
         "Protocols of cleartext application sessions": "Protocoles des sessions applicatives en clair",
         "Security": "Sécurité",
-        "Weak and legacy protocols, cleartext logins, failed lookups and remote access paths": "Protocoles faibles et obsolètes, connexions en clair, résolutions échouées et chemins d'accès à distance",
         "Analysis": "Analyse",
         "Remote access sessions by protocol": "Sessions d'accès à distance par protocole",
         "SMBv1": "SMBv1",
@@ -7429,6 +7575,15 @@ I18N["security"] = {
         "Remote access tree: SSH, RDP, SMB, Kerberos, DCE/RPC, NTLM, WinRM, VNC, Telnet (click a host to re-root)": "Arbre d'accès à distance : SSH, RDP, SMB, Kerberos, DCE/RPC, NTLM, WinRM, VNC, Telnet (cliquez sur un hôte pour en faire la racine)",
         "Session tags": "Étiquettes de session",
         "Cleartext login sessions": "Sessions de connexion en clair",
+        "Weak and legacy protocols, cleartext and failed logins, failed lookups and remote access paths": "Protocoles faibles et obsolètes, connexions en clair et échouées, résolutions échouées et chemins d'accès à distance",
+        "Failed logins": "Connexions échouées",
+        "Failed logins by protocol": "Connexions échouées par protocole",
+        "Failed logins: clients by sessions and distinct servers": "Connexions échouées : clients par sessions et serveurs distincts",
+        "Failed logins: servers by sessions and distinct clients": "Connexions échouées : serveurs par sessions et clients distincts",
+        "Password spraying: clients by distinct Kerberos accounts that failed": "Pulvérisation de mots de passe : clients par comptes Kerberos distincts en échec",
+        "Kerberos errors": "Erreurs Kerberos",
+        "Kerberos accounts that failed": "Comptes Kerberos en échec",
+        "LDAP binds that failed": "Liaisons LDAP en échec",
     },
     "ja": {
         "Encrypted sessions": "暗号化されたセッション",
@@ -7436,7 +7591,6 @@ I18N["security"] = {
         "Encrypted sessions by protocol": "プロトコル別の暗号化されたセッション",
         "Protocols of cleartext application sessions": "平文のアプリケーションセッションのプロトコル",
         "Security": "セキュリティ",
-        "Weak and legacy protocols, cleartext logins, failed lookups and remote access paths": "脆弱・レガシーなプロトコル、平文ログイン、失敗したルックアップ、リモートアクセス経路",
         "Analysis": "分析",
         "Remote access sessions by protocol": "プロトコル別リモートアクセスセッション",
         "SMBv1": "SMBv1",
@@ -7457,6 +7611,15 @@ I18N["security"] = {
         "Remote access tree: SSH, RDP, SMB, Kerberos, DCE/RPC, NTLM, WinRM, VNC, Telnet (click a host to re-root)": "リモートアクセスツリー: SSH、RDP、SMB、Kerberos、DCE/RPC、NTLM、WinRM、VNC、Telnet (ホストをクリックでルート変更)",
         "Session tags": "セッションタグ",
         "Cleartext login sessions": "平文ログインセッション",
+        "Weak and legacy protocols, cleartext and failed logins, failed lookups and remote access paths": "脆弱・レガシーなプロトコル、平文ログインと失敗したログイン、失敗したルックアップ、リモートアクセス経路",
+        "Failed logins": "失敗したログイン",
+        "Failed logins by protocol": "プロトコル別の失敗したログイン",
+        "Failed logins: clients by sessions and distinct servers": "失敗したログイン: セッション数と異なるサーバー数別のクライアント",
+        "Failed logins: servers by sessions and distinct clients": "失敗したログイン: セッション数と異なるクライアント数別のサーバー",
+        "Password spraying: clients by distinct Kerberos accounts that failed": "パスワードスプレー: 失敗した異なる Kerberos アカウント数別のクライアント",
+        "Kerberos errors": "Kerberos エラー",
+        "Kerberos accounts that failed": "失敗した Kerberos アカウント",
+        "LDAP binds that failed": "失敗した LDAP バインド",
     },
     "ko": {
         "Encrypted sessions": "암호화된 세션",
@@ -7464,7 +7627,6 @@ I18N["security"] = {
         "Encrypted sessions by protocol": "프로토콜별 암호화된 세션",
         "Protocols of cleartext application sessions": "평문 애플리케이션 세션의 프로토콜",
         "Security": "보안",
-        "Weak and legacy protocols, cleartext logins, failed lookups and remote access paths": "취약 및 레거시 프로토콜, 평문 로그인, 실패한 조회 및 원격 접속 경로",
         "Analysis": "분석",
         "Remote access sessions by protocol": "프로토콜별 원격 접속 세션",
         "SMBv1": "SMBv1",
@@ -7485,6 +7647,15 @@ I18N["security"] = {
         "Remote access tree: SSH, RDP, SMB, Kerberos, DCE/RPC, NTLM, WinRM, VNC, Telnet (click a host to re-root)": "원격 접속 트리: SSH, RDP, SMB, Kerberos, DCE/RPC, NTLM, WinRM, VNC, Telnet (호스트를 클릭해 루트 변경)",
         "Session tags": "세션 태그",
         "Cleartext login sessions": "평문 로그인 세션",
+        "Weak and legacy protocols, cleartext and failed logins, failed lookups and remote access paths": "취약 및 레거시 프로토콜, 평문 로그인과 실패한 로그인, 실패한 조회 및 원격 접속 경로",
+        "Failed logins": "실패한 로그인",
+        "Failed logins by protocol": "프로토콜별 실패한 로그인",
+        "Failed logins: clients by sessions and distinct servers": "실패한 로그인: 세션 및 고유 서버 수별 클라이언트",
+        "Failed logins: servers by sessions and distinct clients": "실패한 로그인: 세션 및 고유 클라이언트 수별 서버",
+        "Password spraying: clients by distinct Kerberos accounts that failed": "패스워드 스프레이: 실패한 고유 Kerberos 계정 수별 클라이언트",
+        "Kerberos errors": "Kerberos 오류",
+        "Kerberos accounts that failed": "실패한 Kerberos 계정",
+        "LDAP binds that failed": "실패한 LDAP 바인드",
     },
     "pt-BR": {
         "Encrypted sessions": "Sessões criptografadas",
@@ -7492,7 +7663,6 @@ I18N["security"] = {
         "Encrypted sessions by protocol": "Sessões criptografadas por protocolo",
         "Protocols of cleartext application sessions": "Protocolos das sessões de aplicação em texto claro",
         "Security": "Segurança",
-        "Weak and legacy protocols, cleartext logins, failed lookups and remote access paths": "Protocolos fracos e legados, logins em texto claro, consultas com falha e caminhos de acesso remoto",
         "Analysis": "Análise",
         "Remote access sessions by protocol": "Sessões de acesso remoto por protocolo",
         "SMBv1": "SMBv1",
@@ -7513,6 +7683,15 @@ I18N["security"] = {
         "Remote access tree: SSH, RDP, SMB, Kerberos, DCE/RPC, NTLM, WinRM, VNC, Telnet (click a host to re-root)": "Árvore de acesso remoto: SSH, RDP, SMB, Kerberos, DCE/RPC, NTLM, WinRM, VNC, Telnet (clique em um host para torná-lo a raiz)",
         "Session tags": "Tags de sessão",
         "Cleartext login sessions": "Sessões com login em texto claro",
+        "Weak and legacy protocols, cleartext and failed logins, failed lookups and remote access paths": "Protocolos fracos e legados, logins em texto claro e com falha, consultas com falha e caminhos de acesso remoto",
+        "Failed logins": "Logins com falha",
+        "Failed logins by protocol": "Logins com falha por protocolo",
+        "Failed logins: clients by sessions and distinct servers": "Logins com falha: clientes por sessões e servidores distintos",
+        "Failed logins: servers by sessions and distinct clients": "Logins com falha: servidores por sessões e clientes distintos",
+        "Password spraying: clients by distinct Kerberos accounts that failed": "Password spraying: clientes por contas Kerberos distintas que falharam",
+        "Kerberos errors": "Erros do Kerberos",
+        "Kerberos accounts that failed": "Contas Kerberos que falharam",
+        "LDAP binds that failed": "Binds LDAP que falharam",
     },
     "zh": {
         "Encrypted sessions": "加密会话",
@@ -7520,7 +7699,6 @@ I18N["security"] = {
         "Encrypted sessions by protocol": "按协议的加密会话",
         "Protocols of cleartext application sessions": "明文应用会话的协议",
         "Security": "安全",
-        "Weak and legacy protocols, cleartext logins, failed lookups and remote access paths": "弱协议和旧版协议、明文登录、失败的查询以及远程访问路径",
         "Analysis": "分析",
         "Remote access sessions by protocol": "按协议的远程访问会话",
         "SMBv1": "SMBv1",
@@ -7541,6 +7719,15 @@ I18N["security"] = {
         "Remote access tree: SSH, RDP, SMB, Kerberos, DCE/RPC, NTLM, WinRM, VNC, Telnet (click a host to re-root)": "远程访问树：SSH、RDP、SMB、Kerberos、DCE/RPC、NTLM、WinRM、VNC、Telnet（点击主机可重设根节点）",
         "Session tags": "会话标签",
         "Cleartext login sessions": "明文登录会话",
+        "Weak and legacy protocols, cleartext and failed logins, failed lookups and remote access paths": "弱协议和旧版协议、明文登录和失败的登录、失败的查询以及远程访问路径",
+        "Failed logins": "登录失败",
+        "Failed logins by protocol": "按协议的登录失败",
+        "Failed logins: clients by sessions and distinct servers": "登录失败：按会话数和不同服务器数的客户端",
+        "Failed logins: servers by sessions and distinct clients": "登录失败：按会话数和不同客户端数的服务器",
+        "Password spraying: clients by distinct Kerberos accounts that failed": "密码喷洒：按失败的不同 Kerberos 账户数的客户端",
+        "Kerberos errors": "Kerberos 错误",
+        "Kerberos accounts that failed": "失败的 Kerberos 账户",
+        "LDAP binds that failed": "失败的 LDAP 绑定",
     },
 }
 I18N["routing"] = {
@@ -8718,6 +8905,169 @@ I18N["icmp"] = {
         "Sessions over 10 KB: sources (possible tunnels)": "超过 10 KB 的会话：源（可能是隧道）",
     },
 }
+I18N["capture"] = {
+    "de": {
+        "Capture Quality": "Erfassungsqualität",
+        "Signs the sensor isn't seeing all of the traffic: TCP seen one way only, TCP missing a handshake packet, traffic between two internet addresses and port 443 that isn't TLS, by capture node and VLAN": "Anzeichen, dass der Sensor nicht den gesamten Verkehr sieht: nur in eine Richtung gesehenes TCP, TCP mit fehlendem Handshake-Paket, Verkehr zwischen zwei Internetadressen und Port 443 ohne TLS, nach Capture-Knoten und VLAN",
+        "Analysis": "Analyse",
+        "TCP sessions seen one way only": "Nur in eine Richtung gesehene TCP-Sitzungen",
+        "TCP sessions missing a handshake packet": "TCP-Sitzungen mit fehlendem Handshake-Paket",
+        "Sessions between two internet addresses": "Sitzungen zwischen zwei Internetadressen",
+        "Port 443 sessions that aren't TLS": "Port-443-Sitzungen ohne TLS",
+        "TCP seen one way only by capture node": "Nur in eine Richtung gesehenes TCP nach Capture-Knoten",
+        "TCP missing a handshake packet by capture node": "TCP mit fehlendem Handshake-Paket nach Capture-Knoten",
+        "TCP seen one way only by VLAN": "Nur in eine Richtung gesehenes TCP nach VLAN",
+        "TCP seen one way only: destinations by sessions and distinct sources": "Nur in eine Richtung gesehenes TCP: Ziele nach Sitzungen und eindeutigen Quellen",
+        "TCP missing a handshake packet by VLAN": "TCP mit fehlendem Handshake-Paket nach VLAN",
+        "TCP missing a handshake packet: destinations by sessions and distinct sources": "TCP mit fehlendem Handshake-Paket: Ziele nach Sitzungen und eindeutigen Quellen",
+        "Between two internet addresses: sources to destinations": "Zwischen zwei Internetadressen: Quellen zu Zielen",
+        "Between two internet addresses: capture nodes": "Zwischen zwei Internetadressen: Capture-Knoten",
+        "What port 443 carries when it isn't TLS": "Was Port 443 ohne TLS überträgt",
+        "Port 443 servers that don't speak TLS": "Port-443-Server ohne TLS",
+        "TCP seen one way only": "Nur in eine Richtung gesehenes TCP",
+    },
+    "es": {
+        "Capture Quality": "Calidad de captura",
+        "Signs the sensor isn't seeing all of the traffic: TCP seen one way only, TCP missing a handshake packet, traffic between two internet addresses and port 443 that isn't TLS, by capture node and VLAN": "Señales de que el sensor no ve todo el tráfico: TCP visto en un solo sentido, TCP al que le falta un paquete del handshake, tráfico entre dos direcciones de internet y puerto 443 que no es TLS, por nodo de captura y VLAN",
+        "Analysis": "Análisis",
+        "TCP sessions seen one way only": "Sesiones TCP vistas en un solo sentido",
+        "TCP sessions missing a handshake packet": "Sesiones TCP a las que les falta un paquete del handshake",
+        "Sessions between two internet addresses": "Sesiones entre dos direcciones de internet",
+        "Port 443 sessions that aren't TLS": "Sesiones del puerto 443 que no son TLS",
+        "TCP seen one way only by capture node": "TCP visto en un solo sentido por nodo de captura",
+        "TCP missing a handshake packet by capture node": "TCP al que le falta un paquete del handshake por nodo de captura",
+        "TCP seen one way only by VLAN": "TCP visto en un solo sentido por VLAN",
+        "TCP seen one way only: destinations by sessions and distinct sources": "TCP visto en un solo sentido: destinos por sesiones y orígenes distintos",
+        "TCP missing a handshake packet by VLAN": "TCP al que le falta un paquete del handshake por VLAN",
+        "TCP missing a handshake packet: destinations by sessions and distinct sources": "TCP al que le falta un paquete del handshake: destinos por sesiones y orígenes distintos",
+        "Between two internet addresses: sources to destinations": "Entre dos direcciones de internet: orígenes a destinos",
+        "Between two internet addresses: capture nodes": "Entre dos direcciones de internet: nodos de captura",
+        "What port 443 carries when it isn't TLS": "Qué transporta el puerto 443 cuando no es TLS",
+        "Port 443 servers that don't speak TLS": "Servidores del puerto 443 que no hablan TLS",
+        "TCP seen one way only": "TCP visto en un solo sentido",
+    },
+    "et": {
+        "Capture Quality": "Püüdmise kvaliteet",
+        "Signs the sensor isn't seeing all of the traffic: TCP seen one way only, TCP missing a handshake packet, traffic between two internet addresses and port 443 that isn't TLS, by capture node and VLAN": "Märgid, et sensor ei näe kogu liiklust: ainult ühes suunas nähtud TCP, puuduva kätlusepaketiga TCP, liiklus kahe internetiaadressi vahel ja port 443, mis pole TLS, püüdmissõlme ja VLAN-i järgi",
+        "Analysis": "Analüüs",
+        "TCP sessions seen one way only": "Ainult ühes suunas nähtud TCP-seansid",
+        "TCP sessions missing a handshake packet": "TCP-seansid, millel puudub kätlusepakett",
+        "Sessions between two internet addresses": "Seansid kahe internetiaadressi vahel",
+        "Port 443 sessions that aren't TLS": "Pordi 443 seansid, mis pole TLS",
+        "TCP seen one way only by capture node": "Ainult ühes suunas nähtud TCP püüdmissõlme järgi",
+        "TCP missing a handshake packet by capture node": "Puuduva kätlusepaketiga TCP püüdmissõlme järgi",
+        "TCP seen one way only by VLAN": "Ainult ühes suunas nähtud TCP VLAN-i järgi",
+        "TCP seen one way only: destinations by sessions and distinct sources": "Ainult ühes suunas nähtud TCP: sihtkohad seansside ja erinevate allikate järgi",
+        "TCP missing a handshake packet by VLAN": "Puuduva kätlusepaketiga TCP VLAN-i järgi",
+        "TCP missing a handshake packet: destinations by sessions and distinct sources": "Puuduva kätlusepaketiga TCP: sihtkohad seansside ja erinevate allikate järgi",
+        "Between two internet addresses: sources to destinations": "Kahe internetiaadressi vahel: allikad sihtkohtadeni",
+        "Between two internet addresses: capture nodes": "Kahe internetiaadressi vahel: püüdmissõlmed",
+        "What port 443 carries when it isn't TLS": "Mida port 443 kannab, kui see pole TLS",
+        "Port 443 servers that don't speak TLS": "Pordi 443 serverid, mis ei räägi TLS-i",
+        "TCP seen one way only": "Ainult ühes suunas nähtud TCP",
+    },
+    "fr": {
+        "Capture Quality": "Qualité de capture",
+        "Signs the sensor isn't seeing all of the traffic: TCP seen one way only, TCP missing a handshake packet, traffic between two internet addresses and port 443 that isn't TLS, by capture node and VLAN": "Signes que le capteur ne voit pas tout le trafic : TCP vu dans un seul sens, TCP auquel il manque un paquet de la poignée de main, trafic entre deux adresses internet et port 443 qui n'est pas du TLS, par nœud de capture et VLAN",
+        "Analysis": "Analyse",
+        "TCP sessions seen one way only": "Sessions TCP vues dans un seul sens",
+        "TCP sessions missing a handshake packet": "Sessions TCP auxquelles il manque un paquet de la poignée de main",
+        "Sessions between two internet addresses": "Sessions entre deux adresses internet",
+        "Port 443 sessions that aren't TLS": "Sessions sur le port 443 qui ne sont pas du TLS",
+        "TCP seen one way only by capture node": "TCP vu dans un seul sens par nœud de capture",
+        "TCP missing a handshake packet by capture node": "TCP auquel il manque un paquet de la poignée de main par nœud de capture",
+        "TCP seen one way only by VLAN": "TCP vu dans un seul sens par VLAN",
+        "TCP seen one way only: destinations by sessions and distinct sources": "TCP vu dans un seul sens : destinations par sessions et sources distinctes",
+        "TCP missing a handshake packet by VLAN": "TCP auquel il manque un paquet de la poignée de main par VLAN",
+        "TCP missing a handshake packet: destinations by sessions and distinct sources": "TCP auquel il manque un paquet de la poignée de main : destinations par sessions et sources distinctes",
+        "Between two internet addresses: sources to destinations": "Entre deux adresses internet : sources vers destinations",
+        "Between two internet addresses: capture nodes": "Entre deux adresses internet : nœuds de capture",
+        "What port 443 carries when it isn't TLS": "Ce que transporte le port 443 quand ce n'est pas du TLS",
+        "Port 443 servers that don't speak TLS": "Serveurs sur le port 443 qui ne parlent pas TLS",
+        "TCP seen one way only": "TCP vu dans un seul sens",
+    },
+    "ja": {
+        "Capture Quality": "キャプチャ品質",
+        "Signs the sensor isn't seeing all of the traffic: TCP seen one way only, TCP missing a handshake packet, traffic between two internet addresses and port 443 that isn't TLS, by capture node and VLAN": "センサーがすべてのトラフィックを見ていない兆候: 片方向のみの TCP、ハンドシェイクのパケットが欠けた TCP、2 つのインターネットアドレス間のトラフィック、TLS ではないポート 443 (キャプチャノード別および VLAN 別)",
+        "Analysis": "分析",
+        "TCP sessions seen one way only": "片方向のみ見えた TCP セッション",
+        "TCP sessions missing a handshake packet": "ハンドシェイクのパケットが欠けた TCP セッション",
+        "Sessions between two internet addresses": "2 つのインターネットアドレス間のセッション",
+        "Port 443 sessions that aren't TLS": "TLS ではないポート 443 のセッション",
+        "TCP seen one way only by capture node": "キャプチャノード別の片方向のみの TCP",
+        "TCP missing a handshake packet by capture node": "キャプチャノード別のハンドシェイクのパケットが欠けた TCP",
+        "TCP seen one way only by VLAN": "VLAN 別の片方向のみの TCP",
+        "TCP seen one way only: destinations by sessions and distinct sources": "片方向のみの TCP: セッション数と異なる送信元数別の宛先",
+        "TCP missing a handshake packet by VLAN": "VLAN 別のハンドシェイクのパケットが欠けた TCP",
+        "TCP missing a handshake packet: destinations by sessions and distinct sources": "ハンドシェイクのパケットが欠けた TCP: セッション数と異なる送信元数別の宛先",
+        "Between two internet addresses: sources to destinations": "2 つのインターネットアドレス間: 送信元から宛先へ",
+        "Between two internet addresses: capture nodes": "2 つのインターネットアドレス間: キャプチャノード",
+        "What port 443 carries when it isn't TLS": "TLS ではない場合にポート 443 が運ぶもの",
+        "Port 443 servers that don't speak TLS": "TLS を話さないポート 443 のサーバー",
+        "TCP seen one way only": "片方向のみの TCP",
+    },
+    "ko": {
+        "Capture Quality": "캡처 품질",
+        "Signs the sensor isn't seeing all of the traffic: TCP seen one way only, TCP missing a handshake packet, traffic between two internet addresses and port 443 that isn't TLS, by capture node and VLAN": "센서가 모든 트래픽을 보지 못하는 징후: 한 방향으로만 보인 TCP, 핸드셰이크 패킷이 빠진 TCP, 두 인터넷 주소 간 트래픽, TLS가 아닌 포트 443 (캡처 노드 및 VLAN별)",
+        "Analysis": "분석",
+        "TCP sessions seen one way only": "한 방향으로만 보인 TCP 세션",
+        "TCP sessions missing a handshake packet": "핸드셰이크 패킷이 빠진 TCP 세션",
+        "Sessions between two internet addresses": "두 인터넷 주소 간 세션",
+        "Port 443 sessions that aren't TLS": "TLS가 아닌 포트 443 세션",
+        "TCP seen one way only by capture node": "캡처 노드별 한 방향으로만 보인 TCP",
+        "TCP missing a handshake packet by capture node": "캡처 노드별 핸드셰이크 패킷이 빠진 TCP",
+        "TCP seen one way only by VLAN": "VLAN별 한 방향으로만 보인 TCP",
+        "TCP seen one way only: destinations by sessions and distinct sources": "한 방향으로만 보인 TCP: 세션 및 고유 출발지 수별 목적지",
+        "TCP missing a handshake packet by VLAN": "VLAN별 핸드셰이크 패킷이 빠진 TCP",
+        "TCP missing a handshake packet: destinations by sessions and distinct sources": "핸드셰이크 패킷이 빠진 TCP: 세션 및 고유 출발지 수별 목적지",
+        "Between two internet addresses: sources to destinations": "두 인터넷 주소 간: 출발지에서 목적지로",
+        "Between two internet addresses: capture nodes": "두 인터넷 주소 간: 캡처 노드",
+        "What port 443 carries when it isn't TLS": "TLS가 아닐 때 포트 443이 전달하는 것",
+        "Port 443 servers that don't speak TLS": "TLS를 사용하지 않는 포트 443 서버",
+        "TCP seen one way only": "한 방향으로만 보인 TCP",
+    },
+    "pt-BR": {
+        "Capture Quality": "Qualidade da captura",
+        "Signs the sensor isn't seeing all of the traffic: TCP seen one way only, TCP missing a handshake packet, traffic between two internet addresses and port 443 that isn't TLS, by capture node and VLAN": "Sinais de que o sensor não está vendo todo o tráfego: TCP visto em um só sentido, TCP sem um pacote do handshake, tráfego entre dois endereços da internet e porta 443 que não é TLS, por nó de captura e VLAN",
+        "Analysis": "Análise",
+        "TCP sessions seen one way only": "Sessões TCP vistas em um só sentido",
+        "TCP sessions missing a handshake packet": "Sessões TCP sem um pacote do handshake",
+        "Sessions between two internet addresses": "Sessões entre dois endereços da internet",
+        "Port 443 sessions that aren't TLS": "Sessões da porta 443 que não são TLS",
+        "TCP seen one way only by capture node": "TCP visto em um só sentido por nó de captura",
+        "TCP missing a handshake packet by capture node": "TCP sem um pacote do handshake por nó de captura",
+        "TCP seen one way only by VLAN": "TCP visto em um só sentido por VLAN",
+        "TCP seen one way only: destinations by sessions and distinct sources": "TCP visto em um só sentido: destinos por sessões e origens distintas",
+        "TCP missing a handshake packet by VLAN": "TCP sem um pacote do handshake por VLAN",
+        "TCP missing a handshake packet: destinations by sessions and distinct sources": "TCP sem um pacote do handshake: destinos por sessões e origens distintas",
+        "Between two internet addresses: sources to destinations": "Entre dois endereços da internet: origens para destinos",
+        "Between two internet addresses: capture nodes": "Entre dois endereços da internet: nós de captura",
+        "What port 443 carries when it isn't TLS": "O que a porta 443 transporta quando não é TLS",
+        "Port 443 servers that don't speak TLS": "Servidores da porta 443 que não falam TLS",
+        "TCP seen one way only": "TCP visto em um só sentido",
+    },
+    "zh": {
+        "Capture Quality": "捕获质量",
+        "Signs the sensor isn't seeing all of the traffic: TCP seen one way only, TCP missing a handshake packet, traffic between two internet addresses and port 443 that isn't TLS, by capture node and VLAN": "传感器未看到全部流量的迹象：仅单向可见的 TCP、缺少握手数据包的 TCP、两个互联网地址之间的流量以及非 TLS 的 443 端口，按捕获节点和 VLAN 划分",
+        "Analysis": "分析",
+        "TCP sessions seen one way only": "仅单向可见的 TCP 会话",
+        "TCP sessions missing a handshake packet": "缺少握手数据包的 TCP 会话",
+        "Sessions between two internet addresses": "两个互联网地址之间的会话",
+        "Port 443 sessions that aren't TLS": "非 TLS 的 443 端口会话",
+        "TCP seen one way only by capture node": "按捕获节点的仅单向可见 TCP",
+        "TCP missing a handshake packet by capture node": "按捕获节点的缺少握手数据包的 TCP",
+        "TCP seen one way only by VLAN": "按 VLAN 的仅单向可见 TCP",
+        "TCP seen one way only: destinations by sessions and distinct sources": "仅单向可见的 TCP：按会话数和不同源数的目标",
+        "TCP missing a handshake packet by VLAN": "按 VLAN 的缺少握手数据包的 TCP",
+        "TCP missing a handshake packet: destinations by sessions and distinct sources": "缺少握手数据包的 TCP：按会话数和不同源数的目标",
+        "Between two internet addresses: sources to destinations": "两个互联网地址之间：源到目标",
+        "Between two internet addresses: capture nodes": "两个互联网地址之间：捕获节点",
+        "What port 443 carries when it isn't TLS": "443 端口在非 TLS 时承载的内容",
+        "Port 443 servers that don't speak TLS": "不使用 TLS 的 443 端口服务器",
+        "TCP seen one way only": "仅单向可见的 TCP",
+    },
+}
+
 I18N["perimeter"] = {
     "de": {
         "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "Unbeantwortete eingehende SYNs: Ziele nach eindeutigen Quellen (Scans und Floods)",
@@ -8743,6 +9093,8 @@ I18N["perimeter"] = {
         "Inbound remote access": "Eingehender Fernzugriff",
         "Outbound long connections": "Ausgehende lange Verbindungen",
         "Outbound sessions by hour of the week": "Ausgehende Sitzungen nach Wochenstunde",
+        "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources": "Ausgehende skriptgesteuerte Clients (curl, Wget, Python, Go, Perl, PowerShell): User-Agents nach eindeutigen Quellen",
+        "Outbound scripted clients: sources by distinct sites": "Ausgehende skriptgesteuerte Clients: Quellen nach eindeutigen Sites",
     },
     "es": {
         "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "SYN entrantes sin respuesta: objetivos por orígenes distintos (escaneos e inundaciones)",
@@ -8768,6 +9120,8 @@ I18N["perimeter"] = {
         "Inbound remote access": "Acceso remoto entrante",
         "Outbound long connections": "Conexiones largas salientes",
         "Outbound sessions by hour of the week": "Sesiones salientes por hora de la semana",
+        "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources": "Clientes con scripts salientes (curl, Wget, Python, Go, Perl, PowerShell): user agents por orígenes distintos",
+        "Outbound scripted clients: sources by distinct sites": "Clientes con scripts salientes: orígenes por sitios distintos",
     },
     "et": {
         "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "Vastamata sissetulevad SYN-id: sihtmärgid erinevate allikate järgi (skaneerimised ja üleujutused)",
@@ -8793,6 +9147,8 @@ I18N["perimeter"] = {
         "Inbound remote access": "Sissetulev kaugjuurdepääs",
         "Outbound long connections": "Väljaminevad pikad ühendused",
         "Outbound sessions by hour of the week": "Väljaminevad seansid nädala tunni järgi",
+        "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources": "Väljaminevad skriptitud kliendid (curl, Wget, Python, Go, Perl, PowerShell): kasutajaagendid erinevate allikate järgi",
+        "Outbound scripted clients: sources by distinct sites": "Väljaminevad skriptitud kliendid: allikad erinevate saitide järgi",
     },
     "fr": {
         "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "SYN entrants sans réponse : cibles par sources distinctes (scans et inondations)",
@@ -8818,6 +9174,8 @@ I18N["perimeter"] = {
         "Inbound remote access": "Accès à distance entrant",
         "Outbound long connections": "Connexions longues sortantes",
         "Outbound sessions by hour of the week": "Sessions sortantes par heure de la semaine",
+        "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources": "Clients scriptés sortants (curl, Wget, Python, Go, Perl, PowerShell) : user agents par sources distinctes",
+        "Outbound scripted clients: sources by distinct sites": "Clients scriptés sortants : sources par sites distincts",
     },
     "ja": {
         "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "応答のない着信 SYN: 異なる送信元数別のターゲット (スキャンとフラッド)",
@@ -8843,6 +9201,8 @@ I18N["perimeter"] = {
         "Inbound remote access": "インバウンドのリモートアクセス",
         "Outbound long connections": "アウトバウンドの長時間接続",
         "Outbound sessions by hour of the week": "曜日・時間帯別アウトバウンドセッション",
+        "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources": "送信方向のスクリプトクライアント (curl、Wget、Python、Go、Perl、PowerShell): 異なる送信元数別のユーザーエージェント",
+        "Outbound scripted clients: sources by distinct sites": "送信方向のスクリプトクライアント: 異なるサイト数別の送信元",
     },
     "ko": {
         "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "응답 없는 인바운드 SYN: 고유 출발지 수별 대상 (스캔 및 플러드)",
@@ -8868,6 +9228,8 @@ I18N["perimeter"] = {
         "Inbound remote access": "인바운드 원격 접속",
         "Outbound long connections": "아웃바운드 장시간 연결",
         "Outbound sessions by hour of the week": "요일·시간대별 아웃바운드 세션",
+        "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources": "아웃바운드 스크립트 클라이언트 (curl, Wget, Python, Go, Perl, PowerShell): 고유 출발지 수별 사용자 에이전트",
+        "Outbound scripted clients: sources by distinct sites": "아웃바운드 스크립트 클라이언트: 고유 사이트 수별 출발지",
     },
     "pt-BR": {
         "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "SYNs de entrada sem resposta: alvos por origens distintas (varreduras e inundações)",
@@ -8893,6 +9255,8 @@ I18N["perimeter"] = {
         "Inbound remote access": "Acesso remoto de entrada",
         "Outbound long connections": "Conexões longas de saída",
         "Outbound sessions by hour of the week": "Sessões de saída por hora da semana",
+        "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources": "Clientes com scripts de saída (curl, Wget, Python, Go, Perl, PowerShell): user agents por origens distintas",
+        "Outbound scripted clients: sources by distinct sites": "Clientes com scripts de saída: origens por sites distintos",
     },
     "zh": {
         "Unanswered inbound SYNs: targets by distinct sources (scans and floods)": "未应答的入站 SYN：按不同源数的目标（扫描和泛洪）",
@@ -8918,6 +9282,8 @@ I18N["perimeter"] = {
         "Inbound remote access": "入站远程访问",
         "Outbound long connections": "出站长连接",
         "Outbound sessions by hour of the week": "按一周中各小时的出站会话",
+        "Outbound scripted clients (curl, Wget, Python, Go, Perl, PowerShell): user agents by distinct sources": "出站脚本客户端（curl、Wget、Python、Go、Perl、PowerShell）：按不同源数的用户代理",
+        "Outbound scripted clients: sources by distinct sites": "出站脚本客户端：按不同站点数的源",
     },
 }
 I18N["lateral"] = {
@@ -9523,6 +9889,8 @@ I18N["suricata"] = {
         "Source countries": "Quellländer",
         "Destination countries": "Zielländer",
         "Alert tree: sources to targets (click a host to re-root)": "Alarmbaum: Quellen zu Zielen (Host anklicken, um ihn zur Wurzel zu machen)",
+        "Sources by distinct signatures": "Quellen nach eindeutigen Signaturen",
+        "Targets by distinct signatures": "Ziele nach eindeutigen Signaturen",
     },
     "es": {
         "New signatures since the week before": "Firmas nuevas desde la semana anterior",
@@ -9542,6 +9910,8 @@ I18N["suricata"] = {
         "Source countries": "Países de origen",
         "Destination countries": "Países de destino",
         "Alert tree: sources to targets (click a host to re-root)": "Árbol de alertas: orígenes a objetivos (haz clic en un host para cambiar la raíz)",
+        "Sources by distinct signatures": "Orígenes por firmas distintas",
+        "Targets by distinct signatures": "Objetivos por firmas distintas",
     },
     "et": {
         "New signatures since the week before": "Uued signatuurid võrreldes eelmise nädalaga",
@@ -9561,6 +9931,8 @@ I18N["suricata"] = {
         "Source countries": "Allika riigid",
         "Destination countries": "Sihtkoha riigid",
         "Alert tree: sources to targets (click a host to re-root)": "Hoiatuste puu: allikad sihtmärkideni (juure muutmiseks klõpsa hostil)",
+        "Sources by distinct signatures": "Allikad erinevate signatuuride järgi",
+        "Targets by distinct signatures": "Sihtmärgid erinevate signatuuride järgi",
     },
     "fr": {
         "New signatures since the week before": "Nouvelles signatures depuis la semaine précédente",
@@ -9580,6 +9952,8 @@ I18N["suricata"] = {
         "Source countries": "Pays source",
         "Destination countries": "Pays de destination",
         "Alert tree: sources to targets (click a host to re-root)": "Arbre des alertes : des sources vers les cibles (cliquez sur un hôte pour en faire la racine)",
+        "Sources by distinct signatures": "Sources par signatures distinctes",
+        "Targets by distinct signatures": "Cibles par signatures distinctes",
     },
     "ja": {
         "New signatures since the week before": "前週から新しいシグネチャ",
@@ -9599,6 +9973,8 @@ I18N["suricata"] = {
         "Source countries": "送信元の国",
         "Destination countries": "宛先の国",
         "Alert tree: sources to targets (click a host to re-root)": "アラートツリー: 送信元から対象へ (ホストをクリックでルート変更)",
+        "Sources by distinct signatures": "異なるシグネチャ数別の送信元",
+        "Targets by distinct signatures": "異なるシグネチャ数別の標的",
     },
     "ko": {
         "New signatures since the week before": "전주 대비 새 시그니처",
@@ -9618,6 +9994,8 @@ I18N["suricata"] = {
         "Source countries": "출발지 국가",
         "Destination countries": "목적지 국가",
         "Alert tree: sources to targets (click a host to re-root)": "경보 트리: 출발지에서 대상으로 (호스트를 클릭해 루트 변경)",
+        "Sources by distinct signatures": "고유 시그니처 수별 출발지",
+        "Targets by distinct signatures": "고유 시그니처 수별 대상",
     },
     "pt-BR": {
         "New signatures since the week before": "Assinaturas novas desde a semana anterior",
@@ -9637,6 +10015,8 @@ I18N["suricata"] = {
         "Source countries": "Países de origem",
         "Destination countries": "Países de destino",
         "Alert tree: sources to targets (click a host to re-root)": "Árvore de alertas: origens para alvos (clique em um host para torná-lo a raiz)",
+        "Sources by distinct signatures": "Origens por assinaturas distintas",
+        "Targets by distinct signatures": "Alvos por assinaturas distintas",
     },
     "zh": {
         "New signatures since the week before": "与前一周相比的新签名",
@@ -9656,6 +10036,8 @@ I18N["suricata"] = {
         "Source countries": "源国家",
         "Destination countries": "目标国家",
         "Alert tree: sources to targets (click a host to re-root)": "告警树：源到目标（点击主机可重设根节点）",
+        "Sources by distinct signatures": "按不同签名数的源",
+        "Targets by distinct signatures": "按不同签名数的目标",
     },
 }
 I18N["zeekintel"] = {

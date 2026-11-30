@@ -162,6 +162,60 @@
         "height": 2,
         "length": 20,
         "title": "STUN software"
+      },
+      {
+        "id": "w18",
+        "field": "tls.ja4",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "order": "asc",
+        "metrics": [
+          "sessions",
+          "ip.src"
+        ],
+        "sortMetric": "ip.src",
+        "metricType": "ip.src",
+        "metricAgg": "cardinality",
+        "title": "Rarest TLS clients (JA4): fewest internal hosts",
+        "expression": "ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]"
+      },
+      {
+        "id": "w19",
+        "field": "ssh.hassh",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "order": "asc",
+        "metrics": [
+          "sessions",
+          "ip.src"
+        ],
+        "sortMetric": "ip.src",
+        "metricType": "ip.src",
+        "metricAgg": "cardinality",
+        "title": "Rarest SSH clients (HASSH): fewest internal hosts",
+        "expression": "ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]"
+      },
+      {
+        "id": "w20",
+        "field": "host.http",
+        "viewMode": "table",
+        "width": 4,
+        "height": 3,
+        "length": 20,
+        "order": "asc",
+        "metrics": [
+          "sessions",
+          "ip.src"
+        ],
+        "sortMetric": "ip.src",
+        "metricType": "ip.src",
+        "metricAgg": "cardinality",
+        "title": "Rarest TLS server names: fewest internal hosts",
+        "expression": "ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && protocols == tls"
       }
     ]
   },
@@ -183,7 +237,10 @@
       "SIP user agents": "SIP-User-Agents",
       "SSDP servers": "SSDP-Server",
       "Mailers": "Mailer",
-      "STUN software": "STUN-Software"
+      "STUN software": "STUN-Software",
+      "Rarest TLS clients (JA4): fewest internal hosts": "Seltenste TLS-Clients (JA4): die wenigsten internen Hosts",
+      "Rarest SSH clients (HASSH): fewest internal hosts": "Seltenste SSH-Clients (HASSH): die wenigsten internen Hosts",
+      "Rarest TLS server names: fewest internal hosts": "Seltenste TLS-Servernamen: die wenigsten internen Hosts"
     },
     "es": {
       "Software": "Software",
@@ -202,7 +259,10 @@
       "SIP user agents": "Agentes de usuario SIP",
       "SSDP servers": "Servidores SSDP",
       "Mailers": "Clientes de correo",
-      "STUN software": "Software STUN"
+      "STUN software": "Software STUN",
+      "Rarest TLS clients (JA4): fewest internal hosts": "Clientes TLS más raros (JA4): menos hosts internos",
+      "Rarest SSH clients (HASSH): fewest internal hosts": "Clientes SSH más raros (HASSH): menos hosts internos",
+      "Rarest TLS server names: fewest internal hosts": "Nombres de servidor TLS más raros: menos hosts internos"
     },
     "et": {
       "Software": "Tarkvara",
@@ -221,7 +281,10 @@
       "SIP user agents": "SIP-kasutajaagendid",
       "SSDP servers": "SSDP-serverid",
       "Mailers": "Meiliprogrammid",
-      "STUN software": "STUN-tarkvara"
+      "STUN software": "STUN-tarkvara",
+      "Rarest TLS clients (JA4): fewest internal hosts": "Haruldaseimad TLS-kliendid (JA4): kõige vähem sisemisi hoste",
+      "Rarest SSH clients (HASSH): fewest internal hosts": "Haruldaseimad SSH-kliendid (HASSH): kõige vähem sisemisi hoste",
+      "Rarest TLS server names: fewest internal hosts": "Haruldaseimad TLS-serverinimed: kõige vähem sisemisi hoste"
     },
     "fr": {
       "Software": "Logiciels",
@@ -240,7 +303,10 @@
       "SIP user agents": "User agents SIP",
       "SSDP servers": "Serveurs SSDP",
       "Mailers": "Clients de messagerie",
-      "STUN software": "Logiciels STUN"
+      "STUN software": "Logiciels STUN",
+      "Rarest TLS clients (JA4): fewest internal hosts": "Clients TLS les plus rares (JA4) : le moins d'hôtes internes",
+      "Rarest SSH clients (HASSH): fewest internal hosts": "Clients SSH les plus rares (HASSH) : le moins d'hôtes internes",
+      "Rarest TLS server names: fewest internal hosts": "Noms de serveur TLS les plus rares : le moins d'hôtes internes"
     },
     "ja": {
       "Software": "ソフトウェア",
@@ -259,7 +325,10 @@
       "SIP user agents": "SIP ユーザーエージェント",
       "SSDP servers": "SSDP サーバー",
       "Mailers": "メーラー",
-      "STUN software": "STUN ソフトウェア"
+      "STUN software": "STUN ソフトウェア",
+      "Rarest TLS clients (JA4): fewest internal hosts": "最も珍しい TLS クライアント (JA4): 内部ホスト数が最少",
+      "Rarest SSH clients (HASSH): fewest internal hosts": "最も珍しい SSH クライアント (HASSH): 内部ホスト数が最少",
+      "Rarest TLS server names: fewest internal hosts": "最も珍しい TLS サーバー名: 内部ホスト数が最少"
     },
     "ko": {
       "Software": "소프트웨어",
@@ -278,7 +347,10 @@
       "SIP user agents": "SIP 사용자 에이전트",
       "SSDP servers": "SSDP 서버",
       "Mailers": "메일러",
-      "STUN software": "STUN 소프트웨어"
+      "STUN software": "STUN 소프트웨어",
+      "Rarest TLS clients (JA4): fewest internal hosts": "가장 드문 TLS 클라이언트 (JA4): 내부 호스트 수가 가장 적음",
+      "Rarest SSH clients (HASSH): fewest internal hosts": "가장 드문 SSH 클라이언트 (HASSH): 내부 호스트 수가 가장 적음",
+      "Rarest TLS server names: fewest internal hosts": "가장 드문 TLS 서버 이름: 내부 호스트 수가 가장 적음"
     },
     "pt-BR": {
       "Software": "Software",
@@ -297,7 +369,10 @@
       "SIP user agents": "User agents SIP",
       "SSDP servers": "Servidores SSDP",
       "Mailers": "Programas de e-mail",
-      "STUN software": "Software STUN"
+      "STUN software": "Software STUN",
+      "Rarest TLS clients (JA4): fewest internal hosts": "Clientes TLS mais raros (JA4): menos hosts internos",
+      "Rarest SSH clients (HASSH): fewest internal hosts": "Clientes SSH mais raros (HASSH): menos hosts internos",
+      "Rarest TLS server names: fewest internal hosts": "Nomes de servidor TLS mais raros: menos hosts internos"
     },
     "zh": {
       "Software": "软件",
@@ -316,7 +391,10 @@
       "SIP user agents": "SIP 用户代理",
       "SSDP servers": "SSDP 服务器",
       "Mailers": "邮件客户端",
-      "STUN software": "STUN 软件"
+      "STUN software": "STUN 软件",
+      "Rarest TLS clients (JA4): fewest internal hosts": "最罕见的 TLS 客户端 (JA4)：内部主机最少",
+      "Rarest SSH clients (HASSH): fewest internal hosts": "最罕见的 SSH 客户端 (HASSH)：内部主机最少",
+      "Rarest TLS server names: fewest internal hosts": "最罕见的 TLS 服务器名称：内部主机最少"
     },
     "x-pl": {
       "Software": "Oftwaresay",
@@ -335,7 +413,10 @@
       "SIP user agents": "IPsay userway agentsway",
       "SSDP servers": "SSDPay erverssay",
       "Mailers": "Ailersmay",
-      "STUN software": "UNstay oftwaresay"
+      "STUN software": "UNstay oftwaresay",
+      "Rarest TLS clients (JA4): fewest internal hosts": "Arestray TLSay ientsclay (Ajay4): ewestfay internalway ostshay",
+      "Rarest SSH clients (HASSH): fewest internal hosts": "Arestray SSHay ientsclay (ASSHhay): ewestfay internalway ostshay",
+      "Rarest TLS server names: fewest internal hosts": "Arestray TLSay erversay amesnay: ewestfay internalway ostshay"
     }
   }
 }
