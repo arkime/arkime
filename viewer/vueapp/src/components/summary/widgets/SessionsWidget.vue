@@ -6,13 +6,14 @@ Sessions List widget: the sessions behind the dashboard's charts as a compact
 table (the dashboard's take on a saved-search document table). Self-fetches
 /api/sessions (see sessionsWidgetData.js) for the widget's columns, sort and
 limit; each row expands inline into the same session detail the Sessions page
-shows.
+shows. A footer picks how many rows a page shows and pages through the rest
+(the widget's own state: its saved limit is the page size it starts with).
 -->
 <template>
   <WidgetCard
     :title="title"
     :widget-id="widget.id"
-    :loading="loading"
+    :loading="loading && !hasData"
     :error="error"
     :has-data="hasData"
     :info-items="infoItems"
@@ -24,9 +25,11 @@ shows.
     @remove="$emit('remove')"
     @export="exportCSV"
     @retry="fetchData">
+    <!-- a page change keeps the rows it had, dimmed, until the new ones land -->
     <div
       v-if="hasData"
-      class="sessions-widget">
+      class="sessions-widget"
+      :class="{ 'sessions-widget--loading': loading }">
       <!-- its own scroller (not WidgetCard's) so the count stays put below -->
       <div class="sessions-scroll">
         <table class="sessions-widget-table">
@@ -101,15 +104,44 @@ shows.
           </tbody>
         </table>
       </div>
-      <div class="sessions-count text-medium-emphasis">
-        {{ $t('common.showingAll', { count: commaString(rows.length), total: commaString(total) }) }}
+      <div class="sessions-footer text-medium-emphasis">
+        <v-select
+          v-model="pageLength"
+          class="sessions-page-size"
+          :items="pageSizes"
+          variant="plain"
+          density="compact"
+          hide-details />
+        <span class="sessions-range">
+          {{ $t('common.showingRange', { start: commaString(page.first), end: commaString(page.last), total: commaString(total) }) }}
+        </span>
+        <v-btn
+          size="x-small"
+          density="comfortable"
+          variant="text"
+          icon
+          :disabled="page.prevStart === null"
+          :title="$t('common.previous')"
+          @click="pageStart = page.prevStart">
+          <v-icon icon="mdi-chevron-left" />
+        </v-btn>
+        <v-btn
+          size="x-small"
+          density="comfortable"
+          variant="text"
+          icon
+          :disabled="page.nextStart === null"
+          :title="$t('common.next')"
+          @click="pageStart = page.nextStart">
+          <v-icon icon="mdi-chevron-right" />
+        </v-btn>
       </div>
     </div>
   </WidgetCard>
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue';
+import { ref, reactive, computed, watch } from 'vue';
 import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import WidgetCard from './WidgetCard.vue';
@@ -119,9 +151,10 @@ import ArkimeSessionField from '../../sessions/SessionField.vue';
 // bundle already, so loading it lazily here would split nothing off
 import ArkimeSessionDetail from '../../sessions/SessionDetail.vue';
 import { commaString } from '@common/vueFilters.js';
-import { useSpigraphWidget } from './useSpigraphWidget';
+import { useSpigraphWidget, fetchedSettings } from './useSpigraphWidget';
 import { widgetFields, downloadCSV } from './widgetData';
-import { fetchSessions, sessionsColumns, widgetSortDbField, cellValues, sessionsCSV } from './sessionsWidgetData';
+import { lengthOptions } from './viewModes';
+import { fetchSessions, sessionsColumns, widgetSortDbField, cellValues, sessionsCSV, sessionsLength, sessionsPage } from './sessionsWidgetData';
 
 const { t } = useI18n();
 const store = useStore();
@@ -141,12 +174,25 @@ const total = ref(0);
 // ids of the rows showing their session detail
 const expanded = reactive(new Set());
 
+// the page shown: its size starts as the widget's limit, and a change of any
+// of the widget's settings goes back to the first page (a reload keeps it)
+const pageLength = ref(sessionsLength(props.widget));
+const pageStart = ref(0);
+watch(() => props.widget.length, () => { pageLength.value = sessionsLength(props.widget); });
+watch(() => JSON.stringify(fetchedSettings(props.widget)), () => { pageStart.value = 0; }, { flush: 'sync' });
+watch(pageLength, () => { pageStart.value = 0; }, { flush: 'sync' });
+const pageSizes = computed(() => lengthOptions('sessions').map(n => ({ title: t('common.perPage', { count: n }), value: n })));
+const page = computed(() => sessionsPage(pageStart.value, pageLength.value, total.value));
+
 const { loading, error, fetchData } = useSpigraphWidget(
-  () => props.widget,
+  () => ({ ...props.widget, length: pageLength.value, pageStart: pageStart.value }),
   () => props.reloadNonce,
   (res) => {
     rows.value = res.rows;
     total.value = res.total;
+    // fewer sessions than before the reload: show the last page there is
+    const lastStart = sessionsPage(pageStart.value, pageLength.value, res.total).lastStart;
+    if (pageStart.value > lastStart) { pageStart.value = lastStart; }
     // keep a refetched session open; forget the ones that left the list
     const ids = new Set(res.rows.map(r => r.id));
     for (const id of [...expanded]) { if (!ids.has(id)) { expanded.delete(id); } }
@@ -188,11 +234,37 @@ const exportCSV = () => {
   /* lets the detail size itself to the visible width (cqw) */
   container-type: inline-size;
 }
-.sessions-count {
+.sessions-widget--loading .sessions-scroll {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.sessions-footer {
   flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
   font-size: 0.75rem;
-  text-align: right;
   padding-top: 2px;
+}
+.sessions-range {
+  margin-left: 8px;
+  white-space: nowrap;
+}
+.sessions-page-size {
+  flex: none;
+  margin-right: auto;
+}
+.sessions-page-size :deep(.v-field) {
+  font-size: 0.75rem;
+  --v-input-control-height: 24px;
+  --v-field-padding-top: 0;
+  --v-field-padding-bottom: 0;
+}
+.sessions-page-size :deep(.v-field__input) {
+  min-height: 24px;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 .sessions-widget-table {
   width: 100%;

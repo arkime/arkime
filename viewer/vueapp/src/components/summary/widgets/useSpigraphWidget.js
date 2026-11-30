@@ -17,8 +17,11 @@ import { fetchSpigraph } from './widgetData';
 // The settings that only change how a widget is drawn, and what the dashboard
 // keeps beside a definition. A change of any other setting fetches again, so
 // one missing from here costs a fetch, never stale data
-const DRAWN_KEYS = new Set(['id', 'title', 'width', 'height', 'text', 'barMode', 'orientation', 'seriesType', 'yScale', 'gaugeMax', 'gaugeShape', 'gaugeWarn', 'gaugeCrit',
+export const DRAWN_KEYS = new Set(['id', 'title', 'width', 'height', 'text', 'barMode', 'orientation', 'seriesType', 'yScale', 'gaugeMax', 'gaugeShape', 'gaugeWarn', 'gaugeCrit',
   'sparkline', 'treeRoot', 'treeDepth', 'maxNodes', 'data', 'otherData', 'loading', 'error']);
+
+/** A widget's settings that change what it fetches (all but DRAWN_KEYS). */
+export const fetchedSettings = (widget) => Object.entries(widget).filter(([key]) => !DRAWN_KEYS.has(key));
 
 /**
  * @param {() => object} getWidget       returns the current widget definition
@@ -53,7 +56,7 @@ export function useSpigraphWidget (getWidget, getReloadNonce, onResult, fetcher 
   };
 
   // a string, so a rebuilt widget with the same settings doesn't fetch again
-  watch(() => JSON.stringify([getReloadNonce(), Object.entries(getWidget()).filter(([key]) => !DRAWN_KEYS.has(key))]), fetchData);
+  watch(() => JSON.stringify([getReloadNonce(), fetchedSettings(getWidget())]), fetchData);
 
   onMounted(fetchData);
   onBeforeUnmount(() => { if (controller) { controller.abort(); } });

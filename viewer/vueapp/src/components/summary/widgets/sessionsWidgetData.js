@@ -74,9 +74,40 @@ export function sessionsLength (widget) {
   return n > 0 ? Math.min(n, max) : defaultLength('sessions');
 }
 
+// the rows OpenSearch/Elasticsearch pages through before it refuses (an
+// index's default max_result_window): no page starts at or past it
+export const MAX_SESSIONS_WINDOW = 10000;
+
+/** The first row to fetch: the widget's pageStart (the page it is showing,
+ *  not saved with it), 0 when it has none. */
+export function sessionsStart (widget) {
+  const n = parseInt(widget?.pageStart, 10);
+  return n > 0 ? n : 0;
+}
+
+/**
+ * A page of `pageLength` rows starting at `start` out of `total` matching
+ * sessions: the 1-based first and last rows shown, the starts of the
+ * previous, next and last pages (null when there's none), stopping where the
+ * database stops paging (MAX_SESSIONS_WINDOW).
+ */
+export function sessionsPage (start, pageLength, total) {
+  const reachable = Math.min(Math.max(total, 0), MAX_SESSIONS_WINDOW);
+  const size = pageLength > 0 ? pageLength : defaultLength('sessions');
+  const lastStart = reachable > 0 ? Math.floor((reachable - 1) / size) * size : 0;
+  const from = Math.min(Math.max(start, 0), lastStart);
+  return {
+    first: reachable > 0 ? from + 1 : 0,
+    last: Math.min(from + size, total),
+    prevStart: from > 0 ? Math.max(from - size, 0) : null,
+    nextStart: from + size <= lastStart ? from + size : null,
+    lastStart
+  };
+}
+
 /**
  * The /api/sessions params for the columns (on top of buildWidgetParams'
- * search/time): the first `length` rows ordered by the sort field, flattened
+ * search/time): `length` rows from the widget's page start ordered by the sort field, flattened
  * (dotted keys, as the Sessions page asks), with only the columns' db fields.
  * The server always adds id, node and the src/dst ip and port; no facets, so
  * none of the page's map/graph aggregations run.
@@ -92,7 +123,7 @@ export function sessionsRequestParams (columns, widget, getField = getFieldDefau
   fields.add(sortDb);
   return {
     flatten: 1,
-    start: 0,
+    start: sessionsStart(widget),
     length: sessionsLength(widget),
     order: `${sortDb}:${widget?.order === 'asc' ? 'asc' : 'desc'}`,
     fields: [...fields].join(',')

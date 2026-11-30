@@ -68,7 +68,8 @@ globalThis.testFields = [
 
 const {
   DEFAULT_SORT_DB_FIELD, fieldHasColumn, columnSortDbField, widgetSortDbField, sessionsColumns,
-  sessionsLength, sessionsRequestParams, cellValues, formatCellText, sessionsCSV, fetchSessions
+  sessionsLength, sessionsRequestParams, cellValues, formatCellText, sessionsCSV, fetchSessions,
+  sessionsStart, sessionsPage, MAX_SESSIONS_WINDOW
 } = await import('../viewer/vueapp/src/components/summary/widgets/sessionsWidgetData.js');
 const { dashboardPageQuery } = await import('../viewer/vueapp/src/components/summary/widgets/widgetData.js');
 
@@ -149,6 +150,41 @@ describe('request params', () => {
     assert.equal(sessionsLength({ length: 'x' }), 20);
     assert.equal(sessionsLength({ length: 100000 }), 100);
     assert.equal(sessionsLength({ length: '10' }), 10);
+  });
+});
+
+describe('paging', () => {
+  test('the request starts at the page start', () => {
+    const cols = sessionsColumns(['ip.src']);
+    assert.equal(sessionsRequestParams(cols, { length: 20, pageStart: 40 }).start, 40);
+    assert.equal(sessionsRequestParams(cols, { length: 20 }).start, 0);
+    assert.equal(sessionsStart({ pageStart: -5 }), 0);
+    assert.equal(sessionsStart({ pageStart: 'x' }), 0);
+  });
+
+  test('a middle page', () => {
+    assert.deepEqual(sessionsPage(20, 20, 45), { first: 21, last: 40, prevStart: 0, nextStart: 40, lastStart: 40 });
+  });
+
+  test('the first and last pages', () => {
+    assert.deepEqual(sessionsPage(0, 20, 45), { first: 1, last: 20, prevStart: null, nextStart: 20, lastStart: 40 });
+    assert.deepEqual(sessionsPage(40, 20, 45), { first: 41, last: 45, prevStart: 20, nextStart: null, lastStart: 40 });
+    assert.deepEqual(sessionsPage(0, 20, 20), { first: 1, last: 20, prevStart: null, nextStart: null, lastStart: 0 });
+  });
+
+  test('no sessions', () => {
+    assert.deepEqual(sessionsPage(0, 20, 0), { first: 0, last: 0, prevStart: null, nextStart: null, lastStart: 0 });
+  });
+
+  test('a start past the end shows the last page', () => {
+    assert.deepEqual(sessionsPage(100, 20, 45), { first: 41, last: 45, prevStart: 20, nextStart: null, lastStart: 40 });
+  });
+
+  test('stops where the database stops paging', () => {
+    const page = sessionsPage(MAX_SESSIONS_WINDOW - 100, 100, 50000);
+    assert.equal(page.last, MAX_SESSIONS_WINDOW);
+    assert.equal(page.nextStart, null);
+    assert.equal(page.lastStart, MAX_SESSIONS_WINDOW - 100);
   });
 });
 

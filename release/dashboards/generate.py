@@ -842,14 +842,18 @@ OFF_PORT = ('(protocols == http && port.dst != [80, 8000, 8008, 8080, 8888, 3128
             '(protocols == dns && port.dst != [53, 5353, 5355])')
 # an HTTP host or TLS server name that is an internet address, not a name
 BARE_IP_HOST = r'host.http == /[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(:[0-9]+)?/' + f' && ip.dst != {PRIVATE}'
-D['anomalies'] = plain('Anomalies', 'Traffic that is off: corrupt and unknown packets, protocols on unexpected ports, bare IP hosts, TLS handshake alerts and known malware protocols', [
+# a session to the internet with data both ways that no parser recognized
+# (only tcp or udp), leaving out the encrypted ports where the start of a
+# QUIC or TLS session is often missed
+UNCLASSIFIED = f'protocols == [tcp, udp] && protocols.cnt == 1 && databytes.src > 0 && databytes.dst > 0 && ip.dst != {PRIVATE} && port.dst != [443, 993, 995, 5223]'
+D['anomalies'] = plain('Anomalies', 'Traffic that is off: corrupt and unknown packets, protocols on unexpected ports, unrecognized internet sessions, bare IP hosts and TLS handshake alerts', [
     nav(),
     timeline('protocols', 'Corrupt and unknown packets by type', length=5, w=4, expression=CORRUPT,
              annotations=[mark(OFF_PORT, 'Protocol off its port', '#fb8c00'), mark('tls.alert == EXISTS!', 'TLS alerts', '#8e24aa')]),
     metric('Corrupt and unknown', expression=CORRUPT, sparkline=True, compare='week'),
     metric('Protocols off their port', expression=OFF_PORT, sparkline=True, compare='week'),
     metric('TLS handshake alerts', expression='tls.alert == EXISTS!', sparkline=True, compare='week'),
-    metric('gh0st RAT', expression='protocols == gh0st', crit=1),
+    metric('Unrecognized internet sessions', expression=UNCLASSIFIED, sparkline=True, compare='week'),
     table('port.dst', metrics=['sessions', 'ip.dst'], sortMetric='sessions', agg='cardinality', expression=OFF_PORT, title='Unexpected ports'),
     table('ip.dst:port', metrics=['sessions', 'bytes'], sortMetric='sessions', expression=OFF_PORT, title='Servers speaking a protocol off its port'),
     table('host.http', title='Internet hosts by bare IP (HTTP and TLS)', expression=BARE_IP_HOST),
@@ -859,7 +863,7 @@ D['anomalies'] = plain('Anomalies', 'Traffic that is off: corrupt and unknown pa
     table('ip.protocol', h=2, title='Unknown IP protocols', expression='protocols == unknown-ip'),
     table('ethertype', h=2, title='Unknown ethertypes', expression='protocols == unknown-ether'),
     table('ip.src', h=2, title='Sources of corrupt packets', expression='protocols == [corrupt-ip, corrupt-ether]'),
-    table('ip.dst:port', h=2, title='gh0st RAT servers', expression='protocols == gh0st'),
+    table('ip.dst:port', h=2, title='Unrecognized internet servers', metrics=['sessions', 'bytes'], sortMetric='sessions', expression=UNCLASSIFIED),
     sessions(['ip.src', 'ip.dst', 'port.dst', 'protocols', 'host.http', 'tls.alert'], expression=f'{CORRUPT} || {OFF_PORT}'),
 ], folder=A)
 

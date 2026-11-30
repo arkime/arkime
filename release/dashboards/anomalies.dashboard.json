@@ -1,6 +1,6 @@
 {
   "name": "Anomalies",
-  "description": "Traffic that is off: corrupt and unknown packets, protocols on unexpected ports, bare IP hosts, TLS handshake alerts and known malware protocols",
+  "description": "Traffic that is off: corrupt and unknown packets, protocols on unexpected ports, unrecognized internet sessions, bare IP hosts and TLS handshake alerts",
   "data": {
     "version": 1,
     "folder": "Analysis",
@@ -72,9 +72,10 @@
         "viewMode": "metric",
         "width": 1,
         "height": 1,
-        "title": "gh0st RAT",
-        "expression": "protocols == gh0st",
-        "gaugeCrit": 1
+        "title": "Unrecognized internet sessions",
+        "sparkline": true,
+        "compare": "week",
+        "expression": "protocols == [tcp, udp] && protocols.cnt == 1 && databytes.src > 0 && databytes.dst > 0 && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && port.dst != [443, 993, 995, 5223]"
       },
       {
         "id": "w6",
@@ -186,8 +187,14 @@
         "width": 2,
         "height": 2,
         "length": 20,
-        "title": "gh0st RAT servers",
-        "expression": "protocols == gh0st"
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Unrecognized internet servers",
+        "expression": "protocols == [tcp, udp] && protocols.cnt == 1 && databytes.src > 0 && databytes.dst > 0 && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && port.dst != [443, 993, 995, 5223]"
       },
       {
         "id": "w16",
