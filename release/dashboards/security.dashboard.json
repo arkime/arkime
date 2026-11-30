@@ -25,9 +25,21 @@
         "annotations": [
           {
             "kind": "search",
-            "expression": "http.authtype == basic || ftp.command == PASS || protocols == [telnet, pop3, imap]",
-            "label": "Cleartext logins",
+            "expression": "smb.dialect == [\"NT LM 0.12\", \"NT LANMAN 1.0\", \"PC NETWORK PROGRAM 1.0\", \"LANMAN1.0\", \"LM1.2X002\", \"LANMAN2.1\"]",
+            "label": "SMBv1",
             "color": "#e53935"
+          },
+          {
+            "kind": "search",
+            "expression": "ssh.ver == \"ssh-1.*\"",
+            "label": "SSH v1",
+            "color": "#8e24aa"
+          },
+          {
+            "kind": "search",
+            "expression": "protocols == telnet",
+            "label": "Telnet",
+            "color": "#fb8c00"
           }
         ]
       },

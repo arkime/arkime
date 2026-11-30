@@ -21,21 +21,7 @@
         "width": 4,
         "height": 2,
         "title": "Corrupt and unknown packets by type",
-        "expression": "protocols == [corrupt-ip, corrupt-ether, unknown-ip, unknown-ether]",
-        "annotations": [
-          {
-            "kind": "search",
-            "expression": "(protocols == http && port.dst != [80, 8000, 8008, 8080, 8888, 3128, 9200]) || (protocols == tls && port.dst != [443, 8443, 465, 563, 636, 853, 989, 990, 992, 993, 994, 995, 3269, 5061]) || (protocols == ssh && port.dst != [22, 2222]) || (protocols == dns && port.dst != [53, 5353, 5355])",
-            "label": "Protocol off its port",
-            "color": "#fb8c00"
-          },
-          {
-            "kind": "search",
-            "expression": "tls.alert == EXISTS!",
-            "label": "TLS alerts",
-            "color": "#8e24aa"
-          }
-        ]
+        "expression": "protocols == [corrupt-ip, corrupt-ether, unknown-ip, unknown-ether]"
       },
       {
         "id": "w2",

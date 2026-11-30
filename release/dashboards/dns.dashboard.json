@@ -25,15 +25,9 @@
         "annotations": [
           {
             "kind": "search",
-            "expression": "dns.status == NXDOMAIN",
-            "label": "NXDOMAIN",
+            "expression": "dns.query.type == NULL",
+            "label": "NULL queries (a tunneling sign)",
             "color": "#e53935"
-          },
-          {
-            "kind": "search",
-            "expression": "dns.query.type == [TXT, NULL]",
-            "label": "TXT and NULL queries",
-            "color": "#8e24aa"
           }
         ]
       },

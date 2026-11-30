@@ -26,7 +26,10 @@ def metric_agg(d, agg):
     return d
 def nav(): return {'viewMode': 'navigation', 'width': 4, 'height': 1}
 # a search annotation of a timeline or area widget: each run of time buckets
-# with sessions matching expression is drawn as a band (at most 3 a widget)
+# with sessions matching expression is drawn as a band (at most 3 a widget).
+# The search is ANDed into the widget's own filter, and a bucket with a single
+# match is banded, so mark only what is rare there: something in most buckets
+# shades the whole chart
 ANNOTATION_COLORS = ('#e53935', '#8e24aa', '#1e88e5', '#00897b', '#fb8c00', '#757575')
 def mark(expression, label, color='#e53935'):
     assert color in ANNOTATION_COLORS, f'annotation color {color} is not one of {ANNOTATION_COLORS}'
@@ -109,7 +112,7 @@ def timeofday(title, split=None, length=5, w=2, h=3, expression=None, metricType
     if metricType: d['metricType'] = metricType
     if expression: d['expression'] = expression
     return d
-def timeline_plain(title, w=3, h=2, expression=None, metricType=None, lines=False, log=False, agg=None, compare=None):
+def timeline_plain(title, w=3, h=2, expression=None, metricType=None, lines=False, log=False, agg=None, compare=None, annotations=None):
     d = {'viewMode': 'timeline', 'width': w, 'height': h, 'title': title}
     if metricType: d['metricType'] = metricType
     metric_agg(d, agg)  # a percentile is drawn per time bucket
@@ -119,7 +122,7 @@ def timeline_plain(title, w=3, h=2, expression=None, metricType=None, lines=Fals
     if lines: d['seriesType'] = 'lines'
     if log: d['yScale'] = 'log'
     if expression: d['expression'] = expression
-    return d
+    return annotate(d, annotations)
 def metric(title, metricType=None, w=1, h=1, expression=None, agg=None, sparkline=False, compare=None, warn=0, crit=0):
     d = {'viewMode': 'metric', 'width': w, 'height': h, 'title': title}
     if metricType: d['metricType'] = metricType
@@ -363,7 +366,7 @@ D['dns'] = protocol('DNS', 'dns', P, [
     table('dns.query.host', title='Short lived answers (TTL under a minute, not mDNS)', expression='dns.answer.ttl < 60 && port.dst != 5353'),
     table('dns.answer.cname', h=2, title='CNAME answers'), table('dns.answer.txt', h=2, title='TXT answers'),
 ], ['ip.src', 'ip.dst', 'dns.query.host', 'dns.query.type', 'dns.status', 'ip.dns'], 'dns.query.type',
-   annotations=[mark('dns.status == NXDOMAIN', 'NXDOMAIN'), mark(TXT_NULL, 'TXT and NULL queries', '#8e24aa')])
+   annotations=[mark('dns.query.type == NULL', 'NULL queries (a tunneling sign)')])
 
 D['tls'] = protocol('TLS', 'tls', P, [
     tagcloud('cert.subject.cn'), pie('tls.cipher'),
@@ -695,7 +698,7 @@ D['software'] = plain('Software', 'Client and server software seen on the wire: 
 D['security'] = plain('Security', 'Weak and legacy protocols, cleartext logins, failed lookups and remote access paths', [
     nav(),
     timeline('protocols', 'Remote access sessions by protocol', length=10, expression=REMOTE,
-             annotations=[mark(CLEARTEXT, 'Cleartext logins')]),
+             annotations=[mark(SMB1, 'SMBv1'), mark('ssh.ver == "ssh-1.*"', 'SSH v1', '#8e24aa'), mark('protocols == telnet', 'Telnet', '#fb8c00')]),
     # each against the week before; amber or red as soon as there is one
     metric('Legacy TLS', expression=LEGACY_TLS, sparkline=True, compare='week', warn=1),
     metric('SMBv1', expression=SMB1, sparkline=True, compare='week', crit=1),
@@ -875,8 +878,7 @@ BARE_IP_HOST = r'host.http == /[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(:[0-9]+)?/' + f' &
 UNCLASSIFIED = f'protocols == [tcp, udp] && protocols.cnt == 1 && databytes.src > 0 && databytes.dst > 0 && ip.dst != {PRIVATE} && port.dst != [443, 993, 995, 5223]'
 D['anomalies'] = plain('Anomalies', 'Traffic that is off: corrupt and unknown packets, protocols on unexpected ports, unrecognized internet sessions, bare IP hosts and TLS handshake alerts', [
     nav(),
-    timeline('protocols', 'Corrupt and unknown packets by type', length=5, w=4, expression=CORRUPT,
-             annotations=[mark(OFF_PORT, 'Protocol off its port', '#fb8c00'), mark('tls.alert == EXISTS!', 'TLS alerts', '#8e24aa')]),
+    timeline('protocols', 'Corrupt and unknown packets by type', length=5, w=4, expression=CORRUPT),
     metric('Corrupt and unknown', expression=CORRUPT, sparkline=True, compare='week'),
     metric('Protocols off their port', expression=OFF_PORT, sparkline=True, compare='week'),
     metric('TLS handshake alerts', expression='tls.alert == EXISTS!', sparkline=True, compare='week'),
