@@ -798,7 +798,8 @@ class User {
       return res.serverError(403, 'Password needs to be at least 3 characters');
     }
 
-    if (userIdTest.match(userIdRegexp)) {
+    // . and .. would be dot segments in the admin pages' api urls
+    if (userIdTest.match(userIdRegexp) || userIdTest === '.' || userIdTest === '..') {
       return res.serverError(403, 'User ID must be word characters');
     }
 
@@ -910,6 +911,12 @@ class User {
         }
       });
     });
+  }
+
+  // userIds that can't be created or updated through the users api: system roles, the
+  // shared user and roles
+  static isReservedUserId (userId) {
+    return systemRolesMapping.has(userId) || userId === '_moloch_shared' || userId.startsWith('role:');
   }
 
   /**

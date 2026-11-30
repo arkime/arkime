@@ -1,7 +1,7 @@
 # Many of these test user/roles start with sac- (skip auto create) because
 # otherwise viewer in regression mode would auto create the user.
 # Some day should remove all autocreate code.
-use Test::More tests => 301;
+use Test::More tests => 302;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -64,6 +64,10 @@ anonymous,,true,true,false,"arkimeAdmin, cont3xtUser, parliamentUser, usersAdmin
     eq_or_diff($json, from_json('{"text": "Missing/Empty required fields", "success": false}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "<script>", "userName": "UserName", "enabled":true, "password":"password"}', $token);
+    eq_or_diff($json, from_json('{"text": "User ID must be word characters", "success": false}'));
+
+    # a dot segment in the admin pages' api urls
+    $json = viewerPostToken("/api/user", '{"userId": "..", "userName": "UserName", "enabled":true, "password":"password"}', $token);
     eq_or_diff($json, from_json('{"text": "User ID must be word characters", "success": false}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "sac-test1", "enabled":true, "password":"password"}', $token);

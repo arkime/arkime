@@ -1151,6 +1151,19 @@ class Auth {
       console.log('AUTH - #dynamicCreate', ArkimeUtil.sanitizeStr(userId));
     }
 
+    // userIds end up in the admin pages' api urls, where these could send an admin's request
+    // elsewhere. The UI encodes ids, but no encoding stops . and .. from being dot segments.
+    if (/[\u0000-\u001f\u007f/?#%]/.test(userId) || userId === '.' || userId === '..') {
+      console.log('AUTH - not auto creating user with a bad userId', ArkimeUtil.sanitizeStr(userId));
+      return cb('Bad userId');
+    }
+
+    // The users api refuses to create or update these, so an admin couldn't disable one
+    if (User.isReservedUserId(userId)) {
+      console.log('AUTH - not auto creating user with a reserved userId', ArkimeUtil.sanitizeStr(userId));
+      return cb('Bad userId');
+    }
+
     let nuser;
     if (Auth.#userAutoCreateTmpl) {
       nuser = JSON.parse(new Function('return `' + Auth.#userAutoCreateTmpl + '`;').call(vars));
