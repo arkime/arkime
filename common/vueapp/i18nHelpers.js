@@ -36,3 +36,16 @@ export const i18nBDD = {
     }
   }
 };
+
+// The page's language as a sorting locale: a tag the browser's Intl rejects
+// (the x-pl pseudo language) sorts the browser's default way instead of
+// throwing out of a render
+const sortLocales = new Map();
+export function sortLocale (locale) {
+  if (!sortLocales.has(locale)) {
+    let ok = locale;
+    try { new Intl.Collator(locale); } catch (e) { ok = undefined; }
+    sortLocales.set(locale, ok);
+  }
+  return sortLocales.get(locale);
+}

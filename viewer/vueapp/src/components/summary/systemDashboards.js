@@ -7,9 +7,12 @@ dashboardsDir directory (*.dashboard.json files), read from the viewer. They
 are read only and listed beside the user's saved dashboards by the dashboards
 dropdown and the navigation widget. A system dashboard's id is
 system-<file name>, which the Arkime tab opens from ?dashboard=<id> like a
-saved dashboard's.
+saved dashboard's. A file's i18n block translates what it shows into the
+page's language (dashboardI18n.js): the list is kept as read, each caller
+gets it in its language.
 */
 import { fetchWrapper } from '@common/fetchWrapper.js';
+import { localizeDashboard } from './dashboardI18n';
 
 const SYSTEM_PREFIX = 'system-';
 
@@ -55,28 +58,32 @@ let cached = null;
 let pending = null;
 
 /**
- * The system dashboards, each { id, name, description, data, system: true }.
- * The list is fetched once and kept; refresh re-reads it (the dropdown does,
- * so a file added on the viewer shows up the next time the menu opens).
- * @param {object} [opts] - { refresh: boolean }
+ * The system dashboards, each { id, name, description, data, i18n, system:
+ * true }, in the language given (as read when none is). The list is fetched
+ * once and kept; refresh re-reads it (the dropdown does, so a file added on
+ * the viewer shows up the next time the menu opens).
+ * @param {object} [opts] - { refresh: boolean, locale: string }
  * @returns {Promise<object[]>}
  */
-export async function loadSystemDashboards ({ refresh = false } = {}) {
-  if (cached && !refresh) { return cached; }
-  if (!pending) {
-    pending = fetchWrapper({ url: 'api/dashboards/system' })
-      .then((response) => {
-        cached = Array.isArray(response?.data) ? response.data : [];
-        return cached;
-      })
-      .finally(() => { pending = null; });
+export async function loadSystemDashboards ({ refresh = false, locale = '' } = {}) {
+  if (!cached || refresh) {
+    if (!pending) {
+      pending = fetchWrapper({ url: 'api/dashboards/system' })
+        .then((response) => {
+          cached = Array.isArray(response?.data) ? response.data : [];
+          return cached;
+        })
+        .finally(() => { pending = null; });
+    }
+    await pending;
   }
-  return pending;
+  return locale ? cached.map(d => localizeDashboard(d, locale)) : cached;
 }
 
-/** The system dashboard with this id, or undefined. */
-export async function systemDashboard (id) {
+/** The system dashboard with this id in the language given, or undefined. */
+export async function systemDashboard (id, locale = '') {
   if (!isSystemId(id)) { return undefined; }
   const list = await loadSystemDashboards();
-  return list.find(d => d.id === id);
+  const found = list.find(d => d.id === id);
+  return found && locale ? localizeDashboard(found, locale) : found;
 }

@@ -126,5 +126,106 @@
         "length": 20
       }
     ]
+  },
+  "i18n": {
+    "de": {
+      "RDP": "RDP",
+      "RDP sessions: protocols == rdp": "RDP-Sitzungen: protocols == rdp",
+      "Protocols": "Protokolle",
+      "RDP sessions by rdp.selected-protocol": "RDP-Sitzungen nach rdp.selected-protocol",
+      "RDP sessions": "RDP-Sitzungen",
+      "RDP bytes": "RDP-Bytes",
+      "Clients": "Clients",
+      "Servers": "Server",
+      "RDP tree: who reached what (click a host to re-root)": "RDP-Baum: wer was erreicht hat (Host anklicken, um ihn zur Wurzel zu machen)"
+    },
+    "es": {
+      "RDP": "RDP",
+      "RDP sessions: protocols == rdp": "Sesiones RDP: protocols == rdp",
+      "Protocols": "Protocolos",
+      "RDP sessions by rdp.selected-protocol": "Sesiones RDP por rdp.selected-protocol",
+      "RDP sessions": "Sesiones RDP",
+      "RDP bytes": "Bytes RDP",
+      "Clients": "Clientes",
+      "Servers": "Servidores",
+      "RDP tree: who reached what (click a host to re-root)": "Árbol RDP: quién accedió a qué (haz clic en un host para cambiar la raíz)"
+    },
+    "et": {
+      "RDP": "RDP",
+      "RDP sessions: protocols == rdp": "RDP-seansid: protocols == rdp",
+      "Protocols": "Protokollid",
+      "RDP sessions by rdp.selected-protocol": "RDP-seansid rdp.selected-protocol järgi",
+      "RDP sessions": "RDP-seansid",
+      "RDP bytes": "RDP-baidid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid",
+      "RDP tree: who reached what (click a host to re-root)": "RDP-puu: kes kuhu jõudis (juure muutmiseks klõpsa hostil)"
+    },
+    "fr": {
+      "RDP": "RDP",
+      "RDP sessions: protocols == rdp": "Sessions RDP : protocols == rdp",
+      "Protocols": "Protocoles",
+      "RDP sessions by rdp.selected-protocol": "Sessions RDP par rdp.selected-protocol",
+      "RDP sessions": "Sessions RDP",
+      "RDP bytes": "Octets RDP",
+      "Clients": "Clients",
+      "Servers": "Serveurs",
+      "RDP tree: who reached what (click a host to re-root)": "Arbre RDP : qui a atteint quoi (cliquez sur un hôte pour en faire la racine)"
+    },
+    "ja": {
+      "RDP": "RDP",
+      "RDP sessions: protocols == rdp": "RDP セッション: protocols == rdp",
+      "Protocols": "プロトコル",
+      "RDP sessions by rdp.selected-protocol": "rdp.selected-protocol 別 RDP セッション",
+      "RDP sessions": "RDP セッション",
+      "RDP bytes": "RDP バイト",
+      "Clients": "クライアント",
+      "Servers": "サーバー",
+      "RDP tree: who reached what (click a host to re-root)": "RDP ツリー: 誰が何に接続したか (ホストをクリックでルート変更)"
+    },
+    "ko": {
+      "RDP": "RDP",
+      "RDP sessions: protocols == rdp": "RDP 세션: protocols == rdp",
+      "Protocols": "프로토콜",
+      "RDP sessions by rdp.selected-protocol": "rdp.selected-protocol별 RDP 세션",
+      "RDP sessions": "RDP 세션",
+      "RDP bytes": "RDP 바이트",
+      "Clients": "클라이언트",
+      "Servers": "서버",
+      "RDP tree: who reached what (click a host to re-root)": "RDP 트리: 누가 어디에 접속했는지 (호스트를 클릭해 루트 변경)"
+    },
+    "pt-BR": {
+      "RDP": "RDP",
+      "RDP sessions: protocols == rdp": "Sessões RDP: protocols == rdp",
+      "Protocols": "Protocolos",
+      "RDP sessions by rdp.selected-protocol": "Sessões RDP por rdp.selected-protocol",
+      "RDP sessions": "Sessões RDP",
+      "RDP bytes": "Bytes RDP",
+      "Clients": "Clientes",
+      "Servers": "Servidores",
+      "RDP tree: who reached what (click a host to re-root)": "Árvore RDP: quem acessou o quê (clique em um host para torná-lo a raiz)"
+    },
+    "zh": {
+      "RDP": "RDP",
+      "RDP sessions: protocols == rdp": "RDP 会话：protocols == rdp",
+      "Protocols": "协议",
+      "RDP sessions by rdp.selected-protocol": "按 rdp.selected-protocol 的 RDP 会话",
+      "RDP sessions": "RDP 会话",
+      "RDP bytes": "RDP 字节",
+      "Clients": "客户端",
+      "Servers": "服务器",
+      "RDP tree: who reached what (click a host to re-root)": "RDP 树：谁访问了什么（点击主机可重设根节点）"
+    },
+    "x-pl": {
+      "RDP": "RDPay",
+      "RDP sessions: protocols == rdp": "RDPay essionssay: otocolspray == rdpay",
+      "Protocols": "Otocolspray",
+      "RDP sessions by rdp.selected-protocol": "RDPay essionssay byay rdpay.electedsay-otocolpray",
+      "RDP sessions": "RDPay essionssay",
+      "RDP bytes": "RDPay esbytay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay",
+      "RDP tree: who reached what (click a host to re-root)": "RDPay eetray: owhay eachedray atwhay (ickclay away osthay otay eray-ootray)"
+    }
   }
 }

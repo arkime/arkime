@@ -112,5 +112,97 @@
         "length": 20
       }
     ]
+  },
+  "i18n": {
+    "de": {
+      "SNMP": "SNMP",
+      "SNMP sessions: protocols == snmp": "SNMP-Sitzungen: protocols == snmp",
+      "Protocols": "Protokolle",
+      "SNMP sessions by snmp.version": "SNMP-Sitzungen nach snmp.version",
+      "SNMP sessions": "SNMP-Sitzungen",
+      "SNMP bytes": "SNMP-Bytes",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "SNMP": "SNMP",
+      "SNMP sessions: protocols == snmp": "Sesiones SNMP: protocols == snmp",
+      "Protocols": "Protocolos",
+      "SNMP sessions by snmp.version": "Sesiones SNMP por snmp.version",
+      "SNMP sessions": "Sesiones SNMP",
+      "SNMP bytes": "Bytes SNMP",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "SNMP": "SNMP",
+      "SNMP sessions: protocols == snmp": "SNMP-seansid: protocols == snmp",
+      "Protocols": "Protokollid",
+      "SNMP sessions by snmp.version": "SNMP-seansid snmp.version järgi",
+      "SNMP sessions": "SNMP-seansid",
+      "SNMP bytes": "SNMP-baidid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "SNMP": "SNMP",
+      "SNMP sessions: protocols == snmp": "Sessions SNMP : protocols == snmp",
+      "Protocols": "Protocoles",
+      "SNMP sessions by snmp.version": "Sessions SNMP par snmp.version",
+      "SNMP sessions": "Sessions SNMP",
+      "SNMP bytes": "Octets SNMP",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "SNMP": "SNMP",
+      "SNMP sessions: protocols == snmp": "SNMP セッション: protocols == snmp",
+      "Protocols": "プロトコル",
+      "SNMP sessions by snmp.version": "snmp.version 別 SNMP セッション",
+      "SNMP sessions": "SNMP セッション",
+      "SNMP bytes": "SNMP バイト",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "SNMP": "SNMP",
+      "SNMP sessions: protocols == snmp": "SNMP 세션: protocols == snmp",
+      "Protocols": "프로토콜",
+      "SNMP sessions by snmp.version": "snmp.version별 SNMP 세션",
+      "SNMP sessions": "SNMP 세션",
+      "SNMP bytes": "SNMP 바이트",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "SNMP": "SNMP",
+      "SNMP sessions: protocols == snmp": "Sessões SNMP: protocols == snmp",
+      "Protocols": "Protocolos",
+      "SNMP sessions by snmp.version": "Sessões SNMP por snmp.version",
+      "SNMP sessions": "Sessões SNMP",
+      "SNMP bytes": "Bytes SNMP",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "SNMP": "SNMP",
+      "SNMP sessions: protocols == snmp": "SNMP 会话：protocols == snmp",
+      "Protocols": "协议",
+      "SNMP sessions by snmp.version": "按 snmp.version 的 SNMP 会话",
+      "SNMP sessions": "SNMP 会话",
+      "SNMP bytes": "SNMP 字节",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "SNMP": "SNMPay",
+      "SNMP sessions: protocols == snmp": "SNMPay essionssay: otocolspray == snmpay",
+      "Protocols": "Otocolspray",
+      "SNMP sessions by snmp.version": "SNMPay essionssay byay snmpay.ersionvay",
+      "SNMP sessions": "SNMPay essionssay",
+      "SNMP bytes": "SNMPay esbytay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
   }
 }

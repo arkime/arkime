@@ -9,6 +9,8 @@ agree on the order: the ungrouped dashboards first, then each folder, every
 list sorted by name.
 */
 
+import { sortLocale } from '@common/i18nHelpers.js';
+
 const MAX_FOLDER = 64;
 
 /** A dashboard's folder name ('' when it has none). */
@@ -17,7 +19,10 @@ export const folderOf = (d) => {
   return typeof raw === 'string' ? raw.trim().slice(0, MAX_FOLDER) : '';
 };
 
-const byName = (locale) => (a, b) => String(a.name || '').localeCompare(String(b.name || ''), locale);
+const byName = (locale) => {
+  const lang = sortLocale(locale);
+  return (a, b) => String(a.name || '').localeCompare(String(b.name || ''), lang);
+};
 
 /**
  * Groups dashboards by folder.

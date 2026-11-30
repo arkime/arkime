@@ -111,5 +111,124 @@
         "length": 20
       }
     ]
+  },
+  "i18n": {
+    "de": {
+      "ARP": "ARP",
+      "ARP sessions: protocols == arp": "ARP-Sitzungen: protocols == arp",
+      "Protocols": "Protokolle",
+      "ARP sessions by arp.opcode (1 request, 2 reply)": "ARP-Sitzungen nach arp.opcode (1 Anfrage, 2 Antwort)",
+      "ARP sessions": "ARP-Sitzungen",
+      "ARP packets": "ARP-Pakete",
+      "IPs": "IPs",
+      "Vendors (OUI)": "Hersteller (OUI)",
+      "MACs": "MACs",
+      "Source MACs": "Quell-MACs",
+      "Destination MACs": "Ziel-MACs"
+    },
+    "es": {
+      "ARP": "ARP",
+      "ARP sessions: protocols == arp": "Sesiones ARP: protocols == arp",
+      "Protocols": "Protocolos",
+      "ARP sessions by arp.opcode (1 request, 2 reply)": "Sesiones ARP por arp.opcode (1 solicitud, 2 respuesta)",
+      "ARP sessions": "Sesiones ARP",
+      "ARP packets": "Paquetes ARP",
+      "IPs": "IPs",
+      "Vendors (OUI)": "Fabricantes (OUI)",
+      "MACs": "MACs",
+      "Source MACs": "MACs de origen",
+      "Destination MACs": "MACs de destino"
+    },
+    "et": {
+      "ARP": "ARP",
+      "ARP sessions: protocols == arp": "ARP-seansid: protocols == arp",
+      "Protocols": "Protokollid",
+      "ARP sessions by arp.opcode (1 request, 2 reply)": "ARP-seansid arp.opcode järgi (1 päring, 2 vastus)",
+      "ARP sessions": "ARP-seansid",
+      "ARP packets": "ARP-paketid",
+      "IPs": "IP-d",
+      "Vendors (OUI)": "Tootjad (OUI)",
+      "MACs": "MAC-id",
+      "Source MACs": "Allika MAC-id",
+      "Destination MACs": "Sihtkoha MAC-id"
+    },
+    "fr": {
+      "ARP": "ARP",
+      "ARP sessions: protocols == arp": "Sessions ARP : protocols == arp",
+      "Protocols": "Protocoles",
+      "ARP sessions by arp.opcode (1 request, 2 reply)": "Sessions ARP par arp.opcode (1 requête, 2 réponse)",
+      "ARP sessions": "Sessions ARP",
+      "ARP packets": "Paquets ARP",
+      "IPs": "IP",
+      "Vendors (OUI)": "Fabricants (OUI)",
+      "MACs": "MAC",
+      "Source MACs": "MAC source",
+      "Destination MACs": "MAC de destination"
+    },
+    "ja": {
+      "ARP": "ARP",
+      "ARP sessions: protocols == arp": "ARP セッション: protocols == arp",
+      "Protocols": "プロトコル",
+      "ARP sessions by arp.opcode (1 request, 2 reply)": "arp.opcode 別 ARP セッション (1 要求、2 応答)",
+      "ARP sessions": "ARP セッション",
+      "ARP packets": "ARP パケット",
+      "IPs": "IP",
+      "Vendors (OUI)": "ベンダー (OUI)",
+      "MACs": "MAC",
+      "Source MACs": "送信元 MAC",
+      "Destination MACs": "宛先 MAC"
+    },
+    "ko": {
+      "ARP": "ARP",
+      "ARP sessions: protocols == arp": "ARP 세션: protocols == arp",
+      "Protocols": "프로토콜",
+      "ARP sessions by arp.opcode (1 request, 2 reply)": "arp.opcode별 ARP 세션 (1 요청, 2 응답)",
+      "ARP sessions": "ARP 세션",
+      "ARP packets": "ARP 패킷",
+      "IPs": "IP",
+      "Vendors (OUI)": "제조사 (OUI)",
+      "MACs": "MAC",
+      "Source MACs": "출발지 MAC",
+      "Destination MACs": "목적지 MAC"
+    },
+    "pt-BR": {
+      "ARP": "ARP",
+      "ARP sessions: protocols == arp": "Sessões ARP: protocols == arp",
+      "Protocols": "Protocolos",
+      "ARP sessions by arp.opcode (1 request, 2 reply)": "Sessões ARP por arp.opcode (1 requisição, 2 resposta)",
+      "ARP sessions": "Sessões ARP",
+      "ARP packets": "Pacotes ARP",
+      "IPs": "IPs",
+      "Vendors (OUI)": "Fabricantes (OUI)",
+      "MACs": "MACs",
+      "Source MACs": "MACs de origem",
+      "Destination MACs": "MACs de destino"
+    },
+    "zh": {
+      "ARP": "ARP",
+      "ARP sessions: protocols == arp": "ARP 会话：protocols == arp",
+      "Protocols": "协议",
+      "ARP sessions by arp.opcode (1 request, 2 reply)": "按 arp.opcode 的 ARP 会话（1 请求，2 应答）",
+      "ARP sessions": "ARP 会话",
+      "ARP packets": "ARP 数据包",
+      "IPs": "IP",
+      "Vendors (OUI)": "厂商（OUI）",
+      "MACs": "MAC",
+      "Source MACs": "源 MAC",
+      "Destination MACs": "目标 MAC"
+    },
+    "x-pl": {
+      "ARP": "ARPway",
+      "ARP sessions: protocols == arp": "ARPway essionssay: otocolspray == arpway",
+      "Protocols": "Otocolspray",
+      "ARP sessions by arp.opcode (1 request, 2 reply)": "ARPway essionssay byay arpway.opcodeway (1 equestray, 2 eplyray)",
+      "ARP sessions": "ARPway essionssay",
+      "ARP packets": "ARPway acketspay",
+      "IPs": "IPsway",
+      "Vendors (OUI)": "Endorsvay (OUIway)",
+      "MACs": "ACsmay",
+      "Source MACs": "Ourcesay ACsmay",
+      "Destination MACs": "Estinationday ACsmay"
+    }
   }
 }

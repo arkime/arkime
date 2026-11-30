@@ -112,5 +112,97 @@
         "length": 20
       }
     ]
+  },
+  "i18n": {
+    "de": {
+      "QUIC": "QUIC",
+      "QUIC sessions: protocols == quic": "QUIC-Sitzungen: protocols == quic",
+      "Protocols": "Protokolle",
+      "QUIC sessions by quic.version": "QUIC-Sitzungen nach quic.version",
+      "QUIC sessions": "QUIC-Sitzungen",
+      "QUIC bytes": "QUIC-Bytes",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "QUIC": "QUIC",
+      "QUIC sessions: protocols == quic": "Sesiones QUIC: protocols == quic",
+      "Protocols": "Protocolos",
+      "QUIC sessions by quic.version": "Sesiones QUIC por quic.version",
+      "QUIC sessions": "Sesiones QUIC",
+      "QUIC bytes": "Bytes QUIC",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "QUIC": "QUIC",
+      "QUIC sessions: protocols == quic": "QUIC-seansid: protocols == quic",
+      "Protocols": "Protokollid",
+      "QUIC sessions by quic.version": "QUIC-seansid quic.version järgi",
+      "QUIC sessions": "QUIC-seansid",
+      "QUIC bytes": "QUIC-baidid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "QUIC": "QUIC",
+      "QUIC sessions: protocols == quic": "Sessions QUIC : protocols == quic",
+      "Protocols": "Protocoles",
+      "QUIC sessions by quic.version": "Sessions QUIC par quic.version",
+      "QUIC sessions": "Sessions QUIC",
+      "QUIC bytes": "Octets QUIC",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "QUIC": "QUIC",
+      "QUIC sessions: protocols == quic": "QUIC セッション: protocols == quic",
+      "Protocols": "プロトコル",
+      "QUIC sessions by quic.version": "quic.version 別 QUIC セッション",
+      "QUIC sessions": "QUIC セッション",
+      "QUIC bytes": "QUIC バイト",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "QUIC": "QUIC",
+      "QUIC sessions: protocols == quic": "QUIC 세션: protocols == quic",
+      "Protocols": "프로토콜",
+      "QUIC sessions by quic.version": "quic.version별 QUIC 세션",
+      "QUIC sessions": "QUIC 세션",
+      "QUIC bytes": "QUIC 바이트",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "QUIC": "QUIC",
+      "QUIC sessions: protocols == quic": "Sessões QUIC: protocols == quic",
+      "Protocols": "Protocolos",
+      "QUIC sessions by quic.version": "Sessões QUIC por quic.version",
+      "QUIC sessions": "Sessões QUIC",
+      "QUIC bytes": "Bytes QUIC",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "QUIC": "QUIC",
+      "QUIC sessions: protocols == quic": "QUIC 会话：protocols == quic",
+      "Protocols": "协议",
+      "QUIC sessions by quic.version": "按 quic.version 的 QUIC 会话",
+      "QUIC sessions": "QUIC 会话",
+      "QUIC bytes": "QUIC 字节",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "QUIC": "UICqay",
+      "QUIC sessions: protocols == quic": "UICqay essionssay: otocolspray == uicqay",
+      "Protocols": "Otocolspray",
+      "QUIC sessions by quic.version": "UICqay essionssay byay uicqay.ersionvay",
+      "QUIC sessions": "UICqay essionssay",
+      "QUIC bytes": "UICqay esbytay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
   }
 }

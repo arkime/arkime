@@ -289,6 +289,7 @@ export default {
       // the saved or built-in dashboard the page shows (the ?dashboard url
       // param), '' for the user's own unsaved state
       loadedDashboardId: '',
+      appliedSystemConfig: '', // a system dashboard's config as loaded (JSON)
       // UI state
       error: '',
       configLoaded: false,
@@ -377,6 +378,13 @@ export default {
     refreshSeconds: {
       immediate: true,
       handler: function (seconds) { this.startRefreshTimer(seconds); }
+    },
+    // a system dashboard is shown in the page's language: a switch shows it
+    // again in the new one, unless it was changed since it was loaded
+    '$i18n.locale': async function () {
+      const id = this.loadedDashboardId;
+      if (!isSystemId(id) || JSON.stringify(this.currentDashboardConfig) !== this.appliedSystemConfig) { return; }
+      if (await this.loadDashboardById(id)) { this.reloadSummaryView(); }
     },
     // Handle fetch viz data button click (re-fetch visualizations)
     '$store.state.fetchGraphData': function (value) {
@@ -470,7 +478,7 @@ export default {
     /** The data of the saved (shareable) or system dashboard with this id, undefined when there is none. */
     dashboardData: async function (id) {
       return isSystemId(id)
-        ? (await systemDashboard(id))?.data
+        ? (await systemDashboard(id, this.$i18n.locale))?.data
         : (await DashboardService.get(id))?.shareable?.data;
     },
     /**
@@ -490,6 +498,9 @@ export default {
         if (!data) { return false; }
         this.applyConfig(data);
         this.loadedDashboardId = id;
+        // what a system dashboard looked like as loaded, so a language switch
+        // can tell it wasn't changed since and show it in the new language
+        this.appliedSystemConfig = isSystemId(id) ? JSON.stringify(this.currentDashboardConfig) : '';
         this.error = ''; // an earlier load's error doesn't outlive this one
         return true;
       } catch (err) {

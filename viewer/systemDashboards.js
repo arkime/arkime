@@ -24,6 +24,13 @@
  * fields the plugin adds. It stays hidden until every one of them is a known
  * field, so a cluster without the plugin doesn't get a page of unknown field
  * errors.
+ *
+ * A file can carry translations of what it shows, "i18n": { language: {
+ * "English string": "translation" } } (eg "de", "pt-BR"). The viewer page
+ * looks the dashboard's name, description, folder, widget titles, markdown
+ * text and annotation labels up there for its language and keeps the English
+ * ones it finds no translation for. A translation has to keep the ${variable}
+ * placeholders its English string has.
  */
 'use strict';
 
@@ -40,6 +47,9 @@ const ID_PREFIX = 'system-';
 // the part of the file name before the suffix that becomes the id
 const KEY_RE = /^[a-z0-9][a-z0-9_-]*$/i;
 const MAX_FILE_BYTES = 1024 * 1024;
+// an i18n block's language: en, pt-BR, x-pl
+const LANGUAGE_RE = /^[a-z]{1,8}(-[a-z0-9]{1,8})*$/i;
+const PLACEHOLDER_RE = /\$\{[^}]*\}/g;
 // how long one directory scan (readdir + a stat per file) serves list()
 // calls; a new or edited file is still seen within this
 const SCAN_TTL_MS = 2000;
@@ -62,6 +72,27 @@ class SystemDashboards {
 
   // --------------------------------------------------------------------------
   /**
+   * An error string for an i18n block that isn't { language: { "English":
+   * "translation" } } of strings, or whose translation drops or adds a
+   * ${variable} placeholder; undefined for a good one.
+   * @ignore
+   */
+  static #i18nError (i18n) {
+    if (!i18n || typeof i18n !== 'object' || Array.isArray(i18n)) { return 'i18n must be an object of languages'; }
+    const placeholders = (str) => (str.match(PLACEHOLDER_RE) || []).sort().join(' ');
+    for (const [lang, strings] of Object.entries(i18n)) {
+      if (!LANGUAGE_RE.test(lang)) { return `i18n: bad language ${lang}`; }
+      if (!strings || typeof strings !== 'object' || Array.isArray(strings)) { return `i18n.${lang} must be an object of strings`; }
+      for (const [english, translated] of Object.entries(strings)) {
+        if (typeof translated !== 'string') { return `i18n.${lang}: the translation of "${english}" must be a string`; }
+        if (placeholders(english) !== placeholders(translated)) { return `i18n.${lang}: the translation of "${english}" must keep its \${} placeholders`; }
+      }
+    }
+    return undefined;
+  }
+
+  // --------------------------------------------------------------------------
+  /**
    * Turns a parsed file into a dashboard list entry, or returns an error
    * string. The name and data are held to the API's own rules for a saved
    * dashboard (ShareableAPIs.validateName / validateData).
@@ -79,6 +110,10 @@ class SystemDashboards {
     const invalid = ShareableAPIs.validateData('summaryConfig', data);
     if (invalid) { return `data: ${invalid.text}`; }
     if (parsed.requires !== undefined && !ArkimeUtil.isStringArray(parsed.requires)) { return 'requires must be an array of field names'; }
+    if (parsed.i18n !== undefined) {
+      const i18nError = SystemDashboards.#i18nError(parsed.i18n);
+      if (i18nError) { return i18nError; }
+    }
     return {
       id: `${ID_PREFIX}${key}`,
       type: 'summaryConfig',
@@ -94,7 +129,8 @@ class SystemDashboards {
       editRoles: [],
       canEdit: false,
       canDelete: false,
-      ...(parsed.requires?.length ? { requires: parsed.requires } : {})
+      ...(parsed.requires?.length ? { requires: parsed.requires } : {}),
+      ...(parsed.i18n !== undefined ? { i18n: parsed.i18n } : {})
     };
   }
 

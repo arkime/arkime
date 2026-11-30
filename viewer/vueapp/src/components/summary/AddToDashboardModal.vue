@@ -112,7 +112,7 @@ import { isSystemId, systemDashboard, defaultDashboardId, pickedDefaultId, shows
 const DashboardService = createShareableService('summaryConfig');
 
 const store = useStore();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const props = defineProps({
   show: { type: Boolean, default: false },
@@ -172,7 +172,7 @@ const resolveCurrent = async () => {
   const defaultId = defaultDashboardId(settings);
   try {
     if (isSystemId(defaultId)) {
-      const system = await systemDashboard(defaultId);
+      const system = await systemDashboard(defaultId, locale.value);
       return system ? { id: defaultId, name: system.name, canEdit: false } : { id: null };
     }
     const response = await DashboardService.get(defaultId);

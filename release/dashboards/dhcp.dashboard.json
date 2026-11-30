@@ -144,5 +144,124 @@
         "length": 20
       }
     ]
+  },
+  "i18n": {
+    "de": {
+      "DHCP": "DHCP",
+      "DHCP sessions: protocols == dhcp": "DHCP-Sitzungen: protocols == dhcp",
+      "Protocols": "Protokolle",
+      "DHCP sessions by dhcp.type": "DHCP-Sitzungen nach dhcp.type",
+      "DHCP sessions": "DHCP-Sitzungen",
+      "DHCP bytes": "DHCP-Bytes",
+      "Assigned IPs": "Zugewiesene IPs",
+      "DHCP servers": "DHCP-Server",
+      "Assigned IPs by MAC and host name": "Zugewiesene IPs nach MAC und Hostname",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "DHCP": "DHCP",
+      "DHCP sessions: protocols == dhcp": "Sesiones DHCP: protocols == dhcp",
+      "Protocols": "Protocolos",
+      "DHCP sessions by dhcp.type": "Sesiones DHCP por dhcp.type",
+      "DHCP sessions": "Sesiones DHCP",
+      "DHCP bytes": "Bytes DHCP",
+      "Assigned IPs": "IPs asignadas",
+      "DHCP servers": "Servidores DHCP",
+      "Assigned IPs by MAC and host name": "IPs asignadas por MAC y nombre de host",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "DHCP": "DHCP",
+      "DHCP sessions: protocols == dhcp": "DHCP-seansid: protocols == dhcp",
+      "Protocols": "Protokollid",
+      "DHCP sessions by dhcp.type": "DHCP-seansid dhcp.type järgi",
+      "DHCP sessions": "DHCP-seansid",
+      "DHCP bytes": "DHCP-baidid",
+      "Assigned IPs": "Määratud IP-d",
+      "DHCP servers": "DHCP-serverid",
+      "Assigned IPs by MAC and host name": "Määratud IP-d MAC-i ja hostinime järgi",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "DHCP": "DHCP",
+      "DHCP sessions: protocols == dhcp": "Sessions DHCP : protocols == dhcp",
+      "Protocols": "Protocoles",
+      "DHCP sessions by dhcp.type": "Sessions DHCP par dhcp.type",
+      "DHCP sessions": "Sessions DHCP",
+      "DHCP bytes": "Octets DHCP",
+      "Assigned IPs": "IP attribuées",
+      "DHCP servers": "Serveurs DHCP",
+      "Assigned IPs by MAC and host name": "IP attribuées par MAC et nom d'hôte",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "DHCP": "DHCP",
+      "DHCP sessions: protocols == dhcp": "DHCP セッション: protocols == dhcp",
+      "Protocols": "プロトコル",
+      "DHCP sessions by dhcp.type": "dhcp.type 別 DHCP セッション",
+      "DHCP sessions": "DHCP セッション",
+      "DHCP bytes": "DHCP バイト",
+      "Assigned IPs": "割り当て IP",
+      "DHCP servers": "DHCP サーバー",
+      "Assigned IPs by MAC and host name": "MAC とホスト名別の割り当て IP",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "DHCP": "DHCP",
+      "DHCP sessions: protocols == dhcp": "DHCP 세션: protocols == dhcp",
+      "Protocols": "프로토콜",
+      "DHCP sessions by dhcp.type": "dhcp.type별 DHCP 세션",
+      "DHCP sessions": "DHCP 세션",
+      "DHCP bytes": "DHCP 바이트",
+      "Assigned IPs": "할당된 IP",
+      "DHCP servers": "DHCP 서버",
+      "Assigned IPs by MAC and host name": "MAC 및 호스트 이름별 할당된 IP",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "DHCP": "DHCP",
+      "DHCP sessions: protocols == dhcp": "Sessões DHCP: protocols == dhcp",
+      "Protocols": "Protocolos",
+      "DHCP sessions by dhcp.type": "Sessões DHCP por dhcp.type",
+      "DHCP sessions": "Sessões DHCP",
+      "DHCP bytes": "Bytes DHCP",
+      "Assigned IPs": "IPs atribuídos",
+      "DHCP servers": "Servidores DHCP",
+      "Assigned IPs by MAC and host name": "IPs atribuídos por MAC e nome de host",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "DHCP": "DHCP",
+      "DHCP sessions: protocols == dhcp": "DHCP 会话：protocols == dhcp",
+      "Protocols": "协议",
+      "DHCP sessions by dhcp.type": "按 dhcp.type 的 DHCP 会话",
+      "DHCP sessions": "DHCP 会话",
+      "DHCP bytes": "DHCP 字节",
+      "Assigned IPs": "分配的 IP",
+      "DHCP servers": "DHCP 服务器",
+      "Assigned IPs by MAC and host name": "按 MAC 和主机名的分配 IP",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "DHCP": "DHCPay",
+      "DHCP sessions: protocols == dhcp": "DHCPay essionssay: otocolspray == dhcpay",
+      "Protocols": "Otocolspray",
+      "DHCP sessions by dhcp.type": "DHCPay essionssay byay dhcpay.etypay",
+      "DHCP sessions": "DHCPay essionssay",
+      "DHCP bytes": "DHCPay esbytay",
+      "Assigned IPs": "Assignedway IPsway",
+      "DHCP servers": "DHCPay erverssay",
+      "Assigned IPs by MAC and host name": "Assignedway IPsway byay ACmay andway osthay amenay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
   }
 }

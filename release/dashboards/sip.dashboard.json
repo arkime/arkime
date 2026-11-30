@@ -113,5 +113,97 @@
         "length": 20
       }
     ]
+  },
+  "i18n": {
+    "de": {
+      "SIP": "SIP",
+      "SIP sessions: protocols == sip": "SIP-Sitzungen: protocols == sip",
+      "Protocols": "Protokolle",
+      "SIP sessions by sip.method": "SIP-Sitzungen nach sip.method",
+      "SIP sessions": "SIP-Sitzungen",
+      "SIP bytes": "SIP-Bytes",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "SIP": "SIP",
+      "SIP sessions: protocols == sip": "Sesiones SIP: protocols == sip",
+      "Protocols": "Protocolos",
+      "SIP sessions by sip.method": "Sesiones SIP por sip.method",
+      "SIP sessions": "Sesiones SIP",
+      "SIP bytes": "Bytes SIP",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "SIP": "SIP",
+      "SIP sessions: protocols == sip": "SIP-seansid: protocols == sip",
+      "Protocols": "Protokollid",
+      "SIP sessions by sip.method": "SIP-seansid sip.method järgi",
+      "SIP sessions": "SIP-seansid",
+      "SIP bytes": "SIP-baidid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "SIP": "SIP",
+      "SIP sessions: protocols == sip": "Sessions SIP : protocols == sip",
+      "Protocols": "Protocoles",
+      "SIP sessions by sip.method": "Sessions SIP par sip.method",
+      "SIP sessions": "Sessions SIP",
+      "SIP bytes": "Octets SIP",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "SIP": "SIP",
+      "SIP sessions: protocols == sip": "SIP セッション: protocols == sip",
+      "Protocols": "プロトコル",
+      "SIP sessions by sip.method": "sip.method 別 SIP セッション",
+      "SIP sessions": "SIP セッション",
+      "SIP bytes": "SIP バイト",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "SIP": "SIP",
+      "SIP sessions: protocols == sip": "SIP 세션: protocols == sip",
+      "Protocols": "프로토콜",
+      "SIP sessions by sip.method": "sip.method별 SIP 세션",
+      "SIP sessions": "SIP 세션",
+      "SIP bytes": "SIP 바이트",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "SIP": "SIP",
+      "SIP sessions: protocols == sip": "Sessões SIP: protocols == sip",
+      "Protocols": "Protocolos",
+      "SIP sessions by sip.method": "Sessões SIP por sip.method",
+      "SIP sessions": "Sessões SIP",
+      "SIP bytes": "Bytes SIP",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "SIP": "SIP",
+      "SIP sessions: protocols == sip": "SIP 会话：protocols == sip",
+      "Protocols": "协议",
+      "SIP sessions by sip.method": "按 sip.method 的 SIP 会话",
+      "SIP sessions": "SIP 会话",
+      "SIP bytes": "SIP 字节",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "SIP": "IPsay",
+      "SIP sessions: protocols == sip": "IPsay essionssay: otocolspray == ipsay",
+      "Protocols": "Otocolspray",
+      "SIP sessions by sip.method": "IPsay essionssay byay ipsay.ethodmay",
+      "SIP sessions": "IPsay essionssay",
+      "SIP bytes": "IPsay esbytay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
   }
 }

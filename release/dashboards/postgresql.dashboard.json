@@ -114,5 +114,115 @@
         "length": 20
       }
     ]
+  },
+  "i18n": {
+    "de": {
+      "PostgreSQL": "PostgreSQL",
+      "PostgreSQL sessions: protocols == postgresql": "PostgreSQL-Sitzungen: protocols == postgresql",
+      "Protocols": "Protokolle",
+      "PostgreSQL sessions by postgresql.user": "PostgreSQL-Sitzungen nach postgresql.user",
+      "PostgreSQL sessions": "PostgreSQL-Sitzungen",
+      "PostgreSQL bytes": "PostgreSQL-Bytes",
+      "Users": "Benutzer",
+      "Databases": "Datenbanken",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "PostgreSQL": "PostgreSQL",
+      "PostgreSQL sessions: protocols == postgresql": "Sesiones PostgreSQL: protocols == postgresql",
+      "Protocols": "Protocolos",
+      "PostgreSQL sessions by postgresql.user": "Sesiones PostgreSQL por postgresql.user",
+      "PostgreSQL sessions": "Sesiones PostgreSQL",
+      "PostgreSQL bytes": "Bytes PostgreSQL",
+      "Users": "Usuarios",
+      "Databases": "Bases de datos",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "PostgreSQL": "PostgreSQL",
+      "PostgreSQL sessions: protocols == postgresql": "PostgreSQL-seansid: protocols == postgresql",
+      "Protocols": "Protokollid",
+      "PostgreSQL sessions by postgresql.user": "PostgreSQL-seansid postgresql.user järgi",
+      "PostgreSQL sessions": "PostgreSQL-seansid",
+      "PostgreSQL bytes": "PostgreSQL-baidid",
+      "Users": "Kasutajad",
+      "Databases": "Andmebaasid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "PostgreSQL": "PostgreSQL",
+      "PostgreSQL sessions: protocols == postgresql": "Sessions PostgreSQL : protocols == postgresql",
+      "Protocols": "Protocoles",
+      "PostgreSQL sessions by postgresql.user": "Sessions PostgreSQL par postgresql.user",
+      "PostgreSQL sessions": "Sessions PostgreSQL",
+      "PostgreSQL bytes": "Octets PostgreSQL",
+      "Users": "Utilisateurs",
+      "Databases": "Bases de données",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "PostgreSQL": "PostgreSQL",
+      "PostgreSQL sessions: protocols == postgresql": "PostgreSQL セッション: protocols == postgresql",
+      "Protocols": "プロトコル",
+      "PostgreSQL sessions by postgresql.user": "postgresql.user 別 PostgreSQL セッション",
+      "PostgreSQL sessions": "PostgreSQL セッション",
+      "PostgreSQL bytes": "PostgreSQL バイト",
+      "Users": "ユーザー",
+      "Databases": "データベース",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "PostgreSQL": "PostgreSQL",
+      "PostgreSQL sessions: protocols == postgresql": "PostgreSQL 세션: protocols == postgresql",
+      "Protocols": "프로토콜",
+      "PostgreSQL sessions by postgresql.user": "postgresql.user별 PostgreSQL 세션",
+      "PostgreSQL sessions": "PostgreSQL 세션",
+      "PostgreSQL bytes": "PostgreSQL 바이트",
+      "Users": "사용자",
+      "Databases": "데이터베이스",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "PostgreSQL": "PostgreSQL",
+      "PostgreSQL sessions: protocols == postgresql": "Sessões PostgreSQL: protocols == postgresql",
+      "Protocols": "Protocolos",
+      "PostgreSQL sessions by postgresql.user": "Sessões PostgreSQL por postgresql.user",
+      "PostgreSQL sessions": "Sessões PostgreSQL",
+      "PostgreSQL bytes": "Bytes PostgreSQL",
+      "Users": "Usuários",
+      "Databases": "Bancos de dados",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "PostgreSQL": "PostgreSQL",
+      "PostgreSQL sessions: protocols == postgresql": "PostgreSQL 会话：protocols == postgresql",
+      "Protocols": "协议",
+      "PostgreSQL sessions by postgresql.user": "按 postgresql.user 的 PostgreSQL 会话",
+      "PostgreSQL sessions": "PostgreSQL 会话",
+      "PostgreSQL bytes": "PostgreSQL 字节",
+      "Users": "用户",
+      "Databases": "数据库",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "PostgreSQL": "OstgreSQLpay",
+      "PostgreSQL sessions: protocols == postgresql": "OstgreSQLpay essionssay: otocolspray == ostgresqlpay",
+      "Protocols": "Otocolspray",
+      "PostgreSQL sessions by postgresql.user": "OstgreSQLpay essionssay byay ostgresqlpay.userway",
+      "PostgreSQL sessions": "OstgreSQLpay essionssay",
+      "PostgreSQL bytes": "OstgreSQLpay esbytay",
+      "Users": "Usersway",
+      "Databases": "Atabasesday",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
   }
 }

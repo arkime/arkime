@@ -116,5 +116,133 @@
         "length": 20
       }
     ]
+  },
+  "i18n": {
+    "de": {
+      "Modbus": "Modbus",
+      "Modbus sessions: protocols == modbus": "Modbus-Sitzungen: protocols == modbus",
+      "Protocols": "Protokolle",
+      "Modbus sessions by modbus.funccode": "Modbus-Sitzungen nach modbus.funccode",
+      "Modbus sessions": "Modbus-Sitzungen",
+      "Modbus bytes": "Modbus-Bytes",
+      "Unit IDs": "Unit-IDs",
+      "Exception codes": "Ausnahmecodes",
+      "Function codes": "Funktionscodes",
+      "Transaction IDs": "Transaktions-IDs",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "Modbus": "Modbus",
+      "Modbus sessions: protocols == modbus": "Sesiones Modbus: protocols == modbus",
+      "Protocols": "Protocolos",
+      "Modbus sessions by modbus.funccode": "Sesiones Modbus por modbus.funccode",
+      "Modbus sessions": "Sesiones Modbus",
+      "Modbus bytes": "Bytes Modbus",
+      "Unit IDs": "IDs de unidad",
+      "Exception codes": "Códigos de excepción",
+      "Function codes": "Códigos de función",
+      "Transaction IDs": "IDs de transacción",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "Modbus": "Modbus",
+      "Modbus sessions: protocols == modbus": "Modbus-seansid: protocols == modbus",
+      "Protocols": "Protokollid",
+      "Modbus sessions by modbus.funccode": "Modbus-seansid modbus.funccode järgi",
+      "Modbus sessions": "Modbus-seansid",
+      "Modbus bytes": "Modbus-baidid",
+      "Unit IDs": "Seadme ID-d",
+      "Exception codes": "Erandikoodid",
+      "Function codes": "Funktsioonikoodid",
+      "Transaction IDs": "Tehingu ID-d",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "Modbus": "Modbus",
+      "Modbus sessions: protocols == modbus": "Sessions Modbus : protocols == modbus",
+      "Protocols": "Protocoles",
+      "Modbus sessions by modbus.funccode": "Sessions Modbus par modbus.funccode",
+      "Modbus sessions": "Sessions Modbus",
+      "Modbus bytes": "Octets Modbus",
+      "Unit IDs": "ID d'unité",
+      "Exception codes": "Codes d'exception",
+      "Function codes": "Codes de fonction",
+      "Transaction IDs": "ID de transaction",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "Modbus": "Modbus",
+      "Modbus sessions: protocols == modbus": "Modbus セッション: protocols == modbus",
+      "Protocols": "プロトコル",
+      "Modbus sessions by modbus.funccode": "modbus.funccode 別 Modbus セッション",
+      "Modbus sessions": "Modbus セッション",
+      "Modbus bytes": "Modbus バイト",
+      "Unit IDs": "ユニット ID",
+      "Exception codes": "例外コード",
+      "Function codes": "ファンクションコード",
+      "Transaction IDs": "トランザクション ID",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "Modbus": "Modbus",
+      "Modbus sessions: protocols == modbus": "Modbus 세션: protocols == modbus",
+      "Protocols": "프로토콜",
+      "Modbus sessions by modbus.funccode": "modbus.funccode별 Modbus 세션",
+      "Modbus sessions": "Modbus 세션",
+      "Modbus bytes": "Modbus 바이트",
+      "Unit IDs": "유닛 ID",
+      "Exception codes": "예외 코드",
+      "Function codes": "기능 코드",
+      "Transaction IDs": "트랜잭션 ID",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "Modbus": "Modbus",
+      "Modbus sessions: protocols == modbus": "Sessões Modbus: protocols == modbus",
+      "Protocols": "Protocolos",
+      "Modbus sessions by modbus.funccode": "Sessões Modbus por modbus.funccode",
+      "Modbus sessions": "Sessões Modbus",
+      "Modbus bytes": "Bytes Modbus",
+      "Unit IDs": "IDs de unidade",
+      "Exception codes": "Códigos de exceção",
+      "Function codes": "Códigos de função",
+      "Transaction IDs": "IDs de transação",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "Modbus": "Modbus",
+      "Modbus sessions: protocols == modbus": "Modbus 会话：protocols == modbus",
+      "Protocols": "协议",
+      "Modbus sessions by modbus.funccode": "按 modbus.funccode 的 Modbus 会话",
+      "Modbus sessions": "Modbus 会话",
+      "Modbus bytes": "Modbus 字节",
+      "Unit IDs": "单元 ID",
+      "Exception codes": "异常码",
+      "Function codes": "功能码",
+      "Transaction IDs": "事务 ID",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "Modbus": "Odbusmay",
+      "Modbus sessions: protocols == modbus": "Odbusmay essionssay: otocolspray == odbusmay",
+      "Protocols": "Otocolspray",
+      "Modbus sessions by modbus.funccode": "Odbusmay essionssay byay odbusmay.unccodefay",
+      "Modbus sessions": "Odbusmay essionssay",
+      "Modbus bytes": "Odbusmay esbytay",
+      "Unit IDs": "Unitway IDsway",
+      "Exception codes": "Exceptionway odescay",
+      "Function codes": "Unctionfay odescay",
+      "Transaction IDs": "Ansactiontray IDsway",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
   }
 }

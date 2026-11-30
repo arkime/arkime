@@ -116,5 +116,133 @@
         "length": 20
       }
     ]
+  },
+  "i18n": {
+    "de": {
+      "DNP3": "DNP3",
+      "DNP3 sessions: protocols == dnp3": "DNP3-Sitzungen: protocols == dnp3",
+      "Protocols": "Protokolle",
+      "DNP3 sessions by dnp3.funcName": "DNP3-Sitzungen nach dnp3.funcName",
+      "DNP3 sessions": "DNP3-Sitzungen",
+      "DNP3 bytes": "DNP3-Bytes",
+      "DNP3 sources": "DNP3-Quellen",
+      "DNP3 destinations": "DNP3-Ziele",
+      "Functions": "Funktionen",
+      "Function codes": "Funktionscodes",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "DNP3": "DNP3",
+      "DNP3 sessions: protocols == dnp3": "Sesiones DNP3: protocols == dnp3",
+      "Protocols": "Protocolos",
+      "DNP3 sessions by dnp3.funcName": "Sesiones DNP3 por dnp3.funcName",
+      "DNP3 sessions": "Sesiones DNP3",
+      "DNP3 bytes": "Bytes DNP3",
+      "DNP3 sources": "Orígenes DNP3",
+      "DNP3 destinations": "Destinos DNP3",
+      "Functions": "Funciones",
+      "Function codes": "Códigos de función",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "DNP3": "DNP3",
+      "DNP3 sessions: protocols == dnp3": "DNP3-seansid: protocols == dnp3",
+      "Protocols": "Protokollid",
+      "DNP3 sessions by dnp3.funcName": "DNP3-seansid dnp3.funcName järgi",
+      "DNP3 sessions": "DNP3-seansid",
+      "DNP3 bytes": "DNP3-baidid",
+      "DNP3 sources": "DNP3-allikad",
+      "DNP3 destinations": "DNP3-sihtkohad",
+      "Functions": "Funktsioonid",
+      "Function codes": "Funktsioonikoodid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "DNP3": "DNP3",
+      "DNP3 sessions: protocols == dnp3": "Sessions DNP3 : protocols == dnp3",
+      "Protocols": "Protocoles",
+      "DNP3 sessions by dnp3.funcName": "Sessions DNP3 par dnp3.funcName",
+      "DNP3 sessions": "Sessions DNP3",
+      "DNP3 bytes": "Octets DNP3",
+      "DNP3 sources": "Sources DNP3",
+      "DNP3 destinations": "Destinations DNP3",
+      "Functions": "Fonctions",
+      "Function codes": "Codes de fonction",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "DNP3": "DNP3",
+      "DNP3 sessions: protocols == dnp3": "DNP3 セッション: protocols == dnp3",
+      "Protocols": "プロトコル",
+      "DNP3 sessions by dnp3.funcName": "dnp3.funcName 別 DNP3 セッション",
+      "DNP3 sessions": "DNP3 セッション",
+      "DNP3 bytes": "DNP3 バイト",
+      "DNP3 sources": "DNP3 送信元",
+      "DNP3 destinations": "DNP3 宛先",
+      "Functions": "ファンクション",
+      "Function codes": "ファンクションコード",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "DNP3": "DNP3",
+      "DNP3 sessions: protocols == dnp3": "DNP3 세션: protocols == dnp3",
+      "Protocols": "프로토콜",
+      "DNP3 sessions by dnp3.funcName": "dnp3.funcName별 DNP3 세션",
+      "DNP3 sessions": "DNP3 세션",
+      "DNP3 bytes": "DNP3 바이트",
+      "DNP3 sources": "DNP3 출발지",
+      "DNP3 destinations": "DNP3 목적지",
+      "Functions": "기능",
+      "Function codes": "기능 코드",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "DNP3": "DNP3",
+      "DNP3 sessions: protocols == dnp3": "Sessões DNP3: protocols == dnp3",
+      "Protocols": "Protocolos",
+      "DNP3 sessions by dnp3.funcName": "Sessões DNP3 por dnp3.funcName",
+      "DNP3 sessions": "Sessões DNP3",
+      "DNP3 bytes": "Bytes DNP3",
+      "DNP3 sources": "Origens DNP3",
+      "DNP3 destinations": "Destinos DNP3",
+      "Functions": "Funções",
+      "Function codes": "Códigos de função",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "DNP3": "DNP3",
+      "DNP3 sessions: protocols == dnp3": "DNP3 会话：protocols == dnp3",
+      "Protocols": "协议",
+      "DNP3 sessions by dnp3.funcName": "按 dnp3.funcName 的 DNP3 会话",
+      "DNP3 sessions": "DNP3 会话",
+      "DNP3 bytes": "DNP3 字节",
+      "DNP3 sources": "DNP3 源",
+      "DNP3 destinations": "DNP3 目标",
+      "Functions": "功能",
+      "Function codes": "功能码",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "DNP3": "DNPay3",
+      "DNP3 sessions: protocols == dnp3": "DNPay3 essionssay: otocolspray == dnpay3",
+      "Protocols": "Otocolspray",
+      "DNP3 sessions by dnp3.funcName": "DNPay3 essionssay byay dnpay3.uncNamefay",
+      "DNP3 sessions": "DNPay3 essionssay",
+      "DNP3 bytes": "DNPay3 esbytay",
+      "DNP3 sources": "DNPay3 ourcessay",
+      "DNP3 destinations": "DNPay3 estinationsday",
+      "Functions": "Unctionsfay",
+      "Function codes": "Unctionfay odescay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
   }
 }

@@ -2,7 +2,7 @@
 # directories (config.test.ini lists release/dashboards, then tests/dashboards,
 # then capture/plugins, whose plugin dashboards stay hidden until the plugin's
 # fields exist)
-use Test::More tests => 67;
+use Test::More tests => 73;
 use ArkimeTest;
 use JSON;
 use Test::Differences;
@@ -67,6 +67,15 @@ ok(!exists $byId{"system-broken"}, "a file that isn't JSON is skipped");
 ok(!exists $byId{"system-noname"}, "a file without a name is skipped");
 ok(!exists $byId{"system-badfolder"}, "a file whose folder breaks the folder rule is skipped");
 ok(!exists $byId{"system-README"}, "only *.dashboard.json files are read");
+
+# i18n: a file's translations are listed as they are, the page picks its language
+my $i18n = $byId{"system-i18n"};
+ok($i18n, "a dashboard with an i18n block is listed");
+is($i18n->{name}, "Test i18n", "its name stays English");
+is($i18n->{i18n}->{de}->{'Services (${host})'}, 'Dienste (${host})', "its translations are listed");
+ok(!exists $byId{"system-badi18n"}, "a translation that drops a placeholder is skipped");
+is($byId{"system-http"}->{i18n}->{de}->{"HTTP"}, "HTTP", "a shipped dashboard has its German translations");
+ok($byId{"system-http"}->{i18n}->{"x-pl"}, "a shipped dashboard has its x-pl translations");
 
 # requires: hidden until every listed field exists
 ok(!exists $byId{"system-requires-missing"}, "a dashboard requiring an unknown field is hidden");

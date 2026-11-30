@@ -116,5 +116,124 @@
         "length": 20
       }
     ]
+  },
+  "i18n": {
+    "de": {
+      "Oracle": "Oracle",
+      "Oracle TNS sessions: protocols == oracle": "Oracle-TNS-Sitzungen: protocols == oracle",
+      "Protocols": "Protokolle",
+      "Oracle sessions by oracle.user": "Oracle-Sitzungen nach oracle.user",
+      "Oracle sessions": "Oracle-Sitzungen",
+      "Oracle bytes": "Oracle-Bytes",
+      "Services": "Dienste",
+      "Users": "Benutzer",
+      "Hosts": "Hosts",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "Oracle": "Oracle",
+      "Oracle TNS sessions: protocols == oracle": "Sesiones Oracle TNS: protocols == oracle",
+      "Protocols": "Protocolos",
+      "Oracle sessions by oracle.user": "Sesiones Oracle por oracle.user",
+      "Oracle sessions": "Sesiones Oracle",
+      "Oracle bytes": "Bytes Oracle",
+      "Services": "Servicios",
+      "Users": "Usuarios",
+      "Hosts": "Hosts",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "Oracle": "Oracle",
+      "Oracle TNS sessions: protocols == oracle": "Oracle TNS seansid: protocols == oracle",
+      "Protocols": "Protokollid",
+      "Oracle sessions by oracle.user": "Oracle'i seansid oracle.user järgi",
+      "Oracle sessions": "Oracle'i seansid",
+      "Oracle bytes": "Oracle'i baidid",
+      "Services": "Teenused",
+      "Users": "Kasutajad",
+      "Hosts": "Hostid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "Oracle": "Oracle",
+      "Oracle TNS sessions: protocols == oracle": "Sessions Oracle TNS : protocols == oracle",
+      "Protocols": "Protocoles",
+      "Oracle sessions by oracle.user": "Sessions Oracle par oracle.user",
+      "Oracle sessions": "Sessions Oracle",
+      "Oracle bytes": "Octets Oracle",
+      "Services": "Services",
+      "Users": "Utilisateurs",
+      "Hosts": "Hôtes",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "Oracle": "Oracle",
+      "Oracle TNS sessions: protocols == oracle": "Oracle TNS セッション: protocols == oracle",
+      "Protocols": "プロトコル",
+      "Oracle sessions by oracle.user": "oracle.user 別 Oracle セッション",
+      "Oracle sessions": "Oracle セッション",
+      "Oracle bytes": "Oracle バイト",
+      "Services": "サービス",
+      "Users": "ユーザー",
+      "Hosts": "ホスト",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "Oracle": "Oracle",
+      "Oracle TNS sessions: protocols == oracle": "Oracle TNS 세션: protocols == oracle",
+      "Protocols": "프로토콜",
+      "Oracle sessions by oracle.user": "oracle.user별 Oracle 세션",
+      "Oracle sessions": "Oracle 세션",
+      "Oracle bytes": "Oracle 바이트",
+      "Services": "서비스",
+      "Users": "사용자",
+      "Hosts": "호스트",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "Oracle": "Oracle",
+      "Oracle TNS sessions: protocols == oracle": "Sessões Oracle TNS: protocols == oracle",
+      "Protocols": "Protocolos",
+      "Oracle sessions by oracle.user": "Sessões Oracle por oracle.user",
+      "Oracle sessions": "Sessões Oracle",
+      "Oracle bytes": "Bytes Oracle",
+      "Services": "Serviços",
+      "Users": "Usuários",
+      "Hosts": "Hosts",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "Oracle": "Oracle",
+      "Oracle TNS sessions: protocols == oracle": "Oracle TNS 会话：protocols == oracle",
+      "Protocols": "协议",
+      "Oracle sessions by oracle.user": "按 oracle.user 的 Oracle 会话",
+      "Oracle sessions": "Oracle 会话",
+      "Oracle bytes": "Oracle 字节",
+      "Services": "服务",
+      "Users": "用户",
+      "Hosts": "主机",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "Oracle": "Oracleway",
+      "Oracle TNS sessions: protocols == oracle": "Oracleway TNSay essionssay: otocolspray == oracleway",
+      "Protocols": "Otocolspray",
+      "Oracle sessions by oracle.user": "Oracleway essionssay byay oracleway.userway",
+      "Oracle sessions": "Oracleway essionssay",
+      "Oracle bytes": "Oracleway esbytay",
+      "Services": "Ervicessay",
+      "Users": "Usersway",
+      "Hosts": "Ostshay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
   }
 }

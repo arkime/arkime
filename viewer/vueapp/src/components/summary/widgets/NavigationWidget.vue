@@ -97,6 +97,7 @@ import { useI18n } from 'vue-i18n';
 import WidgetCard from './WidgetCard.vue';
 import { createShareableService } from '../../users/ShareableService';
 import { loadSystemDashboards, defaultDashboardId } from '../systemDashboards';
+import { localizeDashboard } from '../dashboardI18n';
 import { groupDashboards } from '../dashboardFolders';
 
 const DashboardService = createShareableService('summaryConfig');
@@ -116,13 +117,16 @@ defineEmits(['edit', 'remove']);
 
 const title = computed(() => props.widget.title || t('sessions.summary.navigationView'));
 const saved = ref([]);
-const system = ref([]);
+const system = ref([]); // as read, with their translations
+// in the page's language (a switch redraws them)
+const systemShown = computed(() => system.value.map(d => localizeDashboard(d, locale.value))
+  .map(d => ({ id: d.id, name: d.name, description: d.description, folder: d.data?.folder })));
 const loading = ref(false);
 
 // the system and saved dashboards, each grouped by folder and sorted by
 // name (the same grouping the dashboards dropdown shows)
 const sections = computed(() => [
-  { key: 'system', label: t('sessions.summary.navigation.system'), ...groupDashboards(system.value, locale.value) },
+  { key: 'system', label: t('sessions.summary.navigation.system'), ...groupDashboards(systemShown.value, locale.value) },
   { key: 'saved', label: t('sessions.summary.navigation.saved'), empty: !loading.value && !saved.value.length, ...groupDashboards(saved.value, locale.value) }
 ]);
 
@@ -141,7 +145,7 @@ const load = async () => {
       loadSystemDashboards({ refresh: true }).catch(() => []),
       DashboardService.list({ length: 1000 })
     ]);
-    system.value = systemList.map(d => ({ id: d.id, name: d.name, description: d.description, folder: d.data?.folder }));
+    system.value = systemList;
     saved.value = (response?.data || []).map(d => ({ id: d.id, name: d.name, description: d.description, shared: d.shared, folder: d.data?.folder }));
   } catch (err) {
     saved.value = [];

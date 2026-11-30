@@ -117,5 +117,124 @@
         "length": 20
       }
     ]
+  },
+  "i18n": {
+    "de": {
+      "NTP": "NTP",
+      "NTP sessions: protocols == ntp": "NTP-Sitzungen: protocols == ntp",
+      "Protocols": "Protokolle",
+      "NTP sessions by ntp.mode": "NTP-Sitzungen nach ntp.mode",
+      "NTP sessions": "NTP-Sitzungen",
+      "NTP bytes": "NTP-Bytes",
+      "Reference IDs": "Referenz-IDs",
+      "Versions": "Versionen",
+      "Polling intervals": "Abfrageintervalle",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "NTP": "NTP",
+      "NTP sessions: protocols == ntp": "Sesiones NTP: protocols == ntp",
+      "Protocols": "Protocolos",
+      "NTP sessions by ntp.mode": "Sesiones NTP por ntp.mode",
+      "NTP sessions": "Sesiones NTP",
+      "NTP bytes": "Bytes NTP",
+      "Reference IDs": "IDs de referencia",
+      "Versions": "Versiones",
+      "Polling intervals": "Intervalos de sondeo",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "NTP": "NTP",
+      "NTP sessions: protocols == ntp": "NTP-seansid: protocols == ntp",
+      "Protocols": "Protokollid",
+      "NTP sessions by ntp.mode": "NTP-seansid ntp.mode järgi",
+      "NTP sessions": "NTP-seansid",
+      "NTP bytes": "NTP-baidid",
+      "Reference IDs": "Viite-ID-d",
+      "Versions": "Versioonid",
+      "Polling intervals": "Päringuintervallid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "NTP": "NTP",
+      "NTP sessions: protocols == ntp": "Sessions NTP : protocols == ntp",
+      "Protocols": "Protocoles",
+      "NTP sessions by ntp.mode": "Sessions NTP par ntp.mode",
+      "NTP sessions": "Sessions NTP",
+      "NTP bytes": "Octets NTP",
+      "Reference IDs": "ID de référence",
+      "Versions": "Versions",
+      "Polling intervals": "Intervalles d'interrogation",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "NTP": "NTP",
+      "NTP sessions: protocols == ntp": "NTP セッション: protocols == ntp",
+      "Protocols": "プロトコル",
+      "NTP sessions by ntp.mode": "ntp.mode 別 NTP セッション",
+      "NTP sessions": "NTP セッション",
+      "NTP bytes": "NTP バイト",
+      "Reference IDs": "参照 ID",
+      "Versions": "バージョン",
+      "Polling intervals": "ポーリング間隔",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "NTP": "NTP",
+      "NTP sessions: protocols == ntp": "NTP 세션: protocols == ntp",
+      "Protocols": "프로토콜",
+      "NTP sessions by ntp.mode": "ntp.mode별 NTP 세션",
+      "NTP sessions": "NTP 세션",
+      "NTP bytes": "NTP 바이트",
+      "Reference IDs": "참조 ID",
+      "Versions": "버전",
+      "Polling intervals": "폴링 간격",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "NTP": "NTP",
+      "NTP sessions: protocols == ntp": "Sessões NTP: protocols == ntp",
+      "Protocols": "Protocolos",
+      "NTP sessions by ntp.mode": "Sessões NTP por ntp.mode",
+      "NTP sessions": "Sessões NTP",
+      "NTP bytes": "Bytes NTP",
+      "Reference IDs": "IDs de referência",
+      "Versions": "Versões",
+      "Polling intervals": "Intervalos de sondagem",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "NTP": "NTP",
+      "NTP sessions: protocols == ntp": "NTP 会话：protocols == ntp",
+      "Protocols": "协议",
+      "NTP sessions by ntp.mode": "按 ntp.mode 的 NTP 会话",
+      "NTP sessions": "NTP 会话",
+      "NTP bytes": "NTP 字节",
+      "Reference IDs": "参考 ID",
+      "Versions": "版本",
+      "Polling intervals": "轮询间隔",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "NTP": "NTPay",
+      "NTP sessions: protocols == ntp": "NTPay essionssay: otocolspray == ntpay",
+      "Protocols": "Otocolspray",
+      "NTP sessions by ntp.mode": "NTPay essionssay byay ntpay.odemay",
+      "NTP sessions": "NTPay essionssay",
+      "NTP bytes": "NTPay esbytay",
+      "Reference IDs": "Eferenceray IDsway",
+      "Versions": "Ersionsvay",
+      "Polling intervals": "Ollingpay intervalsway",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
   }
 }

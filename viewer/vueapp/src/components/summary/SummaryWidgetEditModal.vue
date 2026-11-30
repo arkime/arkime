@@ -751,6 +751,7 @@ SPDX-License-Identifier: Apache-2.0
 import { ref, computed, watch } from 'vue';
 import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
+import { sortLocale } from '@common/i18nHelpers.js';
 import ArkimeFieldTypeahead from '../utils/FieldTypeahead.vue';
 import { CIRCLE_MAX_NODES, DEFAULT_CIRCLE_MAX_NODES } from './widgets/connectionCircle';
 import FieldService from '../search/FieldService';
@@ -1096,7 +1097,7 @@ const viewModeItems = computed(() => allViewModeItems.value.filter(i => !props.g
 const allViewModeItems = computed(() => Object.entries(VIEW_MODE_LABEL_KEYS)
   .filter(([value]) => !(multiViewer && isBoxMode(value)))
   .map(([value, key]) => ({ title: t(key), value }))
-  .sort((a, b) => a.title.localeCompare(b.title, locale.value)));
+  .sort((a, b) => a.title.localeCompare(b.title, sortLocale(locale.value))));
 
 // Metric basis: session count plus every numeric (integer) field, aggregated per
 // value. Mirrors the timeline graph's metric set — Settings.vue uses the same
@@ -1106,7 +1107,7 @@ const allViewModeItems = computed(() => Object.entries(VIEW_MODE_LABEL_KEYS)
 const metricFields = computed(() => (store.state.fieldsArr || [])
   .filter(f => f.dbField && fieldIsAggregatable(f) && (f.type === 'integer' || (aggEnabled.value && form.value.metricAgg === 'cardinality')))
   .map(f => ({ title: f.friendlyName || f.exp, value: f.exp }))
-  .sort((a, b) => a.title.localeCompare(b.title, locale.value)));
+  .sort((a, b) => a.title.localeCompare(b.title, sortLocale(locale.value))));
 
 const metricItems = computed(() => [
   { title: t('sessions.summary.sessions'), value: 'sessions' },

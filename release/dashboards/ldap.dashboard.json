@@ -114,5 +114,106 @@
         "length": 20
       }
     ]
+  },
+  "i18n": {
+    "de": {
+      "LDAP": "LDAP",
+      "LDAP sessions: protocols == ldap": "LDAP-Sitzungen: protocols == ldap",
+      "Protocols": "Protokolle",
+      "LDAP sessions by ldap.op": "LDAP-Sitzungen nach ldap.op",
+      "LDAP sessions": "LDAP-Sitzungen",
+      "LDAP bytes": "LDAP-Bytes",
+      "Operations": "Operationen",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "LDAP": "LDAP",
+      "LDAP sessions: protocols == ldap": "Sesiones LDAP: protocols == ldap",
+      "Protocols": "Protocolos",
+      "LDAP sessions by ldap.op": "Sesiones LDAP por ldap.op",
+      "LDAP sessions": "Sesiones LDAP",
+      "LDAP bytes": "Bytes LDAP",
+      "Operations": "Operaciones",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "LDAP": "LDAP",
+      "LDAP sessions: protocols == ldap": "LDAP-seansid: protocols == ldap",
+      "Protocols": "Protokollid",
+      "LDAP sessions by ldap.op": "LDAP-seansid ldap.op järgi",
+      "LDAP sessions": "LDAP-seansid",
+      "LDAP bytes": "LDAP-baidid",
+      "Operations": "Operatsioonid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "LDAP": "LDAP",
+      "LDAP sessions: protocols == ldap": "Sessions LDAP : protocols == ldap",
+      "Protocols": "Protocoles",
+      "LDAP sessions by ldap.op": "Sessions LDAP par ldap.op",
+      "LDAP sessions": "Sessions LDAP",
+      "LDAP bytes": "Octets LDAP",
+      "Operations": "Opérations",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "LDAP": "LDAP",
+      "LDAP sessions: protocols == ldap": "LDAP セッション: protocols == ldap",
+      "Protocols": "プロトコル",
+      "LDAP sessions by ldap.op": "ldap.op 別 LDAP セッション",
+      "LDAP sessions": "LDAP セッション",
+      "LDAP bytes": "LDAP バイト",
+      "Operations": "操作",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "LDAP": "LDAP",
+      "LDAP sessions: protocols == ldap": "LDAP 세션: protocols == ldap",
+      "Protocols": "프로토콜",
+      "LDAP sessions by ldap.op": "ldap.op별 LDAP 세션",
+      "LDAP sessions": "LDAP 세션",
+      "LDAP bytes": "LDAP 바이트",
+      "Operations": "작업",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "LDAP": "LDAP",
+      "LDAP sessions: protocols == ldap": "Sessões LDAP: protocols == ldap",
+      "Protocols": "Protocolos",
+      "LDAP sessions by ldap.op": "Sessões LDAP por ldap.op",
+      "LDAP sessions": "Sessões LDAP",
+      "LDAP bytes": "Bytes LDAP",
+      "Operations": "Operações",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "LDAP": "LDAP",
+      "LDAP sessions: protocols == ldap": "LDAP 会话：protocols == ldap",
+      "Protocols": "协议",
+      "LDAP sessions by ldap.op": "按 ldap.op 的 LDAP 会话",
+      "LDAP sessions": "LDAP 会话",
+      "LDAP bytes": "LDAP 字节",
+      "Operations": "操作",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "LDAP": "APlday",
+      "LDAP sessions: protocols == ldap": "APlday essionssay: otocolspray == aplday",
+      "Protocols": "Otocolspray",
+      "LDAP sessions by ldap.op": "APlday essionssay byay aplday.opway",
+      "LDAP sessions": "APlday essionssay",
+      "LDAP bytes": "APlday esbytay",
+      "Operations": "Operationsway",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
   }
 }

@@ -115,5 +115,124 @@
         "length": 20
       }
     ]
+  },
+  "i18n": {
+    "de": {
+      "OPC UA": "OPC UA",
+      "OPC UA sessions: protocols == opcua": "OPC-UA-Sitzungen: protocols == opcua",
+      "Protocols": "Protokolle",
+      "OPC UA sessions by opcua.securityPolicyUri": "OPC-UA-Sitzungen nach opcua.securityPolicyUri",
+      "OPC UA sessions": "OPC-UA-Sitzungen",
+      "OPC UA bytes": "OPC-UA-Bytes",
+      "Endpoint URLs": "Endpunkt-URLs",
+      "Security policies": "Sicherheitsrichtlinien",
+      "OPC UA servers": "OPC-UA-Server",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "OPC UA": "OPC UA",
+      "OPC UA sessions: protocols == opcua": "Sesiones OPC UA: protocols == opcua",
+      "Protocols": "Protocolos",
+      "OPC UA sessions by opcua.securityPolicyUri": "Sesiones OPC UA por opcua.securityPolicyUri",
+      "OPC UA sessions": "Sesiones OPC UA",
+      "OPC UA bytes": "Bytes OPC UA",
+      "Endpoint URLs": "URLs de endpoint",
+      "Security policies": "Políticas de seguridad",
+      "OPC UA servers": "Servidores OPC UA",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "OPC UA": "OPC UA",
+      "OPC UA sessions: protocols == opcua": "OPC UA seansid: protocols == opcua",
+      "Protocols": "Protokollid",
+      "OPC UA sessions by opcua.securityPolicyUri": "OPC UA seansid opcua.securityPolicyUri järgi",
+      "OPC UA sessions": "OPC UA seansid",
+      "OPC UA bytes": "OPC UA baidid",
+      "Endpoint URLs": "Otspunktide URL-id",
+      "Security policies": "Turvapoliitikad",
+      "OPC UA servers": "OPC UA serverid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "OPC UA": "OPC UA",
+      "OPC UA sessions: protocols == opcua": "Sessions OPC UA : protocols == opcua",
+      "Protocols": "Protocoles",
+      "OPC UA sessions by opcua.securityPolicyUri": "Sessions OPC UA par opcua.securityPolicyUri",
+      "OPC UA sessions": "Sessions OPC UA",
+      "OPC UA bytes": "Octets OPC UA",
+      "Endpoint URLs": "URL des endpoints",
+      "Security policies": "Politiques de sécurité",
+      "OPC UA servers": "Serveurs OPC UA",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "OPC UA": "OPC UA",
+      "OPC UA sessions: protocols == opcua": "OPC UA セッション: protocols == opcua",
+      "Protocols": "プロトコル",
+      "OPC UA sessions by opcua.securityPolicyUri": "opcua.securityPolicyUri 別 OPC UA セッション",
+      "OPC UA sessions": "OPC UA セッション",
+      "OPC UA bytes": "OPC UA バイト",
+      "Endpoint URLs": "エンドポイント URL",
+      "Security policies": "セキュリティポリシー",
+      "OPC UA servers": "OPC UA サーバー",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "OPC UA": "OPC UA",
+      "OPC UA sessions: protocols == opcua": "OPC UA 세션: protocols == opcua",
+      "Protocols": "프로토콜",
+      "OPC UA sessions by opcua.securityPolicyUri": "opcua.securityPolicyUri별 OPC UA 세션",
+      "OPC UA sessions": "OPC UA 세션",
+      "OPC UA bytes": "OPC UA 바이트",
+      "Endpoint URLs": "엔드포인트 URL",
+      "Security policies": "보안 정책",
+      "OPC UA servers": "OPC UA 서버",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "OPC UA": "OPC UA",
+      "OPC UA sessions: protocols == opcua": "Sessões OPC UA: protocols == opcua",
+      "Protocols": "Protocolos",
+      "OPC UA sessions by opcua.securityPolicyUri": "Sessões OPC UA por opcua.securityPolicyUri",
+      "OPC UA sessions": "Sessões OPC UA",
+      "OPC UA bytes": "Bytes OPC UA",
+      "Endpoint URLs": "URLs de endpoint",
+      "Security policies": "Políticas de segurança",
+      "OPC UA servers": "Servidores OPC UA",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "OPC UA": "OPC UA",
+      "OPC UA sessions: protocols == opcua": "OPC UA 会话：protocols == opcua",
+      "Protocols": "协议",
+      "OPC UA sessions by opcua.securityPolicyUri": "按 opcua.securityPolicyUri 的 OPC UA 会话",
+      "OPC UA sessions": "OPC UA 会话",
+      "OPC UA bytes": "OPC UA 字节",
+      "Endpoint URLs": "端点 URL",
+      "Security policies": "安全策略",
+      "OPC UA servers": "OPC UA 服务器",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "OPC UA": "OPCway UAway",
+      "OPC UA sessions: protocols == opcua": "OPCway UAway essionssay: otocolspray == opcuaway",
+      "Protocols": "Otocolspray",
+      "OPC UA sessions by opcua.securityPolicyUri": "OPCway UAway essionssay byay opcuaway.ecurityPolicyUrisay",
+      "OPC UA sessions": "OPCway UAway essionssay",
+      "OPC UA bytes": "OPCway UAway esbytay",
+      "Endpoint URLs": "Endpointway URLsway",
+      "Security policies": "Ecuritysay oliciespay",
+      "OPC UA servers": "OPCway UAway erverssay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
   }
 }

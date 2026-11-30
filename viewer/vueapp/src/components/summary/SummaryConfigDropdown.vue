@@ -336,6 +336,7 @@ import { createShareableService } from '../users/ShareableService';
 import UserService from '../users/UserService';
 import SummaryConfigSaveModal from './SummaryConfigSaveModal.vue';
 import { loadSystemDashboards, defaultDashboardId, pickedDefaultId, FALLBACK_DEFAULT_ID } from './systemDashboards';
+import { localizeDashboard } from './dashboardI18n';
 import { blankDashboard } from './dashboardConfig';
 import { dashboardRows, folderOf, loadOpenFolders, saveOpenFolders } from './dashboardFolders';
 
@@ -405,7 +406,8 @@ const openIn = (prefix) => new Set([...openFolders.value].filter(k => k.startsWi
 // both lists as rows: ungrouped dashboards, then folders (open ones with
 // their dashboards), everything sorted by name; the search box filters the
 // dashboards and opens every folder holding a match
-const systemRows = computed(() => dashboardRows(systemDashboards.value, { locale: locale.value, openFolders: openIn('y:'), term: search.value }));
+// the system dashboards in the page's language (a switch redraws them)
+const systemRows = computed(() => dashboardRows(systemDashboards.value.map(d => localizeDashboard(d, locale.value)), { locale: locale.value, openFolders: openIn('y:'), term: search.value }));
 const savedRows = computed(() => dashboardRows(configs.value, { locale: locale.value, openFolders: openIn('s:'), term: search.value }));
 
 // Load the system dashboards (re-read so one added on the viewer shows up)
