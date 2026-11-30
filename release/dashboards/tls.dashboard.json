@@ -118,7 +118,15 @@
         "width": 4,
         "height": 2,
         "title": "TLS version share over time",
-        "yScale": "percent"
+        "yScale": "percent",
+        "annotations": [
+          {
+            "kind": "search",
+            "expression": "tls.version == [\"SSLv2\", \"SSLv3\", \"TLSv1\", \"TLSv1.1\"]",
+            "label": "Legacy TLS",
+            "color": "#e53935"
+          }
+        ]
       },
       {
         "id": "w13",
@@ -138,6 +146,44 @@
       },
       {
         "id": "w14",
+        "field": "host.http",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Server names (SNI)"
+      },
+      {
+        "id": "w15",
+        "field": "tls.ja3s",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "JA3S"
+      },
+      {
+        "id": "w16",
+        "field": "tls.group",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Key exchange groups (X25519MLKEM768 is post-quantum)"
+      },
+      {
+        "id": "w17",
+        "field": "tls.alert",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Handshake alerts"
+      },
+      {
+        "id": "w18",
         "field": "ip.src",
         "viewMode": "bar",
         "width": 2,
@@ -146,7 +192,7 @@
         "title": "Clients"
       },
       {
-        "id": "w15",
+        "id": "w19",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -161,7 +207,7 @@
         "title": "Servers"
       },
       {
-        "id": "w16",
+        "id": "w20",
         "field": "ip.src",
         "fields": [
           "ip.src",

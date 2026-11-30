@@ -1,0 +1,225 @@
+{
+  "name": "Lateral Movement",
+  "description": "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others",
+  "data": {
+    "version": 1,
+    "folder": "Analysis",
+    "colorScheme": "rainbow",
+    "expression": "ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "protocols",
+        "splitLength": 10,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "Internal remote access by protocol",
+        "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]",
+        "annotations": [
+          {
+            "kind": "search",
+            "expression": "smb.share == [*ADMIN$, *C$, *D$, *E$]",
+            "label": "Admin shares",
+            "color": "#e53935"
+          }
+        ]
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Internal remote access",
+        "sparkline": true,
+        "compare": "week",
+        "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Admin share sessions",
+        "sparkline": true,
+        "compare": "week",
+        "expression": "smb.share == [*ADMIN$, *C$, *D$, *E$]",
+        "gaugeWarn": 1
+      },
+      {
+        "id": "w4",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "ip.dst",
+          "port.dst"
+        ],
+        "sortMetric": "ip.dst",
+        "metricType": "ip.dst",
+        "metricAgg": "cardinality",
+        "title": "Fan-out: sources by distinct hosts and ports reached",
+        "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]"
+      },
+      {
+        "id": "w5",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "protocols"
+        ],
+        "viewMode": "matrix",
+        "width": 2,
+        "height": 3,
+        "length": 10,
+        "title": "Remote access clients by protocol",
+        "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]"
+      },
+      {
+        "id": "w6",
+        "field": "smb.share",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "ip.src"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "metricAgg": "cardinality",
+        "title": "SMB shares"
+      },
+      {
+        "id": "w7",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "ip.dst"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "metricAgg": "cardinality",
+        "title": "Admin share clients",
+        "expression": "smb.share == [*ADMIN$, *C$, *D$, *E$]"
+      },
+      {
+        "id": "w8",
+        "field": "dcerpc.interface",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "DCE/RPC interfaces"
+      },
+      {
+        "id": "w9",
+        "field": "smb.fn",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "SMB files"
+      },
+      {
+        "id": "w10",
+        "field": "ntlm.host",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "NTLM hosts"
+      },
+      {
+        "id": "w11",
+        "field": "ntlm.domain",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "NTLM domains"
+      },
+      {
+        "id": "w12",
+        "field": "smb.user",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "SMB users"
+      },
+      {
+        "id": "w13",
+        "field": "krb5.cname",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Kerberos clients"
+      },
+      {
+        "id": "w14",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "ip.dst"
+        ],
+        "viewMode": "circle",
+        "width": 4,
+        "height": 3,
+        "length": 500,
+        "maxNodes": 50,
+        "title": "Who reaches whom over remote access, by protocol",
+        "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]"
+      },
+      {
+        "id": "w15",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "ip.dst"
+        ],
+        "viewMode": "tree",
+        "width": 4,
+        "height": 3,
+        "length": 500,
+        "treeDepth": 3,
+        "title": "Remote access tree (click a host to re-root)",
+        "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]"
+      },
+      {
+        "id": "w16",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "ip.dst",
+          "port.dst",
+          "protocols",
+          "smb.share",
+          "smb.user",
+          "ntlm.host"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20,
+        "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]"
+      }
+    ]
+  }
+}

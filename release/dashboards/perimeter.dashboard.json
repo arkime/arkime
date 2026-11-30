@@ -1,0 +1,223 @@
+{
+  "name": "Perimeter",
+  "description": "Sessions crossing the network edge, between a private address and the internet: what goes out, what comes in, and how",
+  "data": {
+    "version": 1,
+    "folder": "Analysis",
+    "colorScheme": "rainbow",
+    "expression": "(ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8]) || (ip.src != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10])",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "protocols",
+        "splitLength": 10,
+        "barMode": "stacked",
+        "width": 2,
+        "height": 2,
+        "title": "Outbound sessions by protocol",
+        "expression": "ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8]"
+      },
+      {
+        "id": "w2",
+        "viewMode": "timeline",
+        "splitField": "protocols",
+        "splitLength": 10,
+        "barMode": "stacked",
+        "width": 2,
+        "height": 2,
+        "title": "Inbound sessions by protocol",
+        "expression": "ip.src != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Outbound sessions",
+        "sparkline": true,
+        "compare": "week",
+        "expression": "ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8]"
+      },
+      {
+        "id": "w4",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Bytes sent out",
+        "metricType": "bytes.src",
+        "sparkline": true,
+        "compare": "week",
+        "expression": "ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8]"
+      },
+      {
+        "id": "w5",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Inbound sessions",
+        "sparkline": true,
+        "compare": "week",
+        "expression": "ip.src != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]"
+      },
+      {
+        "id": "w6",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Internal hosts reached from outside",
+        "metricType": "ip.dst",
+        "metricAgg": "cardinality",
+        "expression": "ip.src != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]"
+      },
+      {
+        "id": "w7",
+        "field": "country.dst",
+        "viewMode": "map",
+        "width": 2,
+        "height": 3,
+        "title": "Outbound: destination countries",
+        "expression": "ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8]"
+      },
+      {
+        "id": "w8",
+        "field": "country.src",
+        "viewMode": "map",
+        "width": 2,
+        "height": 3,
+        "title": "Inbound: source countries",
+        "expression": "ip.src != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]"
+      },
+      {
+        "id": "w9",
+        "field": "asn.dst",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Outbound: destination networks (ASN)",
+        "expression": "ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8]"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "bytes.src",
+          "bytes.dst"
+        ],
+        "sortMetric": "bytes.src",
+        "metricType": "bytes.src",
+        "title": "Outbound: top uploaders by bytes sent",
+        "expression": "ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8]"
+      },
+      {
+        "id": "w11",
+        "field": "host.http",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Outbound: HTTP hosts and TLS server names",
+        "expression": "ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8]"
+      },
+      {
+        "id": "w12",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Inbound: internal services reached from the internet",
+        "expression": "ip.src != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]"
+      },
+      {
+        "id": "w13",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Outbound legacy TLS",
+        "sparkline": true,
+        "expression": "(ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8]) && tls.version == [\"SSLv2\", \"SSLv3\", \"TLSv1\", \"TLSv1.1\"]",
+        "gaugeWarn": 1
+      },
+      {
+        "id": "w14",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Inbound cleartext logins",
+        "sparkline": true,
+        "expression": "(ip.src != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]) && (http.authtype == basic || ftp.command == PASS || protocols == [telnet, pop3, imap])",
+        "gaugeCrit": 1
+      },
+      {
+        "id": "w15",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Inbound remote access",
+        "sparkline": true,
+        "expression": "(ip.src != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]) && protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]",
+        "gaugeWarn": 1
+      },
+      {
+        "id": "w16",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Outbound long connections",
+        "sparkline": true,
+        "expression": "(ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8]) && session.length > 3600000"
+      },
+      {
+        "id": "w17",
+        "viewMode": "timeofday",
+        "width": 4,
+        "height": 2,
+        "title": "Outbound sessions by hour of the week",
+        "expression": "ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8]"
+      },
+      {
+        "id": "w18",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "ip.dst",
+          "port.dst",
+          "protocols",
+          "country.dst",
+          "bytes.src",
+          "bytes.dst"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20,
+        "title": "Inbound sessions",
+        "expression": "ip.src != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]"
+      }
+    ]
+  }
+}

@@ -124,6 +124,15 @@
         "width": 2,
         "height": 3,
         "metricType": "bytes"
+      },
+      {
+        "id": "w14",
+        "field": "tags",
+        "viewMode": "tagcloud",
+        "width": 4,
+        "height": 2,
+        "length": 20,
+        "title": "Session tags"
       }
     ]
   }

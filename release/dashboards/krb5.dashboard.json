@@ -21,7 +21,15 @@
         "barMode": "stacked",
         "width": 3,
         "height": 2,
-        "title": "Kerberos sessions by krb5.msgType"
+        "title": "Kerberos sessions by krb5.msgType",
+        "annotations": [
+          {
+            "kind": "search",
+            "expression": "krb5.ticketEtype == [rc4-hmac, rc4-hmac-exp]",
+            "label": "RC4 tickets",
+            "color": "#e53935"
+          }
+        ]
       },
       {
         "id": "w2",
@@ -114,6 +122,26 @@
       },
       {
         "id": "w12",
+        "field": "krb5.sname",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Services issued RC4 tickets (Kerberoasting)",
+        "expression": "krb5.ticketEtype == [rc4-hmac, rc4-hmac-exp]"
+      },
+      {
+        "id": "w13",
+        "field": "krb5.cname",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Clients issued RC4 tickets",
+        "expression": "krb5.ticketEtype == [rc4-hmac, rc4-hmac-exp]"
+      },
+      {
+        "id": "w14",
         "field": "ip.src",
         "viewMode": "bar",
         "width": 2,
@@ -122,7 +150,7 @@
         "title": "Clients"
       },
       {
-        "id": "w13",
+        "id": "w15",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -137,7 +165,7 @@
         "title": "Servers"
       },
       {
-        "id": "w14",
+        "id": "w16",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -151,7 +179,7 @@
         "title": "Kerberos tree: clients to KDCs and services (click a host to re-root)"
       },
       {
-        "id": "w15",
+        "id": "w17",
         "field": "ip.src",
         "fields": [
           "ip.src",
