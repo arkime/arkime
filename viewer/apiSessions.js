@@ -3855,7 +3855,7 @@ class SessionAPIs {
    * followed by one chunk per requested widget, terminated by an empty object.
    * @name /sessions/summary
    * @param {SessionsQuery} See_List - This API supports a common set of parameters documented in the SessionsQuery section
-   * @param {object[]} widgets - Per-widget aggregation specs. Each: { id (stable widget id), field (Arkime field exp; may be omitted with total:true), total (when true, aggregate the metrics over the whole result set instead of per field value — a single data item), length (top/bottom N, clamped 1-1000), order ('asc'|'desc'), orderBy ('value' default: the Top/Bottom N by the sort metric or session count; 'key': by the field's own value, so asc is the N smallest values or names), metricType ('sessions' or a numeric field exp aggregated per value), metrics (array of field exps, each aggregated per value — the multi-metric table's columns; falls back to [metricType]), metricAgg ('sum' default, 'avg', 'min', 'max', 'cardinality', or a percentile 'p50' (the median), 'p90', 'p95' or 'p99'; cardinality accepts any field, the others numeric fields only; in a multi viewer a cardinality is the largest cluster's count, a lower bound, and a percentile is refused), sortMetric (which of metrics orders the Top/Bottom N; 'sessions' or unset orders by session count), splitField (optional second field exp; each value's top splitLength sub-values are returned in data[].split for stacked/grouped bars), splitLength (sub-values per value, clamped 1-50, default 5), bucketInterval (numeric fields only: bucket the field's values into ranges of this width instead of one bucket per value; each data[] item is then a range, item '<start>-<end>' with range: [start, end]), other (when true and the metric is the session count or a sum, also return what falls outside the top N), box (when true, also return the spread of the first numeric metric over each value's sessions, for a box plot; refused by a multi viewer), expression (local filter ANDed with the global search) }. An empty array yields a stats-only response. At most 100 widgets.
+   * @param {object[]} widgets - Per-widget aggregation specs. Each: { id (stable widget id), field (Arkime field exp; may be omitted with total:true), total (when true, aggregate the metrics over the whole result set instead of per field value — a single data item), length (top/bottom N, clamped 1-1000), order ('asc'|'desc'), orderBy ('value' default: the Top/Bottom N by the sort metric or session count; 'key': by the field's own value, so asc is the N smallest values or names), metricType ('sessions' or a numeric field exp aggregated per value), metrics (array of field exps, each aggregated per value — the multi-metric table's columns; falls back to [metricType]), metricAgg ('sum' default, 'avg', 'min', 'max', 'cardinality', or a percentile 'p50' (the median), 'p90', 'p95' or 'p99'; cardinality accepts any field, the others numeric fields only; in a multi viewer a cardinality is the largest cluster's count, a lower bound, and a percentile is refused), sortMetric (which of metrics orders the Top/Bottom N; 'sessions' or unset orders by session count), splitField (optional second field exp; each value's top splitLength sub-values are returned in data[].split for stacked/grouped bars), splitLength (sub-values per value, clamped 1-50, default 5), bucketInterval (numeric fields only: bucket the field's values into ranges of this width instead of one bucket per value; each data[] item is then a range, item '<start>-<end>' with range: [start, end]), pair (a second field exp: the top pairs of the two fields instead of the field's top values, ranked by sessions or a summed sort metric, top first; each data[] item's item is the field's value and pair the second field's, with conversation: { bytesSrc, bytesDst, packetsSrc, packetsDst, firstSeen, lastSeen } over the pair's sessions in the time range), other (when true and the metric is the session count or a sum, also return what falls outside the top N), box (when true, also return the spread of the first numeric metric over each value's sessions, for a box plot; refused by a multi viewer), expression (local filter ANDed with the global search) }. An empty array yields a stats-only response. At most 100 widgets.
    * @param {string} fields - Legacy alternative to widgets: a comma-separated string of field exps (each becomes a default widget), at most 100. One of widgets or fields is required.
    * @param {boolean} noStats - When true, skip the top-level stats/map/graph chunk (incremental single-widget fetches that don't change the dashboard totals).
    * @param {boolean} noValueTotals - When true, data[] items leave out bytes and packets: summing them for every value is most of a count only widget's search, and the dashboard doesn't show them.
@@ -3997,6 +3997,21 @@ class SessionAPIs {
         }
       }
 
+      // a conversation table: the top pairs of the field and a second one,
+      // each with its bytes and packets each way and its first and last
+      // session in the time range (see searchPairLevels)
+      if (!total && !spec.isSpecial && spec.dbField && ArkimeUtil.isString(w.pair) && w.pair.length > 0) {
+        const pairField = fieldsMap[w.pair];
+        if (!pairField?.dbField || specialFields.includes(w.pair)) {
+          console.log(`Warning: Unknown pair field expression '${w.pair}' in summary widgets`);
+          spec.unknown = true;
+          spec.unknownFields = [...(spec.unknownFields ?? []), w.pair];
+        } else {
+          spec.pairField = w.pair;
+          spec.pairDbField = pairField.dbField;
+        }
+      }
+
       // numeric field exps summed per bucket. Tables send metrics[]; charts send
       // one metricType. Non-numeric dropped; sortMetric orders Top-N (else count).
       const requestedMetrics = (Array.isArray(w.metrics) && w.metrics.length)
@@ -4042,9 +4057,15 @@ class SessionAPIs {
       if ((spec.percent || spec.boxDbField) && spec.metrics.length && Config.getBool('multiES', false)) {
         spec.unsupported = 'Percentiles are not supported across clusters';
       }
+      // a pair's ranking is exact only top first, by sessions or a sum (a pair
+      // can't have more of either than its first value has)
+      if (spec.pairDbField && (spec.splitDbField || spec.bucketInterval || spec.percent || spec.boxDbField ||
+          spec.order === 'asc' || spec.orderBy === 'key' || (spec.sortAggKey && spec.metricAgg !== 'sum'))) {
+        spec.unsupported = 'A conversation table ranks its pairs by sessions or a sum, top first';
+      }
       // "Other" only adds up for a count (whatever metricAgg a saved widget
       // carries) or a sum, and a script field has no db field to total it over
-      spec.other = (w.other === true || w.other === 'true') && !total && !!spec.dbField && (!spec.sortAggKey || spec.metricAgg === 'sum');
+      spec.other = (w.other === true || w.other === 'true') && !total && !!spec.dbField && !spec.pairDbField && (!spec.sortAggKey || spec.metricAgg === 'sum');
 
       widgetSpecs.push(spec);
     }
@@ -4150,8 +4171,24 @@ class SessionAPIs {
           : undefined;
         // a histogram bucket's key is the range's lower bound
         const range = spec.bucketInterval ? [bucket.key, bucket.key + spec.bucketInterval - 1] : undefined;
+        // a conversation: the pair's two values, and its traffic each way
+        // and its first and last session in the time range
+        const pair = spec.pairDbField && Array.isArray(bucket.pair) ? bucket.pair : undefined;
         results.push({
-          item: range ? (spec.bucketInterval > 1 ? `${range[0]}-${range[1]}` : String(range[0])) : bucket.key,
+          item: range ? (spec.bucketInterval > 1 ? `${range[0]}-${range[1]}` : String(range[0])) : (pair ? pair[0] : bucket.key),
+          ...(pair
+            ? {
+              pair: pair[1],
+              conversation: {
+                bytesSrc: bucket.cvBytesSrc?.value ?? 0,
+                bytesDst: bucket.cvBytesDst?.value ?? 0,
+                packetsSrc: bucket.cvPacketsSrc?.value ?? 0,
+                packetsDst: bucket.cvPacketsDst?.value ?? 0,
+                firstSeen: bucket.cvFirstMin?.value ?? null,
+                lastSeen: bucket.cvLastMax?.value ?? null
+              }
+            }
+            : {}),
           ...(range ? { range } : {}),
           sessions: bucket.doc_count,
           ...(valueTotals ? { bytes: bucket.bytes?.value ?? 0, packets: bucket.packets?.value ?? 0 } : {}),
@@ -4298,6 +4335,42 @@ class SessionAPIs {
         if (complete) { return { ...result, aggregations: { [spec.aggName]: { buckets } } }; }
       }
       return undefined;
+    }
+
+    // A conversation table's pairs: the field's top values (3, then 12, for
+    // every pair wanted), each with the pair field's top values, ranked here
+    // by ViewerUtils.ipPortPairs. A pair can't have more sessions (or of a
+    // sum) than its first value has, so once the last value fetched has less
+    // than the last pair kept, no pair was missed; failing that the 12 per
+    // pair answer is used as it is. Each pair also sums its bytes and packets
+    // each way and keeps its first and last session in the time range
+    const PAIR_AGGS = {
+      cvBytesSrc: { sum: { field: 'source.bytes' } },
+      cvBytesDst: { sum: { field: 'destination.bytes' } },
+      cvPacketsSrc: { sum: { field: 'source.packets' } },
+      cvPacketsDst: { sum: { field: 'destination.packets' } },
+      cvFirstMin: { min: { field: 'firstPacket' } },
+      cvLastMax: { max: { field: 'lastPacket' } }
+    };
+    async function searchPairLevels (indices, options, wquery, spec, widgetAggs, termsOrder) {
+      const rank = (bucket) => (spec.sortExp ? bucketMetrics(bucket, spec)[spec.sortExp] : bucket.doc_count);
+      const maxFirst = Math.floor(IP_DST_PORT_MAX_PAIRS / spec.length);
+      const sizes = [...new Set([spec.length * 3, Math.min(spec.length * 12, maxFirst)])];
+      let answer;
+      for (const size of sizes) {
+        const aggregations = {
+          ips: {
+            terms: { field: spec.dbField, size, order: termsOrder },
+            aggs: { ...widgetAggs, port: { terms: { field: spec.pairDbField, size: spec.length, order: termsOrder }, aggs: { ...widgetAggs, ...PAIR_AGGS } } }
+          }
+        };
+        const result = await Db.searchSessions(indices, { ...wquery, aggregations }, { ...options });
+        const ips = result.aggregations?.ips;
+        const { buckets, complete } = ViewerUtils.ipPortPairs(ips?.buckets, size, spec.length, rank, (ips?.sum_other_doc_count ?? 0) > 0);
+        answer = { ...result, aggregations: { [spec.aggName]: { buckets } } };
+        if (complete) { break; }
+      }
+      return answer;
     }
 
     function ipDstPortProcessor(ipPortItem) {
@@ -4575,7 +4648,9 @@ class SessionAPIs {
           // and the rest of the dashboard stays cached for its next load
           const searchOptions = spec.rankCandidates ? { ...options, request_cache: false } : options;
           let phase2;
-          if (ipBothSides(spec)) {
+          if (spec.pairDbField) {
+            phase2 = await searchPairLevels(indices, options, wquery, spec, widgetAggs, termsOrder);
+          } else if (ipBothSides(spec)) {
             phase2 = await searchIpBothSides(indices, options, wquery, spec, widgetAggs, termsOrder);
           } else {
             if (ipDstPortLevels(spec)) { phase2 = await searchIpDstPortLevels(indices, options, wquery, spec, widgetAggs, termsOrder); }

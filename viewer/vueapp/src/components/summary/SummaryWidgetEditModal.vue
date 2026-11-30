@@ -314,7 +314,8 @@ SPDX-License-Identifier: Apache-2.0
           </span>
         </div>
 
-        <!-- metric without a field: a trend line of the metric under the number -->
+        <!-- metric without a field: a trend line of the metric under the number;
+             a one field table: one in each row -->
         <label
           v-if="sparklineEnabled"
           class="arkime-input-group cursor-pointer mb-3">
@@ -326,7 +327,7 @@ SPDX-License-Identifier: Apache-2.0
             {{ $t('sessions.summary.widget.sparkline') }}
           </span>
           <v-tooltip activator="parent">
-            {{ $t('sessions.summary.widget.sparklineTip') }}
+            {{ $t(sparklineTable ? 'sessions.summary.widget.sparklineTableTip' : 'sessions.summary.widget.sparklineTip') }}
           </v-tooltip>
         </label>
 
@@ -393,7 +394,7 @@ SPDX-License-Identifier: Apache-2.0
             hide-details
             style="min-width: 200px" />
           <v-tooltip activator="#widgetCompare">
-            {{ $t('sessions.summary.widget.compareTip') }}
+            {{ $t(form.viewMode === 'connections' ? 'sessions.summary.widget.compareConnectionsTip' : 'sessions.summary.widget.compareTip') }}
           </v-tooltip>
         </div>
 
@@ -984,6 +985,14 @@ watch(() => form.value.viewMode, (vm) => {
 // a movers table always compares, a day back unless picked
 const moversShowItems = computed(() => MOVERS_SHOWS.map(s => ({ title: t(`sessions.summary.widget.moversShow-${s}`), value: s })));
 watch(moversMode, (movers) => { if (movers && !COMPARES.includes(form.value.compare)) { form.value.compare = 'day'; } });
+// a widget switched to a conversation table starts on the source and
+// destination addresses, unless it has a usable pair already
+watch(() => form.value.viewMode, (vm, prev) => {
+  if (vm !== 'conversations' || !prev || prev === 'conversations') { return; }
+  const usable = (exp, pos) => fieldUsableBy(vm, FieldService.getField(exp, true), pos);
+  const [src, dst] = form.value.fields || [];
+  form.value.fields = [usable(src, 'src') ? src : 'ip.src', usable(dst, 'dst') && dst !== src ? dst : 'ip.dst'];
+});
 // a widget switched to a flow map starts on the source and destination countries
 watch(() => form.value.viewMode, (vm, prev) => {
   if (!isFlowMapMode(vm) || !prev || isFlowMapMode(prev)) { return; }
@@ -1074,8 +1083,11 @@ const timeOfDaySplit = computed(() => form.value.viewMode === 'timeofday');
 const waffleSplit = computed(() => form.value.viewMode === 'waffle');
 // a trend line only means something for a summed metric over the whole
 // result set (the timeline the metric widget can fold it from)
-const sparklineEnabled = computed(() => form.value.viewMode === 'metric' && !form.value.field &&
-  (form.value.metricType === 'sessions' || (form.value.metricAgg || 'sum') === 'sum'));
+// a metric's single number gets a trend line under it, a one field table one
+// in each row
+const sparklineTable = computed(() => form.value.viewMode === 'table' && (form.value.fields || []).length === 1);
+const sparklineEnabled = computed(() => sparklineTable.value || (form.value.viewMode === 'metric' && !form.value.field &&
+  (form.value.metricType === 'sessions' || (form.value.metricAgg || 'sum') === 'sum')));
 // a split timeline's "Draw as" is two settings at once: stacked bars, stacked
 // lines, or overlaid (grouped) lines
 const timelineDrawAs = computed({

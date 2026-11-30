@@ -7,7 +7,9 @@ the user's saved dashboards, so a dashboard can lead to the others the way a
 navigation panel does. Each link opens the Arkime tab with that dashboard
 (?dashboard=<id>) and keeps the current search and time range. It is one
 wrapping strip of chips, so it fits a one-row widget: each folder's name sits
-inline before its dashboards.
+inline before its dashboards. Clicking a folder's name folds its dashboards
+away (all but the one shown) and back; which are folded is remembered in the
+browser.
 -->
 <template>
   <WidgetCard
@@ -57,14 +59,21 @@ inline before its dashboards.
         <template
           v-for="f in section.folders"
           :key="section.key + f.name">
-          <span class="nav-folder-label text-medium-emphasis">
+          <button
+            type="button"
+            class="nav-folder-label text-medium-emphasis"
+            :aria-expanded="!isFolded(section, f)"
+            :title="$t(isFolded(section, f) ? 'sessions.summary.navigation.unfold' : 'sessions.summary.navigation.fold')"
+            @click="toggleFolder(section, f)">
             <v-icon
-              icon="mdi-folder-outline"
+              :icon="isFolded(section, f) ? 'mdi-folder' : 'mdi-folder-open-outline'"
               size="x-small"
-              class="me-1" />{{ f.name }}
-          </span>
+              class="me-1" />{{ f.name }}<span
+                v-if="isFolded(section, f)"
+                class="nav-folder-count"> ({{ f.items.length }})</span>
+          </button>
           <router-link
-            v-for="d in f.items"
+            v-for="d in shownItems(section, f)"
             :key="d.id"
             :to="linkTo(d.id)"
             class="nav-chip"
@@ -119,8 +128,8 @@ const title = computed(() => props.widget.title || t('sessions.summary.navigatio
 const saved = ref([]);
 const system = ref([]); // as read, with their translations
 // in the page's language (a switch redraws them)
-const systemShown = computed(() => system.value.map(d => localizeDashboard(d, locale.value))
-  .map(d => ({ id: d.id, name: d.name, description: d.description, folder: d.data?.folder })));
+const systemShown = computed(() => system.value.map(d => ({ shown: localizeDashboard(d, locale.value), english: d.data?.folder }))
+  .map(({ shown: d, english }) => ({ id: d.id, name: d.name, description: d.description, folder: d.data?.folder, folderKey: english })));
 const loading = ref(false);
 
 // the system and saved dashboards, each grouped by folder and sorted by
@@ -137,6 +146,28 @@ const defaultId = computed(() => defaultDashboardId(store.state.user?.settings))
 
 // the same search and time, a different dashboard
 const linkTo = (id) => ({ path: '/arkime', query: { ...route.query, dashboard: id } });
+
+// the folders folded away, as section:folder (a system folder by its English
+// name, so a language switch keeps them); remembered in this browser only
+const FOLDED_KEY = 'arkime-nav-folded-folders';
+const readFolded = () => {
+  try {
+    const keys = JSON.parse(localStorage.getItem(FOLDED_KEY) || '[]');
+    return new Set(Array.isArray(keys) ? keys.filter(k => typeof k === 'string') : []);
+  } catch { return new Set(); }
+};
+const folded = ref(readFolded());
+const foldKey = (section, f) => `${section.key}:${f.items[0]?.folderKey ?? f.name}`;
+const isFolded = (section, f) => folded.value.has(foldKey(section, f));
+const toggleFolder = (section, f) => {
+  const next = new Set(folded.value);
+  const key = foldKey(section, f);
+  if (next.has(key)) { next.delete(key); } else { next.add(key); }
+  folded.value = next;
+  try { localStorage.setItem(FOLDED_KEY, JSON.stringify([...next])); } catch { /* not remembered */ }
+};
+// a folded folder still shows the dashboard on screen, so it can be found
+const shownItems = (section, f) => (isFolded(section, f) ? f.items.filter(d => d.id === currentId.value) : f.items);
 
 const load = async () => {
   loading.value = true;
@@ -196,6 +227,19 @@ watch(() => props.dashboardsVersion, load);
   font-size: 0.7rem;
   margin-left: 0.45rem;
   margin-right: 0.1rem;
+  /* a button that reads as the label it was */
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.nav-folder-label:hover,
+.nav-folder-label:focus-visible {
+  text-decoration: underline;
+}
+.nav-folder-count {
+  opacity: 0.8;
 }
 .nav-chip {
   display: inline-flex;

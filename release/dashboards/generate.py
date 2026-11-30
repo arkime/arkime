@@ -143,8 +143,9 @@ def pie(field, length=8, w=2, h=2, title=None, expression=None, other=True):
     if title: d['title'] = title
     if expression: d['expression'] = expression
     return d
-def table(field, length=20, w=2, h=3, title=None, metrics=None, sortMetric=None, expression=None, agg=None):
+def table(field, length=20, w=2, h=3, title=None, metrics=None, sortMetric=None, expression=None, agg=None, sparkline=False):
     d = {'field': field, 'viewMode': 'table', 'width': w, 'height': h, 'length': length}
+    if sparkline: d['sparkline'] = True  # each row's value over the time range
     if metrics: d['metrics'] = metrics
     if sortMetric: d['sortMetric'] = sortMetric; d['metricType'] = sortMetric
     metric_agg(d, agg)  # every metric column but sessions
@@ -177,9 +178,19 @@ def tree(title, src='ip.src', dst='ip.dst', length=500, depth=3, w=4, h=3, expre
     d = {'field': src, 'fields': [src, dst], 'viewMode': 'tree', 'width': w, 'height': h, 'length': length, 'treeDepth': depth, 'title': title}
     if expression: d['expression'] = expression
     return d
-def connections(src='ip.src', dst='ip.dst', length=500, w=4, h=3, title=None, expression=None):
+def connections(src='ip.src', dst='ip.dst', length=500, w=4, h=3, title=None, expression=None, compare=None):
     d = {'field': src, 'fields': [src, dst], 'viewMode': 'connections', 'width': w, 'height': h, 'length': length}
+    if compare:  # mark the hosts new since that much time before the search, and the gone ones
+        assert compare in ('hour', 'day', 'week', 'fourWeeks'), f'unknown compare {compare}'
+        d['compare'] = compare
     if title: d['title'] = title
+    if expression: d['expression'] = expression
+    return d
+def conversations(title, src='ip.src', dst='ip.dst', length=20, w=4, h=3, metricType=None, expression=None):
+    # the top pairs of two fields, each with its bytes and packets each way and
+    # its first and last session in the time range
+    d = {'field': src, 'fields': [src, dst], 'viewMode': 'conversations', 'width': w, 'height': h, 'length': length, 'title': title}
+    if metricType: d['metricType'] = metricType
     if expression: d['expression'] = expression
     return d
 def circle(title, src='ip.src', dst='ip.dst', length=500, maxNodes=50, colorField=None, w=4, h=3, expression=None):
@@ -363,7 +374,8 @@ D['connections'] = plain('Connections', 'Sessions by endpoint, port, protocol an
     geomap('country.dst', h=2, metricType='bytes', title='Destination countries by bytes'),
     scatter('ip.src', size='packets', w=4, title='Sources by sessions and bytes (point size: packets)'),
     sankey(['ip.src', 'port.dst', 'ip.dst'], title='Top paths: source, destination port, destination'),
-    connections(title='Connection graph', w=2),
+    conversations('Top conversations: bytes each way, first and last seen'),
+    connections(title='Connection graph', w=2, compare='day'),
     circle('Busiest hosts: who talks to whom, by protocol', w=2),
     tree('Connection tree from the busiest source (click a host to re-root)'),
 ])
@@ -821,9 +833,9 @@ D['talkers'] = plain('Top Talkers', 'Who is behind a change in traffic: the busi
     timeline('protocols', 'Top protocols over time', length=10, w=2, h=3, lines=True, overlaid=True),
     timeline('asn.dst', 'Top destination networks (ASN) over time', length=5, w=2, h=3, lines=True, overlaid=True),
     timeline('tls.ja4', 'Top TLS clients (JA4) over time', length=5, w=2, h=3, lines=True, overlaid=True),
-    table('ip.src', metrics=['sessions', 'bytes'], sortMetric='sessions', title='Sources'),
-    table('host.http', metrics=['sessions', 'bytes'], sortMetric='sessions', title='HTTP hosts and TLS server names'),
-    table('ip.dst:port', metrics=['sessions', 'bytes'], sortMetric='sessions', title='Destinations'),
+    table('ip.src', metrics=['sessions', 'bytes'], sortMetric='sessions', title='Sources', sparkline=True),
+    table('host.http', metrics=['sessions', 'bytes'], sortMetric='sessions', title='HTTP hosts and TLS server names', sparkline=True),
+    table('ip.dst:port', metrics=['sessions', 'bytes'], sortMetric='sessions', title='Destinations', sparkline=True),
     table('ip.src', metrics=['sessions', 'host.http'], sortMetric='host.http', agg='cardinality', title='Sources by distinct sites'),
     sankey(['ip.src', 'host.http'], title='Top sources to sites'),
     sankey(['ip.src', 'asn.dst'], title='Top sources to destination networks (ASN)'),
@@ -1211,6 +1223,7 @@ I18N["overview"] = {
 }
 I18N["connections"] = {
     "de": {
+        "Top conversations: bytes each way, first and last seen": "Top-Konversationen: Bytes je Richtung, zuerst und zuletzt gesehen",
         "Connections": "Verbindungen",
         "Sessions by endpoint, port, protocol and size, with the connection graph, circle and tree": "Sitzungen nach Endpunkt, Port, Protokoll und Größe, mit Verbindungsgraph, -kreis und -baum",
         "IP protocol": "IP-Protokoll",
@@ -1251,6 +1264,7 @@ I18N["connections"] = {
         "Connection tree from the busiest source (click a host to re-root)": "Verbindungsbaum ab der aktivsten Quelle (Host anklicken, um ihn zur Wurzel zu machen)",
     },
     "es": {
+        "Top conversations: bytes each way, first and last seen": "Principales conversaciones: bytes en cada sentido, vistas por primera y última vez",
         "Connections": "Conexiones",
         "Sessions by endpoint, port, protocol and size, with the connection graph, circle and tree": "Sesiones por extremo, puerto, protocolo y tamaño, con el grafo de conexiones, el círculo y el árbol",
         "IP protocol": "Protocolo IP",
@@ -1291,6 +1305,7 @@ I18N["connections"] = {
         "Connection tree from the busiest source (click a host to re-root)": "Árbol de conexiones desde el origen más activo (haz clic en un host para cambiar la raíz)",
     },
     "et": {
+        "Top conversations: bytes each way, first and last seen": "Peamised vestlused: baidid kummaski suunas, esimest ja viimati nähtud",
         "Connections": "Ühendused",
         "Sessions by endpoint, port, protocol and size, with the connection graph, circle and tree": "Seansid otspunkti, pordi, protokolli ja suuruse järgi koos ühenduste graafi, ringi ja puuga",
         "IP protocol": "IP-protokoll",
@@ -1331,6 +1346,7 @@ I18N["connections"] = {
         "Connection tree from the busiest source (click a host to re-root)": "Ühenduste puu aktiivseimast allikast (juure muutmiseks klõpsa hostil)",
     },
     "fr": {
+        "Top conversations: bytes each way, first and last seen": "Principales conversations : octets dans chaque sens, vues pour la première et la dernière fois",
         "Connections": "Connexions",
         "Sessions by endpoint, port, protocol and size, with the connection graph, circle and tree": "Sessions par extrémité, port, protocole et taille, avec le graphe, le cercle et l'arbre de connexions",
         "IP protocol": "Protocole IP",
@@ -1371,6 +1387,7 @@ I18N["connections"] = {
         "Connection tree from the busiest source (click a host to re-root)": "Arbre de connexions depuis la source la plus active (cliquez sur un hôte pour en faire la racine)",
     },
     "ja": {
+        "Top conversations: bytes each way, first and last seen": "上位の会話: 方向別のバイト数、初回と最終",
         "Connections": "接続",
         "Sessions by endpoint, port, protocol and size, with the connection graph, circle and tree": "エンドポイント、ポート、プロトコル、サイズ別のセッションと、接続グラフ・サークル・ツリー",
         "IP protocol": "IP プロトコル",
@@ -1411,6 +1428,7 @@ I18N["connections"] = {
         "Connection tree from the busiest source (click a host to re-root)": "最も活発な送信元からの接続ツリー (ホストをクリックでルート変更)",
     },
     "ko": {
+        "Top conversations: bytes each way, first and last seen": "상위 대화: 방향별 바이트, 처음과 마지막 본 시각",
         "Connections": "연결",
         "Sessions by endpoint, port, protocol and size, with the connection graph, circle and tree": "엔드포인트, 포트, 프로토콜, 크기별 세션과 연결 그래프, 원형 및 트리",
         "IP protocol": "IP 프로토콜",
@@ -1451,6 +1469,7 @@ I18N["connections"] = {
         "Connection tree from the busiest source (click a host to re-root)": "가장 활발한 출발지의 연결 트리 (호스트를 클릭해 루트 변경)",
     },
     "pt-BR": {
+        "Top conversations: bytes each way, first and last seen": "Principais conversas: bytes em cada sentido, vistas pela primeira e última vez",
         "Connections": "Conexões",
         "Sessions by endpoint, port, protocol and size, with the connection graph, circle and tree": "Sessões por endpoint, porta, protocolo e tamanho, com o gráfico, o círculo e a árvore de conexões",
         "IP protocol": "Protocolo IP",
@@ -1491,6 +1510,7 @@ I18N["connections"] = {
         "Connection tree from the busiest source (click a host to re-root)": "Árvore de conexões a partir da origem mais ativa (clique em um host para torná-lo a raiz)",
     },
     "zh": {
+        "Top conversations: bytes each way, first and last seen": "主要会话对：各方向字节数、首次和最后出现",
         "Connections": "连接",
         "Sessions by endpoint, port, protocol and size, with the connection graph, circle and tree": "按端点、端口、协议和大小查看会话，含连接图、连接环图和连接树",
         "IP protocol": "IP 协议",

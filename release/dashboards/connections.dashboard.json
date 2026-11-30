@@ -407,14 +407,28 @@
           "ip.src",
           "ip.dst"
         ],
+        "viewMode": "conversations",
+        "width": 4,
+        "height": 3,
+        "length": 20,
+        "title": "Top conversations: bytes each way, first and last seen"
+      },
+      {
+        "id": "w36",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "ip.dst"
+        ],
         "viewMode": "connections",
         "width": 2,
         "height": 3,
         "length": 500,
+        "compare": "day",
         "title": "Connection graph"
       },
       {
-        "id": "w36",
+        "id": "w37",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -428,7 +442,7 @@
         "title": "Busiest hosts: who talks to whom, by protocol"
       },
       {
-        "id": "w37",
+        "id": "w38",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -480,6 +494,7 @@
       "Destination countries by bytes": "Zielländer nach Bytes",
       "Sources by sessions and bytes (point size: packets)": "Quellen nach Sitzungen und Bytes (Punktgröße: Pakete)",
       "Top paths: source, destination port, destination": "Top-Pfade: Quelle, Zielport, Ziel",
+      "Top conversations: bytes each way, first and last seen": "Top-Konversationen: Bytes je Richtung, zuerst und zuletzt gesehen",
       "Connection graph": "Verbindungsgraph",
       "Busiest hosts: who talks to whom, by protocol": "Aktivste Hosts: wer mit wem kommuniziert, nach Protokoll",
       "Connection tree from the busiest source (click a host to re-root)": "Verbindungsbaum ab der aktivsten Quelle (Host anklicken, um ihn zur Wurzel zu machen)"
@@ -520,6 +535,7 @@
       "Destination countries by bytes": "Países de destino por bytes",
       "Sources by sessions and bytes (point size: packets)": "Orígenes por sesiones y bytes (tamaño del punto: paquetes)",
       "Top paths: source, destination port, destination": "Rutas principales: origen, puerto de destino, destino",
+      "Top conversations: bytes each way, first and last seen": "Principales conversaciones: bytes en cada sentido, vistas por primera y última vez",
       "Connection graph": "Grafo de conexiones",
       "Busiest hosts: who talks to whom, by protocol": "Hosts más activos: quién habla con quién, por protocolo",
       "Connection tree from the busiest source (click a host to re-root)": "Árbol de conexiones desde el origen más activo (haz clic en un host para cambiar la raíz)"
@@ -560,6 +576,7 @@
       "Destination countries by bytes": "Sihtkoha riigid baitide järgi",
       "Sources by sessions and bytes (point size: packets)": "Allikad seansside ja baitide järgi (punkti suurus: paketid)",
       "Top paths: source, destination port, destination": "Peamised teed: allikas, sihtkoha port, sihtkoht",
+      "Top conversations: bytes each way, first and last seen": "Peamised vestlused: baidid kummaski suunas, esimest ja viimati nähtud",
       "Connection graph": "Ühenduste graaf",
       "Busiest hosts: who talks to whom, by protocol": "Aktiivseimad hostid: kes kellega suhtleb, protokolli järgi",
       "Connection tree from the busiest source (click a host to re-root)": "Ühenduste puu aktiivseimast allikast (juure muutmiseks klõpsa hostil)"
@@ -600,6 +617,7 @@
       "Destination countries by bytes": "Pays de destination par octets",
       "Sources by sessions and bytes (point size: packets)": "Sources par sessions et octets (taille des points : paquets)",
       "Top paths: source, destination port, destination": "Principaux chemins : source, port de destination, destination",
+      "Top conversations: bytes each way, first and last seen": "Principales conversations : octets dans chaque sens, vues pour la première et la dernière fois",
       "Connection graph": "Graphe de connexions",
       "Busiest hosts: who talks to whom, by protocol": "Hôtes les plus actifs : qui parle à qui, par protocole",
       "Connection tree from the busiest source (click a host to re-root)": "Arbre de connexions depuis la source la plus active (cliquez sur un hôte pour en faire la racine)"
@@ -640,6 +658,7 @@
       "Destination countries by bytes": "宛先の国 (バイト数順)",
       "Sources by sessions and bytes (point size: packets)": "送信元のセッションとバイト (点のサイズ: パケット)",
       "Top paths: source, destination port, destination": "上位経路: 送信元、宛先ポート、宛先",
+      "Top conversations: bytes each way, first and last seen": "上位の会話: 方向別のバイト数、初回と最終",
       "Connection graph": "接続グラフ",
       "Busiest hosts: who talks to whom, by protocol": "最も活発なホスト: プロトコル別の通信相手",
       "Connection tree from the busiest source (click a host to re-root)": "最も活発な送信元からの接続ツリー (ホストをクリックでルート変更)"
@@ -680,6 +699,7 @@
       "Destination countries by bytes": "바이트 기준 목적지 국가",
       "Sources by sessions and bytes (point size: packets)": "세션 및 바이트 기준 출발지 (점 크기: 패킷)",
       "Top paths: source, destination port, destination": "상위 경로: 출발지, 목적지 포트, 목적지",
+      "Top conversations: bytes each way, first and last seen": "상위 대화: 방향별 바이트, 처음과 마지막 본 시각",
       "Connection graph": "연결 그래프",
       "Busiest hosts: who talks to whom, by protocol": "가장 활발한 호스트: 프로토콜별 통신 관계",
       "Connection tree from the busiest source (click a host to re-root)": "가장 활발한 출발지의 연결 트리 (호스트를 클릭해 루트 변경)"
@@ -720,6 +740,7 @@
       "Destination countries by bytes": "Países de destino por bytes",
       "Sources by sessions and bytes (point size: packets)": "Origens por sessões e bytes (tamanho do ponto: pacotes)",
       "Top paths: source, destination port, destination": "Principais caminhos: origem, porta de destino, destino",
+      "Top conversations: bytes each way, first and last seen": "Principais conversas: bytes em cada sentido, vistas pela primeira e última vez",
       "Connection graph": "Gráfico de conexões",
       "Busiest hosts: who talks to whom, by protocol": "Hosts mais ativos: quem fala com quem, por protocolo",
       "Connection tree from the busiest source (click a host to re-root)": "Árvore de conexões a partir da origem mais ativa (clique em um host para torná-lo a raiz)"
@@ -760,6 +781,7 @@
       "Destination countries by bytes": "按字节排列的目标国家",
       "Sources by sessions and bytes (point size: packets)": "按会话和字节排列的源（点大小：数据包）",
       "Top paths: source, destination port, destination": "热门路径：源、目标端口、目标",
+      "Top conversations: bytes each way, first and last seen": "主要会话对：各方向字节数、首次和最后出现",
       "Connection graph": "连接图",
       "Busiest hosts: who talks to whom, by protocol": "最繁忙主机：谁与谁通信，按协议",
       "Connection tree from the busiest source (click a host to re-root)": "从最繁忙源出发的连接树（点击主机可重设根节点）"
@@ -800,6 +822,7 @@
       "Destination countries by bytes": "Estinationday ountriescay byay esbytay",
       "Sources by sessions and bytes (point size: packets)": "Ourcessay byay essionssay andway esbytay (ointpay izesay: acketspay)",
       "Top paths: source, destination port, destination": "Optay athspay: ourcesay, estinationday ortpay, estinationday",
+      "Top conversations: bytes each way, first and last seen": "Optay onversationscay: esbytay eachway ayway, irstfay andway astlay eensay",
       "Connection graph": "Onnectioncay aphgray",
       "Busiest hosts: who talks to whom, by protocol": "Usiestbay ostshay: owhay alkstay otay omwhay, byay otocolpray",
       "Connection tree from the busiest source (click a host to re-root)": "Onnectioncay eetray omfray ethay usiestbay ourcesay (ickclay away osthay otay eray-ootray)"

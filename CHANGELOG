@@ -171,6 +171,11 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4521 New Network Health dashboard: initial round trip times, resets, unanswered SYNs and zero windows by peer, and the DSCP, TTL and VLAN of the traffic
   - #4521 Movers widgets and SPI Graph's Movers can show only new values or only gone ones; Top Talkers shows new destination ports, TLS clients and destinations since the week before and sources gone quiet since the day before, Suricata new signatures
   - #4521 Built-in dashboards: encrypted and cleartext application sessions on Security; unanswered inbound SYNs, possible UDP amplification and brute force on Perimeter and Lateral Movement; HTTP responses by status class; top sources to destination networks on Top Talkers
+  - #4523 New Conversations dashboard widget: the top pairs of two fields with bytes and packets each way and first and last seen in the time range (/api/sessions/summary pair), on the Connections dashboard
+  - #4523 One field table widgets can draw each value's trend line in its row, Top Talkers' tables do
+  - #4523 The connection graph widget can compare to the hour, day, week or four weeks before the time range, marking new and gone hosts as SPI Graph's connections baseline does; on for the Connections dashboard's graph
+  - #4523 A dashboard widget's info shows the full search it sends: the search bar, dashboard filter, control picks and its own filter
+  - #4523 Clicking a folder in the dashboard navigation widget folds its dashboards away and back, remembered in the browser
 ## Cont3xt
   - #4488 New VPNDetection integration for IPs, shows VPN, Tor exit, privacy relay and proxy flags (thanks @UmanShahzad)
   - #4494 New SourceIP.io integration for IPs, shows the operators that publish an IP and how they use it, plus its ASN origins with RPKI status and registry allocation; works without a key at 100 lookups a day (thanks @AlanKK)

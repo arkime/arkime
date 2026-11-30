@@ -2,7 +2,7 @@
 Copyright Yahoo Inc.
 SPDX-License-Identifier: Apache-2.0
 */
-import { isFieldMode, DEFAULT_VIEW_MODES, defaultLength, METRIC_AGGS, isPercentileAgg, metricAggsFor, hasOrder, hasLevels, allowsBucketInterval, COMPARES, GAUGE_SHAPES, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, MAX_FIELDS, TREE_DEPTHS, DEFAULT_TREE_DEPTH, slotMetrics, boxMetric, boxRank, BOX_RANK_AGGS, isMoversMode, MOVERS_SHOWS } from './widgets/viewModes';
+import { isFieldMode, DEFAULT_VIEW_MODES, defaultLength, METRIC_AGGS, isPercentileAgg, metricAggsFor, hasOrder, hasLevels, allowsBucketInterval, COMPARES, GAUGE_SHAPES, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, MAX_FIELDS, TREE_DEPTHS, DEFAULT_TREE_DEPTH, slotMetrics, boxMetric, boxRank, BOX_RANK_AGGS, isMoversMode, MOVERS_SHOWS, COMPARE_BASELINE_HOURS } from './widgets/viewModes';
 import { SERIES_MATHS } from './widgets/seriesMath';
 import { CIRCLE_MAX_NODES, DEFAULT_CIRCLE_MAX_NODES } from './widgets/connectionCircle';
 import FieldService from '../search/FieldService';
@@ -420,7 +420,11 @@ export const graphFromSpigraphQuery = (query, { expression, fieldsArr } = {}) =>
     // the connections url carries database field names
     const byDb = (db) => ((db === 'ip.dst:port' || db === 'destination.ip:port') ? 'ip.dst:port' : (fieldsArr || []).find(f => f.dbField === db)?.exp || '');
     fields = [byDb(str(query.srcField) || 'source.ip'), byDb(str(query.dstField) || 'destination.ip')];
-    if (type === 'tree') {
+    if (type === 'connections') {
+      // the page's baseline, when it is one a widget can compare to
+      const compare = Object.keys(COMPARE_BASELINE_HOURS).find(c => String(COMPARE_BASELINE_HOURS[c]) === str(query.baselineDate));
+      overrides = { compare: compare || '' };
+    } else if (type === 'tree') {
       // the tree's root and depth are url params of its own
       overrides = { treeRoot: str(query.treeRoot), treeDepth: int(query.treeDepth) };
     } else if (type === 'circle') {
@@ -634,6 +638,8 @@ export const spigraphQueryFromGraph = (graph) => {
   case 'circle': {
     const toDb = (e) => ((e === 'ip.dst:port' || e === 'destination.ip:port') ? e : FieldService.getField(e, true)?.dbField);
     const q = { spiGraphType: g.viewMode, srcField: toDb(fields[0]), dstField: toDb(fields[1]), connectionsLength: g.length, view: base.view };
+    // a compared connection graph is the page's baseline, in hours
+    if (g.viewMode === 'connections' && Object.hasOwn(COMPARE_BASELINE_HOURS, g.compare)) { q.baselineDate = String(COMPARE_BASELINE_HOURS[g.compare]); }
     // the tree's root and depth are url params of its own
     if (g.viewMode === 'tree') { q.treeRoot = g.treeRoot || undefined; q.treeDepth = g.treeDepth; }
     if (g.viewMode === 'circle') {
@@ -660,8 +666,8 @@ const LOSSY_KEYS = ['splitLength', 'length'];
 /**
  * The graph SPI Graph shows, as saved-graph data: what the page shows on top of
  * the saved graph it loaded, if any. The saved graph keeps compare, which only
- * a movers table SPI Graph draws can have, and a value the url can't hold exactly while
- * the page still shows the graph the same with it.
+ * a movers table and a connection graph on SPI Graph can have, and a value the
+ * url can't hold exactly while the page still shows the graph the same with it.
  * @param {object|null} saved - the loaded saved graph's data
  * @param {object|null} page - graphFromSpigraphQuery for the page (null: no graph)
  */
@@ -671,8 +677,9 @@ export const graphOnSpigraph = (saved, page) => {
   const kept = graphFromWidget(saved);
   // an unchanged page is the saved graph
   if (sameSpigraphGraph(kept, page)) { return kept; }
-  // a movers table's compare is the page's, the others SPI Graph draws have none
-  let merged = graphFromWidget({ ...saved, ...page, compare: isMoversMode(page.viewMode) ? page.compare : saved.compare });
+  // a movers table's and a connection graph's compare is the page's, the
+  // others SPI Graph draws have none
+  let merged = graphFromWidget({ ...saved, ...page, compare: isMoversMode(page.viewMode) || page.viewMode === 'connections' ? page.compare : saved.compare });
   for (const key of LOSSY_KEYS) {
     const withSaved = { ...merged, [key]: kept[key] };
     if (kept[key] !== merged[key] && sameSpigraphGraph(withSaved, merged)) { merged = withSaved; }
@@ -682,7 +689,7 @@ export const graphOnSpigraph = (saved, page) => {
 
 // map v7-only field view modes to the closest mode a v6 viewer can render
 // (v6 knows only bar/pie/table) for the dual-written legacy fields[] shape
-const V6_VIEW_MODES = { bar: 'bar', pie: 'pie', table: 'table', intersection: 'table', heatmap: 'bar', treemap: 'bar', icicle: 'bar', sankey: 'table', connections: 'table', tagcloud: 'bar', matrix: 'table', combo: 'bar', scatter: 'table', boxplot: 'bar', movers: 'table' };
+const V6_VIEW_MODES = { bar: 'bar', pie: 'pie', table: 'table', intersection: 'table', heatmap: 'bar', treemap: 'bar', icicle: 'bar', sankey: 'table', connections: 'table', tagcloud: 'bar', matrix: 'table', combo: 'bar', scatter: 'table', boxplot: 'bar', movers: 'table', conversations: 'table' };
 
 /**
  * Projects a widget list onto the v6 summaryConfig shape that is dual-written
