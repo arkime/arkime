@@ -61,7 +61,7 @@
         "title": "Unrecognized internet sessions",
         "sparkline": true,
         "compare": "week",
-        "expression": "protocols == [tcp, udp] && protocols.cnt == 1 && databytes.src > 0 && databytes.dst > 0 && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && port.dst != [443, 993, 995, 5223]"
+        "expression": "protocols == [tcp, udp] && protocols.cnt == 1 && databytes.src > 0 && databytes.dst > 0 && ip.dst != $internal && port.dst != [443, 993, 995, 5223]"
       },
       {
         "id": "w6",
@@ -104,7 +104,7 @@
         "height": 3,
         "length": 20,
         "title": "Internet hosts by bare IP (HTTP and TLS)",
-        "expression": "host.http == /[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+(:[0-9]+)?/ && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]"
+        "expression": "host.http == /[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+(:[0-9]+)?/ && ip.dst != $internal"
       },
       {
         "id": "w9",
@@ -114,7 +114,7 @@
         "height": 3,
         "length": 20,
         "title": "Clients of internet hosts by bare IP",
-        "expression": "host.http == /[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+(:[0-9]+)?/ && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]"
+        "expression": "host.http == /[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+(:[0-9]+)?/ && ip.dst != $internal"
       },
       {
         "id": "w10",
@@ -180,7 +180,7 @@
         "sortMetric": "sessions",
         "metricType": "sessions",
         "title": "Unrecognized internet servers",
-        "expression": "protocols == [tcp, udp] && protocols.cnt == 1 && databytes.src > 0 && databytes.dst > 0 && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && port.dst != [443, 993, 995, 5223]"
+        "expression": "protocols == [tcp, udp] && protocols.cnt == 1 && databytes.src > 0 && databytes.dst > 0 && ip.dst != $internal && port.dst != [443, 993, 995, 5223]"
       },
       {
         "id": "w16",

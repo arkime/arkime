@@ -1,4 +1,4 @@
-use Test::More tests => 340;
+use Test::More tests => 359;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -128,6 +128,45 @@ doTest('ip.src == ]$ipshortcut1[', q(]$ipshortcut1[ - AND array not supported wi
 doTest('ip.src == 1::2', qq({"term":{"source.ip":"1::2"}}));
 doTest('ip.src == 1::2.80', qq({"bool":{"filter":[{"term":{"source.ip":"1::2"}},{"term":{"source.port":"80"}}]}}));
 doTest('ip.src == 1::2/8.80', qq({"bool":{"filter":[{"term":{"source.ip":"1::2/8"}},{"term":{"source.port":"80"}}]}}));
+
+#### $internal: private address space while no saved internal ip shortcut can be seen
+my $internal = '["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","100.64.0.0/10","169.254.0.0/16","fc00::/7","fe80::/10"]';
+my $internalWritten = '[10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,169.254.0.0/16,fc00::/7,fe80::/10]';
+doTest('ip.src == $internal', qq({"bool":{"should":[{"terms":{"source.ip":$internal}}]}}));
+doTest('ip.src != $internal', qq({"bool":{"must_not":[{"terms":{"source.ip":$internal}}]}}));
+doTest('ip.src == [$internal,1.2.3.4]', qq({"bool":{"should":[{"term":{"source.ip":"1.2.3.4"}},{"terms":{"source.ip":$internal}}]}}));
+doTest('ip.src == $intern*', qq({"bool":{"should":[{"terms":{"source.ip":$internal}}]}}));
+doTest('ip.src == $internal && ip.dst != $internal', qq({"bool":{"filter":[{"bool":{"should":[{"terms":{"source.ip":$internal}}]}},{"bool":{"must_not":[{"terms":{"destination.ip":$internal}}]}}]}}));
+doTest('port == $internal', 'shortcut must be of type number');
+doTest('host.http == $internal', 'shortcut must be of type string');
+
+# the sessions its ranges written out find, on a viewer and a multi viewer
+my $outbound = 'ip.src == $internal && ip.dst != $internal';
+sub sessionCount { my ($get, $expression) = @_; return $get->('/sessions.json?date=-1&length=1&expression=' . uri_escape($expression))->{recordsFiltered}; }
+my $writtenCount = sessionCount(\&viewerGet, "ip.src == $internalWritten && ip.dst != $internalWritten");
+ok($writtenCount > 0, 'test sessions go from an internal network out');
+is(sessionCount(\&viewerGet, $outbound), $writtenCount, '$internal finds the sessions its ranges do');
+is(sessionCount(\&multiGet, $outbound), sessionCount(\&multiGet, "ip.src == $internalWritten && ip.dst != $internalWritten"), '$internal finds the sessions its ranges do on a multi viewer');
+
+# the viewer creates a saved one, once, which searches then look up
+is(viewerGet('/regressionTests/createInternalShortcut')->{created}, 1, 'the viewer creates the internal shortcut');
+is(viewerGet('/regressionTests/createInternalShortcut')->{created}, 0, 'only once');
+doTest('ip.src == $internal', qq({"terms":{"source.ip":{"index":"tests_lookups","path":"ip","id":"internal"}}}));
+is(sessionCount(\&viewerGet, $outbound), $writtenCount, 'the saved one starts as private address space');
+
+# an admin sets it to the site's networks
+my $saved = viewerPutToken('/api/shortcut/internal', '{"name":"internal","type":"ip","value":"10.0.0.0/8","roles":["arkimeUser"]}', $token);
+ok($saved->{success}, 'an admin sets the internal shortcut');
+is(sessionCount(\&viewerGet, $outbound), sessionCount(\&viewerGet, 'ip.src == 10.0.0.0/8 && ip.dst != 10.0.0.0/8'), '$internal is what the admin set');
+
+# a saved internal of another type doesn't stop an ip search falling back
+viewerDeleteToken('/api/shortcut/internal', $token);
+my $stringInternal = viewerPostToken('/api/shortcut', '{"name":"internal","type":"string","value":"astring"}', $token)->{shortcut}->{id};
+doTest('ip.src == $internal', qq({"bool":{"should":[{"terms":{"source.ip":$internal}}]}}));
+doTest('host.http == $internal', qq({"terms":{"http.host":{"index":"tests_lookups","path":"string","id":"$stringInternal"}}}));
+is(viewerGet('/regressionTests/createInternalShortcut')->{created}, 0, "it isn't created when a shortcut has the name");
+viewerDeleteToken("/api/shortcut/$stringInternal", $token);
+
 doTest('ip.src == 1:2:3', qq({"term":{"source.ip":"1:2:3::/48"}}));
 doTest('ip.src == 1:2:3.80', qq({"bool":{"filter":[{"term":{"source.ip":"1:2:3::/48"}},{"term":{"source.port":"80"}}]}}));
 

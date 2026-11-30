@@ -329,6 +329,9 @@ if (ArkimeConfig.regressionTests) {
     await Db.deleteAllViews();
     res.send('{}');
   });
+  app.get('/regressionTests/createInternalShortcut', async (req, res) => {
+    res.send({ created: await ShortcutAPIs.createInternalShortcut() });
+  });
   app.get('/regressionTests/deleteAllShortcuts', async (req, res) => {
     await Db.deleteAllShortcuts();
     res.send('{}');
@@ -2711,6 +2714,11 @@ async function main () {
   }
 
   await StatsAPIs.initialize();
+
+  // $internal for the dashboards, a multi viewer's users db is read only
+  if (!internals.multiES) {
+    await ShortcutAPIs.createInternalShortcut();
+  }
 
   setFieldLocals();
   setInterval(setFieldLocals, 2 * 60 * 1000);

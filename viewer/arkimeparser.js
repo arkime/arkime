@@ -700,8 +700,20 @@ function formatShortcutsQuery (yy, field, op, value, shortcutParent) {
 
   for (const shortcut of shortcuts) {
     let shortcutVal = value = shortcut.substr(1); /* remove $ */
-    if (!yy.shortcuts || !yy.shortcuts[shortcutVal]) {
-      throw shortcutVal + ' - Shortcut not found';
+
+    // $internal falls back to private address space when the search can't
+    // see a saved ip shortcut by that name: never created, deleted, not
+    // shared, or another type. It searches as its values written out would
+    const fieldType = yy.shortcutTypeMap[info.type2 || info.type];
+    const saved = yy.shortcuts && Object.hasOwn(yy.shortcuts, shortcutVal) ? yy.shortcuts[shortcutVal] : undefined;
+    const fallback = yy.defaultShortcuts && Object.hasOwn(yy.defaultShortcuts, shortcutVal) ? yy.defaultShortcuts[shortcutVal] : undefined;
+    if (fallback && fallback[fieldType] && !saved?._source?.[fieldType]?.length) {
+      (shortcutParent || obj).bool[operation].push(formatNormalQuery(yy, field, 'eq', '[' + fallback[fieldType].join(',') + ']', {}));
+      continue;
+    }
+
+    if (!saved) {
+      throw fallback ? 'shortcut must be of type ' + fieldType : shortcutVal + ' - Shortcut not found';
     }
 
     const shortcutObj = yy.shortcuts[shortcutVal];
@@ -1333,7 +1345,8 @@ function ListToArrayShortcuts (yy, text) {
 
     if (str.match(/[*?]/)) {
       const re = new RE2('^' + str.substring(1).replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
-      for (const s of Object.keys(yy.shortcuts)) {
+      const names = new Set([...Object.keys(yy.shortcuts || {}), ...Object.keys(yy.defaultShortcuts || {})]);
+      for (const s of names) {
         if (s.match(re)) { nstrs.push('$' + s); }
       }
     } else {

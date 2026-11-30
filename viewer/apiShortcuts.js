@@ -12,6 +12,7 @@ const util = require('util');
 const ArkimeUtil = require('../common/arkimeUtil');
 const User = require('../common/user');
 const internals = require('./internals');
+const InternalNetworks = require('./internalNetworks');
 
 class Mutex {
   constructor () {
@@ -476,6 +477,28 @@ class ShortcutAPIs {
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/shortcut/%s (deleteShortcut)`, ArkimeUtil.sanitizeStr(req.params.id), util.inspect(err, false, 50));
       return res.serverError(500, 'Error deleting shortcut', 'api.shortcuts.errorDeleting');
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  /**
+   * Creates the internal shortcut ($internal, used by the dashboards) unless
+   * there is a shortcut by that name: shared with everyone, owned by no one
+   * so only an admin edits it, private address space until they do. Searches
+   * fall back to private address space without it, so it isn't an error.
+   * @returns {boolean} whether it was created
+   * @ignore
+   */
+  static async createInternalShortcut () {
+    try {
+      const { data } = await Db.searchShortcuts({ nameCheck: 'internal', all: true });
+      if (data.some(hit => hit.source.name === 'internal')) { return false; }
+      if (!await Db.createShortcutOnce(InternalNetworks.INTERNAL_SHORTCUT_ID, InternalNetworks.internalShortcutDoc())) { return false; }
+      console.log('Created the internal shortcut ($internal), set it to your networks on the shortcuts settings page');
+      return true;
+    } catch (err) {
+      console.log('ERROR - creating the internal shortcut', util.inspect(err, false, 50));
+      return false;
     }
   }
 

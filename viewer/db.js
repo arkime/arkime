@@ -1406,6 +1406,14 @@ Db.createShortcut = async (doc) => {
   await Db.updateLocalShortcuts();
   return id;
 };
+// Creates it with this id unless the id is taken (another viewer made it), false when it was
+Db.createShortcutOnce = async (id, doc) => {
+  if (!await internals.usersImpl.createShortcutOnce(id, doc)) { return false; }
+  internals.shortcutsCache.clear();
+  await setShortcutsVersion();
+  await Db.updateLocalShortcuts();
+  return true;
+};
 Db.deleteShortcut = async (id) => {
   internals.shortcutsCache.clear();
   await setShortcutsVersion();

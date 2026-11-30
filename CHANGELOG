@@ -178,6 +178,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4523 The connection graph widget can compare to the hour, day, week or four weeks before the time range, marking new and gone hosts as SPI Graph's connections baseline does; on for the Connections dashboard's graph
   - #4523 A dashboard widget's info shows the full search it sends: the search bar, dashboard filter, control picks and its own filter
   - #4523 Clicking a folder in the dashboard navigation widget folds its dashboards away and back, remembered in the browser
+  - #4524 New $internal shortcut (ip.src == $internal) the viewer creates for everyone, private address space until an admin sets your networks; the dashboards use it for internal hosts
 ## Cont3xt
   - #4488 New VPNDetection integration for IPs, shows VPN, Tor exit, privacy relay and proxy flags (thanks @UmanShahzad)
   - #4494 New SourceIP.io integration for IPs, shows the operators that publish an IP and how they use it, plus its ASN origins with RPKI status and registry allocation; works without a key at 100 lookups a day (thanks @AlanKK)

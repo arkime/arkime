@@ -293,9 +293,12 @@ REMOTE = 'protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]'
 LONG = 'session.length > 3600000'  # over an hour
 RC4_TICKET = 'krb5.ticketEtype == [rc4-hmac, rc4-hmac-exp]'  # Kerberoastable
 TXT_NULL = 'dns.query.type == [TXT, NULL]'
-# the private, shared (CGNAT), link local and unique local ranges: a session
-# between one of these and an address outside them crossed the network's edge
-PRIVATE = '[10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]'
+# the site's own networks: the internal shortcut the viewer creates, which an
+# admin sets to them (the private, shared (CGNAT), link local and unique local
+# ranges until then, or without it). A session between one of these and an
+# address outside them crossed the network's edge. A copy of a dashboard can
+# use another ip shortcut instead
+PRIVATE = '$internal'
 MULTICAST_BROADCAST = '[224.0.0.0/4, 255.255.255.255, ff00::/8]'
 OUTBOUND = f'ip.src == {PRIVATE} && ip.dst != {PRIVATE} && ip.dst != {MULTICAST_BROADCAST}'
 INBOUND = f'ip.src != {PRIVATE} && ip.dst == {PRIVATE}'

@@ -179,7 +179,7 @@
         "metricType": "ip.src",
         "metricAgg": "cardinality",
         "title": "Rarest TLS clients (JA4): fewest internal hosts",
-        "expression": "ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]"
+        "expression": "ip.src == $internal"
       },
       {
         "id": "w19",
@@ -197,7 +197,7 @@
         "metricType": "ip.src",
         "metricAgg": "cardinality",
         "title": "Rarest SSH clients (HASSH): fewest internal hosts",
-        "expression": "ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]"
+        "expression": "ip.src == $internal"
       },
       {
         "id": "w20",
@@ -215,7 +215,7 @@
         "metricType": "ip.src",
         "metricAgg": "cardinality",
         "title": "Rarest TLS server names: fewest internal hosts",
-        "expression": "ip.src == [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && protocols == tls"
+        "expression": "ip.src == $internal && protocols == tls"
       }
     ]
   },

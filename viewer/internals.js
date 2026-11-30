@@ -18,6 +18,7 @@ const { spawn } = require('child_process');
 const RE2 = require('re2');
 const ArkimeConfig = require('../common/arkimeConfig');
 const ArkimeUtil = require('../common/arkimeUtil');
+const InternalNetworks = require('./internalNetworks');
 
 // build internals
 const internals = {
@@ -127,6 +128,8 @@ ArkimeConfig.loaded(() => {
   internals.allowUploads = !!Config.get('uploadCommand');
   internals.uploadRoles = Config.getArray('uploadRoles', 'arkimeUser');
   internals.featherprintAckRoles = Config.getArray('featherprintAckRoles', 'arkimeAdmin');
+  // what $internal is when a search can't see a saved internal ip shortcut
+  internals.defaultShortcuts = InternalNetworks.defaultShortcuts();
   internals.cronTimeout = +Config.get('dbFlushTimeout', 5) + // How long capture holds items
                            60 + // How long before ES reindexes
                            20; // Transmit and extra time

@@ -40,7 +40,7 @@
         "title": "Sessions between two internet addresses",
         "sparkline": true,
         "compare": "day",
-        "expression": "ip.protocol == [tcp, udp] && ip.src != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8] && ip.src != 0.0.0.0"
+        "expression": "ip.protocol == [tcp, udp] && ip.src != $internal && ip.dst != $internal && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8] && ip.src != 0.0.0.0"
       },
       {
         "id": "w4",
@@ -142,7 +142,7 @@
         "height": 3,
         "length": 10,
         "title": "Between two internet addresses: sources to destinations",
-        "expression": "ip.protocol == [tcp, udp] && ip.src != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8] && ip.src != 0.0.0.0"
+        "expression": "ip.protocol == [tcp, udp] && ip.src != $internal && ip.dst != $internal && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8] && ip.src != 0.0.0.0"
       },
       {
         "id": "w12",
@@ -158,7 +158,7 @@
         "sortMetric": "sessions",
         "metricType": "sessions",
         "title": "Between two internet addresses: capture nodes",
-        "expression": "ip.protocol == [tcp, udp] && ip.src != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10] && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8] && ip.src != 0.0.0.0"
+        "expression": "ip.protocol == [tcp, udp] && ip.src != $internal && ip.dst != $internal && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8] && ip.src != 0.0.0.0"
       },
       {
         "id": "w13",

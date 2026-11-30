@@ -723,6 +723,7 @@ class CronAPIs {
             dbFieldsMap: Config.getDBFieldsMap(),
             prefix: internals.prefix,
             shortcuts,
+            defaultShortcuts: internals.defaultShortcuts,
             shortcutTypeMap: internals.shortcutTypeMap
           };
 
