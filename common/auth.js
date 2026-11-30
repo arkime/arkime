@@ -400,17 +400,28 @@ class Auth {
         });
       }
 
-      // only save the userId to passport session
-      passport.serializeUser(function (user, done) {
+      // only save the userId to passport session, and a tag of the password next to it.
+      // passport.user stays a string, the sids index already maps it as one.
+      passport.serializeUser(function (req, user, done) {
+        if (req.session) {
+          req.session.passTag = Auth.passwordTag(user.passStore);
+        }
         done(null, user.userId);
       });
 
       // load the user using the userId in the passport session
-      passport.deserializeUser(function (userId, done) {
+      passport.deserializeUser(function (req, userId, done) {
         User.getUserCache(userId, async (err, user) => {
           if (err) { return done('ERROR - passport-session getUser - user: ' + userId + ' err:' + err); }
           if (!user) { return done(userId + " doesn't exist"); }
           if (!user.enabled) { return done(userId + ' not enabled'); }
+          // The password changed since this session logged in, so whoever changed it can end a stolen session.
+          // Sessions from before the tag don't have one.
+          const passTag = req.session?.passTag;
+          if (passTag !== undefined && passTag !== Auth.passwordTag(user.passStore)) {
+            console.log('AUTH: User', ArkimeUtil.sanitizeStr(userId), 'session ended by a password change');
+            return done(null, false);
+          }
 
           user.setLastUsed();
           return done(null, user);
@@ -451,6 +462,11 @@ class Auth {
     let logoutUrl = Auth.#logoutUrl;
     if (logoutUrl && req.session?.id_token !== undefined) {
       logoutUrl = logoutUrl.replace('ARKIME_ID_TOKEN', req.session.id_token);
+    }
+    // /auth/logout/callback only ends the session when the IdP hands this back, so another site can't log the user out
+    if (logoutUrl?.includes('ARKIME_LOGOUT_STATE') && req.session) {
+      req.session.logoutState ??= crypto.randomBytes(16).toString('hex');
+      logoutUrl = logoutUrl.replace('ARKIME_LOGOUT_STATE', req.session.logoutState);
     }
     if (ArkimeConfig.debug > 0) {
       console.log('Set logoutUrl to', req.user.userId, '=>', logoutUrl);
@@ -535,7 +551,8 @@ class Auth {
       // No claims means identity only, so no auto create either
       if (claims === undefined || Auth.#userAutoCreateFuncs === undefined) {
         return authCheck(err, user);
-      } else if ((err && err.toString().includes('Not Found')) || (!user)) { // Try dynamic creation
+      } else if (!err && !user) { // Try dynamic creation
+        // Only when the db says there's no user, after a failed read the create would overwrite it
         Auth.#dynamicCreate(userId, claims, authCheck);
       } else {
         return authCheck(err, user);
@@ -646,6 +663,10 @@ class Auth {
 
     if (userId.startsWith('role:')) {
       return done('Cannot authenticate with role');
+    }
+
+    if (userId.includes('\ufffd')) {
+      return done('Bad userId');
     }
 
     // MCP header auth while authMode isn't a header mode: the header only says who the user is. The
@@ -1047,6 +1068,7 @@ class Auth {
           logoutUrl.searchParams ??= new URLSearchParams();
           logoutUrl.searchParams.set('id_token_hint', 'ARKIME_ID_TOKEN');
           logoutUrl.searchParams.set('post_logout_redirect_uri', Auth.#authConfig.redirectURIs.split(',')[0].replace(/\/auth\/login\/callback$/, '/auth/logout/callback'));
+          logoutUrl.searchParams.set('state', 'ARKIME_LOGOUT_STATE');
           Auth.#logoutUrl = logoutUrl.toString();
           Auth.#logoutUrlMethod = 'GET';
         } else {
@@ -1090,10 +1112,8 @@ class Auth {
       if (req.query.username !== undefined || req.query.password !== undefined) {
         return done('Credentials must be in the POST body');
       }
-      // Another site can post a login form here too, logging the victim in as the attacker. Browsers
-      // set Sec-Fetch-Site and pages can't, older browsers and scripts don't send it at all.
-      const fetchSite = req.headers['sec-fetch-site'];
-      if (fetchSite !== undefined && fetchSite !== 'same-origin' && fetchSite !== 'none') {
+      // Another site can post a login form here too, logging the victim in as the attacker
+      if (!Auth.#sameSiteRequest(req)) {
         return done('Login must come from this site');
       }
       if (userId.startsWith('role:')) {
@@ -1202,13 +1222,46 @@ class Auth {
   }
 
   // ----------------------------------------------------------------------------
+  // Browsers set Sec-Fetch-Site and pages can't. Older browsers don't send it, but do
+  // send Origin on a cross-site POST. Scripts send neither and are allowed.
+  static #sameSiteRequest (req) {
+    const fetchSite = req.headers['sec-fetch-site'];
+    if (fetchSite !== undefined) {
+      return fetchSite === 'same-origin' || fetchSite === 'none';
+    }
+
+    if (req.headers.origin === undefined) {
+      return true;
+    }
+
+    try {
+      const host = new URL(req.headers.origin).host;
+      return host === req.headers.host || host === req.headers['x-forwarded-host'];
+    } catch (err) {
+      return false; // includes the 'null' origin a sandboxed page sends
+    }
+  }
+
+  // ----------------------------------------------------------------------------
+  static #utf8Decoder = new TextDecoder('utf-8', { fatal: true });
+
   // Re-decode header values from latin-1 (Node's default) back to UTF-8.
   // Pure-ASCII values are unchanged; UTF-8 bytes that Node mis-decoded as latin-1
   // (e.g. "AndrÃ©" -> "André") are restored to the original UTF-8 string.
+  // Bytes that aren't UTF-8 stay latin-1, replacing them with U+FFFD would
+  // give different user names the same userId.
   static #utf8Headers (headers) {
     const out = {};
     for (const [k, v] of Object.entries(headers)) {
-      out[k] = typeof v === 'string' ? Buffer.from(v, 'latin1').toString('utf8') : v;
+      if (typeof v !== 'string') {
+        out[k] = v;
+        continue;
+      }
+      try {
+        out[k] = Auth.#utf8Decoder.decode(Buffer.from(v, 'latin1'));
+      } catch (err) {
+        out[k] = v;
+      }
     }
     return out;
   }
@@ -1221,7 +1274,8 @@ class Auth {
 
     // userIds end up in the admin pages' api urls, where these could send an admin's request
     // elsewhere. The UI encodes ids, but no encoding stops . and .. from being dot segments.
-    if (/[\u0000-\u001f\u007f/?#%]/.test(userId) || userId === '.' || userId === '..') {
+    // U+FFFD means the name was mangled, so it may not be unique.
+    if (/[\u0000-\u001f\u007f/?#%\ufffd]/.test(userId) || userId === '.' || userId === '..') {
       console.log('AUTH - not auto creating user with a bad userId', ArkimeUtil.sanitizeStr(userId));
       return cb('Bad userId');
     }
@@ -1264,6 +1318,8 @@ class Auth {
       nuser.userName = nuser.userId;
     }
 
+    // Create only, if the user exists after all (another node made it) check that one instead
+    nuser._createOnly = true;
     User.setUser(userId, nuser, (err, info) => {
       if (err) {
         console.log('OpenSearch/Elasticsearch error adding user: (%s):(%s):', userId, JSON.stringify(User.forLog(nuser)), err);
@@ -1306,10 +1362,15 @@ class Auth {
     }
 
     if (req._parsedUrl.pathname === '/auth/logout/callback') {
-      if (req.session) {
+      // The IdP sends the user here after logging them out, but any site can link here too,
+      // so only end the session when the IdP returns the state from Auth.logoutUrl
+      const state = req.session?.logoutState;
+      if (state !== undefined && typeof req.query.state === 'string' &&
+          Buffer.byteLength(req.query.state) === state.length &&
+          crypto.timingSafeEqual(Buffer.from(req.query.state), Buffer.from(state))) {
         req.session.destroy((err) => {});
+        res.cookie('ARKIME-SID', '', { maxAge: 0, path: Auth.#basePath });
       }
-      res.cookie('ARKIME-SID', '', { maxAge: 0, path: Auth.#basePath });
       res.redirect(Auth.#basePath);
       return;
     }
@@ -1418,6 +1479,12 @@ class Auth {
         return next();
       }
     });
+  }
+
+  // ----------------------------------------------------------------------------
+  // A short tag of the stored password, kept in the login session so a password change ends it
+  static passwordTag (passStore) {
+    return crypto.createHash('sha256').update(passStore ?? '').digest('base64url').substring(0, 22);
   }
 
   // ----------------------------------------------------------------------------

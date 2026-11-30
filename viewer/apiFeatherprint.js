@@ -1262,7 +1262,7 @@ class FeatherprintAPIs {
   // user or no forced expression. Resolves any $shortcut references the
   // expression uses.
   static async #applyUserExpression (must, user) {
-    if (!user || typeof user.getExpression !== 'function' || !user.getExpression()) return;
+    if (!user || typeof user.getExpressions !== 'function' || user.getExpressions().length === 0) return;
     let shortcuts;
     try {
       shortcuts = await Db.getShortcutsCache(user);
@@ -1277,7 +1277,9 @@ class FeatherprintAPIs {
       shortcuts: shortcuts || {},
       shortcutTypeMap: internals.shortcutTypeMap
     };
-    must.push(arkimeparser.parse(user.getExpression()));
+    for (const expression of user.getExpressions()) {
+      must.push(arkimeparser.parse(expression));
+    }
     await BuildQuery.lookupQueryItems(must);
   }
 

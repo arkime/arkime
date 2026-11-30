@@ -74,6 +74,9 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4460 Viewer to viewer (S2S) tokens are now signed, once every node, including other clusters, runs this version set v6Compatible=false to refuse older tokens
   - #4462 Only a usersAdmin can change the roles of a role, not a role assigner
   - #4462 User time limits and banner expiration must be plain numbers
+  - #4519 Changing a password logs out the user's other sessions
+  - #4519 A usersAdmin can no longer update a user with an admin role they don't have
+  - #4519 Fix several auth and user auto-create issues found in a security review
 ## Capture
   - #4459 Add --followlinks, and --followlinks on add-file/add-dir, to follow symlinks in offline directories
   - #4459 Fix pcap-over-ip with several peers: each connection now has its own link type and bpf filter, and a bad link type closes only that connection instead of stopping capture
@@ -177,6 +180,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
 ## WISE
   - #4459 Built in source views label values by field name, OpenDNS Security Cat/Content Cat are now Security/Content and VirusTotal Links is now Link
   - #4494 New sourceip source fills sourceip.provider with the operators of public IPs from sourceip.io; it sends every public IP it is asked about to sourceip.io, so it only loads with a [sourceip] section (thanks @AlanKK)
+  - #4519 Fix a user without permission for the config page stopping WISE, and cross site requests to the config apis
 
 7.0.0-rc1 2026/11/12
 ## Breaking
