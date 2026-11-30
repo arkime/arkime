@@ -728,6 +728,8 @@
         "compareConnectionsTip": "Märgi hostid, mida ajavahemikule eelnenud tunnil, päeval, nädalal või neljal nädalal ei nähtud (uued), ja need, mida nähti ainult siis (kadunud); mitte kogu aja puhul",
         "connectionsNew": "{count} uut",
         "connectionsGone": "{count} kadunud",
+        "connectionsZoomHint": "Keri suumimiseks, lohista liigutamiseks",
+        "connectionsResetView": "Tagasi kogu graafi juurde",
         "compareNone": "Mitte midagi",
         "compare-hour": "Eelmine tund",
         "compare-day": "Eelmine päev",

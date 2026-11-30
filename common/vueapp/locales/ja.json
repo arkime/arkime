@@ -728,6 +728,8 @@
         "compareConnectionsTip": "期間の前の1時間・1日・1週間・4週間に見られなかったホスト(新規)と、その間にだけ見られたホスト(消失)を示す (全期間では不可)",
         "connectionsNew": "新規 {count}",
         "connectionsGone": "消失 {count}",
+        "connectionsZoomHint": "スクロールでズーム、ドラッグで移動",
+        "connectionsResetView": "グラフ全体に戻る",
         "compareNone": "なし",
         "compare-hour": "1時間前",
         "compare-day": "前日",

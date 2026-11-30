@@ -4,8 +4,9 @@ SPDX-License-Identifier: Apache-2.0
 
 Connections widget: a display-only force-directed graph of a src → dst field
 pair, self-fetched from /api/connections. Unlike the SPI Graph connections view
-this is just the picture + hover popover — no dragging, zooming, node locking
-or popup action menus. Compared to an earlier time (the connections baseline,
+this is just the picture + hover popover — no node dragging, locking or popup
+action menus. Full screen it zooms (wheel) and pans (drag), the nodes and
+labels keeping their size, more hosts labeled the further in. Compared to an earlier time (the connections baseline,
 the hours before the search) its new hosts get a ring and its gone ones fade,
 as SPI Graph marks them (✨ new, 🚫 gone). The layout is settled synchronously (static
 ticks) and fit to the widget box, so nothing jiggles. Node colors mirror the
@@ -37,12 +38,26 @@ SPI Graph page: src = primary, dst = quaternary, both = tertiary theme colors.
         <span class="conn-legend__new">✨ {{ $t('sessions.summary.widget.connectionsNew', { count: baselineCounts.new }) }}</span>
         <span class="conn-legend__gone">🚫 {{ $t('sessions.summary.widget.connectionsGone', { count: baselineCounts.gone }) }}</span>
       </div>
+      <!-- full screen: zoom and pan, and back to the whole graph -->
+      <div
+        v-if="maximized && hasData"
+        class="conn-zoom">
+        <span class="conn-zoom__hint">{{ $t('sessions.summary.widget.connectionsZoomHint') }}</span>
+        <v-btn
+          v-if="zoomed"
+          size="x-small"
+          variant="tonal"
+          icon="mdi-fit-to-screen-outline"
+          :title="$t('sessions.summary.widget.connectionsResetView')"
+          :aria-label="$t('sessions.summary.widget.connectionsResetView')"
+          @click="resetView" />
+      </div>
     </div>
   </WidgetCard>
 </template>
 
 <script setup>
-import { ref, computed, onBeforeUnmount, nextTick } from 'vue';
+import { ref, computed, inject, watch, onBeforeUnmount, nextTick } from 'vue';
 import { useStore } from 'vuex';
 import WidgetCard from './WidgetCard.vue';
 import FieldService from '../../search/FieldService';
@@ -67,11 +82,20 @@ let d3lib;
 let ro;
 let layout; // settled force layout, reused across resizes
 let layoutAspect; // box aspect it was settled for
+let zoomer; // d3.zoom, attached to the svg while full screen
+let transform; // the full screen zoom and pan, kept across re-renders
+const zoomed = ref(false);
+
+// full screen (the dashboard's maximize) turns on zoom and pan
+const widgetActions = inject('widgetActions', null);
+const maximized = computed(() => !!widgetActions && widgetActions.maximizedId.value === props.widget.id);
+// zoomed this far in, every host is labeled
+const LABEL_ALL_ZOOM = 2.5;
 
 const { loading, error, fetchData } = useSpigraphWidget(
   () => props.widget,
   () => props.reloadNonce,
-  (res) => { graph.value = res?.nodes ? res : null; layout = undefined; layoutAspect = undefined; setupObserver(); },
+  (res) => { graph.value = res?.nodes ? res : null; layout = undefined; layoutAspect = undefined; transform = undefined; zoomed.value = false; setupObserver(); },
   fetchConnections
 );
 
@@ -181,48 +205,83 @@ const render = async () => {
   const scale = Math.min((w - 2 * pad) / spanX, (h - 2 * pad) / spanY);
   const offsetX = (w - spanX * scale) / 2;
   const offsetY = (h - spanY * scale) / 2;
+  // sx/sy: the whole graph fit to the box; x/y: where the zoom puts them
   for (const n of nodes) {
-    n.x = offsetX + (n.bx - extent.minX) * scale;
-    n.y = offsetY + (n.by - extent.minY) * scale;
+    n.sx = offsetX + (n.bx - extent.minX) * scale;
+    n.sy = offsetY + (n.by - extent.minY) * scale;
   }
   const g = svg.append('g');
 
-  g.append('g')
+  const lines = g.append('g')
     .selectAll('line')
     .data(links)
     .join('line')
-    .attr('x1', d => d.source.x)
-    .attr('y1', d => d.source.y)
-    .attr('x2', d => d.target.x)
-    .attr('y2', d => d.target.y)
     .attr('class', 'conn-link')
     .attr('stroke-width', d => linkWidth(d))
     // an edge carries the pair's own session count, which is the only place
     // that number is exposed — show it rather than the source node's total
     .on('mouseover', (e, d) => onHover(e, d.source, d.value));
 
-  g.append('g')
+  const circles = g.append('g')
     .selectAll('circle')
     .data(nodes)
     .join('circle')
-    .attr('cx', d => d.x)
-    .attr('cy', d => d.y)
     .attr('r', d => radius(d))
     .attr('class', d => `conn-node conn-node--${d.type === 1 ? 'src' : (d.type === 2 ? 'dst' : 'both')}${baselineState(d) ? ` conn-node--${baselineState(d)}` : ''}`)
     .style('cursor', 'pointer')
     .on('mouseover', onHover);
 
-  g.append('g')
+  // full screen labels every host, the ones past the top talkers shown only
+  // once zoomed in far enough to have room
+  const labeledSet = new Set(labeled);
+  const labels = g.append('g')
     .selectAll('text')
-    .data(labeled)
+    .data(maximized.value ? nodes : labeled)
     .join('text')
-    .attr('x', d => d.x + radius(d) + 2)
-    .attr('y', d => d.y)
     .attr('dy', '0.35em')
-    .attr('class', d => `conn-label${baselineState(d) ? ` conn-label--${baselineState(d)}` : ''}`)
+    .attr('class', d => `conn-label${baselineState(d) ? ` conn-label--${baselineState(d)}` : ''}${labeledSet.has(d) ? '' : ' conn-label--zoomed'}`)
     .style('font-size', '9px')
     .text(d => d.id + (BASELINE_MARK[baselineState(d)] || ''));
+
+  // place everything for a zoom: positions move, sizes stay
+  const place = (t) => {
+    for (const n of nodes) { n.x = t.applyX(n.sx); n.y = t.applyY(n.sy); }
+    lines.attr('x1', d => d.source.x).attr('y1', d => d.source.y).attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+    circles.attr('cx', d => d.x).attr('cy', d => d.y);
+    labels.attr('x', d => d.x + radius(d) + 2).attr('y', d => d.y);
+    svg.classed('conn-zoomed-in', t.k >= LABEL_ALL_ZOOM);
+  };
+
+  if (maximized.value) {
+    zoomer = d3.zoom()
+      .scaleExtent([0.5, 20])
+      .on('zoom', (e) => {
+        transform = e.transform;
+        zoomed.value = transform.k !== 1 || transform.x !== 0 || transform.y !== 0;
+        place(transform);
+      });
+    svg.classed('conn-zoomable', true).call(zoomer);
+    // keep the zoom and pan across a re-render (a resize, say)
+    svg.call(zoomer.transform, transform || d3.zoomIdentity);
+  } else {
+    zoomer = undefined;
+    svg.on('.zoom', null).classed('conn-zoomable', false);
+    place(d3.zoomIdentity);
+  }
 };
+
+const resetView = () => {
+  if (zoomer && svgEl.value && d3lib) {
+    d3lib.select(svgEl.value).transition().duration(300).call(zoomer.transform, d3lib.zoomIdentity);
+  }
+};
+
+// in and out of full screen: start from the whole graph each time
+watch(maximized, () => {
+  transform = undefined;
+  zoomed.value = false;
+  render();
+});
 
 // (re)attach the resize observer once the container is in the DOM, then render
 const setupObserver = () => {
@@ -279,6 +338,25 @@ onBeforeUnmount(() => { if (ro) { ro.disconnect(); } });
 .connections-container :deep(.conn-label--gone) {
   font-style: italic;
   opacity: 0.6;
+}
+/* full screen: grab to pan, and the labels past the top talkers wait until
+   zoomed in far enough to have room */
+.connections-container :deep(svg.conn-zoomable) { cursor: grab; }
+.connections-container :deep(svg.conn-zoomable:active) { cursor: grabbing; }
+.connections-container :deep(.conn-label--zoomed) { display: none; }
+.connections-container :deep(svg.conn-zoomed-in .conn-label--zoomed) { display: inline; }
+.conn-zoom {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.72rem;
+}
+.conn-zoom__hint {
+  opacity: 0.7;
+  pointer-events: none;
 }
 .conn-legend {
   position: absolute;

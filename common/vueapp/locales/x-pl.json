@@ -729,6 +729,8 @@
         "compareConnectionsTip": "Arkmay ethay ostshay atthay erenway'tay eensay inway ethay ourhay, ayday, eekway orway ourfay eeksway eforebay ethay imetay angeray (ewnay) andway ethay onesway eensay onlyway enthay (onegay); otnay ithway Allway imetay",
         "connectionsNew": "{count} ewnay",
         "connectionsGone": "{count} onegay",
+        "connectionsZoomHint": "Ollscray otay oomzay, agdray otay ovemay",
+        "connectionsResetView": "Ackbay otay ethay olewhay aphgray",
         "compareNone": "Othingnay",
         "compare-hour": "Eviouspray ourhay",
         "compare-day": "Eviouspray ayday",

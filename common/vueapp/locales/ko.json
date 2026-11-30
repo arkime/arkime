@@ -728,6 +728,8 @@
         "compareConnectionsTip": "기간 이전 1시간, 하루, 일주일 또는 4주 동안 보이지 않은 호스트(신규)와 그때만 보인 호스트(사라짐)를 표시 (전체 기간에서는 불가)",
         "connectionsNew": "신규 {count}",
         "connectionsGone": "사라짐 {count}",
+        "connectionsZoomHint": "스크롤하여 확대/축소, 드래그하여 이동",
+        "connectionsResetView": "전체 그래프로 돌아가기",
         "compareNone": "없음",
         "compare-hour": "1시간 전",
         "compare-day": "전날",

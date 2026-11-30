@@ -728,6 +728,8 @@
         "compareConnectionsTip": "Marcar los hosts que no se vieron en la hora, el día, la semana o las cuatro semanas anteriores al intervalo (nuevos) y los que solo se vieron entonces (desaparecidos); no con Todo el tiempo",
         "connectionsNew": "{count} nuevos",
         "connectionsGone": "{count} desaparecidos",
+        "connectionsZoomHint": "Desplaza para ampliar, arrastra para mover",
+        "connectionsResetView": "Volver al grafo completo",
         "compareNone": "Nada",
         "compare-hour": "Hora anterior",
         "compare-day": "Día anterior",

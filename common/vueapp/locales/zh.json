@@ -728,6 +728,8 @@
         "compareConnectionsTip": "标记在时间范围之前的一小时、一天、一周或四周内未出现的主机（新）以及仅在那时出现的主机（消失）；全部时间时不可用",
         "connectionsNew": "{count} 个新",
         "connectionsGone": "{count} 个消失",
+        "connectionsZoomHint": "滚动缩放，拖动移动",
+        "connectionsResetView": "返回整个图",
         "compareNone": "无",
         "compare-hour": "前一小时",
         "compare-day": "前一天",

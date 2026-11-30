@@ -3,7 +3,6 @@
   "description": "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before",
   "data": {
     "version": 1,
-    "folder": "Analysis",
     "colorScheme": "rainbow",
     "widgets": [
       {
@@ -322,7 +321,6 @@
     "de": {
       "Top Talkers": "Top-Talker",
       "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before": "Wer hinter einer Verkehrsänderung steckt: die aktivsten Quellen, Websites, Ziele, Protokolle und TLS-Clients im Zeitverlauf, verglichen mit Vortag und Vorwoche",
-      "Analysis": "Analyse",
       "Sessions vs yesterday": "Sitzungen ggü. gestern",
       "Sessions vs last week": "Sitzungen ggü. Vorwoche",
       "Bytes vs yesterday": "Bytes ggü. gestern",
@@ -352,7 +350,6 @@
     "es": {
       "Top Talkers": "Principales interlocutores",
       "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before": "Quién está detrás de un cambio en el tráfico: los orígenes, sitios, destinos, protocolos y clientes TLS más activos en el tiempo, frente al día y la semana anteriores",
-      "Analysis": "Análisis",
       "Sessions vs yesterday": "Sesiones vs. ayer",
       "Sessions vs last week": "Sesiones vs. la semana pasada",
       "Bytes vs yesterday": "Bytes vs. ayer",
@@ -382,7 +379,6 @@
     "et": {
       "Top Talkers": "Aktiivseimad suhtlejad",
       "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before": "Kes on liikluse muutuse taga: aktiivseimad allikad, saidid, sihtkohad, protokollid ja TLS-kliendid ajas, võrrelduna eelmise päeva ja nädalaga",
-      "Analysis": "Analüüs",
       "Sessions vs yesterday": "Seansid vs eile",
       "Sessions vs last week": "Seansid vs eelmine nädal",
       "Bytes vs yesterday": "Baidid vs eile",
@@ -412,7 +408,6 @@
     "fr": {
       "Top Talkers": "Principaux interlocuteurs",
       "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before": "Qui est à l'origine d'un changement de trafic : les sources, sites, destinations, protocoles et clients TLS les plus actifs dans le temps, comparés à la veille et à la semaine précédente",
-      "Analysis": "Analyse",
       "Sessions vs yesterday": "Sessions vs hier",
       "Sessions vs last week": "Sessions vs semaine dernière",
       "Bytes vs yesterday": "Octets vs hier",
@@ -442,7 +437,6 @@
     "ja": {
       "Top Talkers": "トップトーカー",
       "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before": "トラフィック変化の要因: 最も活発な送信元、サイト、宛先、プロトコル、TLS クライアントの推移を前日・前週と比較",
-      "Analysis": "分析",
       "Sessions vs yesterday": "セッション (前日比)",
       "Sessions vs last week": "セッション (前週比)",
       "Bytes vs yesterday": "バイト (前日比)",
@@ -472,7 +466,6 @@
     "ko": {
       "Top Talkers": "주요 통신 호스트",
       "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before": "트래픽 변화의 주체: 가장 활발한 출발지, 사이트, 목적지, 프로토콜 및 TLS 클라이언트의 시간별 추이를 전날 및 지난주와 비교",
-      "Analysis": "분석",
       "Sessions vs yesterday": "세션 (어제 대비)",
       "Sessions vs last week": "세션 (지난주 대비)",
       "Bytes vs yesterday": "바이트 (어제 대비)",
@@ -502,7 +495,6 @@
     "pt-BR": {
       "Top Talkers": "Maiores geradores de tráfego",
       "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before": "Quem está por trás de uma mudança no tráfego: as origens, sites, destinos, protocolos e clientes TLS mais ativos ao longo do tempo, comparados com o dia e a semana anteriores",
-      "Analysis": "Análise",
       "Sessions vs yesterday": "Sessões vs. ontem",
       "Sessions vs last week": "Sessões vs. semana passada",
       "Bytes vs yesterday": "Bytes vs. ontem",
@@ -532,7 +524,6 @@
     "zh": {
       "Top Talkers": "流量大户",
       "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before": "流量变化的幕后来源：最繁忙的源、站点、目标、协议和 TLS 客户端随时间的变化，并与前一天和前一周对比",
-      "Analysis": "分析",
       "Sessions vs yesterday": "会话（对比昨天）",
       "Sessions vs last week": "会话（对比上周）",
       "Bytes vs yesterday": "字节（对比昨天）",
@@ -562,7 +553,6 @@
     "x-pl": {
       "Top Talkers": "Optay Alkerstay",
       "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before": "Owhay isway ehindbay away angechay inway affictray: ethay usiestbay ourcessay, itessay, estinationsday, otocolspray andway TLSay ientsclay overway imetay, againstway ethay ayday andway eekway eforebay",
-      "Analysis": "Analysisway",
       "Sessions vs yesterday": "Essionssay vsay esterdayyay",
       "Sessions vs last week": "Essionssay vsay astlay eekway",
       "Bytes vs yesterday": "Esbytay vsay esterdayyay",
