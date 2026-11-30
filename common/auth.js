@@ -1226,6 +1226,12 @@ class Auth {
       return cb('Bad userId');
     }
 
+    // The users api refuses to create or update these, so an admin couldn't disable one
+    if (User.isReservedUserId(userId)) {
+      console.log('AUTH - not auto creating user with a reserved userId', ArkimeUtil.sanitizeStr(userId));
+      return cb('Bad userId');
+    }
+
     const nuser = {};
     // No user record exists yet, so `this` is undefined in these expressions,
     // unlike [user-role-mappings] which binds the existing user

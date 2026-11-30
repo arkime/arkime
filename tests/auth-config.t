@@ -1,4 +1,4 @@
-use Test::More tests => 117;
+use Test::More tests => 119;
 use ArkimeTest;
 use JSON;
 use strict;
@@ -87,7 +87,7 @@ idpReady.then(() => ArkimeConfig.initialize({ defaultConfigFile: iniFile, defaul
     await User.setUser('alice', { userId: 'alice', userName: 'alice', enabled: true, webEnabled: true, headerAuthEnabled: true, roles: ['arkimeUser'], passStore: Auth.pass2store('alice', 'x') });
     await User.setUser('bob', { userId: 'bob', userName: 'bob', enabled: true, webEnabled: true, headerAuthEnabled: true, roles: ['arkimeUser', 'arkimeAdmin'], passStore: Auth.pass2store('bob', 'x') });
     const roles = (userId) => new Promise(resolve => User.getUser(userId, (err, user) => resolve(user ? [...user.roles].sort().join(',') : 'NONE')));
-    for (const [userId, headers] of [['alice', { groups: 'admins' }], ['bob', {}], ['carol', {}], ['..', {}], ['x/y', {}], ['dom\\user', {}]]) {
+    for (const [userId, headers] of [['alice', { groups: 'admins' }], ['bob', {}], ['carol', {}], ['..', {}], ['x/y', {}], ['dom\\user', {}], ['_moloch_shared', {}], ['arkimeAdmin', {}]]) {
       try {
         await Auth.headerAuth({ headers: { 'x-user': userId, ...headers } });
         console.log('MCP', userId, 'OK', await roles(userId));
@@ -510,6 +510,8 @@ like($out, qr/^MCP carol OK arkimeUser$/m, "header site: header auth still auto 
 like($out, qr/^MCP \.\. ERR NONE$/m, "header site: a .. userId isn't auto created");
 like($out, qr{^MCP x/y ERR NONE$}m, "header site: a userId with a / isn't auto created");
 like($out, qr/^MCP dom\\user OK arkimeUser$/m, "header site: a DOMAIN\\user userId still is");
+like($out, qr/^MCP _moloch_shared ERR NONE$/m, "header site: the shared user isn't auto created");
+like($out, qr/^MCP arkimeAdmin ERR NONE$/m, "header site: a system role userId isn't auto created");
 
 ################################################################################
 # config save can't inject ini lines, sections or keys

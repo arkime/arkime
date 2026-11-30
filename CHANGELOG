@@ -509,6 +509,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4489 Fix docker.sh --insecure after --wait-for-db not reaching its check, leaving the container waiting forever on a self-signed cert
 ## All
   - #4481 Fix oidc logout not returning to Arkime from the provider, leaving the Arkime session logged in
+  - #4517 Fix user-auto-create allowing reserved or url breaking userIds, like a system role or ..
 ## Capture
   - #4489 capture -o now accepts section.key=value and applies it like a config file entry, instead of silently ignoring it
   - #4476 Fix capture sometimes exiting before the last pcap file was finished, leaving it not truncated and without its final size and packet count in the files index

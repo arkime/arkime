@@ -971,6 +971,12 @@ class User {
     return adminRolesWithSuper.find(role => !actor.hasRole(role) && target.hasRole(role));
   }
 
+  // userIds that can't be created or updated through the users api: system roles, the
+  // shared user and roles
+  static isReservedUserId (userId) {
+    return systemRolesMapping.has(userId) || userId === '_moloch_shared' || userId.startsWith('role:');
+  }
+
   /**
    * DELETE - /api/user/:id
    *
