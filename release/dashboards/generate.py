@@ -54,8 +54,10 @@ def control(field, title=None, variable=None, length=20, w=1, h=1, applyAll=True
     if not applyAll: d['applyAll'] = False
     if title: d['title'] = title
     return d
-def timeline(split, title, length=5, w=3, h=2, expression=None, lines=False, log=False, percent=False, annotations=None):
-    d = {'viewMode': 'timeline', 'splitField': split, 'splitLength': split_length(length), 'barMode': 'stacked', 'width': w, 'height': h, 'title': title}
+# overlaid: each value its own series from zero (with lines, so one that
+# jumps stands out) rather than stacked on the ones before it
+def timeline(split, title, length=5, w=3, h=2, expression=None, lines=False, log=False, percent=False, annotations=None, overlaid=False):
+    d = {'viewMode': 'timeline', 'splitField': split, 'splitLength': split_length(length), 'barMode': 'grouped' if overlaid else 'stacked', 'width': w, 'height': h, 'title': title}
     if lines: d['seriesType'] = 'lines'
     if log: d['yScale'] = 'log'
     if percent: d['yScale'] = 'percent'  # each value's share of the plotted values in the bucket
@@ -756,6 +758,29 @@ D['databases'] = plain('Databases', 'Database sessions: MySQL, PostgreSQL, Oracl
     tree('Database tree: clients to servers (click a host to re-root)'),
     sessions(['ip.src', 'ip.dst', 'port.dst', 'protocols', 'mysql.user', 'postgresql.user', 'oracle.user']),
 ], folder=A, expression=DATABASES)
+
+# what changed: each of the busiest values drawn as its own line, so the one
+# that jumped stands out, and the totals against the day and week before
+D['talkers'] = plain('Top Talkers', 'Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before', [
+    nav(),
+    metric('Sessions vs yesterday', sparkline=True, compare='day'),
+    metric('Sessions vs last week', sparkline=True, compare='week'),
+    metric('Bytes vs yesterday', 'bytes', sparkline=True, compare='day'),
+    metric('Sources vs yesterday', 'ip.src', agg='cardinality', compare='day'),
+    timeline_plain('Sessions over time, and the day before', w=4, compare='day'),
+    timeline('ip.src', 'Top sources over time', length=10, w=4, h=3, lines=True, overlaid=True),
+    timeline('host.http', 'Top HTTP hosts and TLS server names over time', length=10, w=4, h=3, lines=True, overlaid=True),
+    timeline('ip.dst', 'Top destinations over time', length=10, w=2, h=3, lines=True, overlaid=True),
+    timeline('protocols', 'Top protocols over time', length=10, w=2, h=3, lines=True, overlaid=True),
+    timeline('asn.dst', 'Top destination networks (ASN) over time', length=5, w=2, h=3, lines=True, overlaid=True),
+    timeline('tls.ja4', 'Top TLS clients (JA4) over time', length=5, w=2, h=3, lines=True, overlaid=True),
+    table('ip.src', metrics=['sessions', 'bytes'], sortMetric='sessions', title='Sources'),
+    table('host.http', metrics=['sessions', 'bytes'], sortMetric='sessions', title='HTTP hosts and TLS server names'),
+    table('ip.dst:port', metrics=['sessions', 'bytes'], sortMetric='sessions', title='Destinations'),
+    table('ip.src', metrics=['sessions', 'host.http'], sortMetric='host.http', agg='cardinality', title='Sources by distinct sites'),
+    sankey(['ip.src', 'host.http'], title='Top sources to sites'),
+    sessions(['ip.src', 'ip.dst', 'port.dst', 'protocols', 'host.http', 'tls.ja4', 'bytes']),
+], folder=A)
 
 D['hosts'] = plain('Hosts', 'The hosts on the wire: how many there are, their MAC vendors, VLANs and networks (ASNs), and the services they reach', [
     nav(),

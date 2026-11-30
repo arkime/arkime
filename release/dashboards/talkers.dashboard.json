@@ -1,0 +1,220 @@
+{
+  "name": "Top Talkers",
+  "description": "Who is behind a change in traffic: the busiest sources, sites, destinations, protocols and TLS clients over time, against the day and week before",
+  "data": {
+    "version": 1,
+    "folder": "Analysis",
+    "colorScheme": "rainbow",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Sessions vs yesterday",
+        "sparkline": true,
+        "compare": "day"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Sessions vs last week",
+        "sparkline": true,
+        "compare": "week"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Bytes vs yesterday",
+        "metricType": "bytes",
+        "sparkline": true,
+        "compare": "day"
+      },
+      {
+        "id": "w4",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Sources vs yesterday",
+        "metricType": "ip.src",
+        "metricAgg": "cardinality",
+        "compare": "day"
+      },
+      {
+        "id": "w5",
+        "viewMode": "timeline",
+        "width": 4,
+        "height": 2,
+        "title": "Sessions over time, and the day before",
+        "compare": "day"
+      },
+      {
+        "id": "w6",
+        "viewMode": "timeline",
+        "splitField": "ip.src",
+        "splitLength": 10,
+        "barMode": "grouped",
+        "width": 4,
+        "height": 3,
+        "title": "Top sources over time",
+        "seriesType": "lines"
+      },
+      {
+        "id": "w7",
+        "viewMode": "timeline",
+        "splitField": "host.http",
+        "splitLength": 10,
+        "barMode": "grouped",
+        "width": 4,
+        "height": 3,
+        "title": "Top HTTP hosts and TLS server names over time",
+        "seriesType": "lines"
+      },
+      {
+        "id": "w8",
+        "viewMode": "timeline",
+        "splitField": "ip.dst",
+        "splitLength": 10,
+        "barMode": "grouped",
+        "width": 2,
+        "height": 3,
+        "title": "Top destinations over time",
+        "seriesType": "lines"
+      },
+      {
+        "id": "w9",
+        "viewMode": "timeline",
+        "splitField": "protocols",
+        "splitLength": 10,
+        "barMode": "grouped",
+        "width": 2,
+        "height": 3,
+        "title": "Top protocols over time",
+        "seriesType": "lines"
+      },
+      {
+        "id": "w10",
+        "viewMode": "timeline",
+        "splitField": "asn.dst",
+        "splitLength": 5,
+        "barMode": "grouped",
+        "width": 2,
+        "height": 3,
+        "title": "Top destination networks (ASN) over time",
+        "seriesType": "lines"
+      },
+      {
+        "id": "w11",
+        "viewMode": "timeline",
+        "splitField": "tls.ja4",
+        "splitLength": 5,
+        "barMode": "grouped",
+        "width": 2,
+        "height": 3,
+        "title": "Top TLS clients (JA4) over time",
+        "seriesType": "lines"
+      },
+      {
+        "id": "w12",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Sources"
+      },
+      {
+        "id": "w13",
+        "field": "host.http",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "HTTP hosts and TLS server names"
+      },
+      {
+        "id": "w14",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Destinations"
+      },
+      {
+        "id": "w15",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "host.http"
+        ],
+        "sortMetric": "host.http",
+        "metricType": "host.http",
+        "metricAgg": "cardinality",
+        "title": "Sources by distinct sites"
+      },
+      {
+        "id": "w16",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "host.http"
+        ],
+        "viewMode": "sankey",
+        "width": 4,
+        "height": 3,
+        "length": 10,
+        "title": "Top sources to sites"
+      },
+      {
+        "id": "w17",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "ip.dst",
+          "port.dst",
+          "protocols",
+          "host.http",
+          "tls.ja4",
+          "bytes"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  }
+}
