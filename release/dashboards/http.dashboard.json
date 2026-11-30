@@ -141,6 +141,48 @@
       },
       {
         "id": "w14",
+        "field": "http.request.referer",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Referrers"
+      },
+      {
+        "id": "w15",
+        "field": "http.response.location",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Redirect targets"
+      },
+      {
+        "id": "w16",
+        "field": "http.uri.path",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "URI paths"
+      },
+      {
+        "id": "w17",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "http.bodylen.src"
+        ],
+        "sortMetric": "http.bodylen.src",
+        "metricType": "http.bodylen.src",
+        "title": "Top uploaders: request body bytes"
+      },
+      {
+        "id": "w18",
         "field": "ip.src",
         "viewMode": "bar",
         "width": 2,
@@ -149,7 +191,7 @@
         "title": "Clients"
       },
       {
-        "id": "w15",
+        "id": "w19",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -164,7 +206,7 @@
         "title": "Servers"
       },
       {
-        "id": "w16",
+        "id": "w20",
         "field": "ip.src",
         "fields": [
           "ip.src",

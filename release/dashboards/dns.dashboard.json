@@ -21,7 +21,21 @@
         "barMode": "stacked",
         "width": 3,
         "height": 2,
-        "title": "DNS sessions by dns.query.type"
+        "title": "DNS sessions by dns.query.type",
+        "annotations": [
+          {
+            "kind": "search",
+            "expression": "dns.status == NXDOMAIN",
+            "label": "NXDOMAIN",
+            "color": "#e53935"
+          },
+          {
+            "kind": "search",
+            "expression": "dns.query.type == [TXT, NULL]",
+            "label": "TXT and NULL queries",
+            "color": "#8e24aa"
+          }
+        ]
       },
       {
         "id": "w2",
@@ -172,6 +186,44 @@
       },
       {
         "id": "w17",
+        "field": "dns.query.host",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "TXT and NULL queries",
+        "expression": "dns.query.type == [TXT, NULL]"
+      },
+      {
+        "id": "w18",
+        "field": "dns.query.host",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Short lived answers (TTL under a minute, not mDNS)",
+        "expression": "dns.answer.ttl < 60 && port.dst != 5353"
+      },
+      {
+        "id": "w19",
+        "field": "dns.answer.cname",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "CNAME answers"
+      },
+      {
+        "id": "w20",
+        "field": "dns.answer.txt",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "TXT answers"
+      },
+      {
+        "id": "w21",
         "field": "ip.src",
         "viewMode": "bar",
         "width": 2,
@@ -180,7 +232,7 @@
         "title": "Clients"
       },
       {
-        "id": "w18",
+        "id": "w22",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -195,7 +247,7 @@
         "title": "Servers"
       },
       {
-        "id": "w19",
+        "id": "w23",
         "field": "ip.src",
         "fields": [
           "ip.src",

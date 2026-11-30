@@ -251,6 +251,90 @@
       },
       {
         "id": "w23",
+        "viewMode": "metric",
+        "width": 2,
+        "height": 1,
+        "title": "Long connections (over an hour)",
+        "sparkline": true,
+        "expression": "session.length > 3600000"
+      },
+      {
+        "id": "w24",
+        "viewMode": "metric",
+        "width": 2,
+        "height": 1,
+        "title": "Sessions with a TCP reset",
+        "sparkline": true,
+        "expression": "tcpflags.rst > 0"
+      },
+      {
+        "id": "w25",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "session.length"
+        ],
+        "sortMetric": "session.length",
+        "metricType": "session.length",
+        "metricAgg": "max",
+        "title": "Long connections: destinations by longest session (ms)",
+        "expression": "session.length > 3600000"
+      },
+      {
+        "id": "w26",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "bytes.src",
+          "bytes.dst"
+        ],
+        "sortMetric": "bytes.src",
+        "metricType": "bytes.src",
+        "title": "Top uploaders: sources by bytes sent"
+      },
+      {
+        "id": "w27",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "session.length"
+        ],
+        "sortMetric": "session.length",
+        "metricType": "session.length",
+        "metricAgg": "max",
+        "title": "Long connections: sources by longest session (ms)",
+        "expression": "session.length > 3600000"
+      },
+      {
+        "id": "w28",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "ip.dst",
+          "port.dst"
+        ],
+        "sortMetric": "ip.dst",
+        "metricType": "ip.dst",
+        "metricAgg": "cardinality",
+        "title": "Fan-out: sources by distinct destinations and ports"
+      },
+      {
+        "id": "w29",
         "field": "oui.src",
         "viewMode": "table",
         "width": 2,
@@ -259,7 +343,7 @@
         "title": "Source MAC vendors"
       },
       {
-        "id": "w24",
+        "id": "w30",
         "field": "oui.dst",
         "viewMode": "table",
         "width": 2,
@@ -268,7 +352,7 @@
         "title": "Destination MAC vendors"
       },
       {
-        "id": "w25",
+        "id": "w31",
         "field": "country.src",
         "viewMode": "map",
         "width": 2,
@@ -277,7 +361,7 @@
         "title": "Source countries by bytes"
       },
       {
-        "id": "w26",
+        "id": "w32",
         "field": "country.dst",
         "viewMode": "map",
         "width": 2,
@@ -286,7 +370,7 @@
         "title": "Destination countries by bytes"
       },
       {
-        "id": "w27",
+        "id": "w33",
         "field": "ip.src",
         "viewMode": "scatter",
         "width": 4,
@@ -303,7 +387,7 @@
         "title": "Sources by sessions and bytes (point size: packets)"
       },
       {
-        "id": "w28",
+        "id": "w34",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -317,7 +401,7 @@
         "title": "Top paths: source, destination port, destination"
       },
       {
-        "id": "w29",
+        "id": "w35",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -330,7 +414,7 @@
         "title": "Connection graph"
       },
       {
-        "id": "w30",
+        "id": "w36",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -344,7 +428,7 @@
         "title": "Busiest hosts: who talks to whom, by protocol"
       },
       {
-        "id": "w31",
+        "id": "w37",
         "field": "ip.src",
         "fields": [
           "ip.src",

@@ -1,11 +1,11 @@
 {
   "name": "Routing",
-  "description": "Routing protocol sessions: OSPF, BGP and IS-IS routers, areas and message types",
+  "description": "Routing protocol sessions: OSPF, BGP, IS-IS and RIP routers, areas and message types",
   "data": {
     "version": 1,
     "folder": "Analysis",
     "colorScheme": "rainbow",
-    "expression": "protocols == [ospf, bgp, isis]",
+    "expression": "protocols == [ospf, bgp, isis, rip]",
     "widgets": [
       {
         "id": "w0",

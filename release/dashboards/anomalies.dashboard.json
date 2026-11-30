@@ -1,0 +1,211 @@
+{
+  "name": "Anomalies",
+  "description": "Traffic that is off: corrupt and unknown packets, protocols on unexpected ports, bare IP hosts, TLS handshake alerts and known malware protocols",
+  "data": {
+    "version": 1,
+    "folder": "Analysis",
+    "colorScheme": "rainbow",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "protocols",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 4,
+        "height": 2,
+        "title": "Corrupt and unknown packets by type",
+        "expression": "protocols == [corrupt-ip, corrupt-ether, unknown-ip, unknown-ether]",
+        "annotations": [
+          {
+            "kind": "search",
+            "expression": "(protocols == http && port.dst != [80, 8000, 8008, 8080, 8888, 3128, 9200]) || (protocols == tls && port.dst != [443, 8443, 465, 563, 636, 853, 989, 990, 992, 993, 994, 995, 3269, 5061]) || (protocols == ssh && port.dst != [22, 2222]) || (protocols == dns && port.dst != [53, 5353, 5355])",
+            "label": "Protocol off its port",
+            "color": "#fb8c00"
+          },
+          {
+            "kind": "search",
+            "expression": "tls.alert == EXISTS!",
+            "label": "TLS alerts",
+            "color": "#8e24aa"
+          }
+        ]
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Corrupt and unknown",
+        "sparkline": true,
+        "compare": "week",
+        "expression": "protocols == [corrupt-ip, corrupt-ether, unknown-ip, unknown-ether]"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Protocols off their port",
+        "sparkline": true,
+        "compare": "week",
+        "expression": "(protocols == http && port.dst != [80, 8000, 8008, 8080, 8888, 3128, 9200]) || (protocols == tls && port.dst != [443, 8443, 465, 563, 636, 853, 989, 990, 992, 993, 994, 995, 3269, 5061]) || (protocols == ssh && port.dst != [22, 2222]) || (protocols == dns && port.dst != [53, 5353, 5355])"
+      },
+      {
+        "id": "w4",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "TLS handshake alerts",
+        "sparkline": true,
+        "compare": "week",
+        "expression": "tls.alert == EXISTS!"
+      },
+      {
+        "id": "w5",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "gh0st RAT",
+        "expression": "protocols == gh0st",
+        "gaugeCrit": 1
+      },
+      {
+        "id": "w6",
+        "field": "port.dst",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "ip.dst"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "metricAgg": "cardinality",
+        "title": "Unexpected ports",
+        "expression": "(protocols == http && port.dst != [80, 8000, 8008, 8080, 8888, 3128, 9200]) || (protocols == tls && port.dst != [443, 8443, 465, 563, 636, 853, 989, 990, 992, 993, 994, 995, 3269, 5061]) || (protocols == ssh && port.dst != [22, 2222]) || (protocols == dns && port.dst != [53, 5353, 5355])"
+      },
+      {
+        "id": "w7",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers speaking a protocol off its port",
+        "expression": "(protocols == http && port.dst != [80, 8000, 8008, 8080, 8888, 3128, 9200]) || (protocols == tls && port.dst != [443, 8443, 465, 563, 636, 853, 989, 990, 992, 993, 994, 995, 3269, 5061]) || (protocols == ssh && port.dst != [22, 2222]) || (protocols == dns && port.dst != [53, 5353, 5355])"
+      },
+      {
+        "id": "w8",
+        "field": "host.http",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Internet hosts by bare IP (HTTP and TLS)",
+        "expression": "host.http == /[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+(:[0-9]+)?/ && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]"
+      },
+      {
+        "id": "w9",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Clients of internet hosts by bare IP",
+        "expression": "host.http == /[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+(:[0-9]+)?/ && ip.dst != [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, fc00::/7, fe80::/10]"
+      },
+      {
+        "id": "w10",
+        "field": "tls.alert",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "TLS handshake alerts"
+      },
+      {
+        "id": "w11",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Servers sending TLS alerts",
+        "expression": "tls.alert == EXISTS!"
+      },
+      {
+        "id": "w12",
+        "field": "ip.protocol",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Unknown IP protocols",
+        "expression": "protocols == unknown-ip"
+      },
+      {
+        "id": "w13",
+        "field": "ethertype",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Unknown ethertypes",
+        "expression": "protocols == unknown-ether"
+      },
+      {
+        "id": "w14",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Sources of corrupt packets",
+        "expression": "protocols == [corrupt-ip, corrupt-ether]"
+      },
+      {
+        "id": "w15",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "gh0st RAT servers",
+        "expression": "protocols == gh0st"
+      },
+      {
+        "id": "w16",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "ip.dst",
+          "port.dst",
+          "protocols",
+          "host.http",
+          "tls.alert"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20,
+        "expression": "protocols == [corrupt-ip, corrupt-ether, unknown-ip, unknown-ether] || (protocols == http && port.dst != [80, 8000, 8008, 8080, 8888, 3128, 9200]) || (protocols == tls && port.dst != [443, 8443, 465, 563, 636, 853, 989, 990, 992, 993, 994, 995, 3269, 5061]) || (protocols == ssh && port.dst != [22, 2222]) || (protocols == dns && port.dst != [53, 5353, 5355])"
+      }
+    ]
+  }
+}
