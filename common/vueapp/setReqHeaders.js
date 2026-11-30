@@ -11,7 +11,7 @@ function getCookie (cookieName) {
 }
 
 /**
- * Sets the xsrf headers for cont3xt and arkime fetch requests
+ * Sets the xsrf headers for arkime, cont3xt, parliament and wise fetch requests
  * If supplied existing headers, combines those with the new cookie headers
  * as well as an 'X-Requested-With': 'XMLHttpRequest' header
  * @param {Object} headers - The existing headers to combine with the new xsrf headers
@@ -27,6 +27,7 @@ export default function setReqHeaders (headers) {
   const arkimeCookie = getCookie('ARKIME-COOKIE');
   const cont3xtCookie = getCookie('CONT3XT-COOKIE');
   const parliamentCookie = getCookie('PARLIAMENT-COOKIE');
+  const wiseCookie = getCookie('WISE-COOKIE');
 
   if (cont3xtCookie) {
     combinedHeaders['x-cont3xt-cookie'] = decodeURIComponent(cont3xtCookie);
@@ -38,6 +39,10 @@ export default function setReqHeaders (headers) {
 
   if (parliamentCookie) {
     combinedHeaders['x-parliament-cookie'] = decodeURIComponent(parliamentCookie);
+  }
+
+  if (wiseCookie) {
+    combinedHeaders['x-wise-cookie'] = decodeURIComponent(wiseCookie);
   }
 
   return combinedHeaders;

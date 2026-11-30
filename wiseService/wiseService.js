@@ -707,6 +707,9 @@ app.use(timeout(5 * 1000));
 
 // ----------------------------------------------------------------------------
 app.use((req, res, next) => {
+  // The common/ apis refuse requests with it, without it they throw and stop wise
+  res.serverError = ArkimeUtil.serverError;
+
   if (internals.webBasePath !== '/' && req.url.startsWith(internals.webBasePath)) {
     req.url = req.url.substring(internals.webBasePath.length - 1);
   }
@@ -1518,6 +1521,48 @@ function isWiseUser (req, res, next) {
   }
 }
 // ----------------------------------------------------------------------------
+// The UI sends this cookie back as the x-wise-cookie header. Another site can't read
+// it, so it can't make a logged in browser POST to the apis that check it.
+function setCookie (req, res, next) {
+  if (req.user) {
+    const cookieOptions = {
+      path: internals.webBasePath,
+      sameSite: 'Strict',
+      overwrite: true
+    };
+
+    if (ArkimeConfig.get('keyFile') && ArkimeConfig.get('certFile')) {
+      cookieOptions.secure = true;
+    }
+
+    res.cookie('WISE-COOKIE', Auth.obj2auth({ date: Date.now(), pid: process.pid, userId: req.user.userId }), cookieOptions);
+  }
+
+  return next();
+}
+
+// ----------------------------------------------------------------------------
+function checkCookieToken (req, res, next) {
+  if (!req.headers['x-wise-cookie']) {
+    return res.status(500).send({ success: false, text: 'Missing token' });
+  }
+
+  let token;
+  try {
+    token = Auth.auth2obj(req.headers['x-wise-cookie']);
+  } catch (err) {
+    token = {};
+  }
+  const diff = Math.abs(Date.now() - token.date);
+  if (!(diff <= 2400000) || token.userId !== req.user.userId) {
+    console.log('ERROR - bad wise token', ArkimeUtil.sanitizeStr(req.user.userId), diff);
+    return res.status(500).send({ success: false, text: 'Timeout - Please try reloading page and repeating the action' });
+  }
+
+  return next();
+}
+
+// ----------------------------------------------------------------------------
 if (internals.webconfig) {
   // Set up auth, all APIs registered below will use passport
   Auth.app(app);
@@ -1542,7 +1587,7 @@ if (internals.webconfig) {
    * @name "/api/user"
    * @returns {ArkimeUser} The currently logged in user.
    */
-  app.get('/api/user', [ArkimeUtil.noCacheJson, isWiseUser], User.apiGetUser);
+  app.get('/api/user', [ArkimeUtil.noCacheJson, isWiseUser, setCookie], User.apiGetUser);
 
   // ----------------------------------------------------------------------------
   /**
@@ -1574,16 +1619,16 @@ if (internals.webconfig) {
    * @returns {string} text
    */
   app.post('/api/settings/update',
-    [ArkimeUtil.noCacheJson, jsonParser, isWiseUser, Auth.getSettingUserDb],
+    [ArkimeUtil.noCacheJson, jsonParser, isWiseUser, checkCookieToken, Auth.getSettingUserDb],
     User.apiUpdateSettings
   );
 
-  app.post('/api/viewconfig/totp', [ArkimeUtil.noCacheJson, jsonParser, ViewConfig.checkAccess], ViewConfig.apiVerifyTotp);
+  app.post('/api/viewconfig/totp', [ArkimeUtil.noCacheJson, jsonParser, ViewConfig.checkAccess, checkCookieToken], ViewConfig.apiVerifyTotp);
   app.get('/api/viewconfig', [ArkimeUtil.noCacheJson, ViewConfig.checkAccess, ViewConfig.checkTotp], ViewConfig.apiGetConfig);
 
   app.get('/api/banner', [ArkimeUtil.noCacheJson, isWiseUser], Banner.apiGetBanner);
   app.put('/api/banner', [ArkimeUtil.noCacheJson, jsonParser, isWiseAdmin], Banner.apiUpdateBanner);
-  app.post('/api/banner/sync', [ArkimeUtil.noCacheJson, jsonParser, isWiseAdmin], Banner.apiSyncBanner);
+  app.post('/api/banner/sync', [ArkimeUtil.noCacheJson, jsonParser, isWiseAdmin, checkCookieToken], Banner.apiSyncBanner);
 
   // ----------------------------------------------------------------------------
   /**
@@ -1790,7 +1835,7 @@ const parseManifest = () => {
 const manifest = parseManifest();
 
 // Send back vue for every other request
-app.use(cspHeader, (req, res, next) => {
+app.use(cspHeader, setCookie, (req, res, next) => {
   const footerConfig = ArkimeConfig.get('footerTemplate', '_version_ | <a href="https://arkime.com/wise">arkime.com/wise</a>')
     .replace(/_version_/g, `WISE v${version.version}`);
 

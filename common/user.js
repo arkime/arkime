@@ -354,14 +354,18 @@ class User {
         user = Object.assign(new User(), data);
       }
 
-      cleanUser(user);
-      user.settings = user.settings ?? {};
-      await user.expandFromRoles();
-      if (readOnly) {
-        user.roles = user.roles.filter(role => role === 'usersAdmin');
-      }
-      return cb(null, user);
+      return cb(null, await User.#finishUser(user));
     });
+  }
+
+  static async #finishUser (user) {
+    cleanUser(user);
+    user.settings = user.settings ?? {};
+    await user.expandFromRoles();
+    if (readOnly) {
+      user.roles = user.roles.filter(role => role === 'usersAdmin');
+    }
+    return user;
   }
 
   /**
@@ -965,6 +969,12 @@ class User {
     });
   }
 
+  // userIds that can't be created or updated through the users api: system roles, the
+  // shared user and roles
+  static isReservedUserId (userId) {
+    return systemRolesMapping.has(userId) || userId === '_moloch_shared' || userId.startsWith('role:');
+  }
+
   // The first admin role target has that actor doesn't, a superAdmin has them all
   static #missingAdminRole (actor, target) {
     if (actor.hasRole('superAdmin')) { return undefined; }
@@ -1079,15 +1089,6 @@ class User {
         return res.serverError(403, 'User not found');
       }
 
-      if (user.hasRole('superAdmin') && !req.body.roles.includes('superAdmin') && !iamSuperAdmin) {
-        return res.serverError(403, 'Can not disable superAdmin unless you are superAdmin');
-      }
-
-      // usersAdmin can disable Admin roles but cannot enable new ones
-      if (!iamSuperAdmin && adminRoles.some(v => rolesSet.has(v) && !user.hasRole(v))) {
-        return res.serverError(403, 'Only superAdmin user can enable Admin roles on a user');
-      }
-
       const fields = {
         enabled: req.body.enabled === true,
         webEnabled: req.body.webEnabled === true,
@@ -1127,13 +1128,49 @@ class User {
         fields.timeLimit = tl;
       }
 
-      try {
-        if (!await User.saveFields(user, fields)) {
-          return res.serverError(403, 'User not found');
+      // Checked against the stored user and written only if it is unchanged, so a role
+      // change made in between, like a superAdmin removing an Admin role, isn't undone
+      for (let tries = 0; ; tries++) {
+        let hit;
+        try {
+          hit = await User.#implementation.getVersioned(userId);
+        } catch (e) {
+          return res.serverError(500, 'Error updating user');
         }
-      } catch (err) {
-        console.log(`ERROR - ${req.method} /api/user/%s`, userId, util.inspect(err, false, 50), User.forLog(user));
-        return res.serverError(500, 'Error updating user');
+        const target = hit ? await User.#finishUser(Object.assign(new User(), hit.doc, { userId })) : user;
+
+        if (target.hasRole('superAdmin') && !req.body.roles.includes('superAdmin') && !iamSuperAdmin) {
+          return res.serverError(403, 'Can not disable superAdmin unless you are superAdmin');
+        }
+
+        // Same rule as delete, password and role changes
+        const missingRole = User.#missingAdminRole(req.user, target);
+        if (missingRole) {
+          return res.serverError(403, `Not allowed to change ${missingRole}`);
+        }
+
+        // usersAdmin can disable Admin roles but cannot enable new ones
+        if (!iamSuperAdmin && adminRoles.some(v => rolesSet.has(v) && !target.hasRole(v))) {
+          return res.serverError(403, 'Only superAdmin user can enable Admin roles on a user');
+        }
+
+        try {
+          if (!hit) { // an anonymous user that isn't stored yet
+            if (!await User.saveFields(user, fields)) {
+              return res.serverError(403, 'User not found');
+            }
+          } else {
+            const { set, unset } = ArkimeDb.updateParts(fields);
+            const doc = { ...hit.doc, ...set, createEnabled: fields.roles.includes('usersAdmin') };
+            for (const k of unset) { delete doc[k]; }
+            await User.#implementation.putIfVersion(userId, doc, hit.version);
+          }
+          break;
+        } catch (err) {
+          if (err instanceof ArkimeDb.ConflictError && tries < 5) { continue; }
+          console.log(`ERROR - ${req.method} /api/user/%s`, userId, util.inspect(err, false, 50), User.forLog(user));
+          return res.serverError(500, 'Error updating user');
+        }
       }
 
       return res.json({
@@ -1292,6 +1329,11 @@ class User {
       return res.serverError(500, 'Password update failed');
     }
 
+    // The change ends every login session made with the old password, but not this one
+    if (isSelf && req.session?.passTag !== undefined) {
+      req.session.passTag = Auth.passwordTag(user.passStore);
+    }
+
     return res.json({
       success: true,
       text: 'Changed password successfully'
@@ -1420,6 +1462,10 @@ class User {
   // Verify a TOTP code for this user (with rate limiting)
   verifyTotp (code) {
     if (!this.totpSecret) {
+      return false;
+    }
+    // A missing or malformed code isn't a guess, so don't let it use up the user's attempts
+    if (typeof code !== 'string' || !/^\d{6}$/.test(code)) {
       return false;
     }
     if (!this.#checkTotpRateLimit()) {
@@ -1651,7 +1697,8 @@ class User {
   static async #expandFields (user, withSettings = true, includeDisabled = false) {
     const allRoles = new Set();
     const allSettings = {};
-    let allExpression;
+    // Kept apart, each is parsed on its own so one can't change how another combines
+    const allExpressions = [];
     let allTimeLimit = user.timeLimit;
 
     // The roles we need to process to see if any subroles
@@ -1706,7 +1753,7 @@ class User {
 
     // Now do expression and timeLimit
     if (user.expression && user.expression.trim().length > 0) {
-      allExpression = '(' + user.expression.trim() + ')';
+      allExpressions.push(user.expression.trim());
     }
 
     while (rolesQ.length) {
@@ -1730,11 +1777,7 @@ class User {
 
       // A superAdmin is still a member, for sharing, just not restricted by it
       if (!isSuperAdmin && role.expression && role.expression.trim().length > 0) {
-        if (!allExpression) {
-          allExpression = '(' + role.expression.trim() + ')';
-        } else {
-          allExpression += ' && (' + role.expression.trim() + ')';
-        }
+        allExpressions.push(role.expression.trim());
       }
 
       if (role.timeLimit !== undefined && !isSuperAdmin) {
@@ -1753,7 +1796,7 @@ class User {
       });
     }
 
-    return { allRoles, allSettings, allExpression, allTimeLimit };
+    return { allRoles, allSettings, allExpressions, allTimeLimit };
   }
 
   /**
@@ -1775,7 +1818,7 @@ class User {
   // Per User Methods
   /******************************************************************************/
   #allRoles;
-  #allExpression;
+  #allExpressions;
   #allTimeLimit;
   #allSettings = {};
   /**
@@ -1784,11 +1827,11 @@ class User {
    */
   async expandFromRoles (force = false) {
     if (this.#allRoles !== undefined && !force) { return; }
-    const { allRoles, allSettings, allExpression, allTimeLimit } = await User.#expandFields(this);
+    const { allRoles, allSettings, allExpressions, allTimeLimit } = await User.#expandFields(this);
     // No await between these, concurrent requests share this cached user
     this.#allRoles = allRoles;
     this.#allSettings = allSettings;
-    this.#allExpression = allExpression;
+    this.#allExpressions = allExpressions;
     this.#allTimeLimit = allTimeLimit;
   }
 
@@ -1987,8 +2030,16 @@ class User {
     return this.#allSettings[permission];
   }
 
+  // The forced expressions as one string, for display and logs only. Searches must
+  // parse getExpressions() one at a time, user text can unbalance this string.
   getExpression () {
-    return this.#allExpression;
+    if (!this.#allExpressions?.length) { return undefined; }
+    return this.#allExpressions.map(e => `(${e})`).join(' && ');
+  }
+
+  // The user's and each role's forced expression, every one must match
+  getExpressions () {
+    return this.#allExpressions ?? [];
   }
 
   getTimeLimit () {

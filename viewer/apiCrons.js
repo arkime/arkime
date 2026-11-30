@@ -740,12 +740,13 @@ class CronAPIs {
             continue;
           }
 
-          if (user.getExpression()) {
+          if (user.getExpressions().length > 0) {
             try {
               // Expression was set by admin, so assume email search ok
               arkimeparser.parser.yy.emailSearch = true;
-              const userExpression = arkimeparser.parse(user.getExpression());
-              query.query.bool.filter.push(userExpression);
+              for (const expression of user.getExpressions()) {
+                query.query.bool.filter.push(arkimeparser.parse(expression));
+              }
             } catch (e) {
               console.log("CRON - Couldn't compile user forced expression", user.getExpression(), e);
               continue;

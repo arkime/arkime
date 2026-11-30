@@ -286,8 +286,8 @@ class BuildQuery {
    * @returns {Promise} - resolves with the ES query or undefined
    */
   static async userExpressionQuery (req) {
-    const expression = req.user.getExpression();
-    if (!expression) { return undefined; }
+    const expressions = req.user.getExpressions();
+    if (expressions.length === 0) { return undefined; }
 
     let shortcuts;
     try {
@@ -306,10 +306,10 @@ class BuildQuery {
       shortcutTypeMap: internals.shortcutTypeMap
     };
 
-    const query = arkimeparser.parse(expression);
-    const err = await BuildQuery.lookupQueryItems([query]);
+    const queries = expressions.map(e => arkimeparser.parse(e));
+    const err = await BuildQuery.lookupQueryItems(queries);
     if (err) { throw err; }
-    return query;
+    return queries.length === 1 ? queries[0] : { bool: { filter: queries } };
   }
 
   // --------------------------------------------------------------------------
@@ -577,12 +577,13 @@ class BuildQuery {
       }
     }
 
-    if (!err && req.user.getExpression()) {
+    if (!err && req.user.getExpressions().length > 0) {
       try {
         // Expression was set by admin, so assume email search ok
         arkimeparser.parser.yy.emailSearch = true;
-        const userExpression = arkimeparser.parse(req.user.getExpression());
-        query.query.bool.filter.push(userExpression);
+        for (const expression of req.user.getExpressions()) {
+          query.query.bool.filter.push(arkimeparser.parse(expression));
+        }
       } catch (e) {
         console.log('ERROR - Forced expression (%s) doesn\'t compile -', req.user.getExpression(), e);
         err = e;
