@@ -908,7 +908,9 @@ class ArkimeUtil {
     console.log('Common issues:');
     console.log('  * Is OpenSearch/Elasticsearch running and NOT RED?');
     console.log(`  * Have you run 'db/db.pl <host:port> init'?`);
-    console.log(`  * Is the 'elasticsearch' setting (${host}) correct in config file (${ArkimeConfig.configFile}) with a username and password if needed? (https://arkime.com/settings#elasticsearch)? These should be the same as used with db.pl init.`);
+    // The setting can hold a username and password, which don't belong in the log
+    const safeHost = String(host).replace(/([a-z][a-z0-9+.-]*:\/\/)[^/@\s?#]+@/gi, '$1***@');
+    console.log(`  * Is the 'elasticsearch' setting (${safeHost}) correct in config file (${ArkimeConfig.configFile}) with a username and password if needed? (https://arkime.com/settings#elasticsearch)? These should be the same as used with db.pl init.`);
     if (!ArkimeConfig.insecure) {
       console.log('  * Do you need the --insecure option? (See https://arkime.com/faq#insecure)');
     }

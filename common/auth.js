@@ -980,13 +980,13 @@ class Auth {
       if (!userId || !password) { return done(null, false, Auth.#basicChallenge()); }
 
       if (userId.startsWith('role:')) {
-        console.log(`AUTH: User ${userId} Cannot authenticate with role`);
+        console.log(`AUTH: User ${ArkimeUtil.sanitizeLine(userId)} Cannot authenticate with role`);
         return done('Cannot authenticate with role');
       }
       User.getUserCache(userId, async (err, user) => {
         if (err) { return done(err); }
-        if (!user) { console.log('AUTH: User', userId, "doesn't exist"); return done(null, false, Auth.#basicChallenge()); }
-        if (!user.enabled) { console.log('AUTH: User', userId, 'not enabled'); return done('Not enabled'); }
+        if (!user) { console.log('AUTH: User', ArkimeUtil.sanitizeLine(userId), "doesn't exist"); return done(null, false, Auth.#basicChallenge()); }
+        if (!user.enabled) { console.log('AUTH: User', ArkimeUtil.sanitizeLine(userId), 'not enabled'); return done('Not enabled'); }
 
         const storeHa1 = Auth.store2ha1(user.passStore, user.userId);
         const ha1 = Auth.pass2ha1(userId, password);
@@ -1022,13 +1022,13 @@ class Auth {
 
       const userId = creds.username;
       if (userId.startsWith('role:')) {
-        console.log(`AUTH: User ${userId} Cannot authenticate with role`);
+        console.log(`AUTH: User ${ArkimeUtil.sanitizeLine(userId)} Cannot authenticate with role`);
         return done('Cannot authenticate with role');
       }
       User.getUserCache(userId, async (err, user) => {
         if (err) { return done(err); }
-        if (!user) { console.log('AUTH: User', userId, "doesn't exist"); return done(null, false, Auth.#digestChallenge()); }
-        if (!user.enabled) { console.log('AUTH: User', userId, 'not enabled'); return done('Not enabled'); }
+        if (!user) { console.log('AUTH: User', ArkimeUtil.sanitizeLine(userId), "doesn't exist"); return done(null, false, Auth.#digestChallenge()); }
+        if (!user.enabled) { console.log('AUTH: User', ArkimeUtil.sanitizeLine(userId), 'not enabled'); return done('Not enabled'); }
 
         const ha1 = Auth.store2ha1(user.passStore, user.userId);
         if (!ha1) {
@@ -1097,7 +1097,7 @@ class Auth {
         }
 
         if (userId.startsWith('role:')) {
-          console.log(`AUTH: User ${userId} Cannot authenticate with role`);
+          console.log(`AUTH: User ${ArkimeUtil.sanitizeLine(userId)} Cannot authenticate with role`);
           return done('Cannot authenticate with role');
         }
 
@@ -1117,13 +1117,13 @@ class Auth {
         return done('Login must come from this site');
       }
       if (userId.startsWith('role:')) {
-        console.log(`AUTH: User ${userId} Cannot authenticate with role`);
+        console.log(`AUTH: User ${ArkimeUtil.sanitizeLine(userId)} Cannot authenticate with role`);
         return done('Cannot authenticate with role');
       }
       User.getUserCache(userId, async (err, user) => {
         if (err) { return done(err); }
-        if (!user) { console.log('AUTH: User', userId, "doesn't exist"); return done(null, false); }
-        if (!user.enabled) { console.log('AUTH: User', userId, 'not enabled'); return done('Not enabled'); }
+        if (!user) { console.log('AUTH: User', ArkimeUtil.sanitizeLine(userId), "doesn't exist"); return done(null, false); }
+        if (!user.enabled) { console.log('AUTH: User', ArkimeUtil.sanitizeLine(userId), 'not enabled'); return done('Not enabled'); }
 
         const storeHa1 = Auth.store2ha1(user.passStore, user.userId);
         const ha1 = Auth.pass2ha1(userId, password);
