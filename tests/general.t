@@ -1,4 +1,4 @@
-use Test::More tests => 763;
+use Test::More tests => 767;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -473,6 +473,9 @@ if (0) {
     countTest(3, "date=-1&expression=" . uri_escape("(file=$pwd/socks-http-pass.pcap||file=$pwd/gre-sample.pcap)&&tcpflags.cwr==0"));
     countTest(1, "date=-1&expression=" . uri_escape("(file=$pwd/socks-http-pass.pcap||file=$pwd/gre-sample.pcap)&&tcpflags.cwr==1"));
     countTest(4, "date=-1&expression=" . uri_escape("(file=$pwd/socks-http-pass.pcap||file=$pwd/gre-sample.pcap)&&tcpflags.ae==0"));
+    # zero receive windows each way, not counting RSTs
+    countTest(1, "date=-1&expression=" . uri_escape("file=$pwd/wireshark-retrans.pcap&&tcpflags.dstZero==4"));
+    countTest(1, "date=-1&expression=" . uri_escape("file=$pwd/tcpseq_synthetic.pcap&&tcpflags.srcZero>0"));
 
 # Check startTime parsing
     countTest(3, "startTime=0&stopTime=1387258118&expression=" . uri_escape("file=$pwd/bt-udp.pcap"));

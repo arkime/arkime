@@ -2206,6 +2206,16 @@ LOCAL void *arkime_field_getcb_tcpflags_ae(const ArkimeSession_t *session, int U
     return (void *)(long)session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_AE];
 }
 /******************************************************************************/
+LOCAL void *arkime_field_getcb_tcpflags_srcZero(const ArkimeSession_t *session, int UNUSED(pos))
+{
+    return (void *)(long)session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_SRC_ZERO];
+}
+/******************************************************************************/
+LOCAL void *arkime_field_getcb_tcpflags_dstZero(const ArkimeSession_t *session, int UNUSED(pos))
+{
+    return (void *)(long)session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_DST_ZERO];
+}
+/******************************************************************************/
 LOCAL void *arkime_field_getcb_tcp_synSet(const ArkimeSession_t *session, int UNUSED(pos))
 {
     return (void *)(long)session->synSet;
@@ -2301,6 +2311,8 @@ void arkime_field_init()
     arkime_field_by_exp_add_internal("tcpflags.ece", ARKIME_FIELD_TYPE_INT, arkime_field_getcb_tcpflags_ece, NULL);
     arkime_field_by_exp_add_internal("tcpflags.cwr", ARKIME_FIELD_TYPE_INT, arkime_field_getcb_tcpflags_cwr, NULL);
     arkime_field_by_exp_add_internal("tcpflags.ae", ARKIME_FIELD_TYPE_INT, arkime_field_getcb_tcpflags_ae, NULL);
+    arkime_field_by_exp_add_internal("tcpflags.srcZero", ARKIME_FIELD_TYPE_INT, arkime_field_getcb_tcpflags_srcZero, NULL);
+    arkime_field_by_exp_add_internal("tcpflags.dstZero", ARKIME_FIELD_TYPE_INT, arkime_field_getcb_tcpflags_dstZero, NULL);
     arkime_field_by_exp_add_internal("tcp.synSet", ARKIME_FIELD_TYPE_INT, arkime_field_getcb_tcp_synSet, NULL);
 
     arkime_field_by_exp_add_internal("packets.src", ARKIME_FIELD_TYPE_INT, arkime_field_getcb_packets_src, NULL);

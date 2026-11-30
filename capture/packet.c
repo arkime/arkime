@@ -2559,6 +2559,18 @@ void arkime_packet_init()
                         0,  ARKIME_FIELD_FLAG_FAKE,
                         (char *)NULL);
 
+    arkime_field_define("general", "integer",
+                        "tcpflags.srcZero", "TCP Src Zero Window", "tcpflags.srcZero",
+                        "Count of packets from the source advertising a zero receive window, not counting RSTs",
+                        0,  ARKIME_FIELD_FLAG_FAKE,
+                        (char *)NULL);
+
+    arkime_field_define("general", "integer",
+                        "tcpflags.dstZero", "TCP Dst Zero Window", "tcpflags.dstZero",
+                        "Count of packets from the destination advertising a zero receive window, not counting RSTs",
+                        0,  ARKIME_FIELD_FLAG_FAKE,
+                        (char *)NULL);
+
     arkime_field_define("general", "termfield",
                         "tcp.synValidated", "TCP SYN Validated", "tcpSynValidated",
                         "True if a syn-ack acknowledged the initial sequence number of a syn actually observed in this session",

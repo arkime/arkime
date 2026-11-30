@@ -109,6 +109,52 @@
       },
       {
         "id": "w8",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Encrypted sessions",
+        "sparkline": true,
+        "compare": "week",
+        "expression": "encrypted == EXISTS!"
+      },
+      {
+        "id": "w9",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Cleartext application sessions",
+        "sparkline": true,
+        "compare": "week",
+        "expression": "encrypted != EXISTS! && protocols == [http, ftp, telnet, pop3, imap, smtp, ldap, snmp, syslog, sip, irc, mqtt, mysql, postgresql, tds, oracle, redis, vnc, tftp, socks, rlogin, rsh]"
+      },
+      {
+        "id": "w10",
+        "field": "encrypted",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Encrypted sessions by protocol"
+      },
+      {
+        "id": "w11",
+        "field": "protocols",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Protocols of cleartext application sessions",
+        "expression": "encrypted != EXISTS! && protocols == [http, ftp, telnet, pop3, imap, smtp, ldap, snmp, syslog, sip, irc, mqtt, mysql, postgresql, tds, oracle, redis, vnc, tftp, socks, rlogin, rsh]"
+      },
+      {
+        "id": "w12",
         "viewMode": "timeofday",
         "width": 4,
         "height": 3,
@@ -118,7 +164,7 @@
         "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]"
       },
       {
-        "id": "w9",
+        "id": "w13",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -132,7 +178,7 @@
         "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]"
       },
       {
-        "id": "w10",
+        "id": "w14",
         "field": "tls.version",
         "viewMode": "pie",
         "width": 2,
@@ -143,7 +189,7 @@
         "expression": "protocols == tls"
       },
       {
-        "id": "w11",
+        "id": "w15",
         "field": "http.authtype",
         "viewMode": "bar",
         "width": 2,
@@ -152,7 +198,7 @@
         "title": "HTTP authentication types"
       },
       {
-        "id": "w12",
+        "id": "w16",
         "field": "ip.src",
         "viewMode": "table",
         "width": 2,
@@ -162,7 +208,7 @@
         "expression": "tls.version == [\"SSLv2\", \"SSLv3\", \"TLSv1\", \"TLSv1.1\"]"
       },
       {
-        "id": "w13",
+        "id": "w17",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -178,7 +224,7 @@
         "expression": "http.authtype == basic || ftp.command == PASS || protocols == [telnet, pop3, imap]"
       },
       {
-        "id": "w14",
+        "id": "w18",
         "field": "dns.query.host",
         "viewMode": "table",
         "width": 2,
@@ -188,7 +234,7 @@
         "expression": "dns.status == NXDOMAIN"
       },
       {
-        "id": "w15",
+        "id": "w19",
         "field": "ip.src",
         "viewMode": "scatter",
         "width": 4,
@@ -206,7 +252,7 @@
         "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]"
       },
       {
-        "id": "w16",
+        "id": "w20",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -221,7 +267,7 @@
         "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]"
       },
       {
-        "id": "w17",
+        "id": "w21",
         "field": "tags",
         "viewMode": "tagcloud",
         "width": 4,
@@ -230,7 +276,7 @@
         "title": "Session tags"
       },
       {
-        "id": "w18",
+        "id": "w22",
         "field": "stoptime",
         "fields": [
           "stoptime",
@@ -263,6 +309,10 @@
       "Cleartext logins": "Klartext-Anmeldungen",
       "NXDOMAIN lookups": "NXDOMAIN-Abfragen",
       "Remote access sessions": "Fernzugriffssitzungen",
+      "Encrypted sessions": "Verschlüsselte Sitzungen",
+      "Cleartext application sessions": "Anwendungssitzungen im Klartext",
+      "Encrypted sessions by protocol": "Verschlüsselte Sitzungen nach Protokoll",
+      "Protocols of cleartext application sessions": "Protokolle der Anwendungssitzungen im Klartext",
       "Remote access by hour of the week": "Fernzugriff nach Wochenstunde",
       "Remote access clients by protocol": "Fernzugriffs-Clients nach Protokoll",
       "TLS versions": "TLS-Versionen",
@@ -287,6 +337,10 @@
       "Cleartext logins": "Inicios de sesión en texto claro",
       "NXDOMAIN lookups": "Búsquedas NXDOMAIN",
       "Remote access sessions": "Sesiones de acceso remoto",
+      "Encrypted sessions": "Sesiones cifradas",
+      "Cleartext application sessions": "Sesiones de aplicación en texto claro",
+      "Encrypted sessions by protocol": "Sesiones cifradas por protocolo",
+      "Protocols of cleartext application sessions": "Protocolos de las sesiones de aplicación en texto claro",
       "Remote access by hour of the week": "Acceso remoto por hora de la semana",
       "Remote access clients by protocol": "Clientes de acceso remoto por protocolo",
       "TLS versions": "Versiones TLS",
@@ -311,6 +365,10 @@
       "Cleartext logins": "Avatekstis sisselogimised",
       "NXDOMAIN lookups": "NXDOMAIN-päringud",
       "Remote access sessions": "Kaugjuurdepääsu seansid",
+      "Encrypted sessions": "Krüpteeritud seansid",
+      "Cleartext application sessions": "Krüpteerimata rakendusseansid",
+      "Encrypted sessions by protocol": "Krüpteeritud seansid protokolli järgi",
+      "Protocols of cleartext application sessions": "Krüpteerimata rakendusseansside protokollid",
       "Remote access by hour of the week": "Kaugjuurdepääs nädala tunni järgi",
       "Remote access clients by protocol": "Kaugjuurdepääsu kliendid protokolli järgi",
       "TLS versions": "TLS-versioonid",
@@ -335,6 +393,10 @@
       "Cleartext logins": "Connexions en clair",
       "NXDOMAIN lookups": "Résolutions NXDOMAIN",
       "Remote access sessions": "Sessions d'accès à distance",
+      "Encrypted sessions": "Sessions chiffrées",
+      "Cleartext application sessions": "Sessions applicatives en clair",
+      "Encrypted sessions by protocol": "Sessions chiffrées par protocole",
+      "Protocols of cleartext application sessions": "Protocoles des sessions applicatives en clair",
       "Remote access by hour of the week": "Accès à distance par heure de la semaine",
       "Remote access clients by protocol": "Clients d'accès à distance par protocole",
       "TLS versions": "Versions TLS",
@@ -359,6 +421,10 @@
       "Cleartext logins": "平文ログイン",
       "NXDOMAIN lookups": "NXDOMAIN ルックアップ",
       "Remote access sessions": "リモートアクセスセッション",
+      "Encrypted sessions": "暗号化されたセッション",
+      "Cleartext application sessions": "平文のアプリケーションセッション",
+      "Encrypted sessions by protocol": "プロトコル別の暗号化されたセッション",
+      "Protocols of cleartext application sessions": "平文のアプリケーションセッションのプロトコル",
       "Remote access by hour of the week": "曜日・時間帯別リモートアクセス",
       "Remote access clients by protocol": "プロトコル別リモートアクセスクライアント",
       "TLS versions": "TLS バージョン",
@@ -383,6 +449,10 @@
       "Cleartext logins": "평문 로그인",
       "NXDOMAIN lookups": "NXDOMAIN 조회",
       "Remote access sessions": "원격 접속 세션",
+      "Encrypted sessions": "암호화된 세션",
+      "Cleartext application sessions": "평문 애플리케이션 세션",
+      "Encrypted sessions by protocol": "프로토콜별 암호화된 세션",
+      "Protocols of cleartext application sessions": "평문 애플리케이션 세션의 프로토콜",
       "Remote access by hour of the week": "요일·시간대별 원격 접속",
       "Remote access clients by protocol": "프로토콜별 원격 접속 클라이언트",
       "TLS versions": "TLS 버전",
@@ -407,6 +477,10 @@
       "Cleartext logins": "Logins em texto claro",
       "NXDOMAIN lookups": "Consultas NXDOMAIN",
       "Remote access sessions": "Sessões de acesso remoto",
+      "Encrypted sessions": "Sessões criptografadas",
+      "Cleartext application sessions": "Sessões de aplicação em texto claro",
+      "Encrypted sessions by protocol": "Sessões criptografadas por protocolo",
+      "Protocols of cleartext application sessions": "Protocolos das sessões de aplicação em texto claro",
       "Remote access by hour of the week": "Acesso remoto por hora da semana",
       "Remote access clients by protocol": "Clientes de acesso remoto por protocolo",
       "TLS versions": "Versões TLS",
@@ -431,6 +505,10 @@
       "Cleartext logins": "明文登录",
       "NXDOMAIN lookups": "NXDOMAIN 查询",
       "Remote access sessions": "远程访问会话",
+      "Encrypted sessions": "加密会话",
+      "Cleartext application sessions": "明文应用会话",
+      "Encrypted sessions by protocol": "按协议的加密会话",
+      "Protocols of cleartext application sessions": "明文应用会话的协议",
       "Remote access by hour of the week": "按一周中各小时的远程访问",
       "Remote access clients by protocol": "按协议的远程访问客户端",
       "TLS versions": "TLS 版本",
@@ -455,6 +533,10 @@
       "Cleartext logins": "Eartextclay oginslay",
       "NXDOMAIN lookups": "OMAINnxday ookupslay",
       "Remote access sessions": "Emoteray accessway essionssay",
+      "Encrypted sessions": "Encryptedway essionssay",
+      "Cleartext application sessions": "Eartextclay applicationway essionssay",
+      "Encrypted sessions by protocol": "Encryptedway essionssay byay otocolpray",
+      "Protocols of cleartext application sessions": "Otocolspray ofway eartextclay applicationway essionssay",
       "Remote access by hour of the week": "Emoteray accessway byay ourhay ofway ethay eekway",
       "Remote access clients by protocol": "Emoteray accessway ientsclay byay otocolpray",
       "TLS versions": "TLSay ersionsvay",

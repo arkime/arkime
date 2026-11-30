@@ -759,6 +759,9 @@ const widgetInfo = (w) => {
   if (compare && allowsCompare(w)) {
     rows.push({ label: t('sessions.summary.widget.compare'), value: t(`sessions.summary.widget.compare-${compare}`) });
   }
+  if (isMoversMode(w.viewMode) && w.moversShow && w.moversShow !== 'all') {
+    rows.push({ label: t('sessions.summary.widget.moversShow'), value: t(`sessions.summary.widget.moversShow-${w.moversShow}`) });
+  }
 
   // The limit row reads as a session sample for connections, a Top/Bottom N for
   // the modes whose fetch passes an order, rows plus their sort for a sessions

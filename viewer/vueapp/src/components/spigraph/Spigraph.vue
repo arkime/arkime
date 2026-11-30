@@ -235,6 +235,25 @@ SPDX-License-Identifier: Apache-2.0
                   </option>
                 </select>
               </div> <!-- /movers compare -->
+              <!-- movers: every change, or only new or gone values -->
+              <div
+                class="arkime-input-group"
+                v-if="spiGraphType === 'movers'">
+                <span class="arkime-input-label">
+                  {{ $t('sessions.summary.widget.moversShow') }}:
+                </span>
+                <select
+                  class="arkime-input-control"
+                  :value="moversShow"
+                  @change="changeMoversShow($event.target.value)">
+                  <option
+                    v-for="s in moversShows"
+                    :key="s"
+                    :value="s">
+                    {{ $t(`sessions.summary.widget.moversShow-${s}`) }}
+                  </option>
+                </select>
+              </div> <!-- /movers show -->
 
               <!-- combo and scatter: a timeline metric per slot (the first
                    ranks the values, like the heatmap's intensity) -->
@@ -649,7 +668,7 @@ import SpigraphMetricsChart from './SpigraphMetricsChart.vue';
 import SpigraphWidgetView from './SpigraphWidgetView.vue';
 import SummaryWidgetEditModal from '../summary/SummaryWidgetEditModal.vue';
 import { graphFromSpigraphQuery, spigraphQueryFromGraph, graphFromWidget, graphDrawnAsWidget, graphIsHierarchyFed } from '../summary/dashboardConfig';
-import { SPLIT_LENGTHS, METRIC_SLOTS, PERCENTILE_AGGS, BOX_RANK_AGGS, slotMetrics, fieldCountLimits, boxMetric, COMPARES, isGeoField } from '../summary/widgets/viewModes';
+import { SPLIT_LENGTHS, METRIC_SLOTS, PERCENTILE_AGGS, BOX_RANK_AGGS, slotMetrics, fieldCountLimits, boxMetric, COMPARES, isGeoField, MOVERS_SHOWS } from '../summary/widgets/viewModes';
 import { widgetThresholds, fieldIsAggregatable } from '../summary/widgets/widgetData';
 import { commaString, humanReadableBytes } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
@@ -725,7 +744,8 @@ export default {
       // the types that can draw a percentile of their metric (?metricAgg=p95)
       percentileTypes: ['default', 'heatmap'],
       stackedColors: [], // one per top value, for the stacked timeline
-      compares: COMPARES // the earlier time ranges a movers table compares to
+      compares: COMPARES, // the earlier time ranges a movers table compares to
+      moversShows: MOVERS_SHOWS // every change, or only new or gone values
     };
   },
   computed: {
@@ -991,6 +1011,9 @@ export default {
     // a movers table's earlier time range, a day back unless the url says
     moversCompare: function () {
       return COMPARES.includes(this.$route.query.compare) ? this.$route.query.compare : 'day';
+    },
+    moversShow: function () {
+      return MOVERS_SHOWS.includes(this.$route.query.moversShow) ? this.$route.query.moversShow : 'all';
     },
     hasMetricSelect: function () {
       return ['default', 'area', 'timeofday', 'heatmap', 'bar', 'pie', 'tagcloud', 'waffle', 'treemap', 'movers'].includes(this.spiGraphType);
@@ -1313,6 +1336,9 @@ export default {
     },
     changeBoxRank: function (rank) {
       this.$router.push({ query: { ...this.$route.query, rankBy: rank === 'sessions' ? undefined : rank } });
+    },
+    changeMoversShow: function (show) {
+      this.$router.push({ query: { ...this.$route.query, moversShow: show === 'all' ? undefined : show } });
     },
     changeMoversCompare: function (compare) {
       this.$router.push({ query: { ...this.$route.query, compare: compare === 'day' ? undefined : compare } });

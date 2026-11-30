@@ -88,6 +88,17 @@
       },
       {
         "id": "w8",
+        "field": "suricata.signature",
+        "viewMode": "movers",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "compare": "week",
+        "title": "New signatures since the week before",
+        "moversShow": "new"
+      },
+      {
+        "id": "w9",
         "field": "suricata.action",
         "viewMode": "pie",
         "width": 2,
@@ -97,7 +108,7 @@
         "title": "Actions"
       },
       {
-        "id": "w9",
+        "id": "w10",
         "field": "suricata.signatureId",
         "viewMode": "table",
         "width": 2,
@@ -106,7 +117,7 @@
         "title": "Signature IDs"
       },
       {
-        "id": "w10",
+        "id": "w11",
         "field": "ip.src",
         "viewMode": "table",
         "width": 2,
@@ -121,7 +132,7 @@
         "title": "Alert sources"
       },
       {
-        "id": "w11",
+        "id": "w12",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -136,7 +147,7 @@
         "title": "Alert targets"
       },
       {
-        "id": "w12",
+        "id": "w13",
         "field": "country.src",
         "viewMode": "map",
         "width": 2,
@@ -144,7 +155,7 @@
         "title": "Source countries"
       },
       {
-        "id": "w13",
+        "id": "w14",
         "field": "country.dst",
         "viewMode": "map",
         "width": 2,
@@ -152,7 +163,7 @@
         "title": "Destination countries"
       },
       {
-        "id": "w14",
+        "id": "w15",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -166,7 +177,7 @@
         "title": "Alert tree: sources to targets (click a host to re-root)"
       },
       {
-        "id": "w15",
+        "id": "w16",
         "field": "stoptime",
         "fields": [
           "stoptime",
@@ -196,6 +207,7 @@
       "Severity": "Schweregrad",
       "Categories": "Kategorien",
       "Top signatures": "Top-Signaturen",
+      "New signatures since the week before": "Neue Signaturen seit der Vorwoche",
       "Actions": "Aktionen",
       "Signature IDs": "Signatur-IDs",
       "Alert sources": "Alarmquellen",
@@ -214,6 +226,7 @@
       "Severity": "Severidad",
       "Categories": "Categorías",
       "Top signatures": "Principales firmas",
+      "New signatures since the week before": "Firmas nuevas desde la semana anterior",
       "Actions": "Acciones",
       "Signature IDs": "IDs de firma",
       "Alert sources": "Orígenes de alertas",
@@ -232,6 +245,7 @@
       "Severity": "Tõsidus",
       "Categories": "Kategooriad",
       "Top signatures": "Peamised signatuurid",
+      "New signatures since the week before": "Uued signatuurid võrreldes eelmise nädalaga",
       "Actions": "Toimingud",
       "Signature IDs": "Signatuuride ID-d",
       "Alert sources": "Hoiatuste allikad",
@@ -250,6 +264,7 @@
       "Severity": "Sévérité",
       "Categories": "Catégories",
       "Top signatures": "Principales signatures",
+      "New signatures since the week before": "Nouvelles signatures depuis la semaine précédente",
       "Actions": "Actions",
       "Signature IDs": "ID de signature",
       "Alert sources": "Sources d'alerte",
@@ -268,6 +283,7 @@
       "Severity": "重大度",
       "Categories": "カテゴリ",
       "Top signatures": "上位シグネチャ",
+      "New signatures since the week before": "前週から新しいシグネチャ",
       "Actions": "アクション",
       "Signature IDs": "シグネチャ ID",
       "Alert sources": "アラート送信元",
@@ -286,6 +302,7 @@
       "Severity": "심각도",
       "Categories": "카테고리",
       "Top signatures": "상위 시그니처",
+      "New signatures since the week before": "전주 대비 새 시그니처",
       "Actions": "조치",
       "Signature IDs": "시그니처 ID",
       "Alert sources": "경보 출발지",
@@ -304,6 +321,7 @@
       "Severity": "Severidade",
       "Categories": "Categorias",
       "Top signatures": "Principais assinaturas",
+      "New signatures since the week before": "Assinaturas novas desde a semana anterior",
       "Actions": "Ações",
       "Signature IDs": "IDs de assinatura",
       "Alert sources": "Origens dos alertas",
@@ -322,6 +340,7 @@
       "Severity": "严重性",
       "Categories": "类别",
       "Top signatures": "热门签名",
+      "New signatures since the week before": "与前一周相比的新签名",
       "Actions": "动作",
       "Signature IDs": "签名 ID",
       "Alert sources": "告警源",
@@ -340,6 +359,7 @@
       "Severity": "Everitysay",
       "Categories": "Ategoriescay",
       "Top signatures": "Optay ignaturessay",
+      "New signatures since the week before": "Ewnay ignaturessay incesay ethay eekway eforebay",
       "Actions": "Actionsway",
       "Signature IDs": "Ignaturesay IDsway",
       "Alert sources": "Alertway ourcessay",

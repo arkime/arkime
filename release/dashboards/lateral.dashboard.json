@@ -138,6 +138,23 @@
       },
       {
         "id": "w10",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "ip.dst"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "metricAgg": "cardinality",
+        "title": "Brute force: sources by short SSH, Telnet, RDP and VNC sessions",
+        "expression": "port.dst == [22, 23, 3389, 5900, 5901, 5902, 5903, 5904] && session.length < 5000"
+      },
+      {
+        "id": "w11",
         "field": "ntlm.host",
         "viewMode": "table",
         "width": 2,
@@ -146,7 +163,7 @@
         "title": "NTLM hosts"
       },
       {
-        "id": "w11",
+        "id": "w12",
         "field": "ntlm.domain",
         "viewMode": "table",
         "width": 2,
@@ -155,7 +172,7 @@
         "title": "NTLM domains"
       },
       {
-        "id": "w12",
+        "id": "w13",
         "field": "smb.user",
         "viewMode": "table",
         "width": 2,
@@ -164,7 +181,7 @@
         "title": "SMB users"
       },
       {
-        "id": "w13",
+        "id": "w14",
         "field": "krb5.cname",
         "viewMode": "table",
         "width": 2,
@@ -173,7 +190,7 @@
         "title": "Kerberos clients"
       },
       {
-        "id": "w14",
+        "id": "w15",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -188,7 +205,7 @@
         "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]"
       },
       {
-        "id": "w15",
+        "id": "w16",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -203,7 +220,7 @@
         "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]"
       },
       {
-        "id": "w16",
+        "id": "w17",
         "field": "stoptime",
         "fields": [
           "stoptime",
@@ -238,6 +255,7 @@
       "Admin share clients": "Clients von Admin-Freigaben",
       "DCE/RPC interfaces": "DCE/RPC-Schnittstellen",
       "SMB files": "SMB-Dateien",
+      "Brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Brute-Force-Angriffe: Quellen nach kurzen SSH-, Telnet-, RDP- und VNC-Sitzungen",
       "NTLM hosts": "NTLM-Hosts",
       "NTLM domains": "NTLM-Domänen",
       "SMB users": "SMB-Benutzer",
@@ -259,6 +277,7 @@
       "Admin share clients": "Clientes de recursos administrativos",
       "DCE/RPC interfaces": "Interfaces DCE/RPC",
       "SMB files": "Archivos SMB",
+      "Brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Fuerza bruta: orígenes por sesiones cortas de SSH, Telnet, RDP y VNC",
       "NTLM hosts": "Hosts NTLM",
       "NTLM domains": "Dominios NTLM",
       "SMB users": "Usuarios SMB",
@@ -280,6 +299,7 @@
       "Admin share clients": "Haldusjagamiste kliendid",
       "DCE/RPC interfaces": "DCE/RPC-liidesed",
       "SMB files": "SMB-failid",
+      "Brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Jõurünne: allikad lühikeste SSH-, Telnet-, RDP- ja VNC-seansside järgi",
       "NTLM hosts": "NTLM-hostid",
       "NTLM domains": "NTLM-domeenid",
       "SMB users": "SMB-kasutajad",
@@ -301,6 +321,7 @@
       "Admin share clients": "Clients des partages d'administration",
       "DCE/RPC interfaces": "Interfaces DCE/RPC",
       "SMB files": "Fichiers SMB",
+      "Brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Force brute : sources par sessions SSH, Telnet, RDP et VNC courtes",
       "NTLM hosts": "Hôtes NTLM",
       "NTLM domains": "Domaines NTLM",
       "SMB users": "Utilisateurs SMB",
@@ -322,6 +343,7 @@
       "Admin share clients": "管理共有クライアント",
       "DCE/RPC interfaces": "DCE/RPC インターフェイス",
       "SMB files": "SMB ファイル",
+      "Brute force: sources by short SSH, Telnet, RDP and VNC sessions": "ブルートフォース: 短い SSH・Telnet・RDP・VNC セッション別の送信元",
       "NTLM hosts": "NTLM ホスト",
       "NTLM domains": "NTLM ドメイン",
       "SMB users": "SMB ユーザー",
@@ -343,6 +365,7 @@
       "Admin share clients": "관리 공유 클라이언트",
       "DCE/RPC interfaces": "DCE/RPC 인터페이스",
       "SMB files": "SMB 파일",
+      "Brute force: sources by short SSH, Telnet, RDP and VNC sessions": "무차별 대입: 짧은 SSH, Telnet, RDP, VNC 세션별 출발지",
       "NTLM hosts": "NTLM 호스트",
       "NTLM domains": "NTLM 도메인",
       "SMB users": "SMB 사용자",
@@ -364,6 +387,7 @@
       "Admin share clients": "Clientes de compartilhamentos administrativos",
       "DCE/RPC interfaces": "Interfaces DCE/RPC",
       "SMB files": "Arquivos SMB",
+      "Brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Força bruta: origens por sessões curtas de SSH, Telnet, RDP e VNC",
       "NTLM hosts": "Hosts NTLM",
       "NTLM domains": "Domínios NTLM",
       "SMB users": "Usuários SMB",
@@ -385,6 +409,7 @@
       "Admin share clients": "管理共享客户端",
       "DCE/RPC interfaces": "DCE/RPC 接口",
       "SMB files": "SMB 文件",
+      "Brute force: sources by short SSH, Telnet, RDP and VNC sessions": "暴力破解：按短 SSH、Telnet、RDP 和 VNC 会话的源",
       "NTLM hosts": "NTLM 主机",
       "NTLM domains": "NTLM 域",
       "SMB users": "SMB 用户",
@@ -406,6 +431,7 @@
       "Admin share clients": "Adminway areshay ientsclay",
       "DCE/RPC interfaces": "Edcay/RPCay interfacesway",
       "SMB files": "SMBay ilesfay",
+      "Brute force: sources by short SSH, Telnet, RDP and VNC sessions": "Utebray orcefay: ourcessay byay ortshay SSHay, Elnettay, RDPay andway VNCay essionssay",
       "NTLM hosts": "NTLMay ostshay",
       "NTLM domains": "NTLMay omainsday",
       "SMB users": "SMBay usersway",

@@ -2,7 +2,7 @@
 Copyright Yahoo Inc.
 SPDX-License-Identifier: Apache-2.0
 */
-import { isFieldMode, DEFAULT_VIEW_MODES, defaultLength, METRIC_AGGS, isPercentileAgg, metricAggsFor, hasOrder, hasLevels, allowsBucketInterval, COMPARES, GAUGE_SHAPES, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, MAX_FIELDS, TREE_DEPTHS, DEFAULT_TREE_DEPTH, slotMetrics, boxMetric, boxRank, BOX_RANK_AGGS, isMoversMode } from './widgets/viewModes';
+import { isFieldMode, DEFAULT_VIEW_MODES, defaultLength, METRIC_AGGS, isPercentileAgg, metricAggsFor, hasOrder, hasLevels, allowsBucketInterval, COMPARES, GAUGE_SHAPES, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, MAX_FIELDS, TREE_DEPTHS, DEFAULT_TREE_DEPTH, slotMetrics, boxMetric, boxRank, BOX_RANK_AGGS, isMoversMode, MOVERS_SHOWS } from './widgets/viewModes';
 import { SERIES_MATHS } from './widgets/seriesMath';
 import { CIRCLE_MAX_NODES, DEFAULT_CIRCLE_MAX_NODES } from './widgets/connectionCircle';
 import FieldService from '../search/FieldService';
@@ -52,6 +52,7 @@ export const makeWidgetDef = (fieldExp, overrides = {}) => {
     gaugeShape: 'arc', // gauge: its track's shape (GAUGE_SHAPES)
     gaugeWarn: 0, // gauge/metric/table/bar/timeline: the warning level, amber at or above it (0 = none)
     gaugeCrit: 0, // the critical level, red at or above it (0 = none)
+    moversShow: 'all', // movers: 'all' changes, only 'new' values or only 'gone' ones
     seriesMath: '', // timeline/area: 'rate' per second, 'movingAvg' or 'cumulative' running total ('' = none)
     compare: '', // timeline/area/metric: also the same window an 'hour', a 'day', a 'week' or 'fourWeeks' earlier ('' = no)
     annotations: [], // timeline/area: notes and searches drawn over it (timelineAnnotations.js)
@@ -114,6 +115,7 @@ export const normalizeWidget = (w) => {
     gaugeCrit: nonNeg(w.gaugeCrit),
     compare: COMPARES.includes(w.compare) ? w.compare : '',
     seriesMath: SERIES_MATHS.includes(w.seriesMath) ? w.seriesMath : '',
+    moversShow: MOVERS_SHOWS.includes(w.moversShow) ? w.moversShow : 'all',
     annotations: normalizeAnnotations(w.annotations),
     text: str(w.text),
     treeRoot: str(w.treeRoot),
@@ -236,7 +238,7 @@ export const widgetsFromConfig = (cfg) => {
    dashboard copies a graph in; it never references one. See SHAREABLES.md. */
 
 // the widget keys a saved graph carries (everything but id/title/width/height/text)
-export const GRAPH_KEYS = ['field', 'fields', 'viewMode', 'metricType', 'metrics', 'metricAgg', 'sortMetric', 'splitField', 'splitLength', 'barMode', 'orientation', 'seriesType', 'yScale', 'other', 'bucketInterval', 'treeRoot', 'treeDepth', 'colorField', 'maxNodes', 'length', 'order', 'orderBy', 'gaugeWarn', 'gaugeCrit', 'compare', 'expression', 'view'];
+export const GRAPH_KEYS = ['field', 'fields', 'viewMode', 'metricType', 'metrics', 'metricAgg', 'sortMetric', 'splitField', 'splitLength', 'barMode', 'orientation', 'seriesType', 'yScale', 'other', 'bucketInterval', 'treeRoot', 'treeDepth', 'colorField', 'maxNodes', 'length', 'order', 'orderBy', 'gaugeWarn', 'gaugeCrit', 'compare', 'moversShow', 'expression', 'view'];
 
 // view modes a graph can have: the field-bound dashboard types SPI Graph
 // draws, and a timeline, area or time of day grid split by a field (SPI
@@ -447,7 +449,12 @@ export const graphFromSpigraphQuery = (query, { expression, fieldsArr } = {}) =>
     // one field, its metric a <dbField>Histo key like a bar's, against the
     // same time range earlier (?compare=, a day back when left out)
     fields = exp ? [exp] : [];
-    overrides = { metricType: histoMetric(query.graphType) || 'sessions', compare: COMPARES.includes(query.compare) ? query.compare : 'day' };
+    overrides = {
+      metricType: histoMetric(query.graphType) || 'sessions',
+      compare: COMPARES.includes(query.compare) ? query.compare : 'day',
+      // every change unless ?moversShow=new or gone
+      moversShow: MOVERS_SHOWS.includes(query.moversShow) ? query.moversShow : 'all'
+    };
   } else if (type === 'boxplot') {
     // one field; its metric (the spread drawn) is a <dbField>Histo key, never
     // the session count. rankBy, when set, is the aggregation of it the
@@ -560,7 +567,7 @@ export const spigraphQueryFromGraph = (graph) => {
     return { ...base, spiGraphType: 'flowmap', subFields: fields[1] || undefined };
   case 'movers':
     // a day back is the page's default
-    return { ...base, exp: fields[0], spiGraphType: 'movers', compare: g.compare && g.compare !== 'day' ? g.compare : undefined };
+    return { ...base, exp: fields[0], spiGraphType: 'movers', compare: g.compare && g.compare !== 'day' ? g.compare : undefined, moversShow: g.moversShow !== 'all' ? g.moversShow : undefined };
   case 'waffle':
     // a split waffle's split field is SPI Graph's first field
     if (g.splitField) {
