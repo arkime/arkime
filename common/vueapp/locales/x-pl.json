@@ -600,7 +600,7 @@
         "metric": "Etricmay",
         "metrics": "Etricsmay",
         "sortBy": "Ortsay ybay",
-        "sortStartTime": "Artstay Imetay",
+        "sortStopTime": "Opstay Imetay",
         "sort-asc": "Ascendingway",
         "sort-desc": "Escendingday",
         "columns": "Olumnscay",

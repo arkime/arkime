@@ -6,8 +6,9 @@ Sessions List widget: the sessions behind the dashboard's charts as a compact
 table (the dashboard's take on a saved-search document table). Self-fetches
 /api/sessions (see sessionsWidgetData.js) for the widget's columns, sort and
 limit; each row expands inline into the same session detail the Sessions page
-shows. A footer picks how many rows a page shows and pages through the rest
-(the widget's own state: its saved limit is the page size it starts with).
+shows. A footer picks how many rows a page shows and pages through the rest,
+and a sortable column's header sorts by it (the widget's own state: its saved
+limit and sort are what it starts with).
 -->
 <template>
   <WidgetCard
@@ -36,9 +37,12 @@ shows. A footer picks how many rows a page shows and pages through the rest
           <thead>
             <tr>
               <th class="toggle-col" />
+              <!-- a sortable column's header sorts by it, again flips the order -->
               <th
                 v-for="col in columns"
-                :key="col.exp">
+                :key="col.exp"
+                :class="{ 'sortable': col.sortDb }"
+                @click="sortBy(col)">
                 {{ col.label }}
                 <v-icon
                   v-if="col.sortDb && col.sortDb === sortDb"
@@ -154,7 +158,7 @@ import { commaString } from '@common/vueFilters.js';
 import { useSpigraphWidget, fetchedSettings } from './useSpigraphWidget';
 import { widgetFields, downloadCSV } from './widgetData';
 import { lengthOptions } from './viewModes';
-import { fetchSessions, sessionsColumns, widgetSortDbField, cellValues, sessionsCSV, sessionsLength, sessionsPage } from './sessionsWidgetData';
+import { fetchSessions, sessionsColumns, widgetSortDbField, cellValues, sessionsCSV, sessionsLength, sessionsPage, nextSort } from './sessionsWidgetData';
 
 const { t } = useI18n();
 const store = useStore();
@@ -178,14 +182,19 @@ const expanded = reactive(new Set());
 // of the widget's settings goes back to the first page (a reload keeps it)
 const pageLength = ref(sessionsLength(props.widget));
 const pageStart = ref(0);
+// the sort shown: the widget's until a header is clicked
+const savedSort = () => ({ sortField: props.widget.sortField || '', order: props.widget.order === 'asc' ? 'asc' : 'desc' });
+const sort = ref(savedSort());
 watch(() => props.widget.length, () => { pageLength.value = sessionsLength(props.widget); });
+watch(() => [props.widget.sortField, props.widget.order], () => { sort.value = savedSort(); });
+watch(sort, () => { pageStart.value = 0; }, { flush: 'sync' });
 watch(() => JSON.stringify(fetchedSettings(props.widget)), () => { pageStart.value = 0; }, { flush: 'sync' });
 watch(pageLength, () => { pageStart.value = 0; }, { flush: 'sync' });
 const pageSizes = computed(() => lengthOptions('sessions').map(n => ({ title: t('common.perPage', { count: n }), value: n })));
 const page = computed(() => sessionsPage(pageStart.value, pageLength.value, total.value));
 
 const { loading, error, fetchData } = useSpigraphWidget(
-  () => ({ ...props.widget, length: pageLength.value, pageStart: pageStart.value }),
+  () => ({ ...props.widget, ...sort.value, length: pageLength.value, pageStart: pageStart.value }),
   () => props.reloadNonce,
   (res) => {
     rows.value = res.rows;
@@ -201,8 +210,9 @@ const { loading, error, fetchData } = useSpigraphWidget(
 );
 
 const columns = computed(() => sessionsColumns(widgetFields(props.widget)));
-const sortDb = computed(() => widgetSortDbField(props.widget));
-const order = computed(() => (props.widget.order === 'asc' ? 'asc' : 'desc'));
+const sortDb = computed(() => widgetSortDbField(sort.value));
+const order = computed(() => sort.value.order);
+const sortBy = (col) => { sort.value = nextSort(sort.value, col); };
 
 const title = computed(() => props.widget.title || t('sessions.summary.sessionsView'));
 
@@ -286,6 +296,13 @@ const exportCSV = () => {
   /* above the detail's own positioned bits (tabs, toolbars) and the cells'
      session fields (z-index 1, 4 while hovered) */
   z-index: 5;
+}
+.sessions-widget-table th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+.sessions-widget-table th.sortable:hover {
+  text-decoration: underline;
 }
 .sessions-widget-table .toggle-col {
   width: 1%;

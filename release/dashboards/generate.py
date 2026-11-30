@@ -177,8 +177,10 @@ def sankey(fields, length=10, w=4, h=3, title=None, expression=None):
     if title: d['title'] = title
     if expression: d['expression'] = expression
     return d
+# a sessions list: Stop Time first (what it sorts by, newest first), then fields
 def sessions(fields, length=20, w=4, h=3, title=None, expression=None):
     assert len(fields) <= 7, fields
+    fields = ['stoptime'] + [f for f in fields if f != 'stoptime']
     d = {'field': fields[0], 'fields': fields, 'viewMode': 'sessions', 'width': w, 'height': h, 'length': length}
     if title: d['title'] = title
     if expression: d['expression'] = expression

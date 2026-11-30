@@ -69,7 +69,7 @@ globalThis.testFields = [
 const {
   DEFAULT_SORT_DB_FIELD, fieldHasColumn, columnSortDbField, widgetSortDbField, sessionsColumns,
   sessionsLength, sessionsRequestParams, cellValues, formatCellText, sessionsCSV, fetchSessions,
-  sessionsStart, sessionsPage, MAX_SESSIONS_WINDOW
+  sessionsStart, sessionsPage, MAX_SESSIONS_WINDOW, nextSort
 } = await import('../viewer/vueapp/src/components/summary/widgets/sessionsWidgetData.js');
 const { dashboardPageQuery } = await import('../viewer/vueapp/src/components/summary/widgets/widgetData.js');
 
@@ -107,18 +107,50 @@ describe('columns', () => {
 });
 
 describe('sort', () => {
-  test('defaults to the session start time', () => {
-    assert.equal(DEFAULT_SORT_DB_FIELD, 'firstPacket');
-    assert.equal(widgetSortDbField({ sortField: '' }), 'firstPacket');
-    assert.equal(widgetSortDbField({}), 'firstPacket');
+  test('defaults to the session stop time', () => {
+    assert.equal(DEFAULT_SORT_DB_FIELD, 'lastPacket');
+    assert.equal(widgetSortDbField({ sortField: '' }), 'lastPacket');
+    assert.equal(widgetSortDbField({}), 'lastPacket');
   });
 
-  test('uses the sort field, or start time when it can not sort', () => {
+  test('uses the sort field, or stop time when it can not sort', () => {
     assert.equal(widgetSortDbField({ sortField: 'port.dst' }), 'destination.port');
     assert.equal(widgetSortDbField({ sortField: 'src' }), 'source.ip');
-    assert.equal(widgetSortDbField({ sortField: 'info' }), 'firstPacket');
-    assert.equal(widgetSortDbField({ sortField: 'ip.dst:port' }), 'firstPacket');
-    assert.equal(widgetSortDbField({ sortField: 'missing' }), 'firstPacket');
+    assert.equal(widgetSortDbField({ sortField: 'info' }), 'lastPacket');
+    assert.equal(widgetSortDbField({ sortField: 'ip.dst:port' }), 'lastPacket');
+    assert.equal(widgetSortDbField({ sortField: 'missing' }), 'lastPacket');
+  });
+});
+
+describe('header clicks', () => {
+  const portCol = { exp: 'port.dst', sortDb: 'destination.port' };
+
+  test('another column sorts ascending', () => {
+    assert.deepEqual(nextSort({ sortField: '', order: 'desc' }, portCol), { sortField: 'port.dst', order: 'asc' });
+  });
+
+  test('the sorted column flips its order', () => {
+    assert.deepEqual(nextSort({ sortField: 'port.dst', order: 'asc' }, portCol), { sortField: 'port.dst', order: 'desc' });
+    assert.deepEqual(nextSort({ sortField: 'port.dst', order: 'desc' }, portCol), { sortField: 'port.dst', order: 'asc' });
+  });
+
+  test('the stop time column flips the default sort', () => {
+    assert.deepEqual(nextSort({ sortField: '', order: 'desc' }, { exp: 'stoptime', sortDb: 'lastPacket' }), { sortField: '', order: 'asc' });
+  });
+
+  test('the start time column sorts ascending', () => {
+    assert.deepEqual(nextSort({ sortField: '', order: 'desc' }, { exp: 'starttime', sortDb: 'firstPacket' }), { sortField: 'starttime', order: 'asc' });
+  });
+
+  test('a custom column sorts by its sortBy', () => {
+    const [src] = sessionsColumns(['src']);
+    assert.deepEqual(nextSort({ sortField: '', order: 'desc' }, src), { sortField: 'src', order: 'asc' });
+    assert.deepEqual(nextSort({ sortField: 'src', order: 'asc' }, src), { sortField: 'src', order: 'desc' });
+  });
+
+  test('a column that can not sort changes nothing', () => {
+    const sort = { sortField: 'port.dst', order: 'asc' };
+    assert.equal(nextSort(sort, sessionsColumns(['info'])[0]), sort);
   });
 });
 
@@ -135,14 +167,14 @@ describe('request params', () => {
     });
   });
 
-  test('default sort is start time descending and is always requested', () => {
+  test('default sort is stop time descending and is always requested', () => {
     const params = sessionsRequestParams(sessionsColumns(['ip.src']), { length: 10 });
-    assert.equal(params.order, 'firstPacket:desc');
-    assert.equal(params.fields, 'source.ip,firstPacket');
+    assert.equal(params.order, 'lastPacket:desc');
+    assert.equal(params.fields, 'source.ip,lastPacket');
   });
 
   test('never an empty field list', () => {
-    assert.equal(sessionsRequestParams(sessionsColumns(['ip']), {}).fields, 'firstPacket');
+    assert.equal(sessionsRequestParams(sessionsColumns(['ip']), {}).fields, 'lastPacket');
   });
 
   test('limit falls back to the default and is capped', () => {
@@ -238,8 +270,8 @@ describe('fetchSessions', () => {
       flatten: 1,
       start: 0,
       length: 10,
-      order: 'firstPacket:desc',
-      fields: 'source.ip,firstPacket',
+      order: 'lastPacket:desc',
+      fields: 'source.ip,lastPacket',
       expression: '(port.dst == 80) && ((ip.src == 10.0.0.1) && (tags == x))',
       bounding: 'first',
       interval: 'auto',

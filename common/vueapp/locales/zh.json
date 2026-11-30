@@ -599,7 +599,7 @@
         "metric": "指标",
         "metrics": "指标",
         "sortBy": "排序方式",
-        "sortStartTime": "开始时间",
+        "sortStopTime": "结束时间",
         "sort-asc": "升序",
         "sort-desc": "降序",
         "columns": "列",

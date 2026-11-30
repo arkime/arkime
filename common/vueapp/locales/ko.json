@@ -599,7 +599,7 @@
         "metric": "지표",
         "metrics": "지표",
         "sortBy": "정렬 기준",
-        "sortStartTime": "시작 시간",
+        "sortStopTime": "종료 시간",
         "sort-asc": "오름차순",
         "sort-desc": "내림차순",
         "columns": "열",

@@ -95,8 +95,9 @@
       },
       {
         "id": "w10",
-        "field": "mac.src",
+        "field": "stoptime",
         "fields": [
+          "stoptime",
           "mac.src",
           "mac.dst",
           "arp.opcode",

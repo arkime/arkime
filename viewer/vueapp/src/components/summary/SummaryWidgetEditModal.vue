@@ -501,7 +501,7 @@ SPDX-License-Identifier: Apache-2.0
           v-if="!staticMode && !navMode"
           class="d-flex flex-wrap gap-3 mb-3">
           <!-- Data limit (Top/Bottom N, or a session sample for connections) -->
-          <!-- sessions list: start time or one of its columns -->
+          <!-- sessions list: stop time or one of its columns -->
           <v-select
             v-if="listMode"
             v-model="form.sortField"
@@ -893,15 +893,15 @@ const geoMode = computed(() => isGeoFieldMode(form.value.viewMode));
 const listMode = computed(() => isListMode(form.value.viewMode));
 // a field selection is required by the general field-bound, geo (map) and list types
 const needsField = computed(() => fieldMode.value || geoMode.value || listMode.value);
-// a sessions list sorts by start time or by one of its own sortable columns
+// a sessions list sorts by stop time or by one of its own sortable columns
 const sortItems = computed(() => [
-  { title: t('sessions.summary.widget.sortStartTime'), value: '' },
+  { title: t('sessions.summary.widget.sortStopTime'), value: '' },
   ...(form.value.fields || [])
     .map(exp => FieldService.getField(exp, true))
     .filter(f => f && columnSortDbField(f))
     .map(f => ({ title: f.friendlyName || f.exp, value: f.exp }))
 ]);
-// dropping the sorted column falls back to start time
+// dropping the sorted column falls back to stop time
 watch(sortItems, (items) => {
   if (!items.some(i => i.value === form.value.sortField)) { form.value.sortField = ''; }
 });

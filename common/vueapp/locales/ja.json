@@ -599,7 +599,7 @@
         "metric": "メトリック",
         "metrics": "メトリクス",
         "sortBy": "ソート順",
-        "sortStartTime": "開始時刻",
+        "sortStopTime": "終了時刻",
         "sort-asc": "昇順",
         "sort-desc": "降順",
         "columns": "列",

@@ -599,7 +599,7 @@
         "metric": "Mõõdik",
         "metrics": "Mõõdikud",
         "sortBy": "Sorteeri",
-        "sortStartTime": "Algusaeg",
+        "sortStopTime": "Lõpuaeg",
         "sort-asc": "Tõusev",
         "sort-desc": "Laskuv",
         "columns": "Veerud",

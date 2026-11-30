@@ -41,7 +41,7 @@ is($http->{data}->{expression}, "protocols == http", "http filters on the protoc
 ok((grep { $_->{expression} } @{$http->{data}->{widgets}}) == 0, "no http widget has its own filter");
 my ($sessions) = grep { $_->{viewMode} eq "sessions" } @{$http->{data}->{widgets}};
 ok($sessions, "http has a sessions widget");
-eq_or_diff($sessions->{fields}, ["ip.src", "ip.dst", "http.method", "host.http", "http.uri", "http.statuscode"], "http sessions widget columns");
+eq_or_diff($sessions->{fields}, ["stoptime", "ip.src", "ip.dst", "http.method", "host.http", "http.uri", "http.statuscode"], "http sessions widget columns");
 
 # the ungrouped ones and the ICS protocols
 ok($byId{"system-overview"}, "system-overview is listed");

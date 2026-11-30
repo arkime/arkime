@@ -744,7 +744,7 @@ const widgetInfo = (w) => {
   if (hasLength(w.viewMode)) {
     const limit = w.length || defaultLength(w.viewMode);
     if (isListMode(w.viewMode)) {
-      const sortName = w.sortField ? (FieldService.getField(w.sortField, true)?.friendlyName || w.sortField) : t('sessions.summary.widget.sortStartTime');
+      const sortName = w.sortField ? (FieldService.getField(w.sortField, true)?.friendlyName || w.sortField) : t('sessions.summary.widget.sortStopTime');
       rows.push({ label: t('sessions.summary.widget.rows'), value: `${limit}` });
       rows.push({ label: t('sessions.summary.widget.sortBy'), value: `${sortName} (${t(`sessions.summary.widget.sort-${w.order === 'asc' ? 'asc' : 'desc'}`)})` });
     } else if (isSampleSize(w.viewMode)) {

@@ -137,8 +137,9 @@
       },
       {
         "id": "w14",
-        "field": "ip.src",
+        "field": "stoptime",
         "fields": [
+          "stoptime",
           "ip.src",
           "ip.dst",
           "protocols",

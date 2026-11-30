@@ -127,8 +127,9 @@
       },
       {
         "id": "w11",
-        "field": "outerip.src",
+        "field": "stoptime",
         "fields": [
+          "stoptime",
           "outerip.src",
           "outerip.dst",
           "ip.src",

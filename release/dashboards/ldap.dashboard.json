@@ -98,8 +98,9 @@
       },
       {
         "id": "w10",
-        "field": "ip.src",
+        "field": "stoptime",
         "fields": [
+          "stoptime",
           "ip.src",
           "ip.dst",
           "ldap.op",

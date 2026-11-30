@@ -599,7 +599,7 @@
         "metric": "Métrique",
         "metrics": "Métriques",
         "sortBy": "Trier par",
-        "sortStartTime": "Heure de début",
+        "sortStopTime": "Heure de fin",
         "sort-asc": "Croissant",
         "sort-desc": "Décroissant",
         "columns": "Colonnes",

@@ -13,8 +13,9 @@ import FieldService from '../../search/FieldService';
 import { lengthOptions, defaultLength } from './viewModes';
 import { buildWidgetParams, widgetFields, queryInfo } from './widgetData';
 
-// session start time: the widget's sort when it has none (the Sessions page's too)
-export const DEFAULT_SORT_DB_FIELD = 'firstPacket';
+// session stop time: the widget's sort when it has none. The time range
+// matches sessions by their last packet, so the most recently active come first
+export const DEFAULT_SORT_DB_FIELD = 'lastPacket';
 
 const getFieldDefault = (exp) => FieldService.getField(exp, true);
 
@@ -37,9 +38,26 @@ export function columnSortDbField (field) {
   return field.dbField;
 }
 
-/** The db field a widget sorts by: its sortField's, else the session start time. */
+/** The db field a widget sorts by: its sortField's, else the session stop time. */
 export function widgetSortDbField (widget, getField = getFieldDefault) {
   return (widget?.sortField && columnSortDbField(getField(widget.sortField))) || DEFAULT_SORT_DB_FIELD;
+}
+
+/**
+ * The sort after a click on a column's header, like the Sessions page: the
+ * column it already sorts by flips between ascending and descending, another
+ * sortable column sorts ascending, and one that can't sort changes nothing.
+ * @param {{ sortField: string, order: string }} sort - the sort shown (sortField an exp, '' for start time)
+ * @param {{ exp: string, sortDb: string|undefined }} col - the clicked column
+ * @param {(exp: string) => object} [getField] - resolves an exp to its field
+ * @returns {{ sortField: string, order: string }}
+ */
+export function nextSort (sort, col, getField = getFieldDefault) {
+  if (!col?.sortDb) { return sort; }
+  if (col.sortDb === widgetSortDbField(sort, getField)) {
+    return { sortField: sort.sortField, order: sort.order === 'asc' ? 'desc' : 'asc' };
+  }
+  return { sortField: col.exp, order: 'asc' };
 }
 
 /**
