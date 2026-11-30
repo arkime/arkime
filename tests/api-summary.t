@@ -1,4 +1,4 @@
-use Test::More tests => 271;
+use Test::More tests => 270;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -352,7 +352,9 @@ foreach my $item (@{$pChunk->{data}}) {
 ok($pairOk, "each pair has its second value, traffic each way and first and last seen in order");
 ok($pairSorted, "pairs are ranked by sessions");
 my $top = $pChunk->{data}->[0];
-countTest($top->{sessions}, "date=-1&expression=" . uri_escape("ip.src == $top->{item} && ip.dst == $top->{pair}"));
+# only the total: a pair can have more sessions than one page of them
+my $pairSessions = viewerGet("/sessions.json?date=-1&length=1&expression=" . uri_escape("ip.src == $top->{item} && ip.dst == $top->{pair}"));
+is($pairSessions->{recordsFiltered}, $top->{sessions}, "the top pair's session count matches a search for it");
 like(getChunk($chunks, 'wPairBad')->{error}, qr/ranks its pairs/, "a pair widget can't rank bottom first");
 
 # Bottom-N by metric - order=asc ranks ascending by the sort metric
