@@ -497,10 +497,7 @@ export default {
         if (seq !== this.dashboardLoadSeq) { return null; }
         if (!data) { return false; }
         this.applyConfig(data);
-        this.loadedDashboardId = id;
-        // what a system dashboard looked like as loaded, so a language switch
-        // can tell it wasn't changed since and show it in the new language
-        this.appliedSystemConfig = isSystemId(id) ? JSON.stringify(this.currentDashboardConfig) : '';
+        this.markLoaded(id);
         this.error = ''; // an earlier load's error doesn't outlive this one
         return true;
       } catch (err) {
@@ -510,11 +507,21 @@ export default {
       }
     },
     /**
+     * Records which dashboard the page shows, just after it was applied (a
+     * load by id, the default dashboard, one picked in the dashboards menu),
+     * and what a system one looked like then, so a language switch can tell
+     * it wasn't changed since and show it in the new language.
+     */
+    markLoaded: function (id) {
+      this.loadedDashboardId = id;
+      this.appliedSystemConfig = isSystemId(id) ? JSON.stringify(this.currentDashboardConfig) : '';
+    },
+    /**
      * Records the shown dashboard in the url (?dashboard=<id>) so the page can
      * be linked to and reloaded; '' drops the param.
      */
     setDashboardParam: function (id) {
-      this.loadedDashboardId = id;
+      this.markLoaded(id);
       if ((this.$route.query.dashboard || '') === id) { return; }
       const query = { ...this.$route.query };
       if (id) { query.dashboard = id; } else { delete query.dashboard; }
