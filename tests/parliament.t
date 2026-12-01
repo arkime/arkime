@@ -1,4 +1,4 @@
-use Test::More tests => 145;
+use Test::More tests => 152;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -25,6 +25,9 @@ my $arkimeUserToken = getParliamentTokenCookie('arkimeUserP');
 # Check appversion
 $result = parliamentGet("/api/appversion");
 is($result->{app}, "parliament", "parliament appversion app field");
+
+# Parliament can't be framed
+is($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8008/parliament/api/parliament")->header('X-Frame-Options'), 'DENY', "parliament sends X-Frame-Options");
 
 # non parliament user can view parliament - empty
 $result = parliamentGetToken("/parliament/api/parliament", $arkimeUserToken);
@@ -89,6 +92,8 @@ ok(exists $result->{issues});
 # parliament user can access update issues endpoints
 $result = parliamentPutToken("/parliament/api/acknowledgeIssues?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
 eq_or_diff($result, from_json('{"text": "Must specify the issue(s) to acknowledge.", "success": false}'));
+$result = parliamentPutToken("/parliament/api/acknowledgeIssues?arkimeRegressionUser=parliamentUserP", to_json({issues => [map { {clusterId => "x", type => "esRed"} } 1..10001]}), $parliamentUserToken);
+eq_or_diff($result, from_json(q({"text": "Can't change more than 10000 issues at once.", "success": false})));
 $result = parliamentPutToken("/parliament/api/ignoreIssues?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
 eq_or_diff($result, from_json('{"text": "Must specify the issue(s) to ignore.", "success": false}'));
 $result = parliamentPutToken("/parliament/api/removeIgnoreIssues?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
@@ -241,6 +246,10 @@ eq_or_diff($result, from_json('{"success":false,"text":"A group must have a titl
 $result = parliamentPostToken("/parliament/api/groups?arkimeRegressionUser=parliamentAdminP", '{"title": 1}', $parliamentAdminToken);
 eq_or_diff($result, from_json('{"success":false,"text":"A group must have a title"}'));
 
+# A title with invalid unicode would break alert links
+$result = parliamentPostToken("/parliament/api/groups?arkimeRegressionUser=parliamentAdminP", '{"title": "bad\\ud800"}', $parliamentAdminToken);
+eq_or_diff($result, from_json('{"success":false,"text":"A group must have a title"}'));
+
 # Bad description
 $result = parliamentPostToken("/parliament/api/groups?arkimeRegressionUser=parliamentAdminP", '{"title": "title", "description": 1}', $parliamentAdminToken);
 eq_or_diff($result, from_json('{"success":false,"text":"A group must have a string description."}'));
@@ -325,8 +334,20 @@ $result = parliamentPutToken("/parliament/api/groups/$firstGroupId/clusters/$fir
 eq_or_diff($result, from_json('{"success":false,"text":"A cluster localUrl must start with http or / (and not //)."}'));
 
 # Update cluster with valid url
-$result = parliamentPutToken("/parliament/api/groups/$firstGroupId/clusters/$firstClusterId?arkimeRegressionUser=parliamentAdminP", '{"title": "cluster 1a", "url": "http://localhost:8123"}', $parliamentAdminToken);
+$result = parliamentPutToken("/parliament/api/groups/$firstGroupId/clusters/$firstClusterId?arkimeRegressionUser=parliamentAdminP", '{"title": "cluster 1a", "url": "http://localhost:8123", "localUrl": "http://localhost:8123"}', $parliamentAdminToken);
 ok ($result->{success});
+
+# localUrl is only returned to parliamentAdmins
+sub firstCluster {
+    my ($parliament) = @_;
+    my ($group) = grep { $_->{id} eq $firstGroupId } @{$parliament->{groups}};
+    return $group->{clusters}->[0];
+}
+$result = parliamentGetToken("/parliament/api/parliament?arkimeRegressionUser=parliamentAdminP", $parliamentAdminToken);
+is (firstCluster($result)->{localUrl}, "http://localhost:8123", "admin sees localUrl");
+$result = parliamentGetToken("/parliament/api/parliament?arkimeRegressionUser=arkimeUserP", $arkimeUserToken);
+ok (!exists firstCluster($result)->{localUrl}, "non admin doesn't see localUrl");
+is (firstCluster($result)->{url}, "http://localhost:8123", "non admin sees url");
 
 # Stats
 parliamentGet("/regressionTests/updateParliament");
@@ -337,6 +358,7 @@ my $result = $result->{results}->{$k[0]};
 is ($result->{title}, "cluster 1a");
 is ($result->{id}, $k[0]);
 ok (exists $result->{deltaBPS});
+ok (!exists $result->{url} && !exists $result->{localUrl} && !exists $result->{type}, "stats has no cluster urls or type");
 SKIP: {
     skip "no OpenSearch/Elasticsearch data nodes", 1 if $ArkimeTest::noEs;
 ok (exists $result->{dataNodes});

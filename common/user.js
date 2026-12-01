@@ -182,6 +182,13 @@ class User {
   }
 
   /**
+   * True when the users db is read only, like a multi viewer reading it through multies
+   */
+  static isReadOnly () {
+    return readOnly;
+  }
+
+  /**
    * A connection to the users db for another module's collections, undefined when there is no users db
    * @param prefix defaults to the users prefix
    */

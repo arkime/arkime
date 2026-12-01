@@ -13,13 +13,14 @@ viewerGet("/regressionTests/deleteAllUsers");
 cont3xtPost("/regressionTests/clearAll");
 
 my $token = getCont3xtTokenCookie();
+my $viewerToken = getTokenCookie();
 
 # create sac-test cont3xtUser and get their token
-viewerPostToken("/api/user", '{"userId": "sac-test", "userName": "test", "enabled":true, "password":"password", "roles":["cont3xtUser"]}', $token);
-my $token2 = getTokenCookie('sac-test');
+viewerPostToken("/api/user", '{"userId": "sac-test", "userName": "test", "enabled":true, "password":"password", "roles":["cont3xtUser"]}', $viewerToken);
+my $token2 = getCont3xtTokenCookie('sac-test');
 
 # create users for TOTP tests
-viewerPostToken("/api/user", '{"userId": "sac-nonadmin", "userName": "Non-Admin User", "enabled":true, "webEnabled":true, "password":"nonadminpass", "roles": ["cont3xtUser"]}', $token);
+viewerPostToken("/api/user", '{"userId": "sac-nonadmin", "userName": "Non-Admin User", "enabled":true, "webEnabled":true, "password":"nonadminpass", "roles": ["cont3xtUser"]}', $viewerToken);
 my $nonAdminToken = getCont3xtTokenCookie('sac-nonadmin');
 addUser("-n testuser sac-totpuser sac-totpuser sac-totpuser --roles cont3xtAdmin,cont3xtUser");
 my $totpToken = getCont3xtTokenCookie('sac-totpuser');
@@ -1222,9 +1223,9 @@ $json = cont3xtGet('/api/audits?searchTerm[]=goodtag');
 is($json->{success}, 1, "non string searchTerm ignored");
 
 # removeEnabled granted by a role lets the user delete their own log
-viewerPostToken("/api/user", '{"userId": "role:sac-remover", "userName": "Remover Role", "enabled":true, "webEnabled":true, "removeEnabled": true}', $token);
-viewerPostToken("/api/user", '{"userId": "sac-noremove", "userName": "No Remove", "enabled":true, "webEnabled":true, "password":"password", "roles":["cont3xtUser"]}', $token);
-viewerPostToken("/api/user", '{"userId": "sac-roleremove", "userName": "Role Remove", "enabled":true, "webEnabled":true, "password":"password", "roles":["role:sac-remover", "cont3xtUser"]}', $token);
+viewerPostToken("/api/user", '{"userId": "role:sac-remover", "userName": "Remover Role", "enabled":true, "webEnabled":true, "removeEnabled": true}', $viewerToken);
+viewerPostToken("/api/user", '{"userId": "sac-noremove", "userName": "No Remove", "enabled":true, "webEnabled":true, "password":"password", "roles":["cont3xtUser"]}', $viewerToken);
+viewerPostToken("/api/user", '{"userId": "sac-roleremove", "userName": "Role Remove", "enabled":true, "webEnabled":true, "password":"password", "roles":["role:sac-remover", "cont3xtUser"]}', $viewerToken);
 my $noRemoveToken = getCont3xtTokenCookie('sac-noremove');
 my $roleRemoveToken = getCont3xtTokenCookie('sac-roleremove');
 
@@ -1459,14 +1460,14 @@ is($json->{success}, 1, "linkGroup order reset");
 
 ################################################################################
 ### Cross-app shared user settings
-viewerPostToken('/api/user', '{"userId": "sac-crossapp", "userName": "crossapp", "enabled":true, "webEnabled":true, "password":"password", "roles":["arkimeUser","cont3xtUser"]}', $token);
+viewerPostToken('/api/user', '{"userId": "sac-crossapp", "userName": "crossapp", "enabled":true, "webEnabled":true, "password":"password", "roles":["arkimeUser","cont3xtUser"]}', $viewerToken);
 my $crossappToken = getTokenCookie('sac-crossapp');
 
 viewerPostToken('/api/user/settings?arkimeRegressionUser=sac-crossapp', '{"logo": "crossapp.png"}', $crossappToken);
 $json = viewerGetToken('/api/user/settings?arkimeRegressionUser=sac-crossapp', $crossappToken);
 is($json->{logo}, "crossapp.png", "viewer set logo on the shared user");
 
-$json = cont3xtPostToken('/api/settings/update?arkimeRegressionUser=sac-crossapp', '{"vuetifyTheme": "cotton-candy"}', $crossappToken);
+$json = cont3xtPostToken('/api/settings/update?arkimeRegressionUser=sac-crossapp', '{"vuetifyTheme": "cotton-candy"}', getCont3xtTokenCookie('sac-crossapp'));
 is($json->{success}, 1, "cont3xt updated the shared vuetifyTheme");
 
 # flush viewer's user cache so cont3xt's cross-process write is visible
@@ -1719,7 +1720,7 @@ eq_or_diff($json, from_json('{"success": true, "text": "Saved"}'), "integration 
 
 ################################################################################
 ### URLAPI - against mini-wise-source.js
-viewerPostToken("/api/user", '{"userId": "sac-urlapi", "userName": "urlapi", "enabled":true, "password":"password", "roles":["cont3xtUser"]}', $token);
+viewerPostToken("/api/user", '{"userId": "sac-urlapi", "userName": "urlapi", "enabled":true, "password":"password", "roles":["cont3xtUser"]}', $viewerToken);
 
 # placeholders are encoded, the mock decodes and echoes them back
 my $uval = 'a/b?c#d&$&>>';
@@ -1808,10 +1809,10 @@ is(scalar(grep { $_->{purpose} eq "link" } @{$json}), 0, "url child skipped when
 
 ################################################################################
 ### Integration settings save doesn't write back a stale (cached) user
-viewerPostToken("/api/user", '{"userId": "sac-stale", "userName": "stale", "enabled":true, "password":"password", "roles":["cont3xtUser"]}', $token);
+viewerPostToken("/api/user", '{"userId": "sac-stale", "userName": "stale", "enabled":true, "password":"password", "roles":["cont3xtUser"]}', $viewerToken);
 my $staleToken = getCont3xtTokenCookie('sac-stale');
 cont3xtGet('/api/integration/settings?arkimeRegressionUser=sac-stale');
-viewerPostToken("/api/user/sac-stale", '{"userId": "sac-stale", "userName": "stale", "enabled":false, "roles":["cont3xtUser"]}', $token);
+viewerPostToken("/api/user/sac-stale", '{"userId": "sac-stale", "userName": "stale", "enabled":false, "roles":["cont3xtUser"]}', $viewerToken);
 # relies on the 5s user cache, if it expired auth refuses with non-JSON, which is still a refusal
 $json = eval { cont3xtPutToken('/api/integration/settings?arkimeRegressionUser=sac-stale', to_json({
   settings => { Twilio => { disabled => JSON::true } }
@@ -1827,7 +1828,7 @@ SKIP: {
   # the bad keys are written straight into the ES users index
   skip "users not in ES", 2 if ($ENV{USERSELASTICSEARCH} // "http") !~ /^http/;
 
-  viewerPostToken("/api/user", '{"userId": "sac-badkeys", "userName": "badkeys", "enabled":true, "password":"password", "roles":["cont3xtUser"]}', $token);
+  viewerPostToken("/api/user", '{"userId": "sac-badkeys", "userName": "badkeys", "enabled":true, "password":"password", "roles":["cont3xtUser"]}', $viewerToken);
   esPost("/tests_users/_update/sac-badkeys?refresh=true", '{"doc": {"cont3xt": {"keys": "deadbeef"}}}');
   $json = cont3xtPost('/api/integration/search?arkimeRegressionUser=sac-badkeys', to_json({
     query => "badkeys" . time(),

@@ -55,6 +55,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4501 Removed the disableIp4Defrag setting, fragments are always reassembled
   - #4522 Cont3xt users can only set their own Threatstream host or SourceIP.io endpoint if it is in that section's allowedHosts or allowedEndpoints, which default to just the configured host or endpoint
   - #4522 Cont3xt disabled, viewRoles, locked, cachePolicy and cacheTimeout in the [VirusTotal] or [IPQualityScore] section now apply to all of their integrations, not just the one with that name
+  - #4525 Viewer, cont3xt, parliament and wise always use the sids store in the users db, and fail to start without a users db unless authMode=anonymous. Sessions are no longer kept in memory when there is no users db
 ## All
   - #4490 db.pl and ch.pl now skip the cert check for localhost, 127.x.x.x or ::1, matching capture and the node tools. ch.pl didn't skip it at all and db.pl only matched localhost and 127.0.0.1
   - #4490 Shark tab tshark minimum is now per release series, 4.4.19 on the 4.4 line and 4.6.4 on 4.6, up from a flat 4.4.15. Per series because a 4.6.0 is numerically above the 4.4 floor but was released before it
@@ -79,6 +80,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4519 Changing a password logs out the user's other sessions
   - #4519 A usersAdmin can no longer update a user with an admin role they don't have
   - #4519 Fix several auth and user auto-create issues found in a security review
+  - #4525 Browser cookie tokens use a key from serverSecret and a random salt kept in the users db sids store, so a cookie can't be used to guess the serverSecret offline. Nodes still need the same serverSecret and users db to accept each other's cookies, and open pages need one reload after upgrading. A multi viewer reading users through multies uses the serverSecret alone, as before
 ## Capture
   - #4459 Add --followlinks, and --followlinks on add-file/add-dir, to follow symlinks in offline directories
   - #4459 Fix pcap-over-ip with several peers: each connection now has its own link type and bpf filter, and a bad link type closes only that connection instead of stopping capture
@@ -196,12 +198,21 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
 ## Multies
   - #4462 multiESBasicAuth is checked before the request body is read, and request bodies over 32MB are refused
   - #4462 Fix results with values like constructor or __proto__ being dropped or failing to merge
+  - #4525 A multi-viewer with a session authMode and no usersDbUrl no longer stops multies, the viewer exits with the error instead
 ## Parliament
   - #4462 Number settings are range checked, an out of range value saved earlier uses the default
   - #4462 Cluster polls time out after esQueryTimeout even when a cluster responds slowly
   - #4462 Fix duplicate alerts for the same issue
   - #4462 Fix a cluster reporting many or repeated node names slowing Parliament or growing its memory
   - #4462 Fix one bad request being able to stop Parliament
+  - #4525 Fix a cluster reporting thousands of node names flooding Parliament with issues and alerts, only the first 2000 nodes are checked and each notifier gets at most 20 alerts per cluster every 10 seconds, then one summary alert
+  - #4525 Fix a notifier missing a required field still being sent every alert
+  - #4525 Fix a cluster's health response being able to blank the dashboard
+  - #4525 Fix a cluster or group title with invalid unicode stopping alerts, such titles are refused
+  - #4525 A cluster's stats error is logged when it changes instead of every poll
+  - #4525 Cluster localUrls are only sent to parliamentAdmins, and the stats api no longer includes cluster urls or deleted and disabled clusters
+  - #4525 Parliament pages can't be shown in a frame
+  - #4525 --debug no longer logs notifier secrets or cluster url passwords, use --debug --debug for those
 ## WISE
   - #4459 Built in source views label values by field name, OpenDNS Security Cat/Content Cat are now Security/Content and VirusTotal Links is now Link
   - #4494 New sourceip source fills sourceip.provider with the operators of public IPs from sourceip.io; it sends every public IP it is asked about to sourceip.io, so it only loads with a [sourceip] section (thanks @AlanKK)
