@@ -12,7 +12,6 @@ const util = require('util');
 const ArkimeUtil = require('../common/arkimeUtil');
 const User = require('../common/user');
 const internals = require('./internals');
-const InternalNetworks = require('./internalNetworks');
 
 class Mutex {
   constructor () {
@@ -509,7 +508,13 @@ class ShortcutAPIs {
         return undefined;
       }
 
-      const id = await Db.createShortcut(InternalNetworks.internalShortcutDoc());
+      const id = await Db.createShortcut({
+        name: 'internal',
+        description: 'Your networks (private ranges by default): add public ranges you own. Used by the dashboards for internal hosts',
+        ip: [...internals.internalNetworks],
+        roles: ['arkimeUser'],
+        users: []
+      });
 
       // another cluster's primary viewer may have created one at the same time
       const unowned = (await findInternal()).filter(hit => !hit.source.userId).map(hit => hit.id).sort();

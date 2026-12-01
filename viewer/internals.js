@@ -18,7 +18,6 @@ const { spawn } = require('child_process');
 const RE2 = require('re2');
 const ArkimeConfig = require('../common/arkimeConfig');
 const ArkimeUtil = require('../common/arkimeUtil');
-const InternalNetworks = require('./internalNetworks');
 
 // build internals
 const internals = {
@@ -105,6 +104,15 @@ const internals = {
   }
 };
 
+// $internal: the networks the viewer's internal shortcut starts as, and what
+// it is when a search can't see a saved internal ip shortcut (never created,
+// deleted, not shared, or another type). RFC 1918, carrier grade NAT (also
+// Tailscale), link local and their IPv6 kin
+internals.internalNetworks = Object.freeze([
+  '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10', '169.254.0.0/16', 'fc00::/7', 'fe80::/10'
+]);
+internals.defaultShortcuts = { internal: { name: 'internal', ip: internals.internalNetworks } };
+
 internals.initialize = (app) => {
   internals.isProduction = app.get('env') === 'production';
 };
@@ -128,8 +136,6 @@ ArkimeConfig.loaded(() => {
   internals.allowUploads = !!Config.get('uploadCommand');
   internals.uploadRoles = Config.getArray('uploadRoles', 'arkimeUser');
   internals.featherprintAckRoles = Config.getArray('featherprintAckRoles', 'arkimeAdmin');
-  // what $internal is when a search can't see a saved internal ip shortcut
-  internals.defaultShortcuts = InternalNetworks.defaultShortcuts();
   internals.cronTimeout = +Config.get('dbFlushTimeout', 5) + // How long capture holds items
                            60 + // How long before ES reindexes
                            20; // Transmit and extra time
