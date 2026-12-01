@@ -790,6 +790,11 @@ describe('ClickHouse terms of listed values under terms', () => {
     assert.ok(byKey.grouped[1].includes('ORDER BY subkey DESC, subkey ASC'));
   });
 
+  test('an order of several keys orders by each in turn', async () => {
+    const { grouped } = await search({ terms: { field: 'destination.ip', size: 3, include: ips, order: [{ m0: 'asc' }, { _count: 'desc' }] }, aggs: bytes });
+    assert.ok(grouped[1].includes('ORDER BY `m0` ASC, doc_count DESC, toIPv6OrNull(subkey) ASC'), grouped[1]);
+  });
+
   test('an empty list has no buckets and no query', async () => {
     const { buckets, grouped } = await search({ terms: { field: 'destination.ip', size: 3, include: [] }, aggs: bytes });
     assert.equal(grouped.length, 1);

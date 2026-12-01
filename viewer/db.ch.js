@@ -111,6 +111,22 @@ function chError (feature) {
   return new Error(`CH backend: ${feature} not yet implemented`);
 }
 
+/**
+ * A terms order as ORDER BY terms: one { key: dir } or a list of them, each
+ * breaking the ties of the one before (a metric, then its ties by count).
+ * @param {object|object[]} order - the terms aggregation's order
+ * @param {(orderKey: string) => string} exprFor - the column a key orders by
+ * @returns {string} e.g. "`m` ASC, doc_count DESC"
+ * @ignore
+ */
+function termsOrderBy (order, exprFor) {
+  const list = (Array.isArray(order) ? order : (order ? [order] : []))
+    .map(o => { const key = Object.keys(o || {})[0]; return key && [key, String(o[key]).toUpperCase() === 'ASC' ? 'ASC' : 'DESC']; })
+    .filter(Boolean);
+  if (!list.length) { list.push(['_count', 'DESC']); }
+  return list.map(([key, dir]) => `${exprFor(key)} ${dir}`).join(', ');
+}
+
 // the sub-aggregation an order key names: ES orders by one value of a
 // multi-value metric (a percentile) as name[95.0]
 function metricOrderName (orderKey) {
@@ -1305,15 +1321,16 @@ class DbCHImpl {
     // ES tie-breaks equal counts by key; for ip-typed fields the key order is
     // the IP's binary value, not its string form
     const tieExpr = (!terms.script && field && this.isIpField(field)) ? 'toIPv6OrNull(key)' : 'key';
-    const orderKey = Object.keys(terms.order || {})[0] || '_count';
-    const orderDir = String(terms.order?.[orderKey] || 'desc').toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
-    let orderExpr = 'doc_count';
-    if (orderKey === '_key') { orderExpr = tieExpr; } else if (orderKey !== '_count' && metricSubs.some(([subName]) => subName === metricOrderName(orderKey))) { orderExpr = quoteIdent(metricOrderName(orderKey)); }
+    const orderBy = termsOrderBy(terms.order, (orderKey) => {
+      if (orderKey === '_key') { return tieExpr; }
+      if (orderKey !== '_count' && metricSubs.some(([subName]) => subName === metricOrderName(orderKey))) { return quoteIdent(metricOrderName(orderKey)); }
+      return 'doc_count';
+    });
     const select = [`${keyExpr} AS key`, 'count() AS doc_count', ...metricSelect].join(', ');
     // Like ES, rows without the field aren't a bucket: HAVING drops their
     // null/empty key before the LIMIT (so it can't take a top N slot) and
     // keeps them out of the totals behind sum_other_doc_count
-    const result = await this.query(`SELECT ${select} FROM ${this.tableName()} WHERE ${where} GROUP BY key WITH TOTALS HAVING isNotNull(key) AND toString(key) != ''${includeHaving} ORDER BY ${orderExpr} ${orderDir}, ${tieExpr} ASC LIMIT ${size}`);
+    const result = await this.query(`SELECT ${select} FROM ${this.tableName()} WHERE ${where} GROUP BY key WITH TOTALS HAVING isNotNull(key) AND toString(key) != ''${includeHaving} ORDER BY ${orderBy}, ${tieExpr} ASC LIMIT ${size}`);
     const rows = result.data || [];
     const totalDocCount = Number(result.totals?.doc_count ?? 0);
     const buckets = rows
@@ -1408,14 +1425,15 @@ class DbCHImpl {
     const metricSelect = Object.entries(subSubs).map(([subSubName, a]) => `${this.metricExpression(a)} AS ${quoteIdent(subSubName)}`);
     // ordered as runTermsAgg orders a terms agg of its own
     const tieExpr = this.isIpField(terms.field) ? 'toIPv6OrNull(subkey)' : 'subkey';
-    const orderKey = Object.keys(terms.order || {})[0] || '_count';
-    const orderDir = String(terms.order?.[orderKey] || 'desc').toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
-    let orderExpr = 'doc_count';
-    if (orderKey === '_key') { orderExpr = tieExpr; } else if (orderKey !== '_count' && Object.hasOwn(subSubs, metricOrderName(orderKey))) { orderExpr = quoteIdent(metricOrderName(orderKey)); }
+    const orderBy = termsOrderBy(terms.order, (orderKey) => {
+      if (orderKey === '_key') { return tieExpr; }
+      if (orderKey !== '_count' && Object.hasOwn(subSubs, metricOrderName(orderKey))) { return quoteIdent(metricOrderName(orderKey)); }
+      return 'doc_count';
+    });
 
     const select = [`${keyExpr} AS key`, `${this.columnForField(terms.field)} AS subkey`, 'count() AS doc_count', ...metricSelect].join(', ');
     const filter = `${this.bucketsKeyFilter(buckets, bucketWhereFn, field)} AND (${this.predicateForFieldValue(terms.field, 'IN', terms.include)})`;
-    const rows = (await this.query(`SELECT ${select} FROM ${this.tableName()} WHERE (${where}) AND ${filter} GROUP BY key, subkey HAVING isNotNull(subkey) AND toString(subkey) != '' ORDER BY ${orderExpr} ${orderDir}, ${tieExpr} ASC LIMIT ${bucketLimit(budget)}`)).data || [];
+    const rows = (await this.query(`SELECT ${select} FROM ${this.tableName()} WHERE (${where}) AND ${filter} GROUP BY key, subkey HAVING isNotNull(subkey) AND toString(subkey) != '' ORDER BY ${orderBy}, ${tieExpr} ASC LIMIT ${bucketLimit(budget)}`)).data || [];
     addBuckets(budget, rows.length);
 
     const byKey = new Map(buckets.map(b => [String(b.key), b]));

@@ -4294,9 +4294,10 @@ class SessionAPIs {
         if (bucket.self) { combine(bucket, bucket.self, -1); }
         delete bucket.self;
       }
-      // ranked as the script's terms were: by the widget's value, ties by key
+      // ranked as the script's terms were: by the widget's value, ties by
+      // sessions then key
       const rank = (bucket) => (spec.sortExp ? bucketMetrics(bucket, spec)[spec.sortExp] : bucket.doc_count);
-      const buckets = [...byKey.values()].sort((a, b) => (rank(b) - rank(a)) || (a.key < b.key ? -1 : (a.key > b.key ? 1 : 0)));
+      const buckets = [...byKey.values()].sort((a, b) => (rank(b) - rank(a)) || (b.doc_count - a.doc_count) || (a.key < b.key ? -1 : (a.key > b.key ? 1 : 0)));
       return { ...exact, aggregations: { [spec.aggName]: { buckets: buckets.slice(0, spec.length) } } };
     }
 
@@ -4570,9 +4571,12 @@ class SessionAPIs {
           // a percentile's candidates are the values with the most sessions,
           // whichever end of the ranking is wanted (convert ranks them)
           const byCount = !spec.orderAggKey || spec.rankCandidates;
+          // a metric's ties go to the value with more sessions: of the many
+          // values seen from just one host, the one it used most comes first,
+          // not the first from A to Z
           const termsOrder = spec.orderBy === 'key'
             ? { _key: spec.order }
-            : (byCount ? { _count: spec.rankCandidates ? 'desc' : spec.order } : { [spec.orderAggKey]: spec.order });
+            : (byCount ? { _count: spec.rankCandidates ? 'desc' : spec.order } : [{ [spec.orderAggKey]: spec.order }, { _count: 'desc' }]);
           const termsSize = spec.rankCandidates || spec.length;
 
           const widgetAggs = { ...extraAggs, ...metricAggs, ...boxAggsFor(spec) };

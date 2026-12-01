@@ -173,25 +173,30 @@ function agg2Arr (agg, type, order) {
   }
 
   // terms: honor the order the query asked for (_count, _key or a metric
-  // sub-agg's sum), matching what a single cluster returns; the ES default
-  // is doc_count descending
-  const orderKey = order ? Object.keys(order)[0] : '_count';
-  const dir = order && order[orderKey] === 'asc' ? 1 : -1;
-  const orderValue = (bucket) => {
+  // sub-agg's sum, or a list of them, each breaking the ties of the one
+  // before), matching what a single cluster returns; the ES default is
+  // doc_count descending
+  const orders = (Array.isArray(order) ? order : (order ? [order] : []))
+    .map(o => { const key = Object.keys(o || {})[0]; return key && { key, dir: o[key] === 'asc' ? 1 : -1 }; })
+    .filter(Boolean);
+  if (!orders.length) { orders.push({ key: '_count', dir: -1 }); }
+  const orderValue = (bucket, orderKey) => {
     if (orderKey === '_count') { return bucket.doc_count; }
     if (orderKey === '_key') { return bucket.key; }
     return bucket[orderKey]?.value ?? null;
   };
   arr = arr.sort((a, b) => {
-    const av = orderValue(a);
-    const bv = orderValue(b);
-    // a metric with no values ranks last either way, as the clusters rank it
-    if ((av === null) !== (bv === null)) { return av === null ? 1 : -1; }
-    if (av !== bv) {
-      if (typeof av === 'string' || typeof bv === 'string') {
-        return dir * String(av).localeCompare(String(bv));
+    for (const { key, dir } of orders) {
+      const av = orderValue(a, key);
+      const bv = orderValue(b, key);
+      // a metric with no values ranks last either way, as the clusters rank it
+      if ((av === null) !== (bv === null)) { return av === null ? 1 : -1; }
+      if (av !== bv) {
+        if (typeof av === 'string' || typeof bv === 'string') {
+          return dir * String(av).localeCompare(String(bv));
+        }
+        return dir * (av - bv);
       }
-      return dir * (av - bv);
     }
     // ES breaks ties on the key, ascending, in the field's own term order.
     // Numeric keys we can reproduce. For string keys the right order depends

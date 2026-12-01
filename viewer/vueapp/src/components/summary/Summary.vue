@@ -432,7 +432,7 @@ import SummaryChartTooltip from './SummaryChartTooltip.vue';
 import { isStreamMode, isFieldMode, isGeoFieldMode, isListMode, hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, defaultLength, allowsMultiField, allowsSplit, allowsBucketInterval, isGaugeMode, isTreeMode, isNavMode, isStaticMode, isTimelineMode, metricSlots, slotMetrics, hasLevels, allowsCompare, isMoversMode, isBoxMode, boxMetric, boxRank } from './widgets/viewModes';
 import { summaryRequestWidget, pageExpression, combinedExpression, widgetFields, metricLabel, widgetFullPageLink, widgetThresholds, defaultWidgetTitle, dashboardPageQuery, circleColorDbField } from './widgets/widgetData';
 import { DEFAULT_CIRCLE_MAX_NODES } from './widgets/connectionCircle';
-import { setVisibilityProbe } from './widgets/dashboardRequests';
+import { setVisibilityProbe, recheckVisible } from './widgets/dashboardRequests';
 import FieldService from '../search/FieldService';
 import ConfigService from '../utils/ConfigService';
 import Utils from '../utils/utils';
@@ -1486,9 +1486,18 @@ const widgetOnScreen = (id) => {
   return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
 };
 setVisibilityProbe(widgetOnScreen);
+// the widgets held back while off screen go as soon as they scroll into view
+// (capture: the dashboard may scroll inside a container rather than the window)
+let recheckFrame;
+const onScrollRecheck = () => {
+  if (recheckFrame) { return; }
+  recheckFrame = requestAnimationFrame(() => { recheckFrame = undefined; recheckVisible(); });
+};
 
 onMounted(() => {
   document.addEventListener('click', handleClickOutside);
+  window.addEventListener('scroll', onScrollRecheck, { capture: true, passive: true });
+  window.addEventListener('resize', onScrollRecheck, { passive: true });
   generateSummary();
 });
 
@@ -1496,6 +1505,9 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.removeEventListener('click', handleClickOutside);
   window.removeEventListener('keydown', onMaximizedKey);
+  window.removeEventListener('scroll', onScrollRecheck, { capture: true });
+  window.removeEventListener('resize', onScrollRecheck);
+  if (recheckFrame) { cancelAnimationFrame(recheckFrame); }
   setVisibilityProbe(null);
 
   // Cancel any pending request on unmount
