@@ -22,6 +22,7 @@ const http = require('http');
 const arkimeparser = require('./arkimeparser.js');
 const Notifier = require('../common/notifier');
 const BuildQuery = require('./buildQuery');
+const ShortcutAPIs = require('./apiShortcuts');
 
 class CronAPIs {
 
@@ -52,6 +53,8 @@ class CronAPIs {
     if (previous !== CronAPIs.#primaryViewer) {
       if (!previous) {
         console.log('This node will process Periodic Queries (CRON) & Hunts, delayed by', internals.cronTimeout, 'seconds');
+        // $internal for the dashboards, made by one viewer
+        ShortcutAPIs.createInternalShortcut();
       } else {
         console.log('This node will no longer process Periodic Queries (CRON) & Hunts');
       }

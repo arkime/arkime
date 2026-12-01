@@ -484,21 +484,26 @@ class ShortcutAPIs {
   /**
    * Creates the internal shortcut ($internal, used by the dashboards) unless
    * there is a shortcut by that name: shared with everyone, owned by no one
-   * so only an admin edits it, private address space until they do. Searches
-   * fall back to private address space without it, so it isn't an error.
-   * @returns {boolean} whether it was created
+   * so only an admin edits it, private address space until they do. Only the
+   * primary viewer calls it, so one is made. Searches fall back to private
+   * address space without it, so it isn't an error.
+   * @returns {string|undefined} the id when it was created
    * @ignore
    */
   static async createInternalShortcut () {
+    if (internals.multiES) { return undefined; } // its users db is read only
+    await ShortcutAPIs.#shortcutMutex.lock();
     try {
       const { data } = await Db.searchShortcuts({ nameCheck: 'internal', all: true });
-      if (data.some(hit => hit.source.name === 'internal')) { return false; }
-      if (!await Db.createShortcutOnce(InternalNetworks.INTERNAL_SHORTCUT_ID, InternalNetworks.internalShortcutDoc())) { return false; }
+      if (data.some(hit => hit.source.name === 'internal')) { return undefined; }
+      const id = await Db.createShortcut(InternalNetworks.internalShortcutDoc());
       console.log('Created the internal shortcut ($internal), set it to your networks on the shortcuts settings page');
-      return true;
+      return id;
     } catch (err) {
       console.log('ERROR - creating the internal shortcut', util.inspect(err, false, 50));
-      return false;
+      return undefined;
+    } finally {
+      ShortcutAPIs.#shortcutMutex.unlock();
     }
   }
 

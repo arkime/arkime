@@ -1,7 +1,7 @@
 /******************************************************************************/
 /* internalNetworks.js -- the $internal shortcut, a site's own networks
  *
- * $internal is a saved shortcut like any other: the viewer creates it once,
+ * $internal is a saved shortcut like any other: the primary viewer creates it,
  * shared with everyone and owned by no one, so an admin can set it to the
  * site's networks on the shortcuts settings page. The shipped dashboards use
  * it for "internal hosts". When a search can't see a saved ip shortcut by
@@ -18,9 +18,6 @@
 const DEFAULT_INTERNAL_NETWORKS = [
   '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10', '169.254.0.0/16', 'fc00::/7', 'fe80::/10'
 ];
-
-// The id it is created with, the same on every viewer so only one is made
-const INTERNAL_SHORTCUT_ID = 'internal';
 
 /**
  * The shortcut the viewer creates: the saved shape (values under the type),
@@ -50,4 +47,4 @@ function defaultShortcuts () {
   };
 }
 
-module.exports = { DEFAULT_INTERNAL_NETWORKS, INTERNAL_SHORTCUT_ID, internalShortcutDoc, defaultShortcuts };
+module.exports = { DEFAULT_INTERNAL_NETWORKS, internalShortcutDoc, defaultShortcuts };

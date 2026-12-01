@@ -148,23 +148,24 @@ ok($writtenCount > 0, 'test sessions go from an internal network out');
 is(sessionCount(\&viewerGet, $outbound), $writtenCount, '$internal finds the sessions its ranges do');
 is(sessionCount(\&multiGet, $outbound), sessionCount(\&multiGet, "ip.src == $internalWritten && ip.dst != $internalWritten"), '$internal finds the sessions its ranges do on a multi viewer');
 
-# the viewer creates a saved one, once, which searches then look up
-is(viewerGet('/regressionTests/createInternalShortcut')->{created}, 1, 'the viewer creates the internal shortcut');
-is(viewerGet('/regressionTests/createInternalShortcut')->{created}, 0, 'only once');
-doTest('ip.src == $internal', qq({"terms":{"source.ip":{"index":"tests_lookups","path":"ip","id":"internal"}}}));
+# the primary viewer creates a saved one, once, which searches then look up
+my $internalId = viewerGet('/regressionTests/createInternalShortcut')->{id};
+ok($internalId, 'the viewer creates the internal shortcut');
+ok(!viewerGet('/regressionTests/createInternalShortcut')->{id}, 'only once');
+doTest('ip.src == $internal', qq({"terms":{"source.ip":{"index":"tests_lookups","path":"ip","id":"$internalId"}}}));
 is(sessionCount(\&viewerGet, $outbound), $writtenCount, 'the saved one starts as private address space');
 
 # an admin sets it to the site's networks
-my $saved = viewerPutToken('/api/shortcut/internal', '{"name":"internal","type":"ip","value":"10.0.0.0/8","roles":["arkimeUser"]}', $token);
+my $saved = viewerPutToken("/api/shortcut/$internalId", '{"name":"internal","type":"ip","value":"10.0.0.0/8","roles":["arkimeUser"]}', $token);
 ok($saved->{success}, 'an admin sets the internal shortcut');
 is(sessionCount(\&viewerGet, $outbound), sessionCount(\&viewerGet, 'ip.src == 10.0.0.0/8 && ip.dst != 10.0.0.0/8'), '$internal is what the admin set');
 
 # a saved internal of another type doesn't stop an ip search falling back
-viewerDeleteToken('/api/shortcut/internal', $token);
+viewerDeleteToken("/api/shortcut/$internalId", $token);
 my $stringInternal = viewerPostToken('/api/shortcut', '{"name":"internal","type":"string","value":"astring"}', $token)->{shortcut}->{id};
 doTest('ip.src == $internal', qq({"bool":{"should":[{"terms":{"source.ip":$internal}}]}}));
 doTest('host.http == $internal', qq({"terms":{"http.host":{"index":"tests_lookups","path":"string","id":"$stringInternal"}}}));
-is(viewerGet('/regressionTests/createInternalShortcut')->{created}, 0, "it isn't created when a shortcut has the name");
+ok(!viewerGet('/regressionTests/createInternalShortcut')->{id}, "it isn't created when a shortcut has the name");
 viewerDeleteToken("/api/shortcut/$stringInternal", $token);
 
 doTest('ip.src == 1:2:3', qq({"term":{"source.ip":"1:2:3::/48"}}));

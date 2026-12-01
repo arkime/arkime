@@ -8,8 +8,6 @@
 
 'use strict';
 
-const ArkimeDb = require('../common/arkimeDb');
-
 // Names match the layouts each backend used before collections
 const COLLECTIONS = {
   views: {},
@@ -169,17 +167,6 @@ class DbUsersImpl {
 
   async deleteShortcut (id) {
     if (!await this.#shortcuts.delete(id)) { throw new Error('Shortcut not found'); }
-  }
-
-  // Creates it with this id unless the id is taken, false when it was
-  async createShortcutOnce (id, doc) {
-    try {
-      await this.#shortcuts.put(id, doc, { createOnly: true });
-      return true;
-    } catch (err) {
-      if (err instanceof ArkimeDb.ConflictError) { return false; }
-      throw err;
-    }
   }
 
   async setShortcut (id, doc) {

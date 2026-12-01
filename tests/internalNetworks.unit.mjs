@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const cjsRequire = createRequire(import.meta.url);
-const { DEFAULT_INTERNAL_NETWORKS, INTERNAL_SHORTCUT_ID, internalShortcutDoc, defaultShortcuts } = cjsRequire('../viewer/internalNetworks.js');
+const { DEFAULT_INTERNAL_NETWORKS, internalShortcutDoc, defaultShortcuts } = cjsRequire('../viewer/internalNetworks.js');
 
 describe('DEFAULT_INTERNAL_NETWORKS', () => {
   test('private address space, IPv4 and IPv6', () => {
@@ -23,7 +23,6 @@ describe('DEFAULT_INTERNAL_NETWORKS', () => {
 describe('internalShortcutDoc', () => {
   test('a saved ip shortcut named internal, shared with everyone and owned by no one', () => {
     const doc = internalShortcutDoc();
-    assert.equal(INTERNAL_SHORTCUT_ID, 'internal');
     assert.equal(doc.name, 'internal');
     assert.deepEqual(doc.ip, DEFAULT_INTERNAL_NETWORKS);
     assert.deepEqual(doc.roles, ['arkimeUser']);
