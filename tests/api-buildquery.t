@@ -1,4 +1,4 @@
-use Test::More tests => 360;
+use Test::More tests => 362;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -140,6 +140,10 @@ doTest('ip.src == $internal && ip.dst != $internal', qq({"bool":{"filter":[{"boo
 doTest('port == $internal', 'shortcut must be of type number');
 doTest('host.http == $internal', 'shortcut must be of type string');
 doTest('host.http == $*in*', qq({"bool":{"should":[{"terms":{"http.host":{"index":"tests_lookups","path":"string","id":"$stringshort1"}}},{"terms":{"http.host":{"index":"tests_lookups","path":"string","id":"$stringshort2"}}}]}}));
+# a wildcard adds the default internal only on an ip field
+my $intport = viewerPostToken('/api/shortcut', '{"name":"intport","type":"number","value":"80"}', $token)->{shortcut}->{id};
+doTest('port.src == $int*', qq({"terms":{"source.port":{"index":"tests_lookups","path":"number","id":"$intport"}}}));
+viewerDeleteToken("/api/shortcut/$intport", $token);
 
 # the sessions its ranges written out find, on a viewer and a multi viewer
 my $outbound = 'ip.src == $internal && ip.dst != $internal';
@@ -154,6 +158,7 @@ my $internalId = viewerGet('/regressionTests/createInternalShortcut')->{id};
 ok($internalId, 'the viewer creates the internal shortcut');
 ok(!viewerGet('/regressionTests/createInternalShortcut')->{id}, 'only once');
 doTest('ip.src == $internal', qq({"terms":{"source.ip":{"index":"tests_lookups","path":"ip","id":"$internalId"}}}));
+doTest('ip.src == $intern*', qq({"terms":{"source.ip":{"index":"tests_lookups","path":"ip","id":"$internalId"}}}));
 is(sessionCount(\&viewerGet, $outbound), $writtenCount, 'the saved one starts as private address space');
 
 # an admin sets it to the site's networks
