@@ -55,7 +55,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4501 Removed the disableIp4Defrag setting, fragments are always reassembled
   - #4522 Cont3xt users can only set their own Threatstream host or SourceIP.io endpoint if it is in that section's allowedHosts or allowedEndpoints, which default to just the configured host or endpoint
   - #4522 Cont3xt disabled, viewRoles, locked, cachePolicy and cacheTimeout in the [VirusTotal] or [IPQualityScore] section now apply to all of their integrations, not just the one with that name
-  - #4525 Viewer, cont3xt, parliament and wise always use the sids store in the users db, and fail to start without a users db unless authMode=anonymous. Sessions are no longer kept in memory when there is no users db
+  - #4525 Viewer, cont3xt, parliament and wise always use the sids store in the users db, and fail to start without a users db unless authMode=anonymous. Sessions are no longer kept in memory when there is no users db. Every authMode now creates and writes the <prefix>sids_v50 index, so the users db account needs write access to it
 ## All
   - #4490 db.pl and ch.pl now skip the cert check for localhost, 127.x.x.x or ::1, matching capture and the node tools. ch.pl didn't skip it at all and db.pl only matched localhost and 127.0.0.1
   - #4490 Shark tab tshark minimum is now per release series, 4.4.19 on the 4.4 line and 4.6.4 on 4.6, up from a flat 4.4.15. Per series because a 4.6.0 is numerically above the 4.4 floor but was released before it
@@ -80,7 +80,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4519 Changing a password logs out the user's other sessions
   - #4519 A usersAdmin can no longer update a user with an admin role they don't have
   - #4519 Fix several auth and user auto-create issues found in a security review
-  - #4525 Browser cookie tokens use a key from serverSecret and a random salt kept in the users db sids store, so a cookie can't be used to guess the serverSecret offline. Nodes still need the same serverSecret and users db to accept each other's cookies, and open pages need one reload after upgrading. A multi viewer reading users through multies uses the serverSecret alone, as before
+  - #4525 With v6Compatible=false browser cookie tokens use a key from serverSecret and a random salt kept in the users db sids store, so a cookie can't be used to guess the serverSecret offline. Only set it once every node runs this version, older versions refuse these cookies, and unless the load balancer is sticky open pages may need a reload until every node is switched. Nodes need the same serverSecret and users db to accept each other's cookies, a multi viewer reading users through multies uses the serverSecret alone
 ## Capture
   - #4459 Add --followlinks, and --followlinks on add-file/add-dir, to follow symlinks in offline directories
   - #4459 Fix pcap-over-ip with several peers: each connection now has its own link type and bpf filter, and a bad link type closes only that connection instead of stopping capture

@@ -85,7 +85,7 @@ class Auth {
    * @param {string} options.userNameHeader In header auth mode, which http header has the user id
    * @param {string} options.passwordSecret=password For basic/digest mode, what password to use to encrypt the password hash
    * @param {string} options.serverSecret=passwordSecret What password is used to encrypt S2S auth
-   * @param {boolean} options.v6Compatible=true Accept what older versions send, like S2S and cookie tokens without a mac
+   * @param {boolean} options.v6Compatible=true Accept what older versions send, like S2S tokens without a mac, and make browser cookie tokens they accept
    * @param {string} options.requiredAuthHeader In header auth mode, another header can be required
    * @param {string} options.requiredAuthHeaderVal In header auth mode, a comma separated list of values for requiredAuthHeader, if none are matched the user will not be authorized
    * @param {boolean} options.s2s Support s2s auth also
@@ -1645,7 +1645,8 @@ class Auth {
   // PBKDF2(serverSecret, salt) with one random salt kept in the sids store.
   // Without the db a cookie can't be used to test serverSecret guesses, nodes
   // sharing the db and serverSecret accept each other's cookies, and a node
-  // with a different serverSecret doesn't.
+  // with a different serverSecret doesn't. While v6Compatible they are still
+  // minted as s2s tokens so older nodes accept them, and both kinds are accepted.
   static #COOKIE_RE = /^c1\.([0-9a-f]{24})\.([0-9a-f]{2,16384})\.([0-9a-f]{32})$/;
   static #OGURL_MAX = 16384; // base64 ogurl token length login accepts
 
@@ -1683,7 +1684,7 @@ class Auth {
 
   // Requests wait for the key, up to 30s if the db is slow to answer at startup
   static #waitCookieKey (req, res, next) {
-    if (Auth.#cookieKey) { return next(); }
+    if (Auth.#cookieKey || Auth.#v6Compatible) { return next(); }
     Auth.cookieReady().then(() => next());
   }
 
@@ -1701,6 +1702,10 @@ class Auth {
    * Encrypt an object into a cookie token, name binds it to one cookie
    */
   static obj2cookie (obj, cookieName) {
+    // older versions only accept s2s style tokens, the name goes inside instead
+    if (Auth.#v6Compatible) {
+      return Auth.obj2auth(obj !== null && typeof obj === 'object' ? { ...obj, cookie: cookieName } : obj);
+    }
     if (!Auth.#cookieKey) { throw new Error('Cookie key not loaded'); }
 
     const iv = crypto.randomBytes(12);
@@ -1715,6 +1720,15 @@ class Auth {
    * Decrypt a cookie token made by obj2cookie with the same name
    */
   static cookie2obj (token, cookieName) {
+    if (Auth.#v6Compatible && typeof token === 'string' && (token[0] === '{' || token.startsWith('%7B%22'))) {
+      const obj = Auth.auth2obj(token);
+      if (obj !== null && typeof obj === 'object') {
+        // one made by an older version has no name
+        if (obj.cookie !== undefined && obj.cookie !== cookieName) { throw new Error('Incorrect auth supplied'); }
+        delete obj.cookie;
+      }
+      return obj;
+    }
     try {
       const m = typeof token === 'string' ? token.match(Auth.#COOKIE_RE) : null;
       if (!m || !Auth.#cookieKey) { throw new Error('Malformed cookie token'); }
