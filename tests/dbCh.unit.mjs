@@ -750,6 +750,30 @@ class PairCH extends DbCHImpl {
   }
 }
 
+describe('ClickHouse fixed width ranges ordered', () => {
+  const search = async (order) => {
+    const ch = new PairCH({ sessionsDbUrl: 'clickhouse://127.0.0.1:1/arkime', prefix: 'tests_' });
+    await ch.schemaReady;
+    ch.sqls = [];
+    await ch.searchSessions('tests_sessions3-*', {
+      size: 0,
+      query: { match_all: {} },
+      aggregations: { ranges: { histogram: { field: 'destination.port', interval: 1024, min_doc_count: 1, ...(order ? { order } : {}) }, aggs: { m0: { sum: { field: 'network.bytes' } } } } }
+    });
+    return ch.sqls.find(s => s.includes('GROUP BY key'));
+  };
+
+  test('by a metric, its ties by count', async () => {
+    const sql = await search([{ m0: 'desc' }, { _count: 'desc' }]);
+    assert.ok(sql.includes('ORDER BY `m0` DESC, doc_count DESC, key ASC'), sql);
+  });
+
+  test('by one key, or by range with none', async () => {
+    assert.ok((await search({ _count: 'desc' })).includes('ORDER BY doc_count DESC, key ASC'));
+    assert.ok((await search()).includes('ORDER BY key ASC, key ASC'));
+  });
+});
+
 describe('ClickHouse terms of listed values under terms', () => {
   const ips = ['10.0.0.1', '10.0.0.2', '10.0.0.3'];
   const bytes = { m0: { sum: { field: 'network.bytes' } } };

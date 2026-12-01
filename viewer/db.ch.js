@@ -116,14 +116,16 @@ function chError (feature) {
  * breaking the ties of the one before (a metric, then its ties by count).
  * @param {object|object[]} order - the terms aggregation's order
  * @param {(orderKey: string) => string} exprFor - the column a key orders by
+ * @param {string[]} [fallback] - [key, dir] with no order: a terms agg's
+ *   _count DESC, a histogram's _key ASC
  * @returns {string} e.g. "`m` ASC, doc_count DESC"
  * @ignore
  */
-function termsOrderBy (order, exprFor) {
+function termsOrderBy (order, exprFor, fallback = ['_count', 'DESC']) {
   const list = (Array.isArray(order) ? order : (order ? [order] : []))
     .map(o => { const key = Object.keys(o || {})[0]; return key && [key, String(o[key]).toUpperCase() === 'ASC' ? 'ASC' : 'DESC']; })
     .filter(Boolean);
-  if (!list.length) { list.push(['_count', 'DESC']); }
+  if (!list.length) { list.push(fallback); }
   return list.map(([key, dir]) => `${exprFor(key)} ${dir}`).join(', ');
 }
 
@@ -1542,16 +1544,18 @@ class DbCHImpl {
     }
     const metricSelect = metricSubs.map(([subName, subAgg]) => `${this.metricExpression(subAgg)} AS ${quoteIdent(subName)}`);
 
-    const orderKey = Object.keys(histo.order || {})[0] || '_key';
-    const orderDir = String(histo.order?.[orderKey] || 'asc').toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
-    let orderExpr = 'key';
-    if (orderKey === '_count') { orderExpr = 'doc_count'; } else if (orderKey !== '_key' && metricSubs.some(([subName]) => subName === metricOrderName(orderKey))) { orderExpr = quoteIdent(metricOrderName(orderKey)); }
+    // one order or a list (a metric, then its ties by count), as terms
+    const orderBy = termsOrderBy(histo.order, (orderKey) => {
+      if (orderKey === '_count') { return 'doc_count'; }
+      if (orderKey !== '_key' && metricSubs.some(([subName]) => subName === metricOrderName(orderKey))) { return quoteIdent(metricOrderName(orderKey)); }
+      return 'key';
+    }, ['_key', 'ASC']);
 
     // a row without the field isn't a bucket: the exists predicate keeps a
     // default valued column out, isNotNull a Nullable one
     const present = this.translateClause({ exists: { field } });
     const select = [`${keyExpr} AS key`, 'count() AS doc_count', ...metricSelect].join(', ');
-    const rows = (await this.query(`SELECT ${select} FROM ${this.tableName()} WHERE (${where}) AND (${present}) GROUP BY key HAVING isNotNull(key) ORDER BY ${orderExpr} ${orderDir}, key ASC LIMIT ${bucketLimit(budget)}`)).data || [];
+    const rows = (await this.query(`SELECT ${select} FROM ${this.tableName()} WHERE (${where}) AND (${present}) GROUP BY key HAVING isNotNull(key) ORDER BY ${orderBy}, key ASC LIMIT ${bucketLimit(budget)}`)).data || [];
     const buckets = rows.map(row => {
       const bucket = { key: Number(row.key), doc_count: Number(row.doc_count) };
       for (const [subName] of metricSubs) { bucket[subName] = { value: row[subName] ?? 0 }; }
