@@ -1,4 +1,4 @@
-use Test::More tests => 359;
+use Test::More tests => 360;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -139,6 +139,7 @@ doTest('ip.src == $intern*', qq({"bool":{"should":[{"terms":{"source.ip":$intern
 doTest('ip.src == $internal && ip.dst != $internal', qq({"bool":{"filter":[{"bool":{"should":[{"terms":{"source.ip":$internal}}]}},{"bool":{"must_not":[{"terms":{"destination.ip":$internal}}]}}]}}));
 doTest('port == $internal', 'shortcut must be of type number');
 doTest('host.http == $internal', 'shortcut must be of type string');
+doTest('host.http == $*in*', qq({"bool":{"should":[{"terms":{"http.host":{"index":"tests_lookups","path":"string","id":"$stringshort1"}}},{"terms":{"http.host":{"index":"tests_lookups","path":"string","id":"$stringshort2"}}}]}}));
 
 # the sessions its ranges written out find, on a viewer and a multi viewer
 my $outbound = 'ip.src == $internal && ip.dst != $internal';
