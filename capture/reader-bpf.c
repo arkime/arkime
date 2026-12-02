@@ -30,7 +30,6 @@ void reader_bpf_init(const char *UNUSED(name))
 #include <ifaddrs.h>
 
 extern ArkimeConfig_t        config;
-extern ArkimePcapFileHdr_t   pcapFileHeader;
 
 typedef struct {
     int                  fd;
@@ -49,7 +48,7 @@ LOCAL ArkimeReaderStats_t   gStats;
 LOCAL ARKIME_LOCK_DEFINE(gStats);
 
 /******************************************************************************/
-int reader_bpf_stats(ArkimeReaderStats_t *stats)
+LOCAL int reader_bpf_stats(ArkimeReaderStats_t *stats)
 {
     ARKIME_LOCK(gStats);
     memset(&gStats, 0, sizeof(gStats));
@@ -73,7 +72,6 @@ LOCAL void *reader_bpf_thread(gpointer readerv)
     struct pollfd pfd;
     struct bpf_hdr *bh;
     u_char *p;
-    int bytes;
     int caplen;
     int initFunc = arkime_get_named_func("arkime_reader_thread_init");
     arkime_call_named_func(initFunc, reader->interfacePos, NULL);
@@ -86,7 +84,7 @@ LOCAL void *reader_bpf_thread(gpointer readerv)
     pfd.events = POLLIN;
 
     while (!config.quitting) {
-        bytes = read(reader->fd, reader->buf, reader->bufsize);
+        int bytes = read(reader->fd, reader->buf, reader->bufsize);
         if (bytes < 0) {
             if (errno != EINTR && errno != EAGAIN) {
                 LOG("BPF read error on %s: %s", config.interface[reader->interfacePos], strerror(errno));
@@ -127,6 +125,15 @@ LOCAL void *reader_bpf_thread(gpointer readerv)
                 LOGEXIT("ERROR - Arkime requires full packet captures caplen: %d pktlen: %d\n"
                         "See https://arkime.com/faq#arkime_requires_full_packet_captures_error",
                         caplen, bh->bh_datalen);
+            }
+
+            // pktlen is 16 bits, usually LRO is still enabled
+            if (unlikely(bh->bh_caplen > ARKIME_PACKET_MAX_LEN)) {
+                LOG_RATE(60, "WARNING - Skipping packet of %u bytes, max is %d\n"
+                         "See https://arkime.com/faq#arkime_requires_full_packet_captures_error",
+                         bh->bh_caplen, ARKIME_PACKET_MAX_LEN);
+                p += BPF_WORDALIGN(bh->bh_hdrlen + bh->bh_caplen);
+                continue;
             }
 
             ArkimePacket_t *packet = arkime_packet_alloc();
@@ -174,25 +181,17 @@ LOCAL int open_bpf_device()
 /******************************************************************************/
 LOCAL void bpf_set_filter(ArkimeBpf_t *reader, const char *filterstr)
 {
-    pcap_t *dpcap = pcap_open_dead(pcapFileHeader.dlt, pcapFileHeader.snaplen);
-    if (!dpcap) {
-        CONFIGEXIT("Failed to create dead pcap handle for BPF filter compilation");
-    }
-
-    if (pcap_compile(dpcap, &reader->bpf, filterstr, 1, PCAP_NETMASK_UNKNOWN) == -1) {
-        CONFIGEXIT("BPF filter compilation failed for '%s': %s", filterstr, pcap_geterr(dpcap));
-    }
+    arkime_readers_compile_bpf("BPF", DLT_EN10MB, config.snapLen, filterstr, &reader->bpf);
 
     if (ioctl(reader->fd, BIOCSETF, &reader->bpf) < 0) {
         CONFIGEXIT("Failed to set BPF filter: %s", strerror(errno));
     }
 
     reader->hasBpf = TRUE;
-    pcap_close(dpcap);
 }
 
 /******************************************************************************/
-void reader_bpf_start()
+LOCAL void reader_bpf_start()
 {
     char name[100];
     for (int i = 0; i < numReaders; i++) {
@@ -202,7 +201,7 @@ void reader_bpf_start()
 }
 
 /******************************************************************************/
-void reader_bpf_exit()
+LOCAL void reader_bpf_exit()
 {
     for (int i = 0; i < numReaders; i++) {
         if (readers[i].fd >= 0) {
@@ -228,7 +227,8 @@ void reader_bpf_init(const char *UNUSED(name))
         CONFIGEXIT("bpfBufferSize=%d not divisible by pagesize %d", buffersize, getpagesize());
     }
 
-    arkime_packet_set_dltsnap(DLT_EN10MB, config.snapLen);
+    for (int i = 0; config.interface[i]; i++)
+        arkime_packet_set_interface(i, 0, DLT_EN10MB, config.snapLen);
 
     struct ifreq ifr;
     numReaders = 0;
@@ -274,13 +274,13 @@ void reader_bpf_init(const char *UNUSED(name))
         }
 
         if (config.debug) {
-            LOG("BPF buffer size for interface %s: %u", config.interface[i], blen);
+            LOG("BPF buffer size for interface %s: %d", config.interface[i], blen);
         }
 
         reader->bufsize = blen;
         reader->buf = malloc(blen);
         if (!reader->buf) {
-            CONFIGEXIT("Failed to allocate BPF buffer of size %u", blen);
+            CONFIGEXIT("Failed to allocate BPF buffer of size %d", blen);
         }
 
         // Set promiscuous mode

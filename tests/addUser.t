@@ -1,9 +1,10 @@
 # Test addUser.js and general authentication
-use Test::More tests => 133;
+use Test::More tests => 167;
 use Test::Differences;
 use Data::Dumper;
 use ArkimeTest;
 use JSON;
+use Digest::MD5 qw(md5_hex);
 use strict;
 
 viewerGet("/regressionTests/deleteAllUsers");
@@ -114,6 +115,52 @@ $ArkimeTest::userAgent->credentials( "$ArkimeTest::host:8126", 'Moloch', 'authte
 $response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8126/");
 is ($response->code, 200);
 
+# Bad Digest headers, sent without letting LWP answer the challenge
+my $noAuthUA = LWP::UserAgent->new(timeout => 10, max_redirect => 0);
+$response = $noAuthUA->get("http://$ArkimeTest::host:8126/");
+is ($response->code, 401);
+like ($response->header('WWW-Authenticate'), qr/Digest realm="Moloch", nonce="[0-9a-f]+\.[0-9a-f]+\.[0-9a-f]+", algorithm=MD5, qop="auth"/);
+
+$response = $noAuthUA->get("http://$ArkimeTest::host:8126/", Authorization => 'Digest ' . ('a,' x 3000));
+is ($response->code, 400);
+
+$response = $noAuthUA->get("http://$ArkimeTest::host:8126/", Authorization => 'Digest username="authtest2", realm="Moloch');
+is ($response->code, 400);
+
+$response = $noAuthUA->get("http://$ArkimeTest::host:8126/", Authorization => 'Digest username="authtest2", realm="Moloch", nonce="abc", uri="/", qop=auth, nc=00000001, cnonce="x", response="00000000000000000000000000000000"');
+is ($response->code, 401);
+
+# A high byte in a 32 char response or nonce must be rejected, not throw in the compare
+my ($nonce) = $response->header('WWW-Authenticate') =~ /nonce="([^"]+)"/;
+$response = $noAuthUA->get("http://$ArkimeTest::host:8126/", Authorization => "Digest username=\"authtest2\", realm=\"Moloch\", nonce=\"$nonce\", uri=\"/\", qop=auth, nc=00000001, cnonce=\"x\", response=\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\xe9\"");
+is ($response->code, 401);
+$response = $noAuthUA->get("http://$ArkimeTest::host:8126/", Authorization => "Digest username=\"authtest2\", realm=\"Moloch\", nonce=\"1.2.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\xe9\", uri=\"/\", qop=auth, nc=00000001, cnonce=\"x\", response=\"00000000000000000000000000000000\"");
+is ($response->code, 401);
+like ($response->header('WWW-Authenticate'), qr/^Digest realm="Moloch"/);
+
+# A nonce this viewer didn't sign (another viewer, restart) is stale, so the right password gets a silent retry
+sub digestAuth {
+  my ($user, $pass, $nonce) = @_;
+  my $ha1 = md5_hex("$user:Moloch:$pass");
+  my $ha2 = md5_hex("GET:/");
+  my $resp = md5_hex("$ha1:$nonce:00000001:x:auth:$ha2");
+  return "Digest username=\"$user\", realm=\"Moloch\", nonce=\"$nonce\", uri=\"/\", qop=auth, nc=00000001, cnonce=\"x\", response=\"$resp\"";
+}
+my $otherNonce = sprintf("%x", time()) . '.0123456789abcdef.' . ('0' x 32);
+$response = $noAuthUA->get("http://$ArkimeTest::host:8126/", Authorization => digestAuth('authtest2', 'authtest2', $otherNonce));
+is ($response->code, 401);
+like ($response->header('WWW-Authenticate'), qr/, stale=true$/);
+$response = $noAuthUA->get("http://$ArkimeTest::host:8126/", Authorization => digestAuth('authtest2', 'wrong', $otherNonce));
+is ($response->code, 401);
+unlike ($response->header('WWW-Authenticate'), qr/stale/);
+($nonce) = $response->header('WWW-Authenticate') =~ /nonce="([^"]+)"/;
+$response = $noAuthUA->get("http://$ArkimeTest::host:8126/", Authorization => digestAuth('authtest2', 'authtest2', $nonce));
+is ($response->code, 302);
+
+# Digest repeats the url in the Authorization header, long urls must still work
+$response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8126/?x=" . ('a' x 5000));
+is ($response->code, 200);
+
 # /receiveSession
 $response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8126/receiveSession");
 is ($response->content, "receive session only allowed s2s");
@@ -143,10 +190,12 @@ $response = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8126/api/uplo
         file => [undef, 'a;rm -rf x$(id).pcap', 'Content-Type' => 'application/octet-stream', Content => 'notreallyapcap']
     ]);
 is ($response->code, 200);
-like ($response->content, qr/^true  --tag good --tag badtag --tag x arm-rfxid\.pcap &#47;tmp&#47;[0-9a-f]{32}<br>/);
-my ($tmpFile) = $response->content =~ /&#47;tmp&#47;([0-9a-f]{32})/;
-ok (defined $tmpFile, "upload tmp file name returned");
-ok (!-e "/tmp/$tmpFile", "upload tmp file removed");
+is ($response->content, "Upload succeeded");
+my $uploadOut = do { local $/; open my $fh, '<', '/tmp/arkime.test3.upload'; <$fh> };
+like ($uploadOut, qr{^--tag good --tag badtag --tag x arm-rfxid\.pcap /tmp/[0-9a-f]{32} \.\./tests/config\.test\.ini$}m, "upload command gets the config arg as given");
+my ($tmpFile) = $uploadOut =~ m{/tmp/([0-9a-f]{32})};
+ok (defined $tmpFile && !-e "/tmp/$tmpFile", "upload tmp file removed");
+unlink '/tmp/arkime.test3.upload';
 
 # No arkimeUser role
 $ArkimeTest::userAgent->credentials( "$ArkimeTest::host:8126", 'Moloch', 'test8', 'test8' );
@@ -222,6 +271,52 @@ is ($rjson->{success}, 0, "receiveSession missing saveId");
 is ($rjson->{i18n}, "api.sessions.missingSaveId", "receiveSession missing saveId i18n");
 is ($response->code, 200);
 
+sub receiveSession {
+    my ($saveId, $sid, $noPcap) = @_;
+    $sid = "3\@receivetest:" . ($sid // $saveId) if ($sid // '') !~ /@/;
+    my $session = '{"id":"' . $sid . '","node":"receivetest","packetPos":[-1,24],"firstPacket":1}';
+    my $pcap = $noPcap ? '' : pack("VvvlVVV", 0xa1b2c3d4, 2, 4, 0, 0, 65535, 1) . pack("VVVV", 1, 0, 24, 24) . ("\0" x 24);
+    my $path = "/receiveSession?saveId=$saveId";
+    return $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8126$path", ':x-arkime-auth' => '{"path": "' . $path . '", "user": "authtest2", "date": ' . time() * 1000 .'}',
+        'Content-Type' => 'application/octet-stream', Content => pack("NNN", length($session), 0, length($pcap)) . $session . $pcap);
+}
+
+# /receiveSession - a saveId naming an inherited builtin used to make the write stream fail and exit the viewer
+$response = receiveSession("toString");
+like ($response->content, qr/"success":\s*true/, "receiveSession saveId=toString accepted");
+sleep(2);
+$response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8126/receiveSession");
+isnt ($response->header('Client-Warning') // '', 'Internal response', "viewer still running after saveId=toString");
+
+# /receiveSession - the sender is told when the pcap can't be written, a later chunk for the same saveId reopens the file r+
+$response = receiveSession("receivefail");
+like ($response->content, qr/"success":\s*true/, "receiveSession first chunk accepted");
+unlink glob("/tmp/test3-*-receivefail.pcap");
+$response = receiveSession("receivefail", "receivefail2");
+like ($response->content, qr/"success":\s*false/, "receiveSession reports pcap write failure");
+ok (!sessionGet(8126, "3\@receivetest:receivefail2")->{found}, "session not indexed when its pcap write failed");
+$response = receiveSession("receivefail", "receivefail3");
+like ($response->content, qr/"success":\s*true/, "receiveSession after a failed write starts a new pcap");
+ok (sessionGet(8126, "3\@receivetest:receivefail3")->{found}, "session after a failed write indexed");
+
+# /receiveSession - a session without packets reports when it can't be indexed
+$response = receiveSession("receivenopcap", '9@receivetest:x', 1);
+like ($response->content, qr/"success":\s*false/, "receiveSession reports session indexing failure");
+
+# /receiveSession - a received session is indexed once its pcap is written, pointing at the new file
+$response = receiveSession("receiveok");
+like ($response->content, qr/"success":\s*true/, "receiveSession with pcap accepted");
+my $received = sessionGet(8126, "3\@receivetest:receiveok");
+is ($received->{_source}->{srcNode}, "receivetest", "received session indexed");
+ok ($received->{_source}->{packetPos}->[0] < 0 && -e glob("/tmp/test3-*-receiveok.pcap"), "received session points at written pcap");
+sessionDelete(8126, "3\@receivetest:$_") for (qw(toString receivefail receivefail3 receiveok));
+esDelete("/tests2_sessions3-receivetest");
+
+clusterDeleteWhere(8124, "files", {'$or' => [map { {name => {'$wildcard' => "*-$_.pcap"}} } qw(toString receivefail receiveok)]});
+unlink glob("/tmp/test3-*-receiveok.pcap");
+unlink glob("/tmp/test3-*-receivefail.pcap");
+unlink glob("/tmp/test3-*-toString.pcap");
+
 # /users - bad
 $ArkimeTest::userAgent->credentials( "$ArkimeTest::host:8126", 'Moloch', 'test7', 'test7');
 $response = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8126/users", "x-arkime-cookie" => $test7Token);
@@ -296,7 +391,7 @@ ok(!grep(/^role:headerRole$/, @{$sameReq->{roles}}), "sameequser loses role:head
 #### JWT Auth Header tests (test4 node on port 8127)
 
 # Valid JWT with short_id claim — should auto-create user
-$response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8127/", 'x-jwt-data' => 'eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzaG9ydF9pZCI6Imp3dHVzZXIxIiwicHJlZmVycmVkX3VzZXJuYW1lIjoiSldUIFVzZXIgMSJ9.fakesig');
+$response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8127/", 'x-jwt-data' => 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzaG9ydF9pZCI6Imp3dHVzZXIxIiwicHJlZmVycmVkX3VzZXJuYW1lIjoiSldUIFVzZXIgMSJ9.fakesig');
 is ($response->code, 200, "JWT header auth success");
 
 # Verify user was created with short_id as userId
@@ -312,18 +407,32 @@ $response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8127/", 'x-jwt
 is ($response->code, 403, "Invalid JWT returns 403");
 is ($response->content, '{"success":false,"text":"Invalid JWT in header"}');
 
+# Unsigned, expired, not yet valid and signatureless JWTs — should 403, sac- so getUser won't auto create
+$response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8127/", 'x-jwt-data' => 'eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzaG9ydF9pZCI6InNhYy1qd3R1c2VyMyJ9.fakesig');
+is ($response->code, 403, "JWT with alg none returns 403");
+is ($response->content, '{"success":false,"text":"Invalid JWT in header"}');
+$response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8127/", 'x-jwt-data' => 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzaG9ydF9pZCI6InNhYy1qd3R1c2VyMyIsImV4cCI6MTAwMDAwMDAwMH0.fakesig');
+is ($response->code, 403, "Expired JWT returns 403");
+is ($response->content, '{"success":false,"text":"Invalid JWT in header"}');
+$response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8127/", 'x-jwt-data' => 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzaG9ydF9pZCI6InNhYy1qd3R1c2VyMyIsIm5iZiI6NDAwMDAwMDAwMH0.fakesig');
+is ($response->code, 403, "Not yet valid JWT returns 403");
+$response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8127/", 'x-jwt-data' => 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzaG9ydF9pZCI6InNhYy1qd3R1c2VyMyJ9.');
+is ($response->code, 403, "JWT without a signature returns 403");
+$response = viewerGet("/regressionTests/getUser/sac-jwtuser3");
+ok(!defined $response->{userId}, "Rejected JWTs did not create sac-jwtuser3");
+
 # JWT without the required short_id claim — should 403
-$response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8127/", 'x-jwt-data' => 'eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJlbWFpbCI6InRlc3RAdGVzdC5jb20ifQ.fakesig');
+$response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8127/", 'x-jwt-data' => 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InRlc3RAdGVzdC5jb20ifQ.fakesig');
 is ($response->code, 403, "JWT without required claim returns 403");
 is ($response->content, '{"success":false,"text":"User name header is empty"}');
 
 # JWT with role: prefix in claim — should be rejected
-$response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8127/", 'x-jwt-data' => 'eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzaG9ydF9pZCI6InJvbGU6ZXZpbCIsInByZWZlcnJlZF91c2VybmFtZSI6IkhhY2tlciJ9.fakesig');
+$response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8127/", 'x-jwt-data' => 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzaG9ydF9pZCI6InJvbGU6ZXZpbCIsInByZWZlcnJlZF91c2VybmFtZSI6IkhhY2tlciJ9.fakesig');
 is ($response->code, 403, "JWT with role: prefix rejected");
 is ($response->content, '{"success":false,"text":"Cannot authenticate with role"}');
 
 # JWT with department claim — should get role:securityTeam via role mappings
-$response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8127/", 'x-jwt-data' => 'eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzaG9ydF9pZCI6Imp3dHVzZXIyIiwicHJlZmVycmVkX3VzZXJuYW1lIjoiSldUIFVzZXIgMiIsImRlcGFydG1lbnQiOiJzZWN1cml0eSJ9.fakesig');
+$response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8127/", 'x-jwt-data' => 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzaG9ydF9pZCI6Imp3dHVzZXIyIiwicHJlZmVycmVkX3VzZXJuYW1lIjoiSldUIFVzZXIgMiIsImRlcGFydG1lbnQiOiJzZWN1cml0eSJ9.fakesig');
 is ($response->code, 200, "JWT with department claim auth success");
 $response = viewerGet("/regressionTests/getUser/jwtuser2");
 ok(grep(/^role:securityTeam$/, @{$response->{roles}}), "jwtuser2 has role:securityTeam from JWT department claim");
@@ -332,8 +441,9 @@ ok(grep(/^arkimeUser$/, @{$response->{roles}}), "jwtuser2 still has arkimeUser")
 
 #### Form Auth tests (test5 node on port 8128)
 
-addUser("-n test5 formuser formuser formuser --roles arkimeUser");
-addUser("-n test5 formuser8 formuser8 formuser8 --roles 'parliamentUser' ");
+# a session auth node must not open the sids store from the script and die after adding
+is(addUser("-n test5 formuser formuser formuser --roles arkimeUser"), 0, "addUser exits 0 on a form auth node");
+is(addUser("-n test5 formuser8 formuser8 formuser8 --roles 'parliamentUser' "), 0, "addUser exits 0 on a form auth node");
 esGet("/_refresh");
 
 sub formLogin {

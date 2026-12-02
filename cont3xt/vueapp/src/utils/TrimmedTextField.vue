@@ -1,3 +1,7 @@
+<!--
+Copyright Yahoo Inc.
+SPDX-License-Identifier: Apache-2.0
+-->
 <template>
   <v-text-field
     :model-value="upstreamHasBetter ? vueModel.trim() : internalValue"
@@ -12,13 +16,6 @@
 // of the input (which will only then be included if they add a non-whitespace character after/before).
 
 import { ref, computed } from 'vue';
-
-defineProps({
-  modelValue: {
-    type: String,
-    default: ''
-  }
-});
 
 const vueModel = defineModel({ required: false, default: '', type: String });
 const internalValue = ref(vueModel.value);

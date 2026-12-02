@@ -71,7 +71,7 @@ class CronAPIs {
     } else if (!Config.getBool('multiES', false)) {
       const info = await Db.getQueriesNode();
       if (info.node === undefined) {
-        console.log(`WARNING - No cronQueries=true found in ${ArkimeConfig.configFile}, one and only one node MUST have cronQueries=true set for cron/hunts to work`);
+        console.log(`WARNING - No cronQueries=true found in ${Config.debug ? ArkimeConfig.configFile : 'config'}, one and only one node MUST have cronQueries=true set for cron/hunts to work`);
       } else if (Date.now() - info.updateTime > 2 * 60 * 1000) {
         console.log(`WARNING - cronQueries=true node '${info.node}' hasn't checked in lately, cron/hunts might be broken`);
       }
@@ -121,45 +121,30 @@ class CronAPIs {
     const user = req.settingUser;
     if (user.settings === undefined) { user.settings = {}; }
 
-    const roles = [...await user.getRoles()]; // es requires an array for terms search
+    const roles = [...await user.getRoles()];
 
-    const query = {
-      size: 1000,
-      sort: { created: { order: 'asc' } },
-      query: {
-        bool: {
-          must_not: [
-            { ids: { values: ['primary-viewer'] } }
-          ],
-          filter: [
-            {
-              bool: {
-                should: [
-                  { terms: { roles } }, // shared via user role
-                  { terms: { editRoles: roles } }, // shared via edit role
-                  { term: { users: user.userId } }, // shared via userId
-                  { term: { creator: user.userId } } // created by this user
-                ]
-              }
-            }
-          ]
-        }
-      }
+    let where = {
+      $or: [
+        { roles: { $in: roles } }, // shared via user role
+        { editRoles: { $in: roles } }, // shared via edit role
+        { users: user.userId }, // shared via userId
+        { creator: user.userId } // created by this user
+      ]
     };
 
     if (req.query.all && roles.includes('arkimeAdmin')) {
-      query.query.bool.filter = []; // remove sharing restrictions
+      where = null; // remove sharing restrictions
     }
 
     try {
-      const data = await Db.search('queries', query);
+      const data = await Db.searchQueries({ where, sort: { created: 'asc' }, size: 1000 });
 
       let queries = [];
 
-      if (data && data.hits && data.hits.hits) {
-        queries = data.hits.hits.map((item) => {
-          const key = item._id;
-          const result = item._source;
+      if (data?.data) {
+        queries = data.data.map((item) => {
+          const key = item.id;
+          const result = item.doc;
 
           if (user.userId !== result.creator && !user.hasRole('arkimeAdmin')) {
             // remove sensitive information for users this query is shared with (except arkimeAdmin)
@@ -225,6 +210,10 @@ class CronAPIs {
       return res.serverError(403, 'Notifier field must be an array of strings', 'api.crons.notifierMustBeArray');
     }
 
+    if (!await Notifier.canUseNotifiers(req.user, req.body.notifier)) {
+      return res.serverError(403, "You don't have access to one or more of these notifiers", 'api.crons.notifierNotAllowed');
+    }
+
     if (req.body.users !== undefined && !ArkimeUtil.isString(req.body.users, 0)) {
       return res.serverError(403, 'Users field must be a string', 'api.crons.usersMustBeString');
     }
@@ -250,7 +239,7 @@ class CronAPIs {
 
     // Convert notifier array to comma-separated string for storage
     if (req.body.notifier && req.body.notifier.length > 0) {
-      doc.doc.notifier = req.body.notifier.join(',');
+      doc.doc.notifier = [...new Set(req.body.notifier)].join(',');
     }
 
     if (ArkimeUtil.isString(req.body.description)) {
@@ -278,11 +267,11 @@ class CronAPIs {
     doc.doc.creator = userId || 'anonymous';
 
     try {
-      const { body: info } = await Db.indexNow('queries', null, doc.doc);
+      const id = await Db.createQuery(doc.doc);
 
       if (CronAPIs.#primaryViewer) { CronAPIs.processCronQueries(); }
 
-      doc.doc.key = info._id;
+      doc.doc.key = id;
       if (doc.doc.users) {
         doc.doc.users = doc.doc.users.join(',');
       }
@@ -373,7 +362,7 @@ class CronAPIs {
 
     // Convert notifier array to comma-separated string for storage
     if (req.body.notifier && req.body.notifier.length > 0) {
-      doc.doc.notifier = req.body.notifier.join(',');
+      doc.doc.notifier = [...new Set(req.body.notifier)].join(',');
     } else {
       doc.doc.notifier = '';
     }
@@ -383,12 +372,33 @@ class CronAPIs {
     }
 
     try {
-      const { body: { _source: cron } } = await Db.getQuery(key);
+      const cron = await Db.getQuery(key);
+      if (!cron) {
+        return res.serverError(404, 'Unknown resource');
+      }
+
+      // the owner or editRoles may have changed since checkResourceAccess read it
+      const settingUser = req.settingUser || req.user;
+      if (!req.user.hasRole(Auth.appAdminRole) && !(cron.creator && cron.creator === settingUser.userId) && !settingUser.hasRole(cron.editRoles)) {
+        return res.serverError(403, 'Permission denied');
+      }
+
+      // Only notifiers being added, an editor resaving a cron keeps the ones already on it
+      const current = Array.isArray(cron.notifier) ? cron.notifier : ArkimeUtil.isString(cron.notifier) ? cron.notifier.split(',') : [];
+      if (!await Notifier.canUseNotifiers(req.user, req.body.notifier?.filter(id => !current.includes(id)))) {
+        return res.serverError(403, "You don't have access to one or more of these notifiers", 'api.crons.notifierNotAllowed');
+      }
 
       // sets the owner if it has changed
       doc.doc.creator ??= req.body.creator;
       if (!await User.setOwner(req, res, doc.doc, cron, 'creator')) {
         return;
+      }
+
+      // new owner must re-enable and re-share edit, so a query can't run with someone else's access unreviewed
+      if (doc.doc.creator !== cron.creator) {
+        doc.doc.enabled = false;
+        doc.doc.editRoles = [];
       }
 
       if (doc.doc.enabled !== cron.enabled) { // the query was enabled or disabled
@@ -402,7 +412,7 @@ class CronAPIs {
       };
 
       try {
-        await Db.update('queries', key, doc, { refresh: true });
+        await Db.updateQuery(key, doc.doc);
       } catch (err) {
         console.log(`ERROR - ${req.method} /api/cron/%s`, ArkimeUtil.sanitizeStr(key), util.inspect(err, false, 50));
       }
@@ -453,7 +463,7 @@ class CronAPIs {
     }
 
     try {
-      await Db.deleteDocument('queries', key, { refresh: true });
+      await Db.deleteQuery(key);
       res.json({
         success: true,
         text: 'Deleted periodic query successfully',
@@ -472,9 +482,15 @@ class CronAPIs {
       return;
     }
 
-    const nodes = {};
+    // Keyed by session node, which sensors write
+    const nodes = Object.create(null);
 
     for (const item of list) {
+      // Both end up in the signed path and ids body sent to the remote node
+      if (!ViewerUtils.isSafeSegment(item.node) || !ViewerUtils.isSafeSegment(item.id)) {
+        console.log('ERROR - cron send skipping session with a bad node or id');
+        continue;
+      }
       if (!nodes[item.node]) {
         nodes[item.node] = [];
       }
@@ -542,8 +558,7 @@ class CronAPIs {
             resolve();
           });
           preq.setHeader('content-type', 'application/x-www-form-urlencoded');
-          preq.write('ids=');
-          preq.write(nodes[node].join(','));
+          preq.write('ids=' + encodeURIComponent(nodes[node].join(',')));
           preq.end();
           CronAPIs.#qlworking[url.pathname] = 'sent';
         });
@@ -609,7 +624,7 @@ class CronAPIs {
         if (hits.length > 0) {
           const doc = { doc: { count: (cq.count || 0) + count } };
           try {
-            await Db.update('queries', options.qid, doc, { refresh: true });
+            await Db.updateQuery(options.qid, doc.doc);
           } catch (err) {
             console.log('ERROR CRON - updating query', err);
           }
@@ -642,12 +657,11 @@ class CronAPIs {
     async.doWhilst(async () => {
       repeat = false;
       try {
-        const data = await Db.search('queries', { size: 1000 });
+        const data = await Db.searchQueries({ size: 1000 });
 
         const queries = {};
-        for (const item of data.hits.hits) {
-          if (item._id === 'primary-viewer') { continue; }
-          queries[item._id] = item._source;
+        for (const item of data.data) {
+          queries[item.id] = item.doc;
         }
 
         // Delayed by the max Timeout
@@ -677,6 +691,12 @@ class CronAPIs {
           }
           if (!user.enabled) {
             console.log(`CRON - User '${cq.creator}' has been disabled on users tab, either delete their cron jobs or enable them`);
+            continue;
+          }
+          if (user.getPermission('disableCron') === true) {
+            if (Config.debug) {
+              console.log(`CRON - User '${cq.creator}' has disableCron set, skipping '${cq.name}', either transfer their cron jobs or clear disableCron`);
+            }
             continue;
           }
 
@@ -720,12 +740,13 @@ class CronAPIs {
             continue;
           }
 
-          if (user.getExpression()) {
+          if (user.getExpressions().length > 0) {
             try {
               // Expression was set by admin, so assume email search ok
               arkimeparser.parser.yy.emailSearch = true;
-              const userExpression = arkimeparser.parse(user.getExpression());
-              query.query.bool.filter.push(userExpression);
+              for (const expression of user.getExpressions()) {
+                query.query.bool.filter.push(arkimeparser.parse(expression));
+              }
             } catch (e) {
               console.log("CRON - Couldn't compile user forced expression", user.getExpression(), e);
               continue;
@@ -749,7 +770,7 @@ class CronAPIs {
           };
 
           try {
-            await Db.update('queries', qid, doc, { refresh: true });
+            await Db.updateQuery(qid, doc.doc);
           } catch (err) {
             console.log('ERROR CRON - updating query', err);
           }
@@ -763,7 +784,7 @@ class CronAPIs {
             doc.doc.lastNotified = Math.floor(Date.now() / 1000);
 
             let urlPath = 'sessions?expression=';
-            const tags = cq.tags.split(',');
+            const tags = options.tags.split(','); // sanitized, cq.tags is raw user input
             for (let t = 0, tlen = tags.length; t < tlen; t++) {
               const tag = tags[t];
               urlPath += `tags%20%3D%3D%20${tag}`; // encoded ' == '
@@ -779,22 +800,14 @@ ${Config.arkimeWebURL()}${urlPath}${cq.description ? '\n' + ArkimeUtil.safeStr(c
 
             Db.refresh('*'); // Before sending alert make sure everything has been refreshed
 
-            // Handle multiple notifiers (stored as comma-separated string) - send in parallel, fire and forget
-            if (cq.notifier) {
-              const notifiers = cq.notifier.split(',');
-              for (const notifierId of notifiers) {
-                Notifier.issueAlert(notifierId, message, () => {});
-              }
-            }
+            Notifier.issueAlerts(cq.notifier, message);
 
             // persist the notification state so the 10-minute throttle works
             try {
-              await Db.update('queries', qid, {
-                doc: {
-                  lastNotified: doc.doc.lastNotified,
-                  lastNotifiedCount: doc.doc.lastNotifiedCount
-                }
-              }, { refresh: true });
+              await Db.updateQuery(qid, {
+                lastNotified: doc.doc.lastNotified,
+                lastNotifiedCount: doc.doc.lastNotifiedCount
+              });
             } catch (err) {
               console.log('ERROR CRON - updating lastNotified', err);
             }

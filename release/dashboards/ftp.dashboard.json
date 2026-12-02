@@ -1,0 +1,275 @@
+{
+  "name": "FTP",
+  "description": "FTP sessions: protocols == ftp",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == ftp",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "ftp.command",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "FTP sessions by ftp.command"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "FTP sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "FTP bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "ftp.filename",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Files"
+      },
+      {
+        "id": "w5",
+        "field": "ftp.responseCode",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Reply codes"
+      },
+      {
+        "id": "w6",
+        "field": "ftp.command",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Commands"
+      },
+      {
+        "id": "w7",
+        "field": "ftp.responseMsg",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Replies"
+      },
+      {
+        "id": "w8",
+        "field": "ftp.banner",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Server banners"
+      },
+      {
+        "id": "w9",
+        "field": "ftp.filename",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Files"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w11",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w12",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "ftp.command",
+          "ftp.filename",
+          "ftp.responseCode"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "FTP": "FTP",
+      "FTP sessions: protocols == ftp": "FTP-Sitzungen: protocols == ftp",
+      "Protocols": "Protokolle",
+      "FTP sessions by ftp.command": "FTP-Sitzungen nach ftp.command",
+      "FTP sessions": "FTP-Sitzungen",
+      "FTP bytes": "FTP-Bytes",
+      "Files": "Dateien",
+      "Reply codes": "Antwortcodes",
+      "Commands": "Befehle",
+      "Replies": "Antworten",
+      "Server banners": "Server-Banner",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "FTP": "FTP",
+      "FTP sessions: protocols == ftp": "Sesiones FTP: protocols == ftp",
+      "Protocols": "Protocolos",
+      "FTP sessions by ftp.command": "Sesiones FTP por ftp.command",
+      "FTP sessions": "Sesiones FTP",
+      "FTP bytes": "Bytes FTP",
+      "Files": "Archivos",
+      "Reply codes": "Códigos de respuesta",
+      "Commands": "Comandos",
+      "Replies": "Respuestas",
+      "Server banners": "Banners de servidor",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "FTP": "FTP",
+      "FTP sessions: protocols == ftp": "FTP-seansid: protocols == ftp",
+      "Protocols": "Protokollid",
+      "FTP sessions by ftp.command": "FTP-seansid ftp.command järgi",
+      "FTP sessions": "FTP-seansid",
+      "FTP bytes": "FTP-baidid",
+      "Files": "Failid",
+      "Reply codes": "Vastusekoodid",
+      "Commands": "Käsud",
+      "Replies": "Vastused",
+      "Server banners": "Serveri bännerid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "FTP": "FTP",
+      "FTP sessions: protocols == ftp": "Sessions FTP : protocols == ftp",
+      "Protocols": "Protocoles",
+      "FTP sessions by ftp.command": "Sessions FTP par ftp.command",
+      "FTP sessions": "Sessions FTP",
+      "FTP bytes": "Octets FTP",
+      "Files": "Fichiers",
+      "Reply codes": "Codes de réponse",
+      "Commands": "Commandes",
+      "Replies": "Réponses",
+      "Server banners": "Bannières serveur",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "FTP": "FTP",
+      "FTP sessions: protocols == ftp": "FTP セッション: protocols == ftp",
+      "Protocols": "プロトコル",
+      "FTP sessions by ftp.command": "ftp.command 別 FTP セッション",
+      "FTP sessions": "FTP セッション",
+      "FTP bytes": "FTP バイト",
+      "Files": "ファイル",
+      "Reply codes": "応答コード",
+      "Commands": "コマンド",
+      "Replies": "応答",
+      "Server banners": "サーバーバナー",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "FTP": "FTP",
+      "FTP sessions: protocols == ftp": "FTP 세션: protocols == ftp",
+      "Protocols": "프로토콜",
+      "FTP sessions by ftp.command": "ftp.command별 FTP 세션",
+      "FTP sessions": "FTP 세션",
+      "FTP bytes": "FTP 바이트",
+      "Files": "파일",
+      "Reply codes": "응답 코드",
+      "Commands": "명령",
+      "Replies": "응답",
+      "Server banners": "서버 배너",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "FTP": "FTP",
+      "FTP sessions: protocols == ftp": "Sessões FTP: protocols == ftp",
+      "Protocols": "Protocolos",
+      "FTP sessions by ftp.command": "Sessões FTP por ftp.command",
+      "FTP sessions": "Sessões FTP",
+      "FTP bytes": "Bytes FTP",
+      "Files": "Arquivos",
+      "Reply codes": "Códigos de resposta",
+      "Commands": "Comandos",
+      "Replies": "Respostas",
+      "Server banners": "Banners de servidor",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "FTP": "FTP",
+      "FTP sessions: protocols == ftp": "FTP 会话：protocols == ftp",
+      "Protocols": "协议",
+      "FTP sessions by ftp.command": "按 ftp.command 的 FTP 会话",
+      "FTP sessions": "FTP 会话",
+      "FTP bytes": "FTP 字节",
+      "Files": "文件",
+      "Reply codes": "应答码",
+      "Commands": "命令",
+      "Replies": "应答",
+      "Server banners": "服务器横幅",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "FTP": "FTPay",
+      "FTP sessions: protocols == ftp": "FTPay essionssay: otocolspray == ftpay",
+      "Protocols": "Otocolspray",
+      "FTP sessions by ftp.command": "FTPay essionssay byay ftpay.ommandcay",
+      "FTP sessions": "FTPay essionssay",
+      "FTP bytes": "FTPay esbytay",
+      "Files": "Ilesfay",
+      "Reply codes": "Eplyray odescay",
+      "Commands": "Ommandscay",
+      "Replies": "Epliesray",
+      "Server banners": "Erversay annersbay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
+  }
+}

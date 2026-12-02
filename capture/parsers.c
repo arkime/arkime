@@ -778,6 +778,7 @@ LOCAL int ntlmHostField;
 LOCAL int ntlmTargetField;
 LOCAL int ntlmVersionField;
 LOCAL int ntlmTypeField;
+LOCAL int ntlmAvFields[6];
 
 #define NTLM_NEGOTIATE_UNICODE   0x00000001
 #define NTLM_NEGOTIATE_VERSION   0x02000000
@@ -885,11 +886,30 @@ void arkime_parsers_ntlm_decode(ArkimeSession_t *session,
         hostPos    = 24;
         versionPos = 32;
         break;
-    case 2: // CHALLENGE_MESSAGE: target secbuf @12, flags @20
+    case 2: // CHALLENGE_MESSAGE: target secbuf @12, flags @20, target info secbuf @40
         targetPos  = 12;
         BSB_LIMPORT_skip(msg, 8);          // skip target secbuf
         BSB_LIMPORT_u32(msg, flags);
         versionPos = 48;
+        {
+            BSB sb;
+            if (dlen >= 48 && arkime_ntlm_secbuf(data, dlen, 40, &sb)) {
+                // AV_PAIR list: u16 id, u16 len, unicode value, ends with MsvAvEOL(0)
+                while (BSB_REMAINING(sb) >= 4) {
+                    uint16_t avId = 0, avLen = 0;
+                    BSB_LIMPORT_u16(sb, avId);
+                    BSB_LIMPORT_u16(sb, avLen);
+                    if (BSB_IS_ERROR(sb) || avId == 0 || avLen > BSB_REMAINING(sb))
+                        break;
+                    if (avId >= 1 && avId <= 5 && avLen > 0) {
+                        BSB vb;
+                        BSB_INIT(vb, BSB_WORK_PTR(sb), avLen);
+                        arkime_ntlm_add_string(session, ntlmAvFields[avId], &vb, 1);
+                    }
+                    BSB_LIMPORT_skip(sb, avLen);
+                }
+            }
+        }
         break;
     case 3: // AUTHENTICATE_MESSAGE: lm/nt/domain/user/host/sessionkey, flags @60
         domainPos  = 28;
@@ -997,7 +1017,7 @@ int arkime_parsers_load()
     ArkimeString_t *hstring;
     int count = 0;
 
-    char **disableParsers = arkime_config_str_list(NULL, "disableParsers", "arp.so");
+    char **disableParsers = arkime_config_str_list(NULL, "disableParsers", "");
     for (int d = 0; disableParsers[d]; d++) {
         hstring = ARKIME_TYPE_ALLOC0(ArkimeString_t);
         hstring->str = disableParsers[d];
@@ -1163,6 +1183,36 @@ void arkime_parsers_init()
                                            ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
                                            (char *)NULL);
 
+    ntlmAvFields[1] = arkime_field_define("ntlm", "termfield",
+                                          "ntlm.nbComputerName", "NTLM NetBIOS Computer", "ntlm.nbComputerName",
+                                          "NTLMSSP server NetBIOS computer name from the challenge target info",
+                                          ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                          (char *)NULL);
+
+    ntlmAvFields[2] = arkime_field_define("ntlm", "termfield",
+                                          "ntlm.nbDomainName", "NTLM NetBIOS Domain", "ntlm.nbDomainName",
+                                          "NTLMSSP server NetBIOS domain name from the challenge target info",
+                                          ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                          (char *)NULL);
+
+    ntlmAvFields[3] = arkime_field_define("ntlm", "termfield",
+                                          "ntlm.dnsComputerName", "NTLM DNS Computer", "ntlm.dnsComputerName",
+                                          "NTLMSSP server DNS computer name from the challenge target info",
+                                          ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                          (char *)NULL);
+
+    ntlmAvFields[4] = arkime_field_define("ntlm", "termfield",
+                                          "ntlm.dnsDomainName", "NTLM DNS Domain", "ntlm.dnsDomainName",
+                                          "NTLMSSP server DNS domain name from the challenge target info",
+                                          ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                          (char *)NULL);
+
+    ntlmAvFields[5] = arkime_field_define("ntlm", "termfield",
+                                          "ntlm.dnsTreeName", "NTLM DNS Tree", "ntlm.dnsTreeName",
+                                          "NTLMSSP server DNS tree name from the challenge target info",
+                                          ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                          (char *)NULL);
+
     ntlmTypeField = arkime_field_define("ntlm", "integer",
                                         "ntlm.type", "NTLM Message Type", "ntlm.type",
                                         "NTLMSSP message type: 1=Negotiate, 2=Challenge, 3=Authenticate",
@@ -1287,24 +1337,26 @@ char *arkime_sprint_hex_string(char *buf, const uint8_t *data, unsigned int leng
     return buf;
 }
 /******************************************************************************/
-void  arkime_parsers_register2(ArkimeSession_t *session, ArkimeParserFunc func, void *uw, ArkimeParserFreeFunc ffunc, ArkimeParserSaveFunc sfunc)
+gboolean arkime_parsers_register2(ArkimeSession_t *session, ArkimeParserFunc func, void *uw, ArkimeParserFreeFunc ffunc, ArkimeParserSaveFunc sfunc)
 {
 #ifdef DEBUG_PARSERS
     LOG("session: %p func: %p uw: %p", session, func, uw);
 #endif
 
-    if (session->parserNum > 30) {
-        char ipStr[200];
-        arkime_session_pretty_string(session, ipStr, sizeof(ipStr));
-        LOG("WARNING - Too many parsers registered: %d %s", session->parserNum, ipStr);
-        return;
-    }
-
     // Check if this is a duplicate
     for (int i = 0; i < session->parserNum; i++) {
         if (session->parserInfo[i].parserFunc == func && session->parserInfo[i].uw == uw) {
-            return;
+            return TRUE;
         }
+    }
+
+    if (session->parserNum > 30) {
+        char ipStr[200];
+        arkime_session_pretty_string(session, ipStr, sizeof(ipStr));
+        LOG_RATE(10, "WARNING - Too many parsers registered: %d %s", session->parserNum, ipStr);
+        if (ffunc)
+            ffunc(session, uw);
+        return FALSE;
     }
 
     if (session->parserNum >= session->parserLen) {
@@ -1322,6 +1374,29 @@ void  arkime_parsers_register2(ArkimeSession_t *session, ArkimeParserFunc func, 
     session->parserInfo[session->parserNum].parserSaveFunc = sfunc;
 
     session->parserNum++;
+    return TRUE;
+}
+/******************************************************************************/
+gboolean arkime_parsers_replace(ArkimeSession_t *session, void *oldUw, ArkimeParserFunc func, void *uw, ArkimeParserFreeFunc ffunc, ArkimeParserSaveFunc sfunc)
+{
+    // Many parsers register with a NULL uw, so it can't identify a slot
+    for (int i = 0; oldUw && i < session->parserNum; i++) {
+        if (session->parserInfo[i].uw != oldUw || !session->parserInfo[i].parserFunc)
+            continue;
+
+        if (session->parserInfo[i].parserFreeFunc)
+            session->parserInfo[i].parserFreeFunc(session, oldUw);
+
+        session->parserInfo[i].parserFunc = func;
+        session->parserInfo[i].uw = uw;
+        session->parserInfo[i].parserFreeFunc = ffunc;
+        session->parserInfo[i].parserSaveFunc = sfunc;
+        return TRUE;
+    }
+
+    if (ffunc)
+        ffunc(session, uw);
+    return FALSE;
 }
 /******************************************************************************/
 gboolean arkime_parsers_has_registered(const ArkimeSession_t *session, ArkimeParserFunc func)
@@ -1826,12 +1901,12 @@ LOCAL void arkime_parser_buf_grow(ArkimeParserBuf_t *pb, int which, int needed)
     if (needed <= pb->bufSize[which])
         return;
 
-    // Double until we have enough, then clamp to bufMax
+    // Double until we have enough, then clamp to bufMax or needed
     int newSize = pb->bufSize[which];
     while (newSize < needed)
         newSize *= 2;
     if (newSize > pb->bufMax)
-        newSize = pb->bufMax;
+        newSize = MAX(pb->bufMax, needed);
     if (newSize <= pb->bufSize[which])
         return;
 
@@ -1858,7 +1933,12 @@ int arkime_parser_buf_add(ArkimeParserBuf_t *pb, int which, const uint8_t *data,
         pb->skipping[which] = 0;
     }
 
-    // Grow the buffer if needed (up to bufMax)
+    // Caller couldn't drain a full buffer. Parsers compare message bodies to bufMax,
+    // so leave room for framing bytes before deciding they are stuck
+    if (pb->len[which] >= pb->bufMax + 16)
+        return -1;
+
+    // Grow the buffer if needed, may go past bufMax by one add
     if (pb->len[which] + len > pb->bufSize[which]) {
         arkime_parser_buf_grow(pb, which, pb->len[which] + len);
     }

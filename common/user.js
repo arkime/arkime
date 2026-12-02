@@ -6,8 +6,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 'use strict';
-const { Client } = require('@elastic/elasticsearch');
-const fs = require('fs');
 const util = require('util');
 const cryptoLib = require('crypto');
 const { LRUCache } = require('lru-cache');
@@ -33,26 +31,26 @@ const systemRolesMapping = new Map([
 const adminRoles = ['usersAdmin', 'arkimeAdmin', 'parliamentAdmin', 'wiseAdmin', 'cont3xtAdmin', 'dbAdmin'];
 const adminRolesWithSuper = ['superAdmin', 'usersAdmin', 'arkimeAdmin', 'parliamentAdmin', 'wiseAdmin', 'cont3xtAdmin', 'dbAdmin'];
 
-const usersMissing = {
-  userId: '',
-  userName: '',
-  expression: '',
-  enabled: 0,
-  webEnabled: 0,
-  headerAuthEnabled: 0,
-  emailSearch: 0,
-  removeEnabled: 0,
-  lastUsed: 0
-};
-
 const searchColumns = [
   'userId', 'userName', 'expression', 'enabled',
   'webEnabled', 'headerAuthEnabled', 'emailSearch', 'removeEnabled', 'packetSearch',
-  'hideStats', 'hideFiles', 'hidePcap', 'disablePcapDownload', 'welcomeMsgNum',
+  'hideStats', 'hideFiles', 'hidePcap', 'disablePcapDownload', 'disableCron', 'welcomeMsgNum',
   'lastUsed', 'timeLimit', 'roles', 'roleAssigners'
 ];
 
-const allSettingColumns = [ 'emailSearch', 'removeEnabled', 'packetSearch', 'hideStats', 'hideFiles', 'hidePcap', 'disablePcapDownload'];
+const allSettingColumns = [ 'emailSearch', 'removeEnabled', 'packetSearch', 'hideStats', 'hideFiles', 'hidePcap', 'disablePcapDownload', 'disableCron'];
+
+// What the Users page gives a new user, and what a superAdmin gets for anything its own record leaves unset
+const DEFAULT_PERMISSIONS = Object.freeze({
+  emailSearch: false,
+  removeEnabled: false,
+  packetSearch: true,
+  hideStats: false,
+  hideFiles: false,
+  hidePcap: false,
+  disablePcapDownload: false,
+  disableCron: false
+});
 
 let readOnly = false;
 let getCurrentUserCB;
@@ -70,7 +68,6 @@ class User {
   static #rolesCache = { _timeStamp: 0 };
   static #implementation;
   static #dbUrl;
-  static #demoMode;
   static #dynamicRolesFuncs;
   static #totpPendingSecrets = new LRUCache({ max: 1000, ttl: 5 * 60 * 1000 });
   static #totpAttempts = new LRUCache({ max: 1000, ttl: 60 * 1000 });
@@ -100,30 +97,23 @@ class User {
     const url = options.url ?? (Array.isArray(options.node) ? options.node[0] : options.node);
     User.#dbUrl = url;
 
-    if (!url || url.startsWith('http')) {
-      User.#implementation = new UserESImplementation(options);
-    } else if (url.startsWith('lmdb')) {
-      User.#implementation = new UserLMDBImplementation({ ...options, url });
-    } else if (url.startsWith('redis')) {
-      User.#implementation = new UserRedisImplementation({ ...options, url });
-    } else if (url.startsWith('sqlite')) {
-      User.#implementation = new UserSQLiteImplementation({ ...options, url });
-    } else {
-      User.#implementation = new UserESImplementation(options);
-    }
+    User.#implementation = new UserDbImplementation({ ...options, url });
 
     if (!options.noUsersCheck && !Auth.isAnonymousMode()) {
       setImmediate(async () => {
-        const count = await User.numberOfUsers();
-        if (count === 0) {
-          console.log('WARNING\nWARNING - No users are defined, use `/opt/arkime/bin/arkime_add_user.sh` to add one\nWARNING');
+        try {
+          const count = await User.numberOfUsers();
+          if (count === 0) {
+            console.log('WARNING\nWARNING - No users are defined, use `/opt/arkime/bin/arkime_add_user.sh` to add one\nWARNING');
+          }
+        } catch (err) {
+          console.log('WARNING - Couldn\'t count users', ArkimeUtil.sanitizeStr(err?.message ?? String(err)));
         }
       });
     }
 
-    User.#demoMode = ArkimeConfig.getBool('demoMode', false);
-    if (typeof User.#demoMode !== 'boolean') {
-      User.#demoMode = new Set(ArkimeConfig.getArray('demoMode'));
+    if (ArkimeConfig.get('demoMode', false) !== false) {
+      console.log('WARNING - the demoMode setting has been removed, put a shared instance behind an external identity provider instead');
     }
 
     const userRoleMappings = ArkimeConfig.getSection('user-role-mappings');
@@ -172,17 +162,38 @@ class User {
     User.#usersCache.delete(userId);
   }
 
-  // Get the ES client for viewer, will remove someday
-  // Used for shortcuts and views index
-  static getClient () {
-    if (User.#implementation.getClient) {
-      return User.#implementation.getClient();
+  // Users db schema version, undefined when unknown (non-ES implementations)
+  static getSchemaVersion () {
+    if (User.#implementation.getSchemaVersion) {
+      return User.#implementation.getSchemaVersion();
     }
-    return null;
+    return undefined;
   }
 
   static getDbUrl () {
     return User.#dbUrl;
+  }
+
+  /**
+   * The prefix the users db tables use
+   */
+  static getDbPrefix () {
+    return User.#implementation?.getPrefix();
+  }
+
+  /**
+   * A connection to the users db for another module's collections, undefined when there is no users db
+   * @param prefix defaults to the users prefix
+   */
+  static dbConnect (prefix) {
+    return User.#implementation?.connection(prefix === undefined ? undefined : ArkimeUtil.formatPrefix(prefix));
+  }
+
+  /**
+   * Exits when the users db's schema is older than minVersion, a db without a schema version passes
+   */
+  static async checkSchemaVersion (minVersion) {
+    return User.#implementation?.connection().schemaVersion?.(minVersion);
   }
 
   /**
@@ -271,7 +282,7 @@ class User {
    * as passStore and cont3xt keys. Unlike searchUsers/getUser this does NOT
    * clean, filter, or expand roles. Intended for admin/maintenance tasks that
    * need the stored document as-is (e.g. re-encrypting after a passwordSecret
-   * change). Pair with setUser to write changes back.
+   * change). Pair with updateUser to write changes back.
    * @returns {Promise<Array>} every stored user/role document, unmodified
    */
   static getAllUsers () {
@@ -315,7 +326,7 @@ class User {
     if (userId === 'superAdmin') {
       user.roles = ['superAdmin'];
     } else if (userId === 'anonymous') {
-      user.roles = ['arkimeAdmin', 'cont3xtUser', 'parliamentUser', 'usersAdmin', 'wiseUser'];
+      user.roles = ['arkimeAdmin', 'cont3xtUser', 'dbAdmin', 'parliamentUser', 'usersAdmin', 'wiseUser'];
     } else {
       user.roles = ['arkimeUser', 'cont3xtUser', 'parliamentUser', 'wiseUser'];
     }
@@ -343,14 +354,18 @@ class User {
         user = Object.assign(new User(), data);
       }
 
-      cleanUser(user);
-      user.settings = user.settings ?? {};
-      await user.expandFromRoles();
-      if (readOnly) {
-        user.roles = user.roles.filter(role => role === 'usersAdmin');
-      }
-      return cb(null, user);
+      return cb(null, await User.#finishUser(user));
     });
+  }
+
+  static async #finishUser (user) {
+    cleanUser(user);
+    user.settings = user.settings ?? {};
+    await user.expandFromRoles();
+    if (readOnly) {
+      user.roles = user.roles.filter(role => role === 'usersAdmin');
+    }
+    return user;
   }
 
   /**
@@ -404,6 +419,38 @@ class User {
         });
       });
     }
+  }
+
+  /**
+   * A field set to this in updateUser or saveFields is removed, an undefined one is left alone
+   */
+  static get UNSET_FIELD () { return ArkimeDb.UNSET; }
+
+  /**
+   * Update some fields of a stored user. Returns false when there is no stored user.
+   */
+  static async updateUser (userId, fields) {
+    if (Array.isArray(fields.roles)) {
+      fields = { ...fields, createEnabled: fields.roles.includes('usersAdmin') };
+    } else if (fields.roles === User.UNSET_FIELD) {
+      fields = { ...fields, createEnabled: User.UNSET_FIELD };
+    }
+    User.#usersCache.delete(userId);
+    return User.#implementation.updateUser(userId, fields);
+  }
+
+  /**
+   * Write only these fields of user and set them on user too. The anonymous user is saved
+   * whole the first time. Returns false when there is no stored user.
+   */
+  static async saveFields (user, fields) {
+    const { set, unset } = ArkimeDb.updateParts(fields);
+    Object.assign(user, set);
+    for (const k of unset) { delete user[k]; }
+    if (await User.updateUser(user.userId, fields)) { return true; }
+    if (user.userId !== 'anonymous' || !Auth.isAnonymousMode()) { return false; }
+    await User.setUser(user.userId, user);
+    return true;
   }
 
   /**
@@ -469,7 +516,7 @@ class User {
    * usersAdmin - has access to configure users<br>
    * wiseAdmin - has administrative access to WISE (can configure and update WISE)<br>
    * wiseUser - has access to WISE<br>
-   * dbAdmin - has access to perform database administration tasks
+   * dbAdmin - has access to the ES/DB admin page and the ES index, shard, and task actions, pair with arkimeUser for viewer access
    * @typedef ArkimeRole
    * @type {string}
    */
@@ -511,7 +558,7 @@ class User {
   static async getCurrentUser (req) {
     const userProps = [
       'enabled', 'headerAuthEnabled', 'settings', 'userId', 'userName', 'webEnabled',
-      'welcomeMsgNum', 'lastUsed'
+      'welcomeMsgNum', 'dismissedHelpNotes', 'lastUsed'
     ];
 
     const clone = {};
@@ -557,12 +604,14 @@ class User {
    * @param {boolean} hideFiles=false - Hide the Files page from this user.
    * @param {boolean} hidePcap=false - Hide PCAP (and only show metadata/session detail) for this user when they open a Session.
    * @param {boolean} disablePcapDownload=false - Do not allow this user to download PCAP files.
+   * @param {boolean} disableCron=false - Do not allow this user to see, create, or edit periodic queries, and do not run the ones they own.
    * @param {string} expression - An Arkime search expression that is silently added to all queries. Useful to limit what data a user can access (e.g. which nodes or IPs).
    * @param {ArkimeSettings} settings - The Arkime application settings.
    * @param {object} columnConfigs - A list of sessions table column configurations that a user has created.
    * @param {object} spiviewFieldConfigs - A list of SPIView page field configurations that a user has created.
    * @param {object} tableStates - A list of table states used to render Arkime tables as the user has configured them.
    * @param {number} welcomeMsgNum=0 - The message number that a user is on. Gets incremented when a user dismisses a message.
+   * @param {array} dismissedHelpNotes - The ids of per-page help notes the user has dismissed ('all' silences every note).
    * @param {number} lastUsed - The date that the user last used Arkime. Format is milliseconds since Unix EPOCH.
    * @param {number} timeLimit - Limits the time range a user can query for.
    * @param {array} roles - The list of Arkime roles assigned to this user.
@@ -588,8 +637,8 @@ class User {
     }
 
     const query = {
-      from: parseInt(req.body.start) || 0,
-      size: parseInt(req.body.length) || 10000
+      from: ArkimeUtil.parseInteger(req.body.start, 0) ?? 0,
+      size: ArkimeUtil.parseInteger(req.body.length, 0) || 10000
     };
 
     if (ArkimeUtil.isString(req.body.filter)) {
@@ -638,8 +687,12 @@ class User {
       });
     }).catch((err) => {
       console.log(`ERROR - ${req.method} /api/users`, util.inspect(err, false, 50));
+      const message = err?.meta?.body?.error?.root_cause?.[0]?.reason
+        || err?.message
+        || (typeof err === 'string' ? err : 'Failed to load users');
       return res.send({
         success: false,
+        text: String(message),
         recordsTotal: 0,
         recordsFiltered: 0,
         data: []
@@ -671,7 +724,7 @@ class User {
       User.numberOfUsers()
     ]).then(([users, total]) => {
       if (users.error) { throw users.error; }
-      const columns = 'userId,userName,enabled,webEnabled,headerAuthEnabled,roles,emailSearch,removeEnabled,packetSearch,hideStats,hideFiles,hidePcap,disablePcapDownload,expression,timeLimit'.split(',');
+      const columns = 'userId,userName,enabled,webEnabled,headerAuthEnabled,roles,emailSearch,removeEnabled,packetSearch,hideStats,hideFiles,hidePcap,disablePcapDownload,disableCron,expression,timeLimit'.split(',');
       res.write(columns.join(','));
       res.write('\r\n');
       users = users.users;
@@ -715,13 +768,21 @@ class User {
   /**
    * POST - /api/users/min
    *
-   * Retrieves a list of users (non-admin usable [with role status returned only for roleAssigners]).
+   * Retrieves a list of users. Without a roleId the user must be a usersAdmin; roleAssigners must send a roleId
+   * they can assign and get the role status back.
    * @name /users/min
-   * @param {string} roleId - Optional roleId to match against
+   * @param {string} roleId - Optional roleId to match against, required unless the user is a usersAdmin
    * @returns {boolean} success - True if the request was successful, false otherwise
    * @returns {ArkimeUserInfo[]} data - The list of users configured.
    */
   static apiGetUsersMin (req, res, next) {
+    // Without a roleId this lists every user, which only the usersAdmin pages need. A roleAssigner
+    // always sends a roleId, and checkAssignableRole has already checked they can assign it.
+    if (!ArkimeUtil.isString(req.body.roleId) && !req.user.hasRole('usersAdmin')) {
+      console.log(`Permission denied to ${req.user.userId} while requesting resource: ${req._parsedUrl.pathname}, no roleId and not usersAdmin`);
+      return res.serverError(403, 'You do not have permission to access this resource');
+    }
+
     const query = {
       from: 0,
       size: 10000,
@@ -793,7 +854,8 @@ class User {
       return res.serverError(403, 'Password needs to be at least 3 characters');
     }
 
-    if (userIdTest.match(userIdRegexp)) {
+    // . and .. would be dot segments in the admin pages' api urls
+    if (userIdTest.match(userIdRegexp) || userIdTest === '.' || userIdTest === '..') {
       return res.serverError(403, 'User ID must be word characters');
     }
 
@@ -811,7 +873,7 @@ class User {
       return res.serverError(403, 'User roles must be system roles or start with "role:"');
     }
 
-    const rolesSet = await User.roles2ExpandedSet(req.body.roles);
+    const rolesSet = await User.roles2ExpandedSet(req.body.roles, true);
     const iamSuperAdmin = req.user.hasRole('superAdmin');
     if (isRole && (rolesSet.has(req.body.userId) || req.body.roles.includes(req.body.userId))) {
       return res.serverError(403, `Can't have circular role dependencies`);
@@ -853,8 +915,8 @@ class User {
     // Validate timeLimit same as update path
     let timeLimit;
     if (req.body.timeLimit !== undefined && req.body.timeLimit !== null && req.body.timeLimit !== '') {
-      timeLimit = parseInt(req.body.timeLimit, 10);
-      if (!Number.isFinite(timeLimit) || timeLimit < 0) {
+      timeLimit = ArkimeUtil.parseInteger(req.body.timeLimit, 0);
+      if (timeLimit === undefined) {
         return res.serverError(422, 'timeLimit must be a non-negative integer');
       }
     }
@@ -882,6 +944,7 @@ class User {
         hideFiles: req.body.hideFiles,
         hidePcap: req.body.hidePcap,
         disablePcapDownload: req.body.disablePcapDownload,
+        disableCron: req.body.disableCron,
 
         roles: req.body.roles,
         welcomeMsgNum: 0,
@@ -904,6 +967,18 @@ class User {
         }
       });
     });
+  }
+
+  // The first admin role target has that actor doesn't, a superAdmin has them all
+  static #missingAdminRole (actor, target) {
+    if (actor.hasRole('superAdmin')) { return undefined; }
+    return adminRolesWithSuper.find(role => !actor.hasRole(role) && target.hasRole(role));
+  }
+
+  // userIds that can't be created or updated through the users api: system roles, the
+  // shared user and roles
+  static isReservedUserId (userId) {
+    return systemRolesMapping.has(userId) || userId === '_moloch_shared' || userId.startsWith('role:');
   }
 
   /**
@@ -932,6 +1007,11 @@ class User {
       }
       if (user.hasRole('superAdmin') && !req.user.hasRole('superAdmin')) {
         return res.serverError(403, 'Can not delete superAdmin unless you are superAdmin');
+      }
+      // Otherwise the userId could be recreated with a password we picked
+      const missingRole = User.#missingAdminRole(req.user, user);
+      if (missingRole) {
+        return res.serverError(403, `Not allowed to delete ${missingRole}`);
       }
       try {
         await User.deleteUser(userId);
@@ -980,7 +1060,7 @@ class User {
       return res.serverError(403, 'User roles must be system roles or start with "role:"');
     }
 
-    const rolesSet = await User.roles2ExpandedSet(req.body.roles);
+    const rolesSet = await User.roles2ExpandedSet(req.body.roles, true);
     const iamSuperAdmin = req.user.hasRole('superAdmin');
     if (isRole && (rolesSet.has(userId) || req.body.roles.includes(userId))) {
       return res.serverError(403, `Can't have circular role dependencies`);
@@ -1009,72 +1089,93 @@ class User {
         return res.serverError(403, 'User not found');
       }
 
-      if (user.hasRole('superAdmin') && !req.body.roles.includes('superAdmin') && !iamSuperAdmin) {
-        return res.serverError(403, 'Can not disable superAdmin unless you are superAdmin');
-      }
+      const fields = {
+        enabled: req.body.enabled === true,
+        webEnabled: req.body.webEnabled === true,
+        headerAuthEnabled: req.body.headerAuthEnabled === true,
 
-      // usersAdmin can disable Admin roles but cannot enable new ones
-      if (!iamSuperAdmin && adminRoles.some(v => rolesSet.has(v) && !user.hasRole(v))) {
-        return res.serverError(403, 'Only superAdmin user can enable Admin roles on a user');
-      }
+        // missing ones are removed so they inherit
+        emailSearch: req.body.emailSearch ?? User.UNSET_FIELD,
+        removeEnabled: req.body.removeEnabled ?? User.UNSET_FIELD,
+        packetSearch: req.body.packetSearch ?? User.UNSET_FIELD,
+        hideStats: req.body.hideStats ?? User.UNSET_FIELD,
+        hideFiles: req.body.hideFiles ?? User.UNSET_FIELD,
+        hidePcap: req.body.hidePcap ?? User.UNSET_FIELD,
+        disablePcapDownload: req.body.disablePcapDownload ?? User.UNSET_FIELD,
+        disableCron: req.body.disableCron ?? User.UNSET_FIELD,
 
-      user.enabled = req.body.enabled === true;
+        roles: req.body.roles,
+        roleAssigners: req.body.roleAssigners ?? []
+      };
 
       if (ArkimeUtil.isString(req.body.expression, 0)) {
-        if (req.body.expression.match(/^\s*$/)) {
-          delete user.expression;
-        } else {
-          user.expression = req.body.expression;
-        }
+        fields.expression = req.body.expression.match(/^\s*$/) ? User.UNSET_FIELD : req.body.expression;
       }
 
       if (ArkimeUtil.isString(req.body.userName)) {
         if (req.body.userName.match(/^\s*$/)) {
           return res.serverError(403, 'Username can not be empty');
-        } else {
-          user.userName = req.body.userName;
         }
+        fields.userName = req.body.userName;
       }
 
-      // Per user
-      user.webEnabled = req.body.webEnabled === true;
-      user.headerAuthEnabled = req.body.headerAuthEnabled === true;
-
-      // preserve undefined for inherit
-      user.emailSearch = req.body.emailSearch;
-      user.removeEnabled = req.body.removeEnabled;
-      user.packetSearch = req.body.packetSearch;
-      user.hideStats = req.body.hideStats;
-      user.hideFiles = req.body.hideFiles;
-      user.hidePcap = req.body.hidePcap;
-      user.disablePcapDownload = req.body.disablePcapDownload;
-
+      fields.timeLimit = User.UNSET_FIELD;
       if (req.body.timeLimit !== undefined && req.body.timeLimit !== null && req.body.timeLimit !== '') {
-        const tl = parseInt(req.body.timeLimit, 10);
-        if (!Number.isFinite(tl) || tl < 0) {
+        const tl = ArkimeUtil.parseInteger(req.body.timeLimit, 0);
+        if (tl === undefined) {
           return res.serverError(422, 'timeLimit must be a non-negative integer');
         }
-        user.timeLimit = tl;
-      } else {
-        user.timeLimit = undefined;
+        fields.timeLimit = tl;
       }
-      user.roles = req.body.roles;
-      user.roleAssigners = req.body.roleAssigners ?? [];
 
-      User.setUser(userId, user, (err, info) => {
-        if (ArkimeConfig.debug) {
-          console.log('setUser', User.forLog(user), err, info);
-        }
-
-        if (err) {
-          console.log(`ERROR - ${req.method} /api/user/%s`, userId, util.inspect(err, false, 50), User.forLog(user), info);
+      // Checked against the stored user and written only if it is unchanged, so a role
+      // change made in between, like a superAdmin removing an Admin role, isn't undone
+      for (let tries = 0; ; tries++) {
+        let hit;
+        try {
+          hit = await User.#implementation.getVersioned(userId);
+        } catch (e) {
           return res.serverError(500, 'Error updating user');
         }
+        const target = hit ? await User.#finishUser(Object.assign(new User(), hit.doc, { userId })) : user;
 
-        return res.json({
-          success: true,
-          text: `User ${userId} updated successfully`
-        });
+        if (target.hasRole('superAdmin') && !req.body.roles.includes('superAdmin') && !iamSuperAdmin) {
+          return res.serverError(403, 'Can not disable superAdmin unless you are superAdmin');
+        }
+
+        // Same rule as delete, password and role changes
+        const missingRole = User.#missingAdminRole(req.user, target);
+        if (missingRole) {
+          return res.serverError(403, `Not allowed to change ${missingRole}`);
+        }
+
+        // usersAdmin can disable Admin roles but cannot enable new ones
+        if (!iamSuperAdmin && adminRoles.some(v => rolesSet.has(v) && !target.hasRole(v))) {
+          return res.serverError(403, 'Only superAdmin user can enable Admin roles on a user');
+        }
+
+        try {
+          if (!hit) { // an anonymous user that isn't stored yet
+            if (!await User.saveFields(user, fields)) {
+              return res.serverError(403, 'User not found');
+            }
+          } else {
+            const { set, unset } = ArkimeDb.updateParts(fields);
+            const doc = { ...hit.doc, ...set, createEnabled: fields.roles.includes('usersAdmin') };
+            for (const k of unset) { delete doc[k]; }
+            await User.#implementation.putIfVersion(userId, doc, hit.version);
+          }
+          break;
+        } catch (err) {
+          if (err instanceof ArkimeDb.ConflictError && tries < 5) { continue; }
+          console.log(`ERROR - ${req.method} /api/user/%s`, userId, util.inspect(err, false, 50), User.forLog(user));
+          return res.serverError(500, 'Error updating user');
+        }
+      }
+
+      return res.json({
+        success: true,
+        text: `User ${userId} updated successfully`
       });
     });
   }
@@ -1108,42 +1209,77 @@ class User {
       return res.serverError(403, "_moloch_shared is a shared user. This user's settings cannot be updated");
     }
 
-    User.getUser(userId, (err, user) => {
+    // A role's roles reach every user holding it, which the admin role check below can't see
+    if (userId.startsWith('role:') && !req.user.hasRole('usersAdmin')) {
+      return res.serverError(403, 'Only a usersAdmin can change the roles of a role');
+    }
+
+    User.getUser(userId, async (err, user) => {
       if (err || !user) {
         console.log(`ERROR - ${req.method} /api/user/%s/assignment`, userId, util.inspect(err, false, 50), user);
         return res.serverError(403, 'User not found');
       }
 
-      const roles = [...user.roles];
-      const hasRole = roles.includes(roleId);
-      if (newRoleState) {
-        if (hasRole) {
-          return res.serverError(403, 'Can not add a role that the user already has');
-        }
-        roles.push(roleId);
-      } else {
-        if (!hasRole) {
-          return res.serverError(403, 'Can not remove a role that the user does not have');
-        }
-        roles.splice(roles.indexOf(roleId), 1);
+      // A role assigner can't change the roles of someone with an admin role they don't have
+      const missingRole = User.#missingAdminRole(req.user, user);
+      if (missingRole) {
+        return res.serverError(403, `Not allowed to change roles for ${missingRole}`);
       }
 
-      user.roles = roles;
-
-      User.setUser(userId, user, (err, info) => {
-        if (ArkimeConfig.debug) {
-          console.log('setUser', User.forLog(user), err, info);
-        }
-
-        if (err) {
-          console.log(`ERROR - ${req.method} /api/user/%s/assignment`, userId, util.inspect(err, false, 50), User.forLog(user), info);
+      // The stored roles (a readOnly viewer only sees usersAdmin) written back only if
+      // unchanged, so a role change made in between isn't undone
+      for (let tries = 0; ; tries++) {
+        let hit;
+        try {
+          hit = await User.#implementation.getVersioned(userId);
+        } catch (e) {
           return res.serverError(500, 'Error updating user role');
         }
+        const roles = [...((hit ? hit.doc.roles : user.roles) ?? [])];
+        const hasRole = roles.includes(roleId);
+        if (newRoleState) {
+          if (hasRole) {
+            return res.serverError(403, 'Can not add a role that the user already has');
+          }
+          roles.push(roleId);
 
-        return res.json({
-          success: true,
-          text: `User ${userId}'s role ${roleId} updated successfully`
-        });
+          if (userId.startsWith('role:')) {
+            let rolesSet;
+            try {
+              rolesSet = await User.roles2ExpandedSet(roles, true);
+            } catch (e) {
+              return res.serverError(500, 'Error updating user role');
+            }
+            if (roleId === userId || rolesSet.has(userId)) {
+              return res.serverError(403, `Can't have circular role dependencies`);
+            }
+          }
+        } else {
+          if (!hasRole) {
+            return res.serverError(403, 'Can not remove a role that the user does not have');
+          }
+          roles.splice(roles.indexOf(roleId), 1);
+        }
+
+        try {
+          if (!hit) { // an anonymous user that isn't stored yet
+            if (!await User.saveFields(user, { roles })) {
+              return res.serverError(403, 'User not found');
+            }
+          } else {
+            await User.#implementation.putIfVersion(userId, { ...hit.doc, roles, createEnabled: roles.includes('usersAdmin') }, hit.version);
+          }
+          break;
+        } catch (err) {
+          if (err instanceof ArkimeDb.ConflictError && tries < 5) { continue; }
+          console.log(`ERROR - ${req.method} /api/user/%s/assignment`, userId, util.inspect(err, false, 50), User.forLog(user));
+          return res.serverError(500, 'Error updating user role');
+        }
+      }
+
+      return res.json({
+        success: true,
+        text: `User ${userId}'s role ${roleId} updated successfully`
       });
     });
   }
@@ -1152,50 +1288,158 @@ class User {
    * POST - /api/user/password
    *
    * Update user password.
-   * NOTE: currentPassword is not required so that a usersAdmin can update any user's password.
+   * NOTE: currentPassword is required to change your own password, even for admins, but not
+   * for a usersAdmin changing someone else's.
    * @name /user/password
    * @returns {boolean} success - Whether the update password operation was successful.
    * @returns {string} text - The success/error message to (optionally) display to the user.
    */
-  static apiUpdateUserPassword (req, res) {
+  static async apiUpdateUserPassword (req, res) {
     if (!ArkimeUtil.isString(req.body.newPassword, 3)) {
       return res.serverError(403, 'New password needs to be at least 3 characters');
     }
 
-    const storeHa1 = Auth.store2ha1(req.user.passStore, req.user.userId);
-    const reqHa1 = Auth.store2ha1(Auth.pass2store(req.token.userId, req.body.currentPassword), req.token.userId);
-    if (!req.user.hasRole('usersAdmin') && (
-      storeHa1.length !== reqHa1.length ||
-      !cryptoLib.timingSafeEqual(Buffer.from(storeHa1), Buffer.from(reqHa1)) ||
-      req.token.userId !== req.user.userId)) {
-      return res.serverError(403, 'Password mismatch');
+    // Otherwise a stolen admin session could lock the real admin out for good
+    const isSelf = req.settingUser.userId === req.user.userId;
+    if (isSelf || !req.user.hasRole('usersAdmin')) {
+      // checked before hashing, pass2store would convert a non string
+      if (!ArkimeUtil.isString(req.body.currentPassword) || req.token.userId !== req.user.userId) {
+        return res.serverError(403, 'Password mismatch');
+      }
+      const storeHa1 = Auth.store2ha1(req.user.passStore, req.user.userId);
+      const reqHa1 = Auth.store2ha1(Auth.pass2store(req.token.userId, req.body.currentPassword), req.token.userId);
+      if (storeHa1.length !== reqHa1.length || !cryptoLib.timingSafeEqual(Buffer.from(storeHa1), Buffer.from(reqHa1))) {
+        return res.serverError(403, 'Password mismatch');
+      }
     }
 
-    // Skip this check if we are a superAdmin
-    if (!req.user.hasRole('superAdmin')) {
-      // Only change the password if we have the same admin role(s)
-      for (const role of adminRolesWithSuper) {
-        if (!req.user.hasRole(role) && req.settingUser.hasRole(role)) {
-          return res.serverError(403, `Not allowed to change ${role} password`);
-        }
-      }
+    // Only change the password if we have the same admin role(s)
+    const missingRole = User.#missingAdminRole(req.user, req.settingUser);
+    if (missingRole) {
+      return res.serverError(403, `Not allowed to change ${missingRole} password`);
     }
 
     const user = req.settingUser;
-    user.passStore = Auth.pass2store(user.userId, req.body.newPassword);
-
-    User.setUser(user.userId, user, (err, info) => {
-      if (err) {
-        console.log(`ERROR - ${req.method} /api/user/password update error`, util.inspect(err, false, 50), info);
-        return res.serverError(500, 'Password update failed');
+    try {
+      if (!await User.saveFields(user, { passStore: Auth.pass2store(user.userId, req.body.newPassword) })) {
+        return res.serverError(403, 'Unknown user');
       }
+    } catch (err) {
+      console.log(`ERROR - ${req.method} /api/user/password update error`, util.inspect(err, false, 50));
+      return res.serverError(500, 'Password update failed');
+    }
 
-      return res.json({
-        success: true,
-        text: 'Changed password successfully'
-      });
+    // The change ends every login session made with the old password, but not this one
+    if (isSelf && req.session?.passTag !== undefined) {
+      req.session.passTag = Auth.passwordTag(user.passStore);
+    }
+
+    return res.json({
+      success: true,
+      text: 'Changed password successfully'
     });
   }
+
+  // User-settings keys shared across every Arkime app. viewer / cont3xt /
+  // parliament / wise all read+write these same keys on user.settings via
+  // the generic apiGetSettings / apiUpdateSettings handlers, so a value set
+  // in one app follows the user into all of them. Today this is just the
+  // Vuetify theme, but add a key here to sync any other setting cross-app.
+  // Frontend mirror: common/vueapp/themes/customTheme.js.
+  static USER_SETTINGS_KEYS = ['vuetifyTheme', 'vuetifyCustomTheme'];
+  static USER_SETTINGS_OBJECT_KEYS = ['vuetifyCustomTheme'];
+
+  static #MAX_SETTINGS_SIZE = 64 * 1024;
+
+  // A scalar, a list of strings (field names), or for an object key a theme style
+  // record of scalars and one level of nested scalars, `{ dark, colors: {...} }`
+  static #validSettingValue (val, isObjectKey) {
+    const isScalar = (v) => typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v));
+    if (isScalar(val)) { return true; }
+    if (Array.isArray(val)) { return val.every(v => typeof v === 'string'); }
+    if (!isObjectKey || typeof val !== 'object') { return false; }
+    return Object.values(val).every(v => isScalar(v) ||
+      (v !== null && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every(isScalar)));
+  }
+
+  /**
+   * Build an Express settings-update handler shared by viewer / cont3xt /
+   * parliament / wise. Each app passes in its own writable key list
+   * (`allowlist`) and the subset of those keys whose values may be objects
+   * (`objectKeys`), plus keys restricted to a fixed set of values (`enumKeys`).
+   *
+   * Body semantics, per allowlisted key: a value sets it, an explicit `null`
+   * unsets (deletes) it, and an omitted key is left unchanged. The route must
+   * set up `req.settingUser` via `Auth.getSettingUserDb`.
+   *
+   * @param {string[]} allowlist - Settings keys this endpoint may write.
+   * @param {string[]} [objectKeys] - Subset of allowlist whose values may be objects.
+   * @param {Object<string, string[]>} [enumKeys] - Map of allowlist keys to their allowed values; other values are ignored.
+   * @returns {function} Express handler `(req, res) => void`.
+   */
+  static apiUpdateSettingsHandler (allowlist, objectKeys = [], enumKeys = {}) {
+    const allowed = new Set(allowlist);
+    const objAllowed = new Set(objectKeys);
+    return (req, res) => {
+      // Shared handler -- viewer / cont3xt / parliament / wise all mount it.
+      // MERGE into the user's existing settings; do NOT rebuild from {}. The
+      // non-viewer apps POST a single key at a time and share one user store,
+      // so a from-{} rebuild would drop every key not in this body and wipe
+      // the user's other settings (logo, columns, ...) on every theme change.
+      const merged = { ...(req.settingUser.settings ?? {}) };
+      for (const key of allowed) {
+        const val = req.body[key];
+        // Omitted from the body (JSON can't carry `undefined`): leave it as-is.
+        if (val === undefined) { continue; }
+        // Explicit null is the unset signal: delete the key, don't store null.
+        if (val === null) { delete merged[key]; continue; }
+        // Refuse stray object values unless this key may hold one (e.g. the
+        // vuetifyCustomTheme `{ dark, colors }` record), saving nothing.
+        if (!User.#validSettingValue(val, objAllowed.has(key)) || (key === 'theme' && typeof val !== 'string')) {
+          // The viewer sends back every setting, an old stored value shouldn't block every save
+          if (util.isDeepStrictEqual(val, merged[key])) { continue; }
+          return res.send({ success: false, text: `Bad value for user setting ${key}`, i18n: 'api.users.settingsUpdateFailed' });
+        }
+        if (Object.hasOwn(enumKeys, key) && !enumKeys[key].includes(val)) { continue; }
+        merged[key] = val;
+      }
+
+      // One settings record per user is shared by every app, keep it to what a person could set
+      // A record already over the cap can still shrink
+      const size = JSON.stringify(merged).length;
+      if (size > User.#MAX_SETTINGS_SIZE && size >= JSON.stringify(req.settingUser.settings ?? {}).length) {
+        return res.send({ success: false, text: 'User settings too large', i18n: 'api.users.settingsUpdateFailed' });
+      }
+
+      // res.send, not res.serverError -- wise mounts this handler too and has no res.serverError.
+      User.saveFields(req.settingUser, { settings: merged }).then((found) => {
+        if (!found) {
+          return res.send({ success: false, text: 'User settings update failed', i18n: 'api.users.settingsUpdateFailed' });
+        }
+        return res.send({ success: true, text: 'Updated user settings successfully', i18n: 'api.users.settingsUpdated' });
+      }, (err) => {
+        console.log('ERROR - %s %s settings update error', req.method, ArkimeUtil.sanitizeStr(req.originalUrl), util.inspect(err, false, 50));
+        return res.send({ success: false, text: 'User settings update failed', i18n: 'api.users.settingsUpdateFailed' });
+      });
+    };
+  }
+
+  /**
+   * GET route handler returning just the shared cross-app Vuetify theme
+   * keys (`vuetifyTheme` / `vuetifyCustomTheme`) from the logged-in
+   * user's settings. Registered directly by wise; cont3xt / parliament
+   * read these via /api/user instead. The route sets up `req.settingUser`
+   * via `Auth.getSettingUserDb`.
+   */
+  static apiGetSettings (req, res) {
+    const settings = req.settingUser?.settings ?? {};
+    return res.send(Object.fromEntries(User.USER_SETTINGS_KEYS.map(k => [k, settings[k]])));
+  }
+
+  // POST route handler persisting the shared cross-app user-settings keys.
+  // Registered directly by cont3xt / parliament / wise; viewer builds its
+  // own handler from apiUpdateSettingsHandler with a wider allowlist.
+  static apiUpdateSettings = User.apiUpdateSettingsHandler(User.USER_SETTINGS_KEYS, User.USER_SETTINGS_OBJECT_KEYS);
 
   /******************************************************************************/
   // TOTP (Two-Factor Authentication) APIs
@@ -1218,6 +1462,10 @@ class User {
   // Verify a TOTP code for this user (with rate limiting)
   verifyTotp (code) {
     if (!this.totpSecret) {
+      return false;
+    }
+    // A missing or malformed code isn't a guess, so don't let it use up the user's attempts
+    if (typeof code !== 'string' || !/^\d{6}$/.test(code)) {
       return false;
     }
     if (!this.#checkTotpRateLimit()) {
@@ -1271,7 +1519,8 @@ class User {
    * POST - /api/user/totp/setup
    *
    * Start TOTP enrollment - generates a new secret and returns the QR code URI.
-   * The secret is not saved until confirmed with a valid code.
+   * The secret is not saved until confirmed with a valid code. Fails if TOTP is
+   * already enabled, it must be disabled (which needs a code) first.
    * @name /user/totp/setup
    * @returns {boolean} success - Whether the setup initiation was successful.
    * @returns {string} secret - The TOTP secret (Base32 encoded) for manual entry.
@@ -1281,6 +1530,11 @@ class User {
     // The new secret is returned to the caller, so only enroll yourself
     if (req.settingUser.userId !== req.user.userId) {
       return res.serverError(403, 'Can only set up two-factor authentication for yourself');
+    }
+
+    // Replacing a factor must prove the current one, which disable already requires
+    if (req.settingUser.totpSecret) {
+      return res.serverError(403, 'Two-factor authentication is already enabled, disable it first');
     }
 
     const secret = User.#generateTotpSecret();
@@ -1321,6 +1575,11 @@ class User {
       return res.serverError(403, 'Missing verification code');
     }
 
+    if (req.settingUser.totpSecret) {
+      User.#totpPendingSecrets.delete(req.settingUser.userId);
+      return res.serverError(403, 'Two-factor authentication is already enabled, disable it first');
+    }
+
     if (!req.settingUser.#checkTotpRateLimit()) {
       return res.serverError(429, 'Too many attempts. Try again later.');
     }
@@ -1337,11 +1596,12 @@ class User {
 
     req.settingUser.#clearTotpAttempts();
     const user = req.settingUser;
-    user.totpSecret = pendingStore;
     User.#totpPendingSecrets.delete(user.userId);
 
     try {
-      await User.setUser(user.userId, user);
+      if (!await User.saveFields(user, { totpSecret: pendingStore })) {
+        return res.serverError(403, 'Unknown user');
+      }
       return res.json({
         success: true,
         text: 'Two-factor authentication enabled successfully'
@@ -1388,20 +1648,16 @@ class User {
     }
     // else: admin disabling another user's TOTP - no code required
 
-    // Skip this check if we are a superAdmin
-    if (!req.user.hasRole('superAdmin')) {
-      // Only disable TOTP if we have the same admin role(s)
-      for (const role of adminRolesWithSuper) {
-        if (!req.user.hasRole(role) && user.hasRole(role)) {
-          return res.serverError(403, `Not allowed to disable TOTP for ${role}`);
-        }
-      }
+    // Only disable TOTP if we have the same admin role(s)
+    const missingRole = User.#missingAdminRole(req.user, user);
+    if (missingRole) {
+      return res.serverError(403, `Not allowed to disable TOTP for ${missingRole}`);
     }
 
-    delete user.totpSecret;
-
     try {
-      await User.setUser(user.userId, user);
+      if (!await User.saveFields(user, { totpSecret: User.UNSET_FIELD })) {
+        return res.serverError(403, 'Unknown user');
+      }
       return res.json({
         success: true,
         text: 'Two-factor authentication disabled successfully'
@@ -1428,23 +1684,29 @@ class User {
   /**
    * Convert array of roles to set of fully expanded roles
    */
-  static async roles2ExpandedSet (roles) {
-    return (await User.#expandFields({ roles }, false)).allRoles;
+  static async roles2ExpandedSet (roles, includeDisabled = false) {
+    return (await User.#expandFields({ roles }, false, includeDisabled)).allRoles;
   }
 
   /**
    * Compute the expanded roles, settings, expression and timeLimit for a user
    * from itself and the enabled roles it uses. Doesn't modify user, so callers
    * can swap the results in with no await in between.
+   * @ignore
    */
-  static async #expandFields (user, withSettings = true) {
+  static async #expandFields (user, withSettings = true, includeDisabled = false) {
     const allRoles = new Set();
     const allSettings = {};
-    let allExpression;
+    // Kept apart, each is parsed on its own so one can't change how another combines
+    const allExpressions = [];
     let allTimeLimit = user.timeLimit;
 
     // The roles we need to process to see if any subroles
     const rolesQ = [...user.roles ?? []];
+
+    // A usersAdmin can edit any role, so roles never grant or restrict a superAdmin,
+    // only its own record does, with DEFAULT_PERMISSIONS for anything left unset
+    const isSuperAdmin = rolesQ.includes('superAdmin');
 
     // First do settings, skipped when only the roles are wanted
     const needSettings = [];
@@ -1460,7 +1722,7 @@ class User {
     }
 
     // We only look at our direct roles for settings, since those should already be expanded
-    for (const r of withSettings ? rolesQ : []) {
+    for (const r of withSettings && !isSuperAdmin ? rolesQ : []) {
       if (systemRolesMapping.has(r)) {
         continue;
       }
@@ -1485,13 +1747,13 @@ class User {
 
     for (const col of needSettings) {
       if (allSettings[col] === undefined) {
-        allSettings[col] = false;
+        allSettings[col] = isSuperAdmin ? DEFAULT_PERMISSIONS[col] : false;
       }
     }
 
     // Now do expression and timeLimit
     if (user.expression && user.expression.trim().length > 0) {
-      allExpression = '(' + user.expression.trim() + ')';
+      allExpressions.push(user.expression.trim());
     }
 
     while (rolesQ.length) {
@@ -1507,20 +1769,18 @@ class User {
       // Already processed
       if (allRoles.has(r)) { continue; }
 
-      // See if role actually exists
+      // See if role actually exists. A disabled role still counts for cycle
+      // detection, since it can be enabled later
       const role = await User.getUserCache(r);
-      if (!role || !role.enabled) { continue; }
+      if (!role || (!role.enabled && !includeDisabled)) { continue; }
       allRoles.add(r);
 
-      if (role.expression && role.expression.trim().length > 0) {
-        if (!allExpression) {
-          allExpression = '(' + role.expression.trim() + ')';
-        } else {
-          allExpression += ' && (' + role.expression.trim() + ')';
-        }
+      // A superAdmin is still a member, for sharing, just not restricted by it
+      if (!isSuperAdmin && role.expression && role.expression.trim().length > 0) {
+        allExpressions.push(role.expression.trim());
       }
 
-      if (role.timeLimit !== undefined) {
+      if (role.timeLimit !== undefined && !isSuperAdmin) {
         if (allTimeLimit === undefined) {
           allTimeLimit = role.timeLimit;
         } else {
@@ -1536,7 +1796,7 @@ class User {
       });
     }
 
-    return { allRoles, allSettings, allExpression, allTimeLimit };
+    return { allRoles, allSettings, allExpressions, allTimeLimit };
   }
 
   /**
@@ -1558,27 +1818,20 @@ class User {
   // Per User Methods
   /******************************************************************************/
   #allRoles;
-  #allExpression;
+  #allExpressions;
   #allTimeLimit;
   #allSettings = {};
-  /**
-   * Save user, callback only
-   */
-  save (cb) {
-    User.setUser(this.userId, this, cb);
-  }
-
   /**
    * Create the combined variables from ourselves and enabled roles we use.
    * force recomputes, the old values stay visible until the new ones are ready.
    */
   async expandFromRoles (force = false) {
     if (this.#allRoles !== undefined && !force) { return; }
-    const { allRoles, allSettings, allExpression, allTimeLimit } = await User.#expandFields(this);
+    const { allRoles, allSettings, allExpressions, allTimeLimit } = await User.#expandFields(this);
     // No await between these, concurrent requests share this cached user
     this.#allRoles = allRoles;
     this.#allSettings = allSettings;
-    this.#allExpression = allExpression;
+    this.#allExpressions = allExpressions;
     this.#allTimeLimit = allTimeLimit;
   }
 
@@ -1612,19 +1865,6 @@ class User {
       }
     }
     return true;
-  }
-
-  /*
-   *
-   */
-  isDemoMode () {
-    if (this.hasRole(Auth.appAdminRole)) { return false; }
-
-    if (typeof User.#demoMode === 'boolean') {
-      return User.#demoMode;
-    }
-
-    return User.#demoMode.has(this.userId);
   }
 
   /**
@@ -1672,8 +1912,8 @@ class User {
   static async checkAssignableRole (req, res, next) {
     const role = req.body.roleId;
 
-    if (role !== null && role !== undefined && !(await req.user.getAssignableRoles(req.user.userId)).includes(role)) {
-      console.log(`Permission denied to ${req.user.userId} while requesting resource: ${req._parsedUrl.pathname}, for assignment-access to role ${role}`);
+    if (role !== null && role !== undefined && (!ArkimeUtil.isString(role) || !(await req.user.getAssignableRoles(req.user.userId)).includes(role))) {
+      console.log(`Permission denied to ${req.user.userId} while requesting resource: ${req._parsedUrl.pathname}, for assignment-access to role ${ArkimeUtil.sanitizeStr(role)}`);
       return res.serverError(403, 'You do not have permission to access this resource');
     }
     next();
@@ -1687,7 +1927,8 @@ class User {
       hidePcap: true,
       hideFiles: true,
       hideStats: true,
-      disablePcapDownload: true
+      disablePcapDownload: true,
+      disableCron: true
     };
 
     return (req, res, next) => {
@@ -1789,8 +2030,16 @@ class User {
     return this.#allSettings[permission];
   }
 
+  // The forced expressions as one string, for display and logs only. Searches must
+  // parse getExpressions() one at a time, user text can unbalance this string.
   getExpression () {
-    return this.#allExpression;
+    if (!this.#allExpressions?.length) { return undefined; }
+    return this.#allExpressions.map(e => `(${e})`).join(' && ');
+  }
+
+  // The user's and each role's forced expression, every one must match
+  getExpressions () {
+    return this.#allExpressions ?? [];
   }
 
   getTimeLimit () {
@@ -1830,13 +2079,8 @@ class User {
       return;
     }
 
-    this.roles = newRoles;
+    await User.saveFields(this, { roles: newRoles });
     await this.expandFromRoles(true);
-    await new Promise((resolve, reject) => {
-      this.save((err) => {
-        if (err) { reject(err); } else { resolve(); }
-      });
-    });
   }
 
   // Set last used info for user, should only be used by Auth
@@ -1937,212 +2181,145 @@ function sortUsers (users, sortField, sortDescending) {
   }
 }
 /******************************************************************************/
-// Filter Users
+// Users DB, a collection on whatever backend the url picks
 /******************************************************************************/
-function filterUsers (users, filter, searchFields, noRoles) {
-  const validSearchFields = searchFields
-    ?.filter(field => field === 'userId' || field === 'userName' || field === 'roles') || [];
-  // a leading ! excludes users that have a matching role
-  const negateRoles = filter?.startsWith('!') && validSearchFields.includes('roles');
-  if (negateRoles) { filter = filter.slice(1); }
-  const usingFilter = filter && validSearchFields.length;
-  if (!noRoles && !usingFilter && !negateRoles) {
-    return users; // nothing to filter on
-  }
-  const re = (usingFilter || negateRoles) ? ArkimeUtil.wildcardToRegexp(`*${filter}*`) : null;
+const VERSION_CONFLICT = { meta: { body: { error: { type: 'version_conflict_engine_exception' } } } };
 
-  return users.filter(user => {
-    // exclude roles
-    if (noRoles && user.userId.startsWith('role:')) { return false; }
-
-    if (negateRoles) { return !user.roles?.some(v => v.match(re)); }
-
-    // filter searched fields
-    return (!usingFilter || validSearchFields.some(field => Array.isArray(user[field]) ? user[field].some(v => v.match(re)) : user[field]?.match(re)));
-  });
-}
-
-/******************************************************************************/
-// OpenSearch/Elasticsearch Implementation of Users DB
-/******************************************************************************/
-class UserESImplementation {
-  prefix;
-  client;
+class UserDbImplementation {
+  #conn;
+  #users;
+  #prefix;
+  #schemaVersion;
 
   constructor (options) {
-    this.prefix = ArkimeUtil.formatPrefix(options.prefix);
+    this.#prefix = ArkimeUtil.formatPrefix(options.prefix);
+    this.#conn = ArkimeUtil.dbConnect(options.url, { ...options, prefix: this.#prefix });
 
-    const esSSLOptions = { rejectUnauthorized: !options.insecure };
-    if (options.caTrustFile) { esSSLOptions.ca = ArkimeUtil.certificateFileToArray(options.caTrustFile); }
-    if (options.clientKey) {
-      esSSLOptions.key = fs.readFileSync(options.clientKey);
-      esSSLOptions.cert = fs.readFileSync(options.clientCert);
-      if (options.clientKeyPass) {
-        esSSLOptions.passphrase = options.clientKeyPass;
-      }
-    }
+    // Names match the layouts each backend used before collections
+    this.#users = this.#conn.collection('users', {
+      fields: {
+        userId: { type: 'keyword', indexed: true },
+        userName: { type: 'keyword', indexed: true },
+        enabled: 'boolean',
+        webEnabled: 'boolean',
+        headerAuthEnabled: 'boolean',
+        createEnabled: 'boolean',
+        removeEnabled: 'boolean',
+        lastUsed: { type: 'date', indexed: true },
+        roles: 'keyword',
+        roleAssigners: 'keyword'
+      },
+      es: { dbpl: true },
+      sqlite: { idColumn: 'userId' }
+    });
 
-    const esOptions = {
-      node: options.node,
-      maxRetries: 2,
-      requestTimeout: (parseInt(options.requestTimeout) + 30) * 1000 || 330000,
-      ssl: esSSLOptions
-    };
+    // soft fetch (no minVersion): the users db may not have the sessions3 template
+    this.#conn.schemaVersion?.()
+      .then((version) => { this.#schemaVersion = version; });
 
-    if (options.apiKey) {
-      esOptions.auth = {
-        apiKey: options.apiKey
-      };
-    } else if (options.basicAuth) {
-      let basicAuth = options.basicAuth;
-      if (!basicAuth.includes(':')) {
-        basicAuth = Buffer.from(basicAuth, 'base64').toString();
-      }
-      basicAuth = ArkimeUtil.splitRemain(basicAuth, ':', 1);
-      esOptions.auth = {
-        username: basicAuth[0],
-        password: basicAuth[1]
-      };
-    }
-
-    this.client = new Client(esOptions);
     if (!Auth.isAnonymousMode()) {
       process.nextTick(async () => {
         try {
-          await this.client.indices.stats({ index: this.prefix + 'users' });
+          await this.#users.check();
         } catch (err) {
-          ArkimeUtil.searchErrorMsg(err, options.node, `Issue with OpenSearch/Elasticsearch '${this.prefix + 'users'}' index`);
+          console.log(`ERROR - ${err.message}`, err.cause?.message ?? '');
           process.exit(1);
         }
       });
     }
   }
 
-  getClient () {
-    return this.client;
+  connection (prefix) {
+    return prefix === undefined ? this.#conn : (this.#conn.withPrefix?.(prefix) ?? this.#conn);
+  }
+
+  getPrefix () {
+    return this.#prefix;
+  }
+
+  getSchemaVersion () {
+    return this.#schemaVersion;
   }
 
   async flush (cluster) {
-    await this.client.indices.flush({ index: this.prefix + 'users', cluster });
-    await this.client.indices.refresh({ index: this.prefix + 'users', cluster });
+    await this.#users.flush({ cluster });
+    await this.#users.refresh({ cluster });
+  }
+
+  async close () {
+    await this.#conn.close();
   }
 
   // search against user index, promise only
   async searchUsers (query) {
-    const esQuery = {
-      _source: searchColumns,
-      from: query.from ?? 0,
-      size: query.size ?? 10000,
-      query: {
-        bool: {
-          must_not: [
-            { term: { userId: '_moloch_shared' } } // exclude shared user
-          ]
-        }
+    const and = [{ userId: { $ne: '_moloch_shared' } }];
+    if (query.noRoles) {
+      and.push({ $not: { userId: { $prefix: 'role:' } } });
+    }
+
+    const searchFields = (query.searchFields ?? []).filter(field => field === 'userId' || field === 'userName' || field === 'roles');
+    if (query.filter && searchFields.length) {
+      if (query.filter.startsWith('!') && searchFields.includes('roles')) {
+        // a leading ! excludes users that have a matching role
+        and.push({ $not: { roles: { $wildcard: `*${query.filter.slice(1)}*` } } });
+      } else {
+        and.push({ $or: searchFields.map(field => ({ [field]: { $wildcard: `*${query.filter}*` } })) });
       }
+    }
+
+    const sortField = allowedSortFields[query.sortField] ? query.sortField : 'userId';
+    const params = {
+      where: { $and: and },
+      sort: { [sortField]: query.sortDescending === true ? 'desc' : 'asc' },
+      from: query.from ?? 0,
+      size: query.size,
+      fields: searchColumns
     };
 
-    if (query.noRoles) {
-      esQuery.query.bool.must_not.push({
-        wildcard: { userId: 'role:*' } // exclude roles
-      });
+    // If the ES index's mapping has the sort field as `text` (instead of
+    // the canonical `keyword`), ES refuses with "Fielddata is disabled
+    // on [field]". Retry without sort + do an in-memory sort below.
+    let result;
+    let sortInMemory = false;
+    try {
+      result = await this.#users.find(params);
+    } catch (err) {
+      const isFielddata = err?.meta?.body?.error?.root_cause?.[0]?.type === 'illegal_argument_exception' &&
+        /Fielddata is disabled/.test(err?.meta?.body?.error?.root_cause?.[0]?.reason || '');
+      if (!isFielddata) { throw err; }
+      delete params.sort;
+      sortInMemory = true;
+      result = await this.#users.find(params);
     }
 
-    if (query.filter && query.searchFields.length) {
-      if (query.filter.startsWith('!') && query.searchFields.includes('roles')) {
-        // a leading ! excludes users that have a matching role
-        esQuery.query.bool.must_not.push({
-          wildcard: { roles: '*' + query.filter.slice(1) + '*' }
-        });
-      } else {
-        const searchFilters = query.searchFields
-          .filter(field => field === 'userId' || field === 'userName' || field === 'roles')
-          .map(validField => { return { wildcard: { [validField]: '*' + query.filter + '*' } }; });
-        if (searchFilters.length) { esQuery.query.bool.should = searchFilters; }
-      }
-    }
-
-    if (query.sortField && !ArkimeUtil.isPP(query.sortField)) {
-      esQuery.sort = {};
-      esQuery.sort[query.sortField] = { order: query.sortDescending === true ? 'desc' : 'asc' };
-      esQuery.sort[query.sortField].missing = usersMissing[query.sortField];
-    }
-
-    const { body: users } = await this.client.search({
-      index: this.prefix + 'users',
-      body: esQuery,
-      rest_total_hits_as_int: true
+    const users = result.data.map(({ id, doc }) => {
+      const user = cleanSearchUser(doc);
+      user.id = id;
+      return Object.assign(new User(), user);
     });
+    if (sortInMemory) { sortUsers(users, sortField, query.sortDescending === true); }
 
-    if (users.error) {
-      return { error: users.error };
-    }
-
-    const hits = [];
-    for (const user of users.hits.hits) {
-      const fields = user._source || user.fields;
-      fields.id = user._id;
-      cleanUser(fields);
-      hits.push(Object.assign(new User(), fields));
-    }
-    return { users: hits, total: users.hits.total };
+    return { users, total: result.total };
   }
 
   // Return ALL users with full raw data (incl passStore/cont3xt), promise only
   async getAllUsers () {
-    const users = [];
-    let resp = await this.client.search({
-      index: this.prefix + 'users',
-      scroll: '5m',
-      body: { size: 1000, query: { match_all: {} } }
-    });
-
-    while (resp.body.hits.hits.length > 0) {
-      for (const hit of resp.body.hits.hits) {
-        users.push(hit._source);
-      }
-      resp = await this.client.scroll({ scroll_id: resp.body._scroll_id, scroll: '5m' });
-    }
-
-    if (resp.body?._scroll_id) {
-      try { await this.client.clearScroll({ body: { scroll_id: [resp.body._scroll_id] } }); } catch (err) { /* ignore */ }
-    }
-
-    return users;
+    const { data } = await this.#users.find();
+    return data.map(h => h.doc);
   }
 
   // Return a user from DB, callback only
   getUser (userId, cb) {
-    this.client.get({ index: this.prefix + 'users', id: userId }, (err, result) => {
-      if (result?.body?.found === false) {
-        return cb(null, null);
-      } else if (err) {
-        return cb(err, null);
-      }
-      return cb(null, result.body._source);
-    });
+    this.#users.get(userId).then(doc => cb(null, doc), err => cb(err, null));
   }
 
   async numberOfUsers () {
-    const { body: count } = await this.client.count({
-      index: this.prefix + 'users',
-      ignore_unavailable: true,
-      body: {
-        query: { // exclude the shared user from results
-          bool: { must_not: { term: { userId: '_moloch_shared' } } }
-        }
-      }
-    });
-    return count.count;
+    return this.#users.count({ userId: { $ne: '_moloch_shared' } });
   }
 
   // Delete user, promise only
   async deleteUser (userId) {
-    await this.client.delete({
-      index: this.prefix + 'users',
-      id: userId,
-      refresh: true
-    });
+    await this.#users.delete(userId);
     User.deleteCache(userId); // Delete again after db says it's done refreshing
   }
 
@@ -2150,430 +2327,47 @@ class UserESImplementation {
   setUser (userId, doc, cb) {
     const createOnly = !!doc._createOnly;
     delete doc._createOnly;
-    this.client.index({
-      index: this.prefix + 'users',
-      body: doc,
-      id: userId,
-      refresh: true,
-      timeout: '10m',
-      op_type: createOnly ? 'create' : 'index'
-    }, (err) => {
+    this.#users.put(userId, doc, { createOnly }).then(() => {
       User.deleteCache(userId); // Delete again after db says it's done refreshing
-      cb(err);
-    });
-  }
-
-  setLastUsed (userId, now) {
-    const params = {
-      index: this.prefix + 'users',
-      body: { doc: { lastUsed: now } },
-      id: userId,
-      retry_on_conflict: 3
-    };
-
-    return this.client.update(params);
-  }
-
-  async allRoles () {
-    const response = await this.client.search({
-      index: this.prefix + 'users',
-      body: {
-        size: 1000,
-        query: { prefix: { userId: 'role:' } }
-      },
-      rest_total_hits_as_int: true
-    });
-
-    return response.body.hits.hits.map(h => h._source.userId);
-  }
-
-  async getAssignableRoles (userId) {
-    const query = {
-      bool: {
-        must: [
-          { prefix: { userId: 'role:' } },
-          { term: { roleAssigners: userId } }
-        ]
-      }
-    };
-
-    const response = await this.client.search({
-      index: this.prefix + 'users',
-      body: { query },
-      rest_total_hits_as_int: true
-    });
-
-    return response.body.hits.hits.map(h => h._source.userId);
-  }
-
-  async deleteAllUsers () {
-    await this.client.indices.refresh({ index: '_all' });
-    await this.client.deleteByQuery({
-      index: this.prefix + 'users',
-      body: { query: { match_all: { } } },
-      conflicts: 'proceed',
-      refresh: true
-    });
-  }
-}
-
-/******************************************************************************/
-// LMDB Implementation of Users DB
-/******************************************************************************/
-class UserLMDBImplementation {
-  store;
-
-  constructor (options) {
-    this.store = ArkimeUtil.createLMDBStore(options.url, 'User');
-  }
-
-  // search against user index, promise only
-  async searchUsers (query) {
-    let hits = [];
-    this.store.getRange({})
-      .forEach(({ key, value }) => {
-        value = cleanSearchUser(value);
-        value.id = key;
-        hits.push(Object.assign(new User(), value));
-      });
-
-    hits = filterUsers(hits, query.filter, query.searchFields, query.noRoles);
-    sortUsers(hits, query.sortField, query.sortDescending);
-
-    const from = query.from ?? 0;
-    const size = query.size ?? hits.length;
-    return {
-      total: hits.length,
-      users: hits.slice(from, from + size)
-    };
-  }
-
-  // Return ALL users with full raw data (incl passStore/cont3xt), promise only
-  async getAllUsers () {
-    const users = [];
-    this.store.getRange({}).forEach(({ key, value }) => {
-      users.push(value);
-    });
-    return users;
-  }
-
-  // Return a user from DB, callback only
-  getUser (userId, cb) {
-    try {
-      return cb(null, this.store.get(userId));
-    } catch (err) {
-      return cb(err);
-    }
-  }
-
-  async numberOfUsers () {
-    return this.store.getCount({});
-  }
-
-  // Delete user, promise only
-  async deleteUser (userId) {
-    await this.store.remove(userId);
-    User.deleteCache(userId); // Delete again after db says it's done refreshing
-  }
-
-  // Set user, callback only
-  async setUser (userId, doc, cb) {
-    const createOnly = !!doc._createOnly;
-    delete doc._createOnly;
-    try {
-      if (createOnly) {
-        const user = this.store.get(userId);
-        if (!user) {
-          await this.store.put(userId, doc);
-          User.deleteCache(userId);
-          cb(null);
-        } else {
-          cb({ meta: { body: { error: { type: 'version_conflict_engine_exception' } } } });
-        }
-      } else {
-        await this.store.put(userId, doc);
-        User.deleteCache(userId);
-        cb(null);
-      }
-    } catch (err) {
-      cb(err);
-    }
-  }
-
-  async setLastUsed (userId, now) {
-    const user = this.store.get(userId);
-    user.lastUsed = now;
-    await this.store.put(userId, user);
-  }
-
-  async allRoles () {
-    const hits = [];
-    this.store.getKeys({})
-      .filter(key => { return key.startsWith('role:'); })
-      .forEach(key => {
-        hits.push(key);
-      });
-
-    return hits;
-  }
-
-  async getAssignableRoles (userId) {
-    const hits = [];
-    this.store.getRange({})
-      .filter(({ key, value }) => { return key.startsWith('role:') && value.roleAssigners?.includes(userId); })
-      .forEach(({ key }) => {
-        hits.push(key);
-      });
-
-    return hits;
-  }
-
-  async deleteAllUsers () {
-    for (const key of this.store.getKeys({})) {
-      await this.store.remove(key);
-    }
-  }
-}
-
-/******************************************************************************/
-// Redis Implementation of Users DB
-/******************************************************************************/
-class UserRedisImplementation {
-  client;
-  prefix = 'user:';
-
-  constructor (options) {
-    this.client = ArkimeUtil.createRedisClient(options.url, 'User');
-  }
-
-  // search against user index, promise only
-  async searchUsers (query) {
-    const keys = await this.client.keys(this.prefix + '*');
-    let hits = [];
-    for (const key of keys) {
-      const data = await this.client.get(key);
-      if (!data) { continue; }
-      let user = JSON.parse(data);
-      user = cleanSearchUser(user);
-      user.id = key.slice(this.prefix.length);
-      hits.push(Object.assign(new User(), user));
-    }
-
-    hits = filterUsers(hits, query.filter, query.searchFields, query.noRoles);
-    sortUsers(hits, query.sortField, query.sortDescending);
-
-    const from = query.from ?? 0;
-    const size = query.size ?? hits.length;
-    return {
-      total: hits.length,
-      users: hits.slice(from, from + size)
-    };
-  }
-
-  // Return ALL users with full raw data (incl passStore/cont3xt), promise only
-  async getAllUsers () {
-    const keys = await this.client.keys(this.prefix + '*');
-    const users = [];
-    for (const key of keys) {
-      const data = await this.client.get(key);
-      if (!data) { continue; }
-      users.push(JSON.parse(data));
-    }
-    return users;
-  }
-
-  // Return a user from DB, callback only
-  getUser (userId, cb) {
-    this.client.get(this.prefix + userId, (err, user) => {
-      if (err || !user) { return cb(err, user); }
-      user = JSON.parse(user);
-      return cb(err, user);
-    });
-  }
-
-  async numberOfUsers () {
-    const keys = await this.client.keys(this.prefix + '*');
-    return keys.length;
-  }
-
-  // Delete user, promise only
-  async deleteUser (userId) {
-    await this.client.del(this.prefix + userId);
-    User.deleteCache(userId); // Delete again after db says it's done refreshing
-  }
-
-  // Set user, callback only
-  async setUser (userId, doc, cb) {
-    const createOnly = !!doc._createOnly;
-    delete doc._createOnly;
-    doc = JSON.stringify(doc);
-    try {
-      if (createOnly) {
-        const result = await this.client.setnx(this.prefix + userId, doc);
-        if (result === 0) {
-          cb({ meta: { body: { error: { type: 'version_conflict_engine_exception' } } } });
-        } else {
-          User.deleteCache(userId);
-          cb(null);
-        }
-      } else {
-        await this.client.set(this.prefix + userId, doc);
-        User.deleteCache(userId);
-        cb(null);
-      }
-    } catch (err) {
-      cb(err);
-    }
-  }
-
-  async setLastUsed (userId, now) {
-    let user = await this.client.get(this.prefix + userId);
-    if (!user) { return; }
-    user = JSON.parse(user);
-    user.lastUsed = now;
-    user = JSON.stringify(user);
-    await this.client.set(this.prefix + userId, user);
-  }
-
-  async allRoles () {
-    const keys = await this.client.keys(this.prefix + 'role:*');
-    return keys.map(key => key.slice(this.prefix.length));
-  }
-
-  async getAssignableRoles (userId) {
-    const keys = await this.allRoles();
-    const results = await Promise.all(keys.map(async key => {
-      const data = await this.client.get(this.prefix + key);
-      if (!data) { return false; }
-      const user = JSON.parse(data);
-      return user.roleAssigners?.includes(userId);
-    }));
-
-    return keys.filter((_, i) => results[i]);
-  }
-
-  async deleteAllUsers () {
-    const keys = await this.client.keys(this.prefix + '*');
-    if (keys.length > 0) {
-      await this.client.del(...keys);
-    }
-  }
-
-  async close () {
-    this.client.disconnect();
-  }
-}
-
-/******************************************************************************/
-// SQLite Implementation of Users DB
-/******************************************************************************/
-class UserSQLiteImplementation {
-  db;
-
-  constructor (options) {
-    this.db = ArkimeUtil.createSQLiteDB(options.url);
-
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS users (
-        userId TEXT PRIMARY KEY,
-        json TEXT NOT NULL
-      )
-    `);
-  }
-
-  // search against user index, promise only
-  async searchUsers (query) {
-    const rows = this.db.prepare('SELECT userId, json FROM users').all();
-    let hits = rows.map(row => {
-      let value = JSON.parse(row.json);
-      value = cleanSearchUser(value);
-      value.id = row.userId;
-      return Object.assign(new User(), value);
-    });
-
-    hits = filterUsers(hits, query.filter, query.searchFields, query.noRoles);
-    sortUsers(hits, query.sortField, query.sortDescending);
-
-    const from = query.from ?? 0;
-    const size = query.size ?? hits.length;
-    return {
-      total: hits.length,
-      users: hits.slice(from, from + size)
-    };
-  }
-
-  // Return ALL users with full raw data (incl passStore/cont3xt), promise only
-  async getAllUsers () {
-    const rows = this.db.prepare('SELECT json FROM users').all();
-    return rows.map(row => JSON.parse(row.json));
-  }
-
-  // Return a user from DB, callback only
-  getUser (userId, cb) {
-    try {
-      const row = this.db.prepare('SELECT json FROM users WHERE userId = ?').get(userId);
-      if (!row) { return cb(null, null); }
-      return cb(null, JSON.parse(row.json));
-    } catch (err) {
-      return cb(err);
-    }
-  }
-
-  async numberOfUsers () {
-    const row = this.db.prepare('SELECT COUNT(*) as count FROM users').get();
-    return row.count;
-  }
-
-  // Delete user, promise only
-  async deleteUser (userId) {
-    this.db.prepare('DELETE FROM users WHERE userId = ?').run(userId);
-    User.deleteCache(userId);
-  }
-
-  // Set user, callback only
-  async setUser (userId, doc, cb) {
-    const createOnly = !!doc._createOnly;
-    delete doc._createOnly;
-    try {
-      if (createOnly) {
-        const existing = this.db.prepare('SELECT 1 FROM users WHERE userId = ?').get(userId);
-        if (existing) {
-          return cb({ meta: { body: { error: { type: 'version_conflict_engine_exception' } } } });
-        }
-      }
-      this.db.prepare('INSERT OR REPLACE INTO users (userId, json) VALUES (?, ?)').run(userId, JSON.stringify(doc));
-      User.deleteCache(userId);
       cb(null);
-    } catch (err) {
-      cb(err);
-    }
+    }, (err) => {
+      cb(err instanceof ArkimeDb.ConflictError ? VERSION_CONFLICT : err);
+    });
+  }
+
+  async getVersioned (userId) {
+    return this.#users.getVersioned(userId);
+  }
+
+  async putIfVersion (userId, doc, version) {
+    User.deleteCache(userId);
+    await this.#users.putIfVersion(userId, doc, version);
+    User.deleteCache(userId); // Delete again after db says it's done refreshing
+  }
+
+  async updateUser (userId, fields) {
+    const found = await this.#users.update(userId, fields);
+    User.deleteCache(userId); // Delete again after db says it's done refreshing
+    return found;
   }
 
   async setLastUsed (userId, now) {
-    const row = this.db.prepare('SELECT json FROM users WHERE userId = ?').get(userId);
-    if (!row) { return; }
-    const user = JSON.parse(row.json);
-    user.lastUsed = now;
-    this.db.prepare('UPDATE users SET json = ? WHERE userId = ?').run(JSON.stringify(user), userId);
+    await this.#users.update(userId, { lastUsed: now }, { refresh: false });
   }
 
   async allRoles () {
-    const rows = this.db.prepare("SELECT userId FROM users WHERE userId LIKE 'role:%'").all();
-    return rows.map(row => row.userId);
+    const { data } = await this.#users.find({ where: { userId: { $prefix: 'role:' } }, fields: ['userId'] });
+    return data.map(h => h.id);
   }
 
   async getAssignableRoles (userId) {
-    const rows = this.db.prepare("SELECT userId, json FROM users WHERE userId LIKE 'role:%'").all();
-    return rows
-      .filter(row => {
-        const user = JSON.parse(row.json);
-        return user.roleAssigners?.includes(userId);
-      })
-      .map(row => row.userId);
+    const { data } = await this.#users.find({ where: { userId: { $prefix: 'role:' }, roleAssigners: userId }, fields: ['userId'] });
+    return data.map(h => h.id);
   }
 
   async deleteAllUsers () {
-    this.db.prepare('DELETE FROM users').run();
+    await this.#users.refresh();
+    await this.#users.deleteAll();
   }
 }
 
@@ -2581,4 +2375,5 @@ module.exports = User;
 
 const Auth = require('../common/auth');
 const ArkimeUtil = require('../common/arkimeUtil');
+const ArkimeDb = require('../common/arkimeDb');
 const ArkimeConfig = require('../common/arkimeConfig');

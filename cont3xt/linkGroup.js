@@ -70,19 +70,15 @@ class LinkGroup {
     const settings = req.user.cont3xt ?? {};
     // don't trust the stored shape, older/hand edited users may have anything
     if (Array.isArray(settings.linkGroup?.order)) {
-      for (const group of linkGroups) {
-        if (settings.linkGroup.order.indexOf(group._id) === -1) {
-          unordered.push(group);
-        }
-      }
-
+      const byId = new Map(linkGroups.map(group => [group._id, group]));
       for (const id of settings.linkGroup.order) {
-        for (const group of linkGroups) {
-          if (group._id === id) {
-            reordered.push(group);
-          }
+        const group = byId.get(id);
+        if (group) {
+          reordered.push(group);
+          byId.delete(id);
         }
       }
+      unordered.push(...byId.values());
     }
 
     if (reordered.length) {
@@ -178,10 +174,6 @@ class LinkGroup {
    * @returns {string} text - The success/error message to (optionally) display to the user
    */
   static async apiCreate (req, res, next) {
-    if (req.user.isDemoMode()) {
-      return res.send({ success: false, text: 'Sorry, in demo mode cannot create link groups.' });
-    }
-
     const linkGroup = req.body;
     linkGroup.creator = req.user.userId;
 
@@ -190,11 +182,16 @@ class LinkGroup {
       return res.send({ success: false, text: msg });
     }
 
-    const results = await Db.putLinkGroup(null, lg);
-    if (!results) {
-      return res.send({ success: false, text: 'ES Error' });
+    try {
+      const results = await Db.putLinkGroup(null, lg);
+      if (!results) {
+        return res.send({ success: false, text: 'ES Error' });
+      }
+      return res.send({ success: true, text: 'Success' });
+    } catch (err) {
+      console.log('ERROR - creating link group', err);
+      return res.send({ success: false, text: 'Database error' });
     }
-    return res.send({ success: true, text: 'Success' });
   }
 
   /**
@@ -207,10 +204,6 @@ class LinkGroup {
    * @returns {string} text - The success/error message to (optionally) display to the user
    */
   static async apiUpdate (req, res, next) {
-    if (req.user.isDemoMode()) {
-      return res.send({ success: false, text: 'Sorry, in demo mode cannot change link groups.' });
-    }
-
     const olinkGroup = await Db.getLinkGroup(req.params.id);
     if (!olinkGroup) {
       return res.send({ success: false, text: 'LinkGroup not found' });
@@ -235,7 +228,8 @@ class LinkGroup {
       }
       return res.send({ success: true, text: 'Success' });
     } catch (err) {
-      return res.send({ success: false, text: err.toString() });
+      console.log('ERROR - updating link group', err);
+      return res.send({ success: false, text: 'Database error' });
     }
   }
 
@@ -253,11 +247,16 @@ class LinkGroup {
       return res.send({ success: false, text: 'LinkGroup not found' });
     }
 
-    const results = await Db.deleteLinkGroup(req.params.id);
-    if (!results) {
-      return res.send({ success: false, text: 'ES Error' });
+    try {
+      const results = await Db.deleteLinkGroup(req.params.id);
+      if (!results) {
+        return res.send({ success: false, text: 'ES Error' });
+      }
+      return res.send({ success: true, text: 'Success' });
+    } catch (err) {
+      console.log('ERROR - deleting link group', err);
+      return res.send({ success: false, text: 'Database error' });
     }
-    return res.send({ success: true, text: 'Success' });
   }
 }
 

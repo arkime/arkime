@@ -7,19 +7,19 @@ SPDX-License-Identifier: Apache-2.0
     <h5
       class="text-warning mb-3"
       v-if="card && card.title">
-      {{ card.title.replace('%{query}', indicator.query) }}
+      {{ withQuery(card.title) }}
       <div class="float-right">
         <template v-if="filteredSearchUrls && filteredSearchUrls.length > 0">
           <template v-if="filteredSearchUrls.length === 1">
             <v-btn
               size="small"
-              class="ml-1"
+              class="ms-1"
               variant="outlined"
               color="primary"
               v-if="filteredSearchUrls[0]"
-              :href="filteredSearchUrls[0].url.replace('%{query}', indicator.query)"
+              :href="withQuery(filteredSearchUrls[0].url)"
               target="_blank"
-              v-tooltip="filteredSearchUrls[0].name.replace('%{query}', indicator.query)">
+              v-tooltip="withQuery(filteredSearchUrls[0].name)">
               <v-icon icon="mdi-open-in-new" />
             </v-btn>
           </template>
@@ -39,11 +39,11 @@ SPDX-License-Identifier: Apache-2.0
                     <v-btn
                       v-if="searchUrl.itypes.includes(indicator.itype)"
                       @click="action"
-                      :href="searchUrl.url.replace('%{query}', indicator.query)"
+                      :href="withQuery(searchUrl.url)"
                       target="_blank"
                       variant="text"
                       class="justify-start">
-                      {{ searchUrl.name.replace('%{query}', indicator.query) }}
+                      {{ withQuery(searchUrl.name) }}
                     </v-btn>
                   </template>
                 </v-list>
@@ -53,7 +53,7 @@ SPDX-License-Identifier: Apache-2.0
         </template>
         <v-btn
           size="small"
-          class="ml-1"
+          class="ms-1"
           tabindex="-1"
           @click="copy"
           v-tooltip="'Copy as raw JSON'"
@@ -64,7 +64,7 @@ SPDX-License-Identifier: Apache-2.0
         </v-btn>
         <v-btn
           size="small"
-          class="ml-1"
+          class="ms-1"
           tabindex="-1"
           @click="download"
           v-tooltip="'Download as raw JSON'"
@@ -75,7 +75,7 @@ SPDX-License-Identifier: Apache-2.0
         </v-btn>
         <v-btn
           size="small"
-          class="ml-1"
+          class="ms-1"
           tabindex="-1"
           @click="refresh"
           v-tooltip="`Queried ${moment(integrationData._cont3xt.createTime, 'from')}\n${dateString(integrationData._cont3xt.createTime)}`"
@@ -91,7 +91,7 @@ SPDX-License-Identifier: Apache-2.0
       v-if="!!error"
       color="error"
       class="flex-grow-1">
-      <span class="pr-2">
+      <span class="pe-2">
         <v-icon
           icon="mdi-alert"
           size="large" />
@@ -106,7 +106,7 @@ SPDX-License-Identifier: Apache-2.0
     <v-alert
       v-if="!card"
       color="warning">
-      <span class="pr-2">
+      <span class="pe-2">
         <v-icon
           icon="mdi-alert"
           size="large" />
@@ -119,7 +119,7 @@ SPDX-License-Identifier: Apache-2.0
     </v-alert> <!-- no template -->
     <!-- no data -->
     <template v-if="Object.keys(integrationData).length === 1 && integrationData._cont3xt.createTime">
-      <h5 class="display-4 text-center mt-4 mb-4 text-muted">
+      <h5 class="text-center mt-4 mb-4 text-medium-emphasis">
         <v-icon icon="mdi-folder-open" />
         <br>
         No data
@@ -210,6 +210,10 @@ export default {
   methods: {
     dateString,
     moment,
+    // function replacer so a $ in the query isn't a replacement pattern
+    withQuery (str) {
+      return str.replace('%{query}', () => this.indicator.query);
+    },
     refresh () {
       // display loading overload (parent update hides overlay)
       this.$store.commit('SET_RENDERING_CARD', true);

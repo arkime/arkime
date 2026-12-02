@@ -15,6 +15,7 @@ extern ArkimeConfig_t        config;
 
 LOCAL GHashTable            *bucket2Region;
 LOCAL char                  *s3Host;
+LOCAL gboolean              s3UseHttp;
 LOCAL char                  *s3Region;
 LOCAL gboolean               inited;
 LOCAL gboolean               s3PathAccessStyle;
@@ -49,6 +50,7 @@ typedef struct s3_request {
     uint8_t                isS3 : 1;     // Use S3 URL
     uint8_t                tryAgain : 1; // Try again because wrong region
     uint8_t                first : 1;    // The first attempt at url
+    uint8_t                httpError : 1; // Object request got a non 2xx reply, http thread -> scheme thread
 } S3Request;
 
 
@@ -77,6 +79,7 @@ LOCAL void s3_enqueue(S3ItemHead *head, const char *url)
 LOCAL void scheme_s3_init()
 {
     s3Host = arkime_config_str(NULL, "s3Host", NULL);
+    s3UseHttp = arkime_config_boolean(NULL, "s3UseHttp", FALSE);
     s3Region = arkime_config_str(NULL, "s3Region", "us-east-1");
     config.gapPacketPos = arkime_config_boolean(NULL, "s3GapPacketPos", TRUE);
     s3PathAccessStyle = arkime_config_boolean(NULL, "s3PathAccessStyle", FALSE);
@@ -230,16 +233,28 @@ LOCAL void scheme_s3_done(int code, uint8_t *data, int data_len, gpointer uw)
 {
     S3Request *req = uw;
     if (!req->isDir) {
+        // A wrong region reply is retried by the s3:// loader, anything else non 2xx means the
+        // object wasn't read and the load must fail rather than look like an empty file
+        if ((code < 200 || code >= 300) && !(req->isS3 && req->tryAgain)) {
+            LOG("ERROR - S3 request failed with HTTP %d for %s", code, req->url);
+            req->httpError = TRUE;
+        }
         ARKIME_UNLOCK(waiting);
         return;
     }
 
-    if (req->first) {
+    // Only s3:// has a region retry loop. For s3http(s) the region is part of the host, so a wrong
+    // region reply goes to the http error path below, which sets done instead of leaving it unset
+    if (req->first && req->isS3) {
         req->first = FALSE;
         if (data_len > 200 && arkime_memstr((char *)data, MIN(400, data_len), "' is wrong; expecting '", 23)) {
             scheme_s3_parse_region(data, data_len, req->url, req);
-            ARKIME_UNLOCK(waitingdir);
-            return;
+            // Only skip the error path below when a retry was actually set up, otherwise done
+            // would never be set and the listing would wait forever
+            if (req->tryAgain) {
+                ARKIME_UNLOCK(waitingdir);
+                return;
+            }
         }
     }
 
@@ -348,7 +363,7 @@ LOCAL int scheme_s3_read(uint8_t *data, int data_len, gpointer uw)
     return arkime_reader_scheme_process(req->url, data, data_len, req->extraInfo, req->actions);
 }
 /******************************************************************************/
-LOCAL void scheme_s3_request(void *server, const ArkimeCredentials_t *creds, const char *path, const char *bucket, S3Request *req, gboolean pathStyle, ArkimeHttpRead_cb cb)
+LOCAL gboolean scheme_s3_request(void *server, const char *path, const char *bucket, S3Request *req, gboolean pathStyle, ArkimeHttpRead_cb cb)
 {
     char           objectkey[1600];
 
@@ -367,6 +382,12 @@ LOCAL void scheme_s3_request(void *server, const ArkimeCredentials_t *creds, con
         headers[hi++] = "Content-Type:";
     }
 
+    // Credentials rotate during long listings and downloads, so always use the current ones
+    const ArkimeCredentials_t *creds = arkime_credentials_get("s3", "s3AccessKeyId", "s3SecretAccessKey");
+    char userpwd[256];
+    snprintf(userpwd, sizeof(userpwd), "%s:%s", creds->id, creds->key);
+    arkime_http_set_userpwd(server, userpwd);
+
     char tokenHeader[1000];
     if (creds->token) {
         snprintf(tokenHeader, sizeof(tokenHeader), "X-Amz-Security-Token: %s", creds->token);
@@ -377,25 +398,21 @@ LOCAL void scheme_s3_request(void *server, const ArkimeCredentials_t *creds, con
     req->first = TRUE;
     req->tryAgain = FALSE;
     if (cb)
-        arkime_http_schedule2(server, "GET", objectkey, -1, NULL, 0, headers, ARKIME_HTTP_PRIORITY_NORMAL, scheme_s3_done, cb, req);
-    else
-        arkime_http_schedule(server, "GET", objectkey, -1, NULL, 0, headers, ARKIME_HTTP_PRIORITY_NORMAL, scheme_s3_done, req);
+        return arkime_http_schedule2(server, "GET", objectkey, -1, NULL, 0, headers, ARKIME_HTTP_PRIORITY_NORMAL, scheme_s3_done, cb, req);
+    return arkime_http_schedule(server, "GET", objectkey, -1, NULL, 0, headers, ARKIME_HTTP_PRIORITY_NORMAL, scheme_s3_done, req);
 }
 /******************************************************************************/
-LOCAL void *scheme_s3_make_server(const ArkimeCredentials_t *creds, const char *schemehostport, const char *region)
+LOCAL void *scheme_s3_make_server(const char *schemehostport, const char *region)
 {
     int isNew;
     void *server = arkime_http_get_or_create_server(schemehostport, schemehostport, 2, 2, TRUE, &isNew);
     if (isNew) {
-        char userpwd[256];
-        snprintf(userpwd, sizeof(userpwd), "%s:%s", creds->id, creds->key);
-        arkime_http_set_userpwd(server, userpwd);
-
         char aws_sigv4[256];
         snprintf(aws_sigv4, sizeof(aws_sigv4), "aws:amz:%s:s3", region);
         arkime_http_set_aws_sigv4(server, aws_sigv4);
 
         arkime_http_set_timeout(server, 0);
+        arkime_http_set_stall_timeout(server, 60);
     }
     return server;
 }
@@ -410,6 +427,76 @@ LOCAL char *scheme_s3_prefix_encode(const char *prefix)
     char *encoded = g_uri_escape_string(raw ? raw : prefix, NULL, FALSE);
     g_free(raw);
     return encoded;
+}
+/******************************************************************************/
+// Drain a directory listing, requesting continuation pages as needed. base is the uri up to
+// and including the bucket ("s3://bucket" or scheme://host/bucket) so base + path is a request.
+// The list callback sets done last, after it has written req->continuation and queued the
+// page's keys, and doesn't touch req after that. So only once done is set is req->continuation
+// read, the next page requested, or the loop left, never while a page request is in flight.
+LOCAL void scheme_s3_list_loop(void *server, S3Request *req, const char *base, const char *bucket, gboolean pathStyle, const char *prefix, const char *dir, ArkimeSchemeFlags flags, ArkimeSchemeAction_t *actions)
+{
+    int skipped = 0;
+    while (1) {
+        ARKIME_LOCK(s3Items->lock);
+        while (DLL_COUNT(item_, s3Items) == 0 && !s3Items->done) {
+            ARKIME_COND_WAIT(s3Items->lock);
+        }
+        S3Item *item;
+        DLL_POP_HEAD(item_, s3Items, item);
+        const int pageDone = s3Items->done;
+        ARKIME_UNLOCK(s3Items->lock);
+
+        gboolean requested = FALSE;
+        if (pageDone && req->continuation) {
+            // Once quitting don't fetch more pages
+            if (!config.quitting) {
+                char *uri2;
+
+                if (prefix) {
+                    uri2 = g_strdup_printf("%s/?continuation-token=%s&list-type=2&prefix=%s", base, req->continuation, prefix);
+                } else {
+                    uri2 = g_strdup_printf("%s/?continuation-token=%s&list-type=2", base, req->continuation);
+                }
+
+                // Another page is coming, clear done before it can be set again
+                ARKIME_LOCK(s3Items->lock);
+                s3Items->done = 0;
+                ARKIME_UNLOCK(s3Items->lock);
+
+                ARKIME_LOCK(waitingdir);
+                if (scheme_s3_request(server, uri2 + strlen(base), bucket, req, pathStyle, NULL)) {
+                    // Nothing was scheduled, so no callback will unlock waitingdir or set done
+                    ARKIME_UNLOCK(waitingdir);
+                    LOG("ERROR - Failed to request the next page of %s", dir);
+                    ARKIME_LOCK(s3Items->lock);
+                    s3Items->done = 1;
+                    ARKIME_UNLOCK(s3Items->lock);
+                } else {
+                    requested = TRUE;
+                }
+                g_free(uri2);
+            }
+            g_free(req->continuation);
+            req->continuation = NULL;
+        }
+
+        if (!item) {
+            if (requested) // Empty page, but more pages to fetch
+                continue;
+            break;
+        }
+
+        if (config.quitting) {
+            skipped++; // the load would be skipped anyway, avoid a notification per object
+        } else {
+            arkime_reader_scheme_load(item->url, flags & (ArkimeSchemeFlags)(~ARKIME_SCHEME_FLAG_DIRHINT), actions);
+        }
+        g_free(item->url);
+        ARKIME_TYPE_FREE(S3Item, item);
+    }
+    if (skipped)
+        LOG("Quitting, skipped %d objects from %s", skipped, dir);
 }
 /******************************************************************************/
 LOCAL int scheme_s3_load_dir(const char *dir, ArkimeSchemeFlags flags, ArkimeSchemeAction_t *actions)
@@ -451,8 +538,6 @@ LOCAL int scheme_s3_load_dir(const char *dir, ArkimeSchemeFlags flags, ArkimeSch
     char  hostport[256];
     const char *region;
 
-    const ArkimeCredentials_t *creds = arkime_credentials_get("s3", "s3AccessKeyId", "s3SecretAccessKey");
-
     do {
         region = g_hash_table_lookup(bucket2Region, uris[2]);
         if (!region) {
@@ -468,56 +553,29 @@ LOCAL int scheme_s3_load_dir(const char *dir, ArkimeSchemeFlags flags, ArkimeSch
         }
 
         char schemehostport[300];
-        snprintf(schemehostport, sizeof(schemehostport), "https://%s", hostport);
+        snprintf(schemehostport, sizeof(schemehostport), "%s://%s", s3UseHttp ? "http" : "https", hostport);
 
-        server = scheme_s3_make_server(creds, schemehostport, region);
+        server = scheme_s3_make_server(schemehostport, region);
 
-        scheme_s3_request(server, creds, uri + 5 + strlen(uris[2]), uris[2], &req, s3PathAccessStyle, NULL);
-
+        // Hold the mutex before scheduling: scheme_s3_done unlocks it from the
+        // http thread, and a reply that lands first would otherwise unlock
+        // nothing and leave the second lock waiting forever
         ARKIME_LOCK(waitingdir);
+        if (scheme_s3_request(server, uri + 5 + strlen(uris[2]), uris[2], &req, s3PathAccessStyle, NULL)) {
+            // Nothing was scheduled, so no callback will unlock waitingdir
+            ARKIME_UNLOCK(waitingdir);
+            LOG("ERROR - Failed to request %s", dir);
+            g_free(prefix);
+            g_strfreev(uris);
+            return 1;
+        }
         ARKIME_LOCK(waitingdir);
         ARKIME_UNLOCK(waitingdir);
     } while (req.tryAgain);
 
-    while (!s3Items->done || DLL_COUNT(item_, s3Items) > 0 || req.continuation) {
-        if (req.continuation) {
-            char *uri2;
-
-            if (prefix) {
-                uri2 = g_strdup_printf("s3://%s/?continuation-token=%s&list-type=2&prefix=%s", uris[2], req.continuation, prefix);
-            } else {
-                uri2 = g_strdup_printf("s3://%s/?continuation-token=%s&list-type=2", uris[2], req.continuation);
-            }
-
-            g_free(req.continuation);
-            req.continuation = NULL;
-
-            // Another page is coming, clear done before it can be set again
-            ARKIME_LOCK(s3Items->lock);
-            s3Items->done = 0;
-            ARKIME_UNLOCK(s3Items->lock);
-
-            scheme_s3_request(server, creds, uri2 + 5 + strlen(uris[2]), uris[2], &req, s3PathAccessStyle, NULL);
-            g_free(uri2);
-            ARKIME_LOCK(waitingdir);
-        }
-        ARKIME_LOCK(s3Items->lock);
-        while (DLL_COUNT(item_, s3Items) == 0 && !s3Items->done) {
-            ARKIME_COND_WAIT(s3Items->lock);
-        }
-        if (DLL_COUNT(item_, s3Items) == 0) {
-            ARKIME_UNLOCK(s3Items->lock);
-            if (req.continuation) // Empty page, but more pages to fetch
-                continue;
-            break;
-        }
-        S3Item *item;
-        DLL_POP_HEAD(item_, s3Items, item);
-        ARKIME_UNLOCK(s3Items->lock);
-        arkime_reader_scheme_load(item->url, flags & (ArkimeSchemeFlags)(~ARKIME_SCHEME_FLAG_DIRHINT), actions);
-        g_free(item->url);
-        ARKIME_TYPE_FREE(S3Item, item);
-    }
+    char base[300];
+    snprintf(base, sizeof(base), "s3://%s", uris[2]);
+    scheme_s3_list_loop(server, &req, base, uris[2], s3PathAccessStyle, prefix, dir, flags, actions);
     g_free(prefix);
     g_strfreev(uris);
     return 1;
@@ -589,8 +647,7 @@ LOCAL int scheme_s3_load_full_dir(const char *dir, ArkimeSchemeFlags flags, Arki
         }
     }
 
-    const ArkimeCredentials_t *creds = arkime_credentials_get("s3", "s3AccessKeyId", "s3SecretAccessKey");
-    void *server = scheme_s3_make_server(creds, schemehostport, region);
+    void *server = scheme_s3_make_server(schemehostport, region);
 
     char shpb[1000];
     snprintf(shpb, sizeof(shpb), "%s/%s", schemehostport, paths[1]);
@@ -614,7 +671,14 @@ LOCAL int scheme_s3_load_full_dir(const char *dir, ArkimeSchemeFlags flags, Arki
 
     s3Items->done = 0;
 
-    scheme_s3_request(server, creds, uri + strlen(shpb), paths[1], &req, TRUE, NULL);
+    // Hold waitingdir like the later pages do, scheme_s3_done unlocks it
+    ARKIME_LOCK(waitingdir);
+    const gboolean failed = scheme_s3_request(server, uri + strlen(shpb), paths[1], &req, TRUE, NULL);
+    if (failed) {
+        // Nothing was scheduled, so no callback will unlock waitingdir or set done
+        ARKIME_UNLOCK(waitingdir);
+        LOG("ERROR - Failed to request %s", dir);
+    }
 
     curl_free(scheme);
     curl_free(host);
@@ -622,45 +686,13 @@ LOCAL int scheme_s3_load_full_dir(const char *dir, ArkimeSchemeFlags flags, Arki
     curl_free(path);
     curl_url_cleanup(h);
 
-    while (!s3Items->done || DLL_COUNT(item_, s3Items) > 0 || req.continuation) {
-        if (req.continuation) {
-            char *uri2;
-
-            if (prefix) {
-                uri2 = g_strdup_printf("%s/?continuation-token=%s&list-type=2&prefix=%s", shpb, req.continuation, prefix);
-            } else {
-                uri2 = g_strdup_printf("%s/?continuation-token=%s&list-type=2", shpb, req.continuation);
-            }
-
-            g_free(req.continuation);
-            req.continuation = NULL;
-
-            // Another page is coming, clear done before it can be set again
-            ARKIME_LOCK(s3Items->lock);
-            s3Items->done = 0;
-            ARKIME_UNLOCK(s3Items->lock);
-
-            scheme_s3_request(server, creds, uri2 + strlen(shpb), paths[1], &req, TRUE, NULL);
-            g_free(uri2);
-            ARKIME_LOCK(waitingdir);
-        }
-        ARKIME_LOCK(s3Items->lock);
-        while (DLL_COUNT(item_, s3Items) == 0 && !s3Items->done) {
-            ARKIME_COND_WAIT(s3Items->lock);
-        }
-        if (DLL_COUNT(item_, s3Items) == 0) {
-            ARKIME_UNLOCK(s3Items->lock);
-            if (req.continuation) // Empty page, but more pages to fetch
-                continue;
-            break;
-        }
-        S3Item *item;
-        DLL_POP_HEAD(item_, s3Items, item);
-        ARKIME_UNLOCK(s3Items->lock);
-        arkime_reader_scheme_load(item->url, flags & (ArkimeSchemeFlags)(~ARKIME_SCHEME_FLAG_DIRHINT), actions);
-        g_free(item->url);
-        ARKIME_TYPE_FREE(S3Item, item);
+    if (failed) {
+        g_free(prefix);
+        g_strfreev(paths);
+        return 1;
     }
+
+    scheme_s3_list_loop(server, &req, shpb, paths[1], TRUE, prefix, dir, flags, actions);
     g_free(prefix);
     g_strfreev(paths);
     return 1;
@@ -722,8 +754,7 @@ LOCAL int scheme_s3_load(const char *uri, ArkimeSchemeFlags flags, ArkimeSchemeA
         .first = TRUE
     };
 
-    const ArkimeCredentials_t *creds = arkime_credentials_get("s3", "s3AccessKeyId", "s3SecretAccessKey");
-
+    int rc = 0;
     do {
         const char *region = g_hash_table_lookup(bucket2Region, uris[2]);
         if (!region) {
@@ -740,24 +771,30 @@ LOCAL int scheme_s3_load(const char *uri, ArkimeSchemeFlags flags, ArkimeSchemeA
         }
 
         char schemehostport[300];
-        snprintf(schemehostport, sizeof(schemehostport), "https://%s", hostport);
+        snprintf(schemehostport, sizeof(schemehostport), "%s://%s", s3UseHttp ? "http" : "https", hostport);
 
-        void *server = scheme_s3_make_server(creds, schemehostport, region);
+        void *server = scheme_s3_make_server(schemehostport, region);
 
         g_free(req.extraInfo);
         req.extraInfo = scheme_s3_extra(schemehostport, uris[2], region, extraPath, s3PathAccessStyle);
-        scheme_s3_request(server, creds, reqPath, uris[2], &req, s3PathAccessStyle, scheme_s3_read);
-
         ARKIME_LOCK(waiting);
+        if (scheme_s3_request(server, reqPath, uris[2], &req, s3PathAccessStyle, scheme_s3_read)) {
+            ARKIME_UNLOCK(waiting);
+            LOG("ERROR - Failed to request %s", uri);
+            rc = 1;
+            break;
+        }
         ARKIME_LOCK(waiting);
         ARKIME_UNLOCK(waiting);
     } while (req.tryAgain);
+    if (req.httpError)
+        rc = 1;
     g_free(req.extraInfo);
     g_free(reqPath);
     g_free(extraPath);
     g_strfreev(uris);
 
-    return 0;
+    return rc;
 }
 /******************************************************************************/
 // s3http://hostport/bucketname/key
@@ -861,8 +898,6 @@ LOCAL int scheme_s3_load_full(const char *uri, ArkimeSchemeFlags flags, ArkimeSc
     else
         snprintf(hostport, sizeof(hostport), "%s", host);
 
-    const ArkimeCredentials_t *creds = arkime_credentials_get("s3", "s3AccessKeyId", "s3SecretAccessKey");
-
     char region[100];
     g_strlcpy(region, s3Region, sizeof(region)); // default
 
@@ -876,7 +911,7 @@ LOCAL int scheme_s3_load_full(const char *uri, ArkimeSchemeFlags flags, ArkimeSc
         }
     }
 
-    void *server = scheme_s3_make_server(creds, schemehostport, region);
+    void *server = scheme_s3_make_server(schemehostport, region);
 
     S3Request req = {
         .actions = actions,
@@ -888,7 +923,8 @@ LOCAL int scheme_s3_load_full(const char *uri, ArkimeSchemeFlags flags, ArkimeSc
         .first = TRUE
     };
 
-    scheme_s3_request(server, creds, reqPath, paths[1], &req, TRUE, scheme_s3_read);
+    ARKIME_LOCK(waiting);
+    gboolean failed = scheme_s3_request(server, reqPath, paths[1], &req, TRUE, scheme_s3_read);
     g_free(reqPath);
     g_free(extraPath);
 
@@ -899,12 +935,16 @@ LOCAL int scheme_s3_load_full(const char *uri, ArkimeSchemeFlags flags, ArkimeSc
     g_strfreev(paths);
     curl_url_cleanup(h);
 
-    ARKIME_LOCK(waiting);
-    ARKIME_LOCK(waiting);
-    ARKIME_UNLOCK(waiting);
+    if (failed) {
+        ARKIME_UNLOCK(waiting);
+        LOG("ERROR - Failed to request %s", uri);
+    } else {
+        ARKIME_LOCK(waiting);
+        ARKIME_UNLOCK(waiting);
+    }
     g_free(req.extraInfo);
 
-    return 0;
+    return (failed || req.httpError) ? 1 : 0;
 }
 /******************************************************************************/
 LOCAL void scheme_s3_exit()

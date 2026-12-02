@@ -13,7 +13,6 @@
 #include "glib-object.h"
 #include "pcap.h"
 #include "arkime.h"
-extern ArkimePcapFileHdr_t   pcapFileHeader;
 extern ArkimeConfig_t        config;
 
 LOCAL uint64_t              dropped;
@@ -22,7 +21,6 @@ LOCAL uint64_t              packets;
 LOCAL int                   tzspPort;
 
 LOCAL struct bpf_program    bpfp;
-LOCAL pcap_t               *deadPcap;
 
 /******************************************************************************/
 LOCAL void *tzsp_thread(gpointer UNUSED(uw))
@@ -48,6 +46,9 @@ LOCAL void *tzsp_thread(gpointer UNUSED(uw))
 
     g_object_unref(addr);
 
+    // Timeout the receive so the loop notices config.quitting on a quiet link
+    g_socket_set_timeout(socket, 1);
+
     ArkimePacketBatch_t   batch;
     arkime_packet_batch_init(&batch);
     while (!config.quitting) {
@@ -55,6 +56,10 @@ LOCAL void *tzsp_thread(gpointer UNUSED(uw))
 
         gsize len = g_socket_receive(socket, buf, sizeof(buf), NULL, &error);
         if (error) {
+            if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_TIMED_OUT)) {
+                g_clear_error(&error);
+                continue;
+            }
             LOG("Error: %s", error->message);
             g_clear_error(&error);
             dropped++;
@@ -150,12 +155,9 @@ void reader_tzsp_init(const char *UNUSED(name))
 
     arkime_reader_start         = tzsp_server_start;
     arkime_reader_stats         = tzsp_stats;
-    deadPcap = pcap_open_dead(DLT_EN10MB, config.snapLen);
     if (config.bpf) {
-        if (pcap_compile(deadPcap, &bpfp, config.bpf, 1, PCAP_NETMASK_UNKNOWN) == -1) {
-            CONFIGEXIT("Couldn't compile bpf filter '%s' with %s", config.bpf, pcap_geterr(deadPcap));
-        }
+        arkime_readers_compile_bpf("TZSP", DLT_EN10MB, config.snapLen, config.bpf, &bpfp);
     }
 
-    arkime_packet_set_dltsnap(DLT_EN10MB, config.snapLen);
+    arkime_packet_set_interface(0, 0, DLT_EN10MB, config.snapLen);
 }

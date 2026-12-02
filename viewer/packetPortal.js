@@ -72,6 +72,7 @@ const SESSION_WINDOW = 1024 * 1024;
  * serializes later -- which corrupts the bytes. That is the only real
  * incompatibility, and copying in _write settles it. Everything else here is
  * plumbing to look enough like a net.Socket.
+ * @ignore
  */
 class H2Socket extends streamLib.Duplex {
   #h2;
@@ -758,7 +759,7 @@ class PacketPortal {
     return (req, res) => {
       const { error } = Auth.parseS2SRequest(req);
       if (error) {
-        console.log(`packetPortal: rejecting portal request for ${ArkimeUtil.sanitizeStr(req.url)} -`, error);
+        console.log('packetPortal: rejecting portal request for %s -', ArkimeUtil.sanitizeStr(req.url), error);
         res.statusCode = 401;
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify({ success: false, text: 'Packet portal requests require s2s auth' }));

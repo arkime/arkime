@@ -1,4 +1,4 @@
-use Test::More tests => 51;
+use Test::More tests => 88;
 use Cwd;
 use ArkimeTest;
 use JSON;
@@ -61,6 +61,12 @@ ok($json->{success}, "query roles can be updated");
 eq_or_diff($json->{query}->{roles}->[0], "arkimeUser", "query roles was updated");
 eq_or_diff($json->{query}->{editRoles}->[0], "cont3xtUser", "query editRoles was updated");
 
+# leaving out roles and editRoles keeps the stored ones
+$json = viewerPostToken("/api/cron/$key", '{"name":"sac-test1update","query":"protocols == tls","action":"tag","tags":"tls","users":"sac-test2,test3"}', $token);
+ok($json->{success}, "query can be updated without roles");
+$json = viewerGetToken("/api/crons", $token);
+eq_or_diff([$json->[0]->{roles}, $json->[0]->{editRoles}], [["arkimeUser"], ["cont3xtUser"]], "left out roles and editRoles are kept");
+
 # can share with sac-test1 via roles
 $json = viewerGetToken("/api/crons?arkimeRegressionUser=sac-test1", $test1Token);
 eq_or_diff($json->[0]->{name}, "sac-test1update", "sac-test1 user can see query");
@@ -99,13 +105,40 @@ $json = viewerPostToken("/api/cron/$key", '{"creator":"asdf","name":"sac-test1up
 ok(!$json->{success}, "cannot transfer ownership to an invalid user");
 eq_or_diff($json->{text}, "User not found");
 
-# can transfer ownership
-$json = viewerPostToken("/api/cron/$key", '{"creator":"sac-test1","name":"sac-test1update","query":"protocols == tls","action":"tag","tags":"tls","users":"sac-test2,test3", "roles":["arkimeUser"],"editRoles":["cont3xtUser"]}', $token);
+# can transfer ownership, which disables the query
+$json = viewerPostToken("/api/cron/$key", '{"enabled":true,"creator":"sac-test1","name":"sac-test1update","query":"protocols == tls","action":"tag","tags":"tls","users":"sac-test2,test3", "roles":["arkimeUser"],"editRoles":["cont3xtUser"]}', $token);
 ok($json->{success}, "can transfer ownership to valid user");
 eq_or_diff($json->{query}->{creator}, "sac-test1");
+ok(!$json->{query}->{enabled}, "transfer disables query");
+is(@{$json->{query}->{editRoles}}, 0, "transfer clears editRoles");
 
-# sac-test2 can delete using editRoles
+# non-admin creator saving without changing owner keeps enabled and editRoles
+$json = viewerPostToken("/api/cron?arkimeRegressionUser=sac-test1", '{"name":"sac-test1xfer","query":"tags == nomatch","action":"tag","tags":"tls"}', $test1Token);
+ok($json->{success}, "non-admin can create query");
+my $key3 = $json->{query}->{key};
+$json = viewerPostToken("/api/cron/$key3?arkimeRegressionUser=sac-test1", '{"enabled":true,"creator":"sac-test1","name":"sac-test1xfer","query":"tags == nomatch","action":"tag","tags":"tls","editRoles":["cont3xtUser"]}', $test1Token);
+ok($json->{success}, "creator can save query");
+ok($json->{query}->{enabled}, "save without owner change keeps query enabled");
+is(@{$json->{query}->{editRoles}}, 1, "save without owner change keeps editRoles");
+
+# non-admin creator transfer disables query and clears editRoles
+$json = viewerPostToken("/api/cron/$key3?arkimeRegressionUser=sac-test1", '{"enabled":true,"creator":"sac-test2","name":"sac-test1xfer","query":"tags == nomatch","action":"tag","tags":"tls","editRoles":["cont3xtUser"]}', $test1Token);
+ok($json->{success}, "non-admin creator can transfer ownership");
+eq_or_diff($json->{query}->{creator}, "sac-test2");
+ok(!$json->{query}->{enabled}, "non-admin transfer disables query");
+is(@{$json->{query}->{editRoles}}, 0, "non-admin transfer clears editRoles");
+# new owner can re-share editRoles, then sac-test1 can delete using editRoles
+$json = viewerPostToken("/api/cron/$key3?arkimeRegressionUser=sac-test2", '{"creator":"sac-test2","name":"sac-test1xfer","query":"tags == nomatch","action":"tag","tags":"tls","editRoles":["arkimeUser"]}', $test2Token);
+ok($json->{success}, "new owner can re-share editRoles");
+$json = viewerDeleteToken("/api/cron/$key3?arkimeRegressionUser=sac-test1", $test1Token);
+ok($json->{success}, "editRoles user can delete query");
+
+# sac-test2 lost editRoles access on transfer
 $json = viewerDeleteToken("/api/cron/$key?arkimeRegressionUser=sac-test2", $test2Token);
+ok(!$json->{success}, "editRoles user cannot delete after transfer");
+
+# new owner can delete
+$json = viewerDeleteToken("/api/cron/$key?arkimeRegressionUser=sac-test1", $test1Token);
 ok($json->{success}, "query can be deleted");
 
 # can not update primary-viewer periodic query
@@ -159,6 +192,77 @@ countTest(1, "date=-1&expression=" . uri_escape("tags==emailtest$suffix"));
 $json = viewerDeleteToken("/api/cron/$key3?arkimeRegressionUser=sac-cronemailuser", $emailUserToken);
 $json = viewerDeleteToken("/api/user/sac-cronemailuser", $token);
 $json = viewerDeleteToken("/api/user/role:sac-cronemail", $token);
+
+# disableCron blocks the periodic query apis and the owner's queries don't run
+$json = viewerPostToken("/api/user", '{"userId": "sac-nocron", "userName": "No Cron", "enabled":true, "webEnabled":true, "password":"password", "roles":["arkimeUser"]}', $token);
+ok($json->{success}, "sac-nocron created");
+my $noCronToken = getTokenCookie("sac-nocron");
+
+$json = viewerPostToken("/api/cron?arkimeRegressionUser=sac-nocron", qq({"name":"nocron","since":-1,"query":"protocols == tls && $files","action":"tag","tags":"nocron$suffix"}), $noCronToken);
+ok($json->{success}, "query created before disableCron is set");
+my $key4 = $json->{query}->{key};
+
+$json = viewerPostToken("/api/user/sac-nocron", '{"userName":"No Cron", "enabled":true, "webEnabled":true, "roles":["arkimeUser"], "disableCron":true}', $token);
+ok($json->{success}, "disableCron set on sac-nocron");
+
+$json = viewerGetToken("/api/user?arkimeRegressionUser=sac-nocron", $noCronToken);
+is($json->{disableCron}, 1, "api/user returns disableCron");
+
+$json = viewerGetToken("/api/crons?arkimeRegressionUser=sac-nocron", $noCronToken);
+ok(ref $json eq "HASH" && !$json->{success}, "disableCron user cannot list queries");
+$json = viewerPostToken("/api/cron?arkimeRegressionUser=sac-nocron", '{"name":"nocron2","query":"protocols == tls","action":"tag","tags":"tls"}', $noCronToken);
+ok(!$json->{success}, "disableCron user cannot create a query");
+$json = viewerPostToken("/api/cron/$key4?arkimeRegressionUser=sac-nocron", '{"name":"nocron","query":"protocols == tls","action":"tag","tags":"tls"}', $noCronToken);
+ok(!$json->{success}, "disableCron user cannot update their query");
+# addUser.js --disableCron and --no-disableCron
+addUser("-n testuser sac-nocronadd sac-nocronadd sac-nocronadd --disableCron --roles arkimeUser");
+$json = viewerGet("/api/crons?arkimeRegressionUser=sac-nocronadd");
+ok(ref $json eq "HASH" && !$json->{success}, "addUser --disableCron blocks listing queries");
+esGet("/_refresh");
+$json = viewerPost("/api/users", '{"filter":"sac-nocronadd"}');
+ok($json->{data}->[0]->{disableCron}, "addUser --disableCron sets disableCron");
+addUser("-n testuser sac-nocronadd sac-nocronadd sac-nocronadd --no-disableCron --roles arkimeUser");
+esGet("/_refresh");
+$json = viewerPost("/api/users", '{"filter":"sac-nocronadd"}');
+ok(defined $json->{data}->[0]->{disableCron} && !$json->{data}->[0]->{disableCron}, "addUser --no-disableCron clears disableCron");
+$json = viewerDeleteToken("/api/user/sac-nocronadd", $token);
+
+$json = viewerDeleteToken("/api/cron/$key4?arkimeRegressionUser=sac-nocron", $noCronToken);
+ok(!$json->{success}, "disableCron user cannot delete their query");
+
+viewerGet("/regressionTests/processCronQueries");
+viewerGet("/regressionTests/processCronQueries");
+countTest(0, "date=-1&expression=" . uri_escape("tags==nocron$suffix"));
+
+# disableCron inherited from a role also stops the owner's queries
+$json = viewerPostToken("/api/user", '{"userId": "role:sac-nocron", "userName": "No Cron Role", "enabled":true, "disableCron":true}', $token);
+ok($json->{success}, "role:sac-nocron created");
+$json = viewerPostToken("/api/user/sac-nocron", '{"userName":"No Cron", "enabled":true, "webEnabled":true, "roles":["role:sac-nocron", "arkimeUser"]}', $token);
+ok($json->{success}, "disableCron on sac-nocron now only from its role");
+
+viewerGet("/regressionTests/processCronQueries");
+viewerGet("/regressionTests/processCronQueries");
+countTest(0, "date=-1&expression=" . uri_escape("tags==nocron$suffix"));
+
+# clearing disableCron lets the query run, catching up from where it stopped
+$json = viewerPostToken("/api/user/sac-nocron", '{"userName":"No Cron", "enabled":true, "webEnabled":true, "roles":["arkimeUser"]}', $token);
+ok($json->{success}, "disableCron cleared on sac-nocron");
+
+viewerGet("/regressionTests/processCronQueries");
+viewerGet("/regressionTests/processCronQueries");
+countTest(4, "date=-1&expression=" . uri_escape("tags==nocron$suffix"));
+
+# disableCron inherited from a role blocks the apis
+$json = viewerPostToken("/api/user", '{"userId": "sac-nocronrole", "userName": "No Cron Role User", "enabled":true, "webEnabled":true, "password":"password", "roles":["role:sac-nocron", "arkimeUser"]}', $token);
+ok($json->{success}, "sac-nocronrole created");
+my $noCronRoleToken = getTokenCookie("sac-nocronrole");
+$json = viewerGetToken("/api/crons?arkimeRegressionUser=sac-nocronrole", $noCronRoleToken);
+ok(ref $json eq "HASH" && !$json->{success}, "disableCron from a role blocks listing queries");
+
+$json = viewerDeleteToken("/api/cron/$key4?arkimeRegressionUser=sac-nocron", $noCronToken);
+$json = viewerDeleteToken("/api/user/sac-nocron", $token);
+$json = viewerDeleteToken("/api/user/sac-nocronrole", $token);
+$json = viewerDeleteToken("/api/user/role:sac-nocron", $token);
 
 # cleanup
 $json = viewerDeleteToken("/api/cron/$key2?arkimeRegressionUser=sac-test1", $test1Token);

@@ -1,4 +1,4 @@
-use Test::More tests => 349;
+use Test::More tests => 372;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -13,6 +13,10 @@ my $nonadminToken = getTokenCookie('user3');
 my $json;
 
 
+
+# The hunt api tests below only search socks-https-example.pcap and dns-mx.pcap
+# (v6.pcap for coconut), hunting all sessions would also read the 72 encoded
+# sessions api-encodings.t makes and takes about 15 seconds each time
 
 # Delete old hunts and users
 clearIndex("tests_hunts");
@@ -54,10 +58,35 @@ my $hToken = getTokenCookie('sac-huntuser');
   is($json->{success}, 0, "missing hunt size");
   is($json->{i18n}, "api.hunts.missingSize", "missing hunt size i18n");
 
+# An array size used to wedge the hunt worker, so only a positive integer is allowed
+  foreach my $size ('[5,6]', '"abc"', '1.5', '0', '-1') {
+    $json = viewerPostToken("/api/hunt", '{"totalSessions":1,"name":"test hunt bad size","size":' . $size . ',"search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891,"expression":"file == *socks-https-example.pcap || file == *dns-mx.pcap"}}', $token);
+    is($json->{i18n}, "api.hunts.invalidSize", "bad hunt size $size");
+  }
+
 # Must have search text to add a hunt
   $json = viewerPostToken("/api/hunt", '{"totalSessions":1,"name":"test hunt 4","size":"50","searchType":"ascii","type":"raw","src":true,"dst":true}', $token);
   is($json->{success}, 0, "missing search text");
   is($json->{i18n}, "api.hunts.missingSearch", "missing search text i18n");
+
+# Time limit applies to the hunt window
+  $json = viewerPostToken("/api/user", '{"userId": "sac-hunttl", "userName": "UserName", "enabled":true, "password":"password", "packetSearch":true, "timeLimit":1, "roles": ["arkimeUser"]}', $token);
+  my $tlToken = getTokenCookie('sac-hunttl');
+  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=sac-hunttl", '{"totalSessions":1,"name":"test hunt tl","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true, "query": {"startTime":18000, "stopTime":1536872891}}', $tlToken);
+  is($json->{success}, 0, "hunt outside time limit");
+  is($json->{text}, "User time limit (1 hours) exceeded", "hunt outside time limit text");
+  $json = viewerDeleteToken("/api/user/sac-hunttl", $token);
+
+# Bad expression is the caller's error
+  $json = viewerPostToken("/api/hunt", '{"totalSessions":1,"name":"test hunt bad","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true, "query": {"startTime":18000, "stopTime":1536872891, "expression":"ip.src =="}}', $token);
+  is($json->{success}, 0, "hunt bad expression");
+  like($json->{text}, qr/Parse error/, "hunt bad expression text");
+
+# Times must be numbers in order
+  foreach my $q ('{"startTime":"abc", "stopTime":1}', '{"startTime":5, "stopTime":1}', '{"startTime":{}, "stopTime":2}', '{"startTime":"", "stopTime":1}', '{"startTime":null, "stopTime":1}', '{"startTime":false, "stopTime":1}', '{"startTime":[], "stopTime":1}') {
+    $json = viewerPostToken("/api/hunt", '{"totalSessions":1,"name":"test hunt times","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true, "query": ' . $q . '}', $token);
+    is($json->{i18n}, "api.hunts.missingFullQuery", "hunt bad times $q");
+  }
 
 # Must have search text type to add a hunt
   $json = viewerPostToken("/api/hunt", '{"totalSessions":1,"name":"test hunt 5","size":"50","search":"test search text","type":"raw","src":true,"dst":true, "query": {"startTime":0, "stopTime":1}}', $token);
@@ -99,30 +128,30 @@ my $hToken = getTokenCookie('sac-huntuser');
   is($json->{i18n}, "api.hunts.missingFullQuery", "missing start time i18n");
 
 # Bad roles
-  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt 17","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891}, "roles": false}', $token);
+  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt 17","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891,"expression":"file == *socks-https-example.pcap || file == *dns-mx.pcap"}, "roles": false}', $token);
   is($json->{success}, 0, "roles not array");
   is($json->{i18n}, "api.hunts.rolesMustBeArray", "roles not array i18n");
 
-  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt 18","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891}, "roles": [false]}', $token);
+  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt 18","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891,"expression":"file == *socks-https-example.pcap || file == *dns-mx.pcap"}, "roles": [false]}', $token);
   is($json->{success}, 0, "roles array of non-strings");
   is($json->{i18n}, "api.hunts.rolesMustBeArray", "roles array of non-strings i18n");
 
 # Bad users
-  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt 18","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891}, "users": false}', $token);
+  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt 18","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891,"expression":"file == *socks-https-example.pcap || file == *dns-mx.pcap"}, "users": false}', $token);
   is($json->{success}, 0, "users not string");
   is($json->{i18n}, "api.hunts.usersMustBeString", "users not string i18n");
 
-  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt 18","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891}, "users": [false]}', $token);
+  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt 18","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891,"expression":"file == *socks-https-example.pcap || file == *dns-mx.pcap"}, "users": [false]}', $token);
   is($json->{success}, 0, "users array not string");
   is($json->{i18n}, "api.hunts.usersMustBeString", "users array not string i18n");
 
 # Bad description (object)
-  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt desc1","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891},"description":{"evil":"object"}}', $token);
+  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt desc1","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891,"expression":"file == *socks-https-example.pcap || file == *dns-mx.pcap"},"description":{"evil":"object"}}', $token);
   is($json->{success}, 0, "create hunt with object description fails");
   is($json->{text}, "Description must be a string", "create hunt object description error message");
 
 # Bad description (array)
-  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt desc2","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891},"description":["arr"]}', $token);
+  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt desc2","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891,"expression":"file == *socks-https-example.pcap || file == *dns-mx.pcap"},"description":["arr"]}', $token);
   is($json->{success}, 0, "create hunt with array description fails");
   is($json->{text}, "Description must be a string", "create hunt array description error message");
 
@@ -134,7 +163,7 @@ my $hToken = getTokenCookie('sac-huntuser');
 ##### GOOD
 
 # Add a valid hunt, and it should immediately run
-  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt 13~`!@#$%^&*()[]{};<>?/`","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891}}', $token);
+  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt 13~`!@#$%^&*()[]{};<>?/`","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891,"expression":"file == *socks-https-example.pcap || file == *dns-mx.pcap"}}', $token);
   is ($json->{success}, 1);
   my $id1 = $json->{hunt}->{id};
 
@@ -172,7 +201,7 @@ my $hToken = getTokenCookie('sac-huntuser');
   $hunts = viewerGet("/api/hunts?history=true&searchTerm=zzznomatch");
   is (@{$hunts->{data}}, 0, "searchTerm no match");
 
-  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=user2", '{"totalSessions":1,"name":"test hunt 14","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891}}', $otherToken);
+  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=user2", '{"totalSessions":1,"name":"test hunt 14","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891,"expression":"file == *socks-https-example.pcap || file == *dns-mx.pcap"}}', $otherToken);
 
   viewerGet("/regressionTests/processHuntJobs");
 
@@ -189,7 +218,7 @@ my $hToken = getTokenCookie('sac-huntuser');
   is (@{$hunts->{data}}, 1, "User can remove their own hunt");
 
 # If the user is not an admin they can only pause their own hunts
-  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt 15~`!@#$%^&*()[]{};<>?/`","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891}}', $token);
+  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt 15~`!@#$%^&*()[]{};<>?/`","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891,"expression":"file == *socks-https-example.pcap || file == *dns-mx.pcap"}}', $token);
   my $id3 = $json->{hunt}->{id};
 
   $json = viewerPutToken("/api/hunt/$id3/pause?arkimeRegressionUser=user2", "{}", $otherToken);
@@ -206,7 +235,7 @@ my $hToken = getTokenCookie('sac-huntuser');
   is ($json->{text}, "Deleted hunt successfully");
 
 # Admin can delete any hunt
-  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=user2", '{"totalSessions":1,"name":"test hunt 16","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891}}', $otherToken);
+  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=user2", '{"totalSessions":1,"name":"test hunt 16","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891,"expression":"file == *socks-https-example.pcap || file == *dns-mx.pcap"}}', $otherToken);
   my $id4 = $json->{hunt}->{id};
 
   viewerGet("/regressionTests/processHuntJobs");
@@ -233,7 +262,7 @@ my $hToken = getTokenCookie('sac-huntuser');
   my $id5 = $json->{hunt}->{id};
 
 # hunt bad regex
-  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=user2", '{"totalSessions":1,"name":"badhunt","size":"50","search":"bad[","searchType":"regex","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891}}', $otherToken);
+  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=user2", '{"totalSessions":1,"name":"badhunt","size":"50","search":"bad[","searchType":"regex","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891,"expression":"file == *socks-https-example.pcap || file == *dns-mx.pcap"}}', $otherToken);
   my $id6 = $json->{hunt}->{id};
 
   viewerGet("/regressionTests/processHuntJobs");
@@ -257,7 +286,7 @@ my $hToken = getTokenCookie('sac-huntuser');
   is($badHunt->{unrunnable}, 1, "hunt should be unrunnable");
 
 # add a hunt that is shared with another user
-  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"users":"sac-huntuser","totalSessions":1,"name":"test hunt 13~`!@#$%^&*()[]{};<>?/`","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891}}', $token);
+  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"users":"sac-huntuser","totalSessions":1,"name":"test hunt 13~`!@#$%^&*()[]{};<>?/`","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891,"expression":"file == *socks-https-example.pcap || file == *dns-mx.pcap"}}', $token);
   is ($json->{hunt}->{users}->[0], "sac-huntuser", "hunt should have a user on creation");
   my $id7 = $json->{hunt}->{id};
   viewerGet("/regressionTests/processHuntJobs");
@@ -311,8 +340,9 @@ my $hToken = getTokenCookie('sac-huntuser');
 # remove hunt id and name from sessions
   $json = viewerPutToken("/api/hunt/$id7/removefromsessions?arkimeRegressionUser=anonymous", "{}", $token);
   is ($json->{success}, 0, "can't remove hunt name and id from hunts with no matches");
-  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt","size":"50","search":"coconut","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891}}', $token);
+  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"totalSessions":1,"name":"test hunt","size":"50","search":"coconut","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891,"expression":"file == *v6.pcap"}}', $token);
   my $id8 = $json->{hunt}->{id};
+  cmp_ok($json->{hunt}->{totalSessions}, '>', 1, "hunt totalSessions is counted by the server");
   viewerGet("/regressionTests/processHuntJobs");
   $json = viewerPutToken("/api/hunt/$id8/removefromsessions?arkimeRegressionUser=anonymous", "{}", $token);
   is ($json->{success}, 1, "can remove hunt name and id from sessions");
@@ -342,6 +372,8 @@ my $hToken = getTokenCookie('sac-huntuser');
   $hunts = viewerGetToken("/api/hunts?all&arkimeRegressionUser=user3", $nonadminToken);
   is ($hunts->{data}->[3]->{id}, "", "empty roles: should hide id");
   is ($hunts->{data}->[3]->{search}, "", "empty roles: should hide search");
+  is ($hunts->{data}->[3]->{description}, undef, "empty roles: should hide description");
+  ok (defined $hunts->{data}->[3]->{name}, "empty roles: still shows name");
 
 # can update hunt roles
   $json = viewerPutToken("/api/hunt/$id7", '{"roles":["arkimeUser"]}', $token);
@@ -423,6 +455,9 @@ my $hToken = getTokenCookie('sac-huntuser');
   # create a hunt for regex dos
   $HUNTS{"raw-regex-both-(.*a){25}x"} = viewerPostToken("/api/hunt?arkimeRegressionUser=sac-huntuser", '{"totalSessions":67,"name":"' . "raw-regex-both-(.*a){25}x-$$" . '", "size":"50","search":"(.*a){25}x","searchType":"regex","type":"raw","src":true,"dst":true,"query":{"startTime":1430916462,"stopTime":1569170858,"expression":"tags != bdat* && tags != scheme*"}}', $hToken);
 
+  # create a src only hunt on gre keepalives, packets that can't be decoded are still searched
+  $HUNTS{"raw-hex-src-undecoded"} = viewerPostToken("/api/hunt?arkimeRegressionUser=sac-huntuser", '{"totalSessions":2,"name":"' . "raw-hex-src-undecoded-$$" . '", "size":"50","search":"0a093501","searchType":"hex","type":"raw","src":true,"dst":false,"query":{"startTime":1778362500,"stopTime":1778362700,"expression":"file == *arkime_synthetic.pcap && ip == 10.9.53.1 && ip.protocol == gre"}}', $hToken);
+
   # Actually process the hunts
   viewerGet("/regressionTests/processHuntJobs");
 
@@ -496,6 +531,12 @@ my $hToken = getTokenCookie('sac-huntuser');
   is ($result->{searchedSessions}, 81, "raw-regex-both-(.*a){25}x searchedSessions check");
   is ($result->{totalSessions}, 81, "raw-regex-both-(.*a){25}x totalSessions check");
   is ($result->{matchedSessions}, 0, "raw-regex-both-(.*a){25}x match check");
+
+  $result = $RESULTS{$HUNTS{"raw-hex-src-undecoded"}->{hunt}->{id}};
+  is ($result->{status}, 'finished', "raw-hex-src-undecoded finished check");
+  is ($result->{searchedSessions}, 2, "raw-hex-src-undecoded searchedSessions check");
+  is ($result->{totalSessions}, 2, "raw-hex-src-undecoded totalSessions check");
+  is ($result->{matchedSessions}, 2, "raw-hex-src-undecoded match check");
 
 # cleanup
   $json = viewerDeleteToken("/api/user/sac-huntuser", $token);

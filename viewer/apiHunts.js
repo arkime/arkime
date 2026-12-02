@@ -12,6 +12,7 @@ const Db = require('./db.js');
 const async = require('async');
 const RE2 = require('re2');
 const util = require('util');
+const ipaddr = require('ipaddr.js');
 const Pcap = require('./pcap.js');
 const ArkimeUtil = require('../common/arkimeUtil');
 const Notifier = require('../common/notifier');
@@ -33,6 +34,9 @@ class HuntAPIs {
 
   // --------------------------------------------------------------------------
   static #runningHuntJob;
+  static #publicSortFields = new Set(['created', 'name', 'status', 'size', 'started', 'lastUpdated', 'lastPacketTime', 'totalSessions', 'searchedSessions', 'matchedSessions']);
+  // All a hunt shows someone who can't see it, an allow list so a field added later isn't shown by default
+  static #publicFields = [...HuntAPIs.#publicSortFields, 'removed', 'unrunnable'];
   static isHuntJobRunning () {
     return HuntAPIs.#runningHuntJob !== undefined;
   }
@@ -105,8 +109,13 @@ class HuntAPIs {
           // strip the 16 byte pcap record header, only packet data should be searched
           packets.push(buffer.slice(16));
         } else {
+          // A packet that can't be decoded is still searched, it just has no side
           const packet = {};
-          pcap.decode(buffer, packet);
+          try {
+            pcap.decode(buffer, packet);
+          } catch (e) {
+            delete packet.ip;
+          }
           packet.data = buffer.slice(16);
           packets.push(packet);
         }
@@ -125,12 +134,23 @@ class HuntAPIs {
         } else {
           // If searching src OR dst (not both) need to check key
           const skey = Pcap.keyFromSession(session);
+          const srcIp = session.source?.ip ? ipaddr.parse(session.source.ip).toString() : undefined;
+          const dstIp = session.destination?.ip ? ipaddr.parse(session.destination.ip).toString() : undefined;
           for (let i = 0; i < len; i++) {
-            const key = Pcap.key(packets[i]);
-            const isSrc = key === skey;
-            if (options.src && isSrc) {
-              if (HuntAPIs.#packetSearch(packets[i].data, options)) { return cb(null, true); }
-            } else if (options.dst && !isSrc) {
+            let isSrc, isDst;
+            if (!packets[i].ip) {
+              isSrc = isDst = true;
+            } else if (packets[i].ip.frag) {
+              // An ip fragment has no ports, the raw search is still per packet so go by ip. The
+              // outer fragment of a tunnel has neither of the session's ips, it could be either side.
+              const addr = ipaddr.parse(packets[i].ip.addr1).toString();
+              isSrc = addr === srcIp || addr !== dstIp;
+              isDst = addr === dstIp || addr !== srcIp;
+            } else {
+              isSrc = Pcap.key(packets[i]) === skey;
+              isDst = !isSrc;
+            }
+            if ((options.src && isSrc) || (options.dst && isDst)) {
               if (HuntAPIs.#packetSearch(packets[i].data, options)) { return cb(null, true); }
             }
           }
@@ -203,11 +223,7 @@ class HuntAPIs {
 ${Config.arkimeWebURL()}hunt
       `;
 
-      // Handle multiple notifiers (stored as comma-separated string) - send in parallel, fire and forget
-      const notifiers = hunt.notifier.split(',');
-      for (const notifierId of notifiers) {
-        Notifier.issueAlert(notifierId, message, () => {});
-      }
+      Notifier.issueAlerts(hunt.notifier, message);
     }
   }
 
@@ -225,15 +241,15 @@ ${Config.arkimeWebURL()}hunt
 
     if ((now - hunt.lastUpdated) >= 2) { // only update every 2 seconds
       try {
-        const { body: huntHit } = await Db.get('hunts', huntId);
+        const huntDoc = await Db.getHunt(huntId);
 
-        if (!huntHit) { return 'undefined'; }
+        if (!huntDoc) { return 'undefined'; }
 
-        hunt.status = huntHit._source.status;
+        hunt.status = huntDoc.status;
         hunt.lastUpdated = now;
         hunt.searchedSessions = searchedSessions || hunt.searchedSessions;
         hunt.lastPacketTime = lastPacketTime;
-        hunt.errors = huntHit._source.errors;
+        hunt.errors = huntDoc.errors;
 
         await HuntAPIs.#updateHuntInfo(huntId, hunt);
 
@@ -312,7 +328,7 @@ ${Config.arkimeWebURL()}hunt
   // --------------------------------------------------------------------------
   static async #updateHuntStatus (req, res, huntStatus, successText, errorText, successI18n, errorI18n) {
     try {
-      const { body: { _source: hunt } } = await Db.getHunt(req.params.id, req.query.cluster);
+      const hunt = await Db.getHunt(req.params.id, req.query.cluster);
       // don't let a user play a hunt job if one is already running
       if (huntStatus === 'running' && HuntAPIs.#runningHuntJob) {
         return res.serverError(403, 'You cannot start a new hunt until the running job completes or is paused.', 'api.hunts.cannotStartWhileRunning');
@@ -367,7 +383,7 @@ ${Config.arkimeWebURL()}hunt
 
         session = session.fields;
 
-        const huntRemotePath = `api/hunt/${session.node}/${huntId}/remote/${sessionId}`;
+        const huntRemotePath = `/api/hunt/${session.node}/${huntId}/remote/${sessionId}`;
 
         if (Config.debug > 1) {
           console.log('HUNT - failed remote', huntRemotePath);
@@ -432,11 +448,7 @@ ${Config.arkimeWebURL()}hunt
 *${hunt.matchedSessions}* matched sessions out of *${hunt.searchedSessions}* searched sessions.
 ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.query.stopTime}&startTime=${hunt.query.startTime}
           `;
-          // Handle multiple notifiers (stored as comma-separated string)
-          const notifiers = hunt.notifier.split(',');
-          for (const notifierId of notifiers) {
-            Notifier.issueAlert(notifierId, message, () => {});
-          }
+          Notifier.issueAlerts(hunt.notifier, message);
           continueProcess();
         } else {
           return continueProcess();
@@ -486,8 +498,8 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
         }
       }
 
-      // Gather all the hits by node
-      const hitsByNode = {};
+      // Gather all the hits by node, sensors write node
+      const hitsByNode = Object.create(null);
       for (const hit of hits) {
         (hitsByNode[hit._source.node] ??= []).push(hit);
       }
@@ -520,7 +532,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
               cb(statsResult);
             });
           }, () => { // Check Remotely
-            const huntRemotePath = `api/hunt/${node}/${huntId}/remote/${sessionId}`;
+            const huntRemotePath = `/api/hunt/${node}/${huntId}/remote/${sessionId}`;
 
             if (Config.debug > 1) {
               console.log('HUNT - remote', huntRemotePath);
@@ -613,16 +625,54 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
 ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.query.stopTime}&startTime=${hunt.query.startTime}
           `;
 
-          // Handle multiple notifiers (stored as comma-separated string) - send in parallel, fire and forget
-          const notifiers = hunt.notifier.split(',');
-          for (const notifierId of notifiers) {
-            Notifier.issueAlert(notifierId, message, () => {});
-          }
+          Notifier.issueAlerts(hunt.notifier, message);
         }
 
         return continueProcess();
       });
     });
+  }
+
+  // --------------------------------------------------------------------------
+  // Build the sessions query a hunt searches, as the hunt's user
+  static async #buildHuntQuery (hunt, user) {
+    // buildPromise only checks the default window, the hunt's own window replaces it below
+    const timeLimit = user.getTimeLimit();
+    if (timeLimit && (hunt.query.stopTime - hunt.query.startTime) / 3600 > timeLimit) {
+      throw new Error(`User time limit (${timeLimit} hours) exceeded`);
+    }
+
+    const fakeReq = {
+      user,
+      query: {
+        from: 0,
+        size: 100, // only fetch 100 items at a time
+        _source: ['_id', 'node'],
+        order: 'lastPacket:asc'
+      }
+    };
+
+    if (hunt.query.expression) {
+      fakeReq.query.expression = hunt.query.expression;
+    }
+
+    if (hunt.query.view) {
+      fakeReq.query.view = hunt.query.view;
+    }
+
+    const { query } = await BuildQuery.buildPromise(fakeReq);
+
+    await BuildQuery.lookupQueryItems(query.query.bool.filter);
+    query.query.bool.filter[0] = {
+      range: {
+        lastPacket: {
+          gte: hunt.lastPacketTime || hunt.query.startTime * 1000,
+          lt: hunt.query.stopTime * 1000
+        }
+      }
+    };
+
+    return query;
   }
 
   // --------------------------------------------------------------------------
@@ -663,36 +713,8 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
       return;
     }
 
-    const fakeReq = {
-      user,
-      query: {
-        from: 0,
-        size: 100, // only fetch 100 items at a time
-        _source: ['_id', 'node'],
-        sort: 'lastPacket:asc'
-      }
-    };
-
-    if (hunt.query.expression) {
-      fakeReq.query.expression = hunt.query.expression;
-    }
-
-    if (hunt.query.view) {
-      fakeReq.query.view = hunt.query.view;
-    }
-
     try {
-      const { query } = await BuildQuery.buildPromise(fakeReq);
-
-      await BuildQuery.lookupQueryItems(query.query.bool.filter);
-      query.query.bool.filter[0] = {
-        range: {
-          lastPacket: {
-            gte: hunt.lastPacketTime || hunt.query.startTime * 1000,
-            lt: hunt.query.stopTime * 1000
-          }
-        }
-      };
+      const query = await HuntAPIs.#buildHuntQuery(hunt, user);
 
       query._source = ['lastPacket', 'node', 'huntId', 'huntName', 'fileId'];
 
@@ -704,7 +726,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
       HuntAPIs.#runHuntJob(hunt.id, hunt, query, user);
     } catch (err) {
       HuntAPIs.#pauseHuntJobWithError(hunt.id, hunt, {
-        value: 'Fatal Error: Session query expression parse error. Fix your search expression and create a new hunt.',
+        value: `Fatal Error: ${err?.message ?? err}. Fix your search and create a new hunt.`,
         unrunnable: true
       });
     }
@@ -729,17 +751,15 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
       console.log('HUNT - processing hunt jobs');
     }
 
-    const query = {
-      size: 10000,
-      sort: { created: { order: 'asc' } },
-      query: { terms: { status: ['queued', 'paused', 'running'] } }
-    };
-
     try {
-      const { body: { hits: hunts } } = await Db.searchHunt(query);
-      for (const hit of hunts.hits) {
-        const hunt = hit._source;
-        hunt.id = hit._id;
+      const { data: hunts } = await Db.searchHunts({
+        where: { status: { $in: ['queued', 'paused', 'running'] } },
+        sort: { created: 'asc' },
+        size: 10000
+      });
+      for (const hit of hunts) {
+        const hunt = hit.doc;
+        hunt.id = hit.id;
 
         // there is a job already running
         if (hunt.status === 'running') {
@@ -838,13 +858,25 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
     // make sure all the necessary data is included in the post body
     if (!req.body.totalSessions) { return res.serverError(403, 'This hunt does not apply to any sessions', 'api.hunts.noSessions'); }
     if (!ArkimeUtil.isString(req.body.name)) { return res.serverError(403, 'Missing hunt name', 'api.hunts.missingName'); }
-    if (!req.body.size) { return res.serverError(403, 'Missing max number of packets to examine per session', 'api.hunts.missingSize'); }
+    // An array or non-integer size used to wedge the hunt worker in reassembly
+    if (req.body.size === undefined || req.body.size === '') { return res.serverError(403, 'Missing max number of packets to examine per session', 'api.hunts.missingSize'); }
+    const size = (typeof req.body.size === 'number' || (ArkimeUtil.isString(req.body.size) && /^\d+$/.test(req.body.size))) ? Number(req.body.size) : NaN;
+    if (!Number.isSafeInteger(size) || size < 1) { return res.serverError(403, 'Invalid max number of packets to examine per session', 'api.hunts.invalidSize'); }
     if (!ArkimeUtil.isString(req.body.search)) { return res.serverError(403, 'Missing packet search text', 'api.hunts.missingSearch'); }
     if (!req.body.src && !req.body.dst) {
       return res.serverError(403, 'The hunt must search source or destination packets (or both)', 'api.hunts.missingSrcOrDst');
     }
     if (!req.body.query) { return res.serverError(403, 'Missing query', 'api.hunts.missingQuery'); }
-    if (req.body.query.startTime === undefined || req.body.query.stopTime === undefined) {
+    // replayed into Db.getViewByIdOrName, which only looks up a string
+    if (req.body.query.view !== undefined && !ArkimeUtil.isString(req.body.query.view, 0)) {
+      return res.serverError(403, 'View must be a string', 'api.hunts.viewMustBeString');
+    }
+    // Number() alone would accept "", null, false and [] as 0
+    const toSeconds = (v) => (typeof v === 'number' || (typeof v === 'string' && /^-?\d+$/.test(v))) ? Number(v) : NaN;
+    const startTime = toSeconds(req.body.query.startTime);
+    const stopTime = toSeconds(req.body.query.stopTime);
+    if (req.body.query.startTime === undefined || req.body.query.stopTime === undefined ||
+        !Number.isFinite(startTime) || !Number.isFinite(stopTime) || stopTime < startTime) {
       return res.serverError(403, 'Missing fully formed query (must include start time and stop time)', 'api.hunts.missingFullQuery');
     }
 
@@ -878,6 +910,10 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
       return res.serverError(403, 'Notifier field must be an array of strings', 'api.hunts.notifierMustBeArray');
     }
 
+    if (!await Notifier.canUseNotifiers(req.user, req.body.notifier)) {
+      return res.serverError(403, "You don't have access to one or more of these notifiers", 'api.hunts.notifierNotAllowed');
+    }
+
     if (req.body.users !== undefined && !ArkimeUtil.isString(req.body.users, 0)) {
       return res.serverError(403, 'Users field must be a string', 'api.hunts.usersMustBeString');
     }
@@ -892,7 +928,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
 
     const hunt = {
       name: req.body.name,
-      size: req.body.size,
+      size,
       search: req.body.search,
       searchType: req.body.searchType,
       type: req.body.type,
@@ -906,8 +942,8 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
       searchedSessions: 0, // start with no sessions searched
       query: { // only use the necessary query items
         expression: req.body.query.expression,
-        startTime: req.body.query.startTime,
-        stopTime: req.body.query.stopTime,
+        startTime,
+        stopTime,
         view: req.body.query.view
       },
       description: req.body.description,
@@ -916,7 +952,29 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
 
     // Convert notifier array to comma-separated string for storage
     if (ArkimeUtil.isStringArray(req.body.notifier)) {
-      hunt.notifier = req.body.notifier.join(',');
+      hunt.notifier = [...new Set(req.body.notifier)].join(',');
+    }
+
+    let query;
+    try {
+      query = await HuntAPIs.#buildHuntQuery(hunt, req.user);
+    } catch (err) {
+      return res.serverError(400, err?.message ?? String(err));
+    }
+
+    try {
+      query.size = 0;
+      query.track_total_hits = true;
+      delete query.sort;
+      const result = await Db.searchSessions(Db.getSessionIndices(true), query, ViewerUtils.addCluster(req.query.cluster));
+      hunt.totalSessions = result.hits.total;
+    } catch (err) {
+      console.log(`ERROR - ${req.method} /api/hunt count`, util.inspect(err, false, 50));
+      return res.serverError(500, 'Error creating hunt', 'api.hunts.errorCreating');
+    }
+
+    if (hunt.totalSessions > limit) {
+      return res.serverError(403, `This hunt applies to too many sessions. Narrow down your session search to less than ${limit} first.`, 'api.hunts.tooManySessions', { limit });
     }
 
     const response = { success: true, hunt };
@@ -935,8 +993,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
     }
 
     try {
-      const { body: result } = await Db.createHunt(hunt, req.query.cluster);
-      hunt.id = result._id;
+      hunt.id = await Db.createHunt(hunt, req.query.cluster);
       await HuntAPIs.processHuntJobs();
       return res.json(response);
     } catch (err) {
@@ -963,52 +1020,48 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
    * @returns {number} recordsFiltered - The number of hunts returned in this result.
    */
   static getHunts (req, res) {
-    const query = {
-      sort: {},
+    // Non-admins get some hunts with search and userId blanked, so they can't sort or search on those
+    const isAdmin = req.user.hasRole('arkimeAdmin');
+    const sortOk = isAdmin ? /^[A-Za-z_][A-Za-z0-9_.]*$/.test(req.query.sortField ?? '') : HuntAPIs.#publicSortFields.has(req.query.sortField);
+    const sortField = sortOk ? req.query.sortField : 'created';
+    const params = {
+      sort: { [sortField]: req.query.desc === 'true' ? 'desc' : 'asc' },
       from: parseInt(req.query.start) || 0,
-      size: parseInt(req.query.length) || 10000,
-      query: { bool: { filter: [] } }
+      size: Math.min(Math.max(parseInt(req.query.length) || 10000, 0), 10000)
     };
 
-    query.sort[req.query.sortField || 'created'] = { order: req.query.desc === 'true' ? 'desc' : 'asc' };
-
+    const and = [];
     if (req.query.history) { // only get finished jobs
-      query.query.bool.filter.push({ term: { status: 'finished' } });
-      if (req.query.searchTerm) { // apply search term across whitelisted fields only
-        query.query.bool.filter.push({
-          bool: {
-            should: ['name', 'userId'].map(field => ({
-              wildcard: { [field]: `*${req.query.searchTerm}*` }
-            })),
-            minimum_should_match: 1
-          }
-        });
+      and.push({ status: 'finished' });
+      if (ArkimeUtil.isString(req.query.searchTerm)) { // apply search term across whitelisted fields only
+        and.push({ $or: (isAdmin ? ['name', 'userId'] : ['name']).map(field => ({ [field]: { $contains: req.query.searchTerm } })) });
       }
     } else { // get queued, paused, running jobs
-      query.from = 0;
-      query.size = 1000;
+      params.from = 0;
+      params.size = 1000;
       if (req.query.all === undefined) {
-        query.query.bool.filter.push({ terms: { status: ['queued', 'paused', 'running'] } });
+        and.push({ status: { $in: ['queued', 'paused', 'running'] } });
       }
     }
+    params.where = { $and: and };
 
     if (Config.debug) {
-      console.log('Hunt query:', JSON.stringify(query, null, 2));
+      console.log('Hunt query:', JSON.stringify(params, null, 2));
     }
 
     Promise.all([
-      Db.searchHunt(query, req.query.cluster),
-      Db.countHunts(req.query.cluster),
+      Db.searchHunts(params, req.query.cluster),
+      Db.countHunts(null, req.query.cluster),
       Db.getQueriesNode()
-    ]).then(([{ body: { hits: hunts } }, { body: { count: total } }, nodeInfo]) => {
+    ]).then(([hunts, total, nodeInfo]) => {
       let runningJob;
 
       const results = { total: hunts.total, results: [] };
-      for (let i = 0, ilen = hunts.hits.length; i < ilen; i++) {
-        const hit = hunts.hits[i];
-        const hunt = hit._source;
-        hunt.id = hit._id;
-        hunt.index = hit._index;
+      for (let i = 0, ilen = hunts.data.length; i < ilen; i++) {
+        const hit = hunts.data[i];
+        let hunt = hit.doc;
+        hunt.id = hit.id;
+        hunt.index = hit.index;
         hunt.users = hunt.users || [];
 
         // Convert comma-separated notifier string to array for client
@@ -1016,16 +1069,15 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
           hunt.notifier = hunt.notifier.split(',');
         }
 
-        // clear out secret fields for users who don't have access to that hunt
+        // only the public fields for users who don't have access to that hunt
         // if the user is not an admin and didn't create the hunt and isn't part of the user's list
-        if (!req.user.hasRole('arkimeAdmin') && req.user.userId !== hunt.userId && !hunt.users.includes(req.user.userId)) {
+        if (!isAdmin && req.user.userId !== hunt.userId && !hunt.users.includes(req.user.userId)) {
           if (!hunt.roles || !hunt.roles.length || !req.user.hasRole(hunt.roles)) {
-            // since hunt isn't cached we can just modify
-            hunt.id = '';
-            hunt.search = '';
-            hunt.userId = '';
-            hunt.searchType = '';
-            delete hunt.query;
+            const shown = { id: '', userId: '', search: '', searchType: '', users: [] };
+            for (const field of HuntAPIs.#publicFields) {
+              if (hunt[field] !== undefined) { shown[field] = hunt[field]; }
+            }
+            hunt = shown;
           }
         }
 
@@ -1091,7 +1143,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
    */
   static async cancelHunt (req, res) {
     try {
-      const { body: { _source: hunt } } = await Db.getHunt(req.params.id, req.query.cluster);
+      const hunt = await Db.getHunt(req.params.id, req.query.cluster);
 
       const error = { // save that the user canceled the hunt
         time: Math.floor(Date.now() / 1000),
@@ -1155,7 +1207,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
    */
   static async removeFromSessions (req, res) {
     try {
-      const { body: { _source: hunt } } = await Db.getHunt(req.params.id);
+      const hunt = await Db.getHunt(req.params.id);
 
       if (!hunt.matchedSessions) {
         return res.serverError(202, 'Nothing to do: this hunt has not matched any sessions.', 'api.hunts.nothingToRemove');
@@ -1219,7 +1271,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
    */
   static async updateHunt (req, res) {
     try {
-      const { body: { _source: hunt } } = await Db.getHunt(req.params.id, req.query.cluster);
+      const hunt = await Db.getHunt(req.params.id, req.query.cluster);
 
       // update properties
       if (ArkimeUtil.isString(req.body.description)) {
@@ -1264,7 +1316,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
     }
 
     try {
-      const { body: { _source: hunt } } = await Db.getHunt(req.params.id, req.query.cluster);
+      const hunt = await Db.getHunt(req.params.id, req.query.cluster);
 
       const reqUsers = ArkimeUtil.commaOrNewlineStringToArray(req.body.users);
 
@@ -1316,7 +1368,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
    */
   static async removeUsers (req, res) {
     try {
-      const { body: { _source: hunt } } = await Db.getHunt(req.params.id);
+      const hunt = await Db.getHunt(req.params.id);
 
       if (!hunt.users || !hunt.users.length) {
         return res.serverError(404, 'There are no users that have access to view this hunt', 'api.hunts.noUsersWithAccess');
@@ -1361,16 +1413,15 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
 
     // fetch hunt and session
     Promise.all([
-      Db.get('hunts', huntId),
+      Db.getHunt(huntId),
       Db.getSession(sessionId, { _source: false, fields: ['node'] })
-    ]).then(([{ body: hunt }, session]) => {
-      if (hunt.error || session.error) {
-        console.log('HUNT - remoteHunt error', hunt.error || session.error);
+    ]).then(([hunt, session]) => {
+      if (!hunt || session.error) {
+        console.log('HUNT - remoteHunt error', hunt ? session.error : 'hunt not found');
         if (!res.headersSent) { res.send({ matched: false }); }
         return;
       }
 
-      hunt = hunt._source;
       session = session.fields;
 
       const options = HuntAPIs.#buildHuntOptions(huntId, hunt);
@@ -1381,7 +1432,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
             console.log('HUNT - result', huntId, sessionId, err, matched);
           }
           if (err) {
-            if (!res.headersSent) { res.send({ matched: false, error: err }); }
+            if (!res.headersSent) { res.send({ matched: false, error: String(err?.message ?? err) }); }
             return;
           }
 
@@ -1397,7 +1448,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
       });
     }).catch((err) => {
       console.log(`ERROR - ${req.method} /api/hunt/%s/%s/remote/%s`, ArkimeUtil.sanitizeStr(req.params.nodeName), ArkimeUtil.sanitizeStr(req.params.huntId), ArkimeUtil.sanitizeStr(req.params.sessionId), util.inspect(err, false, 50));
-      if (!res.headersSent) { res.send({ matched: false, error: err }); }
+      if (!res.headersSent) { res.send({ matched: false, error: String(err?.message ?? err) }); }
     });
   }
 }

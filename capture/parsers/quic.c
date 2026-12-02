@@ -23,9 +23,12 @@ typedef struct {
 
 typedef struct {
     uint8_t        cbuf[8000];
+    uint8_t        cmap[1000];
     uint16_t       clen;
-    uint16_t       cbytes;
     uint8_t        packets;
+    uint8_t        totalPackets;
+    uint8_t        helloDone;    // ClientHello decoded or given up on
+    uint8_t        shortSeen;    // bit per direction that has sent a short header (1-RTT) packet
 } QUICIetfInfo_t;
 
 LOCAL uint32_t tls_process_client_hello_func;
@@ -371,20 +374,63 @@ LOCAL void quic_ietf_free(ArkimeSession_t UNUSED(*session), void *uw)
     ARKIME_TYPE_FREE(QUICIetfInfo_t, (QUICIetfInfo_t *)uw);
 }
 /******************************************************************************/
-LOCAL int quic_ietf_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int len, int UNUSED(which))
+// Have all the CRYPTO bytes from 0 to len been received
+LOCAL gboolean quic_crypto_have(const QUICIetfInfo_t *info, uint32_t len)
+{
+    if (len > info->clen)
+        return FALSE;
+
+    uint32_t full = len >> 3;
+    for (uint32_t i = 0; i < full; i++) {
+        if (info->cmap[i] != 0xff)
+            return FALSE;
+    }
+    for (uint32_t i = full << 3; i < len; i++) {
+        if ((info->cmap[i >> 3] & (1 << (i & 7))) == 0)
+            return FALSE;
+    }
+    return TRUE;
+}
+/******************************************************************************/
+// Done with the ClientHello, keep watching until both sides have sent 1-RTT packets
+LOCAL int quic_ietf_hello_done(QUICIetfInfo_t *info)
+{
+    info->helloDone = 1;
+    return info->shortSeen == 3 ? ARKIME_PARSER_UNREGISTER : 0;
+}
+/******************************************************************************/
+LOCAL int quic_ietf_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int len, int which)
 {
     QUICIetfInfo_t *info = (QUICIetfInfo_t *)uw;
 
-    // Give up if the ClientHello hasn't been assembled within a few packets
-    if (++info->packets >= 16)
+    // Give up if the ClientHello and handshake haven't finished within the session's first packets
+    if (++info->totalPackets >= 64)
         return ARKIME_PARSER_UNREGISTER;
+
+    // A side only sends short header (1-RTT) packets once it has finished its part of
+    // the handshake, once both sides have the session is encrypted. The fixed bit is
+    // required so other traffic on the same ports isn't counted
+    if (len > 0 && (data[0] & 0xc0) == 0x40) {
+        if ((info->shortSeen & (1 << which)) == 0) {
+            info->shortSeen |= 1 << which;
+            if (info->shortSeen == 3) {
+                arkime_session_add_encrypted(session, "quic");
+                if (info->helloDone)
+                    return ARKIME_PARSER_UNREGISTER;
+            }
+        }
+        return 0;
+    }
+
+    if (info->helloDone)
+        return 0;
 
     // Min length for quic packets because of padding
     if (len < 1100 || len > 3000)
         return 0;
 
-    // Only look for long form initial
-    if ((data[0] & 0xf0) != 0xc0)
+    // Only look for long form
+    if ((data[0] & 0xc0) != 0xc0)
         return 0;
 
     int rc;
@@ -397,6 +443,11 @@ LOCAL int quic_ietf_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t
     uint32_t version = 0;
     BSB_IMPORT_u32(bsb, version);
 
+    // Initial packet type is 0 in v1 and 1 in v2
+    const gboolean isV2 = (version == 0x6b3343cf);
+    if (((flags >> 4) & 0x03) != (isV2 ? 1 : 0))
+        return 0;
+
     int dlen = 0;
     // Destination
     BSB_IMPORT_u08(bsb, dlen);
@@ -406,6 +457,10 @@ LOCAL int quic_ietf_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t
     // Skip server packets (dlen == 0) since we only want client initials
     if (dlen == 0)
         return 0;
+
+    // Give up if the ClientHello hasn't been assembled within a few client initials
+    if (++info->packets >= 32)
+        return quic_ietf_hello_done(info);
 
     // Source
     int slen = 0;
@@ -445,8 +500,8 @@ LOCAL int quic_ietf_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t
     static const uint8_t salt_v2[20] = { 0x0d, 0xed, 0xe3, 0xde, 0xf7, 0x00, 0xa6, 0xdb, 0x81, 0x93, 0x81, 0xbe, 0x6e, 0x26, 0x9d, 0xcb, 0xf9, 0xbd, 0x2e, 0xd9 };
 
     const uint8_t *salt;
-    if (version == 0x6b3343cf) {
-        salt = salt_v2; // QUIC v2
+    if (isV2) {
+        salt = salt_v2;
     } else if (version == 0x00000001 || ((version >> 8) == 0xff0000 && (version & 0xff) >= 33)) {
         salt = salt_v1; // QUIC v1 or draft-33+
     } else if ((version >> 8) == 0xff0000 && (version & 0xff) >= 29) {
@@ -468,13 +523,13 @@ LOCAL int quic_ietf_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t
     hkdfExpandLabel(prk, prkLen, "tls13 client in", clientOkm, sizeof(clientOkm));
 
     uint8_t hpOkm[16];
-    hkdfExpandLabel(clientOkm, sizeof(clientOkm), "tls13 quic hp", hpOkm, sizeof(hpOkm));
+    hkdfExpandLabel(clientOkm, sizeof(clientOkm), isV2 ? "tls13 quicv2 hp" : "tls13 quic hp", hpOkm, sizeof(hpOkm));
 
     uint8_t keyOkm[16];
-    hkdfExpandLabel(clientOkm, sizeof(clientOkm), "tls13 quic key", keyOkm, sizeof(keyOkm));
+    hkdfExpandLabel(clientOkm, sizeof(clientOkm), isV2 ? "tls13 quicv2 key" : "tls13 quic key", keyOkm, sizeof(keyOkm));
 
     uint8_t ivOkm[12];
-    hkdfExpandLabel(clientOkm, sizeof(clientOkm), "tls13 quic iv", ivOkm, sizeof(ivOkm));
+    hkdfExpandLabel(clientOkm, sizeof(clientOkm), isV2 ? "tls13 quicv2 iv" : "tls13 quic iv", ivOkm, sizeof(ivOkm));
 
     // Get mask input data
     BSB_IMPORT_skip(bsb, 4);
@@ -514,6 +569,7 @@ LOCAL int quic_ietf_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t
     }
     int pn_length = (packet0 & 0x03) + 1;
     uint64_t pn = 0;
+    const int pnOffset = BSB_WORK_PTR(bsb) - data;
 
     for (int i = 0; i < pn_length; i++) {
         uint8_t tmp = 0;
@@ -535,15 +591,30 @@ LOCAL int quic_ietf_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t
     int outLen = sizeof(out);
 
     // Only decrypt this packet's ciphertext (packet_len covers pn + payload + 16 byte tag),
-    // not the rest of the datagram which may hold coalesced packets; clamp to out[]
-    int cipherLen = MIN((int)(packet_len - pn_length - 16), (int)sizeof(out));
+    // not the rest of the datagram which may hold coalesced packets
+    int cipherLen = (int)(packet_len - pn_length - 16);
+    if (cipherLen <= 0 || cipherLen > (int)sizeof(out))
+        return 0;
+    const uint8_t *tag = BSB_WORK_PTR(bsb) + cipherLen;
 
+    // AAD is the header with header protection removed
+    uint8_t aad[3000];
+    const int aadLen = pnOffset + pn_length;
+    memcpy(aad, data, aadLen);
+    aad[0] = packet0;
+    for (int i = 0; i < pn_length; i++) {
+        aad[pnOffset + i] ^= mask[i + 1];
+    }
+
+    int tmpLen = 0;
     pp_cipher_ctx = EVP_CIPHER_CTX_new();
     rc = EVP_DecryptInit(pp_cipher_ctx, pp_cipher, keyOkm, nonce);
+    rc += EVP_DecryptUpdate(pp_cipher_ctx, NULL, &tmpLen, aad, aadLen);
     rc += EVP_DecryptUpdate(pp_cipher_ctx, out, &outLen, BSB_WORK_PTR(bsb), cipherLen);
-    //rc = EVP_DecryptFinal(pp_cipher_ctx, out, &outLen); --> Not sure why this isn't needed
+    rc += EVP_CIPHER_CTX_ctrl(pp_cipher_ctx, EVP_CTRL_GCM_SET_TAG, 16, (void *)tag);
+    rc += EVP_DecryptFinal(pp_cipher_ctx, out + outLen, &tmpLen) > 0;
     EVP_CIPHER_CTX_free(pp_cipher_ctx);
-    if (rc != 2) {
+    if (rc != 5) {
         if (config.debug)
             LOG("Couldn't decrypt packet: %d", rc);
         return 0;
@@ -571,9 +642,10 @@ LOCAL int quic_ietf_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t
             if (offset < sizeof(info->cbuf)) {
                 uint32_t toCopy = MIN(length, sizeof(info->cbuf) - offset);
                 memcpy(info->cbuf + offset, BSB_WORK_PTR(bsb), toCopy);
+                for (uint32_t i = offset; i < offset + toCopy; i++)
+                    info->cmap[i >> 3] |= 1 << (i & 7);
                 if (offset + toCopy > info->clen)
                     info->clen = offset + toCopy;
-                info->cbytes += toCopy;
             }
 
             BSB_IMPORT_skip(bsb, length);
@@ -583,16 +655,14 @@ LOCAL int quic_ietf_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t
         break;
     }
 
-    // Try to decode the ClientHello once we have all bytes covered contiguously
-    // from offset 0. We detect contiguous coverage by comparing the running
-    // total of CRYPTO bytes copied (cbytes) with clen (max offset reached);
-    // they match when there are no gaps and no overlap. The TLS handshake
-    // header is type(1) + length(3).
-    if (info->clen >= 4 && info->cbytes == info->clen && info->cbuf[0] == 0x01) {
-        uint32_t hsLen = (info->cbuf[1] << 16) | (info->cbuf[2] << 8) | info->cbuf[3];
-        if ((uint32_t)info->clen >= 4 + hsLen) {
-            arkime_parsers_call_named_func(tls_process_client_hello_func, session, info->cbuf, info->clen, NULL);
-            return ARKIME_PARSER_UNREGISTER;
+    // Decode the ClientHello once all of it has arrived, give up if it can never fit in cbuf
+    if (quic_crypto_have(info, 4) && info->cbuf[0] == 0x01) {
+        uint32_t hsLen = 4 + ((info->cbuf[1] << 16) | (info->cbuf[2] << 8) | info->cbuf[3]);
+        if (hsLen > sizeof(info->cbuf))
+            return quic_ietf_hello_done(info);
+        if (quic_crypto_have(info, hsLen)) {
+            arkime_parsers_call_named_func(tls_process_client_hello_func, session, info->cbuf, hsLen, NULL);
+            return quic_ietf_hello_done(info);
         }
     }
     return 0;

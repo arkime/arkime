@@ -42,6 +42,7 @@ typedef struct {
     MD5_CTX          md5Ctx[2];
     GChecksum       *sha256[2];
     const char      *magicString[2];
+    uint32_t         bodyLen[2];
 
     uint16_t         wParsers: 2;
     uint16_t         inHeader: 2;
@@ -51,7 +52,9 @@ typedef struct {
     uint16_t         which: 1;
     uint16_t         isConnect: 2; // Keep track of each side that is CONNECT and completed headers
     uint16_t         reclassify: 2; // Keep track of each side that needs to reclassify still
-    uint16_t         http2Upgrade: 1;
+    uint16_t         classified: 2; // Sides already handed to the classifiers before the CONNECT reply
+    uint16_t         tunnelHttp: 1; // Tunnel bytes looked like http, so a parse error still gets classified
+    uint16_t         http2Upgrade: 2; // 1 offered in response headers, 2 switched by a 101
     uint16_t         websocketUpgrade: 2;
 } HTTPInfo_t;
 
@@ -81,6 +84,8 @@ LOCAL  int keyField;
 LOCAL  int valueField;
 LOCAL  int magicField;
 LOCAL  int statuscodeField;
+LOCAL  int reqBodyLenField;
+LOCAL  int resBodyLenField;
 LOCAL  int methodField;
 LOCAL  int reqBodyField;
 LOCAL  int headerReqField;
@@ -214,6 +219,83 @@ void http_common_add_header(ArkimeSession_t *session, int pos, int isReq, const 
     http_common_add_header_value(session, pos, (char *)value, valuelen);
 }
 /******************************************************************************/
+// Percent decode in place, returns the new length
+LOCAL int http_percent_decode(char *s, int len)
+{
+    int out = 0;
+    for (int i = 0; i < len; i++) {
+        if (s[i] == '%' && i + 2 < len && g_ascii_isxdigit(s[i + 1]) && g_ascii_isxdigit(s[i + 2])) {
+            s[out++] = (g_ascii_xdigit_value(s[i + 1]) << 4) | g_ascii_xdigit_value(s[i + 2]);
+            i += 2;
+        } else {
+            s[out++] = s[i];
+        }
+    }
+    return out;
+}
+/******************************************************************************/
+// Sub-parser lookup key for a request path: no scheme or host, percent decoded (twice, for
+// double encoded paths), lowercased, \ treated as /, repeated / collapsed and . and .. segments resolved
+LOCAL int http_subparser_key(const char *path, int len, char *key, int keySize)
+{
+    if (len > 0 && path[0] != '/') {
+        const char *sep = g_strstr_len(path, len, "://");
+        if (sep) {
+            const char *slash = memchr(sep + 3, '/', len - (sep + 3 - path));
+            if (!slash)
+                return -1;
+            len -= slash - path;
+            path = slash;
+        }
+    }
+
+    char dec[256];
+    if (len >= (int)sizeof(dec))
+        return -1;
+    memcpy(dec, path, len);
+    int dlen = http_percent_decode(dec, len);
+    if (memchr(dec, '%', dlen))
+        dlen = http_percent_decode(dec, dlen);
+
+    for (int i = 0; i < dlen; i++)
+        dec[i] = dec[i] == '\\' ? '/' : g_ascii_tolower(dec[i]);
+
+    int klen = 0;
+    for (int i = 0; i < dlen;) {
+        while (i < dlen && dec[i] == '/')
+            i++;
+        const int start = i;
+        while (i < dlen && dec[i] != '/')
+            i++;
+        const int slen = i - start;
+
+        if (slen == 0 || (slen == 1 && dec[start] == '.'))
+            continue;
+
+        if (slen == 2 && dec[start] == '.' && dec[start + 1] == '.') {
+            while (klen > 0 && key[klen - 1] != '/')
+                klen--;
+            if (klen > 0)
+                klen--;
+            continue;
+        }
+
+        if (klen + 1 + slen >= keySize)
+            return -1;
+        key[klen++] = '/';
+        memcpy(key + klen, dec + start, slen);
+        klen += slen;
+    }
+
+    if (dlen > 0 && dec[dlen - 1] == '/') {
+        if (klen + 1 >= keySize)
+            return -1;
+        key[klen++] = '/';
+    }
+    key[klen] = 0;
+    return klen;
+}
+/******************************************************************************/
 void http_common_parse_url(ArkimeSession_t *session, char *url, int len)
 {
     const char *end = url + len;
@@ -264,15 +346,14 @@ void http_common_parse_url(ArkimeSession_t *session, char *url, int len)
         arkime_field_string_add(pathField, session, url, len, TRUE);
     }
 
-    // Lookup http sub-parser by path (lowercased, no query).
-    if (pathLen > 0 && pathLen < 256 && g_hash_table_size(httpSubParsers) > 0) {
+    // Lookup http sub-parser by normalized path
+    if (pathLen > 0 && g_hash_table_size(httpSubParsers) > 0) {
         char key[256];
-        for (int i = 0; i < pathLen; i++)
-            key[i] = tolower((unsigned char)pathStart[i]);
-        key[pathLen] = 0;
-        ArkimeParserInfo_t *info = g_hash_table_lookup(httpSubParsers, key);
-        if (info && info->parserFunc) {
-            info->parserFunc(session, info->uw, (const uint8_t *)url, len, 0);
+        if (http_subparser_key(pathStart, pathLen, key, sizeof(key)) > 0) {
+            ArkimeParserInfo_t *info = g_hash_table_lookup(httpSubParsers, key);
+            if (info && info->parserFunc) {
+                info->parserFunc(session, info->uw, (const uint8_t *)url, len, 0);
+            }
         }
     }
 }
@@ -348,6 +429,7 @@ LOCAL int arkime_hp_cb_on_body(http_parser *parser, const char *at, size_t lengt
 
     }
 
+    http->bodyLen[http->which] += length;
     MD5_Update(&http->md5Ctx[http->which], at, length);
     if (config.supportSha256) {
         g_checksum_update(http->sha256[http->which], (guchar *)at, length);
@@ -360,7 +442,7 @@ LOCAL int arkime_hp_cb_on_body(http_parser *parser, const char *at, size_t lengt
 }
 
 /******************************************************************************/
-LOCAL void arkime_http_parse_authorization(ArkimeSession_t *session, char *str)
+LOCAL void arkime_http_parse_authorization(ArkimeSession_t *session, char *str, gboolean isResponse)
 {
     gsize olen;
 
@@ -381,6 +463,10 @@ LOCAL void arkime_http_parse_authorization(ArkimeSession_t *session, char *str)
             arkime_parsers_ntlm_decode_base64(session, b64, strlen(b64));
         return;
     }
+
+    // Server challenges have no user
+    if (isResponse)
+        return;
 
     if (strncasecmp("basic", str, 5) == 0) {
         str += 5;
@@ -448,6 +534,9 @@ LOCAL int arkime_hp_cb_on_message_complete(http_parser *parser)
             arkime_field_string_uw_add(sha256Field, session, (char *)sha256, 64, (gpointer)http->magicString[http->which], TRUE);
         }
     }
+
+    arkime_field_int_add(http->which == http->urlWhich ? reqBodyLenField : resBodyLenField, session, http->bodyLen[http->which]);
+    http->bodyLen[http->which] = 0;
 
     return 0;
 }
@@ -543,7 +632,7 @@ LOCAL int arkime_hp_cb_on_header_value(http_parser *parser, const char *at, size
             arkime_field_string_add(tagsReqField, session, lower, -1, TRUE);
         else {
             arkime_field_string_add(tagsResField, session, lower, -1, TRUE);
-            if (strcmp(lower, "upgrade") == 0 && length >= 3 && memcmp(at, "h2c", 3) == 0) {
+            if (strcmp(lower, "upgrade") == 0 && length >= 3 && memcmp(at, "h2c", 3) == 0 && http->http2Upgrade == 0) {
                 http->http2Upgrade = 1;
             }
         }
@@ -613,16 +702,26 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
     LOG("HTTPDEBUG: which: %d code: %d method: %d upgrade: %d", http->which, parser->status_code, parser->method, parser->upgrade);
 #endif
 
-    if (parser->method == HTTP_CONNECT) {
-        http->reclassify |= (1 << http->which);
+    // Only CONNECT or a 101 response switches protocols, any other Upgrade header stays http
+    if (parser->upgrade && parser->method != HTTP_CONNECT && parser->status_code != 101)
+        parser->upgrade = 0;
+
+    if (http->http2Upgrade == 1 && parser->status_code != 0)
+        http->http2Upgrade = (parser->status_code == 101) ? 2 : 0;
+
+    if (parser->method == HTTP_CONNECT && parser->status_code == 0) {
+        // Wait for the proxy's response before reclassifying
         http->isConnect |= (1 << http->which);
-    } else if (http->isConnect && parser->status_code >= 200 && parser->status_code < 300) {
-        // Successful response to a CONNECT: this direction becomes tunnel bytes
-        // after the headers, so mark it for reclassify and skip the fake
-        // EOF-terminated body so tunnel bytes aren't hashed as http body
-        http->reclassify |= (1 << http->which);
-        http->isConnect |= (1 << http->which);
-        skipBody = 1;
+    } else if (http->isConnect && parser->status_code >= 200) {
+        if (parser->status_code < 300) {
+            // Both directions become tunnel bytes after the headers, skip the fake
+            // EOF-terminated body so tunnel bytes aren't hashed as http body
+            http->reclassify = 0x3 & ~http->classified;
+            http->isConnect = 0x3;
+            skipBody = 1;
+        } else {
+            http->isConnect = 0;
+        }
     }
 
     int len = arkime_snprintf_len(version, sizeof(version), "%d.%d", parser->http_major, parser->http_minor);
@@ -660,13 +759,13 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
     }
 
     if (http->authString && http->authString->str[0]) {
-        arkime_http_parse_authorization(session, http->authString->str);
+        arkime_http_parse_authorization(session, http->authString->str, parser->status_code != 0);
         g_string_truncate(http->authString, 0);
     }
 
     /* Adding an additional check for proxy-authorization string*/
     if (http->proxyAuthString && http->proxyAuthString->str[0]) {
-        arkime_http_parse_authorization(session, http->proxyAuthString->str);
+        arkime_http_parse_authorization(session, http->proxyAuthString->str, parser->status_code != 0);
         g_string_truncate(http->proxyAuthString, 0);
     }
 
@@ -730,6 +829,7 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
         http->urlString = NULL;
         http->hostString = NULL;
     } else if (http->urlString) {
+        http_common_parse_url(session, http->urlString->str, http->urlString->len);
 
         if (http->urlString->len > MAX_URL_LENGTH) {
             truncated = TRUE;
@@ -772,22 +872,60 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
 /******************************************************************************/
 LOCAL void http_save(ArkimeSession_t *session, void *uw, int final);
 /******************************************************************************/
+// A status line starts with HTTP/1., a request line of any method ends with it.
+// Without a whole line yet, an uppercase method token is enough
+LOCAL gboolean http_is_message_start(const uint8_t *data, int len)
+{
+    if (len <= 0)
+        return FALSE;
+
+    if (memcmp(data, "HTTP/1.", MIN(len, 7)) == 0)
+        return TRUE;
+
+    if (!g_ascii_isupper(data[0]))
+        return FALSE;
+
+    const uint8_t *eol = memchr(data, '\n', len);
+    if (eol)
+        return arkime_memstr((const char *)data, eol - data, " HTTP/1.", 8) != NULL;
+
+    int i = 1;
+    while (i < len && g_ascii_isupper(data[i]))
+        i++;
+    return i == len || data[i] == ' ';
+}
+/******************************************************************************/
+// After a 101 the rest of the connection belongs to the upgraded protocol. Its hook
+// takes over this parser's slot and gets data, so http must not be used after this returns TRUE
+LOCAL gboolean http_handoff(ArkimeSession_t *session, HTTPInfo_t *http, const uint8_t *data, int remaining, int which)
+{
+    const char *name;
+
+    if (http->http2Upgrade == 2)
+        name = "http2";
+    else if (http->websocketUpgrade == 2)
+        name = "websocket";
+    else
+        return FALSE;
+
+    http_save(session, http, FALSE); // flush method counts before http is freed
+
+    ArkimeParserInfo_t *info = g_hash_table_lookup(httpSubParsers, name);
+    if (info && info->parserFunc) {
+        info->parserFunc(session, http, data, remaining, which);
+    } else {
+        arkime_parsers_classify_tcp(session, data, remaining, which);
+        arkime_parsers_unregister(session, http);
+    }
+    return TRUE;
+}
+/******************************************************************************/
 LOCAL int http_parse(ArkimeSession_t *session, void *uw, const uint8_t *data, int remaining, int which)
 {
     HTTPInfo_t            *http          = uw;
 
-    if (http->http2Upgrade) {
-        arkime_parsers_classify_tcp(session, data, remaining, which);
-        return ARKIME_PARSER_UNREGISTER;
-    }
-
-    if (http->websocketUpgrade == 2) {
-        ArkimeParserInfo_t *info = g_hash_table_lookup(httpSubParsers, "websocket");
-        if (info && info->parserFunc) {
-            info->parserFunc(session, info->uw, data, remaining, which);
-        }
-        return ARKIME_PARSER_UNREGISTER;
-    }
+    if (http_handoff(session, http, data, remaining, which))
+        return 0;
 
     int dir = ARKIME_WHICH_GET_DIR(which);
 
@@ -800,14 +938,22 @@ LOCAL int http_parse(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         // Check if either side needs to be classified
         if (http->reclassify & (1 << dir)) {
             http->reclassify &= ~(1 << dir);
-            arkime_parsers_classify_tcp(session, data, remaining, which);
 
-            // Both sides have been reclassified, remove http parser
-            if (http->reclassify == 0 && http->isConnect == 0x3) {
-                http_save(session, http, FALSE); // flush method counts before unregister
-                arkime_parsers_unregister(session, uw);
+            // Plain http through the tunnel, keep parsing it here
+            if (http_is_message_start(data, remaining)) {
+                http->isConnect = 0;
+                http->reclassify = 0;
+                http->tunnelHttp = 1;
+            } else {
+                arkime_parsers_classify_tcp(session, data, remaining, which);
+
+                // Both sides have been reclassified, remove http parser
+                if (http->reclassify == 0 && http->isConnect == 0x3) {
+                    http_save(session, http, FALSE); // flush method counts before unregister
+                    arkime_parsers_unregister(session, uw);
+                }
+                return 0;
             }
-            return 0;
         }
     }
 
@@ -821,6 +967,12 @@ LOCAL int http_parse(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         LOG("HTTPDEBUG: parse result: %d input: %d errno: %d", len, remaining, http->parsers[dir].http_errno);
 #endif
         if (len <= 0) {
+            // Tunnel bytes after a CONNECT whose reply hasn't been seen, or that only looked
+            // like http, let the classifiers have them
+            if (((http->isConnect & (1 << dir)) && http->isConnect != 0x3) || http->tunnelHttp) {
+                arkime_parsers_classify_tcp(session, data, remaining, which);
+                http->classified |= (1 << dir);
+            }
             http->wParsers &= ~(1 << dir);
             if (!http->wParsers) {
                 arkime_parsers_unregister(session, uw);
@@ -829,6 +981,10 @@ LOCAL int http_parse(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         }
         data += len;
         remaining -= len;
+
+        // A 101 switched protocols, the rest of this segment is the new protocol
+        if (remaining > 0 && http_handoff(session, http, data, remaining, which))
+            return 0;
     }
     return 0;
 }
@@ -886,9 +1042,14 @@ LOCAL void http_free(ArkimeSession_t UNUSED(*session), void *uw)
     ARKIME_TYPE_FREE(HTTPInfo_t, http);
 }
 /******************************************************************************/
-LOCAL void http_classify(ArkimeSession_t *session, const uint8_t *UNUSED(data), int UNUSED(len), int UNUSED(which), void *UNUSED(uw))
+LOCAL void http_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
     if (arkime_session_has_protocol(session, "http"))
+        return;
+
+    // SIP shares the method names, its request line ends in SIP/2.0
+    const char *crlf = arkime_memstr((const char *)data, MIN(len, 200), "\r\n", 2);
+    if (crlf && crlf - (const char *)data >= 8 && memcmp(crlf - 8, " SIP/2.0", 8) == 0)
         return;
 
     arkime_session_add_protocol(session, "http");
@@ -1108,6 +1269,18 @@ void arkime_parser_init()
                                   "HTTP Auth Type",
                                   ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
                                   (char *)NULL);
+
+    reqBodyLenField = arkime_field_define("http", "integer",
+                                          "http.bodylen.src", "Request Body Length", "http.requestBodyLen",
+                                          "Length of the request body in bytes",
+                                          ARKIME_FIELD_TYPE_INT_GHASH,  ARKIME_FIELD_FLAG_CNT,
+                                          (char *)NULL);
+
+    resBodyLenField = arkime_field_define("http", "integer",
+                                          "http.bodylen.dst", "Response Body Length", "http.responseBodyLen",
+                                          "Length of the response body in bytes",
+                                          ARKIME_FIELD_TYPE_INT_GHASH,  ARKIME_FIELD_FLAG_CNT,
+                                          (char *)NULL);
 
     statuscodeField = arkime_field_define("http", "integer",
                                           "http.statuscode", "HTTP Status Code", "http.statuscode",

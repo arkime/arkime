@@ -1,0 +1,285 @@
+{
+  "name": "Synchrophasor",
+  "description": "Synchrophasor (IEEE C37.118) sessions: protocols == synchrophasor",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == synchrophasor",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "synchrophasor.frameType",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "Synchrophasor sessions by synchrophasor.frameType"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Synchrophasor sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Synchrophasor bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "synchrophasor.station",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Stations"
+      },
+      {
+        "id": "w5",
+        "field": "synchrophasor.cmd",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Commands"
+      },
+      {
+        "id": "w6",
+        "field": "synchrophasor.idcode",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "ID codes"
+      },
+      {
+        "id": "w7",
+        "field": "synchrophasor.dataRate",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Data rates"
+      },
+      {
+        "id": "w8",
+        "field": "synchrophasor.numPMU",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "PMU counts"
+      },
+      {
+        "id": "w9",
+        "field": "synchrophasor.frameType",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Frame types"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w11",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w12",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "synchrophasor.frameType",
+          "synchrophasor.station",
+          "synchrophasor.idcode",
+          "synchrophasor.cmd"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "Synchrophasor": "Synchrophasor",
+      "Synchrophasor (IEEE C37.118) sessions: protocols == synchrophasor": "Synchrophasor-Sitzungen (IEEE C37.118): protocols == synchrophasor",
+      "Protocols": "Protokolle",
+      "Synchrophasor sessions by synchrophasor.frameType": "Synchrophasor-Sitzungen nach synchrophasor.frameType",
+      "Synchrophasor sessions": "Synchrophasor-Sitzungen",
+      "Synchrophasor bytes": "Synchrophasor-Bytes",
+      "Stations": "Stationen",
+      "Commands": "Befehle",
+      "ID codes": "ID-Codes",
+      "Data rates": "Datenraten",
+      "PMU counts": "PMU-Anzahlen",
+      "Frame types": "Frame-Typen",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "Synchrophasor": "Synchrophasor",
+      "Synchrophasor (IEEE C37.118) sessions: protocols == synchrophasor": "Sesiones Synchrophasor (IEEE C37.118): protocols == synchrophasor",
+      "Protocols": "Protocolos",
+      "Synchrophasor sessions by synchrophasor.frameType": "Sesiones Synchrophasor por synchrophasor.frameType",
+      "Synchrophasor sessions": "Sesiones Synchrophasor",
+      "Synchrophasor bytes": "Bytes Synchrophasor",
+      "Stations": "Estaciones",
+      "Commands": "Comandos",
+      "ID codes": "Códigos de ID",
+      "Data rates": "Tasas de datos",
+      "PMU counts": "Recuentos de PMU",
+      "Frame types": "Tipos de trama",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "Synchrophasor": "Synchrophasor",
+      "Synchrophasor (IEEE C37.118) sessions: protocols == synchrophasor": "Synchrophasor (IEEE C37.118) seansid: protocols == synchrophasor",
+      "Protocols": "Protokollid",
+      "Synchrophasor sessions by synchrophasor.frameType": "Synchrophasori seansid synchrophasor.frameType järgi",
+      "Synchrophasor sessions": "Synchrophasori seansid",
+      "Synchrophasor bytes": "Synchrophasori baidid",
+      "Stations": "Jaamad",
+      "Commands": "Käsud",
+      "ID codes": "ID-koodid",
+      "Data rates": "Andmeedastuskiirused",
+      "PMU counts": "PMU-de arv",
+      "Frame types": "Kaadritüübid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "Synchrophasor": "Synchrophasor",
+      "Synchrophasor (IEEE C37.118) sessions: protocols == synchrophasor": "Sessions Synchrophasor (IEEE C37.118) : protocols == synchrophasor",
+      "Protocols": "Protocoles",
+      "Synchrophasor sessions by synchrophasor.frameType": "Sessions Synchrophasor par synchrophasor.frameType",
+      "Synchrophasor sessions": "Sessions Synchrophasor",
+      "Synchrophasor bytes": "Octets Synchrophasor",
+      "Stations": "Stations",
+      "Commands": "Commandes",
+      "ID codes": "Codes ID",
+      "Data rates": "Débits de données",
+      "PMU counts": "Nombre de PMU",
+      "Frame types": "Types de trame",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "Synchrophasor": "Synchrophasor",
+      "Synchrophasor (IEEE C37.118) sessions: protocols == synchrophasor": "Synchrophasor (IEEE C37.118) セッション: protocols == synchrophasor",
+      "Protocols": "プロトコル",
+      "Synchrophasor sessions by synchrophasor.frameType": "synchrophasor.frameType 別 Synchrophasor セッション",
+      "Synchrophasor sessions": "Synchrophasor セッション",
+      "Synchrophasor bytes": "Synchrophasor バイト",
+      "Stations": "ステーション",
+      "Commands": "コマンド",
+      "ID codes": "ID コード",
+      "Data rates": "データレート",
+      "PMU counts": "PMU 数",
+      "Frame types": "フレームタイプ",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "Synchrophasor": "Synchrophasor",
+      "Synchrophasor (IEEE C37.118) sessions: protocols == synchrophasor": "Synchrophasor (IEEE C37.118) 세션: protocols == synchrophasor",
+      "Protocols": "프로토콜",
+      "Synchrophasor sessions by synchrophasor.frameType": "synchrophasor.frameType별 Synchrophasor 세션",
+      "Synchrophasor sessions": "Synchrophasor 세션",
+      "Synchrophasor bytes": "Synchrophasor 바이트",
+      "Stations": "스테이션",
+      "Commands": "명령",
+      "ID codes": "ID 코드",
+      "Data rates": "데이터 전송률",
+      "PMU counts": "PMU 수",
+      "Frame types": "프레임 유형",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "Synchrophasor": "Synchrophasor",
+      "Synchrophasor (IEEE C37.118) sessions: protocols == synchrophasor": "Sessões Synchrophasor (IEEE C37.118): protocols == synchrophasor",
+      "Protocols": "Protocolos",
+      "Synchrophasor sessions by synchrophasor.frameType": "Sessões Synchrophasor por synchrophasor.frameType",
+      "Synchrophasor sessions": "Sessões Synchrophasor",
+      "Synchrophasor bytes": "Bytes Synchrophasor",
+      "Stations": "Estações",
+      "Commands": "Comandos",
+      "ID codes": "Códigos de ID",
+      "Data rates": "Taxas de dados",
+      "PMU counts": "Quantidades de PMU",
+      "Frame types": "Tipos de frame",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "Synchrophasor": "同步相量",
+      "Synchrophasor (IEEE C37.118) sessions: protocols == synchrophasor": "同步相量（IEEE C37.118）会话：protocols == synchrophasor",
+      "Protocols": "协议",
+      "Synchrophasor sessions by synchrophasor.frameType": "按 synchrophasor.frameType 的同步相量会话",
+      "Synchrophasor sessions": "同步相量会话",
+      "Synchrophasor bytes": "同步相量字节",
+      "Stations": "站点",
+      "Commands": "命令",
+      "ID codes": "ID 码",
+      "Data rates": "数据速率",
+      "PMU counts": "PMU 数量",
+      "Frame types": "帧类型",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "Synchrophasor": "Ophasorsynchray",
+      "Synchrophasor (IEEE C37.118) sessions: protocols == synchrophasor": "Ophasorsynchray (IEEEway Cay37.118) essionssay: otocolspray == ophasorsynchray",
+      "Protocols": "Otocolspray",
+      "Synchrophasor sessions by synchrophasor.frameType": "Ophasorsynchray essionssay byay ophasorsynchray.ameTypefray",
+      "Synchrophasor sessions": "Ophasorsynchray essionssay",
+      "Synchrophasor bytes": "Ophasorsynchray esbytay",
+      "Stations": "Ationsstay",
+      "Commands": "Ommandscay",
+      "ID codes": "IDway odescay",
+      "Data rates": "Ataday atesray",
+      "PMU counts": "Upmay ountscay",
+      "Frame types": "Amefray estypay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
+  }
+}

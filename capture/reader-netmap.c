@@ -30,7 +30,6 @@ void reader_netmap_init(const char *UNUSED(name))
 #include <net/netmap_user.h>
 
 extern ArkimeConfig_t        config;
-extern ArkimePcapFileHdr_t   pcapFileHeader;
 
 typedef struct {
     struct nm_desc          *nmd;
@@ -49,9 +48,11 @@ LOCAL int                    threadsPerInterface;
 LOCAL struct nm_desc        *nmdPerInterface[MAX_INTERFACES];
 LOCAL ArkimeReaderStats_t    gStats;
 LOCAL ARKIME_LOCK_DEFINE(gStats);
+LOCAL struct bpf_program     bpf;
+LOCAL gboolean               useBpf;
 
 /******************************************************************************/
-int reader_netmap_stats(ArkimeReaderStats_t *stats)
+LOCAL int reader_netmap_stats(ArkimeReaderStats_t *stats)
 {
     ARKIME_LOCK(gStats);
     memset(&gStats, 0, sizeof(gStats));
@@ -99,19 +100,21 @@ LOCAL void *reader_netmap_thread(gpointer readerv)
                 struct netmap_slot *slot = &ring->slot[i];
                 unsigned char *buf = (unsigned char *)NETMAP_BUF(ring, slot->buf_idx);
 
-                ArkimePacket_t *packet = arkime_packet_alloc();
-                packet->pkt = buf;
-                packet->pktlen = slot->len;
+                if (!useBpf || bpf_filter(bpf.bf_insns, buf, slot->len, slot->len) != 0) {
+                    ArkimePacket_t *packet = arkime_packet_alloc();
+                    packet->pkt = buf;
+                    packet->pktlen = slot->len;
 
-                // Get current time for packet timestamp
-                struct timeval tv;
-                gettimeofday(&tv, NULL);
-                packet->ts = tv;
+                    // Get current time for packet timestamp
+                    struct timeval tv;
+                    gettimeofday(&tv, NULL);
+                    packet->ts = tv;
 
-                packet->readerPos = reader->interfacePos;
+                    packet->readerPos = reader->interfacePos;
 
-                arkime_packet_batch(&batch, packet);
-                reader->packets++;
+                    arkime_packet_batch(&batch, packet);
+                    reader->packets++;
+                }
 
                 ring->head = ring->cur = nm_ring_next(ring, i);
             }
@@ -126,17 +129,14 @@ LOCAL void *reader_netmap_thread(gpointer readerv)
 }
 
 /******************************************************************************/
-LOCAL void netmap_set_filter(ArkimeNetmap_t *UNUSED(reader), const char *UNUSED(filterstr))
+LOCAL void netmap_set_filter(const char *filterstr)
 {
-    // Netmap doesn't support in-kernel BPF filtering the same way
-    // Filtering would need to be done at application level if needed
-    if (config.debug) {
-        LOG("Netmap filtering at application level not yet implemented");
-    }
+    arkime_readers_compile_bpf("Netmap", DLT_EN10MB, config.snapLen, filterstr, &bpf);
+    useBpf = TRUE;
 }
 
 /******************************************************************************/
-void reader_netmap_start()
+LOCAL void reader_netmap_start()
 {
     char name[100];
     for (int i = 0; i < numReaders; i++) {
@@ -146,7 +146,7 @@ void reader_netmap_start()
 }
 
 /******************************************************************************/
-void reader_netmap_exit()
+LOCAL void reader_netmap_exit()
 {
     for (int i = 0; config.interface[i]; i++) {
         if (nmdPerInterface[i]) {
@@ -162,7 +162,12 @@ void reader_netmap_init(const char *UNUSED(name))
     arkime_config_check("netmap", "netmapThreads", NULL);
 
     threadsPerInterface = arkime_config_int(NULL, "netmapThreads", 1, 1, MAX_THREADS_PER_INTERFACE);
-    arkime_packet_set_dltsnap(DLT_EN10MB, config.snapLen);
+    for (int i = 0; config.interface[i]; i++)
+        arkime_packet_set_interface(i, 0, DLT_EN10MB, config.snapLen);
+
+    if (config.bpf) {
+        netmap_set_filter(config.bpf);
+    }
 
     char nmspec[256];
     numReaders = 0;
@@ -220,11 +225,6 @@ void reader_netmap_init(const char *UNUSED(name))
 
             if (config.debug) {
                 LOG("Thread %d for interface %s assigned rings %u-%u", t, config.interface[i], reader->ringStart, reader->ringEnd);
-            }
-
-            // Set up netmap filter if provided
-            if (config.bpf) {
-                netmap_set_filter(reader, config.bpf);
             }
 
             numReaders++;

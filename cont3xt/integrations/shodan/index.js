@@ -150,7 +150,7 @@ class ShodanIntegration extends Integration {
       return response.data;
     } catch (err) {
       if (err?.response?.status === 404) { return Integration.NoResult; }
-      console.log(this.name, ip, err);
+      this.logError(ip, err);
       return null;
     }
   }

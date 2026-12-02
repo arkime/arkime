@@ -1,4 +1,4 @@
-use Test::More tests => 48;
+use Test::More tests => 104;
 
 use Cwd;
 use URI::Escape;
@@ -14,13 +14,44 @@ my $pwd = "*/pcap";
     my $id = $sdId->{data}->[0]->{id};
     my $encodedId = uri_escape($id);
 
-    my $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/detail")->content;
-    ok($sd =~ m{sessionid.*\Q$id\E}s, "/detail");
-    ok($sd =~ m{Tags.*md5taggertest1}s, "/detail Tags");
+    # /detail returns { html, info }; assert against the decoded parts
+    my $sd = decode_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/detail")->content);
+    ok($sd->{html} =~ m{sessionid.*\Q$id\E}s, "/detail");
+    ok($sd->{html} =~ m{Tags.*md5taggertest1}s, "/detail Tags");
+    is($sd->{info}->{id}, $id, "/detail info id");
+    ok($sd->{info}->{packets} > 0, "/detail info packets");
 
-    $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8125/api/session/test/$id/detail")->content;
-    ok($sd =~ m{sessionid.*\Q$id\E}s, "multi /detail");
-    ok($sd =~ m{Tags.*md5taggertest1}s, "multi /detail Tags");
+    $sd = decode_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8125/api/session/test/$id/detail")->content);
+    ok($sd->{html} =~ m{sessionid.*\Q$id\E}s, "multi /detail");
+    ok($sd->{html} =~ m{Tags.*md5taggertest1}s, "multi /detail Tags");
+
+# tshark
+    my $tsharkProbe = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/tshark");
+    SKIP: {
+        skip "tshark not available on viewer", 5 if $tsharkProbe->code != 200;
+        ok($tsharkProbe->content =~ m{"layers":\[.*"name":"frame"}s, "/tshark");
+        ok($tsharkProbe->content =~ m{"bytes":"[0-9a-f]+"}s, "/tshark bytes");
+
+        my $tsharkNoBytes = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/tshark?bytes=false");
+        ok($tsharkNoBytes->content !~ m{"bytes":}s, "/tshark bytes=false");
+
+        # a decoded / or # in the id or node would reach another route on the owning node
+        my $tsharkBadId = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/${id}%2Fpcap/tshark");
+        is($tsharkBadId->code, 400, "/tshark rejects a session id with a slash");
+        my $tsharkBadNode = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test%23x/$id/tshark");
+        is($tsharkBadNode->code, 400, "/tshark rejects a node name with a hash");
+    }
+
+    my $tsharkMulti = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8125/api/session/test/$id/tshark");
+    SKIP: {
+        skip "tshark not available on multi viewer", 2 if $tsharkMulti->code != 200;
+        ok($tsharkMulti->content =~ m{"layers":\[.*"name":"frame"}s, "multi /tshark");
+        ok($tsharkMulti->content =~ m{"bytes":"[0-9a-f]+"}s, "multi /tshark bytes");
+    }
+
+# multi /packets
+    $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8125/api/session/test/$id/packets?line=false&ts=false&base=natural")->content;
+    ok(bin2hex($sd) =~ /636f6c3a2038303a71756963.*08000000000002/, "multi encoding:natural");
 
 # http
     $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/packets?line=false&ts=false&base=natural&showFrames=true")->content;
@@ -41,6 +72,34 @@ my $pwd = "*/pcap";
 
     $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/packets?line=true&ts=false&base=hex")->content;
     ok($sd =~ /00000272:.*636f 6c3a 2038 303a 7175 6963 0d0a 0d0a.*col:.80:quic.*00000000:.*0800 0000 0000 02ff/s, "encoding:hex line:true");
+
+# a fractional packet count is used as a whole number; it used to throw in
+# reassembly and leave the request unanswered
+    my $fracPackets = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/packets?line=false&ts=false&base=natural&packets=1.5");
+    my $onePacket = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/packets?line=false&ts=false&base=natural&packets=1");
+    is($fracPackets->code, 200, "fractional packets answers");
+    is($fracPackets->content, $onePacket->content, "fractional packets matches packets=1");
+
+# find-in-packets (byte-level content search)
+    # ascii search is case-insensitive and wraps the matched bytes in a find-hit span
+    $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/packets?line=false&ts=false&base=natural&search=QUIC&searchType=ascii")->content;
+    ok($sd =~ m{class="find-hit find-hit-start">quic</span>}s, "find natural ascii (case-insensitive)");
+
+    # the same match highlights the anchor byte (q = 0x71) in hex mode
+    $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/packets?line=false&ts=false&base=hex&search=quic&searchType=ascii")->content;
+    ok($sd =~ m{class="find-hit find-hit-start">71</span>}s, "find hex via ascii search");
+
+    # hex search type matches against the hex byte string
+    $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/packets?line=false&ts=false&base=hex&search=717569&searchType=hex")->content;
+    ok($sd =~ m{class="find-hit find-hit-start">71</span>}s, "find hex via hex search");
+
+    # a term that isn't present produces no highlights
+    $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/packets?line=false&ts=false&base=natural&search=zzznotpresentzzz&searchType=ascii")->content;
+    ok($sd !~ m{find-hit}s, "find no match -> no highlights");
+
+    # no search param -> highlighting is off by default
+    $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/packets?line=false&ts=false&base=natural")->content;
+    ok($sd !~ m{find-hit}s, "find off by default");
 
 # http gzip:true
     $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/packets?line=false&ts=false&base=natural&gzip=true")->content;
@@ -103,6 +162,11 @@ my $pwd = "*/pcap";
     $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/bodyhash/87b94c6c763d2ae6e47cfb9c35e6d54d8a84bf125cbc9430082a")->content;
     is($sd, "No match", "No Match");
 
+    # Errors aren't forwarded, they can name db exceptions or server paths.
+    # Which error this hits depends on the db backend, so check the property.
+    $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/260101-AAAAAAAAAAAAAAAAAAAAAAAA/bodyhash/a4a7b8b5eaf4c2cf356b1052133c6cdb")->content;
+    ok($sd !~ m{exception|/}, "bodyhash error has no db or path details ($sd)");
+
 # Global bodyHash
     $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/sessions/bodyhash/87b94c6c763d2ae6e47cfb9c35e6d54d8a84bf125cbc9430082a9f1b3e592bec?date=-1&expression=http.sha256=87b94c6c763d2ae6e47cfb9c35e6d54d8a84bf125cbc9430082a9f1b3e592bec")->content;
     is($sd, "Username=Qggh&Passwd=Bhhhh&Section=Auuu", "Global Right sha256");
@@ -134,13 +198,13 @@ my $pwd = "*/pcap";
 # ipv6/4 port separators
     $sdId = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("file=$pwd/v6.pcap"));
     $id = $sdId->{data}->[0]->{id};
-    $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/detail")->content;
-    ok($sd =~ m|'sessions.exportUnique', {name: "Src IP.Port"}|s, "ipv6 separator");
+    $sd = decode_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/detail")->content);
+    ok($sd->{html} =~ m|'sessions.exportUnique', {name: "Src IP.Port"}|s, "ipv6 separator");
 
     $sdId = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("file=$pwd/mpls-basic.pcap"));
     $id = $sdId->{data}->[0]->{id};
-    $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/detail")->content;
-    ok($sd =~ m|'sessions.exportUnique', {name: "Src IP:Port"}|s, "ipv4 separator");
+    $sd = decode_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/detail")->content);
+    ok($sd->{html} =~ m|'sessions.exportUnique', {name: "Src IP:Port"}|s, "ipv4 separator");
 
 # cyberchef
     $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/cyberchef.html")->content;
@@ -167,7 +231,7 @@ $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/tes
 ok($sd =~ m{NETWORK PROGRAM 1.0}s);
 
 unlink "../assets/scheme1.pcap";
-esPost("/tests_files/_delete_by_query?conflicts=proceed&refresh", '{ "query": { "term": { "name": "http://localhost:8123/assets/scheme1.pcap" } } }');
+clusterDeleteWhere(8123, "files", {name => "http://localhost:8123/assets/scheme1.pcap"});
 
 # Session with no packetPos / no fileId (e.g. session forwarded from a metadata-only
 # source). /detail must tell the client to hidepackets, and /packets must not crash
@@ -191,21 +255,22 @@ my $noPcapDoc = '{
   "tags": ["' . $noPcapTag . '"],
   "tagsCnt": 1
 }';
-esPost("/$noPcapIndex/_doc/$noPcapDocId?refresh=true", $noPcapDoc);
+sessionsPost($noPcapIndex, $noPcapDocId, $noPcapDoc);
 
 my $noPcapList = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("tags=$noPcapTag"));
 is (scalar @{$noPcapList->{data}}, 1, "no-pcap session indexed");
 my $noPcapId = $noPcapList->{data}->[0]->{id};
 
-$sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$noPcapId/detail")->content;
-ok($sd =~ m{sessionid="\Q$noPcapId\E"}s, "no-pcap /detail rendered");
-ok($sd =~ m{hidepackets="true"}, "no-pcap /detail sets hidepackets=\"true\"");
+$sd = decode_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$noPcapId/detail")->content);
+ok($sd->{html} =~ m{sessionid="\Q$noPcapId\E"}s, "no-pcap /detail rendered");
+ok($sd->{html} =~ m{hidepackets="true"}, "no-pcap /detail sets hidepackets=\"true\"");
+ok(!$sd->{info}->{hasPackets}, "no-pcap /detail info hasPackets false");
 
 my $noPcapPackets = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$noPcapId/packets?line=false&ts=false&base=ascii");
 is ($noPcapPackets->code, 200, "no-pcap /packets returns 200 (no crash)");
 ok($noPcapPackets->content !~ m{Cannot set properties of undefined}, "no-pcap /packets does not throw TypeError");
 
-esPost("/$noPcapIndex/_delete_by_query?conflicts=proceed&refresh", '{ "query": { "term": { "tags": "' . $noPcapTag . '" } } }');
+sessionsDeleteByTag($noPcapIndex, $noPcapTag);
 
 # Test we escape {
 my $xssTag = "dns-vue-xss-regression-tag";
@@ -228,7 +293,7 @@ my $xssDoc = '{
   "tags": ["' . $xssTag . '"],
   "tagsCnt": 1
 }';
-esPost("/$noPcapIndex/_doc/$xssDocId?refresh=true", $xssDoc);
+sessionsPost($noPcapIndex, $xssDocId, $xssDoc);
 
 my $xssList = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("tags=$xssTag"));
 is (scalar @{$xssList->{data}}, 1, "dns xss session indexed");
@@ -238,7 +303,60 @@ $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/tes
 ok($sd =~ m{Query A - &#123;constructor}s, "dns queryHost { escaped to &#123; in /detail");
 ok($sd !~ m{[^"]\{constructor}s, "dns queryHost has no raw { in /detail");
 
-esDelete("/$noPcapIndex/_doc/$xssDocId?refresh=true");
+sessionsDeleteByTag($noPcapIndex, $xssTag);
+
+# Custom view labels come from the fields index, which capture nodes can write,
+# so a hostile friendlyName must stay a plain string inside the Vue expressions
+my $cvTag = "custom-view-label-regression-tag";
+my $cvDocId = "abcdef0123456789custom00";
+my $cvDoc = '{
+  "@timestamp": 1745000000000,
+  "firstPacket": 1745000000000,
+  "lastPacket": 1745000001000,
+  "node": "test",
+  "ipProtocol": 6,
+  "source": {"ip": "10.99.99.12", "port": 1002, "bytes": 100, "packets": 1},
+  "destination": {"ip": "10.99.99.22", "port": 80, "bytes": 100, "packets": 1},
+  "network": {"packets": 2, "bytes": 200},
+  "totDataBytes": 100,
+  "length": 1,
+  "protocol": ["http"],
+  "protocolCnt": 1,
+  "http": {"host": ["customview.test"], "hostCnt": 1},
+  "iscool": ["yes"],
+  "evillabel": ["val"],
+  "wise": {"str": ["boat"]},
+  "cloud": {"service": ["aws"]},
+  "tags": ["' . $cvTag . '"],
+  "tagsCnt": 1
+}';
+sessionsPost($noPcapIndex, $cvDocId, $cvDoc);
+
+my $cvList = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("tags=$cvTag"));
+is (scalar @{$cvList->{data}}, 1, "custom view session indexed");
+my $cvId = $cvList->{data}->[0]->{id};
+
+$sd = decode_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$cvId/detail")->content)->{html};
+ok($sd =~ m{<h4 class="session-card-title">Nice</h4>}s, "custom view title in /detail");
+ok($sd =~ m{exportUnique\(&quot;iscool&quot;, 0\)}s, "custom view field menu in /detail");
+ok($sd =~ m{\{name: "Is cool"\}}s, "custom view label in /detail");
+ok($sd =~ m{value="yes"}s, "custom view value in /detail");
+
+my $cvEscaped = 'Evil\' + (7*191) + \'\\"\\u003cb\\u003e\\u007b\\u007bx\\u007d\\u007d';
+ok($sd =~ m{\{name: "\Q$cvEscaped\E"\}}s, "hostile label escaped in \$t text");
+ok($sd =~ m{exportUnique\(&quot;evillabel&quot;, 0\)}s, "hostile label field menu in /detail");
+ok($sd !~ m{'"<b>}s, "hostile label never raw in /detail");
+ok($sd !~ m{\{name: "\QEvil' + (7*191) + '"\E}s, "hostile label never breaks out of the name string");
+ok($sd =~ m{v-text="&quot;\QEvil' + (7*191) + '\E}s, "hostile label kept literal in dropdown text");
+ok($sd !~ m{Evil1337}s, "hostile label never evaluated as pug");
+
+# WISE views are pug from another server, the test WISE ones are all safe pug so they show
+ok($sd =~ m{<h4 class="session-card-title">Wise</h4>}s, "WISE pug view title in /detail");
+ok($sd =~ m{value="boat"}s, "WISE pug view value in /detail");
+ok($sd =~ m{<h4 class="session-card-title">Public Cloud</h4>}s, "WISE require view title in /detail");
+ok($sd !~ m{Throws}s, "WISE view that throws only loses its own card");
+
+sessionsDeleteByTag($noPcapIndex, $cvTag);
 
 # decode parameter validation
     $sdId = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("file=$pwd/smtp-zip.pcap"));
@@ -249,3 +367,33 @@ esDelete("/$noPcapIndex/_doc/$xssDocId?refresh=true");
 
     $response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/packets?decode=" . uri_escape('{"FOO":{}}'));
     is ($response->code, 400, "packets with unknown decode key returns 400 instead of hanging");
+
+    foreach my $decode ('{"hasOwnProperty":{}}', '{"toString":{}}', '{"ITEM-CB":{}}', '{"ITEM-HTTP":{}}', '{"BODY-UNBASE64":"x"}', '[]', '5') {
+        $response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/packets?decode=" . uri_escape($decode));
+        is ($response->code, 400, "packets with decode $decode returns 400");
+    }
+
+    foreach my $decode ('{"BODY-UNXOR":{"key":{}}}', '{"BODY-UNXOR":{"key":["01"],"skip":{}}}', '{"BODY-UNXOR":{"key":"01"}}') {
+        $response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/packets?decode=" . uri_escape($decode));
+        is ($response->code, 200, "packets with decode $decode returns 200");
+    }
+
+    $response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/packets");
+    is ($response->code, 200, "packets still work after bad decode options");
+
+# session ids that select other indices
+    foreach my $sid ('3@26m04,users:anonymous', '3@*:anonymous', 'zzzz:anonymous', '3@26m04:anonymous,x') {
+        $response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/" . uri_escape($sid));
+        is ($response->code, 500, "session id $sid not found");
+        unlike ($response->content, qr/passStore|userId/, "session id $sid doesn't return a user");
+    }
+
+# a packet that can't be decoded, like a GRE keepalive, doesn't leave the request waiting
+    $sdId = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("file=$pwd/arkime_synthetic.pcap && ip == 10.9.53.1 && ip.protocol == gre"));
+    is (scalar @{$sdId->{data}}, 2, "gre keepalive sessions");
+    $ArkimeTest::userAgent->timeout(30);
+    foreach my $item (@{$sdId->{data}}) {
+        $response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/raw/test/$item->{id}?type=src");
+        is ($response->code, 200, "raw packets of a gre keepalive session return");
+    }
+    $ArkimeTest::userAgent->timeout(120);

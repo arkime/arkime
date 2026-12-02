@@ -1,0 +1,372 @@
+{
+  "name": "Suricata",
+  "description": "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved",
+  "requires": [
+    "suricata.signature"
+  ],
+  "data": {
+    "version": 1,
+    "folder": "Analysis",
+    "colorScheme": "rainbow",
+    "expression": "suricata.signature == EXISTS!",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "suricata.category",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "Alerted sessions by category"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Alerted sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Signatures",
+        "metricType": "suricata.signature",
+        "metricAgg": "cardinality"
+      },
+      {
+        "id": "w4",
+        "field": "suricata.signature",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Signatures"
+      },
+      {
+        "id": "w5",
+        "field": "suricata.severity",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Severity"
+      },
+      {
+        "id": "w6",
+        "field": "suricata.category",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "orientation": "horizontal",
+        "title": "Categories"
+      },
+      {
+        "id": "w7",
+        "field": "suricata.signature",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Top signatures"
+      },
+      {
+        "id": "w8",
+        "field": "suricata.signature",
+        "viewMode": "movers",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "compare": "week",
+        "title": "New signatures since the week before",
+        "moversShow": "new"
+      },
+      {
+        "id": "w9",
+        "field": "suricata.action",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Actions"
+      },
+      {
+        "id": "w10",
+        "field": "suricata.signatureId",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Signature IDs"
+      },
+      {
+        "id": "w11",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Alert sources"
+      },
+      {
+        "id": "w12",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Alert targets"
+      },
+      {
+        "id": "w13",
+        "field": "country.src",
+        "viewMode": "map",
+        "width": 2,
+        "height": 2,
+        "title": "Source countries"
+      },
+      {
+        "id": "w14",
+        "field": "country.dst",
+        "viewMode": "map",
+        "width": 2,
+        "height": 2,
+        "title": "Destination countries"
+      },
+      {
+        "id": "w15",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "ip.dst"
+        ],
+        "viewMode": "tree",
+        "width": 4,
+        "height": 3,
+        "length": 500,
+        "treeDepth": 3,
+        "title": "Alert tree: sources to targets (click a host to re-root)"
+      },
+      {
+        "id": "w16",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "port.dst",
+          "suricata.signature",
+          "suricata.category",
+          "suricata.severity",
+          "suricata.action"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "Suricata": "Suricata",
+      "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved": "Sitzungen mit einem Suricata-Alarm (Plugin suricata): Signaturen, Kategorien, Schweregrade und Beteiligte",
+      "Analysis": "Analyse",
+      "Alerted sessions by category": "Sitzungen mit Alarm nach Kategorie",
+      "Alerted sessions": "Sitzungen mit Alarm",
+      "Signatures": "Signaturen",
+      "Severity": "Schweregrad",
+      "Categories": "Kategorien",
+      "Top signatures": "Top-Signaturen",
+      "New signatures since the week before": "Neue Signaturen seit der Vorwoche",
+      "Actions": "Aktionen",
+      "Signature IDs": "Signatur-IDs",
+      "Alert sources": "Alarmquellen",
+      "Alert targets": "Alarmziele",
+      "Source countries": "Quellländer",
+      "Destination countries": "Zielländer",
+      "Alert tree: sources to targets (click a host to re-root)": "Alarmbaum: Quellen zu Zielen (Host anklicken, um ihn zur Wurzel zu machen)"
+    },
+    "es": {
+      "Suricata": "Suricata",
+      "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved": "Sesiones con una alerta de Suricata (plugin suricata): firmas, categorías, severidades y quién estuvo involucrado",
+      "Analysis": "Análisis",
+      "Alerted sessions by category": "Sesiones con alertas por categoría",
+      "Alerted sessions": "Sesiones con alertas",
+      "Signatures": "Firmas",
+      "Severity": "Severidad",
+      "Categories": "Categorías",
+      "Top signatures": "Principales firmas",
+      "New signatures since the week before": "Firmas nuevas desde la semana anterior",
+      "Actions": "Acciones",
+      "Signature IDs": "IDs de firma",
+      "Alert sources": "Orígenes de alertas",
+      "Alert targets": "Objetivos de alertas",
+      "Source countries": "Países de origen",
+      "Destination countries": "Países de destino",
+      "Alert tree: sources to targets (click a host to re-root)": "Árbol de alertas: orígenes a objetivos (haz clic en un host para cambiar la raíz)"
+    },
+    "et": {
+      "Suricata": "Suricata",
+      "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved": "Suricata hoiatusega seansid (suricata plugin): signatuurid, kategooriad, tõsidusastmed ja osalejad",
+      "Analysis": "Analüüs",
+      "Alerted sessions by category": "Hoiatusega seansid kategooria järgi",
+      "Alerted sessions": "Hoiatusega seansid",
+      "Signatures": "Signatuurid",
+      "Severity": "Tõsidus",
+      "Categories": "Kategooriad",
+      "Top signatures": "Peamised signatuurid",
+      "New signatures since the week before": "Uued signatuurid võrreldes eelmise nädalaga",
+      "Actions": "Toimingud",
+      "Signature IDs": "Signatuuride ID-d",
+      "Alert sources": "Hoiatuste allikad",
+      "Alert targets": "Hoiatuste sihtmärgid",
+      "Source countries": "Allika riigid",
+      "Destination countries": "Sihtkoha riigid",
+      "Alert tree: sources to targets (click a host to re-root)": "Hoiatuste puu: allikad sihtmärkideni (juure muutmiseks klõpsa hostil)"
+    },
+    "fr": {
+      "Suricata": "Suricata",
+      "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved": "Sessions avec une alerte Suricata (plugin suricata) : signatures, catégories, sévérités et acteurs impliqués",
+      "Analysis": "Analyse",
+      "Alerted sessions by category": "Sessions en alerte par catégorie",
+      "Alerted sessions": "Sessions en alerte",
+      "Signatures": "Signatures",
+      "Severity": "Sévérité",
+      "Categories": "Catégories",
+      "Top signatures": "Principales signatures",
+      "New signatures since the week before": "Nouvelles signatures depuis la semaine précédente",
+      "Actions": "Actions",
+      "Signature IDs": "ID de signature",
+      "Alert sources": "Sources d'alerte",
+      "Alert targets": "Cibles d'alerte",
+      "Source countries": "Pays source",
+      "Destination countries": "Pays de destination",
+      "Alert tree: sources to targets (click a host to re-root)": "Arbre des alertes : des sources vers les cibles (cliquez sur un hôte pour en faire la racine)"
+    },
+    "ja": {
+      "Suricata": "Suricata",
+      "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved": "Suricata アラートのあるセッション (suricata プラグイン): シグネチャ、カテゴリ、重大度、関与したホスト",
+      "Analysis": "分析",
+      "Alerted sessions by category": "カテゴリ別アラートセッション",
+      "Alerted sessions": "アラートセッション",
+      "Signatures": "シグネチャ",
+      "Severity": "重大度",
+      "Categories": "カテゴリ",
+      "Top signatures": "上位シグネチャ",
+      "New signatures since the week before": "前週から新しいシグネチャ",
+      "Actions": "アクション",
+      "Signature IDs": "シグネチャ ID",
+      "Alert sources": "アラート送信元",
+      "Alert targets": "アラート対象",
+      "Source countries": "送信元の国",
+      "Destination countries": "宛先の国",
+      "Alert tree: sources to targets (click a host to re-root)": "アラートツリー: 送信元から対象へ (ホストをクリックでルート変更)"
+    },
+    "ko": {
+      "Suricata": "Suricata",
+      "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved": "Suricata 경보가 있는 세션 (suricata 플러그인): 시그니처, 카테고리, 심각도 및 관련 호스트",
+      "Analysis": "분석",
+      "Alerted sessions by category": "카테고리별 경보 세션",
+      "Alerted sessions": "경보 세션",
+      "Signatures": "시그니처",
+      "Severity": "심각도",
+      "Categories": "카테고리",
+      "Top signatures": "상위 시그니처",
+      "New signatures since the week before": "전주 대비 새 시그니처",
+      "Actions": "조치",
+      "Signature IDs": "시그니처 ID",
+      "Alert sources": "경보 출발지",
+      "Alert targets": "경보 대상",
+      "Source countries": "출발지 국가",
+      "Destination countries": "목적지 국가",
+      "Alert tree: sources to targets (click a host to re-root)": "경보 트리: 출발지에서 대상으로 (호스트를 클릭해 루트 변경)"
+    },
+    "pt-BR": {
+      "Suricata": "Suricata",
+      "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved": "Sessões com alerta do Suricata (plugin suricata): assinaturas, categorias, severidades e quem estava envolvido",
+      "Analysis": "Análise",
+      "Alerted sessions by category": "Sessões com alerta por categoria",
+      "Alerted sessions": "Sessões com alerta",
+      "Signatures": "Assinaturas",
+      "Severity": "Severidade",
+      "Categories": "Categorias",
+      "Top signatures": "Principais assinaturas",
+      "New signatures since the week before": "Assinaturas novas desde a semana anterior",
+      "Actions": "Ações",
+      "Signature IDs": "IDs de assinatura",
+      "Alert sources": "Origens dos alertas",
+      "Alert targets": "Alvos dos alertas",
+      "Source countries": "Países de origem",
+      "Destination countries": "Países de destino",
+      "Alert tree: sources to targets (click a host to re-root)": "Árvore de alertas: origens para alvos (clique em um host para torná-lo a raiz)"
+    },
+    "zh": {
+      "Suricata": "Suricata",
+      "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved": "含 Suricata 告警的会话（suricata 插件）：签名、类别、严重性和相关方",
+      "Analysis": "分析",
+      "Alerted sessions by category": "按类别的告警会话",
+      "Alerted sessions": "告警会话",
+      "Signatures": "签名",
+      "Severity": "严重性",
+      "Categories": "类别",
+      "Top signatures": "热门签名",
+      "New signatures since the week before": "与前一周相比的新签名",
+      "Actions": "动作",
+      "Signature IDs": "签名 ID",
+      "Alert sources": "告警源",
+      "Alert targets": "告警目标",
+      "Source countries": "源国家",
+      "Destination countries": "目标国家",
+      "Alert tree: sources to targets (click a host to re-root)": "告警树：源到目标（点击主机可重设根节点）"
+    },
+    "x-pl": {
+      "Suricata": "Uricatasay",
+      "Sessions with a Suricata alert (suricata plugin): signatures, categories, severities and who was involved": "Essionssay ithway away Uricatasay alertway (uricatasay uginplay): ignaturessay, ategoriescay, everitiessay andway owhay asway involvedway",
+      "Analysis": "Analysisway",
+      "Alerted sessions by category": "Alertedway essionssay byay ategorycay",
+      "Alerted sessions": "Alertedway essionssay",
+      "Signatures": "Ignaturessay",
+      "Severity": "Everitysay",
+      "Categories": "Ategoriescay",
+      "Top signatures": "Optay ignaturessay",
+      "New signatures since the week before": "Ewnay ignaturessay incesay ethay eekway eforebay",
+      "Actions": "Actionsway",
+      "Signature IDs": "Ignaturesay IDsway",
+      "Alert sources": "Alertway ourcessay",
+      "Alert targets": "Alertway argetstay",
+      "Source countries": "Ourcesay ountriescay",
+      "Destination countries": "Estinationday ountriescay",
+      "Alert tree: sources to targets (click a host to re-root)": "Alertway eetray: ourcessay otay argetstay (ickclay away osthay otay eray-ootray)"
+    }
+  }
+}

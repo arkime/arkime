@@ -231,7 +231,8 @@ LOCAL void reader_napatech_start()
      * All that remains is to tell Arkime the link type and spawn threads. */
 
     /* Tell Arkime the link type and snap length */
-    arkime_packet_set_dltsnap(DLT_EN10MB, config.snapLen);
+    for (int i = 0; config.interface[i]; i++)
+        arkime_packet_set_interface(i, 0, DLT_EN10MB, config.snapLen);
 
     LOG("Napatech: starting %d capture thread(s)", ntNumStreams);
     for (int s = 0; s < ntNumStreams; s++) {
@@ -496,12 +497,7 @@ LOCAL void reader_napatech_init(const char *UNUSED(name))
      * capture thread before any packet allocation. */
     use_sw_bpf = FALSE;
     if (config.bpf) {
-        pcap_t *dead = pcap_open_dead(DLT_EN10MB, config.snapLen);
-        if (pcap_compile(dead, &sw_bpf, config.bpf, 1, PCAP_NETMASK_UNKNOWN) == -1) {
-            CONFIGEXIT("Napatech: Couldn't compile bpf filter '%s': %s",
-                       config.bpf, pcap_geterr(dead));
-        }
-        pcap_close(dead);
+        arkime_readers_compile_bpf("Napatech", DLT_EN10MB, config.snapLen, config.bpf, &sw_bpf);
         use_sw_bpf = TRUE;
         LOG("Napatech: software BPF filter active: '%s'", config.bpf);
     }

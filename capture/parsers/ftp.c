@@ -12,6 +12,7 @@ LOCAL  int userField;
 LOCAL  int commandField;
 LOCAL  int filenameField;
 LOCAL  int responseCodeField;
+LOCAL  int responseMsgField;
 LOCAL  int bannerField;
 
 #define FTP_LINE_MAX 4096
@@ -20,10 +21,11 @@ typedef struct {
     GString  *line[2];
     uint8_t   serverWhich;
     uint8_t   sawBanner;
+    uint8_t   sawCommand;
 } FTPInfo_t;
 
 /******************************************************************************/
-LOCAL int ftp_process_client_line(ArkimeSession_t *session, const char *line, int len)
+LOCAL int ftp_process_client_line(FTPInfo_t *ftp, ArkimeSession_t *session, const char *line, int len)
 {
     while (len > 0 && (*line == ' ' || *line == '\t')) {
         line++;
@@ -46,8 +48,11 @@ LOCAL int ftp_process_client_line(ArkimeSession_t *session, const char *line, in
     }
     cmd[cmdLen] = 0;
 
-    if (strcmp(cmd, "HELO") == 0 || strcmp(cmd, "EHLO") == 0 || strcmp(cmd, "LHLO") == 0)
+    // SMTP that was classified as FTP, only before any FTP command
+    if (!ftp->sawCommand && (strcmp(cmd, "HELO") == 0 || strcmp(cmd, "EHLO") == 0 || strcmp(cmd, "LHLO") == 0))
         return 1;
+
+    ftp->sawCommand = 1;
 
     const char *arg = space ? space + 1 : NULL;
     int argLen = space ? (len - cmdLen - 1) : 0;
@@ -88,6 +93,10 @@ LOCAL void ftp_process_server_line(FTPInfo_t *ftp, ArkimeSession_t *session, con
 
     int code = (line[0] - '0') * 100 + (line[1] - '0') * 10 + (line[2] - '0');
     arkime_field_int_add(responseCodeField, session, code);
+
+    // Final reply text, skipping the per transfer 150/226 chatter
+    if (line[3] == ' ' && len > 4 && code != 150 && code != 226)
+        arkime_field_string_add(responseMsgField, session, line, MIN(len, 128), TRUE);
 
     if (!ftp->sawBanner && code == 220) {
         const char *msg = line + 4;
@@ -139,7 +148,7 @@ LOCAL int ftp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         if (lineLen > 0) {
             if (isServer) {
                 ftp_process_server_line(ftp, session, buf->str, lineLen);
-            } else if (ftp_process_client_line(session, buf->str, lineLen)) {
+            } else if (ftp_process_client_line(ftp, session, buf->str, lineLen)) {
                 arkime_field_free_one(session, bannerField);
                 arkime_field_free_one(session, commandField);
                 arkime_field_free_one(session, filenameField);
@@ -210,6 +219,12 @@ void arkime_parser_init()
                                             "FTP response code",
                                             ARKIME_FIELD_TYPE_INT_GHASH, ARKIME_FIELD_FLAG_CNT,
                                             (char *)NULL);
+
+    responseMsgField = arkime_field_define("ftp", "termfield",
+                                           "ftp.responseMsg", "Response Message", "ftp.responseMsg",
+                                           "FTP server reply lines",
+                                           ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                           (char *)NULL);
 
     bannerField = arkime_field_define("ftp", "termfield",
                                       "ftp.banner", "Banner", "ftp.banner",

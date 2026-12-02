@@ -147,7 +147,7 @@ class DomainToolsWhoisIntegration extends Integration {
         return undefined;
       }
 
-      const result = await axios.get(`https://api.domaintools.com/v1/${domain}`, {
+      const result = await axios.get(`https://api.domaintools.com/v1/${encodeURIComponent(domain)}`, {
         params: {
           api_username: dtUser,
           api_key: dtKey
@@ -168,7 +168,7 @@ class DomainToolsWhoisIntegration extends Integration {
       if (err?.response?.data) {
         console.log(this.name, domain, 'Error:', err.response.status, JSON.stringify(err.response.data));
       } else {
-        console.log(this.name, domain, err);
+        this.logError(domain, err);
       }
       return null;
     }

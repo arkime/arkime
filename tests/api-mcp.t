@@ -1,4 +1,4 @@
-use Test::More tests => 122;
+use Test::More tests => 130;
 use ArkimeTest;
 use JSON;
 use Test::Differences;
@@ -35,6 +35,24 @@ my ($name, $args, $user) = @_;
     $args = "{}" if (!defined $args);
     return rpc("tools/call", "{\"name\":\"$name\",\"arguments\":$args}", $user);
 }
+
+################################################################################
+# only json, so a cross-site html form (urlencoded or text/plain, no preflight) can't call tools
+################################################################################
+my $form = $ArkimeTest::userAgent->post("$MCP?arkimeRegressionUser=superAdmin",
+    Content => 'jsonrpc=2.0&id=1&method=tools/call&params[name]=arkime_sessions',
+    "Content-Type" => "application/x-www-form-urlencoded");
+is($form->code, 415, "urlencoded body is refused");
+is(from_json($form->content)->{error}->{message}, "Content-Type must be application/json", "and says why");
+$form = $ArkimeTest::userAgent->post("$MCP?arkimeRegressionUser=superAdmin",
+    Content => '{"jsonrpc":"2.0","id":1,"method":"ping"}', "Content-Type" => "text/plain");
+is($form->code, 415, "text/plain body is refused");
+$form = $ArkimeTest::userAgent->post("$MCP?arkimeRegressionUser=superAdmin",
+    Content => '{"jsonrpc":"2.0","id":1,"method":"ping"}', "Content-Type" => "application/json; charset=utf-8");
+is($form->code, 200, "json with a charset is fine");
+$form = $ArkimeTest::userAgent->post("$MCP?arkimeRegressionUser=superAdmin",
+    Content => '{"jsonrpc":"2.0","id":1,"method":"ping"}', "Content-Type" => "application/json; charset=utf-7");
+is(from_json($form->content)->{error}->{message}, "Parse error", "json in a charset other than utf-8 is refused, the guards only read utf-8");
 
 ################################################################################
 # auth - the gateway contract: 401 + WWW-Authenticate, never a redirect
@@ -332,6 +350,13 @@ is($json->{result}->{isError}, JSON::true, "arkime_create_hunt with no matching 
 
 $json = callTool("arkime_create_hunt", '{"name":"mcphunt","search":"zzz","searchType":"ascii"}');
 is($json->{result}->{isError}, JSON::true, "arkime_create_hunt requires a time window");
+
+$json = callTool("arkime_create_view", '{"name":"mcphuntview","expression":"ip.dst == 10.0.0.1"}');
+is($json->{result}->{isError}, JSON::false, "arkime_create_view for hunt succeeds");
+$json = callTool("arkime_create_hunt", '{"name":"mcphuntview","search":"zzz","searchType":"ascii","startTime":1,"stopTime":2147483647,"view":"mcphuntview"}');
+is($json->{result}->{isError}, JSON::false, "arkime_create_hunt with a view succeeds");
+is($json->{result}->{structuredContent}->{hunt}->{query}->{view}, "mcphuntview", "arkime_create_hunt stores the view");
+viewerDeleteToken("/api/hunt/" . $json->{result}->{structuredContent}->{hunt}->{id}, getTokenCookie());
 
 viewerGet("/regressionTests/deleteAllViews");
 

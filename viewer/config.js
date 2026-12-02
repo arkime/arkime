@@ -16,6 +16,7 @@ const os = require('os');
 const version = require('../common/version');
 const Auth = require('../common/auth');
 const ArkimeConfig = require('../common/arkimeConfig');
+const ArkimeUtil = require('../common/arkimeUtil');
 
 const internals = {
   hostName: os.hostname(),
@@ -238,12 +239,46 @@ class Config {
   }
 
   // ----------------------------------------------------------------------------
+  // Field docs can be written by sensors, so one bad doc is skipped instead of
+  // throwing halfway and leaving every viewer without fields, and the keys used
+  // for the maps can't be anything inherited from Object.prototype.
+  // esProxy refuses the same docs before they are stored.
+  static isValidFieldDoc (field) {
+    const source = field?._source;
+    if (typeof source !== 'object' || source === null || Array.isArray(source) || !ArkimeUtil.isString(field._id)) { return false; }
+    // Used as map or query keys
+    const keyProps = ['dbField', 'dbField2', 'fieldECS', 'portField', 'portField2', 'portFieldECS', 'group', 'transform'];
+    // The parser and UI call string methods on these
+    const stringProps = ['type', 'type2', 'friendlyName', 'help', 'regex', 'requiredRight'];
+    for (const prop of [...keyProps, ...stringProps]) {
+      if (source[prop] !== undefined && typeof source[prop] !== 'string') { return false; }
+    }
+    for (const prop of ['dbField', 'dbField2']) {
+      if (source[prop] !== undefined && (source[prop].length > 256 || source[prop].split('.').length > 16)) { return false; }
+    }
+    // db.pl gives some fields a list of categories
+    if (source.category !== undefined && typeof source.category !== 'string' &&
+        !(Array.isArray(source.category) && source.category.every(cat => typeof cat === 'string'))) { return false; }
+    if (source.regex !== undefined) {
+      try { RegExp(source.regex); } catch (e) { return false; }
+    }
+    const keys = [field._id, ...keyProps.map(prop => source[prop]).filter(key => key !== undefined)];
+    if (source.aliases !== undefined) {
+      if (!Array.isArray(source.aliases) || !source.aliases.every(alias => typeof alias === 'string')) { return false; }
+      keys.push(...source.aliases);
+    }
+    return !keys.some(key => ArkimeUtil.isProtoKey(key));
+  }
+
   static loadFields (data) {
-    internals.fields = [];
-    internals.fieldsMap = {};
-    internals.dbFieldsMap = {};
-    internals.categories = {};
+    const fields = [];
+    const fieldsMap = Object.create(null);
+    const dbFieldsMap = Object.create(null);
+    const categories = Object.create(null);
+    const extraNames = [];
     for (const field of data) {
+      // ViewerUtils.loadFields already dropped and logged these
+      if (!Config.isValidFieldDoc(field)) { continue; }
       const source = field._source;
       source.exp = field._id;
 
@@ -260,32 +295,50 @@ class Config {
         if (source.exp === 'host' || source.exp.startsWith('host.')) {
           source.transform = 'removeProtocolAndURI';
         }
+        if (source.exp === 'ethertype') {
+          source.transform = 'ethertypeLookup';
+        }
       }
 
-      internals.fieldsMap[field._id] = source;
+      fieldsMap[field._id] = source;
       if (!source.noFacet) {
-        internals.dbFieldsMap[source.dbField] = source;
+        dbFieldsMap[source.dbField] = source;
         if (source.dbField2 !== undefined) {
-          internals.dbFieldsMap[source.dbField2] = source;
+          dbFieldsMap[source.dbField2] = source;
         }
       }
       if (source.fieldECS !== undefined) {
-        internals.dbFieldsMap[source.fieldECS] = source;
-        internals.fieldsMap[source.fieldECS] = source;
+        extraNames.push([source.fieldECS, source, true]);
       }
-      internals.fields.push(source);
-      if (!internals.categories[source.group]) {
-        internals.categories[source.group] = [];
+      fields.push(source);
+      if (!categories[source.group]) {
+        categories[source.group] = [];
       }
-      internals.categories[source.group].push(source);
+      categories[source.group].push(source);
       for (const alias of (source.aliases || [])) {
-        internals.fieldsMap[alias] = source;
+        extraNames.push([alias, source, false]);
       }
     }
 
-    for (const cat in internals.categories) {
-      internals.categories[cat] = internals.categories[cat].sort((a, b) => a.exp.localeCompare(b.exp));
+    // Field docs can be written by sensors, so an ECS name or alias never takes over
+    // a real field, otherwise it could change how users' forced expressions compile
+    for (const [extraName, source, ecs] of extraNames) {
+      if (fieldsMap[extraName] === undefined) {
+        fieldsMap[extraName] = source;
+      }
+      if (ecs && dbFieldsMap[extraName] === undefined) {
+        dbFieldsMap[extraName] = source;
+      }
     }
+
+    for (const cat in categories) {
+      categories[cat] = categories[cat].sort((a, b) => a.exp.localeCompare(b.exp));
+    }
+
+    internals.fields = fields;
+    internals.fieldsMap = fieldsMap;
+    internals.dbFieldsMap = dbFieldsMap;
+    internals.categories = categories;
   }
 
   /// ///////////////////////////////////////////////////////////////////////////////
@@ -301,7 +354,7 @@ class Config {
     ArkimeConfig.loaded(() => {
       // If add user is called with cont3xt/parliament don't need default section, everything else does
       if (internals.nodeName !== 'cont3xt' && internals.nodeName !== 'parliament' && ArkimeConfig.getSection('default') === undefined) {
-        console.log('WARNING - [default] section missing from', ArkimeConfig.configFile);
+        console.log('WARNING - [default] section missing from', ArkimeConfig.debug ? ArkimeConfig.configFile : 'config');
         // process.exit(1);
       }
 
@@ -311,11 +364,67 @@ class Config {
       }
     }, true);
 
-    ArkimeConfig.registerValidated({
+    ArkimeConfig.registerSettings({
+      multiESBasicAuth: { secret: true },
+      esProxySigV4SecretAccessKey: { secret: true },
+      esProxySigV4SessionToken: { secret: true },
+      s3SecretAccessKey: { secret: true },
+      sqsSecretAccessKey: { secret: true },
+      clickhousePassword: { secret: true },
+      kafkaSSLKeyPassword: { secret: true },
       uploadFileSizeLimit: { type: 'int', min: 0 },
       maxSessionsQueried: { type: 'int', min: 0 },
-      elasticsearch: { type: 'urls' },
-      usersElasticsearch: { type: 'urls' }
+      huntLimit: { type: 'int', min: 0 },
+      huntAdminLimit: { type: 'int', min: 0 },
+      huntWarn: { type: 'int', min: 0 },
+      huntThrottleMs: { type: 'int', min: 0 },
+      maxAggSize: { type: 'int', min: 1 },
+      spiDataMaxIndices: { type: 'int', min: 1, unlimited: -1 },
+      dashboardMaxQueryDays: { type: 'float', min: 0, unlimited: -1 },
+      // db.js only applies this when truthy, so 0 already means "no override"
+      esMaxConcurrentShardRequests: { type: 'int', min: 1, unlimited: 0 },
+      tsharkMaxConcurrent: { type: 'int', min: 0 },
+      tsharkMaxPackets: { type: 'int', min: 1 },
+      tsharkMemoryLimitMB: { type: 'int', min: 0, unlimited: -1 },
+      tsharkTimeoutMs: { type: 'int', min: 1 },
+      summaryChunkDelay: { type: 'int', min: 0 },
+      turnOffGraphDays: { type: 'int', min: 0 },
+      elasticsearchTimeout: { type: 'int', min: 1 },
+      elasticsearchScrollTimeout: { type: 'int', min: 1 },
+      dbFlushTimeout: { type: 'int', min: 0 },
+      viewPort: { type: 'int', min: 1, max: 65535 },
+      esProxyPort: { type: 'int', min: 1, max: 65535 },
+      multiESPort: { type: 'int', min: 1, max: 65535 },
+      // packetPortal.js only starts a dedicated listener when truthy, so 0
+      // already means "no dedicated port, fall back to packetPortalListen"
+      packetPortalPort: { type: 'int', min: 1, max: 65535, unlimited: 0 },
+      // both readers parseFloat it, so '5G' silently becomes 5 and 'five' becomes
+      // NaN, which no comparison is ever true for - the disk then never expires
+      freeSpaceG: {
+        type: 're',
+        re: /^-?(\d+(\.\d*)?|\.\d+)%?$/,
+        help: 'a number of gigabytes or a percentage of the disk, eg 5 or 5%'
+      },
+      // capture exits on anything else, viewer would silently guess the index length
+      rotateIndex: {
+        type: 'enum',
+        values: ['hourly', 'hourly2', 'hourly3', 'hourly4', 'hourly6', 'hourly8', 'hourly12', 'daily', 'weekly', 'monthly']
+      },
+      multiES: { type: 'bool' },
+      queryAllIndices: { type: 'bool' },
+      valueAutoComplete: { type: 'bool' },
+      // esProxy.js also reads these under [tee] for the secondary ES output,
+      // which isn't part of the default section chain get()/getArray() walk
+      esProxySigV4: { type: 'bool', sections: ['tee'] },
+      hstsHeader: { type: 'bool' },
+      postPcapFetch: { type: 'bool' },
+      packetPortalListen: { type: 'bool' }
+    });
+
+    // elasticsearchAPIKey/elasticsearchBasicAuth are secret-only (no type), so
+    // there's nothing for #validateSettings to check under [tee] for them
+    ArkimeConfig.registerSettings({
+      elasticsearch: { sections: ['tee'] }
     });
 
     await ArkimeConfig.initialize({

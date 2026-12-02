@@ -100,6 +100,7 @@ class MCPViewerAPIs {
    * Cap how much time an MCP query may span, mcpMaxQueryDays, default 7 days,
    * -1 for no limit. This is the width of the window, not how far back it
    * reaches.
+   * @ignore
    */
   static #checkQueryDays (query) {
     // Validated at config load, so this is a plain read
@@ -112,7 +113,7 @@ class MCPViewerAPIs {
     // date=-1, segments=all and bad input can't slip past a hand rolled check
     const [startSec, stopSec] = BuildQuery.determineQueryTimes({ ...query });
 
-    if (startSec === null || stopSec === null || isNaN(startSec) || isNaN(stopSec)) {
+    if (startSec === null || stopSec === null || !Number.isFinite(startSec) || !Number.isFinite(stopSec)) {
       throw new MCPToolError(`Searching all data is not allowed, ${limit}. Use date or startTime/stopTime.`);
     }
 
@@ -227,7 +228,7 @@ class MCPViewerAPIs {
         annotations: { readOnlyHint: true },
         inputSchema: sessionQuerySchema({
           exp: { type: 'string', description: "Field expression name to aggregate on, eg 'ip.dst' or 'http.host'." },
-          size: { type: 'number', description: 'How many distinct values to return, default 20.' }
+          size: { type: 'integer', minimum: 1, description: 'How many distinct values to return, default 20.' }
         }, ['exp']),
         handler: async (args, req) => MCPServer.callApiOrThrow(req, {
           url: '/api/spigraph',
@@ -547,7 +548,7 @@ class MCPViewerAPIs {
           const count = await MCPServer.callApiOrThrow(req, {
             url: '/api/sessions',
             query: { ...query, length: 0 },
-            handlers: [SessionAPIs.getSessions]
+            handlers: [mw.logAction('sessions'), SessionAPIs.getSessions]
           });
 
           const totalSessions = count?.recordsFiltered ?? 0;
@@ -570,7 +571,8 @@ class MCPViewerAPIs {
               query: {
                 expression: args.expression,
                 startTime: args.startTime,
-                stopTime: args.stopTime
+                stopTime: args.stopTime,
+                view: args.view
               }
             },
             handlers: [mw.logAction('hunt'), User.checkPermissions(['packetSearch']), HuntAPIs.createHunt]

@@ -8,6 +8,10 @@ const Integration = require('../../integration.js');
 const ArkimeConfig = require('../../../common/arkimeConfig');
 const { DBSQLClient } = require('@databricks/sql');
 
+ArkimeConfig.registerSettings({
+  token: { secret: true }
+});
+
 class DatabricksIntegration extends Integration {
   // Integration Items
   name;
@@ -54,13 +58,15 @@ class DatabricksIntegration extends Integration {
     const host = ArkimeConfig.getFull(section, 'host', ArkimeConfig.exit);
     const path = ArkimeConfig.getFull(section, 'path', ArkimeConfig.exit);
     const token = ArkimeConfig.getFull(section, 'token', ArkimeConfig.exit);
+    const insecure = ArkimeConfig.insecure || ArkimeConfig.getFull(section, 'insecure', false) === true;
 
     const client = new DBSQLClient();
 
     client.connect({
       host,
       path,
-      token
+      token,
+      checkServerCertificate: !insecure
     }).then(async (client2) => {
       this.#session = await client2.openSession();
     }).catch((err) => {

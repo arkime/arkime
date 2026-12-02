@@ -114,7 +114,9 @@ class ThreatstreamIntegration extends Integration {
       uiSetting: true
     },
     host: {
-      help: 'The threatstream host to send queries. Only set if you have an on-premise deployment.'
+      help: 'The threatstream host to send queries. Only set if you have an on-premise deployment the admin allows.',
+      allowList: 'allowedHosts',
+      configDefault: 'api.threatstream.com'
     },
     user: {
       help: 'Your threatstream api user',
@@ -142,18 +144,21 @@ class ThreatstreamIntegration extends Integration {
       }
 
       // Only honor a per-user host override when the credentials are also
-      // per-user; otherwise the user could redirect global credentials to
-      // an attacker-chosen host (SSRF + credential disclosure).
-      let host;
+      // per-user, so global credentials never go to a user-chosen host
+      const configHost = ArkimeConfig.getFull(this.configName ?? this.section ?? this.name, 'host', 'api.threatstream.com');
+      let host = configHost;
       if (this.hasUserConfig(user, 'user') && this.hasUserConfig(user, 'key')) {
-        host = this.getUserConfig(user, 'host', 'api.threatstream.com');
-      } else {
-        host = ArkimeConfig.getFull(this.configName ?? this.section ?? this.name, 'host', 'api.threatstream.com');
+        const userHost = this.allowedUserConfig(user, 'host');
+        if (userHost === false) {
+          console.log("userId: '%s' threatstream host not in allowedHosts", user.userId);
+          return undefined;
+        }
+        host = userHost ?? host;
       }
 
       // https://www.oreilly.com/library/view/regular-expressions-cookbook/9781449327453/ch08s15.html + uppercase
       if (!host.match(/^([a-zA-Z0-9]+(-[a-zA-Z0-9]+)*\.)+[a-zA-Z]{2,}$/)) {
-        console.log(`userId: '${user.userId}' bad threatstream hostname: '%s'`, ArkimeUtil.sanitizeStr(host));
+        console.log("userId: '%s' bad threatstream hostname: '%s'", user.userId, ArkimeUtil.sanitizeStr(host));
         return undefined;
       }
       const result = await axios.get(`https://${host}/api/v2/intelligence`, {
@@ -163,7 +168,10 @@ class ThreatstreamIntegration extends Integration {
         headers: {
           Authorization: `apikey ${tuser}:${tkey}`,
           'User-Agent': this.userAgent()
-        }
+        },
+        timeout: 30 * 1000,
+        maxContentLength: 10 * 1024 * 1024,
+        ...(host !== configHost ? this.allowedRedirects('host') : {})
       });
 
       if (result.data.meta.total_count === 0) { return Integration.NoResult; }
@@ -175,7 +183,7 @@ class ThreatstreamIntegration extends Integration {
       return result.data;
     } catch (err) {
       if (Integration.debug <= 1 && err?.response?.status === 404) { return null; }
-      console.log(this.name, query, err);
+      this.logError(query, err);
       return null;
     }
   }

@@ -1,0 +1,271 @@
+{
+  "name": "DCE/RPC",
+  "description": "DCE/RPC sessions: protocols == dcerpc",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == dcerpc",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "dcerpc.msgType",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "DCE/RPC sessions by dcerpc.msgType"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "DCE/RPC sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "DCE/RPC bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "dcerpc.interface",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Interfaces"
+      },
+      {
+        "id": "w5",
+        "field": "dcerpc.msgType",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Message types"
+      },
+      {
+        "id": "w6",
+        "field": "dcerpc.uuid",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Interface UUIDs"
+      },
+      {
+        "id": "w7",
+        "field": "dcerpc.opnum",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Operation numbers"
+      },
+      {
+        "id": "w8",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w9",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "ip.dst"
+        ],
+        "viewMode": "tree",
+        "width": 4,
+        "height": 3,
+        "length": 500,
+        "treeDepth": 3,
+        "title": "DCE/RPC tree: who reached what (click a host to re-root)"
+      },
+      {
+        "id": "w11",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "dcerpc.interface",
+          "dcerpc.opnum",
+          "dcerpc.msgType"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "DCE/RPC": "DCE/RPC",
+      "DCE/RPC sessions: protocols == dcerpc": "DCE/RPC-Sitzungen: protocols == dcerpc",
+      "Protocols": "Protokolle",
+      "DCE/RPC sessions by dcerpc.msgType": "DCE/RPC-Sitzungen nach dcerpc.msgType",
+      "DCE/RPC sessions": "DCE/RPC-Sitzungen",
+      "DCE/RPC bytes": "DCE/RPC-Bytes",
+      "Interfaces": "Schnittstellen",
+      "Message types": "Nachrichtentypen",
+      "Interface UUIDs": "Schnittstellen-UUIDs",
+      "Operation numbers": "Operationsnummern",
+      "Clients": "Clients",
+      "Servers": "Server",
+      "DCE/RPC tree: who reached what (click a host to re-root)": "DCE/RPC-Baum: wer was erreicht hat (Host anklicken, um ihn zur Wurzel zu machen)"
+    },
+    "es": {
+      "DCE/RPC": "DCE/RPC",
+      "DCE/RPC sessions: protocols == dcerpc": "Sesiones DCE/RPC: protocols == dcerpc",
+      "Protocols": "Protocolos",
+      "DCE/RPC sessions by dcerpc.msgType": "Sesiones DCE/RPC por dcerpc.msgType",
+      "DCE/RPC sessions": "Sesiones DCE/RPC",
+      "DCE/RPC bytes": "Bytes DCE/RPC",
+      "Interfaces": "Interfaces",
+      "Message types": "Tipos de mensaje",
+      "Interface UUIDs": "UUIDs de interfaz",
+      "Operation numbers": "Números de operación",
+      "Clients": "Clientes",
+      "Servers": "Servidores",
+      "DCE/RPC tree: who reached what (click a host to re-root)": "Árbol DCE/RPC: quién accedió a qué (haz clic en un host para cambiar la raíz)"
+    },
+    "et": {
+      "DCE/RPC": "DCE/RPC",
+      "DCE/RPC sessions: protocols == dcerpc": "DCE/RPC-seansid: protocols == dcerpc",
+      "Protocols": "Protokollid",
+      "DCE/RPC sessions by dcerpc.msgType": "DCE/RPC-seansid dcerpc.msgType järgi",
+      "DCE/RPC sessions": "DCE/RPC-seansid",
+      "DCE/RPC bytes": "DCE/RPC-baidid",
+      "Interfaces": "Liidesed",
+      "Message types": "Sõnumitüübid",
+      "Interface UUIDs": "Liideste UUID-d",
+      "Operation numbers": "Operatsiooninumbrid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid",
+      "DCE/RPC tree: who reached what (click a host to re-root)": "DCE/RPC-puu: kes kuhu jõudis (juure muutmiseks klõpsa hostil)"
+    },
+    "fr": {
+      "DCE/RPC": "DCE/RPC",
+      "DCE/RPC sessions: protocols == dcerpc": "Sessions DCE/RPC : protocols == dcerpc",
+      "Protocols": "Protocoles",
+      "DCE/RPC sessions by dcerpc.msgType": "Sessions DCE/RPC par dcerpc.msgType",
+      "DCE/RPC sessions": "Sessions DCE/RPC",
+      "DCE/RPC bytes": "Octets DCE/RPC",
+      "Interfaces": "Interfaces",
+      "Message types": "Types de message",
+      "Interface UUIDs": "UUID d'interface",
+      "Operation numbers": "Numéros d'opération",
+      "Clients": "Clients",
+      "Servers": "Serveurs",
+      "DCE/RPC tree: who reached what (click a host to re-root)": "Arbre DCE/RPC : qui a atteint quoi (cliquez sur un hôte pour en faire la racine)"
+    },
+    "ja": {
+      "DCE/RPC": "DCE/RPC",
+      "DCE/RPC sessions: protocols == dcerpc": "DCE/RPC セッション: protocols == dcerpc",
+      "Protocols": "プロトコル",
+      "DCE/RPC sessions by dcerpc.msgType": "dcerpc.msgType 別 DCE/RPC セッション",
+      "DCE/RPC sessions": "DCE/RPC セッション",
+      "DCE/RPC bytes": "DCE/RPC バイト",
+      "Interfaces": "インターフェイス",
+      "Message types": "メッセージタイプ",
+      "Interface UUIDs": "インターフェイス UUID",
+      "Operation numbers": "オペレーション番号",
+      "Clients": "クライアント",
+      "Servers": "サーバー",
+      "DCE/RPC tree: who reached what (click a host to re-root)": "DCE/RPC ツリー: 誰が何に接続したか (ホストをクリックでルート変更)"
+    },
+    "ko": {
+      "DCE/RPC": "DCE/RPC",
+      "DCE/RPC sessions: protocols == dcerpc": "DCE/RPC 세션: protocols == dcerpc",
+      "Protocols": "프로토콜",
+      "DCE/RPC sessions by dcerpc.msgType": "dcerpc.msgType별 DCE/RPC 세션",
+      "DCE/RPC sessions": "DCE/RPC 세션",
+      "DCE/RPC bytes": "DCE/RPC 바이트",
+      "Interfaces": "인터페이스",
+      "Message types": "메시지 유형",
+      "Interface UUIDs": "인터페이스 UUID",
+      "Operation numbers": "작업 번호",
+      "Clients": "클라이언트",
+      "Servers": "서버",
+      "DCE/RPC tree: who reached what (click a host to re-root)": "DCE/RPC 트리: 누가 어디에 접속했는지 (호스트를 클릭해 루트 변경)"
+    },
+    "pt-BR": {
+      "DCE/RPC": "DCE/RPC",
+      "DCE/RPC sessions: protocols == dcerpc": "Sessões DCE/RPC: protocols == dcerpc",
+      "Protocols": "Protocolos",
+      "DCE/RPC sessions by dcerpc.msgType": "Sessões DCE/RPC por dcerpc.msgType",
+      "DCE/RPC sessions": "Sessões DCE/RPC",
+      "DCE/RPC bytes": "Bytes DCE/RPC",
+      "Interfaces": "Interfaces",
+      "Message types": "Tipos de mensagem",
+      "Interface UUIDs": "UUIDs de interface",
+      "Operation numbers": "Números de operação",
+      "Clients": "Clientes",
+      "Servers": "Servidores",
+      "DCE/RPC tree: who reached what (click a host to re-root)": "Árvore DCE/RPC: quem acessou o quê (clique em um host para torná-lo a raiz)"
+    },
+    "zh": {
+      "DCE/RPC": "DCE/RPC",
+      "DCE/RPC sessions: protocols == dcerpc": "DCE/RPC 会话：protocols == dcerpc",
+      "Protocols": "协议",
+      "DCE/RPC sessions by dcerpc.msgType": "按 dcerpc.msgType 的 DCE/RPC 会话",
+      "DCE/RPC sessions": "DCE/RPC 会话",
+      "DCE/RPC bytes": "DCE/RPC 字节",
+      "Interfaces": "接口",
+      "Message types": "消息类型",
+      "Interface UUIDs": "接口 UUID",
+      "Operation numbers": "操作编号",
+      "Clients": "客户端",
+      "Servers": "服务器",
+      "DCE/RPC tree: who reached what (click a host to re-root)": "DCE/RPC 树：谁访问了什么（点击主机可重设根节点）"
+    },
+    "x-pl": {
+      "DCE/RPC": "Edcay/RPCay",
+      "DCE/RPC sessions: protocols == dcerpc": "Edcay/RPCay essionssay: otocolspray == erpcdcay",
+      "Protocols": "Otocolspray",
+      "DCE/RPC sessions by dcerpc.msgType": "Edcay/RPCay essionssay byay erpcdcay.emsgtypay",
+      "DCE/RPC sessions": "Edcay/RPCay essionssay",
+      "DCE/RPC bytes": "Edcay/RPCay esbytay",
+      "Interfaces": "Interfacesway",
+      "Message types": "Essagemay estypay",
+      "Interface UUIDs": "Interfaceway UUIDsway",
+      "Operation numbers": "Operationway umbersnay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay",
+      "DCE/RPC tree: who reached what (click a host to re-root)": "Edcay/RPCay eetray: owhay eachedray atwhay (ickclay away osthay otay eray-ootray)"
+    }
+  }
+}

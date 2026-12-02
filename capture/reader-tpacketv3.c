@@ -53,7 +53,6 @@ LOCAL ArkimeTPacketV3_t infos[MAX_INTERFACES][MAX_THREADS_PER_INTERFACE];
 
 LOCAL int numThreads;
 
-extern ArkimePcapFileHdr_t   pcapFileHeader;
 LOCAL struct bpf_program     bpf;
 
 LOCAL ArkimeReaderStats_t gStats;
@@ -62,7 +61,7 @@ LOCAL ARKIME_LOCK_DEFINE(gStats);
 LOCAL gboolean tpacketv3OldVlan;
 
 /******************************************************************************/
-int reader_tpacketv3_stats(ArkimeReaderStats_t *stats)
+LOCAL int reader_tpacketv3_stats(ArkimeReaderStats_t *stats)
 {
     ARKIME_LOCK(gStats);
 
@@ -127,11 +126,19 @@ LOCAL void *reader_tpacketv3_thread(gpointer infov)
 
         th = (struct tpacket3_hdr *)((uint8_t *) tbd + tbd->hdr.bh1.offset_to_first_pkt);
 
-        for (uint32_t p = 0; p < tbd->hdr.bh1.num_pkts; p++) {
+        for (uint32_t p = 0; p < tbd->hdr.bh1.num_pkts; p++, th = (struct tpacket3_hdr *)((uint8_t *) th + th->tp_next_offset)) {
             if (unlikely(th->tp_snaplen != th->tp_len) && !config.readTruncatedPackets && !config.ignoreErrors) {
                 LOGEXIT("ERROR - Arkime requires full packet captures caplen: %d pktlen: %d\n"
                         "See https://arkime.com/faq#arkime_requires_full_packet_captures_error",
                         th->tp_snaplen, th->tp_len);
+            }
+
+            // pktlen is 16 bits, usually GRO/LRO is still enabled
+            if (unlikely(th->tp_snaplen > ARKIME_PACKET_MAX_LEN)) {
+                LOG_RATE(60, "WARNING - Skipping packet of %u bytes, max is %d\n"
+                         "See https://arkime.com/faq#arkime_requires_full_packet_captures_error",
+                         th->tp_snaplen, ARKIME_PACKET_MAX_LEN);
+                continue;
             }
 
             ArkimePacket_t *packet = arkime_packet_alloc();
@@ -144,7 +151,7 @@ LOCAL void *reader_tpacketv3_thread(gpointer infov)
             if ((th->tp_status & TP_STATUS_VLAN_VALID) && th->hv1.tp_vlan_tci) {
                 if (tpacketv3OldVlan) {
                     packet->vlan = th->hv1.tp_vlan_tci & 0xfff;
-                } else if (th->tp_mac >= 4) {
+                } else if (th->tp_mac >= 4 && packet->pktlen <= ARKIME_PACKET_MAX_LEN - 4) {
                     // AFPacket removes the first VLAN so add it back in. Thanks to Suricata for the idea.
                     packet->pktlen += 4;
                     packet->pkt -= 4;
@@ -156,14 +163,12 @@ LOCAL void *reader_tpacketv3_thread(gpointer infov)
                     vlanHeader = htonl((0x8100u << 16) | (th->hv1.tp_vlan_tci & 0xfff));
                     memcpy(packet->pkt + 12, &vlanHeader, 4);
                 } else {
-                    // Not enough headroom to reinsert the VLAN tag - record TCI only
+                    // No headroom or pktlen room to reinsert the VLAN tag - record TCI only
                     packet->vlan = th->hv1.tp_vlan_tci & 0xfff;
                 }
             }
 
             arkime_packet_batch(&batch, packet);
-
-            th = (struct tpacket3_hdr *)((uint8_t *) th + th->tp_next_offset);
         }
         arkime_packet_batch_flush(&batch);
 
@@ -176,7 +181,7 @@ LOCAL void *reader_tpacketv3_thread(gpointer infov)
     return NULL;
 }
 /******************************************************************************/
-void reader_tpacketv3_start()
+LOCAL void reader_tpacketv3_start()
 {
     char name[100];
     for (int i = 0; config.interface[i]; i++) {
@@ -187,7 +192,7 @@ void reader_tpacketv3_start()
     }
 }
 /******************************************************************************/
-void reader_tpacketv3_exit()
+LOCAL void reader_tpacketv3_exit()
 {
     for (int i = 0; config.interface[i]; i++) {
         for (int t = 0; t < numThreads; t++) {
@@ -211,17 +216,17 @@ void reader_tpacketv3_init(const char *UNUSED(name))
         CONFIGEXIT("tpacketv3BlockSize=%d not divisible by snapLen=%u", blocksize, config.snapLen);
     }
 
-    arkime_packet_set_dltsnap(DLT_EN10MB, config.snapLen);
-
-    pcap_t *dpcap = pcap_open_dead(pcapFileHeader.dlt, pcapFileHeader.snaplen);
+    for (int i = 0; config.interface[i]; i++)
+        arkime_packet_set_interface(i, 0, DLT_EN10MB, config.snapLen);
 
     if (config.bpf) {
-        if (pcap_compile(dpcap, &bpf, config.bpf, 1, PCAP_NETMASK_UNKNOWN) == -1) {
-            CONFIGEXIT("Couldn't compile bpf filter: '%s' with %s", config.bpf, pcap_geterr(dpcap));
-        }
+        arkime_readers_compile_bpf("TPacketV3", DLT_EN10MB, config.snapLen, config.bpf, &bpf);
     }
 
-    int fanout_group_id = arkime_config_int(NULL, "tpacketv3ClusterId", 8005, 0x0001, 0xffff);
+    // 0 has the kernel assign an unused fanout group id per interface,
+    // otherwise interface N uses tpacketv3ClusterId + N
+    uint32_t clusterId = arkime_config_int(NULL, "tpacketv3ClusterId", 0, 0, 0xffff);
+    gboolean uniqueClusterId = (clusterId == 0);
 
     tpacketv3OldVlan = arkime_config_boolean(NULL, "tpacketv3OldVlan", FALSE);
 
@@ -229,6 +234,10 @@ void reader_tpacketv3_init(const char *UNUSED(name))
     int reserve = 4;
     for (int i = 0; config.interface[i]; i++) {
         int ifindex = if_nametoindex(config.interface[i]);
+
+        uint32_t fanout_group_id = uniqueClusterId ? 0 : clusterId + i;
+        if (fanout_group_id > 0xffff)
+            CONFIGEXIT("tpacketv3ClusterId=%u gives %s (interface %d) fanout group id %u which is over the max of 65535, use a lower tpacketv3ClusterId", clusterId, config.interface[i], i, fanout_group_id);
 
         for (int t = 0; t < numThreads; t++) {
             infos[i][t].fd = socket(AF_PACKET, SOCK_RAW, 0);
@@ -287,18 +296,28 @@ void reader_tpacketv3_init(const char *UNUSED(name))
             if (bind(infos[i][t].fd, (struct sockaddr *) &ll, sizeof(ll)) < 0)
                 CONFIGEXIT("Error binding %s: %s", config.interface[i], strerror(errno));
 
+            // First socket of an interface asks the kernel for an unused id, the rest join it
+            gboolean assignId = uniqueClusterId && t == 0;
             int fanout_type = PACKET_FANOUT_HASH;
-            if (fanout_group_id > 0xffff)
-                CONFIGEXIT("Fanout group id %d is too large, you must use a lower tpacketv3ClusterId", fanout_group_id);
+            if (assignId)
+                fanout_type |= PACKET_FANOUT_FLAG_UNIQUEID;
+
             int fanout_arg = (fanout_group_id | (fanout_type << 16));
-            if (setsockopt(infos[i][t].fd, SOL_PACKET, PACKET_FANOUT, &fanout_arg, sizeof(fanout_arg)) < 0)
-                CONFIGEXIT("Error setting packet fanout parameters: tpacketv3ClusterId: %d (%s)", fanout_group_id, strerror(errno));
+            if (setsockopt(infos[i][t].fd, SOL_PACKET, PACKET_FANOUT, &fanout_arg, sizeof(fanout_arg)) < 0) {
+                if (assignId)
+                    CONFIGEXIT("Error setting packet fanout with a kernel assigned id on %s, requires Linux 4.12 or later, or set tpacketv3ClusterId: %s", config.interface[i], strerror(errno));
+                CONFIGEXIT("Error setting packet fanout parameters on %s: fanout group id %u (%s)", config.interface[i], fanout_group_id, strerror(errno));
+            }
+
+            if (assignId) {
+                socklen_t len = sizeof(fanout_arg);
+                if (getsockopt(infos[i][t].fd, SOL_PACKET, PACKET_FANOUT, &fanout_arg, &len) < 0)
+                    CONFIGEXIT("Error getting packet fanout parameters on %s: %s", config.interface[i], strerror(errno));
+                fanout_group_id = fanout_arg & 0xffff;
+                LOG("%s using kernel assigned fanout group id %u", config.interface[i], fanout_group_id);
+            }
         }
-
-        fanout_group_id++;
     }
-
-    pcap_close(dpcap);
 
     arkime_reader_start         = reader_tpacketv3_start;
     arkime_reader_exit          = reader_tpacketv3_exit;

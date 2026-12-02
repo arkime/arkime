@@ -6,10 +6,10 @@ import inject from '@rollup/plugin-inject';
 import path from 'path';
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
-import Components from 'unplugin-vue-components/vite';
-import { BootstrapVueNextResolver } from 'bootstrap-vue-next';
+import Vuetify from 'vite-plugin-vuetify';
 
-import { git } from '../../common/git';
+import { git } from '../../common/git.mjs';
+import thirdPartyLicenses from '../../common/vite-plugin-third-party-licenses.mjs';
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -26,11 +26,18 @@ export default defineConfig({
     vue({}),
     inject({ // jquery must be first
       $: 'jquery',
-      jQuery: 'jquery'
+      jQuery: 'jquery',
+      // Skip vuetify's SCSS/CSS — the inject plugin tries to parse them and warns.
+      // Restrict to scripts only.
+      include: ['**/*.js', '**/*.mjs', '**/*.vue']
     }),
-    Components({
-      resolvers: [BootstrapVueNextResolver()],
-    })
+    Vuetify({
+      treeShake: true,
+      styles: {
+        configFile: 'viewer/vueapp/src/vuetify-settings.scss'
+      }
+    }),
+    thirdPartyLicenses({ file: fileURLToPath(new URL('./third-party-licenses.json', import.meta.url)) })
   ],
   resolve: {
     alias: {
@@ -41,10 +48,11 @@ export default defineConfig({
     }
   },
   build: {
+    modulePreload: false, // preload helper ignores <base href>, 404s under webBasePath
     outDir: './viewer/vueapp/dist',
     manifest: true,
-    rollupOptions: {
-      input: path.resolve(__dirname, 'src/main.js'),
+    rolldownOptions: {
+      input: path.resolve(import.meta.dirname, 'src/main.js'),
       // jQuery globals come from @rollup/plugin-inject (needed in dev too); silence rolldown's prefer-builtin advisory
       checks: { preferBuiltinFeature: false }
     }
@@ -52,5 +60,10 @@ export default defineConfig({
   logLevel: 'warn',
   compilerOptions: {
     whitespace: 'preserve'
+  },
+  css: {
+    preprocessorOptions: {
+      sass: { api: 'modern' }
+    }
   }
 });

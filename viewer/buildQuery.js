@@ -10,6 +10,7 @@
 const Config = require('./config.js');
 const Db = require('./db.js');
 const ArkimeUtil = require('../common/arkimeUtil');
+const ViewerUtils = require('./viewerUtils');
 const arkimeparser = require('./arkimeparser.js');
 const util = require('util');
 const internals = require('./internals');
@@ -64,28 +65,34 @@ class BuildQuery {
         const field = parts[0];
         if (ArkimeUtil.isPP(field)) { continue; }
 
-        const obj = {};
-        obj[field] = { order: parts[1] };
-
-        let unmappedType = 'string';
+        // An index without the field sorts it as this type. It has to be a real type,
+        // 'string' isn't one and fails the search on every index missing the field
+        const sort = { order: parts[1], unmapped_type: 'keyword' };
         const fieldInfo = Config.getDBFieldsMap()[field];
         if (fieldInfo) {
           if (fieldInfo.type === 'ip') {
-            unmappedType = 'ip';
+            sort.unmapped_type = 'ip';
           } else if (fieldInfo.type === 'integer') {
-            unmappedType = 'long';
+            sort.unmapped_type = 'long';
+          } else if (fieldInfo.type === 'seconds' || fieldInfo.type === 'date') {
+            sort.unmapped_type = 'date';
+          } else if (fieldInfo.type === 'float') {
+            sort.unmapped_type = 'float';
           }
         }
-        obj[field].unmapped_type = unmappedType;
-        obj[field].missing = (parts[1] === 'asc' ? '_last' : '_first');
-        query.sort.push(obj);
+        // Every session has firstPacket and lastPacket so missing changes nothing for them,
+        // and a missing of _first stops the db from skipping shards that can't be in the top hits
+        if (field !== 'firstPacket' && field !== 'lastPacket') {
+          sort.missing = (parts[1] === 'asc' ? '_last' : '_first');
+        }
+        query.sort.push({ [field]: sort });
       }
 
       return;
     }
 
     // Old Method
-    if (!info.iSortingCols || parseInt(info.iSortingCols, 10) === 0) {
+    if (!(parseInt(info.iSortingCols, 10) > 0)) {
       addSortDefault();
       return;
     }
@@ -94,7 +101,8 @@ class BuildQuery {
       query.sort = [];
     }
 
-    const ilen = parseInt(info.iSortingCols, 10);
+    // Cap so the loop can't be driven by a huge user supplied count
+    const ilen = Math.min(parseInt(info.iSortingCols, 10), 100);
     for (let i = 0; i < ilen; i++) {
       if (!info['iSortCol_' + i] || !info['sSortDir_' + i] || !info['mDataProp_' + info['iSortCol_' + i]]) {
         continue;
@@ -233,11 +241,20 @@ class BuildQuery {
         const files = await Db.fileNameToFiles(fileName);
         if (files === null || files.length === 0) {
           err = "File '" + fileName + "' not found";
+        } else if (files.total > files.length) {
+          err = `File '${fileName}' matches ${files.total} files, only ${files.length} can be searched`;
         } else if (files.length > 1) {
-          obj.bool = { should: [] };
+          // A node's files are one terms, a clause per file runs into the db's clause limit
+          const nodes = new Map();
           for (const file of files) {
-            obj.bool.should.push({ bool: { filter: [{ term: { node: file.node } }, { term: { fileId: file.num } }] } });
+            if (!nodes.has(file.node)) { nodes.set(file.node, []); }
+            nodes.get(file.node).push(file.num);
           }
+          const ors = [];
+          for (const [node, nums] of nodes) {
+            ors.push({ bool: { filter: [{ term: { node } }, nums.length === 1 ? { term: { fileId: nums[0] } } : { terms: { fileId: nums } }] } });
+          }
+          obj.bool = ors.length === 1 ? ors[0].bool : { should: ors };
         } else {
           obj.bool = { filter: [{ term: { node: files[0].node } }, { term: { fileId: files[0].num } }] };
         }
@@ -269,8 +286,8 @@ class BuildQuery {
    * @returns {Promise} - resolves with the ES query or undefined
    */
   static async userExpressionQuery (req) {
-    const expression = req.user.getExpression();
-    if (!expression) { return undefined; }
+    const expressions = req.user.getExpressions();
+    if (expressions.length === 0) { return undefined; }
 
     let shortcuts;
     try {
@@ -289,10 +306,10 @@ class BuildQuery {
       shortcutTypeMap: internals.shortcutTypeMap
     };
 
-    const query = arkimeparser.parse(expression);
-    const err = await BuildQuery.lookupQueryItems([query]);
+    const queries = expressions.map(e => arkimeparser.parse(e));
+    const err = await BuildQuery.lookupQueryItems(queries);
     if (err) { throw err; }
-    return query;
+    return queries.length === 1 ? queries[0] : { bool: { filter: queries } };
   }
 
   // --------------------------------------------------------------------------
@@ -369,7 +386,7 @@ class BuildQuery {
     // date=-1.0, segments=all and bad times can't slip past a hand rolled check
     if (timeLimit) {
       const [startSec, stopSec] = startAndStopParams;
-      if (startSec === null || isNaN(startSec) || isNaN(stopSec) || (stopSec - startSec) / 3600 > timeLimit) {
+      if (startSec === null || !Number.isFinite(startSec) || !Number.isFinite(stopSec) || (stopSec - startSec) / 3600 > timeLimit) {
         timeLimitExceeded = true;
       }
     }
@@ -396,11 +413,11 @@ class BuildQuery {
       reqQuery.bounding = 'both';
     }
 
-    if ((reqQuery.date && reqQuery.date === '-1') ||
+    if ((reqQuery.date && parseFloat(reqQuery.date) === -1) ||
         (reqQuery.segments && reqQuery.segments === 'all')) {
       // interval is already assigned above from result of determineQueryTimes
 
-    } else if (reqQuery.startTime !== undefined && reqQuery.stopTime) {
+    } else if (reqQuery.startTime !== undefined && Number.isFinite(reqQuery.stopTime)) {
       switch (reqQuery.bounding) {
       case 'first':
         query.query.bool.filter.push({ range: { firstPacket: { gte: reqQuery.startTime * 1000, lte: reqQuery.stopTime * 1000 } } });
@@ -457,7 +474,7 @@ class BuildQuery {
       if (reqQuery.facets === 'true' || parseInt(reqQuery.facets) === 1) {
         query.aggregations.dbHisto = { aggregations: {} };
 
-        const filters = req.user.settings.timelineDataFilters || internals.settingDefaults.timelineDataFilters;
+        const filters = ViewerUtils.timelineFilters(req, reqQuery);
         for (let i = 0; i < filters.length; i++) {
           const filter = filters[i];
 
@@ -482,20 +499,37 @@ class BuildQuery {
           }
         }
 
+        // a SPI Graph percentile of its metric, one per time bucket
+        if (req.metricPercentile) {
+          const pct = req.metricPercentile;
+          Object.assign(query.aggregations.dbHisto.aggregations, ViewerUtils.percentileAggs(pct.key, pct.field, pct.percent));
+        }
+
+        let histoField;
         switch (reqQuery.bounding) {
         case 'first':
-          query.aggregations.dbHisto.histogram = { field: 'firstPacket', interval: interval * 1000, min_doc_count: 1 };
+          histoField = 'firstPacket';
           break;
         case 'database':
-          query.aggregations.dbHisto.histogram = { field: '@timestamp', interval: interval * 1000, min_doc_count: 1 };
+          histoField = '@timestamp';
           break;
         default:
-          query.aggregations.dbHisto.histogram = { field: 'lastPacket', interval: interval * 1000, min_doc_count: 1 };
+          histoField = 'lastPacket';
           break;
         }
 
         if (reqQuery.spanning === 'true' || reqQuery.spanning === true) {
-          query.aggregations.dbHisto.histogram = { field: 'packetRange', interval: interval * 1000, min_doc_count: 1 };
+          histoField = 'packetRange';
+        }
+
+        query.aggregations.dbHisto.histogram = { field: histoField, interval: interval * 1000, min_doc_count: 1 };
+
+        // the hour of week fold places each bucket by its start, so start the
+        // buckets on the timezone's hours (Asia/Kolkata's are on the half hour)
+        if (reqQuery.interval === 'hourOfWeek') {
+          const tz = ViewerUtils.hourOfWeekTimezone(reqQuery.timezone);
+          const offset = ViewerUtils.hourOfWeekOffsetMs(tz, (reqQuery.startTime || Date.now() / 1000) * 1000);
+          if (offset) { query.aggregations.dbHisto.histogram.offset = offset; }
         }
       }
     }
@@ -535,7 +569,7 @@ class BuildQuery {
       }
     }
 
-    if (!err && reqQuery.view) {
+    if (!err && reqQuery.view !== undefined && reqQuery.view !== '') {
       try {
         await BuildQuery.#addViewToQuery(req, query, queryOverride);
       } catch (e) {
@@ -543,14 +577,15 @@ class BuildQuery {
       }
     }
 
-    if (!err && req.user.getExpression()) {
+    if (!err && req.user.getExpressions().length > 0) {
       try {
         // Expression was set by admin, so assume email search ok
         arkimeparser.parser.yy.emailSearch = true;
-        const userExpression = arkimeparser.parse(req.user.getExpression());
-        query.query.bool.filter.push(userExpression);
+        for (const expression of req.user.getExpressions()) {
+          query.query.bool.filter.push(arkimeparser.parse(expression));
+        }
       } catch (e) {
-        console.log(`ERROR - Forced expression (${req.user.getExpression()}) doesn't compile -`, e);
+        console.log('ERROR - Forced expression (%s) doesn\'t compile -', req.user.getExpression(), e);
         err = e;
       }
     }
@@ -592,7 +627,8 @@ class BuildQuery {
       console.log('determineQueryTimes <-', reqQuery);
     }
 
-    if (reqQuery.date && isNaN(parseFloat(reqQuery.date))) {
+    // A non-finite date like -Infinity is as bad as a non-numeric one
+    if (reqQuery.date && !Number.isFinite(parseFloat(reqQuery.date))) {
       reqQuery.date = '-1';
     }
 
@@ -663,6 +699,10 @@ class BuildQuery {
       break;
     case 'week':
       interval = 60 * 60 * 24 * 7;
+      break;
+    case 'hourOfWeek':
+      // hour buckets, folded by weekday and hour into a week by graphMerge
+      interval = 60 * 60;
       break;
     }
 

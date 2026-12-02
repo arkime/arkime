@@ -1,14 +1,41 @@
-#!/usr/bin/perl -I.
+#!/usr/bin/perl
+# Fills an Arkime sessions database with made up sessions, for trying the
+# viewer against more data than the test pcap has.
+#
+#   db/db.pl --prefix fake http://localhost:9200 init      (once, creates the templates; --prefix has to come first)
+#   tests/fakedatas.pl --elasticsearch http://localhost:9200 --prefix fake --sessions 1000000 --days 30 --workers 8
+#
+# The sessions have no pcap. They are spread over --days with a day/night and
+# weekday/weekend rhythm, a mix of protocols, a few busy hosts and a long tail
+# of quiet ones, so aggregations and searches behave like they do on real data.
+# Only core perl plus JSON is needed, so it also runs on the database host.
 
 use strict;
+use warnings;
 use JSON;
-use Data::Dumper;
-use ArkimeTest;
-use Cwd;
+use HTTP::Tiny;
+use MIME::Base64 qw(encode_base64);
+use POSIX qw(floor strftime);
+use Time::HiRes qw(time);
 
-$main::userAgent = LWP::UserAgent->new(timeout => 20, keep_alive => 10);
-
-my $ELASTICSEARCH = $ENV{ELASTICSEARCH} = "http://127.0.0.1:9200";
+my $ELASTICSEARCH = $ENV{ELASTICSEARCH} || "http://127.0.0.1:9200";
+my $PREFIX = "tests";
+my $SESSIONS = 100;
+my $DAYS = 1;
+my $END = int(time());
+my $ROTATE = "daily";
+my $PROTOCOLS = "dns=24,udp=18,tcp=10,icmp=10,tls=13,quic=8,mdns=7,http=5,arp=2,ssh=1,ntp=1,smtp=1";
+my $NODES = 1;
+my $CLIENTS = 2000;
+my $SERVERS = 200000;
+my $HOSTS = 50000;
+my $IPV6 = 15;
+my $FILES = 0;
+my $WORKERS = 1;
+my $BULK = 2000;
+my $SEED = 0;
+my $REFRESH = 1;
+my $FORCE = 0;
 my $DEBUG = 0;
 my $STICKYSRC;
 my $STICKYDST;
@@ -17,15 +44,8 @@ my $STICKYPATH;
 my $STICKYLAST;
 my $TAG = "fakeit";
 
-
-$ENV{'PERL5LIB'} = getcwd();
-$ENV{'TZ'} = 'US/Eastern';
-
-################################################################################
 my @USERS = qw( andy elyse katie corey matt mark kyle gretchen aileen brandon abdullah paul sadiah sean art);
-sub user() { return $USERS[ rand @USERS ]; }
 
-################################################################################
 my @USERAGENTS = ("Chrome/72.0.3626.109 Intel Mac OS X 10_14_3",
 "Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1; SV1; .NET CLR 1.1.4322)",
 "Mozilla/4.0 (compatible;+MSIE+8.0;+Windows+NT+5.1)",
@@ -51,10 +71,7 @@ my @USERAGENTS = ("Chrome/72.0.3626.109 Intel Mac OS X 10_14_3",
 "curl/7.19.7 (x86_64-redhat-linux-gnu) libcurl/7.19.7 NSS/3.21 Basic ECC zlib/1.2.3 libidn/1.18 libssh2/1.4.2",
 "curl/7.24.0 (x86_64-apple-darwin12.0) libcurl/7.24.0 OpenSSL/0.9.8y zlib/1.2.5",
 "curl/7.64.1");
-sub useragent() { return $USERAGENTS[ rand @USERAGENTS ]; }
 
-################################################################################
-# https://www.ef.edu/english-resources/english-vocabulary/top-3000-words/
 my @WORDS = qw(
 a abandon ability able about above abroad absence absolute absolutely absorb abuse academic accept access
 accident accompany accomplish according account accurate accuse achieve achievement acid acknowledge acquire across act
@@ -248,341 +265,703 @@ winner winter wipe wire wisdom wise wish with withdraw within without witness wo
 work worker working works workshop world worried worry worth would wound wrap write writer writing wrong yard yeah year
 yell yellow yes yesterday yet yield you young your yours yourself youth zone);
 
-sub word() { return $WORDS[ rand @WORDS ]; }
-
-################################################################################
-my @IPS = qw(10.0.0.1 10.0.0.10 10.0.0.11 10.0.0.12 10.0.0.16 10.0.0.17 10.0.0.2 10.0.0.3 10.0.0.32 10.0.0.33 10.0.0.4 10.0.0.5 10.0.0.6 10.0.0.7 10.0.0.8 10.0.0.9 10.0.13.120 10.0.2.15 10.1.2.1 10.1.2.2 10.10.0.2 10.10.0.3 10.10.10.1 10.10.10.10 10.10.10.11 10.10.10.12 10.10.10.13 10.10.10.14 10.10.10.15 10.10.10.16 10.10.10.17 10.10.10.18 10.10.10.19 10.10.10.2 10.10.10.20 10.10.10.30 10.10.30.26 10.11.11.11 10.11.12.13 10.12.12.12 10.13.13.13 10.150.10.150 10.156.206.202 10.172.10.16 10.172.10.172 10.176.171.11 10.176.176.11 10.176.192.13 10.178.8.71 10.180.121.109 10.180.121.151 10.180.152.137 10.180.156.141 10.180.156.185 10.180.156.249 10.2.95.39 10.23.46.37 10.3.4.5 10.34.0.1 10.44.100.22 10.5.4.3 10.64.11.49 10.89.85.15 10.9.8.7 104.16.125.34 104.89.119.175 118.215.80.242 127.0.0.1 129.170.17.4 129.21.171.72 13.115.50.210 13.12.11.10 139.162.123.134 14.17.32.211 155.230.24.155 172.130.128.76 172.16.0.1 172.16.0.2 172.16.0.3 172.16.0.4 172.16.44.3 172.17.96.143 172.17.96.77 172.202.246.57 172.28.2.3 172.5.5.113 173.194.68.26 18.26.4.105 188.40.206.23 190.0.0.1 190.0.0.12 190.0.0.13 190.0.0.14 190.0.0.15 190.0.0.2 190.0.0.22 190.0.0.23 190.0.0.24 190.0.0.25 190.0.0.3 190.0.0.4 190.0.0.5 192.168.0.1 192.168.0.10 192.168.1.111 192.168.1.3 192.168.100.1 192.168.100.2 192.168.114.1 192.168.114.129 192.168.168.1 192.168.170.20 192.168.170.56 192.168.170.8 192.168.177.160 192.168.178.20 192.168.235.1 192.168.235.136 192.168.25.150 192.168.3.129 192.168.40.178 192.168.56.11 192.168.56.12 192.168.57.14 192.168.65.1 192.168.65.3 192.168.8.97 192.30.252.130 192.30.252.131 193.0.14.129 193.242.192.43 20.0.1.100 202.11.40.158 203.255.252.194 204.62.14.153 205.188.186.167 216.58.194.195 216.58.208.195 217.13.4.24 217.70.190.232 222.96.156.151 224.0.0.1 224.0.0.13 224.0.0.22 224.0.0.5 23.0.0.2 23.0.0.3 255.255.255.255 31.13.74.1 35.174.150.168 38.229.70.20 52.43.228.156 54.226.182.138 64.12.168.40 64.12.189.217 64.12.21.3 64.15.116.182 64.236.55.17 64.236.55.18 64.236.64.225 64.236.64.226 66.59.111.182 66.59.111.190 68.178.213.61 74.125.228.103 74.125.228.226 74.125.228.238 74.125.228.37 74.125.228.39 74.125.24.100 74.125.24.149 74.125.24.95 74.217.87.13 8.8.8.8);
-sub ip() { return $IPS[ rand @IPS ]; }
-
-################################################################################
 my @ASNS = ("AS10052 Kyungpook National University", "AS10755 Dartmouth College", "AS10913 Internap Corporation", "AS11590 Cumberland Technologies International", "AS13335 Cloudflare, Inc.", "AS13489 EPM Telecomunicaciones S.A. E.S.P.", "AS14618 Amazon.com, Inc.", "AS15133 MCI Communications Services, Inc. d/b/a Verizon Business", "AS15169 Google LLC", "AS15733 Zumtobel Group AG", "AS16150 Availo Networks AB", "AS16509 Amazon.com, Inc.", "AS16625 Akamai Technologies, Inc.", "AS203476 GANDI SAS", "AS20940 Akamai International B.V.", "AS23028 Team Cymru Inc.", "AS26496 GoDaddy.com, LLC", "AS2830 Verizon Nederland B.V.", "AS3 Massachusetts Institute of Technology", "AS32934 Facebook, Inc.", "AS36459 GitHub, Inc.", "AS43515 Google Ireland Limited", "AS4385 Rochester Institute of Technology", "AS4589 EASYNET Easynet Global Services", "AS4657 StarHub Ltd", "AS46636 NatCoWeb Corp.", "AS4766 Korea Telecom", "AS4816 China Telecom (Group)", "AS7018 AT&T Services, Inc.", "AS7233 Yahoo", "AS9270 National Information Society Agency");
-sub asn() { return $ASNS[ rand @ASNS ]; }
 
-################################################################################
-my @HTMLEXTENSIONS = ("", ".html", ".jpg", ".gif", ".php", ".cgi");
-sub htmlextension() { return $HTMLEXTENSIONS[ rand @HTMLEXTENSIONS ]; }
+my @GEOS = qw(AT AU BR CA CH CN CO DE ES FR GB IE IN IT JP KR MX NL NO PL RU SE SG US US US US);
+my @RIRS = qw(ARIN RIPE APNIC LACNIC AFRINIC);
+my @OUIS = ("Apple, Inc.", "Samsung Electronics Co.,Ltd", "Intel Corporate", "Dell Inc.", "Ubiquiti Inc", "Amazon Technologies Inc.", "Cisco Systems, Inc", "Hewlett Packard", "LITE-ON Technology Corp.", "Raspberry Pi Trading Ltd");
+my @TLDS = qw(com com com com net org io co dev edu gov uk de fr jp);
+my @HTMLEXTENSIONS = ("", "", ".html", ".jpg", ".gif", ".php", ".cgi", ".js", ".css", ".png", ".json");
+my @METHODS = qw(GET GET GET GET GET GET POST POST HEAD PUT OPTIONS);
+my @STATUSCODES = (200, 200, 200, 200, 200, 200, 204, 301, 302, 304, 400, 403, 404, 404, 500, 503);
+my @BODYMAGIC = ("text/html", "text/javascript", "application/json", "image/jpeg", "image/png", "image/gif", "application/zip", "application/pdf", "text/plain");
+my @CIPHERS = qw(TLS_AES_256_GCM_SHA384 TLS_AES_128_GCM_SHA256 TLS_CHACHA20_POLY1305_SHA256 TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256);
+my @TLSVERSIONS = qw(TLSv1.3 TLSv1.3 TLSv1.3 TLSv1.2 TLSv1.2 TLSv1.1);
+my @DNSTYPES = qw(A A A A A AAAA AAAA HTTPS CNAME MX TXT PTR NS SRV);
+my @DNSSTATUS = qw(NOERROR NOERROR NOERROR NOERROR NOERROR NOERROR NOERROR NXDOMAIN SERVFAIL REFUSED);
+my @SSHVERSIONS = ("ssh-2.0-openssh_9.6p1 ubuntu-3ubuntu13.20", "ssh-2.0-openssh_8.9p1 ubuntu-3ubuntu0.10", "ssh-2.0-openssh_9.2p1 debian-2+deb12u3", "ssh-2.0-libssh2_1.11.0", "ssh-2.0-go", "ssh-2.0-paramiko_3.4.0", "ssh-2.0-putty_release_0.81", "ssh-2.0-dropbear_2022.83");
+my @TAGS = qw(srcip dstip truncated-pcap acked-unseen-segment-src acked-unseen-segment-dst out-of-order-src out-of-order-dst no-syn-ack tls:has_ech http:password);
 
-################################################################################
-my @GEOS = qw(AT CA CN CO DE FR GB IE JP KR NL NO RU SE SG US);
-sub geo() { return $GEOS[ rand @GEOS ]; }
+sub pick { return $_[0]->[rand @{$_[0]}]; }
 
-################################################################################
+# min <= number < max
 sub num
 {
     my ($min, $max) = @_;
-    return $min + int(rand($max-$min));
+    return $min + int(rand($max - $min));
 }
-################################################################################
-sub generateHTTP()
+
+# 0 <= number < max where a low number is much more likely than a high one (1/x),
+# which is how hosts, ips and user agents are spread on a real network
+sub skewed
 {
-    my $uriCnt = num(1, 10);
+    my ($max) = @_;
+    return 0 if ($max <= 1);
+    return int(exp(rand() * log($max + 1))) - 1;
+}
 
-    my $host = "${\word()}.com";
+# Mostly small with a long tail, like packet and byte counts
+sub tail
+{
+    my ($max) = @_;
+    return 1 + int(exp(rand() * rand() * log($max)));
+}
 
-    my @paths;
-    my @uris;
-    for (my $i = 0; $i < $uriCnt; $i++) {
-        my $path = "${\word()}/${\word()}${\htmlextension()}";
-        if ($i == 0 && $STICKYPATH) {
-            $path = $STICKYPATH;
-        }
-        push(@paths, qq("$path"));
-        push(@uris, qq("${host}/${path}"));
+sub user { return $STICKYUSER || $USERS[skewed(scalar @USERS)]; }
+sub useragent { return $USERAGENTS[skewed(scalar @USERAGENTS)]; }
+sub word { return $WORDS[rand @WORDS]; }
+
+# A stable pseudo random 32 bit number for an item of a pool, so pool item 7
+# is the same host, ip, country and AS in every worker and every run
+sub mix
+{
+    my ($n, $salt) = @_;
+    my $x = (($n + 1) * 2654435761 + $salt * 40503) & 0xffffffff;
+    $x ^= $x >> 15;
+    $x = ($x * 2246822519) & 0xffffffff;
+    $x ^= $x >> 13;
+    return $x;
+}
+
+sub hostName
+{
+    my ($n) = @_;
+    my $name = $WORDS[mix($n, 1) % @WORDS];
+    $name .= "-" . $WORDS[mix($n, 2) % @WORDS] if ($n >= 200);
+    $name = $WORDS[mix($n, 3) % 40] . "." . $name if (mix($n, 4) % 3 == 0);
+    return $name . "." . $TLDS[mix($n, 5) % @TLDS];
+}
+
+sub host { return hostName(skewed($HOSTS)); }
+
+sub clientIp
+{
+    my ($n) = @_;
+    return sprintf("fd00:10:%x::%x", $n >> 8, ($n & 0xff) + 1) if (mix($n, 6) % 100 < $IPV6);
+    return sprintf("10.%d.%d.%d", ($n >> 16) & 0xff, ($n >> 8) & 0xff, ($n & 0xff) || 1) if ($n >= 250);
+    return sprintf("192.168.1.%d", $n + 1);
+}
+
+sub serverIp
+{
+    my ($n) = @_;
+    my $x = mix($n, 7);
+    return sprintf("2600:%x:%x::%x", ($x >> 16) & 0xffff, $x & 0xffff, mix($n, 8) & 0xffff) if (mix($n, 9) % 100 < $IPV6);
+    my $a = 11 + ($x >> 24) % 200;
+    $a = 8 if ($a == 127 || $a == 172 || $a == 192 || $a == 169 || $a == 100);
+    return sprintf("%d.%d.%d.%d", $a, ($x >> 16) & 0xff, ($x >> 8) & 0xff, ($x & 0xff) || 1);
+}
+
+sub mac
+{
+    my ($n) = @_;
+    my $x = mix($n, 10);
+    return sprintf("00:%02x:%02x:%02x:%02x:%02x", ($n >> 8) & 0xff, $n & 0xff, ($x >> 16) & 0xff, ($x >> 8) & 0xff, $x & 0xff);
+}
+
+sub hexstr { my ($len) = @_; return join('', map { sprintf("%x", int(rand(16))) } 1 .. $len); }
+
+my @B64 = ('A' .. 'Z', 'a' .. 'z', '0' .. '9', '-', '_');
+sub b64 { my ($len) = @_; return join('', map { $B64[rand 64] } 1 .. $len); }
+
+################################################################################
+# Session times: more by day than by night and more on weekdays, never uniform
+my $startTime;
+
+sub sessionTime
+{
+    return $STICKYLAST if ($STICKYLAST);
+    while (1) {
+        my $t = $startTime + rand($END - $startTime);
+        my @tm = gmtime($t);
+        my $hour = $tm[2] + $tm[1] / 60;
+        my $weight = 0.25 + 0.75 * (0.5 - 0.5 * cos(($hour - 3) / 24 * 2 * 3.14159265));
+        $weight *= 0.6 if ($tm[6] == 0 || $tm[6] == 6);
+        return int($t * 1000) if (rand() < $weight);
+    }
+}
+
+# The index capture would write a session to, it goes by the last packet
+sub indexSuffix
+{
+    my ($sec) = @_;
+    my @tm = gmtime($sec);
+    my $yy = $tm[5] % 100;
+    return sprintf("%02dm%02d", $yy, $tm[4] + 1) if ($ROTATE eq "monthly");
+    return sprintf("%02dw%02d", $yy, int($tm[7] / 7)) if ($ROTATE eq "weekly");
+    if ($ROTATE =~ /^hourly(\d*)$/) {
+        my $hours = $1 || 1;
+        return sprintf("%02d%02d%02dh%02d", $yy, $tm[4] + 1, $tm[3], int($tm[2] / $hours) * $hours);
+    }
+    return sprintf("%02d%02d%02d", $yy, $tm[4] + 1, $tm[3]);
+}
+
+# With --files a node has a pcap file for every 6 hours, numbered by the time
+# so a later run for other days adds to the files instead of renumbering them
+sub fileNum { my ($sec) = @_; return int($sec / 21600); }
+
+################################################################################
+# What every session has
+sub session
+{
+    my ($ipProtocol, $dstPort, $protocols, %opts) = @_;
+
+    my $lastPacket = sessionTime();
+    my $length = $opts{length} // (rand() < 0.6 ? num(0, 2000) : tail(3600000));
+    my $firstPacket = $lastPacket - $length;
+    my $node = $NODES == 1 ? "test" : "fake" . (1 + skewed($NODES));
+
+    my $srcPackets = $opts{srcPackets} // tail(5000);
+    my $dstPackets = $opts{dstPackets} // int($srcPackets * (0.5 + rand()));
+    my $srcData = $srcPackets * tail(1200);
+    my $dstData = $dstPackets * tail(1400);
+    my $overhead = $ipProtocol == 6 ? 66 : 42;
+
+    my $client = skewed($CLIENTS);
+    my $server = skewed($SERVERS);
+    # some traffic stays inside, client to client
+    my $inside = $opts{inside} // (rand() < 0.15);
+
+    my $s = {
+        firstPacket => $firstPacket,
+        lastPacket => $lastPacket,
+        packetRange => { gte => $firstPacket, lte => $lastPacket },
+        length => $length,
+        '@timestamp' => $lastPacket + num(1000, 60000),
+        ipProtocol => $ipProtocol,
+        ethertype => 2048,
+        node => $node,
+        segmentCnt => 1,
+        source => { bytes => $srcData + $srcPackets * $overhead, packets => $srcPackets, mac => [mac($client)], 'mac-cnt' => 1 },
+        destination => { bytes => $dstData + $dstPackets * $overhead, packets => $dstPackets, mac => [mac(100000)], 'mac-cnt' => 1 },
+        client => { bytes => $srcData },
+        server => { bytes => $dstData },
+        totDataBytes => $srcData + $dstData,
+        srcOui => [$OUIS[$client % @OUIS]], srcOuiCnt => 1,
+        dstOui => ["Ubiquiti Inc"], dstOuiCnt => 1,
+        protocol => $protocols, protocolCnt => scalar @{$protocols},
+        fileId => [], packetPos => []
+    };
+    $s->{network} = { bytes => $s->{source}->{bytes} + $s->{destination}->{bytes}, packets => $srcPackets + $dstPackets };
+
+    if ($FILES) {
+        my $num = fileNum($lastPacket / 1000);
+        $s->{fileId} = [$num];
+        $s->{packetPos} = [-$num, num(24, 2000000000), map { num(60, 1500) } 1 .. ($srcPackets + $dstPackets > 6 ? 6 : $srcPackets + $dstPackets)];
     }
 
-    my $dstIp = $STICKYDST || ip();
-    my $srcIp = $STICKYSRC || ip();
-    my $user = $STICKYUSER || user();
+    if (!$opts{noip}) {
+        my $srcIp = $STICKYSRC || clientIp($client);
+        my $dstIp = $STICKYDST || ($inside ? clientIp(skewed(50)) : serverIp($server));
+        # one address family in a session
+        $dstIp = $inside ? sprintf("fd00:10:0::%x", 1 + skewed(50)) : sprintf("2600:%x:%x::%x", mix($server, 7) >> 16, mix($server, 7) & 0xffff, mix($server, 8) & 0xffff) if (!$STICKYDST && $srcIp =~ /:/ && $dstIp !~ /:/);
+        $srcIp = sprintf("192.168.1.%d", 1 + $client % 250) if (!$STICKYSRC && $dstIp !~ /:/ && $srcIp =~ /:/);
+        $s->{ethertype} = 34525 if ($srcIp =~ /:/);
+        $s->{ipProtocol} = 58 if ($ipProtocol == 1 && $srcIp =~ /:/);
 
-    my $lastPacket = $STICKYLAST || (time() - num(100, 100000)) * 1000;
-    my $firstPacket =  $lastPacket - (num(10, 1000) * 1000);
+        $s->{source}->{ip} = $srcIp;
+        $s->{source}->{port} = $opts{srcPort} // num(1024, 65535);
+        $s->{destination}->{ip} = $dstIp;
+        $s->{destination}->{port} = $dstPort;
+        $s->{network}->{community_id} = "1:" . b64(27) . "=";
+        $s->{srcRIR} = "ARIN";
+        $s->{srcTTL} = [64]; $s->{srcTTLCnt} = 1;
+        $s->{dstTTL} = [pick([64, 128, 53, 247, 59, 115])]; $s->{dstTTLCnt} = 1;
 
-    my $srcPackets = num(1, 8000);
-    my $dstPackets = num(1, 8000);
-    my $srcBytes   = $srcPackets * num(10,1000);
-    my $dstBytes   = $dstPackets * num(10,1000);
-    my $srcDataBytes  = int($srcBytes * 0.90);
-    my $dstDataBytes  = int($dstBytes * 0.90);
+        if (!$inside) {
+            my $asn = $ASNS[mix($server, 11) % @ASNS];
+            my ($number, $name) = $asn =~ /^AS(\d+) (.*)$/;
+            $s->{destination}->{geo} = { country_iso_code => $GEOS[mix($server, 12) % @GEOS] };
+            $s->{destination}->{as} = { number => $number + 0, full => $asn, organization => { name => $name } };
+            $s->{dstRIR} = $RIRS[mix($server, 13) % @RIRS];
+        } else {
+            $s->{dstRIR} = "ARIN";
+        }
+    }
 
-    my $json = qq(
-{
-"communityId" : "1:FjsyR6OWh6MqgDDUvtPR73EKFnQ=",
-"dstASN" : "${\asn()}",
-"dstBytes" : ${dstBytes},
-"dstDataBytes" : ${dstDataBytes},
-"dstGEO" : "${\geo()}",
-"destination.ip" : "${dstIp}",
-"dstMac" : [
-   "00:c0:ca:30:eb:0c"
-],
-"dstMacCnt" : 1,
-"dstOui" : [
-   "Alfa, Inc."
-],
-"dstOuiCnt" : 1,
-"dstPackets" : ${dstPackets},
-"dstPayload8" : "485454502f312e30",
-"destination.port" : 80,
-"fileId" : [],
-"firstPacket" : ${firstPacket},
-"http" : {
-   "bodyMagic" : [
-      "text/javascript"
-   ],
-   "bodyMagicCnt" : 1,
-   "clientVersion" : [
-      "1.1"
-   ],
-   "clientVersionCnt" : 1,
-   "cookieKey" : [
-      "trafic_ranking"
-   ],
-   "cookieKeyCnt" : 1,
-   "cookieValue" : [
-      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-   ],
-   "cookieValueCnt" : 1,
-   "host" : [
-      "${host}"
-   ],
-   "hostCnt" : 1,
-   "md5" : [
-      "9fb54a2726ca3cf54a82804d0e66d08a"
-   ],
-   "md5Cnt" : 1,
-   "method" : [
-      "GET"
-   ],
-   "methodCnt" : 1,
-   "path" : [
-      ${\join(',', @paths)}
-   ],
-   "pathCnt" : ${uriCnt},
-   "request-referer" : [
-      "http://${host}/${\word()}/${\word()}.html"
-   ],
-   "request-refererCnt" : 1,
-   "requestHeader" : [
-      "accept",
-      "accept-charset",
-      "accept-encoding",
-      "accept-language",
-      "connection",
-      "cookie",
-      "host",
-      "keep-alive",
-      "referer",
-      "user-agent"
-   ],
-   "requestHeaderCnt" : 10,
-   "requestHeaderField" : [
-      "accept",
-      "accept-charset",
-      "accept-encoding",
-      "accept-language",
-      "connection",
-      "cookie",
-      "keep-alive"
-   ],
-   "requestHeaderValue" : [
-      "*/*",
-      "115",
-      "en-us,en;q=0.5",
-      "gzip,deflate",
-      "iso-8859-1,utf-8;q=0.7,*;q=0.7",
-      "keep-alive",
-      "trafic_ranking=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-   ],
-   "requestHeaderValueCnt" : 7,
-   "responseHeader" : [
-      "cache-control",
-      "connection",
-      "content-type",
-      "date",
-      "expires",
-      "last-modified",
-      "p3p",
-      "pragma",
-      "server",
-      "set-cookie"
-   ],
-   "responseHeaderCnt" : 10,
-   "responseHeaderField" : [
-      "cache-control",
-      "connection",
-      "content-type",
-      "date",
-      "expires",
-      "last-modified",
-      "p3p",
-      "pragma",
-      "server",
-      "set-cookie"
-   ],
-   "responseHeaderValue" : [
-      "apache",
-      "application/x-javascript",
-      "close",
-      "mon, 10 may 2010 08:31:02 gmt",
-      "mon, 10 may 2010 08:31:02 gmt",
-      "no-cache",
-      "no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
-      "policyref=\\"/w3c/p3p.xml\\", cp=\\"all ind dsp cor adm cono cur ivao ivdo psa psd tai telo our samo cnt com int nav onl phy pre pur uni\\"",
-      "thu, 11 jan 1973 16:00:00 gmt",
-      "trafic_ranking=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx; expires=sun, 11-jan-2037 14:00:00 gmt; path=/; domain=.xxxxxx.xx"
-   ],
-   "responseHeaderValueCnt" : 10,
-   "serverVersion" : [
-      "1.0"
-   ],
-   "serverVersionCnt" : 1,
-   "sha256" : [
-      "be86ba67700e1e23003ee9899119995d2babebbf6d753aafdd4a63017e6cb7b7"
-   ],
-   "sha256Cnt" : 1,
-   "statuscode" : [
-      200
-   ],
-   "statuscodeCnt" : 1,
-   "uri" : [
-     ${\join(',', @uris)}
-   ],
-   "uriCnt" : ${uriCnt},
-   "user": "${user}",
-   "useragent" : [
-      "${\useragent()}"
-   ],
-   "useragentCnt" : 1
-},
-"initRTT" : 5,
-"ipProtocol" : 6,
-"lastPacket" : ${lastPacket},
-"length" : 124,
-"node" : "test",
-"packetLen" : [
-],
-"packetPos" : [
-],
-"protocol" : [
-   "http",
-   "tcp"
-],
-"protocolCnt" : 2,
-"segmentCnt" : 1,
-"srcASN" : "${\asn()}",
-"srcBytes" : ${srcBytes},
-"srcDataBytes" : ${srcDataBytes},
-"srcGEO" : "${\geo()}",
-"source.ip" : "${srcIp}",
-"srcMac" : [
-   "00:16:44:a0:a0:7e"
-],
-"srcMacCnt" : 1,
-"srcOui" : [
-   "LITE-ON Technology Corp."
-],
-"srcOuiCnt" : 1,
-"srcPackets" : ${srcPackets},
-"srcPayload8" : "474554202f6a732f",
-"source.port" : ${\num(1,65000)},
-"tags" : [
-   "$TAG",
-   "dstip",
-   "srcip"
-],
-"tagsCnt" : 3,
-"tcpflags" : {
-   "ack" : 4,
-   "dstZero" : 0,
-   "fin" : 2,
-   "psh" : 3,
-   "rst" : 0,
-   "srcZero" : 0,
-   "syn" : 1,
-   "syn-ack" : 1,
-   "urg" : 0
-},
-"timestamp" : ${lastPacket},
-"network.bytes" : @{[$srcBytes + $dstBytes]},
-"totDataBytes" : @{[$srcDataBytes + $dstDataBytes]},
-"network.packets" : @{[$srcPackets + $dstPackets]}
+    if ($ipProtocol == 6) {
+        $s->{tcpflags} = { syn => 1, 'syn-ack' => 1, ack => num(1, 20), psh => num(0, 20), fin => num(0, 3), rst => (rand() < 0.1 ? 1 : 0), urg => 0, ece => 0, cwr => 0, ae => 0, srcZero => 0, dstZero => 0 };
+        $s->{initRTT} = tail(2000);
+        $s->{tcpseq} = { src => num(1, 4294967295), dst => 0 };
+    }
+
+    my @tags;
+    push(@tags, $TAG) if ($TAG ne "");
+    push(@tags, pick(\@TAGS)) if (rand() < 0.08);
+    push(@tags, pick(\@TAGS)) if (rand() < 0.02);
+    if (@tags) {
+        my %seen;
+        @tags = grep { !$seen{$_}++ } @tags;
+        $s->{tags} = \@tags;
+        $s->{tagsCnt} = scalar @tags;
+    }
+
+    return $s;
 }
+
+################################################################################
+sub generateHTTP
+{
+    my $s = session(6, pick([80, 80, 80, 80, 8080, 8000, 3128]), ["http", "tcp"]);
+    my $host = host();
+    my $uriCnt = tail(12);
+
+    my (@paths, @uris);
+    for (my $i = 0; $i < $uriCnt; $i++) {
+        my $path = "/" . word() . (rand() < 0.5 ? "/" . word() : "") . pick(\@HTMLEXTENSIONS);
+        $path = $STICKYPATH if ($i == 0 && $STICKYPATH);
+        push(@paths, $path);
+        push(@uris, $host . $path . (rand() < 0.2 ? "?" . word() . "=" . num(1, 100000) : ""));
+    }
+    my $useragent = useragent();
+    my @methods = (pick(\@METHODS));
+    my @codes = (pick(\@STATUSCODES));
+    push(@codes, pick(\@STATUSCODES)) if ($uriCnt > 2 && rand() < 0.3);
+    my %seen;
+    @codes = grep { !$seen{$_}++ } @codes;
+
+    $s->{srcPayload8} = unpack("H*", substr("$methods[0] $paths[0]        ", 0, 8));
+    $s->{dstPayload8} = "485454502f312e31";
+    $s->{http} = {
+        host => [$host], hostCnt => 1,
+        hostTokens => [$host],
+        uri => \@uris, uriCnt => scalar @uris,
+        uriTokens => \@uris,
+        path => \@paths, pathCnt => scalar @paths,
+        method => \@methods, methodCnt => 1,
+        statuscode => \@codes, statuscodeCnt => scalar @codes,
+        useragent => [$useragent], useragentCnt => 1,
+        useragentTokens => [$useragent],
+        clientVersion => ["1.1"], clientVersionCnt => 1,
+        serverVersion => ["1.1"], serverVersionCnt => 1,
+        requestHeader => ["accept", "accept-encoding", "accept-language", "connection", "host", "user-agent"], requestHeaderCnt => 6,
+        responseHeader => ["cache-control", "connection", "content-type", "date", "server"], responseHeaderCnt => 5,
+        bodyMagic => [pick(\@BODYMAGIC)], bodyMagicCnt => 1,
+        md5 => [mix(skewed(100000), 20) % 2 ? sprintf("%08x%08x%08x%08x", mix($uriCnt, 21), mix(skewed(100000), 22), 0x9fb54a27, 0x0e66d08a) : hexstr(32)], md5Cnt => 1
+    };
+    if (rand() < 0.05) {
+        $s->{http}->{user} = [user()];
+        $s->{http}->{userCnt} = 1;
+    }
+    if (rand() < 0.03) {
+        $s->{http}->{xffIp} = [serverIp(skewed($SERVERS))];
+        $s->{http}->{xffIpCnt} = 1;
+        $s->{http}->{xffGEO} = [pick(\@GEOS)];
+    }
+    return $s;
+}
+
+################################################################################
+sub generateTLS
+{
+    my $s = session(6, pick([443, 443, 443, 443, 443, 443, 8443, 993, 853]), ["tls", "tcp"]);
+    my $hostNum = skewed($HOSTS);
+    my $host = hostName($hostNum);
+    my $version = pick(\@TLSVERSIONS);
+
+    $s->{srcPayload8} = "1603010200010001";
+    $s->{dstPayload8} = "160303007a020000";
+    $s->{http} = { host => [$host], hostCnt => 1, hostTokens => [$host] };
+    $s->{tls} = {
+        cipher => [pick(\@CIPHERS)], cipherCnt => 1,
+        version => [$version], versionCnt => 1,
+        ja3 => [sprintf("%08x%08x%08x%08x", mix(skewed(300), 30), 0xef639a2c, 0x3f49bc81, 0xd56173ca)], ja3Cnt => 1,
+        ja3s => [sprintf("%08x%08x%08x%08x", mix(skewed(100), 31), 0x907bf3ec, 0xef1c987c, 0x889946b7)], ja3sCnt => 1,
+        ja4 => [sprintf("t13d%04d00_%012x_%012x", num(1, 40), mix(skewed(300), 32), mix(skewed(300), 33))], ja4Cnt => 1,
+        ja4s => [sprintf("t13%04d_1302_%012x", num(1, 9), mix(skewed(100), 34))], ja4sCnt => 1
+    };
+    # before 1.3 the certificate is seen
+    if ($version ne "TLSv1.3") {
+        my $issuer = "ca-" . (mix($hostNum, 35) % 30);
+        $s->{cert} = [{
+            hash => sprintf("%08x%08x%08x%08x%08x", mix($hostNum, 36), mix($hostNum, 37), mix($hostNum, 38), mix($hostNum, 39), mix($hostNum, 40)),
+            subjectCN => [$host], issuerCN => [$issuer], issuerON => [ucfirst(word()) . " Trust Services"],
+            alt => [$host, "www.$host"], altCnt => 2,
+            serial => hexstr(24), validDays => pick([90, 365, 397, 730]), remainingDays => num(1, 397),
+            notBefore => $s->{firstPacket} - num(1, 300) * 86400000, notAfter => $s->{firstPacket} + num(1, 397) * 86400000
+        }];
+        $s->{certCnt} = 1;
+    }
+    return $s;
+}
+
+################################################################################
+sub generateQUIC
+{
+    my $s = session(17, 443, ["udp", "quic"]);
+    my $host = host();
+    $s->{srcPayload8} = "c2000000010861e0";
+    $s->{dstPayload8} = "c6000000010008e1";
+    $s->{encrypted} = ["quic"];
+    $s->{http} = { host => [$host], hostCnt => 1, hostTokens => [$host] };
+    $s->{tls} = {
+        clientAlpn => ["h3"], clientAlpnCnt => 1,
+        ja4 => [sprintf("q13d%04dh3_%012x_%012x", num(1, 40), mix(skewed(200), 41), mix(skewed(200), 42))], ja4Cnt => 1
+    };
+    return $s;
+}
+
+################################################################################
+sub generateDNS
+{
+    my ($mdns) = @_;
+    my $s = $mdns
+        ? session(17, 5353, ["udp", "mdns"], inside => 1, srcPort => 5353, srcPackets => num(1, 4), dstPackets => 0, length => num(0, 3000))
+        : session(17, 53, ["udp", "dns"], inside => rand() < 0.8, srcPackets => 1, dstPackets => 1, length => num(0, 200));
+    my $host = $mdns ? word() . ".local" : host();
+    my $type = pick(\@DNSTYPES);
+    my $status = $mdns ? "NOERROR" : pick(\@DNSSTATUS);
+
+    my $dns = { opcode => "QUERY", queryHost => $host, qc => "IN", qt => $type, status => $status, host => [$host], hostCnt => 1, headerFlags => ["RD", "RA"] };
+    if ($status eq "NOERROR" && ($type eq "A" || $type eq "AAAA")) {
+        my @ips = map { serverIp(skewed($SERVERS)) } 1 .. num(1, 4);
+        @ips = grep { ($type eq "AAAA") == ($_ =~ /:/ ? 1 : 0) } @ips;
+        if (@ips) {
+            $dns->{ip} = \@ips;
+            $dns->{ipCnt} = scalar @ips;
+            $dns->{GEO} = [map { pick(\@GEOS) } @ips];
+            $dns->{RIR} = [map { pick(\@RIRS) } @ips];
+            $dns->{ASN} = [map { pick(\@ASNS) } @ips];
+            $dns->{answers} = [map { { ip => $_, class => "IN", type => $type, ttl => num(5, 3600), name => $host } } @ips];
+            $dns->{answersCnt} = scalar @ips;
+        }
+    }
+    $s->{srcPayload8} = hexstr(4) . "010000010000";
+    $s->{dstPayload8} = hexstr(4) . "818000010002" if (!$mdns);
+    $s->{dns} = [$dns];
+    $s->{dnsCnt} = 1;
+    return $s;
+}
+
+################################################################################
+sub generateSSH
+{
+    # scanners from outside, and a few long admin sessions
+    my $s = session(6, pick([22, 22, 22, 2222]), ["ssh", "tcp"]);
+    my $version = pick(\@SSHVERSIONS);
+    $s->{dstPayload8} = "5353482d322e302d";
+    $s->{srcPayload8} = "5353482d322e302d" if (rand() < 0.7);
+    $s->{ssh} = { version => [$version], versionCnt => 1, serverVersion => [pick(\@SSHVERSIONS)], serverVersionCnt => 1, hassh => [sprintf("%08x%08x%08x%08x", mix(skewed(50), 50), 1, 2, 3)], hasshCnt => 1 };
+    return $s;
+}
+
+################################################################################
+sub generateSMTP
+{
+    my $s = session(6, pick([25, 25, 587, 465]), ["smtp", "tcp"]);
+    my $domain = host();
+    my $src = user() . "\@" . host();
+    my @dst = map { user() . "\@$domain" } 1 .. tail(5);
+    my $subject = join(" ", map { word() } 1 .. num(2, 8));
+    $s->{srcPayload8} = "45484c4f20" . hexstr(6);
+    $s->{dstPayload8} = "32323020" . hexstr(8);
+    $s->{email} = {
+        src => [$src], srcCnt => 1, dst => \@dst, dstCnt => scalar @dst,
+        subject => [$subject], subjectCnt => 1, subjectTokens => [$subject],
+        host => [$domain], hostCnt => 1, hostTokens => [$domain],
+        useragent => [pick(["Microsoft Outlook 16.0", "Apple Mail (2.3776.700.51)", "Mozilla Thunderbird", "PHPMailer 6.9.1"])], useragentCnt => 1
+    };
+    return $s;
+}
+
+################################################################################
+sub generateICMP
+{
+    my $s = session(1, 0, ["icmp"], srcPort => 0, srcPackets => tail(20), dstPackets => (rand() < 0.5 ? 0 : num(1, 20)));
+    $s->{icmp} = { type => [pick([8, 8, 8, 0, 3, 11])], code => [pick([0, 0, 0, 1, 3])] };
+    return $s;
+}
+
+################################################################################
+sub generateARP
+{
+    my $s = session(0, 0, ["arp"], noip => 1, srcPackets => 1, dstPackets => 0, length => 0);
+    $s->{ethertype} = 2054;
+    $s->{destination}->{mac} = ["ff:ff:ff:ff:ff:ff"];
+    $s->{arp} = { opcode => [1], opcodeCnt => 1 };
+    delete $s->{dstOui};
+    delete $s->{dstOuiCnt};
+    return $s;
+}
+
+################################################################################
+sub generateNTP
+{
+    my $s = session(17, 123, ["udp", "ntp"], srcPackets => 1, dstPackets => num(0, 2), length => num(0, 100));
+    $s->{srcPayload8} = "1b00000000000000";
+    $s->{ntp} = { mode => ["client"], modeCnt => 1, version => [pick([3, 4])], versionCnt => 1, stratum => ["unspecified"], stratumCnt => 1 };
+    return $s;
+}
+
+################################################################################
+# Traffic no parser knows
+sub generateTCP
+{
+    my $s = session(6, pick([445, 3389, 5432, 3306, 6379, 9200, 1883, 5900, num(1024, 65535)]), ["tcp"]);
+    $s->{srcPayload8} = hexstr(16) if (rand() < 0.7);
+    $s->{dstPayload8} = hexstr(16) if (rand() < 0.6);
+    return $s;
+}
+
+sub generateUDP
+{
+    my $s = session(17, pick([1900, 1900, 137, 138, 67, 500, 4500, 3478, 51820, num(1024, 65535)]), ["udp"], inside => rand() < 0.5, srcPackets => tail(50));
+    $s->{srcPayload8} = hexstr(16) if (rand() < 0.7);
+    return $s;
+}
+
+my %GENERATORS = (
+    http => \&generateHTTP, tls => \&generateTLS, quic => \&generateQUIC, dns => sub { generateDNS(0) }, mdns => sub { generateDNS(1) },
+    ssh => \&generateSSH, smtp => \&generateSMTP, icmp => \&generateICMP, arp => \&generateARP, ntp => \&generateNTP,
+    tcp => \&generateTCP, udp => \&generateUDP
 );
 
-  my @tinfo = gmtime($lastPacket/1000);
-  my $index = sprintf("tests_sessions3-%02d%02d%02d", $tinfo[5]%100, $tinfo[4]+1, $tinfo[3]);
+################################################################################
+my $http;
 
-  print $json if ($DEBUG);
-  my $result = esPost("/$index/_doc", $json);
-  print Dumper($result) if ($DEBUG);
+sub es
+{
+    my ($method, $path, $body, $type) = @_;
+    $http //= HTTP::Tiny->new(timeout => 300, keep_alive => 1);
+    my $options = {};
+    if (defined $body) {
+        $options->{content} = $body;
+        $options->{headers} = { 'content-type' => $type || 'application/json' };
+    }
+    my $response = $http->request($method, "$ELASTICSEARCH$path", $options);
+    return $response;
+}
+
+sub usage
+{
+    print <<"EOU";
+$0 [options]
+  --elasticsearch <url>  - OpenSearch/Elasticsearch to write to, default \$ELASTICSEARCH or http://127.0.0.1:9200
+  --prefix <prefix>      - index prefix, the same one db.pl init was run with, default tests
+  --sessions <number>    - number of sessions to create, default 100
+  --http <number>        - create this many sessions that are all http
+  --protocols <list>     - protocols and their weights, default $PROTOCOLS
+                           known: ${\join(' ', sort keys %GENERATORS)}
+  --days <number>        - spread the sessions over this many days before --end, default 1
+  --end <seconds>        - the newest session time, default now
+  --rotate <type>        - daily (default), hourly, hourly[23468], hourly12, weekly or monthly indices
+  --nodes <number>       - number of capture nodes, default 1 named test, otherwise fake1, fake2, ...
+  --clients <number>     - number of inside hosts, default $CLIENTS
+  --servers <number>     - number of outside ips, default $SERVERS
+  --hosts <number>       - number of host names, default $HOSTS
+  --ipv6 <percent>       - share of hosts that are ipv6, default $IPV6
+  --files                - also create a pcap file entry per node for every 6 hours, so file expressions work
+  --workers <number>     - processes creating sessions, default 1
+  --bulk <number>        - sessions per bulk request, default $BULK
+  --seed <number>        - make the same sessions every run
+  --norefresh            - don't refresh the session indices when done
+  --force                - write even when the sessions template is missing
+  --tag <tag>            - all sessions will have this tag, default $TAG, "" for none
+  --sticky-src [<ip>]    - all src ips will be the same, which can be optionally provided
+  --sticky-dst [<ip>]    - all dst ips will be the same, which can be optionally provided
+  --sticky-user [<user>] - all users will be the same, which can be optionally provided
+  --sticky-path [<path>] - the first path of each http session will be the same, which can be optionally provided
+  --sticky-last [<ms>]   - all sessions will have the same lastPacket time, which can be optionally provided
+  --debug                - print the sessions instead of writing them
+EOU
+    exit(0);
 }
 
 ################################################################################
-my $HTTP = 100;
-for (my $pos = 0;$pos <= $#ARGV; $pos++) {
-    if ($ARGV[$pos] eq "--debug") {
-        $DEBUG = 1;
-    } elsif ($ARGV[$pos] eq "--http") {
-        $pos++;
-        $HTTP = int($ARGV[$pos]);
-    } elsif ($ARGV[$pos] eq "--sticky-src") {
-        if ($pos < $#ARGV && @ARGV[$pos + 1] !~ /^--/) {
-            $pos++;
-            $STICKYSRC = $ARGV[$pos];
-        } else {
-            $STICKYSRC = ip();
+my $onlyHttp = 0;
+for (my $pos = 0; $pos <= $#ARGV; $pos++) {
+    my $arg = $ARGV[$pos];
+    # A sticky option has an optional value, the others need theirs
+    my $optional = sub { return ($pos < $#ARGV && $ARGV[$pos + 1] !~ /^--/) ? $ARGV[++$pos] : $_[0]; };
+    my $value = sub { die "$arg needs a value\n" if ($pos >= $#ARGV); return $ARGV[++$pos]; };
+
+    if ($arg eq "--debug") { $DEBUG = 1; }
+    elsif ($arg eq "--elasticsearch") { $ELASTICSEARCH = $value->(); }
+    elsif ($arg eq "--prefix") { $PREFIX = $value->(); }
+    elsif ($arg eq "--sessions") { $SESSIONS = int($value->()); }
+    elsif ($arg eq "--http") { $SESSIONS = int($value->()); $onlyHttp = 1; }
+    elsif ($arg eq "--protocols") { $PROTOCOLS = $value->(); }
+    elsif ($arg eq "--days") { $DAYS = $value->() + 0; }
+    elsif ($arg eq "--end") { $END = int($value->()); }
+    elsif ($arg eq "--rotate") { $ROTATE = $value->(); }
+    elsif ($arg eq "--nodes") { $NODES = int($value->()); }
+    elsif ($arg eq "--clients") { $CLIENTS = int($value->()); }
+    elsif ($arg eq "--servers") { $SERVERS = int($value->()); }
+    elsif ($arg eq "--hosts") { $HOSTS = int($value->()); }
+    elsif ($arg eq "--ipv6") { $IPV6 = $value->() + 0; }
+    elsif ($arg eq "--files") { $FILES = 1; }
+    elsif ($arg eq "--workers") { $WORKERS = int($value->()); }
+    elsif ($arg eq "--bulk") { $BULK = int($value->()); }
+    elsif ($arg eq "--seed") { $SEED = int($value->()); }
+    elsif ($arg eq "--norefresh") { $REFRESH = 0; }
+    elsif ($arg eq "--force") { $FORCE = 1; }
+    elsif ($arg eq "--tag") { $TAG = $value->(); }
+    elsif ($arg eq "--sticky-src") { $STICKYSRC = $optional->(clientIp(int(rand($CLIENTS)))); }
+    elsif ($arg eq "--sticky-dst") { $STICKYDST = $optional->(serverIp(int(rand($SERVERS)))); }
+    elsif ($arg eq "--sticky-user") { $STICKYUSER = $optional->($USERS[rand @USERS]); }
+    elsif ($arg eq "--sticky-path") { $STICKYPATH = $optional->("/" . word() . "/" . word() . ".html"); }
+    elsif ($arg eq "--sticky-last") { $STICKYLAST = int($optional->(($END - num(100, 100000)) * 1000)); }
+    else { print "Unknown option $arg\n\n" if ($arg ne "--help" && $arg ne "-h"); usage(); }
+}
+
+$PROTOCOLS = "http=1" if ($onlyHttp);
+$ELASTICSEARCH =~ s/\/+$//;
+$PREFIX .= "_" if ($PREFIX ne "" && $PREFIX !~ /_$/);
+die "--rotate must be daily, hourly, hourly[23468], hourly12, weekly or monthly\n" if ($ROTATE !~ /^(daily|weekly|monthly|hourly|hourly[23468]|hourly12)$/);
+die "--workers, --bulk, --nodes, --clients, --servers and --hosts must be at least 1\n" if (grep { $_ < 1 } ($WORKERS, $BULK, $NODES, $CLIENTS, $SERVERS, $HOSTS));
+die "--days must be more than 0\n" if ($DAYS <= 0);
+$startTime = $END - $DAYS * 86400;
+
+# protocol => weight, as a list a random number picks from
+my @mix;
+my $mixTotal = 0;
+foreach my $item (split(/,/, $PROTOCOLS)) {
+    my ($protocol, $weight) = split(/=/, $item);
+    $weight //= 1;
+    die "Unknown protocol $protocol, known: ${\join(' ', sort keys %GENERATORS)}\n" if (!$GENERATORS{$protocol});
+    $mixTotal += $weight;
+    push(@mix, [$mixTotal, $GENERATORS{$protocol}]);
+}
+
+sub generate
+{
+    my $r = rand($mixTotal);
+    foreach my $item (@mix) {
+        return $item->[1]->() if ($r < $item->[0]);
+    }
+    return $mix[-1]->[1]->();
+}
+
+my $json = JSON->new->canonical(0)->utf8(1);
+
+if ($DEBUG) {
+    srand($SEED) if ($SEED);
+    my $pretty = JSON->new->pretty->canonical(1);
+    for (my $i = 0; $i < $SESSIONS; $i++) {
+        my $s = generate();
+        print $PREFIX . "sessions3-" . indexSuffix($s->{lastPacket} / 1000), "\n", $pretty->encode($s);
+    }
+    exit(0);
+}
+
+################################################################################
+# Without the template the sessions would get a guessed mapping that nothing in Arkime can search
+my $response = es("GET", "/_template/${PREFIX}sessions3_template");
+if (!$response->{success}) {
+    my $where = $response->{status} == 599 ? "Couldn't reach $ELASTICSEARCH - $response->{content}" : "No ${PREFIX}sessions3_template on $ELASTICSEARCH";
+    die "$where\nRun: db/db.pl --prefix $PREFIX $ELASTICSEARCH init   (options go before the url, after it db.pl ignores them)\nor use --force to write anyway\n" if (!$FORCE || $response->{status} == 599);
+    print "WARNING - $where, writing anyway\n";
+}
+
+if ($FILES) {
+    my $bulk = "";
+    my $count = 0;
+    for (my $n = 1; $n <= $NODES; $n++) {
+        my $node = $NODES == 1 ? "test" : "fake$n";
+        for (my $t = int($startTime / 21600) * 21600; $t < $END; $t += 21600) {
+            my $num = fileNum($t);
+            my $name = "/data/pcap/$node-" . strftime("%y%m%d", gmtime($t)) . sprintf("-%08d.pcap", $num);
+            $bulk .= $json->encode({ index => { _index => "${PREFIX}files", _id => "$node-$num" } }) . "\n";
+            $bulk .= $json->encode({ num => $num, name => $name, first => $t, node => $node, filesize => num(1000000, 2000000000), locked => 0, packetPosEncoding => "gap0" }) . "\n";
+            $count++;
         }
-    } elsif ($ARGV[$pos] eq "--sticky-dst") {
-        if ($pos < $#ARGV && @ARGV[$pos + 1] !~ /^--/) {
-            $pos++;
-            $STICKYDST = $ARGV[$pos];
-        } else {
-            $STICKYDST = ip();
+    }
+    $response = es("POST", "/_bulk", $bulk, "application/x-ndjson");
+    die "Couldn't create files - $response->{status} $response->{content}\n" if (!$response->{success});
+    print "Created $count files\n";
+}
+
+################################################################################
+my $runSeed;
+
+sub worker
+{
+    my ($w, $count) = @_;
+    # Each worker needs its own sessions and ids. The seed is from the run's seed and the
+    # worker number, a worker's own time and pid can add up to the same number in two workers
+    srand(mix($w, $runSeed & 0xffff) ^ ($runSeed >> 16));
+    $http = undef;
+
+    my $done = 0;
+    my $errors = 0;
+    while ($done < $count) {
+        my $n = $count - $done > $BULK ? $BULK : $count - $done;
+        my $bulk = "";
+        for (my $i = 0; $i < $n; $i++) {
+            my $s = generate();
+            my $suffix = indexSuffix($s->{lastPacket} / 1000);
+            # the id starts with the index suffix like the ones capture makes, the viewer finds the index from it
+            $bulk .= qq({"index":{"_index":"${PREFIX}sessions3-$suffix","_id":"$suffix-${\b64(22)}"}}\n) . $json->encode($s) . "\n";
         }
-    } elsif ($ARGV[$pos] eq "--sticky-user") {
-        if ($pos < $#ARGV && @ARGV[$pos + 1] !~ /^--/) {
-            $pos++;
-            $STICKYUSER = $ARGV[$pos];
-        } else {
-            $STICKYUSER = user();
+
+        # the database pushes back when it is busy, wait and send the same sessions again
+        for (my $try = 0; ; $try++) {
+            $response = es("POST", "/_bulk?filter_path=errors,items.*.error", $bulk, "application/x-ndjson");
+            last if ($response->{success});
+            die "worker $w: bulk failed - $response->{status} " . substr($response->{content}, 0, 500) . "\n" if ($try >= 20 || ($response->{status} != 429 && $response->{status} < 500));
+            sleep(1 + $try);
         }
-    } elsif ($ARGV[$pos] eq "--sticky-path") {
-        if ($pos < $#ARGV && @ARGV[$pos + 1] !~ /^--/) {
-            $pos++;
-            $STICKYPATH = $ARGV[$pos];
-        } else {
-            $STICKYPATH = "${\word()}/${\word()}${\htmlextension()}";
+        if ($response->{content} =~ /"errors":true/) {
+            my $result = eval { decode_json($response->{content}) };
+            my @failed = grep { $_->{index}->{error} } @{$result->{items} // []};
+            $errors += scalar @failed;
+            print "worker $w: " . scalar(@failed) . " sessions not written - " . encode_json($failed[0]->{index}->{error}) . "\n" if (@failed && $errors == scalar @failed);
         }
-    } elsif ($ARGV[$pos] eq "--sticky-last") {
-        if ($pos < $#ARGV && @ARGV[$pos + 1] !~ /^--/) {
-            $pos++;
-            $STICKYLAST = int($ARGV[$pos]);
-        } else {
-            $STICKYLAST = (time() - num(100, 100000)) * 1000;
+        $done += $n;
+        print "$done\n" if ($WORKERS == 1 && $count >= 10 * $BULK && $done % (10 * $BULK) == 0);
+    }
+    return $errors;
+}
+
+my $began = time();
+$runSeed = $SEED || (int($began * 1000) ^ ($$ << 20));
+print "Creating $SESSIONS sessions over $DAYS days in ${PREFIX}sessions3-* on $ELASTICSEARCH with $WORKERS workers\n";
+
+my $failed = 0;
+if ($WORKERS == 1) {
+    $failed = worker(0, $SESSIONS) ? 1 : 0;
+} else {
+    my %pids;
+    for (my $w = 0; $w < $WORKERS; $w++) {
+        my $count = int($SESSIONS / $WORKERS) + ($w < $SESSIONS % $WORKERS ? 1 : 0);
+        my $pid = fork();
+        die "Couldn't fork - $!\n" if (!defined $pid);
+        if ($pid == 0) {
+            exit(worker($w, $count) ? 1 : 0);
         }
-    } elsif ($ARGV[$pos] eq "--tag") {
-        $pos++;
-        $TAG = $ARGV[$pos];
-    } else {
-        print "--debug                - turn on debugging\n";
-        print "--http <number>        - number of http records to create, default 100\n";
-        print "--sticky-src [<ip>]    - All src ips will be the same, which can be optionally provided\n";
-        print "--sticky-dst [<ip>]    - All dst ips will be the same, which can be optionally provided\n";
-        print "--sticky-user [<user>] - All users will be the same, which can be optionally provided\n";
-        print "--sticky-path [<path>] - The first path for each session will be the same, which can be optionally provided\n";
-        print "--sticky-last [<ms>]   - All items will have the same lastPacket time, which can be optionally provided\n";
-        print "--tag <tag>            - All sessions will have this tag, default: $TAG\n";
-        exit(0);
+        $pids{$pid} = $w;
+    }
+
+    # the workers don't report, what the database says it has indexed is the progress
+    $| = 1;
+    my $indexed = sub {
+        my $stats = eval { decode_json(es("GET", "/${PREFIX}sessions3-*/_stats/indexing?filter_path=_all.primaries.indexing.index_total")->{content}) };
+        return $stats->{_all}->{primaries}->{indexing}->{index_total} // 0;
+    };
+    my $first = $indexed->();
+    my $last = $first;
+    my $lastTime = time();
+    while (%pids) {
+        my $pid = waitpid(-1, POSIX::WNOHANG());
+        if ($pid > 0) {
+            $failed = 1 if ($? != 0);
+            delete $pids{$pid};
+            next;
+        }
+        sleep(1);
+        next if (time() - $lastTime < 30);
+        my $now = $indexed->();
+        printf("%s %d of %d sessions, %.0f a second\n", strftime("%H:%M:%S", localtime()), $now - $first, $SESSIONS, ($now - $last) / (time() - $lastTime));
+        $last = $now;
+        $lastTime = time();
     }
 }
 
-print "Creating $HTTP http records\n";
-for (my $i = 0; $i < $HTTP; $i++) {
-    generateHTTP();
+if ($REFRESH) {
+    es("POST", "/${PREFIX}sessions3-*/_refresh");
+    es("POST", "/${PREFIX}files/_refresh") if ($FILES);
 }
 
-################################################################################
-esGet("/_flush");
-esGet("/_refresh");
-esGet("/_flush");
-esGet("/_refresh");
+my $took = time() - $began;
+printf("Created %d sessions in %.0f seconds, %.0f a second%s\n", $SESSIONS, $took, $SESSIONS / ($took || 1), $failed ? " - SOME FAILED, see above" : "");
+exit($failed);

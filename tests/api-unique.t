@@ -1,4 +1,4 @@
-use Test::More tests => 66;
+use Test::More tests => 88;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -238,7 +238,10 @@ $txt = get("date=-1&field=node&expression=$files&counts=1&arkimeRegressionUser=s
 eq_or_diff($txt, "User time limit (72 hours) exceeded\n");
 
 # other ways to ask for all time
-foreach my $param ("date=-1.0", "date=-01", "date=-1e0", "date=bad", "segments=all", "startTime=notatime&stopTime=alsonot", "date=73", "startTime=1386000000&stopTime=1386360000") {
+# non-finite times used to give an Infinity start that passed the check
+my $huge = "9" x 400;
+foreach my $param ("date=-1.0", "date=-01", "date=-1e0", "date=bad", "segments=all", "startTime=notatime&stopTime=alsonot", "date=73", "startTime=1386000000&stopTime=1386360000",
+                   "date=-Infinity", "date=-1e400", "startTime=$huge&stopTime=1386003600", "startTime=1386000000&stopTime=$huge") {
     $txt = get("$param&field=node&expression=$files&counts=1&arkimeRegressionUser=sac-test1");
     eq_or_diff($txt, "User time limit (72 hours) exceeded\n", "time limit $param");
 }
@@ -248,12 +251,45 @@ foreach my $param ("date=72", "startTime=1386000000&stopTime=1386003600") {
     isnt($txt, "User time limit (72 hours) exceeded\n", "time limit allows $param");
 }
 
+# zero or inverted time windows
+foreach my $param ("startTime=0&stopTime=0", "startTime=1386000000&stopTime=0", "date=-2") {
+    $txt = get("$param&field=node&expression=$files&counts=1&arkimeRegressionUser=sac-test1");
+    eq_or_diff($txt, "\n", "time limit $param returns nothing");
+}
+
 # same restriction, but timeLimit comes only from a role, not the user's own record
 viewerPostToken("/api/user", '{"userId": "role:sac-timelimit", "userName": "sac-timelimit", "enabled":true, "webEnabled":true, "timeLimit":"72"}', $token);
 viewerPostToken("/api/user", '{"userId": "sac-test2", "userName": "sac-test2", "enabled":true, "password":"password", "roles":["arkimeUser", "role:sac-timelimit"]}', $token);
 
 $txt = get("date=-1&field=node&expression=$files&counts=1&arkimeRegressionUser=sac-test2");
 eq_or_diff($txt, "User time limit (72 hours) exceeded\n");
+
+# A search-time failure (terms agg on a text field) must not look like an empty result
+my $res = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/unique?date=-1&field=dns.hostTokens");
+is($res->code, 400, "unique search failure returns 400");
+ok($res->content =~ /fielddata/i, "unique search failure returns error reason");
+
+$res = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/unique?date=-1&field=dns.hostTokens&autocomplete=1");
+is($res->code, 400, "unique autocomplete search failure returns 400");
+ok($res->content =~ /"success":false/, "unique autocomplete search failure returns json error");
+
+# A partial index without the sessions template answers on its own shard while
+# the others fail, or fails while the others answer
+esPut("/partial-tests_sessions3-uniquetest", '{"mappings":{"properties":{"node":{"type":"text"}}}}');
+$res = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/unique?date=-1&field=dns.hostTokens");
+is($res->code, 400, "unique search failing on all shards but one returns 400");
+ok($res->content =~ /fielddata/i, "unique partial failure returns the failure reason");
+
+# OpenSearch/Elasticsearch answer with the shards that worked, arkimedb fails the whole search
+my $wholeSearchFails = !$ArkimeTest::sessionsDbNonES &&
+    !esPost("/partial-tests_sessions3-uniquetest,tests_sessions3-*/_search?size=0", '{"aggs":{"n":{"terms":{"field":"node"}}}}')->{_shards}->{failed};
+SKIP: {
+    skip "the sessions db fails the whole search instead of answering with the shards that worked", 2 if $wholeSearchFails;
+    $res = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/unique?date=-1&field=node");
+    is($res->code, 200, "unique values from the shards that answered are kept");
+    is($res->content, "test\n", "unique partial result has the values");
+}
+esDelete("/partial-tests_sessions3-uniquetest");
 
 viewerDeleteToken("/api/user/sac-test1", $token);
 viewerDeleteToken("/api/user/sac-test2", $token);
