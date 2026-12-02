@@ -4,6 +4,12 @@
  *
  * SIP (Session Initiation Protocol) parser
  * RFC 3261
+ *
+ * SDP body parsing (RFC 4566):
+ * When a SIP message carries a session/sdp body (Content-Type:
+ * application/sdp), the body is scanned for the connection field
+ * (c=) and media description lines (m=) so that the negotiated
+ * media IP, port, and codec can be indexed.
  */
 #include "arkime.h"
 
@@ -18,6 +24,11 @@ LOCAL int userAgentField;
 LOCAL int viaField;
 LOCAL int contactField;
 LOCAL int userField;
+
+/* SDP fields */
+LOCAL int sdpMediaIpField;
+LOCAL int sdpMediaPortField;
+LOCAL int sdpCodecField;
 
 /******************************************************************************/
 // Find end of line, return length including CRLF or -1 if not found
@@ -68,6 +79,136 @@ LOCAL void sip_extract_user(ArkimeSession_t *session, const char *value, int val
 
     if (userLen > 0) {
         arkime_field_string_add(userField, session, sipUri, userLen, TRUE);
+    }
+}
+
+/******************************************************************************/
+/*
+ * Parse an SDP body (RFC 4566) for media IP, port, and codec.
+ *
+ * We look for three line types:
+ *   c=IN IP4 <addr>        — connection data (session or media level)
+ *   c=IN IP6 <addr>        — same for IPv6
+ *   m=audio <port> RTP/AVP <pt> [<pt> ...]  — media description
+ *   a=rtpmap:<pt> <encoding>/<clock>         — payload type name
+ *
+ * Only audio media lines are indexed (video excluded to keep noise low).
+ */
+LOCAL void sip_parse_sdp(ArkimeSession_t *session, const uint8_t *body, int bodyLen)
+{
+    int offset = 0;
+
+    /* Track the most recent connection address (may be overridden at
+     * media level) and the first audio media port we see. */
+    char  connAddr[64] = {0};
+    int   mediaPort    = -1;
+    int   inAudio      = 0; /* inside an audio m= block */
+
+    while (offset < bodyLen) {
+        /* Find end of line */
+        int lineEnd = offset;
+        while (lineEnd < bodyLen && body[lineEnd] != '\n')
+            lineEnd++;
+
+        int lineLen = lineEnd - offset;
+        /* Strip trailing CR */
+        if (lineLen > 0 && body[offset + lineLen - 1] == '\r')
+            lineLen--;
+
+        if (lineLen < 2 || body[offset + 1] != '=') {
+            offset = lineEnd + 1;
+            continue;
+        }
+
+        char type    = (char)body[offset];
+        const char *val    = (const char *)body + offset + 2;
+        int   valLen = lineLen - 2;
+
+        if (type == 'c') {
+            /* c=IN IP4 addr  or  c=IN IP6 addr */
+            const char *ip4 = arkime_memstr(val, valLen, "IN IP4 ", 7);
+            const char *ip6 = arkime_memstr(val, valLen, "IN IP6 ", 7);
+            const char *addrStart = ip4 ? ip4 + 7 : (ip6 ? ip6 + 7 : NULL);
+            if (addrStart) {
+                int addrLen = 0;
+                int remaining = valLen - (addrStart - val);
+                while (addrLen < remaining && addrLen < (int)sizeof(connAddr) - 1 &&
+                       addrStart[addrLen] != ' ' && addrStart[addrLen] != '\r') {
+                    addrLen++;
+                }
+                memcpy(connAddr, addrStart, addrLen);
+                connAddr[addrLen] = '\0';
+            }
+
+        } else if (type == 'm') {
+            /* m=<media> <port> <proto> <fmt list> */
+            inAudio = (valLen >= 5 && memcmp(val, "audio", 5) == 0);
+            if (!inAudio) {
+                offset = lineEnd + 1;
+                continue;
+            }
+
+            /* Skip "audio " */
+            const char *portStr = val + 6;
+            int portStrLen      = valLen - 6;
+            if (portStrLen <= 0) {
+                offset = lineEnd + 1;
+                continue;
+            }
+
+            mediaPort = arkime_atoin(portStr, portStrLen);
+            if (mediaPort > 0 && mediaPort <= 65535) {
+                arkime_field_int_add(sdpMediaPortField, session, mediaPort);
+            }
+
+            /* Index connection address collected so far for this stream */
+            if (connAddr[0]) {
+                arkime_field_string_add(sdpMediaIpField, session, connAddr, -1, TRUE);
+            }
+
+            /* Payload types follow proto token: "RTP/AVP 0 8 96 ..." */
+            const char *avp = arkime_memstr(portStr, portStrLen, "RTP/AVP ", 8);
+            if (!avp) avp = arkime_memstr(portStr, portStrLen, "RTP/SAVP ", 9);
+            if (avp) {
+                /* skip past the proto token */
+                while (avp < portStr + portStrLen && *avp != ' ') avp++;
+                while (avp < portStr + portStrLen && *avp == ' ')  avp++;
+                /* first payload type — name resolved by a=rtpmap or well-known */
+                int ptRemaining = portStrLen - (avp - portStr);
+                int firstPt = arkime_atoin(avp, ptRemaining);
+                /* well-known static mappings */
+                const char *ptName = NULL;
+                switch (firstPt) {
+                case 0:  ptName = "PCMU";  break;
+                case 3:  ptName = "GSM";   break;
+                case 4:  ptName = "G723";  break;
+                case 8:  ptName = "PCMA";  break;
+                case 9:  ptName = "G722";  break;
+                case 18: ptName = "G729";  break;
+                default: break;
+                }
+                if (ptName)
+                    arkime_field_string_add(sdpCodecField, session, ptName, -1, TRUE);
+            }
+
+        } else if (type == 'a' && inAudio) {
+            /* a=rtpmap:<pt> <encoding>/<clockrate>[/<channels>] */
+            if (valLen > 7 && memcmp(val, "rtpmap:", 7) == 0) {
+                /* skip payload type number */
+                const char *enc = val + 7;
+                int encRemaining = valLen - 7;
+                while (encRemaining > 0 && *enc != ' ') { enc++; encRemaining--; }
+                while (encRemaining > 0 && *enc == ' ') { enc++; encRemaining--; }
+                /* enc now points at "G729/8000" — take part before '/' */
+                int encLen = 0;
+                while (encLen < encRemaining && enc[encLen] != '/' && enc[encLen] != '\r')
+                    encLen++;
+                if (encLen > 0)
+                    arkime_field_string_add(sdpCodecField, session, enc, encLen, TRUE);
+            }
+        }
+
+        offset = lineEnd + 1;
     }
 }
 
@@ -137,6 +278,10 @@ LOCAL int sip_parse_header(ArkimeSession_t *session, const uint8_t *line, int li
     } else if ((colonPos == 14 && strncasecmp(name, "Content-Length", 14) == 0) ||
                (colonPos == 1 && (*name == 'l' || *name == 'L'))) {
         return arkime_atoin(value, valueLen);
+    } else if (colonPos == 12 && strncasecmp(name, "Content-Type", 12) == 0) {
+        /* Signal SDP body by returning -2 when content-type is application/sdp */
+        if (valueLen >= 15 && strncasecmp(value, "application/sdp", 15) == 0)
+            return -2;
     }
 
     return -1;
@@ -252,11 +397,13 @@ LOCAL int sip_parse_response(ArkimeSession_t *session, const uint8_t *line, int 
 
 /******************************************************************************/
 // Process SIP message headers, return Content-Length (0 if not found), set isResponse
+// If the body is application/sdp and data contains it, also parse the SDP.
 LOCAL int sip_process(ArkimeSession_t *session, const uint8_t *data, int len, int *isResponse)
 {
     int offset = 0;
     int isFirst = 1;
     int contentLength = 0;
+    int isSdpBody = 0;
     *isResponse = 0;
 
     while (offset < len) {
@@ -267,7 +414,8 @@ LOCAL int sip_process(ArkimeSession_t *session, const uint8_t *data, int len, in
             break;
 
         if (lineLen == 0) {
-            // Empty line - end of headers
+            // Empty line - end of headers; body follows
+            offset += consumed;
             break;
         }
 
@@ -283,9 +431,18 @@ LOCAL int sip_process(ArkimeSession_t *session, const uint8_t *data, int len, in
             int cl = sip_parse_header(session, data + offset, lineLen);
             if (cl >= 0)
                 contentLength = cl;
+            else if (cl == -2)
+                isSdpBody = 1;
         }
 
         offset += consumed;
+    }
+
+    /* Parse SDP body if present and content-type was application/sdp */
+    if (isSdpBody && contentLength > 0 && offset < len) {
+        int bodyAvail = len - offset;
+        int bodyLen   = (contentLength < bodyAvail) ? contentLength : bodyAvail;
+        sip_parse_sdp(session, data + offset, bodyLen);
     }
 
     return contentLength;
@@ -444,6 +601,24 @@ void arkime_parser_init()
                                     ARKIME_FIELD_TYPE_STR_GHASH, ARKIME_FIELD_FLAG_CNT,
                                     "category", "user",
                                     (char *)NULL);
+
+    sdpMediaIpField = arkime_field_define("sip", "ip",
+                                          "sip.media-ip", "Media IP", "sip.mediaIp",
+                                          "SDP connection address for media stream",
+                                          ARKIME_FIELD_TYPE_IP_GHASH, ARKIME_FIELD_FLAG_CNT,
+                                          (char *)NULL);
+
+    sdpMediaPortField = arkime_field_define("sip", "integer",
+                                            "sip.media-port", "Media Port", "sip.mediaPort",
+                                            "SDP media port for RTP stream",
+                                            ARKIME_FIELD_TYPE_INT_GHASH, ARKIME_FIELD_FLAG_CNT,
+                                            (char *)NULL);
+
+    sdpCodecField = arkime_field_define("sip", "termfield",
+                                        "sip.codec", "Codec", "sip.codec",
+                                        "Audio codec negotiated in SDP",
+                                        ARKIME_FIELD_TYPE_STR_GHASH, ARKIME_FIELD_FLAG_CNT,
+                                        (char *)NULL);
 
     // UDP classifiers
     arkime_parsers_classifier_register_udp("sip", NULL, 0, (uint8_t *)"SIP/2.0", 7, sip_udp_classify);
