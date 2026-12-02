@@ -75,6 +75,9 @@ class CronAPIs {
       const info = await Db.getQueriesNode();
       if (info.node === undefined) {
         console.log(`WARNING - No cronQueries=true found in ${Config.debug ? ArkimeConfig.configFile : 'config'}, one and only one node MUST have cronQueries=true set for cron/hunts to work`);
+        // no primary viewer to make $internal, so each viewer tries (only
+        // the first makes it, and racers keep the same one)
+        ShortcutAPIs.createInternalShortcut();
       } else if (Date.now() - info.updateTime > 2 * 60 * 1000) {
         console.log(`WARNING - cronQueries=true node '${info.node}' hasn't checked in lately, cron/hunts might be broken`);
       }

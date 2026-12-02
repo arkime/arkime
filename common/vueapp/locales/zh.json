@@ -2781,6 +2781,7 @@
       "usersMustBeString": "用户字段必须是字符串",
       "viewMustBeString": "视图必须是字符串",
       "nameExists": "名为 {name} 的快捷方式已存在",
+      "nameReserved": "只有管理员可以将快捷方式命名为 internal",
       "created": "新快捷方式已创建！",
       "errorCreating": "创建快捷方式出错",
       "locked": "已锁定的快捷方式。请使用 db.pl 脚本来更新此快捷方式。",

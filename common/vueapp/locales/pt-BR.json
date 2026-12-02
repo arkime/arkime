@@ -2781,6 +2781,7 @@
       "usersMustBeString": "O campo de usuários deve ser uma string",
       "viewMustBeString": "A visualização deve ser uma string",
       "nameExists": "Um atalho com o nome, {name}, já existe",
+      "nameReserved": "Somente um administrador pode dar o nome internal a um atalho",
       "created": "Novo atalho criado!",
       "errorCreating": "Erro ao criar atalho",
       "locked": "Atalho Bloqueado. Use o script db.pl para atualizar este atalho.",

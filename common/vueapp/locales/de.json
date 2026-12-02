@@ -2781,6 +2781,7 @@
       "usersMustBeString": "Benutzerfeld muss eine Zeichenkette sein",
       "viewMustBeString": "Ansicht muss eine Zeichenkette sein",
       "nameExists": "Eine Verknüpfung mit dem Namen {name} existiert bereits",
+      "nameReserved": "Nur ein Admin kann eine Verknüpfung internal nennen",
       "created": "Neue Verknüpfung erstellt!",
       "errorCreating": "Fehler beim Erstellen der Verknüpfung",
       "locked": "Gesperrte Verknüpfung. Verwenden Sie das db.pl-Skript, um diese Verknüpfung zu aktualisieren.",

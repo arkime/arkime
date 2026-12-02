@@ -272,6 +272,10 @@ class ShortcutAPIs {
     const user = req.settingUser;
     if (!user) { return res.send({}); }
 
+    if (req.body.name === 'internal' && !req.user.hasRole('arkimeAdmin')) {
+      return res.serverError(403, 'Only an admin can name a shortcut internal', 'api.shortcuts.nameReserved');
+    }
+
     const nameCheckParams = { nameCheck: req.body.name, all: true };
 
     ShortcutAPIs.#shortcutMutex.lock().then(async () => {
@@ -397,6 +401,11 @@ class ShortcutAPIs {
 
       if (fetchedSource.locked) {
         return res.serverError(403, 'Locked Shortcut. Use db.pl script to update this shortcut.', 'api.shortcuts.locked');
+      }
+
+      // one already named internal (from before it was reserved) keeps its name
+      if (req.body.name === 'internal' && fetchedSource.name !== 'internal' && !req.user.hasRole('arkimeAdmin')) {
+        return res.serverError(403, 'Only an admin can name a shortcut internal', 'api.shortcuts.nameReserved');
       }
 
       const nameCheckParams = { nameCheck: req.body.name, excludeId: req.params.id, all: true };
