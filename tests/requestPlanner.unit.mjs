@@ -9,7 +9,7 @@ dashboard's widgets make. Run with `npm run test:unit`.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { createPlanner, groupRequests, mergeKey, stableJson, DEFAULT_CONNECTION_FIELDS, MAX_SUMMARY_WIDGETS } =
+const { createPlanner, groupRequests, mergeKey, stableJson, DEFAULT_CONNECTION_FIELDS, MAX_SUMMARY_WIDGETS, MAX_HOLD_MS } =
   await import('../viewer/vueapp/src/components/summary/widgets/requestPlanner.js');
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -241,14 +241,63 @@ describe('createPlanner', () => {
     assert.equal(h.tracked[1].result.serverMs, '9');
   });
 
-  test('the widgets on screen go first, the rest right behind without waiting', async () => {
+  test('the widgets on screen go first, the rest once they are answered', async () => {
     const h = harness({ visible: (owner) => owner !== 'below' });
     h.planner.request({ url: 'api/spigraph', data: { exp: 'below' }, owner: 'below' });
     h.planner.request({ url: 'api/spigraph', data: { exp: 'top' }, owner: 'top' });
     await h.flush();
-    // nothing is answered yet and no timer has run: both are out, on screen first
+    // a slot is free, but the off screen one waits for the on screen one
+    assert.deepEqual(h.sends.map(s => s.data.exp), ['top']);
+    h.sends[0].resolve({ data: {} });
+    await tick();
     assert.deepEqual(h.sends.map(s => s.data.exp), ['top', 'below']);
-    assert.equal(h.timers.length, 0);
+  });
+
+  test('a slow on screen widget holds the rest back only so long', async () => {
+    const h = harness({ visible: (owner) => owner !== 'below' });
+    h.planner.request({ url: 'api/spigraph', data: { exp: 'top' }, owner: 'top' });
+    h.planner.request({ url: 'api/spigraph', data: { exp: 'below' }, owner: 'below' });
+    await h.flush();
+    assert.equal(h.sends.length, 1);
+    h.runTimers(MAX_HOLD_MS);
+    await tick();
+    assert.deepEqual(h.sends.map(s => s.data.exp), ['top', 'below']);
+  });
+
+  test('a held widget scrolled into view goes next', async () => {
+    const shown = new Set(['top']);
+    const h = harness({ visible: (owner) => shown.has(owner), maxInFlight: 1 });
+    h.planner.request({ url: 'api/spigraph', data: { exp: 'top' }, owner: 'top' });
+    h.planner.request({ url: 'api/spigraph', data: { exp: 'below1' }, owner: 'below1' });
+    h.planner.request({ url: 'api/spigraph', data: { exp: 'below2' }, owner: 'below2' });
+    await h.flush();
+    shown.add('below2');
+    h.planner.recheck();
+    h.sends[0].resolve({ data: {} });
+    await tick();
+    assert.deepEqual(h.sends.map(s => s.data.exp), ['top', 'below2']);
+    h.sends[1].resolve({ data: {} });
+    await tick();
+    assert.deepEqual(h.sends.map(s => s.data.exp), ['top', 'below2', 'below1']);
+  });
+
+  test("an earlier load's hold timer lets nothing of the next load go", async () => {
+    const h = harness({ visible: (owner) => owner !== 'below' });
+    h.planner.request({ url: 'api/spigraph', data: { exp: 'top' }, owner: 'top' });
+    h.planner.request({ url: 'api/spigraph', data: { exp: 'below' }, owner: 'below' });
+    await h.flush();
+    const stale = h.timers.splice(0);
+    h.sends[0].resolve({ data: {} });
+    await tick();
+    h.sends[1].resolve({ data: {} });
+    await tick();
+    // the next load: its off screen widget waits for its on screen one
+    h.planner.request({ url: 'api/spigraph', data: { exp: 'top2' }, owner: 'top' });
+    h.planner.request({ url: 'api/spigraph', data: { exp: 'below2' }, owner: 'below' });
+    await h.flush();
+    for (const timer of stale) { timer.fn(); }
+    await tick();
+    assert.deepEqual(h.sends.slice(2).map(s => s.data.exp), ['top2']);
   });
 
   test('a later on screen request jumps ahead of off screen ones still waiting for a slot', async () => {

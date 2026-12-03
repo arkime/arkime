@@ -4294,9 +4294,10 @@ class SessionAPIs {
         if (bucket.self) { combine(bucket, bucket.self, -1); }
         delete bucket.self;
       }
-      // ranked as the script's terms were: by the widget's value, ties by key
+      // ranked as the script's terms were: by the widget's value, ties by
+      // sessions then key
       const rank = (bucket) => (spec.sortExp ? bucketMetrics(bucket, spec)[spec.sortExp] : bucket.doc_count);
-      const buckets = [...byKey.values()].sort((a, b) => (rank(b) - rank(a)) || (a.key < b.key ? -1 : (a.key > b.key ? 1 : 0)));
+      const buckets = [...byKey.values()].sort((a, b) => (rank(b) - rank(a)) || (b.doc_count - a.doc_count) || (a.key < b.key ? -1 : (a.key > b.key ? 1 : 0)));
       return { ...exact, aggregations: { [spec.aggName]: { buckets: buckets.slice(0, spec.length) } } };
     }
 
@@ -4371,6 +4372,33 @@ class SessionAPIs {
         if (complete) { break; }
       }
       return answer;
+    }
+
+    // A bottom N (fewest sessions, or least of a metric: the fewest distinct
+    // hosts, say) on OpenSearch/Elasticsearch. Each shard sends only its own
+    // bottom values, and a value is counted from the shards that sent it, so
+    // one common on most daily indices but rare on one comes back counted
+    // from that one alone and ranks as rare. The bottom values of every shard
+    // (5 for every value wanted) are searched again by name, which every
+    // shard answers in full for each of them, and the database ranks them
+    // again by their whole counts
+    function bottomExact (spec) {
+      return !spec.total && Db.sessionsOnEs() && spec.order === 'asc' && spec.orderBy !== 'key' && !!spec.dbField &&
+        !spec.rankCandidates && !spec.bucketInterval && !spec.isSpecial && !spec.pairDbField && !spec.other;
+    }
+
+    async function searchBottomExact (indices, options, wquery, spec, metricAggs, widgetAggs, termsOrder) {
+      const size = spec.length * 5;
+      const first = await Db.searchSessions(indices, {
+        ...wquery, aggregations: { [spec.aggName]: { terms: { field: spec.dbField, size, order: termsOrder }, aggs: metricAggs } }
+      }, options);
+      const candidates = [...new Set((first.aggregations?.[spec.aggName]?.buckets ?? []).map(b => b.key))];
+      if (!candidates.length) { return first; }
+      const exact = await Db.searchSessions(indices, {
+        ...wquery, aggregations: { [spec.aggName]: { terms: { field: spec.dbField, size: candidates.length, include: candidates, order: termsOrder }, aggs: widgetAggs } }
+      }, options);
+      const buckets = exact.aggregations?.[spec.aggName]?.buckets ?? [];
+      return { ...exact, aggregations: { [spec.aggName]: { buckets: buckets.slice(0, spec.length) } } };
     }
 
     function ipDstPortProcessor(ipPortItem) {
@@ -4570,9 +4598,12 @@ class SessionAPIs {
           // a percentile's candidates are the values with the most sessions,
           // whichever end of the ranking is wanted (convert ranks them)
           const byCount = !spec.orderAggKey || spec.rankCandidates;
+          // a metric's ties go to the value with more sessions: of the many
+          // values seen from just one host, the one it used most comes first,
+          // not the first from A to Z
           const termsOrder = spec.orderBy === 'key'
             ? { _key: spec.order }
-            : (byCount ? { _count: spec.rankCandidates ? 'desc' : spec.order } : { [spec.orderAggKey]: spec.order });
+            : (byCount ? { _count: spec.rankCandidates ? 'desc' : spec.order } : [{ [spec.orderAggKey]: spec.order }, { _count: 'desc' }]);
           const termsSize = spec.rankCandidates || spec.length;
 
           const widgetAggs = { ...extraAggs, ...metricAggs, ...boxAggsFor(spec) };
@@ -4652,6 +4683,8 @@ class SessionAPIs {
             phase2 = await searchPairLevels(indices, options, wquery, spec, widgetAggs, termsOrder);
           } else if (ipBothSides(spec)) {
             phase2 = await searchIpBothSides(indices, options, wquery, spec, widgetAggs, termsOrder);
+          } else if (bottomExact(spec)) {
+            phase2 = await searchBottomExact(indices, searchOptions, wquery, spec, metricAggs, widgetAggs, termsOrder);
           } else {
             if (ipDstPortLevels(spec)) { phase2 = await searchIpDstPortLevels(indices, options, wquery, spec, widgetAggs, termsOrder); }
             phase2 ??= await Db.searchSessions(indices, wquery, searchOptions);

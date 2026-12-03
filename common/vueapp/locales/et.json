@@ -2781,6 +2781,7 @@
       "usersMustBeString": "Kasutajate väli peab olema sõne",
       "viewMustBeString": "Vaade peab olema sõne",
       "nameExists": "Otsetee nimega {name} on juba olemas",
+      "nameReserved": "Ainult administraator saab panna otsetee nimeks internal",
       "created": "Uus otsetee loodud!",
       "errorCreating": "Viga otsetee loomisel",
       "locked": "Lukustatud otsetee. Kasutage db.pl skripti selle otsetee uuendamiseks.",

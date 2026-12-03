@@ -1,4 +1,4 @@
-use Test::More tests => 270;
+use Test::More tests => 274;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -369,6 +369,20 @@ foreach my $item (@{$bChunk->{data}}) {
     $prev = $item->{value};
 }
 ok($sorted, "bottom-N metric data is ranked ascending");
+
+# Bottom-N by distinct values (the dashboards' rarest): each value's whole
+# count, as every value's widget (all of them, so exact) has it, and none
+# lower left out
+$chunks = postSummary("/api/sessions/summary?date=-1", {
+    widgets => [ { id => 'wRarest', field => 'ip.src', length => 5, order => 'asc', metrics => ['sessions', 'ip.dst'], sortMetric => 'ip.dst', metricType => 'ip.dst', metricAgg => 'cardinality' },
+                 { id => 'wRareAll', field => 'ip.src', length => 1000, order => 'desc', metrics => ['sessions', 'ip.dst'], sortMetric => 'ip.dst', metricType => 'ip.dst', metricAgg => 'cardinality' } ]
+});
+my %rareAll = map { $_->{item} => $_->{value} } @{getChunk($chunks, 'wRareAll')->{data}};
+my @rarest = @{getChunk($chunks, 'wRarest')->{data}};
+is(scalar @rarest, 5, "bottom-N by distinct values has 5 values");
+is_deeply([map { $_->{value} } @rarest], [map { $rareAll{$_->{item}} } @rarest], "bottom-N by distinct values has each value's whole count");
+my %inRarest = map { $_->{item} => 1 } @rarest;
+ok(!grep({ !$inRarest{$_} && $rareAll{$_} < $rarest[-1]->{value} } keys %rareAll), "bottom-N by distinct values leaves no lower value out");
 
 # the default order of widgets without one comes from the query, like the
 # default length (a GET's, or a POST url's: the body is merged into the query)

@@ -168,6 +168,18 @@ describe('buckets with no values for the order metric', () => {
   });
 });
 
+describe('an order of several keys', () => {
+  // a metric first, its ties by count: the summary's rarest values (fewest
+  // distinct hosts) with the most used of each tie first
+  const query = { a: { terms: { field: 'tls.ja4', size: 5, order: [{ m: 'asc' }, { _count: 'desc' }] }, aggs: { m: { max: { field: 'x' } } } } };
+  const cluster1 = { a: terms([{ key: 'p', doc_count: 2, m: { value: 1 } }, { key: 'q', doc_count: 9, m: { value: 1 } }]) };
+  const cluster2 = { a: terms([{ key: 'r', doc_count: 5, m: { value: 1 } }, { key: 's', doc_count: 50, m: { value: 3 } }]) };
+
+  test('each key breaks the ties of the one before', () => {
+    assert.deepEqual(merge(query, cluster1, cluster2).a.buckets.map(b => b.key), ['q', 'r', 'p', 's']);
+  });
+});
+
 describe('histogram buckets', () => {
   const bucket = (key, docCount, bytes) => ({ key, doc_count: docCount, bytes: { value: bytes } });
   const histogram = (buckets) => ({ buckets });

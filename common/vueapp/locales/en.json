@@ -2781,6 +2781,7 @@
       "usersMustBeString": "Users field must be a string",
       "viewMustBeString": "View must be a string",
       "nameExists": "A shortcut with the name, {name}, already exists",
+      "nameReserved": "Only an admin can name a shortcut internal",
       "created": "Created new shortcut!",
       "errorCreating": "Error creating shortcut",
       "locked": "Locked Shortcut. Use db.pl script to update this shortcut.",

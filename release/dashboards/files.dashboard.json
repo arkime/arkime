@@ -5,7 +5,7 @@
     "version": 1,
     "folder": "Analysis",
     "colorScheme": "rainbow",
-    "expression": "http.md5 == EXISTS! || email.bodymagic == EXISTS! || smb.fn == EXISTS! || ftp.filename == EXISTS! || tftp.filename == EXISTS!",
+    "expression": "http.md5 == EXISTS! || email.bodymagic == EXISTS! || smb.fn == EXISTS! || ftp.filename == EXISTS! || tftp.filename == EXISTS! || http.bodymagic == [application/x-dosexec, application/x-executable, application/x-msdownload, application/vnd.microsoft.portable-executable, application/x-elf, application/x-mach-binary, application/zip, application/x-rar, application/x-7z-compressed, application/gzip, application/x-gzip]",
     "widgets": [
       {
         "id": "w0",
@@ -139,6 +139,24 @@
           "stoptime",
           "ip.src",
           "ip.dst",
+          "host.http",
+          "http.uri.path",
+          "http.bodymagic"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20,
+        "title": "Executables served under a name that hides it",
+        "expression": "http.bodymagic == [application/x-dosexec, application/x-executable, application/x-msdownload, application/vnd.microsoft.portable-executable, application/x-elf, application/x-mach-binary] && http.uri.path != [*.exe, *.EXE, *.Exe, *.dll, *.DLL, *.msi, *.MSI, *.msu, *.sys, *.scr, *.com, *.bin, *.so, *.elf, *.dylib, /filestreamingservice/files/*]"
+      },
+      {
+        "id": "w15",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
           "protocols",
           "http.uri",
           "smb.fn",
@@ -169,7 +187,8 @@
       "Executable and archive URIs": "URIs von ausführbaren Dateien und Archiven",
       "HTTP body MD5s": "HTTP-Body-MD5s",
       "Hosts serving executables and archives": "Hosts, die ausführbare Dateien und Archive ausliefern",
-      "Clients fetching executables and archives": "Clients, die ausführbare Dateien und Archive abrufen"
+      "Clients fetching executables and archives": "Clients, die ausführbare Dateien und Archive abrufen",
+      "Executables served under a name that hides it": "Ausführbare Dateien unter einem verschleiernden Namen"
     },
     "es": {
       "Files": "Archivos",
@@ -187,7 +206,8 @@
       "Executable and archive URIs": "URIs de ejecutables y archivos comprimidos",
       "HTTP body MD5s": "MD5 de cuerpos HTTP",
       "Hosts serving executables and archives": "Hosts que sirven ejecutables y archivos comprimidos",
-      "Clients fetching executables and archives": "Clientes que descargan ejecutables y archivos comprimidos"
+      "Clients fetching executables and archives": "Clientes que descargan ejecutables y archivos comprimidos",
+      "Executables served under a name that hides it": "Ejecutables servidos con un nombre que lo oculta"
     },
     "et": {
       "Files": "Failid",
@@ -205,7 +225,8 @@
       "Executable and archive URIs": "Käivitatavate failide ja arhiivide URI-d",
       "HTTP body MD5s": "HTTP-keha MD5-d",
       "Hosts serving executables and archives": "Käivitatavaid faile ja arhiive pakkuvad hostid",
-      "Clients fetching executables and archives": "Käivitatavaid faile ja arhiive laadivad kliendid"
+      "Clients fetching executables and archives": "Käivitatavaid faile ja arhiive laadivad kliendid",
+      "Executables served under a name that hides it": "Käivitatavad failid, mille nimi seda varjab"
     },
     "fr": {
       "Files": "Fichiers",
@@ -223,7 +244,8 @@
       "Executable and archive URIs": "URI d'exécutables et d'archives",
       "HTTP body MD5s": "MD5 des corps HTTP",
       "Hosts serving executables and archives": "Hôtes servant des exécutables et archives",
-      "Clients fetching executables and archives": "Clients récupérant des exécutables et archives"
+      "Clients fetching executables and archives": "Clients récupérant des exécutables et archives",
+      "Executables served under a name that hides it": "Exécutables servis sous un nom qui le masque"
     },
     "ja": {
       "Files": "ファイル",
@@ -241,7 +263,8 @@
       "Executable and archive URIs": "実行ファイルとアーカイブの URI",
       "HTTP body MD5s": "HTTP ボディ MD5",
       "Hosts serving executables and archives": "実行ファイルとアーカイブを配信するホスト",
-      "Clients fetching executables and archives": "実行ファイルとアーカイブを取得するクライアント"
+      "Clients fetching executables and archives": "実行ファイルとアーカイブを取得するクライアント",
+      "Executables served under a name that hides it": "実行ファイルと分からない名前で配信された実行ファイル"
     },
     "ko": {
       "Files": "파일",
@@ -259,7 +282,8 @@
       "Executable and archive URIs": "실행 파일 및 압축 파일 URI",
       "HTTP body MD5s": "HTTP 본문 MD5",
       "Hosts serving executables and archives": "실행 파일 및 압축 파일을 제공하는 호스트",
-      "Clients fetching executables and archives": "실행 파일 및 압축 파일을 가져오는 클라이언트"
+      "Clients fetching executables and archives": "실행 파일 및 압축 파일을 가져오는 클라이언트",
+      "Executables served under a name that hides it": "실행 파일임을 숨기는 이름으로 제공된 실행 파일"
     },
     "pt-BR": {
       "Files": "Arquivos",
@@ -277,7 +301,8 @@
       "Executable and archive URIs": "URIs de executáveis e arquivos compactados",
       "HTTP body MD5s": "MD5s de corpos HTTP",
       "Hosts serving executables and archives": "Hosts que servem executáveis e arquivos compactados",
-      "Clients fetching executables and archives": "Clientes que baixam executáveis e arquivos compactados"
+      "Clients fetching executables and archives": "Clientes que baixam executáveis e arquivos compactados",
+      "Executables served under a name that hides it": "Executáveis servidos com um nome que o esconde"
     },
     "zh": {
       "Files": "文件",
@@ -295,7 +320,8 @@
       "Executable and archive URIs": "可执行文件和压缩包 URI",
       "HTTP body MD5s": "HTTP 正文 MD5",
       "Hosts serving executables and archives": "提供可执行文件和压缩包的主机",
-      "Clients fetching executables and archives": "获取可执行文件和压缩包的客户端"
+      "Clients fetching executables and archives": "获取可执行文件和压缩包的客户端",
+      "Executables served under a name that hides it": "以隐藏其性质的名称提供的可执行文件"
     },
     "x-pl": {
       "Files": "Ilesfay",
@@ -313,7 +339,8 @@
       "Executable and archive URIs": "Executableway andway archiveway URIsway",
       "HTTP body MD5s": "HTTPay odybay MDay5say",
       "Hosts serving executables and archives": "Ostshay ervingsay executablesway andway archivesway",
-      "Clients fetching executables and archives": "Ientsclay etchingfay executablesway andway archivesway"
+      "Clients fetching executables and archives": "Ientsclay etchingfay executablesway andway archivesway",
+      "Executables served under a name that hides it": "Executablesway ervedsay underway away amenay atthay ideshay itway"
     }
   }
 }

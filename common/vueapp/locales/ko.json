@@ -2781,6 +2781,7 @@
       "usersMustBeString": "사용자 필드는 문자열이어야 합니다",
       "viewMustBeString": "뷰는 문자열이어야 합니다",
       "nameExists": "이름이 {name}인 바로가기가 이미 존재합니다",
+      "nameReserved": "관리자만 바로가기 이름을 internal로 지정할 수 있습니다",
       "created": "새 바로가기가 생성되었습니다!",
       "errorCreating": "바로가기 생성 오류",
       "locked": "잠긴 바로가기입니다. 이 바로가기를 업데이트하려면 db.pl 스크립트를 사용하세요.",

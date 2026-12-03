@@ -96,3 +96,8 @@ const planner = createPlanner({
 export function dashboardRequest ({ url, data, signal, queryLabel, queryOwner }) {
   return planner.request({ url, data, signal, label: queryLabel, owner: queryOwner });
 }
+
+/** The page scrolled: the held widgets now on screen go next. */
+export function recheckVisible () {
+  planner.recheck();
+}

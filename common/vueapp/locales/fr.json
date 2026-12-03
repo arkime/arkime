@@ -2781,6 +2781,7 @@
       "usersMustBeString": "Le champ des utilisateurs doit être une chaîne",
       "viewMustBeString": "La vue doit être une chaîne",
       "nameExists": "Un raccourci avec le nom {name} existe déjà",
+      "nameReserved": "Seul un administrateur peut nommer un raccourci internal",
       "created": "Nouveau raccourci créé !",
       "errorCreating": "Erreur lors de la création du raccourci",
       "locked": "Raccourci verrouillé. Utilisez le script db.pl pour mettre à jour ce raccourci.",

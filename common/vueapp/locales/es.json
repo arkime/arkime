@@ -2781,6 +2781,7 @@
       "usersMustBeString": "El campo de usuarios debe ser una cadena de texto",
       "viewMustBeString": "La vista debe ser una cadena de texto",
       "nameExists": "Ya existe un atajo con el nombre {name}",
+      "nameReserved": "Solo un administrador puede llamar internal a un atajo",
       "created": "¡Nuevo atajo creado!",
       "errorCreating": "Error al crear el atajo",
       "locked": "Atajo bloqueado. Use el script db.pl para actualizar este atajo.",

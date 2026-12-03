@@ -303,6 +303,7 @@ class BuildQuery {
       prefix: internals.prefix,
       emailSearch: true, // Expression was set by admin, so assume email search ok
       shortcuts: shortcuts || {},
+      defaultShortcuts: internals.defaultShortcuts,
       shortcutTypeMap: internals.shortcutTypeMap
     };
 
@@ -553,6 +554,7 @@ class BuildQuery {
       prefix: internals.prefix,
       emailSearch: req.user.getPermission('emailSearch') === true,
       shortcuts: shortcuts || {},
+      defaultShortcuts: internals.defaultShortcuts,
       shortcutTypeMap: internals.shortcutTypeMap
     };
 

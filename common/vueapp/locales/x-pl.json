@@ -2782,6 +2782,7 @@
       "usersMustBeString": "Usersway ieldfay ustmay ebay away ingstray",
       "viewMustBeString": "Viewway ustmay ebay away ingstray",
       "nameExists": "Away ortcutshay ithway ethay amenay, {name}, alreadyway existsway",
+      "nameReserved": "Onlyway anway adminway ancay amenay away ortcutshay internal",
       "created": "Eatedcray ewnay ortcutshay!",
       "errorCreating": "Errorway eatingcray ortcutshay",
       "locked": "Ockedlay Ortcutshay. Useway db.pl iptscray otay updateway isthay ortcutshay.",

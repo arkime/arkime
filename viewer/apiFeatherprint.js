@@ -1275,6 +1275,7 @@ class FeatherprintAPIs {
       prefix: internals.prefix,
       emailSearch: true, // expression was set by an admin
       shortcuts: shortcuts || {},
+      defaultShortcuts: internals.defaultShortcuts,
       shortcutTypeMap: internals.shortcutTypeMap
     };
     for (const expression of user.getExpressions()) {
