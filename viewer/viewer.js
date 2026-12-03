@@ -219,10 +219,11 @@ if (ArkimeConfig.regressionTests) {
   // Override default lastUsed min write interval for tests
   User.lastUsedMinInterval = 1000;
 
-  app.get('/regressionTests/makeToken', (req, res, next) => {
+  app.get('/regressionTests/makeToken', async (req, res, next) => {
     req.user = {
       userId: req.query.arkimeRegressionUser ?? 'anonymous'
     };
+    await Auth.cookieReady();
     setCookie(req, res);
     return res.end();
   });
@@ -767,11 +768,11 @@ function setCookie (req, res, next) {
 
   res.cookie( // send cookie for basic, non admin functions
     'ARKIME-COOKIE',
-    Auth.obj2auth({
+    Auth.obj2cookie({
       date: Date.now(),
       pid: process.pid,
       userId: req.user.userId
-    }),
+    }, 'ARKIME-COOKIE'),
     cookieOptions
   );
 
@@ -786,7 +787,11 @@ function checkCookieToken (req, res, next) {
   }
 
   const cookie = req.headers['x-arkime-cookie'];
-  req.token = Auth.auth2obj(cookie);
+  try {
+    req.token = Auth.cookie2obj(cookie, 'ARKIME-COOKIE');
+  } catch (err) { // a page from before an upgrade or a salt change
+    return res.serverError(500, 'Timeout - Please try reloading page and repeating the action', 'api.viewer.sessionTimeout');
+  }
   const diff = Math.abs(Date.now() - req.token.date);
   if (diff > 2400000 || /* req.token.pid !== process.pid || */
       req.token.userId !== req.user.userId) {

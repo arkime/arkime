@@ -820,11 +820,10 @@ app.get('/_template/MULTIPREFIX_sessions3_template', (req, res) => {
 });
 app.put('/_template/MULTIPREFIX_sessions3_template', simpleGather1Cluster);
 
+// one misconfigured multi-viewer must not stop multies for the others
 app.put('/arkime_sids_v50', (req, res) => {
-  console.log('ERROR - Please set usersDbUrl and usersDbPrefix in config.ini for multi-viewer. Maybe something like');
-  console.log('usersDbUrl=http://localhost:9200');
-  console.log('usersDbPrefix=arkime');
-  process.exit(1);
+  console.log('ERROR - a multi-viewer tried to create the sessions store, set usersDbUrl and usersDbPrefix in its config.ini');
+  res.status(400).send({ error: { type: 'illegal_argument_exception', reason: 'set usersDbUrl and usersDbPrefix for a multi-viewer' }, status: 400 });
 });
 
 app.get(['/users/user/:user', '/users/_doc/:user'], async (req, res) => {
