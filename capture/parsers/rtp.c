@@ -24,6 +24,8 @@ LOCAL int jitterMaxField;
 LOCAL int mosField;
 
 #define RTP_MAX_STREAMS    8
+// SSRCs seen once remembered at a time, see RTPCandidate_t
+#define RTP_MAX_CANDIDATES 4
 // In order packets needed after the first before a stream is believed
 #define RTP_MIN_SEQUENTIAL 3
 // Packets looked at before giving up on a session that hasn't produced a stream
@@ -68,13 +70,26 @@ typedef struct {
     uint8_t  haveBase;       // firstArrival, lastArrival, firstTs and lastTs are set
 } RTPStream_t;
 
+// The first packet of a SSRC. Data that only looks like a RTP header has a new
+// SSRC in every packet, so a stream isn't allocated until its SSRC comes back.
 typedef struct {
-    RTPStream_t streams[RTP_MAX_STREAMS];
-    uint8_t     num;
-    uint8_t     probed;
-    uint8_t     other;
-    uint8_t     isRtp;
-    uint8_t     isRtcp;
+    uint64_t arrival;        // usec
+    uint32_t ssrc;
+    uint32_t ts;
+    uint16_t seq;
+    uint8_t  pt;
+    uint8_t  used;
+} RTPCandidate_t;
+
+typedef struct {
+    RTPStream_t   *streams;  // RTP_MAX_STREAMS of them, NULL until a SSRC is seen twice
+    RTPCandidate_t candidates[RTP_MAX_CANDIDATES];
+    uint8_t        num;
+    uint8_t        nextCandidate;
+    uint8_t        probed;
+    uint8_t        other;
+    uint8_t        isRtp;
+    uint8_t        isRtcp;
 } RTPInfo_t;
 
 /******************************************************************************/
@@ -233,10 +248,8 @@ LOCAL uint32_t rtp_guess_clock_rate(double rate)
 
 /******************************************************************************/
 // RFC 3550 A.8, in ms using the packet arrival time
-LOCAL void rtp_update_jitter(const ArkimeSession_t *session, RTPStream_t *stream, uint32_t ts)
+LOCAL void rtp_update_jitter(RTPStream_t *stream, uint64_t arrival, uint32_t ts)
 {
-    const uint64_t arrival = (uint64_t)session->lastPacket.tv_sec * 1000000 + session->lastPacket.tv_usec;
-
     // The first media packet of the stream, or since it restarted
     if (!stream->haveBase) {
         stream->haveBase = 1;
@@ -288,10 +301,49 @@ LOCAL RTPStream_t *rtp_find_stream(RTPInfo_t *rtp, uint32_t ssrc)
 }
 
 /******************************************************************************/
+LOCAL RTPCandidate_t *rtp_find_candidate(RTPInfo_t *rtp, uint32_t ssrc)
+{
+    for (int i = 0; i < RTP_MAX_CANDIDATES; i++) {
+        if (rtp->candidates[i].used && rtp->candidates[i].ssrc == ssrc)
+            return &rtp->candidates[i];
+    }
+    return NULL;
+}
+
+/******************************************************************************/
+// Remember the first packet of a SSRC, replacing the others in turn when full
+LOCAL void rtp_add_candidate(RTPInfo_t *rtp, uint32_t ssrc, uint8_t pt, uint16_t seq, uint32_t ts, uint64_t arrival)
+{
+    RTPCandidate_t *cand = NULL;
+
+    for (int i = 0; i < RTP_MAX_CANDIDATES; i++) {
+        if (!rtp->candidates[i].used) {
+            cand = &rtp->candidates[i];
+            break;
+        }
+    }
+
+    if (!cand) {
+        cand = &rtp->candidates[rtp->nextCandidate];
+        rtp->nextCandidate = (rtp->nextCandidate + 1) % RTP_MAX_CANDIDATES;
+    }
+
+    cand->arrival = arrival;
+    cand->ssrc = ssrc;
+    cand->ts = ts;
+    cand->seq = seq;
+    cand->pt = pt;
+    cand->used = 1;
+}
+
+/******************************************************************************/
 // Start a stream with its first packet, NULL if there is no room
 LOCAL RTPStream_t *rtp_new_stream(RTPInfo_t *rtp, uint32_t ssrc, uint8_t pt, uint16_t seq)
 {
     RTPStream_t *stream = NULL;
+
+    if (!rtp->streams)
+        rtp->streams = ARKIME_SIZE_ALLOC0("rtp streams", sizeof(RTPStream_t) * RTP_MAX_STREAMS);
 
     if (rtp->num < RTP_MAX_STREAMS) {
         stream = &rtp->streams[rtp->num++];
@@ -354,19 +406,31 @@ LOCAL int rtp_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data
     const uint32_t ts = ((uint32_t)data[4] << 24) | (data[5] << 16) | (data[6] << 8) | data[7];
     const uint32_t ssrc = ((uint32_t)data[8] << 24) | (data[9] << 16) | (data[10] << 8) | data[11];
 
+    const uint64_t arrival = (uint64_t)session->lastPacket.tv_sec * 1000000 + session->lastPacket.tv_usec;
+
     RTPStream_t *stream = rtp_find_stream(rtp, ssrc);
     if (!stream) {
-        stream = rtp_new_stream(rtp, ssrc, pt, seq);
+        RTPCandidate_t *cand = rtp_find_candidate(rtp, ssrc);
+        if (!cand) {
+            rtp_add_candidate(rtp, ssrc, pt, seq, ts, arrival);
+            return 0;
+        }
+
+        // The SSRC came back, start the stream with its first packet then add this one
+        stream = rtp_new_stream(rtp, ssrc, cand->pt, cand->seq);
         if (!stream)
             return 0;
-    } else if (!rtp_update_seq(stream, seq)) {
-        return 0;
+        rtp_update_jitter(stream, cand->arrival, cand->ts);
+        cand->used = 0;
     }
+
+    if (!rtp_update_seq(stream, seq))
+        return 0;
 
     // Other payload types in the stream, such as telephone-event or comfort noise,
     // don't follow the media clock
     if (pt == stream->pt)
-        rtp_update_jitter(session, stream, ts);
+        rtp_update_jitter(stream, arrival, ts);
 
     if (!rtp->isRtp && stream->probation == 0) {
         rtp->isRtp = 1;
@@ -473,6 +537,8 @@ LOCAL void rtp_free(ArkimeSession_t *UNUSED(session), void *uw)
 {
     RTPInfo_t *rtp = uw;
 
+    if (rtp->streams)
+        ARKIME_SIZE_FREE("rtp streams", rtp->streams);
     ARKIME_TYPE_FREE(RTPInfo_t, rtp);
 }
 
@@ -498,8 +564,23 @@ LOCAL void rtp_udp_classify(ArkimeSession_t *session, const uint8_t *data, int l
         if (!rtp_is_rtcp(data, len))
             return;
         arkime_session_add_protocol(session, "rtcp");
-    } else if (!rtp_header_len(data, len)) {
-        return;
+    } else {
+        const int hlen = rtp_header_len(data, len);
+        if (!hlen)
+            return;
+
+        // Only the first packet is checked this closely, so a stream with an
+        // unusual one later is still counted.
+        // Payload types RFC 3551 leaves unassigned (35-71, 77-95) or reserves for RTCP (72-76)
+        const uint8_t pt = data[1] & 0x7f;
+        if (pt >= RTP_STATIC_PT_MAX && pt < 96)
+            return;
+
+        // The last byte of a padded packet is the padding length, counting itself.
+        // SRTP puts its tag after the padding, so a padded first SRTP packet is
+        // missed here, but not the first packet the other way or STUN before it.
+        if ((data[0] & 0x20) && (data[len - 1] == 0 || data[len - 1] > len - hlen))
+            return;
     }
 
     // Not tagged rtp until the parser has seen a stream
