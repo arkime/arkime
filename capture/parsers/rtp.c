@@ -149,8 +149,8 @@ LOCAL int rtp_seen(const RTPStream_t *stream, uint16_t behind)
 }
 
 /******************************************************************************/
-// RFC 3550 A.1, except the packets seen during probation and a gap during
-// probation are counted, the first packet of a restart is counted and a packet
+// RFC 3550 A.1, except the packets seen during probation and a gap or a
+// reordered packet during probation are counted, the first packet of a restart is counted and a packet
 // received again is ignored. Returns 1 if the packet belongs to the stream.
 LOCAL int rtp_update_seq(RTPStream_t *stream, uint16_t seq)
 {
@@ -178,6 +178,11 @@ LOCAL int rtp_update_seq(RTPStream_t *stream, uint16_t seq)
             rtp_seen_advance(stream, udelta);
             stream->probation = RTP_MIN_SEQUENTIAL;
             stream->haveBase = 0;
+        } else if (behind < RTP_SEEN_WINDOW) {
+            // Reordered packet, the stream starts at it if it is from before the first packet seen
+            if (behind > stream->cycles + stream->maxSeq - stream->baseSeq)
+                stream->baseSeq = stream->cycles + stream->maxSeq - behind;
+            stream->seen |= (uint64_t)1 << behind;
         } else {
             rtp_init_seq(stream, seq);
             stream->probation = RTP_MIN_SEQUENTIAL;

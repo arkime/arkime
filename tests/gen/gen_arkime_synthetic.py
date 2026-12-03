@@ -57,7 +57,7 @@ Layout:
   - tls_encrypted (2 sessions, 29 packets)
   - quic_1rtt (7 packets)
   - quic_ja4l (2 sessions, 12 packets)
-  - sip_sdp_rtp (14 sessions, SIP SDP bodies over UDP and TCP, RTP with loss, reorder, jitter, duplicates and a restart, RTCP, STUN then RTP, appended last)
+  - sip_sdp_rtp (15 sessions, SIP SDP bodies over UDP and TCP, RTP with loss, reorder, jitter, duplicates and a restart, RTCP, STUN then RTP, appended last)
 
 Run from the tests directory:  python3 gen/gen_arkime_synthetic.py
 main() shifts every section after the LEGACY blob so file timestamps never run backwards
@@ -4988,6 +4988,9 @@ def sec_sip_sdp_rtp():
     #    sender restarts its sequence numbers and timestamps with two
     #    telephone-event packets before the PCMU resumes. All 32 packets are
     #    counted and the new timestamps don't add jitter.
+    # S14 10.9.93.1:40050 <-> 10.9.93.2:40052 UDP: PCMU with the first packets
+    #    out of order. One way the second and third packets are swapped, the
+    #    other way the first two are. Both streams have 12 packets and no loss.
     TS = 1700030000.0
     recs = []
 
@@ -5190,6 +5193,14 @@ def sec_sip_sdp_rtp():
         else:
             payload = rtp(0, 30000 + i, 5000000 + 160 * i, 0x0d0b1e13, bytes([0x59]) * 160)
         udp(TS + 7.6 + i * 0.02, '10.9.92.1', '10.9.92.2', 40040, 40042, payload)
+
+    # --- S14: the first packets arrive out of order ---
+    for n, i in enumerate([0, 2, 1] + list(range(3, 12))):
+        udp(TS + 7.7 + n * 0.02, '10.9.93.1', '10.9.93.2', 40050, 40052,
+            rtp(0, 1100 + i, 160 * i, 0x0d0b1e14, bytes([0x5a]) * 160))
+    for n, i in enumerate([1, 0] + list(range(2, 12))):
+        udp(TS + 7.71 + n * 0.02, '10.9.93.2', '10.9.93.1', 40052, 40050,
+            rtp(0, 1200 + i, 160 * i, 0x0d0b1e24, bytes([0x5b]) * 160))
 
     out = b''
     for ts, _, pkt in sorted(recs):
