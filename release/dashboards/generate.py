@@ -424,7 +424,7 @@ D['http'] = protocol('HTTP', '[http, http2]', P, [
     table('http.request.referer', title='Referrers'), table('http.response.location', title='Redirect targets'),
     table('http.uri.path', title='URI paths'),
     table('ip.src', metrics=['sessions', 'http.bodylen.src'], sortMetric='http.bodylen.src', title='Top uploaders: request body bytes'),
-    bar('http.statuscode', length=6, bucketInterval=100, title='Responses by status class (100-199, 200-299, ...)'),
+    bar('http.statuscode', length=6, w=4, h=2, bucketInterval=100, title='Responses by status class (100-199, 200-299, ...)'),
 ], ['ip.src', 'ip.dst', 'http.method', 'host.http', 'http.uri', 'http.statuscode'], 'http.statuscode')
 
 D['dns'] = protocol('DNS', 'dns', P, [
@@ -453,7 +453,7 @@ D['tls'] = protocol('TLS', '[tls, dtls]', P, [
     bar('cert.remainingDays', length=20, bucketInterval=30, title='Days until certificate expiry (ranges of 30)'),
     area('tls.version', 'TLS version share over time', w=4, percent=True, annotations=[mark(LEGACY_TLS, 'Legacy TLS')]),
     table('ip.dst', metrics=['sessions', 'session.length'], sortMetric='session.length', agg='p95', title='Slowest TLS servers: p95 session length (ms)'),
-    table('host.http', title='Server names (SNI)'), table('tls.ja3s', title='JA3S'),
+    table('host.http', title='Server names (SNI)'), table('tls.ja3s', h=4, title='JA3S'),
     pie('tls.group', title='Key exchange groups (X25519MLKEM768 is post-quantum)'), pie('tls.alert', title='Handshake alerts'),
 ], ['ip.src', 'ip.dst', 'tls.version', 'tls.cipher', 'cert.subject.cn', 'tls.ja4'], 'tls.version')
 
@@ -927,7 +927,7 @@ D['icmp'] = plain('ICMP', 'ICMP and ICMPv6 sessions: message types and codes, sw
     timeline('icmp.type', 'ICMP sessions by type'),
     metric('ICMP sessions'), metric('ICMP bytes', 'bytes'),
     pie('icmp.type', title='Types'), pie('icmp.code', title='Codes'),
-    matrix(['icmp.type', 'icmp.code'], length=15, h=2, title='Types by code'),
+    matrix(['icmp.type', 'icmp.code'], length=15, w=4, h=2, title='Types by code'),
     table('ip.src', metrics=['sessions', 'ip.dst'], sortMetric='ip.dst', agg='cardinality', title='Sweeps: sources by distinct destinations'),
     table('ip.dst', metrics=['sessions', 'bytes'], sortMetric='bytes', title='Destinations by bytes'),
     boxplot('icmp.type', metric='bytes', title='Bytes per session by type'),
@@ -953,7 +953,7 @@ D['health'] = plain('Network Health', 'TCP health: handshake round trip times, r
     table('ip.dst:port', metrics=['sessions', 'tcpflags.dstZero'], sortMetric='tcpflags.dstZero', expression='tcpflags.dstZero > 0',
           title="Zero windows from servers: destinations that couldn't keep up"),
     matrix(['ip.src', 'ip.dst'], w=4, title='Zero windows: clients by peer', expression=ZERO_WINDOW),
-    pie('dscp.src', title='DSCP marks (source)'), bar('ttl.src', title='TTLs (source)'),
+    pie('dscp.src', h=3, title='DSCP marks (source)'), bar('ttl.src', title='TTLs (source)'),
     bar('vlan', title='VLANs'), bar('ttl.dst', title='TTLs (destination)'),
     sessions(['ip.src', 'ip.dst', 'port.dst', 'initRTT', 'tcpflags.rst', 'tcpflags.srcZero', 'tcpflags.dstZero'],
              title='Sessions with a reset, an unanswered SYN or a zero window', expression=f'{RESET} || {ZERO_WINDOW} || ({SYN_UNANSWERED})'),
@@ -1029,7 +1029,7 @@ D['lateral'] = plain('Lateral Movement', 'Remote access and administration betwe
     table('ip.src', metrics=['sessions', 'ip.dst'], sortMetric='sessions', agg='cardinality', expression=BRUTE_FORCE,
           title='Brute force: sources by short SSH, Telnet, RDP and VNC sessions'),
     table('ntlm.host', h=2, title='NTLM hosts'), table('ntlm.domain', h=2, title='NTLM domains'),
-    table('smb.user', h=2, title='SMB users'), table('krb5.cname', h=2, title='Kerberos clients'),
+    table('smb.user', title='SMB users'), table('krb5.cname', h=2, title='Kerberos clients'),
     circle('Who reaches whom over remote access, by protocol', expression=REMOTE),
     tree('Remote access tree (click a host to re-root)', expression=REMOTE),
     sessions(['ip.src', 'ip.dst', 'port.dst', 'protocols', 'smb.share', 'smb.user', 'ntlm.host'], expression=REMOTE),
@@ -1075,7 +1075,7 @@ D['management'] = plain('Network Management', 'The network looking after itself:
     pie('protocols', length=11, h=3, title='Management protocols'),
     table('ip.src', title='Devices', metrics=['sessions', 'bytes'], sortMetric='sessions'),
     table('ip.dst:port', title='Collectors and managers', metrics=['sessions', 'bytes'], sortMetric='sessions'),
-    matrix(['ip.src', 'protocols'], w=4, h=2, title='Devices by protocol'),
+    matrix(['ip.src', 'protocols'], title='Devices by protocol'),
     pie('snmp.version', h=2, title='SNMP versions', expression='protocols == snmp'),
     table('snmp.community', h=2, title='SNMP communities', expression='protocols == snmp'),
     connections(title='Devices to collectors', w=4),
@@ -1105,7 +1105,7 @@ PLUGINS['suricata'] = plain('Suricata', 'Sessions with a Suricata alert (suricat
     tagcloud('suricata.signature', title='Signatures'), pie('suricata.severity', title='Severity'),
     bar('suricata.category', length=15, h=3, horizontal=True, title='Categories'),
     table('suricata.signature', title='Top signatures', metrics=['sessions', 'bytes'], sortMetric='sessions'),
-    movers('suricata.signature', 'New signatures since the week before', compare='week', show='new'),
+    movers('suricata.signature', 'New signatures since the week before', h=4, compare='week', show='new'),
     pie('suricata.action', h=2, title='Actions'), table('suricata.signatureId', h=2, title='Signature IDs'),
     table('ip.src', title='Alert sources', metrics=['sessions', 'bytes'], sortMetric='sessions'),
     table('ip.dst:port', title='Alert targets', metrics=['sessions', 'bytes'], sortMetric='sessions'),
@@ -1187,11 +1187,28 @@ def add_i18n(key, dash, translations):
     dash['i18n'] = block
     return dash
 
+# the cells a dashboard's widgets leave empty above its last row, placed the
+# way the viewer's 4 column grid does (CSS grid auto placement, not dense: a
+# widget never goes back to fill a hole before an earlier one)
+def holes(widgets):
+    taken, row, col = set(), 0, 0
+    for w in widgets:
+        ww, hh = min(4, max(1, w.get('width') or 2)), min(8, max(1, w.get('height') or 3))
+        while col + ww > 4 or any((row + y, col + x) in taken for y in range(hh) for x in range(ww)):
+            col += 1
+            if col + ww > 4: row, col = row + 1, 0
+        taken |= {(row + y, col + x) for y in range(hh) for x in range(ww)}
+        col += ww
+    last = max(r for r, _ in taken)
+    return [(r, c) for r in range(last + 1) for c in range(4) if (r, c) not in taken]
+
 def write(out, dashes):
     """Writes each dashboard to <out>/<key>.dashboard.json, numbering its
     widgets and adding its translations."""
     os.makedirs(out, exist_ok=True)
     for key, dash in dashes.items():
+        gaps = holes(dash['data']['widgets'])
+        assert not gaps, f'{key}: the layout leaves empty (row, column) cells {gaps}'
         for i, w in enumerate(dash['data']['widgets']):
             dash['data']['widgets'][i] = {'id': f'w{i}', **w}
         add_i18n(key, dash, I18N.get(key))

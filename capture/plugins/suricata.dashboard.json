@@ -91,7 +91,7 @@
         "field": "suricata.signature",
         "viewMode": "movers",
         "width": 2,
-        "height": 3,
+        "height": 4,
         "length": 15,
         "compare": "week",
         "title": "New signatures since the week before",

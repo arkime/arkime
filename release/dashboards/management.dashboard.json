@@ -88,8 +88,8 @@
           "protocols"
         ],
         "viewMode": "matrix",
-        "width": 4,
-        "height": 2,
+        "width": 2,
+        "height": 3,
         "length": 10,
         "title": "Devices by protocol"
       },

@@ -176,7 +176,7 @@
         "field": "smb.user",
         "viewMode": "table",
         "width": 2,
-        "height": 2,
+        "height": 3,
         "length": 20,
         "title": "SMB users"
       },
