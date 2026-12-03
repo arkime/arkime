@@ -22,16 +22,20 @@ RUN sed -i "s/main$/main contrib/g" /etc/apt/sources.list.d/debian.sources && \
     rm -rf /var/lib/apt/lists/*
 
 # Arkime layer. ARGs are declared here so changing them only invalidates this layer.
-# The build and release workflows always pass both; the defaults keep a plain
-# `docker build -f release/Dockerfile .` working.
+# Both are required, there are no defaults, so a build never silently installs an
+# older release. The build and release workflows always pass both.
 # apt-get update is repeated because the OS layer removed the package lists, and the
 # deb's dependencies come from the Debian repos.
 # Recommends are kept for this install: libwww-perl only recommends
 # liblwp-protocol-https-perl, which db.pl needs for https.
-ARG ARKIME_TAG=v6.0.0
-ARG ARKIME_BUILD=6.0.0-1
+ARG ARKIME_TAG
+ARG ARKIME_BUILD
 
-RUN arch=$(arch | sed s/aarch64/arm64/ | sed s/x86_64/amd64/) && \
+RUN if [ -z "${ARKIME_TAG}" ] || [ -z "${ARKIME_BUILD}" ]; then \
+      echo "Pass --build-arg ARKIME_TAG=... --build-arg ARKIME_BUILD=..., e.g. ARKIME_TAG=v6.9.2 ARKIME_BUILD=6.9.2-1"; \
+      exit 1; \
+    fi && \
+    arch=$(arch | sed s/aarch64/arm64/ | sed s/x86_64/amd64/) && \
     echo "tag: ${ARKIME_TAG} build: ${ARKIME_BUILD} arch:${arch}" && \
     apt-get update && \
     curl -sSfLO https://github.com/arkime/arkime/releases/download/${ARKIME_TAG}/arkime_${ARKIME_BUILD}.debian13_${arch}.deb && \
