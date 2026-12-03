@@ -85,8 +85,8 @@ class ViewerUtils {
 
   // ----------------------------------------------------------------------------
   // Resolve a dashboard metric field exp to its dbField, but only when it names a
-  // numeric (integer) field whose per-value sum is meaningful — matching the metric
-  // set the widget editor and timeline data filters offer. Returns undefined for
+  // numeric (integer or float) field whose per-value aggregate is meaningful —
+  // matching the metric set the widget editor offers. Returns undefined for
   // 'sessions', unknown, or non-numeric fields so callers fall back to a
   // session-count metric instead of building an invalid sum aggregation.
   // A cardinality (unique count) aggregation is meaningful on any field, so that
@@ -96,7 +96,14 @@ class ViewerUtils {
     const field = Config.getFieldsMap()[metricExp];
     if (!field?.dbField) { return undefined; }
     if (agg === 'cardinality') { return field.dbField; }
-    return field.type === 'integer' ? field.dbField : undefined;
+    return ViewerUtils.isNumericType(field.type) ? field.dbField : undefined;
+  }
+
+  // ----------------------------------------------------------------------------
+  // True for the field types a dashboard metric can sum, average or take a
+  // percentile of: integer and float (rtp.mos, rtp.jitter, ...)
+  static isNumericType (type) {
+    return type === 'integer' || type === 'float';
   }
 
   // ----------------------------------------------------------------------------

@@ -59,7 +59,7 @@ const {
   migrateDashboard, DASHBOARD_VERSION
 } = await import('../viewer/vueapp/src/components/summary/dashboardConfig.js');
 const { viewModeLabelKey, fieldCountLimits, MAX_FIELDS, metricAggsFor, allowsCompare, isMoversMode, COMPARE_BASELINE_HOURS, hasLevels, boxMetric, boxRank, isFieldPair, isFlowMapMode, fieldUsableBy } = await import('../viewer/vueapp/src/components/summary/widgets/viewModes.js');
-const { widgetFullPageLink, widgetFields, hierarchyFields, defaultWidgetTitle, pageExpression, combinedExpression, metricHistoKey, compareOffset, widgetThresholds, thresholdColor, summaryRequestWidget, circleColorFieldUsable, circleColorDbField, moversRows } = await import('../viewer/vueapp/src/components/summary/widgets/widgetData.js');
+const { widgetFullPageLink, widgetFields, hierarchyFields, defaultWidgetTitle, pageExpression, combinedExpression, metricHistoKey, compareOffset, widgetThresholds, thresholdColor, summaryRequestWidget, circleColorFieldUsable, circleColorDbField, moversRows, isNumericField, formatMetricValue, metricLabel } = await import('../viewer/vueapp/src/components/summary/widgets/widgetData.js');
 const { seriesMath, bucketSeconds, widgetSeriesMath, MOVING_AVG_BUCKETS } = await import('../viewer/vueapp/src/components/summary/widgets/seriesMath.js');
 const { findTreeRoot, buildConnectionTree, MAX_TREE_CHILDREN, MAX_TREE_NODES } = await import('../viewer/vueapp/src/components/summary/widgets/connectionTree.js');
 const { showsOwnLayout, defaultDashboardId, FALLBACK_DEFAULT_ID } = await import('../viewer/vueapp/src/components/summary/systemDashboards.js');
@@ -1220,5 +1220,27 @@ describe('connection graph baseline and conversations', () => {
     assert.ok(fieldUsableBy('conversations', { exp: 'ip.src', dbField: 'source.ip' }, 'src'));
     assert.ok(!fieldUsableBy('conversations', { exp: 'ip.dst:port' }, 'dst'));
     assert.ok(!fieldUsableBy('conversations', { exp: 'ip', noFacet: true }, 'src'));
+  });
+});
+
+describe('float field metrics', () => {
+  test('integer and float fields are numeric, text and ip fields are not', () => {
+    assert.ok(isNumericField({ type: 'integer' }));
+    assert.ok(isNumericField({ type: 'float' }));
+    assert.ok(!isNumericField({ type: 'termfield' }));
+    assert.ok(!isNumericField({ type: 'ip' }));
+    assert.ok(!isNumericField(undefined));
+  });
+  test('a fractional value keeps two decimals whatever its aggregation', () => {
+    assert.equal(formatMetricValue('rtp.mos', 3.6500000953674316, 'min'), '3.65');
+    assert.equal(formatMetricValue('rtp.mos', 12.46999979019165), '12.47');
+    assert.equal(formatMetricValue('rtp.lost', 512), '512');
+  });
+  test('a field named for its aggregation is not prefixed with it again', () => {
+    globalThis.testFields = [{ exp: 'rtp.jitter-max', dbField: 'rtp.jitterMax', friendlyName: 'Max Jitter' }, { exp: 'rtp.mos', dbField: 'rtp.mos', friendlyName: 'MOS' }];
+    const t = (key) => ({ 'sessions.summary.agg.max': 'Max', 'sessions.summary.agg.avg': 'Average' })[key] ?? key;
+    assert.equal(metricLabel('rtp.jitter-max', 'max', t), 'Max Jitter');
+    assert.equal(metricLabel('rtp.mos', 'avg', t), 'Average MOS');
+    assert.equal(metricLabel('rtp.mos', 'max', t), 'Max MOS');
   });
 });

@@ -669,7 +669,7 @@ import SpigraphWidgetView from './SpigraphWidgetView.vue';
 import SummaryWidgetEditModal from '../summary/SummaryWidgetEditModal.vue';
 import { graphFromSpigraphQuery, spigraphQueryFromGraph, graphFromWidget, graphDrawnAsWidget, graphIsHierarchyFed } from '../summary/dashboardConfig';
 import { SPLIT_LENGTHS, METRIC_SLOTS, PERCENTILE_AGGS, BOX_RANK_AGGS, slotMetrics, fieldCountLimits, boxMetric, COMPARES, isGeoField, MOVERS_SHOWS } from '../summary/widgets/viewModes';
-import { widgetThresholds, fieldIsAggregatable } from '../summary/widgets/widgetData';
+import { widgetThresholds, fieldIsAggregatable, isNumericField } from '../summary/widgets/widgetData';
 import { commaString, humanReadableBytes } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 // import utils
@@ -890,7 +890,7 @@ export default {
     // box plot: its metric is any numeric field (one number per value has no
     // spread, so never the session count), named by the url's graphType
     boxMetricFields: function () {
-      return (this.$store.state.fieldsArr || []).filter(f => f.dbField && f.type === 'integer' && fieldIsAggregatable(f));
+      return (this.$store.state.fieldsArr || []).filter(f => f.dbField && isNumericField(f) && fieldIsAggregatable(f));
     },
     boxMetricName: function () {
       const exp = boxMetric(this.currentGraph || {});

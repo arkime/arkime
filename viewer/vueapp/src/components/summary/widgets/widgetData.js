@@ -62,13 +62,19 @@ export function metricIsBytes (metricType, metricAgg) {
 }
 
 /** Format a widget metric value: human-readable bytes for byte metrics, else a
- *  comma count (averages keep up to two decimals). */
+ *  comma count (an average, percentile or float field keeps up to two decimals). */
 export function formatMetricValue (metricType, v, metricAgg) {
   if (metricIsBytes(metricType, metricAgg)) { return humanReadableBytes(v || 0); }
-  if ((metricAgg === 'avg' || isPercentileAgg(metricAgg)) && Number.isFinite(v) && !Number.isInteger(v)) {
+  if (Number.isFinite(v) && !Number.isInteger(v)) {
     return commaString(Math.round(v * 100) / 100);
   }
   return commaString(v || 0);
+}
+
+/** True when a field's values are numbers a metric can sum, average or take a
+ *  percentile of: integer and float fields (rtp.mos, rtp.jitter, ...). */
+export function isNumericField (field) {
+  return field?.type === 'integer' || field?.type === 'float';
 }
 
 /** The i18n key for a metric aggregation's label (sessions.summary.agg.<agg>). */
@@ -81,7 +87,10 @@ export function metricAggKey (metricAgg) {
 export function metricLabel (metricType, metricAgg, t) {
   if (!metricType || metricType === 'sessions') { return t('sessions.summary.sessions'); }
   const fieldName = FieldService.getField(metricType, true)?.friendlyName || metricType;
-  return metricAgg && metricAgg !== 'sum' ? `${t(metricAggKey(metricAgg))} ${fieldName}` : fieldName;
+  if (!metricAgg || metricAgg === 'sum') { return fieldName; }
+  const aggName = t(metricAggKey(metricAgg));
+  // a field already named for its aggregation (Max Jitter) isn't said twice
+  return fieldName.toLowerCase().startsWith(`${aggName.toLowerCase()} `) ? fieldName : `${aggName} ${fieldName}`;
 }
 
 /** True when a metric adds up: the session count or a sum. Averages, extremes
