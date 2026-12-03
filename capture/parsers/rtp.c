@@ -28,8 +28,10 @@ LOCAL int mosField;
 #define RTP_MAX_CANDIDATES 4
 // In order packets needed after the first before a stream is believed
 #define RTP_MIN_SEQUENTIAL 3
-// Packets looked at before giving up on a session that hasn't produced a stream
-#define RTP_MAX_PROBE      32
+// Packets looked at before giving up on a session that hasn't produced a stream.
+// Both directions count, as do duplicates, so a stream captured three times
+// needs about 10.
+#define RTP_MAX_PROBE      16
 // Packets that can't be RTP, such as ICE and DTLS before WebRTC media, have their own limit
 #define RTP_MAX_OTHER      200
 // Recent sequence numbers remembered so a packet captured again later isn't counted twice
