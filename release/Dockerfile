@@ -4,13 +4,19 @@ FROM debian:13-slim
 ENV DEBIAN_FRONTEND=noninteractive
 
 LABEL org.opencontainers.image.source="https://github.com/arkime/arkime"
-LABEL org.opencontainers.image.description="Arkime 6 dev builds, see https://arkime.com/docker for suggested tags"
+LABEL org.opencontainers.image.description="Arkime, see https://arkime.com/docker for suggested tags"
 
-# OS tools layer. This does not depend on the Arkime build, so buildx can reuse it
-# across builds when a cache is configured. ca-certificates is only a Recommends of
-# curl, so it must be listed when recommends are skipped.
+# Neither build.yml nor release.yml configures a layer cache, so every layer is rebuilt
+# each time. Keep it that way unless both layers below are reworked: a cached OS layer
+# would skip the upgrade, and snapshot builds always pass the same ARKIME_TAG/ARKIME_BUILD
+# (last-commitN/main), so a cached Arkime layer would never download the new deb.
+
+# OS tools layer. The upgrade picks up Debian security fixes released since the
+# debian:13-slim image was published. ca-certificates is only a Recommends of curl,
+# so it must be listed when recommends are skipped.
 RUN sed -i "s/main$/main contrib/g" /etc/apt/sources.list.d/debian.sources && \
     apt-get update && \
+    apt-get upgrade -y --no-install-recommends && \
     apt-get install -y --no-install-recommends ca-certificates curl procps iproute2 geoipupdate tshark && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
@@ -18,6 +24,8 @@ RUN sed -i "s/main$/main contrib/g" /etc/apt/sources.list.d/debian.sources && \
 # Arkime layer. ARGs are declared here so changing them only invalidates this layer.
 # The build and release workflows always pass both; the defaults keep a plain
 # `docker build -f release/Dockerfile .` working.
+# apt-get update is repeated because the OS layer removed the package lists, and the
+# deb's dependencies come from the Debian repos.
 # Recommends are kept for this install: libwww-perl only recommends
 # liblwp-protocol-https-perl, which db.pl needs for https.
 ARG ARKIME_TAG=v6.0.0
