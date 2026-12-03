@@ -28,6 +28,10 @@ LOCAL int mosField;
 #define RTP_MIN_SEQUENTIAL 3
 // Packets looked at before giving up on a session that hasn't produced a stream
 #define RTP_MAX_PROBE      32
+// Packets that can't be RTP, such as ICE and DTLS before WebRTC media, have their own limit
+#define RTP_MAX_OTHER      200
+// Recent sequence numbers remembered so a packet captured again later isn't counted twice
+#define RTP_SEEN_WINDOW    64
 // RFC 3550 A.1
 #define RTP_MAX_DROPOUT    3000
 #define RTP_MAX_MISORDER   100
@@ -38,6 +42,7 @@ LOCAL int mosField;
 #define RTP_RATE_MAX_USEC  5000000
 
 typedef struct {
+    uint64_t seen;           // bit n is set when maxSeq - n was received
     uint64_t firstArrival;   // usec
     uint64_t lastArrival;    // usec
     double   jitter;         // ms, RFC 3550 running estimate
@@ -54,16 +59,20 @@ typedef struct {
     uint32_t received;
     uint32_t expectedPrior;  // at the last save
     uint32_t receivedPrior;  // at the last save
+    uint32_t expectedCarry;  // since the last save, from before a restart
+    uint32_t receivedCarry;  // since the last save, from before a restart
     uint16_t maxSeq;
     uint8_t  pt;
     uint8_t  probation;      // in order packets still needed, 0 once believed
     uint8_t  guessRate;      // clockRate isn't from the payload type
+    uint8_t  haveBase;       // firstArrival, lastArrival, firstTs and lastTs are set
 } RTPStream_t;
 
 typedef struct {
     RTPStream_t streams[RTP_MAX_STREAMS];
     uint8_t     num;
     uint8_t     probed;
+    uint8_t     other;
     uint8_t     isRtp;
     uint8_t     isRtcp;
 } RTPInfo_t;
@@ -105,8 +114,14 @@ LOCAL int rtp_header_len(const uint8_t *data, int len)
 }
 
 /******************************************************************************/
+// Start the sequence numbers over, keeping what was received since the last save
 LOCAL void rtp_init_seq(RTPStream_t *stream, uint16_t seq)
 {
+    if (stream->received) {
+        stream->expectedCarry += stream->cycles + stream->maxSeq - stream->baseSeq + 1 - stream->expectedPrior;
+        stream->receivedCarry += stream->received - stream->receivedPrior;
+    }
+
     stream->baseSeq = seq;
     stream->maxSeq = seq;
     stream->badSeq = RTP_SEQ_MOD + 1;
@@ -114,17 +129,37 @@ LOCAL void rtp_init_seq(RTPStream_t *stream, uint16_t seq)
     stream->received = 0;
     stream->expectedPrior = 0;
     stream->receivedPrior = 0;
+    stream->seen = 1;
+    // The timestamps start over too
+    stream->haveBase = 0;
 }
 
 /******************************************************************************/
-// RFC 3550 A.1, except the packets seen during probation are counted.
-// Returns 1 if the packet belongs to the stream.
+// Move the seen window forward n sequence numbers to a new maxSeq, which was received
+LOCAL void rtp_seen_advance(RTPStream_t *stream, uint16_t n)
+{
+    stream->seen = (n >= RTP_SEEN_WINDOW ? 0 : stream->seen << n) | 1;
+}
+
+/******************************************************************************/
+// Was the packet this far behind maxSeq received
+LOCAL int rtp_seen(const RTPStream_t *stream, uint16_t behind)
+{
+    return behind < RTP_SEEN_WINDOW && ((stream->seen >> behind) & 1);
+}
+
+/******************************************************************************/
+// RFC 3550 A.1, except the packets seen during probation and a gap during
+// probation are counted, the first packet of a restart is counted and a packet
+// received again is ignored. Returns 1 if the packet belongs to the stream.
 LOCAL int rtp_update_seq(RTPStream_t *stream, uint16_t seq)
 {
     const uint16_t udelta = seq - stream->maxSeq;
+    const uint16_t behind = stream->maxSeq - seq;
 
-    // The same packet again, common when traffic is captured at several points
-    if (udelta == 0)
+    // A packet received again, common when traffic is captured at several points.
+    // The copy may come right after it or a few packets later.
+    if (rtp_seen(stream, behind))
         return 0;
 
     if (stream->probation) {
@@ -132,7 +167,17 @@ LOCAL int rtp_update_seq(RTPStream_t *stream, uint16_t seq)
             if (seq < stream->maxSeq)
                 stream->cycles += RTP_SEQ_MOD;
             stream->maxSeq = seq;
+            rtp_seen_advance(stream, 1);
             stream->probation--;
+        } else if (udelta < RTP_MAX_DROPOUT) {
+            // A permissible gap is loss, like it is once the stream is believed,
+            // but the in order packets needed and the timing start over
+            if (seq < stream->maxSeq)
+                stream->cycles += RTP_SEQ_MOD;
+            stream->maxSeq = seq;
+            rtp_seen_advance(stream, udelta);
+            stream->probation = RTP_MIN_SEQUENTIAL;
+            stream->haveBase = 0;
         } else {
             rtp_init_seq(stream, seq);
             stream->probation = RTP_MIN_SEQUENTIAL;
@@ -142,6 +187,7 @@ LOCAL int rtp_update_seq(RTPStream_t *stream, uint16_t seq)
         if (seq < stream->maxSeq)
             stream->cycles += RTP_SEQ_MOD;
         stream->maxSeq = seq;
+        rtp_seen_advance(stream, udelta);
     } else if (udelta <= RTP_SEQ_MOD - RTP_MAX_MISORDER) {
         // A very large jump, two in a row means the sender restarted
         if (seq != stream->badSeq) {
@@ -149,8 +195,16 @@ LOCAL int rtp_update_seq(RTPStream_t *stream, uint16_t seq)
             return 0;
         }
         rtp_init_seq(stream, seq);
+        // The packet before this one started the new sequence, count it too.
+        // baseSeq wraps below 0 when seq is 0, which expected wraps back from.
+        stream->baseSeq = (uint32_t)seq - 1;
+        stream->seen |= 2;
+        stream->received++;
+    } else if (behind < RTP_SEEN_WINDOW) {
+        // Reordered packet
+        stream->seen |= (uint64_t)1 << behind;
     }
-    // else duplicate or reordered packet
+    // else reordered further back than the window remembers, counted like RFC 3550 does
 
     stream->received++;
     return 1;
@@ -178,7 +232,9 @@ LOCAL void rtp_update_jitter(const ArkimeSession_t *session, RTPStream_t *stream
 {
     const uint64_t arrival = (uint64_t)session->lastPacket.tv_sec * 1000000 + session->lastPacket.tv_usec;
 
-    if (stream->received == 1) {
+    // The first media packet of the stream, or since it restarted
+    if (!stream->haveBase) {
+        stream->haveBase = 1;
         stream->firstArrival = stream->lastArrival = arrival;
         stream->firstTs = stream->lastTs = ts;
         return;
@@ -263,12 +319,17 @@ LOCAL int rtp_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data
 {
     RTPInfo_t *rtp = uw;
 
-    // Until there is a stream only look at so many packets
-    if (!rtp->isRtp && ++rtp->probed > RTP_MAX_PROBE)
-        return ARKIME_PARSER_UNREGISTER;
-
     // STUN, DTLS and so on can share the port, RFC 7983
-    if (len < 8 || (data[0] & 0xc0) != 0x80)
+    const int maybeRtp = len >= 8 && (data[0] & 0xc0) == 0x80;
+
+    // Until there is a stream only look at so many packets. ICE and DTLS before
+    // WebRTC media don't use up the RTP limit.
+    if (!rtp->isRtp) {
+        if (maybeRtp ? ++rtp->probed > RTP_MAX_PROBE : ++rtp->other > RTP_MAX_OTHER)
+            return ARKIME_PARSER_UNREGISTER;
+    }
+
+    if (!maybeRtp)
         return 0;
 
     // RTCP shares the port when multiplexed, RFC 5761
@@ -363,8 +424,8 @@ LOCAL void rtp_save(ArkimeSession_t *session, void *uw, int UNUSED(final))
             continue;
 
         const uint32_t expected = stream->cycles + stream->maxSeq - stream->baseSeq + 1;
-        const uint32_t expectedInterval = expected - stream->expectedPrior;
-        const uint32_t receivedInterval = stream->received - stream->receivedPrior;
+        const uint32_t expectedInterval = stream->expectedCarry + expected - stream->expectedPrior;
+        const uint32_t receivedInterval = stream->receivedCarry + stream->received - stream->receivedPrior;
 
         if (receivedInterval == 0)
             continue;
@@ -394,6 +455,8 @@ LOCAL void rtp_save(ArkimeSession_t *session, void *uw, int UNUSED(final))
 
         stream->expectedPrior = expected;
         stream->receivedPrior = stream->received;
+        stream->expectedCarry = 0;
+        stream->receivedCarry = 0;
         stream->jitterSum = 0;
         stream->jitterMax = 0;
         stream->jitterCnt = 0;

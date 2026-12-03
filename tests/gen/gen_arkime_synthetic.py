@@ -57,7 +57,7 @@ Layout:
   - tls_encrypted (2 sessions, 29 packets)
   - quic_1rtt (7 packets)
   - quic_ja4l (2 sessions, 12 packets)
-  - sip_sdp_rtp (11 sessions, SIP SDP bodies over UDP and TCP, RTP with loss, reorder, jitter and duplicates, RTCP, STUN then RTP, appended last)
+  - sip_sdp_rtp (14 sessions, SIP SDP bodies over UDP and TCP, RTP with loss, reorder, jitter, duplicates and a restart, RTCP, STUN then RTP, appended last)
 
 Run from the tests directory:  python3 gen/gen_arkime_synthetic.py
 main() shifts every section after the LEGACY blob so file timestamps never run backwards
@@ -4979,6 +4979,15 @@ def sec_sip_sdp_rtp():
     # S10 10.9.89.1:40020 -> 10.9.89.2:40022 UDP: PCMU where every packet is in
     #    the capture three times, as when a call is captured at several points.
     #    Still rtp, with 12 packets and no loss.
+    # S11 10.9.90.1:40030 -> 10.9.90.2:40032 UDP: PCMU captured at two points,
+    #    the second copy of each packet arrives after the next packet. Still
+    #    rtp, with 12 packets and no loss.
+    # S12 10.9.91.1:50010 <-> 10.9.91.2:50012 UDP: 40 STUN binding requests and
+    #    responses, more than the RTP probe limit, then 10 PCMU packets. Still rtp.
+    # S13 10.9.92.1:40040 -> 10.9.92.2:40042 UDP: 20 PCMU packets, then the
+    #    sender restarts its sequence numbers and timestamps with two
+    #    telephone-event packets before the PCMU resumes. All 32 packets are
+    #    counted and the new timestamps don't add jitter.
     TS = 1700030000.0
     recs = []
 
@@ -5150,6 +5159,38 @@ def sec_sip_sdp_rtp():
             udp(TS + 6.2 + i * 0.02 + copy * 0.0001, '10.9.89.1', '10.9.89.2', 40020, 40022,
                 rtp(0, 500 + i, 160 * i, 0x0d0b1e00, bytes([0x55]) * 160))
 
+    # --- S11: captured at two points, each copy arrives after the next packet ---
+    for i in range(12):
+        payload = rtp(0, 700 + i, 160 * i, 0x0d0b1e11, bytes([0x56]) * 160)
+        udp(TS + 6.5 + i * 0.02, '10.9.90.1', '10.9.90.2', 40030, 40032, payload)
+        udp(TS + 6.5 + (i + 1) * 0.02 + 0.0001, '10.9.90.1', '10.9.90.2', 40030, 40032, payload)
+
+    # --- S12: more STUN than the RTP probe limit, then media ---
+    for i in range(40):
+        txid = bytes([0x40 + i]) * 12
+        if i % 2 == 0:
+            udp(TS + 6.8 + i * 0.002, '10.9.91.1', '10.9.91.2', 50010, 50012,
+                struct.pack('>HHI', 0x0001, 0, 0x2112a442) + txid)
+        else:
+            xma = struct.pack('>HHBBHI', 0x0020, 8, 0, 1, 50010 ^ 0x2112, 0x0a095b01 ^ 0x2112a442)
+            udp(TS + 6.8 + i * 0.002, '10.9.91.2', '10.9.91.1', 50012, 50010,
+                struct.pack('>HHI', 0x0101, len(xma), 0x2112a442) + txid + xma)
+    for i in range(10):
+        udp(TS + 6.9 + i * 0.02, '10.9.91.1', '10.9.91.2', 50010, 50012,
+            rtp(0, 900 + i, 160 * i, 0x0d0b1e12, bytes([0x57]) * 160))
+
+    # --- S13: the sender restarts, telephone-event packets come first ---
+    for i in range(20):
+        udp(TS + 7.2 + i * 0.02, '10.9.92.1', '10.9.92.2', 40040, 40042,
+            rtp(0, 1000 + i, 160 * i, 0x0d0b1e13, bytes([0x58]) * 160))
+    for i in range(12):
+        if i < 2:
+            payload = rtp(101, 30000 + i, 5000000, 0x0d0b1e13, struct.pack('>BBH', 1, 0x0a, 160 * (i + 1)),
+                          marker=int(i == 0))
+        else:
+            payload = rtp(0, 30000 + i, 5000000 + 160 * i, 0x0d0b1e13, bytes([0x59]) * 160)
+        udp(TS + 7.6 + i * 0.02, '10.9.92.1', '10.9.92.2', 40040, 40042, payload)
+
     out = b''
     for ts, _, pkt in sorted(recs):
         sec = int(ts)
@@ -5176,7 +5217,7 @@ def sec_sip_sdp_rtp():
               b'm=audio 30002 RTP/AVP 9',
               b'a=rtpmap:9 G722/8000'])
     split = len(invite) - 60
-    out += _tcp_session('10.9.83.1', '10.9.83.2', 50200, 5060, TS + 7.0, [
+    out += _tcp_session('10.9.83.1', '10.9.83.2', 50200, 5060, TS + 8.0, [
         ('c', invite[:split]),
         ('c', invite[split:]),
         ('s', ok),
