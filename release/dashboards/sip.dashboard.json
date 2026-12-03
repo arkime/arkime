@@ -73,6 +73,25 @@
       },
       {
         "id": "w8",
+        "field": "sip.codec",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 3,
+        "length": 8,
+        "other": true,
+        "title": "Offered codecs (SDP)"
+      },
+      {
+        "id": "w9",
+        "field": "sip.media-ip",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Media addresses (SDP)"
+      },
+      {
+        "id": "w10",
         "field": "ip.src",
         "viewMode": "bar",
         "width": 2,
@@ -81,7 +100,7 @@
         "title": "Clients"
       },
       {
-        "id": "w9",
+        "id": "w11",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -96,7 +115,7 @@
         "title": "Servers"
       },
       {
-        "id": "w10",
+        "id": "w12",
         "field": "stoptime",
         "fields": [
           "stoptime",
@@ -105,7 +124,8 @@
           "sip.method",
           "sip.from",
           "sip.to",
-          "sip.statuscode"
+          "sip.statuscode",
+          "sip.codec"
         ],
         "viewMode": "sessions",
         "width": 4,
@@ -122,6 +142,8 @@
       "SIP sessions by sip.method": "SIP-Sitzungen nach sip.method",
       "SIP sessions": "SIP-Sitzungen",
       "SIP bytes": "SIP-Bytes",
+      "Offered codecs (SDP)": "Angebotene Codecs (SDP)",
+      "Media addresses (SDP)": "Medienadressen (SDP)",
       "Clients": "Clients",
       "Servers": "Server"
     },
@@ -132,6 +154,8 @@
       "SIP sessions by sip.method": "Sesiones SIP por sip.method",
       "SIP sessions": "Sesiones SIP",
       "SIP bytes": "Bytes SIP",
+      "Offered codecs (SDP)": "Códecs ofrecidos (SDP)",
+      "Media addresses (SDP)": "Direcciones de medios (SDP)",
       "Clients": "Clientes",
       "Servers": "Servidores"
     },
@@ -142,6 +166,8 @@
       "SIP sessions by sip.method": "SIP-seansid sip.method järgi",
       "SIP sessions": "SIP-seansid",
       "SIP bytes": "SIP-baidid",
+      "Offered codecs (SDP)": "Pakutud koodekid (SDP)",
+      "Media addresses (SDP)": "Meediaaadressid (SDP)",
       "Clients": "Kliendid",
       "Servers": "Serverid"
     },
@@ -152,6 +178,8 @@
       "SIP sessions by sip.method": "Sessions SIP par sip.method",
       "SIP sessions": "Sessions SIP",
       "SIP bytes": "Octets SIP",
+      "Offered codecs (SDP)": "Codecs proposés (SDP)",
+      "Media addresses (SDP)": "Adresses média (SDP)",
       "Clients": "Clients",
       "Servers": "Serveurs"
     },
@@ -162,6 +190,8 @@
       "SIP sessions by sip.method": "sip.method 別 SIP セッション",
       "SIP sessions": "SIP セッション",
       "SIP bytes": "SIP バイト",
+      "Offered codecs (SDP)": "提示されたコーデック (SDP)",
+      "Media addresses (SDP)": "メディアアドレス (SDP)",
       "Clients": "クライアント",
       "Servers": "サーバー"
     },
@@ -172,6 +202,8 @@
       "SIP sessions by sip.method": "sip.method별 SIP 세션",
       "SIP sessions": "SIP 세션",
       "SIP bytes": "SIP 바이트",
+      "Offered codecs (SDP)": "제안된 코덱 (SDP)",
+      "Media addresses (SDP)": "미디어 주소 (SDP)",
       "Clients": "클라이언트",
       "Servers": "서버"
     },
@@ -182,6 +214,8 @@
       "SIP sessions by sip.method": "Sessões SIP por sip.method",
       "SIP sessions": "Sessões SIP",
       "SIP bytes": "Bytes SIP",
+      "Offered codecs (SDP)": "Codecs oferecidos (SDP)",
+      "Media addresses (SDP)": "Endereços de mídia (SDP)",
       "Clients": "Clientes",
       "Servers": "Servidores"
     },
@@ -192,6 +226,8 @@
       "SIP sessions by sip.method": "按 sip.method 的 SIP 会话",
       "SIP sessions": "SIP 会话",
       "SIP bytes": "SIP 字节",
+      "Offered codecs (SDP)": "提供的编解码器（SDP）",
+      "Media addresses (SDP)": "媒体地址（SDP）",
       "Clients": "客户端",
       "Servers": "服务器"
     },
@@ -202,6 +238,8 @@
       "SIP sessions by sip.method": "IPsay essionssay byay ipsay.ethodmay",
       "SIP sessions": "IPsay essionssay",
       "SIP bytes": "IPsay esbytay",
+      "Offered codecs (SDP)": "Offeredway odecscay (SDPay)",
+      "Media addresses (SDP)": "Ediamay addressesway (SDPay)",
       "Clients": "Ientsclay",
       "Servers": "Erverssay"
     }
