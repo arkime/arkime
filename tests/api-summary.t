@@ -1,4 +1,4 @@
-use Test::More tests => 280;
+use Test::More tests => 281;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -919,7 +919,13 @@ $chunks = postSummary("/api/sessions/summary?date=-1&expression=" . uri_escape("
         { id => 'wText', total => JSON::true, metrics => ['rtp.payload-type'], metricAgg => 'avg' }
     ]
 });
-ok($near->(getChunk($chunks, 'wMos')->{data}->[0]->{metricValues}->{'rtp.mos'}, 3.84), "average of a float field");
+# the mean of every stream's mos, from the sessions themselves
+my $rtpSessions = viewerGet("/api/sessions?date=-1&length=1000&fields=rtp.mos,rtp.jitter&expression=" . uri_escape("protocols == rtp"));
+my @mos = map { @{$_->{rtp}->{mos} // []} } @{$rtpSessions->{data}};
+my $mosMean = 0;
+$mosMean += $_ / @mos for @mos;
+my $mosAvg = getChunk($chunks, 'wMos')->{data}->[0]->{metricValues}->{'rtp.mos'};
+ok(@mos > 1 && $near->($mosAvg, $mosMean), "average of a float field") or diag("avg $mosAvg, mean of " . scalar(@mos) . " values $mosMean");
 ok($near->(getChunk($chunks, 'wLoss')->{data}->[0]->{metricValues}->{'rtp.loss'}, 97.32), "max of a float field");
 my $worst = getChunk($chunks, 'wWorst')->{data}->[0];
 ok($worst->{item} eq 'fd00:183:1:1:1886:9040:8605:32b8' && $near->($worst->{metricValues}->{'rtp.mos'}, 1.19), "values ranked by the min of a float field, lowest first");
@@ -933,4 +939,7 @@ $chunks = viewerPost("/api/sessions/summary?date=-1&expression=" . uri_escape("p
 my ($pcmu) = grep { $_->{item} eq 'PCMU' } @{getChunk($chunks, 'wMosBox')->{data}};
 ok($pcmu && $near->($pcmu->{box}->{min}, 3.65) && $near->($pcmu->{box}->{max}, 4.41), "box plot of a float field");
 my $jitter = getChunk($chunks, 'wJitter')->{data}->[0]->{metricValues}->{'rtp.jitter'};
-ok(defined $jitter && $jitter > 3 && $jitter < 4, "percentile of a float field");
+# a p95 is an estimate: at least the value 80% of the way up and at most the max
+my @jitters = sort { $a <=> $b } map { @{$_->{rtp}->{jitter} // []} } @{$rtpSessions->{data}};
+ok(@jitters > 1 && defined $jitter && $jitter >= $jitters[int(0.8 * $#jitters)] - 0.01 && $jitter <= $jitters[-1] + 0.01, "percentile of a float field")
+    or diag("p95 " . ($jitter // 'undef') . " of " . join(',', @jitters));
