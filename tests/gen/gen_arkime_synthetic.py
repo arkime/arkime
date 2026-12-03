@@ -57,7 +57,7 @@ Layout:
   - tls_encrypted (2 sessions, 29 packets)
   - quic_1rtt (7 packets)
   - quic_ja4l (2 sessions, 12 packets)
-  - sip_sdp_rtp (9 sessions, SIP SDP bodies over UDP and TCP, RTP with loss, reorder and jitter, RTCP, STUN then RTP, appended last)
+  - sip_sdp_rtp (11 sessions, SIP SDP bodies over UDP and TCP, RTP with loss, reorder, jitter and duplicates, RTCP, STUN then RTP, appended last)
 
 Run from the tests directory:  python3 gen/gen_arkime_synthetic.py
 main() shifts every section after the LEGACY blob so file timestamps never run backwards
@@ -4976,6 +4976,9 @@ def sec_sip_sdp_rtp():
     #    packets a frame) with a RTCP SR on the same ports.
     # S9 10.9.88.1:40010 -> 10.9.88.2:40012 UDP: not RTP, the first byte looks
     #    like RTP version 2 but the sequence numbers never advance.
+    # S10 10.9.89.1:40020 -> 10.9.89.2:40022 UDP: PCMU where every packet is in
+    #    the capture three times, as when a call is captured at several points.
+    #    Still rtp, with 12 packets and no loss.
     TS = 1700030000.0
     recs = []
 
@@ -5140,6 +5143,12 @@ def sec_sip_sdp_rtp():
     for i in range(6):
         udp(TS + 5.9 + i * 0.02, '10.9.88.1', '10.9.88.2', 40010, 40012,
             struct.pack('>BBHII', 0x80, 0x05, 0x0010, 0x1000 * i, 0x5eed0000 + (i // 3)) + bytes([i]) * 20)
+
+    # --- S10: every packet captured three times ---
+    for i in range(12):
+        for copy in range(3):
+            udp(TS + 6.2 + i * 0.02 + copy * 0.0001, '10.9.89.1', '10.9.89.2', 40020, 40022,
+                rtp(0, 500 + i, 160 * i, 0x0d0b1e00, bytes([0x55]) * 160))
 
     out = b''
     for ts, _, pkt in sorted(recs):

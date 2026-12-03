@@ -123,6 +123,10 @@ LOCAL int rtp_update_seq(RTPStream_t *stream, uint16_t seq)
 {
     const uint16_t udelta = seq - stream->maxSeq;
 
+    // The same packet again, common when traffic is captured at several points
+    if (udelta == 0)
+        return 0;
+
     if (stream->probation) {
         if (udelta == 1) {
             if (seq < stream->maxSeq)
