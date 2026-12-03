@@ -1489,6 +1489,11 @@
       "zTHDK1uOm6wLihi3m15pRfSR"
      ],
      "callidCnt" : 1,
+     "codec" : [
+      "AMR",
+      "AMR-WB"
+     ],
+     "codecCnt" : 2,
      "contact" : [
       "<sip:[fd00:183:1:1:1886:9040:8605:32b8]:5060>;+g.3gpp.icsi-ref=\"urn%3Aurn-7%3A3gpp-service.ims.icsi.mmtel\";+g.3gpp.smsip",
       "<sip:[fd01::183]:5060>"
@@ -1499,6 +1504,28 @@
       "<tel:122>;tag=206718171"
      ],
      "fromCnt" : 2,
+     "mediaASN" : [
+      "---",
+      "---"
+     ],
+     "mediaGEO" : [
+      "---",
+      "---"
+     ],
+     "mediaIp" : [
+      "fd00:183:1:1:1886:9040:8605:32b8",
+      "fd01::183"
+     ],
+     "mediaIpCnt" : 2,
+     "mediaPort" : [
+      "19956",
+      "49120"
+     ],
+     "mediaPortCnt" : 2,
+     "mediaRIR" : [
+      "",
+      ""
+     ],
      "method" : [
       "ACK",
       "BYE",
@@ -1696,9 +1723,46 @@
     },
     "protocol" : [
      "gtp",
+     "rtp",
      "udp"
     ],
-    "protocolCnt" : 2,
+    "protocolCnt" : 3,
+    "rtp" : {
+     "jitter" : [
+      1.57,
+      3.45
+     ],
+     "jitterMax" : [
+      5.51,
+      5.88
+     ],
+     "loss" : [
+      96.870003,
+      97.32
+     ],
+     "lost" : [
+      "402",
+      "509"
+     ],
+     "mos" : [
+      1.19,
+      1.19
+     ],
+     "packets" : [
+      "13",
+      "14"
+     ],
+     "payloadType" : [
+      "102",
+      "102"
+     ],
+     "payloadTypeCnt" : 2,
+     "ssrc" : [
+      "1671019457",
+      "2734645775"
+     ],
+     "ssrcCnt" : 2
+    },
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 522
@@ -2025,9 +2089,10 @@
     },
     "protocol" : [
      "gtp",
+     "rtcp",
      "udp"
     ],
-    "protocolCnt" : 2,
+    "protocolCnt" : 3,
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 0

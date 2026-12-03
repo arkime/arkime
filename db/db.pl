@@ -6275,6 +6275,40 @@ sub sessions3Update
         }
       }
     },
+    "rtp" : {
+      "properties" : {
+        "jitter" : {
+          "type" : "float"
+        },
+        "jitterMax" : {
+          "type" : "float"
+        },
+        "loss" : {
+          "type" : "float"
+        },
+        "lost" : {
+          "type" : "long"
+        },
+        "mos" : {
+          "type" : "float"
+        },
+        "packets" : {
+          "type" : "long"
+        },
+        "payloadType" : {
+          "type" : "keyword"
+        },
+        "payloadTypeCnt" : {
+          "type" : "long"
+        },
+        "ssrc" : {
+          "type" : "keyword"
+        },
+        "ssrcCnt" : {
+          "type" : "long"
+        }
+      }
+    },
     "rootId" : {
       "type" : "keyword"
     },
@@ -6352,6 +6386,12 @@ sub sessions3Update
         "callidCnt" : {
           "type" : "long"
         },
+        "codec" : {
+          "type" : "keyword"
+        },
+        "codecCnt" : {
+          "type" : "long"
+        },
         "contact" : {
           "type" : "keyword"
         },
@@ -6363,6 +6403,27 @@ sub sessions3Update
         },
         "fromCnt" : {
           "type" : "long"
+        },
+        "mediaASN" : {
+          "type" : "keyword"
+        },
+        "mediaGEO" : {
+          "type" : "keyword"
+        },
+        "mediaIp" : {
+          "type" : "ip"
+        },
+        "mediaIpCnt" : {
+          "type" : "long"
+        },
+        "mediaPort" : {
+          "type" : "long"
+        },
+        "mediaPortCnt" : {
+          "type" : "long"
+        },
+        "mediaRIR" : {
+          "type" : "keyword"
         },
         "method" : {
           "type" : "keyword"

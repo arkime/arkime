@@ -110,6 +110,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4501 With enablePacketDedup, reading files goes by packet time instead of the clock, so packets sent again minutes later in a file are no longer dropped as duplicates
   - #4502 Like hosts, IP fragments are only reassembled with fragments from the same tunnel layer, so an outer and inner header with the same addresses and id no longer drop the datagram
   - #4521 New tcpflags.srcZero and tcpflags.dstZero fields, the count of packets each side sent advertising a zero receive window, already saved but not searchable
+  - #4526 Add rtp parser, sessions are tagged rtp once a stream has consecutive sequence numbers and each stream's ssrc, payload type, packets, lost, loss, jitter and estimated MOS are saved; RTCP sessions are tagged rtcp (thanks @usmanTheCoder)
+  - #4526 SIP SDP bodies, over UDP or TCP, now set sip.media-ip, sip.media-port and sip.codec for the RTP media they offer or answer (thanks @usmanTheCoder)
 ## Viewer
   - #4456 Add a connection circle widget and SPI Graph type, hosts on a ring with an arc between each talking pair, colored by protocol or a chosen field
   - #4456 Fix the settings editor resetting a connections widget or graph sample size to 100 when opened

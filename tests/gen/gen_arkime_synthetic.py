@@ -56,7 +56,8 @@ Layout:
   - ssh_kex_reply (6 sessions, 93 packets)
   - tls_encrypted (2 sessions, 29 packets)
   - quic_1rtt (7 packets)
-  - quic_ja4l (2 sessions, 12 packets, appended last)
+  - quic_ja4l (2 sessions, 12 packets)
+  - sip_sdp_rtp (15 sessions, SIP SDP bodies over UDP and TCP, RTP with loss, reorder, jitter, duplicates and a restart, RTCP, STUN then RTP, appended last)
 
 Run from the tests directory:  python3 gen/gen_arkime_synthetic.py
 main() shifts every section after the LEGACY blob so file timestamps never run backwards
@@ -4943,6 +4944,298 @@ def sec_zeek_fields():
     return out
 
 
+def sec_sip_sdp_rtp():
+    # Append SIP SDP body and RTP media sessions to arkime_synthetic.pcap.
+    #
+    # S1 10.9.82.1:5060 <-> 10.9.82.2:5060 UDP: INVITE and 200 OK, both with an
+    #    application/sdp body. The offer has a session level c= (10.9.82.10),
+    #    m=audio 49170 RTP/AVP 0 8 101 with rtpmap lines and an m=video. The
+    #    answer has no session level c=, only a media level one after its
+    #    m=audio 49180 line (10.9.82.20).
+    # S2 10.9.86.1:5060 <-> 10.9.86.2:5060 UDP: header and SDP variants. The
+    #    INVITE uses "Content-Type :" and the compact "l:" with an IPv6 c= and
+    #    m=audio 40000 UDP/TLS/RTP/SAVPF 111 9. The 200 OK uses the compact
+    #    "c:" content type, a hostname c=, a multicast c= with a /ttl, RTP/SAVP
+    #    and a rejected (port 0) m=audio. A second INVITE has a multipart/mixed
+    #    body with a SDP part (10.9.86.30, port 40006, AMR-WB) and a xml part.
+    # S3 10.9.83.1:50200 -> 10.9.83.2:5060 TCP: INVITE and 200 OK with SDP
+    #    bodies (c= 10.9.83.10 and 10.9.83.20, m=audio 30000/30002 G722), the
+    #    INVITE body is split over two segments.
+    # S4 10.9.82.10:49170 <-> 10.9.82.20:49180 UDP: the RTP for S1.
+    #    Caller: PCMU, ssrc 0x1234abcd, seq 65520 wrapping past 0, 40 sent, 3
+    #    never arrive, 2 arrive swapped, arrival times off by up to 6ms.
+    #    Callee: PCMA, ssrc 0x0badcafe, 40 packets exactly 20ms apart, no loss.
+    # S5 10.9.82.10:49171 <-> 10.9.82.20:49181 UDP: RTCP SR+SDES and RR, rtcp not rtp.
+    # S6 10.9.84.1:40000 -> 10.9.84.2:40002 UDP: opus on dynamic payload type
+    #    111 (48kHz clock) with a CSRC, a header extension and padding.
+    # S7 10.9.85.1:5005 -> 10.9.85.2:5007 UDP: PCMU RTP on odd ports with a
+    #    telephone-event (payload type 101) in the middle, whose packets all
+    #    have the same timestamp and so aren't part of the jitter.
+    # S8 10.9.87.1:50000 <-> 10.9.87.2:50002 UDP: WebRTC style, a STUN binding
+    #    request and response, then video on payload type 96 (90kHz clock, 3
+    #    packets a frame) with a RTCP SR on the same ports.
+    # S9 10.9.88.1:40010 -> 10.9.88.2:40012 UDP: not RTP, the first byte looks
+    #    like RTP version 2 but the sequence numbers never advance.
+    # S10 10.9.89.1:40020 -> 10.9.89.2:40022 UDP: PCMU where every packet is in
+    #    the capture three times, as when a call is captured at several points.
+    #    Still rtp, with 12 packets and no loss.
+    # S11 10.9.90.1:40030 -> 10.9.90.2:40032 UDP: PCMU captured at two points,
+    #    the second copy of each packet arrives after the next packet. Still
+    #    rtp, with 12 packets and no loss.
+    # S12 10.9.91.1:50010 <-> 10.9.91.2:50012 UDP: 40 STUN binding requests and
+    #    responses, more than the RTP probe limit, then 10 PCMU packets. Still rtp.
+    # S13 10.9.92.1:40040 -> 10.9.92.2:40042 UDP: 20 PCMU packets, then the
+    #    sender restarts its sequence numbers and timestamps with two
+    #    telephone-event packets before the PCMU resumes. All 32 packets are
+    #    counted and the new timestamps don't add jitter.
+    # S14 10.9.93.1:40050 <-> 10.9.93.2:40052 UDP: PCMU with the first packets
+    #    out of order. One way the second and third packets are swapped, the
+    #    other way the first two are. Both streams have 12 packets and no loss.
+    TS = 1700030000.0
+    recs = []
+
+    def mac(n):
+        return bytes.fromhex('02aa000052%02x' % n)
+
+    def udp(ts, src, dst, sport, dport, payload):
+        pkt = _eth_ip(src, dst, mac(int(src.split('.')[3])), mac(int(dst.split('.')[3])), 17,
+                      struct.pack('>HHHH', sport, dport, 8 + len(payload), 0) + payload)
+        recs.append((ts, len(recs), pkt))
+
+    def sip(start, headers, sdp, ctype=b'Content-Type: application/sdp', clen=b'Content-Length'):
+        body = b''.join(line + b'\r\n' for line in sdp)
+        head = [start] + headers + [ctype, clen + b': %d' % len(body)]
+        return b''.join(line + b'\r\n' for line in head) + b'\r\n' + body
+
+    def rtp(pt, seq, ts, ssrc, payload, marker=0, csrc=(), ext=None, pad=0):
+        b0 = 0x80 | (0x20 if pad else 0) | (0x10 if ext is not None else 0) | len(csrc)
+        out = struct.pack('>BBHII', b0, (marker << 7) | pt, seq & 0xffff, ts & 0xffffffff, ssrc)
+        out += b''.join(struct.pack('>I', c) for c in csrc)
+        if ext is not None:
+            out += struct.pack('>HH', 0xbede, len(ext) // 4) + ext
+        out += payload
+        if pad:
+            out += bytes(pad - 1) + bytes([pad])
+        return out
+
+    # --- S1: SIP over UDP, SDP offer/answer ---
+    def hdrs(via, tag, callid, cseq):
+        return [b'Via: SIP/2.0/' + via,
+                b'From: <sip:alice@sdp.example.test>;tag=a1',
+                b'To: <sip:bob@sdp.example.test>' + tag,
+                b'Call-ID: ' + callid,
+                b'CSeq: ' + cseq,
+                b'User-Agent: ArkimeSynth/1.0']
+
+    invite = sip(b'INVITE sip:bob@sdp.example.test SIP/2.0',
+                 hdrs(b'UDP 10.9.82.1:5060;branch=z9hG4bKsdp1', b'', b'sdp-udp-call@10.9.82.1', b'1 INVITE'),
+                 [b'v=0',
+                  b'o=alice 2890844526 2890844526 IN IP4 10.9.82.1',
+                  b's=-',
+                  b'c=IN IP4 10.9.82.10',
+                  b't=0 0',
+                  b'm=audio 49170 RTP/AVP 0 8 101',
+                  b'a=rtpmap:0 PCMU/8000',
+                  b'a=rtpmap:8 PCMA/8000',
+                  b'a=rtpmap:101 telephone-event/8000',
+                  b'a=fmtp:101 0-16',
+                  b'a=sendrecv',
+                  b'm=video 49174 RTP/AVP 96',
+                  b'a=rtpmap:96 H264/90000'])
+    ok = sip(b'SIP/2.0 200 OK',
+             hdrs(b'UDP 10.9.82.1:5060;branch=z9hG4bKsdp1', b';tag=b1', b'sdp-udp-call@10.9.82.1', b'1 INVITE'),
+             [b'v=0',
+              b'o=bob 1 1 IN IP4 10.9.82.2',
+              b's=-',
+              b't=0 0',
+              b'm=audio 49180 RTP/AVP 8',
+              b'c=IN IP4 10.9.82.20',
+              b'a=rtpmap:8 PCMA/8000'])
+    udp(TS, '10.9.82.1', '10.9.82.2', 5060, 5060, invite)
+    udp(TS + 0.2, '10.9.82.2', '10.9.82.1', 5060, 5060, ok)
+
+    # --- S2: SIP over UDP, header and SDP variants ---
+    invite = sip(b'INVITE sip:bob@sdp.example.test SIP/2.0',
+                 hdrs(b'UDP 10.9.86.1:5060;branch=z9hG4bKsdp2', b'', b'sdp-variant-call@10.9.86.1', b'1 INVITE'),
+                 [b'v=0',
+                  b'o=alice 1 1 IN IP6 2001:db8:86::1',
+                  b's=-',
+                  b'c=IN IP6 2001:db8:86::10',
+                  b't=0 0',
+                  b'm=audio 40000 UDP/TLS/RTP/SAVPF 111 9',
+                  b'a=rtpmap:111 opus/48000/2',
+                  b'a=rtpmap:9 G722/8000'],
+                 ctype=b'Content-Type : application/sdp', clen=b'l')
+    ok = sip(b'SIP/2.0 200 OK',
+             hdrs(b'UDP 10.9.86.1:5060;branch=z9hG4bKsdp2', b';tag=b2', b'sdp-variant-call@10.9.86.1', b'1 INVITE'),
+             [b'v=0',
+              b'o=bob 1 1 IN IP4 10.9.86.2',
+              b's=-',
+              b'c=IN IP4 media.sdp.example.test',
+              b't=0 0',
+              b'm=audio 40002 RTP/SAVP 18',
+              b'a=rtpmap:18 G729/8000',
+              b'm=audio 0 RTP/AVP 0',
+              b'm=audio 40004 RTP/AVP 4',
+              b'c=IN IP4 224.2.17.12/127'],
+             ctype=b'c: application/sdp')
+    reinvite = sip(b'INVITE sip:bob@sdp.example.test SIP/2.0',
+                   hdrs(b'UDP 10.9.86.1:5060;branch=z9hG4bKsdp2b', b';tag=b2', b'sdp-variant-call@10.9.86.1', b'2 INVITE'),
+                   [b'--bnd',
+                    b'Content-Type: application/sdp',
+                    b'',
+                    b'v=0',
+                    b'o=alice 1 2 IN IP4 10.9.86.1',
+                    b's=-',
+                    b'c=IN IP4 10.9.86.30',
+                    b't=0 0',
+                    b'm=audio 40006 RTP/AVP 97 101',
+                    b'a=rtpmap:97 AMR-WB/16000',
+                    b'a=rtpmap:101 telephone-event/16000',
+                    b'--bnd',
+                    b'Content-Type: application/vnd.3gpp.ims+xml',
+                    b'',
+                    b'<ims-3gpp version="1"/>',
+                    b'--bnd--'],
+                   ctype=b'Content-Type: multipart/mixed;boundary=bnd')
+    udp(TS + 1.0, '10.9.86.1', '10.9.86.2', 5060, 5060, invite)
+    udp(TS + 1.2, '10.9.86.2', '10.9.86.1', 5060, 5060, ok)
+    udp(TS + 1.4, '10.9.86.1', '10.9.86.2', 5060, 5060, reinvite)
+
+    # --- S4: RTP for S1 ---
+    lost = {10, 11, 25}
+    late = {30: 0.025, 31: -0.015}   # 30 and 31 arrive swapped
+    wobble = [0.0, 0.003, -0.002, 0.006, 0.001, -0.004]
+    for i in range(40):
+        if i in lost:
+            continue
+        when = TS + 2.0 + i * 0.02 + late.get(i, wobble[i % len(wobble)])
+        udp(when, '10.9.82.10', '10.9.82.20', 49170, 49180,
+            rtp(0, 65520 + i, 160000 + i * 160, 0x1234abcd, bytes([0xff - (i & 0x0f)]) * 160, marker=int(i == 0)))
+    for i in range(40):
+        udp(TS + 2.01 + i * 0.02, '10.9.82.20', '10.9.82.10', 49180, 49170,
+            rtp(8, 100 + i, 320000 + i * 160, 0x0badcafe, bytes([0xd5 ^ (i & 0x0f)]) * 160, marker=int(i == 0)))
+
+    # --- S5: RTCP for S1 ---
+    sr = struct.pack('>BBHIIIIII', 0x80, 200, 6, 0x1234abcd, 0x83aa7e80, 0, 163200, 20, 3200)
+    sdes = struct.pack('>BBHIBB', 0x81, 202, 3, 0x1234abcd, 1, 5) + b'alice' + b'\x00'
+    rr = struct.pack('>BBHIIIIIII', 0x81, 201, 7, 0x0badcafe, 0x1234abcd, 3, 65559, 12, 0, 0)
+    udp(TS + 2.5, '10.9.82.10', '10.9.82.20', 49171, 49181, sr + sdes)
+    udp(TS + 2.6, '10.9.82.20', '10.9.82.10', 49181, 49171, rr)
+
+    # --- S6: dynamic payload type with CSRC, extension and padding ---
+    for i in range(10):
+        udp(TS + 4.0 + i * 0.02, '10.9.84.1', '10.9.84.2', 40000, 40002,
+            rtp(111, 7000 + i, 960 * i, 0x0000beef, bytes([0x40 + i]) * 60, marker=int(i == 0),
+                csrc=(0x11111111,), ext=struct.pack('>I', 0x10aa0000), pad=4 if i == 9 else 0))
+
+    # --- S7: RTP on odd ports, with a telephone-event ---
+    for i in range(12):
+        if 5 <= i < 8:
+            # DTMF 5, the event packets keep the timestamp the event started at
+            payload = rtp(101, 1 + i, 160 * 5, 0x0ddba110, struct.pack('>BBH', 5, 0x8a if i == 7 else 0x0a, 160 * (i - 4)),
+                          marker=int(i == 5))
+        else:
+            payload = rtp(0, 1 + i, 160 * i, 0x0ddba110, bytes([0x7f]) * 160)
+        udp(TS + 5.0 + i * 0.02, '10.9.85.1', '10.9.85.2', 5005, 5007, payload)
+
+    # --- S8: STUN, then video with RTCP on the same ports ---
+    txid = bytes(range(0x30, 0x3c))
+    udp(TS + 5.5, '10.9.87.1', '10.9.87.2', 50000, 50002, struct.pack('>HHI', 0x0001, 0, 0x2112a442) + txid)
+    xma = struct.pack('>HHBBHI', 0x0020, 8, 0, 1, 50000 ^ 0x2112, 0x0a095701 ^ 0x2112a442)
+    udp(TS + 5.51, '10.9.87.2', '10.9.87.1', 50002, 50000, struct.pack('>HHI', 0x0101, len(xma), 0x2112a442) + txid + xma)
+    for i in range(18):
+        frame, part = divmod(i, 3)
+        udp(TS + 5.6 + frame * 0.033 + part * 0.001, '10.9.87.1', '10.9.87.2', 50000, 50002,
+            rtp(96, 300 + i, 90000 + frame * 2970, 0x00c0ffee, bytes([0x60 + frame]) * 100, marker=int(part == 2)))
+    udp(TS + 5.75, '10.9.87.1', '10.9.87.2', 50000, 50002,
+        struct.pack('>BBHIIIIII', 0x80, 200, 6, 0x00c0ffee, 0x83aa7e85, 0, 101880, 12, 1200))
+
+    # --- S9: version 2 first byte, but not RTP ---
+    for i in range(6):
+        udp(TS + 5.9 + i * 0.02, '10.9.88.1', '10.9.88.2', 40010, 40012,
+            struct.pack('>BBHII', 0x80, 0x05, 0x0010, 0x1000 * i, 0x5eed0000 + (i // 3)) + bytes([i]) * 20)
+
+    # --- S10: every packet captured three times ---
+    for i in range(12):
+        for copy in range(3):
+            udp(TS + 6.2 + i * 0.02 + copy * 0.0001, '10.9.89.1', '10.9.89.2', 40020, 40022,
+                rtp(0, 500 + i, 160 * i, 0x0d0b1e00, bytes([0x55]) * 160))
+
+    # --- S11: captured at two points, each copy arrives after the next packet ---
+    for i in range(12):
+        payload = rtp(0, 700 + i, 160 * i, 0x0d0b1e11, bytes([0x56]) * 160)
+        udp(TS + 6.5 + i * 0.02, '10.9.90.1', '10.9.90.2', 40030, 40032, payload)
+        udp(TS + 6.5 + (i + 1) * 0.02 + 0.0001, '10.9.90.1', '10.9.90.2', 40030, 40032, payload)
+
+    # --- S12: more STUN than the RTP probe limit, then media ---
+    for i in range(40):
+        txid = bytes([0x40 + i]) * 12
+        if i % 2 == 0:
+            udp(TS + 6.8 + i * 0.002, '10.9.91.1', '10.9.91.2', 50010, 50012,
+                struct.pack('>HHI', 0x0001, 0, 0x2112a442) + txid)
+        else:
+            xma = struct.pack('>HHBBHI', 0x0020, 8, 0, 1, 50010 ^ 0x2112, 0x0a095b01 ^ 0x2112a442)
+            udp(TS + 6.8 + i * 0.002, '10.9.91.2', '10.9.91.1', 50012, 50010,
+                struct.pack('>HHI', 0x0101, len(xma), 0x2112a442) + txid + xma)
+    for i in range(10):
+        udp(TS + 6.9 + i * 0.02, '10.9.91.1', '10.9.91.2', 50010, 50012,
+            rtp(0, 900 + i, 160 * i, 0x0d0b1e12, bytes([0x57]) * 160))
+
+    # --- S13: the sender restarts, telephone-event packets come first ---
+    for i in range(20):
+        udp(TS + 7.2 + i * 0.02, '10.9.92.1', '10.9.92.2', 40040, 40042,
+            rtp(0, 1000 + i, 160 * i, 0x0d0b1e13, bytes([0x58]) * 160))
+    for i in range(12):
+        if i < 2:
+            payload = rtp(101, 30000 + i, 5000000, 0x0d0b1e13, struct.pack('>BBH', 1, 0x0a, 160 * (i + 1)),
+                          marker=int(i == 0))
+        else:
+            payload = rtp(0, 30000 + i, 5000000 + 160 * i, 0x0d0b1e13, bytes([0x59]) * 160)
+        udp(TS + 7.6 + i * 0.02, '10.9.92.1', '10.9.92.2', 40040, 40042, payload)
+
+    # --- S14: the first packets arrive out of order ---
+    for n, i in enumerate([0, 2, 1] + list(range(3, 12))):
+        udp(TS + 7.7 + n * 0.02, '10.9.93.1', '10.9.93.2', 40050, 40052,
+            rtp(0, 1100 + i, 160 * i, 0x0d0b1e14, bytes([0x5a]) * 160))
+    for n, i in enumerate([1, 0] + list(range(2, 12))):
+        udp(TS + 7.71 + n * 0.02, '10.9.93.2', '10.9.93.1', 40052, 40050,
+            rtp(0, 1200 + i, 160 * i, 0x0d0b1e24, bytes([0x5b]) * 160))
+
+    out = b''
+    for ts, _, pkt in sorted(recs):
+        sec = int(ts)
+        usec = int(round((ts - sec) * 1e6))
+        out += struct.pack('<IIII', sec, usec, len(pkt), len(pkt)) + pkt
+
+    # --- S3: SIP over TCP with SDP bodies ---
+    invite = sip(b'INVITE sip:bob@sdp.example.test SIP/2.0',
+                 hdrs(b'TCP 10.9.83.1:50200;branch=z9hG4bKsdp3', b'', b'sdp-tcp-call@10.9.83.1', b'1 INVITE'),
+                 [b'v=0',
+                  b'o=alice 1 1 IN IP4 10.9.83.1',
+                  b's=-',
+                  b'c=IN IP4 10.9.83.10',
+                  b't=0 0',
+                  b'm=audio 30000 RTP/AVP 9',
+                  b'a=rtpmap:9 G722/8000'])
+    ok = sip(b'SIP/2.0 200 OK',
+             hdrs(b'TCP 10.9.83.1:50200;branch=z9hG4bKsdp3', b';tag=b3', b'sdp-tcp-call@10.9.83.1', b'1 INVITE'),
+             [b'v=0',
+              b'o=bob 1 1 IN IP4 10.9.83.2',
+              b's=-',
+              b'c=IN IP4 10.9.83.20',
+              b't=0 0',
+              b'm=audio 30002 RTP/AVP 9',
+              b'a=rtpmap:9 G722/8000'])
+    split = len(invite) - 60
+    out += _tcp_session('10.9.83.1', '10.9.83.2', 50200, 5060, TS + 8.0, [
+        ('c', invite[:split]),
+        ('c', invite[split:]),
+        ('s', ok),
+    ])
+    return out
+
+
 def _max_ts(blob):
     # Latest timestamp among the pcap records in blob (header already stripped for sections)
     pos = 24 if blob[:4] in (b'\xd4\xc3\xb2\xa1', b'\xa1\xb2\xc3\xd4') else 0
@@ -5044,6 +5337,7 @@ def main():
         sec_tls_encrypted(),
         sec_quic_1rtt(),
         sec_quic_ja4l(),
+        sec_sip_sdp_rtp(),
     ]:
         blob, tmax = _after(blob, tmax)
         out += blob
