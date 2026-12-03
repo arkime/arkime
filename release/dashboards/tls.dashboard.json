@@ -158,7 +158,7 @@
         "field": "tls.ja3s",
         "viewMode": "table",
         "width": 2,
-        "height": 3,
+        "height": 4,
         "length": 20,
         "title": "JA3S"
       },

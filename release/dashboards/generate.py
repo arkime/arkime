@@ -424,7 +424,7 @@ D['http'] = protocol('HTTP', '[http, http2]', P, [
     table('http.request.referer', title='Referrers'), table('http.response.location', title='Redirect targets'),
     table('http.uri.path', title='URI paths'),
     table('ip.src', metrics=['sessions', 'http.bodylen.src'], sortMetric='http.bodylen.src', title='Top uploaders: request body bytes'),
-    bar('http.statuscode', length=6, bucketInterval=100, title='Responses by status class (100-199, 200-299, ...)'),
+    bar('http.statuscode', length=6, w=4, h=2, bucketInterval=100, title='Responses by status class (100-199, 200-299, ...)'),
 ], ['ip.src', 'ip.dst', 'http.method', 'host.http', 'http.uri', 'http.statuscode'], 'http.statuscode')
 
 D['dns'] = protocol('DNS', 'dns', P, [
@@ -453,7 +453,7 @@ D['tls'] = protocol('TLS', '[tls, dtls]', P, [
     bar('cert.remainingDays', length=20, bucketInterval=30, title='Days until certificate expiry (ranges of 30)'),
     area('tls.version', 'TLS version share over time', w=4, percent=True, annotations=[mark(LEGACY_TLS, 'Legacy TLS')]),
     table('ip.dst', metrics=['sessions', 'session.length'], sortMetric='session.length', agg='p95', title='Slowest TLS servers: p95 session length (ms)'),
-    table('host.http', title='Server names (SNI)'), table('tls.ja3s', title='JA3S'),
+    table('host.http', title='Server names (SNI)'), table('tls.ja3s', h=4, title='JA3S'),
     pie('tls.group', title='Key exchange groups (X25519MLKEM768 is post-quantum)'), pie('tls.alert', title='Handshake alerts'),
 ], ['ip.src', 'ip.dst', 'tls.version', 'tls.cipher', 'cert.subject.cn', 'tls.ja4'], 'tls.version')
 
@@ -518,10 +518,30 @@ D['rdp'] = protocol('RDP', '[rdp, rdpudp]', P, [
     table('rdp.client-build'), table('rdp.requested-protocols'),
 ], ['ip.src', 'ip.dst', 'rdp.client-name', 'rdp.client-build', 'rdp.selected-protocol'], 'rdp.selected-protocol', tree_title='RDP tree: who reached what (click a host to re-root)')
 
+MOS_POOR = 'rtp.mos < 3.6'
+D['rtp'] = protocol('RTP', 'rtp', P, [
+    metric('Streams', 'rtp.ssrc', agg='cardinality'), metric('Mean MOS', 'rtp.mos', agg='avg'),
+    metric('p95 jitter (ms)', 'rtp.jitter', agg='p95', warn=30, crit=50), metric('Mean packet loss %', 'rtp.loss', agg='avg', warn=1, crit=5),
+    metric('Sessions with MOS under 3.6', expression=MOS_POOR, sparkline=True, compare='day'),
+    metric('Sessions with packet loss', expression='rtp.lost > 0', sparkline=True, compare='day'),
+    metric('Lost packets', 'rtp.lost'), metric('Max jitter (ms)', 'rtp.jitter-max', agg='max'),
+    timeline_plain('Median MOS over time', w=2, h=2, metricType='rtp.mos', agg='p50', lines=True),
+    timeline_plain('p95 jitter over time (ms)', w=2, h=2, metricType='rtp.jitter', agg='p95', lines=True),
+    pie('rtp.payload-type', h=3, title='Codecs (payload types)'),
+    boxplot('rtp.payload-type', metric='rtp.mos', log=False, title='MOS by codec'),
+    table('ip.dst', metrics=['sessions', 'rtp.mos'], sortMetric='rtp.mos', agg='min', order='asc', title='Worst calls: destinations by lowest MOS'),
+    table('ip.dst', metrics=['sessions', 'rtp.loss'], sortMetric='rtp.loss', agg='max', expression='rtp.loss > 0', title='Lossiest destinations: max packet loss %'),
+    table('ip.src', metrics=['sessions', 'rtp.jitter'], sortMetric='rtp.jitter', agg='p95', title='Most jitter: sources by p95 jitter (ms)'),
+    matrix(['rtp.payload-type', 'dscp.src'], title='Codecs by DSCP mark (voice is usually EF, 46)'),
+], ['ip.src', 'ip.dst', 'port.dst', 'rtp.payload-type', 'rtp.mos', 'rtp.loss', 'rtp.jitter'], 'rtp.payload-type',
+   desc='RTP media streams (rtp parser): codecs, call quality (MOS), packet loss and jitter, and who is talking to whom',
+   annotations=[mark(MOS_POOR, 'MOS under 3.6')])
+
 D['sip'] = protocol('SIP', 'sip', P, [
     tagcloud('sip.user-agent'), pie('sip.statuscode'),
     table('sip.from'), table('sip.to'),
-], ['ip.src', 'ip.dst', 'sip.method', 'sip.from', 'sip.to', 'sip.statuscode'], 'sip.method')
+    pie('sip.codec', h=3, title='Offered codecs (SDP)'), table('sip.media-ip', title='Media addresses (SDP)'),
+], ['ip.src', 'ip.dst', 'sip.method', 'sip.from', 'sip.to', 'sip.statuscode', 'sip.codec'], 'sip.method')
 
 D['snmp'] = protocol('SNMP', 'snmp', P, [
     tagcloud('snmp.community'), pie('snmp.type'),
@@ -927,7 +947,7 @@ D['icmp'] = plain('ICMP', 'ICMP and ICMPv6 sessions: message types and codes, sw
     timeline('icmp.type', 'ICMP sessions by type'),
     metric('ICMP sessions'), metric('ICMP bytes', 'bytes'),
     pie('icmp.type', title='Types'), pie('icmp.code', title='Codes'),
-    matrix(['icmp.type', 'icmp.code'], length=15, h=2, title='Types by code'),
+    matrix(['icmp.type', 'icmp.code'], length=15, w=4, h=2, title='Types by code'),
     table('ip.src', metrics=['sessions', 'ip.dst'], sortMetric='ip.dst', agg='cardinality', title='Sweeps: sources by distinct destinations'),
     table('ip.dst', metrics=['sessions', 'bytes'], sortMetric='bytes', title='Destinations by bytes'),
     boxplot('icmp.type', metric='bytes', title='Bytes per session by type'),
@@ -953,7 +973,7 @@ D['health'] = plain('Network Health', 'TCP health: handshake round trip times, r
     table('ip.dst:port', metrics=['sessions', 'tcpflags.dstZero'], sortMetric='tcpflags.dstZero', expression='tcpflags.dstZero > 0',
           title="Zero windows from servers: destinations that couldn't keep up"),
     matrix(['ip.src', 'ip.dst'], w=4, title='Zero windows: clients by peer', expression=ZERO_WINDOW),
-    pie('dscp.src', title='DSCP marks (source)'), bar('ttl.src', title='TTLs (source)'),
+    pie('dscp.src', h=3, title='DSCP marks (source)'), bar('ttl.src', title='TTLs (source)'),
     bar('vlan', title='VLANs'), bar('ttl.dst', title='TTLs (destination)'),
     sessions(['ip.src', 'ip.dst', 'port.dst', 'initRTT', 'tcpflags.rst', 'tcpflags.srcZero', 'tcpflags.dstZero'],
              title='Sessions with a reset, an unanswered SYN or a zero window', expression=f'{RESET} || {ZERO_WINDOW} || ({SYN_UNANSWERED})'),
@@ -1029,7 +1049,7 @@ D['lateral'] = plain('Lateral Movement', 'Remote access and administration betwe
     table('ip.src', metrics=['sessions', 'ip.dst'], sortMetric='sessions', agg='cardinality', expression=BRUTE_FORCE,
           title='Brute force: sources by short SSH, Telnet, RDP and VNC sessions'),
     table('ntlm.host', h=2, title='NTLM hosts'), table('ntlm.domain', h=2, title='NTLM domains'),
-    table('smb.user', h=2, title='SMB users'), table('krb5.cname', h=2, title='Kerberos clients'),
+    table('smb.user', title='SMB users'), table('krb5.cname', h=2, title='Kerberos clients'),
     circle('Who reaches whom over remote access, by protocol', expression=REMOTE),
     tree('Remote access tree (click a host to re-root)', expression=REMOTE),
     sessions(['ip.src', 'ip.dst', 'port.dst', 'protocols', 'smb.share', 'smb.user', 'ntlm.host'], expression=REMOTE),
@@ -1075,7 +1095,7 @@ D['management'] = plain('Network Management', 'The network looking after itself:
     pie('protocols', length=11, h=3, title='Management protocols'),
     table('ip.src', title='Devices', metrics=['sessions', 'bytes'], sortMetric='sessions'),
     table('ip.dst:port', title='Collectors and managers', metrics=['sessions', 'bytes'], sortMetric='sessions'),
-    matrix(['ip.src', 'protocols'], w=4, h=2, title='Devices by protocol'),
+    matrix(['ip.src', 'protocols'], title='Devices by protocol'),
     pie('snmp.version', h=2, title='SNMP versions', expression='protocols == snmp'),
     table('snmp.community', h=2, title='SNMP communities', expression='protocols == snmp'),
     connections(title='Devices to collectors', w=4),
@@ -1105,7 +1125,7 @@ PLUGINS['suricata'] = plain('Suricata', 'Sessions with a Suricata alert (suricat
     tagcloud('suricata.signature', title='Signatures'), pie('suricata.severity', title='Severity'),
     bar('suricata.category', length=15, h=3, horizontal=True, title='Categories'),
     table('suricata.signature', title='Top signatures', metrics=['sessions', 'bytes'], sortMetric='sessions'),
-    movers('suricata.signature', 'New signatures since the week before', compare='week', show='new'),
+    movers('suricata.signature', 'New signatures since the week before', h=4, compare='week', show='new'),
     pie('suricata.action', h=2, title='Actions'), table('suricata.signatureId', h=2, title='Signature IDs'),
     table('ip.src', title='Alert sources', metrics=['sessions', 'bytes'], sortMetric='sessions'),
     table('ip.dst:port', title='Alert targets', metrics=['sessions', 'bytes'], sortMetric='sessions'),
@@ -1187,11 +1207,28 @@ def add_i18n(key, dash, translations):
     dash['i18n'] = block
     return dash
 
+# the cells a dashboard's widgets leave empty above its last row, placed the
+# way the viewer's 4 column grid does (CSS grid auto placement, not dense: a
+# widget never goes back to fill a hole before an earlier one)
+def holes(widgets):
+    taken, row, col = set(), 0, 0
+    for w in widgets:
+        ww, hh = min(4, max(1, w.get('width') or 2)), min(8, max(1, w.get('height') or 3))
+        while col + ww > 4 or any((row + y, col + x) in taken for y in range(hh) for x in range(ww)):
+            col += 1
+            if col + ww > 4: row, col = row + 1, 0
+        taken |= {(row + y, col + x) for y in range(hh) for x in range(ww)}
+        col += ww
+    last = max(r for r, _ in taken)
+    return [(r, c) for r in range(last + 1) for c in range(4) if (r, c) not in taken]
+
 def write(out, dashes):
     """Writes each dashboard to <out>/<key>.dashboard.json, numbering its
     widgets and adding its translations."""
     os.makedirs(out, exist_ok=True)
     for key, dash in dashes.items():
+        gaps = holes(dash['data']['widgets'])
+        assert not gaps, f'{key}: the layout leaves empty (row, column) cells {gaps}'
         for i, w in enumerate(dash['data']['widgets']):
             dash['data']['widgets'][i] = {'id': f'w{i}', **w}
         add_i18n(key, dash, I18N.get(key))
@@ -3271,6 +3308,224 @@ I18N["rdp"] = {
         "RDP tree: who reached what (click a host to re-root)": "RDP 树：谁访问了什么（点击主机可重设根节点）",
     },
 }
+I18N["rtp"] = {
+    "de": {
+        "RTP": "RTP",
+        "RTP media streams (rtp parser): codecs, call quality (MOS), packet loss and jitter, and who is talking to whom": "RTP-Medienströme (rtp-Parser): Codecs, Gesprächsqualität (MOS), Paketverlust und Jitter sowie wer mit wem spricht",
+        "Protocols": "Protokolle",
+        "RTP sessions by rtp.payload-type": "RTP-Sitzungen nach rtp.payload-type",
+        "RTP sessions": "RTP-Sitzungen",
+        "RTP bytes": "RTP-Bytes",
+        "Clients": "Clients",
+        "Servers": "Server",
+        "MOS under 3.6": "MOS unter 3,6",
+        "Streams": "Streams",
+        "Sessions with MOS under 3.6": "Sitzungen mit MOS unter 3,6",
+        "Sessions with packet loss": "Sitzungen mit Paketverlust",
+        "Lost packets": "Verlorene Pakete",
+        "Codecs (payload types)": "Codecs (Payload-Typen)",
+        "Codecs by DSCP mark (voice is usually EF, 46)": "Codecs nach DSCP-Markierung (Sprache ist meist EF, 46)",
+        "Mean MOS": "Mittlerer MOS",
+        "p95 jitter (ms)": "p95-Jitter (ms)",
+        "Mean packet loss %": "Mittlerer Paketverlust %",
+        "Max jitter (ms)": "Maximaler Jitter (ms)",
+        "Median MOS over time": "Median-MOS im Zeitverlauf",
+        "p95 jitter over time (ms)": "p95-Jitter im Zeitverlauf (ms)",
+        "MOS by codec": "MOS nach Codec",
+        "Worst calls: destinations by lowest MOS": "Schlechteste Gespräche: Ziele nach niedrigstem MOS",
+        "Lossiest destinations: max packet loss %": "Ziele mit dem meisten Verlust: maximaler Paketverlust %",
+        "Most jitter: sources by p95 jitter (ms)": "Höchster Jitter: Quellen nach p95-Jitter (ms)",
+    },
+    "es": {
+        "RTP": "RTP",
+        "RTP media streams (rtp parser): codecs, call quality (MOS), packet loss and jitter, and who is talking to whom": "Flujos multimedia RTP (analizador rtp): códecs, calidad de llamada (MOS), pérdida de paquetes y jitter, y quién habla con quién",
+        "Protocols": "Protocolos",
+        "RTP sessions by rtp.payload-type": "Sesiones RTP por rtp.payload-type",
+        "RTP sessions": "Sesiones RTP",
+        "RTP bytes": "Bytes RTP",
+        "Clients": "Clientes",
+        "Servers": "Servidores",
+        "MOS under 3.6": "MOS inferior a 3,6",
+        "Streams": "Flujos",
+        "Sessions with MOS under 3.6": "Sesiones con MOS inferior a 3,6",
+        "Sessions with packet loss": "Sesiones con pérdida de paquetes",
+        "Lost packets": "Paquetes perdidos",
+        "Codecs (payload types)": "Códecs (tipos de carga útil)",
+        "Codecs by DSCP mark (voice is usually EF, 46)": "Códecs por marca DSCP (la voz suele ser EF, 46)",
+        "Mean MOS": "MOS medio",
+        "p95 jitter (ms)": "Jitter p95 (ms)",
+        "Mean packet loss %": "Pérdida media de paquetes %",
+        "Max jitter (ms)": "Jitter máximo (ms)",
+        "Median MOS over time": "MOS mediano a lo largo del tiempo",
+        "p95 jitter over time (ms)": "Jitter p95 a lo largo del tiempo (ms)",
+        "MOS by codec": "MOS por códec",
+        "Worst calls: destinations by lowest MOS": "Peores llamadas: destinos por MOS más bajo",
+        "Lossiest destinations: max packet loss %": "Destinos con más pérdida: pérdida máxima de paquetes %",
+        "Most jitter: sources by p95 jitter (ms)": "Más jitter: orígenes por jitter p95 (ms)",
+    },
+    "et": {
+        "RTP": "RTP",
+        "RTP media streams (rtp parser): codecs, call quality (MOS), packet loss and jitter, and who is talking to whom": "RTP meediavood (rtp parser): koodekid, kõne kvaliteet (MOS), pakettide kadu ja värin ning kes kellega räägib",
+        "Protocols": "Protokollid",
+        "RTP sessions by rtp.payload-type": "RTP-seansid rtp.payload-type järgi",
+        "RTP sessions": "RTP-seansid",
+        "RTP bytes": "RTP-baidid",
+        "Clients": "Kliendid",
+        "Servers": "Serverid",
+        "MOS under 3.6": "MOS alla 3,6",
+        "Streams": "Vood",
+        "Sessions with MOS under 3.6": "Seansid MOS-iga alla 3,6",
+        "Sessions with packet loss": "Pakettide kaoga seansid",
+        "Lost packets": "Kadunud paketid",
+        "Codecs (payload types)": "Koodekid (kasuliku koormuse tüübid)",
+        "Codecs by DSCP mark (voice is usually EF, 46)": "Koodekid DSCP märgise järgi (kõne on tavaliselt EF, 46)",
+        "Mean MOS": "Keskmine MOS",
+        "p95 jitter (ms)": "p95 värin (ms)",
+        "Mean packet loss %": "Keskmine pakettide kadu %",
+        "Max jitter (ms)": "Suurim värin (ms)",
+        "Median MOS over time": "MOS-i mediaan ajas",
+        "p95 jitter over time (ms)": "p95 värin ajas (ms)",
+        "MOS by codec": "MOS koodeki järgi",
+        "Worst calls: destinations by lowest MOS": "Halvimad kõned: sihtkohad madalaima MOS-i järgi",
+        "Lossiest destinations: max packet loss %": "Suurima kaoga sihtkohad: suurim pakettide kadu %",
+        "Most jitter: sources by p95 jitter (ms)": "Suurim värin: allikad p95 värina järgi (ms)",
+    },
+    "fr": {
+        "RTP": "RTP",
+        "RTP media streams (rtp parser): codecs, call quality (MOS), packet loss and jitter, and who is talking to whom": "Flux média RTP (analyseur rtp) : codecs, qualité des appels (MOS), perte de paquets et gigue, et qui parle à qui",
+        "Protocols": "Protocoles",
+        "RTP sessions by rtp.payload-type": "Sessions RTP par rtp.payload-type",
+        "RTP sessions": "Sessions RTP",
+        "RTP bytes": "Octets RTP",
+        "Clients": "Clients",
+        "Servers": "Serveurs",
+        "MOS under 3.6": "MOS inférieur à 3,6",
+        "Streams": "Flux",
+        "Sessions with MOS under 3.6": "Sessions avec un MOS inférieur à 3,6",
+        "Sessions with packet loss": "Sessions avec perte de paquets",
+        "Lost packets": "Paquets perdus",
+        "Codecs (payload types)": "Codecs (types de charge utile)",
+        "Codecs by DSCP mark (voice is usually EF, 46)": "Codecs par marquage DSCP (la voix est généralement EF, 46)",
+        "Mean MOS": "MOS moyen",
+        "p95 jitter (ms)": "Gigue p95 (ms)",
+        "Mean packet loss %": "Perte de paquets moyenne %",
+        "Max jitter (ms)": "Gigue maximale (ms)",
+        "Median MOS over time": "MOS médian dans le temps",
+        "p95 jitter over time (ms)": "Gigue p95 dans le temps (ms)",
+        "MOS by codec": "MOS par codec",
+        "Worst calls: destinations by lowest MOS": "Pires appels : destinations par MOS le plus bas",
+        "Lossiest destinations: max packet loss %": "Destinations avec le plus de pertes : perte de paquets maximale %",
+        "Most jitter: sources by p95 jitter (ms)": "Plus de gigue : sources par gigue p95 (ms)",
+    },
+    "ja": {
+        "RTP": "RTP",
+        "RTP media streams (rtp parser): codecs, call quality (MOS), packet loss and jitter, and who is talking to whom": "RTP メディアストリーム (rtp パーサー): コーデック、通話品質 (MOS)、パケットロスとジッター、誰が誰と通話しているか",
+        "Protocols": "プロトコル",
+        "RTP sessions by rtp.payload-type": "rtp.payload-type 別 RTP セッション",
+        "RTP sessions": "RTP セッション",
+        "RTP bytes": "RTP バイト",
+        "Clients": "クライアント",
+        "Servers": "サーバー",
+        "MOS under 3.6": "MOS 3.6 未満",
+        "Streams": "ストリーム",
+        "Sessions with MOS under 3.6": "MOS が 3.6 未満のセッション",
+        "Sessions with packet loss": "パケットロスのあるセッション",
+        "Lost packets": "損失パケット",
+        "Codecs (payload types)": "コーデック (ペイロードタイプ)",
+        "Codecs by DSCP mark (voice is usually EF, 46)": "DSCP マーク別のコーデック (音声は通常 EF、46)",
+        "Mean MOS": "平均 MOS",
+        "p95 jitter (ms)": "p95 ジッター (ms)",
+        "Mean packet loss %": "平均パケットロス %",
+        "Max jitter (ms)": "最大ジッター (ms)",
+        "Median MOS over time": "MOS 中央値の推移",
+        "p95 jitter over time (ms)": "p95 ジッターの推移 (ms)",
+        "MOS by codec": "コーデック別の MOS",
+        "Worst calls: destinations by lowest MOS": "最悪の通話: MOS が最も低い宛先",
+        "Lossiest destinations: max packet loss %": "ロスが最も多い宛先: 最大パケットロス %",
+        "Most jitter: sources by p95 jitter (ms)": "ジッターが最も大きい送信元: p95 ジッター (ms)",
+    },
+    "ko": {
+        "RTP": "RTP",
+        "RTP media streams (rtp parser): codecs, call quality (MOS), packet loss and jitter, and who is talking to whom": "RTP 미디어 스트림 (rtp 파서): 코덱, 통화 품질 (MOS), 패킷 손실과 지터, 누가 누구와 통화하는지",
+        "Protocols": "프로토콜",
+        "RTP sessions by rtp.payload-type": "rtp.payload-type별 RTP 세션",
+        "RTP sessions": "RTP 세션",
+        "RTP bytes": "RTP 바이트",
+        "Clients": "클라이언트",
+        "Servers": "서버",
+        "MOS under 3.6": "MOS 3.6 미만",
+        "Streams": "스트림",
+        "Sessions with MOS under 3.6": "MOS 3.6 미만 세션",
+        "Sessions with packet loss": "패킷 손실이 있는 세션",
+        "Lost packets": "손실된 패킷",
+        "Codecs (payload types)": "코덱 (페이로드 유형)",
+        "Codecs by DSCP mark (voice is usually EF, 46)": "DSCP 표시별 코덱 (음성은 보통 EF, 46)",
+        "Mean MOS": "평균 MOS",
+        "p95 jitter (ms)": "p95 지터 (ms)",
+        "Mean packet loss %": "평균 패킷 손실 %",
+        "Max jitter (ms)": "최대 지터 (ms)",
+        "Median MOS over time": "시간에 따른 MOS 중앙값",
+        "p95 jitter over time (ms)": "시간에 따른 p95 지터 (ms)",
+        "MOS by codec": "코덱별 MOS",
+        "Worst calls: destinations by lowest MOS": "최악의 통화: MOS가 가장 낮은 목적지",
+        "Lossiest destinations: max packet loss %": "손실이 가장 많은 목적지: 최대 패킷 손실 %",
+        "Most jitter: sources by p95 jitter (ms)": "지터가 가장 큰 출발지: p95 지터 (ms)",
+    },
+    "pt-BR": {
+        "RTP": "RTP",
+        "RTP media streams (rtp parser): codecs, call quality (MOS), packet loss and jitter, and who is talking to whom": "Fluxos de mídia RTP (analisador rtp): codecs, qualidade das chamadas (MOS), perda de pacotes e jitter, e quem fala com quem",
+        "Protocols": "Protocolos",
+        "RTP sessions by rtp.payload-type": "Sessões RTP por rtp.payload-type",
+        "RTP sessions": "Sessões RTP",
+        "RTP bytes": "Bytes RTP",
+        "Clients": "Clientes",
+        "Servers": "Servidores",
+        "MOS under 3.6": "MOS abaixo de 3,6",
+        "Streams": "Fluxos",
+        "Sessions with MOS under 3.6": "Sessões com MOS abaixo de 3,6",
+        "Sessions with packet loss": "Sessões com perda de pacotes",
+        "Lost packets": "Pacotes perdidos",
+        "Codecs (payload types)": "Codecs (tipos de carga útil)",
+        "Codecs by DSCP mark (voice is usually EF, 46)": "Codecs por marcação DSCP (voz geralmente é EF, 46)",
+        "Mean MOS": "MOS médio",
+        "p95 jitter (ms)": "Jitter p95 (ms)",
+        "Mean packet loss %": "Perda média de pacotes %",
+        "Max jitter (ms)": "Jitter máximo (ms)",
+        "Median MOS over time": "MOS mediano ao longo do tempo",
+        "p95 jitter over time (ms)": "Jitter p95 ao longo do tempo (ms)",
+        "MOS by codec": "MOS por codec",
+        "Worst calls: destinations by lowest MOS": "Piores chamadas: destinos pelo menor MOS",
+        "Lossiest destinations: max packet loss %": "Destinos com mais perda: perda máxima de pacotes %",
+        "Most jitter: sources by p95 jitter (ms)": "Mais jitter: origens por jitter p95 (ms)",
+    },
+    "zh": {
+        "RTP": "RTP",
+        "RTP media streams (rtp parser): codecs, call quality (MOS), packet loss and jitter, and who is talking to whom": "RTP 媒体流（rtp 解析器）：编解码器、通话质量（MOS）、丢包和抖动，以及谁在与谁通话",
+        "Protocols": "协议",
+        "RTP sessions by rtp.payload-type": "按 rtp.payload-type 的 RTP 会话",
+        "RTP sessions": "RTP 会话",
+        "RTP bytes": "RTP 字节",
+        "Clients": "客户端",
+        "Servers": "服务器",
+        "MOS under 3.6": "MOS 低于 3.6",
+        "Streams": "流",
+        "Sessions with MOS under 3.6": "MOS 低于 3.6 的会话",
+        "Sessions with packet loss": "有丢包的会话",
+        "Lost packets": "丢失的数据包",
+        "Codecs (payload types)": "编解码器（负载类型）",
+        "Codecs by DSCP mark (voice is usually EF, 46)": "按 DSCP 标记的编解码器（语音通常为 EF，46）",
+        "Mean MOS": "平均 MOS",
+        "p95 jitter (ms)": "p95 抖动（毫秒）",
+        "Mean packet loss %": "平均丢包率 %",
+        "Max jitter (ms)": "最大抖动（毫秒）",
+        "Median MOS over time": "MOS 中位数随时间变化",
+        "p95 jitter over time (ms)": "p95 抖动随时间变化（毫秒）",
+        "MOS by codec": "按编解码器的 MOS",
+        "Worst calls: destinations by lowest MOS": "最差通话：按最低 MOS 排列的目标",
+        "Lossiest destinations: max packet loss %": "丢包最多的目标：最大丢包率 %",
+        "Most jitter: sources by p95 jitter (ms)": "抖动最大的源：按 p95 抖动（毫秒）",
+    },
+}
 I18N["sip"] = {
     "de": {
         "SIP": "SIP",
@@ -3281,6 +3536,8 @@ I18N["sip"] = {
         "SIP bytes": "SIP-Bytes",
         "Clients": "Clients",
         "Servers": "Server",
+        "Offered codecs (SDP)": "Angebotene Codecs (SDP)",
+        "Media addresses (SDP)": "Medienadressen (SDP)",
     },
     "es": {
         "SIP": "SIP",
@@ -3291,6 +3548,8 @@ I18N["sip"] = {
         "SIP bytes": "Bytes SIP",
         "Clients": "Clientes",
         "Servers": "Servidores",
+        "Offered codecs (SDP)": "Códecs ofrecidos (SDP)",
+        "Media addresses (SDP)": "Direcciones de medios (SDP)",
     },
     "et": {
         "SIP": "SIP",
@@ -3301,6 +3560,8 @@ I18N["sip"] = {
         "SIP bytes": "SIP-baidid",
         "Clients": "Kliendid",
         "Servers": "Serverid",
+        "Offered codecs (SDP)": "Pakutud koodekid (SDP)",
+        "Media addresses (SDP)": "Meediaaadressid (SDP)",
     },
     "fr": {
         "SIP": "SIP",
@@ -3311,6 +3572,8 @@ I18N["sip"] = {
         "SIP bytes": "Octets SIP",
         "Clients": "Clients",
         "Servers": "Serveurs",
+        "Offered codecs (SDP)": "Codecs proposés (SDP)",
+        "Media addresses (SDP)": "Adresses média (SDP)",
     },
     "ja": {
         "SIP": "SIP",
@@ -3321,6 +3584,8 @@ I18N["sip"] = {
         "SIP bytes": "SIP バイト",
         "Clients": "クライアント",
         "Servers": "サーバー",
+        "Offered codecs (SDP)": "提示されたコーデック (SDP)",
+        "Media addresses (SDP)": "メディアアドレス (SDP)",
     },
     "ko": {
         "SIP": "SIP",
@@ -3331,6 +3596,8 @@ I18N["sip"] = {
         "SIP bytes": "SIP 바이트",
         "Clients": "클라이언트",
         "Servers": "서버",
+        "Offered codecs (SDP)": "제안된 코덱 (SDP)",
+        "Media addresses (SDP)": "미디어 주소 (SDP)",
     },
     "pt-BR": {
         "SIP": "SIP",
@@ -3341,6 +3608,8 @@ I18N["sip"] = {
         "SIP bytes": "Bytes SIP",
         "Clients": "Clientes",
         "Servers": "Servidores",
+        "Offered codecs (SDP)": "Codecs oferecidos (SDP)",
+        "Media addresses (SDP)": "Endereços de mídia (SDP)",
     },
     "zh": {
         "SIP": "SIP",
@@ -3351,6 +3620,8 @@ I18N["sip"] = {
         "SIP bytes": "SIP 字节",
         "Clients": "客户端",
         "Servers": "服务器",
+        "Offered codecs (SDP)": "提供的编解码器（SDP）",
+        "Media addresses (SDP)": "媒体地址（SDP）",
     },
 }
 I18N["snmp"] = {

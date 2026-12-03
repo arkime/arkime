@@ -66,7 +66,7 @@
           "icmp.code"
         ],
         "viewMode": "matrix",
-        "width": 2,
+        "width": 4,
         "height": 2,
         "length": 15,
         "title": "Types by code"

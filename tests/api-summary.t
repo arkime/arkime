@@ -1,4 +1,4 @@
-use Test::More tests => 274;
+use Test::More tests => 281;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -908,3 +908,38 @@ eq_or_diff(getChunk($chunks, 'wPairs')->{data}, [@pairsScript[0 .. 4]], "ip.dst:
 eq_or_diff(getChunk($chunks, 'wPairsBytes')->{data}, [@pairsBytesScript[0 .. 9]], "ip.dst:port by bytes matches the script's first values");
 my $mPairs = multiPost("/api/sessions/summary?date=-1", $pairBody);
 eq_or_diff(getChunk($mPairs, 'wPairsBytes')->{data}, [@{getChunk($mPairs, 'wPairsBytesScript')->{data}}[0 .. 9]], "multi viewer: ip.dst:port by bytes matches the script's first values");
+
+# float fields (rtp.mos, rtp.loss, rtp.jitter) are metrics like integer ones
+my $near = sub { my ($v, $want) = @_; return defined $v && abs($v - $want) < 0.01; };
+$chunks = postSummary("/api/sessions/summary?date=-1&expression=" . uri_escape("protocols == rtp"), {
+    widgets => [
+        { id => 'wMos', total => JSON::true, metrics => ['rtp.mos'], metricAgg => 'avg' },
+        { id => 'wLoss', total => JSON::true, metrics => ['rtp.loss'], metricAgg => 'max' },
+        { id => 'wWorst', field => 'ip.dst', length => 3, order => 'asc', metrics => ['sessions', 'rtp.mos'], sortMetric => 'rtp.mos', metricAgg => 'min' },
+        { id => 'wText', total => JSON::true, metrics => ['rtp.payload-type'], metricAgg => 'avg' }
+    ]
+});
+# the mean of every stream's mos, from the sessions themselves
+my $rtpSessions = viewerGet("/api/sessions?date=-1&length=1000&fields=rtp.mos,rtp.jitter&expression=" . uri_escape("protocols == rtp"));
+my @mos = map { @{$_->{rtp}->{mos} // []} } @{$rtpSessions->{data}};
+my $mosMean = 0;
+$mosMean += $_ / @mos for @mos;
+my $mosAvg = getChunk($chunks, 'wMos')->{data}->[0]->{metricValues}->{'rtp.mos'};
+ok(@mos > 1 && $near->($mosAvg, $mosMean), "average of a float field") or diag("avg $mosAvg, mean of " . scalar(@mos) . " values $mosMean");
+ok($near->(getChunk($chunks, 'wLoss')->{data}->[0]->{metricValues}->{'rtp.loss'}, 97.32), "max of a float field");
+my $worst = getChunk($chunks, 'wWorst')->{data}->[0];
+ok($worst->{item} eq 'fd00:183:1:1:1886:9040:8605:32b8' && $near->($worst->{metricValues}->{'rtp.mos'}, 1.19), "values ranked by the min of a float field, lowest first");
+ok(!exists getChunk($chunks, 'wText')->{data}->[0]->{metricValues}->{'rtp.payload-type'}, "a text field is still not a metric");
+$chunks = viewerPost("/api/sessions/summary?date=-1&expression=" . uri_escape("protocols == rtp"), to_json({
+    widgets => [
+        { id => 'wMosBox', field => 'rtp.payload-type', length => 5, metricType => 'rtp.mos', metrics => ['rtp.mos'], sortMetric => 'sessions', box => JSON::true },
+        { id => 'wJitter', total => JSON::true, metrics => ['rtp.jitter'], metricAgg => 'p95' }
+    ]
+}));
+my ($pcmu) = grep { $_->{item} eq 'PCMU' } @{getChunk($chunks, 'wMosBox')->{data}};
+ok($pcmu && $near->($pcmu->{box}->{min}, 3.65) && $near->($pcmu->{box}->{max}, 4.41), "box plot of a float field");
+my $jitter = getChunk($chunks, 'wJitter')->{data}->[0]->{metricValues}->{'rtp.jitter'};
+# a p95 is an estimate: at least the value 80% of the way up and at most the max
+my @jitters = sort { $a <=> $b } map { @{$_->{rtp}->{jitter} // []} } @{$rtpSessions->{data}};
+ok(@jitters > 1 && defined $jitter && $jitter >= $jitters[int(0.8 * $#jitters)] - 0.01 && $jitter <= $jitters[-1] + 0.01, "percentile of a float field")
+    or diag("p95 " . ($jitter // 'undef') . " of " . join(',', @jitters));

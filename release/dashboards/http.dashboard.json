@@ -185,8 +185,8 @@
         "id": "w18",
         "field": "http.statuscode",
         "viewMode": "bar",
-        "width": 2,
-        "height": 3,
+        "width": 4,
+        "height": 2,
         "length": 6,
         "bucketInterval": 100,
         "title": "Responses by status class (100-199, 200-299, ...)"
