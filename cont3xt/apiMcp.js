@@ -38,48 +38,81 @@ class MCPCont3xtAPIs {
 
   // --------------------------------------------------------------------------
   /**
+   * ms before an MCP search gives up. The search handlers end themselves at
+   * searchTimeout and answer with what finished, so this is only a backstop
+   * just past it, never less than 2m.
+   * @ignore
+   */
+  static #timeoutWarned = false;
+  static #timeout () {
+    const searchTimeout = ArkimeUtil.parseTimeStr(ArkimeConfig.get('searchTimeout', '2m')) * 1000;
+    const configured = ArkimeConfig.getInt('mcpCont3xtTimeout', 0);
+    const timeout = Math.max(configured, searchTimeout + 5000, 120000);
+    if (configured > 0 && configured < timeout && !MCPCont3xtAPIs.#timeoutWarned) {
+      MCPCont3xtAPIs.#timeoutWarned = true;
+      console.log(`WARNING - mcpCont3xtTimeout ${configured}ms is below searchTimeout + 5s or 2m, using ${timeout}ms`);
+    }
+    return timeout;
+  }
+
+  // --------------------------------------------------------------------------
+  /**
    * Run the streaming search handler and fold its chunks into one result.
    *
-   * apiSearch writes a newline delimited json array as each integration
-   * finishes and only ends after the last one, so we buffer to completion.
-   * apiSearch gives up at searchTimeout (2m), MCP clients want an answer
-   * sooner, so we impose our own shorter one and report what did arrive.
+   * apiSearch writes a json array one chunk per res.write as each integration
+   * finishes, so we collect the chunks as they arrive, report each finished
+   * integration as progress, and keep whatever arrived if we time out.
    * @ignore
    */
   static async #runSearch (req, options) {
-    const timeout = +ArkimeConfig.get('mcpCont3xtTimeout', 60000);
-    const result = await MCPServer.callApi(req, { ...options, timeout });
-
-    let chunks;
-    try {
-      chunks = JSON.parse(result.text);
-    } catch (err) {
-      // A validation failure is sent as a bare object with no array wrapper,
-      // and a timeout leaves us with a truncated array
-      if (result.timedOut) {
-        throw new MCPToolError(`Search timed out after ${timeout}ms with no complete result`);
+    const timeout = MCPCont3xtAPIs.#timeout();
+    let chunks = [];
+    const onWrite = (text) => {
+      if (text[0] !== '{') { return; } // the array brackets and separators
+      let chunk;
+      try { chunk = JSON.parse(text); } catch (err) { return; }
+      chunks.push(chunk);
+      if (chunk.purpose === 'data' || chunk.purpose === 'fail') {
+        req.mcpProgress(chunk.sent, chunk.total, `${chunk.name} ${chunk.purpose === 'data' ? 'answered' : 'failed'}`);
       }
-      throw new MCPToolError('Search returned an unparseable response');
-    }
+    };
+    const result = await MCPServer.callApi(req, { ...options, timeout, onWrite });
+    if (result.closed) { throw new MCPToolError('Client disconnected'); }
 
-    if (!Array.isArray(chunks)) {
-      throw new MCPToolError(chunks?.text ?? 'Search failed');
+    // A validation failure is sent whole as a bare object, not written as chunks
+    if (chunks.length === 0) {
+      try {
+        chunks = JSON.parse(result.text);
+      } catch (err) {
+        if (result.timedOut) {
+          throw new MCPToolError(`Search timed out after ${timeout}ms with no result`);
+        }
+        throw new MCPToolError('Search returned an unparseable response');
+      }
+
+      if (!Array.isArray(chunks)) {
+        throw new MCPToolError(chunks?.text ?? 'Search failed');
+      }
     }
 
     const results = [];
     const failed = [];
     let indicators;
+    let last; // the latest init/data/fail chunk, its sent and total say whether everything answered
 
     for (const chunk of chunks) {
       switch (chunk?.purpose) {
       case 'init':
         indicators = chunk.indicators;
+        last = chunk;
         break;
       case 'data':
         results.push({ integration: chunk.name, indicator: chunk.indicator, data: chunk.data });
+        last = chunk;
         break;
       case 'fail':
         failed.push({ integration: chunk.name, indicator: chunk.indicator });
+        last = chunk;
         break;
       case 'error':
         throw new MCPToolError(chunk.text ?? 'Search failed');
@@ -92,7 +125,8 @@ class MCPCont3xtAPIs {
       indicators,
       results,
       failed,
-      partial: result.timedOut || undefined
+      // apiSearch's own searchTimeout ends the search normally, with integrations still out
+      partial: (result.timedOut || last?.sent < last?.total) || undefined
     };
   }
 
@@ -552,7 +586,7 @@ class MCPCont3xtAPIs {
             url: `/api/integration/${args.itype}/${args.integration}/search`,
             params: { itype: args.itype, integration: args.integration },
             body: { query: args.query },
-            timeout: +ArkimeConfig.get('mcpCont3xtTimeout', 60000),
+            timeout: MCPCont3xtAPIs.#timeout(),
             handlers: [Integration.apiSingleSearch]
           });
 

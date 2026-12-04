@@ -2,8 +2,10 @@
  *
  * Implements the streamable HTTP transport of the MCP spec over JSON-RPC 2.0,
  * stateless: every POST /mcp is self contained, there are no sessions and no
- * SSE stream. That is all an MCP gateway needs and it keeps us out of the
- * session bookkeeping the official SDK requires.
+ * standalone GET stream. That is all an MCP gateway needs and it keeps us out
+ * of the session bookkeeping the official SDK requires. A tools/call is
+ * answered as an SSE stream when the client accepts one, so a long tool call
+ * keeps the connection busy instead of tripping a proxy's idle timeout.
  *
  * Copyright Andy Wick
  * SPDX-License-Identifier: Apache-2.0
@@ -29,6 +31,9 @@ const INVALID_REQUEST = -32600;
 const METHOD_NOT_FOUND = -32601;
 const INVALID_PARAMS = -32602;
 const INTERNAL_ERROR = -32603;
+
+// How often a streamed tool call sends a keepalive comment
+const KEEPALIVE_MS = 15000;
 
 /******************************************************************************/
 /**
@@ -148,16 +153,27 @@ class MCPServer {
         return res.end();
       }
 
+      // Handlers can always report progress, it only goes anywhere when streaming
+      req.mcpProgress = () => {};
+      const stream = body.method === 'tools/call' && MCPServer.#wantsStream(req)
+        ? MCPServer.#startStream(req, res)
+        : undefined;
+
+      let message;
       try {
-        const result = await MCPServer.#dispatch(req, body, tools, options);
-        return MCPServer.#result(res, body.id, result);
+        message = { jsonrpc: '2.0', id: body.id, result: await MCPServer.#dispatch(req, body, tools, options) };
       } catch (err) {
-        if (err instanceof MCPRPCError) {
-          return MCPServer.#error(res, 200, body.id, err.code, err.message);
+        if (!(err instanceof MCPRPCError)) {
+          console.log('MCP ERROR -', ArkimeUtil.sanitizeStr(body.method), err);
         }
-        console.log('MCP ERROR -', ArkimeUtil.sanitizeStr(body.method), err);
-        return MCPServer.#error(res, 200, body.id, INTERNAL_ERROR, 'Internal error');
+        const error = err instanceof MCPRPCError ? { code: err.code, message: err.message } : { code: INTERNAL_ERROR, message: 'Internal error' };
+        message = { jsonrpc: '2.0', id: body.id, error };
       }
+
+      if (stream) { return stream.end(message); }
+      res.status(200);
+      res.setHeader('Content-Type', 'application/json');
+      return res.send(message);
     });
 
     return router;
@@ -253,10 +269,68 @@ class MCPServer {
   }
 
   // ----------------------------------------------------------------------------
-  static #result (res, id, result) {
+  /* Stream when the client names text/event-stream, not just a wildcard, and
+   * doesn't rank application/json above it */
+  static #wantsStream (req) {
+    const accept = req.get('accept') ?? '';
+    const sse = MCPServer.#acceptQ(accept, 'text/event-stream');
+    if (!(sse > 0)) { return false; }
+    return sse >= (MCPServer.#acceptQ(accept, 'application/json') ?? 0);
+  }
+
+  // ----------------------------------------------------------------------------
+  /* The q value an Accept header gives an exact media type, undefined when it isn't listed */
+  static #acceptQ (accept, type) {
+    for (const part of accept.toLowerCase().split(',')) {
+      const [range, ...params] = part.split(';').map(s => s.trim());
+      if (range !== type) { continue; }
+      const q = params.find(p => p.startsWith('q='));
+      return q === undefined ? 1 : (parseFloat(q.slice(2)) || 0);
+    }
+    return undefined;
+  }
+
+  // ----------------------------------------------------------------------------
+  /* Answer as an SSE stream: keepalive comments until the final message, plus
+   * progress notifications when the client sent a progressToken. */
+  static #startStream (req, res) {
     res.status(200);
-    res.setHeader('Content-Type', 'application/json');
-    return res.send({ jsonrpc: '2.0', id, result });
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('X-Accel-Buffering', 'no');
+
+    const write = (text) => {
+      if (res.writableEnded || res.destroyed) { return; }
+      res.write(text);
+      res.flush?.(); // compression() buffers until flushed, viewer uses it app wide
+    };
+    const send = (message) => write(`event: message\ndata: ${JSON.stringify(message)}\n\n`);
+
+    write(': open\n\n');
+    const timer = setInterval(() => write(': keepalive\n\n'), KEEPALIVE_MS);
+    res.on('close', () => clearInterval(timer));
+
+    const token = req.body.params?._meta?.progressToken;
+    if (ArkimeUtil.isString(token) || Number.isFinite(token)) {
+      let last = -Infinity;
+      req.mcpProgress = (progress, total, text) => {
+        if (!Number.isFinite(progress) || progress <= last) { return; } // spec: progress must increase
+        last = progress;
+        send({
+          jsonrpc: '2.0',
+          method: 'notifications/progress',
+          params: { progressToken: token, progress, total: Number.isFinite(total) ? total : undefined, message: text }
+        });
+      };
+    }
+
+    return {
+      end: (message) => {
+        clearInterval(timer);
+        send(message);
+        if (!res.writableEnded) { res.end(); }
+      }
+    };
   }
 
   // ----------------------------------------------------------------------------
@@ -429,7 +503,8 @@ class MCPServer {
    * @param {string} [options.method=POST] req.method for the synthetic request
    * @param {string} [options.url=/] req.url for the synthetic request
    * @param {number} [options.timeout=0] ms before giving up, 0 means no timeout
-   * @returns {Promise<object>} { status, body, text, timedOut }
+   * @param {function} [options.onWrite] Called with each res.write chunk as a string
+   * @returns {Promise<object>} { status, body, text, timedOut, closed }
    */
   static callApi (req, options) {
     return new Promise((resolve, reject) => {
@@ -478,10 +553,11 @@ class MCPServer {
       const chunks = [];
       let resStatus = 200;
 
-      function done (timedOut) {
+      function done (timedOut, hungUp) {
         if (finished) { return; }
         finished = true;
         clearTimeout(timer);
+        req.res?.off('close', onClose);
 
         // Real express handlers hang audit logging off the finish event
         // (viewer's logAction does), so this must actually fire
@@ -498,7 +574,7 @@ class MCPServer {
         } catch (err) {
           body = undefined;
         }
-        return resolve({ status: resStatus, body, text, timedOut: !!timedOut });
+        return resolve({ status: resStatus, body, text, timedOut: !!timedOut, closed: !!hungUp });
       }
 
       if (options.timeout) {
@@ -517,7 +593,14 @@ class MCPServer {
         type: () => ares,
         vary: () => ares,
         cookie: () => ares,
-        write: (chunk) => { if (chunk !== undefined) { chunks.push(chunk.toString()); } return true; },
+        write: (chunk) => {
+          if (chunk !== undefined) {
+            const text = chunk.toString();
+            chunks.push(text);
+            options.onWrite?.(text);
+          }
+          return true;
+        },
         json: (obj) => { chunks.push(JSON.stringify(obj)); return done(); },
         send: (obj) => {
           if (obj !== undefined) {
@@ -530,6 +613,20 @@ class MCPServer {
         // ones must survive so 'finish' listeners (audit logging) actually run
       });
       ares.serverError = ArkimeUtil.serverError;
+
+      // The caller hanging up ends the api call too, so a long search stops
+      // rather than running on to its own timeout for nobody
+      function onClose () {
+        if (finished) { return; }
+        ares.destroyed = true;
+        ares.emit('close');
+        done(false, true);
+      }
+      if (req.res?.destroyed) {
+        ares.destroyed = true;
+        return done(false, true);
+      }
+      req.res?.once('close', onClose);
 
       // Walk the handler chain the way express would
       const handlers = options.handlers;
@@ -562,6 +659,8 @@ class MCPServer {
     } catch (err) {
       throw new MCPToolError(`Request failed: ${err.message}`);
     }
+
+    if (result.closed) { throw new MCPToolError('Client disconnected'); }
 
     if (result.status >= 400 || result.body?.success === false) {
       throw new MCPToolError(result.body?.text ?? `Request failed with status ${result.status}`);
