@@ -122,11 +122,9 @@ class MCPServer {
         return MCPServer.#unauthorized(res, options.serviceName);
       }
 
-      // Two gates: the service's own role, plus mcpUser
+      // Two gates: the service's own role, plus mcpUser. Checked after the request
+      // is parsed, below, so the answer can carry its id
       const missing = [options.serviceRole, 'mcpUser'].filter(r => r && !user.hasRole(r));
-      if (missing.length) {
-        return MCPServer.#error(res, 403, null, INVALID_REQUEST, `Requires ${missing.join(' and ')} role`);
-      }
 
       req.user = user;
 
@@ -146,6 +144,14 @@ class MCPServer {
       if (body.id === undefined || body.id === null) {
         res.status(202);
         return res.end();
+      }
+
+      // Answered as a jsonrpc error carrying the request id rather than a bare 403
+      // body, which a client that only surfaces protocol errors throws away, saving
+      // a connection that can do nothing and never telling the user why
+      if (missing.length) {
+        console.log('MCP: %s is missing the %s role', ArkimeUtil.sanitizeStr(user.userId), missing.join(' and '));
+        return MCPServer.#error(res, 200, body.id, INVALID_REQUEST, `Requires ${missing.join(' and ')} role`);
       }
 
       try {
