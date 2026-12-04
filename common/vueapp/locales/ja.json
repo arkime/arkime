@@ -745,6 +745,8 @@
         "seriesMath-cumulative": "累積合計",
         "moversChange": "変化",
         "moversNew": "新規",
+        "moversSortTip": "{column} で並べ替え、もう一度クリックで逆順、3 回目で変化の大きい順に戻ります",
+        "tableSortTip": "{column} で並べ替え、もう一度クリックで逆順",
         "moversNone": "以前の期間から変化はありません",
         "moversNoWindow": "変化テーブルは以前の期間と比較しますが、全期間にはそれがありません",
         "moversShow": "表示",

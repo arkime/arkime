@@ -59,7 +59,7 @@ const {
   migrateDashboard, DASHBOARD_VERSION
 } = await import('../viewer/vueapp/src/components/summary/dashboardConfig.js');
 const { viewModeLabelKey, fieldCountLimits, MAX_FIELDS, metricAggsFor, allowsCompare, isMoversMode, COMPARE_BASELINE_HOURS, hasLevels, boxMetric, boxRank, isFieldPair, isFlowMapMode, fieldUsableBy } = await import('../viewer/vueapp/src/components/summary/widgets/viewModes.js');
-const { widgetFullPageLink, widgetFields, hierarchyFields, defaultWidgetTitle, pageExpression, combinedExpression, metricHistoKey, compareOffset, widgetThresholds, thresholdColor, summaryRequestWidget, circleColorFieldUsable, circleColorDbField, moversRows, isNumericField, formatMetricValue, metricLabel } = await import('../viewer/vueapp/src/components/summary/widgets/widgetData.js');
+const { widgetFullPageLink, widgetFields, hierarchyFields, defaultWidgetTitle, pageExpression, combinedExpression, metricHistoKey, compareOffset, widgetThresholds, thresholdColor, summaryRequestWidget, circleColorFieldUsable, circleColorDbField, moversRows, sortMovers, nextSort, tableSort, withTableSort, compareItems, isNumericField, formatMetricValue, metricLabel } = await import('../viewer/vueapp/src/components/summary/widgets/widgetData.js');
 const { seriesMath, bucketSeconds, widgetSeriesMath, MOVING_AVG_BUCKETS } = await import('../viewer/vueapp/src/components/summary/widgets/seriesMath.js');
 const { findTreeRoot, buildConnectionTree, MAX_TREE_CHILDREN, MAX_TREE_NODES } = await import('../viewer/vueapp/src/components/summary/widgets/connectionTree.js');
 const { showsOwnLayout, defaultDashboardId, FALLBACK_DEFAULT_ID } = await import('../viewer/vueapp/src/components/summary/systemDashboards.js');
@@ -1150,6 +1150,58 @@ describe('movers table', () => {
   test('ties go to the larger value now, the rest is cut to its length', () => {
     const rows = moversRows(map({ a: 20, b: 30 }), map({ a: 10, b: 20 }), 1);
     assert.deepEqual(rows.map(r => r.item), ['b']);
+  });
+
+  test('a sort by change or % ranks every value looked at, the others only order what is shown', () => {
+    // a, b and c rose, d and e fell a little; the biggest changes are all rises
+    const pool = moversRows(map({ a: 100, b: 80, c: 60, d: 5, e: 1 }), map({ a: 10, b: 20, c: 30, d: 15, e: 9 }), Infinity);
+    assert.deepEqual(sortMovers(pool, null, 3).map(r => r.item), ['a', 'b', 'c']);
+    assert.deepEqual(sortMovers(pool, { key: 'change', order: 'asc' }, 3).map(r => r.item), ['d', 'e', 'c'], 'the falls come from the whole pool');
+    assert.deepEqual(sortMovers(pool, { key: 'change', order: 'desc' }, 2).map(r => r.item), ['a', 'b']);
+    assert.deepEqual(sortMovers(pool, { key: 'ratio', order: 'asc' }, 2).map(r => r.item), ['e', 'd']);
+    assert.deepEqual(sortMovers(pool, { key: 'before', order: 'desc' }, 3).map(r => r.item), ['c', 'b', 'a'], 'only the 3 shown');
+    assert.deepEqual(sortMovers(pool, { key: 'item', order: 'desc' }, 3).map(r => r.item), ['c', 'b', 'a']);
+  });
+
+  test('a new value sorts as the biggest % rise', () => {
+    const pool = moversRows(map({ a: 50, b: 40, n: 5 }), map({ a: 10, b: 1 }), Infinity);
+    assert.deepEqual(sortMovers(pool, { key: 'ratio', order: 'desc' }, 3).map(r => r.item), ['n', 'b', 'a']);
+  });
+
+  test('values sort as text with their numbers as numbers', () => {
+    assert.deepEqual(['10.0.0.10', '10.0.0.9', '9.1.1.1'].sort(compareItems), ['9.1.1.1', '10.0.0.9', '10.0.0.10']);
+    assert.deepEqual([10, 9, 100].sort(compareItems), [9, 10, 100]);
+  });
+});
+
+describe('column sort clicks', () => {
+  test('a new column starts biggest first, values A to Z, again reverses', () => {
+    assert.deepEqual(nextSort(null, 'bytes'), { key: 'bytes', order: 'desc' });
+    assert.deepEqual(nextSort(null, 'item'), { key: 'item', order: 'asc' });
+    assert.deepEqual(nextSort({ key: 'bytes', order: 'desc' }, 'bytes'), { key: 'bytes', order: 'asc' });
+    assert.deepEqual(nextSort({ key: 'item', order: 'asc' }, 'item'), { key: 'item', order: 'desc' });
+    assert.deepEqual(nextSort({ key: 'item', order: 'asc' }, 'bytes'), { key: 'bytes', order: 'desc' });
+  });
+
+  test('a third click goes back to the default only where there is one', () => {
+    assert.equal(nextSort({ key: 'now', order: 'asc' }, 'now', true), null);
+    assert.deepEqual(nextSort({ key: 'now', order: 'asc' }, 'now'), { key: 'now', order: 'desc' });
+  });
+
+  test('a table is fetched with its own sort unless the view has one', () => {
+    const w = { viewMode: 'table', field: 'ip.src', metrics: ['bytes'], sortMetric: 'sessions', order: 'desc' };
+    assert.deepEqual(tableSort(w), { key: 'sessions', order: 'desc' });
+    assert.deepEqual(tableSort({ ...w, orderBy: 'key', order: 'asc' }), { key: 'item', order: 'asc' });
+    assert.deepEqual(tableSort({ field: 'ip.src' }), { key: 'sessions', order: 'desc' });
+    assert.equal(withTableSort(w, null), w);
+    const byBytes = withTableSort({ ...w, orderBy: 'key' }, { key: 'bytes', order: 'asc' });
+    assert.equal(byBytes.sortMetric, 'bytes');
+    assert.equal(byBytes.order, 'asc');
+    assert.equal(byBytes.orderBy, undefined);
+    const byName = withTableSort(w, { key: 'item', order: 'desc' });
+    assert.equal(byName.orderBy, 'key');
+    assert.equal(byName.order, 'desc');
+    assert.equal(byName.sortMetric, 'sessions');
   });
 
   test('SPI Graph draws a flow map with the widget, its destination the other field', () => {

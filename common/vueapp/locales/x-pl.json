@@ -746,6 +746,8 @@
         "seriesMath-cumulative": "Unningray otaltay",
         "moversChange": "Angechay",
         "moversNew": "ewnay",
+        "moversSortTip": "Ortsay ybay {column}, ickclay againay otay everseray, ay irdthay imetay orfay ethay iggestbay angeschay",
+        "tableSortTip": "Ortsay ybay {column}, ickclay againay otay everseray",
         "moversNone": "Othingnay angedchay againstway ethay earlierway imetay angeray",
         "moversNoWindow": "Away oversmay abletay omparescay otay anway earlierway imetay angeray, ichwhay Allway imetay oesnday'tay avehay",
         "moversShow": "Owshay",

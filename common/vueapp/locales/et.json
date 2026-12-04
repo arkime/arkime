@@ -745,6 +745,8 @@
         "seriesMath-cumulative": "Jooksev summa",
         "moversChange": "Muutus",
         "moversNew": "uus",
+        "moversSortTip": "Sordi {column} järgi, klõpsa uuesti vastupidiseks, kolmandat korda suurimate muutuste jaoks",
+        "tableSortTip": "Sordi {column} järgi, klõpsa uuesti vastupidiseks",
         "moversNone": "Varasema ajavahemikuga võrreldes ei muutunud midagi",
         "moversNoWindow": "Muutuste tabel võrdleb varasema ajavahemikuga, mida kogu ajal pole",
         "moversShow": "Näita",

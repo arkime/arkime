@@ -745,6 +745,8 @@
         "seriesMath-cumulative": "Total cumulé",
         "moversChange": "Variation",
         "moversNew": "nouveau",
+        "moversSortTip": "Trier par {column}, cliquer à nouveau pour inverser, une troisième fois pour les plus grands changements",
+        "tableSortTip": "Trier par {column}, cliquer à nouveau pour inverser",
         "moversNone": "Rien n'a changé par rapport à la période précédente",
         "moversNoWindow": "Un tableau des variations compare à une période antérieure, ce que Toute la période n'a pas",
         "moversShow": "Afficher",

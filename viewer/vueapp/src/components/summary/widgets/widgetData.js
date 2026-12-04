@@ -796,12 +796,83 @@ export function moversRows (now, before, keep, show = 'all') {
   return rows.slice(0, keep);
 }
 
+// A movers row's value in a sortable column: a value new to the window has
+// no ratio, the biggest rise there is
+const MOVERS_SORT_VALUE = {
+  now: r => r.now,
+  before: r => r.before,
+  change: r => r.change,
+  ratio: r => (r.ratio === null ? Infinity : r.ratio)
+};
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+/** Compares two field values, numbers as numbers and 10.0.0.9 before 10.0.0.10. */
+export const compareItems = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : collator.compare(String(a), String(b)));
+
+/**
+ * The rows a movers table shows when sorted by one of its columns. Change and
+ * % rank every value looked at, so a sort by them shows the biggest rises or
+ * falls even when the biggest changes either way are mostly the other one;
+ * the value, now and before columns only order the rows the table shows.
+ * @param {Array} pool - every mover, the biggest changes first (moversRows)
+ * @param {{key: string, order: string}|null} sort - key is item, now,
+ *   before, change or ratio; null for the biggest changes either way
+ * @param {number} keep - how many rows the table shows
+ * @returns {Array} the rows to show
+ */
+export function sortMovers (pool, sort, keep) {
+  const dir = sort?.order === 'asc' ? 1 : -1;
+  if (sort && (sort.key === 'change' || sort.key === 'ratio')) {
+    const value = MOVERS_SORT_VALUE[sort.key];
+    return [...pool].sort((x, y) => dir * ((value(x) - value(y)) || 0) || y.now - x.now).slice(0, keep);
+  }
+  const rows = pool.slice(0, keep);
+  if (sort?.key === 'item') { return rows.sort((x, y) => dir * compareItems(x.item, y.item)); }
+  if (MOVERS_SORT_VALUE[sort?.key]) {
+    const value = MOVERS_SORT_VALUE[sort.key];
+    return rows.sort((x, y) => dir * (value(x) - value(y)) || y.now - x.now);
+  }
+  return rows;
+}
+
+/**
+ * A sort the next click on a column gives: a new column starts with its
+ * biggest values (a field's values with A to Z), the same one reverses, and
+ * with a default to go back to (a movers table's biggest changes) a third
+ * click goes back to it.
+ * @param {{key, order}|null} current - the sort now, null for the default
+ * @param {string} key - the column clicked ('item' for the field's values)
+ * @param {boolean} [clears] - whether a third click goes back to the default
+ * @returns {{key, order}|null}
+ */
+export function nextSort (current, key, clears = false) {
+  const first = key === 'item' ? 'asc' : 'desc';
+  if (current?.key !== key) { return { key, order: first }; }
+  if (current.order === first) { return { key, order: first === 'asc' ? 'desc' : 'asc' }; }
+  return clears ? null : { key, order: first };
+}
+
+/** The sort a table widget is fetched with: its values by name or by a metric. */
+export function tableSort (widget) {
+  return {
+    key: widget.orderBy === 'key' ? 'item' : (widget.sortMetric || widget.metricType || 'sessions'),
+    order: widget.order === 'asc' ? 'asc' : 'desc'
+  };
+}
+
+/** A table widget fetched with a sort of the view's own in place of its own. */
+export function withTableSort (widget, sort) {
+  if (!sort) { return widget; }
+  if (sort.key === 'item') { return { ...widget, orderBy: 'key', order: sort.order }; }
+  return { ...widget, orderBy: undefined, sortMetric: sort.key, order: sort.order };
+}
+
 /**
  * Fetch a movers table: its field's top values now and in the same window
  * earlier (its compare, a day by default), then, for each value that is only
  * in one window's top values, its metric in the other window, so every
  * change is exact. Not for an all time search, which has no earlier window.
- * Returns moversRows.
+ * Returns moversRows for every value looked at, the biggest changes first;
+ * the table shows its length of them (sortMovers).
  */
 export async function fetchMovers (route, store, widget, { signal } = {}) {
   const shift = compareOffset({ compare: widget.compare || 'day' }, store);
@@ -837,7 +908,8 @@ export async function fetchMovers (route, store, widget, { signal } = {}) {
   ]);
   for (const [key, v] of fillNow) { now.set(key, v); }
   for (const [key, v] of fillBefore) { before.set(key, v); }
-  return moversRows(now, before, shown, widget.moversShow);
+  // every value looked at, so the widget can rank them by a column of its own
+  return moversRows(now, before, Infinity, widget.moversShow);
 }
 
 /**
