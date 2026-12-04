@@ -1,0 +1,238 @@
+{
+  "name": "TFTP",
+  "description": "TFTP sessions: protocols == tftp",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == tftp",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "tftp.opcode",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "TFTP sessions by tftp.opcode"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "TFTP sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "TFTP bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "tftp.filename",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Files"
+      },
+      {
+        "id": "w5",
+        "field": "tftp.opcode",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Opcodes"
+      },
+      {
+        "id": "w6",
+        "field": "tftp.filename",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Files"
+      },
+      {
+        "id": "w7",
+        "field": "ip.dst",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "TFTP servers"
+      },
+      {
+        "id": "w8",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w9",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w10",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "tftp.opcode",
+          "tftp.filename"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "TFTP": "TFTP",
+      "TFTP sessions: protocols == tftp": "TFTP-Sitzungen: protocols == tftp",
+      "Protocols": "Protokolle",
+      "TFTP sessions by tftp.opcode": "TFTP-Sitzungen nach tftp.opcode",
+      "TFTP sessions": "TFTP-Sitzungen",
+      "TFTP bytes": "TFTP-Bytes",
+      "Files": "Dateien",
+      "Opcodes": "Opcodes",
+      "TFTP servers": "TFTP-Server",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "TFTP": "TFTP",
+      "TFTP sessions: protocols == tftp": "Sesiones TFTP: protocols == tftp",
+      "Protocols": "Protocolos",
+      "TFTP sessions by tftp.opcode": "Sesiones TFTP por tftp.opcode",
+      "TFTP sessions": "Sesiones TFTP",
+      "TFTP bytes": "Bytes TFTP",
+      "Files": "Archivos",
+      "Opcodes": "Códigos de operación",
+      "TFTP servers": "Servidores TFTP",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "TFTP": "TFTP",
+      "TFTP sessions: protocols == tftp": "TFTP-seansid: protocols == tftp",
+      "Protocols": "Protokollid",
+      "TFTP sessions by tftp.opcode": "TFTP-seansid tftp.opcode järgi",
+      "TFTP sessions": "TFTP-seansid",
+      "TFTP bytes": "TFTP-baidid",
+      "Files": "Failid",
+      "Opcodes": "Opkoodid",
+      "TFTP servers": "TFTP-serverid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "TFTP": "TFTP",
+      "TFTP sessions: protocols == tftp": "Sessions TFTP : protocols == tftp",
+      "Protocols": "Protocoles",
+      "TFTP sessions by tftp.opcode": "Sessions TFTP par tftp.opcode",
+      "TFTP sessions": "Sessions TFTP",
+      "TFTP bytes": "Octets TFTP",
+      "Files": "Fichiers",
+      "Opcodes": "Codes d'opération",
+      "TFTP servers": "Serveurs TFTP",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "TFTP": "TFTP",
+      "TFTP sessions: protocols == tftp": "TFTP セッション: protocols == tftp",
+      "Protocols": "プロトコル",
+      "TFTP sessions by tftp.opcode": "tftp.opcode 別 TFTP セッション",
+      "TFTP sessions": "TFTP セッション",
+      "TFTP bytes": "TFTP バイト",
+      "Files": "ファイル",
+      "Opcodes": "オペコード",
+      "TFTP servers": "TFTP サーバー",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "TFTP": "TFTP",
+      "TFTP sessions: protocols == tftp": "TFTP 세션: protocols == tftp",
+      "Protocols": "프로토콜",
+      "TFTP sessions by tftp.opcode": "tftp.opcode별 TFTP 세션",
+      "TFTP sessions": "TFTP 세션",
+      "TFTP bytes": "TFTP 바이트",
+      "Files": "파일",
+      "Opcodes": "옵코드",
+      "TFTP servers": "TFTP 서버",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "TFTP": "TFTP",
+      "TFTP sessions: protocols == tftp": "Sessões TFTP: protocols == tftp",
+      "Protocols": "Protocolos",
+      "TFTP sessions by tftp.opcode": "Sessões TFTP por tftp.opcode",
+      "TFTP sessions": "Sessões TFTP",
+      "TFTP bytes": "Bytes TFTP",
+      "Files": "Arquivos",
+      "Opcodes": "Opcodes",
+      "TFTP servers": "Servidores TFTP",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "TFTP": "TFTP",
+      "TFTP sessions: protocols == tftp": "TFTP 会话：protocols == tftp",
+      "Protocols": "协议",
+      "TFTP sessions by tftp.opcode": "按 tftp.opcode 的 TFTP 会话",
+      "TFTP sessions": "TFTP 会话",
+      "TFTP bytes": "TFTP 字节",
+      "Files": "文件",
+      "Opcodes": "操作码",
+      "TFTP servers": "TFTP 服务器",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "TFTP": "TFTPay",
+      "TFTP sessions: protocols == tftp": "TFTPay essionssay: otocolspray == tftpay",
+      "Protocols": "Otocolspray",
+      "TFTP sessions by tftp.opcode": "TFTPay essionssay byay tftpay.opcodeway",
+      "TFTP sessions": "TFTPay essionssay",
+      "TFTP bytes": "TFTPay esbytay",
+      "Files": "Ilesfay",
+      "Opcodes": "Opcodesway",
+      "TFTP servers": "TFTPay erverssay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
+  }
+}

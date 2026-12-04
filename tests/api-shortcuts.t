@@ -1,4 +1,4 @@
-use Test::More tests => 135;
+use Test::More tests => 163;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -117,6 +117,24 @@ countTest(1, "date=-1&expression=" . uri_escape("file=*/pcap/bt-udp.pcap&&ip.dst
 countTest(2, "date=-1&expression=" . uri_escape("file=*/pcap/bt-udp.pcap&&ip.dst==[\$test_shortcut_updated,\$ip_shortcut]"));
 countTest(2, "date=-1&expression=" . uri_escape("file=*/pcap/bt-udp.pcap&&ip==[\$test_shortcut_updated,\$ip_shortcut]"));
 countTest(1, "date=-1&expression=" . uri_escape("file=*/pcap/bt-udp.pcap&&ip!=[\$test_shortcut_updated,\$ip_shortcut]"));
+
+# a CIDR in an ip shortcut matches its range like the CIDR typed in the expression,
+# bt-udp.pcap's ip.dst are 10.0.0.1, 10.0.0.3 and 10.0.0.5
+$json = viewerPostToken("/api/shortcut", '{"name":"cidr_shortcut","type":"ip","value":"10.0.0.0/30"}', $token);
+my $cidrShortcutId = $json->{shortcut}->{id};
+esGet("/_refresh");
+countTest(2, "date=-1&expression=" . uri_escape("file=*/pcap/bt-udp.pcap&&ip.dst==10.0.0.0/30"));
+countTest(2, "date=-1&expression=" . uri_escape("file=*/pcap/bt-udp.pcap&&ip.dst==\$cidr_shortcut"));
+countTest(1, "date=-1&expression=" . uri_escape("file=*/pcap/bt-udp.pcap&&ip.dst!=\$cidr_shortcut"));
+countTest(2, "date=-1&expression=" . uri_escape("file=*/pcap/bt-udp.pcap&&ip==\$cidr_shortcut"));
+countTest(1, "date=-1&expression=" . uri_escape("file=*/pcap/bt-udp.pcap&&ip!=\$cidr_shortcut"));
+viewerDeleteToken("/api/shortcut/$cidrShortcutId", $token);
+
+# a $shortcut* matching none is refused, it used to drop the clause so on ClickHouse it matched everything
+$json = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("file=*/pcap/bt-udp.pcap&&ip.dst==\$no_such_shortcut*"));
+like($json->{error}, qr/no shortcuts match/, "shortcut wildcard matching none is an error");
+$json = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("file=*/pcap/bt-udp.pcap&&ip.dst!=\$no_such_shortcut*"));
+like($json->{error}, qr/no shortcuts match/, "negated shortcut wildcard matching none is an error");
 
 # same tests with multi
 countTestMulti(1, "date=-1&expression=" . uri_escape("file=*/pcap/bt-udp.pcap&&ip.dst=\$test_shortcut_updated"));
@@ -252,22 +270,25 @@ ok(exists $shortcuts->{$shortcut1Id}->{help}, "Shortcut has help");
 ok(exists $shortcuts->{$shortcut1Id}->{dbField}, "Shortcut has dbField");
 
 # the local (test2) cluster should sync with the remote (test) cluster
-sleep(1);
-esGet("/_refresh");
-viewerGet2("/api/syncshortcuts");
-sleep(1);
-esGet("/_refresh");
-sleep(2);
+SKIP: {
+    skip "shortcuts are only copied to an ES lookups index when the sessions are in ES", 1 if $ArkimeTest::noEs;
+    sleep(1);
+    esGet("/_refresh");
+    viewerGet2("/api/syncshortcuts");
+    sleep(1);
+    esGet("/_refresh");
+    sleep(2);
 
-my $testsCluster = esGet("/tests_lookups/_search?sort=name")->{hits}->{hits};
-my $tests2Cluster = esGet("/tests2_lookups/_search?sort=name")->{hits}->{hits};
+    my $testsCluster = esGet("/tests_lookups/_search?sort=name")->{hits}->{hits};
+    my $tests2Cluster = esGet("/tests2_lookups/_search?sort=name")->{hits}->{hits};
 
-for (my $i=0; $i < scalar(@{$testsCluster}); $i++) { # indexes are different
-  delete $testsCluster->[$i]->{_index};
-  delete $tests2Cluster->[$i]->{_index};
+    for (my $i=0; $i < scalar(@{$testsCluster}); $i++) { # indexes are different
+      delete $testsCluster->[$i]->{_index};
+      delete $tests2Cluster->[$i]->{_index};
+    }
+
+    eq_or_diff($testsCluster, $tests2Cluster, "cluster sync failed", { context => 2 });
 }
-
-eq_or_diff($testsCluster, $tests2Cluster, "cluster sync failed", { context => 2 });
 
 # delete shortcut requires token
 $json = viewerDelete("/api/shortcut/$shortcut1Id");
@@ -302,19 +323,22 @@ $shortcuts = viewerGet("/api/shortcuts?arkimeRegressionUser=sac-user2");
 is(@{$shortcuts->{data}}, 0, "Empty shortcuts for sac-user2 after cleanup");
 
 # the local (test2) cluster should sync with the remote (test) cluster
-viewerGet2("/api/syncshortcuts");
-esGet("/_refresh");
-sleep(2);
+SKIP: {
+    skip "shortcuts are only copied to an ES lookups index when the sessions are in ES", 1 if $ArkimeTest::noEs;
+    viewerGet2("/api/syncshortcuts");
+    esGet("/_refresh");
+    sleep(2);
 
-$testsCluster = esGet("/tests_lookups/_search?sort=name")->{hits}->{hits};
-$tests2Cluster = esGet("/tests2_lookups/_search?sort=name")->{hits}->{hits};
+    my $testsCluster = esGet("/tests_lookups/_search?sort=name")->{hits}->{hits};
+    my $tests2Cluster = esGet("/tests2_lookups/_search?sort=name")->{hits}->{hits};
 
-for (my $i=0; $i < scalar(@{$testsCluster}); $i++) { # indexes are different
-  delete $testsCluster->[$i]->{_index};
-  delete $tests2Cluster->[$i]->{_index};
+    for (my $i=0; $i < scalar(@{$testsCluster}); $i++) { # indexes are different
+      delete $testsCluster->[$i]->{_index};
+      delete $tests2Cluster->[$i]->{_index};
+    }
+
+    eq_or_diff($testsCluster, $tests2Cluster, "cluster sync failed", { context => 2 });
 }
-
-eq_or_diff($testsCluster, $tests2Cluster, "cluster sync failed", { context => 2 });
 
 # --- Description type validation tests ---
 
@@ -361,6 +385,44 @@ eq_or_diff($json->{text}, "Permission denied", "editor gets permission denied");
 # cleanup extra field test shortcuts
 viewerDeleteToken("/api/shortcut/$idSan", $token);
 viewerDeleteToken("/api/shortcut/$idCreator", $token);
+
+# the internal shortcut ($internal) the viewer creates: shared with everyone,
+# owned by no one, only an admin edits it
+my $internalId = viewerGet('/regressionTests/createInternalShortcut')->{id};
+ok($internalId, 'the viewer creates the internal shortcut');
+my ($internal) = grep { $_->{name} eq 'internal' } @{viewerGet('/api/shortcuts?arkimeRegressionUser=sac-user2')->{data}};
+is($internal->{id}, $internalId, 'a user sees the internal shortcut');
+is($internal->{type}, 'ip', 'it is an ip shortcut');
+like($internal->{value}, qr/^10\.0\.0\.0\/8\n172\.16\.0\.0\/12\n192\.168\.0\.0\/16\n/, 'it starts as private address space');
+ok(!exists $internal->{userId}, 'it has no owner');
+$json = viewerPutToken("/api/shortcut/$internalId?arkimeRegressionUser=sac-user2", '{"name":"internal","type":"ip","value":"1.2.3.4","roles":["arkimeUser"]}', $otherToken);
+eq_or_diff($json->{text}, 'Permission denied', 'a user can not edit it');
+$json = viewerDeleteToken("/api/shortcut/$internalId?arkimeRegressionUser=sac-user2", $otherToken);
+eq_or_diff($json->{text}, 'Permission denied', 'a user can not delete it');
+$json = viewerPutToken("/api/shortcut/$internalId", '{"name":"internal","type":"ip","value":"10.0.0.0/8\n203.0.113.0/24","roles":["arkimeUser"]}', $token);
+ok($json->{success}, 'an admin sets it to the networks');
+($internal) = grep { $_->{name} eq 'internal' } @{viewerGet('/api/shortcuts?arkimeRegressionUser=sac-user2')->{data}};
+is($internal->{value}, "10.0.0.0/8\n203.0.113.0/24", 'users see the networks the admin set');
+ok(!exists $internal->{userId}, 'it still has no owner');
+$json = viewerPostToken('/api/shortcut', '{"name":"internal","type":"ip","value":"1.2.3.4"}', $token);
+is($json->{text}, 'A shortcut with the name, internal, already exists', 'there is one internal shortcut');
+viewerDeleteToken("/api/shortcut/$internalId", $token);
+
+# the name is reserved: with no internal shortcut, a user can't make one
+# (shared, it would be every user's $internal), an admin can
+$json = viewerPostToken('/api/shortcut?arkimeRegressionUser=sac-user2', '{"name":"internal","type":"ip","value":"0.0.0.0/0","roles":["arkimeUser"]}', $otherToken);
+is($json->{text}, 'Only an admin can name a shortcut internal', 'a user can not create a shortcut named internal');
+$json = viewerPostToken('/api/shortcut?arkimeRegressionUser=sac-user2', '{"name":"not_internal","type":"ip","value":"0.0.0.0/0"}', $otherToken);
+my $notInternalId = $json->{shortcut}->{id};
+ok($notInternalId, 'a user creates another ip shortcut');
+$json = viewerPutToken("/api/shortcut/$notInternalId?arkimeRegressionUser=sac-user2", '{"name":"internal","type":"ip","value":"0.0.0.0/0"}', $otherToken);
+is($json->{text}, 'Only an admin can name a shortcut internal', 'a user can not rename a shortcut to internal');
+$json = viewerPutToken("/api/shortcut/$notInternalId?arkimeRegressionUser=sac-user2", '{"name":"not_internal","type":"ip","value":"10.0.0.0/8"}', $otherToken);
+ok($json->{success}, 'a user still edits that shortcut');
+viewerDeleteToken("/api/shortcut/$notInternalId", $token);
+$json = viewerPostToken('/api/shortcut', '{"name":"internal","type":"ip","value":"10.0.0.0/8","roles":["arkimeUser"]}', $token);
+ok($json->{success}, 'an admin can create a shortcut named internal');
+viewerDeleteToken("/api/shortcut/$json->{shortcut}->{id}", $token);
 
 # remove sac-user2
 viewerDeleteToken("/api/user/sac-user2", $token);

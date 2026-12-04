@@ -75,11 +75,23 @@ class WhoisIntegration extends Integration {
 
   async fetchDomain (user, domain) {
     try {
-      const data = await whois(domain);
+      // the whois lib looks the tld up in a plain object, so constructor and friends would pick a server
+      if (domain.split('.').pop().toLowerCase() in Object.prototype) { return undefined; }
+
+      // follow at most one referral, and only from its own line, so answer text can't pick hosts
+      let data = await whois(domain, { follow: 0 });
+      const referral = data.registrarWhoisServer ?? data.whoisServer ?? data.refer;
+      if (typeof referral === 'string' && /^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(referral.trim())) {
+        try {
+          data = await whois(domain, { server: referral.trim(), follow: 0 });
+        } catch (err) {
+          console.log(this.name, domain, 'referral to', referral.trim(), err.message);
+        }
+      }
       data._cont3xt = { count: 1 };
       return data;
     } catch (err) {
-      console.log(this.name, domain, err);
+      this.logError(domain, err);
       return undefined;
     }
   }

@@ -60,416 +60,45 @@ const SESSION_SCRIPTS = {
       `
 };
 
+// Elasticsearch ranks a bucket with no values for an avg or percentile (NaN),
+// min or max (+-Infinity) ahead of the others, so first order by whether the
+// metric's field has a value, ranking those buckets last
+const EMPTY_METRICS = ['avg', 'min', 'max', 'percentiles'];
+function rankEmptyMetricsLast (aggs) {
+  if (!aggs || typeof aggs !== 'object') { return; }
+  for (const agg of Object.values(aggs)) {
+    const sub = agg?.aggregations ?? agg?.aggs;
+    if (!sub) { continue; }
+    rankEmptyMetricsLast(sub);
+    const bucketAgg = agg.terms ?? agg.histogram ?? agg.date_histogram;
+    if (!bucketAgg?.order) { continue; }
+    const order = Array.isArray(bucketAgg.order) ? bucketAgg.order : [bucketAgg.order];
+    for (let i = 0; i < order.length; i++) {
+      const metricName = Object.keys(order[i] ?? {})[0]?.replace(/[[.].*$/, '');
+      const field = EMPTY_METRICS.map(m => sub[metricName]?.[m]?.field).find(f => f);
+      const hasName = `${metricName}_has`;
+      if (!field || sub[hasName]) { continue; }
+      sub[hasName] = { max: { script: { source: 'doc.containsKey(params.f) && doc[params.f].size() > 0 ? 1 : 0', params: { f: field } } } };
+      bucketAgg.order = [...order.slice(0, i), { [hasName]: 'desc' }, ...order.slice(i)];
+      break;
+    }
+  }
+}
+
+// The parts of a search that only matter to its hits, left out of an aggregations only search
+const HITS_ONLY_KEYS = ['from', 'sort', '_source', 'fields', 'docvalue_fields', 'stored_fields', 'script_fields', 'search_after', 'highlight'];
+
 class DbESImpl {
-  #client;
-  #prefix;
   #Db;
   #internals;
   #fixIndex;
 
-  // The sessions instance passes { Db, internals, fixIndex }, which the
-  // SESSIONS methods below need; the users instance omits them.
-  constructor (client, prefix, { Db, internals, fixIndex } = {}) {
-    this.#client = client;
-    this.#prefix = prefix;
+  constructor ({ Db, internals, fixIndex }) {
     this.#Db = Db;
     this.#internals = internals;
     this.#fixIndex = fixIndex;
   }
 
-  // --------------------------------------------------------------------------
-  // VIEWS
-  // --------------------------------------------------------------------------
-  async searchViews (params) {
-    const query = this.#buildViewsQuery(params);
-    query.sort = { [params.sortField || 'name']: { order: params.sortOrder || 'asc' } };
-    query.from = params.from || 0;
-    query.size = params.size || 50;
-
-    const { body: { hits } } = await this.#client.search({
-      index: `${this.#prefix}views`,
-      body: query,
-      rest_total_hits_as_int: true
-    });
-
-    return {
-      data: hits.hits.map(h => ({ id: h._id, source: h._source })),
-      total: hits.total
-    };
-  }
-
-  async numberOfViews (params) {
-    const query = this.#buildViewsQuery(params);
-    const { body: { count } } = await this.#client.count({
-      index: `${this.#prefix}views`,
-      body: query
-    });
-    return count;
-  }
-
-  async getView (id) {
-    const { body } = await this.#client.get({
-      index: `${this.#prefix}views`,
-      id
-    });
-    return body._source;
-  }
-
-  async getViewByIdOrName (idOrName, user, roles) {
-    const query = {
-      size: 100,
-      query: {
-        bool: {
-          filter: [{
-            bool: {
-              must: [{
-                bool: {
-                  should: [
-                    { term: { _id: idOrName } },
-                    { term: { name: idOrName } }
-                  ]
-                }
-              }, {
-                bool: {
-                  should: [
-                    { terms: { roles } },
-                    { term: { users: user } },
-                    { term: { user } }
-                  ]
-                }
-              }]
-            }
-          }]
-        }
-      }
-    };
-
-    const { body: { hits: { hits } } } = await this.#client.search({
-      index: `${this.#prefix}views`,
-      body: query,
-      rest_total_hits_as_int: true
-    });
-
-    if (hits.length === 0) { return null; }
-
-    // Prefer an id match, then the user's own view with that name
-    const hit = hits.find(h => h._id === idOrName) ?? hits.find(h => h._source.user === user) ?? hits[0];
-    return hit._source;
-  }
-
-  async createView (doc) {
-    const { body } = await this.#client.index({
-      index: `${this.#prefix}views`,
-      body: doc,
-      refresh: 'wait_for',
-      timeout: '10m'
-    });
-    return body._id;
-  }
-
-  async deleteView (id) {
-    await this.#client.delete({
-      index: `${this.#prefix}views`,
-      id,
-      refresh: true
-    });
-  }
-
-  async deleteAllViews () {
-    await this.#client.deleteByQuery({
-      index: `${this.#prefix}views`,
-      body: { query: { match_all: {} } },
-      conflicts: 'proceed',
-      refresh: true
-    });
-  }
-
-  async setView (id, doc) {
-    await this.#client.index({
-      index: `${this.#prefix}views`,
-      body: doc,
-      id,
-      refresh: true,
-      timeout: '10m'
-    });
-  }
-
-  // --------------------------------------------------------------------------
-  // SHAREABLES
-  // --------------------------------------------------------------------------
-  async searchShareables (params) {
-    const query = this.#buildShareablesQuery(params);
-    query.sort = { name: { order: 'asc' } };
-    query.from = params.from || 0;
-    query.size = params.size || 50;
-
-    const { body: { hits } } = await this.#client.search({
-      index: `${this.#prefix}shareables`,
-      body: query,
-      rest_total_hits_as_int: true
-    });
-
-    return {
-      data: hits.hits.map(h => ({ id: h._id, source: h._source })),
-      total: hits.total
-    };
-  }
-
-  async numberOfShareables (params) {
-    const query = this.#buildShareablesQuery(params);
-    const { body: { count } } = await this.#client.count({
-      index: `${this.#prefix}shareables`,
-      body: query
-    });
-    return count;
-  }
-
-  async getShareable (id) {
-    const { body } = await this.#client.get({
-      index: `${this.#prefix}shareables`,
-      id
-    });
-    return body._source;
-  }
-
-  async createShareable (doc) {
-    const { body } = await this.#client.index({
-      index: `${this.#prefix}shareables`,
-      body: doc,
-      refresh: 'wait_for',
-      timeout: '10m'
-    });
-    return body._id;
-  }
-
-  async deleteShareable (id) {
-    await this.#client.delete({
-      index: `${this.#prefix}shareables`,
-      id,
-      refresh: true
-    });
-  }
-
-  async deleteAllShareables () {
-    await this.#client.deleteByQuery({
-      index: `${this.#prefix}shareables`,
-      body: { query: { match_all: {} } },
-      conflicts: 'proceed',
-      refresh: true
-    });
-  }
-
-  async setShareable (id, doc) {
-    await this.#client.index({
-      index: `${this.#prefix}shareables`,
-      body: doc,
-      id,
-      refresh: true,
-      timeout: '10m'
-    });
-  }
-
-  // --------------------------------------------------------------------------
-  // SHORTCUTS
-  // --------------------------------------------------------------------------
-  async searchShortcuts (params) {
-    const query = this.#buildShortcutsQuery(params);
-    query.sort = { [params.sortField || 'name']: { order: params.sortOrder || 'asc' } };
-    query.from = params.from || 0;
-    query.size = params.size || 50;
-
-    const { body: { hits } } = await this.#client.search({
-      index: `${this.#prefix}lookups`,
-      body: query,
-      rest_total_hits_as_int: true
-    });
-
-    return {
-      data: hits.hits.map(h => ({ id: h._id, source: h._source })),
-      total: hits.total
-    };
-  }
-
-  async numberOfShortcuts (params) {
-    const query = this.#buildShortcutsQuery(params);
-    const { body: { count } } = await this.#client.count({
-      index: `${this.#prefix}lookups`,
-      body: query
-    });
-    return count;
-  }
-
-  async getShortcut (id) {
-    const { body } = await this.#client.get({
-      index: `${this.#prefix}lookups`,
-      id
-    });
-    return body._source;
-  }
-
-  async createShortcut (doc) {
-    const { body } = await this.#client.index({
-      index: `${this.#prefix}lookups`,
-      body: doc,
-      refresh: 'wait_for',
-      timeout: '10m'
-    });
-    return body._id;
-  }
-
-  async deleteShortcut (id) {
-    await this.#client.delete({
-      index: `${this.#prefix}lookups`,
-      id,
-      refresh: true
-    });
-  }
-
-  async setShortcut (id, doc) {
-    await this.#client.index({
-      index: `${this.#prefix}lookups`,
-      body: doc,
-      id,
-      refresh: true,
-      timeout: '10m'
-    });
-  }
-
-  async deleteAllShortcuts () {
-    await this.#client.deleteByQuery({
-      index: `${this.#prefix}lookups`,
-      body: { query: { match_all: {} } },
-      conflicts: 'proceed',
-      refresh: true
-    });
-  }
-
-  // Returns all shortcuts with id, source, and version for sync purposes
-  async getAllShortcuts () {
-    const { body: { hits } } = await this.#client.search({
-      index: `${this.#prefix}lookups`,
-      body: { size: 10000 },
-      rest_total_hits_as_int: true,
-      version: true
-    });
-    return hits.hits.map(h => ({ id: h._id, source: h._source, version: h._version }));
-  }
-
-  async getShortcutsVersion () {
-    const { body: doc } = await this.#client.indices.getMapping({
-      index: `${this.#prefix}lookups`
-    });
-    return doc[Object.keys(doc)[0]]?.mappings?._meta?.version || 0;
-  }
-
-  async setShortcutsVersion () {
-    const version = await this.getShortcutsVersion();
-    return this.#client.indices.putMapping({
-      index: `${this.#prefix}lookups`,
-      body: { _meta: { version: version + 1, initSync: true } }
-    });
-  }
-
-  // --------------------------------------------------------------------------
-  // Flush/Refresh for backend indices
-  // --------------------------------------------------------------------------
-  async flush (index, cluster) {
-    return this.#client.indices.flush({ index: `${this.#prefix}${index}`, cluster });
-  }
-
-  async refresh (index, cluster) {
-    return this.#client.indices.refresh({ index: `${this.#prefix}${index}`, cluster });
-  }
-
-  // --------------------------------------------------------------------------
-  // PRIVATE HELPERS
-  // --------------------------------------------------------------------------
-  #buildViewsQuery (params) {
-    const filter = [];
-
-    if (!params.all) {
-      filter.push({
-        bool: {
-          should: [
-            { terms: { roles: params.roles || [] } },
-            { terms: { editRoles: params.roles || [] } },
-            { term: { users: params.user } },
-            { term: { user: params.user } }
-          ]
-        }
-      });
-    }
-
-    if (params.searchTerm) {
-      filter.push({ wildcard: { name: '*' + params.searchTerm + '*' } });
-    }
-
-    return { query: { bool: { filter } } };
-  }
-
-  #buildShareablesQuery (params) {
-    const must = [{ term: { type: params.type } }];
-
-    const permissionFilters = [];
-    permissionFilters.push({ term: { creator: params.user } });
-
-    if (params.viewOnly) {
-      permissionFilters.push({ term: { viewUsers: params.user } });
-      if (params.roles?.length > 0) {
-        permissionFilters.push({ terms: { viewRoles: params.roles } });
-      }
-    } else {
-      permissionFilters.push({ term: { editUsers: params.user } });
-      if (params.roles?.length > 0) {
-        permissionFilters.push({ terms: { editRoles: params.roles } });
-      }
-      permissionFilters.push({ term: { viewUsers: params.user } });
-      if (params.roles?.length > 0) {
-        permissionFilters.push({ terms: { viewRoles: params.roles } });
-      }
-    }
-
-    const filter = [{
-      bool: { should: permissionFilters, minimum_should_match: 1 }
-    }];
-
-    return { query: { bool: { must, filter } } };
-  }
-
-  #buildShortcutsQuery (params) {
-    const filter = [];
-
-    if (!params.all) {
-      filter.push({
-        bool: {
-          should: [
-            { terms: { roles: params.roles || [] } },
-            { terms: { editRoles: params.roles || [] } },
-            { term: { users: params.user } },
-            { term: { userId: params.user } }
-          ]
-        }
-      });
-    }
-
-    if (params.searchTerm) {
-      filter.push({ wildcard: { name: '*' + params.searchTerm + '*' } });
-    }
-
-    if (params.fieldType) {
-      filter.push({ exists: { field: params.fieldType } });
-    }
-
-    // Name collision check: find shortcuts with this name but NOT this id
-    if (params.nameCheck) {
-      filter.push({ term: { name: params.nameCheck } });
-      if (params.excludeId) {
-        return { query: { bool: { filter, must_not: [{ ids: { values: [params.excludeId] } }] } } };
-      }
-    }
-
-    return { query: { bool: { filter } } };
-  }
   /// /////////////////////////////////////////////////////////////////////////
   /// / SESSIONS - Elasticsearch implementation of the sessions DB backend.
   /// / internals.sessionsImpl in db.js always points at an implementation
@@ -495,22 +124,75 @@ class DbESImpl {
   }
 
   // --------------------------------------------------------------------------
+  // A search for both hits and aggregations (a sessions list with its graph and map) is sent as
+  // a hits search and an aggregations search, at the same time. A shard only keeps a search
+  // with no hits in its request cache, so on its own the aggregations are answered from the cache
+  // when the same search is repeated (a refresh, the next page, another sort order) by every
+  // shard the time range covers whole, and the hits search no longer visits every matching
+  // session to feed the aggregations.
+  async #searchHitsAndAggs (index, query, options) {
+    const hitsQuery = { ...query };
+    delete hitsQuery.aggregations;
+    delete hitsQuery.aggs;
+    const aggsQuery = { ...query, size: 0 };
+    for (const key of HITS_ONLY_KEYS) { delete aggsQuery[key]; }
+
+    // Each search gets its own options, Db.search takes the cancelId out of the ones it is given
+    const [result, aggsResult] = await Promise.all([
+      this.searchScroll(index, hitsQuery, { ...options }),
+      this.#Db.search(index, aggsQuery, { ...options })
+    ]);
+
+    result.aggregations = aggsResult.aggregations;
+    result.took = Math.max(result.took ?? 0, aggsResult.took ?? 0);
+    result.timed_out = !!(result.timed_out || aggsResult.timed_out);
+    if ((aggsResult._shards?.failed ?? 0) > (result._shards?.failed ?? 0)) {
+      result._shards = aggsResult._shards;
+    }
+    return result;
+  }
+
+  // --------------------------------------------------------------------------
   async searchScroll (index, query, options, cb) {
     const Db = this.#Db;
     const internals = this.#internals;
+    if (!internals.multiES) { rankEmptyMetricsLast(query?.aggregations ?? query?.aggs); }
 
-    // external scrolling, or multiES or (not regressionTests AND lesseq 10000), do a normal search which does its own Promise conversion
-    if (options?.scroll !== undefined || internals.multiES || (!internals.regressionTests && (query.size ?? 0) + (parseInt(query.from ?? 0, 10)) <= 10000)) {
-      if (!cb) {
-        return Db.search(index, query, options);
-      }
+    // external scrolling, or multiES, or no hits wanted (an aggregation only
+    // search has nothing to page through, and a scroll holds a context per
+    // shard: a few at once over many indices hit search.max_open_scroll_context,
+    // and the failed shards silently drop out of the aggregations), or (not
+    // regressionTests AND lesseq 10000), do a normal search which does its own Promise conversion
+    const wanted = (query.size ?? 0) + (parseInt(query.from ?? 0, 10) || 0);
+
+    // Hits and aggregations are two searches, see #searchHitsAndAggs
+    if (wanted > 0 && options?.scroll === undefined && Object.keys(query.aggregations ?? query.aggs ?? {}).length > 0) {
+      if (!cb) { return this.#searchHitsAndAggs(index, query, options); }
+      // cb is called outside the try, so an error it throws doesn't call it again
+      let result;
       try {
-        return cb(null, await Db.search(index, query, options));
+        result = await this.#searchHitsAndAggs(index, query, options);
       } catch (err) {
         return cb(err);
       }
+      return cb(null, result);
     }
 
+    if (options?.scroll !== undefined || internals.multiES || wanted === 0 || (!internals.regressionTests && wanted <= 10000)) {
+      if (!cb) {
+        return Db.search(index, query, options);
+      }
+      let result;
+      try {
+        result = await Db.search(index, query, options);
+      } catch (err) {
+        return cb(err);
+      }
+      return cb(null, result);
+    }
+
+    // cb is called outside the try here too
+    let totalResults;
     try {
       // Now actually do the search scroll
       const from = +query.from || 0;
@@ -519,7 +201,6 @@ class DbESImpl {
       const querySize = from + size;
       delete query.from;
 
-      let totalResults;
       const params = { scroll: '2m' };
       Db.merge(params, options);
       query.size = 1000; // Get 1000 items per scroll call
@@ -560,13 +241,13 @@ class DbESImpl {
       if (response._scroll_id) {
         await Db.clearScroll({ body: { scroll_id: response._scroll_id } });
       }
-
-      if (cb) { cb(null, totalResults); }
-      return totalResults;
     } catch (err) {
       if (cb) { return cb(err); }
       throw err;
     }
+
+    if (cb) { cb(null, totalResults); }
+    return totalResults;
   }
 
   // --------------------------------------------------------------------------
@@ -645,6 +326,7 @@ class DbESImpl {
     const body = [];
 
     for (let i = 0, ilen = queries.length; i < ilen; i++) {
+      if (!this.#internals.multiES) { rankEmptyMetricsLast(queries[i]?.aggregations ?? queries[i]?.aggs); }
       body.push({ index: this.#fixIndex(index) });
       body.push(queries[i]);
     }
@@ -750,26 +432,10 @@ class DbESImpl {
 
   // --------------------------------------------------------------------------
   async numberOfDocuments (index, options) {
-    // count interface is slow for large data sets, don't use for sessions unless multiES
-    if (index !== 'sessions2-*' || this.#internals.multiES) {
-      const params = { index: this.#fixIndex(index), ignore_unavailable: true };
-      this.#Db.merge(params, options);
-      const { body: total } = await this.#internals.client7.count(params);
-      return { count: total.count };
-    }
-
-    let count = 0;
-    const str = `${this.#internals.prefix}sessions2-`;
-
-    const indices = await this.#Db.indicesCache(options.cluster);
-
-    for (let i = 0; i < indices.length; i++) {
-      if (indices[i].index.includes(str)) {
-        count += parseInt(indices[i]['docs.count']);
-      }
-    }
-
-    return { count };
+    const params = { index: this.#fixIndex(index), ignore_unavailable: true };
+    this.#Db.merge(params, options);
+    const { body: total } = await this.#internals.client7.count(params);
+    return { count: total.count };
   }
 
   // --------------------------------------------------------------------------
@@ -804,9 +470,7 @@ class DbESImpl {
         if (index.endsWith('-reindex')) {
           index = index.substring(0, index.length - 8);
         }
-        if (index.startsWith('sessions2-')) { // sessions2 might not have prefix
-          index = index.substring(10);
-        } else if (this.#internals.queryExtraIndicesRegex.some(re => re.test(index))) {
+        if (this.#internals.queryExtraIndicesRegex.some(re => re.test(index))) {
           // extra user-specified indexes from the queryExtraIndices don't have the prefix
           isQueryExtraIndex = true;
         } else {
@@ -863,9 +527,10 @@ class DbESImpl {
           }
 
           if (index[2] === 'w') {
+            // capture's week is tm_yday / 7 and Jan 1 is tm_yday 0, so week 0 starts Jan 1
             len = 7 * 24 * 60 * 60;
             month = 1;
-            day = (+index[3] * 10 + (+index[4])) * 7;
+            day = (+index[3] * 10 + (+index[4])) * 7 + 1;
           } else if (index[2] === 'm') {
             month = (+index[3]) * 10 + (+index[4]);
             day = 1;
@@ -890,7 +555,7 @@ class DbESImpl {
           default:
           case 'last':
             if (stop >= startTime && start <= stopTime) {
-              indices.push(iname);
+              indices.push({ iname, start });
             }
             break;
           case 'first':
@@ -898,14 +563,15 @@ class DbESImpl {
           case 'either':
           case 'database':
             if (stop >= (startTime - len) && start <= (stopTime + len)) {
-              indices.push(iname);
+              indices.push({ iname, start });
             }
             break;
           }
         } else if (isQueryExtraIndex) {
           // this is an extra user-specified index pattern from queryExtraIndices, and
-          //   we couldn't grok it, so just query the whole thing
-          indices.push(iname);
+          //   we couldn't grok it, so just query the whole thing. It sorts as the oldest, so a
+          //   caller keeping the newest (spiDataMaxIndices) keeps the dated indices over it
+          indices.push({ iname, start: -Infinity });
         }
       } // for (const iname in aliases)
 
@@ -913,10 +579,14 @@ class DbESImpl {
         return this.#fixIndex(this.#internals.sessionIndices);
       }
 
+      // Oldest first, the aliases come in no order and a caller that only
+      // searches some of the list (spiDataMaxIndices) keeps the newest
+      const names = indices.sort((a, b) => (a.start - b.start) || a.iname.localeCompare(b.iname)).map(i => i.iname);
+
       if (this.#internals.debug > 2) {
-        console.log(`getIndices: ${indices}`);
+        console.log(`getIndices: ${names}`);
       }
-      return indices.join(',');
+      return names.join(',');
     } catch {
       return '';
     }
@@ -925,7 +595,7 @@ class DbESImpl {
   // --------------------------------------------------------------------------
   getSessionIndices (excludeExtra) {
     if (excludeExtra) {
-      return ['sessions2-*', 'sessions3-*'];
+      return ['sessions3-*'];
     }
     return this.#internals.sessionIndices;
   }
@@ -947,5 +617,7 @@ class DbESImpl {
 }
 
 DbESImpl.SESSION_SCRIPTS = SESSION_SCRIPTS;
+
+DbESImpl.rankEmptyMetricsLast = rankEmptyMetricsLast;
 
 module.exports = DbESImpl;

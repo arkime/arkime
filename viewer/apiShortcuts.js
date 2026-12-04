@@ -272,6 +272,10 @@ class ShortcutAPIs {
     const user = req.settingUser;
     if (!user) { return res.send({}); }
 
+    if (req.body.name === 'internal' && !req.user.hasRole('arkimeAdmin')) {
+      return res.serverError(403, 'Only an admin can name a shortcut internal', 'api.shortcuts.nameReserved');
+    }
+
     const nameCheckParams = { nameCheck: req.body.name, all: true };
 
     ShortcutAPIs.#shortcutMutex.lock().then(async () => {
@@ -399,6 +403,11 @@ class ShortcutAPIs {
         return res.serverError(403, 'Locked Shortcut. Use db.pl script to update this shortcut.', 'api.shortcuts.locked');
       }
 
+      // one already named internal (from before it was reserved) keeps its name
+      if (req.body.name === 'internal' && fetchedSource.name !== 'internal' && !req.user.hasRole('arkimeAdmin')) {
+        return res.serverError(403, 'Only an admin can name a shortcut internal', 'api.shortcuts.nameReserved');
+      }
+
       const nameCheckParams = { nameCheck: req.body.name, excludeId: req.params.id, all: true };
 
       ShortcutAPIs.#shortcutMutex.lock().then(async () => {
@@ -476,6 +485,60 @@ class ShortcutAPIs {
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/shortcut/%s (deleteShortcut)`, ArkimeUtil.sanitizeStr(req.params.id), util.inspect(err, false, 50));
       return res.serverError(500, 'Error deleting shortcut', 'api.shortcuts.errorDeleting');
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  /**
+   * Creates the internal shortcut ($internal, used by the dashboards) unless
+   * there is a shortcut by that name: shared with everyone, owned by no one
+   * so only an admin edits it, private address space until they do. The
+   * primary viewer calls it, but clusters sharing a users db each have one,
+   * so after creating it the unowned copies past the lowest id are deleted:
+   * every racer keeps the same one. Searches fall back to private address
+   * space without it, so it isn't an error.
+   * @returns {string|undefined} the id when it was created and kept
+   * @ignore
+   */
+  static async createInternalShortcut () {
+    if (internals.multiES) { return undefined; } // its users db is read only
+    const findInternal = async () => {
+      const { data } = await Db.searchShortcuts({ nameCheck: 'internal', all: true, size: 100 });
+      return data.filter(hit => hit.source.name === 'internal');
+    };
+    await ShortcutAPIs.#shortcutMutex.lock();
+    try {
+      const existing = await findInternal();
+      if (existing.length) {
+        if (!existing.some(hit => (hit.source.roles ?? []).includes('arkimeUser'))) {
+          const owner = existing[0].source.userId;
+          console.log(`WARNING - not creating the shared internal shortcut ($internal), ${owner ? `${owner} owns` : 'there is'} a shortcut by that name; searches without it use private address space`);
+        }
+        return undefined;
+      }
+
+      const id = await Db.createShortcut({
+        name: 'internal',
+        description: 'Your networks (private ranges by default): add public ranges you own. Used by the dashboards for internal hosts',
+        ip: [...internals.internalNetworks],
+        roles: ['arkimeUser'],
+        users: []
+      });
+
+      // another cluster's primary viewer may have created one at the same time
+      const unowned = (await findInternal()).filter(hit => !hit.source.userId).map(hit => hit.id).sort();
+      for (const dupId of unowned.slice(1)) {
+        try { await Db.deleteShortcut(dupId); } catch (err) { } // the other racer deleted it
+      }
+      if (unowned.length && unowned[0] !== id) { return undefined; }
+
+      console.log('Created the internal shortcut ($internal), set it to your networks on the shortcuts settings page');
+      return id;
+    } catch (err) {
+      console.log('ERROR - creating the internal shortcut', util.inspect(err, false, 50));
+      return undefined;
+    } finally {
+      ShortcutAPIs.#shortcutMutex.unlock();
     }
   }
 

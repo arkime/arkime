@@ -1,0 +1,258 @@
+{
+  "name": "Overview",
+  "description": "The starter dashboard: capture statistics, top talkers, protocols and the session timeline",
+  "data": {
+    "version": 1,
+    "colorScheme": "rainbow",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "field": "protocols",
+        "viewMode": "control",
+        "width": 2,
+        "height": 1,
+        "length": 20,
+        "title": "Protocols"
+      },
+      {
+        "id": "w2",
+        "field": "node",
+        "viewMode": "control",
+        "width": 2,
+        "height": 1,
+        "length": 20,
+        "title": "Capture nodes"
+      },
+      {
+        "id": "w3",
+        "viewMode": "stats",
+        "width": 2,
+        "height": 1
+      },
+      {
+        "id": "w4",
+        "viewMode": "time",
+        "width": 2,
+        "height": 1
+      },
+      {
+        "id": "w5",
+        "viewMode": "timeline",
+        "width": 4,
+        "height": 2,
+        "title": "Sessions over time, and the week before",
+        "compare": "week"
+      },
+      {
+        "id": "w6",
+        "viewMode": "timeofday",
+        "width": 2,
+        "height": 3,
+        "title": "Sessions by hour of the week"
+      },
+      {
+        "id": "w7",
+        "viewMode": "area",
+        "splitField": "protocols",
+        "splitLength": 10,
+        "barMode": "stacked",
+        "width": 2,
+        "height": 3,
+        "title": "Protocol share over time",
+        "yScale": "percent"
+      },
+      {
+        "id": "w8",
+        "field": "country.src",
+        "viewMode": "map",
+        "width": 2,
+        "height": 3,
+        "title": "Source countries"
+      },
+      {
+        "id": "w9",
+        "field": "ip.srcdst",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Top IPs"
+      },
+      {
+        "id": "w10",
+        "field": "protocols",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 12,
+        "title": "Protocols"
+      },
+      {
+        "id": "w11",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes",
+          "packets"
+        ],
+        "sortMetric": "bytes",
+        "metricType": "bytes",
+        "title": "Destinations by bytes"
+      },
+      {
+        "id": "w12",
+        "field": "ip.dst",
+        "viewMode": "heatmap",
+        "width": 2,
+        "height": 3,
+        "metricType": "packets"
+      },
+      {
+        "id": "w13",
+        "field": "ip.src",
+        "viewMode": "treemap",
+        "width": 2,
+        "height": 3,
+        "metricType": "bytes"
+      },
+      {
+        "id": "w14",
+        "field": "tags",
+        "viewMode": "tagcloud",
+        "width": 4,
+        "height": 2,
+        "length": 20,
+        "title": "Session tags"
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "Overview": "Übersicht",
+      "The starter dashboard: capture statistics, top talkers, protocols and the session timeline": "Das Einstiegs-Dashboard: Erfassungsstatistiken, Top-Talker, Protokolle und die Sitzungszeitleiste",
+      "Protocols": "Protokolle",
+      "Capture nodes": "Capture-Knoten",
+      "Sessions over time, and the week before": "Sitzungen im Zeitverlauf und die Vorwoche",
+      "Sessions by hour of the week": "Sitzungen nach Wochenstunde",
+      "Protocol share over time": "Protokollanteil im Zeitverlauf",
+      "Source countries": "Quellländer",
+      "Top IPs": "Top-IPs",
+      "Destinations by bytes": "Ziele nach Bytes",
+      "Session tags": "Sitzungs-Tags"
+    },
+    "es": {
+      "Overview": "Vista general",
+      "The starter dashboard: capture statistics, top talkers, protocols and the session timeline": "El panel inicial: estadísticas de captura, principales interlocutores, protocolos y la línea de tiempo de sesiones",
+      "Protocols": "Protocolos",
+      "Capture nodes": "Nodos de captura",
+      "Sessions over time, and the week before": "Sesiones en el tiempo y la semana anterior",
+      "Sessions by hour of the week": "Sesiones por hora de la semana",
+      "Protocol share over time": "Proporción de protocolos en el tiempo",
+      "Source countries": "Países de origen",
+      "Top IPs": "IPs principales",
+      "Destinations by bytes": "Destinos por bytes",
+      "Session tags": "Etiquetas de sesión"
+    },
+    "et": {
+      "Overview": "Ülevaade",
+      "The starter dashboard: capture statistics, top talkers, protocols and the session timeline": "Algtöölaud: püüdmise statistika, aktiivseimad suhtlejad, protokollid ja seansside ajajoon",
+      "Protocols": "Protokollid",
+      "Capture nodes": "Püüdmissõlmed",
+      "Sessions over time, and the week before": "Seansid ajas ja eelmisel nädalal",
+      "Sessions by hour of the week": "Seansid nädala tunni järgi",
+      "Protocol share over time": "Protokollide osakaal ajas",
+      "Source countries": "Allika riigid",
+      "Top IPs": "Peamised IP-d",
+      "Destinations by bytes": "Sihtkohad baitide järgi",
+      "Session tags": "Seansi sildid"
+    },
+    "fr": {
+      "Overview": "Vue d'ensemble",
+      "The starter dashboard: capture statistics, top talkers, protocols and the session timeline": "Le tableau de bord de départ : statistiques de capture, principaux interlocuteurs, protocoles et chronologie des sessions",
+      "Protocols": "Protocoles",
+      "Capture nodes": "Nœuds de capture",
+      "Sessions over time, and the week before": "Sessions dans le temps, et la semaine précédente",
+      "Sessions by hour of the week": "Sessions par heure de la semaine",
+      "Protocol share over time": "Part des protocoles dans le temps",
+      "Source countries": "Pays source",
+      "Top IPs": "Principales IP",
+      "Destinations by bytes": "Destinations par octets",
+      "Session tags": "Étiquettes de session"
+    },
+    "ja": {
+      "Overview": "概要",
+      "The starter dashboard: capture statistics, top talkers, protocols and the session timeline": "入門用ダッシュボード: キャプチャ統計、上位通信ホスト、プロトコル、セッションのタイムライン",
+      "Protocols": "プロトコル",
+      "Capture nodes": "キャプチャノード",
+      "Sessions over time, and the week before": "セッションの推移と前週",
+      "Sessions by hour of the week": "曜日・時間帯別セッション",
+      "Protocol share over time": "プロトコル比率の推移",
+      "Source countries": "送信元の国",
+      "Top IPs": "上位 IP",
+      "Destinations by bytes": "宛先 (バイト数順)",
+      "Session tags": "セッションタグ"
+    },
+    "ko": {
+      "Overview": "개요",
+      "The starter dashboard: capture statistics, top talkers, protocols and the session timeline": "기본 시작 대시보드: 캡처 통계, 주요 통신 호스트, 프로토콜 및 세션 타임라인",
+      "Protocols": "프로토콜",
+      "Capture nodes": "캡처 노드",
+      "Sessions over time, and the week before": "시간별 세션 (1주 전 대비)",
+      "Sessions by hour of the week": "요일·시간대별 세션",
+      "Protocol share over time": "시간별 프로토콜 비율",
+      "Source countries": "출발지 국가",
+      "Top IPs": "상위 IP",
+      "Destinations by bytes": "바이트 기준 목적지",
+      "Session tags": "세션 태그"
+    },
+    "pt-BR": {
+      "Overview": "Visão geral",
+      "The starter dashboard: capture statistics, top talkers, protocols and the session timeline": "O painel inicial: estatísticas de captura, maiores geradores de tráfego, protocolos e a linha do tempo das sessões",
+      "Protocols": "Protocolos",
+      "Capture nodes": "Nós de captura",
+      "Sessions over time, and the week before": "Sessões ao longo do tempo e na semana anterior",
+      "Sessions by hour of the week": "Sessões por hora da semana",
+      "Protocol share over time": "Participação dos protocolos ao longo do tempo",
+      "Source countries": "Países de origem",
+      "Top IPs": "Principais IPs",
+      "Destinations by bytes": "Destinos por bytes",
+      "Session tags": "Tags de sessão"
+    },
+    "zh": {
+      "Overview": "概览",
+      "The starter dashboard: capture statistics, top talkers, protocols and the session timeline": "入门仪表板：捕获统计、流量大户、协议和会话时间线",
+      "Protocols": "协议",
+      "Capture nodes": "捕获节点",
+      "Sessions over time, and the week before": "会话随时间变化，及前一周",
+      "Sessions by hour of the week": "按一周中各小时的会话",
+      "Protocol share over time": "协议占比随时间变化",
+      "Source countries": "源国家",
+      "Top IPs": "热门 IP",
+      "Destinations by bytes": "按字节排列的目标",
+      "Session tags": "会话标签"
+    },
+    "x-pl": {
+      "Overview": "Overviewway",
+      "The starter dashboard: capture statistics, top talkers, protocols and the session timeline": "Ethay arterstay ashboardday: apturecay atisticsstay, optay alkerstay, otocolspray andway ethay essionsay imelinetay",
+      "Protocols": "Otocolspray",
+      "Capture nodes": "Apturecay odesnay",
+      "Sessions over time, and the week before": "Essionssay overway imetay, andway ethay eekway eforebay",
+      "Sessions by hour of the week": "Essionssay byay ourhay ofway ethay eekway",
+      "Protocol share over time": "Otocolpray areshay overway imetay",
+      "Source countries": "Ourcesay ountriescay",
+      "Top IPs": "Optay IPsway",
+      "Destinations by bytes": "Estinationsday byay esbytay",
+      "Session tags": "Essionsay agstay"
+    }
+  }
+}

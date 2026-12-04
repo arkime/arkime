@@ -1,0 +1,248 @@
+{
+  "name": "BACnet",
+  "description": "BACnet sessions: protocols == bacnet",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == bacnet",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "bacnet.service",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "BACnet sessions by bacnet.service"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "BACnet sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "BACnet bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "bacnet.object-name",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Object names"
+      },
+      {
+        "id": "w5",
+        "field": "bacnet.apdu-type",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "APDU types"
+      },
+      {
+        "id": "w6",
+        "field": "bacnet.function",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Functions"
+      },
+      {
+        "id": "w7",
+        "field": "bacnet.service",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Services"
+      },
+      {
+        "id": "w8",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w9",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w10",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "bacnet.service",
+          "bacnet.apdu-type",
+          "bacnet.object-name"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "BACnet": "BACnet",
+      "BACnet sessions: protocols == bacnet": "BACnet-Sitzungen: protocols == bacnet",
+      "Protocols": "Protokolle",
+      "BACnet sessions by bacnet.service": "BACnet-Sitzungen nach bacnet.service",
+      "BACnet sessions": "BACnet-Sitzungen",
+      "BACnet bytes": "BACnet-Bytes",
+      "Object names": "Objektnamen",
+      "APDU types": "APDU-Typen",
+      "Functions": "Funktionen",
+      "Services": "Dienste",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "BACnet": "BACnet",
+      "BACnet sessions: protocols == bacnet": "Sesiones BACnet: protocols == bacnet",
+      "Protocols": "Protocolos",
+      "BACnet sessions by bacnet.service": "Sesiones BACnet por bacnet.service",
+      "BACnet sessions": "Sesiones BACnet",
+      "BACnet bytes": "Bytes BACnet",
+      "Object names": "Nombres de objeto",
+      "APDU types": "Tipos de APDU",
+      "Functions": "Funciones",
+      "Services": "Servicios",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "BACnet": "BACnet",
+      "BACnet sessions: protocols == bacnet": "BACneti seansid: protocols == bacnet",
+      "Protocols": "Protokollid",
+      "BACnet sessions by bacnet.service": "BACneti seansid bacnet.service järgi",
+      "BACnet sessions": "BACneti seansid",
+      "BACnet bytes": "BACneti baidid",
+      "Object names": "Objektide nimed",
+      "APDU types": "APDU-tüübid",
+      "Functions": "Funktsioonid",
+      "Services": "Teenused",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "BACnet": "BACnet",
+      "BACnet sessions: protocols == bacnet": "Sessions BACnet : protocols == bacnet",
+      "Protocols": "Protocoles",
+      "BACnet sessions by bacnet.service": "Sessions BACnet par bacnet.service",
+      "BACnet sessions": "Sessions BACnet",
+      "BACnet bytes": "Octets BACnet",
+      "Object names": "Noms d'objet",
+      "APDU types": "Types d'APDU",
+      "Functions": "Fonctions",
+      "Services": "Services",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "BACnet": "BACnet",
+      "BACnet sessions: protocols == bacnet": "BACnet セッション: protocols == bacnet",
+      "Protocols": "プロトコル",
+      "BACnet sessions by bacnet.service": "bacnet.service 別 BACnet セッション",
+      "BACnet sessions": "BACnet セッション",
+      "BACnet bytes": "BACnet バイト",
+      "Object names": "オブジェクト名",
+      "APDU types": "APDU タイプ",
+      "Functions": "ファンクション",
+      "Services": "サービス",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "BACnet": "BACnet",
+      "BACnet sessions: protocols == bacnet": "BACnet 세션: protocols == bacnet",
+      "Protocols": "프로토콜",
+      "BACnet sessions by bacnet.service": "bacnet.service별 BACnet 세션",
+      "BACnet sessions": "BACnet 세션",
+      "BACnet bytes": "BACnet 바이트",
+      "Object names": "객체 이름",
+      "APDU types": "APDU 유형",
+      "Functions": "기능",
+      "Services": "서비스",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "BACnet": "BACnet",
+      "BACnet sessions: protocols == bacnet": "Sessões BACnet: protocols == bacnet",
+      "Protocols": "Protocolos",
+      "BACnet sessions by bacnet.service": "Sessões BACnet por bacnet.service",
+      "BACnet sessions": "Sessões BACnet",
+      "BACnet bytes": "Bytes BACnet",
+      "Object names": "Nomes de objetos",
+      "APDU types": "Tipos de APDU",
+      "Functions": "Funções",
+      "Services": "Serviços",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "BACnet": "BACnet",
+      "BACnet sessions: protocols == bacnet": "BACnet 会话：protocols == bacnet",
+      "Protocols": "协议",
+      "BACnet sessions by bacnet.service": "按 bacnet.service 的 BACnet 会话",
+      "BACnet sessions": "BACnet 会话",
+      "BACnet bytes": "BACnet 字节",
+      "Object names": "对象名称",
+      "APDU types": "APDU 类型",
+      "Functions": "功能",
+      "Services": "服务",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "BACnet": "ACnetbay",
+      "BACnet sessions: protocols == bacnet": "ACnetbay essionssay: otocolspray == acnetbay",
+      "Protocols": "Otocolspray",
+      "BACnet sessions by bacnet.service": "ACnetbay essionssay byay acnetbay.ervicesay",
+      "BACnet sessions": "ACnetbay essionssay",
+      "BACnet bytes": "ACnetbay esbytay",
+      "Object names": "Objectway amesnay",
+      "APDU types": "APDUway estypay",
+      "Functions": "Unctionsfay",
+      "Services": "Ervicessay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
+  }
+}

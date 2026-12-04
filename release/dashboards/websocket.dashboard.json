@@ -1,0 +1,286 @@
+{
+  "name": "WebSocket",
+  "description": "WebSocket sessions: protocols == websocket",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == websocket",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "websocket.opcode",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "WebSocket sessions by websocket.opcode"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "WebSocket sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "WebSocket bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "host.http",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Hosts"
+      },
+      {
+        "id": "w5",
+        "field": "websocket.closeCode",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Close codes"
+      },
+      {
+        "id": "w6",
+        "field": "http.uri",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "URIs"
+      },
+      {
+        "id": "w7",
+        "field": "http.user-agent",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "User agents"
+      },
+      {
+        "id": "w8",
+        "field": "websocket.frameCnt",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 2,
+        "length": 15,
+        "bucketInterval": 10,
+        "title": "Frames per session (ranges of 10)"
+      },
+      {
+        "id": "w9",
+        "field": "websocket.textSample",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Text samples"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w11",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w12",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "host.http",
+          "http.uri",
+          "websocket.opcode",
+          "websocket.frameCnt"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "WebSocket": "WebSocket",
+      "WebSocket sessions: protocols == websocket": "WebSocket-Sitzungen: protocols == websocket",
+      "Protocols": "Protokolle",
+      "WebSocket sessions by websocket.opcode": "WebSocket-Sitzungen nach websocket.opcode",
+      "WebSocket sessions": "WebSocket-Sitzungen",
+      "WebSocket bytes": "WebSocket-Bytes",
+      "Hosts": "Hosts",
+      "Close codes": "Close-Codes",
+      "URIs": "URIs",
+      "User agents": "User-Agents",
+      "Frames per session (ranges of 10)": "Frames pro Sitzung (10er-Schritte)",
+      "Text samples": "Textbeispiele",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "WebSocket": "WebSocket",
+      "WebSocket sessions: protocols == websocket": "Sesiones WebSocket: protocols == websocket",
+      "Protocols": "Protocolos",
+      "WebSocket sessions by websocket.opcode": "Sesiones WebSocket por websocket.opcode",
+      "WebSocket sessions": "Sesiones WebSocket",
+      "WebSocket bytes": "Bytes WebSocket",
+      "Hosts": "Hosts",
+      "Close codes": "Códigos de cierre",
+      "URIs": "URIs",
+      "User agents": "Agentes de usuario",
+      "Frames per session (ranges of 10)": "Tramas por sesión (rangos de 10)",
+      "Text samples": "Muestras de texto",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "WebSocket": "WebSocket",
+      "WebSocket sessions: protocols == websocket": "WebSocketi seansid: protocols == websocket",
+      "Protocols": "Protokollid",
+      "WebSocket sessions by websocket.opcode": "WebSocketi seansid websocket.opcode järgi",
+      "WebSocket sessions": "WebSocketi seansid",
+      "WebSocket bytes": "WebSocketi baidid",
+      "Hosts": "Hostid",
+      "Close codes": "Sulgemiskoodid",
+      "URIs": "URI-d",
+      "User agents": "Kasutajaagendid",
+      "Frames per session (ranges of 10)": "Kaadreid seansi kohta (10 kaupa)",
+      "Text samples": "Tekstinäidised",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "WebSocket": "WebSocket",
+      "WebSocket sessions: protocols == websocket": "Sessions WebSocket : protocols == websocket",
+      "Protocols": "Protocoles",
+      "WebSocket sessions by websocket.opcode": "Sessions WebSocket par websocket.opcode",
+      "WebSocket sessions": "Sessions WebSocket",
+      "WebSocket bytes": "Octets WebSocket",
+      "Hosts": "Hôtes",
+      "Close codes": "Codes de fermeture",
+      "URIs": "URI",
+      "User agents": "User agents",
+      "Frames per session (ranges of 10)": "Trames par session (tranches de 10)",
+      "Text samples": "Échantillons de texte",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "WebSocket": "WebSocket",
+      "WebSocket sessions: protocols == websocket": "WebSocket セッション: protocols == websocket",
+      "Protocols": "プロトコル",
+      "WebSocket sessions by websocket.opcode": "websocket.opcode 別 WebSocket セッション",
+      "WebSocket sessions": "WebSocket セッション",
+      "WebSocket bytes": "WebSocket バイト",
+      "Hosts": "ホスト",
+      "Close codes": "クローズコード",
+      "URIs": "URI",
+      "User agents": "ユーザーエージェント",
+      "Frames per session (ranges of 10)": "セッションあたりのフレーム数 (10 刻み)",
+      "Text samples": "テキストサンプル",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "WebSocket": "WebSocket",
+      "WebSocket sessions: protocols == websocket": "WebSocket 세션: protocols == websocket",
+      "Protocols": "프로토콜",
+      "WebSocket sessions by websocket.opcode": "websocket.opcode별 WebSocket 세션",
+      "WebSocket sessions": "WebSocket 세션",
+      "WebSocket bytes": "WebSocket 바이트",
+      "Hosts": "호스트",
+      "Close codes": "종료 코드",
+      "URIs": "URI",
+      "User agents": "사용자 에이전트",
+      "Frames per session (ranges of 10)": "세션당 프레임 수 (10 단위)",
+      "Text samples": "텍스트 샘플",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "WebSocket": "WebSocket",
+      "WebSocket sessions: protocols == websocket": "Sessões WebSocket: protocols == websocket",
+      "Protocols": "Protocolos",
+      "WebSocket sessions by websocket.opcode": "Sessões WebSocket por websocket.opcode",
+      "WebSocket sessions": "Sessões WebSocket",
+      "WebSocket bytes": "Bytes WebSocket",
+      "Hosts": "Hosts",
+      "Close codes": "Códigos de fechamento",
+      "URIs": "URIs",
+      "User agents": "User agents",
+      "Frames per session (ranges of 10)": "Frames por sessão (faixas de 10)",
+      "Text samples": "Amostras de texto",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "WebSocket": "WebSocket",
+      "WebSocket sessions: protocols == websocket": "WebSocket 会话：protocols == websocket",
+      "Protocols": "协议",
+      "WebSocket sessions by websocket.opcode": "按 websocket.opcode 的 WebSocket 会话",
+      "WebSocket sessions": "WebSocket 会话",
+      "WebSocket bytes": "WebSocket 字节",
+      "Hosts": "主机",
+      "Close codes": "关闭代码",
+      "URIs": "URI",
+      "User agents": "用户代理",
+      "Frames per session (ranges of 10)": "每会话帧数（每 10 个一档）",
+      "Text samples": "文本样本",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "WebSocket": "EbSocketway",
+      "WebSocket sessions: protocols == websocket": "EbSocketway essionssay: otocolspray == ebsocketway",
+      "Protocols": "Otocolspray",
+      "WebSocket sessions by websocket.opcode": "EbSocketway essionssay byay ebsocketway.opcodeway",
+      "WebSocket sessions": "EbSocketway essionssay",
+      "WebSocket bytes": "EbSocketway esbytay",
+      "Hosts": "Ostshay",
+      "Close codes": "Oseclay odescay",
+      "URIs": "URIsway",
+      "User agents": "Userway agentsway",
+      "Frames per session (ranges of 10)": "Amesfray erpay essionsay (angesray ofway 10)",
+      "Text samples": "Exttay amplessay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
+  }
+}

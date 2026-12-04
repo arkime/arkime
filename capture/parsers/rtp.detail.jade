@@ -1,0 +1,11 @@
+if (session.rtp)
+  div.sessionDetailMeta.bold RTP
+  dl.sessionDetailMeta
+    +arrayList(session.rtp, "ssrc", "SSRC", "rtp.ssrc")
+    +arrayList(session.rtp, "payloadType", "Payload Type", "rtp.payload-type")
+    +arrayList(session.rtp, "packets", "Packets", "rtp.packets")
+    +arrayList(session.rtp, "lost", "Lost", "rtp.lost")
+    +arrayList(session.rtp, "loss", "Loss %", "rtp.loss")
+    +arrayList(session.rtp, "jitter", "Jitter", "rtp.jitter")
+    +arrayList(session.rtp, "jitterMax", "Max Jitter", "rtp.jitter-max")
+    +arrayList(session.rtp, "mos", "MOS", "rtp.mos")

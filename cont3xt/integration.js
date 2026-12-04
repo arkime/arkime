@@ -38,6 +38,10 @@ class Integration {
   // a Map so a request can't reach Object.prototype members (constructor,
   // __proto__, toString, ...) by asking for an integration with that name
   static #integrationsByName = new Map();
+  // configName ?? name -> setting keys that don't change what is fetched, so results stay in the shared cache
+  static #sharedCacheKeys = new Map();
+  // configName ?? name -> every setting key a user can save
+  static #settingKeys = new Map();
   static #integrations = {
     all: [],
     ip: [],
@@ -104,10 +108,25 @@ class Integration {
       return;
     }
 
+    // a setting marked password is this integration saying it holds a
+    // credential, so View Config hides it without having to guess from the
+    // name - do this before the disabled check below, so a leftover
+    // credential in a disabled integration's config still gets redacted
+    ArkimeConfig.registerSettings(Object.fromEntries(
+      Object.entries(integration.settings ?? {})
+        .filter(([, setting]) => setting?.password)
+        .map(([key]) => [key, { secret: true }])));
+
     // Can disable an integration globally
     const disabled = integration.getConfig('disabled', false);
     if (disabled === true || disabled === 'true') {
       console.log(integration.name, 'disabled');
+      return;
+    }
+
+    // the name keys the result cache, so a second one would share the first's results
+    if (Integration.#integrationsByName.has(integration.name)) {
+      console.log(`ERROR - skipping ${integration.section ?? integration.name}, an integration named ${integration.name} already exists`);
       return;
     }
 
@@ -167,6 +186,14 @@ class Integration {
     // console.log(integration.name, JSON.stringify(integration.card, false, 2));
 
     Integration.#integrationsByName.set(integration.name, integration);
+    const sharedKeys = Integration.#sharedCacheKeys.get(integration.configName ?? integration.name) ?? new Set(['disabled', 'card', 'order']);
+    for (const key in integration.settings) {
+      if (integration.settings[key].uiSetting || integration.settings[key].sameResults) { sharedKeys.add(key); }
+    }
+    Integration.#sharedCacheKeys.set(integration.configName ?? integration.name, sharedKeys);
+    const settingKeys = Integration.#settingKeys.get(integration.configName ?? integration.name) ?? new Set(sharedKeys);
+    for (const key in integration.settings) { settingKeys.add(key); }
+    Integration.#settingKeys.set(integration.configName ?? integration.name, settingKeys);
     Integration.#integrations.all.push(integration);
     // A known name list, so an itype of constructor or toString can't reach Object.prototype
     const itypeNames = Object.keys(Integration.#integrations).filter(t => t !== 'all');
@@ -183,7 +210,7 @@ class Integration {
     integration.locked = integration.getConfig('locked', false);
 
     if (integration.card) { // overwrite the default searchUrls with the integration's
-      const configSearchUrls = integration.getConfig('searchUrls', undefined);
+      const configSearchUrls = ArkimeConfig.getFull(integration.section ?? integration.name, 'searchUrls');
       if (configSearchUrls) {
         integration.card.searchUrls = JSON.parse(configSearchUrls);
       }
@@ -410,6 +437,7 @@ class Integration {
         cacheTimeout: integration.cacheable ? integration.cacheTimeout : -1,
         cachePolicy: integration.cachePolicy,
         icon: integration.icon,
+        itypes: Object.keys(integration.itypes),
         card,
         order,
         tidbits: integration.tidbits?.fields || [],
@@ -419,6 +447,11 @@ class Integration {
     }
 
     return res.send({ success: true, integrations: results });
+  }
+
+  // Postgres stores a NUL or a lone surrogate as U+FFFD, refusing them keeps the audit exact on every backend
+  static #storable (str) {
+    return !str.includes('\u0000') && str.isWellFormed();
   }
 
   // runIntegrationsList is deliberately never awaited, so it has to swallow its
@@ -536,7 +569,7 @@ class Integration {
       }
       const istats = itypeStats[itype];
 
-      if (shared.doIntegrations && !shared.doIntegrations.includes(integration.name)) {
+      if (shared.doIntegrations && !shared.doIntegrations.has(integration.name)) {
         shared.total--;
         checkWriteDone();
         continue;
@@ -587,7 +620,7 @@ class Integration {
             shared.resultCount += Number(response._cont3xt.count) || 0;
             response._cont3xt.createTime = Date.now();
             writeOne(integration, response);
-            if (Integration.#cache && integration.cacheable) {
+            if (Integration.#cache && integration.cacheable && !response.error) {
               Integration.#cache.set(cacheKey, response);
             }
           } else {
@@ -684,10 +717,17 @@ class Integration {
       if (req.body.doIntegrations.some(i => typeof i !== 'string')) {
         return res.send({ purpose: 'error', text: 'every doIntegration must be a string' });
       }
+      if (req.body.doIntegrations.length > 1000) {
+        return res.send({ purpose: 'error', text: 'doIntegrations must have at most 1000 entries' });
+      }
     }
 
     if (req.body.viewId !== undefined && (!ArkimeUtil.isString(req.body.viewId) || req.body.viewId.length > 256)) {
       return res.send({ purpose: 'error', text: 'viewId must be a string of at most 256 characters when present' });
+    }
+
+    if ([req.body.query, req.body.viewId ?? '', ...(req.body.tags ?? [])].some(s => !Integration.#storable(s))) {
+      return res.send({ purpose: 'error', text: 'query, tags and viewId can\'t contain a NUL or a lone surrogate' });
     }
 
     // dedupe and trim queries
@@ -717,10 +757,29 @@ class Integration {
     const isBulk = indicators.length > 1;
 
     const issuedAt = Date.now();
+    // Audited before anything is looked up, a search that can't be audited doesn't run
+    let auditId;
+    try {
+      auditId = await Audit.create({
+        userId: req.user.userId,
+        indicator: queries.join(', '),
+        iType: isBulk ? 'bulk' : indicators[0].itype,
+        tags: req.body.tags ?? [],
+        viewId: req.body.viewId,
+        issuedAt,
+        took: 0,
+        resultCount: 0
+      }, { refresh: false });
+    } catch (err) {
+      console.log('ERROR - creating audit log.', err);
+      return res.send({ purpose: 'error', text: 'Couldn\'t save the search history' });
+    }
+    if (res.destroyed) { return; }
+
     const shared = {
       skipCache: !!req.body.skipCache,
       skipChildren: !!req.body.skipChildren,
-      doIntegrations: req.body.doIntegrations,
+      doIntegrations: req.body.doIntegrations ? new Set(req.body.doIntegrations) : undefined,
       user: req.user,
       sent: 0,
       total: 0, // runIntegrationsList will fix
@@ -733,7 +792,7 @@ class Integration {
         res.write(JSON.stringify(obj));
         res.write(',\n');
       },
-      finishWrite () { // end data write and create audit log, once, whichever caller gets here first
+      finishWrite () { // end data write and finish the audit log, once, whichever caller gets here first
         if (this.finished) { return; }
         const wasOpen = this.open();
         this.finished = true;
@@ -743,17 +802,8 @@ class Integration {
           res.end(']\n');
         }
 
-        Audit.create({
-          userId: req.user.userId,
-          indicator: queries.join(', '),
-          iType: isBulk ? 'bulk' : indicators[0].itype,
-          tags: req.body.tags ?? [],
-          viewId: req.body.viewId,
-          issuedAt,
-          took: Date.now() - issuedAt,
-          resultCount: this.resultCount
-        }).catch((err) => {
-          console.log('ERROR - creating audit log.', err);
+        Audit.finish(auditId, Date.now() - issuedAt, this.resultCount).catch((err) => {
+          console.log('ERROR - finishing audit log.', err);
         });
       }
     };
@@ -810,6 +860,10 @@ class Integration {
       return res.send({ purpose: 'error', text: 'Missing query' });
     }
 
+    if (!Integration.#storable(req.body.query)) {
+      return res.send({ purpose: 'error', text: 'query can\'t contain a NUL or a lone surrogate' });
+    }
+
     const itype = req.params.itype;
     const query = ArkimeUtil.sanitizeStr(req.body.query.trim());
 
@@ -849,6 +903,25 @@ class Integration {
       return res.send({ purpose: 'error', text: `integration ${itype} ${req.params.integration} not allowed` });
     }
 
+    // this endpoint queries the same external sources as /integration/search,
+    // so it must leave the same history behind, written before the lookup runs
+    const issuedAt = Date.now();
+    let auditId;
+    try {
+      auditId = await Audit.create({
+        userId: req.user.userId,
+        indicator: query,
+        iType: itype,
+        tags: [],
+        issuedAt,
+        took: 0,
+        resultCount: 0
+      }, { refresh: false });
+    } catch (err) {
+      console.log('ERROR - creating audit log.', err);
+      return res.send({ purpose: 'error', text: 'Couldn\'t save the search history' });
+    }
+
     const stats = integration.stats;
     if (itypeStats[itype] === undefined) {
       makeITypeStats(itype);
@@ -861,26 +934,14 @@ class Integration {
     istats.directLookup++;
     const dStartTime = Date.now();
 
-    // this endpoint queries the same external sources as /integration/search,
-    // so it must leave the same history behind - otherwise it is a way to look
-    // an indicator up without being audited
-    // audited exactly once, by the result, the error or the deadline, whichever is first
-    const issuedAt = dStartTime;
+    // finished exactly once, by the result, the error or the deadline, whichever is first
     let audited = false;
     const audit = (resultCount) => {
       if (audited) { return false; }
       audited = true;
       clearTimeout(timer);
-      Audit.create({
-        userId: req.user.userId,
-        indicator: query,
-        iType: itype,
-        tags: [],
-        issuedAt,
-        took: Date.now() - issuedAt,
-        resultCount
-      }).catch((err) => {
-        console.log('ERROR - creating audit log.', err);
+      Audit.finish(auditId, Date.now() - issuedAt, resultCount).catch((err) => {
+        console.log('ERROR - finishing audit log.', err);
       });
       return true;
     };
@@ -989,6 +1050,7 @@ class Integration {
         values,
         globalConfiged,
         homePage: integration.homePage,
+        icon: integration.icon,
         locked: integration.locked
       };
     }
@@ -1013,6 +1075,16 @@ class Integration {
       if (!ArkimeUtil.isPlainObject(req.body.settings[iname])) {
         return res.send({ success: false, text: `settings.${ArkimeUtil.sanitizeStr(iname)} must be an object` });
       }
+
+      for (const integration of Integration.#integrations.all) {
+        if ((integration.configName ?? integration.name) !== iname || !integration.settings) { continue; }
+        for (const key in integration.settings) {
+          const value = req.body.settings[iname][key];
+          if (integration.settings[key].allowList && value && !integration.isAllowedValue(key, value)) {
+            return res.send({ success: false, text: `${ArkimeUtil.sanitizeStr(iname)} ${key} must be one of: ${[...integration.allowedValues(key)].join(', ')}` });
+          }
+        }
+      }
     }
 
     // stored encrypted as hex, must decrypt within Auth.STORED_AUTH_MAX
@@ -1031,8 +1103,16 @@ class Integration {
         return res.send({ success: false, text: 'Save failed' });
       }
 
+      // only keep settings the integrations declare
+      const settings = {};
+      for (const iname in req.body.settings) {
+        const keys = Integration.#settingKeys.get(iname);
+        if (!keys) { continue; }
+        settings[iname] = Object.fromEntries(Object.entries(req.body.settings[iname]).filter(([key]) => keys.has(key)));
+      }
+
       try {
-        await user.setCont3xtKeys(req.body.settings);
+        await user.setCont3xtKeys(settings);
       } catch (err) {
         console.log('ERROR - saving cont3xt keys', err);
         return res.send({ success: false, text: 'Save failed' });
@@ -1087,14 +1167,15 @@ class Integration {
     res.send({ success: true, startTime: Integration.#cont3xtStartTime, stats: result, itypeStats: iresult });
   }
 
-  // Return a config value for this integration
+  // Return a config value for this integration, falling back to the configName
+  // section so settings there apply to every integration sharing it
   getConfig (k, d) {
-    return ArkimeConfig.getFull(this.section ?? this.name, k, d);
+    return ArkimeConfig.getFull([this.section ?? this.name, this.configName], k, d);
   }
 
   // Return a config value for this integration
   getConfigArray (k, d, sep) {
-    return ArkimeConfig.getFullArray(this.section ?? this.name, k, d, sep);
+    return ArkimeConfig.getFullArray([this.section ?? this.name, this.configName], k, d, sep);
   }
 
   // Return a config value for this integration, but first check the user config
@@ -1124,14 +1205,69 @@ class Integration {
     return false;
   }
 
+  // A host is compared lowercased, a url by its protocol, host and path
+  static #normalizeAllowed (v) {
+    if (!ArkimeUtil.isString(v)) { return undefined; }
+    v = v.trim();
+    if (!v.includes('://')) { return v.toLowerCase().replace(/\.$/, '') || undefined; }
+    const u = URL.parse(v);
+    if (!u || (u.protocol !== 'https:' && u.protocol !== 'http:') || u.username || u.password || u.search || u.hash) { return undefined; }
+    return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}`;
+  }
+
+  // The values a setting declared with allowList may take, the list from that
+  // config key, defaulting to just the configured value (or configDefault)
+  allowedValues (key) {
+    const s = this.settings?.[key];
+    if (!s?.allowList) { return undefined; }
+    const section = this.configName ?? this.section ?? this.name;
+    const list = ArkimeConfig.getFullArray(section, s.allowList) ?? [];
+    if (list.length === 0) { list.push(ArkimeConfig.getFull(section, key, s.configDefault)); }
+    return new Set(list.map(Integration.#normalizeAllowed).filter(Boolean));
+  }
+
+  isAllowedValue (key, value) {
+    const n = Integration.#normalizeAllowed(value);
+    return n !== undefined && !!this.allowedValues(key)?.has(n);
+  }
+
+  /**
+   * The user's own value for an allowList setting
+   * @returns {string|undefined|false} the normalized value, undefined when the user hasn't set one, false when it isn't allowed
+   */
+  allowedUserConfig (user, key) {
+    if (!this.hasUserConfig(user, key)) { return undefined; }
+    const n = Integration.#normalizeAllowed(this.getUserConfig(user, key));
+    return (n !== undefined && this.allowedValues(key)?.has(n)) ? n : false;
+  }
+
+  // axios options that only follow redirects to the allowList values for key,
+  // matching the host for a list of hosts (https only) or the origin for urls
+  allowedRedirects (key) {
+    const hosts = new Set();
+    const origins = new Set();
+    for (const a of this.allowedValues(key) ?? []) {
+      if (a.includes('://')) { origins.add(URL.parse(a).origin); } else { hosts.add(a); }
+    }
+    return {
+      beforeRedirect: (options) => {
+        const u = URL.parse(options.href);
+        if (u && (origins.has(u.origin) || (u.protocol === 'https:' && hosts.has(u.hostname)))) { return; }
+        throw new Error(`Not following redirect to ${u?.origin} which isn't in ${this.settings[key].allowList}`);
+      }
+    };
+  }
+
   // Cache key prefix: results that used any of the user's own settings (key, host, etc.)
   // must not go in the shared cache, or one user could feed results to everyone
   cachePrefix (user, keys = user.getCont3xtKeys()) {
     if (!this.sharedCache) { return user.userId; }
-    if (user.cont3xt?.keys && !this.locked && this.settings) {
-      const userKeys = keys?.[this.configName ?? this.name];
+    if (user.cont3xt?.keys && !this.locked) {
+      const configName = this.configName ?? this.name;
+      const userKeys = keys?.[configName];
+      const sharedKeys = Integration.#sharedCacheKeys.get(configName);
       for (const setting in userKeys) {
-        if (setting !== 'disabled' && this.settings[setting] && !this.settings[setting].uiSetting && userKeys[setting]) {
+        if (!sharedKeys?.has(setting) && userKeys[setting]) {
           return user.userId;
         }
       }
@@ -1139,8 +1275,41 @@ class Integration {
     return 'shared';
   }
 
+  // Log a failed lookup with only the error message, an axios error also holds
+  // the request and its api keys
+  logError (query, err) {
+    console.log('%s %s', this.name, ArkimeUtil.sanitizeStr(String(query)), err?.message ?? err);
+  }
+
   userAgent () {
     return this.getConfig('userAgent', ArkimeConfig.get('userAgent', 'cont3xt'));
+  }
+
+  /**
+   * The TLS options for this integration's outbound https calls, from the
+   * section's insecure, caTrustFile, clientKey, clientCert and clientKeyPass
+   * settings. A bad setting is fatal, like any other required config.
+   * @param {string|string[]} [urls] - the url(s) called, so https://localhost skips verification like the ES connections do
+   * @returns {object} see ArkimeUtil.tlsOptions
+   */
+  tlsOptions (urls) {
+    try {
+      return ArkimeUtil.sectionTlsOptions(this.section ?? this.name, urls);
+    } catch (err) {
+      console.log(`ERROR - ${this.section ?? this.name} ${err.message}`);
+      process.exit(1);
+    }
+  }
+
+  /**
+   * The axios options for calling url with the tlsOptions() agent, which is
+   * only used for url's origin so redirects elsewhere don't get it. Empty when
+   * the section has no TLS settings so axios uses its default agent.
+   * @param {string} url - the url called, see tlsOptions
+   * @returns {object} to spread into the axios options, see ArkimeUtil.axiosAgentOptions
+   */
+  axiosTls (url) {
+    return ArkimeUtil.axiosAgentOptions(url, ArkimeUtil.httpsAgent(this.tlsOptions(url)));
   }
 
   normalizeCard () {
