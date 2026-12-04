@@ -26,6 +26,7 @@ import { commaString, timezoneDateString, humanReadableBytes, humanReadableNumbe
 import { COMPOSITE_METRICS, isPercentileKey, parsePercentileKey } from './metrics.js';
 import { seriesMath, bucketSeconds } from '../summary/widgets/seriesMath.js';
 import moment from 'moment-timezone';
+import { timeAxisLabels } from './timeAxis.js';
 
 const HOST_HEIGHT = 180;
 const Y_AXIS_RESERVE = 44;
@@ -503,6 +504,11 @@ export default {
         : undefined;
 
       const monoFont = '11px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+      // a tick's time in the timezone setting: GMT is UTC, local and localtz
+      // the browser's zone (uPlot's default)
+      const tzDate = this.timezone === 'gmt'
+        ? (ts) => uPlot.tzDate(new Date(ts * 1000), 'Etc/UTC')
+        : (ts) => new Date(ts * 1000);
 
       const opts = {
         width: host.clientWidth || 800,
@@ -512,9 +518,8 @@ export default {
         // clipped by the canvas edge.
         padding: [4, 4, 0, 0],
         legend: { show: false }, // tooltip overlay carries the same info
-        // the time axis in the timezone setting, like the tooltip: GMT is
-        // UTC, local and localtz the browser's zone (uPlot's default)
-        ...(this.timezone === 'gmt' ? { tzDate: (ts) => uPlot.tzDate(new Date(ts * 1000), 'Etc/UTC') } : {}),
+        // the time axis in the timezone setting, like the tooltip
+        tzDate,
         scales: {
           x: { time: true },
           // asinh scale (distr:4) compresses outliers like log but is
@@ -531,12 +536,13 @@ export default {
         },
         axes: [
           {
-            // Let uPlot's built-in multi-resolution time formatter pick HH:mm
-            // / MM/DD / YYYY as appropriate for the current zoom level.
+            // uPlot picks the ticks for the zoom level; each label is one
+            // line, a tick at midnight showing its date (timeAxisLabels)
             stroke: this.axisColor,
             font: monoFont,
             ticks: { stroke: this.gridColor, width: 1 },
             grid: { stroke: this.gridColor, width: 1 },
+            values: (u, splits, axisIdx, foundSpace, foundIncr) => timeAxisLabels(splits.map(tzDate), foundIncr),
             size: X_AXIS_SIZE
           },
           {
