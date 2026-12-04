@@ -29,7 +29,7 @@ goes back to the biggest changes; the dashboard keeps no sort.
     <table class="movers-table">
       <thead>
         <tr>
-          <SortableTh
+          <SortableHeader
             v-for="col in columns"
             :key="col.key"
             :class="{ num: col.key !== 'item' }"
@@ -38,7 +38,7 @@ goes back to the biggest changes; the dashboard keeps no sort.
             :title="$t('sessions.summary.widget.moversSortTip', { column: col.label })"
             @sort="viewSort = nextSort(viewSort, col.key, true)">
             {{ col.label }}
-          </SortableTh>
+          </SortableHeader>
         </tr>
       </thead>
       <tbody>
@@ -84,7 +84,7 @@ goes back to the biggest changes; the dashboard keeps no sort.
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import WidgetCard from './WidgetCard.vue';
-import SortableTh from './SortableTh.vue';
+import SortableHeader from './SortableHeader.vue';
 import ArkimeSessionField from '../../sessions/SessionField.vue';
 import FieldService from '../../search/FieldService';
 import { useSpigraphWidget } from './useSpigraphWidget';

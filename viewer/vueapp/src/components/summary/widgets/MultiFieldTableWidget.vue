@@ -37,7 +37,7 @@ dashboard keeps no sort.
           <template
             v-for="(fd, i) in fieldsData"
             :key="i">
-            <SortableTh
+            <SortableHeader
               :order="activeSort.key === 'item' ? activeSort.order : null"
               first-order="asc"
               :title="$t('sessions.summary.widget.tableSortTip', { column: fd.friendlyName })"
@@ -50,13 +50,13 @@ dashboard keeps no sort.
                 color="error"
                 class="ms-1"
                 :title="fd.error" />
-            </SortableTh>
+            </SortableHeader>
             <th
               v-if="trendsOn && i === 0"
               class="mf-trend-col">
               {{ $t('sessions.summary.widget.sparkline') }}
             </th>
-            <SortableTh
+            <SortableHeader
               v-for="m in metricCols"
               :key="m"
               class="num"
@@ -64,7 +64,7 @@ dashboard keeps no sort.
               :title="$t('sessions.summary.widget.tableSortTip', { column: metricLabel(m) })"
               @sort="sortBy(m)">
               {{ metricLabel(m) }}
-            </SortableTh>
+            </SortableHeader>
           </template>
         </tr>
       </thead>
@@ -121,7 +121,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useStore } from 'vuex';
 import WidgetCard from './WidgetCard.vue';
-import SortableTh from './SortableTh.vue';
+import SortableHeader from './SortableHeader.vue';
 import ArkimeSessionField from '../../sessions/SessionField.vue';
 import FieldService from '../../search/FieldService';
 import { useSpigraphWidget, fetchedSettings } from './useSpigraphWidget';

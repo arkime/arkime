@@ -7,8 +7,8 @@ shows the column the table is sorted by and which way.
 -->
 <template>
   <th
-    class="sortable-th"
-    :class="{ 'sortable-th--active': !!order }"
+    class="sortable-header"
+    :class="{ 'sortable-header--active': !!order }"
     :aria-sort="order === 'asc' ? 'ascending' : order === 'desc' ? 'descending' : 'none'"
     :title="title"
     tabindex="0"
@@ -19,7 +19,7 @@ shows the column the table is sorted by and which way.
     <v-icon
       :icon="(order || firstOrder) === 'asc' ? 'mdi-arrow-up' : 'mdi-arrow-down'"
       size="x-small"
-      class="sortable-th__icon" />
+      class="sortable-header__icon" />
   </th>
 </template>
 
@@ -36,20 +36,20 @@ defineEmits(['sort']);
 </script>
 
 <style scoped>
-.sortable-th {
+.sortable-header {
   cursor: pointer;
   user-select: none;
 }
-.sortable-th__icon {
+.sortable-header__icon {
   margin-left: 2px;
   visibility: hidden;
   opacity: 0.5;
 }
-.sortable-th:hover .sortable-th__icon,
-.sortable-th:focus-visible .sortable-th__icon {
+.sortable-header:hover .sortable-header__icon,
+.sortable-header:focus-visible .sortable-header__icon {
   visibility: visible;
 }
-.sortable-th--active .sortable-th__icon {
+.sortable-header--active .sortable-header__icon {
   visibility: visible;
   opacity: 1;
 }
