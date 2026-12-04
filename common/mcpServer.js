@@ -122,11 +122,8 @@ class MCPServer {
         return MCPServer.#unauthorized(res, options.serviceName);
       }
 
-      // Two gates: the service's own role, plus mcpUser
+      // Two gates: the service's own role, plus mcpUser, only tools/call needs them
       const missing = [options.serviceRole, 'mcpUser'].filter(r => r && !user.hasRole(r));
-      if (missing.length) {
-        return MCPServer.#error(res, 403, null, INVALID_REQUEST, `Requires ${missing.join(' and ')} role`);
-      }
 
       req.user = user;
 
@@ -146,6 +143,10 @@ class MCPServer {
       if (body.id === undefined || body.id === null) {
         res.status(202);
         return res.end();
+      }
+
+      if (missing.length && body.method === 'tools/call') {
+        return MCPServer.#error(res, 403, null, INVALID_REQUEST, `Requires ${missing.join(' and ')} role`);
       }
 
       try {

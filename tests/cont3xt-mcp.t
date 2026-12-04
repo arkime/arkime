@@ -1,4 +1,4 @@
-use Test::More tests => 97;
+use Test::More tests => 101;
 use ArkimeTest;
 use JSON;
 use Test::Differences;
@@ -43,6 +43,21 @@ my $response = mcpRaw('{"jsonrpc":"2.0","id":1,"method":"ping"}', "sac-cont3xt-n
 is($response->code, 401, "unknown user gets 401");
 is($response->header("WWW-Authenticate"), 'Bearer realm="arkime-cont3xt"', "401 carries WWW-Authenticate");
 ok(!$response->is_redirect, "auth failure is not a redirect");
+
+# role checks only gate tools/call, everything else just needs an identity
+my $LIST = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}';
+my $CALL = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"cont3xt_classify","arguments":{"query":"8.8.8.8"}}}';
+my $viewerToken = getTokenCookie();
+viewerPostToken("/api/user", '{"userId": "sac-cont3xt-mcp-norole", "userName": "sac-cont3xt-mcp-norole", "enabled":true, "password":"password", "roles":["arkimeUser"]}', $viewerToken);
+
+$response = mcpRaw($LIST, "sac-cont3xt-mcp-norole");
+is($response->code, 200, "user without cont3xtUser can list tools");
+is(scalar @{from_json($response->content)->{result}->{tools}}, 8, "and gets the full tool list");
+$response = mcpRaw($CALL, "sac-cont3xt-mcp-norole");
+is($response->code, 403, "user without cont3xtUser can't call tools");
+is(from_json($response->content)->{error}->{message}, "Requires cont3xtUser and mcpUser role", "403 says which roles are missing");
+
+viewerDeleteToken("/api/user/sac-cont3xt-mcp-norole", $viewerToken);
 
 ################################################################################
 # protocol
