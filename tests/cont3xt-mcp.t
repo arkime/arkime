@@ -139,7 +139,6 @@ is($json->{result}->{isError}, JSON::false, "cont3xt_search succeeds");
 my $search = $json->{result}->{structuredContent};
 is($search->{indicators}->[0]->{itype}, "ip", "cont3xt_search classified the indicator");
 ok(scalar @{$search->{results}} > 0, "cont3xt_search returns integration results");
-ok(!defined $search->{partial}, "cont3xt_search completed rather than timing out");
 is($search->{view}->{name}, "mcpdefault", "cont3xt_search used mcpDefaultView");
 is($search->{uiUrl}, "http://localhost:3218/?b=OC44LjguOA%3D%3D&submit=y&view=$defaultViewId&skipChildren=true", "cont3xt_search links to the same search in the web ui, default view included");
 
@@ -149,6 +148,11 @@ is($search->{uiUrl}, "http://localhost:3218/?b=OC44LjguOA%3D%3D&submit=y&view=$d
 $json = callTool("cont3xt_search", '{"query":"8.8.8.8","doIntegrations":["test"],"skipChildren":true}');
 is($json->{result}->{isError}, JSON::false, "cont3xt_search with an explicit doIntegrations succeeds");
 ok(!defined $json->{result}->{structuredContent}->{uiUrl}, "cont3xt_search has no link when doIntegrations is set without a view");
+
+# the default view also runs internet integrations (rdap, ripestat, ...) that can outlast the 5s
+# searchTimeout, so only a local-only search is sure to complete
+$json = callTool("cont3xt_search", '{"query":"8.8.8.8","doIntegrations":["elasticsearch:test","csv:rir","json:ipwise"],"skipChildren":true}');
+ok(!defined $json->{result}->{structuredContent}->{partial}, "cont3xt_search of local integrations completed rather than timing out");
 
 # a client that accepts SSE gets tools/call as an event stream: progress as
 # integrations answer when it sent a progressToken, then the result last
