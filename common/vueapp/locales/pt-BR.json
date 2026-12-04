@@ -745,6 +745,8 @@
         "seriesMath-cumulative": "Total acumulado",
         "moversChange": "Mudança",
         "moversNew": "novo",
+        "moversSortTip": "Ordenar por {column}, clique de novo para inverter e uma terceira vez para as maiores mudanças",
+        "tableSortTip": "Ordenar por {column}, clique de novo para inverter",
         "moversNone": "Nada mudou em relação ao intervalo anterior",
         "moversNoWindow": "Uma tabela de maiores mudanças compara com um intervalo anterior, que Todo o período não tem",
         "moversShow": "Mostrar",

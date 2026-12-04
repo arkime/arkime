@@ -745,6 +745,8 @@
         "seriesMath-cumulative": "累计总数",
         "moversChange": "变化",
         "moversNew": "新增",
+        "moversSortTip": "按 {column} 排序，再次点击反转，第三次点击恢复为变化最大的排序",
+        "tableSortTip": "按 {column} 排序，再次点击反转",
         "moversNone": "与之前的时间范围相比没有变化",
         "moversNoWindow": "变化表与之前的时间范围比较，而全部时间没有之前的范围",
         "moversShow": "显示",

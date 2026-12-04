@@ -745,6 +745,8 @@
         "seriesMath-cumulative": "Laufende Summe",
         "moversChange": "Änderung",
         "moversNew": "neu",
+        "moversSortTip": "Nach {column} sortieren, erneut klicken zum Umkehren, ein drittes Mal für die größten Änderungen",
+        "tableSortTip": "Nach {column} sortieren, erneut klicken zum Umkehren",
         "moversNone": "Keine Änderung gegenüber dem früheren Zeitraum",
         "moversNoWindow": "Eine Veränderungstabelle vergleicht mit einem früheren Zeitraum, den Gesamter Zeitraum nicht hat",
         "moversShow": "Anzeigen",

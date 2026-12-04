@@ -745,6 +745,8 @@
         "seriesMath-cumulative": "누적 합계",
         "moversChange": "변화",
         "moversNew": "신규",
+        "moversSortTip": "{column} 기준 정렬, 다시 클릭하면 역순, 세 번째 클릭은 가장 큰 변화 순",
+        "tableSortTip": "{column} 기준 정렬, 다시 클릭하면 역순",
         "moversNone": "이전 기간과 비교해 변화가 없습니다",
         "moversNoWindow": "변화 테이블은 이전 기간과 비교하지만 전체 기간에는 이전 기간이 없습니다",
         "moversShow": "표시",

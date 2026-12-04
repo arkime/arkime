@@ -6,6 +6,8 @@ Movers table: the values of one field whose metric changed the most against
 the same window earlier (the widget's compare, a day by default), rising or
 falling, with the metric now, then, the change and the change as a percentage
 (new for a value the earlier window didn't have). Self-fetches (fetchMovers).
+A click on a column header sorts the view by it (sortMovers), a third click
+goes back to the biggest changes; the dashboard keeps no sort.
 -->
 <template>
   <WidgetCard
@@ -27,19 +29,16 @@ falling, with the metric now, then, the change and the change as a percentage
     <table class="movers-table">
       <thead>
         <tr>
-          <th>{{ fieldName }}</th>
-          <th class="num">
-            {{ metricName }}
-          </th>
-          <th class="num">
-            {{ compareLabel }}
-          </th>
-          <th class="num">
-            {{ $t('sessions.summary.widget.moversChange') }}
-          </th>
-          <th class="num">
-            %
-          </th>
+          <SortableTh
+            v-for="col in columns"
+            :key="col.key"
+            :class="{ num: col.key !== 'item' }"
+            :order="viewSort?.key === col.key ? viewSort.order : null"
+            :first-order="col.key === 'item' ? 'asc' : 'desc'"
+            :title="$t('sessions.summary.widget.moversSortTip', { column: col.label })"
+            @sort="viewSort = nextSort(viewSort, col.key, true)">
+            {{ col.label }}
+          </SortableTh>
         </tr>
       </thead>
       <tbody>
@@ -85,10 +84,12 @@ falling, with the metric now, then, the change and the change as a percentage
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import WidgetCard from './WidgetCard.vue';
+import SortableTh from './SortableTh.vue';
 import ArkimeSessionField from '../../sessions/SessionField.vue';
 import FieldService from '../../search/FieldService';
 import { useSpigraphWidget } from './useSpigraphWidget';
-import { fetchMovers, formatMetricValue, downloadCSV, metricLabel } from './widgetData';
+import { fetchMovers, sortMovers, nextSort, formatMetricValue, downloadCSV, metricLabel } from './widgetData';
+import { defaultLength } from './viewModes';
 import { commaString } from '@common/vueFilters.js';
 
 const { t } = useI18n();
@@ -102,12 +103,17 @@ const props = defineProps({
 
 defineEmits(['edit', 'remove']);
 
-const rows = ref([]); // moversRows: [{ item, now, before, change, ratio }]
+// every value looked at (moversRows: [{ item, now, before, change, ratio }]),
+// the biggest changes first
+const pool = ref([]);
+// the column the view is sorted by ({ key, order }), null for the biggest changes
+const viewSort = ref(null);
+const rows = computed(() => sortMovers(pool.value, viewSort.value, props.widget.length || defaultLength('movers')));
 
 const { loading, error, fetchData } = useSpigraphWidget(
   () => props.widget,
   () => props.reloadNonce,
-  (res) => { rows.value = Array.isArray(res) ? res : []; },
+  (res) => { pool.value = Array.isArray(res) ? res : []; },
   fetchMovers
 );
 
@@ -118,6 +124,13 @@ const metricName = computed(() => metricLabel(metricType.value, 'sum', t));
 const compareLabel = computed(() => t(`sessions.summary.widget.compare-${props.widget.compare || 'day'}`));
 // a new or gone only table says so; it has its own empty text too
 const show = computed(() => (['new', 'gone'].includes(props.widget.moversShow) ? props.widget.moversShow : 'all'));
+const columns = computed(() => [
+  { key: 'item', label: fieldName.value },
+  { key: 'now', label: metricName.value },
+  { key: 'before', label: compareLabel.value },
+  { key: 'change', label: t('sessions.summary.widget.moversChange') },
+  { key: 'ratio', label: '%' }
+]);
 const title = computed(() => props.widget.title || `${t(show.value === 'all' ? 'sessions.summary.moversView' : `sessions.summary.widget.moversShow-${show.value}`)}: ${fieldName.value}`);
 
 const format = (v) => formatMetricValue(metricType.value, v);
