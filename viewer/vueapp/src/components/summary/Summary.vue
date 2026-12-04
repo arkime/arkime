@@ -1548,24 +1548,13 @@ const onEditClose = () => {
   }
 };
 
-/**
- * Apply an edited widget; refetch only when data-affecting fields changed
- */
-const onEditSave = (updated) => {
-  editModalShow.value = false;
-  if (!summary.value?.fields) return;
-  const index = summary.value.fields.findIndex(f => f.id === updated.id);
-  if (index === -1) return;
-
-  const prev = summary.value.fields[index];
-  // self-fetch view modes (heatmap/treemap) react to the replaced entry on their
-  // own; stream-mode widgets refetch here when the aggregation changed — including
-  // when switching back from a self-fetch mode (they have no streamed data yet)
-  // self-fetch modes (heatmap/treemap/intersection + multi-field pie/table) react
-  // to the replaced entry via their own watchers; only single-field stream widgets
-  // refetch through the host here.
+// self-fetch modes (heatmap/treemap/intersection + multi-field pie/table) react
+// to a replaced entry via their own watchers; only single-field stream widgets
+// refetch through the host, when the aggregation changed — including when
+// switching back from a self-fetch mode (they have no streamed data yet)
+const hostRefetches = (prev, updated) => {
   const becameStream = isStreamMode(updated.viewMode) && !isStreamMode(prev.viewMode);
-  const needsRefetch = isStreamMode(updated.viewMode) && !selfFetches(updated) && (
+  return isStreamMode(updated.viewMode) && !selfFetches(updated) && (
     becameStream ||
     prev.field !== updated.field ||
     prev.length !== updated.length ||
@@ -1579,7 +1568,19 @@ const onEditSave = (updated) => {
     !!prev.other !== !!updated.other ||
     (prev.expression || '') !== (updated.expression || '') ||
     (prev.view || '') !== (updated.view || ''));
+};
 
+/**
+ * Apply an edited widget; refetch only when data-affecting fields changed
+ */
+const onEditSave = (updated) => {
+  editModalShow.value = false;
+  if (!summary.value?.fields) return;
+  const index = summary.value.fields.findIndex(f => f.id === updated.id);
+  if (index === -1) return;
+
+  const prev = summary.value.fields[index];
+  const needsRefetch = hostRefetches(prev, updated);
   summary.value.fields[index] = { ...prev, ...updated };
   emitWidgetConfigChange();
   // a control renamed (or turned into another widget) leaves its picks in the
@@ -1699,11 +1700,43 @@ const removeWidget = (id) => {
   }
 };
 
+// Show these widget definitions (an undo or redo) without a full reload: an
+// unchanged widget keeps its entry and data, a changed one is replaced and
+// refetched when its search changed, a new one is added and the rest dropped
+const applyWidgets = (defs) => {
+  if (!summary.value?.fields) {
+    generateSummary();
+    return;
+  }
+  const entries = new Map(summary.value.fields.map(f => [f.id, f]));
+  const toFetch = [];
+  summary.value.fields = defs.map((def) => {
+    const prev = entries.get(def.id);
+    if (!prev) {
+      if (def.field && isStreamMode(def.viewMode) && !selfFetches(def)) { toFetch.push(def); }
+      return makeEntry(def);
+    }
+    if (JSON.stringify(normalizeWidget(prev)) === JSON.stringify(def)) { return prev; }
+    if (hostRefetches(prev, def)) {
+      toFetch.push(def);
+      return { ...prev, ...def, data: [], loading: true, error: null };
+    }
+    return { ...prev, ...def };
+  });
+  // a control it takes away leaves no picks in the url, as when it's removed
+  const kept = new Set(defs.map(d => d.id));
+  for (const [id, entry] of entries) {
+    if (!kept.has(id)) { dropVariablePicks(entry); }
+  }
+  fetchWidgets(toFetch);
+};
+
 // Expose methods to parent component
 defineExpose({
   reloadSummary: generateSummary,
   addWidget,
   removeWidget,
+  applyWidgets,
   openEdit,
   getWidgets,
   exportAllPNG,
