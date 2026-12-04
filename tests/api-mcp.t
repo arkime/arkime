@@ -1,4 +1,4 @@
-use Test::More tests => 129;
+use Test::More tests => 133;
 use ArkimeTest;
 use JSON;
 use Test::Differences;
@@ -161,6 +161,17 @@ $json = callTool("arkime_fields");
 is($json->{result}->{isError}, JSON::false, "arkime_fields succeeds");
 ok(scalar @{$json->{result}->{structuredContent}} > 100, "arkime_fields returns the field list");
 ok(defined $json->{result}->{content}->[0]->{text}, "tool result has a text content block");
+
+# streaming is per tool, no viewer tool asks for it, so a client that offers an
+# event stream still gets the plain json body it has always had
+$response = $ArkimeTest::userAgent->post("$MCP?arkimeRegressionUser=superAdmin",
+    Content => '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"arkime_fields","arguments":{}}}',
+    "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream");
+is($response->code, 200, "tools/call from a client that accepts an event stream is 200");
+like($response->header("Content-Type"), qr{^application/json}, "a tool that doesn't stream answers with json");
+$json = from_json($response->content);
+is($json->{id}, 7, "and the result carries the request id");
+is($json->{result}->{isError}, JSON::false, "and the tool ran");
 
 $json = callTool("arkime_sessions", '{"date":-1,"length":2}');
 is($json->{result}->{isError}, JSON::false, "arkime_sessions succeeds");

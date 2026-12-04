@@ -1,4 +1,4 @@
-use Test::More tests => 97;
+use Test::More tests => 113;
 use ArkimeTest;
 use JSON;
 use Test::Differences;
@@ -139,7 +139,6 @@ is($json->{result}->{isError}, JSON::false, "cont3xt_search succeeds");
 my $search = $json->{result}->{structuredContent};
 is($search->{indicators}->[0]->{itype}, "ip", "cont3xt_search classified the indicator");
 ok(scalar @{$search->{results}} > 0, "cont3xt_search returns integration results");
-ok(!defined $search->{partial}, "cont3xt_search completed rather than timing out");
 is($search->{view}->{name}, "mcpdefault", "cont3xt_search used mcpDefaultView");
 is($search->{uiUrl}, "http://localhost:3218/?b=OC44LjguOA%3D%3D&submit=y&view=$defaultViewId&skipChildren=true", "cont3xt_search links to the same search in the web ui, default view included");
 
@@ -149,6 +148,58 @@ is($search->{uiUrl}, "http://localhost:3218/?b=OC44LjguOA%3D%3D&submit=y&view=$d
 $json = callTool("cont3xt_search", '{"query":"8.8.8.8","doIntegrations":["test"],"skipChildren":true}');
 is($json->{result}->{isError}, JSON::false, "cont3xt_search with an explicit doIntegrations succeeds");
 ok(!defined $json->{result}->{structuredContent}->{uiUrl}, "cont3xt_search has no link when doIntegrations is set without a view");
+
+# the default view also runs internet integrations (rdap, ripestat, ...) that can outlast the 5s
+# searchTimeout, so only a local-only search is sure to complete
+$json = callTool("cont3xt_search", '{"query":"8.8.8.8","doIntegrations":["elasticsearch:test","csv:rir","json:ipwise"],"skipChildren":true}');
+ok(!defined $json->{result}->{structuredContent}->{partial}, "cont3xt_search of local integrations completed rather than timing out");
+
+# a client that accepts SSE gets tools/call as an event stream: progress as
+# integrations answer when it sent a progressToken, then the result last
+sub mcpStream {
+my ($body) = @_;
+    my $response = $ArkimeTest::userAgent->post("$MCP?arkimeRegressionUser=superAdmin",
+        Content => $body, "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream");
+    return ($response, map { from_json($_) } ($response->content =~ /^data: (.*)$/mg));
+}
+
+my ($sse, @events) = mcpStream('{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"cont3xt_search","arguments":{"query":"8.8.8.8","skipChildren":true},"_meta":{"progressToken":"tok"}}}');
+is($sse->code, 200, "streamed tools/call is 200");
+like($sse->header("Content-Type"), qr{^text/event-stream}, "streamed tools/call is an event stream");
+my @progress = grep { ($_->{method} // '') eq "notifications/progress" } @events;
+ok(scalar @progress > 0, "streamed cont3xt_search reports progress");
+is($progress[0]->{params}->{progressToken}, "tok", "progress carries the client's progressToken");
+is($events[-1]->{id}, 7, "the result is the last message");
+is($events[-1]->{result}->{isError}, JSON::false, "streamed cont3xt_search succeeds");
+
+($sse, @events) = mcpStream('{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"cont3xt_search","arguments":{"query":"8.8.8.8","skipChildren":true}}}');
+is(scalar @events, 1, "without a progressToken the stream is just the result");
+
+($sse, @events) = mcpStream('{"jsonrpc":"2.0","id":1,"method":"ping"}');
+like($sse->header("Content-Type"), qr{^application/json}, "only tools/call streams, ping stays json");
+
+# and only a tool that asked to stream streams, the quick ones stay json
+($sse, @events) = mcpStream('{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"cont3xt_classify","arguments":{"query":"8.8.8.8"}}}');
+like($sse->header("Content-Type"), qr{^application/json}, "a tool that doesn't opt into streaming stays json");
+is(from_json($sse->content)->{result}->{isError}, JSON::false, "and still runs");
+
+# a client that negotiated the protocol from before streamable http gets json as
+# well, a POST was answered with a json body then and a stream was a separate GET
+my $old = $ArkimeTest::userAgent->post("$MCP?arkimeRegressionUser=superAdmin",
+    Content => '{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"cont3xt_search","arguments":{"query":"8.8.8.8","doIntegrations":["csv:rir"],"skipChildren":true}}}',
+    "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream",
+    "MCP-Protocol-Version" => "2024-11-05");
+like($old->header("Content-Type"), qr{^application/json}, "a 2024-11-05 client gets json, not a stream");
+is(from_json($old->content)->{result}->{isError}, JSON::false, "and the search still ran");
+
+# searchTimeout (5s here) ends the search before urlapi:slow (8s) answers, the
+# rest is still returned and the result says it is partial
+my $slowQuery = "slowmcp" . time();
+$json = callTool("cont3xt_search", "{\"query\":\"$slowQuery\",\"doIntegrations\":[\"urlapi:slow\",\"csv:whois\"],\"detail\":\"full\"}");
+is($json->{result}->{isError}, JSON::false, "cont3xt_search cut off by searchTimeout still succeeds");
+ok(!(grep { $_->{integration} eq "urlapi:slow" } @{$json->{result}->{structuredContent}->{failed}}), "urlapi:slow was still out, not failed (is the test server on 9998 up?)");
+is($json->{result}->{structuredContent}->{partial}, JSON::true, "and is marked partial");
+ok((grep { $_->{integration} eq "csv:whois" } @{$json->{result}->{structuredContent}->{results}}), "and keeps the integrations that answered");
 
 # search with a view
 $json = cont3xtPostToken('/api/view?arkimeRegressionUser=superAdmin', to_json({ name => "mcpview", integrations => ["nosuchintegration"] }), $token);

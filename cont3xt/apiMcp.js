@@ -25,12 +25,14 @@ const OVERVIEW_MAX_ROWS = 25;
 
 class MCPCont3xtAPIs {
   static #tools;
+  static #Integration;
 
   /**
    * @param {object} options.apis { Integration, View, Overview, LinkGroup, Audit }
    * @ignore
    */
   static initialize (options) {
+    MCPCont3xtAPIs.#Integration = options.apis.Integration;
     MCPCont3xtAPIs.#tools = MCPCont3xtAPIs.#buildTools(options.apis);
   }
 
@@ -38,37 +40,70 @@ class MCPCont3xtAPIs {
 
   // --------------------------------------------------------------------------
   /**
+   * ms before an MCP search gives up, mcpCont3xtTimeout. A search handler ends
+   * itself at searchTimeout and answers with what finished, so the default sits
+   * just past it and only fires if that somehow didn't happen. A lower
+   * configured value is still used as given, the search then answers with the
+   * integrations that arrived in time.
+   * @ignore
+   */
+  static #timeoutWarned = false;
+  static #timeout () {
+    const searchTimeout = MCPCont3xtAPIs.#Integration.searchTimeout;
+    const configured = ArkimeConfig.getInt('mcpCont3xtTimeout', 0);
+    if (configured <= 0) { return searchTimeout + 5000; }
+
+    if (configured < searchTimeout && !MCPCont3xtAPIs.#timeoutWarned) {
+      MCPCont3xtAPIs.#timeoutWarned = true;
+      console.log(`WARNING - mcpCont3xtTimeout ${configured}ms is below searchTimeout ${searchTimeout}ms, MCP searches will often answer a partial result`);
+    }
+    return configured;
+  }
+
+  // --------------------------------------------------------------------------
+  /**
    * Run the streaming search handler and fold its chunks into one result.
    *
-   * apiSearch writes a newline delimited json array as each integration
-   * finishes and only ends after the last one, so we buffer to completion.
-   * apiSearch gives up at searchTimeout (2m), MCP clients want an answer
-   * sooner, so we impose our own shorter one and report what did arrive.
+   * apiSearch writes a json array one chunk per res.write as each integration
+   * finishes, so we collect the chunks as they arrive, report each finished
+   * integration as progress, and keep whatever arrived if we time out.
    * @ignore
    */
   static async #runSearch (req, options) {
-    const timeout = +ArkimeConfig.get('mcpCont3xtTimeout', 60000);
-    const result = await MCPServer.callApi(req, { ...options, timeout });
-
-    let chunks;
-    try {
-      chunks = JSON.parse(result.text);
-    } catch (err) {
-      // A validation failure is sent as a bare object with no array wrapper,
-      // and a timeout leaves us with a truncated array
-      if (result.timedOut) {
-        throw new MCPToolError(`Search timed out after ${timeout}ms with no complete result`);
+    const timeout = MCPCont3xtAPIs.#timeout();
+    let chunks = [];
+    const onWrite = (text) => {
+      if (text[0] !== '{') { return; } // the array brackets and separators
+      let chunk;
+      try { chunk = JSON.parse(text); } catch (err) { return; }
+      chunks.push(chunk);
+      if (chunk.purpose === 'data' || chunk.purpose === 'fail') {
+        req.mcpProgress(chunk.sent, chunk.total, `${chunk.name} ${chunk.purpose === 'data' ? 'answered' : 'failed'}`);
       }
-      throw new MCPToolError('Search returned an unparseable response');
-    }
+    };
+    const result = await MCPServer.callApi(req, { ...options, timeout, onWrite });
+    if (result.closed) { throw new MCPToolError('Client disconnected'); }
 
-    if (!Array.isArray(chunks)) {
-      throw new MCPToolError(chunks?.text ?? 'Search failed');
+    // A validation failure is sent whole as a bare object, not written as chunks
+    if (chunks.length === 0) {
+      try {
+        chunks = JSON.parse(result.text);
+      } catch (err) {
+        if (result.timedOut) {
+          throw new MCPToolError(`Search timed out after ${timeout}ms with no result`);
+        }
+        throw new MCPToolError('Search returned an unparseable response');
+      }
+
+      if (!Array.isArray(chunks)) {
+        throw new MCPToolError(chunks?.text ?? 'Search failed');
+      }
     }
 
     const results = [];
     const failed = [];
     let indicators;
+    let finish; // its sent and total say whether everything answered
 
     for (const chunk of chunks) {
       switch (chunk?.purpose) {
@@ -81,6 +116,9 @@ class MCPCont3xtAPIs {
       case 'fail':
         failed.push({ integration: chunk.name, indicator: chunk.indicator });
         break;
+      case 'finish':
+        finish = chunk;
+        break;
       case 'error':
         throw new MCPToolError(chunk.text ?? 'Search failed');
       default:
@@ -92,7 +130,8 @@ class MCPCont3xtAPIs {
       indicators,
       results,
       failed,
-      partial: result.timedOut || undefined
+      // no finish means our backstop cut it off, sent below total means searchTimeout did
+      partial: (finish === undefined || finish.sent < finish.total) || undefined
     };
   }
 
@@ -462,6 +501,7 @@ class MCPCont3xtAPIs {
       {
         name: 'cont3xt_search',
         title: 'Enrich indicators',
+        stream: true, // runs to searchTimeout, too long for a proxy to hold idle
         description: 'Look up one or more indicators (IPs, domains, URLs, emails, hashes) across the enabled intelligence integrations. This is the main cont3xt tool. ' +
           'By default (detail=overview) the answer is the same distilled overview the web UI shows for each indicator, plus the list of integrations that had data, so it stays small. ' +
           'Use cont3xt_integration_search to pull the full data of one integration from that list. ' +
@@ -535,6 +575,7 @@ class MCPCont3xtAPIs {
       {
         name: 'cont3xt_integration_search',
         title: 'Query one integration',
+        stream: true, // one integration, but it still gets searchTimeout
         description: 'Look up a single indicator against a single named integration and return its full data. Use to drill into an integration that cont3xt_search listed, or to re-check one source. ' +
           'When the data is larger than mcpMaxResultBytes, the integration\'s card fields are returned instead and truncated is set.',
         annotations: { readOnlyHint: true },
@@ -552,7 +593,7 @@ class MCPCont3xtAPIs {
             url: `/api/integration/${args.itype}/${args.integration}/search`,
             params: { itype: args.itype, integration: args.integration },
             body: { query: args.query },
-            timeout: +ArkimeConfig.get('mcpCont3xtTimeout', 60000),
+            timeout: MCPCont3xtAPIs.#timeout(),
             handlers: [Integration.apiSingleSearch]
           });
 
