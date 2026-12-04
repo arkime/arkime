@@ -695,7 +695,7 @@ export default {
     redoDashboard: function () {
       this.showSnapshot(this.history.redo());
     },
-    // the dashboard menu's Revert changes: back to it as loaded
+    // the dashboard menu's Undo all changes: back to it as loaded
     revertDashboard: function () {
       this.showSnapshot(this.history.revert());
     },

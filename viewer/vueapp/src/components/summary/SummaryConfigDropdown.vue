@@ -115,28 +115,28 @@ SPDX-License-Identifier: Apache-2.0
         </v-tooltip>
       </v-list-item>
 
-      <!-- Revert the edits since the dashboard was loaded (an undo brings them back) -->
+      <!-- Undo every edit since the dashboard was loaded (an undo brings them back) -->
       <v-list-item
         :disabled="!canRevert"
         @click="menuOpen = false; emit('revert')">
         <v-icon
           icon="mdi-restore"
           class="me-1" />
-        {{ $t('sessions.summary.config.revertChanges') }}
+        {{ $t('sessions.summary.config.undoAllChanges') }}
         <v-tooltip
           activator="parent"
           location="right"
           :open-delay="500">
-          {{ $t('sessions.summary.config.revertChangesTip') }}
+          {{ $t('sessions.summary.config.undoAllChangesTip') }}
         </v-tooltip>
       </v-list-item>
 
-      <!-- Reset to defaults -->
+      <!-- Open the user's default dashboard (their pick, else the Overview) -->
       <v-list-item @click="resetToDefaults">
         <v-icon
-          icon="mdi-refresh"
+          icon="mdi-home-outline"
           class="me-1" />
-        {{ $t('sessions.summary.config.resetToDefault') }}
+        {{ $t('sessions.summary.config.openDefault') }}
       </v-list-item>
 
       <v-divider />
@@ -458,7 +458,7 @@ const loadConfig = (config) => {
   menuOpen.value = false;
 };
 
-// Reset to default configuration
+// Open the default dashboard
 const resetToDefaults = () => {
   emit('reset');
   menuOpen.value = false;
