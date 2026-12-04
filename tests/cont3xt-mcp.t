@@ -44,18 +44,21 @@ is($response->code, 401, "unknown user gets 401");
 is($response->header("WWW-Authenticate"), 'Bearer realm="arkime-cont3xt"', "401 carries WWW-Authenticate");
 ok(!$response->is_redirect, "auth failure is not a redirect");
 
-# role checks only gate tools/call, everything else just needs an identity
+# the service role and mcpUser gate every method, refused with a jsonrpc error
+# carrying the request id so the client can show which role is missing
+my $INIT = '{"jsonrpc":"2.0","id":9,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}';
 my $LIST = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}';
-my $CALL = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"cont3xt_classify","arguments":{"query":"8.8.8.8"}}}';
 my $viewerToken = getTokenCookie();
 viewerPostToken("/api/user", '{"userId": "sac-cont3xt-mcp-norole", "userName": "sac-cont3xt-mcp-norole", "enabled":true, "password":"password", "roles":["arkimeUser"]}', $viewerToken);
 
+$response = mcpRaw($INIT, "sac-cont3xt-mcp-norole");
+my $norole = from_json($response->content);
+is($response->code, 200, "a role-less initialize is answered, not a 403 the client can't show");
+is($norole->{id}, 9, "the error carries the request id");
+is($norole->{error}->{message}, "Requires cont3xtUser and mcpUser role", "and says which roles are missing");
 $response = mcpRaw($LIST, "sac-cont3xt-mcp-norole");
-is($response->code, 200, "user without cont3xtUser can list tools");
-is(scalar @{from_json($response->content)->{result}->{tools}}, 8, "and gets the full tool list");
-$response = mcpRaw($CALL, "sac-cont3xt-mcp-norole");
-is($response->code, 403, "user without cont3xtUser can't call tools");
-is(from_json($response->content)->{error}->{message}, "Requires cont3xtUser and mcpUser role", "403 says which roles are missing");
+$norole = from_json($response->content);
+ok(!exists $norole->{result}, "tools/list does not leak the tool list");
 
 viewerDeleteToken("/api/user/sac-cont3xt-mcp-norole", $viewerToken);
 
