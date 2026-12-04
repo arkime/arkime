@@ -98,21 +98,21 @@ class MCPCont3xtAPIs {
     const results = [];
     const failed = [];
     let indicators;
-    let last; // the latest init/data/fail chunk, its sent and total say whether everything answered
+    let finish; // its sent and total say whether everything answered
 
     for (const chunk of chunks) {
       switch (chunk?.purpose) {
       case 'init':
         indicators = chunk.indicators;
-        last = chunk;
         break;
       case 'data':
         results.push({ integration: chunk.name, indicator: chunk.indicator, data: chunk.data });
-        last = chunk;
         break;
       case 'fail':
         failed.push({ integration: chunk.name, indicator: chunk.indicator });
-        last = chunk;
+        break;
+      case 'finish':
+        finish = chunk;
         break;
       case 'error':
         throw new MCPToolError(chunk.text ?? 'Search failed');
@@ -125,8 +125,8 @@ class MCPCont3xtAPIs {
       indicators,
       results,
       failed,
-      // apiSearch's own searchTimeout ends the search normally, with integrations still out
-      partial: (result.timedOut || last?.sent < last?.total) || undefined
+      // no finish means our backstop cut it off, sent below total means searchTimeout did
+      partial: (finish === undefined || finish.sent < finish.total) || undefined
     };
   }
 

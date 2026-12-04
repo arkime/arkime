@@ -636,7 +636,7 @@ class Integration {
    * @param {Cont3xtIndicator[]} indicators - The deduped, top-level indicators searched, given in search-order (purpose: 'init')
    * @param {Cont3xtIndicator} indicator - The itype and query that correspond to this chunk of data (all purposes except: 'init', 'finish', and 'error')
    * @param {number} total - The total number of integrations to query
-   * @param {number} sent - The number of integration results that have completed and been sent to the client
+   * @param {number} sent - The number of integration results that have completed and been sent to the client. On purpose: 'finish' a sent below total means searchTimeout ended the search
    * @param {string} name - The name of the integration result within the chunk (purpose: 'data')
    * @param {object} data - The data from the integration query (purpose: 'data'). This varies based upon the integration. The <a href="#integrationcard-type">IntegrationCard</a> describes how to present this data to the user.
    * @param {Cont3xtIndicator} parentIndicator - The indicator that caused this integration/query to be run (purpose: 'link')
@@ -739,7 +739,7 @@ class Integration {
         this.finished = true;
         clearTimeout(this.timer);
         if (wasOpen) {
-          res.write(JSON.stringify({ purpose: 'finish', resultCount: this.resultCount }));
+          res.write(JSON.stringify({ purpose: 'finish', resultCount: this.resultCount, sent: this.sent, total: this.total }));
           res.end(']\n');
         }
 
