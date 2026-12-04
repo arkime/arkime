@@ -537,6 +537,8 @@
       "noWidgets": "Ainda não há widgets — adicione campos para criar seu painel",
       "editWidget": "Editar widget",
       "addWidget": "Adicionar widget",
+      "undo": "Desfazer",
+      "redo": "Refazer",
       "removeWidget": "Remover widget",
       "duplicateWidget": "Duplicar widget",
       "fullScreen": "Tela cheia",

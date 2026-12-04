@@ -537,6 +537,8 @@
       "noWidgets": "Aún no hay widgets — agrega campos para crear tu panel",
       "editWidget": "Editar widget",
       "addWidget": "Agregar widget",
+      "undo": "Deshacer",
+      "redo": "Rehacer",
       "removeWidget": "Eliminar widget",
       "duplicateWidget": "Duplicar widget",
       "fullScreen": "Pantalla completa",

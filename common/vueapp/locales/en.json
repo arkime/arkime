@@ -537,6 +537,8 @@
       "noWidgets": "No widgets yet — add fields to build your dashboard",
       "editWidget": "Edit widget",
       "addWidget": "Add widget",
+      "undo": "Undo",
+      "redo": "Redo",
       "removeWidget": "Remove widget",
       "duplicateWidget": "Duplicate widget",
       "fullScreen": "Full screen",

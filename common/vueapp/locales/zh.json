@@ -537,6 +537,8 @@
       "noWidgets": "还没有小部件 — 添加字段以构建您的仪表板",
       "editWidget": "编辑小部件",
       "addWidget": "添加小部件",
+      "undo": "撤销",
+      "redo": "重做",
       "removeWidget": "移除小部件",
       "duplicateWidget": "复制小部件",
       "fullScreen": "全屏",

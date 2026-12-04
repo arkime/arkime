@@ -537,6 +537,8 @@
       "noWidgets": "Vidinaid pole veel — lisa välju, et koostada oma töölaud",
       "editWidget": "Muuda vidinat",
       "addWidget": "Lisa vidin",
+      "undo": "Võta tagasi",
+      "redo": "Tee uuesti",
       "removeWidget": "Eemalda vidin",
       "duplicateWidget": "Dubleeri vidin",
       "fullScreen": "Täisekraan",

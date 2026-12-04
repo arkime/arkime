@@ -537,6 +537,8 @@
       "noWidgets": "Noch keine Widgets — fügen Sie Felder hinzu, um Ihr Dashboard zu erstellen",
       "editWidget": "Widget bearbeiten",
       "addWidget": "Widget hinzufügen",
+      "undo": "Rückgängig",
+      "redo": "Wiederholen",
       "removeWidget": "Widget entfernen",
       "duplicateWidget": "Widget duplizieren",
       "fullScreen": "Vollbild",

@@ -537,6 +537,8 @@
       "noWidgets": "ウィジェットがまだありません — フィールドを追加してダッシュボードを作成してください",
       "editWidget": "ウィジェットを編集",
       "addWidget": "ウィジェットを追加",
+      "undo": "元に戻す",
+      "redo": "やり直す",
       "removeWidget": "ウィジェットを削除",
       "duplicateWidget": "ウィジェットを複製",
       "fullScreen": "全画面表示",

@@ -537,6 +537,8 @@
       "noWidgets": "아직 위젯이 없습니다 — 필드를 추가하여 대시보드를 만드세요",
       "editWidget": "위젯 편집",
       "addWidget": "위젯 추가",
+      "undo": "실행 취소",
+      "redo": "다시 실행",
       "removeWidget": "위젯 제거",
       "duplicateWidget": "위젯 복제",
       "fullScreen": "전체 화면",

@@ -537,6 +537,8 @@
       "noWidgets": "Aucun widget pour le moment — ajoutez des champs pour créer votre tableau de bord",
       "editWidget": "Modifier le widget",
       "addWidget": "Ajouter un widget",
+      "undo": "Annuler",
+      "redo": "Rétablir",
       "removeWidget": "Supprimer le widget",
       "duplicateWidget": "Dupliquer le widget",
       "fullScreen": "Plein écran",
