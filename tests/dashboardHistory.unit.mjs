@@ -80,6 +80,36 @@ describe('DashboardHistory', () => {
     assert.equal(h.current, 'z');
   });
 
+  test('revert goes back to what was loaded, as a step undo takes back', () => {
+    const h = new DashboardHistory();
+    h.reset('a');
+    assert.equal(h.canRevert, false);
+    assert.equal(h.revert(), null);
+    h.record('b');
+    h.record('c');
+    h.undo();
+    assert.equal(h.canRevert, true);
+    assert.equal(h.revert(), 'a');
+    assert.equal(h.canRevert, false);
+    assert.equal(h.canRedo, false);
+    assert.equal(h.undo(), 'b');
+    assert.equal(h.undo(), 'a');
+  });
+
+  test('revert reaches what was loaded after older steps were dropped', () => {
+    const h = new DashboardHistory(2);
+    h.reset('0');
+    for (let i = 1; i <= 5; i++) { h.record(String(i)); }
+    assert.equal(h.revert(), '0');
+  });
+
+  test('without a reset, the first record is what revert goes back to', () => {
+    const h = new DashboardHistory();
+    h.record('a');
+    h.record('b');
+    assert.equal(h.revert(), 'a');
+  });
+
   test('keeps only the last limit steps', () => {
     const h = new DashboardHistory(3);
     h.reset('0');
@@ -88,6 +118,6 @@ describe('DashboardHistory', () => {
     assert.equal(h.undo(), '3');
     assert.equal(h.undo(), '2');
     assert.equal(h.undo(), null);
-    assert.equal(HISTORY_LIMIT, 50);
+    assert.equal(HISTORY_LIMIT, 100);
   });
 });

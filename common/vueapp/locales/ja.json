@@ -803,6 +803,8 @@
         "confirmDelete": "ダッシュボード \"{name}\" を削除してもよろしいですか？",
         "edit": "ダッシュボードを編集",
         "delete": "ダッシュボードを削除",
+        "revertChanges": "変更を元に戻す",
+        "revertChangesTip": "このダッシュボードを読み込んでからの変更をすべて取り消します（「元に戻す」で復元できます）",
         "resetToDefault": "デフォルトにリセット",
         "searchConfigs": "ダッシュボードを検索...",
         "import": "JSON からインポート",

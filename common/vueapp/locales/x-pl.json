@@ -804,6 +804,8 @@
         "confirmDelete": "Areway ouyay uresay ouyay antway otay eleteday ethay ashboarday \"{name}\"?",
         "edit": "Editway ashboarday",
         "delete": "Eleteday ashboarday",
+        "revertChanges": "Evertray angeschay",
+        "revertChangesTip": "Undoway everyway angechay incesay isthay ashboardday asway oadedlay (Undoway ingsbray emthay ackbay)",
         "resetToDefault": "Esetray otay Efaultday",
         "searchConfigs": "Earchsay ashboardsday...",
         "import": "Importway omfray JSONway",

@@ -803,6 +803,8 @@
         "confirmDelete": "Kas olete kindel, et soovite kustutada töölaua \"{name}\"?",
         "edit": "Muuda töölauda",
         "delete": "Kustuta töölaud",
+        "revertChanges": "Tühista muudatused",
+        "revertChangesTip": "Tühistab kõik muudatused alates selle töölaua laadimisest (Võta tagasi toob need tagasi)",
         "resetToDefault": "Lähtesta vaikeväärtustele",
         "searchConfigs": "Otsi töölaudu...",
         "import": "Impordi JSON-ist",

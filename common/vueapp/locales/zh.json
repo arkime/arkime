@@ -803,6 +803,8 @@
         "confirmDelete": "您确定要删除仪表板 \"{name}\" 吗？",
         "edit": "编辑仪表板",
         "delete": "删除仪表板",
+        "revertChanges": "还原更改",
+        "revertChangesTip": "撤销自加载此仪表板以来的所有更改（撤销可恢复）",
         "resetToDefault": "重置为默认",
         "searchConfigs": "搜索仪表板...",
         "import": "从 JSON 导入",

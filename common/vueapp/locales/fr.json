@@ -803,6 +803,8 @@
         "confirmDelete": "Êtes-vous sûr de vouloir supprimer le tableau de bord \"{name}\" ?",
         "edit": "Modifier le tableau de bord",
         "delete": "Supprimer le tableau de bord",
+        "revertChanges": "Annuler les modifications",
+        "revertChangesTip": "Annule toutes les modifications depuis le chargement de ce tableau de bord (Annuler les rétablit)",
         "resetToDefault": "Réinitialiser par défaut",
         "searchConfigs": "Rechercher des tableaux de bord...",
         "import": "Importer depuis JSON",

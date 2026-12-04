@@ -803,6 +803,8 @@
         "confirmDelete": "Sind Sie sicher, dass Sie das Dashboard \"{name}\" löschen möchten?",
         "edit": "Dashboard bearbeiten",
         "delete": "Dashboard löschen",
+        "revertChanges": "Änderungen verwerfen",
+        "revertChangesTip": "Macht alle Änderungen seit dem Laden dieses Dashboards rückgängig (Rückgängig holt sie zurück)",
         "resetToDefault": "Auf Standard zurücksetzen",
         "searchConfigs": "Dashboards suchen...",
         "import": "Aus JSON importieren",

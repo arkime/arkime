@@ -115,6 +115,22 @@ SPDX-License-Identifier: Apache-2.0
         </v-tooltip>
       </v-list-item>
 
+      <!-- Revert the edits since the dashboard was loaded (an undo brings them back) -->
+      <v-list-item
+        :disabled="!canRevert"
+        @click="menuOpen = false; emit('revert')">
+        <v-icon
+          icon="mdi-restore"
+          class="me-1" />
+        {{ $t('sessions.summary.config.revertChanges') }}
+        <v-tooltip
+          activator="parent"
+          location="right"
+          :open-delay="500">
+          {{ $t('sessions.summary.config.revertChangesTip') }}
+        </v-tooltip>
+      </v-list-item>
+
       <!-- Reset to defaults -->
       <v-list-item @click="resetToDefaults">
         <v-icon
@@ -350,10 +366,15 @@ const props = defineProps({
   currentConfig: {
     type: Object,
     required: true
+  },
+  // the shown dashboard was changed since it was loaded
+  canRevert: {
+    type: Boolean,
+    default: false
   }
 });
 
-const emit = defineEmits(['load', 'message', 'reset', 'saved', 'changed', 'print', 'export-png']);
+const emit = defineEmits(['load', 'message', 'reset', 'revert', 'saved', 'changed', 'print', 'export-png']);
 
 // State
 const menuOpen = ref(false);

@@ -58,7 +58,7 @@ SPDX-License-Identifier: Apache-2.0
               {{ $t('sessions.summary.addWidget') }}
             </v-btn>
 
-            <!-- undo / redo the dashboard's edits (also Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z) -->
+            <!-- undo / redo the dashboard's edits (also Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z or Ctrl/Cmd+Y) -->
             <v-btn
               size="large"
               variant="flat"
@@ -99,10 +99,12 @@ SPDX-License-Identifier: Apache-2.0
               <v-defaults-provider :defaults="{ VBtn: { density: 'compact', size: 'large' } }">
                 <SummaryConfigDropdown
                   :current-config="currentDashboardConfig"
+                  :can-revert="canRevert"
                   @load="loadSummaryConfigFromShareable"
                   @saved="onDashboardSaved"
                   @changed="dashboardsVersion++"
                   @reset="resetSummaryToDefaults"
+                  @revert="revertDashboard"
                   @print="printDashboard"
                   @export-png="exportAllPNG"
                   @message="displayMessage" />
@@ -332,6 +334,7 @@ export default {
       // whether the edits' history (this.history) has a step to undo or redo
       canUndo: false,
       canRedo: false,
+      canRevert: false,
       undoKeys: IS_MAC ? '⌘Z' : 'Ctrl+Z',
       redoKeys: IS_MAC ? '⇧⌘Z' : 'Ctrl+Y'
     };
@@ -684,12 +687,17 @@ export default {
     syncHistory: function () {
       this.canUndo = this.history.canUndo;
       this.canRedo = this.history.canRedo;
+      this.canRevert = this.history.canRevert;
     },
     undoDashboard: function () {
       this.showSnapshot(this.history.undo());
     },
     redoDashboard: function () {
       this.showSnapshot(this.history.redo());
+    },
+    // the dashboard menu's Revert changes: back to it as loaded
+    revertDashboard: function () {
+      this.showSnapshot(this.history.revert());
     },
     // a changed filter or annotations reload every widget (as the settings
     // dialog's apply does), otherwise only the widgets that changed redraw
@@ -711,12 +719,12 @@ export default {
       this.saveDashboardConfig(false);
       this.syncHistory();
     },
-    // Ctrl/Cmd+Z undoes, Shift+Ctrl/Cmd+Z or Ctrl+Y redoes; not while typing
+    // Ctrl/Cmd+Z undoes, Shift+Ctrl/Cmd+Z or Ctrl/Cmd+Y redoes; not while typing
     // (a field's own undo) or in a dialog
     onHistoryKey: function (e) {
       const key = e.key?.toLowerCase();
       if (!(e.metaKey || e.ctrlKey) || e.altKey) { return; }
-      const redoY = key === 'y' && e.ctrlKey && !e.metaKey;
+      const redoY = key === 'y';
       if (key !== 'z' && !redoY) { return; }
       if (e.target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), .v-overlay')) { return; }
       if (document.querySelector('.v-overlay--active .v-dialog, .v-dialog.v-overlay--active')) { return; }

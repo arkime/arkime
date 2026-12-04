@@ -803,6 +803,8 @@
         "confirmDelete": "Tem certeza de que deseja excluir o painel \"{name}\"?",
         "edit": "Editar painel",
         "delete": "Excluir painel",
+        "revertChanges": "Reverter alterações",
+        "revertChangesTip": "Desfaz todas as alterações desde que este painel foi carregado (Desfazer as traz de volta)",
         "resetToDefault": "Redefinir para Padrão",
         "searchConfigs": "Buscar painéis...",
         "import": "Importar de JSON",

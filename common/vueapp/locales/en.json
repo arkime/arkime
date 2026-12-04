@@ -803,6 +803,8 @@
         "confirmDelete": "Are you sure you want to delete the dashboard \"{name}\"?",
         "edit": "Edit dashboard",
         "delete": "Delete dashboard",
+        "revertChanges": "Revert changes",
+        "revertChangesTip": "Undo every change since this dashboard was loaded (Undo brings them back)",
         "resetToDefault": "Reset to default",
         "searchConfigs": "Search dashboards...",
         "import": "Import from JSON",

@@ -803,6 +803,8 @@
         "confirmDelete": "¿Estás seguro de que deseas eliminar el panel \"{name}\"?",
         "edit": "Editar panel",
         "delete": "Eliminar panel",
+        "revertChanges": "Revertir cambios",
+        "revertChangesTip": "Deshace todos los cambios desde que se cargó este panel (Deshacer los recupera)",
         "resetToDefault": "Restablecer a predeterminado",
         "searchConfigs": "Buscar paneles...",
         "import": "Importar desde JSON",
