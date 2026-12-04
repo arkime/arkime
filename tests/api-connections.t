@@ -32,7 +32,7 @@ my ($json, $mjson);
 # srcIp to ip.dst
     $json = viewerPost("/api/connections", '{"date":-1, "dstField":"ip.dst:port", "expression":"' . $files . '"}');
     eq_or_diff($json, from_json('{ "nodes": [
-            {"id": "10.0.0.1", "destination.port": [21477, 8855], "node": ["test"], "totDataBytes": 25707, "network.bytes": 29487, "network.packets": 66, "cnt": 2, "sessions": 2, "type": 1, "pos": 0, "inresult": 1},
+            {"id": "10.0.0.1", "destination.port": [8855, 21477], "node": ["test"], "totDataBytes": 25707, "network.bytes": 29487, "network.packets": 66, "cnt": 2, "sessions": 2, "type": 1, "pos": 0, "inresult": 1},
             {"id": "10.0.0.1:1080", "destination.port": [1080], "node": ["test"], "totDataBytes": 327, "network.bytes": 1492, "network.packets": 20, "cnt": 1, "sessions": 1, "type": 2, "pos": 1, "inresult": 1},
             {"id": "10.0.0.2", "destination.port": [1080], "node": ["test"], "totDataBytes": 327, "network.bytes": 1492, "network.packets": 20, "cnt": 1, "sessions": 1, "type": 1, "pos": 2, "inresult": 1},
             {"id": "10.0.0.2:21477", "destination.port": [21477], "node": ["test"], "totDataBytes": 1361, "network.bytes": 2176, "network.packets": 14, "cnt": 1, "sessions": 1, "type": 2, "pos": 3, "inresult": 1},

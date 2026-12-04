@@ -111,6 +111,9 @@ class ConnectionAPIs {
       query.query.bool.filter.push({ exists: { field: req.query.srcField } });
       query.query.bool.filter.push({ exists: { field: req.query.dstField } });
 
+      // the graph is built from a sample of the matching sessions, take the newest
+      query.sort = [{ lastPacket: { order: 'desc' } }];
+
       query.fields = fields;
       query._source = false;
       query.docvalue_fields = [fsrc, fdst];
