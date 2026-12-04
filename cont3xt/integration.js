@@ -86,6 +86,12 @@ class Integration {
   }
 
   /**
+   * ms a search runs before it ends itself and answers with what finished
+   * @ignore
+   */
+  static get searchTimeout () { return Integration.#searchTimeout; }
+
+  /**
    * Register an integration implementation
    * @param {string} integration.name The name of the integration
    * @param {object} integration.itypes An object of itypes to functions to call

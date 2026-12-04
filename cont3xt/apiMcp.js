@@ -25,12 +25,14 @@ const OVERVIEW_MAX_ROWS = 25;
 
 class MCPCont3xtAPIs {
   static #tools;
+  static #Integration;
 
   /**
    * @param {object} options.apis { Integration, View, Overview, LinkGroup, Audit }
    * @ignore
    */
   static initialize (options) {
+    MCPCont3xtAPIs.#Integration = options.apis.Integration;
     MCPCont3xtAPIs.#tools = MCPCont3xtAPIs.#buildTools(options.apis);
   }
 
@@ -38,21 +40,24 @@ class MCPCont3xtAPIs {
 
   // --------------------------------------------------------------------------
   /**
-   * ms before an MCP search gives up. The search handlers end themselves at
-   * searchTimeout and answer with what finished, so this is only a backstop
-   * just past it, never less than 2m.
+   * ms before an MCP search gives up, mcpCont3xtTimeout. A search handler ends
+   * itself at searchTimeout and answers with what finished, so the default sits
+   * just past it and only fires if that somehow didn't happen. A lower
+   * configured value is still used as given, the search then answers with the
+   * integrations that arrived in time.
    * @ignore
    */
   static #timeoutWarned = false;
   static #timeout () {
-    const searchTimeout = ArkimeUtil.parseTimeStr(ArkimeConfig.get('searchTimeout', '2m')) * 1000;
+    const searchTimeout = MCPCont3xtAPIs.#Integration.searchTimeout;
     const configured = ArkimeConfig.getInt('mcpCont3xtTimeout', 0);
-    const timeout = Math.max(configured, searchTimeout + 5000, 120000);
-    if (configured > 0 && configured < timeout && !MCPCont3xtAPIs.#timeoutWarned) {
+    if (configured <= 0) { return searchTimeout + 5000; }
+
+    if (configured < searchTimeout && !MCPCont3xtAPIs.#timeoutWarned) {
       MCPCont3xtAPIs.#timeoutWarned = true;
-      console.log(`WARNING - mcpCont3xtTimeout ${configured}ms is below searchTimeout + 5s or 2m, using ${timeout}ms`);
+      console.log(`WARNING - mcpCont3xtTimeout ${configured}ms is below searchTimeout ${searchTimeout}ms, MCP searches will often answer a partial result`);
     }
-    return timeout;
+    return configured;
   }
 
   // --------------------------------------------------------------------------
@@ -496,6 +501,7 @@ class MCPCont3xtAPIs {
       {
         name: 'cont3xt_search',
         title: 'Enrich indicators',
+        stream: true, // runs to searchTimeout, too long for a proxy to hold idle
         description: 'Look up one or more indicators (IPs, domains, URLs, emails, hashes) across the enabled intelligence integrations. This is the main cont3xt tool. ' +
           'By default (detail=overview) the answer is the same distilled overview the web UI shows for each indicator, plus the list of integrations that had data, so it stays small. ' +
           'Use cont3xt_integration_search to pull the full data of one integration from that list. ' +
@@ -569,6 +575,7 @@ class MCPCont3xtAPIs {
       {
         name: 'cont3xt_integration_search',
         title: 'Query one integration',
+        stream: true, // one integration, but it still gets searchTimeout
         description: 'Look up a single indicator against a single named integration and return its full data. Use to drill into an integration that cont3xt_search listed, or to re-check one source. ' +
           'When the data is larger than mcpMaxResultBytes, the integration\'s card fields are returned instead and truncated is set.',
         annotations: { readOnlyHint: true },

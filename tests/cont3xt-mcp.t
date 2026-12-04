@@ -1,4 +1,4 @@
-use Test::More tests => 109;
+use Test::More tests => 113;
 use ArkimeTest;
 use JSON;
 use Test::Differences;
@@ -177,6 +177,20 @@ is(scalar @events, 1, "without a progressToken the stream is just the result");
 
 ($sse, @events) = mcpStream('{"jsonrpc":"2.0","id":1,"method":"ping"}');
 like($sse->header("Content-Type"), qr{^application/json}, "only tools/call streams, ping stays json");
+
+# and only a tool that asked to stream streams, the quick ones stay json
+($sse, @events) = mcpStream('{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"cont3xt_classify","arguments":{"query":"8.8.8.8"}}}');
+like($sse->header("Content-Type"), qr{^application/json}, "a tool that doesn't opt into streaming stays json");
+is(from_json($sse->content)->{result}->{isError}, JSON::false, "and still runs");
+
+# a client that negotiated the protocol from before streamable http gets json as
+# well, a POST was answered with a json body then and a stream was a separate GET
+my $old = $ArkimeTest::userAgent->post("$MCP?arkimeRegressionUser=superAdmin",
+    Content => '{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"cont3xt_search","arguments":{"query":"8.8.8.8","doIntegrations":["csv:rir"],"skipChildren":true}}}',
+    "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream",
+    "MCP-Protocol-Version" => "2024-11-05");
+like($old->header("Content-Type"), qr{^application/json}, "a 2024-11-05 client gets json, not a stream");
+is(from_json($old->content)->{result}->{isError}, JSON::false, "and the search still ran");
 
 # searchTimeout (5s here) ends the search before urlapi:slow (8s) answers, the
 # rest is still returned and the result says it is partial

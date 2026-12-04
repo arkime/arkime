@@ -162,15 +162,16 @@ is($json->{result}->{isError}, JSON::false, "arkime_fields succeeds");
 ok(scalar @{$json->{result}->{structuredContent}} > 100, "arkime_fields returns the field list");
 ok(defined $json->{result}->{content}->[0]->{text}, "tool result has a text content block");
 
-# a client that accepts SSE gets tools/call as an event stream, the result as its last message
+# streaming is per tool, no viewer tool asks for it, so a client that offers an
+# event stream still gets the plain json body it has always had
 $response = $ArkimeTest::userAgent->post("$MCP?arkimeRegressionUser=superAdmin",
     Content => '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"arkime_fields","arguments":{}}}',
     "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream");
-is($response->code, 200, "streamed tools/call is 200");
-like($response->header("Content-Type"), qr{^text/event-stream}, "streamed tools/call is an event stream");
-my @events = map { from_json($_) } ($response->content =~ /^data: (.*)$/mg);
-is($events[-1]->{id}, 7, "the result is the last message");
-is($events[-1]->{result}->{isError}, JSON::false, "streamed arkime_fields succeeds");
+is($response->code, 200, "tools/call from a client that accepts an event stream is 200");
+like($response->header("Content-Type"), qr{^application/json}, "a tool that doesn't stream answers with json");
+$json = from_json($response->content);
+is($json->{id}, 7, "and the result carries the request id");
+is($json->{result}->{isError}, JSON::false, "and the tool ran");
 
 $json = callTool("arkime_sessions", '{"date":-1,"length":2}');
 is($json->{result}->{isError}, JSON::false, "arkime_sessions succeeds");

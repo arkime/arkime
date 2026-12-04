@@ -3,9 +3,10 @@
  * Implements the streamable HTTP transport of the MCP spec over JSON-RPC 2.0,
  * stateless: every POST /mcp is self contained, there are no sessions and no
  * standalone GET stream. That is all an MCP gateway needs and it keeps us out
- * of the session bookkeeping the official SDK requires. A tools/call is
- * answered as an SSE stream when the client accepts one, so a long tool call
- * keeps the connection busy instead of tripping a proxy's idle timeout.
+ * of the session bookkeeping the official SDK requires. A tools/call for a tool
+ * marked stream is answered as an SSE stream when the client accepts one, so a
+ * long tool call keeps the connection busy instead of tripping a proxy's idle
+ * timeout. Every other call answers with the plain json body it always has.
  *
  * Copyright Andy Wick
  * SPDX-License-Identifier: Apache-2.0
@@ -57,9 +58,11 @@ class MCPServer {
    * @param {string} options.serviceName Used as the WWW-Authenticate realm and serverInfo.name
    * @param {string} options.version Reported as serverInfo.version
    * @param {object[]} options.tools The tools to expose: { name, title, description,
-   *        inputSchema, annotations, handler(args, req), ui(args, data) }. ui is
-   *        optional and returns [path, params] for the web ui link added to the
-   *        result as uiUrl, or undefined for no link.
+   *        inputSchema, annotations, stream, handler(args, req), ui(args, data) }. ui
+   *        is optional and returns [path, params] for the web ui link added to the
+   *        result as uiUrl, or undefined for no link. stream marks a tool whose call
+   *        can run long enough to need an event stream to hold the connection open;
+   *        without it the call is answered as json however the client asked.
    * @param {function} [options.authenticate] async (req) => user. Defaults to the
    *        mcpAuthMode driven authenticator, built lazily on first request.
    * @param {function} [options.enabled] () => bool, checked per request
@@ -155,7 +158,11 @@ class MCPServer {
 
       // Handlers can always report progress, it only goes anywhere when streaming
       req.mcpProgress = () => {};
-      const stream = body.method === 'tools/call' && MCPServer.#wantsStream(req)
+      // Only a tool that asks to stream does, every other call keeps answering
+      // with the json body its client has always had. An unknown tool name finds
+      // no tool, so its error goes back as json too
+      const tool = body.method === 'tools/call' ? tools.get(body.params?.name) : undefined;
+      const stream = tool?.stream && MCPServer.#wantsStream(req)
         ? MCPServer.#startStream(req, res)
         : undefined;
 
@@ -272,6 +279,10 @@ class MCPServer {
   /* Stream when the client names text/event-stream, not just a wildcard, and
    * doesn't rank application/json above it */
   static #wantsStream (req) {
+    // Streamable http arrived in 2025-03-26, a client that negotiated the older
+    // protocol expects a json body for its POST. No header means 2025-03-26
+    if (req.headers['mcp-protocol-version'] === '2024-11-05') { return false; }
+
     const accept = req.get('accept') ?? '';
     const sse = MCPServer.#acceptQ(accept, 'text/event-stream');
     if (!(sse > 0)) { return false; }
@@ -577,10 +588,6 @@ class MCPServer {
         return resolve({ status: resStatus, body, text, timedOut: !!timedOut, closed: !!hungUp });
       }
 
-      if (options.timeout) {
-        timer = setTimeout(() => done(true), options.timeout);
-      }
-
       const ares = new EventEmitter();
       Object.assign(ares, {
         locals: {},
@@ -614,14 +621,22 @@ class MCPServer {
       });
       ares.serverError = ArkimeUtil.serverError;
 
-      // The caller hanging up ends the api call too, so a long search stops
-      // rather than running on to its own timeout for nobody
-      function onClose () {
+      // Our own timeout, or the caller hanging up, ends the api call: the handler
+      // sees close and stops rather than running on to its own timeout for a
+      // result nobody will read. Whatever it wrote so far is still returned
+      function stop (timedOut, hungUp) {
         if (finished) { return; }
         ares.destroyed = true;
         ares.emit('close');
-        done(false, true);
+        return done(timedOut, hungUp);
       }
+
+      function onClose () { return stop(false, true); }
+
+      if (options.timeout) {
+        timer = setTimeout(() => stop(true, false), options.timeout);
+      }
+
       if (req.res?.destroyed) {
         ares.destroyed = true;
         return done(false, true);
