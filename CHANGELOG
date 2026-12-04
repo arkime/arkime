@@ -187,6 +187,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4529 Dashboard widgets and SPI Graph box plots can use float fields (rtp.mos, rtp.loss, rtp.jitter) as a metric, summed, averaged, their min, max or a percentile, shown with two decimals
   - #4529 New RTP dashboard: mean MOS, p95 jitter, mean packet loss, MOS by codec, the worst destinations by MOS and loss, the sources with the most jitter and the DSCP marks of each codec; the SIP dashboard shows the codecs and media addresses its SDP offers
   - #4539 Table and Movers dashboard widget columns sort with a click: a table fetches its top values by that column, a movers table ranks every value it looked at by Change or %; the sort is only for the view, the dashboard keeps its own
+  - #4540 The sessions graph and dashboard timelines label a tick at midnight with its date instead of 12am, so a graph of a week or two shows dates, not just 12am and 12pm
 ## Cont3xt
   - #4488 New VPNDetection integration for IPs, shows VPN, Tor exit, privacy relay and proxy flags (thanks @UmanShahzad)
   - #4494 New SourceIP.io integration for IPs, shows the operators that publish an IP and how they use it, plus its ASN origins with RPKI status and registry allocation; works without a key at 100 lookups a day (thanks @AlanKK)
