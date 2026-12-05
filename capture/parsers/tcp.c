@@ -187,6 +187,7 @@ LOCAL void tcp_packet_finish(ArkimeSession_t *session)
 // other side ends up taking it: fast open acks it in the SYN-ACK, some stacks ack it after
 // the handshake and others make the sender send it again, which is then a retransmit of
 // bytes we already have. Returns if the packet should be freed.
+SUPPRESS_ALIGNMENT
 LOCAL int tcp_syn_data(ArkimeSession_t *session, ArkimePacket_t *const packet, const struct tcphdr *tcphdr, uint32_t seq, int len)
 {
     ArkimeTcpDataHead_t *const tcpData = &session->tcpData;
