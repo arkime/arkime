@@ -642,7 +642,7 @@ my ($cmd) = @_;
     # esProxy only knows one prefix
     @tests = grep { !/^esProxy/ } @tests if ($ENV{ARKIME_TEST_SPLIT});
     # These only test OpenSearch/Elasticsearch, esProxy and db.pl
-    @tests = grep { !/^(esProxy|dbpl|api-esadmin)/ } @tests if ($NOES);
+    @tests = grep { !/^(esProxy|dbpl|db-template|api-esadmin)/ } @tests if ($NOES);
     my $parser = $harness->runtests(@tests);
 
 # Cleanup
