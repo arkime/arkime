@@ -1,0 +1,13 @@
+if (session.profinet)
+  div.sessionDetailMeta.bold PROFINET
+  dl.sessionDetailMeta
+    +arrayList(session.profinet, "frame", "Frames", "profinet.frame")
+    +arrayList(session.profinet, "service", "DCP Services", "profinet.service")
+    +arrayList(session.profinet, "option", "DCP Options", "profinet.option")
+    +arrayList(session.profinet, "stationName", "Station Names", "profinet.stationName")
+    +arrayList(session.profinet, "vendorValue", "Device Vendors", "profinet.vendorValue")
+    +arrayList(session.profinet, "vendorId", "Vendor IDs", "profinet.vendorId")
+    +arrayList(session.profinet, "deviceId", "Device IDs", "profinet.deviceId")
+    +arrayList(session.profinet, "ip", "DCP IPs", "profinet.ip")
+    +arrayList(session.profinet, "cmInterface", "CM Interfaces", "profinet.cmInterface")
+    +arrayList(session.profinet, "cmService", "CM Services", "profinet.cmService")

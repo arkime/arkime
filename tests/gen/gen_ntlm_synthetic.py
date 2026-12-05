@@ -26,6 +26,12 @@ Sessions (>= 10):
                                               -> dcerpc.c:237 (Type1+Type2)
   10. DCE-RPC IPv6 BIND Type1 then ALTER_CONTEXT (pkt_type 14) Type3
                                               -> dcerpc.c:237 over IPv6
+  11. SMTP IPv4 AUTH NTLM                     -> smtp.c
+  12. IMAP IPv6 AUTHENTICATE NTLM             -> imap.c
+  13. POP3 IPv4 AUTH NTLM                     -> pop3.c
+  14. TDS IPv6 LOGIN7 SSPI                    -> tds.c
+  15. IMAP IPv4 AUTHENTICATE NTLM with SASL-IR, the Type1 on the command
+         line itself                          -> imap.c SASL-IR
 
 Every session uses a full TCP 3-way handshake, includes both directions of
 data plus server ACKs (matching the gen_adb_synthetic.py PcapWriter/TCPSession
@@ -228,9 +234,19 @@ class PcapWriter:
         self.f.write(struct.pack('<IHHiIII', 0xa1b2c3d4, 2, 4, 0, 0, 65535, 1))
         self.ts_sec = 1700000000
         self.ts_usec = 0
+        self.pending_exact = None
+
+    def set_time(self, sec, usec):
+        """Pin the timestamp of the next packet instead of stepping the clock,
+        for a session that carries its own."""
+        self.pending_exact = (sec, usec)
 
     def write(self, data, advance_ms=10):
-        self.ts_usec += advance_ms * 1000
+        if self.pending_exact is not None:
+            self.ts_sec, self.ts_usec = self.pending_exact
+            self.pending_exact = None
+        else:
+            self.ts_usec += advance_ms * 1000
         while self.ts_usec >= 1000000:
             self.ts_sec += 1
             self.ts_usec -= 1000000
@@ -254,7 +270,8 @@ class TCPSession:
     CMAC = bytes.fromhex('001122334455')
     SMAC = bytes.fromhex('667788990011')
 
-    def __init__(self, pw, cip_str, sip_str, cport, sport):
+    def __init__(self, pw, cip_str, sip_str, cport, sport,
+                 cseq=1000, sseq=2000, ipid=1, ipid_increment=True, step=None):
         self.pw = pw
         if ':' in cip_str:
             self.v6 = True
@@ -266,9 +283,12 @@ class TCPSession:
             self.sip = socket.inet_aton(sip_str)
         self.cport = cport
         self.sport = sport
-        self.cseq = 1000
-        self.sseq = 2000
-        self.ipid = 1
+        self.cseq = cseq
+        self.sseq = sseq
+        self.ipid = ipid
+        self.ipid_increment = ipid_increment
+        # when set, every packet of this session is this many ms after the last
+        self.step = step
 
     def _packet(self, is_client, flags, seq, ack, payload=b''):
         if is_client:
@@ -304,40 +324,38 @@ class TCPSession:
             ic = ip_cksum(ip_hdr)
             ip_hdr = struct.pack('!BBHHHBBH4s4s', 0x45, 0, total, self.ipid,
                                  0x4000, 64, 6, ic, sip, dip)
-            self.ipid += 1
+            if self.ipid_increment:
+                self.ipid += 1
             return dmac + smac + struct.pack('!H', 0x0800) + ip_hdr + tcp + payload
 
+    def _write(self, packet, advance_ms):
+        self.pw.write(packet, advance_ms=self.step if self.step else advance_ms)
+
     def handshake(self):
-        self.pw.write(self._packet(True, 0x02, self.cseq, 0))
+        self._write(self._packet(True, 0x02, self.cseq, 0), 10)
         self.cseq += 1
-        self.pw.write(self._packet(False, 0x12, self.sseq, self.cseq),
-                      advance_ms=5)
+        self._write(self._packet(False, 0x12, self.sseq, self.cseq), 5)
         self.sseq += 1
-        self.pw.write(self._packet(True, 0x10, self.cseq, self.sseq),
-                      advance_ms=5)
+        self._write(self._packet(True, 0x10, self.cseq, self.sseq), 5)
 
     def csend(self, data):
         """Client -> Server data, ACKed by the server."""
-        self.pw.write(self._packet(True, 0x18, self.cseq, self.sseq, data))
+        self._write(self._packet(True, 0x18, self.cseq, self.sseq, data), 10)
         self.cseq += len(data)
-        self.pw.write(self._packet(False, 0x10, self.sseq, self.cseq),
-                      advance_ms=2)
+        self._write(self._packet(False, 0x10, self.sseq, self.cseq), 2)
 
     def ssend(self, data):
         """Server -> Client data, ACKed by the client."""
-        self.pw.write(self._packet(False, 0x18, self.sseq, self.cseq, data))
+        self._write(self._packet(False, 0x18, self.sseq, self.cseq, data), 10)
         self.sseq += len(data)
-        self.pw.write(self._packet(True, 0x10, self.cseq, self.sseq),
-                      advance_ms=2)
+        self._write(self._packet(True, 0x10, self.cseq, self.sseq), 2)
 
     def fin(self):
-        self.pw.write(self._packet(True, 0x11, self.cseq, self.sseq))
+        self._write(self._packet(True, 0x11, self.cseq, self.sseq), 10)
         self.cseq += 1
-        self.pw.write(self._packet(False, 0x11, self.sseq, self.cseq),
-                      advance_ms=5)
+        self._write(self._packet(False, 0x11, self.sseq, self.cseq), 5)
         self.sseq += 1
-        self.pw.write(self._packet(True, 0x10, self.cseq, self.sseq),
-                      advance_ms=5)
+        self._write(self._packet(True, 0x10, self.cseq, self.sseq), 5)
 
 
 # -------------------------------------------------------------------------
@@ -777,6 +795,33 @@ def session_tds_v6(pw):
 # Entry point
 # -------------------------------------------------------------------------
 
+def session_imap_v4_ntlm_sasl_ir(pw):
+    """IMAP IPv4 AUTHENTICATE NTLM with SASL-IR: the Type1 rides along on the
+    AUTHENTICATE command line itself rather than waiting for a continuation,
+    the server answers "+ <Type2>", and the client cancels with "*".
+
+    These 20 packets were appended to the pcap by hand in #4336 without this
+    generator being updated, so they keep what that script produced: their own
+    clock (a flat 5ms step from 1700000008.0), an IP id of 0 on every packet
+    and a server ISN of 5000.
+    """
+    pw.set_time(1700000008, 0)
+
+    s = TCPSession(pw, '10.0.143.100', '10.0.143.1', 50015, 143,
+                   sseq=5000, ipid=0, ipid_increment=False, step=5)
+    s.handshake()
+    s.ssend(b'* OK [CAPABILITY IMAP4rev1 SASL-IR AUTH=NTLM] ready\r\n')
+    s.csend(b'a001 AUTHENTICATE NTLM ' +
+            base64.b64encode(ntlm_type1(domain=b'IMAPIRDOM', host=b'IMAPIRHOST')) +
+            b'\r\n')
+    s.ssend(b'+ ' + base64.b64encode(ntlm_type2(target=b'IMAPIRTGT')) + b'\r\n')
+    s.csend(b'*\r\n')
+    s.ssend(b'a001 BAD AUTHENTICATE cancelled\r\n')
+    s.csend(b'a002 LOGOUT\r\n')
+    s.ssend(b'* BYE\r\na002 OK LOGOUT completed\r\n')
+    s.fin()
+
+
 def main():
     outpath = sys.argv[1] if len(sys.argv) > 1 else 'pcap/ntlm_synthetic.pcap'
     pw = PcapWriter(outpath)
@@ -795,6 +840,7 @@ def main():
         session_imap_v6,
         session_pop3_v4,
         session_tds_v6,
+        session_imap_v4_ntlm_sasl_ir,
     ]
     for fn in builders:
         fn(pw)

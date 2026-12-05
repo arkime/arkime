@@ -105,7 +105,7 @@ my $json;
 
     $json = mesPost("/MULTIPREFIX_fields/_search?rest_total_hits_as_int=true", "{\"size\":1000}");
     cmp_ok($json->{hits}->{total}, '>=', 790, "fields count is at least 790");
-    cmp_ok($json->{hits}->{total}, '<',  1000, "fields count is less than 1000");
+    cmp_ok($json->{hits}->{total}, '<',  1200, "fields count is less than 1200");
     is ($json->{hits}->{hits}->[0]->{_index}, "MULTIPREFIX_fields_v30", "Correct fields index name");
 
     SKIP: {

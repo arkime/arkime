@@ -12,22 +12,118 @@ Run from the tests directory:  python3 gen/gen_dnssec_synthetic.py
 Each section function below documents the session(s) it generates.
 """
 
-import base64
 import struct
 import sys
-import zlib
 
 # Packets accumulated before per-session generator code existed
 # (zlib-compressed pcap prefix, including the 24-byte global header)
-LEGACY = zlib.decompress(base64.b64decode(
-    'eNq7cnjTQiYGFgYY+P+fgYERSAf8n5wO4rtDMYOgkrFLaFp5x8xVuzkYXBkYLEHKHARXTD+wgjGF'
-    'AwgMLBlMGVSlK4RMGCFGAAF7akVibkFOKnNyfi5IkDEQaiwnIwRDDIQYDjb2N8TY5VdBRoKMZjAF'
-    'Gvxc1EDIpLEBKMeM1VhUAT2QGYw6DPYMjLxMDAx8AulTqxnSc98xGFiiKLy3dt97fBjVVH2oqVIs'
-    'eakVJahybAkMDBwMzKiC2mAPNzCoXDHkZVq1+8xdeBAygHjv/iOHaRCx4T0NGCip4PC2AoU3V6qy'
-    'K57wDoYamwHFGOEdBTW2FBreqcDwtmJwm3FZ2RUc3owkhDcXPLw7Q4j1zlSgnWlg71iDvPMz0CQM'
-    'j3dCocYmQTGGd0KgxlZBvZMG9I41g8MlM5Mwor2jDfUOi4ElB1MYsR6ZArQtHewRG5BHXti5puPx'
-    'SDjU2BIoxvBIGtTYdKhH0oEesWEI8gt0TSfaI7AUK4YlxSokMEQQ67XJQPszwF6zBXntunZYBR6v'
-    'RUKNbYRiDK8VQ42NhHotA+g1W4b4dyphFSQnOWXMLI6RrQHpCjCx'))
+# Packets that predate the per-session generator code. They were a base64
+# zlib blob, converted to hex by gen/pcap2py.py so each one can be edited.
+LEGACY_LINKTYPE = 1
+LEGACY_SNAPLEN = 65535
+
+
+def rec(sec, usec, data, origlen=None):
+    """One pcap record. origlen differs from len(data) only when the
+    packet was captured truncated."""
+    return (struct.pack("<IIII", sec, usec, len(data),
+                        len(data) if origlen is None else origlen) + data)
+
+
+def legacy_01_udp_192_168_1_100_12345_8_8_8_8_53():
+    """UDP 192.168.1.100:12345 <-> 8.8.8.8:53, 2 packets"""
+    return [
+        rec(1737752400, 0, bytes.fromhex(
+            "00112233445566778899aabb080045000039000100004011a897c0a80164080808083039003500251b78123401000001"
+            "000000000000076578616d706c6503636f6d0000010001"
+        )),
+        rec(1737752401, 0, bytes.fromhex(
+            "66778899aabb0011223344550800450000fb000100004011a7d508080808c0a801640035303900e71530123481800001"
+            "000300000000076578616d706c6503636f6d0000010001076578616d706c6503636f6d00002e00010000012c003f0001"
+            "0d0200000e1067957b00676dee003039076578616d706c6503636f6d00deadbeefdeadbeefdeadbeefdeadbeefdeadbe"
+            "efdeadbeefdeadbeefdeadbeef076578616d706c6503636f6d00002f00010000012c001a046e657874076578616d706c"
+            "6503636f6d000006600000080003076578616d706c6503636f6d00002b0001000151800024d4310d02aabbccdd112233"
+            "44556677889900aabbccddeeff00112233445566778899aabb"
+        )),
+    ]
+
+
+def legacy_02_udp_192_168_1_101_12346_8_8_8_8_53():
+    """UDP 192.168.1.101:12346 <-> 8.8.8.8:53, 2 packets"""
+    return [
+        rec(1737752402, 0, bytes.fromhex(
+            "00112233445566778899aabb080045000039000100004011a896c0a8016508080808303a003500250a65234501000001"
+            "000000000000076578616d706c6503636f6d0000010001"
+        )),
+        rec(1737752403, 0, bytes.fromhex(
+            "66778899aabb00112233445508004500005a000100004011a87508080808c0a801650035303a004698d3234581800001"
+            "000100000000076578616d706c6503636f6d0000010001076578616d706c6503636f6d00002e00010000012c000a0001"
+            "0d0200000e106789"
+        )),
+    ]
+
+
+def legacy_03_udp_192_168_1_102_12347_8_8_8_8_53():
+    """UDP 192.168.1.102:12347 <-> 8.8.8.8:53, 2 packets"""
+    return [
+        rec(1737752404, 0, bytes.fromhex(
+            "00112233445566778899aabb080045000039000100004011a895c0a8016608080808303b00350025f951345601000001"
+            "000000000000076578616d706c6503636f6d0000010001"
+        )),
+        rec(1737752405, 0, bytes.fromhex(
+            "66778899aabb001122334455080045000054000100004011a87a08080808c0a801660035303b0040d236345681800001"
+            "000100000000076578616d706c6503636f6d0000010001076578616d706c6503636f6d00002b00010000012c00043039"
+            "0802"
+        )),
+    ]
+
+
+def legacy_04_udp_192_168_1_103_12348_8_8_8_8_53():
+    """UDP 192.168.1.103:12348 <-> 8.8.8.8:53, 2 packets"""
+    return [
+        rec(1737752406, 0, bytes.fromhex(
+            "00112233445566778899aabb080045000039000100004011a894c0a8016708080808303c00350025e83e456701000001"
+            "000000000000076578616d706c6503636f6d0000010001"
+        )),
+        rec(1737752407, 0, bytes.fromhex(
+            "66778899aabb001122334455080045000066000100004011a86708080808c0a801670035303c00524e51456781800001"
+            "000100000000076578616d706c6503636f6d0000010001076578616d706c6503636f6d00002f00010000012c0016046e"
+            "657874076578616d706c6503636f6d0000206000"
+        )),
+    ]
+
+
+def legacy_05_udp_192_168_1_104_12349_8_8_8_8_53():
+    """UDP 192.168.1.104:12349 <-> 8.8.8.8:53, 2 packets"""
+    return [
+        rec(1737752408, 0, bytes.fromhex(
+            "00112233445566778899aabb080045000039000100004011a893c0a8016808080808303d00350025d72b567801000001"
+            "000000000000076578616d706c6503636f6d0000010001"
+        )),
+        rec(1737752409, 0, bytes.fromhex(
+            "66778899aabb001122334455080045000073000100004011a85908080808c0a801680035303d005fee24567881800001"
+            "000100000000076578616d706c6503636f6d0000010001076578616d706c6503636f6d00002e00010000012c00230001"
+            "0d0200000e1067957b00676dee00303900deadbeefdeadbeefdeadbeefdeadbeef"
+        )),
+    ]
+
+
+LEGACY_SECTIONS = [
+    legacy_01_udp_192_168_1_100_12345_8_8_8_8_53,
+    legacy_02_udp_192_168_1_101_12346_8_8_8_8_53,
+    legacy_03_udp_192_168_1_102_12347_8_8_8_8_53,
+    legacy_04_udp_192_168_1_103_12348_8_8_8_8_53,
+    legacy_05_udp_192_168_1_104_12349_8_8_8_8_53,
+]
+
+
+def legacy():
+    """The old LEGACY blob, byte for byte"""
+    out = struct.pack("<IHHiIII", 0xa1b2c3d4, 2, 4, 0, 0, LEGACY_SNAPLEN, LEGACY_LINKTYPE)
+    for section in LEGACY_SECTIONS:
+        for record in section():
+            out += record
+    return out
 
 
 def _csum(data):
@@ -254,8 +350,8 @@ def _after(blob, tmax):
 
 def main():
     outpath = sys.argv[1] if len(sys.argv) > 1 else 'pcap/dnssec_synthetic.pcap'
-    out = LEGACY
-    tmax = _max_ts(LEGACY)
+    out = legacy()
+    tmax = _max_ts(legacy())
     for blob in [
         sec_dns_query_midsave(),
         sec_dns_bad_idna(),

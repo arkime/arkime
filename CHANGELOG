@@ -107,13 +107,25 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4498 Fix _maxPacketsToSave starting over after a tcpSaveTimeout save, so a long session could save more packets than the limit
   - #4498 Fix sessions that stopped saving pcap, from _maxPacketsToSave or a full disk, losing every later part of a long session, the later parts are now saved with their SPI data and no pcap
   - #4499 Add the udp_raw_packet named func, called for every UDP packet after classify with the payload and the packet, like tcp_raw_packet, so plugins can see the IP header and timestamp
-  - #4501 Like hosts, datagrams whose fragments don't agree where the datagram ends are dropped, a second last fragment with a different end or data past the end
   - #4501 Fix reassembled IP fragments using the IP header of the last fragment seen instead of the first one, so a different protocol in a later fragment could change how capture parsed the datagram
   - #4501 With enablePacketDedup, reading files goes by packet time instead of the clock, so packets sent again minutes later in a file are no longer dropped as duplicates
   - #4502 Like hosts, IP fragments are only reassembled with fragments from the same tunnel layer, so an outer and inner header with the same addresses and id no longer drop the datagram
   - #4521 New tcpflags.srcZero and tcpflags.dstZero fields, the count of packets each side sent advertising a zero receive window, already saved but not searchable
   - #4526 Add rtp parser, sessions are tagged rtp once a stream has consecutive sequence numbers and each stream's ssrc, payload type, packets, lost, loss, jitter and estimated MOS are saved; RTCP sessions are tagged rtcp (thanks @usmanTheCoder)
   - #4526 SIP SDP bodies, over UDP or TCP, now set sip.media-ip, sip.media-port and sip.codec for the RTP media they offer or answer (thanks @usmanTheCoder)
+  - #4541 Add a COTP parser, so ISO on TCP sessions get the cotp protocol whether or not they are S7comm: cotp.pdutype, cotp.class, cotp.srcTsap and cotp.dstTsap
+  - #4541 Add an IEC 60870-5-104 parser, classified on TCP 2404 or by content: iec104.apdu, iec104.func, iec104.typeid, iec104.typeName, iec104.cot, iec104.cotName, iec104.asduAddr and iec104.ioa, with the iec104:negative-confirm and iec104:test tags; at most 16 information object addresses are kept per APDU and an APDU longer than the protocol allows is tagged iec104:apdu-too-long
+  - #4541 Add a PROFINET parser, for DCP on ethertype 0x8892 and the IO context manager on UDP 34964: profinet.frame, profinet.service, profinet.option, profinet.stationName, profinet.vendorId, profinet.vendorValue, profinet.deviceId, profinet.ip, profinet.cmInterface and profinet.cmService, with the profinet:dcp-set tag. Frames with a frame id PROFINET doesn't name are still saved as unknown ether sessions per saveUnknownPackets
+  - #4541 Add a BSAP-IP parser on UDP 1234: bsap.func, bsap.msgFunc, bsap.appFunc, bsap.sequence, bsap.variable, bsap.nodeStatus and bsap.respStatus, with the bsap:write tag; at most 16 sequence numbers are kept per session
+  - #4541 TDS now parses the PRELOGIN exchange, adding tds.version, tds.encryption and tds.instance, is classified on port 1433 as well as by content, and tags a session tds:unencrypted when the server refuses encryption or tds:login-only-encryption when only the login is encrypted
+  - #4541 Fix S7comm claiming ICCP/MMS and other ISO on TCP traffic: the header's parameter and data lengths now have to add up to the PDU length
+  - #4541 Fix the S7comm-plus opcode being read past an integrity part that only protocol version 3 carries, so a version 1 or 2 frame took its own opcode as a digest length and skipped past the data instead of recording s7comm.opcode
+  - #4541 Fix a false tds:packet-too-long when the bytes being walked are not TDS framing at all, which is what a one sided or lossy capture looks like once TLS starts and what MARS/SMP in the clear looks like; the packet type now has to be a real one before its length is trusted
+  - #4541 Fix TCP reassembly stopping for the rest of the session when a retransmit or overlapping segment started before the sequence number wrapped
+  - #4541 Data sent with a SYN or SYN-ACK, such as TCP Fast Open, is now reassembled as the start of the stream, and the SYN-ACK of a fast open handshake counts for tcp.synValidated
+  - #4541 A TCP stream that starts with segments of only a few bytes is now classified once enough of them have arrived, instead of never being parsed
+  - #4541 IP fragment reassembly is now permissive, like wireshark: a datagram whose fragments overlap, or don't agree where it ends, is put together instead of dropped. The fragment with the lowest offset wins, the first seen when they start together, and the first last fragment says where the datagram ends. The viewer makes the same choices when it shows the packets
+  - #4541 IPv4 fragments are now also matched on protocol, and all fragments on vlan, so two datagrams that share an id are no longer mixed together
 ## Viewer
   - #4456 Add a connection circle widget and SPI Graph type, hosts on a ring with an arc between each talking pair, colored by protocol or a chosen field
   - #4456 Fix the settings editor resetting a connections widget or graph sample size to 100 when opened
@@ -188,6 +200,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4529 New RTP dashboard: mean MOS, p95 jitter, mean packet loss, MOS by codec, the worst destinations by MOS and loss, the sources with the most jitter and the DSCP marks of each codec; the SIP dashboard shows the codecs and media addresses its SDP offers
   - #4539 Table and Movers dashboard widget columns sort with a click: a table fetches its top values by that column, a movers table ranks every value it looked at by Change or %; the sort is only for the view, the dashboard keeps its own
   - #4540 The sessions graph and dashboard timelines label a tick at midnight with its date instead of 12am, so a graph of a week or two shows dates, not just 12am and 12pm
+  - #4541 The OT dashboard covers COTP, IEC 60870-5-104, PROFINET and BSAP, and the Databases dashboard has an MS SQL section built from tds.version, tds.encryption and tds.instance
 ## Cont3xt
   - #4488 New VPNDetection integration for IPs, shows VPN, Tor exit, privacy relay and proxy flags (thanks @UmanShahzad)
   - #4494 New SourceIP.io integration for IPs, shows the operators that publish an IP and how they use it, plus its ASN origins with RPKI status and registry allocation; works without a key at 100 lookups a day (thanks @AlanKK)

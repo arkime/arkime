@@ -714,8 +714,8 @@ D['c1222'] = protocol('C12.22', 'c1222', P, [
     desc='ANSI C12.22 smart meter sessions: protocols == c1222')
 
 # ---- Analysis (cross-protocol) -------------------------------------------------
-ICS = 'protocols == [modbus, dnp3, bacnet, enip, cip, s7comm, s7comm-plus, opcua, synchrophasor, c1222, omron-fins, ptp]'
-D['ot'] = plain('OT', 'Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP', [
+ICS = 'protocols == [modbus, dnp3, bacnet, enip, cip, s7comm, s7comm-plus, cotp, opcua, synchrophasor, c1222, omron-fins, ptp, iec104, profinet, profinet-cm, bsap]'
+D['ot'] = plain('OT', 'Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP', [
     nav(),
     timeline('protocols', 'ICS sessions by protocol', length=10),
     metric('ICS sessions', sparkline=True), metric('ICS bytes', 'bytes', sparkline=True),
@@ -883,8 +883,15 @@ D['databases'] = plain('Databases', 'Database sessions: MySQL, PostgreSQL, Oracl
     table('ip.src', title='Clients', metrics=['sessions', 'bytes'], sortMetric='sessions'),
     table('mysql.user', h=2, title='MySQL users'), table('postgresql.user', h=2, title='PostgreSQL users'),
     table('oracle.user', h=2, title='Oracle users'), table('postgresql.db', h=2, title='PostgreSQL databases'),
+    # TDS keeps the username in the generic user field, so this one is scoped
+    table('user', h=2, title='MSSQL users', expression='protocols == tds'),
+    table('tds.version', h=2, title='MSSQL versions'),
+    # PRELOGIN is in the clear even when the session goes to TLS, so this is
+    # the one place unencrypted MSSQL shows up
+    pie('tds.encryption', length=6, h=2, title='MSSQL encryption negotiated'),
+    tagcloud('tds.instance', h=2, title='MSSQL instances'),
     tree('Database tree: clients to servers (click a host to re-root)'),
-    sessions(['ip.src', 'ip.dst', 'port.dst', 'protocols', 'mysql.user', 'postgresql.user', 'oracle.user']),
+    sessions(['ip.src', 'ip.dst', 'port.dst', 'protocols', 'mysql.user', 'postgresql.user', 'tds.encryption']),
 ], folder=A, expression=DATABASES)
 
 # what changed: each of the busiest values drawn as its own line, so the one
@@ -7001,7 +7008,7 @@ I18N["c1222"] = {
 I18N["ot"] = {
     "de": {
         "OT": "OT",
-        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP": "Sitzungen der Betriebstechnik (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS und PTP",
+        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "Sitzungen der Betriebstechnik (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET und BSAP",
         "Analysis": "Analyse",
         "ICS sessions by protocol": "ICS-Sitzungen nach Protokoll",
         "ICS sessions": "ICS-Sitzungen",
@@ -7018,7 +7025,7 @@ I18N["ot"] = {
     },
     "es": {
         "OT": "OT",
-        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP": "Sesiones de tecnología operativa (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS y PTP",
+        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "Sesiones de tecnología operativa (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET y BSAP",
         "Analysis": "Análisis",
         "ICS sessions by protocol": "Sesiones ICS por protocolo",
         "ICS sessions": "Sesiones ICS",
@@ -7035,7 +7042,7 @@ I18N["ot"] = {
     },
     "et": {
         "OT": "OT",
-        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP": "Operatsioonitehnoloogia (ICS) seansid: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS ja PTP",
+        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "Operatsioonitehnoloogia (ICS) seansid: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET ja BSAP",
         "Analysis": "Analüüs",
         "ICS sessions by protocol": "ICS-seansid protokolli järgi",
         "ICS sessions": "ICS-seansid",
@@ -7052,7 +7059,7 @@ I18N["ot"] = {
     },
     "fr": {
         "OT": "OT",
-        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP": "Sessions de technologie opérationnelle (ICS) : Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS et PTP",
+        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "Sessions de technologie opérationnelle (ICS) : Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET et BSAP",
         "Analysis": "Analyse",
         "ICS sessions by protocol": "Sessions ICS par protocole",
         "ICS sessions": "Sessions ICS",
@@ -7069,7 +7076,7 @@ I18N["ot"] = {
     },
     "ja": {
         "OT": "OT",
-        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP": "制御技術 (ICS) のセッション: Modbus、DNP3、BACnet、EtherNet/IP、CIP、S7comm、OPC UA、Synchrophasor、C12.22、Omron FINS、PTP",
+        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "制御技術 (ICS) のセッション: Modbus、DNP3、BACnet、EtherNet/IP、CIP、S7comm、COTP、OPC UA、Synchrophasor、C12.22、Omron FINS、PTP、IEC 60870-5-104、PROFINET、BSAP",
         "Analysis": "分析",
         "ICS sessions by protocol": "プロトコル別 ICS セッション",
         "ICS sessions": "ICS セッション",
@@ -7086,7 +7093,7 @@ I18N["ot"] = {
     },
     "ko": {
         "OT": "OT",
-        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP": "운영 기술(ICS) 세션: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS 및 PTP",
+        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "운영 기술(ICS) 세션: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET 및 BSAP",
         "Analysis": "분석",
         "ICS sessions by protocol": "프로토콜별 ICS 세션",
         "ICS sessions": "ICS 세션",
@@ -7103,7 +7110,7 @@ I18N["ot"] = {
     },
     "pt-BR": {
         "OT": "OT",
-        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP": "Sessões de tecnologia operacional (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS e PTP",
+        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "Sessões de tecnologia operacional (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET e BSAP",
         "Analysis": "Análise",
         "ICS sessions by protocol": "Sessões ICS por protocolo",
         "ICS sessions": "Sessões ICS",
@@ -7120,7 +7127,7 @@ I18N["ot"] = {
     },
     "zh": {
         "OT": "OT",
-        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP": "运营技术（ICS）会话：Modbus、DNP3、BACnet、EtherNet/IP、CIP、S7comm、OPC UA、同步相量、C12.22、Omron FINS 和 PTP",
+        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "运营技术（ICS）会话：Modbus、DNP3、BACnet、EtherNet/IP、CIP、S7comm、COTP、OPC UA、同步相量、C12.22、Omron FINS、PTP、IEC 60870-5-104、PROFINET 和 BSAP",
         "Analysis": "分析",
         "ICS sessions by protocol": "按协议的 ICS 会话",
         "ICS sessions": "ICS 会话",
@@ -8320,6 +8327,10 @@ I18N["databases"] = {
         "PostgreSQL users": "PostgreSQL-Benutzer",
         "Oracle users": "Oracle-Benutzer",
         "PostgreSQL databases": "PostgreSQL-Datenbanken",
+        "MSSQL users": "MSSQL-Benutzer",
+        "MSSQL versions": "MSSQL-Versionen",
+        "MSSQL encryption negotiated": "Verhandelte MSSQL-Verschlüsselung",
+        "MSSQL instances": "MSSQL-Instanzen",
         "Database tree: clients to servers (click a host to re-root)": "Datenbankbaum: Clients zu Servern (Host anklicken, um ihn zur Wurzel zu machen)",
     },
     "es": {
@@ -8339,6 +8350,10 @@ I18N["databases"] = {
         "PostgreSQL users": "Usuarios PostgreSQL",
         "Oracle users": "Usuarios Oracle",
         "PostgreSQL databases": "Bases de datos PostgreSQL",
+        "MSSQL users": "Usuarios de MSSQL",
+        "MSSQL versions": "Versiones de MSSQL",
+        "MSSQL encryption negotiated": "Cifrado MSSQL negociado",
+        "MSSQL instances": "Instancias de MSSQL",
         "Database tree: clients to servers (click a host to re-root)": "Árbol de bases de datos: clientes a servidores (haz clic en un host para cambiar la raíz)",
     },
     "et": {
@@ -8358,6 +8373,10 @@ I18N["databases"] = {
         "PostgreSQL users": "PostgreSQL-kasutajad",
         "Oracle users": "Oracle'i kasutajad",
         "PostgreSQL databases": "PostgreSQL-andmebaasid",
+        "MSSQL users": "MSSQL-i kasutajad",
+        "MSSQL versions": "MSSQL-i versioonid",
+        "MSSQL encryption negotiated": "Kokkulepitud MSSQL-i krüpteerimine",
+        "MSSQL instances": "MSSQL-i eksemplarid",
         "Database tree: clients to servers (click a host to re-root)": "Andmebaasipuu: kliendid serveriteni (juure muutmiseks klõpsa hostil)",
     },
     "fr": {
@@ -8377,6 +8396,10 @@ I18N["databases"] = {
         "PostgreSQL users": "Utilisateurs PostgreSQL",
         "Oracle users": "Utilisateurs Oracle",
         "PostgreSQL databases": "Bases de données PostgreSQL",
+        "MSSQL users": "Utilisateurs MSSQL",
+        "MSSQL versions": "Versions MSSQL",
+        "MSSQL encryption negotiated": "Chiffrement MSSQL négocié",
+        "MSSQL instances": "Instances MSSQL",
         "Database tree: clients to servers (click a host to re-root)": "Arbre des bases de données : des clients vers les serveurs (cliquez sur un hôte pour en faire la racine)",
     },
     "ja": {
@@ -8396,6 +8419,10 @@ I18N["databases"] = {
         "PostgreSQL users": "PostgreSQL ユーザー",
         "Oracle users": "Oracle ユーザー",
         "PostgreSQL databases": "PostgreSQL データベース",
+        "MSSQL users": "MSSQL ユーザー",
+        "MSSQL versions": "MSSQL バージョン",
+        "MSSQL encryption negotiated": "ネゴシエートされた MSSQL 暗号化",
+        "MSSQL instances": "MSSQL インスタンス",
         "Database tree: clients to servers (click a host to re-root)": "データベースツリー: クライアントからサーバーへ (ホストをクリックでルート変更)",
     },
     "ko": {
@@ -8415,6 +8442,10 @@ I18N["databases"] = {
         "PostgreSQL users": "PostgreSQL 사용자",
         "Oracle users": "Oracle 사용자",
         "PostgreSQL databases": "PostgreSQL 데이터베이스",
+        "MSSQL users": "MSSQL 사용자",
+        "MSSQL versions": "MSSQL 버전",
+        "MSSQL encryption negotiated": "협상된 MSSQL 암호화",
+        "MSSQL instances": "MSSQL 인스턴스",
         "Database tree: clients to servers (click a host to re-root)": "데이터베이스 트리: 클라이언트에서 서버로 (호스트를 클릭해 루트 변경)",
     },
     "pt-BR": {
@@ -8434,6 +8465,10 @@ I18N["databases"] = {
         "PostgreSQL users": "Usuários PostgreSQL",
         "Oracle users": "Usuários Oracle",
         "PostgreSQL databases": "Bancos de dados PostgreSQL",
+        "MSSQL users": "Usuários do MSSQL",
+        "MSSQL versions": "Versões do MSSQL",
+        "MSSQL encryption negotiated": "Criptografia MSSQL negociada",
+        "MSSQL instances": "Instâncias do MSSQL",
         "Database tree: clients to servers (click a host to re-root)": "Árvore de bancos de dados: clientes para servidores (clique em um host para torná-lo a raiz)",
     },
     "zh": {
@@ -8453,6 +8488,10 @@ I18N["databases"] = {
         "PostgreSQL users": "PostgreSQL 用户",
         "Oracle users": "Oracle 用户",
         "PostgreSQL databases": "PostgreSQL 数据库",
+        "MSSQL users": "MSSQL 用户",
+        "MSSQL versions": "MSSQL 版本",
+        "MSSQL encryption negotiated": "协商的 MSSQL 加密",
+        "MSSQL instances": "MSSQL 实例",
         "Database tree: clients to servers (click a host to re-root)": "数据库树：客户端到服务器（点击主机可重设根节点）",
     },
 }

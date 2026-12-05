@@ -1562,6 +1562,10 @@ void     arkime_packet_drophash_add(ArkimeSession_t *session, int which, int min
 void     arkime_packet_flip_src_dst(ArkimeSession_t *session);
 
 ArkimePacketRC arkime_packet_run_ethernet_cb(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len, uint16_t type, const char *str);
+/* For a parser registered on an ethertype that only wants some of its frames:
+ * hands the rest back to the unknown ethertype handling, which a registered
+ * callback otherwise bypasses. */
+ArkimePacketRC arkime_packet_unknown_ether(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len, uint16_t type, const char *str);
 void     arkime_packet_set_ethernet_cb(uint16_t type, ArkimePacketEnqueue_cb enqueueCb);
 void     arkime_packet_set_ethernet_cb2(uint16_t type, ArkimePacketEnqueue_cb2 enqueueCb, void *cbuw);
 

@@ -123,6 +123,10 @@
      128
     ],
     "srcTTLCnt" : 1,
+    "tags" : [
+     "tds:unencrypted"
+    ],
+    "tagsCnt" : 1,
     "tcpSynAckValidated" : true,
     "tcpSynValidated" : true,
     "tcpflags" : {
@@ -142,6 +146,22 @@
     "tcpseq" : {
      "dst" : 0,
      "src" : 1939030513
+    },
+    "tds" : {
+     "encryption" : [
+      "not-supported",
+      "off"
+     ],
+     "encryptionCnt" : 2,
+     "instance" : [
+      "mssqlserver"
+     ],
+     "instanceCnt" : 1,
+     "version" : [
+      "8.0.2039",
+      "8.0.341"
+     ],
+     "versionCnt" : 2
     },
     "totDataBytes" : 1000,
     "user" : [

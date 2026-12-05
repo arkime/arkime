@@ -1,0 +1,11 @@
+if (session.iec104)
+  div.sessionDetailMeta.bold IEC 60870-5-104
+  dl.sessionDetailMeta
+    +arrayList(session.iec104, "apdu", "APDU Formats", "iec104.apdu")
+    +arrayList(session.iec104, "func", "U Functions", "iec104.func")
+    +arrayList(session.iec104, "typeid", "Type IDs", "iec104.typeid")
+    +arrayList(session.iec104, "typeName", "Type Names", "iec104.typeName")
+    +arrayList(session.iec104, "cot", "Causes of Transmission", "iec104.cot")
+    +arrayList(session.iec104, "cotName", "Cause Names", "iec104.cotName")
+    +arrayList(session.iec104, "asduAddr", "ASDU Addresses", "iec104.asduAddr")
+    +arrayList(session.iec104, "ioa", "Information Object Addresses", "iec104.ioa")

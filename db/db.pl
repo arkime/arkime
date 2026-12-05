@@ -4298,6 +4298,52 @@ sub sessions3Update
         }
       }
     },
+    "bsap" : {
+      "properties" : {
+        "appFunc" : {
+          "type" : "keyword"
+        },
+        "variable" : {
+          "type" : "keyword"
+        },
+        "variableCnt" : {
+          "type" : "long"
+        },
+        "appFuncCnt" : {
+          "type" : "long"
+        },
+        "func" : {
+          "type" : "keyword"
+        },
+        "funcCnt" : {
+          "type" : "long"
+        },
+        "msgFunc" : {
+          "type" : "keyword"
+        },
+        "msgFuncCnt" : {
+          "type" : "long"
+        },
+        "nodeStatus" : {
+          "type" : "long"
+        },
+        "nodeStatusCnt" : {
+          "type" : "long"
+        },
+        "respStatus" : {
+          "type" : "long"
+        },
+        "respStatusCnt" : {
+          "type" : "long"
+        },
+        "sequence" : {
+          "type" : "long"
+        },
+        "sequenceCnt" : {
+          "type" : "long"
+        }
+      }
+    },
     "cert" : {
       "properties" : {
         "alt" : {
@@ -4456,6 +4502,34 @@ sub sessions3Update
           "type" : "keyword"
         },
         "opCnt" : {
+          "type" : "long"
+        }
+      }
+    },
+    "cotp" : {
+      "properties" : {
+        "class" : {
+          "type" : "long"
+        },
+        "classCnt" : {
+          "type" : "long"
+        },
+        "dstTsap" : {
+          "type" : "keyword"
+        },
+        "dstTsapCnt" : {
+          "type" : "long"
+        },
+        "pdutype" : {
+          "type" : "keyword"
+        },
+        "pdutypeCnt" : {
+          "type" : "long"
+        },
+        "srcTsap" : {
+          "type" : "keyword"
+        },
+        "srcTsapCnt" : {
           "type" : "long"
         }
       }
@@ -5455,6 +5529,58 @@ sub sessions3Update
         }
       }
     },
+    "iec104" : {
+      "properties" : {
+        "apdu" : {
+          "type" : "keyword"
+        },
+        "apduCnt" : {
+          "type" : "long"
+        },
+        "asduAddr" : {
+          "type" : "long"
+        },
+        "asduAddrCnt" : {
+          "type" : "long"
+        },
+        "cot" : {
+          "type" : "long"
+        },
+        "cotCnt" : {
+          "type" : "long"
+        },
+        "cotName" : {
+          "type" : "keyword"
+        },
+        "cotNameCnt" : {
+          "type" : "long"
+        },
+        "func" : {
+          "type" : "keyword"
+        },
+        "funcCnt" : {
+          "type" : "long"
+        },
+        "ioa" : {
+          "type" : "long"
+        },
+        "ioaCnt" : {
+          "type" : "long"
+        },
+        "typeName" : {
+          "type" : "keyword"
+        },
+        "typeNameCnt" : {
+          "type" : "long"
+        },
+        "typeid" : {
+          "type" : "long"
+        },
+        "typeidCnt" : {
+          "type" : "long"
+        }
+      }
+    },
     "initRTT" : {
       "type" : "long"
     },
@@ -6127,6 +6253,79 @@ sub sessions3Update
         }
       }
     },
+    "profinet" : {
+      "properties" : {
+        "ASN" : {
+          "type" : "keyword"
+        },
+        "GEO" : {
+          "type" : "keyword"
+        },
+        "RIR" : {
+          "type" : "keyword"
+        },
+        "cmInterface" : {
+          "type" : "keyword"
+        },
+        "cmInterfaceCnt" : {
+          "type" : "long"
+        },
+        "cmService" : {
+          "type" : "keyword"
+        },
+        "cmServiceCnt" : {
+          "type" : "long"
+        },
+        "deviceId" : {
+          "type" : "long"
+        },
+        "deviceIdCnt" : {
+          "type" : "long"
+        },
+        "frame" : {
+          "type" : "keyword"
+        },
+        "frameCnt" : {
+          "type" : "long"
+        },
+        "ip" : {
+          "type" : "ip"
+        },
+        "ipCnt" : {
+          "type" : "long"
+        },
+        "option" : {
+          "type" : "keyword"
+        },
+        "optionCnt" : {
+          "type" : "long"
+        },
+        "service" : {
+          "type" : "keyword"
+        },
+        "serviceCnt" : {
+          "type" : "long"
+        },
+        "stationName" : {
+          "type" : "keyword"
+        },
+        "stationNameCnt" : {
+          "type" : "long"
+        },
+        "vendorId" : {
+          "type" : "long"
+        },
+        "vendorIdCnt" : {
+          "type" : "long"
+        },
+        "vendorValue" : {
+          "type" : "keyword"
+        },
+        "vendorValueCnt" : {
+          "type" : "long"
+        }
+      }
+    },
     "protocol" : {
       "type" : "keyword"
     },
@@ -6556,6 +6755,28 @@ sub sessions3Update
           "type" : "keyword"
         },
         "userCnt" : {
+          "type" : "long"
+        },
+        "version" : {
+          "type" : "keyword"
+        },
+        "versionCnt" : {
+          "type" : "long"
+        }
+      }
+    },
+    "tds" : {
+      "properties" : {
+        "encryption" : {
+          "type" : "keyword"
+        },
+        "encryptionCnt" : {
+          "type" : "long"
+        },
+        "instance" : {
+          "type" : "keyword"
+        },
+        "instanceCnt" : {
           "type" : "long"
         },
         "version" : {
@@ -7292,6 +7513,11 @@ if ($COMPRESSION) {
       "refresh_interval": "${REFRESH}s",
       "number_of_shards": ${SHARDS},
       "number_of_replicas": ${REPLICAS},
+      "mapping": {
+        "total_fields": {
+          "limit": 10000
+        }
+      },
       "analysis": {
         "analyzer": {
           "wordSplit": {
@@ -7314,6 +7540,10 @@ if ($COMPRESSION) {
 
     if ($UPGRADEALLSESSIONS) {
         logmsg "Updating sessions3 mapping for ", scalar(keys %{$indices}), " indices\n" if (scalar(keys %{$indices}) != 0);
+        # An index created before the template carried this keeps the default of
+        # 1000, which the mapping is now bigger than. One call covers them all.
+        esPut("/${PREFIX}sessions3-*/_settings?master_timeout=${ESTIMEOUT}s", '{"index.mapping.total_fields.limit": 10000}', 1);
+
         foreach my $i (keys %{$indices}) {
             progress("$i ");
             esPutIndexMapping($i, $mapping);
