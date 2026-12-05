@@ -3882,6 +3882,2517 @@
    "body" : {
     "@timestamp" : "SET",
     "client" : {
+     "bytes" : 221
+    },
+    "cotp" : {
+     "class" : [
+      0
+     ],
+     "classCnt" : 1,
+     "dstTsap" : [
+      "0001"
+     ],
+     "dstTsapCnt" : 1,
+     "pdutype" : [
+      "CC",
+      "CR",
+      "DT"
+     ],
+     "pdutypeCnt" : 3,
+     "srcTsap" : [
+      "0001"
+     ],
+     "srcTsapCnt" : 1
+    },
+    "destination" : {
+     "bytes" : 512,
+     "ip" : "10.0.0.11",
+     "mac" : [
+      "02:ce:00:00:0a:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 102
+    },
+    "dstPayload8" : "0300001611d00001",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700100150000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700100150500,
+    "length" : 500,
+    "mms" : {
+     "domain" : [
+      "AA1D1Q01A1LD0"
+     ],
+     "domainCnt" : 1,
+     "invokeId" : [
+      1
+     ],
+     "invokeIdCnt" : 1,
+     "item" : [
+      "LLN0$BR$brcbRCB01",
+      "MMXU1$MX$TotW$mag$f"
+     ],
+     "itemCnt" : 2,
+     "pduType" : [
+      "confirmed-request",
+      "confirmed-response",
+      "initiate-request",
+      "initiate-response",
+      "unconfirmed"
+     ],
+     "pduTypeCnt" : 5,
+     "service" : [
+      "informationReport",
+      "read"
+     ],
+     "serviceCnt" : 2
+    },
+    "network" : {
+     "bytes" : 1057,
+     "community_id" : "1:7G4QJER/188Ll5qRdwBHhn/qQfg=",
+     "packets" : 11
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     92,
+     92,
+     196,
+     191,
+     143,
+     102,
+     137,
+     70
+    ],
+    "packetPos" : [
+     20869,
+     20939,
+     21009,
+     21079,
+     21171,
+     21263,
+     21459,
+     21650,
+     21793,
+     21895,
+     22032
+    ],
+    "packetRange" : {
+     "gte" : 1700100150000,
+     "lte" : 1700100150500
+    },
+    "protocol" : [
+     "cotp",
+     "mms",
+     "tcp"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 242
+    },
+    "source" : {
+     "bytes" : 545,
+     "ip" : "10.0.0.10",
+     "mac" : [
+      "02:ce:00:00:0a:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 50030
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "0300001611e00000",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "zeek:intel"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 1,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 1,
+     "psh" : 7,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 36864
+    },
+    "totDataBytes" : 463,
+    "zeekintel" : [
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.dst"
+     },
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.src"
+     }
+    ],
+    "zeekintelCnt" : 2
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 318
+    },
+    "cotp" : {
+     "class" : [
+      0
+     ],
+     "classCnt" : 1,
+     "dstTsap" : [
+      "0001"
+     ],
+     "dstTsapCnt" : 1,
+     "pdutype" : [
+      "CC",
+      "CR",
+      "DT"
+     ],
+     "pdutypeCnt" : 3,
+     "srcTsap" : [
+      "0001"
+     ],
+     "srcTsapCnt" : 1
+    },
+    "destination" : {
+     "bytes" : 391,
+     "ip" : "10.0.0.13",
+     "mac" : [
+      "02:ce:00:00:0c:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 4,
+     "port" : 102
+    },
+    "dstPayload8" : "0300001611d00003",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700100160000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700100160549,
+    "length" : 549,
+    "mms" : {
+     "domain" : [
+      "ICCP_TS"
+     ],
+     "domainCnt" : 1,
+     "invokeId" : [
+      "7",
+      "8",
+      "9"
+     ],
+     "invokeIdCnt" : 3,
+     "item" : [
+      "Bilateral_Table_ID",
+      "TASE2_Version",
+      "Transfer_Set_Name"
+     ],
+     "itemCnt" : 3,
+     "pduType" : [
+      "confirmed-request",
+      "confirmed-response",
+      "initiate-request",
+      "initiate-response"
+     ],
+     "pduTypeCnt" : 4,
+     "service" : [
+      "read"
+     ],
+     "serviceCnt" : 1
+    },
+    "network" : {
+     "bytes" : 1141,
+     "community_id" : "1:bPe7htD//XaShFMfwlNLlJOL49g=",
+     "packets" : 12
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     92,
+     92,
+     196,
+     191,
+     120,
+     102,
+     125,
+     135,
+     70
+    ],
+    "packetPos" : [
+     22102,
+     22172,
+     22242,
+     22312,
+     22404,
+     22496,
+     22692,
+     22883,
+     23003,
+     23105,
+     23230,
+     23365
+    ],
+    "packetRange" : {
+     "gte" : 1700100160000,
+     "lte" : 1700100160549
+    },
+    "protocol" : [
+     "cotp",
+     "iccp",
+     "mms",
+     "tcp"
+    ],
+    "protocolCnt" : 4,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 175
+    },
+    "source" : {
+     "bytes" : 750,
+     "ip" : "10.0.0.12",
+     "mac" : [
+      "02:ce:00:00:0c:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 50031
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "0300001611e00000",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "zeek:intel"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 1,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 1,
+     "psh" : 8,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 36864
+    },
+    "totDataBytes" : 493,
+    "zeekintel" : [
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.dst"
+     },
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.src"
+     }
+    ],
+    "zeekintelCnt" : 2
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 21
+    },
+    "destination" : {
+     "bytes" : 173,
+     "ip" : "10.0.0.15",
+     "mac" : [
+      "02:ce:00:00:0e:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 5094
+    },
+    "dstPayload8" : "010100000001000d",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700100170000,
+    "hartip" : {
+     "hostType" : [
+      "primary"
+     ],
+     "hostTypeCnt" : 1,
+     "messageId" : [
+      "0",
+      "2",
+      "3"
+     ],
+     "messageIdCnt" : 3,
+     "messageIdName" : [
+      "keep-alive",
+      "session-initiate",
+      "token-passing-pdu"
+     ],
+     "messageIdNameCnt" : 3,
+     "messageType" : [
+      "0",
+      "1",
+      "2"
+     ],
+     "messageTypeCnt" : 3,
+     "messageTypeName" : [
+      "publish",
+      "request",
+      "response"
+     ],
+     "messageTypeNameCnt" : 3,
+     "version" : [
+      1
+     ],
+     "versionCnt" : 1
+    },
+    "ipProtocol" : 17,
+    "lastPacket" : 1700100170200,
+    "length" : 200,
+    "network" : {
+     "bytes" : 278,
+     "community_id" : "1:CPmrPoXq4sUOmt5vCZLCf0tSsaU=",
+     "packets" : 5
+    },
+    "node" : "test",
+    "packetLen" : [
+     71,
+     71,
+     66,
+     66,
+     84
+    ],
+    "packetPos" : [
+     23435,
+     23506,
+     23577,
+     23643,
+     23709
+    ],
+    "packetRange" : {
+     "gte" : 1700100170000,
+     "lte" : 1700100170200
+    },
+    "protocol" : [
+     "hartip",
+     "udp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 47
+    },
+    "source" : {
+     "bytes" : 105,
+     "ip" : "10.0.0.14",
+     "mac" : [
+      "02:ce:00:00:0e:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 2,
+     "port" : 50032
+    },
+    "srcPayload8" : "010000000001000d",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "zeek:intel"
+    ],
+    "tagsCnt" : 1,
+    "totDataBytes" : 68,
+    "zeekintel" : [
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.dst"
+     },
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.src"
+     }
+    ],
+    "zeekintelCnt" : 2
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 61
+    },
+    "destination" : {
+     "bytes" : 321,
+     "ip" : "10.0.0.17",
+     "mac" : [
+      "02:ce:00:00:10:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 5094
+    },
+    "dstPayload8" : "0101001e000a000d",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700100180000,
+    "hartip" : {
+     "errorCode" : [
+      "service-unavailable"
+     ],
+     "errorCodeCnt" : 1,
+     "hostType" : [
+      "primary"
+     ],
+     "hostTypeCnt" : 1,
+     "messageId" : [
+      "0",
+      "2",
+      "4",
+      "5",
+      "7"
+     ],
+     "messageIdCnt" : 5,
+     "messageIdName" : [
+      "direct-pdu",
+      "keep-alive",
+      "read-audit-log",
+      "session-initiate"
+     ],
+     "messageIdNameCnt" : 4,
+     "messageType" : [
+      "0",
+      "1",
+      "15"
+     ],
+     "messageTypeCnt" : 3,
+     "messageTypeName" : [
+      "nak",
+      "request",
+      "response"
+     ],
+     "messageTypeNameCnt" : 3,
+     "status" : [
+      "2",
+      "30",
+      "8"
+     ],
+     "statusCnt" : 3,
+     "statusName" : [
+      "insecure-session-already-exists",
+      "invalid-selection",
+      "set-to-nearest-possible-value"
+     ],
+     "statusNameCnt" : 3,
+     "version" : [
+      1
+     ],
+     "versionCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700100180599,
+    "length" : 599,
+    "network" : {
+     "bytes" : 814,
+     "community_id" : "1:M5HB6ebKOzF5H3hY4N48JD9rcig=",
+     "packets" : 13
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     83,
+     83,
+     83,
+     83,
+     80,
+     86,
+     79,
+     86,
+     79,
+     70
+    ],
+    "packetPos" : [
+     23793,
+     23863,
+     23933,
+     24003,
+     24086,
+     24169,
+     24252,
+     24335,
+     24415,
+     24501,
+     24580,
+     24666,
+     24745
+    ],
+    "packetRange" : {
+     "gte" : 1700100180000,
+     "lte" : 1700100180599
+    },
+    "protocol" : [
+     "hartip",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 51
+    },
+    "source" : {
+     "bytes" : 493,
+     "ip" : "10.0.0.16",
+     "mac" : [
+      "02:ce:00:00:10:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 50033
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "01000000000a000d",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "zeek:intel"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 1,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 1,
+     "psh" : 9,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 45056
+    },
+    "totDataBytes" : 112,
+    "zeekintel" : [
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.dst"
+     },
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.src"
+     }
+    ],
+    "zeekintelCnt" : 2
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 109
+    },
+    "cotp" : {
+     "class" : [
+      0
+     ],
+     "classCnt" : 1,
+     "dstTsap" : [
+      "0001"
+     ],
+     "dstTsapCnt" : 1,
+     "pdutype" : [
+      "CC",
+      "CR",
+      "DT"
+     ],
+     "pdutypeCnt" : 3,
+     "srcTsap" : [
+      "0001"
+     ],
+     "srcTsapCnt" : 1
+    },
+    "destination" : {
+     "bytes" : 350,
+     "ip" : "10.0.0.19",
+     "mac" : [
+      "02:ce:00:00:12:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 102
+    },
+    "dstPayload8" : "0300001611d00005",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700100190000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700100190549,
+    "length" : 549,
+    "mms" : {
+     "invokeId" : [
+      1
+     ],
+     "invokeIdCnt" : 1,
+     "pduType" : [
+      "confirmed-request"
+     ],
+     "pduTypeCnt" : 1,
+     "service" : [
+      "read"
+     ],
+     "serviceCnt" : 1
+    },
+    "network" : {
+     "bytes" : 837,
+     "community_id" : "1:ndbpbmloRz9Hj0rQjpaWqN1wPGs=",
+     "packets" : 12
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     92,
+     92,
+     85,
+     85,
+     87,
+     88,
+     125,
+     95,
+     70
+    ],
+    "packetPos" : [
+     24815,
+     24885,
+     24955,
+     25025,
+     25117,
+     25209,
+     25294,
+     25379,
+     25466,
+     25554,
+     25679,
+     25774
+    ],
+    "packetRange" : {
+     "gte" : 1700100190000,
+     "lte" : 1700100190549
+    },
+    "protocol" : [
+     "cotp",
+     "mms",
+     "tcp"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 80
+    },
+    "source" : {
+     "bytes" : 487,
+     "ip" : "10.0.0.18",
+     "mac" : [
+      "02:ce:00:00:12:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 50034
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "0300001611e00000",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "zeek:intel"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 1,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 1,
+     "psh" : 8,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 36864
+    },
+    "totDataBytes" : 189,
+    "zeekintel" : [
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.dst"
+     },
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.src"
+     }
+    ],
+    "zeekintelCnt" : 2
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 112
+    },
+    "cotp" : {
+     "class" : [
+      0
+     ],
+     "classCnt" : 1,
+     "dstTsap" : [
+      "0001"
+     ],
+     "dstTsapCnt" : 1,
+     "pdutype" : [
+      "CC",
+      "CR",
+      "DT"
+     ],
+     "pdutypeCnt" : 3,
+     "srcTsap" : [
+      "0001"
+     ],
+     "srcTsapCnt" : 1
+    },
+    "destination" : {
+     "bytes" : 216,
+     "ip" : "10.0.0.21",
+     "mac" : [
+      "02:ce:00:00:14:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 102
+    },
+    "dstPayload8" : "0300001611d00007",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700100200000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700100200500,
+    "length" : 500,
+    "mms" : {
+     "domain" : [
+      "FRAGLD0"
+     ],
+     "domainCnt" : 1,
+     "invokeId" : [
+      21
+     ],
+     "invokeIdCnt" : 1,
+     "item" : [
+      "FRAG$MX$Val"
+     ],
+     "itemCnt" : 1,
+     "pduType" : [
+      "confirmed-request",
+      "confirmed-response"
+     ],
+     "pduTypeCnt" : 2,
+     "service" : [
+      "read"
+     ],
+     "serviceCnt" : 1
+    },
+    "network" : {
+     "bytes" : 760,
+     "community_id" : "1:m+KDpREFPWsJz7y7oHhEVFSuHX0=",
+     "packets" : 11
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     92,
+     92,
+     87,
+     89,
+     107,
+     102,
+     87,
+     70
+    ],
+    "packetPos" : [
+     25844,
+     25914,
+     25984,
+     26054,
+     26146,
+     26238,
+     26325,
+     26414,
+     26521,
+     26623,
+     26710
+    ],
+    "packetRange" : {
+     "gte" : 1700100200000,
+     "lte" : 1700100200500
+    },
+    "protocol" : [
+     "cotp",
+     "mms",
+     "tcp"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 54
+    },
+    "source" : {
+     "bytes" : 544,
+     "ip" : "10.0.0.20",
+     "mac" : [
+      "02:ce:00:00:14:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 50035
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "0300001611e00000",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "zeek:intel"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 1,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 1,
+     "psh" : 7,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 36864
+    },
+    "totDataBytes" : 166,
+    "zeekintel" : [
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.dst"
+     },
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.src"
+     }
+    ],
+    "zeekintelCnt" : 2
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 67685
+    },
+    "cotp" : {
+     "class" : [
+      0
+     ],
+     "classCnt" : 1,
+     "dstTsap" : [
+      "0001"
+     ],
+     "dstTsapCnt" : 1,
+     "pdutype" : [
+      "CC",
+      "CR",
+      "DT"
+     ],
+     "pdutypeCnt" : 3,
+     "srcTsap" : [
+      "0001"
+     ],
+     "srcTsapCnt" : 1
+    },
+    "destination" : {
+     "bytes" : 3146,
+     "ip" : "10.0.0.23",
+     "mac" : [
+      "02:ce:00:00:16:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 57,
+     "port" : 102
+    },
+    "dstPayload8" : "0300001611d00009",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700100220000,
+    "initRTT" : 10,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700100221149,
+    "length" : 1149,
+    "mms" : {
+     "domain" : [
+      "AFTERLD0"
+     ],
+     "domainCnt" : 1,
+     "invokeId" : [
+      "32",
+      "33"
+     ],
+     "invokeIdCnt" : 2,
+     "item" : [
+      "AFTER$MX$Val"
+     ],
+     "itemCnt" : 1,
+     "pduType" : [
+      "confirmed-request",
+      "confirmed-response"
+     ],
+     "pduTypeCnt" : 2,
+     "service" : [
+      "read"
+     ],
+     "serviceCnt" : 1
+    },
+    "network" : {
+     "bytes" : 74017,
+     "community_id" : "1:sfjNrr1AsrcTnWXyFGlqIBDH6Y0=",
+     "packets" : 116
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     92,
+     70,
+     92,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     1477,
+     70,
+     97,
+     70,
+     109,
+     70,
+     131,
+     70,
+     89,
+     70,
+     90,
+     70,
+     77,
+     70,
+     70
+    ],
+    "packetPos" : [
+     26780,
+     26850,
+     26920,
+     26990,
+     27082,
+     27152,
+     27244,
+     27314,
+     28791,
+     28861,
+     30338,
+     30408,
+     31885,
+     31955,
+     33432,
+     33502,
+     34979,
+     35049,
+     36526,
+     36596,
+     38073,
+     38143,
+     39620,
+     39690,
+     41167,
+     41237,
+     42714,
+     42784,
+     44261,
+     44331,
+     45808,
+     45878,
+     47355,
+     47425,
+     48902,
+     48972,
+     50449,
+     50519,
+     51996,
+     52066,
+     53543,
+     53613,
+     55090,
+     55160,
+     56637,
+     56707,
+     58184,
+     58254,
+     59731,
+     59801,
+     61278,
+     61348,
+     62825,
+     62895,
+     64372,
+     64442,
+     65919,
+     65989,
+     67466,
+     67536,
+     69013,
+     69083,
+     70560,
+     70630,
+     72107,
+     72177,
+     73654,
+     73724,
+     75201,
+     75271,
+     76748,
+     76818,
+     78295,
+     78365,
+     79842,
+     79912,
+     81389,
+     81459,
+     82936,
+     83006,
+     84483,
+     84553,
+     86030,
+     86100,
+     87577,
+     87647,
+     89124,
+     89194,
+     90671,
+     90741,
+     92218,
+     92288,
+     93765,
+     93835,
+     95312,
+     95382,
+     96859,
+     96929,
+     98406,
+     98476,
+     99953,
+     100023,
+     101500,
+     101570,
+     101667,
+     101737,
+     101846,
+     101916,
+     102047,
+     102117,
+     102206,
+     102276,
+     102366,
+     102436,
+     102513,
+     102583
+    ],
+    "packetRange" : {
+     "gte" : 1700100220000,
+     "lte" : 1700100221149
+    },
+    "protocol" : [
+     "cotp",
+     "mms",
+     "tcp"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 68
+    },
+    "source" : {
+     "bytes" : 70871,
+     "ip" : "10.0.0.22",
+     "mac" : [
+      "02:ce:00:00:16:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 59,
+     "port" : 50036
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "0300001611e00000",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cotp:tsdu-too-long",
+     "zeek:intel"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 57,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 1,
+     "psh" : 56,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 36864
+    },
+    "totDataBytes" : 67753,
+    "zeekintel" : [
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.dst"
+     },
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.src"
+     }
+    ],
+    "zeekintelCnt" : 2
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 154
+    },
+    "cotp" : {
+     "class" : [
+      2
+     ],
+     "classCnt" : 1,
+     "dstTsap" : [
+      "0001"
+     ],
+     "dstTsapCnt" : 1,
+     "pdutype" : [
+      "CC",
+      "CR",
+      "DT"
+     ],
+     "pdutypeCnt" : 3,
+     "srcTsap" : [
+      "0001"
+     ],
+     "srcTsapCnt" : 1
+    },
+    "destination" : {
+     "bytes" : 130,
+     "ip" : "10.0.0.25",
+     "mac" : [
+      "02:ce:00:00:18:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 2,
+     "port" : 102
+    },
+    "dstPayload8" : "0300001611d0000b",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700100230000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700100230400,
+    "length" : 400,
+    "mms" : {
+     "domain" : [
+      "C2FRAGLD0",
+      "CLASS2LD0"
+     ],
+     "domainCnt" : 2,
+     "invokeId" : [
+      "34",
+      "35"
+     ],
+     "invokeIdCnt" : 2,
+     "item" : [
+      "C2$MX$Val",
+      "C2F$MX$Val"
+     ],
+     "itemCnt" : 2,
+     "pduType" : [
+      "confirmed-request"
+     ],
+     "pduTypeCnt" : 1,
+     "service" : [
+      "read"
+     ],
+     "serviceCnt" : 1
+    },
+    "network" : {
+     "bytes" : 662,
+     "community_id" : "1:qGq58KZIbhKXV5CPgg2T4HJT64A=",
+     "packets" : 9
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     92,
+     92,
+     131,
+     94,
+     117,
+     70
+    ],
+    "packetPos" : [
+     102653,
+     102723,
+     102793,
+     102863,
+     102955,
+     103047,
+     103178,
+     103272,
+     103389
+    ],
+    "packetRange" : {
+     "gte" : 1700100230000,
+     "lte" : 1700100230400
+    },
+    "protocol" : [
+     "cotp",
+     "mms",
+     "tcp"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 22
+    },
+    "source" : {
+     "bytes" : 532,
+     "ip" : "10.0.0.24",
+     "mac" : [
+      "02:ce:00:00:18:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 50037
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "0300001611e00000",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "zeek:intel"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 1,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 1,
+     "psh" : 5,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 36864
+    },
+    "totDataBytes" : 176,
+    "zeekintel" : [
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.dst"
+     },
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.src"
+     }
+    ],
+    "zeekintelCnt" : 2
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 128
+    },
+    "cotp" : {
+     "class" : [
+      0
+     ],
+     "classCnt" : 1,
+     "dstTsap" : [
+      "0001"
+     ],
+     "dstTsapCnt" : 1,
+     "pdutype" : [
+      "CC",
+      "CR",
+      "DT"
+     ],
+     "pdutypeCnt" : 3,
+     "srcTsap" : [
+      "0001"
+     ],
+     "srcTsapCnt" : 1
+    },
+    "destination" : {
+     "bytes" : 295,
+     "ip" : "10.0.0.27",
+     "mac" : [
+      "02:ce:00:00:1a:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 4,
+     "port" : 102
+    },
+    "dstPayload8" : "0300001611d0000d",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700100240000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700100240500,
+    "length" : 500,
+    "mms" : {
+     "domain" : [
+      "SCOPELD0"
+     ],
+     "domainCnt" : 1,
+     "invokeId" : [
+      "2147483649",
+      "40",
+      "41"
+     ],
+     "invokeIdCnt" : 3,
+     "item" : [
+      "BigInvoke"
+     ],
+     "itemCnt" : 1,
+     "pduType" : [
+      "confirmed-error",
+      "confirmed-request",
+      "initiate-request",
+      "initiate-response"
+     ],
+     "pduTypeCnt" : 4,
+     "service" : [
+      "getNameList",
+      "read"
+     ],
+     "serviceCnt" : 2
+    },
+    "network" : {
+     "bytes" : 801,
+     "community_id" : "1:ff3wBDatVVhleFQky+hDMsK3WPs=",
+     "packets" : 11
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     92,
+     92,
+     108,
+     108,
+     101,
+     89,
+     107,
+     70
+    ],
+    "packetPos" : [
+     103459,
+     103529,
+     103599,
+     103669,
+     103761,
+     103853,
+     103961,
+     104069,
+     104170,
+     104259,
+     104366
+    ],
+    "packetRange" : {
+     "gte" : 1700100240000,
+     "lte" : 1700100240500
+    },
+    "protocol" : [
+     "cotp",
+     "mms",
+     "tcp"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 79
+    },
+    "source" : {
+     "bytes" : 506,
+     "ip" : "10.0.0.26",
+     "mac" : [
+      "02:ce:00:00:1a:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 50038
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "0300001611e00000",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "zeek:intel"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 1,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 1,
+     "psh" : 7,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 36864
+    },
+    "totDataBytes" : 207,
+    "zeekintel" : [
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.dst"
+     },
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.src"
+     }
+    ],
+    "zeekintelCnt" : 2
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 58
+    },
+    "cotp" : {
+     "class" : [
+      0
+     ],
+     "classCnt" : 1,
+     "dstTsap" : [
+      "0001"
+     ],
+     "dstTsapCnt" : 1,
+     "pdutype" : [
+      "CC",
+      "CR",
+      "DT"
+     ],
+     "pdutypeCnt" : 3,
+     "srcTsap" : [
+      "0001"
+     ],
+     "srcTsapCnt" : 1
+    },
+    "destination" : {
+     "bytes" : 212,
+     "ip" : "10.0.0.29",
+     "mac" : [
+      "02:ce:00:00:1c:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 102
+    },
+    "dstPayload8" : "0300001611d0000f",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700100250000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700100250350,
+    "length" : 350,
+    "network" : {
+     "bytes" : 540,
+     "community_id" : "1:34gRtJlJxapnidldSUH1MljPMU4=",
+     "packets" : 8
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     92,
+     92,
+     106,
+     98,
+     70
+    ],
+    "packetPos" : [
+     104436,
+     104506,
+     104576,
+     104646,
+     104738,
+     104830,
+     104936,
+     105034
+    ],
+    "packetRange" : {
+     "gte" : 1700100250000,
+     "lte" : 1700100250350
+    },
+    "protocol" : [
+     "cotp",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 50
+    },
+    "source" : {
+     "bytes" : 328,
+     "ip" : "10.0.0.28",
+     "mac" : [
+      "02:ce:00:00:1c:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 50039
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "0300001611e00000",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "zeek:intel"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 1,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 1,
+     "psh" : 4,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 36864
+    },
+    "totDataBytes" : 108,
+    "zeekintel" : [
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.dst"
+     },
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.src"
+     }
+    ],
+    "zeekintelCnt" : 2
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 13
+    },
+    "destination" : {
+     "bytes" : 55,
+     "ip" : "10.0.0.31",
+     "mac" : [
+      "02:ce:00:00:1e:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 1,
+     "port" : 5094
+    },
+    "dstPayload8" : "020100000001000d",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700100260000,
+    "hartip" : {
+     "hostType" : [
+      "secondary"
+     ],
+     "hostTypeCnt" : 1,
+     "messageId" : [
+      0
+     ],
+     "messageIdCnt" : 1,
+     "messageIdName" : [
+      "session-initiate"
+     ],
+     "messageIdNameCnt" : 1,
+     "messageType" : [
+      "0",
+      "1"
+     ],
+     "messageTypeCnt" : 2,
+     "messageTypeName" : [
+      "request",
+      "response"
+     ],
+     "messageTypeNameCnt" : 2,
+     "version" : [
+      2
+     ],
+     "versionCnt" : 1
+    },
+    "ipProtocol" : 17,
+    "lastPacket" : 1700100260050,
+    "length" : 50,
+    "network" : {
+     "bytes" : 110,
+     "community_id" : "1:XuQpchMyWA8SbnfLyONGZzUFGFc=",
+     "packets" : 2
+    },
+    "node" : "test",
+    "packetLen" : [
+     71,
+     71
+    ],
+    "packetPos" : [
+     105104,
+     105175
+    ],
+    "packetRange" : {
+     "gte" : 1700100260000,
+     "lte" : 1700100260050
+    },
+    "protocol" : [
+     "hartip",
+     "udp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 13
+    },
+    "source" : {
+     "bytes" : 55,
+     "ip" : "10.0.0.30",
+     "mac" : [
+      "02:ce:00:00:1e:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 1,
+     "port" : 50040
+    },
+    "srcPayload8" : "020000000001000d",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "zeek:intel"
+    ],
+    "tagsCnt" : 1,
+    "totDataBytes" : 26,
+    "zeekintel" : [
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.dst"
+     },
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.src"
+     }
+    ],
+    "zeekintelCnt" : 2
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 221
+    },
+    "cotp" : {
+     "class" : [
+      0
+     ],
+     "classCnt" : 1,
+     "dstTsap" : [
+      "0001"
+     ],
+     "dstTsapCnt" : 1,
+     "pdutype" : [
+      "CC",
+      "CR",
+      "DT"
+     ],
+     "pdutypeCnt" : 3,
+     "srcTsap" : [
+      "0001"
+     ],
+     "srcTsapCnt" : 1
+    },
+    "destination" : {
+     "bytes" : 216,
+     "ip" : "10.0.0.33",
+     "mac" : [
+      "02:ce:00:00:20:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 102
+    },
+    "dstPayload8" : "0300001611d00011",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700100270000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700100270450,
+    "length" : 450,
+    "mms" : {
+     "domain" : [
+      "PCTX5LD0"
+     ],
+     "domainCnt" : 1,
+     "invokeId" : [
+      51
+     ],
+     "invokeIdCnt" : 1,
+     "item" : [
+      "P5$MX$Val"
+     ],
+     "itemCnt" : 1,
+     "pduType" : [
+      "confirmed-request"
+     ],
+     "pduTypeCnt" : 1,
+     "service" : [
+      "read"
+     ],
+     "serviceCnt" : 1
+    },
+    "network" : {
+     "bytes" : 815,
+     "community_id" : "1:qZsz1mgAda9M3SNT/F+/h39aZYM=",
+     "packets" : 10
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     92,
+     92,
+     181,
+     100,
+     102,
+     128,
+     70
+    ],
+    "packetPos" : [
+     105246,
+     105316,
+     105386,
+     105456,
+     105548,
+     105640,
+     105821,
+     105921,
+     106023,
+     106151
+    ],
+    "packetRange" : {
+     "gte" : 1700100270000,
+     "lte" : 1700100270450
+    },
+    "protocol" : [
+     "cotp",
+     "mms",
+     "tcp"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 54
+    },
+    "source" : {
+     "bytes" : 599,
+     "ip" : "10.0.0.32",
+     "mac" : [
+      "02:ce:00:00:20:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 50041
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "0300001611e00000",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "zeek:intel"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 1,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 1,
+     "psh" : 6,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 36864
+    },
+    "totDataBytes" : 275,
+    "zeekintel" : [
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.dst"
+     },
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.src"
+     }
+    ],
+    "zeekintelCnt" : 2
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 8828
+    },
+    "cotp" : {
+     "class" : [
+      0
+     ],
+     "classCnt" : 1,
+     "dstTsap" : [
+      "0001"
+     ],
+     "dstTsapCnt" : 1,
+     "pdutype" : [
+      "CC",
+      "CR",
+      "DT"
+     ],
+     "pdutypeCnt" : 3,
+     "srcTsap" : [
+      "0001"
+     ],
+     "srcTsapCnt" : 1
+    },
+    "destination" : {
+     "bytes" : 616,
+     "ip" : "10.0.0.35",
+     "mac" : [
+      "02:ce:00:00:22:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 11,
+     "port" : 102
+    },
+    "dstPayload8" : "0300001611d00013",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700100280000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700100281149,
+    "length" : 1149,
+    "mms" : {
+     "domain" : [
+      "AFTERBIGLD0",
+      "BIGLD0"
+     ],
+     "domainCnt" : 2,
+     "invokeId" : [
+      "52",
+      "53"
+     ],
+     "invokeIdCnt" : 2,
+     "item" : [
+      "AB$MX$Val",
+      "Big000$MX$Val",
+      "Big001$MX$Val",
+      "Big002$MX$Val",
+      "Big003$MX$Val",
+      "Big004$MX$Val",
+      "Big005$MX$Val",
+      "Big006$MX$Val",
+      "Big007$MX$Val",
+      "Big008$MX$Val",
+      "Big009$MX$Val",
+      "Big010$MX$Val",
+      "Big011$MX$Val",
+      "Big012$MX$Val",
+      "Big013$MX$Val",
+      "Big014$MX$Val",
+      "Big015$MX$Val"
+     ],
+     "itemCnt" : 17,
+     "pduType" : [
+      "confirmed-request"
+     ],
+     "pduTypeCnt" : 1,
+     "service" : [
+      "read"
+     ],
+     "serviceCnt" : 1
+    },
+    "network" : {
+     "bytes" : 10146,
+     "community_id" : "1:wKB42BprJD4OLAPgC+T5QQqGykU=",
+     "packets" : 24
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     92,
+     70,
+     92,
+     70,
+     1470,
+     70,
+     1470,
+     70,
+     1470,
+     70,
+     1470,
+     70,
+     1470,
+     70,
+     1470,
+     70,
+     415,
+     70,
+     131,
+     70,
+     70
+    ],
+    "packetPos" : [
+     106221,
+     106291,
+     106361,
+     106431,
+     106523,
+     106593,
+     106685,
+     106755,
+     108225,
+     108295,
+     109765,
+     109835,
+     111305,
+     111375,
+     112845,
+     112915,
+     114385,
+     114455,
+     115925,
+     115995,
+     116410,
+     116480,
+     116611,
+     116681
+    ],
+    "packetRange" : {
+     "gte" : 1700100280000,
+     "lte" : 1700100281149
+    },
+    "protocol" : [
+     "cotp",
+     "mms",
+     "tcp"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 22
+    },
+    "source" : {
+     "bytes" : 9530,
+     "ip" : "10.0.0.34",
+     "mac" : [
+      "02:ce:00:00:22:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 13,
+     "port" : 50042
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "0300001611e00000",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "zeek:intel"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 11,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 1,
+     "psh" : 10,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 36864
+    },
+    "totDataBytes" : 8850,
+    "zeekintel" : [
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.dst"
+     },
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.src"
+     }
+    ],
+    "zeekintelCnt" : 2
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
      "bytes" : 12
     },
     "destination" : {

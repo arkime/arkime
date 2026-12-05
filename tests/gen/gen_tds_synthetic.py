@@ -572,6 +572,22 @@ def sec_mars_cleartext():
     return f.done()
 
 
+def sec_short_header():
+    # Payloads too short to hold the 8 byte TDS header. The content
+    # classifiers for LOGIN7 and PRELOGIN match on only two bytes, so these
+    # reach tds_classify, which read the packet length out of offsets 2 and 3
+    # before checking there was a header to read it from. Fuzzing caught the
+    # read running one byte past a 3 byte payload. None of these can be TDS,
+    # so the session must not be, and the length checks that follow would
+    # have turned every one of them down anyway.
+    f = Flow(51028, TS_START + 210)
+    f.c(bytes([0x12, 0x01]))
+    f.c(bytes([0x12, 0x01, 0x00]))
+    f.c(bytes([0x10, 0x01]))
+    f.c(bytes([0x10, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00]))
+    return f.done()
+
+
 SECTIONS = [
     sec_encrypt_on,
     sec_client_cert,
@@ -594,6 +610,7 @@ SECTIONS = [
     sec_second_prelogin,
     sec_onesided_tls,
     sec_mars_cleartext,
+    sec_short_header,
 ]
 
 

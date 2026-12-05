@@ -5263,6 +5263,64 @@ sub sessions3Update
         }
       }
     },
+    "hartip" : {
+      "properties" : {
+        "errorCode" : {
+          "type" : "keyword"
+        },
+        "errorCodeCnt" : {
+          "type" : "long"
+        },
+        "hostType" : {
+          "type" : "keyword"
+        },
+        "hostTypeCnt" : {
+          "type" : "long"
+        },
+        "messageId" : {
+          "type" : "long"
+        },
+        "messageIdCnt" : {
+          "type" : "long"
+        },
+        "messageIdName" : {
+          "type" : "keyword"
+        },
+        "messageIdNameCnt" : {
+          "type" : "long"
+        },
+        "messageType" : {
+          "type" : "long"
+        },
+        "messageTypeCnt" : {
+          "type" : "long"
+        },
+        "messageTypeName" : {
+          "type" : "keyword"
+        },
+        "messageTypeNameCnt" : {
+          "type" : "long"
+        },
+        "status" : {
+          "type" : "long"
+        },
+        "statusCnt" : {
+          "type" : "long"
+        },
+        "statusName" : {
+          "type" : "keyword"
+        },
+        "statusNameCnt" : {
+          "type" : "long"
+        },
+        "version" : {
+          "type" : "long"
+        },
+        "versionCnt" : {
+          "type" : "long"
+        }
+      }
+    },
     "http" : {
       "properties" : {
         "authType" : {
@@ -5847,6 +5905,40 @@ sub sessions3Update
           "type" : "long"
         },
         "siCnt" : {
+          "type" : "long"
+        }
+      }
+    },
+    "mms" : {
+      "properties" : {
+        "domain" : {
+          "type" : "keyword"
+        },
+        "domainCnt" : {
+          "type" : "long"
+        },
+        "invokeId" : {
+          "type" : "long"
+        },
+        "invokeIdCnt" : {
+          "type" : "long"
+        },
+        "item" : {
+          "type" : "keyword"
+        },
+        "itemCnt" : {
+          "type" : "long"
+        },
+        "pduType" : {
+          "type" : "keyword"
+        },
+        "pduTypeCnt" : {
+          "type" : "long"
+        },
+        "service" : {
+          "type" : "keyword"
+        },
+        "serviceCnt" : {
           "type" : "long"
         }
       }

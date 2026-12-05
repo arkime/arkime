@@ -40,7 +40,7 @@ cmp_ok($count, '<', $limit, "sessions3 mapping fits inside the configured limit"
 
 # Groups added for the OT and MSSQL parsers must actually be in the template
 my $props = $template->{mappings}->{properties};
-my @missing = grep { !exists $props->{$_} } qw(bsap cotp iec104 profinet tds s7comm modbus dnp3);
+my @missing = grep { !exists $props->{$_} } qw(bsap cotp hartip iec104 mms profinet tds s7comm modbus dnp3);
 is_deeply(\@missing, [], "parser field groups are in the sessions3 template");
 
 # Groups are not enough: a field added to a parser after its group was mapped
@@ -48,7 +48,9 @@ is_deeply(\@missing, [], "parser field groups are in the sessions3 template");
 my %wanted = (
     bsap     => [qw(msgFunc appFunc func sequence nodeStatus respStatus variable)],
     cotp     => [qw(pdutype srcTsap dstTsap class)],
+    hartip   => [qw(version messageType messageTypeName messageId messageIdName status statusName hostType errorCode)],
     iec104   => [qw(apdu func typeid typeName cot cotName asduAddr ioa)],
+    mms      => [qw(pduType service invokeId domain item)],
     profinet => [qw(frame service option stationName vendorValue vendorId deviceId ip cmInterface cmService)],
     tds      => [qw(version encryption instance)],
 );

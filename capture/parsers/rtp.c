@@ -152,7 +152,10 @@ LOCAL void rtp_init_seq(RTPStream_t *stream, uint16_t seq)
 }
 
 /******************************************************************************/
-// Move the seen window forward n sequence numbers to a new maxSeq, which was received
+// Move the seen window forward n sequence numbers to a new maxSeq, which was received.
+// The shift drops the oldest bits off the top on purpose, that being what makes it a
+// window, so the integer sanitizer's unsigned shift base check is not wanted here.
+SUPPRESS_UNSIGNED_INTEGER_OVERFLOW
 LOCAL void rtp_seen_advance(RTPStream_t *stream, uint16_t n)
 {
     stream->seen = (n >= RTP_SEEN_WINDOW ? 0 : stream->seen << n) | 1;
@@ -171,8 +174,15 @@ LOCAL int rtp_seen(const RTPStream_t *stream, uint16_t behind)
 // received again is ignored. Returns 1 if the packet belongs to the stream.
 LOCAL int rtp_update_seq(RTPStream_t *stream, uint16_t seq)
 {
-    const uint16_t udelta = seq - stream->maxSeq;
-    const uint16_t behind = stream->maxSeq - seq;
+    // Both differences are meant to wrap: the sequence number space is mod
+    // 2^16, so a packet one before maxSeq gives a behind of 1 and a udelta of
+    // 65535. C promotes the uint16_t operands to int first, so that wrap
+    // arrives as a narrowing conversion of a negative value. The casts say it
+    // is intended, which is also what keeps the integer sanitizer quiet: the
+    // conversion both truncates and changes sign, so it is not the check
+    // SUPPRESS_INT_CONVERSION covers.
+    const uint16_t udelta = (uint16_t)(seq - stream->maxSeq);
+    const uint16_t behind = (uint16_t)(stream->maxSeq - seq);
 
     // A packet received again, common when traffic is captured at several points.
     // The copy may come right after it or a few packets later.
