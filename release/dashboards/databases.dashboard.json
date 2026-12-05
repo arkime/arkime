@@ -152,6 +152,44 @@
       },
       {
         "id": "w14",
+        "field": "user",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "MSSQL users",
+        "expression": "protocols == tds"
+      },
+      {
+        "id": "w15",
+        "field": "tds.version",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "MSSQL versions"
+      },
+      {
+        "id": "w16",
+        "field": "tds.encryption",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 6,
+        "other": true,
+        "title": "MSSQL encryption negotiated"
+      },
+      {
+        "id": "w17",
+        "field": "tds.instance",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "MSSQL instances"
+      },
+      {
+        "id": "w18",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -165,7 +203,7 @@
         "title": "Database tree: clients to servers (click a host to re-root)"
       },
       {
-        "id": "w15",
+        "id": "w19",
         "field": "stoptime",
         "fields": [
           "stoptime",
@@ -175,7 +213,7 @@
           "protocols",
           "mysql.user",
           "postgresql.user",
-          "oracle.user"
+          "tds.encryption"
         ],
         "viewMode": "sessions",
         "width": 4,
@@ -202,6 +240,10 @@
       "PostgreSQL users": "PostgreSQL-Benutzer",
       "Oracle users": "Oracle-Benutzer",
       "PostgreSQL databases": "PostgreSQL-Datenbanken",
+      "MSSQL users": "MSSQL-Benutzer",
+      "MSSQL versions": "MSSQL-Versionen",
+      "MSSQL encryption negotiated": "Verhandelte MSSQL-Verschlüsselung",
+      "MSSQL instances": "MSSQL-Instanzen",
       "Database tree: clients to servers (click a host to re-root)": "Datenbankbaum: Clients zu Servern (Host anklicken, um ihn zur Wurzel zu machen)"
     },
     "es": {
@@ -221,6 +263,10 @@
       "PostgreSQL users": "Usuarios PostgreSQL",
       "Oracle users": "Usuarios Oracle",
       "PostgreSQL databases": "Bases de datos PostgreSQL",
+      "MSSQL users": "Usuarios de MSSQL",
+      "MSSQL versions": "Versiones de MSSQL",
+      "MSSQL encryption negotiated": "Cifrado MSSQL negociado",
+      "MSSQL instances": "Instancias de MSSQL",
       "Database tree: clients to servers (click a host to re-root)": "Árbol de bases de datos: clientes a servidores (haz clic en un host para cambiar la raíz)"
     },
     "et": {
@@ -240,6 +286,10 @@
       "PostgreSQL users": "PostgreSQL-kasutajad",
       "Oracle users": "Oracle'i kasutajad",
       "PostgreSQL databases": "PostgreSQL-andmebaasid",
+      "MSSQL users": "MSSQL-i kasutajad",
+      "MSSQL versions": "MSSQL-i versioonid",
+      "MSSQL encryption negotiated": "Kokkulepitud MSSQL-i krüpteerimine",
+      "MSSQL instances": "MSSQL-i eksemplarid",
       "Database tree: clients to servers (click a host to re-root)": "Andmebaasipuu: kliendid serveriteni (juure muutmiseks klõpsa hostil)"
     },
     "fr": {
@@ -259,6 +309,10 @@
       "PostgreSQL users": "Utilisateurs PostgreSQL",
       "Oracle users": "Utilisateurs Oracle",
       "PostgreSQL databases": "Bases de données PostgreSQL",
+      "MSSQL users": "Utilisateurs MSSQL",
+      "MSSQL versions": "Versions MSSQL",
+      "MSSQL encryption negotiated": "Chiffrement MSSQL négocié",
+      "MSSQL instances": "Instances MSSQL",
       "Database tree: clients to servers (click a host to re-root)": "Arbre des bases de données : des clients vers les serveurs (cliquez sur un hôte pour en faire la racine)"
     },
     "ja": {
@@ -278,6 +332,10 @@
       "PostgreSQL users": "PostgreSQL ユーザー",
       "Oracle users": "Oracle ユーザー",
       "PostgreSQL databases": "PostgreSQL データベース",
+      "MSSQL users": "MSSQL ユーザー",
+      "MSSQL versions": "MSSQL バージョン",
+      "MSSQL encryption negotiated": "ネゴシエートされた MSSQL 暗号化",
+      "MSSQL instances": "MSSQL インスタンス",
       "Database tree: clients to servers (click a host to re-root)": "データベースツリー: クライアントからサーバーへ (ホストをクリックでルート変更)"
     },
     "ko": {
@@ -297,6 +355,10 @@
       "PostgreSQL users": "PostgreSQL 사용자",
       "Oracle users": "Oracle 사용자",
       "PostgreSQL databases": "PostgreSQL 데이터베이스",
+      "MSSQL users": "MSSQL 사용자",
+      "MSSQL versions": "MSSQL 버전",
+      "MSSQL encryption negotiated": "협상된 MSSQL 암호화",
+      "MSSQL instances": "MSSQL 인스턴스",
       "Database tree: clients to servers (click a host to re-root)": "데이터베이스 트리: 클라이언트에서 서버로 (호스트를 클릭해 루트 변경)"
     },
     "pt-BR": {
@@ -316,6 +378,10 @@
       "PostgreSQL users": "Usuários PostgreSQL",
       "Oracle users": "Usuários Oracle",
       "PostgreSQL databases": "Bancos de dados PostgreSQL",
+      "MSSQL users": "Usuários do MSSQL",
+      "MSSQL versions": "Versões do MSSQL",
+      "MSSQL encryption negotiated": "Criptografia MSSQL negociada",
+      "MSSQL instances": "Instâncias do MSSQL",
       "Database tree: clients to servers (click a host to re-root)": "Árvore de bancos de dados: clientes para servidores (clique em um host para torná-lo a raiz)"
     },
     "zh": {
@@ -335,6 +401,10 @@
       "PostgreSQL users": "PostgreSQL 用户",
       "Oracle users": "Oracle 用户",
       "PostgreSQL databases": "PostgreSQL 数据库",
+      "MSSQL users": "MSSQL 用户",
+      "MSSQL versions": "MSSQL 版本",
+      "MSSQL encryption negotiated": "协商的 MSSQL 加密",
+      "MSSQL instances": "MSSQL 实例",
       "Database tree: clients to servers (click a host to re-root)": "数据库树：客户端到服务器（点击主机可重设根节点）"
     },
     "x-pl": {
@@ -354,6 +424,10 @@
       "PostgreSQL users": "OstgreSQLpay usersway",
       "Oracle users": "Oracleway usersway",
       "PostgreSQL databases": "OstgreSQLpay atabasesday",
+      "MSSQL users": "MSSQLay usersway",
+      "MSSQL versions": "MSSQLay ersionsvay",
+      "MSSQL encryption negotiated": "MSSQLay encryptionway egotiatednay",
+      "MSSQL instances": "MSSQLay instancesway",
       "Database tree: clients to servers (click a host to re-root)": "Atabaseday eetray: ientsclay otay erverssay (ickclay away osthay otay eray-ootray)"
     }
   }

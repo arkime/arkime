@@ -94,6 +94,10 @@ LOCAL void tcp_packet_finish(ArkimeSession_t *session)
 
     ArkimeTcpDataHead_t *const tcpData = &session->tcpData;
 
+    /* Until a SYN or tcp_sync_no_syn there is no tcpSeq to compare with */
+    if (!session->haveTcpSession)
+        return;
+
 #ifdef DEBUG_TCP
     LOG("START %u %u", session->tcpData.tcpSeq[0], session->tcpData.tcpSeq[1]);
     DLL_FOREACH(td_, tcpData, ftd) {
@@ -105,8 +109,9 @@ LOCAL void tcp_packet_finish(ArkimeSession_t *session)
         const int which = ftd->packet->direction;
         const uint32_t tcpSeq = session->tcpData.tcpSeq[which];
 
-        /* The sequence number we are looking for is past the start of the packet */
-        if (tcpSeq >= ftd->seq) {
+        /* The sequence number we are looking for is past the start of the packet.
+         * Wrap aware, a packet that starts before the wrap is not ahead of a tcpSeq after it. */
+        if (tcp_sequence_diff(ftd->seq, tcpSeq) >= 0) {
 
             /* The sequence number we are looking for is past the end of the packet, free it */
             if (tcp_sequence_diff(tcpSeq, (uint32_t)(ftd->seq + ftd->len)) <= 0) {
@@ -129,17 +134,35 @@ LOCAL void tcp_packet_finish(ArkimeSession_t *session)
             const uint8_t *data = ftd->packet->pkt + ftd->dataOffset + offset;
             const int len = ftd->len - offset;
 
+            const int prior = session->firstBytesLen[which];
             if (session->firstBytesLen[which] < 8) {
                 int copy = MIN(8 - session->firstBytesLen[which], len);
                 memcpy(session->firstBytes[which] + session->firstBytesLen[which], data, copy);
                 session->firstBytesLen[which] += copy;
             }
 
+            gboolean processed = FALSE;
             if (session->totalDatabytes[which] == session->consumed[which]) {
                 arkime_parsers_classify_tcp(session, data, len, which);
+            } else if (prior > 0 && prior < 8 && session->totalDatabytes[which] == (uint32_t)prior &&
+                       session->consumed[which] == 0 && session->parserNum == 0) {
+                /* The direction started with a few bytes, too few to tell what it is, and
+                 * nothing has claimed the session. firstBytes still has all of them, so
+                 * classify again with them in front, and a parser that is added starts
+                 * from the first byte. */
+                uint8_t *both = malloc(prior + len);
+                memcpy(both, session->firstBytes[which], prior);
+                memcpy(both + prior, data, len);
+                arkime_parsers_classify_tcp(session, both, prior + len, which);
+                if (session->parserNum > 0) {
+                    arkime_packet_process_data(session, both, prior + len, which);
+                    processed = TRUE;
+                }
+                free(both);
             }
 
-            arkime_packet_process_data(session, data, len, which);
+            if (!processed)
+                arkime_packet_process_data(session, data, len, which);
             session->tcpData.tcpSeq[which] += len;
             session->databytes[which] += len;
             session->totalDatabytes[which] += len;
@@ -158,6 +181,60 @@ LOCAL void tcp_packet_finish(ArkimeSession_t *session)
             return;
         }
     }
+}
+/******************************************************************************/
+// Data sent with a SYN or SYN-ACK is the first data of its direction, whether or not the
+// other side ends up taking it: fast open acks it in the SYN-ACK, some stacks ack it after
+// the handshake and others make the sender send it again, which is then a retransmit of
+// bytes we already have. Returns if the packet should be freed.
+SUPPRESS_ALIGNMENT
+LOCAL int tcp_syn_data(ArkimeSession_t *session, ArkimePacket_t *const packet, const struct tcphdr *tcphdr, uint32_t seq, int len)
+{
+    ArkimeTcpDataHead_t *const tcpData = &session->tcpData;
+
+    // Already have these bytes, a SYN sent again
+    if (tcp_sequence_diff(tcpData->tcpSeq[packet->direction], (uint32_t)(seq + len)) <= 0)
+        return 1;
+
+    // SYN data starts at or before tcpSeq, the SYN that carries it is what set tcpSeq.
+    // A SYN with another ISN ahead of that isn't this connection's data, and queued it
+    // would never drain and would hold up everything behind it.
+    if (tcp_sequence_diff(tcpData->tcpSeq[packet->direction], seq) > 0)
+        return 1;
+
+    if (DLL_COUNT(td_, tcpData) > maxTcpOutOfOrderPackets)
+        return 1;
+
+    ArkimeTcpData_t            *ftd, *after = NULL;
+    ArkimeTcpData_t            *td = ARKIME_TYPE_ALLOC(ArkimeTcpData_t);
+
+    td->packet = packet;
+    td->ack = ntohl(tcphdr->th_ack);
+    td->seq = seq;
+    td->len = len;
+    td->dataOffset = packet->payloadOffset + 4 * tcphdr->th_off;
+
+    // SYN data is the first data of its direction, so a plain SYN goes at the head.
+    // A SYN-ACK answers a SYN, so it goes after the other direction's data that is
+    // already queued whether or not its ack covers it: a server that declines the
+    // fast open data still sent its SYN-ACK after that data was on the wire. Going
+    // by the ack instead would put it in front of the data it had not acked, and
+    // tcp_packet_finish returns at the first entry that isn't contiguous, so the
+    // order it is queued in is the order parsers see it in.
+    if (tcphdr->th_flags & TH_ACK) {
+        DLL_FOREACH(td_, tcpData, ftd) {
+            if (ftd->packet->direction == packet->direction)
+                break;
+            after = ftd;
+        }
+    }
+
+    if (after) {
+        DLL_ADD_AFTER(td_, tcpData, after, td);
+    } else {
+        DLL_PUSH_HEAD(td_, tcpData, td);
+    }
+    return 0;
 }
 /******************************************************************************/
 // Never saw the handshake, start each direction at its lowest queued seq, tcp_packet_finish processes what is contiguous
@@ -257,10 +334,12 @@ LOCAL int tcp_packet_process(ArkimeSession_t *const session, ArkimePacket_t *con
                 session->tcpData.synAckSeen |= (1 << packet->direction);
 
                 // Linkage 1: this syn-ack acknowledges the syn we actually observed, so the
-                // responder demonstrably received it.
+                // responder demonstrably received it. A fast open syn-ack also acks the
+                // data that was on the syn, which is as far as tcpSeq has got.
                 const int saOther = (packet->direction + 1) & 1;
                 if ((session->tcpData.synSeen & (1 << saOther)) &&
-                    ntohl(tcphdr->th_ack) == session->tcpData.synISN[saOther] + 1)
+                    (ntohl(tcphdr->th_ack) == session->tcpData.synISN[saOther] + 1 ||
+                     ((session->synSet & (1 << saOther)) && ntohl(tcphdr->th_ack) == session->tcpData.tcpSeq[saOther])))
                     session->tcpData.synValidated |= (1 << saOther);
             }
 
@@ -307,6 +386,9 @@ LOCAL int tcp_packet_process(ArkimeSession_t *const session, ArkimePacket_t *con
             session->tcpData.tcpSeq[packet->direction] = seq + 1;
             session->synSet |= (1 << packet->direction);
         }
+
+        if (len > 0 && !session->stopTCP)
+            return tcp_syn_data(session, packet, tcphdr, seq + 1, len);
         return 1;
     }
 

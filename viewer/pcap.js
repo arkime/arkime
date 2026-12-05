@@ -1904,26 +1904,36 @@ class Pcap {
   /// ///////////////////////////////////////////////////////////////////////////////
 
   // --------------------------------------------------------------------------
-  // Build the datagram from the decoded fragments of it that have been seen so far.
-  // Returns undefined when there are still holes.
+  // Build the datagram from the decoded fragments of it that have been seen so far, which
+  // are in the order they were saved. Returns undefined when there are still holes.
+  // Same choices as capture (arkime_packet_frags_process): the first last fragment says
+  // where the datagram ends, and where fragments overlap the one with the lowest offset
+  // wins, the first one saved when they start at the same place.
   static #defragStitch (fragPackets, last) {
-    const frags = fragPackets.map(p => p.ip.frag).sort((a, b) => a.off - b.off);
-    if (frags[0].off !== 0 || !frags.some(f => !f.more)) { return undefined; }
+    const seen = fragPackets.map(p => p.ip.frag);
+    const lastFrag = seen.find(f => !f.more);
+    if (!lastFrag) { return undefined; }
+    const total = lastFrag.off + lastFrag.payload.length;
 
-    // Same as capture, the datagram goes as far as any fragment does. Capture drops
-    // datagrams whose fragments disagree where they end, so this is the last fragment's end.
-    let total = 0;
+    const frags = seen.toSorted((a, b) => a.off - b.off); // stable, so ties stay in saved order
+    let covered = 0;
     for (const frag of frags) {
-      if (frag.off > total) { return undefined; } // a hole
-      total = Math.max(total, frag.off + frag.payload.length);
+      if (frag.off > covered) { return undefined; } // a hole
+      covered = Math.max(covered, frag.off + frag.payload.length);
+      if (covered >= total) { break; }
     }
+    if (covered < total) { return undefined; }
 
     const first = frags[0];
     const buffer = Buffer.alloc(first.hdrLen + total);
     first.buffer.copy(buffer, 0, 0, first.hdrLen);
+    covered = 0;
     for (const frag of frags) {
-      // capture only reassembles when overlapping bytes are the same, so the order doesn't matter
-      frag.payload.copy(buffer, first.hdrLen + frag.off);
+      const end = Math.min(frag.off + frag.payload.length, total);
+      if (end <= covered) { continue; }
+      const from = Math.max(frag.off, covered);
+      frag.payload.copy(buffer, first.hdrLen + from, from - frag.off, end - frag.off);
+      covered = end;
     }
 
     // Everything below ip is from the fragment that completed the datagram, same as capture
@@ -1944,31 +1954,6 @@ class Pcap {
   }
 
   // --------------------------------------------------------------------------
-  // Could frag be part of the same datagram as the fragments in group, by the rules capture
-  // uses to drop a datagram: overlaps must be the same bytes, ip6 ones exact duplicates, and
-  // the fragments must agree where the datagram ends. Capture never saves a datagram that
-  // breaks them, so a fragment that would is from another datagram with the same key.
-  static #defragFits (packets, group, frag) {
-    const start = frag.off;
-    const end = start + frag.payload.length;
-    for (const j of group) {
-      const g = packets[j].ip.frag;
-      const gend = g.off + g.payload.length;
-      if (!frag.more && (gend > end || (!g.more && gend !== end))) { return false; }
-      if (frag.more && !g.more && end > gend) { return false; }
-      if (start >= gend || g.off >= end) { continue; }
-      if (start === g.off && end === gend && frag.more === g.more && frag.payload.equals(g.payload)) { continue; }
-      if (frag.v === 6) { return false; }
-      const ostart = Math.max(start, g.off);
-      const oend = Math.min(end, gend);
-      if (!frag.payload.subarray(ostart - start, oend - start).equals(g.payload.subarray(ostart - g.off, oend - g.off))) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  // --------------------------------------------------------------------------
   /**
    * Capture parses the reassembled datagram but saves the ip fragments that were on the
    * wire, so before anything looks at the transport layer the fragments need to be put
@@ -1981,6 +1966,11 @@ class Pcap {
   static defrag (packets, cutOff) {
     if (!packets.some(p => p?.ip?.frag)) { return packets; }
 
+    // Capture keeps every fragment with the same key together until they make a datagram,
+    // whatever they overlap or say about where it ends, and saves them all with it. So
+    // all the fragments of a key seen so far are tried as one datagram, the same way.
+    // Saved order is the order capture saw them in unless time went backwards, then a
+    // choice between two fragments can come out the other way round here.
     const groups = new Map();
     const remove = new Set();
     let warned = false;
@@ -1988,34 +1978,23 @@ class Pcap {
       // A stitched datagram can be a fragment of a tunneled datagram, so keep going
       while (packets[i]?.ip?.frag) {
         const packet = packets[i];
-        const key = `${packet.ip.frag.v}-${packet.ip.frag.depth}-${packet.ip.addr1}-${packet.ip.addr2}-${packet.ip.frag.id}`;
-        let list = groups.get(key);
-        if (!list) {
-          list = [];
-          groups.set(key, list);
-        }
-        // Capture saves a datagram's fragments merged in time order with other datagrams it was
-        // in, so two datagrams with the same key can be mixed together, keep them apart
-        let group = list.findLast(g => Pcap.#defragFits(packets, g, packet.ip.frag));
+        // Same key as capture, but for the vlan, which isn't decoded here and doesn't
+        // need to be: arkime_session_id() takes the vlan, so fragments on different
+        // vlans are in different sessions and defrag only ever sees one of them.
+        // An ip4 id is per protocol.
+        const key = `${packet.ip.frag.v}-${packet.ip.frag.depth}-${packet.ip.addr1}-${packet.ip.addr2}-${packet.ip.frag.id}-${packet.ip.frag.v === 4 ? packet.ip.frag.p : ''}`;
+        let group = groups.get(key);
         if (!group) {
           group = [];
-          if (list.length < 8) {
-            list.push(group);
-          } else {
-            group = list[list.length - 1];
-          }
+          groups.set(key, group);
         }
         group.push(i);
-        const done = () => {
-          list.splice(list.indexOf(group), 1);
-          if (list.length === 0) { groups.delete(key); }
-        };
 
         // Capture keeps at most 128 fragments and 128 duplicates of a datagram, a bigger group
         // isn't one datagram. Its fragments are left as they are, which also keeps a crafted
         // session from making every later fragment try the whole group again.
         if (group.length > 256) {
-          done();
+          groups.delete(key);
           break;
         }
 
@@ -2028,12 +2007,12 @@ class Pcap {
             console.log("WARNING - Couldn't put ip fragments back together", e.message);
             warned = true;
           }
-          done();
+          groups.delete(key);
           break;
         }
         if (!stitched) { break; }
 
-        done();
+        groups.delete(key);
         for (const j of group) { remove.add(j); }
         remove.delete(i);
         packets[i] = stitched;
@@ -2041,7 +2020,7 @@ class Pcap {
     }
 
     // What is left wasn't completed, a first ip4 fragment still starts with the transport header
-    for (const group of [...groups.values()].flat()) {
+    for (const group of groups.values()) {
       for (const i of group) {
         const frag = packets[i].ip.frag;
         if (frag.v === 4 && frag.off === 0) {
@@ -2191,15 +2170,25 @@ class Pcap {
   // --------------------------------------------------------------------------
   static async reassemble_tcp (packets, numPackets, skey) {
     try {
-    // Remove syn, rst, 0 length packets and figure out min/max seq number
+    // Remove rst and 0 length packets and figure out min/max seq number.
+    // Like capture, data on a SYN or SYN-ACK (tcp fast open) is the start of the stream,
+    // one past the SYN's seq, and the first copy wins if it is sent again later. A SYN
+    // with another ISN isn't this connection's data.
       const packets2 = [];
       const info = {};
       const keys = [];
-      for (const packet of packets) {
-        if (packet.tcp.data.length === 0 || packet.tcp.rstflag || packet.tcp.synflag) {
+      const isn = {};
+      for (let packet of packets) {
+        const key = packet.ip.addr1 + ':' + packet.tcp.sport;
+        // The ISN is the first SYN's, which most of the time has no data
+        if (packet.tcp.synflag) { isn[key] ??= packet.tcp.seq; }
+        if (packet.tcp.data.length === 0 || packet.tcp.rstflag) {
           continue;
         }
-        const key = packet.ip.addr1 + ':' + packet.tcp.sport;
+        if (packet.tcp.synflag) {
+          if (isn[key] !== packet.tcp.seq) { continue; }
+          packet = { ...packet, tcp: { ...packet.tcp, seq: (packet.tcp.seq + 1) % 0x100000000 } };
+        }
         if (!info[key]) {
           info[key] = { min: packet.tcp.seq, max: packet.tcp.seq, wrapseq: false, wrapack: false };
           keys.push(key);

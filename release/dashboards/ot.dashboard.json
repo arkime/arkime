@@ -1,11 +1,11 @@
 {
   "name": "OT",
-  "description": "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP",
+  "description": "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP",
   "data": {
     "version": 1,
     "folder": "Analysis",
     "colorScheme": "rainbow",
-    "expression": "protocols == [modbus, dnp3, bacnet, enip, cip, s7comm, s7comm-plus, opcua, synchrophasor, c1222, omron-fins, ptp]",
+    "expression": "protocols == [modbus, dnp3, bacnet, enip, cip, s7comm, s7comm-plus, cotp, opcua, synchrophasor, c1222, omron-fins, ptp, iec104, profinet, profinet-cm, bsap]",
     "widgets": [
       {
         "id": "w0",
@@ -166,7 +166,7 @@
   "i18n": {
     "de": {
       "OT": "OT",
-      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP": "Sitzungen der Betriebstechnik (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS und PTP",
+      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "Sitzungen der Betriebstechnik (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET und BSAP",
       "Analysis": "Analyse",
       "ICS sessions by protocol": "ICS-Sitzungen nach Protokoll",
       "ICS sessions": "ICS-Sitzungen",
@@ -183,7 +183,7 @@
     },
     "es": {
       "OT": "OT",
-      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP": "Sesiones de tecnología operativa (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS y PTP",
+      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "Sesiones de tecnología operativa (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET y BSAP",
       "Analysis": "Análisis",
       "ICS sessions by protocol": "Sesiones ICS por protocolo",
       "ICS sessions": "Sesiones ICS",
@@ -200,7 +200,7 @@
     },
     "et": {
       "OT": "OT",
-      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP": "Operatsioonitehnoloogia (ICS) seansid: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS ja PTP",
+      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "Operatsioonitehnoloogia (ICS) seansid: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET ja BSAP",
       "Analysis": "Analüüs",
       "ICS sessions by protocol": "ICS-seansid protokolli järgi",
       "ICS sessions": "ICS-seansid",
@@ -217,7 +217,7 @@
     },
     "fr": {
       "OT": "OT",
-      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP": "Sessions de technologie opérationnelle (ICS) : Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS et PTP",
+      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "Sessions de technologie opérationnelle (ICS) : Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET et BSAP",
       "Analysis": "Analyse",
       "ICS sessions by protocol": "Sessions ICS par protocole",
       "ICS sessions": "Sessions ICS",
@@ -234,7 +234,7 @@
     },
     "ja": {
       "OT": "OT",
-      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP": "制御技術 (ICS) のセッション: Modbus、DNP3、BACnet、EtherNet/IP、CIP、S7comm、OPC UA、Synchrophasor、C12.22、Omron FINS、PTP",
+      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "制御技術 (ICS) のセッション: Modbus、DNP3、BACnet、EtherNet/IP、CIP、S7comm、COTP、OPC UA、Synchrophasor、C12.22、Omron FINS、PTP、IEC 60870-5-104、PROFINET、BSAP",
       "Analysis": "分析",
       "ICS sessions by protocol": "プロトコル別 ICS セッション",
       "ICS sessions": "ICS セッション",
@@ -251,7 +251,7 @@
     },
     "ko": {
       "OT": "OT",
-      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP": "운영 기술(ICS) 세션: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS 및 PTP",
+      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "운영 기술(ICS) 세션: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET 및 BSAP",
       "Analysis": "분석",
       "ICS sessions by protocol": "프로토콜별 ICS 세션",
       "ICS sessions": "ICS 세션",
@@ -268,7 +268,7 @@
     },
     "pt-BR": {
       "OT": "OT",
-      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP": "Sessões de tecnologia operacional (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS e PTP",
+      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "Sessões de tecnologia operacional (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET e BSAP",
       "Analysis": "Análise",
       "ICS sessions by protocol": "Sessões ICS por protocolo",
       "ICS sessions": "Sessões ICS",
@@ -285,7 +285,7 @@
     },
     "zh": {
       "OT": "OT",
-      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP": "运营技术（ICS）会话：Modbus、DNP3、BACnet、EtherNet/IP、CIP、S7comm、OPC UA、同步相量、C12.22、Omron FINS 和 PTP",
+      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "运营技术（ICS）会话：Modbus、DNP3、BACnet、EtherNet/IP、CIP、S7comm、COTP、OPC UA、同步相量、C12.22、Omron FINS、PTP、IEC 60870-5-104、PROFINET 和 BSAP",
       "Analysis": "分析",
       "ICS sessions by protocol": "按协议的 ICS 会话",
       "ICS sessions": "ICS 会话",
@@ -302,7 +302,7 @@
     },
     "x-pl": {
       "OT": "OTway",
-      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, OPC UA, Synchrophasor, C12.22, Omron FINS and PTP": "Operationalway echnologytay (ICSway) essionssay: Odbusmay, DNPay3, ACnetbay, EtherNetway/IPway, IPcay, Say7ommcay, OPCway UAway, Ophasorsynchray, Cay12.22, Omronway INSfay andway PTPay",
+      "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "Operationalway echnologytay (ICSway) essionssay: Odbusmay, DNPay3, ACnetbay, EtherNetway/IPway, IPcay, Say7ommcay, OTPcay, OPCway UAway, Ophasorsynchray, Cay12.22, Omronway INSfay, PTPay, IECway 60870-5-104, OFINETpray andway APbsay",
       "Analysis": "Analysisway",
       "ICS sessions by protocol": "ICSway essionssay byay otocolpray",
       "ICS sessions": "ICSway essionssay",

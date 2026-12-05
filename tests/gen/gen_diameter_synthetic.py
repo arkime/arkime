@@ -1,47 +1,298 @@
 #!/usr/bin/env python3
 """Regenerate tests/pcap/diameter_synthetic.pcap in full.
 
-Layout:
-  - LEGACY blob: all 22 packets (predate generator code; add new
-    sessions as section functions below)
+Four Diameter conversations, two over TCP and two over SCTP, so the parser is
+exercised on both transports:
+
+  192.168.1.100 TCP   Capabilities-Exchange request and answer
+  10.0.0.1      TCP   Credit-Control over the Gx application
+  172.16.0.1    SCTP  3GPP Update-Location over S6a, after an SCTP handshake
+  192.168.50.1  SCTP  Accounting request and answer
 
 Run from the tests directory:  python3 gen/gen_diameter_synthetic.py
-Each section function below documents the session(s) it generates.
+
+The SCTP CRC32c and both IP and TCP checksums are computed, so the frames stay
+valid if the messages are edited.
 """
 
-import base64
+import socket
 import struct
 import sys
-import zlib
 
-# Packets accumulated before per-session generator code existed
-# (zlib-compressed pcap prefix, including the 24-byte global header)
-LEGACY = zlib.decompress(base64.b64decode(
-    'eNqllVtIFGEUx8+MkWXpmHax3AezCya5rKtuyYYN3eglWiKiqIhlHW3N3Zl2Nl3tglhJDxERRhZd'
-    '9CWki0o9ZAQhpOCDglIPPYUPJQVd6KHoAtU5M9+u4+dEa37LMN/Od77fnPM/53zz4tmDDhFmQXz8'
-    '/g0g4D1YeDq4syEVPDinq7VQ/Xi+uUYb6P78fQ5sBSggM3n21119nUIlXoPdg5IDIOUtUXxiHmy/'
-    'ClAzHcogkSRH9yBA6giS3vmy8kDuBTjyv768Q9KoLxMpjwFqGeUOEu7YUa6blC+vbCk5edB209Am'
-    '2gcCSQRZpXtid4c/4VyYIwMsC9QGlXDUqcT8Ia1WcQbUEFkJBbiWPfmhIOCzDBDoTYZNGv6fD+Aq'
-    'x3k6zrN2K3p0s8EDCDHPW9Cyxc7zGItf5FQcBZh1kDzfW2R47pOnej7ffDPZmlHoSqROifw7inCS'
-    'WakaTqMAAcSHPaTnvN54hdzfD6BOhyISSXI87AGQ2pH0mCrkBiZT+19fsC6kDqqQG3cBjjLKDyT8'
-    'sKO8Z5S5thTUuWCjoXM/Vkgm3hdbdE5F/QqrY0W6outBNVzkchV7tUCkyllSrWkkqLechqE15WHR'
-    'pEVI5GChogUsj4VV9Eyrrrc+y51qB1RxOccwufhi2WLbbuaf3BZuxeeRJHulah+XlQ4EnCQlxg+Z'
-    'vSLPTAm+OvlIpyiiM8834e5Ndp6XGp6fyc+/lwkCXuKjNsohnnxrr3Th0sIFOIxzMA1/eJ5Fp0MU'
-    'iSo5HrURpfjXzjIRifk4JoipI8cYsQJpFXZEFyOutvpIFN/soQuISA+o6pGgUuwuwd11jObGuduO'
-    'tpLR3Lx/J6SV3+bhEVHPCBloRxdPEMAkLN/D+xM4+vwApMBY/NzH4UTTEaz/DXhfwWV9je7xJ9Ie'
-    'a2j0hkKKszaqOMNK1IvRlJZBov4d8TVVUyL+qBohI5bxHJvn1AeOw7putyfXfo/REwUlxS63x2W8'
-    '3bNufbnM28WYOk9xw1M7fXuYOrd5fYcHMrahOhfN71lCnSZ5ZurwPfG3qG2Vakiymls/93W68fvk'
-    'Fp80mf1xyb17MfVHCY6Jas4+1zgdokhUyfGkiSgXPUsrqD+24JggLtGOJ9kfrV+sPhLldd3taxP9'
-    'gQnF3SeS7I/LAu/flZvNQ9QfJxlhHHeP2xFeMn928P6s+1AZxgroJZ0sFdCJ/SHhPIU/Ff2BQDRR'
-    'AliM3rBfdwZ181Qso5Hoj2zLUvzbIFn+U81n+/1+i435DahRD4edlaoiJxaEMcs34E18fopF3YV/'
-    'uuyibmdRn+V1+9m/ZQCjbqJcWqLW5JlFzdc9F91kBf4AlB/Kmw=='))
+LINKTYPE = 1
+SNAPLEN = 65535
+
+DIAMETER_PORT = 3868
+
+# Command codes
+CMD_CAPABILITIES_EXCHANGE = 257
+CMD_ACCOUNTING = 271
+CMD_CREDIT_CONTROL = 272
+CMD_UPDATE_LOCATION = 316
+
+# Application ids
+APP_BASE = 0
+APP_ACCOUNTING = 3
+APP_GX = 16777238
+APP_S6A = 16777251
+
+# Command flags: request, and proxiable which both sides set here
+FLAG_REQUEST = 0x80
+FLAG_PROXIABLE = 0x40
+
+# AVP codes
+AVP_USER_NAME = 1
+AVP_HOST_IP_ADDRESS = 257
+AVP_VENDOR_ID = 266
+AVP_SESSION_ID = 263
+AVP_ORIGIN_HOST = 264
+AVP_RESULT_CODE = 268
+AVP_PRODUCT_NAME = 269
+AVP_DESTINATION_REALM = 283
+AVP_DESTINATION_HOST = 293
+AVP_ORIGIN_REALM = 296
+AVP_CC_REQUEST_NUMBER = 415
+AVP_CC_REQUEST_TYPE = 416
+AVP_ACCOUNTING_RECORD_TYPE = 480
+AVP_ACCOUNTING_RECORD_NUMBER = 485
+
+# AVP flag: mandatory
+AVP_MANDATORY = 0x40
+
+DIAMETER_SUCCESS = 2001
+
+# SCTP chunk types
+SCTP_DATA = 0
+SCTP_INIT = 1
+SCTP_INIT_ACK = 2
+SCTP_COOKIE_ECHO = 10
+SCTP_COOKIE_ACK = 11
+
+# SCTP payload protocol id for Diameter
+PPID_DIAMETER = 46
+
+MAC_A = bytes.fromhex('6a70c5aff1f9')
+MAC_B = bytes.fromhex('942a6fee8c82')
 
 
+def csum(data):
+    if len(data) & 1:
+        data += b'\0'
+    s = sum(struct.unpack('>%dH' % (len(data) // 2), data))
+    while s >> 16:
+        s = (s & 0xffff) + (s >> 16)
+    return (~s) & 0xffff
+
+
+def crc32c(data):
+    """CRC-32C, which is what SCTP puts in its checksum field"""
+    crc = 0xffffffff
+    for b in data:
+        crc ^= b
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0x82f63b78 if crc & 1 else crc >> 1
+    return crc ^ 0xffffffff
+
+
+# ---------------------------------------------------------------------------
+# Diameter
+# ---------------------------------------------------------------------------
+def avp(code, value, flags=AVP_MANDATORY):
+    """AVP header then the value, padded out to a multiple of four"""
+    return (struct.pack('>IB', code, flags) +
+            (8 + len(value)).to_bytes(3, 'big') + value +
+            b'\0' * (-(8 + len(value)) % 4))
+
+
+def u32(n):
+    return struct.pack('>I', n)
+
+
+def diameter(command, appId, flags, avps, hopByHop=0x12345678, endToEnd=0xabcdef01):
+    """Diameter header, with the message length filled in"""
+    return (bytes([1]) + (20 + len(avps)).to_bytes(3, 'big') +
+            bytes([flags]) + command.to_bytes(3, 'big') +
+            struct.pack('>III', appId, hopByHop, endToEnd) + avps)
+
+
+# ---------------------------------------------------------------------------
+# Transports
+# ---------------------------------------------------------------------------
+def ip4(src, dst, proto, body):
+    ip = struct.pack('>BBHHHBBH4s4s', 0x45, 0, 20 + len(body), 1, 0, 64, proto, 0,
+                     socket.inet_aton(src), socket.inet_aton(dst))
+    ip = ip[:10] + struct.pack('>H', csum(ip)) + ip[12:]
+    return ip + body
+
+
+def eth(smac, dmac, body):
+    return dmac + smac + b'\x08\x00' + body
+
+
+def tcp(src, dst, sport, dport, seq, ack, flags, payload=b'', smac=MAC_A, dmac=MAC_B):
+    t = struct.pack('>HHIIBBHHH', sport, dport, seq, ack, 0x50, flags, 8192, 0, 0)
+    pseudo = (socket.inet_aton(src) + socket.inet_aton(dst) +
+              struct.pack('>BBH', 0, 6, 20 + len(payload)))
+    t = t[:16] + struct.pack('>H', csum(pseudo + t + payload)) + t[18:]
+    return eth(smac, dmac, ip4(src, dst, 6, t + payload))
+
+
+def chunk(ctype, body, flags=0):
+    """SCTP chunk: type, flags, length, body, padded to four"""
+    return (bytes([ctype, flags]) + struct.pack('>H', 4 + len(body)) + body +
+            b'\0' * (-(4 + len(body)) % 4))
+
+
+def sctp(src, dst, sport, dport, vtag, chunks, smac=MAC_A, dmac=MAC_B):
+    """SCTP common header with the CRC32c over the whole packet"""
+    head = struct.pack('>HHII', sport, dport, vtag, 0) + chunks
+    crc = crc32c(head)
+    # the result goes into the field byte swapped
+    head = head[:8] + struct.pack('>I', struct.unpack('>I', struct.pack('<I', crc))[0]) + head[12:]
+    return eth(smac, dmac, ip4(src, dst, 132, head))
+
+
+def init_chunk(ctype, initiateTag, initialTSN, rwnd=0x0000ffff, streams=10):
+    """INIT and INIT_ACK share a body: tag, receive window, stream counts, TSN"""
+    return chunk(ctype, struct.pack('>IIHHI', initiateTag, rwnd, streams, streams,
+                                    initialTSN))
+
+
+def data_chunk(tsn, payload, streamId=0, streamSeq=0):
+    """A DATA chunk holding a whole Diameter message, so beginning and end are
+    both set"""
+    return chunk(SCTP_DATA,
+                 struct.pack('>IHHI', tsn, streamId, streamSeq, PPID_DIAMETER) + payload,
+                 flags=0x03)
+
+
+BASE = (1770203753, 489807)
+
+
+def packets():
+    out = []
+    when = [0]
+
+    def at(pkt):
+        sec = BASE[0] + when[0]
+        out.append((sec, BASE[1], pkt))
+        when[0] += 1
+
+    # ---- TCP, Capabilities-Exchange -------------------------------------
+    c, s, cport = '192.168.1.100', '192.168.1.200', 45000
+    cseq, sseq = 1000, 2000
+    at(tcp(c, s, cport, DIAMETER_PORT, cseq, 0, 0x02))
+    cseq += 1
+    at(tcp(s, c, DIAMETER_PORT, cport, sseq, cseq, 0x12))
+    sseq += 1
+    at(tcp(c, s, cport, DIAMETER_PORT, cseq, sseq, 0x10))
+
+    cer = diameter(CMD_CAPABILITIES_EXCHANGE, APP_BASE, FLAG_REQUEST | FLAG_PROXIABLE,
+                   avp(AVP_ORIGIN_HOST, b'client.example.com') +
+                   avp(AVP_ORIGIN_REALM, b'example.com') +
+                   # address family 1 then the IPv4 address
+                   avp(AVP_HOST_IP_ADDRESS, struct.pack('>H', 1) + socket.inet_aton('192.168.1.100')) +
+                   avp(AVP_VENDOR_ID, u32(12345)) +
+                   avp(AVP_PRODUCT_NAME, b'TestClient'))
+    at(tcp(c, s, cport, DIAMETER_PORT, cseq, sseq, 0x18, cer))
+    cseq += len(cer)
+
+    cea = diameter(CMD_CAPABILITIES_EXCHANGE, APP_BASE, FLAG_PROXIABLE,
+                   avp(AVP_RESULT_CODE, u32(DIAMETER_SUCCESS)) +
+                   avp(AVP_ORIGIN_HOST, b'server.example.com') +
+                   avp(AVP_ORIGIN_REALM, b'example.com'))
+    at(tcp(s, c, DIAMETER_PORT, cport, sseq, cseq, 0x18, cea))
+
+    # ---- TCP, Credit-Control over Gx ------------------------------------
+    c, s, cport = '10.0.0.1', '10.0.0.2', 46000
+    cseq, sseq = 3000, 4000
+    at(tcp(c, s, cport, DIAMETER_PORT, cseq, 0, 0x02))
+    cseq += 1
+    at(tcp(s, c, DIAMETER_PORT, cport, sseq, cseq, 0x12))
+    sseq += 1
+    at(tcp(c, s, cport, DIAMETER_PORT, cseq, sseq, 0x10))
+
+    gxSession = b'gx-session-001;pcrf.3gpp.com;99999'
+    ccr = diameter(CMD_CREDIT_CONTROL, APP_GX, FLAG_REQUEST | FLAG_PROXIABLE,
+                   avp(AVP_SESSION_ID, gxSession) +
+                   avp(AVP_ORIGIN_HOST, b'pcrf.3gpp.com') +
+                   avp(AVP_ORIGIN_REALM, b'epc.3gpp.com') +
+                   avp(AVP_DESTINATION_HOST, b'pgw.3gpp.com') +
+                   avp(AVP_DESTINATION_REALM, b'epc.3gpp.com') +
+                   avp(AVP_USER_NAME, b'user001@3gpp.com') +
+                   avp(AVP_CC_REQUEST_TYPE, u32(1)) +
+                   avp(AVP_CC_REQUEST_NUMBER, u32(1)))
+    at(tcp(c, s, cport, DIAMETER_PORT, cseq, sseq, 0x18, ccr))
+    cseq += len(ccr)
+
+    cca = diameter(CMD_CREDIT_CONTROL, APP_GX, FLAG_PROXIABLE,
+                   avp(AVP_SESSION_ID, gxSession) +
+                   avp(AVP_RESULT_CODE, u32(DIAMETER_SUCCESS)) +
+                   avp(AVP_ORIGIN_HOST, b'pgw.3gpp.com') +
+                   avp(AVP_ORIGIN_REALM, b'epc.3gpp.com'))
+    at(tcp(s, c, DIAMETER_PORT, cport, sseq, cseq, 0x18, cca))
+
+    # ---- SCTP, 3GPP Update-Location over S6a ----------------------------
+    c, s, cport = '172.16.0.1', '172.16.0.2', 47000
+    at(sctp(c, s, cport, DIAMETER_PORT, 0, init_chunk(SCTP_INIT, 0x11111111, 1000)))
+    at(sctp(s, c, DIAMETER_PORT, cport, 0x11111111,
+            init_chunk(SCTP_INIT_ACK, 0x22222222, 2000)))
+    at(sctp(c, s, cport, DIAMETER_PORT, 0x22222222,
+            chunk(SCTP_COOKIE_ECHO, b'cookie123')))
+    at(sctp(s, c, DIAMETER_PORT, cport, 0x11111111, chunk(SCTP_COOKIE_ACK, b'')))
+
+    s6aSession = b's6a-session-xyz;mme.lte.net;12345'
+    ulr = diameter(CMD_UPDATE_LOCATION, APP_S6A, FLAG_REQUEST | FLAG_PROXIABLE,
+                   avp(AVP_SESSION_ID, s6aSession) +
+                   avp(AVP_ORIGIN_HOST, b'mme.lte.operator.net') +
+                   avp(AVP_ORIGIN_REALM, b'lte.operator.net') +
+                   avp(AVP_DESTINATION_HOST, b'hss.lte.operator.net') +
+                   avp(AVP_DESTINATION_REALM, b'lte.operator.net') +
+                   avp(AVP_USER_NAME, b'310260123456789@lte.operator.net'))
+    at(sctp(c, s, cport, DIAMETER_PORT, 0x22222222, data_chunk(1000, ulr)))
+
+    ula = diameter(CMD_UPDATE_LOCATION, APP_S6A, FLAG_PROXIABLE,
+                   avp(AVP_SESSION_ID, s6aSession) +
+                   avp(AVP_RESULT_CODE, u32(DIAMETER_SUCCESS)) +
+                   avp(AVP_ORIGIN_HOST, b'hss.lte.operator.net') +
+                   avp(AVP_ORIGIN_REALM, b'lte.operator.net'))
+    at(sctp(s, c, DIAMETER_PORT, cport, 0x11111111, data_chunk(2000, ula)))
+
+    # ---- SCTP, Accounting -----------------------------------------------
+    c, s, cport = '192.168.50.1', '192.168.50.2', 48000
+    at(sctp(c, s, cport, DIAMETER_PORT, 0, init_chunk(SCTP_INIT, 0x33333333, 5000)))
+    at(sctp(s, c, DIAMETER_PORT, cport, 0x33333333,
+            init_chunk(SCTP_INIT_ACK, 0x44444444, 6000)))
+    at(sctp(c, s, cport, DIAMETER_PORT, 0x44444444,
+            chunk(SCTP_COOKIE_ECHO, b'cookie456')))
+    at(sctp(s, c, DIAMETER_PORT, cport, 0x33333333, chunk(SCTP_COOKIE_ACK, b'')))
+
+    acctSession = b'acct-session-789;nas.isp.com;55555'
+    acr = diameter(CMD_ACCOUNTING, APP_ACCOUNTING, FLAG_REQUEST | FLAG_PROXIABLE,
+                   avp(AVP_SESSION_ID, acctSession) +
+                   avp(AVP_ORIGIN_HOST, b'nas.isp.com') +
+                   avp(AVP_ORIGIN_REALM, b'isp.com') +
+                   avp(AVP_DESTINATION_REALM, b'aaa.isp.com') +
+                   avp(AVP_USER_NAME, b'john.doe@isp.com') +
+                   avp(AVP_ACCOUNTING_RECORD_TYPE, u32(1)) +
+                   avp(AVP_ACCOUNTING_RECORD_NUMBER, u32(1)))
+    at(sctp(c, s, cport, DIAMETER_PORT, 0x44444444, data_chunk(5000, acr)))
+
+    aca = diameter(CMD_ACCOUNTING, APP_ACCOUNTING, FLAG_PROXIABLE,
+                   avp(AVP_SESSION_ID, acctSession) +
+                   avp(AVP_RESULT_CODE, u32(DIAMETER_SUCCESS)) +
+                   avp(AVP_ORIGIN_HOST, b'aaa.isp.com') +
+                   avp(AVP_ORIGIN_REALM, b'isp.com'))
+    at(sctp(s, c, DIAMETER_PORT, cport, 0x33333333, data_chunk(6000, aca)))
+
+    return out
 
 
 def main():
     outpath = sys.argv[1] if len(sys.argv) > 1 else 'pcap/diameter_synthetic.pcap'
-    out = LEGACY
+    out = struct.pack('<IHHiIII', 0xa1b2c3d4, 2, 4, 0, 0, SNAPLEN, LINKTYPE)
+    for sec, usec, pkt in packets():
+        out += struct.pack('<IIII', sec, usec, len(pkt), len(pkt)) + pkt
     with open(outpath, 'wb') as f:
         f.write(out)
     print('Created ' + outpath)

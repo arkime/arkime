@@ -1,40 +1,207 @@
 #!/usr/bin/env python3
 """Regenerate tests/pcap/dnp3_synthetic.pcap in full.
 
-Layout:
-  - LEGACY blob: all 20 packets (predate generator code; add new
-    sessions as section functions below)
+Three DNP3 conversations:
+
+  10.0.0.1:12345 -> 10.0.0.2:20000   TCP: read class 1, response, then a
+                                     write whose frame is split across two
+                                     TCP segments, and its response
+  10.0.0.3:54321 -> 10.0.0.4:20000   UDP: read class 0, response, cold
+                                     restart, response
+  10.0.0.5:33100 -> 10.0.0.6:20000   TCP: two DNP3 frames in one segment, the
+                                     first link layer only
 
 Run from the tests directory:  python3 gen/gen_dnp3_synthetic.py
-Each section function below documents the session(s) it generates.
+
+The link layer CRCs are computed, so the frames stay correct if the contents
+are edited.
 """
 
-import base64
+import socket
 import struct
 import sys
-import zlib
 
-# Packets accumulated before per-session generator code existed
-# (zlib-compressed pcap prefix, including the 24-byte global header)
-LEGACY = zlib.decompress(base64.b64decode(
-    'eNqd1D9oE1EcB/DvXe6u6aVXkzZt0j+Bo6AU/5GiFWKDVrmiQ7mGgCJKByEWYlYXwSW6iZOjSkE3'
-    'JYtS/xEtlybdtFjI6mCndik6OJQO9fcuvwzxZSh38CMv3N3nvu+9H69Zf/dShYb2dXAAKGLw5GFR'
-    '/Jzjwpvqt5+7iE2cca6FMQdMisdmjaXvJr1ApaYzrg2EtsXDOdXG3jLd+F/x329ZkqIKybXTGaDn'
-    'B0k7uQEbf77SjaBZdkjazEVJWaV/rFzlkpTzrFS7KkkbiwlAL0QaClQUl72aklWNfF0LOsdNsvf9'
-    'dBVyWbnCJSkZVr50VSjd7XWRznRUejD626uVgXvHjaBLt0/0lh/uOY1YcbkkZZaV910VCjd5R4Q7'
-    '5i/dquWtUUg1pOlGT7jXDLO+wCXpl1hf6dS1wbbu0CJE+koPrP4j0djAYHxoOJEcGR0bHzuamlns'
-    'Dbo/W/SJk/4S3AXMoPvTUihkqdaxP2u0P9N2hNkslzT30z4bW/pEZIhKa07R3Ed/lUQjmogDT726'
-    'klWMv9N9bF3gkiKm2fogHOG5dnMK46m8XrCcOEysXPbqFIu25tENi7UMl5TsBGvVjmSJjQm9EPaT'
-    '5RSvYV1/28/QDJcU6xRDnztijTx7JVZLxHr8wmtQrI9n44ft5nVidCqjPC86pXWJQ6lSAoYO2xBC'
-    'MYTk2uV5RhRxKFVuAsNBsyi+Qm1VuQUkWMlzSYrDyuuuCrXV7n3RVjps18RGmLrCEaPiXPt4Sgad'
-    'rfhCys95EfgHX0ksjA=='))
+LINKTYPE = 1
+SNAPLEN = 65535
+
+DNP3_PORT = 20000
+
+# Link layer control byte: direction, primary, and the frame count bit, then
+# the function code. 0xc4 is a master sending unconfirmed user data, 0x44 the
+# outstation answering, 0x00 a link layer reset from a secondary station.
+CTRL_MASTER_DATA = 0xc4
+CTRL_OUTSTATION_DATA = 0x44
+CTRL_LINK_ONLY = 0x00
+
+# Application function codes
+FUNC_READ = 0x01
+FUNC_WRITE = 0x02
+FUNC_COLD_RESTART = 0x0d
+FUNC_RESPONSE = 0x81
+
+# Object group 60 is the class data, variation 1 is class 0 and 2 is class 1
+CLASS_0 = bytes([60, 1, 0x06])    # group, variation, qualifier "all"
+CLASS_1 = bytes([60, 2, 0x06])
+
+# Transport header: first and final segment of a fragment, sequence 0
+TRANSPORT_SINGLE = 0xc0
+
+# Internal indications, the two bytes a response carries
+IIN_NONE = bytes([0x00, 0x00])
 
 
+def dnp3_crc(data):
+    """DNP3 CRC-16, poly 0x3d65 reflected, no initial value, complemented at
+    the end, and sent low byte first"""
+    crc = 0
+    for b in data:
+        crc ^= b
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0xa6bc if crc & 1 else crc >> 1
+    return struct.pack('<H', (~crc) & 0xffff)
+
+
+def dnp3_frame(ctrl, dest, src, payload=b''):
+    """Start bytes, length, control, destination, source and a CRC, then the
+    payload in 16 byte blocks each with its own CRC. The length counts the
+    control, the addresses and the payload."""
+    head = bytes([0x05, 0x64, 5 + len(payload), ctrl]) + struct.pack('<HH', dest, src)
+    out = head + dnp3_crc(head)
+    for i in range(0, len(payload), 16):
+        block = payload[i:i + 16]
+        out += block + dnp3_crc(block)
+    return out
+
+
+def app(appCtrl, func, body=b''):
+    """Transport header, application control, function code, then the objects"""
+    return bytes([TRANSPORT_SINGLE, appCtrl, func]) + body
+
+
+def csum(data):
+    if len(data) & 1:
+        data += b'\0'
+    s = sum(struct.unpack('>%dH' % (len(data) // 2), data))
+    while s >> 16:
+        s = (s & 0xffff) + (s >> 16)
+    return (~s) & 0xffff
+
+
+def ip_and_l4(src, dst, proto, l4):
+    ip = struct.pack('>BBHHHBBH4s4s', 0x45, 0, 20 + len(l4), 1, 0, 64, proto, 0,
+                     socket.inet_aton(src), socket.inet_aton(dst))
+    ip = ip[:10] + struct.pack('>H', csum(ip)) + ip[12:]
+    return ip + l4
+
+
+def tcp(smac, dmac, src, dst, sport, dport, seq, ack, flags, payload=b''):
+    t = struct.pack('>HHIIBBHHH', sport, dport, seq, ack, 0x50, flags, 8192, 0, 0)
+    pseudo = (socket.inet_aton(src) + socket.inet_aton(dst) +
+              struct.pack('>BBH', 0, 6, 20 + len(payload)))
+    t = t[:16] + struct.pack('>H', csum(pseudo + t + payload)) + t[18:]
+    return dmac + smac + b'\x08\x00' + ip_and_l4(src, dst, 6, t + payload)
+
+
+def udp(smac, dmac, src, dst, sport, dport, payload):
+    u = struct.pack('>HHHH', sport, dport, 8 + len(payload), 0)
+    pseudo = (socket.inet_aton(src) + socket.inet_aton(dst) +
+              struct.pack('>BBH', 0, 17, 8 + len(payload)))
+    u = u[:6] + struct.pack('>H', csum(pseudo + u + payload)) + u[8:]
+    return dmac + smac + b'\x08\x00' + ip_and_l4(src, dst, 17, u + payload)
+
+
+BASE = 1770163200
+
+# One pair of MACs for every flow: the master side and the outstation side
+MASTER_MAC = bytes.fromhex('001122334455')
+OUTSTATION_MAC = bytes.fromhex('00aabbccddee')
+
+
+def packets():
+    out = []
+
+    def at(when, pkt):
+        out.append((BASE + when, 0, pkt))
+
+    # ---- TCP, master 10.0.0.1 to outstation 10.0.0.2 --------------------
+    c, s = '10.0.0.1', '10.0.0.2'
+    cm, sm = MASTER_MAC, OUTSTATION_MAC
+    cport = 12345
+    cseq, sseq = 1000, 2000
+
+    at(0, tcp(cm, sm, c, s, cport, DNP3_PORT, cseq, 0, 0x02))
+    cseq += 1
+    at(1, tcp(sm, cm, s, c, DNP3_PORT, cport, sseq, cseq, 0x12))
+    sseq += 1
+    at(2, tcp(cm, sm, c, s, cport, DNP3_PORT, cseq, sseq, 0x10))
+
+    # read class 1
+    read = dnp3_frame(CTRL_MASTER_DATA, 1, 2, app(0xc1, FUNC_READ, CLASS_1))
+    at(3, tcp(cm, sm, c, s, cport, DNP3_PORT, cseq, sseq, 0x18, read))
+    cseq += len(read)
+    at(4, tcp(sm, cm, s, c, DNP3_PORT, cport, sseq, cseq, 0x10))
+
+    answer = dnp3_frame(CTRL_OUTSTATION_DATA, 2, 1, app(0xc1, FUNC_RESPONSE, IIN_NONE))
+    at(5, tcp(sm, cm, s, c, DNP3_PORT, cport, sseq, cseq, 0x18, answer))
+    sseq += len(answer)
+    at(6, tcp(cm, sm, c, s, cport, DNP3_PORT, cseq, sseq, 0x10))
+
+    # a write big enough to need three CRC blocks, split across two segments
+    write = dnp3_frame(CTRL_MASTER_DATA, 1, 2,
+                       app(0xc2, FUNC_WRITE, bytes(range(0x00, 0x1e))))
+    at(7, tcp(cm, sm, c, s, cport, DNP3_PORT, cseq, sseq, 0x18, write[:24]))
+    cseq += 24
+    at(8, tcp(cm, sm, c, s, cport, DNP3_PORT, cseq, sseq, 0x18, write[24:]))
+    cseq += len(write) - 24
+    at(9, tcp(sm, cm, s, c, DNP3_PORT, cport, sseq, cseq, 0x10))
+
+    answer2 = dnp3_frame(CTRL_OUTSTATION_DATA, 2, 1, app(0xc2, FUNC_RESPONSE, IIN_NONE))
+    at(10, tcp(sm, cm, s, c, DNP3_PORT, cport, sseq, cseq, 0x18, answer2))
+    sseq += len(answer2)
+
+    # ---- UDP, master 10.0.0.3 to outstation 10.0.0.4 --------------------
+    c, s = '10.0.0.3', '10.0.0.4'
+    cm, sm = MASTER_MAC, OUTSTATION_MAC
+
+    at(11, udp(cm, sm, c, s, 54321, DNP3_PORT,
+               dnp3_frame(CTRL_MASTER_DATA, 10, 20, app(0xc3, FUNC_READ, CLASS_0))))
+    at(12, udp(sm, cm, s, c, DNP3_PORT, 54321,
+               dnp3_frame(CTRL_OUTSTATION_DATA, 20, 10,
+                          app(0xc3, FUNC_RESPONSE, IIN_NONE + bytes([1, 2, 3])))))
+    at(13, udp(cm, sm, c, s, 54321, DNP3_PORT,
+               dnp3_frame(CTRL_MASTER_DATA, 10, 20, app(0xc4, FUNC_COLD_RESTART))))
+    at(14, udp(sm, cm, s, c, DNP3_PORT, 54321,
+               dnp3_frame(CTRL_OUTSTATION_DATA, 20, 10,
+                          app(0xc4, FUNC_RESPONSE, IIN_NONE))))
+
+    # ---- TCP, two frames in one segment, from sequence number zero ------
+    c, s = '10.0.0.5', '10.0.0.6'
+    cm, sm = MASTER_MAC, OUTSTATION_MAC
+    cport = 33100
+    cseq = sseq = 0
+
+    at(20, tcp(cm, sm, c, s, cport, DNP3_PORT, cseq, 0, 0x02))
+    cseq += 1
+    at(21, tcp(sm, cm, s, c, DNP3_PORT, cport, sseq, cseq, 0x12))
+    sseq += 1
+    at(22, tcp(cm, sm, c, s, cport, DNP3_PORT, cseq, sseq, 0x10))
+
+    # a link layer only frame, then a read class 1, in the same segment
+    both = (dnp3_frame(CTRL_LINK_ONLY, 20000, 10) +
+            dnp3_frame(CTRL_OUTSTATION_DATA, 20000, 10,
+                       app(0xc1, FUNC_READ, CLASS_1)))
+    at(23, tcp(cm, sm, c, s, cport, DNP3_PORT, cseq, sseq, 0x18, both))
+    cseq += len(both)
+    at(24, tcp(sm, cm, s, c, DNP3_PORT, cport, sseq, cseq, 0x10))
+
+    return out
 
 
 def main():
     outpath = sys.argv[1] if len(sys.argv) > 1 else 'pcap/dnp3_synthetic.pcap'
-    out = LEGACY
+    out = struct.pack('<IHHiIII', 0xa1b2c3d4, 2, 4, 0, 0, SNAPLEN, LINKTYPE)
+    for sec, usec, pkt in packets():
+        out += struct.pack('<IIII', sec, usec, len(pkt), len(pkt)) + pkt
     with open(outpath, 'wb') as f:
         f.write(out)
     print('Created ' + outpath)
