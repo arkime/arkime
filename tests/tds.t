@@ -1,4 +1,4 @@
-use Test::More tests => 210;
+use Test::More tests => 214;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -31,10 +31,11 @@ sub tds7 {
     tds7(1, "user == testuser");
 
 ################################################################################
-# 23 of the 25 synthetic sessions are TDS. The two that are not are malformed
-# PRELOGINs on a non standard port, so only content classification sees them.
+# 25 of the 28 synthetic sessions are TDS. Of the three that are not, two are
+# malformed PRELOGINs on a non standard port, so only content classification
+# sees them, and the third is the short header session at the end of this file.
     tds(25, "protocols == tds");
-    tds(2, "protocols != tds");
+    tds(3, "protocols != tds");
     tds(0, "protocols == tds && port.src == 51005");   # option list runs off the end
     tds(0, "protocols == tds && port.src == 51006");   # terminator with no options
     tds(1, "port.src == 51005");
@@ -212,3 +213,11 @@ sub tds7 {
 # client is on direction 1 and the login is not in buffer 0
     tds(1, "user == tds5user");
     tds(1, "protocols == tds && port == 51016");
+
+################################################################################
+# Payloads shorter than the 8 byte TDS header, which the two byte content
+# classifiers still match. Reading the packet length before checking the
+# header was there read past the end of a 3 byte payload, which fuzzing
+# found. None of these is TDS.
+    tds(0, "protocols == tds && port.src == 51028");
+    tds(0, "tags == tds:packet-too-long && port.src == 51028");

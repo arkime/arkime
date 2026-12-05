@@ -8,6 +8,8 @@ Covers the OT protocols added alongside s7comm:
   - PROFINET DCP (layer 2, ethertype 0x8892)
   - PROFINET IO CM (DCE/RPC connectionless, UDP 34964)
   - BSAP over IP (UDP 1234)
+  - MMS and ICCP/TASE.2 (TCP 102)
+  - HART-IP (TCP and UDP 5094)
 
 Sessions for the OT protocols Arkime already parsed (Modbus, DNP3, BACnet,
 EtherNet/IP, CIP, C12.22, PTP, Synchrophasor, S7comm) were moved here out of
@@ -1613,6 +1615,707 @@ def sec_s7comm_frameclamp():
     return build()
 
 
+# ---------------------------------------------------------------------------
+# MMS (ISO 9506) and ICCP/TASE.2 over ISO-on-TCP, TCP 102
+#
+# The layers above COTP are all BER, so these sessions are built out of BER
+# primitives rather than hex blobs. The object identifiers and the tag
+# numbers are the ones icsnpp-iccp's Spicy grammar names.
+
+def ber_len(n):
+    if n < 0x80:
+        return bytes([n])
+    out = b''
+    while n:
+        out = bytes([n & 0xff]) + out
+        n >>= 8
+    return bytes([0x80 | len(out)]) + out
+
+
+def tlv(identifier, content):
+    return bytes([identifier]) + ber_len(len(content)) + content
+
+
+def univ(tagNum, content, constructed=False):
+    return tlv((0x20 if constructed else 0x00) | tagNum, content)
+
+
+def app(tagNum, content, constructed=True):
+    return tlv(0x40 | (0x20 if constructed else 0x00) | tagNum, content)
+
+
+def ctx(tagNum, content, constructed=True):
+    return tlv(0x80 | (0x20 if constructed else 0x00) | tagNum, content)
+
+
+def oid(dotted):
+    parts = [int(x) for x in dotted.split('.')]
+    body = bytes([parts[0] * 40 + parts[1]])
+    for part in parts[2:]:
+        chunk = bytes([part & 0x7f])
+        part >>= 7
+        while part:
+            chunk = bytes([0x80 | (part & 0x7f)]) + chunk
+            part >>= 7
+        body += chunk
+    return univ(6, body)
+
+
+def oid_body(dotted):
+    """The OID contents without the tag, for the IMPLICIT transfer syntax."""
+    return oid(dotted)[2:]
+
+
+OID_ACSE = oid('2.2.1.0.1')
+OID_BER = oid('2.1.1')
+OID_MMS_ABSTRACT = oid('1.0.9506.2.1')
+OID_MMS_CONTEXT = oid('1.0.9506.2.3')
+
+# Presentation context identifiers the connect negotiates, 1 for ACSE and 3
+# for MMS, which is what real IEC 61850 clients ask for
+PCTX_ACSE = 1
+PCTX_MMS = 3
+
+# An IEC 61850 logical device and two of its objects
+MMS_DOMAIN = 'AA1D1Q01A1LD0'
+MMS_ITEM = 'MMXU1$MX$TotW$mag$f'
+MMS_RCB = 'LLN0$BR$brcbRCB01'
+
+# IEC 60870-6-503 names this object, and it is the only thing that tells
+# ICCP/TASE.2 apart from plain IEC 61850 MMS. There is no dot in it: an MMS
+# Identifier only holds A-Z a-z 0-9 $ and _, so the dotted spelling of the
+# standard's title could never travel as one. Malcolm's ICCP.pcap sends this.
+TASE2_VERSION = 'TASE2_Version'
+
+# Names that only ever travel inside the PDU split across TSDU fragments, so
+# finding them is what says the fragments were joined back up
+FRAG_DOMAIN = 'FRAGLD0'
+FRAG_ITEM = 'FRAG$MX$Val'
+
+# Other standardised TASE.2 objects seen in that same capture
+TASE2_BILATERAL = 'Bilateral_Table_ID'
+TASE2_TRANSFER_SET = 'Transfer_Set_Name'
+
+
+def ident(name):
+    """An MMS Identifier, carried as a VisibleString."""
+    return univ(26, name.encode())
+
+
+def object_name_domain(domainId, itemId):
+    """ObjectName domain-specific, [1] IMPLICIT SEQUENCE of two Identifiers."""
+    return ctx(1, ident(domainId) + ident(itemId))
+
+
+def object_name_vmd(itemId):
+    """ObjectName vmd-specific, [0] IMPLICIT Identifier."""
+    return ctx(0, itemId.encode(), constructed=False)
+
+
+def pdv(contextId, pduBytes):
+    """Presentation fully-encoded-data carrying one PDV list entry."""
+    inner = univ(2, bytes([contextId])) + ctx(0, pduBytes)
+    return app(1, univ(16, inner, constructed=True))
+
+
+def spdu_len(n):
+    """ISO 8327 length indicator, one octet or 255 then a two octet length."""
+    if n < 255:
+        return bytes([n])
+    return bytes([255]) + struct.pack('>H', n)
+
+
+def session_data(presentation):
+    """ISO 8327 DATA TRANSFER. Real traffic sends the pair 01 00 01 00, a
+    GIVE TOKENS with no parameters and a DATA TRANSFER with none either."""
+    return bytes([0x01, 0x00, 0x01, 0x00]) + presentation
+
+
+def session_connect(spduType, presentation):
+    """ISO 8327 CONNECT or ACCEPT. The Connect/Accept Item parameter group
+    comes before the user data, so finding the user data means stepping over
+    a group rather than reading the first parameter."""
+    connectAccept = bytes([19, 1, 0x01])      # protocol options, normal
+    params = bytes([1, len(connectAccept)]) + connectAccept
+    params += bytes([193]) + spdu_len(len(presentation)) + presentation
+    return bytes([spduType]) + spdu_len(len(params)) + params
+
+
+def acse_user_info(mmsPdu):
+    """ACSE user-information, [30] IMPLICIT SEQUENCE OF EXTERNAL."""
+    external = univ(8, OID_BER + univ(2, bytes([PCTX_MMS])) + ctx(0, mmsPdu),
+                    constructed=True)
+    return ctx(30, external)
+
+
+def acse_aarq(mmsPdu):
+    return app(0, ctx(1, OID_MMS_CONTEXT) + acse_user_info(mmsPdu))
+
+
+def acse_aare(mmsPdu):
+    result = ctx(2, univ(2, bytes([0])))
+    diagnostic = ctx(3, ctx(1, univ(2, bytes([0]))))
+    return app(1, ctx(1, OID_MMS_CONTEXT) + result + diagnostic + acse_user_info(mmsPdu))
+
+
+def mode_selector():
+    """ISO 8823 Mode-selector, a SET holding mode-value [0], 1 for normal."""
+    return ctx(0, ctx(0, bytes([0x01]), constructed=False))
+
+
+def presentation_cp(acseApdu):
+    """ISO 8823 CP, the connect presentation PDU, naming the ACSE and MMS
+    abstract syntaxes and carrying the AARQ as user data."""
+    defs = univ(16, univ(2, bytes([PCTX_ACSE])) + OID_ACSE +
+                univ(16, OID_BER, constructed=True), constructed=True)
+    defs += univ(16, univ(2, bytes([PCTX_MMS])) + OID_MMS_ABSTRACT +
+                 univ(16, OID_BER, constructed=True), constructed=True)
+    normal = ctx(4, defs) + pdv(PCTX_ACSE, acseApdu)
+    return univ(17, mode_selector() + ctx(2, normal), constructed=True)
+
+
+def presentation_cpa(acseApdu):
+    """ISO 8823 CPA, the accept, which answers with a context result list."""
+    results = univ(16, ctx(0, bytes([0x00]), constructed=False) +
+                   ctx(1, oid_body('2.1.1'), constructed=False), constructed=True)
+    results += univ(16, ctx(0, bytes([0x00]), constructed=False) +
+                    ctx(1, oid_body('2.1.1'), constructed=False), constructed=True)
+    normal = ctx(5, results) + pdv(PCTX_ACSE, acseApdu)
+    return univ(17, mode_selector() + ctx(2, normal), constructed=True)
+
+
+def mms_initiate(tagNum):
+    """initiate-request [8] or initiate-response [9]."""
+    detail = (ctx(0, bytes([0x01]), constructed=False) +
+              ctx(1, bytes([0x03, 0x5f, 0x1a]), constructed=False) +
+              ctx(2, bytes([0x0d, 0xf1, 0x80]), constructed=False))
+    return ctx(tagNum,
+               ctx(0, bytes([0x00, 0x7d, 0x00]), constructed=False) +
+               ctx(1, bytes([0x05]), constructed=False) +
+               ctx(2, bytes([0x05]), constructed=False) +
+               ctx(3, bytes([0x0a]), constructed=False) +
+               ctx(4, detail))
+
+
+def mms_read_request(invokeId, objectName):
+    """confirmed-request [0] carrying read [4] of one named variable.
+
+    Read-Request tags the variableAccessSpecification [1], and since that is a
+    CHOICE the tag is explicit, so [1] wraps the listOfVariable [0]."""
+    oneVar = univ(16, ctx(0, objectName), constructed=True)
+    accessSpec = ctx(1, ctx(0, oneVar))
+    return ctx(0, univ(2, bytes([invokeId])) + ctx(4, accessSpec))
+
+
+def mms_read_response(invokeId, value):
+    """confirmed-response [1] carrying read [4] with one access result."""
+    results = ctx(1, ctx(5, bytes([value]), constructed=False))
+    return ctx(1, univ(2, bytes([invokeId])) + ctx(4, results))
+
+
+def mms_information_report():
+    """unconfirmed [3] carrying informationReport [0] for a report block.
+
+    Here the variableAccessSpecification is untagged, so its own CHOICE tag
+    shows, and listOfAccessResult is [0] IMPLICIT rather than a SEQUENCE."""
+    body = ctx(1, object_name_domain(MMS_DOMAIN, MMS_RCB))
+    body += ctx(0, ctx(5, bytes([0x01]), constructed=False))
+    return ctx(3, ctx(0, body))
+
+
+def cotp_dt(payload):
+    """TPKT around a class 0 COTP DT Data frame that ends the TSDU."""
+    return tpkt(bytes([0x02, 0xf0, 0x80]) + payload)
+
+
+def cotp_dt_fragment(payload):
+    """A class 0 COTP DT Data frame that does NOT end the TSDU. The parser
+    joins these up with the frames after them until one does end it."""
+    return tpkt(bytes([0x02, 0xf0, 0x00]) + payload)
+
+
+def cotp_cr_cc(ref, classOption=0x00):
+    """A COTP CR and the CC that answers it, with TSAPs so the session is
+    kept as COTP whatever rides on it."""
+    tail = bytes([classOption, 0xc0, 0x01, 0x0a, 0xc1, 0x02, 0x00, 0x01, 0xc2, 0x02, 0x00, 0x01])
+    cr = tpkt(bytes([0x11, 0xe0, 0x00, 0x00, 0x00, ref]) + tail)
+    cc = tpkt(bytes([0x11, 0xd0, 0x00, ref, 0x00, ref + 1]) + tail)
+    return cr, cc
+
+
+def iso_on_tcp_session(cli, srv, cmac, smac, cport, frames, start, step=0.05, ack=False, mss=None):
+    """Handshake, each frame in its own segment, then a clean close. frames is
+    a list of (payload, fromClient) pairs. With ack the far end acks every
+    data segment, which a long run of segments one way needs to be delivered.
+    With mss a frame longer than that goes out over several segments."""
+    pkts = []
+    cseq, sseq = 0x9000, 0xa000
+
+    pkts.append(tcp(cli, srv, cmac, smac, cport, 102, cseq, 0, 0x02))
+    cseq += 1
+    pkts.append(tcp(srv, cli, smac, cmac, 102, cport, sseq, cseq, 0x12))
+    sseq += 1
+    pkts.append(tcp(cli, srv, cmac, smac, cport, 102, cseq, sseq, 0x10))
+
+    for frame, fromClient in frames:
+        size = mss if mss else max(len(frame), 1)
+        for off in range(0, max(len(frame), 1), size):
+            payload = frame[off:off + size]
+            if fromClient:
+                pkts.append(tcp(cli, srv, cmac, smac, cport, 102, cseq, sseq, 0x18, payload))
+                cseq += len(payload)
+                if ack:
+                    pkts.append(tcp(srv, cli, smac, cmac, 102, cport, sseq, cseq, 0x10))
+            else:
+                pkts.append(tcp(srv, cli, smac, cmac, 102, cport, sseq, cseq, 0x18, payload))
+                sseq += len(payload)
+                if ack:
+                    pkts.append(tcp(cli, srv, cmac, smac, cport, 102, cseq, sseq, 0x10))
+
+    pkts.append(tcp(cli, srv, cmac, smac, cport, 102, cseq, sseq, 0x11))
+    return records(pkts, start, step)
+
+
+def sec_mms_61850():
+    # Session 10.0.0.10:50030 -> 10.0.0.11:102
+    # A full IEC 61850 MMS association: COTP CR/CC, then the ISO session
+    # CONNECT/ACCEPT carrying ACSE AARQ/AARE with the MMS initiate inside,
+    # a read of a domain specific variable and its response, and an
+    # unconfirmed information report. Must come out as protocols==mms with
+    # no iccp, mms.domain AA1D1Q01A1LD0 and both item names.
+    CLI, SRV = '10.0.0.10', '10.0.0.11'
+    CMAC = bytes.fromhex('02ce00000a01')
+    SMAC = bytes.fromhex('02ce00000a02')
+
+    cr, cc = cotp_cr_cc(0x01)
+
+    connect = cotp_dt(session_connect(13, presentation_cp(acse_aarq(mms_initiate(8)))))
+    accept = cotp_dt(session_connect(14, presentation_cpa(acse_aare(mms_initiate(9)))))
+    read = cotp_dt(session_data(pdv(PCTX_MMS,
+                                    mms_read_request(1, object_name_domain(MMS_DOMAIN, MMS_ITEM)))))
+    readResp = cotp_dt(session_data(pdv(PCTX_MMS, mms_read_response(1, 0x2a))))
+    report = cotp_dt(session_data(pdv(PCTX_MMS, mms_information_report())))
+
+    frames = [(cr, True), (cc, False), (connect, True), (accept, False),
+              (read, True), (readResp, False), (report, False)]
+
+    return iso_on_tcp_session(CLI, SRV, CMAC, SMAC, 50030, frames, TS_START + 150)
+
+
+def sec_iccp_tase2():
+    # Session 10.0.0.12:50031 -> 10.0.0.13:102
+    # ICCP/TASE.2, which looks exactly like MMS until a PDU names the
+    # standardised TASE2_Version object. Must come out as protocols==iccp
+    # as well as mms, with that name in mms.item.
+    CLI, SRV = '10.0.0.12', '10.0.0.13'
+    CMAC = bytes.fromhex('02ce00000c01')
+    SMAC = bytes.fromhex('02ce00000c02')
+
+    cr, cc = cotp_cr_cc(0x03)
+
+    connect = cotp_dt(session_connect(13, presentation_cp(acse_aarq(mms_initiate(8)))))
+    accept = cotp_dt(session_connect(14, presentation_cpa(acse_aare(mms_initiate(9)))))
+    read = cotp_dt(session_data(pdv(PCTX_MMS,
+                                    mms_read_request(7, object_name_vmd(TASE2_VERSION)))))
+    readResp = cotp_dt(session_data(pdv(PCTX_MMS, mms_read_response(7, 0x02))))
+    bilateral = cotp_dt(session_data(pdv(PCTX_MMS,
+                                         mms_read_request(8, object_name_vmd(TASE2_BILATERAL)))))
+    transferSet = cotp_dt(session_data(pdv(PCTX_MMS,
+                                           mms_read_request(9, object_name_domain('ICCP_TS', TASE2_TRANSFER_SET)))))
+
+    frames = [(cr, True), (cc, False), (connect, True), (accept, False),
+              (read, True), (readResp, False), (bilateral, True), (transferSet, True)]
+
+    return iso_on_tcp_session(CLI, SRV, CMAC, SMAC, 50031, frames, TS_START + 160)
+
+
+def sec_mms_walk_edges():
+    # Session 10.0.0.18:50034 -> 10.0.0.19:102
+    # Data frames the BER walk has to survive: a session length that runs past
+    # the frame, a presentation length that does the same, a BER indefinite
+    # length, a high tag number that never ends, a PDU tag whose form is wrong
+    # (context primitive 0 is not confirmed-request, which is constructed),
+    # and one that is a perfectly well formed confirmed-request whose body is
+    # nested deeper than the walk goes. That last one is real MMS and is meant
+    # to be recognised, so this session comes out as mms with its PDU type,
+    # service and invoke id but no object names at all, while the five bad
+    # ones contribute nothing.
+    CLI, SRV = '10.0.0.18', '10.0.0.19'
+    CMAC = bytes.fromhex('02ce00001201')
+    SMAC = bytes.fromhex('02ce00001202')
+
+    cr, cc = cotp_cr_cc(0x05)
+
+    # DATA TRANSFER whose parameter length indicator covers more than is there
+    runoff = cotp_dt(bytes([0x01, 0x40, 0x01, 0x00, 0x61, 0x02, 0x30, 0x00]))
+
+    # fully-encoded-data claiming 0x7f bytes of content in a frame with 4
+    longPres = cotp_dt(bytes([0x01, 0x00, 0x01, 0x00]) + bytes([0x61, 0x7f, 0x30, 0x02]))
+
+    # BER indefinite length, which this parser refuses rather than hunting for
+    # the end of contents octets
+    indefinite = cotp_dt(session_data(bytes([0x61, 0x80, 0x30, 0x00, 0x00, 0x00])))
+
+    # High tag number form with the continuation bit set on every octet
+    runawayTag = cotp_dt(session_data(bytes([0x7f, 0xff, 0xff, 0xff, 0xff, 0x04, 0x00])))
+
+    # A chain of constructed context 0 values deeper than the walk will go
+    deep = bytes([0x1a, 0x02, 0x41, 0x42])
+    for _ in range(12):
+        deep = bytes([0xa0, len(deep)]) + deep
+    nested = cotp_dt(session_data(pdv(PCTX_MMS, ctx(0, univ(2, bytes([1])) + ctx(4, deep)))))
+
+    # Context primitive 0 is not an MMS PDU: confirmed-request is constructed
+    wrongForm = cotp_dt(session_data(pdv(PCTX_MMS, bytes([0x80, 0x03, 0x02, 0x01, 0x01]))))
+
+    frames = [(cr, True), (cc, False), (runoff, True), (longPres, False),
+              (indefinite, True), (runawayTag, False), (nested, True),
+              (wrongForm, False)]
+
+    return iso_on_tcp_session(CLI, SRV, CMAC, SMAC, 50034, frames, TS_START + 190)
+
+
+def sec_mms_tsdu_fragments():
+    # Session 10.0.0.20:50035 -> 10.0.0.21:102
+    # One read request whose session PDU is split over three COTP DT frames,
+    # only the last of which ends the TSDU, then a whole response, then a
+    # fragment that never completes. Real ICCP sends these constantly: 2309 of
+    # the 7745 COTP frames in Malcolm's ICCP.pcap carry no whole PDU of their
+    # own. The three have to be joined back up, which the distinct domain and
+    # item names below are what prove, since they only exist inside the PDU
+    # that was split. The dangling fragment must not hold anything up.
+    CLI, SRV = '10.0.0.20', '10.0.0.21'
+    CMAC = bytes.fromhex('02ce00001401')
+    SMAC = bytes.fromhex('02ce00001402')
+
+    cr, cc = cotp_cr_cc(0x07)
+
+    whole = session_data(pdv(PCTX_MMS,
+                             mms_read_request(21, object_name_domain(FRAG_DOMAIN, FRAG_ITEM))))
+    frags = [cotp_dt_fragment(whole[:10]),
+             cotp_dt_fragment(whole[10:22]),
+             cotp_dt(whole[22:])]
+
+    good = cotp_dt(session_data(pdv(PCTX_MMS, mms_read_response(21, 0x55))))
+    dangling = cotp_dt_fragment(whole[:10])
+
+    frames = [(cr, True), (cc, False)]
+    frames += [(f, True) for f in frags]
+    frames.append((good, False))
+    frames.append((dangling, True))
+
+    return iso_on_tcp_session(CLI, SRV, CMAC, SMAC, 50035, frames, TS_START + 200)
+
+
+# ---------------------------------------------------------------------------
+# HART-IP, TCP and UDP 5094
+
+def hartip(msgType, msgId, status, txid, body=b'', version=1):
+    """version(1) type(1) id(1) status(1) transactionId(2) length(2), and the
+    length counts the header."""
+    return bytes([version, msgType, msgId, status]) + struct.pack('>HH', txid, 8 + len(body)) + body
+
+
+# Session Initiate body: host type then the inactivity close timer
+HARTIP_INIT_PRIMARY = bytes([1]) + struct.pack('>I', 90000)
+
+
+def sec_hartip_udp():
+    # Session 10.0.0.14:50032 -> 10.0.0.15:5094
+    # Session initiate as a primary host, keep alives, and a publish. The
+    # last datagram holds two messages back to back, which is what the
+    # parser's loop over one datagram is for.
+    CLI, SRV = '10.0.0.14', '10.0.0.15'
+    CMAC = bytes.fromhex('02ce00000e01')
+    SMAC = bytes.fromhex('02ce00000e02')
+    CP, SP = 50032, 5094
+
+    pkts = [
+        udp(CLI, SRV, CMAC, SMAC, CP, SP, hartip(0, 0, 0, 1, HARTIP_INIT_PRIMARY)),
+        udp(SRV, CLI, SMAC, CMAC, SP, CP, hartip(1, 0, 0, 1, HARTIP_INIT_PRIMARY)),
+        udp(CLI, SRV, CMAC, SMAC, CP, SP, hartip(0, 2, 0, 2)),
+        udp(SRV, CLI, SMAC, CMAC, SP, CP, hartip(1, 2, 0, 2)),
+        udp(SRV, CLI, SMAC, CMAC, SP, CP,
+            hartip(2, 3, 0, 3, bytes.fromhex('82801e0000')) +
+            hartip(2, 3, 0, 4, bytes.fromhex('82801e0001'))),
+    ]
+
+    return records(pkts, TS_START + 170)
+
+
+def sec_hartip_tcp():
+    # Session 10.0.0.16:50033 -> 10.0.0.17:5094
+    # The same framing over TCP, where the length in the header is what the
+    # parser reassembles on. Two keep alives share one segment and the server
+    # answers with a NAK whose one byte body is the reason.
+    CLI, SRV = '10.0.0.16', '10.0.0.17'
+    CMAC = bytes.fromhex('02ce00001001')
+    SMAC = bytes.fromhex('02ce00001002')
+    CP, SP = 50033, 5094
+
+    # Message ids 4 (direct PDU) and 5 (read audit log) are in Malcolm's
+    # HARTIP.pcap and in icsnpp-hart-ip's grammar, but not in Wireshark's
+    # table. Refusing one used to unregister the parser, which cost every
+    # later message: one connection of 2588 messages lost 175 of its 176
+    # session records to a single id 5. Id 7 is in nobody's table at all, which
+    # is what keeps that regression honest now 4 and 5 have names: it has to
+    # record as a number with no name, and the keep alives after it are what
+    # say the session kept being parsed. The status codes here are three of
+    # the named ones, including the insecure session warning.
+    frames = [
+        (hartip(0, 0, 0, 10, HARTIP_INIT_PRIMARY), True),
+        (hartip(1, 0, 30, 10, HARTIP_INIT_PRIMARY), False),
+        (hartip(0, 4, 0, 11, bytes.fromhex('82801e0000')), True),
+        (hartip(1, 4, 0, 11, bytes.fromhex('82801e0001')), False),
+        (hartip(0, 5, 0, 12, bytes([0x00, 0x80])), True),
+        (hartip(1, 5, 8, 12, bytes(8)), False),
+        (hartip(0, 7, 0, 13, bytes([0x01])), True),
+        (hartip(0, 2, 0, 14) + hartip(0, 2, 0, 15), True),
+        (hartip(15, 0, 2, 16, bytes([2])), False),
+    ]
+
+    pkts = []
+    cseq, sseq = 0xb000, 0xc000
+
+    pkts.append(tcp(CLI, SRV, CMAC, SMAC, CP, SP, cseq, 0, 0x02))
+    cseq += 1
+    pkts.append(tcp(SRV, CLI, SMAC, CMAC, SP, CP, sseq, cseq, 0x12))
+    sseq += 1
+    pkts.append(tcp(CLI, SRV, CMAC, SMAC, CP, SP, cseq, sseq, 0x10))
+
+    for payload, fromClient in frames:
+        if fromClient:
+            pkts.append(tcp(CLI, SRV, CMAC, SMAC, CP, SP, cseq, sseq, 0x18, payload))
+            cseq += len(payload)
+        else:
+            pkts.append(tcp(SRV, CLI, SMAC, CMAC, SP, CP, sseq, cseq, 0x18, payload))
+            sseq += len(payload)
+
+    pkts.append(tcp(CLI, SRV, CMAC, SMAC, CP, SP, cseq, sseq, 0x11))
+
+    return records(pkts, TS_START + 180)
+
+
+# ---------------------------------------------------------------------------
+# COTP TSDU reassembly edges and the MMS fields that ride on them
+
+def sec_cotp_tsdu_too_long():
+    # Session 10.0.0.22:50036 -> 10.0.0.23:102
+    # A TSDU longer than the 65535 bytes the join buffer holds: 48 fragments
+    # of 1400 bytes, then two more that between them are a well formed MMS
+    # read naming TAILLD0, the second of which ends the TSDU. The buffer gives
+    # up part way and tags the session cotp:tsdu-too-long, and those last two
+    # are the tail of the TSDU that was dropped, not the start of a new one,
+    # so TAILLD0 must not show up. The whole read of AFTERLD0 that follows is
+    # a new TSDU and must.
+    #
+    # The other way, a read response split over two fragments is ended by a DT
+    # frame with the end of TSDU bit and no payload at all. That empty frame
+    # still has to hand over the two before it, which invoke id 33 says it did.
+    CLI, SRV = '10.0.0.22', '10.0.0.23'
+    CMAC = bytes.fromhex('02ce00001601')
+    SMAC = bytes.fromhex('02ce00001602')
+
+    cr, cc = cotp_cr_cc(0x09)
+    frames = [(cr, True), (cc, False)]
+
+    frames += [(cotp_dt_fragment(bytes([0x5a]) * 1400), True) for _ in range(48)]
+
+    tail = session_data(pdv(PCTX_MMS, mms_read_request(31, object_name_domain('TAILLD0', 'TAIL$MX$Val'))))
+    frames.append((cotp_dt_fragment(tail[:20]), True))
+    frames.append((cotp_dt(tail[20:]), True))
+
+    after = session_data(pdv(PCTX_MMS, mms_read_request(32, object_name_domain('AFTERLD0', 'AFTER$MX$Val'))))
+    frames.append((cotp_dt(after), True))
+
+    resp = session_data(pdv(PCTX_MMS, mms_read_response(33, 0x11)))
+    frames.append((cotp_dt_fragment(resp[:12]), False))
+    frames.append((cotp_dt_fragment(resp[12:]), False))
+    frames.append((cotp_dt(b''), False))
+
+    return iso_on_tcp_session(CLI, SRV, CMAC, SMAC, 50036, frames, TS_START + 220, step=0.01, ack=True)
+
+
+def cotp_dt_class2(payload, last=True, nr=0):
+    """A class 2 COTP DT Data frame. Classes 2 to 4 carry the two octet
+    DST-REF between the TPDU code and the TPDU-NR octet whose top bit ends
+    the TSDU, so that bit is not in the first header octet as it is in
+    classes 0 and 1. The DST-REF here is 0x0001, whose top bit is clear."""
+    return tpkt(bytes([0x04, 0xf0, 0x00, 0x01, (0x80 if last else 0x00) | nr]) + payload)
+
+
+def sec_cotp_class2():
+    # Session 10.0.0.24:50037 -> 10.0.0.25:102
+    # MMS over a class 2 COTP connection. One read arrives whole in a single
+    # DT frame and one is split over two, and both have to be parsed: reading
+    # the end of TSDU bit out of the DST-REF made every frame look like a
+    # fragment, so nothing on a connection like this was ever handed on.
+    CLI, SRV = '10.0.0.24', '10.0.0.25'
+    CMAC = bytes.fromhex('02ce00001801')
+    SMAC = bytes.fromhex('02ce00001802')
+
+    cr, cc = cotp_cr_cc(0x0b, classOption=0x20)
+
+    whole = session_data(pdv(PCTX_MMS, mms_read_request(34, object_name_domain('CLASS2LD0', 'C2$MX$Val'))))
+    split = session_data(pdv(PCTX_MMS, mms_read_request(35, object_name_domain('C2FRAGLD0', 'C2F$MX$Val'))))
+
+    frames = [(cr, True), (cc, False),
+              (cotp_dt_class2(whole, nr=0), True),
+              (cotp_dt_class2(split[:15], last=False, nr=1), True),
+              (cotp_dt_class2(split[15:], nr=2), True)]
+
+    return iso_on_tcp_session(CLI, SRV, CMAC, SMAC, 50037, frames, TS_START + 230)
+
+
+def sec_mms_direct():
+    # Session 10.0.0.26:50038 -> 10.0.0.27:102
+    # MMS straight on COTP, with no ISO session or presentation layer, which
+    # is how a whole association in Malcolm's ICCP.pcap runs. It also carries
+    # the three things the walk of a service body can't find for itself:
+    #   - a getNameList scoped to one domain, which names it as a context
+    #     primitive 1 inside objectScope and has to come out as mms.domain
+    #   - a confirmed-error, whose invoke id is [0] IMPLICIT rather than the
+    #     plain INTEGER a request and a response start with
+    #   - an invoke id with the top bit set, which BER gives five octets
+    CLI, SRV = '10.0.0.26', '10.0.0.27'
+    CMAC = bytes.fromhex('02ce00001a01')
+    SMAC = bytes.fromhex('02ce00001a02')
+
+    cr, cc = cotp_cr_cc(0x0d)
+
+    objectClass = ctx(0, ctx(0, bytes([0x00]), constructed=False))
+    objectScope = ctx(1, ctx(1, b'SCOPELD0', constructed=False))
+    getNameList = ctx(0, univ(2, bytes([40])) + ctx(1, objectClass + objectScope))
+
+    serviceError = ctx(2, ctx(0, ctx(7, bytes([0x02]), constructed=False)))
+    confirmedError = ctx(2, ctx(0, bytes([41]), constructed=False) + serviceError)
+
+    bigInvoke = ctx(0, univ(2, bytes([0x00, 0x80, 0x00, 0x00, 0x01])) +
+                    ctx(4, ctx(1, ctx(0, univ(16, ctx(0, object_name_vmd('BigInvoke')), constructed=True)))))
+
+    frames = [(cr, True), (cc, False),
+              (cotp_dt(mms_initiate(8)), True),
+              (cotp_dt(mms_initiate(9)), False),
+              (cotp_dt(getNameList), True),
+              (cotp_dt(confirmedError), False),
+              (cotp_dt(bigInvoke), True)]
+
+    return iso_on_tcp_session(CLI, SRV, CMAC, SMAC, 50038, frames, TS_START + 240)
+
+
+def sec_mms_direct_not_whole():
+    # Session 10.0.0.28:50039 -> 10.0.0.29:102
+    # TSDUs that start with an MMS PDU tag and a length that fits, but which
+    # the PDU does not fill. That is all a TSDU picked up part way through has
+    # to look like to be taken for MMS, so with no session or presentation
+    # layer to vouch for the bytes this must stay cotp and nothing more.
+    CLI, SRV = '10.0.0.28', '10.0.0.29'
+    CMAC = bytes.fromhex('02ce00001c01')
+    SMAC = bytes.fromhex('02ce00001c02')
+
+    cr, cc = cotp_cr_cc(0x0f)
+
+    request = ctx(0, univ(2, bytes([50])) + ctx(4, ctx(1, ctx(0, univ(16, ctx(0, object_name_vmd('NotWhole')), constructed=True)))))
+    response = ctx(1, univ(2, bytes([50])) + ctx(4, ctx(1, ctx(5, bytes([0x07]), constructed=False))))
+
+    frames = [(cr, True), (cc, False),
+              (cotp_dt(request + bytes([0xde, 0xad, 0xbe, 0xef])), True),
+              (cotp_dt(response + bytes(9)), False)]
+
+    return iso_on_tcp_session(CLI, SRV, CMAC, SMAC, 50039, frames, TS_START + 250)
+
+
+def sec_hartip_v2():
+    # Session 10.0.0.30:50040 -> 10.0.0.31:5094
+    # A session initiate and its answer with version 2 in the header, from a
+    # secondary host. Version 1 was the only one accepted, which left a
+    # session like this unclaimed.
+    CLI, SRV = '10.0.0.30', '10.0.0.31'
+    CMAC = bytes.fromhex('02ce00001e01')
+    SMAC = bytes.fromhex('02ce00001e02')
+    CP, SP = 50040, 5094
+
+    initSecondary = bytes([0]) + struct.pack('>I', 60000)
+
+    pkts = [
+        udp(CLI, SRV, CMAC, SMAC, CP, SP, hartip(0, 0, 0, 1, initSecondary, version=2)),
+        udp(SRV, CLI, SMAC, CMAC, SP, CP, hartip(1, 0, 0, 1, initSecondary, version=2)),
+    ]
+
+    return records(pkts, TS_START + 260)
+
+
+def sec_osi_not_mms():
+    # Session 10.0.0.32:50041 -> 10.0.0.33:102
+    # Port 102 is the ISO transport port, not the MMS port. This connect
+    # negotiates three presentation contexts: 1 for ACSE, 3 for the X.500
+    # directory access syntax and 5 for MMS. A ROSE invoke and its result then
+    # travel in context 3, and their tags, context constructed 1 and 2, are
+    # the same ones MMS uses for confirmed-response and confirmed-error. They
+    # must not be read as MMS: no confirmed-response, no confirmed-error and
+    # no invoke id 77. The read in context 5 is MMS and must be, which makes
+    # the session mms with one confirmed-request and nothing else.
+    CLI, SRV = '10.0.0.32', '10.0.0.33'
+    CMAC = bytes.fromhex('02ce00002001')
+    SMAC = bytes.fromhex('02ce00002002')
+    PCTX_DAP, PCTX_MMS5 = 3, 5
+
+    cr, cc = cotp_cr_cc(0x11)
+
+    def context(ident, abstractSyntax):
+        return univ(16, univ(2, bytes([ident])) + abstractSyntax +
+                    univ(16, OID_BER, constructed=True), constructed=True)
+
+    defs = (context(PCTX_ACSE, OID_ACSE) + context(PCTX_DAP, oid('2.5.9.1')) +
+            context(PCTX_MMS5, OID_MMS_ABSTRACT))
+
+    # The bind argument is a SET, as a directory bind is
+    bind = univ(8, OID_BER + univ(2, bytes([PCTX_DAP])) + ctx(0, univ(17, b'', constructed=True)),
+                constructed=True)
+    aarq = app(0, ctx(1, oid('2.5.3.1')) + ctx(30, bind))
+    cp = univ(17, mode_selector() + ctx(2, ctx(4, defs) + pdv(PCTX_ACSE, aarq)), constructed=True)
+
+    roseInvoke = ctx(1, univ(2, bytes([77])) + univ(2, bytes([3])) + univ(17, b'', constructed=True))
+    roseResult = ctx(2, univ(2, bytes([77])) +
+                     univ(16, univ(2, bytes([3])) + univ(17, b'', constructed=True), constructed=True))
+    read = mms_read_request(51, object_name_domain('PCTX5LD0', 'P5$MX$Val'))
+
+    frames = [(cr, True), (cc, False),
+              (cotp_dt(session_connect(13, cp)), True),
+              (cotp_dt(session_data(pdv(PCTX_DAP, roseInvoke))), True),
+              (cotp_dt(session_data(pdv(PCTX_DAP, roseResult))), False),
+              (cotp_dt(session_data(pdv(PCTX_MMS5, read))), True)]
+
+    return iso_on_tcp_session(CLI, SRV, CMAC, SMAC, 50041, frames, TS_START + 270)
+
+
+def sec_cotp_big_tpkt():
+    # Session 10.0.0.34:50042 -> 10.0.0.35:102
+    # One read of 300 variables, which makes a single TPKT frame of more than
+    # 9000 bytes spread over seven TCP segments. A frame past 8192 bytes used
+    # to unregister the parser on the spot, taking every later frame with it
+    # and leaving no tag to say so. Both this read and the small one behind
+    # it have to be parsed. Only the first 16 names of a PDU are kept.
+    CLI, SRV = '10.0.0.34', '10.0.0.35'
+    CMAC = bytes.fromhex('02ce00002201')
+    SMAC = bytes.fromhex('02ce00002202')
+
+    cr, cc = cotp_cr_cc(0x13)
+
+    variables = b''.join(
+        univ(16, ctx(0, object_name_domain('BIGLD0', 'Big%03d$MX$Val' % i)), constructed=True)
+        for i in range(300))
+    big = cotp_dt(session_data(pdv(PCTX_MMS, ctx(0, univ(2, bytes([52])) + ctx(4, ctx(1, ctx(0, variables)))))))
+    assert len(big) > 8192
+
+    after = cotp_dt(session_data(pdv(PCTX_MMS,
+                                     mms_read_request(53, object_name_domain('AFTERBIGLD0', 'AB$MX$Val')))))
+
+    frames = [(cr, True), (cc, False), (big, True), (after, True)]
+
+    return iso_on_tcp_session(CLI, SRV, CMAC, SMAC, 50042, frames, TS_START + 280, ack=True, mss=1400)
+
+
 SECTIONS = [
     sec_s7comm_frameclamp,
     sec_modbus_edge,
@@ -1653,6 +2356,19 @@ SECTIONS = [
     legacy_179_tcp6_fd00_abcd_10_44818_fd00_abcd_100_50004,
     legacy_180_udp6_fd00_abcd_5_10_44818_fd00_abcd_5_100_50005,
     legacy_193_udp_10_40_3_10_44818_10_40_3_100_50006,
+    sec_mms_61850,
+    sec_iccp_tase2,
+    sec_hartip_udp,
+    sec_hartip_tcp,
+    sec_mms_walk_edges,
+    sec_mms_tsdu_fragments,
+    sec_cotp_tsdu_too_long,
+    sec_cotp_class2,
+    sec_mms_direct,
+    sec_mms_direct_not_whole,
+    sec_hartip_v2,
+    sec_osi_not_mms,
+    sec_cotp_big_tpkt,
 ]
 
 

@@ -372,7 +372,18 @@ LOCAL void tds_classify(ArkimeSession_t *session, const uint8_t *data, int len, 
 
     // Determine TDS version based on packet type
     if (data[0] == 0x10 || data[0] == 0x12) {
-        // TDS 7.0+ LOGIN7 packet (0x10) or prelogin packet (0x12)
+        // TDS 7.0+ LOGIN7 packet (0x10) or prelogin packet (0x12).
+        //
+        // The content classifiers for these match on two bytes, so this can
+        // be reached with less payload than the 8 byte header, and the length
+        // at offset 2 has to be in bounds before it is read. Neither type is
+        // accepted below a length well past 8, so requiring the header here
+        // turns none of them away that the checks after it would have kept.
+        if (len < 8) {
+            arkime_parser_buf_free(tds);
+            return;
+        }
+
         const uint16_t pktLen = (data[2] << 8) | data[3];
 
         if (data[0] == TDS_PKT_PRELOGIN) {

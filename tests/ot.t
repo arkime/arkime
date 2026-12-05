@@ -1,4 +1,4 @@
-use Test::More tests => 358;
+use Test::More tests => 560;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -91,7 +91,7 @@ sub ot {
 
 ################################################################################
 # COTP / ISO-on-TCP without any S7comm payload
-    ot(8, "protocols == cotp");
+    ot(18, "protocols == cotp");
 # the two COTP sessions whose payload is not S7comm must not be claimed as it
     ot(0, "protocols == s7comm && port.src == 50010");
     ot(0, "protocols == s7comm && port.src == 50011");
@@ -116,14 +116,16 @@ sub ot {
     ot(0, "s7comm.opcode == EXISTS! && port.src == 50014");
     ot(0, "s7comm.rosctr == EXISTS! && port.src == 50014");
 
-# cotp.pdutype
-    ot(4, "cotp.pdutype == CR");
-    ot(3, "cotp.pdutype == CC");
-    ot(7, "cotp.pdutype == DT");
+# cotp.pdutype. Every ISO-on-TCP session added to this pcap lands in these
+# counts as well as its own protocol's, so the ten MMS, ICCP and COTP
+# sessions below each add a CR, a CC, DT frames and a class.
+    ot(14, "cotp.pdutype == CR");
+    ot(13, "cotp.pdutype == CC");
+    ot(17, "cotp.pdutype == DT");
     ot(1, "cotp.pdutype == DR");
     ot(1, "cotp.pdutype == DC");
     ot(1, "cotp.pdutype.cnt == 5");
-    ot(2, "cotp.pdutype.cnt == 3");   # the no-TSAP session and the off-port one
+    ot(12, "cotp.pdutype.cnt == 3");   # the no-TSAP session, the off-port one, and the ten MMS and COTP ones
 
 # cotp TSAPs and class
     ot(1, "cotp.srcTsap == 0100");
@@ -139,8 +141,9 @@ sub ot {
     ot(1, "cotp.srcTsap == 3031323334353637");
     ot(1, "cotp.dstTsap == 4142434445464748");
     ot(1, "cotp.srcTsap.cnt == 2 && cotp.dstTsap.cnt == 2");
-    ot(3, "cotp.class == 0");
+    ot(12, "cotp.class == 0");
     ot(1, "cotp.class == 1");
+    ot(1, "cotp.class == 2");
 
 ################################################################################
 # PROFINET DCP, one session per frame direction
@@ -265,8 +268,8 @@ sub ot {
 # The OT dashboard's protocol list has to cover everything in this pcap except
 # four sessions: DCE/RPC with a non PROFINET interface UUID, the two BSAP
 # serial framed ones, and the PROFINET cyclic RT frames kept as unknown-ether.
-    ot(41, "protocols == [modbus, dnp3, bacnet, enip, cip, s7comm, s7comm-plus, cotp, opcua, synchrophasor, c1222, omron-fins, ptp, iec104, profinet, profinet-cm, bsap]");
-    ot(4, "protocols != [modbus, dnp3, bacnet, enip, cip, s7comm, s7comm-plus, cotp, opcua, synchrophasor, c1222, omron-fins, ptp, iec104, profinet, profinet-cm, bsap]");
+    ot(54, "protocols == [modbus, dnp3, bacnet, enip, cip, s7comm, s7comm-plus, cotp, opcua, synchrophasor, c1222, omron-fins, ptp, iec104, profinet, profinet-cm, bsap, mms, iccp, hartip]");
+    ot(4, "protocols != [modbus, dnp3, bacnet, enip, cip, s7comm, s7comm-plus, cotp, opcua, synchrophasor, c1222, omron-fins, ptp, iec104, profinet, profinet-cm, bsap, mms, iccp, hartip]");
 
 ################################################################################
 # COTP away from port 102. The TSAPs and class live in the CR, which arrives
@@ -289,3 +292,182 @@ sub ot {
 # out of the picture, so the cyclic RT and alarm frames this parser does not
 # want are handed back to it and saveUnknownPackets still decides
     ot(1, "protocols == unknown-ether");
+
+################################################################################
+# MMS and ICCP/TASE.2 over ISO-on-TCP. Each of these sessions also comes out as
+# cotp, which s7comm.c claims for the layer below and this parser leaves to it.
+    ot(9, "protocols == mms");
+    ot(1, "protocols == iccp");
+    ot(9, "protocols == cotp && protocols == mms");
+
+# mms.pduType, from the association and from the data transfers
+    ot(3, "mms.pduType == initiate-request");
+    ot(3, "mms.pduType == initiate-response");
+    ot(9, "mms.pduType == confirmed-request");
+    ot(4, "mms.pduType == confirmed-response");
+    ot(1, "mms.pduType == confirmed-error");
+    ot(1, "mms.pduType == unconfirmed");
+
+# mms.service. Only the services icsnpp-iccp's grammar names are named here,
+# which between them cover every service in Malcolm's ICCP.pcap.
+    ot(9, "mms.service == read");
+    ot(1, "mms.service == getNameList");
+    ot(1, "mms.service == informationReport");
+
+# Object names. A domain specific ObjectName splits into the domain, which is
+# the IEC 61850 logical device, and the item; a vmd specific one is item only.
+    ot(1, "mms.domain == AA1D1Q01A1LD0");
+    ot(1, 'mms.item == "MMXU1$MX$TotW$mag$f"');
+    ot(1, 'mms.item == "LLN0$BR$brcbRCB01"');
+    ot(2, "mms.invokeId == 1");
+
+################################################################################
+# ICCP/TASE.2. Naming a standardised TASE.2 object is the only thing that makes
+# a session ICCP, since it shares port 102 and every layer below with IEC 61850
+# MMS. The object is TASE2_Version with no dot: an MMS Identifier only holds
+# A-Z a-z 0-9 $ and _, so the dotted spelling of the standard's own title can
+# never travel as one, and matching it was why no session in Malcolm's
+# ICCP.pcap came out as iccp.
+    ot(1, "mms.item == TASE2_Version");
+    ot(0, 'mms.item == "TASE.2_Version"');
+    ot(1, "mms.item == Bilateral_Table_ID");
+    ot(1, "mms.item == Transfer_Set_Name");
+    ot(1, "mms.domain == ICCP_TS");
+    ot(0, "protocols == iccp && mms.domain == AA1D1Q01A1LD0");
+
+################################################################################
+# A PDU too large for one COTP frame arrives over the DT fragments of its
+# TSDU and is put back together. The domain and item below only exist inside
+# the PDU that was split, so finding them is what says it was. Real ICCP needs
+# this: 2309 of the 7745 COTP frames in Malcolm's ICCP.pcap carry no whole PDU.
+    ot(1, "protocols == mms && port.src == 50035");
+    ot(1, "mms.invokeId == 21");
+    ot(1, "mms.domain == FRAGLD0");
+    ot(1, 'mms.item == "FRAG$MX$Val"');
+
+# The BER walk's edges. Five of the six data frames here are bad enough to be
+# refused outright, but the sixth is a well formed confirmed-request nested
+# deeper than the walk descends, so the session is MMS and keeps its PDU type,
+# service and invoke id while collecting no object names at all.
+    ot(1, "protocols == cotp && port.src == 50034");
+    ot(1, "protocols == mms && port.src == 50034");
+    ot(0, "mms.item == EXISTS! && port.src == 50034");
+    ot(0, "mms.domain == EXISTS! && port.src == 50034");
+
+################################################################################
+# A TSDU past the 65535 bytes the join buffer holds is dropped whole. The two
+# frames that end it are a well formed read of TAILLD0, but they are the tail
+# of the TSDU that was given up on, not the start of a new one, so that name
+# must not appear. The read of AFTERLD0 behind it is a new TSDU and must.
+    ot(1, "tags == cotp:tsdu-too-long");
+    ot(1, "tags == cotp:tsdu-too-long && port.src == 50036");
+    ot(0, "mms.domain == TAILLD0");
+    ot(0, 'mms.item == "TAIL$MX$Val"');
+    ot(0, "mms.invokeId == 31");
+    ot(1, "mms.domain == AFTERLD0");
+    ot(1, "mms.invokeId == 32");
+
+# A last DT frame with no payload still ends the TSDU and hands over the
+# fragments in front of it, which is the only way invoke id 33 gets read
+    ot(1, "mms.invokeId == 33");
+    ot(1, "mms.pduType == confirmed-response && port.src == 50036");
+
+# COTP classes 2 to 4 put the DST-REF in front of the octet with the end of
+# TSDU bit, where classes 0 and 1 have that octet alone. Both a whole TSDU and
+# a split one have to come through on a class 2 connection.
+    ot(1, "protocols == mms && cotp.class == 2");
+    ot(1, "mms.domain == CLASS2LD0");
+    ot(1, "mms.domain == C2FRAGLD0");
+    ot(1, "mms.invokeId == 34 && mms.invokeId == 35");
+
+# MMS straight on COTP, with no session or presentation layer
+    ot(1, "protocols == mms && port.src == 50038");
+    ot(1, "mms.pduType == initiate-request && port.src == 50038");
+
+# getNameList scoped to a domain names it as a context primitive, which only
+# that service is read for
+    ot(1, "mms.domain == SCOPELD0");
+    ot(1, "mms.domain == SCOPELD0 && mms.service == getNameList");
+
+# A confirmed-error carries its invoke id as [0] IMPLICIT, and an invoke id
+# with the top bit set takes five octets
+    ot(1, "mms.invokeId == 40");
+    ot(1, "mms.invokeId == 41");
+    ot(1, "mms.invokeId == 41 && mms.pduType == confirmed-error");
+    ot(1, "mms.invokeId == 2147483649");
+    ot(1, "mms.item == BigInvoke");
+
+# With nothing below to vouch for it, a TSDU the PDU does not fill is not MMS,
+# however good its first tag and length look
+    ot(1, "protocols == cotp && port.src == 50039");
+    ot(0, "protocols == mms && port.src == 50039");
+    ot(0, "mms.item == NotWhole");
+    ot(0, "mms.invokeId == 50");
+
+# Port 102 is the ISO transport port, and X.400 and X.500 run over the same
+# session and presentation layers. A ROSE invoke and result in the directory's
+# presentation context carry the tags MMS uses for confirmed-response and
+# confirmed-error, and must not be read as either. The read in the context the
+# connect gave to MMS, in that same session, must be.
+    ot(1, "protocols == mms && port.src == 50041");
+    ot(1, "mms.invokeId == 51");
+    ot(1, "mms.domain == PCTX5LD0");
+    ot(0, "mms.invokeId == 77");
+    ot(0, "mms.pduType == confirmed-response && port.src == 50041");
+    ot(0, "mms.pduType == confirmed-error && port.src == 50041");
+    ot(1, "mms.pduType.cnt == 1 && port.src == 50041");
+
+# A single TPKT frame past 8192 bytes used to end parsing for the session.
+# The 300 variable read is one frame of more than 9000 bytes, and both it and
+# the small read behind it have to come through. A PDU keeps 16 names.
+    ot(1, "protocols == mms && port.src == 50042");
+    ot(1, "mms.domain == BIGLD0");
+    ot(1, 'mms.item == "Big000$MX$Val"');
+    ot(1, 'mms.item == "Big015$MX$Val"');
+    ot(0, 'mms.item == "Big016$MX$Val"');
+    ot(1, "mms.invokeId == 52 && mms.invokeId == 53");
+    ot(1, "mms.domain == AFTERBIGLD0");
+
+################################################################################
+# HART-IP, the same framing over both carriers. The publish pair shares one
+# datagram and two keep alives share one TCP segment, so these counts also say
+# that both loops walked past the first message in their buffer.
+    ot(3, "protocols == hartip");
+    ot(1, "protocols == hartip && ip.protocol == tcp");
+    ot(2, "protocols == hartip && ip.protocol == udp");
+    ot(2, "hartip.version == 1");
+    ot(1, "hartip.version == 2");   # the revision with security, version 1 used to be all that was taken
+    ot(3, "hartip.messageType == 0");
+    ot(1, "hartip.messageType == 15");
+    ot(3, "hartip.messageTypeName == request");
+    ot(3, "hartip.messageTypeName == response");
+    ot(1, "hartip.messageTypeName == publish");
+    ot(1, "hartip.messageTypeName == nak");
+    ot(3, "hartip.messageIdName == session-initiate");
+    ot(2, "hartip.messageIdName == keep-alive");
+    ot(1, "hartip.messageIdName == token-passing-pdu");
+    ot(1, "hartip.messageIdName == direct-pdu");
+    ot(1, "hartip.messageIdName == read-audit-log");
+    ot(2, "hartip.hostType == primary");
+    ot(1, "hartip.hostType == secondary");
+    ot(1, "hartip.errorCode == service-unavailable");
+    ot(1, "hartip.status == 2");
+    ot(1, "hartip.status == 8");
+    ot(1, "hartip.status == 30");
+    ot(1, "hartip.statusName == invalid-selection");
+    ot(1, "hartip.statusName == set-to-nearest-possible-value");
+    ot(1, "hartip.statusName == insecure-session-already-exists");
+    ot(0, "hartip.statusName == success");
+
+# Message ids 4 and 5 are in Malcolm's HARTIP.pcap and in icsnpp-hart-ip's
+# grammar, so they have names here even though Wireshark's table stops at 3.
+    ot(1, "hartip.messageId == 4");
+    ot(1, "hartip.messageId == 5");
+
+# Id 7 is in no table at all, so it records as a number with no name. Refusing
+# an id used to unregister the parser and lose every later message: one
+# connection of 2588 messages in HARTIP.pcap kept its fields in 1 of its 176
+# session records. Finding the keep alives that follow id 7 in the same
+# session is what says that is fixed.
+    ot(1, "hartip.messageId == 7");
+    ot(1, "hartip.messageId == 7 && hartip.messageIdName == keep-alive");

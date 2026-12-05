@@ -714,8 +714,8 @@ D['c1222'] = protocol('C12.22', 'c1222', P, [
     desc='ANSI C12.22 smart meter sessions: protocols == c1222')
 
 # ---- Analysis (cross-protocol) -------------------------------------------------
-ICS = 'protocols == [modbus, dnp3, bacnet, enip, cip, s7comm, s7comm-plus, cotp, opcua, synchrophasor, c1222, omron-fins, ptp, iec104, profinet, profinet-cm, bsap]'
-D['ot'] = plain('OT', 'Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP', [
+ICS = 'protocols == [modbus, dnp3, bacnet, enip, cip, s7comm, s7comm-plus, cotp, opcua, synchrophasor, c1222, omron-fins, ptp, iec104, profinet, profinet-cm, bsap, mms, iccp, hartip]'
+D['ot'] = plain('OT', 'Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET, BSAP, MMS, ICCP/TASE.2 and HART-IP', [
     nav(),
     timeline('protocols', 'ICS sessions by protocol', length=10),
     metric('ICS sessions', sparkline=True), metric('ICS bytes', 'bytes', sparkline=True),
@@ -7008,7 +7008,7 @@ I18N["c1222"] = {
 I18N["ot"] = {
     "de": {
         "OT": "OT",
-        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "Sitzungen der Betriebstechnik (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET und BSAP",
+        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET, BSAP, MMS, ICCP/TASE.2 and HART-IP": "Sitzungen der Betriebstechnik (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET, BSAP, MMS, ICCP/TASE.2 und HART-IP",
         "Analysis": "Analyse",
         "ICS sessions by protocol": "ICS-Sitzungen nach Protokoll",
         "ICS sessions": "ICS-Sitzungen",
@@ -7025,7 +7025,7 @@ I18N["ot"] = {
     },
     "es": {
         "OT": "OT",
-        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "Sesiones de tecnología operativa (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET y BSAP",
+        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET, BSAP, MMS, ICCP/TASE.2 and HART-IP": "Sesiones de tecnología operativa (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET, BSAP, MMS, ICCP/TASE.2 y HART-IP",
         "Analysis": "Análisis",
         "ICS sessions by protocol": "Sesiones ICS por protocolo",
         "ICS sessions": "Sesiones ICS",
@@ -7042,7 +7042,7 @@ I18N["ot"] = {
     },
     "et": {
         "OT": "OT",
-        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "Operatsioonitehnoloogia (ICS) seansid: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET ja BSAP",
+        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET, BSAP, MMS, ICCP/TASE.2 and HART-IP": "Operatsioonitehnoloogia (ICS) seansid: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET, BSAP, MMS, ICCP/TASE.2 ja HART-IP",
         "Analysis": "Analüüs",
         "ICS sessions by protocol": "ICS-seansid protokolli järgi",
         "ICS sessions": "ICS-seansid",
@@ -7059,7 +7059,7 @@ I18N["ot"] = {
     },
     "fr": {
         "OT": "OT",
-        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "Sessions de technologie opérationnelle (ICS) : Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET et BSAP",
+        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET, BSAP, MMS, ICCP/TASE.2 and HART-IP": "Sessions de technologie opérationnelle (ICS) : Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET, BSAP, MMS, ICCP/TASE.2 et HART-IP",
         "Analysis": "Analyse",
         "ICS sessions by protocol": "Sessions ICS par protocole",
         "ICS sessions": "Sessions ICS",
@@ -7076,7 +7076,7 @@ I18N["ot"] = {
     },
     "ja": {
         "OT": "OT",
-        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "制御技術 (ICS) のセッション: Modbus、DNP3、BACnet、EtherNet/IP、CIP、S7comm、COTP、OPC UA、Synchrophasor、C12.22、Omron FINS、PTP、IEC 60870-5-104、PROFINET、BSAP",
+        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET, BSAP, MMS, ICCP/TASE.2 and HART-IP": "制御技術 (ICS) のセッション: Modbus、DNP3、BACnet、EtherNet/IP、CIP、S7comm、COTP、OPC UA、Synchrophasor、C12.22、Omron FINS、PTP、IEC 60870-5-104、PROFINET、BSAP、MMS、ICCP/TASE.2、HART-IP",
         "Analysis": "分析",
         "ICS sessions by protocol": "プロトコル別 ICS セッション",
         "ICS sessions": "ICS セッション",
@@ -7093,7 +7093,7 @@ I18N["ot"] = {
     },
     "ko": {
         "OT": "OT",
-        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "운영 기술(ICS) 세션: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET 및 BSAP",
+        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET, BSAP, MMS, ICCP/TASE.2 and HART-IP": "운영 기술(ICS) 세션: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET, BSAP, MMS, ICCP/TASE.2 및 HART-IP",
         "Analysis": "분석",
         "ICS sessions by protocol": "프로토콜별 ICS 세션",
         "ICS sessions": "ICS 세션",
@@ -7110,7 +7110,7 @@ I18N["ot"] = {
     },
     "pt-BR": {
         "OT": "OT",
-        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "Sessões de tecnologia operacional (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET e BSAP",
+        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET, BSAP, MMS, ICCP/TASE.2 and HART-IP": "Sessões de tecnologia operacional (ICS): Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET, BSAP, MMS, ICCP/TASE.2 e HART-IP",
         "Analysis": "Análise",
         "ICS sessions by protocol": "Sessões ICS por protocolo",
         "ICS sessions": "Sessões ICS",
@@ -7127,7 +7127,7 @@ I18N["ot"] = {
     },
     "zh": {
         "OT": "OT",
-        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET and BSAP": "运营技术（ICS）会话：Modbus、DNP3、BACnet、EtherNet/IP、CIP、S7comm、COTP、OPC UA、同步相量、C12.22、Omron FINS、PTP、IEC 60870-5-104、PROFINET 和 BSAP",
+        "Operational technology (ICS) sessions: Modbus, DNP3, BACnet, EtherNet/IP, CIP, S7comm, COTP, OPC UA, Synchrophasor, C12.22, Omron FINS, PTP, IEC 60870-5-104, PROFINET, BSAP, MMS, ICCP/TASE.2 and HART-IP": "运营技术（ICS）会话：Modbus、DNP3、BACnet、EtherNet/IP、CIP、S7comm、COTP、OPC UA、同步相量、C12.22、Omron FINS、PTP、IEC 60870-5-104、PROFINET、BSAP、MMS、ICCP/TASE.2 和 HART-IP",
         "Analysis": "分析",
         "ICS sessions by protocol": "按协议的 ICS 会话",
         "ICS sessions": "ICS 会话",
