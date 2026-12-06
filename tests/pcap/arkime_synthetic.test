@@ -13195,6 +13195,14 @@
     "client" : {
      "bytes" : 90
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 187,
      "ip" : "10.2.6.1",
@@ -14793,6 +14801,14 @@
     "client" : {
      "bytes" : 80
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 715,
      "ip" : "10.3.6.1",
@@ -15329,6 +15345,11 @@
     "client" : {
      "bytes" : 408
     },
+    "crypto" : {
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 146,
      "ip" : "10.4.1.1",
@@ -15457,6 +15478,11 @@
     "@timestamp" : "SET",
     "client" : {
      "bytes" : 0
+    },
+    "crypto" : {
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 0,
@@ -19181,6 +19207,11 @@
     "client" : {
      "bytes" : 108
     },
+    "crypto" : {
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 90,
      "ip" : "10.20.9.1",
@@ -21034,6 +21065,14 @@
     "client" : {
      "bytes" : 268
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 669,
      "ip" : "10.20.27.1",
@@ -21194,6 +21233,14 @@
     "@timestamp" : "SET",
     "client" : {
      "bytes" : 0
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 0,
@@ -21677,6 +21724,14 @@
     "client" : {
      "bytes" : 50
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 920,
      "ip" : "10.20.30.1",
@@ -21818,6 +21873,14 @@
     "@timestamp" : "SET",
     "client" : {
      "bytes" : 0
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 0,
@@ -22356,6 +22419,12 @@
     "client" : {
      "bytes" : 2500
     },
+    "crypto" : {
+     "kexOffer" : [
+      "classical",
+      "hybrid"
+     ]
+    },
     "destination" : {
      "bytes" : 0,
      "ip" : "10.99.99.20",
@@ -22437,6 +22506,13 @@
       "h3"
      ],
      "clientAlpnCnt" : 1,
+     "clientGroup" : [
+      "X25519MLKEM768",
+      "secp256r1",
+      "secp384r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 4,
      "ja3" : [
       "b2bc2d5e347cf1b325aff36e38929a37"
      ],
@@ -22640,6 +22716,14 @@
     "@timestamp" : "SET",
     "client" : {
      "bytes" : 128
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 106,
@@ -22905,6 +22989,14 @@
     "client" : {
      "bytes" : 50
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 752,
      "ip" : "10.9.1.2",
@@ -23082,6 +23174,14 @@
     "certCnt" : 1,
     "client" : {
      "bytes" : 50
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 750,
@@ -23264,6 +23364,14 @@
     "certCnt" : 1,
     "client" : {
      "bytes" : 50
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 775,
@@ -24562,6 +24670,11 @@
     "client" : {
      "bytes" : 159
     },
+    "crypto" : {
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 236,
      "ip" : "10.9.7.2",
@@ -25064,6 +25177,14 @@
     "client" : {
      "bytes" : 75
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 212,
      "ip" : "10.9.10.2",
@@ -25215,6 +25336,14 @@
     "client" : {
      "bytes" : 62
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 209,
      "ip" : "10.9.11.2",
@@ -25359,6 +25488,14 @@
     "@timestamp" : "SET",
     "client" : {
      "bytes" : 67
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 209,
@@ -25969,6 +26106,14 @@
     "@timestamp" : "SET",
     "client" : {
      "bytes" : 52
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 1235,
@@ -27239,6 +27384,14 @@
     "client" : {
      "bytes" : 193
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 257,
      "ip" : "10.9.24.2",
@@ -27353,6 +27506,11 @@
       "http/1.1"
      ],
      "clientAlpnCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
      "group" : [
       "x25519"
      ],
@@ -27399,6 +27557,14 @@
     "@timestamp" : "SET",
     "client" : {
      "bytes" : 188
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 257,
@@ -27514,6 +27680,11 @@
       "http/1.1"
      ],
      "clientAlpnCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
      "group" : [
       "x25519"
      ],
@@ -27560,6 +27731,14 @@
     "@timestamp" : "SET",
     "client" : {
      "bytes" : 18693
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 257,
@@ -27697,6 +27876,11 @@
       "http/1.1"
      ],
      "clientAlpnCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
      "group" : [
       "x25519"
      ],
@@ -27743,6 +27927,11 @@
     "@timestamp" : "SET",
     "client" : {
      "bytes" : 2400
+    },
+    "crypto" : {
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 1243,
@@ -27820,6 +28009,11 @@
       "h3"
      ],
      "clientAlpnCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
      "ja3" : [
       "fae6e50c51b5f776cc014eaa49090fcd"
      ],
@@ -28397,6 +28591,14 @@
     "client" : {
      "bytes" : 404
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 469,
      "ip" : "10.9.35.2",
@@ -28584,6 +28786,11 @@
       "http/1.1"
      ],
      "clientAlpnCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
      "group" : [
       "x25519"
      ],
@@ -29064,6 +29271,11 @@
     "client" : {
      "bytes" : 2400
     },
+    "crypto" : {
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 1243,
      "ip" : "10.9.39.2",
@@ -29140,6 +29352,11 @@
       "h3"
      ],
      "clientAlpnCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
      "ja3" : [
       "bfac7621a436950c3917c9ee0dc549fc"
      ],
@@ -29544,6 +29761,11 @@
     "client" : {
      "bytes" : 267
     },
+    "crypto" : {
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 350,
      "ip" : "10.9.42.2",
@@ -29695,6 +29917,11 @@
       "http/1.1"
      ],
      "clientAlpnCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
      "ja3" : [
       "bfac7621a436950c3917c9ee0dc549fc"
      ],
@@ -29725,6 +29952,11 @@
     "@timestamp" : "SET",
     "client" : {
      "bytes" : 273
+    },
+    "crypto" : {
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 108,
@@ -29860,6 +30092,11 @@
       "http/1.1"
      ],
      "clientAlpnCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
      "ja3" : [
       "bfac7621a436950c3917c9ee0dc549fc"
      ],
@@ -31169,6 +31406,11 @@
     "client" : {
      "bytes" : 1200
     },
+    "crypto" : {
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 1243,
      "ip" : "10.9.56.2",
@@ -31243,6 +31485,11 @@
       "h3"
      ],
      "clientAlpnCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
      "ja3" : [
       "bfac7621a436950c3917c9ee0dc549fc"
      ],
@@ -39367,6 +39614,14 @@
     "client" : {
      "bytes" : 50
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 1204,
      "ip" : "10.9.60.2",
@@ -40241,6 +40496,14 @@
     "client" : {
      "bytes" : 350
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 980,
      "ip" : "10.9.51.2",
@@ -40410,6 +40673,14 @@
     "@timestamp" : "SET",
     "client" : {
      "bytes" : 606
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 1608,
@@ -40587,6 +40858,15 @@
     "client" : {
      "bytes" : 1558
     },
+    "crypto" : {
+     "kex" : [
+      "hybrid"
+     ],
+     "kexOffer" : [
+      "classical",
+      "hybrid"
+     ]
+    },
     "destination" : {
      "bytes" : 2138,
      "ip" : "10.9.51.6",
@@ -40758,6 +41038,15 @@
     "@timestamp" : "SET",
     "client" : {
      "bytes" : 1534
+    },
+    "crypto" : {
+     "kex" : [
+      "hybrid"
+     ],
+     "kexOffer" : [
+      "classical",
+      "hybrid"
+     ]
     },
     "destination" : {
      "bytes" : 2090,
@@ -40931,6 +41220,14 @@
     "client" : {
      "bytes" : 566
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 1112,
      "ip" : "10.9.51.10",
@@ -41103,6 +41400,14 @@
     "client" : {
      "bytes" : 542
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 1354,
      "ip" : "10.9.51.2",
@@ -41274,6 +41579,14 @@
     "client" : {
      "bytes" : 192
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 268,
      "ip" : "10.9.51.2",
@@ -41366,6 +41679,14 @@
     "@timestamp" : "SET",
     "client" : {
      "bytes" : 378
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 840,
@@ -41494,6 +41815,11 @@
       "http/1.1"
      ],
      "clientAlpnCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
      "ja3" : [
       "bfac7621a436950c3917c9ee0dc549fc"
      ],
@@ -41536,6 +41862,14 @@
     "@timestamp" : "SET",
     "client" : {
      "bytes" : 582
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 1554,
@@ -41658,6 +41992,15 @@
       "http/1.1"
      ],
      "clientAlpnCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "group" : [
+      "secp256r1"
+     ],
+     "groupCnt" : 1,
      "ja3" : [
       "bfac7621a436950c3917c9ee0dc549fc"
      ],
@@ -41700,6 +42043,11 @@
     "@timestamp" : "SET",
     "client" : {
      "bytes" : 1433
+    },
+    "crypto" : {
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 1590,
@@ -41788,6 +42136,11 @@
       "h3"
      ],
      "clientAlpnCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
      "ja3" : [
       "fae6e50c51b5f776cc014eaa49090fcd"
      ],
@@ -41818,6 +42171,11 @@
     "@timestamp" : "SET",
     "client" : {
      "bytes" : 2585
+    },
+    "crypto" : {
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 1859,
@@ -41908,6 +42266,11 @@
       "h3"
      ],
      "clientAlpnCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
      "ja3" : [
       "fae6e50c51b5f776cc014eaa49090fcd"
      ],
@@ -41938,6 +42301,11 @@
     "@timestamp" : "SET",
     "client" : {
      "bytes" : 1346
+    },
+    "crypto" : {
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 1179,
@@ -42021,6 +42389,11 @@
       "h3"
      ],
      "clientAlpnCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
      "ja3" : [
       "fae6e50c51b5f776cc014eaa49090fcd"
      ],

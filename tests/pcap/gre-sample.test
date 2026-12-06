@@ -392,6 +392,14 @@
     "client" : {
      "bytes" : 952
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 2579,
      "ip" : "172.28.2.3",
