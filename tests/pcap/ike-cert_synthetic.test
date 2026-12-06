@@ -31,6 +31,11 @@
     "client" : {
      "bytes" : 346
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 0,
      "ip" : "10.1.1.200",
@@ -266,6 +271,11 @@
     "certCnt" : 1,
     "client" : {
      "bytes" : 356
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 0,

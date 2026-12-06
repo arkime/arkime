@@ -80,6 +80,14 @@
     "client" : {
      "bytes" : 237
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "as" : {
       "full" : "AS13335 Cloudflare, Inc.",
@@ -217,6 +225,12 @@
       "http/1.1"
      ],
      "clientAlpnCnt" : 2,
+     "clientGroup" : [
+      "secp256r1",
+      "secp384r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 3,
      "dstSessionId" : [
       "b89ff1ab695278c69b8a73f76242ef755e0b13dc6d459aaaa784fec9c2dfce34"
      ],

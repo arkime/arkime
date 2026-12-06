@@ -68,6 +68,14 @@
     "client" : {
      "bytes" : 524
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "as" : {
       "full" : "AS14618 Amazon.com, Inc.",
@@ -226,6 +234,12 @@
       "http/1.1"
      ],
      "clientAlpnCnt" : 2,
+     "clientGroup" : [
+      "secp256r1",
+      "secp384r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 3,
      "group" : [
       "secp256r1"
      ],

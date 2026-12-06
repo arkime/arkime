@@ -1955,6 +1955,32 @@ int arkime_parser_buf_add(ArkimeParserBuf_t *pb, int which, const uint8_t *data,
     return (available < len) ? -1 : 0;
 }
 /******************************************************************************/
+// Copy data to a position in the buffer instead of onto its end, for a protocol that numbers
+// its bytes and can deliver them out of order (quic CRYPTO frames). The caller keeps track of
+// which bytes have arrived, len[which] is the end of the furthest ones. Returns -1 and copies
+// nothing if any of it would be past bufMax
+int arkime_parser_buf_put(ArkimeParserBuf_t *pb, int which, int offset, const uint8_t *data, int len)
+{
+    if (len <= 0 || offset < 0)
+        return 0;
+
+    if (offset + len > pb->bufMax)
+        return -1;
+
+    arkime_parser_buf_grow(pb, which, offset + len);
+    if (offset + len > pb->bufSize[which])
+        return -1;
+
+    // Bytes that haven't arrived yet are zero until they do
+    if (offset > pb->len[which])
+        memset(pb->buf[which] + pb->len[which], 0, offset - pb->len[which]);
+
+    memcpy(pb->buf[which] + offset, data, len);
+    if (offset + len > pb->len[which])
+        pb->len[which] = offset + len;
+    return 0;
+}
+/******************************************************************************/
 int arkime_parser_buf_del(ArkimeParserBuf_t *pb, int which, int len)
 {
     if (len <= 0)

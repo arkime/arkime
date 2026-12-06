@@ -96,6 +96,11 @@
     "client" : {
      "bytes" : 282
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 3596,
      "geo" : {

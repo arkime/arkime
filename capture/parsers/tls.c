@@ -31,6 +31,8 @@ LOCAL uint32_t tls_process_server_hello_func;
 LOCAL int alpnField;
 LOCAL int clientAlpnField;
 LOCAL int groupField;
+LOCAL int clientGroupField;
+#define TLS_MAX_CLIENT_GROUPS 64
 LOCAL int alertField;
 LOCAL uint32_t tls_process_server_certificate_func;
 
@@ -110,14 +112,71 @@ LOCAL void tls_ja4_version(uint16_t ver, char vstr[3])
     }
 }
 /******************************************************************************/
-LOCAL void tls_add_group(ArkimeSession_t *session, uint16_t group)
+// The name of a key exchange group, unknown ones are formatted into buf. NULL for a GREASE value
+LOCAL const char *tls_group_name(uint16_t group, char *buf, int bufLen)
 {
     const char *name;
-    char        buf[32];
 
     switch (group) {
+    case 0x01:
+        name = "sect163k1";
+        break;
+    case 0x02:
+        name = "sect163r1";
+        break;
+    case 0x03:
+        name = "sect163r2";
+        break;
+    case 0x04:
+        name = "sect193r1";
+        break;
+    case 0x05:
+        name = "sect193r2";
+        break;
+    case 0x06:
+        name = "sect233k1";
+        break;
+    case 0x07:
+        name = "sect233r1";
+        break;
+    case 0x08:
+        name = "sect239k1";
+        break;
+    case 0x09:
+        name = "sect283k1";
+        break;
+    case 0x0a:
+        name = "sect283r1";
+        break;
+    case 0x0b:
+        name = "sect409k1";
+        break;
+    case 0x0c:
+        name = "sect409r1";
+        break;
+    case 0x0d:
+        name = "sect571k1";
+        break;
+    case 0x0e:
+        name = "sect571r1";
+        break;
+    case 0x0f:
+        name = "secp160k1";
+        break;
+    case 0x10:
+        name = "secp160r1";
+        break;
+    case 0x11:
+        name = "secp160r2";
+        break;
+    case 0x12:
+        name = "secp192k1";
+        break;
     case 0x13:
         name = "secp192r1";
+        break;
+    case 0x14:
+        name = "secp224k1";
         break;
     case 0x15:
         name = "secp224r1";
@@ -149,6 +208,48 @@ LOCAL void tls_add_group(ArkimeSession_t *session, uint16_t group)
     case 0x1e:
         name = "x448";
         break;
+    case 0x1f:
+        name = "brainpoolP256r1tls13";
+        break;
+    case 0x20:
+        name = "brainpoolP384r1tls13";
+        break;
+    case 0x21:
+        name = "brainpoolP512r1tls13";
+        break;
+    case 0x22:
+        name = "GC256A";
+        break;
+    case 0x23:
+        name = "GC256B";
+        break;
+    case 0x24:
+        name = "GC256C";
+        break;
+    case 0x25:
+        name = "GC256D";
+        break;
+    case 0x26:
+        name = "GC512A";
+        break;
+    case 0x27:
+        name = "GC512B";
+        break;
+    case 0x28:
+        name = "GC512C";
+        break;
+    case 0x29:
+        name = "curveSM2";
+        break;
+    case 0x2a:
+        name = "bign-curve256v1";
+        break;
+    case 0x2b:
+        name = "bign-curve384v1";
+        break;
+    case 0x2c:
+        name = "bign-curve512v1";
+        break;
     case 0x100:
         name = "ffdhe2048";
         break;
@@ -164,11 +265,35 @@ LOCAL void tls_add_group(ArkimeSession_t *session, uint16_t group)
     case 0x104:
         name = "ffdhe8192";
         break;
+    case 0x200:
+        name = "MLKEM512";
+        break;
+    case 0x201:
+        name = "MLKEM768";
+        break;
+    case 0x202:
+        name = "MLKEM1024";
+        break;
+    case 0x11e9:
+        name = "SecP256r1MLKEM512";
+        break;
+    case 0x11ea:
+        name = "MLKEM512X25519";
+        break;
     case 0x11eb:
         name = "SecP256r1MLKEM768";
         break;
     case 0x11ec:
         name = "X25519MLKEM768";
+        break;
+    case 0x11ed:
+        name = "SecP384r1MLKEM1024";
+        break;
+    case 0x11ee:
+        name = "curveSM2MLKEM768";
+        break;
+    case 0x11ef:
+        name = "MLKEM1024X448";
         break;
     case 0x6399:
         name = "X25519Kyber768Draft00";
@@ -176,14 +301,54 @@ LOCAL void tls_add_group(ArkimeSession_t *session, uint16_t group)
     case 0x639a:
         name = "SecP256r1Kyber768Draft00";
         break;
+    case 0xfe30:
+        name = "X25519Kyber512Draft00";
+        break;
+    case 0xfe31:
+        name = "X25519Kyber768Draft00"; // The id it had first
+        break;
+    case 0xff01:
+        name = "arbitrary_explicit_prime_curves";
+        break;
+    case 0xff02:
+        name = "arbitrary_explicit_char2_curves";
+        break;
     default:
         if (tls_is_grease_value(group))
-            return;
-        snprintf(buf, sizeof(buf), "0x%04x", group);
+            return NULL;
+        snprintf(buf, bufLen, "0x%04x", group);
         name = buf;
         break;
     }
+    return name;
+}
+/******************************************************************************/
+// The ARKIME_KEX_ value of a key exchange group, a private or experimental group is unknown
+// instead of classical since it could well be post-quantum
+LOCAL int tls_group_kex(uint16_t group)
+{
+    if (group >= 0x200 && group <= 0x202) // ML-KEM alone
+        return ARKIME_KEX_PQC;
+    if (group >= 0x11e9 && group <= 0x11ef) // ML-KEM with ECDHE
+        return ARKIME_KEX_HYBRID;
+    if (group == 0x6399 || group == 0x639a || group == 0xfe30 || group == 0xfe31) // The Kyber drafts
+        return ARKIME_KEX_HYBRID;
+    // The named curves, ffdhe and the explicit curves
+    if ((group >= 0x01 && group <= 0x2c) || (group >= 0x100 && group <= 0x1ff) || group == 0xff01 || group == 0xff02)
+        return ARKIME_KEX_CLASSICAL;
+    return ARKIME_KEX_UNKNOWN;
+}
+/******************************************************************************/
+// The group the server selected
+LOCAL void tls_add_group(ArkimeSession_t *session, uint16_t group)
+{
+    char        buf[32];
+    const char *name = tls_group_name(group, buf, sizeof(buf));
+
+    if (!name)
+        return;
     arkime_field_string_add(groupField, session, name, -1, TRUE);
+    arkime_session_add_kex(session, tls_group_kex(group));
 }
 /******************************************************************************/
 LOCAL const char *tls_alert_name(uint8_t desc)
@@ -275,6 +440,7 @@ LOCAL uint32_t tls_process_server_hello(ArkimeSession_t *session, const uint8_t 
         return -1;
 
     int  add12Later = FALSE;
+    int  is13 = (ver >= 0x7f00 && ver <= 0x7fff); // The TLS 1.3 drafts
 
     // If ver is 0x303 that means there should be an extended header with actual version
     if (ver != 0x0303)
@@ -354,6 +520,8 @@ LOCAL uint32_t tls_process_server_hello(ArkimeSession_t *session, const uint8_t 
                     tls_session_version(session, supported_version);
                     add12Later = FALSE;
                 }
+                if (supported_version >= 0x0304)
+                    is13 = TRUE;
                 continue; // Already processed ebsb above
             }
 
@@ -392,6 +560,11 @@ LOCAL uint32_t tls_process_server_hello(ArkimeSession_t *session, const uint8_t 
 
     if (add12Later)
         tls_session_version(session, 0x303);
+
+    // Only TLS 1.3 has post-quantum groups, every earlier key exchange (and the one a resumed
+    // session came from) is rsa, dhe or ecdhe. A TLS 1.3 server names its group in key_share
+    if (!is13)
+        arkime_session_add_kex(session, ARKIME_KEX_CLASSICAL);
 
     BSB_EXPORT_sprintf(ja3bsb, "%d,%d,%.*s", ver, cipher, (int)BSB_LENGTH(eja3bsb), eja3);
 
@@ -509,6 +682,8 @@ LOCAL uint32_t tls_process_client_hello_data(ArkimeSession_t *session, const uin
     uint16_t ja4NumAlgos = 0;
     uint16_t ja4Algos[256];
     uint8_t  ja4ALPN[2] = {'0', '0'};
+    int      kexOffer = 0;
+    int      numGroups = 0;
 
     BSB_INIT(ja3bsb, ja3, sizeof(ja3));
     BSB_INIT(ecja3bsb, ecja3, sizeof(ecja3));
@@ -633,6 +808,14 @@ LOCAL uint32_t tls_process_client_hello_data(ArkimeSession_t *session, const uin
                         BSB_IMPORT_u16(bsb, c);
                         if (!tls_is_grease_value(c)) {
                             BSB_EXPORT_sprintf(ecja3bsb, "%d-", c);
+
+                            // Every group is classified, a hello with an absurd number only has the first ones saved
+                            if (numGroups++ < TLS_MAX_CLIENT_GROUPS) {
+                                char        gbuf[32];
+                                const char *gname = tls_group_name(c, gbuf, sizeof(gbuf));
+                                arkime_field_string_add(clientGroupField, session, gname, -1, TRUE);
+                            }
+                            kexOffer |= tls_group_kex(c);
                         }
                     }
                     if (BSB_LENGTH(ecja3bsb) > 0)
@@ -714,6 +897,11 @@ LOCAL uint32_t tls_process_client_hello_data(ArkimeSession_t *session, const uin
                 BSB_EXPORT_rewind(eja3bsb, 1); // Remove last -
         }
     }
+
+    // A client that lists no groups can still only do rsa or dhe
+    if (numGroups == 0)
+        kexOffer = ARKIME_KEX_CLASSICAL;
+    arkime_session_add_kex_offer(session, kexOffer);
 
     if (BSB_LENGTH(ja3bsb) > 0 && BSB_NOT_ERROR(ja3bsb) && BSB_NOT_ERROR(ecja3bsb) && BSB_NOT_ERROR(eja3bsb) && BSB_NOT_ERROR(ecfja3bsb)) {
         BSB_EXPORT_sprintf(ja3bsb, "%.*s,%.*s,%.*s", (int)BSB_LENGTH(eja3bsb), eja3, (int)BSB_LENGTH(ecja3bsb), ecja3, (int)BSB_LENGTH(ecfja3bsb), ecfja3);
@@ -871,6 +1059,7 @@ LOCAL int tls_merge_next_record(ArkimeParserBuf_t *tls, int which, int need)
 #define TLS_FLAG_ENCRYPTED(which) (0x04 << (which)) // this side has switched to encrypted records
 #define TLS_FLAG_HRR              0x10              // server sent a TLS 1.3 HelloRetryRequest
 #define TLS_FLAG_WATCH(which)     (0x20 << (which)) // done decoding this side, only watching for encrypted
+#define TLS_FLAG_HRR_HELLO        0x80              // server sent the ServerHello that follows its HelloRetryRequest
 
 // SHA-256 of "HelloRetryRequest", the ServerHello random that marks a HelloRetryRequest
 LOCAL const uint8_t tlsHrrRandom[32] = {
@@ -907,7 +1096,8 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
 
         // After a HelloRetryRequest each side's compatibility ChangeCipherSpec comes before the
         // second ClientHello and the real ServerHello, so that side isn't encrypted yet. Stop
-        // decoding the side like always, but keep watching for its first application data record.
+        // decoding the client like always, but keep watching for its first application data record.
+        // The server still has the ServerHello that names the group it selected to decode.
         const int isHrrCCS = tls->buf[which][0] == 0x14 && (tls->flags & TLS_FLAG_HRR);
 
         // Not handshake protocol, stop looking on this direction
@@ -936,8 +1126,13 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         if (need > tls->len[which])
             return 0;
 
-        if (isHrrCCS)
+        if (isHrrCCS) {
+            if (which == tls->serverWhich && !(tls->flags & TLS_FLAG_HRR_HELLO)) {
+                arkime_parser_buf_del(tls, which, need);
+                continue;
+            }
             tls->flags |= TLS_FLAG_WATCH(which);
+        }
 
         // Only watching this side for when it switches to encrypted
         if (tls->flags & TLS_FLAG_WATCH(which)) {
@@ -956,8 +1151,12 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         // Now actually process server or client records
         if (which == tls->serverWhich) {
             // ServerHello: type(1) length(3) version(2) random(32)
-            if (need >= 5 + 38 && tls->buf[which][5] == 2 && memcmp(tls->buf[which] + 11, tlsHrrRandom, sizeof(tlsHrrRandom)) == 0)
-                tls->flags |= TLS_FLAG_HRR;
+            if (need >= 5 + 38 && tls->buf[which][5] == 2) {
+                if (memcmp(tls->buf[which] + 11, tlsHrrRandom, sizeof(tlsHrrRandom)) == 0)
+                    tls->flags |= TLS_FLAG_HRR;
+                else if (tls->flags & TLS_FLAG_HRR)
+                    tls->flags |= TLS_FLAG_HRR_HELLO;
+            }
 
             // After ServerHelloDone there is nothing more to decode, but the server isn't
             // encrypted until its own ChangeCipherSpec
@@ -1133,6 +1332,12 @@ void arkime_parser_init()
                                      "SSL/TLS key exchange group selected by the server",
                                      ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
                                      (char *)NULL);
+
+    clientGroupField = arkime_field_define("tls", "termfield",
+                                           "tls.group.src", "Client Groups", "tls.clientGroup",
+                                           "SSL/TLS key exchange groups offered by the client",
+                                           ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                           (char *)NULL);
 
     alertField = arkime_field_define("tls", "termfield",
                                      "tls.alert", "Alert", "tls.alert",

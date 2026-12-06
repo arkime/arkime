@@ -146,6 +146,14 @@
     "client" : {
      "bytes" : 318
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "as" : {
       "full" : "AS15169 Google LLC",
@@ -331,6 +339,11 @@
       "TLS_ECDHE_RSA_WITH_RC4_128_SHA"
      ],
      "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "secp384r1"
+     ],
+     "clientGroupCnt" : 2,
      "group" : [
       "secp256r1"
      ],

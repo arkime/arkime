@@ -1389,6 +1389,7 @@ GHashTable *arkime_parsers_get_sub(const char *parserName);
 ArkimeParserBuf_t *arkime_parser_buf_create();
 ArkimeParserBuf_t *arkime_parser_buf_create2(uint16_t initialSize, uint16_t maxSize);
 int arkime_parser_buf_add(ArkimeParserBuf_t *pb, int which, const uint8_t *data, int len);
+int arkime_parser_buf_put(ArkimeParserBuf_t *pb, int which, int offset, const uint8_t *data, int len);
 int arkime_parser_buf_del(ArkimeParserBuf_t *pb, int which, int len);
 void arkime_parser_buf_skip(ArkimeParserBuf_t *pb, int which, int skip);
 void arkime_parser_buf_free(ArkimeParserBuf_t *pb);
@@ -1476,6 +1477,14 @@ void     arkime_session_mprotocol_init(int mProtocol);
 void     arkime_session_exit();
 void     arkime_session_add_protocol(ArkimeSession_t *session, const char *protocol);
 void     arkime_session_add_encrypted(ArkimeSession_t *session, const char *protocol);
+
+// Quantum resistance of a key exchange, a bit each so a parser can collect what a client offers
+#define ARKIME_KEX_CLASSICAL 0x01 // none: rsa, dh, ecdh
+#define ARKIME_KEX_HYBRID    0x02 // a post-quantum KEM combined with a classical exchange
+#define ARKIME_KEX_PQC       0x04 // a post-quantum KEM alone
+#define ARKIME_KEX_UNKNOWN   0x08 // a method the parser has no name for, so it can't say which
+void     arkime_session_add_kex(ArkimeSession_t *session, int kex);
+void     arkime_session_add_kex_offer(ArkimeSession_t *session, int kexs);
 gboolean arkime_session_has_protocol(ArkimeSession_t *session, const char *protocol);
 gboolean arkime_session_rm_protocol(ArkimeSession_t *session, const char *protocol);
 void     arkime_session_add_tag(ArkimeSession_t *session, const char *tag);
