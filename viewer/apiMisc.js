@@ -485,16 +485,29 @@ class MiscAPIs {
       res.setHeader('Content-Type', 'image/png');
     }
 
-    fs.createReadStream(
+    // An unhandled 'error' on either stream (missing or corrupt zip) would
+    // throw and take down the whole viewer process
+    const onError = (err) => {
+      console.log(`ERROR - ${req.method} %s`, ArkimeUtil.sanitizeStr(req.path), util.inspect(err, false, 50));
+      if (!res.headersSent) {
+        res.status(500).end('Error loading CyberChef');
+      } else {
+        res.destroy();
+      }
+    };
+
+    const zipStream = fs.createReadStream(
       `public/CyberChef_v${internals.CYBERCHEFVERSION}.zip`
-    ).pipe(unzipper.Parse()).on('entry', (entry) => {
+    ).on('error', onError);
+
+    zipStream.pipe(unzipper.Parse()).on('entry', (entry) => {
       if (entry.path === path) {
         entry.pipe(res);
         found = true;
       } else {
         entry.autodrain();
       }
-    }).on('finish', () => {
+    }).on('error', onError).on('finish', () => {
       if (!found) {
         res.status(404).end('Page not found');
       }
