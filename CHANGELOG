@@ -42,6 +42,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
 ## All
   - #4481 Fix oidc logout not returning to Arkime from the provider, leaving the Arkime session logged in
   - #4517 Fix user-auto-create allowing reserved or url breaking userIds, like a system role or ..
+  - #4550 Fix a failed accessLogFile write, like on a full disk, exiting the service
 ## Capture
   - #4489 capture -o now accepts section.key=value and applies it like a config file entry, instead of silently ignoring it
   - #4476 Fix capture sometimes exiting before the last pcap file was finished, leaving it not truncated and without its final size and packet count in the files index
@@ -55,8 +56,10 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4500 Fix a crafted IPv6 packet, saved by capture as a plain GTP udp packet, hanging viewer when its session was viewed
   - #4506 Fix a packet viewer can't decode, like a GRE keepalive, leaving hunts and raw packet, body and bodyhash downloads waiting forever, the packet is skipped or searched as is
   - #4506 Fix SPI View asking for every field at once, with the graph and map on each request; fields load one at a time again
+  - #4549, #4550 Fix viewer leaking an open file on every CyberChef request, and exiting when its CyberChef files are missing or corrupt (thanks @ofri-peretz)
 ## WISE
-  - #4546 #4548 Fix a failed source download crashing or hanging wiseService, loading a partial file, or logging the source's api key
+  - #4546, #4548 Fix a failed source download crashing or hanging wiseService, loading a partial file, or logging the source's api key (thanks @ofri-peretz)
+  - #4550 Fix threatq and threatstream leaking an open file on every reload
 
 6.9.2 2026/11/12
 ## Breaking

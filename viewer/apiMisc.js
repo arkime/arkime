@@ -500,6 +500,9 @@ class MiscAPIs {
       `public/CyberChef_v${internals.CYBERCHEFVERSION}.zip`
     ).on('error', onError);
 
+    // The parser stops before the end of the zip and an aborted download stalls the pipe, so the file never closes itself
+    res.on('close', () => zipStream.destroy());
+
     zipStream.pipe(unzipper.Parse()).on('entry', (entry) => {
       if (entry.path === path) {
         entry.pipe(res);
@@ -508,7 +511,8 @@ class MiscAPIs {
         entry.autodrain();
       }
     }).on('error', onError).on('finish', () => {
-      if (!found) {
+      // A corrupt zip still finishes after onError already answered
+      if (!found && !res.headersSent) {
         res.status(404).end('Page not found');
       }
     });
