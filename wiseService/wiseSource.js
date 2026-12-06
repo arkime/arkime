@@ -10,6 +10,7 @@
 const csv = require('csv');
 const axios = require('axios');
 const fs = require('fs');
+const { pipeline } = require('stream');
 const iptrie = require('arkime-iptrie');
 const ArkimeUtil = require('../common/arkimeUtil');
 
@@ -662,6 +663,9 @@ class WISESource {
   }
 
   // ----------------------------------------------------------------------------
+  // Give up on a download that gets no response or data for this long
+  static #downloadTimeout = 5 * 60 * 1000;
+
   /**
    * Download a url and save to a file, if we already have the file and less than a minute old use that file.
    *
@@ -670,41 +674,63 @@ class WISESource {
    * @param {function} cb - (statusCode) The status code result from the download
    */
   static request (url, file, cb) {
-    const headers = {};
-    if (file) {
-      // lstat so a symlink left at file is never mistaken for our copy
-      let stat;
-      try { stat = fs.lstatSync(file); } catch (err) { }
+    if (!file) { return setImmediate(cb, 403); }
 
-      if (stat && WISESource.#statIsSafe(stat)) {
-        // Don't download again if file is less than 1 minute old
-        if (Date.now() - stat.mtime.getTime() < 60000) {
-          return setImmediate(cb, 304);
-        }
-        headers['If-Modified-Since'] = stat.mtime.toUTCString();
+    const headers = {};
+    // lstat so a symlink left at file is never mistaken for our copy
+    let stat;
+    try { stat = fs.lstatSync(file); } catch (err) { }
+
+    if (stat && WISESource.#statIsSafe(stat)) {
+      // Don't download again if file is less than 1 minute old
+      if (Date.now() - stat.mtime.getTime() < 60000) {
+        return setImmediate(cb, 304);
       }
+      headers['If-Modified-Since'] = stat.mtime.toUTCString();
     }
+
     axios({
       method: 'GET',
       url,
       responseType: 'stream',
-      headers
+      headers,
+      timeout: WISESource.#downloadTimeout
     }).then((response) => {
+      // axios's timeout stops once the headers arrive, so also give up on a body that stalls
+      response.request.setTimeout(WISESource.#downloadTimeout, () => {
+        response.data.destroy(new Error('download stalled'));
+      });
+
+      // Download to a temp file and rename on success, so a failed download never replaces the last good copy
+      const tmpFile = `${file}.tmp`;
       let fd;
       try {
-        fd = WISESource.#openSafe(file);
+        fd = WISESource.#openSafe(tmpFile);
       } catch (err) {
         console.log(`ERROR - not saving ${file} -`, err.message);
         response.data.destroy();
         return setTimeout(cb, 100, 403);
       }
 
-      response.data.pipe(fs.createWriteStream(null, { fd })).on('close', () => {
+      // pipeline forwards an error from either stream (a dropped connection or a failed write)
+      // and destroys both, instead of leaving an unhandled 'error' event that crashes the process
+      pipeline(response.data, fs.createWriteStream(null, { fd }), (err) => {
+        try {
+          if (err) { throw err; }
+          fs.renameSync(tmpFile, file);
+        } catch (saveErr) {
+          console.log(`ERROR - saving ${file} -`, saveErr.message);
+          try { fs.unlinkSync(tmpFile); } catch (unlinkErr) { }
+          return setTimeout(cb, 100, 500);
+        }
         setTimeout(cb, 100, 200);
       });
     }).catch((err) => {
+      // A rejected status still has an unread body stream
+      err?.response?.data?.destroy?.();
       if (err?.response?.status !== 304) {
-        console.log(err);
+        // Not err itself, it has the url and some sources put their api key in it
+        console.log(`ERROR - downloading ${file} -`, err.message);
       }
       setTimeout(cb, 100, err?.response?.status ?? 404);
     });
