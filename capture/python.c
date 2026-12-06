@@ -759,6 +759,8 @@ LOCAL PyObject *arkime_python_parser_buf_del(PyObject UNUSED(*self), PyObject *a
 
     ARKIME_PY_HANDLE(pb, ArkimeParserBuf_t, py_pb_obj);
     arkime_parser_buf_del(pb, which, len);
+    // The callback's memoryview starts at buf, keep the remaining data there
+    arkime_parser_buf_compact(pb, which);
 
     Py_RETURN_NONE;
 }
@@ -775,6 +777,7 @@ LOCAL PyObject *arkime_python_parser_buf_skip(PyObject UNUSED(*self), PyObject *
 
     ARKIME_PY_HANDLE(pb, ArkimeParserBuf_t, py_pb_obj);
     arkime_parser_buf_skip(pb, which, skip);
+    arkime_parser_buf_compact(pb, which);
 
     Py_RETURN_NONE;
 }

@@ -55,7 +55,7 @@
 #endif
 #define ARKIME_CACHE_ALIGN __attribute__((aligned(ARKIME_CACHE_LINE_SIZE)))
 
-#define ARKIME_API_VERSION 608
+#define ARKIME_API_VERSION 609
 
 #define ARKIME_SESSIONID_LEN  40
 #define ARKIME_SESSIONID6_LEN 40
@@ -560,11 +560,12 @@ typedef struct {
 } ArkimeParserInfo_t;
 
 typedef struct {
-    uint8_t *buf[2];
-    int      len[2];
+    uint8_t *mem[2];      // the allocation, buf points inside it
+    uint8_t *buf[2];      // the buffer to parse, points inside mem
+    int      memSize[2];  // size of mem
+    int      len[2];      // length of buf
     int      state[2];
     int      skipping[2];
-    int      bufSize[2];
     uint16_t bufMax;
     int      serverWhich;
     uint8_t  version;
@@ -1294,6 +1295,7 @@ ArkimeParserBuf_t *arkime_parser_buf_create2(uint16_t initialSize, uint16_t maxS
 int arkime_parser_buf_add(ArkimeParserBuf_t *pb, int which, const uint8_t *data, int len);
 int arkime_parser_buf_del(ArkimeParserBuf_t *pb, int which, int len);
 void arkime_parser_buf_skip(ArkimeParserBuf_t *pb, int which, int skip);
+void arkime_parser_buf_compact(ArkimeParserBuf_t *pb, int which);
 void arkime_parser_buf_free(ArkimeParserBuf_t *pb);
 void arkime_parser_buf_session_free(ArkimeSession_t *session, void *uw);
 
