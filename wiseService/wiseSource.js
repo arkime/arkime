@@ -10,6 +10,7 @@
 const csv = require('csv');
 const axios = require('axios');
 const fs = require('fs');
+const { pipeline } = require('stream');
 const iptrie = require('arkime-iptrie');
 const ArkimeUtil = require('../common/arkimeUtil');
 
@@ -665,7 +666,13 @@ class WISESource {
         return setTimeout(cb, 100, 403);
       }
 
-      response.data.pipe(fs.createWriteStream(null, { fd })).on('close', () => {
+      // pipeline forwards an error from either stream (a dropped connection or a failed write)
+      // and destroys both, instead of leaving an unhandled 'error' event that crashes the process
+      pipeline(response.data, fs.createWriteStream(null, { fd }), (err) => {
+        if (err) {
+          console.log(`ERROR - saving ${file} -`, err.message);
+          return setTimeout(cb, 100, 500);
+        }
         setTimeout(cb, 100, 200);
       });
     }).catch((err) => {
