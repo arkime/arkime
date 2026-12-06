@@ -5661,6 +5661,70 @@ sub sessions3Update
         }
       }
     },
+    "iscsi" : {
+      "properties" : {
+        "authMethod" : {
+          "type" : "keyword"
+        },
+        "authMethodCnt" : {
+          "type" : "long"
+        },
+        "chapUser" : {
+          "type" : "keyword"
+        },
+        "chapUserCnt" : {
+          "type" : "long"
+        },
+        "initiatorName" : {
+          "type" : "keyword"
+        },
+        "initiatorNameCnt" : {
+          "type" : "long"
+        },
+        "loginStatus" : {
+          "type" : "keyword"
+        },
+        "loginStatusCnt" : {
+          "type" : "long"
+        },
+        "lun" : {
+          "type" : "long"
+        },
+        "lunCnt" : {
+          "type" : "long"
+        },
+        "opcode" : {
+          "type" : "long"
+        },
+        "opcodeCnt" : {
+          "type" : "long"
+        },
+        "opcodeName" : {
+          "type" : "keyword"
+        },
+        "opcodeNameCnt" : {
+          "type" : "long"
+        },
+        "targetAddress" : {
+          "type" : "keyword"
+        },
+        "targetAddressCnt" : {
+          "type" : "long"
+        },
+        "targetAlias" : {
+          "type" : "keyword"
+        },
+        "targetAliasCnt" : {
+          "type" : "long"
+        },
+        "targetName" : {
+          "type" : "keyword"
+        },
+        "targetNameCnt" : {
+          "type" : "long"
+        }
+      }
+    },
     "isakmp" : {
       "properties" : {
         "authMethod" : {
@@ -6068,6 +6132,34 @@ sub sessions3Update
           "type" : "keyword"
         },
         "queryTypeCnt" : {
+          "type" : "long"
+        }
+      }
+    },
+    "nfs" : {
+      "properties" : {
+        "filename" : {
+          "type" : "keyword"
+        },
+        "filenameCnt" : {
+          "type" : "long"
+        },
+        "procedure" : {
+          "type" : "long"
+        },
+        "procedureCnt" : {
+          "type" : "long"
+        },
+        "procedureName" : {
+          "type" : "keyword"
+        },
+        "procedureNameCnt" : {
+          "type" : "long"
+        },
+        "version" : {
+          "type" : "long"
+        },
+        "versionCnt" : {
           "type" : "long"
         }
       }
@@ -6642,6 +6734,16 @@ sub sessions3Update
           "type" : "keyword"
         },
         "usnCnt" : {
+          "type" : "long"
+        }
+      }
+    },
+    "rpc" : {
+      "properties" : {
+        "program" : {
+          "type" : "long"
+        },
+        "programCnt" : {
           "type" : "long"
         }
       }
