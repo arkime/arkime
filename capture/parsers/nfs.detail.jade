@@ -1,0 +1,7 @@
+if (session.nfs)
+  div.sessionDetailMeta.bold NFS
+  dl.sessionDetailMeta
+    +arrayList(session.nfs, "version", "Versions", "nfs.version")
+    +arrayList(session.nfs, "procedure", "Procedures", "nfs.procedure")
+    +arrayList(session.nfs, "procedureName", "Procedure Names", "nfs.procedureName")
+    +arrayList(session.nfs, "filename", "Filenames", "nfs.filename")

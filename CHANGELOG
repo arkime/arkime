@@ -136,6 +136,9 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4542 MMS is only read out of a presentation context the connect negotiated for it, so X.400 and X.500 sessions, which share port 102 and the session and presentation layers, aren't labelled mms; a session picked up after its connect is still parsed
   - #4542 A TPKT frame longer than 8192 bytes no longer ends COTP and S7comm parsing for the rest of the session
   - #4542 The OT dashboard covers MMS, ICCP/TASE.2 and HART-IP
+  - #4543 rpc.c now owns the ONC RPC framing, over TCP record marking and UDP both, names the program in rpc.program, and hands each message to whatever registered as an rpc sub parser for that program number
+  - #4543 NFS is now read rather than only named: nfs.version, nfs.procedure and nfs.procedureName for versions 2, 3 and 4, and nfs.filename from the version 3 calls that name a file or directory, RENAME's second name included
+  - #4543 Add an iSCSI parser on TCP 3260: iscsi.opcode, iscsi.opcodeName, iscsi.lun, iscsi.initiatorName, iscsi.targetName, iscsi.targetAlias, iscsi.targetAddress, iscsi.authMethod, iscsi.chapUser and iscsi.loginStatus; the names, the authentication method and the CHAP user all come out of the login negotiation, and header and data digests are not handled
 ## Viewer
   - #4456 Add a connection circle widget and SPI Graph type, hosts on a ring with an arc between each talking pair, colored by protocol or a chosen field
   - #4456 Fix the settings editor resetting a connections widget or graph sample size to 100 when opened

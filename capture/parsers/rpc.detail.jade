@@ -1,0 +1,4 @@
+if (session.rpc)
+  div.sessionDetailMeta.bold ONC RPC
+  dl.sessionDetailMeta
+    +arrayList(session.rpc, "program", "Programs", "rpc.program")
