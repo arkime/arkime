@@ -1889,32 +1889,44 @@ ArkimeParserBuf_t *arkime_parser_buf_create2(uint16_t initialSize, uint16_t maxS
         maxSize = initialSize;
 
     ArkimeParserBuf_t *pb = ARKIME_TYPE_ALLOC0(ArkimeParserBuf_t);
-    pb->buf[0] = malloc(initialSize);
-    pb->buf[1] = malloc(initialSize);
-    pb->bufSize[0] = pb->bufSize[1] = initialSize;
+    pb->mem[0] = pb->buf[0] = malloc(initialSize);
+    pb->mem[1] = pb->buf[1] = malloc(initialSize);
+    pb->memSize[0] = pb->memSize[1] = initialSize;
     pb->bufMax = maxSize;
     return pb;
 }
 /******************************************************************************/
 LOCAL void arkime_parser_buf_grow(ArkimeParserBuf_t *pb, int which, int needed)
 {
-    if (needed <= pb->bufSize[which])
+    if (needed <= pb->memSize[which])
         return;
 
     // Double until we have enough, then clamp to bufMax or needed
-    int newSize = pb->bufSize[which];
+    int newSize = pb->memSize[which];
     while (newSize < needed)
         newSize *= 2;
     if (newSize > pb->bufMax)
         newSize = MAX(pb->bufMax, needed);
-    if (newSize <= pb->bufSize[which])
+    if (newSize <= pb->memSize[which])
         return;
 
-    uint8_t *nb = realloc(pb->buf[which], newSize);
+    // Only called right after a compact, so buf is at the start of mem
+    uint8_t *nb = realloc(pb->mem[which], newSize);
     if (!nb)
         return; // keep old buffer
-    pb->buf[which] = nb;
-    pb->bufSize[which] = newSize;
+    pb->mem[which] = pb->buf[which] = nb;
+    pb->memSize[which] = newSize;
+}
+/******************************************************************************/
+// Move the unconsumed data back to the start of the allocation
+void arkime_parser_buf_compact(ArkimeParserBuf_t *pb, int which)
+{
+    if (pb->buf[which] == pb->mem[which])
+        return;
+
+    if (pb->len[which] > 0)
+        memmove(pb->mem[which], pb->buf[which], pb->len[which]);
+    pb->buf[which] = pb->mem[which];
 }
 /******************************************************************************/
 int arkime_parser_buf_add(ArkimeParserBuf_t *pb, int which, const uint8_t *data, int len)
@@ -1933,18 +1945,20 @@ int arkime_parser_buf_add(ArkimeParserBuf_t *pb, int which, const uint8_t *data,
         pb->skipping[which] = 0;
     }
 
+    arkime_parser_buf_compact(pb, which);
+
     // Caller couldn't drain a full buffer. Parsers compare message bodies to bufMax,
     // so leave room for framing bytes before deciding they are stuck
     if (pb->len[which] >= pb->bufMax + 16)
         return -1;
 
     // Grow the buffer if needed, may go past bufMax by one add
-    if (pb->len[which] + len > pb->bufSize[which]) {
+    if (pb->len[which] + len > pb->memSize[which]) {
         arkime_parser_buf_grow(pb, which, pb->len[which] + len);
     }
 
     // Calculate available space
-    int available = (int)pb->bufSize[which] - pb->len[which];
+    int available = (int)pb->memSize[which] - pb->len[which];
     int tocopy = (len < available) ? len : available;
 
     if (tocopy > 0) {
@@ -1967,8 +1981,9 @@ int arkime_parser_buf_put(ArkimeParserBuf_t *pb, int which, int offset, const ui
     if (offset + len > pb->bufMax)
         return -1;
 
+    arkime_parser_buf_compact(pb, which);
     arkime_parser_buf_grow(pb, which, offset + len);
-    if (offset + len > pb->bufSize[which])
+    if (offset + len > pb->memSize[which])
         return -1;
 
     // Bytes that haven't arrived yet are zero until they do
@@ -1988,8 +2003,10 @@ int arkime_parser_buf_del(ArkimeParserBuf_t *pb, int which, int len)
 
     if (len >= pb->len[which]) {
         pb->len[which] = 0;
+        arkime_parser_buf_compact(pb, which);
     } else {
-        memmove(pb->buf[which], pb->buf[which] + len, pb->len[which] - len);
+        // Advance buf, arkime_parser_buf_add compacts
+        pb->buf[which] += len;
         pb->len[which] -= len;
     }
     return 0;
@@ -2010,16 +2027,16 @@ void arkime_parser_buf_skip(ArkimeParserBuf_t *pb, int which, int skip)
 /******************************************************************************/
 void arkime_parser_buf_free(ArkimeParserBuf_t *pb)
 {
-    if (pb->buf[0]) free(pb->buf[0]);
-    if (pb->buf[1]) free(pb->buf[1]);
+    free(pb->mem[0]);
+    free(pb->mem[1]);
     ARKIME_TYPE_FREE(ArkimeParserBuf_t, pb);
 }
 /******************************************************************************/
 void arkime_parser_buf_session_free(ArkimeSession_t *UNUSED(session), void *uw)
 {
     ArkimeParserBuf_t *pb = uw;
-    if (pb->buf[0]) free(pb->buf[0]);
-    if (pb->buf[1]) free(pb->buf[1]);
+    free(pb->mem[0]);
+    free(pb->mem[1]);
     ARKIME_TYPE_FREE(ArkimeParserBuf_t, pb);
 }
 /******************************************************************************/

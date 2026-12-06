@@ -63,7 +63,8 @@ Layout:
   - tls_encrypted (2 sessions, 29 packets)
   - quic_1rtt (7 packets)
   - quic_ja4l (2 sessions, 12 packets)
-  - sip_sdp_rtp (15 sessions, SIP SDP bodies over UDP and TCP, RTP with loss, reorder, jitter, duplicates and a restart, RTCP, STUN then RTP, appended last)
+  - sip_sdp_rtp (15 sessions, SIP SDP bodies over UDP and TCP, RTP with loss, reorder, jitter, duplicates and a restart, RTCP, STUN then RTP)
+  - tls_hello_small_records (2 sessions, 18 packets, appended last)
 
 Run from the tests directory:  python3 gen/gen_arkime_synthetic.py
 main() shifts every section after the legacy() blob so file timestamps never run backwards
@@ -6209,7 +6210,7 @@ def _tls_hellos():
     return client_hello, server_hello
 
 
-def sec_tls_hello_reassembly():
+def sec_tls_hello_reassembly(small_records=False):
     # Append TLS Client Hello reassembly regression sessions to arkime_synthetic.pcap.
     #
     # Session 10.9.24.1:49801 -> 10.9.24.2:443 (Ethernet linktype):
@@ -6224,6 +6225,17 @@ def sec_tls_hello_reassembly():
     #   Client Hello longer than a 16384 byte record, so a full record plus a
     #   2000+ byte second record, sent in 1460 byte TCP segments. Padding comes
     #   first so the SNI (big-hello.example) is only in the second record.
+    #
+    # small_records sessions, appended as their own section:
+    #
+    # Session 10.9.76.1:49811 -> 10.9.76.2:443 (Ethernet linktype):
+    #   Client Hello in 7 byte records with a zero length record after every
+    #   third one, in two TCP segments cut mid record. SNI tiny-records.example.
+    #
+    # Session 10.9.77.1:49812 -> 10.9.77.2:443 (Ethernet linktype):
+    #   Client Hello in 1 byte records, more than TLS_MAX_MERGE of them before
+    #   the SNI (too-many-records.example), so only a truncated hello is seen
+    #   and the session is tagged tls:too-many-records.
 
     TS_START = 1700021300.0
 
@@ -6279,6 +6291,19 @@ def sec_tls_hello_reassembly():
             ts += 0.05
         return out
 
+
+    if small_records:
+        hs = client_hello('tiny-records.example')
+        tiny = b''
+        for n, i in enumerate(range(0, len(hs), 7)):
+            tiny += record(hs[i:i + 7])
+            if n % 3 == 2:
+                tiny += record(b'')
+        out = session('10.9.76.1', '10.9.76.2', 49811, TS_START + 300, [tiny[:100], tiny[100:]])
+        hs = client_hello('too-many-records.example', pad=2200, pad_first=True)
+        many = record(hs[:4]) + b''.join(record(hs[i:i + 1]) for i in range(4, len(hs)))
+        out += session('10.9.77.1', '10.9.77.2', 49812, TS_START + 400, [many])
+        return out
 
     hs = client_hello('split-records.example')
     out = session('10.9.24.1', '10.9.24.2', 49801, TS_START, [record(hs[:60]), record(hs[60:])])
@@ -8280,6 +8305,7 @@ def main():
         sec_quic_1rtt(),
         sec_quic_ja4l(),
         sec_sip_sdp_rtp(),
+        sec_tls_hello_reassembly(small_records=True),
     ]:
         blob, tmax = _after(blob, tmax)
         out += blob

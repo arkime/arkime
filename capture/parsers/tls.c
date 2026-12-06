@@ -1023,35 +1023,66 @@ LOCAL void tls_process_client(ArkimeSession_t *session, const uint8_t *data, int
 }
 
 /******************************************************************************/
-// A Client Hello longer than its record continues in the next record, splice that
-// record's payload onto this one by dropping its 5 byte header.
-// Returns 1 if merged, 0 if there is nothing to merge, -1 if more data is needed
-LOCAL int tls_merge_next_record(ArkimeParserBuf_t *tls, int which, int need)
+// Most records joined into one Client Hello
+#define TLS_MAX_MERGE 2048
+// A Client Hello longer than its record continues in the following records. Once they
+// have all arrived join their payloads onto the first record.
+// Returns the length of the record to process, 0 if more data is needed
+LOCAL int tls_merge_records(ArkimeSession_t *session, ArkimeParserBuf_t *tls, int which, int need)
 {
     uint8_t *buf = tls->buf[which];
 
     if (need < 9)
-        return 0;
+        return need;
 
-    int hsLen = ((buf[6] << 16) | (buf[7] << 8) | buf[8]) + 4;
+    const int hsLen = ((buf[6] << 16) | (buf[7] << 8) | buf[8]) + 4;
     if (hsLen <= need - 5 || hsLen + 5 > tls->bufMax)
-        return 0;
+        return need;
 
-    if (tls->len[which] < need + 5)
-        return -1;
+    int total = need; // length of the joined record
+    int end = need;   // end of the records being joined
+    int cnt;
+    for (cnt = 0; cnt < TLS_MAX_MERGE && hsLen > total - 5; cnt++) {
+        if (tls->len[which] < end + 5)
+            return 0;
 
-    if (buf[need] != 0x16 || buf[need + 1] != 0x03 || buf[need + 2] > 0x03)
-        return 0;
+        if (buf[end] != 0x16 || buf[end + 1] != 0x03 || buf[end + 2] > 0x03)
+            break;
 
-    int recLen = need - 5 + ((buf[need + 3] << 8) | buf[need + 4]);
-    if (recLen + 5 > tls->bufMax)
-        return 0;
+        const int recLen = (buf[end + 3] << 8) | buf[end + 4];
+        if (total + recLen > tls->bufMax)
+            break;
 
-    memmove(buf + need, buf + need + 5, tls->len[which] - need - 5);
-    tls->len[which] -= 5;
-    buf[3] = recLen >> 8;
-    buf[4] = recLen & 0xff;
-    return 1;
+        if (tls->len[which] < end + 5 + recLen)
+            return 0;
+
+        total += recLen;
+        end += 5 + recLen;
+    }
+
+    if (cnt == 0)
+        return need;
+
+    if (cnt == TLS_MAX_MERGE && hsLen > total - 5)
+        arkime_session_add_tag(session, "tls:too-many-records");
+
+    // Slide each payload down over the record headers in front of it
+    int dst = need;
+    int src = need;
+    for (int i = 0; i < cnt; i++) {
+        const int recLen = (buf[src + 3] << 8) | buf[src + 4];
+        memmove(buf + dst, buf + src + 5, recLen);
+        dst += recLen;
+        src += 5 + recLen;
+    }
+    buf[3] = (total - 5) >> 8;
+    buf[4] = (total - 5) & 0xff;
+
+    // Then move the joined record up against what follows, so the rest of the buffer stays put
+    const int gap = end - total;
+    memmove(buf + gap, buf, total);
+    arkime_parser_buf_del(tls, which, gap);
+    return total;
 }
 /******************************************************************************/
 // ArkimeParserBuf_t flags
@@ -1165,11 +1196,9 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         } else {
             // need >= 6 so we don't read byte 5 of a zero length record
             if (need >= 6 && tls->buf[which][5] == 1) {
-                int merged = tls_merge_next_record(tls, which, need);
-                if (merged == -1)
+                need = tls_merge_records(session, tls, which, need);
+                if (need == 0)
                     return 0;
-                if (merged == 1)
-                    continue;
                 tls_process_client(session, tls->buf[which], need);
             }
         }
