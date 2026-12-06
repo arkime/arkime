@@ -1958,7 +1958,8 @@
     "graphLog": "로그",
     "capRestarts": "캡처 재시작",
     "capRestartsTip": "캡처 프로세스 시작 시간 표시 전환",
-    "capNodeRestarted": "캡처 노드 {node}가 {when}에 시작됨"
+    "capNodeRestarted": "캡처 노드 {node}가 {when}에 시작됨",
+    "capMoreRestarts": "외 {count}개"
   },
   "eshealth": {
     "title": "앱 정보",

@@ -1958,7 +1958,8 @@
     "graphLog": "Logarithmisch",
     "capRestarts": "Erfassungsneustarts",
     "capRestartsTip": "Startzeit(en) des Erfassungsprozesses umschalten",
-    "capNodeRestarted": "Erfassungsknoten {node} gestartet um {when}"
+    "capNodeRestarted": "Erfassungsknoten {node} gestartet um {when}",
+    "capMoreRestarts": "und {count} weitere"
   },
   "eshealth": {
     "title": "App-Info",

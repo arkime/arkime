@@ -1958,7 +1958,8 @@
     "graphLog": "对数",
     "capRestarts": "捕获任务重新启动",
     "capRestartsTip": "切换捕获进程开始时间",
-    "capNodeRestarted": "捕获节点 {node} 在 {when} 启动"
+    "capNodeRestarted": "捕获节点 {node} 在 {when} 启动",
+    "capMoreRestarts": "另有 {count} 个"
   },
   "eshealth": {
     "title": "应用信息",

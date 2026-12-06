@@ -1958,7 +1958,8 @@
     "graphLog": "Log",
     "capRestarts": "Redémarrages de capture",
     "capRestartsTip": "Basculer l'heure(s) de début du processus de capture",
-    "capNodeRestarted": "Nœud de capture {node} démarré à {when}"
+    "capNodeRestarted": "Nœud de capture {node} démarré à {when}",
+    "capMoreRestarts": "et {count} de plus"
   },
   "eshealth": {
     "title": "Infos App",

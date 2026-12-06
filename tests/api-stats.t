@@ -1,4 +1,4 @@
-use Test::More tests => 173;
+use Test::More tests => 177;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -28,6 +28,14 @@ my $test1Token = getTokenCookie("test1");
     foreach my $i ("deltaMS", "memory", "cpu", "currentTime", "freeSpaceM", "freeSpaceTargetP") {
         cmp_ok ($stats->{data}->[0]->{$i}, '>=', 0, "stats.json $i >= 0");
     }
+
+    # startTimes is every start dstats still has, oldest first, ending with the current one
+    my @startTimes = @{$stats->{data}->[0]->{startTimes}};
+    is ($startTimes[-1], $stats->{data}->[0]->{startTime}, "stats.json startTimes ends with startTime");
+    cmp_ok (scalar @startTimes, '>=', 1, "stats.json startTimes has starts");
+    is_deeply (\@startTimes, [sort { $a <=> $b } @startTimes], "stats.json startTimes oldest first");
+    my %seenStarts;
+    is ((grep { $seenStarts{$_}++ } @startTimes), 0, "stats.json startTimes has no duplicates");
 
     foreach my $i ("deltaPackets", "deltaBytes", "deltaBytesPerSec", "deltaPacketsPerSec", "deltaSessions", "deltaSessionsPerSec") {
         is (exists $stats->{data}->[0]->{$i}, 1, "stats.json $i");
