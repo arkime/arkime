@@ -1958,7 +1958,8 @@
     "graphLog": "対数",
     "capRestarts": "キャプチャ再起動",
     "capRestartsTip": "キャプチャプロセスの開始時間を切り替え",
-    "capNodeRestarted": "キャプチャノード {node} が {when} に開始されました"
+    "capNodeRestarted": "キャプチャノード {node} が {when} に開始されました",
+    "capMoreRestarts": "他 {count} 件"
   },
   "eshealth": {
     "title": "アプリ情報",

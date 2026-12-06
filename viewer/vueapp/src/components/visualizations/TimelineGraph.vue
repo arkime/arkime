@@ -33,6 +33,12 @@ const Y_AXIS_RESERVE = 44;
 const X_AXIS_SIZE = 28;
 const PADDING = 16;
 const MIN_PX_PER_BAR = 40;
+const CAP_START_COLOR = '#dc3545';
+// capture starts this many css pixels apart or less are drawn as one marker
+const CAP_START_MERGE_PX = 4;
+// the most capture starts one tooltip lists, a whole cluster restarted at
+// once is a marker for every node in the same few pixels
+const CAP_START_TIP_MAX = 5;
 
 // a color with an alpha, for '#rrggbb' and d3's 'rgb(r, g, b)' (anything
 // else is drawn as is)
@@ -95,6 +101,8 @@ export default {
     annotations () { this.rebuild(); },
     seriesMath () { this.rebuild(); },
     showCapStartTimes () { this.rebuild(); },
+    // only drawn when they are switched on
+    capStartTimes () { if (this.showCapStartTimes) { this.rebuild(); } },
     timezone () { this.rebuild(); }
   },
   mounted () {
@@ -294,33 +302,97 @@ export default {
 
       this.drawAnnotations(u);
 
-      // Capture-restart markers — dashed red vertical + bottom triangle notch
+      // Capture-restart markers — dashed red vertical + bottom triangle notch.
+      // Starts too close to tell apart share one marker, and a run of them
+      // (a capture that kept restarting) is a shaded band from its first to
+      // its last, so the graph under it can still be read. The ones in view
+      // are kept with where they are (css pixels from the plot's left), so
+      // the tooltip doesn't place every start again on each move of the cursor
+      this.capMarks = [];
       if (this.showCapStartTimes && this.capStartTimes?.length) {
-        const restartC = '#dc3545';
-        ctx.strokeStyle = restartC;
-        ctx.fillStyle = restartC;
-        ctx.lineWidth = 1;
+        const pr = uPlot.pxRatio || 1;
+        const baseY = u.bbox.top + u.bbox.height;
         for (const cap of this.capStartTimes) {
-          if (!cap.startTime) continue;
-          const xSec = cap.startTime / 1000;
-          if (xSec < xMin || xSec > xMax) continue;
-          const x = u.valToPos(xSec, 'x', true);
+          const x = this.capStartPos(u, cap);
+          if (x != null) { this.capMarks.push({ cap, x, pos: (x - u.bbox.left) / pr }); }
+        }
+        this.capMarks.sort((a, b) => a.x - b.x);
+
+        const marker = (x) => {
           ctx.save();
-          ctx.setLineDash([2, 3]);
+          ctx.setLineDash([3 * pr, 3 * pr]);
           ctx.beginPath();
           ctx.moveTo(x, u.bbox.top);
-          ctx.lineTo(x, u.bbox.top + u.bbox.height);
+          ctx.lineTo(x, baseY);
           ctx.stroke();
           ctx.restore();
-          const baseY = u.bbox.top + u.bbox.height;
           ctx.beginPath();
-          ctx.moveTo(x - 4, baseY);
-          ctx.lineTo(x + 4, baseY);
-          ctx.lineTo(x, baseY - 5);
+          ctx.moveTo(x - 5 * pr, baseY);
+          ctx.lineTo(x + 5 * pr, baseY);
+          ctx.lineTo(x, baseY - 6 * pr);
           ctx.fill();
+        };
+        ctx.strokeStyle = CAP_START_COLOR;
+        ctx.lineWidth = 1.5 * pr;
+        for (let first = 0, last; first < this.capMarks.length; first = last + 1) {
+          last = first;
+          while (last + 1 < this.capMarks.length &&
+            this.capMarks[last + 1].x - this.capMarks[last].x <= CAP_START_MERGE_PX * pr) { last++; }
+          const from = this.capMarks[first].x;
+          const to = this.capMarks[last].x;
+          if (to - from > pr) {
+            ctx.fillStyle = withAlpha(CAP_START_COLOR, 0.14);
+            ctx.fillRect(from, u.bbox.top, to - from, u.bbox.height);
+          }
+          ctx.fillStyle = CAP_START_COLOR;
+          marker(from);
+          if (to - from > pr) { marker(to); }
         }
       }
       ctx.restore();
+    },
+    // where a capture start is drawn, in canvas pixels; null when it is
+    // outside the graph. The x scale ends where the last bucket starts, so a
+    // start in that bucket (the most recent ones) is past it and goes on the
+    // right edge
+    capStartPos (u, cap) {
+      if (!cap.startTime) { return null; }
+      const xMin = u.scales.x.min;
+      const xMax = u.scales.x.max;
+      const interval = this.graphData?.interval || 60;
+      const { xmin, xmax } = this.graphData || {};
+      // where the time range ends. An xmax off the bucket grid is the end the
+      // query asked for. One on the grid is a bucket's start, which is what
+      // the server fills in when the query named no end (the graphs of a SPI
+      // Graph over the last hour), and like the x scale's own max when there
+      // is no xmax at all, that bucket runs an interval further
+      let end = xMax + interval;
+      if (xmax) {
+        const onGrid = xmin && (xmax - xmin) % (interval * 1000) === 0;
+        end = Math.max(xMax, xmax / 1000) + (onGrid ? interval : 0);
+      }
+      const sec = cap.startTime / 1000;
+      if (sec < xMin || sec > end) { return null; }
+      return u.valToPos(Math.min(sec, xMax), 'x', true);
+    },
+    // the tooltip lines of the capture starts under the cursor (css px from
+    // the plot's left), within a few pixels of a marker: the nearest few,
+    // then how many more there are
+    capStartLines (cursorX) {
+      const near = (this.capMarks || [])
+        .filter(mark => Math.abs(mark.pos - cursorX) <= 5)
+        .sort((a, b) => Math.abs(a.pos - cursorX) - Math.abs(b.pos - cursorX));
+      const lines = near.slice(0, CAP_START_TIP_MAX).map(({ cap }) => {
+        const message = this.$t('vis.capNodeRestarted', {
+          node: cap.nodeName,
+          when: timezoneDateString(cap.startTime, this.timezone, false)
+        });
+        return `<span style="color:${CAP_START_COLOR}">&#9650;</span> ${this.escapeHtml(message)}`;
+      });
+      if (near.length > CAP_START_TIP_MAX) {
+        lines.push(this.escapeHtml(this.$t('vis.capMoreRestarts', { count: near.length - CAP_START_TIP_MAX })));
+      }
+      return lines;
     },
     /**
      * Annotations: a note is a dashed line at its time, a search's run of one
@@ -450,6 +522,7 @@ export default {
         this.plot.destroy();
         this.plot = null;
       }
+      this.capMarks = [];
       this.tooltip = null;
     },
     rebuild () {
@@ -622,8 +695,8 @@ export default {
     /**
      * Replicate Flot's hover tooltip. For multi-series stacked types, label
      * Src/Dst by seriesIdx. Show "<value> <type> out of <total> filtered
-     * <type> on <date>". When hovering a capture-restart marker (no series
-     * point), show the restart message instead.
+     * <type> on <date>". A capture-restart marker under the cursor adds
+     * its restart message.
      */
     updateTooltip (u, seriesIdx, dataIdx) {
       const overEl = u.over;
@@ -636,33 +709,10 @@ export default {
         return;
       }
 
-      // Capture-restart hover: only when not hovering a real data point and
-      // the cursor x is near a restart marker (within half a bucket).
-      if ((dataIdx == null || seriesIdx === 0) && this.showCapStartTimes && this.capStartTimes?.length) {
-        const xSec = u.posToVal(cursorX, 'x');
-        const tolSec = this.graphData?.interval || 60;
-        for (const cap of this.capStartTimes) {
-          if (!cap.startTime) continue;
-          const capXSec = cap.startTime / 1000;
-          if (Math.abs(capXSec - xSec) <= tolSec) {
-            const capDateStr = timezoneDateString(cap.startTime, this.timezone, false);
-            const message = this.$t('vis.capNodeRestarted', { node: cap.nodeName, when: capDateStr });
-            const capXRel = rect.left - hostRect.left + cursorX;
-            const capFlipX = capXRel + 12 > hostRect.width * 0.6;
-            this.tooltip = {
-              x: capFlipX ? capXRel - 12 : capXRel + 12,
-              y: rect.top - hostRect.top + cursorY - 28,
-              flipX: capFlipX,
-              html: `<div class="graph-tooltip-inner">${this.escapeHtml(message)}</div>`
-            };
-            return;
-          }
-        }
-      }
-
       const xRel = rect.left - hostRect.left + cursorX;
       const flipX = xRel + 12 > hostRect.width * 0.6;
-      const annLines = this.annotationLines(u, cursorX);
+      // the capture starts and annotations here, shown alone or under the values
+      const annLines = [...this.capStartLines(cursorX), ...this.annotationLines(u, cursorX)];
       const show = (lines) => {
         this.tooltip = {
           x: flipX ? xRel - 12 : xRel + 12,

@@ -1958,7 +1958,8 @@
     "graphLog": "Logaritm",
     "capRestarts": "Püügi taaskäivitused",
     "capRestartsTip": "Lülita püügi protsessi algusaeg(ad)",
-    "capNodeRestarted": "Püügi sõlm {node} alustas tööd ajal {when}"
+    "capNodeRestarted": "Püügi sõlm {node} alustas tööd ajal {when}",
+    "capMoreRestarts": "ja veel {count}"
   },
   "eshealth": {
     "title": "Rakenduse info",

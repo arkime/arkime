@@ -464,6 +464,11 @@ export default {
     // graphType/seriesType/graphData/capStartTimes are watched by
     // TimelineGraph directly. WorldMap watches mapData/src/dst/xffGeo
     // directly. Only cross-component state stays here.
+    // a new search picks up the captures started since (StatsService keeps
+    // the start times for a minute)
+    graphData: function () {
+      if (this.primary) { StatsService.getCapRestartTimes(basePath); }
+    },
     '$store.state.showMaps': function (newVal, oldVal) {
       if (this.id !== 'primary') {
         const id = parseInt(this.id);

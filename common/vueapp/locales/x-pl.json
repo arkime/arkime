@@ -1959,7 +1959,8 @@
     "graphLog": "Oglay",
     "capRestarts": "ApCay EstartsRay",
     "capRestartsTip": "Oggletay ethay apturecay ocesspray arttay imetay(say)",
-    "capNodeRestarted": "Apturecay odenay {node} artedstay atway {when}"
+    "capNodeRestarted": "Apturecay odenay {node} artedstay atway {when}",
+    "capMoreRestarts": "andway {count} oremay"
   },
   "eshealth": {
     "title": "Appway Infoway",
