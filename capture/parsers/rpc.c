@@ -28,7 +28,29 @@ LOCAL  int programField;
  * fragment of the message and the rest is the fragment's length */
 #define RPC_RM_LEN          4
 
+/* How much of a record is kept to read. Everything this parser and its sub
+ * parsers look at is near the front: the call header, then the credential and
+ * the verifier, each capped at 400 bytes by RFC 5531, then a file handle and
+ * a name. The rest of a record is the payload of a read or a write, which is
+ * skipped rather than buffered, so a megabyte NFS write doesn't end parsing
+ * for the rest of the session. */
+#define RPC_PEEK_MAX        2048
+
+/* A record longer than this isn't RPC, it is this parser having lost the
+ * framing. Nothing in the protocol caps a record, but the read and write
+ * sizes servers allow do: a megabyte for most, four for the largest, and the
+ * record is that plus its headers. */
+#define RPC_FRAG_MAX        0x1000000
+
 #define RPC_MSG_CALL        0
+
+/* Per direction state for a TCP stream: the record marking buffer, and
+ * whether the record before this one was a fragment that said more of its
+ * message was still to come */
+typedef struct {
+    ArkimeParserBuf_t   *buf;
+    gboolean             continuation[2];
+} RPCInfo_t;
 
 /******************************************************************************/
 /* The RPC programs worth naming on sight. Keyed on the low byte, which is how
@@ -121,10 +143,11 @@ LOCAL int rpc_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8
 /******************************************************************************/
 LOCAL int rpc_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int len, int which)
 {
-    ArkimeParserBuf_t *buf = uw;
+    RPCInfo_t         *info = uw;
+    ArkimeParserBuf_t *buf  = info->buf;
 
     if (arkime_parser_buf_add(buf, which, data, len) < 0) {
-        arkime_session_add_tag(session, "rpc:message-too-long");
+        arkime_session_add_tag(session, "rpc:record-too-long");
         return ARKIME_PARSER_UNREGISTER;
     }
 
@@ -137,24 +160,43 @@ LOCAL int rpc_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data
         const gboolean last    = (p[0] & 0x80) != 0;
         const uint32_t fragLen = ((p[0] & 0x7f) << 24) | (p[1] << 16) | (p[2] << 8) | p[3];
 
-        if (fragLen < RPC_CALL_HDR_LEN || fragLen > buf->bufMax)
+        if (fragLen > RPC_FRAG_MAX) {
+            arkime_session_add_tag(session, "rpc:record-too-long");
             return ARKIME_PARSER_UNREGISTER;
+        }
 
-        const int total = (int)fragLen + RPC_RM_LEN;
+        /* Only the front of the record is needed, and the rest is skipped
+         * without ever being buffered */
+        const uint32_t want = MIN(fragLen, RPC_PEEK_MAX);
 
-        if (total > buf->len[which])
+        if (buf->len[which] < RPC_RM_LEN + (int)want)
             return 0; /* need more data */
 
-        if (last)
-            rpc_message(session, p + RPC_RM_LEN, (int)fragLen, which);
+        /* A record that finishes a message split over fragments starts in the
+         * middle of that message, not at an xid, so there is no header to
+         * read at the front of it. A short record is a reply too small to
+         * hold a call header, or an empty fragment. None of the three is a
+         * reason to stop reading the session. */
+        if (last && !info->continuation[which] && fragLen >= RPC_CALL_HDR_LEN)
+            rpc_message(session, p + RPC_RM_LEN, (int)want, which);
 
-        arkime_parser_buf_del(buf, which, total);
+        info->continuation[which] = !last;
+
+        arkime_parser_buf_skip(buf, which, RPC_RM_LEN + (int)fragLen);
     }
 
     return 0;
 }
 /******************************************************************************/
-LOCAL void rpc_classify_udp(ArkimeSession_t *session, const uint8_t *data, int len, int which, void *UNUSED(uw))
+LOCAL void rpc_tcp_free(ArkimeSession_t *UNUSED(session), void *uw)
+{
+    RPCInfo_t *info = uw;
+
+    arkime_parser_buf_free(info->buf);
+    ARKIME_TYPE_FREE(RPCInfo_t, info);
+}
+/******************************************************************************/
+LOCAL void rpc_classify_udp(ArkimeSession_t *session, const uint8_t *UNUSED(data), int len, int UNUSED(which), void *UNUSED(uw))
 {
     if (len < RPC_CALL_HDR_LEN)
         return;
@@ -163,10 +205,10 @@ LOCAL void rpc_classify_udp(ArkimeSession_t *session, const uint8_t *data, int l
         return;
 
     arkime_session_add_protocol(session, "rpc");
-    arkime_parsers_register(session, rpc_udp_parser, NULL, NULL);
 
-    /* classify runs before the parser, so this message would be missed */
-    rpc_message(session, data, len, which);
+    /* The parser is handed this same datagram once classify returns, so this
+     * message is not read here */
+    arkime_parsers_register(session, rpc_udp_parser, NULL, NULL);
 }
 /******************************************************************************/
 LOCAL void rpc_classify_tcp(ArkimeSession_t *session, const uint8_t *UNUSED(data), int len, int UNUSED(which), void *UNUSED(uw))
@@ -179,8 +221,9 @@ LOCAL void rpc_classify_tcp(ArkimeSession_t *session, const uint8_t *UNUSED(data
 
     arkime_session_add_protocol(session, "rpc");
 
-    ArkimeParserBuf_t *buf = arkime_parser_buf_create();
-    arkime_parsers_register(session, rpc_tcp_parser, buf, arkime_parser_buf_session_free);
+    RPCInfo_t *info = ARKIME_TYPE_ALLOC0(RPCInfo_t);
+    info->buf = arkime_parser_buf_create();
+    arkime_parsers_register(session, rpc_tcp_parser, info, rpc_tcp_free);
 }
 /******************************************************************************/
 void arkime_parser_init()

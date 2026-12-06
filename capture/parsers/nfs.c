@@ -9,9 +9,10 @@
  * Version 4 puts every operation inside a COMPOUND, so only the procedure
  * itself is named for it, not the operations in the batch.
  *
- * File names are read out of version 3 calls only. Version 2 encodes its file
- * handle as a fixed 32 byte opaque where version 3 gives it a length, and the
- * version 4 names are inside a COMPOUND, so neither is walked here.
+ * File names are read out of the version 2 and version 3 calls that carry
+ * one. The two differ only in the file handle in front of the name: version 2
+ * uses a fixed 32 byte opaque where version 3 gives it a length. The version 4
+ * names are inside a COMPOUND, which isn't walked here.
  */
 #include <string.h>
 #include "arkimeconfig.h"
@@ -31,6 +32,9 @@ LOCAL  int filenameField;
 
 /* An NFS file name is a string<>, and the protocol caps a component at 255 */
 #define NFS_MAX_NAME        255
+
+/* A version 2 file handle is a fixed 32 byte opaque with no length in front */
+#define NFS2_FH_LEN         32
 
 /******************************************************************************/
 LOCAL const char *nfs2_proc_name(uint32_t proc)
@@ -65,6 +69,27 @@ LOCAL const char *nfs4_proc_name(uint32_t proc)
         return "COMPOUND";
     default:
         return NULL;
+    }
+}
+/******************************************************************************/
+/* How many diropargs a version 2 procedure's arguments start with. RENAME
+ * carries two, the from and the to. SYMLINK's own name is in its diropargs
+ * and the path it points at follows, which isn't read. LINK is left out for
+ * the same reason as in version 3: a file handle comes first. */
+LOCAL int nfs2_diropargs_count(uint32_t proc)
+{
+    switch (proc) {
+    case 4:  /* LOOKUP */
+    case 9:  /* CREATE */
+    case 10: /* REMOVE */
+    case 13: /* SYMLINK */
+    case 14: /* MKDIR */
+    case 15: /* RMDIR */
+        return 1;
+    case 11: /* RENAME */
+        return 2;
+    default:
+        return 0;
     }
 }
 /******************************************************************************/
@@ -138,26 +163,23 @@ LOCAL int nfs_skip_auth(const uint8_t *data, int len, int offset)
     return offset;
 }
 /******************************************************************************/
-/* A name is kept only when every byte of it is printable. A file handle is
- * opaque bytes and a short one can be mistaken for a length, so a name full
- * of control characters means the walk has lost its place. */
+/* A name is kept only when it is text: valid UTF-8 with no control characters
+ * in it. A file handle is opaque bytes and a short one can be mistaken for a
+ * length, so a name that isn't text means the walk has lost its place. */
 LOCAL gboolean nfs_printable(const uint8_t *data, uint32_t len)
 {
     for (uint32_t i = 0; i < len; i++) {
-        if (data[i] < 0x20 || data[i] > 0x7e)
+        if (data[i] < 0x20 || data[i] == 0x7f)
             return FALSE;
     }
 
-    return TRUE;
+    return g_utf8_validate((const char *)data, len, NULL);
 }
 /******************************************************************************/
-/* One diropargs3: the directory's file handle, then the name in it. Returns
- * the offset after the pair, or -1. */
-LOCAL int nfs3_diropargs(ArkimeSession_t *session, const uint8_t *data, int len, int offset)
+/* The name half of a diropargs, which both versions encode the same way.
+ * Returns the offset after it, or -1. */
+LOCAL int nfs_name(ArkimeSession_t *session, const uint8_t *data, int len, int offset)
 {
-    /* nfs_fh3 is an opaque the protocol caps at 64 bytes */
-    offset = nfs_skip_opaque(data, len, offset, 64);
-
     if (offset < 0 || offset + 4 > len)
         return -1;
 
@@ -170,6 +192,24 @@ LOCAL int nfs3_diropargs(ArkimeSession_t *session, const uint8_t *data, int len,
         arkime_field_string_add(filenameField, session, (const char *)data + offset + 4, nameLen, TRUE);
 
     return offset + 4 + nfs_xdr_roundup(nameLen);
+}
+/******************************************************************************/
+/* One diropargs3: the directory's file handle, then the name in it. Returns
+ * the offset after the pair, or -1. */
+LOCAL int nfs3_diropargs(ArkimeSession_t *session, const uint8_t *data, int len, int offset)
+{
+    /* nfs_fh3 is an opaque the protocol caps at 64 bytes */
+    return nfs_name(session, data, len, nfs_skip_opaque(data, len, offset, 64));
+}
+/******************************************************************************/
+/* One version 2 diropargs: the fixed length file handle, then the name.
+ * Returns the offset after the pair, or -1. */
+LOCAL int nfs2_diropargs(ArkimeSession_t *session, const uint8_t *data, int len, int offset)
+{
+    if (offset < 0 || offset > len - NFS2_FH_LEN)
+        return -1;
+
+    return nfs_name(session, data, len, offset + NFS2_FH_LEN);
 }
 /******************************************************************************/
 LOCAL int nfs_rpc_sub(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t *data, int len, int UNUSED(which))
@@ -193,7 +233,8 @@ LOCAL int nfs_rpc_sub(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t 
     if (name)
         arkime_field_string_add(procedureNameField, session, name, -1, TRUE);
 
-    int count = version == 3 ? nfs3_diropargs_count(proc) : 0;
+    int count = version == 3 ? nfs3_diropargs_count(proc)
+                : version == 2 ? nfs2_diropargs_count(proc) : 0;
 
     if (count == 0)
         return 0;
@@ -201,7 +242,8 @@ LOCAL int nfs_rpc_sub(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t 
     int offset = nfs_skip_auth(data, len, NFS_RPC_CRED_OFF);
 
     while (count-- > 0 && offset >= 0)
-        offset = nfs3_diropargs(session, data, len, offset);
+        offset = version == 3 ? nfs3_diropargs(session, data, len, offset)
+                 : nfs2_diropargs(session, data, len, offset);
 
     return 0;
 }
@@ -231,7 +273,7 @@ void arkime_parser_init()
 
     filenameField = arkime_field_define("nfs", "termfield",
                                         "nfs.filename", "NFS Filename", "nfs.filename",
-                                        "File and directory names from NFS version 3 calls that name one",
-                                        ARKIME_FIELD_TYPE_STR_GHASH, ARKIME_FIELD_FLAG_CNT,
+                                        "File and directory names from the NFS version 2 and 3 calls that name one",
+                                        ARKIME_FIELD_TYPE_STR_GHASH, ARKIME_FIELD_FLAG_CNT | ARKIME_FIELD_FLAG_FORCE_UTF8,
                                         (char *)NULL);
 }
