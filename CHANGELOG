@@ -136,6 +136,11 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4542 MMS is only read out of a presentation context the connect negotiated for it, so X.400 and X.500 sessions, which share port 102 and the session and presentation layers, aren't labelled mms; a session picked up after its connect is still parsed
   - #4542 A TPKT frame longer than 8192 bytes no longer ends COTP and S7comm parsing for the rest of the session
   - #4542 The OT dashboard covers MMS, ICCP/TASE.2 and HART-IP
+  - #4543 Add the crypto.kex field, the quantum resistance of the key exchange a TLS, QUIC, SSH or IKE session agreed on (classical, hybrid, pqc, or unknown for a method Arkime has no name for), and crypto.kex.offer, the same for everything the client or initiator offered, so a session that stayed classical shows whether the client or the server held it back. TLS 1.2 and earlier and IKEv1 are always classical, an IKEv2 exchange where the responder agrees to a post-quantum preshared key (RFC 8784) is hybrid and tagged isakmp:use-ppk
+  - #4543 Add tls.group.src, the key exchange groups a TLS or QUIC client lists, and name the ML-KEM groups (MLKEM512/768/1024, SecP384r1MLKEM1024, SecP256r1MLKEM512, MLKEM512X25519, MLKEM1024X448, curveSM2MLKEM768) and the older curves in tls.group instead of showing them as hex
+  - #4543 QUIC sessions now decode the ServerHello from the server's Initial packets, setting tls.group, tls.version, tls.cipher and tls.ja3s, including one split across packets, after a Retry or after a HelloRetryRequest
+  - #4543 TLS sessions with a HelloRetryRequest now decode the ServerHello that follows it, so tls.group has the group the server selected
+  - #4543 isakmp.dh-group names ML-KEM (ml-kem-512, ml-kem-768, ml-kem-1024) and GOST, and includes the IKEv2 additional key exchanges of RFC 9370
 ## Viewer
   - #4456 Add a connection circle widget and SPI Graph type, hosts on a ring with an arc between each talking pair, colored by protocol or a chosen field
   - #4456 Fix the settings editor resetting a connections widget or graph sample size to 100 when opened
@@ -211,6 +216,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4539 Table and Movers dashboard widget columns sort with a click: a table fetches its top values by that column, a movers table ranks every value it looked at by Change or %; the sort is only for the view, the dashboard keeps its own
   - #4540 The sessions graph and dashboard timelines label a tick at midnight with its date instead of 12am, so a graph of a week or two shows dates, not just 12am and 12pm
   - #4541 The OT dashboard covers COTP, IEC 60870-5-104, PROFINET and BSAP, and the Databases dashboard has an MS SQL section built from tds.version, tds.encryption and tds.instance
+  - #4543 New built-in Post-Quantum dashboard: the share of TLS, QUIC, SSH and IKE sessions with a post-quantum, hybrid or classical key exchange, the servers that chose classical though the client offered post-quantum, the clients that only offer classical, and the groups and methods in use. Sessions captured before this version have no crypto.kex fields and are not counted
 ## Cont3xt
   - #4488 New VPNDetection integration for IPs, shows VPN, Tor exit, privacy relay and proxy flags (thanks @UmanShahzad)
   - #4494 New SourceIP.io integration for IPs, shows the operators that publish an IP and how they use it, plus its ASN origins with RPKI status and registry allocation; works without a key at 100 lookups a day (thanks @AlanKK)

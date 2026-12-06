@@ -146,6 +146,14 @@
     "client" : {
      "bytes" : 596
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 4467,
      "geo" : {
@@ -322,6 +330,11 @@
       "TLS_RSA_WITH_RC4_128_MD5"
      ],
      "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "secp384r1"
+     ],
+     "clientGroupCnt" : 2,
      "dstSessionId" : [
       "9938c44043b6f99f355b9381131c10d511608be1435144a0b0339d8d68aaf38e"
      ],

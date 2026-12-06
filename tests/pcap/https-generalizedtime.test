@@ -89,6 +89,14 @@
     "client" : {
      "bytes" : 517
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "as" : {
       "full" : "AS1 Cool Beans!",
@@ -258,6 +266,12 @@
       "spdy/3.1"
      ],
      "clientAlpnCnt" : 3,
+     "clientGroup" : [
+      "secp256r1",
+      "secp384r1",
+      "secp521r1"
+     ],
+     "clientGroupCnt" : 3,
      "group" : [
       "secp256r1"
      ],

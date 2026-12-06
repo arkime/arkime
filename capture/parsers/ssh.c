@@ -101,6 +101,69 @@ LOCAL void ssh_parse_keyinit(ArkimeSession_t *session, const uint8_t *data, int 
     }
 }
 /******************************************************************************/
+// The ARKIME_KEX_ value of a key exchange method name, 0 for the names that aren't methods.
+// A method that isn't one of the classical families is unknown, since it could be post-quantum
+LOCAL int ssh_kex_class(const char *name)
+{
+    static const char *pq[] = {"mlkem", "sntrup", "kyber", "frodo", "ntru", "bike", "hqc", "mceliece"};
+    static const char *classical[] = {"25519", "x448", "nistp", "ecdh", "diffie-hellman"};
+    // The classical methods (RFC 4253, 4419, 4432, 5656, 8268, 8731), and what a gss- one
+    // (RFC 4462, 8732) has after the gss-
+    static const char *classicalPrefixes[] = {"diffie-hellman-", "ecdh-sha2-", "ecmqv-sha2", "curve25519-", "curve448-", "rsa1024-", "rsa2048-"};
+    static const char *gssPrefixes[] = {"gex", "group", "nistp", "curve25519", "curve448"};
+
+    // ext-info-, kex-strict- and Dropbear's kexguess2 only signal support for something
+    if (!*name || strncmp(name, "ext-info-", 9) == 0 || strncmp(name, "kex-strict-", 11) == 0 || strncmp(name, "kexguess2@", 10) == 0)
+        return 0;
+
+    // Only the method is looked at, not the @domain or the base64 mechanism a gss- name ends with
+    char  method[64];
+    g_strlcpy(method, name, sizeof(method));
+    char *end = strchr(method, '@');
+    if (end)
+        end[0] = 0;
+    if (strncmp(method, "gss-", 4) == 0) {
+        end = strrchr(method, '-');
+        end[0] = 0;
+    }
+
+    for (int i = 0; i < (int)ARRAY_LEN(pq); i++) {
+        if (!strstr(method, pq[i]))
+            continue;
+        // mlkem768x25519-sha256 and sntrup761x25519-sha512 are hybrids, mlkem768-sha256 is not
+        for (int j = 0; j < (int)ARRAY_LEN(classical); j++) {
+            if (strstr(method, classical[j]))
+                return ARKIME_KEX_HYBRID;
+        }
+        return ARKIME_KEX_PQC;
+    }
+
+    if (strncmp(method, "gss-", 4) == 0) {
+        for (int i = 0; i < (int)ARRAY_LEN(gssPrefixes); i++) {
+            if (strncmp(method + 4, gssPrefixes[i], strlen(gssPrefixes[i])) == 0)
+                return ARKIME_KEX_CLASSICAL;
+        }
+    } else {
+        for (int i = 0; i < (int)ARRAY_LEN(classicalPrefixes); i++) {
+            if (strncmp(method, classicalPrefixes[i], strlen(classicalPrefixes[i])) == 0)
+                return ARKIME_KEX_CLASSICAL;
+        }
+    }
+    return ARKIME_KEX_UNKNOWN;
+}
+/******************************************************************************/
+// Every ARKIME_KEX_ value in the client's comma separated list of key exchange methods
+LOCAL int ssh_kex_offer(const char *client)
+{
+    char **names = g_strsplit(client, ",", 0);
+    int    kexs = 0;
+
+    for (int i = 0; names[i]; i++)
+        kexs |= ssh_kex_class(names[i]);
+    g_strfreev(names);
+    return kexs;
+}
+/******************************************************************************/
 // RFC 4253 7.1: the chosen algorithm is the first on the client's list that the server also lists
 // Returns the chosen algorithm, which the caller frees, or NULL
 LOCAL char *ssh_negotiate_one(ArkimeSession_t *session, int field, const char *client, const char *server)
@@ -146,6 +209,10 @@ LOCAL void ssh_negotiate(ArkimeSession_t *session, SSHInfo_t *ssh, const uint8_t
             lists[w++] = g_strndup((char *)value, len);
     }
 
+    // What the client offers, saved now since the server might never send its KEXINIT
+    if (which == 0 && lists[0])
+        arkime_session_add_kex_offer(session, ssh_kex_offer(lists[0]));
+
     if (ssh->listsWhich == -1 || ssh->listsWhich == which) {
         for (int i = 0; i < 5; i++) {
             g_free(ssh->lists[i]);
@@ -161,6 +228,7 @@ LOCAL void ssh_negotiate(ArkimeSession_t *session, SSHInfo_t *ssh, const uint8_t
         if (client && server) {
             char *chosen = ssh_negotiate_one(session, negotiatedFields[i], client, server);
             if (i == 0 && chosen) {
+                arkime_session_add_kex(session, ssh_kex_class(chosen));
                 // gss-* and rsa* use 31 for a token or secret, not the reply, so they stay unknown
                 if (strncmp(chosen, "diffie-hellman-group-exchange-", 30) == 0)
                     ssh->kex = SSH_KEX_GEX;

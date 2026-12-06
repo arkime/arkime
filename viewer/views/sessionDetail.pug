@@ -32,6 +32,9 @@ dl
 
   +arrayList(session, "protocol", "Protocols", "protocols")
   +arrayList(session, "encrypted", "Encrypted", "encrypted")
+  if (session.crypto)
+    +arrayList(session.crypto, "kex", "Key Exchange", "crypto.kex")
+    +arrayList(session.crypto, "kexOffer", "Key Exchange Offered", "crypto.kex.offer")
 
   if (session.ethertype !== undefined)
     dt

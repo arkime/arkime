@@ -21,6 +21,8 @@ extern ArkimeProtocol_t      mProtocols[ARKIME_MPROTOCOL_MAX];
 
 LOCAL int                   protocolField;
 LOCAL int                   encryptedField;
+LOCAL int                   kexField;
+LOCAL int                   kexOfferField;
 extern uint64_t             hashKey[2];
 
 #if ARKIME_SESSION_HASH == ARKIME_SESSION_HASH_CTRL_PROBE
@@ -346,6 +348,32 @@ void arkime_session_add_protocol(ArkimeSession_t *session, const char *protocol)
 void arkime_session_add_encrypted(ArkimeSession_t *session, const char *protocol)
 {
     arkime_field_string_add(encryptedField, session, protocol, -1, TRUE);
+}
+/******************************************************************************/
+LOCAL void arkime_session_add_kex_field(int field, ArkimeSession_t *session, int kexs)
+{
+    if (kexs & ARKIME_KEX_CLASSICAL)
+        arkime_field_string_add(field, session, "classical", 9, TRUE);
+    if (kexs & ARKIME_KEX_HYBRID)
+        arkime_field_string_add(field, session, "hybrid", 6, TRUE);
+    if (kexs & ARKIME_KEX_PQC)
+        arkime_field_string_add(field, session, "pqc", 3, TRUE);
+    if (kexs & ARKIME_KEX_UNKNOWN)
+        arkime_field_string_add(field, session, "unknown", 7, TRUE);
+}
+/******************************************************************************/
+// A parser calls this with the ARKIME_KEX_ value of the key exchange the two sides agreed on,
+// so tls, quic, ssh, ike, ... sessions can be compared without knowing each one's algorithm names
+void arkime_session_add_kex(ArkimeSession_t *session, int kex)
+{
+    arkime_session_add_kex_field(kexField, session, kex);
+}
+/******************************************************************************/
+// A parser calls this with every ARKIME_KEX_ value the client or initiator offered, which
+// with arkime_session_add_kex shows which side kept a session from being post-quantum
+void arkime_session_add_kex_offer(ArkimeSession_t *session, int kexs)
+{
+    arkime_session_add_kex_field(kexOfferField, session, kexs);
 }
 /******************************************************************************/
 gboolean arkime_session_has_protocol(ArkimeSession_t *session, const char *protocol)
@@ -1482,6 +1510,18 @@ void arkime_session_init()
                                          "Protocols that finished their handshake and switched the session to encrypted traffic",
                                          ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_LINKED_SESSIONS,
                                          (char *)NULL);
+
+    kexField = arkime_field_define("general", "termfield",
+                                   "crypto.kex", "Key Exchange", "crypto.kex",
+                                   "Quantum resistance of the key exchange the two sides agreed on: classical (none), hybrid (post-quantum combined with classical), pqc (post-quantum alone) or unknown (a method Arkime has no name for)",
+                                   ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_LINKED_SESSIONS,
+                                   (char *)NULL);
+
+    kexOfferField = arkime_field_define("general", "termfield",
+                                        "crypto.kex.offer", "Key Exchange Offered", "crypto.kexOffer",
+                                        "Quantum resistance of the key exchanges the client or initiator offered: classical, hybrid, pqc and unknown",
+                                        ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_LINKED_SESSIONS,
+                                        (char *)NULL);
 
     char *str = arkime_config_str(NULL, "sessionIdTracking", "none");
     if (strcmp(str, "none") == 0) {

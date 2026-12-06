@@ -6,6 +6,14 @@
     "client" : {
      "bytes" : 517
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "as" : {
       "full" : "AS13335 Cloudflare, Inc.",
@@ -145,6 +153,12 @@
       "http/1.1"
      ],
      "clientAlpnCnt" : 2,
+     "clientGroup" : [
+      "secp256r1",
+      "secp384r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 3,
      "group" : [
       "x25519"
      ],

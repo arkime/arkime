@@ -6,6 +6,11 @@
     "client" : {
      "bytes" : 1330
     },
+    "crypto" : {
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "as" : {
       "full" : "AS15169 Google LLC",
@@ -113,6 +118,12 @@
       "h3"
      ],
      "clientAlpnCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "secp384r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 3,
      "ja3" : [
       "ddfef2ad23ab6dd55307813c2d0b7d58"
      ],

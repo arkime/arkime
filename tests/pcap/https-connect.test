@@ -82,6 +82,14 @@
     "client" : {
      "bytes" : 499
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 4459,
      "ip" : "10.9.8.7",
@@ -280,6 +288,13 @@
       "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"
      ],
      "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256k1",
+      "secp256r1",
+      "secp384r1",
+      "secp521r1"
+     ],
+     "clientGroupCnt" : 4,
      "group" : [
       "secp256r1"
      ],

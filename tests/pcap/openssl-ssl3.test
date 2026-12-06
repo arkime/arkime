@@ -146,6 +146,14 @@
     "client" : {
      "bytes" : 313
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "as" : {
       "full" : "AS15169 Google LLC",
