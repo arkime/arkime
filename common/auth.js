@@ -19,6 +19,7 @@ const OIDC = require('openid-client');
 const jose = require('jose');
 const { LRUCache } = require('lru-cache');
 const bodyParser = require('body-parser');
+const pbkdf2 = require('util').promisify(crypto.pbkdf2);
 
 class Auth {
   static mode;
@@ -44,9 +45,12 @@ class Auth {
   static #caTrustCerts;
   static #passwordSecretSection;
   static #app;
-  static #sessionAuth = false;
   static #keyCache = new LRUCache({ max: 1000, ttl: 1000 * 60 * 5 });
   static #macKeys = new Map();
+  static #cookieKey;
+  static #cookieKeyReady;
+  static #cookieSalt;
+  static #cookieReloaded = 0;
   static #v6Compatible;
   static #logoutUrl;
   static #logoutUrlMethod;
@@ -60,9 +64,10 @@ class Auth {
     Auth.#app = app;
     app.use(Auth.#ppChecker);
     app.use(Auth.#authRouter);
-    if (Auth.#sessionAuth) {
-      DbStore.start();
-    }
+    // every app keeps its cookie salts in the sids store
+    DbStore.start();
+    Auth.#startCookieKey();
+    app.use(Auth.#waitCookieKey);
 
     app.post('/api/login', bodyParser.urlencoded({ extended: true }));
     app.use(Auth.doAuth);
@@ -80,7 +85,7 @@ class Auth {
    * @param {string} options.userNameHeader In header auth mode, which http header has the user id
    * @param {string} options.passwordSecret=password For basic/digest mode, what password to use to encrypt the password hash
    * @param {string} options.serverSecret=passwordSecret What password is used to encrypt S2S auth
-   * @param {boolean} options.v6Compatible=true Accept what older versions send, like S2S and cookie tokens without a mac
+   * @param {boolean} options.v6Compatible=true Accept what older versions send, like S2S tokens without a mac, and make browser cookie tokens they accept
    * @param {string} options.requiredAuthHeader In header auth mode, another header can be required
    * @param {string} options.requiredAuthHeaderVal In header auth mode, a comma separated list of values for requiredAuthHeader, if none are matched the user will not be authorized
    * @param {boolean} options.s2s Support s2s auth also
@@ -161,6 +166,7 @@ class Auth {
       Auth.#serverSecret256 = Auth.passwordSecret256;
     }
     Auth.#v6Compatible = options.v6Compatible;
+    DbStore.saltRequired = !options.v6Compatible;
     // Derive now so the first request doesn't pay for it
     Auth.#macKey(Auth.#serverSecret);
     Auth.#macKey(Auth.passwordSecret256);
@@ -356,7 +362,7 @@ class Auth {
 
     // If sessionAuth is required enable the express and passport sessions
     if (sessionAuth) {
-      Auth.#sessionAuth = true;
+      DbStore.sessions = true;
       // Scripts like addUser.js never mount an app, so they never open the sids store
       if (Auth.#app) {
         DbStore.start();
@@ -1404,7 +1410,11 @@ class Auth {
       // the ogurl is saved in the form login page and accessed using req.body.ogurl
       // a very long one isn't kept, it only makes each unauthenticated session bigger
       if (req.originalUrl.length <= 4096) {
-        req.session.ogurl = Buffer.from(Auth.obj2authNext(req.originalUrl)).toString('base64');
+        try {
+          // escaping can make the token longer than login accepts, then it isn't kept either
+          const ogurl = Buffer.from(Auth.obj2cookie(req.originalUrl, 'ogurl')).toString('base64');
+          if (ogurl.length <= Auth.#OGURL_MAX) { req.session.ogurl = ogurl; }
+        } catch (err) { } // no cookie key yet, login goes to the base path
       }
     }
 
@@ -1453,9 +1463,9 @@ class Auth {
           const loginRedirect = () => {
             const ogurlEncoded = req.body?.ogurl || req.session?.ogurl || savedOgurl;
             // Buffer.from walks any object with a length, so only a bounded string
-            if (typeof ogurlEncoded === 'string' && ogurlEncoded.length <= 16384) {
+            if (typeof ogurlEncoded === 'string' && ogurlEncoded.length <= Auth.#OGURL_MAX) {
               try {
-                const ogurl = Auth.auth2objNext(Buffer.from(ogurlEncoded, 'base64').toString());
+                const ogurl = Auth.cookie2obj(Buffer.from(ogurlEncoded, 'base64').toString(), 'ogurl');
                 // Only redirect to a local same-origin path; reject absolute, protocol-relative
                 // ('//') and backslash ('/\') targets to prevent an open redirect.
                 if (typeof ogurl === 'string' && ogurl[0] === '/' && ogurl[1] !== '/' && ogurl[1] !== '\\') {
@@ -1628,6 +1638,138 @@ class Auth {
       Auth.#macKeys.set(id, key);
     }
     return key;
+  }
+
+  // ----------------------------------------------------------------------------
+  // Cookie tokens are minted and checked by the same app, so unlike s2s tokens
+  // their key doesn't have to come from the serverSecret alone. It is
+  // PBKDF2(serverSecret, salt) with one random salt kept in the sids store.
+  // Without the db a cookie can't be used to test serverSecret guesses, nodes
+  // sharing the db and serverSecret accept each other's cookies, and a node
+  // with a different serverSecret doesn't. While v6Compatible they are still
+  // minted as s2s tokens so older nodes accept them, and both kinds are accepted.
+  static #COOKIE_RE = /^c1\.([0-9a-f]{24})\.([0-9a-f]{2,16384})\.([0-9a-f]{32})$/;
+  static #OGURL_MAX = 16384; // base64 ogurl token length login accepts
+
+  static #startCookieKey () {
+    if (Auth.#cookieKeyReady) { return; }
+    Auth.#cookieKeyReady = Promise.withResolvers();
+    let failures = 0;
+    const useSalt = async (salt) => {
+      Auth.#cookieKey = await pbkdf2(Auth.#serverSecret, `arkime cookie ${salt}`, 300000, 32, 'sha256');
+      Auth.#cookieSalt = salt;
+      Auth.#cookieKeyReady.resolve();
+    };
+    const load = async () => {
+      try {
+        await useSalt(await DbStore.cookieSalt());
+        if (failures) { console.log('INFO - loaded the cookie key'); }
+      } catch (err) {
+        failures++;
+        if (DbStore.needed()) {
+          // the sids store was made but can't be read or written, like missing read rights
+          if (failures >= 15) {
+            console.log('ERROR - loading the cookie key, sessions and v6Compatible=false need the sids store', err.message ?? err);
+            process.exit(1);
+          }
+          console.log('ERROR - loading the cookie key, trying again in 2s', err.message ?? err);
+          setTimeout(load, 2 * 1000).unref();
+        } else {
+          // until it loads use the serverSecret alone, while v6Compatible cookies don't use the key
+          if (failures === 1) {
+            console.log('WARNING - loading the cookie key, using the serverSecret alone and trying again every minute', err.message ?? err);
+            await useSalt(DbStore.FIXED_SALT).catch(() => {});
+          }
+          setTimeout(load, 60 * 1000).unref();
+        }
+      }
+    };
+    // the serverSecret is set by initialize, which some apps call after app
+    DbStore.ready().then(load);
+  }
+
+  // A token that doesn't decrypt may be from a node that made a new salt after the
+  // sids store was rebuilt, so look again, at most once a minute
+  static #reloadCookieKey () {
+    if (Date.now() - Auth.#cookieReloaded < 60 * 1000) { return; }
+    Auth.#cookieReloaded = Date.now();
+    DbStore.cookieSalt().then(async (salt) => {
+      if (salt === Auth.#cookieSalt) { return; }
+      const key = await pbkdf2(Auth.#serverSecret, `arkime cookie ${salt}`, 300000, 32, 'sha256');
+      Auth.#cookieKey = key;
+      Auth.#cookieSalt = salt;
+      console.log('WARNING - the cookie salt in the users db changed, using the new one');
+    }).catch(() => {});
+  }
+
+  // Requests wait for the key, up to 30s if the db is slow to answer at startup
+  static #waitCookieKey (req, res, next) {
+    if (Auth.#cookieKey || Auth.#v6Compatible) { return next(); }
+    Auth.cookieReady().then(() => next());
+  }
+
+  /**
+   * @ignore
+   * Resolves once the cookie key is loaded, or after 30s if it can't be
+   */
+  static cookieReady () {
+    if (Auth.#cookieKey || !Auth.#cookieKeyReady) { return Promise.resolve(); }
+    return Promise.race([Auth.#cookieKeyReady.promise, new Promise(resolve => setTimeout(resolve, 30 * 1000).unref())]);
+  }
+
+  /**
+   * @ignore
+   * Encrypt an object into a cookie token, name binds it to one cookie
+   */
+  static obj2cookie (obj, cookieName) {
+    // older versions only accept s2s style tokens, the name goes inside instead
+    if (Auth.#v6Compatible) {
+      return Auth.obj2auth(obj !== null && typeof obj === 'object' ? { ...obj, cookie: cookieName } : obj);
+    }
+    if (!Auth.#cookieKey) { throw new Error('Cookie key not loaded'); }
+
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', Auth.#cookieKey, iv);
+    cipher.setAAD(Buffer.from(cookieName));
+    const data = Buffer.concat([cipher.update(JSON.stringify(obj), 'utf8'), cipher.final()]);
+    return `c1.${iv.toString('hex')}.${data.toString('hex')}.${cipher.getAuthTag().toString('hex')}`;
+  }
+
+  /**
+   * @ignore
+   * Decrypt a cookie token made by obj2cookie with the same name
+   */
+  static cookie2obj (token, cookieName) {
+    // anything else is an s2s style token, including the IV.E.H ones from before 6.4
+    if (Auth.#v6Compatible && typeof token === 'string' && !token.startsWith('c1.')) {
+      const obj = Auth.auth2obj(token);
+      if (obj !== null && typeof obj === 'object') {
+        // one made by an older version has no name
+        if (obj.cookie !== undefined && obj.cookie !== cookieName) { throw new Error('Incorrect auth supplied'); }
+        delete obj.cookie;
+      }
+      return obj;
+    }
+    try {
+      const m = typeof token === 'string' ? token.match(Auth.#COOKIE_RE) : null;
+      if (!m || !Auth.#cookieKey) { throw new Error('Malformed cookie token'); }
+
+      const decipher = crypto.createDecipheriv('aes-256-gcm', Auth.#cookieKey, Buffer.from(m[1], 'hex'));
+      decipher.setAAD(Buffer.from(cookieName));
+      decipher.setAuthTag(Buffer.from(m[3], 'hex'));
+      let data;
+      try {
+        data = Buffer.concat([decipher.update(Buffer.from(m[2], 'hex')), decipher.final()]);
+      } catch (err) {
+        Auth.#reloadCookieKey();
+        throw err;
+      }
+      return JSON.parse(data.toString('utf8'));
+    } catch (error) {
+      // debug only, an unauthenticated peer can trigger this at will
+      if (ArkimeConfig.debug > 0) { console.log(error); }
+      throw new Error('Incorrect auth supplied');
+    }
   }
 
   // ----------------------------------------------------------------------------
@@ -1870,7 +2012,18 @@ class DbStore extends expressSession.Store {
   static #sids;
   static #started = false;
   static #ttl = 24 * 60 * 60 * 1000; // 24 hrs
-  static #memoryStore = new expressSession.MemoryStore(); // fallback when there's no users db
+  static #ready = Promise.withResolvers();
+  static COOKIE_SALT_ID = 'cookiesalt';
+  // without a writable users db the cookie key comes from the serverSecret alone, as it used to
+  static FIXED_SALT = 'no users db';
+  static sessions = false; // set by Auth.initialize when a session authMode needs the store
+  static saltRequired = false; // set by Auth.initialize when v6Compatible=false
+
+  // Without sessions or v6Compatible=false a missing store only costs the salt. An
+  // anonymous app may have no users db at all, so it never needs it.
+  static needed () {
+    return DbStore.sessions || (DbStore.saltRequired && Auth.mode !== 'anonymous');
+  }
 
   static start () {
     if (DbStore.#started) { return; }
@@ -1878,41 +2031,65 @@ class DbStore extends expressSession.Store {
     DbStore.#start(0);
   }
 
-  // The app sets up its users db after auth, wait up to 30s for it
+  static ready () {
+    return DbStore.#ready.promise;
+  }
+
+  // The app sets up its users db after auth, which can take a while, like cont3xt
+  // moving its old data first. An anonymous app may never have one, so it only waits 3s.
   static #start (tries) {
     setTimeout(async () => {
-      if (User.getDbUrl() === undefined && tries < 300) {
+      if (User.getDbUrl() === undefined && (Auth.mode !== 'anonymous' || tries < 30)) {
+        if (tries > 0 && tries % 300 === 0) { console.log('WARNING - still waiting for the users db to be set up'); }
         return DbStore.#start(tries + 1);
       }
       // The same prefix as the users index, whichever way the app picked it
       const prefix = User.getDbPrefix() ?? '';
       const conn = User.dbConnect();
-      if (!conn) {
-        console.log('WARNING - no users db, using in-memory sessions (lost on restart, not shared across nodes)');
-        // MemoryStore only drops an expired session when it is read again, all() checks every one
-        setInterval(() => DbStore.#memoryStore.all(), 60 * 1000).unref();
-        return;
-      }
-      const sids = conn.collection('sids', {
-        fields: {
-          _timestamp: { type: 'date', indexed: true },
-          _expires: { type: 'date', indexed: true }
-        },
-        es: {
-          index: `${prefix}sids_v50`,
-          create: {
-            settings: { number_of_shards: 1, number_of_replicas: 0, auto_expand_replicas: '0-1' },
-            mappings: { dynamic_templates: [{ string_template: { match_mapping_type: 'string', mapping: { type: 'keyword' } } }] }
-          }
-        }
-      });
-      try {
-        await sids.init();
-      } catch (err) {
-        console.log('ERROR - creating the sids store', err);
+      if (!conn && DbStore.needed()) {
+        console.log('ERROR - no users db for the sids store, sessions and v6Compatible=false need it');
         process.exit(1);
       }
+      // A multi viewer reading users through multies can't write, so it has no sids store
+      if (conn && User.isReadOnly() && DbStore.sessions) {
+        console.log('ERROR - Please set usersDbUrl and usersDbPrefix in config.ini for a multi-viewer with a session authMode. Maybe something like');
+        console.log('usersDbUrl=http://localhost:9200');
+        console.log('usersDbPrefix=arkime');
+        process.exit(1);
+      }
+      if (!conn || User.isReadOnly()) {
+        // while v6Compatible cookies don't use the key
+        if (DbStore.saltRequired) { console.log('WARNING - no writable users db, the cookie key only uses the serverSecret'); }
+        DbStore.#ready.resolve();
+        return;
+      }
+      let sids;
+      try {
+        sids = conn.collection('sids', {
+          fields: {
+            _timestamp: { type: 'date', indexed: true },
+            _expires: { type: 'date', indexed: true }
+          },
+          es: {
+            index: `${prefix}sids_v50`,
+            create: {
+              settings: { number_of_shards: 1, number_of_replicas: 0, auto_expand_replicas: '0-1' },
+              mappings: { dynamic_templates: [{ string_template: { match_mapping_type: 'string', mapping: { type: 'keyword' } } }] }
+            }
+          }
+        });
+        await sids.init();
+      } catch (err) {
+        if (DbStore.needed()) {
+          console.log('ERROR - creating the sids store, sessions and v6Compatible=false need it', err);
+          process.exit(1);
+        }
+        console.log('WARNING - couldn\'t create the sids store, the cookie key only uses the serverSecret', err.message ?? err);
+        DbStore.#ready.resolve();
+        return;
+      }
       DbStore.#sids = sids;
+      DbStore.#ready.resolve();
       await DbStore.#prune();
       setInterval(() => DbStore.#prune(), 10 * 60 * 1000).unref();
     }, 100);
@@ -1928,20 +2105,38 @@ class DbStore extends expressSession.Store {
   }
 
   // ----------------------------------------------------------------------------
-  destroy (sid, callback) {
-    if (!DbStore.#sids) {
-      return DbStore.#memoryStore.destroy(sid, callback);
+  // The cookie salt, made the first time. It has no _timestamp or _expires so it
+  // is never pruned, deleting it and restarting the apps makes a new one.
+  static async cookieSalt () {
+    await DbStore.#ready.promise;
+    if (!DbStore.#sids) { return DbStore.FIXED_SALT; }
+
+    let doc = await DbStore.#sids.get(DbStore.COOKIE_SALT_ID);
+    if (!doc) {
+      try {
+        await DbStore.#sids.put(DbStore.COOKIE_SALT_ID, { salt: crypto.randomBytes(32).toString('hex') }, { createOnly: true });
+      } catch (err) {
+        // another node made it first, use theirs
+        if (err.statusCode !== 409) { throw err; }
+      }
+      doc = await DbStore.#sids.get(DbStore.COOKIE_SALT_ID);
     }
-    DbStore.#sids.delete(sid, { refresh: false }).then(() => callback(), () => callback());
+    if (typeof doc?.salt !== 'string') { throw new Error('Bad cookie salt doc'); }
+    return doc.salt;
+  }
+
+  // ----------------------------------------------------------------------------
+  destroy (sid, callback) {
+    DbStore.#ready.promise
+      .then(() => DbStore.#sids.delete(sid, { refresh: false }))
+      .then(() => callback(), () => callback());
   }
 
   // ----------------------------------------------------------------------------
   get (sid, callback) {
-    if (!DbStore.#sids) {
-      return DbStore.#memoryStore.get(sid, callback);
-    }
-    DbStore.#sids.get(sid).then((session) => {
-      if (!session) { return callback(); }
+    DbStore.#ready.promise.then(() => DbStore.#sids.get(sid)).then((session) => {
+      // a cookie salt is never a session
+      if (!session || sid === DbStore.COOKIE_SALT_ID) { return callback(); }
       const now = Date.now();
       if (now - session._timestamp > DbStore.#ttl || now > (session._expires ?? Infinity)) {
         this.destroy(sid, () => {});
@@ -1953,12 +2148,11 @@ class DbStore extends expressSession.Store {
 
   // ----------------------------------------------------------------------------
   set (sid, session, callback) {
-    if (!DbStore.#sids) {
-      return DbStore.#memoryStore.set(sid, session, callback);
-    }
     session._timestamp = Date.now();
     session._expires = session.cookie?.expires ? new Date(session.cookie.expires).getTime() : session._timestamp + DbStore.#ttl;
-    DbStore.#sids.put(sid, session, { refresh: false }).then(() => callback(), err => callback(err));
+    DbStore.#ready.promise
+      .then(() => DbStore.#sids.put(sid, session, { refresh: false }))
+      .then(() => callback(), err => callback(err));
   }
 }
 // ----------------------------------------------------------------------------

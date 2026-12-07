@@ -1535,7 +1535,7 @@ function setCookie (req, res, next) {
       cookieOptions.secure = true;
     }
 
-    res.cookie('WISE-COOKIE', Auth.obj2auth({ date: Date.now(), pid: process.pid, userId: req.user.userId }), cookieOptions);
+    res.cookie('WISE-COOKIE', Auth.obj2cookie({ date: Date.now(), pid: process.pid, userId: req.user.userId }, 'WISE-COOKIE'), cookieOptions);
   }
 
   return next();
@@ -1549,7 +1549,7 @@ function checkCookieToken (req, res, next) {
 
   let token;
   try {
-    token = Auth.auth2obj(req.headers['x-wise-cookie']);
+    token = Auth.cookie2obj(req.headers['x-wise-cookie'], 'WISE-COOKIE');
   } catch (err) {
     token = {};
   }

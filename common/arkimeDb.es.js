@@ -6,7 +6,6 @@
  */
 'use strict';
 
-const util = require('util');
 const ArkimeDb = require('./arkimeDb');
 
 // Each collection is an index, <prefix><name> unless es.index is set. Indices
@@ -83,7 +82,8 @@ class ESCollection extends ArkimeDb.Collection {
       await this.#client.indices.create({ index, body: { settings } });
     } catch (err) {
       if (err.meta?.body?.error?.type !== 'resource_already_exists_exception') {
-        console.log(`ERROR - creating ${index}`, util.inspect(err, false, 10));
+        // the whole error can hold the request's auth headers
+        console.log(`ERROR - creating ${index}`, err.meta?.body?.error?.reason ?? err.message ?? err);
         throw err;
       }
     }

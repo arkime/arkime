@@ -115,11 +115,11 @@ function setCookie (req, res, next) {
 
   res.cookie( // send cookie for basic, non admin functions
     'CONT3XT-COOKIE',
-    Auth.obj2auth({
+    Auth.obj2cookie({
       date: Date.now(),
       pid: process.pid,
       userId: req.user.userId
-    }),
+    }, 'CONT3XT-COOKIE'),
     cookieOptions
   );
 
@@ -132,7 +132,11 @@ function checkCookieToken (req, res, next) {
   }
 
   const cookie = req.headers['x-cont3xt-cookie'];
-  req.token = Auth.auth2obj(cookie);
+  try {
+    req.token = Auth.cookie2obj(cookie, 'CONT3XT-COOKIE');
+  } catch (err) { // a page from before an upgrade or a salt change
+    return res.status(500).send({ success: false, text: 'Timeout - Please try reloading page and repeating the action' });
+  }
   const diff = Math.abs(Date.now() - req.token.date);
   if (!(diff <= 2400000) || req.token.userId !== req.user.userId) { // NaN when date is missing
     console.trace('bad token', req.token, diff, req.token.userId, req.user.userId);

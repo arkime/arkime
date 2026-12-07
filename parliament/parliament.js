@@ -61,7 +61,12 @@ const internals = {
   parliamentName: 'parliament',
   httpsAgent: new https.Agent({ rejectUnauthorized: !ArkimeConfig.insecure }),
   updateInProgress: false,
-  issuesDirty: false // issues changed during this poll, updateParliament writes them once
+  issuesDirty: false, // issues changed during this poll, updateParliament writes them once
+  bsqErrs: new Map(), // last stats error logged per cluster id
+  tooManyNodes: new Set(), // cluster ids already logged as over MAX_REMOTE_NODES
+  clusterAlerts: new Map(), // alerts per cluster and notifier this alert cycle
+  deferredAlerts: 0,
+  notifiers: undefined // one notifier lookup per alert cycle
 };
 
 // ----------------------------------------------------------------------------
@@ -137,6 +142,9 @@ const noPacketsMap = new Map();
 
 // super secret
 app.use(helmet.hidePoweredBy());
+// the iframe setting, like viewer's: deny, sameorigin, allow or the origin allowed to frame it
+let frameguard = helmet.frameguard({ action: 'deny' });
+app.use((req, res, next) => frameguard ? frameguard(req, res, next) : next());
 app.use(helmet.xssFilter());
 app.use(helmet.hsts({
   maxAge: 31536000,
@@ -160,6 +168,7 @@ const cspDirectives = {
   // need unsafe-eval for vue full build: https://vuejs.org/guide/best-practices/security.html#potential-dangers
   scriptSrc: ["'self'", "'unsafe-eval'", (req, res) => `'nonce-${res.locals.nonce}'`],
   objectSrc: ["'none'"],
+  frameAncestors: ["'none'"],
   imgSrc: ["'self'", 'data:']
   // connectSrc is only added when an update check origin is configured, see
   // below. Without it connect-src falls back to default-src 'self', so 'off'
@@ -176,6 +185,30 @@ ArkimeConfig.loaded(() => {
   updateCheck = ArkimeUtil.updateCheckConfig(ArkimeConfig.get);
   if (updateCheck.origin) {
     cspDirectives.connectSrc = ["'self'", updateCheck.origin];
+  }
+
+  const iframe = ArkimeConfig.get('iframe', 'deny');
+  const keyword = String(iframe).toLowerCase();
+  if (keyword === 'deny' || keyword === 'none') {
+    // the default
+  } else if (keyword === 'allow') {
+    frameguard = undefined;
+    delete cspDirectives.frameAncestors;
+  } else if (keyword === 'sameorigin' || keyword === 'self') {
+    frameguard = helmet.frameguard({ action: 'sameorigin' });
+    cspDirectives.frameAncestors = ["'self'"];
+  } else if (/^[^\s;,'"]+$/.test(iframe)) {
+    frameguard = helmet.frameguard({ action: 'allow-from', domain: iframe });
+    cspDirectives.frameAncestors = [iframe];
+  } else {
+    console.log(`WARNING - iframe=${ArkimeUtil.sanitizeStr(iframe)} isn't deny, sameorigin, allow or a host that may frame it, using deny`);
+  }
+  try {
+    cspMiddleware = helmet.contentSecurityPolicy({ directives: cspDirectives });
+  } catch (err) {
+    console.log(`WARNING - iframe=${ArkimeUtil.sanitizeStr(iframe)} isn't a valid frame-ancestors source, using deny`, err.message);
+    frameguard = helmet.frameguard({ action: 'deny' });
+    cspDirectives.frameAncestors = ["'none'"];
     cspMiddleware = helmet.contentSecurityPolicy({ directives: cspDirectives });
   }
 });
@@ -191,11 +224,11 @@ function setCookie (req, res, next) {
 
   res.cookie( // send cookie for basic, non admin functions
     'PARLIAMENT-COOKIE',
-    Auth.obj2auth({
+    Auth.obj2cookie({
       date: Date.now(),
       pid: process.pid,
       userId: req.user.userId
-    }),
+    }, 'PARLIAMENT-COOKIE'),
     cookieOptions
   );
 
@@ -208,7 +241,11 @@ function checkCookieToken (req, res, next) {
   }
 
   const cookie = req.headers['x-parliament-cookie'];
-  req.token = Auth.auth2obj(cookie);
+  try {
+    req.token = Auth.cookie2obj(cookie, 'PARLIAMENT-COOKIE');
+  } catch (err) { // a page from before an upgrade or a salt change
+    return res.serverError(500, 'Timeout - Please try reloading page and repeating the action');
+  }
   const diff = Math.abs(Date.now() - req.token.date);
   if (diff > 2400000 || req.token.userId !== req.user.userId) {
     console.trace('bad token', req.token, diff, req.token.userId, req.user.userId);
@@ -424,6 +461,13 @@ class Parliament {
 
       const parliamentClone = JSON.parse(JSON.stringify(parliament));
 
+      // localUrl is the admin only polling url, it can hold credentials
+      if (!req.user?.hasRole('parliamentAdmin')) {
+        for (const group of parliamentClone.groups ?? []) {
+          for (const cluster of group.clusters ?? []) { delete cluster.localUrl; }
+        }
+      }
+
       return res.json(parliamentClone);
     } catch (err) {
       if (ArkimeConfig.debug) {
@@ -583,6 +627,9 @@ class Parliament {
     if (!ArkimeUtil.isString(req.body.title)) {
       return res.serverError(422, 'A group must have a title');
     }
+    if (!req.body.title.isWellFormed()) {
+      return res.serverError(422, 'A group title can\'t have invalid unicode.');
+    }
 
     if (req.body.description && !ArkimeUtil.isString(req.body.description)) {
       return res.serverError(422, 'A group must have a string description.');
@@ -668,6 +715,10 @@ class Parliament {
       let foundGroup = false;
       for (const group of parliament.groups) {
         if (group.id === req.params.id) {
+          // only a changed title is checked, one saved before the check can still be edited
+          if (req.body.title !== group.title && !req.body.title.isWellFormed()) {
+            return res.serverError(422, 'A group title can\'t have invalid unicode.');
+          }
           group.title = req.body.title;
           group.description = req.body.description;
           foundGroup = true;
@@ -703,6 +754,9 @@ class Parliament {
   static async apiCreateCluster (req, res, next) {
     if (!ArkimeUtil.isString(req.body.title)) {
       return res.serverError(422, 'A cluster must have a title.');
+    }
+    if (!req.body.title.isWellFormed()) {
+      return res.serverError(422, 'A cluster title can\'t have invalid unicode.');
     }
 
     if (!ArkimeUtil.isString(req.body.url) || !(req.body.url.startsWith('http') || req.body.url.startsWith('/')) || req.body.url.startsWith('//')) {
@@ -853,6 +907,9 @@ class Parliament {
         if (group.id === req.params.groupId) {
           for (const cluster of group.clusters) {
             if (cluster.id === req.params.clusterId) {
+              if (req.body.title !== cluster.title && !req.body.title.isWellFormed()) {
+                return res.serverError(422, 'A cluster title can\'t have invalid unicode.');
+              }
               cluster.url = req.body.url;
               cluster.title = req.body.title;
               cluster.localUrl = req.body.localUrl;
@@ -939,6 +996,10 @@ function isAdmin (req, res, next) {
 // ----------------------------------------------------------------------------
 // list of alerts that will be sent at every 10 seconds
 let alerts = [];
+// sent 250ms apart, so more would push the next cycle's alerts back
+const MAX_ALERTS = 1000;
+// more alerts than this for one cluster and notifier in a cycle become one summary alert
+const MAX_CLUSTER_ALERTS = 20;
 // sends alerts in the alerts list
 async function sendAlerts () {
   const hostname = Parliament.getGeneralSetting('hostname');
@@ -950,18 +1011,26 @@ async function sendAlerts () {
         // timeout so that alerts are alerted in order
         setTimeout(() => {
           const alertToSend = toSend[i];
-          const links = [];
-          if (Parliament.getGeneralSetting('includeUrl')) {
-            links.push({
-              text: 'Parliament Dashboard',
-              url: `${hostname}?searchTerm=${encodeURIComponent(alertToSend.cluster)}`
-            });
+          try {
+            const links = [];
+            if (Parliament.getGeneralSetting('includeUrl')) {
+              links.push({
+                text: 'Parliament Dashboard',
+                url: `${hostname}?searchTerm=${encodeURIComponent(String(alertToSend.cluster).toWellFormed())}`
+              });
+            }
+            // the config holds the notifier's secrets
+            if (ArkimeConfig.debug > 1) {
+              console.log('Sending alert:', alertToSend.message, JSON.stringify(alertToSend.config, null, 2));
+            } else if (ArkimeConfig.debug) {
+              console.log('Sending alert:', alertToSend.message, 'with', ArkimeUtil.sanitizeLine(alertToSend.name));
+            }
+            alertToSend.notifier.sendAlert(alertToSend.config, alertToSend.message, links);
+          } catch (err) {
+            console.log('ERROR - sending alert with', ArkimeUtil.sanitizeLine(alertToSend.name), err.message ?? err);
+          } finally {
+            if (i === len - 1) { resolve(); }
           }
-          alertToSend.notifier.sendAlert(alertToSend.config, alertToSend.message, links);
-          if (ArkimeConfig.debug) {
-            console.log('Sending alert:', alertToSend.message, JSON.stringify(alertToSend.config, null, 2));
-          }
-          if (i === len - 1) { resolve(); }
         }, 250 * i);
       })(index);
     }
@@ -973,6 +1042,13 @@ async function sendAlerts () {
 // sorts the list of alerts by cluster title then sends them
 // assumes that the alert message starts with the cluster title
 function processAlerts () {
+  internals.clusterAlerts.clear();
+  internals.notifiers = undefined;
+  if (internals.deferredAlerts) {
+    console.log(`WARNING - ${internals.deferredAlerts} alerts wait for the next poll, more than ${MAX_ALERTS} were queued`);
+    internals.deferredAlerts = 0;
+  }
+
   if (alerts && alerts.length) {
     alerts.sort((a, b) => {
       return a.message.localeCompare(b.message);
@@ -1025,14 +1101,25 @@ function formatIssueMessage (issue) {
   return message;
 }
 
+function getNotifiers () {
+  internals.notifiers ??= Notifier.searchNotifiers({ all: true }).catch((err) => {
+    internals.notifiers = undefined;
+    throw err;
+  });
+  return internals.notifiers;
+}
+
 async function buildAlert (cluster, issue) {
-  const notifiers = await Notifier.searchNotifiers({ all: true });
+  const notifiers = await getNotifiers();
 
   // if there are no notifiers set, skip everything, there's nowhere to alert
   if (notifiers.length === 0) {
     issue.alerted = undefined;
     return;
   }
+
+  // checked once, so an issue goes to all of its notifiers or waits for all of them
+  const full = alerts.length >= MAX_ALERTS;
 
   // escape the whole composed message: the cluster title, the remote node
   // name, and any error values come from monitored clusters and must not be
@@ -1055,35 +1142,62 @@ async function buildAlert (cluster, issue) {
       continue;
     }
 
+    let usable = true;
     for (const f in notifierDef.fields) {
       const fieldDef = notifierDef.fields[f];
       const field = setNotifier.fields.find(fd => fieldDef.name === fd.name);
       if (!field || (fieldDef.required && !field.value)) {
-        // field doesn't exist, or field is required and doesn't have a value
-        console.log(`Missing the ${fieldDef.name} field for ${setNotifier.name} alerting. Add it on the settings page.`);
+        // a notifier without a required field can't send, an optional one is just left out
+        if (fieldDef.required) {
+          console.log(`Missing the ${fieldDef.name} field for ${ArkimeUtil.sanitizeLine(setNotifier.name)} alerting. Add it on the settings page.`);
+          usable = false;
+          break;
+        }
         continue;
       }
       config[fieldDef.name] = field.value;
     }
+    if (!usable) { continue; }
+
+    // past a notifier's limit for a cluster this cycle it gets one summary, then the node issues are
+    // only on the dashboard. Cluster wide issues, like ES down, are one of each so always sent.
+    const counted = issue.node !== undefined;
+    const budgetKey = `${cluster.id}\t${setNotifier.id}`;
+    const sent = counted ? internals.clusterAlerts.get(budgetKey) ?? 0 : 0;
+    if (sent > MAX_CLUSTER_ALERTS) { continue; }
+
+    // a full queue leaves an issue a notifier wants unalerted, so the next poll tries again
+    if (full) {
+      issue.alerted = undefined;
+      internals.deferredAlerts++;
+      return;
+    }
+    if (counted) { internals.clusterAlerts.set(budgetKey, sent + 1); }
 
     alerts.push({
       config,
-      message,
+      message: sent === MAX_CLUSTER_ALERTS
+        ? ArkimeUtil.safeStr(`${cluster.title} - more than ${MAX_CLUSTER_ALERTS} new issues, see the Parliament dashboard`)
+        : message,
       notifier: notifierDef,
+      name: setNotifier.name,
       cluster: cluster.title
     });
   }
 }
 
-// Finds an issue in a cluster
-function findIssue (clusterId, issueType, node) {
+// A request's issues, found with one pass over all the issues
+const MAX_REQUEST_ISSUES = 10000;
+function issueKey (clusterId, type, node) {
+  return JSON.stringify([clusterId, type, node]);
+}
+function findIssues (reqIssues) {
+  const index = new Map();
   for (const issue of issues) {
-    if (issue.clusterId === clusterId &&
-      issue.type === issueType &&
-      issue.node === node) {
-      return issue;
-    }
+    const key = issueKey(issue.clusterId, issue.type, issue.node);
+    if (!index.has(key)) { index.set(key, issue); }
   }
+  return reqIssues.map(i => index.get(issueKey(i?.clusterId, i?.type, i?.node)));
 }
 
 // Initializes the parliament, creating it in the DB if it doesn't exist
@@ -1179,13 +1293,29 @@ function cleanUpIssues () {
 // Updates an existing issue or pushes a new issue onto the issue array
 // Polled clusters are remote, issues only keep a bounded name and finite numbers from them
 const MAX_REMOTE_NAME = 256;
+const MAX_REMOTE_ERROR = 1024;
 const MAX_IGNORE_MS = 10 * 365 * 24 * 60 * 60 * 1000;
+// Counts from a remote cluster can't grow issues, alerts and db writes without bound
+const MAX_REMOTE_NODES = 2000;
+const MAX_CLUSTER_ISSUES = MAX_REMOTE_NODES * 5;
 function remoteName (value) {
   return String(value ?? '').slice(0, MAX_REMOTE_NAME);
 }
 function remoteNumber (value) {
+  if (value !== null && typeof value === 'object') { return undefined; }
   const n = Number(value);
   return Number.isFinite(n) ? n : undefined;
+}
+function remoteString (value, max = MAX_REMOTE_NAME) {
+  return typeof value === 'string' ? value.slice(0, max) : undefined;
+}
+function remoteError (value) {
+  return ArkimeUtil.sanitizeStr(String(value)).slice(0, MAX_REMOTE_ERROR);
+}
+
+// cluster urls can hold credentials, only logged in full at debug > 1
+function logUrl (url) {
+  return ArkimeConfig.debug > 1 ? url : ViewConfig.redactUrls(url);
 }
 
 // key of an issue within its cluster
@@ -1247,6 +1377,9 @@ function setIssue (cluster, newIssue, index) {
       });
     }
   } else {
+    // rotating node names can't grow a cluster's issues past the cap
+    if (index && index.size >= MAX_CLUSTER_ISSUES) { return; }
+
     // this is the first time we've seen this issue
     // don't alert yet, but create the issue
     newIssue.firstNoticed = Date.now();
@@ -1264,7 +1397,7 @@ function setIssue (cluster, newIssue, index) {
 
 // The deadline signal aborts with axios' generic 'canceled', so name it as the timeout it is
 function pollErrorMessage (error, timeout) {
-  return axios.isCancel(error) ? `timeout of ${timeout}ms exceeded` : error.message ?? error;
+  return axios.isCancel(error) ? `timeout of ${timeout}ms exceeded` : remoteError(error.message ?? error);
 }
 
 function getHealth (cluster) {
@@ -1285,23 +1418,14 @@ function getHealth (cluster) {
     axios(options).then((response) => {
       cluster.healthError = undefined;
 
-      let health;
-      try {
-        health = response.data;
-      } catch (e) {
-        cluster.healthError = 'ES health parse failure';
-        if (ArkimeConfig.debug) {
-          console.log('Bad response for es health', cluster.localUrl ?? cluster.url);
-        }
-        return resolve({ cluster });
-      }
-
+      const health = response.data;
+      // served to every user and rendered by the dashboard, so only typed values are kept
       if (health) {
-        cluster.status = health.status;
-        cluster.totalNodes = health.number_of_nodes;
-        cluster.dataNodes = health.number_of_data_nodes;
-        cluster.esVersion = health.version;
-        cluster.db = health.db;
+        cluster.status = remoteString(health.status, 32);
+        cluster.totalNodes = remoteNumber(health.number_of_nodes);
+        cluster.dataNodes = remoteNumber(health.number_of_data_nodes);
+        cluster.esVersion = remoteString(health.version);
+        cluster.db = remoteString(health.db, 64);
 
         if (cluster.status === 'red') { // alert on red es status
           setIssue(cluster, { type: 'esRed' });
@@ -1317,7 +1441,7 @@ function getHealth (cluster) {
       cluster.healthError = message;
 
       if (ArkimeConfig.debug) {
-        console.log('HEALTH ERROR:', options.url, message);
+        console.log('HEALTH ERROR:', logUrl(options.url), message);
       }
 
       return resolve({ cluster });
@@ -1345,22 +1469,17 @@ async function getStats (cluster) {
     axios(options).then((response) => {
       cluster.statsError = undefined;
 
-      if (response.data.bsqErr) {
-        cluster.statsError = response.data.bsqErr;
-        console.log('Get stats error', response.data.bsqErr);
-        return resolve({ cluster });
-      }
-
-      let stats;
-      try {
-        stats = response.data;
-      } catch (e) {
-        cluster.statsError = 'ES stats parse failure';
-        if (ArkimeConfig.debug) {
-          console.log('Bad response for stats', cluster.localUrl ?? cluster.url);
+      const stats = response.data;
+      if (stats?.bsqErr) {
+        cluster.statsError = remoteError(stats.bsqErr);
+        // logged when it changes, not every poll
+        if (internals.bsqErrs.get(cluster.id) !== cluster.statsError) {
+          console.log('Get stats error', ArkimeUtil.sanitizeLine(cluster.statsError));
         }
+        internals.bsqErrs.set(cluster.id, cluster.statsError);
         return resolve({ cluster });
       }
+      internals.bsqErrs.delete(cluster.id);
 
       if (!stats || !stats.data) { return resolve({ cluster }); }
 
@@ -1374,12 +1493,14 @@ async function getStats (cluster) {
       // only the nodes in this response are kept, so rotating node names can't grow it
       const lastNoPackets = noPacketsMap.get(cluster.id);
       const noPackets = new Map();
+      let tooManyNodes = false;
 
       for (const stat of stats.data) {
         // remote data, checks and issues only see a bounded name and finite numbers
         const nodeName = remoteName(stat.nodeName);
         // a repeated node would count twice and make its new issues persistent at once
         if (seen.has(nodeName)) { continue; }
+        if (seen.size >= MAX_REMOTE_NODES) { tooManyNodes = true; break; }
         seen.add(nodeName);
         const statTime = remoteNumber(stat.currentTime);
         const deltaPacketsPerSec = remoteNumber(stat.deltaPacketsPerSec);
@@ -1388,16 +1509,16 @@ async function getStats (cluster) {
 
         // sum delta bytes per second
         if (stat.deltaBytesPerSec) {
-          cluster.deltaBPS += Number(stat.deltaBytesPerSec) || 0;
+          cluster.deltaBPS += remoteNumber(stat.deltaBytesPerSec) || 0;
         }
 
         // sum delta total dropped per second
         if (stat.deltaTotalDroppedPerSec) {
-          cluster.deltaTDPS += Number(stat.deltaTotalDroppedPerSec) || 0;
+          cluster.deltaTDPS += remoteNumber(stat.deltaTotalDroppedPerSec) || 0;
         }
 
         if (stat.monitoring) {
-          cluster.monitoring += Number(stat.monitoring) || 0;
+          cluster.monitoring += remoteNumber(stat.monitoring) || 0;
         }
 
         if ((now - statTime) <= Parliament.getGeneralSetting('outOfDate') && deltaPacketsPerSec > 0) {
@@ -1428,7 +1549,7 @@ async function getStats (cluster) {
           }
         }
 
-        const esDropped = Number(stat.deltaESDroppedPerSec) || 0;
+        const esDropped = remoteNumber(stat.deltaESDroppedPerSec) || 0;
         if (esDropped > 0) {
           setIssue(cluster, {
             type: 'esDropped',
@@ -1466,9 +1587,15 @@ async function getStats (cluster) {
         const lowDiskSpaceESType = Parliament.getGeneralSetting('lowDiskSpaceESType') || 'percentage';
         const lowDiskSpaceESThreshold = Parliament.getGeneralSetting('lowDiskSpaceES');
 
+        const esSeen = new Set();
         for (const esNode of stats.esNodes) {
           // Skip non-data nodes
           if (!Array.isArray(esNode.roles) || !esNode.roles.some(r => typeof r === 'string' && r.startsWith('data'))) continue;
+
+          const esNodeName = remoteName(esNode.nodeName);
+          if (esSeen.has(esNodeName)) { continue; }
+          if (esSeen.size >= MAX_REMOTE_NODES) { tooManyNodes = true; break; }
+          esSeen.add(esNodeName);
 
           const esFreeSpaceP = remoteNumber(esNode.freeSpaceP);
           const esFreeSpaceM = remoteNumber(esNode.freeSpaceM);
@@ -1484,13 +1611,20 @@ async function getStats (cluster) {
           if (shouldCreateESIssue) {
             setIssue(cluster, {
               type: 'lowDiskSpaceES',
-              node: remoteName(esNode.nodeName),
+              node: esNodeName,
               value: esFreeSpaceP,
               freeSpaceM: esFreeSpaceM,
               thresholdType: lowDiskSpaceESType
             }, index);
           }
         }
+      }
+
+      if (!tooManyNodes) {
+        internals.tooManyNodes.delete(cluster.id);
+      } else if (!internals.tooManyNodes.has(cluster.id)) {
+        internals.tooManyNodes.add(cluster.id);
+        console.log(`WARNING - ${ArkimeUtil.sanitizeLine(cluster.title)} reported more than ${MAX_REMOTE_NODES} nodes, only the first ${MAX_REMOTE_NODES} are checked`);
       }
 
       return resolve({ cluster });
@@ -1502,7 +1636,7 @@ async function getStats (cluster) {
       cluster.statsError = message;
 
       if (ArkimeConfig.debug) {
-        console.log('STATS ERROR:', options.url, message);
+        console.log('STATS ERROR:', logUrl(options.url), message);
       }
 
       return resolve({ cluster });
@@ -1625,6 +1759,10 @@ async function doSaveIssues () {
   }
 }
 
+// The cluster fields /parliament/api/parliament/stats serves to every user
+const STATS_FIELDS = ['id', 'title', 'status', 'totalNodes', 'dataNodes', 'esVersion', 'db', 'healthError',
+  'statsError', 'deltaBPS', 'deltaTDPS', 'arkimeNodes', 'monitoring'];
+
 // Chains all promises for requests for health and stats for each cluster in the parliament
 // this also saves the issues to the db
 async function updateParliament () {
@@ -1654,16 +1792,26 @@ async function updateParliament () {
     }
 
     // clusters removed or no longer polled for stats don't keep their no packets records
-    for (const id of noPacketsMap.keys()) {
-      if (!statsIds.has(id)) { noPacketsMap.delete(id); }
+    for (const map of [noPacketsMap, internals.bsqErrs, internals.tooManyNodes]) {
+      for (const id of map.keys()) {
+        if (!statsIds.has(id)) { map.delete(id); }
+      }
     }
 
     issuesRemoved = cleanUpIssues();
 
+    // rebuilt every poll so deleted and disabled clusters drop out, and only the
+    // stats fields are kept, never the cluster's urls
     const results = await Promise.all(promises);
-    for (const result of results) {
-      internals.stats.set(result.cluster.id, result.cluster);
+    const stats = new Map();
+    for (const { cluster } of results) {
+      const entry = stats.get(cluster.id) ?? {};
+      for (const field of STATS_FIELDS) {
+        if (cluster[field] !== undefined) { entry[field] = cluster[field]; }
+      }
+      stats.set(cluster.id, entry);
     }
+    internals.stats = stats;
 
     if (ArkimeConfig.debug) {
       console.log('Parliament stats updated!');
@@ -1966,12 +2114,14 @@ app.put('/parliament/api/acknowledgeIssues', [isUser, checkCookieToken], (req, r
   if (!Array.isArray(req.body.issues) || !req.body.issues.length) {
     return res.serverError(422, 'Must specify the issue(s) to acknowledge.');
   }
+  if (req.body.issues.length > MAX_REQUEST_ISSUES) {
+    return res.serverError(422, `Can't change more than ${MAX_REQUEST_ISSUES} issues at once.`);
+  }
 
   const now = Date.now();
   let count = 0;
 
-  for (const i of req.body.issues) {
-    const issue = findIssue(i.clusterId, i.type, i.node);
+  for (const issue of findIssues(req.body.issues)) {
     if (issue) {
       issue.acknowledged = now;
       count++;
@@ -2002,6 +2152,9 @@ app.put('/parliament/api/ignoreIssues', [isUser, checkCookieToken], (req, res, n
     const message = 'Must specify the issue(s) to ignore.';
     return res.serverError(422, message);
   }
+  if (req.body.issues.length > MAX_REQUEST_ISSUES) {
+    return res.serverError(422, `Can't change more than ${MAX_REQUEST_ISSUES} issues at once.`);
+  }
 
   const ms = req.body.ms ?? 3600000; // Default to 1 hour
   if (ms !== -1 && !(Number.isSafeInteger(ms) && ms > 0 && ms <= MAX_IGNORE_MS)) {
@@ -2013,8 +2166,7 @@ app.put('/parliament/api/ignoreIssues', [isUser, checkCookieToken], (req, res, n
 
   let count = 0;
 
-  for (const i of req.body.issues) {
-    const issue = findIssue(i.clusterId, i.type, i.node);
+  for (const issue of findIssues(req.body.issues)) {
     if (issue) {
       issue.ignoreUntil = ignoreUntil;
       count++;
@@ -2045,11 +2197,13 @@ app.put('/parliament/api/removeIgnoreIssues', [isUser, checkCookieToken], (req, 
     const message = 'Must specify the issue(s) to unignore.';
     return res.serverError(422, message);
   }
+  if (req.body.issues.length > MAX_REQUEST_ISSUES) {
+    return res.serverError(422, `Can't change more than ${MAX_REQUEST_ISSUES} issues at once.`);
+  }
 
   let count = 0;
 
-  for (const i of req.body.issues) {
-    const issue = findIssue(i.clusterId, i.type, i.node);
+  for (const issue of findIssues(req.body.issues)) {
     if (issue) {
       issue.ignoreUntil = undefined;
       issue.alerted = undefined; // reset alert time so it can alert again
@@ -2121,12 +2275,14 @@ app.put('/parliament/api/removeSelectedAcknowledgedIssues', [isUser, checkCookie
     const message = 'Must specify the acknowledged issue(s) to remove.';
     return res.serverError(422, message);
   }
+  if (req.body.issues.length > MAX_REQUEST_ISSUES) {
+    return res.serverError(422, `Can't change more than ${MAX_REQUEST_ISSUES} issues at once.`);
+  }
 
   let count = 0;
 
   // mark issues to remove
-  for (const i of req.body.issues) {
-    const issue = findIssue(i.clusterId, i.type, i.node);
+  for (const issue of findIssues(req.body.issues)) {
     if (issue && issue.acknowledged) {
       count++;
       issue.remove = true;
