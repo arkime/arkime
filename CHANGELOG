@@ -607,6 +607,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
 ## All
   - #4481 Fix oidc logout not returning to Arkime from the provider, leaving the Arkime session logged in
   - #4517 Fix user-auto-create allowing reserved or url breaking userIds, like a system role or ..
+  - #4537 Fix MCP refusing every method to a user missing the mcpUser or service role, now only tools/call requires them, so clients no longer get a connection with no tools
   - #4550 Fix a failed accessLogFile write, like on a full disk, exiting the service
 ## Capture
   - #4489 capture -o now accepts section.key=value and applies it like a config file entry, instead of silently ignoring it
@@ -614,6 +615,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4476 Remove pcap files that are still empty when a pcap write fails, usually from a full disk, so restart loops don't leave empty files behind
   - #4511 Fix the last packets of a zstd pcap file sometimes being lost and packets over 65535 bytes being captured with the wrong length
   - #4547 Fix crafted traffic being able to use excessive CPU
+## Cont3xt
+  - #4538 Fix long cont3xt searches through an MCP gateway being cut off, and a timed out MCP search throwing away the integrations that had answered
 ## ESProxy
   - #4487 Fix a capture node being able to write sessions for other nodes through esProxy
 ## Viewer
