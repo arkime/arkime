@@ -759,10 +759,14 @@ D['certificates'] = plain('Certificates', 'Sessions that carried an X.509 certif
 PQ = 'crypto.kex == [pqc, hybrid]'
 PQ_CLASSICAL = 'crypto.kex == classical'
 PQ_NEGOTIATED = 'crypto.kex == EXISTS!'  # every session that agreed on one, what the shares are of
+# what the dashboard is for, how to act on it, and that a session from before
+# capture set crypto.kex (7.0) isn't on it
+PQ_NOTE = "**Sessions hybrid or PQC**: the percent of key exchanges that were post-quantum or hybrid for: TLS, QUIC, SSH, IKE\n\n- **Server chose classical**: upgrade the server\n- **Client offered only classical**: upgrade the client\n- Only sessions captured by Arkime 7.0 or later appear"
 PQ_REFUSED = 'crypto.kex.offer == [pqc, hybrid] && crypto.kex == classical'  # the server is what holds it back
 PQ_NOT_OFFERED = 'crypto.kex.offer == classical && crypto.kex.offer != [pqc, hybrid, unknown]'  # the client is
 D['pqc'] = plain('Post-Quantum', 'Key exchanges that are post-quantum, hybrid or classical across TLS, QUIC, SSH and IKE, and which side holds each session back', [
     nav(),
+    markdown(PQ_NOTE, title='About this dashboard'),
     area('crypto.kex', 'Key exchange share over time', length=5, percent=True),
     metric('Sessions hybrid or PQC', expression=PQ, percent=True, percentOf=PQ_NEGOTIATED, compare='week'),
     metric('Bytes hybrid or PQC', 'bytes', expression=PQ, percent=True, percentOf=PQ_NEGOTIATED, compare='week'),
@@ -7380,6 +7384,8 @@ I18N["pqc"] = {
         "Post-Quantum": "Post-Quanten",
         "Key exchanges that are post-quantum, hybrid or classical across TLS, QUIC, SSH and IKE, and which side holds each session back": "Schlüsselaustausche, die Post-Quanten, hybrid oder klassisch sind, über TLS, QUIC, SSH und IKE hinweg, und welche Seite die jeweilige Sitzung zurückhält",
         "Analysis": "Analyse",
+        "About this dashboard": "Über dieses Dashboard",
+        "**Sessions hybrid or PQC**: the percent of key exchanges that were post-quantum or hybrid for: TLS, QUIC, SSH, IKE\n\n- **Server chose classical**: upgrade the server\n- **Client offered only classical**: upgrade the client\n- Only sessions captured by Arkime 7.0 or later appear": "**Sitzungen hybrid oder PQC**: der Prozentsatz der Schlüsselaustausche, die Post-Quanten oder hybrid waren für: TLS, QUIC, SSH, IKE\n\n- **Server wählte klassisch**: den Server aktualisieren\n- **Client bot nur klassisch an**: den Client aktualisieren\n- Nur Sitzungen, die Arkime 7.0 oder neuer erfasst hat, erscheinen",
         "Key exchange share over time": "Anteil der Schlüsselaustausche im Zeitverlauf",
         "Hybrid and PQC sessions": "Hybrid- und PQC-Sitzungen",
         "Classical sessions": "Klassische Sitzungen",
@@ -7404,6 +7410,8 @@ I18N["pqc"] = {
         "Post-Quantum": "Poscuántico",
         "Key exchanges that are post-quantum, hybrid or classical across TLS, QUIC, SSH and IKE, and which side holds each session back": "Intercambios de claves poscuánticos, híbridos o clásicos en TLS, QUIC, SSH e IKE, y qué lado frena cada sesión",
         "Analysis": "Análisis",
+        "About this dashboard": "Acerca de este panel",
+        "**Sessions hybrid or PQC**: the percent of key exchanges that were post-quantum or hybrid for: TLS, QUIC, SSH, IKE\n\n- **Server chose classical**: upgrade the server\n- **Client offered only classical**: upgrade the client\n- Only sessions captured by Arkime 7.0 or later appear": "**Sesiones híbridas o PQC**: el porcentaje de intercambios de claves que fueron poscuánticos o híbridos para: TLS, QUIC, SSH, IKE\n\n- **El servidor eligió clásico**: actualice el servidor\n- **El cliente solo ofreció clásico**: actualice el cliente\n- Solo aparecen las sesiones capturadas por Arkime 7.0 o posterior",
         "Key exchange share over time": "Proporción de intercambios de claves a lo largo del tiempo",
         "Hybrid and PQC sessions": "Sesiones híbridas y PQC",
         "Classical sessions": "Sesiones clásicas",
@@ -7428,6 +7436,8 @@ I18N["pqc"] = {
         "Post-Quantum": "Kvantjärgne",
         "Key exchanges that are post-quantum, hybrid or classical across TLS, QUIC, SSH and IKE, and which side holds each session back": "Kvantjärgsed, hübriidsed või klassikalised võtmevahetused TLS-i, QUIC-i, SSH ja IKE lõikes ning kumb pool iga seanssi tagasi hoiab",
         "Analysis": "Analüüs",
+        "About this dashboard": "Selle töölaua kohta",
+        "**Sessions hybrid or PQC**: the percent of key exchanges that were post-quantum or hybrid for: TLS, QUIC, SSH, IKE\n\n- **Server chose classical**: upgrade the server\n- **Client offered only classical**: upgrade the client\n- Only sessions captured by Arkime 7.0 or later appear": "**Hübriid- või PQC-seansid**: kvantjärgsete või hübriidsete võtmevahetuste protsent järgmistes: TLS, QUIC, SSH, IKE\n\n- **Server valis klassikalise**: uuendage serverit\n- **Klient pakkus ainult klassikalist**: uuendage klienti\n- Näidatakse ainult seansse, mille Arkime 7.0 või uuem on püüdnud",
         "Key exchange share over time": "Võtmevahetuste osakaal ajas",
         "Hybrid and PQC sessions": "Hübriid- ja PQC-seansid",
         "Classical sessions": "Klassikalised seansid",
@@ -7452,6 +7462,8 @@ I18N["pqc"] = {
         "Post-Quantum": "Post-quantique",
         "Key exchanges that are post-quantum, hybrid or classical across TLS, QUIC, SSH and IKE, and which side holds each session back": "Échanges de clés post-quantiques, hybrides ou classiques sur TLS, QUIC, SSH et IKE, et quel côté freine chaque session",
         "Analysis": "Analyse",
+        "About this dashboard": "À propos de ce tableau de bord",
+        "**Sessions hybrid or PQC**: the percent of key exchanges that were post-quantum or hybrid for: TLS, QUIC, SSH, IKE\n\n- **Server chose classical**: upgrade the server\n- **Client offered only classical**: upgrade the client\n- Only sessions captured by Arkime 7.0 or later appear": "**Sessions hybrides ou PQC** : le pourcentage d'échanges de clés post-quantiques ou hybrides pour : TLS, QUIC, SSH, IKE\n\n- **Le serveur a choisi classique** : mettez à jour le serveur\n- **Le client n'a proposé que du classique** : mettez à jour le client\n- Seules les sessions capturées par Arkime 7.0 ou ultérieur apparaissent",
         "Key exchange share over time": "Part des échanges de clés dans le temps",
         "Hybrid and PQC sessions": "Sessions hybrides et PQC",
         "Classical sessions": "Sessions classiques",
@@ -7476,6 +7488,8 @@ I18N["pqc"] = {
         "Post-Quantum": "耐量子",
         "Key exchanges that are post-quantum, hybrid or classical across TLS, QUIC, SSH and IKE, and which side holds each session back": "TLS、QUIC、SSH、IKE における耐量子、ハイブリッド、従来型の鍵交換と、各セッションを妨げている側",
         "Analysis": "分析",
+        "About this dashboard": "このダッシュボードについて",
+        "**Sessions hybrid or PQC**: the percent of key exchanges that were post-quantum or hybrid for: TLS, QUIC, SSH, IKE\n\n- **Server chose classical**: upgrade the server\n- **Client offered only classical**: upgrade the client\n- Only sessions captured by Arkime 7.0 or later appear": "**ハイブリッドまたは PQC のセッション**: 耐量子またはハイブリッドだった鍵交換の割合。対象: TLS、QUIC、SSH、IKE\n\n- **サーバーが従来型を選択**: サーバーを更新してください\n- **クライアントは従来型のみ提示**: クライアントを更新してください\n- Arkime 7.0 以降でキャプチャされたセッションのみ表示されます",
         "Key exchange share over time": "鍵交換の割合の推移",
         "Hybrid and PQC sessions": "ハイブリッドと PQC のセッション",
         "Classical sessions": "従来型のセッション",
@@ -7500,6 +7514,8 @@ I18N["pqc"] = {
         "Post-Quantum": "양자 내성",
         "Key exchanges that are post-quantum, hybrid or classical across TLS, QUIC, SSH and IKE, and which side holds each session back": "TLS, QUIC, SSH, IKE 전반의 양자 내성, 하이브리드 또는 기존 방식 키 교환과 각 세션을 막고 있는 쪽",
         "Analysis": "분석",
+        "About this dashboard": "이 대시보드 정보",
+        "**Sessions hybrid or PQC**: the percent of key exchanges that were post-quantum or hybrid for: TLS, QUIC, SSH, IKE\n\n- **Server chose classical**: upgrade the server\n- **Client offered only classical**: upgrade the client\n- Only sessions captured by Arkime 7.0 or later appear": "**하이브리드 또는 PQC 세션**: 양자 내성 또는 하이브리드였던 키 교환의 비율. 대상: TLS, QUIC, SSH, IKE\n\n- **서버가 기존 방식 선택**: 서버를 업그레이드하세요\n- **클라이언트가 기존 방식만 제안**: 클라이언트를 업그레이드하세요\n- Arkime 7.0 이상에서 캡처한 세션만 표시됩니다",
         "Key exchange share over time": "시간에 따른 키 교환 비율",
         "Hybrid and PQC sessions": "하이브리드 및 PQC 세션",
         "Classical sessions": "기존 방식 세션",
@@ -7524,6 +7540,8 @@ I18N["pqc"] = {
         "Post-Quantum": "Pós-quântico",
         "Key exchanges that are post-quantum, hybrid or classical across TLS, QUIC, SSH and IKE, and which side holds each session back": "Trocas de chaves pós-quânticas, híbridas ou clássicas em TLS, QUIC, SSH e IKE, e qual lado segura cada sessão",
         "Analysis": "Análise",
+        "About this dashboard": "Sobre este painel",
+        "**Sessions hybrid or PQC**: the percent of key exchanges that were post-quantum or hybrid for: TLS, QUIC, SSH, IKE\n\n- **Server chose classical**: upgrade the server\n- **Client offered only classical**: upgrade the client\n- Only sessions captured by Arkime 7.0 or later appear": "**Sessões híbridas ou PQC**: a porcentagem de trocas de chaves pós-quânticas ou híbridas para: TLS, QUIC, SSH, IKE\n\n- **O servidor escolheu clássico**: atualize o servidor\n- **O cliente ofereceu apenas clássico**: atualize o cliente\n- Só aparecem sessões capturadas pelo Arkime 7.0 ou posterior",
         "Key exchange share over time": "Participação das trocas de chaves ao longo do tempo",
         "Hybrid and PQC sessions": "Sessões híbridas e PQC",
         "Classical sessions": "Sessões clássicas",
@@ -7548,6 +7566,8 @@ I18N["pqc"] = {
         "Post-Quantum": "后量子",
         "Key exchanges that are post-quantum, hybrid or classical across TLS, QUIC, SSH and IKE, and which side holds each session back": "TLS、QUIC、SSH 和 IKE 中后量子、混合或传统的密钥交换，以及是哪一方拖住了每个会话",
         "Analysis": "分析",
+        "About this dashboard": "关于此仪表板",
+        "**Sessions hybrid or PQC**: the percent of key exchanges that were post-quantum or hybrid for: TLS, QUIC, SSH, IKE\n\n- **Server chose classical**: upgrade the server\n- **Client offered only classical**: upgrade the client\n- Only sessions captured by Arkime 7.0 or later appear": "**混合或 PQC 会话占比**：后量子或混合密钥交换所占的百分比，适用于：TLS、QUIC、SSH、IKE\n\n- **服务器选择了传统**：请升级服务器\n- **客户端仅提供传统**：请升级客户端\n- 仅显示 Arkime 7.0 或更高版本捕获的会话",
         "Key exchange share over time": "密钥交换占比随时间变化",
         "Hybrid and PQC sessions": "混合和 PQC 会话",
         "Classical sessions": "传统会话",
