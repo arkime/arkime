@@ -130,11 +130,8 @@ class MCPServer {
         return MCPServer.#unauthorized(res, options.serviceName);
       }
 
-      // Two gates: the service's own role, plus mcpUser
+      // Two gates: the service's own role, plus mcpUser, only tools/call needs them
       const missing = [options.serviceRole, 'mcpUser'].filter(r => r && !user.hasRole(r));
-      if (missing.length) {
-        return MCPServer.#error(res, 403, null, INVALID_REQUEST, `Requires ${missing.join(' and ')} role`);
-      }
 
       req.user = user;
 
@@ -154,6 +151,12 @@ class MCPServer {
       if (body.id === undefined || body.id === null) {
         res.status(202);
         return res.end();
+      }
+
+      // tools/list is not gated, the tool list is static and already public
+      if (missing.length && body.method === 'tools/call') {
+        user.logRoleFailure(missing);
+        return MCPServer.#error(res, 403, body.id, INVALID_REQUEST, `Requires ${missing.join(' and ')} role`);
       }
 
       // Handlers can always report progress, it only goes anywhere when streaming

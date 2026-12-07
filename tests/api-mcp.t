@@ -1,4 +1,4 @@
-use Test::More tests => 133;
+use Test::More tests => 145;
 use ArkimeTest;
 use JSON;
 use Test::Differences;
@@ -60,23 +60,47 @@ is($response->code, 401, "unknown user gets 401");
 is($response->header("WWW-Authenticate"), 'Bearer realm="arkime-viewer"', "401 carries WWW-Authenticate");
 ok(!$response->is_redirect, "auth failure is not a redirect");
 
+# role checks only gate tools/call, everything else just needs an identity
+my $INIT = '{"jsonrpc":"2.0","id":9,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}';
+my $LIST = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}';
+my $CALL = '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"arkime_fields","arguments":{}}}';
+
 # wiseUser exists but has no arkimeUser role
 viewerGet("/regressionTests/deleteAllUsers");
 my $adminToken = getTokenCookie();
 viewerPostToken("/api/user", '{"userId": "sac-mcp-norole", "userName": "sac-mcp-norole", "enabled":true, "password":"password", "roles":["wiseUser"]}', $adminToken);
 $response = mcpRaw('{"jsonrpc":"2.0","id":1,"method":"ping"}', "sac-mcp-norole");
-is($response->code, 403, "user without arkimeUser role gets 403");
+is($response->code, 200, "user without arkimeUser role can ping");
+$response = mcpRaw($LIST, "sac-mcp-norole");
+is($response->code, 200, "user without arkimeUser role can list tools");
+ok(scalar @{from_json($response->content)->{result}->{tools}} >= 20, "and gets the full tool list");
+$response = mcpRaw($CALL, "sac-mcp-norole");
+is($response->code, 403, "user without arkimeUser role can't call tools");
+my $norole = from_json($response->content);
+is($norole->{error}->{message}, "Requires arkimeUser and mcpUser role", "403 says which roles are missing");
+is($norole->{id}, 7, "403 carries the request id");
+$response = mcpRaw($INIT, "sac-mcp-norole");
+is($response->code, 200, "user without arkimeUser role can initialize");
+ok(exists from_json($response->content)->{result}, "and initialize succeeds");
+$response = mcpRaw('{"jsonrpc":"2.0","method":"notifications/initialized"}', "sac-mcp-norole");
+is($response->code, 202, "a role-less notification is acknowledged");
+# the request is validated before the role check
+$response = mcpRaw('{"id":1,"method":"tools/call","params":{"name":"arkime_fields"}}', "sac-mcp-norole");
+is(from_json($response->content)->{error}->{code}, -32600, "a malformed tools/call is -32600 before the role check");
 
 # arkimeUser alone is not enough, MCP access is a separate explicit grant
 viewerPostToken("/api/user", '{"userId": "sac-mcp-nomcp", "userName": "sac-mcp-nomcp", "enabled":true, "password":"password", "roles":["arkimeUser"]}', $adminToken);
-$response = mcpRaw('{"jsonrpc":"2.0","id":1,"method":"ping"}', "sac-mcp-nomcp");
-is($response->code, 403, "arkimeUser without mcpUser gets 403");
+$response = mcpRaw($LIST, "sac-mcp-nomcp");
+is($response->code, 200, "arkimeUser without mcpUser can list tools");
+$response = mcpRaw($CALL, "sac-mcp-nomcp");
+is($response->code, 403, "arkimeUser without mcpUser can't call tools");
 like($response->content, qr/mcpUser/, "403 says which role is missing");
 
 # and adding mcpUser lets the same user in
 viewerPostToken("/api/user/sac-mcp-nomcp", '{"userId": "sac-mcp-nomcp", "userName": "sac-mcp-nomcp", "enabled":true, "roles":["arkimeUser","mcpUser"]}', $adminToken);
-$response = mcpRaw('{"jsonrpc":"2.0","id":1,"method":"ping"}', "sac-mcp-nomcp");
-is($response->code, 200, "arkimeUser plus mcpUser is allowed");
+$response = mcpRaw($CALL, "sac-mcp-nomcp");
+is($response->code, 200, "arkimeUser plus mcpUser can call tools");
+is(from_json($response->content)->{result}->{isError}, JSON::false, "and the tool ran");
 
 ################################################################################
 # protocol
@@ -434,7 +458,10 @@ ok(!$response->is_redirect, "and does not redirect");
 # a valid header user, but autocreate did not grant mcpUser
 $response = $ArkimeTest::userAgent->post($MCP3, Content => $PING, "Content-Type" => "application/json",
     ':arkime_user' => 'sac-mcp-hdr1', ':arkime_user_name' => 'sac-mcp-hdr1');
-is($response->code, 403, "header user without mcpUser gets 403");
+is($response->code, 200, "header user without mcpUser can ping");
+$response = $ArkimeTest::userAgent->post($MCP3, Content => $CALL, "Content-Type" => "application/json",
+    ':arkime_user' => 'sac-mcp-hdr1', ':arkime_user_name' => 'sac-mcp-hdr1');
+is($response->code, 403, "header user without mcpUser can't call tools");
 like($response->content, qr/mcpUser/, "and is told which role is missing");
 
 # same flow, but x-test-mcp makes the role mapping grant mcpUser
