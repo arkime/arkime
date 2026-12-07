@@ -676,6 +676,7 @@ class MCPServer {
     }
 
     if (result.closed) { throw new MCPToolError('Client disconnected'); }
+    if (result.timedOut) { throw new MCPToolError(`Request timed out after ${options.timeout}ms`); }
 
     if (result.status >= 400 || result.body?.success === false) {
       throw new MCPToolError(result.body?.text ?? `Request failed with status ${result.status}`);
