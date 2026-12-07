@@ -175,6 +175,13 @@ export const COMPARE_BASELINE_HOURS = { hour: 1, day: 24, week: 168, fourWeeks: 
 /** True when the widget (as configured) can compare to an earlier window. */
 export const allowsCompare = (w) => COMPARE_VIEW_MODES.includes(w?.viewMode) &&
   (w.viewMode === 'metric' ? !w.field : !w.splitField);
+/** True when the widget (as configured) can show its number as a percentage
+ *  of another search's: a gauge or an unsplit metric, of a session count or a
+ *  sum (a share of an average or a maximum means nothing). */
+export const allowsPercent = (w) => (w?.viewMode === 'gauge' || (w?.viewMode === 'metric' && !w.field)) &&
+  ((w.metricType || 'sessions') === 'sessions' || (w.metricAgg || 'sum') === 'sum');
+/** True when the widget shows its number as a percentage (percent, percentOf). */
+export const showsPercent = (w) => !!w?.percent && allowsPercent(w);
 /** True for the movers table: a field's values that changed the most. */
 export const isMoversMode = (viewMode) => viewMode === 'movers';
 // what a movers table lists: every change, only the values the earlier

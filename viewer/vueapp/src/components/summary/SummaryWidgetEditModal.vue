@@ -331,6 +331,39 @@ SPDX-License-Identifier: Apache-2.0
           </v-tooltip>
         </label>
 
+        <!-- a gauge or a metric's single number as a percentage of the metric
+             over another search (every session the page searches for none) -->
+        <div
+          v-if="percentEnabled"
+          id="widgetPercent"
+          class="d-flex flex-wrap align-center gap-3 mb-3">
+          <label class="arkime-input-group cursor-pointer">
+            <span class="arkime-input-label">
+              <input
+                v-model="form.percent"
+                type="checkbox"
+                class="arkime-check-input me-2">
+              {{ $t('sessions.summary.widget.percent') }}
+            </span>
+          </label>
+          <div
+            v-if="form.percent"
+            class="arkime-input-group arkime-input-group--fluid flex-grow-1">
+            <span class="arkime-input-label">
+              {{ $t('sessions.summary.widget.percentOf') }}
+            </span>
+            <input
+              v-model="form.percentOf"
+              type="text"
+              class="arkime-input-control"
+              spellcheck="false"
+              :placeholder="$t('sessions.summary.widget.percentOfAll')">
+          </div>
+          <v-tooltip activator="#widgetPercent">
+            {{ $t('sessions.summary.widget.percentTip') }}
+          </v-tooltip>
+        </div>
+
         <!-- gauge: its shape, its track's full value and the thresholds that
              color it; metric: its progress bar's full value and its levels -->
         <div
@@ -347,7 +380,7 @@ SPDX-License-Identifier: Apache-2.0
             hide-details
             style="min-width: 160px" />
           <v-text-field
-            v-if="gaugeMode || progressMode"
+            v-if="(gaugeMode || progressMode) && !percentOn"
             v-model.number="form.gaugeMax"
             type="number"
             min="0"
@@ -795,7 +828,7 @@ import { CIRCLE_MAX_NODES, DEFAULT_CIRCLE_MAX_NODES } from './widgets/connection
 import FieldService from '../search/FieldService';
 import { createShareableService } from '../users/ShareableService';
 import { metricIsAdditive, fieldIsAggregatable, circleColorFieldUsable, circleColorDbField, metricLabel, isNumericField } from './widgets/widgetData';
-import { hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, lengthOptions, defaultLength, fieldCountLimits, fieldUsableBy, isFieldPair, isFieldMode, isGeoFieldMode, isOptionalFieldMode, isStaticMode, isNavMode, isGaugeMode, allowsBucketInterval, allowsMultiField, allowsMultiMetric, allowsSplit, allowsOther, isListMode, hasLocalFilter, METRIC_AGGS, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, VIEW_MODE_LABEL_KEYS, isTreeMode, TREE_DEPTHS, DEFAULT_TREE_DEPTH, isTimelineMode, metricSlots, slotMetrics, metricAggsFor, isControlMode, allowsCompare, hasLevels, COMPARES, GAUGE_SHAPES, isBoxMode, boxMetric, boxRank, DEFAULT_BOX_METRIC, isFlowMapMode, isGeoField, isPercentileAgg, isMoversMode, MOVERS_SHOWS } from './widgets/viewModes';
+import { hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, lengthOptions, defaultLength, fieldCountLimits, fieldUsableBy, isFieldPair, isFieldMode, isGeoFieldMode, isOptionalFieldMode, isStaticMode, isNavMode, isGaugeMode, allowsBucketInterval, allowsMultiField, allowsMultiMetric, allowsSplit, allowsOther, isListMode, hasLocalFilter, METRIC_AGGS, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, VIEW_MODE_LABEL_KEYS, isTreeMode, TREE_DEPTHS, DEFAULT_TREE_DEPTH, isTimelineMode, metricSlots, slotMetrics, metricAggsFor, isControlMode, allowsCompare, hasLevels, COMPARES, GAUGE_SHAPES, isBoxMode, boxMetric, boxRank, DEFAULT_BOX_METRIC, isFlowMapMode, isGeoField, isPercentileAgg, isMoversMode, MOVERS_SHOWS, allowsPercent } from './widgets/viewModes';
 import { SERIES_MATHS, MOVING_AVG_BUCKETS } from './widgets/seriesMath';
 import { defaultVariableName, VARIABLE_NAME_RE, CONTROL_TYPES } from './widgets/dashboardVariables';
 import { GRAPH_VIEW_MODES, graphFromWidget, nonNeg } from './dashboardConfig';
@@ -862,6 +895,8 @@ const blankForm = () => ({
   gaugeShape: 'arc',
   gaugeWarn: 0,
   gaugeCrit: 0,
+  percent: false,
+  percentOf: '',
   compare: '',
   moversShow: 'all',
   seriesMath: '',
@@ -1086,8 +1121,12 @@ const waffleSplit = computed(() => form.value.viewMode === 'waffle');
 // a metric's single number gets a trend line under it, a one field table one
 // in each row
 const sparklineTable = computed(() => form.value.viewMode === 'table' && (form.value.fields || []).length === 1);
-const sparklineEnabled = computed(() => sparklineTable.value || (form.value.viewMode === 'metric' && !form.value.field &&
+const sparklineEnabled = computed(() => sparklineTable.value || (form.value.viewMode === 'metric' && !form.value.field && !percentOn.value &&
   (form.value.metricType === 'sessions' || (form.value.metricAgg || 'sum') === 'sum')));
+// a gauge or a metric's single number as a percentage of another search's
+// (it then has no maximum or trend line of its own)
+const percentEnabled = computed(() => allowsPercent(form.value));
+const percentOn = computed(() => percentEnabled.value && !!form.value.percent);
 // a split timeline's "Draw as" is two settings at once: stacked bars, stacked
 // lines, or overlaid (grouped) lines
 const timelineDrawAs = computed({
@@ -1287,6 +1326,8 @@ const fillForm = (w) => {
     gaugeShape: GAUGE_SHAPES.includes(w.gaugeShape) ? w.gaugeShape : 'arc',
     gaugeWarn: w.gaugeWarn > 0 ? w.gaugeWarn : 0,
     gaugeCrit: w.gaugeCrit > 0 ? w.gaugeCrit : 0,
+    percent: w.percent === true,
+    percentOf: w.percentOf || '',
     compare: w.compare || (isMoversMode(w.viewMode) ? 'day' : ''),
     moversShow: MOVERS_SHOWS.includes(w.moversShow) ? w.moversShow : 'all',
     seriesMath: SERIES_MATHS.includes(w.seriesMath) ? w.seriesMath : '',
@@ -1494,7 +1535,9 @@ const save = () => {
     sparkline: sparklineEnabled.value && !!form.value.sparkline,
     other: otherEnabled.value && additiveMetric.value && !!form.value.other,
     bucketInterval: bucketEnabled.value ? nonNeg(form.value.bucketInterval) : 0,
-    gaugeMax: gaugeMode.value || progressMode.value ? nonNeg(form.value.gaugeMax) : 0,
+    gaugeMax: (gaugeMode.value || progressMode.value) && !percentOn.value ? nonNeg(form.value.gaugeMax) : 0,
+    percent: percentOn.value,
+    percentOf: percentOn.value ? (form.value.percentOf?.trim() || '') : '',
     gaugeShape: gaugeMode.value && GAUGE_SHAPES.includes(form.value.gaugeShape) ? form.value.gaugeShape : 'arc',
     gaugeWarn: gaugeMode.value || levelsMode.value ? nonNeg(form.value.gaugeWarn) : 0,
     gaugeCrit: gaugeMode.value || levelsMode.value ? nonNeg(form.value.gaugeCrit) : 0,

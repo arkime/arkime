@@ -429,7 +429,7 @@ import NavigationWidget from './widgets/NavigationWidget.vue';
 import ControlWidget from './widgets/ControlWidget.vue';
 import { controlVariable, substituteExpression, withoutVariableParams } from './widgets/dashboardVariables';
 import SummaryChartTooltip from './SummaryChartTooltip.vue';
-import { isStreamMode, isFieldMode, isGeoFieldMode, isListMode, hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, defaultLength, allowsMultiField, allowsSplit, allowsBucketInterval, isGaugeMode, isTreeMode, isNavMode, isStaticMode, isTimelineMode, metricSlots, slotMetrics, hasLevels, allowsCompare, isMoversMode, isBoxMode, boxMetric, boxRank } from './widgets/viewModes';
+import { isStreamMode, isFieldMode, isGeoFieldMode, isListMode, hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, defaultLength, allowsMultiField, allowsSplit, allowsBucketInterval, isGaugeMode, isTreeMode, isNavMode, isStaticMode, isTimelineMode, metricSlots, slotMetrics, hasLevels, allowsCompare, isMoversMode, isBoxMode, boxMetric, boxRank, showsPercent } from './widgets/viewModes';
 import { summaryRequestWidget, pageExpression, combinedExpression, widgetFields, metricLabel, widgetFullPageLink, widgetThresholds, defaultWidgetTitle, dashboardPageQuery, circleColorDbField } from './widgets/widgetData';
 import { DEFAULT_CIRCLE_MAX_NODES } from './widgets/connectionCircle';
 import { setVisibilityProbe, recheckVisible } from './widgets/dashboardRequests';
@@ -757,6 +757,9 @@ const widgetInfo = (w) => {
     if (w.gaugeWarn > 0) { parts.push(`${t('sessions.summary.widget.gaugeWarn')} ${w.gaugeWarn}`); }
     if (w.gaugeCrit > 0) { parts.push(`${t('sessions.summary.widget.gaugeCrit')} ${w.gaugeCrit}`); }
     rows.push({ label: t('sessions.summary.widget.levels'), value: parts.join(', ') });
+  }
+  if (showsPercent(w)) {
+    rows.push({ label: t('sessions.summary.widget.percentOf'), value: w.percentOf || t('sessions.summary.widget.percentOfAll') });
   }
   if (isTimelineMode(w.viewMode) && w.annotations?.length) {
     rows.push({ label: t('sessions.summary.widget.annotations'), value: w.annotations.map(a => annotationLabel(a) || noteTimeText(a.time, store.state.user?.settings?.timezone)).join(', ') });

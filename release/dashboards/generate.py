@@ -123,10 +123,17 @@ def timeline_plain(title, w=3, h=2, expression=None, metricType=None, lines=Fals
     if log: d['yScale'] = 'log'
     if expression: d['expression'] = expression
     return annotate(d, annotations)
-def metric(title, metricType=None, w=1, h=1, expression=None, agg=None, sparkline=False, compare=None, warn=0, crit=0):
+# percent: the number as a percentage of the same metric over the percentOf
+# search (None = every session the page searches), with a bar to 100%; a
+# session count or a sum only, and no sparkline
+def metric(title, metricType=None, w=1, h=1, expression=None, agg=None, sparkline=False, compare=None, warn=0, crit=0, percent=False, percentOf=None):
     d = {'viewMode': 'metric', 'width': w, 'height': h, 'title': title}
     if metricType: d['metricType'] = metricType
     if agg: d['metricAgg'] = agg
+    if percent:
+        assert agg in (None, 'sum') and not sparkline, f'{title}: a percentage is of a count or a sum, with no sparkline'
+        d['percent'] = True
+        if percentOf: d['percentOf'] = percentOf
     if sparkline: d['sparkline'] = True  # the metric over time under the number (a sum)
     if compare:  # also the change from the same window an hour, a day, a week or four weeks earlier
         assert compare in ('hour', 'day', 'week', 'fourWeeks'), f'unknown compare {compare}'
@@ -751,16 +758,18 @@ D['certificates'] = plain('Certificates', 'Sessions that carried an X.509 certif
 # from before capture set them has neither
 PQ = 'crypto.kex == [pqc, hybrid]'
 PQ_CLASSICAL = 'crypto.kex == classical'
+PQ_NEGOTIATED = 'crypto.kex == EXISTS!'  # every session that agreed on one, what the shares are of
 PQ_REFUSED = 'crypto.kex.offer == [pqc, hybrid] && crypto.kex == classical'  # the server is what holds it back
 PQ_NOT_OFFERED = 'crypto.kex.offer == classical && crypto.kex.offer != [pqc, hybrid, unknown]'  # the client is
 D['pqc'] = plain('Post-Quantum', 'Key exchanges that are post-quantum, hybrid or classical across TLS, QUIC, SSH and IKE, and which side holds each session back', [
     nav(),
     area('crypto.kex', 'Key exchange share over time', length=5, percent=True),
+    metric('Sessions hybrid or PQC', expression=PQ, percent=True, percentOf=PQ_NEGOTIATED, compare='week'),
+    metric('Bytes hybrid or PQC', 'bytes', expression=PQ, percent=True, percentOf=PQ_NEGOTIATED, compare='week'),
     metric('Hybrid and PQC sessions', expression=PQ, compare='week'),
     metric('Classical sessions', expression=PQ_CLASSICAL, compare='week'),
     metric('Server chose classical', expression=PQ_REFUSED, compare='week'),
     metric('Client offered only classical', expression=PQ_NOT_OFFERED, compare='week'),
-    metric('Hybrid and PQC bytes', 'bytes', expression=PQ), metric('Classical bytes', 'bytes', expression=PQ_CLASSICAL),
     pie('crypto.kex', length=5, title='Negotiated key exchange', other=False), bar('crypto.kex.offer', length=5, h=2, title='What clients offered'),
     table('ip.dst:port', title='Servers that chose classical over an offered post-quantum exchange', metrics=['sessions', 'bytes'], sortMetric='sessions', expression=PQ_REFUSED),
     table('ip.src', title='Clients that only offer classical', metrics=['sessions', 'bytes'], sortMetric='sessions', expression=PQ_NOT_OFFERED),
@@ -7376,8 +7385,8 @@ I18N["pqc"] = {
         "Classical sessions": "Klassische Sitzungen",
         "Server chose classical": "Server wählte klassisch",
         "Client offered only classical": "Client bot nur klassisch an",
-        "Hybrid and PQC bytes": "Hybrid- und PQC-Bytes",
-        "Classical bytes": "Klassische Bytes",
+        "Sessions hybrid or PQC": "Sitzungen hybrid oder PQC",
+        "Bytes hybrid or PQC": "Bytes hybrid oder PQC",
         "Negotiated key exchange": "Ausgehandelter Schlüsselaustausch",
         "What clients offered": "Was Clients angeboten haben",
         "Servers that chose classical over an offered post-quantum exchange": "Server, die trotz angebotenem Post-Quanten-Austausch klassisch wählten",
@@ -7400,8 +7409,8 @@ I18N["pqc"] = {
         "Classical sessions": "Sesiones clásicas",
         "Server chose classical": "El servidor eligió clásico",
         "Client offered only classical": "El cliente solo ofreció clásico",
-        "Hybrid and PQC bytes": "Bytes híbridos y PQC",
-        "Classical bytes": "Bytes clásicos",
+        "Sessions hybrid or PQC": "Sesiones híbridas o PQC",
+        "Bytes hybrid or PQC": "Bytes híbridos o PQC",
         "Negotiated key exchange": "Intercambio de claves negociado",
         "What clients offered": "Lo que ofrecieron los clientes",
         "Servers that chose classical over an offered post-quantum exchange": "Servidores que eligieron clásico frente a un intercambio poscuántico ofrecido",
@@ -7424,8 +7433,8 @@ I18N["pqc"] = {
         "Classical sessions": "Klassikalised seansid",
         "Server chose classical": "Server valis klassikalise",
         "Client offered only classical": "Klient pakkus ainult klassikalist",
-        "Hybrid and PQC bytes": "Hübriid- ja PQC-baidid",
-        "Classical bytes": "Klassikalised baidid",
+        "Sessions hybrid or PQC": "Hübriid- või PQC-seansid",
+        "Bytes hybrid or PQC": "Hübriid- või PQC-baidid",
         "Negotiated key exchange": "Kokkulepitud võtmevahetus",
         "What clients offered": "Mida kliendid pakkusid",
         "Servers that chose classical over an offered post-quantum exchange": "Serverid, mis valisid pakutud kvantjärgse vahetuse asemel klassikalise",
@@ -7448,8 +7457,8 @@ I18N["pqc"] = {
         "Classical sessions": "Sessions classiques",
         "Server chose classical": "Le serveur a choisi classique",
         "Client offered only classical": "Le client n'a proposé que du classique",
-        "Hybrid and PQC bytes": "Octets hybrides et PQC",
-        "Classical bytes": "Octets classiques",
+        "Sessions hybrid or PQC": "Sessions hybrides ou PQC",
+        "Bytes hybrid or PQC": "Octets hybrides ou PQC",
         "Negotiated key exchange": "Échange de clés négocié",
         "What clients offered": "Ce que les clients ont proposé",
         "Servers that chose classical over an offered post-quantum exchange": "Serveurs ayant choisi classique malgré un échange post-quantique proposé",
@@ -7472,8 +7481,8 @@ I18N["pqc"] = {
         "Classical sessions": "従来型のセッション",
         "Server chose classical": "サーバーが従来型を選択",
         "Client offered only classical": "クライアントは従来型のみ提示",
-        "Hybrid and PQC bytes": "ハイブリッドと PQC のバイト数",
-        "Classical bytes": "従来型のバイト数",
+        "Sessions hybrid or PQC": "ハイブリッドまたは PQC のセッション",
+        "Bytes hybrid or PQC": "ハイブリッドまたは PQC のバイト数",
         "Negotiated key exchange": "ネゴシエートされた鍵交換",
         "What clients offered": "クライアントが提示したもの",
         "Servers that chose classical over an offered post-quantum exchange": "耐量子の提示に対して従来型を選択したサーバー",
@@ -7496,8 +7505,8 @@ I18N["pqc"] = {
         "Classical sessions": "기존 방식 세션",
         "Server chose classical": "서버가 기존 방식 선택",
         "Client offered only classical": "클라이언트가 기존 방식만 제안",
-        "Hybrid and PQC bytes": "하이브리드 및 PQC 바이트",
-        "Classical bytes": "기존 방식 바이트",
+        "Sessions hybrid or PQC": "하이브리드 또는 PQC 세션",
+        "Bytes hybrid or PQC": "하이브리드 또는 PQC 바이트",
         "Negotiated key exchange": "협상된 키 교환",
         "What clients offered": "클라이언트가 제안한 것",
         "Servers that chose classical over an offered post-quantum exchange": "양자 내성 교환 제안에도 기존 방식을 선택한 서버",
@@ -7520,8 +7529,8 @@ I18N["pqc"] = {
         "Classical sessions": "Sessões clássicas",
         "Server chose classical": "O servidor escolheu clássico",
         "Client offered only classical": "O cliente ofereceu apenas clássico",
-        "Hybrid and PQC bytes": "Bytes híbridos e PQC",
-        "Classical bytes": "Bytes clássicos",
+        "Sessions hybrid or PQC": "Sessões híbridas ou PQC",
+        "Bytes hybrid or PQC": "Bytes híbridos ou PQC",
         "Negotiated key exchange": "Troca de chaves negociada",
         "What clients offered": "O que os clientes ofereceram",
         "Servers that chose classical over an offered post-quantum exchange": "Servidores que escolheram clássico diante de uma troca pós-quântica oferecida",
@@ -7544,8 +7553,8 @@ I18N["pqc"] = {
         "Classical sessions": "传统会话",
         "Server chose classical": "服务器选择了传统",
         "Client offered only classical": "客户端仅提供传统",
-        "Hybrid and PQC bytes": "混合和 PQC 字节数",
-        "Classical bytes": "传统字节数",
+        "Sessions hybrid or PQC": "混合或 PQC 会话占比",
+        "Bytes hybrid or PQC": "混合或 PQC 字节占比",
         "Negotiated key exchange": "协商的密钥交换",
         "What clients offered": "客户端提供的内容",
         "Servers that chose classical over an offered post-quantum exchange": "面对提供的后量子交换仍选择传统的服务器",

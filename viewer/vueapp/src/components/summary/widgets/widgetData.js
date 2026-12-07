@@ -11,7 +11,7 @@ import { dashboardRequest } from './dashboardRequests';
 import { metricSeries } from '../../visualizations/metrics.js';
 import { commaString, humanReadableBytes, buildListExpression } from '@common/vueFilters.js';
 import FieldService from '../../search/FieldService';
-import { defaultLength, fieldCountLimits, slotMetrics, isPercentileAgg, PERCENTILE_VIEW_MODES, allowsSplit, allowsOther, allowsBucketInterval, boxMetric, boxRank, COMPARE_BASELINE_HOURS } from './viewModes';
+import { defaultLength, fieldCountLimits, slotMetrics, isPercentileAgg, PERCENTILE_VIEW_MODES, allowsSplit, allowsOther, allowsBucketInterval, boxMetric, boxRank, COMPARE_BASELINE_HOURS, showsPercent } from './viewModes';
 import { spigraphQueryFromGraph } from '../dashboardConfig';
 import { DEFAULT_CIRCLE_COLOR_FIELD } from './connectionCircle';
 import { controlFilters, substituteExpression, withoutPicks } from './dashboardVariables';
@@ -740,10 +740,15 @@ async function postSummary (route, store, body, signal, excludeVariable, timeShi
  * Fetch the Metric widget's number(s): the metric aggregated over the whole
  * result set (total: true, no field), or one per top-N value of its field.
  * Returns the widget chunk's data[] ({ item, sessions, value, metricValues }).
+ * A widget shown as a percentage (showsPercent) also totals the metric over
+ * its percentOf search (every session the page searches when it has none) in
+ * the same request, and each row carries that total as of.
  */
 export async function fetchMetric (route, store, widget, { signal, timeShift } = {}) {
   const localExp = widgetLocalExpression(widget, store.state.views, store.state.dashboardVariables);
   const field = widgetFields(widget)[0] || '';
+  const percent = showsPercent(widget);
+  const ofExp = percent ? substituteExpression(widget.percentOf, store.state.dashboardVariables) : undefined;
   const body = {
     facets: 1,
     noStats: true,
@@ -758,12 +763,49 @@ export async function fetchMetric (route, store, widget, { signal, timeShift } =
       metricAgg: widget.metricAgg,
       ...(widget.bucketInterval > 0 ? { bucketInterval: widget.bucketInterval } : {}),
       ...(localExp ? { expression: localExp } : {})
-    }]
+    }, ...(percent
+      ? [{ id: 'of', field: '', total: true, metricType: widget.metricType, metricAgg: widget.metricAgg, ...(ofExp ? { expression: ofExp } : {}) }]
+      : [])]
   };
   const res = await postSummary(route, store, body, signal, undefined, timeShift, widget);
-  const chunk = (Array.isArray(res) ? res : []).find(c => c && c.id === 'm');
-  if (chunk?.error) { throw new Error(chunk.error); }
-  return chunk?.data || [];
+  const chunkOf = (id) => {
+    const chunk = (Array.isArray(res) ? res : []).find(c => c && c.id === id);
+    if (chunk?.error) { throw new Error(chunk.error); }
+    return chunk?.data || [];
+  };
+  const rows = chunkOf('m');
+  if (!percent) { return rows; }
+  const of = chunkOf('of')[0]?.value || 0;
+  return rows.map(r => ({ ...r, of }));
+}
+
+/** A row's value as a percentage of its percentOf total (fetchMetric), null
+ *  when that total is 0 or less, or either isn't a number: no share of
+ *  nothing. Over 100 when the search isn't within percentOf's. */
+export function percentOfTotal (row) {
+  const of = row?.of;
+  const value = row?.value || 0;
+  if (!(of > 0) || !Number.isFinite(of) || !Number.isFinite(value)) { return null; }
+  return value / of * 100;
+}
+
+/** A percentage's number to one decimal place (none when whole), '' for none.
+ *  Never rounded to 0 or 100 when it isn't: a single session among millions
+ *  is <0.1, all but one >99.9. */
+export function percentNumber (pct) {
+  if (pct === null || pct === undefined || !Number.isFinite(pct)) { return ''; }
+  const rounded = Math.round(pct * 10) / 10;
+  if (rounded === 0 && pct > 0) { return '<0.1'; }
+  if (rounded === 0 && pct < 0) { return '>-0.1'; }
+  if (rounded === 100 && pct < 100) { return '>99.9'; }
+  if (rounded === 100 && pct > 100) { return '<100.1'; }
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
+/** A percentage to one decimal place, '-' for none (percentNumber). */
+export function formatPercent (pct) {
+  const n = percentNumber(pct);
+  return n ? `${n}%` : '-';
 }
 
 // A movers table looks at more of each window's top values than it shows, so
