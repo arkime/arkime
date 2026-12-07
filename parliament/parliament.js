@@ -142,7 +142,9 @@ const noPacketsMap = new Map();
 
 // super secret
 app.use(helmet.hidePoweredBy());
-app.use(helmet.frameguard({ action: 'deny' })); // disallow iframing
+// the iframe setting, like viewer's: deny, sameorigin, allow or the origin allowed to frame it
+let frameguard = helmet.frameguard({ action: 'deny' });
+app.use((req, res, next) => frameguard ? frameguard(req, res, next) : next());
 app.use(helmet.xssFilter());
 app.use(helmet.hsts({
   maxAge: 31536000,
@@ -183,8 +185,24 @@ ArkimeConfig.loaded(() => {
   updateCheck = ArkimeUtil.updateCheckConfig(ArkimeConfig.get);
   if (updateCheck.origin) {
     cspDirectives.connectSrc = ["'self'", updateCheck.origin];
-    cspMiddleware = helmet.contentSecurityPolicy({ directives: cspDirectives });
   }
+
+  const iframe = ArkimeConfig.get('iframe', 'deny');
+  if (iframe === 'allow') {
+    frameguard = undefined;
+    delete cspDirectives.frameAncestors;
+  } else if (iframe === 'sameorigin') {
+    frameguard = helmet.frameguard({ action: 'sameorigin' });
+    cspDirectives.frameAncestors = ["'self'"];
+  } else if (iframe !== 'deny') {
+    if (/^https?:\/\/[^\s;,'"]+$/.test(iframe)) {
+      frameguard = helmet.frameguard({ action: 'allow-from', domain: iframe });
+      cspDirectives.frameAncestors = [iframe];
+    } else {
+      console.log(`WARNING - iframe=${ArkimeUtil.sanitizeStr(iframe)} isn't deny, sameorigin, allow or an http(s) origin, using deny`);
+    }
+  }
+  cspMiddleware = helmet.contentSecurityPolicy({ directives: cspDirectives });
 });
 
 function setCookie (req, res, next) {

@@ -9,12 +9,14 @@ nodes behind a load balancer. Run with `npm run test:unit`.
 */
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 
+const cjsRequire = createRequire(path.join(path.dirname(fileURLToPath(import.meta.url)), '../common/'));
 const common = path.join(path.dirname(fileURLToPath(import.meta.url)), '../common');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cookie-unit-'));
 
@@ -37,6 +39,14 @@ const path = require('path');
   } else if (action === 'mintold') {
     // what an older version sends
     console.log(Auth.obj2auth({ date: 1, userId: 'bob' }));
+  } else if (action === 'mintiveh') {
+    // what a version before 6.4 sends
+    const crypto = require('crypto');
+    const key = crypto.createHash('sha256').update(ArkimeConfig.get('serverSecret')).digest();
+    const iv = crypto.randomBytes(16);
+    const c = crypto.createCipheriv('aes-256-cbc', key, iv);
+    const e = c.update(JSON.stringify({ date: 1, userId: 'bob' }), 'utf8', 'hex') + c.final('hex');
+    console.log(\`\${iv.toString('hex')}.\${e}.\${crypto.createHmac('sha256', key).update(iv.toString('hex') + '.' + e).digest('hex')}\`);
   } else if (action === 'readold') {
     // what an older version reads
     try {
@@ -75,6 +85,10 @@ function config (nodeName, serverSecret, db = 'users.db', v6Compatible = false) 
 
 function node (configFile, action, cookieName = 'ARKIME-COOKIE', token = '') {
   return execFileSync(process.execPath, ['-e', NODE, common, configFile, action, cookieName, token], { encoding: 'utf8', env: { ...process.env, COOKIE_NODE: NODE } }).trim();
+}
+
+function nodeStatus (configFile, action) {
+  return spawnSync(process.execPath, ['-e', NODE, common, configFile, action, 'ARKIME-COOKIE', ''], { encoding: 'utf8', env: { ...process.env, COOKIE_NODE: NODE } });
 }
 
 describe('cookie tokens', () => {
@@ -135,6 +149,27 @@ describe('cookie tokens', () => {
   test('while v6Compatible a token from an older version or a v6Compatible=false node is accepted', () => {
     assert.deepEqual(JSON.parse(node(compat, 'check', 'ARKIME-COOKIE', node(compat, 'mintold'))), { date: 1, userId: 'bob' });
     assert.deepEqual(JSON.parse(node(compat, 'check', 'ARKIME-COOKIE', token)), { date: 1, userId: 'bob' });
+  });
+
+  test('while v6Compatible a token from before 6.4 is accepted', () => {
+    const iveh = node(compat, 'mintiveh');
+    assert.deepEqual(JSON.parse(node(compat, 'check', 'ARKIME-COOKIE', iveh)), { date: 1, userId: 'bob' });
+    assert.equal(node(b, 'check', 'ARKIME-COOKIE', iveh), 'ERR');
+  });
+
+  test('without a sids store a v6Compatible node warns and still makes cookies, a v6Compatible=false one exits', () => {
+    // a view can't be made into the sids table, like a users db account that can't create it
+    const Database = cjsRequire('better-sqlite3');
+    const db = new Database(path.join(tmp, 'nosids.db'));
+    db.exec('CREATE VIEW sids AS SELECT 1 AS id');
+    db.close();
+    const ok = nodeStatus(config('nosids', 'shared', 'nosids.db', true), 'mint');
+    assert.equal(ok.status, 0);
+    assert.match(ok.stdout, /WARNING - couldn't create the sids store/);
+    assert.equal(ok.stdout.trim().split('\n').at(-1)[0], '{');
+    const strict = nodeStatus(config('nosidsstrict', 'shared', 'nosids.db', false), 'mint');
+    assert.equal(strict.status, 1);
+    assert.match(strict.stdout, /ERROR - creating the sids store/);
   });
 
   test('a v6Compatible=false node refuses a token from an older version', () => {

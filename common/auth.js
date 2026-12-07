@@ -166,6 +166,7 @@ class Auth {
       Auth.#serverSecret256 = Auth.passwordSecret256;
     }
     Auth.#v6Compatible = options.v6Compatible;
+    DbStore.saltRequired = !options.v6Compatible;
     // Derive now so the first request doesn't pay for it
     Auth.#macKey(Auth.#serverSecret);
     Auth.#macKey(Auth.passwordSecret256);
@@ -1653,6 +1654,7 @@ class Auth {
   static #startCookieKey () {
     if (Auth.#cookieKeyReady) { return; }
     Auth.#cookieKeyReady = Promise.withResolvers();
+    let failed = false;
     const load = async () => {
       try {
         const salt = await DbStore.cookieSalt();
@@ -1660,8 +1662,15 @@ class Auth {
         Auth.#cookieSalt = salt;
         Auth.#cookieKeyReady.resolve();
       } catch (err) {
-        console.log('ERROR - loading the cookie key, trying again in 2s', err.message ?? err);
-        setTimeout(load, 2 * 1000).unref();
+        // while v6Compatible the key only checks tokens from v6Compatible=false nodes
+        if (DbStore.needed()) {
+          console.log('ERROR - loading the cookie key, trying again in 2s', err.message ?? err);
+          setTimeout(load, 2 * 1000).unref();
+        } else {
+          if (!failed) { console.log('WARNING - loading the cookie key, trying again every minute', err.message ?? err); }
+          failed = true;
+          setTimeout(load, 60 * 1000).unref();
+        }
       }
     };
     // the serverSecret is set by initialize, which some apps call after app
@@ -1720,7 +1729,8 @@ class Auth {
    * Decrypt a cookie token made by obj2cookie with the same name
    */
   static cookie2obj (token, cookieName) {
-    if (Auth.#v6Compatible && typeof token === 'string' && (token[0] === '{' || token.startsWith('%7B%22'))) {
+    // anything else is an s2s style token, including the IV.E.H ones from before 6.4
+    if (Auth.#v6Compatible && typeof token === 'string' && !token.startsWith('c1.')) {
       const obj = Auth.auth2obj(token);
       if (obj !== null && typeof obj === 'object') {
         // one made by an older version has no name
@@ -1996,6 +2006,12 @@ class DbStore extends expressSession.Store {
   // without a writable users db the cookie key comes from the serverSecret alone, as it used to
   static #FIXED_SALT = 'no users db';
   static sessions = false; // set by Auth.initialize when a session authMode needs the store
+  static saltRequired = false; // set by Auth.initialize when v6Compatible=false
+
+  // Without sessions or v6Compatible=false a missing store only costs the salt
+  static needed () {
+    return DbStore.sessions || DbStore.saltRequired;
+  }
 
   static start () {
     if (DbStore.#started) { return; }
@@ -2007,18 +2023,20 @@ class DbStore extends expressSession.Store {
     return DbStore.#ready.promise;
   }
 
-  // The app sets up its users db after auth, wait up to 30s for it. An anonymous
-  // app may never have one, so it only waits 3s.
+  // The app sets up its users db after auth, which can take a while, like cont3xt
+  // moving its old data first. An anonymous app may never have one, so it only waits 3s.
   static #start (tries) {
     setTimeout(async () => {
-      if (User.getDbUrl() === undefined && tries < (Auth.mode === 'anonymous' ? 30 : 300)) {
+      if (User.getDbUrl() === undefined && (Auth.mode !== 'anonymous' || tries < 30)) {
+        if (tries > 0 && tries % 300 === 0) { console.log('WARNING - still waiting for the users db to be set up'); }
         return DbStore.#start(tries + 1);
       }
       // The same prefix as the users index, whichever way the app picked it
       const prefix = User.getDbPrefix() ?? '';
       const conn = User.dbConnect();
-      if (!conn && Auth.mode !== 'anonymous') {
-        console.log('ERROR - no users db for the sids store, sessions and the cookie key need it');
+      // an anonymous app may have no users db at all
+      if (!conn && DbStore.needed() && Auth.mode !== 'anonymous') {
+        console.log('ERROR - no users db for the sids store, sessions and v6Compatible=false need it');
         process.exit(1);
       }
       // A multi viewer reading users through multies can't write, so it has no sids store
@@ -2033,24 +2051,30 @@ class DbStore extends expressSession.Store {
         DbStore.#ready.resolve();
         return;
       }
-      const sids = conn.collection('sids', {
-        fields: {
-          _timestamp: { type: 'date', indexed: true },
-          _expires: { type: 'date', indexed: true }
-        },
-        es: {
-          index: `${prefix}sids_v50`,
-          create: {
-            settings: { number_of_shards: 1, number_of_replicas: 0, auto_expand_replicas: '0-1' },
-            mappings: { dynamic_templates: [{ string_template: { match_mapping_type: 'string', mapping: { type: 'keyword' } } }] }
-          }
-        }
-      });
+      let sids;
       try {
+        sids = conn.collection('sids', {
+          fields: {
+            _timestamp: { type: 'date', indexed: true },
+            _expires: { type: 'date', indexed: true }
+          },
+          es: {
+            index: `${prefix}sids_v50`,
+            create: {
+              settings: { number_of_shards: 1, number_of_replicas: 0, auto_expand_replicas: '0-1' },
+              mappings: { dynamic_templates: [{ string_template: { match_mapping_type: 'string', mapping: { type: 'keyword' } } }] }
+            }
+          }
+        });
         await sids.init();
       } catch (err) {
-        console.log('ERROR - creating the sids store', err);
-        process.exit(1);
+        if (DbStore.needed()) {
+          console.log('ERROR - creating the sids store, sessions and v6Compatible=false need it', err);
+          process.exit(1);
+        }
+        console.log('WARNING - couldn\'t create the sids store, the cookie key only uses the serverSecret', err.message ?? err);
+        DbStore.#ready.resolve();
+        return;
       }
       DbStore.#sids = sids;
       DbStore.#ready.resolve();
