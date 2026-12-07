@@ -807,7 +807,18 @@ class ArkimeUtil {
       let stream = process.stdout;
       const accessLogFile = ArkimeConfig.get('accessLogFile');
       if (accessLogFile) {
-        stream = fs.createWriteStream(accessLogFile, { flags: 'a' });
+        // Open now so a bad path is a clear startup error, and keep running if a later write fails, like on a full disk
+        let fd;
+        try {
+          fd = fs.openSync(accessLogFile, 'a');
+        } catch (err) {
+          console.log(`ERROR - can't open accessLogFile '%s' -`, accessLogFile, err.message);
+          process.exit(1);
+        }
+        stream = fs.createWriteStream(null, { fd });
+        stream.on('error', (err) => {
+          console.log(`ERROR - writing accessLogFile '%s', access logging stopped -`, accessLogFile, err.message);
+        });
       }
 
       const accessLogFormat = decodeURIComponent(ArkimeConfig.get(
