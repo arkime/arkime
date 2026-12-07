@@ -384,6 +384,45 @@ sub esIndexExists
     return $response->code == 200;
 }
 ################################################################################
+sub uriEscape
+{
+    my ($str) = @_;
+    $str =~ s/([^A-Za-z0-9\-_.~])/sprintf("%%%02X", ord($1))/ge;
+    return $str;
+}
+################################################################################
+sub esDocCount
+{
+    my ($index) = @_;
+    my $cat = esGet("/_cat/indices/$index?format=json", 1);
+    return (ref $cat eq "ARRAY" && @{$cat}) ? $cat->[0]->{'docs.count'} : "?";
+}
+################################################################################
+# Replace the $name alias with a real index, using the mapping and settings of $real, the index it points to.
+# $real is only deleted after esCopy verifies the copy.
+sub esRecreateFromAlias
+{
+    my ($name, $real) = @_;
+
+    my $mappings = esGet("/$real/_mapping")->{$real}->{mappings};
+    my $settings = esGet("/$real/_settings?flat_settings=true")->{$real}->{settings};
+    my %newSettings;
+    foreach my $key ("index.number_of_shards", "index.number_of_replicas", "index.auto_expand_replicas", "index.priority") {
+        $newSettings{$key} = $settings->{$key} if (defined $settings->{$key});
+    }
+    my @otherAliases = grep { $_ ne $name } keys %{esGet("/$real/_alias", 1)->{$real}->{aliases} // {}};
+
+    esAlias("remove", $real, $name, 1);
+    my $result = esPut("/$name?master_timeout=${ESTIMEOUT}s", to_json({settings => \%newSettings, mappings => $mappings}), 1);
+    if (!$NOCHANGES && !$result->{acknowledged}) {
+        esAlias("add", $real, $name, 1);
+        die "ERROR - Couldn't create $name, put the alias back to $real: " . to_json($result) . "\n";
+    }
+    esCopy($real, $name);
+    esAlias("add", $name, $_, 1) foreach (@otherAliases);
+    esDelete("/$real", 1);
+}
+################################################################################
 sub esCheckAlias
 {
     my ($alias, $index) = @_;
@@ -1156,7 +1195,8 @@ addECSMap('null', "timestamp", "\@timestamp");
 sub ecsFieldsUpdate
 {
     foreach my $key (keys (%ECSMAP)) {
-        esPost("/${PREFIX}fields/_update/$key", qq({"doc":{"fieldECS": "$ECSMAP{$key}->{fieldECS}"}}), 1);
+        # fields_v30 like fieldsUpdate, the fields alias can point to two indices during repair
+        esPost("/${PREFIX}fields_v30/_update/$key", qq({"doc":{"fieldECS": "$ECSMAP{$key}->{fieldECS}"}}), 1);
     }
 
     #print '{"properties":' . to_json(\%ECSPROP) . "}\n";
@@ -8853,6 +8893,53 @@ sub setPriority
     esPut("/${PREFIX}hunts/_settings?master_timeout=${ESTIMEOUT}s", '{"settings": {"index.priority": 30}}', 1);
 }
 ################################################################################
+# _source is disabled on sequence so reindex fails, copy the fn- versions (the file numbers) by hand
+sub sequenceCopyVersions
+{
+    my ($src, $dst) = @_;
+
+    esGet("/$src/_refresh", 1);
+    my $results = esGet("/$src/_search?version=true&size=10000&rest_total_hits_as_int=true");
+    die "ERROR - $src has more than 10000 documents, can not copy\n" if ($results->{hits}->{total} > 10000);
+
+    my @hits = grep { $_->{_id} =~ /^fn-/ } @{$results->{hits}->{hits}};
+    foreach my $hit (@hits) {
+        esPost("/$dst/_doc/" . uriEscape($hit->{_id}) . "?timeout=${ESTIMEOUT}s&version_type=external&version=$hit->{_version}", "{}", 1);
+    }
+
+    foreach my $hit (@hits) {
+        my $doc = esGet("/$dst/_doc/" . uriEscape($hit->{_id}), 1);
+        if (!$doc->{found} || $doc->{_version} < $hit->{_version}) {
+            die "ERROR - Copying $hit->{_id} version $hit->{_version} from $src to $dst failed, $src has NOT been deleted\n";
+        }
+    }
+    logmsg "Copied " . scalar(@hits) . " sequence versions from $src to $dst\n";
+}
+################################################################################
+# Recreate sequence_v30 from $src, which may be sequence_v30 itself or the index an alias points to.
+# $src is only deleted after its versions are verified in the new index.
+sub sequenceRecreate
+{
+    my ($src) = @_;
+    my $seqi = "${PREFIX}sequence_v30";
+
+    if ($src eq $seqi) {
+        my $tmp = "${PREFIX}sequence-tmp";
+        esDelete("/$tmp", 1);
+        esPut("/$tmp?master_timeout=${ESTIMEOUT}s", '{"settings": {"number_of_shards": 1, "number_of_replicas": 0}, "mappings": {"_source": {"enabled": false}, "enabled": false}}');
+        sequenceCopyVersions($seqi, $tmp);
+        esDelete("/$seqi", 1);
+        sequenceCreate();
+        sequenceCopyVersions($tmp, $seqi);
+        esDelete("/$tmp", 1);
+    } else {
+        esAlias("remove", $src, $seqi, 1);
+        sequenceCreate();
+        sequenceCopyVersions($src, $seqi);
+        esDelete("/$src", 1);
+    }
+}
+################################################################################
 sub createNewAliasesFromOld
 {
     my ($alias, $newName, $oldName, $createFunction) = @_;
@@ -11052,7 +11139,46 @@ $policy = qq/{
     my $aliasesa = esGet("/_cat/aliases/${PREFIX}*?format=json", 1);
     my %aliases = map { $_->{alias} => $_ } @{$aliasesa};
 
-    die "Couldn't find index ${PREFIX}sequence_v30, can not repair\n" if (!defined $indices{"${PREFIX}sequence_v30"});
+    # An Elasticsearch upgrade reindex replaces NAME with reindexed-v8-NAME and makes NAME an alias.
+    # sequence has _source disabled so it can't be reindexed, sequenceRecreate copies the versions instead.
+    my $seqi = "${PREFIX}sequence_v30";
+    if (!defined $indices{$seqi} && defined $aliases{$seqi}) {
+        my $real = $aliases{$seqi}->{index};
+        print "??? '$seqi' is an alias to index '$real', probably from an Elasticsearch upgrade, do you want to rename '$real' back to '$seqi'? ";
+        my $choice = waitForRE(qr/^[yn]?$/, "([y]/n)?");
+        die "Can not repair without index $seqi\n" if ($choice eq "n");
+
+        print "    Renaming $real -> $seqi\n";
+        sequenceRecreate($real);
+        $indices{$seqi} = {index => $seqi};
+    } elsif (defined $indices{$seqi} && (dbESVersion()->{version}->{distribution} // "") ne "opensearch") {
+        my $settings = esGet("/$seqi/_settings/index.version.created", 1);
+        my $created = $settings->{$seqi}->{settings}->{index}->{version}->{created} // 8000000;
+        if ($created < 8000000) {
+            print "??? '$seqi' was created by Elasticsearch 7, Elasticsearch 9 won't open it and it can't be reindexed, do you want to recreate it? ";
+            my $choice = waitForRE(qr/^[yn]?$/, "([y]/n)?");
+            if ($choice ne "n") {
+                print "    Recreating $seqi\n";
+                sequenceRecreate($seqi);
+            } else {
+                print "    NOT recreating $seqi\n";
+            }
+        }
+    }
+
+    if (!defined $indices{$seqi}) {
+        print "??? Missing index '$seqi', do you want to create it? The file sequences will be set from the files index ";
+        my $choice = waitForRE(qr/^[yn]?$/, "([y]/n)?");
+        die "Can not repair without index $seqi\n" if ($choice eq "n");
+        print "    Creating index $seqi\n";
+        sequenceCreate();
+        # Capture may have auto created a real index with the alias name, keep its versions
+        if (defined $indices{"${PREFIX}sequence"}) {
+            sequenceCopyVersions("${PREFIX}sequence", $seqi);
+            esDelete("/${PREFIX}sequence", 1);
+            esAlias("add", "sequence_v30", "sequence");
+        }
+    }
 
     foreach my $aindex (@arkimeIndices) {
         my $i = "${PREFIX}$aindex->{name}";
@@ -11060,7 +11186,22 @@ $policy = qq/{
 
         print "Looking at index '$i' with alias '$a'\n";
 
-        if (defined $indices{$i} && defined $indices{$a}) {
+        if (!defined $indices{$i} && defined $aliases{$i}) {
+            my $real = $aliases{$i}->{index};
+            print "??? '$i' is an alias to index '$real' with " . esDocCount($real) . " items, probably from an Elasticsearch upgrade, do you want to rename '$real' back to '$i'? ";
+            my $choice = waitForRE(qr/^[yn]?$/, "([y]/n)?");
+
+            if ($choice ne "n") {
+                print "    Renaming $real -> $i\n";
+                esAlias("remove", $real, $i, 1);
+                $aindex->{create}->();
+                esCopy($real, $i);
+                esDelete("/$real", 1);
+            } else {
+                print "    NOT renaming $real -> $i\n";
+                next;
+            }
+        } elsif (defined $indices{$i} && defined $indices{$a}) {
             print "??? There are indices with the real and alias name, which would you like to keep?\n";
             print "??? 1) Keep index '$i' with $indices{$i}->{'docs.count'} items and delete index '$a'\n";
             print "??? 2) Rename '$a' with $indices{$a}->{'docs.count'} items to '$i'\n";
@@ -11111,6 +11252,27 @@ $policy = qq/{
         esAlias("add", $aindex->{name}, $aindex->{alias});
     }
 
+    # If sequence numbers were lost capture would reuse file numbers, make sure they are past the files index
+    esGet("/${PREFIX}files/_refresh", 1);
+    my $fileNums = esPost("/${PREFIX}files/_search", to_json({size => 0, aggs => {nodes => {terms => {field => "node", size => 10000}, aggs => {maxNum => {max => {field => "num"}}}}}}), 1);
+    foreach my $bucket (@{$fileNums->{aggregations}->{nodes}->{buckets} // []}) {
+        my $node = $bucket->{key};
+        my $maxNum = int($bucket->{maxNum}->{value} // 0);
+        my $id = uriEscape("fn-$node");
+        my $seq = esGet("/${PREFIX}sequence/_doc/$id", 1);
+        my $seqNum = ($seq->{found}) ? $seq->{_version} : 0;
+        next if ($seqNum >= $maxNum);
+
+        print "??? Node '$node' file sequence is $seqNum but the files index goes up to $maxNum, capture would reuse file numbers, do you want to fix? ";
+        my $choice = waitForRE(qr/^[yn]?$/, "([y]/n)?");
+        if ($choice ne "n") {
+            print "    Setting $node file sequence to $maxNum\n";
+            esPost("/${PREFIX}sequence/_doc/$id?timeout=${ESTIMEOUT}s&version_type=external&version=$maxNum", "{}", 1);
+        } else {
+            print "    NOT fixing $node file sequence\n";
+        }
+    }
+
     my $templatesa = esGet("/_cat/templates/${PREFIX}*?format=json", 1);
     my %templates = map { $_->{name} => $_ } @{$templatesa};
 
@@ -11121,6 +11283,24 @@ $policy = qq/{
     if (!defined $templates{"${PREFIX}history_v1_template"}) {
         $UPGRADEALLSESSIONS = 0;
         historyUpdate();
+    }
+
+    # cont3xt exits at startup when its indices are aliases, there are no create functions so use the mapping of the index the alias points to
+    my $cont3xtAliases = esGet("/_cat/aliases/cont3xt_*?format=json", 1);
+    my %seenAliases;
+    foreach my $alias (ref $cont3xtAliases eq "ARRAY" ? @{$cont3xtAliases} : ()) {
+        my ($name, $real) = ($alias->{alias}, $alias->{index});
+        next if ($name !~ /^cont3xt_(links|views|overviews|history)$/);
+        next if ($seenAliases{$name}++);
+
+        print "??? '$name' is an alias to index '$real' with " . esDocCount($real) . " items, probably from an Elasticsearch upgrade, make sure cont3xt is stopped, do you want to rename '$real' back to '$name'? ";
+        my $choice = waitForRE(qr/^[yn]?$/, "([y]/n)?");
+        if ($choice ne "n") {
+            print "    Renaming $real -> $name\n";
+            esRecreateFromAlias($name, $real);
+        } else {
+            print "    NOT renaming $real -> $name\n";
+        }
     }
 
     my $mapping = esGet("/${PREFIX}files_v30/_mapping", 1);

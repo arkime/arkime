@@ -618,6 +618,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4547 Fix crafted traffic being able to use excessive CPU
 ## Cont3xt
   - #4538 Fix long cont3xt searches through an MCP gateway being cut off, and a timed out MCP search throwing away the integrations that had answered
+## db.pl
+  - #4555 repair now fixes indices left as reindexed-v8 aliases by the Elasticsearch upgrade assistant, and a sequence index that is missing or blocks upgrading to Elasticsearch 9
 ## ESProxy
   - #4487 Fix a capture node being able to write sessions for other nodes through esProxy
 ## Viewer
