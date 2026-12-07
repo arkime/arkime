@@ -62,7 +62,7 @@ const { viewModeLabelKey, fieldCountLimits, MAX_FIELDS, metricAggsFor, allowsCom
 const { widgetFullPageLink, widgetFields, hierarchyFields, defaultWidgetTitle, pageExpression, combinedExpression, metricHistoKey, compareOffset, widgetThresholds, thresholdColor, summaryRequestWidget, circleColorFieldUsable, circleColorDbField, moversRows, sortMovers, nextSort, tableSort, withTableSort, compareItems, isNumericField, formatMetricValue, metricLabel, percentOfTotal, percentNumber, formatPercent } = await import('../viewer/vueapp/src/components/summary/widgets/widgetData.js');
 const { seriesMath, bucketSeconds, widgetSeriesMath, MOVING_AVG_BUCKETS } = await import('../viewer/vueapp/src/components/summary/widgets/seriesMath.js');
 const { findTreeRoot, buildConnectionTree, MAX_TREE_CHILDREN, MAX_TREE_NODES } = await import('../viewer/vueapp/src/components/summary/widgets/connectionTree.js');
-const { showsOwnLayout, defaultDashboardId, FALLBACK_DEFAULT_ID } = await import('../viewer/vueapp/src/components/summary/systemDashboards.js');
+const { showsOwnLayout, defaultDashboardId, FALLBACK_DEFAULT_ID, splitEmptyDashboards, pageSearchParams } = await import('../viewer/vueapp/src/components/summary/systemDashboards.js');
 
 describe('the dashboard the Arkime tab shows', () => {
   test('the own layout only with no pick and a state of its own widgets', () => {
@@ -1348,5 +1348,29 @@ describe('percentage metrics', () => {
     assert.equal(formatPercent(Infinity), '-');
     assert.equal(percentNumber(3.25), '3.3');
     assert.equal(percentNumber(null), '');
+  });
+});
+
+describe('system dashboards with no data', () => {
+  const list = [{ id: 'system-http' }, { id: 'system-mqtt' }, { id: 'system-ss7' }];
+  const noData = new Set(['system-mqtt', 'system-ss7']);
+  const ids = (l) => l.map(d => d.id);
+
+  test('the empty ones are left out, but not the default or the one open', () => {
+    assert.deepEqual(ids(splitEmptyDashboards(list, noData).shown), ['system-http']);
+    assert.deepEqual(ids(splitEmptyDashboards(list, noData).hidden), ['system-mqtt', 'system-ss7']);
+    const kept = splitEmptyDashboards(list, noData, ['system-ss7', '']);
+    assert.deepEqual(ids(kept.shown), ['system-http', 'system-ss7']);
+    assert.deepEqual(ids(kept.hidden), ['system-mqtt']);
+    assert.deepEqual(splitEmptyDashboards(list, undefined), { shown: list, hidden: [] }, 'before the check comes back');
+  });
+
+  test("checked against the page's time range, typed search and view", () => {
+    const store = (timeRange, startTime, stopTime) => ({ state: { timeRange, time: { startTime, stopTime } } });
+    assert.deepEqual(pageSearchParams(store('-1', 5, 6), { query: {} }), { date: -1 });
+    assert.deepEqual(pageSearchParams(store('24', 100, 200), { query: {} }), { startTime: 100, stopTime: 200 });
+    assert.deepEqual(pageSearchParams(store('0', 100, 200), { query: { bounding: 'both' } }), { startTime: 100, stopTime: 200, bounding: 'both' });
+    assert.deepEqual(pageSearchParams(store('-1'), { query: { expression: 'ip == 10.0.0.1', view: 'v1', dashboard: 'system-http', expression2: 'x' } }),
+      { date: -1, expression: 'ip == 10.0.0.1', view: 'v1' }, 'not the open dashboard');
   });
 });

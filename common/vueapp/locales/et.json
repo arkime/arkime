@@ -821,6 +821,9 @@
         "setDefault": "Määra vaikimisi töölauaks",
         "unsetDefault": "Eemalda vaikimisi töölaud",
         "isDefault": "Vaikimisi töölaud",
+        "noData": "andmeid pole",
+        "showNoData": "Näita {count} andmeteta",
+        "hideNoData": "Peida andmeteta",
         "defaultSet": "Vaikimisi töölaud määratud",
         "defaultUnset": "Vaikimisi töölaud eemaldatud",
         "defaultUnsetOverview": "Vaikimisi töölaud eemaldatud; kuni valite uue, on vaikimisi Ülevaade",
@@ -2805,7 +2808,8 @@
       "errorDeleting": "Viga otsetee kustutamisel"
     },
     "dashboards": {
-      "listFailed": "Viga süsteemi töölaudade loetlemisel"
+      "listFailed": "Viga süsteemi töölaudade loetlemisel",
+      "noDataFailed": "Viga süsteemi armatuurlaudade andmete kontrollimisel"
     },
     "crons": {
       "unknownUser": "Tundmatu kasutaja",

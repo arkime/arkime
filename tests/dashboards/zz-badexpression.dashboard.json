@@ -1,0 +1,13 @@
+{
+  "name": "Test bad expression",
+  "description": "A dashboard whose filter doesn't parse, so its data can't be checked and it is never marked noData (api-dashboards.t)",
+  "data": {
+    "version": 1,
+    "folder": "Test",
+    "colorScheme": "rainbow",
+    "expression": "zz.no.such.field == 1",
+    "widgets": [
+      { "id": "w0", "viewMode": "navigation", "width": 4, "height": 1 }
+    ]
+  }
+}

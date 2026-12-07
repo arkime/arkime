@@ -1779,6 +1779,12 @@ app.get( // list the system dashboards (the *.dashboard.json files in dashboards
   SystemDashboards.apiList
 );
 
+app.get( // the system dashboards with no sessions in a time range
+  ['/api/dashboards/system/nodata'],
+  [ArkimeUtil.noCacheJson, recordResponseTime],
+  SystemDashboards.apiNoData
+);
+
 // cron apis ------------------------------------------------------------------
 app.get( // get cron queries endpoint
   ['/api/crons'],

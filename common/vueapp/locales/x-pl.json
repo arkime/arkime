@@ -822,6 +822,9 @@
         "setDefault": "Etsay asway efaultday ashboarday",
         "unsetDefault": "Unsetway efaultday ashboarday",
         "isDefault": "Efaultday ashboarday",
+        "noData": "onay ataday",
+        "showNoData": "Owshay {count} ithway onay ataday",
+        "hideNoData": "Idehay ethay onesay ithway onay ataday",
         "defaultSet": "Efaultday ashboarday etsay",
         "defaultUnset": "Efaultday ashboarday earedclay",
         "defaultUnsetOverview": "Efaultday ashboardday earedclay; ethay Overviewway isway ethay efaultday untilway ouyay ickpay oneway",
@@ -2806,7 +2809,8 @@
       "errorDeleting": "Errorway eletingday ortcutshay"
     },
     "dashboards": {
-      "listFailed": "Errorway istinglay ystemsay ashboardsday"
+      "listFailed": "Errorway istinglay ystemsay ashboardsday",
+      "noDataFailed": "Errorway eckingchay ystemsay ashboardsday orfay ataday"
     },
     "crons": {
       "unknownUser": "Unknownway userway",

@@ -25,6 +25,12 @@
  * field, so a cluster without the plugin doesn't get a page of unknown field
  * errors.
  *
+ * GET /api/dashboards/system/nodata lists the dashboards whose filter
+ * (data.expression) no session of the search asked for (its time range,
+ * expression and view) matches, one terminate_after: 1 search each, so the
+ * page can leave them out of its menus. A dashboard without a filter always
+ * has data.
+ *
  * A file can carry translations of what it shows, "i18n": { language: {
  * "English string": "translation" } } (eg "de", "pt-BR"). The viewer page
  * looks the dashboard's name, description, folder, widget titles, markdown
@@ -38,6 +44,8 @@ const fs = require('fs');
 const path = require('path');
 const util = require('util');
 const Config = require('./config.js');
+const Db = require('./db.js');
+const BuildQuery = require('./buildQuery');
 const ArkimeUtil = require('../common/arkimeUtil');
 const ShareableAPIs = require('./apiShareables');
 const version = require('../common/version');
@@ -267,6 +275,57 @@ class SystemDashboards {
   }
 
   // --------------------------------------------------------------------------
+  /**
+   * The ids of the dashboards no session of the request's search matches,
+   * one search each that stops at its first session. The search is built as
+   * the sessions page's is, from its time range, expression and view, with the
+   * user's time limit and forced expressions; a search or a dashboard filter
+   * that doesn't parse, or a search that fails, hides nothing.
+   * @ignore
+   */
+  static async #noData (req) {
+    const search = {};
+    for (const key of ['date', 'startTime', 'stopTime', 'bounding', 'strictly', 'expression', 'view']) {
+      if (ArkimeUtil.isString(req.query[key]) && req.query[key] !== '') { search[key] = req.query[key]; }
+    }
+    // a range past the user's time limit, or a search that doesn't parse,
+    // checks nothing, so hides nothing
+    let base, indices;
+    try {
+      ({ query: base, indices } = await BuildQuery.buildPromise(req, search));
+    } catch (err) {
+      if (Config.debug > 0) { console.log('DASHBOARDS - not checking for data,', err.message || err); }
+      return [];
+    }
+
+    const queries = [];
+    const asked = [];
+    for (const dashboard of SystemDashboards.list()) {
+      const expression = dashboard.data?.expression?.trim();
+      if (!expression) { continue; }
+      let filter;
+      try {
+        filter = await BuildQuery.expressionFilter(req, expression);
+      } catch (err) {
+        if (Config.debug > 0) { console.log(`DASHBOARDS - can't check ${dashboard.id} for data, ${err.message || err}`); }
+        continue;
+      }
+      queries.push({ size: 0, terminate_after: 1, timeout: base.timeout, query: { bool: { filter: [...base.query.bool.filter, filter] } } });
+      asked.push(dashboard.id);
+    }
+    if (!queries.length) { return []; }
+
+    const result = await Db.msearchSessions(indices, queries);
+    const responses = (result?.body ?? result)?.responses ?? [];
+    return asked.filter((id, i) => {
+      const response = responses[i];
+      if (!response || response.error) { return false; }
+      const total = response.hits?.total;
+      return (typeof total === 'object' ? total?.value : total) === 0;
+    });
+  }
+
+  // --------------------------------------------------------------------------
   // APIs
   // --------------------------------------------------------------------------
 
@@ -286,6 +345,29 @@ class SystemDashboards {
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/dashboards/system`, util.inspect(err, false, 50));
       return res.serverError(500, 'Error listing system dashboards', 'api.dashboards.listFailed');
+    }
+  }
+
+  /**
+   * GET - /api/dashboards/system/nodata
+   *
+   * The system dashboards whose filter no session of a search matches, so
+   * the Arkime tab can leave them out of its menus.
+   * @name /dashboards/system/nodata
+   * @param {number} date=1 - The number of hours of data to check (-1 is all time)
+   * @param {number} startTime - If the date parameter is not set, the start time to check from (seconds since Unix EPOCH)
+   * @param {number} stopTime - If the date parameter is not set, the stop time to check to (seconds since Unix EPOCH)
+   * @param {string} bounding=last - Which times a session must be in the range by, as for /api/sessions
+   * @param {string} expression - The search expression the sessions must also match
+   * @param {string} view - The view (id or name) whose expression the sessions must also match
+   * @returns {array} data - The ids of the dashboards with no data
+   */
+  static async apiNoData (req, res) {
+    try {
+      return res.send({ data: await SystemDashboards.#noData(req) });
+    } catch (err) {
+      console.log(`ERROR - ${req.method} /api/dashboards/system/nodata`, util.inspect(err, false, 50));
+      return res.serverError(500, 'Error checking system dashboards for data', 'api.dashboards.noDataFailed');
     }
   }
 }

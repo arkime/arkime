@@ -54,6 +54,68 @@ export const defaultDashboardId = (settings) => pickedDefaultId(settings) || FAL
 export const showsOwnLayout = (settings, state) => !pickedDefaultId(settings) &&
   !!state && !state.dashboardId && Array.isArray(state.widgets) && state.widgets.length > 0;
 
+/**
+ * The system dashboards a menu lists and the ones it leaves out: a dashboard
+ * with no sessions in the page's search is left out, unless it is one to
+ * keep, such as the user's default or the one open.
+ * @param {object[]} list - the system dashboards
+ * @param {Set<string>} noData - the ids of the ones with no data
+ * @param {string[]} [keepIds] - dashboards listed even with no data
+ * @returns {{ shown: object[], hidden: object[] }}
+ */
+export const splitEmptyDashboards = (list, noData, keepIds = []) => {
+  const keep = new Set(keepIds.filter(Boolean));
+  const shown = [];
+  const hidden = [];
+  for (const d of list) { (noData?.has(d.id) && !keep.has(d.id) ? hidden : shown).push(d); }
+  return { shown, hidden };
+};
+
+/**
+ * The search the page's menus check the dashboards against, as the session
+ * APIs take it: the time range, the typed expression and the view, but not
+ * the open dashboard's own filter or control picks (on the HTTP dashboard
+ * nearly every other one would have no data).
+ * @param {object} store - the vuex store
+ * @param {object} route - the current route
+ * @returns {object} { date: -1 } or { startTime, stopTime }, and the bounding,
+ *   expression and view when set
+ */
+export const pageSearchParams = (store, route) => {
+  const params = parseInt(store.state.timeRange, 10) === -1
+    ? { date: -1 }
+    : { startTime: store.state.time.startTime, stopTime: store.state.time.stopTime };
+  for (const key of ['bounding', 'expression', 'view']) {
+    if (route?.query?.[key]) { params[key] = route.query[key]; }
+  }
+  return params;
+};
+
+// the last no data check, shared by the menus: { key, at, promise }
+let noDataCheck = null;
+const NO_DATA_TTL_MS = 60 * 1000;
+
+/**
+ * The ids of the system dashboards with no sessions in a search. The menus
+ * ask for the same search together, so a check is shared, and kept a minute;
+ * a failed one hides nothing.
+ * @param {object} params - the search, from pageSearchParams
+ * @returns {Promise<Set<string>>}
+ */
+export function loadNoDataDashboards (params) {
+  const key = JSON.stringify(params);
+  if (noDataCheck?.key !== key || Date.now() - noDataCheck.at > NO_DATA_TTL_MS) {
+    noDataCheck = {
+      key,
+      at: Date.now(),
+      promise: fetchWrapper({ url: 'api/dashboards/system/nodata', params, background: true })
+        .then(response => new Set(Array.isArray(response?.data) ? response.data : []))
+        .catch(() => new Set())
+    };
+  }
+  return noDataCheck.promise;
+}
+
 let cached = null;
 let pending = null;
 

@@ -821,6 +821,9 @@
         "setDefault": "设为默认仪表板",
         "unsetDefault": "取消默认仪表板",
         "isDefault": "默认仪表板",
+        "noData": "无数据",
+        "showNoData": "显示 {count} 个无数据的仪表板",
+        "hideNoData": "隐藏无数据的仪表板",
         "defaultSet": "已设置默认仪表板",
         "defaultUnset": "已清除默认仪表板",
         "defaultUnsetOverview": "已清除默认仪表板；在您选择之前，概览为默认",
@@ -2805,7 +2808,8 @@
       "errorDeleting": "删除快捷方式出错"
     },
     "dashboards": {
-      "listFailed": "列出系统仪表板时出错"
+      "listFailed": "列出系统仪表板时出错",
+      "noDataFailed": "检查系统仪表板数据时出错"
     },
     "crons": {
       "unknownUser": "未知用户",

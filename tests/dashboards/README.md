@@ -9,3 +9,5 @@ Fixtures for api-dashboards.t, listed after release/dashboards in config.test.in
 - requires-known.dashboard.json: requires fields that exist, listed with its requires
 - i18n.dashboard.json: has an i18n block (German and Brazilian Portuguese), listed with it
 - badi18n.dashboard.json: a translation that drops its ${host} placeholder, skipped
+- zz-nodata.dashboard.json: a filter no session matches, in /api/dashboards/system/nodata
+- zz-badexpression.dashboard.json: a filter that doesn't parse, never in /api/dashboards/system/nodata

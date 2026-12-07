@@ -821,6 +821,9 @@
         "setDefault": "Als Standard-Dashboard festlegen",
         "unsetDefault": "Standard-Dashboard aufheben",
         "isDefault": "Standard-Dashboard",
+        "noData": "keine Daten",
+        "showNoData": "{count} ohne Daten anzeigen",
+        "hideNoData": "Die ohne Daten ausblenden",
         "defaultSet": "Standard-Dashboard festgelegt",
         "defaultUnset": "Standard-Dashboard aufgehoben",
         "defaultUnsetOverview": "Standard-Dashboard entfernt; bis Sie eines wählen, ist die Übersicht der Standard",
@@ -2805,7 +2808,8 @@
       "errorDeleting": "Fehler beim Löschen der Verknüpfung"
     },
     "dashboards": {
-      "listFailed": "Fehler beim Auflisten der Systemdashboards"
+      "listFailed": "Fehler beim Auflisten der Systemdashboards",
+      "noDataFailed": "Fehler beim Prüfen der Systemdashboards auf Daten"
     },
     "crons": {
       "unknownUser": "Unbekannter Benutzer",

@@ -2,9 +2,10 @@
 # directories (config.test.ini lists release/dashboards, then tests/dashboards,
 # then capture/plugins, whose plugin dashboards stay hidden until the plugin's
 # fields exist)
-use Test::More tests => 73;
+use Test::More tests => 82;
 use ArkimeTest;
 use JSON;
+use URI::Escape;
 use Test::Differences;
 use Data::Dumper;
 use strict;
@@ -67,6 +68,21 @@ ok(!exists $byId{"system-broken"}, "a file that isn't JSON is skipped");
 ok(!exists $byId{"system-noname"}, "a file without a name is skipped");
 ok(!exists $byId{"system-badfolder"}, "a file whose folder breaks the folder rule is skipped");
 ok(!exists $byId{"system-README"}, "only *.dashboard.json files are read");
+
+# nodata: the dashboards whose filter no session of the search matches;
+# one without a filter, or whose filter doesn't parse, is never listed
+my %noData = map { $_ => 1 } @{viewerGet("/api/dashboards/system/nodata?date=-1")->{data}};
+ok($noData{"system-zz-nodata"}, "a filter no session matches has no data");
+ok(!$noData{"system-http"}, "a dashboard with sessions has data");
+ok(!$noData{"system-overview"}, "a dashboard without a filter has data");
+ok(!$noData{"system-zz-badexpression"}, "a filter that doesn't parse has data");
+%noData = map { $_ => 1 } @{viewerGet("/api/dashboards/system/nodata?startTime=1&stopTime=2")->{data}};
+ok($noData{"system-http"}, "a dashboard has no data in a time range without sessions");
+ok(!$noData{"system-overview"}, "a dashboard without a filter has data in any time range");
+%noData = map { $_ => 1 } @{viewerGet("/api/dashboards/system/nodata?date=-1&expression=" . uri_escape("protocols == dns"))->{data}};
+ok($noData{"system-http"}, "the search's expression is checked too");
+ok(!$noData{"system-dns"}, "a dashboard the search's sessions match has data");
+is(scalar @{viewerGet("/api/dashboards/system/nodata?date=-1&expression=" . uri_escape("zz.no.such.field == 1"))->{data}}, 0, "a search that doesn't parse hides nothing");
 
 # i18n: a file's translations are listed as they are, the page picks its language
 my $i18n = $byId{"system-i18n"};
