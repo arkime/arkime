@@ -51,26 +51,6 @@ SPDX-License-Identifier: Apache-2.0
       <v-spacer />
 
       <div class="arkime-navbar-actions d-flex align-center">
-        <!-- version (rainbow gradient via shared Version.vue) -->
-        <Version timezone="local" />
-
-        <!-- language switcher -->
-        <LanguageSwitcher additional-classes="ms-2" />
-
-        <!-- help button -->
-        <v-btn
-          to="/help"
-          variant="text"
-          icon
-          size="small"
-          density="comfortable"
-          class="arkime-help-btn ms-2">
-          <v-icon icon="mdi-help-circle" />
-          <v-tooltip activator="parent">
-            {{ $t('navigation.helpTip') }}
-          </v-tooltip>
-        </v-btn>
-
         <!-- ES status indicator -->
         <v-btn
           v-if="$route.path === '/' && nonGreenClusters.length > 0"
@@ -125,6 +105,28 @@ SPDX-License-Identifier: Apache-2.0
           hide-details
           class="refresh-interval-select ms-2"
           prepend-inner-icon="mdi-refresh" />
+
+        <!-- version (rainbow gradient via shared Version.vue) -->
+        <span class="ms-2">
+          <Version timezone="local" />
+        </span>
+
+        <!-- language switcher -->
+        <LanguageSwitcher additional-classes="ms-2" />
+
+        <!-- help button -->
+        <v-btn
+          to="/help"
+          variant="text"
+          icon
+          size="small"
+          density="comfortable"
+          class="arkime-help-btn ms-2">
+          <v-icon icon="mdi-help-circle" />
+          <v-tooltip activator="parent">
+            {{ $t('navigation.helpTip') }}
+          </v-tooltip>
+        </v-btn>
 
         <!-- admin menu (users/roles/banner) -->
         <AdminMenu

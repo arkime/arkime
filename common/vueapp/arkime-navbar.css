@@ -133,6 +133,15 @@ SPDX-License-Identifier: Apache-2.0
   line-height: 1;
 }
 
+/* viewer and cont3xt set vuetify's $button-height to 32px, parliament and
+   wise don't, so give their small buttons the same size here */
+.arkime-navbar-actions .btn-language {
+  min-width: 42px;
+}
+.arkime-navbar-actions .arkime-help-btn {
+  --v-btn-height: 24px;
+}
+
 /* Help (?) icon button -- inherits the navbar foreground color so it's
    readable against the primary-dark bg in every theme. Used in
    parliament/wise/cont3xt navbars (viewer has its own treatment for
