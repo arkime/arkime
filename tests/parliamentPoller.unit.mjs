@@ -118,7 +118,7 @@ describe('parliament poller', () => {
       { status: undefined, totalNodes: undefined, dataNodes: 3, esVersion: undefined, db: 'clickhouse+sqlite' });
   });
 
-  test('each notifier gets 20 alerts and one summary per cluster, issues it ignores use none of that', async () => {
+  test('each notifier gets 20 node alerts and one summary per cluster, cluster wide and ignored issues use none of that', async () => {
     const lookups = { count: 0 };
     const P = loadPoller([slack('all', { outOfDate: true, esRed: true }), slack('red', { esRed: true })], lookups);
     const c = cluster('c1');
@@ -131,8 +131,9 @@ describe('parliament poller', () => {
     await settle();
     const alerts = P.getAlerts();
     const to = (notifierName) => alerts.filter(a => a.name === notifierName).map(a => a.message);
-    assert.equal(to('all').length, 21);
-    assert.match(to('all').at(-1), /more than 20 new issues/);
+    assert.equal(to('all').length, 22);
+    assert.match(to('all').at(-2), /more than 20 new issues/);
+    assert.equal(to('all').at(-1), 'c1 - ES is red');
     assert.deepEqual(to('red'), ['c1 - ES is red']);
     assert.equal(lookups.count, 1, 'one notifier lookup for the cycle');
   });

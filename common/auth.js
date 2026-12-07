@@ -2008,9 +2008,10 @@ class DbStore extends expressSession.Store {
   static sessions = false; // set by Auth.initialize when a session authMode needs the store
   static saltRequired = false; // set by Auth.initialize when v6Compatible=false
 
-  // Without sessions or v6Compatible=false a missing store only costs the salt
+  // Without sessions or v6Compatible=false a missing store only costs the salt. An
+  // anonymous app may have no users db at all, so it never needs it.
   static needed () {
-    return DbStore.sessions || DbStore.saltRequired;
+    return DbStore.sessions || (DbStore.saltRequired && Auth.mode !== 'anonymous');
   }
 
   static start () {
@@ -2034,8 +2035,7 @@ class DbStore extends expressSession.Store {
       // The same prefix as the users index, whichever way the app picked it
       const prefix = User.getDbPrefix() ?? '';
       const conn = User.dbConnect();
-      // an anonymous app may have no users db at all
-      if (!conn && DbStore.needed() && Auth.mode !== 'anonymous') {
+      if (!conn && DbStore.needed()) {
         console.log('ERROR - no users db for the sids store, sessions and v6Compatible=false need it');
         process.exit(1);
       }
@@ -2047,7 +2047,8 @@ class DbStore extends expressSession.Store {
         process.exit(1);
       }
       if (!conn || User.isReadOnly()) {
-        console.log('WARNING - no writable users db, the cookie key only uses the serverSecret');
+        // while v6Compatible cookies don't use the key
+        if (DbStore.saltRequired) { console.log('WARNING - no writable users db, the cookie key only uses the serverSecret'); }
         DbStore.#ready.resolve();
         return;
       }

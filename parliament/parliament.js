@@ -188,19 +188,20 @@ ArkimeConfig.loaded(() => {
   }
 
   const iframe = ArkimeConfig.get('iframe', 'deny');
-  if (iframe === 'allow') {
+  const keyword = iframe.toLowerCase();
+  if (keyword === 'deny') {
+    // the default
+  } else if (keyword === 'allow') {
     frameguard = undefined;
     delete cspDirectives.frameAncestors;
-  } else if (iframe === 'sameorigin') {
+  } else if (keyword === 'sameorigin') {
     frameguard = helmet.frameguard({ action: 'sameorigin' });
     cspDirectives.frameAncestors = ["'self'"];
-  } else if (iframe !== 'deny') {
-    if (/^https?:\/\/[^\s;,'"]+$/.test(iframe)) {
-      frameguard = helmet.frameguard({ action: 'allow-from', domain: iframe });
-      cspDirectives.frameAncestors = [iframe];
-    } else {
-      console.log(`WARNING - iframe=${ArkimeUtil.sanitizeStr(iframe)} isn't deny, sameorigin, allow or an http(s) origin, using deny`);
-    }
+  } else if (/^[^\s;,'"]+$/.test(iframe)) {
+    frameguard = helmet.frameguard({ action: 'allow-from', domain: iframe });
+    cspDirectives.frameAncestors = [iframe];
+  } else {
+    console.log(`WARNING - iframe=${ArkimeUtil.sanitizeStr(iframe)} isn't deny, sameorigin, allow or a host that may frame it, using deny`);
   }
   cspMiddleware = helmet.contentSecurityPolicy({ directives: cspDirectives });
 });
@@ -616,8 +617,11 @@ class Parliament {
    * @returns {Group} group - The new group including its unique id (if successful).
    */
   static async apiCreateGroup (req, res, next) {
-    if (!ArkimeUtil.isString(req.body.title) || !req.body.title.isWellFormed()) {
+    if (!ArkimeUtil.isString(req.body.title)) {
       return res.serverError(422, 'A group must have a title');
+    }
+    if (!req.body.title.isWellFormed()) {
+      return res.serverError(422, 'A group title can\'t have invalid unicode.');
     }
 
     if (req.body.description && !ArkimeUtil.isString(req.body.description)) {
@@ -690,7 +694,7 @@ class Parliament {
    */
 
   static async apiUpdateGroup (req, res, next) {
-    if (!ArkimeUtil.isString(req.body.title) || !req.body.title.isWellFormed()) {
+    if (!ArkimeUtil.isString(req.body.title)) {
       return res.serverError(422, 'A group must have a title.');
     }
 
@@ -704,6 +708,10 @@ class Parliament {
       let foundGroup = false;
       for (const group of parliament.groups) {
         if (group.id === req.params.id) {
+          // only a changed title is checked, one saved before the check can still be edited
+          if (req.body.title !== group.title && !req.body.title.isWellFormed()) {
+            return res.serverError(422, 'A group title can\'t have invalid unicode.');
+          }
           group.title = req.body.title;
           group.description = req.body.description;
           foundGroup = true;
@@ -737,8 +745,11 @@ class Parliament {
    * @returns {Cluster} cluster - The new cluster including its unique id (if successful).
    */
   static async apiCreateCluster (req, res, next) {
-    if (!ArkimeUtil.isString(req.body.title) || !req.body.title.isWellFormed()) {
+    if (!ArkimeUtil.isString(req.body.title)) {
       return res.serverError(422, 'A cluster must have a title.');
+    }
+    if (!req.body.title.isWellFormed()) {
+      return res.serverError(422, 'A cluster title can\'t have invalid unicode.');
     }
 
     if (!ArkimeUtil.isString(req.body.url) || !(req.body.url.startsWith('http') || req.body.url.startsWith('/')) || req.body.url.startsWith('//')) {
@@ -857,7 +868,7 @@ class Parliament {
    * @returns {string} text - The success/error message to (optionally) display to the user.
    */
   static async apiUpdateCluster (req, res, next) {
-    if (!ArkimeUtil.isString(req.body.title) || !req.body.title.isWellFormed()) {
+    if (!ArkimeUtil.isString(req.body.title)) {
       return res.serverError(422, 'A cluster must have a title.');
     }
 
@@ -889,6 +900,9 @@ class Parliament {
         if (group.id === req.params.groupId) {
           for (const cluster of group.clusters) {
             if (cluster.id === req.params.clusterId) {
+              if (req.body.title !== cluster.title && !req.body.title.isWellFormed()) {
+                return res.serverError(422, 'A cluster title can\'t have invalid unicode.');
+              }
               cluster.url = req.body.url;
               cluster.title = req.body.title;
               cluster.localUrl = req.body.localUrl;
@@ -1138,9 +1152,11 @@ async function buildAlert (cluster, issue) {
     }
     if (!usable) { continue; }
 
-    // past a notifier's limit for a cluster this cycle it gets one summary, then the issues are only on the dashboard
+    // past a notifier's limit for a cluster this cycle it gets one summary, then the node issues are
+    // only on the dashboard. Cluster wide issues, like ES down, are one of each so always sent.
+    const counted = issue.node !== undefined;
     const budgetKey = `${cluster.id}\t${setNotifier.id}`;
-    const sent = internals.clusterAlerts.get(budgetKey) ?? 0;
+    const sent = counted ? internals.clusterAlerts.get(budgetKey) ?? 0 : 0;
     if (sent > MAX_CLUSTER_ALERTS) { continue; }
 
     // a full queue leaves an issue a notifier wants unalerted, so the next poll tries again
@@ -1149,7 +1165,7 @@ async function buildAlert (cluster, issue) {
       internals.deferredAlerts++;
       return;
     }
-    internals.clusterAlerts.set(budgetKey, sent + 1);
+    if (counted) { internals.clusterAlerts.set(budgetKey, sent + 1); }
 
     alerts.push({
       config,

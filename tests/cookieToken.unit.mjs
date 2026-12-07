@@ -77,9 +77,9 @@ const path = require('path');
 })();
 `;
 
-function config (nodeName, serverSecret, db = 'users.db', v6Compatible = false) {
+function config (nodeName, serverSecret, db = 'users.db', v6Compatible = false, authMode = 'digest') {
   const file = path.join(tmp, `${nodeName}.ini`);
-  fs.writeFileSync(file, `[default]\nauthMode=digest\npasswordSecret=pw\nserverSecret=${serverSecret}\nusersElasticsearch=sqlite://${tmp}/${db}\nv6Compatible=${v6Compatible}\n`);
+  fs.writeFileSync(file, `[default]\nauthMode=${authMode}\npasswordSecret=pw\nserverSecret=${serverSecret}\nusersElasticsearch=sqlite://${tmp}/${db}\nv6Compatible=${v6Compatible}\n`);
   return file;
 }
 
@@ -170,6 +170,11 @@ describe('cookie tokens', () => {
     const strict = nodeStatus(config('nosidsstrict', 'shared', 'nosids.db', false), 'mint');
     assert.equal(strict.status, 1);
     assert.match(strict.stdout, /ERROR - creating the sids store/);
+    // an anonymous app never needs it
+    const anon = nodeStatus(config('nosidsanon', 'shared', 'nosids.db', false, 'anonymous'), 'mint');
+    assert.equal(anon.status, 0);
+    assert.match(anon.stdout, /WARNING - couldn't create the sids store/);
+    assert.match(anon.stdout.trim().split('\n').at(-1), /^c1\./);
   });
 
   test('a v6Compatible=false node refuses a token from an older version', () => {

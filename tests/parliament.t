@@ -248,7 +248,7 @@ eq_or_diff($result, from_json('{"success":false,"text":"A group must have a titl
 
 # A title with invalid unicode would break alert links
 $result = parliamentPostToken("/parliament/api/groups?arkimeRegressionUser=parliamentAdminP", '{"title": "bad\\ud800"}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"success":false,"text":"A group must have a title"}'));
+eq_or_diff($result, from_json('{"success":false,"text":"A group title can\'t have invalid unicode."}'));
 
 # Bad description
 $result = parliamentPostToken("/parliament/api/groups?arkimeRegressionUser=parliamentAdminP", '{"title": "title", "description": 1}', $parliamentAdminToken);
