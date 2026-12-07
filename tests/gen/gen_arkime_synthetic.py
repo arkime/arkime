@@ -49,7 +49,8 @@ Layout:
   - sip_tcp_body_skip (212 packets)
   - http_connect_split_line (11 packets)
   - http_connect_smtp_guess (13 packets)
-  - dns_limits (3 sessions, 3 packets, appended last)
+  - dns_limits (3 sessions, 3 packets)
+  - tls_hello_small_records (2 sessions, 18 packets, appended last)
 
 Run from the tests directory:  python3 gen/gen_arkime_synthetic.py
 Each section function below documents the session(s) it generates.
@@ -2930,7 +2931,7 @@ def _tls_hellos():
     return client_hello, server_hello
 
 
-def sec_tls_hello_reassembly():
+def sec_tls_hello_reassembly(small_records=False):
     # Append TLS Client Hello reassembly regression sessions to arkime_synthetic.pcap.
     #
     # Session 10.9.24.1:49801 -> 10.9.24.2:443 (Ethernet linktype):
@@ -2945,6 +2946,17 @@ def sec_tls_hello_reassembly():
     #   Client Hello longer than a 16384 byte record, so a full record plus a
     #   2000+ byte second record, sent in 1460 byte TCP segments. Padding comes
     #   first so the SNI (big-hello.example) is only in the second record.
+    #
+    # small_records sessions, appended as their own section:
+    #
+    # Session 10.9.76.1:49811 -> 10.9.76.2:443 (Ethernet linktype):
+    #   Client Hello in 7 byte records with a zero length record after every
+    #   third one, in two TCP segments cut mid record. SNI tiny-records.example.
+    #
+    # Session 10.9.77.1:49812 -> 10.9.77.2:443 (Ethernet linktype):
+    #   Client Hello in 1 byte records, more than TLS_MAX_MERGE of them before
+    #   the SNI (too-many-records.example), so only a truncated hello is seen
+    #   and the session is tagged tls:too-many-records.
 
     TS_START = 1700021300.0
 
@@ -3000,6 +3012,19 @@ def sec_tls_hello_reassembly():
             ts += 0.05
         return out
 
+
+    if small_records:
+        hs = client_hello('tiny-records.example')
+        tiny = b''
+        for n, i in enumerate(range(0, len(hs), 7)):
+            tiny += record(hs[i:i + 7])
+            if n % 3 == 2:
+                tiny += record(b'')
+        out = session('10.9.76.1', '10.9.76.2', 49811, TS_START + 300, [tiny[:100], tiny[100:]])
+        hs = client_hello('too-many-records.example', pad=2200, pad_first=True)
+        many = record(hs[:4]) + b''.join(record(hs[i:i + 1]) for i in range(4, len(hs)))
+        out += session('10.9.77.1', '10.9.77.2', 49812, TS_START + 400, [many])
+        return out
 
     hs = client_hello('split-records.example')
     out = session('10.9.24.1', '10.9.24.2', 49801, TS_START, [record(hs[:60]), record(hs[60:])])
@@ -4060,6 +4085,7 @@ def main():
     out += sec_http_connect_split_line()
     out += sec_http_connect_smtp_guess()
     out += sec_dns_limits()
+    out += sec_tls_hello_reassembly(small_records=True)
     with open(outpath, 'wb') as f:
         f.write(out)
     print('Created ' + outpath)
