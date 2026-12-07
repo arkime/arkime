@@ -177,6 +177,20 @@ describe('cookie tokens', () => {
     assert.match(anon.stdout.trim().split('\n').at(-1), /^c1\./);
   });
 
+  test('a sids store that is made but can\'t be written falls back to the serverSecret for an anonymous app', () => {
+    const anon = config('blocked', 'shared', 'blocked.db', false, 'anonymous');
+    node(anon, 'mint');
+    // like a users db account without write rights, the store is there but the salt can't be saved
+    const Database = cjsRequire('better-sqlite3');
+    const db = new Database(path.join(tmp, 'blocked.db'));
+    db.exec("DELETE FROM sids; CREATE TRIGGER nowrite BEFORE INSERT ON sids BEGIN SELECT RAISE(ABORT, 'denied'); END;");
+    db.close();
+    const out = nodeStatus(anon, 'mint');
+    assert.equal(out.status, 0);
+    assert.match(out.stdout, /WARNING - loading the cookie key, using the serverSecret alone/);
+    assert.match(out.stdout.trim().split('\n').at(-1), /^c1\./);
+  });
+
   test('a v6Compatible=false node refuses a token from an older version', () => {
     assert.equal(node(b, 'check', 'ARKIME-COOKIE', node(compat, 'mintold')), 'ERR');
   });

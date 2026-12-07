@@ -188,13 +188,13 @@ ArkimeConfig.loaded(() => {
   }
 
   const iframe = ArkimeConfig.get('iframe', 'deny');
-  const keyword = iframe.toLowerCase();
-  if (keyword === 'deny') {
+  const keyword = String(iframe).toLowerCase();
+  if (keyword === 'deny' || keyword === 'none') {
     // the default
   } else if (keyword === 'allow') {
     frameguard = undefined;
     delete cspDirectives.frameAncestors;
-  } else if (keyword === 'sameorigin') {
+  } else if (keyword === 'sameorigin' || keyword === 'self') {
     frameguard = helmet.frameguard({ action: 'sameorigin' });
     cspDirectives.frameAncestors = ["'self'"];
   } else if (/^[^\s;,'"]+$/.test(iframe)) {
@@ -203,7 +203,14 @@ ArkimeConfig.loaded(() => {
   } else {
     console.log(`WARNING - iframe=${ArkimeUtil.sanitizeStr(iframe)} isn't deny, sameorigin, allow or a host that may frame it, using deny`);
   }
-  cspMiddleware = helmet.contentSecurityPolicy({ directives: cspDirectives });
+  try {
+    cspMiddleware = helmet.contentSecurityPolicy({ directives: cspDirectives });
+  } catch (err) {
+    console.log(`WARNING - iframe=${ArkimeUtil.sanitizeStr(iframe)} isn't a valid frame-ancestors source, using deny`, err.message);
+    frameguard = helmet.frameguard({ action: 'deny' });
+    cspDirectives.frameAncestors = ["'none'"];
+    cspMiddleware = helmet.contentSecurityPolicy({ directives: cspDirectives });
+  }
 });
 
 function setCookie (req, res, next) {

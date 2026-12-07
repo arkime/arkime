@@ -1654,21 +1654,32 @@ class Auth {
   static #startCookieKey () {
     if (Auth.#cookieKeyReady) { return; }
     Auth.#cookieKeyReady = Promise.withResolvers();
-    let failed = false;
+    let failures = 0;
+    const useSalt = async (salt) => {
+      Auth.#cookieKey = await pbkdf2(Auth.#serverSecret, `arkime cookie ${salt}`, 300000, 32, 'sha256');
+      Auth.#cookieSalt = salt;
+      Auth.#cookieKeyReady.resolve();
+    };
     const load = async () => {
       try {
-        const salt = await DbStore.cookieSalt();
-        Auth.#cookieKey = await pbkdf2(Auth.#serverSecret, `arkime cookie ${salt}`, 300000, 32, 'sha256');
-        Auth.#cookieSalt = salt;
-        Auth.#cookieKeyReady.resolve();
+        await useSalt(await DbStore.cookieSalt());
+        if (failures) { console.log('INFO - loaded the cookie key'); }
       } catch (err) {
-        // while v6Compatible the key only checks tokens from v6Compatible=false nodes
+        failures++;
         if (DbStore.needed()) {
+          // the sids store was made but can't be read or written, like missing read rights
+          if (failures >= 15) {
+            console.log('ERROR - loading the cookie key, sessions and v6Compatible=false need the sids store', err.message ?? err);
+            process.exit(1);
+          }
           console.log('ERROR - loading the cookie key, trying again in 2s', err.message ?? err);
           setTimeout(load, 2 * 1000).unref();
         } else {
-          if (!failed) { console.log('WARNING - loading the cookie key, trying again every minute', err.message ?? err); }
-          failed = true;
+          // until it loads use the serverSecret alone, while v6Compatible cookies don't use the key
+          if (failures === 1) {
+            console.log('WARNING - loading the cookie key, using the serverSecret alone and trying again every minute', err.message ?? err);
+            await useSalt(DbStore.FIXED_SALT).catch(() => {});
+          }
           setTimeout(load, 60 * 1000).unref();
         }
       }
@@ -2004,7 +2015,7 @@ class DbStore extends expressSession.Store {
   static #ready = Promise.withResolvers();
   static COOKIE_SALT_ID = 'cookiesalt';
   // without a writable users db the cookie key comes from the serverSecret alone, as it used to
-  static #FIXED_SALT = 'no users db';
+  static FIXED_SALT = 'no users db';
   static sessions = false; // set by Auth.initialize when a session authMode needs the store
   static saltRequired = false; // set by Auth.initialize when v6Compatible=false
 
@@ -2098,7 +2109,7 @@ class DbStore extends expressSession.Store {
   // is never pruned, deleting it and restarting the apps makes a new one.
   static async cookieSalt () {
     await DbStore.#ready.promise;
-    if (!DbStore.#sids) { return DbStore.#FIXED_SALT; }
+    if (!DbStore.#sids) { return DbStore.FIXED_SALT; }
 
     let doc = await DbStore.#sids.get(DbStore.COOKIE_SALT_ID);
     if (!doc) {
