@@ -821,6 +821,9 @@
         "setDefault": "Set as default dashboard",
         "unsetDefault": "Unset default dashboard",
         "isDefault": "Default dashboard",
+        "noData": "no data",
+        "showNoData": "Show {count} with no data",
+        "hideNoData": "Hide the ones with no data",
         "defaultSet": "Default dashboard set",
         "defaultUnset": "Default dashboard cleared",
         "defaultUnsetOverview": "Default dashboard cleared; the Overview is the default until you pick one",
@@ -2805,7 +2808,8 @@
       "errorDeleting": "Error deleting shortcut"
     },
     "dashboards": {
-      "listFailed": "Error listing system dashboards"
+      "listFailed": "Error listing system dashboards",
+      "noDataFailed": "Error checking system dashboards for data"
     },
     "crons": {
       "unknownUser": "Unknown user",

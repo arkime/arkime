@@ -821,6 +821,9 @@
         "setDefault": "Définir comme tableau de bord par défaut",
         "unsetDefault": "Retirer le tableau de bord par défaut",
         "isDefault": "Tableau de bord par défaut",
+        "noData": "aucune donnée",
+        "showNoData": "Afficher les {count} sans données",
+        "hideNoData": "Masquer ceux sans données",
         "defaultSet": "Tableau de bord par défaut défini",
         "defaultUnset": "Tableau de bord par défaut effacé",
         "defaultUnsetOverview": "Tableau de bord par défaut effacé ; la Vue d'ensemble est le défaut jusqu'à ce que vous en choisissiez un",
@@ -2805,7 +2808,8 @@
       "errorDeleting": "Erreur lors de la suppression du raccourci"
     },
     "dashboards": {
-      "listFailed": "Erreur lors du listage des tableaux de bord système"
+      "listFailed": "Erreur lors du listage des tableaux de bord système",
+      "noDataFailed": "Erreur lors de la vérification des données des tableaux de bord système"
     },
     "crons": {
       "unknownUser": "Utilisateur inconnu",

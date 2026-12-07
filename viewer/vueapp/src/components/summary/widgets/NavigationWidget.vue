@@ -9,7 +9,9 @@ navigation panel does. Each link opens the Arkime tab with that dashboard
 wrapping strip of chips, so it fits a one-row widget: each folder's name sits
 inline before its dashboards. Clicking a folder's name folds its dashboards
 away (all but the one shown) and back; which are folded is remembered in the
-browser.
+browser. The system dashboards with no sessions in the page's search (its
+time range, expression and view) are left out until asked for, and dimmed
+when they are shown.
 -->
 <template>
   <WidgetCard
@@ -77,7 +79,7 @@ browser.
             :key="d.id"
             :to="linkTo(d.id)"
             class="nav-chip"
-            :class="{ 'nav-chip--current': d.id === currentId }"
+            :class="{ 'nav-chip--current': d.id === currentId, 'nav-chip--no-data': noData.has(d.id) }"
             :title="d.description || d.name">
             <v-icon
               v-if="d.id === defaultId"
@@ -93,6 +95,16 @@ browser.
             {{ d.name }}
           </router-link>
         </template>
+        <button
+          v-if="section.key === 'system' && emptySystem.length > 0"
+          type="button"
+          class="nav-folder-label text-medium-emphasis"
+          @click="showEmpty = !showEmpty">
+          <v-icon
+            :icon="showEmpty ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+            size="x-small"
+            class="me-1" />{{ showEmpty ? $t('sessions.summary.config.hideNoData') : $t('sessions.summary.config.showNoData', { count: emptySystem.length }) }}
+        </button>
       </template>
     </div>
   </WidgetCard>
@@ -105,7 +117,7 @@ import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import WidgetCard from './WidgetCard.vue';
 import { createShareableService } from '../../users/ShareableService';
-import { loadSystemDashboards, defaultDashboardId } from '../systemDashboards';
+import { loadSystemDashboards, loadNoDataDashboards, pageSearchParams, defaultDashboardId, splitEmptyDashboards } from '../systemDashboards';
 import { localizeDashboard } from '../dashboardI18n';
 import { groupDashboards } from '../dashboardFolders';
 
@@ -127,8 +139,14 @@ defineEmits(['edit', 'remove']);
 const title = computed(() => props.widget.title || t('sessions.summary.navigationView'));
 const saved = ref([]);
 const system = ref([]); // as read, with their translations
+// the ones with no sessions in the page's search are left out, not the
+// default or the one open, until asked for
+const showEmpty = ref(false);
+const noData = ref(new Set());
+const systemSplit = computed(() => splitEmptyDashboards(system.value, noData.value, [defaultId.value, currentId.value]));
+const emptySystem = computed(() => systemSplit.value.hidden);
 // in the page's language (a switch redraws them)
-const systemShown = computed(() => system.value.map(d => ({ shown: localizeDashboard(d, locale.value), english: d.data?.folder }))
+const systemShown = computed(() => (showEmpty.value ? system.value : systemSplit.value.shown).map(d => ({ shown: localizeDashboard(d, locale.value), english: d.data?.folder }))
   .map(({ shown: d, english }) => ({ id: d.id, name: d.name, description: d.description, folder: d.data?.folder, folderKey: english })));
 const loading = ref(false);
 
@@ -190,6 +208,16 @@ onMounted(load);
 // highlight follows the url on its own), so only a save, rename or delete
 // refetches them
 watch(() => props.dashboardsVersion, load);
+
+// which have data depends on the search (not on which dashboard is open)
+const searchParams = computed(() => pageSearchParams(store, route));
+const loadNoData = async () => {
+  const params = searchParams.value;
+  const empty = await loadNoDataDashboards(params);
+  if (JSON.stringify(params) === JSON.stringify(searchParams.value)) { noData.value = empty; }
+};
+onMounted(loadNoData);
+watch(() => JSON.stringify(searchParams.value), loadNoData);
 </script>
 
 <style scoped>
@@ -238,6 +266,10 @@ watch(() => props.dashboardsVersion, load);
 .nav-folder-label:focus-visible {
   text-decoration: underline;
 }
+.nav-chip--no-data {
+  opacity: 0.6;
+}
+
 .nav-folder-count {
   opacity: 0.8;
 }

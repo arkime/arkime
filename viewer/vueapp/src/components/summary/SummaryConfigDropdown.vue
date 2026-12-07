@@ -161,7 +161,7 @@ SPDX-License-Identifier: Apache-2.0
         </v-list-item>
         <v-list-item
           v-else
-          :class="{ 'ps-8': row.indent, 'config-current': row.item.id === currentId }"
+          :class="{ 'ps-8': row.indent, 'config-current': row.item.id === currentId, 'config-no-data': noData.has(row.item.id) }"
           @click="loadConfig(row.item)">
           <div class="d-flex justify-space-between align-center w-100">
             <span class="config-name">
@@ -175,6 +175,9 @@ SPDX-License-Identifier: Apache-2.0
                 icon="mdi-view-dashboard-outline"
                 class="me-1" />
               {{ row.item.name }}
+              <small
+                v-if="noData.has(row.item.id)"
+                class="text-medium-emphasis ms-1">({{ $t('sessions.summary.config.noData') }})</small>
             </span>
             <span
               class="config-actions"
@@ -200,6 +203,17 @@ SPDX-License-Identifier: Apache-2.0
           </v-tooltip>
         </v-list-item>
       </template>
+      <!-- the dashboards with no sessions in the page's search, left out
+           unless asked for -->
+      <v-list-item
+        v-if="emptySystem.length > 0 && !search"
+        class="text-medium-emphasis"
+        @click="showEmpty = !showEmpty">
+        <v-icon
+          :icon="showEmpty ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+          class="me-1" />
+        <small>{{ showEmpty ? $t('sessions.summary.config.hideNoData') : $t('sessions.summary.config.showNoData', { count: emptySystem.length }) }}</small>
+      </v-list-item>
 
       <v-divider v-if="savedRows.length > 0 || loading" />
 
@@ -351,7 +365,7 @@ import { useI18n } from 'vue-i18n';
 import { createShareableService } from '../users/ShareableService';
 import UserService from '../users/UserService';
 import SummaryConfigSaveModal from './SummaryConfigSaveModal.vue';
-import { loadSystemDashboards, defaultDashboardId, pickedDefaultId, FALLBACK_DEFAULT_ID } from './systemDashboards';
+import { loadSystemDashboards, loadNoDataDashboards, pageSearchParams, defaultDashboardId, pickedDefaultId, splitEmptyDashboards, FALLBACK_DEFAULT_ID } from './systemDashboards';
 import { localizeDashboard } from './dashboardI18n';
 import { blankDashboard } from './dashboardConfig';
 import { dashboardRows, folderOf, loadOpenFolders, saveOpenFolders } from './dashboardFolders';
@@ -428,7 +442,14 @@ const openIn = (prefix) => new Set([...openFolders.value].filter(k => k.startsWi
 // their dashboards), everything sorted by name; the search box filters the
 // dashboards and opens every folder holding a match
 // the system dashboards in the page's language (a switch redraws them)
-const systemRows = computed(() => dashboardRows(systemDashboards.value.map(d => localizeDashboard(d, locale.value)), { locale: locale.value, openFolders: openIn('y:'), term: search.value }));
+// the dashboards with no sessions in the page's search are left out (not
+// the user's default or the one open) until asked for or searched for
+const showEmpty = ref(false);
+const noData = ref(new Set()); // the system dashboards with no sessions in the page's search
+const systemSplit = computed(() => splitEmptyDashboards(systemDashboards.value, noData.value, [defaultId.value, currentId.value]));
+const emptySystem = computed(() => systemSplit.value.hidden);
+const listedSystem = computed(() => (showEmpty.value || search.value ? systemDashboards.value : systemSplit.value.shown));
+const systemRows = computed(() => dashboardRows(listedSystem.value.map(d => localizeDashboard(d, locale.value)), { locale: locale.value, openFolders: openIn('y:'), term: search.value }));
 const savedRows = computed(() => dashboardRows(configs.value, { locale: locale.value, openFolders: openIn('s:'), term: search.value }));
 
 // Load the system dashboards (re-read so one added on the viewer shows up)
@@ -438,11 +459,13 @@ const loadConfigs = async () => {
   error.value = '';
 
   try {
-    const [systemList, response] = await Promise.all([
+    const [systemList, response, empty] = await Promise.all([
       loadSystemDashboards({ refresh: true }).catch(() => systemDashboards.value),
-      SummaryConfigService.list()
+      SummaryConfigService.list(),
+      loadNoDataDashboards(pageSearchParams(store, route))
     ]);
     systemDashboards.value = systemList;
+    noData.value = empty;
     configs.value = response.data || [];
   } catch (err) {
     error.value = err.text || String(err);
@@ -691,5 +714,8 @@ const onImportFile = async (evt) => {
 }
 .config-current {
   background-color: rgba(var(--v-theme-foreground-accent), 0.15);
+}
+.config-no-data .config-name {
+  opacity: 0.7;
 }
 </style>

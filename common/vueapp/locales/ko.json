@@ -821,6 +821,9 @@
         "setDefault": "기본 대시보드로 설정",
         "unsetDefault": "기본 대시보드 해제",
         "isDefault": "기본 대시보드",
+        "noData": "데이터 없음",
+        "showNoData": "데이터가 없는 {count}개 표시",
+        "hideNoData": "데이터가 없는 항목 숨기기",
         "defaultSet": "기본 대시보드가 설정되었습니다",
         "defaultUnset": "기본 대시보드가 해제되었습니다",
         "defaultUnsetOverview": "기본 대시보드를 해제했습니다. 선택할 때까지 개요가 기본입니다",
@@ -2805,7 +2808,8 @@
       "errorDeleting": "바로가기 삭제 오류"
     },
     "dashboards": {
-      "listFailed": "시스템 대시보드 목록을 가져오지 못했습니다"
+      "listFailed": "시스템 대시보드 목록을 가져오지 못했습니다",
+      "noDataFailed": "시스템 대시보드의 데이터를 확인하는 중 오류가 발생했습니다"
     },
     "crons": {
       "unknownUser": "알 수 없는 사용자",

@@ -821,6 +821,9 @@
         "setDefault": "デフォルトダッシュボードに設定",
         "unsetDefault": "デフォルトダッシュボードを解除",
         "isDefault": "デフォルトダッシュボード",
+        "noData": "データなし",
+        "showNoData": "データのない {count} 件を表示",
+        "hideNoData": "データのないものを非表示",
         "defaultSet": "デフォルトダッシュボードを設定しました",
         "defaultUnset": "デフォルトダッシュボードを解除しました",
         "defaultUnsetOverview": "既定のダッシュボードを解除しました。選択するまでは概要が既定です",
@@ -2805,7 +2808,8 @@
       "errorDeleting": "ショートカットの削除エラー"
     },
     "dashboards": {
-      "listFailed": "システムダッシュボードの一覧取得に失敗しました"
+      "listFailed": "システムダッシュボードの一覧取得に失敗しました",
+      "noDataFailed": "システムダッシュボードのデータ確認中にエラーが発生しました"
     },
     "crons": {
       "unknownUser": "不明なユーザー",

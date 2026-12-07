@@ -821,6 +821,9 @@
         "setDefault": "Establecer como panel predeterminado",
         "unsetDefault": "Quitar panel predeterminado",
         "isDefault": "Panel predeterminado",
+        "noData": "sin datos",
+        "showNoData": "Mostrar {count} sin datos",
+        "hideNoData": "Ocultar los que no tienen datos",
         "defaultSet": "Panel predeterminado establecido",
         "defaultUnset": "Panel predeterminado eliminado",
         "defaultUnsetOverview": "Panel predeterminado borrado; la Vista general es el predeterminado hasta que elija uno",
@@ -2805,7 +2808,8 @@
       "errorDeleting": "Error al eliminar el atajo"
     },
     "dashboards": {
-      "listFailed": "Error al listar los paneles del sistema"
+      "listFailed": "Error al listar los paneles del sistema",
+      "noDataFailed": "Error al comprobar si los paneles del sistema tienen datos"
     },
     "crons": {
       "unknownUser": "Usuario desconocido",

@@ -222,6 +222,39 @@ class BuildQuery {
   }
 
   // ----------------------------------------------------------------------------
+  /**
+   * An expression as a query filter, with the user's shortcuts (so a shared
+   * one such as $internal works) but none of their forced expressions, views
+   * or time limits, to AND onto a query build made: eg a system dashboard's
+   * filter, to see whether any session of a search matches it.
+   * @param {object} req - the request, for its user's shortcuts
+   * @param {string} expression - the search expression
+   * @returns {Promise<object>} the filter; throws when it doesn't parse
+   */
+  static async expressionFilter (req, expression) {
+    let shortcuts;
+    try {
+      shortcuts = await Db.getShortcutsCache(req.user);
+    } catch (err) {
+      console.log('ERROR - fetching shortcuts cache for an expression filter', util.inspect(err, false, 50));
+    }
+    arkimeparser.parser.yy = {
+      views: {},
+      fieldsMap: Config.getFieldsMap(),
+      dbFieldsMap: Config.getDBFieldsMap(),
+      prefix: internals.prefix,
+      emailSearch: true,
+      shortcuts: shortcuts || {},
+      defaultShortcuts: internals.defaultShortcuts,
+      shortcutTypeMap: internals.shortcutTypeMap
+    };
+    const filter = [arkimeparser.parse(expression)];
+    const err = await BuildQuery.lookupQueryItems(filter);
+    if (err) { throw err; }
+    return filter[0];
+  }
+
+  // ----------------------------------------------------------------------------
   /* This method fixes up parts of the query that jison builds to what ES actually
    * understands.  This includes using the collapse function and the filename mapping.
    */
