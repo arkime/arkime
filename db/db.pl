@@ -360,6 +360,38 @@ sub uriEscape
     return $str;
 }
 ################################################################################
+sub esDocCount
+{
+    my ($index) = @_;
+    my $cat = esGet("/_cat/indices/$index?format=json", 1);
+    return (ref $cat eq "ARRAY" && @{$cat}) ? $cat->[0]->{'docs.count'} : "?";
+}
+################################################################################
+# Replace the $name alias with a real index, using the mapping and settings of $real, the index it points to.
+# $real is only deleted after esCopy verifies the copy.
+sub esRecreateFromAlias
+{
+    my ($name, $real) = @_;
+
+    my $mappings = esGet("/$real/_mapping")->{$real}->{mappings};
+    my $settings = esGet("/$real/_settings?flat_settings=true")->{$real}->{settings};
+    my %newSettings;
+    foreach my $key ("index.number_of_shards", "index.number_of_replicas", "index.auto_expand_replicas", "index.priority") {
+        $newSettings{$key} = $settings->{$key} if (defined $settings->{$key});
+    }
+    my @otherAliases = grep { $_ ne $name } keys %{esGet("/$real/_alias", 1)->{$real}->{aliases} // {}};
+
+    esAlias("remove", $real, $name, 1);
+    my $result = esPut("/$name?master_timeout=${ESTIMEOUT}s", to_json({settings => \%newSettings, mappings => $mappings}), 1);
+    if (!$NOCHANGES && !$result->{acknowledged}) {
+        esAlias("add", $real, $name, 1);
+        die "ERROR - Couldn't create $name, put the alias back to $real: " . to_json($result) . "\n";
+    }
+    esCopy($real, $name);
+    esAlias("add", $name, $_, 1) foreach (@otherAliases);
+    esDelete("/$real", 1);
+}
+################################################################################
 sub esCheckAlias
 {
     my ($alias, $index) = @_;
@@ -1484,7 +1516,8 @@ addECSMap('null', "timestamp", "\@timestamp");
 sub ecsFieldsUpdate
 {
     foreach my $key (keys (%ECSMAP)) {
-        esPost("/${PREFIX}fields/_update/$key", qq({"doc":{"fieldECS": "$ECSMAP{$key}->{fieldECS}"}}), 1);
+        # fields_v30 like fieldsUpdate, the fields alias can point to two indices during repair
+        esPost("/${PREFIX}fields_v30/_update/$key", qq({"doc":{"fieldECS": "$ECSMAP{$key}->{fieldECS}"}}), 1);
     }
 
     #print '{"properties":' . to_json(\%ECSPROP) . "}\n";
@@ -10291,9 +10324,7 @@ $policy = qq/{
 
         if (!defined $indices{$i} && defined $aliases{$i}) {
             my $real = $aliases{$i}->{index};
-            my $cat = esGet("/_cat/indices/$real?format=json", 1);
-            my $count = (ref $cat eq "ARRAY" && @{$cat}) ? $cat->[0]->{'docs.count'} : "?";
-            print "??? '$i' is an alias to index '$real' with $count items, probably from an Elasticsearch upgrade, do you want to rename '$real' back to '$i'? ";
+            print "??? '$i' is an alias to index '$real' with " . esDocCount($real) . " items, probably from an Elasticsearch upgrade, do you want to rename '$real' back to '$i'? ";
             my $choice = waitForRE(qr/^[yn]?$/, "([y]/n)?");
 
             if ($choice ne "n") {
@@ -10388,6 +10419,24 @@ $policy = qq/{
     if (!defined $templates{"${PREFIX}history_v1_template"}) {
         $UPGRADEALLSESSIONS = 0;
         historyUpdate();
+    }
+
+    # cont3xt exits at startup when its indices are aliases, there are no create functions so use the mapping of the index the alias points to
+    my $cont3xtAliases = esGet("/_cat/aliases/cont3xt_*?format=json", 1);
+    my %seenAliases;
+    foreach my $alias (ref $cont3xtAliases eq "ARRAY" ? @{$cont3xtAliases} : ()) {
+        my ($name, $real) = ($alias->{alias}, $alias->{index});
+        next if ($name !~ /^cont3xt_(links|views|overviews|history)$/);
+        next if ($seenAliases{$name}++);
+
+        print "??? '$name' is an alias to index '$real' with " . esDocCount($real) . " items, probably from an Elasticsearch upgrade, make sure cont3xt is stopped, do you want to rename '$real' back to '$name'? ";
+        my $choice = waitForRE(qr/^[yn]?$/, "([y]/n)?");
+        if ($choice ne "n") {
+            print "    Renaming $real -> $name\n";
+            esRecreateFromAlias($name, $real);
+        } else {
+            print "    NOT renaming $real -> $name\n";
+        }
     }
 
     my $mapping = esGet("/${PREFIX}files_v30/_mapping", 1);
