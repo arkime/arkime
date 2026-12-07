@@ -761,7 +761,6 @@ if ($main::cmd eq "--fix") {
     doReip();
 } elsif ($main::cmd eq "--fuzz") {
     doGeo();
-    local $ENV{ASAN_OPTIONS} = "fast_unwind_on_malloc=0";
     local $ENV{G_SLICE} = "always-malloc";
     my @cmd = ("../capture/fuzzloch-capture", "-max_len=8196", "-timeout=5", @ARGV);
     print join(' ', @cmd), "\n";

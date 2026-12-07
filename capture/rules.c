@@ -966,8 +966,10 @@ LOCAL void arkime_rules_match(ArkimeSession_t *const session, ArkimeRule_t *cons
         if (rule->prog) {
             GString *explain = g_string_new(NULL);
             arkime_rulesv2_explain(rule->prog, session, packet, triggerField, triggerValue, explain);
+#ifndef FUZZLOCH // still build the explain so it gets fuzzed, just don't spam the log
             if (explain->len > 0)
                 LOG("%s - %s - %s", rule->name, ipStr, explain->str);
+#endif
             g_string_free(explain, TRUE);
         }
     }

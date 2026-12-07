@@ -1340,7 +1340,11 @@ LOCAL void arkime_config_load()
     config.interface        = arkime_config_str_list(keyfile, "interface", NULL);
     config.pcapDir          = arkime_config_str_list(keyfile, "pcapDir", "/opt/arkime/raw");
     config.bpf              = arkime_config_str(keyfile, "bpf", NULL);
+#ifdef FUZZLOCH
+    config.yara             = NULL; // yara scans every packet, slow under ASAN and not our code to fuzz
+#else
     config.yara             = arkime_config_str(keyfile, "yara", NULL);
+#endif
     config.rirFile          = arkime_config_str(keyfile, "rirFile", NULL);
     config.ouiFile          = arkime_config_str(keyfile, "ouiFile", NULL);
     config.geoASNFile       = arkime_config_str_list(keyfile, "geoASNFile", NULL);
