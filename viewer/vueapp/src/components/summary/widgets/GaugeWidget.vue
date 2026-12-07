@@ -5,7 +5,8 @@ SPDX-License-Identifier: Apache-2.0
 Gauge widget: one metric over the whole result set (session count, or a
 field's sum/avg/min/max/unique count) drawn against a maximum on a track
 (an arc, a ring or a bar, see gaugeShapes), colored by the widget's warning /
-critical thresholds. Self-fetches
+critical thresholds; or as a percentage of the metric over another search
+(percent, percentOf) on a track to 100%. Self-fetches
 /api/sessions/summary (global search AND the widget's local filter) the same
 way the metric widget does.
 -->
@@ -66,7 +67,12 @@ way the metric widget does.
           :y="shape.label.y"
           :text-anchor="shape.label.anchor"
           class="gauge-label">
-          {{ metricLabel }}<template v-if="max"> / {{ formatMax }}</template>
+          <template v-if="percent">
+            {{ $t('sessions.summary.widget.percentOfValue', { value: format(rows[0]?.value), total: format(rows[0]?.of) }) }}
+          </template>
+          <template v-else>
+            {{ metricLabel }}<template v-if="max"> / {{ formatMax }}</template>
+          </template>
         </text>
       </svg>
     </div>
@@ -78,7 +84,8 @@ import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import WidgetCard from './WidgetCard.vue';
 import { useSpigraphWidget } from './useSpigraphWidget';
-import { fetchMetric, formatMetricValue, metricLabel as metricLabelFor } from './widgetData';
+import { fetchMetric, formatMetricValue, metricLabel as metricLabelFor, percentOfTotal, formatPercent } from './widgetData';
+import { showsPercent } from './viewModes';
 import { gaugeShape } from './gaugeShapes';
 
 const { t } = useI18n();
@@ -103,7 +110,9 @@ const { loading, error, fetchData } = useSpigraphWidget(
 );
 
 const hasData = computed(() => rows.value.length > 0);
-const value = computed(() => rows.value[0]?.value || 0);
+// the number as a percentage of the percentOf search's (fetchMetric's of)
+const percent = computed(() => showsPercent(props.widget));
+const value = computed(() => (percent.value ? percentOfTotal(rows.value[0]) ?? 0 : rows.value[0]?.value || 0));
 
 const metricType = computed(() => props.widget.metricType || 'sessions');
 const metricAgg = computed(() => props.widget.metricAgg || 'sum');
@@ -111,10 +120,11 @@ const metricLabel = computed(() => metricLabelFor(metricType.value, metricAgg.va
 const title = computed(() => props.widget.title || `${t('sessions.summary.gaugeView')}: ${metricLabel.value}`);
 
 const format = (v) => formatMetricValue(metricType.value, v, metricAgg.value);
-const formatted = computed(() => format(value.value));
+const formatted = computed(() => (percent.value ? formatPercent(percentOfTotal(rows.value[0])) : format(value.value)));
 
-// the track's full value: the configured maximum, else the value itself (a full track)
-const max = computed(() => (props.widget.gaugeMax > 0 ? props.widget.gaugeMax : 0));
+// the track's full value: the configured maximum, else the value itself (a
+// full track); a percentage's is 100
+const max = computed(() => (percent.value ? 100 : props.widget.gaugeMax > 0 ? props.widget.gaugeMax : 0));
 const formatMax = computed(() => format(max.value));
 const fraction = computed(() => {
   if (!max.value) { return value.value > 0 ? 1 : 0; }

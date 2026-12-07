@@ -58,8 +58,8 @@ const {
   graphFromSpigraphQuery, spigraphQueryFromGraph, graphOnSpigraph, graphDrawnAsWidget, graphIsHierarchyFed, sameSpigraphGraph,
   migrateDashboard, DASHBOARD_VERSION
 } = await import('../viewer/vueapp/src/components/summary/dashboardConfig.js');
-const { viewModeLabelKey, fieldCountLimits, MAX_FIELDS, metricAggsFor, allowsCompare, isMoversMode, COMPARE_BASELINE_HOURS, hasLevels, boxMetric, boxRank, isFieldPair, isFlowMapMode, fieldUsableBy } = await import('../viewer/vueapp/src/components/summary/widgets/viewModes.js');
-const { widgetFullPageLink, widgetFields, hierarchyFields, defaultWidgetTitle, pageExpression, combinedExpression, metricHistoKey, compareOffset, widgetThresholds, thresholdColor, summaryRequestWidget, circleColorFieldUsable, circleColorDbField, moversRows, sortMovers, nextSort, tableSort, withTableSort, compareItems, isNumericField, formatMetricValue, metricLabel } = await import('../viewer/vueapp/src/components/summary/widgets/widgetData.js');
+const { viewModeLabelKey, fieldCountLimits, MAX_FIELDS, metricAggsFor, allowsCompare, isMoversMode, COMPARE_BASELINE_HOURS, hasLevels, boxMetric, boxRank, isFieldPair, isFlowMapMode, fieldUsableBy, allowsPercent, showsPercent } = await import('../viewer/vueapp/src/components/summary/widgets/viewModes.js');
+const { widgetFullPageLink, widgetFields, hierarchyFields, defaultWidgetTitle, pageExpression, combinedExpression, metricHistoKey, compareOffset, widgetThresholds, thresholdColor, summaryRequestWidget, circleColorFieldUsable, circleColorDbField, moversRows, sortMovers, nextSort, tableSort, withTableSort, compareItems, isNumericField, formatMetricValue, metricLabel, percentOfTotal, percentNumber, formatPercent } = await import('../viewer/vueapp/src/components/summary/widgets/widgetData.js');
 const { seriesMath, bucketSeconds, widgetSeriesMath, MOVING_AVG_BUCKETS } = await import('../viewer/vueapp/src/components/summary/widgets/seriesMath.js');
 const { findTreeRoot, buildConnectionTree, MAX_TREE_CHILDREN, MAX_TREE_NODES } = await import('../viewer/vueapp/src/components/summary/widgets/connectionTree.js');
 const { showsOwnLayout, defaultDashboardId, FALLBACK_DEFAULT_ID } = await import('../viewer/vueapp/src/components/summary/systemDashboards.js');
@@ -1294,5 +1294,59 @@ describe('float field metrics', () => {
     assert.equal(metricLabel('rtp.jitter-max', 'max', t), 'Max Jitter');
     assert.equal(metricLabel('rtp.mos', 'avg', t), 'Average MOS');
     assert.equal(metricLabel('rtp.mos', 'max', t), 'Max MOS');
+  });
+});
+
+describe('percentage metrics', () => {
+  test('a gauge or an unsplit metric of a count or a sum', () => {
+    assert.equal(allowsPercent({ viewMode: 'metric' }), true);
+    assert.equal(allowsPercent({ viewMode: 'gauge', metricType: 'bytes' }), true);
+    assert.equal(allowsPercent({ viewMode: 'metric', metricType: 'bytes', metricAgg: 'sum' }), true);
+    assert.equal(allowsPercent({ viewMode: 'metric', field: 'ip.src' }), false, 'a split metric has no one number');
+    assert.equal(allowsPercent({ viewMode: 'metric', metricType: 'bytes', metricAgg: 'avg' }), false, 'no share of an average');
+    assert.equal(allowsPercent({ viewMode: 'gauge', metricType: 'bytes', metricAgg: 'cardinality' }), false);
+    assert.equal(allowsPercent({ viewMode: 'bar' }), false);
+    assert.equal(allowsPercent(undefined), false);
+    assert.equal(showsPercent({ viewMode: 'metric' }), false, 'only when asked');
+    assert.equal(showsPercent({ viewMode: 'metric', percent: true }), true);
+    assert.equal(showsPercent({ viewMode: 'metric', percent: true, field: 'ip.src' }), false, 'a saved percent a field has since split');
+  });
+
+  test('normalized from a saved widget', () => {
+    const w = normalizeWidget({ viewMode: 'metric', percent: true, percentOf: 'crypto.kex == EXISTS!' });
+    assert.equal(w.percent, true);
+    assert.equal(w.percentOf, 'crypto.kex == EXISTS!');
+    const bad = normalizeWidget({ viewMode: 'metric', percent: 'yes', percentOf: { a: 1 } });
+    assert.equal(bad.percent, false);
+    assert.equal(bad.percentOf, '');
+    assert.equal(normalizeWidget({ viewMode: 'metric' }).percent, false);
+  });
+
+  test('no share of nothing', () => {
+    assert.equal(percentOfTotal({ value: 5, of: 10 }), 50);
+    assert.equal(percentOfTotal({ value: 15, of: 10 }), 150, 'over 100 when the search is not within percentOf');
+    assert.equal(percentOfTotal({ value: 0, of: 10 }), 0);
+    assert.equal(percentOfTotal({ of: 10 }), 0);
+    for (const row of [{ value: 0, of: 0 }, { value: 5, of: 0 }, { value: 5 }, { value: 5, of: -3 }, { value: 5, of: Infinity }, { value: 5, of: NaN }, { value: Infinity, of: 10 }, undefined, null]) {
+      assert.equal(percentOfTotal(row), null, JSON.stringify(row));
+    }
+  });
+
+  test('never rounded to 0 or 100 when it is not', () => {
+    assert.equal(formatPercent(50), '50%');
+    assert.equal(formatPercent(100 / 3), '33.3%');
+    assert.equal(formatPercent(200 / 3), '66.7%');
+    assert.equal(formatPercent(0), '0%');
+    assert.equal(formatPercent(100), '100%');
+    assert.equal(formatPercent(150), '150%');
+    assert.equal(formatPercent(1e-5), '<0.1%');
+    assert.equal(formatPercent(99.99), '>99.9%');
+    assert.equal(formatPercent(100.01), '<100.1%');
+    assert.equal(formatPercent(null), '-');
+    assert.equal(formatPercent(undefined), '-');
+    assert.equal(formatPercent(NaN), '-');
+    assert.equal(formatPercent(Infinity), '-');
+    assert.equal(percentNumber(3.25), '3.3');
+    assert.equal(percentNumber(null), '');
   });
 });

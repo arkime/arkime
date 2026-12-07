@@ -54,6 +54,8 @@ export const makeWidgetDef = (fieldExp, overrides = {}) => {
     gaugeCrit: 0, // the critical level, red at or above it (0 = none)
     moversShow: 'all', // movers: 'all' changes, only 'new' values or only 'gone' ones
     seriesMath: '', // timeline/area: 'rate' per second, 'movingAvg' or 'cumulative' running total ('' = none)
+    percent: false, // gauge/unsplit metric: the number as a percentage of percentOf's
+    percentOf: '', // the search the percentage is of ('' = every session the page searches)
     compare: '', // timeline/area/metric: also the same window an 'hour', a 'day', a 'week' or 'fourWeeks' earlier ('' = no)
     annotations: [], // timeline/area: notes and searches drawn over it (timelineAnnotations.js)
     text: '', // markdown widget content
@@ -113,6 +115,8 @@ export const normalizeWidget = (w) => {
     gaugeShape: GAUGE_SHAPES.includes(w.gaugeShape) ? w.gaugeShape : 'arc',
     gaugeWarn: nonNeg(w.gaugeWarn),
     gaugeCrit: nonNeg(w.gaugeCrit),
+    percent: w.percent === true,
+    percentOf: str(w.percentOf),
     compare: COMPARES.includes(w.compare) ? w.compare : '',
     seriesMath: SERIES_MATHS.includes(w.seriesMath) ? w.seriesMath : '',
     moversShow: MOVERS_SHOWS.includes(w.moversShow) ? w.moversShow : 'all',
