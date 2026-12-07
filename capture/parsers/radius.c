@@ -33,6 +33,18 @@ LOCAL const char *radius_code_name(uint8_t code)
         return "status-server";
     case 13:
         return "status-client";
+    case 40:
+        return "disconnect-request";
+    case 41:
+        return "disconnect-ack";
+    case 42:
+        return "disconnect-nak";
+    case 43:
+        return "coa-request";
+    case 44:
+        return "coa-ack";
+    case 45:
+        return "coa-nak";
     default:
         return NULL;
     }
@@ -132,7 +144,8 @@ LOCAL void radius_udp_classify(ArkimeSession_t *session, const uint8_t *data, in
     if ((session->port1 >= 1812 && session->port1 <= 1813) ||
         (session->port1 >= 1645 && session->port1 <= 1646) ||
         (session->port2 >= 1812 && session->port2 <= 1813) ||
-        (session->port2 >= 1645 && session->port2 <= 1646)) {
+        (session->port2 >= 1645 && session->port2 <= 1646) ||
+        session->port1 == 3799 || session->port2 == 3799) {
         arkime_parsers_register(session, radius_udp_parser, 0, 0);
         arkime_session_add_protocol(session, "radius");
     }
@@ -189,4 +202,8 @@ void arkime_parser_init()
     arkime_parsers_classifier_register_udp("radius", NULL, 0, (const uint8_t *)"\x03", 1, radius_udp_classify);
     arkime_parsers_classifier_register_udp("radius", NULL, 0, (const uint8_t *)"\x04", 1, radius_udp_classify);
     arkime_parsers_classifier_register_udp("radius", NULL, 0, (const uint8_t *)"\x05", 1, radius_udp_classify);
+    // Access-Challenge, Status-Server/Client, and the RFC 5176 Disconnect and CoA codes
+    static const uint8_t moreCodes[] = {11, 12, 13, 40, 41, 42, 43, 44, 45};
+    for (int i = 0; i < (int)sizeof(moreCodes); i++)
+        arkime_parsers_classifier_register_udp("radius", NULL, 0, moreCodes + i, 1, radius_udp_classify);
 }

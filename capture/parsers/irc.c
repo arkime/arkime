@@ -126,5 +126,7 @@ void arkime_parser_init()
     arkime_parsers_classifier_register_tcp("irc", NULL, 0, (uint8_t *)"NICK ", 5, irc_classify);
     arkime_parsers_classifier_register_tcp("irc", NULL, 0, (uint8_t *)"USER ", 5, irc_classify);
     arkime_parsers_classifier_register_tcp("irc", NULL, 0, (uint8_t *)"CAP REQ ", 8, irc_classify);
+    arkime_parsers_classifier_register_tcp("irc", NULL, 0, (uint8_t *)"CAP LS", 6, irc_classify);
+    arkime_parsers_classifier_register_tcp("irc", NULL, 0, (uint8_t *)"PRIVMSG ", 8, irc_classify);
 }
 

@@ -447,6 +447,7 @@ void arkime_session_flip_src_dst(ArkimeSession_t *session)
     FLIP_BITS(session->synSet);
     FLIP_BITS(session->outOfOrder);
     FLIP_BITS(session->ackedUnseenSegment);
+    FLIP_BITS(session->outerSeen);
 
     // tcpData/sctpData are a union, and tcpFlagAckCnt shares one with the
     // non-directional icmpInfo, so only flip what the ip protocol says is there.

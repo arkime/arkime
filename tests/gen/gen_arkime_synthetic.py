@@ -64,7 +64,18 @@ Layout:
   - quic_1rtt (7 packets)
   - quic_ja4l (2 sessions, 12 packets)
   - sip_sdp_rtp (15 sessions, SIP SDP bodies over UDP and TCP, RTP with loss, reorder, jitter, duplicates and a restart, RTCP, STUN then RTP)
-  - tls_hello_small_records (2 sessions, 18 packets, appended last)
+  - tls_hello_small_records (2 sessions, 18 packets)
+  - zeek_trace_fixes (15 sessions, IRC, Transfer-Encoding lists, NTP control and private,
+    DNS with two or no questions and server only TCP, SSLv2, DTLS fragments, SMTP banner,
+    SOCKS5 IPv6)
+  - dhcpv6_leases (3 sessions, 5 packets, IA_NA, IA_TA and IA_PD leases, one relayed)
+  - malcolm_parser_fixes (19 sessions, SMTP and FTP without banners, DCE/RPC alter context,
+    HSRP hello, short form Kerberos, RADIUS CoA, MySQL greeting only, bare RDP, older QUIC
+    versions, MPLS pseudowire)
+  - tunnel_outer_sides (2 sessions, 9 packets, VXLAN tunnel starting with the SYN-ACK, VXLAN mirror)
+  - classifier_rejects (7 sessions, high bit bytes that aren't SSLv2 on TLS sessions, MPLS
+    pseudowires with and without a control word, FTP and LMTP banners that name smtp or lmtp)
+  - sslv2_resumed (1 session, a capture with only the server's SSLv2 ServerHello resuming a session)
 
 Run from the tests directory:  python3 gen/gen_arkime_synthetic.py
 main() shifts every section after the legacy() blob so file timestamps never run backwards
@@ -75,6 +86,7 @@ Each section function below documents the session(s) it generates.
 import socket
 import struct
 import sys
+import uuid
 
 # Packets accumulated before per-session generator code existed
 # (zlib-compressed pcap prefix, including the 24-byte global header)
@@ -6315,8 +6327,9 @@ def sec_tls_hello_reassembly(small_records=False):
     return out
 
 
-def _quic_initial(dcid, pn, frames, bad_tag=False, v2=False):
-    # QUIC v1 (or v2) client Initial with a 1 byte packet number, padded to a 1200 byte datagram
+def _quic_initial(dcid, pn, frames, bad_tag=False, v2=False, version=None, salt=None):
+    # QUIC v1 (or v2) client Initial with a 1 byte packet number, padded to a 1200 byte datagram.
+    # version and salt make one for another version that uses the v1 labels
     import hashlib
     import hmac
     from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
@@ -6330,6 +6343,8 @@ def _quic_initial(dcid, pn, frames, bad_tag=False, v2=False):
     if v2:
         salt = bytes.fromhex('0dede3def700a6db819381be6e269dcbf9bd2ed9')
         version, first, prefix = 0x6b3343cf, 0xd0, b'quicv2 '
+    elif version is not None:
+        first, prefix = 0xc0, b'quic '
     else:
         salt = bytes.fromhex('38762cf7f55934b34d179ae6a4c80cadccbb7f0a')
         version, first, prefix = 1, 0xc0, b'quic '
@@ -8205,6 +8220,706 @@ def sec_sip_sdp_rtp():
     return out
 
 
+def sec_zeek_trace_fixes():
+    # Append sessions for the parser fixes found comparing Arkime with tshark and
+    # Zeek on the Zeek btest traces (Ethernet linktype, 10.9.120.x - 10.9.127.x):
+    #   1. 10.9.120.1:50120 -> :6667 IRC whose first line is PRIVMSG, expect irc not http
+    #   2. 10.9.120.3:50121 -> :6667 IRC that starts with CAP LS, expect irc and nick zeekfix
+    #   3. 10.9.121.1:50130 -> :80 POST with Transfer-Encoding: gzip, chunked, the chunked
+    #      body is gzip data, expect the request body decoded from the chunks (gzip magic)
+    #   4. 10.9.121.3:50131 -> :80 POST with Transfer-Encoding: chunked, gzip, chunked isn't
+    #      the last coding so the request isn't chunked, 400 Bad Request
+    #   5. 10.9.122.1:40001 -> :123 NTP mode 6 readvar request (48 bytes, byte 1 is the
+    #      opcode 2, not a stratum), 12 byte readstat, a response, then a mode 3 client
+    #      packet, expect ntp with control and client modes, stratum only from mode 3
+    #   6. 10.9.122.3:40002 -> :123 NTP mode 7 monlist request (8 bytes) and its response,
+    #      expect ntp mode private version 2
+    #   7. 10.9.123.1:40010 -> :53 DNS query and response with two questions, the answer is
+    #      for the second, expect both hosts, its ip and tag dns:qdcount-not-1
+    #   8. 10.9.123.3:53 -> 10.9.123.4:40011 DNS response with no question, expect a root
+    #      query with the answer kept and tag dns:qdcount-not-1
+    #   9. 10.9.124.1:53 -> 10.9.124.2:40020 DNS over TCP with only the server side, no
+    #      handshake, expect dns with query tcp-only.example
+    #  10. 10.9.125.1:50140 -> :443 SSLv2 ClientHello, ServerHello with a certificate and
+    #      ClientMasterKey, expect tls version SSLv2, cipher SSL2_RC4_128_WITH_MD5, the
+    #      sslv2.example certificate and encrypted
+    #  11. 10.9.125.3:50141 -> :443 SSLv2 format ClientHello offering TLSv1, the server
+    #      answers with TLS records, expect tls version TLSv1 and its cipher
+    #  12. 10.9.126.1:50150 -> :4433 DTLS 1.2 ClientHello in three small fragments, then a
+    #      ServerHello, expect dtls with a ja4
+    #  13. 10.9.126.3:4433 -> 10.9.126.4:50151 DTLS ServerHello only, expect dtls
+    #  14. 10.9.127.1:50160 -> :25 SMTP whose banner is just "220 ready", expect smtp with
+    #      no ftp fields
+    #  15. 10.9.128.1:50170 -> :1080 SOCKS5 to IPv6 1111:2222:...:8888 port 80 with HTTP
+    #      inside, the reply looks like a DCE/RPC header, expect socks and http, not dcerpc
+    import gzip
+    TS_START = 1700070000.0
+    CLI_MAC = bytes.fromhex('02aa00012001')
+    SRV_MAC = bytes.fromhex('02aa00012002')
+    out = b''
+
+    def udp(src, dst, sport, dport, payload):
+        return _udp4(src, dst, SRV_MAC, CLI_MAC, sport, dport, payload)
+
+    def tcp_frame(src, dst, sport, dport, seq, ack, flags, payload):
+        seg = _tcp(sport, dport, seq, ack, flags, payload)
+        pseudo = socket.inet_aton(src) + socket.inet_aton(dst) + struct.pack('>BBH', 0, 6, len(seg))
+        seg = seg[:16] + struct.pack('>H', _csum(pseudo + seg)) + seg[18:]
+        return _eth_ip(src, dst, SRV_MAC, CLI_MAC, 6, seg)
+
+    # 1, 2: IRC
+    out += _tcp_session('10.9.120.1', '10.9.120.2', 50120, 6667, TS_START, [
+        ('c', b'PRIVMSG #arkime :hello\r\n'),
+        ('s', b':irc.example 451 * :You have not registered\r\n'),
+    ])
+    out += _tcp_session('10.9.120.3', '10.9.120.4', 50121, 6667, TS_START + 10, [
+        ('c', b'CAP LS 302\r\n'),
+        ('s', b':irc.example CAP * LS :multi-prefix\r\n'),
+        ('c', b'NICK zeekfix\r\nUSER zeekfix 0 * :Zeek Fix\r\nCAP END\r\n'),
+        ('s', b':irc.example 001 zeekfix :Welcome\r\n'),
+        ('c', b'JOIN #zeek\r\n'),
+    ])
+
+    # 3, 4: Transfer-Encoding lists
+    body = gzip.compress(b'chunked was the last transfer coding\n', mtime=0)
+    out += _tcp_session('10.9.121.1', '10.9.121.2', 50130, 80, TS_START + 20, [
+        ('c', b'POST /te-gzip-chunked HTTP/1.1\r\nHost: te.example\r\n'
+              b'Transfer-Encoding: gzip, chunked\r\n\r\n' +
+              b'%x\r\n' % len(body) + body + b'\r\n0\r\n\r\n'),
+        ('s', b'HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok'),
+    ])
+    out += _tcp_session('10.9.121.3', '10.9.121.4', 50131, 80, TS_START + 30, [
+        ('c', b'POST /te-chunked-gzip HTTP/1.1\r\nHost: te.example\r\n'
+              b'Transfer-Encoding: chunked, gzip\r\n\r\n'),
+        ('s', b'HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'),
+    ])
+
+    # 5, 6: NTP control and private
+    names = b'version,stratum,refid,offset,sys_jitter,clk_jitter'
+    readvarReq = struct.pack('>BBHHHHH', 0x26, 0x02, 1, 0, 0, 0, len(names)) + names
+    readvarReq += b'\x00' * (-len(readvarReq) % 4)
+    rsp = b'version="ntpd 4.2.8p15", stratum=2, refid=10.9.122.9'
+    readvarRsp = struct.pack('>BBHHHHH', 0x26, 0x82, 1, 0x0615, 0, 0, len(rsp)) + rsp
+    readvarRsp += b'\x00' * (-len(readvarRsp) % 4)
+    readstat = struct.pack('>BBHHHHH', 0x26, 0x01, 2, 0, 0, 0, 0)
+    client = struct.pack('>BBbb', 0x23, 0, 6, -20) + b'\x00' * 36 + struct.pack('>II', 0xe8fe6f80, 0)
+    monlistReq = struct.pack('>BBBBHH', 0x17, 0x00, 0x03, 42, 0, 0)
+    monlistRsp = struct.pack('>BBBBHH', 0x97, 0x00, 0x03, 42, 1, 72) + b'\x00' * 72
+    out += _records([
+        udp('10.9.122.1', '10.9.122.2', 40001, 123, readvarReq),
+        udp('10.9.122.2', '10.9.122.1', 123, 40001, readvarRsp),
+        udp('10.9.122.1', '10.9.122.2', 40001, 123, readstat),
+        udp('10.9.122.1', '10.9.122.2', 40001, 123, client),
+        udp('10.9.122.3', '10.9.122.4', 40002, 123, monlistReq),
+        udp('10.9.122.4', '10.9.122.3', 123, 40002, monlistRsp),
+    ], TS_START + 40)
+
+    # 7, 8: DNS with two questions and with none
+    def qname(name):
+        return b''.join(bytes([len(label)]) + label for label in name.split(b'.')) + b'\x00'
+
+    questions = qname(b'first.example') + struct.pack('>HH', 1, 1)
+    secondOff = 12 + len(questions)
+    questions += qname(b'second.example') + struct.pack('>HH', 1, 1)
+    twoQuery = struct.pack('>HHHHHH', 0x1201, 0x0100, 2, 0, 0, 0) + questions
+    twoRsp = struct.pack('>HHHHHH', 0x1201, 0x8180, 2, 1, 0, 0) + questions
+    twoRsp += struct.pack('>HHHIH', 0xc000 | secondOff, 1, 1, 60, 4) + bytes([10, 9, 123, 10])
+    noQ = struct.pack('>HHHHHH', 0x1202, 0x8180, 0, 1, 0, 0)
+    noQ += qname(b'noq.example') + struct.pack('>HHIH', 1, 1, 60, 4) + bytes([10, 9, 123, 11])
+    out += _records([
+        udp('10.9.123.1', '10.9.123.2', 40010, 53, twoQuery),
+        udp('10.9.123.2', '10.9.123.1', 53, 40010, twoRsp),
+        udp('10.9.123.3', '10.9.123.4', 53, 40011, noQ),
+    ], TS_START + 50)
+
+    # 9: DNS over TCP, server side only
+    tcpRsp = struct.pack('>HHHHHH', 0x1203, 0x8180, 1, 1, 0, 0)
+    tcpRsp += qname(b'tcp-only.example') + struct.pack('>HH', 1, 1)
+    tcpRsp += struct.pack('>HHHIH', 0xc00c, 1, 1, 60, 4) + bytes([10, 9, 124, 10])
+    tcpRsp = struct.pack('>H', len(tcpRsp)) + tcpRsp
+    out += _records([
+        tcp_frame('10.9.124.1', '10.9.124.2', 53, 40020, 0x5000, 0x6000, 0x18, tcpRsp),
+        tcp_frame('10.9.124.2', '10.9.124.1', 40020, 53, 0x6000, 0x5000 + len(tcpRsp), 0x10, b''),
+    ], TS_START + 60)
+
+    # 10: SSLv2
+    cert = bytes.fromhex(
+        '3082011e3081c6020900e1b47ecb65de6ee8300a06082a8648ce3d0403023018'
+        '3116301406035504030c0d73736c76322e6578616d706c65301e170d32353031'
+        '30313030303030305a170d3335303130313030303030305a3018311630140603'
+        '5504030c0d73736c76322e6578616d706c653059301306072a8648ce3d020106'
+        '082a8648ce3d03010703420004828b89536e88d757c43d49211632d6f5486e09'
+        '4f32a0402d6748102e4f483322e5df2fd6c9f1eabcfbf43f79a1839eea1757ee'
+        '24e058a298a4f44fcd19baaf0e300a06082a8648ce3d04030203470030440220'
+        '38a89731acb5d9dfdae5a0ff077010000aecc8f17b891d0f2b6ca29ab61af15e'
+        '022003756725b55d0eb0c04a9eed0c4602be98c3858020cb5d56f6e75c5530e0'
+        '1f93')
+
+    def v2(msg):
+        return struct.pack('>H', 0x8000 | len(msg)) + msg
+
+    def v2hello(version, specs, challenge):
+        specs = b''.join(struct.pack('>I', c)[1:] for c in specs)
+        return v2(struct.pack('>BHHHH', 1, version, len(specs), 0, len(challenge)) + specs + challenge)
+
+    connId = bytes(range(0x40, 0x50))
+    serverSpecs = b''.join(struct.pack('>I', c)[1:] for c in (0x0700c0, 0x010080))
+    serverHello = v2(struct.pack('>BBBHHHH', 4, 0, 1, 0x0002, len(cert), len(serverSpecs), len(connId)) +
+                     cert + serverSpecs + connId)
+    masterKey = v2(struct.pack('>BBBBHHH', 2, 0x01, 0x00, 0x80, 0, 16, 0) + bytes(range(0x60, 0x70)))
+    out += _tcp_session('10.9.125.1', '10.9.125.2', 50140, 443, TS_START + 70, [
+        ('c', v2hello(0x0002, (0x0700c0, 0x010080, 0x060040), bytes(range(0x20, 0x30)))),
+        ('s', serverHello),
+        ('c', masterKey),
+        ('s', v2(bytes(range(0x80, 0xa1)))),
+        ('c', v2(bytes(range(0xa0, 0xc1)))),
+    ])
+
+    # 11: SSLv2 format ClientHello offering TLSv1, answered with TLS records
+    tlsHello = struct.pack('>BBBBH', 2, 0, 0, 38, 0x0301) + bytes(range(0x30, 0x50)) + b'\x00' + struct.pack('>HB', 0x002f, 0)
+    tlsServer = b'\x16\x03\x01' + struct.pack('>H', len(tlsHello) + 4) + tlsHello + b'\x0e\x00\x00\x00'
+    cke = b'\x10' + struct.pack('>I', 34)[1:] + struct.pack('>H', 32) + bytes(range(32))
+    out += _tcp_session('10.9.125.3', '10.9.125.4', 50141, 443, TS_START + 80, [
+        ('c', v2hello(0x0301, (0x00002f, 0x000035, 0x010080), bytes(range(0x20, 0x40)))),
+        ('s', tlsServer),
+        ('c', b'\x16\x03\x01' + struct.pack('>H', len(cke)) + cke + b'\x14\x03\x01\x00\x01\x01'),
+        ('s', b'\x14\x03\x01\x00\x01\x01'),
+        ('c', b'\x17\x03\x01\x00\x20' + bytes(32)),
+    ])
+
+    # 12, 13: DTLS hellos in small fragments and a ServerHello alone
+    def ext(etype, data):
+        return struct.pack('>HH', etype, len(data)) + data
+
+    exts = ext(0x000a, struct.pack('>HHH', 4, 0x001d, 0x0017))
+    exts += ext(0x000d, struct.pack('>HHH', 4, 0x0403, 0x0804))
+    exts += ext(0x0017, b'')
+    ciphers = (0xc02b, 0xc02f, 0x009c)
+    chello = b'\xfe\xfd' + bytes(range(0x20, 0x40)) + b'\x00' + b'\x00'
+    chello += struct.pack('>H', len(ciphers) * 2) + b''.join(struct.pack('>H', c) for c in ciphers)
+    chello += b'\x01\x00' + struct.pack('>H', len(exts)) + exts
+
+    def dtls_record(seq, msgType, msgSeq, msg, offset, length):
+        frag = msg[offset:offset + length]
+        hs = struct.pack('>B', msgType) + struct.pack('>I', len(msg))[1:] + struct.pack('>H', msgSeq)
+        hs += struct.pack('>I', offset)[1:] + struct.pack('>I', len(frag))[1:] + frag
+        return struct.pack('>BHH', 22, 0xfefd, 0) + struct.pack('>Q', seq)[2:] + struct.pack('>H', len(hs)) + hs
+
+    third = (len(chello) + 2) // 3
+    shello = b'\xfe\xfd' + bytes(range(0x50, 0x70)) + b'\x00' + struct.pack('>HB', 0xc02f, 0)
+    shello += struct.pack('>H', 4) + ext(0x0017, b'')
+    out += _records([
+        udp('10.9.126.1', '10.9.126.2', 50150, 4433, dtls_record(0, 1, 0, chello, 0, third)),
+        udp('10.9.126.1', '10.9.126.2', 50150, 4433, dtls_record(1, 1, 0, chello, third, third)),
+        udp('10.9.126.1', '10.9.126.2', 50150, 4433, dtls_record(2, 1, 0, chello, 2 * third, third)),
+        udp('10.9.126.2', '10.9.126.1', 4433, 50150, dtls_record(0, 2, 0, shello, 0, len(shello))),
+        udp('10.9.126.3', '10.9.126.4', 4433, 50151, dtls_record(0, 2, 0, shello, 0, len(shello))),
+    ], TS_START + 90)
+
+    # 14: SMTP with a banner FTP also accepts
+    out += _tcp_session('10.9.127.1', '10.9.127.2', 50160, 25, TS_START + 100, [
+        ('s', b'220 ready\r\n'),
+        ('c', b'HELO client.example\r\n'),
+        ('s', b'250 hello\r\n'),
+        ('c', b'MAIL FROM:<alice@example.com>\r\n'),
+        ('s', b'250 ok\r\n'),
+        ('c', b'RCPT TO:<bob@example.com>\r\n'),
+        ('s', b'250 ok\r\n'),
+        ('c', b'DATA\r\n'),
+        ('s', b'354 go ahead\r\n'),
+        ('c', b'Subject: zeek fix\r\n\r\nhello\r\n.\r\n'),
+        ('s', b'250 queued\r\n'),
+        ('c', b'QUIT\r\n'),
+        ('s', b'221 bye\r\n'),
+    ])
+
+    # 15: SOCKS5 with an IPv6 address
+    target = socket.inet_pton(socket.AF_INET6, '1111:2222:3333:4444:5555:6666:7777:8888') + struct.pack('>H', 80)
+    out += _tcp_session('10.9.128.1', '10.9.128.2', 50170, 1080, TS_START + 110, [
+        ('c', b'\x05\x01\x00'),
+        ('s', b'\x05\x00'),
+        ('c', b'\x05\x01\x00\x04' + target),
+        ('s', b'\x05\x00\x00\x04' + target),
+        ('c', b'GET /socks6 HTTP/1.1\r\nHost: socks6.example\r\n\r\n'),
+        ('s', b'HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok'),
+    ])
+    return out
+
+
+def sec_dhcpv6_leases():
+    # Append DHCPv6 sessions that hand out leases (Ethernet linktype, 2001:db8:130::/44):
+    #   1. xid 130001 fe80::13:1 Solicit with an empty IA_NA, an IA_PD hint of ::/56 and a
+    #      vendor class of two strings, then the Advertise with 2001:db8:130::10 and
+    #      2001:db8:1300::/56, expect yiaddr, prefix, leaseTime 7200 and both class ids,
+    #      not the client's prefix hint
+    #   2. xid 130002 Request naming 2001:db8:130::10, then the Reply with it, an IA_TA
+    #      address 2001:db8:131::20 and 2001:db8:130::99 with a zero valid lifetime, expect
+    #      requestIp 2001:db8:130::10 and yiaddr without the withdrawn address
+    #   3. Relay-reply from 2001:db8:130::1 carrying a Reply (xid 130003) that leases
+    #      2001:db8:132::30, expect types RELAY_REPL and REPLY and the leased address
+    TS_START = 1700071000.0
+    CMAC = bytes.fromhex('02aa00013001')
+    SMAC = bytes.fromhex('02aa00013002')
+
+    def opt(code, value):
+        return struct.pack('>HH', code, len(value)) + value
+
+    def ip6(a):
+        return socket.inet_pton(socket.AF_INET6, a)
+
+    def iaaddr(addr, preferred, valid):
+        return opt(5, ip6(addr) + struct.pack('>II', preferred, valid))
+
+    def iaprefix(prefix, length, preferred, valid):
+        return opt(26, struct.pack('>IIB', preferred, valid, length) + ip6(prefix))
+
+    def ia_na(iaid, *options):
+        return opt(3, struct.pack('>III', iaid, 0, 0) + b''.join(options))
+
+    def ia_ta(iaid, *options):
+        return opt(4, struct.pack('>I', iaid) + b''.join(options))
+
+    def ia_pd(iaid, *options):
+        return opt(25, struct.pack('>III', iaid, 0, 0) + b''.join(options))
+
+    def msg(msgType, xid, *options):
+        return bytes([msgType]) + struct.pack('>I', xid)[1:] + b''.join(options)
+
+    def frame(src, dst, sport, dport, payload):
+        smac, dmac = (CMAC, SMAC) if sport == 546 else (SMAC, CMAC)
+        return _eth(dmac, smac, 0x86dd, _ipv6(src, dst, 17, _udp6(src, dst, sport, dport, payload)))
+
+    clientId = opt(1, bytes.fromhex('00030001') + CMAC)
+    serverId = opt(2, bytes.fromhex('00030001') + SMAC)
+    vendorClass = opt(16, struct.pack('>I', 9) + b''.join(struct.pack('>H', len(v)) + v for v in (b'synthetic-dhcp6', b'arch:x86_64')))
+
+    solicit = msg(1, 0x130001, clientId, vendorClass, ia_na(1), ia_pd(2, iaprefix('::', 56, 0, 0)))
+    advertise = msg(2, 0x130001, clientId, serverId,
+                    ia_na(1, iaaddr('2001:db8:130::10', 3600, 7200)),
+                    ia_pd(2, iaprefix('2001:db8:1300::', 56, 3600, 7200)))
+    request = msg(3, 0x130002, clientId, serverId, ia_na(1, iaaddr('2001:db8:130::10', 0, 0)))
+    reply = msg(7, 0x130002, clientId, serverId,
+                ia_na(1, iaaddr('2001:db8:130::10', 3600, 7200), iaaddr('2001:db8:130::99', 0, 0)),
+                ia_ta(3, iaaddr('2001:db8:131::20', 300, 600)))
+    relayed = msg(7, 0x130003, clientId, serverId, ia_na(1, iaaddr('2001:db8:132::30', 900, 1800)))
+    relayReply = (bytes([13, 0]) + ip6('2001:db8:132::1') + ip6('fe80::13:3') +
+                  opt(18, b'eth1') + opt(9, relayed))
+
+    return _records([
+        frame('fe80::13:1', 'ff02::1:2', 546, 547, solicit),
+        frame('fe80::13:2', 'fe80::13:1', 547, 546, advertise),
+        frame('fe80::13:1', 'ff02::1:2', 546, 547, request),
+        frame('fe80::13:2', 'fe80::13:1', 547, 546, reply),
+        frame('2001:db8:130::1', '2001:db8:132::1', 547, 547, relayReply),
+    ], TS_START)
+
+
+def sec_malcolm_parser_fixes():
+    # Append sessions for the classifier fixes found comparing Arkime with tshark on the
+    # Malcolm test artifact pcaps (Ethernet linktype, 10.9.140.x - 10.9.149.x):
+    #   1. 10.9.140.1:50200 -> :25 SMTP that is refused with a 554 greeting, expect smtp
+    #   2. 10.9.140.3:50201 -> :2525 SMTP that starts with a lowercase ehlo, expect smtp
+    #      and helo client.example
+    #   3. 10.9.140.5:50202 -> :2525 SMTP whose banner only says esmtp in lowercase,
+    #      expect smtp and no ftp fields
+    #   4. 10.9.140.7:50203 -> :25 SMTP picked up mid transaction with no handshake,
+    #      starting at RCPT TO, expect smtp
+    #   5. 10.9.141.1:50210 -> :21 FTP with only the client side, a SYN and its commands,
+    #      expect ftp with user anonymous and filename readme.txt
+    #   6. 10.9.142.1:50220 -> :49667 DCE/RPC that starts with an alter context, not a
+    #      bind, expect dcerpc
+    #   7. 10.9.143.1:1985 -> 224.0.0.2:1985 HSRP v1 hello (opcode 0), expect hsrp
+    #   8. 10.9.144.1:50230 -> :88 Kerberos AS-REQ over TCP, and 10.9.144.3:50231 -> :88
+    #      over UDP, both short enough for one byte DER lengths, expect krb5 with realm
+    #      EX.ORG, cname short and sname krbtgt/EX.ORG
+    #   9. 10.9.145.1:50240 -> :3799 RADIUS CoA-Request and CoA-ACK, expect radius with
+    #      msgTypes coa-request and coa-ack and user coa-user; 10.9.145.4:1812 ->
+    #      10.9.145.3:50241 only an Access-Challenge, expect radius access-challenge
+    #  10. 10.9.146.1:50250 -> :3306 MySQL server greeting the client never answers, expect
+    #      mysql and version 8.0.36; 10.9.146.3:50251 -> :3306 error 1130 instead of a
+    #      greeting, expect mysql
+    #  11. 10.9.147.1:50260 -> :3389 RDP bare X.224 connection request and confirm with no
+    #      cookie or negotiation, expect rdp
+    #  12. QUIC client Initials, 10.9.148.1:50270 draft-24 with SNI draft24.example,
+    #      10.9.148.3:50271 T051 (Google frames) with SNI t051.example, 10.9.148.5:50272
+    #      Q050 with a CHLO for q050.example, all expect quic and the host; 10.9.148.7:50273
+    #      a reserved version 0x1a2a3a4a probe and its Version Negotiation, expect quic
+    #  13. 10.9.149.1:50280 -> :53 DNS inside an MPLS Ethernet pseudowire with a control
+    #      word, expect dns pw.example and the mpls protocol
+    TS_START = 1700072000.0
+    CLI_MAC = bytes.fromhex('02aa00014001')
+    SRV_MAC = bytes.fromhex('02aa00014002')
+    out = b''
+
+    def tcp_frame(src, dst, sport, dport, seq, ack, flags, payload=b''):
+        seg = _tcp(sport, dport, seq, ack, flags, payload)
+        pseudo = socket.inet_aton(src) + socket.inet_aton(dst) + struct.pack('>BBH', 0, 6, len(seg))
+        seg = seg[:16] + struct.pack('>H', _csum(pseudo + seg)) + seg[18:]
+        smac, dmac = (CLI_MAC, SRV_MAC) if dport < sport else (SRV_MAC, CLI_MAC)
+        return _eth_ip(src, dst, smac, dmac, 6, seg)
+
+    def udp(src, dst, sport, dport, payload):
+        smac, dmac = (CLI_MAC, SRV_MAC) if dport < sport else (SRV_MAC, CLI_MAC)
+        return _udp4(src, dst, smac, dmac, sport, dport, payload)
+
+    # 1 - 4: SMTP
+    out += _tcp_session('10.9.140.1', '10.9.140.2', 50200, 25, TS_START, [
+        ('s', b'554 5.7.1 mx.example: client host 10.9.140.1 blocked\r\n'),
+        ('c', b'QUIT\r\n'),
+        ('s', b'221 2.0.0 Bye\r\n'),
+    ])
+    out += _tcp_session('10.9.140.3', '10.9.140.4', 50201, 2525, TS_START + 10, [
+        ('c', b'ehlo client.example\r\n'),
+        ('s', b'250-mx.example\r\n250 SIZE 10240000\r\n'),
+        ('c', b'quit\r\n'),
+        ('s', b'221 Bye\r\n'),
+    ])
+    out += _tcp_session('10.9.140.5', '10.9.140.6', 50202, 2525, TS_START + 20, [
+        ('s', b'220 mx.example esmtp ready\r\n'),
+        ('c', b'EHLO client.example\r\n'),
+        ('s', b'250-mx.example\r\n250 8BITMIME\r\n'),
+        ('c', b'QUIT\r\n'),
+        ('s', b'221 Bye\r\n'),
+    ])
+    cseq, sseq = 0x12000, 0x34000
+    pkts = []
+    for side, payload in [
+        ('c', b'RCPT TO:<bob@example.com>\r\n'),
+        ('s', b'250 2.1.5 Ok\r\n'),
+        ('c', b'DATA\r\n'),
+        ('s', b'354 End data with <CR><LF>.<CR><LF>\r\n'),
+        ('c', b'Subject: midstream\r\n\r\nhello\r\n.\r\n'),
+        ('s', b'250 2.0.0 Ok: queued\r\n'),
+    ]:
+        if side == 'c':
+            pkts.append(tcp_frame('10.9.140.7', '10.9.140.8', 50203, 25, cseq, sseq, 0x18, payload))
+            cseq += len(payload)
+        else:
+            pkts.append(tcp_frame('10.9.140.8', '10.9.140.7', 25, 50203, sseq, cseq, 0x18, payload))
+            sseq += len(payload)
+    out += _records(pkts, TS_START + 30)
+
+    # 5: FTP, only the client side was captured
+    cseq = 0x56000
+    pkts = [tcp_frame('10.9.141.1', '10.9.141.2', 50210, 21, cseq, 0, 0x02)]
+    cseq += 1
+    pkts.append(tcp_frame('10.9.141.1', '10.9.141.2', 50210, 21, cseq, 0x78001, 0x10))
+    for cmd in [b'USER anonymous\r\n', b'PASS guest@\r\n', b'CWD /pub\r\n', b'TYPE I\r\n',
+                b'RETR readme.txt\r\n', b'QUIT\r\n']:
+        pkts.append(tcp_frame('10.9.141.1', '10.9.141.2', 50210, 21, cseq, 0x78001, 0x18, cmd))
+        cseq += len(cmd)
+    out += _records(pkts, TS_START + 40)
+
+    # 6: DCE/RPC alter context first
+    def uuid_le(u):
+        return uuid.UUID(u).bytes_le
+
+    epm = uuid_le('e1af8308-5d1f-11c9-91a4-08002b14a0fa') + struct.pack('<HH', 3, 0)
+    ndr = uuid_le('8a885d04-1ceb-11c9-9fe8-08002b104860') + struct.pack('<I', 2)
+
+    def rpc(ptype, callId, body):
+        return struct.pack('<BBBB4sHHI', 5, 0, ptype, 0x03, b'\x10\x00\x00\x00', 16 + len(body), 0, callId) + body
+
+    alter = rpc(14, 2, struct.pack('<HHIB3x', 4280, 4280, 0x1234, 1) + struct.pack('<HBx', 1, 1) + epm + ndr)
+    alterResp = rpc(15, 2, struct.pack('<HHIH2x', 4280, 4280, 0x1234, 0) + struct.pack('<B3xHH', 1, 0, 0) + ndr)
+    out += _tcp_session('10.9.142.1', '10.9.142.2', 50220, 49667, TS_START + 50, [
+        ('c', alter),
+        ('s', alterResp),
+    ])
+
+    # 7: HSRP v1 hello
+    hello = struct.pack('>BBBBBBBB8s4s', 0, 0, 16, 3, 10, 100, 1, 0, b'cisco\0\0\0', socket.inet_aton('10.9.143.254'))
+    out += _records([
+        _eth_ip('10.9.143.1', '224.0.0.2', bytes.fromhex('00000c07ac01'), bytes.fromhex('01005e000002'), 17,
+                _udp('10.9.143.1', '224.0.0.2', 1985, 1985, hello), ttl=1),
+    ], TS_START + 60)
+
+    # 8: Kerberos AS-REQ with only one byte DER lengths
+    def der(tag, *parts):
+        body = b''.join(parts)
+        assert len(body) < 128
+        return bytes([tag, len(body)]) + body
+
+    def principal(nameType, *names):
+        return der(0x30, der(0xa0, der(0x02, bytes([nameType]))),
+                   der(0xa1, der(0x30, *[der(0x1b, n) for n in names])))
+
+    reqBody = der(0x30,
+                  der(0xa0, der(0x03, b'\x00\x40\x81\x00\x10')),
+                  der(0xa1, principal(1, b'short')),
+                  der(0xa2, der(0x1b, b'EX.ORG')),
+                  der(0xa3, principal(2, b'krbtgt', b'EX.ORG')),
+                  der(0xa5, der(0x18, b'20370913024805Z')),
+                  der(0xa7, der(0x02, b'\x12\x34\x56\x78')),
+                  der(0xa8, der(0x30, der(0x02, b'\x12'), der(0x02, b'\x11'))))
+    asReq = der(0x6a, der(0x30, der(0xa1, der(0x02, b'\x05')), der(0xa2, der(0x02, b'\x0a')), der(0xa4, reqBody)))
+    out += _tcp_session('10.9.144.1', '10.9.144.2', 50230, 88, TS_START + 70, [
+        ('c', struct.pack('>I', len(asReq)) + asReq),
+    ])
+    out += _records([udp('10.9.144.3', '10.9.144.4', 50231, 88, asReq)], TS_START + 80)
+
+    # 9: RADIUS CoA and Access-Challenge
+    def radius(code, ident, *attrs):
+        body = b''.join(bytes([t, len(v) + 2]) + v for t, v in attrs)
+        return struct.pack('>BBH', code, ident, 20 + len(body)) + bytes(range(16)) + body
+
+    out += _records([
+        udp('10.9.145.1', '10.9.145.2', 50240, 3799, radius(43, 7, (1, b'coa-user'), (4, socket.inet_aton('10.9.145.1')),
+                                                             (44, b'acct-0042'))),
+        udp('10.9.145.2', '10.9.145.1', 3799, 50240, radius(44, 7)),
+        udp('10.9.145.4', '10.9.145.3', 1812, 50241, radius(11, 9, (18, b'Enter the code'), (24, b'state-1234'))),
+    ], TS_START + 90)
+
+    # 10: MySQL greeting with no client login, and a refusal
+    greeting = (b'\x0a8.0.36\x00' + struct.pack('<I', 42) + b'abcdefgh\x00' + struct.pack('<HBHH', 0xffff, 0xff, 2, 0xdfff) +
+                b'\x15' + bytes(10) + b'ijklmnopqrst\x00' + b'caching_sha2_password\x00')
+    out += _tcp_session('10.9.146.1', '10.9.146.2', 50250, 3306, TS_START + 100, [
+        ('s', struct.pack('<I', len(greeting))[:3] + b'\x00' + greeting),
+    ])
+    refuse = b'\xff\x6a\x04' + b"Host '10.9.146.3' is not allowed to connect to this MySQL server"
+    out += _tcp_session('10.9.146.3', '10.9.146.4', 50251, 3306, TS_START + 110, [
+        ('s', struct.pack('<I', len(refuse))[:3] + b'\x00' + refuse),
+    ])
+
+    # 11: RDP bare connection request and confirm
+    out += _tcp_session('10.9.147.1', '10.9.147.2', 50260, 3389, TS_START + 120, [
+        ('c', b'\x03\x00\x00\x0b\x06\xe0\x00\x00\x00\x00\x00'),
+        ('s', b'\x03\x00\x00\x0b\x06\xd0\x00\x00\x12\x34\x00'),
+    ])
+
+    # 12: QUIC versions
+    client_hello, _ = _tls_hellos()
+    salt23 = bytes.fromhex('c3eef712c72ebb5a11a7d2432bb46365bef9f502')
+    saltT51 = bytes.fromhex('7a4edef4e7ccee5fa4506c19124fc8ccda6e033d')
+    saltQ50 = bytes.fromhex('504574efd066fe2f9d945cfcdbd3a7f0d3b56b45')
+
+    def gquic_crypto(data):
+        return b'\x08\x00' + struct.pack('>H', 0x4000 | len(data)) + data
+
+    tags = [(b'SNI\x00', b'q050.example'), (b'VER\x00', b'Q050'), (b'UAID', b'Chrome/120.0')]
+    values = b''
+    index = b''
+    for tag, value in tags:
+        values += value
+        index += tag + struct.pack('<I', len(values))
+    chlo = b'CHLO' + struct.pack('<HH', len(tags), 0) + index + values
+
+    def initial(cli, srv, port, version, salt, frames, dcid):
+        return udp(cli, srv, port, 443, _quic_initial(dcid, 0, frames, version=version, salt=salt))
+
+    grease = b'\xc3' + struct.pack('>I', 0x1a2a3a4a) + b'\x08' + bytes.fromhex('a1a2a3a4a5a6a7a8') + b'\x00'
+    grease += bytes(1200 - len(grease))
+    vn = b'\x80' + struct.pack('>I', 0) + b'\x00\x08' + bytes.fromhex('a1a2a3a4a5a6a7a8') + struct.pack('>II', 1, 0xff00001d)
+    out += _records([
+        initial('10.9.148.1', '10.9.148.2', 50270, 0xff000018, salt23,
+                _quic_crypto(0, client_hello('draft24.example', alpn=b'h3-24')), bytes.fromhex('2401020304050607')),
+        initial('10.9.148.3', '10.9.148.4', 50271, 0x54303531, saltT51,
+                gquic_crypto(client_hello('t051.example', alpn=b'h3-T051')), bytes.fromhex('5101020304050607')),
+        initial('10.9.148.5', '10.9.148.6', 50272, 0x51303530, saltQ50,
+                gquic_crypto(chlo), bytes.fromhex('5001020304050607')),
+        udp('10.9.148.7', '10.9.148.8', 50273, 443, grease),
+        udp('10.9.148.8', '10.9.148.7', 443, 50273, vn),
+    ], TS_START + 130)
+
+    # 13: DNS inside an MPLS Ethernet pseudowire with a control word
+    query = struct.pack('>HHHHHH', 0x4242, 0x0100, 1, 0, 0, 0) + b'\x02pw\x07example\x00' + struct.pack('>HH', 1, 1)
+    answer = (struct.pack('>HHHHHH', 0x4242, 0x8180, 1, 1, 0, 0) + b'\x02pw\x07example\x00' + struct.pack('>HH', 1, 1) +
+              b'\xc0\x0c' + struct.pack('>HHIH', 1, 1, 300, 4) + socket.inet_aton('10.9.149.53'))
+    PE1 = bytes.fromhex('02aa00014901')
+    PE2 = bytes.fromhex('02aa00014902')
+
+    def pw(pe, smac, dmac, src, dst, sport, dport, payload, seqNum):
+        # A transport label, then the pseudowire label at the bottom of the stack
+        inner = _udp4(src, dst, smac, dmac, sport, dport, payload)
+        labels = struct.pack('>II', (16001 << 12) | 64, (24001 << 12) | 0x100 | 64)
+        return _eth(pe[1], pe[0], 0x8847, labels + struct.pack('>I', seqNum) + inner)
+
+    out += _records([
+        pw((PE1, PE2), CLI_MAC, SRV_MAC, '10.9.149.1', '10.9.149.2', 50280, 53, query, 1),
+        pw((PE2, PE1), SRV_MAC, CLI_MAC, '10.9.149.2', '10.9.149.1', 53, 50280, answer, 1),
+    ], TS_START + 140)
+    return out
+
+
+def sec_tunnel_outer_sides():
+    # Append VXLAN sessions that check which outer addresses land on which side
+    # (Ethernet linktype, inner 10.9.150.x):
+    #   1. 10.9.150.1:50300 -> 10.9.150.2:80 through a VXLAN tunnel between 10.9.151.1 (on the
+    #      client side) and 10.9.151.2, the capture starts with the SYN-ACK, expect srcOuterIp
+    #      10.9.151.1 and srcOuterMac 02:aa:00:01:51:01, dstOuterIp 10.9.151.2 and dstOuterMac
+    #      02:aa:00:01:51:02
+    #   2. 10.9.150.3:50301 -> 10.9.150.4:80 mirrored both ways from 10.9.152.1 to the
+    #      collector 10.9.152.2, like VPC traffic mirroring, expect srcOuterIp 10.9.152.1 and
+    #      dstOuterIp 10.9.152.2 only
+    TS_START = 1700073000.0
+    VTEP1_MAC = bytes.fromhex('02aa00015101')
+    VTEP2_MAC = bytes.fromhex('02aa00015102')
+    CLI_MAC = bytes.fromhex('02aa00015001')
+    SRV_MAC = bytes.fromhex('02aa00015002')
+
+    def inner(src, dst, smac, dmac, sport, dport, seq, ack, flags, payload=b''):
+        seg = _tcp(sport, dport, seq, ack, flags, payload)
+        pseudo = socket.inet_aton(src) + socket.inet_aton(dst) + struct.pack('>BBH', 0, 6, len(seg))
+        seg = seg[:16] + struct.pack('>H', _csum(pseudo + seg)) + seg[18:]
+        return _eth(dmac, smac, 0x0800, _ip4_raw(src, dst, 6, seg))
+
+    def vxlan(osrc, odst, osmac, odmac, frame):
+        return _udp4(osrc, odst, osmac, odmac, 49152, 4789, _vxlan(5001, frame))
+
+    request = b'GET /outer HTTP/1.1\r\nHost: outer.example\r\n\r\n'
+    response = b'HTTP/1.1 204 No Content\r\n\r\n'
+    out = b''
+
+    # 1: two way tunnel, starts with the SYN-ACK
+    c, s = '10.9.150.1', '10.9.150.2'
+    toSrv = ('10.9.151.1', '10.9.151.2', VTEP1_MAC, VTEP2_MAC)
+    toCli = ('10.9.151.2', '10.9.151.1', VTEP2_MAC, VTEP1_MAC)
+    out += _records([
+        vxlan(*toCli, inner(s, c, SRV_MAC, CLI_MAC, 80, 50300, 0x2000, 0x1001, 0x12)),
+        vxlan(*toSrv, inner(c, s, CLI_MAC, SRV_MAC, 50300, 80, 0x1001, 0x2001, 0x10)),
+        vxlan(*toSrv, inner(c, s, CLI_MAC, SRV_MAC, 50300, 80, 0x1001, 0x2001, 0x18, request)),
+        vxlan(*toCli, inner(s, c, SRV_MAC, CLI_MAC, 80, 50300, 0x2001, 0x1001 + len(request), 0x18, response)),
+    ], TS_START)
+
+    # 2: both directions mirrored from the same place to a collector
+    c, s = '10.9.150.3', '10.9.150.4'
+    mirror = ('10.9.152.1', '10.9.152.2', VTEP1_MAC, VTEP2_MAC)
+    out += _records([
+        vxlan(*mirror, inner(c, s, CLI_MAC, SRV_MAC, 50301, 80, 0x3000, 0, 0x02)),
+        vxlan(*mirror, inner(s, c, SRV_MAC, CLI_MAC, 80, 50301, 0x4000, 0x3001, 0x12)),
+        vxlan(*mirror, inner(c, s, CLI_MAC, SRV_MAC, 50301, 80, 0x3001, 0x4001, 0x10)),
+        vxlan(*mirror, inner(c, s, CLI_MAC, SRV_MAC, 50301, 80, 0x3001, 0x4001, 0x18, request)),
+        vxlan(*mirror, inner(s, c, SRV_MAC, CLI_MAC, 80, 50301, 0x4001, 0x3001 + len(request), 0x18, response)),
+    ], TS_START + 10)
+    return out
+
+
+def sec_classifier_rejects():
+    # Append sessions that look like something a classifier or parser accepts but aren't
+    # (Ethernet linktype, 10.9.160.x - 10.9.162.x):
+    #   1. 10.9.160.1:50400 -> :443 TLS hellos, then the server sends bytes that have the
+    #      high bit set and would be an SSLv2 ClientMasterKey, expect only the cipher of the
+    #      ServerHello, TLS_AES_128_GCM_SHA256, and no SSL2 cipher
+    #   2. 10.9.160.3:50401 -> :443 SSLv2 ClientHello, then the client itself sends an SSLv2
+    #      ServerHello, expect tls with no version and not encrypted
+    #   3. 10.9.160.5:50402 -> :443 TLS ClientHello answered with a high bit record of type 4
+    #      whose lengths don't add up to an SSLv2 ServerHello, expect tls with no version
+    #   4. 10.9.161.1:50410 -> :53 DNS in a VLAN 100 frame inside an MPLS Ethernet pseudowire
+    #      with a control word, expect dns pwvlan.example, vlan 100 and the mpls protocol
+    #   5. 10.9.161.3:50411 -> :53 the same in a pseudowire with no control word, to a MAC that
+    #      starts 00:00, and 10.9.161.5:50412 -> :53 to a MAC that starts 00:1b. Skipping 4
+    #      bytes as a control word would still find the IP header behind the VLAN tag, expect
+    #      no session for either
+    #   6. 10.9.162.1:50420 -> :2121 FTP whose banner names the host smtp.example.com, expect
+    #      ftp with user anonymous and no smtp
+    #   7. 10.9.162.3:50421 -> :2121 FTP whose banner has (esmtp-backup) in it, expect ftp with
+    #      user backup and no smtp
+    #   8. 10.9.162.5:50422 -> :2424 LMTP whose banner says lmtp in lowercase, expect neither
+    #      ftp nor smtp
+    TS_START = 1700074000.0
+    out = b''
+
+    # 1 - 3: TLS
+    client_hello, server_hello = _tls_hellos()
+
+    def record(version, handshake):
+        return b'\x16' + struct.pack('>HH', version, len(handshake)) + handshake
+
+    def v2(msg):
+        return struct.pack('>H', 0x8000 | len(msg)) + msg
+
+    v2MasterKey = v2(struct.pack('>BBBBHHH', 2, 0x01, 0x00, 0x80, 0, 16, 0) + bytes(range(0x60, 0x70)))
+    out += _tcp_session('10.9.160.1', '10.9.160.2', 50400, 443, TS_START, [
+        ('c', record(0x0301, client_hello('highbit.example'))),
+        ('s', record(0x0303, server_hello())),
+        ('s', v2MasterKey),
+    ])
+
+    specs = b''.join(struct.pack('>I', c)[1:] for c in (0x0700c0, 0x010080))
+    v2ClientHello = v2(struct.pack('>BHHHH', 1, 0x0002, len(specs), 0, 16) + specs + bytes(range(0x20, 0x30)))
+    v2ServerHello = v2(struct.pack('>BBBHHHH', 4, 0, 1, 0x0002, 0, 3, 16) + specs[:3] + bytes(range(0x40, 0x50)))
+    out += _tcp_session('10.9.160.3', '10.9.160.4', 50401, 443, TS_START + 10, [
+        ('c', v2ClientHello),
+        ('c', v2ServerHello),
+    ])
+
+    # The record is 32 bytes, an SSLv2 ServerHello with these lengths would be 27
+    v2Short = v2(struct.pack('>BBBHHHH', 4, 0, 1, 0x0002, 0, 0, 16) + bytes(range(0x40, 0x55)))
+    out += _tcp_session('10.9.160.5', '10.9.160.6', 50402, 443, TS_START + 20, [
+        ('c', record(0x0301, client_hello('highbit4.example'))),
+        ('s', v2Short),
+    ])
+
+    # 4, 5: MPLS Ethernet pseudowires carrying a VLAN tagged frame
+    PE1 = bytes.fromhex('02aa00016101')
+    PE2 = bytes.fromhex('02aa00016102')
+    CLI_MAC = bytes.fromhex('02aa00016103')
+    labels = struct.pack('>II', (16002 << 12) | 64, (24002 << 12) | 0x100 | 64)
+
+    def dns(name, ip=None):
+        qname = b''.join(bytes([len(label)]) + label for label in name.split(b'.')) + b'\x00'
+        msg = struct.pack('>HHHHHH', 0x4343, 0x8180 if ip else 0x0100, 1, 1 if ip else 0, 0, 0) + qname + struct.pack('>HH', 1, 1)
+        if ip:
+            msg += b'\xc0\x0c' + struct.pack('>HHIH', 1, 1, 300, 4) + socket.inet_aton(ip)
+        return msg
+
+    def pw(pe, smac, dmac, src, dst, sport, dport, payload, controlWord):
+        inner = _eth(dmac, smac, 0x8100, _vlan(100, 0x0800, _ip4_raw(src, dst, 17, _udp(src, dst, sport, dport, payload))))
+        return _eth(pe[1], pe[0], 0x8847, labels + (struct.pack('>I', 1) if controlWord else b'') + inner)
+
+    for cli, srv, port, name, srvMac, controlWord in [
+        ('10.9.161.1', '10.9.161.2', 50410, b'pwvlan.example', bytes.fromhex('02aa00016104'), True),
+        ('10.9.161.3', '10.9.161.4', 50411, b'pwnocw.example', bytes.fromhex('00005e000161'), False),
+        ('10.9.161.5', '10.9.161.6', 50412, b'pwnocw2.example', bytes.fromhex('001b21016106'), False),
+    ]:
+        # Without a control word frames to the client start 02:aa, a 0 nibble but reserved bits that
+        # aren't 0, so only the frame to the server is needed to check the ethertype test
+        pkts =[pw((PE1, PE2), CLI_MAC, srvMac, cli, srv, port, 53, dns(name), controlWord)]
+        if controlWord:
+            pkts.append(pw((PE2, PE1), srvMac, CLI_MAC, srv, cli, 53, port, dns(name, '10.9.161.53'), controlWord))
+        out += _records(pkts, TS_START + 30 + (port - 50410))
+
+    # 6 - 8: 220 banners
+    out += _tcp_session('10.9.162.1', '10.9.162.2', 50420, 2121, TS_START + 40, [
+        ('s', b'220 smtp.example.com FTP server (vsFTPd 3.0.5) ready\r\n'),
+        ('c', b'USER anonymous\r\n'),
+        ('s', b'331 Please specify the password.\r\n'),
+        ('c', b'PASS guest@\r\n'),
+        ('s', b'230 Login successful.\r\n'),
+        ('c', b'QUIT\r\n'),
+        ('s', b'221 Goodbye.\r\n'),
+    ])
+    out += _tcp_session('10.9.162.3', '10.9.162.4', 50421, 2121, TS_START + 50, [
+        ('s', b'220 ProFTPD Server (esmtp-backup) [10.9.162.4]\r\n'),
+        ('c', b'USER backup\r\n'),
+        ('s', b'331 Password required for backup\r\n'),
+        ('c', b'QUIT\r\n'),
+        ('s', b'221 Goodbye.\r\n'),
+    ])
+    out += _tcp_session('10.9.162.5', '10.9.162.6', 50422, 2424, TS_START + 60, [
+        ('s', b'220 mx.example lmtp ready\r\n'),
+        ('c', b'LHLO client.example\r\n'),
+        ('s', b'250-mx.example\r\n250 PIPELINING\r\n'),
+        ('c', b'QUIT\r\n'),
+        ('s', b'221 Bye\r\n'),
+    ])
+    return out
+
+
+def sec_sslv2_resumed():
+    # Append a session that only has the server side of an SSLv2 handshake
+    # (Ethernet linktype, 10.9.163.x):
+    #   1. 10.9.163.1:50430 -> :443 an SSLv2 ServerHello resuming a session, session id hit
+    #      set, so the certificate type and the certificate and cipher spec lengths are 0,
+    #      expect tls version SSLv2 from the server side alone
+    TS_START = 1700075000.0
+
+    hello = struct.pack('>BBBHHHH', 4, 1, 0, 0x0002, 0, 0, 16) + bytes(range(0x40, 0x50))
+    return _tcp_session('10.9.163.1', '10.9.163.2', 50430, 443, TS_START, [
+        ('s', struct.pack('>H', 0x8000 | len(hello)) + hello),
+    ])
+
+
 def _max_ts(blob):
     # Latest timestamp among the pcap records in blob (header already stripped for sections)
     pos = 24 if blob[:4] in (b'\xd4\xc3\xb2\xa1', b'\xa1\xb2\xc3\xd4') else 0
@@ -8306,6 +9021,12 @@ def main():
         sec_quic_ja4l(),
         sec_sip_sdp_rtp(),
         sec_tls_hello_reassembly(small_records=True),
+        sec_zeek_trace_fixes(),
+        sec_dhcpv6_leases(),
+        sec_malcolm_parser_fixes(),
+        sec_tunnel_outer_sides(),
+        sec_classifier_rejects(),
+        sec_sslv2_resumed(),
     ]:
         blob, tmax = _after(blob, tmax)
         out += blob

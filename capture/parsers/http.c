@@ -1320,10 +1320,15 @@ void arkime_parser_init()
     arkime_config_load_header("headers-http-request", "http", "Request header ", "http.request.", "http.", "http.request-", &httpReqHeaders, 0);
     arkime_config_load_header("headers-http-response", "http", "Response header ", "http.response.", "http.", "http.response-", &httpResHeaders, 0);
 
+    // A method is followed by a space or ends the line, so IRC's PRIVMSG doesn't match PRI
+    static const char *methodEnds[] = {" ", "\r", "\n"};
     int i;
     for (i = 0; method_strings[i]; i++) {
-        arkime_parsers_classifier_register_tcp("http", NULL, 0, (uint8_t *)method_strings[i], strlen(method_strings[i]), http_classify);
-        arkime_parsers_classifier_register_sctp("http", NULL, 0, (uint8_t *)method_strings[i], strlen(method_strings[i]), http_classify);
+        for (int e = 0; e < 3; e++) {
+            const char *method = g_strconcat(method_strings[i], methodEnds[e], NULL);
+            arkime_parsers_classifier_register_tcp("http", NULL, 0, (uint8_t *)method, strlen(method), http_classify);
+            arkime_parsers_classifier_register_sctp("http", NULL, 0, (uint8_t *)method, strlen(method), http_classify);
+        }
     }
 
     arkime_parsers_classifier_register_tcp("http", NULL, 0, (uint8_t *)"HTTP", 4, http_classify);

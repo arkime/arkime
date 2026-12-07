@@ -32,6 +32,9 @@ Sessions (>= 10):
   14. TDS IPv6 LOGIN7 SSPI                    -> tds.c
   15. IMAP IPv4 AUTHENTICATE NTLM with SASL-IR, the Type1 on the command
          line itself                          -> imap.c SASL-IR
+  16. DCE-RPC IPv4 with SPNEGO (auth_type 9): BIND negTokenInit Type1,
+         BIND_ACK negTokenResp Type2, ALTER_CONTEXT negTokenResp Type3
+                                              -> dcerpc.c via the SPNEGO walk
 
 Every session uses a full TCP 3-way handshake, includes both directions of
 data plus server ACKs (matching the gen_adb_synthetic.py PcapWriter/TCPSession
@@ -420,7 +423,7 @@ LSARPC_UUID   = _uuid_wire_le('12345778-1234-abcd-ef00-0123456789ab')
 NDR_XFER_UUID = _uuid_wire_le('8a885d04-1ceb-11c9-9fe8-08002b104860')
 
 
-def dcerpc_bind(call_id, ntlm_blob, alter=False):
+def dcerpc_bind(call_id, ntlm_blob, alter=False, auth_type=10):
     """Build a DCE-RPC BIND (pkt_type=11) or ALTER_CONTEXT (pkt_type=14)
        packet with a single context item (lsarpc) and an NTLMSSP auth trailer.
 
@@ -436,9 +439,10 @@ def dcerpc_bind(call_id, ntlm_blob, alter=False):
     body += struct.pack('<HBB', 0, 1, 0) + LSARPC_UUID + struct.pack('<HH', 0, 0)
     body += NDR_XFER_UUID + struct.pack('<I', 2)
 
-    # Auth trailer: auth_type(1)=10 NTLMSSP, auth_level(1)=2, pad_len(1)=0,
-    #               reserved(1)=0, auth_ctx_id(4)=1, then auth_value (NTLM blob)
-    auth_hdr = struct.pack('<BBBBI', 10, 2, 0, 0, 1)
+    # Auth trailer: auth_type(1)=10 NTLMSSP or 9 SPNEGO, auth_level(1)=2,
+    #               pad_len(1)=0, reserved(1)=0, auth_ctx_id(4)=1, then
+    #               auth_value (the NTLM blob, or SPNEGO wrapping it)
+    auth_hdr = struct.pack('<BBBBI', auth_type, 2, 0, 0, 1)
     auth_blob = auth_hdr + ntlm_blob
 
     auth_len = len(ntlm_blob)
@@ -673,6 +677,28 @@ def session_dcerpc_v6(pw):
     s.fin()
 
 
+def session_dcerpc_v4_spnego(pw):
+    """DCE-RPC IPv4 with SPNEGO (auth_type 9) wrapping NTLMSSP, as Windows
+    clients send it: BIND negTokenInit Type1, BIND_ACK negTokenResp Type2,
+    ALTER_CONTEXT negTokenResp Type3."""
+    s = TCPSession(pw, '10.10.16.100', '10.10.16.1', 50016, 49670)
+    s.handshake()
+    t1 = ntlm_type1(domain=b'SPNEGODOM', host=b'SPNEGOHOST')
+    s.csend(dcerpc_bind(call_id=1, ntlm_blob=spnego_negTokenInit_wrap(t1), auth_type=9))
+    body = struct.pack('<HHI', 0xb804, 0xb804, 0x3afc) \
+         + struct.pack('<H', 6) + b'49670\x00' \
+         + struct.pack('<BBBB', 1, 0, 0, 0)
+    body += struct.pack('<HH', 0, 0) + NDR_XFER_UUID + struct.pack('<I', 2)
+    t2 = spnego_negTokenResp_wrap(ntlm_type2(target=b'SPNEGOTGT'))
+    auth_blob = struct.pack('<BBBBI', 9, 2, 0, 0, 1) + t2
+    frag_len = 16 + len(body) + len(auth_blob)
+    s.ssend(struct.pack('<BBBBIHHI', 5, 0, 12, 0x03, DR_LE, frag_len, len(t2), 1) +
+            body + auth_blob)
+    t3 = ntlm_type3(domain=b'SPNEGODOM', user=b'judy', host=b'SPNEGOHOST')
+    s.csend(dcerpc_bind(call_id=2, ntlm_blob=spnego_negTokenResp_wrap(t3), alter=True, auth_type=9))
+    s.fin()
+
+
 def session_smtp_v4(pw):
     """SMTP IPv4 AUTH NTLM 3-step exchange (RFC 4954 SASL)."""
     s = TCPSession(pw, '10.10.11.100', '10.10.11.1', 50011, 25)
@@ -841,6 +867,7 @@ def main():
         session_pop3_v4,
         session_tds_v6,
         session_imap_v4_ntlm_sasl_ir,
+        session_dcerpc_v4_spnego,
     ]
     for fn in builders:
         fn(pw)

@@ -20,29 +20,24 @@
      "port" : 0
     },
     "dstOuterASN" : [
-     "AS8075 Microsoft Corporation",
      "AS8075 Microsoft Corporation"
     ],
     "dstOuterGEO" : [
-     "US",
      "US"
     ],
     "dstOuterIp" : [
-     "20.0.0.1",
      "20.0.0.2"
     ],
-    "dstOuterIpCnt" : 2,
+    "dstOuterIpCnt" : 1,
     "dstOuterMac" : [
-     "00:1b:21:3c:ab:64",
      "00:1b:21:3c:ac:30"
     ],
-    "dstOuterMac-cnt" : 2,
+    "dstOuterMac-cnt" : 1,
     "dstOuterOui" : [
      "Intel Corporate"
     ],
     "dstOuterOuiCnt" : 1,
     "dstOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "dstRIR" : "ARIN",
@@ -114,29 +109,24 @@
      "port" : 0
     },
     "srcOuterASN" : [
-     "AS8075 Microsoft Corporation",
      "AS8075 Microsoft Corporation"
     ],
     "srcOuterGEO" : [
-     "US",
      "US"
     ],
     "srcOuterIp" : [
-     "20.0.0.1",
-     "20.0.0.2"
+     "20.0.0.1"
     ],
-    "srcOuterIpCnt" : 2,
+    "srcOuterIpCnt" : 1,
     "srcOuterMac" : [
-     "00:1b:21:3c:ab:64",
-     "00:1b:21:3c:ac:30"
+     "00:1b:21:3c:ab:64"
     ],
-    "srcOuterMac-cnt" : 2,
+    "srcOuterMac-cnt" : 1,
     "srcOuterOui" : [
      "Intel Corporate"
     ],
     "srcOuterOuiCnt" : 1,
     "srcOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "srcRIR" : "ARIN",
@@ -185,29 +175,24 @@
      "port" : 22
     },
     "dstOuterASN" : [
-     "AS8075 Microsoft Corporation",
      "AS8075 Microsoft Corporation"
     ],
     "dstOuterGEO" : [
-     "US",
      "US"
     ],
     "dstOuterIp" : [
-     "20.0.0.1",
-     "20.0.0.2"
+     "20.0.0.1"
     ],
-    "dstOuterIpCnt" : 2,
+    "dstOuterIpCnt" : 1,
     "dstOuterMac" : [
-     "00:1b:21:3c:ab:64",
-     "00:1b:21:3c:ac:30"
+     "00:1b:21:3c:ab:64"
     ],
-    "dstOuterMac-cnt" : 2,
+    "dstOuterMac-cnt" : 1,
     "dstOuterOui" : [
      "Intel Corporate"
     ],
     "dstOuterOuiCnt" : 1,
     "dstOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "dstPayload8" : "5353482d322e302d",
@@ -331,29 +316,24 @@
     },
     "srcISNCnt" : 1,
     "srcOuterASN" : [
-     "AS8075 Microsoft Corporation",
      "AS8075 Microsoft Corporation"
     ],
     "srcOuterGEO" : [
-     "US",
      "US"
     ],
     "srcOuterIp" : [
-     "20.0.0.1",
      "20.0.0.2"
     ],
-    "srcOuterIpCnt" : 2,
+    "srcOuterIpCnt" : 1,
     "srcOuterMac" : [
-     "00:1b:21:3c:ab:64",
      "00:1b:21:3c:ac:30"
     ],
-    "srcOuterMac-cnt" : 2,
+    "srcOuterMac-cnt" : 1,
     "srcOuterOui" : [
      "Intel Corporate"
     ],
     "srcOuterOuiCnt" : 1,
     "srcOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "srcPayload8" : "5353482d322e302d",

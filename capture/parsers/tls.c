@@ -35,6 +35,7 @@ LOCAL int clientGroupField;
 #define TLS_MAX_CLIENT_GROUPS 64
 LOCAL int alertField;
 LOCAL uint32_t tls_process_server_certificate_func;
+LOCAL uint32_t tls_process_single_certificate_func;
 
 /******************************************************************************/
 // https://tools.ietf.org/html/draft-davidben-tls-grease-00
@@ -1108,6 +1109,117 @@ LOCAL void tls_side_encrypted(ArkimeSession_t *session, ArkimeParserBuf_t *tls, 
         arkime_session_add_encrypted(session, "tls");
 }
 /******************************************************************************/
+// SSLv2 cipher kinds are 3 bytes, named as Wireshark names them
+LOCAL void tls_sslv2_add_cipher(ArkimeSession_t *session, const uint8_t *kind)
+{
+    const char *name = NULL;
+
+    switch (kind[0] << 16 | kind[1] << 8 | kind[2]) {
+    case 0x010080:
+        name = "SSL2_RC4_128_WITH_MD5";
+        break;
+    case 0x020080:
+        name = "SSL2_RC4_128_EXPORT40_WITH_MD5";
+        break;
+    case 0x030080:
+        name = "SSL2_RC2_128_CBC_WITH_MD5";
+        break;
+    case 0x040080:
+        name = "SSL2_RC2_128_CBC_EXPORT40_WITH_MD5";
+        break;
+    case 0x050080:
+        name = "SSL2_IDEA_128_CBC_WITH_MD5";
+        break;
+    case 0x060040:
+        name = "SSL2_DES_64_CBC_WITH_MD5";
+        break;
+    case 0x0700c0:
+        name = "SSL2_DES_192_EDE3_CBC_WITH_MD5";
+        break;
+    case 0x080080:
+        name = "SSL2_RC4_64_WITH_MD5";
+        break;
+    }
+
+    if (name) {
+        arkime_field_string_add(cipherField, session, name, -1, TRUE);
+    } else {
+        char str[16];
+        snprintf(str, sizeof(str), "0x%02x%02x%02x", kind[0], kind[1], kind[2]);
+        arkime_field_string_add(cipherField, session, str, 8, TRUE);
+    }
+}
+/******************************************************************************/
+/* An SSLv2 record has a 2 byte header, the high bit set and a 15 bit length,
+ * and the messages sent in the clear are
+ *   ClientHello     type 1, version(2), cipher specs length(2), session id length(2),
+ *                   challenge length(2), cipher specs, session id, challenge
+ *   ClientMasterKey type 2, cipher kind(3), ...
+ *   ServerHello     type 4, session id hit(1), certificate type(1), version(2),
+ *                   certificate length(2), cipher specs length(2), connection id length(2),
+ *                   certificate, cipher specs, connection id
+ * A client that also speaks SSLv3 or TLS can send its ClientHello in this format,
+ * then the rest of the handshake uses normal records.
+ */
+LOCAL void tls_sslv2_record(ArkimeSession_t *session, const uint8_t *msg, int len)
+{
+    switch (msg[0]) {
+    case 1:
+        arkime_session_add_protocol(session, "tls");
+        break;
+    case 2:
+        if (len >= 4)
+            tls_sslv2_add_cipher(session, msg + 1);
+        break;
+    case 4:
+        arkime_session_add_protocol(session, "tls");
+        if (len >= 11) {
+            tls_session_version(session, msg[3] << 8 | msg[4]);
+
+            // Certificate type 1 is a single X.509 certificate
+            const int certLen = msg[5] << 8 | msg[6];
+            if (msg[2] == 1 && certLen > 0 && 11 + certLen <= len)
+                arkime_parsers_call_named_func(tls_process_single_certificate_func, session, msg + 11, certLen, NULL);
+        }
+        break;
+    }
+}
+/******************************************************************************/
+// Whether data starts an SSLv2 record holding a ClientHello (type 1) or ServerHello (type 4)
+// whose lengths add up to the record. Only the headers are looked at, 11 bytes of a
+// ClientHello and 13 of a ServerHello
+LOCAL gboolean tls_sslv2_hello_ok(const uint8_t *data, int len)
+{
+    if (len < 11 || !(data[0] & 0x80))
+        return FALSE;
+
+    const int recordLen = ((data[0] & 0x7f) << 8) | data[1];
+
+    if (data[2] == 1) {
+        // Cipher specs are 3 bytes each, the session id is empty or 16 bytes, the challenge 16 to 32
+        const int specsLen = data[5] << 8 | data[6];
+        const int idLen = data[7] << 8 | data[8];
+        const int challengeLen = data[9] << 8 | data[10];
+        return specsLen != 0 && specsLen % 3 == 0 && (idLen == 0 || idLen == 16) && challengeLen >= 16 && challengeLen <= 32 &&
+               recordLen == 9 + specsLen + idLen + challengeLen;
+    }
+
+    if (data[2] == 4 && len >= 13) {
+        // The connection id is 16 to 32 bytes
+        const int certLen = data[7] << 8 | data[8];
+        const int specsLen = data[9] << 8 | data[10];
+        const int idLen = data[11] << 8 | data[12];
+        return specsLen % 3 == 0 && idLen >= 16 && idLen <= 32 && recordLen == 11 + certLen + specsLen + idLen;
+    }
+
+    return FALSE;
+}
+/******************************************************************************/
+// ArkimeParserBuf_t state of each side, an SSLv2 record is only looked for where one can be
+#define TLS_STATE_START   0 // nothing read yet, a side can start with an SSLv2 hello
+#define TLS_STATE_SSLV2   1 // sent an SSLv2 ClientHello, a ClientMasterKey can follow
+#define TLS_STATE_RECORDS 2 // reading TLS records
+
 LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int remaining, int which)
 {
     ArkimeParserBuf_t    *tls          = uw;
@@ -1123,6 +1235,52 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
     }
 
     while (tls->len[which] >= 5) {
+        // No TLS content type has the high bit set, this is an SSLv2 record. A side can only
+        // start with a hello, and only a client that sent an SSLv2 ClientHello follows it with
+        // a ClientMasterKey. Anything else with the high bit set isn't TLS, so that side is done
+        if ((tls->buf[which][0] & 0x80) && tls->state[which] != TLS_STATE_RECORDS) {
+            const uint8_t *record = tls->buf[which];
+            uint8_t        type = 0;
+
+            if (tls->state[which] == TLS_STATE_SSLV2) {
+                if (record[2] == 2)
+                    type = 2;
+            } else if (record[2] == 1 || record[2] == 4) {
+                // Wait for the hello's headers, then they have to add up
+                if (tls->len[which] < (record[2] == 1 ? 11 : 13))
+                    return 0;
+                if (tls_sslv2_hello_ok(record, tls->len[which]))
+                    type = record[2];
+            }
+
+            if (type) {
+                const int need = (((record[0] & 0x7f) << 8) | record[1]) + 2;
+                if (need > tls->len[which])
+                    return 0;
+
+                if (tls->serverWhich == -1 && type != 2)
+                    tls->serverWhich = (type == 1) ? (which + 1) % 2 : which;
+
+                tls_sslv2_record(session, record + 2, need - 2);
+                arkime_parser_buf_del(tls, which, need);
+
+                // After its ClientHello the client sends a ClientMasterKey or normal records
+                if (type == 1) {
+                    tls->state[which] = TLS_STATE_SSLV2;
+                    continue;
+                }
+
+                // Everything after the ClientMasterKey and ServerHello is encrypted
+                tls_side_encrypted(session, tls, which);
+            }
+            tls->len[which] = 0;
+            tls->flags |= TLS_FLAG_DONE(which);
+            if ((tls->flags & (TLS_FLAG_DONE(0) | TLS_FLAG_DONE(1))) == (TLS_FLAG_DONE(0) | TLS_FLAG_DONE(1)))
+                return ARKIME_PARSER_UNREGISTER;
+            return 0;
+        }
+        tls->state[which] = TLS_STATE_RECORDS;
+
         const int isHandshake = tls->buf[which][0] == 0x16;
 
         // After a HelloRetryRequest each side's compatibility ChangeCipherSpec comes before the
@@ -1234,6 +1392,14 @@ LOCAL void tls_save(ArkimeSession_t *session, void *uw, int final)
     }
 }
 /******************************************************************************/
+LOCAL void tls_register(ArkimeSession_t *session, int serverWhich)
+{
+    // A record is at most 18437 bytes, but a Client Hello merged from several records can be longer
+    ArkimeParserBuf_t  *tls = arkime_parser_buf_create2(2048, 65535);
+    tls->serverWhich = serverWhich;
+    arkime_parsers_register2(session, tls_parser, tls, arkime_parser_buf_session_free, tls_save);
+}
+/******************************************************************************/
 LOCAL void tls_classify(ArkimeSession_t *session, const uint8_t *data, int len, int which, void *UNUSED(uw))
 {
     /* 1 Content Type - 0x16
@@ -1254,19 +1420,28 @@ LOCAL void tls_classify(ArkimeSession_t *session, const uint8_t *data, int len, 
     if (len >= 6)
         arkime_session_add_protocol(session, "tls");
 
-    // A record is at most 18437 bytes, but a Client Hello merged from several records can be longer
-    ArkimeParserBuf_t  *tls = arkime_parser_buf_create2(2048, 65535);
-
     // A short first segment can't tell which side this is, tls_parser decides when it sees a hello
     if (len < 6) {
-        tls->serverWhich      = -1;
+        tls_register(session, -1);
     } else if (data[5] == 1) {
-        tls->serverWhich      = (which + 1) % 2;
+        tls_register(session, (which + 1) % 2);
     } else {
-        tls->serverWhich      = which;
+        tls_register(session, which);
     }
+}
+/******************************************************************************/
+// Matched a ClientHello (type 1) or ServerHello (type 4) at offset 2, check the
+// SSLv2 record header and that the message's lengths add up to the record
+LOCAL void tls_sslv2_classify(ArkimeSession_t *session, const uint8_t *data, int len, int which, void *UNUSED(uw))
+{
+    if (arkime_session_has_protocol(session, "tls") || arkime_parsers_has_registered(session, tls_parser))
+        return;
 
-    arkime_parsers_register2(session, tls_parser, tls, arkime_parser_buf_session_free, tls_save);
+    if (!tls_sslv2_hello_ok(data, len))
+        return;
+
+    arkime_session_add_protocol(session, "tls");
+    tls_register(session, (data[2] == 1) ? (which + 1) % 2 : which);
 }
 /******************************************************************************/
 void arkime_parser_init()
@@ -1376,7 +1551,15 @@ void arkime_parser_init()
 
     arkime_parsers_classifier_register_tcp("tls", NULL, 0, (uint8_t *)"\x16\x03", 2, tls_classify);
 
+    // SSLv2 ClientHello offering SSLv2, or SSLv3 and later, and SSLv2 ServerHello with an X.509 certificate,
+    // or resuming a session, when the certificate type and lengths are 0
+    arkime_parsers_classifier_register_tcp("tls", NULL, 2, (uint8_t *)"\x01\x00\x02", 3, tls_sslv2_classify);
+    arkime_parsers_classifier_register_tcp("tls", NULL, 2, (uint8_t *)"\x01\x03", 2, tls_sslv2_classify);
+    arkime_parsers_classifier_register_tcp("tls", NULL, 2, (uint8_t *)"\x04\x00\x01\x00\x02", 5, tls_sslv2_classify);
+    arkime_parsers_classifier_register_tcp("tls", NULL, 2, (uint8_t *)"\x04\x01\x00\x00\x02", 5, tls_sslv2_classify);
+
     tls_process_client_hello_func = arkime_parsers_add_named_func("tls_process_client_hello", tls_process_client_hello_data);
     tls_process_server_hello_func = arkime_parsers_add_named_func("tls_process_server_hello", tls_process_server_hello);
     tls_process_server_certificate_func = arkime_parsers_get_named_func("tls_process_server_certificate");
+    tls_process_single_certificate_func = arkime_parsers_get_named_func("tls_process_single_certificate");
 }

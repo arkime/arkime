@@ -440,7 +440,17 @@ LOCAL int dtls_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
 /******************************************************************************/
 LOCAL void dtls_udp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
-    if (len < 100 || data[13] != 1)
+    // Record header (13) plus handshake header (12) of an epoch 0 ClientHello or
+    // ServerHello. The hello may be fragmented over several small records, so
+    // check the headers agree instead of requiring a minimum size.
+    if (len < 25 || data[3] != 0 || data[4] != 0 || (data[13] != 1 && data[13] != 2))
+        return;
+
+    const uint32_t recordLen = (data[11] << 8) | data[12];
+    const uint32_t helloLen = (data[14] << 16) | (data[15] << 8) | data[16];
+    const uint32_t fragOffset = (data[19] << 16) | (data[20] << 8) | data[21];
+    const uint32_t fragLen = (data[22] << 16) | (data[23] << 8) | data[24];
+    if (recordLen < 12 || recordLen > (uint32_t)len - 13 || fragLen > recordLen - 12 || fragOffset + fragLen > helloLen)
         return;
     if (arkime_parsers_has_registered(session, dtls_udp_parser))
         return;

@@ -1013,20 +1013,14 @@ def sec_ptp_announce():
                     checksum=False))]
 
 def sec_dnp3_read():
-    """DNP3 over UDP: a read with no objects, and the response.
-    10.20.10.100:49300 -> 10.20.10.1:20000
+    """DNP3 over UDP: a class 0 read (group 60 variation 1, all objects), and
+    the response. 10.20.10.100:49300 -> 10.20.10.1:20000
 
-    The CRCs in this capture are not the ones DNP3 would compute. The parser
-    doesn't check them, and they are kept as they were captured so the pcap
-    still comes out the same, which is why they are given rather than
-    computed here. dnp3_synthetic.pcap has correct ones.
+    Both are unconfirmed user data link frames with correct CRCs, the parser
+    skips a frame whose first data block fails its CRC.
     """
-    def frame(ctrl, dest, src, payload, headerCrc, blockCrc):
-        head = bytes([0x05, 0x64, 5 + len(payload), ctrl]) + struct.pack('<HH', dest, src)
-        return head + bytes.fromhex(headerCrc) + payload + bytes.fromhex(blockCrc)
-
-    read = frame(0xc0, 1, 10, bytes([0xc0, 0xc0, 0x01]), '71af', 'cfba')
-    answer = frame(0x44, 10, 1, bytes([0xc0, 0xc0, 0x81, 0x00, 0x00]), 'fb44', '213a')
+    read = dnp3_frame(0xc4, 1, 10, bytes([0xc0, 0xc0, 0x01, 0x3c, 0x01, 0x06]))
+    answer = dnp3_frame(0x44, 10, 1, bytes([0xc0, 0xc0, 0x81, 0x00, 0x00]))
     return [
         rec(1737752850, 0, udp('10.20.10.100', '10.20.10.1', OLD_SMAC, OLD_DMAC,
                                49300, 20000, read)),
