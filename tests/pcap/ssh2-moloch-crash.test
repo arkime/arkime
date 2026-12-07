@@ -6,6 +6,14 @@
     "client" : {
      "bytes" : 1109
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "as" : {
       "full" : "AS1 Cool Beans!",

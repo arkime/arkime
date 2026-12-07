@@ -21,6 +21,9 @@
  *   Bytes 24-31: Origin Timestamp
  *   Bytes 32-39: Receive Timestamp
  *   Bytes 40-47: Transmit Timestamp
+ *
+ * Mode 6 (control, ntpq) has a 12 byte header and mode 7 (private, ntpdc) an
+ * 8 byte header, both share byte 0's version and mode bits and nothing else.
  */
 
 typedef struct {
@@ -83,7 +86,7 @@ LOCAL int ntp_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data
     BSB bsb;
     BSB_INIT(bsb, data, len);
 
-    if (BSB_REMAINING(bsb) < 48)
+    if (len < 8)
         return 0;
 
     uint8_t flags = 0;
@@ -93,11 +96,15 @@ LOCAL int ntp_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data
     uint8_t version = (flags >> 3) & 0x07;
     uint8_t mode = flags & 0x07;
 
-    arkime_field_int_add(versionField, session, version);
+    if (len < (mode == 7 ? 8 : mode == 6 ? 12 : 48))
+        return 0;
 
-    // Add mode
-    if (mode < ARRAY_LEN(ntpModes) && ntpModes[mode]) {
-        arkime_field_string_add(modeField, session, ntpModes[mode], -1, TRUE);
+    arkime_field_int_add(versionField, session, version);
+    arkime_field_string_add(modeField, session, ntpModes[mode], -1, TRUE);
+
+    // Modes 6 and 7 (control, private) use a different layout after the first byte
+    if (mode >= 6) {
+        return 0;
     }
 
     // Stratum
@@ -112,11 +119,6 @@ LOCAL int ntp_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data
         arkime_field_string_add(stratumField, session, "secondary", -1, TRUE);
     } else if (stratum == 16) {
         arkime_field_string_add(stratumField, session, "unsynchronized", -1, TRUE);
-    }
-
-    // Modes 6 and 7 (control, private) use a different layout after the first byte
-    if (mode >= 6) {
-        return 0;
     }
 
     arkime_field_int_add(stratumNumField, session, stratum);
@@ -221,12 +223,7 @@ LOCAL void ntp_udp_classify(ArkimeSession_t *session, const uint8_t *data, int l
     if (session->port1 != 123 && session->port2 != 123)
         return;
 
-    // Minimum NTP packet size
-    if (len < 48)
-        return;
-
-    // Validate stratum (byte 1) - must be <= 16
-    if (data[1] > 16)
+    if (len < 8)
         return;
 
     // Extract version and mode from byte 0
@@ -237,9 +234,22 @@ LOCAL void ntp_udp_classify(ArkimeSession_t *session, const uint8_t *data, int l
     if (version < 1 || version > 4)
         return;
 
-    // Mode 0 is reserved and shouldn't be used
-    if (mode == 0)
+    switch (mode) {
+    case 0: // reserved and shouldn't be used
         return;
+    case 6: // control header
+        if (len < 12)
+            return;
+        break;
+    case 7: // private header, implementation (byte 2) is univ, xntpd old or xntpd
+        if (data[2] != 0 && data[2] != 2 && data[2] != 3)
+            return;
+        break;
+    default:
+        // Minimum NTP packet size, stratum (byte 1) must be <= 16
+        if (len < 48 || data[1] > 16)
+            return;
+    }
 
     arkime_session_add_protocol(session, "ntp");
     NTPInfo_t *ntp = ARKIME_TYPE_ALLOC0(NTPInfo_t);

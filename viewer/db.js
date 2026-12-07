@@ -1827,6 +1827,9 @@ Db.countStats = async (cluster) => {
 Db.searchDStats = async (params, cluster) => {
   return internals.clusterImpl.dstats.find({ ...params, cluster });
 };
+Db.aggregateDStats = async (params, cluster) => {
+  return internals.clusterImpl.dstats.aggregate({ ...params, cluster });
+};
 
 Db.numberOfDocuments = async (index, options) => {
   const impl = isSessionsIndex(index) ? internals.sessionsImpl : internals.esImpl;

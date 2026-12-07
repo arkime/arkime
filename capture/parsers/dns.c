@@ -776,12 +776,12 @@ LOCAL void dns_parser(ArkimeSession_t *session, int kind, const uint8_t *data, i
     const int mdns = (kind == 2);
 
     /* mDNS (RFC 6762 §5.3) allows aggregated queries (qd_count > 1) and
-     * unsolicited responses (qd_count == 0). qd_count > 1: parse the first
-     * question and walk past the rest before answers. qd_count == 0:
-     * synthesize a query keyed on root so answers attach to a session record. */
+     * unsolicited responses (qd_count == 0), and other DNS servers answer
+     * those too. qd_count > 1: key on the first question and walk the rest
+     * before answers. qd_count == 0: synthesize a query keyed on root so
+     * answers attach to a session record. */
     if (qd_count != 1 && !mdns) {
         arkime_session_add_tag(session, "dns:qdcount-not-1");
-        return;
     }
 
     BSB bsb;
@@ -935,25 +935,29 @@ LOCAL void dns_parser(ArkimeSession_t *session, int kind, const uint8_t *data, i
         }
     }
 
+    /* Walk the remaining questions so the answer parsing below starts at the
+     * correct offset, their names are hosts too so their answers are kept */
+    int questionsLen = 0;
+    for (int q = 1; q < qd_count; q++) {
+        namelen = sizeof(namebuf);
+        name = dns_name(session, data, len, &bsb, namebuf, &namelen);
+        BSB_IMPORT_skip(bsb, 4); // type + class
+        if (BSB_IS_ERROR(bsb) || !name)
+            return;
+        if (namelen) {
+            char *host = NULL;
+            dns_add_host(session, dns, &dns->hosts, dnsHostField, &host, &questionsLen, name, namelen);
+            g_free(host);
+        }
+    }
+
     if (qr == 0) {
+        session->fields[dnsField]->jsonSize += questionsLen;
         if (session->fields[dnsField]->jsonSize > DNS_MAX_JSON_SIZE)
             session->midSave = 1;
         return;
     }
-
-    /* mDNS aggregated query: advance past the remaining question records
-     * so the answer parsing below starts at the correct offset. */
-    if (mdns && qd_count > 1) {
-        for (int q = 1; BSB_NOT_ERROR(bsb) && q < qd_count; q++) {
-            namelen = sizeof(namebuf);
-            dns_name(session, data, len, &bsb, namebuf, &namelen);
-            if (BSB_IS_ERROR(bsb))
-                return;
-            BSB_IMPORT_skip(bsb, 4); // type + class
-        }
-        if (BSB_IS_ERROR(bsb))
-            return;
-    }
+    jsonLen += questionsLen;
 
     if (!dns->ips) {
         dns->ips = g_hash_table_new_full(arkime_field_ip_hash, arkime_field_ip_equal, g_free, NULL);
@@ -1554,13 +1558,21 @@ LOCAL int dns_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data
     return 0;
 }
 /******************************************************************************/
-LOCAL void dns_tcp_classify(ArkimeSession_t *session, const uint8_t *UNUSED(data), int UNUSED(len), int UNUSED(which), void *UNUSED(uw))
+LOCAL void dns_tcp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
-    if (session->port2 == 53 && !arkime_session_has_protocol(session, "dns")) {
-        arkime_session_add_protocol(session, "dns");
-        ArkimeParserBuf_t *info = arkime_parser_buf_create();
-        arkime_parsers_register(session, dns_tcp_parser, info, arkime_parser_buf_session_free);
+    if (arkime_session_has_protocol(session, "dns"))
+        return;
+
+    // Port 53 is the source when the capture missed the handshake and only
+    // has the server side, then the first message must look like a response
+    if (session->port2 != 53) {
+        if (len < 14 || ((data[0] << 8) | data[1]) < 17 || !(data[4] & 0x80) || ((data[4] >> 3) & 0xf) > 5)
+            return;
     }
+
+    arkime_session_add_protocol(session, "dns");
+    ArkimeParserBuf_t *info = arkime_parser_buf_create();
+    arkime_parsers_register(session, dns_tcp_parser, info, arkime_parser_buf_session_free);
 }
 /******************************************************************************/
 LOCAL int dns_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int len, int UNUSED(which))
@@ -2562,7 +2574,7 @@ void arkime_parser_init()
                         (char *)NULL);
 
 
-    arkime_parsers_classifier_register_port("dns", NULL, 53, ARKIME_PARSERS_PORT_TCP_DST, dns_tcp_classify);
+    arkime_parsers_classifier_register_port("dns", NULL, 53, ARKIME_PARSERS_PORT_TCP, dns_tcp_classify);
 
     arkime_parsers_classifier_register_port("dns", (void *)(long)0,   53, ARKIME_PARSERS_PORT_UDP, dns_udp_classify);
     arkime_parsers_classifier_register_port("llmnr", (void *)(long)1, 5355, ARKIME_PARSERS_PORT_UDP, dns_udp_classify);

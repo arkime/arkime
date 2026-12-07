@@ -8,6 +8,9 @@ sub-widget per field) and renders [Value | metric columns] per field, rows align
 by rank. Metric columns are the widget's metrics[] (falls back to metricType).
 A one field table with its trend line on draws each value's metric over the
 time range beside it, from one more search of just its values.
+A click on a column header fetches the table again sorted by it (the top
+values by that metric, or the values by name), again reverses it; the
+dashboard keeps no sort.
 -->
 <template>
   <WidgetCard
@@ -34,7 +37,11 @@ time range beside it, from one more search of just its values.
           <template
             v-for="(fd, i) in fieldsData"
             :key="i">
-            <th>
+            <SortableHeader
+              :order="activeSort.key === 'item' ? activeSort.order : null"
+              first-order="asc"
+              :title="$t('sessions.summary.widget.tableSortTip', { column: fd.friendlyName })"
+              @sort="sortBy('item')">
               {{ fd.friendlyName }}
               <v-icon
                 v-if="fd.error"
@@ -43,18 +50,21 @@ time range beside it, from one more search of just its values.
                 color="error"
                 class="ms-1"
                 :title="fd.error" />
-            </th>
+            </SortableHeader>
             <th
               v-if="trendsOn && i === 0"
               class="mf-trend-col">
               {{ $t('sessions.summary.widget.sparkline') }}
             </th>
-            <th
+            <SortableHeader
               v-for="m in metricCols"
               :key="m"
-              class="num">
+              class="num"
+              :order="activeSort.key === m ? activeSort.order : null"
+              :title="$t('sessions.summary.widget.tableSortTip', { column: metricLabel(m) })"
+              @sort="sortBy(m)">
               {{ metricLabel(m) }}
-            </th>
+            </SortableHeader>
           </template>
         </tr>
       </thead>
@@ -111,10 +121,11 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useStore } from 'vuex';
 import WidgetCard from './WidgetCard.vue';
+import SortableHeader from './SortableHeader.vue';
 import ArkimeSessionField from '../../sessions/SessionField.vue';
 import FieldService from '../../search/FieldService';
-import { useSpigraphWidget } from './useSpigraphWidget';
-import { fetchSummaryFields, fetchRowTrends, formatMetricValue, downloadCSV, metricLabel as metricLabelFor, thresholdColor } from './widgetData';
+import { useSpigraphWidget, fetchedSettings } from './useSpigraphWidget';
+import { fetchSummaryFields, fetchRowTrends, tableSort, withTableSort, nextSort, formatMetricValue, downloadCSV, metricLabel as metricLabelFor, thresholdColor } from './widgetData';
 import { sparkPath, onGrid } from './sparkline';
 
 const { t } = useI18n();
@@ -133,8 +144,19 @@ defineEmits(['edit', 'remove']);
 
 const fieldsData = ref([]); // [{ exp, friendlyName, data: [{item, value, ...}] }]
 
+// the view's own sort ({ key, order }, key 'item' for the values by name),
+// null for the widget's; an edit of what the table fetches drops it
+const viewSort = ref(null);
+const activeSort = computed(() => viewSort.value || tableSort(props.widget));
+const sortBy = (key) => {
+  const next = nextSort(activeSort.value, key);
+  const own = tableSort(props.widget);
+  viewSort.value = next.key === own.key && next.order === own.order ? null : next;
+};
+watch(() => JSON.stringify(fetchedSettings(props.widget)), () => { viewSort.value = null; });
+
 const { loading, error, fetchData } = useSpigraphWidget(
-  () => props.widget,
+  () => withTableSort(props.widget, viewSort.value),
   () => props.reloadNonce,
   (res) => { fieldsData.value = Array.isArray(res) ? res : []; fetchTrends(); },
   fetchSummaryFields

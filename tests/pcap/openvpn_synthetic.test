@@ -43,6 +43,14 @@
     "client" : {
      "bytes" : 123
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 943,
      "ip" : "198.51.100.20",
@@ -209,6 +217,14 @@
     "client" : {
      "bytes" : 179
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 1039,
      "ip" : "2001:db8:2::20",
@@ -372,6 +388,14 @@
     "certCnt" : 1,
     "client" : {
      "bytes" : 207
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 1105,
@@ -566,6 +590,14 @@
     "certCnt" : 1,
     "client" : {
      "bytes" : 271
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 1229,

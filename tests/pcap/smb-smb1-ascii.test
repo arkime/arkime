@@ -84,15 +84,15 @@
      ],
      "targetNameCnt" : 1,
      "type" : [
+      "1",
       "2",
       "3"
      ],
-     "typeCnt" : 2,
+     "typeCnt" : 3,
      "version" : [
-      "0.0.0",
       "6.1.7601"
      ],
-     "versionCnt" : 2
+     "versionCnt" : 1
     },
     "packetLen" : [
      82,

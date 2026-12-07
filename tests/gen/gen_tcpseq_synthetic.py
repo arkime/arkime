@@ -12,28 +12,233 @@ Run from the tests directory:  python3 gen/gen_tcpseq_synthetic.py
 Each section function below documents the session(s) it generates.
 """
 
-import base64
 import struct
 import sys
-import zlib
 
 # Packets accumulated before per-session generator code existed
 # (zlib-compressed pcap prefix, including the 24-byte global header)
-LEGACY = zlib.decompress(base64.b64decode(
-    'eNqtlV1IFFEUx89+tK4rpCZkEDQLfShitilYrFD7MbuQSS2BlH1B2KcR6UNCECTRwwrmQ7QVMoGC'
-    '1EsghZJLmSsiUVAoRK/qS7gPmkok9tB2zj1zLXQfxosHzu7A3Ps7//M/M3e+jr7usYMT/oUTbPT3'
-    'tOZqwAA4A5xgywAsvcB7BeCGugqoE4tdADvEhWNlv7+OQ59shP8D97fBnqbGs3ZRoMtHv/59mQyV'
-    'Ku3eyFKb6YdK+YjWJQqWylJ0r9rMR2U35zruNTWP9S0suyGCq2hpwHX5swc3YtqNoBbAkjO0K2b3'
-    'wrtW9mbGYZFiJ5IWMIIAOeNISse2eKE/wZTxHAUtaSRNxAqQ8pgpg3loBXCuoZSblI9ZKdu8UOkG'
-    'CGIQqTtfoasJpM0KPQ9ZT7xIQc+s1OOzA4QwiNRcrKhnQejpZD0nt1ugkB4HptMIaUjJG5QT7+9m'
-    'ymHNIsVJJC1ohADycW9ekibe+4MpJTsVtCSR1EMd9c4zJb/EgsNjqyhDgoIOL+4FaMAg0lKZAikp'
-    'ST+rAE5hEGmyQsGfHqSNiM5muLMPlRYopGcTpssIa0gpistZvfzElL5qixQXkbSQEQYobkZSO80q'
-    'cYQpT/wKWtqR1EIdJWqZcveQBYdHslLQ4Sm8Oo1BpCuhjSIdjyr404K0B6KzKHd2oNYChfTkYLoN'
-    'XQtnMpkpOavUdaZoxyxS3ETSwoaOCwuQNE2zSpkuu04oaJnGxYXUUeooU+bqAXBcItdQfCYlmZWC'
-    'Dr+t5pNUnqbfGhQ6K0RiWmgKs6b35xQ0paWmN2V8msoT9fkFRU3iRE3VsKbOSwD0EESzUQ6alFer'
-    'NC1ITbvxSQyb0WgGUVuvqWijT7zQVs7azt9Yr19EkNr68Fuqm0G0aIuiplyhaRdrqrhlgTKEhFxM'
-    'jxHRdPRrfuVNqWfK1tsWKR4iaboRocbE7PBNGdaZ8ueOghacnU24PBxhyvc2Cy4PZKWgy7/xrN1v'
-    'BtG+3F8vjWfGtEV8z6rMINpAXEHbsqT9ughQaQbRnnUouG6TT8AwfhX/Apybp/I='))
+# Packets that predate the per-session generator code. They were a base64
+# zlib blob, converted to hex by gen/pcap2py.py so each one can be edited.
+LEGACY_LINKTYPE = 1
+LEGACY_SNAPLEN = 262144
+
+
+def rec(sec, usec, data, origlen=None):
+    """One pcap record. origlen differs from len(data) only when the
+    packet was captured truncated."""
+    return (struct.pack("<IIII", sec, usec, len(data),
+                        len(data) if origlen is None else origlen) + data)
+
+
+def legacy_01_tcp_0_0_3_0_0_30_0_0_0_0():
+    """TCP 30.0.0.0:0 <-> 0.0.3.0:0, 2 packets"""
+    return [
+        rec(1748736000, 40000, bytes.fromhex(
+            "0001ff0000f7a7000100100008004c2e004c00000000000600001e0000000000030000000000000000003a4c4c4c4c4c"
+            "4c4c44df6300000000000000000000000000ff00008000266a635c0200010000009a30010000003a2fffff"
+        )),
+        rec(1748736000, 41000, bytes.fromhex(
+            "0001ff0000f7a7000100100008004c2e004c00000000000600001e0000000000030000000000000000003a4c4c4c4c4c"
+            "4c4c44df63000000000000000000000000000e00000000266a635c30000000019a0200010000283a2fffff"
+        )),
+    ]
+
+
+def legacy_02_tcp_10_0_0_1_40001_10_0_0_2_8000():
+    """TCP 10.0.0.1:40001 <-> 10.0.0.2:8000, 7 packets"""
+    return [
+        rec(1748736000, 0, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666cd0a0000010a0000029c411f40000003e8000000005002"
+            "2000bc760000"
+        )),
+        rec(1748736000, 1000, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666cd0a0000020a0000011f409c41000007d0000003e95012"
+            "2000b4950000"
+        )),
+        rec(1748736000, 2000, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666cd0a0000010a0000029c411f40000003e9000007d15010"
+            "2000b4960000"
+        )),
+        rec(1748736000, 3000, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002c00010000400666c90a0000010a0000029c411f40000003e9000007d15018"
+            "20003208000041414141"
+        )),
+        rec(1748736000, 4000, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666cd0a0000020a0000011f409c41000007d1000003ed5010"
+            "2000b4920000"
+        )),
+        rec(1748736000, 5000, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002c00010000400666c90a0000010a0000029c411f40000003ed000007d15018"
+            "20003002000042424242"
+        )),
+        rec(1748736000, 6000, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666cd0a0000020a0000011f409c41000007d1000003f15010"
+            "2000b48e0000"
+        )),
+    ]
+
+
+def legacy_03_tcp_10_0_0_3_40002_10_0_0_4_8001():
+    """TCP 10.0.0.3:40002 <-> 10.0.0.4:8001, 6 packets"""
+    return [
+        rec(1748736000, 6999, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666c90a0000030a0000049c421f4100000bb8000000005002"
+            "2000b4a00000"
+        )),
+        rec(1748736000, 7999, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666c90a0000040a0000031f419c4200000fa000000bb95012"
+            "2000a4ef0000"
+        )),
+        rec(1748736000, 8999, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666c90a0000030a0000049c421f4100000bb900000fa15010"
+            "2000a4f00000"
+        )),
+        rec(1748736000, 9999, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002c00010000400666c50a0000030a0000049c421f4100000bbd00000fa15018"
+            "2000f22d000059595959"
+        )),
+        rec(1748736000, 10999, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002c00010000400666c50a0000030a0000049c421f4100000bb900000fa15018"
+            "2000f433000058585858"
+        )),
+        rec(1748736000, 11999, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666c90a0000040a0000031f419c4200000fa100000bc15010"
+            "2000a4e80000"
+        )),
+    ]
+
+
+def legacy_04_tcp_10_0_0_5_40003_10_0_0_6_8002():
+    """TCP 10.0.0.5:40003 <-> 10.0.0.6:8002, 6 packets"""
+    return [
+        rec(1748736000, 12999, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666c50a0000050a0000069c431f4200001388000000005002"
+            "2000acca0000"
+        )),
+        rec(1748736000, 13999, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666c50a0000060a0000051f429c4300001770000013895012"
+            "200095490000"
+        )),
+        rec(1748736000, 14999, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666c50a0000050a0000069c431f4200001389000017715010"
+            "2000954a0000"
+        )),
+        rec(1748736000, 15999, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002c00010000400666c10a0000050a0000069c431f4200001389000017715018"
+            "2000e08900005a5a5a5a"
+        )),
+        rec(1748736000, 16999, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002c00010000400666c10a0000050a0000069c431f4200001389000017715018"
+            "2000e08900005a5a5a5a"
+        )),
+        rec(1748736000, 17999, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666c50a0000060a0000051f429c43000017710000138d5010"
+            "200095460000"
+        )),
+    ]
+
+
+def legacy_05_tcp_10_0_0_7_40004_10_0_0_8_8003():
+    """TCP 10.0.0.7:40004 <-> 10.0.0.8:8003, 11 packets"""
+    return [
+        rec(1748736000, 18999, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666c10a0000070a0000089c441f43ffffffe0000000005002"
+            "2000c06b0000"
+        )),
+        rec(1748736000, 19999, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666c10a0000080a0000071f439c4400000010ffffffe15012"
+            "2000c04a0000"
+        )),
+        rec(1748736000, 20998, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666c10a0000070a0000089c441f43ffffffe1000000115010"
+            "2000c04b0000"
+        )),
+        rec(1748736000, 21998, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500003000010000400666b90a0000070a0000089c441f43ffffffe1000000115018"
+            "2000bb3600004141414141414141"
+        )),
+        rec(1748736000, 22998, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666c10a0000080a0000071f439c4400000011ffffffe95010"
+            "2000c0430000"
+        )),
+        rec(1748736000, 23998, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500003000010000400666b90a0000070a0000089c441f43ffffffe9000000115018"
+            "2000b72a00004242424242424242"
+        )),
+        rec(1748736000, 24998, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666c10a0000080a0000071f439c4400000011fffffff15010"
+            "2000c03b0000"
+        )),
+        rec(1748736000, 25998, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500003800010000400666b10a0000070a0000089c441f43fffffff1000000115018"
+            "20002589000043434343434343436363636363636363"
+        )),
+        rec(1748736000, 26998, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666c10a0000080a0000071f439c4400000011000000015010"
+            "2000c02c0000"
+        )),
+        rec(1748736000, 27998, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500003000010000400666b90a0000070a0000089c441f4300000001000000115018"
+            "2000af0b00004444444444444444"
+        )),
+        rec(1748736000, 28998, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666c10a0000080a0000071f439c4400000011000000095010"
+            "2000c0240000"
+        )),
+    ]
+
+
+def legacy_06_tcp_10_0_0_10_8004_10_0_0_9_40005():
+    """TCP 10.0.0.9:40005 <-> 10.0.0.10:8004, 7 packets"""
+    return [
+        rec(1748736000, 29998, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666bd0a0000090a00000a9c451f44fffffff0000000005002"
+            "2000c0550000"
+        )),
+        rec(1748736000, 30998, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666bd0a00000a0a0000091f449c4500000100fffffff15012"
+            "2000bf440000"
+        )),
+        rec(1748736000, 31998, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666bd0a0000090a00000a9c451f44fffffff1000001015010"
+            "2000bf450000"
+        )),
+        rec(1748736000, 32998, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500003000010000400666b50a0000090a00000a9c451f44fffffff1000001015018"
+            "2000fa7000003131313131313131"
+        )),
+        rec(1748736000, 33998, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500003000010000400666b50a0000090a00000a9c451f4400000001000001015018"
+            "2000f25900003333333333333333"
+        )),
+        rec(1748736000, 34997, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500003000010000400666b50a0000090a00000a9c451f44fffffff9000001015018"
+            "2000f66400003232323232323232"
+        )),
+        rec(1748736000, 35997, bytes.fromhex(
+            "942a6fee8c826a70c5aff1f908004500002800010000400666bd0a00000a0a0000091f449c4500000101000000095010"
+            "2000bf2e0000"
+        )),
+    ]
+
+
+LEGACY_SECTIONS = [
+    legacy_01_tcp_0_0_3_0_0_30_0_0_0_0,
+    legacy_02_tcp_10_0_0_1_40001_10_0_0_2_8000,
+    legacy_03_tcp_10_0_0_3_40002_10_0_0_4_8001,
+    legacy_04_tcp_10_0_0_5_40003_10_0_0_6_8002,
+    legacy_05_tcp_10_0_0_7_40004_10_0_0_8_8003,
+    legacy_06_tcp_10_0_0_10_8004_10_0_0_9_40005,
+]
+
+
+def legacy():
+    """The old LEGACY blob, byte for byte"""
+    out = struct.pack("<IHHiIII", 0xa1b2c3d4, 2, 4, 0, 0, LEGACY_SNAPLEN, LEGACY_LINKTYPE)
+    for section in LEGACY_SECTIONS:
+        for record in section():
+            out += record
+    return out
 
 
 
@@ -308,8 +513,8 @@ def _after(blob, tmax):
 
 def main():
     outpath = sys.argv[1] if len(sys.argv) > 1 else 'pcap/tcpseq_synthetic.pcap'
-    out = LEGACY
-    tmax = _max_ts(LEGACY)
+    out = legacy()
+    tmax = _max_ts(legacy())
     for blob in [
         sec_out_of_window_rst_syn(),
         sec_rst_loss_direction(),

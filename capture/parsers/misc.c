@@ -173,7 +173,12 @@ LOCAL void hsrp_udp_classify(ArkimeSession_t *session, const uint8_t *data, int 
     if (session->port1 != session->port2 || len < 3)
         return;
 
+    // Version 0: opcode 0-2 (hello, coup, resign) with a 20 byte header and
+    // a valid state, or opcode 3 (advertise)
     if (data[0] == 0 && data[1] == 3)
+        arkime_session_add_protocol(session, "hsrp");
+    else if (data[0] == 0 && data[1] <= 2 && len >= 20 &&
+             (data[2] == 0 || data[2] == 1 || data[2] == 2 || data[2] == 4 || data[2] == 8 || data[2] == 16))
         arkime_session_add_protocol(session, "hsrp");
     else if (data[0] == 1 && data[1] == 40 && data[2] == 2)
         arkime_session_add_protocol(session, "hsrpv2");

@@ -184,17 +184,59 @@ describe('Pcap.defrag', () => {
     assertUdp(both[0]);
   });
 
-  test('two datagrams with the same id saved mixed together are kept apart', () => {
-    // Capture merges the fragments of outer datagrams in time order when an inner datagram
-    // is made from them, so another datagram's fragments can come before this one is done.
-    // When their bytes conflict, like capture they aren't one datagram.
+  test('two datagrams with the same id saved mixed together are tried as one, like capture', () => {
+    // Capture keeps every fragment of a key together until they make a datagram, whatever
+    // they overlap, so the same is done here. Fragments are saved in time order, so when
+    // time went backwards two datagrams with the same id can be mixed together: the one
+    // that completes is made and what is left of the other stays as fragments.
     const other = udpDatagram(Buffer.from('Some other words that are just as long as the dog!'));
     const a = fragments(dgram, 32, (off, more, d) => ip4Packet(7, off, more, d));
     const b = fragments(other, 16, (off, more, d) => ip4Packet(7, off, more, d));
     const packets = Pcap.defrag(decode([b[1], ...a, b[0], ...b.slice(2)]));
-    assert.equal(packets.length, 2);
+    assert.equal(packets.length, b.length);
     assertUdp(packets[0]);
-    assert.deepEqual(packets[1].udp?.data, other.subarray(8));
+    assert.ok(packets.slice(1).every(p => p.ip.frag));
+  });
+
+  test('where fragments overlap the lowest offset wins, the first saved on a tie, like capture', () => {
+    const f = frags4(7);
+    const alt = Buffer.from(dgram);
+    alt.fill(0x58, 8, 16);
+    const first2 = ip4Packet(7, 0, true, alt.subarray(0, 16));
+
+    // Two first fragments, the one saved first is used
+    let packets = Pcap.defrag(decode([f[0], first2, ...f.slice(1)]));
+    assert.equal(packets.length, 1);
+    assertUdp(packets[0]);
+    packets = Pcap.defrag(decode([first2, ...f]));
+    assert.equal(packets.length, 1);
+    assert.deepEqual(packets[0].udp?.data, alt.subarray(8));
+
+    // A fragment from 8 to 24 loses 8 to 16 to the first fragment and wins 16 to 24 from the second
+    const mid = ip4Packet(7, 8, true, Buffer.alloc(16, 0x5a));
+    const expected = Buffer.from(dgram);
+    expected.fill(0x5a, 16, 24);
+    for (const order of [[mid, ...f], [...f.slice(0, 2), mid, ...f.slice(2)], [...f.slice(0, 3), mid, f[3]]]) {
+      packets = Pcap.defrag(decode(order));
+      assert.equal(packets.length, 1);
+      assert.deepEqual(packets[0].udp?.data, expected.subarray(8));
+    }
+  });
+
+  test('the first last fragment saved says where the datagram ends, like capture', () => {
+    const f = frags4(7);
+    const short = ip4Packet(7, 48, false, Buffer.alloc(8, 0x5a));
+
+    // The short one is first, the datagram ends at 56 and has its bytes
+    let packets = Pcap.defrag(decode([f[0], f[1], short, f[3], f[2]]));
+    assert.equal(packets.length, 1);
+    assert.equal(packets[0].ip.len, 20 + 56);
+    assert.deepEqual(packets[0].udp?.data, Buffer.concat([data.subarray(0, 40), Buffer.alloc(8, 0x5a)]));
+
+    // The whole one is first, the short one is a duplicate that isn't used
+    packets = Pcap.defrag(decode([f[0], f[1], f[3], short, f[2]]));
+    assert.equal(packets.length, 1);
+    assertUdp(packets[0]);
   });
 
   test('ip4 fragments in any order, with duplicates', () => {
@@ -300,14 +342,29 @@ describe('Pcap.defrag', () => {
 });
 
 describe('Pcap.defrag ip header', () => {
+  const dgram = udpDatagram(Buffer.from('first fragment header wins, not the last one'));
+
   test('the ip header comes from the first fragment, like hosts and capture', () => {
-    // Later fragments say tcp, the first says udp, the datagram is udp
-    const dgram = udpDatagram(Buffer.from('first fragment header wins, not the last one'));
+    // Later fragments have another ttl, the datagram has the first one's
+    const f = fragments(dgram, 16, (off, more, d) => {
+      const packet = ip4Packet(3, off, more, d);
+      packet[8] = off === 0 ? 64 : 7;
+      return packet;
+    });
+    for (const order of [f, [...f].reverse()]) {
+      const packets = Pcap.defrag(decode(order));
+      assert.equal(packets.length, 1);
+      assert.equal(packets[0].ip.ttl, 64);
+      assert.equal(packets[0].udp?.dport, 53);
+    }
+  });
+
+  test('ip4 fragments with different protocols are not one datagram, like capture', () => {
+    // An ip4 id is per protocol, the later fragments say tcp and the first says udp
     const f = fragments(dgram, 16, (off, more, d) => ip4Packet(3, off, more, d, off === 0 ? 17 : 6));
     const packets = Pcap.defrag(decode(f));
-    assert.equal(packets.length, 1);
-    assert.equal(packets[0].ip.p, 17);
-    assert.equal(packets[0].udp?.dport, 53);
+    assert.equal(packets.length, f.length);
+    assert.ok(packets.every(p => p.ip.frag));
   });
 });
 

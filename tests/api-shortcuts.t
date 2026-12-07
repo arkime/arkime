@@ -1,4 +1,4 @@
-use Test::More tests => 147;
+use Test::More tests => 163;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -385,6 +385,44 @@ eq_or_diff($json->{text}, "Permission denied", "editor gets permission denied");
 # cleanup extra field test shortcuts
 viewerDeleteToken("/api/shortcut/$idSan", $token);
 viewerDeleteToken("/api/shortcut/$idCreator", $token);
+
+# the internal shortcut ($internal) the viewer creates: shared with everyone,
+# owned by no one, only an admin edits it
+my $internalId = viewerGet('/regressionTests/createInternalShortcut')->{id};
+ok($internalId, 'the viewer creates the internal shortcut');
+my ($internal) = grep { $_->{name} eq 'internal' } @{viewerGet('/api/shortcuts?arkimeRegressionUser=sac-user2')->{data}};
+is($internal->{id}, $internalId, 'a user sees the internal shortcut');
+is($internal->{type}, 'ip', 'it is an ip shortcut');
+like($internal->{value}, qr/^10\.0\.0\.0\/8\n172\.16\.0\.0\/12\n192\.168\.0\.0\/16\n/, 'it starts as private address space');
+ok(!exists $internal->{userId}, 'it has no owner');
+$json = viewerPutToken("/api/shortcut/$internalId?arkimeRegressionUser=sac-user2", '{"name":"internal","type":"ip","value":"1.2.3.4","roles":["arkimeUser"]}', $otherToken);
+eq_or_diff($json->{text}, 'Permission denied', 'a user can not edit it');
+$json = viewerDeleteToken("/api/shortcut/$internalId?arkimeRegressionUser=sac-user2", $otherToken);
+eq_or_diff($json->{text}, 'Permission denied', 'a user can not delete it');
+$json = viewerPutToken("/api/shortcut/$internalId", '{"name":"internal","type":"ip","value":"10.0.0.0/8\n203.0.113.0/24","roles":["arkimeUser"]}', $token);
+ok($json->{success}, 'an admin sets it to the networks');
+($internal) = grep { $_->{name} eq 'internal' } @{viewerGet('/api/shortcuts?arkimeRegressionUser=sac-user2')->{data}};
+is($internal->{value}, "10.0.0.0/8\n203.0.113.0/24", 'users see the networks the admin set');
+ok(!exists $internal->{userId}, 'it still has no owner');
+$json = viewerPostToken('/api/shortcut', '{"name":"internal","type":"ip","value":"1.2.3.4"}', $token);
+is($json->{text}, 'A shortcut with the name, internal, already exists', 'there is one internal shortcut');
+viewerDeleteToken("/api/shortcut/$internalId", $token);
+
+# the name is reserved: with no internal shortcut, a user can't make one
+# (shared, it would be every user's $internal), an admin can
+$json = viewerPostToken('/api/shortcut?arkimeRegressionUser=sac-user2', '{"name":"internal","type":"ip","value":"0.0.0.0/0","roles":["arkimeUser"]}', $otherToken);
+is($json->{text}, 'Only an admin can name a shortcut internal', 'a user can not create a shortcut named internal');
+$json = viewerPostToken('/api/shortcut?arkimeRegressionUser=sac-user2', '{"name":"not_internal","type":"ip","value":"0.0.0.0/0"}', $otherToken);
+my $notInternalId = $json->{shortcut}->{id};
+ok($notInternalId, 'a user creates another ip shortcut');
+$json = viewerPutToken("/api/shortcut/$notInternalId?arkimeRegressionUser=sac-user2", '{"name":"internal","type":"ip","value":"0.0.0.0/0"}', $otherToken);
+is($json->{text}, 'Only an admin can name a shortcut internal', 'a user can not rename a shortcut to internal');
+$json = viewerPutToken("/api/shortcut/$notInternalId?arkimeRegressionUser=sac-user2", '{"name":"not_internal","type":"ip","value":"10.0.0.0/8"}', $otherToken);
+ok($json->{success}, 'a user still edits that shortcut');
+viewerDeleteToken("/api/shortcut/$notInternalId", $token);
+$json = viewerPostToken('/api/shortcut', '{"name":"internal","type":"ip","value":"10.0.0.0/8","roles":["arkimeUser"]}', $token);
+ok($json->{success}, 'an admin can create a shortcut named internal');
+viewerDeleteToken("/api/shortcut/$json->{shortcut}->{id}", $token);
 
 # remove sac-user2
 viewerDeleteToken("/api/user/sac-user2", $token);

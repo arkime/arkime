@@ -22,6 +22,7 @@ LOCAL  int serverIpField;
 LOCAL  int leaseTimeField;
 LOCAL  int domainField;
 LOCAL int paramReqListField;
+LOCAL int prefixField;
 
 LOCAL int dhcp_packet_func;
 
@@ -104,21 +105,64 @@ LOCAL int dhcpv6_pre_process(ArkimeSession_t *session, ArkimePacket_t *const pac
     return 0;
 }
 /******************************************************************************/
-LOCAL int dhcpv6_process(ArkimeSession_t *session, ArkimePacket_t *const packet)
+/* The options inside an IA_NA, IA_TA or IA_PD. A server's ADVERTISE or REPLY
+ * hands out the addresses and prefixes, a client's messages name the addresses
+ * it wants or already holds, and its prefixes are only hints.
+ *   IAADDR (5):    address(16), preferred lifetime(4), valid lifetime(4), options
+ *   IAPREFIX (26): preferred lifetime(4), valid lifetime(4), prefix length(1), prefix(16), options
+ */
+LOCAL void dhcpv6_ia_options(ArkimeSession_t *session, int fromServer, const uint8_t *data, int len)
 {
-    const uint8_t *data = packet->pkt + packet->payloadOffset;
-    int len = packet->payloadLen;
+    BSB bsb;
+    BSB_INIT(bsb, data, len);
+    while (BSB_REMAINING(bsb) >= 4) {
+        uint16_t optionCode = 0;
+        uint16_t optionLen = 0;
+        BSB_IMPORT_u16(bsb, optionCode);
+        BSB_IMPORT_u16(bsb, optionLen);
+        if (BSB_IS_ERROR(bsb) || optionLen > BSB_REMAINING(bsb))
+            break;
+        const uint8_t *option = BSB_WORK_PTR(bsb);
+        BSB_IMPORT_skip(bsb, optionLen);
 
+        if (optionCode == 5 && optionLen >= 24) {
+            const uint32_t valid = (uint32_t)option[20] << 24 | option[21] << 16 | option[22] << 8 | option[23];
+            if (!fromServer) {
+                arkime_field_ip6_add(requestIpField, session, option);
+            } else if (valid > 0) { // A zero valid lifetime takes the address away
+                arkime_field_ip6_add(yiaddrField, session, option);
+                arkime_field_int_add(leaseTimeField, session, MIN(valid, (uint32_t)INT32_MAX));
+            }
+        } else if (optionCode == 26 && optionLen >= 25 && fromServer) {
+            const uint32_t valid = (uint32_t)option[4] << 24 | option[5] << 16 | option[6] << 8 | option[7];
+            if (valid == 0 || option[8] > 128)
+                continue;
+            char str[INET6_ADDRSTRLEN + 4];
+            inet_ntop(AF_INET6, option + 9, str, INET6_ADDRSTRLEN);
+            int slen = strlen(str);
+            slen += snprintf(str + slen, sizeof(str) - slen, "/%u", option[8]);
+            arkime_field_string_add(prefixField, session, str, slen, TRUE);
+            arkime_field_int_add(leaseTimeField, session, MIN(valid, (uint32_t)INT32_MAX));
+        }
+    }
+}
+/******************************************************************************/
+// One DHCPv6 message, a relay's Relay Message option (9) holds the message it relays
+LOCAL void dhcpv6_message(ArkimeSession_t *session, const uint8_t *data, int len, int depth)
+{
     if (len < 4 || data[0] == 0 || data[0] >= ARRAY_LEN(namesv6))
-        return 0;
+        return;
 
     arkime_field_string_add(typeField, session, namesv6[data[0]], -1, TRUE);
 
+    const int relay = (data[0] == 12 || data[0] == 13);
+    const int fromServer = (data[0] == 2 || data[0] == 7); // ADVERTISE, REPLY
+
     int optionsOffset;
-    if (data[0] == 12 || data[0] == 13) {
+    if (relay) {
         // Relay-forward / Relay-reply: msg-type(1) + hop-count(1) + link-addr(16) + peer-addr(16)
         if (len < 34)
-            return 0;
+            return;
         optionsOffset = 34;
     } else {
         // Standard client/server message: msg-type(1) + transaction-id(3)
@@ -135,22 +179,56 @@ LOCAL int dhcpv6_process(ArkimeSession_t *session, ArkimePacket_t *const packet)
     while (BSB_REMAINING(bsb) >= 4) {
         uint16_t optionCode = 0;
         uint16_t optionLen = 0;
-        uint8_t *optionData = 0;
         BSB_IMPORT_u16(bsb, optionCode);
         BSB_IMPORT_u16(bsb, optionLen);
         if (BSB_IS_ERROR(bsb) || optionLen > BSB_REMAINING(bsb))
             break;
+        const uint8_t *option = BSB_WORK_PTR(bsb);
+        BSB_IMPORT_skip(bsb, optionLen);
+
         switch (optionCode) {
-        case 16: // Vendor Class
-            BSB_IMPORT_ptr(bsb, optionData, optionLen);
-            if (optionData && optionLen > 0)
-                arkime_field_string_add(classIdField, session, (char *)optionData, optionLen, TRUE);
+        case 3:  // IA_NA: IAID(4), T1(4), T2(4), options
+        case 25: // IA_PD: IAID(4), T1(4), T2(4), options
+            if (optionLen >= 12)
+                dhcpv6_ia_options(session, fromServer, option + 12, optionLen - 12);
             break;
-        default:
-            BSB_IMPORT_skip(bsb, optionLen);
+        case 4: // IA_TA: IAID(4), options
+            if (optionLen >= 4)
+                dhcpv6_ia_options(session, fromServer, option + 4, optionLen - 4);
+            break;
+        case 9: // Relay Message, relays nest at most 8 deep
+            if (relay && depth < 8)
+                dhcpv6_message(session, option, optionLen, depth + 1);
+            break;
+        case 16: { // Vendor Class: enterprise number(4), then u16 length prefixed strings
+            BSB vbsb;
+            BSB_INIT(vbsb, option, optionLen);
+            BSB_IMPORT_skip(vbsb, 4);
+            while (BSB_REMAINING(vbsb) >= 2) {
+                uint16_t vlen = 0;
+                const uint8_t *vdata = NULL;
+                BSB_IMPORT_u16(vbsb, vlen);
+                BSB_IMPORT_ptr(vbsb, vdata, vlen);
+                if (BSB_IS_ERROR(vbsb))
+                    break;
+                if (vlen > 0)
+                    arkime_field_string_add(classIdField, session, (const char *)vdata, vlen, TRUE);
+            }
             break;
         }
+        }
     }
+}
+/******************************************************************************/
+LOCAL int dhcpv6_process(ArkimeSession_t *session, ArkimePacket_t *const packet)
+{
+    const uint8_t *data = packet->pkt + packet->payloadOffset;
+    int len = packet->payloadLen;
+
+    if (len < 4 || data[0] == 0 || data[0] >= ARRAY_LEN(namesv6))
+        return 0;
+
+    dhcpv6_message(session, data, len, 0);
 
     arkime_parsers_call_named_func(dhcp_packet_func, session, data, len, NULL);
 
@@ -439,13 +517,13 @@ void arkime_parser_init()
 
     requestIpField = arkime_field_define("dhcp", "ip",
                                          "dhcp.requestIp", "DHCP Request IP", "dhcp.requestIp",
-                                         "DHCP Requested IP Address",
+                                         "DHCP Requested IP Address, option 50 or a DHCPv6 client's IA address",
                                          ARKIME_FIELD_TYPE_IP_GHASH,  ARKIME_FIELD_FLAG_CNT,
                                          (char *)NULL);
 
     yiaddrField = arkime_field_define("dhcp", "ip",
                                       "dhcp.yiaddr", "DHCP Assigned IP", "dhcp.yiaddrIp",
-                                      "DHCP Server-Assigned IP Address (yiaddr) from OFFER/ACK",
+                                      "DHCP Server-Assigned IP Address, yiaddr from OFFER/ACK or a DHCPv6 IA address from ADVERTISE/REPLY",
                                       ARKIME_FIELD_TYPE_IP_GHASH,  ARKIME_FIELD_FLAG_CNT,
                                       (char *)NULL);
 
@@ -458,7 +536,7 @@ void arkime_parser_init()
 
     leaseTimeField = arkime_field_define("dhcp", "integer",
                                          "dhcp.leaseTime", "Lease Time", "dhcp.leaseTime",
-                                         "DHCP lease time in seconds (option 51)",
+                                         "DHCP lease time in seconds, option 51 or a DHCPv6 address or prefix valid lifetime",
                                          ARKIME_FIELD_TYPE_INT_GHASH, ARKIME_FIELD_FLAG_CNT,
                                          (char *)NULL);
 
@@ -473,6 +551,12 @@ void arkime_parser_init()
                                             "DHCP Parameter Request List (option 55), comma-separated option codes",
                                             ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
                                             (char *)NULL);
+
+    prefixField = arkime_field_define("dhcp", "lotermfield",
+                                      "dhcp.prefix", "DHCPv6 Delegated Prefix", "dhcp.prefix",
+                                      "DHCPv6 prefix a server delegated in an IA_PD, as prefix/length",
+                                      ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                      (char *)NULL);
 
     arkime_packet_set_udpport_enqueue_cb(67, dhcp_packet_enqueue);
     arkime_packet_set_udpport_enqueue_cb(68, dhcp_packet_enqueue);

@@ -22,6 +22,7 @@ const http = require('http');
 const arkimeparser = require('./arkimeparser.js');
 const Notifier = require('../common/notifier');
 const BuildQuery = require('./buildQuery');
+const ShortcutAPIs = require('./apiShortcuts');
 
 class CronAPIs {
 
@@ -52,6 +53,8 @@ class CronAPIs {
     if (previous !== CronAPIs.#primaryViewer) {
       if (!previous) {
         console.log('This node will process Periodic Queries (CRON) & Hunts, delayed by', internals.cronTimeout, 'seconds');
+        // $internal for the dashboards, made by one viewer
+        ShortcutAPIs.createInternalShortcut();
       } else {
         console.log('This node will no longer process Periodic Queries (CRON) & Hunts');
       }
@@ -72,6 +75,9 @@ class CronAPIs {
       const info = await Db.getQueriesNode();
       if (info.node === undefined) {
         console.log(`WARNING - No cronQueries=true found in ${Config.debug ? ArkimeConfig.configFile : 'config'}, one and only one node MUST have cronQueries=true set for cron/hunts to work`);
+        // no primary viewer to make $internal, so each viewer tries (only
+        // the first makes it, and racers keep the same one)
+        ShortcutAPIs.createInternalShortcut();
       } else if (Date.now() - info.updateTime > 2 * 60 * 1000) {
         console.log(`WARNING - cronQueries=true node '${info.node}' hasn't checked in lately, cron/hunts might be broken`);
       }
@@ -723,6 +729,7 @@ class CronAPIs {
             dbFieldsMap: Config.getDBFieldsMap(),
             prefix: internals.prefix,
             shortcuts,
+            defaultShortcuts: internals.defaultShortcuts,
             shortcutTypeMap: internals.shortcutTypeMap
           };
 

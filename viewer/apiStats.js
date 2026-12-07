@@ -18,6 +18,8 @@ const ViewerUtils = require('./viewerUtils');
 
 class StatsAPIs {
   static #previousNodesStats = [];
+  // the #captureStarts answers, cluster -> { time, starts }
+  static #captureStartsCache = new Map();
 
   // --------------------------------------------------------------------------
   // APIs
@@ -69,6 +71,56 @@ class StatsAPIs {
   }
 
   // STATS APIS ---------------------------------------------------------------
+  // { nodeName: [startTime, ...] } every capture start the dstats still hold, about the last 10 days.
+  // Each node that restarted takes its own search and /api/stats is polled, so each cluster's answer is kept for a minute
+  static #captureStarts (cluster) {
+    const cache = StatsAPIs.#captureStartsCache;
+    const now = Date.now();
+    cluster = String(cluster ?? '');
+    const cached = cache.get(cluster);
+    if (cached && now - cached.time < 60000) { return cached.starts; }
+
+    // cluster comes from the request, so the answers that have expired are dropped and the rest capped, oldest first
+    for (const [key, entry] of cache) {
+      if (now - entry.time >= 60000 || cache.size >= 100) { cache.delete(key); }
+    }
+
+    const starts = (async () => {
+      const byNode = Object.create(null);
+      const nodes = await Db.aggregateDStats({
+        groupBy: 'nodeName',
+        metrics: { first: { min: 'startTime' }, last: { max: 'startTime' } },
+        size: 10000
+      }, cluster || undefined);
+
+      const restarted = [];
+      for (const node of nodes) {
+        if (node.last === null) { continue; }
+        if (node.first === node.last) {
+          byNode[node.key] = [node.last];
+        } else {
+          restarted.push(node.key);
+        }
+      }
+
+      for (let i = 0; i < restarted.length; i += 20) {
+        await Promise.all(restarted.slice(i, i + 20).map(async (nodeName) => {
+          // dstats holds 1440 docs for each of a node's 3 intervals, so 5000 is every start it has. They come
+          // back biggest first, and it is the newest 1000 that are kept
+          const buckets = await Db.aggregateDStats({ where: { nodeName }, groupBy: 'startTime', size: 5000 }, cluster || undefined);
+          byNode[nodeName] = buckets.map(bucket => +bucket.key).sort((a, b) => a - b).slice(-1000);
+        }));
+      }
+      return byNode;
+    })().catch((err) => {
+      console.log('ERROR - capture start times', util.inspect(err, false, 50));
+      return Object.create(null);
+    });
+
+    cache.set(cluster, { time: now, starts });
+    return starts;
+  }
+
   /**
    * GET - /api/stats
    *
@@ -84,7 +136,7 @@ class StatsAPIs {
      old - hide out of date nodes (nodes whose current time is behind by at least 5 minutes).
      nosession - hide nodes without sessions.
      both - hide out of date nodes and nodes without sessions.
-   * @returns {array} data - List of nodes with their corresponding stats.
+   * @returns {array} data - List of nodes with their corresponding stats. Each node's startTimes lists every time it started that the detailed stats still hold (about the last 10 days), oldest first, ending with its startTime.
    * @returns {number} recordsTotal - The total number of nodes.
    * @returns {number} recordsFiltered - The number of nodes returned in this result.
    */
@@ -117,8 +169,9 @@ class StatsAPIs {
     Promise.all([
       Db.searchStats({ where, size: 10000 }, req.query.cluster),
       Db.countStats(req.query.cluster),
-      Db.filesRetention(req.query.cluster)
-    ]).then(([stats, total, retentionBuckets]) => {
+      Db.filesRetention(req.query.cluster),
+      StatsAPIs.#captureStarts(req.query.cluster)
+    ]).then(([stats, total, retentionBuckets, starts]) => {
       const retention = Object.create(null);
       for (const bucket of retentionBuckets) {
         retention[bucket.key] = bucket.first;
@@ -151,6 +204,9 @@ class StatsAPIs {
         fields.deltaDupDroppedPerSec = Math.floor(fields.deltaDupDropped * 1000.0 / fields.deltaMS) || 0;
         fields.deltaTotalDroppedPerSec = Math.floor((fields.deltaDropped + fields.deltaOverloadDropped) * 1000.0 / fields.deltaMS);
         fields.runningTime = fields.currentTime - fields.startTime;
+        // a capture that just started can be in stats before dstats, so its startTime is always included
+        fields.startTimes = [...new Set([...(starts[fields.nodeName] ?? []), fields.startTime])]
+          .filter(Number.isFinite).sort((a, b) => a - b);
         // authoritative (server-clock) liveness so the dashboard dot doesn't
         // depend on each browser's clock; matches the hide=old now-5m rule
         fields.outOfDate = (now - fields.currentTime) > 300;
@@ -177,7 +233,8 @@ class StatsAPIs {
 
       // sort after all the results are aggregated
       req.query.sortField = req.query.sortField || 'nodeName';
-      if (results.results[0] && results.results[0][req.query.sortField] !== undefined) { // make sure the field exists to sort on
+      const sortSample = results.results[0]?.[req.query.sortField];
+      if (sortSample !== undefined && !Array.isArray(sortSample)) { // make sure the field exists and isn't a list like startTimes
         results.results = results.results.sort((a, b) => {
           if (req.query.desc === 'true') {
             if (!isNaN(a[req.query.sortField])) {

@@ -55,7 +55,9 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4501 Removed the disableIp4Defrag setting, fragments are always reassembled
   - #4522 Cont3xt users can only set their own Threatstream host or SourceIP.io endpoint if it is in that section's allowedHosts or allowedEndpoints, which default to just the configured host or endpoint
   - #4522 Cont3xt disabled, viewRoles, locked, cachePolicy and cacheTimeout in the [VirusTotal] or [IPQualityScore] section now apply to all of their integrations, not just the one with that name
+  - #4524 The shortcut name internal is now reserved for your networks, only an admin can give it to a shortcut: the viewer creates a shared ip shortcut named internal ($internal) that the shipped dashboards use for internal hosts, and $internal is private address space wherever it can't be seen. An existing shortcut named internal is kept instead, and the dashboards use it when it is an ip shortcut, so rename it before upgrading if it isn't your networks
   - #4525 Viewer, cont3xt, parliament and wise always use the sids store in the users db, and fail to start without a users db unless authMode=anonymous. Sessions are no longer kept in memory when there is no users db. Every authMode now creates and writes the <prefix>sids_v50 index, so the users db account needs write access to it
+  - #4533 Connection graphs (Spigraph Connections, Circle and Tree, the dashboard widgets and arkime_connections) are built from the newest matching sessions by last packet instead of the oldest by first packet, so a long time range shows recent traffic and the graph can differ from before
 ## All
   - #4490 db.pl and ch.pl now skip the cert check for localhost, 127.x.x.x or ::1, matching capture and the node tools. ch.pl didn't skip it at all and db.pl only matched localhost and 127.0.0.1
   - #4490 Shark tab tshark minimum is now per release series, 4.4.19 on the 4.4 line and 4.6.4 on 4.6, up from a flat 4.4.15. Per series because a 4.6.0 is numerically above the 4.4 floor but was released before it
@@ -107,11 +109,55 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4498 Fix _maxPacketsToSave starting over after a tcpSaveTimeout save, so a long session could save more packets than the limit
   - #4498 Fix sessions that stopped saving pcap, from _maxPacketsToSave or a full disk, losing every later part of a long session, the later parts are now saved with their SPI data and no pcap
   - #4499 Add the udp_raw_packet named func, called for every UDP packet after classify with the payload and the packet, like tcp_raw_packet, so plugins can see the IP header and timestamp
-  - #4501 Like hosts, datagrams whose fragments don't agree where the datagram ends are dropped, a second last fragment with a different end or data past the end
   - #4501 Fix reassembled IP fragments using the IP header of the last fragment seen instead of the first one, so a different protocol in a later fragment could change how capture parsed the datagram
   - #4501 With enablePacketDedup, reading files goes by packet time instead of the clock, so packets sent again minutes later in a file are no longer dropped as duplicates
   - #4502 Like hosts, IP fragments are only reassembled with fragments from the same tunnel layer, so an outer and inner header with the same addresses and id no longer drop the datagram
   - #4521 New tcpflags.srcZero and tcpflags.dstZero fields, the count of packets each side sent advertising a zero receive window, already saved but not searchable
+  - #4526 Add rtp parser, sessions are tagged rtp once a stream has consecutive sequence numbers and each stream's ssrc, payload type, packets, lost, loss, jitter and estimated MOS are saved; RTCP sessions are tagged rtcp (thanks @usmanTheCoder)
+  - #4526 SIP SDP bodies, over UDP or TCP, now set sip.media-ip, sip.media-port and sip.codec for the RTP media they offer or answer (thanks @usmanTheCoder)
+  - #4541 Add a COTP parser, so ISO on TCP sessions get the cotp protocol whether or not they are S7comm: cotp.pdutype, cotp.class, cotp.srcTsap and cotp.dstTsap
+  - #4541 Add an IEC 60870-5-104 parser, classified on TCP 2404 or by content: iec104.apdu, iec104.func, iec104.typeid, iec104.typeName, iec104.cot, iec104.cotName, iec104.asduAddr and iec104.ioa, with the iec104:negative-confirm and iec104:test tags; at most 16 information object addresses are kept per APDU and an APDU longer than the protocol allows is tagged iec104:apdu-too-long
+  - #4541 Add a PROFINET parser, for DCP on ethertype 0x8892 and the IO context manager on UDP 34964: profinet.frame, profinet.service, profinet.option, profinet.stationName, profinet.vendorId, profinet.vendorValue, profinet.deviceId, profinet.ip, profinet.cmInterface and profinet.cmService, with the profinet:dcp-set tag. Frames with a frame id PROFINET doesn't name are still saved as unknown ether sessions per saveUnknownPackets
+  - #4541 Add a BSAP-IP parser on UDP 1234: bsap.func, bsap.msgFunc, bsap.appFunc, bsap.sequence, bsap.variable, bsap.nodeStatus and bsap.respStatus, with the bsap:write tag; at most 16 sequence numbers are kept per session
+  - #4541 TDS now parses the PRELOGIN exchange, adding tds.version, tds.encryption and tds.instance, is classified on port 1433 as well as by content, and tags a session tds:unencrypted when the server refuses encryption or tds:login-only-encryption when only the login is encrypted
+  - #4541 Fix S7comm claiming ICCP/MMS and other ISO on TCP traffic: the header's parameter and data lengths now have to add up to the PDU length
+  - #4541 Fix the S7comm-plus opcode being read past an integrity part that only protocol version 3 carries, so a version 1 or 2 frame took its own opcode as a digest length and skipped past the data instead of recording s7comm.opcode
+  - #4541 Fix a false tds:packet-too-long when the bytes being walked are not TDS framing at all, which is what a one sided or lossy capture looks like once TLS starts and what MARS/SMP in the clear looks like; the packet type now has to be a real one before its length is trusted
+  - #4541 Fix TCP reassembly stopping for the rest of the session when a retransmit or overlapping segment started before the sequence number wrapped
+  - #4541 Data sent with a SYN or SYN-ACK, such as TCP Fast Open, is now reassembled as the start of the stream, and the SYN-ACK of a fast open handshake counts for tcp.synValidated
+  - #4541 A TCP stream that starts with segments of only a few bytes is now classified once enough of them have arrived, instead of never being parsed
+  - #4541 IP fragment reassembly is now permissive, like wireshark: a datagram whose fragments overlap, or don't agree where it ends, is put together instead of dropped. The fragment with the lowest offset wins, the first seen when they start together, and the first last fragment says where the datagram ends. The viewer makes the same choices when it shows the packets
+  - #4541 IPv4 fragments are now also matched on protocol, and all fragments on vlan, so two datagrams that share an id are no longer mixed together
+  - #4542 Add an MMS parser (ISO 9506) on TCP 102, walking the TPKT, COTP, ISO 8327 session, ISO 8823 presentation and ACSE layers to the MMS PDU: mms.pduType, mms.service, mms.invokeId, mms.domain and mms.item; this is the traffic IEC 61850 substations and ICCP/TASE.2 control centres both carry, and it is the protocol S7comm used to claim before #4541 stopped it
+  - #4542 A session whose MMS PDU names the standardised TASE2_Version object also gets the iccp protocol, which is the only thing that tells ICCP/TASE.2 apart from plain IEC 61850 MMS since they share port 102 and every layer below
+  - #4542 Add a HART-IP parser on TCP and UDP 5094: hartip.version, hartip.messageType, hartip.messageTypeName, hartip.messageId, hartip.messageIdName, hartip.status, hartip.statusName, hartip.hostType and hartip.errorCode. The message id, message type and status code names come from CISA and INL's icsnpp-hart-ip grammar rather than Wireshark's dissector, which names no message id past 3 and no status code at all; ids and types also record as numbers always, so one outside those tables is still searchable
+  - #4542 s7comm.c now owns the TPKT and COTP layers for ISO on TCP, joins each COTP TSDU back up out of its DT fragments, and hands the result to whatever registered as a cotp sub parser for its first byte. S7comm and S7comm-plus go through that table themselves, keyed on the S7 protocol id, so COTP is a layer rather than a part of S7comm and the next protocol to ride on it needs no change there; MMS is the first other rider. A TSDU past 65535 bytes is dropped whole and tagged cotp:tsdu-too-long
+  - #4542 An MMS PDU too large for one COTP frame is now read, which real ICCP needs constantly: 2309 of the 7745 COTP frames in Malcolm's ICCP.pcap carry no whole PDU of their own
+  - #4542 HART-IP version 2, the revision of the specification that added security and with it the direct PDU and read audit log message ids, is accepted as well as version 1; hartip.version records which
+  - #4542 MMS is also parsed when a stack puts it straight on COTP with no ISO session or presentation layer in front of it, which is what a whole association in that same capture does
+  - #4542 MMS is only read out of a presentation context the connect negotiated for it, so X.400 and X.500 sessions, which share port 102 and the session and presentation layers, aren't labelled mms; a session picked up after its connect is still parsed
+  - #4542 A TPKT frame longer than 8192 bytes no longer ends COTP and S7comm parsing for the rest of the session
+  - #4542 The OT dashboard covers MMS, ICCP/TASE.2 and HART-IP
+  - #4543 Add the crypto.kex field, the quantum resistance of the key exchange a TLS, QUIC, SSH or IKE session agreed on (classical, hybrid, pqc, or unknown for a method Arkime has no name for), and crypto.kex.offer, the same for everything the client or initiator offered, so a session that stayed classical shows whether the client or the server held it back. TLS 1.2 and earlier and IKEv1 are always classical, an IKEv2 exchange where the responder agrees to a post-quantum preshared key (RFC 8784) is hybrid and tagged isakmp:use-ppk
+  - #4543 Add tls.group.src, the key exchange groups a TLS or QUIC client lists, and name the ML-KEM groups (MLKEM512/768/1024, SecP384r1MLKEM1024, SecP256r1MLKEM512, MLKEM512X25519, MLKEM1024X448, curveSM2MLKEM768) and the older curves in tls.group instead of showing them as hex
+  - #4543 QUIC sessions now decode the ServerHello from the server's Initial packets, setting tls.group, tls.version, tls.cipher and tls.ja3s, including one split across packets, after a Retry or after a HelloRetryRequest
+  - #4543 TLS sessions with a HelloRetryRequest now decode the ServerHello that follows it, so tls.group has the group the server selected
+  - #4543 isakmp.dh-group names ML-KEM (ml-kem-512, ml-kem-768, ml-kem-1024) and GOST, and includes the IKEv2 additional key exchanges of RFC 9370
+  - #4544 rpc.c now owns the ONC RPC framing, over TCP record marking and UDP both, tags the session rpc, names the program in rpc.program, and hands each message to whatever registered as an rpc sub parser for that program number; the payload of a long read or write is stepped over instead of buffered, so a big transfer doesn't stop the rest of the session being read
+  - #4544 NFS is now read rather than only named: nfs.version, nfs.procedure and nfs.procedureName for versions 2, 3 and 4, and nfs.filename from the version 2 and 3 calls that name a file or directory, RENAME's second name included; a name is kept only when it is text, so a UTF-8 name is whole and bytes that aren't a name at all are left out
+  - #4544 Add an iSCSI parser on TCP 3260: iscsi.opcode, iscsi.opcodeName, iscsi.lun, iscsi.initiatorName, iscsi.targetName, iscsi.targetAlias, iscsi.targetAddress, iscsi.authMethod, iscsi.chapUser and iscsi.loginStatus; the names, the authentication method and the CHAP user all come out of the login negotiation, the block data of a read or a write is stepped over rather than buffered, and so are the header and data digests a login settles on
+  - #4551 Fix DNP3 function codes being read from link frames that carry no user data, from transport segments that continue a fragment, and from frames whose first data block fails its CRC
+  - #4551 Fix NTLM fields missing from DCE/RPC when the client wraps NTLMSSP in SPNEGO (auth type 9) and from SMB session setups whose negTokenInit carries the NEGOTIATE message, ntlm.version being read from a message that sets the version flag but has no version, and smb.user, smb.domain and smb.host from clients that send OEM instead of UTF-16 strings
+  - #4551 Fix SOCKS5 replies with an IPv6 address being classified as dcerpc; DCE/RPC sessions that start with an alter context are now classified
+  - #4551 Fix IRC that starts with PRIVMSG being classified as http, an HTTP method now has to be followed by a space or end the line, and IRC that starts with CAP LS is now classified; fix HTTP Transfer-Encoding lists such as gzip, chunked, the body is only chunked when chunked is the last coding
+  - #4551 NTP control (mode 6, ntpq) and private (mode 7, ntpdc, including monlist) messages are now classified ntp, and ntp.stratum is no longer taken from a control message's opcode
+  - #4551 DNS messages with more than one question, or none, are now parsed instead of only tagged dns:qdcount-not-1, every question name is saved in dns.host so the answers for any of them keep their IPs; DNS over TCP is now classified when the capture only has the server side
+  - #4551 SSLv2 is now parsed: tls.version SSLv2, tls.cipher from the ClientMasterKey and the server certificate, and an SSLv2 format ClientHello offering TLS is followed by the TLS handshake; DTLS ClientHellos split into small fragments, and sessions that start with a ServerHello, are now classified dtls
+  - #4551 SMTP is now classified without a 220 SMTP banner: rejection greetings such as 554, a lowercase ehlo, banners that only say smtp in lowercase, and sessions picked up mid transaction on ports 25 and 587, those banners are no longer classified ftp or left with ftp.responseMsg; FTP on port 21 is now classified without the banner, from a client command or a server reply, including captures with only the client side
+  - #4551 DHCPv6 now saves leased addresses in dhcp.yiaddr, the client's requested addresses in dhcp.requestIp, delegated prefixes in the new dhcp.prefix and their valid lifetimes in dhcp.leaseTime, including inside relay messages; fix dhcp.classId being empty for a DHCPv6 vendor class
+  - #4551 More sessions are now classified: Kerberos over TCP whose DER lengths are one byte; RADIUS Access-Challenge, Status-Server, Status-Client, Disconnect and CoA messages, CoA on port 3799 included, with radius.msgType names; MySQL, with mysql.version, from the server greeting when the client never logs in, and from the host blocked and host not allowed errors; RDP on port 3389 from a bare connection request or confirm; HSRP version 1 hellos
+  - #4551 QUIC drafts 22 through 34 (only 27 to 29 were before), Facebook mvfst faceb001 and faceb00e, and Google T050, T051 and Q050 Initials are now decrypted for the host and JA4, Q050 from its CHLO; Initials with a reserved version are now classified quic
+  - #4551 MPLS Ethernet pseudowires with a control word are now decapsulated; fix outermac.src and outermac.dst being swapped, the outer macs and ips of a tunnel that carries both directions, such as GRE, GTP or a VXLAN overlay, now follow the session's source and destination instead of both ends being in both fields, while mirrored traffic, such as ERSPAN or VXLAN traffic mirroring, keeps the mirror as the outer source
 ## Viewer
   - #4456 Add a connection circle widget and SPI Graph type, hosts on a ring with an arc between each talking pair, colored by protocol or a chosen field
   - #4456 Fix the settings editor resetting a connections widget or graph sample size to 100 when opened
@@ -180,6 +226,16 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4523 The connection graph widget can compare to the hour, day, week or four weeks before the time range, marking new and gone hosts as SPI Graph's connections baseline does; on for the Connections dashboard's graph
   - #4523 A dashboard widget's info shows the full search it sends: the search bar, dashboard filter, control picks and its own filter
   - #4523 Clicking a folder in the dashboard navigation widget folds its dashboards away and back, remembered in the browser
+  - #4524 New $internal shortcut (ip.src == $internal) the viewer creates for everyone, private address space until an admin sets your networks; the dashboards use it for internal hosts
+  - #4524 A dashboard widget's bottom N (fewest sessions, or least of a metric) on OpenSearch/Elasticsearch counts each value over every index, so a value common on most days but rare on one no longer ranks as rare
+  - #4529 Dashboard widgets and SPI Graph box plots can use float fields (rtp.mos, rtp.loss, rtp.jitter) as a metric, summed, averaged, their min, max or a percentile, shown with two decimals
+  - #4529 New RTP dashboard: mean MOS, p95 jitter, mean packet loss, MOS by codec, the worst destinations by MOS and loss, the sources with the most jitter and the DSCP marks of each codec; the SIP dashboard shows the codecs and media addresses its SDP offers
+  - #4539 Table and Movers dashboard widget columns sort with a click: a table fetches its top values by that column, a movers table ranks every value it looked at by Change or %; the sort is only for the view, the dashboard keeps its own
+  - #4540 The sessions graph and dashboard timelines label a tick at midnight with its date instead of 12am, so a graph of a week or two shows dates, not just 12am and 12pm
+  - #4541 The OT dashboard covers COTP, IEC 60870-5-104, PROFINET and BSAP, and the Databases dashboard has an MS SQL section built from tds.version, tds.encryption and tds.instance
+  - #4543 New built-in Post-Quantum dashboard: the share of TLS, QUIC, SSH and IKE sessions with a post-quantum, hybrid or classical key exchange, the servers that chose classical though the client offered post-quantum, the clients that only offer classical, and the groups and methods in use. Sessions captured before this version have no crypto.kex fields and are not counted
+  - #4544 New built-in Storage dashboard: NFS, iSCSI and the ONC RPC programs around them, the file and directory names NFS asked for, the iSCSI targets, initiators and CHAP users, and the logins a target let in with no authentication or turned away
+  - #4545 Cap Restarts on the sessions graph works again and shows every capture start of about the last 10 days, not just each node's latest: a restart in the newest bucket is drawn, the lines show on high-DPI screens, hovering one says which node and when, restarts too close to tell apart are one marker and a run of them a shaded band; /api/stats returns each node's startTimes
 ## Cont3xt
   - #4488 New VPNDetection integration for IPs, shows VPN, Tor exit, privacy relay and proxy flags (thanks @UmanShahzad)
   - #4494 New SourceIP.io integration for IPs, shows the operators that publish an IP and how they use it, plus its ASN origins with RPKI status and registry allocation; works without a key at 100 lookups a day (thanks @AlanKK)
@@ -550,11 +606,13 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
 ## All
   - #4481 Fix oidc logout not returning to Arkime from the provider, leaving the Arkime session logged in
   - #4517 Fix user-auto-create allowing reserved or url breaking userIds, like a system role or ..
+  - #4550 Fix a failed accessLogFile write, like on a full disk, exiting the service
 ## Capture
   - #4489 capture -o now accepts section.key=value and applies it like a config file entry, instead of silently ignoring it
   - #4476 Fix capture sometimes exiting before the last pcap file was finished, leaving it not truncated and without its final size and packet count in the files index
   - #4476 Remove pcap files that are still empty when a pcap write fails, usually from a full disk, so restart loops don't leave empty files behind
   - #4511 Fix the last packets of a zstd pcap file sometimes being lost and packets over 65535 bytes being captured with the wrong length
+  - #4547 Fix crafted traffic being able to use excessive CPU
 ## ESProxy
   - #4487 Fix a capture node being able to write sessions for other nodes through esProxy
 ## Viewer
@@ -562,6 +620,10 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4500 Fix a crafted IPv6 packet, saved by capture as a plain GTP udp packet, hanging viewer when its session was viewed
   - #4506 Fix a packet viewer can't decode, like a GRE keepalive, leaving hunts and raw packet, body and bodyhash downloads waiting forever, the packet is skipped or searched as is
   - #4506 Fix SPI View asking for every field at once, with the graph and map on each request; fields load one at a time again
+  - #4549, #4550 Fix viewer leaking an open file on every CyberChef request, and exiting when its CyberChef files are missing or corrupt (thanks @ofri-peretz)
+## WISE
+  - #4546, #4548 Fix a failed source download crashing or hanging wiseService, loading a partial file, or logging the source's api key (thanks @ofri-peretz)
+  - #4550 Fix threatq and threatstream leaking an open file on every reload
 
 6.9.2 2026/11/12
 ## Breaking

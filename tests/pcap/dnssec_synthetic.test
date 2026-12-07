@@ -6761,9 +6761,10 @@
     "dns" : [
      {
       "host" : [
+       "_airplay._tcp.local",
        "andy’s macbook pro._airplay._tcp.local"
       ],
-      "hostCnt" : 1,
+      "hostCnt" : 2,
       "opcode" : "QUERY",
       "qc" : "IN",
       "qt" : "PTR",

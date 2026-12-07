@@ -195,10 +195,11 @@
      ],
      "targetNameCnt" : 1,
      "type" : [
+      "1",
       "2",
       "3"
      ],
-     "typeCnt" : 2,
+     "typeCnt" : 3,
      "version" : [
       "10.0.10586",
       "6.3.9600"
@@ -400,10 +401,11 @@
      ],
      "targetNameCnt" : 1,
      "type" : [
+      "1",
       "2",
       "3"
      ],
-     "typeCnt" : 2,
+     "typeCnt" : 3,
      "version" : [
       "10.0.10586"
      ],
@@ -588,10 +590,11 @@
      ],
      "targetNameCnt" : 1,
      "type" : [
+      "1",
       "2",
       "3"
      ],
-     "typeCnt" : 2,
+     "typeCnt" : 3,
      "version" : [
       "10.0.10586"
      ],
@@ -772,10 +775,11 @@
      ],
      "targetNameCnt" : 1,
      "type" : [
+      "1",
       "2",
       "3"
      ],
-     "typeCnt" : 2,
+     "typeCnt" : 3,
      "version" : [
       "10.0.10586"
      ],
@@ -956,10 +960,11 @@
      ],
      "targetNameCnt" : 1,
      "type" : [
+      "1",
       "2",
       "3"
      ],
-     "typeCnt" : 2,
+     "typeCnt" : 3,
      "version" : [
       "10.0.10586"
      ],
@@ -1140,10 +1145,11 @@
      ],
      "targetNameCnt" : 1,
      "type" : [
+      "1",
       "2",
       "3"
      ],
-     "typeCnt" : 2,
+     "typeCnt" : 3,
      "version" : [
       "10.0.10586"
      ],
@@ -1328,10 +1334,11 @@
      ],
      "targetNameCnt" : 1,
      "type" : [
+      "1",
       "2",
       "3"
      ],
-     "typeCnt" : 2,
+     "typeCnt" : 3,
      "version" : [
       "10.0.10586"
      ],

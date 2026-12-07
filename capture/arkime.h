@@ -55,7 +55,7 @@
 #endif
 #define ARKIME_CACHE_ALIGN __attribute__((aligned(ARKIME_CACHE_LINE_SIZE)))
 
-#define ARKIME_API_VERSION 702
+#define ARKIME_API_VERSION 703
 
 #define ARKIME_SESSIONID_LEN  40
 #define ARKIME_SESSIONID6_LEN 40
@@ -550,11 +550,12 @@ typedef struct {
 } ArkimeParserInfo_t;
 
 typedef struct {
-    uint8_t *buf[2];
-    int      len[2];
+    uint8_t *mem[2];      // the allocation, buf points inside it
+    uint8_t *buf[2];      // the buffer to parse, points inside mem
+    int      memSize[2];  // size of mem
+    int      len[2];      // length of buf
     int      state[2];
     int      skipping[2];
-    int      bufSize[2];
     uint16_t bufMax;
     int      serverWhich;
     uint8_t  version;
@@ -875,6 +876,8 @@ typedef struct arkime_session {
     uint16_t               closeValidated: 2; // per direction, saw an in sequence RST or FIN
     uint16_t               inStoppedSave: 1;
     uint16_t               v6: 1;
+    uint16_t               outerSeen: 2;   // per direction, saved outer tunnel addresses
+    uint16_t               outerTwoWay: 1; // outer tunnel addresses are kept by session side, not as on the wire
 
 #if ARKIME_SESSION_HASH == ARKIME_SESSION_HASH_SLL
     uint16_t               inSessionTable: 1;
@@ -1320,6 +1323,7 @@ void arkime_parsers_asn_decode_oid(char *buf, int bufsz, const uint8_t *oid, int
 uint64_t arkime_parsers_asn_parse_time(ArkimeSession_t *session, uint32_t tag, uint8_t *value, uint32_t len);
 void arkime_parsers_ntlm_decode(ArkimeSession_t *session, const uint8_t *buf, uint32_t len);
 gboolean arkime_parsers_ntlm_decode_base64(ArkimeSession_t *session, const char *b64, int b64len);
+const uint8_t *arkime_parsers_spnego_ntlmssp(const uint8_t *data, uint32_t len, uint32_t *ntlmLen);
 void arkime_parsers_classify_tcp(ArkimeSession_t *session, const uint8_t *data, int remaining, int which);
 void arkime_parsers_classify_udp(ArkimeSession_t *session, const uint8_t *data, int remaining, int which);
 void arkime_parsers_classify_sctp(ArkimeSession_t *session, uint32_t protocol, const uint8_t *data, int remaining, int which);
@@ -1389,8 +1393,10 @@ GHashTable *arkime_parsers_get_sub(const char *parserName);
 ArkimeParserBuf_t *arkime_parser_buf_create();
 ArkimeParserBuf_t *arkime_parser_buf_create2(uint16_t initialSize, uint16_t maxSize);
 int arkime_parser_buf_add(ArkimeParserBuf_t *pb, int which, const uint8_t *data, int len);
+int arkime_parser_buf_put(ArkimeParserBuf_t *pb, int which, int offset, const uint8_t *data, int len);
 int arkime_parser_buf_del(ArkimeParserBuf_t *pb, int which, int len);
 void arkime_parser_buf_skip(ArkimeParserBuf_t *pb, int which, int skip);
+void arkime_parser_buf_compact(ArkimeParserBuf_t *pb, int which);
 void arkime_parser_buf_free(ArkimeParserBuf_t *pb);
 void arkime_parser_buf_session_free(ArkimeSession_t *session, void *uw);
 
@@ -1476,6 +1482,14 @@ void     arkime_session_mprotocol_init(int mProtocol);
 void     arkime_session_exit();
 void     arkime_session_add_protocol(ArkimeSession_t *session, const char *protocol);
 void     arkime_session_add_encrypted(ArkimeSession_t *session, const char *protocol);
+
+// Quantum resistance of a key exchange, a bit each so a parser can collect what a client offers
+#define ARKIME_KEX_CLASSICAL 0x01 // none: rsa, dh, ecdh
+#define ARKIME_KEX_HYBRID    0x02 // a post-quantum KEM combined with a classical exchange
+#define ARKIME_KEX_PQC       0x04 // a post-quantum KEM alone
+#define ARKIME_KEX_UNKNOWN   0x08 // a method the parser has no name for, so it can't say which
+void     arkime_session_add_kex(ArkimeSession_t *session, int kex);
+void     arkime_session_add_kex_offer(ArkimeSession_t *session, int kexs);
 gboolean arkime_session_has_protocol(ArkimeSession_t *session, const char *protocol);
 gboolean arkime_session_rm_protocol(ArkimeSession_t *session, const char *protocol);
 void     arkime_session_add_tag(ArkimeSession_t *session, const char *tag);
@@ -1562,6 +1576,10 @@ void     arkime_packet_drophash_add(ArkimeSession_t *session, int which, int min
 void     arkime_packet_flip_src_dst(ArkimeSession_t *session);
 
 ArkimePacketRC arkime_packet_run_ethernet_cb(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len, uint16_t type, const char *str);
+/* For a parser registered on an ethertype that only wants some of its frames:
+ * hands the rest back to the unknown ethertype handling, which a registered
+ * callback otherwise bypasses. */
+ArkimePacketRC arkime_packet_unknown_ether(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len, uint16_t type, const char *str);
 void     arkime_packet_set_ethernet_cb(uint16_t type, ArkimePacketEnqueue_cb enqueueCb);
 void     arkime_packet_set_ethernet_cb2(uint16_t type, ArkimePacketEnqueue_cb2 enqueueCb, void *cbuw);
 
@@ -1791,6 +1809,8 @@ gboolean arkime_field_ip6_add(int pos, ArkimeSession_t *session, const uint8_t *
 gboolean arkime_field_ip_add_str(int pos, ArkimeSession_t *session, const char *str);
 gboolean arkime_field_float_add(int pos, ArkimeSession_t *session, float f);
 void arkime_field_macoui_add(ArkimeSession_t *session, int macField, int ouiField, const uint8_t *mac);
+gboolean arkime_field_mac_has(int pos, ArkimeSession_t *session, const uint8_t *mac);
+gboolean arkime_field_ip_has(int pos, ArkimeSession_t *session, const struct in6_addr *ip);
 
 int  arkime_field_count(int pos, ArkimeSession_t *session);
 void arkime_field_swap(int pos1, int pos2, ArkimeSession_t *session);

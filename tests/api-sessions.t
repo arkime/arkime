@@ -1,4 +1,4 @@
-use Test::More tests => 300;
+use Test::More tests => 323;
 use Cwd;
 use IO::Socket::INET;
 use URI::Escape;
@@ -536,6 +536,48 @@ sub s2sPost {
     # Port 40007: Multiple partial retransmits
     $response = getBinary("/test/raw/" . $portToId{40007} . "?type=dst");
     is (unpack("H*", $response->content), $expectedHex, "tcp-reassembly multi-partial (40007)");
+
+# The viewer rebuilds tcp streams and ip datagrams the way capture parsed them
+{
+    my %ipToId;
+    my $edge = get("/sessions.json?length=1000&date=-1&expression=" . uri_escape("file=$pwd/tcp-edge_synthetic.pcap"));
+    for my $session (@{$edge->{data}}) {
+        $ipToId{$session->{source}->{ip}} = $session->{id};
+    }
+
+    # Data on a SYN or SYN-ACK is the start of the stream
+    my $raw = getBinary("/test/raw/" . $ipToId{"10.78.0.1"} . "?type=src");
+    is ($raw->content, "GET /tfo-syn-data HTTP/1.1\r\nHost: tfo-syn-data.tcp.test\r\n\r\n", "tcp-edge all of the request in the SYN");
+    $raw = getBinary("/test/raw/" . $ipToId{"10.78.0.2"} . "?type=src");
+    is ($raw->content, "GET /tfo-syn-half HTTP/1.1\r\nHost: tfo-syn-half.tcp.test\r\n\r\n", "tcp-edge half of the request in the SYN");
+    $raw = getBinary("/test/raw/" . $ipToId{"10.78.0.4"} . "?type=src");
+    is ($raw->content, "GET /tfo-synack-data HTTP/1.1\r\nHost: tfo-synack-data.tcp.test\r\n\r\n", "tcp-edge request in the SYN, response in the SYN-ACK");
+    $raw = getBinary("/test/raw/" . $ipToId{"10.78.0.4"} . "?type=dst");
+    is ($raw->content, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n", "tcp-edge response in the SYN-ACK");
+
+    # The first copy wins when the SYN data is sent again with other bytes, and a SYN with another ISN isn't part of it.
+    # The last octet is the case's position in gen_tcp-edge_synthetic.py's CASES, so adding a case renumbers the ones
+    # after it; gen/gen_tcp-edge_synthetic.py --list prints the order.
+    $raw = getBinary("/test/raw/" . $ipToId{"10.78.0.81"} . "?type=src");
+    is ($raw->content, "GET /syn-data-decoy/aaaaaaaa HTTP/1.1\r\nHost: bbbbbbbb.syn-data-decoy.tcp.test\r\n\r\n", "tcp-edge SYN data wins over the resend");
+    $raw = getBinary("/test/raw/" . $ipToId{"10.78.0.90"} . "?type=src");
+    is ($raw->content, "GET /syn-second-isn HTTP/1.1\r\nHost: syn-second-isn.tcp.test\r\n\r\n", "tcp-edge SYN with another ISN is left out");
+    $raw = getBinary("/test/raw/" . $ipToId{"10.78.0.91"} . "?type=src");
+    is ($raw->content, "GET /syn-isn-flood HTTP/1.1\r\nHost: syn-isn-flood.tcp.test\r\n\r\n", "tcp-edge SYNs with other ISNs after a plain handshake are left out");
+
+    # Fragments that compete for the start or the end of a datagram
+    $edge = get("/sessions.json?length=1000&date=-1&expression=" . uri_escape("file=$pwd/ip-edge_synthetic.pcap"));
+    for my $session (@{$edge->{data}}) {
+        $ipToId{$session->{source}->{ip}} = $session->{id};
+    }
+    $raw = getBinary("/test/raw/" . $ipToId{"10.79.0.86"} . "?type=src");
+    like ($raw->content, qr/\x0ev4-first-tie--\x06ipedge/, "ip-edge the first of two first fragments wins");
+    unlike ($raw->content, qr/v4-first-tie-b/, "ip-edge the second first fragment isn't used");
+    $raw = getBinary("/test/raw/" . $ipToId{"fd79::57"} . "?type=src");
+    like ($raw->content, qr/\x0ev6-first-tie--\x06ipedge/, "ip-edge ip6 the first of two first fragments wins");
+    $raw = getBinary("/test/raw/" . $ipToId{"10.79.0.88"} . "?type=src");
+    like ($raw->content, qr/\x18a{24}\x06ipedge/, "ip-edge the first of two last fragments says where it ends");
+}
 
 # hidePcap / disablePcapDownload authorization on body & bodyhash endpoints
     my $bId = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("file=$pwd/smtp-zip.pcap"))->{data}->[0]->{id};

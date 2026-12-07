@@ -989,36 +989,86 @@ LOCAL void smtp_free(ArkimeSession_t UNUSED(*session), void *uw)
     ARKIME_TYPE_FREE(SMTPInfo_t, email);
 }
 /******************************************************************************/
+LOCAL void smtp_register(ArkimeSession_t *session)
+{
+    if (arkime_session_has_protocol(session, "smtp"))
+        return;
+
+    arkime_session_add_protocol(session, "smtp");
+
+    SMTPInfo_t *email = ARKIME_TYPE_ALLOC0(SMTPInfo_t);
+
+    email->line[0] = g_string_sized_new(100);
+    email->line[1] = g_string_sized_new(100);
+
+    MD5_Init(&email->md5Ctx[0]);
+    MD5_Init(&email->md5Ctx[1]);
+    if (config.supportSha256) {
+        email->sha256[0] = g_checksum_new(G_CHECKSUM_SHA256);
+        email->sha256[1] = g_checksum_new(G_CHECKSUM_SHA256);
+    }
+
+    DLL_INIT(s_, &(email->boundaries));
+
+    arkime_parsers_register(session, smtp_parser, email, smtp_free);
+}
+/******************************************************************************/
+// Whether a banner has the 4 letter word, in any case and with or without a leading e, as a
+// word of its own. Inside a host name doesn't count, an FTP server can be named after one
+LOCAL gboolean smtp_banner_word(const uint8_t *data, int len, const char *word)
+{
+    for (int i = 0; i + 4 <= len; i++) {
+        if (strncasecmp((const char *)data + i, word, 4) != 0)
+            continue;
+
+        int start = i;
+        if (start > 0 && tolower(data[start - 1]) == 'e')
+            start--;
+
+        if ((start == 0 || isspace(data[start - 1])) && (i + 4 == len || isspace(data[i + 4])))
+            return TRUE;
+    }
+    return FALSE;
+}
+/******************************************************************************/
 LOCAL void smtp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
     if (len < 5)
         return;
 
-    if (memcmp("HELO ", data, 5) == 0 ||
-        memcmp("EHLO ", data, 5) == 0 ||
+    // Commands are case insensitive, a banner has to say SMTP, or smtp or esmtp as a word
+    if (strncasecmp("HELO ", (const char *)data, 5) == 0 ||
+        strncasecmp("EHLO ", (const char *)data, 5) == 0 ||
         ((memcmp("220 ", data, 4) == 0 || memcmp("220-", data, 4) == 0) &&
-         g_strstr_len((char *)data, len, "SMTP") != 0)) {
+         (g_strstr_len((const char *)data, len, "SMTP") != NULL || smtp_banner_word(data, len, "smtp")))) {
+        smtp_register(session);
+    }
+}
+/******************************************************************************/
+// On the SMTP ports a session that starts with a reply or a command is SMTP,
+// that covers servers that greet with a rejection such as 554 or 421, banners
+// that don't mention SMTP, and captures that missed the start of the session
+LOCAL void smtp_port_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
+{
+    static const char *commands[] = {"HELO", "EHLO", "MAIL", "RCPT", "DATA", "RSET", "QUIT", "NOOP", "VRFY", "EXPN",
+                                     "AUTH", "BDAT", "ETRN", "STARTTLS", NULL
+                                    };
 
-        if (arkime_session_has_protocol(session, "smtp"))
+    if (len < 4 || arkime_session_has_protocol(session, "smtp"))
+        return;
+
+    if (data[0] >= '2' && data[0] <= '5' && isdigit(data[1]) && isdigit(data[2]) && (data[3] == ' ' || data[3] == '-')) {
+        smtp_register(session);
+        return;
+    }
+
+    for (int i = 0; commands[i]; i++) {
+        int clen = strlen(commands[i]);
+        if (len > clen && strncasecmp(commands[i], (const char *)data, clen) == 0 &&
+            (data[clen] == ' ' || data[clen] == '\r' || data[clen] == '\n')) {
+            smtp_register(session);
             return;
-
-        arkime_session_add_protocol(session, "smtp");
-
-        SMTPInfo_t *email = ARKIME_TYPE_ALLOC0(SMTPInfo_t);
-
-        email->line[0] = g_string_sized_new(100);
-        email->line[1] = g_string_sized_new(100);
-
-        MD5_Init(&email->md5Ctx[0]);
-        MD5_Init(&email->md5Ctx[1]);
-        if (config.supportSha256) {
-            email->sha256[0] = g_checksum_new(G_CHECKSUM_SHA256);
-            email->sha256[1] = g_checksum_new(G_CHECKSUM_SHA256);
         }
-
-        DLL_INIT(s_, &(email->boundaries));
-
-        arkime_parsers_register(session, smtp_parser, email, smtp_free);
     }
 }
 /******************************************************************************/
@@ -1214,6 +1264,10 @@ void arkime_parser_init()
 
     arkime_parsers_classifier_register_tcp("smtp", NULL, 0, (uint8_t *)"HELO", 4, smtp_classify);
     arkime_parsers_classifier_register_tcp("smtp", NULL, 0, (uint8_t *)"EHLO", 4, smtp_classify);
+    arkime_parsers_classifier_register_tcp("smtp", NULL, 0, (uint8_t *)"helo", 4, smtp_classify);
+    arkime_parsers_classifier_register_tcp("smtp", NULL, 0, (uint8_t *)"ehlo", 4, smtp_classify);
+    arkime_parsers_classifier_register_port("smtp", NULL, 25, ARKIME_PARSERS_PORT_TCP, smtp_port_classify);
+    arkime_parsers_classifier_register_port("smtp", NULL, 587, ARKIME_PARSERS_PORT_TCP, smtp_port_classify);
     arkime_parsers_classifier_register_tcp("smtp", NULL, 0, (uint8_t *)"220 ", 4, smtp_classify);
     arkime_parsers_classifier_register_tcp("smtp", NULL, 0, (uint8_t *)"220-", 4, smtp_classify);
 }

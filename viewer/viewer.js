@@ -330,6 +330,9 @@ if (ArkimeConfig.regressionTests) {
     await Db.deleteAllViews();
     res.send('{}');
   });
+  app.get('/regressionTests/createInternalShortcut', async (req, res) => {
+    res.send({ id: await ShortcutAPIs.createInternalShortcut() ?? null });
+  });
   app.get('/regressionTests/deleteAllShortcuts', async (req, res) => {
     await Db.deleteAllShortcuts();
     res.send('{}');

@@ -94,7 +94,7 @@ Whole subnav migrated this session.
 - [ ] Search input inside each menu filters fields
 - [ ] Subheaders for field groups (DNS / TLS / etc.) appear non-interactive
 - [ ] Click a field in the list — `:active` highlight appears on it
-- [ ] Reset to default works
+- [ ] Open default dashboard works
 - [ ] D3 force graph renders, nodes draggable, zoom/text-size/distance buttons work
 - [ ] Node and link popups open on click
 

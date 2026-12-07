@@ -490,7 +490,8 @@ class MiscAPIs {
         entry.autodrain();
       }
     }).on('finish', () => {
-      if (!found) {
+      // A corrupt zip can still finish after pipeline already answered
+      if (!found && !res.headersSent) {
         res.status(404).end('Page not found');
       }
     });

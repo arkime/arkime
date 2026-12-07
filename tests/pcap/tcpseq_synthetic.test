@@ -724,7 +724,7 @@
    "body" : {
     "@timestamp" : "SET",
     "client" : {
-     "bytes" : 0
+     "bytes" : 8
     },
     "destination" : {
      "bytes" : 0,
@@ -791,6 +791,7 @@
     ],
     "srcDscpCnt" : 1,
     "srcISNCnt" : 1,
+    "srcPayload8" : "30010000003a2fff",
     "srcRIR" : "ARIN",
     "srcTTL" : [
      0
@@ -815,7 +816,7 @@
     "tcpseq" : {
      "src" : 4278190208
     },
-    "totDataBytes" : 0
+    "totDataBytes" : 8
    },
    "header" : {
     "index" : {

@@ -794,7 +794,7 @@ import ArkimeFieldTypeahead from '../utils/FieldTypeahead.vue';
 import { CIRCLE_MAX_NODES, DEFAULT_CIRCLE_MAX_NODES } from './widgets/connectionCircle';
 import FieldService from '../search/FieldService';
 import { createShareableService } from '../users/ShareableService';
-import { metricIsAdditive, fieldIsAggregatable, circleColorFieldUsable, circleColorDbField, metricLabel } from './widgets/widgetData';
+import { metricIsAdditive, fieldIsAggregatable, circleColorFieldUsable, circleColorDbField, metricLabel, isNumericField } from './widgets/widgetData';
 import { hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, lengthOptions, defaultLength, fieldCountLimits, fieldUsableBy, isFieldPair, isFieldMode, isGeoFieldMode, isOptionalFieldMode, isStaticMode, isNavMode, isGaugeMode, allowsBucketInterval, allowsMultiField, allowsMultiMetric, allowsSplit, allowsOther, isListMode, hasLocalFilter, METRIC_AGGS, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, VIEW_MODE_LABEL_KEYS, isTreeMode, TREE_DEPTHS, DEFAULT_TREE_DEPTH, isTimelineMode, metricSlots, slotMetrics, metricAggsFor, isControlMode, allowsCompare, hasLevels, COMPARES, GAUGE_SHAPES, isBoxMode, boxMetric, boxRank, DEFAULT_BOX_METRIC, isFlowMapMode, isGeoField, isPercentileAgg, isMoversMode, MOVERS_SHOWS } from './widgets/viewModes';
 import { SERIES_MATHS, MOVING_AVG_BUCKETS } from './widgets/seriesMath';
 import { defaultVariableName, VARIABLE_NAME_RE, CONTROL_TYPES } from './widgets/dashboardVariables';
@@ -1162,13 +1162,12 @@ const allViewModeItems = computed(() => Object.entries(VIEW_MODE_LABEL_KEYS)
   .map(([value, key]) => ({ title: t(key), value }))
   .sort((a, b) => a.title.localeCompare(b.title, sortLocale(locale.value))));
 
-// Metric basis: session count plus every numeric (integer) field, aggregated per
-// value. Mirrors the timeline graph's metric set — Settings.vue uses the same
-// `type === 'integer'` criterion for its timeline data filters. A unique count
+// Metric basis: session count plus every numeric (integer or float) field,
+// aggregated per value. A unique count
 // (cardinality) works on any field, so that aggregation offers them all. The
 // "All X" groups have no real column, so neither list offers them.
 const metricFields = computed(() => (store.state.fieldsArr || [])
-  .filter(f => f.dbField && fieldIsAggregatable(f) && (f.type === 'integer' || (aggEnabled.value && form.value.metricAgg === 'cardinality')))
+  .filter(f => f.dbField && fieldIsAggregatable(f) && (isNumericField(f) || (aggEnabled.value && form.value.metricAgg === 'cardinality')))
   .map(f => ({ title: f.friendlyName || f.exp, value: f.exp }))
   .sort((a, b) => a.title.localeCompare(b.title, sortLocale(locale.value))));
 
@@ -1194,7 +1193,7 @@ const optionalMetricItems = computed(() => [
 // leaving the unique-count aggregation drops any non-numeric metric field(s)
 watch(() => form.value.metricAgg, (agg) => {
   if (agg === 'cardinality') { return; }
-  const numeric = (exp) => exp === 'sessions' || FieldService.getField(exp, true)?.type === 'integer';
+  const numeric = (exp) => exp === 'sessions' || isNumericField(FieldService.getField(exp, true));
   if (!numeric(form.value.metricType)) { form.value.metricType = 'sessions'; }
   // a slotted chart's metrics are positional: a dropped one falls back to its slot's default
   if (slots.value) {
@@ -1454,14 +1453,14 @@ const save = () => {
   const wanted = aggEnabled.value && aggApplies.value ? (form.value.metricAgg || 'sum') : 'sum';
   let metricAgg = aggChoices.value.includes(wanted) ? wanted : 'sum';
   if (metricAgg !== 'cardinality') {
-    const numeric = (exp) => exp === 'sessions' || FieldService.getField(exp, true)?.type === 'integer';
+    const numeric = (exp) => exp === 'sessions' || isNumericField(FieldService.getField(exp, true));
     if (!numeric(metricType)) { metricType = 'sessions'; }
     for (let i = metrics.length - 1; i >= 0; i--) { if (!numeric(metrics[i])) { metrics.splice(i, 1); } }
     if (!numeric(sortMetric)) { sortMetric = metrics[0] || 'sessions'; }
   }
   // a combo or scatter keeps one metric per slot, the first ranking its values
   if (slots.value) {
-    const numeric = (exp) => metricAgg === 'cardinality' || exp === 'sessions' || FieldService.getField(exp, true)?.type === 'integer';
+    const numeric = (exp) => metricAgg === 'cardinality' || exp === 'sessions' || isNumericField(FieldService.getField(exp, true));
     metrics = slotValues.value.map((m, i) => (!m || numeric(m) ? m : slots.value[i].default));
     metricType = metrics[0] || 'sessions';
     sortMetric = metricType;
@@ -1470,7 +1469,7 @@ const save = () => {
   // aggregation of the metric
   if (boxMode.value) {
     const metric = boxMetric(form.value);
-    metricType = FieldService.getField(metric, true)?.type === 'integer' ? metric : DEFAULT_BOX_METRIC;
+    metricType = isNumericField(FieldService.getField(metric, true)) ? metric : DEFAULT_BOX_METRIC;
     metrics = [metricType];
     const rank = boxRank(form.value);
     sortMetric = rank === 'sessions' ? 'sessions' : metricType;

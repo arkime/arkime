@@ -103,8 +103,8 @@ LOCAL ArkimePacketRC arkime_packet_frame_relay(ArkimePacketBatch_t *batch, Arkim
 LOCAL ArkimePacketRC arkime_packet_ether(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len);
 LOCAL int arkime_packet_dlt(const ArkimePacket_t *const packet);
 
-// ip version, src, dst, id (ip4 uses 4/4/2 bytes, ip6 16/16/4)
-#define ARKIME_FRAG_KEY_LEN 37
+// ip version, src, dst, id (ip4 uses 4/4/2 bytes and 1 for the protocol, ip6 16/16/4), vlan
+#define ARKIME_FRAG_KEY_LEN 39
 // Same as the BSD stacks, a smaller cap would let fragments hide from us but not the host
 #define ARKIME_FRAG_MAX_PER_DATAGRAM 128
 
@@ -304,6 +304,65 @@ LOCAL void arkime_packet_save(ArkimeSession_t *session, ArkimePacket_t *packet, 
             arkime_session_set_stop_saving(session);
         }
         packetThreadData[thread].unwrittenBytes += packet->pktlen;
+    }
+}
+/******************************************************************************/
+// Save a tunneled packet's outer macs and ips. A tunnel that carries both directions sends the
+// reply back to where the request came from, so those are kept by the session's side like the
+// inner addresses. A mirror, such as ERSPAN or VXLAN traffic mirroring, sends both directions
+// from the mirror to the collector, so those are kept as they are on the wire. Until a packet
+// shows the tunnel carries both directions they are kept as on the wire.
+SUPPRESS_ALIGNMENT
+LOCAL void arkime_packet_outer_add(ArkimeSession_t *session, const ArkimePacket_t *packet, gboolean hasOuterMac, gboolean hasOuterIp)
+{
+    const uint8_t *dstMac = packet->pkt + packet->outerEtherOffset;
+    const uint8_t *srcMac = dstMac + 6;
+    struct in6_addr srcIp, dstIp;
+
+    if (hasOuterIp) {
+        if (packet->outerv6 == 0) {
+            const struct ip *ip4 = (struct ip *)(packet->pkt + packet->outerIpOffset);
+            memset(&srcIp, 0, sizeof(srcIp));
+            ((uint32_t *)srcIp.s6_addr)[2] = htonl(0xffff);
+            dstIp = srcIp;
+            ((uint32_t *)srcIp.s6_addr)[3] = ip4->ip_src.s_addr;
+            ((uint32_t *)dstIp.s6_addr)[3] = ip4->ip_dst.s_addr;
+        } else {
+            const struct ip6_hdr *ip6 = (struct ip6_hdr *)(packet->pkt + packet->outerIpOffset);
+            srcIp = ip6->ip6_src;
+            dstIp = ip6->ip6_dst;
+        }
+    }
+
+    // Decided by the first packet from the second side, a reply to a saved outer source, or a
+    // request from a saved outer destination. Sessions that never set a direction, like arp,
+    // only have the one side
+    const int seen = 1 << packet->direction;
+    if (!session->outerTwoWay && session->outerSeen && !(session->outerSeen & seen)) {
+        if (packet->direction == 1) {
+            session->outerTwoWay = hasOuterIp ? arkime_field_ip_has(outerip1Field, session, &dstIp)
+                                   : arkime_field_mac_has(outermac1Field, session, dstMac);
+        } else if (hasOuterIp ? arkime_field_ip_has(outerip2Field, session, &srcIp)
+                   : arkime_field_mac_has(outermac2Field, session, srcMac)) {
+            // What was saved came from replies, which are backwards by session side
+            session->outerTwoWay = 1;
+            arkime_field_swap(outermac1Field, outermac2Field, session);
+            arkime_field_swap(outeroui1Field, outeroui2Field, session);
+            arkime_field_swap(outerip1Field, outerip2Field, session);
+        }
+    }
+    session->outerSeen |= seen;
+
+    const gboolean swap = session->outerTwoWay && packet->direction == 1;
+
+    if (hasOuterMac) {
+        arkime_field_macoui_add(session, outermac1Field, outeroui1Field, swap ? dstMac : srcMac);
+        arkime_field_macoui_add(session, outermac2Field, outeroui2Field, swap ? srcMac : dstMac);
+    }
+
+    if (hasOuterIp) {
+        arkime_field_ip6_add(outerip1Field, session, (swap ? &dstIp : &srcIp)->s6_addr);
+        arkime_field_ip6_add(outerip2Field, session, (swap ? &srcIp : &dstIp)->s6_addr);
     }
 }
 /******************************************************************************/
@@ -514,21 +573,10 @@ LOCAL void arkime_packet_process(ArkimePacket_t *packet, int thread)
         if (packet->vni)
             arkime_field_int_add(vniField, session, packet->vni);
 
-        if (packet->etherOffset != 0 && packet->outerEtherOffset != packet->etherOffset) {
-            arkime_field_macoui_add(session, outermac1Field, outeroui1Field, packet->pkt + packet->outerEtherOffset);
-            arkime_field_macoui_add(session, outermac2Field, outeroui2Field, packet->pkt + packet->outerEtherOffset + 6);
-        }
-        if (packet->outerIpOffset != 0 && packet->outerIpOffset != packet->ipOffset) {
-            if (packet->outerv6 == 0) {
-                ip4 = (struct ip *)(packet->pkt + packet->outerIpOffset);
-                arkime_field_ip4_add(outerip1Field, session, ip4->ip_src.s_addr);
-                arkime_field_ip4_add(outerip2Field, session, ip4->ip_dst.s_addr);
-            } else {
-                ip6 = (struct ip6_hdr *)(packet->pkt + packet->outerIpOffset);
-                arkime_field_ip6_add(outerip1Field, session, ip6->ip6_src.s6_addr);
-                arkime_field_ip6_add(outerip2Field, session, ip6->ip6_dst.s6_addr);
-            }
-        }
+        const gboolean hasOuterMac = packet->etherOffset != 0 && packet->outerEtherOffset != packet->etherOffset;
+        const gboolean hasOuterIp = packet->outerIpOffset != 0 && packet->outerIpOffset != packet->ipOffset;
+        if (hasOuterMac || hasOuterIp)
+            arkime_packet_outer_add(session, packet, hasOuterMac, hasOuterIp);
 
         if (packet->tunnel & ARKIME_PACKET_TUNNEL_GRE) {
             arkime_session_add_protocol(session, "gre");
@@ -789,7 +837,10 @@ LOCAL gboolean arkime_packet_frags_process(ArkimePacket_t *const packet, int v6)
         memcpy(key + 1, &ip4->ip_src.s_addr, 4);
         memcpy(key + 5, &ip4->ip_dst.s_addr, 4);
         memcpy(key + 9, &ip4->ip_id, 2);
+        key[11] = ip4->ip_p; // RFC 791, the id is per protocol
     }
+    key[37] = packet->vlan >> 8;
+    key[38] = packet->vlan & 0xff;
 
     uint16_t ip_off;
     int      more;
@@ -851,46 +902,15 @@ LOCAL gboolean arkime_packet_frags_process(ArkimePacket_t *const packet, int v6)
             return FALSE;
         }
 
-        // Like hosts drop ip6 datagrams with overlapping fragments (RFC 5722), and ip4 ones
-        // whose overlapping bytes differ, so there is never a choice of which bytes to show
-        const int ostart = MAX(start, fstart);
-        const int olen = MIN(end, fstart + fpacket->payloadLen) - ostart;
-        if (v6 || memcmp(packet->pkt + packet->payloadOffset + (ostart - start),
-                         fpacket->pkt + fpacket->payloadOffset + (ostart - fstart), olen) != 0) {
-            droppedFrags++;
-            arkime_packet_free(packet);
-            arkime_packet_frags_free(frags);
-            return FALSE;
-        }
+        // Any other overlap is kept. Hosts differ on overlaps, most now drop the datagram,
+        // we are permissive and still put it together, see the copy below for which bytes.
     }
 
-    // Last fragment = MF clear; ignore DF/reserved bits. Like hosts drop the datagram when
-    // the fragments don't agree where it ends, a second last fragment with a different end
-    // or data past the end, otherwise we would parse bytes the host never sees.
-    gboolean badEnd = FALSE;
-    if (!more) {
-        if (frags->haveNoFlags && frags->dataEnd != (uint32_t)end) {
-            badEnd = TRUE;
-        } else {
-            DLL_FOREACH(packet_, &frags->packets, fpacket) {
-                arkime_packet_frag_info(fpacket, v6, &fip_off, &fmore);
-                if (fip_off * 8 + fpacket->payloadLen > end) {
-                    badEnd = TRUE;
-                    break;
-                }
-            }
-        }
+    // Last fragment = MF clear; ignore DF/reserved bits. The first last fragment seen says
+    // where the datagram ends, another one that disagrees or data past the end is ignored.
+    if (!more && !frags->haveNoFlags) {
         frags->haveNoFlags = 1;
         frags->dataEnd = end;
-    } else if (frags->haveNoFlags && (uint32_t)end > frags->dataEnd) {
-        badEnd = TRUE;
-    }
-
-    if (badEnd) {
-        droppedFrags++;
-        arkime_packet_free(packet);
-        arkime_packet_frags_free(frags);
-        return FALSE;
     }
 
     // Insert this packet in correct location sorted by offset
@@ -918,18 +938,19 @@ LOCAL gboolean arkime_packet_frags_process(ArkimePacket_t *const packet, int v6)
         return FALSE;
     }
 
-    int off = 0;
-    int payloadLen = 0;
+    // The list is in offset order, look for a hole before where the datagram ends
+    const int payloadLen = frags->dataEnd;
+    int covered = 0;
     DLL_FOREACH(packet_, &frags->packets, fpacket) {
         arkime_packet_frag_info(fpacket, v6, &fip_off, &fmore);
-        // Any overlaps left have the same bytes, only a gap is a hole
-        if (fip_off > off)
+        if (fip_off * 8 > covered)
             break;
-        off = MAX(off, fip_off + fpacket->payloadLen / 8);
-        payloadLen = MAX(payloadLen, fip_off * 8 + fpacket->payloadLen);
+        covered = MAX(covered, fip_off * 8 + fpacket->payloadLen);
+        if (covered >= payloadLen)
+            break;
     }
     // We have a hole
-    if ((void *)fpacket != (void *)&frags->packets) {
+    if (covered < payloadLen) {
         return FALSE;
     }
 
@@ -968,14 +989,20 @@ LOCAL gboolean arkime_packet_frags_process(ArkimePacket_t *const packet, int v6)
         fip4->ip_off = 0;
     }
 
-    // Copy payload
+    // Copy payload. Where fragments overlap the one with the lowest offset wins, the first
+    // seen when they start at the same place, which is what wireshark does. The viewer
+    // (Pcap.defrag) has to make the same choice.
+    covered = 0;
     DLL_FOREACH(packet_, &frags->packets, fpacket) {
         arkime_packet_frag_info(fpacket, v6, &fip_off, &fmore);
 
-        if (hdrLen + (fip_off * 8) + fpacket->payloadLen <= pktlen)
-            memcpy(pkt + hdrLen + (fip_off * 8), fpacket->pkt + fpacket->payloadOffset, fpacket->payloadLen);
-        else
-            LOG("WARNING - Not enough room for frag %d > %d", hdrLen + (fip_off * 8) + fpacket->payloadLen, pktlen);
+        const int fstart = fip_off * 8;
+        const int fend = MIN(fstart + fpacket->payloadLen, payloadLen);
+        if (fend <= covered)
+            continue;
+        const int from = MAX(fstart, covered);
+        memcpy(pkt + hdrLen + from, fpacket->pkt + fpacket->payloadOffset + (from - fstart), fend - from);
+        covered = fend;
     }
 
     // The reassembled packet is what gets parsed, the packets it was made from are what
@@ -2214,8 +2241,19 @@ ArkimePacketRC arkime_packet_run_ethernet_cb(ArkimePacketBatch_t *batch, ArkimeP
         return arkime_packet_call_enqueue(ethernetCbs[type], batch, packet, data, len);
     }
 
+    return arkime_packet_unknown_ether(batch, packet, data, len, type, str);
+}
+/******************************************************************************/
+/* What happens to an ethertype nothing claimed: log it if asked and save it as
+ * a session when saveUnknownPackets covers it. A parser registered for an
+ * ethertype takes that decision away from this function, since its return value
+ * is used as is, so one that only wants some of the frames for its ethertype
+ * calls this for the rest instead of returning ARKIME_PACKET_UNKNOWN_ETHER.
+ */
+ArkimePacketRC arkime_packet_unknown_ether(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len, uint16_t type, const char *str)
+{
     if (config.logUnknownProtocols)
-        LOG("Unknown %s ethernet protocol 0x%04x(%u)", str, type, type);
+        LOG("Unknown %s ethernet protocol 0x%04x(%u)", str ? str : "Ether", type, type);
 
     // Check if we should capture this unknown ethernet type as a session
     if (BIT_ISSET(type, config.etherSavePcap) && ethernetCbs[ARKIME_ETHERTYPE_UNKNOWN]) {
@@ -3033,6 +3071,13 @@ void arkime_packet_flip_src_dst(ArkimeSession_t *session)
     arkime_field_swap(oui1Field, oui2Field, session);
     arkime_field_swap(dscpField[0], dscpField[1], session);
     arkime_field_swap(ttlField[0], ttlField[1], session);
+
+    // Outer addresses kept as they are on the wire don't depend on the session's sides
+    if (session->outerTwoWay) {
+        arkime_field_swap(outermac1Field, outermac2Field, session);
+        arkime_field_swap(outeroui1Field, outeroui2Field, session);
+        arkime_field_swap(outerip1Field, outerip2Field, session);
+    }
 }
 /******************************************************************************/
 void arkime_packet_exit()

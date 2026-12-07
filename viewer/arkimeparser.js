@@ -678,13 +678,14 @@ function formatQuery (yy, field, op, value, completed) {
 }
 
 function formatShortcutsQuery (yy, field, op, value, shortcutParent) {
-  const shortcuts = ListToArrayShortcuts(yy, value);
+  const info = getFieldInfo(yy, field);
+  const fieldType = info ? yy.shortcutTypeMap[info.type2 || info.type] : undefined;
+  const shortcuts = ListToArrayShortcuts(yy, value, fieldType);
   if (shortcuts.length === 0) { return undefined; }
 
   if (isArrayAND(value)) { throw value + ' - AND array not supported with shortcuts'; }
 
   let obj;
-  const info = getFieldInfo(yy, field);
 
   if (op !== 'eq' && op !== 'ne') {
     throw 'Shortcuts only support == and !=';
@@ -700,8 +701,19 @@ function formatShortcutsQuery (yy, field, op, value, shortcutParent) {
 
   for (const shortcut of shortcuts) {
     let shortcutVal = value = shortcut.substr(1); /* remove $ */
-    if (!yy.shortcuts || !yy.shortcuts[shortcutVal]) {
-      throw shortcutVal + ' - Shortcut not found';
+
+    // $internal falls back to private address space when the search can't
+    // see a saved ip shortcut by that name: never created, deleted, not
+    // shared, or another type. It searches as its values written out would
+    const saved = yy.shortcuts && Object.hasOwn(yy.shortcuts, shortcutVal) ? yy.shortcuts[shortcutVal] : undefined;
+    const fallback = yy.defaultShortcuts && Object.hasOwn(yy.defaultShortcuts, shortcutVal) ? yy.defaultShortcuts[shortcutVal] : undefined;
+    if (fallback && fallback[fieldType] && !saved?._source?.[fieldType]?.length) {
+      (shortcutParent || obj).bool[operation].push(formatNormalQuery(yy, field, 'eq', '[' + fallback[fieldType].join(',') + ']', {}));
+      continue;
+    }
+
+    if (!saved) {
+      throw fallback ? 'shortcut must be of type ' + fieldType : shortcutVal + ' - Shortcut not found';
     }
 
     const shortcutObj = yy.shortcuts[shortcutVal];
@@ -1321,7 +1333,9 @@ function ListToArrayMap (text, mapCb, always) {
   return list.map(mapCb);
 }
 
-function ListToArrayShortcuts (yy, text) {
+// A $name* matches the saved shortcuts by those names, and a default one
+// (internal) only for a field of its type, so it doesn't fail other searches
+function ListToArrayShortcuts (yy, text, fieldType) {
   if (isArrayFull(text)) {
     text = text.substring(1, text.length - 1);
   }
@@ -1333,7 +1347,9 @@ function ListToArrayShortcuts (yy, text) {
 
     if (str.match(/[*?]/)) {
       const re = new RE2('^' + str.substring(1).replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
-      for (const s of Object.keys(yy.shortcuts)) {
+      const defaults = Object.keys(yy.defaultShortcuts || {}).filter(name => yy.defaultShortcuts[name][fieldType]);
+      const names = new Set([...Object.keys(yy.shortcuts || {}), ...defaults]);
+      for (const s of names) {
         if (s.match(re)) { nstrs.push('$' + s); }
       }
     } else {

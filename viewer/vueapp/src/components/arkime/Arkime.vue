@@ -58,6 +58,36 @@ SPDX-License-Identifier: Apache-2.0
               {{ $t('sessions.summary.addWidget') }}
             </v-btn>
 
+            <!-- undo / redo the dashboard's edits (also Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z or Ctrl/Cmd+Y) -->
+            <v-btn
+              size="large"
+              variant="flat"
+              color="secondary"
+              :disabled="!canUndo || rangeTooWide"
+              :aria-label="$t('sessions.summary.undo')"
+              @click="undoDashboard">
+              <v-icon icon="mdi-undo" />
+              <v-tooltip
+                activator="parent"
+                :open-delay="500">
+                {{ $t('sessions.summary.undo') }} ({{ undoKeys }})
+              </v-tooltip>
+            </v-btn>
+            <v-btn
+              size="large"
+              variant="flat"
+              color="secondary"
+              :disabled="!canRedo || rangeTooWide"
+              :aria-label="$t('sessions.summary.redo')"
+              @click="redoDashboard">
+              <v-icon icon="mdi-redo" />
+              <v-tooltip
+                activator="parent"
+                :open-delay="500">
+                {{ $t('sessions.summary.redo') }} ({{ redoKeys }})
+              </v-tooltip>
+            </v-btn>
+
             <!-- save / load dashboard config -->
             <v-btn-group
               variant="flat"
@@ -69,10 +99,12 @@ SPDX-License-Identifier: Apache-2.0
               <v-defaults-provider :defaults="{ VBtn: { density: 'compact', size: 'large' } }">
                 <SummaryConfigDropdown
                   :current-config="currentDashboardConfig"
+                  :can-revert="canRevert"
                   @load="loadSummaryConfigFromShareable"
                   @saved="onDashboardSaved"
                   @changed="dashboardsVersion++"
                   @reset="resetSummaryToDefaults"
+                  @revert="revertDashboard"
                   @print="printDashboard"
                   @export-png="exportAllPNG"
                   @message="displayMessage" />
@@ -246,7 +278,8 @@ import DashboardSettingsModal from '../summary/DashboardSettingsModal.vue';
 import UserService from '../users/UserService';
 import { createShareableService } from '../users/ShareableService';
 import { CHART_PALETTES, normalizePalette } from '../summary/widgets/chartColors';
-import { toV6Shape, makeWidgetDef, defaultWidgets, widgetsFromConfig, migrateDashboard, DASHBOARD_VERSION } from '../summary/dashboardConfig';
+import { toV6Shape, makeWidgetDef, defaultWidgets, widgetsFromConfig, migrateDashboard, normalizeWidget, DASHBOARD_VERSION } from '../summary/dashboardConfig';
+import { DashboardHistory } from '../summary/dashboardHistory';
 import { systemDashboard, isSystemId, defaultDashboardId, pickedDefaultId, showsOwnLayout } from '../summary/systemDashboards';
 import { normalizeAnnotations } from '../summary/widgets/timelineAnnotations';
 import { ArkimeError } from '@common/fetchWrapper.js';
@@ -257,6 +290,9 @@ const DashboardService = createShareableService('summaryConfig');
 // the auto refresh choices, in seconds (0 is off)
 const REFRESH_SECONDS = [0, 30, 60, 300, 900, 1800, 3600];
 let refreshTimer;
+
+// the shortcuts' names in the undo and redo tooltips
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 export default {
   name: 'Arkime',
@@ -294,10 +330,20 @@ export default {
       error: '',
       configLoaded: false,
       summaryStreaming: false,
-      summaryCanceled: false
+      summaryCanceled: false,
+      // whether the edits' history (this.history) has a step to undo or redo
+      canUndo: false,
+      canRedo: false,
+      canRevert: false,
+      undoKeys: IS_MAC ? '⌘Z' : 'Ctrl+Z',
+      redoKeys: IS_MAC ? '⇧⌘Z' : 'Ctrl+Y'
     };
   },
+  mounted: function () {
+    window.addEventListener('keydown', this.onHistoryKey);
+  },
   beforeUnmount: function () {
+    window.removeEventListener('keydown', this.onHistoryKey);
     this.stopRefreshTimer();
     window.removeEventListener('afterprint', this.endPrint);
   },
@@ -414,6 +460,8 @@ export default {
     }
   },
   created: function () {
+    // not reactive: canUndo and canRedo show what it holds
+    this.history = new DashboardHistory();
     this.loadDashboardConfig();
   },
   methods: {
@@ -543,6 +591,7 @@ export default {
       this.colorScheme = normalizePalette(cfg?.colorScheme);
       this.setDashboardExpression(cfg?.expression);
       this.setDashboardAnnotations(cfg?.annotations);
+      this.resetHistory();
     },
     loadDashboardConfig: async function () {
       // a dashboard named in the url comes first; an unknown one is dropped
@@ -605,14 +654,83 @@ export default {
       this.widgets = this.defaultWidgets();
       this.setDashboardExpression('');
       this.setDashboardAnnotations([]);
+      this.resetHistory();
       this.configLoaded = true;
     },
     // the per-user state: what the page shows, with the saved or system
     // dashboard it is a copy of (none for a layout of the user's own)
-    saveDashboardConfig: function () {
+    // and, unless it's an undo or redo showing a step, a step of the history
+    saveDashboardConfig: function (record = true) {
       const state = { ...this.currentDashboardConfig };
       if (this.loadedDashboardId) { state.dashboardId = this.loadedDashboardId; }
       UserService.saveState(state, 'summary');
+      if (record) {
+        this.history.record(this.dashboardSnapshot());
+        this.syncHistory();
+      }
+    },
+    // what an undo puts back: the widgets, palette, filter and annotations.
+    // The widgets are normalized so the same layout is the same snapshot
+    dashboardSnapshot: function () {
+      return JSON.stringify({
+        colorScheme: this.colorScheme,
+        expression: this.dashboardExpression,
+        annotations: this.dashboardAnnotations,
+        widgets: this.widgets.map(w => normalizeWidget(w))
+      });
+    },
+    // a loaded dashboard starts the history over; undo goes back to it
+    resetHistory: function () {
+      this.history.reset(this.dashboardSnapshot());
+      this.syncHistory();
+    },
+    syncHistory: function () {
+      this.canUndo = this.history.canUndo;
+      this.canRedo = this.history.canRedo;
+      this.canRevert = this.history.canRevert;
+    },
+    undoDashboard: function () {
+      this.showSnapshot(this.history.undo());
+    },
+    redoDashboard: function () {
+      this.showSnapshot(this.history.redo());
+    },
+    // the dashboard menu's Undo all changes: back to it as loaded
+    revertDashboard: function () {
+      this.showSnapshot(this.history.revert());
+    },
+    // a changed filter or annotations reload every widget (as the settings
+    // dialog's apply does), otherwise only the widgets that changed redraw
+    showSnapshot: function (snapshot) {
+      if (!snapshot) { return; }
+      const cfg = JSON.parse(snapshot);
+      const reload = cfg.expression !== this.dashboardExpression ||
+        JSON.stringify(cfg.annotations) !== JSON.stringify(this.dashboardAnnotations);
+      this.colorScheme = cfg.colorScheme;
+      this.setDashboardExpression(cfg.expression);
+      this.setDashboardAnnotations(cfg.annotations);
+      this.widgets = cfg.widgets;
+      if (reload) {
+        this.reloadSummaryView();
+      } else {
+        // after the view has the new widgets prop, which its fetches read
+        this.$nextTick(() => this.$refs.summaryView?.applyWidgets?.(cfg.widgets));
+      }
+      this.saveDashboardConfig(false);
+      this.syncHistory();
+    },
+    // Ctrl/Cmd+Z undoes, Shift+Ctrl/Cmd+Z or Ctrl/Cmd+Y redoes; not while typing
+    // (a field's own undo) or in a dialog
+    onHistoryKey: function (e) {
+      const key = e.key?.toLowerCase();
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) { return; }
+      const redoY = key === 'y';
+      if (key !== 'z' && !redoY) { return; }
+      if (e.target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), .v-overlay')) { return; }
+      if (document.querySelector('.v-overlay--active .v-dialog, .v-dialog.v-overlay--active')) { return; }
+      if (!this.configLoaded || this.rangeTooWide) { return; }
+      e.preventDefault();
+      if (e.shiftKey || redoY) { this.redoDashboard(); } else { this.undoDashboard(); }
     },
     // several changes in one tick (a dashboard load sets its widgets, filter
     // and picks at once) reload once
@@ -641,6 +759,7 @@ export default {
         this.colorScheme = 'rainbow';
         this.setDashboardExpression('');
         this.setDashboardAnnotations([]);
+        this.resetHistory();
         this.setDashboardParam('');
       }
       this.reloadSummaryView();

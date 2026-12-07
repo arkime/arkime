@@ -15,9 +15,10 @@ and sends fewer, sooner, before any of them goes out:
   widgets renamed apart (a widget two of them ask for goes once), and the
   streamed response is handed back to each widget as soon as its own chunks
   are in;
-- the widgets on screen go first, the rest right behind them: being on screen
-  only sets the order, nothing waits for an answer before it goes, so a fast
-  database answers the whole page in about the time of its slowest request;
+- the widgets on screen go first, and the rest wait until those are answered
+  (or until they scroll into view, see recheck), so what you are looking at
+  isn't sharing the database with what you aren't; a slow one on screen holds
+  the rest back at most MAX_HOLD_MS;
 - at most a few requests are in flight at once (the browser's own limit).
 
 This module has no browser dependencies: dashboardRequests.js gives it the
@@ -28,6 +29,8 @@ transport, the query times tracker and the on screen test.
 export const DEFAULT_CONNECTION_FIELDS = ['network.bytes', 'totDataBytes', 'network.packets', 'node'];
 // /api/sessions/summary's widget limit (apiSessions.js MAX_WIDGETS)
 export const MAX_SUMMARY_WIDGETS = 100;
+// the longest the off screen widgets wait for the on screen ones
+export const MAX_HOLD_MS = 15000;
 
 const CONNECTIONS = 'api/connections';
 const SUMMARY = 'api/sessions/summary';
@@ -140,7 +143,8 @@ export function groupRequests (reqs) {
  * @param {object} [deps.track] - query times: { start(req) => handle, finish(handle, { serverMs, error }) }
  * @param {(fn, ms) => any} [deps.setTimer] - setTimeout
  * @param {number} [deps.maxInFlight] - requests in flight at once
- * @returns {{ request: (req) => Promise<any> }}
+ * @param {number} [deps.maxHoldMs] - the longest off screen requests wait for the on screen ones
+ * @returns {{ request: (req) => Promise<any>, recheck: () => void }}
  */
 export function createPlanner ({
   send,
@@ -148,15 +152,23 @@ export function createPlanner ({
   isVisible = () => true,
   track = { start: () => undefined, finish: () => {} },
   setTimer = (fn, ms) => setTimeout(fn, ms),
-  maxInFlight = 6
+  maxInFlight = 6,
+  maxHoldMs = MAX_HOLD_MS
 }) {
   let queued = []; // requests asked for since the last flush
   let flushTimer;
   const ready = []; // groups waiting for a slot, on screen ones first
   let inFlight = 0;
+  let onscreenInFlight = 0;
+  // off screen groups wait for the on screen ones, up to maxHoldMs from when
+  // the first of them was held
+  let holdTimer;
+  let holdExpired = false;
+  let holdRound = 0; // a hold timer from an earlier round lets nothing go
 
-  const finished = () => {
+  const finished = (group) => {
     inFlight--;
+    if (group.onscreen) { onscreenInFlight--; }
     pump();
   };
 
@@ -246,18 +258,60 @@ export function createPlanner ({
 
   function start (group) {
     inFlight++;
+    if (group.onscreen) { onscreenInFlight++; }
     // the request is cancelled only once every widget it serves has let go
     group.controller = new AbortController();
     const run = group.kind === 'summary' ? runSummary : runSame;
-    run(group).finally(finished);
+    run(group).finally(() => finished(group));
   }
+
+  // whether an on screen group is still to be answered
+  const onscreenPending = () => onscreenInFlight > 0 || ready.some(g => g.onscreen && g.members.some(live));
 
   function pump () {
     while (inFlight < maxInFlight && ready.length) {
-      const group = ready.shift();
-      if (group.members.every(m => !live(m))) { continue; }
+      const group = ready[0];
+      if (group.members.every(m => !live(m))) { ready.shift(); continue; }
+      // the on screen ones first; the rest once they are answered
+      if (!group.onscreen && !holdExpired && onscreenPending()) {
+        if (!holdTimer) {
+          const round = holdRound;
+          holdTimer = setTimer(() => {
+            if (round !== holdRound) { return; }
+            holdExpired = true;
+            pump();
+          }, maxHoldMs);
+        }
+        return;
+      }
+      ready.shift();
       start(group);
     }
+    // nothing held any more: the next load waits afresh
+    if (!ready.some(g => !g.onscreen && g.members.some(live))) {
+      if (holdTimer) { holdRound++; }
+      holdTimer = undefined;
+      holdExpired = false;
+    }
+  }
+
+  /**
+   * Looks again at which held widgets are on screen (the page scrolled, say):
+   * a group with one now in view goes ahead of the rest.
+   */
+  function recheck () {
+    let moved = false;
+    for (const group of ready) {
+      if (!group.onscreen && group.members.some(m => live(m) && isVisible(m.owner))) {
+        group.onscreen = true;
+        moved = true;
+      }
+    }
+    if (!moved) { return; }
+    // stable: on screen first, each side in the order asked for
+    const sorted = [...ready.filter(g => g.onscreen), ...ready.filter(g => !g.onscreen)];
+    ready.splice(0, ready.length, ...sorted);
+    pump();
   }
 
   function flush () {
@@ -299,5 +353,5 @@ export function createPlanner ({
     });
   }
 
-  return { request };
+  return { request, recheck };
 }

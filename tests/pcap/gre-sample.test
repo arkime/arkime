@@ -25,20 +25,16 @@
     ],
     "dstOuiCnt" : 1,
     "dstOuterASN" : [
-     "---",
      "AS11590 Cumberland Technologies International"
     ],
     "dstOuterGEO" : [
-     "---",
      "US"
     ],
     "dstOuterIp" : [
-     "172.27.1.66",
      "66.59.109.137"
     ],
-    "dstOuterIpCnt" : 2,
+    "dstOuterIpCnt" : 1,
     "dstOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "dstRIR" : "ARIN",
@@ -133,20 +129,16 @@
     ],
     "srcOuiCnt" : 1,
     "srcOuterASN" : [
-     "---",
-     "AS11590 Cumberland Technologies International"
+     "---"
     ],
     "srcOuterGEO" : [
-     "---",
-     "US"
+     "---"
     ],
     "srcOuterIp" : [
-     "172.27.1.66",
-     "66.59.109.137"
+     "172.27.1.66"
     ],
-    "srcOuterIpCnt" : 2,
+    "srcOuterIpCnt" : 1,
     "srcOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "srcRIR" : "ARIN",
@@ -197,20 +189,16 @@
     ],
     "dstOuiCnt" : 1,
     "dstOuterASN" : [
-     "---",
      "AS11590 Cumberland Technologies International"
     ],
     "dstOuterGEO" : [
-     "---",
      "US"
     ],
     "dstOuterIp" : [
-     "172.27.1.66",
      "66.59.109.137"
     ],
-    "dstOuterIpCnt" : 2,
+    "dstOuterIpCnt" : 1,
     "dstOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "dstPayload8" : "240206ee000003bc",
@@ -352,20 +340,16 @@
     ],
     "srcOuiCnt" : 1,
     "srcOuterASN" : [
-     "---",
-     "AS11590 Cumberland Technologies International"
+     "---"
     ],
     "srcOuterGEO" : [
-     "---",
-     "US"
+     "---"
     ],
     "srcOuterIp" : [
-     "172.27.1.66",
-     "66.59.109.137"
+     "172.27.1.66"
     ],
-    "srcOuterIpCnt" : 2,
+    "srcOuterIpCnt" : 1,
     "srcOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "srcPayload8" : "230b06ef00000000",
@@ -392,6 +376,14 @@
     "client" : {
      "bytes" : 952
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 2579,
      "ip" : "172.28.2.3",
@@ -407,20 +399,16 @@
     ],
     "dstOuiCnt" : 1,
     "dstOuterASN" : [
-     "---",
      "AS11590 Cumberland Technologies International"
     ],
     "dstOuterGEO" : [
-     "---",
      "US"
     ],
     "dstOuterIp" : [
-     "172.27.1.66",
      "66.59.109.137"
     ],
-    "dstOuterIpCnt" : 2,
+    "dstOuterIpCnt" : 1,
     "dstOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "dstPayload8" : "5353482d312e3939",
@@ -532,20 +520,16 @@
     ],
     "srcOuiCnt" : 1,
     "srcOuterASN" : [
-     "---",
-     "AS11590 Cumberland Technologies International"
+     "---"
     ],
     "srcOuterGEO" : [
-     "---",
-     "US"
+     "---"
     ],
     "srcOuterIp" : [
-     "172.27.1.66",
-     "66.59.109.137"
+     "172.27.1.66"
     ],
-    "srcOuterIpCnt" : 2,
+    "srcOuterIpCnt" : 1,
     "srcOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "srcPayload8" : "5353482d322e302d",
@@ -804,20 +788,16 @@
     ],
     "dstOuiCnt" : 1,
     "dstOuterASN" : [
-     "---",
      "AS11590 Cumberland Technologies International"
     ],
     "dstOuterGEO" : [
-     "---",
      "US"
     ],
     "dstOuterIp" : [
-     "172.27.1.66",
      "66.59.109.137"
     ],
-    "dstOuterIpCnt" : 2,
+    "dstOuterIpCnt" : 1,
     "dstOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "dstPayload8" : "240306ef000008cf",
@@ -958,20 +938,16 @@
     ],
     "srcOuiCnt" : 1,
     "srcOuterASN" : [
-     "---",
-     "AS11590 Cumberland Technologies International"
+     "---"
     ],
     "srcOuterGEO" : [
-     "---",
-     "US"
+     "---"
     ],
     "srcOuterIp" : [
-     "172.27.1.66",
-     "66.59.109.137"
+     "172.27.1.66"
     ],
-    "srcOuterIpCnt" : 2,
+    "srcOuterIpCnt" : 1,
     "srcOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "srcPayload8" : "230b06ef00000000",
@@ -1025,20 +1001,16 @@
     ],
     "dstOuiCnt" : 1,
     "dstOuterASN" : [
-     "---",
      "AS11590 Cumberland Technologies International"
     ],
     "dstOuterGEO" : [
-     "---",
      "US"
     ],
     "dstOuterIp" : [
-     "172.27.1.66",
      "66.59.109.137"
     ],
-    "dstOuterIpCnt" : 2,
+    "dstOuterIpCnt" : 1,
     "dstOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "dstPayload8" : "240206f5000005b6",
@@ -1180,20 +1152,16 @@
     ],
     "srcOuiCnt" : 1,
     "srcOuterASN" : [
-     "---",
-     "AS11590 Cumberland Technologies International"
+     "---"
     ],
     "srcOuterGEO" : [
-     "---",
-     "US"
+     "---"
     ],
     "srcOuterIp" : [
-     "172.27.1.66",
-     "66.59.109.137"
+     "172.27.1.66"
     ],
-    "srcOuterIpCnt" : 2,
+    "srcOuterIpCnt" : 1,
     "srcOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "srcPayload8" : "230b06ef00000000",

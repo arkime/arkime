@@ -938,7 +938,19 @@ void arkime_parsers_ntlm_decode(ArkimeSession_t *session,
     if (targetPos && arkime_ntlm_secbuf(data, dlen, targetPos, &sb))
         arkime_ntlm_add_string(session, ntlmTargetField, &sb, unicode);
 
-    if ((flags & NTLM_NEGOTIATE_VERSION) && versionPos) {
+    // Older clients set the version flag without sending one, then a payload
+    // starts where the version would be, which Wireshark checks for too
+    static const uint8_t secbufPos[4][6] = {{0}, {16, 24}, {12, 40}, {12, 20, 28, 36, 44, 52}};
+    uint32_t payloadStart = dlen;
+    for (int i = 0; i < 6 && secbufPos[mtype][i] && secbufPos[mtype][i] + 8U <= dlen; i++) {
+        const uint8_t *secbuf = data + secbufPos[mtype][i];
+        const uint32_t slen = secbuf[0] | secbuf[1] << 8;
+        const uint32_t soff = secbuf[4] | secbuf[5] << 8 | secbuf[6] << 16 | (uint32_t)secbuf[7] << 24;
+        if (slen > 0 && soff < payloadStart)
+            payloadStart = soff;
+    }
+
+    if ((flags & NTLM_NEGOTIATE_VERSION) && versionPos && versionPos + 8 <= payloadStart) {
         BSB vb;
         BSB_INIT(vb, data, dlen);
         BSB_LIMPORT_skip(vb, versionPos);
@@ -981,6 +993,68 @@ gboolean arkime_parsers_ntlm_decode_base64(ArkimeSession_t *session,
 
     arkime_parsers_ntlm_decode(session, decoded, out_len);
     return TRUE;
+}
+/******************************************************************************/
+/* Find the NTLMSSP message in a SPNEGO token: the mechToken [2] of a
+ * negTokenInit, bare or behind the GSS-API header and SPNEGO OID, or the
+ * responseToken [2] of a negTokenResp. A bare NTLMSSP message comes back as
+ * is. Returns NULL when there isn't one. */
+const uint8_t *arkime_parsers_spnego_ntlmssp(const uint8_t *data, uint32_t len, uint32_t *ntlmLen)
+{
+    if (!data || len < 8)
+        return NULL;
+
+    if (memcmp(data, "NTLMSSP\0", 8) == 0) {
+        *ntlmLen = len;
+        return data;
+    }
+
+    BSB bsb;
+    uint32_t apc = 0, atag = 0, alen = 0;
+    const uint8_t *value;
+
+    if (data[0] == 0x60) {
+        // GSS-API InitialContextToken: the SPNEGO OID, then the negTokenInit
+        BSB_INIT(bsb, data, len);
+        value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+        if (!value)
+            return NULL;
+        BSB_INIT(bsb, value, alen);
+        value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+        if (!value || atag != 6 || BSB_REMAINING(bsb) < 2)
+            return NULL;
+        data = BSB_WORK_PTR(bsb);
+        len = BSB_REMAINING(bsb);
+    }
+
+    // negTokenInit [0] or negTokenResp [1], each a SEQUENCE holding the token at [2]
+    if (data[0] != 0xa0 && data[0] != 0xa1)
+        return NULL;
+
+    BSB_INIT(bsb, data, len);
+    value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+    if (!value)
+        return NULL;
+
+    BSB_INIT(bsb, value, alen);
+    value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+    if (!value || atag != 16)
+        return NULL;
+
+    BSB_INIT(bsb, value, alen);
+    do {
+        value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+    } while (value && atag != 2 && BSB_REMAINING(bsb) > 0);
+    if (!value || atag != 2)
+        return NULL;
+
+    BSB_INIT(bsb, value, alen);
+    value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+    if (!value || atag != 4 || alen < 8 || memcmp(value, "NTLMSSP\0", 8) != 0)
+        return NULL;
+
+    *ntlmLen = alen;
+    return value;
 }
 /******************************************************************************/
 LOCAL int filewext_cmp(const void *a, const void *b)
@@ -1889,32 +1963,44 @@ ArkimeParserBuf_t *arkime_parser_buf_create2(uint16_t initialSize, uint16_t maxS
         maxSize = initialSize;
 
     ArkimeParserBuf_t *pb = ARKIME_TYPE_ALLOC0(ArkimeParserBuf_t);
-    pb->buf[0] = malloc(initialSize);
-    pb->buf[1] = malloc(initialSize);
-    pb->bufSize[0] = pb->bufSize[1] = initialSize;
+    pb->mem[0] = pb->buf[0] = malloc(initialSize);
+    pb->mem[1] = pb->buf[1] = malloc(initialSize);
+    pb->memSize[0] = pb->memSize[1] = initialSize;
     pb->bufMax = maxSize;
     return pb;
 }
 /******************************************************************************/
 LOCAL void arkime_parser_buf_grow(ArkimeParserBuf_t *pb, int which, int needed)
 {
-    if (needed <= pb->bufSize[which])
+    if (needed <= pb->memSize[which])
         return;
 
     // Double until we have enough, then clamp to bufMax or needed
-    int newSize = pb->bufSize[which];
+    int newSize = pb->memSize[which];
     while (newSize < needed)
         newSize *= 2;
     if (newSize > pb->bufMax)
         newSize = MAX(pb->bufMax, needed);
-    if (newSize <= pb->bufSize[which])
+    if (newSize <= pb->memSize[which])
         return;
 
-    uint8_t *nb = realloc(pb->buf[which], newSize);
+    // Only called right after a compact, so buf is at the start of mem
+    uint8_t *nb = realloc(pb->mem[which], newSize);
     if (!nb)
         return; // keep old buffer
-    pb->buf[which] = nb;
-    pb->bufSize[which] = newSize;
+    pb->mem[which] = pb->buf[which] = nb;
+    pb->memSize[which] = newSize;
+}
+/******************************************************************************/
+// Move the unconsumed data back to the start of the allocation
+void arkime_parser_buf_compact(ArkimeParserBuf_t *pb, int which)
+{
+    if (pb->buf[which] == pb->mem[which])
+        return;
+
+    if (pb->len[which] > 0)
+        memmove(pb->mem[which], pb->buf[which], pb->len[which]);
+    pb->buf[which] = pb->mem[which];
 }
 /******************************************************************************/
 int arkime_parser_buf_add(ArkimeParserBuf_t *pb, int which, const uint8_t *data, int len)
@@ -1933,18 +2019,20 @@ int arkime_parser_buf_add(ArkimeParserBuf_t *pb, int which, const uint8_t *data,
         pb->skipping[which] = 0;
     }
 
+    arkime_parser_buf_compact(pb, which);
+
     // Caller couldn't drain a full buffer. Parsers compare message bodies to bufMax,
     // so leave room for framing bytes before deciding they are stuck
     if (pb->len[which] >= pb->bufMax + 16)
         return -1;
 
     // Grow the buffer if needed, may go past bufMax by one add
-    if (pb->len[which] + len > pb->bufSize[which]) {
+    if (pb->len[which] + len > pb->memSize[which]) {
         arkime_parser_buf_grow(pb, which, pb->len[which] + len);
     }
 
     // Calculate available space
-    int available = (int)pb->bufSize[which] - pb->len[which];
+    int available = (int)pb->memSize[which] - pb->len[which];
     int tocopy = (len < available) ? len : available;
 
     if (tocopy > 0) {
@@ -1955,6 +2043,33 @@ int arkime_parser_buf_add(ArkimeParserBuf_t *pb, int which, const uint8_t *data,
     return (available < len) ? -1 : 0;
 }
 /******************************************************************************/
+// Copy data to a position in the buffer instead of onto its end, for a protocol that numbers
+// its bytes and can deliver them out of order (quic CRYPTO frames). The caller keeps track of
+// which bytes have arrived, len[which] is the end of the furthest ones. Returns -1 and copies
+// nothing if any of it would be past bufMax
+int arkime_parser_buf_put(ArkimeParserBuf_t *pb, int which, int offset, const uint8_t *data, int len)
+{
+    if (len <= 0 || offset < 0)
+        return 0;
+
+    if (offset + len > pb->bufMax)
+        return -1;
+
+    arkime_parser_buf_compact(pb, which);
+    arkime_parser_buf_grow(pb, which, offset + len);
+    if (offset + len > pb->memSize[which])
+        return -1;
+
+    // Bytes that haven't arrived yet are zero until they do
+    if (offset > pb->len[which])
+        memset(pb->buf[which] + pb->len[which], 0, offset - pb->len[which]);
+
+    memcpy(pb->buf[which] + offset, data, len);
+    if (offset + len > pb->len[which])
+        pb->len[which] = offset + len;
+    return 0;
+}
+/******************************************************************************/
 int arkime_parser_buf_del(ArkimeParserBuf_t *pb, int which, int len)
 {
     if (len <= 0)
@@ -1962,8 +2077,10 @@ int arkime_parser_buf_del(ArkimeParserBuf_t *pb, int which, int len)
 
     if (len >= pb->len[which]) {
         pb->len[which] = 0;
+        arkime_parser_buf_compact(pb, which);
     } else {
-        memmove(pb->buf[which], pb->buf[which] + len, pb->len[which] - len);
+        // Advance buf, arkime_parser_buf_add compacts
+        pb->buf[which] += len;
         pb->len[which] -= len;
     }
     return 0;
@@ -1984,16 +2101,16 @@ void arkime_parser_buf_skip(ArkimeParserBuf_t *pb, int which, int skip)
 /******************************************************************************/
 void arkime_parser_buf_free(ArkimeParserBuf_t *pb)
 {
-    if (pb->buf[0]) free(pb->buf[0]);
-    if (pb->buf[1]) free(pb->buf[1]);
+    free(pb->mem[0]);
+    free(pb->mem[1]);
     ARKIME_TYPE_FREE(ArkimeParserBuf_t, pb);
 }
 /******************************************************************************/
 void arkime_parser_buf_session_free(ArkimeSession_t *UNUSED(session), void *uw)
 {
     ArkimeParserBuf_t *pb = uw;
-    if (pb->buf[0]) free(pb->buf[0]);
-    if (pb->buf[1]) free(pb->buf[1]);
+    free(pb->mem[0]);
+    free(pb->mem[1]);
     ARKIME_TYPE_FREE(ArkimeParserBuf_t, pb);
 }
 /******************************************************************************/

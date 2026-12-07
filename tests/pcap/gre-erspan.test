@@ -33,7 +33,7 @@
      "idCnt" : 1
     },
     "dstOuterMac" : [
-     "64:00:f1:e2:01:01"
+     "64:00:f1:e2:01:12"
     ],
     "dstOuterMac-cnt" : 1,
     "dstOuterOui" : [
@@ -106,7 +106,7 @@
     ],
     "srcOuiCnt" : 1,
     "srcOuterMac" : [
-     "64:00:f1:e2:01:12"
+     "64:00:f1:e2:01:01"
     ],
     "srcOuterMac-cnt" : 1,
     "srcOuterOui" : [
@@ -177,7 +177,7 @@
     ],
     "dstOuterIpCnt" : 1,
     "dstOuterMac" : [
-     "64:00:f1:e2:01:01"
+     "64:00:f1:e2:01:12"
     ],
     "dstOuterMac-cnt" : 1,
     "dstOuterOui" : [
@@ -280,7 +280,7 @@
     ],
     "srcOuterIpCnt" : 1,
     "srcOuterMac" : [
-     "64:00:f1:e2:01:12"
+     "64:00:f1:e2:01:01"
     ],
     "srcOuterMac-cnt" : 1,
     "srcOuterOui" : [

@@ -11,36 +11,200 @@ Run from the tests directory:  python3 gen/gen_mqtt_synthetic.py
 Each section function below documents the session(s) it generates.
 """
 
-import base64
 import struct
 import sys
-import zlib
 
 # Packets accumulated before per-session generator code existed
 # (zlib-compressed pcap prefix, including the 24-byte global header)
-LEGACY = zlib.decompress(base64.b64decode(
-    'eNqNll1oHFUUx89+pGuSTQ0mm9gYks2WSrrrfpqNoVqyISZ0CYFtDNG40DqduU2H7syuM7NZlhqE'
-    '2Oij1g98aCipWBCkFvogCArSgk9aWgi+tA8+CFp9UXwShHru3DtrdpiLWRhmZ3d+c35zz58zs3v7'
-    '5lU/BMH5PHoE8DP98udLhO7G+TZHdz6AwoEvvvr2M19XF4Cymw2VAQK/AoTulvxRePAO40q3vTnK'
-    'UDZU3s1SBtmHpSeQW2fcztu+/dR7iOy9Ui9yDQAf55aQWWLcEufe9eSejMLNBYDecQgunlxeDt6C'
-    'F6DLJLpZNZKZTBY6JEVTdeg0iWwQK5t7llb4o+jfzx3dAwj22WaLAH7OzTGGbnOc2243C/Y5Zp9/'
-    'CLD5FJ7VyYzM9GGALrmqaZKumOmEj1600BPYr0zGlsngzXNuFplZxs1y7opLJuPI/P0jQOYQ9Dkq'
-    'FtFqxJCsukFy+VSeXvK9u/tWWbBVIviNczPIzDBuhnM7LpUFR+X+KYDcIPQ6KufqmqqoVhP8k5kj'
-    '9II/fRDcr4hCRe7/g+sqjvgNZPope327PeKBPsYJIn6D1+sPla9v7414wM84QcTd9VoRDwQAujmn'
-    'IqMyTuWc7snhgn3/O0Z8Gg4sniyaSi0wgCHvqZA1SW4mFbKuygT6TQtbaabbfw0rqilXdZ3IFlG6'
-    'xcl33yhd2DgV9t8CCHNuHpl5xs1z7lK7cDDuCH/5ADs8DD2KZElpg0iKqq+Z4LsQo6mLHcvlNsLi'
-    '6HvZnLBtPgXoF7f5GjIjlN3Mt7c5VWOcoM3XeL2RUHkzv7fNqdOME7TZXa/V5tRrABHOLSOzzLhl'
-    'zjU9OVy151/ENsf5JNvEJveqVSu5JlmkITWTDWJaEOZHp+smMSLijrrvia5hxHabABjgHBa3tzm6'
-    'Y5zR7haMOG4bz+Esy+JZj5+VZKtqNNMVVSdZOtHafsnRXx6TKsSwcMLZpQRt9lK025zC/wc5N4nM'
-    'JOMmOfexS/GEozj2MsAnYfD/V35QPNS8qq/Q6sm/AEbEIbuMzDhlV+60h2z1B8YJQnaZ1xsPlVfu'
-    '7A3Z6teME4TMXa8VstVvAEY5h7mxtzm6Y9ybnhyu0m8fYciGeMj8GLKDkl7Vk7X6mYpqniPGqDhU'
-    '7nuga9Zhu1wFiHLu/12CHY7Lq+/jM2kIuu3iclonDfMMTovzOC2i9CAqTo+Xy5jtsgUwxrlpZKYZ'
-    'N825iy6XMcfl8Fl0icBB7tIgkoWrYdZ1vTkmjpGXxpStoQPEOFdApsC4AufecmlMtUY9nZwD0MM1'
-    'TKsqn8fJWa9Fc0di4kejl0fJ9ljBk8RxphM8R9nEWnuct+KME8T5Eq+XC5UTa3vjvHWIcYI4u+u1'
-    '4rw1BHCUcx5z6ZQnh+u19ArGOcvi3EHf/iCsvW5Z+aRcUYluQbdWVYih2/MSOu2/apJpHhWn3H1r'
-    'dCmHqeLFXwDinCsiU2RckXO1dsXgsKP4Bi7J5ig9q3s9n3Ze/9gRWUdJ+l4YF0fdS+i4LfQdQIJz'
-    'JWRKjCtxTnUJHXeE1ncwY09DGOtbpEI0Yhn47gUXYnKtHjs2kX8mphENn9KZiamNhDj7Xl7E9roC'
-    '8C+Lwre/'))
+# Packets that predate the per-session generator code. They were a base64
+# zlib blob, converted to hex by gen/pcap2py.py so each one can be edited.
+LEGACY_LINKTYPE = 228
+LEGACY_SNAPLEN = 65535
+
+
+def rec(sec, usec, data, origlen=None):
+    """One pcap record. origlen differs from len(data) only when the
+    packet was captured truncated."""
+    return (struct.pack("<IIII", sec, usec, len(data),
+                        len(data) if origlen is None else origlen) + data)
+
+
+def legacy_01_link228():
+    """linktype 228, 47 packets"""
+    return [
+        rec(1700000000, 0, bytes.fromhex(
+            "45000028000100004006aeb9c0a8010a0a000064d431075b000003e8000007d050022000dc870000"
+        )),
+        rec(1700000000, 50000, bytes.fromhex(
+            "45000028000100004006aeb90a000064c0a8010a075bd431000007d0000003e950122000dc760000"
+        )),
+        rec(1700000000, 100000, bytes.fromhex(
+            "45000028000100004006aeb9c0a8010a0a000064d431075b000003e9000007d150102000dc770000"
+        )),
+        rec(1700000001, 100000, bytes.fromhex(
+            "45000052000100004006ae8fc0a8010a0a000064d431075b000003e9000007d150182000b24b0000102800044d515454"
+            "04c2003c000a73656e736f722d303031000561646d696e0009736563726574313233"
+        )),
+        rec(1700000001, 150000, bytes.fromhex(
+            "45000028000100004006aeb90a000064c0a8010a075bd431000007d10000041350102000dc4d0000"
+        )),
+        rec(1700000002, 150000, bytes.fromhex(
+            "45000045000100004006ae9cc0a8010a0a000064d431075b00000413000007d150182000ab940000821b000100097365"
+            "6e736f72732f2300000a636f6d6d616e64732f2b01"
+        )),
+        rec(1700000002, 200000, bytes.fromhex(
+            "45000028000100004006aeb90a000064c0a8010a075bd431000007d10000043050102000dc300000"
+        )),
+        rec(1700000003, 200000, bytes.fromhex(
+            "45000043000100004006ae9ec0a8010a0a000064d431075b00000430000007d150182000f9d600003019001373656e73"
+            "6f72732f74656d706572617475726532352e35"
+        )),
+        rec(1700000003, 250000, bytes.fromhex(
+            "45000028000100004006aeb90a000064c0a8010a075bd431000007d10000044b50102000dc150000"
+        )),
+        rec(1700000004, 250000, bytes.fromhex(
+            "45000041000100004006aea0c0a8010a0a000064d431075b0000044b000007d150182000db5e00003217001073656e73"
+            "6f72732f68756d69646974790002363025"
+        )),
+        rec(1700000004, 300000, bytes.fromhex(
+            "45000028000100004006aeb90a000064c0a8010a075bd431000007d10000046450102000dbfc0000"
+        )),
+        rec(1700000010, 0, bytes.fromhex(
+            "45000028000100004006aeafc0a801140a000064ad9c075b000003e8000007d05002200003130000"
+        )),
+        rec(1700000010, 50000, bytes.fromhex(
+            "45000028000100004006aeaf0a000064c0a80114075bad9c000007d0000003e95012200003020000"
+        )),
+        rec(1700000010, 100000, bytes.fromhex(
+            "45000028000100004006aeafc0a801140a000064ad9c075b000003e9000007d15010200003030000"
+        )),
+        rec(1700000011, 100000, bytes.fromhex(
+            "45000069000100004006ae6ec0a801140a000064ad9c075b000003e9000007d150182000cceb0000103f00064d514973"
+            "64700316003c000d6c65676163792d64657669636500147374617475732f6c65676163792d646576696365000c646973"
+            "636f6e6e6563746564"
+        )),
+        rec(1700000011, 150000, bytes.fromhex(
+            "45000028000100004006aeaf0a000064c0a80114075bad9c000007d10000042a5010200002c20000"
+        )),
+        rec(1700000012, 150000, bytes.fromhex(
+            "45000046000100004006ae91c0a801140a000064ad9c075b0000042a000007d150182000b6dc0000321c000d64617461"
+            "2f72656164696e677300017b2274656d70223a32327d"
+        )),
+        rec(1700000012, 200000, bytes.fromhex(
+            "45000028000100004006aeaf0a000064c0a80114075bad9c000007d1000004485010200002a40000"
+        )),
+        rec(1700000020, 0, bytes.fromhex(
+            "45000028000100004006aea5c0a8011e0a0000648235075b000003e8000007d0500220002e700000"
+        )),
+        rec(1700000020, 50000, bytes.fromhex(
+            "45000028000100004006aea50a000064c0a8011e075b8235000007d0000003e9501220002e5f0000"
+        )),
+        rec(1700000020, 100000, bytes.fromhex(
+            "45000028000100004006aea5c0a8011e0a0000648235075b000003e9000007d1501020002e600000"
+        )),
+        rec(1700000021, 100000, bytes.fromhex(
+            "45000054000100004006ae79c0a8011e0a0000648235075b000003e9000007d1501820003b440000102a00044d515454"
+            "0482003c0010696f742d676174657761792d77657374000c676174657761795f75736572"
+        )),
+        rec(1700000021, 150000, bytes.fromhex(
+            "45000028000100004006aea50a000064c0a8011e075b8235000007d100000415501020002e340000"
+        )),
+        rec(1700000022, 150000, bytes.fromhex(
+            "4500005b000100004006ae72c0a8011e0a0000648235075b00000415000007d1501820007d37000082310001000f6661"
+            "63746f72792f6c696e65312f2300000f666163746f72792f6c696e65322f23000008616c657274732f2b00"
+        )),
+        rec(1700000022, 200000, bytes.fromhex(
+            "45000028000100004006aea50a000064c0a8011e075b8235000007d100000448501020002e010000"
+        )),
+        rec(1700000023, 200000, bytes.fromhex(
+            "45000036000100004006ae97c0a8011e0a0000648235075b00000448000007d15018200021570000a20c00020008616c"
+            "657274732f2b"
+        )),
+        rec(1700000023, 250000, bytes.fromhex(
+            "45000028000100004006aea50a000064c0a8011e075b8235000007d100000456501020002df30000"
+        )),
+        rec(1700000030, 0, bytes.fromhex(
+            "45000028000100004006ae9bc0a801280a00006456ce075b000003e8000007d05002200059cd0000"
+        )),
+        rec(1700000030, 50000, bytes.fromhex(
+            "45000028000100004006ae9b0a000064c0a80128075b56ce000007d0000003e95012200059bc0000"
+        )),
+        rec(1700000030, 100000, bytes.fromhex(
+            "45000028000100004006ae9bc0a801280a00006456ce075b000003e9000007d15010200059bd0000"
+        )),
+        rec(1700000031, 100000, bytes.fromhex(
+            "45000044000100004006ae7fc0a801280a00006456ce075b000003e9000007d150182000ea950000101a00044d515454"
+            "0402003c000e616e6f6e2d7075626c6973686572"
+        )),
+        rec(1700000031, 150000, bytes.fromhex(
+            "45000028000100004006ae9b0a000064c0a80128075b56ce000007d1000004055010200059a10000"
+        )),
+        rec(1700000032, 150000, bytes.fromhex(
+            "45000044000100004006ae7fc0a801280a00006456ce075b00000405000007d1501820005a920000301a000b7075626c"
+            "69632f6e657773627265616b696e67206e657773"
+        )),
+        rec(1700000032, 200000, bytes.fromhex(
+            "45000028000100004006ae9b0a000064c0a80128075b56ce000007d1000004215010200059850000"
+        )),
+        rec(1700000033, 200000, bytes.fromhex(
+            "4500003f000100004006ae84c0a801280a00006456ce075b00000421000007d150182000236600003015000e7075626c"
+            "69632f7765617468657273756e6e79"
+        )),
+        rec(1700000033, 250000, bytes.fromhex(
+            "45000028000100004006ae9b0a000064c0a80128075b56ce000007d10000043850102000596e0000"
+        )),
+        rec(1700000034, 250000, bytes.fromhex(
+            "45000040000100004006ae83c0a801280a00006456ce075b00000438000007d150182000ccdc00003216000d7075626c"
+            "69632f73746f636b7300017570203225"
+        )),
+        rec(1700000034, 300000, bytes.fromhex(
+            "45000028000100004006ae9b0a000064c0a80128075b56ce000007d1000004505010200059560000"
+        )),
+        rec(1700000040, 0, bytes.fromhex(
+            "45000028000100004006ae91c0a801320a0000642b67075b000003e8000007d050022000852a0000"
+        )),
+        rec(1700000040, 50000, bytes.fromhex(
+            "45000028000100004006ae910a000064c0a80132075b2b67000007d0000003e95012200085190000"
+        )),
+        rec(1700000040, 100000, bytes.fromhex(
+            "45000028000100004006ae91c0a801320a0000642b67075b000003e9000007d150102000851a0000"
+        )),
+        rec(1700000041, 100000, bytes.fromhex(
+            "4500005b000100004006ae5ec0a801320a0000642b67075b000003e9000007d15018200052580000103100044d515454"
+            "05c2003c00000c6d717474352d636c69656e74000b6d6f6465726e5f7573657200096d7174743570617373"
+        )),
+        rec(1700000041, 150000, bytes.fromhex(
+            "45000028000100004006ae910a000064c0a80132075b2b67000007d10000041c5010200084e70000"
+        )),
+        rec(1700000042, 150000, bytes.fromhex(
+            "45000049000100004006ae70c0a801320a0000642b67075b0000041c000007d1501820007c190000821f000100000b76"
+            "352f636f6d6d616e647300000b76352f6576656e74732f2300"
+        )),
+        rec(1700000042, 200000, bytes.fromhex(
+            "45000028000100004006ae910a000064c0a80132075b2b67000007d10000043d5010200084c60000"
+        )),
+        rec(1700000043, 200000, bytes.fromhex(
+            "45000050000100004006ae69c0a801320a0000642b67075b0000043d000007d15018200076a000003226000c76352f74"
+            "656c656d657472790002007b22637075223a34352c226d656d223a323034387d"
+        )),
+        rec(1700000043, 250000, bytes.fromhex(
+            "45000028000100004006ae910a000064c0a80132075b2b67000007d10000046550102000849e0000"
+        )),
+    ]
+
+
+LEGACY_SECTIONS = [
+    legacy_01_link228,
+]
+
+
+def legacy():
+    """The old LEGACY blob, byte for byte"""
+    out = struct.pack("<IHHiIII", 0xa1b2c3d4, 2, 4, 0, 0, LEGACY_SNAPLEN, LEGACY_LINKTYPE)
+    for section in LEGACY_SECTIONS:
+        for record in section():
+            out += record
+    return out
 
 
 def sec_mqtt_unsub():
@@ -296,7 +460,7 @@ def sec_mqtt_too_long():
 
 def main():
     outpath = sys.argv[1] if len(sys.argv) > 1 else 'pcap/mqtt_synthetic.pcap'
-    out = LEGACY
+    out = legacy()
     out += sec_mqtt_unsub()
     out += sec_mqtt_oversized_pub()
     out += sec_mqtt_too_long()

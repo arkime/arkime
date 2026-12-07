@@ -69,10 +69,11 @@
      ],
      "targetNameCnt" : 1,
      "type" : [
+      "1",
       "2",
       "3"
      ],
-     "typeCnt" : 2,
+     "typeCnt" : 3,
      "version" : [
       "6.0.5231"
      ],

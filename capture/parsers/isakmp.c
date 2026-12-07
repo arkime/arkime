@@ -137,14 +137,32 @@ LOCAL const char *dhGroups[] = {
     [29] = "brainpoolp384",
     [30] = "brainpoolp512",
     [31] = "curve25519",
-    [32] = "curve448"
+    [32] = "curve448",
+    [33] = "gost3410-2012-256",
+    [34] = "gost3410-2012-512",
+    [35] = "ml-kem-512",
+    [36] = "ml-kem-768",
+    [37] = "ml-kem-1024"
 };
+
+// What the transforms of one IKEv2 proposal say about its key exchange. RFC 9370 adds up to
+// 7 additional key exchanges (transform types 6 to 12) to the first one (type 4), and a
+// proposal can list several choices for each
+typedef struct {
+    uint8_t   keClassical: 1; // a classical first key exchange
+    uint8_t   kePqc: 1;       // a post-quantum first key exchange
+    uint8_t   unknown: 1;     // a key exchange method there is no name for
+    uint16_t  addkePqc;       // bit per additional key exchange type that has a post-quantum method
+    uint16_t  addkeClassical; // bit per additional key exchange type that has a classical method
+    uint16_t  addkeNone;      // bit per additional key exchange type that can be left out
+} IKEKex_t;
 
 #define PAYLOAD_SA          1
 #define PAYLOAD_CERT        6
 #define PAYLOAD_VENDOR_ID   13
 #define PAYLOAD_SA_V2       33
 #define PAYLOAD_CERT_V2     37
+#define PAYLOAD_NOTIFY_V2   41
 #define PAYLOAD_VENDOR_ID_V2 43
 
 typedef struct {
@@ -257,7 +275,44 @@ LOCAL void ike_parse_transform_v1(ArkimeSession_t *session, BSB *bsb)
 }
 
 /******************************************************************************/
-LOCAL void ike_parse_transform_v2(ArkimeSession_t *session, BSB *bsb)
+LOCAL int ike_group_is_pqc(uint16_t group)
+{
+    return group >= 35 && group <= 37;
+}
+/******************************************************************************/
+// Every ARKIME_KEX_ value an IKEv2 proposal allows, a selected proposal has just one
+LOCAL int ike_kex_class(const IKEKex_t *kex)
+{
+    const int types = kex->addkePqc | kex->addkeClassical | kex->addkeNone;
+    // Can every additional key exchange be post-quantum or left out, and the same for classical
+    const int allPqc = (types & ~(kex->addkePqc | kex->addkeNone)) == 0;
+    const int allClassical = (types & ~(kex->addkeClassical | kex->addkeNone)) == 0;
+    int       kexs = 0;
+
+    if (kex->kePqc) {
+        if (allPqc)
+            kexs |= ARKIME_KEX_PQC;
+        if (kex->addkeClassical)
+            kexs |= ARKIME_KEX_HYBRID;
+    }
+    if (kex->keClassical) {
+        if (allClassical)
+            kexs |= ARKIME_KEX_CLASSICAL;
+        if (kex->addkePqc)
+            kexs |= ARKIME_KEX_HYBRID;
+    }
+    if (kex->unknown)
+        kexs |= ARKIME_KEX_UNKNOWN;
+    return kexs;
+}
+/******************************************************************************/
+// A key exchange method Arkime knows and that isn't post-quantum
+LOCAL int ike_group_is_classical(uint16_t group)
+{
+    return group < ARRAY_LEN(dhGroups) && dhGroups[group] && !ike_group_is_pqc(group);
+}
+/******************************************************************************/
+LOCAL void ike_parse_transform_v2(ArkimeSession_t *session, BSB *bsb, IKEKex_t *kex)
 {
     // IKEv2 Transform: Last (1) | Reserved (1) | Length (2) | Type (1) | Reserved (1) | ID (2)
     // Caller has already consumed Last/Reserved/Length, so 4 bytes remain.
@@ -280,9 +335,30 @@ LOCAL void ike_parse_transform_v2(ArkimeSession_t *session, BSB *bsb)
         if (transformId < ARRAY_LEN(prfAlgorithms) && prfAlgorithms[transformId])
             arkime_field_string_add(hashField, session, prfAlgorithms[transformId], -1, TRUE);
         break;
-    case 4: // DH
+    case 4: // Key Exchange Method
         if (transformId < ARRAY_LEN(dhGroups) && dhGroups[transformId])
             arkime_field_string_add(dhGroupField, session, dhGroups[transformId], -1, TRUE);
+        if (ike_group_is_pqc(transformId))
+            kex->kePqc = 1;
+        else if (ike_group_is_classical(transformId))
+            kex->keClassical = 1;
+        else if (transformId != 0)
+            kex->unknown = 1;
+        break;
+    default:
+        // Additional Key Exchange 1 to 7 (RFC 9370), the same methods as type 4 and 0 for none
+        if (transformType < 6 || transformType > 12)
+            break;
+        if (transformId < ARRAY_LEN(dhGroups) && dhGroups[transformId])
+            arkime_field_string_add(dhGroupField, session, dhGroups[transformId], -1, TRUE);
+        if (transformId == 0)
+            kex->addkeNone |= 1 << transformType;
+        else if (ike_group_is_pqc(transformId))
+            kex->addkePqc |= 1 << transformType;
+        else if (ike_group_is_classical(transformId))
+            kex->addkeClassical |= 1 << transformType;
+        else
+            kex->unknown = 1;
         break;
     }
 }
@@ -320,11 +396,14 @@ LOCAL void ike_parse_proposal_v1(ArkimeSession_t *session, BSB *bsb)
 }
 
 /******************************************************************************/
-LOCAL void ike_parse_proposal_v2(ArkimeSession_t *session, BSB *bsb)
+// Returns every ARKIME_KEX_ value the proposal allows
+LOCAL int ike_parse_proposal_v2(ArkimeSession_t *session, BSB *bsb)
 {
+    IKEKex_t kex = {0};
+
     // IKEv2 Proposal: Last (1) | Reserved (1) | Length (2) | Proposal# (1) | ProtocolID (1) | SPISize (1) | NumTransforms (1)
     if (BSB_REMAINING(*bsb) < 8)
-        return;
+        return 0;
 
     uint8_t spiSize = 0;
     uint8_t numTransforms = 0;
@@ -347,8 +426,9 @@ LOCAL void ike_parse_proposal_v2(ArkimeSession_t *session, BSB *bsb)
 
         BSB tbsb;
         BSB_IMPORT_bsb(*bsb, tbsb, transformLen - 4);
-        ike_parse_transform_v2(session, &tbsb);
+        ike_parse_transform_v2(session, &tbsb, &kex);
     }
+    return ike_kex_class(&kex);
 }
 
 /******************************************************************************/
@@ -386,8 +466,11 @@ LOCAL void ike_parse_sa_v1(ArkimeSession_t *session, BSB *bsb)
 }
 
 /******************************************************************************/
-LOCAL void ike_parse_sa_v2(ArkimeSession_t *session, BSB *bsb)
+// Returns every ARKIME_KEX_ value the SA's proposals allow
+LOCAL int ike_parse_sa_v2(ArkimeSession_t *session, BSB *bsb)
 {
+    int kexs = 0;
+
     while (BSB_REMAINING(*bsb) >= 8 && !BSB_IS_ERROR(*bsb)) {
         uint8_t lastSubstruc = 0;
         uint16_t proposalLen = 0;
@@ -401,11 +484,13 @@ LOCAL void ike_parse_sa_v2(ArkimeSession_t *session, BSB *bsb)
 
         BSB pbsb;
         BSB_IMPORT_bsb(*bsb, pbsb, proposalLen - 4);
-        ike_parse_proposal_v2(session, &pbsb);
+        kexs |= ike_parse_proposal_v2(session, &pbsb);
 
         if (lastSubstruc == 0)
             break;
     }
+
+    return kexs;
 }
 
 /******************************************************************************/
@@ -496,6 +581,9 @@ LOCAL int ike_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8
     if (encrypted)
         return 0;
 
+    int kexs = 0; // What the IKEv2 SA payload allows
+    int ppk = 0;  // USE_PPK notify
+
     // Parse payloads
     while (nextPayload != 0 && BSB_REMAINING(bsb) >= 4 && !BSB_IS_ERROR(bsb)) {
         uint8_t currentPayload = nextPayload;
@@ -513,13 +601,30 @@ LOCAL int ike_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8
 
         switch (currentPayload) {
         case PAYLOAD_SA:
-            if (!isV2)
+            if (!isV2) {
                 ike_parse_sa_v1(session, &pbsb);
+                // IKEv1 has no post-quantum key exchange, the responder's cookie is only set in its reply
+                if (hasResponder)
+                    arkime_session_add_kex(session, ARKIME_KEX_CLASSICAL);
+                else
+                    arkime_session_add_kex_offer(session, ARKIME_KEX_CLASSICAL);
+            }
             break;
 
         case PAYLOAD_SA_V2:
             if (isV2)
-                ike_parse_sa_v2(session, &pbsb);
+                kexs |= ike_parse_sa_v2(session, &pbsb);
+            break;
+
+        case PAYLOAD_NOTIFY_V2:
+            // Notify: Protocol ID (1) | SPI Size (1) | Notify Message Type (2)
+            if (isV2 && BSB_REMAINING(pbsb) >= 4) {
+                uint16_t notifyType = 0;
+                BSB_IMPORT_skip(pbsb, 2);
+                BSB_IMPORT_u16(pbsb, notifyType);
+                if (notifyType == 16435) // USE_PPK
+                    ppk = 1;
+            }
             break;
 
         case PAYLOAD_VENDOR_ID:
@@ -552,6 +657,25 @@ LOCAL int ike_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8
                 }
             }
             break;
+        }
+    }
+
+    // The IKEv2 initiator's SA lists the proposals it offers, the responder's has the one it selected.
+    // With USE_PPK (RFC 8784) a preshared key is mixed into the keys, which makes a classical key
+    // exchange hold up like a hybrid. That both ends have the same key is only settled in IKE_AUTH,
+    // which is encrypted, so the notify from the responder is taken as it being used. The tag is
+    // only for that, an initiator's USE_PPK shows in crypto.kex.offer
+    if (kexs) {
+        if (flags & 0x20) {
+            if (ppk)
+                arkime_session_add_tag(session, "isakmp:use-ppk");
+            if (ppk && (kexs & ARKIME_KEX_CLASSICAL))
+                kexs = (kexs & ~ARKIME_KEX_CLASSICAL) | ARKIME_KEX_HYBRID;
+            arkime_session_add_kex(session, kexs);
+        } else {
+            if (ppk && (kexs & ARKIME_KEX_CLASSICAL))
+                kexs |= ARKIME_KEX_HYBRID;
+            arkime_session_add_kex_offer(session, kexs);
         }
     }
 
@@ -651,7 +775,7 @@ void arkime_parser_init()
 
     dhGroupField = arkime_field_define("isakmp", "termfield",
                                        "isakmp.dh-group", "DH Group", "isakmp.dhGroup",
-                                       "ISAKMP Diffie-Hellman group",
+                                       "ISAKMP Diffie-Hellman group or key exchange method, including IKEv2 additional key exchanges",
                                        ARKIME_FIELD_TYPE_STR_GHASH, ARKIME_FIELD_FLAG_CNT, (char *)NULL);
 
     authMethodField = arkime_field_define("isakmp", "termfield",

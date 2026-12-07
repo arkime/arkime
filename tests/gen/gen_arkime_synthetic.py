@@ -1,8 +1,15 @@
 #!/usr/bin/env python3
 """Regenerate tests/pcap/arkime_synthetic.pcap in full.
 
+The OT protocol sessions (Modbus, DNP3, BACnet, EtherNet/IP, CIP, C12.22,
+PTP, Synchrophasor, S7comm) were moved to gen_ot_synthetic.py so every OT
+protocol lives in one pcap.
+
 Layout:
   - LEGACY blob: packets 1-708 accumulated before per-session generator code
+    (converted from base64 to per-flow hex sections by gen/pcap2py.py; the
+    S7comm-plus PDU in the S7 session had a data length that didn't match the
+    PDU, which is fixed here)
     (multi-protocol coverage incl. the routed-CIP ENIP session)
   - icmpv6_haad (3 packets)
   - ikev2_sa_init (3 packets)
@@ -13,7 +20,6 @@ Layout:
   - imap_crsplit (16 packets)
   - krb5_biglen (10 packets)
   - quic_zerotag (2 packets)
-  - s7comm_frameclamp (8 packets)
   - sctp_interleave (5 packets)
   - smb1_dialect0 (8 packets)
   - ssdp (5 packets)
@@ -56,412 +62,3503 @@ Layout:
   - ssh_kex_reply (6 sessions, 93 packets)
   - tls_encrypted (2 sessions, 29 packets)
   - quic_1rtt (7 packets)
-  - quic_ja4l (2 sessions, 12 packets, appended last)
+  - quic_ja4l (2 sessions, 12 packets)
+  - sip_sdp_rtp (15 sessions, SIP SDP bodies over UDP and TCP, RTP with loss, reorder, jitter, duplicates and a restart, RTCP, STUN then RTP)
+  - tls_hello_small_records (2 sessions, 18 packets)
+  - zeek_trace_fixes (15 sessions, IRC, Transfer-Encoding lists, NTP control and private,
+    DNS with two or no questions and server only TCP, SSLv2, DTLS fragments, SMTP banner,
+    SOCKS5 IPv6)
+  - dhcpv6_leases (3 sessions, 5 packets, IA_NA, IA_TA and IA_PD leases, one relayed)
+  - malcolm_parser_fixes (19 sessions, SMTP and FTP without banners, DCE/RPC alter context,
+    HSRP hello, short form Kerberos, RADIUS CoA, MySQL greeting only, bare RDP, older QUIC
+    versions, MPLS pseudowire)
+  - tunnel_outer_sides (2 sessions, 9 packets, VXLAN tunnel starting with the SYN-ACK, VXLAN mirror)
+  - classifier_rejects (7 sessions, high bit bytes that aren't SSLv2 on TLS sessions, MPLS
+    pseudowires with and without a control word, FTP and LMTP banners that name smtp or lmtp)
+  - sslv2_resumed (1 session, a capture with only the server's SSLv2 ServerHello resuming a session)
 
 Run from the tests directory:  python3 gen/gen_arkime_synthetic.py
-main() shifts every section after the LEGACY blob so file timestamps never run backwards
+main() shifts every section after the legacy() blob so file timestamps never run backwards
 (each section keeps its own relative timing); otherwise Zeek and Arkime expire the sessions packet by packet.
 Each section function below documents the session(s) it generates.
 """
 
-import base64
 import socket
 import struct
 import sys
-import zlib
+import uuid
 
 # Packets accumulated before per-session generator code existed
 # (zlib-compressed pcap prefix, including the 24-byte global header)
-LEGACY = zlib.decompress(base64.b64decode(
-    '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'
-    'Hovq8UPmsi/bpD/Yd/fE5+pmjF93JeP3V+7v/VnurFHzdpve7Ns2a8bBiXXtpgSmfL/u8obgXsmp'
-    'k9cV9p6/M33XlYWT+8za8+n4H1/f9fTyKTuyQ4cJEoIrnz53McOwXzivckjGycaq0ICgxD0fJf9y'
-    'dPocacDPW6LKJ10Nrw4P+fBSXeH3z59PnzCkV1DJnvcvzuua9sHW5obhz9xcvuq56ypx4YivOh2/'
-    '+p1wUEnCjb2q9m1vjpV8fiDv8Z+mbJl/9g1hXqctnXV1324bs1H0fq8PZScj3+4WIV028Osfg27J'
-    'd50ZdPt8j4cXP90mOHmVYuLKX/5Sx8yfN2HK8wcV0vCsL5853TD7rGjTzUHKoD6z/9g2bsm1f1/9'
-    '5IFP39i9qmFIbofLjbd3inKefHL6hYPpp0rOnFD9XHTnvfBvpHeuvN8/u12iKHjr4YvagV8/seu1'
-    'NFFBsPidqJ5FD2cLrlzZLJgZVXzQd9LQD5I3jN4x9r7HNnQWzjkk1JQM2d1PMm9Ow0CDcFf7D/6e'
-    'NmrU1c2KfcNP5a69EXRkzBbToBfX9Gr73PwHTj/5cXq9eOLuiU8dHNDu9/0Hd/keyozt1rh3dkJQ'
-    'cvLWpM8e+m74nlc7lw9sG6xIWbU4+uz8R2Ne1R0o+urnpHMPLr4iqi/J6T/y4V599kSfXDx664P6'
-    'q+u2LXuj05KrPisb50/oPiRp3/2/j8rofPjCc2ulbW9unDphqjJSq8nrsPpE2kMLBw7vUxjaM2rl'
-    '6YO3m94ccvXKyoHDt303dMHIZfvqVr+9aVBRzao/PpzmFx/QaeIC89yDCY/tHT0y8s93t/c759N9'
-    'yGDh5lk1H47tlzNk+kz1xOkPPan7aHrwum9+XvXpgPbbxLuu7bpj+EP14M/Ld8lezPxTot+pfiNC'
-    '+2xnNFu++f66Jc98N+rrbxe+X1SyVRL4wzOF32wM7nJ0X5vnun34al75DL+FinXzTh1X/1Ty9KoP'
-    'fujj9/atkowX9zwb1DNjWY8HMnwGtV429mHKxvPOZeOxE0c5ZeOl+48OfUab+sSKnblPLikUffJR'
-    '+zc/e70x+y2tX2efh6LLfz3TG68ZOv+Fp57rt++bz1ZvOPtXxN7BjxmTTssGf/rb9aKnxlT7T9Fu'
-    'a9P8xoYTouTbTacv7M7Y9EMp0nw04+x9k3x3d1r4+w9DvuuRUJZUenLlmNJ1H6/vccKwQlzzw4Fr'
-    '6/5K/6jjNI3vvq8PGnfLhxy8diz3nDQ0aUe3w4vSN3/0y6LfBbGpH974I3LQ1ObM4PPNlpsfDW2u'
-    'XuY7/dW9s07/Nlh/bUhWw/63zolURet1h8+e3/LxyT+O57+k7oZ+/uHllMHJg9O7yYKX3X5s0Cdp'
-    'Tb1jX5+vK52Qu/jrq92Gzdt6p+7V+W2nLGm6tL5Y2XFM++DDAyeX7B72w9X+by9+QnNZKEqoOeIX'
-    '31S8+OkLhzs+0+/GsZlHz7x98d3Oe19M3G/eltJ4at3vfa4/0W5WycYpsdOOJIR8knLtvtPRc8b2'
-    'eMt3vPHY15tudbrd6cUFQ/+erxYc3rh5yI7g09O6bfT98uOqNksKfvIJkAXvSgz6+s7Ms6ePznp2'
-    'Y9yITdsLitYffjHr6uzev/y2Zujj8jdUpgVLnz56ZuM7r5/I7Lp1woG1xYJ10dMyd+/VnB+YuG3Q'
-    'uXfH7vkNxwmMKx+J2jxDGfDK/HPH3nki/BkUN6Lf2sbtgZnlOYPfW6+70j4o+dWUxNrrc89qQ69/'
-    'OmZDpOTalzMflwaF3upn+eLTkYMCJ27edPLbaLw4+bG3r3eaUDnhybLBQ9oO/LjXqW+fff/m0PdT'
-    'ls9bePTAlcF1yw+FnN/1q3hg542CnS/d7LhtVcY3f5zUxG7v8rh+RNb2UnOxov+Rrd1HxiYJ9G+t'
-    'V3732oWhV//tdyD9vc+On6v+8tq2MadfTkwsbvNS5P4ePyX2Sl319w+p6F/f1w3tevXvyCPvde79'
-    '4APFZZfFCsV3b7y04cekvXMT3lnw/o75uY8+9WFAxpdH322bc+zXgGP1K7KMmeqAQ9//ktqr9KNH'
-    'hMFP3H4+/rO3xwb9UTOw394S9FG3KdeePr00d/eo7aMeOvXwX4d398npF71r2QdTDk4Vz+1aikPu'
-    'X3d4VOy6tB0ffb7uVMH6FT9OOPSbrHZA/9Mrf77VuKq647zAQ3+KZlxN/vKX1MnD7l/x+c5bn2Zs'
-    'n99zdcfAnG37vl81b86fad/4zsoy7bp4fNrFrYu2+3z18cpXzof1b7u29LUNsb9IUu5b2ntfyv1H'
-    'zzwzbd8DP3+wIqZPc/nZ/QOUidMv7f/toV//7JM/QTJj7paffRovV+QsvnDERzSlfkFTVa+vZnaZ'
-    'I/K5lLg7ZFz3niu/DI664jd3x5xBJcdDrv57l3nqj1nTHthYHTquYd6+7iVLaz6pLyj6csknYTGX'
-    'n43NTxxx+eV3iiKfaDzqe/LAhKxPDp/dE+F3QtKcNiH7myeqm6NSh//efdaT7W9Z/gyti1k6eJZ0'
-    'w5zfeiT/KN5S0i5o1IjCd/7u8+TiC+MOrboaM3jEo6KLS2eXvB6/c+/NdVcWl0XcPvVJ8KWHs1e9'
-    '/tmu94elXh4Qk2voNUjwUeeQ938Xtb0dPeW5pB8eqgvMGT1t5yl//2mnDkwaunyVvGlX534Hn3zm'
-    's503VL+jNkezL/XMfmffzK8u1FWtW77q1KlV68uPfx698NiGTafkI44erJ2RMNLcvntB6O+P+o55'
-    'I1G2MXSUasn5H/e+vu1ixuM/bPnx9/jT6xd8EPWNfuqaU23FibVfBM3pcQWrD4zecmmQ+vS/xIPu'
-    'T1742KQFyjfGFa3MrRkYt2hT1e23gn+es6W5ktcBVsGyPhj6M1h2ZNRLweyoT5sleYLm5sBRUHYC'
-    '5UchT4qMkF4KPjLKPuoDlCSW8qmPF7rQUR+gJLOU1/1aH03UnnVL6dDcvEXUck9Tj9x/SZriRPLG'
-    'QC+8sJR5XirRX85SlrRpfQe69ppbCuj/1zxWT7JkqCU9a9p77mdRV5CyhegZcJWljO7c+qyZ9qZb'
-    'Cug5EWpl4k13ehL60Pu88OUWYMYwOn7JUnr3QGRbNBM4lC1Ux7VuKaDju1FEx04t+RKHkD43SjVW'
-    'V9ca6ElFZrJwIqqFO/zZvQaClxi9Ha+PgX4kQgf333nfTz0oZmBYek5kYUSKkJgQ2NuLyIohm/IY'
-    'R4xnHXG9nxeRxVLAEX9/xu5obCmy/hXueWSFhIKEbEbHNJbyXiT7SJc8d5QUquNfbimg463XiY4C'
-    'tzqy/JcGeuHJbJARz2jZj6U8Fke2ILGBQ5lFtWx0SwEtY8eTgwbiWtCSPIWJ3bP0CuqHCgVKSU9e'
-    '43tEr3mJXsRBPOj2DLFO/gVLKU9p9VA2ifaCWwpYlzmYWBfCwzoRaqJ652Z4ESvPgNQKRu8XWMqg'
-    '4QhtRGzgUB6lem93SwG9/fLIQs1uLepNxqY2IbIAF9XvRmQrVIBQiXtilU8N6sLzLilZDyhQinti'
-    'ou99OV7EFhSZYl/G6hTWakk+eawEGziUJmp1mbPVYl+r1asbPLNaiEYKlFN7Qu+pBvXkeVcQvMtm'
-    '7jpKx9VqUCjPewOQGOVTidZU/nORl357lfjNfx1LOTWGzEazgUOZSP32tYvfXrX6rVOFZ36TIJlA'
-    'KSA5mcg+OMFLCy4zFkxmKVs1rW7+kGjPuFhw2WrB5nBigZKnBf7IBwUJlX9CepfHM9JX6r2zQdKD'
-    'saEPa8N0aHymYTZwlnfQ43u0ImcbJD2sNsS28ywWpCTPXgMbsCd3+ZK7fDy9S0buCvT0Lj9y1yBP'
-    '7/Ind0nJXcSnE6u9ixkfNYkZv05szGRM87wJ7aO2xoyilMQM/3JRjgIEypVsuRhe66X+eqK/7AKr'
-    'f7uZrU/8as+5pYD+axuJ/myzD7eqvwTKqQ/hE5F75wHP6zIfyEshTzDa72W1v1BP5LOBQyml2n/h'
-    'lgLaT7lD6uBQHnVwMMrhtDCI/I8f9CIOngAdmJaEbBZLeXWJFy0JlgJWDP+Kf0viY6r3Uyu88D5p'
-    'A7zL6J3DUhau8rylTCmg9/Wj7MPUWmopV6/xwrfkmQWvMToOZClFj3th6WuMjgqgxLCUhA1e6vI6'
-    'Q4lmKfdv9EIXaKuHvMdYBJT5dBiilQPBFBqJrI8AKILmI/lAUQat07bQHp5PhyQeQGzgEA2UeBho'
-    'MkIF6/LR2PNztS20zUknLdrWeRPYOm9iyP39bJ234IKZBkuF3lKpDcsbmRpG1jwIF1Pr3J0MSidR'
-    'QyRJf6PnP3KU5vwZBR0pdB54+XwiQouplZ6QUZCrJLC80HEw5vNslkwGY+6JzrYBms9zWDIZoHH3'
-    '0EFKVnlIhlxX2e/ugzOL6eDMPfEUGWoRM/ZEsmQyYLMPscENud5DMthj6nT3QRwtim0xlUbaUqnI'
-    'lkrVqD+04aypNKigUl+tN5jDCgaFMQmWSaNkUOhexLdIDJb8Sfzz2busf8hAkbuFi5Q83EMy+GfX'
-    'Y/zafiLX/hpeTIeW7klK+BN0GsJYuoq1lAw3uavzKHkAb0uHWC1t9Gm5PllMR4fumS0FjC0zWDIZ'
-    'Mbon6aGAsQVqjM/qWDIZLbpnOhcy5OksmYwg3ROdCf0a4w0gr6Al+Coa3JDHKliy2IUsdiAXAXls'
-    '4Ukts9jUXTnlWMOIbXk3sLc/9AxsNUyRYarBWGcIK9YbdEYTqWaEK2g9sBKxwY1+JTz1K5G+rW3h'
-    'eY/OZYtdv/ZMH8RWtuRm5+fmhOWUqPNo2bKC1iXu+hNUu2ie2kW/8R5pE/5y8MWz0lbahCvJLrCr'
-    'BXrHrVqOx0+yW7WCo5kzegpk5AhwsGxDktQH5b0SB5LB0EuT9QVXnR4XKsMYy5g1l3SrGRFKF8GS'
-    '3zPPPglinheMOnQAINXA+twsRw2o7XmKJNezCF0+U62mHLtXWgmpVtaF+hy/VFG/DCMYsjp/QzJo'
-    'UCLbQSoRdxowWgiFQplIJHLQgjxm8Q+rFk1qfAB1sGvBnNlHNbGmXDf+KeH4R+jymWp3ZOC91k5M'
-    'tbNOxnD8lEb9NBV8RDKEZEMKaKISt0e+TppgelBeCCY7FaWQPP0ROWdKJKESrK0hN/arOPaLXT5T'
-    'qW89x1eqD5Vq7eVw7EpysMsHgnRDavACNODfz0C66ulA1wKNQ5dSurUedGPTAI5NPi6fqcSnwvhI'
-    '9KUSrU8a4tgTS+0xgi2+EGQb0jq8h3qeLWFTAeR9rVZr32l8iVFSRqnWxZ5u7OjJscPX5TOVtO7C'
-    '3SSFUEmtLfDXJcoE0IsSYFxP1ghG6vY6Llf01+ugSVeq0U3Xm8ycJYNEBlm6OgmxgaWzkhgZo6iM'
-    'KMInclAMSEl4zS84mtm2ysTA3WUg1Nd6liARp+QxxF1aDgUXmCTA9ZfIskf7foLfTCxF5TAgxFHa'
-    'kUKKQKL0JfaAAXY/wSeDWUrSBi90ucgcMBAElDiWknek9X3KpYVuKR2UaPtluE0RGoodiiUBGzOT'
-    'L3lhZF+A32bU682qV6PAnht5m1FPAZReLKU+Fnuny98M5X6WsmqSF7r8DaR+jEVAeYS2ulo+TTVF'
-    'SFJs19OyPkIdBNmRYmgjpLz5NBn9annazD76FSBV+KjDI8OjwqMRO5vzCG1J/ZMy/w+ROtx1'))
+# Packets that predate the per-session generator code. They were a base64
+# zlib blob, converted to hex by gen/pcap2py.py so each one can be edited.
+LEGACY_LINKTYPE = 1
+LEGACY_SNAPLEN = 65535
+
+
+def rec(sec, usec, data, origlen=None):
+    """One pcap record. origlen differs from len(data) only when the
+    packet was captured truncated."""
+    return (struct.pack("<IIII", sec, usec, len(data),
+                        len(data) if origlen is None else origlen) + data)
+
+
+def sec_http_01():
+    """HTTP over TCP: GET /certsrv/ HTTP/1.1 then HTTP/1.1 401 Unauthorized"""
+    session = TCPSession('10.0.1.1', '10.0.1.2', 50001, 80, 1700000100,
+                         usec=10000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipid=0x1234, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'GET /certsrv/ HTTP/1.1\r\n'
+                             b'Host: ca.example.com\r\n'
+                             b'User-Agent: Mozilla/5.0\r\n'
+                             b'\r\n')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 401 Unauthorized\r\n'
+                             b'Content-Type: text/html\r\n'
+                             b'Content-Length: 15\r\n'
+                             b'Server: Microsoft-IIS/10.0\r\n'
+                             b'\r\n'
+                             b'<html>ok</html>')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_http_02():
+    """HTTP over TCP: GET /certsrv/certfnsh.asp HTTP/1.1 then HTTP/1.1 200 OK"""
+    session = TCPSession('2001:db8::1', '2001:db8::2', 50002, 80, 1700000100,
+                         usec=100000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipv6=True, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'GET /certsrv/certfnsh.asp HTTP/1.1\r\n'
+                             b'Host: ca.example.com\r\n'
+                             b'User-Agent: Mozilla/5.0\r\n'
+                             b'\r\n')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 OK\r\n'
+                             b'Content-Type: text/html\r\n'
+                             b'Content-Length: 15\r\n'
+                             b'Server: Microsoft-IIS/10.0\r\n'
+                             b'\r\n'
+                             b'<html>ok</html>')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_http_03():
+    """HTTP over TCP: POST /certsrv/certfnsh.asp HTTP/1.1 then HTTP/1.1 200 OK"""
+    session = TCPSession('10.0.1.3', '10.0.1.4', 50003, 80, 1700000100,
+                         usec=190000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipid=0x1234, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'POST /certsrv/certfnsh.asp HTTP/1.1\r\n'
+                             b'Host: ca.example.com\r\n'
+                             b'Content-Type: application/x-www-form-urlencoded\r\n'
+                             b'Content-Length: 46\r\n'
+                             b'User-Agent: Mozilla/5.0\r\n'
+                             b'\r\n'
+                             b'Mode=newreq&CertRequest=...&TargetStoreFlags=0')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 OK\r\n'
+                             b'Content-Type: text/html\r\n'
+                             b'Content-Length: 15\r\n'
+                             b'Server: Microsoft-IIS/10.0\r\n'
+                             b'\r\n'
+                             b'<html>ok</html>')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_http_04():
+    """HTTP over TCP: GET /certsrv/certrqxt.asp HTTP/1.1 then HTTP/1.1 200 OK"""
+    session = TCPSession('10.0.1.5', '10.0.1.6', 50004, 80, 1700000100,
+                         usec=280000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipid=0x1234, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'GET /certsrv/certrqxt.asp HTTP/1.1\r\n'
+                             b'Host: ca.example.com\r\n'
+                             b'User-Agent: Mozilla/5.0\r\n'
+                             b'\r\n')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 OK\r\n'
+                             b'Content-Type: text/html\r\n'
+                             b'Content-Length: 15\r\n'
+                             b'Server: Microsoft-IIS/10.0\r\n'
+                             b'\r\n'
+                             b'<html>ok</html>')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_http_05():
+    """HTTP over TCP: GET /CERTSRV/certrqma.asp HTTP/1.1 then HTTP/1.1 200 OK"""
+    session = TCPSession('10.0.1.7', '10.0.1.8', 50005, 80, 1700000100,
+                         usec=370000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipid=0x1234, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'GET /CERTSRV/certrqma.asp HTTP/1.1\r\n'
+                             b'Host: ca.example.com\r\n'
+                             b'User-Agent: Mozilla/5.0\r\n'
+                             b'\r\n')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 OK\r\n'
+                             b'Content-Type: text/html\r\n'
+                             b'Content-Length: 15\r\n'
+                             b'Server: Microsoft-IIS/10.0\r\n'
+                             b'\r\n'
+                             b'<html>ok</html>')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_http_06():
+    """HTTP over TCP: GET /certsrv/certrqus.asp HTTP/1.1 then HTTP/1.1 200 OK"""
+    session = TCPSession('10.0.1.9', '10.0.1.10', 50006, 80, 1700000100,
+                         usec=460000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipid=0x1234, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'GET /certsrv/certrqus.asp HTTP/1.1\r\n'
+                             b'Host: ca.example.com\r\n'
+                             b'User-Agent: Mozilla/5.0\r\n'
+                             b'\r\n')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 OK\r\n'
+                             b'Content-Type: text/html\r\n'
+                             b'Content-Length: 15\r\n'
+                             b'Server: Microsoft-IIS/10.0\r\n'
+                             b'\r\n'
+                             b'<html>ok</html>')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_http_07():
+    """HTTP over TCP: GET /certsrv/certcarc.asp HTTP/1.1 then HTTP/1.1 200 OK"""
+    session = TCPSession('10.0.1.11', '10.0.1.12', 50007, 80, 1700000100,
+                         usec=550000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipid=0x1234, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'GET /certsrv/certcarc.asp HTTP/1.1\r\n'
+                             b'Host: ca.example.com\r\n'
+                             b'User-Agent: Mozilla/5.0\r\n'
+                             b'\r\n')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 OK\r\n'
+                             b'Content-Type: text/html\r\n'
+                             b'Content-Length: 15\r\n'
+                             b'Server: Microsoft-IIS/10.0\r\n'
+                             b'\r\n'
+                             b'<html>ok</html>')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_http_08():
+    """HTTP over TCP: GET
+    /certsrv/mscep/mscep.dll?operation=GetCACert&message=foo HTTP/1.1 then
+    HTTP/1.1 200 OK"""
+    session = TCPSession('10.0.1.13', '10.0.1.14', 50008, 80, 1700000100,
+                         usec=640000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipid=0x1234, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'GET /certsrv/mscep/mscep.dll?operation=GetCACert&message=foo HTTP/1'
+                             b'.1\r\n'
+                             b'Host: ca.example.com\r\n'
+                             b'User-Agent: Mozilla/5.0\r\n'
+                             b'\r\n')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 OK\r\n'
+                             b'Content-Type: text/html\r\n'
+                             b'Content-Length: 15\r\n'
+                             b'Server: Microsoft-IIS/10.0\r\n'
+                             b'\r\n'
+                             b'<html>ok</html>')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_http_09():
+    """HTTP over TCP: GET /certsrv/mscep_admin/ HTTP/1.1 then HTTP/1.1 200 OK"""
+    session = TCPSession('2001:db8::3', '2001:db8::4', 50009, 80, 1700000100,
+                         usec=730000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipv6=True, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'GET /certsrv/mscep_admin/ HTTP/1.1\r\n'
+                             b'Host: ca.example.com\r\n'
+                             b'User-Agent: Mozilla/5.0\r\n'
+                             b'\r\n')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 OK\r\n'
+                             b'Content-Type: text/html\r\n'
+                             b'Content-Length: 15\r\n'
+                             b'Server: Microsoft-IIS/10.0\r\n'
+                             b'\r\n'
+                             b'<html>ok</html>')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_http_10():
+    """HTTP over TCP: POST /ADPolicyProvider_CEP_Kerberos/service.svc/CEP
+    HTTP/1.1 then HTTP/1.1 200 OK"""
+    session = TCPSession('10.0.1.15', '10.0.1.16', 50010, 80, 1700000100,
+                         usec=820000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipid=0x1234, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'POST /ADPolicyProvider_CEP_Kerberos/service.svc/CEP HTTP/1.1\r\n'
+                             b'Host: ca.example.com\r\n'
+                             b'Content-Type: application/x-www-form-urlencoded\r\n'
+                             b'Content-Length: 7\r\n'
+                             b'User-Agent: Mozilla/5.0\r\n'
+                             b'\r\n'
+                             b'<soap/>')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 OK\r\n'
+                             b'Content-Type: text/html\r\n'
+                             b'Content-Length: 15\r\n'
+                             b'Server: Microsoft-IIS/10.0\r\n'
+                             b'\r\n'
+                             b'<html>ok</html>')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_http_11():
+    """HTTP over TCP: POST /EnrollmentServer/service.svc HTTP/1.1 then HTTP/1.1
+    200 OK"""
+    session = TCPSession('10.0.1.17', '10.0.1.18', 50011, 80, 1700000100,
+                         usec=910000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipid=0x1234, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'POST /EnrollmentServer/service.svc HTTP/1.1\r\n'
+                             b'Host: ca.example.com\r\n'
+                             b'Content-Type: application/x-www-form-urlencoded\r\n'
+                             b'Content-Length: 7\r\n'
+                             b'User-Agent: Mozilla/5.0\r\n'
+                             b'\r\n'
+                             b'<soap/>')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 OK\r\n'
+                             b'Content-Type: text/html\r\n'
+                             b'Content-Length: 15\r\n'
+                             b'Server: Microsoft-IIS/10.0\r\n'
+                             b'\r\n'
+                             b'<html>ok</html>')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_http_12():
+    """HTTP over TCP: GET /unrelated/path HTTP/1.1 then HTTP/1.1 200 OK"""
+    session = TCPSession('10.0.1.19', '10.0.1.20', 50012, 80, 1700000101,
+                         step=0.01, macs=MACS_SECOND, window=65535,
+                         ipid=0x1234, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'GET /unrelated/path HTTP/1.1\r\n'
+                             b'Host: other.example.com\r\n'
+                             b'User-Agent: Mozilla/5.0\r\n'
+                             b'\r\n')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 OK\r\n'
+                             b'Content-Type: text/html\r\n'
+                             b'Content-Length: 15\r\n'
+                             b'Server: Microsoft-IIS/10.0\r\n'
+                             b'\r\n'
+                             b'<html>ok</html>')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_http_13():
+    """HTTP over TCP: RPC_IN_DATA /rpc/rpcproxy.dll?MAIL.example.com:6001
+    HTTP/1.1 then HTTP/1.1 200 Success"""
+    session = TCPSession('10.0.2.1', '10.0.2.2', 51001, 80, 1700000200,
+                         usec=10000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipid=0x1234, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'RPC_IN_DATA /rpc/rpcproxy.dll?MAIL.example.com:6001 HTTP/1.1\r\n'
+                             b'Host: mail.example.com\r\n'
+                             b'User-Agent: MSRPC\r\n'
+                             b'Cache-Control: no-cache\r\n'
+                             b'Connection: Keep-Alive\r\n'
+                             b'Content-Length: 1073741824\r\n'
+                             b'\r\n')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 Success\r\nServer: Microsoft-IIS/10.0\r\n\r\n')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_http_14():
+    """HTTP over TCP: RPC_OUT_DATA /rpc/rpcproxy.dll?MAIL.example.com:6001
+    HTTP/1.1 then HTTP/1.1 200 Success"""
+    session = TCPSession('10.0.2.3', '10.0.2.4', 51002, 80, 1700000200,
+                         usec=100000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipid=0x1234, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'RPC_OUT_DATA /rpc/rpcproxy.dll?MAIL.example.com:6001 HTTP/1.1\r\n'
+                             b'Host: mail.example.com\r\n'
+                             b'User-Agent: MSRPC\r\n'
+                             b'Cache-Control: no-cache\r\n'
+                             b'Connection: Keep-Alive\r\n'
+                             b'Content-Length: 1073741824\r\n'
+                             b'\r\n')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 Success\r\nServer: Microsoft-IIS/10.0\r\n\r\n')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_http_15():
+    """HTTP over TCP: RPC_IN_DATA
+    /rpcwithcert/rpcproxy.dll?MAIL.example.com:6004 HTTP/1.1 then HTTP/1.1
+    200 Success"""
+    session = TCPSession('2001:db8::5', '2001:db8::6', 51003, 80, 1700000200,
+                         usec=190000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipv6=True, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'RPC_IN_DATA /rpcwithcert/rpcproxy.dll?MAIL.example.com:6004 HTTP/1.'
+                             b'1\r\n'
+                             b'Host: mail.example.com\r\n'
+                             b'User-Agent: MSRPC\r\n'
+                             b'Cache-Control: no-cache\r\n'
+                             b'Connection: Keep-Alive\r\n'
+                             b'Content-Length: 1073741824\r\n'
+                             b'\r\n')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 Success\r\nServer: Microsoft-IIS/10.0\r\n\r\n')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_http_16():
+    """HTTP over TCP: GET /not/rpch HTTP/1.1 then HTTP/1.1 200 OK"""
+    session = TCPSession('10.0.2.5', '10.0.2.6', 51004, 80, 1700000200,
+                         usec=280000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipid=0x1234, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'GET /not/rpch HTTP/1.1\r\n'
+                             b'Host: other.example.com\r\n'
+                             b'User-Agent: curl/8.0\r\n'
+                             b'\r\n')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 OK\r\n'
+                             b'Content-Type: text/html\r\n'
+                             b'Content-Length: 15\r\n'
+                             b'\r\n'
+                             b'<html>ok</html>')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_winrm_01():
+    """WINRM over TCP: POST /wsman HTTP/1.1 then HTTP/1.1 200 OK"""
+    session = TCPSession('10.0.3.1', '10.0.3.2', 52001, 5985, 1700000300,
+                         usec=10000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipid=0x1234, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'POST /wsman HTTP/1.1\r\n'
+                             b'Host: dc.example.com\r\n'
+                             b'Content-Type: application/soap+xml;charset=UTF-8\r\n'
+                             b'Content-Length: 311\r\n'
+                             b'User-Agent: Microsoft WinRM Client\r\n'
+                             b'\r\n'
+                             b'<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns'
+                             b':wsa="http://schemas.xmlsoap.org/ws/2004/08/addressing" xmlns:wsman'
+                             b'="http://schemas.dmtf.org/wbem/wsman/1/wsman.xsd"><s:Header><wsa:Ac'
+                             b'tion>http://schemas.xmlsoap.org/ws/2004/09/enumeration/Enumerate</w'
+                             b'sa:Action></s:Header><s:Body/></s:Envelope>')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 OK\r\n'
+                             b'Content-Type: application/soap+xml;charset=UTF-8\r\n'
+                             b'Content-Length: 13\r\n'
+                             b'Server: Microsoft-HTTPAPI/2.0\r\n'
+                             b'\r\n'
+                             b'<s:Envelope/>')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_winrm_02():
+    """WINRM over TCP: POST /wsman HTTP/1.1 then HTTP/1.1 200 OK"""
+    session = TCPSession('10.0.3.3', '10.0.3.4', 52002, 5985, 1700000300,
+                         usec=100000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipid=0x1234, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'POST /wsman HTTP/1.1\r\n'
+                             b'Host: dc.example.com\r\n'
+                             b'Content-Type: application/soap+xml;charset=UTF-8\r\n'
+                             b'Content-Length: 376\r\n'
+                             b'User-Agent: Microsoft WinRM Client\r\n'
+                             b'\r\n'
+                             b'<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns'
+                             b':rsp="http://schemas.microsoft.com/wbem/wsman/1/windows/shell"><s:H'
+                             b'eader><wsa:Action>http://schemas.xmlsoap.org/ws/2004/09/transfer/Cr'
+                             b'eate</wsa:Action></s:Header><s:Body><rsp:Shell><rsp:InputStreams>st'
+                             b'din</rsp:InputStreams><rsp:OutputStreams>stdout stderr</rsp:OutputS'
+                             b'treams></rsp:Shell></s:Body></s:Envelope>')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 OK\r\n'
+                             b'Content-Type: application/soap+xml;charset=UTF-8\r\n'
+                             b'Content-Length: 13\r\n'
+                             b'Server: Microsoft-HTTPAPI/2.0\r\n'
+                             b'\r\n'
+                             b'<s:Envelope/>')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_winrm_03():
+    """WINRM over TCP: POST /wsman HTTP/1.1 then HTTP/1.1 200 OK"""
+    session = TCPSession('2001:db8::7', '2001:db8::8', 52003, 5985,
+                         1700000300, usec=190000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipv6=True, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'POST /wsman HTTP/1.1\r\n'
+                             b'Host: dc.example.com\r\n'
+                             b'Content-Type: application/soap+xml;charset=UTF-8\r\n'
+                             b'Content-Length: 198\r\n'
+                             b'User-Agent: Microsoft WinRM Client\r\n'
+                             b'\r\n'
+                             b'<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns'
+                             b':wsmid="http://schemas.dmtf.org/wbem/wsman/identity/1/wsmanidentity'
+                             b'.xsd"><s:Header/><s:Body><wsmid:Identify/></s:Body></s:Envelope>')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 OK\r\n'
+                             b'Content-Type: application/soap+xml;charset=UTF-8\r\n'
+                             b'Content-Length: 13\r\n'
+                             b'Server: Microsoft-HTTPAPI/2.0\r\n'
+                             b'\r\n'
+                             b'<s:Envelope/>')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_winrm_04():
+    """WINRM over TCP: POST /wsmania HTTP/1.1 then HTTP/1.1 200 OK"""
+    session = TCPSession('10.0.3.5', '10.0.3.6', 52004, 5985, 1700000300,
+                         usec=280000, step=0.01, macs=MACS_SECOND,
+                         window=65535, ipid=0x1234, swapMacs=False)
+    return (session.handshake()
+            + session.client(b'POST /wsmania HTTP/1.1\r\n'
+                             b'Host: other.example.com\r\n'
+                             b'Content-Type: application/soap+xml;charset=UTF-8\r\n'
+                             b'Content-Length: 5\r\n'
+                             b'User-Agent: Microsoft WinRM Client\r\n'
+                             b'\r\n'
+                             b'hello')
+            + session.ack(SERVER)
+            + session.server(b'HTTP/1.1 200 OK\r\n'
+                             b'Content-Type: application/soap+xml;charset=UTF-8\r\n'
+                             b'Content-Length: 13\r\n'
+                             b'Server: Microsoft-HTTPAPI/2.0\r\n'
+                             b'\r\n'
+                             b'<s:Envelope/>')
+            + session.ack()
+            + session.shutdown())
+
+
+def sec_dns_dnssec_answers():
+    """A query for example.com answered with the address, its RRSIG and a DS
+    record, so the DNSSEC fields get exercised"""
+    rrsig = (struct.pack('>HBBIIIH', _DNS_TYPE['A'], 13, 2, 3600,
+                         0x67957b00, 0x676dee00, 12345) +   # ECDSAP256SHA256
+             _dns_name('example.com') + bytes.fromhex('deadbeef') * 8)
+    ds = (struct.pack('>HBB', 54321, 13, 2) +               # key tag, algorithm, SHA-256
+          bytes.fromhex('aabbccdd11223344556677889900aabbccddeeff'
+                        '00112233445566778899aabb'))
+    return [
+        rec(1737752400, 0, _udp4('10.0.1.100', '10.0.1.1', MAC_CLIENT, MAC_SERVER,
+                                 12345, 53, _dns_query(0x1234, 'example.com'))),
+        rec(1737752401, 0, _udp4('10.0.1.1', '10.0.1.100', MAC_CLIENT, MAC_SERVER,
+                                 53, 12345,
+                                 _dns(0x1234, 0x8180,
+                                      [_dns_question('example.com')],
+                                      [_dns_rr('example.com', 'A', _dns_a('10.0.1.1')),
+                                       _dns_rr('example.com', 'RRSIG', rrsig),
+                                       _dns_rr('example.com', 'DS', ds, ttl=86400)]))),
+    ]
+
+
+def sec_dhcp_discover():
+    """A DHCP discover broadcast carrying a host name option"""
+    options = (_dhcp_option(53, bytes([1])) +          # message type: discover
+               _dhcp_option(12, b'testhost') +         # host name
+               bytes([0xff]))                          # end
+    return [rec(1737752402, 0,
+                _udp4('0.0.0.0', '255.255.255.255',
+                      bytes.fromhex('aabbccddeeff'), bytes.fromhex('ffffffffffff'),
+                      # This capture leaves the first four bytes of the client
+                      # hardware address zero and puts aa:bb after them
+                      68, 67, _bootp(1, 0x12345678, '00000000aabb', options)))]
+
+
+def sec_http_17():
+    """HTTP over TCP: GET /path?q=v HTTP/1.1 then HTTP/1.1 200 OK"""
+    session = TCPSession('10.0.3.100', '10.0.3.1', 54321, 80, 1737752403,
+                         macs=MACS_THIRD)
+    return (session.handshake()
+            + session.client(b'GET /path?q=v HTTP/1.1\r\n'
+                             b'Host: www.example.com\r\n'
+                             b'User-Agent: Test/1.0\r\n'
+                             b'\r\n')
+            + session.server(b'HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\ntest'))
+
+
+def sec_ssh_01():
+    """SSH over TCP: SSH-2.0-OpenSSH_8.9"""
+    session = TCPSession('10.0.4.100', '10.0.4.1', 54322, 22, 1737752408,
+                         macs=MACS_THIRD)
+    return (session.handshake()
+            + session.server(b'SSH-2.0-OpenSSH_8.9\r\n'))
+
+
+def sec_smtp_01():
+    """SMTP over TCP: 220 mail.example.com ESMTP then EHLO test"""
+    session = TCPSession('10.0.5.100', '10.0.5.1', 54323, 25, 1737752412,
+                         macs=MACS_THIRD)
+    return (session.handshake()
+            + session.server(b'220 mail.example.com ESMTP\r\n')
+            + session.client(b'EHLO test\r\nMAIL FROM:<a@b.com>\r\n'))
+
+
+def sec_irc_01():
+    """IRC over TCP: :irc NOTICE AUTH :*** then NICK testnick"""
+    session = TCPSession('10.0.6.100', '10.0.6.1', 54324, 6667, 1737752417,
+                         macs=MACS_THIRD)
+    return (session.handshake()
+            + session.server(b':irc NOTICE AUTH :***\r\n')
+            + session.client(b'NICK testnick\r\nJOIN #test\r\n'))
+
+
+def sec_icmp_ping_pair():
+    """An echo request and the reply to it, both carrying 'ping\'"""
+    return [
+        rec(1737752422, 0, _eth_ip('10.0.7.100', '10.0.7.1', MAC_CLIENT, MAC_SERVER,
+                                   1, _icmp_echo(b'ping'))),
+        rec(1737752423, 0, _eth_ip('10.0.7.1', '10.0.7.100', MAC_CLIENT, MAC_SERVER,
+                                   1, _icmp(0, 0, struct.pack('>HH', 0, 0) + b'ping'))),
+    ]
+
+
+def sec_arp_request():
+    """An ARP request. The sender address inside the ARP differs from the one
+    on the frame, which is what arp.mac has to report."""
+    return [rec(1737752424, 0,
+                bytes.fromhex('ffffffffffff') + bytes.fromhex('001122334408') +
+                b'\x08\x06' +
+                _arp(1, '6a70c5aff1f9', '10.0.8.100', '000000000000', '10.0.8.1'))]
+
+
+def sec_arp_reply():
+    """The matching ARP reply, again with a sender address of its own"""
+    return [rec(1737752425, 0,
+                bytes.fromhex('001122334408') + bytes.fromhex('001122334409') +
+                b'\x08\x06' +
+                _arp(2, '6a70c5aff1f9', '10.0.8.1', '000000000000', '10.0.8.100'))]
+
+
+def legacy_30_udp_10_0_9_1_161_10_0_9_100_54325():
+    """UDP 10.0.9.100:54325 <-> 10.0.9.1:161, 1 packet"""
+    return [
+        rec(1737752426, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f908004500003600010000401154520a0009640a000901d43500a10022456d"
+            "301a02010004"
+            "067075626c6963a00d0201010201000201003000"
+        )),
+    ]
+
+
+def sec_mysql_01():
+    """A MYSQL session with 1 data packet"""
+    session = TCPSession('10.0.10.100', '10.0.10.1', 54326, 3306, 1737752427,
+                         macs=MACS_THIRD)
+    return (session.handshake()
+            + session.server(bytes.fromhex('3200000a352e372e33300000000000000000000000000000000000'
+                                           '0000000000'
+                                            '0000000000000000000000000000000000000000000000')))
+
+
+def sec_radius_minimal():
+    """A RADIUS access request with nothing but a user name"""
+    return [rec(1737752431, 0,
+                _udp4('10.0.11.100', '10.0.11.1', MAC_CLIENT, MAC_SERVER,
+                      54327, 1812,
+                      _radius(1, 0x12, bytes(16),
+                              [_radius_attr(1, b'testuser')])))]
+
+
+def sec_smb_01():
+    """A SMB session with 1 data packet"""
+    session = TCPSession('10.0.12.100', '10.0.12.1', 54328, 445, 1737752432,
+                         macs=MACS_THIRD)
+    return (session.handshake()
+            + session.client(bytes.fromhex('00000068fe534d4240000000000000000000010000000000000000'
+                                           '0001000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000240002000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '000000000000000002021002')))
+
+
+def sec_ldap_01():
+    """A LDAP session with 1 data packet"""
+    session = TCPSession('10.0.13.100', '10.0.13.1', 54329, 389, 1737752436,
+                         macs=MACS_THIRD)
+    return (session.handshake()
+            + session.client(bytes.fromhex('301d0201016018020103040b636e3d61646d696e2c64633d800470'
+                                           '617373')))
+
+
+def sec_socks_01():
+    """A SOCKS session with 3 data packets"""
+    session = TCPSession('10.0.14.100', '10.0.14.1', 54330, 1080, 1737752440,
+                         macs=MACS_THIRD)
+    return (session.handshake()
+            + session.client(bytes.fromhex('050100'))
+            + session.server(bytes.fromhex('0500'))
+            + session.client(bytes.fromhex('050100010a0000010050')))
+
+
+def sec_postgres_01():
+    """A POSTGRES session with 1 data packet"""
+    session = TCPSession('10.0.16.100', '10.0.16.1', 54332, 5432, 1737752450,
+                         macs=MACS_THIRD)
+    return (session.handshake()
+            + session.client(bytes.fromhex('0000003200030000757365720070670000')))
+
+
+def sec_oracle_01():
+    """A ORACLE session with 1 data packet"""
+    session = TCPSession('10.0.17.100', '10.0.17.1', 54333, 1521, 1737752454,
+                         macs=MACS_THIRD)
+    return (session.handshake()
+            + session.client(bytes.fromhex('0032000000000100000028484f53543d682928555345523d7529')))
+
+
+def sec_tls_01():
+    """A TLS session with 1 data packet"""
+    session = TCPSession('10.0.18.100', '10.0.18.1', 54334, 443, 1737752458,
+                         macs=MACS_THIRD)
+    return (session.handshake()
+            + session.client(bytes.fromhex('160301004501000041030300000000000000000000000000000000'
+                                           '0000000000'
+                                            '0000000000000000000000000002c02f010000160000000e000c0'
+                                            '00009746573'
+                                            '742e636f6d')))
+
+
+def sec_gre_icmp():
+    """An echo request tunnelled in GRE"""
+    inner = _ip4_raw('192.168.1.1', '192.168.1.2', 1, _icmp_echo())
+    return [rec(1737752462, 0,
+                _eth_ip('10.0.19.100', '10.0.19.1', MAC_CLIENT, MAC_SERVER,
+                        47, _gre(0x0800, inner)))]
+
+
+def sec_bgp_01():
+    """A BGP session with 1 data packet"""
+    session = TCPSession('10.0.20.100', '10.0.20.1', 54335, 179, 1737752463,
+                         macs=MACS_THIRD)
+    return (session.handshake()
+            + session.client(bytes.fromhex('ffffffffffffffffffffffffffffffff001304')))
+
+
+def sec_ospf_hello():
+    """An OSPFv2 hello to the all routers group"""
+    hello = (socket.inet_aton('255.255.255.0') +       # network mask
+             # hello interval, options, priority, dead interval
+             struct.pack('>HBBI', 10, 0x02, 1, 40) +
+             socket.inet_aton('10.0.21.1') +           # designated router
+             socket.inet_aton('0.0.0.0'))              # backup designated router
+    ospf = (struct.pack('>BBH', 2, 1, 24 + len(hello)) +
+            socket.inet_aton('10.0.21.100') +          # router id
+            socket.inet_aton('0.0.0.0') +              # area id
+            struct.pack('>HH', 0xbe39, 0) + bytes(8) + # checksum, autype, authentication
+            hello)
+    return [rec(1737752467, 0,
+                _eth(bytes.fromhex('01005e000005'), MAC_CLIENT, 0x0800,
+                     _ip4_raw('10.0.21.100', '224.0.0.5', 89, ospf, ttl=1)))]
+
+
+def sec_igmp_query():
+    """An IGMP membership query for all hosts. The checksum in this capture is
+    zero rather than computed, so it is given here to keep the bytes."""
+    return [rec(1737752468, 0,
+                _eth_ip('10.0.22.100', '224.0.0.1',
+                        bytes.fromhex('6a70c5aff1f9'), bytes.fromhex('01005e000001'),
+                        2, _igmp(0x11, 100, '224.0.0.1', checksum=0)))]
+
+
+def sec_vxlan():
+    """An echo request inside VXLAN"""
+    frame = _eth(MAC_SERVER, MAC_CLIENT, 0x0800,
+                 _ip4_raw('192.168.2.1', '192.168.2.2', 1, _icmp_echo()))
+    return [rec(1737752469, 0,
+                _udp4('10.0.23.100', '10.0.23.1', MAC_CLIENT, MAC_SERVER,
+                      54336, 4789, _vxlan(12345, frame)))]
+
+
+def sec_lldp():
+    """An LLDP announcement: chassis id, port id and time to live"""
+    lldp = (_lldp_tlv(1, bytes([4]) + bytes.fromhex('001122334455')) +   # chassis id, MAC
+            _lldp_tlv(2, bytes([5]) + b'1/1') +                         # port id, interface name
+            _lldp_tlv(3, struct.pack('>H', 120)) +                      # time to live
+            _lldp_tlv(0, b''))                                          # end of LLDPDU
+    return [rec(1737752470, 0,
+                _eth(bytes.fromhex('0180c200000e'), bytes.fromhex('001122334424'),
+                     0x88cc, lldp))]
+
+
+def sec_rpc_portmap():
+    """The front of an ONC RPC call to portmap, naming NFS version 3"""
+    # This capture leaves out the message type word that would follow the
+    # transaction id
+    call = struct.pack('>IIII', 0, 2, 100003, 3)       # xid, rpc v2, program, version
+    return [rec(1737752471, 0,
+                _udp4('10.0.25.100', '10.0.25.1', MAC_CLIENT, MAC_SERVER,
+                      54337, 111, call))]
+
+
+def sec_rpc_nfs():
+    """The same call sent straight to the NFS port"""
+    call = struct.pack('>IIII', 0, 2, 100003, 3)
+    return [rec(1737752472, 0,
+                _udp4('10.0.26.100', '10.0.26.1', MAC_CLIENT, MAC_SERVER,
+                      54338, 2049, call))]
+
+
+def sec_tds_01():
+    """A TDS session with 1 data packet"""
+    session = TCPSession('10.0.27.100', '10.0.27.1', 54339, 1433, 1737752473,
+                         macs=MACS_THIRD)
+    return (session.handshake()
+            + session.client(bytes.fromhex('020002000000010000000000000000000000000000000000000000'
+                                           '0000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000')))
+
+
+def sec_kerberos_as_req():
+    """The start of a Kerberos AS request, padded out with zeros"""
+    body = (_ber(0xa1, _ber(0x02, bytes([5]))) +       # pvno 5
+            _ber(0xa2, _ber(0x02, bytes([10]))))       # message type 10, AS-REQ
+    # Both lengths here count two bytes more than the content that follows,
+    # because the capture sizes them against the padded buffer
+    asreq = _ber(0x6a, _ber(0x30, body, length=0x1e), length=0x20)
+    return [rec(1737752477, 0,
+                _udp4('10.0.28.100', '10.0.28.1', MAC_CLIENT, MAC_SERVER,
+                      54340, 88, asreq.ljust(32, b'\0')))]
+
+
+def sec_dtls_client_hello():
+    """A DTLS 1.2 client hello offering one cipher suite"""
+    hello = (struct.pack('>H', 0xfefd) + bytes(32) +   # version, random
+             bytes([0]) + bytes([0]) +                 # no session id, no cookie
+             struct.pack('>HH', 2, 0x002f) +           # TLS_RSA_WITH_AES_128_CBC_SHA
+             bytes([1, 0]))                            # one compression method, none
+    handshake = (bytes([1]) + struct.pack('>I', len(hello))[1:] +
+                 struct.pack('>H', 0) +                # message sequence
+                 struct.pack('>I', 0)[1:] +            # fragment offset
+                 struct.pack('>I', len(hello))[1:])    # fragment length
+    record = (bytes([0x16]) + struct.pack('>H', 0xfefd) +
+              struct.pack('>H', 0) + bytes(6) +        # epoch, sequence number
+              struct.pack('>H', len(handshake) + len(hello)))
+    return [rec(1737752478, 0,
+                _udp4('10.0.29.100', '10.0.29.1', MAC_CLIENT, MAC_SERVER,
+                      54341, 5684, record + handshake + hello))]
+
+
+def sec_sctp_init():
+    """An SCTP INIT on the NG-AP port"""
+    return [rec(1737752479, 0,
+                _eth_ip('10.0.30.100', '10.0.30.1', MAC_CLIENT, MAC_SERVER, 132,
+                        _sctp_init(54342, 38412, 0x12345678,
+                                   initiateTag=0x11111111,
+                                   initialTsn=0x22222222)))]
+
+
+def legacy_52_ether_00fe_001122334431_09002b000005():
+    """ether_00fe 001122334431 <-> 09002b000005, 1 packet"""
+    return [
+        rec(1737752480, 0, bytes.fromhex(
+            "09002b00000500112233443100fe831b01001100000000000000000000000000000000000f0000000000"
+            "0000000000"
+        )),
+    ]
+
+
+def sec_ah():
+    """An authentication header over a tunnelled echo request"""
+    inner = _ip4_raw('192.168.3.1', '192.168.3.2', 1, _icmp_echo())
+    return [rec(1737752481, 0,
+                _eth_ip('10.0.32.100', '10.0.32.1', MAC_CLIENT, MAC_SERVER,
+                        51, _ah(4, 0, 0, bytes(12)) + inner))]
+
+
+def sec_esp():
+    """An ESP packet, whose payload is opaque"""
+    return [rec(1737752482, 0,
+                _eth_ip('10.0.33.100', '10.0.33.1', MAC_CLIENT, MAC_SERVER,
+                        50, _esp(0x12345678, 1, bytes(32))))]
+
+
+def sec_erspan_on_ethernet():
+    """ERSPAN straight on the wire under its own ethertype"""
+    inner = _ip4_raw('192.168.4.1', '192.168.4.2', 1, _icmp_echo())
+    erspan = struct.pack('>HHI', 0x1000, 0, 0)         # version 1, session 0
+    return [rec(1737752483, 0,
+                _eth(bytes.fromhex('001122334435'), bytes.fromhex('001122334434'),
+                     0x88be, erspan + _eth(MAC_SERVER, MAC_CLIENT, 0x0800, inner)))]
+
+
+def sec_gtp():
+    """An echo request inside GTP-U"""
+    return [rec(1737752484, 0,
+                _udp4('10.0.35.100', '10.0.35.1', MAC_CLIENT, MAC_SERVER, 2152, 2152,
+                      _gtp(0x12345678,
+                           _ip4_raw('192.168.5.1', '192.168.5.2', 1, _icmp_echo()))))]
+
+
+def sec_geneve():
+    """An echo request inside GENEVE, network id zero"""
+    frame = _eth(MAC_SERVER, MAC_CLIENT, 0x0800,
+                 _ip4_raw('192.168.6.1', '192.168.6.2', 1, _icmp_echo()))
+    return [rec(1737752485, 0,
+                _udp4('10.0.36.100', '10.0.36.1', MAC_CLIENT, MAC_SERVER,
+                      54343, 6081, _geneve(0, frame)))]
+
+
+def sec_nsh():
+    """A network service header wrapping an echo request. The service path and
+    index here read like a stray IP header, but that is what the capture has."""
+    inner = _ip4_raw('192.168.10.1', '192.168.10.2', 1, _icmp_echo(b'nsh payload'))
+    nsh = (struct.pack('>HBB', 0x0fc6, 1, 1) +         # ttl 63, length 6, md type 1, IPv4
+           struct.pack('>I', (0x004500 << 8) | 0x1c) +  # service path, service index
+           bytes(16))                                   # the four metadata words
+    return [rec(1737752486, 0,
+                _eth(bytes.fromhex('001122334443'), bytes.fromhex('001122334442'),
+                     0x894f, nsh + inner))]
+
+
+def sec_tls_02():
+    """A TLS session with 1 data packet"""
+    session = TCPSession('10.0.38.100', '10.0.38.1', 54344, 443, 1737752487,
+                         macs=MACS_THIRD)
+    return (session.handshake()
+            + session.client(bytes.fromhex('505249202a20485454502f322e300d0a0d0a534d0d0a0d0a000000'
+                                           '0400000000'
+                                            '00')))
+
+
+def sec_pim_hello():
+    """A PIMv2 hello. Its checksum is zero in this capture rather than
+    computed, so it is given as it stands."""
+    pim = struct.pack('>BBH', 0x20, 0, 0) + bytes(20)   # version 2, hello
+    return [rec(1737752491, 0,
+                _eth(bytes.fromhex('01005e00000d'), MAC_CLIENT, 0x0800,
+                     _ip4_raw('10.0.39.100', '224.0.0.13', 103, pim)))]
+
+
+def sec_mpls():
+    """One MPLS label at the bottom of the stack over an echo request"""
+    inner = _ip4_raw('192.168.8.1', '192.168.8.2', 1, _icmp_echo())
+    return [rec(1737752492, 0,
+                _eth(bytes.fromhex('001122334441'), bytes.fromhex('001122334440'),
+                     0x8847, _mpls(100, inner)))]
+
+
+def sec_pppoe():
+    """PPPoE carrying IPv4"""
+    inner = _ip4_raw('192.168.9.1', '192.168.9.2', 1, _icmp_echo(b'pppoe test data'))
+    return [rec(1737752493, 0,
+                _eth(bytes.fromhex('001122334461'), bytes.fromhex('001122334460'),
+                     0x8864, _pppoe(1, 0x0021, inner)))]
+
+
+def sec_ether_8909():
+    """Ethertype 0x8909 with a six byte header ahead of an inner frame"""
+    inner = _ip4_raw('192.168.10.1', '192.168.10.2', 1, _icmp_echo())
+    return [rec(1737752494, 0,
+                _eth(bytes.fromhex('001122334443'), bytes.fromhex('001122334442'),
+                     0x8909, bytes(6) + struct.pack('>H', 0x0800) + inner))]
+
+
+def legacy_64_udp_10_0_43_1_443_10_0_43_100_54345():
+    """UDP 10.0.43.100:54345 <-> 10.0.43.1:443, 1 packet"""
+    return [
+        rec(1737752495, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f90800450004ce0001000040110bba0a002b640a002b01d44901bb04baa963"
+            "c30000000108"
+            "0101010101010101000044a0000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "0000"
+        )),
+    ]
+
+
+def sec_bitcoin_version():
+    """The header of a bitcoin version message on the main network, with a
+    body of zeros"""
+    message = (bytes.fromhex('f9beb4d9') +             # main network magic
+               b'version'.ljust(12, b'\0') +
+               struct.pack('<I', 100) +                # payload length, with no
+               bytes(100))                              # checksum word after it
+    return [rec(1737752496, 0,
+                _eth_ip('10.0.44.100', '10.0.44.1', MAC_CLIENT, MAC_SERVER, 6,
+                        _tcp(54346, 8333, 1, 1, 0x18, message, checksum=0x5b34)))]
+
+
+def sec_ntp_client():
+    """An NTPv3 client request"""
+    return [rec(1737752497, 0,
+                _udp4('10.0.45.100', '10.0.45.1', MAC_CLIENT, MAC_SERVER,
+                      54347, 123, _ntp(0, 3, 3)))]
+
+
+def sec_sip_invite():
+    """A SIP INVITE"""
+    invite = ('INVITE sip:bob@example.com SIP/2.0\r\n'
+              'Via: SIP/2.0/UDP 10.0.46.100\r\n'
+              'From: <sip:alice@example.com>\r\n'
+              'To: <sip:bob@example.com>\r\n'
+              'Call-ID: 12345\r\n'
+              'CSeq: 1 INVITE\r\n'
+              '\r\n')
+    return [rec(1737752498, 0,
+                _udp4('10.0.46.100', '10.0.46.1', MAC_CLIENT, MAC_SERVER,
+                      5060, 5060, invite.encode()))]
+
+
+def sec_mqtt_01():
+    """A MQTT session with 1 data packet"""
+    session = TCPSession('10.0.47.100', '10.0.47.1', 54348, 1883, 1737752499,
+                         macs=MACS_THIRD)
+    return (session.handshake()
+            + session.client(bytes.fromhex('101200044d5154540402003c0006636c69656e74')))
+
+
+def sec_dns_ns_with_glue():
+    """An NS lookup answered with two name servers and their glue addresses.
+    The header counts only one answer and one additional record, so the two
+    glue records sit past what the counts claim; that is how the capture is.
+    """
+    records = [
+        _dns_rr('example.org', 'NS', _dns_name('ns1.example.org'), ttl=3600),
+        _dns_rr('example.org', 'NS', _dns_name('ns2.example.org'), ttl=3600),
+        _dns_rr('ns1.example.org', 'A', _dns_a('198.51.100.1'), ttl=3600),
+        _dns_rr('ns2.example.org', 'A', _dns_a('198.51.100.2'), ttl=3600),
+    ]
+    answer = _dns(0x2001, 0x8580, [_dns_question('example.org', 'NS')],
+                  records, counts=(1, 1, 0, 1))
+    return [
+        rec(1737752503, 0, _udp4('10.1.1.100', '10.1.1.1', MAC_CLIENT, MAC_SERVER,
+                                 22345, 53, _dns_query(0x2001, 'example.org', 'NS'))),
+        rec(1737752504, 0, _udp4('10.1.1.1', '10.1.1.100', MAC_CLIENT, MAC_SERVER,
+                                 53, 22345,
+                                 answer)),
+    ]
+
+
+def sec_dns_mx_with_glue():
+    """An MX lookup with two mail hosts and their addresses. As above, the
+    counts stop short of the glue."""
+    records = [
+        _dns_rr('example.org', 'MX', _dns_mx(10, 'mail.example.org'), ttl=3600),
+        _dns_rr('example.org', 'MX', _dns_mx(20, 'backup.example.org'),
+                ttl=3600),
+        _dns_rr('mail.example.org', 'A', _dns_a('203.0.113.10'), ttl=3600),
+        _dns_rr('backup.example.org', 'A', _dns_a('203.0.113.11'), ttl=3600),
+    ]
+    answer = _dns(0x2002, 0x8580, [_dns_question('example.org', 'MX')],
+                  records, counts=(1, 1, 0, 1))
+    return [
+        rec(1737752505, 0, _udp4('10.1.2.100', '10.1.2.1', MAC_CLIENT, MAC_SERVER,
+                                 22346, 53, _dns_query(0x2002, 'example.org', 'MX'))),
+        rec(1737752506, 0, _udp4('10.1.2.1', '10.1.2.100', MAC_CLIENT, MAC_SERVER,
+                                 53, 22346,
+                                 answer)),
+    ]
+
+
+def sec_dns_cname_chain():
+    """www.example.org is a CNAME, and the address it leads to follows without
+    being counted in the header"""
+    return [
+        rec(1737752507, 0, _udp4('10.1.3.100', '10.1.3.1', MAC_CLIENT, MAC_SERVER,
+                                 22347, 53, _dns_query(0x2003, 'www.example.org'))),
+        rec(1737752508, 0, _udp4('10.1.3.1', '10.1.3.100', MAC_CLIENT, MAC_SERVER,
+                                 53, 22347,
+                                 _dns(0x2003, 0x8580,
+                                      [_dns_question('www.example.org')],
+                                      [_dns_rr('www.example.org', 'CNAME', _dns_name('example.org')),
+                                       _dns_rr('example.org', 'A', _dns_a('93.184.216.34'))],
+                                      counts=(1, 1, 0, 0)))),
+    ]
+
+
+def sec_dns_aaaa():
+    """A plain AAAA lookup"""
+    return [
+        rec(1737752509, 0, _udp4('10.1.4.100', '10.1.4.1', MAC_CLIENT, MAC_SERVER,
+                                 22348, 53, _dns_query(0x2004, 'ipv6.example.org', 'AAAA'))),
+        rec(1737752510, 0, _udp4('10.1.4.1', '10.1.4.100', MAC_CLIENT, MAC_SERVER,
+                                 53, 22348,
+                                 _dns(0x2004, 0x8580,
+                                      [_dns_question('ipv6.example.org', 'AAAA')],
+                                      [_dns_rr('ipv6.example.org', 'AAAA', _dns_aaaa('2001:db8::1'))]))),
+    ]
+
+
+def sec_dns_txt_spf():
+    """A TXT lookup answered with an SPF record"""
+    return [
+        rec(1737752511, 0, _udp4('10.1.5.100', '10.1.5.1', MAC_CLIENT, MAC_SERVER,
+                                 22349, 53, _dns_query(0x2005, 'example.org', 'TXT'))),
+        rec(1737752512, 0, _udp4('10.1.5.1', '10.1.5.100', MAC_CLIENT, MAC_SERVER,
+                                 53, 22349,
+                                 _dns(0x2005, 0x8580,
+                                      [_dns_question('example.org', 'TXT')],
+                                      [_dns_rr('example.org', 'TXT',
+                                               _dns_txt('v=spf1 include:_spf.example.org ~all'),
+                                               ttl=3600)]))),
+    ]
+
+
+def sec_dns_caa():
+    """A CAA lookup. The answer names itself with a compression pointer back to
+    the question rather than repeating the name."""
+    return [
+        rec(1737752513, 0, _udp4('10.1.6.100', '10.1.6.1', MAC_CLIENT, MAC_SERVER,
+                                 22350, 53, _dns_query(0x2006, 'example.org', 'CAA'))),
+        rec(1737752514, 0, _udp4('10.1.6.1', '10.1.6.100', MAC_CLIENT, MAC_SERVER,
+                                 53, 22350,
+                                 _dns(0x2006, 0x8400,
+                                      [_dns_question('example.org', 'CAA')],
+                                      [_dns_rr(DNS_QUESTION_NAME, 'CAA',
+                                               _dns_caa(0, 'issue', 'letsencrypt.org'),
+                                               ttl=3600)]))),
+    ]
+
+
+def sec_dns_https_svcb():
+    """An HTTPS record whose service parameters advertise h2 and h3"""
+    alpn = _dns_txt('h2', 'h3')
+    https = (struct.pack('>H', 1) + _dns_name('') +          # priority, target "."
+             struct.pack('>HH', 1, len(alpn)) + alpn)        # SvcParam 1 is alpn
+    return [
+        rec(1737752515, 0, _udp4('10.1.7.100', '10.1.7.1', MAC_CLIENT, MAC_SERVER,
+                                 22351, 53, _dns_query(0x2007, 'example.org', 'HTTPS'))),
+        rec(1737752516, 0, _udp4('10.1.7.1', '10.1.7.100', MAC_CLIENT, MAC_SERVER,
+                                 53, 22351,
+                                 _dns(0x2007, 0x8400,
+                                      [_dns_question('example.org', 'HTTPS')],
+                                      [_dns_rr(DNS_QUESTION_NAME, 'HTTPS', https)]))),
+    ]
+
+
+def sec_dns_nsec():
+    """An NSEC record: the next name in the zone and a bitmap of the types
+    that name has"""
+    nsec = _dns_name('next.example.org') + bytes.fromhex('00 06 60 01 80 08 00 03'.replace(' ', ''))
+    return [
+        rec(1737752517, 0, _udp4('10.1.8.100', '10.1.8.1', MAC_CLIENT, MAC_SERVER,
+                                 22352, 53, _dns_query(0x2008, 'example.org', 'NSEC'))),
+        rec(1737752518, 0, _udp4('10.1.8.1', '10.1.8.100', MAC_CLIENT, MAC_SERVER,
+                                 53, 22352,
+                                 _dns(0x2008, 0x8400,
+                                      [_dns_question('example.org', 'NSEC')],
+                                      [_dns_rr(DNS_QUESTION_NAME, 'NSEC', nsec, ttl=3600)]))),
+    ]
+
+
+def sec_dns_punycode():
+    """An internationalized name in its punycode form"""
+    return [
+        rec(1737752519, 0, _udp4('10.1.9.100', '10.1.9.1', MAC_CLIENT, MAC_SERVER,
+                                 22353, 53, _dns_query(0x2009, 'xn--nxasmq5b.com'))),
+        rec(1737752520, 0, _udp4('10.1.9.1', '10.1.9.100', MAC_CLIENT, MAC_SERVER,
+                                 53, 22353,
+                                 _dns(0x2009, 0x8580,
+                                      [_dns_question('xn--nxasmq5b.com')],
+                                      [_dns_rr('xn--nxasmq5b.com', 'A', _dns_a('1.2.3.4'))]))),
+    ]
+
+
+def sec_dns_nxdomain():
+    """A name that does not exist, so the answer carries rcode 3 and no records"""
+    return [
+        rec(1737752521, 0, _udp4('10.1.10.100', '10.1.10.1', MAC_CLIENT, MAC_SERVER,
+                                 22354, 53, _dns_query(0x200a, 'nonexistent.example.org'))),
+        rec(1737752522, 0, _udp4('10.1.10.1', '10.1.10.100', MAC_CLIENT, MAC_SERVER,
+                                 53, 22354,
+                                 _dns(0x200a, 0x8583,
+                                      [_dns_question('nonexistent.example.org')]))),
+    ]
+
+
+def sec_dns_servfail():
+    """A lookup the server fails, rcode 2"""
+    return [
+        rec(1737752523, 0, _udp4('10.1.11.100', '10.1.11.1', MAC_CLIENT, MAC_SERVER,
+                                 22355, 53, _dns_query(0x200b, 'fail.example.org'))),
+        rec(1737752524, 0, _udp4('10.1.11.1', '10.1.11.100', MAC_CLIENT, MAC_SERVER,
+                                 53, 22355,
+                                 _dns(0x200b, 0x8182,
+                                      [_dns_question('fail.example.org')]))),
+    ]
+
+
+def sec_llmnr_query():
+    """An LLMNR lookup for a host name, sent to the group address"""
+    return [rec(1737752525, 0,
+                _udp4('10.1.12.100', '224.0.0.252',
+                      MAC_CLIENT, bytes.fromhex('01005e0000fc'),
+                      5355, 5355, _dns_query(0x200c, 'mypc', flags=0x0000)))]
+
+
+def sec_llmnr_response():
+    """The unicast answer to it"""
+    return [rec(1737752526, 0,
+                _udp4('10.1.12.200', '10.1.12.100', MAC_CLIENT, MAC_SERVER,
+                      5355, 5355,
+                      _dns(0x200c, 0x8400, [_dns_question('mypc')],
+                           [_dns_rr('mypc', 'A', _dns_a('10.1.12.200'), ttl=30)])))]
+
+
+def sec_mdns_query():
+    """An mDNS lookup, which uses transaction id zero"""
+    return [rec(1737752527, 0,
+                _udp4('10.1.13.100', '224.0.0.251',
+                      MAC_CLIENT, bytes.fromhex('01005e0000fb'),
+                      5353, 5353, _dns_query(0, 'mydevice.local', flags=0x0000)))]
+
+
+def sec_mdns_response():
+    """The answer, also multicast"""
+    return [rec(1737752528, 0,
+                _udp4('10.1.13.200', '224.0.0.251',
+                      MAC_CLIENT, bytes.fromhex('01005e0000fb'),
+                      5353, 5353,
+                      _dns(0, 0x8400, [_dns_question('mydevice.local')],
+                           [_dns_rr('mydevice.local', 'A', _dns_a('10.1.13.200'),
+                                    ttl=120)])))]
+
+
+def legacy_84_tcp_10_1_14_1_53_10_1_14_100_54321():
+    """TCP 10.1.14.100:54321 <-> 10.1.14.1:53, 5 packets"""
+    return [
+        rec(1737752529, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f90800450000280001000040064a690a010e640a010e01d4310035000003e8"
+            "000000005002"
+            "2000872d0000"
+        )),
+        rec(1737752530, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f90800450000280001000040064a690a010e010a010e640035d431000007d0"
+            "000003e95012"
+            "20007f4c0000"
+        )),
+        rec(1737752531, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f90800450000280001000040064a690a010e640a010e01d4310035000003e9"
+            "000007d15010"
+            "20007f4d0000"
+        )),
+        rec(1737752532, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f908004500004f0001000040064a420a010e640a010e01d4310035000003e9"
+            "000007d15018"
+            "200039ba00000025200d010000010000000000000774637074657374076578616d706c65036f72670000"
+            "010001"
+        )),
+        rec(1737752533, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f90800450000720001000040064a1f0a010e010a010e640035d431000007d1"
+            "000004335018"
+            "20006e4000000048200d858000010001000000000774637074657374076578616d706c65036f72670000"
+            "010001077463"
+            "7074657374076578616d706c65036f726700000100010000012c00040a0a0a0a"
+        )),
+    ]
+
+
+def sec_dns_authentic_data():
+    """An answer on its own with the authentic data bit set"""
+    return [
+        rec(1737752534, 0, _udp4('10.1.15.1', '10.1.15.100', MAC_CLIENT, MAC_SERVER,
+                                 53, 22356,
+                                 _dns(0x200e, 0x81a0,
+                                      [_dns_question('ad.example.org')],
+                                      [_dns_rr(DNS_QUESTION_NAME, 'A', _dns_a('7.7.7.7'))]))),
+    ]
+
+
+def sec_dns_checking_disabled():
+    """The same with the checking disabled bit instead"""
+    return [
+        rec(1737752535, 0, _udp4('10.1.16.1', '10.1.16.100', MAC_CLIENT, MAC_SERVER,
+                                 53, 22357,
+                                 _dns(0x200f, 0x8190,
+                                      [_dns_question('cd.example.org')],
+                                      [_dns_rr(DNS_QUESTION_NAME, 'A', _dns_a('8.8.8.8'))]))),
+    ]
+
+
+def sec_dns_answer_only():
+    """An answer with no query ahead of it, naming itself in full"""
+    return [
+        rec(1737752536, 0, _udp4('10.1.17.1', '10.1.17.100', MAC_CLIENT, MAC_SERVER,
+                                 53, 22358,
+                                 _dns(0x2010, 0x8580,
+                                      [_dns_question('truncated.example.org')],
+                                      [_dns_rr('truncated.example.org', 'A',
+                                               _dns_a('10.1.17.200'), ttl=3600)]))),
+    ]
+
+
+def sec_http_18():
+    """HTTP over TCP: GET /api/search?key1=value1&key2=value2&foo=bar HTTP/1.1
+    then HTTP/1.1 200 OK"""
+    session = TCPSession('10.2.1.100', '10.2.1.1', 55001, 80, 1737752537,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.client(b'GET /api/search?key1=value1&key2=value2&foo=bar HTTP/1.1\r\n'
+                             b'Host: api.example.com\r\n'
+                             b'User-Agent: Mozilla/5.0 (Test; Enhanced) TestBrowser/2.0\r\n'
+                             b'Cookie: session=abc123; user=john; tracking=xyz789\r\n'
+                             b'Authorization: Basic dXNlcm5hbWU6cGFzc3dvcmQ=\r\n'
+                             b'X-Forwarded-For: 192.168.1.100, 10.0.0.50\r\n'
+                             b'Accept: application/json\r\n'
+                             b'Accept-Language: en-US,en;q=0.9\r\n'
+                             b'Cache-Control: no-cache\r\n'
+                             b'Connection: keep-alive\r\n'
+                             b'\r\n')
+            + session.server(b'HTTP/1.1 200 OK\r\n'
+                             b'Content-Type: application/json\r\n'
+                             b'Content-Length: 27\r\n'
+                             b'Set-Cookie: newsession=def456\r\n'
+                             b'X-Custom-Header: custom-value\r\n'
+                             b'Server: TestServer/1.0\r\n'
+                             b'\r\n'
+                             b'{"result":"success","id":1}'))
+
+
+def sec_http_19():
+    """HTTP over TCP: POST /login HTTP/1.1 then HTTP/1.1 302 Found"""
+    session = TCPSession('10.2.2.100', '10.2.2.1', 55002, 80, 1737752542,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.client(b'POST /login HTTP/1.1\r\n'
+                             b'Host: auth.example.com\r\n'
+                             b'User-Agent: TestClient/1.0\r\n'
+                             b'Content-Type: application/json\r\n'
+                             b'Content-Length: 45\r\n'
+                             b'\r\n'
+                             b'{"username":"testuser","password":"testpass"}')
+            + session.server(b'HTTP/1.1 302 Found\r\n'
+                             b'Location: /dashboard\r\n'
+                             b'Content-Length: 0\r\n'
+                             b'\r\n'))
+
+
+def sec_http_20():
+    """HTTP over TCP: GET /nonexistent HTTP/1.1 then HTTP/1.1 404 Not Found"""
+    session = TCPSession('10.2.3.100', '10.2.3.1', 55003, 80, 1737752547,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.client(b'GET /nonexistent HTTP/1.1\r\nHost: www.example.com\r\n\r\n')
+            + session.server(b'HTTP/1.1 404 Not Found\r\n'
+                             b'Content-Type: text/html\r\n'
+                             b'Content-Length: 14\r\n'
+                             b'\r\n'
+                             b'Page not found'))
+
+
+def sec_http_21():
+    """HTTP over TCP: GET /error HTTP/1.1 then HTTP/1.1 500 Internal Server
+    Error"""
+    session = TCPSession('10.2.4.100', '10.2.4.1', 55004, 80, 1737752552,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.client(b'GET /error HTTP/1.1\r\nHost: www.example.com\r\n\r\n')
+            + session.server(b'HTTP/1.1 500 Internal Server Error\r\n'
+                             b'Content-Type: text/plain\r\n'
+                             b'Content-Length: 21\r\n'
+                             b'\r\n'
+                             b'Internal Server Error'))
+
+
+def sec_smtp_02():
+    """SMTP over TCP: 220 mail.example.com ESMTP Postfix then EHLO
+    client.example.com"""
+    session = TCPSession('10.2.5.100', '10.2.5.1', 55005, 25, 1737752557,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.server(b'220 mail.example.com ESMTP Postfix\r\n')
+            + session.client(b'EHLO client.example.com\r\n')
+            + session.server(b'250-mail.example.com Hello\r\n'
+                             b'250-SIZE 52428800\r\n'
+                             b'250-8BITMIME\r\n'
+                             b'250 STARTTLS\r\n')
+            + session.client(b'MAIL FROM:<sender@example.com>\r\n')
+            + session.server(b'250 OK\r\n')
+            + session.client(b'RCPT TO:<recipient@example.org>\r\n')
+            + session.server(b'250 OK\r\n')
+            + session.client(b'DATA\r\n')
+            + session.server(b'354 End data with <CR><LF>.<CR><LF>\r\n')
+            + session.client(b'From: sender@example.com\r\n'
+                             b'To: recipient@example.org\r\n'
+                             b'Subject: Test Email Message\r\n'
+                             b'Message-ID: <abc123@example.com>\r\n'
+                             b'Date: Sat, 25 Jan 2025 12:00:00 +0000\r\n'
+                             b'MIME-Version: 1.0\r\n'
+                             b'Content-Type: text/plain; charset=utf-8\r\n'
+                             b'User-Agent: TestMailer/1.0\r\n'
+                             b'X-Received: from 192.168.1.100\r\n'
+                             b'\r\n'
+                             b'This is a test email message.\r\n'
+                             b'.\r\n'))
+
+
+def sec_tls_03():
+    """A TLS session with 2 data packets"""
+    session = TCPSession('10.2.6.100', '10.2.6.1', 55006, 443, 1737752570,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.client(bytes.fromhex('160301005501000051030300000000000000000000000000000000'
+                                           '0000000000'
+                                            '00000000000000000000000000061301130213030100002200000'
+                                            '01700150000'
+                                            '127365637572652e6578616d706c652e636f6d002b0003020304'))
+            + session.server(bytes.fromhex('160303004a02000046030300000000000000000000000000000000'
+                                           '0000000000'
+                                            '00000000000000000000002000000000000000000000000000000'
+                                            '00000000000'
+                                            '000000000000000000000000130100')))
+
+
+def sec_ssh_02():
+    """SSH over TCP: SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.1 then
+    SSH-2.0-PuTTY_Release_0.78"""
+    session = TCPSession('10.2.7.100', '10.2.7.1', 55007, 22, 1737752575,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.server(b'SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.1\r\n')
+            + session.client(b'SSH-2.0-PuTTY_Release_0.78\r\n'))
+
+
+def sec_dhcp_discover_full():
+    """A DHCP discover with the options a real client sends: its identifier,
+    host name, vendor class and the list of options it wants back"""
+    options = (_dhcp_option(53, bytes([1])) +                       # discover
+               _dhcp_option(61, bytes([1]) + bytes.fromhex('001122334455')) +
+               _dhcp_option(12, b'testclient') +                    # host name
+               _dhcp_option(60, b'MSFT 5.0') +                      # vendor class
+               _dhcp_option(55, bytes([1, 3, 6, 0x0f, 0x1f, 0x21, 0x2b, 0x2c,
+                                       0x2e, 0x2f, 0x77, 0x79, 0xf9, 0xfc])) +
+               bytes([0xff]))
+    return [rec(1737752580, 0,
+                _udp4('0.0.0.0', '255.255.255.255',
+                      bytes.fromhex('001122334455'), bytes.fromhex('ffffffffffff'),
+                      68, 67, _bootp(1, 0x12345678, '001122334455', options,
+                                     flags=0x8000)))]   # ask for a broadcast reply
+
+
+def sec_dhcp_offer():
+    """The server's offer, with the address it is handing out and the usual
+    lease, mask, router and name server options"""
+    options = (_dhcp_option(53, bytes([2])) +                       # offer
+               _dhcp_option(54, socket.inet_aton('192.168.1.1')) +  # server identifier
+               _dhcp_option(51, struct.pack('>I', 86400)) +         # lease time
+               _dhcp_option(1, socket.inet_aton('255.255.255.0')) +
+               _dhcp_option(3, socket.inet_aton('192.168.1.1')) +
+               _dhcp_option(6, socket.inet_aton('8.8.8.8')) +
+               bytes([0xff]))
+    return [rec(1737752581, 0,
+                _udp4('192.168.1.1', '192.168.1.100',
+                      bytes.fromhex('00aabbccddee'), bytes.fromhex('001122334455'),
+                      67, 68, _bootp(2, 0x12345678, '001122334455', options,
+                                     yiaddr='192.168.1.100', siaddr='192.168.1.1')))]
+
+
+def legacy_97_udp_10_2_8_1_161_10_2_8_100_55008():
+    """UDP 10.2.8.100:55008 <-> 10.2.8.1:161, 1 packet"""
+    return [
+        rec(1737752582, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f9080045000055000100004011562f0a0208640a020801d6e000a1004134f0"
+            "303e02010004"
+            "067075626c6963a0310204123456780201000201003023300f060b2b0601020101010005003010060c2b"
+            "060102010103"
+            "000500"
+        )),
+    ]
+
+
+def sec_irc_02():
+    """IRC over TCP: :irc.example.com 001 testuser :Welcome to the Example IRC
+    Network then NICK testuser"""
+    session = TCPSession('10.2.9.100', '10.2.9.1', 55009, 6667, 1737752583,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.server(b':irc.example.com 001 testuser :Welcome to the Example IRC Network\r'
+                             b'\n')
+            + session.client(b'NICK testuser\r\n')
+            + session.client(b'USER testuser 0 * :Test User\r\n')
+            + session.client(b'JOIN #testchannel\r\n'))
+
+
+def sec_mysql_02():
+    """A MYSQL session with 1 data packet"""
+    session = TCPSession('10.2.10.100', '10.2.10.1', 55010, 3306, 1737752590,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.server(bytes.fromhex('500000000a382e302e33322d4d7953514c00010000006162636465'
+                                           '66676800ff'
+                                            'ff210200ffff1500000000000000000000696a6b6c6d6e6f70717'
+                                            '27374006d79'
+                                            '73716c5f6e61746976655f70617373776f726400')))
+
+
+def sec_kerberos_01():
+    """A KERBEROS session with 1 data packet"""
+    session = TCPSession('10.2.11.100', '10.2.11.1', 55011, 88, 1737752594,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.client(bytes.fromhex('6a818030817da103020105a20302010aa471306fa0070305000000'
+                                           '0000a11330'
+                                            '11a003020101a10a30081b067465737475736572a2101b0e45584'
+                                            '14d504c452e'
+                                            '434f4da3233021a003020102a11a30181b066b72627467741b0e4'
+                                            '558414d504c'
+                                            '452e434f4da511180f32303235303132353132303030305aa7060'
+                                            '20412345678'
+                                            'a8083006020112020117')))
+
+
+def sec_radius_access_request():
+    """An access request with a password, NAS address and port. The user name
+    attribute understates its own length by two in this capture, and the
+    message length is short by four, so both are given as they stand."""
+    auth = bytes(range(16))
+    return [rec(1737752598, 0,
+                _udp4('10.2.12.100', '10.2.12.1', MAC_CLIENT, MAC_SERVER,
+                      55012, 1812,
+                      _radius(1, 1, auth,
+                              [_radius_attr(1, b'testuser', length=8),
+                               _radius_attr(2, auth),
+                               _radius_attr(4, socket.inet_aton('192.168.1.100')),
+                               _radius_attr(5, struct.pack('>I', 0))],
+                              length=56)))]
+
+
+def sec_ldap_02():
+    """A LDAP session with 1 data packet"""
+    session = TCPSession('10.2.13.100', '10.2.13.1', 55013, 389, 1737752599,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.client(bytes.fromhex('302e0201016029020103041a636e3d61646d696e2c64633d657861'
+                                           '6d706c652c'
+                                            '64633d636f6d80087465737470617373')))
+
+
+def legacy_103_tcp_10_2_14_1_5432_10_2_14_100_55014():
+    """TCP 10.2.14.100:55014 <-> 10.2.14.1:5432, 4 packets"""
+    return [
+        rec(1737752603, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f90800450000280001000040064a670a020e640a020e01d6e61538000003e8"
+            "000000005002"
+            "20006f730000"
+        )),
+        rec(1737752604, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f90800450000280001000040064a670a020e010a020e641538d6e6000007d0"
+            "000003e95012"
+            "200067920000"
+        )),
+        rec(1737752605, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f90800450000280001000040064a670a020e640a020e01d6e61538000003e9"
+            "000007d15010"
+            "200067930000"
+        )),
+        rec(1737752606, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f90800450000650001000040064a2a0a020e640a020e01d6e61538000003e9"
+            "000007d15018"
+            "2000b16e00000000003d0003000075736572007465737475736572006461746162617365007465737464"
+            "62006170706c"
+            "69636174696f6e5f6e616d65007073716c0000"
+        )),
+    ]
+
+
+def sec_smb_02():
+    """A SMB session with 2 data packets"""
+    session = TCPSession('10.3.1.100', '10.3.1.1', 56001, 445, 1737752607,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.client(bytes.fromhex('00000068fe534d4240000000000000000000010000000000000000'
+                                           '0001000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000240002000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '000000000000000002021002'))
+            + session.server(bytes.fromhex('000000c0fe534d4240000000000000000000010001000000000000'
+                                           '0000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000410001001002000000000000000000000000000000000'
+                                            '00007000000'
+                                            '00001000000010000000100000000000000000000000000000000'
+                                            '00080003000'
+                                            '000000004e544c4d53535000020000000e000e003800000000000'
+                                            '00000000000'
+                                            '0000000000000000000000004500580041004d0050004c004500')))
+
+
+def sec_socks_02():
+    """SOCKS over TCP: proxyuser proxypass"""
+    session = TCPSession('10.3.2.100', '10.3.2.1', 56002, 1080, 1737752612,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.client(bytes.fromhex('05020002'))
+            + session.server(bytes.fromhex('0502'))
+            + session.client(b'\x01\tproxyuser\tproxypass')
+            + session.server(bytes.fromhex('0100'))
+            + session.client(bytes.fromhex('05010003127461726765742e6578616d706c652e636f6d0050'))
+            + session.server(bytes.fromhex('050000015db8d8220050')))
+
+
+def sec_oracle_02():
+    """A ORACLE session with 1 data packet"""
+    session = TCPSession('10.3.4.100', '10.3.4.1', 56004, 1521, 1737752627,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.client(bytes.fromhex('009300000001000000000139012c000008007fff00000000000100'
+                                           '7100222844'
+                                            '45534352495054494f4e3d28434f4e4e4543545f444154413d285'
+                                            '34552564943'
+                                            '455f4e414d453d4f52434c29284349443d2850524f4752414d3d7'
+                                            '3716c706c75'
+                                            '732928484f53543d636c69656e742e6578616d706c652e636f6d2'
+                                            '92855534552'
+                                            '3d6f7261636c657573657229292929')))
+
+
+def legacy_108_udp_10_3_5_1_443_10_3_5_100_56005():
+    """UDP 10.3.5.100:56005 <-> 10.3.5.1:443, 1 packet"""
+    return [
+        rec(1737752631, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f90800450000b90001000040115bc90a0305640a030501dac501bb00a5fb20"
+            "c30000000108"
+            "01010101010101010000408b000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "000000000000"
+            "00000000000000"
+        )),
+    ]
+
+
+def sec_tls_04():
+    """A TLS session with 2 data packets"""
+    session = TCPSession('10.3.6.100', '10.3.6.1', 56006, 443, 1737752632,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.client(bytes.fromhex('160301004b01000047030300000000000000000000000000000000'
+                                           '0000000000'
+                                            '0000000000000000000000000004130113020100001a000000160'
+                                            '01400001163'
+                                            '657274732e6578616d706c652e636f6d'))
+            + session.server(bytes.fromhex('160303025a02000046030300000000000000000000000000000000'
+                                           '0000000000'
+                                            '00000000000000000000002000000000000000000000000000000'
+                                            '00000000000'
+                                            '0000000000000000000000001301000b00020c000209000206308'
+                                            '20202308201'
+                                            '6aa00302010202023039300d06092a864886f70d01010b0500302'
+                                            'e3110300e06'
+                                            '035504030c0754657374204341311a3018060355040a0c1154657'
+                                            '374204f7267'
+                                            '616e697a6174696f6e301e170d3235303130313030303030305a1'
+                                            '70d32363031'
+                                            '30313030303030305a304a311a301806035504030c11636572747'
+                                            '32e6578616d'
+                                            '706c652e636f6d31143012060355040a0c0b4578616d706c65204'
+                                            '96e63311630'
+                                            '14060355040b0c0d4954204465706172746d656e7430820094300'
+                                            'd06092a8648'
+                                            '86f70d01010105000382008100000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000a31c301a30180603551d1104113'
+                                            '00f820d2a2e'
+                                            '6578616d706c652e636f6d300d06092a864886f70d01010b05000'
+                                            '38200810000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '000000000')))
+
+
+def sec_ftp_01():
+    """FTP over TCP: 220 Welcome to Example FTP Server then USER ftpuser"""
+    session = TCPSession('10.3.7.100', '10.3.7.1', 56007, 21, 1737752637,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.server(b'220 Welcome to Example FTP Server\r\n')
+            + session.client(b'USER ftpuser\r\n')
+            + session.server(b'331 Password required\r\n')
+            + session.client(b'PASS secretpassword\r\n')
+            + session.server(b'230 Login successful\r\n'))
+
+
+def sec_icmp_unreachable():
+    """ICMP destination unreachable, host unreachable, quoting the IP and UDP
+    header of the packet that caused it"""
+    quoted = _ip4_raw('10.3.8.100', '192.168.1.1', 17,
+                      struct.pack('>HHHH', 12345, 80, 8, 0xfb44))
+    return [rec(1737752645, 0,
+                _eth_ip('10.3.8.1', '10.3.8.100',
+                        bytes.fromhex('6a70c5aff1f9'), bytes.fromhex('942a6fee8c83'),
+                        1, _icmp(3, 1, bytes(4) + quoted)))]
+
+
+def sec_icmp_time_exceeded():
+    """ICMP time exceeded, quoting the header that ran out of hops"""
+    quoted = _ip4_raw('10.3.9.100', '192.168.1.1', 17,
+                      struct.pack('>HHHH', 12346, 80, 8, 0xfa43))
+    return [rec(1737752646, 0,
+                _eth_ip('10.3.9.1', '10.3.9.100',
+                        bytes.fromhex('6a70c5aff1f9'), bytes.fromhex('942a6fee8c83'),
+                        1, _icmp(11, 0, bytes(4) + quoted)))]
+
+
+def sec_ssh_03():
+    """SSH over TCP: SSH-2.0-OpenSSH_8.9 FreeBSD-20230101 then
+    SSH-2.0-libssh2_1.10.0"""
+    session = TCPSession('10.4.1.100', '10.4.1.1', 57001, 22, 1737752647,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.server(b'SSH-2.0-OpenSSH_8.9 FreeBSD-20230101\r\n')
+            + session.client(b'SSH-2.0-libssh2_1.10.0\r\n')
+            + session.client(bytes.fromhex('0000017c0614000000000000000000000000000000000000004263'
+                                           '7572766532'
+                                            '353531392d7368613235362c656364682d736861322d6e6973747'
+                                            '03235362c64'
+                                            '69666669652d68656c6c6d616e2d67726f757031342d736861323'
+                                            '53600000025'
+                                            '7373682d656432353531392c7273612d736861322d3531322c727'
+                                            '3612d736861'
+                                            '322d323536000000386165733235362d67636d406f70656e73736'
+                                            '82e636f6d2c'
+                                            '6165733132382d67636d406f70656e7373682e636f6d2c6165733'
+                                            '235362d6374'
+                                            '72000000386165733235362d67636d406f70656e7373682e636f6'
+                                            'd2c61657331'
+                                            '32382d67636d406f70656e7373682e636f6d2c6165733235362d6'
+                                            '37472000000'
+                                            '1b686d61632d736861322d3235362c686d61632d736861322d353'
+                                            '1320000001b'
+                                            '686d61632d736861322d3235362c686d61632d736861322d35313'
+                                            '2000000156e'
+                                            '6f6e652c7a6c6962406f70656e7373682e636f6d000000156e6f6'
+                                            'e652c7a6c69'
+                                            '62406f70656e7373682e636f6d000000000000000000000000000'
+                                            '00000000000')))
+
+
+def legacy_114_udp_10_4_2_1_161_10_4_2_100_57002():
+    """UDP 10.4.2.100:57002 <-> 10.4.2.1:161, 2 packets"""
+    return [
+        rec(1737752653, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f908004500004700010000401162390a0402640a040201deaa00a10033211d"
+            "302f02010104"
+            "067075626c6963a02202040000000102010002010030143012060e2b060102010105000500"
+        )),
+        rec(1737752654, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f9080045000054000100004011622c0a0402010a04026400a1deaa00409858"
+            "303c02010104"
+            "067075626c6963a22f0204000000010201000201003021301f060e2b06010201010500040d746573742d"
+            "726f75746572"
+            "2d31"
+        )),
+    ]
+
+
+def legacy_115_udp_10_4_2_1_161_10_4_2_100_57003():
+    """UDP 10.4.2.1:161 <-> 10.4.2.100:57003, 1 packet"""
+    return [
+        rec(1737752655, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f9080045000043000100004011623d0a0402010a04026400a1deab002fd698"
+            "302502010104"
+            "067075626c6963a218020102020102020101300d300b06072b0601020101010500"
+        )),
+    ]
+
+
+def sec_postgres_02():
+    """A POSTGRES session with 2 data packets"""
+    session = TCPSession('10.4.3.100', '10.4.3.1', 57004, 5432, 1737752656,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.client(bytes.fromhex('000000450003000075736572006170707573657200646174616261'
+                                           '7365006d79'
+                                            '6170706462006170706c69636174696f6e5f6e616d65004d79417'
+                                            '0706c696361'
+                                            '74696f6e00636c69656e745f656e636f64696e670055544638000'
+                                            '0'))
+            + session.server(bytes.fromhex('520000000800000000')))
+
+
+def sec_kerberos_02():
+    """A KERBEROS session with 1 data packet"""
+    session = TCPSession('10.4.4.100', '10.4.4.1', 57005, 88, 1737752661,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.client(bytes.fromhex('6a819130818ea103020105a20302010aa48181307fa00703050000'
+                                           '000000a115'
+                                            '3013a003020101a10c300a1b086a6f686e2e646f65a2121b10434'
+                                            'f52502e4558'
+                                            '414d504c452e434f4da3253023a003020102a11c301a1b066b726'
+                                            '27467741b10'
+                                            '434f52502e4558414d504c452e434f4da511180f3230323630313'
+                                            '03131323030'
+                                            '30305aa705020300614ea8083006020112020111')))
+
+
+def sec_radius_with_calling_station():
+    """An access request naming the calling station and the framed address,
+    and the accept that follows. A stray zero byte sits after the user name
+    in this capture."""
+    return [
+        rec(1737752665, 0, _udp4('10.4.5.100', '10.4.5.1', MAC_CLIENT, MAC_SERVER,
+                                 57006, 1812,
+                                 _radius(1, 5, bytes(16),
+                                         [_radius_attr(1, b'testuser'),
+                                          b'\0',
+                                          _radius_attr(2, bytes(16)),
+                                          _radius_attr(4, socket.inet_aton('192.168.100.1')),
+                                          _radius_attr(5, struct.pack('>I', 1)),
+                                          _radius_attr(31, b'AA-BB-CC-DD-EE-FF'),
+                                          _radius_attr(8, socket.inet_aton('10.20.30.40'))]))),
+        rec(1737752666, 0, _udp4('10.4.5.1', '10.4.5.100', MAC_CLIENT, MAC_SERVER,
+                                 1812, 57006,
+                                 _radius(2, 5, bytes(16),
+                                         [_radius_attr(8, socket.inet_aton('10.20.30.40')),
+                                          _radius_attr(6, struct.pack('>I', 2))]))),
+    ]
+
+
+def sec_mysql_03():
+    """A MYSQL session with 2 data packets"""
+    session = TCPSession('10.4.6.100', '10.4.6.1', 57007, 3306, 1737752667,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.server(bytes.fromhex('5b0000000a382e302e33322d307562756e7475302e32322e30342e'
+                                           '3100010000'
+                                            '00616263646566676800ffff210200ffff1500000000000000000'
+                                            '000696a6b6c'
+                                            '6d6e6f7071727374006d7973716c5f6e61746976655f706173737'
+                                            '76f726400'))
+            + session.client(bytes.fromhex('3200000185a60f0000000001210000000000000000000000000000'
+                                           '0000000000'
+                                            '00000000646261646d696e0014000000000000000000000000000'
+                                            '00000000000'
+                                            '0074657374646200')))
+
+
+def sec_ldap_03():
+    """A LDAP session with 2 data packets"""
+    session = TCPSession('10.4.7.100', '10.4.7.1', 57008, 389, 1737752672,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.client(bytes.fromhex('3031020101602c0201030423636e3d61646d696e2c6f753d757365'
+                                           '72732c6463'
+                                            '3d6578616d706c652c64633d636f6d8000'))
+            + session.server(bytes.fromhex('300c02010161070a010004000400')))
+
+
+def sec_irc_03():
+    """IRC over TCP: :irc.example.net 001 johndoe :Welcome to the Example IRC
+    Network johnd then NICK johndoe"""
+    session = TCPSession('10.4.8.100', '10.4.8.1', 57009, 6667, 1737752677,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.server(b':irc.example.net 001 johndoe :Welcome to the Example IRC Network jo'
+                             b'hndoe!johndoe@10.4.8.100\r\n')
+            + session.client(b'NICK johndoe\r\n')
+            + session.client(b'USER johndoe 0 * :John Doe\r\n')
+            + session.client(b'JOIN #programming,#security\r\n')
+            + session.server(b':johndoe!johndoe@10.4.8.100 JOIN #programming\r\n'
+                             b':johndoe!johndoe@10.4.8.100 JOIN #security\r\n'))
+
+
+def sec_sctp_init_s1ap():
+    """The same on the S1-AP port, with the tags the other way round"""
+    return [rec(1737752685, 0,
+                _eth_ip('10.4.9.100', '10.4.9.1', MAC_CLIENT, MAC_SERVER, 132,
+                        _sctp_init(57010, 36412, 0x12345678,
+                                   initiateTag=0xaabbccdd,
+                                   initialTsn=0x11111111)))]
+
+
+def sec_bgp_02():
+    """A BGP session with 2 data packets"""
+    session = TCPSession('10.4.10.100', '10.4.10.1', 57011, 179, 1737752686,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.client(bytes.fromhex('ffffffffffffffffffffffffffffffff001d0104fde900b40a040a'
+                                           '6400'))
+            + session.server(bytes.fromhex('ffffffffffffffffffffffffffffffff001d0104fdea00b40a040a'
+                                           '0100')))
+
+
+def sec_icmp_vlan():
+    """An ICMP echo behind one 802.1Q tag, VLAN 100"""
+    inner = _ip4_raw('10.5.1.100', '10.5.1.1', 1, _icmp_echo(b'vlan test'))
+    return [rec(1737752691, 0,
+                bytes.fromhex('66778899aabb') + bytes.fromhex('001122334455') +
+                b'\x81\x00' + _vlan(100, 0x0800, inner))]
+
+
+def sec_icmp_qinq():
+    """The same inside two tags: an 0x88a8 service tag for VLAN 200 and an
+    0x8100 customer tag for VLAN 300"""
+    inner = _ip4_raw('10.5.2.100', '10.5.2.1', 1, _icmp_echo(b'qinq test'))
+    return [rec(1737752692, 0,
+                bytes.fromhex('66778899aabc') + bytes.fromhex('001122334456') +
+                b'\x88\xa8' + _vlan(200, 0x8100, _vlan(300, 0x0800, inner)))]
+
+
+def sec_vxlan_other_macs():
+    """The same with addresses of its own inside and out"""
+    frame = _eth(bytes.fromhex('aabbccddee02'), bytes.fromhex('aabbccddee01'), 0x0800,
+                 _ip4_raw('192.168.100.1', '192.168.100.2', 1, _icmp_echo()))
+    return [rec(1737752693, 0,
+                _udp4('10.5.3.100', '10.5.3.1',
+                      bytes.fromhex('001122334457'), bytes.fromhex('66778899aabd'),
+                      12345, 4789, _vxlan(12345, frame)))]
+
+
+def sec_gre_icmp_payload():
+    """The same, with something to look at in the inner payload"""
+    inner = _ip4_raw('172.16.1.1', '172.16.1.2', 1, _icmp_echo(b'gre inner'))
+    return [rec(1737752694, 0,
+                _eth_ip('10.5.4.100', '10.5.4.1',
+                        bytes.fromhex('001122334458'), bytes.fromhex('66778899aabe'),
+                        47, _gre(0x0800, inner)))]
+
+
+def sec_icmp_ttl_extremes():
+    """Two echo requests, one at the lowest time to live and one at the highest"""
+    low = _ip4_raw('10.5.5.100', '10.5.5.1', 1, _icmp_echo(b'low ttl'), ttl=1)
+    high = _ip4_raw('10.5.5.100', '10.5.5.1', 1, _icmp_echo(b'high ttl'), ttl=255)
+    return [
+        rec(1737752695, 0, _eth(MAC_SERVER, MAC_CLIENT, 0x0800, low)),
+        rec(1737752696, 0, _eth(MAC_SERVER, MAC_CLIENT, 0x0800, high)),
+    ]
+
+
+def sec_udp_voip_port():
+    """A packet on the usual RTP port, labelled with the marking it is meant
+    to carry"""
+    return [rec(1737752697, 0,
+                _udp4('10.5.6.100', '10.5.6.1', MAC_CLIENT, MAC_SERVER,
+                      5004, 5004, b'dscp ef voip', tos=0xb8))]   # expedited forwarding
+
+
+def sec_udp_rtcp_port():
+    """And one on the port beside it"""
+    return [rec(1737752698, 0,
+                _udp4('10.5.6.100', '10.5.6.1', MAC_CLIENT, MAC_SERVER,
+                      5005, 5005, b'dscp af41', tos=0x88))]      # assured forwarding 41
+
+
+def sec_icmp6_echo():
+    """An ICMPv6 echo request, whose checksum covers an IPv6 pseudo header"""
+    src, dst = '2001:db8::100', '2001:db8::1'
+    return [rec(1737752699, 0,
+                bytes.fromhex('66778899aabf') + bytes.fromhex('001122334459') +
+                b'\x86\xdd' +
+                _ipv6(src, dst, 58, _icmp6(128, 0, struct.pack('>HH', 0, 0), src, dst)))]
+
+
+def sec_tcp_urg_only():
+    """A lone TCP segment with just the urgent flag set"""
+    return [rec(1737752700, 0,
+                _eth_ip('10.5.7.100', '10.5.7.1', MAC_CLIENT, MAC_SERVER, 6,
+                        _tcp(58001, 80, 1000, 0, 0x20, checksum=0x868c)))]
+
+
+def sec_tcp_rst_only():
+    """A lone reset"""
+    return [rec(1737752701, 0,
+                _eth_ip('10.5.7.100', '10.5.7.1', MAC_CLIENT, MAC_SERVER, 6,
+                        _tcp(58002, 80, 1000, 0, 0x04, checksum=0x86a7)))]
+
+
+def sec_tcp_fin_only():
+    """A lone fin"""
+    return [rec(1737752702, 0,
+                _eth_ip('10.5.7.100', '10.5.7.1', MAC_CLIENT, MAC_SERVER, 6,
+                        _tcp(58003, 80, 1000, 0, 0x01, checksum=0x86a9)))]
+
+
+def sec_tcp_psh_only():
+    """A lone push with nothing to push"""
+    return [rec(1737752703, 0,
+                _eth_ip('10.5.7.100', '10.5.7.1', MAC_CLIENT, MAC_SERVER, 6,
+                        _tcp(58004, 80, 1000, 0, 0x08, checksum=0x86a1)))]
+
+
+def sec_dns_query_to_google():
+    """A DNS query for test.example.com to 8.8.8.8"""
+    return [rec(1737752704, 0,
+                _udp4('10.5.8.100', '8.8.8.8',
+                      bytes.fromhex('6a70c5aff1f9'), bytes.fromhex('942a6fee8c83'),
+                      12345, 53, _dns_query(0x1234, 'test.example.com')))]
+
+
+def sec_dns_query_from_resolver():
+    """The same question arriving from 1.1.1.1's port 53, so the parser sees a
+    query whose source port is the DNS one"""
+    return [rec(1737752705, 0,
+                _udp4('10.5.8.100', '1.1.1.1',
+                      bytes.fromhex('6a70c5aff1f9'), bytes.fromhex('942a6fee8c83'),
+                      12346, 53, _dns_query(0x1234, 'test.example.com')))]
+
+
+def sec_geneve_with_vni():
+    """GENEVE again, this time with a network id set"""
+    frame = _eth(MAC_SERVER, MAC_CLIENT, 0x0800,
+                 _ip4_raw('192.168.200.1', '192.168.200.2', 1, _icmp_echo()))
+    return [rec(1737752706, 0,
+                _udp4('10.5.9.100', '10.5.9.1', MAC_CLIENT, MAC_SERVER,
+                      12347, 6081, _geneve(54321, frame)))]
+
+
+def sec_gre_erspan():
+    """A TCP SYN mirrored through ERSPAN, which rides in GRE with a key and
+    wraps the captured frame in a session header"""
+    tcp = struct.pack('>HHIIHHHH', 80, 12345, 0, 0, 0x5002, 8192, 0x0534, 0)
+    frame = _eth(MAC_SERVER, MAC_CLIENT, 0x0800,
+                 _ip4_raw('172.17.1.1', '172.17.1.2', 6, tcp))
+    erspan = struct.pack('>HH', 0x1000, 100) + frame   # version 1, session 100
+    return [rec(1737752707, 0,
+                _eth_ip('10.5.10.100', '10.5.10.1', MAC_CLIENT, MAC_SERVER,
+                        47, _gre(0x88be, erspan, sequence=1)))]
+
+
+def sec_icmp_oui_cisco():
+    """A plain ICMP echo whose addresses carry a Cisco OUI, for the OUI lookup"""
+    return [rec(1737752708, 0,
+                _eth_ip('10.5.11.100', '10.5.11.1',
+                        bytes.fromhex('00000c123456'), bytes.fromhex('00000c789abc'),
+                        1, _icmp_echo()))]
+
+
+def sec_icmp_oui_vmware():
+    """The same echo with a VMware OUI"""
+    return [rec(1737752709, 0,
+                _eth_ip('10.5.11.100', '10.5.11.2',
+                        bytes.fromhex('005056123456'), bytes.fromhex('005056789abc'),
+                        1, _icmp_echo()))]
+
+
+def sec_icmp_oui_third():
+    """And once more with a third OUI"""
+    return [rec(1737752710, 0,
+                _eth_ip('10.5.11.100', '10.5.11.3',
+                        bytes.fromhex('001422123456'), bytes.fromhex('001422789abc'),
+                        1, _icmp_echo()))]
+
+
+def sec_tftp_read():
+    """A TFTP read request and the first block of data"""
+    return [
+        rec(1737752800, 0, _udp4('10.20.4.100', '10.20.4.1', MAC_CLIENT, MAC_SERVER,
+                                 49152, 69, _tftp(1, b'firmware.bin\0octet\0'))),
+        rec(1737752801, 0, _udp4('10.20.4.1', '10.20.4.100', MAC_CLIENT, MAC_SERVER,
+                                 69, 49152,
+                                 _tftp(3, struct.pack('>H', 1) + b'A' * 64))),
+    ]
+
+
+def sec_tftp_write():
+    """A TFTP write request and the acknowledgement of block zero that lets
+    the client start sending"""
+    return [
+        rec(1737752802, 0, _udp4('10.20.4.101', '10.20.4.1', MAC_CLIENT, MAC_SERVER,
+                                 49153, 69, _tftp(2, b'upload.txt\0octet\0'))),
+        rec(1737752803, 0, _udp4('10.20.4.1', '10.20.4.101', MAC_CLIENT, MAC_SERVER,
+                                 69, 49153, _tftp(4, struct.pack('>H', 0)))),
+    ]
+
+
+def sec_nbns_query():
+    """A NetBIOS name query for a workstation"""
+    return [rec(1737752810, 0,
+                _udp4('10.20.7.100', '10.20.7.1', MAC_CLIENT, MAC_SERVER,
+                      49152, 137,
+                      _dns(0x1234, 0x0110,
+                           [_dns_question(_nbns_name('WORKSTATION'), 'NB')])))]
+
+
+def sec_nbns_response():
+    """A NetBIOS name registration answer: the flags say the name is unique,
+    and the address follows"""
+    name = _nbns_name('FILESERVER')
+    return [rec(1737752812, 0,
+                _udp4('10.20.7.50', '10.20.7.1', MAC_CLIENT, MAC_SERVER,
+                      49153, 137,
+                      _dns(0x5678, 0x8500, [],
+                           [_dns_rr(name, 'NB',
+                                    struct.pack('>H', 0x4000) +   # unique name, M node
+                                    socket.inet_aton('10.20.7.200'), ttl=300)],
+                           counts=(0, 1, 0, 0))))]
+
+
+def sec_stun():
+    """A STUN binding request naming itself, and the 401 that comes back with
+    the mapped addresses"""
+    txid = bytes(range(1, 13))
+    request = _stun(0x0001, txid,
+                    [_stun_attr(0x0006, b'alice:bob'),      # username
+                     _stun_attr(0x8022, b'Arkime-STUN/1.0'),  # software
+                     _stun_attr(0x0014, b'example.com')])   # realm
+    response = _stun(0x0101, txid,
+                     [_stun_attr(0x0001, _stun_address('192.168.1.100', 12345)),
+                      _stun_attr(0x0020, _stun_address('192.168.1.100', 12345, xor=True)),
+                      _stun_attr(0x0016, _stun_address('10.20.8.50', 54321, xor=True)),
+                      _stun_attr(0x0009, struct.pack('>HH', 0, 0x0401) +
+                                 b'Unauthorized')])         # error code 401
+    return [
+        rec(1737752830, 0, _udp4('10.20.8.100', '10.20.8.1', MAC_CLIENT, MAC_SERVER,
+                                 49200, 3478, request)),
+        rec(1737752831, 0, _udp4('10.20.8.1', '10.20.8.100', MAC_CLIENT, MAC_SERVER,
+                                 3478, 49200, response)),
+    ]
+
+
+def legacy_150_udp_10_20_9_1_500_10_20_9_100_500():
+    """UDP 10.20.9.100:500 <-> 10.20.9.1:500, 2 packets"""
+    return [
+        rec(1737752840, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f908004500008800010000401153d80a1409640a14090101f401f400744339"
+            "aabbccdd1122"
+            "3344000000000000000001100200000000000000006c0d00002c00000001000000010000002001010001"
+            "000000180101"
+            "000080010007800200028003000180040002000000244d532d4e65676f74696174696f6e20446973636f"
+            "766572792043"
+            "617061626c65"
+        )),
+        rec(1737752841, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f908004500004c00010000401154140a1409010a14096401f401f400381760"
+            "112233445566"
+            "7788aabbccddeeff0011212022200000000000000030000000140000001001010001000000080100000c"
+        )),
+    ]
+
+
+def legacy_152_udp_10_20_11_1_716_10_20_11_100_49400():
+    """UDP 10.20.11.100:49400 <-> 10.20.11.1:716, 2 packets"""
+    return [
+        rec(1737752860, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f9080045000044000100004011501c0a140b640a140b01c0f802cc00306586"
+            "000000280000"
+            "0001123456780000000100028000000d00000201000d017465737475736572000000"
+        )),
+        rec(1737752861, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f908004500002c00010000401150340a140b010a140b6402ccc0f8001828ac"
+            "000000108000"
+            "00021234567800000002"
+        )),
+    ]
+
+
+def sec_imap_01():
+    """IMAP: * OK IMAP4rev1 Service Ready then A001 SELECT 'INBOX'"""
+    session = TCPSession('10.20.14.100', '10.20.14.1', 49600, 143, 1737752890,
+                         step=0.0, swapMacs=False)
+    return (session.handshake()
+            + session.pace(1.0)
+            + session.server(b'* OK IMAP4rev1 Service Ready\r\n')
+            + session.client(b'A001 SELECT "INBOX"\r\n')
+            + session.server(b'* 1 FETCH (BODY[HEADER.FIELDS (FROM TO CC SUBJECT)] {150}\r\n'
+                             b'From: alice@example.com\r\n'
+                             b'To: bob@example.com\r\n'
+                             b'Cc: carol@example.com\r\n'
+                             b'Subject: Test Email Subject\r\n'
+                             b'\r\n'
+                             b')\r\n'
+                             b'A002 OK FETCH completed\r\n'))
+
+
+def legacy_156_udp_10_20_15_1_88_10_20_15_100_49700():
+    """UDP 10.20.15.100:49700 <-> 10.20.15.1:88, 2 packets"""
+    return [
+        rec(1737752900, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f90800450000b600010000401147aa0a140f640a140f01c224005800a252ba"
+            "6a8197308194"
+            "a103020105a20302010aa48187308184a00703050040810010a1153013a003020101a10c300a1b087465"
+            "737475736572"
+            "a20d1b0b4558414d504c452e434f4da320301ea003020102a11730151b066b72627467741b0b4558414d"
+            "504c452e434f"
+            "4da511180f32303330313233313233353935395aa611180f32303330313233313233353935395aa80b30"
+            "090201120201"
+            "11020117"
+        )),
+        rec(1737752901, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f908004500006000010000401148000a140f010a140f640058c224004cf262"
+            "7e423040a003"
+            "020105a10302011ea603020106a90d1b0b4558414d504c452e434f4daa20301ea003020102a11730151b"
+            "066b72627467"
+            "741b0b4558414d504c452e434f4d"
+        )),
+    ]
+
+
+def sec_oracle_03():
+    """An Oracle TNS exchange of 1 packet"""
+    session = TCPSession('10.20.16.100', '10.20.16.1', 49800, 1521,
+                         1737752910, step=0.0, clientSeq=3000, serverSeq=4000,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.pace(1.0)
+            + session.client(bytes.fromhex('007b0000010000000139012c000000000000000000000000005f00'
+                                           '1c28444553'
+                                            '4352495054494f4e3d28434f4e4e4543545f444154413d2853455'
+                                            '2564943455f'
+                                            '4e414d453d4f52434c29284349443d28484f53543d6462636c696'
+                                            '56e742e6578'
+                                            '616d706c652e636f6d2928555345523d6f7261757365722929292'
+                                            '9')))
+
+
+def legacy_158_udp_10_20_17_1_443_10_20_17_100_49900():
+    """UDP 10.20.17.100:49900 <-> 10.20.17.1:443, 1 packet"""
+    return [
+        rec(1737752920, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f908004500009700010000401143c90a1411640a141101c2ec01bb00831e43"
+            "16fefd000000"
+            "0000000000006e010000620000000000000062fefdfe74baaa41969e1eea0f154bebcd7c44b8e42e4c95"
+            "d9a52d43178f"
+            "d518040143000000041301c02f01000034000000150013000010746573742e6578616d706c652e636f6d"
+            "002b000302fe"
+            "fd000d0006000404010501000a0006000400170018"
+        )),
+    ]
+
+
+def sec_dcerpc_01():
+    """A DCE/RPC exchange of 2 packets"""
+    session = TCPSession('10.20.19.100', '10.20.19.1', 50100, 135, 1737752940,
+                         step=0.0, clientSeq=7000, serverSeq=8000,
+                         swapMacs=False)
+    return (session.handshake()
+            + session.pace(1.0)
+            + session.client(bytes.fromhex('05000b03100000004800000001000000d016d01600000000010000'
+                                           '0000000100'
+                                            '78563412341234121234123456789abc01000000045d888aeb1cc'
+                                            '9119fe80800'
+                                            '2b10486002000000'))
+            + session.client(bytes.fromhex('050000031000000028000000020000001000000000000300010000'
+                                           '0001000000'
+                                            '0100000001000000')))
+
+
+def sec_diameter_01():
+    """A Diameter exchange of 1 packet"""
+    session = TCPSession('10.20.21.100', '10.20.21.1', 50300, 3868,
+                         1737752960, step=0.0, clientSeq=11000,
+                         serverSeq=12000, swapMacs=False)
+    return (session.handshake()
+            + session.pace(1.0)
+            + session.client(bytes.fromhex('010000a88000010100000000000000010000000100000108400000'
+                                           '1a636c6965'
+                                            '6e742e6578616d706c652e636f6d0000000001284000001365786'
+                                            '16d706c652e'
+                                            '636f6d00000001074000001573657373696f6e2d3132333435000'
+                                            '00000000001'
+                                            '40000014746573746469616d75736572000001254000001a73657'
+                                            '27665722e65'
+                                            '78616d706c652e636f6d00000000011b4000001a7365727665722'
+                                            'e6578616d70'
+                                            '6c652e636f6d0000')))
+
+
+def sec_rdp_01():
+    """A RDP exchange of 2 packets"""
+    session = TCPSession('10.20.22.100', '10.20.22.1', 50400, 3389,
+                         1737752970, step=0.0, clientSeq=13000,
+                         serverSeq=14000, swapMacs=False)
+    return (session.handshake()
+            + session.pace(1.0)
+            + session.client(bytes.fromhex('0300002d28e00000000100436f6f6b69653a206d73747368617368'
+                                           '3d72647075'
+                                            '7365720d0a0100080003000000'))
+            + session.server(bytes.fromhex('030000130ed000000001000200080001000000')))
+
+
+def sec_dns_mx_simple():
+    """A straightforward MX lookup and its single answer"""
+    return [
+        rec(1737752980, 0, _udp4('10.20.23.100', '10.20.23.1', MAC_CLIENT, MAC_SERVER,
+                                 54000, 53, _dns_query(0x3001, 'example.org', 'MX'))),
+        rec(1737752981, 0, _udp4('10.20.23.1', '10.20.23.100', MAC_CLIENT, MAC_SERVER,
+                                 53, 54000,
+                                 _dns(0x3001, 0x8580,
+                                      [_dns_question('example.org', 'MX')],
+                                      [_dns_rr('example.org', 'MX',
+                                               _dns_mx(10, 'mail.example.org'), ttl=3600)]))),
+    ]
+
+
+def sec_udp_ping_pong():
+    """A pair of fixed size packets on a port with no parser, padded out with
+    zeros"""
+    return [
+        rec(1737752982, 0, _udp4('10.20.24.100', '10.20.24.1', MAC_CLIENT, MAC_SERVER,
+                                 55000, 9999, b'PING'.ljust(54, b'\0'))),
+        rec(1737752983, 0, _udp4('10.20.24.1', '10.20.24.100', MAC_CLIENT, MAC_SERVER,
+                                 9999, 55000, b'PONG'.ljust(54, b'\0'),
+                                 tos=0xb8)),           # the answer comes back marked
+    ]
+
+
+def sec_ntp_exchange():
+    """An NTPv4 request and the answer from a stratum 1 server on GPS"""
+    return [
+        rec(1737752984, 0, _udp4('10.20.25.100', '10.20.25.1', MAC_CLIENT, MAC_SERVER,
+                                 55001, 123, _ntp(0, 4, 3, poll=6, precision=-20))),
+        rec(1737752985, 0, _udp4('10.20.25.1', '10.20.25.100', MAC_CLIENT, MAC_SERVER,
+                                 123, 55001, _ntp(0, 4, 4, stratum=1, poll=6,
+                                                  precision=-20, refid=b'GPS'))),
+    ]
+
+
+def legacy_167_udp_10_20_26_1_162_10_20_26_100_55002():
+    """UDP 10.20.26.100:55002 <-> 10.20.26.1:162, 1 packet"""
+    return [
+        rec(1737752986, 0, bytes.fromhex(
+            "942a6fee8c836a70c5aff1f908004500004f00010000401132110a141a640a141a01d6da00a2003b67e8"
+            "303102010104"
+            "067075626c6963a72402010102010002010030193017060a2b06010603010104010006092b0601060301"
+            "010503"
+        )),
+    ]
+
+
+def sec_ssh_04():
+    """SSH over TCP: SSH-2.0-OpenSSH_8.9 then SSH-2.0-ArkimeTest_1.0"""
+    session = TCPSession('10.20.27.100', '10.20.27.1', 56000, 22, 1737752990,
+                         serverSeq=5000, swapMacs=False)
+    return (session.handshake()
+            + session.server(b'SSH-2.0-OpenSSH_8.9\r\n')
+            + session.client(b'SSH-2.0-ArkimeTest_1.0\r\n')
+            + session.client(bytes.fromhex('000000f00614000000000000000000000000000000000000002f63'
+                                           '7572766532'
+                                            '353531392d7368613235362c6469666669652d68656c6c6d616e2'
+                                            'd67726f7570'
+                                            '31342d736861323536000000187373682d656432353531392c727'
+                                            '3612d736861'
+                                            '322d353132000000216165733235362d67636d406f70656e73736'
+                                            '82e636f6d2c'
+                                            '6165733132382d637472000000216165733235362d67636d406f7'
+                                            '0656e737368'
+                                            '2e636f6d2c6165733132382d6374720000000d686d61632d73686'
+                                            '1322d323536'
+                                            '0000000d686d61632d736861322d323536000000046e6f6e65000'
+                                            '000046e6f6e'
+                                            '6500000000000000000000000000000000000000'))
+            + session.server(bytes.fromhex('000001680514000000000000000000000000000000000000002f63'
+                                           '7572766532'
+                                            '353531392d7368613235362c6469666669652d68656c6c6d616e2'
+                                            'd67726f7570'
+                                            '31342d736861323536000000257373682d656432353531392c727'
+                                            '3612d736861'
+                                            '322d3531322c7273612d736861322d32353600000038616573323'
+                                            '5362d67636d'
+                                            '406f70656e7373682e636f6d2c6165733132382d67636d406f706'
+                                            '56e7373682e'
+                                            '636f6d2c6165733235362d637472000000386165733235362d676'
+                                            '36d406f7065'
+                                            '6e7373682e636f6d2c6165733132382d67636d406f70656e73736'
+                                            '82e636f6d2c'
+                                            '6165733235362d6374720000001b686d61632d736861322d32353'
+                                            '62c686d6163'
+                                            '2d736861322d3531320000001b686d61632d736861322d3235362'
+                                            'c686d61632d'
+                                            '736861322d353132000000156e6f6e652c7a6c6962406f70656e7'
+                                            '373682e636f'
+                                            '6d000000156e6f6e652c7a6c6962406f70656e7373682e636f6d0'
+                                            '00000000000'
+                                            '000000000000000000000000'))
+            + session.server(bytes.fromhex('000000400721000000330000000b7373682d656432353531390000'
+                                           '0020000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000')))
+
+
+def sec_mqtt_02():
+    """MQTT over TCP: 22 sensors/temperature {'temp': 22.5, 'unit': 'C'}"""
+    session = TCPSession('10.20.28.100', '10.20.28.1', 57000, 1883,
+                         1737753000, serverSeq=5000, swapMacs=False)
+    return (session.handshake()
+            + session.client(bytes.fromhex('104800044d51545404ce003c000f61726b696d652d746573742d30'
+                                           '3031000e64'
+                                            '6576696365732f73746174757300076f66666c696e65000874657'
+                                            '37475736572'
+                                            '00087465737470617373'))
+            + session.server(bytes.fromhex('20020000'))
+            + session.client(b'22\x00\x13sensors/temperature\x00\x01{"temp": 22.5, "unit": "C"}')
+            + session.server(bytes.fromhex('40020001')))
+
+
+def sec_radius_tunnel_endpoint():
+    """An access request and an accept carrying a tunnel client endpoint"""
+    auth = bytes(range(1, 17))
+    return [
+        rec(1737753010, 0, _udp4('10.20.29.100', '10.20.29.1', MAC_CLIENT, MAC_SERVER,
+                                 58000, 1812,
+                                 _radius(1, 1, auth,
+                                         [_radius_attr(1, b'testuser'),
+                                          _radius_attr(4, socket.inet_aton('10.20.29.1'))]))),
+        rec(1737753011, 0, _udp4('10.20.29.1', '10.20.29.100', MAC_CLIENT, MAC_SERVER,
+                                 1812, 58000,
+                                 _radius(2, 1, auth,
+                                         [_radius_attr(66, b'192.168.100.50'),
+                                          _radius_attr(8, socket.inet_aton('172.16.1.100'))]))),
+    ]
+
+
+def sec_tls_05():
+    """A TLS session with 2 data packets"""
+    session = TCPSession('10.20.30.100', '10.20.30.1', 59000, 443, 1737753020,
+                         serverSeq=5000, swapMacs=False)
+    return (session.handshake()
+            + session.client(bytes.fromhex('160301002d01000029030301010101010101010101010101010101'
+                                           '0101010101'
+                                            '0101010101010101010101000002002f0100'))
+            + session.server(bytes.fromhex('160303032702000026030302020202020202020202020202020202'
+                                           '0202020202'
+                                            '020202020202020202020200002f000b0002f90002f60002f3308'
+                                            '202ef308201'
+                                            'd7a00302010202041234abcd300d06092a864886f70d01010b050'
+                                            '0302f310b30'
+                                            '09060355040613025553310f300d060355040a0c0654657374434'
+                                            '1310f300d06'
+                                            '035504030c0654657374434130281711323530313135313230303'
+                                            '0302b303533'
+                                            '30181332303236303131353132303030302d30383030303b310b3'
+                                            '00906035504'
+                                            '0613025553310f300d060355040a0c06545a54657374311b30190'
+                                            '6035504030c'
+                                            '12747a746573742e6578616d706c652e636f6d30820121300d060'
+                                            '92a864886f7'
+                                            '0d01010105000382010e003082010902820100010101010101010'
+                                            '10101010101'
+                                            '01010101010101010101010101010101010101010101010101010'
+                                            '10101010101'
+                                            '01010101010101010101010101010101010101010101010101010'
+                                            '10101010101'
+                                            '01010101010101010101010101010101010101010101010101010'
+                                            '10101010101'
+                                            '01010101010101010101010101010101010101010101010101010'
+                                            '10101010101'
+                                            '01010101010101010101010101010101010101010101010101010'
+                                            '10101010101'
+                                            '01010101010101010101010101010101010101010101010101010'
+                                            '10101010101'
+                                            '01010101010101010101010101010101010101010101010101010'
+                                            '10101010101'
+                                            '010101010101010101010101010101010101010203010001300d0'
+                                            '6092a864886'
+                                            'f70d01010b0500038201010000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '00000000000000000000000000000000000000000000000000000'
+                                            '00000000000'
+                                            '000000000000000000000000')))
+
+
+def sec_vxlan_gpe():
+    """A DNS-shaped packet inside VXLAN on the GPE port, sent once each way.
+    There is no inner ethernet frame here, just the inner IP, and the reserved
+    field of the VXLAN header is set to one."""
+    inner = _ip4_raw('192.0.2.10', '192.0.2.20', 17,
+                     _udp('192.0.2.10', '192.0.2.20', 12345, 53, bytes(12)))
+    body = _vxlan(54321, inner, reserved=1)
+    macs = (bytes.fromhex('001122334455'), bytes.fromhex('aabbccddeeff'))
+    return [
+        rec(1748736300, 0, _udp4('10.40.9.1', '10.40.9.100', macs[0], macs[1],
+                                 40000, 4790, body)),
+        rec(1748736300, 10000, _udp4('10.40.9.100', '10.40.9.1', macs[0], macs[1],
+                                     4790, 40000, body)),
+    ]
+
+
+def sec_dhcpv6_relay():
+    """A DHCPv6 solicit relayed on, and the reply coming back. Both carry a
+    client identifier built from a link layer address."""
+    def relay(msgType, innerType, mac):
+        inner = (bytes([innerType]) + bytes.fromhex('abcdef') +      # transaction id
+                 struct.pack('>HH', 1, 10) +                         # option 1, client id
+                 struct.pack('>HH', 3, 1) + bytes.fromhex(mac))      # DUID from a link layer address
+        return (bytes([msgType, 0]) +                                # message type, hop count
+                socket.inet_pton(socket.AF_INET6, '2001:db8:dc::1') +
+                socket.inet_pton(socket.AF_INET6, '2001:db8:dc::2') +
+                struct.pack('>HH', 9, len(inner)) + inner)           # option 9, the relayed message
+
+    client, server = '2001:db8:dc::100', '2001:db8:dc::200'
+    cmac, smac = bytes.fromhex('02deadbeef01'), bytes.fromhex('02deadbeef02')
+    return [
+        rec(1748736301, 0,
+            _eth(smac, cmac, 0x86dd,
+                 _ipv6(client, server, 17,
+                       _udp6(client, server, 546, 547,
+                             relay(0x0c, 1, '02deadbeef01'),         # relay forward, solicit
+                             checksum=0xffff)))),                    # not computed in this capture
+        rec(1748736302, 0,
+            _eth(cmac, smac, 0x86dd,
+                 _ipv6(server, client, 17,
+                       _udp6(server, client, 547, 546,
+                             relay(0x0d, 2, '02deadbeef02'),         # relay reply, advertise
+                             checksum=0xffff)))),
+    ]
+
+
+def sec_geneve_dns():
+    """A DNS question and answer tunnelled through GENEVE. Neither the outer
+    nor the inner UDP checksum is filled in here."""
+    def tunnel(innerSrc, innerDst, sport, dport, dns, smac, dmac, ipid):
+        inner = _ip4_raw(innerSrc, innerDst, 17,
+                         _udp(innerSrc, innerDst, sport, dport, dns, checksum=0),
+                         ipid=ipid)
+        return _geneve(0x123456, _eth(dmac, smac, 0x0800, inner))
+
+    innerMacs = (bytes.fromhex('aabbcc111101'), bytes.fromhex('aabbcc111102'))
+    query = _dns_query(0x1234, 'example.com')
+    answer = _dns(0x1234, 0x8180, [_dns_question('example.com')],
+                  [_dns_rr(DNS_QUESTION_NAME, 'A', _dns_a('93.184.216.34'), ttl=60)])
+    return [
+        rec(1748736303, 0,
+            _eth_ip('10.222.222.10', '10.222.222.20',
+                    bytes.fromhex('02dead010001'), bytes.fromhex('02dead010002'), 17,
+                    _udp('10.222.222.10', '10.222.222.20', 12345, 6081,
+                         tunnel('10.111.111.10', '10.111.111.20', 5353, 53, query,
+                                innerMacs[0], innerMacs[1], 1), checksum=0))),
+        rec(1748736304, 0,
+            _eth_ip('10.222.222.20', '10.222.222.10',
+                    bytes.fromhex('02dead010002'), bytes.fromhex('02dead010001'), 17,
+                    _udp('10.222.222.20', '10.222.222.10', 6081, 12345,
+                         tunnel('10.111.111.20', '10.111.111.10', 53, 5353, answer,
+                                innerMacs[1], innerMacs[0], 2), checksum=0), ipid=2)),
+    ]
+
+
+def legacy_175_udp_10_99_99_10_10000_10_99_99_20_443():
+    """UDP 10.99.99.10:10000 <-> 10.99.99.20:443, 2 packets"""
+    return [
+        rec(1748736310, 0, bytes.fromhex(
+            "00005e000101001c7f8105320800450004fe742700007d11e9e30a63630a0a636314271001bb04ea7d57"
+            "cf0000000108"
+            "5354c48bc75080b2000044d022b5e3e5568d474a63f9993393f0cbda03277d89308b46569d5330ec1ae2"
+            "f90095139146"
+            "7ab88a1748960f26b39621da3edbc9fe8eea20267c8ad386b19132388da212a031ebbf0d3456a5b38746"
+            "2ed5f5df8be0"
+            "851edea6093b8775f4e6561995211151959470d05d5ace50bb6daabee9fcaa0b2bd3bd77d9b0a7db5a01"
+            "92e845ab9f08"
+            "504305fddf600e15643aa5047a2a898584e5e63743b3d7b9602f244864093dde61123576bd99e451e6a0"
+            "506f9914e938"
+            "626bad4b7657a73ad9bc9dbc15b9769421be9a7aa088c5c424eb9dbcaba1484e00d93619a9578aeac5e0"
+            "5266931f1cda"
+            "04055955613a44d16fa6f611a793b493fc5c65bce4980c6abf948b9ea2ef0253a63a0f296a7d0b94c934"
+            "8ad348dd213c"
+            "42a19bbf885444b4920414e1c204d887eca23bb65d7caeaa801b054183f9f4b2019cacbb9561fc156afa"
+            "886180888ec1"
+            "5d124b3cd91d606c26c1f748a1a6c352db3c03a6c9869fe7e7300ea432071862b76a3c7493f430171ac8"
+            "ec747eacb48a"
+            "90a96d1df081d3fd1f16b5717006047d516d96300cdb472d481ea9d177161e11eb0c6ca55e1f15ef27c3"
+            "c9e2c60baa24"
+            "a7bc4c0863f90e93f8a1457bf88995176fb09e7c462511f6c661bfb7a98dbfe4ba8d7e30671ee8a68ce7"
+            "47d7d853abd8"
+            "b29914cb4d164e65db0dd7366dac9bff1f24bcfb955d7324d3300b36d5087d0fb53feb3d78df65cfb62c"
+            "0fd4d55f578f"
+            "caf5d8897f0aed09e08ea019ada136fffaf23a81a610f0c83323e7488ad913458429b15ea477785c96ec"
+            "46f3b22527d2"
+            "4f7a517fb172bc29154978be5e77166a0f42e596eb9c122641436096542782aa45aeec8560287ab3d05c"
+            "e8b8ae9e8b6a"
+            "a94d2247023d12699ee0e9466eba037f693b46d5c06c220e103eb3cd41efc4767d080eeea533675ff12e"
+            "6d2e14ccea77"
+            "54e5abe2455d3b261058b3cae97f1d44cba6ff814a9ffa8b90a4f73005544bdb1ac9f1e30337583df9b4"
+            "301715fa5a06"
+            "d3bb5098ed6aa582deb903501aa51b6477e1a759a004ca26cc0ad532c21e2f088a36dce810fb0daeda37"
+            "fce2238f879e"
+            "13124190115e8eeff83135827f5d6aabbe11082e49d99fd7817bde04a1fa372010287bf4a75b88f6e4f1"
+            "cf7cd0b9b190"
+            "813b4f18ebc0fcaa044e9b9b76e6be45d658dad130ee55fec72edd08feecca2b4d163e0412a6c1e96336"
+            "dc9aaeb74404"
+            "531205c53324558f4d02ececa202793356be095f3fcb419c57a95a1f979c1b037dbf0361583bb12a067f"
+            "7d81366e03ae"
+            "17cbfd715151f1a211b64ad64f95f910c359a57237ad942615a4827cd79bce4580055eb15e9dbe2c16f3"
+            "babeae09bf48"
+            "381ec0b47b3d104141a640d28de34ab3b51b673615121142908734de829235b564bb55dbee40e08487ec"
+            "0480584e2b4c"
+            "8f2628b334d58757a68465f196a78ab91a88f1078ec0825d213b40b625f351461bc1e6a4950815faa06b"
+            "5d6b20326361"
+            "501893d1448d85364a28542224338ed7befcd4bc3bf1ec8e364aa7e33f834c8ab67793c2a137557090f4"
+            "cc710b3c0e1a"
+            "5e83737ebe3d97b4574c32f5c6a82ae007213b3903a27a70cc5a2a4e3b7679315e768d9b64cd761296dd"
+            "ee90d02c17a7"
+            "05aef6aefe6ef43084ee8bae0aad48f50665aa31b92f63a31b007b0da22577889fe351dce185ca5558a6"
+            "060fe79f54dd"
+            "a0121cc4b613a41eccb55067780b8511967fd6c931ed589e90cbe7280bc2fb5846adb3a31024468a237c"
+            "4607"
+        )),
+        rec(1748736311, 0, bytes.fromhex(
+            "00005e000101001c7f8105320800450004fe742800007d11e9e20a63630a0a636314271001bb04eac8d1"
+            "c40000000108"
+            "5354c48bc75080b2000044d0ea25c43f9f63439a8caa4f9b885404cfcd17bcd2b8c04dbd630b1b078d34"
+            "67f0da270194"
+            "3f82ac9da42ab6ddd2939cdef82fb439976f40d70a39d0f2f7559d596d0c6a63a713ffb99cd10441fcd4"
+            "d7e6b146a1e7"
+            "620061cd78de1f5f09b11a85f3e73be3233d664062d58e596296ce9923d16e8c0570e7bbf696f845cd19"
+            "716109b6dcbe"
+            "6fb10d3bbef6c84fe0082240a91ec18645a2cdef86f3023843ccf9f432376bff4812e2ff74facd3fff6d"
+            "8a0976b5b47a"
+            "d7f23965f63b4981babde00430559964c1dee2a5ced5f4c952af311e00eee7b042394139451e0a128afc"
+            "9737cf44d427"
+            "38b88264625d4f87dcf11e477fa6fe77b582156a88d4ea99562019591712c1366058b147e7f12bc2879a"
+            "61eb03043d70"
+            "c30b3cd456879ee6c1199f2af9c879c4dac2e9c61bb4ad3eba73a742c0d696f328f79a167a58a06a3871"
+            "c33d14cf42f6"
+            "1fd7347d5a23bd095c6fc8dca1fb1afc1aad833ffd823102c1a0a23ba912d7711ea009d9ce6c138853ed"
+            "070e0a12ae3e"
+            "10dcfe79ded7c47aa3a03a4ba1a8535599c1ad49f17b27eff2943f980db9307283899ec4daa0c5b8d148"
+            "1da65dbb9556"
+            "0296347148b1b461e2363ea737e0c65ab3f2013a026f8e9133a278200eb282e0c8c59a2e9f003a4b2a95"
+            "c0a80f48674e"
+            "39c79964ec171041b5423e75f77ede6322f7d0599c3206f6d97998081022fb2a74d8d04c370f5ea2a1d5"
+            "e13401874197"
+            "c2f71a5d695d9b66393b1536ce26d6e1a3cafa3fca428b7f85c4bbec39778bbf14e2aef005361ba002aa"
+            "affa19a79046"
+            "ddf4d56138a81c98654b49a8627356112bc3a6214c38400265bd9920e3b7e63ff1e40bbb45c7d2c9e06d"
+            "d9f6a759d7b0"
+            "3e3e5613af32ba23ed3e264390fde74300dfe5773f1df1fd32c3c71b27847c5666eb051111e3b9af9ce8"
+            "40b47e3dc583"
+            "caa9824f929dcc0e46d9c4c6154ec8f00ec8808c496f48310ebfe5ef432662cd9103129afcab3cd2c25a"
+            "10f470362ab4"
+            "5800cd1e6af69ed7894fb151a8518dd68ff8c1b1284e2a34ae8acb6abe6b057e1d6201142596c1513896"
+            "44a9cdd396d6"
+            "53998ce85dbff20a752c2bd78eeefbc0906d197f0fbff50478f141d9ef436047258cd3aafbd046a88224"
+            "93190f4ea7b6"
+            "e5907f7df544dd097a4972aee9c971e9a686a807dbce8eb2e22d2b159562b79c38ef06421f8927b64225"
+            "c4da9f71b67c"
+            "eecb8c3528ff67deba2c203e76eabaf28df0f528525d06787ea5ee07c0eb684e87e6c307046a8083d46c"
+            "26db791c7d04"
+            "07ea3eb1145b21248ed91233ec0b7ea97d3758c914f1e4ae736be849717ca06d225b817fb621588970cf"
+            "805355d988cf"
+            "2d35eba338523e4bebb0c555329ac0c409d5bb5d49cfc1deb32f0bd106ff445d4ddd9a6dff33434af321"
+            "7a9b17fb74f5"
+            "22773589397a089c7df22341e805a5581610514b54c5fd289b87e65bbf90f135394b9204e9897b58b83c"
+            "aab4fa96ec87"
+            "662ffcd6cf12ea8f4d90b8d2aeca4743eb2c354f6e263702cd1b14caf30415fc346aa440e78d770f4e57"
+            "71aad60c0c71"
+            "d6bb5f3f8b900dd4ae1b2abe9b9fd2aaf930f30013c44dea244dc5b679dbe6776c968b90d6d6909967c9"
+            "d33485c89ca1"
+            "d60d4bc4be75783d4c7317215322f3920959b93e0aa022513088e2e8b4b8a7e94698e7a5e8f33cd79983"
+            "cb33dd656b94"
+            "d615053e75d8107d23ec0131bb57a5ea3731d7df0537254185975f8320b95b558e4f70363a86a16cfcbd"
+            "12ee"
+        )),
+    ]
+
+
+def sec_netflow5_v4():
+    """NetFlow v5 over IPv4"""
+    return _flow_export_v4(1700000001, '10.0.0.1', '10.0.0.2', 40000, 2055, _netflow5())
+
+
+def sec_netflow5_v6():
+    """The same NetFlow v5 datagram over IPv6"""
+    return _flow_export_v6(1700000002, '2001:db8::1', '2001:db8::2', 40000, 2055, _netflow5())
+
+
+def sec_netflow7_v4():
+    """NetFlow v7 over IPv4"""
+    return _flow_export_v4(1700000003, '10.0.0.3', '10.0.0.4', 40001, 2055, _netflow7())
+
+
+def sec_netflow7_v6():
+    """The same NetFlow v7 datagram over IPv6"""
+    return _flow_export_v6(1700000004, '2001:db8::3', '2001:db8::4', 40001, 2055, _netflow7())
+
+
+def sec_netflow9_v4():
+    """NetFlow v9 over IPv4"""
+    return _flow_export_v4(1700000005, '10.0.0.5', '10.0.0.6', 40002, 2055, _netflow9())
+
+
+def sec_netflow9_v6():
+    """The same NetFlow v9 datagram over IPv6"""
+    return _flow_export_v6(1700000006, '2001:db8::5', '2001:db8::6', 40002, 2055, _netflow9())
+
+
+def sec_ipfix_v4():
+    """IPFIX over IPv4, on its own port"""
+    return _flow_export_v4(1700000007, '10.0.0.7', '10.0.0.8', 40003, 4739, _ipfix())
+
+
+def sec_ipfix_v6():
+    """The same IPFIX message over IPv6"""
+    return _flow_export_v6(1700000008, '2001:db8::7', '2001:db8::8', 40003, 4739, _ipfix())
+
+
+def sec_sflow_v4():
+    """sFlow over IPv4"""
+    return _flow_export_v4(1700000009, '10.0.0.9', '10.0.0.10', 40004, 6343, _sflow())
+
+
+def sec_sflow_v6():
+    """The same sFlow datagram over IPv6"""
+    return _flow_export_v6(1700000010, '2001:db8::9', '2001:db8::a', 40004, 6343, _sflow())
+
+
+def sec_dns_edns_badvers():
+    """An EDNS(0) answer whose extended rcode is 1, which with the header rcode
+    of 0 makes rcode 16, BADVERS"""
+    return [
+        rec(1700000020, 0, _udp4('10.2.1.100', '10.2.1.1', MAC_CLIENT, MAC_SERVER,
+                                 33001, 53,
+                                 _dns_query(0x1234, 'edns-badvers.example.com'))),
+        rec(1700000020, 10000, _udp4('10.2.1.1', '10.2.1.100', MAC_SERVER, MAC_CLIENT,
+                                 53, 33001,
+                                 _dns(0x1234, 0x8580,
+                                      [_dns_question('edns-badvers.example.com')],
+                                      additional=[_dns_opt(extendedRcode=1)]))),
+    ]
+
+
+def sec_dns_tcp_01():
+    """A DNS TCP session with 1 data packet"""
+    session = TCPSession('10.2.2.100', '10.2.2.1', 33002, 53, 1700000020,
+                         usec=20000, step=0.01, serverSeq=9000)
+    return (session.handshake()
+            + session.client(bytes.fromhex('00112222010000010000000000000000020001'))
+            + session.ack(SERVER)
+            + session.fin()
+            + session.fin(SERVER)
+            + session.ack())
+
+###############################################################################
+# Builders for the plainer packets that used to be hex in the LEGACY block
+###############################################################################
+# The pair of addresses most of these synthetic packets use
+MAC_CLIENT = bytes.fromhex('6a70c5aff1f9')
+MAC_SERVER = bytes.fromhex('942a6fee8c83')
+
+# The TCP sessions below draw their addresses from one of three pairs
+MACS_DEFAULT = (MAC_CLIENT, MAC_SERVER)
+MACS_SECOND = (bytes.fromhex('001122334455'), bytes.fromhex('66778899aabb'))
+MACS_THIRD = (bytes.fromhex('001122334401'), bytes.fromhex('001122334402'))
+
+
+def _csum(data):
+    """The ones complement checksum IP, ICMP, UDP and IGMP all use"""
+    if len(data) & 1:
+        data += b'\0'
+    s = sum(struct.unpack('>%dH' % (len(data) // 2), data))
+    while s >> 16:
+        s = (s & 0xffff) + (s >> 16)
+    return (~s) & 0xffff
+
+
+def _eth(dmac, smac, ethertype, body):
+    return dmac + smac + struct.pack('>H', ethertype) + body
+
+
+def _icmp(icmpType, code, body, checksum=None):
+    """ICMP header with its checksum over type, code and body"""
+    head = bytes([icmpType, code]) + b'\0\0'
+    if checksum is None:
+        checksum = _csum(head + body)
+    return bytes([icmpType, code]) + struct.pack('>H', checksum) + body
+
+
+def _icmp_echo(data=b'', ident=0, sequence=0):
+    """An echo request, which is type 8 with an identifier and sequence"""
+    return _icmp(8, 0, struct.pack('>HH', ident, sequence) + data)
+
+
+def _ip4_raw(src, dst, proto, payload, ipid=1, ttl=64, tos=0):
+    """Just the IPv4 header and payload, for the ones that go inside something
+    else or behind a VLAN tag"""
+    ip = struct.pack('>BBHHHBBH4s4s', 0x45, tos, 20 + len(payload), ipid, 0, ttl,
+                     proto, 0, socket.inet_aton(src), socket.inet_aton(dst))
+    return ip[:10] + struct.pack('>H', _csum(ip)) + ip[12:] + payload
+
+
+def _vlan(vid, ethertype, body):
+    """One 802.1Q tag: priority and CFI zero, then the id and what follows"""
+    return struct.pack('>HH', vid, ethertype) + body
+
+
+def _ipv6(src, dst, nextHeader, payload, hopLimit=64):
+    return (struct.pack('>IHBB', 6 << 28, len(payload), nextHeader, hopLimit) +
+            socket.inet_pton(socket.AF_INET6, src) +
+            socket.inet_pton(socket.AF_INET6, dst) + payload)
+
+
+def _icmp6(icmpType, code, body, src, dst):
+    """ICMPv6, whose checksum covers an IPv6 pseudo header as well"""
+    head = bytes([icmpType, code]) + b'\0\0' + body
+    pseudo = (socket.inet_pton(socket.AF_INET6, src) +
+              socket.inet_pton(socket.AF_INET6, dst) +
+              struct.pack('>IBBBB', len(head), 0, 0, 0, 58))
+    return bytes([icmpType, code]) + struct.pack('>H', _csum(pseudo + head)) + body
+
+
+def _udp4(src, dst, smac, dmac, sport, dport, payload, checksum=None, tos=0,
+          ipid=1):
+    """Ethernet, IPv4 and UDP with the checksum filled in"""
+    return _eth_ip(src, dst, smac, dmac, 17,
+                   _udp(src, dst, sport, dport, payload, checksum), tos=tos,
+                   ipid=ipid)
+
+
+def _udp(src, dst, sport, dport, payload, checksum=None):
+    """Just the UDP header and payload, for the ones inside a tunnel"""
+    u = struct.pack('>HHHH', sport, dport, 8 + len(payload), 0)
+    if checksum is None:
+        pseudo = (socket.inet_aton(src) + socket.inet_aton(dst) +
+                  struct.pack('>BBH', 0, 17, 8 + len(payload)))
+        checksum = _csum(pseudo + u + payload)
+    return u[:6] + struct.pack('>H', checksum) + payload
+
+
+def _udp6(src, dst, sport, dport, payload, checksum=None):
+    """UDP over IPv6, whose checksum covers an IPv6 pseudo header"""
+    u = struct.pack('>HHHH', sport, dport, 8 + len(payload), 0)
+    if checksum is None:
+        pseudo = (socket.inet_pton(socket.AF_INET6, src) +
+                  socket.inet_pton(socket.AF_INET6, dst) +
+                  struct.pack('>IBBBB', 8 + len(payload), 0, 0, 0, 17))
+        checksum = _csum(pseudo + u + payload)
+    return u[:6] + struct.pack('>H', checksum) + payload
+
+
+def _tcp(sport, dport, seq, ack, flags, payload=b'', window=8192,
+         checksum=0, urgent=0):
+    """A TCP header with no options. The checksums in these captures are not
+    all computed, so they are passed in."""
+    return (struct.pack('>HHIIBBHHH', sport, dport, seq, ack, 5 << 4, flags,
+                        window, checksum, urgent) + payload)
+
+
+def _vxlan(vni, frame, reserved=0):
+    """VXLAN: the one flag that says the id is valid, then the 24 bit id"""
+    return struct.pack('>II', 0x08000000 | reserved, vni << 8) + frame
+
+
+def _geneve(vni, frame, protocol=0x6558):
+    """GENEVE with no options. 0x6558 means an ethernet frame follows."""
+    return struct.pack('>BBHI', 0, 0, protocol, vni << 8) + frame
+
+
+def _gtp(teid, payload, msgType=0xff):
+    """GTP-U version 1. Message type 0xff is a user data packet."""
+    return struct.pack('>BBHI', 0x30, msgType, len(payload), teid) + payload
+
+
+def _sctp_init(sport, dport, verificationTag, initiateTag, initialTsn,
+               rwnd=0xffff, outStreams=10, inStreams=10, checksum=0):
+    """An SCTP packet holding one INIT chunk. The checksum is not computed in
+    these captures."""
+    chunk = (bytes([1, 0]) + struct.pack('>H', 20) +      # type 1 is INIT
+             struct.pack('>IIHHI', initiateTag, rwnd, outStreams, inStreams,
+                         initialTsn))
+    return struct.pack('>HHII', sport, dport, verificationTag, checksum) + chunk
+
+
+def _stun_attr(attrType, value):
+    """One STUN attribute, padded out to a multiple of four bytes"""
+    return (struct.pack('>HH', attrType, len(value)) + value +
+            bytes(-len(value) % 4))
+
+
+def _stun_address(ip, port, xor=False):
+    """A STUN address attribute. The xor flavour hides the port and address
+    behind the magic cookie."""
+    address = struct.unpack('>I', socket.inet_aton(ip))[0]
+    if xor:
+        port ^= STUN_COOKIE >> 16
+        address ^= STUN_COOKIE
+    return bytes([0, 1]) + struct.pack('>HI', port, address)   # family 1 is IPv4
+
+
+def _stun(msgType, transactionId, attributes):
+    body = b''.join(attributes)
+    return (struct.pack('>HHI', msgType, len(body), STUN_COOKIE) +
+            transactionId + body)
+
+
+def _radius(code, identifier, authenticator, attributes, length=None):
+    """A RADIUS message. The length normally follows from the attributes."""
+    body = b''.join(attributes)
+    if length is None:
+        length = 20 + len(body)
+    return (bytes([code, identifier]) + struct.pack('>H', length) +
+            authenticator + body)
+
+
+def _radius_attr(attrType, value, length=None):
+    """One attribute. Its length counts the type and length bytes too."""
+    return bytes([attrType, 2 + len(value) if length is None else length]) + value
+
+
+def _tftp(opcode, rest=b''):
+    """A TFTP packet: the opcode and whatever that opcode carries"""
+    return struct.pack('>H', opcode) + rest
+
+
+def _nbns_name(name, suffix=0x00):
+    """A NetBIOS name on the wire: padded to 15 characters plus a service
+    suffix, then every byte split into two nibbles offset by 'A'"""
+    raw = name.ljust(15)[:15].encode() + bytes([suffix])
+    out = b''
+    for b in raw:
+        out += bytes([ord('A') + (b >> 4), ord('A') + (b & 0x0f)])
+    return bytes([len(out)]) + out + b'\0'
+
+
+def _ber(tag, value, length=None):
+    """One BER element, with the short form length these packets all use"""
+    return bytes([tag, len(value) if length is None else length]) + value
+
+
+def _gre(protocol, body, sequence=None):
+    """A GRE header. The only flag ever set here is the sequence number one,
+    which ERSPAN requires."""
+    if sequence is None:
+        return struct.pack('>HH', 0, protocol) + body
+    return struct.pack('>HHI', 0x1000, protocol, sequence) + body
+
+
+def _mpls(label, body, exp=0, bottomOfStack=1, ttl=0):
+    return struct.pack('>I', (label << 12) | (exp << 9) |
+                       (bottomOfStack << 8) | ttl) + body
+
+
+def _pppoe(sessionId, protocol, body, code=0x00):
+    """A PPPoE session header and the PPP protocol that follows it"""
+    return (bytes([0x11, code]) + struct.pack('>HH', sessionId,
+                                              len(body) + 2) +
+            struct.pack('>H', protocol) + body)
+
+
+def _ntp(leap, version, mode, stratum=0, poll=0, precision=0, refid=b'',
+         rest=b''):
+    """A 48 byte NTP message, zero from the root delay on unless given"""
+    head = (bytes([(leap << 6) | (version << 3) | mode, stratum, poll,
+                   precision & 0xff]) +
+            struct.pack('>II', 0, 0) +            # root delay, root dispersion
+            refid.ljust(4, b'\0') + rest)
+    return head.ljust(48, b'\0')
+
+
+def _lldp_tlv(tlvType, value):
+    return struct.pack('>H', (tlvType << 9) | len(value)) + value
+
+
+def _esp(spi, sequence, ciphertext):
+    return struct.pack('>II', spi, sequence) + ciphertext
+
+
+def _ah(nextHeader, spi, sequence, icv):
+    """An AH header. The payload length counts 32 bit words beyond the first
+    two, which is why it is len/4 - 2 of the whole header."""
+    hdr = struct.pack('>BBHII', nextHeader, 0, 0, spi, sequence) + icv
+    return bytes([nextHeader, len(hdr) // 4 - 2]) + hdr[2:]
+
+
+def _arp(op, senderMac, senderIp, targetMac, targetIp):
+    """Ethernet and IPv4 ARP: op 1 is a request, 2 a reply"""
+    return (struct.pack('>HHBBH', 1, 0x0800, 6, 4, op) +
+            bytes.fromhex(senderMac) + socket.inet_aton(senderIp) +
+            bytes.fromhex(targetMac) + socket.inet_aton(targetIp))
+
+
+_DNS_TYPE = {'A': 1, 'NS': 2, 'CNAME': 5, 'SOA': 6, 'PTR': 12, 'MX': 15,
+             'TXT': 16, 'NB': 32, 'AAAA': 28, 'SRV': 33, 'OPT': 41, 'DS': 43,
+             'RRSIG': 46, 'NSEC': 47, 'HTTPS': 65, 'CAA': 257}
+
+STUN_COOKIE = 0x2112a442
+
+# A compression pointer to offset 12, which is where the question name starts
+DNS_QUESTION_NAME = b'\xc0\x0c'
+
+
+def _dns_name(name):
+    """A DNS name as length prefixed labels ending in a zero byte. Bytes are
+    passed through so a compression pointer can be given instead."""
+    if isinstance(name, bytes):
+        return name
+    if name == '':
+        return b'\0'                    # the root, one empty label
+    out = b''
+    for label in name.split('.'):
+        out += bytes([len(label)]) + label.encode()
+    return out + b'\0'
+
+
+def _dns_question(name, qtype='A', qclass=1):
+    return _dns_name(name) + struct.pack('>HH', _DNS_TYPE[qtype], qclass)
+
+
+def _dns_rr(name, rtype, rdata, ttl=300, rclass=1):
+    """One resource record: name, type, class, ttl and the length prefixed
+    record data"""
+    return (_dns_name(name) +
+            struct.pack('>HHIH', _DNS_TYPE[rtype], rclass, ttl, len(rdata)) +
+            rdata)
+
+
+def _dns(txid, flags, questions=(), answers=(), authority=(), additional=(),
+         counts=None):
+    """A DNS message. The counts normally come from the sections given, but
+    can be overridden where a capture deliberately disagrees with them."""
+    if counts is None:
+        counts = (len(questions), len(answers), len(authority), len(additional))
+    return (struct.pack('>HHHHHH', txid, flags, *counts) +
+            b''.join(questions) + b''.join(answers) +
+            b''.join(authority) + b''.join(additional))
+
+
+def _dns_query(txid, name, qtype='A', qclass=1, flags=0x0100):
+    """The common case: one question and nothing else"""
+    return _dns(txid, flags, [_dns_question(name, qtype, qclass)])
+
+
+def _dns_a(ip):
+    return socket.inet_aton(ip)
+
+
+def _dns_aaaa(ip):
+    return socket.inet_pton(socket.AF_INET6, ip)
+
+
+def _dns_mx(preference, name):
+    return struct.pack('>H', preference) + _dns_name(name)
+
+
+def _dns_txt(*strings):
+    """Character strings, each with a length byte of its own"""
+    return b''.join(bytes([len(x)]) + x.encode() for x in strings)
+
+
+def _dns_caa(flags, tag, value):
+    return bytes([flags, len(tag)]) + tag.encode() + value.encode()
+
+
+def _dns_opt(udpSize=4096, extendedRcode=0, version=0, flags=0, rdata=b''):
+    """The EDNS(0) pseudo record, which keeps the sender's UDP size in the
+    class field and the extended rcode and version in the ttl"""
+    return _dns_rr('', 'OPT', rdata, rclass=udpSize,
+                   ttl=(extendedRcode << 24) | (version << 16) | flags)
+
+
+def _igmp(igmpType, maxResponse, group, checksum=None):
+    """IGMP, whose checksum covers the whole message"""
+    body = bytes([igmpType, maxResponse]) + b'\0\0' + socket.inet_aton(group)
+    if checksum is None:
+        checksum = _csum(body)
+    return bytes([igmpType, maxResponse]) + struct.pack('>H', checksum) + socket.inet_aton(group)
+
+
+def _bootp(op, xid, chaddr, options, htype=1, hlen=6, flags=0,
+           ciaddr='0.0.0.0', yiaddr='0.0.0.0', siaddr='0.0.0.0',
+           giaddr='0.0.0.0'):
+    """A BOOTP/DHCP message. The server name and file fields are always zero
+    here, so the fixed part is padded out to the 236 bytes that come before
+    the magic cookie."""
+    fixed = (bytes([op, htype, hlen, 0]) +                # op htype hlen hops
+             struct.pack('>IHH', xid, 0, flags) +         # xid secs flags
+             socket.inet_aton(ciaddr) + socket.inet_aton(yiaddr) +
+             socket.inet_aton(siaddr) + socket.inet_aton(giaddr) +
+             bytes.fromhex(chaddr))                       # client hardware address
+    return fixed.ljust(236, b'\0') + bytes.fromhex('63825363') + options
+
+
+def _dhcp_option(code, value=b''):
+    return bytes([code, len(value)]) + value
+
+
+
+def _netflow5():
+    """One NetFlow v5 datagram holding a single flow record"""
+    header = (struct.pack('>HHIIII', 5, 1, 60000, 0x6553f100, 0, 1) +
+              bytes([0, 0]) + struct.pack('>H', 0))   # engine type and id, sampling
+    flow = (socket.inet_aton('10.1.1.1') + socket.inet_aton('10.2.2.2') +
+            socket.inet_aton('0.0.0.0') +             # next hop
+            struct.pack('>HH', 1, 2) +                # input and output interface
+            struct.pack('>II', 10, 1000) +            # packets, bytes
+            struct.pack('>II', 0, 60000) +            # first and last seen
+            struct.pack('>HH', 12345, 80) +
+            bytes([0, 0x10, 6, 0]) +                  # pad, tcp flags, protocol, tos
+            struct.pack('>HH', 0, 0) +                # source and destination AS
+            bytes([24, 24]) + bytes(2))               # prefix lengths, pad
+    return header + flow
+
+
+def _netflow7():
+    """A NetFlow v7 datagram. Its record sits four bytes further in than the
+    size of the v7 header alone would put it."""
+    header = struct.pack('>HHIIIII', 7, 1, 60000, 0x6553f100, 0, 1, 0)
+    flow = (socket.inet_aton('10.3.3.3') + socket.inet_aton('10.4.4.4') +
+            socket.inet_aton('0.0.0.0') +
+            struct.pack('>HH', 1, 2) +
+            struct.pack('>II', 5, 500) +
+            struct.pack('>II', 0, 60000) +
+            struct.pack('>HH', 54321, 443) +
+            bytes([0, 0x18, 6, 0]) +
+            struct.pack('>HH', 0, 0) +
+            bytes([24, 24]) + bytes(2) +
+            struct.pack('>I', 0))                     # router that shortcut the flow
+    return header + bytes(4) + flow
+
+
+def _netflow9():
+    """A NetFlow v9 datagram carrying just a template"""
+    template = (struct.pack('>HH', 256, 3) +          # template id, field count
+                struct.pack('>HH', 8, 4) +            # IPv4 source address
+                struct.pack('>HH', 12, 4) +           # IPv4 destination address
+                struct.pack('>HH', 2, 4))             # packet count
+    header = struct.pack('>HHIIII', 9, 1, 60000, 0x6553f100, 1, 42)
+    return header + struct.pack('>HH', 0, len(template) + 4) + template
+
+
+def _ipfix():
+    """An IPFIX message carrying the same template"""
+    template = (struct.pack('>HH', 256, 3) +
+                struct.pack('>HH', 8, 4) +
+                struct.pack('>HH', 12, 4) +
+                struct.pack('>HH', 2, 4))
+    body = struct.pack('>HH', 2, len(template) + 4) + template   # set id 2 is a template
+    return struct.pack('>HHIII', 10, 16 + len(body), 0x6553f100, 1, 99) + body
+
+
+def _sflow():
+    """An sFlow v5 datagram with no samples in it"""
+    return (struct.pack('>II', 5, 1) +                # version, IPv4 agent address
+            socket.inet_aton('10.99.99.99') +
+            struct.pack('>IIII', 1, 1, 60000, 0))     # sub agent, sequence, uptime, samples
+
+
+def _flow_export_v4(ts, src, dst, sport, dport, payload):
+    return [rec(ts, 0, _udp4(src, dst, MACS_SECOND[0], MACS_SECOND[1],
+                             sport, dport, payload, ipid=0x1234))]
+
+
+def _flow_export_v6(ts, src, dst, sport, dport, payload):
+    return [rec(ts, 0, _eth(MACS_SECOND[1], MACS_SECOND[0], 0x86dd,
+                            _ipv6(src, dst, 17,
+                                  _udp6(src, dst, sport, dport, payload))))]
+
+
+# Which side of a conversation a packet comes from
+CLIENT, SERVER = True, False
+
+
+class TCPSession:
+    """Builds one TCP conversation a packet at a time, keeping the sequence
+    and acknowledgement numbers straight and timing each packet on a fixed
+    grid. An "ack right after" packet is placed one microsecond behind the
+    one before it instead, which is what these captures do after a fin."""
+
+    def __init__(self, src, dst, sport, dport, start, usec=0, step=1.0,
+                 macs=MACS_DEFAULT, window=8192, ipid=1,
+                 clientSeq=1000, serverSeq=2000, ipv6=False, swapMacs=True):
+        self.src, self.dst = src, dst
+        self.sport, self.dport = sport, dport
+        self.smac, self.dmac = macs
+        self.window, self.ipid, self.ipv6 = window, ipid, ipv6
+        # Some of these captures keep the same addresses on the frame in both
+        # directions rather than swapping them
+        self.swapMacs = swapMacs
+        self.seq = {CLIENT: clientSeq, SERVER: serverSeq}
+        self.stepUsec = int(round(step * 1000000))
+        # The grid is stepped before each packet, so start one step behind
+        self.sec, self.usec = start, usec - self.stepUsec
+        self.lastSec, self.lastUsec = start, usec
+
+    def _time(self, bump):
+        if bump:
+            self.lastSec, self.lastUsec = self.lastSec, self.lastUsec + 1
+        else:
+            self.usec += self.stepUsec
+            while self.usec >= 1000000:
+                self.usec -= 1000000
+                self.sec += 1
+            self.lastSec, self.lastUsec = self.sec, self.usec
+        return self.lastSec, self.lastUsec
+
+    def _packet(self, fromClient, flags, data, bump):
+        if fromClient:
+            src, dst, sport, dport = self.src, self.dst, self.sport, self.dport
+            smac, dmac = self.smac, self.dmac
+        else:
+            src, dst, sport, dport = self.dst, self.src, self.dport, self.sport
+            smac, dmac = (self.dmac, self.smac) if self.swapMacs else (self.smac, self.dmac)
+        other = not fromClient
+        # A syn has nothing to acknowledge yet
+        ack = 0 if flags == 0x02 else self.seq[other]
+        tcp = struct.pack('>HHIIBBHHH', sport, dport, self.seq[fromClient], ack,
+                          5 << 4, flags, self.window, 0, 0) + data
+        if self.ipv6:
+            pseudo = (socket.inet_pton(socket.AF_INET6, src) +
+                      socket.inet_pton(socket.AF_INET6, dst) +
+                      struct.pack('>IBBBB', len(tcp), 0, 0, 0, 6))
+        else:
+            pseudo = (socket.inet_aton(src) + socket.inet_aton(dst) +
+                      struct.pack('>BBH', 0, 6, len(tcp)))
+        tcp = tcp[:16] + struct.pack('>H', _csum(pseudo + tcp)) + tcp[18:]
+
+        # A syn or a fin takes a sequence number of its own, data takes one per byte
+        self.seq[fromClient] += len(data) + (1 if flags & 0x03 else 0)
+
+        if self.ipv6:
+            frame = _eth(dmac, smac, 0x86dd, _ipv6(src, dst, 6, tcp))
+        else:
+            frame = _eth_ip(src, dst, smac, dmac, 6, tcp, ipid=self.ipid)
+        sec, usec = self._time(bump)
+        return [rec(sec, usec, frame)]
+
+    def pace(self, step):
+        """Change the spacing between the packets that follow. Several of
+        these captures put the whole handshake on one timestamp and only then
+        start stepping."""
+        self.stepUsec = int(round(step * 1000000))
+        return []
+
+    def syn(self):
+        return self._packet(CLIENT, 0x02, b'', False)
+
+    def synack(self):
+        return self._packet(SERVER, 0x12, b'', False)
+
+    def ack(self, side=CLIENT, bump=False):
+        return self._packet(side, 0x10, b'', bump)
+
+    def data(self, side, payload):
+        """One push with data on it"""
+        return self._packet(side, 0x18, payload, False)
+
+    def client(self, payload):
+        return self.data(CLIENT, payload)
+
+    def server(self, payload):
+        return self.data(SERVER, payload)
+
+    def fin(self, side=CLIENT):
+        return self._packet(side, 0x11, b'', False)
+
+    def rst(self, side=CLIENT):
+        return self._packet(side, 0x04, b'', False)
+
+    def handshake(self):
+        return self.syn() + self.synack() + self.ack()
+
+    def shutdown(self, first=CLIENT):
+        """Each side sends a fin and the other answers it a microsecond later"""
+        return (self.fin(first) + self.ack(not first, bump=True) +
+                self.fin(not first) + self.ack(first, bump=True))
+
+
+LEGACY_SECTIONS = [
+    sec_http_01,
+    sec_http_02,
+    sec_http_03,
+    sec_http_04,
+    sec_http_05,
+    sec_http_06,
+    sec_http_07,
+    sec_http_08,
+    sec_http_09,
+    sec_http_10,
+    sec_http_11,
+    sec_http_12,
+    sec_http_13,
+    sec_http_14,
+    sec_http_15,
+    sec_http_16,
+    sec_winrm_01,
+    sec_winrm_02,
+    sec_winrm_03,
+    sec_winrm_04,
+    sec_dns_dnssec_answers,
+    sec_dhcp_discover,
+    sec_http_17,
+    sec_ssh_01,
+    sec_smtp_01,
+    sec_irc_01,
+    sec_icmp_ping_pair,
+    sec_arp_request,
+    sec_arp_reply,
+    legacy_30_udp_10_0_9_1_161_10_0_9_100_54325,
+    sec_mysql_01,
+    sec_radius_minimal,
+    sec_smb_01,
+    sec_ldap_01,
+    sec_socks_01,
+    sec_postgres_01,
+    sec_oracle_01,
+    sec_tls_01,
+    sec_gre_icmp,
+    sec_bgp_01,
+    sec_ospf_hello,
+    sec_igmp_query,
+    sec_vxlan,
+    sec_lldp,
+    sec_rpc_portmap,
+    sec_rpc_nfs,
+    sec_tds_01,
+    sec_kerberos_as_req,
+    sec_dtls_client_hello,
+    sec_sctp_init,
+    legacy_52_ether_00fe_001122334431_09002b000005,
+    sec_ah,
+    sec_esp,
+    sec_erspan_on_ethernet,
+    sec_gtp,
+    sec_geneve,
+    sec_nsh,
+    sec_tls_02,
+    sec_pim_hello,
+    sec_mpls,
+    sec_pppoe,
+    sec_ether_8909,
+    legacy_64_udp_10_0_43_1_443_10_0_43_100_54345,
+    sec_bitcoin_version,
+    sec_ntp_client,
+    sec_sip_invite,
+    sec_mqtt_01,
+    sec_dns_ns_with_glue,
+    sec_dns_mx_with_glue,
+    sec_dns_cname_chain,
+    sec_dns_aaaa,
+    sec_dns_txt_spf,
+    sec_dns_caa,
+    sec_dns_https_svcb,
+    sec_dns_nsec,
+    sec_dns_punycode,
+    sec_dns_nxdomain,
+    sec_dns_servfail,
+    sec_llmnr_query,
+    sec_llmnr_response,
+    sec_mdns_query,
+    sec_mdns_response,
+    legacy_84_tcp_10_1_14_1_53_10_1_14_100_54321,
+    sec_dns_authentic_data,
+    sec_dns_checking_disabled,
+    sec_dns_answer_only,
+    sec_http_18,
+    sec_http_19,
+    sec_http_20,
+    sec_http_21,
+    sec_smtp_02,
+    sec_tls_03,
+    sec_ssh_02,
+    sec_dhcp_discover_full,
+    sec_dhcp_offer,
+    legacy_97_udp_10_2_8_1_161_10_2_8_100_55008,
+    sec_irc_02,
+    sec_mysql_02,
+    sec_kerberos_01,
+    sec_radius_access_request,
+    sec_ldap_02,
+    legacy_103_tcp_10_2_14_1_5432_10_2_14_100_55014,
+    sec_smb_02,
+    sec_socks_02,
+    sec_oracle_02,
+    legacy_108_udp_10_3_5_1_443_10_3_5_100_56005,
+    sec_tls_04,
+    sec_ftp_01,
+    sec_icmp_unreachable,
+    sec_icmp_time_exceeded,
+    sec_ssh_03,
+    legacy_114_udp_10_4_2_1_161_10_4_2_100_57002,
+    legacy_115_udp_10_4_2_1_161_10_4_2_100_57003,
+    sec_postgres_02,
+    sec_kerberos_02,
+    sec_radius_with_calling_station,
+    sec_mysql_03,
+    sec_ldap_03,
+    sec_irc_03,
+    sec_sctp_init_s1ap,
+    sec_bgp_02,
+    sec_icmp_vlan,
+    sec_icmp_qinq,
+    sec_vxlan_other_macs,
+    sec_gre_icmp_payload,
+    sec_icmp_ttl_extremes,
+    sec_udp_voip_port,
+    sec_udp_rtcp_port,
+    sec_icmp6_echo,
+    sec_tcp_urg_only,
+    sec_tcp_rst_only,
+    sec_tcp_fin_only,
+    sec_tcp_psh_only,
+    sec_dns_query_to_google,
+    sec_dns_query_from_resolver,
+    sec_geneve_with_vni,
+    sec_gre_erspan,
+    sec_icmp_oui_cisco,
+    sec_icmp_oui_vmware,
+    sec_icmp_oui_third,
+    sec_tftp_read,
+    sec_tftp_write,
+    sec_nbns_query,
+    sec_nbns_response,
+    sec_stun,
+    legacy_150_udp_10_20_9_1_500_10_20_9_100_500,
+    legacy_152_udp_10_20_11_1_716_10_20_11_100_49400,
+    sec_imap_01,
+    legacy_156_udp_10_20_15_1_88_10_20_15_100_49700,
+    sec_oracle_03,
+    legacy_158_udp_10_20_17_1_443_10_20_17_100_49900,
+    sec_dcerpc_01,
+    sec_diameter_01,
+    sec_rdp_01,
+    sec_dns_mx_simple,
+    sec_udp_ping_pong,
+    sec_ntp_exchange,
+    legacy_167_udp_10_20_26_1_162_10_20_26_100_55002,
+    sec_ssh_04,
+    sec_mqtt_02,
+    sec_radius_tunnel_endpoint,
+    sec_tls_05,
+    sec_vxlan_gpe,
+    sec_dhcpv6_relay,
+    sec_geneve_dns,
+    legacy_175_udp_10_99_99_10_10000_10_99_99_20_443,
+    sec_netflow5_v4,
+    sec_netflow5_v6,
+    sec_netflow7_v4,
+    sec_netflow7_v6,
+    sec_netflow9_v4,
+    sec_netflow9_v6,
+    sec_ipfix_v4,
+    sec_ipfix_v6,
+    sec_sflow_v4,
+    sec_sflow_v6,
+    sec_dns_edns_badvers,
+    sec_dns_tcp_01,
+]
+
+
+def legacy():
+    """The old LEGACY blob, byte for byte"""
+    out = struct.pack("<IHHiIII", 0xa1b2c3d4, 2, 4, 0, 0, LEGACY_SNAPLEN, LEGACY_LINKTYPE)
+    for section in LEGACY_SECTIONS:
+        for record in section():
+            out += record
+    return out
 
 
 def sec_icmpv6_haad():
@@ -1102,8 +4199,24 @@ def sec_krb5_biglen():
     CLI_MAC = bytes.fromhex('02aa00000b01')
     SRV_MAC = bytes.fromhex('02aa00000b02')
 
-    ASREQ_RECORD = bytes.fromhex('0000010d6a82010930820105a103020105a20302010aa31530133011a10402020080a20904073005a0030101ffa481e13081dea00703050040810010a1193017a003020101a110300e1b0c787878787878787878787824a21f1b1d78787878787878787878787878782e7878787878782e7878782e434f4da3323030a003020102a12930271b066b72627467741b1d78787878787878787878787878782e7878787878782e7878782e434f4da511180f32303337303931333032343830355aa611180f32303337303931333032343830355aa706020434eb6deba81630140201120201170202ff7b0201800201180202ff79a91d301b3019a003020114a112041078787878787878787878782020202020')
-    FAKE_RECORD = bytes.fromhex('000101006a82010930820105a103020105a20302010aa31530133011a10402020080a20904073005a0030101ffa481e13081dea00703050040810010a1193017a003020101a110300e1b0c787878787878787878787824a21f1b1d444553594e43444553594e4344452e53594e4345442e4241442e434f4da3323030a003020102a12930271b066b72627467741b1d444553594e43444553594e4344452e53594e4345442e4241442e434f4da511180f32303337303931333032343830355aa611180f32303337303931333032343830355aa706020434eb6deba81630140201120201170202ff7b0201800201180202ff79a91d301b3019a003020114a112041078787878787878')
+    ASREQ_RECORD = bytes.fromhex('0000010d6a82010930820105a103020105a20302010aa31530133011a1040202'
+                                 '0080a20904073005a0030101ffa481e13081dea00703050040810010a1193017'
+                                 'a003020101a110300e1b0c787878787878787878787824a21f1b1d7878787878'
+                                 '7878787878787878782e7878787878782e7878782e434f4da3323030a0030201'
+                                 '02a12930271b066b72627467741b1d78787878787878787878787878782e7878'
+                                 '787878782e7878782e434f4da511180f32303337303931333032343830355aa6'
+                                 '11180f32303337303931333032343830355aa706020434eb6deba81630140201'
+                                 '120201170202ff7b0201800201180202ff79a91d301b3019a003020114a11204'
+                                 '1078787878787878787878782020202020')
+    FAKE_RECORD = bytes.fromhex('000101006a82010930820105a103020105a20302010aa31530133011a10402020'
+                                '080a20904073005a0030101ffa481e13081dea00703050040810010a1193017a0'
+                                '03020101a110300e1b0c787878787878787878787824a21f1b1d444553594e434'
+                                '44553594e4344452e53594e4345442e4241442e434f4da3323030a003020102a1'
+                                '2930271b066b72627467741b1d444553594e43444553594e4344452e53594e434'
+                                '5442e4241442e434f4da511180f32303337303931333032343830355aa611180f'
+                                '32303337303931333032343830355aa706020434eb6deba816301402011202011'
+                                '70202ff7b0201800201180202ff79a91d301b3019a003020114a1120410787878'
+                                '78787878')
 
 
     def csum(data):
@@ -1191,7 +4304,10 @@ def sec_quic_zerotag():
     CLI_MAC = bytes.fromhex('02aa00000c01')
     SRV_MAC = bytes.fromhex('02aa00000c02')
 
-    QUIC_CHLO = bytes.fromhex('0d11223344556677885130343301000000000000000000000000800143484c4f030000005041440000000000534e49000f00000056455200130000007a65726f6c656e2e6578616d706c655130343300000000000000000000000000000000000000000000000000000000000000')
+    QUIC_CHLO = bytes.fromhex('0d11223344556677885130343301000000000000000000000000800143484c4f030'
+                              '000005041440000000000534e49000f00000056455200130000007a65726f6c656e'
+                              '2e6578616d706c65513034330000000000000000000000000000000000000000000'
+                              '0000000000000000000')
 
 
     def csum(data):
@@ -1229,85 +4345,6 @@ def sec_quic_zerotag():
             usec = int(round((ts - sec) * 1e6))
             out += struct.pack('<IIII', sec, usec, len(p), len(p)) + p
             ts += 0.5
-
-        return out
-    return build()
-
-
-def sec_s7comm_frameclamp():
-    # Append an S7comm frame-clamp regression session to arkime_synthetic.pcap.
-    # 
-    # Session 10.9.5.1:49601 -> 10.9.5.2:102 (Ethernet linktype), one client
-    # segment containing TWO TPKT frames:
-    #   Frame 1: 8-byte DT frame whose S7 payload is ONLY the protocol-id byte 0x32
-    #   Frame 2: complete S7comm Job Read-Var (rosctr=1, pduRef=1, func=0x04)
-
-
-    CLI_IP = '10.9.5.1'
-    SRV_IP = '10.9.5.2'
-    CLI_PORT = 49601
-    SRV_PORT = 102
-    TS_START = 1700005000.0
-
-    CLI_MAC = bytes.fromhex('02aa00000d01')
-    SRV_MAC = bytes.fromhex('02aa00000d02')
-
-    S7_FRAMES = bytes.fromhex('0300000802f080320300001f02f080320100000001000e00000401120a10020001000184000000')
-
-
-    def csum(data):
-        if len(data) & 1:
-            data += b'\0'
-        s = sum(struct.unpack('>%dH' % (len(data) // 2), data))
-        while s >> 16:
-            s = (s & 0xffff) + (s >> 16)
-        return (~s) & 0xffff
-
-
-    def eth_ip_tcp(src, dst, smac, dmac, sport, dport, seq, ack, flags, payload=b''):
-        iplen = 20 + 20 + len(payload)
-        ip = struct.pack('>BBHHHBBH4s4s', 0x45, 0, iplen, 1, 0, 64, 6, 0,
-                         bytes(map(int, src.split('.'))), bytes(map(int, dst.split('.'))))
-        ip = ip[:10] + struct.pack('>H', csum(ip)) + ip[12:]
-        tcp = struct.pack('>HHIIBBHHH', sport, dport, seq, ack, 0x50, flags, 8192, 0, 0)
-        pseudo = ip[12:20] + struct.pack('>BBH', 0, 6, 20 + len(payload))
-        tcp = tcp[:16] + struct.pack('>H', csum(pseudo + tcp + payload)) + tcp[18:]
-        return dmac + smac + b'\x08\x00' + ip + tcp + payload
-
-
-    def build():
-        pkts = []
-        cseq, sseq = 0x1000, 0x2000
-
-        pkts.append(eth_ip_tcp(CLI_IP, SRV_IP, CLI_MAC, SRV_MAC, CLI_PORT, SRV_PORT,
-                               cseq, 0, 0x02))                     # SYN
-        cseq += 1
-        pkts.append(eth_ip_tcp(SRV_IP, CLI_IP, SRV_MAC, CLI_MAC, SRV_PORT, CLI_PORT,
-                               sseq, cseq, 0x12))                  # SYN-ACK
-        sseq += 1
-        pkts.append(eth_ip_tcp(CLI_IP, SRV_IP, CLI_MAC, SRV_MAC, CLI_PORT, SRV_PORT,
-                               cseq, sseq, 0x10))                  # ACK
-        pkts.append(eth_ip_tcp(CLI_IP, SRV_IP, CLI_MAC, SRV_MAC, CLI_PORT, SRV_PORT,
-                               cseq, sseq, 0x18, S7_FRAMES))       # both TPKT frames
-        cseq += len(S7_FRAMES)
-        pkts.append(eth_ip_tcp(SRV_IP, CLI_IP, SRV_MAC, CLI_MAC, SRV_PORT, CLI_PORT,
-                               sseq, cseq, 0x10))                  # ACK
-        pkts.append(eth_ip_tcp(CLI_IP, SRV_IP, CLI_MAC, SRV_MAC, CLI_PORT, SRV_PORT,
-                               cseq, sseq, 0x11))                  # FIN
-        cseq += 1
-        pkts.append(eth_ip_tcp(SRV_IP, CLI_IP, SRV_MAC, CLI_MAC, SRV_PORT, CLI_PORT,
-                               sseq, cseq, 0x11))                  # FIN
-        sseq += 1
-        pkts.append(eth_ip_tcp(CLI_IP, SRV_IP, CLI_MAC, SRV_MAC, CLI_PORT, SRV_PORT,
-                               cseq, sseq, 0x10))                  # ACK
-
-        out = b''
-        ts = TS_START
-        for p in pkts:
-            sec = int(ts)
-            usec = int(round((ts - sec) * 1e6))
-            out += struct.pack('<IIII', sec, usec, len(p), len(p)) + p
-            ts += 0.05
 
         return out
     return build()
@@ -1442,8 +4479,11 @@ def sec_smb1_dialect0():
     CLI_MAC = bytes.fromhex('02aa00000f01')
     SRV_MAC = bytes.fromhex('02aa00000f02')
 
-    SMB_REQ = bytes.fromhex('0000002fff534d4272000000000000000000000000000000000000000000000000000000000c00024e54204c4d20302e313200')
-    SMB_RSP = bytes.fromhex('00000045ff534d427200000000800000000000000000000000000000000000000000000011000000000000000000000000000000000000000000000000000000000000000000000000')
+    SMB_REQ = bytes.fromhex('0000002fff534d4272000000000000000000000000000000000000000000000000000'
+                            '000000c00024e54204c4d20302e313200')
+    SMB_RSP = bytes.fromhex('00000045ff534d4272000000008000000000000000000000000000000000000000000'
+                            '000110000000000000000000000000000000000000000000000000000000000000000'
+                            '00000000')
 
 
     def csum(data):
@@ -1595,8 +4635,10 @@ def sec_nbns_response():
     # for normal query->response sessions (host TESTHOST, ip 10.20.8.77).
     import struct
 
-    QUERY = bytes.fromhex('beef011000010000000000002046454546464446454549455046444645434143414341434143414341434141410000200001')
-    RESP = bytes.fromhex('beef8580000000010000000020464545464644464545494550464446454341434143414341434143414341414100002000010000012c000600000a14084d')
+    QUERY = bytes.fromhex('beef0110000100000000000020464545464644464545494550464446454341434143414'
+                          '34143414341434141410000200001')
+    RESP = bytes.fromhex('beef85800000000100000000204645454646444645454945504644464543414341434143'
+                         '41434143414341414100002000010000012c000600000a14084d')
 
     CLI_IP = '10.20.8.10'
     SRV_IP = '10.20.8.1'
@@ -2020,7 +5062,8 @@ def sec_tls_encrypted():
     greeting = bytes.fromhex('4a0000000a352e372e3136004d6820000937522b2f25462900ffff080200ffc115'
                              '0000000000000000000069647844637e236654082b1b006d7973716c5f6e617469'
                              '76655f70617373776f726400')
-    ssl_request = bytes.fromhex('200000018faa3a00ffffff00210000000000000000000000000000000000000000000000')
+    ssl_request = bytes.fromhex('200000018faa3a00ffffff0021000000000000000000000000000000000000000'
+                                '0000000')
     s1 = session('10.9.49.1', '10.9.49.2', 49601, 3306,
                  bytes.fromhex('02aa00001b01'), bytes.fromhex('02aa00001b02'), [
                      ('s', greeting),
@@ -2432,92 +5475,6 @@ def sec_tls_ja3_edge():
             usec = int(round((ts - sec) * 1e6))
             out += struct.pack('<IIII', sec, usec, len(p), len(p)) + p
             ts += 0.05
-    return out
-
-
-def sec_modbus_edge():
-    # Modbus edge cases:
-    #   S1 10.9.13.1: server exception response with malformed modbusLen == 2
-    #      immediately followed by a valid frame in the same segment - the
-    #      exception code was read from the next frame's transactionId byte
-    #   S2 10.9.14.x: mid-stream capture whose first packet is the server
-    #      (port1 == 502) - requests/responses were labeled by raw direction,
-    #      recording the exception function code with the 0x80 bit set
-    # (Ethernet linktype.)
-
-    TS_START = 1700011000.0
-
-    def csum(data):
-        if len(data) & 1:
-            data += b'\0'
-        s = sum(struct.unpack('>%dH' % (len(data) // 2), data))
-        while s >> 16:
-            s = (s & 0xffff) + (s >> 16)
-        return (~s) & 0xffff
-
-    def eth_ip_tcp(src, dst, smac, dmac, sport, dport, seq, ack, flags, payload=b''):
-        iplen = 20 + 20 + len(payload)
-        ip = struct.pack('>BBHHHBBH4s4s', 0x45, 0, iplen, 1, 0, 64, 6, 0,
-                         bytes(map(int, src.split('.'))), bytes(map(int, dst.split('.'))))
-        ip = ip[:10] + struct.pack('>H', csum(ip)) + ip[12:]
-        tcp = struct.pack('>HHIIBBHHH', sport, dport, seq, ack, 0x50, flags, 8192, 0, 0)
-        pseudo = ip[12:20] + struct.pack('>BBH', 0, 6, 20 + len(payload))
-        tcp = tcp[:16] + struct.pack('>H', csum(pseudo + tcp + payload)) + tcp[18:]
-        return dmac + smac + b'\x08\x00' + ip + tcp + payload
-
-    def mbap(tid, unit, pdu, mlen=None):
-        if mlen is None:
-            mlen = 1 + len(pdu)
-        return struct.pack('>HHHB', tid, 0, mlen, unit) + pdu
-
-    out = b''
-    ts = TS_START
-
-    # --- S1: normal direction, malformed short exception frame ---
-    CLI, SRV = '10.9.13.1', '10.9.13.2'
-    CMAC, SMAC = bytes.fromhex('02aa00001501'), bytes.fromhex('02aa00001502')
-    pkts = []
-    cseq, sseq = 0x1000, 0x2000
-    pkts.append(eth_ip_tcp(CLI, SRV, CMAC, SMAC, 49700, 502, cseq, 0, 0x02)); cseq += 1
-    pkts.append(eth_ip_tcp(SRV, CLI, SMAC, CMAC, 502, 49700, sseq, cseq, 0x12)); sseq += 1
-    pkts.append(eth_ip_tcp(CLI, SRV, CMAC, SMAC, 49700, 502, cseq, sseq, 0x10))
-    req = mbap(0x0101, 1, b'\x03\x00\x00\x00\x01')
-    pkts.append(eth_ip_tcp(CLI, SRV, CMAC, SMAC, 49700, 502, cseq, sseq, 0x18, req)); cseq += len(req)
-    # malformed: mlen 2 (unit+func only) with exception bit, then valid response
-    bad = mbap(0x0101, 1, b'\x81', mlen=2)
-    good = mbap(0x0102, 1, b'\x03\x02\x12\x34')
-    pkts.append(eth_ip_tcp(SRV, CLI, SMAC, CMAC, 502, 49700, sseq, cseq, 0x18, bad + good)); sseq += len(bad + good)
-    pkts.append(eth_ip_tcp(CLI, SRV, CMAC, SMAC, 49700, 502, cseq, sseq, 0x11)); cseq += 1
-    pkts.append(eth_ip_tcp(SRV, CLI, SMAC, CMAC, 502, 49700, sseq, cseq, 0x11)); sseq += 1
-    pkts.append(eth_ip_tcp(CLI, SRV, CMAC, SMAC, 49700, 502, cseq, sseq, 0x10))
-    for p in pkts:
-        sec = int(ts); usec = int(round((ts - sec) * 1e6))
-        out += struct.pack('<IIII', sec, usec, len(p), len(p)) + p
-        ts += 0.05
-
-    # --- S2: connection initiated from the server side (addr1 = port 502),
-    #     e.g. active-open or the first captured direction being the server ---
-    SRV2, CLI2 = '10.9.14.2', '10.9.14.1'
-    S2MAC, C2MAC = bytes.fromhex('02aa00001602'), bytes.fromhex('02aa00001601')
-    pkts = []
-    sseq, cseq = 0x3000, 0x4000
-    pkts.append(eth_ip_tcp(SRV2, CLI2, S2MAC, C2MAC, 502, 49701, sseq, 0, 0x02)); sseq += 1
-    pkts.append(eth_ip_tcp(CLI2, SRV2, C2MAC, S2MAC, 49701, 502, cseq, sseq, 0x12)); cseq += 1
-    pkts.append(eth_ip_tcp(SRV2, CLI2, S2MAC, C2MAC, 502, 49701, sseq, cseq, 0x10))
-    # server exception response seen first: tid 0x0201, func 0x83, code 2
-    exc = mbap(0x0201, 1, b'\x83\x02')
-    pkts.append(eth_ip_tcp(SRV2, CLI2, S2MAC, C2MAC, 502, 49701, sseq, cseq, 0x18, exc)); sseq += len(exc)
-    # client request: tid 0x0202, func 4
-    req2 = mbap(0x0202, 1, b'\x04\x00\x10\x00\x02')
-    pkts.append(eth_ip_tcp(CLI2, SRV2, C2MAC, S2MAC, 49701, 502, cseq, sseq, 0x18, req2)); cseq += len(req2)
-    pkts.append(eth_ip_tcp(SRV2, CLI2, S2MAC, C2MAC, 502, 49701, sseq, cseq, 0x11)); sseq += 1
-    pkts.append(eth_ip_tcp(CLI2, SRV2, C2MAC, S2MAC, 49701, 502, cseq, sseq, 0x11)); cseq += 1
-    pkts.append(eth_ip_tcp(SRV2, CLI2, S2MAC, C2MAC, 502, 49701, sseq, cseq, 0x10))
-    for p in pkts:
-        sec = int(ts); usec = int(round((ts - sec) * 1e6))
-        out += struct.pack('<IIII', sec, usec, len(p), len(p)) + p
-        ts += 0.05
-
     return out
 
 
@@ -3265,7 +6222,7 @@ def _tls_hellos():
     return client_hello, server_hello
 
 
-def sec_tls_hello_reassembly():
+def sec_tls_hello_reassembly(small_records=False):
     # Append TLS Client Hello reassembly regression sessions to arkime_synthetic.pcap.
     #
     # Session 10.9.24.1:49801 -> 10.9.24.2:443 (Ethernet linktype):
@@ -3280,6 +6237,17 @@ def sec_tls_hello_reassembly():
     #   Client Hello longer than a 16384 byte record, so a full record plus a
     #   2000+ byte second record, sent in 1460 byte TCP segments. Padding comes
     #   first so the SNI (big-hello.example) is only in the second record.
+    #
+    # small_records sessions, appended as their own section:
+    #
+    # Session 10.9.76.1:49811 -> 10.9.76.2:443 (Ethernet linktype):
+    #   Client Hello in 7 byte records with a zero length record after every
+    #   third one, in two TCP segments cut mid record. SNI tiny-records.example.
+    #
+    # Session 10.9.77.1:49812 -> 10.9.77.2:443 (Ethernet linktype):
+    #   Client Hello in 1 byte records, more than TLS_MAX_MERGE of them before
+    #   the SNI (too-many-records.example), so only a truncated hello is seen
+    #   and the session is tagged tls:too-many-records.
 
     TS_START = 1700021300.0
 
@@ -3336,6 +6304,19 @@ def sec_tls_hello_reassembly():
         return out
 
 
+    if small_records:
+        hs = client_hello('tiny-records.example')
+        tiny = b''
+        for n, i in enumerate(range(0, len(hs), 7)):
+            tiny += record(hs[i:i + 7])
+            if n % 3 == 2:
+                tiny += record(b'')
+        out = session('10.9.76.1', '10.9.76.2', 49811, TS_START + 300, [tiny[:100], tiny[100:]])
+        hs = client_hello('too-many-records.example', pad=2200, pad_first=True)
+        many = record(hs[:4]) + b''.join(record(hs[i:i + 1]) for i in range(4, len(hs)))
+        out += session('10.9.77.1', '10.9.77.2', 49812, TS_START + 400, [many])
+        return out
+
     hs = client_hello('split-records.example')
     out = session('10.9.24.1', '10.9.24.2', 49801, TS_START, [record(hs[:60]), record(hs[60:])])
     rec = record(client_hello('short-segment.example'))
@@ -3346,8 +6327,9 @@ def sec_tls_hello_reassembly():
     return out
 
 
-def _quic_initial(dcid, pn, frames, bad_tag=False, v2=False):
-    # QUIC v1 (or v2) client Initial with a 1 byte packet number, padded to a 1200 byte datagram
+def _quic_initial(dcid, pn, frames, bad_tag=False, v2=False, version=None, salt=None):
+    # QUIC v1 (or v2) client Initial with a 1 byte packet number, padded to a 1200 byte datagram.
+    # version and salt make one for another version that uses the v1 labels
     import hashlib
     import hmac
     from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
@@ -3361,6 +6343,8 @@ def _quic_initial(dcid, pn, frames, bad_tag=False, v2=False):
     if v2:
         salt = bytes.fromhex('0dede3def700a6db819381be6e269dcbf9bd2ed9')
         version, first, prefix = 0x6b3343cf, 0xd0, b'quicv2 '
+    elif version is not None:
+        first, prefix = 0xc0, b'quic '
     else:
         salt = bytes.fromhex('38762cf7f55934b34d179ae6a4c80cadccbb7f0a')
         version, first, prefix = 1, 0xc0, b'quic '
@@ -3721,7 +6705,8 @@ def sec_http_upgrade_not_switched():
     fake = b'GET /fake-from-body HTTP/1.1\r\nHost: injected.example\r\n\r\n'
     req1 = (b'POST /upgrade-post HTTP/1.1\r\nHost: upgrade.example\r\nUpgrade: websocket\r\n'
             b'Connection: Upgrade\r\nContent-Length: %d\r\n\r\n' % len(fake)) + fake
-    resp1 = (b'HTTP/1.1 200 OK\r\nUpgrade: h2,h2c\r\nConnection: Upgrade\r\nContent-Length: %d\r\n\r\n' % len(fake)) + fake
+    resp1 = (b'HTTP/1.1 200 OK\r\nUpgrade: h2,h2c\r\nConnection: Upgrade\r\nContent-Length: %d\r\n'
+             b'\r\n' % len(fake)) + fake
     req2 = b'GET /after-upgrade HTTP/1.1\r\nHost: upgrade.example\r\n\r\n'
     resp2 = b'HTTP/1.1 204 No Content\r\n\r\n'
     out = session('10.9.32.1', '10.9.32.2', 49951, TS_START, [(req1, resp1), (req2, resp2)])
@@ -3807,9 +6792,11 @@ def sec_http_connect_407():
         return b'\x16\x03\x01' + struct.pack('>H', len(hs)) + hs
 
     return _tcp_session('10.9.35.1', '10.9.35.2', 49970, 3128, 1700022000.0, [
-        ('c', b'CONNECT connect-tunnel.example:443 HTTP/1.1\r\nHost: connect-tunnel.example:443\r\n\r\n'),
+        ('c', b'CONNECT connect-tunnel.example:443 HTTP/1.1\r\nHost: connect-tunnel.example:443\r'
+              b'\n\r\n'),
         ('s', b'HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 0\r\n\r\n'),
-        ('c', b'CONNECT connect-tunnel.example:443 HTTP/1.1\r\nHost: connect-tunnel.example:443\r\n'
+        ('c', b'CONNECT connect-tunnel.example:443 HTTP/1.1\r\nHost: connect-tunnel.example:443\r'
+              b'\n'
               b'Proxy-Authorization: Basic cHJveHl1c2VyOnNlY3JldA==\r\n\r\n'),
         ('s', b'HTTP/1.1 200 Connection established\r\n\r\n'),
         ('c', record(client_hello('connect-tunnel.example'))),
@@ -3915,11 +6902,14 @@ def sec_http_auth_challenge():
     #   carries base64 for planted:x. Expect http.user authuser only.
     return _tcp_session('10.9.40.1', '10.9.40.2', 49974, 80, 1700022500.0, [
         ('c', b'GET /private HTTP/1.1\r\nHost: auth.example\r\n\r\n'),
-        ('s', b'HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm="arkime-test"\r\nContent-Length: 0\r\n\r\n'),
-        ('c', b'GET /private HTTP/1.1\r\nHost: auth.example\r\nAuthorization: Basic YXV0aHVzZXI6cGFzcw==\r\n\r\n'),
+        ('s', b'HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm="arkime-test"\r\nConten'
+              b't-Length: 0\r\n\r\n'),
+        ('c', b'GET /private HTTP/1.1\r\nHost: auth.example\r\nAuthorization: Basic YXV0aHVzZXI6cG'
+              b'Fzcw==\r\n\r\n'),
         ('s', b'HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n'),
         ('c', b'GET /again HTTP/1.1\r\nHost: auth.example\r\n\r\n'),
-        ('s', b'HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic cGxhbnRlZDp4\r\nContent-Length: 0\r\n\r\n'),
+        ('s', b'HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic cGxhbnRlZDp4\r\nContent-Lengt'
+              b'h: 0\r\n\r\n'),
     ])
 
 
@@ -4035,7 +7025,8 @@ def sec_http_101_leftover():
             return hdr + mask + payload
         return hdr + payload
 
-    wsreq = (b'GET /chat HTTP/1.1\r\nHost: ws-after.example\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
+    wsreq = (b'GET /chat HTTP/1.1\r\nHost: ws-after.example\r\nUpgrade: websocket\r\nConnection: U'
+             b'pgrade\r\n'
              b'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n')
     wsresp = (b'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
               b'Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n') + ws_frame('server first frame')
@@ -4078,19 +7069,10 @@ def sec_http2_path_upgrade_hook():
     ])
 
 
-def _eth_ip(src, dst, smac, dmac, proto, payload):
-    def csum(data):
-        if len(data) & 1:
-            data += b'\0'
-        s = sum(struct.unpack('>%dH' % (len(data) // 2), data))
-        while s >> 16:
-            s = (s & 0xffff) + (s >> 16)
-        return (~s) & 0xffff
-
-    ip = struct.pack('>BBHHHBBH4s4s', 0x45, 0, 20 + len(payload), 1, 0, 64, proto, 0,
-                     bytes(map(int, src.split('.'))), bytes(map(int, dst.split('.'))))
-    ip = ip[:10] + struct.pack('>H', csum(ip)) + ip[12:]
-    return dmac + smac + b'\x08\x00' + ip + payload
+def _eth_ip(src, dst, smac, dmac, proto, payload, ipid=1, ttl=64, tos=0):
+    """Ethernet and IPv4 around a payload"""
+    return _eth(dmac, smac, 0x0800,
+                _ip4_raw(src, dst, proto, payload, ipid=ipid, ttl=ttl, tos=tos))
 
 
 def _records(pkts, ts):
@@ -4244,7 +7226,8 @@ def sec_http_subparser_paths():
         ('s', ok),
     ])
     out += _tcp_session('10.9.61.1', '10.9.61.2', 50103, 80, 1700023820.0, [
-        ('c', b'GET http://enroll.example/certsrv/mscep/mscep.dll HTTP/1.1\r\nHost: enroll.example\r\n\r\n'),
+        ('c', b'GET http://enroll.example/certsrv/mscep/mscep.dll HTTP/1.1\r\nHost: enroll.example'
+              b'\r\n\r\n'),
         ('s', ok),
     ])
     out += _tcp_session('10.9.62.1', '10.9.62.2', 50104, 80, 1700023830.0, [
@@ -4270,7 +7253,8 @@ def sec_http_connect_plain():
     out += _tcp_session('10.9.68.1', '10.9.68.2', 50110, 3128, 1700023910.0, [
         ('c', b'CONNECT dav.example:80 HTTP/1.1\r\nHost: dav.example:80\r\n\r\n'),
         ('s', b'HTTP/1.1 200 Connection established\r\n\r\n'),
-        ('c', b'PROPFIND /files HTTP/1.1\r\nHost: dav.example\r\nDepth: 1\r\nContent-Length: 0\r\n\r\n'),
+        ('c', b'PROPFIND /files HTTP/1.1\r\nHost: dav.example\r\nDepth: 1\r\nContent-Length: 0\r\n'
+              b'\r\n'),
         ('s', b'HTTP/1.1 207 Multi-Status\r\nContent-Length: 0\r\n\r\n'),
     ])
     return out
@@ -4896,7 +7880,8 @@ def sec_zeek_fields():
 
     ldap_bind = seq(integer(1), app(0, integer(3) + der(0x04, b'cn=bad,dc=synth,dc=example') + der(0x80, b'wrongpw')))
     ldap_bind_rsp = seq(integer(1), app(1, der(0x0a, b'\x31') + der(0x04, b'') +
-                                         der(0x04, b'80090308: LdapErr: DSID-0C0903A9, comment: AcceptSecurityContext error')))
+                                         der(0x04, b'80090308: LdapErr: DSID-0C0903A9, comment: Ac'
+                                                   b'ceptSecurityContext error')))
     ldap_unbind = seq(integer(2), der(0x42, b''))
 
     # --- NTP ---
@@ -4943,6 +7928,998 @@ def sec_zeek_fields():
     return out
 
 
+def sec_sip_sdp_rtp():
+    # Append SIP SDP body and RTP media sessions to arkime_synthetic.pcap.
+    #
+    # S1 10.9.82.1:5060 <-> 10.9.82.2:5060 UDP: INVITE and 200 OK, both with an
+    #    application/sdp body. The offer has a session level c= (10.9.82.10),
+    #    m=audio 49170 RTP/AVP 0 8 101 with rtpmap lines and an m=video. The
+    #    answer has no session level c=, only a media level one after its
+    #    m=audio 49180 line (10.9.82.20).
+    # S2 10.9.86.1:5060 <-> 10.9.86.2:5060 UDP: header and SDP variants. The
+    #    INVITE uses "Content-Type :" and the compact "l:" with an IPv6 c= and
+    #    m=audio 40000 UDP/TLS/RTP/SAVPF 111 9. The 200 OK uses the compact
+    #    "c:" content type, a hostname c=, a multicast c= with a /ttl, RTP/SAVP
+    #    and a rejected (port 0) m=audio. A second INVITE has a multipart/mixed
+    #    body with a SDP part (10.9.86.30, port 40006, AMR-WB) and a xml part.
+    # S3 10.9.83.1:50200 -> 10.9.83.2:5060 TCP: INVITE and 200 OK with SDP
+    #    bodies (c= 10.9.83.10 and 10.9.83.20, m=audio 30000/30002 G722), the
+    #    INVITE body is split over two segments.
+    # S4 10.9.82.10:49170 <-> 10.9.82.20:49180 UDP: the RTP for S1.
+    #    Caller: PCMU, ssrc 0x1234abcd, seq 65520 wrapping past 0, 40 sent, 3
+    #    never arrive, 2 arrive swapped, arrival times off by up to 6ms.
+    #    Callee: PCMA, ssrc 0x0badcafe, 40 packets exactly 20ms apart, no loss.
+    # S5 10.9.82.10:49171 <-> 10.9.82.20:49181 UDP: RTCP SR+SDES and RR, rtcp not rtp.
+    # S6 10.9.84.1:40000 -> 10.9.84.2:40002 UDP: opus on dynamic payload type
+    #    111 (48kHz clock) with a CSRC, a header extension and padding.
+    # S7 10.9.85.1:5005 -> 10.9.85.2:5007 UDP: PCMU RTP on odd ports with a
+    #    telephone-event (payload type 101) in the middle, whose packets all
+    #    have the same timestamp and so aren't part of the jitter.
+    # S8 10.9.87.1:50000 <-> 10.9.87.2:50002 UDP: WebRTC style, a STUN binding
+    #    request and response, then video on payload type 96 (90kHz clock, 3
+    #    packets a frame) with a RTCP SR on the same ports.
+    # S9 10.9.88.1:40010 -> 10.9.88.2:40012 UDP: not RTP, the first byte looks
+    #    like RTP version 2 but the sequence numbers never advance.
+    # S10 10.9.89.1:40020 -> 10.9.89.2:40022 UDP: PCMU where every packet is in
+    #    the capture three times, as when a call is captured at several points.
+    #    Still rtp, with 12 packets and no loss.
+    # S11 10.9.90.1:40030 -> 10.9.90.2:40032 UDP: PCMU captured at two points,
+    #    the second copy of each packet arrives after the next packet. Still
+    #    rtp, with 12 packets and no loss.
+    # S12 10.9.91.1:50010 <-> 10.9.91.2:50012 UDP: 40 STUN binding requests and
+    #    responses, more than the RTP probe limit, then 10 PCMU packets. Still rtp.
+    # S13 10.9.92.1:40040 -> 10.9.92.2:40042 UDP: 20 PCMU packets, then the
+    #    sender restarts its sequence numbers and timestamps with two
+    #    telephone-event packets before the PCMU resumes. All 32 packets are
+    #    counted and the new timestamps don't add jitter.
+    # S14 10.9.93.1:40050 <-> 10.9.93.2:40052 UDP: PCMU with the first packets
+    #    out of order. One way the second and third packets are swapped, the
+    #    other way the first two are. Both streams have 12 packets and no loss.
+    TS = 1700030000.0
+    recs = []
+
+    def mac(n):
+        return bytes.fromhex('02aa000052%02x' % n)
+
+    def udp(ts, src, dst, sport, dport, payload):
+        pkt = _eth_ip(src, dst, mac(int(src.split('.')[3])), mac(int(dst.split('.')[3])), 17,
+                      struct.pack('>HHHH', sport, dport, 8 + len(payload), 0) + payload)
+        recs.append((ts, len(recs), pkt))
+
+    def sip(start, headers, sdp, ctype=b'Content-Type: application/sdp', clen=b'Content-Length'):
+        body = b''.join(line + b'\r\n' for line in sdp)
+        head = [start] + headers + [ctype, clen + b': %d' % len(body)]
+        return b''.join(line + b'\r\n' for line in head) + b'\r\n' + body
+
+    def rtp(pt, seq, ts, ssrc, payload, marker=0, csrc=(), ext=None, pad=0):
+        b0 = 0x80 | (0x20 if pad else 0) | (0x10 if ext is not None else 0) | len(csrc)
+        out = struct.pack('>BBHII', b0, (marker << 7) | pt, seq & 0xffff, ts & 0xffffffff, ssrc)
+        out += b''.join(struct.pack('>I', c) for c in csrc)
+        if ext is not None:
+            out += struct.pack('>HH', 0xbede, len(ext) // 4) + ext
+        out += payload
+        if pad:
+            out += bytes(pad - 1) + bytes([pad])
+        return out
+
+    # --- S1: SIP over UDP, SDP offer/answer ---
+    def hdrs(via, tag, callid, cseq):
+        return [b'Via: SIP/2.0/' + via,
+                b'From: <sip:alice@sdp.example.test>;tag=a1',
+                b'To: <sip:bob@sdp.example.test>' + tag,
+                b'Call-ID: ' + callid,
+                b'CSeq: ' + cseq,
+                b'User-Agent: ArkimeSynth/1.0']
+
+    invite = sip(b'INVITE sip:bob@sdp.example.test SIP/2.0',
+                 hdrs(b'UDP 10.9.82.1:5060;branch=z9hG4bKsdp1', b'', b'sdp-udp-call@10.9.82.1', b'1 INVITE'),
+                 [b'v=0',
+                  b'o=alice 2890844526 2890844526 IN IP4 10.9.82.1',
+                  b's=-',
+                  b'c=IN IP4 10.9.82.10',
+                  b't=0 0',
+                  b'm=audio 49170 RTP/AVP 0 8 101',
+                  b'a=rtpmap:0 PCMU/8000',
+                  b'a=rtpmap:8 PCMA/8000',
+                  b'a=rtpmap:101 telephone-event/8000',
+                  b'a=fmtp:101 0-16',
+                  b'a=sendrecv',
+                  b'm=video 49174 RTP/AVP 96',
+                  b'a=rtpmap:96 H264/90000'])
+    ok = sip(b'SIP/2.0 200 OK',
+             hdrs(b'UDP 10.9.82.1:5060;branch=z9hG4bKsdp1', b';tag=b1', b'sdp-udp-call@10.9.82.1', b'1 INVITE'),
+             [b'v=0',
+              b'o=bob 1 1 IN IP4 10.9.82.2',
+              b's=-',
+              b't=0 0',
+              b'm=audio 49180 RTP/AVP 8',
+              b'c=IN IP4 10.9.82.20',
+              b'a=rtpmap:8 PCMA/8000'])
+    udp(TS, '10.9.82.1', '10.9.82.2', 5060, 5060, invite)
+    udp(TS + 0.2, '10.9.82.2', '10.9.82.1', 5060, 5060, ok)
+
+    # --- S2: SIP over UDP, header and SDP variants ---
+    invite = sip(b'INVITE sip:bob@sdp.example.test SIP/2.0',
+                 hdrs(b'UDP 10.9.86.1:5060;branch=z9hG4bKsdp2', b'', b'sdp-variant-call@10.9.86.1', b'1 INVITE'),
+                 [b'v=0',
+                  b'o=alice 1 1 IN IP6 2001:db8:86::1',
+                  b's=-',
+                  b'c=IN IP6 2001:db8:86::10',
+                  b't=0 0',
+                  b'm=audio 40000 UDP/TLS/RTP/SAVPF 111 9',
+                  b'a=rtpmap:111 opus/48000/2',
+                  b'a=rtpmap:9 G722/8000'],
+                 ctype=b'Content-Type : application/sdp', clen=b'l')
+    ok = sip(b'SIP/2.0 200 OK',
+             hdrs(b'UDP 10.9.86.1:5060;branch=z9hG4bKsdp2', b';tag=b2', b'sdp-variant-call@10.9.86.1', b'1 INVITE'),
+             [b'v=0',
+              b'o=bob 1 1 IN IP4 10.9.86.2',
+              b's=-',
+              b'c=IN IP4 media.sdp.example.test',
+              b't=0 0',
+              b'm=audio 40002 RTP/SAVP 18',
+              b'a=rtpmap:18 G729/8000',
+              b'm=audio 0 RTP/AVP 0',
+              b'm=audio 40004 RTP/AVP 4',
+              b'c=IN IP4 224.2.17.12/127'],
+             ctype=b'c: application/sdp')
+    reinvite = sip(b'INVITE sip:bob@sdp.example.test SIP/2.0',
+                   hdrs(b'UDP 10.9.86.1:5060;branch=z9hG4bKsdp2b', b';tag=b2', b'sdp-variant-call@10.9.86.1', b'2 INVITE'),
+                   [b'--bnd',
+                    b'Content-Type: application/sdp',
+                    b'',
+                    b'v=0',
+                    b'o=alice 1 2 IN IP4 10.9.86.1',
+                    b's=-',
+                    b'c=IN IP4 10.9.86.30',
+                    b't=0 0',
+                    b'm=audio 40006 RTP/AVP 97 101',
+                    b'a=rtpmap:97 AMR-WB/16000',
+                    b'a=rtpmap:101 telephone-event/16000',
+                    b'--bnd',
+                    b'Content-Type: application/vnd.3gpp.ims+xml',
+                    b'',
+                    b'<ims-3gpp version="1"/>',
+                    b'--bnd--'],
+                   ctype=b'Content-Type: multipart/mixed;boundary=bnd')
+    udp(TS + 1.0, '10.9.86.1', '10.9.86.2', 5060, 5060, invite)
+    udp(TS + 1.2, '10.9.86.2', '10.9.86.1', 5060, 5060, ok)
+    udp(TS + 1.4, '10.9.86.1', '10.9.86.2', 5060, 5060, reinvite)
+
+    # --- S4: RTP for S1 ---
+    lost = {10, 11, 25}
+    late = {30: 0.025, 31: -0.015}   # 30 and 31 arrive swapped
+    wobble = [0.0, 0.003, -0.002, 0.006, 0.001, -0.004]
+    for i in range(40):
+        if i in lost:
+            continue
+        when = TS + 2.0 + i * 0.02 + late.get(i, wobble[i % len(wobble)])
+        udp(when, '10.9.82.10', '10.9.82.20', 49170, 49180,
+            rtp(0, 65520 + i, 160000 + i * 160, 0x1234abcd, bytes([0xff - (i & 0x0f)]) * 160, marker=int(i == 0)))
+    for i in range(40):
+        udp(TS + 2.01 + i * 0.02, '10.9.82.20', '10.9.82.10', 49180, 49170,
+            rtp(8, 100 + i, 320000 + i * 160, 0x0badcafe, bytes([0xd5 ^ (i & 0x0f)]) * 160, marker=int(i == 0)))
+
+    # --- S5: RTCP for S1 ---
+    sr = struct.pack('>BBHIIIIII', 0x80, 200, 6, 0x1234abcd, 0x83aa7e80, 0, 163200, 20, 3200)
+    sdes = struct.pack('>BBHIBB', 0x81, 202, 3, 0x1234abcd, 1, 5) + b'alice' + b'\x00'
+    rr = struct.pack('>BBHIIIIIII', 0x81, 201, 7, 0x0badcafe, 0x1234abcd, 3, 65559, 12, 0, 0)
+    udp(TS + 2.5, '10.9.82.10', '10.9.82.20', 49171, 49181, sr + sdes)
+    udp(TS + 2.6, '10.9.82.20', '10.9.82.10', 49181, 49171, rr)
+
+    # --- S6: dynamic payload type with CSRC, extension and padding ---
+    for i in range(10):
+        udp(TS + 4.0 + i * 0.02, '10.9.84.1', '10.9.84.2', 40000, 40002,
+            rtp(111, 7000 + i, 960 * i, 0x0000beef, bytes([0x40 + i]) * 60, marker=int(i == 0),
+                csrc=(0x11111111,), ext=struct.pack('>I', 0x10aa0000), pad=4 if i == 9 else 0))
+
+    # --- S7: RTP on odd ports, with a telephone-event ---
+    for i in range(12):
+        if 5 <= i < 8:
+            # DTMF 5, the event packets keep the timestamp the event started at
+            payload = rtp(101, 1 + i, 160 * 5, 0x0ddba110, struct.pack('>BBH', 5, 0x8a if i == 7 else 0x0a, 160 * (i - 4)),
+                          marker=int(i == 5))
+        else:
+            payload = rtp(0, 1 + i, 160 * i, 0x0ddba110, bytes([0x7f]) * 160)
+        udp(TS + 5.0 + i * 0.02, '10.9.85.1', '10.9.85.2', 5005, 5007, payload)
+
+    # --- S8: STUN, then video with RTCP on the same ports ---
+    txid = bytes(range(0x30, 0x3c))
+    udp(TS + 5.5, '10.9.87.1', '10.9.87.2', 50000, 50002, struct.pack('>HHI', 0x0001, 0, 0x2112a442) + txid)
+    xma = struct.pack('>HHBBHI', 0x0020, 8, 0, 1, 50000 ^ 0x2112, 0x0a095701 ^ 0x2112a442)
+    udp(TS + 5.51, '10.9.87.2', '10.9.87.1', 50002, 50000, struct.pack('>HHI', 0x0101, len(xma), 0x2112a442) + txid + xma)
+    for i in range(18):
+        frame, part = divmod(i, 3)
+        udp(TS + 5.6 + frame * 0.033 + part * 0.001, '10.9.87.1', '10.9.87.2', 50000, 50002,
+            rtp(96, 300 + i, 90000 + frame * 2970, 0x00c0ffee, bytes([0x60 + frame]) * 100, marker=int(part == 2)))
+    udp(TS + 5.75, '10.9.87.1', '10.9.87.2', 50000, 50002,
+        struct.pack('>BBHIIIIII', 0x80, 200, 6, 0x00c0ffee, 0x83aa7e85, 0, 101880, 12, 1200))
+
+    # --- S9: version 2 first byte, but not RTP ---
+    for i in range(6):
+        udp(TS + 5.9 + i * 0.02, '10.9.88.1', '10.9.88.2', 40010, 40012,
+            struct.pack('>BBHII', 0x80, 0x05, 0x0010, 0x1000 * i, 0x5eed0000 + (i // 3)) + bytes([i]) * 20)
+
+    # --- S10: every packet captured three times ---
+    for i in range(12):
+        for copy in range(3):
+            udp(TS + 6.2 + i * 0.02 + copy * 0.0001, '10.9.89.1', '10.9.89.2', 40020, 40022,
+                rtp(0, 500 + i, 160 * i, 0x0d0b1e00, bytes([0x55]) * 160))
+
+    # --- S11: captured at two points, each copy arrives after the next packet ---
+    for i in range(12):
+        payload = rtp(0, 700 + i, 160 * i, 0x0d0b1e11, bytes([0x56]) * 160)
+        udp(TS + 6.5 + i * 0.02, '10.9.90.1', '10.9.90.2', 40030, 40032, payload)
+        udp(TS + 6.5 + (i + 1) * 0.02 + 0.0001, '10.9.90.1', '10.9.90.2', 40030, 40032, payload)
+
+    # --- S12: more STUN than the RTP probe limit, then media ---
+    for i in range(40):
+        txid = bytes([0x40 + i]) * 12
+        if i % 2 == 0:
+            udp(TS + 6.8 + i * 0.002, '10.9.91.1', '10.9.91.2', 50010, 50012,
+                struct.pack('>HHI', 0x0001, 0, 0x2112a442) + txid)
+        else:
+            xma = struct.pack('>HHBBHI', 0x0020, 8, 0, 1, 50010 ^ 0x2112, 0x0a095b01 ^ 0x2112a442)
+            udp(TS + 6.8 + i * 0.002, '10.9.91.2', '10.9.91.1', 50012, 50010,
+                struct.pack('>HHI', 0x0101, len(xma), 0x2112a442) + txid + xma)
+    for i in range(10):
+        udp(TS + 6.9 + i * 0.02, '10.9.91.1', '10.9.91.2', 50010, 50012,
+            rtp(0, 900 + i, 160 * i, 0x0d0b1e12, bytes([0x57]) * 160))
+
+    # --- S13: the sender restarts, telephone-event packets come first ---
+    for i in range(20):
+        udp(TS + 7.2 + i * 0.02, '10.9.92.1', '10.9.92.2', 40040, 40042,
+            rtp(0, 1000 + i, 160 * i, 0x0d0b1e13, bytes([0x58]) * 160))
+    for i in range(12):
+        if i < 2:
+            payload = rtp(101, 30000 + i, 5000000, 0x0d0b1e13, struct.pack('>BBH', 1, 0x0a, 160 * (i + 1)),
+                          marker=int(i == 0))
+        else:
+            payload = rtp(0, 30000 + i, 5000000 + 160 * i, 0x0d0b1e13, bytes([0x59]) * 160)
+        udp(TS + 7.6 + i * 0.02, '10.9.92.1', '10.9.92.2', 40040, 40042, payload)
+
+    # --- S14: the first packets arrive out of order ---
+    for n, i in enumerate([0, 2, 1] + list(range(3, 12))):
+        udp(TS + 7.7 + n * 0.02, '10.9.93.1', '10.9.93.2', 40050, 40052,
+            rtp(0, 1100 + i, 160 * i, 0x0d0b1e14, bytes([0x5a]) * 160))
+    for n, i in enumerate([1, 0] + list(range(2, 12))):
+        udp(TS + 7.71 + n * 0.02, '10.9.93.2', '10.9.93.1', 40052, 40050,
+            rtp(0, 1200 + i, 160 * i, 0x0d0b1e24, bytes([0x5b]) * 160))
+
+    out = b''
+    for ts, _, pkt in sorted(recs):
+        sec = int(ts)
+        usec = int(round((ts - sec) * 1e6))
+        out += struct.pack('<IIII', sec, usec, len(pkt), len(pkt)) + pkt
+
+    # --- S3: SIP over TCP with SDP bodies ---
+    invite = sip(b'INVITE sip:bob@sdp.example.test SIP/2.0',
+                 hdrs(b'TCP 10.9.83.1:50200;branch=z9hG4bKsdp3', b'', b'sdp-tcp-call@10.9.83.1', b'1 INVITE'),
+                 [b'v=0',
+                  b'o=alice 1 1 IN IP4 10.9.83.1',
+                  b's=-',
+                  b'c=IN IP4 10.9.83.10',
+                  b't=0 0',
+                  b'm=audio 30000 RTP/AVP 9',
+                  b'a=rtpmap:9 G722/8000'])
+    ok = sip(b'SIP/2.0 200 OK',
+             hdrs(b'TCP 10.9.83.1:50200;branch=z9hG4bKsdp3', b';tag=b3', b'sdp-tcp-call@10.9.83.1', b'1 INVITE'),
+             [b'v=0',
+              b'o=bob 1 1 IN IP4 10.9.83.2',
+              b's=-',
+              b'c=IN IP4 10.9.83.20',
+              b't=0 0',
+              b'm=audio 30002 RTP/AVP 9',
+              b'a=rtpmap:9 G722/8000'])
+    split = len(invite) - 60
+    out += _tcp_session('10.9.83.1', '10.9.83.2', 50200, 5060, TS + 8.0, [
+        ('c', invite[:split]),
+        ('c', invite[split:]),
+        ('s', ok),
+    ])
+    return out
+
+
+def sec_zeek_trace_fixes():
+    # Append sessions for the parser fixes found comparing Arkime with tshark and
+    # Zeek on the Zeek btest traces (Ethernet linktype, 10.9.120.x - 10.9.127.x):
+    #   1. 10.9.120.1:50120 -> :6667 IRC whose first line is PRIVMSG, expect irc not http
+    #   2. 10.9.120.3:50121 -> :6667 IRC that starts with CAP LS, expect irc and nick zeekfix
+    #   3. 10.9.121.1:50130 -> :80 POST with Transfer-Encoding: gzip, chunked, the chunked
+    #      body is gzip data, expect the request body decoded from the chunks (gzip magic)
+    #   4. 10.9.121.3:50131 -> :80 POST with Transfer-Encoding: chunked, gzip, chunked isn't
+    #      the last coding so the request isn't chunked, 400 Bad Request
+    #   5. 10.9.122.1:40001 -> :123 NTP mode 6 readvar request (48 bytes, byte 1 is the
+    #      opcode 2, not a stratum), 12 byte readstat, a response, then a mode 3 client
+    #      packet, expect ntp with control and client modes, stratum only from mode 3
+    #   6. 10.9.122.3:40002 -> :123 NTP mode 7 monlist request (8 bytes) and its response,
+    #      expect ntp mode private version 2
+    #   7. 10.9.123.1:40010 -> :53 DNS query and response with two questions, the answer is
+    #      for the second, expect both hosts, its ip and tag dns:qdcount-not-1
+    #   8. 10.9.123.3:53 -> 10.9.123.4:40011 DNS response with no question, expect a root
+    #      query with the answer kept and tag dns:qdcount-not-1
+    #   9. 10.9.124.1:53 -> 10.9.124.2:40020 DNS over TCP with only the server side, no
+    #      handshake, expect dns with query tcp-only.example
+    #  10. 10.9.125.1:50140 -> :443 SSLv2 ClientHello, ServerHello with a certificate and
+    #      ClientMasterKey, expect tls version SSLv2, cipher SSL2_RC4_128_WITH_MD5, the
+    #      sslv2.example certificate and encrypted
+    #  11. 10.9.125.3:50141 -> :443 SSLv2 format ClientHello offering TLSv1, the server
+    #      answers with TLS records, expect tls version TLSv1 and its cipher
+    #  12. 10.9.126.1:50150 -> :4433 DTLS 1.2 ClientHello in three small fragments, then a
+    #      ServerHello, expect dtls with a ja4
+    #  13. 10.9.126.3:4433 -> 10.9.126.4:50151 DTLS ServerHello only, expect dtls
+    #  14. 10.9.127.1:50160 -> :25 SMTP whose banner is just "220 ready", expect smtp with
+    #      no ftp fields
+    #  15. 10.9.128.1:50170 -> :1080 SOCKS5 to IPv6 1111:2222:...:8888 port 80 with HTTP
+    #      inside, the reply looks like a DCE/RPC header, expect socks and http, not dcerpc
+    import gzip
+    TS_START = 1700070000.0
+    CLI_MAC = bytes.fromhex('02aa00012001')
+    SRV_MAC = bytes.fromhex('02aa00012002')
+    out = b''
+
+    def udp(src, dst, sport, dport, payload):
+        return _udp4(src, dst, SRV_MAC, CLI_MAC, sport, dport, payload)
+
+    def tcp_frame(src, dst, sport, dport, seq, ack, flags, payload):
+        seg = _tcp(sport, dport, seq, ack, flags, payload)
+        pseudo = socket.inet_aton(src) + socket.inet_aton(dst) + struct.pack('>BBH', 0, 6, len(seg))
+        seg = seg[:16] + struct.pack('>H', _csum(pseudo + seg)) + seg[18:]
+        return _eth_ip(src, dst, SRV_MAC, CLI_MAC, 6, seg)
+
+    # 1, 2: IRC
+    out += _tcp_session('10.9.120.1', '10.9.120.2', 50120, 6667, TS_START, [
+        ('c', b'PRIVMSG #arkime :hello\r\n'),
+        ('s', b':irc.example 451 * :You have not registered\r\n'),
+    ])
+    out += _tcp_session('10.9.120.3', '10.9.120.4', 50121, 6667, TS_START + 10, [
+        ('c', b'CAP LS 302\r\n'),
+        ('s', b':irc.example CAP * LS :multi-prefix\r\n'),
+        ('c', b'NICK zeekfix\r\nUSER zeekfix 0 * :Zeek Fix\r\nCAP END\r\n'),
+        ('s', b':irc.example 001 zeekfix :Welcome\r\n'),
+        ('c', b'JOIN #zeek\r\n'),
+    ])
+
+    # 3, 4: Transfer-Encoding lists
+    body = gzip.compress(b'chunked was the last transfer coding\n', mtime=0)
+    out += _tcp_session('10.9.121.1', '10.9.121.2', 50130, 80, TS_START + 20, [
+        ('c', b'POST /te-gzip-chunked HTTP/1.1\r\nHost: te.example\r\n'
+              b'Transfer-Encoding: gzip, chunked\r\n\r\n' +
+              b'%x\r\n' % len(body) + body + b'\r\n0\r\n\r\n'),
+        ('s', b'HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok'),
+    ])
+    out += _tcp_session('10.9.121.3', '10.9.121.4', 50131, 80, TS_START + 30, [
+        ('c', b'POST /te-chunked-gzip HTTP/1.1\r\nHost: te.example\r\n'
+              b'Transfer-Encoding: chunked, gzip\r\n\r\n'),
+        ('s', b'HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'),
+    ])
+
+    # 5, 6: NTP control and private
+    names = b'version,stratum,refid,offset,sys_jitter,clk_jitter'
+    readvarReq = struct.pack('>BBHHHHH', 0x26, 0x02, 1, 0, 0, 0, len(names)) + names
+    readvarReq += b'\x00' * (-len(readvarReq) % 4)
+    rsp = b'version="ntpd 4.2.8p15", stratum=2, refid=10.9.122.9'
+    readvarRsp = struct.pack('>BBHHHHH', 0x26, 0x82, 1, 0x0615, 0, 0, len(rsp)) + rsp
+    readvarRsp += b'\x00' * (-len(readvarRsp) % 4)
+    readstat = struct.pack('>BBHHHHH', 0x26, 0x01, 2, 0, 0, 0, 0)
+    client = struct.pack('>BBbb', 0x23, 0, 6, -20) + b'\x00' * 36 + struct.pack('>II', 0xe8fe6f80, 0)
+    monlistReq = struct.pack('>BBBBHH', 0x17, 0x00, 0x03, 42, 0, 0)
+    monlistRsp = struct.pack('>BBBBHH', 0x97, 0x00, 0x03, 42, 1, 72) + b'\x00' * 72
+    out += _records([
+        udp('10.9.122.1', '10.9.122.2', 40001, 123, readvarReq),
+        udp('10.9.122.2', '10.9.122.1', 123, 40001, readvarRsp),
+        udp('10.9.122.1', '10.9.122.2', 40001, 123, readstat),
+        udp('10.9.122.1', '10.9.122.2', 40001, 123, client),
+        udp('10.9.122.3', '10.9.122.4', 40002, 123, monlistReq),
+        udp('10.9.122.4', '10.9.122.3', 123, 40002, monlistRsp),
+    ], TS_START + 40)
+
+    # 7, 8: DNS with two questions and with none
+    def qname(name):
+        return b''.join(bytes([len(label)]) + label for label in name.split(b'.')) + b'\x00'
+
+    questions = qname(b'first.example') + struct.pack('>HH', 1, 1)
+    secondOff = 12 + len(questions)
+    questions += qname(b'second.example') + struct.pack('>HH', 1, 1)
+    twoQuery = struct.pack('>HHHHHH', 0x1201, 0x0100, 2, 0, 0, 0) + questions
+    twoRsp = struct.pack('>HHHHHH', 0x1201, 0x8180, 2, 1, 0, 0) + questions
+    twoRsp += struct.pack('>HHHIH', 0xc000 | secondOff, 1, 1, 60, 4) + bytes([10, 9, 123, 10])
+    noQ = struct.pack('>HHHHHH', 0x1202, 0x8180, 0, 1, 0, 0)
+    noQ += qname(b'noq.example') + struct.pack('>HHIH', 1, 1, 60, 4) + bytes([10, 9, 123, 11])
+    out += _records([
+        udp('10.9.123.1', '10.9.123.2', 40010, 53, twoQuery),
+        udp('10.9.123.2', '10.9.123.1', 53, 40010, twoRsp),
+        udp('10.9.123.3', '10.9.123.4', 53, 40011, noQ),
+    ], TS_START + 50)
+
+    # 9: DNS over TCP, server side only
+    tcpRsp = struct.pack('>HHHHHH', 0x1203, 0x8180, 1, 1, 0, 0)
+    tcpRsp += qname(b'tcp-only.example') + struct.pack('>HH', 1, 1)
+    tcpRsp += struct.pack('>HHHIH', 0xc00c, 1, 1, 60, 4) + bytes([10, 9, 124, 10])
+    tcpRsp = struct.pack('>H', len(tcpRsp)) + tcpRsp
+    out += _records([
+        tcp_frame('10.9.124.1', '10.9.124.2', 53, 40020, 0x5000, 0x6000, 0x18, tcpRsp),
+        tcp_frame('10.9.124.2', '10.9.124.1', 40020, 53, 0x6000, 0x5000 + len(tcpRsp), 0x10, b''),
+    ], TS_START + 60)
+
+    # 10: SSLv2
+    cert = bytes.fromhex(
+        '3082011e3081c6020900e1b47ecb65de6ee8300a06082a8648ce3d0403023018'
+        '3116301406035504030c0d73736c76322e6578616d706c65301e170d32353031'
+        '30313030303030305a170d3335303130313030303030305a3018311630140603'
+        '5504030c0d73736c76322e6578616d706c653059301306072a8648ce3d020106'
+        '082a8648ce3d03010703420004828b89536e88d757c43d49211632d6f5486e09'
+        '4f32a0402d6748102e4f483322e5df2fd6c9f1eabcfbf43f79a1839eea1757ee'
+        '24e058a298a4f44fcd19baaf0e300a06082a8648ce3d04030203470030440220'
+        '38a89731acb5d9dfdae5a0ff077010000aecc8f17b891d0f2b6ca29ab61af15e'
+        '022003756725b55d0eb0c04a9eed0c4602be98c3858020cb5d56f6e75c5530e0'
+        '1f93')
+
+    def v2(msg):
+        return struct.pack('>H', 0x8000 | len(msg)) + msg
+
+    def v2hello(version, specs, challenge):
+        specs = b''.join(struct.pack('>I', c)[1:] for c in specs)
+        return v2(struct.pack('>BHHHH', 1, version, len(specs), 0, len(challenge)) + specs + challenge)
+
+    connId = bytes(range(0x40, 0x50))
+    serverSpecs = b''.join(struct.pack('>I', c)[1:] for c in (0x0700c0, 0x010080))
+    serverHello = v2(struct.pack('>BBBHHHH', 4, 0, 1, 0x0002, len(cert), len(serverSpecs), len(connId)) +
+                     cert + serverSpecs + connId)
+    masterKey = v2(struct.pack('>BBBBHHH', 2, 0x01, 0x00, 0x80, 0, 16, 0) + bytes(range(0x60, 0x70)))
+    out += _tcp_session('10.9.125.1', '10.9.125.2', 50140, 443, TS_START + 70, [
+        ('c', v2hello(0x0002, (0x0700c0, 0x010080, 0x060040), bytes(range(0x20, 0x30)))),
+        ('s', serverHello),
+        ('c', masterKey),
+        ('s', v2(bytes(range(0x80, 0xa1)))),
+        ('c', v2(bytes(range(0xa0, 0xc1)))),
+    ])
+
+    # 11: SSLv2 format ClientHello offering TLSv1, answered with TLS records
+    tlsHello = struct.pack('>BBBBH', 2, 0, 0, 38, 0x0301) + bytes(range(0x30, 0x50)) + b'\x00' + struct.pack('>HB', 0x002f, 0)
+    tlsServer = b'\x16\x03\x01' + struct.pack('>H', len(tlsHello) + 4) + tlsHello + b'\x0e\x00\x00\x00'
+    cke = b'\x10' + struct.pack('>I', 34)[1:] + struct.pack('>H', 32) + bytes(range(32))
+    out += _tcp_session('10.9.125.3', '10.9.125.4', 50141, 443, TS_START + 80, [
+        ('c', v2hello(0x0301, (0x00002f, 0x000035, 0x010080), bytes(range(0x20, 0x40)))),
+        ('s', tlsServer),
+        ('c', b'\x16\x03\x01' + struct.pack('>H', len(cke)) + cke + b'\x14\x03\x01\x00\x01\x01'),
+        ('s', b'\x14\x03\x01\x00\x01\x01'),
+        ('c', b'\x17\x03\x01\x00\x20' + bytes(32)),
+    ])
+
+    # 12, 13: DTLS hellos in small fragments and a ServerHello alone
+    def ext(etype, data):
+        return struct.pack('>HH', etype, len(data)) + data
+
+    exts = ext(0x000a, struct.pack('>HHH', 4, 0x001d, 0x0017))
+    exts += ext(0x000d, struct.pack('>HHH', 4, 0x0403, 0x0804))
+    exts += ext(0x0017, b'')
+    ciphers = (0xc02b, 0xc02f, 0x009c)
+    chello = b'\xfe\xfd' + bytes(range(0x20, 0x40)) + b'\x00' + b'\x00'
+    chello += struct.pack('>H', len(ciphers) * 2) + b''.join(struct.pack('>H', c) for c in ciphers)
+    chello += b'\x01\x00' + struct.pack('>H', len(exts)) + exts
+
+    def dtls_record(seq, msgType, msgSeq, msg, offset, length):
+        frag = msg[offset:offset + length]
+        hs = struct.pack('>B', msgType) + struct.pack('>I', len(msg))[1:] + struct.pack('>H', msgSeq)
+        hs += struct.pack('>I', offset)[1:] + struct.pack('>I', len(frag))[1:] + frag
+        return struct.pack('>BHH', 22, 0xfefd, 0) + struct.pack('>Q', seq)[2:] + struct.pack('>H', len(hs)) + hs
+
+    third = (len(chello) + 2) // 3
+    shello = b'\xfe\xfd' + bytes(range(0x50, 0x70)) + b'\x00' + struct.pack('>HB', 0xc02f, 0)
+    shello += struct.pack('>H', 4) + ext(0x0017, b'')
+    out += _records([
+        udp('10.9.126.1', '10.9.126.2', 50150, 4433, dtls_record(0, 1, 0, chello, 0, third)),
+        udp('10.9.126.1', '10.9.126.2', 50150, 4433, dtls_record(1, 1, 0, chello, third, third)),
+        udp('10.9.126.1', '10.9.126.2', 50150, 4433, dtls_record(2, 1, 0, chello, 2 * third, third)),
+        udp('10.9.126.2', '10.9.126.1', 4433, 50150, dtls_record(0, 2, 0, shello, 0, len(shello))),
+        udp('10.9.126.3', '10.9.126.4', 4433, 50151, dtls_record(0, 2, 0, shello, 0, len(shello))),
+    ], TS_START + 90)
+
+    # 14: SMTP with a banner FTP also accepts
+    out += _tcp_session('10.9.127.1', '10.9.127.2', 50160, 25, TS_START + 100, [
+        ('s', b'220 ready\r\n'),
+        ('c', b'HELO client.example\r\n'),
+        ('s', b'250 hello\r\n'),
+        ('c', b'MAIL FROM:<alice@example.com>\r\n'),
+        ('s', b'250 ok\r\n'),
+        ('c', b'RCPT TO:<bob@example.com>\r\n'),
+        ('s', b'250 ok\r\n'),
+        ('c', b'DATA\r\n'),
+        ('s', b'354 go ahead\r\n'),
+        ('c', b'Subject: zeek fix\r\n\r\nhello\r\n.\r\n'),
+        ('s', b'250 queued\r\n'),
+        ('c', b'QUIT\r\n'),
+        ('s', b'221 bye\r\n'),
+    ])
+
+    # 15: SOCKS5 with an IPv6 address
+    target = socket.inet_pton(socket.AF_INET6, '1111:2222:3333:4444:5555:6666:7777:8888') + struct.pack('>H', 80)
+    out += _tcp_session('10.9.128.1', '10.9.128.2', 50170, 1080, TS_START + 110, [
+        ('c', b'\x05\x01\x00'),
+        ('s', b'\x05\x00'),
+        ('c', b'\x05\x01\x00\x04' + target),
+        ('s', b'\x05\x00\x00\x04' + target),
+        ('c', b'GET /socks6 HTTP/1.1\r\nHost: socks6.example\r\n\r\n'),
+        ('s', b'HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok'),
+    ])
+    return out
+
+
+def sec_dhcpv6_leases():
+    # Append DHCPv6 sessions that hand out leases (Ethernet linktype, 2001:db8:130::/44):
+    #   1. xid 130001 fe80::13:1 Solicit with an empty IA_NA, an IA_PD hint of ::/56 and a
+    #      vendor class of two strings, then the Advertise with 2001:db8:130::10 and
+    #      2001:db8:1300::/56, expect yiaddr, prefix, leaseTime 7200 and both class ids,
+    #      not the client's prefix hint
+    #   2. xid 130002 Request naming 2001:db8:130::10, then the Reply with it, an IA_TA
+    #      address 2001:db8:131::20 and 2001:db8:130::99 with a zero valid lifetime, expect
+    #      requestIp 2001:db8:130::10 and yiaddr without the withdrawn address
+    #   3. Relay-reply from 2001:db8:130::1 carrying a Reply (xid 130003) that leases
+    #      2001:db8:132::30, expect types RELAY_REPL and REPLY and the leased address
+    TS_START = 1700071000.0
+    CMAC = bytes.fromhex('02aa00013001')
+    SMAC = bytes.fromhex('02aa00013002')
+
+    def opt(code, value):
+        return struct.pack('>HH', code, len(value)) + value
+
+    def ip6(a):
+        return socket.inet_pton(socket.AF_INET6, a)
+
+    def iaaddr(addr, preferred, valid):
+        return opt(5, ip6(addr) + struct.pack('>II', preferred, valid))
+
+    def iaprefix(prefix, length, preferred, valid):
+        return opt(26, struct.pack('>IIB', preferred, valid, length) + ip6(prefix))
+
+    def ia_na(iaid, *options):
+        return opt(3, struct.pack('>III', iaid, 0, 0) + b''.join(options))
+
+    def ia_ta(iaid, *options):
+        return opt(4, struct.pack('>I', iaid) + b''.join(options))
+
+    def ia_pd(iaid, *options):
+        return opt(25, struct.pack('>III', iaid, 0, 0) + b''.join(options))
+
+    def msg(msgType, xid, *options):
+        return bytes([msgType]) + struct.pack('>I', xid)[1:] + b''.join(options)
+
+    def frame(src, dst, sport, dport, payload):
+        smac, dmac = (CMAC, SMAC) if sport == 546 else (SMAC, CMAC)
+        return _eth(dmac, smac, 0x86dd, _ipv6(src, dst, 17, _udp6(src, dst, sport, dport, payload)))
+
+    clientId = opt(1, bytes.fromhex('00030001') + CMAC)
+    serverId = opt(2, bytes.fromhex('00030001') + SMAC)
+    vendorClass = opt(16, struct.pack('>I', 9) + b''.join(struct.pack('>H', len(v)) + v for v in (b'synthetic-dhcp6', b'arch:x86_64')))
+
+    solicit = msg(1, 0x130001, clientId, vendorClass, ia_na(1), ia_pd(2, iaprefix('::', 56, 0, 0)))
+    advertise = msg(2, 0x130001, clientId, serverId,
+                    ia_na(1, iaaddr('2001:db8:130::10', 3600, 7200)),
+                    ia_pd(2, iaprefix('2001:db8:1300::', 56, 3600, 7200)))
+    request = msg(3, 0x130002, clientId, serverId, ia_na(1, iaaddr('2001:db8:130::10', 0, 0)))
+    reply = msg(7, 0x130002, clientId, serverId,
+                ia_na(1, iaaddr('2001:db8:130::10', 3600, 7200), iaaddr('2001:db8:130::99', 0, 0)),
+                ia_ta(3, iaaddr('2001:db8:131::20', 300, 600)))
+    relayed = msg(7, 0x130003, clientId, serverId, ia_na(1, iaaddr('2001:db8:132::30', 900, 1800)))
+    relayReply = (bytes([13, 0]) + ip6('2001:db8:132::1') + ip6('fe80::13:3') +
+                  opt(18, b'eth1') + opt(9, relayed))
+
+    return _records([
+        frame('fe80::13:1', 'ff02::1:2', 546, 547, solicit),
+        frame('fe80::13:2', 'fe80::13:1', 547, 546, advertise),
+        frame('fe80::13:1', 'ff02::1:2', 546, 547, request),
+        frame('fe80::13:2', 'fe80::13:1', 547, 546, reply),
+        frame('2001:db8:130::1', '2001:db8:132::1', 547, 547, relayReply),
+    ], TS_START)
+
+
+def sec_malcolm_parser_fixes():
+    # Append sessions for the classifier fixes found comparing Arkime with tshark on the
+    # Malcolm test artifact pcaps (Ethernet linktype, 10.9.140.x - 10.9.149.x):
+    #   1. 10.9.140.1:50200 -> :25 SMTP that is refused with a 554 greeting, expect smtp
+    #   2. 10.9.140.3:50201 -> :2525 SMTP that starts with a lowercase ehlo, expect smtp
+    #      and helo client.example
+    #   3. 10.9.140.5:50202 -> :2525 SMTP whose banner only says esmtp in lowercase,
+    #      expect smtp and no ftp fields
+    #   4. 10.9.140.7:50203 -> :25 SMTP picked up mid transaction with no handshake,
+    #      starting at RCPT TO, expect smtp
+    #   5. 10.9.141.1:50210 -> :21 FTP with only the client side, a SYN and its commands,
+    #      expect ftp with user anonymous and filename readme.txt
+    #   6. 10.9.142.1:50220 -> :49667 DCE/RPC that starts with an alter context, not a
+    #      bind, expect dcerpc
+    #   7. 10.9.143.1:1985 -> 224.0.0.2:1985 HSRP v1 hello (opcode 0), expect hsrp
+    #   8. 10.9.144.1:50230 -> :88 Kerberos AS-REQ over TCP, and 10.9.144.3:50231 -> :88
+    #      over UDP, both short enough for one byte DER lengths, expect krb5 with realm
+    #      EX.ORG, cname short and sname krbtgt/EX.ORG
+    #   9. 10.9.145.1:50240 -> :3799 RADIUS CoA-Request and CoA-ACK, expect radius with
+    #      msgTypes coa-request and coa-ack and user coa-user; 10.9.145.4:1812 ->
+    #      10.9.145.3:50241 only an Access-Challenge, expect radius access-challenge
+    #  10. 10.9.146.1:50250 -> :3306 MySQL server greeting the client never answers, expect
+    #      mysql and version 8.0.36; 10.9.146.3:50251 -> :3306 error 1130 instead of a
+    #      greeting, expect mysql
+    #  11. 10.9.147.1:50260 -> :3389 RDP bare X.224 connection request and confirm with no
+    #      cookie or negotiation, expect rdp
+    #  12. QUIC client Initials, 10.9.148.1:50270 draft-24 with SNI draft24.example,
+    #      10.9.148.3:50271 T051 (Google frames) with SNI t051.example, 10.9.148.5:50272
+    #      Q050 with a CHLO for q050.example, all expect quic and the host; 10.9.148.7:50273
+    #      a reserved version 0x1a2a3a4a probe and its Version Negotiation, expect quic
+    #  13. 10.9.149.1:50280 -> :53 DNS inside an MPLS Ethernet pseudowire with a control
+    #      word, expect dns pw.example and the mpls protocol
+    TS_START = 1700072000.0
+    CLI_MAC = bytes.fromhex('02aa00014001')
+    SRV_MAC = bytes.fromhex('02aa00014002')
+    out = b''
+
+    def tcp_frame(src, dst, sport, dport, seq, ack, flags, payload=b''):
+        seg = _tcp(sport, dport, seq, ack, flags, payload)
+        pseudo = socket.inet_aton(src) + socket.inet_aton(dst) + struct.pack('>BBH', 0, 6, len(seg))
+        seg = seg[:16] + struct.pack('>H', _csum(pseudo + seg)) + seg[18:]
+        smac, dmac = (CLI_MAC, SRV_MAC) if dport < sport else (SRV_MAC, CLI_MAC)
+        return _eth_ip(src, dst, smac, dmac, 6, seg)
+
+    def udp(src, dst, sport, dport, payload):
+        smac, dmac = (CLI_MAC, SRV_MAC) if dport < sport else (SRV_MAC, CLI_MAC)
+        return _udp4(src, dst, smac, dmac, sport, dport, payload)
+
+    # 1 - 4: SMTP
+    out += _tcp_session('10.9.140.1', '10.9.140.2', 50200, 25, TS_START, [
+        ('s', b'554 5.7.1 mx.example: client host 10.9.140.1 blocked\r\n'),
+        ('c', b'QUIT\r\n'),
+        ('s', b'221 2.0.0 Bye\r\n'),
+    ])
+    out += _tcp_session('10.9.140.3', '10.9.140.4', 50201, 2525, TS_START + 10, [
+        ('c', b'ehlo client.example\r\n'),
+        ('s', b'250-mx.example\r\n250 SIZE 10240000\r\n'),
+        ('c', b'quit\r\n'),
+        ('s', b'221 Bye\r\n'),
+    ])
+    out += _tcp_session('10.9.140.5', '10.9.140.6', 50202, 2525, TS_START + 20, [
+        ('s', b'220 mx.example esmtp ready\r\n'),
+        ('c', b'EHLO client.example\r\n'),
+        ('s', b'250-mx.example\r\n250 8BITMIME\r\n'),
+        ('c', b'QUIT\r\n'),
+        ('s', b'221 Bye\r\n'),
+    ])
+    cseq, sseq = 0x12000, 0x34000
+    pkts = []
+    for side, payload in [
+        ('c', b'RCPT TO:<bob@example.com>\r\n'),
+        ('s', b'250 2.1.5 Ok\r\n'),
+        ('c', b'DATA\r\n'),
+        ('s', b'354 End data with <CR><LF>.<CR><LF>\r\n'),
+        ('c', b'Subject: midstream\r\n\r\nhello\r\n.\r\n'),
+        ('s', b'250 2.0.0 Ok: queued\r\n'),
+    ]:
+        if side == 'c':
+            pkts.append(tcp_frame('10.9.140.7', '10.9.140.8', 50203, 25, cseq, sseq, 0x18, payload))
+            cseq += len(payload)
+        else:
+            pkts.append(tcp_frame('10.9.140.8', '10.9.140.7', 25, 50203, sseq, cseq, 0x18, payload))
+            sseq += len(payload)
+    out += _records(pkts, TS_START + 30)
+
+    # 5: FTP, only the client side was captured
+    cseq = 0x56000
+    pkts = [tcp_frame('10.9.141.1', '10.9.141.2', 50210, 21, cseq, 0, 0x02)]
+    cseq += 1
+    pkts.append(tcp_frame('10.9.141.1', '10.9.141.2', 50210, 21, cseq, 0x78001, 0x10))
+    for cmd in [b'USER anonymous\r\n', b'PASS guest@\r\n', b'CWD /pub\r\n', b'TYPE I\r\n',
+                b'RETR readme.txt\r\n', b'QUIT\r\n']:
+        pkts.append(tcp_frame('10.9.141.1', '10.9.141.2', 50210, 21, cseq, 0x78001, 0x18, cmd))
+        cseq += len(cmd)
+    out += _records(pkts, TS_START + 40)
+
+    # 6: DCE/RPC alter context first
+    def uuid_le(u):
+        return uuid.UUID(u).bytes_le
+
+    epm = uuid_le('e1af8308-5d1f-11c9-91a4-08002b14a0fa') + struct.pack('<HH', 3, 0)
+    ndr = uuid_le('8a885d04-1ceb-11c9-9fe8-08002b104860') + struct.pack('<I', 2)
+
+    def rpc(ptype, callId, body):
+        return struct.pack('<BBBB4sHHI', 5, 0, ptype, 0x03, b'\x10\x00\x00\x00', 16 + len(body), 0, callId) + body
+
+    alter = rpc(14, 2, struct.pack('<HHIB3x', 4280, 4280, 0x1234, 1) + struct.pack('<HBx', 1, 1) + epm + ndr)
+    alterResp = rpc(15, 2, struct.pack('<HHIH2x', 4280, 4280, 0x1234, 0) + struct.pack('<B3xHH', 1, 0, 0) + ndr)
+    out += _tcp_session('10.9.142.1', '10.9.142.2', 50220, 49667, TS_START + 50, [
+        ('c', alter),
+        ('s', alterResp),
+    ])
+
+    # 7: HSRP v1 hello
+    hello = struct.pack('>BBBBBBBB8s4s', 0, 0, 16, 3, 10, 100, 1, 0, b'cisco\0\0\0', socket.inet_aton('10.9.143.254'))
+    out += _records([
+        _eth_ip('10.9.143.1', '224.0.0.2', bytes.fromhex('00000c07ac01'), bytes.fromhex('01005e000002'), 17,
+                _udp('10.9.143.1', '224.0.0.2', 1985, 1985, hello), ttl=1),
+    ], TS_START + 60)
+
+    # 8: Kerberos AS-REQ with only one byte DER lengths
+    def der(tag, *parts):
+        body = b''.join(parts)
+        assert len(body) < 128
+        return bytes([tag, len(body)]) + body
+
+    def principal(nameType, *names):
+        return der(0x30, der(0xa0, der(0x02, bytes([nameType]))),
+                   der(0xa1, der(0x30, *[der(0x1b, n) for n in names])))
+
+    reqBody = der(0x30,
+                  der(0xa0, der(0x03, b'\x00\x40\x81\x00\x10')),
+                  der(0xa1, principal(1, b'short')),
+                  der(0xa2, der(0x1b, b'EX.ORG')),
+                  der(0xa3, principal(2, b'krbtgt', b'EX.ORG')),
+                  der(0xa5, der(0x18, b'20370913024805Z')),
+                  der(0xa7, der(0x02, b'\x12\x34\x56\x78')),
+                  der(0xa8, der(0x30, der(0x02, b'\x12'), der(0x02, b'\x11'))))
+    asReq = der(0x6a, der(0x30, der(0xa1, der(0x02, b'\x05')), der(0xa2, der(0x02, b'\x0a')), der(0xa4, reqBody)))
+    out += _tcp_session('10.9.144.1', '10.9.144.2', 50230, 88, TS_START + 70, [
+        ('c', struct.pack('>I', len(asReq)) + asReq),
+    ])
+    out += _records([udp('10.9.144.3', '10.9.144.4', 50231, 88, asReq)], TS_START + 80)
+
+    # 9: RADIUS CoA and Access-Challenge
+    def radius(code, ident, *attrs):
+        body = b''.join(bytes([t, len(v) + 2]) + v for t, v in attrs)
+        return struct.pack('>BBH', code, ident, 20 + len(body)) + bytes(range(16)) + body
+
+    out += _records([
+        udp('10.9.145.1', '10.9.145.2', 50240, 3799, radius(43, 7, (1, b'coa-user'), (4, socket.inet_aton('10.9.145.1')),
+                                                             (44, b'acct-0042'))),
+        udp('10.9.145.2', '10.9.145.1', 3799, 50240, radius(44, 7)),
+        udp('10.9.145.4', '10.9.145.3', 1812, 50241, radius(11, 9, (18, b'Enter the code'), (24, b'state-1234'))),
+    ], TS_START + 90)
+
+    # 10: MySQL greeting with no client login, and a refusal
+    greeting = (b'\x0a8.0.36\x00' + struct.pack('<I', 42) + b'abcdefgh\x00' + struct.pack('<HBHH', 0xffff, 0xff, 2, 0xdfff) +
+                b'\x15' + bytes(10) + b'ijklmnopqrst\x00' + b'caching_sha2_password\x00')
+    out += _tcp_session('10.9.146.1', '10.9.146.2', 50250, 3306, TS_START + 100, [
+        ('s', struct.pack('<I', len(greeting))[:3] + b'\x00' + greeting),
+    ])
+    refuse = b'\xff\x6a\x04' + b"Host '10.9.146.3' is not allowed to connect to this MySQL server"
+    out += _tcp_session('10.9.146.3', '10.9.146.4', 50251, 3306, TS_START + 110, [
+        ('s', struct.pack('<I', len(refuse))[:3] + b'\x00' + refuse),
+    ])
+
+    # 11: RDP bare connection request and confirm
+    out += _tcp_session('10.9.147.1', '10.9.147.2', 50260, 3389, TS_START + 120, [
+        ('c', b'\x03\x00\x00\x0b\x06\xe0\x00\x00\x00\x00\x00'),
+        ('s', b'\x03\x00\x00\x0b\x06\xd0\x00\x00\x12\x34\x00'),
+    ])
+
+    # 12: QUIC versions
+    client_hello, _ = _tls_hellos()
+    salt23 = bytes.fromhex('c3eef712c72ebb5a11a7d2432bb46365bef9f502')
+    saltT51 = bytes.fromhex('7a4edef4e7ccee5fa4506c19124fc8ccda6e033d')
+    saltQ50 = bytes.fromhex('504574efd066fe2f9d945cfcdbd3a7f0d3b56b45')
+
+    def gquic_crypto(data):
+        return b'\x08\x00' + struct.pack('>H', 0x4000 | len(data)) + data
+
+    tags = [(b'SNI\x00', b'q050.example'), (b'VER\x00', b'Q050'), (b'UAID', b'Chrome/120.0')]
+    values = b''
+    index = b''
+    for tag, value in tags:
+        values += value
+        index += tag + struct.pack('<I', len(values))
+    chlo = b'CHLO' + struct.pack('<HH', len(tags), 0) + index + values
+
+    def initial(cli, srv, port, version, salt, frames, dcid):
+        return udp(cli, srv, port, 443, _quic_initial(dcid, 0, frames, version=version, salt=salt))
+
+    grease = b'\xc3' + struct.pack('>I', 0x1a2a3a4a) + b'\x08' + bytes.fromhex('a1a2a3a4a5a6a7a8') + b'\x00'
+    grease += bytes(1200 - len(grease))
+    vn = b'\x80' + struct.pack('>I', 0) + b'\x00\x08' + bytes.fromhex('a1a2a3a4a5a6a7a8') + struct.pack('>II', 1, 0xff00001d)
+    out += _records([
+        initial('10.9.148.1', '10.9.148.2', 50270, 0xff000018, salt23,
+                _quic_crypto(0, client_hello('draft24.example', alpn=b'h3-24')), bytes.fromhex('2401020304050607')),
+        initial('10.9.148.3', '10.9.148.4', 50271, 0x54303531, saltT51,
+                gquic_crypto(client_hello('t051.example', alpn=b'h3-T051')), bytes.fromhex('5101020304050607')),
+        initial('10.9.148.5', '10.9.148.6', 50272, 0x51303530, saltQ50,
+                gquic_crypto(chlo), bytes.fromhex('5001020304050607')),
+        udp('10.9.148.7', '10.9.148.8', 50273, 443, grease),
+        udp('10.9.148.8', '10.9.148.7', 443, 50273, vn),
+    ], TS_START + 130)
+
+    # 13: DNS inside an MPLS Ethernet pseudowire with a control word
+    query = struct.pack('>HHHHHH', 0x4242, 0x0100, 1, 0, 0, 0) + b'\x02pw\x07example\x00' + struct.pack('>HH', 1, 1)
+    answer = (struct.pack('>HHHHHH', 0x4242, 0x8180, 1, 1, 0, 0) + b'\x02pw\x07example\x00' + struct.pack('>HH', 1, 1) +
+              b'\xc0\x0c' + struct.pack('>HHIH', 1, 1, 300, 4) + socket.inet_aton('10.9.149.53'))
+    PE1 = bytes.fromhex('02aa00014901')
+    PE2 = bytes.fromhex('02aa00014902')
+
+    def pw(pe, smac, dmac, src, dst, sport, dport, payload, seqNum):
+        # A transport label, then the pseudowire label at the bottom of the stack
+        inner = _udp4(src, dst, smac, dmac, sport, dport, payload)
+        labels = struct.pack('>II', (16001 << 12) | 64, (24001 << 12) | 0x100 | 64)
+        return _eth(pe[1], pe[0], 0x8847, labels + struct.pack('>I', seqNum) + inner)
+
+    out += _records([
+        pw((PE1, PE2), CLI_MAC, SRV_MAC, '10.9.149.1', '10.9.149.2', 50280, 53, query, 1),
+        pw((PE2, PE1), SRV_MAC, CLI_MAC, '10.9.149.2', '10.9.149.1', 53, 50280, answer, 1),
+    ], TS_START + 140)
+    return out
+
+
+def sec_tunnel_outer_sides():
+    # Append VXLAN sessions that check which outer addresses land on which side
+    # (Ethernet linktype, inner 10.9.150.x):
+    #   1. 10.9.150.1:50300 -> 10.9.150.2:80 through a VXLAN tunnel between 10.9.151.1 (on the
+    #      client side) and 10.9.151.2, the capture starts with the SYN-ACK, expect srcOuterIp
+    #      10.9.151.1 and srcOuterMac 02:aa:00:01:51:01, dstOuterIp 10.9.151.2 and dstOuterMac
+    #      02:aa:00:01:51:02
+    #   2. 10.9.150.3:50301 -> 10.9.150.4:80 mirrored both ways from 10.9.152.1 to the
+    #      collector 10.9.152.2, like VPC traffic mirroring, expect srcOuterIp 10.9.152.1 and
+    #      dstOuterIp 10.9.152.2 only
+    TS_START = 1700073000.0
+    VTEP1_MAC = bytes.fromhex('02aa00015101')
+    VTEP2_MAC = bytes.fromhex('02aa00015102')
+    CLI_MAC = bytes.fromhex('02aa00015001')
+    SRV_MAC = bytes.fromhex('02aa00015002')
+
+    def inner(src, dst, smac, dmac, sport, dport, seq, ack, flags, payload=b''):
+        seg = _tcp(sport, dport, seq, ack, flags, payload)
+        pseudo = socket.inet_aton(src) + socket.inet_aton(dst) + struct.pack('>BBH', 0, 6, len(seg))
+        seg = seg[:16] + struct.pack('>H', _csum(pseudo + seg)) + seg[18:]
+        return _eth(dmac, smac, 0x0800, _ip4_raw(src, dst, 6, seg))
+
+    def vxlan(osrc, odst, osmac, odmac, frame):
+        return _udp4(osrc, odst, osmac, odmac, 49152, 4789, _vxlan(5001, frame))
+
+    request = b'GET /outer HTTP/1.1\r\nHost: outer.example\r\n\r\n'
+    response = b'HTTP/1.1 204 No Content\r\n\r\n'
+    out = b''
+
+    # 1: two way tunnel, starts with the SYN-ACK
+    c, s = '10.9.150.1', '10.9.150.2'
+    toSrv = ('10.9.151.1', '10.9.151.2', VTEP1_MAC, VTEP2_MAC)
+    toCli = ('10.9.151.2', '10.9.151.1', VTEP2_MAC, VTEP1_MAC)
+    out += _records([
+        vxlan(*toCli, inner(s, c, SRV_MAC, CLI_MAC, 80, 50300, 0x2000, 0x1001, 0x12)),
+        vxlan(*toSrv, inner(c, s, CLI_MAC, SRV_MAC, 50300, 80, 0x1001, 0x2001, 0x10)),
+        vxlan(*toSrv, inner(c, s, CLI_MAC, SRV_MAC, 50300, 80, 0x1001, 0x2001, 0x18, request)),
+        vxlan(*toCli, inner(s, c, SRV_MAC, CLI_MAC, 80, 50300, 0x2001, 0x1001 + len(request), 0x18, response)),
+    ], TS_START)
+
+    # 2: both directions mirrored from the same place to a collector
+    c, s = '10.9.150.3', '10.9.150.4'
+    mirror = ('10.9.152.1', '10.9.152.2', VTEP1_MAC, VTEP2_MAC)
+    out += _records([
+        vxlan(*mirror, inner(c, s, CLI_MAC, SRV_MAC, 50301, 80, 0x3000, 0, 0x02)),
+        vxlan(*mirror, inner(s, c, SRV_MAC, CLI_MAC, 80, 50301, 0x4000, 0x3001, 0x12)),
+        vxlan(*mirror, inner(c, s, CLI_MAC, SRV_MAC, 50301, 80, 0x3001, 0x4001, 0x10)),
+        vxlan(*mirror, inner(c, s, CLI_MAC, SRV_MAC, 50301, 80, 0x3001, 0x4001, 0x18, request)),
+        vxlan(*mirror, inner(s, c, SRV_MAC, CLI_MAC, 80, 50301, 0x4001, 0x3001 + len(request), 0x18, response)),
+    ], TS_START + 10)
+    return out
+
+
+def sec_classifier_rejects():
+    # Append sessions that look like something a classifier or parser accepts but aren't
+    # (Ethernet linktype, 10.9.160.x - 10.9.162.x):
+    #   1. 10.9.160.1:50400 -> :443 TLS hellos, then the server sends bytes that have the
+    #      high bit set and would be an SSLv2 ClientMasterKey, expect only the cipher of the
+    #      ServerHello, TLS_AES_128_GCM_SHA256, and no SSL2 cipher
+    #   2. 10.9.160.3:50401 -> :443 SSLv2 ClientHello, then the client itself sends an SSLv2
+    #      ServerHello, expect tls with no version and not encrypted
+    #   3. 10.9.160.5:50402 -> :443 TLS ClientHello answered with a high bit record of type 4
+    #      whose lengths don't add up to an SSLv2 ServerHello, expect tls with no version
+    #   4. 10.9.161.1:50410 -> :53 DNS in a VLAN 100 frame inside an MPLS Ethernet pseudowire
+    #      with a control word, expect dns pwvlan.example, vlan 100 and the mpls protocol
+    #   5. 10.9.161.3:50411 -> :53 the same in a pseudowire with no control word, to a MAC that
+    #      starts 00:00, and 10.9.161.5:50412 -> :53 to a MAC that starts 00:1b. Skipping 4
+    #      bytes as a control word would still find the IP header behind the VLAN tag, expect
+    #      no session for either
+    #   6. 10.9.162.1:50420 -> :2121 FTP whose banner names the host smtp.example.com, expect
+    #      ftp with user anonymous and no smtp
+    #   7. 10.9.162.3:50421 -> :2121 FTP whose banner has (esmtp-backup) in it, expect ftp with
+    #      user backup and no smtp
+    #   8. 10.9.162.5:50422 -> :2424 LMTP whose banner says lmtp in lowercase, expect neither
+    #      ftp nor smtp
+    TS_START = 1700074000.0
+    out = b''
+
+    # 1 - 3: TLS
+    client_hello, server_hello = _tls_hellos()
+
+    def record(version, handshake):
+        return b'\x16' + struct.pack('>HH', version, len(handshake)) + handshake
+
+    def v2(msg):
+        return struct.pack('>H', 0x8000 | len(msg)) + msg
+
+    v2MasterKey = v2(struct.pack('>BBBBHHH', 2, 0x01, 0x00, 0x80, 0, 16, 0) + bytes(range(0x60, 0x70)))
+    out += _tcp_session('10.9.160.1', '10.9.160.2', 50400, 443, TS_START, [
+        ('c', record(0x0301, client_hello('highbit.example'))),
+        ('s', record(0x0303, server_hello())),
+        ('s', v2MasterKey),
+    ])
+
+    specs = b''.join(struct.pack('>I', c)[1:] for c in (0x0700c0, 0x010080))
+    v2ClientHello = v2(struct.pack('>BHHHH', 1, 0x0002, len(specs), 0, 16) + specs + bytes(range(0x20, 0x30)))
+    v2ServerHello = v2(struct.pack('>BBBHHHH', 4, 0, 1, 0x0002, 0, 3, 16) + specs[:3] + bytes(range(0x40, 0x50)))
+    out += _tcp_session('10.9.160.3', '10.9.160.4', 50401, 443, TS_START + 10, [
+        ('c', v2ClientHello),
+        ('c', v2ServerHello),
+    ])
+
+    # The record is 32 bytes, an SSLv2 ServerHello with these lengths would be 27
+    v2Short = v2(struct.pack('>BBBHHHH', 4, 0, 1, 0x0002, 0, 0, 16) + bytes(range(0x40, 0x55)))
+    out += _tcp_session('10.9.160.5', '10.9.160.6', 50402, 443, TS_START + 20, [
+        ('c', record(0x0301, client_hello('highbit4.example'))),
+        ('s', v2Short),
+    ])
+
+    # 4, 5: MPLS Ethernet pseudowires carrying a VLAN tagged frame
+    PE1 = bytes.fromhex('02aa00016101')
+    PE2 = bytes.fromhex('02aa00016102')
+    CLI_MAC = bytes.fromhex('02aa00016103')
+    labels = struct.pack('>II', (16002 << 12) | 64, (24002 << 12) | 0x100 | 64)
+
+    def dns(name, ip=None):
+        qname = b''.join(bytes([len(label)]) + label for label in name.split(b'.')) + b'\x00'
+        msg = struct.pack('>HHHHHH', 0x4343, 0x8180 if ip else 0x0100, 1, 1 if ip else 0, 0, 0) + qname + struct.pack('>HH', 1, 1)
+        if ip:
+            msg += b'\xc0\x0c' + struct.pack('>HHIH', 1, 1, 300, 4) + socket.inet_aton(ip)
+        return msg
+
+    def pw(pe, smac, dmac, src, dst, sport, dport, payload, controlWord):
+        inner = _eth(dmac, smac, 0x8100, _vlan(100, 0x0800, _ip4_raw(src, dst, 17, _udp(src, dst, sport, dport, payload))))
+        return _eth(pe[1], pe[0], 0x8847, labels + (struct.pack('>I', 1) if controlWord else b'') + inner)
+
+    for cli, srv, port, name, srvMac, controlWord in [
+        ('10.9.161.1', '10.9.161.2', 50410, b'pwvlan.example', bytes.fromhex('02aa00016104'), True),
+        ('10.9.161.3', '10.9.161.4', 50411, b'pwnocw.example', bytes.fromhex('00005e000161'), False),
+        ('10.9.161.5', '10.9.161.6', 50412, b'pwnocw2.example', bytes.fromhex('001b21016106'), False),
+    ]:
+        # Without a control word frames to the client start 02:aa, a 0 nibble but reserved bits that
+        # aren't 0, so only the frame to the server is needed to check the ethertype test
+        pkts =[pw((PE1, PE2), CLI_MAC, srvMac, cli, srv, port, 53, dns(name), controlWord)]
+        if controlWord:
+            pkts.append(pw((PE2, PE1), srvMac, CLI_MAC, srv, cli, 53, port, dns(name, '10.9.161.53'), controlWord))
+        out += _records(pkts, TS_START + 30 + (port - 50410))
+
+    # 6 - 8: 220 banners
+    out += _tcp_session('10.9.162.1', '10.9.162.2', 50420, 2121, TS_START + 40, [
+        ('s', b'220 smtp.example.com FTP server (vsFTPd 3.0.5) ready\r\n'),
+        ('c', b'USER anonymous\r\n'),
+        ('s', b'331 Please specify the password.\r\n'),
+        ('c', b'PASS guest@\r\n'),
+        ('s', b'230 Login successful.\r\n'),
+        ('c', b'QUIT\r\n'),
+        ('s', b'221 Goodbye.\r\n'),
+    ])
+    out += _tcp_session('10.9.162.3', '10.9.162.4', 50421, 2121, TS_START + 50, [
+        ('s', b'220 ProFTPD Server (esmtp-backup) [10.9.162.4]\r\n'),
+        ('c', b'USER backup\r\n'),
+        ('s', b'331 Password required for backup\r\n'),
+        ('c', b'QUIT\r\n'),
+        ('s', b'221 Goodbye.\r\n'),
+    ])
+    out += _tcp_session('10.9.162.5', '10.9.162.6', 50422, 2424, TS_START + 60, [
+        ('s', b'220 mx.example lmtp ready\r\n'),
+        ('c', b'LHLO client.example\r\n'),
+        ('s', b'250-mx.example\r\n250 PIPELINING\r\n'),
+        ('c', b'QUIT\r\n'),
+        ('s', b'221 Bye\r\n'),
+    ])
+    return out
+
+
+def sec_sslv2_resumed():
+    # Append a session that only has the server side of an SSLv2 handshake
+    # (Ethernet linktype, 10.9.163.x):
+    #   1. 10.9.163.1:50430 -> :443 an SSLv2 ServerHello resuming a session, session id hit
+    #      set, so the certificate type and the certificate and cipher spec lengths are 0,
+    #      expect tls version SSLv2 from the server side alone
+    TS_START = 1700075000.0
+
+    hello = struct.pack('>BBBHHHH', 4, 1, 0, 0x0002, 0, 0, 16) + bytes(range(0x40, 0x50))
+    return _tcp_session('10.9.163.1', '10.9.163.2', 50430, 443, TS_START, [
+        ('s', struct.pack('>H', 0x8000 | len(hello)) + hello),
+    ])
+
+
 def _max_ts(blob):
     # Latest timestamp among the pcap records in blob (header already stripped for sections)
     pos = 24 if blob[:4] in (b'\xd4\xc3\xb2\xa1', b'\xa1\xb2\xc3\xd4') else 0
@@ -4978,8 +8955,8 @@ def _after(blob, tmax):
 
 def main():
     outpath = sys.argv[1] if len(sys.argv) > 1 else 'pcap/arkime_synthetic.pcap'
-    out = LEGACY
-    tmax = _max_ts(LEGACY)
+    out = legacy()
+    tmax = _max_ts(legacy())
     for blob in [
         sec_icmpv6_haad(),
         sec_ikev2_sa_init(),
@@ -4988,7 +8965,6 @@ def main():
         sec_imap_crsplit(),
         sec_krb5_biglen(),
         sec_quic_zerotag(),
-        sec_s7comm_frameclamp(),
         sec_sctp_interleave(),
         sec_smb1_dialect0(),
         sec_smb1_malformed_delete(),
@@ -4998,7 +8974,6 @@ def main():
         sec_udp_zero_ulen(),
         sec_websocket_split(),
         sec_tls_ja3_edge(),
-        sec_modbus_edge(),
         sec_oracle_big_connect(),
         sec_sip_radius_edge(),
         sec_tls_256ext(),
@@ -5044,6 +9019,14 @@ def main():
         sec_tls_encrypted(),
         sec_quic_1rtt(),
         sec_quic_ja4l(),
+        sec_sip_sdp_rtp(),
+        sec_tls_hello_reassembly(small_records=True),
+        sec_zeek_trace_fixes(),
+        sec_dhcpv6_leases(),
+        sec_malcolm_parser_fixes(),
+        sec_tunnel_outer_sides(),
+        sec_classifier_rejects(),
+        sec_sslv2_resumed(),
     ]:
         blob, tmax = _after(blob, tmax)
         out += blob

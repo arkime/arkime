@@ -68,13 +68,14 @@ class ThreatQSource extends WISESource {
 
     let count = 0;
     let bad = false;
-    fs.createReadStream('/tmp/threatquotient.zip')
+    const zip = fs.createReadStream('/tmp/threatquotient.zip')
       .on('error', (err) => {
         console.log(this.section, "- Couldn't read /tmp/threatquotient.zip", err);
-      })
-      .pipe(unzipper.Parse())
+      });
+    zip.pipe(unzipper.Parse())
       .on('error', (err) => {
         bad = true;
+        zip.destroy();
         console.log(this.section, '- Error unzipping', err);
       })
       .on('entry', (entry) => {
@@ -131,6 +132,9 @@ class ThreatQSource extends WISESource {
         });
       })
       .on('close', () => {
+        // Parsing stops before the end of the zip, so the file never closes itself
+        zip.destroy();
+
         // Nothing loaded means every entry was skipped, don't wipe what we have
         if (bad || count === 0) {
           console.log(this.section, '- Load failed, keeping previous data');

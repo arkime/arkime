@@ -219,6 +219,22 @@
       {
         "id": "w21",
         "field": "ip.src",
+        "viewMode": "table",
+        "width": 4,
+        "height": 2,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "databytes.src"
+        ],
+        "sortMetric": "databytes.src",
+        "metricType": "databytes.src",
+        "title": "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)",
+        "expression": "databytes.src > 5000"
+      },
+      {
+        "id": "w22",
+        "field": "ip.src",
         "viewMode": "bar",
         "width": 2,
         "height": 3,
@@ -226,7 +242,7 @@
         "title": "Clients"
       },
       {
-        "id": "w22",
+        "id": "w23",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -241,7 +257,7 @@
         "title": "Servers"
       },
       {
-        "id": "w23",
+        "id": "w24",
         "field": "stoptime",
         "fields": [
           "stoptime",
@@ -282,6 +298,7 @@
       "Short lived answers (TTL under a minute, not mDNS)": "Kurzlebige Antworten (TTL unter einer Minute, ohne mDNS)",
       "CNAME answers": "CNAME-Antworten",
       "TXT answers": "TXT-Antworten",
+      "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)": "Clients, die über 5 KB Abfragen in einer Sitzung senden (Tunnel, Exfiltration)",
       "Clients": "Clients",
       "Servers": "Server"
     },
@@ -307,6 +324,7 @@
       "Short lived answers (TTL under a minute, not mDNS)": "Respuestas de vida corta (TTL menor a un minuto, sin mDNS)",
       "CNAME answers": "Respuestas CNAME",
       "TXT answers": "Respuestas TXT",
+      "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)": "Clientes que envían más de 5 KB de consultas en una sesión (túneles, exfiltración)",
       "Clients": "Clientes",
       "Servers": "Servidores"
     },
@@ -332,6 +350,7 @@
       "Short lived answers (TTL under a minute, not mDNS)": "Lühiealised vastused (TTL alla minuti, mitte mDNS)",
       "CNAME answers": "CNAME-vastused",
       "TXT answers": "TXT-vastused",
+      "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)": "Kliendid, kes saadavad ühes seansis üle 5 KB päringuid (tunnelid, andmete väljaviimine)",
       "Clients": "Kliendid",
       "Servers": "Serverid"
     },
@@ -357,6 +376,7 @@
       "Short lived answers (TTL under a minute, not mDNS)": "Réponses de courte durée (TTL sous une minute, hors mDNS)",
       "CNAME answers": "Réponses CNAME",
       "TXT answers": "Réponses TXT",
+      "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)": "Clients envoyant plus de 5 Ko de requêtes dans une session (tunnels, exfiltration)",
       "Clients": "Clients",
       "Servers": "Serveurs"
     },
@@ -382,6 +402,7 @@
       "Short lived answers (TTL under a minute, not mDNS)": "短命な応答 (TTL 1 分未満、mDNS 以外)",
       "CNAME answers": "CNAME 応答",
       "TXT answers": "TXT 応答",
+      "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)": "1 セッションで 5 KB を超えるクエリを送信するクライアント (トンネル、データ持ち出し)",
       "Clients": "クライアント",
       "Servers": "サーバー"
     },
@@ -407,6 +428,7 @@
       "Short lived answers (TTL under a minute, not mDNS)": "짧은 수명의 응답 (TTL 1분 미만, mDNS 제외)",
       "CNAME answers": "CNAME 응답",
       "TXT answers": "TXT 응답",
+      "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)": "한 세션에서 5KB 넘는 쿼리를 보내는 클라이언트 (터널, 데이터 유출)",
       "Clients": "클라이언트",
       "Servers": "서버"
     },
@@ -432,6 +454,7 @@
       "Short lived answers (TTL under a minute, not mDNS)": "Respostas de curta duração (TTL abaixo de um minuto, exceto mDNS)",
       "CNAME answers": "Respostas CNAME",
       "TXT answers": "Respostas TXT",
+      "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)": "Clientes que enviam mais de 5 KB de consultas em uma sessão (túneis, exfiltração)",
       "Clients": "Clientes",
       "Servers": "Servidores"
     },
@@ -457,6 +480,7 @@
       "Short lived answers (TTL under a minute, not mDNS)": "短期应答（TTL 不足一分钟，不含 mDNS）",
       "CNAME answers": "CNAME 应答",
       "TXT answers": "TXT 应答",
+      "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)": "单个会话中发送超过 5 KB 查询的客户端（隧道、数据外泄）",
       "Clients": "客户端",
       "Servers": "服务器"
     },
@@ -482,6 +506,7 @@
       "Short lived answers (TTL under a minute, not mDNS)": "Ortshay ivedlay answersway (TTLay underway away inutemay, otnay mDNSay)",
       "CNAME answers": "AMEcnay answersway",
       "TXT answers": "TXTay answersway",
+      "Clients sending over 5 KB of queries in a session (tunnels, exfiltration)": "Ientsclay endingsay overway 5 KBay ofway ueriesqay inway away essionsay (unnelstay, exfiltrationway)",
       "Clients": "Ientsclay",
       "Servers": "Erverssay"
     }

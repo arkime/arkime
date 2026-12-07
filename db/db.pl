@@ -4298,6 +4298,52 @@ sub sessions3Update
         }
       }
     },
+    "bsap" : {
+      "properties" : {
+        "appFunc" : {
+          "type" : "keyword"
+        },
+        "variable" : {
+          "type" : "keyword"
+        },
+        "variableCnt" : {
+          "type" : "long"
+        },
+        "appFuncCnt" : {
+          "type" : "long"
+        },
+        "func" : {
+          "type" : "keyword"
+        },
+        "funcCnt" : {
+          "type" : "long"
+        },
+        "msgFunc" : {
+          "type" : "keyword"
+        },
+        "msgFuncCnt" : {
+          "type" : "long"
+        },
+        "nodeStatus" : {
+          "type" : "long"
+        },
+        "nodeStatusCnt" : {
+          "type" : "long"
+        },
+        "respStatus" : {
+          "type" : "long"
+        },
+        "respStatusCnt" : {
+          "type" : "long"
+        },
+        "sequence" : {
+          "type" : "long"
+        },
+        "sequenceCnt" : {
+          "type" : "long"
+        }
+      }
+    },
     "cert" : {
       "properties" : {
         "alt" : {
@@ -4456,6 +4502,34 @@ sub sessions3Update
           "type" : "keyword"
         },
         "opCnt" : {
+          "type" : "long"
+        }
+      }
+    },
+    "cotp" : {
+      "properties" : {
+        "class" : {
+          "type" : "long"
+        },
+        "classCnt" : {
+          "type" : "long"
+        },
+        "dstTsap" : {
+          "type" : "keyword"
+        },
+        "dstTsapCnt" : {
+          "type" : "long"
+        },
+        "pdutype" : {
+          "type" : "keyword"
+        },
+        "pdutypeCnt" : {
+          "type" : "long"
+        },
+        "srcTsap" : {
+          "type" : "keyword"
+        },
+        "srcTsapCnt" : {
           "type" : "long"
         }
       }
@@ -5189,6 +5263,64 @@ sub sessions3Update
         }
       }
     },
+    "hartip" : {
+      "properties" : {
+        "errorCode" : {
+          "type" : "keyword"
+        },
+        "errorCodeCnt" : {
+          "type" : "long"
+        },
+        "hostType" : {
+          "type" : "keyword"
+        },
+        "hostTypeCnt" : {
+          "type" : "long"
+        },
+        "messageId" : {
+          "type" : "long"
+        },
+        "messageIdCnt" : {
+          "type" : "long"
+        },
+        "messageIdName" : {
+          "type" : "keyword"
+        },
+        "messageIdNameCnt" : {
+          "type" : "long"
+        },
+        "messageType" : {
+          "type" : "long"
+        },
+        "messageTypeCnt" : {
+          "type" : "long"
+        },
+        "messageTypeName" : {
+          "type" : "keyword"
+        },
+        "messageTypeNameCnt" : {
+          "type" : "long"
+        },
+        "status" : {
+          "type" : "long"
+        },
+        "statusCnt" : {
+          "type" : "long"
+        },
+        "statusName" : {
+          "type" : "keyword"
+        },
+        "statusNameCnt" : {
+          "type" : "long"
+        },
+        "version" : {
+          "type" : "long"
+        },
+        "versionCnt" : {
+          "type" : "long"
+        }
+      }
+    },
     "http" : {
       "properties" : {
         "authType" : {
@@ -5455,6 +5587,58 @@ sub sessions3Update
         }
       }
     },
+    "iec104" : {
+      "properties" : {
+        "apdu" : {
+          "type" : "keyword"
+        },
+        "apduCnt" : {
+          "type" : "long"
+        },
+        "asduAddr" : {
+          "type" : "long"
+        },
+        "asduAddrCnt" : {
+          "type" : "long"
+        },
+        "cot" : {
+          "type" : "long"
+        },
+        "cotCnt" : {
+          "type" : "long"
+        },
+        "cotName" : {
+          "type" : "keyword"
+        },
+        "cotNameCnt" : {
+          "type" : "long"
+        },
+        "func" : {
+          "type" : "keyword"
+        },
+        "funcCnt" : {
+          "type" : "long"
+        },
+        "ioa" : {
+          "type" : "long"
+        },
+        "ioaCnt" : {
+          "type" : "long"
+        },
+        "typeName" : {
+          "type" : "keyword"
+        },
+        "typeNameCnt" : {
+          "type" : "long"
+        },
+        "typeid" : {
+          "type" : "long"
+        },
+        "typeidCnt" : {
+          "type" : "long"
+        }
+      }
+    },
     "initRTT" : {
       "type" : "long"
     },
@@ -5473,6 +5657,70 @@ sub sessions3Update
           "type" : "keyword"
         },
         "nickCnt" : {
+          "type" : "long"
+        }
+      }
+    },
+    "iscsi" : {
+      "properties" : {
+        "authMethod" : {
+          "type" : "keyword"
+        },
+        "authMethodCnt" : {
+          "type" : "long"
+        },
+        "chapUser" : {
+          "type" : "keyword"
+        },
+        "chapUserCnt" : {
+          "type" : "long"
+        },
+        "initiatorName" : {
+          "type" : "keyword"
+        },
+        "initiatorNameCnt" : {
+          "type" : "long"
+        },
+        "loginStatus" : {
+          "type" : "keyword"
+        },
+        "loginStatusCnt" : {
+          "type" : "long"
+        },
+        "lun" : {
+          "type" : "long"
+        },
+        "lunCnt" : {
+          "type" : "long"
+        },
+        "opcode" : {
+          "type" : "long"
+        },
+        "opcodeCnt" : {
+          "type" : "long"
+        },
+        "opcodeName" : {
+          "type" : "keyword"
+        },
+        "opcodeNameCnt" : {
+          "type" : "long"
+        },
+        "targetAddress" : {
+          "type" : "keyword"
+        },
+        "targetAddressCnt" : {
+          "type" : "long"
+        },
+        "targetAlias" : {
+          "type" : "keyword"
+        },
+        "targetAliasCnt" : {
+          "type" : "long"
+        },
+        "targetName" : {
+          "type" : "keyword"
+        },
+        "targetNameCnt" : {
           "type" : "long"
         }
       }
@@ -5725,6 +5973,40 @@ sub sessions3Update
         }
       }
     },
+    "mms" : {
+      "properties" : {
+        "domain" : {
+          "type" : "keyword"
+        },
+        "domainCnt" : {
+          "type" : "long"
+        },
+        "invokeId" : {
+          "type" : "long"
+        },
+        "invokeIdCnt" : {
+          "type" : "long"
+        },
+        "item" : {
+          "type" : "keyword"
+        },
+        "itemCnt" : {
+          "type" : "long"
+        },
+        "pduType" : {
+          "type" : "keyword"
+        },
+        "pduTypeCnt" : {
+          "type" : "long"
+        },
+        "service" : {
+          "type" : "keyword"
+        },
+        "serviceCnt" : {
+          "type" : "long"
+        }
+      }
+    },
     "modbus" : {
       "properties" : {
         "exccode" : {
@@ -5850,6 +6132,34 @@ sub sessions3Update
           "type" : "keyword"
         },
         "queryTypeCnt" : {
+          "type" : "long"
+        }
+      }
+    },
+    "nfs" : {
+      "properties" : {
+        "filename" : {
+          "type" : "keyword"
+        },
+        "filenameCnt" : {
+          "type" : "long"
+        },
+        "procedure" : {
+          "type" : "long"
+        },
+        "procedureCnt" : {
+          "type" : "long"
+        },
+        "procedureName" : {
+          "type" : "keyword"
+        },
+        "procedureNameCnt" : {
+          "type" : "long"
+        },
+        "version" : {
+          "type" : "long"
+        },
+        "versionCnt" : {
           "type" : "long"
         }
       }
@@ -6127,6 +6437,79 @@ sub sessions3Update
         }
       }
     },
+    "profinet" : {
+      "properties" : {
+        "ASN" : {
+          "type" : "keyword"
+        },
+        "GEO" : {
+          "type" : "keyword"
+        },
+        "RIR" : {
+          "type" : "keyword"
+        },
+        "cmInterface" : {
+          "type" : "keyword"
+        },
+        "cmInterfaceCnt" : {
+          "type" : "long"
+        },
+        "cmService" : {
+          "type" : "keyword"
+        },
+        "cmServiceCnt" : {
+          "type" : "long"
+        },
+        "deviceId" : {
+          "type" : "long"
+        },
+        "deviceIdCnt" : {
+          "type" : "long"
+        },
+        "frame" : {
+          "type" : "keyword"
+        },
+        "frameCnt" : {
+          "type" : "long"
+        },
+        "ip" : {
+          "type" : "ip"
+        },
+        "ipCnt" : {
+          "type" : "long"
+        },
+        "option" : {
+          "type" : "keyword"
+        },
+        "optionCnt" : {
+          "type" : "long"
+        },
+        "service" : {
+          "type" : "keyword"
+        },
+        "serviceCnt" : {
+          "type" : "long"
+        },
+        "stationName" : {
+          "type" : "keyword"
+        },
+        "stationNameCnt" : {
+          "type" : "long"
+        },
+        "vendorId" : {
+          "type" : "long"
+        },
+        "vendorIdCnt" : {
+          "type" : "long"
+        },
+        "vendorValue" : {
+          "type" : "keyword"
+        },
+        "vendorValueCnt" : {
+          "type" : "long"
+        }
+      }
+    },
     "protocol" : {
       "type" : "keyword"
     },
@@ -6275,6 +6658,40 @@ sub sessions3Update
         }
       }
     },
+    "rtp" : {
+      "properties" : {
+        "jitter" : {
+          "type" : "float"
+        },
+        "jitterMax" : {
+          "type" : "float"
+        },
+        "loss" : {
+          "type" : "float"
+        },
+        "lost" : {
+          "type" : "long"
+        },
+        "mos" : {
+          "type" : "float"
+        },
+        "packets" : {
+          "type" : "long"
+        },
+        "payloadType" : {
+          "type" : "keyword"
+        },
+        "payloadTypeCnt" : {
+          "type" : "long"
+        },
+        "ssrc" : {
+          "type" : "keyword"
+        },
+        "ssrcCnt" : {
+          "type" : "long"
+        }
+      }
+    },
     "rootId" : {
       "type" : "keyword"
     },
@@ -6321,6 +6738,16 @@ sub sessions3Update
         }
       }
     },
+    "rpc" : {
+      "properties" : {
+        "program" : {
+          "type" : "long"
+        },
+        "programCnt" : {
+          "type" : "long"
+        }
+      }
+    },
     "sctp" : {
       "properties" : {
         "protoId" : {
@@ -6352,6 +6779,12 @@ sub sessions3Update
         "callidCnt" : {
           "type" : "long"
         },
+        "codec" : {
+          "type" : "keyword"
+        },
+        "codecCnt" : {
+          "type" : "long"
+        },
         "contact" : {
           "type" : "keyword"
         },
@@ -6363,6 +6796,27 @@ sub sessions3Update
         },
         "fromCnt" : {
           "type" : "long"
+        },
+        "mediaASN" : {
+          "type" : "keyword"
+        },
+        "mediaGEO" : {
+          "type" : "keyword"
+        },
+        "mediaIp" : {
+          "type" : "ip"
+        },
+        "mediaIpCnt" : {
+          "type" : "long"
+        },
+        "mediaPort" : {
+          "type" : "long"
+        },
+        "mediaPortCnt" : {
+          "type" : "long"
+        },
+        "mediaRIR" : {
+          "type" : "keyword"
         },
         "method" : {
           "type" : "keyword"
@@ -6495,6 +6949,28 @@ sub sessions3Update
           "type" : "keyword"
         },
         "userCnt" : {
+          "type" : "long"
+        },
+        "version" : {
+          "type" : "keyword"
+        },
+        "versionCnt" : {
+          "type" : "long"
+        }
+      }
+    },
+    "tds" : {
+      "properties" : {
+        "encryption" : {
+          "type" : "keyword"
+        },
+        "encryptionCnt" : {
+          "type" : "long"
+        },
+        "instance" : {
+          "type" : "keyword"
+        },
+        "instanceCnt" : {
           "type" : "long"
         },
         "version" : {
@@ -7231,6 +7707,11 @@ if ($COMPRESSION) {
       "refresh_interval": "${REFRESH}s",
       "number_of_shards": ${SHARDS},
       "number_of_replicas": ${REPLICAS},
+      "mapping": {
+        "total_fields": {
+          "limit": 10000
+        }
+      },
       "analysis": {
         "analyzer": {
           "wordSplit": {
@@ -7253,6 +7734,10 @@ if ($COMPRESSION) {
 
     if ($UPGRADEALLSESSIONS) {
         logmsg "Updating sessions3 mapping for ", scalar(keys %{$indices}), " indices\n" if (scalar(keys %{$indices}) != 0);
+        # An index created before the template carried this keeps the default of
+        # 1000, which the mapping is now bigger than. One call covers them all.
+        esPut("/${PREFIX}sessions3-*/_settings?master_timeout=${ESTIMEOUT}s", '{"index.mapping.total_fields.limit": 10000}', 1);
+
         foreach my $i (keys %{$indices}) {
             progress("$i ");
             esPutIndexMapping($i, $mapping);

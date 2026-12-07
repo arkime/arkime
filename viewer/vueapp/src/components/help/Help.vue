@@ -664,7 +664,8 @@ SPDX-License-Identifier: Apache-2.0
               by the amount picked in the dropdown. Note: these issue a new query.
             </li>
             <li>
-              "Cap Restarts" draws a dashed line each time a capture node started.
+              "Cap Restarts" draws a dashed line each time a capture node started,
+              for about the last 10 days.
               Use this indicator to avoid incorrect assumptions about sessions:
               when a capture process restarts there is a loss of protocol state
               awareness and segment counts are restarted.

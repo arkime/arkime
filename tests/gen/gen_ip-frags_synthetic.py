@@ -7,13 +7,16 @@ Layout, one UDP/53 DNS query per case, each from its own source ip,
 the qname is <case>.frag.test:
   - 10.77.0.1-11 ip4: in order, reverse, duplicate first, duplicate middle,
     overlap, hole (never completes), 50, 51, 128 and 129 (over the limit) fragments,
-    overlap with different bytes (dropped), a fragment past the last one and a
-    second last fragment that ends later (both dropped, the ends don't agree)
+    overlap with different bytes (reassembled, the lowest offset wins), a fragment past
+    the last one and a second last fragment that ends later (both reassembled, the first
+    last fragment seen says where the datagram ends)
   - fd77::1-7 ip6: atomic fragment, in order, reverse, duplicate,
     destination options before the fragment header, hole (never completes),
-    a fragment past the last one (dropped)
-  - 10.77.0.14-15, fd77::8: the ip header comes from the first fragment like hosts, later
-    fragments with another protocol, ip options and ip6 destination options only in the first
+    a fragment past the last one (reassembled without it)
+  - 10.77.0.14: later fragments with another protocol are another datagram, the id is per
+    protocol (RFC 791), so neither completes
+  - 10.77.0.15, fd77::8: the ip header comes from the first fragment like hosts, ip options
+    and ip6 destination options only in the first
   - 10.77.0.16: time going backwards, a duplicate seen before the last fragment but with a
     later time, it must still be saved before the last fragment
   - fd77::9 ip6: an atomic fragment header with its reserved byte set, then destination

@@ -91,7 +91,7 @@
         "field": "suricata.signature",
         "viewMode": "movers",
         "width": 2,
-        "height": 3,
+        "height": 4,
         "length": 15,
         "compare": "week",
         "title": "New signatures since the week before",
@@ -148,6 +148,38 @@
       },
       {
         "id": "w13",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "suricata.signature"
+        ],
+        "sortMetric": "suricata.signature",
+        "metricType": "suricata.signature",
+        "metricAgg": "cardinality",
+        "title": "Sources by distinct signatures"
+      },
+      {
+        "id": "w14",
+        "field": "ip.dst",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "suricata.signature"
+        ],
+        "sortMetric": "suricata.signature",
+        "metricType": "suricata.signature",
+        "metricAgg": "cardinality",
+        "title": "Targets by distinct signatures"
+      },
+      {
+        "id": "w15",
         "field": "country.src",
         "viewMode": "map",
         "width": 2,
@@ -155,7 +187,7 @@
         "title": "Source countries"
       },
       {
-        "id": "w14",
+        "id": "w16",
         "field": "country.dst",
         "viewMode": "map",
         "width": 2,
@@ -163,7 +195,7 @@
         "title": "Destination countries"
       },
       {
-        "id": "w15",
+        "id": "w17",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -177,7 +209,7 @@
         "title": "Alert tree: sources to targets (click a host to re-root)"
       },
       {
-        "id": "w16",
+        "id": "w18",
         "field": "stoptime",
         "fields": [
           "stoptime",
@@ -212,6 +244,8 @@
       "Signature IDs": "Signatur-IDs",
       "Alert sources": "Alarmquellen",
       "Alert targets": "Alarmziele",
+      "Sources by distinct signatures": "Quellen nach eindeutigen Signaturen",
+      "Targets by distinct signatures": "Ziele nach eindeutigen Signaturen",
       "Source countries": "Quellländer",
       "Destination countries": "Zielländer",
       "Alert tree: sources to targets (click a host to re-root)": "Alarmbaum: Quellen zu Zielen (Host anklicken, um ihn zur Wurzel zu machen)"
@@ -231,6 +265,8 @@
       "Signature IDs": "IDs de firma",
       "Alert sources": "Orígenes de alertas",
       "Alert targets": "Objetivos de alertas",
+      "Sources by distinct signatures": "Orígenes por firmas distintas",
+      "Targets by distinct signatures": "Objetivos por firmas distintas",
       "Source countries": "Países de origen",
       "Destination countries": "Países de destino",
       "Alert tree: sources to targets (click a host to re-root)": "Árbol de alertas: orígenes a objetivos (haz clic en un host para cambiar la raíz)"
@@ -250,6 +286,8 @@
       "Signature IDs": "Signatuuride ID-d",
       "Alert sources": "Hoiatuste allikad",
       "Alert targets": "Hoiatuste sihtmärgid",
+      "Sources by distinct signatures": "Allikad erinevate signatuuride järgi",
+      "Targets by distinct signatures": "Sihtmärgid erinevate signatuuride järgi",
       "Source countries": "Allika riigid",
       "Destination countries": "Sihtkoha riigid",
       "Alert tree: sources to targets (click a host to re-root)": "Hoiatuste puu: allikad sihtmärkideni (juure muutmiseks klõpsa hostil)"
@@ -269,6 +307,8 @@
       "Signature IDs": "ID de signature",
       "Alert sources": "Sources d'alerte",
       "Alert targets": "Cibles d'alerte",
+      "Sources by distinct signatures": "Sources par signatures distinctes",
+      "Targets by distinct signatures": "Cibles par signatures distinctes",
       "Source countries": "Pays source",
       "Destination countries": "Pays de destination",
       "Alert tree: sources to targets (click a host to re-root)": "Arbre des alertes : des sources vers les cibles (cliquez sur un hôte pour en faire la racine)"
@@ -288,6 +328,8 @@
       "Signature IDs": "シグネチャ ID",
       "Alert sources": "アラート送信元",
       "Alert targets": "アラート対象",
+      "Sources by distinct signatures": "異なるシグネチャ数別の送信元",
+      "Targets by distinct signatures": "異なるシグネチャ数別の標的",
       "Source countries": "送信元の国",
       "Destination countries": "宛先の国",
       "Alert tree: sources to targets (click a host to re-root)": "アラートツリー: 送信元から対象へ (ホストをクリックでルート変更)"
@@ -307,6 +349,8 @@
       "Signature IDs": "시그니처 ID",
       "Alert sources": "경보 출발지",
       "Alert targets": "경보 대상",
+      "Sources by distinct signatures": "고유 시그니처 수별 출발지",
+      "Targets by distinct signatures": "고유 시그니처 수별 대상",
       "Source countries": "출발지 국가",
       "Destination countries": "목적지 국가",
       "Alert tree: sources to targets (click a host to re-root)": "경보 트리: 출발지에서 대상으로 (호스트를 클릭해 루트 변경)"
@@ -326,6 +370,8 @@
       "Signature IDs": "IDs de assinatura",
       "Alert sources": "Origens dos alertas",
       "Alert targets": "Alvos dos alertas",
+      "Sources by distinct signatures": "Origens por assinaturas distintas",
+      "Targets by distinct signatures": "Alvos por assinaturas distintas",
       "Source countries": "Países de origem",
       "Destination countries": "Países de destino",
       "Alert tree: sources to targets (click a host to re-root)": "Árvore de alertas: origens para alvos (clique em um host para torná-lo a raiz)"
@@ -345,6 +391,8 @@
       "Signature IDs": "签名 ID",
       "Alert sources": "告警源",
       "Alert targets": "告警目标",
+      "Sources by distinct signatures": "按不同签名数的源",
+      "Targets by distinct signatures": "按不同签名数的目标",
       "Source countries": "源国家",
       "Destination countries": "目标国家",
       "Alert tree: sources to targets (click a host to re-root)": "告警树：源到目标（点击主机可重设根节点）"
@@ -364,6 +412,8 @@
       "Signature IDs": "Ignaturesay IDsway",
       "Alert sources": "Alertway ourcessay",
       "Alert targets": "Alertway argetstay",
+      "Sources by distinct signatures": "Ourcessay byay istinctday ignaturessay",
+      "Targets by distinct signatures": "Argetstay byay istinctday ignaturessay",
       "Source countries": "Ourcesay ountriescay",
       "Destination countries": "Estinationday ountriescay",
       "Alert tree: sources to targets (click a host to re-root)": "Alertway eetray: ourcessay otay argetstay (ickclay away osthay otay eray-ootray)"

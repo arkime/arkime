@@ -539,9 +539,11 @@ void arkime_parser_init()
                                          ARKIME_FIELD_TYPE_STR_GHASH,  ARKIME_FIELD_FLAG_CNT,
                                          (char *)NULL);
 
-    arkime_parsers_classifier_register_udp("krb5", 0, 7, (uint8_t *)"\x03\x02\x01\x05", 4, krb5_udp_classify);
-    arkime_parsers_classifier_register_udp("krb5", 0, 9, (uint8_t *)"\x03\x02\x01\x05", 4, krb5_udp_classify);
-    arkime_parsers_classifier_register_tcp("krb5", 0, 11, (uint8_t *)"\x03\x02\x01\x05", 4, krb5_tcp_classify);
-    arkime_parsers_classifier_register_tcp("krb5", 0, 13, (uint8_t *)"\x03\x02\x01\x05", 4, krb5_tcp_classify);
+    // pvno follows the application tag and the sequence, each with a 1, 2 or
+    // 3 byte length, so it starts 3 + 2 to 6 bytes in, 4 more on TCP
+    for (int offset = 5; offset <= 9; offset++) {
+        arkime_parsers_classifier_register_udp("krb5", 0, offset, (uint8_t *)"\x03\x02\x01\x05", 4, krb5_udp_classify);
+        arkime_parsers_classifier_register_tcp("krb5", 0, offset + 4, (uint8_t *)"\x03\x02\x01\x05", 4, krb5_tcp_classify);
+    }
 }
 

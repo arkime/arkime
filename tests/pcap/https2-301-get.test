@@ -80,6 +80,11 @@
     "client" : {
      "bytes" : 613
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "as" : {
       "full" : "AS36459 GitHub, Inc.",
