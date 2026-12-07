@@ -336,6 +336,9 @@ enum header_states
   , h_transfer_encoding_chunked
   , h_connection_keep_alive
   , h_connection_close
+
+  /* ALW ARKIME: in a Transfer-Encoding token that isn't chunked, a comma starts the next */
+  , h_transfer_encoding_token
   };
 
 enum http_host_state
@@ -1409,8 +1412,10 @@ size_t http_parser_execute (http_parser *parser,
             /* looking for 'Transfer-Encoding: chunked' */
             if ('c' == c) {
               parser->header_state = h_matching_transfer_encoding_chunked;
+            } else if (ch == ',') {
+              parser->header_state = h_transfer_encoding;
             } else {
-              parser->header_state = h_general;
+              parser->header_state = h_transfer_encoding_token;
             }
             break;
 
@@ -1464,8 +1469,19 @@ size_t http_parser_execute (http_parser *parser,
             break;
 
           case h_connection:
-          case h_transfer_encoding:
             assert(0 && "Shouldn't get here.");
+            break;
+
+          /* ALW ARKIME: the start of the next token in a Transfer-Encoding list,
+           * which is chunked only if chunked is the last one (RFC 9112 6.1) */
+          case h_transfer_encoding:
+            if (ch == ' ' || ch == '\t' || ch == ',') break;
+            parser->index = 0;
+            parser->header_state = ('c' == c) ? h_matching_transfer_encoding_chunked : h_transfer_encoding_token;
+            break;
+
+          case h_transfer_encoding_token:
+            if (ch == ',') parser->header_state = h_transfer_encoding;
             break;
 
           case h_content_length:
@@ -1498,7 +1514,7 @@ size_t http_parser_execute (http_parser *parser,
             parser->index++;
             if (parser->index > sizeof(CHUNKED)-1
                 || c != CHUNKED[parser->index]) {
-              parser->header_state = h_general;
+              parser->header_state = (ch == ',') ? h_transfer_encoding : h_transfer_encoding_token;
             } else if (parser->index == sizeof(CHUNKED)-2) {
               parser->header_state = h_transfer_encoding_chunked;
             }
@@ -1526,6 +1542,10 @@ size_t http_parser_execute (http_parser *parser,
             break;
 
           case h_transfer_encoding_chunked:
+            if (ch == ',') parser->header_state = h_transfer_encoding;
+            else if (ch != ' ' && ch != '\t') parser->header_state = h_transfer_encoding_token;
+            break;
+
           case h_connection_keep_alive:
           case h_connection_close:
             if (ch != ' ') parser->header_state = h_general;

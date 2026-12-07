@@ -84,50 +84,23 @@ LOCAL void smb_add_string(ArkimeSession_t *session, int field, const char *buf, 
 }
 /******************************************************************************/
 // 2.2.13 AUTHENTICATE_MESSAGE from  http://download.microsoft.com/download/9/5/E/95EF66AF-9026-4BB0-A41D-A4F81802D92C/[MS-NLMP].pdf
-LOCAL void smb_security_blob(ArkimeSession_t *session, uint8_t *data, int len)
+LOCAL void smb_security_blob(ArkimeSession_t *session, const uint8_t *data, int len)
 {
-    BSB bsb;
-
-    /* Some clients put raw NTLMSSP directly in the SMB security blob (no
-     * GSS-API/SPNEGO wrapping); detect and dispatch to the shared decoder. */
-    if (len >= 8 && memcmp(data, "NTLMSSP\0", 8) == 0) {
-        arkime_parsers_ntlm_decode(session, data, len);
-        return;
-    }
-
-    BSB_INIT(bsb, data, len);
-
-    uint32_t apc, atag, alen;
-    uint8_t *value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
-
-    if (!value || atag != 1)
+    uint32_t alen = 0;
+    const uint8_t *value = arkime_parsers_spnego_ntlmssp(data, len, &alen);
+    if (!value)
         return;
 
-    BSB_INIT(bsb, value, alen);
-    value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
-
-    if (!value || atag != 16)
-        return;
-
-    // negTokenResp may start with [0] negState and [1] supportedMech before the [2] responseToken
-    BSB_INIT(bsb, value, alen);
-    do {
-        value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
-    } while (value && atag != 2 && BSB_REMAINING(bsb) > 0);
-    if (!value || atag != 2)
-        return;
-
-    BSB_INIT(bsb, value, alen);
-    value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
-
-    if (!value || atag != 4 || alen < 7 || memcmp("NTLMSSP", value, 7) != 0)
-        return;
-
-    /* Also feed the full NTLMSSP blob to the shared decoder so user/host/domain
-     * land in the global ntlm.* fields alongside the legacy smb.* fields. */
+    /* The shared decoder fills the global ntlm.* fields */
     arkime_parsers_ntlm_decode(session, value, alen);
 
-    /* Woot, have the part we need to decode */
+    /* Some clients put raw NTLMSSP directly in the SMB security blob (no
+     * GSS-API/SPNEGO wrapping), which only goes in the ntlm.* fields */
+    if (value == data)
+        return;
+
+    /* Woot, have the part we need to decode for the legacy smb.* fields */
+    BSB bsb;
     BSB_INIT(bsb, value, alen);
     BSB_IMPORT_skip(bsb, 8);
 
@@ -149,17 +122,22 @@ LOCAL void smb_security_blob(ArkimeSession_t *session, uint8_t *data, int len)
         }
     }
 
+    // The strings are UTF-16 only when NTLMSSP_NEGOTIATE_UNICODE is set, OEM otherwise
+    uint32_t flags = 0;
+    BSB_LIMPORT_u32(bsb, flags);
+
     if (BSB_IS_ERROR(bsb))
         return;
 
+    const int unicode = (flags & 0x00000001) ? TRUE : FALSE;
     if (lens[2]) {
-        smb_add_string(session, domainField, (char *)value + offsets[2], lens[2], TRUE);
+        smb_add_string(session, domainField, (char *)value + offsets[2], lens[2], unicode);
     }
     if (lens[3]) {
-        smb_add_string(session, userField, (char *)value + offsets[3], lens[3], TRUE);
+        smb_add_string(session, userField, (char *)value + offsets[3], lens[3], unicode);
     }
     if (lens[4]) {
-        smb_add_string(session, hostField, (char *)value + offsets[4], lens[4], TRUE);
+        smb_add_string(session, hostField, (char *)value + offsets[4], lens[4], unicode);
     }
 }
 /******************************************************************************/

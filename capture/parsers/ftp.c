@@ -153,6 +153,7 @@ LOCAL int ftp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                 arkime_field_free_one(session, commandField);
                 arkime_field_free_one(session, filenameField);
                 arkime_field_free_one(session, responseCodeField);
+                arkime_field_free_one(session, responseMsgField);
                 arkime_session_rm_protocol(session, "ftp");
                 g_string_truncate(buf, 0);
                 return ARKIME_PARSER_UNREGISTER;
@@ -176,26 +177,84 @@ LOCAL void ftp_free(ArkimeSession_t UNUSED(*session), void *uw)
     ARKIME_TYPE_FREE(FTPInfo_t, ftp);
 }
 /******************************************************************************/
-LOCAL void ftp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int which, void *UNUSED(uw))
+LOCAL void ftp_register(ArkimeSession_t *session, int serverWhich)
 {
-    if (arkime_session_has_protocol(session, "ftp"))
-        return;
-
-    if (g_strstr_len((const char *)data, len, "LMTP") != NULL)
-        return;
-    if (g_strstr_len((const char *)data, len, "SMTP") != NULL)
-        return;
-    if (g_strstr_len((const char *)data, len, " TLS") != NULL)
-        return;
-
     arkime_session_add_protocol(session, "ftp");
 
     FTPInfo_t *ftp = ARKIME_TYPE_ALLOC0(FTPInfo_t);
     ftp->line[0] = g_string_sized_new(128);
     ftp->line[1] = g_string_sized_new(128);
-    ftp->serverWhich = which;
+    ftp->serverWhich = serverWhich;
 
     arkime_parsers_register(session, ftp_parser, ftp, ftp_free);
+}
+/******************************************************************************/
+// Whether a banner has the 4 letter word, in any case and with or without a leading e, as a
+// word of its own, the same check smtp.c makes. Inside a host name doesn't count, an FTP
+// server can be named after a mail one
+LOCAL gboolean ftp_banner_word(const uint8_t *data, int len, const char *word)
+{
+    for (int i = 0; i + 4 <= len; i++) {
+        if (strncasecmp((const char *)data + i, word, 4) != 0)
+            continue;
+
+        int start = i;
+        if (start > 0 && tolower(data[start - 1]) == 'e')
+            start--;
+
+        if ((start == 0 || isspace(data[start - 1])) && (i + 4 == len || isspace(data[i + 4])))
+            return TRUE;
+    }
+    return FALSE;
+}
+/******************************************************************************/
+LOCAL void ftp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int which, void *UNUSED(uw))
+{
+    if (arkime_session_has_protocol(session, "ftp"))
+        return;
+
+    // A 220 banner on the mail ports is SMTP even when it doesn't say so
+    if (session->port1 == 25 || session->port2 == 25 || session->port1 == 587 || session->port2 == 587)
+        return;
+
+    if (g_strstr_len((const char *)data, len, "LMTP") != NULL || ftp_banner_word(data, len, "lmtp"))
+        return;
+    if (g_strstr_len((const char *)data, len, "SMTP") != NULL || ftp_banner_word(data, len, "smtp"))
+        return;
+    if (g_strstr_len((const char *)data, len, " TLS") != NULL)
+        return;
+
+    ftp_register(session, which);
+}
+/******************************************************************************/
+// On port 21 a session that starts with a command or a reply is FTP, that
+// covers captures that missed the banner, or only have the client side
+LOCAL void ftp_port_classify(ArkimeSession_t *session, const uint8_t *data, int len, int which, void *UNUSED(uw))
+{
+    static const char *commands[] = {"USER", "PASS", "ACCT", "CWD", "CDUP", "SMNT", "QUIT", "REIN", "PORT", "PASV",
+                                     "TYPE", "STRU", "MODE", "RETR", "STOR", "STOU", "APPE", "ALLO", "REST", "RNFR",
+                                     "RNTO", "ABOR", "DELE", "RMD", "MKD", "PWD", "LIST", "NLST", "SITE", "SYST",
+                                     "STAT", "HELP", "NOOP", "FEAT", "OPTS", "AUTH", "PBSZ", "PROT", "EPRT", "EPSV",
+                                     "MDTM", "SIZE", "MLSD", "MLST", "XPWD", "XCWD", "XMKD", "XRMD", "CLNT", "HOST",
+                                     NULL
+                                    };
+
+    if (len < 4 || arkime_session_has_protocol(session, "ftp"))
+        return;
+
+    if (data[0] >= '1' && data[0] <= '5' && isdigit(data[1]) && isdigit(data[2]) && (data[3] == ' ' || data[3] == '-')) {
+        ftp_register(session, which);
+        return;
+    }
+
+    for (int i = 0; commands[i]; i++) {
+        int clen = strlen(commands[i]);
+        if (len > clen && strncasecmp(commands[i], (const char *)data, clen) == 0 &&
+            (data[clen] == ' ' || data[clen] == '\r' || data[clen] == '\n')) {
+            ftp_register(session, which ^ 1);
+            return;
+        }
+    }
 }
 /******************************************************************************/
 void arkime_parser_init()
@@ -234,4 +293,5 @@ void arkime_parser_init()
 
     arkime_parsers_classifier_register_tcp("ftp", NULL, 0, (const uint8_t *)"220 ", 4, ftp_classify);
     arkime_parsers_classifier_register_tcp("ftp", NULL, 0, (const uint8_t *)"220-", 4, ftp_classify);
+    arkime_parsers_classifier_register_port("ftp", NULL, 21, ARKIME_PARSERS_PORT_TCP, ftp_port_classify);
 }

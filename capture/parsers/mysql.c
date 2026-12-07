@@ -5,8 +5,6 @@
 #include "arkime.h"
 
 typedef struct {
-    int       versionLen;
-    char     *version;
     char      ssl;
 } Info_t;
 
@@ -54,11 +52,6 @@ LOCAL int mysql_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, 
         ptr++;
     }
 
-    arkime_session_add_protocol(session, "mysql");
-    if (!arkime_field_string_add(versionField, session, info->version, info->versionLen, FALSE))
-        g_free(info->version);
-    info->version = 0;
-
     if (ptr > data + 36) {
         arkime_field_string_add_lower(userField, session, (char *)data + 36, ptr - (data + 36));
     }
@@ -75,8 +68,6 @@ LOCAL void mysql_free(ArkimeSession_t UNUSED(*session), void *uw)
 {
     Info_t *info = uw;
 
-    if (info->version)
-        g_free(info->version);
     ARKIME_TYPE_FREE(Info_t, info);
 }
 /******************************************************************************/
@@ -88,8 +79,13 @@ LOCAL void mysql_classify(ArkimeSession_t *session, const uint8_t *data, int len
     if (arkime_session_has_protocol(session, "mysql"))
         return;
 
+    // The handshake must fit in the packet, its length is data[0] since the
+    // classifier matched zeros in the next two bytes
+    if (data[0] < 30 || 4 + data[0] > len || !isdigit(data[5]))
+        return;
+
     const uint8_t *ptr = (uint8_t *)data + 5;
-    const uint8_t *end = (uint8_t *)data + len;
+    const uint8_t *end = (uint8_t *)data + 4 + data[0];
 
     while (ptr < end) {
         if (*ptr == 0)
@@ -104,15 +100,29 @@ LOCAL void mysql_classify(ArkimeSession_t *session, const uint8_t *data, int len
         return;
     }
 
+    // A server handshake is enough to call it MySQL, the client may never log in
+    arkime_session_add_protocol(session, "mysql");
+    arkime_field_string_add(versionField, session, (const char *)data + 5, ptr - (data + 5), TRUE);
+
     Info_t *info = ARKIME_TYPE_ALLOC0(Info_t);
-    info->versionLen = ptr - (data + 5);
-    info->version = g_strndup((char *)data + 5, info->versionLen);
     arkime_parsers_register(session, mysql_parser, info, mysql_free);
+}
+/******************************************************************************/
+// A server that refuses the client sends an error packet instead of the
+// handshake, 1129 host blocked or 1130 host not allowed, followed by "Host '"
+LOCAL void mysql_error_classify(ArkimeSession_t *session, const uint8_t *data, int len, int which, void *UNUSED(uw))
+{
+    if (which != 1 || len < 13 || 4 + data[0] > len)
+        return;
+
+    arkime_session_add_protocol(session, "mysql");
 }
 /******************************************************************************/
 void arkime_parser_init()
 {
     arkime_parsers_classifier_register_tcp("mysql", NULL, 1, (uint8_t *)"\x00\x00\x00\x0a", 4, mysql_classify);
+    arkime_parsers_classifier_register_tcp("mysql", NULL, 1, (uint8_t *)"\x00\x00\x00\xff\x69\x04Host '", 12, mysql_error_classify);
+    arkime_parsers_classifier_register_tcp("mysql", NULL, 1, (uint8_t *)"\x00\x00\x00\xff\x6a\x04Host '", 12, mysql_error_classify);
 
     userField = arkime_field_define("mysql", "lotermfield",
                                     "mysql.user", "User", "mysql.user",

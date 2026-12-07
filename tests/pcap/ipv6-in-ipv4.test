@@ -17,20 +17,16 @@
      "port" : 0
     },
     "dstOuterASN" : [
-     "AS0 This is neat",
      "AS1 Cool Beans!"
     ],
     "dstOuterGEO" : [
-     "CA",
-     "RU"
+     "CA"
     ],
     "dstOuterIp" : [
-     "10.0.0.1",
      "10.0.0.2"
     ],
-    "dstOuterIpCnt" : 2,
+    "dstOuterIpCnt" : 1,
     "dstOuterRIR" : [
-     "",
      "TEST"
     ],
     "dstTTL" : [
@@ -105,21 +101,17 @@
      "port" : 0
     },
     "srcOuterASN" : [
-     "AS0 This is neat",
-     "AS1 Cool Beans!"
+     "AS0 This is neat"
     ],
     "srcOuterGEO" : [
-     "CA",
      "RU"
     ],
     "srcOuterIp" : [
-     "10.0.0.1",
-     "10.0.0.2"
+     "10.0.0.1"
     ],
-    "srcOuterIpCnt" : 2,
+    "srcOuterIpCnt" : 1,
     "srcOuterRIR" : [
-     "",
-     "TEST"
+     ""
     ],
     "srcTTL" : [
      64

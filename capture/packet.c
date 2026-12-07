@@ -307,6 +307,65 @@ LOCAL void arkime_packet_save(ArkimeSession_t *session, ArkimePacket_t *packet, 
     }
 }
 /******************************************************************************/
+// Save a tunneled packet's outer macs and ips. A tunnel that carries both directions sends the
+// reply back to where the request came from, so those are kept by the session's side like the
+// inner addresses. A mirror, such as ERSPAN or VXLAN traffic mirroring, sends both directions
+// from the mirror to the collector, so those are kept as they are on the wire. Until a packet
+// shows the tunnel carries both directions they are kept as on the wire.
+SUPPRESS_ALIGNMENT
+LOCAL void arkime_packet_outer_add(ArkimeSession_t *session, const ArkimePacket_t *packet, gboolean hasOuterMac, gboolean hasOuterIp)
+{
+    const uint8_t *dstMac = packet->pkt + packet->outerEtherOffset;
+    const uint8_t *srcMac = dstMac + 6;
+    struct in6_addr srcIp, dstIp;
+
+    if (hasOuterIp) {
+        if (packet->outerv6 == 0) {
+            const struct ip *ip4 = (struct ip *)(packet->pkt + packet->outerIpOffset);
+            memset(&srcIp, 0, sizeof(srcIp));
+            ((uint32_t *)srcIp.s6_addr)[2] = htonl(0xffff);
+            dstIp = srcIp;
+            ((uint32_t *)srcIp.s6_addr)[3] = ip4->ip_src.s_addr;
+            ((uint32_t *)dstIp.s6_addr)[3] = ip4->ip_dst.s_addr;
+        } else {
+            const struct ip6_hdr *ip6 = (struct ip6_hdr *)(packet->pkt + packet->outerIpOffset);
+            srcIp = ip6->ip6_src;
+            dstIp = ip6->ip6_dst;
+        }
+    }
+
+    // Decided by the first packet from the second side, a reply to a saved outer source, or a
+    // request from a saved outer destination. Sessions that never set a direction, like arp,
+    // only have the one side
+    const int seen = 1 << packet->direction;
+    if (!session->outerTwoWay && session->outerSeen && !(session->outerSeen & seen)) {
+        if (packet->direction == 1) {
+            session->outerTwoWay = hasOuterIp ? arkime_field_ip_has(outerip1Field, session, &dstIp)
+                                   : arkime_field_mac_has(outermac1Field, session, dstMac);
+        } else if (hasOuterIp ? arkime_field_ip_has(outerip2Field, session, &srcIp)
+                   : arkime_field_mac_has(outermac2Field, session, srcMac)) {
+            // What was saved came from replies, which are backwards by session side
+            session->outerTwoWay = 1;
+            arkime_field_swap(outermac1Field, outermac2Field, session);
+            arkime_field_swap(outeroui1Field, outeroui2Field, session);
+            arkime_field_swap(outerip1Field, outerip2Field, session);
+        }
+    }
+    session->outerSeen |= seen;
+
+    const gboolean swap = session->outerTwoWay && packet->direction == 1;
+
+    if (hasOuterMac) {
+        arkime_field_macoui_add(session, outermac1Field, outeroui1Field, swap ? dstMac : srcMac);
+        arkime_field_macoui_add(session, outermac2Field, outeroui2Field, swap ? srcMac : dstMac);
+    }
+
+    if (hasOuterIp) {
+        arkime_field_ip6_add(outerip1Field, session, (swap ? &dstIp : &srcIp)->s6_addr);
+        arkime_field_ip6_add(outerip2Field, session, (swap ? &srcIp : &dstIp)->s6_addr);
+    }
+}
+/******************************************************************************/
 SUPPRESS_ALIGNMENT
 LOCAL void arkime_packet_process(ArkimePacket_t *packet, int thread)
 {
@@ -514,21 +573,10 @@ LOCAL void arkime_packet_process(ArkimePacket_t *packet, int thread)
         if (packet->vni)
             arkime_field_int_add(vniField, session, packet->vni);
 
-        if (packet->etherOffset != 0 && packet->outerEtherOffset != packet->etherOffset) {
-            arkime_field_macoui_add(session, outermac1Field, outeroui1Field, packet->pkt + packet->outerEtherOffset);
-            arkime_field_macoui_add(session, outermac2Field, outeroui2Field, packet->pkt + packet->outerEtherOffset + 6);
-        }
-        if (packet->outerIpOffset != 0 && packet->outerIpOffset != packet->ipOffset) {
-            if (packet->outerv6 == 0) {
-                ip4 = (struct ip *)(packet->pkt + packet->outerIpOffset);
-                arkime_field_ip4_add(outerip1Field, session, ip4->ip_src.s_addr);
-                arkime_field_ip4_add(outerip2Field, session, ip4->ip_dst.s_addr);
-            } else {
-                ip6 = (struct ip6_hdr *)(packet->pkt + packet->outerIpOffset);
-                arkime_field_ip6_add(outerip1Field, session, ip6->ip6_src.s6_addr);
-                arkime_field_ip6_add(outerip2Field, session, ip6->ip6_dst.s6_addr);
-            }
-        }
+        const gboolean hasOuterMac = packet->etherOffset != 0 && packet->outerEtherOffset != packet->etherOffset;
+        const gboolean hasOuterIp = packet->outerIpOffset != 0 && packet->outerIpOffset != packet->ipOffset;
+        if (hasOuterMac || hasOuterIp)
+            arkime_packet_outer_add(session, packet, hasOuterMac, hasOuterIp);
 
         if (packet->tunnel & ARKIME_PACKET_TUNNEL_GRE) {
             arkime_session_add_protocol(session, "gre");
@@ -3023,6 +3071,13 @@ void arkime_packet_flip_src_dst(ArkimeSession_t *session)
     arkime_field_swap(oui1Field, oui2Field, session);
     arkime_field_swap(dscpField[0], dscpField[1], session);
     arkime_field_swap(ttlField[0], ttlField[1], session);
+
+    // Outer addresses kept as they are on the wire don't depend on the session's sides
+    if (session->outerTwoWay) {
+        arkime_field_swap(outermac1Field, outermac2Field, session);
+        arkime_field_swap(outeroui1Field, outeroui2Field, session);
+        arkime_field_swap(outerip1Field, outerip2Field, session);
+    }
 }
 /******************************************************************************/
 void arkime_packet_exit()

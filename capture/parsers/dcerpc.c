@@ -231,10 +231,12 @@ LOCAL void dcerpc_process_pdu(ArkimeSession_t *session, const uint8_t *data, int
     if (authLen > 0 && len >= 16 + 8 + authLen) {
         uint32_t trailerOff = len - authLen - 8;
         uint8_t authType = data[trailerOff];
-        if (authType == 10 /* NTLMSSP */ &&
-            authLen >= 8 &&
-            memcmp(data + trailerOff + 8, "NTLMSSP\0", 8) == 0) {
-            arkime_parsers_ntlm_decode(session, data + trailerOff + 8, authLen);
+        // 10 is NTLMSSP itself, 9 is SPNEGO, which Windows clients wrap it in
+        if (authType == 9 || authType == 10) {
+            uint32_t ntlmLen = 0;
+            const uint8_t *ntlm = arkime_parsers_spnego_ntlmssp(data + trailerOff + 8, authLen, &ntlmLen);
+            if (ntlm)
+                arkime_parsers_ntlm_decode(session, ntlm, ntlmLen);
         }
     }
 }
@@ -295,7 +297,8 @@ LOCAL void dcerpc_classify(ArkimeSession_t *session, const uint8_t *data, int le
         return;
 
     // Byte 4: data representation, integer order 0/1 in the high nibble, char set 0/1 in the low nibble
-    if (data[4] & 0xee)
+    // Byte 5: floating point representation, IEEE/VAX/Cray/IBM are 0-3
+    if (data[4] & 0xee || data[5] > 3)
         return;
 
     // Bytes 8-9: frag_length covers at least the 16 byte header
@@ -396,4 +399,9 @@ void arkime_parser_init()
 
     // Bind Ack (type 12)
     arkime_parsers_classifier_register_tcp("dcerpc", NULL, 0, (uint8_t *)"\x05\x00\x0c", 3, dcerpc_classify);
+
+    // Alter Context and its response (types 14 and 15), a client that already
+    // bound on another connection can start with these
+    arkime_parsers_classifier_register_tcp("dcerpc", NULL, 0, (uint8_t *)"\x05\x00\x0e", 3, dcerpc_classify);
+    arkime_parsers_classifier_register_tcp("dcerpc", NULL, 0, (uint8_t *)"\x05\x00\x0f", 3, dcerpc_classify);
 }

@@ -104,9 +104,23 @@ LOCAL const char *dnp3_func_name(uint8_t code)
 }
 
 /******************************************************************************/
-LOCAL void dnp3_parse_frame(ArkimeSession_t *session, BSB *bsb)
+// CRC-16/DNP: polynomial 0x3D65 reflected, init 0, inverted, sent low byte first
+LOCAL int dnp3_crc_ok(const uint8_t *data, int len)
 {
-    BSB_IMPORT_skip(*bsb, 1);  // ctrl
+    uint16_t crc = 0;
+    for (int i = 0; i < len; i++) {
+        crc ^= data[i];
+        for (int b = 0; b < 8; b++)
+            crc = (crc & 1) ? (crc >> 1) ^ 0xA6BC : crc >> 1;
+    }
+    crc = ~crc;
+    return data[len] == (crc & 0xff) && data[len + 1] == (crc >> 8);
+}
+/******************************************************************************/
+LOCAL void dnp3_parse_frame(ArkimeSession_t *session, BSB *bsb, int userDataLen)
+{
+    uint8_t ctrl = 0;
+    BSB_IMPORT_u08(*bsb, ctrl);
 
     uint16_t dst = 0, src = 0;
     BSB_LIMPORT_u16(*bsb, dst);
@@ -118,15 +132,31 @@ LOCAL void dnp3_parse_frame(ArkimeSession_t *session, BSB *bsb)
     // Skip header CRC (2 bytes) to get to transport + application layer
     BSB_IMPORT_skip(*bsb, 2);
 
-    // Parse transport header and application layer if this frame carries user
-    // data. The BSB is bounded to this frame, so link-only frames (ACK/link-
-    // status, pduLen 5) leave BSB_REMAINING < 3 and are skipped.
-    if (BSB_REMAINING(*bsb) >= 3) {
-        BSB_IMPORT_skip(*bsb, 1);  // transport header
+    // Only primary frames with a user data link function (3 confirmed, 4
+    // unconfirmed) carry a transport segment. The transport header, app control
+    // and function code all fall in the first 16 byte block, ahead of its CRC.
+    const uint8_t linkFunc = ctrl & 0x0f;
+    if (!(ctrl & 0x40) || (linkFunc != 3 && linkFunc != 4) || userDataLen < 3)
+        return;
+
+    // A first block that fails its CRC is dropped, as Wireshark and Zeek do
+    const int blockLen = MIN(userDataLen, 16);
+    if (BSB_REMAINING(*bsb) < blockLen + 2 || !dnp3_crc_ok(BSB_WORK_PTR(*bsb), blockLen))
+        return;
+
+    uint8_t transport = 0;
+    BSB_IMPORT_u08(*bsb, transport);
+
+    // Only the first segment (FIR) of an application fragment starts with the
+    // application header, the rest continue the fragment's objects
+    if (transport & 0x40) {
         BSB_IMPORT_skip(*bsb, 1);  // app control
 
         uint8_t funcCode = 0;
         BSB_IMPORT_u08(*bsb, funcCode);
+
+        if (BSB_IS_ERROR(*bsb))
+            return;
 
         arkime_field_int_add(funcField, session, funcCode);
         const char *fname = dnp3_func_name(funcCode);
@@ -194,7 +224,7 @@ LOCAL int dnp3_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
         BSB fbsb;
         BSB_INIT(fbsb, dnp3->buf[which], totalLen);
         BSB_IMPORT_skip(fbsb, 3);
-        dnp3_parse_frame(session, &fbsb);
+        dnp3_parse_frame(session, &fbsb, userDataLen);
 
         arkime_parser_buf_del(dnp3, which, totalLen);
     }
@@ -236,7 +266,7 @@ LOCAL int dnp3_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint
     BSB fbsb;
     BSB_INIT(fbsb, data, totalLen);
     BSB_IMPORT_skip(fbsb, 3);
-    dnp3_parse_frame(session, &fbsb);
+    dnp3_parse_frame(session, &fbsb, userDataLen);
 
     return 0;
 }

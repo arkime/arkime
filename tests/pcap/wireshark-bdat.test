@@ -68,12 +68,6 @@
     "ethertype" : 2048,
     "fileId" : [],
     "firstPacket" : 1476878885946,
-    "ftp" : {
-     "responseMsg" : [
-      "220 Greetings"
-     ],
-     "responseMsgCnt" : 1
-    },
     "initRTT" : 0,
     "ipProtocol" : 6,
     "lastPacket" : 1476878885949,

@@ -404,10 +404,17 @@ LOCAL gboolean quic_crypto_have(const uint8_t *map, uint32_t have, uint32_t len)
     return TRUE;
 }
 /******************************************************************************/
+// Google's T050 and T051 carry TLS in an IETF Initial but keep their own frame types
+LOCAL gboolean quic_ietf_gquic(uint32_t version)
+{
+    return version == 0x54303530 || version == 0x54303531;
+}
+/******************************************************************************/
 // Copy the CRYPTO frames of a decrypted Initial packet into the sender's side of pb. The
 // frames can be out of order and a hello can be split across several Initial packets, so they
-// are placed by their CRYPTO offset and map gets a bit for each byte received
-LOCAL void quic_crypto_frames(ArkimeSession_t *session, const uint8_t *data, int len, ArkimeParserBuf_t *pb, int which, uint8_t *map)
+// are placed by their CRYPTO offset and map gets a bit for each byte received. Google's T050
+// and T051 (gquic) use their own frame types, where CRYPTO is 0x08 and PADDING runs to the end
+LOCAL void quic_crypto_frames(ArkimeSession_t *session, const uint8_t *data, int len, ArkimeParserBuf_t *pb, int which, uint8_t *map, gboolean gquic)
 {
     BSB bsb;
     BSB_INIT(bsb, data, len);
@@ -415,6 +422,14 @@ LOCAL void quic_crypto_frames(ArkimeSession_t *session, const uint8_t *data, int
     while (!BSB_IS_ERROR(bsb) && BSB_REMAINING(bsb) > 1) {
         uint8_t type = 0;
         BSB_IMPORT_u08(bsb, type);
+
+        if (gquic) {
+            if (type == 0x07) // PING
+                continue;
+            if (type != 0x08) // Their ACK isn't parsed, so a ServerHello after one is missed
+                break;
+            type = 6;
+        }
         if (type == 0 || type == 1) // PADDING or PING
             continue;
 
@@ -459,6 +474,52 @@ LOCAL void quic_crypto_frames(ArkimeSession_t *session, const uint8_t *data, int
     }
 }
 /******************************************************************************/
+// The Initial salt for a version, NULL if it isn't one we can decrypt
+// Salts from https://github.com/wireshark/wireshark/blob/master/epan/dissectors/packet-quic.c
+LOCAL const uint8_t *quic_ietf_salt(uint32_t version)
+{
+    static const uint8_t salt_draft_22[20] = { 0x7f, 0xbc, 0xdb, 0x0e, 0x7c, 0x66, 0xbb, 0xe9, 0x19, 0x3a, 0x96, 0xcd, 0x21, 0x51, 0x9e, 0xbd, 0x7a, 0x02, 0x64, 0x4a };
+    static const uint8_t salt_draft_23[20] = { 0xc3, 0xee, 0xf7, 0x12, 0xc7, 0x2e, 0xbb, 0x5a, 0x11, 0xa7, 0xd2, 0x43, 0x2b, 0xb4, 0x63, 0x65, 0xbe, 0xf9, 0xf5, 0x02 };
+    static const uint8_t salt_draft_29[20] = { 0xaf, 0xbf, 0xec, 0x28, 0x99, 0x93, 0xd2, 0x4c, 0x9e, 0x97, 0x86, 0xf1, 0x9c, 0x61, 0x11, 0xe0, 0x43, 0x90, 0xa8, 0x99 };
+    static const uint8_t salt_v1[20] = { 0x38, 0x76, 0x2c, 0xf7, 0xf5, 0x59, 0x34, 0xb3, 0x4d, 0x17, 0x9a, 0xe6, 0xa4, 0xc8, 0x0c, 0xad, 0xcc, 0xbb, 0x7f, 0x0a };
+    static const uint8_t salt_v2[20] = { 0x0d, 0xed, 0xe3, 0xde, 0xf7, 0x00, 0xa6, 0xdb, 0x81, 0x93, 0x81, 0xbe, 0x6e, 0x26, 0x9d, 0xcb, 0xf9, 0xbd, 0x2e, 0xd9 };
+    static const uint8_t salt_q050[20] = { 0x50, 0x45, 0x74, 0xef, 0xd0, 0x66, 0xfe, 0x2f, 0x9d, 0x94, 0x5c, 0xfc, 0xdb, 0xd3, 0xa7, 0xf0, 0xd3, 0xb5, 0x6b, 0x45 };
+    static const uint8_t salt_t050[20] = { 0x7f, 0xf5, 0x79, 0xe5, 0xac, 0xd0, 0x72, 0x91, 0x55, 0x80, 0x30, 0x4c, 0x43, 0xa2, 0x36, 0x7c, 0x60, 0x48, 0x83, 0x10 };
+    static const uint8_t salt_t051[20] = { 0x7a, 0x4e, 0xde, 0xf4, 0xe7, 0xcc, 0xee, 0x5f, 0xa4, 0x50, 0x6c, 0x19, 0x12, 0x4f, 0xc8, 0xcc, 0xda, 0x6e, 0x03, 0x3d };
+
+    switch (version) {
+    case 0x00000001:
+        return salt_v1;
+    case 0x6b3343cf:
+        return salt_v2;
+    case 0xfaceb001: // Facebook mvfst, draft-22 based
+        return salt_draft_22;
+    case 0xfaceb002: // Facebook mvfst, draft-27 based
+    case 0xfaceb00e:
+        return salt_draft_23;
+    case 0x51303530: // Google Q050, QUIC crypto inside the IETF Initial
+        return salt_q050;
+    case 0x54303530: // Google T050, TLS inside
+        return salt_t050;
+    case 0x54303531: // Google T051, TLS inside
+        return salt_t051;
+    }
+
+    if ((version >> 8) != 0xff0000)
+        return NULL;
+
+    const uint8_t draft = version & 0xff;
+    if (draft >= 33)
+        return salt_v1;
+    if (draft >= 29)
+        return salt_draft_29;
+    if (draft >= 23)
+        return salt_draft_23;
+    if (draft == 22)
+        return salt_draft_22;
+    return NULL; // Older drafts packed the connection ID lengths into one byte
+}
+/******************************************************************************/
 // Remove the header and packet protection of an Initial packet. Both sides derive their
 // Initial keys from the Destination Connection ID of the client's first Initial (cid),
 // server selects which side's keys. bsb is at the packet number and packet_len is the
@@ -472,22 +533,9 @@ LOCAL int quic_ietf_decrypt_initial(const uint8_t *data, BSB *bsbp, uint64_t pac
 
     // HKDF - HMAC-based Key Derivation Function
     // https://datatracker.ietf.org/doc/html/rfc5869
-    // Salts from https://github.com/wireshark/wireshark/blob/master/epan/dissectors/packet-quic.c
-    static const uint8_t salt_draft_23[20] = { 0xc3, 0xee, 0xf7, 0x12, 0xc7, 0x2e, 0xbb, 0x5a, 0x11, 0xa7, 0xd2, 0x43, 0x2b, 0xb4, 0x63, 0x65, 0xbe, 0xf9, 0xf5, 0x02 };
-    static const uint8_t salt_draft_29[20] = { 0xaf, 0xbf, 0xec, 0x28, 0x99, 0x93, 0xd2, 0x4c, 0x9e, 0x97, 0x86, 0xf1, 0x9c, 0x61, 0x11, 0xe0, 0x43, 0x90, 0xa8, 0x99 };
-    static const uint8_t salt_v1[20] = { 0x38, 0x76, 0x2c, 0xf7, 0xf5, 0x59, 0x34, 0xb3, 0x4d, 0x17, 0x9a, 0xe6, 0xa4, 0xc8, 0x0c, 0xad, 0xcc, 0xbb, 0x7f, 0x0a };
-    static const uint8_t salt_v2[20] = { 0x0d, 0xed, 0xe3, 0xde, 0xf7, 0x00, 0xa6, 0xdb, 0x81, 0x93, 0x81, 0xbe, 0x6e, 0x26, 0x9d, 0xcb, 0xf9, 0xbd, 0x2e, 0xd9 };
-
-    const uint8_t *salt;
-    if (isV2) {
-        salt = salt_v2;
-    } else if (version == 0x00000001 || ((version >> 8) == 0xff0000 && (version & 0xff) >= 33)) {
-        salt = salt_v1; // QUIC v1 or draft-33+
-    } else if ((version >> 8) == 0xff0000 && (version & 0xff) >= 29) {
-        salt = salt_draft_29; // draft-29 to draft-32
-    } else {
-        salt = salt_draft_23; // draft-23 to draft-28, including Facebook mvfst
-    }
+    const uint8_t *salt = quic_ietf_salt(version);
+    if (!salt)
+        return -1;
 
     // HKDF-Extract(salt, IKM) -> PRK
     GHmac *hmac = g_hmac_new(G_CHECKSUM_SHA256, salt, 20);
@@ -739,7 +787,7 @@ LOCAL int quic_ietf_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t
         if (outLen < 0)
             return 0;
 
-        quic_crypto_frames(session, out, outLen, info->crypto, which, info->map[which]);
+        quic_crypto_frames(session, out, outLen, info->crypto, which, info->map[which], quic_ietf_gquic(version));
 
         // Decode the ServerHello once all of it has arrived, give up if it is more than is kept
         while (!info->serverDone && quic_crypto_have(info->map[which], info->crypto->len[which], info->spos + 4)) {
@@ -775,7 +823,20 @@ LOCAL int quic_ietf_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t
         info->haveCid = 1;
     }
 
-    quic_crypto_frames(session, out, outLen, info->crypto, which, info->map[which]);
+    // Q050 carries a QUIC crypto CHLO in its own framing instead of a TLS ClientHello
+    if (version == 0x51303530) {
+        arkime_session_add_protocol(session, "quic");
+        const uint8_t *chlo = (const uint8_t *)arkime_memstr((const char *)out, outLen, "CHLO", 4);
+        if (chlo) {
+            BSB cbsb;
+            BSB_INIT(cbsb, chlo, out + outLen - chlo);
+            quic_chlo_parser(session, cbsb);
+            return quic_ietf_hello_done(info);
+        }
+        return 0;
+    }
+
+    quic_crypto_frames(session, out, outLen, info->crypto, which, info->map[which], quic_ietf_gquic(version));
 
     // Decode the ClientHello once all of it has arrived, give up if it is more than is kept
     const uint8_t *cbuf = info->crypto->buf[which];
@@ -791,10 +852,14 @@ LOCAL int quic_ietf_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t
     return 0;
 }
 /******************************************************************************/
-LOCAL void quic_ietf_udp_classify(ArkimeSession_t *session, const uint8_t *UNUSED(data), int UNUSED(len), int UNUSED(which), void *UNUSED(uw))
+LOCAL void quic_ietf_udp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
 // This is the most obfuscated protocol ever
 // Thank you wireshark/tshark/quicgo and other tools to verify (kind of) implementation
+
+    // Some classifiers match a prefix of the version, only versions with known keys go on
+    if (len < 5 || (data[0] & 0x80) == 0 || !quic_ietf_salt(((uint32_t)data[1] << 24) | ((uint32_t)data[2] << 16) | ((uint32_t)data[3] << 8) | data[4]))
+        return;
 
     if (arkime_parsers_has_registered(session, quic_ietf_udp_parser))
         return;
@@ -802,6 +867,20 @@ LOCAL void quic_ietf_udp_classify(ArkimeSession_t *session, const uint8_t *UNUSE
     QUICIetfInfo_t *info = ARKIME_TYPE_ALLOC0(QUICIetfInfo_t);
     info->crypto = arkime_parser_buf_create2(2048, QUIC_CRYPTO_MAX);
     arkime_parsers_register(session, quic_ietf_udp_parser, info, quic_ietf_free);
+}
+/******************************************************************************/
+// A long header packet with a reserved version (0x?a?a?a?a) makes the server answer with a
+// Version Negotiation packet, clients and scanners send them to learn a server's versions.
+// Initials have to be padded to 1200 bytes, which keeps other protocols out
+LOCAL void quic_grease_udp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
+{
+    if (len < 1200 || (data[1] & 0x0f) != 0x0a || (data[2] & 0x0f) != 0x0a || (data[3] & 0x0f) != 0x0a || (data[4] & 0x0f) != 0x0a)
+        return;
+
+    if (data[5] > 20 || data[6 + data[5]] > 20)
+        return;
+
+    arkime_session_add_protocol(session, "quic");
 }
 /******************************************************************************/
 void arkime_parser_init()
@@ -817,10 +896,17 @@ void arkime_parser_init()
     // IETF QUIC versions
     arkime_parsers_classifier_register_udp("quic", NULL, 1, (const uint8_t *)"\x00\x00\x00\x01", 4, quic_ietf_udp_classify);  // QUIC v1
     arkime_parsers_classifier_register_udp("quic", NULL, 1, (const uint8_t *)"\x6b\x33\x43\xcf", 4, quic_ietf_udp_classify);  // QUIC v2
-    arkime_parsers_classifier_register_udp("quic", NULL, 1, (const uint8_t *)"\xff\x00\x00\x1d", 4, quic_ietf_udp_classify);  // draft-29
-    arkime_parsers_classifier_register_udp("quic", NULL, 1, (const uint8_t *)"\xff\x00\x00\x1c", 4, quic_ietf_udp_classify);  // draft-28
-    arkime_parsers_classifier_register_udp("quic", NULL, 1, (const uint8_t *)"\xff\x00\x00\x1b", 4, quic_ietf_udp_classify);  // draft-27
-    arkime_parsers_classifier_register_udp("quic", NULL, 1, (const uint8_t *)"\xfa\xce\xb0\x02", 4, quic_ietf_udp_classify);  // Facebook mvfst (draft-27)
+    arkime_parsers_classifier_register_udp("quic", NULL, 1, (const uint8_t *)"\xff\x00\x00", 3, quic_ietf_udp_classify);      // drafts
+    arkime_parsers_classifier_register_udp("quic", NULL, 1, (const uint8_t *)"\xfa\xce\xb0", 3, quic_ietf_udp_classify);      // Facebook mvfst
+    arkime_parsers_classifier_register_udp("quic", NULL, 1, (const uint8_t *)"Q050", 4, quic_ietf_udp_classify);                // Google Q050
+    arkime_parsers_classifier_register_udp("quic", NULL, 1, (const uint8_t *)"T05", 3, quic_ietf_udp_classify);                 // Google T050 and T051
+
+    // Long header first bytes, for the reserved versions
+    static uint8_t longHeader[64];
+    for (int i = 0; i < 64; i++) {
+        longHeader[i] = 0xc0 + i;
+        arkime_parsers_classifier_register_udp("quic", NULL, 0, longHeader + i, 1, quic_grease_udp_classify);
+    }
 
     hostField = arkime_field_define("quic", "lotermfield",
                                     "host.quic", "QUIC Hostname", "quic.host",

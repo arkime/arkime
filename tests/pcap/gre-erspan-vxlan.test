@@ -28,7 +28,7 @@
     ],
     "dstOuterIpCnt" : 1,
     "dstOuterMac" : [
-     "ee:ee:ee:ee:ee:e1"
+     "ff:dd:ff:ff:ff:f1"
     ],
     "dstOuterMac-cnt" : 1,
     "dstOuterRIR" : [
@@ -139,7 +139,7 @@
     ],
     "srcOuterIpCnt" : 1,
     "srcOuterMac" : [
-     "ff:dd:ff:ff:ff:f1"
+     "ee:ee:ee:ee:ee:e1"
     ],
     "srcOuterMac-cnt" : 1,
     "srcOuterRIR" : [

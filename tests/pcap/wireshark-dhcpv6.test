@@ -104,6 +104,14 @@
       "100874"
      ],
      "idCnt" : 1,
+     "leaseTime" : [
+      7200
+     ],
+     "leaseTimeCnt" : 1,
+     "prefix" : [
+      "2001:0:0:fe00::/64"
+     ],
+     "prefixCnt" : 1,
      "type" : [
       "ADVERTISE",
       "SOLICIT"
@@ -371,6 +379,14 @@
       "49174e"
      ],
      "idCnt" : 1,
+     "leaseTime" : [
+      7200
+     ],
+     "leaseTimeCnt" : 1,
+     "prefix" : [
+      "2001:0:0:fe00::/64"
+     ],
+     "prefixCnt" : 1,
      "type" : [
       "REPLY",
       "REQUEST"

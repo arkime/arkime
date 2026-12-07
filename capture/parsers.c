@@ -938,7 +938,19 @@ void arkime_parsers_ntlm_decode(ArkimeSession_t *session,
     if (targetPos && arkime_ntlm_secbuf(data, dlen, targetPos, &sb))
         arkime_ntlm_add_string(session, ntlmTargetField, &sb, unicode);
 
-    if ((flags & NTLM_NEGOTIATE_VERSION) && versionPos) {
+    // Older clients set the version flag without sending one, then a payload
+    // starts where the version would be, which Wireshark checks for too
+    static const uint8_t secbufPos[4][6] = {{0}, {16, 24}, {12, 40}, {12, 20, 28, 36, 44, 52}};
+    uint32_t payloadStart = dlen;
+    for (int i = 0; i < 6 && secbufPos[mtype][i] && secbufPos[mtype][i] + 8U <= dlen; i++) {
+        const uint8_t *secbuf = data + secbufPos[mtype][i];
+        const uint32_t slen = secbuf[0] | secbuf[1] << 8;
+        const uint32_t soff = secbuf[4] | secbuf[5] << 8 | secbuf[6] << 16 | (uint32_t)secbuf[7] << 24;
+        if (slen > 0 && soff < payloadStart)
+            payloadStart = soff;
+    }
+
+    if ((flags & NTLM_NEGOTIATE_VERSION) && versionPos && versionPos + 8 <= payloadStart) {
         BSB vb;
         BSB_INIT(vb, data, dlen);
         BSB_LIMPORT_skip(vb, versionPos);
@@ -981,6 +993,68 @@ gboolean arkime_parsers_ntlm_decode_base64(ArkimeSession_t *session,
 
     arkime_parsers_ntlm_decode(session, decoded, out_len);
     return TRUE;
+}
+/******************************************************************************/
+/* Find the NTLMSSP message in a SPNEGO token: the mechToken [2] of a
+ * negTokenInit, bare or behind the GSS-API header and SPNEGO OID, or the
+ * responseToken [2] of a negTokenResp. A bare NTLMSSP message comes back as
+ * is. Returns NULL when there isn't one. */
+const uint8_t *arkime_parsers_spnego_ntlmssp(const uint8_t *data, uint32_t len, uint32_t *ntlmLen)
+{
+    if (!data || len < 8)
+        return NULL;
+
+    if (memcmp(data, "NTLMSSP\0", 8) == 0) {
+        *ntlmLen = len;
+        return data;
+    }
+
+    BSB bsb;
+    uint32_t apc = 0, atag = 0, alen = 0;
+    const uint8_t *value;
+
+    if (data[0] == 0x60) {
+        // GSS-API InitialContextToken: the SPNEGO OID, then the negTokenInit
+        BSB_INIT(bsb, data, len);
+        value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+        if (!value)
+            return NULL;
+        BSB_INIT(bsb, value, alen);
+        value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+        if (!value || atag != 6 || BSB_REMAINING(bsb) < 2)
+            return NULL;
+        data = BSB_WORK_PTR(bsb);
+        len = BSB_REMAINING(bsb);
+    }
+
+    // negTokenInit [0] or negTokenResp [1], each a SEQUENCE holding the token at [2]
+    if (data[0] != 0xa0 && data[0] != 0xa1)
+        return NULL;
+
+    BSB_INIT(bsb, data, len);
+    value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+    if (!value)
+        return NULL;
+
+    BSB_INIT(bsb, value, alen);
+    value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+    if (!value || atag != 16)
+        return NULL;
+
+    BSB_INIT(bsb, value, alen);
+    do {
+        value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+    } while (value && atag != 2 && BSB_REMAINING(bsb) > 0);
+    if (!value || atag != 2)
+        return NULL;
+
+    BSB_INIT(bsb, value, alen);
+    value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+    if (!value || atag != 4 || alen < 8 || memcmp(value, "NTLMSSP\0", 8) != 0)
+        return NULL;
+
+    *ntlmLen = alen;
+    return value;
 }
 /******************************************************************************/
 LOCAL int filewext_cmp(const void *a, const void *b)

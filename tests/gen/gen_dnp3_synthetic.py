@@ -10,6 +10,10 @@ Three DNP3 conversations:
                                      restart, response
   10.0.0.5:33100 -> 10.0.0.6:20000   TCP: two DNP3 frames in one segment, the
                                      first link layer only
+  10.0.0.7:33200 -> 10.0.0.8:20000   TCP: a response in two transport segments,
+                                     an empty segment, and a segment with a
+                                     corrupt data CRC, none of which add a
+                                     function code
 
 Run from the tests directory:  python3 gen/gen_dnp3_synthetic.py
 
@@ -193,6 +197,52 @@ def packets():
     at(23, tcp(cm, sm, c, s, cport, DNP3_PORT, cseq, sseq, 0x18, both))
     cseq += len(both)
     at(24, tcp(sm, cm, s, c, DNP3_PORT, cport, sseq, cseq, 0x10))
+
+    # ---- TCP, transport segments that carry no application header -------
+    c, s = '10.0.0.7', '10.0.0.8'
+    cm, sm = MASTER_MAC, OUTSTATION_MAC
+    cport = 33200
+    cseq, sseq = 3000, 4000
+
+    at(30, tcp(cm, sm, c, s, cport, DNP3_PORT, cseq, 0, 0x02))
+    cseq += 1
+    at(31, tcp(sm, cm, s, c, DNP3_PORT, cport, sseq, cseq, 0x12))
+    sseq += 1
+    at(32, tcp(cm, sm, c, s, cport, DNP3_PORT, cseq, sseq, 0x10))
+
+    def master(when, frame):
+        nonlocal cseq
+        at(when, tcp(cm, sm, c, s, cport, DNP3_PORT, cseq, sseq, 0x18, frame))
+        cseq += len(frame)
+
+    def outstation(when, frame):
+        nonlocal sseq
+        at(when, tcp(sm, cm, s, c, DNP3_PORT, cport, sseq, cseq, 0x18, frame))
+        sseq += len(frame)
+
+    master(33, dnp3_frame(CTRL_MASTER_DATA, 10, 1, app(0xc5, FUNC_READ, CLASS_0)))
+
+    # A response in two transport segments: the first (FIR, sequence 1) holds
+    # the application header, the second (FIN, sequence 2) only continues its
+    # objects, whose third octet reads as a cold restart if taken for a header
+    outstation(34, dnp3_frame(CTRL_OUTSTATION_DATA, 1, 10,
+                              bytes([0x41, 0xc5, FUNC_RESPONSE]) + IIN_NONE +
+                              bytes([1, 2, 0x00, 0x00, 0x03])))
+    outstation(35, dnp3_frame(CTRL_OUTSTATION_DATA, 1, 10,
+                              bytes([0x82, 0x00, FUNC_COLD_RESTART, 0x00, 0x01, 0x02])))
+
+    # A segment with FIR and FIN and no application octets, whose CRC would
+    # otherwise be read as the application control and function code
+    master(36, dnp3_frame(CTRL_MASTER_DATA, 10, 1, bytes([0xc3])))
+
+    # A FIR segment holding a warm restart whose data CRC is corrupt
+    bad = bytearray(dnp3_frame(CTRL_MASTER_DATA, 10, 1, app(0xc6, 0x0e)))
+    bad[-1] ^= 0xff
+    master(37, bytes(bad))
+
+    # And a read the outstation answers in one segment
+    master(38, dnp3_frame(CTRL_MASTER_DATA, 10, 1, app(0xc7, FUNC_READ, CLASS_1)))
+    outstation(39, dnp3_frame(CTRL_OUTSTATION_DATA, 1, 10, app(0xc7, FUNC_RESPONSE, IIN_NONE)))
 
     return out
 

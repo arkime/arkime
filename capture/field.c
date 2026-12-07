@@ -1442,6 +1442,29 @@ void arkime_field_macoui_add(ArkimeSession_t *session, int macField, int ouiFiel
         arkime_db_oui_lookup(ouiField, session, mac);
 }
 /******************************************************************************/
+// Whether a mac field arkime_field_macoui_add fills already has the mac
+gboolean arkime_field_mac_has(int pos, ArkimeSession_t *session, const uint8_t *mac)
+{
+    if (pos < 0 || pos >= session->maxFields || !session->fields[pos] || config.fields[pos]->type != ARKIME_FIELD_TYPE_STR_HASH)
+        return FALSE;
+
+    char str[20];
+    snprintf(str, sizeof(str), "%02x:%02x:%02x:%02x:%02x:%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+
+    ArkimeString_t *hstring;
+    HASH_FIND_HASH(s_, *(session->fields[pos]->shash), arkime_string_hash_len(str, 17), str, hstring);
+    return hstring != NULL;
+}
+/******************************************************************************/
+// Whether an ip hash field already has the address, IPv4 is looked up v4 mapped like it is stored
+gboolean arkime_field_ip_has(int pos, ArkimeSession_t *session, const struct in6_addr *ip)
+{
+    if (pos < 0 || pos >= session->maxFields || !session->fields[pos] || config.fields[pos]->type != ARKIME_FIELD_TYPE_IP_GHASH)
+        return FALSE;
+
+    return g_hash_table_contains(session->fields[pos]->ghash, ip);
+}
+/******************************************************************************/
 void arkime_field_free(ArkimeSession_t *session)
 {
     ArkimeString_t             *hstring;

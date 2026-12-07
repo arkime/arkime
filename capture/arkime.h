@@ -876,6 +876,8 @@ typedef struct arkime_session {
     uint16_t               closeValidated: 2; // per direction, saw an in sequence RST or FIN
     uint16_t               inStoppedSave: 1;
     uint16_t               v6: 1;
+    uint16_t               outerSeen: 2;   // per direction, saved outer tunnel addresses
+    uint16_t               outerTwoWay: 1; // outer tunnel addresses are kept by session side, not as on the wire
 
 #if ARKIME_SESSION_HASH == ARKIME_SESSION_HASH_SLL
     uint16_t               inSessionTable: 1;
@@ -1321,6 +1323,7 @@ void arkime_parsers_asn_decode_oid(char *buf, int bufsz, const uint8_t *oid, int
 uint64_t arkime_parsers_asn_parse_time(ArkimeSession_t *session, uint32_t tag, uint8_t *value, uint32_t len);
 void arkime_parsers_ntlm_decode(ArkimeSession_t *session, const uint8_t *buf, uint32_t len);
 gboolean arkime_parsers_ntlm_decode_base64(ArkimeSession_t *session, const char *b64, int b64len);
+const uint8_t *arkime_parsers_spnego_ntlmssp(const uint8_t *data, uint32_t len, uint32_t *ntlmLen);
 void arkime_parsers_classify_tcp(ArkimeSession_t *session, const uint8_t *data, int remaining, int which);
 void arkime_parsers_classify_udp(ArkimeSession_t *session, const uint8_t *data, int remaining, int which);
 void arkime_parsers_classify_sctp(ArkimeSession_t *session, uint32_t protocol, const uint8_t *data, int remaining, int which);
@@ -1806,6 +1809,8 @@ gboolean arkime_field_ip6_add(int pos, ArkimeSession_t *session, const uint8_t *
 gboolean arkime_field_ip_add_str(int pos, ArkimeSession_t *session, const char *str);
 gboolean arkime_field_float_add(int pos, ArkimeSession_t *session, float f);
 void arkime_field_macoui_add(ArkimeSession_t *session, int macField, int ouiField, const uint8_t *mac);
+gboolean arkime_field_mac_has(int pos, ArkimeSession_t *session, const uint8_t *mac);
+gboolean arkime_field_ip_has(int pos, ArkimeSession_t *session, const struct in6_addr *ip);
 
 int  arkime_field_count(int pos, ArkimeSession_t *session);
 void arkime_field_swap(int pos1, int pos2, ArkimeSession_t *session);
