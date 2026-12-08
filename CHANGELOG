@@ -84,6 +84,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4519 Fix several auth and user auto-create issues found in a security review
   - #4525 v6Compatible=false also makes browser cookies safe from offline serverSecret guessing; only set it once every node runs this version, and nodes need the same serverSecret and users db to accept each other's cookies
   - #4525 A browser cookie from one app is no longer accepted by another, like a viewer cookie sent to cont3xt
+  - #4558 The docker image uses Arkime's tshark 5.0.0 build instead of Debian's tshark 4.4
+  - #4558 tshark-arkime packages are built for Debian 13 too, no longer include the extcap tools, and the newest of each is also uploaded as tshark-arkime-latest.<platform>.<rpm|deb>
 ## Capture
   - #4459 Add --followlinks, also on add-file/add-dir, to follow symlinks in offline directories
   - #4459 Fix pcap-over-ip with several peers: each connection has its own link type and bpf filter, and a bad link type closes only that connection
@@ -232,6 +234,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4544 New built-in Storage dashboard: NFS, iSCSI and ONC RPC, including file names, iSCSI targets, initiators and CHAP users, and logins without authentication
   - #4545 Cap Restarts on the sessions graph works again and shows every capture restart of about the last 10 days, hover one for its node and time
   - #4554 The dashboard menu and navigation widget hide built-in dashboards with no sessions for the search and time range, except the open one and your default; Show N with no data lists them
+  - #4558 New Credits section on the help page, with links to this version's third-party notices and SBOM
 ## Cont3xt
   - #4488 New VPNDetection integration for IPs, shows VPN, Tor exit, privacy relay and proxy flags (thanks @UmanShahzad)
   - #4494 New SourceIP.io integration for IPs, shows the operators that publish an IP and how they use it, its ASN origins with RPKI status and registry allocation; works without a key at 100 lookups a day (thanks @AlanKK)

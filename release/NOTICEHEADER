@@ -23,3 +23,11 @@ so their licenses ship with the operating system and are not repeated here:
 
 The bundled Node.js runtime is MIT, see https://github.com/nodejs/node.
 
+The viewer's session Shark tab runs tshark from Wireshark
+(https://www.wireshark.org, GPL-2.0-or-later) as a separate program and reads
+its output. Arkime does not link against tshark or include it. tshark comes
+from the operating system or from the optional tshark-arkime package, which
+carries Wireshark's license and has the matching Wireshark source attached to
+the same GitHub release. Wireshark is a registered trademark of the Wireshark
+Foundation, and Arkime is not affiliated with it.
+
