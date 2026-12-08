@@ -1773,6 +1773,7 @@ typedef enum {
 
 void arkime_rules_init();
 void arkime_rules_recompile();
+gboolean arkime_rules_bpf_compiles(int dlt, int snaplen);
 #define ARKIME_RULES_RUN_FIELD_SET(session, pos, value) do { if (config.fields[pos]->ruleEnabled) arkime_rules_run_field_set(session, pos, value); } while (0)
 void arkime_rules_run_field_set(ArkimeSession_t *session, int pos, const gpointer value);
 int arkime_rules_run_every_packet(ArkimePacket_t *packet);

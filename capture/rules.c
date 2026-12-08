@@ -976,6 +976,40 @@ void arkime_rules_recompile()
     ARKIME_UNLOCK(recompile);
 }
 /******************************************************************************/
+/* Check, without exiting, that every rule bpf compiles for dlt. Network readers
+ * use this before arkime_packet_set_dltsnap so a remote peer can't pick a dlt
+ * that makes arkime_rules_recompile exit. */
+gboolean arkime_rules_bpf_compiles(int dlt, int snaplen)
+{
+    if (dlt == DLT_NFLOG || config.ignoreErrors)
+        return TRUE;
+
+    gboolean ok = TRUE;
+    ARKIME_LOCK(recompile);
+    pcap_t *dead = pcap_open_dead(dlt, snaplen);
+    for (int t = 0; ok && t < ARKIME_RULE_TYPE_NUM; t++) {
+        if (!current.rules[t])
+            continue;
+        for (guint r = 0; ok && r < current.rules[t]->len; r++) {
+            const ArkimeRule_t *rule = g_ptr_array_index(current.rules[t], r);
+            if (!rule->bpf)
+                continue;
+
+            struct bpf_program bpfp;
+            if (!dead || pcap_compile(dead, &bpfp, rule->bpf, 1, PCAP_NETMASK_UNKNOWN) == -1) {
+                LOG("ERROR - Couldn't compile bpf filter %s: '%s' for link type %d: %s", rule->filename, rule->bpf, dlt, dead ? pcap_geterr(dead) : "no pcap handle");
+                ok = FALSE;
+            } else {
+                pcap_freecode(&bpfp);
+            }
+        }
+    }
+    if (dead)
+        pcap_close(dead);
+    ARKIME_UNLOCK(recompile);
+    return ok;
+}
+/******************************************************************************/
 LOCAL gboolean arkime_rules_check_ip(const ArkimeRule_t *const rule, const int p, const struct in6_addr *ip, BSB *logStr)
 {
     if (IN6_IS_ADDR_V4MAPPED(ip)) {
