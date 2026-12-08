@@ -77,7 +77,7 @@ SPDX-License-Identifier: Apache-2.0
       @update:model-value="(val) => { if (!val) showCronModal = false; }"
       max-width="1140">
       <v-card density="compact">
-        <v-card-title>Create New Periodic Query</v-card-title>
+        <v-card-title>{{ $t('settings.cron.createTitle') }}</v-card-title>
         <v-card-text>
           <!-- create form -->
           <form>
@@ -353,7 +353,7 @@ SPDX-License-Identifier: Apache-2.0
                 hide-details
                 color="primary" />
               <v-tooltip :activator="`#queryEnabled${index}`">
-                {{ query.enabled ? 'Enabled' : 'Disabled' }}
+                {{ query.enabled ? $t('settings.cron.enabled') : $t('settings.cron.disabled') }}
               </v-tooltip>
             </div>
           </h6>
@@ -380,7 +380,7 @@ SPDX-License-Identifier: Apache-2.0
               class="arkime-input-label cursor-help">
               {{ $t('settings.cron.queryAction') }}<sup>*</sup>
               <v-tooltip :activator="`#queryAction${index}`">
-                Action to perform when a session matches this query
+                {{ $t('settings.cron.queryActionTip') }}
               </v-tooltip>
             </span>
             <select
@@ -525,7 +525,7 @@ SPDX-License-Identifier: Apache-2.0
           <v-row
             v-if="query.lastToggled">
             <v-col cols="auto">
-              <strong>{{ query.enabled ? 'Enabled' : 'Disabled' }} at</strong>:
+              <strong>{{ query.enabled ? $t('settings.cron.enabledAt') : $t('settings.cron.disabledAt') }}</strong>:
               {{ timezoneDateString(query.lastToggled * 1000, user.settings.timezone, false) }}
             </v-col>
           </v-row>
@@ -842,9 +842,9 @@ export default {
         this.cronLoading = false;
         this.showCronModal = false;
         // display success message to user
-        let msg = resolveMessage(response, this.$t) || 'Successfully created periodic query.';
+        let msg = resolveMessage(response, this.$t) || this.$t('api.crons.created');
         if (response.invalidUsers && response.invalidUsers.length) {
-          msg += ` Could not add these users: ${response.invalidUsers.join(',')}`;
+          msg += ' ' + this.$t('settings.invalidUsers', { users: response.invalidUsers.join(',') });
         }
         this.$emit('display-message', { msg });
       }).catch((error) => {
@@ -963,36 +963,36 @@ export default {
      */
     updateCronQuery (query, index) {
       if (!this.canEditCronQuery(query)) {
-        this.$emit('display-message', { msg: 'Permission denied!', type: 'danger' });
+        this.$emit('display-message', { msg: this.$t('api.users.permissionDenied'), type: 'danger' });
         return;
       }
 
       if (!query.name) {
-        this.$emit('display-message', { msg: 'Missing query name', type: 'warning' });
+        this.$emit('display-message', { msg: this.$t('api.crons.missingName'), type: 'warning' });
         return;
       }
 
       if (!query.query) {
-        this.$emit('display-message', { msg: 'Missing query expression', type: 'warning' });
+        this.$emit('display-message', { msg: this.$t('api.crons.missingExpression'), type: 'warning' });
         return;
       }
 
       if (!query.tags) {
-        this.$emit('display-message', { msg: 'Missing query tags', type: 'warning' });
+        this.$emit('display-message', { msg: this.$t('api.crons.missingTags'), type: 'warning' });
         return;
       }
 
       if (!query.changed) {
-        this.$emit('display-message', { msg: 'This query has not changed', type: 'warning' });
+        this.$emit('display-message', { msg: this.$t('settings.cron.notChanged'), type: 'warning' });
         return;
       }
 
       SettingsService.updateCronQuery(query, this.userId).then((response) => {
         this.cronQueries[index] = response.query;
         // display success message to user
-        let msg = resolveMessage(response, this.$t) || 'Successfully updated periodic query.';
+        let msg = resolveMessage(response, this.$t) || this.$t('api.crons.updated');
         if (response.invalidUsers && response.invalidUsers.length) {
-          msg += ` Could not add these users: ${response.invalidUsers.join(',')}`;
+          msg += ' ' + this.$t('settings.invalidUsers', { users: response.invalidUsers.join(',') });
         }
         this.$emit('display-message', { msg });
       }).catch((error) => {

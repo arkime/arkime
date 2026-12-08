@@ -792,6 +792,7 @@ import CreateOverviewModal from '@/components/overviews/CreateOverviewModal.vue'
 import OverviewSelectorLine from '@/components/overviews/OverviewSelectorLine.vue';
 import { iTypes, iTypeIconMap, iTypeColorMap, iTypeColorStyleMap } from '@/utils/iTypes';
 import CommonUserService from '@common/UserService';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import TransferResource from '@common/TransferResource.vue';
 import DragUpdateList from '@/utils/DragUpdateList.vue';
 import ThemePicker from '@common/ThemePicker.vue';
@@ -1352,10 +1353,10 @@ export default {
         this.currentPassword = null;
         this.confirmNewPassword = null;
         // display success message to user
-        this.showMessage({ variant: 'success', message: response.text || this.$t('cont3xt.settings.passwordUpdated') });
+        this.showMessage({ variant: 'success', message: resolveMessage(response, this.$t) || this.$t('cont3xt.settings.passwordUpdated') });
       }).catch((error) => {
         // display error message to user
-        this.showError(error.text || error);
+        this.showError(resolveMessage(error, this.$t) || error);
       });
     },
 

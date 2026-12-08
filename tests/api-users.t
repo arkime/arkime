@@ -38,7 +38,7 @@ anonymous,,true,true,false,"arkimeAdmin, cont3xtUser, dbAdmin, parliamentUser, u
 
 # csv formula injection - userName/expression starting with a trigger char must be neutralized with a leading '
     $json = viewerPostToken("/api/user", '{"userId": "sac-csvinj", "userName": "=cmd|calc", "enabled":true, "password":"password", "roles":["arkimeUser"], "expression":"+danger"}', $token);
-    eq_or_diff($json, from_json('{"text": "User created successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "User created successfully", "success": true, "i18n": "api.users.userCreated"}'));
 
     my $csvinj = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8123/api/users.csv", Content => "")->content;
     $csvinj =~ s/\r//g;
@@ -50,59 +50,59 @@ anonymous,,true,true,false,"arkimeAdmin, cont3xtUser, dbAdmin, parliamentUser, u
 
 # Can't create system role
     $json = viewerPostToken("/api/user", '{"userId": "usersAdmin", "userName": "UserName", "enabled":true, "password":"password"}', $token);
-    eq_or_diff($json, from_json('{"text": "User ID can\'t be a system role id", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "User ID can\'t be a system role id", "success": false, "i18n": "api.users.userIdIsSystemRole"}'));
 
     $json = viewerPostToken("/api/user/usersAdmin", '{"userName": "UserName", "enabled":true, "password":"password", "roles":["superAdmin"]}', $token);
-    eq_or_diff($json, from_json('{"text": "User ID can\'t be a system role id", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "User ID can\'t be a system role id", "success": false, "i18n": "api.users.userIdIsSystemRole"}'));
 
     $json = viewerPostToken("/api/user/sac-usersAdmin!", '{"userId": "usersAdmin\u001b", "userName": "UserName", "enabled":true, "password":"password", "roles":["arkimeUser"]}', $token);
-    eq_or_diff($json, from_json('{"text": "User not found", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "User not found", "success": false, "i18n": "api.users.userNotFound"}'));
 
 # Create Missing/Empty fields
     $json = viewerPostToken("/api/user", '{"userName": "UserName", "enabled":true, "password":"password"}', $token);
-    eq_or_diff($json, from_json('{"text": "Missing/Empty required fields", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Missing/Empty required fields", "success": false, "i18n": "api.users.missingRequiredFields"}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "", "userName": "UserName", "enabled":true, "password":"password"}', $token);
-    eq_or_diff($json, from_json('{"text": "Missing/Empty required fields", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Missing/Empty required fields", "success": false, "i18n": "api.users.missingRequiredFields"}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "<script>", "userName": "UserName", "enabled":true, "password":"password"}', $token);
-    eq_or_diff($json, from_json('{"text": "User ID must be word characters", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "User ID must be word characters", "success": false, "i18n": "api.users.userIdWordChars"}'));
 
     # a dot segment in the admin pages' api urls
     $json = viewerPostToken("/api/user", '{"userId": "..", "userName": "UserName", "enabled":true, "password":"password"}', $token);
-    eq_or_diff($json, from_json('{"text": "User ID must be word characters", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "User ID must be word characters", "success": false, "i18n": "api.users.userIdWordChars"}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "sac-test1", "enabled":true, "password":"password"}', $token);
-    eq_or_diff($json, from_json('{"text": "Missing/Empty required fields", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Missing/Empty required fields", "success": false, "i18n": "api.users.missingRequiredFields"}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "sac-test1", "userName": "", "enabled":true, "password":"password"}', $token);
-    eq_or_diff($json, from_json('{"text": "Missing/Empty required fields", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Missing/Empty required fields", "success": false, "i18n": "api.users.missingRequiredFields"}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "sac-test1", "userName": " ", "enabled":true, "password":"password"}', $token);
-    eq_or_diff($json, from_json('{"text": "Username can not be empty", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Username can not be empty", "success": false, "i18n": "api.users.userNameEmpty"}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "sac-test1", "userName": "UserName", "enabled":true}', $token);
-    eq_or_diff($json, from_json('{"text": "Password needs to be at least 3 characters", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Password needs to be at least 3 characters", "success": false, "i18n": "api.users.passwordTooShort"}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "sac-test1", "userName": "UserName", "enabled":true, "password":""}', $token);
-    eq_or_diff($json, from_json('{"text": "Password needs to be at least 3 characters", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Password needs to be at least 3 characters", "success": false, "i18n": "api.users.passwordTooShort"}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "sac-test1", "userName": "UserName", "enabled":true, "password":"ab"}', $token);
-    eq_or_diff($json, from_json('{"text": "Password needs to be at least 3 characters", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Password needs to be at least 3 characters", "success": false, "i18n": "api.users.passwordTooShort"}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "sac-test1", "userName": "UserName", "enabled":true, "password":"abc", "expression": false}', $token);
-    eq_or_diff($json, from_json('{"text": "Expression must be a string when present", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Expression must be a string when present", "success": false, "i18n": "api.users.expressionMustBeString"}'));
 
 # roleAssigners must be an array when set, a stored false broke getAssignableRoles for every user
     $json = viewerPostToken("/api/user", '{"userId": "sac-test1", "userName": "UserName", "enabled":true, "password":"abc", "roleAssigners": false}', $token);
-    eq_or_diff($json, from_json('{"text": "roleAssigners field must be an array of strings", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "roleAssigners field must be an array of strings", "success": false, "i18n": "api.users.roleAssignersMustBeArray"}'));
 
 # Add User 1
     $json = viewerPostToken("/api/user", '{"userId": "sac-test1", "userName": "UserName", "enabled":true, "password":"password", "roles": ["arkimeUser"]}', $token);
-    eq_or_diff($json, from_json('{"text": "User created successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "User created successfully", "success": true, "i18n": "api.users.userCreated"}'));
 
     $users = viewerPost("/api/users?arkimeRegressionUser=notadmin", "");
-    eq_or_diff($users, from_json('{"text": "You do not have permission to access this resource", "success": false}'));
+    eq_or_diff($users, from_json('{"text": "You do not have permission to access this resource", "success": false, "i18n": "api.users.noPermission"}'));
 
     esGet("/_flush");
     esGet("/_refresh");
@@ -140,20 +140,20 @@ anonymous,,true,true,false,"arkimeAdmin, cont3xtUser, dbAdmin, parliamentUser, u
 
 # Can we create superAdmin
     $json = viewerPostToken("/api/user", '{"userId": "testSuper", "userName": "SUserName", "enabled":true, "password":"password", "roles":["superAdmin"]}', $token);
-    eq_or_diff($json, from_json('{"text": "Can not create superAdmin unless you are superAdmin", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Can not create superAdmin unless you are superAdmin", "success": false, "i18n": "api.users.createSuperAdminDenied"}'));
 
 # Can we update superAdmin
     $json = viewerPostToken("/api/user/sac-test1", '{"userName":"UserNameUpdated", "removeEnabled":true, "headerAuthEnabled":true, "expression":"foo", "emailSearch":true, "webEnabled":true, "roles":["superAdmin"], "packetSearch": false}', $token);
-    eq_or_diff($json, from_json('{"text": "Can not modify superAdmin unless you are superAdmin", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Can not modify superAdmin unless you are superAdmin", "success": false, "i18n": "api.users.modifySuperAdminDenied"}'));
 
     $json = viewerPostToken("/api/user/sac-test1", '{"userName":"UserNameUpdated", "removeEnabled":true, "headerAuthEnabled":true, "expression":"foo", "emailSearch":true, "webEnabled":true, "roles":["usersAdmin"], "packetSearch": false}', $token);
-    eq_or_diff($json, from_json('{"text": "Only superAdmin user can enable Admin roles on a user", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Only superAdmin user can enable Admin roles on a user", "success": false, "i18n": "api.users.adminRolesNeedSuperAdmin"}'));
 
     $json = viewerPostToken("/api/user/sac-test1", '{"userName":"UserNameUpdated", "roles":["arkimeUser"], "roleAssigners": false}', $token);
-    eq_or_diff($json, from_json('{"text": "roleAssigners field must be an array of strings", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "roleAssigners field must be an array of strings", "success": false, "i18n": "api.users.roleAssignersMustBeArray"}'));
 # Update User Server 1
     $json = viewerPostToken("/api/user/sac-test1?arkimeRegressionUser=superAdmin", '{"userName":"UserNameUpdated", "removeEnabled":true, "headerAuthEnabled":true, "expression":"foo", "emailSearch":true, "webEnabled":true, "roles":["usersAdmin", "arkimeUser"], "packetSearch": false}', $superAdminToken);
-    eq_or_diff($json, from_json('{"text": "User sac-test1 updated successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "User sac-test1 updated successfully", "success": true, "i18n": "api.users.userUpdated", "i18nParams": {"userId": "sac-test1"}}'));
 
     esGet("/_flush");
     esGet("/_refresh");
@@ -312,7 +312,7 @@ SKIP: {
 
 # Add User 2
     my $json = viewerPostToken2("/api/user", '{"userId": "sac-test2", "userName": "UserName2", "enabled":true, "password":"password"}', $token2);
-    eq_or_diff($json, from_json('{"text": "User created successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "User created successfully", "success": true, "i18n": "api.users.userCreated"}'));
 
     esGet("/_flush");
     esGet("/_refresh");
@@ -404,7 +404,7 @@ SKIP: {
 
 # Update User Shared Server
     $json = viewerPostToken2("/api/user/sac-test2", '{"userName":"UserNameUpdated2", "enabled":true, "removeEnabled":false, "headerAuthEnabled":true, "expression":"foo", "emailSearch":true, "webEnabled":true, "roles": [], "packetSearch": false}', $token2);
-    eq_or_diff($json, from_json('{"text": "User sac-test2 updated successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "User sac-test2 updated successfully", "success": true, "i18n": "api.users.userUpdated", "i18nParams": {"userId": "sac-test2"}}'));
 
     $users = viewerPost("/api/users", "");
     is (@{$users->{data}}, 5, "Check second Update #1");
@@ -418,7 +418,7 @@ SKIP: {
 
 # Reverse settings
     $json = viewerPostToken2("/api/user/sac-test2", '{"userName":"UserNameUpdated3", "enabled":false, "removeEnabled":true, "headerAuthEnabled":false, "expression":"", "emailSearch":false, "webEnabled":false, "roles": [], "packetSearch": false}', $token2);
-    eq_or_diff($json, from_json('{"text": "User sac-test2 updated successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "User sac-test2 updated successfully", "success": true, "i18n": "api.users.userUpdated", "i18nParams": {"userId": "sac-test2"}}'));
 
     $users = viewerPost("/api/users", "");
     is (@{$users->{data}}, 5, "Check second Update #1");
@@ -566,7 +566,7 @@ SKIP: {
 
 # user time limit
     $json = viewerPostToken("/api/user/sac-test2", '{"timeLimit":"72", "roles": ["arkimeUser"]}', $token);
-    eq_or_diff($json, from_json('{"text": "User sac-test2 updated successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "User sac-test2 updated successfully", "success": true, "i18n": "api.users.userUpdated", "i18nParams": {"userId": "sac-test2"}}'));
 
     $users = viewerPost("/api/users", "");
     eq_or_diff($users->{data}->[$test2pos]->{timeLimit}, 72, "time limit updated");
@@ -574,7 +574,7 @@ SKIP: {
     eq_or_diff($json->{error}, "User time limit (72 hours) exceeded", "user can't exceed their time limit");
 
     $json = viewerPostToken("/api/user/sac-test2", '{"timeLimit":{"toString":1,"valueOf":1}, "roles": ["arkimeUser"]}', $token);
-    eq_or_diff($json, from_json('{"text": "timeLimit must be a non-negative integer", "success": false}'), "object time limit refused");
+    eq_or_diff($json, from_json('{"text": "timeLimit must be a non-negative integer", "success": false, "i18n": "api.users.timeLimitInvalid"}'), "object time limit refused");
     $json = viewerGet("/api/sessions?arkimeRegressionUser=sac-test2&date=72");
     is (exists $json->{data}, 1, "user can make a query within their time range");
 
@@ -594,7 +594,7 @@ SKIP: {
 
     # not web enabled
     $json = viewerGet("/api/valueactions?arkimeRegressionUser=sac-test2");
-    eq_or_diff($json, from_json('{"text": "You do not have permission to access this resource", "success": false}'), 'sac-test2 valueActions');
+    eq_or_diff($json, from_json('{"text": "You do not have permission to access this resource", "success": false, "i18n": "api.users.noPermission"}'), 'sac-test2 valueActions');
 
     $json = viewerGet("/api/valueactions?arkimeRegressionUser=test100");
     ok(! exists $json->{USERTEST});
@@ -608,7 +608,7 @@ SKIP: {
 
     # not web enabled
     $json = viewerGet("/api/fieldActions?arkimeRegressionUser=sac-test2");
-    eq_or_diff($json, from_json('{"text": "You do not have permission to access this resource", "success": false}'), 'user cannot access field action');
+    eq_or_diff($json, from_json('{"text": "You do not have permission to access this resource", "success": false, "i18n": "api.users.noPermission"}'), 'user cannot access field action');
 
     # not a user:
     $json = viewerGet("/api/fieldActions?arkimeRegressionUser=test100");
@@ -637,60 +637,60 @@ SKIP: {
 
 # roles
     $json = viewerPostToken("/api/user", '{"userId": "role:sac-test1", "userName": "UserName", "enabled":true, "roles":"bad"}', $token);
-    eq_or_diff($json, from_json('{"text": "Roles field must be an array of strings", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Roles field must be an array of strings", "success": false, "i18n": "api.users.rolesMustBeArray"}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "role:sac-test1", "userName": "UserName", "enabled":true, "roles":[false]}', $token);
-    eq_or_diff($json, from_json('{"text": "Roles field must be an array of strings", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Roles field must be an array of strings", "success": false, "i18n": "api.users.rolesMustBeArray"}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "role:sac-test1", "userName": "UserName", "enabled":true, "roles": ["role:sac-test1"]}', $token);
-    eq_or_diff($json, from_json('{"text": "Can\'t have circular role dependencies", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Can\'t have circular role dependencies", "success": false, "i18n": "api.users.circularRoles"}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "role:sac-test1", "userName": "UserName", "enabled":true}', $token);
-    eq_or_diff($json, from_json('{"text": "Role created successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "Role created successfully", "success": true, "i18n": "api.users.roleCreated"}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "role:sac-test2", "userName": "UserName", "enabled":true, "roles":["role:sac-test1", "superAdmin"]}', $token);
-    eq_or_diff($json, from_json('{"text": "User defined roles can\'t have superAdmin", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "User defined roles can\'t have superAdmin", "success": false, "i18n": "api.users.roleNoSuperAdmin"}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "role:sac-test2", "userName": "UserName", "enabled":true, "roles":["role:sac-test1", "usersAdmin"]}', $token);
-    eq_or_diff($json, from_json('{"text": "User defined roles can\'t have a system Admin role", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "User defined roles can\'t have a system Admin role", "success": false, "i18n": "api.users.roleNoSystemAdmin"}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "role:sac-test2", "userName": "UserName", "enabled":true, "roles":["role:sac-test1"]}', $token);
-    eq_or_diff($json, from_json('{"text": "Role created successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "Role created successfully", "success": true, "i18n": "api.users.roleCreated"}'));
 
     $json = viewerPost("/api/users?arkimeRegressionUser=role:sac-test1", "");
     eq_or_diff($json, from_json('{"text": "Cannot authenticate with role", "success": false}'));
 
 # role tests
     $json = viewerPostToken("/api/user/role:sac-test1", '{"roles":["superAdmin"]}', $token);
-    eq_or_diff($json, from_json('{"text": "User defined roles can\'t have superAdmin", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "User defined roles can\'t have superAdmin", "success": false, "i18n": "api.users.roleNoSuperAdmin"}'));
 
     $json = viewerPostToken("/api/user/role:sac-test1", '{"roles":["usersAdmin"]}', $token);
-    eq_or_diff($json, from_json('{"text": "User defined roles can\'t have a system Admin role", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "User defined roles can\'t have a system Admin role", "success": false, "i18n": "api.users.roleNoSystemAdmin"}'));
 
     $json = viewerPostToken("/api/user/role:sac-test1", '{"roles":"usersAdmin"}', $token);
-    eq_or_diff($json, from_json('{"text": "Roles field must be an array of strings", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Roles field must be an array of strings", "success": false, "i18n": "api.users.rolesMustBeArray"}'));
 
     $json = viewerPostToken("/api/user/role:sac-test1", '{"roles":[false]}', $token);
-    eq_or_diff($json, from_json('{"text": "Roles field must be an array of strings", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Roles field must be an array of strings", "success": false, "i18n": "api.users.rolesMustBeArray"}'));
 
     $json = viewerPostToken("/api/user/role:sac-test1", '{"roles":["role:sac-test1"]}', $token);
-    eq_or_diff($json, from_json('{"text": "Can\'t have circular role dependencies", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Can\'t have circular role dependencies", "success": false, "i18n": "api.users.circularRoles"}'));
 
     $json = viewerPostToken("/api/user/role:sac-test1", '{"userName": "sac-test1", "enabled":true, "password":"password", "roles": ["arkimeUser","user"]}', $token);
-    eq_or_diff($json, from_json('{"text": "User roles must be system roles or start with \"role:\"", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "User roles must be system roles or start with \"role:\"", "success": false, "i18n": "api.users.rolesMustBeSystemOrRole"}'));
 
     $json = viewerPostToken("/api/user", '{"userId": "asdf", "userName": "asdf", "enabled":true, "password":"password", "roles":["role:sac-test1","user"]}', $token);
-    eq_or_diff($json, from_json('{"text": "User roles must be system roles or start with \"role:\"", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "User roles must be system roles or start with \"role:\"", "success": false, "i18n": "api.users.rolesMustBeSystemOrRole"}'));
 
 # role assigner
     $json = viewerPostToken("/api/user/role:sac-test1", '{"userName": "UserName", "enabled":true, "roleAssigners": "foo"}', $token);
-    eq_or_diff($json, from_json('{"text": "roleAssigners field must be an array of strings", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "roleAssigners field must be an array of strings", "success": false, "i18n": "api.users.roleAssignersMustBeArray"}'));
 
     $json = viewerPostToken("/api/user/role:sac-test1", '{"userName": "UserName", "enabled":true, "roleAssigners": [false]}', $token);
-    eq_or_diff($json, from_json('{"text": "roleAssigners field must be an array of strings", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "roleAssigners field must be an array of strings", "success": false, "i18n": "api.users.roleAssignersMustBeArray"}'));
 
     $json = viewerPostToken("/api/user/role:sac-test1", '{"userName": "UserName", "enabled":true, "roleAssigners": ["sac-test1"]}', $token);
-    eq_or_diff($json, from_json('{"text": "User role:sac-test1 updated successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "User role:sac-test1 updated successfully", "success": true, "i18n": "api.users.userUpdated", "i18nParams": {"userId": "role:sac-test1"}}'));
 
     $json = viewerPost("/api/users", "filter=role:sac-test1");
     eq_or_diff($json->{data}->[0]->{roleAssigners}, from_json('["sac-test1"]'));
@@ -706,17 +706,17 @@ SKIP: {
     # no - hasRole
     # no roleId - sac-test2 isn't a usersAdmin so can't list every user
     $json = viewerPostToken("/api/users/min?arkimeRegressionUser=sac-test2", "", $test2Token);
-    eq_or_diff($json, from_json('{"text": "You do not have permission to access this resource","success":false}'));
+    eq_or_diff($json, from_json('{"text": "You do not have permission to access this resource","success":false, "i18n": "api.users.noPermission"}'));
 
     $json = viewerPostToken("/api/users/min?arkimeRegressionUser=sac-test2", '{"roleId": "role:sac-test1"}', $test2Token);
-    eq_or_diff($json, from_json('{"text": "You do not have permission to access this resource","success":false}'));
+    eq_or_diff($json, from_json('{"text": "You do not have permission to access this resource","success":false, "i18n": "api.users.noPermission"}'));
 
     $json = viewerPostToken("/api/users/min?arkimeRegressionUser=sac-test2", '{"roleId": {"toString":1,"valueOf":1}}', $test2Token);
-    eq_or_diff($json, from_json('{"text": "You do not have permission to access this resource","success":false}'), "object roleId refused");
+    eq_or_diff($json, from_json('{"text": "You do not have permission to access this resource","success":false, "i18n": "api.users.noPermission"}'), "object roleId refused");
 
     # a roleAssigner that isn't a usersAdmin can still list users with their roleId
     $json = viewerPostToken("/api/user/role:sac-test1", '{"userName": "UserName", "enabled":true, "roleAssigners": ["sac-test1", "sac-test2"]}', $token);
-    eq_or_diff($json, from_json('{"text": "User role:sac-test1 updated successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "User role:sac-test1 updated successfully", "success": true, "i18n": "api.users.userUpdated", "i18nParams": {"userId": "role:sac-test1"}}'));
 
     $json = viewerPostToken("/api/users/min?arkimeRegressionUser=sac-test2", '{"roleId": "role:sac-test1"}', $test2Token);
     is ($json->{success}, 1, "roleAssigner users/min with roleId succeeds");
@@ -724,46 +724,46 @@ SKIP: {
 
     # a roleAssigner that isn't a usersAdmin can't nest roles, that reaches every holder of the target role
     $json = viewerPostToken("/api/user/role:sac-test1/assignment?arkimeRegressionUser=sac-test2", '{"roleId": "role:sac-test1", "newRoleState": true}', $test2Token);
-    eq_or_diff($json, from_json('{"text": "Only a usersAdmin can change the roles of a role","success":false}'), "roleAssigner can't change a role's roles");
+    eq_or_diff($json, from_json('{"text": "Only a usersAdmin can change the roles of a role","success":false, "i18n": "api.users.roleRolesNeedUsersAdmin"}'), "roleAssigner can't change a role's roles");
 
     $json = viewerPostToken("/api/users/min?arkimeRegressionUser=sac-test2", "", $test2Token);
-    eq_or_diff($json, from_json('{"text": "You do not have permission to access this resource","success":false}'));
+    eq_or_diff($json, from_json('{"text": "You do not have permission to access this resource","success":false, "i18n": "api.users.noPermission"}'));
 
     $json = viewerPostToken("/api/user/role:sac-test1", '{"userName": "UserName", "enabled":true, "roleAssigners": ["sac-test1"]}', $token);
-    eq_or_diff($json, from_json('{"text": "User role:sac-test1 updated successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "User role:sac-test1 updated successfully", "success": true, "i18n": "api.users.userUpdated", "i18nParams": {"userId": "role:sac-test1"}}'));
 
     $json = viewerPostToken("/api/user/sac-test1/assignment?arkimeRegressionUser=sac-test1", '{"roleId": "role:sac-test1", "newRoleState": true}', $test1Token);
-    eq_or_diff($json, from_json('{"text": "User sac-test1\'s role role:sac-test1 updated successfully","success":true}'));
+    eq_or_diff($json, from_json('{"text": "User sac-test1\'s role role:sac-test1 updated successfully","success":true, "i18n": "api.users.userRoleUpdated", "i18nParams": {"userId": "sac-test1", "roleId": "role:sac-test1"}}'));
 
     $json = viewerPostToken("/api/user/sac-test1/assignment?arkimeRegressionUser=sac-test1", '{"roleId": "role:sac-test1", "newRoleState": true}', $test1Token);
 
     $json = viewerPostToken("/api/user/sac-test1/assignment?arkimeRegressionUser=sac-test1", '{"roleId": "role:sac-test1", "newRoleState": false}', $test1Token);
-    eq_or_diff($json, from_json('{"text": "User sac-test1\'s role role:sac-test1 updated successfully","success":true}'));
+    eq_or_diff($json, from_json('{"text": "User sac-test1\'s role role:sac-test1 updated successfully","success":true, "i18n": "api.users.userRoleUpdated", "i18nParams": {"userId": "sac-test1", "roleId": "role:sac-test1"}}'));
 
     $json = viewerPostToken("/api/user/sac-test1/assignment?arkimeRegressionUser=sac-test1", '{"roleId": "role:sac-test1", "newRoleState": false}', $test1Token);
-    eq_or_diff($json, from_json('{"text": "Can not remove a role that the user does not have","success":false}'));
+    eq_or_diff($json, from_json('{"text": "Can not remove a role that the user does not have","success":false, "i18n": "api.users.roleNotAssigned"}'));
 
     $json = viewerPostToken("/api/user/sac-test1/assignment?arkimeRegressionUser=sac-test1", '{"roleId": "role:sac-test1", "newRoleState": "true"}', $test1Token);
-    eq_or_diff($json, from_json('{"text": "Missing boolean newRoleState","success":false}'));
+    eq_or_diff($json, from_json('{"text": "Missing boolean newRoleState","success":false, "i18n": "api.users.missingNewRoleState"}'));
 
     $json = viewerPostToken("/api/user/sac-test1/assignment?arkimeRegressionUser=sac-test1", '{"roleId": "role:unknown", "newRoleState": true}', $test1Token);
-    eq_or_diff($json, from_json('{"text": "You do not have permission to access this resource","success":false}'));
+    eq_or_diff($json, from_json('{"text": "You do not have permission to access this resource","success":false, "i18n": "api.users.noPermission"}'));
 
     $json = viewerPostToken("/api/user/sac-test1/assignment?arkimeRegressionUser=sac-test1", '{"roleId": false, "newRoleState": true}', $test1Token);
-    eq_or_diff($json, from_json('{"text": "You do not have permission to access this resource","success":false}'));
+    eq_or_diff($json, from_json('{"text": "You do not have permission to access this resource","success":false, "i18n": "api.users.noPermission"}'));
 
     $json = viewerPostToken("/api/user/role:sac-test1/assignment?arkimeRegressionUser=sac-test1", '{"roleId": "role:sac-test1", "newRoleState": true}', $test1Token);
-    eq_or_diff($json, from_json('{"text": "Can\'t have circular role dependencies","success":false}'));
+    eq_or_diff($json, from_json('{"text": "Can\'t have circular role dependencies","success":false, "i18n": "api.users.circularRoles"}'));
 
 # circular through a disabled role
     $json = viewerPostToken("/api/user", '{"userId": "role:sac-test3", "userName": "UserName", "enabled":false, "roles":["role:sac-test1"], "roleAssigners": ["sac-test1"]}', $token);
-    eq_or_diff($json, from_json('{"text": "Role created successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "Role created successfully", "success": true, "i18n": "api.users.roleCreated"}'));
 
     $json = viewerPostToken("/api/user/role:sac-test1", '{"roles":["role:sac-test3"]}', $token);
-    eq_or_diff($json, from_json('{"text": "Can\'t have circular role dependencies", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Can\'t have circular role dependencies", "success": false, "i18n": "api.users.circularRoles"}'));
 
     $json = viewerPostToken("/api/user/role:sac-test1/assignment?arkimeRegressionUser=sac-test1", '{"roleId": "role:sac-test3", "newRoleState": true}', $test1Token);
-    eq_or_diff($json, from_json('{"text": "Can\'t have circular role dependencies","success":false}'));
+    eq_or_diff($json, from_json('{"text": "Can\'t have circular role dependencies","success":false, "i18n": "api.users.circularRoles"}'));
 
     $json = viewerDeleteToken("/api/user/role:sac-test3", $token);
 
@@ -821,59 +821,59 @@ my $uaToken = getTokenCookie('testusersadmin');
 
 # Password changing - by user
     $json = viewerPostToken('/api/user/password?arkimeRegressionUser=testuser', '{"newPassword": "wrong"}', $tuToken);
-    eq_or_diff($json, from_json('{"text": "Password mismatch", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Password mismatch", "success": false, "i18n": "api.users.passwordMismatch"}'));
 
     $json = viewerPostToken('/api/user/password?arkimeRegressionUser=testuser', '{"currentPassword": "wrong", "newPassword": "wrong"}', $tuToken);
-    eq_or_diff($json, from_json('{"text": "Password mismatch", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Password mismatch", "success": false, "i18n": "api.users.passwordMismatch"}'));
 
     $json = viewerPostToken('/api/user/password?arkimeRegressionUser=testuser', '{"currentPassword": {"toString":1,"valueOf":1}, "newPassword": "wrong"}', $tuToken);
-    eq_or_diff($json, from_json('{"text": "Password mismatch", "success": false}'), "object currentPassword refused");
+    eq_or_diff($json, from_json('{"text": "Password mismatch", "success": false, "i18n": "api.users.passwordMismatch"}'), "object currentPassword refused");
 
     $json = viewerPostToken('/api/user/password?arkimeRegressionUser=testuser', '{"currentPassword": "testuser"}', $tuToken);
-    eq_or_diff($json, from_json('{"text": "New password needs to be at least 3 characters", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "New password needs to be at least 3 characters", "success": false, "i18n": "api.users.newPasswordTooShort"}'));
 
     $json = viewerPostToken('/api/user/password?arkimeRegressionUser=testuser', '{"currentPassword": "testuser", "newPassword": "testuserpass"}', $tuToken);
-    eq_or_diff($json, from_json('{"text": "Changed password successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "Changed password successfully", "success": true, "i18n": "api.users.passwordChanged"}'));
 
 # Password changing - by usersAdmin
     $json = viewerPostToken('/api/user/password?arkimeRegressionUser=testusersadmin&userId=testuser', '{"newPassword": "sac-test1"}', $uaToken);
-    eq_or_diff($json, from_json('{"text": "Changed password successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "Changed password successfully", "success": true, "i18n": "api.users.passwordChanged"}'));
 
     $json = viewerPostToken('/api/user/password?arkimeRegressionUser=testusersadmin&userId=testarkimeadmin', '{"newPassword": "sac-test2"}', $uaToken);
-    eq_or_diff($json, from_json('{"text": "Not allowed to change arkimeAdmin password", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Not allowed to change arkimeAdmin password", "success": false, "i18n": "api.users.notAllowedChangePassword", "i18nParams": {"role": "arkimeAdmin"}}'));
 
     # nor delete them, the userId could then be recreated with a password of our choosing
     $json = viewerDeleteToken('/api/user/testarkimeadmin?arkimeRegressionUser=testusersadmin', $uaToken);
-    eq_or_diff($json, from_json('{"text": "Not allowed to delete arkimeAdmin", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Not allowed to delete arkimeAdmin", "success": false, "i18n": "api.users.notAllowedDelete", "i18nParams": {"role": "arkimeAdmin"}}'));
 
     $json = viewerPostToken('/api/user/password?arkimeRegressionUser=testusersadmin&userId=testcont3xtadmin', '{"newPassword": "test3"}', $uaToken);
-    eq_or_diff($json, from_json('{"text": "Changed password successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "Changed password successfully", "success": true, "i18n": "api.users.passwordChanged"}'));
 
 # Password changing - your own always needs the current one, even as an admin
     $json = viewerPostToken('/api/user/password?arkimeRegressionUser=testusersadmin', '{"newPassword": "testusersadmin"}', $uaToken);
-    eq_or_diff($json, from_json('{"text": "Password mismatch", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Password mismatch", "success": false, "i18n": "api.users.passwordMismatch"}'));
 
     $json = viewerPostToken('/api/user/password?arkimeRegressionUser=testusersadmin&userId=testusersadmin', '{"newPassword": "testusersadmin"}', $uaToken);
-    eq_or_diff($json, from_json('{"text": "Password mismatch", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Password mismatch", "success": false, "i18n": "api.users.passwordMismatch"}'));
 
     $json = viewerPostToken('/api/user/password?arkimeRegressionUser=testusersadmin', '{"currentPassword": "testusersadmin", "newPassword": "testusersadmin"}', $uaToken);
-    eq_or_diff($json, from_json('{"text": "Changed password successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "Changed password successfully", "success": true, "i18n": "api.users.passwordChanged"}'));
 
     $json = viewerPostToken('/api/user/password?arkimeRegressionUser=testsuperadmin', '{"newPassword": "testsuperadmin"}', $saToken);
-    eq_or_diff($json, from_json('{"text": "Password mismatch", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Password mismatch", "success": false, "i18n": "api.users.passwordMismatch"}'));
 
 # superAdmins are only granted or restricted by their own record, a role just makes them a member
     $json = viewerPostToken('/api/user?arkimeRegressionUser=testsuperadmin', '{"userId": "role:sac-restrict", "userName": "Restrict", "enabled":true, "emailSearch":true, "removeEnabled":true, "hidePcap":true, "timeLimit":24, "roleAssigners":["testusersadmin"]}', $saToken);
-    eq_or_diff($json, from_json('{"text": "Role created successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "Role created successfully", "success": true, "i18n": "api.users.roleCreated"}'));
     $json = viewerPostToken('/api/user?arkimeRegressionUser=testsuperadmin', '{"userId": "sac-sa2", "userName": "sa2", "enabled":true, "webEnabled":true, "password":"sac-sa2", "roles":["superAdmin", "role:sac-restrict"]}', $saToken);
-    eq_or_diff($json, from_json('{"text": "User created successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "User created successfully", "success": true, "i18n": "api.users.userCreated"}'));
     $json = viewerPostToken('/api/user?arkimeRegressionUser=testsuperadmin', '{"userId": "sac-ru", "userName": "ru", "enabled":true, "webEnabled":true, "password":"sac-ru", "roles":["arkimeUser"]}', $saToken);
-    eq_or_diff($json, from_json('{"text": "User created successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "User created successfully", "success": true, "i18n": "api.users.userCreated"}'));
 
     $json = viewerPostToken('/api/user/sac-sa2/assignment?arkimeRegressionUser=testusersadmin', '{"roleId": "role:sac-restrict", "newRoleState": false}', $uaToken);
-    eq_or_diff($json, from_json('{"text": "Not allowed to change roles for superAdmin", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Not allowed to change roles for superAdmin", "success": false, "i18n": "api.users.notAllowedChangeRoles", "i18nParams": {"role": "superAdmin"}}'));
     $json = viewerPostToken('/api/user/sac-ru/assignment?arkimeRegressionUser=testusersadmin', '{"roleId": "role:sac-restrict", "newRoleState": true}', $uaToken);
-    eq_or_diff($json, from_json('{"text": "User sac-ru\'s role role:sac-restrict updated successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "User sac-ru\'s role role:sac-restrict updated successfully", "success": true, "i18n": "api.users.userRoleUpdated", "i18nParams": {"userId": "sac-ru", "roleId": "role:sac-restrict"}}'));
 
     my $sa2 = viewerGetToken('/api/user?arkimeRegressionUser=sac-sa2', getTokenCookie('sac-sa2'));
     ok((grep { $_ eq 'role:sac-restrict' } @{$sa2->{roles}}), "a superAdmin is still a member of its roles");
@@ -888,36 +888,36 @@ my $uaToken = getTokenCookie('testusersadmin');
 
 # Password changing - by superAdmin
     $json = viewerPostToken('/api/user/password?arkimeRegressionUser=testsuperadmin&userId=testuser', '{"newPassword": "test4"}', $saToken);
-    eq_or_diff($json, from_json('{"text": "Changed password successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "Changed password successfully", "success": true, "i18n": "api.users.passwordChanged"}'));
 
     $json = viewerPostToken('/api/user/password?arkimeRegressionUser=testsuperadmin&userId=testarkimeadmin', '{"newPassword": "test5"}', $saToken);
-    eq_or_diff($json, from_json('{"text": "Changed password successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "Changed password successfully", "success": true, "i18n": "api.users.passwordChanged"}'));
 
     $json = viewerPostToken('/api/user/password?arkimeRegressionUser=testsuperadmin&userId=testcont3xtadmin', '{"newPassword": "test6"}', $saToken);
-    eq_or_diff($json, from_json('{"text": "Changed password successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "Changed password successfully", "success": true, "i18n": "api.users.passwordChanged"}'));
 
 # Make sure only superadmin can create superadmin
     $json = viewerPostToken("/api/user?arkimeRegressionUser=testsuperadmin", '{"userId": "sac-testsuperadmin1", "userName": "testsuperadmin1", "enabled":true, "password":"password", "roles": ["superAdmin"]}', $saToken);
-    eq_or_diff($json, from_json('{"text": "User created successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "User created successfully", "success": true, "i18n": "api.users.userCreated"}'));
 
     $json = viewerPostToken("/api/user?arkimeRegressionUser=testusersadmin", '{"userId": "sac-testsuperadmin2", "userName": "testsuperadmin2", "enabled":true, "password":"password", "roles": ["superAdmin"]}', $uaToken);
-    eq_or_diff($json, from_json('{"text": "Can not create superAdmin unless you are superAdmin", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Can not create superAdmin unless you are superAdmin", "success": false, "i18n": "api.users.createSuperAdminDenied"}'));
 
 
 # Add super admin - only superadmin can add
     $json = viewerPostToken("/api/user/testuser?arkimeRegressionUser=testusersadmin", '{"userName": "testuser", "enabled":true, "password":"password", "roles": ["superAdmin"]}', $uaToken);
-    eq_or_diff($json, from_json('{"text": "Can not modify superAdmin unless you are superAdmin", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Can not modify superAdmin unless you are superAdmin", "success": false, "i18n": "api.users.modifySuperAdminDenied"}'));
 
     $json = viewerPostToken("/api/user/testuser?arkimeRegressionUser=testsuperadmin", '{"userName": "testuser", "enabled":true, "password":"password", "roles": ["superAdmin"]}', $saToken);
-    eq_or_diff($json, from_json('{"text": "User testuser updated successfully", "success": true}'));
+    eq_or_diff($json, from_json('{"text": "User testuser updated successfully", "success": true, "i18n": "api.users.userUpdated", "i18nParams": {"userId": "testuser"}}'));
 
 
 # Remove super admin - only superadmin can remove
     $json = viewerPostToken("/api/user/testsuperadmin?arkimeRegressionUser=testusersadmin", '{"userName": "testsuperadmin", "enabled":true, "password":"password", "roles": ["arkimeAdmin"]}', $uaToken);
-    eq_or_diff($json, from_json('{"text": "Can not disable superAdmin unless you are superAdmin", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Can not disable superAdmin unless you are superAdmin", "success": false, "i18n": "api.users.disableSuperAdminDenied"}'));
 
     $json = viewerPostToken("/api/user/testuser?arkimeRegressionUser=testusersadmin", '{"userName": "testuser", "enabled":true, "password":"password", "roles": ["arkimeAdmin"]}', $uaToken);
-    eq_or_diff($json, from_json('{"text": "Can not disable superAdmin unless you are superAdmin", "success": false}'));
+    eq_or_diff($json, from_json('{"text": "Can not disable superAdmin unless you are superAdmin", "success": false, "i18n": "api.users.disableSuperAdminDenied"}'));
 
     $json = viewerPostToken("/api/user/testuser?arkimeRegressionUser=testsuperadmin", '{"userName": "testuser", "enabled":true, "password":"password", "roles": ["arkimeAdmin"]}', $saToken);
 

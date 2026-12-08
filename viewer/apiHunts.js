@@ -919,7 +919,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
     }
 
     if (req.body.description !== undefined && !ArkimeUtil.isString(req.body.description, 0)) {
-      return res.serverError(403, 'Description must be a string');
+      return res.serverError(403, 'Description must be a string', 'api.hunts.descriptionMustBeString');
     }
 
     const now = Math.floor(Date.now() / 1000);

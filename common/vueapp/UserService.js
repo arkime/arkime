@@ -198,7 +198,7 @@ export default {
         if (response.success) {
           return resolve(response);
         } else {
-          return reject(response.text);
+          return reject(response);
         }
       }).catch((err) => {
         reject(err.message || err);
@@ -250,7 +250,7 @@ export default {
         if (response.success) {
           return resolve(response);
         } else {
-          return reject(response.text);
+          return reject(response);
         }
       }).catch((err) => {
         reject(err.message || err);
@@ -273,7 +273,7 @@ export default {
         if (response.success) {
           return resolve(response);
         } else {
-          return reject(response.text);
+          return reject(response);
         }
       }).catch((err) => {
         reject(err.message || err);
@@ -298,7 +298,7 @@ export default {
         if (response.success) {
           return resolve(response);
         } else {
-          return reject(response.text);
+          return reject(response);
         }
       }).catch((err) => {
         reject(err.message || err);
@@ -323,7 +323,7 @@ export default {
         if (response.success) {
           return resolve(response);
         } else {
-          return reject(response.text);
+          return reject(response);
         }
       }).catch((err) => {
         reject(err.message || err);

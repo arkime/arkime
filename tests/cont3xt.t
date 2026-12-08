@@ -323,7 +323,7 @@ $json = cont3xtPutToken("/api/linkGroup/$id", to_json({
   }],
   creator => "asdf"
 }), $token);
-eq_or_diff($json, from_json('{"success": false, "text": "User not found"}'));
+eq_or_diff($json, from_json('{"success": false, "text": "User not found", "i18n": "api.users.userNotFound"}'));
 
 # can transfer ownership to valid user
 $json = cont3xtPutToken("/api/linkGroup/$id", to_json({
@@ -783,7 +783,7 @@ $json = cont3xtPutToken("/api/overview/$id", to_json({
     }],
     creator => "asdf"
 }), $token);
-eq_or_diff($json, from_json('{"success": false, "text": "User not found"}'));
+eq_or_diff($json, from_json('{"success": false, "text": "User not found", "i18n": "api.users.userNotFound"}'));
 
 # can transfer ownership to valid user
 $json = cont3xtPutToken("/api/overview/$id", to_json({
@@ -1326,7 +1326,7 @@ $json = cont3xtPutToken("/api/view/$id", to_json({
     name => "view2changed",
     creator => "asdf"
 }), $token);
-eq_or_diff($json, from_json('{"success": false, "text": "User not found"}'));
+eq_or_diff($json, from_json('{"success": false, "text": "User not found", "i18n": "api.users.userNotFound"}'));
 
 # can transfer ownership to valid user
 $json = cont3xtPutToken("/api/view/$id", to_json({

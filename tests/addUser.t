@@ -523,9 +523,9 @@ esGet("/_refresh");
 # cleanup
 my $token = getTokenCookie();
 $response = viewerDeleteToken("/api/user/role:role", $token);
-eq_or_diff($response, from_json('{"success": false, "text": "Can not delete superAdmin unless you are superAdmin"}'));
+eq_or_diff($response, from_json('{"success": false, "text": "Can not delete superAdmin unless you are superAdmin", "i18n": "api.users.deleteSuperAdminDenied"}'));
 $response = viewerDeleteToken("/api/user/admin", $token);
-eq_or_diff($response, from_json('{"success": false, "text": "Can not delete superAdmin unless you are superAdmin"}'));
+eq_or_diff($response, from_json('{"success": false, "text": "Can not delete superAdmin unless you are superAdmin", "i18n": "api.users.deleteSuperAdminDenied"}'));
 viewerDeleteToken("/api/user/test1", $token);
 viewerDeleteToken("/api/user/test2", $token);
 viewerDeleteToken("/api/user/test3", $token);

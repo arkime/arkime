@@ -281,19 +281,19 @@ SPDX-License-Identifier: Apache-2.0
                       v-model="jobSearchType"
                       mandatory>
                       <v-btn value="ascii">
-                        ascii
+                        {{ $t('hunts.searchType-ascii') }}
                       </v-btn>
                       <v-btn value="asciicase">
-                        ascii (case sensitive)
+                        {{ $t('hunts.searchType-asciicase') }}
                       </v-btn>
                       <v-btn value="hex">
-                        hex
+                        {{ $t('hunts.searchType-hex') }}
                       </v-btn>
                       <v-btn value="regex">
-                        safe regex
+                        {{ $t('hunts.searchType-regex') }}
                       </v-btn>
                       <v-btn value="hexregex">
-                        safe hex regex
+                        {{ $t('hunts.searchType-hexregex') }}
                       </v-btn>
                     </v-btn-toggle>
                     <a
@@ -404,7 +404,7 @@ SPDX-License-Identifier: Apache-2.0
                       size="small"
                       density="comfortable"
                       @click="cancelCreateForm"
-                      title="Cancel creating this hunt">
+                      :title="$t('hunts.cancelCreateTip')">
                       <v-icon icon="mdi-cancel" />&nbsp;
                       {{ $t('common.cancel') }}
                     </v-btn> <!-- /cancel create search job button -->
@@ -416,7 +416,7 @@ SPDX-License-Identifier: Apache-2.0
                       :style="tertiaryBtnStyle"
                       @click="createJob"
                       :disabled="loadingSessions || !!loadingSessionsError"
-                      title="Create this hunt">
+                      :title="$t('hunts.createTip')">
                       <v-icon icon="mdi-plus" />&nbsp;
                       {{ $t('common.create') }}
                     </v-btn> <!-- /create search job button -->
@@ -1200,7 +1200,7 @@ export default {
       HuntService.cleanup(job.id, this.query.cluster).then((response) => {
         job.loading = false;
         job.removed = true;
-        this.floatingSuccess = resolveMessage(response, this.$t) || 'Successfully removed hunt ID and name from the matched sessions.';
+        this.floatingSuccess = resolveMessage(response, this.$t) || this.$t('api.hunts.removedFromSessions');
         setTimeout(() => {
           this.floatingSuccess = '';
         }, 5000);

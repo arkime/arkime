@@ -144,7 +144,7 @@ SPDX-License-Identifier: Apache-2.0
           icon="mdi-bell"
           class="hunt-info-icon" />
         <span>
-          Notifying: {{ getNotifierNames(localJob.notifier) }}
+          {{ $t('hunts.notifying', { notifiers: getNotifierNames(localJob.notifier) }) }}
         </span>
       </div>
       <div class="hunt-info-row">
@@ -155,7 +155,7 @@ SPDX-License-Identifier: Apache-2.0
           v-html="$t('hunts.results-examiningHtml', {
             size: localJob.size > 0 ? localJob.size : $t('common.all'),
             type: escapeHtml(localJob.type),
-            srcdst: (localJob.src ? '<strong>' + $t('common.sourceLC') + '</strong>' : '') + (localJob.src && localJob.dst ? ' and ' : '') + (localJob.dst ? '<strong>' + $t('common.destinationLC') + '</strong>' : '')
+            srcdst: (localJob.src ? '<strong>' + $t('common.sourceLC') + '</strong>' : '') + (localJob.src && localJob.dst ? ' ' + $t('hunts.and') + ' ' : '') + (localJob.dst ? '<strong>' + $t('common.destinationLC') + '</strong>' : '')
           })" />
       </div>
       <div
@@ -234,7 +234,7 @@ SPDX-License-Identifier: Apache-2.0
             <span
               :id="'users-' + localJob.id"
               class="arkime-input-label cursor-help">
-              Users
+              {{ $t('navigation.users') }}
               <v-tooltip :activator="`[id='users-${localJob.id}']`">
                 {{ $t('hunts.addedUserTip') }}
               </v-tooltip>
@@ -305,7 +305,7 @@ SPDX-License-Identifier: Apache-2.0
               {{ timezoneDateString(error.time * 1000, user.settings.timezone, false) }}
             </template>
             <template v-if="error.node">
-              ({{ error.node }} node)
+              {{ $t('hunts.errorNode', { node: error.node }) }}
             </template>
             <template v-if="error.time || error.node">
               -

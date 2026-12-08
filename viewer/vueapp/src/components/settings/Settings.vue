@@ -2020,10 +2020,10 @@ export default {
         this.newPassword = null;
         this.confirmNewPassword = null;
         // display success message to user
-        this.displayMessage({ msg: response.text });
+        this.displayMessage({ msg: resolveMessage(response, this.$t) });
       }).catch((error) => {
         // display error message to user
-        this.displayMessage({ msg: error.text, type: 'danger' });
+        this.displayMessage({ msg: resolveMessage(error, this.$t), type: 'danger' });
       });
     },
 
@@ -2045,7 +2045,7 @@ export default {
         this.totpSecret = response.secret;
         this.totpQRDataUrl = response.qrCodeDataUrl;
       }).catch((error) => {
-        this.totpError = error;
+        this.totpError = resolveMessage(error, this.$t);
       });
     },
     /* confirms TOTP enrollment with a verification code */
@@ -2061,9 +2061,9 @@ export default {
         this.totpQRDataUrl = '';
         this.totpVerifyCode = '';
         this.totpError = '';
-        this.displayMessage({ msg: response.text });
+        this.displayMessage({ msg: resolveMessage(response, this.$t) });
       }).catch((error) => {
-        this.totpError = error;
+        this.totpError = resolveMessage(error, this.$t);
       });
     },
     /* cancels TOTP setup */
@@ -2085,9 +2085,9 @@ export default {
         this.showTotpDisable = false;
         this.totpDisableCode = '';
         this.totpError = '';
-        this.displayMessage({ msg: response.text });
+        this.displayMessage({ msg: resolveMessage(response, this.$t) });
       }).catch((error) => {
-        this.totpError = error;
+        this.totpError = resolveMessage(error, this.$t);
       });
     },
 

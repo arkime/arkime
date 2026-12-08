@@ -168,7 +168,7 @@ my ($check) = @_;
 
 # Can't delete items when not admin
     $json = viewerDeleteToken("/api/history/$item->{id}?arkimeRegressionUser=historytest1", $otherToken);
-    eq_or_diff($json, from_json('{"success": false, "text": "You do not have permission to access this resource"}', {relaxed => 1}), "Test Delete Not Admin", { context => 3 });
+    eq_or_diff($json, from_json('{"success": false, "text": "You do not have permission to access this resource", "i18n": "api.users.noPermission"}', {relaxed => 1}), "Test Delete Not Admin", { context => 3 });
 
 # Delete item, the index older clients send along is ignored
     $json = viewerDeleteToken("/api/history/$item->{id}?index=evil_nothistory", $token);

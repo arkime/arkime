@@ -787,7 +787,7 @@ class User {
     // always sends a roleId, and checkAssignableRole has already checked they can assign it.
     if (!ArkimeUtil.isString(req.body.roleId) && !req.user.hasRole('usersAdmin')) {
       console.log(`Permission denied to ${req.user.userId} while requesting resource: ${req._parsedUrl.pathname}, no roleId and not usersAdmin`);
-      return res.serverError(403, 'You do not have permission to access this resource');
+      return res.serverError(403, 'You do not have permission to access this resource', 'api.users.noPermission');
     }
 
     const query = {
@@ -841,15 +841,15 @@ class User {
     if (!req.body ||
       !ArkimeUtil.isString(req.body.userId) ||
       !ArkimeUtil.isString(req.body.userName)) {
-      return res.serverError(403, 'Missing/Empty required fields');
+      return res.serverError(403, 'Missing/Empty required fields', 'api.users.missingRequiredFields');
     }
 
     if (req.body.userName.match(/^\s*$/)) {
-      return res.serverError(403, 'Username can not be empty');
+      return res.serverError(403, 'Username can not be empty', 'api.users.userNameEmpty');
     }
 
     if (systemRolesMapping.has(req.body.userId)) {
-      return res.serverError(403, `User ID can't be a system role id`);
+      return res.serverError(403, `User ID can't be a system role id`, 'api.users.userIdIsSystemRole');
     }
 
     let userIdTest = req.body.userId;
@@ -858,62 +858,62 @@ class User {
       userIdTest = userIdTest.slice(5);
       req.body.password = cryptoLib.randomBytes(48); // Reset role password to random
     } else if (!ArkimeUtil.isString(req.body.password, 3)) {
-      return res.serverError(403, 'Password needs to be at least 3 characters');
+      return res.serverError(403, 'Password needs to be at least 3 characters', 'api.users.passwordTooShort');
     }
 
     // . and .. would be dot segments in the admin pages' api urls
     if (userIdTest.match(userIdRegexp) || userIdTest === '.' || userIdTest === '..') {
-      return res.serverError(403, 'User ID must be word characters');
+      return res.serverError(403, 'User ID must be word characters', 'api.users.userIdWordChars');
     }
 
     if (req.body.userId === '_moloch_shared') {
-      return res.serverError(403, 'User ID cannot be the same as the shared user');
+      return res.serverError(403, 'User ID cannot be the same as the shared user', 'api.users.userIdIsSharedUser');
     }
 
     if (req.body.roles !== undefined && !ArkimeUtil.isStringArray(req.body.roles)) {
-      return res.serverError(403, 'Roles field must be an array of strings');
+      return res.serverError(403, 'Roles field must be an array of strings', 'api.users.rolesMustBeArray');
     }
 
     req.body.roles ??= [];
 
     if (!User.validateRoles(req.body.roles)) {
-      return res.serverError(403, 'User roles must be system roles or start with "role:"');
+      return res.serverError(403, 'User roles must be system roles or start with "role:"', 'api.users.rolesMustBeSystemOrRole');
     }
 
     const rolesSet = await User.roles2ExpandedSet(req.body.roles, true);
     const iamSuperAdmin = req.user.hasRole('superAdmin');
     if (isRole && (rolesSet.has(req.body.userId) || req.body.roles.includes(req.body.userId))) {
-      return res.serverError(403, `Can't have circular role dependencies`);
+      return res.serverError(403, `Can't have circular role dependencies`, 'api.users.circularRoles');
     }
 
     if (isRole && req.body.roles.includes('superAdmin')) {
-      return res.serverError(403, `User defined roles can't have superAdmin`);
+      return res.serverError(403, `User defined roles can't have superAdmin`, 'api.users.roleNoSuperAdmin');
     }
 
     if (isRole && ArkimeUtil.arrayIncludes(req.body.roles, adminRoles)) {
-      return res.serverError(403, `User defined roles can't have a system Admin role`);
+      return res.serverError(403, `User defined roles can't have a system Admin role`, 'api.users.roleNoSystemAdmin');
     }
 
     // Check anything set, not just truthy, a stored false breaks getAssignableRoles for everyone
     if (req.body.roleAssigners !== undefined && req.body.roleAssigners !== null && !ArkimeUtil.isStringArray(req.body.roleAssigners)) {
-      return res.serverError(403, 'roleAssigners field must be an array of strings');
+      return res.serverError(403, 'roleAssigners field must be an array of strings', 'api.users.roleAssignersMustBeArray');
     }
 
     if (req.body.roles.includes('superAdmin') && !iamSuperAdmin) {
-      return res.serverError(403, 'Can not create superAdmin unless you are superAdmin');
+      return res.serverError(403, 'Can not create superAdmin unless you are superAdmin', 'api.users.createSuperAdminDenied');
     }
 
     if (req.body.expression !== undefined && !ArkimeUtil.isString(req.body.expression, 0)) {
-      return res.serverError(403, 'Expression must be a string when present');
+      return res.serverError(403, 'Expression must be a string when present', 'api.users.expressionMustBeString');
     }
 
     if (!iamSuperAdmin && adminRoles.some(v => rolesSet.has(v))) {
-      return res.serverError(403, 'Only superAdmin user can enable Admin roles on a user');
+      return res.serverError(403, 'Only superAdmin user can enable Admin roles on a user', 'api.users.adminRolesNeedSuperAdmin');
     }
 
     for (const setting of allSettingColumns) {
       if (req.body[setting] !== undefined && typeof req.body[setting] !== 'boolean') {
-        return res.serverError(403, `${setting} field must be a boolean or undefined`);
+        return res.serverError(403, `${setting} field must be a boolean or undefined`, 'api.users.fieldMustBeBoolean', { field: setting });
       }
     }
 
@@ -924,14 +924,14 @@ class User {
     if (req.body.timeLimit !== undefined && req.body.timeLimit !== null && req.body.timeLimit !== '') {
       timeLimit = ArkimeUtil.parseInteger(req.body.timeLimit, 0);
       if (timeLimit === undefined) {
-        return res.serverError(422, 'timeLimit must be a non-negative integer');
+        return res.serverError(422, 'timeLimit must be a non-negative integer', 'api.users.timeLimitInvalid');
       }
     }
 
     User.getUser(req.body.userId, (err, user) => {
       if (user) {
         console.log('Trying to add duplicate user', ArkimeUtil.sanitizeStr(req.body.userId));
-        return res.serverError(403, 'User already exists');
+        return res.serverError(403, 'User already exists', 'api.users.userExists');
       }
 
       const nuser = {
@@ -966,7 +966,8 @@ class User {
         if (!err) {
           return res.json({
             success: true,
-            text: `${isRole ? 'Role' : 'User'} created successfully`
+            text: `${isRole ? 'Role' : 'User'} created successfully`,
+            i18n: isRole ? 'api.users.roleCreated' : 'api.users.userCreated'
           });
         } else {
           console.log(`ERROR - ${req.method} /api/user`, util.inspect(err, false, 50), info);
@@ -1000,32 +1001,32 @@ class User {
     const userId = ArkimeUtil.sanitizeStr(req.params.id);
 
     if (!ArkimeUtil.isString(userId)) {
-      return res.serverError(403, 'Missing userId');
+      return res.serverError(403, 'Missing userId', 'api.users.missingUserId');
     }
 
     if (userId === req.user.userId) {
-      return res.serverError(403, 'Can not delete yourself');
+      return res.serverError(403, 'Can not delete yourself', 'api.users.cannotDeleteSelf');
     }
 
     User.getUser(userId, async (err, user) => {
       if (err || !user) {
         console.log(`ERROR - ${req.method} /api/user/%s`, userId, util.inspect(err, false, 50), user);
-        return res.serverError(404, 'User not found');
+        return res.serverError(404, 'User not found', 'api.users.userNotFound');
       }
       if (user.hasRole('superAdmin') && !req.user.hasRole('superAdmin')) {
-        return res.serverError(403, 'Can not delete superAdmin unless you are superAdmin');
+        return res.serverError(403, 'Can not delete superAdmin unless you are superAdmin', 'api.users.deleteSuperAdminDenied');
       }
       // Otherwise the userId could be recreated with a password we picked
       const missingRole = User.#missingAdminRole(req.user, user);
       if (missingRole) {
-        return res.serverError(403, `Not allowed to delete ${missingRole}`);
+        return res.serverError(403, `Not allowed to delete ${missingRole}`, 'api.users.notAllowedDelete', { role: missingRole });
       }
       try {
         await User.deleteUser(userId);
-        return res.send({ success: true, text: 'User deleted successfully' });
+        return res.send({ success: true, text: 'User deleted successfully', i18n: 'api.users.userDeleted' });
       } catch (err) {
         console.log(`ERROR - ${req.method} /api/user/%s`, userId, util.inspect(err, false, 50));
-        return res.send({ success: false, text: 'User not deleted' });
+        return res.send({ success: false, text: 'User not deleted', i18n: 'api.users.userNotDeleted' });
       }
     });
   }
@@ -1044,56 +1045,56 @@ class User {
     delete req.body.userId; // Make sure nothing uses this
 
     if (!ArkimeUtil.isString(userId)) {
-      return res.serverError(403, 'Missing userId');
+      return res.serverError(403, 'Missing userId', 'api.users.missingUserId');
     }
 
     const isRole = userId.startsWith('role:');
 
     if (userId === '_moloch_shared') {
-      return res.serverError(403, "_moloch_shared is a shared user. This user's settings cannot be updated");
+      return res.serverError(403, "_moloch_shared is a shared user. This user's settings cannot be updated", 'api.users.sharedUserNoUpdate');
     }
 
     if (systemRolesMapping.has(userId)) {
-      return res.serverError(403, `User ID can't be a system role id`);
+      return res.serverError(403, `User ID can't be a system role id`, 'api.users.userIdIsSystemRole');
     }
 
     if (req.body.roles !== undefined && !ArkimeUtil.isStringArray(req.body.roles)) {
-      return res.serverError(403, 'Roles field must be an array of strings');
+      return res.serverError(403, 'Roles field must be an array of strings', 'api.users.rolesMustBeArray');
     }
 
     req.body.roles ??= [];
 
     if (!User.validateRoles(req.body.roles)) {
-      return res.serverError(403, 'User roles must be system roles or start with "role:"');
+      return res.serverError(403, 'User roles must be system roles or start with "role:"', 'api.users.rolesMustBeSystemOrRole');
     }
 
     const rolesSet = await User.roles2ExpandedSet(req.body.roles, true);
     const iamSuperAdmin = req.user.hasRole('superAdmin');
     if (isRole && (rolesSet.has(userId) || req.body.roles.includes(userId))) {
-      return res.serverError(403, `Can't have circular role dependencies`);
+      return res.serverError(403, `Can't have circular role dependencies`, 'api.users.circularRoles');
     }
 
     if (isRole && req.body.roles.includes('superAdmin')) {
-      return res.serverError(403, `User defined roles can't have superAdmin`);
+      return res.serverError(403, `User defined roles can't have superAdmin`, 'api.users.roleNoSuperAdmin');
     }
 
     if (isRole && ArkimeUtil.arrayIncludes(req.body.roles, adminRoles)) {
-      return res.serverError(403, `User defined roles can't have a system Admin role`);
+      return res.serverError(403, `User defined roles can't have a system Admin role`, 'api.users.roleNoSystemAdmin');
     }
 
     // Check anything set, not just truthy, a stored false breaks getAssignableRoles for everyone
     if (req.body.roleAssigners !== undefined && req.body.roleAssigners !== null && !ArkimeUtil.isStringArray(req.body.roleAssigners)) {
-      return res.serverError(403, 'roleAssigners field must be an array of strings');
+      return res.serverError(403, 'roleAssigners field must be an array of strings', 'api.users.roleAssignersMustBeArray');
     }
 
     if (req.body.roles.includes('superAdmin') && !iamSuperAdmin) {
-      return res.serverError(403, 'Can not modify superAdmin unless you are superAdmin');
+      return res.serverError(403, 'Can not modify superAdmin unless you are superAdmin', 'api.users.modifySuperAdminDenied');
     }
 
     User.getUser(userId, async (err, user) => {
       if (err || !user) {
         console.log(`ERROR - ${req.method} /api/user/%s`, userId, util.inspect(err, false, 50), user);
-        return res.serverError(403, 'User not found');
+        return res.serverError(403, 'User not found', 'api.users.userNotFound');
       }
 
       const fields = {
@@ -1121,7 +1122,7 @@ class User {
 
       if (ArkimeUtil.isString(req.body.userName)) {
         if (req.body.userName.match(/^\s*$/)) {
-          return res.serverError(403, 'Username can not be empty');
+          return res.serverError(403, 'Username can not be empty', 'api.users.userNameEmpty');
         }
         fields.userName = req.body.userName;
       }
@@ -1130,7 +1131,7 @@ class User {
       if (req.body.timeLimit !== undefined && req.body.timeLimit !== null && req.body.timeLimit !== '') {
         const tl = ArkimeUtil.parseInteger(req.body.timeLimit, 0);
         if (tl === undefined) {
-          return res.serverError(422, 'timeLimit must be a non-negative integer');
+          return res.serverError(422, 'timeLimit must be a non-negative integer', 'api.users.timeLimitInvalid');
         }
         fields.timeLimit = tl;
       }
@@ -1142,29 +1143,29 @@ class User {
         try {
           hit = await User.#implementation.getVersioned(userId);
         } catch (e) {
-          return res.serverError(500, 'Error updating user');
+          return res.serverError(500, 'Error updating user', 'api.users.updateFailed');
         }
         const target = hit ? await User.#finishUser(Object.assign(new User(), hit.doc, { userId })) : user;
 
         if (target.hasRole('superAdmin') && !req.body.roles.includes('superAdmin') && !iamSuperAdmin) {
-          return res.serverError(403, 'Can not disable superAdmin unless you are superAdmin');
+          return res.serverError(403, 'Can not disable superAdmin unless you are superAdmin', 'api.users.disableSuperAdminDenied');
         }
 
         // Same rule as delete, password and role changes
         const missingRole = User.#missingAdminRole(req.user, target);
         if (missingRole) {
-          return res.serverError(403, `Not allowed to change ${missingRole}`);
+          return res.serverError(403, `Not allowed to change ${missingRole}`, 'api.users.notAllowedChange', { role: missingRole });
         }
 
         // usersAdmin can disable Admin roles but cannot enable new ones
         if (!iamSuperAdmin && adminRoles.some(v => rolesSet.has(v) && !target.hasRole(v))) {
-          return res.serverError(403, 'Only superAdmin user can enable Admin roles on a user');
+          return res.serverError(403, 'Only superAdmin user can enable Admin roles on a user', 'api.users.adminRolesNeedSuperAdmin');
         }
 
         try {
           if (!hit) { // an anonymous user that isn't stored yet
             if (!await User.saveFields(user, fields)) {
-              return res.serverError(403, 'User not found');
+              return res.serverError(403, 'User not found', 'api.users.userNotFound');
             }
           } else {
             const { set, unset } = ArkimeDb.updateParts(fields);
@@ -1176,13 +1177,15 @@ class User {
         } catch (err) {
           if (err instanceof ArkimeDb.ConflictError && tries < 5) { continue; }
           console.log(`ERROR - ${req.method} /api/user/%s`, userId, util.inspect(err, false, 50), User.forLog(user));
-          return res.serverError(500, 'Error updating user');
+          return res.serverError(500, 'Error updating user', 'api.users.updateFailed');
         }
       }
 
       return res.json({
         success: true,
-        text: `User ${userId} updated successfully`
+        text: `User ${userId} updated successfully`,
+        i18n: 'api.users.userUpdated',
+        i18nParams: { userId }
       });
     });
   }
@@ -1201,36 +1204,36 @@ class User {
     const newRoleState = req.body.newRoleState;
 
     if (!ArkimeUtil.isString(userId)) {
-      return res.serverError(403, 'Missing userId');
+      return res.serverError(403, 'Missing userId', 'api.users.missingUserId');
     }
 
     if (!ArkimeUtil.isString(roleId)) {
-      return res.serverError(403, 'Missing roleId');
+      return res.serverError(403, 'Missing roleId', 'api.users.missingRoleId');
     }
 
     if (typeof newRoleState !== 'boolean') {
-      return res.serverError(403, 'Missing boolean newRoleState');
+      return res.serverError(403, 'Missing boolean newRoleState', 'api.users.missingNewRoleState');
     }
 
     if (userId === '_moloch_shared') {
-      return res.serverError(403, "_moloch_shared is a shared user. This user's settings cannot be updated");
+      return res.serverError(403, "_moloch_shared is a shared user. This user's settings cannot be updated", 'api.users.sharedUserNoUpdate');
     }
 
     // A role's roles reach every user holding it, which the admin role check below can't see
     if (userId.startsWith('role:') && !req.user.hasRole('usersAdmin')) {
-      return res.serverError(403, 'Only a usersAdmin can change the roles of a role');
+      return res.serverError(403, 'Only a usersAdmin can change the roles of a role', 'api.users.roleRolesNeedUsersAdmin');
     }
 
     User.getUser(userId, async (err, user) => {
       if (err || !user) {
         console.log(`ERROR - ${req.method} /api/user/%s/assignment`, userId, util.inspect(err, false, 50), user);
-        return res.serverError(403, 'User not found');
+        return res.serverError(403, 'User not found', 'api.users.userNotFound');
       }
 
       // A role assigner can't change the roles of someone with an admin role they don't have
       const missingRole = User.#missingAdminRole(req.user, user);
       if (missingRole) {
-        return res.serverError(403, `Not allowed to change roles for ${missingRole}`);
+        return res.serverError(403, `Not allowed to change roles for ${missingRole}`, 'api.users.notAllowedChangeRoles', { role: missingRole });
       }
 
       // The stored roles (a readOnly viewer only sees usersAdmin) written back only if
@@ -1240,13 +1243,13 @@ class User {
         try {
           hit = await User.#implementation.getVersioned(userId);
         } catch (e) {
-          return res.serverError(500, 'Error updating user role');
+          return res.serverError(500, 'Error updating user role', 'api.users.roleUpdateFailed');
         }
         const roles = [...((hit ? hit.doc.roles : user.roles) ?? [])];
         const hasRole = roles.includes(roleId);
         if (newRoleState) {
           if (hasRole) {
-            return res.serverError(403, 'Can not add a role that the user already has');
+            return res.serverError(403, 'Can not add a role that the user already has', 'api.users.roleAlreadyAssigned');
           }
           roles.push(roleId);
 
@@ -1255,15 +1258,15 @@ class User {
             try {
               rolesSet = await User.roles2ExpandedSet(roles, true);
             } catch (e) {
-              return res.serverError(500, 'Error updating user role');
+              return res.serverError(500, 'Error updating user role', 'api.users.roleUpdateFailed');
             }
             if (roleId === userId || rolesSet.has(userId)) {
-              return res.serverError(403, `Can't have circular role dependencies`);
+              return res.serverError(403, `Can't have circular role dependencies`, 'api.users.circularRoles');
             }
           }
         } else {
           if (!hasRole) {
-            return res.serverError(403, 'Can not remove a role that the user does not have');
+            return res.serverError(403, 'Can not remove a role that the user does not have', 'api.users.roleNotAssigned');
           }
           roles.splice(roles.indexOf(roleId), 1);
         }
@@ -1271,7 +1274,7 @@ class User {
         try {
           if (!hit) { // an anonymous user that isn't stored yet
             if (!await User.saveFields(user, { roles })) {
-              return res.serverError(403, 'User not found');
+              return res.serverError(403, 'User not found', 'api.users.userNotFound');
             }
           } else {
             await User.#implementation.putIfVersion(userId, { ...hit.doc, roles, createEnabled: roles.includes('usersAdmin') }, hit.version);
@@ -1280,13 +1283,15 @@ class User {
         } catch (err) {
           if (err instanceof ArkimeDb.ConflictError && tries < 5) { continue; }
           console.log(`ERROR - ${req.method} /api/user/%s/assignment`, userId, util.inspect(err, false, 50), User.forLog(user));
-          return res.serverError(500, 'Error updating user role');
+          return res.serverError(500, 'Error updating user role', 'api.users.roleUpdateFailed');
         }
       }
 
       return res.json({
         success: true,
-        text: `User ${userId}'s role ${roleId} updated successfully`
+        text: `User ${userId}'s role ${roleId} updated successfully`,
+        i18n: 'api.users.userRoleUpdated',
+        i18nParams: { userId, roleId }
       });
     });
   }
@@ -1303,7 +1308,7 @@ class User {
    */
   static async apiUpdateUserPassword (req, res) {
     if (!ArkimeUtil.isString(req.body.newPassword, 3)) {
-      return res.serverError(403, 'New password needs to be at least 3 characters');
+      return res.serverError(403, 'New password needs to be at least 3 characters', 'api.users.newPasswordTooShort');
     }
 
     // Otherwise a stolen admin session could lock the real admin out for good
@@ -1311,29 +1316,29 @@ class User {
     if (isSelf || !req.user.hasRole('usersAdmin')) {
       // checked before hashing, pass2store would convert a non string
       if (!ArkimeUtil.isString(req.body.currentPassword) || req.token.userId !== req.user.userId) {
-        return res.serverError(403, 'Password mismatch');
+        return res.serverError(403, 'Password mismatch', 'api.users.passwordMismatch');
       }
       const storeHa1 = Auth.store2ha1(req.user.passStore, req.user.userId);
       const reqHa1 = Auth.store2ha1(Auth.pass2store(req.token.userId, req.body.currentPassword), req.token.userId);
       if (storeHa1.length !== reqHa1.length || !cryptoLib.timingSafeEqual(Buffer.from(storeHa1), Buffer.from(reqHa1))) {
-        return res.serverError(403, 'Password mismatch');
+        return res.serverError(403, 'Password mismatch', 'api.users.passwordMismatch');
       }
     }
 
     // Only change the password if we have the same admin role(s)
     const missingRole = User.#missingAdminRole(req.user, req.settingUser);
     if (missingRole) {
-      return res.serverError(403, `Not allowed to change ${missingRole} password`);
+      return res.serverError(403, `Not allowed to change ${missingRole} password`, 'api.users.notAllowedChangePassword', { role: missingRole });
     }
 
     const user = req.settingUser;
     try {
       if (!await User.saveFields(user, { passStore: Auth.pass2store(user.userId, req.body.newPassword) })) {
-        return res.serverError(403, 'Unknown user');
+        return res.serverError(403, 'Unknown user', 'api.users.unknownUser');
       }
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/user/password update error`, util.inspect(err, false, 50));
-      return res.serverError(500, 'Password update failed');
+      return res.serverError(500, 'Password update failed', 'api.users.passwordUpdateFailed');
     }
 
     // The change ends every login session made with the old password, but not this one
@@ -1343,7 +1348,8 @@ class User {
 
     return res.json({
       success: true,
-      text: 'Changed password successfully'
+      text: 'Changed password successfully',
+      i18n: 'api.users.passwordChanged'
     });
   }
 
@@ -1536,12 +1542,12 @@ class User {
   static async apiSetupTotp (req, res) {
     // The new secret is returned to the caller, so only enroll yourself
     if (req.settingUser.userId !== req.user.userId) {
-      return res.serverError(403, 'Can only set up two-factor authentication for yourself');
+      return res.serverError(403, 'Can only set up two-factor authentication for yourself', 'api.users.totpSelfOnly');
     }
 
     // Replacing a factor must prove the current one, which disable already requires
     if (req.settingUser.totpSecret) {
-      return res.serverError(403, 'Two-factor authentication is already enabled, disable it first');
+      return res.serverError(403, 'Two-factor authentication is already enabled, disable it first', 'api.users.totpAlreadyEnabled');
     }
 
     const secret = User.#generateTotpSecret();
@@ -1560,7 +1566,7 @@ class User {
     } catch (err) {
       console.log('ERROR - Failed to generate QR code', err);
       User.#totpPendingSecrets.delete(req.settingUser.userId);
-      return res.serverError(500, 'Failed to generate QR code');
+      return res.serverError(500, 'Failed to generate QR code', 'api.users.totpQrFailed');
     }
   }
 
@@ -1575,30 +1581,30 @@ class User {
    */
   static async apiConfirmTotp (req, res) {
     if (req.settingUser.userId !== req.user.userId) {
-      return res.serverError(403, 'Can only set up two-factor authentication for yourself');
+      return res.serverError(403, 'Can only set up two-factor authentication for yourself', 'api.users.totpSelfOnly');
     }
 
     if (!ArkimeUtil.isString(req.body.code)) {
-      return res.serverError(403, 'Missing verification code');
+      return res.serverError(403, 'Missing verification code', 'api.users.totpMissingCode');
     }
 
     if (req.settingUser.totpSecret) {
       User.#totpPendingSecrets.delete(req.settingUser.userId);
-      return res.serverError(403, 'Two-factor authentication is already enabled, disable it first');
+      return res.serverError(403, 'Two-factor authentication is already enabled, disable it first', 'api.users.totpAlreadyEnabled');
     }
 
     if (!req.settingUser.#checkTotpRateLimit()) {
-      return res.serverError(429, 'Too many attempts. Try again later.');
+      return res.serverError(429, 'Too many attempts. Try again later.', 'api.users.tooManyAttempts');
     }
 
     const pendingStore = User.#totpPendingSecrets.get(req.settingUser.userId);
     if (!pendingStore) {
-      return res.serverError(403, 'No pending TOTP setup. Please start setup again.');
+      return res.serverError(403, 'No pending TOTP setup. Please start setup again.', 'api.users.totpNoPendingSetup');
     }
 
     if (!User.#verifyTotp(pendingStore, req.body.code, req.settingUser.userId)) {
       req.settingUser.#recordTotpFailure();
-      return res.serverError(403, 'Invalid verification code');
+      return res.serverError(403, 'Invalid verification code', 'api.users.totpInvalidCode');
     }
 
     req.settingUser.#clearTotpAttempts();
@@ -1607,15 +1613,16 @@ class User {
 
     try {
       if (!await User.saveFields(user, { totpSecret: pendingStore })) {
-        return res.serverError(403, 'Unknown user');
+        return res.serverError(403, 'Unknown user', 'api.users.unknownUser');
       }
       return res.json({
         success: true,
-        text: 'Two-factor authentication enabled successfully'
+        text: 'Two-factor authentication enabled successfully',
+        i18n: 'api.users.totpEnabled'
       });
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/user/totp/confirm update error`, util.inspect(err, false, 50));
-      return res.serverError(500, 'Failed to enable two-factor authentication');
+      return res.serverError(500, 'Failed to enable two-factor authentication', 'api.users.totpEnableFailed');
     }
   }
 
@@ -1632,7 +1639,7 @@ class User {
     const user = req.settingUser;
 
     if (!user.totpSecret) {
-      return res.serverError(403, 'Two-factor authentication is not enabled');
+      return res.serverError(403, 'Two-factor authentication is not enabled', 'api.users.totpNotEnabled');
     }
 
     // Admins can disable OTHER users' TOTP without code, but not their own
@@ -1642,15 +1649,15 @@ class User {
     if (isSelf || !isAdmin) {
       // Must provide valid TOTP code to disable your own (even admins)
       if (!ArkimeUtil.isString(req.body.code)) {
-        return res.serverError(403, 'TOTP code required');
+        return res.serverError(403, 'TOTP code required', 'api.users.totpCodeRequired');
       }
 
       const result = user.verifyTotp(req.body.code);
       if (result === 'rate-limited') {
-        return res.serverError(429, 'Too many attempts. Try again later.');
+        return res.serverError(429, 'Too many attempts. Try again later.', 'api.users.tooManyAttempts');
       }
       if (!result) {
-        return res.serverError(403, 'Invalid verification code');
+        return res.serverError(403, 'Invalid verification code', 'api.users.totpInvalidCode');
       }
     }
     // else: admin disabling another user's TOTP - no code required
@@ -1658,20 +1665,21 @@ class User {
     // Only disable TOTP if we have the same admin role(s)
     const missingRole = User.#missingAdminRole(req.user, user);
     if (missingRole) {
-      return res.serverError(403, `Not allowed to disable TOTP for ${missingRole}`);
+      return res.serverError(403, `Not allowed to disable TOTP for ${missingRole}`, 'api.users.notAllowedDisableTotp', { role: missingRole });
     }
 
     try {
       if (!await User.saveFields(user, { totpSecret: User.UNSET_FIELD })) {
-        return res.serverError(403, 'Unknown user');
+        return res.serverError(403, 'Unknown user', 'api.users.unknownUser');
       }
       return res.json({
         success: true,
-        text: 'Two-factor authentication disabled successfully'
+        text: 'Two-factor authentication disabled successfully',
+        i18n: 'api.users.totpDisabled'
       });
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/user/totp/disable update error`, util.inspect(err, false, 50));
-      return res.serverError(500, 'Failed to disable two-factor authentication');
+      return res.serverError(500, 'Failed to disable two-factor authentication', 'api.users.totpDisableFailed');
     }
   }
 
@@ -1881,7 +1889,7 @@ class User {
     return async (req, res, next) => {
       if (!req.user.hasAllRole(role)) {
         console.log(`Permission denied to ${req.user.userId} while requesting resource: ${req._parsedUrl.pathname}, using role ${role}`);
-        return res.serverError(403, 'You do not have permission to access this resource');
+        return res.serverError(403, 'You do not have permission to access this resource', 'api.users.noPermission');
       }
       next();
     };
@@ -1894,7 +1902,7 @@ class User {
     return async (req, res, next) => {
       if (!req.user.hasRole(roles)) {
         console.log(`Permission denied to ${req.user.userId} while requesting resource: ${req._parsedUrl.pathname}, using any role ${roles}`);
-        return res.serverError(403, 'You do not have permission to access this resource');
+        return res.serverError(403, 'You do not have permission to access this resource', 'api.users.noPermission');
       }
       next();
     };
@@ -1907,7 +1915,7 @@ class User {
     return async (req, res, next) => {
       if (!req.settingUser.hasRole(roles)) {
         console.log(`Permission denied to ${req.settingUser.userId} while requesting resource: ${req._parsedUrl.pathname}, requires one of roles ${roles}`);
-        return res.serverError(403, 'You do not have permission to access this resource');
+        return res.serverError(403, 'You do not have permission to access this resource', 'api.users.noPermission');
       }
       next();
     };
@@ -1921,7 +1929,7 @@ class User {
 
     if (role !== null && role !== undefined && (!ArkimeUtil.isString(role) || !(await req.user.getAssignableRoles(req.user.userId)).includes(role))) {
       console.log(`Permission denied to ${req.user.userId} while requesting resource: ${req._parsedUrl.pathname}, for assignment-access to role ${ArkimeUtil.sanitizeStr(role)}`);
-      return res.serverError(403, 'You do not have permission to access this resource');
+      return res.serverError(403, 'You do not have permission to access this resource', 'api.users.noPermission');
     }
     next();
   }
@@ -1941,7 +1949,7 @@ class User {
     return (req, res, next) => {
       function err(permission) {
         console.log(`Permission denied to ${req.user.userId} while requesting resource: ${req._parsedUrl.pathname}, using permission ${permission}`);
-        return res.serverError(403, 'You do not have permission to access this resource');
+        return res.serverError(403, 'You do not have permission to access this resource', 'api.users.noPermission');
       }
 
       for (const permission of permissions) {
@@ -1983,7 +1991,7 @@ class User {
     // would silently bypass the isString check below and be persisted,
     // breaking ownership
     if (!ArkimeUtil.isString(resource[creatorProperty])) {
-      res.serverError(403, 'Permission denied');
+      res.serverError(403, 'Permission denied', 'api.users.permissionDenied');
       return false;
     }
 
@@ -1996,7 +2004,7 @@ class User {
         settingUser.userId !== dbResource[creatorProperty] &&
         !settingUser.hasRole(Auth.appAdminRole)
       ) {
-        res.serverError(403, 'Permission denied');
+        res.serverError(403, 'Permission denied', 'api.users.permissionDenied');
         return false;
       }
 
@@ -2011,7 +2019,7 @@ class User {
         return true;
       }
 
-      res.serverError(404, 'User not found');
+      res.serverError(404, 'User not found', 'api.users.userNotFound');
       return false;
     }
 
