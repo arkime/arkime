@@ -84,7 +84,7 @@ print('Done')
  - Shape: `{ "<lang>": { "groups": { group: name }, "fields": { exp: { "name", "help", "selector"? } }, "strings": { key: text } } }`
  - `en` is the source of truth for `groups` and `fields`; every other language needs the same group and field keys, and `help`/`selector` wherever `en` has them
  - A group whose `en` name is `""` (general) needs no translation
- - `en` has no `strings`: the English is the text in the view. Every other language needs a string for each `+sectionTitle("key", ...)` and `+viewText("key", ...)` in the view (`<name>.*` keys, `session.*` for `viewer/views/sessionDetail.pug`)
+ - `en` has no `strings`: the English is the text in the view. Every other language needs a string for each `+sectionTitle("key", ...)`, `+viewText("key", ...)` and `+clickableLabel(expr, title, "key")` in the view (`<name>.*` keys, `session.*` for `viewer/views/sessionDetail.pug`)
  - `name` is the short name shown in session detail (e.g. "Filename"), the selector shows "{group} {name}" via `fields.selectorName` in locales/*.json; only give `selector` when that pattern reads wrong in the language
  - Language order in each file: en, de, es, et, fr, ja, ko, pt-BR, zh, x-pl
  - Keep protocol names, acronyms (IP, MAC, JA4, ...), header names (User-Agent, ...), field expressions and quoted values untranslated; use the same terms as that language's locales/*.json (Src/Dst, Packets, Bytes, ...)
@@ -107,7 +107,8 @@ files = sorted(glob.glob('capture/parsers/*.i18n.json') + glob.glob('capture/plu
                glob.glob('wiseService/*.i18n.json') + ['db/fields.i18n.json'])
 views = {}
 for p in glob.glob('capture/parsers/*.detail.jade') + glob.glob('capture/plugins/*.detail.jade') + ['viewer/views/sessionDetail.pug']:
-    for key in re.findall(r'\+(?:sectionTitle|viewText)\("([^"]+)"', open(p).read()):
+    text = open(p).read()
+    for key in re.findall(r'\+(?:sectionTitle|viewText)\("([^"]+)"', text) + re.findall(r'\+clickableLabel\("[^"]+", "[^"]*", "([^"]+)"\)', text):
         views.setdefault(key.split('.')[0], set()).add(key)
 for p in files:
     d = json.load(open(p))

@@ -5,7 +5,8 @@
     },
     "fields": {
       "email.bodymagic": {
-        "name": "Body Magic"
+        "name": "Attachment Magic",
+        "help": "Content type of the email attachments as found by libfile/magic"
       },
       "email.content-type": {
         "name": "Content-Type"
@@ -29,7 +30,7 @@
         "name": "In-Reply-To"
       },
       "email.md5": {
-        "name": "Attach MD5s"
+        "name": "Attachment MD5"
       },
       "email.mime-version": {
         "name": "Mime-Version"
@@ -41,7 +42,7 @@
         "name": "Reply-To"
       },
       "email.sha256": {
-        "name": "Attach SHA256s"
+        "name": "Attachment SHA256"
       },
       "email.smtp-hello": {
         "name": "Hello"
@@ -66,8 +67,8 @@
     },
     "fields": {
       "email.bodymagic": {
-        "name": "Body-Magic",
-        "help": "Von libfile/magic ermittelter Inhaltstyp des Body"
+        "name": "Anhang-Magic",
+        "help": "Von libfile/magic ermittelter Inhaltstyp der E-Mail-Anhänge"
       },
       "email.content-type": {
         "name": "Content-Type",
@@ -98,7 +99,7 @@
         "help": "E-Mail-In-Reply-To-Header"
       },
       "email.md5": {
-        "name": "Anhang-MD5s",
+        "name": "Anhang-MD5",
         "help": "MD5s von E-Mail-Anhängen"
       },
       "email.mime-version": {
@@ -114,7 +115,7 @@
         "help": "E-Mail-Reply-To-Adresse"
       },
       "email.sha256": {
-        "name": "Anhang-SHA256s",
+        "name": "Anhang-SHA256",
         "help": "SHA256s von E-Mail-Anhängen"
       },
       "email.smtp-hello": {
@@ -145,8 +146,8 @@
     },
     "fields": {
       "email.bodymagic": {
-        "name": "Magic del cuerpo",
-        "help": "El tipo de contenido del cuerpo determinado por libfile/magic"
+        "name": "Magic de adjuntos",
+        "help": "El tipo de contenido de los adjuntos del email determinado por libfile/magic"
       },
       "email.content-type": {
         "name": "Content-Type",
@@ -224,8 +225,8 @@
     },
     "fields": {
       "email.bodymagic": {
-        "name": "Keha magic",
-        "help": "Keha sisutüüp, mille määras libfile/magic"
+        "name": "Manuste magic",
+        "help": "E-kirja manuste sisutüüp, mille määras libfile/magic"
       },
       "email.content-type": {
         "name": "Content-Type",
@@ -256,7 +257,7 @@
         "help": "E-kirja In-Reply-To päis"
       },
       "email.md5": {
-        "name": "Manuste MD5-d",
+        "name": "Manuse MD5",
         "help": "E-kirja manuste MD5-d"
       },
       "email.mime-version": {
@@ -272,7 +273,7 @@
         "help": "E-kirja Reply-To aadress"
       },
       "email.sha256": {
-        "name": "Manuste SHA256-d",
+        "name": "Manuse SHA256",
         "help": "E-kirja manuste SHA256-d"
       },
       "email.smtp-hello": {
@@ -303,8 +304,8 @@
     },
     "fields": {
       "email.bodymagic": {
-        "name": "Magic du corps",
-        "help": "Type de contenu du corps déterminé par libfile/magic"
+        "name": "Magic des pièces jointes",
+        "help": "Type de contenu des pièces jointes de l'e-mail déterminé par libfile/magic"
       },
       "email.content-type": {
         "name": "Content-Type",
@@ -382,8 +383,8 @@
     },
     "fields": {
       "email.bodymagic": {
-        "name": "ボディ Magic",
-        "help": "libfile/magic により判定されたボディのコンテンツタイプ"
+        "name": "添付 Magic",
+        "help": "libfile/magic により判定されたメール添付ファイルのコンテンツタイプ"
       },
       "email.content-type": {
         "name": "Content-Type",
@@ -461,8 +462,8 @@
     },
     "fields": {
       "email.bodymagic": {
-        "name": "본문 매직",
-        "help": "libfile/magic으로 판별한 본문의 콘텐츠 유형"
+        "name": "첨부 매직",
+        "help": "libfile/magic으로 판별한 이메일 첨부 파일의 콘텐츠 유형"
       },
       "email.content-type": {
         "name": "Content-Type",
@@ -540,8 +541,8 @@
     },
     "fields": {
       "email.bodymagic": {
-        "name": "Magic do corpo",
-        "help": "O tipo de conteúdo do corpo determinado pelo libfile/magic"
+        "name": "Magic dos anexos",
+        "help": "O tipo de conteúdo dos anexos do e-mail determinado pelo libfile/magic"
       },
       "email.content-type": {
         "name": "Content-Type",
@@ -572,7 +573,7 @@
         "help": "Cabeçalho In-Reply-To do e-mail"
       },
       "email.md5": {
-        "name": "MD5s dos anexos",
+        "name": "MD5 do anexo",
         "help": "MD5s dos anexos do e-mail"
       },
       "email.mime-version": {
@@ -588,7 +589,7 @@
         "help": "Endereço Reply-To do e-mail"
       },
       "email.sha256": {
-        "name": "SHA256s dos anexos",
+        "name": "SHA256 do anexo",
         "help": "SHA256s dos anexos do e-mail"
       },
       "email.smtp-hello": {
@@ -619,8 +620,8 @@
     },
     "fields": {
       "email.bodymagic": {
-        "name": "正文 Magic",
-        "help": "由 libfile/magic 判定的正文内容类型"
+        "name": "附件 Magic",
+        "help": "由 libfile/magic 判定的邮件附件内容类型"
       },
       "email.content-type": {
         "name": "Content-Type",
@@ -698,8 +699,8 @@
     },
     "fields": {
       "email.bodymagic": {
-        "name": "Odybay Agicmay",
-        "help": "Ethay ontentcay etypay ofway odybay eterminedday byay ibfilelay/agicmay"
+        "name": "Attachmentway Agicmay",
+        "help": "Ethay ontentcay etypay ofway ethay emailway attachmentsway asway oundfay byay ibfilelay/agicmay"
       },
       "email.content-type": {
         "name": "Ontentcay-Etypay",
@@ -730,7 +731,7 @@
         "help": "Emailway Inway-Eplyray-Otay eaderhay"
       },
       "email.md5": {
-        "name": "Attachway MDay5say",
+        "name": "Attachmentway MDay5",
         "help": "Emailway attachmentway MDay5say"
       },
       "email.mime-version": {
@@ -746,7 +747,7 @@
         "help": "Emailway Eplyray-Otay addressway"
       },
       "email.sha256": {
-        "name": "Attachway Ashay256say",
+        "name": "Attachmentway Ashay256",
         "help": "Emailway attachmentway Ashay256say"
       },
       "email.smtp-hello": {

@@ -365,10 +365,7 @@ dl
       +clickableLabel('scrubbed.by', 'Scrubbed')
     dd
       div.mt-1.mb-1
-        +viewText("session.scrubbedByUser", "By Arkime user")
-        | &nbsp;#{session.scrubby}&nbsp;
-        +viewText("session.scrubbedAt", "at")
-        | &nbsp;#{new Date(session.scrubat)}
+        +viewText("session.scrubbedBy", "By Arkime user {user} at {time}", { user: session.scrubby, time: String(new Date(Number(session.scrubat))) })
 
   if (session.socks)
     dt
@@ -412,6 +409,8 @@ dl
       | :
       +clickableValue('port.socks', session.socks.port)
 
+    //- these rows are in the General card, so they show the field's full name, SOCKS User
+    - var fullLabels = true
     if (session.socks.user)
       dt
         +clickableLabel('socks.user', 'Socks User')
@@ -421,6 +420,7 @@ dl
     +arrayList(session.socks, "status", "Socks Status", "socks.status")
     +ipArrayList(session.socks, "boundIp", "Socks Bound IP", "socks.bound.ip")
     +arrayList(session.socks, "boundPort", "Socks Bound Port", "socks.bound.port")
+    - fullLabels = false
 
   if (session.greIp)
     +ipArrayList(session, "greIp", "GRE IPs", "gre.ip")

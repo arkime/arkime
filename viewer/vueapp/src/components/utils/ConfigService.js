@@ -11,11 +11,6 @@ let getFieldActionsQIP;
 
 export default {
   /**
-   * Gets the information that every page in the application needs to run
-   * @returns {Promise} Promise A promise object that signals the completion
-   *                            or rejection of the request.
-   */
-  /**
    * Gets the fields' names and help in a language, from the parsers',
    * plugins' and WISE's *.i18n.json files
    * @param {string} lang - the page's language

@@ -360,12 +360,12 @@ my $cvId = $cvList->{data}->[0]->{id};
 $sd = decode_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$cvId/detail")->content)->{html};
 ok($sd =~ m{<h4 class="session-card-title">Nice</h4>}s, "custom view title in /detail");
 ok($sd =~ m{exportUnique\(&quot;iscool&quot;, 0\)}s, "custom view field menu in /detail");
-# labels are the field's name in the page's language, else the view's (views/mixins.pug fieldLabel)
-ok($sd =~ m{\{name: fieldLabel\("iscool", "Is cool"\)\}}s, "custom view label in /detail");
+# menus use the field's full name in the page's language, else the view's label (views/mixins.pug fieldName)
+ok($sd =~ m{\{name: fieldName\("iscool", "Is cool"\)\}}s, "custom view label in /detail");
 ok($sd =~ m{value="yes"}s, "custom view value in /detail");
 
 my $cvEscaped = 'Evil\' + (7*191) + \'\\"\\u003cb\\u003e\\u007b\\u007bx\\u007d\\u007d';
-ok($sd =~ m{\{name: fieldLabel\("evillabel", "\Q$cvEscaped\E"\)\}}s, "hostile label escaped in \$t text");
+ok($sd =~ m{\{name: fieldName\("evillabel", "\Q$cvEscaped\E"\)\}}s, "hostile label escaped in \$t text");
 ok($sd =~ m{exportUnique\(&quot;evillabel&quot;, 0\)}s, "hostile label field menu in /detail");
 ok($sd !~ m{'"<b>}s, "hostile label never raw in /detail");
 ok($sd !~ m{\{name: "\QEvil' + (7*191) + '"\E}s, "hostile label never breaks out of the name string");

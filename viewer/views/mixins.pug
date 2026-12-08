@@ -17,9 +17,18 @@ mixin fieldText(expr, title)
   span(v-text=`fieldLabel(${vueStr(expr)}, ${vueStr(title)})`)
 
 //- text a view shows that isn't a field's name: the *.i18n.json files'
-//- strings in the page's language, else the English text
-mixin viewText(key, text)
-  span(v-text=`viewText(${vueStr(key)}, ${vueStr(text)})`)
+//- strings in the page's language, else the English text. params fill its
+//- {name}s, so each language can put them where its word order wants them
+mixin viewText(key, text, params)
+  if params
+    - var vueParams = '{' + Object.keys(params).map((k) => `${vueStr(k)}: ${vueStr(params[k])}`).join(', ') + '}'
+    span(v-text=`viewText(${vueStr(key)}, ${vueStr(text)}, ${vueParams})`)
+  else
+    span(v-text=`viewText(${vueStr(key)}, ${vueStr(text)})`)
+
+//- a label's text: the field's short name, or its full name ({Group} {Name})
+//- in a card of another group, where sessionDetail.pug sets fullLabels
+- function labelText (field, title) { return `${(typeof fullLabels !== 'undefined' && fullLabels) ? 'fieldName' : 'fieldLabel'}(${vueStr(field)}, ${vueStr(title)})`; }
 
 //- a session detail card's title, see viewText; a line with it starts a card
 //- like a div.sessionDetailMeta.bold one does (viewer.js sessionDetailCard)
@@ -27,8 +36,9 @@ mixin sectionTitle(key, title)
   h4.session-card-title(v-text=`viewText(${vueStr(key)}, ${vueStr(title)})`)
 
 mixin clickableLabelBody(field, title)
-  //- the field's name in the page's language when it has one, else the view's title
-  - var label = `fieldLabel(${vueStr(field)}, ${vueStr(title)})`
+  //- the field's full name in the page's language when it has one, a menu
+  //- item has no card around it to say which SOCKS or DNS field it is
+  - var label = `fieldName(${vueStr(field)}, ${vueStr(title)})`
   v-list-item(@click=`exportUnique(${vueStr(field)}, 0)`)
     | {{ $t('sessions.exportUnique', {name: !{label}} ) }}
   v-list-item(@click=`exportUnique(${vueStr(field)}, 1)`)
@@ -42,10 +52,10 @@ mixin clickableLabelBody(field, title)
   v-list-item(@click=`fieldExists(${vueStr(field)}, '==')`)
     | {{ $t('sessions.addExists', {name: !{label}} ) }}
 
-//- Method to add a menu to field labels
-mixin clickableLabel(field, title)
-  //- the field's name in the page's language when it has one, else the view's title
-  - var label = `fieldLabel(${vueStr(field)}, ${vueStr(title)})`
+//- Method to add a menu to field labels. key, for a label inside a row such
+//- as DNS's Query: Type .. Class .., shows the view's own word for it instead
+mixin clickableLabel(field, title, key)
+  - var label = key ? `viewText(${vueStr(key)}, ${vueStr(title)})` : labelText(field, title)
   v-menu
     template(#activator="{ props: activatorProps }")
       button.clickable-label(v-bind="activatorProps" type="button" v-text=label)
@@ -160,15 +170,16 @@ mixin ipArrayList(container, field, title, expr, max)
   //- ipPrint's way of saying the same: X and not full, or the expression and full
   - var ipPrintExpr = ipShort !== undefined ? ipShort : expr
   - var ipPrintFull = ipShort === undefined
-  //- the field's name in the page's language when it has one, else the view's title
-  - var label = `fieldLabel(${vueStr(ipExpr)}, ${vueStr(title)})`
+  //- the label's text, and the field's full name for its menu
+  - var labelShown = labelText(ipExpr, title)
+  - var label = `fieldName(${vueStr(ipExpr)}, ${vueStr(title)})`
   if (!max)
     - max = 25
   if (container[field])
     dt
       v-menu
         template(#activator="{ props: activatorProps }")
-          button.clickable-label(v-bind="activatorProps" type="button" v-text=label)
+          button.clickable-label(v-bind="activatorProps" type="button" v-text=labelShown)
         v-list.clickable-label-menu(density="compact")
           v-list-item(@click=`exportUnique(${vueStr(ipExpr)}, 0)`)
             | {{ $t('sessions.exportUnique', {name: !{label}} ) }}
@@ -250,15 +261,16 @@ mixin printHeader(inHeaderNames, inHeaderValues, expr)
         +clickableValue(expr, headerValue)
 
 mixin ipArrayListDNS(container, field, title, expr, max)
-  //- the field's name in the page's language when it has one, else the view's title
-  - var label = `fieldLabel(${vueStr('ip.' + expr)}, ${vueStr(title)})`
+  //- the label's text, and the field's full name for its menu
+  - var labelShown = labelText('ip.' + expr, title)
+  - var label = `fieldName(${vueStr('ip.' + expr)}, ${vueStr(title)})`
   if (!max)
     - max = 25
   if (container[field+ "Ip"])
     dt
       v-menu
         template(#activator="{ props: activatorProps }")
-          button.clickable-label(v-bind="activatorProps" type="button" v-text=label)
+          button.clickable-label(v-bind="activatorProps" type="button" v-text=labelShown)
         v-list.clickable-label-menu(density="compact")
           v-list-item(@click=`exportUnique(${vueStr('ip.' + expr)}, 0)`)
             | {{ $t('sessions.exportUnique', {name: !{label}} ) }}

@@ -152,10 +152,19 @@ export default {
         fieldLabel: function (expr, title) {
           return this.fields[expr]?.shortName || title;
         },
+        // a field's full name, {Group} {Name} in the page's language, for a
+        // menu or a label outside the field's own card, else the view's title
+        fieldName: function (expr, title) {
+          const field = this.fields[expr];
+          return field?.shortName ? field.friendlyName : title;
+        },
         // text a view shows that isn't a field's name, from the *.i18n.json
-        // files' strings in the page's language, else the view's English
-        viewText: function (key, text) {
-          return store.state.fieldViewStrings[key] || text;
+        // files' strings in the page's language, else the view's English;
+        // params fill its {name}s
+        viewText: function (key, text, params) {
+          const str = store.state.fieldViewStrings[key] || text;
+          if (!params) { return str; }
+          return str.replace(/\{(\w+)\}/g, (all, p) => Object.hasOwn(params, p) ? String(params[p]) : all);
         },
         getField: function (expr) {
           if (!this.fields[expr]) {

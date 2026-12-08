@@ -259,9 +259,29 @@
     },
     "strings": {
       "dns.answer": "Antwort:",
+      "dns.caa": "CAA",
+      "dns.class": "Klasse",
+      "dns.cname": "CNAME",
+      "dns.ds": "DS",
+      "dns.flags": "Flags",
+      "dns.https": "HTTPS",
+      "dns.ip": "IP",
+      "dns.mx": "MX",
+      "dns.name": "Name",
+      "dns.ns": "NS",
+      "dns.nsec": "NSEC",
+      "dns.port": "Port",
+      "dns.priority": "Priorität",
+      "dns.ptr": "PTR",
       "dns.query": "Abfrage:",
+      "dns.queryTitle": "Abfrage",
+      "dns.rrsig": "RRSIG",
+      "dns.srv": "SRV",
       "dns.title": "DNS",
-      "dns.queryTitle": "Abfrage"
+      "dns.ttl": "TTL",
+      "dns.txt": "TXT",
+      "dns.type": "Typ",
+      "dns.weight": "Gewicht"
     }
   },
   "es": {
@@ -412,9 +432,29 @@
     },
     "strings": {
       "dns.answer": "Respuesta:",
+      "dns.caa": "CAA",
+      "dns.class": "Clase",
+      "dns.cname": "CNAME",
+      "dns.ds": "DS",
+      "dns.flags": "Indicadores",
+      "dns.https": "HTTPS",
+      "dns.ip": "IP",
+      "dns.mx": "MX",
+      "dns.name": "Nombre",
+      "dns.ns": "NS",
+      "dns.nsec": "NSEC",
+      "dns.port": "Puerto",
+      "dns.priority": "Prioridad",
+      "dns.ptr": "PTR",
       "dns.query": "Consulta:",
+      "dns.queryTitle": "Consulta",
+      "dns.rrsig": "RRSIG",
+      "dns.srv": "SRV",
       "dns.title": "DNS",
-      "dns.queryTitle": "Consulta"
+      "dns.ttl": "TTL",
+      "dns.txt": "TXT",
+      "dns.type": "Tipo",
+      "dns.weight": "Peso"
     }
   },
   "et": {
@@ -565,9 +605,29 @@
     },
     "strings": {
       "dns.answer": "Vastus:",
+      "dns.caa": "CAA",
+      "dns.class": "Klass",
+      "dns.cname": "CNAME",
+      "dns.ds": "DS",
+      "dns.flags": "Lipud",
+      "dns.https": "HTTPS",
+      "dns.ip": "IP",
+      "dns.mx": "MX",
+      "dns.name": "Nimi",
+      "dns.ns": "NS",
+      "dns.nsec": "NSEC",
+      "dns.port": "Port",
+      "dns.priority": "Prioriteet",
+      "dns.ptr": "PTR",
       "dns.query": "Päring:",
+      "dns.queryTitle": "Päring",
+      "dns.rrsig": "RRSIG",
+      "dns.srv": "SRV",
       "dns.title": "DNS",
-      "dns.queryTitle": "Päring"
+      "dns.ttl": "TTL",
+      "dns.txt": "TXT",
+      "dns.type": "Tüüp",
+      "dns.weight": "Kaal"
     }
   },
   "fr": {
@@ -718,9 +778,29 @@
     },
     "strings": {
       "dns.answer": "Réponse :",
+      "dns.caa": "CAA",
+      "dns.class": "Classe",
+      "dns.cname": "CNAME",
+      "dns.ds": "DS",
+      "dns.flags": "Drapeaux",
+      "dns.https": "HTTPS",
+      "dns.ip": "IP",
+      "dns.mx": "MX",
+      "dns.name": "Nom",
+      "dns.ns": "NS",
+      "dns.nsec": "NSEC",
+      "dns.port": "Port",
+      "dns.priority": "Priorité",
+      "dns.ptr": "PTR",
       "dns.query": "Requête :",
+      "dns.queryTitle": "Requête",
+      "dns.rrsig": "RRSIG",
+      "dns.srv": "SRV",
       "dns.title": "DNS",
-      "dns.queryTitle": "Requête"
+      "dns.ttl": "TTL",
+      "dns.txt": "TXT",
+      "dns.type": "Type",
+      "dns.weight": "Poids"
     }
   },
   "ja": {
@@ -871,9 +951,29 @@
     },
     "strings": {
       "dns.answer": "応答:",
+      "dns.caa": "CAA",
+      "dns.class": "クラス",
+      "dns.cname": "CNAME",
+      "dns.ds": "DS",
+      "dns.flags": "フラグ",
+      "dns.https": "HTTPS",
+      "dns.ip": "IP",
+      "dns.mx": "MX",
+      "dns.name": "名前",
+      "dns.ns": "NS",
+      "dns.nsec": "NSEC",
+      "dns.port": "ポート",
+      "dns.priority": "優先度",
+      "dns.ptr": "PTR",
       "dns.query": "クエリ:",
+      "dns.queryTitle": "クエリ",
+      "dns.rrsig": "RRSIG",
+      "dns.srv": "SRV",
       "dns.title": "DNS",
-      "dns.queryTitle": "クエリ"
+      "dns.ttl": "TTL",
+      "dns.txt": "TXT",
+      "dns.type": "タイプ",
+      "dns.weight": "重み"
     }
   },
   "ko": {
@@ -1024,9 +1124,29 @@
     },
     "strings": {
       "dns.answer": "응답:",
+      "dns.caa": "CAA",
+      "dns.class": "클래스",
+      "dns.cname": "CNAME",
+      "dns.ds": "DS",
+      "dns.flags": "플래그",
+      "dns.https": "HTTPS",
+      "dns.ip": "IP",
+      "dns.mx": "MX",
+      "dns.name": "이름",
+      "dns.ns": "NS",
+      "dns.nsec": "NSEC",
+      "dns.port": "포트",
+      "dns.priority": "우선순위",
+      "dns.ptr": "PTR",
       "dns.query": "쿼리:",
+      "dns.queryTitle": "쿼리",
+      "dns.rrsig": "RRSIG",
+      "dns.srv": "SRV",
       "dns.title": "DNS",
-      "dns.queryTitle": "쿼리"
+      "dns.ttl": "TTL",
+      "dns.txt": "TXT",
+      "dns.type": "유형",
+      "dns.weight": "가중치"
     }
   },
   "pt-BR": {
@@ -1177,9 +1297,29 @@
     },
     "strings": {
       "dns.answer": "Resposta:",
+      "dns.caa": "CAA",
+      "dns.class": "Classe",
+      "dns.cname": "CNAME",
+      "dns.ds": "DS",
+      "dns.flags": "Flags",
+      "dns.https": "HTTPS",
+      "dns.ip": "IP",
+      "dns.mx": "MX",
+      "dns.name": "Nome",
+      "dns.ns": "NS",
+      "dns.nsec": "NSEC",
+      "dns.port": "Porta",
+      "dns.priority": "Prioridade",
+      "dns.ptr": "PTR",
       "dns.query": "Consulta:",
+      "dns.queryTitle": "Consulta",
+      "dns.rrsig": "RRSIG",
+      "dns.srv": "SRV",
       "dns.title": "DNS",
-      "dns.queryTitle": "Consulta"
+      "dns.ttl": "TTL",
+      "dns.txt": "TXT",
+      "dns.type": "Tipo",
+      "dns.weight": "Peso"
     }
   },
   "zh": {
@@ -1330,9 +1470,29 @@
     },
     "strings": {
       "dns.answer": "应答：",
+      "dns.caa": "CAA",
+      "dns.class": "类",
+      "dns.cname": "CNAME",
+      "dns.ds": "DS",
+      "dns.flags": "标志",
+      "dns.https": "HTTPS",
+      "dns.ip": "IP",
+      "dns.mx": "MX",
+      "dns.name": "名称",
+      "dns.ns": "NS",
+      "dns.nsec": "NSEC",
+      "dns.port": "端口",
+      "dns.priority": "优先级",
+      "dns.ptr": "PTR",
       "dns.query": "查询：",
+      "dns.queryTitle": "查询",
+      "dns.rrsig": "RRSIG",
+      "dns.srv": "SRV",
       "dns.title": "DNS",
-      "dns.queryTitle": "查询"
+      "dns.ttl": "TTL",
+      "dns.txt": "TXT",
+      "dns.type": "类型",
+      "dns.weight": "权重"
     }
   },
   "x-pl": {
@@ -1483,9 +1643,29 @@
     },
     "strings": {
       "dns.answer": "Answerway:",
+      "dns.caa": "CAAway",
+      "dns.class": "Assclay",
+      "dns.cname": "CNAMEway",
+      "dns.ds": "DSway",
+      "dns.flags": "Agsflay",
+      "dns.https": "HTTPSway",
+      "dns.ip": "IPway",
+      "dns.mx": "MXway",
+      "dns.name": "Amenay",
+      "dns.ns": "NSway",
+      "dns.nsec": "NSECway",
+      "dns.port": "Ortpay",
+      "dns.priority": "Ioritypray",
+      "dns.ptr": "PTRway",
       "dns.query": "Ueryqay:",
+      "dns.queryTitle": "Ueryqay",
+      "dns.rrsig": "RRSIGway",
+      "dns.srv": "SRVway",
       "dns.title": "DNSay",
-      "dns.queryTitle": "Ueryqay"
+      "dns.ttl": "TTLway",
+      "dns.txt": "TXTway",
+      "dns.type": "Ypetay",
+      "dns.weight": "Eightway"
     }
   }
 }

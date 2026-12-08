@@ -336,7 +336,11 @@ adds its own the same way.
 
 1. Give each section of the view a title with `+sectionTitle("<name>.title", "Title")`,
    and each label with `+fieldText("<exp>", "Label")` when it is the field's name,
-   or `+viewText("<name>.<key>", "Text")` for any other text.
+   or `+viewText("<name>.<key>", "Text")` for any other text. A label inside a
+   row, like DNS's `Query: Type .. Class ..`, keeps the view's word with
+   `+clickableLabel("<exp>", "Type", "<name>.type")`. `+viewText` takes `{name}`s
+   to fill, `+viewText("key", "By {user} at {time}", { user: .., time: .. })`, so
+   each language can put them in its own word order.
 2. Write `<name>.i18n.json` with an `en` block naming every field the parser
    defines (`groups`, `fields`), then a block per language with the same
    `groups` and `fields` keys plus the view's `strings`. A group whose English
