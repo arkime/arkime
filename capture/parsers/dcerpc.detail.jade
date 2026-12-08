@@ -1,5 +1,5 @@
 if (session.dcerpc)
-  div.sessionDetailMeta.bold DCE/RPC
+  +sectionTitle("dcerpc.title", "DCE/RPC")
   dl.sessionDetailMeta
     +arrayList(session.dcerpc, "msgType", "Message Type", "dcerpc.msgType")
     +arrayList(session.dcerpc, "interface", "Interface", "dcerpc.interface")

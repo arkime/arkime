@@ -111,6 +111,12 @@ export default {
       }
     }
   },
+  watch: {
+    // the fields' names and help follow the page's language
+    '$i18n.locale': function () {
+      this.localizeFields();
+    }
+  },
   mounted: function () {
     this.compatibleBrowser = (typeof Object.__defineSetter__ === 'function') &&
       !!String.prototype.includes;
@@ -122,7 +128,7 @@ export default {
 
     // get the information for the entire app
     // the rest of the app should compute from $store.state
-    ConfigService.getAppInfo().then((response) => {
+    ConfigService.getAppInfo(this.applyFieldI18n, this.$i18n.locale).then((response) => {
       this.applySavedTheme(response.user.settings);
     }).catch((error) => {
       // display appwide error that floats at the bottom right of the screen on top of everything
@@ -217,6 +223,27 @@ export default {
     });
   },
   methods: {
+    /* the fields' names and help in the page's language, from the parsers',
+     * plugins' and WISE's *.i18n.json files (fieldI18n.js) */
+    async localizeFields () {
+      const locale = this.$i18n.locale;
+      let bundle = {};
+      try {
+        bundle = await ConfigService.getFieldI18n(locale);
+      } catch (err) {
+        console.log('ERROR - fetching field names', err);
+      }
+      // the language changed again while this one was fetched
+      if (locale !== this.$i18n.locale) { return; }
+      this.applyFieldI18n(bundle, locale);
+    },
+    applyFieldI18n (bundle, locale) {
+      this.$store.commit('localizeFields', {
+        bundle,
+        locale,
+        t: (key, params) => this.$t(`fields.${key}`, params)
+      });
+    },
     shiftHoldChange (val) {
       this.shiftKeyHold = val;
     },

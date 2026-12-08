@@ -450,6 +450,11 @@ const dateFields = {
   'cert.notAfter': true
 };
 
+// A date OpenSearch/Elasticsearch returns as a string, already ms when it came from _source
+function toMs (d) {
+  return typeof d === 'number' ? d : Date.parse(d);
+}
+
 // Change foo.bar to foo: {bar:}
 // Unarray singleton fields
 // Change string dates to MS
@@ -476,7 +481,7 @@ function fixSessionFields (fields, unflatten) {
         fields[f] = fields[f][0];
       }
       if (dateFields[f]) {
-        fields[f] = Date.parse(fields[f]);
+        fields[f] = toMs(fields[f]);
       }
       continue;
     }
@@ -485,7 +490,7 @@ function fixSessionFields (fields, unflatten) {
     let value = fields[f];
     if (dateFields[f]) {
       for (let v = 0; v < value.length; v++) {
-        value[v] = Date.parse(value[v]);
+        value[v] = toMs(value[v]);
       }
     }
     if (singletonFields[f] || f.endsWith('Cnt') || f.endsWith('-cnt')) {
@@ -637,6 +642,29 @@ async function fixFileIds (fields) {
   fields.fileId = files;
 }
 
+// OpenSearch/Elasticsearch's fields flatten an array of objects, dns.ip holds
+// every dns[].ip, and the views read those off the array (session.dns.ip).
+// arkimedb and ClickHouse return the array whole, so add the paths they left out.
+function addFlattenedFields (fields, field, value) {
+  const leaves = Object.create(null);
+  const walk = (v, path) => {
+    if (v === null || v === undefined) { return; }
+    if (Array.isArray(v)) {
+      for (const e of v) { walk(e, path); }
+    } else if (typeof v === 'object') {
+      for (const k in v) { walk(v[k], `${path}.${k}`); }
+    } else {
+      (leaves[path] ??= []).push(v);
+    }
+  };
+  walk(value, field);
+  for (const path in leaves) {
+    if (path !== field && fields[path] === undefined) {
+      fields[path] = leaves[path];
+    }
+  }
+}
+
 // Get a session from OpenSearch/Elasticsearch and decode packetPos if requested.
 // esProxy's searchIdsFilter only passes this exact query shape from sensor viewers.
 Db.getSession = async (id, options, cb) => {
@@ -677,14 +705,11 @@ Db.getSession = async (id, options, cb) => {
     }
     const session = results.hits.hits[0];
     session.found = true;
-    if (session.fields && session._source && session._source.cert) {
-      session.fields.cert = session._source.cert;
-    }
-    if (session.fields && session._source && session._source.dns) {
-      session.fields.dns = session._source.dns;
-    }
-    if (session.fields && session._source && session._source.zeekintel) {
-      session.fields.zeekintel = session._source.zeekintel;
+    for (const field of ['cert', 'dns', 'zeekintel']) {
+      if (session.fields && session._source && session._source[field]) {
+        session.fields[field] = session._source[field];
+        addFlattenedFields(session.fields, field, session._source[field]);
+      }
     }
     delete session._source;
     fixSessionFields(session.fields, unflatten);

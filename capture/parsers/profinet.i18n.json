@@ -1,0 +1,489 @@
+{
+  "en": {
+    "groups": {
+      "profinet": "PROFINET"
+    },
+    "fields": {
+      "profinet.cmInterface": {
+        "name": "CM Interface"
+      },
+      "profinet.cmService": {
+        "name": "CM Service"
+      },
+      "profinet.deviceId": {
+        "name": "Device ID"
+      },
+      "profinet.frame": {
+        "name": "Frame"
+      },
+      "profinet.ip": {
+        "name": "DCP IP"
+      },
+      "profinet.option": {
+        "name": "DCP Option"
+      },
+      "profinet.service": {
+        "name": "DCP Service"
+      },
+      "profinet.stationName": {
+        "name": "Station Name"
+      },
+      "profinet.vendorId": {
+        "name": "Vendor ID"
+      },
+      "profinet.vendorValue": {
+        "name": "Device Vendor"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "profinet": "PROFINET"
+    },
+    "fields": {
+      "profinet.cmInterface": {
+        "name": "CM-Schnittstelle",
+        "help": "PROFINET IO CM-RPC-Schnittstellen (Device, Controller, Supervisor, ParameterServer)"
+      },
+      "profinet.cmService": {
+        "name": "CM-Dienst",
+        "help": "PROFINET IO CM-Dienste (Connect, Release, Read, Write, Control, ReadImplicit)"
+      },
+      "profinet.deviceId": {
+        "name": "Geräte-ID",
+        "help": "PROFINET-Geräte-IDs aus dem DCP-Device-ID-Block"
+      },
+      "profinet.frame": {
+        "name": "Frame",
+        "help": "PROFINET-DCP-Frame-Typen (DCP Hello, DCP Get/Set, DCP Identify Request/Response)"
+      },
+      "profinet.ip": {
+        "name": "DCP-IP",
+        "help": "In PROFINET-DCP-IP-Parameterblöcken übertragene IP-Adressen"
+      },
+      "profinet.option": {
+        "name": "DCP-Option",
+        "help": "PROFINET-DCP-Blockoptionen (IP, DeviceProperties, DHCP, Control, DeviceInitiative, All)"
+      },
+      "profinet.service": {
+        "name": "DCP-Dienst",
+        "help": "PROFINET-DCP-Dienste (Get, Set, Identify, Hello) und deren Antworten"
+      },
+      "profinet.stationName": {
+        "name": "Stationsname",
+        "help": "PROFINET-NameOfStation und Aliasnamen aus DCP"
+      },
+      "profinet.vendorId": {
+        "name": "Hersteller-ID",
+        "help": "PROFINET-Hersteller-IDs aus dem DCP-Device-ID-Block"
+      },
+      "profinet.vendorValue": {
+        "name": "Gerätehersteller",
+        "help": "PROFINET-Geräteherstellerwert aus DCP, die Gerätetyp-Zeichenfolge"
+      }
+    },
+    "strings": {
+      "profinet.title": "PROFINET"
+    }
+  },
+  "es": {
+    "groups": {
+      "profinet": "PROFINET"
+    },
+    "fields": {
+      "profinet.cmInterface": {
+        "name": "Interfaz CM",
+        "help": "Interfaces RPC de PROFINET IO CM (Device, Controller, Supervisor, ParameterServer)"
+      },
+      "profinet.cmService": {
+        "name": "Servicio CM",
+        "help": "Servicios de PROFINET IO CM (Connect, Release, Read, Write, Control, ReadImplicit)"
+      },
+      "profinet.deviceId": {
+        "name": "ID de dispositivo",
+        "help": "IDs de dispositivo PROFINET del bloque device id de DCP"
+      },
+      "profinet.frame": {
+        "name": "Trama",
+        "help": "Tipos de trama DCP de PROFINET (DCP Hello, DCP Get/Set, DCP Identify Request/Response)"
+      },
+      "profinet.ip": {
+        "name": "IP DCP",
+        "help": "Direcciones IP incluidas en los bloques de parámetros IP de DCP de PROFINET"
+      },
+      "profinet.option": {
+        "name": "Opción DCP",
+        "help": "Opciones de bloque DCP de PROFINET (IP, DeviceProperties, DHCP, Control, DeviceInitiative, All)"
+      },
+      "profinet.service": {
+        "name": "Servicio DCP",
+        "help": "Servicios DCP de PROFINET (Get, Set, Identify, Hello) y sus respuestas"
+      },
+      "profinet.stationName": {
+        "name": "Nombre de estación",
+        "help": "NameOfStation y nombres de alias de PROFINET de DCP"
+      },
+      "profinet.vendorId": {
+        "name": "ID de proveedor",
+        "help": "IDs de proveedor PROFINET del bloque device id de DCP"
+      },
+      "profinet.vendorValue": {
+        "name": "Proveedor del dispositivo",
+        "help": "Valor de proveedor del dispositivo PROFINET de DCP, la cadena de tipo de dispositivo"
+      }
+    },
+    "strings": {
+      "profinet.title": "PROFINET"
+    }
+  },
+  "et": {
+    "groups": {
+      "profinet": "PROFINET"
+    },
+    "fields": {
+      "profinet.cmInterface": {
+        "name": "CM liides",
+        "help": "PROFINET IO CM RPC liidesed (Device, Controller, Supervisor, ParameterServer)"
+      },
+      "profinet.cmService": {
+        "name": "CM teenus",
+        "help": "PROFINET IO CM teenused (Connect, Release, Read, Write, Control, ReadImplicit)"
+      },
+      "profinet.deviceId": {
+        "name": "Seadme ID",
+        "help": "PROFINET seadme ID-d DCP seadme ID plokist"
+      },
+      "profinet.frame": {
+        "name": "Kaader",
+        "help": "PROFINET DCP kaadritüübid (DCP Hello, DCP Get/Set, DCP Identify Request/Response)"
+      },
+      "profinet.ip": {
+        "name": "DCP IP",
+        "help": "PROFINET DCP IP-parameetrite plokkides edastatud IP-aadressid"
+      },
+      "profinet.option": {
+        "name": "DCP valik",
+        "help": "PROFINET DCP ploki valikud (IP, DeviceProperties, DHCP, Control, DeviceInitiative, All)"
+      },
+      "profinet.service": {
+        "name": "DCP teenus",
+        "help": "PROFINET DCP teenused (Get, Set, Identify, Hello) ja nende vastused"
+      },
+      "profinet.stationName": {
+        "name": "Jaama nimi",
+        "help": "PROFINET NameOfStation ja aliasnimed DCP-st"
+      },
+      "profinet.vendorId": {
+        "name": "Tootja ID",
+        "help": "PROFINET tootja ID-d DCP seadme ID plokist"
+      },
+      "profinet.vendorValue": {
+        "name": "Seadme tootja",
+        "help": "PROFINET seadme tootja väärtus DCP-st, seadme tüübi string"
+      }
+    },
+    "strings": {
+      "profinet.title": "PROFINET"
+    }
+  },
+  "fr": {
+    "groups": {
+      "profinet": "PROFINET"
+    },
+    "fields": {
+      "profinet.cmInterface": {
+        "name": "Interface CM",
+        "help": "Interfaces RPC CM PROFINET IO (Device, Controller, Supervisor, ParameterServer)"
+      },
+      "profinet.cmService": {
+        "name": "Service CM",
+        "help": "Services CM PROFINET IO (Connect, Release, Read, Write, Control, ReadImplicit)"
+      },
+      "profinet.deviceId": {
+        "name": "ID d'appareil",
+        "help": "ID d'appareil PROFINET issus du bloc device id DCP"
+      },
+      "profinet.frame": {
+        "name": "Trame",
+        "help": "Types de trame DCP PROFINET (DCP Hello, DCP Get/Set, DCP Identify Request/Response)"
+      },
+      "profinet.ip": {
+        "name": "IP DCP",
+        "help": "Adresses IP transportées dans les blocs de paramètres IP DCP PROFINET"
+      },
+      "profinet.option": {
+        "name": "Option DCP",
+        "help": "Options de bloc DCP PROFINET (IP, DeviceProperties, DHCP, Control, DeviceInitiative, All)"
+      },
+      "profinet.service": {
+        "name": "Service DCP",
+        "help": "Services DCP PROFINET (Get, Set, Identify, Hello) et leurs réponses"
+      },
+      "profinet.stationName": {
+        "name": "Nom de station",
+        "help": "NameOfStation PROFINET et noms d'alias issus de DCP"
+      },
+      "profinet.vendorId": {
+        "name": "ID fournisseur",
+        "help": "ID fournisseur PROFINET issus du bloc device id DCP"
+      },
+      "profinet.vendorValue": {
+        "name": "Fournisseur de l'appareil",
+        "help": "Valeur du fournisseur de l'appareil PROFINET issue de DCP, la chaîne du type d'appareil"
+      }
+    },
+    "strings": {
+      "profinet.title": "PROFINET"
+    }
+  },
+  "ja": {
+    "groups": {
+      "profinet": "PROFINET"
+    },
+    "fields": {
+      "profinet.cmInterface": {
+        "name": "CM インターフェース",
+        "help": "PROFINET IO CM RPC インターフェース（Device、Controller、Supervisor、ParameterServer）"
+      },
+      "profinet.cmService": {
+        "name": "CM サービス",
+        "help": "PROFINET IO CM サービス（Connect、Release、Read、Write、Control、ReadImplicit）"
+      },
+      "profinet.deviceId": {
+        "name": "デバイス ID",
+        "help": "DCP デバイス ID ブロックからの PROFINET デバイス ID"
+      },
+      "profinet.frame": {
+        "name": "フレーム",
+        "help": "PROFINET DCP フレームタイプ（DCP Hello、DCP Get/Set、DCP Identify Request/Response）"
+      },
+      "profinet.ip": {
+        "name": "DCP IP",
+        "help": "PROFINET DCP IP パラメーターブロックに含まれる IP アドレス"
+      },
+      "profinet.option": {
+        "name": "DCP オプション",
+        "help": "PROFINET DCP ブロックオプション（IP、DeviceProperties、DHCP、Control、DeviceInitiative、All）"
+      },
+      "profinet.service": {
+        "name": "DCP サービス",
+        "help": "PROFINET DCP サービス（Get、Set、Identify、Hello）とその応答"
+      },
+      "profinet.stationName": {
+        "name": "ステーション名",
+        "help": "DCP からの PROFINET NameOfStation およびエイリアス名"
+      },
+      "profinet.vendorId": {
+        "name": "ベンダー ID",
+        "help": "DCP デバイス ID ブロックからの PROFINET ベンダー ID"
+      },
+      "profinet.vendorValue": {
+        "name": "デバイスベンダー",
+        "help": "DCP からの PROFINET デバイスベンダー値（デバイスタイプ文字列）"
+      }
+    },
+    "strings": {
+      "profinet.title": "PROFINET"
+    }
+  },
+  "ko": {
+    "groups": {
+      "profinet": "PROFINET"
+    },
+    "fields": {
+      "profinet.cmInterface": {
+        "name": "CM 인터페이스",
+        "help": "PROFINET IO CM RPC 인터페이스 (Device, Controller, Supervisor, ParameterServer)"
+      },
+      "profinet.cmService": {
+        "name": "CM 서비스",
+        "help": "PROFINET IO CM 서비스 (Connect, Release, Read, Write, Control, ReadImplicit)"
+      },
+      "profinet.deviceId": {
+        "name": "장치 ID",
+        "help": "DCP 장치 ID 블록의 PROFINET 장치 ID"
+      },
+      "profinet.frame": {
+        "name": "프레임",
+        "help": "PROFINET DCP 프레임 유형 (DCP Hello, DCP Get/Set, DCP Identify Request/Response)"
+      },
+      "profinet.ip": {
+        "name": "DCP IP",
+        "help": "PROFINET DCP IP 매개변수 블록에 포함된 IP 주소"
+      },
+      "profinet.option": {
+        "name": "DCP 옵션",
+        "help": "PROFINET DCP 블록 옵션 (IP, DeviceProperties, DHCP, Control, DeviceInitiative, All)"
+      },
+      "profinet.service": {
+        "name": "DCP 서비스",
+        "help": "PROFINET DCP 서비스 (Get, Set, Identify, Hello) 및 해당 응답"
+      },
+      "profinet.stationName": {
+        "name": "스테이션 이름",
+        "help": "DCP의 PROFINET NameOfStation 및 별칭 이름"
+      },
+      "profinet.vendorId": {
+        "name": "벤더 ID",
+        "help": "DCP 장치 ID 블록의 PROFINET 벤더 ID"
+      },
+      "profinet.vendorValue": {
+        "name": "장치 벤더",
+        "help": "DCP의 PROFINET 장치 벤더 값 (장치 유형 문자열)"
+      }
+    },
+    "strings": {
+      "profinet.title": "PROFINET"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "profinet": "PROFINET"
+    },
+    "fields": {
+      "profinet.cmInterface": {
+        "name": "Interface CM",
+        "help": "Interfaces RPC do PROFINET IO CM (Device, Controller, Supervisor, ParameterServer)"
+      },
+      "profinet.cmService": {
+        "name": "Serviço CM",
+        "help": "Serviços do PROFINET IO CM (Connect, Release, Read, Write, Control, ReadImplicit)"
+      },
+      "profinet.deviceId": {
+        "name": "ID do dispositivo",
+        "help": "IDs de dispositivo PROFINET do bloco device id do DCP"
+      },
+      "profinet.frame": {
+        "name": "Frame",
+        "help": "Tipos de frame DCP PROFINET (DCP Hello, DCP Get/Set, DCP Identify Request/Response)"
+      },
+      "profinet.ip": {
+        "name": "IP DCP",
+        "help": "Endereços IP contidos em blocos de parâmetros IP do DCP PROFINET"
+      },
+      "profinet.option": {
+        "name": "Opção DCP",
+        "help": "Opções de bloco DCP PROFINET (IP, DeviceProperties, DHCP, Control, DeviceInitiative, All)"
+      },
+      "profinet.service": {
+        "name": "Serviço DCP",
+        "help": "Serviços DCP PROFINET (Get, Set, Identify, Hello) e suas respostas"
+      },
+      "profinet.stationName": {
+        "name": "Nome da estação",
+        "help": "NameOfStation e nomes de alias PROFINET do DCP"
+      },
+      "profinet.vendorId": {
+        "name": "ID do fornecedor",
+        "help": "IDs de fornecedor PROFINET do bloco device id do DCP"
+      },
+      "profinet.vendorValue": {
+        "name": "Fornecedor do dispositivo",
+        "help": "Valor do fornecedor do dispositivo PROFINET do DCP, a string do tipo de dispositivo"
+      }
+    },
+    "strings": {
+      "profinet.title": "PROFINET"
+    }
+  },
+  "zh": {
+    "groups": {
+      "profinet": "PROFINET"
+    },
+    "fields": {
+      "profinet.cmInterface": {
+        "name": "CM 接口",
+        "help": "PROFINET IO CM RPC 接口（Device、Controller、Supervisor、ParameterServer）"
+      },
+      "profinet.cmService": {
+        "name": "CM 服务",
+        "help": "PROFINET IO CM 服务（Connect、Release、Read、Write、Control、ReadImplicit）"
+      },
+      "profinet.deviceId": {
+        "name": "设备 ID",
+        "help": "DCP 设备 ID 块中的 PROFINET 设备 ID"
+      },
+      "profinet.frame": {
+        "name": "帧",
+        "help": "PROFINET DCP 帧类型（DCP Hello、DCP Get/Set、DCP Identify Request/Response）"
+      },
+      "profinet.ip": {
+        "name": "DCP IP",
+        "help": "PROFINET DCP IP 参数块中携带的 IP 地址"
+      },
+      "profinet.option": {
+        "name": "DCP 选项",
+        "help": "PROFINET DCP 块选项（IP、DeviceProperties、DHCP、Control、DeviceInitiative、All）"
+      },
+      "profinet.service": {
+        "name": "DCP 服务",
+        "help": "PROFINET DCP 服务（Get、Set、Identify、Hello）及其响应"
+      },
+      "profinet.stationName": {
+        "name": "站名",
+        "help": "DCP 中的 PROFINET NameOfStation 和别名"
+      },
+      "profinet.vendorId": {
+        "name": "厂商 ID",
+        "help": "DCP 设备 ID 块中的 PROFINET 厂商 ID"
+      },
+      "profinet.vendorValue": {
+        "name": "设备厂商",
+        "help": "DCP 中的 PROFINET 设备厂商值，即设备类型字符串"
+      }
+    },
+    "strings": {
+      "profinet.title": "PROFINET"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "profinet": "OFINETpray"
+    },
+    "fields": {
+      "profinet.cmInterface": {
+        "name": "CMay Interfaceway",
+        "help": "OFINETpray IOway CMay RPCay interfacesway (Eviceday, Ontrollercay, Upervisorsay, ArameterServerpay)"
+      },
+      "profinet.cmService": {
+        "name": "CMay Ervicesay",
+        "help": "OFINETpray IOway CMay ervicessay (Onnectcay, Eleaseray, Eadray, Itewray, Ontrolcay, EadImplicitray)"
+      },
+      "profinet.deviceId": {
+        "name": "Eviceday IDway",
+        "help": "OFINETpray eviceday IDsway omfray ethay DCPay eviceday idway ockblay"
+      },
+      "profinet.frame": {
+        "name": "Amefray",
+        "help": "OFINETpray DCPay amefray estypay (DCPay Ellohay, DCPay Etgay/Etsay, DCPay Identifyway Equestray/Esponseray)"
+      },
+      "profinet.ip": {
+        "name": "DCPay IPway",
+        "help": "IPway addressesway arriedcay inway OFINETpray DCPay IPway arameterpay ocksblay"
+      },
+      "profinet.option": {
+        "name": "DCPay Optionway",
+        "help": "OFINETpray DCPay ockblay optionsway (IPway, EvicePropertiesday, DHCPay, Ontrolcay, EviceInitiativeday, Allway)"
+      },
+      "profinet.service": {
+        "name": "DCPay Ervicesay",
+        "help": "OFINETpray DCPay ervicessay (Etgay, Etsay, Identifyway, Ellohay) andway eirthay esponsesray"
+      },
+      "profinet.stationName": {
+        "name": "Ationstay Amenay",
+        "help": "OFINETpray AmeOfStationnay andway aliasway amesnay omfray DCPay"
+      },
+      "profinet.vendorId": {
+        "name": "Endorvay IDway",
+        "help": "OFINETpray endorvay IDsway omfray ethay DCPay eviceday idway ockblay"
+      },
+      "profinet.vendorValue": {
+        "name": "Eviceday Endorvay",
+        "help": "OFINETpray eviceday endorvay aluevay omfray DCPay, ethay eviceday etypay ingstray"
+      }
+    },
+    "strings": {
+      "profinet.title": "OFINETpray"
+    }
+  }
+}

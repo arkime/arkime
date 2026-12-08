@@ -1,5 +1,5 @@
 if (session.ssh)
-  div.sessionDetailMeta.bold SSH
+  +sectionTitle("ssh.title", "SSH")
   dl.sessionDetailMeta
     +arrayList(session.ssh, "key", "Host Keys", "ssh.key")
     +arrayList(session.ssh, "version", "Versions", "ssh.ver")

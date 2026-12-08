@@ -3019,5 +3019,16 @@
     "cancelled": "已取消",
     "tip": "最长查询 {longest}，已用时间 {elapsed}，截至 {time}。点击查看所有查询。",
     "took": "耗时 {ms}ms"
+  },
+  "fields": {
+    "selectorName": "{group} {name}",
+    "countName": "{name} 计数",
+    "countHelp": "{help} 的唯一数量",
+    "geoName": "{name} GEO",
+    "geoHelp": "根据 {help} 计算的 GeoIP 国家",
+    "asnName": "{name} ASN",
+    "asnHelp": "根据 {help} 计算的 GeoIP ASN",
+    "rirName": "{name} RIR",
+    "rirHelp": "根据 {help} 计算的区域互联网注册管理机构"
   }
 }

@@ -3019,5 +3019,16 @@
     "cancelled": "キャンセル済み",
     "tip": "最長クエリ {longest}、経過時間 {elapsed}、{time} 時点。クリックしてすべてのクエリを表示します。",
     "took": "所要時間 {ms}ms"
+  },
+  "fields": {
+    "selectorName": "{group} {name}",
+    "countName": "{name} 数",
+    "countHelp": "{help} の一意の数",
+    "geoName": "{name} GEO",
+    "geoHelp": "{help} から算出した GeoIP 国",
+    "asnName": "{name} ASN",
+    "asnHelp": "{help} から算出した GeoIP ASN",
+    "rirName": "{name} RIR",
+    "rirHelp": "{help} から算出した地域インターネットレジストリ"
   }
 }

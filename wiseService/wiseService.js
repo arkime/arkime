@@ -87,6 +87,8 @@ const internals = {
   },
   types: new Map(),
   views: new Map(),
+  // source or section -> { language: { groups, fields } }, see addFieldI18n
+  i18n: new Map(),
   fieldActions: new Map(),
   valueActions: new Map(),
   workers: 1,
@@ -644,6 +646,35 @@ class WISESourceAPI {
     internals.fieldActions.set(actionName, action);
   }
 
+  /**
+   * Add the names and help of a source's fields in each language, the same
+   * shape as a parser's *.i18n.json (see viewer/fieldI18n.js):
+   * { language: { groups: { group: name }, fields: { exp: { name, help, selector } }, strings: { key: text } } }
+   * The viewer falls back to the field's friendly and help for anything left out.
+   * @param {string} sourceName - The source or section giving them, not shown to user
+   * @param {object} i18n - The strings by language
+   */
+  addFieldI18n (sourceName, i18n) {
+    if (typeof i18n !== 'object' || i18n === null || Array.isArray(i18n)) {
+      console.log(`WARNING - ${sourceName} field i18n isn't an object of languages, ignoring`);
+      return;
+    }
+    internals.i18n.set(sourceName, i18n);
+  }
+
+  /**
+   * Read a *.i18n.json file for addFieldI18n
+   * @param {string} sourceName - The source or section giving them, not shown to user
+   * @param {string} file - The file's path
+   */
+  addFieldI18nFile (sourceName, file) {
+    try {
+      this.addFieldI18n(sourceName, JSON.parse(fs.readFileSync(file, 'utf8')));
+    } catch (err) {
+      console.log(`WARNING - ${sourceName} field i18n file ${file} isn't usable, ignoring`, err.message);
+    }
+  }
+
   isWebConfig () {
     return internals.webconfig;
   }
@@ -672,6 +703,11 @@ function loadSources () {
   files.forEach((file) => {
     try {
       const src = require(file);
+      // source.foo.js's field names in other languages, from source.foo.i18n.json
+      const i18nFile = file.replace(/\.js$/, '.i18n.json');
+      if (fs.existsSync(i18nFile)) {
+        internals.sourceApi.addFieldI18nFile(path.basename(file, '.js'), i18nFile);
+      }
       src.initSource(internals.sourceApi);
     } catch (err) {
       console.log(`WARNING - Couldn't load ${file}\n`, err);
@@ -817,6 +853,29 @@ app.get(['/rightClicks', '/valueActions'], [ArkimeUtil.noCacheJson], function (r
  */
 app.get('/fieldActions', [ArkimeUtil.noCacheJson], function (req, res) {
   res.send(Object.fromEntries(internals.fieldActions));
+});
+// ----------------------------------------------------------------------------
+/**
+ * GET - Used by viewer to retrieve the names and help of wise fields in each language
+ *
+ * @name "/i18n"
+ * @returns {object} { language: { groups: { group: name }, fields: { exp: { name, help, selector } }, strings: { key: text } } }
+ */
+app.get('/i18n', [ArkimeUtil.noCacheJson], function (req, res) {
+  // the first source to give a string wins, the viewer checks them all again
+  const result = Object.create(null);
+  for (const i18n of internals.i18n.values()) {
+    for (const [lang, strs] of Object.entries(i18n)) {
+      if (typeof strs !== 'object' || strs === null || ArkimeUtil.isProtoKey(lang)) { continue; }
+      const dst = result[lang] ??= { groups: {}, fields: {}, strings: {} };
+      for (const kind of ['groups', 'fields', 'strings']) {
+        for (const [key, value] of Object.entries(strs[kind] ?? {})) {
+          if (!ArkimeUtil.isProtoKey(key) && dst[kind][key] === undefined) { dst[kind][key] = value; }
+        }
+      }
+    }
+  }
+  res.send(result);
 });
 
 // ----------------------------------------------------------------------------

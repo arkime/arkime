@@ -1,20 +1,27 @@
-h4.session-card-title General
+h4.session-card-title
+  +viewText("session.title", "General")
 dl
-  dt Time
+  dt
+    +viewText("session.time", "Time")
   dd
     +clickableValue('starttime', session.firstPacket)
     strong -&nbsp;
     +clickableValue('stoptime', session.lastPacket)
-    strong &nbsp;(Db:&nbsp;
+    strong
+      | &nbsp;(
+      +viewText("session.db", "Db")
+      | :&nbsp;
     +clickableValue('dbTimestamp', session['@timestamp'])
     strong )
 
-  dt Id
+  dt
+    +viewText("session.id", "Id")
   dd
     +clickableValue('id', Db.sid2Id(session.id))
 
   if session.cluster
-    dt Cluster
+    dt
+      +viewText("session.cluster", "Cluster")
     dd
       span(style="padding: 2px 1px 2px 2px;")= session.cluster
 
@@ -56,7 +63,7 @@ dl
       v-menu
         template(#activator="{ props: activatorProps }")
           button.clickable-label(v-bind="activatorProps" type="button")
-            | Src
+            +viewText("session.src", "Src")
         v-list.clickable-label-menu(density="compact")
           +clickableLabelBody('packets.src', 'Src Packets')
           +clickableFieldActions('packets.src', false)
@@ -68,20 +75,23 @@ dl
           +clickableFieldActions('databytes.src', false)
     dd
       span.no-wrap
-        strong.ms-1 Packets
+        strong.ms-1
+          +viewText("session.packets", "Packets")
         +clickableValue('packets.src', session.source.packets)
       span.no-wrap
-        strong.ms-1 Bytes
+        strong.ms-1
+          +viewText("session.bytes", "Bytes")
         +clickableValue('bytes.src', session.source.bytes)
       span.no-wrap
-        strong.ms-1 Databytes
+        strong.ms-1
+          +viewText("session.databytes", "Databytes")
         +clickableValue('databytes.src', session.client.bytes)
 
     dt
       v-menu
         template(#activator="{ props: activatorProps }")
           button.clickable-label(v-bind="activatorProps" type="button")
-            | Dst
+            +viewText("session.dst", "Dst")
         v-list.clickable-label-menu(density="compact")
           +clickableLabelBody('packets.dst', 'Dst Packets')
           +clickableFieldActions('packets.dst', false)
@@ -93,13 +103,16 @@ dl
           +clickableFieldActions('databytes.dst', false)
     dd
       span.no-wrap
-        strong.ms-1 Packets
+        strong.ms-1
+          +viewText("session.packets", "Packets")
         +clickableValue('packets.dst', session.destination.packets)
       span.no-wrap
-        strong.ms-1 Bytes
+        strong.ms-1
+          +viewText("session.bytes", "Bytes")
         +clickableValue('bytes.dst', session.destination.bytes)
       span.no-wrap
-        strong.ms-1 Databytes
+        strong.ms-1
+          +viewText("session.databytes", "Databytes")
         +clickableValue('databytes.dst', session.server.bytes)
 
   if (session.source.mac)
@@ -107,7 +120,7 @@ dl
       v-menu
         template(#activator="{ props: activatorProps }")
           button.clickable-label(v-bind="activatorProps" type="button")
-            | Src Ethernet
+            +viewText("session.srcEthernet", "Src Ethernet")
         v-list.clickable-label-menu(density="compact")
           +clickableLabelBody('mac.src', 'Src Mac')
           +clickableFieldActions('mac.src', false)
@@ -115,11 +128,13 @@ dl
           +clickableLabelBody('oui.src', 'Src OUI')
           +clickableFieldActions('oui.src', false)
     dd
-      strong.ms-1 Mac
+      strong.ms-1
+        +viewText("session.mac", "Mac")
       +arrayPrint(session.source, "mac", "mac.src")
 
       if (session.srcOui)
-        strong.ms-1 OUI
+        strong.ms-1
+          +viewText("session.oui", "OUI")
         +arrayPrint(session, "srcOui", "oui.src")
 
   if (session.destination.mac)
@@ -127,7 +142,7 @@ dl
       v-menu
         template(#activator="{ props: activatorProps }")
           button.clickable-label(v-bind="activatorProps" type="button")
-            | Dst Ethernet
+            +viewText("session.dstEthernet", "Dst Ethernet")
         v-list.clickable-label-menu(density="compact")
           +clickableLabelBody('mac.dst', 'Dst Mac')
           +clickableFieldActions('mac.dst', false)
@@ -135,11 +150,13 @@ dl
           +clickableLabelBody('oui.dst', 'Dst OUI')
           +clickableFieldActions('oui.dst', false)
     dd
-      strong.ms-1 Mac
+      strong.ms-1
+        +viewText("session.mac", "Mac")
       +arrayPrint(session.destination, "mac", "mac.dst")
 
       if (session.dstOui)
-        strong.ms-1 OUI
+        strong.ms-1
+          +viewText("session.oui", "OUI")
         +arrayPrint(session, "dstOui", "oui.dst")
 
   if (session.dot1q != undefined || session.dot1ad != undefined || (session.network && session.network.vlan !== undefined))
@@ -147,7 +164,7 @@ dl
       v-menu
         template(#activator="{ props: activatorProps }")
           button.clickable-label(v-bind="activatorProps" type="button")
-            | VLan
+            +viewText("session.vlan", "VLAN")
         v-list.clickable-label-menu(density="compact")
           if (session.network && session.network.vlan !== undefined)
             +clickableLabelBody('vlan', 'VLan')
@@ -166,11 +183,13 @@ dl
         +arrayPrint(session.network.vlan, "id", "vlan")
 
       if (session.dot1q)
-        strong.ms-1 dot1q
+        strong.ms-1
+          +viewText("session.dot1q", "dot1q")
         +arrayPrint(session.dot1q, "id", "vlan.dot1q")
 
       if (session.dot1ad)
-        strong.ms-1 dot1ad
+        strong.ms-1
+          +viewText("session.dot1ad", "dot1ad")
         +arrayPrint(session.dot1ad, "id", "vlan.dot1ad")
 
   +arrayList(session, "vni", "VNI", "vni")
@@ -180,7 +199,7 @@ dl
       v-menu
         template(#activator="{ props: activatorProps }")
           button.clickable-label(v-bind="activatorProps" type="button")
-            | Src Outer Layer
+            +viewText("session.srcOuterLayer", "Src Outer Layer")
         v-list.clickable-label-menu(density="compact")
           if (session.srcOuterMac)
             +clickableLabelBody('outermac.src', 'Outer Src Mac')
@@ -196,13 +215,16 @@ dl
             v-divider
     dd
       if (session.srcOuterMac)
-        strong.ms-1 Mac
+        strong.ms-1
+          +viewText("session.mac", "Mac")
         +arrayPrint(session, "srcOuterMac", "outermac.src")
       if (session.srcOuterOui)
-        strong.ms-1 Oui
+        strong.ms-1
+          +viewText("session.oui", "Oui")
         +arrayPrint(session, "srcOuterOui", "outeroui.src")
       if (session.srcOuterIp)
-        strong.ms-1 IP
+        strong.ms-1
+          +viewText("session.ip", "IP")
         +ipArrayPrint(session, "srcOuterIp", "outerip.src")
 
   if (session.dstOuterMac || session.dstOuterIp )
@@ -210,7 +232,7 @@ dl
       v-menu
         template(#activator="{ props: activatorProps }")
           button.clickable-label(v-bind="activatorProps" type="button")
-            | Dst Outer Layer
+            +viewText("session.dstOuterLayer", "Dst Outer Layer")
         v-list.clickable-label-menu(density="compact")
           if (session.dstOuterMac)
             +clickableLabelBody('outermac.dst', 'Outer Dst Mac')
@@ -225,20 +247,23 @@ dl
             +clickableFieldActions('outeroui.dst', false)
     dd
       if (session.dstOuterMac)
-        strong.ms-1 Mac
+        strong.ms-1
+          +viewText("session.mac", "Mac")
         +arrayPrint(session, "dstOuterMac", "outermac.dst")
       if (session.dstOuterOui)
-        strong.ms-1 Oui
+        strong.ms-1
+          +viewText("session.oui", "Oui")
         +arrayPrint(session, "dstOuterOui", "outeroui.dst")
       if (session.dstOuterIp)
-        strong.ms-1 IP
+        strong.ms-1
+          +viewText("session.ip", "IP")
         +ipArrayPrint(session, "dstOuterIp", "outerip.dst")
 
   dt
     v-menu
       template(#activator="{ props: activatorProps }")
         button.clickable-label(v-bind="activatorProps" type="button")
-          | Src IP/Port
+          +viewText("session.srcIpPort", "Src IP/Port")
       v-list.clickable-label-menu(density="compact")
         +clickableLabelBody('ip.src', 'Src IP')
         v-list-item(@click="exportUnique('ip.src:port.src', 0)")
@@ -266,7 +291,7 @@ dl
     v-menu
       template(#activator="{ props: activatorProps }")
         button.clickable-label(v-bind="activatorProps" type="button")
-          | Dst IP/Port
+          +viewText("session.dstIpPort", "Dst IP/Port")
       v-list.clickable-label-menu(density="compact")
         +clickableLabelBody('ip.dst', 'Dst IP')
         v-list-item(@click="exportUnique('ip.dst:port.dst', 0)")
@@ -295,7 +320,7 @@ dl
       v-menu
         template(#activator="{ props: activatorProps }")
           button.clickable-label(v-bind="activatorProps" type="button")
-            | Payload8
+            +viewText("session.payload8", "Payload8")
         v-list.clickable-label-menu(density="compact")
           +clickableLabelBody('payload8.src.hex', 'Src Payload8')
           v-divider
@@ -307,16 +332,19 @@ dl
       - function printstr(str) { let out = ''; for (const char of str) { out += isprint(char) ? char : '�'; } return out; }
       if (session.srcPayload8)
         span.no-wrap
-          strong.ms-1 Src
+          strong.ms-1
+            +viewText("session.src", "Src")
           - var srcPayload8a = Buffer.from(session.srcPayload8, "hex").toString();
           +clickableValue('payload8.src.hex', session.srcPayload8)
         | ( #{printstr(srcPayload8a)} )
       if (session.dstPayload8)
         span.no-wrap
           if (session.srcPayload8)
-            strong.ms-1 Dst
+            strong.ms-1
+              +viewText("session.dst", "Dst")
           else
-            strong Dst
+            strong
+              +viewText("session.dst", "Dst")
           - var dstPayload8a = Buffer.from(session.dstPayload8, "hex").toString();
           +clickableValue('payload8.dst.hex', session.dstPayload8)
         | ( #{printstr(dstPayload8a)} )
@@ -337,14 +365,14 @@ dl
       +clickableLabel('scrubbed.by', 'Scrubbed')
     dd
       div.mt-1.mb-1
-        | By Arkime user #{session.scrubby} at #{new Date(session.scrubat)}
+        +viewText("session.scrubbedBy", "By Arkime user {user} at {time}", { user: session.scrubby, time: String(new Date(Number(session.scrubat))) })
 
   if (session.socks)
     dt
       v-menu
         template(#activator="{ props: activatorProps }")
           button.clickable-label(v-bind="activatorProps" type="button")
-            | Socks Dst
+            +viewText("session.socksDst", "Socks Dst")
         v-list.clickable-label-menu(density="compact")
           +clickableLabelBody('ip.socks', 'Socks Dst')
           +clickableFieldActions('ip.socks', false)
@@ -368,7 +396,7 @@ dl
       v-menu
         template(#activator="{ props: activatorProps }")
           button.clickable-label(v-bind="activatorProps" type="button")
-            | Socks Host
+            +viewText("session.socksHost", "Socks Host")
         v-list.clickable-label-menu(density="compact")
           +clickableLabelBody('host.socks', 'Socks Host')
           +clickableFieldActions('host.socks', false)
@@ -381,6 +409,8 @@ dl
       | :
       +clickableValue('port.socks', session.socks.port)
 
+    //- these rows are in the General card, so they show the field's full name, SOCKS User
+    - var fullLabels = true
     if (session.socks.user)
       dt
         +clickableLabel('socks.user', 'Socks User')
@@ -390,6 +420,7 @@ dl
     +arrayList(session.socks, "status", "Socks Status", "socks.status")
     +ipArrayList(session.socks, "boundIp", "Socks Bound IP", "socks.bound.ip")
     +arrayList(session.socks, "boundPort", "Socks Bound Port", "socks.bound.port")
+    - fullLabels = false
 
   if (session.greIp)
     +ipArrayList(session, "greIp", "GRE IPs", "gre.ip")
@@ -407,7 +438,7 @@ dl
       v-menu
         template(#activator="{ props: activatorProps }")
           button.clickable-label(v-bind="activatorProps" type="button")
-            | TCP Flags
+            +viewText("session.tcpFlags", "TCP Flags")
         v-list.clickable-label-menu(density="compact")
           +clickableLabelBody('tcpflags.syn', 'SYN')
           +clickableFieldActions('tcpflags.syn', false)
@@ -440,34 +471,44 @@ dl
           +clickableFieldActions('tcpflags.ae', false)
     dd
       span.no-wrap
-        strong.ms-1 SYN
+        strong.ms-1
+          +viewText("session.syn", "SYN")
         +clickableValue('tcpflags.syn', session.tcpflags.syn)
       span.no-wrap
-        strong.ms-1 SYN-ACK
+        strong.ms-1
+          +viewText("session.synACK", "SYN-ACK")
         +clickableValue('tcpflags.syn-ack', session.tcpflags['syn-ack'])
       span.no-wrap
-        strong.ms-1 ACK
+        strong.ms-1
+          +viewText("session.ack", "ACK")
         +clickableValue('tcpflags.ack', session.tcpflags.ack)
       span.no-wrap
-        strong.ms-1 PSH
+        strong.ms-1
+          +viewText("session.psh", "PSH")
         +clickableValue('tcpflags.psh', session.tcpflags.psh)
       span.no-wrap
-        strong.ms-1 RST
+        strong.ms-1
+          +viewText("session.rst", "RST")
         +clickableValue('tcpflags.rst', session.tcpflags.rst)
       span.no-wrap
-        strong.ms-1 FIN
+        strong.ms-1
+          +viewText("session.fin", "FIN")
         +clickableValue('tcpflags.fin', session.tcpflags.fin)
       span.no-wrap
-        strong.ms-1 URG
+        strong.ms-1
+          +viewText("session.urg", "URG")
         +clickableValue('tcpflags.urg', session.tcpflags.urg)
       span.no-wrap
-        strong.ms-1 ECE
+        strong.ms-1
+          +viewText("session.ece", "ECE")
         +clickableValue('tcpflags.ece', session.tcpflags.ece)
       span.no-wrap
-        strong.ms-1 CWR
+        strong.ms-1
+          +viewText("session.cwr", "CWR")
         +clickableValue('tcpflags.cwr', session.tcpflags.cwr)
       span.no-wrap
-        strong.ms-1 AE
+        strong.ms-1
+          +viewText("session.ae", "AE")
         +clickableValue('tcpflags.ae', session.tcpflags.ae)
 
   if (session.tcpseq)
@@ -475,7 +516,7 @@ dl
       v-menu
         template(#activator="{ props: activatorProps }")
           button.clickable-label(v-bind="activatorProps" type="button")
-            | TCP Initial Seq
+            +viewText("session.tcpInitialSeq", "TCP Initial Seq")
         v-list.clickable-label-menu(density="compact")
           if (session.tcpseq.src !== undefined)
             +clickableLabelBody('tcpseq.src', 'TCP Seq Src')
@@ -485,10 +526,12 @@ dl
             +clickableFieldActions('tcpseq.dst', false)
     dd
       if (session.tcpseq.src !== undefined)
-        strong.ms-1 Src
+        strong.ms-1
+          +viewText("session.src", "Src")
         +arrayPrint(session.tcpseq, "src", "tcpseq.src")
       if (session.tcpseq.dst !== undefined)
-        strong.ms-1 Dst
+        strong.ms-1
+          +viewText("session.dst", "Dst")
         +arrayPrint(session.tcpseq, "dst", "tcpseq.dst")
 
   if (session.tcpSynValidated !== undefined || session.tcpSynAckValidated !== undefined || session.srcISNCnt !== undefined)
@@ -496,7 +539,7 @@ dl
       v-menu
         template(#activator="{ props: activatorProps }")
           button.clickable-label(v-bind="activatorProps" type="button")
-            | TCP Handshake
+            +viewText("session.tcpHandshake", "TCP Handshake")
         v-list.clickable-label-menu(density="compact")
           if (session.tcpSynValidated !== undefined)
             +clickableLabelBody('tcp.synValidated', 'TCP SYN Validated')
@@ -514,15 +557,18 @@ dl
     dd
       if (session.tcpSynValidated !== undefined)
         span.no-wrap
-          strong.ms-1 SYN Validated
+          strong.ms-1
+            +viewText("session.synValidated", "SYN Validated")
           +clickableValue('tcp.synValidated', '' + session.tcpSynValidated)
       if (session.tcpSynAckValidated !== undefined)
         span.no-wrap
-          strong.ms-1 SYN-ACK Validated
+          strong.ms-1
+            +viewText("session.synACKValidated", "SYN-ACK Validated")
           +clickableValue('tcp.synAckValidated', '' + session.tcpSynAckValidated)
       if (session.srcISNCnt !== undefined)
         span.no-wrap
-          strong.ms-1 Src ISN Count
+          strong.ms-1
+            +viewText("session.srcISNCount", "Src ISN Count")
           +clickableValue('tcp.srcISNCnt', session.srcISNCnt)
 
   if (session.icmp)
@@ -530,7 +576,7 @@ dl
       v-menu
         template(#activator="{ props: activatorProps }")
           button.clickable-label(v-bind="activatorProps" type="button")
-            | ICMP
+            +viewText("session.icmp", "ICMP")
         v-list.clickable-label-menu(density="compact")
           +clickableLabelBody('icmp.type', 'ICMP Type')
           +clickableFieldActions('icmp.type', false)
@@ -538,9 +584,11 @@ dl
           +clickableLabelBody('icmp.code', 'ICMP Code')
           +clickableFieldActions('icmp.code', false)
     dd
-      strong.ms-1 Type
+      strong.ms-1
+        +viewText("session.type", "Type")
       +arrayPrint(session.icmp, "type", "icmp.type")
-      strong.ms-1 Code
+      strong.ms-1
+        +viewText("session.code", "Code")
       +arrayPrint(session.icmp, "code", "icmp.code")
 
   if (session.srcDscp || session.dstDscp)
@@ -548,7 +596,7 @@ dl
       v-menu
         template(#activator="{ props: activatorProps }")
           button.clickable-label(v-bind="activatorProps" type="button")
-            | DSCP
+            +viewText("session.dscp", "DSCP")
         v-list.clickable-label-menu(density="compact")
           if (session.srcDscp)
             +clickableLabelBody('dscp.src', 'Src DSCP')
@@ -558,10 +606,12 @@ dl
             +clickableFieldActions('dscp.dst', false)
     dd
       if (session.srcDscp)
-        strong.ms-1 Src
+        strong.ms-1
+          +viewText("session.src", "Src")
         +arrayPrint(session, "srcDscp", "dscp.src")
       if (session.dstDscp)
-        strong.ms-1 Dst
+        strong.ms-1
+          +viewText("session.dst", "Dst")
         +arrayPrint(session, "dstDscp", "dscp.dst")
 
   if (session.srcTTL || session.dstTTL)
@@ -569,7 +619,7 @@ dl
       v-menu
         template(#activator="{ props: activatorProps }")
           button.clickable-label(v-bind="activatorProps" type="button")
-            | IP TTL
+            +viewText("session.ipTtl", "IP TTL")
         v-list.clickable-label-menu(density="compact")
           if (session.srcTTL)
             +clickableLabelBody('ttl.src', 'Src TTL')
@@ -581,8 +631,10 @@ dl
             +clickableFieldActions('ttl.dst', false)
     dd
       if (session.srcTTL)
-        strong.ms-1 Src
+        strong.ms-1
+          +viewText("session.src", "Src")
         +arrayPrint(session, "srcTTL", "ttl.src")
       if (session.dstTTL)
-        strong.ms-1 Dst
+        strong.ms-1
+          +viewText("session.dst", "Dst")
         +arrayPrint(session, "dstTTL", "ttl.dst")

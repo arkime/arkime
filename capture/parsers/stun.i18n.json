@@ -1,0 +1,645 @@
+{
+  "en": {
+    "groups": {
+      "stun": "STUN"
+    },
+    "fields": {
+      "stun.attributes": {
+        "name": "Attributes"
+      },
+      "stun.error": {
+        "name": "Error Code"
+      },
+      "stun.mapped-ip": {
+        "name": "Mapped IP"
+      },
+      "stun.mapped-port": {
+        "name": "Mapped Port"
+      },
+      "stun.realm": {
+        "name": "Realm"
+      },
+      "stun.software": {
+        "name": "Software"
+      },
+      "stun.type": {
+        "name": "Message Type"
+      },
+      "stun.username": {
+        "name": "Username"
+      },
+      "stun.xor-mapped-ip": {
+        "name": "XOR Mapped IP"
+      },
+      "stun.xor-mapped-port": {
+        "name": "XOR Mapped Port"
+      },
+      "stun.xor-peer-ip": {
+        "name": "XOR Peer IP"
+      },
+      "stun.xor-relayed-ip": {
+        "name": "XOR Relayed IP"
+      },
+      "stun.xor-relayed-port": {
+        "name": "XOR Relayed Port"
+      },
+      "stun.xorPeerPort": {
+        "name": "XOR Peer Port"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "stun": "STUN"
+    },
+    "fields": {
+      "stun.attributes": {
+        "name": "Attribute",
+        "help": "STUN/TURN-Protokollattribute/-Flags (fingerprint, ice-controlled, ice-controlling, use-candidate)"
+      },
+      "stun.error": {
+        "name": "Fehlercode",
+        "help": "STUN-Fehlercode"
+      },
+      "stun.mapped-ip": {
+        "name": "Zugeordnete IP",
+        "help": "STUN-MAPPED-ADDRESS-IP"
+      },
+      "stun.mapped-port": {
+        "name": "Zugeordneter Port",
+        "help": "STUN-MAPPED-ADDRESS-Port"
+      },
+      "stun.realm": {
+        "name": "Realm",
+        "help": "STUN-Realm"
+      },
+      "stun.software": {
+        "name": "Software",
+        "help": "STUN-Software-Attribut"
+      },
+      "stun.type": {
+        "name": "Nachrichtentyp",
+        "help": "STUN-Nachrichtentyp"
+      },
+      "stun.username": {
+        "name": "Benutzername",
+        "help": "STUN-Benutzername (ICE-Anmeldedaten)"
+      },
+      "stun.xor-mapped-ip": {
+        "name": "XOR-zugeordnete IP",
+        "help": "STUN-XOR-MAPPED-ADDRESS-IP (externe/NAT-IP)"
+      },
+      "stun.xor-mapped-port": {
+        "name": "XOR-zugeordneter Port",
+        "help": "STUN-XOR-MAPPED-ADDRESS-Port"
+      },
+      "stun.xor-peer-ip": {
+        "name": "XOR-Peer-IP",
+        "help": "TURN-XOR-PEER-ADDRESS-IP (entfernter Peer, über den TURN-Server weitergeleitet)"
+      },
+      "stun.xor-relayed-ip": {
+        "name": "XOR-Relay-IP",
+        "help": "TURN-XOR-RELAYED-ADDRESS-IP (vom Relay-Server zugewiesene Adresse)"
+      },
+      "stun.xor-relayed-port": {
+        "name": "XOR-Relay-Port",
+        "help": "TURN-XOR-RELAYED-ADDRESS-Port"
+      },
+      "stun.xorPeerPort": {
+        "name": "XOR-Peer-Port",
+        "help": "TURN-XOR-PEER-ADDRESS-Port"
+      }
+    },
+    "strings": {
+      "stun.title": "STUN"
+    }
+  },
+  "es": {
+    "groups": {
+      "stun": "STUN"
+    },
+    "fields": {
+      "stun.attributes": {
+        "name": "Atributos",
+        "help": "Atributos/flags del protocolo STUN/TURN (fingerprint, ice-controlled, ice-controlling, use-candidate)"
+      },
+      "stun.error": {
+        "name": "Código de error",
+        "help": "Código de error de STUN"
+      },
+      "stun.mapped-ip": {
+        "name": "IP mapeada",
+        "help": "IP de MAPPED-ADDRESS de STUN"
+      },
+      "stun.mapped-port": {
+        "name": "Puerto mapeado",
+        "help": "Puerto de MAPPED-ADDRESS de STUN"
+      },
+      "stun.realm": {
+        "name": "Reino",
+        "help": "Reino de STUN"
+      },
+      "stun.software": {
+        "name": "Software",
+        "help": "Atributo software de STUN"
+      },
+      "stun.type": {
+        "name": "Tipo de mensaje",
+        "help": "Tipo de mensaje STUN"
+      },
+      "stun.username": {
+        "name": "Nombre de usuario",
+        "help": "Nombre de usuario de STUN (credenciales ICE)"
+      },
+      "stun.xor-mapped-ip": {
+        "name": "IP XOR mapeada",
+        "help": "IP de XOR-MAPPED-ADDRESS de STUN (IP externa/NAT)"
+      },
+      "stun.xor-mapped-port": {
+        "name": "Puerto XOR mapeado",
+        "help": "Puerto de XOR-MAPPED-ADDRESS de STUN"
+      },
+      "stun.xor-peer-ip": {
+        "name": "IP XOR del par",
+        "help": "IP de XOR-PEER-ADDRESS de TURN (par remoto retransmitido a través del servidor TURN)"
+      },
+      "stun.xor-relayed-ip": {
+        "name": "IP XOR retransmitida",
+        "help": "IP de XOR-RELAYED-ADDRESS de TURN (dirección asignada por el servidor de retransmisión)"
+      },
+      "stun.xor-relayed-port": {
+        "name": "Puerto XOR retransmitido",
+        "help": "Puerto de XOR-RELAYED-ADDRESS de TURN"
+      },
+      "stun.xorPeerPort": {
+        "name": "Puerto XOR del par",
+        "help": "Puerto de XOR-PEER-ADDRESS de TURN"
+      }
+    },
+    "strings": {
+      "stun.title": "STUN"
+    }
+  },
+  "et": {
+    "groups": {
+      "stun": "STUN"
+    },
+    "fields": {
+      "stun.attributes": {
+        "name": "Atribuudid",
+        "help": "STUN/TURN protokolli atribuudid/lipud (fingerprint, ice-controlled, ice-controlling, use-candidate)"
+      },
+      "stun.error": {
+        "name": "Veakood",
+        "help": "STUN veakood"
+      },
+      "stun.mapped-ip": {
+        "name": "Vastendatud IP",
+        "help": "STUN MAPPED-ADDRESS IP"
+      },
+      "stun.mapped-port": {
+        "name": "Vastendatud port",
+        "help": "STUN MAPPED-ADDRESS port"
+      },
+      "stun.realm": {
+        "name": "Valdkond",
+        "help": "STUN valdkond (realm)"
+      },
+      "stun.software": {
+        "name": "Tarkvara",
+        "help": "STUN tarkvara atribuut"
+      },
+      "stun.type": {
+        "name": "Sõnumi tüüp",
+        "help": "STUN sõnumi tüüp"
+      },
+      "stun.username": {
+        "name": "Kasutajanimi",
+        "help": "STUN kasutajanimi (ICE mandaadid)"
+      },
+      "stun.xor-mapped-ip": {
+        "name": "XOR vastendatud IP",
+        "help": "STUN XOR-MAPPED-ADDRESS IP (väline/NAT IP)"
+      },
+      "stun.xor-mapped-port": {
+        "name": "XOR vastendatud port",
+        "help": "STUN XOR-MAPPED-ADDRESS port"
+      },
+      "stun.xor-peer-ip": {
+        "name": "XOR partneri IP",
+        "help": "TURN XOR-PEER-ADDRESS IP (TURN-serveri kaudu vahendatud kaugpartner)"
+      },
+      "stun.xor-relayed-ip": {
+        "name": "XOR vahendatud IP",
+        "help": "TURN XOR-RELAYED-ADDRESS IP (vahendusserveri eraldatud aadress)"
+      },
+      "stun.xor-relayed-port": {
+        "name": "XOR vahendatud port",
+        "help": "TURN XOR-RELAYED-ADDRESS port"
+      },
+      "stun.xorPeerPort": {
+        "name": "XOR partneri port",
+        "help": "TURN XOR-PEER-ADDRESS port"
+      }
+    },
+    "strings": {
+      "stun.title": "STUN"
+    }
+  },
+  "fr": {
+    "groups": {
+      "stun": "STUN"
+    },
+    "fields": {
+      "stun.attributes": {
+        "name": "Attributs",
+        "help": "Attributs/drapeaux du protocole STUN/TURN (fingerprint, ice-controlled, ice-controlling, use-candidate)"
+      },
+      "stun.error": {
+        "name": "Code d'erreur",
+        "help": "Code d'erreur STUN"
+      },
+      "stun.mapped-ip": {
+        "name": "IP mappée",
+        "help": "IP MAPPED-ADDRESS STUN"
+      },
+      "stun.mapped-port": {
+        "name": "Port mappé",
+        "help": "Port MAPPED-ADDRESS STUN"
+      },
+      "stun.realm": {
+        "name": "Royaume",
+        "help": "Royaume (realm) STUN"
+      },
+      "stun.software": {
+        "name": "Logiciel",
+        "help": "Attribut software STUN"
+      },
+      "stun.type": {
+        "name": "Type de message",
+        "help": "Type de message STUN"
+      },
+      "stun.username": {
+        "name": "Nom d'utilisateur",
+        "help": "Nom d'utilisateur STUN (identifiants ICE)"
+      },
+      "stun.xor-mapped-ip": {
+        "name": "IP XOR mappée",
+        "help": "IP XOR-MAPPED-ADDRESS STUN (IP externe/NAT)"
+      },
+      "stun.xor-mapped-port": {
+        "name": "Port XOR mappé",
+        "help": "Port XOR-MAPPED-ADDRESS STUN"
+      },
+      "stun.xor-peer-ip": {
+        "name": "IP XOR du pair",
+        "help": "IP XOR-PEER-ADDRESS TURN (pair distant relayé par le serveur TURN)"
+      },
+      "stun.xor-relayed-ip": {
+        "name": "IP XOR relayée",
+        "help": "IP XOR-RELAYED-ADDRESS TURN (adresse allouée par le serveur relais)"
+      },
+      "stun.xor-relayed-port": {
+        "name": "Port XOR relayé",
+        "help": "Port XOR-RELAYED-ADDRESS TURN"
+      },
+      "stun.xorPeerPort": {
+        "name": "Port XOR du pair",
+        "help": "Port XOR-PEER-ADDRESS TURN"
+      }
+    },
+    "strings": {
+      "stun.title": "STUN"
+    }
+  },
+  "ja": {
+    "groups": {
+      "stun": "STUN"
+    },
+    "fields": {
+      "stun.attributes": {
+        "name": "属性",
+        "help": "STUN/TURN プロトコルの属性/フラグ（fingerprint、ice-controlled、ice-controlling、use-candidate）"
+      },
+      "stun.error": {
+        "name": "エラーコード",
+        "help": "STUN エラーコード"
+      },
+      "stun.mapped-ip": {
+        "name": "マップ IP",
+        "help": "STUN MAPPED-ADDRESS IP"
+      },
+      "stun.mapped-port": {
+        "name": "マップポート",
+        "help": "STUN MAPPED-ADDRESS ポート"
+      },
+      "stun.realm": {
+        "name": "レルム",
+        "help": "STUN レルム"
+      },
+      "stun.software": {
+        "name": "ソフトウェア",
+        "help": "STUN SOFTWARE 属性"
+      },
+      "stun.type": {
+        "name": "メッセージタイプ",
+        "help": "STUN メッセージタイプ"
+      },
+      "stun.username": {
+        "name": "ユーザー名",
+        "help": "STUN ユーザー名（ICE 資格情報）"
+      },
+      "stun.xor-mapped-ip": {
+        "name": "XOR マップ IP",
+        "help": "STUN XOR-MAPPED-ADDRESS IP（外部/NAT IP）"
+      },
+      "stun.xor-mapped-port": {
+        "name": "XOR マップポート",
+        "help": "STUN XOR-MAPPED-ADDRESS ポート"
+      },
+      "stun.xor-peer-ip": {
+        "name": "XOR ピア IP",
+        "help": "TURN XOR-PEER-ADDRESS IP（TURN サーバー経由で中継されるリモートピア）"
+      },
+      "stun.xor-relayed-ip": {
+        "name": "XOR リレー IP",
+        "help": "TURN XOR-RELAYED-ADDRESS IP（リレーサーバーが割り当てたアドレス）"
+      },
+      "stun.xor-relayed-port": {
+        "name": "XOR リレーポート",
+        "help": "TURN XOR-RELAYED-ADDRESS ポート"
+      },
+      "stun.xorPeerPort": {
+        "name": "XOR ピアポート",
+        "help": "TURN XOR-PEER-ADDRESS ポート"
+      }
+    },
+    "strings": {
+      "stun.title": "STUN"
+    }
+  },
+  "ko": {
+    "groups": {
+      "stun": "STUN"
+    },
+    "fields": {
+      "stun.attributes": {
+        "name": "속성",
+        "help": "STUN/TURN 프로토콜 속성/플래그 (fingerprint, ice-controlled, ice-controlling, use-candidate)"
+      },
+      "stun.error": {
+        "name": "오류 코드",
+        "help": "STUN 오류 코드"
+      },
+      "stun.mapped-ip": {
+        "name": "매핑된 IP",
+        "help": "STUN MAPPED-ADDRESS IP"
+      },
+      "stun.mapped-port": {
+        "name": "매핑된 포트",
+        "help": "STUN MAPPED-ADDRESS 포트"
+      },
+      "stun.realm": {
+        "name": "영역",
+        "help": "STUN 영역(realm)"
+      },
+      "stun.software": {
+        "name": "소프트웨어",
+        "help": "STUN software 속성"
+      },
+      "stun.type": {
+        "name": "메시지 유형",
+        "help": "STUN 메시지 유형"
+      },
+      "stun.username": {
+        "name": "사용자 이름",
+        "help": "STUN 사용자 이름 (ICE 자격 증명)"
+      },
+      "stun.xor-mapped-ip": {
+        "name": "XOR 매핑된 IP",
+        "help": "STUN XOR-MAPPED-ADDRESS IP (외부/NAT IP)"
+      },
+      "stun.xor-mapped-port": {
+        "name": "XOR 매핑된 포트",
+        "help": "STUN XOR-MAPPED-ADDRESS 포트"
+      },
+      "stun.xor-peer-ip": {
+        "name": "XOR 피어 IP",
+        "help": "TURN XOR-PEER-ADDRESS IP (TURN 서버를 통해 중계된 원격 피어)"
+      },
+      "stun.xor-relayed-ip": {
+        "name": "XOR 중계 IP",
+        "help": "TURN XOR-RELAYED-ADDRESS IP (중계 서버가 할당한 주소)"
+      },
+      "stun.xor-relayed-port": {
+        "name": "XOR 중계 포트",
+        "help": "TURN XOR-RELAYED-ADDRESS 포트"
+      },
+      "stun.xorPeerPort": {
+        "name": "XOR 피어 포트",
+        "help": "TURN XOR-PEER-ADDRESS 포트"
+      }
+    },
+    "strings": {
+      "stun.title": "STUN"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "stun": "STUN"
+    },
+    "fields": {
+      "stun.attributes": {
+        "name": "Atributos",
+        "help": "Atributos/flags do protocolo STUN/TURN (fingerprint, ice-controlled, ice-controlling, use-candidate)"
+      },
+      "stun.error": {
+        "name": "Código de erro",
+        "help": "Código de erro STUN"
+      },
+      "stun.mapped-ip": {
+        "name": "IP mapeado",
+        "help": "IP MAPPED-ADDRESS do STUN"
+      },
+      "stun.mapped-port": {
+        "name": "Porta mapeada",
+        "help": "Porta MAPPED-ADDRESS do STUN"
+      },
+      "stun.realm": {
+        "name": "Realm",
+        "help": "Realm STUN"
+      },
+      "stun.software": {
+        "name": "Software",
+        "help": "Atributo software do STUN"
+      },
+      "stun.type": {
+        "name": "Tipo de mensagem",
+        "help": "Tipo de mensagem STUN"
+      },
+      "stun.username": {
+        "name": "Nome de usuário",
+        "help": "Nome de usuário STUN (credenciais ICE)"
+      },
+      "stun.xor-mapped-ip": {
+        "name": "IP XOR mapeado",
+        "help": "IP XOR-MAPPED-ADDRESS do STUN (IP externo/NAT)"
+      },
+      "stun.xor-mapped-port": {
+        "name": "Porta XOR mapeada",
+        "help": "Porta XOR-MAPPED-ADDRESS do STUN"
+      },
+      "stun.xor-peer-ip": {
+        "name": "IP XOR do peer",
+        "help": "IP XOR-PEER-ADDRESS do TURN (peer remoto retransmitido pelo servidor TURN)"
+      },
+      "stun.xor-relayed-ip": {
+        "name": "IP XOR retransmitido",
+        "help": "IP XOR-RELAYED-ADDRESS do TURN (endereço alocado pelo servidor de relay)"
+      },
+      "stun.xor-relayed-port": {
+        "name": "Porta XOR retransmitida",
+        "help": "Porta XOR-RELAYED-ADDRESS do TURN"
+      },
+      "stun.xorPeerPort": {
+        "name": "Porta XOR do peer",
+        "help": "Porta XOR-PEER-ADDRESS do TURN"
+      }
+    },
+    "strings": {
+      "stun.title": "STUN"
+    }
+  },
+  "zh": {
+    "groups": {
+      "stun": "STUN"
+    },
+    "fields": {
+      "stun.attributes": {
+        "name": "属性",
+        "help": "STUN/TURN 协议属性/标志（fingerprint、ice-controlled、ice-controlling、use-candidate）"
+      },
+      "stun.error": {
+        "name": "错误代码",
+        "help": "STUN 错误代码"
+      },
+      "stun.mapped-ip": {
+        "name": "映射 IP",
+        "help": "STUN MAPPED-ADDRESS IP"
+      },
+      "stun.mapped-port": {
+        "name": "映射端口",
+        "help": "STUN MAPPED-ADDRESS 端口"
+      },
+      "stun.realm": {
+        "name": "域",
+        "help": "STUN 域（realm）"
+      },
+      "stun.software": {
+        "name": "软件",
+        "help": "STUN 软件属性"
+      },
+      "stun.type": {
+        "name": "消息类型",
+        "help": "STUN 消息类型"
+      },
+      "stun.username": {
+        "name": "用户名",
+        "help": "STUN 用户名（ICE 凭据）"
+      },
+      "stun.xor-mapped-ip": {
+        "name": "XOR 映射 IP",
+        "help": "STUN XOR-MAPPED-ADDRESS IP（外部/NAT IP）"
+      },
+      "stun.xor-mapped-port": {
+        "name": "XOR 映射端口",
+        "help": "STUN XOR-MAPPED-ADDRESS 端口"
+      },
+      "stun.xor-peer-ip": {
+        "name": "XOR 对端 IP",
+        "help": "TURN XOR-PEER-ADDRESS IP（经 TURN 服务器中继的远程对端）"
+      },
+      "stun.xor-relayed-ip": {
+        "name": "XOR 中继 IP",
+        "help": "TURN XOR-RELAYED-ADDRESS IP（中继服务器分配的地址）"
+      },
+      "stun.xor-relayed-port": {
+        "name": "XOR 中继端口",
+        "help": "TURN XOR-RELAYED-ADDRESS 端口"
+      },
+      "stun.xorPeerPort": {
+        "name": "XOR 对端端口",
+        "help": "TURN XOR-PEER-ADDRESS 端口"
+      }
+    },
+    "strings": {
+      "stun.title": "STUN"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "stun": "UNstay"
+    },
+    "fields": {
+      "stun.attributes": {
+        "name": "Attributesway",
+        "help": "UNstay/URNtay otocolpray attributesway/agsflay (ingerprintfay, iceway-ontrolledcay, iceway-ontrollingcay, useway-andidatecay)"
+      },
+      "stun.error": {
+        "name": "Errorway Odecay",
+        "help": "UNstay errorway odecay"
+      },
+      "stun.mapped-ip": {
+        "name": "Appedmay IPway",
+        "help": "UNstay APPEDmay-ADDRESSway IPway"
+      },
+      "stun.mapped-port": {
+        "name": "Appedmay Ortpay",
+        "help": "UNstay APPEDmay-ADDRESSway ortpay"
+      },
+      "stun.realm": {
+        "name": "Ealmray",
+        "help": "UNstay ealmray"
+      },
+      "stun.software": {
+        "name": "Oftwaresay",
+        "help": "UNstay oftwaresay attributeway"
+      },
+      "stun.type": {
+        "name": "Essagemay Etypay",
+        "help": "UNstay essagemay etypay"
+      },
+      "stun.username": {
+        "name": "Usernameway",
+        "help": "UNstay usernameway (ICEway edentialscray)"
+      },
+      "stun.xor-mapped-ip": {
+        "name": "ORxay Appedmay IPway",
+        "help": "UNstay ORxay-APPEDmay-ADDRESSway IPway (externalway/ATnay IPway)"
+      },
+      "stun.xor-mapped-port": {
+        "name": "ORxay Appedmay Ortpay",
+        "help": "UNstay ORxay-APPEDmay-ADDRESSway ortpay"
+      },
+      "stun.xor-peer-ip": {
+        "name": "ORxay Eerpay IPway",
+        "help": "URNtay ORxay-EERpay-ADDRESSway IPway (emoteray eerpay elayedray oughthray URNtay erversay)"
+      },
+      "stun.xor-relayed-ip": {
+        "name": "ORxay Elayedray IPway",
+        "help": "URNtay ORxay-ELAYEDray-ADDRESSway IPway (elayray erversay allocatedway addressway)"
+      },
+      "stun.xor-relayed-port": {
+        "name": "ORxay Elayedray Ortpay",
+        "help": "URNtay ORxay-ELAYEDray-ADDRESSway ortpay"
+      },
+      "stun.xorPeerPort": {
+        "name": "ORxay Eerpay Ortpay",
+        "help": "URNtay ORxay-EERpay-ADDRESSway ortpay"
+      }
+    },
+    "strings": {
+      "stun.title": "UNstay"
+    }
+  }
+}

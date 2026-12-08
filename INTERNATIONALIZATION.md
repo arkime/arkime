@@ -295,6 +295,98 @@ Vue I18n will automatically fall back to English if a translation is missing.
 </template>
 ```
 
+## 🏷️ Field Names and Session Detail Views
+
+Field names, field help and the text in session detail views don't live in
+`locales/*.json`. Each parser, plugin or WISE source ships a `<name>.i18n.json`
+next to its `<name>.detail.jade` (or `source.<name>.js`), and the base fields'
+are in `db/fields.i18n.json`. That way a parser or plugin from outside this repo
+adds its own the same way.
+
+```json
+{
+  "en": {
+    "groups": { "smb": "SMB" },
+    "fields": { "smb.fn": { "name": "Filename", "help": "SMB files opened, created, deleted" } }
+  },
+  "de": {
+    "groups": { "smb": "SMB" },
+    "fields": { "smb.fn": { "name": "Dateiname", "help": "..." } },
+    "strings": { "smb.title": "SMB" }
+  }
+}
+```
+
+- `name` is the field's short name, shown in the session detail. Pull-downs,
+  columns and the Help page show `fields.selectorName` from `locales/*.json`,
+  `{group} {name}` in English, or the field's `selector` if it has one.
+- `help` is the tooltip and Help page text.
+- `strings` is a view's other text, by the key the view gives `+viewText` or
+  `+sectionTitle` (`viewer/views/mixins.pug`). A view's own text is the English.
+- Anything a file leaves out falls back to the English, then to the
+  `friendlyName` and `help` in the fields db, which is what v6 shows.
+- `.cnt`, GEO, ASN and RIR field names are built from their base field with
+  the `fields.*Name` and `fields.*Help` messages in `locales/*.json`.
+- The viewer reads the files from `pluginsDir`, then `parsersDir`, the first
+  one to give a string wins, so a site can drop a file in `pluginsDir` that
+  renames only the fields it lists. WISE serves its sources' files on `/i18n`,
+  a WISE section can point at one with `i18n=`.
+
+### Adding a parser, plugin or WISE source
+
+1. Give each section of the view a title with `+sectionTitle("<name>.title", "Title")`,
+   and each label with `+fieldText("<exp>", "Label")` when it is the field's name,
+   or `+viewText("<name>.<key>", "Text")` for any other text. A label inside a
+   row, like DNS's `Query: Type .. Class ..`, keeps the view's word with
+   `+clickableLabel("<exp>", "Type", "<name>.type")`. `+viewText` takes `{name}`s
+   to fill, `+viewText("key", "By {user} at {time}", { user: .., time: .. })`, so
+   each language can put them in its own word order.
+2. Write `<name>.i18n.json` with an `en` block naming every field the parser
+   defines (`groups`, `fields`), then a block per language with the same
+   `groups` and `fields` keys plus the view's `strings`. A group whose English
+   name is `""` (general) has no prefix and needs no translation.
+3. Install it beside the `.detail.jade` (the `Makefile.in` rules in
+   `capture/parsers`, `capture/plugins` and `wiseService` already do this for
+   `*.i18n.json`).
+
+## 📊 Dashboards
+
+System dashboards (`release/dashboards/*.dashboard.json`, a plugin's
+`<name>.dashboard.json`, or any file in a `dashboardsDir`) carry their own
+translations in an `i18n` block, keyed by the English text itself:
+
+```json
+{
+  "name": "SMB",
+  "description": "SMB sessions: protocols == smb",
+  "data": { "widgets": [ { "title": "Files", "...": "..." } ] },
+  "i18n": {
+    "de": { "SMB sessions: protocols == smb": "SMB-Sitzungen: protocols == smb", "Files": "Dateien" }
+  }
+}
+```
+
+- What is translated: the dashboard's `name`, `description`, `data.folder`,
+  each widget's `title` and markdown `text`, and annotation `label`s
+  (`viewer/vueapp/src/components/summary/dashboardI18n.js`).
+- The file stays English. A string with no translation stays English, and a
+  language falls back to its base language (`pt` for `pt-BR`).
+- Keep field expressions, queries and protocol names as they are inside a
+  translated string, e.g. `protocols == smb`.
+- Field names in widgets come from the field files above, not from here.
+- Dashboards users save from the page are not translated.
+
+## 🆕 Adding a Language
+
+A new language needs more than `common/vueapp/locales/<lang>.json`:
+
+1. `common/vueapp/locales/<lang>.json`, with every key in `en.json` at the same line
+2. A `<lang>` block in every `*.i18n.json` (`capture/parsers`, `capture/plugins`,
+   `wiseService`, `db/fields.i18n.json`, `tests/plugins/test.i18n.json` is optional)
+3. A `<lang>` entry in the `i18n` block of every `*.dashboard.json`
+   (`release/dashboards`, `capture/plugins`)
+4. The language in the LanguageSwitcher and each application's `main.js`
+
 ## 🐛 Troubleshooting
 
 ### Translation Not Showing?
@@ -330,8 +422,16 @@ arkime/
 │   │   └── x-pl.json                   # Pig-Latin (testing)
 │   ├── LanguageSwitcher.vue           # Shared language selector component
 │   └── I18nExample.vue                # Shared usage examples
+├── capture/parsers/*.i18n.json          # Field names, help and view text per parser
+├── capture/plugins/*.i18n.json          # ... per plugin
+├── wiseService/source.*.i18n.json       # ... per WISE source
+├── db/fields.i18n.json                  # Base fields and the General view
+├── release/dashboards/*.dashboard.json  # System dashboards, each with an i18n block
+├── viewer/fieldI18n.js                  # Reads the *.i18n.json files, /api/fields/i18n
 └── viewer/vueapp/src/
-    └── main.js                         # Vue I18n configuration
+    ├── main.js                         # Vue I18n configuration
+    ├── components/search/fieldI18n.js  # Applies field names in the page's language
+    └── components/summary/dashboardI18n.js # Applies a dashboard's i18n block
 ```
 
 ## 🔄 Migration Guide

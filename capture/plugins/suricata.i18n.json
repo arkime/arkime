@@ -1,0 +1,379 @@
+{
+  "en": {
+    "groups": {
+      "suricata": "Suricata"
+    },
+    "fields": {
+      "suricata.action": {
+        "name": "Action",
+        "help": "Suricata alert action"
+      },
+      "suricata.category": {
+        "name": "Category",
+        "help": "Suricata alert category"
+      },
+      "suricata.flowId": {
+        "name": "Flow ID",
+        "help": "Suricata flow ID"
+      },
+      "suricata.gid": {
+        "name": "GID",
+        "help": "Suricata alert generator ID"
+      },
+      "suricata.severity": {
+        "name": "Severity",
+        "help": "Suricata alert severity"
+      },
+      "suricata.signature": {
+        "name": "Signature",
+        "help": "Suricata alert signature"
+      },
+      "suricata.signatureId": {
+        "name": "Signature ID",
+        "help": "Suricata alert signature ID"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "suricata": "Suricata"
+    },
+    "fields": {
+      "suricata.action": {
+        "name": "Aktion",
+        "help": "Suricata-Alarmaktion"
+      },
+      "suricata.category": {
+        "name": "Kategorie",
+        "help": "Suricata-Alarmkategorie"
+      },
+      "suricata.flowId": {
+        "name": "Flow-ID",
+        "help": "Suricata-Flow-ID"
+      },
+      "suricata.gid": {
+        "name": "GID",
+        "help": "Suricata-Alarm-Generator-ID"
+      },
+      "suricata.severity": {
+        "name": "Schweregrad",
+        "help": "Suricata-Alarmschweregrad"
+      },
+      "suricata.signature": {
+        "name": "Signatur",
+        "help": "Suricata-Alarmsignatur"
+      },
+      "suricata.signatureId": {
+        "name": "Signatur-ID",
+        "help": "Suricata-Alarmsignatur-ID"
+      }
+    },
+    "strings": {
+      "suricata.title": "Suricata"
+    }
+  },
+  "es": {
+    "groups": {
+      "suricata": "Suricata"
+    },
+    "fields": {
+      "suricata.action": {
+        "name": "Acción",
+        "help": "Acción de alerta de Suricata"
+      },
+      "suricata.category": {
+        "name": "Categoría",
+        "help": "Categoría de alerta de Suricata"
+      },
+      "suricata.flowId": {
+        "name": "ID de flujo",
+        "help": "ID de flujo de Suricata"
+      },
+      "suricata.gid": {
+        "name": "GID",
+        "help": "ID del generador de alertas de Suricata"
+      },
+      "suricata.severity": {
+        "name": "Gravedad",
+        "help": "Gravedad de alerta de Suricata"
+      },
+      "suricata.signature": {
+        "name": "Firma",
+        "help": "Firma de alerta de Suricata"
+      },
+      "suricata.signatureId": {
+        "name": "ID de firma",
+        "help": "ID de firma de alerta de Suricata"
+      }
+    },
+    "strings": {
+      "suricata.title": "Suricata"
+    }
+  },
+  "et": {
+    "groups": {
+      "suricata": "Suricata"
+    },
+    "fields": {
+      "suricata.action": {
+        "name": "Tegevus",
+        "help": "Suricata hoiatuse tegevus"
+      },
+      "suricata.category": {
+        "name": "Kategooria",
+        "help": "Suricata hoiatuse kategooria"
+      },
+      "suricata.flowId": {
+        "name": "Voo ID",
+        "help": "Suricata voo ID"
+      },
+      "suricata.gid": {
+        "name": "GID",
+        "help": "Suricata hoiatuse generaatori ID"
+      },
+      "suricata.severity": {
+        "name": "Tõsidus",
+        "help": "Suricata hoiatuse tõsidus"
+      },
+      "suricata.signature": {
+        "name": "Signatuur",
+        "help": "Suricata hoiatuse signatuur"
+      },
+      "suricata.signatureId": {
+        "name": "Signatuuri ID",
+        "help": "Suricata hoiatuse signatuuri ID"
+      }
+    },
+    "strings": {
+      "suricata.title": "Suricata"
+    }
+  },
+  "fr": {
+    "groups": {
+      "suricata": "Suricata"
+    },
+    "fields": {
+      "suricata.action": {
+        "name": "Action",
+        "help": "Action d'alerte Suricata"
+      },
+      "suricata.category": {
+        "name": "Catégorie",
+        "help": "Catégorie d'alerte Suricata"
+      },
+      "suricata.flowId": {
+        "name": "ID de flux",
+        "help": "ID de flux Suricata"
+      },
+      "suricata.gid": {
+        "name": "GID",
+        "help": "ID du générateur d'alertes Suricata"
+      },
+      "suricata.severity": {
+        "name": "Gravité",
+        "help": "Gravité de l'alerte Suricata"
+      },
+      "suricata.signature": {
+        "name": "Signature",
+        "help": "Signature d'alerte Suricata"
+      },
+      "suricata.signatureId": {
+        "name": "ID de signature",
+        "help": "ID de signature d'alerte Suricata"
+      }
+    },
+    "strings": {
+      "suricata.title": "Suricata"
+    }
+  },
+  "ja": {
+    "groups": {
+      "suricata": "Suricata"
+    },
+    "fields": {
+      "suricata.action": {
+        "name": "アクション",
+        "help": "Suricata アラートのアクション"
+      },
+      "suricata.category": {
+        "name": "カテゴリ",
+        "help": "Suricata アラートのカテゴリ"
+      },
+      "suricata.flowId": {
+        "name": "フロー ID",
+        "help": "Suricata フロー ID"
+      },
+      "suricata.gid": {
+        "name": "GID",
+        "help": "Suricata アラートのジェネレーター ID"
+      },
+      "suricata.severity": {
+        "name": "重大度",
+        "help": "Suricata アラートの重大度"
+      },
+      "suricata.signature": {
+        "name": "シグネチャ",
+        "help": "Suricata アラートのシグネチャ"
+      },
+      "suricata.signatureId": {
+        "name": "シグネチャ ID",
+        "help": "Suricata アラートのシグネチャ ID"
+      }
+    },
+    "strings": {
+      "suricata.title": "Suricata"
+    }
+  },
+  "ko": {
+    "groups": {
+      "suricata": "Suricata"
+    },
+    "fields": {
+      "suricata.action": {
+        "name": "동작",
+        "help": "Suricata 경고 동작"
+      },
+      "suricata.category": {
+        "name": "범주",
+        "help": "Suricata 경고 범주"
+      },
+      "suricata.flowId": {
+        "name": "플로우 ID",
+        "help": "Suricata 플로우 ID"
+      },
+      "suricata.gid": {
+        "name": "GID",
+        "help": "Suricata 경고 생성기 ID"
+      },
+      "suricata.severity": {
+        "name": "심각도",
+        "help": "Suricata 경고 심각도"
+      },
+      "suricata.signature": {
+        "name": "시그니처",
+        "help": "Suricata 경고 시그니처"
+      },
+      "suricata.signatureId": {
+        "name": "시그니처 ID",
+        "help": "Suricata 경고 시그니처 ID"
+      }
+    },
+    "strings": {
+      "suricata.title": "Suricata"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "suricata": "Suricata"
+    },
+    "fields": {
+      "suricata.action": {
+        "name": "Ação",
+        "help": "Ação do alerta do Suricata"
+      },
+      "suricata.category": {
+        "name": "Categoria",
+        "help": "Categoria do alerta do Suricata"
+      },
+      "suricata.flowId": {
+        "name": "ID do fluxo",
+        "help": "ID do fluxo do Suricata"
+      },
+      "suricata.gid": {
+        "name": "GID",
+        "help": "ID do gerador de alertas do Suricata"
+      },
+      "suricata.severity": {
+        "name": "Severidade",
+        "help": "Severidade do alerta do Suricata"
+      },
+      "suricata.signature": {
+        "name": "Assinatura",
+        "help": "Assinatura do alerta do Suricata"
+      },
+      "suricata.signatureId": {
+        "name": "ID da assinatura",
+        "help": "ID da assinatura do alerta do Suricata"
+      }
+    },
+    "strings": {
+      "suricata.title": "Suricata"
+    }
+  },
+  "zh": {
+    "groups": {
+      "suricata": "Suricata"
+    },
+    "fields": {
+      "suricata.action": {
+        "name": "动作",
+        "help": "Suricata 告警动作"
+      },
+      "suricata.category": {
+        "name": "类别",
+        "help": "Suricata 告警类别"
+      },
+      "suricata.flowId": {
+        "name": "流 ID",
+        "help": "Suricata 流 ID"
+      },
+      "suricata.gid": {
+        "name": "GID",
+        "help": "Suricata 告警生成器 ID"
+      },
+      "suricata.severity": {
+        "name": "严重性",
+        "help": "Suricata 告警严重性"
+      },
+      "suricata.signature": {
+        "name": "签名",
+        "help": "Suricata 告警签名"
+      },
+      "suricata.signatureId": {
+        "name": "签名 ID",
+        "help": "Suricata 告警签名 ID"
+      }
+    },
+    "strings": {
+      "suricata.title": "Suricata"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "suricata": "Uricatasay"
+    },
+    "fields": {
+      "suricata.action": {
+        "name": "Actionway",
+        "help": "Uricatasay alertway actionway"
+      },
+      "suricata.category": {
+        "name": "Ategorycay",
+        "help": "Uricatasay alertway ategorycay"
+      },
+      "suricata.flowId": {
+        "name": "Owflay IDway",
+        "help": "Uricatasay owflay IDway"
+      },
+      "suricata.gid": {
+        "name": "GIDway",
+        "help": "Uricatasay alertway eneratorgay IDway"
+      },
+      "suricata.severity": {
+        "name": "Everitysay",
+        "help": "Uricatasay alertway everitysay"
+      },
+      "suricata.signature": {
+        "name": "Ignaturesay",
+        "help": "Uricatasay alertway ignaturesay"
+      },
+      "suricata.signatureId": {
+        "name": "Ignaturesay IDway",
+        "help": "Uricatasay alertway ignaturesay IDway"
+      }
+    },
+    "strings": {
+      "suricata.title": "Uricatasay"
+    }
+  }
+}

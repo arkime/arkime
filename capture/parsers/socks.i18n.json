@@ -1,0 +1,423 @@
+{
+  "en": {
+    "groups": {
+      "socks": "SOCKS"
+    },
+    "fields": {
+      "host.socks": {
+        "name": "Hostname"
+      },
+      "host.socks.tokens": {
+        "name": "Hostname Tokens"
+      },
+      "ip.socks": {
+        "name": "IP"
+      },
+      "port.socks": {
+        "name": "Port"
+      },
+      "socks.bound.ip": {
+        "name": "Bound IP"
+      },
+      "socks.bound.port": {
+        "name": "Bound Port"
+      },
+      "socks.status": {
+        "name": "Status"
+      },
+      "socks.user": {
+        "name": "User"
+      },
+      "socks.version": {
+        "name": "Version"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "socks": "SOCKS"
+    },
+    "fields": {
+      "host.socks": {
+        "name": "Hostname",
+        "help": "SOCKS-Ziel-Host"
+      },
+      "host.socks.tokens": {
+        "name": "Hostname-Tokens",
+        "help": "SOCKS-Hostname-Tokens"
+      },
+      "ip.socks": {
+        "name": "IP",
+        "help": "SOCKS-Ziel-IP"
+      },
+      "port.socks": {
+        "name": "Port",
+        "help": "SOCKS-Zielport"
+      },
+      "socks.bound.ip": {
+        "name": "Gebundene IP",
+        "help": "Gebundene Adresse des SOCKS-Servers aus der Antwort"
+      },
+      "socks.bound.port": {
+        "name": "Gebundener Port",
+        "help": "Gebundener Port des SOCKS-Servers aus der Antwort"
+      },
+      "socks.status": {
+        "name": "Status",
+        "help": "Antwortstatus des SOCKS-Servers"
+      },
+      "socks.user": {
+        "name": "Benutzer",
+        "help": "Authentifizierter SOCKS-Benutzer"
+      },
+      "socks.version": {
+        "name": "Version",
+        "help": "SOCKS-Protokollversion"
+      }
+    }
+  },
+  "es": {
+    "groups": {
+      "socks": "SOCKS"
+    },
+    "fields": {
+      "host.socks": {
+        "name": "Nombre de host",
+        "help": "Host de destino de SOCKS"
+      },
+      "host.socks.tokens": {
+        "name": "Tokens de nombre de host",
+        "help": "Tokens del nombre de host de SOCKS"
+      },
+      "ip.socks": {
+        "name": "IP",
+        "help": "IP de destino de SOCKS"
+      },
+      "port.socks": {
+        "name": "Puerto",
+        "help": "Puerto de destino de SOCKS"
+      },
+      "socks.bound.ip": {
+        "name": "IP vinculada",
+        "help": "Dirección vinculada del servidor SOCKS en la respuesta"
+      },
+      "socks.bound.port": {
+        "name": "Puerto vinculado",
+        "help": "Puerto vinculado del servidor SOCKS en la respuesta"
+      },
+      "socks.status": {
+        "name": "Estado",
+        "help": "Estado de la respuesta del servidor SOCKS"
+      },
+      "socks.user": {
+        "name": "Usuario",
+        "help": "Usuario autenticado de SOCKS"
+      },
+      "socks.version": {
+        "name": "Versión",
+        "help": "Versión del protocolo SOCKS"
+      }
+    }
+  },
+  "et": {
+    "groups": {
+      "socks": "SOCKS"
+    },
+    "fields": {
+      "host.socks": {
+        "name": "Hostinimi",
+        "help": "SOCKS sihthost"
+      },
+      "host.socks.tokens": {
+        "name": "Hostinime tokenid",
+        "help": "SOCKS hostinime tokenid"
+      },
+      "ip.socks": {
+        "name": "IP",
+        "help": "SOCKS siht-IP"
+      },
+      "port.socks": {
+        "name": "Port",
+        "help": "SOCKS sihtport"
+      },
+      "socks.bound.ip": {
+        "name": "Seotud IP",
+        "help": "SOCKS-serveri seotud aadress vastusest"
+      },
+      "socks.bound.port": {
+        "name": "Seotud port",
+        "help": "SOCKS-serveri seotud port vastusest"
+      },
+      "socks.status": {
+        "name": "Olek",
+        "help": "SOCKS-serveri vastuse olek"
+      },
+      "socks.user": {
+        "name": "Kasutaja",
+        "help": "SOCKS autenditud kasutaja"
+      },
+      "socks.version": {
+        "name": "Versioon",
+        "help": "SOCKS protokolli versioon"
+      }
+    }
+  },
+  "fr": {
+    "groups": {
+      "socks": "SOCKS"
+    },
+    "fields": {
+      "host.socks": {
+        "name": "Nom d'hôte",
+        "help": "Hôte de destination SOCKS"
+      },
+      "host.socks.tokens": {
+        "name": "Jetons de nom d'hôte",
+        "help": "Jetons de nom d'hôte SOCKS"
+      },
+      "ip.socks": {
+        "name": "IP",
+        "help": "IP de destination SOCKS"
+      },
+      "port.socks": {
+        "name": "Port",
+        "help": "Port de destination SOCKS"
+      },
+      "socks.bound.ip": {
+        "name": "IP liée",
+        "help": "Adresse liée du serveur SOCKS issue de la réponse"
+      },
+      "socks.bound.port": {
+        "name": "Port lié",
+        "help": "Port lié du serveur SOCKS issu de la réponse"
+      },
+      "socks.status": {
+        "name": "Statut",
+        "help": "Statut de réponse du serveur SOCKS"
+      },
+      "socks.user": {
+        "name": "Utilisateur",
+        "help": "Utilisateur authentifié SOCKS"
+      },
+      "socks.version": {
+        "name": "Version",
+        "help": "Version du protocole SOCKS"
+      }
+    }
+  },
+  "ja": {
+    "groups": {
+      "socks": "SOCKS"
+    },
+    "fields": {
+      "host.socks": {
+        "name": "ホスト名",
+        "help": "SOCKS 送信先ホスト"
+      },
+      "host.socks.tokens": {
+        "name": "ホスト名トークン",
+        "help": "SOCKS ホスト名トークン"
+      },
+      "ip.socks": {
+        "name": "IP",
+        "help": "SOCKS 送信先 IP"
+      },
+      "port.socks": {
+        "name": "ポート",
+        "help": "SOCKS 送信先ポート"
+      },
+      "socks.bound.ip": {
+        "name": "バインド IP",
+        "help": "応答からの SOCKS サーバーのバインドアドレス"
+      },
+      "socks.bound.port": {
+        "name": "バインドポート",
+        "help": "応答からの SOCKS サーバーのバインドポート"
+      },
+      "socks.status": {
+        "name": "ステータス",
+        "help": "SOCKS サーバーの応答ステータス"
+      },
+      "socks.user": {
+        "name": "ユーザー",
+        "help": "SOCKS 認証済みユーザー"
+      },
+      "socks.version": {
+        "name": "バージョン",
+        "help": "SOCKS プロトコルバージョン"
+      }
+    }
+  },
+  "ko": {
+    "groups": {
+      "socks": "SOCKS"
+    },
+    "fields": {
+      "host.socks": {
+        "name": "호스트 이름",
+        "help": "SOCKS 목적지 호스트"
+      },
+      "host.socks.tokens": {
+        "name": "호스트 이름 토큰",
+        "help": "SOCKS 호스트 이름 토큰"
+      },
+      "ip.socks": {
+        "name": "IP",
+        "help": "SOCKS 목적지 IP"
+      },
+      "port.socks": {
+        "name": "포트",
+        "help": "SOCKS 목적지 포트"
+      },
+      "socks.bound.ip": {
+        "name": "바인드 IP",
+        "help": "응답에 포함된 SOCKS 서버 바인드 주소"
+      },
+      "socks.bound.port": {
+        "name": "바인드 포트",
+        "help": "응답에 포함된 SOCKS 서버 바인드 포트"
+      },
+      "socks.status": {
+        "name": "상태",
+        "help": "SOCKS 서버 응답 상태"
+      },
+      "socks.user": {
+        "name": "사용자",
+        "help": "SOCKS 인증 사용자"
+      },
+      "socks.version": {
+        "name": "버전",
+        "help": "SOCKS 프로토콜 버전"
+      }
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "socks": "SOCKS"
+    },
+    "fields": {
+      "host.socks": {
+        "name": "Hostname",
+        "help": "Host de destino SOCKS"
+      },
+      "host.socks.tokens": {
+        "name": "Tokens do hostname",
+        "help": "Tokens do hostname SOCKS"
+      },
+      "ip.socks": {
+        "name": "IP",
+        "help": "IP de destino SOCKS"
+      },
+      "port.socks": {
+        "name": "Porta",
+        "help": "Porta de destino SOCKS"
+      },
+      "socks.bound.ip": {
+        "name": "IP vinculado",
+        "help": "Endereço vinculado do servidor SOCKS, da resposta"
+      },
+      "socks.bound.port": {
+        "name": "Porta vinculada",
+        "help": "Porta vinculada do servidor SOCKS, da resposta"
+      },
+      "socks.status": {
+        "name": "Status",
+        "help": "Status da resposta do servidor SOCKS"
+      },
+      "socks.user": {
+        "name": "Usuário",
+        "help": "Usuário autenticado SOCKS"
+      },
+      "socks.version": {
+        "name": "Versão",
+        "help": "Versão do protocolo SOCKS"
+      }
+    }
+  },
+  "zh": {
+    "groups": {
+      "socks": "SOCKS"
+    },
+    "fields": {
+      "host.socks": {
+        "name": "主机名",
+        "help": "SOCKS 目标主机"
+      },
+      "host.socks.tokens": {
+        "name": "主机名分词",
+        "help": "SOCKS 主机名分词"
+      },
+      "ip.socks": {
+        "name": "IP",
+        "help": "SOCKS 目标 IP"
+      },
+      "port.socks": {
+        "name": "端口",
+        "help": "SOCKS 目标端口"
+      },
+      "socks.bound.ip": {
+        "name": "绑定 IP",
+        "help": "应答中的 SOCKS 服务器绑定地址"
+      },
+      "socks.bound.port": {
+        "name": "绑定端口",
+        "help": "应答中的 SOCKS 服务器绑定端口"
+      },
+      "socks.status": {
+        "name": "状态",
+        "help": "SOCKS 服务器应答状态"
+      },
+      "socks.user": {
+        "name": "用户",
+        "help": "SOCKS 认证用户"
+      },
+      "socks.version": {
+        "name": "版本",
+        "help": "SOCKS 协议版本"
+      }
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "socks": "OCKSsay"
+    },
+    "fields": {
+      "host.socks": {
+        "name": "Ostnamehay",
+        "help": "OCKSsay estinationday osthay"
+      },
+      "host.socks.tokens": {
+        "name": "Ostnamehay Okenstay",
+        "help": "OCKSsay Ostnamehay Okenstay"
+      },
+      "ip.socks": {
+        "name": "IPway",
+        "help": "OCKSsay estinationday IPway"
+      },
+      "port.socks": {
+        "name": "Ortpay",
+        "help": "OCKSsay estinationday ortpay"
+      },
+      "socks.bound.ip": {
+        "name": "Oundbay IPway",
+        "help": "OCKSsay erversay oundbay addressway omfray ethay eplyray"
+      },
+      "socks.bound.port": {
+        "name": "Oundbay Ortpay",
+        "help": "OCKSsay erversay oundbay ortpay omfray ethay eplyray"
+      },
+      "socks.status": {
+        "name": "Atusstay",
+        "help": "OCKSsay erversay eplyray atusstay"
+      },
+      "socks.user": {
+        "name": "Userway",
+        "help": "OCKSsay authenticatedway userway"
+      },
+      "socks.version": {
+        "name": "Ersionvay",
+        "help": "OCKSsay otocolpray ersionvay"
+      }
+    }
+  }
+}

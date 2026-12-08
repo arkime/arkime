@@ -1,0 +1,372 @@
+{
+  "en": {
+    "groups": {
+      "bsap": "BSAP"
+    },
+    "fields": {
+      "bsap.appFunc": {
+        "name": "Application Function"
+      },
+      "bsap.func": {
+        "name": "RDB Function"
+      },
+      "bsap.msgFunc": {
+        "name": "Message Function"
+      },
+      "bsap.nodeStatus": {
+        "name": "Node Status"
+      },
+      "bsap.respStatus": {
+        "name": "Response Status"
+      },
+      "bsap.sequence": {
+        "name": "Sequence"
+      },
+      "bsap.variable": {
+        "name": "Signal Name"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "bsap": "BSAP"
+    },
+    "fields": {
+      "bsap.appFunc": {
+        "name": "Anwendungsfunktion",
+        "help": "BSAP-Anwendungsfunktionen (rdb, diagnostics, flash-download usw.)"
+      },
+      "bsap.func": {
+        "name": "RDB-Funktion",
+        "help": "BSAP-Funktionen der entfernten Datenbank (Signal oder logischen Wert per Adresse, Name oder Liste lesen/schreiben)"
+      },
+      "bsap.msgFunc": {
+        "name": "Nachrichtenfunktion",
+        "help": "BSAP-over-IP-Nachrichtenfunktionen (poll, request, response)"
+      },
+      "bsap.nodeStatus": {
+        "name": "Knotenstatus",
+        "help": "BSAP-Knotenstatus aus RDB-Anfragen"
+      },
+      "bsap.respStatus": {
+        "name": "Antwortstatus",
+        "help": "BSAP-Antwortstatuscodes"
+      },
+      "bsap.sequence": {
+        "name": "Sequenz",
+        "help": "BSAP-Nachrichtensequenznummern, die ersten einer Sitzung"
+      },
+      "bsap.variable": {
+        "name": "Signalname",
+        "help": "Signalnamen, die in BSAP-RDB-Anfragen per Name gelesen oder geschrieben werden"
+      }
+    },
+    "strings": {
+      "bsap.title": "BSAP"
+    }
+  },
+  "es": {
+    "groups": {
+      "bsap": "BSAP"
+    },
+    "fields": {
+      "bsap.appFunc": {
+        "name": "Función de aplicación",
+        "help": "Funciones de aplicación de BSAP (rdb, diagnostics, flash-download, etc.)"
+      },
+      "bsap.func": {
+        "name": "Función RDB",
+        "help": "Funciones de base de datos remota de BSAP (lectura/escritura de señal o lógica por dirección, nombre o lista)"
+      },
+      "bsap.msgFunc": {
+        "name": "Función de mensaje",
+        "help": "Funciones de mensaje de BSAP sobre IP (poll, request, response)"
+      },
+      "bsap.nodeStatus": {
+        "name": "Estado del nodo",
+        "help": "Estado del nodo BSAP en solicitudes RDB"
+      },
+      "bsap.respStatus": {
+        "name": "Estado de respuesta",
+        "help": "Códigos de estado de respuesta de BSAP"
+      },
+      "bsap.sequence": {
+        "name": "Secuencia",
+        "help": "Números de secuencia de mensajes BSAP, los primeros de una sesión"
+      },
+      "bsap.variable": {
+        "name": "Nombre de señal",
+        "help": "Nombres de señales leídas o escritas por nombre en solicitudes RDB de BSAP"
+      }
+    },
+    "strings": {
+      "bsap.title": "BSAP"
+    }
+  },
+  "et": {
+    "groups": {
+      "bsap": "BSAP"
+    },
+    "fields": {
+      "bsap.appFunc": {
+        "name": "Rakenduse funktsioon",
+        "help": "BSAP rakenduse funktsioonid (rdb, diagnostics, flash-download jne)"
+      },
+      "bsap.func": {
+        "name": "RDB funktsioon",
+        "help": "BSAP kaugandmebaasi funktsioonid (signaali või loogilise väärtuse lugemine/kirjutamine aadressi, nime või loendi järgi)"
+      },
+      "bsap.msgFunc": {
+        "name": "Sõnumi funktsioon",
+        "help": "BSAP üle IP sõnumifunktsioonid (poll, request, response)"
+      },
+      "bsap.nodeStatus": {
+        "name": "Sõlme olek",
+        "help": "BSAP sõlme olek RDB päringutest"
+      },
+      "bsap.respStatus": {
+        "name": "Vastuse olek",
+        "help": "BSAP vastuse olekukoodid"
+      },
+      "bsap.sequence": {
+        "name": "Järjenumber",
+        "help": "BSAP sõnumite järjenumbrid, seansi esimesed mõned"
+      },
+      "bsap.variable": {
+        "name": "Signaali nimi",
+        "help": "Signaalide nimed, mida BSAP RDB päringutes nime järgi loetakse või kirjutatakse"
+      }
+    },
+    "strings": {
+      "bsap.title": "BSAP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "bsap": "BSAP"
+    },
+    "fields": {
+      "bsap.appFunc": {
+        "name": "Fonction applicative",
+        "help": "Fonctions applicatives BSAP (rdb, diagnostics, flash-download, etc.)"
+      },
+      "bsap.func": {
+        "name": "Fonction RDB",
+        "help": "Fonctions de base de données distante BSAP (lecture/écriture de signal ou logique par adresse, nom ou liste)"
+      },
+      "bsap.msgFunc": {
+        "name": "Fonction de message",
+        "help": "Fonctions de message BSAP sur IP (poll, request, response)"
+      },
+      "bsap.nodeStatus": {
+        "name": "Statut du nœud",
+        "help": "Statut du nœud BSAP issu des requêtes RDB"
+      },
+      "bsap.respStatus": {
+        "name": "Statut de réponse",
+        "help": "Codes de statut de réponse BSAP"
+      },
+      "bsap.sequence": {
+        "name": "Séquence",
+        "help": "Numéros de séquence des messages BSAP, les premiers d'une session"
+      },
+      "bsap.variable": {
+        "name": "Nom de signal",
+        "help": "Noms de signaux lus ou écrits par nom dans les requêtes RDB BSAP"
+      }
+    },
+    "strings": {
+      "bsap.title": "BSAP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "bsap": "BSAP"
+    },
+    "fields": {
+      "bsap.appFunc": {
+        "name": "アプリケーションファンクション",
+        "help": "BSAP アプリケーションファンクション（rdb、diagnostics、flash-download など）"
+      },
+      "bsap.func": {
+        "name": "RDB ファンクション",
+        "help": "BSAP リモートデータベースファンクション（アドレス、名前、またはリストによるシグナルまたは論理値の読み取り/書き込み）"
+      },
+      "bsap.msgFunc": {
+        "name": "メッセージファンクション",
+        "help": "BSAP over IP メッセージファンクション（poll、request、response）"
+      },
+      "bsap.nodeStatus": {
+        "name": "ノードステータス",
+        "help": "RDB 要求からの BSAP ノードステータス"
+      },
+      "bsap.respStatus": {
+        "name": "応答ステータス",
+        "help": "BSAP 応答ステータスコード"
+      },
+      "bsap.sequence": {
+        "name": "シーケンス",
+        "help": "BSAP メッセージのシーケンス番号（セッションの最初のいくつか）"
+      },
+      "bsap.variable": {
+        "name": "シグナル名",
+        "help": "BSAP RDB 要求で名前により読み取りまたは書き込みされたシグナル名"
+      }
+    },
+    "strings": {
+      "bsap.title": "BSAP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "bsap": "BSAP"
+    },
+    "fields": {
+      "bsap.appFunc": {
+        "name": "애플리케이션 기능",
+        "help": "BSAP 애플리케이션 기능 (rdb, diagnostics, flash-download 등)"
+      },
+      "bsap.func": {
+        "name": "RDB 기능",
+        "help": "BSAP 원격 데이터베이스 기능 (주소, 이름 또는 목록으로 신호나 논리값 읽기/쓰기)"
+      },
+      "bsap.msgFunc": {
+        "name": "메시지 기능",
+        "help": "BSAP over IP 메시지 기능 (poll, request, response)"
+      },
+      "bsap.nodeStatus": {
+        "name": "노드 상태",
+        "help": "RDB 요청의 BSAP 노드 상태"
+      },
+      "bsap.respStatus": {
+        "name": "응답 상태",
+        "help": "BSAP 응답 상태 코드"
+      },
+      "bsap.sequence": {
+        "name": "시퀀스",
+        "help": "세션 초반 몇 개의 BSAP 메시지 시퀀스 번호"
+      },
+      "bsap.variable": {
+        "name": "신호 이름",
+        "help": "BSAP RDB 요청에서 이름으로 읽거나 쓴 신호 이름"
+      }
+    },
+    "strings": {
+      "bsap.title": "BSAP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "bsap": "BSAP"
+    },
+    "fields": {
+      "bsap.appFunc": {
+        "name": "Função de aplicação",
+        "help": "Funções de aplicação BSAP (rdb, diagnostics, flash-download, etc)"
+      },
+      "bsap.func": {
+        "name": "Função RDB",
+        "help": "Funções de banco de dados remoto BSAP (leitura/escrita de sinal ou lógica por endereço, nome ou lista)"
+      },
+      "bsap.msgFunc": {
+        "name": "Função de mensagem",
+        "help": "Funções de mensagem BSAP sobre IP (poll, request, response)"
+      },
+      "bsap.nodeStatus": {
+        "name": "Status do nó",
+        "help": "Status do nó BSAP em requisições RDB"
+      },
+      "bsap.respStatus": {
+        "name": "Status da resposta",
+        "help": "Códigos de status de resposta BSAP"
+      },
+      "bsap.sequence": {
+        "name": "Sequência",
+        "help": "Números de sequência de mensagens BSAP, os primeiros de uma sessão"
+      },
+      "bsap.variable": {
+        "name": "Nome do sinal",
+        "help": "Nomes de sinais lidos ou escritos por nome em requisições RDB BSAP"
+      }
+    },
+    "strings": {
+      "bsap.title": "BSAP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "bsap": "BSAP"
+    },
+    "fields": {
+      "bsap.appFunc": {
+        "name": "应用功能",
+        "help": "BSAP 应用功能（rdb、diagnostics、flash-download 等）"
+      },
+      "bsap.func": {
+        "name": "RDB 功能",
+        "help": "BSAP 远程数据库功能（按地址、名称或列表读/写信号或逻辑量）"
+      },
+      "bsap.msgFunc": {
+        "name": "消息功能",
+        "help": "BSAP over IP 消息功能（poll、request、response）"
+      },
+      "bsap.nodeStatus": {
+        "name": "节点状态",
+        "help": "RDB 请求中的 BSAP 节点状态"
+      },
+      "bsap.respStatus": {
+        "name": "响应状态",
+        "help": "BSAP 响应状态码"
+      },
+      "bsap.sequence": {
+        "name": "序列号",
+        "help": "BSAP 消息序列号，取会话中的前几个"
+      },
+      "bsap.variable": {
+        "name": "信号名称",
+        "help": "BSAP RDB 请求中按名称读取或写入的信号名称"
+      }
+    },
+    "strings": {
+      "bsap.title": "BSAP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "bsap": "APbsay"
+    },
+    "fields": {
+      "bsap.appFunc": {
+        "name": "Applicationway Unctionfay",
+        "help": "APbsay applicationway unctionsfay (rdbay, iagnosticsday, ashflay-ownloadday, etcway)"
+      },
+      "bsap.func": {
+        "name": "RDBay Unctionfay",
+        "help": "APbsay emoteray atabaseday unctionsfay (eadray/itewray ignalsay orway ogicallay byay addressway, amenay orway istlay)"
+      },
+      "bsap.msgFunc": {
+        "name": "Essagemay Unctionfay",
+        "help": "APbsay overway IPway essagemay unctionsfay (ollpay, equestray, esponseray)"
+      },
+      "bsap.nodeStatus": {
+        "name": "Odenay Atusstay",
+        "help": "APbsay odenay atusstay omfray RDBay equestsray"
+      },
+      "bsap.respStatus": {
+        "name": "Esponseray Atusstay",
+        "help": "APbsay esponseray atusstay odescay"
+      },
+      "bsap.sequence": {
+        "name": "Equencesay",
+        "help": "APbsay essagemay equencesay umbersnay, ethay irstfay ewfay ofway away essionsay"
+      },
+      "bsap.variable": {
+        "name": "Ignalsay Amenay",
+        "help": "Ignalsay amesnay eadray orway ittenwray byay amenay inway APbsay RDBay equestsray"
+      }
+    },
+    "strings": {
+      "bsap.title": "APbsay"
+    }
+  }
+}

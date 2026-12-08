@@ -12,6 +12,7 @@ check:
 
 install:
 	$(MKDIR_P) "$(WISEDIR)" "$(WISEDIR)/vueapp"
+	$(INSTALL) -m 644 *.i18n.json $(WISEDIR)
 	$(INSTALL) *.js wiseService.ini.sample valueactionsfile.ini.sample package.json package-lock.json $(WISEDIR)
 	npm ci
 	npm run bundle:min

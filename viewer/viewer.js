@@ -71,6 +71,7 @@ const ViewConfig = require('../common/viewConfig');
 const MCPServer = require('../common/mcpServer');
 const MCPViewerAPIs = require('./apiMcp');
 const SafePug = require('./safePug');
+const FieldI18n = require('./fieldI18n');
 const pug = require('pug');
 
 // registers a get and a post
@@ -591,7 +592,8 @@ function sessionDetailCard (view) {
     }
 
     if (state === 0) {
-      if (line.includes('div.sessionDetailMeta.bold')) {
+      // +sectionTitle is the same title in the page's language (views/mixins.pug)
+      if (line.includes('div.sessionDetailMeta.bold') || /^\s*\+sectionTitle\(/.test(line)) {
         // Save current indent level, so we can look for line without it
         spaces = ' '.repeat(line.search(/\S/));
         state = 1;
@@ -2546,6 +2548,12 @@ app.get( // field actions endpoint
   MiscAPIs.getFieldActions
 );
 
+app.get( // fields' names and help in a language
+  ['/api/fields/i18n'],
+  [ArkimeUtil.noCacheJson, User.checkPermissions(['webEnabled'])],
+  FieldI18n.apiGetFieldI18n
+);
+
 // reverse dns apis -----------------------------------------------------------
 app.get( // reverse dns endpoint
   ['/api/reversedns'],
@@ -2755,6 +2763,7 @@ async function main () {
   setInterval(() => createActions('value-actions', 'makeRightClick', 'rightClicks'), 150 * 1000); // Check every 2.5 minutes
   createActions('field-actions', 'makeFieldActions', 'fieldActions');
   setInterval(() => createActions('field-actions', 'makeFieldActions', 'fieldActions'), 150 * 1000); // Check every 2.5 minutes
+  FieldI18n.initialize(internals.pluginEmitter);
 
   const viewHost = Config.get('viewHost', undefined);
 

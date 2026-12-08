@@ -1,5 +1,5 @@
 if (session.profinet)
-  div.sessionDetailMeta.bold PROFINET
+  +sectionTitle("profinet.title", "PROFINET")
   dl.sessionDetailMeta
     +arrayList(session.profinet, "frame", "Frames", "profinet.frame")
     +arrayList(session.profinet, "service", "DCP Services", "profinet.service")

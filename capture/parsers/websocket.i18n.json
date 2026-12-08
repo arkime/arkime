@@ -1,0 +1,372 @@
+{
+  "en": {
+    "groups": {
+      "websocket": "WebSocket"
+    },
+    "fields": {
+      "websocket.closeCode": {
+        "name": "Close Code"
+      },
+      "websocket.closeReason": {
+        "name": "Close Reason"
+      },
+      "websocket.frameCnt": {
+        "name": "Frame Count"
+      },
+      "websocket.maskedFromClient": {
+        "name": "Masked Frames"
+      },
+      "websocket.opcode": {
+        "name": "Opcode"
+      },
+      "websocket.payloadBytes": {
+        "name": "Payload Bytes"
+      },
+      "websocket.textSample": {
+        "name": "Text Sample"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "websocket": "WebSocket"
+    },
+    "fields": {
+      "websocket.closeCode": {
+        "name": "Close-Code",
+        "help": "WebSocket-Close-Statuscode"
+      },
+      "websocket.closeReason": {
+        "name": "Close-Grund",
+        "help": "WebSocket-Close-Begründungstext"
+      },
+      "websocket.frameCnt": {
+        "name": "Frame-Anzahl",
+        "help": "Gesamtzahl beobachteter WebSocket-Frames"
+      },
+      "websocket.maskedFromClient": {
+        "name": "Maskierte Frames",
+        "help": "Anzahl der WebSocket-Frames mit gesetztem MASK-Bit (muss laut RFC 6455 bei Client->Server-Frames gesetzt sein)"
+      },
+      "websocket.opcode": {
+        "name": "Opcode",
+        "help": "WebSocket-Frame-Opcode (Text, Binary, Ping, Pong, Close, ...)"
+      },
+      "websocket.payloadBytes": {
+        "name": "Nutzlast-Bytes",
+        "help": "Gesamtzahl beobachteter WebSocket-Nutzlast-Bytes"
+      },
+      "websocket.textSample": {
+        "name": "Textprobe",
+        "help": "Probe der Nutzlast eines WebSocket-Text-Frames (auf 256 Bytes gekürzt)"
+      }
+    },
+    "strings": {
+      "websocket.title": "WebSocket"
+    }
+  },
+  "es": {
+    "groups": {
+      "websocket": "WebSocket"
+    },
+    "fields": {
+      "websocket.closeCode": {
+        "name": "Código de cierre",
+        "help": "Código de estado de cierre de WebSocket"
+      },
+      "websocket.closeReason": {
+        "name": "Motivo de cierre",
+        "help": "Texto del motivo de cierre de WebSocket"
+      },
+      "websocket.frameCnt": {
+        "name": "Cantidad de tramas",
+        "help": "Total de tramas WebSocket observadas"
+      },
+      "websocket.maskedFromClient": {
+        "name": "Tramas enmascaradas",
+        "help": "Número de tramas WebSocket con el bit MASK activado (debe estar activado en las tramas cliente->servidor según RFC 6455)"
+      },
+      "websocket.opcode": {
+        "name": "Código de operación",
+        "help": "Código de operación de trama WebSocket (Text, Binary, Ping, Pong, Close, ...)"
+      },
+      "websocket.payloadBytes": {
+        "name": "Bytes de carga útil",
+        "help": "Total de bytes de carga útil WebSocket observados"
+      },
+      "websocket.textSample": {
+        "name": "Muestra de texto",
+        "help": "Muestra de la carga útil de tramas de texto WebSocket (truncada a 256 bytes)"
+      }
+    },
+    "strings": {
+      "websocket.title": "WebSocket"
+    }
+  },
+  "et": {
+    "groups": {
+      "websocket": "WebSocket"
+    },
+    "fields": {
+      "websocket.closeCode": {
+        "name": "Sulgemiskood",
+        "help": "WebSocketi sulgemise olekukood"
+      },
+      "websocket.closeReason": {
+        "name": "Sulgemise põhjus",
+        "help": "WebSocketi sulgemise põhjuse tekst"
+      },
+      "websocket.frameCnt": {
+        "name": "Kaadrite arv",
+        "help": "Täheldatud WebSocketi kaadrite koguarv"
+      },
+      "websocket.maskedFromClient": {
+        "name": "Maskitud kaadrid",
+        "help": "WebSocketi kaadrite arv, millel on määratud MASK bitt (RFC 6455 järgi peab see olema määratud kliendilt serverile saadetud kaadritel)"
+      },
+      "websocket.opcode": {
+        "name": "Opkood",
+        "help": "WebSocketi kaadri opkood (Text, Binary, Ping, Pong, Close, ...)"
+      },
+      "websocket.payloadBytes": {
+        "name": "Kasuliku koormuse baidid",
+        "help": "Täheldatud WebSocketi kasuliku koormuse baitide koguarv"
+      },
+      "websocket.textSample": {
+        "name": "Tekstinäidis",
+        "help": "WebSocketi tekstikaadri kasuliku koormuse näidis (kärbitud 256 baidini)"
+      }
+    },
+    "strings": {
+      "websocket.title": "WebSocket"
+    }
+  },
+  "fr": {
+    "groups": {
+      "websocket": "WebSocket"
+    },
+    "fields": {
+      "websocket.closeCode": {
+        "name": "Code de fermeture",
+        "help": "Code de statut de fermeture WebSocket"
+      },
+      "websocket.closeReason": {
+        "name": "Motif de fermeture",
+        "help": "Texte du motif de fermeture WebSocket"
+      },
+      "websocket.frameCnt": {
+        "name": "Nombre de trames",
+        "help": "Nombre total de trames WebSocket observées"
+      },
+      "websocket.maskedFromClient": {
+        "name": "Trames masquées",
+        "help": "Nombre de trames WebSocket avec le bit MASK positionné (obligatoire sur les trames client->serveur selon la RFC 6455)"
+      },
+      "websocket.opcode": {
+        "name": "Opcode",
+        "help": "Opcode de trame WebSocket (Text, Binary, Ping, Pong, Close, ...)"
+      },
+      "websocket.payloadBytes": {
+        "name": "Octets de charge utile",
+        "help": "Nombre total d'octets de charge utile WebSocket observés"
+      },
+      "websocket.textSample": {
+        "name": "Échantillon de texte",
+        "help": "Échantillon de la charge utile des trames texte WebSocket (tronqué à 256 octets)"
+      }
+    },
+    "strings": {
+      "websocket.title": "WebSocket"
+    }
+  },
+  "ja": {
+    "groups": {
+      "websocket": "WebSocket"
+    },
+    "fields": {
+      "websocket.closeCode": {
+        "name": "クローズコード",
+        "help": "WebSocket クローズステータスコード"
+      },
+      "websocket.closeReason": {
+        "name": "クローズ理由",
+        "help": "WebSocket クローズ理由テキスト"
+      },
+      "websocket.frameCnt": {
+        "name": "フレーム数",
+        "help": "観測された WebSocket フレームの総数"
+      },
+      "websocket.maskedFromClient": {
+        "name": "マスク付きフレーム",
+        "help": "MASK ビットが設定された WebSocket フレームの数（RFC 6455 により client->server フレームでは必須）"
+      },
+      "websocket.opcode": {
+        "name": "オペコード",
+        "help": "WebSocket フレームのオペコード（Text、Binary、Ping、Pong、Close、...）"
+      },
+      "websocket.payloadBytes": {
+        "name": "ペイロードバイト",
+        "help": "観測された WebSocket ペイロードの総バイト数"
+      },
+      "websocket.textSample": {
+        "name": "テキストサンプル",
+        "help": "WebSocket テキストフレームのペイロードのサンプル（256 バイトに切り詰め）"
+      }
+    },
+    "strings": {
+      "websocket.title": "WebSocket"
+    }
+  },
+  "ko": {
+    "groups": {
+      "websocket": "WebSocket"
+    },
+    "fields": {
+      "websocket.closeCode": {
+        "name": "종료 코드",
+        "help": "WebSocket 종료 상태 코드"
+      },
+      "websocket.closeReason": {
+        "name": "종료 사유",
+        "help": "WebSocket 종료 사유 텍스트"
+      },
+      "websocket.frameCnt": {
+        "name": "프레임 개수",
+        "help": "관찰된 전체 WebSocket 프레임 수"
+      },
+      "websocket.maskedFromClient": {
+        "name": "마스킹된 프레임",
+        "help": "MASK 비트가 설정된 WebSocket 프레임 수 (RFC 6455에 따라 client->server 프레임에는 반드시 설정되어야 함)"
+      },
+      "websocket.opcode": {
+        "name": "연산 코드",
+        "help": "WebSocket 프레임 연산 코드 (Text, Binary, Ping, Pong, Close, ...)"
+      },
+      "websocket.payloadBytes": {
+        "name": "페이로드 바이트",
+        "help": "관찰된 전체 WebSocket 페이로드 바이트"
+      },
+      "websocket.textSample": {
+        "name": "텍스트 샘플",
+        "help": "WebSocket 텍스트 프레임 페이로드 샘플 (256바이트로 잘림)"
+      }
+    },
+    "strings": {
+      "websocket.title": "WebSocket"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "websocket": "WebSocket"
+    },
+    "fields": {
+      "websocket.closeCode": {
+        "name": "Código de fechamento",
+        "help": "Código de status de fechamento WebSocket"
+      },
+      "websocket.closeReason": {
+        "name": "Motivo do fechamento",
+        "help": "Texto do motivo de fechamento WebSocket"
+      },
+      "websocket.frameCnt": {
+        "name": "Contagem de frames",
+        "help": "Total de frames WebSocket observados"
+      },
+      "websocket.maskedFromClient": {
+        "name": "Frames mascarados",
+        "help": "Número de frames WebSocket com o bit MASK definido (deve estar definido nos frames cliente->servidor conforme a RFC 6455)"
+      },
+      "websocket.opcode": {
+        "name": "Opcode",
+        "help": "Opcode do frame WebSocket (Text, Binary, Ping, Pong, Close, ...)"
+      },
+      "websocket.payloadBytes": {
+        "name": "Bytes de payload",
+        "help": "Total de bytes de payload WebSocket observados"
+      },
+      "websocket.textSample": {
+        "name": "Amostra de texto",
+        "help": "Amostra do payload de frames de texto WebSocket (truncada em 256 bytes)"
+      }
+    },
+    "strings": {
+      "websocket.title": "WebSocket"
+    }
+  },
+  "zh": {
+    "groups": {
+      "websocket": "WebSocket"
+    },
+    "fields": {
+      "websocket.closeCode": {
+        "name": "关闭代码",
+        "help": "WebSocket 关闭状态码"
+      },
+      "websocket.closeReason": {
+        "name": "关闭原因",
+        "help": "WebSocket 关闭原因文本"
+      },
+      "websocket.frameCnt": {
+        "name": "帧计数",
+        "help": "观察到的 WebSocket 帧总数"
+      },
+      "websocket.maskedFromClient": {
+        "name": "掩码帧",
+        "help": "设置了 MASK 位的 WebSocket 帧数（根据 RFC 6455，client->server 帧必须设置）"
+      },
+      "websocket.opcode": {
+        "name": "操作码",
+        "help": "WebSocket 帧操作码（Text、Binary、Ping、Pong、Close……）"
+      },
+      "websocket.payloadBytes": {
+        "name": "负载字节",
+        "help": "观察到的 WebSocket 负载总字节数"
+      },
+      "websocket.textSample": {
+        "name": "文本样本",
+        "help": "WebSocket 文本帧负载样本（截断为 256 字节）"
+      }
+    },
+    "strings": {
+      "websocket.title": "WebSocket"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "websocket": "EbSocketway"
+    },
+    "fields": {
+      "websocket.closeCode": {
+        "name": "Oseclay Odecay",
+        "help": "EbSocketway oseclay atusstay odecay"
+      },
+      "websocket.closeReason": {
+        "name": "Oseclay Easonray",
+        "help": "EbSocketway oseclay easonray exttay"
+      },
+      "websocket.frameCnt": {
+        "name": "Amefray Ountcay",
+        "help": "Otaltay EbSocketway amesfray observedway"
+      },
+      "websocket.maskedFromClient": {
+        "name": "Askedmay Amesfray",
+        "help": "Umbernay ofway EbSocketway amesfray ithway ethay ASKmay itbay etsay (ustmay ebay etsay onway ientclay->erversay amesfray erpay RFCay 6455)"
+      },
+      "websocket.opcode": {
+        "name": "Opcodeway",
+        "help": "EbSocketway amefray opcodeway (Exttay, Inarybay, Ingpay, Ongpay, Oseclay, ...)"
+      },
+      "websocket.payloadBytes": {
+        "name": "Ayloadpay Esbytay",
+        "help": "Otaltay EbSocketway ayloadpay esbytay observedway"
+      },
+      "websocket.textSample": {
+        "name": "Exttay Amplesay",
+        "help": "Amplesay ofway EbSocketway exttay amefray ayloadpay (uncatedtray otay 256 esbytay)"
+      }
+    },
+    "strings": {
+      "websocket.title": "EbSocketway"
+    }
+  }
+}

@@ -1,0 +1,216 @@
+{
+  "en": {
+    "groups": {
+      "pana": "PANA"
+    },
+    "fields": {
+      "pana.msg-type": {
+        "name": "Msg Type"
+      },
+      "pana.session-id": {
+        "name": "Session ID"
+      },
+      "pana.user": {
+        "name": "User"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "pana": "PANA"
+    },
+    "fields": {
+      "pana.msg-type": {
+        "name": "Nachrichtentyp",
+        "help": "PANA-Nachrichtentyp"
+      },
+      "pana.session-id": {
+        "name": "Sitzungs-ID",
+        "help": "PANA-Sitzungs-ID"
+      },
+      "pana.user": {
+        "name": "Benutzer",
+        "help": "PANA/EAP-Benutzeridentität"
+      }
+    },
+    "strings": {
+      "pana.title": "PANA"
+    }
+  },
+  "es": {
+    "groups": {
+      "pana": "PANA"
+    },
+    "fields": {
+      "pana.msg-type": {
+        "name": "Tipo de mensaje",
+        "help": "Tipo de mensaje de PANA"
+      },
+      "pana.session-id": {
+        "name": "ID de sesión",
+        "help": "ID de sesión de PANA"
+      },
+      "pana.user": {
+        "name": "Usuario",
+        "help": "Identidad de usuario de PANA/EAP"
+      }
+    },
+    "strings": {
+      "pana.title": "PANA"
+    }
+  },
+  "et": {
+    "groups": {
+      "pana": "PANA"
+    },
+    "fields": {
+      "pana.msg-type": {
+        "name": "Sõnumi tüüp",
+        "help": "PANA sõnumi tüüp"
+      },
+      "pana.session-id": {
+        "name": "Seansi ID",
+        "help": "PANA seansi ID"
+      },
+      "pana.user": {
+        "name": "Kasutaja",
+        "help": "PANA/EAP kasutaja identiteet"
+      }
+    },
+    "strings": {
+      "pana.title": "PANA"
+    }
+  },
+  "fr": {
+    "groups": {
+      "pana": "PANA"
+    },
+    "fields": {
+      "pana.msg-type": {
+        "name": "Type de msg",
+        "help": "Type de message PANA"
+      },
+      "pana.session-id": {
+        "name": "ID de session",
+        "help": "ID de session PANA"
+      },
+      "pana.user": {
+        "name": "Utilisateur",
+        "help": "Identité utilisateur PANA/EAP"
+      }
+    },
+    "strings": {
+      "pana.title": "PANA"
+    }
+  },
+  "ja": {
+    "groups": {
+      "pana": "PANA"
+    },
+    "fields": {
+      "pana.msg-type": {
+        "name": "メッセージタイプ",
+        "help": "PANA メッセージタイプ"
+      },
+      "pana.session-id": {
+        "name": "セッション ID",
+        "help": "PANA セッション ID"
+      },
+      "pana.user": {
+        "name": "ユーザー",
+        "help": "PANA/EAP ユーザー ID"
+      }
+    },
+    "strings": {
+      "pana.title": "PANA"
+    }
+  },
+  "ko": {
+    "groups": {
+      "pana": "PANA"
+    },
+    "fields": {
+      "pana.msg-type": {
+        "name": "메시지 유형",
+        "help": "PANA 메시지 유형"
+      },
+      "pana.session-id": {
+        "name": "세션 ID",
+        "help": "PANA 세션 ID"
+      },
+      "pana.user": {
+        "name": "사용자",
+        "help": "PANA/EAP 사용자 ID"
+      }
+    },
+    "strings": {
+      "pana.title": "PANA"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "pana": "PANA"
+    },
+    "fields": {
+      "pana.msg-type": {
+        "name": "Tipo de mensagem",
+        "help": "Tipo de mensagem PANA"
+      },
+      "pana.session-id": {
+        "name": "ID da sessão",
+        "help": "ID da sessão PANA"
+      },
+      "pana.user": {
+        "name": "Usuário",
+        "help": "Identidade do usuário PANA/EAP"
+      }
+    },
+    "strings": {
+      "pana.title": "PANA"
+    }
+  },
+  "zh": {
+    "groups": {
+      "pana": "PANA"
+    },
+    "fields": {
+      "pana.msg-type": {
+        "name": "消息类型",
+        "help": "PANA 消息类型"
+      },
+      "pana.session-id": {
+        "name": "会话 ID",
+        "help": "PANA 会话 ID"
+      },
+      "pana.user": {
+        "name": "用户",
+        "help": "PANA/EAP 用户身份"
+      }
+    },
+    "strings": {
+      "pana.title": "PANA"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "pana": "ANApay"
+    },
+    "fields": {
+      "pana.msg-type": {
+        "name": "Msgay Etypay",
+        "help": "ANApay Essagemay Etypay"
+      },
+      "pana.session-id": {
+        "name": "Essionsay IDway",
+        "help": "ANApay Essionsay IDway"
+      },
+      "pana.user": {
+        "name": "Userway",
+        "help": "ANApay/EAPway Userway Identityway"
+      }
+    },
+    "strings": {
+      "pana.title": "ANApay"
+    }
+  }
+}

@@ -1,5 +1,5 @@
 if (session.quic)
-  div.sessionDetailMeta.bold quic
+  +sectionTitle("quic.title", "QUIC")
   dl.sessionDetailMeta
     +arrayList(session.quic, "host", "Hosts", "host.quic")
     +arrayList(session.quic, "useragent", "User-Agents", "quic.user-agent")

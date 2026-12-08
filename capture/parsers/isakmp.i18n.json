@@ -1,0 +1,450 @@
+{
+  "en": {
+    "groups": {
+      "isakmp": "ISAKMP"
+    },
+    "fields": {
+      "isakmp.auth-method": {
+        "name": "Auth Method"
+      },
+      "isakmp.dh-group": {
+        "name": "DH Group"
+      },
+      "isakmp.encryption": {
+        "name": "Encryption"
+      },
+      "isakmp.exchange-type": {
+        "name": "Exchange Type"
+      },
+      "isakmp.hash": {
+        "name": "Hash/PRF"
+      },
+      "isakmp.initiator-spi": {
+        "name": "Initiator SPI"
+      },
+      "isakmp.responder-spi": {
+        "name": "Responder SPI"
+      },
+      "isakmp.vendor-id": {
+        "name": "Vendor ID"
+      },
+      "isakmp.version": {
+        "name": "Version"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "isakmp": "ISAKMP"
+    },
+    "fields": {
+      "isakmp.auth-method": {
+        "name": "Auth-Methode",
+        "help": "ISAKMP-Authentifizierungsmethode"
+      },
+      "isakmp.dh-group": {
+        "name": "DH-Gruppe",
+        "help": "ISAKMP-Diffie-Hellman-Gruppe oder Schlüsselaustauschmethode, einschließlich zusätzlicher IKEv2-Schlüsselaustausche"
+      },
+      "isakmp.encryption": {
+        "name": "Verschlüsselung",
+        "help": "ISAKMP-Verschlüsselungsalgorithmus"
+      },
+      "isakmp.exchange-type": {
+        "name": "Austauschtyp",
+        "help": "ISAKMP-Austauschtyp"
+      },
+      "isakmp.hash": {
+        "name": "Hash/PRF",
+        "help": "ISAKMP-Hash- oder PRF-Algorithmus"
+      },
+      "isakmp.initiator-spi": {
+        "name": "Initiator-SPI",
+        "help": "ISAKMP-Sicherheitsparameterindex des Initiators"
+      },
+      "isakmp.responder-spi": {
+        "name": "Responder-SPI",
+        "help": "ISAKMP-Sicherheitsparameterindex des Responders"
+      },
+      "isakmp.vendor-id": {
+        "name": "Hersteller-ID",
+        "help": "ISAKMP-Herstellerkennung"
+      },
+      "isakmp.version": {
+        "name": "Version",
+        "help": "ISAKMP-Version"
+      }
+    },
+    "strings": {
+      "isakmp.title": "ISAKMP"
+    }
+  },
+  "es": {
+    "groups": {
+      "isakmp": "ISAKMP"
+    },
+    "fields": {
+      "isakmp.auth-method": {
+        "name": "Método de autenticación",
+        "help": "Método de autenticación de ISAKMP"
+      },
+      "isakmp.dh-group": {
+        "name": "Grupo DH",
+        "help": "Grupo Diffie-Hellman o método de intercambio de claves de ISAKMP, incluidos los intercambios de claves adicionales de IKEv2"
+      },
+      "isakmp.encryption": {
+        "name": "Cifrado",
+        "help": "Algoritmo de cifrado de ISAKMP"
+      },
+      "isakmp.exchange-type": {
+        "name": "Tipo de intercambio",
+        "help": "Tipo de intercambio de ISAKMP"
+      },
+      "isakmp.hash": {
+        "name": "Hash/PRF",
+        "help": "Algoritmo de hash o PRF de ISAKMP"
+      },
+      "isakmp.initiator-spi": {
+        "name": "SPI del iniciador",
+        "help": "Índice de parámetros de seguridad del iniciador de ISAKMP"
+      },
+      "isakmp.responder-spi": {
+        "name": "SPI del respondedor",
+        "help": "Índice de parámetros de seguridad del respondedor de ISAKMP"
+      },
+      "isakmp.vendor-id": {
+        "name": "ID de proveedor",
+        "help": "Identificador de proveedor de ISAKMP"
+      },
+      "isakmp.version": {
+        "name": "Versión",
+        "help": "Versión de ISAKMP"
+      }
+    },
+    "strings": {
+      "isakmp.title": "ISAKMP"
+    }
+  },
+  "et": {
+    "groups": {
+      "isakmp": "ISAKMP"
+    },
+    "fields": {
+      "isakmp.auth-method": {
+        "name": "Autentimismeetod",
+        "help": "ISAKMP autentimismeetod"
+      },
+      "isakmp.dh-group": {
+        "name": "DH grupp",
+        "help": "ISAKMP Diffie-Hellmani grupp või võtmevahetusmeetod, sh IKEv2 täiendavad võtmevahetused"
+      },
+      "isakmp.encryption": {
+        "name": "Krüpteerimine",
+        "help": "ISAKMP krüpteerimisalgoritm"
+      },
+      "isakmp.exchange-type": {
+        "name": "Vahetuse tüüp",
+        "help": "ISAKMP vahetuse tüüp"
+      },
+      "isakmp.hash": {
+        "name": "Räsi/PRF",
+        "help": "ISAKMP räsi- või PRF-algoritm"
+      },
+      "isakmp.initiator-spi": {
+        "name": "Algataja SPI",
+        "help": "ISAKMP algataja turbeparameetrite indeks"
+      },
+      "isakmp.responder-spi": {
+        "name": "Vastaja SPI",
+        "help": "ISAKMP vastaja turbeparameetrite indeks"
+      },
+      "isakmp.vendor-id": {
+        "name": "Tootja ID",
+        "help": "ISAKMP tootja identifikaator"
+      },
+      "isakmp.version": {
+        "name": "Versioon",
+        "help": "ISAKMP versioon"
+      }
+    },
+    "strings": {
+      "isakmp.title": "ISAKMP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "isakmp": "ISAKMP"
+    },
+    "fields": {
+      "isakmp.auth-method": {
+        "name": "Méthode d'auth",
+        "help": "Méthode d'authentification ISAKMP"
+      },
+      "isakmp.dh-group": {
+        "name": "Groupe DH",
+        "help": "Groupe Diffie-Hellman ou méthode d'échange de clés ISAKMP, y compris les échanges de clés supplémentaires IKEv2"
+      },
+      "isakmp.encryption": {
+        "name": "Chiffrement",
+        "help": "Algorithme de chiffrement ISAKMP"
+      },
+      "isakmp.exchange-type": {
+        "name": "Type d'échange",
+        "help": "Type d'échange ISAKMP"
+      },
+      "isakmp.hash": {
+        "name": "Hachage/PRF",
+        "help": "Algorithme de hachage ou PRF ISAKMP"
+      },
+      "isakmp.initiator-spi": {
+        "name": "SPI de l'initiateur",
+        "help": "Index des paramètres de sécurité de l'initiateur ISAKMP"
+      },
+      "isakmp.responder-spi": {
+        "name": "SPI du répondeur",
+        "help": "Index des paramètres de sécurité du répondeur ISAKMP"
+      },
+      "isakmp.vendor-id": {
+        "name": "ID fournisseur",
+        "help": "Identifiant fournisseur ISAKMP"
+      },
+      "isakmp.version": {
+        "name": "Version",
+        "help": "Version ISAKMP"
+      }
+    },
+    "strings": {
+      "isakmp.title": "ISAKMP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "isakmp": "ISAKMP"
+    },
+    "fields": {
+      "isakmp.auth-method": {
+        "name": "認証方式",
+        "help": "ISAKMP 認証方式"
+      },
+      "isakmp.dh-group": {
+        "name": "DH グループ",
+        "help": "ISAKMP Diffie-Hellman グループまたは鍵交換方式（IKEv2 の追加鍵交換を含む）"
+      },
+      "isakmp.encryption": {
+        "name": "暗号化",
+        "help": "ISAKMP 暗号化アルゴリズム"
+      },
+      "isakmp.exchange-type": {
+        "name": "交換タイプ",
+        "help": "ISAKMP 交換タイプ"
+      },
+      "isakmp.hash": {
+        "name": "ハッシュ/PRF",
+        "help": "ISAKMP ハッシュまたは PRF アルゴリズム"
+      },
+      "isakmp.initiator-spi": {
+        "name": "イニシエーター SPI",
+        "help": "ISAKMP イニシエーターのセキュリティパラメーターインデックス"
+      },
+      "isakmp.responder-spi": {
+        "name": "レスポンダー SPI",
+        "help": "ISAKMP レスポンダーのセキュリティパラメーターインデックス"
+      },
+      "isakmp.vendor-id": {
+        "name": "ベンダー ID",
+        "help": "ISAKMP ベンダー識別子"
+      },
+      "isakmp.version": {
+        "name": "バージョン",
+        "help": "ISAKMP バージョン"
+      }
+    },
+    "strings": {
+      "isakmp.title": "ISAKMP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "isakmp": "ISAKMP"
+    },
+    "fields": {
+      "isakmp.auth-method": {
+        "name": "인증 방식",
+        "help": "ISAKMP 인증 방식"
+      },
+      "isakmp.dh-group": {
+        "name": "DH 그룹",
+        "help": "ISAKMP Diffie-Hellman 그룹 또는 키 교환 방식 (IKEv2 추가 키 교환 포함)"
+      },
+      "isakmp.encryption": {
+        "name": "암호화",
+        "help": "ISAKMP 암호화 알고리즘"
+      },
+      "isakmp.exchange-type": {
+        "name": "교환 유형",
+        "help": "ISAKMP 교환 유형"
+      },
+      "isakmp.hash": {
+        "name": "해시/PRF",
+        "help": "ISAKMP 해시 또는 PRF 알고리즘"
+      },
+      "isakmp.initiator-spi": {
+        "name": "개시자 SPI",
+        "help": "ISAKMP 개시자 보안 매개변수 인덱스"
+      },
+      "isakmp.responder-spi": {
+        "name": "응답자 SPI",
+        "help": "ISAKMP 응답자 보안 매개변수 인덱스"
+      },
+      "isakmp.vendor-id": {
+        "name": "벤더 ID",
+        "help": "ISAKMP 벤더 식별자"
+      },
+      "isakmp.version": {
+        "name": "버전",
+        "help": "ISAKMP 버전"
+      }
+    },
+    "strings": {
+      "isakmp.title": "ISAKMP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "isakmp": "ISAKMP"
+    },
+    "fields": {
+      "isakmp.auth-method": {
+        "name": "Método de autenticação",
+        "help": "Método de autenticação ISAKMP"
+      },
+      "isakmp.dh-group": {
+        "name": "Grupo DH",
+        "help": "Grupo Diffie-Hellman ou método de troca de chaves ISAKMP, incluindo trocas de chaves adicionais do IKEv2"
+      },
+      "isakmp.encryption": {
+        "name": "Criptografia",
+        "help": "Algoritmo de criptografia ISAKMP"
+      },
+      "isakmp.exchange-type": {
+        "name": "Tipo de troca",
+        "help": "Tipo de troca ISAKMP"
+      },
+      "isakmp.hash": {
+        "name": "Hash/PRF",
+        "help": "Algoritmo de hash ou PRF ISAKMP"
+      },
+      "isakmp.initiator-spi": {
+        "name": "SPI do iniciador",
+        "help": "Índice de parâmetros de segurança do iniciador ISAKMP"
+      },
+      "isakmp.responder-spi": {
+        "name": "SPI do respondente",
+        "help": "Índice de parâmetros de segurança do respondente ISAKMP"
+      },
+      "isakmp.vendor-id": {
+        "name": "ID do fornecedor",
+        "help": "Identificador do fornecedor ISAKMP"
+      },
+      "isakmp.version": {
+        "name": "Versão",
+        "help": "Versão ISAKMP"
+      }
+    },
+    "strings": {
+      "isakmp.title": "ISAKMP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "isakmp": "ISAKMP"
+    },
+    "fields": {
+      "isakmp.auth-method": {
+        "name": "认证方法",
+        "help": "ISAKMP 认证方法"
+      },
+      "isakmp.dh-group": {
+        "name": "DH 组",
+        "help": "ISAKMP Diffie-Hellman 组或密钥交换方法，包括 IKEv2 附加密钥交换"
+      },
+      "isakmp.encryption": {
+        "name": "加密",
+        "help": "ISAKMP 加密算法"
+      },
+      "isakmp.exchange-type": {
+        "name": "交换类型",
+        "help": "ISAKMP 交换类型"
+      },
+      "isakmp.hash": {
+        "name": "哈希/PRF",
+        "help": "ISAKMP 哈希或 PRF 算法"
+      },
+      "isakmp.initiator-spi": {
+        "name": "发起方 SPI",
+        "help": "ISAKMP 发起方安全参数索引"
+      },
+      "isakmp.responder-spi": {
+        "name": "响应方 SPI",
+        "help": "ISAKMP 响应方安全参数索引"
+      },
+      "isakmp.vendor-id": {
+        "name": "厂商 ID",
+        "help": "ISAKMP 厂商标识符"
+      },
+      "isakmp.version": {
+        "name": "版本",
+        "help": "ISAKMP 版本"
+      }
+    },
+    "strings": {
+      "isakmp.title": "ISAKMP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "isakmp": "ISAKMPway"
+    },
+    "fields": {
+      "isakmp.auth-method": {
+        "name": "Authway Ethodmay",
+        "help": "ISAKMPway authenticationway ethodmay"
+      },
+      "isakmp.dh-group": {
+        "name": "DHay Oupgray",
+        "help": "ISAKMPway Iffieday-Ellmanhay oupgray orway eykay exchangeway ethodmay, includingway IKEvway2 additionalway eykay exchangesway"
+      },
+      "isakmp.encryption": {
+        "name": "Encryptionway",
+        "help": "ISAKMPway encryptionway algorithmway"
+      },
+      "isakmp.exchange-type": {
+        "name": "Exchangeway Etypay",
+        "help": "ISAKMPway exchangeway etypay"
+      },
+      "isakmp.hash": {
+        "name": "Ashhay/PRFay",
+        "help": "ISAKMPway ashhay orway PRFay algorithmway"
+      },
+      "isakmp.initiator-spi": {
+        "name": "Initiatorway Ispay",
+        "help": "ISAKMPway initiatorway ecuritysay arameterpay indexway"
+      },
+      "isakmp.responder-spi": {
+        "name": "Esponderray Ispay",
+        "help": "ISAKMPway esponderray ecuritysay arameterpay indexway"
+      },
+      "isakmp.vendor-id": {
+        "name": "Endorvay IDway",
+        "help": "ISAKMPway endorvay identifierway"
+      },
+      "isakmp.version": {
+        "name": "Ersionvay",
+        "help": "ISAKMPway ersionvay"
+      }
+    },
+    "strings": {
+      "isakmp.title": "ISAKMPway"
+    }
+  }
+}

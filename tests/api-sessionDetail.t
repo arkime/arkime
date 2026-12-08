@@ -1,4 +1,4 @@
-use Test::More tests => 104;
+use Test::More tests => 114;
 
 use Cwd;
 use URI::Escape;
@@ -148,6 +148,31 @@ my $pwd = "*/pcap";
     $encodedId = uri_escape($id);
     $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/packets?line=false&ts=false&base=natural&image=true")->content;
     ok($sd =~ m{&lt;a href=http:&#47;&#47;link.com&gt;link&lt;&#47;a&gt;}s, "smtp-html encoding:natural image:true");
+
+# an IP row's menu names the real fields capture made: ip.X has country.X,
+# asn.X and rir.X (the email and dns views pass just X)
+    foreach my $ip ("email", "dns", "xff") {
+        $sdId = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("ip.$ip == EXISTS!"));
+        $id = $sdId->{data}->[0]->{id};
+        $sd = decode_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/detail")->content)->{html};
+        ok($sd =~ m{exportUnique\(&quot;ip\.$ip&quot;, 0\)}s && $sd =~ m{openSpiGraph\(&quot;country\.$ip&quot;\)}s && $sd =~ m{exportUnique\(&quot;rir\.$ip&quot;, 1\)}s, "ip.$ip menu fields");
+        ok($sd !~ m{&quot;(?:$ip|ip\.$ip)\.(?:country|asn|rir)&quot;}s && $sd !~ m{exportUnique\(&quot;$ip&quot;}s, "ip.$ip no made up fields");
+    }
+# an IP field that isn't ip.X keeps <exp>.country
+    $sdId = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("dhcp.requestIp == EXISTS!"));
+    $id = $sdId->{data}->[0]->{id};
+    $sd = decode_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/detail")->content)->{html};
+    ok($sd =~ m{openSpiGraph\(&quot;dhcp\.requestIp\.country&quot;\)}s, "dhcp.requestIp menu fields");
+    ok($sd =~ m{expr="dhcp\.requestIp"}s, "dhcp.requestIp value field");
+
+# the session JSON gives cert dates as ms on every sessions db, getSession's
+# added cert.* paths come from _source as ms not date strings
+    $sdId = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("cert.notbefore == EXISTS!"));
+    $id = $sdId->{data}->[0]->{id};
+    my $flat = viewerGet("/api/session/" . uri_escape($id) . "?flatten=1");
+    ok(($flat->{"cert.notBefore"}->[0] // 0) > 0 && ($flat->{"cert.notAfter"}->[0] // 0) > 0, "flatten cert dates are ms");
+    my $unflat = viewerGet("/api/session/" . uri_escape($id));
+    ok(($unflat->{cert}->[0]->{notBefore} // 0) > 0, "cert notBefore is ms");
 
 # bodyHash in session
     $sdId = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("file=$pwd/80211http.pcap"));
@@ -300,7 +325,7 @@ is (scalar @{$xssList->{data}}, 1, "dns xss session indexed");
 my $xssId = $xssList->{data}->[0]->{id};
 
 $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$xssId/detail")->content;
-ok($sd =~ m{Query A - &#123;constructor}s, "dns queryHost { escaped to &#123; in /detail");
+ok($sd =~ m{dns.queryTitle.{1,80}</span>&nbsp;A - &#123;constructor}s, "dns queryHost { escaped to &#123; in /detail");
 ok($sd !~ m{[^"]\{constructor}s, "dns queryHost has no raw { in /detail");
 
 sessionsDeleteByTag($noPcapIndex, $xssTag);
@@ -339,15 +364,16 @@ my $cvId = $cvList->{data}->[0]->{id};
 $sd = decode_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$cvId/detail")->content)->{html};
 ok($sd =~ m{<h4 class="session-card-title">Nice</h4>}s, "custom view title in /detail");
 ok($sd =~ m{exportUnique\(&quot;iscool&quot;, 0\)}s, "custom view field menu in /detail");
-ok($sd =~ m{\{name: "Is cool"\}}s, "custom view label in /detail");
+# menus use the field's full name in the page's language, else the view's label (views/mixins.pug fieldName)
+ok($sd =~ m{\{name: fieldName\("iscool", "Is cool"\)\}}s, "custom view label in /detail");
 ok($sd =~ m{value="yes"}s, "custom view value in /detail");
 
 my $cvEscaped = 'Evil\' + (7*191) + \'\\"\\u003cb\\u003e\\u007b\\u007bx\\u007d\\u007d';
-ok($sd =~ m{\{name: "\Q$cvEscaped\E"\}}s, "hostile label escaped in \$t text");
+ok($sd =~ m{\{name: fieldName\("evillabel", "\Q$cvEscaped\E"\)\}}s, "hostile label escaped in \$t text");
 ok($sd =~ m{exportUnique\(&quot;evillabel&quot;, 0\)}s, "hostile label field menu in /detail");
 ok($sd !~ m{'"<b>}s, "hostile label never raw in /detail");
 ok($sd !~ m{\{name: "\QEvil' + (7*191) + '"\E}s, "hostile label never breaks out of the name string");
-ok($sd =~ m{v-text="&quot;\QEvil' + (7*191) + '\E}s, "hostile label kept literal in dropdown text");
+ok($sd =~ m{v-text="fieldLabel\(&quot;evillabel&quot;, &quot;\QEvil' + (7*191) + '\E}s, "hostile label kept literal in dropdown text");
 ok($sd !~ m{Evil1337}s, "hostile label never evaluated as pug");
 
 # WISE views are pug from another server, the test WISE ones are all safe pug so they show

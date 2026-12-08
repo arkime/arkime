@@ -1,0 +1,411 @@
+{
+  "en": {
+    "groups": {
+      "krb5": "Kerberos"
+    },
+    "fields": {
+      "krb5.cname": {
+        "name": "cname"
+      },
+      "krb5.error": {
+        "name": "Error Code"
+      },
+      "krb5.etype": {
+        "name": "Encryption Type"
+      },
+      "krb5.msgType": {
+        "name": "Message Type"
+      },
+      "krb5.options": {
+        "name": "KDC Options"
+      },
+      "krb5.realm": {
+        "name": "Realm"
+      },
+      "krb5.sname": {
+        "name": "sname"
+      },
+      "krb5.ticketEtype": {
+        "name": "Ticket Encryption Type"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "krb5": "Kerberos"
+    },
+    "fields": {
+      "krb5.cname": {
+        "name": "cname",
+        "help": "Kerberos 5 cname"
+      },
+      "krb5.error": {
+        "name": "Fehlercode",
+        "help": "Kerberos 5-Fehlercode"
+      },
+      "krb5.etype": {
+        "name": "Verschlüsselungstyp",
+        "help": "Kerberos 5-Verschlüsselungstyp"
+      },
+      "krb5.msgType": {
+        "name": "Nachrichtentyp",
+        "help": "Beobachtete Kerberos-Nachrichtentypen (AS-REQ, AS-REP, TGS-REQ, TGS-REP, KRB-ERROR)"
+      },
+      "krb5.options": {
+        "name": "KDC-Optionen",
+        "help": "kdc-options-Flags der Kerberos-Anfrage"
+      },
+      "krb5.realm": {
+        "name": "Realm",
+        "help": "Kerberos 5-Realm"
+      },
+      "krb5.sname": {
+        "name": "sname",
+        "help": "Kerberos 5 sname"
+      },
+      "krb5.ticketEtype": {
+        "name": "Ticket-Verschlüsselungstyp",
+        "help": "Verschlüsselungstyp des Tickets in der KDC-Antwort"
+      }
+    },
+    "strings": {
+      "krb5.title": "Kerberos"
+    }
+  },
+  "es": {
+    "groups": {
+      "krb5": "Kerberos"
+    },
+    "fields": {
+      "krb5.cname": {
+        "name": "cname",
+        "help": "cname de Kerberos 5"
+      },
+      "krb5.error": {
+        "name": "Código de error",
+        "help": "Código de error de Kerberos 5"
+      },
+      "krb5.etype": {
+        "name": "Tipo de cifrado",
+        "help": "Tipo de cifrado de Kerberos 5"
+      },
+      "krb5.msgType": {
+        "name": "Tipo de mensaje",
+        "help": "Tipos de mensaje de Kerberos observados (AS-REQ, AS-REP, TGS-REQ, TGS-REP, KRB-ERROR)"
+      },
+      "krb5.options": {
+        "name": "Opciones KDC",
+        "help": "Flags kdc-options de la solicitud Kerberos"
+      },
+      "krb5.realm": {
+        "name": "Reino",
+        "help": "Reino de Kerberos 5"
+      },
+      "krb5.sname": {
+        "name": "sname",
+        "help": "sname de Kerberos 5"
+      },
+      "krb5.ticketEtype": {
+        "name": "Tipo de cifrado del ticket",
+        "help": "Tipo de cifrado del ticket en la respuesta del KDC"
+      }
+    },
+    "strings": {
+      "krb5.title": "Kerberos"
+    }
+  },
+  "et": {
+    "groups": {
+      "krb5": "Kerberos"
+    },
+    "fields": {
+      "krb5.cname": {
+        "name": "cname",
+        "help": "Kerberos 5 cname"
+      },
+      "krb5.error": {
+        "name": "Veakood",
+        "help": "Kerberos 5 veakood"
+      },
+      "krb5.etype": {
+        "name": "Krüpteerimise tüüp",
+        "help": "Kerberos 5 krüpteerimise tüüp"
+      },
+      "krb5.msgType": {
+        "name": "Sõnumi tüüp",
+        "help": "Nähtud Kerberose sõnumitüübid (AS-REQ, AS-REP, TGS-REQ, TGS-REP, KRB-ERROR)"
+      },
+      "krb5.options": {
+        "name": "KDC valikud",
+        "help": "Kerberose päringu kdc-options lipud"
+      },
+      "krb5.realm": {
+        "name": "Valdkond",
+        "help": "Kerberos 5 valdkond (realm)"
+      },
+      "krb5.sname": {
+        "name": "sname",
+        "help": "Kerberos 5 sname"
+      },
+      "krb5.ticketEtype": {
+        "name": "Pileti krüpteerimise tüüp",
+        "help": "KDC vastuses oleva pileti krüpteerimise tüüp"
+      }
+    },
+    "strings": {
+      "krb5.title": "Kerberos"
+    }
+  },
+  "fr": {
+    "groups": {
+      "krb5": "Kerberos"
+    },
+    "fields": {
+      "krb5.cname": {
+        "name": "cname",
+        "help": "cname Kerberos 5"
+      },
+      "krb5.error": {
+        "name": "Code d'erreur",
+        "help": "Code d'erreur Kerberos 5"
+      },
+      "krb5.etype": {
+        "name": "Type de chiffrement",
+        "help": "Type de chiffrement Kerberos 5"
+      },
+      "krb5.msgType": {
+        "name": "Type de message",
+        "help": "Types de message Kerberos observés (AS-REQ, AS-REP, TGS-REQ, TGS-REP, KRB-ERROR)"
+      },
+      "krb5.options": {
+        "name": "Options KDC",
+        "help": "Drapeaux kdc-options de la requête Kerberos"
+      },
+      "krb5.realm": {
+        "name": "Royaume",
+        "help": "Royaume Kerberos 5"
+      },
+      "krb5.sname": {
+        "name": "sname",
+        "help": "sname Kerberos 5"
+      },
+      "krb5.ticketEtype": {
+        "name": "Type de chiffrement du ticket",
+        "help": "Type de chiffrement du ticket dans la réponse du KDC"
+      }
+    },
+    "strings": {
+      "krb5.title": "Kerberos"
+    }
+  },
+  "ja": {
+    "groups": {
+      "krb5": "Kerberos"
+    },
+    "fields": {
+      "krb5.cname": {
+        "name": "cname",
+        "help": "Kerberos 5 cname"
+      },
+      "krb5.error": {
+        "name": "エラーコード",
+        "help": "Kerberos 5 エラーコード"
+      },
+      "krb5.etype": {
+        "name": "暗号化タイプ",
+        "help": "Kerberos 5 暗号化タイプ"
+      },
+      "krb5.msgType": {
+        "name": "メッセージタイプ",
+        "help": "検出された Kerberos メッセージタイプ（AS-REQ、AS-REP、TGS-REQ、TGS-REP、KRB-ERROR）"
+      },
+      "krb5.options": {
+        "name": "KDC オプション",
+        "help": "Kerberos リクエストの kdc-options フラグ"
+      },
+      "krb5.realm": {
+        "name": "レルム",
+        "help": "Kerberos 5 レルム"
+      },
+      "krb5.sname": {
+        "name": "sname",
+        "help": "Kerberos 5 sname"
+      },
+      "krb5.ticketEtype": {
+        "name": "チケット暗号化タイプ",
+        "help": "KDC 応答内のチケットの暗号化タイプ"
+      }
+    },
+    "strings": {
+      "krb5.title": "Kerberos"
+    }
+  },
+  "ko": {
+    "groups": {
+      "krb5": "Kerberos"
+    },
+    "fields": {
+      "krb5.cname": {
+        "name": "cname",
+        "help": "Kerberos 5 cname"
+      },
+      "krb5.error": {
+        "name": "오류 코드",
+        "help": "Kerberos 5 오류 코드"
+      },
+      "krb5.etype": {
+        "name": "암호화 유형",
+        "help": "Kerberos 5 암호화 유형"
+      },
+      "krb5.msgType": {
+        "name": "메시지 유형",
+        "help": "관찰된 Kerberos 메시지 유형 (AS-REQ, AS-REP, TGS-REQ, TGS-REP, KRB-ERROR)"
+      },
+      "krb5.options": {
+        "name": "KDC 옵션",
+        "help": "Kerberos 요청 kdc-options 플래그"
+      },
+      "krb5.realm": {
+        "name": "영역",
+        "help": "Kerberos 5 영역(Realm)"
+      },
+      "krb5.sname": {
+        "name": "sname",
+        "help": "Kerberos 5 sname"
+      },
+      "krb5.ticketEtype": {
+        "name": "티켓 암호화 유형",
+        "help": "KDC 응답에 포함된 티켓의 암호화 유형"
+      }
+    },
+    "strings": {
+      "krb5.title": "Kerberos"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "krb5": "Kerberos"
+    },
+    "fields": {
+      "krb5.cname": {
+        "name": "cname",
+        "help": "cname do Kerberos 5"
+      },
+      "krb5.error": {
+        "name": "Código de erro",
+        "help": "Código de erro do Kerberos 5"
+      },
+      "krb5.etype": {
+        "name": "Tipo de criptografia",
+        "help": "Tipo de criptografia do Kerberos 5"
+      },
+      "krb5.msgType": {
+        "name": "Tipo de mensagem",
+        "help": "Tipos de mensagem Kerberos observados (AS-REQ, AS-REP, TGS-REQ, TGS-REP, KRB-ERROR)"
+      },
+      "krb5.options": {
+        "name": "Opções KDC",
+        "help": "Flags kdc-options da solicitação Kerberos"
+      },
+      "krb5.realm": {
+        "name": "Realm",
+        "help": "Realm do Kerberos 5"
+      },
+      "krb5.sname": {
+        "name": "sname",
+        "help": "sname do Kerberos 5"
+      },
+      "krb5.ticketEtype": {
+        "name": "Tipo de criptografia do ticket",
+        "help": "Tipo de criptografia do ticket na resposta do KDC"
+      }
+    },
+    "strings": {
+      "krb5.title": "Kerberos"
+    }
+  },
+  "zh": {
+    "groups": {
+      "krb5": "Kerberos"
+    },
+    "fields": {
+      "krb5.cname": {
+        "name": "cname",
+        "help": "Kerberos 5 cname"
+      },
+      "krb5.error": {
+        "name": "错误代码",
+        "help": "Kerberos 5 错误代码"
+      },
+      "krb5.etype": {
+        "name": "加密类型",
+        "help": "Kerberos 5 加密类型"
+      },
+      "krb5.msgType": {
+        "name": "消息类型",
+        "help": "观察到的 Kerberos 消息类型（AS-REQ、AS-REP、TGS-REQ、TGS-REP、KRB-ERROR）"
+      },
+      "krb5.options": {
+        "name": "KDC 选项",
+        "help": "Kerberos 请求 kdc-options 标志"
+      },
+      "krb5.realm": {
+        "name": "域",
+        "help": "Kerberos 5 域（Realm）"
+      },
+      "krb5.sname": {
+        "name": "sname",
+        "help": "Kerberos 5 sname"
+      },
+      "krb5.ticketEtype": {
+        "name": "票据加密类型",
+        "help": "KDC 应答中票据的加密类型"
+      }
+    },
+    "strings": {
+      "krb5.title": "Kerberos"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "krb5": "Erberoskay"
+    },
+    "fields": {
+      "krb5.cname": {
+        "name": "amecnay",
+        "help": "Erberoskay 5 amecnay"
+      },
+      "krb5.error": {
+        "name": "Errorway Odecay",
+        "help": "Erberoskay 5 errorway odecay"
+      },
+      "krb5.etype": {
+        "name": "Encryptionway Etypay",
+        "help": "Erberoskay 5 encryptionway etypay"
+      },
+      "krb5.msgType": {
+        "name": "Essagemay Etypay",
+        "help": "Erberoskay essagemay estypay eensay (ASway-EQray, ASway-EPray, TGSay-EQray, TGSay-EPray, KRBay-ERRORway)"
+      },
+      "krb5.options": {
+        "name": "KDCay Optionsway",
+        "help": "Erberoskay equestray kdcay-optionsway agsflay"
+      },
+      "krb5.realm": {
+        "name": "Ealmray",
+        "help": "Erberoskay 5 Ealmray"
+      },
+      "krb5.sname": {
+        "name": "amesnay",
+        "help": "Erberoskay 5 amesnay"
+      },
+      "krb5.ticketEtype": {
+        "name": "Ickettay Encryptionway Etypay",
+        "help": "Encryptionway etypay ofway ethay ickettay inway ethay KDCay eplyray"
+      }
+    },
+    "strings": {
+      "krb5.title": "Erberoskay"
+    }
+  }
+}

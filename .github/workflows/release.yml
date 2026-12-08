@@ -134,7 +134,8 @@ jobs:
           cp ../ja4/ja4plus.c capture/plugins
           (cd capture/plugins; make)
           mv capture/plugins/ja4plus.so ja4plus.${{ env.ARKIME_ARCH }}.so
-          cp ../ja4/ja4plus.dashboard.json .
+          cp ../ja4/ja4plus.dashboard.json ../ja4/ja4plus.i18n.json .
+          tar czf ja4plus.${{ env.ARKIME_ARCH }}.tgz ja4plus.${{ env.ARKIME_ARCH }}.so ja4plus.dashboard.json ja4plus.i18n.json
           rm -f capture/plugins/ja4plus.c
 
       - name: package deb
@@ -161,7 +162,7 @@ jobs:
           files: |
             *.deb
             *.so
-            ja4plus.dashboard.json
+            ja4plus.*.tgz
             *.rpm
             *.zst
             NOTICE.txt
@@ -275,8 +276,9 @@ jobs:
               cp ../ja4/ja4plus.c capture/plugins
               (cd capture/plugins; gmake)
               mv capture/plugins/ja4plus.so ja4plus.freebsd-${arch}.so
-              cp ../ja4/ja4plus.dashboard.json .
-              ls -l *.so
+              cp ../ja4/ja4plus.dashboard.json ../ja4/ja4plus.i18n.json .
+              tar czf ja4plus.freebsd-${arch}.tgz ja4plus.freebsd-${arch}.so ja4plus.dashboard.json ja4plus.i18n.json
+              ls -l ja4plus.*
             fi
 
             # Clean up so we don't copy stuff back
@@ -295,7 +297,7 @@ jobs:
           files: |
             *.pkg
             *.so
-            ja4plus.dashboard.json
+            ja4plus.*.tgz
           body: |
             ### [Installation Instructions](https://arkime.com/install) | [6.x -> 7.x Upgrade Instructions](https://arkime.com/faq#how_do_i_upgrade_to_arkime_7) | [FAQ](https://arkime.com/faq) | [CHANGELOG](https://raw.githubusercontent.com/arkime/arkime/v${{ github.event.inputs.release_tag }}/CHANGELOG) | [JA4+ Install](https://arkime.com/ja4) | [Docker Install](https://arkime.com/docker)
 

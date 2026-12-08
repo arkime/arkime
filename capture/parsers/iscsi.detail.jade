@@ -1,5 +1,5 @@
 if (session.iscsi)
-  div.sessionDetailMeta.bold iSCSI
+  +sectionTitle("iscsi.title", "iSCSI")
   dl.sessionDetailMeta
     +arrayList(session.iscsi, "opcode", "Opcodes", "iscsi.opcode")
     +arrayList(session.iscsi, "opcodeName", "Opcode Names", "iscsi.opcodeName")

@@ -42,7 +42,7 @@ SPDX-License-Identifier: Apache-2.0
         <div
           v-if="groupFields.length"
           class="group-header">
-          {{ group }}
+          {{ $store.state.fieldGroupNames[group] || group }}
         </div>
         <v-list-item
           v-for="(field, idx) in groupFields"

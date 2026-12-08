@@ -1,5 +1,5 @@
 if (session.rtp)
-  div.sessionDetailMeta.bold RTP
+  +sectionTitle("rtp.title", "RTP")
   dl.sessionDetailMeta
     +arrayList(session.rtp, "ssrc", "SSRC", "rtp.ssrc")
     +arrayList(session.rtp, "payloadType", "Payload Type", "rtp.payload-type")

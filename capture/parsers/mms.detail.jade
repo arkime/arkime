@@ -1,5 +1,5 @@
 if (session.mms)
-  div.sessionDetailMeta.bold MMS
+  +sectionTitle("mms.title", "MMS")
   dl.sessionDetailMeta
     +arrayList(session.mms, "pduType", "PDU Types", "mms.pduType")
     +arrayList(session.mms, "service", "Services", "mms.service")

@@ -1,5 +1,5 @@
 if (session.test && (session.test.string || session.test.number || session.test.ip))
-  div.sessionDetailMeta.bold Test
+  +sectionTitle("test.title", "Test")
   dl.sessionDetailMeta
     -console.log(session.test);
     +arrayList(session.test, "number", "Number", "test.number")

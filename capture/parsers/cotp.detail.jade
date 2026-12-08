@@ -1,5 +1,5 @@
 if (session.cotp)
-  div.sessionDetailMeta.bold COTP
+  +sectionTitle("cotp.title", "COTP")
   dl.sessionDetailMeta
     +arrayList(session.cotp, "pdutype", "PDU Types", "cotp.pdutype")
     +arrayList(session.cotp, "srcTsap", "Source TSAPs", "cotp.srcTsap")

@@ -27,6 +27,7 @@ install:
 	$(MKDIR_P) "$(PLUGINDIR)"
 	$(INSTALL) *.so *.jade *.js $(PLUGINDIR)
 	$(INSTALL) -m 644 *.dashboard.json $(PLUGINDIR)
+	$(INSTALL) -m 644 *.i18n.json $(PLUGINDIR)
 	$(MKDIR_P) "$(PLUGINDIR)/writer-s3"
 	$(INSTALL) writer-s3/*.js $(PLUGINDIR)/writer-s3
 

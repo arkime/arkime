@@ -1,5 +1,5 @@
 if (session.ntp)
-  div.sessionDetailMeta.bold NTP
+  +sectionTitle("ntp.title", "NTP")
   dl.sessionDetailMeta
     +arrayList(session.ntp, "version", "Version", "ntp.version")
     +arrayList(session.ntp, "mode", "Mode", "ntp.mode")

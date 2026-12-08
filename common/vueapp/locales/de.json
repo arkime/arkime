@@ -3019,5 +3019,16 @@
     "cancelled": "abgebrochen",
     "tip": "Längste Abfrage {longest}, {elapsed} verstrichen, Stand {time}. Klicken, um alle Abfragen anzuzeigen.",
     "took": "Dauer: {ms}ms"
+  },
+  "fields": {
+    "selectorName": "{group} {name}",
+    "countName": "{name} Anzahl",
+    "countHelp": "Eindeutige Anzahl von {help}",
+    "geoName": "{name} GEO",
+    "geoHelp": "GeoIP-Land, berechnet aus: {help}",
+    "asnName": "{name} ASN",
+    "asnHelp": "GeoIP-ASN, berechnet aus: {help}",
+    "rirName": "{name} RIR",
+    "rirHelp": "Regionale Internet-Registry, berechnet aus: {help}"
   }
 }

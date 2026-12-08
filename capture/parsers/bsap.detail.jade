@@ -1,5 +1,5 @@
 if (session.bsap)
-  div.sessionDetailMeta.bold BSAP
+  +sectionTitle("bsap.title", "BSAP")
   dl.sessionDetailMeta
     +arrayList(session.bsap, "msgFunc", "Message Functions", "bsap.msgFunc")
     +arrayList(session.bsap, "appFunc", "Application Functions", "bsap.appFunc")

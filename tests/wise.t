@@ -1,5 +1,5 @@
 # WISE tests
-use Test::More tests => 207;
+use Test::More tests => 213;
 use ArkimeTest;
 use Cwd;
 use URI::Escape;
@@ -493,6 +493,15 @@ is ($wise, 'Received malformed packet');
 # Views
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/views")->content;
 eq_or_diff(from_json($wise), from_json('{"misp":"if (session.misp)\\n  div.sessionDetailMeta.bold MISP\\n  dl.sessionDetailMeta\\n    +arrayList(session.misp, \'server\', \'Server\', \'misp.server\')\\n    +arrayList(session.misp, \'eventId\', \'Event Id\', \'misp.event-id\')\\n    +arrayList(session.misp, \'event\', \'Event\', \'misp.event\')\\n    +arrayList(session.misp, \'threatLevel\', \'Threat Level\', \'misp.threat-level\')\\n    +arrayList(session.misp, \'category\', \'Category\', \'misp.category\')\\n    +arrayList(session.misp, \'org\', \'Org\', \'misp.org\')\\n    +arrayList(session.misp, \'tag\', \'Tag\', \'misp.tag\')\\n","sourceip":"if (session.sourceip)\\n  div.sessionDetailMeta.bold SourceIP.io\\n  dl.sessionDetailMeta\\n    +arrayList(session.sourceip, \'provider\', \'SourceIP.io Provider\', \'sourceip.provider\')\\n","cloud":"if (session.cloud)\\n  div.sessionDetailMeta.bold Public Cloud\\n  dl.sessionDetailMeta\\n    +arrayList(session.cloud, \'service\', \'Service\', \'cloud.service\')\\n    +arrayList(session.cloud, \'region\', \'Region\', \'cloud.region\')\\n","file:email":"if (session.wise)\\n  div.sessionDetailMeta.bold Wise\\n  dl.sessionDetailMeta\\n    +arrayList(session.wise, \'str\', \'Str\', \'wise.str\')\\n    +arrayList(session.wise, \'int\', \'Int\', \'wise.int\')\\n    +arrayList(session.wise, \'float\', \'Float\', \'wise.float\')\\n","file:mac":"if (session.nosuch.field)\\n  div.sessionDetailMeta.bold Throws\\n"}'), "views");
+
+# Field names in each language, source.misp.i18n.json beside source.misp.js and file:email's i18n setting
+$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/i18n")->content);
+is($wise->{en}->{fields}->{'misp.server'}->{name}, "Server", "i18n from source.misp.i18n.json");
+is($wise->{en}->{groups}->{misp}, "MISP", "i18n group from source.misp.i18n.json");
+is($wise->{en}->{fields}->{'wise.str'}->{name}, "String", "i18n from a section's i18n file");
+eq_or_diff($wise->{de}->{fields}->{'wise.str'}, {name => "Zeichenkette"}, "i18n de from a section's i18n file");
+is($wise->{de}->{strings}->{'file:email.title'}, "WISE-Test", "i18n de string");
+is($wise->{de}->{fields}->{'misp.event'}->{name}, "Ereignis", "i18n de from source.misp.i18n.json");
 
 # Fields
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/fields")->content;

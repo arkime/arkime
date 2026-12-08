@@ -12,8 +12,10 @@ const acorn = require('acorn');
 const TAGS = new Set(['div', 'span', 'dl', 'dt', 'dd', 'b', 'strong', 'em', 'i', 'br', 'h4', 'ul', 'li']);
 const ATTRS = new Set(['class', 'title', 'suffix']);
 const BADPROPS = new Set(['constructor', '__proto__', 'prototype']);
-// arrayList's later args are raw html and settings, so only the first 4
-const MIXINS = { arrayList: 4 };
+// arrayList's later args are raw html and settings, so only the first 4;
+// sectionTitle and viewText (a card title and a label in the page's
+// language) only set v-text
+const MIXINS = { arrayList: 4, sectionTitle: 2, viewText: 2 };
 // The detail html is compiled as a Vue template, so no {{ }} either
 const BADTEXT = /[<>{}]/;
 
@@ -98,7 +100,7 @@ function checkNode (n) {
 
 /**
  * Check that a view is safe pug: allowed tags and attributes with literal values, text without
- * html or Vue interpolation, if tests on session fields, and +arrayList calls. No code, interpolation,
+ * html or Vue interpolation, if tests on session fields, and +arrayList, +sectionTitle and +viewText calls. No code, interpolation,
  * includes, filters, each or other mixins.
  *
  * @param {string} view - The pug, indented as it will be in the session detail template
