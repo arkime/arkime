@@ -9,14 +9,19 @@ SPDX-License-Identifier: Apache-2.0
     <div
       v-if="error"
       class="error-div text-medium-emphasis">
-      <small>
-        {{ error || 'Network Error' }} - try
-        <a
-          @click="window.location.reload()"
-          class="cursor-pointer reload-btn me-2">
-          reloading the page
-        </a>
-      </small>
+      <i18n-t
+        keypath="eshealth.errorTry"
+        tag="small"
+        scope="global">
+        <template #error>
+          {{ error || $t('errors.networkError') }}
+        </template>
+        <template #reload>
+          <a
+            @click="window.location.reload()"
+            class="cursor-pointer reload-btn me-2">{{ $t('eshealth.reloadPage') }}</a>
+        </template>
+      </i18n-t>
       <v-tooltip activator="parent">{{ errorTitle }}</v-tooltip>
     </div> <!-- /error -->
 
@@ -106,7 +111,7 @@ export default {
       // truncate the error and show the full error in a title attribute
       let error = this.$store.state.esHealthError || '';
       if (typeof error !== 'string') {
-        return 'Error loading health';
+        return this.$t('eshealth.loadingError');
       }
       if (error.length > 50) {
         error = error.substring(0, 50) + '...';

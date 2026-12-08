@@ -40,7 +40,7 @@ SPDX-License-Identifier: Apache-2.0
       <cont3xt-field
         class="me-1 align-self-center"
         :id="id"
-        :options="{ copy: 'copy link' }"
+        :options="{ copy: $t('cont3xt.card.copyLink') }"
         :value="tidbit.value"
         :display="tidbit.displayValue" />
     </template>

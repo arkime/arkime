@@ -26,7 +26,7 @@ SPDX-License-Identifier: Apache-2.0
       <v-text-field
         v-model="searchTerm"
         prepend-inner-icon="mdi-magnify"
-        placeholder="Search clusters"
+        :placeholder="$t('parliament.searchClusters')"
         clearable
         density="compact"
         hide-details
@@ -1249,7 +1249,7 @@ export default {
       this.error = '';
 
       if (!this.newGroupTitle) {
-        this.error = 'A group must have a title';
+        this.error = this.$t('parliament.groupTitleErr');
         return;
       }
 
@@ -1266,7 +1266,7 @@ export default {
         this.focusGroupInput = false;
         this.parliament.groups.push(data.group);
       }).catch((error) => {
-        this.error = error || 'Unable to create group';
+        this.error = error || this.$t('parliament.createGroupErr');
       });
     },
     displayEditGroupForm (group) {
@@ -1277,7 +1277,7 @@ export default {
     },
     editGroup (group) {
       if (!group.newTitle) {
-        this.error = 'A group must have a title';
+        this.error = this.$t('parliament.groupTitleErr');
         return;
       }
 
@@ -1293,7 +1293,7 @@ export default {
         this.groupBeingEdited = undefined;
         this.focusGroupInput = false;
       }).catch((error) => {
-        this.error = error || 'Unable to update this group';
+        this.error = error || this.$t('parliament.updateGroupErr');
       });
     },
     deleteGroup (group) {
@@ -1307,7 +1307,7 @@ export default {
           ++index;
         }
       }).catch((error) => {
-        this.error = error || 'Unable to delete this group';
+        this.error = error || this.$t('parliament.deleteGroupErr');
       });
     },
     cancelUpdateGroup (group) {
@@ -1329,21 +1329,21 @@ export default {
       this.error = '';
 
       if (!group.newClusterTitle) {
-        this.error = 'A cluster must have a title';
+        this.error = this.$t('parliament.clusterTitleErr');
         return;
       }
       if (!group.newClusterUrl) {
-        this.error = 'A cluster must have a url';
+        this.error = this.$t('parliament.clusterUrlErr');
         return;
       }
       if (!group.newClusterUrl.startsWith('http') && !group.newClusterUrl.startsWith('/')) {
-        this.error = 'A cluster URL must start with http:// or /';
+        this.error = this.$t('parliament.clusterUrlFormatErr');
         return;
       }
       if (group.newClusterLocalUrl &&
           !group.newClusterLocalUrl.startsWith('http') &&
           !group.newClusterLocalUrl.startsWith('/')) {
-        this.error = 'A cluster local URL must start with http:// or /';
+        this.error = this.$t('parliament.clusterLocalUrlFormatErr');
         return;
       }
 
@@ -1367,7 +1367,7 @@ export default {
         group.clusters.push(data.cluster);
         this.cancelUpdateGroup(group);
       }).catch((error) => {
-        this.error = error || 'Unable to add a cluster to this group';
+        this.error = error || this.$t('parliament.addClusterErr');
       });
     },
     displayEditClusterForm (cluster) {
@@ -1385,22 +1385,22 @@ export default {
     },
     editCluster (group, cluster) {
       if (!cluster.newTitle) {
-        this.error = 'A cluster must have a title';
+        this.error = this.$t('parliament.clusterTitleErr');
         return;
       }
 
       if (!cluster.newUrl) {
-        this.error = 'A cluster must have a url';
+        this.error = this.$t('parliament.clusterUrlErr');
         return;
       }
       if (!cluster.newUrl.startsWith('http') && !cluster.newUrl.startsWith('/')) {
-        this.error = 'A cluster URL must start with http:// or /';
+        this.error = this.$t('parliament.clusterUrlFormatErr');
         return;
       }
       if (cluster.newLocalUrl &&
           !cluster.newLocalUrl.startsWith('http') &&
           !cluster.newLocalUrl.startsWith('/')) {
-        this.error = 'A cluster local URL must start with http:// or /';
+        this.error = this.$t('parliament.clusterLocalUrlFormatErr');
         return;
       }
 
@@ -1430,7 +1430,7 @@ export default {
         cluster.description = cluster.newDescription;
         this.cancelEditCluster();
       }).catch((error) => {
-        this.error = error || 'Unable to update this cluster';
+        this.error = error || this.$t('parliament.updateClusterErr');
       });
     },
     deleteCluster (group, cluster) {
@@ -1443,7 +1443,7 @@ export default {
 
         originalGroup.clusters.splice(index, 1);
       }).catch((error) => {
-        this.error = error || 'Unable to remove cluster from this group';
+        this.error = error || this.$t('parliament.removeClusterErr');
       });
     },
     showMoreIssues (cluster) {
@@ -1457,7 +1457,7 @@ export default {
       ParliamentService.acknowledgeIssues(this.issues[cluster.id]).then((data) => {
         this.issues[cluster.id] = [];
       }).catch((error) => {
-        this.error = error || 'Unable to acknowledge all of the issues in this cluster';
+        this.error = error || this.$t('parliament.ackAllErr');
       });
     },
     getIssueTrackingId (issue) {
@@ -1483,7 +1483,7 @@ export default {
         this.stats = data.results;
         this.$store.commit('setStats', data.results);
       }).catch((error) => {
-        this.error = error || 'Error fetching statistics for clusters in your Parliament';
+        this.error = error || this.$t('parliament.fetchStatsErr');
       });
     },
     loadIssues () {
@@ -1491,7 +1491,7 @@ export default {
       ParliamentService.getIssues({ map: true }).then((data) => {
         this.issues = data.results;
       }).catch((error) => {
-        this.error = error || 'Error fetching issues in your Parliament';
+        this.error = error || this.$t('parliament.fetchIssuesErr');
       });
     },
     startAutoRefresh () {
@@ -1553,7 +1553,7 @@ export default {
           }
 
           const group = this.parliament.groups[oldIdx];
-          const errorText = 'Error moving this group.';
+          const errorText = this.$t('parliament.moveGroupErr');
 
           if (!group) {
             this.error = errorText;
@@ -1595,7 +1595,7 @@ export default {
             const oldGroup = this.getGroup(oldGroupId);
             const newGroup = this.getGroup(newGroupId);
             const cluster = this.getCluster(oldGroupId, clusterId);
-            const errorText = 'Error moving this cluster.';
+            const errorText = this.$t('parliament.moveClusterErr');
 
             if (!oldGroup || !newGroup || !cluster) {
               this.error = errorText;

@@ -403,7 +403,7 @@ SPDX-License-Identifier: Apache-2.0
                                   v-if="hasMoreInfoFields"
                                   class="text-center"
                                   @click.stop="showAllInfoFields = true">
-                                  <strong>Show {{ $t('sessions.sessions.showMoreFields', filteredInfoFieldsCount - maxVisibleFields) }}</strong>
+                                  <strong>{{ $t('sessions.sessions.showMoreFields', filteredInfoFieldsCount - maxVisibleFields) }}</strong>
                                 </v-list-item>
                               </template>
                             </v-list>

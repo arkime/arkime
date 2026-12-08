@@ -238,7 +238,7 @@ export default {
         this.makeStatsGraph(metricName, interval);
       } catch (error) {
         console.error('Error loading time series libraries:', error);
-        this.error = 'Error loading time series libraries. Please try again later.';
+        this.error = this.$t('stats.timeSeriesLibError');
       }
     },
     makeStatsGraph (metricName, interval) {
@@ -268,7 +268,7 @@ export default {
             return callback(null, response);
           } catch (error) {
             console.log('Error fetching data for node:', nodeName, error);
-            return callback(new Error('Unable to load data'));
+            return callback(new Error(this.$t('errors.loadingFailed')));
           }
         }, nodeName);
       }

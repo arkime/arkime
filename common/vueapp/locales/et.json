@@ -111,7 +111,9 @@
     "clusterCount": "0 klastrit | 1 klaster | {count} klastrit",
     "nothingToSeeHere": "Siin pole midagi vaadata...",
     "percent": "protsent",
-    "notifierCount": "Ei teavita | Teavitab 1 teavitajal | Teavitab {count} teavitajal"
+    "notifierCount": "Ei teavita | Teavitab 1 teavitajal | Teavitab {count} teavitajal",
+    "retry": "Proovi uuesti",
+    "youCanceledSearch": "Sa tühistasid otsingu"
   },
   "navigation": {
     "arkime": "Arkime",
@@ -205,7 +207,11 @@
     "hideNode": "Peida sõlm",
     "links": "Lingid",
     "type": "Tüüp",
-    "resultSet": "Tulemuste hulk"
+    "resultSet": "Tulemuste hulk",
+    "srcAndDst": "Allikas ja sihtkoht",
+    "link": "Link",
+    "target": "Sihtkoht",
+    "both": "Mõlemad"
   },
   "hunts": {
     "title": "Jahi Tööde Ajalugu",
@@ -830,7 +836,9 @@
         "currentDashboard": "Praegune töölaud",
         "imported": "Töölaud edukalt imporditud",
         "importInvalid": "Vigane töölaua fail"
-      }
+      },
+      "exportChartFailed": "Diagrammi eksportimine PNG-na ebaõnnestus",
+      "exportSummaryFailed": "Kokkuvõtte eksportimine PNG-na ebaõnnestus"
     },
     "exports": {
       "filename": "Failinimi",
@@ -856,7 +864,8 @@
       "exportFieldsTip": "Komaga eraldatud loend kuvatavatest väljadest (avaldisvälja formaadis - vaata abilehte)",
       "exportFieldsHelp": "See on väljaavaldiste loend, palun konsulteeri väljaavaldiste väärtuste osas abilehega (klõpsa öökullil, seejärel väljade jaotisel)",
       "fields": "Väljad",
-      "noFieldsErr": "Kuvatavaid välju ei ole. Veendu, et seal on komaga eraldatud väljaavaldisväärtuste loend, palun konsulteeri väljaavaldisväärtuste osas abilehega (klõpsa öökullil, seejärel väljade jaotisel)."
+      "noFieldsErr": "Kuvatavaid välju ei ole. Veendu, et seal on komaga eraldatud väljaavaldisväärtuste loend, palun konsulteeri väljaavaldisväärtuste osas abilehega (klõpsa öökullil, seejärel väljade jaotisel).",
+      "opened": "Lõikepunkt avatud"
     },
     "packetOptions": {
       "packetOptions": "Paketi valikud",
@@ -943,7 +952,13 @@
         "hex": "Hex",
         "regex": "Regex",
         "hexregex": "Hex-regex"
-      }
+      },
+      "sharkNoOutput": "Selle seansi jaoks pole tsharki väljundit.",
+      "sharkNoMatch": "Ükski pakett ei vasta otsingule \"{filter}\"",
+      "sharkPacketNum": "Pakett {num}",
+      "requestAborted": "Päring katkestati",
+      "sharkNoBytes": "Selle paketi jaoks pole toorbaite.",
+      "sharkBytesTruncated": "Kuvatakse esimesed {shown} baiti {total} salvestatud baidist."
     },
     "field": {
       "cantLocate": "Me ei leia seda välja",
@@ -955,7 +970,12 @@
       "newSessions": "Uus seansside vaheleht",
       "newSessionsTip": "Ava uus seansside vaheleht, lisades päringuavaldisse {query}",
       "newSessionsOnly": "Uus seansside vaheleht (ainult selle väärtusega)",
-      "newSessionsOnlyTip": "Ava uus seansside vaheleht, kasutades päringuavaldisena {query}"
+      "newSessionsOnlyTip": "Ava uus seansside vaheleht, kasutades päringuavaldisena {query}",
+      "and": "ja",
+      "andNot": "ja mitte",
+      "or": "või",
+      "orNot": "või mitte",
+      "clickToApply": "Klõpsa, et rakendada {name}"
     },
     "sessions": {
       "openAll": "Ava kõik nähtavad seansid (kuni 50)",
@@ -1021,7 +1041,8 @@
       "noViewNameErr": "Vaate nime ei ole määratud.",
       "noExpressionErr": "Avaldist ei ole määratud.",
       "expandExpressionTip": "Ava suur tekstiala vaate avaldise jaoks."
-    }
+    },
+    "allSessions": "Kõik seansid"
   },
   "search": {
     "expression": "Otsingu avaldis",
@@ -1098,7 +1119,9 @@
     "timeOptions": "Aeg",
     "timeOptionsTip": "Kõik ajavahemiku valikud",
     "lastRange": "Viimased {range}",
-    "createSummary": "Loo kokkuvõte"
+    "createSummary": "Loo kokkuvõte",
+    "removeFromFieldHistory": "Eemalda {field} oma väljade ajaloost",
+    "actionsMenu": "Toimingute menüü"
   },
   "stats": {
     "noResults": "Teie otsingule ei vasta tulemusi.",
@@ -1383,7 +1406,8 @@
       "optimize": "Optimeeri",
       "drop": "Kustuta",
       "vacuum": "Vacuum Analyze"
-    }
+    },
+    "timeSeriesLibError": "Viga aegridade teekide laadimisel. Palun proovi hiljem uuesti."
   },
   "errors": {
     "loadingFailed": "Andmete laadimine ebaõnnestus",
@@ -1684,7 +1708,10 @@
       "logos": "Logod",
       "pickLogo": "Vali nendest logodest",
       "moreControlHtml": "Soovid rohkem kontrolli <small>(et muuta UI täiesti kasutuskõlbmatuks)</small>?",
-      "createCustom": "Loo oma kohandatud teema"
+      "createCustom": "Loo oma kohandatud teema",
+      "shiftyFound": "Yahaha! Sa leidsid mu!",
+      "shiftyOff": "Lülita mind välja",
+      "shiftyWatching": "Nüüd jälgin sind, kuni andmed laadivad"
     },
     "notifiers": {
       "helpViewer": "Konfigureeri teavitajad, mida saab lisada perioodilistele päringutele ja jahi töödele.",
@@ -1802,7 +1829,8 @@
       "verify": "Kinnita ja luba",
       "invalidCode": "Palun sisestage kehtiv 6-kohaline kood",
       "confirmDisable": "Sisestage kood keelamiseks",
-      "confirmUnenroll": "Keela 2FA"
+      "confirmUnenroll": "Keela 2FA",
+      "qrCodeAlt": "TOTP QR-kood"
     },
     "layoutEditor": {
       "title": "Muuda paigutust",
@@ -1919,7 +1947,9 @@
       "newShortcutType-string": "String(id)",
       "newShortcutType-number": "Number(id)",
       "shortcutFormUsersTip": "Komaga eraldatud kasutajate loend, kes saavad seda otseteed kasutada",
-      "shortcutFormUsersPlaceholder": "Komaga eraldatud kasutajate loend selle otsetee jagamiseks"
+      "shortcutFormUsersPlaceholder": "Komaga eraldatud kasutajate loend selle otsetee jagamiseks",
+      "searchPlaceholder": "Otsi otseteid",
+      "nameRequired": "Otsetee nimi on kohustuslik"
     },
     "views": {
       "title": "Vaated",
@@ -1949,8 +1979,11 @@
       "viewFormExpressionTip": "Otsingu avaldis sellele vaatele",
       "viewFormExpressionPlaceholder": "Vaate avaldis",
       "viewFormUsersTip": "Komaga eraldatud kasutajate loend, kes saavad seda vaadet kasutada",
-      "viewFormUsersPlaceholder": "Komaga eraldatud kasutajate loend"
-    }
+      "viewFormUsersPlaceholder": "Komaga eraldatud kasutajate loend",
+      "nameRequired": "Vaate nimi on kohustuslik"
+    },
+    "unknownField": "tundmatu väli",
+    "invalidUsers": "Neid kasutajaid ei saanud lisada: {users}"
   },
   "vis": {
     "hideViz": "See klaster on seadistatud peitma graafiku, kui päritakse {days} päeva või suurem ajavahemik",
@@ -1968,7 +2001,8 @@
     "capRestarts": "Püügi taaskäivitused",
     "capRestartsTip": "Lülita püügi protsessi algusaeg(ad)",
     "capNodeRestarted": "Püügi sõlm {node} alustas tööd ajal {when}",
-    "capMoreRestarts": "ja veel {count}"
+    "capMoreRestarts": "ja veel {count}",
+    "top10": "Top 10"
   },
   "eshealth": {
     "title": "Rakenduse info",
@@ -1983,7 +2017,10 @@
     "shards": "Kilde",
     "relocating": "Ümberpaigutavad Kilde",
     "unassigned": "Määramata Kilde",
-    "initializing": "Initsialiseerivad Kilde"
+    "initializing": "Initsialiseerivad Kilde",
+    "errorTry": "{error} - proovi {reload}",
+    "reloadPage": "leht uuesti laadida",
+    "loadingError": "Viga seisundi laadimisel"
   },
   "welcome": {
     "greeting": "Tere tulemast {userName}!",
@@ -2128,7 +2165,34 @@
     "arkimeEmpty": "Oh ei, Arkime on tühi! Pole andmeid otsimiseks.",
     "arkimeNoResults": "Tulemusi pole või ükski ei vasta teie otsingule teie ajavahemikus.",
     "arkimeEmptyView": "Ärge unustage! Teie otsingule on rakendatud vaade",
-    "unknownView": "tundmatu või kustutatud vaade"
+    "unknownView": "tundmatu või kustutatud vaade",
+    "keysQuery": "vii fookus päringuribale",
+    "keysTime": "vii fookus ajavahemiku valijale",
+    "keysSessions": "hüppa lehele Seansid",
+    "keysArkime": "hüppa lehele Arkime",
+    "keysSpiview": "hüppa lehele SPI Vaade",
+    "keysSpigraph": "hüppa lehele SPI Graafik",
+    "keysConnections": "hüppa ühenduste graafikule (SPI Graafik)",
+    "keysHelp": "hüppa Arkime abilehele",
+    "keysHunt": "hüppa Arkime lehele Jaht",
+    "keysSearch": "käivita otsing/värskenda",
+    "keysEsc": "eemalda fookus mis tahes sisendilt ja sulge see dialoog",
+    "keysDialog": "näitab sulle seda dialoogi, aga küllap sa seda juba teadsid",
+    "appInfoMissing": "Viga rakenduse info hankimisel! Arkime ei tööta ootuspäraselt.",
+    "notFoundSessions": "Äkki tahad otsida {link}?",
+    "notFoundSessionsLink": "seansse",
+    "notFoundHelp": "Või äkki vajad {link}?",
+    "notFoundHelpLink": "abi",
+    "watchingYou": "Ma jälgin sind",
+    "arkimeLogo": "Arkime logo",
+    "imHootin": "Ma huikan",
+    "upgradeBrowserTitle": "Ühildumatu brauser",
+    "upgradeBrowserSubtitle": "Palun uuenda!",
+    "upgradeBrowserSupported": "Milliseid brausereid toetatakse?",
+    "undefinedMessage": "määratlemata sõnum",
+    "zeroColumnTip": "Määra selle veeru väärtused nulliks.",
+    "avg": "Kesk.",
+    "total": "Kokku"
   },
   "parliament": {
     "newGroup": "Uus grupp",
@@ -2237,7 +2301,18 @@
       "message-lowDiskSpace": "Sõlmel {node} on vähe kettaruumi: {percent}% ({gb} GB vaba)",
       "message-lowDiskSpaceGB": "Sõlmel {node} on vähe kettaruumi: {gb} GB vaba ({percent}%)",
       "message-lowDiskSpaceES": "ES sõlmel {node} on vähe kettaruumi: {percent}% ({gb} GB vaba)",
-      "message-lowDiskSpaceESGB": "ES sõlmel {node} on vähe kettaruumi: {gb} GB vaba ({percent}%)"
+      "message-lowDiskSpaceESGB": "ES sõlmel {node} on vähe kettaruumi: {gb} GB vaba ({percent}%)",
+      "ackErr": "Seda probleemi ei saanud kinnitada",
+      "removeErr": "Seda probleemi ei saanud eemaldada",
+      "ignoreErr": "Seda probleemi ei saanud ignoreerida",
+      "unignoreErr": "Selle probleemi ignoreerimist ei saanud lõpetada",
+      "forever": "Igavesti",
+      "removeAllAckErr": "Viga kõigi kinnitatud probleemide eemaldamisel.",
+      "removeSelectedErr": "{count} probleemi ei saanud eemaldada",
+      "ackSelectedErr": "{count} probleemi ei saanud kinnitada",
+      "ignoreSelectedErr": "{count} probleemi ei saanud ignoreerida",
+      "unignoreSelectedErr": "{count} probleemi ignoreerimist ei saanud lõpetada",
+      "fetchErr": "Viga probleemide hankimisel. Allolevad probleemid on tõenäoliselt aegunud"
     },
     "settings": {
       "title": "Parliamenti seaded",
@@ -2279,8 +2354,30 @@
       "cont3xtUrlHtml": "Lisa navigeerimisribale nupp Cont3xt avamiseks",
       "parliamentHostname": "Parlamendi hostinimi",
       "parliamentHostnameHtml": "Seadistage Parlamendi hostinimi, et lisada igale hoiatusele link Parlamendi armatuurlauale",
-      "includeDashboardUrl": "kaasa parlamendi armatuurlaua url teavitustesse"
-    }
+      "includeDashboardUrl": "kaasa parlamendi armatuurlaua url teavitustesse",
+      "packetsUnit": "paketti",
+      "saved": "Teie seaded salvestati.",
+      "saveErr": "Viga teie seadete salvestamisel.",
+      "restored": "{type} vaikeseaded taastati.",
+      "restoreErr": "Viga {type} vaikeseadete taastamisel."
+    },
+    "searchClusters": "Otsi klastreid",
+    "groupTitleErr": "Grupil peab olema pealkiri",
+    "createGroupErr": "Gruppi ei saanud luua",
+    "updateGroupErr": "Seda gruppi ei saanud uuendada",
+    "deleteGroupErr": "Seda gruppi ei saanud kustutada",
+    "clusterTitleErr": "Klastril peab olema pealkiri",
+    "clusterUrlErr": "Klastril peab olema URL",
+    "clusterUrlFormatErr": "Klastri URL peab algama http:// või /",
+    "clusterLocalUrlFormatErr": "Klastri kohalik URL peab algama http:// või /",
+    "addClusterErr": "Sellesse gruppi ei saanud klastrit lisada",
+    "updateClusterErr": "Seda klastrit ei saanud uuendada",
+    "removeClusterErr": "Klastrit ei saanud sellest grupist eemaldada",
+    "ackAllErr": "Kõiki selle klastri probleeme ei saanud kinnitada",
+    "fetchStatsErr": "Viga teie Parlamendi klastrite statistika hankimisel",
+    "fetchIssuesErr": "Viga teie Parlamendi probleemide hankimisel",
+    "moveGroupErr": "Viga selle grupi teisaldamisel.",
+    "moveClusterErr": "Viga selle klastri teisaldamisel."
   },
   "cont3xt": {
     "404": {
@@ -2641,6 +2738,32 @@
       "customFieldNoPath": "Kohandatud väli ei suutnud teed luua. Kas \"field\" on määratud?",
       "linkedFieldNotFound": "Seotud välja „{field}“ ei leitud integratsioonist „{from}“",
       "unknownFieldType": "Tundmatu välja tüüp: „{type}“"
+    },
+    "card": {
+      "renderingArray": "Massiivi kuvamine...",
+      "renderingTable": "Tabeli kuvamine...",
+      "showLess": "näita vähem...",
+      "showAll": "näita KÕIKI",
+      "showMore": "näita rohkem...",
+      "careful": "(ettevaatust)",
+      "noIntegrations": "Integratsioone pole",
+      "pivotSearch": "Jätka otsingut allikas {source}",
+      "copyRawJson": "Kopeeri toor-JSON-ina",
+      "downloadRawJson": "Laadi alla toor-JSON-ina",
+      "missingCard": "Andmete kuvamiseks puudub teave.",
+      "missingCardHelp": "Veendu, et sinu integratsioonil on atribuut \"card\".",
+      "noData": "Andmed puuduvad",
+      "noRawData": "Kopeerimiseks pole toorandmeid!",
+      "togglePanel": "Lülita integratsioonide paneeli nähtavust",
+      "saveAsView": "Salvesta need integratsioonid vaatena",
+      "hoverDelay": "Hõljumise viivitus",
+      "searchTable": "Otsi tabeli väärtusi",
+      "searchingAll": "Otsing kõigilt väljadelt",
+      "searchingFields": "Otsing väljalt {fields} | Otsing väljadelt {fields}",
+      "unselectAll": "Tühista kõigi valik",
+      "copyLink": "kopeeri link",
+      "copyTableCsv": "Kopeeri tabel CSV-stringina",
+      "downloadTableCsv": "Laadi tabel alla CSV-na"
     }
   },
   "wise": {
@@ -3030,5 +3153,23 @@
     "asnHelp": "GeoIP ASN, arvutatud: {help}",
     "rirName": "{name} RIR",
     "rirHelp": "Regionaalne internetiregister, arvutatud: {help}"
+  },
+  "themePicker": {
+    "intro": "Vali teema või loo enda oma. Teemad salvestatakse sinu kontole ja kehtivad kõigis Arkime rakendustes.",
+    "dark": "tume",
+    "sampleText": "Näidistekst",
+    "accent": "aktsent",
+    "primary": "Peamine",
+    "secondary": "Teisene",
+    "hideColors": "Peida värvid",
+    "editColors": "Muuda värve",
+    "customEmpty": "Loo oma teema. Alustame teema {theme} koopiaga, et sul oleks toimiv alus, mida kohandada.",
+    "createCustom": "Loo kohandatud teema",
+    "customPreviewTitle": "Arkime (kohandatud)",
+    "loadFromTheme": "Laadi värvid teemast",
+    "swatchHelp": "Muutmiseks klõpsa värviruudul. Varjundid (heledam/tumedam) arvutatakse automaatselt.",
+    "editColor": "Muuda {color}",
+    "shareHelp": "Jaga seda teemat: kopeeri allolev kood või kleebi kellegi teise kood ja vajuta Enter (või klõpsa Rakenda), et see laadida.",
+    "copied": "Kopeeritud"
   }
 }

@@ -130,7 +130,7 @@ SPDX-License-Identifier: Apache-2.0
                   <div
                     class="map-legend"
                     v-if="mapExpanded && legend.length">
-                    <strong>Top 10</strong>&nbsp;
+                    <strong>{{ $t('vis.top10') }}</strong>&nbsp;
                     <span
                       v-for="(item, key) in legend"
                       :key="key"

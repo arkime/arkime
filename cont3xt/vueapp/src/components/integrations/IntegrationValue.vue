@@ -40,8 +40,8 @@ SPDX-License-Identifier: Apache-2.0
           @click="copy"
           variant="outlined"
           color="success"
-          v-tooltip="'Copy table as CSV string'"
-          title="Copy table as CSV string">
+          v-tooltip="$t('cont3xt.card.copyTableCsv')"
+          :title="$t('cont3xt.card.copyTableCsv')">
           <v-icon icon="mdi-content-copy mdi-fw" />
         </v-btn>
         <v-btn
@@ -50,8 +50,8 @@ SPDX-License-Identifier: Apache-2.0
           @click="download"
           variant="outlined"
           color="success"
-          v-tooltip="'Download table as CSV'"
-          title="Download table as CSV">
+          v-tooltip="$t('cont3xt.card.downloadTableCsv')"
+          :title="$t('cont3xt.card.downloadTableCsv')">
           <v-icon icon="mdi-download mdi-fw" />
         </v-btn>
       </div>

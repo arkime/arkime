@@ -1182,7 +1182,7 @@ export default {
           this.loading = false;
           if (!this.items.length) {
             // show a page error if there is no data on the page
-            this.error = 'You canceled the search';
+            this.error = this.$t('common.youCanceledSearch');
           }
           return;
         }

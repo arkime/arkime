@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 <template>
   <div>
     <h3 class="d-flex align-center">
-      <span class="flex-grow-1">Shortcuts</span>
+      <span class="flex-grow-1">{{ $t('settings.nav.shortcuts') }}</span>
       <v-btn
         color="success"
         variant="flat"
@@ -39,7 +39,7 @@ SPDX-License-Identifier: Apache-2.0
           prepend-inner-icon="mdi-magnify"
           :model-value="shortcutsQuery.search"
           @update:model-value="updateSearch"
-          placeholder="Search shortcuts" />
+          :placeholder="$t('settings.shortcuts.searchPlaceholder')" />
       </div>
       <v-btn-toggle
         v-if="user.roles.includes('arkimeAdmin')"
@@ -744,7 +744,7 @@ export default {
      * sets the shortcut form error if the form in invalid */
     validShortcutForm () {
       if (!this.newShortcutName) {
-        this.shortcutFormError = 'Shortcut name required';
+        this.shortcutFormError = this.$t('settings.shortcuts.nameRequired');
         return false;
       }
 
@@ -775,7 +775,7 @@ export default {
     displaySuccess (response) {
       let msg = resolveMessage(response, this.$t);
       if (response.invalidUsers && response.invalidUsers.length) {
-        msg += ` Could not add these users: ${response.invalidUsers.join(',')}`;
+        msg += ' ' + this.$t('settings.invalidUsers', { users: response.invalidUsers.join(',') });
       }
       this.$emit('display-message', { msg });
     }

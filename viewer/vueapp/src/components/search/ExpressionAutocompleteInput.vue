@@ -48,7 +48,7 @@ SPDX-License-Identifier: Apache-2.0
             <v-icon
               icon="mdi-close"
               class="float-right mt-1"
-              :title="`Remove ${value.exp} from your field history`"
+              :title="$t('search.removeFromFieldHistory', { field: value.exp })"
               @click.stop.prevent="removeFromFieldHistory(value)" />
           </a>
         </template>
@@ -73,7 +73,7 @@ SPDX-License-Identifier: Apache-2.0
       v-show="modelValue && loadingError">
       <a class="arkime-dropdown-item text-danger">
         <v-icon icon="mdi-alert" />&nbsp;
-        Error: {{ loadingError }}
+        {{ $t('common.error') }}: {{ loadingError }}
       </a>
     </div>
     <div
@@ -84,7 +84,7 @@ SPDX-License-Identifier: Apache-2.0
         <v-icon
           icon="mdi-loading"
           class="mdi-spin" />&nbsp;
-        Loading...
+        {{ $t('common.loading') }}
       </a>
     </div>
   </Teleport>

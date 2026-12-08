@@ -39,7 +39,7 @@ SPDX-License-Identifier: Apache-2.0
               v-if="theme.dark"
               size="x-small"
               class="ms-2">
-              dark
+              {{ $t('themePicker.dark') }}
             </v-chip>
           </v-card-title>
           <div
@@ -78,7 +78,7 @@ SPDX-License-Identifier: Apache-2.0
                 icon="mdi-cog"
                 size="x-small"
                 class="me-1" />
-              <span class="theme-card__subnavbar-title">Settings</span>
+              <span class="theme-card__subnavbar-title">{{ $t('common.settings') }}</span>
             </div>
             <div
               class="theme-card__body"
@@ -87,11 +87,11 @@ SPDX-License-Identifier: Apache-2.0
                 color: theme.colors.foreground
               }">
               <div class="theme-card__row">
-                Sample text
+                {{ $t('themePicker.sampleText') }}
                 <span
                   class="theme-card__accent"
                   :style="{ color: theme.colors['foreground-accent'] }">
-                  accent
+                  {{ $t('themePicker.accent') }}
                 </span>
               </div>
               <div class="theme-card__btn-row">
@@ -100,13 +100,13 @@ SPDX-License-Identifier: Apache-2.0
                   :style="{
                     background: theme.colors.primary,
                     color: theme.colors['on-primary']
-                  }">Primary</span>
+                  }">{{ $t('themePicker.primary') }}</span>
                 <span
                   class="theme-card__btn"
                   :style="{
                     background: theme.colors.secondary,
                     color: theme.colors['on-secondary']
-                  }">Secondary</span>
+                  }">{{ $t('themePicker.secondary') }}</span>
               </div>
             </div>
           </div>
@@ -127,7 +127,7 @@ SPDX-License-Identifier: Apache-2.0
               :icon="modelValue === 'custom1' ? '$radioOn' : '$radioOff'"
               :color="modelValue === 'custom1' ? 'primary' : undefined"
               class="me-2" />
-            <span class="theme-card__name">Custom</span>
+            <span class="theme-card__name">{{ $t('common.custom') }}</span>
             <v-spacer />
             <v-btn
               v-if="customTheme"
@@ -137,7 +137,7 @@ SPDX-License-Identifier: Apache-2.0
               <v-icon
                 :icon="editorOpen ? '$collapse' : '$expand'"
                 class="me-1" />
-              {{ editorOpen ? 'Hide colors' : 'Edit colors' }}
+              {{ editorOpen ? $t('themePicker.hideColors') : $t('themePicker.editColors') }}
             </v-btn>
           </v-card-title>
 
@@ -145,11 +145,15 @@ SPDX-License-Identifier: Apache-2.0
           <div
             v-if="!customTheme"
             class="theme-card__custom-empty">
-            <p class="mb-3 text-medium-emphasis">
-              Build your own theme. We'll start with a copy of
-              <strong>{{ activeThemeName }}</strong> so you have a
-              working baseline to tweak.
-            </p>
+            <i18n-t
+              keypath="themePicker.customEmpty"
+              tag="p"
+              class="mb-3 text-medium-emphasis"
+              scope="global">
+              <template #theme>
+                <strong>{{ activeThemeName }}</strong>
+              </template>
+            </i18n-t>
             <v-btn
               size="large"
               color="primary"
@@ -158,7 +162,7 @@ SPDX-License-Identifier: Apache-2.0
               <v-icon
                 start
                 icon="$plus" />
-              Create custom theme
+              {{ $t('themePicker.createCustom') }}
             </v-btn>
           </div>
 
@@ -174,7 +178,7 @@ SPDX-License-Identifier: Apache-2.0
               <span
                 class="theme-card__navbar-title"
                 :style="{ color: customTheme.colors['on-primary'] || '#fff' }">
-                Arkime (custom)
+                {{ $t('themePicker.customPreviewTitle') }}
               </span>
               <span class="theme-card__navbar-spacer" />
               <span
@@ -197,7 +201,7 @@ SPDX-License-Identifier: Apache-2.0
                 icon="mdi-cog"
                 size="x-small"
                 class="me-1" />
-              <span class="theme-card__subnavbar-title">Settings</span>
+              <span class="theme-card__subnavbar-title">{{ $t('common.settings') }}</span>
             </div>
             <div
               class="theme-card__body"
@@ -206,11 +210,11 @@ SPDX-License-Identifier: Apache-2.0
                 color: customTheme.colors.foreground
               }">
               <div class="theme-card__row">
-                Sample text
+                {{ $t('themePicker.sampleText') }}
                 <span
                   class="theme-card__accent"
                   :style="{ color: customTheme.colors['foreground-accent'] }">
-                  accent
+                  {{ $t('themePicker.accent') }}
                 </span>
               </div>
               <div class="theme-card__btn-row">
@@ -219,13 +223,13 @@ SPDX-License-Identifier: Apache-2.0
                   :style="{
                     background: customTheme.colors.primary,
                     color: customTheme.colors['on-primary']
-                  }">Primary</span>
+                  }">{{ $t('themePicker.primary') }}</span>
                 <span
                   class="theme-card__btn"
                   :style="{
                     background: customTheme.colors.secondary,
                     color: customTheme.colors['on-secondary']
-                  }">Secondary</span>
+                  }">{{ $t('themePicker.secondary') }}</span>
               </div>
             </div>
           </div>
@@ -245,7 +249,7 @@ SPDX-License-Identifier: Apache-2.0
                   color="primary"
                   variant="tonal"
                   class="mb-3">
-                  Load colors from theme
+                  {{ $t('themePicker.loadFromTheme') }}
                   <v-icon
                     end
                     icon="$expand" />
@@ -267,8 +271,7 @@ SPDX-License-Identifier: Apache-2.0
             </v-menu>
 
             <p class="text-caption text-medium-emphasis mb-2">
-              Click a swatch to edit. Shade variants (lighter/darker)
-              are computed automatically.
+              {{ $t('themePicker.swatchHelp') }}
             </p>
             <v-row
               v-for="(group, gi) in EDITABLE_GROUPS"
@@ -290,7 +293,7 @@ SPDX-License-Identifier: Apache-2.0
                         v-bind="activatorProps"
                         class="theme-card__editor-swatch"
                         :style="{ background: customTheme.colors[key] || '#000' }"
-                        :title="`Edit ${key}`" />
+                        :title="$t('themePicker.editColor', { color: key })" />
                     </template>
                     <template #default="{ isActive }">
                       <v-card class="theme-card__color-popover pa-2">
@@ -310,7 +313,7 @@ SPDX-License-Identifier: Apache-2.0
                             <v-icon
                               start
                               icon="$complete" />
-                            Apply
+                            {{ $t('common.apply') }}
                           </v-btn>
                         </div>
                       </v-card>
@@ -324,8 +327,7 @@ SPDX-License-Identifier: Apache-2.0
             <!-- shareable code: copy this to share, paste a string to apply -->
             <v-divider class="my-3" />
             <p class="text-caption text-medium-emphasis mb-1">
-              Share this theme: copy the code below, or paste someone
-              else's code and press Enter (or click Apply) to load it.
+              {{ $t('themePicker.shareHelp') }}
             </p>
             <div class="theme-card__share-row">
               <v-text-field
@@ -348,7 +350,7 @@ SPDX-License-Identifier: Apache-2.0
                   v-if="copyStatus === 'ok'"
                   start
                   icon="$complete" />
-                {{ copyStatus === 'ok' ? 'Copied' : 'Copy' }}
+                {{ copyStatus === 'ok' ? $t('themePicker.copied') : $t('common.copy') }}
               </v-btn>
               <v-btn
                 size="large"
@@ -356,7 +358,7 @@ SPDX-License-Identifier: Apache-2.0
                 variant="tonal"
                 class="ms-2"
                 @click="applyShareInput">
-                Apply
+                {{ $t('common.apply') }}
               </v-btn>
             </div>
           </div>

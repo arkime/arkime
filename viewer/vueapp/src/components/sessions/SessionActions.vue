@@ -15,7 +15,7 @@ SPDX-License-Identifier: Apache-2.0
     <v-icon
       icon="mdi-source-branch"
       class="me-1" />
-    All Sessions
+    {{ $t('sessions.allSessions') }}
   </v-btn>
 
   <v-menu>

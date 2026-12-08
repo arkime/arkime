@@ -335,7 +335,7 @@ SPDX-License-Identifier: Apache-2.0
               density="comfortable"
               class="action-menu-dropdown"
               :style="primaryBtnStyle"
-              title="Actions menu">
+              :title="$t('search.actionsMenu')">
               <v-icon icon="mdi-menu-down" />
             </v-btn>
           </template>

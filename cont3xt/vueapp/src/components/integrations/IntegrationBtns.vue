@@ -44,7 +44,7 @@ SPDX-License-Identifier: Apache-2.0
         variant="light"
         class="d-flex align-center"
         :class="{'mb-1': marginBottom}">
-        <span>No Integrations</span>
+        <span>{{ $t('cont3xt.card.noIntegrations') }}</span>
       </c3-badge>
     </template>
   </div>

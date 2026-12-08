@@ -545,7 +545,7 @@ SPDX-License-Identifier: Apache-2.0
                 <label
                   id="spiGraphFieldSetting"
                   class="arkime-badge arkime-badge--info cursor-help">
-                  {{ spiGraphTypeahead || 'unknown field' }}
+                  {{ spiGraphTypeahead || $t('settings.unknownField') }}
                   <v-tooltip activator="#spiGraphFieldSetting">{{ spiGraphField.help }}</v-tooltip>
                 </label>
               </h4>
@@ -584,7 +584,7 @@ SPDX-License-Identifier: Apache-2.0
                 <label
                   class="arkime-badge arkime-badge--info cursor-help"
                   id="connSrcFieldSetting">
-                  {{ connSrcFieldTypeahead || 'unknown field' }}
+                  {{ connSrcFieldTypeahead || $t('settings.unknownField') }}
                   <v-tooltip activator="#connSrcFieldSetting">{{ connSrcField.help }}</v-tooltip>
                 </label>
               </h4>
@@ -623,7 +623,7 @@ SPDX-License-Identifier: Apache-2.0
                 <label
                   class="arkime-badge arkime-badge--info cursor-help"
                   id="connDstFieldSetting">
-                  {{ connDstFieldTypeahead || 'unknown field' }}
+                  {{ connDstFieldTypeahead || $t('settings.unknownField') }}
                   <v-tooltip activator="#connDstFieldSetting">{{ connDstField.help }}</v-tooltip>
                 </label>
               </h4>
@@ -665,7 +665,7 @@ SPDX-License-Identifier: Apache-2.0
                     @click="timelineFilterSelected(filter)"
                     :id="filter.dbField + 'DataFilterBadge'">
                     <v-icon icon="mdi-close" />
-                    {{ filter.friendlyName || 'unknown field' }}
+                    {{ filter.friendlyName || $t('settings.unknownField') }}
                     <v-tooltip :activator="`[id='${filter.dbField}DataFilterBadge']`">{{ filter.help }}</v-tooltip>
                   </label>
                 </template>
@@ -1077,11 +1077,10 @@ SPDX-License-Identifier: Apache-2.0
           v-if="visibleTab === 'theme'"
           id="theme">
           <h1 class="mb-3">
-            Themes
+            {{ $t('settings.nav.themes') }}
           </h1>
           <p class="text-medium-emphasis mb-4">
-            Choose a theme or build your own. Themes are saved to your
-            account and apply across all Arkime apps.
+            {{ $t('themePicker.intro') }}
           </p>
 
           <!-- theme picker (incl. Custom card) -->
@@ -1128,18 +1127,18 @@ SPDX-License-Identifier: Apache-2.0
           <div v-if="settings.shiftyEyes">
             <hr>
             <h3>
-              Yahaha! You found me!
+              {{ $t('settings.themes.shiftyFound') }}
               <v-btn
                 color="primary"
                 variant="flat"
                 size="large"
                 class="ms-2"
                 @click="toggleShiftyEyes">
-                Turn Me Off
+                {{ $t('settings.themes.shiftyOff') }}
               </v-btn>
             </h3>
             <p>
-              I am now watching you while data loads
+              {{ $t('settings.themes.shiftyWatching') }}
             </p>
             <img :src="watching">
           </div>
@@ -1305,7 +1304,7 @@ SPDX-License-Identifier: Apache-2.0
               <img
                 v-if="totpQRDataUrl"
                 :src="totpQRDataUrl"
-                alt="TOTP QR Code"
+                :alt="$t('settings.totp.qrCodeAlt')"
                 class="rounded p-2"
                 style="border: 1px solid rgb(var(--v-theme-foreground)); background-color: rgb(var(--v-theme-background));">
               <span

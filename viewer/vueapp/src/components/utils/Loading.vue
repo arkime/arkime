@@ -18,13 +18,13 @@ SPDX-License-Identifier: Apache-2.0
       @click="bounce"
       :src="watching"
       :class="{'bouncing':bouncing, 'shifty-eyes': shiftyEyes}"
-      :title="shiftyEyes ? 'I\'m watching you' : 'Arkime Logo'">
+      :title="shiftyEyes ? $t('utils.watchingYou') : $t('utils.arkimeLogo')">
     <div
       class="loader-section rectangle"
       :class="{'tall-rectangle':canCancel}">
       <div class="im-hootin text-center">
         <h4 :class="{'blinking':bouncing}">
-          I'm hootin
+          {{ $t('utils.imHootin') }}
         </h4>
         <div
           v-if="canCancel"
@@ -35,7 +35,7 @@ SPDX-License-Identifier: Apache-2.0
             density="comfortable"
             :style="primaryBtnStyle"
             @click="cancel">
-            cancel
+            {{ $t('common.cancel') }}
           </v-btn>
         </div>
       </div>

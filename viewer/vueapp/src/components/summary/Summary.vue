@@ -1222,7 +1222,7 @@ const exportChart = async (svgId, filename) => {
       }
     );
   } catch (err) {
-    error.value = 'Failed to export chart as PNG';
+    error.value = t('sessions.summary.exportChartFailed');
   }
 };
 
@@ -1398,7 +1398,7 @@ const exportAllPNG = async () => {
       URL.revokeObjectURL(url);
     });
   } catch (err) {
-    error.value = 'Failed to export summary as PNG';
+    error.value = t('sessions.summary.exportSummaryFailed');
   }
 };
 

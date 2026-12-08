@@ -14,14 +14,14 @@ SPDX-License-Identifier: Apache-2.0
         color="primary"
         size="small" />
       <strong class="flex-grow-1 text-body-2">
-        Link
+        {{ $t('connections.link') }}
       </strong>
       <v-btn
         icon="mdi-close"
         size="x-small"
         variant="text"
         density="comfortable"
-        aria-label="Close"
+        :aria-label="$t('common.close')"
         @click="$emit('close')" />
     </div>
 
@@ -31,7 +31,7 @@ SPDX-License-Identifier: Apache-2.0
          values never wrap around the connector -->
     <div class="connections-popup-endpoints px-3 py-2">
       <div class="connections-popup-endpoint">
-        <span class="connections-popup-endpoint-label text-primary">Source</span>
+        <span class="connections-popup-endpoint-label text-primary">{{ $t('common.source') }}</span>
         <arkime-session-field
           :value="dataLink.source.id"
           :session="dataLink"
@@ -44,7 +44,7 @@ SPDX-License-Identifier: Apache-2.0
         size="small"
         class="text-medium-emphasis connections-popup-arrow" />
       <div class="connections-popup-endpoint">
-        <span class="connections-popup-endpoint-label text-secondary">Target</span>
+        <span class="connections-popup-endpoint-label text-secondary">{{ $t('connections.target') }}</span>
         <arkime-session-field
           :value="dataLink.target.id"
           :session="dataLink"

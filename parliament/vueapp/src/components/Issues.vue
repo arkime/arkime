@@ -369,7 +369,7 @@ SPDX-License-Identifier: Apache-2.0
                 {{ moment(issue.ignoreUntil, 'YYYY/MM/DD HH:mm:ss') }}
               </span>
               <span v-if="issue.ignoreUntil === -1">
-                Forever
+                {{ $t('parliament.issue.forever') }}
               </span>
             </td>
             <td>
@@ -690,7 +690,7 @@ export default {
             this.loadData(); // fetch new issues
           })
           .catch((error) => {
-            this.error = error || 'Error removing all acknowledged issues.';
+            this.error = error || this.$t('parliament.issue.removeAllAckErr');
           });
       }
     },
@@ -705,7 +705,7 @@ export default {
           this.loadData(); // fetch new issues
         })
         .catch((error) => {
-          this.error = error || `Unable to remove ${selectedIssues.length} issues`;
+          this.error = error || this.$t('parliament.issue.removeSelectedErr', { count: selectedIssues.length });
         });
     },
     toggleIssue (issue, index) {
@@ -765,7 +765,7 @@ export default {
           }
         })
         .catch((error) => {
-          this.error = error || `Unable to acknowledge ${selectedIssues.length} issues`;
+          this.error = error || this.$t('parliament.issue.ackSelectedErr', { count: selectedIssues.length });
         });
     },
     ignoreIssues: function (forMs) {
@@ -783,7 +783,7 @@ export default {
           }
         })
         .catch((error) => {
-          this.error = error || `Unable to ignore ${selectedIssues.length} issues`;
+          this.error = error || this.$t('parliament.issue.ignoreSelectedErr', { count: selectedIssues.length });
         });
     },
     removeIgnore: function () {
@@ -801,7 +801,7 @@ export default {
           }
         })
         .catch((error) => {
-          this.error = error || `Unable to unignore ${selectedIssues.length} issues`;
+          this.error = error || this.$t('parliament.issue.unignoreSelectedErr', { count: selectedIssues.length });
         });
     },
     /* Fired by the shared Pagination component (page-size select or
@@ -852,7 +852,7 @@ export default {
         this.recordsTotal = data.recordsFiltered;
       }).catch((error) => {
         this.loading = false;
-        this.error = error || 'Error fetching issues. The issues below are likely out of date';
+        this.error = error || this.$t('parliament.issue.fetchErr');
       });
     },
     firstPage: function () {

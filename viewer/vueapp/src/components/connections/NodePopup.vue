@@ -26,7 +26,7 @@ SPDX-License-Identifier: Apache-2.0
         size="x-small"
         variant="text"
         density="comfortable"
-        aria-label="Close"
+        :aria-label="$t('common.close')"
         @click="$emit('close')" />
     </div>
 
@@ -41,7 +41,7 @@ SPDX-License-Identifier: Apache-2.0
           size="x-small"
           variant="tonal"
           label>
-          {{ ['', 'Source', 'Target', 'Both'][dataNode.type] }}
+          {{ ['', $t('common.source'), $t('connections.target'), $t('connections.both')][dataNode.type] }}
         </v-chip>
       </dd>
 
@@ -81,7 +81,7 @@ SPDX-License-Identifier: Apache-2.0
 
       <template v-if="baselineDate !== '0'">
         <dt>{{ $t('connections.resultSet') }}</dt>
-        <dd>{{ ['', '✨ Actual', '🚫 Baseline', 'Both'][dataNode.inresult] }}</dd>
+        <dd>{{ ['', '✨ ' + $t('connections.baselineVis-actual'), '🚫 ' + $t('connections.baselineVis-actualold'), $t('connections.both')][dataNode.inresult] }}</dd>
       </template>
     </dl>
 

@@ -169,7 +169,7 @@ const openIntersectionAction = () => {
   // or if it does, you might want to await it and handle potential errors.
   // For now, following the original logic.
   SessionsService.viewIntersection(data, route.query);
-  emit('done', 'Intersection opened', true, true); // Emit the done event with a message
+  emit('done', t('sessions.intersection.opened'), true, true); // Emit the done event with a message
 };
 
 </script>

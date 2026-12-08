@@ -111,7 +111,9 @@
     "clusterCount": "0 clusters | 1 cluster | {count} clusters",
     "nothingToSeeHere": "Rien à voir ici...",
     "percent": "pourcentage",
-    "notifierCount": "Pas de notification | Notification sur 1 notificateur | Notification sur {count} notificateurs"
+    "notifierCount": "Pas de notification | Notification sur 1 notificateur | Notification sur {count} notificateurs",
+    "retry": "Réessayer",
+    "youCanceledSearch": "Vous avez annulé la recherche"
   },
   "navigation": {
     "arkime": "Arkime",
@@ -205,7 +207,11 @@
     "hideNode": "Masquer le nœud",
     "links": "Liens",
     "type": "Type",
-    "resultSet": "Ensemble de résultats"
+    "resultSet": "Ensemble de résultats",
+    "srcAndDst": "Source et dest",
+    "link": "Lien",
+    "target": "Cible",
+    "both": "Les deux"
   },
   "hunts": {
     "title": "Historique des tâches de chasse",
@@ -830,7 +836,9 @@
         "currentDashboard": "Tableau de bord actuel",
         "imported": "Tableau de bord importé avec succès",
         "importInvalid": "Fichier de tableau de bord invalide"
-      }
+      },
+      "exportChartFailed": "Échec de l'export du graphique en PNG",
+      "exportSummaryFailed": "Échec de l'export du résumé en PNG"
     },
     "exports": {
       "filename": "Nom de fichier",
@@ -856,7 +864,8 @@
       "exportFieldsTip": "Liste des champs à afficher séparés par des virgules (au format de champ d'expression - voir page d'aide)",
       "exportFieldsHelp": "Ceci est une liste d'expressions de champ, veuillez consulter la page d'aide pour les valeurs d'expression de champ (cliquez sur la chouette, puis sur la section des champs)",
       "fields": "Champs",
-      "noFieldsErr": "Aucun champ à afficher. Assurez-vous qu'il y a une liste de valeurs d'expression de champ séparées par des virgules, veuillez consulter la page d'aide pour les valeurs d'expression de champ (cliquez sur la chouette, puis sur la section des champs)."
+      "noFieldsErr": "Aucun champ à afficher. Assurez-vous qu'il y a une liste de valeurs d'expression de champ séparées par des virgules, veuillez consulter la page d'aide pour les valeurs d'expression de champ (cliquez sur la chouette, puis sur la section des champs).",
+      "opened": "Intersection ouverte"
     },
     "packetOptions": {
       "packetOptions": "Options de paquets",
@@ -943,7 +952,13 @@
         "hex": "Hex",
         "regex": "Regex",
         "hexregex": "Regex hex"
-      }
+      },
+      "sharkNoOutput": "Aucune sortie tshark pour cette session.",
+      "sharkNoMatch": "Aucun paquet ne correspond à « {filter} »",
+      "sharkPacketNum": "Paquet {num}",
+      "requestAborted": "Requête annulée",
+      "sharkNoBytes": "Aucun octet brut pour ce paquet.",
+      "sharkBytesTruncated": "Affichage des {shown} premiers octets sur {total} capturés."
     },
     "field": {
       "cantLocate": "Nous ne pouvons pas localiser ce champ",
@@ -955,7 +970,12 @@
       "newSessions": "Nouvel onglet Sessions",
       "newSessionsTip": "Ouvrir un nouvel onglet Sessions avec {query} ajouté à l'expression de recherche",
       "newSessionsOnly": "Nouvel onglet Sessions (avec uniquement cette valeur)",
-      "newSessionsOnlyTip": "Ouvrir un nouvel onglet Sessions avec {query} comme expression de recherche"
+      "newSessionsOnlyTip": "Ouvrir un nouvel onglet Sessions avec {query} comme expression de recherche",
+      "and": "et",
+      "andNot": "et non",
+      "or": "ou",
+      "orNot": "ou non",
+      "clickToApply": "Cliquez pour appliquer {name}"
     },
     "sessions": {
       "openAll": "Ouvrir toutes les sessions visibles (jusqu'à 50)",
@@ -1021,7 +1041,8 @@
       "noViewNameErr": "Aucun nom de vue spécifié.",
       "noExpressionErr": "Aucune expression spécifiée.",
       "expandExpressionTip": "Ouvrir une grande zone de texte pour l'expression de la vue."
-    }
+    },
+    "allSessions": "Toutes les sessions"
   },
   "search": {
     "expression": "Expression de recherche",
@@ -1098,7 +1119,9 @@
     "timeOptions": "Temps",
     "timeOptionsTip": "Toutes les options de plage temporelle",
     "lastRange": "Dernières {range}",
-    "createSummary": "Créer un résumé"
+    "createSummary": "Créer un résumé",
+    "removeFromFieldHistory": "Supprimer {field} de votre historique de champs",
+    "actionsMenu": "Menu d'actions"
   },
   "stats": {
     "noResults": "Aucun résultat ne correspond à votre recherche.",
@@ -1383,7 +1406,8 @@
       "optimize": "Optimiser",
       "drop": "Supprimer",
       "vacuum": "Vacuum Analyze"
-    }
+    },
+    "timeSeriesLibError": "Erreur lors du chargement des bibliothèques de séries temporelles. Veuillez réessayer plus tard."
   },
   "errors": {
     "loadingFailed": "Échec du chargement des données",
@@ -1684,7 +1708,10 @@
       "logos": "Logos",
       "pickLogo": "Choisir parmi ces logos",
       "moreControlHtml": "Vous voulez plus de contrôle <small>(pour rendre l'interface complètement inutilisable)</small> ?",
-      "createCustom": "Créer votre thème personnalisé"
+      "createCustom": "Créer votre thème personnalisé",
+      "shiftyFound": "Yahaha ! Vous m'avez trouvé !",
+      "shiftyOff": "Désactivez-moi",
+      "shiftyWatching": "Je vous observe maintenant pendant le chargement des données"
     },
     "notifiers": {
       "helpViewer": "Configurer les notificateurs qui peuvent être ajoutés aux requêtes périodiques et aux tâches de chasse.",
@@ -1802,7 +1829,8 @@
       "verify": "Vérifier et activer",
       "invalidCode": "Veuillez entrer un code valide à 6 chiffres",
       "confirmDisable": "Entrez le code pour désactiver",
-      "confirmUnenroll": "Désactiver 2FA"
+      "confirmUnenroll": "Désactiver 2FA",
+      "qrCodeAlt": "Code QR TOTP"
     },
     "layoutEditor": {
       "title": "Modifier la disposition",
@@ -1919,7 +1947,9 @@
       "newShortcutType-string": "Chaîne(s)",
       "newShortcutType-number": "Nombre(s)",
       "shortcutFormUsersTip": "Liste d'utilisateurs séparés par des virgules qui peuvent utiliser ce raccourci",
-      "shortcutFormUsersPlaceholder": "Liste d'utilisateurs séparés par des virgules pour partager ce raccourci"
+      "shortcutFormUsersPlaceholder": "Liste d'utilisateurs séparés par des virgules pour partager ce raccourci",
+      "searchPlaceholder": "Rechercher des raccourcis",
+      "nameRequired": "Nom du raccourci requis"
     },
     "views": {
       "title": "Vues",
@@ -1949,8 +1979,11 @@
       "viewFormExpressionTip": "Expression de recherche pour cette vue",
       "viewFormExpressionPlaceholder": "Expression de vue",
       "viewFormUsersTip": "Liste d'utilisateurs séparés par des virgules qui peuvent utiliser cette vue",
-      "viewFormUsersPlaceholder": "Liste d'utilisateurs séparés par des virgules"
-    }
+      "viewFormUsersPlaceholder": "Liste d'utilisateurs séparés par des virgules",
+      "nameRequired": "Nom de la vue requis"
+    },
+    "unknownField": "champ inconnu",
+    "invalidUsers": "Impossible d'ajouter ces utilisateurs : {users}"
   },
   "vis": {
     "hideViz": "Ce cluster est configuré pour masquer le graphique si une plage de temps de {days} jours ou plus est demandée",
@@ -1968,7 +2001,8 @@
     "capRestarts": "Redémarrages de capture",
     "capRestartsTip": "Basculer l'heure(s) de début du processus de capture",
     "capNodeRestarted": "Nœud de capture {node} démarré à {when}",
-    "capMoreRestarts": "et {count} de plus"
+    "capMoreRestarts": "et {count} de plus",
+    "top10": "Top 10"
   },
   "eshealth": {
     "title": "Infos App",
@@ -1983,7 +2017,10 @@
     "shards": "Shards",
     "relocating": "Shards en cours de réaffectation",
     "unassigned": "Shards non attribués",
-    "initializing": "Shards en cours d'initialisation"
+    "initializing": "Shards en cours d'initialisation",
+    "errorTry": "{error} - essayez de {reload}",
+    "reloadPage": "recharger la page",
+    "loadingError": "Erreur lors du chargement de l'état"
   },
   "welcome": {
     "greeting": "Bienvenue {userName} !",
@@ -2128,7 +2165,34 @@
     "arkimeEmpty": "Oh non, Arkime est vide ! Il n'y a pas de données à rechercher.",
     "arkimeNoResults": "Aucun résultat ou aucun correspondant à votre recherche dans votre plage temporelle.",
     "arkimeEmptyView": "N'oubliez pas ! Vous avez une vue appliquée à votre recherche",
-    "unknownView": "vue inconnue ou supprimée"
+    "unknownView": "vue inconnue ou supprimée",
+    "keysQuery": "place le focus sur la barre de requête",
+    "keysTime": "place le focus sur le sélecteur de plage de temps",
+    "keysSessions": "aller à la page Sessions",
+    "keysArkime": "aller à la page Arkime",
+    "keysSpiview": "aller à la page Vue SPI",
+    "keysSpigraph": "aller à la page Graphique SPI",
+    "keysConnections": "aller au graphe des connexions (Graphique SPI)",
+    "keysHelp": "aller à la page d'aide d'Arkime",
+    "keysHunt": "aller à la page Chasse d'Arkime",
+    "keysSearch": "lancer la recherche/actualiser",
+    "keysEsc": "retire le focus de tout champ de saisie et ferme cette boîte de dialogue",
+    "keysDialog": "vous affiche cette boîte de dialogue, mais vous le saviez sans doute déjà",
+    "appInfoMissing": "Erreur lors de la récupération des informations de l'application ! Arkime ne fonctionnera pas comme prévu.",
+    "notFoundSessions": "Vous voulez peut-être rechercher des {link} ?",
+    "notFoundSessionsLink": "sessions",
+    "notFoundHelp": "Ou peut-être avez-vous besoin d'{link} ?",
+    "notFoundHelpLink": "aide",
+    "watchingYou": "Je vous observe",
+    "arkimeLogo": "Logo Arkime",
+    "imHootin": "Je hulule",
+    "upgradeBrowserTitle": "Navigateur incompatible",
+    "upgradeBrowserSubtitle": "Veuillez le mettre à jour !",
+    "upgradeBrowserSupported": "Quels navigateurs sont pris en charge ?",
+    "undefinedMessage": "message non défini",
+    "zeroColumnTip": "Mettre les valeurs de cette colonne à 0.",
+    "avg": "Moy.",
+    "total": "Total"
   },
   "parliament": {
     "newGroup": "Nouveau Groupe",
@@ -2237,7 +2301,18 @@
       "message-lowDiskSpace": "{node} a un faible espace disque : {percent}% ({gb} Go libres)",
       "message-lowDiskSpaceGB": "{node} a un faible espace disque : {gb} Go libres ({percent}%)",
       "message-lowDiskSpaceES": "Le nœud ES {node} a un faible espace disque : {percent}% ({gb} Go libres)",
-      "message-lowDiskSpaceESGB": "Le nœud ES {node} a un faible espace disque : {gb} Go libres ({percent}%)"
+      "message-lowDiskSpaceESGB": "Le nœud ES {node} a un faible espace disque : {gb} Go libres ({percent}%)",
+      "ackErr": "Impossible d'acquitter ce problème",
+      "removeErr": "Impossible de supprimer ce problème",
+      "ignoreErr": "Impossible d'ignorer ce problème",
+      "unignoreErr": "Impossible de cesser d'ignorer ce problème",
+      "forever": "Pour toujours",
+      "removeAllAckErr": "Erreur lors de la suppression de tous les problèmes acquittés.",
+      "removeSelectedErr": "Impossible de supprimer {count} problèmes",
+      "ackSelectedErr": "Impossible d'acquitter {count} problèmes",
+      "ignoreSelectedErr": "Impossible d'ignorer {count} problèmes",
+      "unignoreSelectedErr": "Impossible de cesser d'ignorer {count} problèmes",
+      "fetchErr": "Erreur lors de la récupération des problèmes. Les problèmes ci-dessous sont probablement obsolètes"
     },
     "settings": {
       "title": "Paramètres Parliament",
@@ -2279,8 +2354,30 @@
       "cont3xtUrlHtml": "Ajouter un bouton dans la barre de navigation pour ouvrir Cont3xt",
       "parliamentHostname": "Nom d'Hôte du Parlement",
       "parliamentHostnameHtml": "Configurez le nom d'hôte du Parlement pour ajouter un lien vers le Tableau de Bord du Parlement à chaque alerte",
-      "includeDashboardUrl": "inclure l'url du tableau de bord du parlement dans les notifications"
-    }
+      "includeDashboardUrl": "inclure l'url du tableau de bord du parlement dans les notifications",
+      "packetsUnit": "paquets",
+      "saved": "Vos paramètres ont été enregistrés.",
+      "saveErr": "Erreur lors de l'enregistrement de vos paramètres.",
+      "restored": "Paramètres par défaut de {type} restaurés.",
+      "restoreErr": "Erreur lors de la restauration des paramètres par défaut de {type}."
+    },
+    "searchClusters": "Rechercher des clusters",
+    "groupTitleErr": "Un groupe doit avoir un titre",
+    "createGroupErr": "Impossible de créer le groupe",
+    "updateGroupErr": "Impossible de mettre à jour ce groupe",
+    "deleteGroupErr": "Impossible de supprimer ce groupe",
+    "clusterTitleErr": "Un cluster doit avoir un titre",
+    "clusterUrlErr": "Un cluster doit avoir une URL",
+    "clusterUrlFormatErr": "L'URL d'un cluster doit commencer par http:// ou /",
+    "clusterLocalUrlFormatErr": "L'URL locale d'un cluster doit commencer par http:// ou /",
+    "addClusterErr": "Impossible d'ajouter un cluster à ce groupe",
+    "updateClusterErr": "Impossible de mettre à jour ce cluster",
+    "removeClusterErr": "Impossible de retirer le cluster de ce groupe",
+    "ackAllErr": "Impossible d'acquitter tous les problèmes de ce cluster",
+    "fetchStatsErr": "Erreur lors de la récupération des statistiques des clusters de votre Parlement",
+    "fetchIssuesErr": "Erreur lors de la récupération des problèmes de votre Parlement",
+    "moveGroupErr": "Erreur lors du déplacement de ce groupe.",
+    "moveClusterErr": "Erreur lors du déplacement de ce cluster."
   },
   "cont3xt": {
     "404": {
@@ -2641,6 +2738,32 @@
       "customFieldNoPath": "Le champ personnalisé n'a pas pu créer le chemin. « field » est-il défini ?",
       "linkedFieldNotFound": "Impossible de trouver le champ lié « {field} » dans l'intégration « {from} »",
       "unknownFieldType": "Type de champ inconnu : « {type} »"
+    },
+    "card": {
+      "renderingArray": "Affichage du tableau...",
+      "renderingTable": "Affichage de la table...",
+      "showLess": "afficher moins...",
+      "showAll": "afficher TOUT",
+      "showMore": "afficher plus...",
+      "careful": "(attention)",
+      "noIntegrations": "Aucune intégration",
+      "pivotSearch": "Poursuivre votre recherche dans {source}",
+      "copyRawJson": "Copier en JSON brut",
+      "downloadRawJson": "Télécharger en JSON brut",
+      "missingCard": "Informations manquantes pour afficher les données.",
+      "missingCardHelp": "Vérifiez que votre intégration possède un attribut \"card\".",
+      "noData": "Aucune donnée",
+      "noRawData": "Aucune donnée brute à copier !",
+      "togglePanel": "Afficher ou masquer le panneau d'intégrations",
+      "saveAsView": "Enregistrer ces intégrations comme vue",
+      "hoverDelay": "Délai de survol",
+      "searchTable": "Rechercher dans les valeurs de la table",
+      "searchingAll": "Recherche dans tous les champs",
+      "searchingFields": "Recherche dans le champ {fields} | Recherche dans les champs {fields}",
+      "unselectAll": "Tout désélectionner",
+      "copyLink": "copier le lien",
+      "copyTableCsv": "Copier la table en chaîne CSV",
+      "downloadTableCsv": "Télécharger la table en CSV"
     }
   },
   "wise": {
@@ -3030,5 +3153,23 @@
     "asnHelp": "ASN GeoIP calculé à partir de : {help}",
     "rirName": "RIR {name}",
     "rirHelp": "Registre Internet régional calculé à partir de : {help}"
+  },
+  "themePicker": {
+    "intro": "Choisissez un thème ou créez le vôtre. Les thèmes sont enregistrés dans votre compte et s'appliquent à toutes les applications Arkime.",
+    "dark": "sombre",
+    "sampleText": "Texte d'exemple",
+    "accent": "accent",
+    "primary": "Primaire",
+    "secondary": "Secondaire",
+    "hideColors": "Masquer les couleurs",
+    "editColors": "Modifier les couleurs",
+    "customEmpty": "Créez votre propre thème. Nous partirons d'une copie de {theme} pour que vous ayez une base fonctionnelle à ajuster.",
+    "createCustom": "Créer un thème personnalisé",
+    "customPreviewTitle": "Arkime (personnalisé)",
+    "loadFromTheme": "Charger les couleurs d'un thème",
+    "swatchHelp": "Cliquez sur un échantillon pour le modifier. Les nuances (plus claires/plus sombres) sont calculées automatiquement.",
+    "editColor": "Modifier {color}",
+    "shareHelp": "Partagez ce thème : copiez le code ci-dessous, ou collez le code de quelqu'un d'autre et appuyez sur Entrée (ou cliquez sur Appliquer) pour le charger.",
+    "copied": "Copié"
   }
 }

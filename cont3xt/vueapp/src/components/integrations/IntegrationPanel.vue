@@ -32,7 +32,7 @@ SPDX-License-Identifier: Apache-2.0
             <!-- header/toggle open -->
             <div class="d-flex flex-row justify-space-between">
               <h4>
-                Integrations
+                {{ $t('cont3xt.settings.integrations') }}
               </h4>
               <v-btn
                 size="small"
@@ -40,7 +40,7 @@ SPDX-License-Identifier: Apache-2.0
                 variant="text"
                 color="primary"
                 @click="toggleSidebar"
-                title="Toggle integration panel visibility">
+                :title="$t('cont3xt.card.togglePanel')">
                 <v-icon :icon="sidebarKeepOpen ? 'mdi-chevron-left' : 'mdi-chevron-right'" />
               </v-btn>
             </div> <!-- /header/toggle open -->
@@ -54,7 +54,7 @@ SPDX-License-Identifier: Apache-2.0
                 tabindex="-1"
                 color="success"
                 @click="$emit('create-view')"
-                v-tooltip:top="'Save these integrations as a view'">
+                v-tooltip:top="$t('cont3xt.card.saveAsView')">
                 <v-icon icon="mdi-plus-circle" />
               </v-btn>
             </div>
@@ -67,7 +67,7 @@ SPDX-License-Identifier: Apache-2.0
                 :indeterminate="indeterminate"
                 :model-value="allSelected">
                 <template #label>
-                  <strong>Select All</strong>
+                  <strong>{{ $t('common.selectAll') }}</strong>
                 </template>
               </v-checkbox>
               <template
@@ -85,7 +85,7 @@ SPDX-License-Identifier: Apache-2.0
                 :indeterminate="indeterminate"
                 :model-value="allSelected">
                 <template #label>
-                  <strong>Select All</strong>
+                  <strong>{{ $t('common.selectAll') }}</strong>
                 </template>
               </v-checkbox>
               <!-- /select integrations -->
@@ -94,7 +94,7 @@ SPDX-License-Identifier: Apache-2.0
             <v-text-field
               variant="outlined"
               class="small-input mt-2"
-              label="Hover Delay"
+              :label="$t('cont3xt.card.hoverDelay')"
               v-model="hoverDelay"
               type="number"
               step="100">

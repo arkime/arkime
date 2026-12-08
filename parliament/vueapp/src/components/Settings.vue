@@ -73,7 +73,7 @@ SPDX-License-Identifier: Apache-2.0
               <v-icon
                 icon="mdi-brush"
                 class="me-1" />
-              Themes
+              {{ $t('settings.nav.themes') }}
             </v-tab>
           </v-tabs>
 
@@ -194,7 +194,7 @@ SPDX-License-Identifier: Apache-2.0
                       max="100000"
                       min="-1">
                     <span class="arkime-input-label">
-                      packets
+                      {{ $t('parliament.settings.packetsUnit') }}
                     </span>
                   </div>
                   <div class="arkime-input-group arkime-input-group--fluid">
@@ -421,11 +421,10 @@ SPDX-License-Identifier: Apache-2.0
           <!-- themes tab -->
           <div v-if="visibleTab === 'themes'">
             <h1 class="mb-3">
-              Themes
+              {{ $t('settings.nav.themes') }}
             </h1>
             <p class="text-medium-emphasis mb-4">
-              Choose a theme or build your own. Themes are saved to your
-              account and apply across all Arkime apps.
+              {{ $t('themePicker.intro') }}
             </p>
             <ThemePicker
               :model-value="getTheme"
@@ -575,10 +574,10 @@ export default {
       }
 
       SettingsService.saveSettings(this.settings).then((data) => {
-        this.displayMessage({ msg: data.text || 'Saved your settings.', type: 'success' });
+        this.displayMessage({ msg: data.text || this.$t('parliament.settings.saved'), type: 'success' });
         this.clearMessage();
       }).catch((error) => {
-        this.displayMessage({ msg: error || 'Error saving your settings.', type: 'danger' });
+        this.displayMessage({ msg: error || this.$t('parliament.settings.saveErr'), type: 'danger' });
       });
     },
     getFieldInputType: function (field) {
@@ -604,10 +603,10 @@ export default {
     restoreDefaults: function (type) {
       SettingsService.restoreDefaults(type).then((data) => {
         this.settings = data.settings;
-        this.displayMessage({ msg: data.text || `Successfully restored ${type} default settings.`, type: 'success' });
+        this.displayMessage({ msg: data.text || this.$t('parliament.settings.restored', { type }), type: 'success' });
         this.clearMessage();
       }).catch((error) => {
-        this.displayMessage({ msg: error || `Error restoring ${type} default settings.`, type: 'danger' });
+        this.displayMessage({ msg: error || this.$t('parliament.settings.restoreErr', { type }), type: 'danger' });
       });
     },
     displayMessage: function ({ msg, type }) {

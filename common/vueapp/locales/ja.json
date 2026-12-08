@@ -111,7 +111,9 @@
     "clusterCount": "0 クラスター | 1 クラスター | {count} クラスター",
     "nothingToSeeHere": "表示するデータがありません...",
     "percent": "パーセント",
-    "notifierCount": "通知なし | 1 つの通知設定で通知中 | {count} つの通知設定で通知中"
+    "notifierCount": "通知なし | 1 つの通知設定で通知中 | {count} つの通知設定で通知中",
+    "retry": "再試行",
+    "youCanceledSearch": "検索をキャンセルしました"
   },
   "navigation": {
     "arkime": "Arkime",
@@ -205,7 +207,11 @@
     "hideNode": "ノードを隠す",
     "links": "リンク",
     "type": "タイプ",
-    "resultSet": "結果セット"
+    "resultSet": "結果セット",
+    "srcAndDst": "送信元と送信先",
+    "link": "リンク",
+    "target": "ターゲット",
+    "both": "両方"
   },
   "hunts": {
     "title": "ハントジョブ履歴",
@@ -830,7 +836,9 @@
         "currentDashboard": "現在のダッシュボード",
         "imported": "ダッシュボードが正常にインポートされました",
         "importInvalid": "無効なダッシュボードファイル"
-      }
+      },
+      "exportChartFailed": "チャートの PNG エクスポートに失敗しました",
+      "exportSummaryFailed": "サマリーの PNG エクスポートに失敗しました"
     },
     "exports": {
       "filename": "ファイル名",
@@ -856,7 +864,8 @@
       "exportFieldsTip": "表示するフィールドのカンマ区切りリスト (式フィールド形式 - ヘルプページ参照)",
       "exportFieldsHelp": "これはフィールド式のリストです。式の値についてはヘルプページを参照してください（フクロウをクリックしてフィールドセクションを選択）",
       "fields": "フィールド",
-      "noFieldsErr": "表示するフィールドがありません。フィールド式のカンマ区切りリストがあるか確認してください。式の値についてはヘルプページを参照してください（フクロウをクリックしてフィールドセクションを選択）。"
+      "noFieldsErr": "表示するフィールドがありません。フィールド式のカンマ区切りリストがあるか確認してください。式の値についてはヘルプページを参照してください（フクロウをクリックしてフィールドセクションを選択）。",
+      "opened": "交差(Intersection)を開きました"
     },
     "packetOptions": {
       "packetOptions": "パケットオプション",
@@ -943,7 +952,13 @@
         "hex": "Hex",
         "regex": "Regex",
         "hexregex": "Hex 正規表現"
-      }
+      },
+      "sharkNoOutput": "このセッションの tshark 出力はありません。",
+      "sharkNoMatch": "「{filter}」に一致するパケットはありません",
+      "sharkPacketNum": "パケット {num}",
+      "requestAborted": "リクエストを中止しました",
+      "sharkNoBytes": "このパケットの生バイトはありません。",
+      "sharkBytesTruncated": "キャプチャされた {total} バイトのうち最初の {shown} バイトを表示しています。"
     },
     "field": {
       "cantLocate": "このフィールドを特定できません",
@@ -955,7 +970,12 @@
       "newSessions": "新しいセッションタブ",
       "newSessionsTip": "検索式に {query} を追加して新しいセッションタブで開く",
       "newSessionsOnly": "新しいセッションタブ (この値のみ)",
-      "newSessionsOnlyTip": "検索式を {query} として新しいセッションタブで開く"
+      "newSessionsOnlyTip": "検索式を {query} として新しいセッションタブで開く",
+      "and": "かつ",
+      "andNot": "かつ否定",
+      "or": "または",
+      "orNot": "または否定",
+      "clickToApply": "クリックして {name} を適用"
     },
     "sessions": {
       "openAll": "表示されているすべてのセッションを開く (最大50件)",
@@ -1021,7 +1041,8 @@
       "noViewNameErr": "ビュー名が指定されていません。",
       "noExpressionErr": "式が指定されていません。",
       "expandExpressionTip": "ビュー式用の大きなテキストエリアを開きます。"
-    }
+    },
+    "allSessions": "すべてのセッション"
   },
   "search": {
     "expression": "検索式",
@@ -1098,7 +1119,9 @@
     "timeOptions": "時間",
     "timeOptionsTip": "すべての時間範囲オプション",
     "lastRange": "過去 {range}",
-    "createSummary": "サマリーを作成"
+    "createSummary": "サマリーを作成",
+    "removeFromFieldHistory": "フィールド履歴から {field} を削除",
+    "actionsMenu": "アクションメニュー"
   },
   "stats": {
     "noResults": "検索に一致する結果はありません。",
@@ -1383,7 +1406,8 @@
       "optimize": "最適化",
       "drop": "削除",
       "vacuum": "Vacuum Analyze"
-    }
+    },
+    "timeSeriesLibError": "時系列ライブラリの読み込みエラー。後でもう一度お試しください。"
   },
   "errors": {
     "loadingFailed": "データの読み込みに失敗しました",
@@ -1684,7 +1708,10 @@
       "logos": "ロゴ",
       "pickLogo": "これらのロゴから選択",
       "moreControlHtml": "さらに詳細な制御を希望しますか？ <small>（UIを完全に使いにくくすることも可能です）</small>",
-      "createCustom": "独自のカスタムテーマを作成"
+      "createCustom": "独自のカスタムテーマを作成",
+      "shiftyFound": "ヤハハ！見つかっちゃった！",
+      "shiftyOff": "オフにする",
+      "shiftyWatching": "データの読み込み中、あなたを見ています"
     },
     "notifiers": {
       "helpViewer": "定期クエリやハントジョブに追加できる通知設定を構成します。",
@@ -1802,7 +1829,8 @@
       "verify": "確認して有効にする",
       "invalidCode": "有効な6桁のコードを入力してください",
       "confirmDisable": "無効にするコードを入力",
-      "confirmUnenroll": "2FAを無効にする"
+      "confirmUnenroll": "2FAを無効にする",
+      "qrCodeAlt": "TOTP QR コード"
     },
     "layoutEditor": {
       "title": "レイアウトを編集",
@@ -1919,7 +1947,9 @@
       "newShortcutType-string": "文字列",
       "newShortcutType-number": "数値",
       "shortcutFormUsersTip": "このショートカットを使用できるユーザーのカンマ区切りリスト",
-      "shortcutFormUsersPlaceholder": "共有するユーザーのカンマ区切りリスト"
+      "shortcutFormUsersPlaceholder": "共有するユーザーのカンマ区切りリスト",
+      "searchPlaceholder": "ショートカットを検索",
+      "nameRequired": "ショートカット名は必須です"
     },
     "views": {
       "title": "ビュー",
@@ -1949,8 +1979,11 @@
       "viewFormExpressionTip": "このビューの検索式",
       "viewFormExpressionPlaceholder": "ビューの式",
       "viewFormUsersTip": "このビューを使用できるユーザーのカンマ区切りリスト",
-      "viewFormUsersPlaceholder": "ユーザーのカンマ区切りリスト"
-    }
+      "viewFormUsersPlaceholder": "ユーザーのカンマ区切りリスト",
+      "nameRequired": "ビュー名は必須です"
+    },
+    "unknownField": "不明なフィールド",
+    "invalidUsers": "次のユーザーを追加できませんでした: {users}"
   },
   "vis": {
     "hideViz": "このクラスターは、{days} 日以上の時間範囲がリクエストされた場合にグラフを非表示にするよう設定されています",
@@ -1968,7 +2001,8 @@
     "capRestarts": "キャプチャ再起動",
     "capRestartsTip": "キャプチャプロセスの開始時間を切り替え",
     "capNodeRestarted": "キャプチャノード {node} が {when} に開始されました",
-    "capMoreRestarts": "他 {count} 件"
+    "capMoreRestarts": "他 {count} 件",
+    "top10": "上位 10"
   },
   "eshealth": {
     "title": "アプリ情報",
@@ -1983,7 +2017,10 @@
     "shards": "シャード",
     "relocating": "再配置中のシャード",
     "unassigned": "未割り当てのシャード",
-    "initializing": "初期化中のシャード"
+    "initializing": "初期化中のシャード",
+    "errorTry": "{error} - {reload}",
+    "reloadPage": "ページを再読み込みしてください",
+    "loadingError": "ヘルス情報の読み込みエラー"
   },
   "welcome": {
     "greeting": "ようこそ {userName} さん！",
@@ -2128,7 +2165,34 @@
     "arkimeEmpty": "Arkime が空です！ 検索対象のデータがありません。",
     "arkimeNoResults": "時間範囲内に結果がないか、検索に一致するものがありません。",
     "arkimeEmptyView": "注意！ 検索にビューが適用されています",
-    "unknownView": "不明または削除されたビュー"
+    "unknownView": "不明または削除されたビュー",
+    "keysQuery": "クエリバーにフォーカス",
+    "keysTime": "時間範囲セレクターにフォーカス",
+    "keysSessions": "セッションページへ移動",
+    "keysArkime": "Arkime ページへ移動",
+    "keysSpiview": "SPI View ページへ移動",
+    "keysSpigraph": "SPI Graph ページへ移動",
+    "keysConnections": "接続グラフ (SPI Graph) へ移動",
+    "keysHelp": "Arkime ヘルプページへ移動",
+    "keysHunt": "Arkime ハントページへ移動",
+    "keysSearch": "検索/更新を実行",
+    "keysEsc": "入力からフォーカスを外し、このダイアログを閉じる",
+    "keysDialog": "このダイアログを表示します。もうご存じですよね",
+    "appInfoMissing": "アプリ情報の取得エラー！Arkime は意図したとおりに動作しません。",
+    "notFoundSessions": "{link}を検索しますか？",
+    "notFoundSessionsLink": "セッション",
+    "notFoundHelp": "それとも{link}が必要ですか？",
+    "notFoundHelpLink": "ヘルプ",
+    "watchingYou": "見ていますよ",
+    "arkimeLogo": "Arkime ロゴ",
+    "imHootin": "ホーホー鳴いています",
+    "upgradeBrowserTitle": "非対応のブラウザーです",
+    "upgradeBrowserSubtitle": "アップグレードしてください",
+    "upgradeBrowserSupported": "対応しているブラウザーは？",
+    "undefinedMessage": "未定義のメッセージ",
+    "zeroColumnTip": "この列の値を 0 にします。",
+    "avg": "平均",
+    "total": "合計"
   },
   "parliament": {
     "newGroup": "新しいグループ",
@@ -2237,7 +2301,18 @@
       "message-lowDiskSpace": "{node} のディスク容量が不足しています: {percent}% (空き {gb} GB)",
       "message-lowDiskSpaceGB": "{node} のディスク容量が不足しています: 空き {gb} GB ({percent}%)",
       "message-lowDiskSpaceES": "ES ノード {node} のディスク容量が不足しています: {percent}% (空き {gb} GB)",
-      "message-lowDiskSpaceESGB": "ES ノード {node} のディスク容量が不足しています: 空き {gb} GB ({percent}%)"
+      "message-lowDiskSpaceESGB": "ES ノード {node} のディスク容量が不足しています: 空き {gb} GB ({percent}%)",
+      "ackErr": "この問題を承認できません",
+      "removeErr": "この問題を削除できません",
+      "ignoreErr": "この問題を無視できません",
+      "unignoreErr": "この問題の無視を解除できません",
+      "forever": "永久",
+      "removeAllAckErr": "承認済みのすべての問題の削除エラー。",
+      "removeSelectedErr": "{count} 件の問題を削除できません",
+      "ackSelectedErr": "{count} 件の問題を承認できません",
+      "ignoreSelectedErr": "{count} 件の問題を無視できません",
+      "unignoreSelectedErr": "{count} 件の問題の無視を解除できません",
+      "fetchErr": "問題の取得エラー。以下の問題は古い可能性があります"
     },
     "settings": {
       "title": "Parliament 設定",
@@ -2279,8 +2354,30 @@
       "cont3xtUrlHtml": "ナビゲーションバーに Cont3xt を開くボタンを追加します",
       "parliamentHostname": "Parliament ホスト名",
       "parliamentHostnameHtml": "Parliament のホスト名を構成して、すべてのアラートに Parliament ダッシュボードへのリンクを追加します",
-      "includeDashboardUrl": "通知に parliament ダッシュボードの URL を含める"
-    }
+      "includeDashboardUrl": "通知に parliament ダッシュボードの URL を含める",
+      "packetsUnit": "パケット",
+      "saved": "設定を保存しました。",
+      "saveErr": "設定の保存エラー。",
+      "restored": "{type} のデフォルト設定を復元しました。",
+      "restoreErr": "{type} のデフォルト設定の復元エラー。"
+    },
+    "searchClusters": "クラスターを検索",
+    "groupTitleErr": "グループにはタイトルが必要です",
+    "createGroupErr": "グループを作成できません",
+    "updateGroupErr": "このグループを更新できません",
+    "deleteGroupErr": "このグループを削除できません",
+    "clusterTitleErr": "クラスターにはタイトルが必要です",
+    "clusterUrlErr": "クラスターには URL が必要です",
+    "clusterUrlFormatErr": "クラスターの URL は http:// または / で始まる必要があります",
+    "clusterLocalUrlFormatErr": "クラスターのローカル URL は http:// または / で始まる必要があります",
+    "addClusterErr": "このグループにクラスターを追加できません",
+    "updateClusterErr": "このクラスターを更新できません",
+    "removeClusterErr": "このグループからクラスターを削除できません",
+    "ackAllErr": "このクラスターのすべての問題を承認できません",
+    "fetchStatsErr": "Parliament のクラスターの統計情報の取得エラー",
+    "fetchIssuesErr": "Parliament の問題の取得エラー",
+    "moveGroupErr": "このグループの移動エラー。",
+    "moveClusterErr": "このクラスターの移動エラー。"
   },
   "cont3xt": {
     "404": {
@@ -2641,6 +2738,32 @@
       "customFieldNoPath": "カスタムフィールドのパスを作成できませんでした。\"field\" は指定されていますか？",
       "linkedFieldNotFound": "統合「{from}」にリンクされたフィールド「{field}」が見つかりません",
       "unknownFieldType": "不明なフィールドタイプ: 「{type}」"
+    },
+    "card": {
+      "renderingArray": "配列を描画中...",
+      "renderingTable": "テーブルを描画中...",
+      "showLess": "表示を減らす...",
+      "showAll": "すべて表示",
+      "showMore": "さらに表示...",
+      "careful": "(注意)",
+      "noIntegrations": "統合なし",
+      "pivotSearch": "検索を {source} にピボット",
+      "copyRawJson": "生の JSON としてコピー",
+      "downloadRawJson": "生の JSON としてダウンロード",
+      "missingCard": "データの描画に必要な情報がありません。",
+      "missingCardHelp": "統合に \"card\" 属性があることを確認してください。",
+      "noData": "データなし",
+      "noRawData": "コピーする生データがありません！",
+      "togglePanel": "統合パネルの表示を切り替え",
+      "saveAsView": "これらの統合をビューとして保存",
+      "hoverDelay": "ホバー遅延",
+      "searchTable": "テーブルの値を検索",
+      "searchingAll": "すべてのフィールドを検索中",
+      "searchingFields": "フィールド {fields} を検索中 | フィールド {fields} を検索中",
+      "unselectAll": "すべて選択解除",
+      "copyLink": "リンクをコピー",
+      "copyTableCsv": "テーブルを CSV 文字列としてコピー",
+      "downloadTableCsv": "テーブルを CSV としてダウンロード"
     }
   },
   "wise": {
@@ -3030,5 +3153,23 @@
     "asnHelp": "{help} から算出した GeoIP ASN",
     "rirName": "{name} RIR",
     "rirHelp": "{help} から算出した地域インターネットレジストリ"
+  },
+  "themePicker": {
+    "intro": "テーマを選ぶか、独自のテーマを作成します。テーマはアカウントに保存され、すべての Arkime アプリに適用されます。",
+    "dark": "ダーク",
+    "sampleText": "サンプルテキスト",
+    "accent": "アクセント",
+    "primary": "プライマリ",
+    "secondary": "セカンダリ",
+    "hideColors": "色を隠す",
+    "editColors": "色を編集",
+    "customEmpty": "独自のテーマを作成します。調整のベースとして使えるように、{theme} のコピーから始めます。",
+    "createCustom": "カスタムテーマを作成",
+    "customPreviewTitle": "Arkime (カスタム)",
+    "loadFromTheme": "テーマから色を読み込む",
+    "swatchHelp": "色見本をクリックして編集します。濃淡のバリエーション（明るい/暗い）は自動的に計算されます。",
+    "editColor": "{color} を編集",
+    "shareHelp": "このテーマを共有: 下のコードをコピーするか、他の人のコードを貼り付けて Enter キーを押す（または適用をクリックする）と読み込まれます。",
+    "copied": "コピーしました"
   }
 }

@@ -29,12 +29,12 @@ SPDX-License-Identifier: Apache-2.0
       <v-icon
         icon="mdi-close"
         class="me-1" />
-      Clear all
+      {{ $t('common.clearAll') }}
     </v-list-item>
     <v-divider />
     <template v-if="menuOpen">
       <v-list-item v-if="!filteredFieldsCount">
-        No fields match
+        {{ $t('utils.noFieldsMatch') }}
       </v-list-item>
       <template
         v-for="(groupFields, group) in visibleFilteredFields"

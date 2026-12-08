@@ -11,7 +11,7 @@ SPDX-License-Identifier: Apache-2.0
     density="compact"
     closable
     @click:close="done(null)">
-    {{ message || 'undefined message' }}
+    {{ message || $t('utils.undefinedMessage') }}
   </v-alert> <!-- /alert -->
 </template>
 

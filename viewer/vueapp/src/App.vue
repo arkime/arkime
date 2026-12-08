@@ -19,29 +19,29 @@ SPDX-License-Identifier: Apache-2.0
       shortcuts-class="arkime-shortcuts"
       @shift-hold-change="shiftHoldChange">
       <template #content>
-        <code>'Q'</code> - set focus to query bar
+        <code>'Q'</code> - {{ $t('utils.keysQuery') }}
         <br>
-        <code>'T'</code> - set focus to time range selector
+        <code>'T'</code> - {{ $t('utils.keysTime') }}
         <br>
-        <code>'S'</code> - jump to the Sessions page
+        <code>'S'</code> - {{ $t('utils.keysSessions') }}
         <br>
-        <code>'A'</code> - jump to the Arkime page
+        <code>'A'</code> - {{ $t('utils.keysArkime') }}
         <br>
-        <code>'V'</code> - jump to the SPI View page
+        <code>'V'</code> - {{ $t('utils.keysSpiview') }}
         <br>
-        <code>'G'</code> - jump to the SPI Graph page
+        <code>'G'</code> - {{ $t('utils.keysSpigraph') }}
         <br>
-        <code>'C'</code> - jump to the Connections graph (SPI Graph)
+        <code>'C'</code> - {{ $t('utils.keysConnections') }}
         <br>
-        <code>'H'</code> - jump to the Arkime Help page
+        <code>'H'</code> - {{ $t('utils.keysHelp') }}
         <br>
-        <code>'U'</code> - jump to the Arkime Hunt page
+        <code>'U'</code> - {{ $t('utils.keysHunt') }}
         <br>
-        <code>'shift + enter'</code> - issue search/refresh
+        <code>'shift + enter'</code> - {{ $t('utils.keysSearch') }}
         <br>
-        <code>'esc'</code> - remove focus from any input and close this dialog
+        <code>'esc'</code> - {{ $t('utils.keysEsc') }}
         <br>
-        <code>'?'</code> - shows you this dialog, but I guess you already knew that
+        <code>'?'</code> - {{ $t('utils.keysDialog') }}
       </template>
     </keyboard-shortcuts>
     <arkime-footer
@@ -133,7 +133,7 @@ export default {
       this.applySavedTheme(response.user.settings);
     }).catch((error) => {
       // display appwide error that floats at the bottom right of the screen on top of everything
-      this.appInfoMissing = 'Error fetching app info! Arkime will not work as intended.';
+      this.appInfoMissing = this.$t('utils.appInfoMissing');
       this.user = { settings: { timezone: 'local' } };
       this.setTheme();
     });

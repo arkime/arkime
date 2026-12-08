@@ -52,28 +52,28 @@ SPDX-License-Identifier: Apache-2.0
               density="compact"
               class="session-field-list">
               <v-list-item @click.stop="fieldClick(expr, pd.queryVal, '==', '&&')">
-                <strong>and</strong>
+                <strong>{{ $t('sessions.field.and') }}</strong>
                 {{ pd.value }}
                 <v-tooltip
                   activator="parent"
                   location="end">{{ '&& ' + expr + ' == ' + pd.value }}</v-tooltip>
               </v-list-item>
               <v-list-item @click.stop="fieldClick(expr, pd.queryVal, '!=', '&&')">
-                <strong>and not</strong>
+                <strong>{{ $t('sessions.field.andNot') }}</strong>
                 {{ pd.value }}
                 <v-tooltip
                   activator="parent"
                   location="end">{{ '&& ' + expr + ' != ' + pd.value }}</v-tooltip>
               </v-list-item>
               <v-list-item @click.stop="fieldClick(expr, pd.queryVal, '==', '||')">
-                <strong>or</strong>
+                <strong>{{ $t('sessions.field.or') }}</strong>
                 {{ pd.value }}
                 <v-tooltip
                   activator="parent"
                   location="end">{{ '|| ' + expr + ' == ' + pd.value }}</v-tooltip>
               </v-list-item>
               <v-list-item @click.stop="fieldClick(expr, pd.queryVal, '!=', '||')">
-                <strong>or not</strong>
+                <strong>{{ $t('sessions.field.orNot') }}</strong>
                 {{ pd.value }}
                 <v-tooltip
                   activator="parent"
@@ -81,28 +81,28 @@ SPDX-License-Identifier: Apache-2.0
               </v-list-item>
               <template v-if="session && field.portField && session[field.portField] !== undefined">
                 <v-list-item @click.stop="fieldClick(expr, pd.queryVal + sep + session[field.portField], '==', '&&')">
-                  <strong>and</strong>
+                  <strong>{{ $t('sessions.field.and') }}</strong>
                   {{ pd.value }}{{ sep }}{{ session[field.portField] }}
                   <v-tooltip
                     activator="parent"
                     location="end">{{ '&& ' + expr + ' == ' + pd.value }}</v-tooltip>
                 </v-list-item>
                 <v-list-item @click.stop="fieldClick(expr, pd.queryVal + sep + session[field.portField], '!=', '&&')">
-                  <strong>and not</strong>
+                  <strong>{{ $t('sessions.field.andNot') }}</strong>
                   {{ pd.value }}{{ sep }}{{ session[field.portField] }}
                   <v-tooltip
                     activator="parent"
                     location="end">{{ '&& ' + expr + ' != ' + pd.value }}</v-tooltip>
                 </v-list-item>
                 <v-list-item @click.stop="fieldClick(expr, pd.queryVal + sep + session[field.portField], '==', '||')">
-                  <strong>or</strong>
+                  <strong>{{ $t('sessions.field.or') }}</strong>
                   {{ pd.value }}{{ sep }}{{ session[field.portField] }}
                   <v-tooltip
                     activator="parent"
                     location="end">{{ '|| ' + expr + ' == ' + pd.value }}</v-tooltip>
                 </v-list-item>
                 <v-list-item @click.stop="fieldClick(expr, pd.queryVal + sep + session[field.portField], '!=', '||')">
-                  <strong>or not</strong>
+                  <strong>{{ $t('sessions.field.orNot') }}</strong>
                   {{ pd.value }}{{ sep }}{{ session[field.portField] }}
                   <v-tooltip
                     activator="parent"
@@ -172,7 +172,7 @@ SPDX-License-Identifier: Apache-2.0
         <!-- time value -->
         <span
           v-else
-          :title="`Click to apply ${field.friendlyName}`"
+          :title="$t('sessions.field.clickToApply', { name: field.friendlyName })"
           class="field time-field cursor-pointer"
           @click="timeClick(expr, pd.queryVal)">
           <a class="value">

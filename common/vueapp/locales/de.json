@@ -111,7 +111,9 @@
     "clusterCount": "0 Cluster | 1 Cluster | {count} Cluster",
     "nothingToSeeHere": "Hier gibt es nichts zu sehen...",
     "percent": "Prozent",
-    "notifierCount": "Nicht benachrichtigend | Benachrichtigung auf 1 Benachrichtiger | Benachrichtigung auf {count} Benachrichtigern"
+    "notifierCount": "Nicht benachrichtigend | Benachrichtigung auf 1 Benachrichtiger | Benachrichtigung auf {count} Benachrichtigern",
+    "retry": "Wiederholen",
+    "youCanceledSearch": "Sie haben die Suche abgebrochen"
   },
   "navigation": {
     "arkime": "Arkime",
@@ -205,7 +207,11 @@
     "hideNode": "Knoten ausblenden",
     "links": "Links",
     "type": "Typ",
-    "resultSet": "Ergebnismenge"
+    "resultSet": "Ergebnismenge",
+    "srcAndDst": "Quelle & Ziel",
+    "link": "Link",
+    "target": "Ziel",
+    "both": "Beide"
   },
   "hunts": {
     "title": "Jagdauftragsverlauf",
@@ -830,7 +836,9 @@
         "currentDashboard": "Aktuelles Dashboard",
         "imported": "Dashboard erfolgreich importiert",
         "importInvalid": "Ungültige Dashboard-Datei"
-      }
+      },
+      "exportChartFailed": "Export des Diagramms als PNG fehlgeschlagen",
+      "exportSummaryFailed": "Export der Zusammenfassung als PNG fehlgeschlagen"
     },
     "exports": {
       "filename": "Dateiname",
@@ -856,7 +864,8 @@
       "exportFieldsTip": "Kommagetrennte Liste der anzuzeigenden Felder (im Ausdrucksfeldformat - siehe Hilfeseite)",
       "exportFieldsHelp": "Dies ist eine Liste von Feld-Ausdrücken, bitte konsultieren Sie die Hilfeseite für Feld-Ausdruckswerte (klicken Sie auf die Eule, dann auf den Abschnitt Felder)",
       "fields": "Felder",
-      "noFieldsErr": "Keine Felder zum Anzeigen. Stellen Sie sicher, dass eine kommagetrennte Liste von Feld-Ausdruckswerten vorhanden ist, bitte konsultieren Sie die Hilfeseite für Feld-Ausdruckswerte (klicken Sie auf die Eule, dann auf den Abschnitt Felder)."
+      "noFieldsErr": "Keine Felder zum Anzeigen. Stellen Sie sicher, dass eine kommagetrennte Liste von Feld-Ausdruckswerten vorhanden ist, bitte konsultieren Sie die Hilfeseite für Feld-Ausdruckswerte (klicken Sie auf die Eule, dann auf den Abschnitt Felder).",
+      "opened": "Schnittmenge geöffnet"
     },
     "packetOptions": {
       "packetOptions": "Paketoptionen",
@@ -943,7 +952,13 @@
         "hex": "Hex",
         "regex": "Regex",
         "hexregex": "Hex-Regex"
-      }
+      },
+      "sharkNoOutput": "Keine tshark-Ausgabe für diese Sitzung.",
+      "sharkNoMatch": "Keine Pakete entsprechen \"{filter}\"",
+      "sharkPacketNum": "Paket {num}",
+      "requestAborted": "Anfrage abgebrochen",
+      "sharkNoBytes": "Keine Rohbytes für dieses Paket.",
+      "sharkBytesTruncated": "Die ersten {shown} von {total} erfassten Bytes werden angezeigt."
     },
     "field": {
       "cantLocate": "Wir können dieses Feld nicht finden",
@@ -955,7 +970,12 @@
       "newSessions": "Neue Sitzungsregisterkarte",
       "newSessionsTip": "Neue Sitzungsregisterkarte öffnen, indem {query} zum Suchausdruck hinzugefügt wird",
       "newSessionsOnly": "Neue Sitzungsregisterkarte (nur mit diesem Wert)",
-      "newSessionsOnlyTip": "Neue Sitzungsregisterkarte mit {query} als Suchausdruck öffnen"
+      "newSessionsOnlyTip": "Neue Sitzungsregisterkarte mit {query} als Suchausdruck öffnen",
+      "and": "und",
+      "andNot": "und nicht",
+      "or": "oder",
+      "orNot": "oder nicht",
+      "clickToApply": "Klicken, um {name} anzuwenden"
     },
     "sessions": {
       "openAll": "Alle sichtbaren Sitzungen öffnen (bis zu 50)",
@@ -1021,7 +1041,8 @@
       "noViewNameErr": "Kein Ansichtsname angegeben.",
       "noExpressionErr": "Kein Ausdruck angegeben.",
       "expandExpressionTip": "Öffnet einen großen Textbereich für den Ansichtsausdruck."
-    }
+    },
+    "allSessions": "Alle Sitzungen"
   },
   "search": {
     "expression": "Suchausdruck",
@@ -1098,7 +1119,9 @@
     "timeOptions": "Zeit",
     "timeOptionsTip": "Alle Optionen für den Zeitbereich",
     "lastRange": "Letzte {range}",
-    "createSummary": "Zusammenfassung erstellen"
+    "createSummary": "Zusammenfassung erstellen",
+    "removeFromFieldHistory": "{field} aus Ihrem Feldverlauf entfernen",
+    "actionsMenu": "Aktionsmenü"
   },
   "stats": {
     "noResults": "Keine Ergebnisse stimmen mit Ihrer Suche überein.",
@@ -1383,7 +1406,8 @@
       "optimize": "Optimieren",
       "drop": "Löschen",
       "vacuum": "Vacuum Analyze"
-    }
+    },
+    "timeSeriesLibError": "Fehler beim Laden der Zeitreihen-Bibliotheken. Bitte versuchen Sie es später erneut."
   },
   "errors": {
     "loadingFailed": "Laden der Daten fehlgeschlagen",
@@ -1684,7 +1708,10 @@
       "logos": "Logos",
       "pickLogo": "Aus diesen Logos auswählen",
       "moreControlHtml": "Mehr Kontrolle gewünscht <small>(um die UI völlig unbrauchbar zu machen)</small>?",
-      "createCustom": "Ihr eigenes benutzerdefiniertes Thema erstellen"
+      "createCustom": "Ihr eigenes benutzerdefiniertes Thema erstellen",
+      "shiftyFound": "Yahaha! Sie haben mich gefunden!",
+      "shiftyOff": "Schalte mich aus",
+      "shiftyWatching": "Ich beobachte Sie jetzt, während Daten geladen werden"
     },
     "notifiers": {
       "helpViewer": "Benachrichtiger konfigurieren, die zu periodischen Abfragen und Jagdaufträgen hinzugefügt werden können.",
@@ -1802,7 +1829,8 @@
       "verify": "Überprüfen & Aktivieren",
       "invalidCode": "Bitte geben Sie einen gültigen 6-stelligen Code ein",
       "confirmDisable": "Code zum Deaktivieren eingeben",
-      "confirmUnenroll": "2FA deaktivieren"
+      "confirmUnenroll": "2FA deaktivieren",
+      "qrCodeAlt": "TOTP-QR-Code"
     },
     "layoutEditor": {
       "title": "Layout bearbeiten",
@@ -1919,7 +1947,9 @@
       "newShortcutType-string": "String(s)",
       "newShortcutType-number": "Nummer(n)",
       "shortcutFormUsersTip": "Eine kommagetrennte Liste von Benutzern, die diese Verknüpfung verwenden können",
-      "shortcutFormUsersPlaceholder": "Kommagetrennte Liste von Benutzern, um diese Verknüpfung zu teilen"
+      "shortcutFormUsersPlaceholder": "Kommagetrennte Liste von Benutzern, um diese Verknüpfung zu teilen",
+      "searchPlaceholder": "Verknüpfungen durchsuchen",
+      "nameRequired": "Name der Verknüpfung erforderlich"
     },
     "views": {
       "title": "Ansichten",
@@ -1949,8 +1979,11 @@
       "viewFormExpressionTip": "Der Suchausdruck für diese Ansicht",
       "viewFormExpressionPlaceholder": "Ansichtsausdruck",
       "viewFormUsersTip": "Eine kommagetrennte Liste von Benutzern, die diese Ansicht verwenden können",
-      "viewFormUsersPlaceholder": "Kommagetrennte Liste von Benutzern"
-    }
+      "viewFormUsersPlaceholder": "Kommagetrennte Liste von Benutzern",
+      "nameRequired": "Ansichtsname erforderlich"
+    },
+    "unknownField": "unbekanntes Feld",
+    "invalidUsers": "Diese Benutzer konnten nicht hinzugefügt werden: {users}"
   },
   "vis": {
     "hideViz": "Dieser Cluster ist so eingestellt, dass der Graph ausgeblendet wird, wenn ein Zeitbereich von {days} Tagen oder mehr angefordert wird",
@@ -1968,7 +2001,8 @@
     "capRestarts": "Erfassungsneustarts",
     "capRestartsTip": "Startzeit(en) des Erfassungsprozesses umschalten",
     "capNodeRestarted": "Erfassungsknoten {node} gestartet um {when}",
-    "capMoreRestarts": "und {count} weitere"
+    "capMoreRestarts": "und {count} weitere",
+    "top10": "Top 10"
   },
   "eshealth": {
     "title": "App-Info",
@@ -1983,7 +2017,10 @@
     "shards": "Shards",
     "relocating": "Neu zuordnende Shards",
     "unassigned": "Nicht zugeordnete Shards",
-    "initializing": "Initialisierende Shards"
+    "initializing": "Initialisierende Shards",
+    "errorTry": "{error} - versuchen Sie, {reload}",
+    "reloadPage": "die Seite neu zu laden",
+    "loadingError": "Fehler beim Laden des Zustands"
   },
   "welcome": {
     "greeting": "Willkommen {userName}!",
@@ -2128,7 +2165,34 @@
     "arkimeEmpty": "Oh nein, Arkime ist leer! Es gibt keine Daten zu durchsuchen.",
     "arkimeNoResults": "Keine Ergebnisse oder keine, die Ihrer Suche innerhalb Ihres Zeitbereichs entsprechen.",
     "arkimeEmptyView": "Vergessen Sie nicht! Sie haben eine Ansicht auf Ihre Suche angewendet",
-    "unknownView": "Unbekannte oder gelöschte Ansicht"
+    "unknownView": "Unbekannte oder gelöschte Ansicht",
+    "keysQuery": "Fokus auf die Abfrageleiste setzen",
+    "keysTime": "Fokus auf die Zeitbereichsauswahl setzen",
+    "keysSessions": "zur Seite Sitzungen springen",
+    "keysArkime": "zur Seite Arkime springen",
+    "keysSpiview": "zur Seite SPI-Ansicht springen",
+    "keysSpigraph": "zur Seite SPI-Grafik springen",
+    "keysConnections": "zum Verbindungsgraphen springen (SPI-Grafik)",
+    "keysHelp": "zur Arkime-Hilfeseite springen",
+    "keysHunt": "zur Arkime-Seite Jagd springen",
+    "keysSearch": "Suche ausführen/aktualisieren",
+    "keysEsc": "Fokus von jeder Eingabe entfernen und diesen Dialog schließen",
+    "keysDialog": "zeigt Ihnen diesen Dialog, aber das wussten Sie wohl schon",
+    "appInfoMissing": "Fehler beim Abrufen der App-Informationen! Arkime wird nicht wie vorgesehen funktionieren.",
+    "notFoundSessions": "Vielleicht möchten Sie nach {link} suchen?",
+    "notFoundSessionsLink": "Sitzungen",
+    "notFoundHelp": "Oder brauchen Sie vielleicht {link}?",
+    "notFoundHelpLink": "Hilfe",
+    "watchingYou": "Ich beobachte Sie",
+    "arkimeLogo": "Arkime-Logo",
+    "imHootin": "Ich rufe gerade",
+    "upgradeBrowserTitle": "Inkompatibler Browser",
+    "upgradeBrowserSubtitle": "Bitte aktualisieren!",
+    "upgradeBrowserSupported": "Welche Browser werden unterstützt?",
+    "undefinedMessage": "undefinierte Nachricht",
+    "zeroColumnTip": "Die Werte dieser Spalte auf 0 setzen.",
+    "avg": "Durchschn.",
+    "total": "Gesamt"
   },
   "parliament": {
     "newGroup": "Neue Gruppe",
@@ -2237,7 +2301,18 @@
       "message-lowDiskSpace": "{node} hat wenig Speicherplatz: {percent}% ({gb} GB frei)",
       "message-lowDiskSpaceGB": "{node} hat wenig Speicherplatz: {gb} GB frei ({percent}%)",
       "message-lowDiskSpaceES": "ES-Knoten {node} hat wenig Speicherplatz: {percent}% ({gb} GB frei)",
-      "message-lowDiskSpaceESGB": "ES-Knoten {node} hat wenig Speicherplatz: {gb} GB frei ({percent}%)"
+      "message-lowDiskSpaceESGB": "ES-Knoten {node} hat wenig Speicherplatz: {gb} GB frei ({percent}%)",
+      "ackErr": "Dieses Problem konnte nicht bestätigt werden",
+      "removeErr": "Dieses Problem konnte nicht entfernt werden",
+      "ignoreErr": "Dieses Problem konnte nicht ignoriert werden",
+      "unignoreErr": "Das Ignorieren dieses Problems konnte nicht beendet werden",
+      "forever": "Für immer",
+      "removeAllAckErr": "Fehler beim Entfernen aller bestätigten Probleme.",
+      "removeSelectedErr": "{count} Probleme konnten nicht entfernt werden",
+      "ackSelectedErr": "{count} Probleme konnten nicht bestätigt werden",
+      "ignoreSelectedErr": "{count} Probleme konnten nicht ignoriert werden",
+      "unignoreSelectedErr": "Das Ignorieren von {count} Problemen konnte nicht beendet werden",
+      "fetchErr": "Fehler beim Abrufen der Probleme. Die unten stehenden Probleme sind wahrscheinlich veraltet"
     },
     "settings": {
       "title": "Parlament-Einstellungen",
@@ -2279,8 +2354,30 @@
       "cont3xtUrlHtml": "Fügt eine Schaltfläche in der Navigationsleiste hinzu, um Cont3xt zu öffnen",
       "parliamentHostname": "Parliament-Hostname",
       "parliamentHostnameHtml": "Konfigurieren Sie den Hostnamen des Parlaments, um einen Link zum Parliament-Dashboard zu jeder Warnung hinzuzufügen",
-      "includeDashboardUrl": "Parliament-Dashboard-URL in Benachrichtigungen einschließen"
-    }
+      "includeDashboardUrl": "Parliament-Dashboard-URL in Benachrichtigungen einschließen",
+      "packetsUnit": "Pakete",
+      "saved": "Ihre Einstellungen wurden gespeichert.",
+      "saveErr": "Fehler beim Speichern Ihrer Einstellungen.",
+      "restored": "Standardeinstellungen für {type} erfolgreich wiederhergestellt.",
+      "restoreErr": "Fehler beim Wiederherstellen der Standardeinstellungen für {type}."
+    },
+    "searchClusters": "Cluster durchsuchen",
+    "groupTitleErr": "Eine Gruppe muss einen Titel haben",
+    "createGroupErr": "Gruppe konnte nicht erstellt werden",
+    "updateGroupErr": "Diese Gruppe konnte nicht aktualisiert werden",
+    "deleteGroupErr": "Diese Gruppe konnte nicht gelöscht werden",
+    "clusterTitleErr": "Ein Cluster muss einen Titel haben",
+    "clusterUrlErr": "Ein Cluster muss eine URL haben",
+    "clusterUrlFormatErr": "Eine Cluster-URL muss mit http:// oder / beginnen",
+    "clusterLocalUrlFormatErr": "Eine lokale Cluster-URL muss mit http:// oder / beginnen",
+    "addClusterErr": "Dieser Gruppe konnte kein Cluster hinzugefügt werden",
+    "updateClusterErr": "Dieser Cluster konnte nicht aktualisiert werden",
+    "removeClusterErr": "Cluster konnte nicht aus dieser Gruppe entfernt werden",
+    "ackAllErr": "Nicht alle Probleme in diesem Cluster konnten bestätigt werden",
+    "fetchStatsErr": "Fehler beim Abrufen der Statistiken für Cluster in Ihrem Parlament",
+    "fetchIssuesErr": "Fehler beim Abrufen der Probleme in Ihrem Parlament",
+    "moveGroupErr": "Fehler beim Verschieben dieser Gruppe.",
+    "moveClusterErr": "Fehler beim Verschieben dieses Clusters."
   },
   "cont3xt": {
     "404": {
@@ -2641,6 +2738,32 @@
       "customFieldNoPath": "Das benutzerdefinierte Feld konnte keinen Pfad erzeugen. Ist \"field\" angegeben?",
       "linkedFieldNotFound": "Verknüpftes Feld „{field}“ in der Integration „{from}“ nicht gefunden",
       "unknownFieldType": "Unbekannter Feldtyp: „{type}“"
+    },
+    "card": {
+      "renderingArray": "Array wird dargestellt...",
+      "renderingTable": "Tabelle wird dargestellt...",
+      "showLess": "weniger anzeigen...",
+      "showAll": "ALLE anzeigen",
+      "showMore": "mehr anzeigen...",
+      "careful": "(Vorsicht)",
+      "noIntegrations": "Keine Integrationen",
+      "pivotSearch": "Ihre Suche in {source} fortsetzen",
+      "copyRawJson": "Als rohes JSON kopieren",
+      "downloadRawJson": "Als rohes JSON herunterladen",
+      "missingCard": "Informationen zur Darstellung der Daten fehlen.",
+      "missingCardHelp": "Bitte stellen Sie sicher, dass Ihre Integration ein \"card\"-Attribut hat.",
+      "noData": "Keine Daten",
+      "noRawData": "Keine Rohdaten zum Kopieren!",
+      "togglePanel": "Sichtbarkeit des Integrationsbereichs umschalten",
+      "saveAsView": "Diese Integrationen als Ansicht speichern",
+      "hoverDelay": "Hover-Verzögerung",
+      "searchTable": "Tabellenwerte durchsuchen",
+      "searchingAll": "Alle Felder werden durchsucht",
+      "searchingFields": "Feld {fields} wird durchsucht | Felder {fields} werden durchsucht",
+      "unselectAll": "Alle abwählen",
+      "copyLink": "Link kopieren",
+      "copyTableCsv": "Tabelle als CSV-Zeichenfolge kopieren",
+      "downloadTableCsv": "Tabelle als CSV herunterladen"
     }
   },
   "wise": {
@@ -3030,5 +3153,23 @@
     "asnHelp": "GeoIP-ASN, berechnet aus: {help}",
     "rirName": "{name} RIR",
     "rirHelp": "Regionale Internet-Registry, berechnet aus: {help}"
+  },
+  "themePicker": {
+    "intro": "Wählen Sie ein Thema oder erstellen Sie Ihr eigenes. Themen werden in Ihrem Konto gespeichert und gelten für alle Arkime-Apps.",
+    "dark": "dunkel",
+    "sampleText": "Beispieltext",
+    "accent": "Akzent",
+    "primary": "Primär",
+    "secondary": "Sekundär",
+    "hideColors": "Farben ausblenden",
+    "editColors": "Farben bearbeiten",
+    "customEmpty": "Erstellen Sie Ihr eigenes Thema. Wir beginnen mit einer Kopie von {theme}, damit Sie eine funktionierende Grundlage zum Anpassen haben.",
+    "createCustom": "Benutzerdefiniertes Thema erstellen",
+    "customPreviewTitle": "Arkime (benutzerdefiniert)",
+    "loadFromTheme": "Farben aus Thema laden",
+    "swatchHelp": "Klicken Sie auf ein Farbfeld, um es zu bearbeiten. Schattierungen (heller/dunkler) werden automatisch berechnet.",
+    "editColor": "{color} bearbeiten",
+    "shareHelp": "Dieses Thema teilen: Kopieren Sie den Code unten oder fügen Sie den Code von jemand anderem ein und drücken Sie die Eingabetaste (oder klicken Sie auf Anwenden), um ihn zu laden.",
+    "copied": "Kopiert"
   }
 }

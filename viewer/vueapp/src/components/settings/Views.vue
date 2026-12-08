@@ -640,7 +640,7 @@ export default {
       this.viewFormError = '';
 
       if (!this.newViewName) {
-        this.viewFormError = 'View name required';
+        this.viewFormError = this.$t('settings.views.nameRequired');
         return false;
       }
 
@@ -663,7 +663,7 @@ export default {
     displaySuccess (response) {
       let msg = resolveMessage(response, this.$t);
       if (response.invalidUsers && response.invalidUsers.length) {
-        msg += ` Could not add these users: ${response.invalidUsers.join(',')}`;
+        msg += ' ' + this.$t('settings.invalidUsers', { users: response.invalidUsers.join(',') });
       }
       this.$emit('display-message', { msg });
     }

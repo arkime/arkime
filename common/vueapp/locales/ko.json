@@ -111,7 +111,9 @@
     "clusterCount": "0 클러스터 | 1 클러스터 | {count} 클러스터",
     "nothingToSeeHere": "표시할 내용이 없습니다...",
     "percent": "퍼센트",
-    "notifierCount": "알림 없음 | 1개의 알림기에서 알림 중 | {count}개의 알림기에서 알림 중"
+    "notifierCount": "알림 없음 | 1개의 알림기에서 알림 중 | {count}개의 알림기에서 알림 중",
+    "retry": "재시도",
+    "youCanceledSearch": "검색을 취소했습니다"
   },
   "navigation": {
     "arkime": "Arkime",
@@ -205,7 +207,11 @@
     "hideNode": "노드 숨기기",
     "links": "링크",
     "type": "유형",
-    "resultSet": "결과 집합"
+    "resultSet": "결과 집합",
+    "srcAndDst": "출발지 및 목적지",
+    "link": "링크",
+    "target": "대상",
+    "both": "둘 다"
   },
   "hunts": {
     "title": "사냥(Hunt) 작업 기록",
@@ -830,7 +836,9 @@
         "currentDashboard": "현재 대시보드",
         "imported": "대시보드를 성공적으로 가져왔습니다",
         "importInvalid": "잘못된 대시보드 파일"
-      }
+      },
+      "exportChartFailed": "차트를 PNG로 내보내지 못했습니다",
+      "exportSummaryFailed": "요약을 PNG로 내보내지 못했습니다"
     },
     "exports": {
       "filename": "파일명",
@@ -856,7 +864,8 @@
       "exportFieldsTip": "표시할 필드 목록(쉼표로 구분, 표현식 필드 형식 - 도움말 참조)",
       "exportFieldsHelp": "필드 표현식 목록입니다. 필드 표현식 값은 도움말 페이지를 참조하세요(부엉이 클릭 후 필드 섹션 확인).",
       "fields": "필드",
-      "noFieldsErr": "표시할 필드가 없습니다. 필드 표현식 값 목록이 쉼표로 구분되어 있는지 확인하세요. 도움말 페이지에서 필드 표현식 값을 참조할 수 있습니다."
+      "noFieldsErr": "표시할 필드가 없습니다. 필드 표현식 값 목록이 쉼표로 구분되어 있는지 확인하세요. 도움말 페이지에서 필드 표현식 값을 참조할 수 있습니다.",
+      "opened": "교차 지점을 열었습니다"
     },
     "packetOptions": {
       "packetOptions": "패킷 옵션",
@@ -943,7 +952,13 @@
         "hex": "Hex",
         "regex": "Regex",
         "hexregex": "Hex 정규식"
-      }
+      },
+      "sharkNoOutput": "이 세션에 대한 tshark 출력이 없습니다.",
+      "sharkNoMatch": "\"{filter}\"와 일치하는 패킷이 없습니다",
+      "sharkPacketNum": "패킷 {num}",
+      "requestAborted": "요청이 중단되었습니다",
+      "sharkNoBytes": "이 패킷에 대한 원시 바이트가 없습니다.",
+      "sharkBytesTruncated": "캡처된 {total}바이트 중 처음 {shown}바이트를 표시합니다."
     },
     "field": {
       "cantLocate": "이 필드를 찾을 수 없습니다",
@@ -955,7 +970,12 @@
       "newSessions": "새 세션 탭",
       "newSessionsTip": "검색 식에 {query}가 추가된 새 세션 탭 열기",
       "newSessionsOnly": "새 세션 탭 (이 값만 포함)",
-      "newSessionsOnlyTip": "{query}가 검색 식인 새 세션 탭 열기"
+      "newSessionsOnlyTip": "{query}가 검색 식인 새 세션 탭 열기",
+      "and": "그리고",
+      "andNot": "그리고 아님",
+      "or": "또는",
+      "orNot": "또는 아님",
+      "clickToApply": "클릭하여 {name} 적용"
     },
     "sessions": {
       "openAll": "표시된 모든 세션 열기 (최대 50개)",
@@ -1021,7 +1041,8 @@
       "noViewNameErr": "뷰 이름이 지정되지 않았습니다.",
       "noExpressionErr": "표현식이 지정되지 않았습니다.",
       "expandExpressionTip": "뷰 표현식을 위한 큰 텍스트 영역을 엽니다."
-    }
+    },
+    "allSessions": "모든 세션"
   },
   "search": {
     "expression": "검색 식",
@@ -1098,7 +1119,9 @@
     "timeOptions": "시간",
     "timeOptionsTip": "모든 시간 범위 옵션",
     "lastRange": "최근 {range}",
-    "createSummary": "요약 생성"
+    "createSummary": "요약 생성",
+    "removeFromFieldHistory": "필드 기록에서 {field} 제거",
+    "actionsMenu": "작업 메뉴"
   },
   "stats": {
     "noResults": "검색과 일치하는 결과가 없습니다.",
@@ -1383,7 +1406,8 @@
       "optimize": "최적화",
       "drop": "삭제",
       "vacuum": "Vacuum Analyze"
-    }
+    },
+    "timeSeriesLibError": "시계열 라이브러리 로드 오류. 나중에 다시 시도해 주세요."
   },
   "errors": {
     "loadingFailed": "데이터 로드 실패",
@@ -1684,7 +1708,10 @@
       "logos": "로고",
       "pickLogo": "이 로고들 중에서 선택하세요",
       "moreControlHtml": "더 많은 권한을 원하시나요? <small>(UI를 완전히 사용할 수 없게 만들 수도 있습니다)</small>",
-      "createCustom": "나만의 커스텀 테마 생성"
+      "createCustom": "나만의 커스텀 테마 생성",
+      "shiftyFound": "야하하! 저를 찾으셨네요!",
+      "shiftyOff": "저를 끄기",
+      "shiftyWatching": "이제 데이터가 로드되는 동안 당신을 지켜봅니다"
     },
     "notifiers": {
       "helpViewer": "주기적 쿼리 및 사냥 작업에 추가할 수 있는 알림기를 구성합니다.",
@@ -1802,7 +1829,8 @@
       "verify": "확인 및 활성화",
       "invalidCode": "유효한 6자리 코드를 입력하세요",
       "confirmDisable": "비활성화 코드 입력",
-      "confirmUnenroll": "2FA 비활성화"
+      "confirmUnenroll": "2FA 비활성화",
+      "qrCodeAlt": "TOTP QR 코드"
     },
     "layoutEditor": {
       "title": "레이아웃 편집",
@@ -1919,7 +1947,9 @@
       "newShortcutType-string": "문자열 목록",
       "newShortcutType-number": "숫자 목록",
       "shortcutFormUsersTip": "이 바로가기를 사용할 수 있는 사용자 ID 목록(쉼표 구분)",
-      "shortcutFormUsersPlaceholder": "이 바로가기를 공유할 사용자 ID 입력"
+      "shortcutFormUsersPlaceholder": "이 바로가기를 공유할 사용자 ID 입력",
+      "searchPlaceholder": "바로가기 검색",
+      "nameRequired": "바로가기 이름이 필요합니다"
     },
     "views": {
       "title": "뷰",
@@ -1949,8 +1979,11 @@
       "viewFormExpressionTip": "이 뷰에 대한 검색 식",
       "viewFormExpressionPlaceholder": "뷰 표현식",
       "viewFormUsersTip": "이 뷰를 사용할 수 있는 사용자 ID 목록(쉼표 구분)",
-      "viewFormUsersPlaceholder": "쉼표로 구분된 사용자 ID"
-    }
+      "viewFormUsersPlaceholder": "쉼표로 구분된 사용자 ID",
+      "nameRequired": "뷰 이름이 필요합니다"
+    },
+    "unknownField": "알 수 없는 필드",
+    "invalidUsers": "다음 사용자를 추가할 수 없습니다: {users}"
   },
   "vis": {
     "hideViz": "이 클러스터는 {days}일 이상의 시간 범위를 요청할 경우 그래프를 숨기도록 설정되어 있습니다.",
@@ -1968,7 +2001,8 @@
     "capRestarts": "캡처 재시작",
     "capRestartsTip": "캡처 프로세스 시작 시간 표시 전환",
     "capNodeRestarted": "캡처 노드 {node}가 {when}에 시작됨",
-    "capMoreRestarts": "외 {count}개"
+    "capMoreRestarts": "외 {count}개",
+    "top10": "상위 10"
   },
   "eshealth": {
     "title": "앱 정보",
@@ -1983,7 +2017,10 @@
     "shards": "샤드",
     "relocating": "재배치 중인 샤드",
     "unassigned": "할당되지 않은 샤드",
-    "initializing": "초기화 중인 샤드"
+    "initializing": "초기화 중인 샤드",
+    "errorTry": "{error} - {reload}",
+    "reloadPage": "페이지를 새로 고쳐 보세요",
+    "loadingError": "상태 로드 오류"
   },
   "welcome": {
     "greeting": "환영합니다 {userName}님!",
@@ -2128,7 +2165,34 @@
     "arkimeEmpty": "Arkime이 비어 있습니다! 검색할 데이터가 없습니다.",
     "arkimeNoResults": "선택한 시간 범위 내에 검색과 일치하는 결과가 없습니다.",
     "arkimeEmptyView": "잊지 마세요! 현재 검색에 뷰가 적용되어 있습니다.",
-    "unknownView": "알 수 없거나 삭제된 뷰"
+    "unknownView": "알 수 없거나 삭제된 뷰",
+    "keysQuery": "쿼리 표시줄에 포커스",
+    "keysTime": "시간 범위 선택기에 포커스",
+    "keysSessions": "세션 페이지로 이동",
+    "keysArkime": "Arkime 페이지로 이동",
+    "keysSpiview": "SPI 뷰 페이지로 이동",
+    "keysSpigraph": "SPI 그래프 페이지로 이동",
+    "keysConnections": "연결 그래프(SPI 그래프)로 이동",
+    "keysHelp": "Arkime 도움말 페이지로 이동",
+    "keysHunt": "Arkime 사냥(Hunt) 페이지로 이동",
+    "keysSearch": "검색/새로 고침 실행",
+    "keysEsc": "입력에서 포커스를 제거하고 이 대화 상자를 닫기",
+    "keysDialog": "이 대화 상자를 표시합니다. 이미 알고 계셨겠지만요",
+    "appInfoMissing": "앱 정보를 가져오는 중 오류! Arkime이 의도대로 작동하지 않습니다.",
+    "notFoundSessions": "{link}을 검색하시겠어요?",
+    "notFoundSessionsLink": "세션",
+    "notFoundHelp": "아니면 {link}이 필요하신가요?",
+    "notFoundHelpLink": "도움말",
+    "watchingYou": "지켜보고 있어요",
+    "arkimeLogo": "Arkime 로고",
+    "imHootin": "부엉부엉 우는 중",
+    "upgradeBrowserTitle": "지원하지 않는 브라우저",
+    "upgradeBrowserSubtitle": "업그레이드해 주세요!",
+    "upgradeBrowserSupported": "어떤 브라우저를 지원하나요?",
+    "undefinedMessage": "정의되지 않은 메시지",
+    "zeroColumnTip": "이 열의 값을 0으로 설정합니다.",
+    "avg": "평균",
+    "total": "합계"
   },
   "parliament": {
     "newGroup": "새 그룹",
@@ -2237,7 +2301,18 @@
       "message-lowDiskSpace": "{node}의 디스크 공간이 부족합니다: {percent}% ({gb} GB 여유)",
       "message-lowDiskSpaceGB": "{node}의 디스크 공간이 부족합니다: {gb} GB 여유 ({percent}%)",
       "message-lowDiskSpaceES": "ES 노드 {node}의 디스크 공간이 부족합니다: {percent}% ({gb} GB 여유)",
-      "message-lowDiskSpaceESGB": "ES 노드 {node}의 디스크 공간이 부족합니다: {gb} GB 여유 ({percent}%)"
+      "message-lowDiskSpaceESGB": "ES 노드 {node}의 디스크 공간이 부족합니다: {gb} GB 여유 ({percent}%)",
+      "ackErr": "이 이슈를 승인할 수 없습니다",
+      "removeErr": "이 이슈를 제거할 수 없습니다",
+      "ignoreErr": "이 이슈를 무시할 수 없습니다",
+      "unignoreErr": "이 이슈의 무시를 해제할 수 없습니다",
+      "forever": "영구",
+      "removeAllAckErr": "승인된 모든 이슈를 제거하는 중 오류.",
+      "removeSelectedErr": "{count}개의 이슈를 제거할 수 없습니다",
+      "ackSelectedErr": "{count}개의 이슈를 승인할 수 없습니다",
+      "ignoreSelectedErr": "{count}개의 이슈를 무시할 수 없습니다",
+      "unignoreSelectedErr": "{count}개의 이슈의 무시를 해제할 수 없습니다",
+      "fetchErr": "이슈를 가져오는 중 오류. 아래 이슈는 최신이 아닐 수 있습니다"
     },
     "settings": {
       "title": "Parliament 설정",
@@ -2279,8 +2354,30 @@
       "cont3xtUrlHtml": "네비게이션 바에 Cont3xt를 열기 위한 버튼 추가",
       "parliamentHostname": "Parliament 호스트명",
       "parliamentHostnameHtml": "모든 알림에 Parliament 대시보드 링크를 추가하도록 Parliament 호스트명을 구성합니다.",
-      "includeDashboardUrl": "알림에 Parliament 대시보드 URL 포함"
-    }
+      "includeDashboardUrl": "알림에 Parliament 대시보드 URL 포함",
+      "packetsUnit": "패킷",
+      "saved": "설정을 저장했습니다.",
+      "saveErr": "설정을 저장하는 중 오류.",
+      "restored": "{type} 기본 설정을 복원했습니다.",
+      "restoreErr": "{type} 기본 설정을 복원하는 중 오류."
+    },
+    "searchClusters": "클러스터 검색",
+    "groupTitleErr": "그룹에는 제목이 있어야 합니다",
+    "createGroupErr": "그룹을 생성할 수 없습니다",
+    "updateGroupErr": "이 그룹을 업데이트할 수 없습니다",
+    "deleteGroupErr": "이 그룹을 삭제할 수 없습니다",
+    "clusterTitleErr": "클러스터에는 제목이 있어야 합니다",
+    "clusterUrlErr": "클러스터에는 URL이 있어야 합니다",
+    "clusterUrlFormatErr": "클러스터 URL은 http:// 또는 /로 시작해야 합니다",
+    "clusterLocalUrlFormatErr": "클러스터 로컬 URL은 http:// 또는 /로 시작해야 합니다",
+    "addClusterErr": "이 그룹에 클러스터를 추가할 수 없습니다",
+    "updateClusterErr": "이 클러스터를 업데이트할 수 없습니다",
+    "removeClusterErr": "이 그룹에서 클러스터를 제거할 수 없습니다",
+    "ackAllErr": "이 클러스터의 모든 이슈를 승인할 수 없습니다",
+    "fetchStatsErr": "Parliament의 클러스터 통계를 가져오는 중 오류",
+    "fetchIssuesErr": "Parliament의 이슈를 가져오는 중 오류",
+    "moveGroupErr": "이 그룹을 이동하는 중 오류.",
+    "moveClusterErr": "이 클러스터를 이동하는 중 오류."
   },
   "cont3xt": {
     "404": {
@@ -2641,6 +2738,32 @@
       "customFieldNoPath": "사용자 지정 필드의 경로를 만들지 못했습니다. \"field\"를 지정했나요?",
       "linkedFieldNotFound": "통합 '{from}'에서 연결된 필드 '{field}'을(를) 찾을 수 없습니다",
       "unknownFieldType": "알 수 없는 필드 유형: '{type}'"
+    },
+    "card": {
+      "renderingArray": "배열 렌더링 중...",
+      "renderingTable": "테이블 렌더링 중...",
+      "showLess": "간략히 보기...",
+      "showAll": "모두 보기",
+      "showMore": "더 보기...",
+      "careful": "(주의)",
+      "noIntegrations": "통합 없음",
+      "pivotSearch": "검색을 {source}(으)로 피벗",
+      "copyRawJson": "원본 JSON으로 복사",
+      "downloadRawJson": "원본 JSON으로 다운로드",
+      "missingCard": "데이터를 렌더링할 정보가 없습니다.",
+      "missingCardHelp": "통합에 \"card\" 속성이 있는지 확인하세요.",
+      "noData": "데이터 없음",
+      "noRawData": "복사할 원본 데이터가 없습니다!",
+      "togglePanel": "통합 패널 표시 전환",
+      "saveAsView": "이 통합을 뷰로 저장",
+      "hoverDelay": "호버 지연",
+      "searchTable": "테이블 값 검색",
+      "searchingAll": "모든 필드 검색 중",
+      "searchingFields": "{fields} 필드 검색 중 | {fields} 필드 검색 중",
+      "unselectAll": "모두 선택 해제",
+      "copyLink": "링크 복사",
+      "copyTableCsv": "테이블을 CSV 문자열로 복사",
+      "downloadTableCsv": "테이블을 CSV로 다운로드"
     }
   },
   "wise": {
@@ -3030,5 +3153,23 @@
     "asnHelp": "{help}에서 계산한 GeoIP ASN",
     "rirName": "{name} RIR",
     "rirHelp": "{help}에서 계산한 지역 인터넷 레지스트리"
+  },
+  "themePicker": {
+    "intro": "테마를 선택하거나 직접 만드세요. 테마는 계정에 저장되며 모든 Arkime 앱에 적용됩니다.",
+    "dark": "다크",
+    "sampleText": "샘플 텍스트",
+    "accent": "강조",
+    "primary": "기본",
+    "secondary": "보조",
+    "hideColors": "색상 숨기기",
+    "editColors": "색상 편집",
+    "customEmpty": "나만의 테마를 만드세요. 조정할 수 있는 기준이 되도록 {theme}의 복사본으로 시작합니다.",
+    "createCustom": "커스텀 테마 생성",
+    "customPreviewTitle": "Arkime (커스텀)",
+    "loadFromTheme": "테마에서 색상 불러오기",
+    "swatchHelp": "색상 견본을 클릭하여 편집하세요. 음영 변형(더 밝게/더 어둡게)은 자동으로 계산됩니다.",
+    "editColor": "{color} 편집",
+    "shareHelp": "이 테마 공유: 아래 코드를 복사하거나, 다른 사람의 코드를 붙여넣고 Enter 키를 누르면(또는 적용을 클릭하면) 불러옵니다.",
+    "copied": "복사됨"
   }
 }

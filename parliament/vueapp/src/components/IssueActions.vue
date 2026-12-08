@@ -128,7 +128,7 @@ export default {
           this.updateIssue(true, 'Issue acknowledged', issueClone);
         })
         .catch((error) => {
-          this.updateIssue(false, error || 'Unable to acknowledge this issue');
+          this.updateIssue(false, error || this.$t('parliament.issue.ackErr'));
         });
     },
     /* Sends a request to remove an issue
@@ -139,7 +139,7 @@ export default {
           this.updateIssue(true, 'Issue removed', undefined);
         })
         .catch((error) => {
-          this.updateIssue(false, error || 'Unable to remove this issue');
+          this.updateIssue(false, error || this.$t('parliament.issue.removeErr'));
         });
     },
     /**
@@ -155,7 +155,7 @@ export default {
           this.updateIssue(true, 'Issue ignored', issueClone);
         })
         .catch((error) => {
-          this.updateIssue(false, error || 'Unable to ignore this issue');
+          this.updateIssue(false, error || this.$t('parliament.issue.ignoreErr'));
         });
     },
     /* Sends a request to remove an ignore for an issue
@@ -168,7 +168,7 @@ export default {
           this.updateIssue(true, 'Issue unignored', issueClone);
         })
         .catch((error) => {
-          this.updateIssue(false, error || 'Unable to unignore this issue');
+          this.updateIssue(false, error || this.$t('parliament.issue.unignoreErr'));
         });
     },
     /* helper functions ---------------------------------------------------- */

@@ -111,7 +111,9 @@
     "clusterCount": "0 clusters | 1 cluster | {count} clusters",
     "nothingToSeeHere": "Nothing to see here...",
     "percent": "percent",
-    "notifierCount": "Not notifying | Notifying on 1 notifier | Notifying on {count} notifiers"
+    "notifierCount": "Not notifying | Notifying on 1 notifier | Notifying on {count} notifiers",
+    "retry": "Retry",
+    "youCanceledSearch": "You canceled the search"
   },
   "navigation": {
     "arkime": "Arkime",
@@ -205,7 +207,11 @@
     "hideNode": "Hide Node",
     "links": "Links",
     "type": "Type",
-    "resultSet": "Result Set"
+    "resultSet": "Result Set",
+    "srcAndDst": "Src & dst",
+    "link": "Link",
+    "target": "Target",
+    "both": "Both"
   },
   "hunts": {
     "title": "Hunt Job History",
@@ -830,7 +836,9 @@
         "currentDashboard": "Current Dashboard",
         "imported": "Dashboard imported successfully",
         "importInvalid": "Invalid dashboard file"
-      }
+      },
+      "exportChartFailed": "Failed to export chart as PNG",
+      "exportSummaryFailed": "Failed to export summary as PNG"
     },
     "exports": {
       "filename": "Filename",
@@ -856,7 +864,8 @@
       "exportFieldsTip": "Comma separated list of fields to display (in expression field format - see help page)",
       "exportFieldsHelp": "This is a list of field expressions, please consult the help page for field expression values (click the owl, then the fields section)",
       "fields": "Fields",
-      "noFieldsErr": "No fields to display. Make sure there is a comma separated list of field expression values, please consult the help page for field expression values (click the owl, then the fields section)."
+      "noFieldsErr": "No fields to display. Make sure there is a comma separated list of field expression values, please consult the help page for field expression values (click the owl, then the fields section).",
+      "opened": "Intersection opened"
     },
     "packetOptions": {
       "packetOptions": "Packet Options",
@@ -943,7 +952,13 @@
         "hex": "Hex",
         "regex": "Regex",
         "hexregex": "Hex regex"
-      }
+      },
+      "sharkNoOutput": "No tshark output for this session.",
+      "sharkNoMatch": "No packets match \"{filter}\"",
+      "sharkPacketNum": "Packet {num}",
+      "requestAborted": "Request aborted",
+      "sharkNoBytes": "No raw bytes for this packet.",
+      "sharkBytesTruncated": "Showing the first {shown} of {total} captured bytes."
     },
     "field": {
       "cantLocate": "We cannot locate this field",
@@ -955,7 +970,12 @@
       "newSessions": "New Sessions Tab",
       "newSessionsTip": "Open a new Sessions tab with {query} added to the search expression",
       "newSessionsOnly": "New Sessions Tab (with only this value)",
-      "newSessionsOnlyTip": "Open a new Sessions tab with {query} as the search expression"
+      "newSessionsOnlyTip": "Open a new Sessions tab with {query} as the search expression",
+      "and": "and",
+      "andNot": "and not",
+      "or": "or",
+      "orNot": "or not",
+      "clickToApply": "Click to apply {name}"
     },
     "sessions": {
       "openAll": "Open all visible sessions (up to 50)",
@@ -1021,7 +1041,8 @@
       "noViewNameErr": "No view name specified.",
       "noExpressionErr": "No expression specified.",
       "expandExpressionTip": "Open a large text area for the view expression."
-    }
+    },
+    "allSessions": "All Sessions"
   },
   "search": {
     "expression": "Search Expression",
@@ -1098,7 +1119,9 @@
     "timeOptions": "Time",
     "timeOptionsTip": "All time range options",
     "lastRange": "Last {range}",
-    "createSummary": "Create Summary"
+    "createSummary": "Create Summary",
+    "removeFromFieldHistory": "Remove {field} from your field history",
+    "actionsMenu": "Actions menu"
   },
   "stats": {
     "noResults": "No results match your search.",
@@ -1383,7 +1406,8 @@
       "optimize": "Optimize",
       "drop": "Drop",
       "vacuum": "Vacuum Analyze"
-    }
+    },
+    "timeSeriesLibError": "Error loading time series libraries. Please try again later."
   },
   "errors": {
     "loadingFailed": "Failed to load data",
@@ -1684,7 +1708,10 @@
       "logos": "Logos",
       "pickLogo": "Pick from these logos",
       "moreControlHtml": "Want more control <small>(to make the UI completely unusable)</small>?",
-      "createCustom": "Create your own custom theme"
+      "createCustom": "Create your own custom theme",
+      "shiftyFound": "Yahaha! You found me!",
+      "shiftyOff": "Turn Me Off",
+      "shiftyWatching": "I am now watching you while data loads"
     },
     "notifiers": {
       "helpViewer": "Configure notifiers that can be added to periodic queries and hunt jobs.",
@@ -1802,7 +1829,8 @@
       "verify": "Verify & Enable",
       "invalidCode": "Please enter a valid 6-digit code",
       "confirmDisable": "Enter Code to Disable",
-      "confirmUnenroll": "Disable 2FA"
+      "confirmUnenroll": "Disable 2FA",
+      "qrCodeAlt": "TOTP QR Code"
     },
     "layoutEditor": {
       "title": "Edit Layout",
@@ -1919,7 +1947,9 @@
       "newShortcutType-string": "Strings",
       "newShortcutType-number": "Numbers",
       "shortcutFormUsersTip": "A comma separated list of users that can use this shortcut",
-      "shortcutFormUsersPlaceholder": "Comma separated list of users to share this shortcut with"
+      "shortcutFormUsersPlaceholder": "Comma separated list of users to share this shortcut with",
+      "searchPlaceholder": "Search shortcuts",
+      "nameRequired": "Shortcut name required"
     },
     "views": {
       "title": "Views",
@@ -1949,8 +1979,11 @@
       "viewFormExpressionTip": "The search expression for this view",
       "viewFormExpressionPlaceholder": "View expression",
       "viewFormUsersTip": "A comma separated list of users that can use this view",
-      "viewFormUsersPlaceholder": "Comma separated list of users"
-    }
+      "viewFormUsersPlaceholder": "Comma separated list of users",
+      "nameRequired": "View name required"
+    },
+    "unknownField": "unknown field",
+    "invalidUsers": "Could not add these users: {users}"
   },
   "vis": {
     "hideViz": "This cluster is set to hide the graph if a time range of {days} days or greater is requested",
@@ -1968,7 +2001,8 @@
     "capRestarts": "Cap Restarts",
     "capRestartsTip": "Toggle the capture process start times",
     "capNodeRestarted": "Capture node {node} started at {when}",
-    "capMoreRestarts": "and {count} more"
+    "capMoreRestarts": "and {count} more",
+    "top10": "Top 10"
   },
   "eshealth": {
     "title": "App Info",
@@ -1983,7 +2017,10 @@
     "shards": "Shards",
     "relocating": "Relocating Shards",
     "unassigned": "Unassigned Shards",
-    "initializing": "Initializing Shards"
+    "initializing": "Initializing Shards",
+    "errorTry": "{error} - try {reload}",
+    "reloadPage": "reloading the page",
+    "loadingError": "Error loading health"
   },
   "welcome": {
     "greeting": "Welcome {userName}!",
@@ -2128,7 +2165,34 @@
     "arkimeEmpty": "Oh no, Arkime is empty! There is no data to search.",
     "arkimeNoResults": "No results or none that match your search within your time range.",
     "arkimeEmptyView": "Don't forget! You have a view applied to your search",
-    "unknownView": "unknown or deleted view"
+    "unknownView": "unknown or deleted view",
+    "keysQuery": "set focus to query bar",
+    "keysTime": "set focus to time range selector",
+    "keysSessions": "jump to the Sessions page",
+    "keysArkime": "jump to the Arkime page",
+    "keysSpiview": "jump to the SPI View page",
+    "keysSpigraph": "jump to the SPI Graph page",
+    "keysConnections": "jump to the Connections graph (SPI Graph)",
+    "keysHelp": "jump to the Arkime Help page",
+    "keysHunt": "jump to the Arkime Hunt page",
+    "keysSearch": "issue search/refresh",
+    "keysEsc": "remove focus from any input and close this dialog",
+    "keysDialog": "shows you this dialog, but I guess you already knew that",
+    "appInfoMissing": "Error fetching app info! Arkime will not work as intended.",
+    "notFoundSessions": "Maybe you want to search for {link}?",
+    "notFoundSessionsLink": "sessions",
+    "notFoundHelp": "Or, maybe you need some {link}?",
+    "notFoundHelpLink": "help",
+    "watchingYou": "I'm watching you",
+    "arkimeLogo": "Arkime Logo",
+    "imHootin": "I'm hootin",
+    "upgradeBrowserTitle": "Incompatible Browser",
+    "upgradeBrowserSubtitle": "Please upgrade!",
+    "upgradeBrowserSupported": "Which browsers are supported?",
+    "undefinedMessage": "undefined message",
+    "zeroColumnTip": "Set this column's values to 0.",
+    "avg": "Avg",
+    "total": "Total"
   },
   "parliament": {
     "newGroup": "New Group",
@@ -2237,7 +2301,18 @@
       "message-lowDiskSpace": "{node} has low disk space: {percent}% ({gb} GB free)",
       "message-lowDiskSpaceGB": "{node} has low disk space: {gb} GB free ({percent}%)",
       "message-lowDiskSpaceES": "{node} ES node has low disk space: {percent}% ({gb} GB free)",
-      "message-lowDiskSpaceESGB": "{node} ES node has low disk space: {gb} GB free ({percent}%)"
+      "message-lowDiskSpaceESGB": "{node} ES node has low disk space: {gb} GB free ({percent}%)",
+      "ackErr": "Unable to acknowledge this issue",
+      "removeErr": "Unable to remove this issue",
+      "ignoreErr": "Unable to ignore this issue",
+      "unignoreErr": "Unable to unignore this issue",
+      "forever": "Forever",
+      "removeAllAckErr": "Error removing all acknowledged issues.",
+      "removeSelectedErr": "Unable to remove {count} issues",
+      "ackSelectedErr": "Unable to acknowledge {count} issues",
+      "ignoreSelectedErr": "Unable to ignore {count} issues",
+      "unignoreSelectedErr": "Unable to unignore {count} issues",
+      "fetchErr": "Error fetching issues. The issues below are likely out of date"
     },
     "settings": {
       "title": "Parliament Settings",
@@ -2279,8 +2354,30 @@
       "cont3xtUrlHtml": "Add a button on the navbar to open Cont3xt",
       "parliamentHostname": "Parliament Hostname",
       "parliamentHostnameHtml": "Configure the Parliament's hostname to add a link to the Parliament Dashboard to every alert",
-      "includeDashboardUrl": "include parliament dashboard url in notifications"
-    }
+      "includeDashboardUrl": "include parliament dashboard url in notifications",
+      "packetsUnit": "packets",
+      "saved": "Saved your settings.",
+      "saveErr": "Error saving your settings.",
+      "restored": "Successfully restored {type} default settings.",
+      "restoreErr": "Error restoring {type} default settings."
+    },
+    "searchClusters": "Search clusters",
+    "groupTitleErr": "A group must have a title",
+    "createGroupErr": "Unable to create group",
+    "updateGroupErr": "Unable to update this group",
+    "deleteGroupErr": "Unable to delete this group",
+    "clusterTitleErr": "A cluster must have a title",
+    "clusterUrlErr": "A cluster must have a url",
+    "clusterUrlFormatErr": "A cluster URL must start with http:// or /",
+    "clusterLocalUrlFormatErr": "A cluster local URL must start with http:// or /",
+    "addClusterErr": "Unable to add a cluster to this group",
+    "updateClusterErr": "Unable to update this cluster",
+    "removeClusterErr": "Unable to remove cluster from this group",
+    "ackAllErr": "Unable to acknowledge all of the issues in this cluster",
+    "fetchStatsErr": "Error fetching statistics for clusters in your Parliament",
+    "fetchIssuesErr": "Error fetching issues in your Parliament",
+    "moveGroupErr": "Error moving this group.",
+    "moveClusterErr": "Error moving this cluster."
   },
   "cont3xt": {
     "404": {
@@ -2641,6 +2738,32 @@
       "customFieldNoPath": "Custom field failed to create path. Is \"field\" specified?",
       "linkedFieldNotFound": "Unable to find linked field: '{field}' in integration '{from}'",
       "unknownFieldType": "Unknown field type: '{type}'"
+    },
+    "card": {
+      "renderingArray": "Rendering array...",
+      "renderingTable": "Rendering table...",
+      "showLess": "show less...",
+      "showAll": "show ALL",
+      "showMore": "show more...",
+      "careful": "(careful)",
+      "noIntegrations": "No Integrations",
+      "pivotSearch": "Pivot your search into {source}",
+      "copyRawJson": "Copy as raw JSON",
+      "downloadRawJson": "Download as raw JSON",
+      "missingCard": "Missing information to render the data.",
+      "missingCardHelp": "Please make sure your integration has a \"card\" attribute.",
+      "noData": "No data",
+      "noRawData": "No raw data to copy!",
+      "togglePanel": "Toggle integration panel visibility",
+      "saveAsView": "Save these integrations as a view",
+      "hoverDelay": "Hover Delay",
+      "searchTable": "Search table values",
+      "searchingAll": "Searching all fields",
+      "searchingFields": "Searching {fields} field | Searching {fields} fields",
+      "unselectAll": "Unselect All",
+      "copyLink": "copy link",
+      "copyTableCsv": "Copy table as CSV string",
+      "downloadTableCsv": "Download table as CSV"
     }
   },
   "wise": {
@@ -3030,5 +3153,23 @@
     "asnHelp": "GeoIP ASN string calculated from the {help}",
     "rirName": "{name} RIR",
     "rirHelp": "Regional Internet Registry string calculated from {help}"
+  },
+  "themePicker": {
+    "intro": "Choose a theme or build your own. Themes are saved to your account and apply across all Arkime apps.",
+    "dark": "dark",
+    "sampleText": "Sample text",
+    "accent": "accent",
+    "primary": "Primary",
+    "secondary": "Secondary",
+    "hideColors": "Hide colors",
+    "editColors": "Edit colors",
+    "customEmpty": "Build your own theme. We'll start with a copy of {theme} so you have a working baseline to tweak.",
+    "createCustom": "Create custom theme",
+    "customPreviewTitle": "Arkime (custom)",
+    "loadFromTheme": "Load colors from theme",
+    "swatchHelp": "Click a swatch to edit. Shade variants (lighter/darker) are computed automatically.",
+    "editColor": "Edit {color}",
+    "shareHelp": "Share this theme: copy the code below, or paste someone else's code and press Enter (or click Apply) to load it.",
+    "copied": "Copied"
   }
 }

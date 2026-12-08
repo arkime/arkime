@@ -111,7 +111,9 @@
     "clusterCount": "0 个集群 | 1 个集群 | {count} 个集群",
     "nothingToSeeHere": "这里没有内容...",
     "percent": "百分比",
-    "notifierCount": "无通知 | 1 个通知器通知中 | {count} 个通知器通知中"
+    "notifierCount": "无通知 | 1 个通知器通知中 | {count} 个通知器通知中",
+    "retry": "重试",
+    "youCanceledSearch": "您已取消搜索"
   },
   "navigation": {
     "arkime": "Arkime",
@@ -205,7 +207,11 @@
     "hideNode": "隐藏节点",
     "links": "链接",
     "type": "类型",
-    "resultSet": "结果集"
+    "resultSet": "结果集",
+    "srcAndDst": "源和目标",
+    "link": "链接",
+    "target": "目标",
+    "both": "两者"
   },
   "hunts": {
     "title": "捕获任务历史记录",
@@ -830,7 +836,9 @@
         "currentDashboard": "当前仪表板",
         "imported": "仪表板导入成功",
         "importInvalid": "无效的仪表板文件"
-      }
+      },
+      "exportChartFailed": "导出图表为 PNG 失败",
+      "exportSummaryFailed": "导出摘要为 PNG 失败"
     },
     "exports": {
       "filename": "文件名",
@@ -856,7 +864,8 @@
       "exportFieldsTip": "要显示的字段的逗号分隔列表（表达式字段格式 - 请参阅帮助页面）",
       "exportFieldsHelp": "这是一个字段表达式列表，请查阅帮助页面以获取字段表达式值（点击猫头鹰，然后点击字段部分）",
       "fields": "字段",
-      "noFieldsErr": "没有要显示的字段。请确保有一个逗号分隔的字段表达式值列表，请查阅帮助页面以获取字段表达式值（点击猫头鹰，然后点击字段部分）。"
+      "noFieldsErr": "没有要显示的字段。请确保有一个逗号分隔的字段表达式值列表，请查阅帮助页面以获取字段表达式值（点击猫头鹰，然后点击字段部分）。",
+      "opened": "交集已打开"
     },
     "packetOptions": {
       "packetOptions": "数据包选项",
@@ -943,7 +952,13 @@
         "hex": "Hex",
         "regex": "Regex",
         "hexregex": "Hex 正则"
-      }
+      },
+      "sharkNoOutput": "此会话没有 tshark 输出。",
+      "sharkNoMatch": "没有与“{filter}”匹配的数据包",
+      "sharkPacketNum": "数据包 {num}",
+      "requestAborted": "请求已中止",
+      "sharkNoBytes": "此数据包没有原始字节。",
+      "sharkBytesTruncated": "显示已捕获的 {total} 字节中的前 {shown} 字节。"
     },
     "field": {
       "cantLocate": "我们找不到此字段",
@@ -955,7 +970,12 @@
       "newSessions": "新会话选项卡",
       "newSessionsTip": "通过向搜索表达式添加 {query} 打开新的会话选项卡",
       "newSessionsOnly": "新会话选项卡 (仅此值)",
-      "newSessionsOnlyTip": "使用 {query} 作为搜索表达式打开新的会话选项卡"
+      "newSessionsOnlyTip": "使用 {query} 作为搜索表达式打开新的会话选项卡",
+      "and": "且",
+      "andNot": "且非",
+      "or": "或",
+      "orNot": "或非",
+      "clickToApply": "点击以应用 {name}"
     },
     "sessions": {
       "openAll": "打开所有可见会话 (最多 50 个)",
@@ -1021,7 +1041,8 @@
       "noViewNameErr": "未指定视图名称。",
       "noExpressionErr": "未指定表达式。",
       "expandExpressionTip": "打开一个大文本区域以输入视图表达式。"
-    }
+    },
+    "allSessions": "所有会话"
   },
   "search": {
     "expression": "搜索表达式",
@@ -1098,7 +1119,9 @@
     "timeOptions": "时间",
     "timeOptionsTip": "所有时间范围选项",
     "lastRange": "最近 {range}",
-    "createSummary": "创建摘要"
+    "createSummary": "创建摘要",
+    "removeFromFieldHistory": "从您的字段历史记录中移除 {field}",
+    "actionsMenu": "操作菜单"
   },
   "stats": {
     "noResults": "没有与您的搜索匹配的结果。",
@@ -1383,7 +1406,8 @@
       "optimize": "优化",
       "drop": "删除",
       "vacuum": "Vacuum Analyze"
-    }
+    },
+    "timeSeriesLibError": "加载时间序列库时出错。请稍后重试。"
   },
   "errors": {
     "loadingFailed": "加载数据失败",
@@ -1684,7 +1708,10 @@
       "logos": "徽标",
       "pickLogo": "从这些徽标中选择",
       "moreControlHtml": "想要更多控制<small>（让 UI 完全无法使用）</small>？",
-      "createCustom": "创建您的自定义主题"
+      "createCustom": "创建您的自定义主题",
+      "shiftyFound": "呀哈哈！你找到我了！",
+      "shiftyOff": "把我关掉",
+      "shiftyWatching": "现在数据加载时我会盯着你"
     },
     "notifiers": {
       "helpViewer": "配置可以添加到周期性查询和捕获任务的通知器。",
@@ -1802,7 +1829,8 @@
       "verify": "验证并启用",
       "invalidCode": "请输入有效的6位数代码",
       "confirmDisable": "输入代码以停用",
-      "confirmUnenroll": "停用 2FA"
+      "confirmUnenroll": "停用 2FA",
+      "qrCodeAlt": "TOTP 二维码"
     },
     "layoutEditor": {
       "title": "编辑布局",
@@ -1919,7 +1947,9 @@
       "newShortcutType-string": "字符串",
       "newShortcutType-number": "数字",
       "shortcutFormUsersTip": "可以使用此快捷方式的用户的逗号分隔列表",
-      "shortcutFormUsersPlaceholder": "逗号分隔的用户列表以共享此快捷方式"
+      "shortcutFormUsersPlaceholder": "逗号分隔的用户列表以共享此快捷方式",
+      "searchPlaceholder": "搜索快捷方式",
+      "nameRequired": "必须填写快捷方式名称"
     },
     "views": {
       "title": "视图",
@@ -1949,8 +1979,11 @@
       "viewFormExpressionTip": "此视图的搜索表达式",
       "viewFormExpressionPlaceholder": "视图表达式",
       "viewFormUsersTip": "可以使用此视图的用户的逗号分隔列表",
-      "viewFormUsersPlaceholder": "逗号分隔的用户列表"
-    }
+      "viewFormUsersPlaceholder": "逗号分隔的用户列表",
+      "nameRequired": "必须填写视图名称"
+    },
+    "unknownField": "未知字段",
+    "invalidUsers": "无法添加这些用户：{users}"
   },
   "vis": {
     "hideViz": "如果请求的时间范围大于或等于 {days} 天，则此集群设置为隐藏图表",
@@ -1968,7 +2001,8 @@
     "capRestarts": "捕获任务重新启动",
     "capRestartsTip": "切换捕获进程开始时间",
     "capNodeRestarted": "捕获节点 {node} 在 {when} 启动",
-    "capMoreRestarts": "另有 {count} 个"
+    "capMoreRestarts": "另有 {count} 个",
+    "top10": "前 10"
   },
   "eshealth": {
     "title": "应用信息",
@@ -1983,7 +2017,10 @@
     "shards": "分片",
     "relocating": "正在重新定位的分片",
     "unassigned": "未分配的分片",
-    "initializing": "正在初始化的分片"
+    "initializing": "正在初始化的分片",
+    "errorTry": "{error} - 请尝试{reload}",
+    "reloadPage": "重新加载页面",
+    "loadingError": "加载健康状态时出错"
   },
   "welcome": {
     "greeting": "欢迎 {userName}！",
@@ -2128,7 +2165,34 @@
     "arkimeEmpty": "哦不，Arkime 是空的！没有数据可搜索。",
     "arkimeNoResults": "没有结果或在您的时间范围内没有匹配您搜索的结果。",
     "arkimeEmptyView": "别忘了！您已对搜索应用了视图",
-    "unknownView": "未知或已删除的视图"
+    "unknownView": "未知或已删除的视图",
+    "keysQuery": "将焦点置于查询栏",
+    "keysTime": "将焦点置于时间范围选择器",
+    "keysSessions": "跳转到会话页面",
+    "keysArkime": "跳转到 Arkime 页面",
+    "keysSpiview": "跳转到 SPI 视图页面",
+    "keysSpigraph": "跳转到 SPI 图页面",
+    "keysConnections": "跳转到连接图（SPI 图）",
+    "keysHelp": "跳转到 Arkime 帮助页面",
+    "keysHunt": "跳转到 Arkime 捕获任务页面",
+    "keysSearch": "执行搜索/刷新",
+    "keysEsc": "移除任何输入框的焦点并关闭此对话框",
+    "keysDialog": "显示此对话框，不过我想您已经知道了",
+    "appInfoMissing": "获取应用信息时出错！Arkime 将无法按预期工作。",
+    "notFoundSessions": "也许您想搜索{link}？",
+    "notFoundSessionsLink": "会话",
+    "notFoundHelp": "或者，也许您需要{link}？",
+    "notFoundHelpLink": "帮助",
+    "watchingYou": "我在盯着你",
+    "arkimeLogo": "Arkime 徽标",
+    "imHootin": "我在咕咕叫",
+    "upgradeBrowserTitle": "浏览器不兼容",
+    "upgradeBrowserSubtitle": "请升级！",
+    "upgradeBrowserSupported": "支持哪些浏览器？",
+    "undefinedMessage": "未定义的消息",
+    "zeroColumnTip": "将此列的值设为 0。",
+    "avg": "平均",
+    "total": "总计"
   },
   "parliament": {
     "newGroup": "新建组",
@@ -2237,7 +2301,18 @@
       "message-lowDiskSpace": "{node}磁盘空间不足：{percent}%（可用{gb} GB）",
       "message-lowDiskSpaceGB": "{node}磁盘空间不足：可用{gb} GB（{percent}%）",
       "message-lowDiskSpaceES": "ES节点{node}磁盘空间不足：{percent}%（可用{gb} GB）",
-      "message-lowDiskSpaceESGB": "ES节点{node}磁盘空间不足：可用{gb} GB（{percent}%）"
+      "message-lowDiskSpaceESGB": "ES节点{node}磁盘空间不足：可用{gb} GB（{percent}%）",
+      "ackErr": "无法确认此问题",
+      "removeErr": "无法移除此问题",
+      "ignoreErr": "无法忽略此问题",
+      "unignoreErr": "无法取消忽略此问题",
+      "forever": "永久",
+      "removeAllAckErr": "移除所有已确认问题时出错。",
+      "removeSelectedErr": "无法移除 {count} 个问题",
+      "ackSelectedErr": "无法确认 {count} 个问题",
+      "ignoreSelectedErr": "无法忽略 {count} 个问题",
+      "unignoreSelectedErr": "无法取消忽略 {count} 个问题",
+      "fetchErr": "获取问题时出错。下面的问题可能已过时"
     },
     "settings": {
       "title": "Parliament 设置",
@@ -2279,8 +2354,30 @@
       "cont3xtUrlHtml": "在导航栏添加按钮以打开Cont3xt",
       "parliamentHostname": "议会主机名",
       "parliamentHostnameHtml": "配置议会的主机名以在每个警报中添加议会仪表板链接",
-      "includeDashboardUrl": "在通知中包含议会仪表板URL"
-    }
+      "includeDashboardUrl": "在通知中包含议会仪表板URL",
+      "packetsUnit": "个数据包",
+      "saved": "已保存您的设置。",
+      "saveErr": "保存您的设置时出错。",
+      "restored": "已成功恢复 {type} 的默认设置。",
+      "restoreErr": "恢复 {type} 的默认设置时出错。"
+    },
+    "searchClusters": "搜索集群",
+    "groupTitleErr": "组必须有标题",
+    "createGroupErr": "无法创建组",
+    "updateGroupErr": "无法更新此组",
+    "deleteGroupErr": "无法删除此组",
+    "clusterTitleErr": "集群必须有标题",
+    "clusterUrlErr": "集群必须有 URL",
+    "clusterUrlFormatErr": "集群 URL 必须以 http:// 或 / 开头",
+    "clusterLocalUrlFormatErr": "集群本地 URL 必须以 http:// 或 / 开头",
+    "addClusterErr": "无法向此组添加集群",
+    "updateClusterErr": "无法更新此集群",
+    "removeClusterErr": "无法从此组移除集群",
+    "ackAllErr": "无法确认此集群中的所有问题",
+    "fetchStatsErr": "获取您议会中集群的统计信息时出错",
+    "fetchIssuesErr": "获取您议会中的问题时出错",
+    "moveGroupErr": "移动此组时出错。",
+    "moveClusterErr": "移动此集群时出错。"
   },
   "cont3xt": {
     "404": {
@@ -2641,6 +2738,32 @@
       "customFieldNoPath": "自定义字段无法生成路径。是否指定了 \"field\"？",
       "linkedFieldNotFound": "在集成「{from}」中找不到关联字段「{field}」",
       "unknownFieldType": "未知的字段类型：「{type}」"
+    },
+    "card": {
+      "renderingArray": "正在渲染数组...",
+      "renderingTable": "正在渲染表格...",
+      "showLess": "显示更少...",
+      "showAll": "显示全部",
+      "showMore": "显示更多...",
+      "careful": "（小心）",
+      "noIntegrations": "无集成",
+      "pivotSearch": "将搜索转到 {source}",
+      "copyRawJson": "复制为原始 JSON",
+      "downloadRawJson": "下载为原始 JSON",
+      "missingCard": "缺少渲染数据所需的信息。",
+      "missingCardHelp": "请确保您的集成具有 \"card\" 属性。",
+      "noData": "无数据",
+      "noRawData": "没有可复制的原始数据！",
+      "togglePanel": "切换集成面板的可见性",
+      "saveAsView": "将这些集成保存为视图",
+      "hoverDelay": "悬停延迟",
+      "searchTable": "搜索表格值",
+      "searchingAll": "正在搜索所有字段",
+      "searchingFields": "正在搜索字段 {fields} | 正在搜索字段 {fields}",
+      "unselectAll": "取消全选",
+      "copyLink": "复制链接",
+      "copyTableCsv": "将表格复制为 CSV 字符串",
+      "downloadTableCsv": "将表格下载为 CSV"
     }
   },
   "wise": {
@@ -3030,5 +3153,23 @@
     "asnHelp": "根据 {help} 计算的 GeoIP ASN",
     "rirName": "{name} RIR",
     "rirHelp": "根据 {help} 计算的区域互联网注册管理机构"
+  },
+  "themePicker": {
+    "intro": "选择一个主题或创建您自己的主题。主题会保存到您的账户，并应用于所有 Arkime 应用。",
+    "dark": "深色",
+    "sampleText": "示例文本",
+    "accent": "强调色",
+    "primary": "主要",
+    "secondary": "次要",
+    "hideColors": "隐藏颜色",
+    "editColors": "编辑颜色",
+    "customEmpty": "创建您自己的主题。我们将从 {theme} 的副本开始，让您有一个可用的基础进行调整。",
+    "createCustom": "创建自定义主题",
+    "customPreviewTitle": "Arkime（自定义）",
+    "loadFromTheme": "从主题加载颜色",
+    "swatchHelp": "点击色块进行编辑。深浅变体（更浅/更深）会自动计算。",
+    "editColor": "编辑 {color}",
+    "shareHelp": "分享此主题：复制下面的代码，或粘贴他人的代码并按 Enter（或点击应用）加载。",
+    "copied": "已复制"
   }
 }

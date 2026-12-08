@@ -112,7 +112,9 @@
     "clusterCount": "0 ustersclay | 1 usterclay | {count} ustersclay",
     "nothingToSeeHere": "Othingnay otay eesay erehay...",
     "percent": "Ercentpay",
-    "notifierCount": "Otnay otifyingnay | Otifyingnay onway 1 otifiernay | Otifyingnay onway {count} otifiersnay"
+    "notifierCount": "Otnay otifyingnay | Otifyingnay onway 1 otifiernay | Otifyingnay onway {count} otifiersnay",
+    "retry": "Etryray",
+    "youCanceledSearch": "Ouyay anceledcay ethay earchsay"
   },
   "navigation": {
     "arkime": "Arkimeway",
@@ -206,7 +208,11 @@
     "hideNode": "Idehay Odenay",
     "links": "Inkslay",
     "type": "Ypetay",
-    "resultSet": "Esultray Etstay"
+    "resultSet": "Esultray Etstay",
+    "srcAndDst": "Srcay & dstay",
+    "link": "Inklay",
+    "target": "Argettay",
+    "both": "Othbay"
   },
   "hunts": {
     "title": "Unthay ObJay Istoryhay",
@@ -831,7 +837,9 @@
         "currentDashboard": "Urrentcay Ashboarday",
         "imported": "Ashboarday importedway uccessfullysay",
         "importInvalid": "Invalidway ashboarday ilefay"
-      }
+      },
+      "exportChartFailed": "Ailedfay otay exportway artchay asway PNGay",
+      "exportSummaryFailed": "Ailedfay otay exportway ummarysay asway PNGay"
     },
     "exports": {
       "filename": "Ilenamefay",
@@ -857,7 +865,8 @@
       "exportFieldsTip": "OmmaCay eparatedsay istlay ofway ieldsfay otay isplayday (inway expressionway ieldfay ormatfay - eesay elphay agepay)",
       "exportFieldsHelp": "Isthay isway away istlay ofway ieldfay expressionsway, easeplay onsultcay ethay elphay agepay orfay ieldfay expressionway aluesvay (ickclayclay ethay owlway, enhtay ethay ieldsfay ectionsay)",
       "fields": "Ieldsfay",
-      "noFieldsErr": "Onay ieldsfay otay isplayday. AkeMay uresay erethay isway away ommacay eparatedsay istlay ofway ieldfay expressionway aluesvay, easeplay onsultcay ethay elphay agepay orfay ieldfay expressionway aluesvay (ickclayclay ethay owlway, enhtay ethay ieldsfay ectionsay)."
+      "noFieldsErr": "Onay ieldsfay otay isplayday. AkeMay uresay erethay isway away ommacay eparatedsay istlay ofway ieldfay expressionway aluesvay, easeplay onsultcay ethay elphay agepay orfay ieldfay expressionway aluesvay (ickclayclay ethay owlway, enhtay ethay ieldsfay ectionsay).",
+      "opened": "Intersectionway openedway"
     },
     "packetOptions": {
       "packetOptions": "Acketpay Optionsway",
@@ -944,7 +953,13 @@
         "hex": "Hex",
         "regex": "Regex",
         "hexregex": "Exhay egexray"
-      }
+      },
+      "sharkNoOutput": "Onay arktshay outputway orfay isthay essionsay.",
+      "sharkNoMatch": "Onay acketspay atchmay \"{filter}\"",
+      "sharkPacketNum": "Acketpay {num}",
+      "requestAborted": "Equestray abortedway",
+      "sharkNoBytes": "Onay awray esbytay orfay isthay acketpay.",
+      "sharkBytesTruncated": "Owingshay ethay irstfay {shown} ofway {total} apturedcay esbytay."
     },
     "field": {
       "cantLocate": "Eway annotcay ocatelay isthay ieldfay",
@@ -956,7 +971,12 @@
       "newSessions": "Ewnay Essionssay AbTay",
       "newSessionsTip": "Openway away ewnay Essionssay abtay ithway {query} addedway otay ethay earchsay expressionway",
       "newSessionsOnly": "Ewnay Essionssay AbTay (ithway onlyway isthay aluevay)",
-      "newSessionsOnlyTip": "Openway away ewnay Essionssay abtay ithway {query} asway ethay earchsay expressionway"
+      "newSessionsOnlyTip": "Openway away ewnay Essionssay abtay ithway {query} asway ethay earchsay expressionway",
+      "and": "andway",
+      "andNot": "andway otnay",
+      "or": "orway",
+      "orNot": "orway otnay",
+      "clickToApply": "Ickclay otay applyway {name}"
     },
     "sessions": {
       "openAll": "Openway allway isiblevay essionssay (upway otay 50)",
@@ -1022,7 +1042,8 @@
       "noViewNameErr": "Onay iewvay amenay ecifiedspay.",
       "noExpressionErr": "Onay expressionway ecifiedspay.",
       "expandExpressionTip": "Openway away argelay exttay areaway orfay ethay iewvay expressionway."
-    }
+    },
+    "allSessions": "Allway Essionssay"
   },
   "search": {
     "expression": "Earchsay Expressionway",
@@ -1099,7 +1120,9 @@
     "timeOptions": "Imetay",
     "timeOptionsTip": "Allway imetay angeray optionsway",
     "lastRange": "Astlay {range}",
-    "createSummary": "Eatecray Ummarysay"
+    "createSummary": "Eatecray Ummarysay",
+    "removeFromFieldHistory": "Emoveray {field} omfray ouryay ieldfay istoryhay",
+    "actionsMenu": "Actionsway enumay"
   },
   "stats": {
     "noResults": "Onay esultsray atchmay ouryay earchsay.",
@@ -1384,7 +1407,8 @@
       "optimize": "Optimizeway",
       "drop": "Opdray",
       "vacuum": "Acuumvay Analyzeway"
-    }
+    },
+    "timeSeriesLibError": "Errorway oadinglay imetay eriessay ibrarieslay. Easeplay tryay againway aterlay."
   },
   "errors": {
     "loadingFailed": "Ailedfay otay oadlay ataday",
@@ -1685,7 +1709,10 @@
       "logos": "Ogoslay",
       "pickLogo": "Ickpay omfray esethay ogoslay",
       "moreControlHtml": "AntWay oremay ontrolcay <small>(otay akemay ethay UIWAY ompletelycay unusableway)</small>?",
-      "createCustom": "Eatecray ouryay ownway ustomcay emethay"
+      "createCustom": "Eatecray ouryay ownway ustomcay emethay",
+      "shiftyFound": "Ahahayay! Ouyay oundfay emay!",
+      "shiftyOff": "Urntay Emay Offway",
+      "shiftyWatching": "Iway amway ownay atchingway ouyay ilewhay ataday oadslay"
     },
     "notifiers": {
       "helpViewer": "OnfigureCay otifiersnay hattay ancay ebay addedway otay eriodicpay eriesquay andway unthay obsjay.",
@@ -1803,7 +1830,8 @@
       "verify": "Erifyvay & Enableway",
       "invalidCode": "Easeplay enterway away alidvay 6-igitday odecay",
       "confirmDisable": "Enterway Odecay otay Isableday",
-      "confirmUnenroll": "Isableday 2FA"
+      "confirmUnenroll": "Isableday 2FA",
+      "qrCodeAlt": "TOTPay QRay Odecay"
     },
     "layoutEditor": {
       "title": "Iteday Ayoutlay",
@@ -1920,7 +1948,9 @@
       "newShortcutType-string": "IngsStray(say)",
       "newShortcutType-number": "UmbersNay(say)",
       "shortcutFormUsersTip": "Away ommacay eparatedsay istlay ofway usersway hattay ancay useway isthay ortcutshay",
-      "shortcutFormUsersPlaceholder": "OmmaCay eparatedsay istlay ofway usersway otay areshay isthay ortcutshay ithway"
+      "shortcutFormUsersPlaceholder": "OmmaCay eparatedsay istlay ofway usersway otay areshay isthay ortcutshay ithway",
+      "searchPlaceholder": "Earchsay ortcutsshay",
+      "nameRequired": "Ortcutshay amenay equiredray"
     },
     "views": {
       "title": "Iewsvay",
@@ -1950,8 +1980,11 @@
       "viewFormExpressionTip": "Ethay earchsay expressionway orfay isthay iewvay",
       "viewFormExpressionPlaceholder": "Iewvay expressionway",
       "viewFormUsersTip": "Away ommacay eparatedsay istlay ofway usersway hattay ancay useway isthay iewvay",
-      "viewFormUsersPlaceholder": "OmmaCay eparatedsay istlay ofway usersway"
-    }
+      "viewFormUsersPlaceholder": "OmmaCay eparatedsay istlay ofway usersway",
+      "nameRequired": "Iewvay amenay equiredray"
+    },
+    "unknownField": "unknownway ieldfay",
+    "invalidUsers": "Ouldcay otnay addway esethay usersway: {users}"
   },
   "vis": {
     "hideViz": "Isthay usterclay isway etsay otay idehay ethay raphgray ifway away imetay angeray ofway {days} aysday orway eatergray isway equestedray",
@@ -1969,7 +2002,8 @@
     "capRestarts": "ApCay EstartsRay",
     "capRestartsTip": "Oggletay ethay apturecay ocesspray arttay imetay(say)",
     "capNodeRestarted": "Apturecay odenay {node} artedstay atway {when}",
-    "capMoreRestarts": "andway {count} oremay"
+    "capMoreRestarts": "andway {count} oremay",
+    "top10": "Optay 10"
   },
   "eshealth": {
     "title": "Appway Infoway",
@@ -1984,7 +2018,10 @@
     "shards": "Ardsshay",
     "relocating": "ElocatingRay Ardsshay",
     "unassigned": "Unassignedway Ardsshay",
-    "initializing": "Initializingway Ardsshay"
+    "initializing": "Initializingway Ardsshay",
+    "errorTry": "{error} - ytray {reload}",
+    "reloadPage": "eloadingray ethay agepay",
+    "loadingError": "Errorway oadinglay ealthhay"
   },
   "welcome": {
     "greeting": "Elcomeway {userName}!",
@@ -2129,7 +2166,34 @@
     "arkimeEmpty": "Ohway onay, ArkimeWay isway emptyway! EreThay isway onay ataday otay earchsay.",
     "arkimeNoResults": "Onay esultsray orway onenay atthay atchmay ouryay earchsay ithinway ouryay imetay angeray.",
     "arkimeEmptyView": "On'tday orgetfay! Ouyay avehay away iewvay appliedway otay ouryay earchsay",
-    "unknownView": "unknownway orway eletedday iewvay"
+    "unknownView": "unknownway orway eletedday iewvay",
+    "keysQuery": "etsay ocusfay otay ueryqay arbay",
+    "keysTime": "etsay ocusfay otay imetay angeray electorsay",
+    "keysSessions": "umpjay otay ethay Essionssay agepay",
+    "keysArkime": "umpjay otay ethay Arkimeway agepay",
+    "keysSpiview": "umpjay otay ethay SPIay Iewvay agepay",
+    "keysSpigraph": "umpjay otay ethay SPIay Aphgray agepay",
+    "keysConnections": "umpjay otay ethay Onnectionscay aphgray (SPIay Aphgray)",
+    "keysHelp": "umpjay otay ethay Arkimeway Elphay agepay",
+    "keysHunt": "umpjay otay ethay Arkimeway Unthay agepay",
+    "keysSearch": "issueway earchsay/efreshray",
+    "keysEsc": "emoveray ocusfay omfray anyway inputway andway oseclay isthay ialogday",
+    "keysDialog": "owsshay ouyay isthay ialogday, utbay Iway uessgay ouyay alreadyway ewknay atthay",
+    "appInfoMissing": "Errorway etchingfay appway infoway! Arkimeway illway otnay orkway asway intendedway.",
+    "notFoundSessions": "Aybemay ouyay antway otay earchsay orfay {link}?",
+    "notFoundSessionsLink": "essionssay",
+    "notFoundHelp": "Orway, aybemay ouyay eednay omesay {link}?",
+    "notFoundHelpLink": "elphay",
+    "watchingYou": "I'mway atchingway ouyay",
+    "arkimeLogo": "Arkimeway Ogolay",
+    "imHootin": "I'mway ootinhay",
+    "upgradeBrowserTitle": "Incompatibleway Owserbray",
+    "upgradeBrowserSubtitle": "Easeplay upgradeway!",
+    "upgradeBrowserSupported": "Ichwhay owsersbray areway upportedsay?",
+    "undefinedMessage": "undefinedway essagemay",
+    "zeroColumnTip": "Etsay isthay olumn'scay aluesvay otay 0.",
+    "avg": "Avgway",
+    "total": "Otaltay"
   },
   "parliament": {
     "newGroup": "EwNay Oupgray",
@@ -2238,7 +2302,18 @@
       "message-lowDiskSpace": "{node} ashay owlay iskday acespay: {percent}% ({gb} GB eefray)",
       "message-lowDiskSpaceGB": "{node} ashay owlay iskday acespay: {gb} GB eefray ({percent}%)",
       "message-lowDiskSpaceES": "{node} ES odenay ashay owlay iskday acespay: {percent}% ({gb} GB eefray)",
-      "message-lowDiskSpaceESGB": "{node} ES odenay ashay owlay iskday acespay: {gb} GB eefray ({percent}%)"
+      "message-lowDiskSpaceESGB": "{node} ES odenay ashay owlay iskday acespay: {gb} GB eefray ({percent}%)",
+      "ackErr": "Unableway otay acknowledgeway isthay issueway",
+      "removeErr": "Unableway otay emoveray isthay issueway",
+      "ignoreErr": "Unableway otay ignoreway isthay issueway",
+      "unignoreErr": "Unableway otay unignoreway isthay issueway",
+      "forever": "Oreverfay",
+      "removeAllAckErr": "Errorway emovingray allway acknowledgedway issuesway.",
+      "removeSelectedErr": "Unableway otay emoveray {count} issuesway",
+      "ackSelectedErr": "Unableway otay acknowledgeway {count} issuesway",
+      "ignoreSelectedErr": "Unableway otay ignoreway {count} issuesway",
+      "unignoreSelectedErr": "Unableway otay unignoreway {count} issuesway",
+      "fetchErr": "Errorway etchingfay issuesway. Ethay issuesway elowbay areway ikelylay outway ofway ateday"
     },
     "settings": {
       "title": "Arliamentpay Ettingssay",
@@ -2280,8 +2355,30 @@
       "cont3xtUrlHtml": "Addway away uttonbay onway ethay avbarnay otay openway Ont3xtCay",
       "parliamentHostname": "ArliamentPay OstnameHay",
       "parliamentHostnameHtml": "OnfigureCay ethay Arliamentpay'say ostnamehay otay addway away inklay otay ethay ArliamentPay AshboardDay otay everyway alertway",
-      "includeDashboardUrl": "includeway arliamentpay ashboardday urlway inway otificationsnay"
-    }
+      "includeDashboardUrl": "includeway arliamentpay ashboardday urlway inway otificationsnay",
+      "packetsUnit": "acketspay",
+      "saved": "Avedsay ouryay ettingssay.",
+      "saveErr": "Errorway avingsay ouryay ettingssay.",
+      "restored": "Uccessfullysay estoredray {type} efaultday ettingssay.",
+      "restoreErr": "Errorway estoringray {type} efaultday ettingssay."
+    },
+    "searchClusters": "Earchsay ustersclay",
+    "groupTitleErr": "Away oupgray ustmay avehay away itletay",
+    "createGroupErr": "Unableway otay eatecray oupgray",
+    "updateGroupErr": "Unableway otay updateway isthay oupgray",
+    "deleteGroupErr": "Unableway otay eleteday isthay oupgray",
+    "clusterTitleErr": "Away usterclay ustmay avehay away itletay",
+    "clusterUrlErr": "Away usterclay ustmay avehay away urlway",
+    "clusterUrlFormatErr": "Away usterclay URLway ustmay artstay ithway http:// orway /",
+    "clusterLocalUrlFormatErr": "Away usterclay ocallay URLway ustmay artstay ithway http:// orway /",
+    "addClusterErr": "Unableway otay addway away usterclay otay isthay oupgray",
+    "updateClusterErr": "Unableway otay updateway isthay usterclay",
+    "removeClusterErr": "Unableway otay emoveray usterclay omfray isthay oupgray",
+    "ackAllErr": "Unableway otay acknowledgeway allway ofway ethay issuesway inway isthay usterclay",
+    "fetchStatsErr": "Errorway etchingfay atisticsstay orfay ustersclay inway ouryay Arliamentpay",
+    "fetchIssuesErr": "Errorway etchingfay issuesway inway ouryay Arliamentpay",
+    "moveGroupErr": "Errorway ovingmay isthay oupgray.",
+    "moveClusterErr": "Errorway ovingmay isthay usterclay."
   },
   "cont3xt": {
     "404": {
@@ -2642,6 +2739,32 @@
       "customFieldNoPath": "UstomCay ieldfay ailedfay otay eatecray athpay. Isway \"ieldfay\" ecifiedspay?",
       "linkedFieldNotFound": "Unableway otay indfay inkedlay ieldfay: '{field}' inway integrationway '{from}'",
       "unknownFieldType": "Unknownway ieldfay etypay: '{type}'"
+    },
+    "card": {
+      "renderingArray": "Enderingray arrayway...",
+      "renderingTable": "Enderingray abletay...",
+      "showLess": "owshay esslay...",
+      "showAll": "owshay ALLway",
+      "showMore": "owshay oremay...",
+      "careful": "(arefulcay)",
+      "noIntegrations": "Onay Integrationsway",
+      "pivotSearch": "Ivotpay ouryay earchsay intoway {source}",
+      "copyRawJson": "Opycay asway awray JSONay",
+      "downloadRawJson": "Ownloadday asway awray JSONay",
+      "missingCard": "Issingmay informationway otay enderray ethay ataday.",
+      "missingCardHelp": "Easeplay akemay uresay ouryay integrationway ashay away \"ardcay\" attributeway.",
+      "noData": "Onay ataday",
+      "noRawData": "Onay awray ataday otay opycay!",
+      "togglePanel": "Oggletay integrationway anelpay isibilityvay",
+      "saveAsView": "Avesay esethay integrationsway asway away iewvay",
+      "hoverDelay": "Overhay Elayday",
+      "searchTable": "Earchsay abletay aluesvay",
+      "searchingAll": "Earchingsay allway ieldsfay",
+      "searchingFields": "Earchingsay {fields} ieldfay | Earchingsay {fields} ieldsfay",
+      "unselectAll": "Unselectway Allway",
+      "copyLink": "opycay inklay",
+      "copyTableCsv": "Opycay abletay asway CSVay ingstray",
+      "downloadTableCsv": "Ownloadday abletay asway CSVay"
     }
   },
   "wise": {
@@ -3031,5 +3154,23 @@
     "asnHelp": "EoIPgay ASNWAY alculatedcay omfray ethay {help}",
     "rirName": "{name} RIRWAY",
     "rirHelp": "Egionalray Internetway Egistryray alculatedcay omfray {help}"
+  },
+  "themePicker": {
+    "intro": "Oosechay away emethay orway uildbay ouryay ownway. Emesthay areway avedsay otay ouryay accountway andway applyway acrossway allway Arkimeway appsway.",
+    "dark": "arkday",
+    "sampleText": "Amplesay exttay",
+    "accent": "accentway",
+    "primary": "Imarypray",
+    "secondary": "Econdarysay",
+    "hideColors": "Idehay olorscay",
+    "editColors": "Editway olorscay",
+    "customEmpty": "Uildbay ouryay ownway emethay. E'llway artstay ithway away opycay ofway {theme} osay ouyay avehay away orkingway aselinebay otay eaktway.",
+    "createCustom": "Eatecray ustomcay emethay",
+    "customPreviewTitle": "Arkimeway (ustomcay)",
+    "loadFromTheme": "Oadlay olorscay omfray emethay",
+    "swatchHelp": "Ickclay away atchsway otay editway. Adeshay ariantsvay (ighterlay/arkerday) areway omputedcay automaticallyway.",
+    "editColor": "Editway {color}",
+    "shareHelp": "Areshay isthay emethay: opycay ethay odecay elowbay, orway astepay omeonesay else'sway odecay andway esspray Enterway (orway ickclay Applyway) otay oadlay itway.",
+    "copied": "Opiedcay"
   }
 }

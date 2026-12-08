@@ -111,7 +111,9 @@
     "clusterCount": "0 clústeres | 1 clúster | {count} clústeres",
     "nothingToSeeHere": "No hay nada que ver aquí...",
     "percent": "porcentaje",
-    "notifierCount": "Sin notificación | Notificando en 1 notificador | Notificando en {count} notificadores"
+    "notifierCount": "Sin notificación | Notificando en 1 notificador | Notificando en {count} notificadores",
+    "retry": "Reintentar",
+    "youCanceledSearch": "Cancelaste la búsqueda"
   },
   "navigation": {
     "arkime": "Arkime",
@@ -205,7 +207,11 @@
     "hideNode": "Ocultar nodo",
     "links": "Enlaces",
     "type": "Tipo",
-    "resultSet": "Conjunto de resultados"
+    "resultSet": "Conjunto de resultados",
+    "srcAndDst": "Origen y destino",
+    "link": "Enlace",
+    "target": "Destino",
+    "both": "Ambos"
   },
   "hunts": {
     "title": "Historial de trabajos de búsqueda",
@@ -830,7 +836,9 @@
         "currentDashboard": "Panel Actual",
         "imported": "Panel importado exitosamente",
         "importInvalid": "Archivo de panel inválido"
-      }
+      },
+      "exportChartFailed": "Error al exportar el gráfico como PNG",
+      "exportSummaryFailed": "Error al exportar el resumen como PNG"
     },
     "exports": {
       "filename": "Nombre del archivo",
@@ -856,7 +864,8 @@
       "exportFieldsTip": "Lista de campos a mostrar separados por comas (en formato de campo de expresión - ver página de ayuda)",
       "exportFieldsHelp": "Esta es una lista de expresiones de campo. Por favor, consulta la página de ayuda para los valores de expresión de campo (haz clic en el búho, luego en la sección de campos)",
       "fields": "Campos",
-      "noFieldsErr": "No hay campos para mostrar. Asegúrate de que haya una lista de valores de expresión de campo separados por comas. Por favor, consulta la página de ayuda para los valores de expresión de campo (haz clic en el búho, luego en la sección de campos)."
+      "noFieldsErr": "No hay campos para mostrar. Asegúrate de que haya una lista de valores de expresión de campo separados por comas. Por favor, consulta la página de ayuda para los valores de expresión de campo (haz clic en el búho, luego en la sección de campos).",
+      "opened": "Intersección abierta"
     },
     "packetOptions": {
       "packetOptions": "Opciones de Paquete",
@@ -943,7 +952,13 @@
         "hex": "Hex",
         "regex": "Regex",
         "hexregex": "Regex hex"
-      }
+      },
+      "sharkNoOutput": "No hay salida de tshark para esta sesión.",
+      "sharkNoMatch": "Ningún paquete coincide con \"{filter}\"",
+      "sharkPacketNum": "Paquete {num}",
+      "requestAborted": "Solicitud cancelada",
+      "sharkNoBytes": "No hay bytes sin procesar para este paquete.",
+      "sharkBytesTruncated": "Mostrando los primeros {shown} de {total} bytes capturados."
     },
     "field": {
       "cantLocate": "No podemos localizar este campo",
@@ -955,7 +970,12 @@
       "newSessions": "Nueva pestaña de Sesiones",
       "newSessionsTip": "Abrir una nueva pestaña de Sesiones con {query} agregado a la expresión de búsqueda",
       "newSessionsOnly": "Nueva pestaña de Sesiones (solo con este valor)",
-      "newSessionsOnlyTip": "Abrir una nueva pestaña de Sesiones con {query} como expresión de búsqueda"
+      "newSessionsOnlyTip": "Abrir una nueva pestaña de Sesiones con {query} como expresión de búsqueda",
+      "and": "y",
+      "andNot": "y no",
+      "or": "o",
+      "orNot": "o no",
+      "clickToApply": "Haz clic para aplicar {name}"
     },
     "sessions": {
       "openAll": "Abrir todas las sesiones visibles (hasta 50)",
@@ -1021,7 +1041,8 @@
       "noViewNameErr": "No se especificó el nombre de la vista.",
       "noExpressionErr": "No se especificó la expresión.",
       "expandExpressionTip": "Abra un área de texto grande para la expresión de la vista."
-    }
+    },
+    "allSessions": "Todas las sesiones"
   },
   "search": {
     "expression": "Expresión de Búsqueda",
@@ -1098,7 +1119,9 @@
     "timeOptions": "Tiempo",
     "timeOptionsTip": "Todas las opciones de rango de tiempo",
     "lastRange": "Últimas {range}",
-    "createSummary": "Crear resumen"
+    "createSummary": "Crear resumen",
+    "removeFromFieldHistory": "Quitar {field} de tu historial de campos",
+    "actionsMenu": "Menú de acciones"
   },
   "stats": {
     "noResults": "Ningún resultado coincide con su búsqueda.",
@@ -1383,7 +1406,8 @@
       "optimize": "Optimizar",
       "drop": "Eliminar",
       "vacuum": "Vacuum Analyze"
-    }
+    },
+    "timeSeriesLibError": "Error al cargar las bibliotecas de series temporales. Inténtalo de nuevo más tarde."
   },
   "errors": {
     "loadingFailed": "Error al cargar datos",
@@ -1684,7 +1708,10 @@
       "logos": "Logotipos",
       "pickLogo": "Elige de estos logotipos",
       "moreControlHtml": "¿Quieres más control <small>(para hacer la interfaz completamente inutilizable)</small>?",
-      "createCustom": "Crea tu propio tema personalizado"
+      "createCustom": "Crea tu propio tema personalizado",
+      "shiftyFound": "¡Yahaha! ¡Me encontraste!",
+      "shiftyOff": "Apágame",
+      "shiftyWatching": "Ahora te observo mientras se cargan los datos"
     },
     "notifiers": {
       "helpViewer": "Configurar notificadores que se pueden agregar a consultas periódicas y trabajos de búsqueda.",
@@ -1802,7 +1829,8 @@
       "verify": "Verificar y habilitar",
       "invalidCode": "Por favor, introduce un código válido de 6 dígitos",
       "confirmDisable": "Introduce el código para deshabilitar",
-      "confirmUnenroll": "Deshabilitar 2FA"
+      "confirmUnenroll": "Deshabilitar 2FA",
+      "qrCodeAlt": "Código QR de TOTP"
     },
     "layoutEditor": {
       "title": "Editar diseño",
@@ -1919,7 +1947,9 @@
       "newShortcutType-string": "Cadena(s)",
       "newShortcutType-number": "Número(s)",
       "shortcutFormUsersTip": "Una lista separada por comas de usuarios que pueden usar este acceso directo",
-      "shortcutFormUsersPlaceholder": "Lista separada por comas de usuarios para compartir este acceso directo"
+      "shortcutFormUsersPlaceholder": "Lista separada por comas de usuarios para compartir este acceso directo",
+      "searchPlaceholder": "Buscar accesos directos",
+      "nameRequired": "Se requiere el nombre del acceso directo"
     },
     "views": {
       "title": "Vistas",
@@ -1949,8 +1979,11 @@
       "viewFormExpressionTip": "La expresión de búsqueda para esta vista",
       "viewFormExpressionPlaceholder": "Expresión de vista",
       "viewFormUsersTip": "Una lista separada por comas de usuarios que pueden usar esta vista",
-      "viewFormUsersPlaceholder": "Lista separada por comas de usuarios"
-    }
+      "viewFormUsersPlaceholder": "Lista separada por comas de usuarios",
+      "nameRequired": "Se requiere el nombre de la vista"
+    },
+    "unknownField": "campo desconocido",
+    "invalidUsers": "No se pudieron añadir estos usuarios: {users}"
   },
   "vis": {
     "hideViz": "Este clúster está configurado para ocultar el gráfico si se solicita un rango de tiempo de {days} días o más",
@@ -1968,7 +2001,8 @@
     "capRestarts": "Reinicios de Captura",
     "capRestartsTip": "Alternar la(s) hora(s) de inicio del proceso de captura",
     "capNodeRestarted": "Nodo de captura {node} iniciado a las {when}",
-    "capMoreRestarts": "y {count} más"
+    "capMoreRestarts": "y {count} más",
+    "top10": "Top 10"
   },
   "eshealth": {
     "title": "Información de la aplicación",
@@ -1983,7 +2017,10 @@
     "shards": "Shards",
     "relocating": "Shards reubicando",
     "unassigned": "Shards sin asignar",
-    "initializing": "Shards inicializando"
+    "initializing": "Shards inicializando",
+    "errorTry": "{error} - intenta {reload}",
+    "reloadPage": "recargar la página",
+    "loadingError": "Error al cargar el estado"
   },
   "welcome": {
     "greeting": "¡Bienvenido {userName}!",
@@ -2128,7 +2165,34 @@
     "arkimeEmpty": "¡Oh no, Arkime está vacío! No hay datos para buscar.",
     "arkimeNoResults": "No hay resultados o ninguno que coincida con tu búsqueda dentro de tu rango de tiempo.",
     "arkimeEmptyView": "¡No olvides! Tienes una vista aplicada a tu búsqueda",
-    "unknownView": "vista desconocida o eliminada"
+    "unknownView": "vista desconocida o eliminada",
+    "keysQuery": "pone el foco en la barra de consulta",
+    "keysTime": "pone el foco en el selector de intervalo de tiempo",
+    "keysSessions": "ir a la página Sesiones",
+    "keysArkime": "ir a la página Arkime",
+    "keysSpiview": "ir a la página Vista SPI",
+    "keysSpigraph": "ir a la página Gráfico SPI",
+    "keysConnections": "ir al gráfico de conexiones (Gráfico SPI)",
+    "keysHelp": "ir a la página de ayuda de Arkime",
+    "keysHunt": "ir a la página Búsqueda de Arkime",
+    "keysSearch": "ejecuta la búsqueda/actualiza",
+    "keysEsc": "quita el foco de cualquier entrada y cierra este diálogo",
+    "keysDialog": "te muestra este diálogo, pero supongo que ya lo sabías",
+    "appInfoMissing": "¡Error al obtener la información de la aplicación! Arkime no funcionará como se espera.",
+    "notFoundSessions": "¿Quizás quieres buscar {link}?",
+    "notFoundSessionsLink": "sesiones",
+    "notFoundHelp": "¿O quizás necesitas {link}?",
+    "notFoundHelpLink": "ayuda",
+    "watchingYou": "Te estoy observando",
+    "arkimeLogo": "Logo de Arkime",
+    "imHootin": "Estoy ululando",
+    "upgradeBrowserTitle": "Navegador incompatible",
+    "upgradeBrowserSubtitle": "¡Actualízalo!",
+    "upgradeBrowserSupported": "¿Qué navegadores son compatibles?",
+    "undefinedMessage": "mensaje no definido",
+    "zeroColumnTip": "Poner a 0 los valores de esta columna.",
+    "avg": "Prom.",
+    "total": "Total"
   },
   "parliament": {
     "newGroup": "Nuevo Grupo",
@@ -2237,7 +2301,18 @@
       "message-lowDiskSpace": "{node} tiene poco espacio en disco: {percent}% ({gb} GB libres)",
       "message-lowDiskSpaceGB": "{node} tiene poco espacio en disco: {gb} GB libres ({percent}%)",
       "message-lowDiskSpaceES": "El nodo ES {node} tiene poco espacio en disco: {percent}% ({gb} GB libres)",
-      "message-lowDiskSpaceESGB": "El nodo ES {node} tiene poco espacio en disco: {gb} GB libres ({percent}%)"
+      "message-lowDiskSpaceESGB": "El nodo ES {node} tiene poco espacio en disco: {gb} GB libres ({percent}%)",
+      "ackErr": "No se pudo reconocer este problema",
+      "removeErr": "No se pudo eliminar este problema",
+      "ignoreErr": "No se pudo ignorar este problema",
+      "unignoreErr": "No se pudo dejar de ignorar este problema",
+      "forever": "Para siempre",
+      "removeAllAckErr": "Error al eliminar todos los problemas reconocidos.",
+      "removeSelectedErr": "No se pudieron eliminar {count} problemas",
+      "ackSelectedErr": "No se pudieron reconocer {count} problemas",
+      "ignoreSelectedErr": "No se pudieron ignorar {count} problemas",
+      "unignoreSelectedErr": "No se pudo dejar de ignorar {count} problemas",
+      "fetchErr": "Error al obtener los problemas. Es probable que los problemas de abajo estén desactualizados"
     },
     "settings": {
       "title": "Configuración de Parliament",
@@ -2279,8 +2354,30 @@
       "cont3xtUrlHtml": "Agregar un botón en la barra de navegación para abrir Cont3xt",
       "parliamentHostname": "Nombre de Host del Parlamento",
       "parliamentHostnameHtml": "Configure el nombre de host del Parlamento para agregar un enlace al Panel del Parlamento en cada alerta",
-      "includeDashboardUrl": "incluir url del panel del parlamento en las notificaciones"
-    }
+      "includeDashboardUrl": "incluir url del panel del parlamento en las notificaciones",
+      "packetsUnit": "paquetes",
+      "saved": "Se guardó su configuración.",
+      "saveErr": "Error al guardar su configuración.",
+      "restored": "Se restauró la configuración predeterminada de {type}.",
+      "restoreErr": "Error al restaurar la configuración predeterminada de {type}."
+    },
+    "searchClusters": "Buscar clústeres",
+    "groupTitleErr": "Un grupo debe tener un título",
+    "createGroupErr": "No se pudo crear el grupo",
+    "updateGroupErr": "No se pudo actualizar este grupo",
+    "deleteGroupErr": "No se pudo eliminar este grupo",
+    "clusterTitleErr": "Un clúster debe tener un título",
+    "clusterUrlErr": "Un clúster debe tener una URL",
+    "clusterUrlFormatErr": "La URL de un clúster debe empezar por http:// o /",
+    "clusterLocalUrlFormatErr": "La URL local de un clúster debe empezar por http:// o /",
+    "addClusterErr": "No se pudo añadir un clúster a este grupo",
+    "updateClusterErr": "No se pudo actualizar este clúster",
+    "removeClusterErr": "No se pudo quitar el clúster de este grupo",
+    "ackAllErr": "No se pudieron reconocer todos los problemas de este clúster",
+    "fetchStatsErr": "Error al obtener las estadísticas de los clústeres de su Parlamento",
+    "fetchIssuesErr": "Error al obtener los problemas de su Parlamento",
+    "moveGroupErr": "Error al mover este grupo.",
+    "moveClusterErr": "Error al mover este clúster."
   },
   "cont3xt": {
     "404": {
@@ -2641,6 +2738,32 @@
       "customFieldNoPath": "El campo personalizado no pudo crear la ruta. ¿Se ha indicado \"field\"?",
       "linkedFieldNotFound": "No se encuentra el campo enlazado «{field}» en la integración «{from}»",
       "unknownFieldType": "Tipo de campo desconocido: «{type}»"
+    },
+    "card": {
+      "renderingArray": "Mostrando la matriz...",
+      "renderingTable": "Mostrando la tabla...",
+      "showLess": "mostrar menos...",
+      "showAll": "mostrar TODO",
+      "showMore": "mostrar más...",
+      "careful": "(cuidado)",
+      "noIntegrations": "Sin integraciones",
+      "pivotSearch": "Continuar tu búsqueda en {source}",
+      "copyRawJson": "Copiar como JSON en bruto",
+      "downloadRawJson": "Descargar como JSON en bruto",
+      "missingCard": "Falta información para mostrar los datos.",
+      "missingCardHelp": "Asegúrate de que tu integración tenga un atributo \"card\".",
+      "noData": "Sin datos",
+      "noRawData": "¡No hay datos en bruto para copiar!",
+      "togglePanel": "Mostrar u ocultar el panel de integraciones",
+      "saveAsView": "Guardar estas integraciones como una vista",
+      "hoverDelay": "Retardo al pasar el cursor",
+      "searchTable": "Buscar valores de la tabla",
+      "searchingAll": "Buscando en todos los campos",
+      "searchingFields": "Buscando en el campo {fields} | Buscando en los campos {fields}",
+      "unselectAll": "Deseleccionar todo",
+      "copyLink": "copiar enlace",
+      "copyTableCsv": "Copiar la tabla como cadena CSV",
+      "downloadTableCsv": "Descargar la tabla como CSV"
     }
   },
   "wise": {
@@ -3030,5 +3153,23 @@
     "asnHelp": "ASN GeoIP calculado a partir de: {help}",
     "rirName": "RIR de {name}",
     "rirHelp": "Registro Regional de Internet calculado a partir de: {help}"
+  },
+  "themePicker": {
+    "intro": "Elige un tema o crea el tuyo. Los temas se guardan en tu cuenta y se aplican en todas las aplicaciones de Arkime.",
+    "dark": "oscuro",
+    "sampleText": "Texto de ejemplo",
+    "accent": "acento",
+    "primary": "Primario",
+    "secondary": "Secundario",
+    "hideColors": "Ocultar colores",
+    "editColors": "Editar colores",
+    "customEmpty": "Crea tu propio tema. Empezaremos con una copia de {theme} para que tengas una base funcional que ajustar.",
+    "createCustom": "Crear tema personalizado",
+    "customPreviewTitle": "Arkime (personalizado)",
+    "loadFromTheme": "Cargar colores de un tema",
+    "swatchHelp": "Haz clic en una muestra para editarla. Las variantes de tono (más claro/más oscuro) se calculan automáticamente.",
+    "editColor": "Editar {color}",
+    "shareHelp": "Comparte este tema: copia el código de abajo, o pega el código de otra persona y pulsa Intro (o haz clic en Aplicar) para cargarlo.",
+    "copied": "Copiado"
   }
 }

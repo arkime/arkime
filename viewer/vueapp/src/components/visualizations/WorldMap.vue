@@ -96,7 +96,7 @@ methods exposed on this ref, and dispatches the country-click filter.
         variant="outlined"
         size="default"
         icon
-        aria-label="Zoom in"
+        :aria-label="$t('connections.zoomInTip')"
         @click="zoomIn">
         <v-icon icon="mdi-plus" />
       </v-btn>
@@ -104,7 +104,7 @@ methods exposed on this ref, and dispatches the country-click filter.
         variant="outlined"
         size="default"
         icon
-        aria-label="Zoom out"
+        :aria-label="$t('connections.zoomOutTip')"
         @click="zoomOut">
         <v-icon icon="mdi-minus" />
       </v-btn>

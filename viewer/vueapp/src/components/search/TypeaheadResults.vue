@@ -28,7 +28,7 @@ SPDX-License-Identifier: Apache-2.0
             <v-icon
               icon="mdi-close"
               class="float-right mt-1"
-              :title="`Remove ${value.exp} from your field history`"
+              :title="$t('search.removeFromFieldHistory', { field: value.exp })"
               @click.stop.prevent="removeFromFieldHistory(value)" />
             <v-tooltip
               v-if="value.help"

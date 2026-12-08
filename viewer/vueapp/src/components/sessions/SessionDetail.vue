@@ -323,7 +323,7 @@ SPDX-License-Identifier: Apache-2.0
             <v-icon
               icon="mdi-refresh"
               class="me-1" />
-            retry
+            {{ $t('common.retry') }}
           </v-btn>
         </div>
 
@@ -448,7 +448,7 @@ SPDX-License-Identifier: Apache-2.0
             icon="mdi-magnify-scan"
             size="x-large"
             class="d-block mx-auto mb-2" />
-          No tshark output for this session.
+          {{ $t('sessions.detail.sharkNoOutput') }}
         </div>
 
         <!-- three panes -- packet list, dissection fields, raw bytes -- laid
@@ -498,7 +498,7 @@ SPDX-License-Identifier: Apache-2.0
                 <div
                   v-if="!sortedTsharkPackets.length"
                   class="text-medium-emphasis small p-2">
-                  No packets match "{{ tsharkFilter }}"
+                  {{ $t('sessions.detail.sharkNoMatch', { filter: tsharkFilter }) }}
                 </div>
               </div>
             </template>
@@ -514,7 +514,7 @@ SPDX-License-Identifier: Apache-2.0
                   v-if="tsharkSelectedPacket"
                   class="tshark-tree-header"
                   :style="packetProtoStyle(packetTopProto(tsharkSelectedPacket))">
-                  <strong>Packet {{ tsharkSelectedIdx + 1 }}</strong>
+                  <strong>{{ $t('sessions.detail.sharkPacketNum', { num: tsharkSelectedIdx + 1 }) }}</strong>
                   <span
                     v-if="packetTopProto(tsharkSelectedPacket)"
                     class="tshark-proto-badge ms-2">{{ packetTopProto(tsharkSelectedPacket).toUpperCase() }}</span>
@@ -841,7 +841,7 @@ const cancelPacketLoad = () => {
   }
   packetPromise.value = undefined;
   loadingPackets.value = false;
-  errorPackets.value = 'Request aborted';
+  errorPackets.value = t('sessions.detail.requestAborted');
 };
 
 const toggleColVis = (col) => {

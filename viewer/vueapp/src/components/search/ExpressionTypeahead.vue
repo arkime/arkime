@@ -111,7 +111,7 @@ SPDX-License-Identifier: Apache-2.0
       v-show="expression && loadingError">
       <a class="arkime-typeahead-item text-danger">
         <v-icon icon="mdi-alert" />&nbsp;
-        Error: {{ loadingError }}
+        {{ $t('common.error') }}: {{ loadingError }}
       </a>
     </div> <!-- /error -->
 

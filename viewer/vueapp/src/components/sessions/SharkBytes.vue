@@ -13,7 +13,7 @@ SPDX-License-Identifier: Apache-2.0
     <div
       v-if="!hex"
       class="text-medium-emphasis small p-2">
-      No raw bytes for this packet.
+      {{ $t('sessions.detail.sharkNoBytes') }}
     </div>
     <template v-else>
       <div
@@ -44,7 +44,7 @@ SPDX-License-Identifier: Apache-2.0
       <div
         v-if="truncated"
         class="text-medium-emphasis small p-2">
-        Showing the first {{ byteLength.toLocaleString() }} of {{ capturedLength.toLocaleString() }} captured bytes.
+        {{ $t('sessions.detail.sharkBytesTruncated', { shown: byteLength.toLocaleString(), total: capturedLength.toLocaleString() }) }}
       </div>
     </template>
   </div>

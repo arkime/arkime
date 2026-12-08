@@ -43,7 +43,7 @@ SPDX-License-Identifier: Apache-2.0
       <span
         class="connections-legend-cell primary-legend cursor-help"
         id="sourceField">
-        Src:
+        {{ $t('common.src') }}:
       </span>
       <v-tooltip
         activator="#sourceField"
@@ -66,7 +66,7 @@ SPDX-License-Identifier: Apache-2.0
       <span
         class="connections-legend-cell secondary-legend cursor-help"
         id="dstField">
-        Dst:
+        {{ $t('common.dst') }}:
       </span>
       <v-tooltip
         activator="#dstField"
@@ -106,7 +106,7 @@ SPDX-License-Identifier: Apache-2.0
     <span
       class="connections-legend-cell connections-legend-standalone tertiary-legend cursor-help"
       id="srcDstColor">
-      Src &amp; dst
+      {{ $t('connections.srcAndDst') }}
     </span>
     <v-tooltip
       activator="#srcDstColor"
@@ -1013,7 +1013,7 @@ export default {
           this.loading = false;
           if (!this.fields.length) {
             // show a page error if there is no data on the page
-            this.error = 'You canceled the search';
+            this.error = this.$t('common.youCanceledSearch');
           }
           return;
         }

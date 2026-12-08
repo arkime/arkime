@@ -28,7 +28,7 @@ SPDX-License-Identifier: Apache-2.0
               variant="outlined"
               color="primary"
               size="small"
-              v-tooltip="`Pivot your search into ${source}`">
+              v-tooltip="$t('cont3xt.card.pivotSearch', { source })">
               <v-icon icon="mdi-open-in-new" />
               <v-icon icon="mdi-chevron-down" />
               <v-menu activator="parent">
@@ -56,8 +56,8 @@ SPDX-License-Identifier: Apache-2.0
           class="ms-1"
           tabindex="-1"
           @click="copy"
-          v-tooltip="'Copy as raw JSON'"
-          title="Copy as raw JSON"
+          v-tooltip="$t('cont3xt.card.copyRawJson')"
+          :title="$t('cont3xt.card.copyRawJson')"
           variant="outlined"
           color="success">
           <v-icon icon="mdi-content-copy" />
@@ -67,8 +67,8 @@ SPDX-License-Identifier: Apache-2.0
           class="ms-1"
           tabindex="-1"
           @click="download"
-          v-tooltip="'Download as raw JSON'"
-          title="Download as raw JSON"
+          v-tooltip="$t('cont3xt.card.downloadRawJson')"
+          :title="$t('cont3xt.card.downloadRawJson')"
           variant="outlined"
           color="success">
           <v-icon icon="mdi-download" />
@@ -97,7 +97,7 @@ SPDX-License-Identifier: Apache-2.0
           size="large" />
       </span>
       <div class="display-inline-block">
-        <strong>Error:</strong>
+        <strong>{{ $t('common.error') }}:</strong>
         <br>
         {{ error }}
       </div>
@@ -112,9 +112,9 @@ SPDX-License-Identifier: Apache-2.0
           size="large" />
       </span>
       <div class="display-inline-block">
-        Missing information to render the data.
+        {{ $t('cont3xt.card.missingCard') }}
         <br>
-        Please make sure your integration has a "card" attribute.
+        {{ $t('cont3xt.card.missingCardHelp') }}
       </div>
     </v-alert> <!-- no template -->
     <!-- no data -->
@@ -122,7 +122,7 @@ SPDX-License-Identifier: Apache-2.0
       <h5 class="text-center mt-4 mb-4 text-medium-emphasis">
         <v-icon icon="mdi-folder-open" />
         <br>
-        No data
+        {{ $t('cont3xt.card.noData') }}
       </h5>
     </template> <!-- /no data -->
     <template v-else>
@@ -144,7 +144,7 @@ SPDX-License-Identifier: Apache-2.0
         <v-expansion-panel color="cont3xt-card">
           <template #title>
             <strong class="text-warning">
-              raw
+              {{ $t('cont3xt.overviews.raw') }}
             </strong>
           </template>
           <template #text>
@@ -229,7 +229,7 @@ export default {
       this.error = '';
 
       if (!this.integrationData) {
-        this.error = 'No raw data to copy!';
+        this.error = this.$t('cont3xt.card.noRawData');
         return;
       }
 
@@ -239,7 +239,7 @@ export default {
       this.error = '';
 
       if (!this.integrationData) {
-        this.error = 'No raw data to copy!';
+        this.error = this.$t('cont3xt.card.noRawData');
         return;
       }
 

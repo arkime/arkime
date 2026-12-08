@@ -431,7 +431,7 @@ export default {
         this.toggleStatDetail(stat);
       } catch (error) {
         console.error('Error loading time series libraries:', error);
-        this.error = 'Error loading time series libraries. Please try again later.';
+        this.error = this.$t('stats.timeSeriesLibError');
       }
     },
     toggleStatDetail: function (stat) {
@@ -465,7 +465,7 @@ export default {
             return callback(null, response);
           } catch (error) {
             console.error('Error loading data for metric:', headerName, error);
-            return callback(new Error('Unable to load data'));
+            return callback(new Error(this.$t('errors.loadingFailed')));
           }
         }, headerName);
       }

@@ -129,7 +129,7 @@ SPDX-License-Identifier: Apache-2.0
               @click="zeroColValues(column)">
               <v-icon icon="mdi-cancel" />
               <v-tooltip activator="parent">
-                Set this column's values to 0.
+                {{ $t('utils.zeroColumnTip') }}
                 <strong v-if="zeroedAt && zeroedAt[column.id]">
                   <br>
                   {{ $t('utils.lastClearedAt') }}
@@ -154,7 +154,7 @@ SPDX-License-Identifier: Apache-2.0
           class="border-top-bold bold average-row"
           key="averageRow">
           <td v-if="actionColumn">
-            Avg
+            {{ $t('utils.avg') }}
           </td>
           <td
             :class="column.classes"
@@ -167,7 +167,7 @@ SPDX-License-Identifier: Apache-2.0
           class="border-bottom-bold bold total-row"
           key="totalRow">
           <td v-if="actionColumn">
-            Total
+            {{ $t('utils.total') }}
           </td>
           <td
             :class="column.classes"
@@ -240,7 +240,7 @@ SPDX-License-Identifier: Apache-2.0
     <tfoot v-if="showAvgTot && data && data.length > 1">
       <tr class="border-top-bold bold average-row">
         <td v-if="actionColumn">
-          Avg
+          {{ $t('utils.avg') }}
         </td>
         <td
           :class="column.classes"
@@ -251,7 +251,7 @@ SPDX-License-Identifier: Apache-2.0
       </tr>
       <tr class="bold total-row">
         <td v-if="actionColumn">
-          Total
+          {{ $t('utils.total') }}
         </td>
         <td
           :class="column.classes"
