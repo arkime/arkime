@@ -1055,7 +1055,11 @@ LOCAL void arkime_session_load_stopped()
 
     if (ver != 2) {
         fclose(fp);
-        LOG("ERROR - Unknown save file version %d for `%s`", ver, stoppedFilename);
+        // Version 1 is what 6.x saved, expected once after an upgrade and replaced on the next save
+        if (ver == 1)
+            LOG("INFO - Ignoring `%s` saved by an older Arkime version", stoppedFilename);
+        else
+            LOG("ERROR - Unknown save file version %d for `%s`", ver, stoppedFilename);
         return;
     }
 
