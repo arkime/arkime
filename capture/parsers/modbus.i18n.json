@@ -1,0 +1,294 @@
+{
+  "en": {
+    "groups": {
+      "modbus": "Modbus"
+    },
+    "fields": {
+      "modbus.exccode": {
+        "name": "Exception Code"
+      },
+      "modbus.funccode": {
+        "name": "Function Code"
+      },
+      "modbus.protocolid": {
+        "name": "Protocol ID"
+      },
+      "modbus.transactionid": {
+        "name": "Transaction IDs"
+      },
+      "modbus.unitid": {
+        "name": "Unit ID"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "modbus": "Modbus"
+    },
+    "fields": {
+      "modbus.exccode": {
+        "name": "Ausnahmecode",
+        "help": "Modbus-Ausnahmecodes"
+      },
+      "modbus.funccode": {
+        "name": "Funktionscode",
+        "help": "Modbus-Funktionscodes"
+      },
+      "modbus.protocolid": {
+        "name": "Protokoll-ID",
+        "help": "Modbus-Protokoll-ID (sollte immer 0 sein)"
+      },
+      "modbus.transactionid": {
+        "name": "Transaktions-IDs",
+        "help": "Modbus-Transaktions-IDs"
+      },
+      "modbus.unitid": {
+        "name": "Unit-ID",
+        "help": "Modbus-Unit-ID"
+      }
+    },
+    "strings": {
+      "modbus.title": "Modbus"
+    }
+  },
+  "es": {
+    "groups": {
+      "modbus": "Modbus"
+    },
+    "fields": {
+      "modbus.exccode": {
+        "name": "Código de excepción",
+        "help": "Códigos de excepción de Modbus"
+      },
+      "modbus.funccode": {
+        "name": "Código de función",
+        "help": "Códigos de función de Modbus"
+      },
+      "modbus.protocolid": {
+        "name": "ID de protocolo",
+        "help": "ID de protocolo de Modbus (siempre debería ser 0)"
+      },
+      "modbus.transactionid": {
+        "name": "IDs de transacción",
+        "help": "IDs de transacción de Modbus"
+      },
+      "modbus.unitid": {
+        "name": "ID de unidad",
+        "help": "ID de unidad de Modbus"
+      }
+    },
+    "strings": {
+      "modbus.title": "Modbus"
+    }
+  },
+  "et": {
+    "groups": {
+      "modbus": "Modbus"
+    },
+    "fields": {
+      "modbus.exccode": {
+        "name": "Eranditingimuse kood",
+        "help": "Modbusi eranditingimuste koodid"
+      },
+      "modbus.funccode": {
+        "name": "Funktsioonikood",
+        "help": "Modbusi funktsioonikoodid"
+      },
+      "modbus.protocolid": {
+        "name": "Protokolli ID",
+        "help": "Modbusi protokolli ID (peaks alati olema 0)"
+      },
+      "modbus.transactionid": {
+        "name": "Tehingu ID-d",
+        "help": "Modbusi tehingu ID-d"
+      },
+      "modbus.unitid": {
+        "name": "Üksuse ID",
+        "help": "Modbusi üksuse ID"
+      }
+    },
+    "strings": {
+      "modbus.title": "Modbus"
+    }
+  },
+  "fr": {
+    "groups": {
+      "modbus": "Modbus"
+    },
+    "fields": {
+      "modbus.exccode": {
+        "name": "Code d'exception",
+        "help": "Codes d'exception Modbus"
+      },
+      "modbus.funccode": {
+        "name": "Code de fonction",
+        "help": "Codes de fonction Modbus"
+      },
+      "modbus.protocolid": {
+        "name": "ID de protocole",
+        "help": "ID de protocole Modbus (doit toujours valoir 0)"
+      },
+      "modbus.transactionid": {
+        "name": "ID de transaction",
+        "help": "ID de transaction Modbus"
+      },
+      "modbus.unitid": {
+        "name": "ID d'unité",
+        "help": "ID d'unité Modbus"
+      }
+    },
+    "strings": {
+      "modbus.title": "Modbus"
+    }
+  },
+  "ja": {
+    "groups": {
+      "modbus": "Modbus"
+    },
+    "fields": {
+      "modbus.exccode": {
+        "name": "例外コード",
+        "help": "Modbus 例外コード"
+      },
+      "modbus.funccode": {
+        "name": "ファンクションコード",
+        "help": "Modbus ファンクションコード"
+      },
+      "modbus.protocolid": {
+        "name": "プロトコル ID",
+        "help": "Modbus プロトコル ID（常に 0 のはず）"
+      },
+      "modbus.transactionid": {
+        "name": "トランザクション ID",
+        "help": "Modbus トランザクション ID"
+      },
+      "modbus.unitid": {
+        "name": "ユニット ID",
+        "help": "Modbus ユニット ID"
+      }
+    },
+    "strings": {
+      "modbus.title": "Modbus"
+    }
+  },
+  "ko": {
+    "groups": {
+      "modbus": "Modbus"
+    },
+    "fields": {
+      "modbus.exccode": {
+        "name": "예외 코드",
+        "help": "Modbus 예외 코드"
+      },
+      "modbus.funccode": {
+        "name": "기능 코드",
+        "help": "Modbus 기능 코드"
+      },
+      "modbus.protocolid": {
+        "name": "프로토콜 ID",
+        "help": "Modbus 프로토콜 ID (항상 0이어야 함)"
+      },
+      "modbus.transactionid": {
+        "name": "트랜잭션 ID",
+        "help": "Modbus 트랜잭션 ID"
+      },
+      "modbus.unitid": {
+        "name": "유닛 ID",
+        "help": "Modbus 유닛 ID"
+      }
+    },
+    "strings": {
+      "modbus.title": "Modbus"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "modbus": "Modbus"
+    },
+    "fields": {
+      "modbus.exccode": {
+        "name": "Código de exceção",
+        "help": "Códigos de exceção Modbus"
+      },
+      "modbus.funccode": {
+        "name": "Código de função",
+        "help": "Códigos de função Modbus"
+      },
+      "modbus.protocolid": {
+        "name": "ID do protocolo",
+        "help": "ID do protocolo Modbus (deve ser sempre 0)"
+      },
+      "modbus.transactionid": {
+        "name": "IDs de transação",
+        "help": "IDs de transação Modbus"
+      },
+      "modbus.unitid": {
+        "name": "ID da unidade",
+        "help": "ID da unidade Modbus"
+      }
+    },
+    "strings": {
+      "modbus.title": "Modbus"
+    }
+  },
+  "zh": {
+    "groups": {
+      "modbus": "Modbus"
+    },
+    "fields": {
+      "modbus.exccode": {
+        "name": "异常代码",
+        "help": "Modbus 异常代码"
+      },
+      "modbus.funccode": {
+        "name": "功能码",
+        "help": "Modbus 功能码"
+      },
+      "modbus.protocolid": {
+        "name": "协议 ID",
+        "help": "Modbus 协议 ID（应始终为 0）"
+      },
+      "modbus.transactionid": {
+        "name": "事务 ID",
+        "help": "Modbus 事务 ID"
+      },
+      "modbus.unitid": {
+        "name": "单元 ID",
+        "help": "Modbus 单元 ID"
+      }
+    },
+    "strings": {
+      "modbus.title": "Modbus"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "modbus": "Odbusmay"
+    },
+    "fields": {
+      "modbus.exccode": {
+        "name": "Exceptionway Odecay",
+        "help": "Odbusmay Exceptionway Odescay"
+      },
+      "modbus.funccode": {
+        "name": "Unctionfay Odecay",
+        "help": "Odbusmay Unctionfay Odescay"
+      },
+      "modbus.protocolid": {
+        "name": "Otocolpray IDway",
+        "help": "Odbusmay Otocolpray IDway (ouldshay alwaysway ebay 0)"
+      },
+      "modbus.transactionid": {
+        "name": "Ansactiontray IDsway",
+        "help": "Odbusmay Ansactiontray IDsway"
+      },
+      "modbus.unitid": {
+        "name": "Unitway IDway",
+        "help": "Odbusmay Unitway IDway"
+      }
+    },
+    "strings": {
+      "modbus.title": "Odbusmay"
+    }
+  }
+}

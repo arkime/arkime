@@ -1,0 +1,294 @@
+{
+  "en": {
+    "groups": {
+      "dcerpc": "DCE/RPC"
+    },
+    "fields": {
+      "dcerpc.interface": {
+        "name": "Interface"
+      },
+      "dcerpc.msgType": {
+        "name": "Message Type"
+      },
+      "dcerpc.opnum": {
+        "name": "Opnum"
+      },
+      "dcerpc.uuid": {
+        "name": "UUID"
+      },
+      "dcerpc.version": {
+        "name": "Version"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "dcerpc": "DCE/RPC"
+    },
+    "fields": {
+      "dcerpc.interface": {
+        "name": "Schnittstelle",
+        "help": "DCE/RPC-Schnittstellenname"
+      },
+      "dcerpc.msgType": {
+        "name": "Nachrichtentyp",
+        "help": "DCE/RPC-Nachrichtentyp"
+      },
+      "dcerpc.opnum": {
+        "name": "Opnum",
+        "help": "DCE/RPC-Operationsnummer"
+      },
+      "dcerpc.uuid": {
+        "name": "UUID",
+        "help": "DCE/RPC-Schnittstellen-UUID"
+      },
+      "dcerpc.version": {
+        "name": "Version",
+        "help": "DCE/RPC-Schnittstellenversion"
+      }
+    },
+    "strings": {
+      "dcerpc.title": "DCE/RPC"
+    }
+  },
+  "es": {
+    "groups": {
+      "dcerpc": "DCE/RPC"
+    },
+    "fields": {
+      "dcerpc.interface": {
+        "name": "Interfaz",
+        "help": "Nombre de la interfaz DCE/RPC"
+      },
+      "dcerpc.msgType": {
+        "name": "Tipo de mensaje",
+        "help": "Tipo de mensaje DCE/RPC"
+      },
+      "dcerpc.opnum": {
+        "name": "Opnum",
+        "help": "Número de operación DCE/RPC"
+      },
+      "dcerpc.uuid": {
+        "name": "UUID",
+        "help": "UUID de la interfaz DCE/RPC"
+      },
+      "dcerpc.version": {
+        "name": "Versión",
+        "help": "Versión de la interfaz DCE/RPC"
+      }
+    },
+    "strings": {
+      "dcerpc.title": "DCE/RPC"
+    }
+  },
+  "et": {
+    "groups": {
+      "dcerpc": "DCE/RPC"
+    },
+    "fields": {
+      "dcerpc.interface": {
+        "name": "Liides",
+        "help": "DCE/RPC liidese nimi"
+      },
+      "dcerpc.msgType": {
+        "name": "Sõnumi tüüp",
+        "help": "DCE/RPC sõnumi tüüp"
+      },
+      "dcerpc.opnum": {
+        "name": "Opnum",
+        "help": "DCE/RPC toimingu number"
+      },
+      "dcerpc.uuid": {
+        "name": "UUID",
+        "help": "DCE/RPC liidese UUID"
+      },
+      "dcerpc.version": {
+        "name": "Versioon",
+        "help": "DCE/RPC liidese versioon"
+      }
+    },
+    "strings": {
+      "dcerpc.title": "DCE/RPC"
+    }
+  },
+  "fr": {
+    "groups": {
+      "dcerpc": "DCE/RPC"
+    },
+    "fields": {
+      "dcerpc.interface": {
+        "name": "Interface",
+        "help": "Nom de l'interface DCE/RPC"
+      },
+      "dcerpc.msgType": {
+        "name": "Type de message",
+        "help": "Type de message DCE/RPC"
+      },
+      "dcerpc.opnum": {
+        "name": "Opnum",
+        "help": "Numéro d'opération DCE/RPC"
+      },
+      "dcerpc.uuid": {
+        "name": "UUID",
+        "help": "UUID de l'interface DCE/RPC"
+      },
+      "dcerpc.version": {
+        "name": "Version",
+        "help": "Version de l'interface DCE/RPC"
+      }
+    },
+    "strings": {
+      "dcerpc.title": "DCE/RPC"
+    }
+  },
+  "ja": {
+    "groups": {
+      "dcerpc": "DCE/RPC"
+    },
+    "fields": {
+      "dcerpc.interface": {
+        "name": "インターフェース",
+        "help": "DCE/RPC インターフェース名"
+      },
+      "dcerpc.msgType": {
+        "name": "メッセージタイプ",
+        "help": "DCE/RPC メッセージタイプ"
+      },
+      "dcerpc.opnum": {
+        "name": "Opnum",
+        "help": "DCE/RPC オペレーション番号"
+      },
+      "dcerpc.uuid": {
+        "name": "UUID",
+        "help": "DCE/RPC インターフェース UUID"
+      },
+      "dcerpc.version": {
+        "name": "バージョン",
+        "help": "DCE/RPC インターフェースバージョン"
+      }
+    },
+    "strings": {
+      "dcerpc.title": "DCE/RPC"
+    }
+  },
+  "ko": {
+    "groups": {
+      "dcerpc": "DCE/RPC"
+    },
+    "fields": {
+      "dcerpc.interface": {
+        "name": "인터페이스",
+        "help": "DCE/RPC 인터페이스 이름"
+      },
+      "dcerpc.msgType": {
+        "name": "메시지 유형",
+        "help": "DCE/RPC 메시지 유형"
+      },
+      "dcerpc.opnum": {
+        "name": "Opnum",
+        "help": "DCE/RPC 연산 번호"
+      },
+      "dcerpc.uuid": {
+        "name": "UUID",
+        "help": "DCE/RPC 인터페이스 UUID"
+      },
+      "dcerpc.version": {
+        "name": "버전",
+        "help": "DCE/RPC 인터페이스 버전"
+      }
+    },
+    "strings": {
+      "dcerpc.title": "DCE/RPC"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "dcerpc": "DCE/RPC"
+    },
+    "fields": {
+      "dcerpc.interface": {
+        "name": "Interface",
+        "help": "Nome da interface DCE/RPC"
+      },
+      "dcerpc.msgType": {
+        "name": "Tipo de mensagem",
+        "help": "Tipo de mensagem DCE/RPC"
+      },
+      "dcerpc.opnum": {
+        "name": "Opnum",
+        "help": "Número da operação DCE/RPC"
+      },
+      "dcerpc.uuid": {
+        "name": "UUID",
+        "help": "UUID da interface DCE/RPC"
+      },
+      "dcerpc.version": {
+        "name": "Versão",
+        "help": "Versão da interface DCE/RPC"
+      }
+    },
+    "strings": {
+      "dcerpc.title": "DCE/RPC"
+    }
+  },
+  "zh": {
+    "groups": {
+      "dcerpc": "DCE/RPC"
+    },
+    "fields": {
+      "dcerpc.interface": {
+        "name": "接口",
+        "help": "DCE/RPC 接口名称"
+      },
+      "dcerpc.msgType": {
+        "name": "消息类型",
+        "help": "DCE/RPC 消息类型"
+      },
+      "dcerpc.opnum": {
+        "name": "操作号",
+        "help": "DCE/RPC 操作号"
+      },
+      "dcerpc.uuid": {
+        "name": "UUID",
+        "help": "DCE/RPC 接口 UUID"
+      },
+      "dcerpc.version": {
+        "name": "版本",
+        "help": "DCE/RPC 接口版本"
+      }
+    },
+    "strings": {
+      "dcerpc.title": "DCE/RPC"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "dcerpc": "Edcay/RPCay"
+    },
+    "fields": {
+      "dcerpc.interface": {
+        "name": "Interfaceway",
+        "help": "Edcay/RPCay interfaceway amenay"
+      },
+      "dcerpc.msgType": {
+        "name": "Essagemay Etypay",
+        "help": "Edcay/RPCay essagemay etypay"
+      },
+      "dcerpc.opnum": {
+        "name": "Opnumway",
+        "help": "Edcay/RPCay operationway umbernay"
+      },
+      "dcerpc.uuid": {
+        "name": "UUIDway",
+        "help": "Edcay/RPCay interfaceway UUIDway"
+      },
+      "dcerpc.version": {
+        "name": "Ersionvay",
+        "help": "Edcay/RPCay interfaceway ersionvay"
+      }
+    },
+    "strings": {
+      "dcerpc.title": "Edcay/RPCay"
+    }
+  }
+}

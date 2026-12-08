@@ -1,5 +1,5 @@
 if (session.ntlm)
-  div.sessionDetailMeta.bold NTLM
+  +sectionTitle("ntlm.title", "NTLM")
   dl.sessionDetailMeta(suffix="ntlm")
     +arrayList(session.ntlm, "type", "Message Types", "ntlm.type")
     +arrayList(session.ntlm, "domain", "Domains", "ntlm.domain")

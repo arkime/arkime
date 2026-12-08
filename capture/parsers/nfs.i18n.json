@@ -1,0 +1,255 @@
+{
+  "en": {
+    "groups": {
+      "nfs": "NFS"
+    },
+    "fields": {
+      "nfs.filename": {
+        "name": "Filename"
+      },
+      "nfs.procedure": {
+        "name": "Procedure"
+      },
+      "nfs.procedureName": {
+        "name": "Procedure Name"
+      },
+      "nfs.version": {
+        "name": "Version"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "nfs": "NFS"
+    },
+    "fields": {
+      "nfs.filename": {
+        "name": "Dateiname",
+        "help": "Datei- und Verzeichnisnamen aus den NFS-Version-2- und -3-Aufrufen, die einen benennen"
+      },
+      "nfs.procedure": {
+        "name": "Prozedur",
+        "help": "NFS-Prozedurnummern; die Nummerierung unterscheidet sich zwischen den Versionen"
+      },
+      "nfs.procedureName": {
+        "name": "Prozedurname",
+        "help": "NFS-Prozedurnamen (LOOKUP, READ, WRITE, CREATE, REMOVE, COMPOUND usw.)"
+      },
+      "nfs.version": {
+        "name": "Version",
+        "help": "In den Aufrufen der Sitzung beobachtete NFS-Protokollversionen"
+      }
+    },
+    "strings": {
+      "nfs.title": "NFS"
+    }
+  },
+  "es": {
+    "groups": {
+      "nfs": "NFS"
+    },
+    "fields": {
+      "nfs.filename": {
+        "name": "Nombre de archivo",
+        "help": "Nombres de archivos y directorios de las llamadas de NFS versión 2 y 3 que los incluyen"
+      },
+      "nfs.procedure": {
+        "name": "Procedimiento",
+        "help": "Números de procedimiento NFS; la numeración varía entre versiones"
+      },
+      "nfs.procedureName": {
+        "name": "Nombre de procedimiento",
+        "help": "Nombres de procedimiento NFS (LOOKUP, READ, WRITE, CREATE, REMOVE, COMPOUND, etc.)"
+      },
+      "nfs.version": {
+        "name": "Versión",
+        "help": "Versiones del protocolo NFS observadas en las llamadas de la sesión"
+      }
+    },
+    "strings": {
+      "nfs.title": "NFS"
+    }
+  },
+  "et": {
+    "groups": {
+      "nfs": "NFS"
+    },
+    "fields": {
+      "nfs.filename": {
+        "name": "Failinimi",
+        "help": "Faili- ja kataloogi nimed NFS versioonide 2 ja 3 väljakutsetest, mis neid nimetavad"
+      },
+      "nfs.procedure": {
+        "name": "Protseduur",
+        "help": "NFS protseduuride numbrid; nummerdus erineb versiooniti"
+      },
+      "nfs.procedureName": {
+        "name": "Protseduuri nimi",
+        "help": "NFS protseduuride nimed (LOOKUP, READ, WRITE, CREATE, REMOVE, COMPOUND jne)"
+      },
+      "nfs.version": {
+        "name": "Versioon",
+        "help": "Seansi väljakutsetes nähtud NFS protokolli versioonid"
+      }
+    },
+    "strings": {
+      "nfs.title": "NFS"
+    }
+  },
+  "fr": {
+    "groups": {
+      "nfs": "NFS"
+    },
+    "fields": {
+      "nfs.filename": {
+        "name": "Nom de fichier",
+        "help": "Noms de fichiers et de répertoires issus des appels NFS versions 2 et 3 qui en nomment un"
+      },
+      "nfs.procedure": {
+        "name": "Procédure",
+        "help": "Numéros de procédure NFS ; la numérotation diffère selon les versions"
+      },
+      "nfs.procedureName": {
+        "name": "Nom de procédure",
+        "help": "Noms de procédure NFS (LOOKUP, READ, WRITE, CREATE, REMOVE, COMPOUND, etc.)"
+      },
+      "nfs.version": {
+        "name": "Version",
+        "help": "Versions du protocole NFS observées dans les appels de la session"
+      }
+    },
+    "strings": {
+      "nfs.title": "NFS"
+    }
+  },
+  "ja": {
+    "groups": {
+      "nfs": "NFS"
+    },
+    "fields": {
+      "nfs.filename": {
+        "name": "ファイル名",
+        "help": "名前を指定する NFS バージョン 2 および 3 の呼び出しからのファイル名とディレクトリ名"
+      },
+      "nfs.procedure": {
+        "name": "プロシージャ",
+        "help": "NFS プロシージャ番号（番号付けはバージョンにより異なります）"
+      },
+      "nfs.procedureName": {
+        "name": "プロシージャ名",
+        "help": "NFS プロシージャ名（LOOKUP、READ、WRITE、CREATE、REMOVE、COMPOUND など）"
+      },
+      "nfs.version": {
+        "name": "バージョン",
+        "help": "セッションの呼び出しで検出された NFS プロトコルバージョン"
+      }
+    },
+    "strings": {
+      "nfs.title": "NFS"
+    }
+  },
+  "ko": {
+    "groups": {
+      "nfs": "NFS"
+    },
+    "fields": {
+      "nfs.filename": {
+        "name": "파일명",
+        "help": "이름을 지정하는 NFS 버전 2 및 3 호출의 파일 및 디렉터리 이름"
+      },
+      "nfs.procedure": {
+        "name": "프로시저",
+        "help": "NFS 프로시저 번호. 번호 체계는 버전마다 다름"
+      },
+      "nfs.procedureName": {
+        "name": "프로시저 이름",
+        "help": "NFS 프로시저 이름 (LOOKUP, READ, WRITE, CREATE, REMOVE, COMPOUND 등)"
+      },
+      "nfs.version": {
+        "name": "버전",
+        "help": "세션의 호출에서 관찰된 NFS 프로토콜 버전"
+      }
+    },
+    "strings": {
+      "nfs.title": "NFS"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "nfs": "NFS"
+    },
+    "fields": {
+      "nfs.filename": {
+        "name": "Nome do arquivo",
+        "help": "Nomes de arquivos e diretórios das chamadas NFS versão 2 e 3 que nomeiam um"
+      },
+      "nfs.procedure": {
+        "name": "Procedimento",
+        "help": "Números de procedimento NFS; a numeração difere entre versões"
+      },
+      "nfs.procedureName": {
+        "name": "Nome do procedimento",
+        "help": "Nomes de procedimentos NFS (LOOKUP, READ, WRITE, CREATE, REMOVE, COMPOUND, etc)"
+      },
+      "nfs.version": {
+        "name": "Versão",
+        "help": "Versões do protocolo NFS observadas nas chamadas da sessão"
+      }
+    },
+    "strings": {
+      "nfs.title": "NFS"
+    }
+  },
+  "zh": {
+    "groups": {
+      "nfs": "NFS"
+    },
+    "fields": {
+      "nfs.filename": {
+        "name": "文件名",
+        "help": "NFS 版本 2 和 3 中指定名称的调用里的文件和目录名"
+      },
+      "nfs.procedure": {
+        "name": "过程",
+        "help": "NFS 过程号；不同版本的编号不同"
+      },
+      "nfs.procedureName": {
+        "name": "过程名称",
+        "help": "NFS 过程名称（LOOKUP、READ、WRITE、CREATE、REMOVE、COMPOUND 等）"
+      },
+      "nfs.version": {
+        "name": "版本",
+        "help": "会话调用中出现的 NFS 协议版本"
+      }
+    },
+    "strings": {
+      "nfs.title": "NFS"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "nfs": "NFSay"
+    },
+    "fields": {
+      "nfs.filename": {
+        "name": "Ilenamefay",
+        "help": "Ilefay andway irectoryday amesnay omfray ethay NFSay ersionvay 2 andway 3 allscay atthay amenay oneway"
+      },
+      "nfs.procedure": {
+        "name": "Ocedurepray",
+        "help": "NFSay ocedurepray umbersnay; ethay umberingnay iffersday etweenbay ersionsvay"
+      },
+      "nfs.procedureName": {
+        "name": "Ocedurepray Amenay",
+        "help": "NFSay ocedurepray amesnay (OOKUPlay, EADray, ITEwray, EATEcray, EMOVEray, OMPOUNDcay, etcway)"
+      },
+      "nfs.version": {
+        "name": "Ersionvay",
+        "help": "NFSay otocolpray ersionsvay eensay inway ethay essionsay'say allscay"
+      }
+    },
+    "strings": {
+      "nfs.title": "NFSay"
+    }
+  }
+}

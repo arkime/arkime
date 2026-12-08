@@ -7,6 +7,7 @@ import { createStore } from 'vuex';
 
 import Utils from './components/utils/utils';
 import { parseRoles } from '@common/vueFilters.js';
+import { localizeField, fieldLanguages, groupNames } from './components/search/fieldI18n.js';
 
 const store = createStore({
   state: {
@@ -25,6 +26,10 @@ const store = createStore({
     fieldsArr: [],
     fieldsMap: {}, // NOTE: this has duplicate fields where dbField and dbField2 are different
     fieldsAliasMap: {},
+    // group -> its display name in the page's language (fieldI18n.js)
+    fieldGroupNames: {},
+    // view key -> a session detail view's text in the page's language (fieldI18n.js)
+    fieldViewStrings: {},
     fieldhistory: [],
     // eslint-disable-next-line no-undef
     timeRange: DEFAULT_TIME_RANGE ?? 1,
@@ -257,6 +262,17 @@ const store = createStore({
           state.fieldsAliasMap[alias] = field;
         });
       }
+    },
+    // the fields' names and help in the page's language (fieldI18n.js), the
+    // list and the maps hold their own copies of each field
+    // value: { bundle, locale, t (key, params) }
+    localizeFields (state, value) {
+      const groups = groupNames(value.bundle, value.locale, 'groups');
+      const ctx = { ...value, langs: fieldLanguages(value.locale), groups, fieldsMap: state.fieldsMap };
+      const fields = new Set([...(state.fieldsArr || []), ...Object.values(state.fieldsMap), ...Object.values(state.fieldsAliasMap)]);
+      for (const field of fields) { localizeField(field, ctx); }
+      state.fieldGroupNames = groups;
+      state.fieldViewStrings = groupNames(value.bundle, value.locale, 'strings');
     },
     setRoles (state, value) {
       state.roles = value;

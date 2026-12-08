@@ -1,0 +1,111 @@
+{
+  "en": {
+    "groups": {
+      "isis": "IS-IS"
+    },
+    "fields": {
+      "isis.msgType": {
+        "name": "Msg Type"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "isis": "IS-IS"
+    },
+    "fields": {
+      "isis.msgType": {
+        "name": "Nachrichtentyp",
+        "help": "ISIS-Nachrichtentypfeld"
+      }
+    }
+  },
+  "es": {
+    "groups": {
+      "isis": "IS-IS"
+    },
+    "fields": {
+      "isis.msgType": {
+        "name": "Tipo de mensaje",
+        "help": "Campo de tipo de mensaje de ISIS"
+      }
+    }
+  },
+  "et": {
+    "groups": {
+      "isis": "IS-IS"
+    },
+    "fields": {
+      "isis.msgType": {
+        "name": "Sõnumi tüüp",
+        "help": "ISIS sõnumi tüübi väli"
+      }
+    }
+  },
+  "fr": {
+    "groups": {
+      "isis": "IS-IS"
+    },
+    "fields": {
+      "isis.msgType": {
+        "name": "Type de msg",
+        "help": "Champ Type de message ISIS"
+      }
+    }
+  },
+  "ja": {
+    "groups": {
+      "isis": "IS-IS"
+    },
+    "fields": {
+      "isis.msgType": {
+        "name": "メッセージタイプ",
+        "help": "ISIS メッセージタイプフィールド"
+      }
+    }
+  },
+  "ko": {
+    "groups": {
+      "isis": "IS-IS"
+    },
+    "fields": {
+      "isis.msgType": {
+        "name": "메시지 유형",
+        "help": "ISIS 메시지 유형 필드"
+      }
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "isis": "IS-IS"
+    },
+    "fields": {
+      "isis.msgType": {
+        "name": "Tipo de mensagem",
+        "help": "Campo Msg Type do ISIS"
+      }
+    }
+  },
+  "zh": {
+    "groups": {
+      "isis": "IS-IS"
+    },
+    "fields": {
+      "isis.msgType": {
+        "name": "消息类型",
+        "help": "ISIS 消息类型字段"
+      }
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "isis": "ISway-ISway"
+    },
+    "fields": {
+      "isis.msgType": {
+        "name": "Msgay Etypay",
+        "help": "ISISway Msgay Etypay ieldfay"
+      }
+    }
+  }
+}

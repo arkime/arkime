@@ -19,6 +19,7 @@ const GOOD = {
   'require view': "if (session.misp)\n  h4.session-card-title MISP\n  dl\n    +arrayList(session.misp, 'server', 'Server', 'misp.server')",
   'tests/email.wise': "if (session.wise)\n  div.sessionDetailMeta.bold Wise\n  dl.sessionDetailMeta\n    +arrayList(session.wise, 'str', 'Str', 'wise.str')",
   'malcolm style': "if (session.event.hash)\n  div.sessionDetailMeta.bold Malcolm\n  dl.sessionDetailMeta(suffix=\"IDs and Basic Connection Info\")\n    +arrayList(session.source.geo, 'city_name', 'City', 'source.geo.city_name')",
+  'title and text in the page language': "if (session.wise)\n  +sectionTitle('wise.title', 'Wise')\n  dl.sessionDetailMeta\n    dt\n      +viewText('wise.note', 'Note')",
   'else, unless and comments': "unless session.x\n  //- hidden\n  // shown\n  span.a.b(title='t') hi #[b bold]\nelse if (session.a && !session.b) || session.c\n  dl\n    dt x\n    dd y\nelse\n  | plain & text"
 };
 
@@ -48,6 +49,10 @@ const BAD = {
   'raw html extra arg': "+arrayList(session.x, 'a', 'b', 'c', session.http.uri)",
   'spread arg': '+arrayList(...session.x)',
   'other mixin': '+customViewFields(session, x)',
+  'sectionTitle extra arg': "+sectionTitle('a', 'b', 'c')",
+  'sectionTitle vue interpolation': "+sectionTitle('a', '{{1}}')",
+  'viewText call arg': "+viewText(require('fs'), 'b')",
+  'viewText block': "+viewText('a', 'b')\n  div x",
   'mixin definition': 'mixin arrayList(a)\n  div x',
   'mixin block': "+arrayList(session.x, 'a', 'b', 'c')\n  div x",
   'include': 'include /etc/passwd',

@@ -1,5 +1,5 @@
 if (session.hartip)
-  div.sessionDetailMeta.bold HART-IP
+  +sectionTitle("hartip.title", "HART-IP")
   dl.sessionDetailMeta
     +arrayList(session.hartip, "version", "Versions", "hartip.version")
     +arrayList(session.hartip, "messageType", "Message Types", "hartip.messageType")

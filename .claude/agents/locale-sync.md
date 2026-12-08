@@ -4,12 +4,20 @@ description: |
   Use this agent when the user needs to synchronize locale/translation JSON files.
   This includes ensuring all language files have the same keys at the same line numbers as en.json,
   adding missing keys with translations, or auditing locale files for consistency.
+  It also covers the field name files (*.i18n.json) and the system dashboards' i18n blocks.
   Examples:
     - "Sync the locale files"
     - "Check if all language files match en.json"
     - "Add missing translation keys"
     - "Audit the locale files"
+    - "Translate the new parser's fields"
+    - "Translate the new dashboard"
 ---
+
+There are three kinds of translations, see INTERNATIONALIZATION.md for the details:
+ - `common/vueapp/locales/*.json`: the UI's own text (below)
+ - `*.i18n.json`: field names, field help and session detail view text, one file per parser, plugin or WISE source
+ - the `i18n` block of each `*.dashboard.json`: system dashboard text
 
 ## Locale file structure
  - Locale files live in `common/vueapp/locales/`
@@ -69,4 +77,58 @@ for i in range(7, len(en_lines)):
 
 print('Done')
 "
+```
+
+## Field name files (*.i18n.json)
+ - One per parser/plugin beside its `.detail.jade` (`capture/parsers`, `capture/plugins`), per WISE source (`wiseService/source.<name>.i18n.json`), and `db/fields.i18n.json` for the base fields and the General (`session.*`) view
+ - Shape: `{ "<lang>": { "groups": { group: name }, "fields": { exp: { "name", "help", "selector"? } }, "strings": { key: text } } }`
+ - `en` is the source of truth for `groups` and `fields`; every other language needs the same group and field keys, and `help`/`selector` wherever `en` has them
+ - A group whose `en` name is `""` (general) needs no translation
+ - `en` has no `strings`: the English is the text in the view. Every other language needs a string for each `+sectionTitle("key", ...)` and `+viewText("key", ...)` in the view (`<name>.*` keys, `session.*` for `viewer/views/sessionDetail.pug`)
+ - `name` is the short name shown in session detail (e.g. "Filename"), the selector shows "{group} {name}" via `fields.selectorName` in locales/*.json; only give `selector` when that pattern reads wrong in the language
+ - Language order in each file: en, de, es, et, fr, ja, ko, pt-BR, zh, x-pl
+ - Keep protocol names, acronyms (IP, MAC, JA4, ...), header names (User-Agent, ...), field expressions and quoted values untranslated; use the same terms as that language's locales/*.json (Src/Dst, Packets, Bytes, ...)
+
+## Dashboards (*.dashboard.json)
+ - `release/dashboards/*.dashboard.json` and `capture/plugins/*.dashboard.json`
+ - The `i18n` block is `{ "<lang>": { "English string": "translation" } }`; the dashboard itself stays English
+ - Translate the `name`, `description`, `data.folder`, each widget's `title` and markdown `text`, and annotation `label`s (see `viewer/vueapp/src/components/summary/dashboardI18n.js`)
+ - Keep queries and field expressions inside a string as they are, e.g. `protocols == smb`
+ - Every language (de, es, et, fr, ja, ko, pt-BR, x-pl, zh) needs an entry
+
+## Field file and dashboard check script
+
+Run from the repo root, prints what is missing:
+
+```python
+import glob, json, re
+LANGS = ['de', 'es', 'et', 'fr', 'ja', 'ko', 'pt-BR', 'zh', 'x-pl']
+files = sorted(glob.glob('capture/parsers/*.i18n.json') + glob.glob('capture/plugins/*.i18n.json') +
+               glob.glob('wiseService/*.i18n.json') + ['db/fields.i18n.json'])
+views = {}
+for p in glob.glob('capture/parsers/*.detail.jade') + glob.glob('capture/plugins/*.detail.jade') + ['viewer/views/sessionDetail.pug']:
+    for key in re.findall(r'\+(?:sectionTitle|viewText)\("([^"]+)"', open(p).read()):
+        views.setdefault(key.split('.')[0], set()).add(key)
+for p in files:
+    d = json.load(open(p))
+    en = d.get('en', {})
+    base = p.split('/')[-1].split('.i18n.json')[0].replace('source.', '')
+    want = views.get('session' if p == 'db/fields.i18n.json' else base, set())
+    for lang in LANGS:
+        v = d.get(lang)
+        if v is None:
+            print(f'{p}: no {lang}'); continue
+        for kind in ('groups', 'fields'):
+            missing = {k for k, x in en.get(kind, {}).items() if x} - set(v.get(kind, {}))
+            if missing: print(f'{p} {lang} {kind} missing: {sorted(missing)}')
+        for exp, f in en.get('fields', {}).items():
+            if 'help' in f and 'help' not in v.get('fields', {}).get(exp, {}):
+                print(f'{p} {lang} fields.{exp} has no help')
+        missing = want - set(v.get('strings', {}))
+        if missing: print(f'{p} {lang} strings missing: {sorted(missing)}')
+for p in sorted(glob.glob('release/dashboards/*.dashboard.json') + glob.glob('capture/plugins/*.dashboard.json')):
+    d = json.load(open(p))
+    for lang in LANGS:
+        if lang not in d.get('i18n', {}): print(f'{p}: no {lang}')
+print('Done')
 ```

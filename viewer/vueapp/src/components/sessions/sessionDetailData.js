@@ -147,6 +147,16 @@ export default {
           this.dlWidth = width;
           UserService.saveState({ width }, 'sessionDetailDLWidth');
         },
+        // a label's text: the field's short name in the page's language when
+        // an *.i18n.json names it (fieldI18n.js), else the title the view has
+        fieldLabel: function (expr, title) {
+          return this.fields[expr]?.shortName || title;
+        },
+        // text a view shows that isn't a field's name, from the *.i18n.json
+        // files' strings in the page's language, else the view's English
+        viewText: function (key, text) {
+          return store.state.fieldViewStrings[key] || text;
+        },
         getField: function (expr) {
           if (!this.fields[expr]) {
             console.log('UNDEFINED', expr);

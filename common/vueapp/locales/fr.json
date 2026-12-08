@@ -3019,5 +3019,16 @@
     "cancelled": "annulée",
     "tip": "Requête la plus longue {longest}, {elapsed} écoulé, à {time}. Cliquez pour voir toutes les requêtes.",
     "took": "Durée : {ms}ms"
+  },
+  "fields": {
+    "selectorName": "{name} {group}",
+    "countName": "Nombre de {name}",
+    "countHelp": "Nombre unique de {help}",
+    "geoName": "GEO {name}",
+    "geoHelp": "Pays GeoIP calculé à partir de : {help}",
+    "asnName": "ASN {name}",
+    "asnHelp": "ASN GeoIP calculé à partir de : {help}",
+    "rirName": "RIR {name}",
+    "rirHelp": "Registre Internet régional calculé à partir de : {help}"
   }
 }

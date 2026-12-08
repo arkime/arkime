@@ -1,0 +1,763 @@
+{
+  "en": {
+    "groups": {
+      "general": "",
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.alert": {
+        "name": "Alert"
+      },
+      "tls.alpn": {
+        "name": "ALPN"
+      },
+      "tls.alpn.src": {
+        "name": "Client ALPN"
+      },
+      "tls.cipher": {
+        "name": "Cipher"
+      },
+      "tls.group": {
+        "name": "Group"
+      },
+      "tls.group.src": {
+        "name": "Client Groups"
+      },
+      "tls.ja3": {
+        "name": "JA3"
+      },
+      "tls.ja3s": {
+        "name": "JA3S"
+      },
+      "tls.ja3sstring": {
+        "name": "JA3SSTR"
+      },
+      "tls.ja3string": {
+        "name": "JA3STR"
+      },
+      "tls.sessionid": {
+        "name": "Src or Dst Session Id"
+      },
+      "tls.sessionid.dst": {
+        "name": "Dst Session Id"
+      },
+      "tls.sessionid.src": {
+        "name": "Src Session Id"
+      },
+      "tls.version": {
+        "name": "Version"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.alert": {
+        "name": "Alert",
+        "help": "Während des Handshakes beobachtete SSL/TLS-Alerts"
+      },
+      "tls.alpn": {
+        "name": "ALPN",
+        "help": "Vom Server gewähltes SSL/TLS-Anwendungsprotokoll"
+      },
+      "tls.alpn.src": {
+        "name": "Client-ALPN",
+        "help": "Vom Client angebotene SSL/TLS-Anwendungsprotokolle"
+      },
+      "tls.cipher": {
+        "name": "Cipher",
+        "help": "SSL/TLS-Cipher-Feld"
+      },
+      "tls.group": {
+        "name": "Gruppe",
+        "help": "Vom Server gewählte SSL/TLS-Schlüsselaustauschgruppe"
+      },
+      "tls.group.src": {
+        "name": "Client-Gruppen",
+        "help": "Vom Client angebotene SSL/TLS-Schlüsselaustauschgruppen"
+      },
+      "tls.ja3": {
+        "name": "JA3",
+        "help": "SSL/TLS-JA3-Feld"
+      },
+      "tls.ja3s": {
+        "name": "JA3S",
+        "help": "SSL/TLS-JA3S-Feld"
+      },
+      "tls.ja3sstring": {
+        "name": "JA3SSTR",
+        "help": "SSL/TLS-JA3S-String-Feld"
+      },
+      "tls.ja3string": {
+        "name": "JA3STR",
+        "help": "SSL/TLS-JA3-String-Feld"
+      },
+      "tls.sessionid": {
+        "name": "Quell- oder Ziel-Sitzungs-ID",
+        "help": "Kurzform für tls.sessionid.src oder tls.sessionid.dst"
+      },
+      "tls.sessionid.dst": {
+        "name": "Ziel-Sitzungs-ID",
+        "help": "SSL/TLS-Ziel-Sitzungs-ID"
+      },
+      "tls.sessionid.src": {
+        "name": "Quell-Sitzungs-ID",
+        "help": "SSL/TLS-Quell-Sitzungs-ID"
+      },
+      "tls.version": {
+        "name": "Version",
+        "help": "SSL/TLS-Versionsfeld"
+      }
+    },
+    "strings": {
+      "tls.altEmail": "Alt-E-Mail",
+      "tls.altIP": "Alt-IP",
+      "tls.altURI": "Alt-URI",
+      "tls.certificate": "Zertifikat",
+      "tls.issuerCommon": "Aussteller-CN",
+      "tls.issuerOrg": "Aussteller-Org.",
+      "tls.issuerOrgUnit": "Aussteller-Org.-Einheit",
+      "tls.ja4x": "JA4x",
+      "tls.ja4xR": "JA4x_r",
+      "tls.serial": "Seriennummer",
+      "tls.subjectCommon": "Antragsteller-CN",
+      "tls.subjectOrg": "Antragsteller-Org.",
+      "tls.subjectOrgUnit": "Antragsteller-Org.-Einheit",
+      "tls.title": "TLS"
+    }
+  },
+  "es": {
+    "groups": {
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.alert": {
+        "name": "Alerta",
+        "help": "Alertas SSL/TLS observadas durante el handshake"
+      },
+      "tls.alpn": {
+        "name": "ALPN",
+        "help": "Protocolo de aplicación SSL/TLS seleccionado por el servidor"
+      },
+      "tls.alpn.src": {
+        "name": "ALPN del cliente",
+        "help": "Protocolos de aplicación SSL/TLS ofrecidos por el cliente"
+      },
+      "tls.cipher": {
+        "name": "Cifrado",
+        "help": "Campo de cifrado de SSL/TLS"
+      },
+      "tls.group": {
+        "name": "Grupo",
+        "help": "Grupo de intercambio de claves SSL/TLS seleccionado por el servidor"
+      },
+      "tls.group.src": {
+        "name": "Grupos del cliente",
+        "help": "Grupos de intercambio de claves SSL/TLS ofrecidos por el cliente"
+      },
+      "tls.ja3": {
+        "name": "JA3",
+        "help": "Campo JA3 de SSL/TLS"
+      },
+      "tls.ja3s": {
+        "name": "JA3S",
+        "help": "Campo JA3S de SSL/TLS"
+      },
+      "tls.ja3sstring": {
+        "name": "JA3SSTR",
+        "help": "Campo de cadena JA3S de SSL/TLS"
+      },
+      "tls.ja3string": {
+        "name": "JA3STR",
+        "help": "Campo de cadena JA3 de SSL/TLS"
+      },
+      "tls.sessionid": {
+        "name": "Id de sesión origen o destino",
+        "help": "Abreviatura de tls.sessionid.src o tls.sessionid.dst"
+      },
+      "tls.sessionid.dst": {
+        "name": "Id de sesión destino",
+        "help": "Id de sesión de destino de SSL/TLS"
+      },
+      "tls.sessionid.src": {
+        "name": "Id de sesión origen",
+        "help": "Id de sesión de origen de SSL/TLS"
+      },
+      "tls.version": {
+        "name": "Versión",
+        "help": "Campo de versión de SSL/TLS"
+      }
+    },
+    "strings": {
+      "tls.altEmail": "Email alternativo",
+      "tls.altIP": "IP alternativa",
+      "tls.altURI": "URI alternativo",
+      "tls.certificate": "Certificado",
+      "tls.issuerCommon": "Nombre común del emisor",
+      "tls.issuerOrg": "Org. del emisor",
+      "tls.issuerOrgUnit": "Unidad org. del emisor",
+      "tls.ja4x": "JA4x",
+      "tls.ja4xR": "JA4x_r",
+      "tls.serial": "Número de serie",
+      "tls.subjectCommon": "Nombre común del sujeto",
+      "tls.subjectOrg": "Org. del sujeto",
+      "tls.subjectOrgUnit": "Unidad org. del sujeto",
+      "tls.title": "TLS"
+    }
+  },
+  "et": {
+    "groups": {
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.alert": {
+        "name": "Hoiatus",
+        "help": "Kätlemise ajal nähtud SSL/TLS hoiatused (alerts)"
+      },
+      "tls.alpn": {
+        "name": "ALPN",
+        "help": "Serveri valitud SSL/TLS rakendusprotokoll"
+      },
+      "tls.alpn.src": {
+        "name": "Kliendi ALPN",
+        "help": "Kliendi pakutud SSL/TLS rakendusprotokollid"
+      },
+      "tls.cipher": {
+        "name": "Šiffer",
+        "help": "SSL/TLS šifri väli"
+      },
+      "tls.group": {
+        "name": "Grupp",
+        "help": "Serveri valitud SSL/TLS võtmevahetusgrupp"
+      },
+      "tls.group.src": {
+        "name": "Kliendi grupid",
+        "help": "Kliendi pakutud SSL/TLS võtmevahetusgrupid"
+      },
+      "tls.ja3": {
+        "name": "JA3",
+        "help": "SSL/TLS JA3 väli"
+      },
+      "tls.ja3s": {
+        "name": "JA3S",
+        "help": "SSL/TLS JA3S väli"
+      },
+      "tls.ja3sstring": {
+        "name": "JA3SSTR",
+        "help": "SSL/TLS JA3S stringi väli"
+      },
+      "tls.ja3string": {
+        "name": "JA3STR",
+        "help": "SSL/TLS JA3 stringi väli"
+      },
+      "tls.sessionid": {
+        "name": "Allika või sihtkoha seansi ID",
+        "help": "Lühend avaldisele tls.sessionid.src või tls.sessionid.dst"
+      },
+      "tls.sessionid.dst": {
+        "name": "Sihtkoha seansi ID",
+        "help": "SSL/TLS sihtkoha seansi ID"
+      },
+      "tls.sessionid.src": {
+        "name": "Allika seansi ID",
+        "help": "SSL/TLS allika seansi ID"
+      },
+      "tls.version": {
+        "name": "Versioon",
+        "help": "SSL/TLS versiooni väli"
+      }
+    },
+    "strings": {
+      "tls.altEmail": "Alternatiivne e-post",
+      "tls.altIP": "Alternatiivne IP",
+      "tls.altURI": "Alternatiivne URI",
+      "tls.certificate": "Sertifikaat",
+      "tls.issuerCommon": "Väljaandja üldnimi",
+      "tls.issuerOrg": "Väljaandja org.",
+      "tls.issuerOrgUnit": "Väljaandja org. üksus",
+      "tls.ja4x": "JA4x",
+      "tls.ja4xR": "JA4x_r",
+      "tls.serial": "Seerianumber",
+      "tls.subjectCommon": "Subjekti üldnimi",
+      "tls.subjectOrg": "Subjekti org.",
+      "tls.subjectOrgUnit": "Subjekti org. üksus",
+      "tls.title": "TLS"
+    }
+  },
+  "fr": {
+    "groups": {
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.alert": {
+        "name": "Alerte",
+        "help": "Alertes SSL/TLS observées pendant la poignée de main"
+      },
+      "tls.alpn": {
+        "name": "ALPN",
+        "help": "Protocole applicatif SSL/TLS sélectionné par le serveur"
+      },
+      "tls.alpn.src": {
+        "name": "ALPN client",
+        "help": "Protocoles applicatifs SSL/TLS proposés par le client"
+      },
+      "tls.cipher": {
+        "name": "Chiffrement",
+        "help": "Champ de suite de chiffrement SSL/TLS"
+      },
+      "tls.group": {
+        "name": "Groupe",
+        "help": "Groupe d'échange de clés SSL/TLS sélectionné par le serveur"
+      },
+      "tls.group.src": {
+        "name": "Groupes client",
+        "help": "Groupes d'échange de clés SSL/TLS proposés par le client"
+      },
+      "tls.ja3": {
+        "name": "JA3",
+        "help": "Champ JA3 SSL/TLS"
+      },
+      "tls.ja3s": {
+        "name": "JA3S",
+        "help": "Champ JA3S SSL/TLS"
+      },
+      "tls.ja3sstring": {
+        "name": "JA3SSTR",
+        "help": "Champ chaîne JA3S SSL/TLS"
+      },
+      "tls.ja3string": {
+        "name": "JA3STR",
+        "help": "Champ chaîne JA3 SSL/TLS"
+      },
+      "tls.sessionid": {
+        "name": "ID de session source ou dest",
+        "help": "Raccourci pour tls.sessionid.src ou tls.sessionid.dst"
+      },
+      "tls.sessionid.dst": {
+        "name": "ID de session dest",
+        "help": "ID de session dest SSL/TLS"
+      },
+      "tls.sessionid.src": {
+        "name": "ID de session source",
+        "help": "ID de session source SSL/TLS"
+      },
+      "tls.version": {
+        "name": "Version",
+        "help": "Champ version SSL/TLS"
+      }
+    },
+    "strings": {
+      "tls.altEmail": "E-mail alternatif",
+      "tls.altIP": "IP alternative",
+      "tls.altURI": "URI alternatif",
+      "tls.certificate": "Certificat",
+      "tls.issuerCommon": "Nom commun de l'émetteur",
+      "tls.issuerOrg": "Org. de l'émetteur",
+      "tls.issuerOrgUnit": "Unité org. de l'émetteur",
+      "tls.ja4x": "JA4x",
+      "tls.ja4xR": "JA4x_r",
+      "tls.serial": "Numéro de série",
+      "tls.subjectCommon": "Nom commun du sujet",
+      "tls.subjectOrg": "Org. du sujet",
+      "tls.subjectOrgUnit": "Unité org. du sujet",
+      "tls.title": "TLS"
+    }
+  },
+  "ja": {
+    "groups": {
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.alert": {
+        "name": "アラート",
+        "help": "ハンドシェイク中に検出された SSL/TLS アラート"
+      },
+      "tls.alpn": {
+        "name": "ALPN",
+        "help": "サーバーが選択した SSL/TLS アプリケーションプロトコル"
+      },
+      "tls.alpn.src": {
+        "name": "クライアント ALPN",
+        "help": "クライアントが提示した SSL/TLS アプリケーションプロトコル"
+      },
+      "tls.cipher": {
+        "name": "暗号",
+        "help": "SSL/TLS 暗号フィールド"
+      },
+      "tls.group": {
+        "name": "グループ",
+        "help": "サーバーが選択した SSL/TLS 鍵交換グループ"
+      },
+      "tls.group.src": {
+        "name": "クライアントグループ",
+        "help": "クライアントが提示した SSL/TLS 鍵交換グループ"
+      },
+      "tls.ja3": {
+        "name": "JA3",
+        "help": "SSL/TLS JA3 フィールド"
+      },
+      "tls.ja3s": {
+        "name": "JA3S",
+        "help": "SSL/TLS JA3S フィールド"
+      },
+      "tls.ja3sstring": {
+        "name": "JA3SSTR",
+        "help": "SSL/TLS JA3S 文字列フィールド"
+      },
+      "tls.ja3string": {
+        "name": "JA3STR",
+        "help": "SSL/TLS JA3 文字列フィールド"
+      },
+      "tls.sessionid": {
+        "name": "送信元または送信先セッション ID",
+        "help": "tls.sessionid.src または tls.sessionid.dst の省略形"
+      },
+      "tls.sessionid.dst": {
+        "name": "送信先セッション ID",
+        "help": "SSL/TLS 送信先セッション ID"
+      },
+      "tls.sessionid.src": {
+        "name": "送信元セッション ID",
+        "help": "SSL/TLS 送信元セッション ID"
+      },
+      "tls.version": {
+        "name": "バージョン",
+        "help": "SSL/TLS バージョンフィールド"
+      }
+    },
+    "strings": {
+      "tls.altEmail": "代替メール",
+      "tls.altIP": "代替 IP",
+      "tls.altURI": "代替 URI",
+      "tls.certificate": "証明書",
+      "tls.issuerCommon": "発行者コモンネーム",
+      "tls.issuerOrg": "発行者組織",
+      "tls.issuerOrgUnit": "発行者組織単位",
+      "tls.ja4x": "JA4x",
+      "tls.ja4xR": "JA4x_r",
+      "tls.serial": "シリアル",
+      "tls.subjectCommon": "サブジェクトコモンネーム",
+      "tls.subjectOrg": "サブジェクト組織",
+      "tls.subjectOrgUnit": "サブジェクト組織単位",
+      "tls.title": "TLS"
+    }
+  },
+  "ko": {
+    "groups": {
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.alert": {
+        "name": "경고",
+        "help": "핸드셰이크 중 관찰된 SSL/TLS 경고"
+      },
+      "tls.alpn": {
+        "name": "ALPN",
+        "help": "서버가 선택한 SSL/TLS 애플리케이션 프로토콜"
+      },
+      "tls.alpn.src": {
+        "name": "클라이언트 ALPN",
+        "help": "클라이언트가 제안한 SSL/TLS 애플리케이션 프로토콜"
+      },
+      "tls.cipher": {
+        "name": "암호 스위트",
+        "help": "SSL/TLS 암호 스위트 필드"
+      },
+      "tls.group": {
+        "name": "그룹",
+        "help": "서버가 선택한 SSL/TLS 키 교환 그룹"
+      },
+      "tls.group.src": {
+        "name": "클라이언트 그룹",
+        "help": "클라이언트가 제안한 SSL/TLS 키 교환 그룹"
+      },
+      "tls.ja3": {
+        "name": "JA3",
+        "help": "SSL/TLS JA3 필드"
+      },
+      "tls.ja3s": {
+        "name": "JA3S",
+        "help": "SSL/TLS JA3S 필드"
+      },
+      "tls.ja3sstring": {
+        "name": "JA3SSTR",
+        "help": "SSL/TLS JA3S 문자열 필드"
+      },
+      "tls.ja3string": {
+        "name": "JA3STR",
+        "help": "SSL/TLS JA3 문자열 필드"
+      },
+      "tls.sessionid": {
+        "name": "출발지 또는 목적지 세션 ID",
+        "help": "tls.sessionid.src 또는 tls.sessionid.dst의 축약형"
+      },
+      "tls.sessionid.dst": {
+        "name": "목적지 세션 ID",
+        "help": "SSL/TLS 목적지 세션 ID"
+      },
+      "tls.sessionid.src": {
+        "name": "출발지 세션 ID",
+        "help": "SSL/TLS 출발지 세션 ID"
+      },
+      "tls.version": {
+        "name": "버전",
+        "help": "SSL/TLS 버전 필드"
+      }
+    },
+    "strings": {
+      "tls.altEmail": "대체 이메일",
+      "tls.altIP": "대체 IP",
+      "tls.altURI": "대체 URI",
+      "tls.certificate": "인증서",
+      "tls.issuerCommon": "발급자 일반 이름",
+      "tls.issuerOrg": "발급자 조직",
+      "tls.issuerOrgUnit": "발급자 조직 단위",
+      "tls.ja4x": "JA4x",
+      "tls.ja4xR": "JA4x_r",
+      "tls.serial": "일련번호",
+      "tls.subjectCommon": "주체 일반 이름",
+      "tls.subjectOrg": "주체 조직",
+      "tls.subjectOrgUnit": "주체 조직 단위",
+      "tls.title": "TLS"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.alert": {
+        "name": "Alerta",
+        "help": "Alertas SSL/TLS observados durante o handshake"
+      },
+      "tls.alpn": {
+        "name": "ALPN",
+        "help": "Protocolo de aplicação SSL/TLS selecionado pelo servidor"
+      },
+      "tls.alpn.src": {
+        "name": "ALPN do cliente",
+        "help": "Protocolos de aplicação SSL/TLS oferecidos pelo cliente"
+      },
+      "tls.cipher": {
+        "name": "Cifra",
+        "help": "Campo cipher do SSL/TLS"
+      },
+      "tls.group": {
+        "name": "Grupo",
+        "help": "Grupo de troca de chaves SSL/TLS selecionado pelo servidor"
+      },
+      "tls.group.src": {
+        "name": "Grupos do cliente",
+        "help": "Grupos de troca de chaves SSL/TLS oferecidos pelo cliente"
+      },
+      "tls.ja3": {
+        "name": "JA3",
+        "help": "Campo JA3 do SSL/TLS"
+      },
+      "tls.ja3s": {
+        "name": "JA3S",
+        "help": "Campo JA3S do SSL/TLS"
+      },
+      "tls.ja3sstring": {
+        "name": "JA3SSTR",
+        "help": "Campo de string JA3S do SSL/TLS"
+      },
+      "tls.ja3string": {
+        "name": "JA3STR",
+        "help": "Campo de string JA3 do SSL/TLS"
+      },
+      "tls.sessionid": {
+        "name": "ID de sessão de origem ou destino",
+        "help": "Atalho para tls.sessionid.src ou tls.sessionid.dst"
+      },
+      "tls.sessionid.dst": {
+        "name": "ID de sessão de destino",
+        "help": "ID de sessão de destino SSL/TLS"
+      },
+      "tls.sessionid.src": {
+        "name": "ID de sessão de origem",
+        "help": "ID de sessão de origem SSL/TLS"
+      },
+      "tls.version": {
+        "name": "Versão",
+        "help": "Campo version do SSL/TLS"
+      }
+    },
+    "strings": {
+      "tls.altEmail": "E-mail alternativo",
+      "tls.altIP": "IP alternativo",
+      "tls.altURI": "URI alternativo",
+      "tls.certificate": "Certificado",
+      "tls.issuerCommon": "Nome comum do emissor",
+      "tls.issuerOrg": "Org. do emissor",
+      "tls.issuerOrgUnit": "Unidade org. do emissor",
+      "tls.ja4x": "JA4x",
+      "tls.ja4xR": "JA4x_r",
+      "tls.serial": "Serial",
+      "tls.subjectCommon": "Nome comum do titular",
+      "tls.subjectOrg": "Org. do titular",
+      "tls.subjectOrgUnit": "Unidade org. do titular",
+      "tls.title": "TLS"
+    }
+  },
+  "zh": {
+    "groups": {
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.alert": {
+        "name": "告警",
+        "help": "握手期间观察到的 SSL/TLS 告警"
+      },
+      "tls.alpn": {
+        "name": "ALPN",
+        "help": "服务器选定的 SSL/TLS 应用层协议"
+      },
+      "tls.alpn.src": {
+        "name": "客户端 ALPN",
+        "help": "客户端提供的 SSL/TLS 应用层协议"
+      },
+      "tls.cipher": {
+        "name": "加密套件",
+        "help": "SSL/TLS 加密套件字段"
+      },
+      "tls.group": {
+        "name": "组",
+        "help": "服务器选定的 SSL/TLS 密钥交换组"
+      },
+      "tls.group.src": {
+        "name": "客户端组",
+        "help": "客户端提供的 SSL/TLS 密钥交换组"
+      },
+      "tls.ja3": {
+        "name": "JA3",
+        "help": "SSL/TLS JA3 字段"
+      },
+      "tls.ja3s": {
+        "name": "JA3S",
+        "help": "SSL/TLS JA3S 字段"
+      },
+      "tls.ja3sstring": {
+        "name": "JA3SSTR",
+        "help": "SSL/TLS JA3S 字符串字段"
+      },
+      "tls.ja3string": {
+        "name": "JA3STR",
+        "help": "SSL/TLS JA3 字符串字段"
+      },
+      "tls.sessionid": {
+        "name": "源或目标会话 ID",
+        "help": "tls.sessionid.src 或 tls.sessionid.dst 的简写"
+      },
+      "tls.sessionid.dst": {
+        "name": "目标会话 ID",
+        "help": "SSL/TLS 目标会话 ID"
+      },
+      "tls.sessionid.src": {
+        "name": "源会话 ID",
+        "help": "SSL/TLS 源会话 ID"
+      },
+      "tls.version": {
+        "name": "版本",
+        "help": "SSL/TLS 版本字段"
+      }
+    },
+    "strings": {
+      "tls.altEmail": "备用邮箱",
+      "tls.altIP": "备用 IP",
+      "tls.altURI": "备用 URI",
+      "tls.certificate": "证书",
+      "tls.issuerCommon": "颁发者通用名称",
+      "tls.issuerOrg": "颁发者组织",
+      "tls.issuerOrgUnit": "颁发者组织单位",
+      "tls.ja4x": "JA4x",
+      "tls.ja4xR": "JA4x_r",
+      "tls.serial": "序列号",
+      "tls.subjectCommon": "主体通用名称",
+      "tls.subjectOrg": "主体组织",
+      "tls.subjectOrgUnit": "主体组织单位",
+      "tls.title": "TLS"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "tls": "TLSay"
+    },
+    "fields": {
+      "tls.alert": {
+        "name": "Alertway",
+        "help": "SSLay/TLSay alertsway eensay uringday ethay andshakehay"
+      },
+      "tls.alpn": {
+        "name": "ALPNway",
+        "help": "SSLay/TLSay applicationway otocolpray electedsay byay ethay erversay"
+      },
+      "tls.alpn.src": {
+        "name": "Ientclay ALPNway",
+        "help": "SSLay/TLSay applicationway otocolspray offeredway byay ethay ientclay"
+      },
+      "tls.cipher": {
+        "name": "Iphercay",
+        "help": "SSLay/TLSay iphercay ieldfay"
+      },
+      "tls.group": {
+        "name": "Oupgray",
+        "help": "SSLay/TLSay eykay exchangeway oupgray electedsay byay ethay erversay"
+      },
+      "tls.group.src": {
+        "name": "Ientclay Oupsgray",
+        "help": "SSLay/TLSay eykay exchangeway oupsgray offeredway byay ethay ientclay"
+      },
+      "tls.ja3": {
+        "name": "Ajay3",
+        "help": "SSLay/TLSay Ajay3 ieldfay"
+      },
+      "tls.ja3s": {
+        "name": "Ajay3Say",
+        "help": "SSLay/TLSay Ajay3Say ieldfay"
+      },
+      "tls.ja3sstring": {
+        "name": "Ajay3SSTRay",
+        "help": "SSLay/TLSay Ajay3Say Ingstray ieldfay"
+      },
+      "tls.ja3string": {
+        "name": "Ajay3STRay",
+        "help": "SSLay/TLSay Ajay3 Ingstray ieldfay"
+      },
+      "tls.sessionid": {
+        "name": "Srcay orway Dstay Essionsay Idway",
+        "help": "Orthandshay orfay tlsay.essionidsay.srcay orway tlsay.essionidsay.dstay"
+      },
+      "tls.sessionid.dst": {
+        "name": "Dstay Essionsay Idway",
+        "help": "SSLay/TLSay Dstay Essionsay Idway"
+      },
+      "tls.sessionid.src": {
+        "name": "Srcay Essionsay Idway",
+        "help": "SSLay/TLSay Srcay Essionsay Idway"
+      },
+      "tls.version": {
+        "name": "Ersionvay",
+        "help": "SSLay/TLSay ersionvay ieldfay"
+      }
+    },
+    "strings": {
+      "tls.altEmail": "Altway Emailway",
+      "tls.altIP": "Altway IPway",
+      "tls.altURI": "Altway URIway",
+      "tls.certificate": "Ertificatecay",
+      "tls.issuerCommon": "Issuerway Ommoncay",
+      "tls.issuerOrg": "Issuerway Orgway",
+      "tls.issuerOrgUnit": "Issuerway Orgway Unitway",
+      "tls.ja4x": "Ajay4xay",
+      "tls.ja4xR": "Ajay4xay_ray",
+      "tls.serial": "Erialsay",
+      "tls.subjectCommon": "Ubjectsay Ommoncay",
+      "tls.subjectOrg": "Ubjectsay Orgway",
+      "tls.subjectOrgUnit": "Ubjectsay Orgway Unitway",
+      "tls.title": "TLSay"
+    }
+  }
+}

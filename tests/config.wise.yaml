@@ -4,6 +4,7 @@ wiseService:
   usersElasticsearch: http://localhost:9200
 file:email:
   file: ../tests/email.wise
+  i18n: ../tests/email.wise.i18n.json
   tags: emailwise
   type: email
   format: tagger

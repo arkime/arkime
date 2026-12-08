@@ -3020,5 +3020,16 @@
     "cancelled": "ancelledcay",
     "tip": "Ongestlay ueryqay {longest}, {elapsed} elapsedway, asway ofway {time}. Ickclay otay eesay everyway ueryqay.",
     "took": "Ooktay {ms}ms"
+  },
+  "fields": {
+    "selectorName": "{group} {name}",
+    "countName": "{name} Ntcay",
+    "countHelp": "Uniqueway umbernay ofway {help}",
+    "geoName": "{name} GEOWAY",
+    "geoHelp": "EoIPgay ountrycay alculatedcay omfray ethay {help}",
+    "asnName": "{name} ASNWAY",
+    "asnHelp": "EoIPgay ASNWAY alculatedcay omfray ethay {help}",
+    "rirName": "{name} RIRWAY",
+    "rirHelp": "Egionalray Internetway Egistryray alculatedcay omfray {help}"
   }
 }

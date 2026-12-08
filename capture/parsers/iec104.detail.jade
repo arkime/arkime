@@ -1,5 +1,5 @@
 if (session.iec104)
-  div.sessionDetailMeta.bold IEC 60870-5-104
+  +sectionTitle("iec104.title", "IEC 60870-5-104")
   dl.sessionDetailMeta
     +arrayList(session.iec104, "apdu", "APDU Formats", "iec104.apdu")
     +arrayList(session.iec104, "func", "U Functions", "iec104.func")

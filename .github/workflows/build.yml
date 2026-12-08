@@ -342,7 +342,8 @@ jobs:
           (cd ../ja4; make)
           (cd tests; ./tests.pl --extra "-o plugins=ja4plus.so" ../../ja4/pcap/*.pcap)
           mv capture/plugins/ja4plus.so ja4plus.${{ env.ARKIME_ARCH }}.so
-          cp ../ja4/ja4plus.dashboard.json .
+          cp ../ja4/ja4plus.dashboard.json ../ja4/ja4plus.i18n.json .
+          tar czf ja4plus.${{ env.ARKIME_ARCH }}.tgz ja4plus.${{ env.ARKIME_ARCH }}.so ja4plus.dashboard.json ja4plus.i18n.json
           rm -f capture/plugins/ja4plus.c
 
       - name: moloch el package rpm
@@ -425,7 +426,7 @@ jobs:
           files: |
             *.deb
             *.so
-            ja4plus.dashboard.json
+            ja4plus.*.tgz
             *.rpm
             *.zst
             NOTICE.txt
@@ -536,8 +537,9 @@ jobs:
               cp ../ja4/ja4plus.c capture/plugins
               (cd capture/plugins; gmake)
               mv capture/plugins/ja4plus.so ja4plus.freebsd-${arch}.so
-              cp ../ja4/ja4plus.dashboard.json .
-              ls -l *.so
+              cp ../ja4/ja4plus.dashboard.json ../ja4/ja4plus.i18n.json .
+              tar czf ja4plus.freebsd-${arch}.tgz ja4plus.freebsd-${arch}.so ja4plus.dashboard.json ja4plus.i18n.json
+              ls -l ja4plus.*
             fi
 
             # Clean up so we don't copy stuff back
@@ -555,7 +557,7 @@ jobs:
           files: |
             *.pkg
             *.so
-            ja4plus.dashboard.json
+            ja4plus.*.tgz
 
 ############# Alpine Build #############
   alpine-build:

@@ -1,0 +1,226 @@
+{
+  "en": {
+    "groups": {
+      "sccp": "SCCP",
+      "tcap": "TCAP"
+    },
+    "fields": {
+      "sccp.dst": {
+        "name": "Dst Point Code"
+      },
+      "sccp.src": {
+        "name": "Src Point Code"
+      },
+      "tcap.opcode": {
+        "name": "Op Code"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "sccp": "SCCP",
+      "tcap": "TCAP"
+    },
+    "fields": {
+      "sccp.dst": {
+        "name": "Ziel-Point-Code",
+        "help": "SCCP Destination Point Code"
+      },
+      "sccp.src": {
+        "name": "Quell-Point-Code",
+        "help": "SCCP Source Point Code"
+      },
+      "tcap.opcode": {
+        "name": "Opcode",
+        "help": "TCAP-Operationscode"
+      }
+    },
+    "strings": {
+      "tcap.title": "TCAP"
+    }
+  },
+  "es": {
+    "groups": {
+      "sccp": "SCCP",
+      "tcap": "TCAP"
+    },
+    "fields": {
+      "sccp.dst": {
+        "name": "Código de punto destino",
+        "help": "Código de punto de destino de SCCP"
+      },
+      "sccp.src": {
+        "name": "Código de punto origen",
+        "help": "Código de punto de origen de SCCP"
+      },
+      "tcap.opcode": {
+        "name": "Código de operación",
+        "help": "Código de operación de TCAP"
+      }
+    },
+    "strings": {
+      "tcap.title": "TCAP"
+    }
+  },
+  "et": {
+    "groups": {
+      "sccp": "SCCP",
+      "tcap": "TCAP"
+    },
+    "fields": {
+      "sccp.dst": {
+        "name": "Sihtkoha punktikood",
+        "help": "SCCP sihtkoha punktikood (Destination Point Code)"
+      },
+      "sccp.src": {
+        "name": "Allika punktikood",
+        "help": "SCCP allika punktikood (Source Point Code)"
+      },
+      "tcap.opcode": {
+        "name": "Opkood",
+        "help": "TCAP toimingukood"
+      }
+    },
+    "strings": {
+      "tcap.title": "TCAP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "sccp": "SCCP",
+      "tcap": "TCAP"
+    },
+    "fields": {
+      "sccp.dst": {
+        "name": "Code de point dest",
+        "help": "Code de point de destination SCCP"
+      },
+      "sccp.src": {
+        "name": "Code de point source",
+        "help": "Code de point source SCCP"
+      },
+      "tcap.opcode": {
+        "name": "Opcode",
+        "help": "Code d'opération TCAP"
+      }
+    },
+    "strings": {
+      "tcap.title": "TCAP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "sccp": "SCCP",
+      "tcap": "TCAP"
+    },
+    "fields": {
+      "sccp.dst": {
+        "name": "送信先ポイントコード",
+        "help": "SCCP 送信先ポイントコード"
+      },
+      "sccp.src": {
+        "name": "送信元ポイントコード",
+        "help": "SCCP 送信元ポイントコード"
+      },
+      "tcap.opcode": {
+        "name": "オペコード",
+        "help": "TCAP オペレーションコード"
+      }
+    },
+    "strings": {
+      "tcap.title": "TCAP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "sccp": "SCCP",
+      "tcap": "TCAP"
+    },
+    "fields": {
+      "sccp.dst": {
+        "name": "목적지 포인트 코드",
+        "help": "SCCP 목적지 포인트 코드"
+      },
+      "sccp.src": {
+        "name": "출발지 포인트 코드",
+        "help": "SCCP 출발지 포인트 코드"
+      },
+      "tcap.opcode": {
+        "name": "연산 코드",
+        "help": "TCAP 연산 코드"
+      }
+    },
+    "strings": {
+      "tcap.title": "TCAP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "sccp": "SCCP",
+      "tcap": "TCAP"
+    },
+    "fields": {
+      "sccp.dst": {
+        "name": "Point Code de destino",
+        "help": "Point Code de destino SCCP"
+      },
+      "sccp.src": {
+        "name": "Point Code de origem",
+        "help": "Point Code de origem SCCP"
+      },
+      "tcap.opcode": {
+        "name": "Opcode",
+        "help": "Código de operação TCAP"
+      }
+    },
+    "strings": {
+      "tcap.title": "TCAP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "sccp": "SCCP",
+      "tcap": "TCAP"
+    },
+    "fields": {
+      "sccp.dst": {
+        "name": "目标信令点编码",
+        "help": "SCCP 目标信令点编码"
+      },
+      "sccp.src": {
+        "name": "源信令点编码",
+        "help": "SCCP 源信令点编码"
+      },
+      "tcap.opcode": {
+        "name": "操作码",
+        "help": "TCAP 操作码"
+      }
+    },
+    "strings": {
+      "tcap.title": "TCAP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "sccp": "SCCPay",
+      "tcap": "APtcay"
+    },
+    "fields": {
+      "sccp.dst": {
+        "name": "Dstay Ointpay Odecay",
+        "help": "SCCPay Estinationday Ointpay Odecay"
+      },
+      "sccp.src": {
+        "name": "Srcay Ointpay Odecay",
+        "help": "SCCPay Ourcesay Ointpay Odecay"
+      },
+      "tcap.opcode": {
+        "name": "Opway Odecay",
+        "help": "APtcay Operationway Odecay"
+      }
+    },
+    "strings": {
+      "tcap.title": "APtcay"
+    }
+  }
+}

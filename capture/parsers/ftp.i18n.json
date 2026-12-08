@@ -1,0 +1,294 @@
+{
+  "en": {
+    "groups": {
+      "ftp": "FTP"
+    },
+    "fields": {
+      "ftp.banner": {
+        "name": "Banner"
+      },
+      "ftp.command": {
+        "name": "Command"
+      },
+      "ftp.filename": {
+        "name": "Filename"
+      },
+      "ftp.responseCode": {
+        "name": "Response Code"
+      },
+      "ftp.responseMsg": {
+        "name": "Response Message"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "ftp": "FTP"
+    },
+    "fields": {
+      "ftp.banner": {
+        "name": "Banner",
+        "help": "Begrüßungsbanner des FTP-Servers"
+      },
+      "ftp.command": {
+        "name": "Befehl",
+        "help": "FTP-Befehl"
+      },
+      "ftp.filename": {
+        "name": "Dateiname",
+        "help": "FTP-Dateinamenargument (RETR/STOR/DELE/RNFR/RNTO/MKD/RMD/SIZE/MDTM)"
+      },
+      "ftp.responseCode": {
+        "name": "Antwortcode",
+        "help": "FTP-Antwortcode"
+      },
+      "ftp.responseMsg": {
+        "name": "Antwortnachricht",
+        "help": "Antwortzeilen des FTP-Servers"
+      }
+    },
+    "strings": {
+      "ftp.title": "FTP"
+    }
+  },
+  "es": {
+    "groups": {
+      "ftp": "FTP"
+    },
+    "fields": {
+      "ftp.banner": {
+        "name": "Banner",
+        "help": "Banner de bienvenida del servidor FTP"
+      },
+      "ftp.command": {
+        "name": "Comando",
+        "help": "Comando FTP"
+      },
+      "ftp.filename": {
+        "name": "Nombre de archivo",
+        "help": "Argumento de nombre de archivo FTP (RETR/STOR/DELE/RNFR/RNTO/MKD/RMD/SIZE/MDTM)"
+      },
+      "ftp.responseCode": {
+        "name": "Código de respuesta",
+        "help": "Código de respuesta FTP"
+      },
+      "ftp.responseMsg": {
+        "name": "Mensaje de respuesta",
+        "help": "Líneas de respuesta del servidor FTP"
+      }
+    },
+    "strings": {
+      "ftp.title": "FTP"
+    }
+  },
+  "et": {
+    "groups": {
+      "ftp": "FTP"
+    },
+    "fields": {
+      "ftp.banner": {
+        "name": "Bänner",
+        "help": "FTP-serveri tervitusbänner"
+      },
+      "ftp.command": {
+        "name": "Käsk",
+        "help": "FTP käsk"
+      },
+      "ftp.filename": {
+        "name": "Failinimi",
+        "help": "FTP failinime argument (RETR/STOR/DELE/RNFR/RNTO/MKD/RMD/SIZE/MDTM)"
+      },
+      "ftp.responseCode": {
+        "name": "Vastuse kood",
+        "help": "FTP vastuse kood"
+      },
+      "ftp.responseMsg": {
+        "name": "Vastuse sõnum",
+        "help": "FTP-serveri vastuseread"
+      }
+    },
+    "strings": {
+      "ftp.title": "FTP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "ftp": "FTP"
+    },
+    "fields": {
+      "ftp.banner": {
+        "name": "Bannière",
+        "help": "Bannière d'accueil du serveur FTP"
+      },
+      "ftp.command": {
+        "name": "Commande",
+        "help": "Commande FTP"
+      },
+      "ftp.filename": {
+        "name": "Nom de fichier",
+        "help": "Argument nom de fichier FTP (RETR/STOR/DELE/RNFR/RNTO/MKD/RMD/SIZE/MDTM)"
+      },
+      "ftp.responseCode": {
+        "name": "Code de réponse",
+        "help": "Code de réponse FTP"
+      },
+      "ftp.responseMsg": {
+        "name": "Message de réponse",
+        "help": "Lignes de réponse du serveur FTP"
+      }
+    },
+    "strings": {
+      "ftp.title": "FTP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "ftp": "FTP"
+    },
+    "fields": {
+      "ftp.banner": {
+        "name": "バナー",
+        "help": "FTP サーバーのウェルカムバナー"
+      },
+      "ftp.command": {
+        "name": "コマンド",
+        "help": "FTP コマンド"
+      },
+      "ftp.filename": {
+        "name": "ファイル名",
+        "help": "FTP ファイル名引数（RETR/STOR/DELE/RNFR/RNTO/MKD/RMD/SIZE/MDTM）"
+      },
+      "ftp.responseCode": {
+        "name": "応答コード",
+        "help": "FTP 応答コード"
+      },
+      "ftp.responseMsg": {
+        "name": "応答メッセージ",
+        "help": "FTP サーバーの応答行"
+      }
+    },
+    "strings": {
+      "ftp.title": "FTP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "ftp": "FTP"
+    },
+    "fields": {
+      "ftp.banner": {
+        "name": "배너",
+        "help": "FTP 서버 환영 배너"
+      },
+      "ftp.command": {
+        "name": "명령",
+        "help": "FTP 명령"
+      },
+      "ftp.filename": {
+        "name": "파일명",
+        "help": "FTP 파일명 인수 (RETR/STOR/DELE/RNFR/RNTO/MKD/RMD/SIZE/MDTM)"
+      },
+      "ftp.responseCode": {
+        "name": "응답 코드",
+        "help": "FTP 응답 코드"
+      },
+      "ftp.responseMsg": {
+        "name": "응답 메시지",
+        "help": "FTP 서버 응답 줄"
+      }
+    },
+    "strings": {
+      "ftp.title": "FTP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "ftp": "FTP"
+    },
+    "fields": {
+      "ftp.banner": {
+        "name": "Banner",
+        "help": "Banner de boas-vindas do servidor FTP"
+      },
+      "ftp.command": {
+        "name": "Comando",
+        "help": "Comando FTP"
+      },
+      "ftp.filename": {
+        "name": "Nome do arquivo",
+        "help": "Argumento de nome de arquivo FTP (RETR/STOR/DELE/RNFR/RNTO/MKD/RMD/SIZE/MDTM)"
+      },
+      "ftp.responseCode": {
+        "name": "Código de resposta",
+        "help": "Código de resposta FTP"
+      },
+      "ftp.responseMsg": {
+        "name": "Mensagem de resposta",
+        "help": "Linhas de resposta do servidor FTP"
+      }
+    },
+    "strings": {
+      "ftp.title": "FTP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "ftp": "FTP"
+    },
+    "fields": {
+      "ftp.banner": {
+        "name": "横幅",
+        "help": "FTP 服务器欢迎横幅"
+      },
+      "ftp.command": {
+        "name": "命令",
+        "help": "FTP 命令"
+      },
+      "ftp.filename": {
+        "name": "文件名",
+        "help": "FTP 文件名参数（RETR/STOR/DELE/RNFR/RNTO/MKD/RMD/SIZE/MDTM）"
+      },
+      "ftp.responseCode": {
+        "name": "响应代码",
+        "help": "FTP 响应代码"
+      },
+      "ftp.responseMsg": {
+        "name": "响应消息",
+        "help": "FTP 服务器应答行"
+      }
+    },
+    "strings": {
+      "ftp.title": "FTP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "ftp": "FTPay"
+    },
+    "fields": {
+      "ftp.banner": {
+        "name": "Annerbay",
+        "help": "FTPay erversay elcomeway annerbay"
+      },
+      "ftp.command": {
+        "name": "Ommandcay",
+        "help": "FTPay ommandcay"
+      },
+      "ftp.filename": {
+        "name": "Ilenamefay",
+        "help": "FTPay ilenamefay argumentway (ETRray/ORstay/ELEday/RNFRay/Orntay/MKDay/RMDay/IZEsay/MDTMay)"
+      },
+      "ftp.responseCode": {
+        "name": "Esponseray Odecay",
+        "help": "FTPay esponseray odecay"
+      },
+      "ftp.responseMsg": {
+        "name": "Esponseray Essagemay",
+        "help": "FTPay erversay eplyray ineslay"
+      }
+    },
+    "strings": {
+      "ftp.title": "FTPay"
+    }
+  }
+}

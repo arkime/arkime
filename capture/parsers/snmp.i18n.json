@@ -1,0 +1,411 @@
+{
+  "en": {
+    "groups": {
+      "snmp": "SNMP"
+    },
+    "fields": {
+      "snmp.community": {
+        "name": "Community"
+      },
+      "snmp.engineId": {
+        "name": "Engine ID"
+      },
+      "snmp.error": {
+        "name": "Error"
+      },
+      "snmp.secLevel": {
+        "name": "Security Level"
+      },
+      "snmp.trap-oid": {
+        "name": "Trap OID"
+      },
+      "snmp.type": {
+        "name": "Type"
+      },
+      "snmp.variable": {
+        "name": "Variable"
+      },
+      "snmp.version": {
+        "name": "Version"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "snmp": "SNMP"
+    },
+    "fields": {
+      "snmp.community": {
+        "name": "Community",
+        "help": "SNMP-Community-String"
+      },
+      "snmp.engineId": {
+        "name": "Engine-ID",
+        "help": "SNMPv3-msgAuthoritativeEngineID (hex)"
+      },
+      "snmp.error": {
+        "name": "Fehler",
+        "help": "SNMP-Fehler"
+      },
+      "snmp.secLevel": {
+        "name": "Sicherheitsstufe",
+        "help": "SNMPv3-Sicherheitsstufe (noAuthNoPriv/authNoPriv/authPriv)"
+      },
+      "snmp.trap-oid": {
+        "name": "Trap-OID",
+        "help": "SNMP-Trap-OID"
+      },
+      "snmp.type": {
+        "name": "Typ",
+        "help": "SNMP-PDU-Typ"
+      },
+      "snmp.variable": {
+        "name": "Variable",
+        "help": "SNMP-Variablen-OID"
+      },
+      "snmp.version": {
+        "name": "Version",
+        "help": "SNMP-Version"
+      }
+    },
+    "strings": {
+      "snmp.title": "SNMP"
+    }
+  },
+  "es": {
+    "groups": {
+      "snmp": "SNMP"
+    },
+    "fields": {
+      "snmp.community": {
+        "name": "Comunidad",
+        "help": "Cadena de comunidad SNMP"
+      },
+      "snmp.engineId": {
+        "name": "ID de motor",
+        "help": "msgAuthoritativeEngineID de SNMPv3 (hex)"
+      },
+      "snmp.error": {
+        "name": "Error",
+        "help": "Error de SNMP"
+      },
+      "snmp.secLevel": {
+        "name": "Nivel de seguridad",
+        "help": "Nivel de seguridad de SNMPv3 (noAuthNoPriv/authNoPriv/authPriv)"
+      },
+      "snmp.trap-oid": {
+        "name": "OID de trap",
+        "help": "OID de trap de SNMP"
+      },
+      "snmp.type": {
+        "name": "Tipo",
+        "help": "Tipo de PDU de SNMP"
+      },
+      "snmp.variable": {
+        "name": "Variable",
+        "help": "OID de variable de SNMP"
+      },
+      "snmp.version": {
+        "name": "Versión",
+        "help": "Versión de SNMP"
+      }
+    },
+    "strings": {
+      "snmp.title": "SNMP"
+    }
+  },
+  "et": {
+    "groups": {
+      "snmp": "SNMP"
+    },
+    "fields": {
+      "snmp.community": {
+        "name": "Kogukond",
+        "help": "SNMP kogukonna string (community)"
+      },
+      "snmp.engineId": {
+        "name": "Mootori ID",
+        "help": "SNMPv3 msgAuthoritativeEngineID (hex)"
+      },
+      "snmp.error": {
+        "name": "Viga",
+        "help": "SNMP viga"
+      },
+      "snmp.secLevel": {
+        "name": "Turvatase",
+        "help": "SNMPv3 turvatase (noAuthNoPriv/authNoPriv/authPriv)"
+      },
+      "snmp.trap-oid": {
+        "name": "Trap OID",
+        "help": "SNMP Trap OID"
+      },
+      "snmp.type": {
+        "name": "Tüüp",
+        "help": "SNMP PDU tüüp"
+      },
+      "snmp.variable": {
+        "name": "Muutuja",
+        "help": "SNMP muutuja OID"
+      },
+      "snmp.version": {
+        "name": "Versioon",
+        "help": "SNMP versioon"
+      }
+    },
+    "strings": {
+      "snmp.title": "SNMP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "snmp": "SNMP"
+    },
+    "fields": {
+      "snmp.community": {
+        "name": "Communauté",
+        "help": "Chaîne de communauté SNMP"
+      },
+      "snmp.engineId": {
+        "name": "ID du moteur",
+        "help": "msgAuthoritativeEngineID SNMPv3 (hex)"
+      },
+      "snmp.error": {
+        "name": "Erreur",
+        "help": "Erreur SNMP"
+      },
+      "snmp.secLevel": {
+        "name": "Niveau de sécurité",
+        "help": "Niveau de sécurité SNMPv3 (noAuthNoPriv/authNoPriv/authPriv)"
+      },
+      "snmp.trap-oid": {
+        "name": "OID de trap",
+        "help": "OID de trap SNMP"
+      },
+      "snmp.type": {
+        "name": "Type",
+        "help": "Type de PDU SNMP"
+      },
+      "snmp.variable": {
+        "name": "Variable",
+        "help": "OID de variable SNMP"
+      },
+      "snmp.version": {
+        "name": "Version",
+        "help": "Version SNMP"
+      }
+    },
+    "strings": {
+      "snmp.title": "SNMP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "snmp": "SNMP"
+    },
+    "fields": {
+      "snmp.community": {
+        "name": "コミュニティ",
+        "help": "SNMP コミュニティ文字列"
+      },
+      "snmp.engineId": {
+        "name": "エンジン ID",
+        "help": "SNMPv3 msgAuthoritativeEngineID（16 進数）"
+      },
+      "snmp.error": {
+        "name": "エラー",
+        "help": "SNMP エラー"
+      },
+      "snmp.secLevel": {
+        "name": "セキュリティレベル",
+        "help": "SNMPv3 セキュリティレベル（noAuthNoPriv/authNoPriv/authPriv）"
+      },
+      "snmp.trap-oid": {
+        "name": "トラップ OID",
+        "help": "SNMP トラップ OID"
+      },
+      "snmp.type": {
+        "name": "タイプ",
+        "help": "SNMP PDU タイプ"
+      },
+      "snmp.variable": {
+        "name": "変数",
+        "help": "SNMP 変数 OID"
+      },
+      "snmp.version": {
+        "name": "バージョン",
+        "help": "SNMP バージョン"
+      }
+    },
+    "strings": {
+      "snmp.title": "SNMP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "snmp": "SNMP"
+    },
+    "fields": {
+      "snmp.community": {
+        "name": "커뮤니티",
+        "help": "SNMP 커뮤니티 문자열"
+      },
+      "snmp.engineId": {
+        "name": "엔진 ID",
+        "help": "SNMPv3 msgAuthoritativeEngineID (16진수)"
+      },
+      "snmp.error": {
+        "name": "오류",
+        "help": "SNMP 오류"
+      },
+      "snmp.secLevel": {
+        "name": "보안 수준",
+        "help": "SNMPv3 보안 수준 (noAuthNoPriv/authNoPriv/authPriv)"
+      },
+      "snmp.trap-oid": {
+        "name": "트랩 OID",
+        "help": "SNMP 트랩 OID"
+      },
+      "snmp.type": {
+        "name": "유형",
+        "help": "SNMP PDU 유형"
+      },
+      "snmp.variable": {
+        "name": "변수",
+        "help": "SNMP 변수 OID"
+      },
+      "snmp.version": {
+        "name": "버전",
+        "help": "SNMP 버전"
+      }
+    },
+    "strings": {
+      "snmp.title": "SNMP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "snmp": "SNMP"
+    },
+    "fields": {
+      "snmp.community": {
+        "name": "Community",
+        "help": "Community string do SNMP"
+      },
+      "snmp.engineId": {
+        "name": "ID do engine",
+        "help": "msgAuthoritativeEngineID do SNMPv3 (hex)"
+      },
+      "snmp.error": {
+        "name": "Erro",
+        "help": "Erro SNMP"
+      },
+      "snmp.secLevel": {
+        "name": "Nível de segurança",
+        "help": "Nível de segurança SNMPv3 (noAuthNoPriv/authNoPriv/authPriv)"
+      },
+      "snmp.trap-oid": {
+        "name": "OID do trap",
+        "help": "OID do trap SNMP"
+      },
+      "snmp.type": {
+        "name": "Tipo",
+        "help": "Tipo de PDU SNMP"
+      },
+      "snmp.variable": {
+        "name": "Variável",
+        "help": "OID da variável SNMP"
+      },
+      "snmp.version": {
+        "name": "Versão",
+        "help": "Versão SNMP"
+      }
+    },
+    "strings": {
+      "snmp.title": "SNMP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "snmp": "SNMP"
+    },
+    "fields": {
+      "snmp.community": {
+        "name": "团体名",
+        "help": "SNMP 团体字符串"
+      },
+      "snmp.engineId": {
+        "name": "引擎 ID",
+        "help": "SNMPv3 msgAuthoritativeEngineID（十六进制）"
+      },
+      "snmp.error": {
+        "name": "错误",
+        "help": "SNMP 错误"
+      },
+      "snmp.secLevel": {
+        "name": "安全级别",
+        "help": "SNMPv3 安全级别（noAuthNoPriv/authNoPriv/authPriv）"
+      },
+      "snmp.trap-oid": {
+        "name": "Trap OID",
+        "help": "SNMP Trap OID"
+      },
+      "snmp.type": {
+        "name": "类型",
+        "help": "SNMP PDU 类型"
+      },
+      "snmp.variable": {
+        "name": "变量",
+        "help": "SNMP 变量 OID"
+      },
+      "snmp.version": {
+        "name": "版本",
+        "help": "SNMP 版本"
+      }
+    },
+    "strings": {
+      "snmp.title": "SNMP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "snmp": "SNMPay"
+    },
+    "fields": {
+      "snmp.community": {
+        "name": "Ommunitycay",
+        "help": "SNMPay Ommunitycay Ingstray"
+      },
+      "snmp.engineId": {
+        "name": "Engineway IDway",
+        "help": "SNMPvay3 AuthoritativeEngineIDmsgay (exhay)"
+      },
+      "snmp.error": {
+        "name": "Errorway",
+        "help": "SNMPay Errorway"
+      },
+      "snmp.secLevel": {
+        "name": "Ecuritysay Evellay",
+        "help": "SNMPvay3 ecuritysay evellay (oAuthNoPrivnay/authNoPrivway/authPrivway)"
+      },
+      "snmp.trap-oid": {
+        "name": "Aptray OIDway",
+        "help": "SNMPay Aptray OIDway"
+      },
+      "snmp.type": {
+        "name": "Etypay",
+        "help": "SNMPay Upday Etypay"
+      },
+      "snmp.variable": {
+        "name": "Ariablevay",
+        "help": "SNMPay Ariablevay OIDway"
+      },
+      "snmp.version": {
+        "name": "Ersionvay",
+        "help": "SNMPay Ersionvay"
+      }
+    },
+    "strings": {
+      "snmp.title": "SNMPay"
+    }
+  }
+}

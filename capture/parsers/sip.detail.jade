@@ -1,5 +1,5 @@
 if (session.sip)
-  div.sessionDetailMeta.bold SIP
+  +sectionTitle("sip.title", "SIP")
   dl.sessionDetailMeta
     +arrayList(session.sip, 'method', 'Method', 'sip.method')
     +arrayList(session.sip, 'statuscode', 'Status Code', 'sip.statuscode')

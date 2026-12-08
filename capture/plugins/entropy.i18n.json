@@ -1,0 +1,179 @@
+{
+  "en": {
+    "groups": {
+      "general": ""
+    },
+    "fields": {
+      "entropy.dst": {
+        "name": "Dst Entropy",
+        "help": "Shannon entropy of the destination TCP/UDP data bytes, multiplied by 100"
+      },
+      "entropy.src": {
+        "name": "Src Entropy",
+        "help": "Shannon entropy of the source TCP/UDP data bytes, multiplied by 100"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "general": ""
+    },
+    "fields": {
+      "entropy.dst": {
+        "name": "Ziel-Entropie",
+        "help": "Shannon-Entropie der Ziel-TCP/UDP-Datenbytes, mal 100"
+      },
+      "entropy.src": {
+        "name": "Quell-Entropie",
+        "help": "Shannon-Entropie der Quell-TCP/UDP-Datenbytes, mal 100"
+      }
+    },
+    "strings": {
+      "entropy.title": "Shannon-Entropie"
+    }
+  },
+  "es": {
+    "groups": {
+      "general": ""
+    },
+    "fields": {
+      "entropy.dst": {
+        "name": "Entropía destino",
+        "help": "Entropía de Shannon de los bytes de datos TCP/UDP de destino, multiplicada por 100"
+      },
+      "entropy.src": {
+        "name": "Entropía origen",
+        "help": "Entropía de Shannon de los bytes de datos TCP/UDP de origen, multiplicada por 100"
+      }
+    },
+    "strings": {
+      "entropy.title": "Entropía de Shannon"
+    }
+  },
+  "et": {
+    "groups": {
+      "general": ""
+    },
+    "fields": {
+      "entropy.dst": {
+        "name": "Sihtkoha entroopia",
+        "help": "Sihtkoha TCP/UDP andmebaitide Shannoni entroopia, korrutatud 100-ga"
+      },
+      "entropy.src": {
+        "name": "Allika entroopia",
+        "help": "Allika TCP/UDP andmebaitide Shannoni entroopia, korrutatud 100-ga"
+      }
+    },
+    "strings": {
+      "entropy.title": "Shannoni entroopia"
+    }
+  },
+  "fr": {
+    "groups": {
+      "general": ""
+    },
+    "fields": {
+      "entropy.dst": {
+        "name": "Entropie dest",
+        "help": "Entropie de Shannon des octets de données TCP/UDP de destination, multipliée par 100"
+      },
+      "entropy.src": {
+        "name": "Entropie source",
+        "help": "Entropie de Shannon des octets de données TCP/UDP source, multipliée par 100"
+      }
+    },
+    "strings": {
+      "entropy.title": "Entropie de Shannon"
+    }
+  },
+  "ja": {
+    "groups": {
+      "general": ""
+    },
+    "fields": {
+      "entropy.dst": {
+        "name": "送信先エントロピー",
+        "help": "送信先 TCP/UDP データバイトのシャノンエントロピー (100 倍)"
+      },
+      "entropy.src": {
+        "name": "送信元エントロピー",
+        "help": "送信元 TCP/UDP データバイトのシャノンエントロピー (100 倍)"
+      }
+    },
+    "strings": {
+      "entropy.title": "シャノンエントロピー"
+    }
+  },
+  "ko": {
+    "groups": {
+      "general": ""
+    },
+    "fields": {
+      "entropy.dst": {
+        "name": "목적지 엔트로피",
+        "help": "목적지 TCP/UDP 데이터 바이트의 섀넌 엔트로피 (100배)"
+      },
+      "entropy.src": {
+        "name": "출발지 엔트로피",
+        "help": "출발지 TCP/UDP 데이터 바이트의 섀넌 엔트로피 (100배)"
+      }
+    },
+    "strings": {
+      "entropy.title": "섀넌 엔트로피"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "general": ""
+    },
+    "fields": {
+      "entropy.dst": {
+        "name": "Entropia de destino",
+        "help": "Entropia de Shannon dos bytes de dados TCP/UDP de destino, multiplicada por 100"
+      },
+      "entropy.src": {
+        "name": "Entropia de origem",
+        "help": "Entropia de Shannon dos bytes de dados TCP/UDP de origem, multiplicada por 100"
+      }
+    },
+    "strings": {
+      "entropy.title": "Entropia de Shannon"
+    }
+  },
+  "zh": {
+    "groups": {
+      "general": ""
+    },
+    "fields": {
+      "entropy.dst": {
+        "name": "目标熵",
+        "help": "目标 TCP/UDP 数据字节的香农熵，乘以 100"
+      },
+      "entropy.src": {
+        "name": "源熵",
+        "help": "源 TCP/UDP 数据字节的香农熵，乘以 100"
+      }
+    },
+    "strings": {
+      "entropy.title": "香农熵"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "general": ""
+    },
+    "fields": {
+      "entropy.dst": {
+        "name": "Dstay Entropyway",
+        "help": "Annonshay entropyway ofway ethay estinationday TCPway/UDPway ataday ytesbay, ultipliedmay ybay 100"
+      },
+      "entropy.src": {
+        "name": "Srcay Entropyway",
+        "help": "Annonshay entropyway ofway ethay ourcesay TCPway/UDPway ataday ytesbay, ultipliedmay ybay 100"
+      }
+    },
+    "strings": {
+      "entropy.title": "Annonshay Entropyway"
+    }
+  }
+}

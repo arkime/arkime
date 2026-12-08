@@ -1,0 +1,655 @@
+{
+  "en": {
+    "groups": {
+      "dhcp": "DHCP"
+    },
+    "fields": {
+      "dhcp.classId": {
+        "name": "Vendor Class"
+      },
+      "dhcp.domain": {
+        "name": "Domain"
+      },
+      "dhcp.host": {
+        "name": "Host"
+      },
+      "dhcp.host.tokens": {
+        "name": "Hostname Tokens"
+      },
+      "dhcp.id": {
+        "name": "Transaction id"
+      },
+      "dhcp.leaseTime": {
+        "name": "Lease Time"
+      },
+      "dhcp.mac": {
+        "name": "Client MAC"
+      },
+      "dhcp.oui": {
+        "name": "Client OUI"
+      },
+      "dhcp.paramReqList": {
+        "name": "Param Req List"
+      },
+      "dhcp.prefix": {
+        "name": "DHCPv6 Delegated Prefix",
+        "selector": "DHCPv6 Delegated Prefix"
+      },
+      "dhcp.requestIp": {
+        "name": "Request IP"
+      },
+      "dhcp.serverIp": {
+        "name": "Server IP"
+      },
+      "dhcp.type": {
+        "name": "Type"
+      },
+      "dhcp.yiaddr": {
+        "name": "Assigned IP"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "dhcp": "DHCP"
+    },
+    "fields": {
+      "dhcp.classId": {
+        "name": "Herstellerklasse",
+        "help": "DHCP-Herstellerklassenkennung (Vendor Class Identifier)"
+      },
+      "dhcp.domain": {
+        "name": "Domain",
+        "help": "DHCP-Domainname (Option 15)"
+      },
+      "dhcp.host": {
+        "name": "Host",
+        "help": "DHCP-Host"
+      },
+      "dhcp.host.tokens": {
+        "name": "Hostname-Tokens",
+        "help": "DHCP-Hostname-Tokens"
+      },
+      "dhcp.id": {
+        "name": "Transaktions-ID",
+        "help": "DHCP-Transaktions-ID"
+      },
+      "dhcp.leaseTime": {
+        "name": "Lease-Dauer",
+        "help": "DHCP-Lease-Dauer in Sekunden, Option 51 oder die gültige Lebensdauer einer DHCPv6-Adresse bzw. eines DHCPv6-Präfixes"
+      },
+      "dhcp.mac": {
+        "name": "Client-MAC",
+        "help": "Ethernet-MAC des Clients"
+      },
+      "dhcp.oui": {
+        "name": "Client-OUI",
+        "help": "Ethernet-OUI des Clients"
+      },
+      "dhcp.paramReqList": {
+        "name": "Param.-Anforderungsliste",
+        "help": "DHCP-Parameteranforderungsliste (Option 55), kommagetrennte Optionscodes"
+      },
+      "dhcp.prefix": {
+        "name": "Delegiertes DHCPv6-Präfix",
+        "selector": "Delegiertes DHCPv6-Präfix",
+        "help": "DHCPv6-Präfix, das ein Server in einer IA_PD delegiert hat, als Präfix/Länge"
+      },
+      "dhcp.requestIp": {
+        "name": "Angeforderte IP",
+        "help": "Von DHCP angeforderte IP-Adresse, Option 50 oder die IA-Adresse eines DHCPv6-Clients"
+      },
+      "dhcp.serverIp": {
+        "name": "Server-IP",
+        "help": "DHCP-Serverkennung (Option 54)"
+      },
+      "dhcp.type": {
+        "name": "Typ",
+        "help": "DHCP-Typ"
+      },
+      "dhcp.yiaddr": {
+        "name": "Zugewiesene IP",
+        "help": "Vom DHCP-Server zugewiesene IP-Adresse, yiaddr aus OFFER/ACK oder eine DHCPv6-IA-Adresse aus ADVERTISE/REPLY"
+      }
+    },
+    "strings": {
+      "dhcp.title": "DHCP"
+    }
+  },
+  "es": {
+    "groups": {
+      "dhcp": "DHCP"
+    },
+    "fields": {
+      "dhcp.classId": {
+        "name": "Clase de proveedor",
+        "help": "Identificador de clase de proveedor de DHCP"
+      },
+      "dhcp.domain": {
+        "name": "Dominio",
+        "help": "Nombre de dominio DHCP (opción 15)"
+      },
+      "dhcp.host": {
+        "name": "Host",
+        "help": "Host de DHCP"
+      },
+      "dhcp.host.tokens": {
+        "name": "Tokens de nombre de host",
+        "help": "Tokens del nombre de host de DHCP"
+      },
+      "dhcp.id": {
+        "name": "ID de transacción",
+        "help": "ID de transacción de DHCP"
+      },
+      "dhcp.leaseTime": {
+        "name": "Tiempo de concesión",
+        "help": "Tiempo de concesión DHCP en segundos, opción 51 o el tiempo de vida válido de una dirección o prefijo DHCPv6"
+      },
+      "dhcp.mac": {
+        "name": "MAC del cliente",
+        "help": "MAC Ethernet del cliente"
+      },
+      "dhcp.oui": {
+        "name": "OUI del cliente",
+        "help": "OUI Ethernet del cliente"
+      },
+      "dhcp.paramReqList": {
+        "name": "Lista de parámetros solicitados",
+        "help": "Lista de solicitud de parámetros de DHCP (opción 55), códigos de opción separados por comas"
+      },
+      "dhcp.prefix": {
+        "name": "Prefijo delegado DHCPv6",
+        "selector": "Prefijo delegado DHCPv6",
+        "help": "Prefijo DHCPv6 que un servidor delegó en un IA_PD, como prefijo/longitud"
+      },
+      "dhcp.requestIp": {
+        "name": "IP solicitada",
+        "help": "Dirección IP solicitada de DHCP, opción 50 o la dirección IA de un cliente DHCPv6"
+      },
+      "dhcp.serverIp": {
+        "name": "IP del servidor",
+        "help": "Identificador del servidor DHCP (opción 54)"
+      },
+      "dhcp.type": {
+        "name": "Tipo",
+        "help": "Tipo de DHCP"
+      },
+      "dhcp.yiaddr": {
+        "name": "IP asignada",
+        "help": "Dirección IP asignada por el servidor DHCP, yiaddr de OFFER/ACK o una dirección IA DHCPv6 de ADVERTISE/REPLY"
+      }
+    },
+    "strings": {
+      "dhcp.title": "DHCP"
+    }
+  },
+  "et": {
+    "groups": {
+      "dhcp": "DHCP"
+    },
+    "fields": {
+      "dhcp.classId": {
+        "name": "Tootja klass",
+        "help": "DHCP tootja klassi identifikaator (Vendor Class Identifier)"
+      },
+      "dhcp.domain": {
+        "name": "Domeen",
+        "help": "DHCP domeeninimi (valik 15)"
+      },
+      "dhcp.host": {
+        "name": "Host",
+        "help": "DHCP host"
+      },
+      "dhcp.host.tokens": {
+        "name": "Hostinime tokenid",
+        "help": "DHCP hostinime tokenid"
+      },
+      "dhcp.id": {
+        "name": "Tehingu ID",
+        "help": "DHCP tehingu ID"
+      },
+      "dhcp.leaseTime": {
+        "name": "Rendiaeg",
+        "help": "DHCP rendiaeg sekundites, valik 51 või DHCPv6 aadressi või prefiksi kehtivusaeg"
+      },
+      "dhcp.mac": {
+        "name": "Kliendi MAC",
+        "help": "Kliendi Etherneti MAC"
+      },
+      "dhcp.oui": {
+        "name": "Kliendi OUI",
+        "help": "Kliendi Etherneti OUI"
+      },
+      "dhcp.paramReqList": {
+        "name": "Parameetrite päringuloend",
+        "help": "DHCP parameetrite päringuloend (valik 55), komadega eraldatud valikukoodid"
+      },
+      "dhcp.prefix": {
+        "name": "DHCPv6 delegeeritud prefiks",
+        "selector": "DHCPv6 delegeeritud prefiks",
+        "help": "Prefiks, mille DHCPv6 server delegeeris IA_PD-s, kujul prefiks/pikkus"
+      },
+      "dhcp.requestIp": {
+        "name": "Soovitud IP",
+        "help": "DHCP soovitud IP-aadress, valik 50 või DHCPv6 kliendi IA-aadress"
+      },
+      "dhcp.serverIp": {
+        "name": "Serveri IP",
+        "help": "DHCP serveri identifikaator (valik 54)"
+      },
+      "dhcp.type": {
+        "name": "Tüüp",
+        "help": "DHCP tüüp"
+      },
+      "dhcp.yiaddr": {
+        "name": "Määratud IP",
+        "help": "DHCP serveri määratud IP-aadress, yiaddr OFFER/ACK-ist või DHCPv6 IA-aadress ADVERTISE/REPLY-st"
+      }
+    },
+    "strings": {
+      "dhcp.title": "DHCP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "dhcp": "DHCP"
+    },
+    "fields": {
+      "dhcp.classId": {
+        "name": "Classe fournisseur",
+        "help": "Identifiant de classe fournisseur DHCP"
+      },
+      "dhcp.domain": {
+        "name": "Domaine",
+        "help": "Nom de domaine DHCP (option 15)"
+      },
+      "dhcp.host": {
+        "name": "Hôte",
+        "help": "Hôte DHCP"
+      },
+      "dhcp.host.tokens": {
+        "name": "Jetons de nom d'hôte",
+        "help": "Jetons de nom d'hôte DHCP"
+      },
+      "dhcp.id": {
+        "name": "ID de transaction",
+        "help": "ID de transaction DHCP"
+      },
+      "dhcp.leaseTime": {
+        "name": "Durée du bail",
+        "help": "Durée du bail DHCP en secondes, option 51 ou durée de validité d'une adresse ou d'un préfixe DHCPv6"
+      },
+      "dhcp.mac": {
+        "name": "MAC du client",
+        "help": "MAC Ethernet du client"
+      },
+      "dhcp.oui": {
+        "name": "OUI du client",
+        "help": "OUI Ethernet du client"
+      },
+      "dhcp.paramReqList": {
+        "name": "Liste param. demandés",
+        "help": "Liste des paramètres demandés DHCP (option 55), codes d'option séparés par des virgules"
+      },
+      "dhcp.prefix": {
+        "name": "Préfixe délégué DHCPv6",
+        "selector": "Préfixe délégué DHCPv6",
+        "help": "Préfixe DHCPv6 délégué par un serveur dans un IA_PD, sous la forme préfixe/longueur"
+      },
+      "dhcp.requestIp": {
+        "name": "IP demandée",
+        "help": "Adresse IP demandée DHCP, option 50 ou adresse IA d'un client DHCPv6"
+      },
+      "dhcp.serverIp": {
+        "name": "IP du serveur",
+        "help": "Identifiant du serveur DHCP (option 54)"
+      },
+      "dhcp.type": {
+        "name": "Type",
+        "help": "Type DHCP"
+      },
+      "dhcp.yiaddr": {
+        "name": "IP attribuée",
+        "help": "Adresse IP attribuée par le serveur DHCP, yiaddr d'un OFFER/ACK ou adresse IA DHCPv6 d'un ADVERTISE/REPLY"
+      }
+    },
+    "strings": {
+      "dhcp.title": "DHCP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "dhcp": "DHCP"
+    },
+    "fields": {
+      "dhcp.classId": {
+        "name": "ベンダークラス",
+        "help": "DHCP ベンダークラス識別子"
+      },
+      "dhcp.domain": {
+        "name": "ドメイン",
+        "help": "DHCP ドメイン名（オプション 15）"
+      },
+      "dhcp.host": {
+        "name": "ホスト",
+        "help": "DHCP ホスト"
+      },
+      "dhcp.host.tokens": {
+        "name": "ホスト名トークン",
+        "help": "DHCP ホスト名トークン"
+      },
+      "dhcp.id": {
+        "name": "トランザクション ID",
+        "help": "DHCP トランザクション ID"
+      },
+      "dhcp.leaseTime": {
+        "name": "リース時間",
+        "help": "DHCP リース時間（秒）。オプション 51、または DHCPv6 アドレスやプレフィックスの有効ライフタイム"
+      },
+      "dhcp.mac": {
+        "name": "クライアント MAC",
+        "help": "クライアントのイーサネット MAC"
+      },
+      "dhcp.oui": {
+        "name": "クライアント OUI",
+        "help": "クライアントのイーサネット OUI"
+      },
+      "dhcp.paramReqList": {
+        "name": "パラメーター要求リスト",
+        "help": "DHCP パラメーター要求リスト（オプション 55）、カンマ区切りのオプションコード"
+      },
+      "dhcp.prefix": {
+        "name": "DHCPv6 委任プレフィックス",
+        "selector": "DHCPv6 委任プレフィックス",
+        "help": "サーバーが IA_PD で委任した DHCPv6 プレフィックス（prefix/length 形式）"
+      },
+      "dhcp.requestIp": {
+        "name": "要求 IP",
+        "help": "DHCP 要求 IP アドレス。オプション 50 または DHCPv6 クライアントの IA アドレス"
+      },
+      "dhcp.serverIp": {
+        "name": "サーバー IP",
+        "help": "DHCP サーバー識別子（オプション 54）"
+      },
+      "dhcp.type": {
+        "name": "タイプ",
+        "help": "DHCP タイプ"
+      },
+      "dhcp.yiaddr": {
+        "name": "割り当て IP",
+        "help": "DHCP サーバーが割り当てた IP アドレス。OFFER/ACK の yiaddr、または ADVERTISE/REPLY の DHCPv6 IA アドレス"
+      }
+    },
+    "strings": {
+      "dhcp.title": "DHCP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "dhcp": "DHCP"
+    },
+    "fields": {
+      "dhcp.classId": {
+        "name": "벤더 클래스",
+        "help": "DHCP 벤더 클래스 식별자"
+      },
+      "dhcp.domain": {
+        "name": "도메인",
+        "help": "DHCP 도메인 이름 (옵션 15)"
+      },
+      "dhcp.host": {
+        "name": "호스트",
+        "help": "DHCP 호스트"
+      },
+      "dhcp.host.tokens": {
+        "name": "호스트 이름 토큰",
+        "help": "DHCP 호스트 이름 토큰"
+      },
+      "dhcp.id": {
+        "name": "트랜잭션 ID",
+        "help": "DHCP 트랜잭션 ID"
+      },
+      "dhcp.leaseTime": {
+        "name": "임대 시간",
+        "help": "DHCP 임대 시간(초), 옵션 51 또는 DHCPv6 주소나 프리픽스의 유효 수명"
+      },
+      "dhcp.mac": {
+        "name": "클라이언트 MAC",
+        "help": "클라이언트 이더넷 MAC"
+      },
+      "dhcp.oui": {
+        "name": "클라이언트 OUI",
+        "help": "클라이언트 이더넷 OUI"
+      },
+      "dhcp.paramReqList": {
+        "name": "매개변수 요청 목록",
+        "help": "DHCP 매개변수 요청 목록 (옵션 55), 쉼표로 구분된 옵션 코드"
+      },
+      "dhcp.prefix": {
+        "name": "DHCPv6 위임 프리픽스",
+        "selector": "DHCPv6 위임 프리픽스",
+        "help": "서버가 IA_PD에서 위임한 DHCPv6 프리픽스, prefix/length 형식"
+      },
+      "dhcp.requestIp": {
+        "name": "요청 IP",
+        "help": "DHCP 요청 IP 주소, 옵션 50 또는 DHCPv6 클라이언트의 IA 주소"
+      },
+      "dhcp.serverIp": {
+        "name": "서버 IP",
+        "help": "DHCP 서버 식별자 (옵션 54)"
+      },
+      "dhcp.type": {
+        "name": "유형",
+        "help": "DHCP 유형"
+      },
+      "dhcp.yiaddr": {
+        "name": "할당 IP",
+        "help": "DHCP 서버가 할당한 IP 주소, OFFER/ACK의 yiaddr 또는 ADVERTISE/REPLY의 DHCPv6 IA 주소"
+      }
+    },
+    "strings": {
+      "dhcp.title": "DHCP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "dhcp": "DHCP"
+    },
+    "fields": {
+      "dhcp.classId": {
+        "name": "Classe do fornecedor",
+        "help": "Identificador de classe do fornecedor DHCP"
+      },
+      "dhcp.domain": {
+        "name": "Domínio",
+        "help": "Nome de domínio DHCP (opção 15)"
+      },
+      "dhcp.host": {
+        "name": "Host",
+        "help": "Host DHCP"
+      },
+      "dhcp.host.tokens": {
+        "name": "Tokens do hostname",
+        "help": "Tokens do hostname DHCP"
+      },
+      "dhcp.id": {
+        "name": "ID da transação",
+        "help": "ID da transação DHCP"
+      },
+      "dhcp.leaseTime": {
+        "name": "Tempo de concessão",
+        "help": "Tempo de concessão DHCP em segundos, opção 51 ou o tempo de vida válido de um endereço ou prefixo DHCPv6"
+      },
+      "dhcp.mac": {
+        "name": "MAC do cliente",
+        "help": "MAC Ethernet do cliente"
+      },
+      "dhcp.oui": {
+        "name": "OUI do cliente",
+        "help": "OUI Ethernet do cliente"
+      },
+      "dhcp.paramReqList": {
+        "name": "Lista de parâmetros solicitados",
+        "help": "Lista de parâmetros solicitados DHCP (opção 55), códigos de opção separados por vírgula"
+      },
+      "dhcp.prefix": {
+        "name": "Prefixo delegado DHCPv6",
+        "selector": "Prefixo delegado DHCPv6",
+        "help": "Prefixo DHCPv6 que um servidor delegou em um IA_PD, como prefixo/comprimento"
+      },
+      "dhcp.requestIp": {
+        "name": "IP solicitado",
+        "help": "Endereço IP solicitado DHCP, opção 50 ou o endereço IA de um cliente DHCPv6"
+      },
+      "dhcp.serverIp": {
+        "name": "IP do servidor",
+        "help": "Identificador do servidor DHCP (opção 54)"
+      },
+      "dhcp.type": {
+        "name": "Tipo",
+        "help": "Tipo DHCP"
+      },
+      "dhcp.yiaddr": {
+        "name": "IP atribuído",
+        "help": "Endereço IP atribuído pelo servidor DHCP, yiaddr de OFFER/ACK ou um endereço IA DHCPv6 de ADVERTISE/REPLY"
+      }
+    },
+    "strings": {
+      "dhcp.title": "DHCP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "dhcp": "DHCP"
+    },
+    "fields": {
+      "dhcp.classId": {
+        "name": "厂商类别",
+        "help": "DHCP 厂商类别标识符"
+      },
+      "dhcp.domain": {
+        "name": "域名",
+        "help": "DHCP 域名（选项 15）"
+      },
+      "dhcp.host": {
+        "name": "主机",
+        "help": "DHCP 主机"
+      },
+      "dhcp.host.tokens": {
+        "name": "主机名分词",
+        "help": "DHCP 主机名分词"
+      },
+      "dhcp.id": {
+        "name": "事务 ID",
+        "help": "DHCP 事务 ID"
+      },
+      "dhcp.leaseTime": {
+        "name": "租期",
+        "help": "DHCP 租期（秒），选项 51 或 DHCPv6 地址或前缀的有效生存期"
+      },
+      "dhcp.mac": {
+        "name": "客户端 MAC",
+        "help": "客户端以太网 MAC"
+      },
+      "dhcp.oui": {
+        "name": "客户端 OUI",
+        "help": "客户端以太网 OUI"
+      },
+      "dhcp.paramReqList": {
+        "name": "参数请求列表",
+        "help": "DHCP 参数请求列表（选项 55），以逗号分隔的选项代码"
+      },
+      "dhcp.prefix": {
+        "name": "DHCPv6 委派前缀",
+        "selector": "DHCPv6 委派前缀",
+        "help": "服务器在 IA_PD 中委派的 DHCPv6 前缀，格式为 prefix/length"
+      },
+      "dhcp.requestIp": {
+        "name": "请求 IP",
+        "help": "DHCP 请求的 IP 地址，选项 50 或 DHCPv6 客户端的 IA 地址"
+      },
+      "dhcp.serverIp": {
+        "name": "服务器 IP",
+        "help": "DHCP 服务器标识符（选项 54）"
+      },
+      "dhcp.type": {
+        "name": "类型",
+        "help": "DHCP 类型"
+      },
+      "dhcp.yiaddr": {
+        "name": "分配的 IP",
+        "help": "DHCP 服务器分配的 IP 地址，来自 OFFER/ACK 的 yiaddr 或来自 ADVERTISE/REPLY 的 DHCPv6 IA 地址"
+      }
+    },
+    "strings": {
+      "dhcp.title": "DHCP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "dhcp": "DHCPay"
+    },
+    "fields": {
+      "dhcp.classId": {
+        "name": "Endorvay Assclay",
+        "help": "DHCPay Endorvay Assclay Identifierway"
+      },
+      "dhcp.domain": {
+        "name": "Omainday",
+        "help": "DHCPay omainday amenay (optionway 15)"
+      },
+      "dhcp.host": {
+        "name": "Osthay",
+        "help": "DHCPay Osthay"
+      },
+      "dhcp.host.tokens": {
+        "name": "Ostnamehay Okenstay",
+        "help": "DHCPay Ostnamehay Okenstay"
+      },
+      "dhcp.id": {
+        "name": "Ansactiontray idway",
+        "help": "DHCPay Ansactiontray Idway"
+      },
+      "dhcp.leaseTime": {
+        "name": "Easelay Imetay",
+        "help": "DHCPay easelay imetay inway econdssay, optionway 51 orway away DHCPvay6 addressway orway efixpray alidvay ifetimelay"
+      },
+      "dhcp.mac": {
+        "name": "Ientclay ACmay",
+        "help": "Ientclay ethernetway ACmay"
+      },
+      "dhcp.oui": {
+        "name": "Ientclay OUIway",
+        "help": "Ientclay ethernetway OUIway"
+      },
+      "dhcp.paramReqList": {
+        "name": "Arampay Eqray Istlay",
+        "help": "DHCPay Arameterpay Equestray Istlay (optionway 55), ommacay-eparatedsay optionway odescay"
+      },
+      "dhcp.prefix": {
+        "name": "DHCPvay6 Elegatedday Efixpray",
+        "selector": "DHCPvay6 Elegatedday Efixpray",
+        "help": "DHCPvay6 efixpray away erversay elegatedday inway anway IAway_PDay, asway efixpray/engthlay"
+      },
+      "dhcp.requestIp": {
+        "name": "Equestray IPway",
+        "help": "DHCPay Equestedray IPway Addressway, optionway 50 orway away DHCPvay6 ientclay'say IAway addressway"
+      },
+      "dhcp.serverIp": {
+        "name": "Erversay IPway",
+        "help": "DHCPay erversay identifierway (optionway 54)"
+      },
+      "dhcp.type": {
+        "name": "Etypay",
+        "help": "DHCPay Etypay"
+      },
+      "dhcp.yiaddr": {
+        "name": "Assignedway IPway",
+        "help": "DHCPay Erversay-Assignedway IPway Addressway, iaddryay omfray OFFERway/ACKway orway away DHCPvay6 IAway addressway omfray ADVERTISEway/EPLYray"
+      }
+    },
+    "strings": {
+      "dhcp.title": "DHCPay"
+    }
+  }
+}

@@ -73,6 +73,32 @@ exports.init = function (Config, emitter) {
     req.end();
   });
 
+  // the names and help of WISE's fields in each language (see viewer/fieldI18n.js)
+  emitter.on('makeFieldI18n', function (cb) {
+    const req = client.request(baseURL + '/i18n', function (res) {
+      let body = '';
+      res.on('data', function (chunk) {
+        body += chunk;
+      });
+      res.on('end', function () {
+        if (res.statusCode !== 200) {
+          return cb(null, {});
+        }
+        try {
+          return cb(null, JSON.parse(body));
+        } catch (err) {
+          console.log('WISE Field I18n ERROR', err);
+          return cb(err, {});
+        }
+      });
+    });
+    req.on('error', function (err) {
+      console.log('WISE Field I18n ERROR', err);
+      return cb(err, {});
+    });
+    req.end();
+  });
+
   emitter.on('makeFieldActions', function (cb) {
     const url = baseURL + '/fieldActions';
     const req = client.request(url, function (res) {

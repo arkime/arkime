@@ -1,0 +1,255 @@
+{
+  "en": {
+    "groups": {
+      "oracle": "Oracle"
+    },
+    "fields": {
+      "oracle.host": {
+        "name": "Host"
+      },
+      "oracle.host.tokens": {
+        "name": "Hostname Tokens"
+      },
+      "oracle.service": {
+        "name": "Service"
+      },
+      "oracle.user": {
+        "name": "User"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "oracle": "Oracle"
+    },
+    "fields": {
+      "oracle.host": {
+        "name": "Host",
+        "help": "Oracle-Host"
+      },
+      "oracle.host.tokens": {
+        "name": "Hostname-Tokens",
+        "help": "Oracle-Hostname-Tokens"
+      },
+      "oracle.service": {
+        "name": "Dienst",
+        "help": "Oracle-Dienst"
+      },
+      "oracle.user": {
+        "name": "Benutzer",
+        "help": "Oracle-Benutzer"
+      }
+    },
+    "strings": {
+      "oracle.title": "Oracle"
+    }
+  },
+  "es": {
+    "groups": {
+      "oracle": "Oracle"
+    },
+    "fields": {
+      "oracle.host": {
+        "name": "Host",
+        "help": "Host de Oracle"
+      },
+      "oracle.host.tokens": {
+        "name": "Tokens de nombre de host",
+        "help": "Tokens del nombre de host de Oracle"
+      },
+      "oracle.service": {
+        "name": "Servicio",
+        "help": "Servicio de Oracle"
+      },
+      "oracle.user": {
+        "name": "Usuario",
+        "help": "Usuario de Oracle"
+      }
+    },
+    "strings": {
+      "oracle.title": "Oracle"
+    }
+  },
+  "et": {
+    "groups": {
+      "oracle": "Oracle"
+    },
+    "fields": {
+      "oracle.host": {
+        "name": "Host",
+        "help": "Oracle'i host"
+      },
+      "oracle.host.tokens": {
+        "name": "Hostinime tokenid",
+        "help": "Oracle'i hostinime tokenid"
+      },
+      "oracle.service": {
+        "name": "Teenus",
+        "help": "Oracle'i teenus"
+      },
+      "oracle.user": {
+        "name": "Kasutaja",
+        "help": "Oracle'i kasutaja"
+      }
+    },
+    "strings": {
+      "oracle.title": "Oracle"
+    }
+  },
+  "fr": {
+    "groups": {
+      "oracle": "Oracle"
+    },
+    "fields": {
+      "oracle.host": {
+        "name": "Hôte",
+        "help": "Hôte Oracle"
+      },
+      "oracle.host.tokens": {
+        "name": "Jetons de nom d'hôte",
+        "help": "Jetons de nom d'hôte Oracle"
+      },
+      "oracle.service": {
+        "name": "Service",
+        "help": "Service Oracle"
+      },
+      "oracle.user": {
+        "name": "Utilisateur",
+        "help": "Utilisateur Oracle"
+      }
+    },
+    "strings": {
+      "oracle.title": "Oracle"
+    }
+  },
+  "ja": {
+    "groups": {
+      "oracle": "Oracle"
+    },
+    "fields": {
+      "oracle.host": {
+        "name": "ホスト",
+        "help": "Oracle ホスト"
+      },
+      "oracle.host.tokens": {
+        "name": "ホスト名トークン",
+        "help": "Oracle ホスト名トークン"
+      },
+      "oracle.service": {
+        "name": "サービス",
+        "help": "Oracle サービス"
+      },
+      "oracle.user": {
+        "name": "ユーザー",
+        "help": "Oracle ユーザー"
+      }
+    },
+    "strings": {
+      "oracle.title": "Oracle"
+    }
+  },
+  "ko": {
+    "groups": {
+      "oracle": "Oracle"
+    },
+    "fields": {
+      "oracle.host": {
+        "name": "호스트",
+        "help": "Oracle 호스트"
+      },
+      "oracle.host.tokens": {
+        "name": "호스트 이름 토큰",
+        "help": "Oracle 호스트 이름 토큰"
+      },
+      "oracle.service": {
+        "name": "서비스",
+        "help": "Oracle 서비스"
+      },
+      "oracle.user": {
+        "name": "사용자",
+        "help": "Oracle 사용자"
+      }
+    },
+    "strings": {
+      "oracle.title": "Oracle"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "oracle": "Oracle"
+    },
+    "fields": {
+      "oracle.host": {
+        "name": "Host",
+        "help": "Host Oracle"
+      },
+      "oracle.host.tokens": {
+        "name": "Tokens do hostname",
+        "help": "Tokens do hostname Oracle"
+      },
+      "oracle.service": {
+        "name": "Serviço",
+        "help": "Serviço Oracle"
+      },
+      "oracle.user": {
+        "name": "Usuário",
+        "help": "Usuário Oracle"
+      }
+    },
+    "strings": {
+      "oracle.title": "Oracle"
+    }
+  },
+  "zh": {
+    "groups": {
+      "oracle": "Oracle"
+    },
+    "fields": {
+      "oracle.host": {
+        "name": "主机",
+        "help": "Oracle 主机"
+      },
+      "oracle.host.tokens": {
+        "name": "主机名分词",
+        "help": "Oracle 主机名分词"
+      },
+      "oracle.service": {
+        "name": "服务",
+        "help": "Oracle 服务"
+      },
+      "oracle.user": {
+        "name": "用户",
+        "help": "Oracle 用户"
+      }
+    },
+    "strings": {
+      "oracle.title": "Oracle"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "oracle": "Oracleway"
+    },
+    "fields": {
+      "oracle.host": {
+        "name": "Osthay",
+        "help": "Oracleway Osthay"
+      },
+      "oracle.host.tokens": {
+        "name": "Ostnamehay Okenstay",
+        "help": "Oracleway Ostnamehay Okenstay"
+      },
+      "oracle.service": {
+        "name": "Ervicesay",
+        "help": "Oracleway Ervicesay"
+      },
+      "oracle.user": {
+        "name": "Userway",
+        "help": "Oracleway Userway"
+      }
+    },
+    "strings": {
+      "oracle.title": "Oracleway"
+    }
+  }
+}

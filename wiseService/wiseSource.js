@@ -135,6 +135,12 @@ class WISESource {
       }
     }
 
+    // the names of the section's fields in other languages, a *.i18n.json file
+    const i18nFile = api.getConfig(section, 'i18n');
+    if (i18nFile !== undefined) {
+      api.addFieldI18nFile(section, i18nFile);
+    }
+
     // views defined for source
     const view = api.getConfig(section, 'view');
     if (view !== undefined) {

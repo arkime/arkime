@@ -1,0 +1,216 @@
+{
+  "en": {
+    "groups": {
+      "postgresql": "PostgreSQL"
+    },
+    "fields": {
+      "postgresql.app": {
+        "name": "Application"
+      },
+      "postgresql.db": {
+        "name": "Database"
+      },
+      "postgresql.user": {
+        "name": "User"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "postgresql": "PostgreSQL"
+    },
+    "fields": {
+      "postgresql.app": {
+        "name": "Anwendung",
+        "help": "PostgreSQL-Anwendung"
+      },
+      "postgresql.db": {
+        "name": "Datenbank",
+        "help": "PostgreSQL-Datenbank"
+      },
+      "postgresql.user": {
+        "name": "Benutzer",
+        "help": "PostgreSQL-Benutzername"
+      }
+    },
+    "strings": {
+      "postgresql.title": "PostgreSQL"
+    }
+  },
+  "es": {
+    "groups": {
+      "postgresql": "PostgreSQL"
+    },
+    "fields": {
+      "postgresql.app": {
+        "name": "Aplicación",
+        "help": "Aplicación de PostgreSQL"
+      },
+      "postgresql.db": {
+        "name": "Base de datos",
+        "help": "Base de datos de PostgreSQL"
+      },
+      "postgresql.user": {
+        "name": "Usuario",
+        "help": "Nombre de usuario de PostgreSQL"
+      }
+    },
+    "strings": {
+      "postgresql.title": "PostgreSQL"
+    }
+  },
+  "et": {
+    "groups": {
+      "postgresql": "PostgreSQL"
+    },
+    "fields": {
+      "postgresql.app": {
+        "name": "Rakendus",
+        "help": "PostgreSQL-i rakendus"
+      },
+      "postgresql.db": {
+        "name": "Andmebaas",
+        "help": "PostgreSQL-i andmebaas"
+      },
+      "postgresql.user": {
+        "name": "Kasutaja",
+        "help": "PostgreSQL-i kasutajanimi"
+      }
+    },
+    "strings": {
+      "postgresql.title": "PostgreSQL"
+    }
+  },
+  "fr": {
+    "groups": {
+      "postgresql": "PostgreSQL"
+    },
+    "fields": {
+      "postgresql.app": {
+        "name": "Application",
+        "help": "Application PostgreSQL"
+      },
+      "postgresql.db": {
+        "name": "Base de données",
+        "help": "Base de données PostgreSQL"
+      },
+      "postgresql.user": {
+        "name": "Utilisateur",
+        "help": "Nom d'utilisateur PostgreSQL"
+      }
+    },
+    "strings": {
+      "postgresql.title": "PostgreSQL"
+    }
+  },
+  "ja": {
+    "groups": {
+      "postgresql": "PostgreSQL"
+    },
+    "fields": {
+      "postgresql.app": {
+        "name": "アプリケーション",
+        "help": "PostgreSQL アプリケーション"
+      },
+      "postgresql.db": {
+        "name": "データベース",
+        "help": "PostgreSQL データベース"
+      },
+      "postgresql.user": {
+        "name": "ユーザー",
+        "help": "PostgreSQL ユーザー名"
+      }
+    },
+    "strings": {
+      "postgresql.title": "PostgreSQL"
+    }
+  },
+  "ko": {
+    "groups": {
+      "postgresql": "PostgreSQL"
+    },
+    "fields": {
+      "postgresql.app": {
+        "name": "애플리케이션",
+        "help": "PostgreSQL 애플리케이션"
+      },
+      "postgresql.db": {
+        "name": "데이터베이스",
+        "help": "PostgreSQL 데이터베이스"
+      },
+      "postgresql.user": {
+        "name": "사용자",
+        "help": "PostgreSQL 사용자 이름"
+      }
+    },
+    "strings": {
+      "postgresql.title": "PostgreSQL"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "postgresql": "PostgreSQL"
+    },
+    "fields": {
+      "postgresql.app": {
+        "name": "Aplicação",
+        "help": "Aplicação PostgreSQL"
+      },
+      "postgresql.db": {
+        "name": "Banco de dados",
+        "help": "Banco de dados PostgreSQL"
+      },
+      "postgresql.user": {
+        "name": "Usuário",
+        "help": "Nome de usuário PostgreSQL"
+      }
+    },
+    "strings": {
+      "postgresql.title": "PostgreSQL"
+    }
+  },
+  "zh": {
+    "groups": {
+      "postgresql": "PostgreSQL"
+    },
+    "fields": {
+      "postgresql.app": {
+        "name": "应用",
+        "help": "PostgreSQL 应用"
+      },
+      "postgresql.db": {
+        "name": "数据库",
+        "help": "PostgreSQL 数据库"
+      },
+      "postgresql.user": {
+        "name": "用户",
+        "help": "PostgreSQL 用户名"
+      }
+    },
+    "strings": {
+      "postgresql.title": "PostgreSQL"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "postgresql": "OstgreSQLpay"
+    },
+    "fields": {
+      "postgresql.app": {
+        "name": "Applicationway",
+        "help": "OstgreSQLpay applicationway"
+      },
+      "postgresql.db": {
+        "name": "Atabaseday",
+        "help": "OstgreSQLpay atabaseday"
+      },
+      "postgresql.user": {
+        "name": "Userway",
+        "help": "OstgreSQLpay userway amenay"
+      }
+    },
+    "strings": {
+      "postgresql.title": "OstgreSQLpay"
+    }
+  }
+}

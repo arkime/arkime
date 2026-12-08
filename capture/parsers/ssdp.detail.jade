@@ -1,5 +1,5 @@
 if (session.ssdp)
-  div.sessionDetailMeta.bold ssdp
+  +sectionTitle("ssdp.title", "SSDP")
   dl.sessionDetailMeta
     +arrayList(session.ssdp, "server", "Server", "ssdp.server")
     +arrayList(session.ssdp, "userAgent", "User Agent", "ssdp.userAgent")

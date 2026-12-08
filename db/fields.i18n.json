@@ -1,0 +1,4774 @@
+{
+  "en": {
+    "groups": {
+      "general": "",
+      "ntlm": "NTLM"
+    },
+    "fields": {
+      "asn": {
+        "name": "All ASN fields"
+      },
+      "asset": {
+        "name": "Asset"
+      },
+      "bytes": {
+        "name": "Bytes"
+      },
+      "bytes.dst": {
+        "name": "Dst Bytes"
+      },
+      "bytes.src": {
+        "name": "Src Bytes"
+      },
+      "city.dst": {
+        "name": "Dst City"
+      },
+      "city.src": {
+        "name": "Src City"
+      },
+      "communityId": {
+        "name": "Community ID"
+      },
+      "country": {
+        "name": "All country fields"
+      },
+      "country.dst": {
+        "name": "Dst Country"
+      },
+      "country.src": {
+        "name": "Src Country"
+      },
+      "crypto.kex": {
+        "name": "Key Exchange"
+      },
+      "crypto.kex.offer": {
+        "name": "Key Exchange Offered"
+      },
+      "databytes": {
+        "name": "Data bytes"
+      },
+      "databytes.dst": {
+        "name": "Dst data bytes"
+      },
+      "databytes.src": {
+        "name": "Src data bytes"
+      },
+      "dbTimestamp": {
+        "name": "DB Timestamp"
+      },
+      "destination.as.number": {
+        "name": "Dst ASN Number"
+      },
+      "destination.as.organization.name": {
+        "name": "Dst ASN Name"
+      },
+      "dscp.dst": {
+        "name": "Dst DSCP"
+      },
+      "dscp.src": {
+        "name": "Src DSCP"
+      },
+      "encrypted": {
+        "name": "Encrypted"
+      },
+      "ethertype": {
+        "name": "Ethertype"
+      },
+      "file": {
+        "name": "Filename"
+      },
+      "host": {
+        "name": "All Host fields"
+      },
+      "huntId": {
+        "name": "Hunt ID"
+      },
+      "huntName": {
+        "name": "Hunt Name"
+      },
+      "id": {
+        "name": "Arkime ID"
+      },
+      "initRTT": {
+        "name": "Initial RTT"
+      },
+      "ip": {
+        "name": "All IP fields"
+      },
+      "ip.dst": {
+        "name": "Dst IP"
+      },
+      "ip.protocol": {
+        "name": "IP Protocol"
+      },
+      "ip.src": {
+        "name": "Src IP"
+      },
+      "ip.srcdst": {
+        "name": "Src or Dst IP"
+      },
+      "mac": {
+        "name": "Src or Dst MAC"
+      },
+      "mac.dst": {
+        "name": "Dst MAC"
+      },
+      "mac.src": {
+        "name": "Src MAC"
+      },
+      "node": {
+        "name": "Arkime Node"
+      },
+      "ntlm.dnsComputerName": {
+        "name": "DNS Computer"
+      },
+      "ntlm.dnsDomainName": {
+        "name": "DNS Domain"
+      },
+      "ntlm.dnsTreeName": {
+        "name": "DNS Tree"
+      },
+      "ntlm.domain": {
+        "name": "Domain"
+      },
+      "ntlm.host": {
+        "name": "Host"
+      },
+      "ntlm.nbComputerName": {
+        "name": "NetBIOS Computer"
+      },
+      "ntlm.nbDomainName": {
+        "name": "NetBIOS Domain"
+      },
+      "ntlm.targetName": {
+        "name": "Target Name"
+      },
+      "ntlm.type": {
+        "name": "Message Type"
+      },
+      "ntlm.version": {
+        "name": "Version"
+      },
+      "oui.dst": {
+        "name": "Dst OUI"
+      },
+      "oui.src": {
+        "name": "Src OUI"
+      },
+      "outerip": {
+        "name": "Src or Dst Outer IP"
+      },
+      "outerip.dst": {
+        "name": "Dst Outer IP"
+      },
+      "outerip.src": {
+        "name": "Src Outer IP"
+      },
+      "outermac": {
+        "name": "Src or Dst Outer MAC"
+      },
+      "outermac.dst": {
+        "name": "Dst Outer MAC"
+      },
+      "outermac.src": {
+        "name": "Src Outer MAC"
+      },
+      "outeroui.dst": {
+        "name": "Dst Outer OUI"
+      },
+      "outeroui.src": {
+        "name": "Src Outer OUI"
+      },
+      "packets": {
+        "name": "Packets"
+      },
+      "packets.dst": {
+        "name": "Dst Packets"
+      },
+      "packets.src": {
+        "name": "Src Packets"
+      },
+      "payload8.dst.hex": {
+        "name": "Payload Dst Hex"
+      },
+      "payload8.dst.utf8": {
+        "name": "Payload Dst UTF8"
+      },
+      "payload8.hex": {
+        "name": "Payload Hex"
+      },
+      "payload8.src.hex": {
+        "name": "Payload Src Hex"
+      },
+      "payload8.src.utf8": {
+        "name": "Payload Src UTF8"
+      },
+      "payload8.utf8": {
+        "name": "Payload UTF8"
+      },
+      "port": {
+        "name": "All port fields"
+      },
+      "port.dst": {
+        "name": "Dst Port"
+      },
+      "port.src": {
+        "name": "Src Port"
+      },
+      "protocols": {
+        "name": "Protocols"
+      },
+      "region.dst": {
+        "name": "Dst Region"
+      },
+      "region.src": {
+        "name": "Src Region"
+      },
+      "rir": {
+        "name": "All rir fields"
+      },
+      "rootId": {
+        "name": "Arkime Root ID"
+      },
+      "scrubbed.by": {
+        "name": "Scrubbed By"
+      },
+      "session.length": {
+        "name": "Session Length"
+      },
+      "session.segments": {
+        "name": "Session Segments"
+      },
+      "source.as.number": {
+        "name": "Src ASN Number"
+      },
+      "source.as.organization.name": {
+        "name": "Src ASN Name"
+      },
+      "srcNode": {
+        "name": "Arkime Source Node"
+      },
+      "starttime": {
+        "name": "Start Time"
+      },
+      "stoptime": {
+        "name": "Stop Time"
+      },
+      "tcp.srcISNCnt": {
+        "name": "TCP Src ISN Count"
+      },
+      "tcp.synAckValidated": {
+        "name": "TCP SYN-ACK Validated"
+      },
+      "tcp.synValidated": {
+        "name": "TCP SYN Validated"
+      },
+      "tcpflags.dstZero": {
+        "name": "TCP Dst Zero Window"
+      },
+      "tcpflags.srcZero": {
+        "name": "TCP Src Zero Window"
+      },
+      "tcpseq.dst": {
+        "name": "TCP Dst Seq"
+      },
+      "tcpseq.src": {
+        "name": "TCP Src Seq"
+      },
+      "ttl.dst": {
+        "name": "TTL Dst"
+      },
+      "ttl.src": {
+        "name": "TTL Src"
+      },
+      "view": {
+        "name": "View Name"
+      },
+      "vlan.dot1ad": {
+        "name": "VLAN dot1ad"
+      },
+      "vlan.dot1q": {
+        "name": "VLAN dot1q"
+      },
+      "vni": {
+        "name": "VNI"
+      },
+      "user": {
+        "name": "User"
+      },
+      "tcpflags.ack": {
+        "name": "TCP Flag ACK"
+      },
+      "tcpflags.ae": {
+        "name": "TCP Flag AE"
+      },
+      "tcpflags.cwr": {
+        "name": "TCP Flag CWR"
+      },
+      "tcpflags.ece": {
+        "name": "TCP Flag ECE"
+      },
+      "tcpflags.fin": {
+        "name": "TCP Flag FIN"
+      },
+      "tcpflags.psh": {
+        "name": "TCP Flag PSH"
+      },
+      "tcpflags.rst": {
+        "name": "TCP Flag RST"
+      },
+      "tcpflags.syn": {
+        "name": "TCP Flag SYN"
+      },
+      "tcpflags.syn-ack": {
+        "name": "TCP Flag SYN-ACK"
+      },
+      "tcpflags.urg": {
+        "name": "TCP Flag URG"
+      },
+      "vlan": {
+        "name": "VLAN"
+      },
+      "tags": {
+        "name": "Tags"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "ntlm": "NTLM"
+    },
+    "fields": {
+      "asn": {
+        "name": "Alle ASN-Felder",
+        "help": "Alle ASN-Felder durchsuchen"
+      },
+      "asset": {
+        "name": "Asset",
+        "help": "Asset-Name"
+      },
+      "bytes": {
+        "name": "Bytes",
+        "help": "Gesamtzahl der in einer Sitzung gesendeten UND empfangenen Roh-Bytes"
+      },
+      "bytes.dst": {
+        "name": "Ziel-Bytes",
+        "help": "Gesamtzahl der in einer Sitzung vom Ziel gesendeten Roh-Bytes"
+      },
+      "bytes.src": {
+        "name": "Quell-Bytes",
+        "help": "Gesamtzahl der in einer Sitzung von der Quelle gesendeten Roh-Bytes"
+      },
+      "city.dst": {
+        "name": "Ziel-Stadt",
+        "help": "Stadtname der Ziel-IP"
+      },
+      "city.src": {
+        "name": "Quell-Stadt",
+        "help": "Stadtname der Quell-IP"
+      },
+      "communityId": {
+        "name": "Community-ID",
+        "help": "Community-ID-Flow-Hash"
+      },
+      "country": {
+        "name": "Alle Länderfelder",
+        "help": "Alle Länderfelder durchsuchen"
+      },
+      "country.dst": {
+        "name": "Ziel-Land",
+        "help": "Zielland"
+      },
+      "country.src": {
+        "name": "Quell-Land",
+        "help": "Quellland"
+      },
+      "crypto.kex": {
+        "name": "Schlüsselaustausch",
+        "help": "Quantenresistenz des Schlüsselaustauschs, auf den sich beide Seiten geeinigt haben: classical (keine), hybrid (Post-Quanten kombiniert mit klassisch), pqc (nur Post-Quanten) oder unknown (eine Methode, für die Arkime keinen Namen hat)"
+      },
+      "crypto.kex.offer": {
+        "name": "Angebotener Schlüsselaustausch",
+        "help": "Quantenresistenz der vom Client oder Initiator angebotenen Schlüsselaustausche: classical, hybrid, pqc und unknown"
+      },
+      "databytes": {
+        "name": "Datenbytes",
+        "help": "Gesamtzahl der in einer Sitzung gesendeten UND empfangenen Datenbytes"
+      },
+      "databytes.dst": {
+        "name": "Ziel-Datenbytes",
+        "help": "Gesamtzahl der in einer Sitzung vom Ziel gesendeten Datenbytes"
+      },
+      "databytes.src": {
+        "name": "Quell-Datenbytes",
+        "help": "Gesamtzahl der in einer Sitzung von der Quelle gesendeten Datenbytes"
+      },
+      "dbTimestamp": {
+        "name": "DB-Zeitstempel",
+        "help": "Zeitstempel, zu dem die Sitzung in die Datenbank geschrieben wurde"
+      },
+      "destination.as.number": {
+        "name": "Ziel-ASN-Nummer",
+        "help": "Aus der Ziel-IP ermittelte GeoIP-ASN-Nummer"
+      },
+      "destination.as.organization.name": {
+        "name": "Ziel-ASN-Name",
+        "help": "Aus der Ziel-IP ermittelter GeoIP-ASN-Name"
+      },
+      "dscp.dst": {
+        "name": "Ziel-DSCP",
+        "help": "Für die Sitzung gesetzter Differentiated-Services-Klassenselektor des Ziels ungleich null"
+      },
+      "dscp.src": {
+        "name": "Quell-DSCP",
+        "help": "Für die Sitzung gesetzter Differentiated-Services-Klassenselektor der Quelle ungleich null"
+      },
+      "encrypted": {
+        "name": "Verschlüsselt",
+        "help": "Protokolle, die ihren Handshake abgeschlossen und die Sitzung auf verschlüsselten Verkehr umgestellt haben"
+      },
+      "ethertype": {
+        "name": "Ethertype",
+        "help": "Der Ethernet-Protokolltyp"
+      },
+      "file": {
+        "name": "Dateiname",
+        "help": "Arkime-Offline-PCAP-Dateiname"
+      },
+      "host": {
+        "name": "Alle Host-Felder",
+        "help": "Alle Host-Felder durchsuchen"
+      },
+      "huntId": {
+        "name": "Hunt-ID",
+        "help": "Die ID des Paket-Suchauftrags, der zu dieser Sitzung passte"
+      },
+      "huntName": {
+        "name": "Hunt-Name",
+        "help": "Der Name des Paket-Suchauftrags, der zu dieser Sitzung passte"
+      },
+      "id": {
+        "name": "Arkime-ID",
+        "help": "Arkime-ID der Sitzung"
+      },
+      "initRTT": {
+        "name": "Initiale RTT",
+        "help": "Initiale Round-Trip-Time, Differenz zwischen SYN- und ACK-Zeitstempel geteilt durch 2 in ms"
+      },
+      "ip": {
+        "name": "Alle IP-Felder",
+        "help": "Alle IP-Felder durchsuchen"
+      },
+      "ip.dst": {
+        "name": "Ziel-IP",
+        "help": "Ziel-IP"
+      },
+      "ip.protocol": {
+        "name": "IP-Protokoll",
+        "help": "IP-Protokollnummer oder Klartextname"
+      },
+      "ip.src": {
+        "name": "Quell-IP",
+        "help": "Quell-IP"
+      },
+      "ip.srcdst": {
+        "name": "Quell- oder Ziel-IP",
+        "help": "Kurzform für ip.src oder ip.dst, die beiden Endpunkte einer Sitzung (ip durchsucht jedes IP-Feld)"
+      },
+      "mac": {
+        "name": "Quell- oder Ziel-MAC",
+        "help": "Kurzform für mac.src oder mac.dst"
+      },
+      "mac.dst": {
+        "name": "Ziel-MAC",
+        "help": "Für die Sitzung gesetzte Ethernet-MAC-Adressen des Ziels"
+      },
+      "mac.src": {
+        "name": "Quell-MAC",
+        "help": "Für die Sitzung gesetzte Ethernet-MAC-Adressen der Quelle"
+      },
+      "node": {
+        "name": "Arkime-Knoten",
+        "help": "Name des Arkime-Knotens, auf dem die Sitzung aufgezeichnet wurde"
+      },
+      "ntlm.dnsComputerName": {
+        "name": "DNS-Computer",
+        "help": "DNS-Computername des NTLMSSP-Servers aus den Challenge-Zielinformationen"
+      },
+      "ntlm.dnsDomainName": {
+        "name": "DNS-Domäne",
+        "help": "DNS-Domänenname des NTLMSSP-Servers aus den Challenge-Zielinformationen"
+      },
+      "ntlm.dnsTreeName": {
+        "name": "DNS-Struktur",
+        "help": "DNS-Strukturname (Tree) des NTLMSSP-Servers aus den Challenge-Zielinformationen"
+      },
+      "ntlm.domain": {
+        "name": "Domäne",
+        "help": "NTLMSSP-Domäne oder Ziel-Realm"
+      },
+      "ntlm.host": {
+        "name": "Host",
+        "help": "NTLMSSP-Arbeitsstations-/Hostname"
+      },
+      "ntlm.nbComputerName": {
+        "name": "NetBIOS-Computer",
+        "help": "NetBIOS-Computername des NTLMSSP-Servers aus den Challenge-Zielinformationen"
+      },
+      "ntlm.nbDomainName": {
+        "name": "NetBIOS-Domäne",
+        "help": "NetBIOS-Domänenname des NTLMSSP-Servers aus den Challenge-Zielinformationen"
+      },
+      "ntlm.targetName": {
+        "name": "Zielname",
+        "help": "Vom NTLMSSP-Server angekündigter Zielname (Type 2)"
+      },
+      "ntlm.type": {
+        "name": "Nachrichtentyp",
+        "help": "NTLMSSP-Nachrichtentyp: 1=Negotiate, 2=Challenge, 3=Authenticate"
+      },
+      "ntlm.version": {
+        "name": "Version",
+        "help": "NTLMSSP-Betriebssystemversion von Client/Server (major.minor.build)"
+      },
+      "oui.dst": {
+        "name": "Ziel-OUI",
+        "help": "Ethernet-OUI des Ziels für die Sitzung"
+      },
+      "oui.src": {
+        "name": "Quell-OUI",
+        "help": "Ethernet-OUI der Quelle für die Sitzung"
+      },
+      "outerip": {
+        "name": "Quell- oder Ziel-Outer-IP",
+        "help": "Kurzform für outerip.src oder outerip.dst"
+      },
+      "outerip.dst": {
+        "name": "Ziel-Outer-IP",
+        "help": "Äußere IP des Ziels für die Sitzung"
+      },
+      "outerip.src": {
+        "name": "Quell-Outer-IP",
+        "help": "Äußere Ethernet-IP der Quelle für die Sitzung"
+      },
+      "outermac": {
+        "name": "Quell- oder Ziel-Outer-MAC",
+        "help": "Kurzform für outermac.src oder outermac.dst"
+      },
+      "outermac.dst": {
+        "name": "Ziel-Outer-MAC",
+        "help": "Für die Sitzung gesetzte äußere Ethernet-MAC-Adressen des Ziels"
+      },
+      "outermac.src": {
+        "name": "Quell-Outer-MAC",
+        "help": "Für die Sitzung gesetzte äußere Ethernet-MAC-Adressen der Quelle"
+      },
+      "outeroui.dst": {
+        "name": "Ziel-Outer-OUI",
+        "help": "Äußere Ethernet-OUI des Ziels für die Sitzung"
+      },
+      "outeroui.src": {
+        "name": "Quell-Outer-OUI",
+        "help": "Äußere Ethernet-OUI der Quelle für die Sitzung"
+      },
+      "packets": {
+        "name": "Pakete",
+        "help": "Gesamtzahl der in einer Sitzung gesendeten UND empfangenen Pakete"
+      },
+      "packets.dst": {
+        "name": "Ziel-Pakete",
+        "help": "Gesamtzahl der in einer Sitzung vom Ziel gesendeten Pakete"
+      },
+      "packets.src": {
+        "name": "Quell-Pakete",
+        "help": "Gesamtzahl der in einer Sitzung von der Quelle gesendeten Pakete"
+      },
+      "payload8.dst.hex": {
+        "name": "Nutzlast Ziel Hex",
+        "help": "Erste 8 Bytes der Ziel-Nutzlast in Hex"
+      },
+      "payload8.dst.utf8": {
+        "name": "Nutzlast Ziel UTF8",
+        "help": "Erste 8 Bytes der Ziel-Nutzlast in UTF8"
+      },
+      "payload8.hex": {
+        "name": "Nutzlast Hex",
+        "help": "Erste 8 Bytes der Nutzlast in Hex"
+      },
+      "payload8.src.hex": {
+        "name": "Nutzlast Quelle Hex",
+        "help": "Erste 8 Bytes der Quell-Nutzlast in Hex"
+      },
+      "payload8.src.utf8": {
+        "name": "Nutzlast Quelle UTF8",
+        "help": "Erste 8 Bytes der Quell-Nutzlast in UTF8"
+      },
+      "payload8.utf8": {
+        "name": "Nutzlast UTF8",
+        "help": "Erste 8 Bytes der Nutzlast in UTF8"
+      },
+      "port": {
+        "name": "Alle Port-Felder",
+        "help": "Alle Port-Felder durchsuchen"
+      },
+      "port.dst": {
+        "name": "Zielport",
+        "help": "Zielport"
+      },
+      "port.src": {
+        "name": "Quellport",
+        "help": "Quellport"
+      },
+      "protocols": {
+        "name": "Protokolle",
+        "help": "Für die Sitzung gesetzte Protokolle"
+      },
+      "region.dst": {
+        "name": "Ziel-Region",
+        "help": "ISO-Region der Ziel-IP"
+      },
+      "region.src": {
+        "name": "Quell-Region",
+        "help": "ISO-Region der Quell-IP"
+      },
+      "rir": {
+        "name": "Alle RIR-Felder",
+        "help": "Alle RIR-Felder durchsuchen"
+      },
+      "rootId": {
+        "name": "Arkime-Root-ID",
+        "help": "Arkime-ID der ersten Sitzung in einem Stream aus mehreren Sitzungen"
+      },
+      "scrubbed.by": {
+        "name": "Bereinigt von",
+        "help": "SPI-Daten wurden bereinigt von"
+      },
+      "session.length": {
+        "name": "Sitzungsdauer",
+        "help": "Bisherige Sitzungsdauer in Millisekunden"
+      },
+      "session.segments": {
+        "name": "Sitzungssegmente",
+        "help": "Bisherige Anzahl der Segmente in der Sitzung"
+      },
+      "source.as.number": {
+        "name": "Quell-ASN-Nummer",
+        "help": "Aus der Quell-IP ermittelte GeoIP-ASN-Nummer"
+      },
+      "source.as.organization.name": {
+        "name": "Quell-ASN-Name",
+        "help": "Aus der Quell-IP ermittelter GeoIP-ASN-Name"
+      },
+      "srcNode": {
+        "name": "Arkime-Quellknoten",
+        "help": "Name des Arkime-Quellknotens, auf dem die Sitzung bei Verwendung von Send-to-Cluster aufgezeichnet wurde"
+      },
+      "starttime": {
+        "name": "Startzeit",
+        "help": "Startzeit der Sitzung"
+      },
+      "stoptime": {
+        "name": "Endzeit",
+        "help": "Endzeit der Sitzung"
+      },
+      "tags": {
+        "name": "Tags",
+        "help": "Für die Sitzung gesetzte Tags"
+      },
+      "tcp.srcISNCnt": {
+        "name": "TCP-Quell-ISN-Anzahl",
+        "help": "Anzahl der Quell-SYNs, deren initiale Sequenznummer sich von der ersten unterscheidet, plus das initiale SYN; ein Wert größer als eins zeigt an, dass mehrere Verbindungsversuche in dieser Sitzung zusammengeführt wurden. Wiederholungen des ersten SYN werden nicht gezählt, Wiederholungen eines späteren Versuchs jedoch schon"
+      },
+      "tcp.synAckValidated": {
+        "name": "TCP SYN-ACK validiert",
+        "help": "Wahr, wenn ein ACK die initiale Sequenznummer des SYN-ACK der Gegenseite bestätigt hat, was Flag-Zählungen allein nicht beweisen"
+      },
+      "tcp.synValidated": {
+        "name": "TCP SYN validiert",
+        "help": "Wahr, wenn ein SYN-ACK die initiale Sequenznummer eines tatsächlich in dieser Sitzung beobachteten SYN bestätigt hat"
+      },
+      "tcpflags.ack": {
+        "name": "TCP-Flag ACK",
+        "help": "Anzahl der Pakete, bei denen nur das ACK-Flag gesetzt ist"
+      },
+      "tcpflags.ae": {
+        "name": "TCP-Flag AE",
+        "help": "Anzahl der Pakete mit gesetztem AE-Flag (Accurate ECN)"
+      },
+      "tcpflags.cwr": {
+        "name": "TCP-Flag CWR",
+        "help": "Anzahl der Pakete mit gesetztem CWR-Flag"
+      },
+      "tcpflags.dstZero": {
+        "name": "TCP-Ziel-Zero-Window",
+        "help": "Anzahl der Pakete vom Ziel, die ein Empfangsfenster von null ankündigen, ohne RSTs"
+      },
+      "tcpflags.ece": {
+        "name": "TCP-Flag ECE",
+        "help": "Anzahl der Pakete mit gesetztem ECE-Flag"
+      },
+      "tcpflags.fin": {
+        "name": "TCP-Flag FIN",
+        "help": "Anzahl der Pakete mit gesetztem FIN-Flag"
+      },
+      "tcpflags.psh": {
+        "name": "TCP-Flag PSH",
+        "help": "Anzahl der Pakete mit gesetztem PSH-Flag"
+      },
+      "tcpflags.rst": {
+        "name": "TCP-Flag RST",
+        "help": "Anzahl der Pakete mit gesetztem RST-Flag"
+      },
+      "tcpflags.srcZero": {
+        "name": "TCP-Quell-Zero-Window",
+        "help": "Anzahl der Pakete von der Quelle, die ein Empfangsfenster von null ankündigen, ohne RSTs"
+      },
+      "tcpflags.syn": {
+        "name": "TCP-Flag SYN",
+        "help": "Anzahl der Pakete mit gesetztem SYN- und ohne ACK-Flag"
+      },
+      "tcpflags.syn-ack": {
+        "name": "TCP-Flag SYN-ACK",
+        "help": "Anzahl der Pakete mit gesetztem SYN- und ACK-Flag"
+      },
+      "tcpflags.urg": {
+        "name": "TCP-Flag URG",
+        "help": "Anzahl der Pakete mit gesetztem URG-Flag"
+      },
+      "tcpseq.dst": {
+        "name": "TCP-Ziel-Seq",
+        "help": "SYN-ACK-Sequenznummer des Ziels"
+      },
+      "tcpseq.src": {
+        "name": "TCP-Quell-Seq",
+        "help": "SYN-Sequenznummer der Quelle"
+      },
+      "ttl.dst": {
+        "name": "TTL Ziel",
+        "help": "IP-TTL des Ziels für die ersten Pakete"
+      },
+      "ttl.src": {
+        "name": "TTL Quelle",
+        "help": "IP-TTL der Quelle für die ersten Pakete"
+      },
+      "user": {
+        "name": "Benutzer",
+        "help": "Für die Sitzung gesetzter externer Benutzer"
+      },
+      "view": {
+        "name": "Ansichtsname",
+        "help": "Arkime-Ansichtsname"
+      },
+      "vlan": {
+        "name": "VLAN",
+        "help": "VLAN-Wert"
+      },
+      "vlan.dot1ad": {
+        "name": "VLAN dot1ad",
+        "help": "VLAN dot1ad"
+      },
+      "vlan.dot1q": {
+        "name": "VLAN dot1q",
+        "help": "VLAN dot1q"
+      },
+      "vni": {
+        "name": "VNI",
+        "help": "VNI-Wert"
+      }
+    },
+    "strings": {
+      "session.ack": "ACK",
+      "session.ae": "AE",
+      "session.bytes": "Bytes",
+      "session.cluster": "Cluster",
+      "session.code": "Code",
+      "session.cwr": "CWR",
+      "session.databytes": "Datenbytes",
+      "session.db": "DB",
+      "session.dot1ad": "dot1ad",
+      "session.dot1q": "dot1q",
+      "session.dscp": "DSCP",
+      "session.dst": "Ziel",
+      "session.dstEthernet": "Ziel-Ethernet",
+      "session.dstIpPort": "Ziel-IP/Port",
+      "session.dstOuterLayer": "Ziel-Außenschicht",
+      "session.ece": "ECE",
+      "session.fin": "FIN",
+      "session.icmp": "ICMP",
+      "session.id": "ID",
+      "session.ip": "IP",
+      "session.ipTtl": "IP-TTL",
+      "session.mac": "MAC",
+      "session.oui": "OUI",
+      "session.packets": "Pakete",
+      "session.payload8": "Payload8",
+      "session.psh": "PSH",
+      "session.rst": "RST",
+      "session.scrubbedAt": "am",
+      "session.scrubbedByUser": "Von Arkime-Benutzer",
+      "session.socksDst": "SOCKS-Ziel",
+      "session.socksHost": "SOCKS-Host",
+      "session.src": "Quelle",
+      "session.srcEthernet": "Quell-Ethernet",
+      "session.srcISNCount": "Quell-ISN-Anzahl",
+      "session.srcIpPort": "Quell-IP/Port",
+      "session.srcOuterLayer": "Quell-Außenschicht",
+      "session.syn": "SYN",
+      "session.synACK": "SYN-ACK",
+      "session.synACKValidated": "SYN-ACK validiert",
+      "session.synValidated": "SYN validiert",
+      "session.tcpFlags": "TCP-Flags",
+      "session.tcpHandshake": "TCP-Handshake",
+      "session.tcpInitialSeq": "TCP-Anfangssequenz",
+      "session.time": "Zeit",
+      "session.title": "Allgemein",
+      "session.type": "Typ",
+      "session.urg": "URG",
+      "session.vlan": "VLAN"
+    }
+  },
+  "es": {
+    "groups": {
+      "ntlm": "NTLM"
+    },
+    "fields": {
+      "asn": {
+        "name": "Todos los campos ASN",
+        "help": "Buscar en todos los campos ASN"
+      },
+      "asset": {
+        "name": "Activo",
+        "help": "Nombre del activo"
+      },
+      "bytes": {
+        "name": "Bytes",
+        "help": "Número total de bytes sin procesar enviados Y recibidos en una sesión"
+      },
+      "bytes.dst": {
+        "name": "Bytes destino",
+        "help": "Número total de bytes sin procesar enviados por el destino en una sesión"
+      },
+      "bytes.src": {
+        "name": "Bytes origen",
+        "help": "Número total de bytes sin procesar enviados por el origen en una sesión"
+      },
+      "city.dst": {
+        "name": "Ciudad destino",
+        "help": "Nombre de la ciudad de la IP de destino"
+      },
+      "city.src": {
+        "name": "Ciudad origen",
+        "help": "Nombre de la ciudad de la IP de origen"
+      },
+      "communityId": {
+        "name": "Community ID",
+        "help": "Hash de flujo Community ID"
+      },
+      "country": {
+        "name": "Todos los campos de país",
+        "help": "Buscar en todos los campos de país"
+      },
+      "country.dst": {
+        "name": "País destino",
+        "help": "País de destino"
+      },
+      "country.src": {
+        "name": "País origen",
+        "help": "País de origen"
+      },
+      "crypto.kex": {
+        "name": "Intercambio de claves",
+        "help": "Resistencia cuántica del intercambio de claves acordado por ambas partes: classical (ninguna), hybrid (poscuántico combinado con clásico), pqc (solo poscuántico) o unknown (un método al que Arkime no tiene nombre)"
+      },
+      "crypto.kex.offer": {
+        "name": "Intercambio de claves ofrecido",
+        "help": "Resistencia cuántica de los intercambios de claves ofrecidos por el cliente o iniciador: classical, hybrid, pqc y unknown"
+      },
+      "databytes": {
+        "name": "Bytes de datos",
+        "help": "Número total de bytes de datos enviados Y recibidos en una sesión"
+      },
+      "databytes.dst": {
+        "name": "Bytes de datos destino",
+        "help": "Número total de bytes de datos enviados por el destino en una sesión"
+      },
+      "databytes.src": {
+        "name": "Bytes de datos origen",
+        "help": "Número total de bytes de datos enviados por el origen en una sesión"
+      },
+      "dbTimestamp": {
+        "name": "Marca de tiempo de BD",
+        "help": "Marca de tiempo en que la sesión se escribió en la base de datos"
+      },
+      "destination.as.number": {
+        "name": "Número ASN destino",
+        "help": "Número ASN de GeoIP calculado a partir de la IP de destino"
+      },
+      "destination.as.organization.name": {
+        "name": "Nombre ASN destino",
+        "help": "Nombre ASN de GeoIP calculado a partir de la IP de destino"
+      },
+      "dscp.dst": {
+        "name": "DSCP destino",
+        "help": "Selector de clase de servicios diferenciados distinto de cero del destino asignado a la sesión"
+      },
+      "dscp.src": {
+        "name": "DSCP origen",
+        "help": "Selector de clase de servicios diferenciados distinto de cero del origen asignado a la sesión"
+      },
+      "encrypted": {
+        "name": "Cifrado",
+        "help": "Protocolos que completaron su handshake y cambiaron la sesión a tráfico cifrado"
+      },
+      "ethertype": {
+        "name": "Ethertype",
+        "help": "El tipo de protocolo Ethernet"
+      },
+      "file": {
+        "name": "Nombre de archivo",
+        "help": "Nombre del archivo pcap sin conexión de Arkime"
+      },
+      "host": {
+        "name": "Todos los campos de host",
+        "help": "Buscar en todos los campos de host"
+      },
+      "huntId": {
+        "name": "ID de hunt",
+        "help": "El ID del trabajo de búsqueda de paquetes que coincidió con esta sesión"
+      },
+      "huntName": {
+        "name": "Nombre de hunt",
+        "help": "El nombre del trabajo de búsqueda de paquetes que coincidió con esta sesión"
+      },
+      "id": {
+        "name": "ID de Arkime",
+        "help": "ID de Arkime de la sesión"
+      },
+      "initRTT": {
+        "name": "RTT inicial",
+        "help": "Tiempo de ida y vuelta inicial, diferencia entre las marcas de tiempo de SYN y ACK dividida entre 2, en ms"
+      },
+      "ip": {
+        "name": "Todos los campos IP",
+        "help": "Buscar en todos los campos IP"
+      },
+      "ip.dst": {
+        "name": "IP destino",
+        "help": "IP de destino"
+      },
+      "ip.protocol": {
+        "name": "Protocolo IP",
+        "help": "Número de protocolo IP o nombre descriptivo"
+      },
+      "ip.src": {
+        "name": "IP origen",
+        "help": "IP de origen"
+      },
+      "ip.srcdst": {
+        "name": "IP origen o destino",
+        "help": "Abreviatura de ip.src o ip.dst, los dos extremos de una sesión (ip busca en todos los campos IP)"
+      },
+      "mac": {
+        "name": "MAC origen o destino",
+        "help": "Abreviatura de mac.src o mac.dst"
+      },
+      "mac.dst": {
+        "name": "MAC destino",
+        "help": "Direcciones MAC Ethernet de destino asignadas a la sesión"
+      },
+      "mac.src": {
+        "name": "MAC origen",
+        "help": "Direcciones MAC Ethernet de origen asignadas a la sesión"
+      },
+      "node": {
+        "name": "Nodo de Arkime",
+        "help": "Nombre del nodo de Arkime en el que se registró la sesión"
+      },
+      "ntlm.dnsComputerName": {
+        "name": "Equipo DNS",
+        "help": "Nombre de equipo DNS del servidor NTLMSSP de la información de destino del challenge"
+      },
+      "ntlm.dnsDomainName": {
+        "name": "Dominio DNS",
+        "help": "Nombre de dominio DNS del servidor NTLMSSP de la información de destino del challenge"
+      },
+      "ntlm.dnsTreeName": {
+        "name": "Árbol DNS",
+        "help": "Nombre de árbol DNS del servidor NTLMSSP de la información de destino del challenge"
+      },
+      "ntlm.domain": {
+        "name": "Dominio",
+        "help": "Dominio o reino de destino de NTLMSSP"
+      },
+      "ntlm.host": {
+        "name": "Host",
+        "help": "Nombre de estación de trabajo/host de NTLMSSP"
+      },
+      "ntlm.nbComputerName": {
+        "name": "Equipo NetBIOS",
+        "help": "Nombre de equipo NetBIOS del servidor NTLMSSP de la información de destino del challenge"
+      },
+      "ntlm.nbDomainName": {
+        "name": "Dominio NetBIOS",
+        "help": "Nombre de dominio NetBIOS del servidor NTLMSSP de la información de destino del challenge"
+      },
+      "ntlm.targetName": {
+        "name": "Nombre de destino",
+        "help": "Nombre de destino anunciado por el servidor NTLMSSP (Type 2)"
+      },
+      "ntlm.type": {
+        "name": "Tipo de mensaje",
+        "help": "Tipo de mensaje NTLMSSP: 1=Negotiate, 2=Challenge, 3=Authenticate"
+      },
+      "ntlm.version": {
+        "name": "Versión",
+        "help": "Versión del SO de cliente/servidor NTLMSSP (major.minor.build)"
+      },
+      "oui.dst": {
+        "name": "OUI destino",
+        "help": "OUI Ethernet de destino de la sesión"
+      },
+      "oui.src": {
+        "name": "OUI origen",
+        "help": "OUI Ethernet de origen de la sesión"
+      },
+      "outerip": {
+        "name": "IP externa origen o destino",
+        "help": "Abreviatura de outerip.src o outerip.dst"
+      },
+      "outerip.dst": {
+        "name": "IP externa destino",
+        "help": "IP externa de destino de la sesión"
+      },
+      "outerip.src": {
+        "name": "IP externa origen",
+        "help": "IP externa Ethernet de origen de la sesión"
+      },
+      "outermac": {
+        "name": "MAC externa origen o destino",
+        "help": "Abreviatura de outermac.src o outermac.dst"
+      },
+      "outermac.dst": {
+        "name": "MAC externa destino",
+        "help": "Direcciones MAC externas Ethernet de destino asignadas a la sesión"
+      },
+      "outermac.src": {
+        "name": "MAC externa origen",
+        "help": "Direcciones MAC externas Ethernet de origen asignadas a la sesión"
+      },
+      "outeroui.dst": {
+        "name": "OUI externo destino",
+        "help": "OUI externo Ethernet de destino de la sesión"
+      },
+      "outeroui.src": {
+        "name": "OUI externo origen",
+        "help": "OUI externo Ethernet de origen de la sesión"
+      },
+      "packets": {
+        "name": "Paquetes",
+        "help": "Número total de paquetes enviados Y recibidos en una sesión"
+      },
+      "packets.dst": {
+        "name": "Paquetes destino",
+        "help": "Número total de paquetes enviados por el destino en una sesión"
+      },
+      "packets.src": {
+        "name": "Paquetes origen",
+        "help": "Número total de paquetes enviados por el origen en una sesión"
+      },
+      "payload8.dst.hex": {
+        "name": "Carga útil destino hex",
+        "help": "Primeros 8 bytes de la carga útil de destino en hexadecimal"
+      },
+      "payload8.dst.utf8": {
+        "name": "Carga útil destino UTF8",
+        "help": "Primeros 8 bytes de la carga útil de destino en utf8"
+      },
+      "payload8.hex": {
+        "name": "Carga útil hex",
+        "help": "Primeros 8 bytes de la carga útil en hexadecimal"
+      },
+      "payload8.src.hex": {
+        "name": "Carga útil origen hex",
+        "help": "Primeros 8 bytes de la carga útil de origen en hexadecimal"
+      },
+      "payload8.src.utf8": {
+        "name": "Carga útil origen UTF8",
+        "help": "Primeros 8 bytes de la carga útil de origen en utf8"
+      },
+      "payload8.utf8": {
+        "name": "Carga útil UTF8",
+        "help": "Primeros 8 bytes de la carga útil en utf8"
+      },
+      "port": {
+        "name": "Todos los campos de puerto",
+        "help": "Buscar en todos los campos de puerto"
+      },
+      "port.dst": {
+        "name": "Puerto destino",
+        "help": "Puerto de destino"
+      },
+      "port.src": {
+        "name": "Puerto origen",
+        "help": "Puerto de origen"
+      },
+      "protocols": {
+        "name": "Protocolos",
+        "help": "Protocolos asignados a la sesión"
+      },
+      "region.dst": {
+        "name": "Región destino",
+        "help": "Región ISO de la IP de destino"
+      },
+      "region.src": {
+        "name": "Región origen",
+        "help": "Región ISO de la IP de origen"
+      },
+      "rir": {
+        "name": "Todos los campos RIR",
+        "help": "Buscar en todos los campos RIR"
+      },
+      "rootId": {
+        "name": "ID raíz de Arkime",
+        "help": "ID de Arkime de la primera sesión en un flujo de varias sesiones"
+      },
+      "scrubbed.by": {
+        "name": "Depurado por",
+        "help": "Quién depuró los datos SPI"
+      },
+      "session.length": {
+        "name": "Duración de la sesión",
+        "help": "Duración de la sesión hasta el momento en milisegundos"
+      },
+      "session.segments": {
+        "name": "Segmentos de la sesión",
+        "help": "Número de segmentos de la sesión hasta el momento"
+      },
+      "source.as.number": {
+        "name": "Número ASN origen",
+        "help": "Número ASN de GeoIP calculado a partir de la IP de origen"
+      },
+      "source.as.organization.name": {
+        "name": "Nombre ASN origen",
+        "help": "Nombre ASN de GeoIP calculado a partir de la IP de origen"
+      },
+      "srcNode": {
+        "name": "Nodo de origen de Arkime",
+        "help": "Nombre del nodo de Arkime de origen en el que se registró la sesión al usar el envío al clúster"
+      },
+      "starttime": {
+        "name": "Hora de inicio",
+        "help": "Hora de inicio de la sesión"
+      },
+      "stoptime": {
+        "name": "Hora de fin",
+        "help": "Hora de fin de la sesión"
+      },
+      "tags": {
+        "name": "Etiquetas",
+        "help": "Etiquetas asignadas a la sesión"
+      },
+      "tcp.srcISNCnt": {
+        "name": "Cantidad de ISN TCP origen",
+        "help": "Cantidad de SYN de origen cuyo número de secuencia inicial difiere del primero, más el SYN inicial; un valor mayor que uno indica que varios intentos de conexión se fusionaron en esta sesión. Las retransmisiones del primer SYN no se cuentan, pero las de un intento posterior sí"
+      },
+      "tcp.synAckValidated": {
+        "name": "TCP SYN-ACK validado",
+        "help": "Verdadero si un ack confirmó el número de secuencia inicial del syn-ack del otro lado, algo que los recuentos de flags por sí solos no demuestran"
+      },
+      "tcp.synValidated": {
+        "name": "TCP SYN validado",
+        "help": "Verdadero si un syn-ack confirmó el número de secuencia inicial de un syn realmente observado en esta sesión"
+      },
+      "tcpflags.ack": {
+        "name": "Flag TCP ACK",
+        "help": "Cantidad de paquetes con solo el flag ACK activado"
+      },
+      "tcpflags.ae": {
+        "name": "Flag TCP AE",
+        "help": "Cantidad de paquetes con el flag AE (Accurate ECN) activado"
+      },
+      "tcpflags.cwr": {
+        "name": "Flag TCP CWR",
+        "help": "Cantidad de paquetes con el flag CWR activado"
+      },
+      "tcpflags.dstZero": {
+        "name": "Ventana cero TCP destino",
+        "help": "Cantidad de paquetes del destino que anuncian una ventana de recepción cero, sin contar los RST"
+      },
+      "tcpflags.ece": {
+        "name": "Flag TCP ECE",
+        "help": "Cantidad de paquetes con el flag ECE activado"
+      },
+      "tcpflags.fin": {
+        "name": "Flag TCP FIN",
+        "help": "Cantidad de paquetes con el flag FIN activado"
+      },
+      "tcpflags.psh": {
+        "name": "Flag TCP PSH",
+        "help": "Cantidad de paquetes con el flag PSH activado"
+      },
+      "tcpflags.rst": {
+        "name": "Flag TCP RST",
+        "help": "Cantidad de paquetes con el flag RST activado"
+      },
+      "tcpflags.srcZero": {
+        "name": "Ventana cero TCP origen",
+        "help": "Cantidad de paquetes del origen que anuncian una ventana de recepción cero, sin contar los RST"
+      },
+      "tcpflags.syn": {
+        "name": "Flag TCP SYN",
+        "help": "Cantidad de paquetes con el flag SYN activado y sin ACK"
+      },
+      "tcpflags.syn-ack": {
+        "name": "Flag TCP SYN-ACK",
+        "help": "Cantidad de paquetes con los flags SYN y ACK activados"
+      },
+      "tcpflags.urg": {
+        "name": "Flag TCP URG",
+        "help": "Cantidad de paquetes con el flag URG activado"
+      },
+      "tcpseq.dst": {
+        "name": "Secuencia TCP destino",
+        "help": "Número de secuencia SYN-ACK de destino"
+      },
+      "tcpseq.src": {
+        "name": "Secuencia TCP origen",
+        "help": "Número de secuencia SYN de origen"
+      },
+      "ttl.dst": {
+        "name": "TTL destino",
+        "help": "TTL IP de destino de los primeros paquetes"
+      },
+      "ttl.src": {
+        "name": "TTL origen",
+        "help": "TTL IP de origen de los primeros paquetes"
+      },
+      "user": {
+        "name": "Usuario",
+        "help": "Usuario externo asignado a la sesión"
+      },
+      "view": {
+        "name": "Nombre de vista",
+        "help": "Nombre de la vista de Arkime"
+      },
+      "vlan": {
+        "name": "VLAN",
+        "help": "Valor de VLAN"
+      },
+      "vlan.dot1ad": {
+        "name": "VLAN dot1ad",
+        "help": "VLAN dot1ad"
+      },
+      "vlan.dot1q": {
+        "name": "VLAN dot1q",
+        "help": "VLAN dot1q"
+      },
+      "vni": {
+        "name": "VNI",
+        "help": "Valor de VNI"
+      }
+    },
+    "strings": {
+      "session.ack": "ACK",
+      "session.ae": "AE",
+      "session.bytes": "Bytes",
+      "session.cluster": "Clúster",
+      "session.code": "Código",
+      "session.cwr": "CWR",
+      "session.databytes": "Bytes de datos",
+      "session.db": "BD",
+      "session.dot1ad": "dot1ad",
+      "session.dot1q": "dot1q",
+      "session.dscp": "DSCP",
+      "session.dst": "Destino",
+      "session.dstEthernet": "Ethernet destino",
+      "session.dstIpPort": "IP/Puerto destino",
+      "session.dstOuterLayer": "Capa externa destino",
+      "session.ece": "ECE",
+      "session.fin": "FIN",
+      "session.icmp": "ICMP",
+      "session.id": "Id",
+      "session.ip": "IP",
+      "session.ipTtl": "TTL IP",
+      "session.mac": "MAC",
+      "session.oui": "OUI",
+      "session.packets": "Paquetes",
+      "session.payload8": "Payload8",
+      "session.psh": "PSH",
+      "session.rst": "RST",
+      "session.scrubbedAt": "el",
+      "session.scrubbedByUser": "Por el usuario de Arkime",
+      "session.socksDst": "Destino SOCKS",
+      "session.socksHost": "Host SOCKS",
+      "session.src": "Origen",
+      "session.srcEthernet": "Ethernet origen",
+      "session.srcISNCount": "Cantidad de ISN origen",
+      "session.srcIpPort": "IP/Puerto origen",
+      "session.srcOuterLayer": "Capa externa origen",
+      "session.syn": "SYN",
+      "session.synACK": "SYN-ACK",
+      "session.synACKValidated": "SYN-ACK validado",
+      "session.synValidated": "SYN validado",
+      "session.tcpFlags": "Indicadores TCP",
+      "session.tcpHandshake": "Negociación TCP",
+      "session.tcpInitialSeq": "Secuencia inicial TCP",
+      "session.time": "Hora",
+      "session.title": "General",
+      "session.type": "Tipo",
+      "session.urg": "URG",
+      "session.vlan": "VLAN"
+    }
+  },
+  "et": {
+    "groups": {
+      "ntlm": "NTLM"
+    },
+    "fields": {
+      "asn": {
+        "name": "Kõik ASN väljad",
+        "help": "Otsi kõigist ASN väljadest"
+      },
+      "asset": {
+        "name": "Vara",
+        "help": "Vara nimi"
+      },
+      "bytes": {
+        "name": "Baidid",
+        "help": "Seansis saadetud JA vastu võetud toorbaitide koguarv"
+      },
+      "bytes.dst": {
+        "name": "Sihtkoha baidid",
+        "help": "Sihtkoha poolt seansis saadetud toorbaitide koguarv"
+      },
+      "bytes.src": {
+        "name": "Allika baidid",
+        "help": "Allika poolt seansis saadetud toorbaitide koguarv"
+      },
+      "city.dst": {
+        "name": "Sihtkoha linn",
+        "help": "Sihtkoha IP linna nimi"
+      },
+      "city.src": {
+        "name": "Allika linn",
+        "help": "Allika IP linna nimi"
+      },
+      "communityId": {
+        "name": "Community ID",
+        "help": "Community ID voo räsi"
+      },
+      "country": {
+        "name": "Kõik riigi väljad",
+        "help": "Otsi kõigist riigi väljadest"
+      },
+      "country.dst": {
+        "name": "Sihtkoha riik",
+        "help": "Sihtkoha riik"
+      },
+      "country.src": {
+        "name": "Allika riik",
+        "help": "Allika riik"
+      },
+      "crypto.kex": {
+        "name": "Võtmevahetus",
+        "help": "Poolte kokkulepitud võtmevahetuse kvantkindlus: classical (puudub), hybrid (postkvant koos klassikalisega), pqc (ainult postkvant) või unknown (meetod, millele Arkime'il pole nime)"
+      },
+      "crypto.kex.offer": {
+        "name": "Pakutud võtmevahetus",
+        "help": "Kliendi või algataja pakutud võtmevahetuste kvantkindlus: classical, hybrid, pqc ja unknown"
+      },
+      "databytes": {
+        "name": "Andmebaidid",
+        "help": "Seansis saadetud JA vastu võetud andmebaitide koguarv"
+      },
+      "databytes.dst": {
+        "name": "Sihtkoha andmebaidid",
+        "help": "Sihtkoha poolt seansis saadetud andmebaitide koguarv"
+      },
+      "databytes.src": {
+        "name": "Allika andmebaidid",
+        "help": "Allika poolt seansis saadetud andmebaitide koguarv"
+      },
+      "dbTimestamp": {
+        "name": "AB ajatempel",
+        "help": "Ajatempel, millal seanss andmebaasi kirjutati"
+      },
+      "destination.as.number": {
+        "name": "Sihtkoha ASN number",
+        "help": "Sihtkoha IP põhjal arvutatud GeoIP ASN number"
+      },
+      "destination.as.organization.name": {
+        "name": "Sihtkoha ASN nimi",
+        "help": "Sihtkoha IP põhjal arvutatud GeoIP ASN nimi"
+      },
+      "dscp.dst": {
+        "name": "Sihtkoha DSCP",
+        "help": "Seansile määratud sihtkoha nullist erinev diferentseeritud teenuste klassi valija"
+      },
+      "dscp.src": {
+        "name": "Allika DSCP",
+        "help": "Seansile määratud allika nullist erinev diferentseeritud teenuste klassi valija"
+      },
+      "encrypted": {
+        "name": "Krüpteeritud",
+        "help": "Protokollid, mis lõpetasid kätlemise ja lülitasid seansi krüpteeritud liiklusele"
+      },
+      "ethertype": {
+        "name": "Ethertype",
+        "help": "Etherneti protokolli tüüp"
+      },
+      "file": {
+        "name": "Failinimi",
+        "help": "Arkime võrguühenduseta pcap-faili nimi"
+      },
+      "host": {
+        "name": "Kõik hosti väljad",
+        "help": "Otsi kõigist hosti väljadest"
+      },
+      "huntId": {
+        "name": "Jahi ID",
+        "help": "Selle seansiga vastanud paketiotsingu töö ID"
+      },
+      "huntName": {
+        "name": "Jahi nimi",
+        "help": "Selle seansiga vastanud paketiotsingu töö nimi"
+      },
+      "id": {
+        "name": "Arkime ID",
+        "help": "Seansi Arkime ID"
+      },
+      "initRTT": {
+        "name": "Algne RTT",
+        "help": "Algne edasi-tagasi aeg ehk SYN ja ACK ajatemplite vahe jagatud 2-ga, millisekundites"
+      },
+      "ip": {
+        "name": "Kõik IP väljad",
+        "help": "Otsi kõigist IP väljadest"
+      },
+      "ip.dst": {
+        "name": "Sihtkoha IP",
+        "help": "Sihtkoha IP"
+      },
+      "ip.protocol": {
+        "name": "IP protokoll",
+        "help": "IP protokolli number või loetav nimi"
+      },
+      "ip.src": {
+        "name": "Allika IP",
+        "help": "Allika IP"
+      },
+      "ip.srcdst": {
+        "name": "Allika või sihtkoha IP",
+        "help": "Lühend avaldisele ip.src või ip.dst, seansi kaks lõpp-punkti (ip otsib igast IP väljast)"
+      },
+      "mac": {
+        "name": "Allika või sihtkoha MAC",
+        "help": "Lühend avaldisele mac.src või mac.dst"
+      },
+      "mac.dst": {
+        "name": "Sihtkoha MAC",
+        "help": "Seansile määratud sihtkoha Etherneti MAC-aadressid"
+      },
+      "mac.src": {
+        "name": "Allika MAC",
+        "help": "Seansile määratud allika Etherneti MAC-aadressid"
+      },
+      "node": {
+        "name": "Arkime sõlm",
+        "help": "Arkime sõlme nimi, millel seanss salvestati"
+      },
+      "ntlm.dnsComputerName": {
+        "name": "DNS arvuti",
+        "help": "NTLMSSP serveri DNS arvutinimi väljakutse sihtmärgi teabest"
+      },
+      "ntlm.dnsDomainName": {
+        "name": "DNS domeen",
+        "help": "NTLMSSP serveri DNS domeeninimi väljakutse sihtmärgi teabest"
+      },
+      "ntlm.dnsTreeName": {
+        "name": "DNS puu",
+        "help": "NTLMSSP serveri DNS puu nimi väljakutse sihtmärgi teabest"
+      },
+      "ntlm.domain": {
+        "name": "Domeen",
+        "help": "NTLMSSP domeen või sihtmärgi valdkond"
+      },
+      "ntlm.host": {
+        "name": "Host",
+        "help": "NTLMSSP tööjaama/hosti nimi"
+      },
+      "ntlm.nbComputerName": {
+        "name": "NetBIOS arvuti",
+        "help": "NTLMSSP serveri NetBIOS arvutinimi väljakutse sihtmärgi teabest"
+      },
+      "ntlm.nbDomainName": {
+        "name": "NetBIOS domeen",
+        "help": "NTLMSSP serveri NetBIOS domeeninimi väljakutse sihtmärgi teabest"
+      },
+      "ntlm.targetName": {
+        "name": "Sihtmärgi nimi",
+        "help": "NTLMSSP serveri teatatud sihtmärgi nimi (Type 2)"
+      },
+      "ntlm.type": {
+        "name": "Sõnumi tüüp",
+        "help": "NTLMSSP sõnumi tüüp: 1=Negotiate, 2=Challenge, 3=Authenticate"
+      },
+      "ntlm.version": {
+        "name": "Versioon",
+        "help": "NTLMSSP kliendi/serveri OS-i versioon (major.minor.build)"
+      },
+      "oui.dst": {
+        "name": "Sihtkoha OUI",
+        "help": "Seansi sihtkoha Etherneti OUI"
+      },
+      "oui.src": {
+        "name": "Allika OUI",
+        "help": "Seansi allika Etherneti OUI"
+      },
+      "outerip": {
+        "name": "Allika või sihtkoha välimine IP",
+        "help": "Lühend avaldisele outerip.src või outerip.dst"
+      },
+      "outerip.dst": {
+        "name": "Sihtkoha välimine IP",
+        "help": "Seansi sihtkoha välimine IP"
+      },
+      "outerip.src": {
+        "name": "Allika välimine IP",
+        "help": "Seansi allika Etherneti välimine IP"
+      },
+      "outermac": {
+        "name": "Allika või sihtkoha välimine MAC",
+        "help": "Lühend avaldisele outermac.src või outermac.dst"
+      },
+      "outermac.dst": {
+        "name": "Sihtkoha välimine MAC",
+        "help": "Seansile määratud sihtkoha Etherneti välimised MAC-aadressid"
+      },
+      "outermac.src": {
+        "name": "Allika välimine MAC",
+        "help": "Seansile määratud allika Etherneti välimised MAC-aadressid"
+      },
+      "outeroui.dst": {
+        "name": "Sihtkoha välimine OUI",
+        "help": "Seansi sihtkoha Etherneti välimine OUI"
+      },
+      "outeroui.src": {
+        "name": "Allika välimine OUI",
+        "help": "Seansi allika Etherneti välimine OUI"
+      },
+      "packets": {
+        "name": "Paketid",
+        "help": "Seansis saadetud JA vastu võetud pakettide koguarv"
+      },
+      "packets.dst": {
+        "name": "Sihtkoha paketid",
+        "help": "Sihtkoha poolt seansis saadetud pakettide koguarv"
+      },
+      "packets.src": {
+        "name": "Allika paketid",
+        "help": "Allika poolt seansis saadetud pakettide koguarv"
+      },
+      "payload8.dst.hex": {
+        "name": "Sihtkoha kasulik koormus hex",
+        "help": "Sihtkoha kasuliku koormuse esimesed 8 baiti kuueteistkümnendkujul (hex)"
+      },
+      "payload8.dst.utf8": {
+        "name": "Sihtkoha kasulik koormus UTF8",
+        "help": "Sihtkoha kasuliku koormuse esimesed 8 baiti UTF8-na"
+      },
+      "payload8.hex": {
+        "name": "Kasulik koormus hex",
+        "help": "Kasuliku koormuse esimesed 8 baiti kuueteistkümnendkujul (hex)"
+      },
+      "payload8.src.hex": {
+        "name": "Allika kasulik koormus hex",
+        "help": "Allika kasuliku koormuse esimesed 8 baiti kuueteistkümnendkujul (hex)"
+      },
+      "payload8.src.utf8": {
+        "name": "Allika kasulik koormus UTF8",
+        "help": "Allika kasuliku koormuse esimesed 8 baiti UTF8-na"
+      },
+      "payload8.utf8": {
+        "name": "Kasulik koormus UTF8",
+        "help": "Kasuliku koormuse esimesed 8 baiti UTF8-na"
+      },
+      "port": {
+        "name": "Kõik pordi väljad",
+        "help": "Otsi kõigist pordi väljadest"
+      },
+      "port.dst": {
+        "name": "Sihtkoha port",
+        "help": "Sihtkoha port"
+      },
+      "port.src": {
+        "name": "Allika port",
+        "help": "Allika port"
+      },
+      "protocols": {
+        "name": "Protokollid",
+        "help": "Seansile määratud protokollid"
+      },
+      "region.dst": {
+        "name": "Sihtkoha piirkond",
+        "help": "Sihtkoha IP piirkond (ISO)"
+      },
+      "region.src": {
+        "name": "Allika piirkond",
+        "help": "Allika IP piirkond (ISO)"
+      },
+      "rir": {
+        "name": "Kõik RIR väljad",
+        "help": "Otsi kõigist RIR väljadest"
+      },
+      "rootId": {
+        "name": "Arkime juur-ID",
+        "help": "Mitmeseansilise voo esimese seansi Arkime ID"
+      },
+      "scrubbed.by": {
+        "name": "Puhastaja",
+        "help": "Kes SPI andmed puhastas"
+      },
+      "session.length": {
+        "name": "Seansi kestus",
+        "help": "Seansi senine kestus millisekundites"
+      },
+      "session.segments": {
+        "name": "Seansi segmendid",
+        "help": "Seansi senine segmentide arv"
+      },
+      "source.as.number": {
+        "name": "Allika ASN number",
+        "help": "Allika IP põhjal arvutatud GeoIP ASN number"
+      },
+      "source.as.organization.name": {
+        "name": "Allika ASN nimi",
+        "help": "Allika IP põhjal arvutatud GeoIP ASN nimi"
+      },
+      "srcNode": {
+        "name": "Arkime lähtesõlm",
+        "help": "Lähte-Arkime sõlme nimi, millel seanss salvestati klastrisse saatmise kasutamisel"
+      },
+      "starttime": {
+        "name": "Algusaeg",
+        "help": "Seansi algusaeg"
+      },
+      "stoptime": {
+        "name": "Lõpuaeg",
+        "help": "Seansi lõpuaeg"
+      },
+      "tags": {
+        "name": "Sildid",
+        "help": "Seansile määratud sildid"
+      },
+      "tcp.srcISNCnt": {
+        "name": "TCP allika ISN arv",
+        "help": "Allika SYN-ide arv, mille algne järjenumber erineb esimesest, pluss algne SYN; ühest suurem väärtus näitab, et sellesse seanssi on liidetud mitu ühenduskatset. Esimese SYN-i kordussaatmisi ei loeta, kuid hilisema katse kordussaatmisi loetakse"
+      },
+      "tcp.synAckValidated": {
+        "name": "TCP SYN-ACK kinnitatud",
+        "help": "Tõene, kui ACK kinnitas teise poole SYN-ACK algset järjenumbrit, mida ainult lippude loendus ei tõesta"
+      },
+      "tcp.synValidated": {
+        "name": "TCP SYN kinnitatud",
+        "help": "Tõene, kui SYN-ACK kinnitas selles seansis tegelikult nähtud SYN-i algset järjenumbrit"
+      },
+      "tcpflags.ack": {
+        "name": "TCP lipp ACK",
+        "help": "Pakettide arv, millel on määratud ainult ACK lipp"
+      },
+      "tcpflags.ae": {
+        "name": "TCP lipp AE",
+        "help": "Pakettide arv, millel on määratud AE (Accurate ECN) lipp"
+      },
+      "tcpflags.cwr": {
+        "name": "TCP lipp CWR",
+        "help": "Pakettide arv, millel on määratud CWR lipp"
+      },
+      "tcpflags.dstZero": {
+        "name": "TCP sihtkoha nullaken",
+        "help": "Sihtkoha pakettide arv, mis teatavad null-vastuvõtuaknast, RST-sid arvestamata"
+      },
+      "tcpflags.ece": {
+        "name": "TCP lipp ECE",
+        "help": "Pakettide arv, millel on määratud ECE lipp"
+      },
+      "tcpflags.fin": {
+        "name": "TCP lipp FIN",
+        "help": "Pakettide arv, millel on määratud FIN lipp"
+      },
+      "tcpflags.psh": {
+        "name": "TCP lipp PSH",
+        "help": "Pakettide arv, millel on määratud PSH lipp"
+      },
+      "tcpflags.rst": {
+        "name": "TCP lipp RST",
+        "help": "Pakettide arv, millel on määratud RST lipp"
+      },
+      "tcpflags.srcZero": {
+        "name": "TCP allika nullaken",
+        "help": "Allika pakettide arv, mis teatavad null-vastuvõtuaknast, RST-sid arvestamata"
+      },
+      "tcpflags.syn": {
+        "name": "TCP lipp SYN",
+        "help": "Pakettide arv, millel on määratud SYN lipp ja pole ACK lippu"
+      },
+      "tcpflags.syn-ack": {
+        "name": "TCP lipp SYN-ACK",
+        "help": "Pakettide arv, millel on määratud SYN ja ACK lipp"
+      },
+      "tcpflags.urg": {
+        "name": "TCP lipp URG",
+        "help": "Pakettide arv, millel on määratud URG lipp"
+      },
+      "tcpseq.dst": {
+        "name": "TCP sihtkoha järjenr",
+        "help": "Sihtkoha SYN-ACK järjenumber"
+      },
+      "tcpseq.src": {
+        "name": "TCP allika järjenr",
+        "help": "Allika SYN järjenumber"
+      },
+      "ttl.dst": {
+        "name": "TTL sihtkoht",
+        "help": "Sihtkoha IP TTL esimeste pakettide puhul"
+      },
+      "ttl.src": {
+        "name": "TTL allikas",
+        "help": "Allika IP TTL esimeste pakettide puhul"
+      },
+      "user": {
+        "name": "Kasutaja",
+        "help": "Seansile määratud väline kasutaja"
+      },
+      "view": {
+        "name": "Vaate nimi",
+        "help": "Arkime vaate nimi"
+      },
+      "vlan": {
+        "name": "VLAN",
+        "help": "VLAN-i väärtus"
+      },
+      "vlan.dot1ad": {
+        "name": "VLAN dot1ad",
+        "help": "VLAN dot1ad"
+      },
+      "vlan.dot1q": {
+        "name": "VLAN dot1q",
+        "help": "VLAN dot1q"
+      },
+      "vni": {
+        "name": "VNI",
+        "help": "VNI väärtus"
+      }
+    },
+    "strings": {
+      "session.ack": "ACK",
+      "session.ae": "AE",
+      "session.bytes": "Baidid",
+      "session.cluster": "Klaster",
+      "session.code": "Kood",
+      "session.cwr": "CWR",
+      "session.databytes": "Andmebaidid",
+      "session.db": "AB",
+      "session.dot1ad": "dot1ad",
+      "session.dot1q": "dot1q",
+      "session.dscp": "DSCP",
+      "session.dst": "Sihtkoht",
+      "session.dstEthernet": "Sihtkoha Ethernet",
+      "session.dstIpPort": "Sihtkoha IP/port",
+      "session.dstOuterLayer": "Sihtkoha väliskiht",
+      "session.ece": "ECE",
+      "session.fin": "FIN",
+      "session.icmp": "ICMP",
+      "session.id": "ID",
+      "session.ip": "IP",
+      "session.ipTtl": "IP TTL",
+      "session.mac": "MAC",
+      "session.oui": "OUI",
+      "session.packets": "Paketid",
+      "session.payload8": "Payload8",
+      "session.psh": "PSH",
+      "session.rst": "RST",
+      "session.scrubbedAt": "ajal",
+      "session.scrubbedByUser": "Arkime kasutaja",
+      "session.socksDst": "SOCKS sihtkoht",
+      "session.socksHost": "SOCKS host",
+      "session.src": "Allikas",
+      "session.srcEthernet": "Allika Ethernet",
+      "session.srcISNCount": "Allika ISN arv",
+      "session.srcIpPort": "Allika IP/port",
+      "session.srcOuterLayer": "Allika väliskiht",
+      "session.syn": "SYN",
+      "session.synACK": "SYN-ACK",
+      "session.synACKValidated": "SYN-ACK kinnitatud",
+      "session.synValidated": "SYN kinnitatud",
+      "session.tcpFlags": "TCP lipud",
+      "session.tcpHandshake": "TCP kätlus",
+      "session.tcpInitialSeq": "TCP algjärjestusnumber",
+      "session.time": "Aeg",
+      "session.title": "Üldine",
+      "session.type": "Tüüp",
+      "session.urg": "URG",
+      "session.vlan": "VLAN"
+    }
+  },
+  "fr": {
+    "groups": {
+      "ntlm": "NTLM"
+    },
+    "fields": {
+      "asn": {
+        "name": "Tous les champs ASN",
+        "help": "Rechercher dans tous les champs ASN"
+      },
+      "asset": {
+        "name": "Actif",
+        "help": "Nom de l'actif"
+      },
+      "bytes": {
+        "name": "Octets",
+        "help": "Nombre total d'octets bruts envoyés ET reçus dans une session"
+      },
+      "bytes.dst": {
+        "name": "Octets dest",
+        "help": "Nombre total d'octets bruts envoyés par la destination dans une session"
+      },
+      "bytes.src": {
+        "name": "Octets source",
+        "help": "Nombre total d'octets bruts envoyés par la source dans une session"
+      },
+      "city.dst": {
+        "name": "Ville dest",
+        "help": "Nom de la ville de l'IP de destination"
+      },
+      "city.src": {
+        "name": "Ville source",
+        "help": "Nom de la ville de l'IP source"
+      },
+      "communityId": {
+        "name": "Community ID",
+        "help": "Hachage de flux Community ID"
+      },
+      "country": {
+        "name": "Tous les champs pays",
+        "help": "Rechercher dans tous les champs pays"
+      },
+      "country.dst": {
+        "name": "Pays dest",
+        "help": "Pays de destination"
+      },
+      "country.src": {
+        "name": "Pays source",
+        "help": "Pays source"
+      },
+      "crypto.kex": {
+        "name": "Échange de clés",
+        "help": "Résistance quantique de l'échange de clés convenu par les deux côtés : classical (aucune), hybrid (post-quantique combiné au classique), pqc (post-quantique seul) ou unknown (une méthode qu'Arkime ne sait pas nommer)"
+      },
+      "crypto.kex.offer": {
+        "name": "Échange de clés proposé",
+        "help": "Résistance quantique des échanges de clés proposés par le client ou l'initiateur : classical, hybrid, pqc et unknown"
+      },
+      "databytes": {
+        "name": "Octets de données",
+        "help": "Nombre total d'octets de données envoyés ET reçus dans une session"
+      },
+      "databytes.dst": {
+        "name": "Octets de données dest",
+        "help": "Nombre total d'octets de données envoyés par la destination dans une session"
+      },
+      "databytes.src": {
+        "name": "Octets de données source",
+        "help": "Nombre total d'octets de données envoyés par la source dans une session"
+      },
+      "dbTimestamp": {
+        "name": "Horodatage BD",
+        "help": "Horodatage de l'écriture de la session dans la base de données"
+      },
+      "destination.as.number": {
+        "name": "Numéro ASN dest",
+        "help": "Numéro ASN GeoIP calculé à partir de l'IP de destination"
+      },
+      "destination.as.organization.name": {
+        "name": "Nom ASN dest",
+        "help": "Nom ASN GeoIP calculé à partir de l'IP de destination"
+      },
+      "dscp.dst": {
+        "name": "DSCP dest",
+        "help": "Sélecteur de classe de services différenciés non nul de la destination défini pour la session"
+      },
+      "dscp.src": {
+        "name": "DSCP source",
+        "help": "Sélecteur de classe de services différenciés non nul de la source défini pour la session"
+      },
+      "encrypted": {
+        "name": "Chiffré",
+        "help": "Protocoles ayant terminé leur poignée de main et basculé la session en trafic chiffré"
+      },
+      "ethertype": {
+        "name": "Ethertype",
+        "help": "Type de protocole Ethernet"
+      },
+      "file": {
+        "name": "Nom de fichier",
+        "help": "Nom du fichier pcap hors ligne Arkime"
+      },
+      "host": {
+        "name": "Tous les champs hôte",
+        "help": "Rechercher dans tous les champs hôte"
+      },
+      "huntId": {
+        "name": "ID de chasse",
+        "help": "ID de la tâche de recherche de paquets qui a trouvé cette session"
+      },
+      "huntName": {
+        "name": "Nom de chasse",
+        "help": "Nom de la tâche de recherche de paquets qui a trouvé cette session"
+      },
+      "id": {
+        "name": "ID Arkime",
+        "help": "ID Arkime de la session"
+      },
+      "initRTT": {
+        "name": "RTT initial",
+        "help": "Temps aller-retour initial, différence entre les horodatages SYN et ACK divisée par 2, en ms"
+      },
+      "ip": {
+        "name": "Tous les champs IP",
+        "help": "Rechercher dans tous les champs IP"
+      },
+      "ip.dst": {
+        "name": "IP dest",
+        "help": "IP de destination"
+      },
+      "ip.protocol": {
+        "name": "Protocole IP",
+        "help": "Numéro ou nom usuel du protocole IP"
+      },
+      "ip.src": {
+        "name": "IP source",
+        "help": "IP source"
+      },
+      "ip.srcdst": {
+        "name": "IP source ou dest",
+        "help": "Raccourci pour ip.src ou ip.dst, les deux extrémités d'une session (ip recherche dans tous les champs IP)"
+      },
+      "mac": {
+        "name": "MAC source ou dest",
+        "help": "Raccourci pour mac.src ou mac.dst"
+      },
+      "mac.dst": {
+        "name": "MAC dest",
+        "help": "Adresses MAC Ethernet de destination définies pour la session"
+      },
+      "mac.src": {
+        "name": "MAC source",
+        "help": "Adresses MAC Ethernet source définies pour la session"
+      },
+      "node": {
+        "name": "Nœud Arkime",
+        "help": "Nom du nœud Arkime sur lequel la session a été enregistrée"
+      },
+      "ntlm.dnsComputerName": {
+        "name": "Ordinateur DNS",
+        "help": "Nom DNS de l'ordinateur serveur NTLMSSP issu des infos de cible du challenge"
+      },
+      "ntlm.dnsDomainName": {
+        "name": "Domaine DNS",
+        "help": "Nom de domaine DNS du serveur NTLMSSP issu des infos de cible du challenge"
+      },
+      "ntlm.dnsTreeName": {
+        "name": "Arborescence DNS",
+        "help": "Nom d'arborescence DNS du serveur NTLMSSP issu des infos de cible du challenge"
+      },
+      "ntlm.domain": {
+        "name": "Domaine",
+        "help": "Domaine ou royaume cible NTLMSSP"
+      },
+      "ntlm.host": {
+        "name": "Hôte",
+        "help": "Nom de la station de travail/de l'hôte NTLMSSP"
+      },
+      "ntlm.nbComputerName": {
+        "name": "Ordinateur NetBIOS",
+        "help": "Nom NetBIOS de l'ordinateur serveur NTLMSSP issu des infos de cible du challenge"
+      },
+      "ntlm.nbDomainName": {
+        "name": "Domaine NetBIOS",
+        "help": "Nom de domaine NetBIOS du serveur NTLMSSP issu des infos de cible du challenge"
+      },
+      "ntlm.targetName": {
+        "name": "Nom de la cible",
+        "help": "Nom de cible annoncé par le serveur NTLMSSP (Type 2)"
+      },
+      "ntlm.type": {
+        "name": "Type de message",
+        "help": "Type de message NTLMSSP : 1=Negotiate, 2=Challenge, 3=Authenticate"
+      },
+      "ntlm.version": {
+        "name": "Version",
+        "help": "Version de l'OS client/serveur NTLMSSP (major.minor.build)"
+      },
+      "oui.dst": {
+        "name": "OUI dest",
+        "help": "OUI Ethernet de destination pour la session"
+      },
+      "oui.src": {
+        "name": "OUI source",
+        "help": "OUI Ethernet source pour la session"
+      },
+      "outerip": {
+        "name": "IP externe source ou dest",
+        "help": "Raccourci pour outerip.src ou outerip.dst"
+      },
+      "outerip.dst": {
+        "name": "IP externe dest",
+        "help": "IP externe de destination pour la session"
+      },
+      "outerip.src": {
+        "name": "IP externe source",
+        "help": "IP externe Ethernet source pour la session"
+      },
+      "outermac": {
+        "name": "MAC externe source ou dest",
+        "help": "Raccourci pour outermac.src ou outermac.dst"
+      },
+      "outermac.dst": {
+        "name": "MAC externe dest",
+        "help": "Adresses MAC Ethernet externes de destination définies pour la session"
+      },
+      "outermac.src": {
+        "name": "MAC externe source",
+        "help": "Adresses MAC Ethernet externes source définies pour la session"
+      },
+      "outeroui.dst": {
+        "name": "OUI externe dest",
+        "help": "OUI Ethernet externe de destination pour la session"
+      },
+      "outeroui.src": {
+        "name": "OUI externe source",
+        "help": "OUI Ethernet externe source pour la session"
+      },
+      "packets": {
+        "name": "Paquets",
+        "help": "Nombre total de paquets envoyés ET reçus dans une session"
+      },
+      "packets.dst": {
+        "name": "Paquets dest",
+        "help": "Nombre total de paquets envoyés par la destination dans une session"
+      },
+      "packets.src": {
+        "name": "Paquets source",
+        "help": "Nombre total de paquets envoyés par la source dans une session"
+      },
+      "payload8.dst.hex": {
+        "name": "Charge utile dest hex",
+        "help": "8 premiers octets de la charge utile de destination en hexadécimal"
+      },
+      "payload8.dst.utf8": {
+        "name": "Charge utile dest UTF8",
+        "help": "8 premiers octets de la charge utile de destination en utf8"
+      },
+      "payload8.hex": {
+        "name": "Charge utile hex",
+        "help": "8 premiers octets de la charge utile en hexadécimal"
+      },
+      "payload8.src.hex": {
+        "name": "Charge utile source hex",
+        "help": "8 premiers octets de la charge utile source en hexadécimal"
+      },
+      "payload8.src.utf8": {
+        "name": "Charge utile source UTF8",
+        "help": "8 premiers octets de la charge utile source en utf8"
+      },
+      "payload8.utf8": {
+        "name": "Charge utile UTF8",
+        "help": "8 premiers octets de la charge utile en utf8"
+      },
+      "port": {
+        "name": "Tous les champs port",
+        "help": "Rechercher dans tous les champs port"
+      },
+      "port.dst": {
+        "name": "Port dest",
+        "help": "Port de destination"
+      },
+      "port.src": {
+        "name": "Port source",
+        "help": "Port source"
+      },
+      "protocols": {
+        "name": "Protocoles",
+        "help": "Protocoles définis pour la session"
+      },
+      "region.dst": {
+        "name": "Région dest",
+        "help": "Région ISO de l'IP de destination"
+      },
+      "region.src": {
+        "name": "Région source",
+        "help": "Région ISO de l'IP source"
+      },
+      "rir": {
+        "name": "Tous les champs RIR",
+        "help": "Rechercher dans tous les champs RIR"
+      },
+      "rootId": {
+        "name": "ID racine Arkime",
+        "help": "ID Arkime de la première session d'un flux multi-sessions"
+      },
+      "scrubbed.by": {
+        "name": "Nettoyé par",
+        "help": "Les données SPI ont été nettoyées par"
+      },
+      "session.length": {
+        "name": "Durée de session",
+        "help": "Durée de la session jusqu'à présent, en millisecondes"
+      },
+      "session.segments": {
+        "name": "Segments de session",
+        "help": "Nombre de segments dans la session jusqu'à présent"
+      },
+      "source.as.number": {
+        "name": "Numéro ASN source",
+        "help": "Numéro ASN GeoIP calculé à partir de l'IP source"
+      },
+      "source.as.organization.name": {
+        "name": "Nom ASN source",
+        "help": "Nom ASN GeoIP calculé à partir de l'IP source"
+      },
+      "srcNode": {
+        "name": "Nœud source Arkime",
+        "help": "Nom du nœud Arkime source sur lequel la session a été enregistrée lors de l'envoi vers un cluster"
+      },
+      "starttime": {
+        "name": "Heure de début",
+        "help": "Heure de début de la session"
+      },
+      "stoptime": {
+        "name": "Heure de fin",
+        "help": "Heure de fin de la session"
+      },
+      "tags": {
+        "name": "Tags",
+        "help": "Tags définis pour la session"
+      },
+      "tcp.srcISNCnt": {
+        "name": "Nombre d'ISN source TCP",
+        "help": "Nombre de SYN source dont le numéro de séquence initial diffère du premier, plus le SYN initial ; une valeur supérieure à un indique que plusieurs tentatives de connexion ont été fusionnées dans cette session. Les retransmissions du premier SYN ne sont pas comptées, mais celles d'une tentative ultérieure le sont"
+      },
+      "tcp.synAckValidated": {
+        "name": "SYN-ACK TCP validé",
+        "help": "Vrai si un ack a acquitté le numéro de séquence initial du syn-ack de l'autre côté, ce que les seuls compteurs de drapeaux ne prouvent pas"
+      },
+      "tcp.synValidated": {
+        "name": "SYN TCP validé",
+        "help": "Vrai si un syn-ack a acquitté le numéro de séquence initial d'un syn réellement observé dans cette session"
+      },
+      "tcpflags.ack": {
+        "name": "Drapeau TCP ACK",
+        "help": "Nombre de paquets avec uniquement le drapeau ACK positionné"
+      },
+      "tcpflags.ae": {
+        "name": "Drapeau TCP AE",
+        "help": "Nombre de paquets avec le drapeau AE (Accurate ECN) positionné"
+      },
+      "tcpflags.cwr": {
+        "name": "Drapeau TCP CWR",
+        "help": "Nombre de paquets avec le drapeau CWR positionné"
+      },
+      "tcpflags.dstZero": {
+        "name": "Fenêtre nulle dest TCP",
+        "help": "Nombre de paquets de la destination annonçant une fenêtre de réception nulle, hors RST"
+      },
+      "tcpflags.ece": {
+        "name": "Drapeau TCP ECE",
+        "help": "Nombre de paquets avec le drapeau ECE positionné"
+      },
+      "tcpflags.fin": {
+        "name": "Drapeau TCP FIN",
+        "help": "Nombre de paquets avec le drapeau FIN positionné"
+      },
+      "tcpflags.psh": {
+        "name": "Drapeau TCP PSH",
+        "help": "Nombre de paquets avec le drapeau PSH positionné"
+      },
+      "tcpflags.rst": {
+        "name": "Drapeau TCP RST",
+        "help": "Nombre de paquets avec le drapeau RST positionné"
+      },
+      "tcpflags.srcZero": {
+        "name": "Fenêtre nulle source TCP",
+        "help": "Nombre de paquets de la source annonçant une fenêtre de réception nulle, hors RST"
+      },
+      "tcpflags.syn": {
+        "name": "Drapeau TCP SYN",
+        "help": "Nombre de paquets avec SYN et sans le drapeau ACK positionné"
+      },
+      "tcpflags.syn-ack": {
+        "name": "Drapeau TCP SYN-ACK",
+        "help": "Nombre de paquets avec les drapeaux SYN et ACK positionnés"
+      },
+      "tcpflags.urg": {
+        "name": "Drapeau TCP URG",
+        "help": "Nombre de paquets avec le drapeau URG positionné"
+      },
+      "tcpseq.dst": {
+        "name": "Séq dest TCP",
+        "help": "Numéro de séquence SYN-ACK de la destination"
+      },
+      "tcpseq.src": {
+        "name": "Séq source TCP",
+        "help": "Numéro de séquence SYN de la source"
+      },
+      "ttl.dst": {
+        "name": "TTL dest",
+        "help": "TTL IP de destination pour les premiers paquets"
+      },
+      "ttl.src": {
+        "name": "TTL source",
+        "help": "TTL IP source pour les premiers paquets"
+      },
+      "user": {
+        "name": "Utilisateur",
+        "help": "Utilisateur externe défini pour la session"
+      },
+      "view": {
+        "name": "Nom de vue",
+        "help": "Nom de vue Arkime"
+      },
+      "vlan": {
+        "name": "VLAN",
+        "help": "Valeur VLAN"
+      },
+      "vlan.dot1ad": {
+        "name": "VLAN dot1ad",
+        "help": "VLAN dot1ad"
+      },
+      "vlan.dot1q": {
+        "name": "VLAN dot1q",
+        "help": "VLAN dot1q"
+      },
+      "vni": {
+        "name": "VNI",
+        "help": "Valeur VNI"
+      }
+    },
+    "strings": {
+      "session.ack": "ACK",
+      "session.ae": "AE",
+      "session.bytes": "Octets",
+      "session.cluster": "Cluster",
+      "session.code": "Code",
+      "session.cwr": "CWR",
+      "session.databytes": "Octets de données",
+      "session.db": "BD",
+      "session.dot1ad": "dot1ad",
+      "session.dot1q": "dot1q",
+      "session.dscp": "DSCP",
+      "session.dst": "Dest",
+      "session.dstEthernet": "Ethernet dest",
+      "session.dstIpPort": "IP/Port dest",
+      "session.dstOuterLayer": "Couche externe dest",
+      "session.ece": "ECE",
+      "session.fin": "FIN",
+      "session.icmp": "ICMP",
+      "session.id": "Id",
+      "session.ip": "IP",
+      "session.ipTtl": "TTL IP",
+      "session.mac": "MAC",
+      "session.oui": "OUI",
+      "session.packets": "Paquets",
+      "session.payload8": "Payload8",
+      "session.psh": "PSH",
+      "session.rst": "RST",
+      "session.scrubbedAt": "le",
+      "session.scrubbedByUser": "Par l'utilisateur Arkime",
+      "session.socksDst": "Dest SOCKS",
+      "session.socksHost": "Hôte SOCKS",
+      "session.src": "Source",
+      "session.srcEthernet": "Ethernet source",
+      "session.srcISNCount": "Nombre d'ISN source",
+      "session.srcIpPort": "IP/Port source",
+      "session.srcOuterLayer": "Couche externe source",
+      "session.syn": "SYN",
+      "session.synACK": "SYN-ACK",
+      "session.synACKValidated": "SYN-ACK validé",
+      "session.synValidated": "SYN validé",
+      "session.tcpFlags": "Drapeaux TCP",
+      "session.tcpHandshake": "Poignée de main TCP",
+      "session.tcpInitialSeq": "Séquence initiale TCP",
+      "session.time": "Heure",
+      "session.title": "Général",
+      "session.type": "Type",
+      "session.urg": "URG",
+      "session.vlan": "VLAN"
+    }
+  },
+  "ja": {
+    "groups": {
+      "ntlm": "NTLM"
+    },
+    "fields": {
+      "asn": {
+        "name": "全 ASN フィールド",
+        "help": "すべての ASN フィールドを検索"
+      },
+      "asset": {
+        "name": "アセット",
+        "help": "アセット名"
+      },
+      "bytes": {
+        "name": "バイト",
+        "help": "セッションで送受信された生バイトの合計数"
+      },
+      "bytes.dst": {
+        "name": "送信先バイト",
+        "help": "セッションで送信先が送信した生バイトの合計数"
+      },
+      "bytes.src": {
+        "name": "送信元バイト",
+        "help": "セッションで送信元が送信した生バイトの合計数"
+      },
+      "city.dst": {
+        "name": "送信先都市",
+        "help": "送信先 IP の都市名"
+      },
+      "city.src": {
+        "name": "送信元都市",
+        "help": "送信元 IP の都市名"
+      },
+      "communityId": {
+        "name": "Community ID",
+        "help": "Community ID フローハッシュ"
+      },
+      "country": {
+        "name": "全国フィールド",
+        "help": "すべての国フィールドを検索"
+      },
+      "country.dst": {
+        "name": "送信先国",
+        "help": "送信先の国"
+      },
+      "country.src": {
+        "name": "送信元国",
+        "help": "送信元の国"
+      },
+      "crypto.kex": {
+        "name": "鍵交換",
+        "help": "双方が合意した鍵交換の量子耐性：classical（なし）、hybrid（耐量子と従来方式の組み合わせ）、pqc（耐量子のみ）、または unknown（Arkime が名前を持たない方式）"
+      },
+      "crypto.kex.offer": {
+        "name": "提示された鍵交換",
+        "help": "クライアントまたはイニシエーターが提示した鍵交換の量子耐性：classical、hybrid、pqc、unknown"
+      },
+      "databytes": {
+        "name": "データバイト",
+        "help": "セッションで送受信されたデータバイトの合計数"
+      },
+      "databytes.dst": {
+        "name": "送信先データバイト",
+        "help": "セッションで送信先が送信したデータバイトの合計数"
+      },
+      "databytes.src": {
+        "name": "送信元データバイト",
+        "help": "セッションで送信元が送信したデータバイトの合計数"
+      },
+      "dbTimestamp": {
+        "name": "DB タイムスタンプ",
+        "help": "セッションがデータベースに書き込まれた時刻"
+      },
+      "destination.as.number": {
+        "name": "送信先 ASN 番号",
+        "help": "送信先 IP から算出された GeoIP ASN 番号"
+      },
+      "destination.as.organization.name": {
+        "name": "送信先 ASN 名",
+        "help": "送信先 IP から算出された GeoIP ASN 名"
+      },
+      "dscp.dst": {
+        "name": "送信先 DSCP",
+        "help": "セッションに設定された送信先のゼロ以外の DiffServ クラスセレクター"
+      },
+      "dscp.src": {
+        "name": "送信元 DSCP",
+        "help": "セッションに設定された送信元のゼロ以外の DiffServ クラスセレクター"
+      },
+      "encrypted": {
+        "name": "暗号化",
+        "help": "ハンドシェイクを完了し、セッションを暗号化トラフィックに切り替えたプロトコル"
+      },
+      "ethertype": {
+        "name": "Ethertype",
+        "help": "イーサネットプロトコルタイプ"
+      },
+      "file": {
+        "name": "ファイル名",
+        "help": "Arkime オフライン pcap ファイル名"
+      },
+      "host": {
+        "name": "全ホストフィールド",
+        "help": "すべてのホストフィールドを検索"
+      },
+      "huntId": {
+        "name": "ハント ID",
+        "help": "このセッションに一致したパケット検索ジョブの ID"
+      },
+      "huntName": {
+        "name": "ハント名",
+        "help": "このセッションに一致したパケット検索ジョブの名前"
+      },
+      "id": {
+        "name": "Arkime ID",
+        "help": "セッションの Arkime ID"
+      },
+      "initRTT": {
+        "name": "初期 RTT",
+        "help": "初期ラウンドトリップ時間。SYN と ACK のタイムスタンプの差を 2 で割った値（ミリ秒）"
+      },
+      "ip": {
+        "name": "全 IP フィールド",
+        "help": "すべての IP フィールドを検索"
+      },
+      "ip.dst": {
+        "name": "送信先 IP",
+        "help": "送信先 IP"
+      },
+      "ip.protocol": {
+        "name": "IP プロトコル",
+        "help": "IP プロトコル番号またはわかりやすい名前"
+      },
+      "ip.src": {
+        "name": "送信元 IP",
+        "help": "送信元 IP"
+      },
+      "ip.srcdst": {
+        "name": "送信元または送信先 IP",
+        "help": "ip.src または ip.dst の省略形で、セッションの 2 つのエンドポイント（ip はすべての IP フィールドを検索）"
+      },
+      "mac": {
+        "name": "送信元または送信先 MAC",
+        "help": "mac.src または mac.dst の省略形"
+      },
+      "mac.dst": {
+        "name": "送信先 MAC",
+        "help": "セッションに設定された送信先イーサネット MAC アドレス"
+      },
+      "mac.src": {
+        "name": "送信元 MAC",
+        "help": "セッションに設定された送信元イーサネット MAC アドレス"
+      },
+      "node": {
+        "name": "Arkime ノード",
+        "help": "セッションが記録された Arkime ノード名"
+      },
+      "ntlm.dnsComputerName": {
+        "name": "DNS コンピューター",
+        "help": "チャレンジのターゲット情報からの NTLMSSP サーバー DNS コンピューター名"
+      },
+      "ntlm.dnsDomainName": {
+        "name": "DNS ドメイン",
+        "help": "チャレンジのターゲット情報からの NTLMSSP サーバー DNS ドメイン名"
+      },
+      "ntlm.dnsTreeName": {
+        "name": "DNS ツリー",
+        "help": "チャレンジのターゲット情報からの NTLMSSP サーバー DNS ツリー名"
+      },
+      "ntlm.domain": {
+        "name": "ドメイン",
+        "help": "NTLMSSP ドメインまたはターゲットレルム"
+      },
+      "ntlm.host": {
+        "name": "ホスト",
+        "help": "NTLMSSP ワークステーション/ホスト名"
+      },
+      "ntlm.nbComputerName": {
+        "name": "NetBIOS コンピューター",
+        "help": "チャレンジのターゲット情報からの NTLMSSP サーバー NetBIOS コンピューター名"
+      },
+      "ntlm.nbDomainName": {
+        "name": "NetBIOS ドメイン",
+        "help": "チャレンジのターゲット情報からの NTLMSSP サーバー NetBIOS ドメイン名"
+      },
+      "ntlm.targetName": {
+        "name": "ターゲット名",
+        "help": "NTLMSSP サーバーが通知したターゲット名（Type 2）"
+      },
+      "ntlm.type": {
+        "name": "メッセージタイプ",
+        "help": "NTLMSSP メッセージタイプ：1=Negotiate、2=Challenge、3=Authenticate"
+      },
+      "ntlm.version": {
+        "name": "バージョン",
+        "help": "NTLMSSP クライアント/サーバーの OS バージョン（major.minor.build）"
+      },
+      "oui.dst": {
+        "name": "送信先 OUI",
+        "help": "セッションの送信先イーサネット OUI"
+      },
+      "oui.src": {
+        "name": "送信元 OUI",
+        "help": "セッションの送信元イーサネット OUI"
+      },
+      "outerip": {
+        "name": "送信元または送信先外側 IP",
+        "help": "outerip.src または outerip.dst の省略形"
+      },
+      "outerip.dst": {
+        "name": "送信先外側 IP",
+        "help": "セッションの送信先外側 IP"
+      },
+      "outerip.src": {
+        "name": "送信元外側 IP",
+        "help": "セッションの送信元外側 IP"
+      },
+      "outermac": {
+        "name": "送信元または送信先外側 MAC",
+        "help": "outermac.src または outermac.dst の省略形"
+      },
+      "outermac.dst": {
+        "name": "送信先外側 MAC",
+        "help": "セッションに設定された送信先イーサネット外側 MAC アドレス"
+      },
+      "outermac.src": {
+        "name": "送信元外側 MAC",
+        "help": "セッションに設定された送信元イーサネット外側 MAC アドレス"
+      },
+      "outeroui.dst": {
+        "name": "送信先外側 OUI",
+        "help": "セッションの送信先イーサネット外側 OUI"
+      },
+      "outeroui.src": {
+        "name": "送信元外側 OUI",
+        "help": "セッションの送信元イーサネット外側 OUI"
+      },
+      "packets": {
+        "name": "パケット",
+        "help": "セッションで送受信されたパケットの合計数"
+      },
+      "packets.dst": {
+        "name": "送信先パケット",
+        "help": "セッションで送信先が送信したパケットの合計数"
+      },
+      "packets.src": {
+        "name": "送信元パケット",
+        "help": "セッションで送信元が送信したパケットの合計数"
+      },
+      "payload8.dst.hex": {
+        "name": "ペイロード送信先 Hex",
+        "help": "送信先ペイロードの先頭 8 バイト（16 進数）"
+      },
+      "payload8.dst.utf8": {
+        "name": "ペイロード送信先 UTF8",
+        "help": "送信先ペイロードの先頭 8 バイト（UTF-8）"
+      },
+      "payload8.hex": {
+        "name": "ペイロード Hex",
+        "help": "ペイロードの先頭 8 バイト（16 進数）"
+      },
+      "payload8.src.hex": {
+        "name": "ペイロード送信元 Hex",
+        "help": "送信元ペイロードの先頭 8 バイト（16 進数）"
+      },
+      "payload8.src.utf8": {
+        "name": "ペイロード送信元 UTF8",
+        "help": "送信元ペイロードの先頭 8 バイト（UTF-8）"
+      },
+      "payload8.utf8": {
+        "name": "ペイロード UTF8",
+        "help": "ペイロードの先頭 8 バイト（UTF-8）"
+      },
+      "port": {
+        "name": "全ポートフィールド",
+        "help": "すべてのポートフィールドを検索"
+      },
+      "port.dst": {
+        "name": "送信先ポート",
+        "help": "送信先ポート"
+      },
+      "port.src": {
+        "name": "送信元ポート",
+        "help": "送信元ポート"
+      },
+      "protocols": {
+        "name": "プロトコル",
+        "help": "セッションに設定されたプロトコル"
+      },
+      "region.dst": {
+        "name": "送信先地域",
+        "help": "送信先 IP の地域 ISO コード"
+      },
+      "region.src": {
+        "name": "送信元地域",
+        "help": "送信元 IP の地域 ISO コード"
+      },
+      "rir": {
+        "name": "全 RIR フィールド",
+        "help": "すべての RIR フィールドを検索"
+      },
+      "rootId": {
+        "name": "Arkime ルート ID",
+        "help": "マルチセッションストリームの最初のセッションの Arkime ID"
+      },
+      "scrubbed.by": {
+        "name": "スクラブ実行者",
+        "help": "SPI データをスクラブしたユーザー"
+      },
+      "session.length": {
+        "name": "セッション長",
+        "help": "現時点までのセッション長（ミリ秒）"
+      },
+      "session.segments": {
+        "name": "セッションセグメント",
+        "help": "現時点までのセッション内のセグメント数"
+      },
+      "source.as.number": {
+        "name": "送信元 ASN 番号",
+        "help": "送信元 IP から算出された GeoIP ASN 番号"
+      },
+      "source.as.organization.name": {
+        "name": "送信元 ASN 名",
+        "help": "送信元 IP から算出された GeoIP ASN 名"
+      },
+      "srcNode": {
+        "name": "Arkime 送信元ノード",
+        "help": "send to cluster 使用時にセッションが記録された送信元 Arkime ノード名"
+      },
+      "starttime": {
+        "name": "開始時刻",
+        "help": "セッション開始時刻"
+      },
+      "stoptime": {
+        "name": "停止時刻",
+        "help": "セッション停止時刻"
+      },
+      "tags": {
+        "name": "タグ",
+        "help": "セッションに設定されたタグ"
+      },
+      "tcp.srcISNCnt": {
+        "name": "TCP 送信元 ISN 数",
+        "help": "初期シーケンス番号が最初のものと異なる送信元 SYN の数に、最初の SYN を加えた値。1 より大きい場合は、複数の接続試行がこのセッションに統合されたことを示します。最初の SYN の再送はカウントされませんが、後の試行の再送はカウントされます"
+      },
+      "tcp.synAckValidated": {
+        "name": "TCP SYN-ACK 検証済み",
+        "help": "ACK が相手側の SYN-ACK の初期シーケンス番号を確認応答した場合に true（フラグ数だけでは証明できません）"
+      },
+      "tcp.synValidated": {
+        "name": "TCP SYN 検証済み",
+        "help": "SYN-ACK がこのセッションで実際に観測された SYN の初期シーケンス番号を確認応答した場合に true"
+      },
+      "tcpflags.ack": {
+        "name": "TCP フラグ ACK",
+        "help": "ACK フラグのみが設定されたパケットの数"
+      },
+      "tcpflags.ae": {
+        "name": "TCP フラグ AE",
+        "help": "AE（Accurate ECN）フラグが設定されたパケットの数"
+      },
+      "tcpflags.cwr": {
+        "name": "TCP フラグ CWR",
+        "help": "CWR フラグが設定されたパケットの数"
+      },
+      "tcpflags.dstZero": {
+        "name": "TCP 送信先ゼロウィンドウ",
+        "help": "受信ウィンドウ 0 を通知した送信先からのパケット数（RST を除く）"
+      },
+      "tcpflags.ece": {
+        "name": "TCP フラグ ECE",
+        "help": "ECE フラグが設定されたパケットの数"
+      },
+      "tcpflags.fin": {
+        "name": "TCP フラグ FIN",
+        "help": "FIN フラグが設定されたパケットの数"
+      },
+      "tcpflags.psh": {
+        "name": "TCP フラグ PSH",
+        "help": "PSH フラグが設定されたパケットの数"
+      },
+      "tcpflags.rst": {
+        "name": "TCP フラグ RST",
+        "help": "RST フラグが設定されたパケットの数"
+      },
+      "tcpflags.srcZero": {
+        "name": "TCP 送信元ゼロウィンドウ",
+        "help": "受信ウィンドウ 0 を通知した送信元からのパケット数（RST を除く）"
+      },
+      "tcpflags.syn": {
+        "name": "TCP フラグ SYN",
+        "help": "SYN が設定され ACK フラグが設定されていないパケットの数"
+      },
+      "tcpflags.syn-ack": {
+        "name": "TCP フラグ SYN-ACK",
+        "help": "SYN と ACK フラグが設定されたパケットの数"
+      },
+      "tcpflags.urg": {
+        "name": "TCP フラグ URG",
+        "help": "URG フラグが設定されたパケットの数"
+      },
+      "tcpseq.dst": {
+        "name": "TCP 送信先シーケンス",
+        "help": "送信先の SYN-ACK シーケンス番号"
+      },
+      "tcpseq.src": {
+        "name": "TCP 送信元シーケンス",
+        "help": "送信元の SYN シーケンス番号"
+      },
+      "ttl.dst": {
+        "name": "TTL 送信先",
+        "help": "最初の数パケットの送信先 IP TTL"
+      },
+      "ttl.src": {
+        "name": "TTL 送信元",
+        "help": "最初の数パケットの送信元 IP TTL"
+      },
+      "user": {
+        "name": "ユーザー",
+        "help": "セッションに設定された外部ユーザー"
+      },
+      "view": {
+        "name": "ビュー名",
+        "help": "Arkime ビュー名"
+      },
+      "vlan": {
+        "name": "VLAN",
+        "help": "VLAN 値"
+      },
+      "vlan.dot1ad": {
+        "name": "VLAN dot1ad",
+        "help": "VLAN dot1ad"
+      },
+      "vlan.dot1q": {
+        "name": "VLAN dot1q",
+        "help": "VLAN dot1q"
+      },
+      "vni": {
+        "name": "VNI",
+        "help": "VNI 値"
+      }
+    },
+    "strings": {
+      "session.ack": "ACK",
+      "session.ae": "AE",
+      "session.bytes": "バイト",
+      "session.cluster": "クラスター",
+      "session.code": "コード",
+      "session.cwr": "CWR",
+      "session.databytes": "データバイト",
+      "session.db": "DB",
+      "session.dot1ad": "dot1ad",
+      "session.dot1q": "dot1q",
+      "session.dscp": "DSCP",
+      "session.dst": "送信先",
+      "session.dstEthernet": "送信先 Ethernet",
+      "session.dstIpPort": "送信先 IP/ポート",
+      "session.dstOuterLayer": "送信先外側レイヤー",
+      "session.ece": "ECE",
+      "session.fin": "FIN",
+      "session.icmp": "ICMP",
+      "session.id": "ID",
+      "session.ip": "IP",
+      "session.ipTtl": "IP TTL",
+      "session.mac": "MAC",
+      "session.oui": "OUI",
+      "session.packets": "パケット",
+      "session.payload8": "Payload8",
+      "session.psh": "PSH",
+      "session.rst": "RST",
+      "session.scrubbedAt": "日時",
+      "session.scrubbedByUser": "Arkime ユーザー",
+      "session.socksDst": "SOCKS 送信先",
+      "session.socksHost": "SOCKS ホスト",
+      "session.src": "送信元",
+      "session.srcEthernet": "送信元 Ethernet",
+      "session.srcISNCount": "送信元 ISN 数",
+      "session.srcIpPort": "送信元 IP/ポート",
+      "session.srcOuterLayer": "送信元外側レイヤー",
+      "session.syn": "SYN",
+      "session.synACK": "SYN-ACK",
+      "session.synACKValidated": "SYN-ACK 検証済み",
+      "session.synValidated": "SYN 検証済み",
+      "session.tcpFlags": "TCP フラグ",
+      "session.tcpHandshake": "TCP ハンドシェイク",
+      "session.tcpInitialSeq": "TCP 初期シーケンス",
+      "session.time": "時刻",
+      "session.title": "一般",
+      "session.type": "タイプ",
+      "session.urg": "URG",
+      "session.vlan": "VLAN"
+    }
+  },
+  "ko": {
+    "groups": {
+      "ntlm": "NTLM"
+    },
+    "fields": {
+      "asn": {
+        "name": "모든 ASN 필드",
+        "help": "모든 ASN 필드 검색"
+      },
+      "asset": {
+        "name": "자산",
+        "help": "자산 이름"
+      },
+      "bytes": {
+        "name": "바이트",
+        "help": "세션에서 송신 및 수신된 전체 원시 바이트 수"
+      },
+      "bytes.dst": {
+        "name": "목적지 바이트",
+        "help": "세션에서 목적지가 보낸 전체 원시 바이트 수"
+      },
+      "bytes.src": {
+        "name": "출발지 바이트",
+        "help": "세션에서 출발지가 보낸 전체 원시 바이트 수"
+      },
+      "city.dst": {
+        "name": "목적지 도시",
+        "help": "목적지 IP 도시 이름"
+      },
+      "city.src": {
+        "name": "출발지 도시",
+        "help": "출발지 IP 도시 이름"
+      },
+      "communityId": {
+        "name": "Community ID",
+        "help": "Community ID 흐름 해시"
+      },
+      "country": {
+        "name": "모든 국가 필드",
+        "help": "모든 국가 필드 검색"
+      },
+      "country.dst": {
+        "name": "목적지 국가",
+        "help": "목적지 국가"
+      },
+      "country.src": {
+        "name": "출발지 국가",
+        "help": "출발지 국가"
+      },
+      "crypto.kex": {
+        "name": "키 교환",
+        "help": "양측이 합의한 키 교환의 양자 내성: classical (없음), hybrid (포스트 양자와 고전 방식 결합), pqc (포스트 양자 단독) 또는 unknown (Arkime에 이름이 없는 방식)"
+      },
+      "crypto.kex.offer": {
+        "name": "제안된 키 교환",
+        "help": "클라이언트 또는 개시자가 제안한 키 교환의 양자 내성: classical, hybrid, pqc, unknown"
+      },
+      "databytes": {
+        "name": "데이터 바이트",
+        "help": "세션에서 송신 및 수신된 전체 데이터 바이트 수"
+      },
+      "databytes.dst": {
+        "name": "목적지 데이터 바이트",
+        "help": "세션에서 목적지가 보낸 전체 데이터 바이트 수"
+      },
+      "databytes.src": {
+        "name": "출발지 데이터 바이트",
+        "help": "세션에서 출발지가 보낸 전체 데이터 바이트 수"
+      },
+      "dbTimestamp": {
+        "name": "DB 타임스탬프",
+        "help": "세션이 데이터베이스에 기록된 타임스탬프"
+      },
+      "destination.as.number": {
+        "name": "목적지 ASN 번호",
+        "help": "목적지 IP로 계산한 GeoIP ASN 번호"
+      },
+      "destination.as.organization.name": {
+        "name": "목적지 ASN 이름",
+        "help": "목적지 IP로 계산한 GeoIP ASN 이름"
+      },
+      "dscp.dst": {
+        "name": "목적지 DSCP",
+        "help": "세션에 설정된 목적지의 0이 아닌 차등 서비스(DiffServ) 클래스 선택자"
+      },
+      "dscp.src": {
+        "name": "출발지 DSCP",
+        "help": "세션에 설정된 출발지의 0이 아닌 차등 서비스(DiffServ) 클래스 선택자"
+      },
+      "encrypted": {
+        "name": "암호화됨",
+        "help": "핸드셰이크를 완료하고 세션을 암호화된 트래픽으로 전환한 프로토콜"
+      },
+      "ethertype": {
+        "name": "이더타입",
+        "help": "이더넷 프로토콜 유형"
+      },
+      "file": {
+        "name": "파일명",
+        "help": "Arkime 오프라인 pcap 파일명"
+      },
+      "host": {
+        "name": "모든 호스트 필드",
+        "help": "모든 호스트 필드 검색"
+      },
+      "huntId": {
+        "name": "사냥 ID",
+        "help": "이 세션과 일치한 패킷 검색 작업의 ID"
+      },
+      "huntName": {
+        "name": "사냥 이름",
+        "help": "이 세션과 일치한 패킷 검색 작업의 이름"
+      },
+      "id": {
+        "name": "Arkime ID",
+        "help": "세션의 Arkime ID"
+      },
+      "initRTT": {
+        "name": "초기 RTT",
+        "help": "초기 왕복 시간, SYN과 ACK 타임스탬프 차이를 2로 나눈 값(ms)"
+      },
+      "ip": {
+        "name": "모든 IP 필드",
+        "help": "모든 IP 필드 검색"
+      },
+      "ip.dst": {
+        "name": "목적지 IP",
+        "help": "목적지 IP"
+      },
+      "ip.protocol": {
+        "name": "IP 프로토콜",
+        "help": "IP 프로토콜 번호 또는 이름"
+      },
+      "ip.src": {
+        "name": "출발지 IP",
+        "help": "출발지 IP"
+      },
+      "ip.srcdst": {
+        "name": "출발지 또는 목적지 IP",
+        "help": "ip.src 또는 ip.dst의 축약형으로, 세션의 두 엔드포인트 (ip는 모든 IP 필드를 검색)"
+      },
+      "mac": {
+        "name": "출발지 또는 목적지 MAC",
+        "help": "mac.src 또는 mac.dst의 축약형"
+      },
+      "mac.dst": {
+        "name": "목적지 MAC",
+        "help": "세션에 설정된 목적지 이더넷 MAC 주소"
+      },
+      "mac.src": {
+        "name": "출발지 MAC",
+        "help": "세션에 설정된 출발지 이더넷 MAC 주소"
+      },
+      "node": {
+        "name": "Arkime 노드",
+        "help": "세션이 기록된 Arkime 노드 이름"
+      },
+      "ntlm.dnsComputerName": {
+        "name": "DNS 컴퓨터",
+        "help": "챌린지 대상 정보의 NTLMSSP 서버 DNS 컴퓨터 이름"
+      },
+      "ntlm.dnsDomainName": {
+        "name": "DNS 도메인",
+        "help": "챌린지 대상 정보의 NTLMSSP 서버 DNS 도메인 이름"
+      },
+      "ntlm.dnsTreeName": {
+        "name": "DNS 트리",
+        "help": "챌린지 대상 정보의 NTLMSSP 서버 DNS 트리 이름"
+      },
+      "ntlm.domain": {
+        "name": "도메인",
+        "help": "NTLMSSP 도메인 또는 대상 영역"
+      },
+      "ntlm.host": {
+        "name": "호스트",
+        "help": "NTLMSSP 워크스테이션/호스트 이름"
+      },
+      "ntlm.nbComputerName": {
+        "name": "NetBIOS 컴퓨터",
+        "help": "챌린지 대상 정보의 NTLMSSP 서버 NetBIOS 컴퓨터 이름"
+      },
+      "ntlm.nbDomainName": {
+        "name": "NetBIOS 도메인",
+        "help": "챌린지 대상 정보의 NTLMSSP 서버 NetBIOS 도메인 이름"
+      },
+      "ntlm.targetName": {
+        "name": "대상 이름",
+        "help": "NTLMSSP 서버가 알린 대상 이름 (Type 2)"
+      },
+      "ntlm.type": {
+        "name": "메시지 유형",
+        "help": "NTLMSSP 메시지 유형: 1=Negotiate, 2=Challenge, 3=Authenticate"
+      },
+      "ntlm.version": {
+        "name": "버전",
+        "help": "NTLMSSP 클라이언트/서버 OS 버전 (major.minor.build)"
+      },
+      "oui.dst": {
+        "name": "목적지 OUI",
+        "help": "세션의 목적지 이더넷 OUI"
+      },
+      "oui.src": {
+        "name": "출발지 OUI",
+        "help": "세션의 출발지 이더넷 OUI"
+      },
+      "outerip": {
+        "name": "출발지 또는 목적지 외부 IP",
+        "help": "outerip.src 또는 outerip.dst의 축약형"
+      },
+      "outerip.dst": {
+        "name": "목적지 외부 IP",
+        "help": "세션의 목적지 외부 IP"
+      },
+      "outerip.src": {
+        "name": "출발지 외부 IP",
+        "help": "세션의 출발지 이더넷 외부 IP"
+      },
+      "outermac": {
+        "name": "출발지 또는 목적지 외부 MAC",
+        "help": "outermac.src 또는 outermac.dst의 축약형"
+      },
+      "outermac.dst": {
+        "name": "목적지 외부 MAC",
+        "help": "세션에 설정된 목적지 이더넷 외부 MAC 주소"
+      },
+      "outermac.src": {
+        "name": "출발지 외부 MAC",
+        "help": "세션에 설정된 출발지 이더넷 외부 MAC 주소"
+      },
+      "outeroui.dst": {
+        "name": "목적지 외부 OUI",
+        "help": "세션의 목적지 이더넷 외부 OUI"
+      },
+      "outeroui.src": {
+        "name": "출발지 외부 OUI",
+        "help": "세션의 출발지 이더넷 외부 OUI"
+      },
+      "packets": {
+        "name": "패킷",
+        "help": "세션에서 송신 및 수신된 전체 패킷 수"
+      },
+      "packets.dst": {
+        "name": "목적지 패킷",
+        "help": "세션에서 목적지가 보낸 전체 패킷 수"
+      },
+      "packets.src": {
+        "name": "출발지 패킷",
+        "help": "세션에서 출발지가 보낸 전체 패킷 수"
+      },
+      "payload8.dst.hex": {
+        "name": "페이로드 목적지 Hex",
+        "help": "목적지 페이로드의 처음 8바이트 (16진수)"
+      },
+      "payload8.dst.utf8": {
+        "name": "페이로드 목적지 UTF8",
+        "help": "목적지 페이로드의 처음 8바이트 (UTF-8)"
+      },
+      "payload8.hex": {
+        "name": "페이로드 Hex",
+        "help": "페이로드의 처음 8바이트 (16진수)"
+      },
+      "payload8.src.hex": {
+        "name": "페이로드 출발지 Hex",
+        "help": "출발지 페이로드의 처음 8바이트 (16진수)"
+      },
+      "payload8.src.utf8": {
+        "name": "페이로드 출발지 UTF8",
+        "help": "출발지 페이로드의 처음 8바이트 (UTF-8)"
+      },
+      "payload8.utf8": {
+        "name": "페이로드 UTF8",
+        "help": "페이로드의 처음 8바이트 (UTF-8)"
+      },
+      "port": {
+        "name": "모든 포트 필드",
+        "help": "모든 포트 필드 검색"
+      },
+      "port.dst": {
+        "name": "목적지 포트",
+        "help": "목적지 포트"
+      },
+      "port.src": {
+        "name": "출발지 포트",
+        "help": "출발지 포트"
+      },
+      "protocols": {
+        "name": "프로토콜",
+        "help": "세션에 설정된 프로토콜"
+      },
+      "region.dst": {
+        "name": "목적지 지역",
+        "help": "목적지 IP 지역 ISO 코드"
+      },
+      "region.src": {
+        "name": "출발지 지역",
+        "help": "출발지 IP 지역 ISO 코드"
+      },
+      "rir": {
+        "name": "모든 RIR 필드",
+        "help": "모든 RIR 필드 검색"
+      },
+      "rootId": {
+        "name": "Arkime 루트 ID",
+        "help": "다중 세션 스트림에서 첫 번째 세션의 Arkime ID"
+      },
+      "scrubbed.by": {
+        "name": "스크럽 주체",
+        "help": "SPI 데이터를 스크럽한 주체"
+      },
+      "session.length": {
+        "name": "세션 길이",
+        "help": "현재까지의 세션 길이(밀리초)"
+      },
+      "session.segments": {
+        "name": "세션 세그먼트",
+        "help": "현재까지 세션의 세그먼트 수"
+      },
+      "source.as.number": {
+        "name": "출발지 ASN 번호",
+        "help": "출발지 IP로 계산한 GeoIP ASN 번호"
+      },
+      "source.as.organization.name": {
+        "name": "출발지 ASN 이름",
+        "help": "출발지 IP로 계산한 GeoIP ASN 이름"
+      },
+      "srcNode": {
+        "name": "Arkime 출발지 노드",
+        "help": "send to cluster 사용 시 세션이 기록된 출발지 Arkime 노드 이름"
+      },
+      "starttime": {
+        "name": "시작 시간",
+        "help": "세션 시작 시간"
+      },
+      "stoptime": {
+        "name": "종료 시간",
+        "help": "세션 종료 시간"
+      },
+      "tags": {
+        "name": "태그",
+        "help": "세션에 설정된 태그"
+      },
+      "tcp.srcISNCnt": {
+        "name": "TCP 출발지 ISN 개수",
+        "help": "초기 시퀀스 번호가 첫 번째와 다른 출발지 SYN 수에 초기 SYN을 더한 값. 1보다 크면 여러 연결 시도가 이 세션에 병합되었음을 나타냄. 첫 번째 SYN의 재전송은 세지 않지만 이후 시도의 재전송은 셈"
+      },
+      "tcp.synAckValidated": {
+        "name": "TCP SYN-ACK 검증됨",
+        "help": "ACK가 상대측 SYN-ACK의 초기 시퀀스 번호를 확인 응답했으면 참. 플래그 개수만으로는 이를 증명할 수 없음"
+      },
+      "tcp.synValidated": {
+        "name": "TCP SYN 검증됨",
+        "help": "SYN-ACK가 이 세션에서 실제로 관찰된 SYN의 초기 시퀀스 번호를 확인 응답했으면 참"
+      },
+      "tcpflags.ack": {
+        "name": "TCP 플래그 ACK",
+        "help": "ACK 플래그만 설정된 패킷 수"
+      },
+      "tcpflags.ae": {
+        "name": "TCP 플래그 AE",
+        "help": "AE (Accurate ECN) 플래그가 설정된 패킷 수"
+      },
+      "tcpflags.cwr": {
+        "name": "TCP 플래그 CWR",
+        "help": "CWR 플래그가 설정된 패킷 수"
+      },
+      "tcpflags.dstZero": {
+        "name": "TCP 목적지 제로 윈도우",
+        "help": "목적지에서 수신 윈도우 0을 알린 패킷 수 (RST 제외)"
+      },
+      "tcpflags.ece": {
+        "name": "TCP 플래그 ECE",
+        "help": "ECE 플래그가 설정된 패킷 수"
+      },
+      "tcpflags.fin": {
+        "name": "TCP 플래그 FIN",
+        "help": "FIN 플래그가 설정된 패킷 수"
+      },
+      "tcpflags.psh": {
+        "name": "TCP 플래그 PSH",
+        "help": "PSH 플래그가 설정된 패킷 수"
+      },
+      "tcpflags.rst": {
+        "name": "TCP 플래그 RST",
+        "help": "RST 플래그가 설정된 패킷 수"
+      },
+      "tcpflags.srcZero": {
+        "name": "TCP 출발지 제로 윈도우",
+        "help": "출발지에서 수신 윈도우 0을 알린 패킷 수 (RST 제외)"
+      },
+      "tcpflags.syn": {
+        "name": "TCP 플래그 SYN",
+        "help": "SYN이 설정되고 ACK 플래그는 없는 패킷 수"
+      },
+      "tcpflags.syn-ack": {
+        "name": "TCP 플래그 SYN-ACK",
+        "help": "SYN과 ACK 플래그가 설정된 패킷 수"
+      },
+      "tcpflags.urg": {
+        "name": "TCP 플래그 URG",
+        "help": "URG 플래그가 설정된 패킷 수"
+      },
+      "tcpseq.dst": {
+        "name": "TCP 목적지 시퀀스",
+        "help": "목적지 SYN-ACK 시퀀스 번호"
+      },
+      "tcpseq.src": {
+        "name": "TCP 출발지 시퀀스",
+        "help": "출발지 SYN 시퀀스 번호"
+      },
+      "ttl.dst": {
+        "name": "TTL 목적지",
+        "help": "처음 몇 개 패킷의 목적지 IP TTL"
+      },
+      "ttl.src": {
+        "name": "TTL 출발지",
+        "help": "처음 몇 개 패킷의 출발지 IP TTL"
+      },
+      "user": {
+        "name": "사용자",
+        "help": "세션에 설정된 외부 사용자"
+      },
+      "view": {
+        "name": "뷰 이름",
+        "help": "Arkime 뷰 이름"
+      },
+      "vlan": {
+        "name": "VLAN",
+        "help": "VLAN 값"
+      },
+      "vlan.dot1ad": {
+        "name": "VLAN dot1ad",
+        "help": "VLAN dot1ad"
+      },
+      "vlan.dot1q": {
+        "name": "VLAN dot1q",
+        "help": "VLAN dot1q"
+      },
+      "vni": {
+        "name": "VNI",
+        "help": "VNI 값"
+      }
+    },
+    "strings": {
+      "session.ack": "ACK",
+      "session.ae": "AE",
+      "session.bytes": "바이트",
+      "session.cluster": "클러스터",
+      "session.code": "코드",
+      "session.cwr": "CWR",
+      "session.databytes": "데이터 바이트",
+      "session.db": "DB",
+      "session.dot1ad": "dot1ad",
+      "session.dot1q": "dot1q",
+      "session.dscp": "DSCP",
+      "session.dst": "목적지",
+      "session.dstEthernet": "목적지 이더넷",
+      "session.dstIpPort": "목적지 IP/포트",
+      "session.dstOuterLayer": "목적지 외부 계층",
+      "session.ece": "ECE",
+      "session.fin": "FIN",
+      "session.icmp": "ICMP",
+      "session.id": "ID",
+      "session.ip": "IP",
+      "session.ipTtl": "IP TTL",
+      "session.mac": "MAC",
+      "session.oui": "OUI",
+      "session.packets": "패킷",
+      "session.payload8": "Payload8",
+      "session.psh": "PSH",
+      "session.rst": "RST",
+      "session.scrubbedAt": "시각",
+      "session.scrubbedByUser": "Arkime 사용자",
+      "session.socksDst": "SOCKS 목적지",
+      "session.socksHost": "SOCKS 호스트",
+      "session.src": "출발지",
+      "session.srcEthernet": "출발지 이더넷",
+      "session.srcISNCount": "출발지 ISN 개수",
+      "session.srcIpPort": "출발지 IP/포트",
+      "session.srcOuterLayer": "출발지 외부 계층",
+      "session.syn": "SYN",
+      "session.synACK": "SYN-ACK",
+      "session.synACKValidated": "SYN-ACK 검증됨",
+      "session.synValidated": "SYN 검증됨",
+      "session.tcpFlags": "TCP 플래그",
+      "session.tcpHandshake": "TCP 핸드셰이크",
+      "session.tcpInitialSeq": "TCP 초기 시퀀스",
+      "session.time": "시간",
+      "session.title": "일반",
+      "session.type": "유형",
+      "session.urg": "URG",
+      "session.vlan": "VLAN"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "ntlm": "NTLM"
+    },
+    "fields": {
+      "asn": {
+        "name": "Todos os campos ASN",
+        "help": "Pesquisar em todos os campos ASN"
+      },
+      "asset": {
+        "name": "Ativo",
+        "help": "Nome do ativo"
+      },
+      "bytes": {
+        "name": "Bytes",
+        "help": "Número total de bytes brutos enviados E recebidos em uma sessão"
+      },
+      "bytes.dst": {
+        "name": "Bytes de destino",
+        "help": "Número total de bytes brutos enviados pelo destino em uma sessão"
+      },
+      "bytes.src": {
+        "name": "Bytes de origem",
+        "help": "Número total de bytes brutos enviados pela origem em uma sessão"
+      },
+      "city.dst": {
+        "name": "Cidade de destino",
+        "help": "Nome da cidade do IP de destino"
+      },
+      "city.src": {
+        "name": "Cidade de origem",
+        "help": "Nome da cidade do IP de origem"
+      },
+      "communityId": {
+        "name": "Community ID",
+        "help": "Hash de fluxo Community id"
+      },
+      "country": {
+        "name": "Todos os campos de país",
+        "help": "Pesquisar em todos os campos de país"
+      },
+      "country.dst": {
+        "name": "País de destino",
+        "help": "País de destino"
+      },
+      "country.src": {
+        "name": "País de origem",
+        "help": "País de origem"
+      },
+      "crypto.kex": {
+        "name": "Troca de chaves",
+        "help": "Resistência quântica da troca de chaves acordada pelos dois lados: classical (nenhuma), hybrid (pós-quântica combinada com clássica), pqc (somente pós-quântica) ou unknown (um método para o qual o Arkime não tem nome)"
+      },
+      "crypto.kex.offer": {
+        "name": "Troca de chaves oferecida",
+        "help": "Resistência quântica das trocas de chaves oferecidas pelo cliente ou iniciador: classical, hybrid, pqc e unknown"
+      },
+      "databytes": {
+        "name": "Bytes de dados",
+        "help": "Número total de bytes de dados enviados E recebidos em uma sessão"
+      },
+      "databytes.dst": {
+        "name": "Bytes de dados de destino",
+        "help": "Número total de bytes de dados enviados pelo destino em uma sessão"
+      },
+      "databytes.src": {
+        "name": "Bytes de dados de origem",
+        "help": "Número total de bytes de dados enviados pela origem em uma sessão"
+      },
+      "dbTimestamp": {
+        "name": "Timestamp do BD",
+        "help": "Timestamp de quando a sessão foi gravada no banco de dados"
+      },
+      "destination.as.number": {
+        "name": "Número ASN de destino",
+        "help": "Número ASN GeoIP calculado a partir do IP de destino"
+      },
+      "destination.as.organization.name": {
+        "name": "Nome ASN de destino",
+        "help": "Nome ASN GeoIP calculado a partir do IP de destino"
+      },
+      "dscp.dst": {
+        "name": "DSCP de destino",
+        "help": "Seletor de classe de serviços diferenciados diferente de zero do destino definido para a sessão"
+      },
+      "dscp.src": {
+        "name": "DSCP de origem",
+        "help": "Seletor de classe de serviços diferenciados diferente de zero da origem definido para a sessão"
+      },
+      "encrypted": {
+        "name": "Criptografado",
+        "help": "Protocolos que concluíram o handshake e passaram a sessão para tráfego criptografado"
+      },
+      "ethertype": {
+        "name": "Ethertype",
+        "help": "O tipo de protocolo ethernet"
+      },
+      "file": {
+        "name": "Nome do arquivo",
+        "help": "Nome do arquivo pcap offline do Arkime"
+      },
+      "host": {
+        "name": "Todos os campos de host",
+        "help": "Pesquisar em todos os campos de host"
+      },
+      "huntId": {
+        "name": "ID do hunt",
+        "help": "O ID do trabalho de busca de pacotes que correspondeu a esta sessão"
+      },
+      "huntName": {
+        "name": "Nome do hunt",
+        "help": "O nome do trabalho de busca de pacotes que correspondeu a esta sessão"
+      },
+      "id": {
+        "name": "ID do Arkime",
+        "help": "ID do Arkime da sessão"
+      },
+      "initRTT": {
+        "name": "RTT inicial",
+        "help": "Tempo de ida e volta inicial, diferença entre os timestamps de SYN e ACK dividida por 2, em ms"
+      },
+      "ip": {
+        "name": "Todos os campos de IP",
+        "help": "Pesquisar em todos os campos de ip"
+      },
+      "ip.dst": {
+        "name": "IP de destino",
+        "help": "IP de destino"
+      },
+      "ip.protocol": {
+        "name": "Protocolo IP",
+        "help": "Número do protocolo IP ou nome amigável"
+      },
+      "ip.src": {
+        "name": "IP de origem",
+        "help": "IP de origem"
+      },
+      "ip.srcdst": {
+        "name": "IP de origem ou destino",
+        "help": "Atalho para ip.src ou ip.dst, os dois endpoints de uma sessão (ip pesquisa todos os campos de IP)"
+      },
+      "mac": {
+        "name": "MAC de origem ou destino",
+        "help": "Atalho para mac.src ou mac.dst"
+      },
+      "mac.dst": {
+        "name": "MAC de destino",
+        "help": "Endereços mac ethernet de destino definidos para a sessão"
+      },
+      "mac.src": {
+        "name": "MAC de origem",
+        "help": "Endereços mac ethernet de origem definidos para a sessão"
+      },
+      "node": {
+        "name": "Nó do Arkime",
+        "help": "Nome do nó do Arkime em que a sessão foi registrada"
+      },
+      "ntlm.dnsComputerName": {
+        "name": "Computador DNS",
+        "help": "Nome DNS do computador do servidor NTLMSSP, das informações de alvo do challenge"
+      },
+      "ntlm.dnsDomainName": {
+        "name": "Domínio DNS",
+        "help": "Nome de domínio DNS do servidor NTLMSSP, das informações de alvo do challenge"
+      },
+      "ntlm.dnsTreeName": {
+        "name": "Árvore DNS",
+        "help": "Nome da árvore DNS do servidor NTLMSSP, das informações de alvo do challenge"
+      },
+      "ntlm.domain": {
+        "name": "Domínio",
+        "help": "Domínio ou realm de destino NTLMSSP"
+      },
+      "ntlm.host": {
+        "name": "Host",
+        "help": "Nome da estação de trabalho/host NTLMSSP"
+      },
+      "ntlm.nbComputerName": {
+        "name": "Computador NetBIOS",
+        "help": "Nome NetBIOS do computador do servidor NTLMSSP, das informações de alvo do challenge"
+      },
+      "ntlm.nbDomainName": {
+        "name": "Domínio NetBIOS",
+        "help": "Nome de domínio NetBIOS do servidor NTLMSSP, das informações de alvo do challenge"
+      },
+      "ntlm.targetName": {
+        "name": "Nome do alvo",
+        "help": "Nome do alvo anunciado pelo servidor NTLMSSP (Type 2)"
+      },
+      "ntlm.type": {
+        "name": "Tipo de mensagem",
+        "help": "Tipo de mensagem NTLMSSP: 1=Negotiate, 2=Challenge, 3=Authenticate"
+      },
+      "ntlm.version": {
+        "name": "Versão",
+        "help": "Versão do SO do cliente/servidor NTLMSSP (major.minor.build)"
+      },
+      "oui.dst": {
+        "name": "OUI de destino",
+        "help": "OUI ethernet de destino da sessão"
+      },
+      "oui.src": {
+        "name": "OUI de origem",
+        "help": "OUI ethernet de origem da sessão"
+      },
+      "outerip": {
+        "name": "IP externo de origem ou destino",
+        "help": "Atalho para outerip.src ou outerip.dst"
+      },
+      "outerip.dst": {
+        "name": "IP externo de destino",
+        "help": "IP externo de destino da sessão"
+      },
+      "outerip.src": {
+        "name": "IP externo de origem",
+        "help": "IP externo ethernet de origem da sessão"
+      },
+      "outermac": {
+        "name": "MAC externo de origem ou destino",
+        "help": "Atalho para outermac.src ou outermac.dst"
+      },
+      "outermac.dst": {
+        "name": "MAC externo de destino",
+        "help": "Endereços mac ethernet externos de destino definidos para a sessão"
+      },
+      "outermac.src": {
+        "name": "MAC externo de origem",
+        "help": "Endereços mac ethernet externos de origem definidos para a sessão"
+      },
+      "outeroui.dst": {
+        "name": "OUI externo de destino",
+        "help": "OUI ethernet externo de destino da sessão"
+      },
+      "outeroui.src": {
+        "name": "OUI externo de origem",
+        "help": "OUI ethernet externo de origem da sessão"
+      },
+      "packets": {
+        "name": "Pacotes",
+        "help": "Número total de pacotes enviados E recebidos em uma sessão"
+      },
+      "packets.dst": {
+        "name": "Pacotes de destino",
+        "help": "Número total de pacotes enviados pelo destino em uma sessão"
+      },
+      "packets.src": {
+        "name": "Pacotes de origem",
+        "help": "Número total de pacotes enviados pela origem em uma sessão"
+      },
+      "payload8.dst.hex": {
+        "name": "Payload de destino em hex",
+        "help": "Primeiros 8 bytes do payload de destino em hex"
+      },
+      "payload8.dst.utf8": {
+        "name": "Payload de destino em UTF8",
+        "help": "Primeiros 8 bytes do payload de destino em utf8"
+      },
+      "payload8.hex": {
+        "name": "Payload em hex",
+        "help": "Primeiros 8 bytes do payload em hex"
+      },
+      "payload8.src.hex": {
+        "name": "Payload de origem em hex",
+        "help": "Primeiros 8 bytes do payload de origem em hex"
+      },
+      "payload8.src.utf8": {
+        "name": "Payload de origem em UTF8",
+        "help": "Primeiros 8 bytes do payload de origem em utf8"
+      },
+      "payload8.utf8": {
+        "name": "Payload em UTF8",
+        "help": "Primeiros 8 bytes do payload em utf8"
+      },
+      "port": {
+        "name": "Todos os campos de porta",
+        "help": "Pesquisar em todos os campos de porta"
+      },
+      "port.dst": {
+        "name": "Porta de destino",
+        "help": "Porta de destino"
+      },
+      "port.src": {
+        "name": "Porta de origem",
+        "help": "Porta de origem"
+      },
+      "protocols": {
+        "name": "Protocolos",
+        "help": "Protocolos definidos para a sessão"
+      },
+      "region.dst": {
+        "name": "Região de destino",
+        "help": "Região ISO do IP de destino"
+      },
+      "region.src": {
+        "name": "Região de origem",
+        "help": "Região ISO do IP de origem"
+      },
+      "rir": {
+        "name": "Todos os campos RIR",
+        "help": "Pesquisar em todos os campos rir"
+      },
+      "rootId": {
+        "name": "ID raiz do Arkime",
+        "help": "ID do Arkime da primeira sessão em um stream de várias sessões"
+      },
+      "scrubbed.by": {
+        "name": "Higienizado por",
+        "help": "Os dados SPI foram higienizados por"
+      },
+      "session.length": {
+        "name": "Duração da sessão",
+        "help": "Duração da sessão em milissegundos até o momento"
+      },
+      "session.segments": {
+        "name": "Segmentos da sessão",
+        "help": "Número de segmentos na sessão até o momento"
+      },
+      "source.as.number": {
+        "name": "Número ASN de origem",
+        "help": "Número ASN GeoIP calculado a partir do IP de origem"
+      },
+      "source.as.organization.name": {
+        "name": "Nome ASN de origem",
+        "help": "Nome ASN GeoIP calculado a partir do IP de origem"
+      },
+      "srcNode": {
+        "name": "Nó de origem do Arkime",
+        "help": "Nome do nó de origem do Arkime em que a sessão foi registrada ao usar o envio para cluster"
+      },
+      "starttime": {
+        "name": "Hora de início",
+        "help": "Hora de início da sessão"
+      },
+      "stoptime": {
+        "name": "Hora de término",
+        "help": "Hora de término da sessão"
+      },
+      "tags": {
+        "name": "Tags",
+        "help": "Tags definidas para a sessão"
+      },
+      "tcp.srcISNCnt": {
+        "name": "Contagem de ISN de origem TCP",
+        "help": "Contagem de SYNs de origem cujo número de sequência inicial difere do primeiro, mais o SYN inicial; um valor maior que um indica várias tentativas de conexão mescladas nesta sessão. Retransmissões do primeiro SYN não são contadas, mas retransmissões de uma tentativa posterior são"
+      },
+      "tcp.synAckValidated": {
+        "name": "SYN-ACK TCP validado",
+        "help": "Verdadeiro se um ack confirmou o número de sequência inicial do syn-ack do outro lado, o que as contagens de flags sozinhas não comprovam"
+      },
+      "tcp.synValidated": {
+        "name": "SYN TCP validado",
+        "help": "Verdadeiro se um syn-ack confirmou o número de sequência inicial de um syn realmente observado nesta sessão"
+      },
+      "tcpflags.ack": {
+        "name": "Flag TCP ACK",
+        "help": "Contagem de pacotes com apenas a flag ACK definida"
+      },
+      "tcpflags.ae": {
+        "name": "Flag TCP AE",
+        "help": "Contagem de pacotes com a flag AE (Accurate ECN) definida"
+      },
+      "tcpflags.cwr": {
+        "name": "Flag TCP CWR",
+        "help": "Contagem de pacotes com a flag CWR definida"
+      },
+      "tcpflags.dstZero": {
+        "name": "Janela zero TCP de destino",
+        "help": "Contagem de pacotes do destino anunciando uma janela de recepção zero, sem contar RSTs"
+      },
+      "tcpflags.ece": {
+        "name": "Flag TCP ECE",
+        "help": "Contagem de pacotes com a flag ECE definida"
+      },
+      "tcpflags.fin": {
+        "name": "Flag TCP FIN",
+        "help": "Contagem de pacotes com a flag FIN definida"
+      },
+      "tcpflags.psh": {
+        "name": "Flag TCP PSH",
+        "help": "Contagem de pacotes com a flag PSH definida"
+      },
+      "tcpflags.rst": {
+        "name": "Flag TCP RST",
+        "help": "Contagem de pacotes com a flag RST definida"
+      },
+      "tcpflags.srcZero": {
+        "name": "Janela zero TCP de origem",
+        "help": "Contagem de pacotes da origem anunciando uma janela de recepção zero, sem contar RSTs"
+      },
+      "tcpflags.syn": {
+        "name": "Flag TCP SYN",
+        "help": "Contagem de pacotes com a flag SYN e sem a flag ACK definida"
+      },
+      "tcpflags.syn-ack": {
+        "name": "Flag TCP SYN-ACK",
+        "help": "Contagem de pacotes com as flags SYN e ACK definidas"
+      },
+      "tcpflags.urg": {
+        "name": "Flag TCP URG",
+        "help": "Contagem de pacotes com a flag URG definida"
+      },
+      "tcpseq.dst": {
+        "name": "Seq TCP de destino",
+        "help": "Número de sequência do SYN-ACK de destino"
+      },
+      "tcpseq.src": {
+        "name": "Seq TCP de origem",
+        "help": "Número de sequência do SYN de origem"
+      },
+      "ttl.dst": {
+        "name": "TTL de destino",
+        "help": "TTL do IP de destino nos primeiros pacotes"
+      },
+      "ttl.src": {
+        "name": "TTL de origem",
+        "help": "TTL do IP de origem nos primeiros pacotes"
+      },
+      "user": {
+        "name": "Usuário",
+        "help": "Usuário externo definido para a sessão"
+      },
+      "view": {
+        "name": "Nome da visualização",
+        "help": "Nome da visualização do Arkime"
+      },
+      "vlan": {
+        "name": "VLAN",
+        "help": "Valor da vlan"
+      },
+      "vlan.dot1ad": {
+        "name": "VLAN dot1ad",
+        "help": "vlan dot1ad"
+      },
+      "vlan.dot1q": {
+        "name": "VLAN dot1q",
+        "help": "vlan dot1q"
+      },
+      "vni": {
+        "name": "VNI",
+        "help": "Valor do vni"
+      }
+    },
+    "strings": {
+      "session.ack": "ACK",
+      "session.ae": "AE",
+      "session.bytes": "Bytes",
+      "session.cluster": "Cluster",
+      "session.code": "Código",
+      "session.cwr": "CWR",
+      "session.databytes": "Bytes de dados",
+      "session.db": "BD",
+      "session.dot1ad": "dot1ad",
+      "session.dot1q": "dot1q",
+      "session.dscp": "DSCP",
+      "session.dst": "Destino",
+      "session.dstEthernet": "Ethernet de destino",
+      "session.dstIpPort": "IP/Porta de destino",
+      "session.dstOuterLayer": "Camada externa de destino",
+      "session.ece": "ECE",
+      "session.fin": "FIN",
+      "session.icmp": "ICMP",
+      "session.id": "ID",
+      "session.ip": "IP",
+      "session.ipTtl": "TTL IP",
+      "session.mac": "MAC",
+      "session.oui": "OUI",
+      "session.packets": "Pacotes",
+      "session.payload8": "Payload8",
+      "session.psh": "PSH",
+      "session.rst": "RST",
+      "session.scrubbedAt": "em",
+      "session.scrubbedByUser": "Pelo usuário do Arkime",
+      "session.socksDst": "Destino SOCKS",
+      "session.socksHost": "Host SOCKS",
+      "session.src": "Origem",
+      "session.srcEthernet": "Ethernet de origem",
+      "session.srcISNCount": "Contagem de ISN de origem",
+      "session.srcIpPort": "IP/Porta de origem",
+      "session.srcOuterLayer": "Camada externa de origem",
+      "session.syn": "SYN",
+      "session.synACK": "SYN-ACK",
+      "session.synACKValidated": "SYN-ACK validado",
+      "session.synValidated": "SYN validado",
+      "session.tcpFlags": "Flags TCP",
+      "session.tcpHandshake": "Handshake TCP",
+      "session.tcpInitialSeq": "Sequência inicial TCP",
+      "session.time": "Tempo",
+      "session.title": "Geral",
+      "session.type": "Tipo",
+      "session.urg": "URG",
+      "session.vlan": "VLAN"
+    }
+  },
+  "zh": {
+    "groups": {
+      "ntlm": "NTLM"
+    },
+    "fields": {
+      "asn": {
+        "name": "所有 ASN 字段",
+        "help": "搜索所有 ASN 字段"
+      },
+      "asset": {
+        "name": "资产",
+        "help": "资产名称"
+      },
+      "bytes": {
+        "name": "字节",
+        "help": "会话中发送和接收的原始字节总数"
+      },
+      "bytes.dst": {
+        "name": "目标字节",
+        "help": "会话中目标发送的原始字节总数"
+      },
+      "bytes.src": {
+        "name": "源字节",
+        "help": "会话中源发送的原始字节总数"
+      },
+      "city.dst": {
+        "name": "目标城市",
+        "help": "目标 IP 城市名称"
+      },
+      "city.src": {
+        "name": "源城市",
+        "help": "源 IP 城市名称"
+      },
+      "communityId": {
+        "name": "Community ID",
+        "help": "Community ID 流哈希"
+      },
+      "country": {
+        "name": "所有国家字段",
+        "help": "搜索所有国家字段"
+      },
+      "country.dst": {
+        "name": "目标国家",
+        "help": "目标国家"
+      },
+      "country.src": {
+        "name": "源国家",
+        "help": "源国家"
+      },
+      "crypto.kex": {
+        "name": "密钥交换",
+        "help": "双方商定的密钥交换的抗量子能力：classical（无）、hybrid（后量子与经典结合）、pqc（纯后量子）或 unknown（Arkime 无法命名的方法）"
+      },
+      "crypto.kex.offer": {
+        "name": "提供的密钥交换",
+        "help": "客户端或发起方提供的密钥交换的抗量子能力：classical、hybrid、pqc 和 unknown"
+      },
+      "databytes": {
+        "name": "数据字节",
+        "help": "会话中发送和接收的数据字节总数"
+      },
+      "databytes.dst": {
+        "name": "目标数据字节",
+        "help": "会话中目标发送的数据字节总数"
+      },
+      "databytes.src": {
+        "name": "源数据字节",
+        "help": "会话中源发送的数据字节总数"
+      },
+      "dbTimestamp": {
+        "name": "数据库时间戳",
+        "help": "会话写入数据库时的时间戳"
+      },
+      "destination.as.number": {
+        "name": "目标 ASN 编号",
+        "help": "根据目标 IP 计算的 GeoIP ASN 编号"
+      },
+      "destination.as.organization.name": {
+        "name": "目标 ASN 名称",
+        "help": "根据目标 IP 计算的 GeoIP ASN 名称"
+      },
+      "dscp.dst": {
+        "name": "目标 DSCP",
+        "help": "为会话设置的目标非零区分服务类别选择器"
+      },
+      "dscp.src": {
+        "name": "源 DSCP",
+        "help": "为会话设置的源非零区分服务类别选择器"
+      },
+      "encrypted": {
+        "name": "已加密",
+        "help": "已完成握手并将会话切换为加密流量的协议"
+      },
+      "ethertype": {
+        "name": "以太网类型",
+        "help": "以太网协议类型"
+      },
+      "file": {
+        "name": "文件名",
+        "help": "Arkime 离线 pcap 文件名"
+      },
+      "host": {
+        "name": "所有主机字段",
+        "help": "搜索所有主机字段"
+      },
+      "huntId": {
+        "name": "Hunt ID",
+        "help": "匹配此会话的数据包搜索任务的 ID"
+      },
+      "huntName": {
+        "name": "Hunt 名称",
+        "help": "匹配此会话的数据包搜索任务的名称"
+      },
+      "id": {
+        "name": "Arkime ID",
+        "help": "会话的 Arkime ID"
+      },
+      "initRTT": {
+        "name": "初始 RTT",
+        "help": "初始往返时间，即 SYN 与 ACK 时间戳之差除以 2（毫秒）"
+      },
+      "ip": {
+        "name": "所有 IP 字段",
+        "help": "搜索所有 IP 字段"
+      },
+      "ip.dst": {
+        "name": "目标 IP",
+        "help": "目标 IP"
+      },
+      "ip.protocol": {
+        "name": "IP 协议",
+        "help": "IP 协议号或易读名称"
+      },
+      "ip.src": {
+        "name": "源 IP",
+        "help": "源 IP"
+      },
+      "ip.srcdst": {
+        "name": "源或目标 IP",
+        "help": "ip.src 或 ip.dst 的简写，即会话的两个端点（ip 搜索所有 IP 字段）"
+      },
+      "mac": {
+        "name": "源或目标 MAC",
+        "help": "mac.src 或 mac.dst 的简写"
+      },
+      "mac.dst": {
+        "name": "目标 MAC",
+        "help": "为会话设置的目标以太网 MAC 地址"
+      },
+      "mac.src": {
+        "name": "源 MAC",
+        "help": "为会话设置的源以太网 MAC 地址"
+      },
+      "node": {
+        "name": "Arkime 节点",
+        "help": "记录该会话的 Arkime 节点名称"
+      },
+      "ntlm.dnsComputerName": {
+        "name": "DNS 计算机名",
+        "help": "质询目标信息中的 NTLMSSP 服务器 DNS 计算机名"
+      },
+      "ntlm.dnsDomainName": {
+        "name": "DNS 域名",
+        "help": "质询目标信息中的 NTLMSSP 服务器 DNS 域名"
+      },
+      "ntlm.dnsTreeName": {
+        "name": "DNS 树名",
+        "help": "质询目标信息中的 NTLMSSP 服务器 DNS 树名"
+      },
+      "ntlm.domain": {
+        "name": "域",
+        "help": "NTLMSSP 域或目标领域"
+      },
+      "ntlm.host": {
+        "name": "主机",
+        "help": "NTLMSSP 工作站/主机名"
+      },
+      "ntlm.nbComputerName": {
+        "name": "NetBIOS 计算机名",
+        "help": "质询目标信息中的 NTLMSSP 服务器 NetBIOS 计算机名"
+      },
+      "ntlm.nbDomainName": {
+        "name": "NetBIOS 域名",
+        "help": "质询目标信息中的 NTLMSSP 服务器 NetBIOS 域名"
+      },
+      "ntlm.targetName": {
+        "name": "目标名称",
+        "help": "NTLMSSP 服务器通告的目标名称（Type 2）"
+      },
+      "ntlm.type": {
+        "name": "消息类型",
+        "help": "NTLMSSP 消息类型：1=Negotiate，2=Challenge，3=Authenticate"
+      },
+      "ntlm.version": {
+        "name": "版本",
+        "help": "NTLMSSP 客户端/服务器操作系统版本（major.minor.build）"
+      },
+      "oui.dst": {
+        "name": "目标 OUI",
+        "help": "会话的目标以太网 OUI"
+      },
+      "oui.src": {
+        "name": "源 OUI",
+        "help": "会话的源以太网 OUI"
+      },
+      "outerip": {
+        "name": "源或目标外层 IP",
+        "help": "outerip.src 或 outerip.dst 的简写"
+      },
+      "outerip.dst": {
+        "name": "目标外层 IP",
+        "help": "会话的目标外层 IP"
+      },
+      "outerip.src": {
+        "name": "源外层 IP",
+        "help": "会话的源以太网外层 IP"
+      },
+      "outermac": {
+        "name": "源或目标外层 MAC",
+        "help": "outermac.src 或 outermac.dst 的简写"
+      },
+      "outermac.dst": {
+        "name": "目标外层 MAC",
+        "help": "为会话设置的目标以太网外层 MAC 地址"
+      },
+      "outermac.src": {
+        "name": "源外层 MAC",
+        "help": "为会话设置的源以太网外层 MAC 地址"
+      },
+      "outeroui.dst": {
+        "name": "目标外层 OUI",
+        "help": "会话的目标以太网外层 OUI"
+      },
+      "outeroui.src": {
+        "name": "源外层 OUI",
+        "help": "会话的源以太网外层 OUI"
+      },
+      "packets": {
+        "name": "数据包",
+        "help": "会话中发送和接收的数据包总数"
+      },
+      "packets.dst": {
+        "name": "目标数据包",
+        "help": "会话中目标发送的数据包总数"
+      },
+      "packets.src": {
+        "name": "源数据包",
+        "help": "会话中源发送的数据包总数"
+      },
+      "payload8.dst.hex": {
+        "name": "目标负载 Hex",
+        "help": "目标负载的前 8 个字节（十六进制）"
+      },
+      "payload8.dst.utf8": {
+        "name": "目标负载 UTF8",
+        "help": "目标负载的前 8 个字节（UTF8）"
+      },
+      "payload8.hex": {
+        "name": "负载 Hex",
+        "help": "负载的前 8 个字节（十六进制）"
+      },
+      "payload8.src.hex": {
+        "name": "源负载 Hex",
+        "help": "源负载的前 8 个字节（十六进制）"
+      },
+      "payload8.src.utf8": {
+        "name": "源负载 UTF8",
+        "help": "源负载的前 8 个字节（UTF8）"
+      },
+      "payload8.utf8": {
+        "name": "负载 UTF8",
+        "help": "负载的前 8 个字节（UTF8）"
+      },
+      "port": {
+        "name": "所有端口字段",
+        "help": "搜索所有端口字段"
+      },
+      "port.dst": {
+        "name": "目标端口",
+        "help": "目标端口"
+      },
+      "port.src": {
+        "name": "源端口",
+        "help": "源端口"
+      },
+      "protocols": {
+        "name": "协议",
+        "help": "为会话设置的协议"
+      },
+      "region.dst": {
+        "name": "目标地区",
+        "help": "目标 IP 地区 ISO 代码"
+      },
+      "region.src": {
+        "name": "源地区",
+        "help": "源 IP 地区 ISO 代码"
+      },
+      "rir": {
+        "name": "所有 RIR 字段",
+        "help": "搜索所有 RIR 字段"
+      },
+      "rootId": {
+        "name": "Arkime 根 ID",
+        "help": "多会话流中第一个会话的 Arkime ID"
+      },
+      "scrubbed.by": {
+        "name": "清除者",
+        "help": "SPI 数据的清除者"
+      },
+      "session.length": {
+        "name": "会话时长",
+        "help": "截至目前的会话时长（毫秒）"
+      },
+      "session.segments": {
+        "name": "会话分段",
+        "help": "截至目前会话中的分段数"
+      },
+      "source.as.number": {
+        "name": "源 ASN 编号",
+        "help": "根据源 IP 计算的 GeoIP ASN 编号"
+      },
+      "source.as.organization.name": {
+        "name": "源 ASN 名称",
+        "help": "根据源 IP 计算的 GeoIP ASN 名称"
+      },
+      "srcNode": {
+        "name": "Arkime 源节点",
+        "help": "使用发送到集群时记录该会话的源 Arkime 节点名称"
+      },
+      "starttime": {
+        "name": "开始时间",
+        "help": "会话开始时间"
+      },
+      "stoptime": {
+        "name": "结束时间",
+        "help": "会话结束时间"
+      },
+      "tags": {
+        "name": "标签",
+        "help": "为会话设置的标签"
+      },
+      "tcp.srcISNCnt": {
+        "name": "TCP 源 ISN 计数",
+        "help": "初始序列号与第一个不同的源 SYN 数量，加上初始 SYN；大于 1 表示有多次连接尝试合并到了此会话中。第一个 SYN 的重传不计入，但后续尝试的重传会计入"
+      },
+      "tcp.synAckValidated": {
+        "name": "TCP SYN-ACK 已验证",
+        "help": "如果某个 ACK 确认了对端 SYN-ACK 的初始序列号则为 true，仅凭标志计数无法证明这一点"
+      },
+      "tcp.synValidated": {
+        "name": "TCP SYN 已验证",
+        "help": "如果某个 SYN-ACK 确认了此会话中实际观察到的 SYN 的初始序列号则为 true"
+      },
+      "tcpflags.ack": {
+        "name": "TCP 标志 ACK",
+        "help": "仅设置了 ACK 标志的数据包计数"
+      },
+      "tcpflags.ae": {
+        "name": "TCP 标志 AE",
+        "help": "设置了 AE（Accurate ECN）标志的数据包计数"
+      },
+      "tcpflags.cwr": {
+        "name": "TCP 标志 CWR",
+        "help": "设置了 CWR 标志的数据包计数"
+      },
+      "tcpflags.dstZero": {
+        "name": "TCP 目标零窗口",
+        "help": "目标发出的通告零接收窗口的数据包计数，不含 RST"
+      },
+      "tcpflags.ece": {
+        "name": "TCP 标志 ECE",
+        "help": "设置了 ECE 标志的数据包计数"
+      },
+      "tcpflags.fin": {
+        "name": "TCP 标志 FIN",
+        "help": "设置了 FIN 标志的数据包计数"
+      },
+      "tcpflags.psh": {
+        "name": "TCP 标志 PSH",
+        "help": "设置了 PSH 标志的数据包计数"
+      },
+      "tcpflags.rst": {
+        "name": "TCP 标志 RST",
+        "help": "设置了 RST 标志的数据包计数"
+      },
+      "tcpflags.srcZero": {
+        "name": "TCP 源零窗口",
+        "help": "源发出的通告零接收窗口的数据包计数，不含 RST"
+      },
+      "tcpflags.syn": {
+        "name": "TCP 标志 SYN",
+        "help": "设置了 SYN 且未设置 ACK 标志的数据包计数"
+      },
+      "tcpflags.syn-ack": {
+        "name": "TCP 标志 SYN-ACK",
+        "help": "同时设置了 SYN 和 ACK 标志的数据包计数"
+      },
+      "tcpflags.urg": {
+        "name": "TCP 标志 URG",
+        "help": "设置了 URG 标志的数据包计数"
+      },
+      "tcpseq.dst": {
+        "name": "TCP 目标序列号",
+        "help": "目标 SYN-ACK 序列号"
+      },
+      "tcpseq.src": {
+        "name": "TCP 源序列号",
+        "help": "源 SYN 序列号"
+      },
+      "ttl.dst": {
+        "name": "目标 TTL",
+        "help": "前几个数据包的目标 IP TTL"
+      },
+      "ttl.src": {
+        "name": "源 TTL",
+        "help": "前几个数据包的源 IP TTL"
+      },
+      "user": {
+        "name": "用户",
+        "help": "为会话设置的外部用户"
+      },
+      "view": {
+        "name": "视图名称",
+        "help": "Arkime 视图名称"
+      },
+      "vlan": {
+        "name": "VLAN",
+        "help": "VLAN 值"
+      },
+      "vlan.dot1ad": {
+        "name": "VLAN dot1ad",
+        "help": "VLAN dot1ad"
+      },
+      "vlan.dot1q": {
+        "name": "VLAN dot1q",
+        "help": "VLAN dot1q"
+      },
+      "vni": {
+        "name": "VNI",
+        "help": "VNI 值"
+      }
+    },
+    "strings": {
+      "session.ack": "ACK",
+      "session.ae": "AE",
+      "session.bytes": "字节",
+      "session.cluster": "集群",
+      "session.code": "代码",
+      "session.cwr": "CWR",
+      "session.databytes": "数据字节",
+      "session.db": "数据库",
+      "session.dot1ad": "dot1ad",
+      "session.dot1q": "dot1q",
+      "session.dscp": "DSCP",
+      "session.dst": "目标",
+      "session.dstEthernet": "目标以太网",
+      "session.dstIpPort": "目标 IP/端口",
+      "session.dstOuterLayer": "目标外层",
+      "session.ece": "ECE",
+      "session.fin": "FIN",
+      "session.icmp": "ICMP",
+      "session.id": "ID",
+      "session.ip": "IP",
+      "session.ipTtl": "IP TTL",
+      "session.mac": "MAC",
+      "session.oui": "OUI",
+      "session.packets": "数据包",
+      "session.payload8": "Payload8",
+      "session.psh": "PSH",
+      "session.rst": "RST",
+      "session.scrubbedAt": "时间",
+      "session.scrubbedByUser": "Arkime 用户",
+      "session.socksDst": "SOCKS 目标",
+      "session.socksHost": "SOCKS 主机",
+      "session.src": "源",
+      "session.srcEthernet": "源以太网",
+      "session.srcISNCount": "源 ISN 计数",
+      "session.srcIpPort": "源 IP/端口",
+      "session.srcOuterLayer": "源外层",
+      "session.syn": "SYN",
+      "session.synACK": "SYN-ACK",
+      "session.synACKValidated": "SYN-ACK 已验证",
+      "session.synValidated": "SYN 已验证",
+      "session.tcpFlags": "TCP 标志",
+      "session.tcpHandshake": "TCP 握手",
+      "session.tcpInitialSeq": "TCP 初始序列号",
+      "session.time": "时间",
+      "session.title": "常规",
+      "session.type": "类型",
+      "session.urg": "URG",
+      "session.vlan": "VLAN"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "ntlm": "NTLMay"
+    },
+    "fields": {
+      "asn": {
+        "name": "Allway ASNway ieldsfay",
+        "help": "Earchsay allway ASNway ieldsfay"
+      },
+      "asset": {
+        "name": "Assetway",
+        "help": "Assetway amenay"
+      },
+      "bytes": {
+        "name": "Esbytay",
+        "help": "Otaltay umbernay ofway awray esbytay entsay ANDway eceivedray inway away essionsay"
+      },
+      "bytes.dst": {
+        "name": "Dstay Esbytay",
+        "help": "Otaltay umbernay ofway awray esbytay entsay byay estinationday inway away essionsay"
+      },
+      "bytes.src": {
+        "name": "Srcay Esbytay",
+        "help": "Otaltay umbernay ofway awray esbytay entsay byay ourcesay inway away essionsay"
+      },
+      "city.dst": {
+        "name": "Dstay Itycay",
+        "help": "Estinationday IPway Itycay Amenay"
+      },
+      "city.src": {
+        "name": "Srcay Itycay",
+        "help": "Ourcesay IPway Itycay Amenay"
+      },
+      "communityId": {
+        "name": "Ommunitycay IDway",
+        "help": "Ommunitycay idway owflay ashhay"
+      },
+      "country": {
+        "name": "Allway ountrycay ieldsfay",
+        "help": "Earchsay allway ountrycay ieldsfay"
+      },
+      "country.dst": {
+        "name": "Dstay Ountrycay",
+        "help": "Estinationday Ountrycay"
+      },
+      "country.src": {
+        "name": "Srcay Ountrycay",
+        "help": "Ourcesay Ountrycay"
+      },
+      "crypto.kex": {
+        "name": "Eykay Exchangeway",
+        "help": "Uantumqay esistanceray ofway ethay eykay exchangeway ethay otway idessay agreedway onway: assicalclay (onenay), idhybray (ostpay-uantumqay ombinedcay ithway assicalclay), pqcay (ostpay-uantumqay aloneway) orway unknownway (away ethodmay Arkimeway ashay onay amenay orfay)"
+      },
+      "crypto.kex.offer": {
+        "name": "Eykay Exchangeway Offeredway",
+        "help": "Uantumqay esistanceray ofway ethay eykay exchangesway ethay ientclay orway initiatorway offeredway: assicalclay, idhybray, pqcay andway unknownway"
+      },
+      "databytes": {
+        "name": "Ataday esbytay",
+        "help": "Otaltay umbernay ofway ataday esbytay entsay ANDway eceivedray inway away essionsay"
+      },
+      "databytes.dst": {
+        "name": "Dstay ataday esbytay",
+        "help": "Otaltay umbernay ofway ataday esbytay entsay byay estinationday inway away essionsay"
+      },
+      "databytes.src": {
+        "name": "Srcay ataday esbytay",
+        "help": "Otaltay umbernay ofway ataday esbytay entsay byay ourcesay inway away essionsay"
+      },
+      "dbTimestamp": {
+        "name": "DBay Imestamptay",
+        "help": "Imestamptay enwhay ethay essionsay asway ittenwray otay ethay atabaseday"
+      },
+      "destination.as.number": {
+        "name": "Dstay ASNway Umbernay",
+        "help": "EoIPgay ASNway Umbernay alculatedcay omfray ethay estinationday IPway"
+      },
+      "destination.as.organization.name": {
+        "name": "Dstay ASNway Amenay",
+        "help": "EoIPgay ASNway Amenay alculatedcay omfray ethay estinationday IPway"
+      },
+      "dscp.dst": {
+        "name": "Dstay DSCPay",
+        "help": "Estinationday onnay erozay ifferentiatedday ervicessay assclay electorsay etsay orfay essionsay"
+      },
+      "dscp.src": {
+        "name": "Srcay DSCPay",
+        "help": "Ourcesay onnay erozay ifferentiatedday ervicessay assclay electorsay etsay orfay essionsay"
+      },
+      "encrypted": {
+        "name": "Encryptedway",
+        "help": "Otocolspray atthay inishedfay eirthay andshakehay andway itchedsway ethay essionsay otay encryptedway affictray"
+      },
+      "ethertype": {
+        "name": "Ethertypeway",
+        "help": "Ethay ethernetway otocolpray etypay"
+      },
+      "file": {
+        "name": "Ilenamefay",
+        "help": "Arkimeway offlineway appcay ilenamefay"
+      },
+      "host": {
+        "name": "Allway Osthay ieldsfay",
+        "help": "Earchsay allway Osthay ieldsfay"
+      },
+      "huntId": {
+        "name": "Unthay IDway",
+        "help": "Ethay IDway ofway ethay acketpay earchsay objay atthay atchedmay isthay essionsay"
+      },
+      "huntName": {
+        "name": "Unthay Amenay",
+        "help": "Ethay amenay ofway ethay acketpay earchsay objay atthay atchedmay isthay essionsay"
+      },
+      "id": {
+        "name": "Arkimeway IDway",
+        "help": "Arkimeway IDway orfay ethay essionsay"
+      },
+      "initRTT": {
+        "name": "Initialway RTTay",
+        "help": "Initialway oundray iptray imetay, ifferenceday etweenbay SYNay andway ACKway imestamptay ividedday byay 2 inway msay"
+      },
+      "ip": {
+        "name": "Allway IPway ieldsfay",
+        "help": "Earchsay allway ipway ieldsfay"
+      },
+      "ip.dst": {
+        "name": "Dstay IPway",
+        "help": "Estinationday IPway"
+      },
+      "ip.protocol": {
+        "name": "IPway Otocolpray",
+        "help": "IPway otocolpray umbernay orway iendlyfray amenay"
+      },
+      "ip.src": {
+        "name": "Srcay IPway",
+        "help": "Ourcesay IPway"
+      },
+      "ip.srcdst": {
+        "name": "Srcay orway Dstay IPway",
+        "help": "Orthandshay orfay ipway.srcay orway ipway.dstay, away essionsay'say otway endpointsway (ipway earchessay everyway IPway ieldfay)"
+      },
+      "mac": {
+        "name": "Srcay orway Dstay ACmay",
+        "help": "Orthandshay orfay acmay.srcay orway acmay.dstay"
+      },
+      "mac.dst": {
+        "name": "Dstay ACmay",
+        "help": "Estinationday ethernetway acmay addressesway etsay orfay essionsay"
+      },
+      "mac.src": {
+        "name": "Srcay ACmay",
+        "help": "Ourcesay ethernetway acmay addressesway etsay orfay essionsay"
+      },
+      "node": {
+        "name": "Arkimeway Odenay",
+        "help": "Arkimeway odenay amenay ethay essionsay asway ecordedray onway"
+      },
+      "ntlm.dnsComputerName": {
+        "name": "DNSay Omputercay",
+        "help": "NTLMSSPay erversay DNSay omputercay amenay omfray ethay allengechay argettay infoway"
+      },
+      "ntlm.dnsDomainName": {
+        "name": "DNSay Omainday",
+        "help": "NTLMSSPay erversay DNSay omainday amenay omfray ethay allengechay argettay infoway"
+      },
+      "ntlm.dnsTreeName": {
+        "name": "DNSay Eetray",
+        "help": "NTLMSSPay erversay DNSay eetray amenay omfray ethay allengechay argettay infoway"
+      },
+      "ntlm.domain": {
+        "name": "Omainday",
+        "help": "NTLMSSPay omainday orway argettay ealmray"
+      },
+      "ntlm.host": {
+        "name": "Osthay",
+        "help": "NTLMSSPay orkstationway/osthay amenay"
+      },
+      "ntlm.nbComputerName": {
+        "name": "EtBIOSnay Omputercay",
+        "help": "NTLMSSPay erversay EtBIOSnay omputercay amenay omfray ethay allengechay argettay infoway"
+      },
+      "ntlm.nbDomainName": {
+        "name": "EtBIOSnay Omainday",
+        "help": "NTLMSSPay erversay EtBIOSnay omainday amenay omfray ethay allengechay argettay infoway"
+      },
+      "ntlm.targetName": {
+        "name": "Argettay Amenay",
+        "help": "NTLMSSPay erversay-advertisedway argettay amenay (Etypay 2)"
+      },
+      "ntlm.type": {
+        "name": "Essagemay Etypay",
+        "help": "NTLMSSPay essagemay etypay: 1=Egotiatenay, 2=Allengechay, 3=Authenticateway"
+      },
+      "ntlm.version": {
+        "name": "Ersionvay",
+        "help": "NTLMSSPay ientclay/erversay OSway ersionvay (ajormay.inormay.uildbay)"
+      },
+      "oui.dst": {
+        "name": "Dstay OUIway",
+        "help": "Estinationday ethernetway ouiway orfay essionsay"
+      },
+      "oui.src": {
+        "name": "Srcay OUIway",
+        "help": "Ourcesay ethernetway ouiway orfay essionsay"
+      },
+      "outerip": {
+        "name": "Srcay orway Dstay Outerway IPway",
+        "help": "Orthandshay orfay outeripway.srcay orway outeripway.dstay"
+      },
+      "outerip.dst": {
+        "name": "Dstay Outerway IPway",
+        "help": "Estinationday outerway ipway orfay essionsay"
+      },
+      "outerip.src": {
+        "name": "Srcay Outerway IPway",
+        "help": "Ourcesay ethernetway outerway ipway orfay essionsay"
+      },
+      "outermac": {
+        "name": "Srcay orway Dstay Outerway ACmay",
+        "help": "Orthandshay orfay outermacway.srcay orway outermacway.dstay"
+      },
+      "outermac.dst": {
+        "name": "Dstay Outerway ACmay",
+        "help": "Estinationday ethernetway outerway acmay addressesway etsay orfay essionsay"
+      },
+      "outermac.src": {
+        "name": "Srcay Outerway ACmay",
+        "help": "Ourcesay ethernetway outerway acmay addressesway etsay orfay essionsay"
+      },
+      "outeroui.dst": {
+        "name": "Dstay Outerway OUIway",
+        "help": "Estinationday ethernetway outerway ouiway orfay essionsay"
+      },
+      "outeroui.src": {
+        "name": "Srcay Outerway OUIway",
+        "help": "Ourcesay ethernetway outerway ouiway orfay essionsay"
+      },
+      "packets": {
+        "name": "Acketspay",
+        "help": "Otaltay umbernay ofway acketspay entsay ANDway eceivedray inway away essionsay"
+      },
+      "packets.dst": {
+        "name": "Dstay Acketspay",
+        "help": "Otaltay umbernay ofway acketspay entsay byay estinationday inway away essionsay"
+      },
+      "packets.src": {
+        "name": "Srcay Acketspay",
+        "help": "Otaltay umbernay ofway acketspay entsay byay ourcesay inway away essionsay"
+      },
+      "payload8.dst.hex": {
+        "name": "Ayloadpay Dstay Exhay",
+        "help": "Irstfay 8 esbytay ofway estinationday ayloadpay inway exhay"
+      },
+      "payload8.dst.utf8": {
+        "name": "Ayloadpay Dstay UTFway8",
+        "help": "Irstfay 8 esbytay ofway estinationday ayloadpay inway utfway8"
+      },
+      "payload8.hex": {
+        "name": "Ayloadpay Exhay",
+        "help": "Irstfay 8 esbytay ofway ayloadpay inway exhay"
+      },
+      "payload8.src.hex": {
+        "name": "Ayloadpay Srcay Exhay",
+        "help": "Irstfay 8 esbytay ofway ourcesay ayloadpay inway exhay"
+      },
+      "payload8.src.utf8": {
+        "name": "Ayloadpay Srcay UTFway8",
+        "help": "Irstfay 8 esbytay ofway ourcesay ayloadpay inway utfway8"
+      },
+      "payload8.utf8": {
+        "name": "Ayloadpay UTFway8",
+        "help": "Irstfay 8 esbytay ofway ayloadpay inway utfway8"
+      },
+      "port": {
+        "name": "Allway ortpay ieldsfay",
+        "help": "Earchsay allway ortpay ieldsfay"
+      },
+      "port.dst": {
+        "name": "Dstay Ortpay",
+        "help": "Estinationday Ortpay"
+      },
+      "port.src": {
+        "name": "Srcay Ortpay",
+        "help": "Ourcesay Ortpay"
+      },
+      "protocols": {
+        "name": "Otocolspray",
+        "help": "Otocolspray etsay orfay essionsay"
+      },
+      "region.dst": {
+        "name": "Dstay Egionray",
+        "help": "Estinationday IPway Egionray ISOway"
+      },
+      "region.src": {
+        "name": "Srcay Egionray",
+        "help": "Ourcesay IPway Egionray ISOway"
+      },
+      "rir": {
+        "name": "Allway irray ieldsfay",
+        "help": "Earchsay allway irray ieldsfay"
+      },
+      "rootId": {
+        "name": "Arkimeway Ootray IDway",
+        "help": "Arkimeway IDway ofway ethay irstfay essionsay inway away ultimay essionsay eamstray"
+      },
+      "scrubbed.by": {
+        "name": "Ubbedscray Byay",
+        "help": "Ispay ataday asway ubbedscray byay"
+      },
+      "session.length": {
+        "name": "Essionsay Engthlay",
+        "help": "Essionsay Engthlay inway illisecondsmay osay arfay"
+      },
+      "session.segments": {
+        "name": "Essionsay Egmentssay",
+        "help": "Umbernay ofway egmentssay inway essionsay osay arfay"
+      },
+      "source.as.number": {
+        "name": "Srcay ASNway Umbernay",
+        "help": "EoIPgay ASNway Umbernay alculatedcay omfray ethay ourcesay IPway"
+      },
+      "source.as.organization.name": {
+        "name": "Srcay ASNway Amenay",
+        "help": "EoIPgay ASNway Amenay alculatedcay omfray ethay ourcesay IPway"
+      },
+      "srcNode": {
+        "name": "Arkimeway Ourcesay Odenay",
+        "help": "Ourcesay Arkimeway odenay amenay ethay essionsay asway ecordedray onway enwhay usingway endsay otay usterclay"
+      },
+      "starttime": {
+        "name": "Artstay Imetay",
+        "help": "Essionsay Artstay Imetay"
+      },
+      "stoptime": {
+        "name": "Opstay Imetay",
+        "help": "Essionsay Opstay Imetay"
+      },
+      "tags": {
+        "name": "Agstay",
+        "help": "Agstay etsay orfay essionsay"
+      },
+      "tcp.srcISNCnt": {
+        "name": "TCPay Srcay ISNway Ountcay",
+        "help": "Ountcay ofway ourcesay SYNsay osewhay initialway equencesay umbernay iffersday omfray ethay irstfay, usplay ethay initialway SYNay; eatergray anthay oneway indicatesway ultiplemay onnectioncay attemptsway ergedmay intoway isthay essionsay. Etransmitsray ofway ethay irstfay SYNay areway otnay ountedcay, utbay etransmitsray ofway away aterlay attemptway areway"
+      },
+      "tcp.synAckValidated": {
+        "name": "TCPay SYNay-ACKway Alidatedvay",
+        "help": "Uetray ifway anway ackway acknowledgedway ethay otherway idesay'say synay-ackway initialway equencesay umbernay, ichwhay agflay ountscay aloneway oday otnay ovepray"
+      },
+      "tcp.synValidated": {
+        "name": "TCPay SYNay Alidatedvay",
+        "help": "Uetray ifway away synay-ackway acknowledgedway ethay initialway equencesay umbernay ofway away synay actuallyway observedway inway isthay essionsay"
+      },
+      "tcpflags.ack": {
+        "name": "TCPay Agflay ACKway",
+        "help": "Ountcay ofway acketspay ithway onlyway ethay ACKway agflay etsay"
+      },
+      "tcpflags.ae": {
+        "name": "TCPay Agflay AEway",
+        "help": "Ountcay ofway acketspay ithway AEway (Accurateway ECNway) agflay etsay"
+      },
+      "tcpflags.cwr": {
+        "name": "TCPay Agflay CWRay",
+        "help": "Ountcay ofway acketspay ithway CWRay agflay etsay"
+      },
+      "tcpflags.dstZero": {
+        "name": "TCPay Dstay Erozay Indowway",
+        "help": "Ountcay ofway acketspay omfray ethay estinationday advertisingway away erozay eceiveray indowway, otnay ountingcay RSTsay"
+      },
+      "tcpflags.ece": {
+        "name": "TCPay Agflay ECEway",
+        "help": "Ountcay ofway acketspay ithway ECEway agflay etsay"
+      },
+      "tcpflags.fin": {
+        "name": "TCPay Agflay INfay",
+        "help": "Ountcay ofway acketspay ithway INfay agflay etsay"
+      },
+      "tcpflags.psh": {
+        "name": "TCPay Agflay PSHay",
+        "help": "Ountcay ofway acketspay ithway PSHay agflay etsay"
+      },
+      "tcpflags.rst": {
+        "name": "TCPay Agflay RSTay",
+        "help": "Ountcay ofway acketspay ithway RSTay agflay etsay"
+      },
+      "tcpflags.srcZero": {
+        "name": "TCPay Srcay Erozay Indowway",
+        "help": "Ountcay ofway acketspay omfray ethay ourcesay advertisingway away erozay eceiveray indowway, otnay ountingcay RSTsay"
+      },
+      "tcpflags.syn": {
+        "name": "TCPay Agflay SYNay",
+        "help": "Ountcay ofway acketspay ithway SYNay andway onay ACKway agflay etsay"
+      },
+      "tcpflags.syn-ack": {
+        "name": "TCPay Agflay SYNay-ACKway",
+        "help": "Ountcay ofway acketspay ithway SYNay andway ACKway agflay etsay"
+      },
+      "tcpflags.urg": {
+        "name": "TCPay Agflay URGway",
+        "help": "Ountcay ofway acketspay ithway URGway agflay etsay"
+      },
+      "tcpseq.dst": {
+        "name": "TCPay Dstay Eqsay",
+        "help": "Estinationday SYNay-ACKway equencesay umbernay"
+      },
+      "tcpseq.src": {
+        "name": "TCPay Srcay Eqsay",
+        "help": "Ourcesay SYNay equencesay umbernay"
+      },
+      "ttl.dst": {
+        "name": "TTLay Dstay",
+        "help": "Estinationday IPway TTLay orfay irstfay ewfay acketspay"
+      },
+      "ttl.src": {
+        "name": "TTLay Srcay",
+        "help": "Ourcesay IPway TTLay orfay irstfay ewfay acketspay"
+      },
+      "user": {
+        "name": "Userway",
+        "help": "Externalway userway etsay orfay essionsay"
+      },
+      "view": {
+        "name": "Iewvay Amenay",
+        "help": "Arkimeway iewvay amenay"
+      },
+      "vlan": {
+        "name": "ANvlay",
+        "help": "anvlay aluevay"
+      },
+      "vlan.dot1ad": {
+        "name": "ANvlay otday1adway",
+        "help": "anvlay otday1adway"
+      },
+      "vlan.dot1q": {
+        "name": "ANvlay otday1qay",
+        "help": "anvlay otday1qay"
+      },
+      "vni": {
+        "name": "Ivnay",
+        "help": "ivnay aluevay"
+      }
+    },
+    "strings": {
+      "session.ack": "ACKway",
+      "session.ae": "AEway",
+      "session.bytes": "Esbytay",
+      "session.cluster": "Usterclay",
+      "session.code": "Odecay",
+      "session.cwr": "CWRay",
+      "session.databytes": "Atabytesday",
+      "session.db": "Dbay",
+      "session.dot1ad": "otday1adway",
+      "session.dot1q": "otday1qay",
+      "session.dscp": "DSCPway",
+      "session.dst": "Dstay",
+      "session.dstEthernet": "Dstay Ethernetway",
+      "session.dstIpPort": "Dstay IPway/Ortpay",
+      "session.dstOuterLayer": "Dstay Outerway Ayerlay",
+      "session.ece": "ECEway",
+      "session.fin": "INfay",
+      "session.icmp": "ICMPway",
+      "session.id": "Idway",
+      "session.ip": "IPway",
+      "session.ipTtl": "IPway TTLway",
+      "session.mac": "Acmay",
+      "session.oui": "OUIway",
+      "session.packets": "Acketspay",
+      "session.payload8": "Ayloadpay8",
+      "session.psh": "PSHay",
+      "session.rst": "RSTay",
+      "session.scrubbedAt": "atway",
+      "session.scrubbedByUser": "Ybay Arkimeway useray",
+      "session.socksDst": "Ockssay Dstay",
+      "session.socksHost": "Ockssay Osthay",
+      "session.src": "Srcay",
+      "session.srcEthernet": "Srcay Ethernetway",
+      "session.srcISNCount": "Srcay ISNway Ountcay",
+      "session.srcIpPort": "Srcay IPway/Ortpay",
+      "session.srcOuterLayer": "Srcay Outerway Ayerlay",
+      "session.syn": "SYNay",
+      "session.synACK": "SYNay-ACKway",
+      "session.synACKValidated": "SYNay-ACKway Alidatedvay",
+      "session.synValidated": "SYNay Alidatedvay",
+      "session.tcpFlags": "TCPway Agsflay",
+      "session.tcpHandshake": "TCPway Andshakehay",
+      "session.tcpInitialSeq": "TCPway Initialway Eqsay",
+      "session.time": "Imetay",
+      "session.title": "Eneralgay",
+      "session.type": "Etypay",
+      "session.urg": "URGway",
+      "session.vlan": "VLANway"
+    }
+  }
+}

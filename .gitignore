@@ -94,6 +94,7 @@ stamp-h1
 OUT
 asan*
 ja4plus.c
+ja4plus.i18n.json
 
 # vite
 components.d.ts

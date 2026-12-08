@@ -1,5 +1,5 @@
 if (session.nfs)
-  div.sessionDetailMeta.bold NFS
+  +sectionTitle("nfs.title", "NFS")
   dl.sessionDetailMeta
     +arrayList(session.nfs, "version", "Versions", "nfs.version")
     +arrayList(session.nfs, "procedure", "Procedures", "nfs.procedure")

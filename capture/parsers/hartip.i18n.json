@@ -1,0 +1,450 @@
+{
+  "en": {
+    "groups": {
+      "hartip": "HART-IP"
+    },
+    "fields": {
+      "hartip.errorCode": {
+        "name": "Error Code"
+      },
+      "hartip.hostType": {
+        "name": "Host Type"
+      },
+      "hartip.messageId": {
+        "name": "Message ID"
+      },
+      "hartip.messageIdName": {
+        "name": "Message ID Name"
+      },
+      "hartip.messageType": {
+        "name": "Message Type"
+      },
+      "hartip.messageTypeName": {
+        "name": "Message Type Name"
+      },
+      "hartip.status": {
+        "name": "Status"
+      },
+      "hartip.statusName": {
+        "name": "Status Name"
+      },
+      "hartip.version": {
+        "name": "Version"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "hartip": "HART-IP"
+    },
+    "fields": {
+      "hartip.errorCode": {
+        "name": "Fehlercode",
+        "help": "HART-IP-Fehler- und NAK-Gründe (session-closed, primary-session-unavailable, service-unavailable)"
+      },
+      "hartip.hostType": {
+        "name": "Host-Typ",
+        "help": "HART-IP-Host-Typ aus Session Initiate (primary, secondary)"
+      },
+      "hartip.messageId": {
+        "name": "Nachrichten-ID",
+        "help": "HART-IP-Nachrichten-IDs; eine ID, die icsnpp-hart-ip nicht benennt, wird nur als Zahl erfasst"
+      },
+      "hartip.messageIdName": {
+        "name": "Nachrichten-ID-Name",
+        "help": "HART-IP-Nachrichten-ID-Namen (session-initiate, session-close, keep-alive, token-passing-pdu, direct-pdu, read-audit-log)"
+      },
+      "hartip.messageType": {
+        "name": "Nachrichtentyp",
+        "help": "HART-IP-Nachrichtentypen, 0 Anfrage, 1 Antwort, 2 Veröffentlichung, 3 Fehler, 15 NAK"
+      },
+      "hartip.messageTypeName": {
+        "name": "Nachrichtentypname",
+        "help": "HART-IP-Nachrichtentypnamen (request, response, publish, error, nak)"
+      },
+      "hartip.status": {
+        "name": "Status",
+        "help": "HART-IP-Header-Statuscodes, nur erfasst, wenn ungleich null"
+      },
+      "hartip.statusName": {
+        "name": "Statusname",
+        "help": "HART-IP-Statuscodenamen (access-restricted, all-available-sessions-in-use, insecure-session-already-exists usw.)"
+      },
+      "hartip.version": {
+        "name": "Version",
+        "help": "HART-IP-Protokollversion, 1 oder 2"
+      }
+    },
+    "strings": {
+      "hartip.title": "HART-IP"
+    }
+  },
+  "es": {
+    "groups": {
+      "hartip": "HART-IP"
+    },
+    "fields": {
+      "hartip.errorCode": {
+        "name": "Código de error",
+        "help": "Motivos de error y NAK de HART-IP (session-closed, primary-session-unavailable, service-unavailable)"
+      },
+      "hartip.hostType": {
+        "name": "Tipo de host",
+        "help": "Tipo de host HART-IP de Session Initiate (primary, secondary)"
+      },
+      "hartip.messageId": {
+        "name": "ID de mensaje",
+        "help": "IDs de mensaje HART-IP; un id que icsnpp-hart-ip no nombra se registra solo como número"
+      },
+      "hartip.messageIdName": {
+        "name": "Nombre de ID de mensaje",
+        "help": "Nombres de ID de mensaje HART-IP (session-initiate, session-close, keep-alive, token-passing-pdu, direct-pdu, read-audit-log)"
+      },
+      "hartip.messageType": {
+        "name": "Tipo de mensaje",
+        "help": "Tipos de mensaje HART-IP, 0 solicitud, 1 respuesta, 2 publicación, 3 error, 15 NAK"
+      },
+      "hartip.messageTypeName": {
+        "name": "Nombre de tipo de mensaje",
+        "help": "Nombres de tipo de mensaje HART-IP (request, response, publish, error, nak)"
+      },
+      "hartip.status": {
+        "name": "Estado",
+        "help": "Códigos de estado de la cabecera HART-IP, solo se registran cuando no son cero"
+      },
+      "hartip.statusName": {
+        "name": "Nombre de estado",
+        "help": "Nombres de códigos de estado HART-IP (access-restricted, all-available-sessions-in-use, insecure-session-already-exists, etc.)"
+      },
+      "hartip.version": {
+        "name": "Versión",
+        "help": "Versión del protocolo HART-IP, 1 o 2"
+      }
+    },
+    "strings": {
+      "hartip.title": "HART-IP"
+    }
+  },
+  "et": {
+    "groups": {
+      "hartip": "HART-IP"
+    },
+    "fields": {
+      "hartip.errorCode": {
+        "name": "Veakood",
+        "help": "HART-IP vea- ja NAK-põhjused (session-closed, primary-session-unavailable, service-unavailable)"
+      },
+      "hartip.hostType": {
+        "name": "Hosti tüüp",
+        "help": "HART-IP hosti tüüp Session Initiate sõnumist (primary, secondary)"
+      },
+      "hartip.messageId": {
+        "name": "Sõnumi ID",
+        "help": "HART-IP sõnumite ID-d; ID, mida icsnpp-hart-ip ei nimeta, salvestatakse ainult numbrina"
+      },
+      "hartip.messageIdName": {
+        "name": "Sõnumi ID nimi",
+        "help": "HART-IP sõnumite ID-de nimed (session-initiate, session-close, keep-alive, token-passing-pdu, direct-pdu, read-audit-log)"
+      },
+      "hartip.messageType": {
+        "name": "Sõnumi tüüp",
+        "help": "HART-IP sõnumitüübid: 0 päring, 1 vastus, 2 avaldamine, 3 viga, 15 NAK"
+      },
+      "hartip.messageTypeName": {
+        "name": "Sõnumi tüübi nimi",
+        "help": "HART-IP sõnumitüüpide nimed (request, response, publish, error, nak)"
+      },
+      "hartip.status": {
+        "name": "Olek",
+        "help": "HART-IP päise olekukoodid, salvestatakse ainult siis, kui need pole null"
+      },
+      "hartip.statusName": {
+        "name": "Oleku nimi",
+        "help": "HART-IP olekukoodide nimed (access-restricted, all-available-sessions-in-use, insecure-session-already-exists jne)"
+      },
+      "hartip.version": {
+        "name": "Versioon",
+        "help": "HART-IP protokolli versioon, 1 või 2"
+      }
+    },
+    "strings": {
+      "hartip.title": "HART-IP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "hartip": "HART-IP"
+    },
+    "fields": {
+      "hartip.errorCode": {
+        "name": "Code d'erreur",
+        "help": "Motifs d'erreur et de NAK HART-IP (session-closed, primary-session-unavailable, service-unavailable)"
+      },
+      "hartip.hostType": {
+        "name": "Type d'hôte",
+        "help": "Type d'hôte HART-IP issu de Session Initiate (primary, secondary)"
+      },
+      "hartip.messageId": {
+        "name": "ID de message",
+        "help": "ID de message HART-IP ; un ID au-delà de ceux nommés par icsnpp-hart-ip est enregistré uniquement sous forme de nombre"
+      },
+      "hartip.messageIdName": {
+        "name": "Nom d'ID de message",
+        "help": "Noms d'ID de message HART-IP (session-initiate, session-close, keep-alive, token-passing-pdu, direct-pdu, read-audit-log)"
+      },
+      "hartip.messageType": {
+        "name": "Type de message",
+        "help": "Types de message HART-IP, 0 requête, 1 réponse, 2 publication, 3 erreur, 15 NAK"
+      },
+      "hartip.messageTypeName": {
+        "name": "Nom du type de message",
+        "help": "Noms des types de message HART-IP (request, response, publish, error, nak)"
+      },
+      "hartip.status": {
+        "name": "Statut",
+        "help": "Codes de statut d'en-tête HART-IP, enregistrés uniquement lorsqu'ils ne sont pas nuls"
+      },
+      "hartip.statusName": {
+        "name": "Nom de statut",
+        "help": "Noms des codes de statut HART-IP (access-restricted, all-available-sessions-in-use, insecure-session-already-exists, etc.)"
+      },
+      "hartip.version": {
+        "name": "Version",
+        "help": "Version du protocole HART-IP, 1 ou 2"
+      }
+    },
+    "strings": {
+      "hartip.title": "HART-IP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "hartip": "HART-IP"
+    },
+    "fields": {
+      "hartip.errorCode": {
+        "name": "エラーコード",
+        "help": "HART-IP エラーおよび NAK の理由（session-closed、primary-session-unavailable、service-unavailable）"
+      },
+      "hartip.hostType": {
+        "name": "ホストタイプ",
+        "help": "Session Initiate からの HART-IP ホストタイプ（primary、secondary）"
+      },
+      "hartip.messageId": {
+        "name": "メッセージ ID",
+        "help": "HART-IP メッセージ ID。icsnpp-hart-ip が名前を持たない ID は数値のみとして記録されます"
+      },
+      "hartip.messageIdName": {
+        "name": "メッセージ ID 名",
+        "help": "HART-IP メッセージ ID 名（session-initiate、session-close、keep-alive、token-passing-pdu、direct-pdu、read-audit-log）"
+      },
+      "hartip.messageType": {
+        "name": "メッセージタイプ",
+        "help": "HART-IP メッセージタイプ。0 要求、1 応答、2 パブリッシュ、3 エラー、15 NAK"
+      },
+      "hartip.messageTypeName": {
+        "name": "メッセージタイプ名",
+        "help": "HART-IP メッセージタイプ名（request、response、publish、error、nak）"
+      },
+      "hartip.status": {
+        "name": "ステータス",
+        "help": "HART-IP ヘッダーのステータスコード（ゼロ以外の場合のみ記録）"
+      },
+      "hartip.statusName": {
+        "name": "ステータス名",
+        "help": "HART-IP ステータスコード名（access-restricted、all-available-sessions-in-use、insecure-session-already-exists など）"
+      },
+      "hartip.version": {
+        "name": "バージョン",
+        "help": "HART-IP プロトコルバージョン（1 または 2）"
+      }
+    },
+    "strings": {
+      "hartip.title": "HART-IP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "hartip": "HART-IP"
+    },
+    "fields": {
+      "hartip.errorCode": {
+        "name": "오류 코드",
+        "help": "HART-IP 오류 및 NAK 사유 (session-closed, primary-session-unavailable, service-unavailable)"
+      },
+      "hartip.hostType": {
+        "name": "호스트 유형",
+        "help": "Session Initiate의 HART-IP 호스트 유형 (primary, secondary)"
+      },
+      "hartip.messageId": {
+        "name": "메시지 ID",
+        "help": "HART-IP 메시지 ID. icsnpp-hart-ip가 이름을 정의하지 않은 ID는 숫자로만 기록됨"
+      },
+      "hartip.messageIdName": {
+        "name": "메시지 ID 이름",
+        "help": "HART-IP 메시지 ID 이름 (session-initiate, session-close, keep-alive, token-passing-pdu, direct-pdu, read-audit-log)"
+      },
+      "hartip.messageType": {
+        "name": "메시지 유형",
+        "help": "HART-IP 메시지 유형, 0 요청, 1 응답, 2 게시, 3 오류, 15 NAK"
+      },
+      "hartip.messageTypeName": {
+        "name": "메시지 유형 이름",
+        "help": "HART-IP 메시지 유형 이름 (request, response, publish, error, nak)"
+      },
+      "hartip.status": {
+        "name": "상태",
+        "help": "HART-IP 헤더 상태 코드, 0이 아닐 때만 기록됨"
+      },
+      "hartip.statusName": {
+        "name": "상태 이름",
+        "help": "HART-IP 상태 코드 이름 (access-restricted, all-available-sessions-in-use, insecure-session-already-exists 등)"
+      },
+      "hartip.version": {
+        "name": "버전",
+        "help": "HART-IP 프로토콜 버전, 1 또는 2"
+      }
+    },
+    "strings": {
+      "hartip.title": "HART-IP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "hartip": "HART-IP"
+    },
+    "fields": {
+      "hartip.errorCode": {
+        "name": "Código de erro",
+        "help": "Motivos de erro e NAK do HART-IP (session-closed, primary-session-unavailable, service-unavailable)"
+      },
+      "hartip.hostType": {
+        "name": "Tipo de host",
+        "help": "Tipo de host HART-IP do Session Initiate (primary, secondary)"
+      },
+      "hartip.messageId": {
+        "name": "ID da mensagem",
+        "help": "IDs de mensagem HART-IP; um id além dos nomeados pelo icsnpp-hart-ip é registrado apenas como número"
+      },
+      "hartip.messageIdName": {
+        "name": "Nome do ID da mensagem",
+        "help": "Nomes dos ids de mensagem HART-IP (session-initiate, session-close, keep-alive, token-passing-pdu, direct-pdu, read-audit-log)"
+      },
+      "hartip.messageType": {
+        "name": "Tipo de mensagem",
+        "help": "Tipos de mensagem HART-IP, 0 request, 1 response, 2 publish, 3 error, 15 NAK"
+      },
+      "hartip.messageTypeName": {
+        "name": "Nome do tipo de mensagem",
+        "help": "Nomes dos tipos de mensagem HART-IP (request, response, publish, error, nak)"
+      },
+      "hartip.status": {
+        "name": "Status",
+        "help": "Códigos de status do cabeçalho HART-IP, registrados apenas quando diferentes de zero"
+      },
+      "hartip.statusName": {
+        "name": "Nome do status",
+        "help": "Nomes dos códigos de status HART-IP (access-restricted, all-available-sessions-in-use, insecure-session-already-exists, etc)"
+      },
+      "hartip.version": {
+        "name": "Versão",
+        "help": "Versão do protocolo HART-IP, 1 ou 2"
+      }
+    },
+    "strings": {
+      "hartip.title": "HART-IP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "hartip": "HART-IP"
+    },
+    "fields": {
+      "hartip.errorCode": {
+        "name": "错误代码",
+        "help": "HART-IP 错误和 NAK 原因（session-closed、primary-session-unavailable、service-unavailable）"
+      },
+      "hartip.hostType": {
+        "name": "主机类型",
+        "help": "Session Initiate 中的 HART-IP 主机类型（primary、secondary）"
+      },
+      "hartip.messageId": {
+        "name": "消息 ID",
+        "help": "HART-IP 消息 ID；超出 icsnpp-hart-ip 所命名范围的 ID 仅以数字记录"
+      },
+      "hartip.messageIdName": {
+        "name": "消息 ID 名称",
+        "help": "HART-IP 消息 ID 名称（session-initiate、session-close、keep-alive、token-passing-pdu、direct-pdu、read-audit-log）"
+      },
+      "hartip.messageType": {
+        "name": "消息类型",
+        "help": "HART-IP 消息类型：0 请求，1 响应，2 发布，3 错误，15 NAK"
+      },
+      "hartip.messageTypeName": {
+        "name": "消息类型名称",
+        "help": "HART-IP 消息类型名称（request、response、publish、error、nak）"
+      },
+      "hartip.status": {
+        "name": "状态",
+        "help": "HART-IP 标头状态码，仅在非零时记录"
+      },
+      "hartip.statusName": {
+        "name": "状态名称",
+        "help": "HART-IP 状态码名称（access-restricted、all-available-sessions-in-use、insecure-session-already-exists 等）"
+      },
+      "hartip.version": {
+        "name": "版本",
+        "help": "HART-IP 协议版本，1 或 2"
+      }
+    },
+    "strings": {
+      "hartip.title": "HART-IP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "hartip": "ARThay-IPway"
+    },
+    "fields": {
+      "hartip.errorCode": {
+        "name": "Errorway Odecay",
+        "help": "ARThay-IPway errorway andway AKnay easonsray (essionsay-osedclay, imarypray-essionsay-unavailableway, ervicesay-unavailableway)"
+      },
+      "hartip.hostType": {
+        "name": "Osthay Etypay",
+        "help": "ARThay-IPway osthay etypay omfray Essionsay Initiateway (imarypray, econdarysay)"
+      },
+      "hartip.messageId": {
+        "name": "Essagemay IDway",
+        "help": "ARThay-IPway essagemay idsway; anway idway eyondbay osethay icsnppway-arthay-ipway amesnay ecordsray asway away umbernay onlyway"
+      },
+      "hartip.messageIdName": {
+        "name": "Essagemay IDway Amenay",
+        "help": "ARThay-IPway essagemay idway amesnay (essionsay-initiateway, essionsay-oseclay, eepkay-aliveway, okentay-assingpay-upday, irectday-upday, eadray-auditway-oglay)"
+      },
+      "hartip.messageType": {
+        "name": "Essagemay Etypay",
+        "help": "ARThay-IPway essagemay estypay, 0 equestray, 1 esponseray, 2 ublishpay, 3 errorway, 15 AKnay"
+      },
+      "hartip.messageTypeName": {
+        "name": "Essagemay Etypay Amenay",
+        "help": "ARThay-IPway essagemay etypay amesnay (equestray, esponseray, ublishpay, errorway, aknay)"
+      },
+      "hartip.status": {
+        "name": "Atusstay",
+        "help": "ARThay-IPway eaderhay atusstay odescay, onlyway ecordedray enwhay otnay erozay"
+      },
+      "hartip.statusName": {
+        "name": "Atusstay Amenay",
+        "help": "ARThay-IPway atusstay odecay amesnay (accessway-estrictedray, allway-availableway-essionssay-inway-useway, insecureway-essionsay-alreadyway-existsway, etcway)"
+      },
+      "hartip.version": {
+        "name": "Ersionvay",
+        "help": "ARThay-IPway otocolpray ersionvay, 1 orway 2"
+      }
+    },
+    "strings": {
+      "hartip.title": "ARThay-IPway"
+    }
+  }
+}

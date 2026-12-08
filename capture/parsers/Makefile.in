@@ -21,6 +21,7 @@ all:$(SOS)
 install:
 	$(MKDIR_P) "$(PARSERSDIR)"
 	$(INSTALL) *.so *.jade $(PARSERSDIR)
+	$(INSTALL) -m 644 *.i18n.json $(PARSERSDIR)
 
 distclean realclean clean:
 	rm -f *.o *.so

@@ -236,6 +236,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4554 The dashboard menu and navigation widget hide built-in dashboards with no sessions for the search and time range, except the open one and your default; Show N with no data lists them
   - #4558 New Credits section on the help page, with links to this version's third-party notices and SBOM
   - #4558 For arkimeAdmins the Credits section shows the tshark in use and the versions accepted, or, when none is found, where it looked, why each one was skipped and that tsharkPath sets it
+  - #4559 Field names, field help and session detail views are shown in the page's language, from a <name>.i18n.json beside each parser, plugin and WISE source
+  - #4559 Field names in the pull-downs, columns and Help page are consistent, {Group} {Name} with singular names (SMB Filename, Email Sender, DNS IP GEO), the session detail shows just the name and the field's help is the tooltip
 ## Cont3xt
   - #4488 New VPNDetection integration for IPs, shows VPN, Tor exit, privacy relay and proxy flags (thanks @UmanShahzad)
   - #4494 New SourceIP.io integration for IPs, shows the operators that publish an IP and how they use it, its ASN origins with RPKI status and registry allocation; works without a key at 100 lookups a day (thanks @AlanKK)

@@ -1,5 +1,5 @@
 if (session.smb)
-  div.sessionDetailMeta.bold SMB
+  +sectionTitle("smb.title", "SMB")
   dl.sessionDetailMeta(suffix="smb")
     +arrayList(session.smb, "user", "Users", "smb.user")
     +arrayList(session.smb, "host", "Hosts", "host.smb")

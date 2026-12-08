@@ -1,0 +1,774 @@
+{
+  "en": {
+    "groups": {
+      "email": "Email"
+    },
+    "fields": {
+      "email.bodymagic": {
+        "name": "Body Magic"
+      },
+      "email.content-type": {
+        "name": "Content-Type"
+      },
+      "email.date": {
+        "name": "Date"
+      },
+      "email.file-content-type": {
+        "name": "Attach Content-Type"
+      },
+      "email.fn": {
+        "name": "Filenames"
+      },
+      "email.has-header": {
+        "name": "Header"
+      },
+      "email.has-header.value": {
+        "name": "Header Value"
+      },
+      "email.in-reply-to": {
+        "name": "In-Reply-To"
+      },
+      "email.md5": {
+        "name": "Attach MD5s"
+      },
+      "email.mime-version": {
+        "name": "Mime-Version"
+      },
+      "email.reply": {
+        "name": "Server Reply"
+      },
+      "email.reply-to": {
+        "name": "Reply-To"
+      },
+      "email.sha256": {
+        "name": "Attach SHA256s"
+      },
+      "email.smtp-hello": {
+        "name": "Hello"
+      },
+      "email.x-mailer": {
+        "name": "X-Mailer Header"
+      },
+      "host.email": {
+        "name": "Hostname"
+      },
+      "host.email.tokens": {
+        "name": "Hostname Tokens"
+      },
+      "ip.email": {
+        "name": "IP"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "email": "E-Mail"
+    },
+    "fields": {
+      "email.bodymagic": {
+        "name": "Body-Magic",
+        "help": "Von libfile/magic ermittelter Inhaltstyp des Body"
+      },
+      "email.content-type": {
+        "name": "Content-Type",
+        "help": "E-Mail-Content-Type-Header"
+      },
+      "email.date": {
+        "name": "Datum",
+        "help": "E-Mail-Date-Header"
+      },
+      "email.file-content-type": {
+        "name": "Anhang-Content-Type",
+        "help": "Inhaltstypen von E-Mail-Anhängen"
+      },
+      "email.fn": {
+        "name": "Dateinamen",
+        "help": "Dateinamen von E-Mail-Anhängen"
+      },
+      "email.has-header": {
+        "name": "Header",
+        "help": "E-Mail hat den Header gesetzt"
+      },
+      "email.has-header.value": {
+        "name": "Header-Wert",
+        "help": "E-Mail hat den Header-Wert"
+      },
+      "email.in-reply-to": {
+        "name": "In-Reply-To",
+        "help": "E-Mail-In-Reply-To-Header"
+      },
+      "email.md5": {
+        "name": "Anhang-MD5s",
+        "help": "MD5s von E-Mail-Anhängen"
+      },
+      "email.mime-version": {
+        "name": "Mime-Version",
+        "help": "E-Mail-Mime-Version-Header"
+      },
+      "email.reply": {
+        "name": "Serverantwort",
+        "help": "SMTP-Server-Antwortzeilen auf MAIL, RCPT und DATA"
+      },
+      "email.reply-to": {
+        "name": "Reply-To",
+        "help": "E-Mail-Reply-To-Adresse"
+      },
+      "email.sha256": {
+        "name": "Anhang-SHA256s",
+        "help": "SHA256s von E-Mail-Anhängen"
+      },
+      "email.smtp-hello": {
+        "name": "Hello",
+        "help": "SMTP HELO/EHLO"
+      },
+      "email.x-mailer": {
+        "name": "X-Mailer-Header",
+        "help": "E-Mail-X-Mailer-Header"
+      },
+      "host.email": {
+        "name": "Hostname",
+        "help": "E-Mail-Hostnamen"
+      },
+      "host.email.tokens": {
+        "name": "Hostname-Tokens",
+        "help": "E-Mail-Hostname-Tokens"
+      },
+      "ip.email": {
+        "name": "IP",
+        "help": "E-Mail-IP-Adresse"
+      }
+    }
+  },
+  "es": {
+    "groups": {
+      "email": "Email"
+    },
+    "fields": {
+      "email.bodymagic": {
+        "name": "Magic del cuerpo",
+        "help": "El tipo de contenido del cuerpo determinado por libfile/magic"
+      },
+      "email.content-type": {
+        "name": "Content-Type",
+        "help": "Cabecera content-type del email"
+      },
+      "email.date": {
+        "name": "Fecha",
+        "help": "Cabecera Date del email"
+      },
+      "email.file-content-type": {
+        "name": "Content-Type de adjunto",
+        "help": "Tipos de contenido de los adjuntos del email"
+      },
+      "email.fn": {
+        "name": "Nombres de archivo",
+        "help": "Nombres de archivo de los adjuntos del email"
+      },
+      "email.has-header": {
+        "name": "Cabecera",
+        "help": "El email tiene la cabecera establecida"
+      },
+      "email.has-header.value": {
+        "name": "Valor de cabecera",
+        "help": "El email tiene el valor de cabecera"
+      },
+      "email.in-reply-to": {
+        "name": "In-Reply-To",
+        "help": "Cabecera In-Reply-To del email"
+      },
+      "email.md5": {
+        "name": "MD5 de adjuntos",
+        "help": "MD5 de los adjuntos del email"
+      },
+      "email.mime-version": {
+        "name": "Mime-Version",
+        "help": "Cabecera Mime-Version del email"
+      },
+      "email.reply": {
+        "name": "Respuesta del servidor",
+        "help": "Líneas de respuesta del servidor SMTP a MAIL, RCPT y DATA"
+      },
+      "email.reply-to": {
+        "name": "Reply-To",
+        "help": "Dirección Reply-To del email"
+      },
+      "email.sha256": {
+        "name": "SHA256 de adjuntos",
+        "help": "SHA256 de los adjuntos del email"
+      },
+      "email.smtp-hello": {
+        "name": "Hello",
+        "help": "HELO/EHLO de SMTP"
+      },
+      "email.x-mailer": {
+        "name": "Cabecera X-Mailer",
+        "help": "Cabecera X-Mailer del email"
+      },
+      "host.email": {
+        "name": "Nombre de host",
+        "help": "Nombres de host del email"
+      },
+      "host.email.tokens": {
+        "name": "Tokens de nombre de host",
+        "help": "Tokens del nombre de host del email"
+      },
+      "ip.email": {
+        "name": "IP",
+        "help": "Dirección IP del email"
+      }
+    }
+  },
+  "et": {
+    "groups": {
+      "email": "E-post"
+    },
+    "fields": {
+      "email.bodymagic": {
+        "name": "Keha magic",
+        "help": "Keha sisutüüp, mille määras libfile/magic"
+      },
+      "email.content-type": {
+        "name": "Content-Type",
+        "help": "E-kirja content-type päis"
+      },
+      "email.date": {
+        "name": "Kuupäev",
+        "help": "E-kirja Date päis"
+      },
+      "email.file-content-type": {
+        "name": "Manuse Content-Type",
+        "help": "E-kirja manuste sisutüübid"
+      },
+      "email.fn": {
+        "name": "Failinimed",
+        "help": "E-kirja manuste failinimed"
+      },
+      "email.has-header": {
+        "name": "Päis",
+        "help": "E-kirjal on päis määratud"
+      },
+      "email.has-header.value": {
+        "name": "Päise väärtus",
+        "help": "E-kirjal on päise väärtus"
+      },
+      "email.in-reply-to": {
+        "name": "In-Reply-To",
+        "help": "E-kirja In-Reply-To päis"
+      },
+      "email.md5": {
+        "name": "Manuste MD5-d",
+        "help": "E-kirja manuste MD5-d"
+      },
+      "email.mime-version": {
+        "name": "Mime-Version",
+        "help": "E-kirja Mime-Version päis"
+      },
+      "email.reply": {
+        "name": "Serveri vastus",
+        "help": "SMTP-serveri vastuseread käskudele MAIL, RCPT ja DATA"
+      },
+      "email.reply-to": {
+        "name": "Reply-To",
+        "help": "E-kirja Reply-To aadress"
+      },
+      "email.sha256": {
+        "name": "Manuste SHA256-d",
+        "help": "E-kirja manuste SHA256-d"
+      },
+      "email.smtp-hello": {
+        "name": "Hello",
+        "help": "SMTP HELO/EHLO"
+      },
+      "email.x-mailer": {
+        "name": "X-Mailer päis",
+        "help": "E-kirja X-Mailer päis"
+      },
+      "host.email": {
+        "name": "Hostinimi",
+        "help": "E-kirja hostinimed"
+      },
+      "host.email.tokens": {
+        "name": "Hostinime tokenid",
+        "help": "E-kirja hostinime tokenid"
+      },
+      "ip.email": {
+        "name": "IP",
+        "help": "E-kirja IP-aadress"
+      }
+    }
+  },
+  "fr": {
+    "groups": {
+      "email": "E-mail"
+    },
+    "fields": {
+      "email.bodymagic": {
+        "name": "Magic du corps",
+        "help": "Type de contenu du corps déterminé par libfile/magic"
+      },
+      "email.content-type": {
+        "name": "Content-Type",
+        "help": "En-tête content-type de l'e-mail"
+      },
+      "email.date": {
+        "name": "Date",
+        "help": "En-tête Date de l'e-mail"
+      },
+      "email.file-content-type": {
+        "name": "Content-Type des pièces jointes",
+        "help": "Types de contenu des pièces jointes de l'e-mail"
+      },
+      "email.fn": {
+        "name": "Noms de fichiers",
+        "help": "Noms de fichiers des pièces jointes de l'e-mail"
+      },
+      "email.has-header": {
+        "name": "En-tête",
+        "help": "L'e-mail contient l'en-tête"
+      },
+      "email.has-header.value": {
+        "name": "Valeur d'en-tête",
+        "help": "L'e-mail contient la valeur d'en-tête"
+      },
+      "email.in-reply-to": {
+        "name": "In-Reply-To",
+        "help": "En-tête In-Reply-To de l'e-mail"
+      },
+      "email.md5": {
+        "name": "MD5 des pièces jointes",
+        "help": "MD5 des pièces jointes de l'e-mail"
+      },
+      "email.mime-version": {
+        "name": "Mime-Version",
+        "help": "En-tête Mime-Version de l'e-mail"
+      },
+      "email.reply": {
+        "name": "Réponse du serveur",
+        "help": "Lignes de réponse du serveur SMTP à MAIL, RCPT et DATA"
+      },
+      "email.reply-to": {
+        "name": "Reply-To",
+        "help": "Adresse Reply-To de l'e-mail"
+      },
+      "email.sha256": {
+        "name": "SHA256 des pièces jointes",
+        "help": "SHA256 des pièces jointes de l'e-mail"
+      },
+      "email.smtp-hello": {
+        "name": "Hello",
+        "help": "HELO/EHLO SMTP"
+      },
+      "email.x-mailer": {
+        "name": "En-tête X-Mailer",
+        "help": "En-tête X-Mailer de l'e-mail"
+      },
+      "host.email": {
+        "name": "Nom d'hôte",
+        "help": "Noms d'hôte de l'e-mail"
+      },
+      "host.email.tokens": {
+        "name": "Jetons de nom d'hôte",
+        "help": "Jetons de nom d'hôte de l'e-mail"
+      },
+      "ip.email": {
+        "name": "IP",
+        "help": "Adresse IP de l'e-mail"
+      }
+    }
+  },
+  "ja": {
+    "groups": {
+      "email": "メール"
+    },
+    "fields": {
+      "email.bodymagic": {
+        "name": "ボディ Magic",
+        "help": "libfile/magic により判定されたボディのコンテンツタイプ"
+      },
+      "email.content-type": {
+        "name": "Content-Type",
+        "help": "メールの Content-Type ヘッダー"
+      },
+      "email.date": {
+        "name": "日付",
+        "help": "メールの Date ヘッダー"
+      },
+      "email.file-content-type": {
+        "name": "添付 Content-Type",
+        "help": "メール添付ファイルのコンテンツタイプ"
+      },
+      "email.fn": {
+        "name": "ファイル名",
+        "help": "メール添付ファイルのファイル名"
+      },
+      "email.has-header": {
+        "name": "ヘッダー",
+        "help": "メールに設定されているヘッダー"
+      },
+      "email.has-header.value": {
+        "name": "ヘッダー値",
+        "help": "メールに含まれるヘッダー値"
+      },
+      "email.in-reply-to": {
+        "name": "In-Reply-To",
+        "help": "メールの In-Reply-To ヘッダー"
+      },
+      "email.md5": {
+        "name": "添付 MD5",
+        "help": "メール添付ファイルの MD5"
+      },
+      "email.mime-version": {
+        "name": "Mime-Version",
+        "help": "メールの Mime-Version ヘッダー"
+      },
+      "email.reply": {
+        "name": "サーバー応答",
+        "help": "MAIL、RCPT、DATA に対する SMTP サーバーの応答行"
+      },
+      "email.reply-to": {
+        "name": "Reply-To",
+        "help": "メールの Reply-To アドレス"
+      },
+      "email.sha256": {
+        "name": "添付 SHA256",
+        "help": "メール添付ファイルの SHA256"
+      },
+      "email.smtp-hello": {
+        "name": "Hello",
+        "help": "SMTP HELO/EHLO"
+      },
+      "email.x-mailer": {
+        "name": "X-Mailer ヘッダー",
+        "help": "メールの X-Mailer ヘッダー"
+      },
+      "host.email": {
+        "name": "ホスト名",
+        "help": "メールのホスト名"
+      },
+      "host.email.tokens": {
+        "name": "ホスト名トークン",
+        "help": "メールのホスト名トークン"
+      },
+      "ip.email": {
+        "name": "IP",
+        "help": "メールの IP アドレス"
+      }
+    }
+  },
+  "ko": {
+    "groups": {
+      "email": "이메일"
+    },
+    "fields": {
+      "email.bodymagic": {
+        "name": "본문 매직",
+        "help": "libfile/magic으로 판별한 본문의 콘텐츠 유형"
+      },
+      "email.content-type": {
+        "name": "Content-Type",
+        "help": "이메일 content-type 헤더"
+      },
+      "email.date": {
+        "name": "날짜",
+        "help": "이메일 Date 헤더"
+      },
+      "email.file-content-type": {
+        "name": "첨부 Content-Type",
+        "help": "이메일 첨부 파일 콘텐츠 유형"
+      },
+      "email.fn": {
+        "name": "파일명",
+        "help": "이메일 첨부 파일명"
+      },
+      "email.has-header": {
+        "name": "헤더",
+        "help": "해당 헤더가 설정된 이메일"
+      },
+      "email.has-header.value": {
+        "name": "헤더 값",
+        "help": "해당 헤더 값이 있는 이메일"
+      },
+      "email.in-reply-to": {
+        "name": "In-Reply-To",
+        "help": "이메일 In-Reply-To 헤더"
+      },
+      "email.md5": {
+        "name": "첨부 MD5",
+        "help": "이메일 첨부 파일 MD5"
+      },
+      "email.mime-version": {
+        "name": "Mime-Version",
+        "help": "이메일 Mime-Version 헤더"
+      },
+      "email.reply": {
+        "name": "서버 응답",
+        "help": "MAIL, RCPT, DATA에 대한 SMTP 서버 응답 줄"
+      },
+      "email.reply-to": {
+        "name": "Reply-To",
+        "help": "이메일 Reply-To 주소"
+      },
+      "email.sha256": {
+        "name": "첨부 SHA256",
+        "help": "이메일 첨부 파일 SHA256"
+      },
+      "email.smtp-hello": {
+        "name": "Hello",
+        "help": "SMTP HELO/EHLO"
+      },
+      "email.x-mailer": {
+        "name": "X-Mailer 헤더",
+        "help": "이메일 X-Mailer 헤더"
+      },
+      "host.email": {
+        "name": "호스트 이름",
+        "help": "이메일 호스트 이름"
+      },
+      "host.email.tokens": {
+        "name": "호스트 이름 토큰",
+        "help": "이메일 호스트 이름 토큰"
+      },
+      "ip.email": {
+        "name": "IP",
+        "help": "이메일 IP 주소"
+      }
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "email": "E-mail"
+    },
+    "fields": {
+      "email.bodymagic": {
+        "name": "Magic do corpo",
+        "help": "O tipo de conteúdo do corpo determinado pelo libfile/magic"
+      },
+      "email.content-type": {
+        "name": "Content-Type",
+        "help": "Cabeçalho content-type do e-mail"
+      },
+      "email.date": {
+        "name": "Data",
+        "help": "Cabeçalho Date do e-mail"
+      },
+      "email.file-content-type": {
+        "name": "Content-Type do anexo",
+        "help": "Tipos de conteúdo dos anexos do e-mail"
+      },
+      "email.fn": {
+        "name": "Nomes de arquivo",
+        "help": "Nomes de arquivo dos anexos do e-mail"
+      },
+      "email.has-header": {
+        "name": "Cabeçalho",
+        "help": "O e-mail tem o cabeçalho definido"
+      },
+      "email.has-header.value": {
+        "name": "Valor do cabeçalho",
+        "help": "O e-mail tem o valor de cabeçalho"
+      },
+      "email.in-reply-to": {
+        "name": "In-Reply-To",
+        "help": "Cabeçalho In-Reply-To do e-mail"
+      },
+      "email.md5": {
+        "name": "MD5s dos anexos",
+        "help": "MD5s dos anexos do e-mail"
+      },
+      "email.mime-version": {
+        "name": "Mime-Version",
+        "help": "Cabeçalho Mime-Version do e-mail"
+      },
+      "email.reply": {
+        "name": "Resposta do servidor",
+        "help": "Linhas de resposta do servidor SMTP a MAIL, RCPT e DATA"
+      },
+      "email.reply-to": {
+        "name": "Reply-To",
+        "help": "Endereço Reply-To do e-mail"
+      },
+      "email.sha256": {
+        "name": "SHA256s dos anexos",
+        "help": "SHA256s dos anexos do e-mail"
+      },
+      "email.smtp-hello": {
+        "name": "Hello",
+        "help": "HELO/EHLO do SMTP"
+      },
+      "email.x-mailer": {
+        "name": "Cabeçalho X-Mailer",
+        "help": "Cabeçalho X-Mailer do e-mail"
+      },
+      "host.email": {
+        "name": "Hostname",
+        "help": "Hostnames do e-mail"
+      },
+      "host.email.tokens": {
+        "name": "Tokens do hostname",
+        "help": "Tokens do hostname do e-mail"
+      },
+      "ip.email": {
+        "name": "IP",
+        "help": "Endereço IP do e-mail"
+      }
+    }
+  },
+  "zh": {
+    "groups": {
+      "email": "邮件"
+    },
+    "fields": {
+      "email.bodymagic": {
+        "name": "正文 Magic",
+        "help": "由 libfile/magic 判定的正文内容类型"
+      },
+      "email.content-type": {
+        "name": "Content-Type",
+        "help": "邮件 Content-Type 标头"
+      },
+      "email.date": {
+        "name": "日期",
+        "help": "邮件 Date 标头"
+      },
+      "email.file-content-type": {
+        "name": "附件 Content-Type",
+        "help": "邮件附件内容类型"
+      },
+      "email.fn": {
+        "name": "文件名",
+        "help": "邮件附件文件名"
+      },
+      "email.has-header": {
+        "name": "标头",
+        "help": "邮件设置了该标头"
+      },
+      "email.has-header.value": {
+        "name": "标头值",
+        "help": "邮件包含该标头值"
+      },
+      "email.in-reply-to": {
+        "name": "In-Reply-To",
+        "help": "邮件 In-Reply-To 标头"
+      },
+      "email.md5": {
+        "name": "附件 MD5",
+        "help": "邮件附件 MD5"
+      },
+      "email.mime-version": {
+        "name": "Mime-Version",
+        "help": "邮件 Mime-Version 标头"
+      },
+      "email.reply": {
+        "name": "服务器应答",
+        "help": "SMTP 服务器对 MAIL、RCPT 和 DATA 的应答行"
+      },
+      "email.reply-to": {
+        "name": "Reply-To",
+        "help": "邮件 Reply-To 地址"
+      },
+      "email.sha256": {
+        "name": "附件 SHA256",
+        "help": "邮件附件 SHA256"
+      },
+      "email.smtp-hello": {
+        "name": "Hello",
+        "help": "SMTP HELO/EHLO"
+      },
+      "email.x-mailer": {
+        "name": "X-Mailer 标头",
+        "help": "邮件 X-Mailer 标头"
+      },
+      "host.email": {
+        "name": "主机名",
+        "help": "邮件主机名"
+      },
+      "host.email.tokens": {
+        "name": "主机名分词",
+        "help": "邮件主机名分词"
+      },
+      "ip.email": {
+        "name": "IP",
+        "help": "邮件 IP 地址"
+      }
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "email": "Emailway"
+    },
+    "fields": {
+      "email.bodymagic": {
+        "name": "Odybay Agicmay",
+        "help": "Ethay ontentcay etypay ofway odybay eterminedday byay ibfilelay/agicmay"
+      },
+      "email.content-type": {
+        "name": "Ontentcay-Etypay",
+        "help": "Emailway ontentcay-etypay eaderhay"
+      },
+      "email.date": {
+        "name": "Ateday",
+        "help": "Emailway Ateday eaderhay"
+      },
+      "email.file-content-type": {
+        "name": "Attachway Ontentcay-Etypay",
+        "help": "Emailway attachmentway ontentcay estypay"
+      },
+      "email.fn": {
+        "name": "Ilenamesfay",
+        "help": "Emailway attachmentway ilenamesfay"
+      },
+      "email.has-header": {
+        "name": "Eaderhay",
+        "help": "Emailway ashay ethay eaderhay etsay"
+      },
+      "email.has-header.value": {
+        "name": "Eaderhay Aluevay",
+        "help": "Emailway ashay ethay eaderhay aluevay"
+      },
+      "email.in-reply-to": {
+        "name": "Inway-Eplyray-Otay",
+        "help": "Emailway Inway-Eplyray-Otay eaderhay"
+      },
+      "email.md5": {
+        "name": "Attachway MDay5say",
+        "help": "Emailway attachmentway MDay5say"
+      },
+      "email.mime-version": {
+        "name": "Imemay-Ersionvay",
+        "help": "Emailway Imemay-Ersionvay eaderhay"
+      },
+      "email.reply": {
+        "name": "Erversay Eplyray",
+        "help": "SMTPay erversay eplyray ineslay otay AILmay, RCPTay andway ATAday"
+      },
+      "email.reply-to": {
+        "name": "Eplyray-Otay",
+        "help": "Emailway Eplyray-Otay addressway"
+      },
+      "email.sha256": {
+        "name": "Attachway Ashay256say",
+        "help": "Emailway attachmentway Ashay256say"
+      },
+      "email.smtp-hello": {
+        "name": "Ellohay",
+        "help": "SMTPay ELOhay/EHLOway"
+      },
+      "email.x-mailer": {
+        "name": "Xay-Ailermay Eaderhay",
+        "help": "Emailway Xay-Ailermay eaderhay"
+      },
+      "host.email": {
+        "name": "Ostnamehay",
+        "help": "Emailway ostnameshay"
+      },
+      "host.email.tokens": {
+        "name": "Ostnamehay Okenstay",
+        "help": "Emailway Ostnamehay Okenstay"
+      },
+      "ip.email": {
+        "name": "IPway",
+        "help": "Emailway IPway addressway"
+      }
+    }
+  }
+}

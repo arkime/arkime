@@ -1,5 +1,5 @@
 if (session.tds)
-  div.sessionDetailMeta.bold TDS
+  +sectionTitle("tds.title", "TDS")
   dl.sessionDetailMeta
     +arrayList(session.tds, "version", "Versions", "tds.version")
     +arrayList(session.tds, "encryption", "Encryption", "tds.encryption")

@@ -1,5 +1,5 @@
 if (session.mqtt)
-  div.sessionDetailMeta.bold MQTT
+  +sectionTitle("mqtt.title", "MQTT")
   dl.sessionDetailMeta
     +arrayList(session.mqtt, 'version', 'Version', 'mqtt.version')
     +arrayList(session.mqtt, 'clientId', 'Client ID', 'mqtt.clientId')

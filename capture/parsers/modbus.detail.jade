@@ -1,5 +1,5 @@
 if (session.modbus)
-  div.sessionDetailMeta.bold modbus
+  +sectionTitle("modbus.title", "Modbus")
   dl.sessionDetailMeta
     +arrayList(session.modbus, "transactionid", "Transaction IDs", "modbus.transactionid")
     +arrayList(session.modbus, "protocolid", "Protocol ID", "modbus.protocolid")

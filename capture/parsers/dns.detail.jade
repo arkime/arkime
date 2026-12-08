@@ -1,5 +1,5 @@
 if (session.dns)
-  div.sessionDetailMeta.bold DNS
+  +sectionTitle("dns.title", "DNS")
   dl.sessionDetailMeta(suffix="dns")
     +ipArrayList(session.dns, "ip", "IPs", "dns")
     +arrayList(session.dns, 'host', "Hosts", "host.dns")
@@ -14,9 +14,12 @@ if (session.dns)
     +arrayList(session.dns, 'qc', "Query Class", "dns.query.class")
     if (Array.isArray(session.dns))
       each dns,i in session.dns
-        div.sessionDetailMeta.bold Query #{dns.qt} - #{dns.queryHost}
+        div.sessionDetailMeta.bold
+          +viewText("dns.queryTitle", "Query")
+          | &nbsp;#{dns.qt} - #{dns.queryHost}
         dl.sessionDetailMeta(suffix=dns.queryHost)
-          dt Query:
+          dt
+            +viewText("dns.query", "Query:")
           dd
             +clickableLabel("dns.query.type", "Type")
             +clickableValue("dns.query.type", dns.qt)
@@ -34,7 +37,8 @@ if (session.dns)
               +arrayPrint(dns, "headerFlags", "dns.header_flags")
           if (dns.answers)
             each answer,j in dns.answers
-              dt Answer:
+              dt
+                +viewText("dns.answer", "Answer:")
               dd
                 +clickableLabel("dns.answer.type", "Type")
                 +clickableValue("dns.answer.type", answer.type)

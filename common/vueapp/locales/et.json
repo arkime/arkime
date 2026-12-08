@@ -3019,5 +3019,16 @@
     "cancelled": "tühistatud",
     "tip": "Pikim päring {longest}, kulunud {elapsed}, seisuga {time}. Klõpsake kõigi päringute nägemiseks.",
     "took": "Kestis {ms}ms"
+  },
+  "fields": {
+    "selectorName": "{group} {name}",
+    "countName": "{name} arv",
+    "countHelp": "Unikaalsete arv: {help}",
+    "geoName": "{name} GEO",
+    "geoHelp": "GeoIP riik, arvutatud: {help}",
+    "asnName": "{name} ASN",
+    "asnHelp": "GeoIP ASN, arvutatud: {help}",
+    "rirName": "{name} RIR",
+    "rirHelp": "Regionaalne internetiregister, arvutatud: {help}"
   }
 }

@@ -1,5 +1,5 @@
 if (session.http)
-  div.sessionDetailMeta.bold HTTP
+  +sectionTitle("http.title", "HTTP")
   dl.sessionDetailMeta(suffix="http")
     if (session.http.method)
       dt
@@ -40,10 +40,10 @@ if (session.http)
     +arrayList(session.http, "ja4h", "JA4h", "http.ja4h")
     +arrayList(session.http, "ja4h_r", "JA4h_r", "http.ja4h_r")
     if (session.http.requestHeaderField && session.http.requestHeaderValue)
-      div.sessionDetailMeta.bold HTTP Request Header Detail
+      +sectionTitle("http.httpRequestHeaderDetail", "HTTP Request Header Detail")
       dl.sessionDetailMeta(suffix="http-request-header-detail")
         +printHeader(session.http.requestHeaderField, session.http.requestHeaderValue, 'http.hasheader.src.value')
     if (session.http.responseHeaderField && session.http.responseHeaderValue)
-      div.sessionDetailMeta.bold HTTP Response Header Detail
+      +sectionTitle("http.httpResponseHeaderDetail", "HTTP Response Header Detail")
       dl.sessionDetailMeta(suffix="http-response-header-detail")
         +printHeader(session.http.responseHeaderField, session.http.responseHeaderValue, 'http.hasheader.dst.value')

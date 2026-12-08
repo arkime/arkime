@@ -1,0 +1,294 @@
+{
+  "en": {
+    "groups": {
+      "nbns": "NBNS"
+    },
+    "fields": {
+      "nbns.host": {
+        "name": "Host"
+      },
+      "nbns.ip": {
+        "name": "IP"
+      },
+      "nbns.name": {
+        "name": "Name"
+      },
+      "nbns.queryHost": {
+        "name": "Query Host"
+      },
+      "nbns.queryType": {
+        "name": "Query Type"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "nbns": "NBNS"
+    },
+    "fields": {
+      "nbns.host": {
+        "name": "Host",
+        "help": "NetBIOS-Hosts aus Antworten"
+      },
+      "nbns.ip": {
+        "name": "IP",
+        "help": "IP-Adressen aus NetBIOS-Antworten"
+      },
+      "nbns.name": {
+        "name": "Name",
+        "help": "NetBIOS-Namen"
+      },
+      "nbns.queryHost": {
+        "name": "Abfrage-Host",
+        "help": "Abgefragte NetBIOS-Hosts"
+      },
+      "nbns.queryType": {
+        "name": "Abfragetyp",
+        "help": "NetBIOS-Abfragetypen"
+      }
+    },
+    "strings": {
+      "nbns.title": "NBNS"
+    }
+  },
+  "es": {
+    "groups": {
+      "nbns": "NBNS"
+    },
+    "fields": {
+      "nbns.host": {
+        "name": "Host",
+        "help": "Hosts NetBIOS de las respuestas"
+      },
+      "nbns.ip": {
+        "name": "IP",
+        "help": "Direcciones IP de las respuestas NetBIOS"
+      },
+      "nbns.name": {
+        "name": "Nombre",
+        "help": "Nombres NetBIOS"
+      },
+      "nbns.queryHost": {
+        "name": "Host de consulta",
+        "help": "Hosts NetBIOS consultados"
+      },
+      "nbns.queryType": {
+        "name": "Tipo de consulta",
+        "help": "Tipos de consulta NetBIOS"
+      }
+    },
+    "strings": {
+      "nbns.title": "NBNS"
+    }
+  },
+  "et": {
+    "groups": {
+      "nbns": "NBNS"
+    },
+    "fields": {
+      "nbns.host": {
+        "name": "Host",
+        "help": "NetBIOS-i hostid vastustest"
+      },
+      "nbns.ip": {
+        "name": "IP",
+        "help": "IP-aadressid NetBIOS-i vastustest"
+      },
+      "nbns.name": {
+        "name": "Nimi",
+        "help": "NetBIOS-i nimed"
+      },
+      "nbns.queryHost": {
+        "name": "Päringu host",
+        "help": "NetBIOS-i hostid, mille kohta päritakse"
+      },
+      "nbns.queryType": {
+        "name": "Päringu tüüp",
+        "help": "NetBIOS-i päringutüübid"
+      }
+    },
+    "strings": {
+      "nbns.title": "NBNS"
+    }
+  },
+  "fr": {
+    "groups": {
+      "nbns": "NBNS"
+    },
+    "fields": {
+      "nbns.host": {
+        "name": "Hôte",
+        "help": "Hôtes NetBIOS issus des réponses"
+      },
+      "nbns.ip": {
+        "name": "IP",
+        "help": "Adresses IP issues des réponses NetBIOS"
+      },
+      "nbns.name": {
+        "name": "Nom",
+        "help": "Noms NetBIOS"
+      },
+      "nbns.queryHost": {
+        "name": "Hôte de requête",
+        "help": "Hôtes NetBIOS interrogés"
+      },
+      "nbns.queryType": {
+        "name": "Type de requête",
+        "help": "Types de requête NetBIOS"
+      }
+    },
+    "strings": {
+      "nbns.title": "NBNS"
+    }
+  },
+  "ja": {
+    "groups": {
+      "nbns": "NBNS"
+    },
+    "fields": {
+      "nbns.host": {
+        "name": "ホスト",
+        "help": "応答からの NetBIOS ホスト"
+      },
+      "nbns.ip": {
+        "name": "IP",
+        "help": "NetBIOS 応答からの IP アドレス"
+      },
+      "nbns.name": {
+        "name": "名前",
+        "help": "NetBIOS 名"
+      },
+      "nbns.queryHost": {
+        "name": "クエリホスト",
+        "help": "クエリ対象の NetBIOS ホスト"
+      },
+      "nbns.queryType": {
+        "name": "クエリタイプ",
+        "help": "NetBIOS クエリタイプ"
+      }
+    },
+    "strings": {
+      "nbns.title": "NBNS"
+    }
+  },
+  "ko": {
+    "groups": {
+      "nbns": "NBNS"
+    },
+    "fields": {
+      "nbns.host": {
+        "name": "호스트",
+        "help": "응답의 NetBIOS 호스트"
+      },
+      "nbns.ip": {
+        "name": "IP",
+        "help": "NetBIOS 응답의 IP 주소"
+      },
+      "nbns.name": {
+        "name": "이름",
+        "help": "NetBIOS 이름"
+      },
+      "nbns.queryHost": {
+        "name": "쿼리 호스트",
+        "help": "쿼리 대상 NetBIOS 호스트"
+      },
+      "nbns.queryType": {
+        "name": "쿼리 유형",
+        "help": "NetBIOS 쿼리 유형"
+      }
+    },
+    "strings": {
+      "nbns.title": "NBNS"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "nbns": "NBNS"
+    },
+    "fields": {
+      "nbns.host": {
+        "name": "Host",
+        "help": "Hosts NetBIOS das respostas"
+      },
+      "nbns.ip": {
+        "name": "IP",
+        "help": "Endereços IP das respostas NetBIOS"
+      },
+      "nbns.name": {
+        "name": "Nome",
+        "help": "Nomes NetBIOS"
+      },
+      "nbns.queryHost": {
+        "name": "Host da consulta",
+        "help": "Hosts NetBIOS sendo consultados"
+      },
+      "nbns.queryType": {
+        "name": "Tipo da consulta",
+        "help": "Tipos de consulta NetBIOS"
+      }
+    },
+    "strings": {
+      "nbns.title": "NBNS"
+    }
+  },
+  "zh": {
+    "groups": {
+      "nbns": "NBNS"
+    },
+    "fields": {
+      "nbns.host": {
+        "name": "主机",
+        "help": "响应中的 NetBIOS 主机"
+      },
+      "nbns.ip": {
+        "name": "IP",
+        "help": "NetBIOS 响应中的 IP 地址"
+      },
+      "nbns.name": {
+        "name": "名称",
+        "help": "NetBIOS 名称"
+      },
+      "nbns.queryHost": {
+        "name": "查询主机",
+        "help": "被查询的 NetBIOS 主机"
+      },
+      "nbns.queryType": {
+        "name": "查询类型",
+        "help": "NetBIOS 查询类型"
+      }
+    },
+    "strings": {
+      "nbns.title": "NBNS"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "nbns": "NBNSay"
+    },
+    "fields": {
+      "nbns.host": {
+        "name": "Osthay",
+        "help": "EtBIOSnay ostshay omfray esponsesray"
+      },
+      "nbns.ip": {
+        "name": "IPway",
+        "help": "IPway addressesway omfray EtBIOSnay esponsesray"
+      },
+      "nbns.name": {
+        "name": "Amenay",
+        "help": "EtBIOSnay amesnay"
+      },
+      "nbns.queryHost": {
+        "name": "Ueryqay Osthay",
+        "help": "EtBIOSnay ostshay eingbay ueriedqay"
+      },
+      "nbns.queryType": {
+        "name": "Ueryqay Etypay",
+        "help": "EtBIOSnay ueryqay estypay"
+      }
+    },
+    "strings": {
+      "nbns.title": "NBNSay"
+    }
+  }
+}
