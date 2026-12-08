@@ -1,4 +1,4 @@
-use Test::More tests => 112;
+use Test::More tests => 114;
 
 use Cwd;
 use URI::Escape;
@@ -164,6 +164,15 @@ my $pwd = "*/pcap";
     $sd = decode_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/detail")->content)->{html};
     ok($sd =~ m{openSpiGraph\(&quot;dhcp\.requestIp\.country&quot;\)}s, "dhcp.requestIp menu fields");
     ok($sd =~ m{expr="dhcp\.requestIp"}s, "dhcp.requestIp value field");
+
+# the session JSON gives cert dates as ms on every sessions db, getSession's
+# added cert.* paths come from _source as ms not date strings
+    $sdId = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("cert.notbefore == EXISTS!"));
+    $id = $sdId->{data}->[0]->{id};
+    my $flat = viewerGet("/api/session/" . uri_escape($id) . "?flatten=1");
+    ok(($flat->{"cert.notBefore"}->[0] // 0) > 0 && ($flat->{"cert.notAfter"}->[0] // 0) > 0, "flatten cert dates are ms");
+    my $unflat = viewerGet("/api/session/" . uri_escape($id));
+    ok(($unflat->{cert}->[0]->{notBefore} // 0) > 0, "cert notBefore is ms");
 
 # bodyHash in session
     $sdId = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("file=$pwd/80211http.pcap"));

@@ -450,6 +450,11 @@ const dateFields = {
   'cert.notAfter': true
 };
 
+// A date OpenSearch/Elasticsearch returns as a string, already ms when it came from _source
+function toMs (d) {
+  return typeof d === 'number' ? d : Date.parse(d);
+}
+
 // Change foo.bar to foo: {bar:}
 // Unarray singleton fields
 // Change string dates to MS
@@ -476,7 +481,7 @@ function fixSessionFields (fields, unflatten) {
         fields[f] = fields[f][0];
       }
       if (dateFields[f]) {
-        fields[f] = Date.parse(fields[f]);
+        fields[f] = toMs(fields[f]);
       }
       continue;
     }
@@ -485,7 +490,7 @@ function fixSessionFields (fields, unflatten) {
     let value = fields[f];
     if (dateFields[f]) {
       for (let v = 0; v < value.length; v++) {
-        value[v] = Date.parse(value[v]);
+        value[v] = toMs(value[v]);
       }
     }
     if (singletonFields[f] || f.endsWith('Cnt') || f.endsWith('-cnt')) {
