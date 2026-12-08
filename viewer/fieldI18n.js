@@ -112,7 +112,7 @@ class FieldI18n {
       try {
         names = fs.readdirSync(dir);
       } catch (e) {
-        if (e.code !== 'ENOENT') { console.log(`ERROR - reading ${dir} for field i18n`, e); }
+        if (e.code !== 'ENOENT') { console.log('ERROR - reading %s for field i18n', dir, e); }
         continue;
       }
       for (const file of names.sort()) {
@@ -135,7 +135,7 @@ class FieldI18n {
         const count = FieldI18n.merge(files, JSON.parse(fs.readFileSync(file, 'utf8')), file);
         if (Config.debug > 0) { console.log(`FIELD I18N - ${count} strings from ${file}`); }
       } catch (e) {
-        if (e.code !== 'ENOENT') { console.log(`WARNING - ${file} isn't usable field i18n, ignoring`, e.message); }
+        if (e.code !== 'ENOENT') { console.log('WARNING - %s isn\'t usable field i18n, ignoring', file, e.message); }
       }
     }
     FieldI18n.#files = files;
