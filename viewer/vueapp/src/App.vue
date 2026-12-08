@@ -65,6 +65,7 @@ import ArkimeHelpNotes from './components/utils/HelpNotes.vue';
 import ArkimeUpgradeBrowser from './components/utils/UpgradeBrowser.vue';
 import KeyboardShortcuts from '@common/KeyboardShortcuts.vue';
 import UserService from './components/users/UserService.js';
+import FieldService from './components/search/FieldService.js';
 import {
   pickStoredTheme,
   VUETIFY_THEME_KEY,
@@ -241,6 +242,7 @@ export default {
       this.$store.commit('localizeFields', {
         bundle,
         locale,
+        builtins: FieldService.builtinFields(),
         t: (key, params) => this.$t(`fields.${key}`, params)
       });
     },

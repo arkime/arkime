@@ -16,6 +16,9 @@
       "cert.alt.uri": {
         "name": "Alt URI"
       },
+      "cert.cnt": {
+        "name": "Cnt"
+      },
       "cert.curve": {
         "name": "Curve"
       },
@@ -104,6 +107,10 @@
       "cert.alt.uri": {
         "name": "Alt-URI",
         "help": "Alternative URI-Namen des Zertifikats"
+      },
+      "cert.cnt": {
+        "name": "Anzahl",
+        "help": "Anzahl der Zertifikate"
       },
       "cert.curve": {
         "name": "Kurve",
@@ -216,6 +223,11 @@
         "name": "URI alternativo",
         "help": "Nombres alternativos URI del certificado"
       },
+      "cert.cnt": {
+        "name": "Recuento",
+        "selector": "Recuento de certificados",
+        "help": "Número de certificados"
+      },
       "cert.curve": {
         "name": "Curva",
         "help": "Algoritmo de curva"
@@ -326,6 +338,10 @@
       "cert.alt.uri": {
         "name": "Alternatiivne URI",
         "help": "Sertifikaadi URI alternatiivsed nimed"
+      },
+      "cert.cnt": {
+        "name": "arv",
+        "help": "Sertifikaatide arv"
       },
       "cert.curve": {
         "name": "Kõver",
@@ -438,6 +454,11 @@
         "name": "URI alternatif",
         "help": "Noms alternatifs URI du certificat"
       },
+      "cert.cnt": {
+        "name": "Nombre",
+        "selector": "Nombre de certificats",
+        "help": "Nombre de certificats"
+      },
       "cert.curve": {
         "name": "Courbe",
         "help": "Algorithme de courbe"
@@ -548,6 +569,10 @@
       "cert.alt.uri": {
         "name": "代替 URI",
         "help": "証明書の URI 代替名"
+      },
+      "cert.cnt": {
+        "name": "数",
+        "help": "証明書の数"
       },
       "cert.curve": {
         "name": "曲線",
@@ -660,6 +685,10 @@
         "name": "대체 URI",
         "help": "인증서 URI 대체 이름"
       },
+      "cert.cnt": {
+        "name": "수",
+        "help": "인증서 수"
+      },
       "cert.curve": {
         "name": "곡선",
         "help": "곡선 알고리즘"
@@ -770,6 +799,11 @@
       "cert.alt.uri": {
         "name": "URI alternativo",
         "help": "Nomes alternativos URI do certificado"
+      },
+      "cert.cnt": {
+        "name": "Contagem",
+        "selector": "Contagem de certificados",
+        "help": "Quantidade de certificados"
       },
       "cert.curve": {
         "name": "Curva",
@@ -882,6 +916,10 @@
         "name": "备用 URI",
         "help": "证书 URI 备用名称"
       },
+      "cert.cnt": {
+        "name": "计数",
+        "help": "证书数量"
+      },
       "cert.curve": {
         "name": "曲线",
         "help": "曲线算法"
@@ -992,6 +1030,10 @@
       "cert.alt.uri": {
         "name": "Altway URIway",
         "help": "Ertificatecay URIway alternativeway amesnay"
+      },
+      "cert.cnt": {
+        "name": "Ntcay",
+        "help": "Ountcay ofway ertificatescay"
       },
       "cert.curve": {
         "name": "Urvecay",

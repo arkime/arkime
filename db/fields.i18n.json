@@ -331,6 +331,39 @@
       },
       "tags": {
         "name": "Tags"
+      },
+      "info": {
+        "name": "Info"
+      },
+      "src": {
+        "name": "Src IP / Country"
+      },
+      "dst": {
+        "name": "Dst IP / Country"
+      },
+      "dbby": {
+        "name": "Databytes / Bytes"
+      },
+      "pa1pa2": {
+        "name": "Src Packets / Dst Packets"
+      },
+      "db1db2": {
+        "name": "Src Databytes / Dst Databytes"
+      },
+      "by1by2": {
+        "name": "Src Bytes / Dst Bytes"
+      },
+      "db1by1": {
+        "name": "Src Databytes / Src Bytes"
+      },
+      "db2by2": {
+        "name": "Dst Databytes / Dst Bytes"
+      },
+      "ip.dst:port": {
+        "name": "Dst IP:Dst Port"
+      },
+      "cluster": {
+        "name": "Cluster"
       }
     }
   },
@@ -774,6 +807,50 @@
       "vni": {
         "name": "VNI",
         "help": "VNI-Wert"
+      },
+      "info": {
+        "name": "Info",
+        "help": "Informationsspalte, die so konfiguriert werden kann, dass sie viele Felder enthält"
+      },
+      "src": {
+        "name": "Quell-IP / Land",
+        "help": "Quell-IP & Quellland"
+      },
+      "dst": {
+        "name": "Ziel-IP / Land",
+        "help": "Ziel-IP & Zielland"
+      },
+      "cluster": {
+        "name": "Cluster",
+        "help": "Name des Clusters, auf dem die Sitzung aufgezeichnet wurde (nur Multi-Viewer)"
+      },
+      "dbby": {
+        "name": "Datenbytes / Bytes",
+        "help": "Datenbytes (Gesamtzahl der in einer Sitzung gesendeten UND empfangenen Datenbytes) & Bytes (Gesamtzahl der in einer Sitzung gesendeten UND empfangenen Roh-Bytes)"
+      },
+      "pa1pa2": {
+        "name": "Quell-Pakete / Ziel-Pakete",
+        "help": "Quell-Pakete (Gesamtzahl der in einer Sitzung von der Quelle gesendeten Pakete) & Ziel-Pakete (Gesamtzahl der in einer Sitzung vom Ziel gesendeten Pakete)"
+      },
+      "db1db2": {
+        "name": "Quell-Datenbytes / Ziel-Datenbytes",
+        "help": "Quell-Datenbytes (Gesamtzahl der in einer Sitzung von der Quelle gesendeten Datenbytes) & Ziel-Datenbytes (Gesamtzahl der in einer Sitzung vom Ziel gesendeten Datenbytes)"
+      },
+      "by1by2": {
+        "name": "Quell-Bytes / Ziel-Bytes",
+        "help": "Quell-Bytes (Gesamtzahl der in einer Sitzung von der Quelle gesendeten Roh-Bytes) & Ziel-Bytes (Gesamtzahl der in einer Sitzung vom Ziel gesendeten Roh-Bytes)"
+      },
+      "db1by1": {
+        "name": "Quell-Datenbytes / Quell-Bytes",
+        "help": "Quell-Datenbytes (Gesamtzahl der in einer Sitzung von der Quelle gesendeten Datenbytes) & Quell-Bytes (Gesamtzahl der in einer Sitzung von der Quelle gesendeten Roh-Bytes)"
+      },
+      "db2by2": {
+        "name": "Ziel-Datenbytes / Ziel-Bytes",
+        "help": "Ziel-Datenbytes (Gesamtzahl der in einer Sitzung vom Ziel gesendeten Datenbytes) & Ziel-Bytes (Gesamtzahl der in einer Sitzung vom Ziel gesendeten Roh-Bytes)"
+      },
+      "ip.dst:port": {
+        "name": "Ziel-IP:Zielport",
+        "help": "Ziel-IP:Zielport"
       }
     },
     "strings": {
@@ -1266,6 +1343,50 @@
       "vni": {
         "name": "VNI",
         "help": "Valor de VNI"
+      },
+      "info": {
+        "name": "Info",
+        "help": "Columna de información que se puede configurar para incluir muchos campos"
+      },
+      "src": {
+        "name": "IP origen / País",
+        "help": "IP de origen y país de origen"
+      },
+      "dst": {
+        "name": "IP destino / País",
+        "help": "IP de destino y país de destino"
+      },
+      "cluster": {
+        "name": "Clúster",
+        "help": "Nombre del clúster en el que se registró la sesión (solo multi-viewer)"
+      },
+      "dbby": {
+        "name": "Bytes de datos / Bytes",
+        "help": "Bytes de datos (número total de bytes de datos enviados Y recibidos en una sesión) y Bytes (número total de bytes sin procesar enviados Y recibidos en una sesión)"
+      },
+      "pa1pa2": {
+        "name": "Paquetes origen / Paquetes destino",
+        "help": "Paquetes origen (número total de paquetes enviados por el origen en una sesión) y Paquetes destino (número total de paquetes enviados por el destino en una sesión)"
+      },
+      "db1db2": {
+        "name": "Bytes de datos origen / Bytes de datos destino",
+        "help": "Bytes de datos origen (número total de bytes de datos enviados por el origen en una sesión) y Bytes de datos destino (número total de bytes de datos enviados por el destino en una sesión)"
+      },
+      "by1by2": {
+        "name": "Bytes origen / Bytes destino",
+        "help": "Bytes origen (número total de bytes sin procesar enviados por el origen en una sesión) y Bytes destino (número total de bytes sin procesar enviados por el destino en una sesión)"
+      },
+      "db1by1": {
+        "name": "Bytes de datos origen / Bytes origen",
+        "help": "Bytes de datos origen (número total de bytes de datos enviados por el origen en una sesión) y Bytes origen (número total de bytes sin procesar enviados por el origen en una sesión)"
+      },
+      "db2by2": {
+        "name": "Bytes de datos destino / Bytes destino",
+        "help": "Bytes de datos destino (número total de bytes de datos enviados por el destino en una sesión) y Bytes destino (número total de bytes sin procesar enviados por el destino en una sesión)"
+      },
+      "ip.dst:port": {
+        "name": "IP destino:Puerto destino",
+        "help": "IP de destino:Puerto de destino"
       }
     },
     "strings": {
@@ -1758,6 +1879,50 @@
       "vni": {
         "name": "VNI",
         "help": "VNI väärtus"
+      },
+      "info": {
+        "name": "Info",
+        "help": "Teabeveerg, mille saab seadistada sisaldama paljusid välju"
+      },
+      "src": {
+        "name": "Allika IP / riik",
+        "help": "Allika IP ja allika riik"
+      },
+      "dst": {
+        "name": "Sihtkoha IP / riik",
+        "help": "Sihtkoha IP ja sihtkoha riik"
+      },
+      "cluster": {
+        "name": "Klaster",
+        "help": "Klastri nimi, millel seanss salvestati (ainult multi-viewer)"
+      },
+      "dbby": {
+        "name": "Andmebaidid / Baidid",
+        "help": "Andmebaidid (seansis saadetud JA vastu võetud andmebaitide koguarv) ja Baidid (seansis saadetud JA vastu võetud toorbaitide koguarv)"
+      },
+      "pa1pa2": {
+        "name": "Allika paketid / Sihtkoha paketid",
+        "help": "Allika paketid (allika poolt seansis saadetud pakettide koguarv) ja Sihtkoha paketid (sihtkoha poolt seansis saadetud pakettide koguarv)"
+      },
+      "db1db2": {
+        "name": "Allika andmebaidid / Sihtkoha andmebaidid",
+        "help": "Allika andmebaidid (allika poolt seansis saadetud andmebaitide koguarv) ja Sihtkoha andmebaidid (sihtkoha poolt seansis saadetud andmebaitide koguarv)"
+      },
+      "by1by2": {
+        "name": "Allika baidid / Sihtkoha baidid",
+        "help": "Allika baidid (allika poolt seansis saadetud toorbaitide koguarv) ja Sihtkoha baidid (sihtkoha poolt seansis saadetud toorbaitide koguarv)"
+      },
+      "db1by1": {
+        "name": "Allika andmebaidid / Allika baidid",
+        "help": "Allika andmebaidid (allika poolt seansis saadetud andmebaitide koguarv) ja Allika baidid (allika poolt seansis saadetud toorbaitide koguarv)"
+      },
+      "db2by2": {
+        "name": "Sihtkoha andmebaidid / Sihtkoha baidid",
+        "help": "Sihtkoha andmebaidid (sihtkoha poolt seansis saadetud andmebaitide koguarv) ja Sihtkoha baidid (sihtkoha poolt seansis saadetud toorbaitide koguarv)"
+      },
+      "ip.dst:port": {
+        "name": "Sihtkoha IP:Sihtkoha port",
+        "help": "Sihtkoha IP:Sihtkoha port"
       }
     },
     "strings": {
@@ -2250,6 +2415,50 @@
       "vni": {
         "name": "VNI",
         "help": "Valeur VNI"
+      },
+      "info": {
+        "name": "Info",
+        "help": "Colonne d'informations qui peut être configurée pour inclure de nombreux champs"
+      },
+      "src": {
+        "name": "IP source / Pays",
+        "help": "IP source et pays source"
+      },
+      "dst": {
+        "name": "IP dest / Pays",
+        "help": "IP de destination et pays de destination"
+      },
+      "cluster": {
+        "name": "Cluster",
+        "help": "Nom du cluster sur lequel la session a été enregistrée (multi-viewer uniquement)"
+      },
+      "dbby": {
+        "name": "Octets de données / Octets",
+        "help": "Octets de données (nombre total d'octets de données envoyés ET reçus dans une session) et Octets (nombre total d'octets bruts envoyés ET reçus dans une session)"
+      },
+      "pa1pa2": {
+        "name": "Paquets source / Paquets dest",
+        "help": "Paquets source (nombre total de paquets envoyés par la source dans une session) et Paquets dest (nombre total de paquets envoyés par la destination dans une session)"
+      },
+      "db1db2": {
+        "name": "Octets de données source / Octets de données dest",
+        "help": "Octets de données source (nombre total d'octets de données envoyés par la source dans une session) et Octets de données dest (nombre total d'octets de données envoyés par la destination dans une session)"
+      },
+      "by1by2": {
+        "name": "Octets source / Octets dest",
+        "help": "Octets source (nombre total d'octets bruts envoyés par la source dans une session) et Octets dest (nombre total d'octets bruts envoyés par la destination dans une session)"
+      },
+      "db1by1": {
+        "name": "Octets de données source / Octets source",
+        "help": "Octets de données source (nombre total d'octets de données envoyés par la source dans une session) et Octets source (nombre total d'octets bruts envoyés par la source dans une session)"
+      },
+      "db2by2": {
+        "name": "Octets de données dest / Octets dest",
+        "help": "Octets de données dest (nombre total d'octets de données envoyés par la destination dans une session) et Octets dest (nombre total d'octets bruts envoyés par la destination dans une session)"
+      },
+      "ip.dst:port": {
+        "name": "IP dest:Port dest",
+        "help": "IP de destination:Port de destination"
       }
     },
     "strings": {
@@ -2742,6 +2951,50 @@
       "vni": {
         "name": "VNI",
         "help": "VNI 値"
+      },
+      "info": {
+        "name": "情報",
+        "help": "多数のフィールドを含めるように設定できる情報列"
+      },
+      "src": {
+        "name": "送信元 IP / 国",
+        "help": "送信元 IP と送信元の国"
+      },
+      "dst": {
+        "name": "送信先 IP / 国",
+        "help": "送信先 IP と送信先の国"
+      },
+      "cluster": {
+        "name": "クラスター",
+        "help": "セッションが記録されたクラスター名（マルチビューアーのみ）"
+      },
+      "dbby": {
+        "name": "データバイト / バイト",
+        "help": "データバイト（セッションで送受信されたデータバイトの合計数）とバイト（セッションで送受信された生バイトの合計数）"
+      },
+      "pa1pa2": {
+        "name": "送信元パケット / 送信先パケット",
+        "help": "送信元パケット（セッションで送信元が送信したパケットの合計数）と送信先パケット（セッションで送信先が送信したパケットの合計数）"
+      },
+      "db1db2": {
+        "name": "送信元データバイト / 送信先データバイト",
+        "help": "送信元データバイト（セッションで送信元が送信したデータバイトの合計数）と送信先データバイト（セッションで送信先が送信したデータバイトの合計数）"
+      },
+      "by1by2": {
+        "name": "送信元バイト / 送信先バイト",
+        "help": "送信元バイト（セッションで送信元が送信した生バイトの合計数）と送信先バイト（セッションで送信先が送信した生バイトの合計数）"
+      },
+      "db1by1": {
+        "name": "送信元データバイト / 送信元バイト",
+        "help": "送信元データバイト（セッションで送信元が送信したデータバイトの合計数）と送信元バイト（セッションで送信元が送信した生バイトの合計数）"
+      },
+      "db2by2": {
+        "name": "送信先データバイト / 送信先バイト",
+        "help": "送信先データバイト（セッションで送信先が送信したデータバイトの合計数）と送信先バイト（セッションで送信先が送信した生バイトの合計数）"
+      },
+      "ip.dst:port": {
+        "name": "送信先 IP:送信先ポート",
+        "help": "送信先 IP:送信先ポート"
       }
     },
     "strings": {
@@ -3234,6 +3487,50 @@
       "vni": {
         "name": "VNI",
         "help": "VNI 값"
+      },
+      "info": {
+        "name": "정보",
+        "help": "여러 필드를 포함하도록 구성할 수 있는 정보 열"
+      },
+      "src": {
+        "name": "출발지 IP / 국가",
+        "help": "출발지 IP 및 출발지 국가"
+      },
+      "dst": {
+        "name": "목적지 IP / 국가",
+        "help": "목적지 IP 및 목적지 국가"
+      },
+      "cluster": {
+        "name": "클러스터",
+        "help": "세션이 기록된 클러스터 이름(멀티 뷰어 전용)"
+      },
+      "dbby": {
+        "name": "데이터 바이트 / 바이트",
+        "help": "데이터 바이트(세션에서 송신 및 수신된 전체 데이터 바이트 수) 및 바이트(세션에서 송신 및 수신된 전체 원시 바이트 수)"
+      },
+      "pa1pa2": {
+        "name": "출발지 패킷 / 목적지 패킷",
+        "help": "출발지 패킷(세션에서 출발지가 보낸 전체 패킷 수) 및 목적지 패킷(세션에서 목적지가 보낸 전체 패킷 수)"
+      },
+      "db1db2": {
+        "name": "출발지 데이터 바이트 / 목적지 데이터 바이트",
+        "help": "출발지 데이터 바이트(세션에서 출발지가 보낸 전체 데이터 바이트 수) 및 목적지 데이터 바이트(세션에서 목적지가 보낸 전체 데이터 바이트 수)"
+      },
+      "by1by2": {
+        "name": "출발지 바이트 / 목적지 바이트",
+        "help": "출발지 바이트(세션에서 출발지가 보낸 전체 원시 바이트 수) 및 목적지 바이트(세션에서 목적지가 보낸 전체 원시 바이트 수)"
+      },
+      "db1by1": {
+        "name": "출발지 데이터 바이트 / 출발지 바이트",
+        "help": "출발지 데이터 바이트(세션에서 출발지가 보낸 전체 데이터 바이트 수) 및 출발지 바이트(세션에서 출발지가 보낸 전체 원시 바이트 수)"
+      },
+      "db2by2": {
+        "name": "목적지 데이터 바이트 / 목적지 바이트",
+        "help": "목적지 데이터 바이트(세션에서 목적지가 보낸 전체 데이터 바이트 수) 및 목적지 바이트(세션에서 목적지가 보낸 전체 원시 바이트 수)"
+      },
+      "ip.dst:port": {
+        "name": "목적지 IP:목적지 포트",
+        "help": "목적지 IP:목적지 포트"
       }
     },
     "strings": {
@@ -3726,6 +4023,50 @@
       "vni": {
         "name": "VNI",
         "help": "Valor do vni"
+      },
+      "info": {
+        "name": "Info",
+        "help": "Coluna de informações que pode ser configurada para incluir vários campos"
+      },
+      "src": {
+        "name": "IP de origem / País",
+        "help": "IP de origem e país de origem"
+      },
+      "dst": {
+        "name": "IP de destino / País",
+        "help": "IP de destino e país de destino"
+      },
+      "cluster": {
+        "name": "Cluster",
+        "help": "Nome do cluster em que a sessão foi registrada (somente multi-viewer)"
+      },
+      "dbby": {
+        "name": "Bytes de dados / Bytes",
+        "help": "Bytes de dados (número total de bytes de dados enviados E recebidos em uma sessão) e Bytes (número total de bytes brutos enviados E recebidos em uma sessão)"
+      },
+      "pa1pa2": {
+        "name": "Pacotes de origem / Pacotes de destino",
+        "help": "Pacotes de origem (número total de pacotes enviados pela origem em uma sessão) e Pacotes de destino (número total de pacotes enviados pelo destino em uma sessão)"
+      },
+      "db1db2": {
+        "name": "Bytes de dados de origem / Bytes de dados de destino",
+        "help": "Bytes de dados de origem (número total de bytes de dados enviados pela origem em uma sessão) e Bytes de dados de destino (número total de bytes de dados enviados pelo destino em uma sessão)"
+      },
+      "by1by2": {
+        "name": "Bytes de origem / Bytes de destino",
+        "help": "Bytes de origem (número total de bytes brutos enviados pela origem em uma sessão) e Bytes de destino (número total de bytes brutos enviados pelo destino em uma sessão)"
+      },
+      "db1by1": {
+        "name": "Bytes de dados de origem / Bytes de origem",
+        "help": "Bytes de dados de origem (número total de bytes de dados enviados pela origem em uma sessão) e Bytes de origem (número total de bytes brutos enviados pela origem em uma sessão)"
+      },
+      "db2by2": {
+        "name": "Bytes de dados de destino / Bytes de destino",
+        "help": "Bytes de dados de destino (número total de bytes de dados enviados pelo destino em uma sessão) e Bytes de destino (número total de bytes brutos enviados pelo destino em uma sessão)"
+      },
+      "ip.dst:port": {
+        "name": "IP de destino:Porta de destino",
+        "help": "IP de destino:Porta de destino"
       }
     },
     "strings": {
@@ -4218,6 +4559,50 @@
       "vni": {
         "name": "VNI",
         "help": "VNI 值"
+      },
+      "info": {
+        "name": "信息",
+        "help": "可配置为包含多个字段的信息列"
+      },
+      "src": {
+        "name": "源 IP / 国家",
+        "help": "源 IP 和源国家"
+      },
+      "dst": {
+        "name": "目标 IP / 国家",
+        "help": "目标 IP 和目标国家"
+      },
+      "cluster": {
+        "name": "集群",
+        "help": "记录该会话的集群名称（仅限多查看器）"
+      },
+      "dbby": {
+        "name": "数据字节 / 字节",
+        "help": "数据字节（会话中发送和接收的数据字节总数）和字节（会话中发送和接收的原始字节总数）"
+      },
+      "pa1pa2": {
+        "name": "源数据包 / 目标数据包",
+        "help": "源数据包（会话中源发送的数据包总数）和目标数据包（会话中目标发送的数据包总数）"
+      },
+      "db1db2": {
+        "name": "源数据字节 / 目标数据字节",
+        "help": "源数据字节（会话中源发送的数据字节总数）和目标数据字节（会话中目标发送的数据字节总数）"
+      },
+      "by1by2": {
+        "name": "源字节 / 目标字节",
+        "help": "源字节（会话中源发送的原始字节总数）和目标字节（会话中目标发送的原始字节总数）"
+      },
+      "db1by1": {
+        "name": "源数据字节 / 源字节",
+        "help": "源数据字节（会话中源发送的数据字节总数）和源字节（会话中源发送的原始字节总数）"
+      },
+      "db2by2": {
+        "name": "目标数据字节 / 目标字节",
+        "help": "目标数据字节（会话中目标发送的数据字节总数）和目标字节（会话中目标发送的原始字节总数）"
+      },
+      "ip.dst:port": {
+        "name": "目标 IP:目标端口",
+        "help": "目标 IP:目标端口"
       }
     },
     "strings": {
@@ -4710,6 +5095,50 @@
       "vni": {
         "name": "Ivnay",
         "help": "ivnay aluevay"
+      },
+      "info": {
+        "name": "Infoway",
+        "help": "Informationway olumncay atthay ancay ebay onfiguredcay otay includeway anymay ieldsfay"
+      },
+      "src": {
+        "name": "Srcay IPway / Ountrycay",
+        "help": "Ourcesay IPway & Ourcesay Ountrycay"
+      },
+      "dst": {
+        "name": "Dstay IPway / Ountrycay",
+        "help": "Estinationday IPway & Estinationday Ountrycay"
+      },
+      "cluster": {
+        "name": "Usterclay",
+        "help": "Usterclay amenay ethay essionsay asway ecordedray onway (ultimay-iewervay onlyway)"
+      },
+      "dbby": {
+        "name": "Ataday esbytay / Esbytay",
+        "help": "Ataday esbytay (otaltay umbernay ofway ataday esbytay entsay ANDway eceivedray inway away essionsay) & Esbytay (otaltay umbernay ofway awray esbytay entsay ANDway eceivedray inway away essionsay)"
+      },
+      "pa1pa2": {
+        "name": "Srcay Acketspay / Dstay Acketspay",
+        "help": "Srcay Acketspay (otaltay umbernay ofway acketspay entsay byay ourcesay inway away essionsay) & Dstay Acketspay (otaltay umbernay ofway acketspay entsay byay estinationday inway away essionsay)"
+      },
+      "db1db2": {
+        "name": "Srcay ataday esbytay / Dstay ataday esbytay",
+        "help": "Srcay ataday esbytay (otaltay umbernay ofway ataday esbytay entsay byay ourcesay inway away essionsay) & Dstay ataday esbytay (otaltay umbernay ofway ataday esbytay entsay byay estinationday inway away essionsay)"
+      },
+      "by1by2": {
+        "name": "Srcay Esbytay / Dstay Esbytay",
+        "help": "Srcay Esbytay (otaltay umbernay ofway awray esbytay entsay byay ourcesay inway away essionsay) & Dstay Esbytay (otaltay umbernay ofway awray esbytay entsay byay estinationday inway away essionsay)"
+      },
+      "db1by1": {
+        "name": "Srcay ataday esbytay / Srcay Esbytay",
+        "help": "Srcay ataday esbytay (otaltay umbernay ofway ataday esbytay entsay byay ourcesay inway away essionsay) & Srcay Esbytay (otaltay umbernay ofway awray esbytay entsay byay ourcesay inway away essionsay)"
+      },
+      "db2by2": {
+        "name": "Dstay ataday esbytay / Dstay Esbytay",
+        "help": "Dstay ataday esbytay (otaltay umbernay ofway ataday esbytay entsay byay estinationday inway away essionsay) & Dstay Esbytay (otaltay umbernay ofway awray esbytay entsay byay estinationday inway away essionsay)"
+      },
+      "ip.dst:port": {
+        "name": "Dstay IPway:Dstay Ortpay",
+        "help": "Estinationday IPway:Estinationday Ortpay"
       }
     },
     "strings": {

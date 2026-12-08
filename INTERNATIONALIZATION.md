@@ -301,7 +301,10 @@ Field names, field help and the text in session detail views don't live in
 `locales/*.json`. Each parser, plugin or WISE source ships a `<name>.i18n.json`
 next to its `<name>.detail.jade` (or `source.<name>.js`), and the base fields'
 are in `db/fields.i18n.json`. That way a parser or plugin from outside this repo
-adds its own the same way.
+adds its own the same way. `db/fields.i18n.json` also names the fields the
+viewer defines itself, by their `exp`: the sessions table's multi-field columns
+(`viewer/vueapp/src/components/sessions/customCols.json`: `info`, `src`,
+`dbby`, ...), `ip.dst:port` and multi-viewer's `cluster`.
 
 ```json
 {

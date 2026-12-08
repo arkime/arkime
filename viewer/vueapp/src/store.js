@@ -265,11 +265,12 @@ const store = createStore({
     },
     // the fields' names and help in the page's language (fieldI18n.js), the
     // list and the maps hold their own copies of each field
-    // value: { bundle, locale, t (key, params) }
+    // value: { bundle, locale, t (key, params), builtins }, builtins being the
+    // fields the page defines itself (FieldService.builtinFields)
     localizeFields (state, value) {
       const groups = groupNames(value.bundle, value.locale, 'groups');
       const ctx = { ...value, langs: fieldLanguages(value.locale), groups, fieldsMap: state.fieldsMap };
-      const fields = new Set([...(state.fieldsArr || []), ...Object.values(state.fieldsMap), ...Object.values(state.fieldsAliasMap)]);
+      const fields = new Set([...(state.fieldsArr || []), ...Object.values(state.fieldsMap), ...Object.values(state.fieldsAliasMap), ...(value.builtins || [])]);
       for (const field of fields) { localizeField(field, ctx); }
       state.fieldGroupNames = groups;
       state.fieldViewStrings = groupNames(value.bundle, value.locale, 'strings');

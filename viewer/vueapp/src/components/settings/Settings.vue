@@ -1450,7 +1450,7 @@ import UserService from '../users/UserService';
 import Notifiers from '@common/Notifiers.vue';
 import FieldService from '../search/FieldService';
 import SettingsService from './SettingsService';
-import customCols from '../sessions/customCols.json';
+import customCols from '../sessions/customCols.js';
 import ArkimeError from '../utils/Error.vue';
 import ArkimeLoading from '../utils/Loading.vue';
 import ArkimeFieldTypeahead from '../utils/FieldTypeahead.vue';

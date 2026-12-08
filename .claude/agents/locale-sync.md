@@ -80,7 +80,7 @@ print('Done')
 ```
 
 ## Field name files (*.i18n.json)
- - One per parser/plugin beside its `.detail.jade` (`capture/parsers`, `capture/plugins`), per WISE source (`wiseService/source.<name>.i18n.json`), and `db/fields.i18n.json` for the base fields and the General (`session.*`) view
+ - One per parser/plugin beside its `.detail.jade` (`capture/parsers`, `capture/plugins`), per WISE source (`wiseService/source.<name>.i18n.json`), and `db/fields.i18n.json` for the base fields, the General (`session.*`) view and the fields the viewer defines itself (the columns in `viewer/vueapp/src/components/sessions/customCols.json`, `ip.dst:port`, `cluster`)
  - Shape: `{ "<lang>": { "groups": { group: name }, "fields": { exp: { "name", "help", "selector"? } }, "strings": { key: text } } }`
  - `en` is the source of truth for `groups` and `fields`; every other language needs the same group and field keys, and `help`/`selector` wherever `en` has them
  - A group whose `en` name is `""` (general) needs no translation

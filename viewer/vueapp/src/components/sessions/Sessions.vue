@@ -813,7 +813,7 @@ import ConfigService from '../utils/ConfigService';
 import Utils from '../utils/utils';
 // import components
 import ArkimeSearch from '../search/Search.vue';
-import customCols from './customCols.json';
+import customCols from './customCols.js';
 import ArkimePaging from '@common/Pagination.vue';
 import ToggleBtn from '@common/ToggleBtn.vue';
 import ArkimeError from '../utils/Error.vue';

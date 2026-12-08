@@ -13,6 +13,9 @@
       "dns.answer.cname": {
         "name": "Answer CNAME"
       },
+      "dns.answer.cnt": {
+        "name": "Answers Cnt"
+      },
       "dns.answer.ds": {
         "name": "Answer DS"
       },
@@ -127,6 +130,10 @@
       "dns.answer.cname": {
         "name": "Antwort CNAME",
         "help": "DNS-Antwort CNAME"
+      },
+      "dns.answer.cnt": {
+        "name": "Antworten Anzahl",
+        "help": "Anzahl der DNS-Antworten"
       },
       "dns.answer.ds": {
         "name": "Antwort DS",
@@ -301,6 +308,10 @@
         "name": "CNAME de respuesta",
         "help": "CNAME de la respuesta DNS"
       },
+      "dns.answer.cnt": {
+        "name": "Recuento de respuestas",
+        "help": "Número de respuestas DNS"
+      },
       "dns.answer.ds": {
         "name": "DS de respuesta",
         "help": "DS de la respuesta DNS"
@@ -473,6 +484,10 @@
       "dns.answer.cname": {
         "name": "Vastuse CNAME",
         "help": "DNS vastuse CNAME"
+      },
+      "dns.answer.cnt": {
+        "name": "Vastuste arv",
+        "help": "DNS vastuste arv"
       },
       "dns.answer.ds": {
         "name": "Vastuse DS",
@@ -647,6 +662,10 @@
         "name": "CNAME de réponse",
         "help": "CNAME de réponse DNS"
       },
+      "dns.answer.cnt": {
+        "name": "Nombre de réponses",
+        "help": "Nombre de réponses DNS"
+      },
       "dns.answer.ds": {
         "name": "DS de réponse",
         "help": "DS de réponse DNS"
@@ -819,6 +838,10 @@
       "dns.answer.cname": {
         "name": "応答 CNAME",
         "help": "DNS 応答 CNAME"
+      },
+      "dns.answer.cnt": {
+        "name": "応答数",
+        "help": "DNS 応答の数"
       },
       "dns.answer.ds": {
         "name": "応答 DS",
@@ -993,6 +1016,10 @@
         "name": "응답 CNAME",
         "help": "DNS 응답 CNAME"
       },
+      "dns.answer.cnt": {
+        "name": "응답 수",
+        "help": "DNS 응답 수"
+      },
       "dns.answer.ds": {
         "name": "응답 DS",
         "help": "DNS 응답 DS"
@@ -1165,6 +1192,10 @@
       "dns.answer.cname": {
         "name": "CNAME da resposta",
         "help": "CNAME da resposta DNS"
+      },
+      "dns.answer.cnt": {
+        "name": "Contagem de respostas",
+        "help": "Quantidade de respostas DNS"
       },
       "dns.answer.ds": {
         "name": "DS da resposta",
@@ -1339,6 +1370,10 @@
         "name": "应答 CNAME",
         "help": "DNS 应答 CNAME"
       },
+      "dns.answer.cnt": {
+        "name": "应答计数",
+        "help": "DNS 应答数量"
+      },
       "dns.answer.ds": {
         "name": "应答 DS",
         "help": "DNS 应答 DS"
@@ -1511,6 +1546,10 @@
       "dns.answer.cname": {
         "name": "Answerway AMEcnay",
         "help": "DNSay Answerway AMEcnay"
+      },
+      "dns.answer.cnt": {
+        "name": "Answersway Ntcay",
+        "help": "Ountcay ofway DNSay Answersway"
       },
       "dns.answer.ds": {
         "name": "Answerway DSay",
