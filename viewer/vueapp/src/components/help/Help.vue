@@ -1914,85 +1914,96 @@ SPDX-License-Identifier: Apache-2.0
         </v-btn>
       </h3>
 
-      <table
+      <div
         v-if="!error && fields"
-        class="arkime-table">
-        <thead>
-          <tr>
-            <th
-              class="cursor-pointer"
-              @click="sortFields('friendlyName')">
-              Name
-              <v-icon
-                icon="mdi-chevron-up"
-                v-show="fieldQuery.sortField === 'friendlyName' && !fieldQuery.desc" />
-              <v-icon
-                icon="mdi-chevron-down"
-                v-show="fieldQuery.sortField === 'friendlyName' && fieldQuery.desc" />
-            </th>
-            <th
-              class="cursor-pointer"
-              @click="sortFields('exp')">
-              Field
-              <v-icon
-                icon="mdi-chevron-up"
-                v-show="fieldQuery.sortField === 'exp' && !fieldQuery.desc" />
-              <v-icon
-                icon="mdi-chevron-down"
-                v-show="fieldQuery.sortField === 'exp' && fieldQuery.desc" />
-            </th>
-            <th
-              v-if="showDBFields"
-              class="cursor-pointer"
-              @click="sortFields('dbField')">
-              Database Field
-              <v-icon
-                icon="mdi-chevron-up"
-                v-show="fieldQuery.sortField === 'dbField' && !fieldQuery.desc" />
-              <v-icon
-                icon="mdi-chevron-down"
-                v-show="fieldQuery.sortField === 'dbField' && fieldQuery.desc" />
-            </th>
-            <th>
-              Operators
-            </th>
-            <th class="cursor-pointer">
-              Data Type
-            </th>
-            <th>
-              What?
-            </th>
-          </tr>
-        </thead>
-        <transition-group
-          name="list"
-          tag="tbody">
-          <tr
-            v-for="field in filteredFields"
-            :key="field.exp">
-            <td class="no-wrap">
-              {{ field.friendlyName }}
-            </td>
-            <td class="no-wrap">
-              {{ field.exp }}
-            </td>
-            <td
-              class="no-wrap"
-              v-if="showDBFields">
-              {{ field.dbField }}
-            </td>
-            <td class="no-wrap">
-              {{ fieldOperator(field) }}
-            </td>
-            <td class="no-wrap">
-              {{ fieldType(field) }}
-            </td>
-            <td>
-              {{ field.help }}
-            </td>
-          </tr>
-        </transition-group>
-      </table>
+        class="fields-table-scroll">
+        <table
+          class="arkime-table fields-table">
+          <thead>
+            <tr>
+              <th
+                class="cursor-pointer"
+                @click="sortFields('friendlyName')">
+                Name
+                <v-icon
+                  icon="mdi-chevron-up"
+                  v-show="fieldQuery.sortField === 'friendlyName' && !fieldQuery.desc" />
+                <v-icon
+                  icon="mdi-chevron-down"
+                  v-show="fieldQuery.sortField === 'friendlyName' && fieldQuery.desc" />
+              </th>
+              <th
+                class="cursor-pointer"
+                @click="sortFields('exp')">
+                Field
+                <v-icon
+                  icon="mdi-chevron-up"
+                  v-show="fieldQuery.sortField === 'exp' && !fieldQuery.desc" />
+                <v-icon
+                  icon="mdi-chevron-down"
+                  v-show="fieldQuery.sortField === 'exp' && fieldQuery.desc" />
+              </th>
+              <th
+                v-if="showDBFields"
+                class="cursor-pointer"
+                @click="sortFields('dbField')">
+                Database Field
+                <v-icon
+                  icon="mdi-chevron-up"
+                  v-show="fieldQuery.sortField === 'dbField' && !fieldQuery.desc" />
+                <v-icon
+                  icon="mdi-chevron-down"
+                  v-show="fieldQuery.sortField === 'dbField' && fieldQuery.desc" />
+              </th>
+              <th>
+                Operators
+              </th>
+              <th class="cursor-pointer">
+                Data Type
+              </th>
+              <th>
+                What?
+              </th>
+            </tr>
+          </thead>
+          <transition-group
+            name="list"
+            tag="tbody">
+            <tr
+              v-for="field in filteredFields"
+              :key="field.exp">
+              <td class="field-name">
+                {{ field.friendlyName }}
+              </td>
+              <td class="field-exp">
+                <template
+                  v-for="(part, i) in breakable(field.exp)"
+                  :key="i">
+                  <wbr v-if="i">{{ part }}
+                </template>
+              </td>
+              <td
+                class="field-exp"
+                v-if="showDBFields">
+                <template
+                  v-for="(part, i) in breakable(field.dbField)"
+                  :key="i">
+                  <wbr v-if="i">{{ part }}
+                </template>
+              </td>
+              <td class="no-wrap">
+                {{ fieldOperator(field) }}
+              </td>
+              <td class="no-wrap">
+                {{ fieldType(field) }}
+              </td>
+              <td class="field-help">
+                {{ field.help }}
+              </td>
+            </tr>
+          </transition-group>
+        </table>
+      </div>
       <div
         v-if="!filteredFields || !filteredFields.length"
         class="text-danger text-center mb-4">
@@ -2205,6 +2216,11 @@ export default {
       if (!info[field.type]) { return; }
       return info[field.type].type;
     },
+    /* A field expression or db field in the pieces a narrow column may break
+     * it between, each ending with its . or _ (http.request. / authorization) */
+    breakable: function (str) {
+      return String(str ?? '').match(/[^._]+[._]*|[._]+/g) || [];
+    },
     /* helper functions ------------------------------------------ */
     fixFields: function (fields) {
       fields.forEach((item) => {
@@ -2357,6 +2373,40 @@ export default {
 
 .help-content .header-input {
   width: 70%;
+}
+
+/* the fields table fits the page before it scrolls: names wrap, a field
+   expression breaks after a . or _, and the help column takes a quarter and
+   breaks long tokens (RETR/STOR/DELE/...). Sideways scrolling is only for a
+   window too narrow for even that, and with room for every column nothing
+   wraps but the help */
+.help-content .fields-table-scroll {
+  overflow-x: auto;
+  container-type: inline-size;
+}
+.help-content .fields-table .field-name {
+  min-width: 12em;
+}
+.help-content .fields-table .field-exp {
+  min-width: 10.5em;
+}
+.help-content .fields-table .field-help {
+  width: 25%;
+  min-width: 14em;
+  overflow-wrap: anywhere;
+}
+@container (min-width: 1600px) {
+  .help-content .fields-table .field-name,
+  .help-content .fields-table .field-exp {
+    white-space: nowrap;
+  }
+  /* a wbr breaks even where nothing wraps */
+  .help-content .fields-table .field-exp wbr {
+    display: none;
+  }
+  .help-content .fields-table .field-help {
+    width: auto;
+  }
 }
 
 /* field table animation */
