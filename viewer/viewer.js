@@ -2661,6 +2661,19 @@ app.use(cspHeader, setCookie, (req, res) => {
     hasEs: internals.hasEs,
     dbAdmin: JSON.stringify(Db.adminDbs()),
     hasTshark: !!internals.tsharkPath,
+    // for arkimeAdmins on the help page: the tshark in use, or where we looked and
+    // why each one didn't count. Other users get none of it, not even hidden.
+    // Escaped so a configured path can't close the script tag.
+    tsharkInfo: JSON.stringify(req.user.hasRole('arkimeAdmin')
+      ? {
+        admin: true,
+        path: internals.tsharkPath || '',
+        version: internals.tsharkVersion || '',
+        searched: internals.tsharkSearched,
+        skipped: internals.tsharkSkipped,
+        minVersions: internals.TSHARKMINVERSIONS.map(internals.tsharkVersionStr)
+      }
+      : {}).replace(/</g, '\\u003c'),
     huntWarn: Config.getInt('huntWarn', 100000),
     huntLimit: limit,
     nonce: res.locals.nonce,

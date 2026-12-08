@@ -102,6 +102,34 @@ SPDX-License-Identifier: Apache-2.0
         tshark-arkime package.
         Wireshark is a registered trademark of the Wireshark Foundation, and Arkime is not affiliated with it.
       </p>
+      <p v-if="tshark.admin && tshark.path">
+        <v-icon
+          icon="mdi-check-circle"
+          color="success" />
+        This viewer runs tshark {{ tshark.version }} from <code>{{ tshark.path }}</code>.
+        Arkime accepts tshark {{ tsharkMinText }}, older ones are skipped for their security fixes.
+      </p>
+      <v-alert
+        v-else-if="tshark.admin"
+        type="warning"
+        variant="tonal"
+        density="compact"
+        class="mb-4">
+        <strong>No usable tshark was found, so the Shark tab is hidden.</strong>
+        Install tshark {{ tsharkMinText }}, for example the tshark-arkime package, which puts it in
+        <code>/opt/arkime/bin/tshark</code>.
+        If it is somewhere else, set
+        <a href="https://arkime.com/settings#tsharkPath"><code>tsharkPath</code></a>
+        in the viewer's config to its location, then restart the viewer.
+        <div v-if="tshark.searched?.length">
+          Looked in: <code>{{ tshark.searched.join(', ') }}</code>
+        </div>
+        <div
+          v-for="reason in tshark.skipped"
+          :key="reason">
+          Skipped {{ reason }}
+        </div>
+      </v-alert>
       <p>
         The Packets tab can open packets in <a href="https://github.com/gchq/CyberChef">CyberChef</a>,
         which ships with Arkime and is licensed under the Apache License 2.0.
@@ -2118,6 +2146,19 @@ export default {
     },
     releaseDownloadUrl () {
       return `https://github.com/arkime/arkime/releases/download/${this.releaseTag}`;
+    },
+    tshark () {
+      return this.$constants.TSHARK_INFO || {};
+    },
+    // "4.4.19 or later on 4.4, 4.6.4 or later on 4.6, or 5.0.0 or later on 5.0
+    // and newer", from the viewer's own per series floors
+    tsharkMinText () {
+      const parts = (this.tshark.minVersions || []).map((v, i, mins) => {
+        const series = v.split('.').slice(0, 2).join('.');
+        return `${v} or later on ${series}${i === mins.length - 1 ? ' and newer' : ''}`;
+      });
+      if (parts.length < 2) { return parts.join(''); }
+      return `${parts.slice(0, -1).join(', ')}, or ${parts.at(-1)}`;
     }
   },
   created: function () {

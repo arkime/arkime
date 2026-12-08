@@ -98,6 +98,7 @@ async function initializeApp() {
     HASES,
     DB_ADMIN,
     HASTSHARK,
+    TSHARK_INFO,
     HUNTWARN,
     HUNTLIMIT,
     ANONYMOUS_MODE,

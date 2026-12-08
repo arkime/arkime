@@ -40,15 +40,18 @@ const internals = {
   //   4.4.19 - what Debian 13 ships, the oldest platform we want the tab on
   //   4.6.4  - the version this feature originally asked for, and what Ubuntu
   //            26.04 ships
+  //   5.0.0  - what the tshark-arkime packages and the docker image ship. Its
+  //            own entry so a 5.0.x security release is a one number bump here,
+  //            without touching the 4.x floors
   // A newer series needs no entry, it is measured against the last floor below
-  // it, so a future 4.8 is accepted as it is.
+  // it, so a future 5.2 is accepted as it is. The help page lists these.
   //
   // tshark dissects hostile packet data for the Shark tab, so these track the
   // security releases: 4.4.19 alone closed 16 CVEs, one of them possible code
   // execution rather than a crash. Being version numbers they cannot see a
   // distribution's backported fixes, so this is a guard against running
   // something ancient, not proof that a tshark is patched.
-  TSHARKMINVERSIONS: [40419, 40604],
+  TSHARKMINVERSIONS: [40419, 40604, 50000],
 
   // http://garethrees.org/2007/11/14/pngcrush/
   emptyPNG: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==', 'base64'),
@@ -180,6 +183,11 @@ internals.tsharkMinFor = (version) => {
   return min;
 };
 
+// What the help page shows when no tshark is in use: where we looked and why
+// a binary that was there didn't count. Filled in by initTshark.
+internals.tsharkSearched = [];
+internals.tsharkSkipped = [];
+
 internals.initTshark = () => {
   // Scratch dir for tshark. mkdtemp so another user can't pre-create it: the
   // fifos we hand tshark live here, and the empty/ subdir is where every
@@ -194,6 +202,7 @@ internals.initTshark = () => {
     });
   } catch (e) {
     console.log('tshark: could not create scratch dir, tshark disabled -', e.message);
+    internals.tsharkSkipped.push(`could not create a scratch dir in ${os.tmpdir()}`);
     return;
   }
 
@@ -232,6 +241,7 @@ internals.initTshark = () => {
 
   const tsharkCandidates = Config.getArray('tsharkPath', '/opt/arkime/bin/tshark;/usr/bin/tshark;/usr/local/bin/tshark;/opt/homebrew/bin/tshark;/Applications/Wireshark.app/Contents/MacOS/tshark');
   const tsharkMinStr = internals.tsharkVersionStr(internals.TSHARKMINVERSIONS[0]);
+  internals.tsharkSearched = tsharkCandidates.map(c => c.trim()).filter(c => c);
   const probeNext = (i) => {
     if (i >= tsharkCandidates.length) {
       console.log(`tshark: no tshark binary >= ${tsharkMinStr} found in`, tsharkCandidates.join(', '));
@@ -253,19 +263,30 @@ internals.initTshark = () => {
       return advance();
     }
     proc.stdout.on('data', (b) => { stdout += b.toString(); });
-    proc.on('error', advance);
+    proc.on('error', (err) => {
+      // a missing candidate is normal, anything else (EACCES) is worth showing
+      if (!advanced && err.code !== 'ENOENT') {
+        internals.tsharkSkipped.push(`${cand}: ${err.code || err.message}`);
+      }
+      advance();
+    });
     proc.on('close', (code) => {
       if (advanced) { return; }
-      if (code !== 0 || !/^TShark/m.test(stdout)) { return advance(); }
+      if (code !== 0 || !/^TShark/m.test(stdout)) {
+        internals.tsharkSkipped.push(`${cand}: not tshark, "-v" exited ${code} without a TShark version line`);
+        return advance();
+      }
       const m = stdout.match(/^TShark[^\n]*?((\d+)\.(\d+)(?:\.(\d+))?\S*)/m);
       if (!m) {
         console.log('tshark:', cand, 'unable to parse version, skipping');
+        internals.tsharkSkipped.push(`${cand}: unable to parse its version`);
         return advance();
       }
       const versionNum = parseInt(m[2]) * 10000 + parseInt(m[3]) * 100 + parseInt(m[4] || '0');
       const versionMin = internals.tsharkMinFor(versionNum);
       if (versionNum < versionMin) {
         console.log('tshark:', cand, 'version', m[1], `is older than required ${internals.tsharkVersionStr(versionMin)}, skipping`);
+        internals.tsharkSkipped.push(`${cand}: version ${m[1]} is older than the required ${internals.tsharkVersionStr(versionMin)}`);
         return advance();
       }
       advanced = true;

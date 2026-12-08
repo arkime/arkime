@@ -235,6 +235,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4545 Cap Restarts on the sessions graph works again and shows every capture restart of about the last 10 days, hover one for its node and time
   - #4554 The dashboard menu and navigation widget hide built-in dashboards with no sessions for the search and time range, except the open one and your default; Show N with no data lists them
   - #4558 New Credits section on the help page, with links to this version's third-party notices and SBOM
+  - #4558 For arkimeAdmins the Credits section shows the tshark in use and the versions accepted, or, when none is found, where it looked, why each one was skipped and that tsharkPath sets it
 ## Cont3xt
   - #4488 New VPNDetection integration for IPs, shows VPN, Tor exit, privacy relay and proxy flags (thanks @UmanShahzad)
   - #4494 New SourceIP.io integration for IPs, shows the operators that publish an IP and how they use it, its ASN origins with RPKI status and registry allocation; works without a key at 100 lookups a day (thanks @AlanKK)
