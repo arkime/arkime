@@ -72,6 +72,8 @@ jobs:
           echo "ARKIME_MAJOR_VERSION=$ARKIME_MAJOR_VERSION" >> $GITHUB_ENV
 
       - name: Build tshark from Wireshark source
+        # container steps default to sh, which is dash on Debian
+        shell: bash
         run: |
           set -euo pipefail
 
