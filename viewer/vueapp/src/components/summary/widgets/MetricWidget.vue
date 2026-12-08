@@ -162,9 +162,10 @@ const { loading, error, fetchData } = useSpigraphWidget(
       fromGraph ? fetchGraph(r, s, widget, opts) : fetchMetric(r, s, widget, opts),
       shift ? fetchMetric(r, s, widget, { ...opts, timeShift: shift }) : null
     ]);
-    // a percentage compares to the earlier window's percentage, NaN when that
-    // window had nothing to take one of (shown as -, still compared)
-    const previousValue = !prev ? null : showsPercent(widget) ? (percentOfTotal(prev[0]) ?? NaN) : (prev[0]?.value ?? 0);
+    // a percentage compares to the earlier window's percentage; when that
+    // window had nothing to take one of, such as a field new since then,
+    // there is nothing to compare and the line is left out
+    const previousValue = !prev ? null : showsPercent(widget) ? (percentOfTotal(prev[0]) ?? null) : (prev[0]?.value ?? 0);
     if (!fromGraph) { return { rows: now, previous: previousValue }; }
     const sum = (series) => series.reduce((total, p) => total + (p[1] || 0), 0);
     const sessions = sum(now.graph?.sessionsHisto || []);
