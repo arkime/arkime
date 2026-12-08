@@ -80,6 +80,63 @@ SPDX-License-Identifier: Apache-2.0
 
       <hr>
 
+      <!-- CREDITS -->
+      <h3 id="credits">
+        <v-icon icon="mdi-license" />&nbsp;
+        Credits
+      </h3>
+      <p>
+        Arkime is licensed under the
+        <a href="https://github.com/arkime/arkime/blob/main/LICENSE">Apache License 2.0</a>
+        and is built on many other open source projects.
+        Their licenses are listed in the
+        <a :href="`${releaseDownloadUrl}/NOTICE.txt`">third-party notices</a>
+        and the
+        <a :href="`${releaseDownloadUrl}/arkime-sbom.cdx.json`">software bill of materials</a>
+        for this version (<a :href="releaseUrl">{{ releaseTag }}</a>).
+      </p>
+      <p>
+        The session Shark tab runs tshark from <a href="https://www.wireshark.org">Wireshark</a>,
+        a separate program licensed under the GPL-2.0-or-later.
+        Arkime does not link against tshark or include it; it comes from the operating system or the optional
+        tshark-arkime package.
+        Wireshark is a registered trademark of the Wireshark Foundation, and Arkime is not affiliated with it.
+      </p>
+      <p v-if="tshark.admin && tshark.path">
+        <v-icon
+          icon="mdi-check-circle"
+          color="success" />
+        This viewer runs tshark {{ tshark.version }} from <code>{{ tshark.path }}</code>.
+        Arkime accepts tshark {{ tsharkMinText }}, older ones are skipped for their security fixes.
+      </p>
+      <v-alert
+        v-else-if="tshark.admin"
+        type="warning"
+        variant="tonal"
+        density="compact"
+        class="mb-4">
+        <strong>No usable tshark was found, so the Shark tab is hidden.</strong>
+        Install tshark {{ tsharkMinText }}, for example the tshark-arkime package, which puts it in
+        <code>/opt/arkime/bin/tshark</code>.
+        If it is somewhere else, set
+        <a href="https://arkime.com/settings#tsharkPath"><code>tsharkPath</code></a>
+        in the viewer's config to its location, then restart the viewer.
+        <div v-if="tshark.searched?.length">
+          Looked in: <code>{{ tshark.searched.join(', ') }}</code>
+        </div>
+        <div
+          v-for="reason in tshark.skipped"
+          :key="reason">
+          Skipped {{ reason }}
+        </div>
+      </v-alert>
+      <p>
+        The Packets tab can open packets in <a href="https://github.com/gchq/CyberChef">CyberChef</a>,
+        which ships with Arkime and is licensed under the Apache License 2.0.
+      </p>
+
+      <hr>
+
       <!-- NAVIGATION -->
       <h3 id="navigation">
         <v-icon icon="mdi-compass-outline" />&nbsp;
@@ -752,7 +809,12 @@ SPDX-License-Identifier: Apache-2.0
           <dt><v-icon icon="mdi-magnify-scan" /> Shark</dt>
           <dd>
             A Wireshark style dissection of the packets, with a packet list, protocol tree, and hex bytes in resizable panes.
+            The viewer runs <a href="https://www.wireshark.org/docs/man-pages/tshark.html">tshark</a>, from
+            <a href="https://www.wireshark.org">Wireshark</a>, as a separate program to do the dissection.
             Only shown when the viewer has tshark installed.
+            See <a
+              href="help#credits"
+              class="no-decoration">Credits</a>.
           </dd>
         </dl>
         <p>
@@ -1952,6 +2014,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script>
 import { searchFields } from '@common/vueFilters.js';
+import { isDevBuild } from '@common/UpdateCheckService.js';
 
 let timeout;
 
@@ -1970,6 +2033,7 @@ const info = {
 const nav = [
   { id: 'about', title: 'About', icon: 'mdi-help-circle' },
   { id: 'links', title: 'Links', icon: 'mdi-link' },
+  { id: 'credits', title: 'Credits', icon: 'mdi-license' },
   { id: 'navigation', title: 'Navigation', icon: 'mdi-compass-outline' },
   {
     id: 'search',
@@ -2070,6 +2134,31 @@ export default {
   computed: {
     fields () {
       return this.fixFields(this.$store.state.fieldsArr);
+    },
+    // a release is tagged v<version>, a dev build (-GIT) is uploaded to last-commit<major>
+    releaseTag () {
+      const version = String(this.$constants.VERSION ?? '');
+      if (isDevBuild(version)) { return `last-commit${version.split('.')[0]}`; }
+      return `v${version}`;
+    },
+    releaseUrl () {
+      return `https://github.com/arkime/arkime/releases/tag/${this.releaseTag}`;
+    },
+    releaseDownloadUrl () {
+      return `https://github.com/arkime/arkime/releases/download/${this.releaseTag}`;
+    },
+    tshark () {
+      return this.$constants.TSHARK_INFO || {};
+    },
+    // "4.4.19 or later on 4.4, 4.6.4 or later on 4.6, or 5.0.0 or later on 5.0
+    // and newer", from the viewer's own per series floors
+    tsharkMinText () {
+      const parts = (this.tshark.minVersions || []).map((v, i, mins) => {
+        const series = v.split('.').slice(0, 2).join('.');
+        return `${v} or later on ${series}${i === mins.length - 1 ? ' and newer' : ''}`;
+      });
+      if (parts.length < 2) { return parts.join(''); }
+      return `${parts.slice(0, -1).join(', ')}, or ${parts.at(-1)}`;
     }
   },
   created: function () {

@@ -17,7 +17,7 @@
 #   prbuild - if True then this build is used for PR builds & main, otherwise just main
 #   otherdbtest - if True then test sqlite users/cont3xt and the sqlite/lmdb/redis caches
 #   splitprefix - if True the packetpocket viewer tests give the cluster db indices their own prefix
-#   tshark - if True then this build is used by the manual tshark workflow
+#   tshark - if True then this build is used by the manual tshark workflow, the debian13 debs go in the docker image
 #   Versions starting with alpine run the container with docker run in the alpine-build job, not as a job container
 
 include:
@@ -126,6 +126,7 @@ include:
     prbuild: true
     runson: blacksmith-4vcpu-ubuntu-2404
     viewertest: es9
+    tshark: true
 
   - version: alpine324.x86_64
     container: ghcr.io/arkime/arkime-build-alpine324:7.0.0-3
@@ -188,6 +189,7 @@ include:
     prbuild: true
     viewertest: packetpocket
     splitprefix: "true"
+    tshark: true
 
   - version: el9.aarch64
     container: ghcr.io/arkime/arkime-build-9-arm64:7.0.0-3
