@@ -47,6 +47,27 @@ LOCAL int                   isConnected[MAX_INTERFACES];
 #define SWAP16(x) ((((x)&0xff00) >> 8) | (((x)&0x00ff) << 8))
 
 /******************************************************************************/
+// Must match the link types arkime_packet_batch() handles, it exits on others
+LOCAL gboolean pcapoverip_dlt_supported(uint32_t dlt)
+{
+    switch (dlt) {
+    case DLT_NULL:
+    case DLT_EN10MB:
+    case DLT_RAW:
+    case DLT_FRELAY:
+    case DLT_LINUX_SLL:
+    case DLT_LINUX_SLL2:
+    case DLT_IEEE802_11_RADIO:
+    case DLT_IPV4:
+    case DLT_IPV6:
+    case DLT_NFLOG:
+    case DLT_ETHERNET_MPACKET:
+        return TRUE;
+    default:
+        return FALSE;
+    }
+}
+/******************************************************************************/
 LOCAL void pcapoverip_client_free(POIClient_t *poic)
 {
     if (poic->isClient) {
@@ -101,12 +122,38 @@ LOCAL gboolean pcapoverip_client_read_cb(gint UNUSED(fd), GIOCondition cond, gpo
                 if (poic->needSwap) {
                     h->dlt = SWAP32(h->dlt);
                 }
-                arkime_packet_set_dltsnap(h->dlt, config.snapLen);
+
+                // LINKTYPE_RAW (101) is stored in classic pcap headers for DLT_RAW
+                if (h->dlt == 101)
+                    h->dlt = DLT_RAW;
+
+                // Don't exit, a remote peer shouldn't be able to kill the capture process
+                if (!pcapoverip_dlt_supported(h->dlt)) {
+                    LOG("ERROR - Unsupported pcap link type %u from pcap-over-ip peer, closing connection", h->dlt);
+                    pcapoverip_client_free(poic);
+                    return FALSE;
+                }
+
+                if (!arkime_rules_bpf_compiles(h->dlt, config.snapLen)) {
+                    LOG("ERROR - Rules bpf filters don't support link type %u from pcap-over-ip peer, closing connection", h->dlt);
+                    pcapoverip_client_free(poic);
+                    return FALSE;
+                }
 
                 if (config.bpf && !bpfCompiled) {
-                    arkime_readers_compile_bpf("PcapOverIP", h->dlt, config.snapLen, config.bpf, &bpfp);
+                    pcap_t *dead = pcap_open_dead(h->dlt, config.snapLen);
+                    if (!dead || pcap_compile(dead, &bpfp, config.bpf, 1, PCAP_NETMASK_UNKNOWN) == -1) {
+                        LOG("ERROR - PcapOverIP: Couldn't compile bpf filter '%s' for link type %u: %s, closing connection", config.bpf, h->dlt, dead ? pcap_geterr(dead) : "no pcap handle");
+                        if (dead)
+                            pcap_close(dead);
+                        pcapoverip_client_free(poic);
+                        return FALSE;
+                    }
+                    pcap_close(dead);
                     bpfCompiled = TRUE;
                 }
+
+                arkime_packet_set_dltsnap(h->dlt, config.snapLen);
                 first = 0;
             }
             poic->state = 1;
