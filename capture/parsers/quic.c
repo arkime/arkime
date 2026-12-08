@@ -520,6 +520,24 @@ LOCAL const uint8_t *quic_ietf_salt(uint32_t version)
     return NULL; // Older drafts packed the connection ID lengths into one byte
 }
 /******************************************************************************/
+// The quic.version of a version quic_ietf_salt knows: 1, 2, draft-NN, Google's own (Q050,
+// T050 and T051, as the gQUIC hello's VER tag has them) or mvfst-faceb00N
+LOCAL void quic_ietf_add_version(ArkimeSession_t *session, uint32_t version)
+{
+    char str[20];
+    if (version == 0x00000001)
+        g_strlcpy(str, "1", sizeof(str));
+    else if (version == 0x6b3343cf)
+        g_strlcpy(str, "2", sizeof(str));
+    else if ((version >> 8) == 0xff0000)
+        snprintf(str, sizeof(str), "draft-%u", version & 0xff);
+    else if ((version >> 8) == 0xfaceb0)
+        snprintf(str, sizeof(str), "mvfst-%08x", version);
+    else
+        snprintf(str, sizeof(str), "%c%c%c%c", version >> 24, (version >> 16) & 0xff, (version >> 8) & 0xff, version & 0xff);
+    arkime_field_string_add(versionField, session, str, -1, TRUE);
+}
+/******************************************************************************/
 // Remove the header and packet protection of an Initial packet. Both sides derive their
 // Initial keys from the Destination Connection ID of the client's first Initial (cid),
 // server selects which side's keys. bsb is at the packet number and packet_len is the
@@ -815,7 +833,11 @@ LOCAL int quic_ietf_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t
     if (outLen < 0)
         return 0;
 
-    // The keys worked, so this is the client and the connection ID the server's keys come from too
+    // The keys worked, so this is the client and the version is real
+    if (!info->haveCid)
+        quic_ietf_add_version(session, version);
+
+    // and the connection ID the server's keys come from too
     if (dlen <= (int)sizeof(info->cid)) {
         memcpy(info->cid, did, dlen);
         info->cidLen = dlen;
