@@ -22503,6 +22503,12 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "quic" : {
+     "version" : [
+      "1"
+     ],
+     "versionCnt" : 1
+    },
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 0
@@ -28014,6 +28020,12 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "quic" : {
+     "version" : [
+      "1"
+     ],
+     "versionCnt" : 1
+    },
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 1201
@@ -29357,6 +29369,12 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "quic" : {
+     "version" : [
+      "1"
+     ],
+     "versionCnt" : 1
+    },
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 1201
@@ -31490,6 +31508,12 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "quic" : {
+     "version" : [
+      "2"
+     ],
+     "versionCnt" : 1
+    },
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 1201
@@ -42141,6 +42165,12 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "quic" : {
+     "version" : [
+      "1"
+     ],
+     "versionCnt" : 1
+    },
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 1464
@@ -42270,6 +42300,12 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "quic" : {
+     "version" : [
+      "1"
+     ],
+     "versionCnt" : 1
+    },
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 1733
@@ -42393,6 +42429,12 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "quic" : {
+     "version" : [
+      "2"
+     ],
+     "versionCnt" : 1
+    },
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 1055
@@ -48876,6 +48918,12 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "quic" : {
+     "version" : [
+      "draft-24"
+     ],
+     "versionCnt" : 1
+    },
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 0
@@ -48984,6 +49032,12 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "quic" : {
+     "version" : [
+      "T051"
+     ],
+     "versionCnt" : 1
+    },
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 0

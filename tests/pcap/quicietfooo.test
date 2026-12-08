@@ -68,6 +68,12 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "quic" : {
+     "version" : [
+      "1"
+     ],
+     "versionCnt" : 1
+    },
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 0
