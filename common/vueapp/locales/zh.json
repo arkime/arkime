@@ -394,7 +394,10 @@
     "tickMonitorDisabled": "监控已禁用（featherprintMonitorEnabled=false）。",
     "tickCompleted": "扫描已完成。",
     "tickFailed": "失败：{reason}",
-    "dbUpgradeNeeded": "设备跟踪、历史记录和警报需要数据库版本 {version}。请运行 'db/db.pl <host:port> upgrade' 以启用它们。查找功能无需升级即可使用。"
+    "dbUpgradeNeeded": "设备跟踪、历史记录和警报需要数据库版本 {version}。请运行 'db/db.pl <host:port> upgrade' 以启用它们。查找功能无需升级即可使用。",
+    "allIpFields": "所有 IP 字段",
+    "allMacFields": "所有 MAC 字段",
+    "allHostFields": "所有主机字段"
   },
   "sessions": {
     "title": "会话",
@@ -1052,7 +1055,8 @@
       "noExpressionErr": "未指定表达式。",
       "expandExpressionTip": "打开一个大文本区域以输入视图表达式。"
     },
-    "allSessions": "所有会话"
+    "allSessions": "所有会话",
+    "noMatchingOpen": "没有打开的匹配会话。"
   },
   "search": {
     "expression": "搜索表达式",
@@ -1131,7 +1135,9 @@
     "lastRange": "最近 {range}",
     "createSummary": "创建摘要",
     "removeFromFieldHistory": "从您的字段历史记录中移除 {field}",
-    "actionsMenu": "操作菜单"
+    "actionsMenu": "操作菜单",
+    "timeStopBeforeStart": "结束时间不能早于开始时间",
+    "timeLimitExceeded": "您的查询不能超过 {hours} 小时"
   },
   "stats": {
     "noResults": "没有与您的搜索匹配的结果。",
@@ -1253,7 +1259,8 @@
       "clearCache": "清除缓存",
       "clearCacheTip": "尝试清除所有索引的缓存",
       "restoreAllocationTip": "在大多数情况下，此值应为 \"all\"。单击此处将其改回。",
-      "controlHtml": "您可以通过 <code>dbAdmin</code> 角色来控制哪些用户可以看到此页面。"
+      "controlHtml": "您可以通过 <code>dbAdmin</code> 角色来控制哪些用户可以看到此页面。",
+      "invalidFormat": "格式无效，此设置必须为：{type}"
     },
     "esIndices": {
       "deleteIndex": "删除索引",
@@ -1417,7 +1424,8 @@
       "drop": "删除",
       "vacuum": "Vacuum Analyze"
     },
-    "timeSeriesLibError": "加载时间序列库时出错。请稍后重试。"
+    "timeSeriesLibError": "加载时间序列库时出错。请稍后重试。",
+    "dataNodesErr": "获取数据节点时出错"
   },
   "errors": {
     "loadingFailed": "加载数据失败",
@@ -1503,7 +1511,10 @@
     "queryParameters": "查询参数",
     "parsedFrom": "解析自：",
     "esQueryIndices": "Elasticsearch 查询索引",
-    "esQuery": "Elasticsearch 查询"
+    "esQuery": "Elasticsearch 查询",
+    "deleteTip": "删除历史记录",
+    "counts": "计数",
+    "deleteErr": "删除历史记录项时出错"
   },
   "uploads": {
     "uploadFile": "上传文件",
@@ -1511,7 +1522,8 @@
     "tags": "标签",
     "tagsPlaceholder": "逗号分隔的标签列表",
     "uploadFailed": "文件上传失败",
-    "uploadWorked": "文件成功上传"
+    "uploadWorked": "文件成功上传",
+    "chooseFile": "选择文件..."
   },
   "users": {
     "unknownErr": "加载用户时发生意外错误。",
@@ -1753,7 +1765,9 @@
       "successTest": "成功发送测试通知。",
       "searchTermPlaceholder": "搜索通知器...",
       "noMatch": "没有通知器匹配您的搜索",
-      "missingNotifier": "此通知器已不存在"
+      "missingNotifier": "此通知器已不存在",
+      "cardTitle": "{type} 通知器",
+      "notifyOn": "通知条件"
     },
     "transfer": {
       "title": "将所有权转让给其他用户",
@@ -1965,7 +1979,9 @@
       "shortcutFormUsersTip": "可以使用此快捷方式的用户的逗号分隔列表",
       "shortcutFormUsersPlaceholder": "逗号分隔的用户列表以共享此快捷方式",
       "searchPlaceholder": "搜索快捷方式",
-      "nameRequired": "必须填写快捷方式名称"
+      "nameRequired": "必须填写快捷方式名称",
+      "valueRequired": "必须填写快捷方式的值",
+      "typeRequired": "必须选择快捷方式类型"
     },
     "views": {
       "title": "视图",
@@ -1996,10 +2012,12 @@
       "viewFormExpressionPlaceholder": "视图表达式",
       "viewFormUsersTip": "可以使用此视图的用户的逗号分隔列表",
       "viewFormUsersPlaceholder": "逗号分隔的用户列表",
-      "nameRequired": "必须填写视图名称"
+      "nameRequired": "必须填写视图名称",
+      "expressionRequired": "必须填写视图表达式"
     },
     "unknownField": "未知字段",
-    "invalidUsers": "无法添加这些用户：{users}"
+    "invalidUsers": "无法添加这些用户：{users}",
+    "viewOwnSettings": "查看您自己的设置？"
   },
   "vis": {
     "hideViz": "如果请求的时间范围大于或等于 {days} 天，则此集群设置为隐藏图表",
@@ -2018,7 +2036,13 @@
     "capRestartsTip": "切换捕获进程开始时间",
     "capNodeRestarted": "捕获节点 {node} 在 {when} 启动",
     "capMoreRestarts": "另有 {count} 个",
-    "top10": "前 10"
+    "top10": "前 10",
+    "srcPackets": "源数据包",
+    "dstPackets": "目标数据包",
+    "srcBytes": "源字节",
+    "dstBytes": "目标字节",
+    "clientBytes": "客户端字节",
+    "serverBytes": "服务器字节"
   },
   "eshealth": {
     "title": "应用信息",
@@ -2208,7 +2232,9 @@
     "undefinedMessage": "未定义的消息",
     "zeroColumnTip": "将此列的值设为 0。",
     "avg": "平均",
-    "total": "总计"
+    "total": "总计",
+    "noClusterSelected": "未选择 ES 集群。请至少选择一个 ES 集群。",
+    "invalidClusterSelected": "选择的 ES 集群无效"
   },
   "parliament": {
     "newGroup": "新建组",
@@ -2779,7 +2805,8 @@
       "unselectAll": "取消全选",
       "copyLink": "复制链接",
       "copyTableCsv": "将表格复制为 CSV 字符串",
-      "downloadTableCsv": "将表格下载为 CSV"
+      "downloadTableCsv": "将表格下载为 CSV",
+      "noDisplay": "{display} 没有显示方式（{value}）"
     }
   },
   "wise": {
@@ -2799,7 +2826,7 @@
       "saveRestart": "保存并重启",
       "learnMore": "了解更多！",
       "formatJSON": "格式化JSON",
-      "viewConfigField": "查看配置文件",
+      "viewConfigFields": "查看配置字段",
       "viewRawConfig": "查看原始配置",
       "useCSVEditor": "使用CSV编辑器",
       "useRawCSV": "使用原始CSV",
@@ -2828,7 +2855,29 @@
       "notJSON": "无效的JSON",
       "notJSONorINI": "无效的JSON或INI",
       "regexErr": "正则表达式错误：{source} 的 {item} 必须匹配 {regex}",
-      "requiredErr": "必填错误：{source} 需要 {item}"
+      "requiredErr": "必填错误：{source} 需要 {item}",
+      "newSource": "新建源",
+      "importConfig": "导入配置",
+      "valueActionHelp-key": "值操作的唯一 ID",
+      "valueActionHelp-name": "向用户显示的值操作名称",
+      "valueActionHelp-category": "值操作应显示在哪类字段上，必须设置 fields 或 category",
+      "valueActionHelp-fields": "值操作应显示在哪些字段上，必须设置 fields 或 category",
+      "valueActionHelp-url": "将用户发送到的 URL，支持特殊替换，必须设置 url 或 func",
+      "valueActionHelp-func": "要调用的 JavaScript 函数体，会传入名称和值并且必须返回值，必须设置 url 或 func",
+      "valueActionHelp-regex": "设置后，会用匹配结果替换 URL 中的 %REGEX%",
+      "valueActionHelp-actionType": "需要 URL。支持的 actionTypes：\"fetch\"（点击后获取信息并在值操作菜单中显示 5 秒）、\"\"（空，点击值操作时不执行任何操作）",
+      "valueActionHelp-users": "可以看到右键菜单项的用户名列表，以逗号分隔。如果未设置，则所有用户都能看到。",
+      "valueActionHelp-notUsers": "不能看到右键菜单项的用户名列表，以逗号分隔。此设置先于上面的 users 设置生效。",
+      "saveFailed": "配置保存失败",
+      "saved": "配置已保存",
+      "saveErr": "保存配置时出错。",
+      "fetchDefsErr": "从 WISE 获取配置定义时出错。",
+      "fetchConfigErr": "从 WISE 获取配置时出错。",
+      "fetchCurrentErr": "获取 WISE 当前配置时出错。",
+      "fetchFilesErr": "从 WISE 获取源文件时出错。",
+      "noConfigErr": "WISE 配置不存在。请先保存配置再保存文件！",
+      "saveFileErr": "保存 {source} 的 WISE 源文件时出错。",
+      "fetchDisplayErr": "从 WISE 获取源显示时出错。"
     },
     "nav": {
       "refreshEvery": "数据刷新间隔"
@@ -2844,7 +2893,10 @@
       "noResults": "没有结果匹配您的搜索",
       "tableView": "表格视图",
       "jsonView": "JSON视图",
-      "csvView": "CSV视图"
+      "csvView": "CSV视图",
+      "sourcesErr": "获取 WISE 的源选项时出错。",
+      "typesErr": "获取 WISE 的类型选项时出错。",
+      "searchErr": "获取 WISE 的搜索结果时出错。"
     },
     "stats": {
       "sources": "源",
@@ -2868,8 +2920,10 @@
       "type-cacheHit": "缓存命中",
       "type-cacheSrcHit": "源缓存命中",
       "type-cacheSrcMiss": "源缓存未命中",
-      "type-cacheSrcRefresh": "源缓存刷新"
-    }
+      "type-cacheSrcRefresh": "源缓存刷新",
+      "fetchErr": "获取 WISE 的资源统计信息时出错。"
+    },
+    "settingsTitle": "WISE 设置"
   },
   "api": {
     "views": {

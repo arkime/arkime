@@ -878,7 +878,7 @@ export default {
       }
 
       if (stopSec < startSec) { // don't continue if stop < start
-        this.timeError = 'Stop time cannot be before start time';
+        this.timeError = this.$t('search.timeStopBeforeStart');
         return;
       }
 
@@ -886,7 +886,7 @@ export default {
       if (this.user.timeLimit) {
         const deltaTimeHrs = (stopSec - startSec) / 3600;
         if (deltaTimeHrs > this.user.timeLimit) {
-          this.timeError = `Your query cannot exceed ${this.user.timeLimit} hours`;
+          this.timeError = this.$t('search.timeLimitExceeded', { hours: this.user.timeLimit });
         }
       }
     },
@@ -976,7 +976,7 @@ export default {
           start = parseInt(start, 10);
 
           if (stop < start) {
-            this.timeError = 'Stop time cannot be before start time';
+            this.timeError = this.$t('search.timeStopBeforeStart');
           }
 
           // clamp the window to the user's time limit

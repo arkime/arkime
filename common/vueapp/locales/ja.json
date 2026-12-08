@@ -394,7 +394,10 @@
     "tickMonitorDisabled": "モニターは無効です（featherprintMonitorEnabled=false）。",
     "tickCompleted": "スキャンが完了しました。",
     "tickFailed": "失敗しました：{reason}",
-    "dbUpgradeNeeded": "デバイス追跡、履歴、アラートにはデータベースバージョン {version} が必要です。有効にするには 'db/db.pl <host:port> upgrade' を実行してください。ルックアップはアップグレードなしでも動作します。"
+    "dbUpgradeNeeded": "デバイス追跡、履歴、アラートにはデータベースバージョン {version} が必要です。有効にするには 'db/db.pl <host:port> upgrade' を実行してください。ルックアップはアップグレードなしでも動作します。",
+    "allIpFields": "全 IP フィールド",
+    "allMacFields": "全 MAC フィールド",
+    "allHostFields": "全ホストフィールド"
   },
   "sessions": {
     "title": "セッション",
@@ -1052,7 +1055,8 @@
       "noExpressionErr": "式が指定されていません。",
       "expandExpressionTip": "ビュー式用の大きなテキストエリアを開きます。"
     },
-    "allSessions": "すべてのセッション"
+    "allSessions": "すべてのセッション",
+    "noMatchingOpen": "一致するセッションが開かれていません。"
   },
   "search": {
     "expression": "検索式",
@@ -1131,7 +1135,9 @@
     "lastRange": "過去 {range}",
     "createSummary": "サマリーを作成",
     "removeFromFieldHistory": "フィールド履歴から {field} を削除",
-    "actionsMenu": "アクションメニュー"
+    "actionsMenu": "アクションメニュー",
+    "timeStopBeforeStart": "終了時刻を開始時刻より前にすることはできません",
+    "timeLimitExceeded": "クエリは {hours} 時間を超えることはできません"
   },
   "stats": {
     "noResults": "検索に一致する結果はありません。",
@@ -1253,7 +1259,8 @@
       "clearCache": "キャッシュをクリア",
       "clearCacheTip": "すべてのインデックスのキャッシュクリアを試行します",
       "restoreAllocationTip": "この値は通常 \"all\" であるべきです。元に戻すにはここをクリックしてください。",
-      "controlHtml": "<code>dbAdmin</code> ロールで、このページを表示できるユーザーを制御できます。"
+      "controlHtml": "<code>dbAdmin</code> ロールで、このページを表示できるユーザーを制御できます。",
+      "invalidFormat": "形式が無効です。この設定は次の形式である必要があります: {type}"
     },
     "esIndices": {
       "deleteIndex": "インデックスを削除",
@@ -1417,7 +1424,8 @@
       "drop": "削除",
       "vacuum": "Vacuum Analyze"
     },
-    "timeSeriesLibError": "時系列ライブラリの読み込みエラー。後でもう一度お試しください。"
+    "timeSeriesLibError": "時系列ライブラリの読み込みエラー。後でもう一度お試しください。",
+    "dataNodesErr": "データノードの取得エラー"
   },
   "errors": {
     "loadingFailed": "データの読み込みに失敗しました",
@@ -1503,7 +1511,10 @@
     "queryParameters": "クエリパラメータ",
     "parsedFrom": "解析元:",
     "esQueryIndices": "Elasticsearch クエリインデックス",
-    "esQuery": "Elasticsearch クエリ"
+    "esQuery": "Elasticsearch クエリ",
+    "deleteTip": "履歴を削除",
+    "counts": "件数",
+    "deleteErr": "履歴項目の削除エラー"
   },
   "uploads": {
     "uploadFile": "ファイルをアップロード",
@@ -1511,7 +1522,8 @@
     "tags": "タグ",
     "tagsPlaceholder": "カンマ区切りのタグリスト",
     "uploadFailed": "ファイルのアップロードに失敗しました",
-    "uploadWorked": "ファイルが正常にアップロードされました"
+    "uploadWorked": "ファイルが正常にアップロードされました",
+    "chooseFile": "ファイルを選択..."
   },
   "users": {
     "unknownErr": "ユーザーの読み込み中に予期しないエラーが発生しました。",
@@ -1753,7 +1765,9 @@
       "successTest": "テスト通知を正常に送信しました。",
       "searchTermPlaceholder": "通知設定を検索...",
       "noMatch": "検索に一致する通知設定はありません",
-      "missingNotifier": "この通知設定はもう存在しません"
+      "missingNotifier": "この通知設定はもう存在しません",
+      "cardTitle": "{type} 通知設定",
+      "notifyOn": "通知する条件"
     },
     "transfer": {
       "title": "所有権を別のユーザーに転送",
@@ -1965,7 +1979,9 @@
       "shortcutFormUsersTip": "このショートカットを使用できるユーザーのカンマ区切りリスト",
       "shortcutFormUsersPlaceholder": "共有するユーザーのカンマ区切りリスト",
       "searchPlaceholder": "ショートカットを検索",
-      "nameRequired": "ショートカット名は必須です"
+      "nameRequired": "ショートカット名は必須です",
+      "valueRequired": "ショートカットの値は必須です",
+      "typeRequired": "ショートカットの種類は必須です"
     },
     "views": {
       "title": "ビュー",
@@ -1996,10 +2012,12 @@
       "viewFormExpressionPlaceholder": "ビューの式",
       "viewFormUsersTip": "このビューを使用できるユーザーのカンマ区切りリスト",
       "viewFormUsersPlaceholder": "ユーザーのカンマ区切りリスト",
-      "nameRequired": "ビュー名は必須です"
+      "nameRequired": "ビュー名は必須です",
+      "expressionRequired": "ビューの式は必須です"
     },
     "unknownField": "不明なフィールド",
-    "invalidUsers": "次のユーザーを追加できませんでした: {users}"
+    "invalidUsers": "次のユーザーを追加できませんでした: {users}",
+    "viewOwnSettings": "自分の設定を表示しますか？"
   },
   "vis": {
     "hideViz": "このクラスターは、{days} 日以上の時間範囲がリクエストされた場合にグラフを非表示にするよう設定されています",
@@ -2018,7 +2036,13 @@
     "capRestartsTip": "キャプチャプロセスの開始時間を切り替え",
     "capNodeRestarted": "キャプチャノード {node} が {when} に開始されました",
     "capMoreRestarts": "他 {count} 件",
-    "top10": "上位 10"
+    "top10": "上位 10",
+    "srcPackets": "送信元パケット",
+    "dstPackets": "送信先パケット",
+    "srcBytes": "送信元バイト",
+    "dstBytes": "送信先バイト",
+    "clientBytes": "クライアントバイト",
+    "serverBytes": "サーバーバイト"
   },
   "eshealth": {
     "title": "アプリ情報",
@@ -2208,7 +2232,9 @@
     "undefinedMessage": "未定義のメッセージ",
     "zeroColumnTip": "この列の値を 0 にします。",
     "avg": "平均",
-    "total": "合計"
+    "total": "合計",
+    "noClusterSelected": "ES クラスターが選択されていません。少なくとも 1 つの ES クラスターを選択してください。",
+    "invalidClusterSelected": "無効な ES クラスターが選択されています"
   },
   "parliament": {
     "newGroup": "新しいグループ",
@@ -2779,7 +2805,8 @@
       "unselectAll": "すべて選択解除",
       "copyLink": "リンクをコピー",
       "copyTableCsv": "テーブルを CSV 文字列としてコピー",
-      "downloadTableCsv": "テーブルを CSV としてダウンロード"
+      "downloadTableCsv": "テーブルを CSV としてダウンロード",
+      "noDisplay": "{display} の表示がありません ({value})"
     }
   },
   "wise": {
@@ -2799,7 +2826,7 @@
       "saveRestart": "保存して再起動",
       "learnMore": "詳細を見る！",
       "formatJSON": "JSON 整形",
-      "viewConfigField": "設定ファイルを表示",
+      "viewConfigFields": "設定フィールドを表示",
       "viewRawConfig": "Raw 設定を表示",
       "useCSVEditor": "CSV エディタを使用",
       "useRawCSV": "Raw CSV を使用",
@@ -2828,7 +2855,29 @@
       "notJSON": "有効な JSON ではありません",
       "notJSONorINI": "有効な JSON または INI ではありません",
       "regexErr": "正規表現エラー: {source} の {item} は {regex} に一致する必要があります",
-      "requiredErr": "必須項目エラー: {source} には {item} が必要です"
+      "requiredErr": "必須項目エラー: {source} には {item} が必要です",
+      "newSource": "新しいソース",
+      "importConfig": "設定をインポート",
+      "valueActionHelp-key": "バリューアクションの一意の ID",
+      "valueActionHelp-name": "ユーザーに表示するバリューアクションの名前",
+      "valueActionHelp-category": "バリューアクションを表示するフィールドのカテゴリ。fields または category の設定が必要です",
+      "valueActionHelp-fields": "バリューアクションを表示するフィールド。fields または category の設定が必要です",
+      "valueActionHelp-url": "ユーザーを移動させる URL。特殊な置換に対応しています。url または func の設定が必要です",
+      "valueActionHelp-func": "呼び出す JavaScript 関数の本体。名前と値が渡され、値を返す必要があります。url または func の設定が必要です",
+      "valueActionHelp-regex": "設定すると、URL 内の %REGEX% を一致した文字列に置き換えます",
+      "valueActionHelp-actionType": "URL が必要です。対応する actionTypes: \"fetch\" (クリック後、情報を取得してバリューアクションメニューに 5 秒間表示します)、\"\" (空。バリューアクションをクリックしても何もしません)",
+      "valueActionHelp-users": "右クリック項目を表示できるユーザー名のカンマ区切りリスト。未設定の場合はすべてのユーザーに表示されます。",
+      "valueActionHelp-notUsers": "右クリック項目を表示できないユーザー名のカンマ区切りリスト。この設定は上の users 設定より先に適用されます。",
+      "saveFailed": "設定の保存に失敗しました",
+      "saved": "設定を保存しました",
+      "saveErr": "設定の保存エラー。",
+      "fetchDefsErr": "WISE からの設定定義の取得エラー。",
+      "fetchConfigErr": "WISE からの設定の取得エラー。",
+      "fetchCurrentErr": "WISE の現在の設定の取得エラー。",
+      "fetchFilesErr": "WISE からのソースファイルの取得エラー。",
+      "noConfigErr": "WISE の設定が存在しません。ファイルより先に設定を保存してください！",
+      "saveFileErr": "{source} の WISE ソースファイルの保存エラー。",
+      "fetchDisplayErr": "WISE からのソース表示の取得エラー。"
     },
     "nav": {
       "refreshEvery": "データ更新間隔"
@@ -2844,7 +2893,10 @@
       "noResults": "検索に一致する結果はありません",
       "tableView": "テーブルビュー",
       "jsonView": "JSON ビュー",
-      "csvView": "CSV ビュー"
+      "csvView": "CSV ビュー",
+      "sourcesErr": "WISE のソースオプションの取得エラー。",
+      "typesErr": "WISE のタイプオプションの取得エラー。",
+      "searchErr": "WISE の検索結果の取得エラー。"
     },
     "stats": {
       "sources": "ソース",
@@ -2868,8 +2920,10 @@
       "type-cacheHit": "キャッシュヒット",
       "type-cacheSrcHit": "キャッシュソースヒット",
       "type-cacheSrcMiss": "キャッシュソースミス",
-      "type-cacheSrcRefresh": "キャッシュソース更新"
-    }
+      "type-cacheSrcRefresh": "キャッシュソース更新",
+      "fetchErr": "WISE のリソース統計の取得エラー。"
+    },
+    "settingsTitle": "WISE 設定"
   },
   "api": {
     "views": {

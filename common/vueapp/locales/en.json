@@ -394,7 +394,10 @@
     "tickMonitorDisabled": "Monitor is disabled (featherprintMonitorEnabled=false).",
     "tickCompleted": "Scan completed.",
     "tickFailed": "Failed: {reason}",
-    "dbUpgradeNeeded": "Device tracking, history and alerts require database version {version}. Run 'db/db.pl <host:port> upgrade' to enable them. Lookup works without the upgrade."
+    "dbUpgradeNeeded": "Device tracking, history and alerts require database version {version}. Run 'db/db.pl <host:port> upgrade' to enable them. Lookup works without the upgrade.",
+    "allIpFields": "All IP fields",
+    "allMacFields": "All MAC fields",
+    "allHostFields": "All host fields"
   },
   "sessions": {
     "title": "Sessions",
@@ -1052,7 +1055,8 @@
       "noExpressionErr": "No expression specified.",
       "expandExpressionTip": "Open a large text area for the view expression."
     },
-    "allSessions": "All Sessions"
+    "allSessions": "All Sessions",
+    "noMatchingOpen": "There are no matching sessions open."
   },
   "search": {
     "expression": "Search Expression",
@@ -1131,7 +1135,9 @@
     "lastRange": "Last {range}",
     "createSummary": "Create Summary",
     "removeFromFieldHistory": "Remove {field} from your field history",
-    "actionsMenu": "Actions menu"
+    "actionsMenu": "Actions menu",
+    "timeStopBeforeStart": "Stop time cannot be before start time",
+    "timeLimitExceeded": "Your query cannot exceed {hours} hours"
   },
   "stats": {
     "noResults": "No results match your search.",
@@ -1253,7 +1259,8 @@
       "clearCache": "Clear Cache",
       "clearCacheTip": "Try to clear the cache for all indices",
       "restoreAllocationTip": "This value should be \"all\" in most cases. Click here to change it back.",
-      "controlHtml": "You can control which users see this page with the <code>dbAdmin</code> role."
+      "controlHtml": "You can control which users see this page with the <code>dbAdmin</code> role.",
+      "invalidFormat": "Invalid format, this setting must be: {type}"
     },
     "esIndices": {
       "deleteIndex": "Delete Index",
@@ -1417,7 +1424,8 @@
       "drop": "Drop",
       "vacuum": "Vacuum Analyze"
     },
-    "timeSeriesLibError": "Error loading time series libraries. Please try again later."
+    "timeSeriesLibError": "Error loading time series libraries. Please try again later.",
+    "dataNodesErr": "Error fetching data nodes"
   },
   "errors": {
     "loadingFailed": "Failed to load data",
@@ -1503,7 +1511,10 @@
     "queryParameters": "Query parameters",
     "parsedFrom": "Parsed from:",
     "esQueryIndices": "Elasticsearch Query Indices",
-    "esQuery": "Elasticsearch Query"
+    "esQuery": "Elasticsearch Query",
+    "deleteTip": "Delete history",
+    "counts": "Counts",
+    "deleteErr": "Error deleting history item"
   },
   "uploads": {
     "uploadFile": "Upload File",
@@ -1511,7 +1522,8 @@
     "tags": "Tags",
     "tagsPlaceholder": "Comma separated list of tags",
     "uploadFailed": "File upload failed",
-    "uploadWorked": "File sucessfully uploaded"
+    "uploadWorked": "File sucessfully uploaded",
+    "chooseFile": "Choose file..."
   },
   "users": {
     "unknownErr": "An unexpected error occurred while loading users.",
@@ -1753,7 +1765,9 @@
       "successTest": "Successfully sent test notification.",
       "searchTermPlaceholder": "Search for notifiers...",
       "noMatch": "No notifiers match your search",
-      "missingNotifier": "This notifier no longer exists"
+      "missingNotifier": "This notifier no longer exists",
+      "cardTitle": "{type} Notifier",
+      "notifyOn": "Notify on"
     },
     "transfer": {
       "title": "Transfer ownership to another user",
@@ -1965,7 +1979,9 @@
       "shortcutFormUsersTip": "A comma separated list of users that can use this shortcut",
       "shortcutFormUsersPlaceholder": "Comma separated list of users to share this shortcut with",
       "searchPlaceholder": "Search shortcuts",
-      "nameRequired": "Shortcut name required"
+      "nameRequired": "Shortcut name required",
+      "valueRequired": "Shortcut value(s) required",
+      "typeRequired": "Shortcut type required"
     },
     "views": {
       "title": "Views",
@@ -1996,10 +2012,12 @@
       "viewFormExpressionPlaceholder": "View expression",
       "viewFormUsersTip": "A comma separated list of users that can use this view",
       "viewFormUsersPlaceholder": "Comma separated list of users",
-      "nameRequired": "View name required"
+      "nameRequired": "View name required",
+      "expressionRequired": "View expression required"
     },
     "unknownField": "unknown field",
-    "invalidUsers": "Could not add these users: {users}"
+    "invalidUsers": "Could not add these users: {users}",
+    "viewOwnSettings": "View your own settings?"
   },
   "vis": {
     "hideViz": "This cluster is set to hide the graph if a time range of {days} days or greater is requested",
@@ -2018,7 +2036,13 @@
     "capRestartsTip": "Toggle the capture process start times",
     "capNodeRestarted": "Capture node {node} started at {when}",
     "capMoreRestarts": "and {count} more",
-    "top10": "Top 10"
+    "top10": "Top 10",
+    "srcPackets": "Src packets",
+    "dstPackets": "Dst packets",
+    "srcBytes": "Src bytes",
+    "dstBytes": "Dst bytes",
+    "clientBytes": "Client bytes",
+    "serverBytes": "Server bytes"
   },
   "eshealth": {
     "title": "App Info",
@@ -2208,7 +2232,9 @@
     "undefinedMessage": "undefined message",
     "zeroColumnTip": "Set this column's values to 0.",
     "avg": "Avg",
-    "total": "Total"
+    "total": "Total",
+    "noClusterSelected": "No ES cluster is selected. Select at least one ES cluster.",
+    "invalidClusterSelected": "Invalid ES cluster is selected"
   },
   "parliament": {
     "newGroup": "New Group",
@@ -2779,7 +2805,8 @@
       "unselectAll": "Unselect All",
       "copyLink": "copy link",
       "copyTableCsv": "Copy table as CSV string",
-      "downloadTableCsv": "Download table as CSV"
+      "downloadTableCsv": "Download table as CSV",
+      "noDisplay": "No display for {display} ({value})"
     }
   },
   "wise": {
@@ -2799,7 +2826,7 @@
       "saveRestart": "Save and Restart",
       "learnMore": "Learn More!",
       "formatJSON": "Format JSON",
-      "viewConfigField": "View Config File",
+      "viewConfigFields": "View Config Fields",
       "viewRawConfig": "View Raw Config",
       "useCSVEditor": "Use CSV Editor",
       "useRawCSV": "Use Raw CSV",
@@ -2828,7 +2855,29 @@
       "notJSON": "Not valid JSON",
       "notJSONorINI": "Not valid JSON or INI",
       "regexErr": "Regex error: {item} for {source} must match {regex}",
-      "requiredErr": "Required error: {source} requires {item}"
+      "requiredErr": "Required error: {source} requires {item}",
+      "newSource": "New Source",
+      "importConfig": "Import Config",
+      "valueActionHelp-key": "The unique ID of the value action",
+      "valueActionHelp-name": "The name of the value action to show the user",
+      "valueActionHelp-category": "Which category of fields should the value action be shown for, must set fields or category",
+      "valueActionHelp-fields": "Which fields to show the value action for, must set fields or category",
+      "valueActionHelp-url": "The url to send the user, supports special substitutions, must set url or func",
+      "valueActionHelp-func": "A javascript function body to call, will be passed the name and value and must return the value, must set url or func",
+      "valueActionHelp-regex": "When set, replaces %REGEX% in the url with the match",
+      "valueActionHelp-actionType": "Needs a url. Supported actionTypes: \"fetch\" (information will be fetched and displayed in the value actions menu for 5 seconds after click), \"\" (empty, nothing is done on value action click)",
+      "valueActionHelp-users": "A comma separated list of user names that can see the right click item. If not set then all users can see the right click item.",
+      "valueActionHelp-notUsers": "A comma separated list of user names that can NOT see the right click item. This setting is applied before the users setting above.",
+      "saveFailed": "Config save failed",
+      "saved": "Config saved",
+      "saveErr": "Error saving config.",
+      "fetchDefsErr": "Error fetching config definitions from wise.",
+      "fetchConfigErr": "Error fetching config from wise.",
+      "fetchCurrentErr": "Error fetching current config for wise.",
+      "fetchFilesErr": "Error fetching source files from wise.",
+      "noConfigErr": "Wise config does not exist. Make sure to save config before the file!",
+      "saveFileErr": "Error saving wise source file for {source}.",
+      "fetchDisplayErr": "Error fetching source display from wise."
     },
     "nav": {
       "refreshEvery": "Refresh Data Every"
@@ -2844,7 +2893,10 @@
       "noResults": "No results match your search",
       "tableView": "Table View",
       "jsonView": "JSON View",
-      "csvView": "CSV View"
+      "csvView": "CSV View",
+      "sourcesErr": "Error fetching source options for wise.",
+      "typesErr": "Error fetching type options for wise.",
+      "searchErr": "Error getting search result for wise."
     },
     "stats": {
       "sources": "Sources",
@@ -2868,8 +2920,10 @@
       "type-cacheHit": "Cache Hit",
       "type-cacheSrcHit": "Cache Source Hit",
       "type-cacheSrcMiss": "Cache Source Miss",
-      "type-cacheSrcRefresh": "Cache Source Refresh"
-    }
+      "type-cacheSrcRefresh": "Cache Source Refresh",
+      "fetchErr": "Error fetching resource stats for wise."
+    },
+    "settingsTitle": "WISE Settings"
   },
   "api": {
     "views": {

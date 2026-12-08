@@ -622,9 +622,10 @@ export default {
     };
   },
   computed: {
-    ipFieldDef: () => IP_FIELD,
-    macFieldDef: () => MAC_FIELD,
-    hostFieldDef: () => HOST_FIELD,
+    // one object per language, so a SessionField keeps seeing the same field
+    ipFieldDef () { return Object.freeze({ ...IP_FIELD, friendlyName: this.$t('featherprint.allIpFields') }); },
+    macFieldDef () { return Object.freeze({ ...MAC_FIELD, friendlyName: this.$t('featherprint.allMacFields') }); },
+    hostFieldDef () { return Object.freeze({ ...HOST_FIELD, friendlyName: this.$t('featherprint.allHostFields') }); },
     tertiaryBtnStyle: () => TERTIARY_BTN_STYLE,
     shiftKeyHold () {
       return this.$store.state.shiftKeyHold;

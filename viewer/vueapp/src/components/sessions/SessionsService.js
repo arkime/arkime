@@ -231,7 +231,7 @@ export default {
 
     const { options, error } = this.getReqOptions(url, 'POST', params, routeParams);
 
-    if (error) { return { text: error }; }
+    if (error) { return error; }
 
     // add sort to params
     options.params.order = store.state.sortsParam;
@@ -253,7 +253,7 @@ export default {
   remove: async function (params, routeParams) {
     const { options, error } = this.getReqOptions('api/delete', 'POST', params, routeParams);
 
-    if (error) { return { text: error }; }
+    if (error) { return error; }
 
     // add sort to params
     options.params.order = store.state.sortsParam;
@@ -272,7 +272,7 @@ export default {
     const cluster = params.cluster;
     const { options, error } = this.getReqOptions('api/sessions/send', 'POST', params, routeParams);
 
-    if (error) { return { text: error }; }
+    if (error) { return error; }
 
     // add sort to params
     options.params.order = store.state.sortsParam;
@@ -304,7 +304,7 @@ export default {
 
       const { options, error } = this.getReqOptions(baseUrl, '', params, routeParams);
 
-      if (error) { return reject({ text: error }); }
+      if (error) { return reject(error); }
 
       // add missing params
       options.params.segments = segments;
@@ -353,7 +353,7 @@ export default {
 
       const { options, error } = this.getReqOptions(baseUrl, '', params, routeParams);
 
-      if (error) { return reject({ text: error }); }
+      if (error) { return reject(error); }
 
       // add missing params
       options.params.segments = segments;
@@ -485,7 +485,7 @@ export default {
         delete combinedParams.expression;
       }
       data.ids = data.ids.join(',');
-      if (!data.ids) { error = 'There are no matching sessions open.'; }
+      if (!data.ids) { error = { text: 'There are no matching sessions open.', i18n: 'sessions.noMatchingOpen' }; }
     } else if (combinedParams.applyTo === 'visible') {
       // all sessions visible on the sessions page
       combinedParams.start = params.start;

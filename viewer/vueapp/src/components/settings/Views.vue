@@ -645,7 +645,7 @@ export default {
       }
 
       if (!this.newViewExpression) {
-        this.viewFormError = 'View expression required';
+        this.viewFormError = this.$t('settings.views.expressionRequired');
         return false;
       }
 

@@ -14,7 +14,7 @@ SPDX-License-Identifier: Apache-2.0
           class="arkime-logo"
           src="/assets/Arkime_Icon_Black.png">
         <v-tooltip activator="parent">
-          HOOT! Can I help you? Click me to see the help page
+          {{ $t('navigation.tooltipHelpTip') }}
         </v-tooltip>
       </router-link>
 
@@ -50,7 +50,7 @@ SPDX-License-Identifier: Apache-2.0
           :style="$route.path === '/settings' ? activePillStyle : null"
           size="small"
           class="arkime-nav-btn">
-          Settings
+          {{ $t('navigation.settings') }}
         </v-btn>
       </div>
 

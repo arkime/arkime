@@ -223,7 +223,7 @@ export default {
         })
         .catch((error) => {
           this.alertMessage = error.text ||
-            'Error fetching source options for wise.';
+            this.$t('wise.query.sourcesErr');
         });
     },
     loadTypeOptions: function () {
@@ -237,7 +237,7 @@ export default {
         })
         .catch((error) => {
           this.alertMessage = error.text ||
-            'Error fetching type options for wise.';
+            this.$t('wise.query.typesErr');
         });
     },
     sendSearchQuery: function () {
@@ -289,7 +289,7 @@ export default {
         .catch((error) => {
           this.loading = false;
           this.alertMessage = error.text ||
-            'Error getting search result for wise.';
+            this.$t('wise.query.searchErr');
         });
     },
     clear: function () {

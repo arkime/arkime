@@ -1,4 +1,4 @@
-use Test::More tests => 119;
+use Test::More tests => 123;
 use ArkimeTest;
 use JSON;
 use strict;
@@ -47,6 +47,30 @@ idpReady.then(() => ArkimeConfig.initialize({ defaultConfigFile: iniFile, defaul
   }
 
   const User = require(path.join(common, 'user'));
+
+  if (mode === 'nodb') {
+    // What an anonymous WISE with --webconfig is: auth set up and no users db at all
+    await Auth.initialize({ appAdminRole: 'wiseAdmin' });
+    const express = require(require.resolve('express', { paths: [common] }));
+    const app = express();
+    app.use(express.json());
+    Auth.app(app);
+    app.get('/api/user', User.apiGetUser);
+    app.get('/api/settings', Auth.getSettingUserDb, User.apiGetSettings);
+    app.post('/api/settings/update', Auth.getSettingUserDb, User.apiUpdateSettings);
+    const srv = app.listen(0, '127.0.0.1', async () => {
+      const base = `http://127.0.0.1:${srv.address().port}/api`;
+      let r = await fetch(`${base}/user`);
+      console.log('NODB user', r.status, (await r.json()).userId);
+      r = await fetch(`${base}/settings`);
+      console.log('NODB settings', r.status, await r.text());
+      r = await fetch(`${base}/settings/update`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ vuetifyTheme: 'arkimeDark' }) });
+      console.log('NODB update', r.status, (await r.json()).success);
+      process.exit(0);
+    });
+    return;
+  }
+
   User.initialize({ url: ArkimeConfig.get('usersElasticsearch'), noUsersCheck: true });
 
   // Same option viewer/config.js passes
@@ -297,6 +321,15 @@ my ($code, $out);
 ($code, $out) = tryConfig("");
 is($code, 0, "default config starts");
 like($out, qr/AUTH OK digest/, "and auth initializes in digest mode");
+
+################################################################################
+# anonymous with no users db, like WISE with --webconfig, used to throw on the first request
+################################################################################
+($code, $out) = tryConfig("authMode=anonymous", "nodb");
+is($code, 0, "anonymous with no users db serves requests");
+like($out, qr/NODB user 200 anonymous/, "and returns the anonymous user");
+like($out, qr/NODB settings 200 \{\}/, "with no saved settings");
+like($out, qr/NODB update 200 false/, "and a settings save reports it was not saved");
 
 ################################################################################
 # userNameHeader no longer selects the auth mode, authMode defaults to digest

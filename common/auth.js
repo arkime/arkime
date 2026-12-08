@@ -952,6 +952,11 @@ class Auth {
       });
       await user.expandFromRoles();
 
+      // An anonymous app may have no users db at all, like WISE
+      if (User.getDbUrl() === undefined) {
+        return done(null, user);
+      }
+
       User.getUserCache('anonymous', (err, dbUser) => {
         // Replace certain fields if available from db
         if (dbUser) {
@@ -1987,6 +1992,12 @@ class Auth {
       return res.serverError(403, 'Need admin privileges');
     } else {
       userId = req.query.userId;
+    }
+
+    // No users db, like an anonymous WISE, so there are no saved settings to load
+    if (User.getDbUrl() === undefined) {
+      req.settingUser = req.user;
+      return next();
     }
 
     User.getUser(userId, function (err, user) {

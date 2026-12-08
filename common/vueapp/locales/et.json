@@ -394,7 +394,10 @@
     "tickMonitorDisabled": "Monitor on keelatud (featherprintMonitorEnabled=false).",
     "tickCompleted": "Skannimine lõpetatud.",
     "tickFailed": "Ebaõnnestus: {reason}",
-    "dbUpgradeNeeded": "Seadmete jälgimine, ajalugu ja hoiatused vajavad andmebaasi versiooni {version}. Nende lubamiseks käivitage 'db/db.pl <host:port> upgrade'. Otsing töötab ka ilma uuenduseta."
+    "dbUpgradeNeeded": "Seadmete jälgimine, ajalugu ja hoiatused vajavad andmebaasi versiooni {version}. Nende lubamiseks käivitage 'db/db.pl <host:port> upgrade'. Otsing töötab ka ilma uuenduseta.",
+    "allIpFields": "Kõik IP väljad",
+    "allMacFields": "Kõik MAC väljad",
+    "allHostFields": "Kõik hosti väljad"
   },
   "sessions": {
     "title": "Seansid",
@@ -1052,7 +1055,8 @@
       "noExpressionErr": "Avaldist ei ole määratud.",
       "expandExpressionTip": "Ava suur tekstiala vaate avaldise jaoks."
     },
-    "allSessions": "Kõik seansid"
+    "allSessions": "Kõik seansid",
+    "noMatchingOpen": "Ühtegi sobivat seanssi pole avatud."
   },
   "search": {
     "expression": "Otsingu avaldis",
@@ -1131,7 +1135,9 @@
     "lastRange": "Viimased {range}",
     "createSummary": "Loo kokkuvõte",
     "removeFromFieldHistory": "Eemalda {field} oma väljade ajaloost",
-    "actionsMenu": "Toimingute menüü"
+    "actionsMenu": "Toimingute menüü",
+    "timeStopBeforeStart": "Lõpuaeg ei tohi olla enne algusaega",
+    "timeLimitExceeded": "Teie päring ei tohi ületada {hours} tundi"
   },
   "stats": {
     "noResults": "Teie otsingule ei vasta tulemusi.",
@@ -1253,7 +1259,8 @@
       "clearCache": "Puhasta vahemälu",
       "clearCacheTip": "Proovi kõigi indeksite vahemälu puhastada",
       "restoreAllocationTip": "See väärtus peaks enamikul juhtudel olema \"all\". Klõpsa siia, et see tagasi muuta.",
-      "controlHtml": "Sa saad <code>dbAdmin</code> rolliga kontrollida, millised kasutajad näevad seda lehte."
+      "controlHtml": "Sa saad <code>dbAdmin</code> rolliga kontrollida, millised kasutajad näevad seda lehte.",
+      "invalidFormat": "Vigane vorming, see seade peab olema: {type}"
     },
     "esIndices": {
       "deleteIndex": "Kustuta indeks",
@@ -1417,7 +1424,8 @@
       "drop": "Kustuta",
       "vacuum": "Vacuum Analyze"
     },
-    "timeSeriesLibError": "Viga aegridade teekide laadimisel. Palun proovi hiljem uuesti."
+    "timeSeriesLibError": "Viga aegridade teekide laadimisel. Palun proovi hiljem uuesti.",
+    "dataNodesErr": "Viga andmesõlmede hankimisel"
   },
   "errors": {
     "loadingFailed": "Andmete laadimine ebaõnnestus",
@@ -1503,7 +1511,10 @@
     "queryParameters": "Päringu parameetrid",
     "parsedFrom": "Parsitud:",
     "esQueryIndices": "Elasticsearchi päringu indeksid",
-    "esQuery": "Elasticsearchi päring"
+    "esQuery": "Elasticsearchi päring",
+    "deleteTip": "Kustuta ajalugu",
+    "counts": "Arvud",
+    "deleteErr": "Viga ajalookirje kustutamisel"
   },
   "uploads": {
     "uploadFile": "Laadi üles fail",
@@ -1511,7 +1522,8 @@
     "tags": "Silt(id)",
     "tagsPlaceholder": "Komaga eraldatud siltide loend",
     "uploadFailed": "Faili üleslaadimine ebaõnnestus",
-    "uploadWorked": "Fail edukalt üles laaditud"
+    "uploadWorked": "Fail edukalt üles laaditud",
+    "chooseFile": "Vali fail..."
   },
   "users": {
     "unknownErr": "Kasutajate laadimisel ilmnes ootamatu viga.",
@@ -1753,7 +1765,9 @@
       "successTest": "Testteavitus edukalt saadetud.",
       "searchTermPlaceholder": "Otsi teavitajaid...",
       "noMatch": "Ükski teavitaja ei vasta teie otsingule",
-      "missingNotifier": "Seda teavitajat enam ei eksisteeri"
+      "missingNotifier": "Seda teavitajat enam ei eksisteeri",
+      "cardTitle": "{type} Teavitaja",
+      "notifyOn": "Teavita, kui"
     },
     "transfer": {
       "title": "Edasta omandiõigus teisele kasutajale",
@@ -1965,7 +1979,9 @@
       "shortcutFormUsersTip": "Komaga eraldatud kasutajate loend, kes saavad seda otseteed kasutada",
       "shortcutFormUsersPlaceholder": "Komaga eraldatud kasutajate loend selle otsetee jagamiseks",
       "searchPlaceholder": "Otsi otseteid",
-      "nameRequired": "Otsetee nimi on kohustuslik"
+      "nameRequired": "Otsetee nimi on kohustuslik",
+      "valueRequired": "Otsetee väärtus(ed) on kohustuslikud",
+      "typeRequired": "Otsetee tüüp on kohustuslik"
     },
     "views": {
       "title": "Vaated",
@@ -1996,10 +2012,12 @@
       "viewFormExpressionPlaceholder": "Vaate avaldis",
       "viewFormUsersTip": "Komaga eraldatud kasutajate loend, kes saavad seda vaadet kasutada",
       "viewFormUsersPlaceholder": "Komaga eraldatud kasutajate loend",
-      "nameRequired": "Vaate nimi on kohustuslik"
+      "nameRequired": "Vaate nimi on kohustuslik",
+      "expressionRequired": "Vaate avaldis on kohustuslik"
     },
     "unknownField": "tundmatu väli",
-    "invalidUsers": "Neid kasutajaid ei saanud lisada: {users}"
+    "invalidUsers": "Neid kasutajaid ei saanud lisada: {users}",
+    "viewOwnSettings": "Vaata oma seadeid?"
   },
   "vis": {
     "hideViz": "See klaster on seadistatud peitma graafiku, kui päritakse {days} päeva või suurem ajavahemik",
@@ -2018,7 +2036,13 @@
     "capRestartsTip": "Lülita püügi protsessi algusaeg(ad)",
     "capNodeRestarted": "Püügi sõlm {node} alustas tööd ajal {when}",
     "capMoreRestarts": "ja veel {count}",
-    "top10": "Top 10"
+    "top10": "Top 10",
+    "srcPackets": "Allika paketid",
+    "dstPackets": "Sihtkoha paketid",
+    "srcBytes": "Allika baidid",
+    "dstBytes": "Sihtkoha baidid",
+    "clientBytes": "Kliendi baidid",
+    "serverBytes": "Serveri baidid"
   },
   "eshealth": {
     "title": "Rakenduse info",
@@ -2208,7 +2232,9 @@
     "undefinedMessage": "määratlemata sõnum",
     "zeroColumnTip": "Määra selle veeru väärtused nulliks.",
     "avg": "Kesk.",
-    "total": "Kokku"
+    "total": "Kokku",
+    "noClusterSelected": "Ühtegi ES klastrit pole valitud. Valige vähemalt üks ES klaster.",
+    "invalidClusterSelected": "Valitud on vigane ES klaster"
   },
   "parliament": {
     "newGroup": "Uus grupp",
@@ -2779,7 +2805,8 @@
       "unselectAll": "Tühista kõigi valik",
       "copyLink": "kopeeri link",
       "copyTableCsv": "Kopeeri tabel CSV-stringina",
-      "downloadTableCsv": "Laadi tabel alla CSV-na"
+      "downloadTableCsv": "Laadi tabel alla CSV-na",
+      "noDisplay": "Kuva puudub: {display} ({value})"
     }
   },
   "wise": {
@@ -2799,7 +2826,7 @@
       "saveRestart": "Salvesta ja taaskäivita",
       "learnMore": "Lisateave!",
       "formatJSON": "Vorminda JSON",
-      "viewConfigField": "Vaata seadistusfaili",
+      "viewConfigFields": "Vaata seadistusvälju",
       "viewRawConfig": "Vaata toorseadistust",
       "useCSVEditor": "Kasuta CSV redaktorit",
       "useRawCSV": "Kasuta toor-CSV-d",
@@ -2828,7 +2855,29 @@
       "notJSON": "Pole kehtiv JSON",
       "notJSONorINI": "Pole kehtiv JSON ega INI",
       "regexErr": "Regex viga: {item} {source} jaoks peab vastama {regex}",
-      "requiredErr": "Nõutav viga: {source} nõuab {item}"
+      "requiredErr": "Nõutav viga: {source} nõuab {item}",
+      "newSource": "Uus allikas",
+      "importConfig": "Impordi seadistus",
+      "valueActionHelp-key": "Väärtustoimingu kordumatu ID",
+      "valueActionHelp-name": "Kasutajale kuvatav väärtustoimingu nimi",
+      "valueActionHelp-category": "Millise väljakategooria puhul väärtustoimingut kuvatakse; määrata tuleb fields või category",
+      "valueActionHelp-fields": "Milliste väljade puhul väärtustoimingut kuvatakse; määrata tuleb fields või category",
+      "valueActionHelp-url": "URL, kuhu kasutaja suunatakse; toetab eriasendusi; määrata tuleb url või func",
+      "valueActionHelp-func": "Kutsutav JavaScripti funktsiooni keha; saab nime ja väärtuse ning peab tagastama väärtuse; määrata tuleb url või func",
+      "valueActionHelp-regex": "Kui määratud, asendab URL-is %REGEX% vastega",
+      "valueActionHelp-actionType": "Vajab URL-i. Toetatud actionTypes: \"fetch\" (teave hangitakse ja kuvatakse väärtustoimingute menüüs 5 sekundit pärast klõpsu), \"\" (tühi, väärtustoimingul klõpsamisel ei tehta midagi)",
+      "valueActionHelp-users": "Komadega eraldatud loend kasutajanimedest, kes näevad paremklõpsu üksust. Kui pole määratud, näevad seda kõik kasutajad.",
+      "valueActionHelp-notUsers": "Komadega eraldatud loend kasutajanimedest, kes EI näe paremklõpsu üksust. See seade rakendub enne ülaltoodud users seadet.",
+      "saveFailed": "Seadistuse salvestamine ebaõnnestus",
+      "saved": "Seadistus salvestatud",
+      "saveErr": "Viga seadistuse salvestamisel.",
+      "fetchDefsErr": "Viga seadistuse definitsioonide hankimisel WISE-st.",
+      "fetchConfigErr": "Viga seadistuse hankimisel WISE-st.",
+      "fetchCurrentErr": "Viga WISE praeguse seadistuse hankimisel.",
+      "fetchFilesErr": "Viga allikafailide hankimisel WISE-st.",
+      "noConfigErr": "WISE seadistust pole olemas. Salvestage seadistus enne faili!",
+      "saveFileErr": "Viga WISE allikafaili salvestamisel: {source}.",
+      "fetchDisplayErr": "Viga allika kuva hankimisel WISE-st."
     },
     "nav": {
       "refreshEvery": "Värskenda andmeid iga"
@@ -2844,7 +2893,10 @@
       "noResults": "Ükski tulemus ei vasta teie otsingule",
       "tableView": "Tabeli vaade",
       "jsonView": "JSON vaade",
-      "csvView": "CSV vaade"
+      "csvView": "CSV vaade",
+      "sourcesErr": "Viga WISE allikavalikute hankimisel.",
+      "typesErr": "Viga WISE tüübivalikute hankimisel.",
+      "searchErr": "Viga WISE otsingutulemuse hankimisel."
     },
     "stats": {
       "sources": "Allikad",
@@ -2868,8 +2920,10 @@
       "type-cacheHit": "Vahemälu tabamus",
       "type-cacheSrcHit": "Vahemälu allika tabamus",
       "type-cacheSrcMiss": "Vahemälu allika möödalask",
-      "type-cacheSrcRefresh": "Vahemälu allika värskendus"
-    }
+      "type-cacheSrcRefresh": "Vahemälu allika värskendus",
+      "fetchErr": "Viga WISE ressursistatistika hankimisel."
+    },
+    "settingsTitle": "WISE seaded"
   },
   "api": {
     "views": {

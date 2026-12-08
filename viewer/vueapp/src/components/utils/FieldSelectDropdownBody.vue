@@ -64,7 +64,7 @@ SPDX-License-Identifier: Apache-2.0
         v-if="hasMoreFields"
         class="text-center cursor-pointer"
         @click.stop="$emit('show-all')">
-        <strong>Show {{ filteredFieldsCount - visibleCount }} more fields</strong>
+        <strong>{{ $t('sessions.sessions.showMoreFields', { count: filteredFieldsCount - visibleCount }) }}</strong>
       </v-list-item>
     </template>
   </div>

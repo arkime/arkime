@@ -151,7 +151,7 @@ SPDX-License-Identifier: Apache-2.0
                     :href="setting.url"
                     class="no-decoration"
                     target="_blank">
-                    Learn more
+                    {{ $t('helpNotes.learnMore') }}
                   </a>)
                 </small>
               </span>
@@ -285,7 +285,7 @@ export default {
     },
     async save (setting) {
       if (!setting.current.match(setting.regex)) {
-        setting.error = `Invalid format, this setting must be: ${setting.type}`;
+        setting.error = this.$t('stats.esAdmin.invalidFormat', { type: setting.type });
         return;
       }
 

@@ -30,7 +30,7 @@ SPDX-License-Identifier: Apache-2.0
           <v-file-input
             :label="$t('uploads.pcapFileUpload')"
             v-model="file"
-            placeholder="Choose file..." /> <!-- /file -->
+            :placeholder="$t('uploads.chooseFile')" /> <!-- /file -->
 
           <!-- tag(s) -->
           <div class="mt-2 mb-2">

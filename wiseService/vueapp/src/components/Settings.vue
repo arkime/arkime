@@ -10,7 +10,7 @@ SPDX-License-Identifier: Apache-2.0
         <v-icon
           icon="mdi-cog"
           class="me-1" />
-        <span>WISE Settings</span>
+        <span>{{ $t('wise.settingsTitle') }}</span>
       </span>
     </div> <!-- /sub navbar -->
 
@@ -35,7 +35,7 @@ SPDX-License-Identifier: Apache-2.0
             <v-icon
               icon="mdi-brush"
               class="me-1" />
-            Themes
+            {{ $t('settings.nav.themes') }}
           </v-tab>
         </v-tabs>
       </v-col> <!-- /navigation -->
@@ -50,11 +50,10 @@ SPDX-License-Identifier: Apache-2.0
         class="settings-content-pane">
         <div v-if="visibleTab === 'themes'">
           <h1 class="mb-3">
-            Themes
+            {{ $t('settings.nav.themes') }}
           </h1>
           <p class="text-medium-emphasis mb-4">
-            Choose a theme or build your own. Themes are saved to your
-            account and apply across all Arkime apps.
+            {{ $t('themePicker.intro') }}
           </p>
           <ThemePicker
             :model-value="getTheme"

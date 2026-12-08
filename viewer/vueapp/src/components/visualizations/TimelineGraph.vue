@@ -143,7 +143,8 @@ export default {
       const defs = COMPOSITE_METRICS[type];
       if (defs) {
         return defs.map(d => ({
-          label: d.label,
+          label: this.$t(d.labelKey),
+          short: this.$t(d.shortKey),
           key: d.key,
           color: d.role === 'src' ? this.srcColor : this.dstColor
         }));
@@ -151,7 +152,7 @@ export default {
       return [{ label: this.friendlyTypeName(type), key: type, color: this.foregroundColor }];
     },
     friendlyTypeName (type) {
-      if (type === 'sessionsHisto') return 'Sessions';
+      if (type === 'sessionsHisto') return this.$t('common.sessions');
       // a percentile series reads as "P95 Bytes"
       const pct = parsePercentileKey(type);
       const dbField = pct ? pct.dbField : type.slice(0, -5);
@@ -746,9 +747,9 @@ export default {
         let valStr = commaString(Math.round(v * 100) / 100);
         if (this.stack?.raw) { valStr += ` (${Math.round(this.stack.ys[i][dataIdx] * 10) / 10}%)`; }
         if (defs.length > 1) {
-          // the composite src/dst labels shorten to their first word; a split
+          // the composite src/dst labels shorten to their short name; a split
           // value is shown whole
-          const label = this.seriesDefs ? def.label : def.label.split(' ')[0];
+          const label = this.seriesDefs ? def.label : (def.short || def.label);
           chips.push(`<span style="color:${def.color}">${this.escapeHtml(label)}</span> <strong>${valStr}</strong>`);
         } else {
           chips.push(`<strong>${valStr}</strong>`);

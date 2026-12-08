@@ -273,6 +273,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4459 Built in source views label values by field name, OpenDNS Security Cat/Content Cat are now Security/Content and VirusTotal Links is now Link
   - #4494 New sourceip source fills sourceip.provider with the operators of public IPs from sourceip.io; it sends every public IP it is asked about to sourceip.io, so it only loads with a [sourceip] section (thanks @AlanKK)
   - #4519 Fix a user without permission for the config page stopping WISE, and cross site requests to the config apis
+  - Fix WISE stopping on the first signed in request when run with --webconfig and authMode=anonymous
 
 7.0.0-rc1 2026/11/12
 ## Breaking

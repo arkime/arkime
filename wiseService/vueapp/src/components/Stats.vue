@@ -201,7 +201,7 @@ export default {
       }).catch((error) => {
         this.showEmpty = true;
         this.alertMessage = error.text ||
-          'Error fetching resource stats for wise.';
+          this.$t('wise.stats.fetchErr');
       });
     },
     setLoadInterval () {

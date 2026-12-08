@@ -136,8 +136,9 @@ export default {
     };
   },
   computed: {
-    macFieldDef: () => MAC_FIELD,
-    hostFieldDef: () => HOST_FIELD,
+    // one object per language, so a SessionField keeps seeing the same field
+    macFieldDef () { return Object.freeze({ ...MAC_FIELD, friendlyName: this.$t('featherprint.allMacFields') }); },
+    hostFieldDef () { return Object.freeze({ ...HOST_FIELD, friendlyName: this.$t('featherprint.allHostFields') }); },
     uniqueNames () {
       return [...new Set((this.device.names ?? []).map(n => n.name))];
     },

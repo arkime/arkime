@@ -2,20 +2,21 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Composite timeline metrics: the *Histo keys that sum into each selectable
-// metric, with the src/dst role used for series color. Single source of truth
+// metric, with the src/dst role used for series color. labelKey names the
+// series in the legend, shortKey in the hover readout. Single source of truth
 // shared by TimelineGraph (series defs) and Heatmap (intensity binning).
 export const COMPOSITE_METRICS = {
   'network.packetsHisto': [
-    { key: 'source.packetsHisto', label: 'Src packets', role: 'src' },
-    { key: 'destination.packetsHisto', label: 'Dst packets', role: 'dst' }
+    { key: 'source.packetsHisto', labelKey: 'vis.srcPackets', shortKey: 'common.src', role: 'src' },
+    { key: 'destination.packetsHisto', labelKey: 'vis.dstPackets', shortKey: 'common.dst', role: 'dst' }
   ],
   'network.bytesHisto': [
-    { key: 'source.bytesHisto', label: 'Src bytes', role: 'src' },
-    { key: 'destination.bytesHisto', label: 'Dst bytes', role: 'dst' }
+    { key: 'source.bytesHisto', labelKey: 'vis.srcBytes', shortKey: 'common.src', role: 'src' },
+    { key: 'destination.bytesHisto', labelKey: 'vis.dstBytes', shortKey: 'common.dst', role: 'dst' }
   ],
   totDataBytesHisto: [
-    { key: 'client.bytesHisto', label: 'Client bytes', role: 'src' },
-    { key: 'server.bytesHisto', label: 'Server bytes', role: 'dst' }
+    { key: 'client.bytesHisto', labelKey: 'vis.clientBytes', shortKey: 'queryTimes.client', role: 'src' },
+    { key: 'server.bytesHisto', labelKey: 'vis.serverBytes', shortKey: 'queryTimes.server', role: 'dst' }
   ]
 };
 // legacy aliases

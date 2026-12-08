@@ -220,7 +220,7 @@ SPDX-License-Identifier: Apache-2.0
         class="notifier-card mb-2"
         v-for="(notifier, index) of notifiers">
         <v-card-title>
-          {{ notifier.type.charAt(0).toUpperCase() + notifier.type.slice(1) }} Notifier
+          {{ $t('settings.notifiers.cardTitle', { type: notifier.type.charAt(0).toUpperCase() + notifier.type.slice(1) }) }}
           <v-icon
             v-if="parentApp === 'parliament'"
             :id="`toggleNotifier-${index}`"
@@ -296,7 +296,7 @@ SPDX-License-Identifier: Apache-2.0
           <template v-if="parentApp === 'parliament' && notifier.alerts && notifierTypes[notifier.type.toLowerCase()]">
             <v-divider class="my-3" />
             <!-- notifier alerts -->
-            <h5>Notify on</h5>
+            <h5>{{ $t('settings.notifiers.notifyOn') }}</h5>
             <div class="row">
               <div class="w-100">
                 <template v-for="(alert, aKey) of notifier.alerts">

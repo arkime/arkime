@@ -416,7 +416,7 @@ SPDX-License-Identifier: Apache-2.0
                   </div>
                   <UserDropdown
                     class="mt-2"
-                    label="Role Assigners&nbsp;"
+                    :label="$t('users.roleAssigners')"
                     :selected-users="item.roleAssigners || []"
                     :role-id="item.userId"
                     @selected-users-updated="updateRoleAssigners" />

@@ -394,7 +394,10 @@
     "tickMonitorDisabled": "O monitor está desabilitado (featherprintMonitorEnabled=false).",
     "tickCompleted": "Varredura concluída.",
     "tickFailed": "Falha: {reason}",
-    "dbUpgradeNeeded": "O rastreamento de dispositivos, o histórico e os alertas exigem a versão {version} do banco de dados. Execute 'db/db.pl <host:port> upgrade' para habilitá-los. A consulta funciona sem a atualização."
+    "dbUpgradeNeeded": "O rastreamento de dispositivos, o histórico e os alertas exigem a versão {version} do banco de dados. Execute 'db/db.pl <host:port> upgrade' para habilitá-los. A consulta funciona sem a atualização.",
+    "allIpFields": "Todos os campos de IP",
+    "allMacFields": "Todos os campos de MAC",
+    "allHostFields": "Todos os campos de host"
   },
   "sessions": {
     "title": "Sessões",
@@ -1052,7 +1055,8 @@
       "noExpressionErr": "Nenhuma expressão especificada.",
       "expandExpressionTip": "Abrir uma área de texto grande para a expressão da visualização."
     },
-    "allSessions": "Todas as sessões"
+    "allSessions": "Todas as sessões",
+    "noMatchingOpen": "Não há sessões correspondentes abertas."
   },
   "search": {
     "expression": "Expressão de Busca",
@@ -1131,7 +1135,9 @@
     "lastRange": "Últimas {range}",
     "createSummary": "Criar Resumo",
     "removeFromFieldHistory": "Remover {field} do seu histórico de campos",
-    "actionsMenu": "Menu de ações"
+    "actionsMenu": "Menu de ações",
+    "timeStopBeforeStart": "A hora de fim não pode ser anterior à hora de início",
+    "timeLimitExceeded": "Sua consulta não pode exceder {hours} horas"
   },
   "stats": {
     "noResults": "Nenhum resultado corresponde à sua pesquisa.",
@@ -1253,7 +1259,8 @@
       "clearCache": "Limpar Cache",
       "clearCacheTip": "Tentar limpar o cache de todos os índices",
       "restoreAllocationTip": "Este valor deve ser \"all\" na maioria dos casos. Clique aqui para alterá-lo de volta.",
-      "controlHtml": "Você pode controlar quais usuários veem esta página com a função <code>dbAdmin</code>."
+      "controlHtml": "Você pode controlar quais usuários veem esta página com a função <code>dbAdmin</code>.",
+      "invalidFormat": "Formato inválido, esta configuração deve ser: {type}"
     },
     "esIndices": {
       "deleteIndex": "Excluir Índice",
@@ -1417,7 +1424,8 @@
       "drop": "Excluir",
       "vacuum": "Vacuum Analyze"
     },
-    "timeSeriesLibError": "Erro ao carregar as bibliotecas de séries temporais. Tente novamente mais tarde."
+    "timeSeriesLibError": "Erro ao carregar as bibliotecas de séries temporais. Tente novamente mais tarde.",
+    "dataNodesErr": "Erro ao buscar os nós de dados"
   },
   "errors": {
     "loadingFailed": "Falha ao carregar dados",
@@ -1503,7 +1511,10 @@
     "queryParameters": "Parâmetros de Consulta",
     "parsedFrom": "Analisado de:",
     "esQueryIndices": "Índices de Consulta do Elasticsearch",
-    "esQuery": "Consulta do Elasticsearch"
+    "esQuery": "Consulta do Elasticsearch",
+    "deleteTip": "Excluir histórico",
+    "counts": "Contagens",
+    "deleteErr": "Erro ao excluir o item do histórico"
   },
   "uploads": {
     "uploadFile": "Enviar Arquivo",
@@ -1511,7 +1522,8 @@
     "tags": "Tags",
     "tagsPlaceholder": "Lista de tags separadas por vírgula",
     "uploadFailed": "Falha no upload do arquivo",
-    "uploadWorked": "Arquivo enviado com sucesso"
+    "uploadWorked": "Arquivo enviado com sucesso",
+    "chooseFile": "Escolher arquivo..."
   },
   "users": {
     "unknownErr": "Ocorreu um erro inesperado ao carregar os usuários.",
@@ -1753,7 +1765,9 @@
       "successTest": "Notificação de teste enviada com sucesso.",
       "searchTermPlaceholder": "Pesquisar notificadores...",
       "noMatch": "Nenhum notificador corresponde à sua pesquisa",
-      "missingNotifier": "Este notificador não existe mais"
+      "missingNotifier": "Este notificador não existe mais",
+      "cardTitle": "Notificador {type}",
+      "notifyOn": "Notificar em"
     },
     "transfer": {
       "title": "Transferir propriedade para outro usuário",
@@ -1965,7 +1979,9 @@
       "shortcutFormUsersTip": "Uma lista de usuários separados por vírgula que podem usar este atalho",
       "shortcutFormUsersPlaceholder": "Lista de usuários separados por vírgula para compartilhar este atalho",
       "searchPlaceholder": "Pesquisar atalhos",
-      "nameRequired": "Nome do atalho obrigatório"
+      "nameRequired": "Nome do atalho obrigatório",
+      "valueRequired": "Valor(es) do atalho obrigatório(s)",
+      "typeRequired": "Tipo do atalho obrigatório"
     },
     "views": {
       "title": "Visualizações",
@@ -1996,10 +2012,12 @@
       "viewFormExpressionPlaceholder": "Expressão da visualização",
       "viewFormUsersTip": "Uma lista de usuários separados por vírgula que podem usar esta visualização",
       "viewFormUsersPlaceholder": "Lista de usuários separados por vírgula",
-      "nameRequired": "Nome da visualização obrigatório"
+      "nameRequired": "Nome da visualização obrigatório",
+      "expressionRequired": "Expressão da visualização obrigatória"
     },
     "unknownField": "campo desconhecido",
-    "invalidUsers": "Não foi possível adicionar estes usuários: {users}"
+    "invalidUsers": "Não foi possível adicionar estes usuários: {users}",
+    "viewOwnSettings": "Ver suas próprias configurações?"
   },
   "vis": {
     "hideViz": "Este cluster está configurado para ocultar o gráfico se um intervalo de tempo de {days} dias ou maior for solicitado",
@@ -2018,7 +2036,13 @@
     "capRestartsTip": "Alternar horários de início do processo de captura",
     "capNodeRestarted": "Nó de captura {node} iniciou em {when}",
     "capMoreRestarts": "e mais {count}",
-    "top10": "Top 10"
+    "top10": "Top 10",
+    "srcPackets": "Pacotes de origem",
+    "dstPackets": "Pacotes de destino",
+    "srcBytes": "Bytes de origem",
+    "dstBytes": "Bytes de destino",
+    "clientBytes": "Bytes do cliente",
+    "serverBytes": "Bytes do servidor"
   },
   "eshealth": {
     "title": "Info do App",
@@ -2208,7 +2232,9 @@
     "undefinedMessage": "mensagem indefinida",
     "zeroColumnTip": "Definir os valores desta coluna como 0.",
     "avg": "Média",
-    "total": "Total"
+    "total": "Total",
+    "noClusterSelected": "Nenhum cluster ES selecionado. Selecione pelo menos um cluster ES.",
+    "invalidClusterSelected": "Cluster ES inválido selecionado"
   },
   "parliament": {
     "newGroup": "Novo Grupo",
@@ -2779,7 +2805,8 @@
       "unselectAll": "Desmarcar Tudo",
       "copyLink": "copiar link",
       "copyTableCsv": "Copiar tabela como texto CSV",
-      "downloadTableCsv": "Baixar tabela como CSV"
+      "downloadTableCsv": "Baixar tabela como CSV",
+      "noDisplay": "Sem exibição para {display} ({value})"
     }
   },
   "wise": {
@@ -2799,7 +2826,7 @@
       "saveRestart": "Salvar e Reiniciar",
       "learnMore": "Saiba Mais!",
       "formatJSON": "Formatar JSON",
-      "viewConfigField": "Ver Arquivo de Configuração",
+      "viewConfigFields": "Ver Campos de Configuração",
       "viewRawConfig": "Ver Configuração Bruta",
       "useCSVEditor": "Usar Editor CSV",
       "useRawCSV": "Usar CSV Bruto",
@@ -2828,7 +2855,29 @@
       "notJSON": "JSON inválido",
       "notJSONorINI": "JSON ou INI inválido",
       "regexErr": "Erro de regex: {item} para {source} deve corresponder a {regex}",
-      "requiredErr": "Erro obrigatório: {source} requer {item}"
+      "requiredErr": "Erro obrigatório: {source} requer {item}",
+      "newSource": "Nova Fonte",
+      "importConfig": "Importar Configuração",
+      "valueActionHelp-key": "O ID exclusivo da ação de valor",
+      "valueActionHelp-name": "O nome da ação de valor mostrado ao usuário",
+      "valueActionHelp-category": "Para qual categoria de campos a ação de valor é mostrada; é preciso definir fields ou category",
+      "valueActionHelp-fields": "Para quais campos a ação de valor é mostrada; é preciso definir fields ou category",
+      "valueActionHelp-url": "A URL para onde o usuário é enviado; aceita substituições especiais; é preciso definir url ou func",
+      "valueActionHelp-func": "O corpo de uma função JavaScript a ser chamada; recebe o nome e o valor e deve retornar o valor; é preciso definir url ou func",
+      "valueActionHelp-regex": "Quando definido, substitui %REGEX% na URL pela correspondência",
+      "valueActionHelp-actionType": "Precisa de uma URL. actionTypes aceitos: \"fetch\" (as informações são buscadas e exibidas no menu de ações de valor por 5 segundos após o clique), \"\" (vazio, nada é feito ao clicar na ação de valor)",
+      "valueActionHelp-users": "Uma lista separada por vírgulas de nomes de usuário que podem ver o item do clique direito. Se não for definida, todos os usuários podem vê-lo.",
+      "valueActionHelp-notUsers": "Uma lista separada por vírgulas de nomes de usuário que NÃO podem ver o item do clique direito. Esta configuração é aplicada antes da configuração users acima.",
+      "saveFailed": "Falha ao salvar a configuração",
+      "saved": "Configuração salva",
+      "saveErr": "Erro ao salvar a configuração.",
+      "fetchDefsErr": "Erro ao buscar as definições de configuração do WISE.",
+      "fetchConfigErr": "Erro ao buscar a configuração do WISE.",
+      "fetchCurrentErr": "Erro ao buscar a configuração atual do WISE.",
+      "fetchFilesErr": "Erro ao buscar os arquivos de fonte do WISE.",
+      "noConfigErr": "A configuração do WISE não existe. Salve a configuração antes do arquivo!",
+      "saveFileErr": "Erro ao salvar o arquivo de fonte do WISE para {source}.",
+      "fetchDisplayErr": "Erro ao buscar a exibição da fonte do WISE."
     },
     "nav": {
       "refreshEvery": "Atualizar Dados a Cada"
@@ -2844,7 +2893,10 @@
       "noResults": "Nenhum resultado corresponde à sua pesquisa",
       "tableView": "Visualização de Tabela",
       "jsonView": "Visualização JSON",
-      "csvView": "Visualização CSV"
+      "csvView": "Visualização CSV",
+      "sourcesErr": "Erro ao buscar as opções de fonte do WISE.",
+      "typesErr": "Erro ao buscar as opções de tipo do WISE.",
+      "searchErr": "Erro ao obter o resultado da pesquisa do WISE."
     },
     "stats": {
       "sources": "Fontes",
@@ -2868,8 +2920,10 @@
       "type-cacheHit": "Cache Hit",
       "type-cacheSrcHit": "Cache Source Hit",
       "type-cacheSrcMiss": "Cache Source Miss",
-      "type-cacheSrcRefresh": "Atualização de Cache Source"
-    }
+      "type-cacheSrcRefresh": "Atualização de Cache Source",
+      "fetchErr": "Erro ao buscar as estatísticas de recursos do WISE."
+    },
+    "settingsTitle": "Configurações do WISE"
   },
   "api": {
     "views": {

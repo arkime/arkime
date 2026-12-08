@@ -394,7 +394,10 @@
     "tickMonitorDisabled": "Monitor ist deaktiviert (featherprintMonitorEnabled=false).",
     "tickCompleted": "Scan abgeschlossen.",
     "tickFailed": "Fehlgeschlagen: {reason}",
-    "dbUpgradeNeeded": "Geräteverfolgung, Verlauf und Warnungen erfordern Datenbankversion {version}. Führen Sie 'db/db.pl <host:port> upgrade' aus, um sie zu aktivieren. Die Suche funktioniert auch ohne das Upgrade."
+    "dbUpgradeNeeded": "Geräteverfolgung, Verlauf und Warnungen erfordern Datenbankversion {version}. Führen Sie 'db/db.pl <host:port> upgrade' aus, um sie zu aktivieren. Die Suche funktioniert auch ohne das Upgrade.",
+    "allIpFields": "Alle IP-Felder",
+    "allMacFields": "Alle MAC-Felder",
+    "allHostFields": "Alle Host-Felder"
   },
   "sessions": {
     "title": "Sitzungen",
@@ -1052,7 +1055,8 @@
       "noExpressionErr": "Kein Ausdruck angegeben.",
       "expandExpressionTip": "Öffnet einen großen Textbereich für den Ansichtsausdruck."
     },
-    "allSessions": "Alle Sitzungen"
+    "allSessions": "Alle Sitzungen",
+    "noMatchingOpen": "Es sind keine passenden Sitzungen geöffnet."
   },
   "search": {
     "expression": "Suchausdruck",
@@ -1131,7 +1135,9 @@
     "lastRange": "Letzte {range}",
     "createSummary": "Zusammenfassung erstellen",
     "removeFromFieldHistory": "{field} aus Ihrem Feldverlauf entfernen",
-    "actionsMenu": "Aktionsmenü"
+    "actionsMenu": "Aktionsmenü",
+    "timeStopBeforeStart": "Die Endzeit darf nicht vor der Startzeit liegen",
+    "timeLimitExceeded": "Ihre Abfrage darf {hours} Stunden nicht überschreiten"
   },
   "stats": {
     "noResults": "Keine Ergebnisse stimmen mit Ihrer Suche überein.",
@@ -1253,7 +1259,8 @@
       "clearCache": "Cache löschen",
       "clearCacheTip": "Versuchen, den Cache für alle Indizes zu löschen",
       "restoreAllocationTip": "Dieser Wert sollte in den meisten Fällen \"all\" sein. Klicken Sie hier, um ihn zurückzusetzen.",
-      "controlHtml": "Sie können mit der Rolle <code>dbAdmin</code> steuern, welche Benutzer diese Seite sehen."
+      "controlHtml": "Sie können mit der Rolle <code>dbAdmin</code> steuern, welche Benutzer diese Seite sehen.",
+      "invalidFormat": "Ungültiges Format, diese Einstellung muss sein: {type}"
     },
     "esIndices": {
       "deleteIndex": "Index löschen",
@@ -1417,7 +1424,8 @@
       "drop": "Löschen",
       "vacuum": "Vacuum Analyze"
     },
-    "timeSeriesLibError": "Fehler beim Laden der Zeitreihen-Bibliotheken. Bitte versuchen Sie es später erneut."
+    "timeSeriesLibError": "Fehler beim Laden der Zeitreihen-Bibliotheken. Bitte versuchen Sie es später erneut.",
+    "dataNodesErr": "Fehler beim Abrufen der Datenknoten"
   },
   "errors": {
     "loadingFailed": "Laden der Daten fehlgeschlagen",
@@ -1503,7 +1511,10 @@
     "queryParameters": "Abfrageparameter",
     "parsedFrom": "Geparst von:",
     "esQueryIndices": "Elasticsearch-Abfrageindizes",
-    "esQuery": "Elasticsearch-Abfrage"
+    "esQuery": "Elasticsearch-Abfrage",
+    "deleteTip": "Verlauf löschen",
+    "counts": "Anzahlen",
+    "deleteErr": "Fehler beim Löschen des Verlaufseintrags"
   },
   "uploads": {
     "uploadFile": "Datei hochladen",
@@ -1511,7 +1522,8 @@
     "tags": "Tag(s)",
     "tagsPlaceholder": "Kommagetrennte Liste von Tags",
     "uploadFailed": "Datei-Upload fehlgeschlagen",
-    "uploadWorked": "Datei erfolgreich hochgeladen"
+    "uploadWorked": "Datei erfolgreich hochgeladen",
+    "chooseFile": "Datei auswählen..."
   },
   "users": {
     "unknownErr": "Beim Laden der Benutzer ist ein unerwarteter Fehler aufgetreten.",
@@ -1753,7 +1765,9 @@
       "successTest": "Testbenachrichtigung erfolgreich gesendet.",
       "searchTermPlaceholder": "Nach Benachrichtigern suchen...",
       "noMatch": "Keine Benachrichtiger entsprechen Ihrer Suche",
-      "missingNotifier": "Dieser Benachrichtiger existiert nicht mehr"
+      "missingNotifier": "Dieser Benachrichtiger existiert nicht mehr",
+      "cardTitle": "{type}-Benachrichtiger",
+      "notifyOn": "Benachrichtigen bei"
     },
     "transfer": {
       "title": "Eigentum an einen anderen Benutzer übertragen",
@@ -1965,7 +1979,9 @@
       "shortcutFormUsersTip": "Eine kommagetrennte Liste von Benutzern, die diese Verknüpfung verwenden können",
       "shortcutFormUsersPlaceholder": "Kommagetrennte Liste von Benutzern, um diese Verknüpfung zu teilen",
       "searchPlaceholder": "Verknüpfungen durchsuchen",
-      "nameRequired": "Name der Verknüpfung erforderlich"
+      "nameRequired": "Name der Verknüpfung erforderlich",
+      "valueRequired": "Wert(e) der Verknüpfung erforderlich",
+      "typeRequired": "Typ der Verknüpfung erforderlich"
     },
     "views": {
       "title": "Ansichten",
@@ -1996,10 +2012,12 @@
       "viewFormExpressionPlaceholder": "Ansichtsausdruck",
       "viewFormUsersTip": "Eine kommagetrennte Liste von Benutzern, die diese Ansicht verwenden können",
       "viewFormUsersPlaceholder": "Kommagetrennte Liste von Benutzern",
-      "nameRequired": "Ansichtsname erforderlich"
+      "nameRequired": "Ansichtsname erforderlich",
+      "expressionRequired": "Ansichtsausdruck erforderlich"
     },
     "unknownField": "unbekanntes Feld",
-    "invalidUsers": "Diese Benutzer konnten nicht hinzugefügt werden: {users}"
+    "invalidUsers": "Diese Benutzer konnten nicht hinzugefügt werden: {users}",
+    "viewOwnSettings": "Eigene Einstellungen anzeigen?"
   },
   "vis": {
     "hideViz": "Dieser Cluster ist so eingestellt, dass der Graph ausgeblendet wird, wenn ein Zeitbereich von {days} Tagen oder mehr angefordert wird",
@@ -2018,7 +2036,13 @@
     "capRestartsTip": "Startzeit(en) des Erfassungsprozesses umschalten",
     "capNodeRestarted": "Erfassungsknoten {node} gestartet um {when}",
     "capMoreRestarts": "und {count} weitere",
-    "top10": "Top 10"
+    "top10": "Top 10",
+    "srcPackets": "Quell-Pakete",
+    "dstPackets": "Ziel-Pakete",
+    "srcBytes": "Quell-Bytes",
+    "dstBytes": "Ziel-Bytes",
+    "clientBytes": "Client-Bytes",
+    "serverBytes": "Server-Bytes"
   },
   "eshealth": {
     "title": "App-Info",
@@ -2208,7 +2232,9 @@
     "undefinedMessage": "undefinierte Nachricht",
     "zeroColumnTip": "Die Werte dieser Spalte auf 0 setzen.",
     "avg": "Durchschn.",
-    "total": "Gesamt"
+    "total": "Gesamt",
+    "noClusterSelected": "Kein ES-Cluster ausgewählt. Wählen Sie mindestens einen ES-Cluster aus.",
+    "invalidClusterSelected": "Ungültiger ES-Cluster ausgewählt"
   },
   "parliament": {
     "newGroup": "Neue Gruppe",
@@ -2779,7 +2805,8 @@
       "unselectAll": "Alle abwählen",
       "copyLink": "Link kopieren",
       "copyTableCsv": "Tabelle als CSV-Zeichenfolge kopieren",
-      "downloadTableCsv": "Tabelle als CSV herunterladen"
+      "downloadTableCsv": "Tabelle als CSV herunterladen",
+      "noDisplay": "Keine Darstellung für {display} ({value})"
     }
   },
   "wise": {
@@ -2799,7 +2826,7 @@
       "saveRestart": "Speichern und Neustarten",
       "learnMore": "Mehr erfahren!",
       "formatJSON": "JSON formatieren",
-      "viewConfigField": "Konfigurationsdatei anzeigen",
+      "viewConfigFields": "Konfigurationsfelder anzeigen",
       "viewRawConfig": "Rohkonfiguration anzeigen",
       "useCSVEditor": "CSV-Editor verwenden",
       "useRawCSV": "Roh-CSV verwenden",
@@ -2828,7 +2855,29 @@
       "notJSON": "Kein gültiges JSON",
       "notJSONorINI": "Kein gültiges JSON oder INI",
       "regexErr": "Regex-Fehler: {item} für {source} muss {regex} entsprechen",
-      "requiredErr": "Erforderlich-Fehler: {source} erfordert {item}"
+      "requiredErr": "Erforderlich-Fehler: {source} erfordert {item}",
+      "newSource": "Neue Quelle",
+      "importConfig": "Konfiguration importieren",
+      "valueActionHelp-key": "Die eindeutige ID der Wertaktion",
+      "valueActionHelp-name": "Der Name der Wertaktion, der dem Benutzer angezeigt wird",
+      "valueActionHelp-category": "Für welche Feldkategorie die Wertaktion angezeigt werden soll; fields oder category muss gesetzt sein",
+      "valueActionHelp-fields": "Für welche Felder die Wertaktion angezeigt werden soll; fields oder category muss gesetzt sein",
+      "valueActionHelp-url": "Die URL, zu der der Benutzer geleitet wird; unterstützt spezielle Ersetzungen; url oder func muss gesetzt sein",
+      "valueActionHelp-func": "Ein JavaScript-Funktionsrumpf, der aufgerufen wird; erhält Name und Wert und muss den Wert zurückgeben; url oder func muss gesetzt sein",
+      "valueActionHelp-regex": "Wenn gesetzt, wird %REGEX% in der URL durch den Treffer ersetzt",
+      "valueActionHelp-actionType": "Benötigt eine URL. Unterstützte actionTypes: \"fetch\" (Informationen werden abgerufen und nach dem Klick 5 Sekunden lang im Wertaktionsmenü angezeigt), \"\" (leer, beim Klick auf die Wertaktion passiert nichts)",
+      "valueActionHelp-users": "Eine durch Kommas getrennte Liste von Benutzernamen, die den Rechtsklick-Eintrag sehen können. Wenn nicht gesetzt, sehen alle Benutzer den Rechtsklick-Eintrag.",
+      "valueActionHelp-notUsers": "Eine durch Kommas getrennte Liste von Benutzernamen, die den Rechtsklick-Eintrag NICHT sehen können. Diese Einstellung wird vor der obigen users-Einstellung angewendet.",
+      "saveFailed": "Speichern der Konfiguration fehlgeschlagen",
+      "saved": "Konfiguration gespeichert",
+      "saveErr": "Fehler beim Speichern der Konfiguration.",
+      "fetchDefsErr": "Fehler beim Abrufen der Konfigurationsdefinitionen von WISE.",
+      "fetchConfigErr": "Fehler beim Abrufen der Konfiguration von WISE.",
+      "fetchCurrentErr": "Fehler beim Abrufen der aktuellen Konfiguration für WISE.",
+      "fetchFilesErr": "Fehler beim Abrufen der Quelldateien von WISE.",
+      "noConfigErr": "Die WISE-Konfiguration existiert nicht. Speichern Sie die Konfiguration vor der Datei!",
+      "saveFileErr": "Fehler beim Speichern der WISE-Quelldatei für {source}.",
+      "fetchDisplayErr": "Fehler beim Abrufen der Quellenanzeige von WISE."
     },
     "nav": {
       "refreshEvery": "Daten aktualisieren alle"
@@ -2844,7 +2893,10 @@
       "noResults": "Keine Ergebnisse entsprechen Ihrer Suche",
       "tableView": "Tabellenansicht",
       "jsonView": "JSON-Ansicht",
-      "csvView": "CSV-Ansicht"
+      "csvView": "CSV-Ansicht",
+      "sourcesErr": "Fehler beim Abrufen der Quellenoptionen für WISE.",
+      "typesErr": "Fehler beim Abrufen der Typoptionen für WISE.",
+      "searchErr": "Fehler beim Abrufen des Suchergebnisses für WISE."
     },
     "stats": {
       "sources": "Quellen",
@@ -2868,8 +2920,10 @@
       "type-cacheHit": "Cache-Treffer",
       "type-cacheSrcHit": "Cache-Quellen-Treffer",
       "type-cacheSrcMiss": "Cache-Quellen-Fehltreffer",
-      "type-cacheSrcRefresh": "Cache-Quellen-Aktualisierung"
-    }
+      "type-cacheSrcRefresh": "Cache-Quellen-Aktualisierung",
+      "fetchErr": "Fehler beim Abrufen der Ressourcenstatistiken für WISE."
+    },
+    "settingsTitle": "WISE-Einstellungen"
   },
   "api": {
     "views": {

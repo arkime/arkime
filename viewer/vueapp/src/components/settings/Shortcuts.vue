@@ -749,12 +749,12 @@ export default {
       }
 
       if (!this.newShortcutValue) {
-        this.shortcutFormError = 'Shortcut value(s) required';
+        this.shortcutFormError = this.$t('settings.shortcuts.valueRequired');
         return false;
       }
 
       if (!this.newShortcutType) {
-        this.shortcutFormError = 'Shortcut type required';
+        this.shortcutFormError = this.$t('settings.shortcuts.typeRequired');
         return false;
       }
 

@@ -451,6 +451,8 @@ class User {
    * whole the first time. Returns false when there is no stored user.
    */
   static async saveFields (user, fields) {
+    // No users db, like an anonymous WISE, so there is nowhere to save
+    if (!User.#implementation) { return false; }
     const { set, unset } = ArkimeDb.updateParts(fields);
     Object.assign(user, set);
     for (const k of unset) { delete user[k]; }
@@ -2065,6 +2067,8 @@ class User {
    * Returns all roles that the current user has assignment access to
    */
   async getAssignableRoles (userId) {
+    // No users db, like an anonymous WISE, so there are no roles to assign
+    if (!User.#implementation) { return []; }
     return await User.#implementation.getAssignableRoles(userId);
   }
 

@@ -178,7 +178,7 @@ SPDX-License-Identifier: Apache-2.0
               switch
               v-model="showPrettyJSON"
               v-if="configViewSelected === 'display' && displayJSON">
-              Format JSON
+              {{ $t('wise.config.formatJSON') }}
             </v-checkbox>
             <template v-if="configViewSelected === 'config'">
               <v-btn
@@ -205,7 +205,7 @@ SPDX-License-Identifier: Apache-2.0
                 color="info"
                 variant="outlined"
                 @click="toggleValueActionsEditor">
-                {{ $t( rawValueActions ? 'wise.config.UseValueActionsEditor' : 'wise.config.useRawValueActions' ) }}
+                {{ $t( rawValueActions ? 'wise.config.useValueActionsEditor' : 'wise.config.useRawValueActions' ) }}
               </v-btn>
             </template>
           </div>
@@ -262,7 +262,7 @@ SPDX-License-Identifier: Apache-2.0
                         class="mb-1"
                         @update:model-value="debounceValueActionsChange">
                         <v-tooltip :activator="`[id='value-action-${lineIndex}-${field.name}']`">
-                          {{ field.help }}
+                          {{ $t(field.helpKey) }}
                         </v-tooltip>
                       </v-text-field>
                     </transition>
@@ -511,7 +511,7 @@ SPDX-License-Identifier: Apache-2.0
       v-model="showSourceModal"
       max-width="600">
       <v-card>
-        <v-card-title>New Source</v-card-title>
+        <v-card-title>{{ $t('wise.config.newSource') }}</v-card-title>
         <v-card-text>
           <v-select
             v-model="newSource"
@@ -552,7 +552,7 @@ SPDX-License-Identifier: Apache-2.0
             color="success"
             size="small"
             @click="createNewSource">
-            Create
+            {{ $t('common.create') }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -564,7 +564,7 @@ SPDX-License-Identifier: Apache-2.0
       max-width="900"
       @update:model-value="(v) => { if (!v) cancelImportConfig(); }">
       <v-card>
-        <v-card-title>Import Config</v-card-title>
+        <v-card-title>{{ $t('wise.config.importConfig') }}</v-card-title>
         <v-card-text>
           <span v-html="$t('wise.config.learnMoreSourceHtml')" />
           <v-alert
@@ -666,16 +666,16 @@ export default {
       currValueActionsFile: [],
       isWiseAdmin: false,
       valueActionsFields: [
-        { name: 'key', required: true, class: 'col-md-6', help: 'The unique ID of the value action' },
-        { name: 'name', required: true, depends: 'key', class: 'col-md-6', help: 'The name of the value action to show the user' },
-        { name: 'category', required: true, depends: 'fields', class: 'col-md-6', help: 'Which category of fields should the value action be shown for, must set fields or category' },
-        { name: 'fields', required: true, depends: 'category', class: 'col-md-6', help: 'Which fields to show the value action for, must set fields or category' },
-        { name: 'url', required: true, depends: 'func', help: 'The url to send the user, supports special substitutions, must set url or func' },
-        { name: 'func', required: true, advanced: true, depends: 'url', help: 'A javascript function body to call, will be passed the name and value and must return the value, must set url or func' },
-        { name: 'regex', required: false, advanced: true, help: 'When set, replaces %REGEX% in the url with the match' },
-        { name: 'actionType', required: false, advanced: true, help: 'Needs a url. Supported actionTypes: "fetch" (information will be fetched and displayed in the value actions menu for 5 seconds after click), "" (empty, nothing is done on value action click)' },
-        { name: 'users', required: false, advanced: true, help: 'A comma separated list of user names that can see the right click item. If not set then all users can see the right click item.' },
-        { name: 'notUsers', required: false, advanced: true, help: 'A comma separated list of user names that can NOT see the right click item. This setting is applied before the users setting above.' }
+        { name: 'key', required: true, class: 'col-md-6', helpKey: 'wise.config.valueActionHelp-key' },
+        { name: 'name', required: true, depends: 'key', class: 'col-md-6', helpKey: 'wise.config.valueActionHelp-name' },
+        { name: 'category', required: true, depends: 'fields', class: 'col-md-6', helpKey: 'wise.config.valueActionHelp-category' },
+        { name: 'fields', required: true, depends: 'category', class: 'col-md-6', helpKey: 'wise.config.valueActionHelp-fields' },
+        { name: 'url', required: true, depends: 'func', helpKey: 'wise.config.valueActionHelp-url' },
+        { name: 'func', required: true, advanced: true, depends: 'url', helpKey: 'wise.config.valueActionHelp-func' },
+        { name: 'regex', required: false, advanced: true, helpKey: 'wise.config.valueActionHelp-regex' },
+        { name: 'actionType', required: false, advanced: true, helpKey: 'wise.config.valueActionHelp-actionType' },
+        { name: 'users', required: false, advanced: true, helpKey: 'wise.config.valueActionHelp-users' },
+        { name: 'notUsers', required: false, advanced: true, helpKey: 'wise.config.valueActionHelp-notUsers' }
       ]
     };
   },
@@ -950,17 +950,17 @@ export default {
 
         WiseService.saveCurrConfig(this.currConfig, this.configCode).then((data) => {
           if (!data.success) {
-            if (!noError) { this.alertState = { text: data.text || 'Config save failed', variant: 'danger' }; }
-            reject(data.text || 'Config save failed');
+            if (!noError) { this.alertState = { text: data.text || this.$t('wise.config.saveFailed'), variant: 'danger' }; }
+            reject(data.text || this.$t('wise.config.saveFailed'));
           } else {
-            this.alertState = { text: 'Config saved', variant: 'success' };
+            this.alertState = { text: this.$t('wise.config.saved'), variant: 'success' };
             // Resync object that tests for changes
             this.currConfigBefore = JSON.parse(JSON.stringify(this.currConfig));
             this.configCode = '';
             resolve();
           }
         }).catch((err) => {
-          const errorMsg = err.text || 'Error saving config.';
+          const errorMsg = err.text || this.$t('wise.config.saveErr');
           if (!noError) { this.alertState = { text: errorMsg, variant: 'danger' }; }
           reject(errorMsg);
         });
@@ -973,7 +973,7 @@ export default {
         })
         .catch((err) => {
           this.alertState = {
-            text: err.text || 'Error fetching config definitions from wise.',
+            text: err.text || this.$t('wise.config.fetchDefsErr'),
             variant: 'danger'
           };
         });
@@ -983,7 +983,7 @@ export default {
         .then((data) => {
           if (!data.success) {
             this.alertState = {
-              text: data.text || 'Error fetching config from wise.',
+              text: data.text || this.$t('wise.config.fetchConfigErr'),
               variant: 'danger'
             };
             return;
@@ -1002,7 +1002,7 @@ export default {
         })
         .catch((err) => {
           this.alertState = {
-            text: err.text || 'Error fetching current config for wise.',
+            text: err.text || this.$t('wise.config.fetchCurrentErr'),
             variant: 'danger'
           };
         });
@@ -1036,7 +1036,7 @@ export default {
         })
         .catch((err) => {
           this.alertState = {
-            text: err.text || 'Error fetching source files from wise.',
+            text: err.text || this.$t('wise.config.fetchFilesErr'),
             variant: 'danger'
           };
         });
@@ -1044,7 +1044,7 @@ export default {
     saveSourceFile: function () {
       if (this.currConfigBefore[this.selectedSourceKey] === undefined) {
         this.alertState = {
-          text: 'Wise config does not exist. Make sure to save config before the file!',
+          text: this.$t('wise.config.noConfigErr'),
           variant: 'danger'
         };
         return;
@@ -1066,7 +1066,7 @@ export default {
         })
         .catch((err) => {
           this.alertState = {
-            text: err.text || `Error saving wise source file for ${this.selectedSourceKey}.`,
+            text: err.text || this.$t('wise.config.saveFileErr', { source: this.selectedSourceKey }),
             variant: 'danger'
           };
         });
@@ -1083,7 +1083,7 @@ export default {
         })
         .catch((err) => {
           this.alertState = {
-            text: err.text || 'Error fetching source display from wise.',
+            text: err.text || this.$t('wise.config.fetchDisplayErr'),
             variant: 'danger'
           };
         });

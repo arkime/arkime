@@ -85,7 +85,7 @@ export default {
       return result;
     } else if (queryCluster === 'none') {
       result.valid = false;
-      result.error = 'No ES cluster is selected. Select at least one ES cluster.';
+      result.error = self?.$t ? self.$t('utils.noClusterSelected') : 'No ES cluster is selected. Select at least one ES cluster.';
       if (self) { self[errorName] = result.error; }
       return result;
     } else if (availableClusterList.length === 0) {
@@ -102,7 +102,7 @@ export default {
       }
       // invalid selection
       result.valid = false;
-      result.error = 'Invalid ES cluster is selected';
+      result.error = self?.$t ? self.$t('utils.invalidClusterSelected') : 'Invalid ES cluster is selected';
       if (self) { self[errorName] = result.error; }
       return result;
     }

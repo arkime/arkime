@@ -63,7 +63,7 @@ SPDX-License-Identifier: Apache-2.0
                 color="tertiary"
                 @click="loadData">
                 <span v-if="!shiftKeyHold">
-                  Search
+                  {{ $t('common.search') }}
                 </span>
                 <span
                   v-else
@@ -86,7 +86,7 @@ SPDX-License-Identifier: Apache-2.0
                 <v-icon
                   class="me-1"
                   icon="mdi-account-circle" />
-                See {{ seeAll ? ' MY ' : ' ALL ' }} History
+                {{ seeAll ? $t('history.seeMyHistoryBtn') : $t('history.seeAllHistoryBtn') }}
                 <v-tooltip activator="#seeAllHistoryBtn">
                   {{ seeAll ? $t('history.seeMyHistoryTip') : $t('history.seeAllHistoryTip') }}
                 </v-tooltip>
@@ -187,7 +187,7 @@ SPDX-License-Identifier: Apache-2.0
                 :opened="item.expanded"
                 @toggle="toggleLogDetail(item)" />
               <v-btn
-                title="Delete history"
+                :title="$t('history.deleteTip')"
                 :aria-label="$t('common.delete')"
                 variant="flat"
                 color="warning"
@@ -273,7 +273,7 @@ SPDX-License-Identifier: Apache-2.0
                   class="mt-1">
                   <dt>
                     <h5>
-                      Counts
+                      {{ $t('history.counts') }}
                     </h5>
                   </dt>
                   <dd><h5>&nbsp;</h5></dd>
@@ -594,11 +594,11 @@ export default {
       HistoryService.delete(log.id, log.index)
         .then((response) => {
           this.history.splice(index, 1);
-          this.msg = resolveMessage(response, this.$t) || 'Successfully deleted history item';
+          this.msg = resolveMessage(response, this.$t) || this.$t('api.history.deletedSuccessfully');
           this.msgType = 'success';
         })
         .catch((error) => {
-          this.msg = resolveMessage(error, this.$t) || 'Error deleting history item';
+          this.msg = resolveMessage(error, this.$t) || this.$t('history.deleteErr');
           this.msgType = 'danger';
         });
     },

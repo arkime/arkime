@@ -394,7 +394,10 @@
     "tickMonitorDisabled": "모니터가 비활성화되어 있습니다 (featherprintMonitorEnabled=false).",
     "tickCompleted": "스캔이 완료되었습니다.",
     "tickFailed": "실패: {reason}",
-    "dbUpgradeNeeded": "장치 추적, 기록 및 경고에는 데이터베이스 버전 {version}이(가) 필요합니다. 활성화하려면 'db/db.pl <host:port> upgrade'를 실행하세요. 조회는 업그레이드 없이도 작동합니다."
+    "dbUpgradeNeeded": "장치 추적, 기록 및 경고에는 데이터베이스 버전 {version}이(가) 필요합니다. 활성화하려면 'db/db.pl <host:port> upgrade'를 실행하세요. 조회는 업그레이드 없이도 작동합니다.",
+    "allIpFields": "모든 IP 필드",
+    "allMacFields": "모든 MAC 필드",
+    "allHostFields": "모든 호스트 필드"
   },
   "sessions": {
     "title": "세션",
@@ -1052,7 +1055,8 @@
       "noExpressionErr": "표현식이 지정되지 않았습니다.",
       "expandExpressionTip": "뷰 표현식을 위한 큰 텍스트 영역을 엽니다."
     },
-    "allSessions": "모든 세션"
+    "allSessions": "모든 세션",
+    "noMatchingOpen": "열려 있는 일치하는 세션이 없습니다."
   },
   "search": {
     "expression": "검색 식",
@@ -1131,7 +1135,9 @@
     "lastRange": "최근 {range}",
     "createSummary": "요약 생성",
     "removeFromFieldHistory": "필드 기록에서 {field} 제거",
-    "actionsMenu": "작업 메뉴"
+    "actionsMenu": "작업 메뉴",
+    "timeStopBeforeStart": "종료 시간은 시작 시간보다 이전일 수 없습니다",
+    "timeLimitExceeded": "쿼리는 {hours}시간을 초과할 수 없습니다"
   },
   "stats": {
     "noResults": "검색과 일치하는 결과가 없습니다.",
@@ -1253,7 +1259,8 @@
       "clearCache": "캐시 삭제",
       "clearCacheTip": "모든 인덱스의 캐시 삭제를 시도합니다.",
       "restoreAllocationTip": "이 값은 대부분의 경우 \"all\"이어야 합니다. 클릭하여 복구하세요.",
-      "controlHtml": "<code>dbAdmin</code> 역할로 이 페이지를 볼 수 있는 사용자를 제어할 수 있습니다."
+      "controlHtml": "<code>dbAdmin</code> 역할로 이 페이지를 볼 수 있는 사용자를 제어할 수 있습니다.",
+      "invalidFormat": "잘못된 형식입니다. 이 설정은 다음이어야 합니다: {type}"
     },
     "esIndices": {
       "deleteIndex": "인덱스 삭제",
@@ -1417,7 +1424,8 @@
       "drop": "삭제",
       "vacuum": "Vacuum Analyze"
     },
-    "timeSeriesLibError": "시계열 라이브러리 로드 오류. 나중에 다시 시도해 주세요."
+    "timeSeriesLibError": "시계열 라이브러리 로드 오류. 나중에 다시 시도해 주세요.",
+    "dataNodesErr": "데이터 노드를 가져오는 중 오류"
   },
   "errors": {
     "loadingFailed": "데이터 로드 실패",
@@ -1503,7 +1511,10 @@
     "queryParameters": "쿼리 매개변수",
     "parsedFrom": "다음에 의해 파싱됨:",
     "esQueryIndices": "Elasticsearch 쿼리 인덱스",
-    "esQuery": "Elasticsearch 쿼리"
+    "esQuery": "Elasticsearch 쿼리",
+    "deleteTip": "기록 삭제",
+    "counts": "개수",
+    "deleteErr": "기록 항목을 삭제하는 중 오류"
   },
   "uploads": {
     "uploadFile": "파일 업로드",
@@ -1511,7 +1522,8 @@
     "tags": "태그",
     "tagsPlaceholder": "쉼표로 구분된 태그 목록",
     "uploadFailed": "파일 업로드 실패",
-    "uploadWorked": "파일이 성공적으로 업로드되었습니다"
+    "uploadWorked": "파일이 성공적으로 업로드되었습니다",
+    "chooseFile": "파일 선택..."
   },
   "users": {
     "unknownErr": "사용자 로딩 중 예상치 못한 오류가 발생했습니다.",
@@ -1753,7 +1765,9 @@
       "successTest": "테스트 알림을 성공적으로 보냈습니다.",
       "searchTermPlaceholder": "알림기 검색...",
       "noMatch": "검색과 일치하는 알림기가 없습니다",
-      "missingNotifier": "이 알림기는 더 이상 존재하지 않습니다"
+      "missingNotifier": "이 알림기는 더 이상 존재하지 않습니다",
+      "cardTitle": "{type} 알림기",
+      "notifyOn": "알림 조건"
     },
     "transfer": {
       "title": "소유권을 다른 사용자에게 이전",
@@ -1965,7 +1979,9 @@
       "shortcutFormUsersTip": "이 바로가기를 사용할 수 있는 사용자 ID 목록(쉼표 구분)",
       "shortcutFormUsersPlaceholder": "이 바로가기를 공유할 사용자 ID 입력",
       "searchPlaceholder": "바로가기 검색",
-      "nameRequired": "바로가기 이름이 필요합니다"
+      "nameRequired": "바로가기 이름이 필요합니다",
+      "valueRequired": "바로가기 값이 필요합니다",
+      "typeRequired": "바로가기 유형이 필요합니다"
     },
     "views": {
       "title": "뷰",
@@ -1996,10 +2012,12 @@
       "viewFormExpressionPlaceholder": "뷰 표현식",
       "viewFormUsersTip": "이 뷰를 사용할 수 있는 사용자 ID 목록(쉼표 구분)",
       "viewFormUsersPlaceholder": "쉼표로 구분된 사용자 ID",
-      "nameRequired": "뷰 이름이 필요합니다"
+      "nameRequired": "뷰 이름이 필요합니다",
+      "expressionRequired": "뷰 표현식이 필요합니다"
     },
     "unknownField": "알 수 없는 필드",
-    "invalidUsers": "다음 사용자를 추가할 수 없습니다: {users}"
+    "invalidUsers": "다음 사용자를 추가할 수 없습니다: {users}",
+    "viewOwnSettings": "내 설정을 보시겠습니까?"
   },
   "vis": {
     "hideViz": "이 클러스터는 {days}일 이상의 시간 범위를 요청할 경우 그래프를 숨기도록 설정되어 있습니다.",
@@ -2018,7 +2036,13 @@
     "capRestartsTip": "캡처 프로세스 시작 시간 표시 전환",
     "capNodeRestarted": "캡처 노드 {node}가 {when}에 시작됨",
     "capMoreRestarts": "외 {count}개",
-    "top10": "상위 10"
+    "top10": "상위 10",
+    "srcPackets": "출발지 패킷",
+    "dstPackets": "목적지 패킷",
+    "srcBytes": "출발지 바이트",
+    "dstBytes": "목적지 바이트",
+    "clientBytes": "클라이언트 바이트",
+    "serverBytes": "서버 바이트"
   },
   "eshealth": {
     "title": "앱 정보",
@@ -2208,7 +2232,9 @@
     "undefinedMessage": "정의되지 않은 메시지",
     "zeroColumnTip": "이 열의 값을 0으로 설정합니다.",
     "avg": "평균",
-    "total": "합계"
+    "total": "합계",
+    "noClusterSelected": "선택된 ES 클러스터가 없습니다. ES 클러스터를 하나 이상 선택하세요.",
+    "invalidClusterSelected": "잘못된 ES 클러스터가 선택되었습니다"
   },
   "parliament": {
     "newGroup": "새 그룹",
@@ -2779,7 +2805,8 @@
       "unselectAll": "모두 선택 해제",
       "copyLink": "링크 복사",
       "copyTableCsv": "테이블을 CSV 문자열로 복사",
-      "downloadTableCsv": "테이블을 CSV로 다운로드"
+      "downloadTableCsv": "테이블을 CSV로 다운로드",
+      "noDisplay": "{display}에 대한 표시 없음 ({value})"
     }
   },
   "wise": {
@@ -2799,7 +2826,7 @@
       "saveRestart": "저장 및 재시작",
       "learnMore": "더 알아보기!",
       "formatJSON": "JSON 포맷",
-      "viewConfigField": "설정 파일 보기",
+      "viewConfigFields": "설정 필드 보기",
       "viewRawConfig": "원시 설정 보기",
       "useCSVEditor": "CSV 에디터 사용",
       "useRawCSV": "원시 CSV 사용",
@@ -2828,7 +2855,29 @@
       "notJSON": "유효한 JSON이 아닙니다",
       "notJSONorINI": "유효한 JSON 또는 INI가 아닙니다",
       "regexErr": "정규식 오류: {source}의 {item}은 {regex}와 일치해야 합니다",
-      "requiredErr": "필수 항목 오류: {source}에 {item}이(가) 필요합니다"
+      "requiredErr": "필수 항목 오류: {source}에 {item}이(가) 필요합니다",
+      "newSource": "새 소스",
+      "importConfig": "설정 가져오기",
+      "valueActionHelp-key": "값 액션의 고유 ID",
+      "valueActionHelp-name": "사용자에게 표시할 값 액션의 이름",
+      "valueActionHelp-category": "값 액션을 표시할 필드 범주. fields 또는 category를 설정해야 합니다",
+      "valueActionHelp-fields": "값 액션을 표시할 필드. fields 또는 category를 설정해야 합니다",
+      "valueActionHelp-url": "사용자를 보낼 URL. 특수 치환을 지원하며 url 또는 func를 설정해야 합니다",
+      "valueActionHelp-func": "호출할 JavaScript 함수 본문. 이름과 값이 전달되며 값을 반환해야 합니다. url 또는 func를 설정해야 합니다",
+      "valueActionHelp-regex": "설정하면 URL의 %REGEX%를 일치 항목으로 바꿉니다",
+      "valueActionHelp-actionType": "URL이 필요합니다. 지원되는 actionTypes: \"fetch\" (클릭 후 정보를 가져와 값 액션 메뉴에 5초간 표시), \"\" (비어 있음, 값 액션을 클릭해도 아무 동작 없음)",
+      "valueActionHelp-users": "우클릭 항목을 볼 수 있는 사용자 이름의 쉼표로 구분된 목록. 설정하지 않으면 모든 사용자가 볼 수 있습니다.",
+      "valueActionHelp-notUsers": "우클릭 항목을 볼 수 없는 사용자 이름의 쉼표로 구분된 목록. 이 설정은 위의 users 설정보다 먼저 적용됩니다.",
+      "saveFailed": "설정 저장 실패",
+      "saved": "설정이 저장되었습니다",
+      "saveErr": "설정을 저장하는 중 오류.",
+      "fetchDefsErr": "WISE에서 설정 정의를 가져오는 중 오류.",
+      "fetchConfigErr": "WISE에서 설정을 가져오는 중 오류.",
+      "fetchCurrentErr": "WISE의 현재 설정을 가져오는 중 오류.",
+      "fetchFilesErr": "WISE에서 소스 파일을 가져오는 중 오류.",
+      "noConfigErr": "WISE 설정이 존재하지 않습니다. 파일보다 먼저 설정을 저장하세요!",
+      "saveFileErr": "{source}의 WISE 소스 파일을 저장하는 중 오류.",
+      "fetchDisplayErr": "WISE에서 소스 표시를 가져오는 중 오류."
     },
     "nav": {
       "refreshEvery": "데이터 새로고침 주기"
@@ -2844,7 +2893,10 @@
       "noResults": "검색과 일치하는 결과가 없습니다",
       "tableView": "테이블 보기",
       "jsonView": "JSON 보기",
-      "csvView": "CSV 보기"
+      "csvView": "CSV 보기",
+      "sourcesErr": "WISE의 소스 옵션을 가져오는 중 오류.",
+      "typesErr": "WISE의 유형 옵션을 가져오는 중 오류.",
+      "searchErr": "WISE의 검색 결과를 가져오는 중 오류."
     },
     "stats": {
       "sources": "소스",
@@ -2868,8 +2920,10 @@
       "type-cacheHit": "캐시 히트",
       "type-cacheSrcHit": "캐시 소스 히트",
       "type-cacheSrcMiss": "캐시 소스 미스",
-      "type-cacheSrcRefresh": "캐시 소스 새로고침"
-    }
+      "type-cacheSrcRefresh": "캐시 소스 새로고침",
+      "fetchErr": "WISE의 리소스 통계를 가져오는 중 오류."
+    },
+    "settingsTitle": "WISE 설정"
   },
   "api": {
     "views": {

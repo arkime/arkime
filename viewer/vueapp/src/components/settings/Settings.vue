@@ -2142,13 +2142,13 @@ export default {
         });
       }).catch((error) => {
         this.loading = false;
-        if (error.text === 'User not found') {
+        if (error.i18n === 'api.users.userNotFound' || error.text === 'User not found') {
           this.error = `<div class="text-center">
-                          ${error.text}
-                          <small><a href="settings">View your own settings?</a></small>
+                          ${resolveMessage(error, this.$t)}
+                          <small><a href="settings">${this.$t('settings.viewOwnSettings')}</a></small>
                         </div>`;
         } else {
-          this.error = error.text;
+          this.error = resolveMessage(error, this.$t);
         }
         this.displayName = '';
       });

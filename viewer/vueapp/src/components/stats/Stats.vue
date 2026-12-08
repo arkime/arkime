@@ -977,7 +977,7 @@ export default {
         this.nodes = response.data;
         this.temporaryNode = this.nodes[0].name;
       } catch {
-        this.shrinkError = 'Error fetching data nodes';
+        this.shrinkError = this.$t('stats.dataNodesErr');
       }
     },
     cancelShrink: function () {

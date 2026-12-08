@@ -394,7 +394,10 @@
     "tickMonitorDisabled": "El monitor está deshabilitado (featherprintMonitorEnabled=false).",
     "tickCompleted": "Análisis completado.",
     "tickFailed": "Falló: {reason}",
-    "dbUpgradeNeeded": "El seguimiento de dispositivos, el historial y las alertas requieren la versión {version} de la base de datos. Ejecute 'db/db.pl <host:port> upgrade' para habilitarlos. La búsqueda funciona sin la actualización."
+    "dbUpgradeNeeded": "El seguimiento de dispositivos, el historial y las alertas requieren la versión {version} de la base de datos. Ejecute 'db/db.pl <host:port> upgrade' para habilitarlos. La búsqueda funciona sin la actualización.",
+    "allIpFields": "Todos los campos IP",
+    "allMacFields": "Todos los campos MAC",
+    "allHostFields": "Todos los campos de host"
   },
   "sessions": {
     "title": "Sesiones",
@@ -1052,7 +1055,8 @@
       "noExpressionErr": "No se especificó la expresión.",
       "expandExpressionTip": "Abra un área de texto grande para la expresión de la vista."
     },
-    "allSessions": "Todas las sesiones"
+    "allSessions": "Todas las sesiones",
+    "noMatchingOpen": "No hay sesiones coincidentes abiertas."
   },
   "search": {
     "expression": "Expresión de Búsqueda",
@@ -1131,7 +1135,9 @@
     "lastRange": "Últimas {range}",
     "createSummary": "Crear resumen",
     "removeFromFieldHistory": "Quitar {field} de tu historial de campos",
-    "actionsMenu": "Menú de acciones"
+    "actionsMenu": "Menú de acciones",
+    "timeStopBeforeStart": "La hora de fin no puede ser anterior a la hora de inicio",
+    "timeLimitExceeded": "Su consulta no puede superar las {hours} horas"
   },
   "stats": {
     "noResults": "Ningún resultado coincide con su búsqueda.",
@@ -1253,7 +1259,8 @@
       "clearCache": "Limpiar caché",
       "clearCacheTip": "Intentar limpiar el caché para todos los índices",
       "restoreAllocationTip": "Este valor debe ser \"all\" en la mayoría de los casos. Haga clic aquí para cambiarlo de nuevo.",
-      "controlHtml": "Puedes controlar qué usuarios ven esta página con el rol <code>dbAdmin</code>."
+      "controlHtml": "Puedes controlar qué usuarios ven esta página con el rol <code>dbAdmin</code>.",
+      "invalidFormat": "Formato no válido, esta configuración debe ser: {type}"
     },
     "esIndices": {
       "deleteIndex": "Eliminar índice",
@@ -1417,7 +1424,8 @@
       "drop": "Eliminar",
       "vacuum": "Vacuum Analyze"
     },
-    "timeSeriesLibError": "Error al cargar las bibliotecas de series temporales. Inténtalo de nuevo más tarde."
+    "timeSeriesLibError": "Error al cargar las bibliotecas de series temporales. Inténtalo de nuevo más tarde.",
+    "dataNodesErr": "Error al obtener los nodos de datos"
   },
   "errors": {
     "loadingFailed": "Error al cargar datos",
@@ -1503,7 +1511,10 @@
     "queryParameters": "Parámetros de consulta",
     "parsedFrom": "Analizado desde:",
     "esQueryIndices": "Índices de Consulta de Elasticsearch",
-    "esQuery": "Consulta de Elasticsearch"
+    "esQuery": "Consulta de Elasticsearch",
+    "deleteTip": "Eliminar historial",
+    "counts": "Recuentos",
+    "deleteErr": "Error al eliminar el elemento del historial"
   },
   "uploads": {
     "uploadFile": "Subir Archivo",
@@ -1511,7 +1522,8 @@
     "tags": "Etiqueta(s)",
     "tagsPlaceholder": "Lista de etiquetas separadas por comas",
     "uploadFailed": "Error al subir el archivo",
-    "uploadWorked": "Archivo subido exitosamente"
+    "uploadWorked": "Archivo subido exitosamente",
+    "chooseFile": "Elegir archivo..."
   },
   "users": {
     "unknownErr": "Ocurrió un error inesperado al cargar los usuarios.",
@@ -1753,7 +1765,9 @@
       "successTest": "Notificación de prueba enviada exitosamente.",
       "searchTermPlaceholder": "Buscar notificadores...",
       "noMatch": "Ningún notificador coincide con su búsqueda",
-      "missingNotifier": "Este notificador ya no existe"
+      "missingNotifier": "Este notificador ya no existe",
+      "cardTitle": "Notificador de {type}",
+      "notifyOn": "Notificar cuando"
     },
     "transfer": {
       "title": "Transferir propiedad a otro usuario",
@@ -1965,7 +1979,9 @@
       "shortcutFormUsersTip": "Una lista separada por comas de usuarios que pueden usar este acceso directo",
       "shortcutFormUsersPlaceholder": "Lista separada por comas de usuarios para compartir este acceso directo",
       "searchPlaceholder": "Buscar accesos directos",
-      "nameRequired": "Se requiere el nombre del acceso directo"
+      "nameRequired": "Se requiere el nombre del acceso directo",
+      "valueRequired": "Se requieren los valores del acceso directo",
+      "typeRequired": "Se requiere el tipo de acceso directo"
     },
     "views": {
       "title": "Vistas",
@@ -1996,10 +2012,12 @@
       "viewFormExpressionPlaceholder": "Expresión de vista",
       "viewFormUsersTip": "Una lista separada por comas de usuarios que pueden usar esta vista",
       "viewFormUsersPlaceholder": "Lista separada por comas de usuarios",
-      "nameRequired": "Se requiere el nombre de la vista"
+      "nameRequired": "Se requiere el nombre de la vista",
+      "expressionRequired": "Se requiere la expresión de la vista"
     },
     "unknownField": "campo desconocido",
-    "invalidUsers": "No se pudieron añadir estos usuarios: {users}"
+    "invalidUsers": "No se pudieron añadir estos usuarios: {users}",
+    "viewOwnSettings": "¿Ver su propia configuración?"
   },
   "vis": {
     "hideViz": "Este clúster está configurado para ocultar el gráfico si se solicita un rango de tiempo de {days} días o más",
@@ -2018,7 +2036,13 @@
     "capRestartsTip": "Alternar la(s) hora(s) de inicio del proceso de captura",
     "capNodeRestarted": "Nodo de captura {node} iniciado a las {when}",
     "capMoreRestarts": "y {count} más",
-    "top10": "Top 10"
+    "top10": "Top 10",
+    "srcPackets": "Paquetes origen",
+    "dstPackets": "Paquetes destino",
+    "srcBytes": "Bytes origen",
+    "dstBytes": "Bytes destino",
+    "clientBytes": "Bytes del cliente",
+    "serverBytes": "Bytes del servidor"
   },
   "eshealth": {
     "title": "Información de la aplicación",
@@ -2208,7 +2232,9 @@
     "undefinedMessage": "mensaje no definido",
     "zeroColumnTip": "Poner a 0 los valores de esta columna.",
     "avg": "Prom.",
-    "total": "Total"
+    "total": "Total",
+    "noClusterSelected": "No hay ningún clúster ES seleccionado. Seleccione al menos un clúster ES.",
+    "invalidClusterSelected": "Se seleccionó un clúster ES no válido"
   },
   "parliament": {
     "newGroup": "Nuevo Grupo",
@@ -2779,7 +2805,8 @@
       "unselectAll": "Deseleccionar todo",
       "copyLink": "copiar enlace",
       "copyTableCsv": "Copiar la tabla como cadena CSV",
-      "downloadTableCsv": "Descargar la tabla como CSV"
+      "downloadTableCsv": "Descargar la tabla como CSV",
+      "noDisplay": "Sin visualización para {display} ({value})"
     }
   },
   "wise": {
@@ -2799,7 +2826,7 @@
       "saveRestart": "Guardar y Reiniciar",
       "learnMore": "¡Más Información!",
       "formatJSON": "Formatear JSON",
-      "viewConfigField": "Ver Archivo de Configuración",
+      "viewConfigFields": "Ver Campos de Configuración",
       "viewRawConfig": "Ver Configuración Sin Procesar",
       "useCSVEditor": "Usar Editor CSV",
       "useRawCSV": "Usar CSV Sin Procesar",
@@ -2828,7 +2855,29 @@
       "notJSON": "No es JSON válido",
       "notJSONorINI": "No es JSON o INI válido",
       "regexErr": "Error de regex: {item} para {source} debe coincidir con {regex}",
-      "requiredErr": "Error requerido: {source} requiere {item}"
+      "requiredErr": "Error requerido: {source} requiere {item}",
+      "newSource": "Nueva Fuente",
+      "importConfig": "Importar Configuración",
+      "valueActionHelp-key": "El ID único de la acción de valor",
+      "valueActionHelp-name": "El nombre de la acción de valor que se muestra al usuario",
+      "valueActionHelp-category": "Para qué categoría de campos se muestra la acción de valor; se debe definir fields o category",
+      "valueActionHelp-fields": "Para qué campos se muestra la acción de valor; se debe definir fields o category",
+      "valueActionHelp-url": "La URL a la que se envía al usuario; admite sustituciones especiales; se debe definir url o func",
+      "valueActionHelp-func": "El cuerpo de una función JavaScript a la que se llama; recibe el nombre y el valor y debe devolver el valor; se debe definir url o func",
+      "valueActionHelp-regex": "Si se define, reemplaza %REGEX% en la URL por la coincidencia",
+      "valueActionHelp-actionType": "Necesita una URL. actionTypes admitidos: \"fetch\" (la información se obtiene y se muestra en el menú de acciones de valor durante 5 segundos tras el clic), \"\" (vacío, no se hace nada al hacer clic en la acción de valor)",
+      "valueActionHelp-users": "Una lista separada por comas de nombres de usuario que pueden ver el elemento del clic derecho. Si no se define, todos los usuarios pueden verlo.",
+      "valueActionHelp-notUsers": "Una lista separada por comas de nombres de usuario que NO pueden ver el elemento del clic derecho. Esta configuración se aplica antes que la configuración users anterior.",
+      "saveFailed": "Error al guardar la configuración",
+      "saved": "Configuración guardada",
+      "saveErr": "Error al guardar la configuración.",
+      "fetchDefsErr": "Error al obtener las definiciones de configuración de WISE.",
+      "fetchConfigErr": "Error al obtener la configuración de WISE.",
+      "fetchCurrentErr": "Error al obtener la configuración actual de WISE.",
+      "fetchFilesErr": "Error al obtener los archivos de fuente de WISE.",
+      "noConfigErr": "La configuración de WISE no existe. ¡Guarde la configuración antes que el archivo!",
+      "saveFileErr": "Error al guardar el archivo de fuente de WISE para {source}.",
+      "fetchDisplayErr": "Error al obtener la visualización de la fuente de WISE."
     },
     "nav": {
       "refreshEvery": "Actualizar Datos Cada"
@@ -2844,7 +2893,10 @@
       "noResults": "Ningún resultado coincide con su búsqueda",
       "tableView": "Vista de Tabla",
       "jsonView": "Vista JSON",
-      "csvView": "Vista CSV"
+      "csvView": "Vista CSV",
+      "sourcesErr": "Error al obtener las opciones de fuente de WISE.",
+      "typesErr": "Error al obtener las opciones de tipo de WISE.",
+      "searchErr": "Error al obtener el resultado de búsqueda de WISE."
     },
     "stats": {
       "sources": "Fuentes",
@@ -2868,8 +2920,10 @@
       "type-cacheHit": "Acierto de Caché",
       "type-cacheSrcHit": "Acierto de Caché de Fuente",
       "type-cacheSrcMiss": "Fallo de Caché de Fuente",
-      "type-cacheSrcRefresh": "Actualización de Caché de Fuente"
-    }
+      "type-cacheSrcRefresh": "Actualización de Caché de Fuente",
+      "fetchErr": "Error al obtener las estadísticas de recursos de WISE."
+    },
+    "settingsTitle": "Configuración de WISE"
   },
   "api": {
     "views": {

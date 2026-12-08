@@ -64,7 +64,7 @@ SPDX-License-Identifier: Apache-2.0
     </template>
 
     <template v-else>
-      No display for {{ tidbit.display }} ({{ tidbit.value }})
+      {{ $t('cont3xt.card.noDisplay', { display: tidbit.display, value: tidbit.value }) }}
     </template>
 
   </span>
