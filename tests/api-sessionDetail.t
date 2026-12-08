@@ -151,17 +151,12 @@ my $pwd = "*/pcap";
 
 # an IP row's menu names the real fields capture made: ip.X has country.X,
 # asn.X and rir.X (the email and dns views pass just X)
-# (not every session with ip.X shows an IP row, so look at several)
     foreach my $ip ("email", "dns", "xff") {
-        $sdId = viewerGet("/sessions.json?date=-1&length=20&expression=" . uri_escape("ip.$ip == EXISTS!"));
-        my ($menu, $madeUp) = (0, 0);
-        foreach my $item (@{$sdId->{data}}) {
-            $sd = decode_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$item->{id}/detail")->content)->{html};
-            $menu ||= $sd =~ m{exportUnique\(&quot;ip\.$ip&quot;, 0\)}s && $sd =~ m{openSpiGraph\(&quot;country\.$ip&quot;\)}s && $sd =~ m{exportUnique\(&quot;rir\.$ip&quot;, 1\)}s;
-            $madeUp ||= $sd =~ m{&quot;(?:$ip|ip\.$ip)\.(?:country|asn|rir)&quot;}s || $sd =~ m{exportUnique\(&quot;$ip&quot;}s;
-        }
-        ok($menu, "ip.$ip menu fields");
-        ok(!$madeUp, "ip.$ip no made up fields");
+        $sdId = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("ip.$ip == EXISTS!"));
+        $id = $sdId->{data}->[0]->{id};
+        $sd = decode_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/detail")->content)->{html};
+        ok($sd =~ m{exportUnique\(&quot;ip\.$ip&quot;, 0\)}s && $sd =~ m{openSpiGraph\(&quot;country\.$ip&quot;\)}s && $sd =~ m{exportUnique\(&quot;rir\.$ip&quot;, 1\)}s, "ip.$ip menu fields");
+        ok($sd !~ m{&quot;(?:$ip|ip\.$ip)\.(?:country|asn|rir)&quot;}s && $sd !~ m{exportUnique\(&quot;$ip&quot;}s, "ip.$ip no made up fields");
     }
 # an IP field that isn't ip.X keeps <exp>.country
     $sdId = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("dhcp.requestIp == EXISTS!"));
