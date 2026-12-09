@@ -22,6 +22,7 @@ typedef struct {
     uint8_t   serverWhich;
     uint8_t   sawBanner;
     uint8_t   sawCommand;
+    uint8_t   startTls;     // 1 client sent AUTH TLS/SSL, 2 server said 234
 } FTPInfo_t;
 
 /******************************************************************************/
@@ -69,6 +70,15 @@ LOCAL int ftp_process_client_line(FTPInfo_t *ftp, ArkimeSession_t *session, cons
     if (argLen <= 0)
         return 0;
 
+    // AUTH TLS, AUTH SSL, AUTH TLS-C and AUTH TLS-P (RFC 4217), the TLS
+    // handshake starts after the server's 234
+    if (strcmp(cmd, "AUTH") == 0 && argLen >= 3 &&
+        (strncasecmp(arg, "TLS", 3) == 0 || strncasecmp(arg, "SSL", 3) == 0)) {
+        arkime_session_add_tag(session, "ftp:starttls");
+        ftp->startTls = 1;
+        return 0;
+    }
+
     if (strcmp(cmd, "USER") == 0) {
         arkime_field_string_add_lower(userField, session, arg, argLen);
     } else if (strcmp(cmd, "PASS") == 0) {
@@ -93,6 +103,11 @@ LOCAL void ftp_process_server_line(FTPInfo_t *ftp, ArkimeSession_t *session, con
 
     int code = (line[0] - '0') * 100 + (line[1] - '0') * 10 + (line[2] - '0');
     arkime_field_int_add(responseCodeField, session, code);
+
+    // Only AUTH is answered with 234, so the reply to an earlier pipelined
+    // command, or a banner that turns up late, doesn't decide it
+    if (ftp->startTls == 1 && line[3] == ' ' && code == 234)
+        ftp->startTls = 2;
 
     // Final reply text, skipping the per transfer 150/226 chatter
     if (line[3] == ' ' && len > 4 && code != 150 && code != 226)
@@ -120,6 +135,11 @@ LOCAL int ftp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
     FTPInfo_t *ftp = uw;
     GString *buf = ftp->line[which];
     int isServer = (which == ftp->serverWhich);
+
+    // After an accepted AUTH TLS the TLS handshake follows, hand it to the
+    // classifiers so the TLS parser takes over
+    if (ftp->startTls == 2 && arkime_parsers_classify_starttls(session, data, remaining, which))
+        return ARKIME_PARSER_UNREGISTER;
 
     while (remaining > 0) {
         const uint8_t *lineEnd = memchr(data, '\n', remaining);

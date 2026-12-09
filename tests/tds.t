@@ -1,4 +1,4 @@
-use Test::More tests => 214;
+use Test::More tests => 226;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -80,7 +80,8 @@ sub tds7 {
 ################################################################################
 # The two server answers mean different things. ENCRYPT_NOT_SUP is cleartext
 # throughout. ENCRYPT_OFF still puts the LOGIN7 inside TLS and only reverts
-# afterwards, so it gets its own tag and the parser stops at that point.
+# afterwards, so it gets its own tag. From that answer on only the TLS handshake
+# is read, nothing more is read as TDS.
     tds(14, "tags == tds:unencrypted");
     tds(2, "tags == tds:login-only-encryption");
     tds(1, "tags == tds:unencrypted && port.src == 51003");
@@ -162,9 +163,10 @@ sub tds7 {
 
 ################################################################################
 # TDS carries the TLS handshake that follows PRELOGIN inside 0x12 packets. The
-# server answering ENCRYPT_OFF means the login is inside TLS, so the parser
-# stops at that answer and never reaches the handshake: the 0x12 packets after
-# it are not read, and the first of them would decode as 99.99.4660.
+# server answering ENCRYPT_OFF means the login is inside TLS, so from that
+# answer on the 0x12 packets are unwrapped as TLS records and never read as
+# option lists. The first of them here would decode as 99.99.4660, and it isn't
+# a TLS handshake either, so the session isn't tls.
     tds(1, "protocols == tds && port.src == 51015");
     tds(1, "tds.version == 16.0.4000");
     tds(0, "tds.version == 99.99.4660");
@@ -180,11 +182,22 @@ sub tds7 {
     tds(1, "tds.version.cnt == 1 && port.src == 51025");
 
 # After the handshake the encrypted LOGIN7 is a bare TLS record, whose header
-# reads as a plausible TDS header. The parser stops at the server's answer
-# instead of walking it, so no session is wrongly tagged too long.
+# reads as a plausible TDS header. The parser hands the handshake in the 0x12
+# packets to the TLS parser and stops at the first bare record instead of
+# walking it, so no session is wrongly tagged too long.
     tds(1, "protocols == tds && port.src == 51023");
     tds(1, "tds.version == 15.0.2000");
     tds(0, "tags == tds:packet-too-long");
+
+# The handshake unwrapped from the 0x12 packets gives an encrypted login its
+# tls fields. 51015 has no handshake in its 0x12 packets, and the one sided
+# 51026 never shows the server's answer so its records aren't unwrapped.
+    tds(2, "protocols == tls");
+    tds(1, "protocols == tls && port.src == 51001");
+    tds(1, "tls.ja4 == t10i000000_000000000000_000000000000 && port.src == 51001");
+    tds(1, "protocols == tls && port.src == 51023");
+    tds(0, "protocols == tls && port.src == 51015");
+    tds(0, "protocols == tls && port.src == 51026");
 
 ################################################################################
 # A one sided or lossy capture: the client's PRELOGIN is there but the server's

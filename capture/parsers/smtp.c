@@ -53,6 +53,8 @@ typedef struct {
     ArkimeStringHead_t boundaries;
     char               state[2];
     char               needStatus[2];
+    uint8_t            pending[2];   // command lines since the other side last said anything
+    uint8_t            tlsSkip;      // replies still owed for commands pipelined before the STARTTLS
     GString           *line[2];
     gint               state64[2];
     guint              save64[2];
@@ -481,6 +483,9 @@ LOCAL int smtp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
     LOG("EMAILDEBUG: enter w:%d s:%d n:%d r:%d %.*s", which, *state, email->needStatus[(which + 1) % 2], remaining, remaining, data);
 #endif
 
+    // Whatever this side says answers the other side's lines so far
+    email->pending[(which + 1) % 2] = 0;
+
     while (remaining > 0) {
         switch (*state) {
         case EMAIL_AUTHPLAIN:
@@ -497,6 +502,10 @@ LOCAL int smtp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
 #ifdef EMAILDEBUG
             printf("%d %d cmd => %s\n", which, *state, line->str);
 #endif
+            const uint8_t pending = email->pending[which];
+            if (email->pending[which] < 255)
+                email->pending[which]++;
+
             if (email->inNtlmAuth) {
                 /* Server "334 TlRMTVN..." or bare client base64 line */
                 const char *b = line->str;
@@ -593,6 +602,7 @@ LOCAL int smtp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
                 arkime_session_add_tag(session, "smtp:starttls");
                 *state = EMAIL_TLS;
                 email->state[(which + 1) % 2] = EMAIL_TLS_OK;
+                email->tlsSkip = pending;
                 return 0;
             } else if (strncasecmp(line->str, "HELO ", 5) == 0 ||
                        strncasecmp(line->str, "EHLO ", 5) == 0) {
@@ -856,7 +866,25 @@ LOCAL int smtp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
 #ifdef EMAILDEBUG
             printf("%d %d tls_ok => %s\n", which, *state, line->str);
 #endif
-            *state = EMAIL_TLS;
+            // 220 goes ahead with TLS, a final 4xx or 5xx refuses it and both
+            // sides carry on in the clear. Replies have no tag to match to
+            // their command, so the replies owed for commands pipelined before
+            // the STARTTLS go by first, whatever they say. Any other line
+            // isn't the answer either, so keep waiting
+            const gboolean final = line->len >= 3 && (line->len == 3 || line->str[3] != '-');
+            if (final && email->tlsSkip > 0) {
+                email->tlsSkip--;
+                *state = EMAIL_TLS_OK;
+            } else if (final && memcmp(line->str, "220", 3) == 0) {
+                *state = EMAIL_TLS;
+            } else if (final && (line->str[0] == '4' || line->str[0] == '5')) {
+                g_string_truncate(email->line[(which + 1) % 2], 0);
+                *state = EMAIL_CMD;
+                email->state[(which + 1) % 2] = EMAIL_CMD;
+            } else {
+                *state = EMAIL_TLS_OK;
+            }
+            g_string_truncate(line, 0);
             if (*data != '\n')
                 continue;
             break;

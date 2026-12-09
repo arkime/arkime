@@ -56,7 +56,8 @@ LOCAL int mysql_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, 
         arkime_field_string_add_lower(userField, session, (char *)data + 36, ptr - (data + 36));
     }
 
-    if (data[5] & 0x08) { //CLIENT_SSL
+    if (data[5] & 0x08) { //CLIENT_SSL, the TLS handshake follows this SSLRequest
+        arkime_session_add_tag(session, "mysql:starttls");
         info->ssl = 1;
     } else {
         arkime_parsers_unregister(session, info);

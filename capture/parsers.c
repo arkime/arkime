@@ -50,6 +50,9 @@ uint64_t                 arkime_parsers_has_named_func;
 LOCAL uint16_t           namedFuncsMax = 0;
 LOCAL ArkimeNamedInfo_t *namedFuncsArr[MAX_NAMED_FUNCS];
 LOCAL GHashTable        *namedFuncsHash;
+LOCAL uint32_t          tlsClientHelloFunc;
+LOCAL uint32_t          tlsServerHelloFunc;
+LOCAL uint32_t          tlsServerCertificateFunc;
 LOCAL GHashTable        *subParserHash;
 /******************************************************************************/
 typedef struct {
@@ -1208,6 +1211,10 @@ void arkime_parsers_init()
     if (!namedFuncsHash)
         namedFuncsHash = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
 
+    tlsClientHelloFunc       = arkime_parsers_get_named_func("tls_process_client_hello");
+    tlsServerHelloFunc       = arkime_parsers_get_named_func("tls_process_server_hello");
+    tlsServerCertificateFunc = arkime_parsers_get_named_func("tls_process_server_certificate");
+
     subParserHash = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
 
     if (config.nodeClass)
@@ -2084,6 +2091,117 @@ int arkime_parser_buf_del(ArkimeParserBuf_t *pb, int which, int len)
         pb->len[which] -= len;
     }
     return 0;
+}
+/******************************************************************************/
+// A TLS handshake carried inside another protocol (OpenVPN control packets, TDS
+// PRELOGIN packets) can't go to the TLS parser as a byte stream. The caller
+// appends the inner TLS bytes for a direction to pb, this walks the complete
+// records and hands the handshake messages to the TLS parser's named functions.
+// A message that carries on in the next record is put back together first.
+// Returns ARKIME_PARSER_UNREGISTER once a record that isn't a handshake shows
+// the handshake is over, or the records can't be framed.
+int arkime_parsers_tls_handshake(ArkimeSession_t *session, ArkimeParserBuf_t *pb, int which)
+{
+    while (pb->len[which] >= 5) {
+        uint8_t *rec = pb->buf[which];
+
+        // ChangeCipherSpec, Alert or ApplicationData mean the handshake is done
+        if (rec[0] != 0x16)
+            return ARKIME_PARSER_UNREGISTER;
+
+        int reclen = (rec[3] << 8) | rec[4];
+        if (pb->len[which] < 5 + reclen)
+            return 0;
+
+        // Hand over every whole message in the record
+        int pos = 0;
+        while (reclen - pos >= 4) {
+            const uint8_t *hs = rec + 5 + pos;
+            const int      hlen = (hs[1] << 16) | (hs[2] << 8) | hs[3];
+            if (hlen > reclen - pos - 4)
+                break;
+
+            switch (hs[0]) {
+            case 1: // ClientHello, with its 4 byte handshake header
+                arkime_parsers_call_named_func(tlsClientHelloFunc, session, hs, hlen + 4, NULL);
+                break;
+            case 2: // ServerHello, body only
+                arkime_parsers_call_named_func(tlsServerHelloFunc, session, hs + 4, hlen, NULL);
+                break;
+            case 11: // Certificate, body only
+                arkime_parsers_call_named_func(tlsServerCertificateFunc, session, hs + 4, hlen, NULL);
+                break;
+            }
+            pos += 4 + hlen;
+        }
+
+        if (pos == reclen) {
+            arkime_parser_buf_del(pb, which, 5 + reclen);
+            continue;
+        }
+
+        // What is left is the start of a message that carries on in the next
+        // record. Make it a record of its own, the header goes over the end of
+        // what was just handled
+        if (pos > 0) {
+            reclen -= pos;
+            memmove(rec + pos, rec, 3);
+            rec[pos + 3] = reclen >> 8;
+            rec[pos + 4] = reclen;
+            arkime_parser_buf_del(pb, which, pos);
+            continue;
+        }
+
+        // A message this long could never be joined back together
+        if (reclen >= 4) {
+            const int hlen = (rec[6] << 16) | (rec[7] << 8) | rec[8];
+            if (4 + hlen > 0xffff || 5 + 4 + hlen > pb->bufMax)
+                return ARKIME_PARSER_UNREGISTER;
+        }
+
+        // Join the next record on to this one by dropping its header
+        const int after = pb->len[which] - 5 - reclen;
+        if (after < 5)
+            return 0;
+
+        uint8_t *next = rec + 5 + reclen;
+        if (next[0] != 0x16)
+            return ARKIME_PARSER_UNREGISTER;
+
+        const int nextlen = (next[3] << 8) | next[4];
+        if (reclen + nextlen > 0xffff)
+            return ARKIME_PARSER_UNREGISTER;
+        if (after < 5 + nextlen)
+            return 0;
+
+        memmove(next, next + 5, after - 5);
+        pb->len[which] -= 5;
+        reclen += nextlen;
+        rec[3] = reclen >> 8;
+        rec[4] = reclen;
+    }
+    return 0;
+}
+/******************************************************************************/
+// For a parser whose STARTTLS, or the like, has been accepted. When data is the
+// start of a TLS handshake record it goes to the classifiers so the TLS parser
+// takes over, and TRUE is returned so the caller can unregister. Anything else,
+// such as a reply to an earlier pipelined command, is left for the caller to
+// carry on parsing. The checks are the TLS classifier's, so a segment that only
+// has the start of the record header still goes over. A segment with just the
+// first byte of the record isn't enough to tell and is not handed off, the
+// classifiers need two bytes, that is left alone as real stacks don't send it.
+gboolean arkime_parsers_classify_starttls(ArkimeSession_t *session, const uint8_t *data, int remaining, int which)
+{
+    if (remaining < 2 || data[0] != 0x16 || data[1] != 0x03)
+        return FALSE;
+    if (remaining >= 3 && data[2] > 0x03)
+        return FALSE;
+    if (remaining >= 6 && data[5] != 1 && data[5] != 2)
+        return FALSE;
+
+    arkime_parsers_classify_tcp(session, data, remaining, which);
+    return TRUE;
 }
 /******************************************************************************/
 void arkime_parser_buf_skip(ArkimeParserBuf_t *pb, int which, int skip)

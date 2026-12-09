@@ -38,10 +38,6 @@
 
 extern ArkimeConfig_t        config;
 
-LOCAL uint32_t tls_process_client_hello_func;
-LOCAL uint32_t tls_process_server_hello_func;
-LOCAL uint32_t tls_process_server_certificate_func;
-
 #define OPENVPN_OPCODE_P_CONTROL_HARD_RESET_CLIENT_V2 7
 #define OPENVPN_OPCODE_P_CONTROL_HARD_RESET_SERVER_V2 8
 #define OPENVPN_OPCODE_P_CONTROL_V1                   4
@@ -93,64 +89,6 @@ LOCAL int openvpn_validate_client_hardreset(const uint8_t *data, int len)
             return -1;
     }
     return hmac;
-}
-/******************************************************************************/
-/* Walk the accumulated TLS stream for one direction and dispatch handshake
- * messages to the TLS parser. Slides any fully-consumed prefix off the buffer. */
-LOCAL int openvpn_consume_tls(OpenVPN_t *ov, ArkimeSession_t *session, int which)
-{
-    while (ov->tls->len[which] >= 5) {
-        BSB bsb;
-        BSB_INIT(bsb, ov->tls->buf[which], ov->tls->len[which]);
-
-        uint8_t  ctype = 0;
-        uint16_t reclen = 0;
-        BSB_IMPORT_u08(bsb, ctype);
-        BSB_IMPORT_skip(bsb, 2);    /* version */
-        BSB_IMPORT_u16(bsb, reclen);
-
-        /* Only handshake records (0x16) are interesting. Anything else --
-         * ChangeCipherSpec / Alert / ApplicationData -- means the TLS
-         * handshake is done; nothing more for us to extract. */
-        if (ctype != 0x16) {
-            return ARKIME_PARSER_UNREGISTER;
-        }
-        if (BSB_REMAINING(bsb) < reclen)
-            return 0;
-
-        BSB hsb;
-        BSB_IMPORT_bsb(bsb, hsb, reclen);
-
-        while (BSB_REMAINING(hsb) >= 4) {
-            const uint8_t *hstart = BSB_WORK_PTR(hsb);
-            uint8_t        htype = 0;
-            uint32_t       hlen = 0;
-            BSB_IMPORT_u08(hsb, htype);
-            BSB_IMPORT_u24(hsb, hlen);
-            const uint8_t *body;
-            BSB_IMPORT_ptr(hsb, body, hlen);
-            if (BSB_IS_ERROR(hsb)) {
-                return ARKIME_PARSER_UNREGISTER;
-            }
-            switch (htype) {
-            case 1: /* ClientHello -- expects the 4-byte handshake header included */
-                arkime_parsers_call_named_func(tls_process_client_hello_func,
-                                               session, hstart, hlen + 4, NULL);
-                break;
-            case 2: /* ServerHello -- body only */
-                arkime_parsers_call_named_func(tls_process_server_hello_func,
-                                               session, body, hlen, NULL);
-                break;
-            case 11: /* Certificate -- body only */
-                arkime_parsers_call_named_func(tls_process_server_certificate_func,
-                                               session, body, hlen, NULL);
-                break;
-            }
-        }
-
-        arkime_parser_buf_del(ov->tls, which, 5 + reclen);
-    }
-    return 0;
 }
 /******************************************************************************/
 /* Process one OpenVPN record body (starting at the opcode byte). */
@@ -208,7 +146,7 @@ LOCAL int openvpn_process_record(OpenVPN_t *ov, ArkimeSession_t *session,
     if (arkime_parser_buf_add(ov->tls, which, ssData, ssLen) < 0) {
         return ARKIME_PARSER_UNREGISTER;
     }
-    return openvpn_consume_tls(ov, session, which);
+    return arkime_parsers_tls_handshake(session, ov->tls, which);
 }
 /******************************************************************************/
 LOCAL int openvpn_parser(ArkimeSession_t *session, void *uw,
@@ -331,7 +269,4 @@ void arkime_parser_init()
                                            (const uint8_t *)"\x00\x56\x38", 3,
                                            openvpn_tcp_classify);
 
-    tls_process_client_hello_func       = arkime_parsers_get_named_func("tls_process_client_hello");
-    tls_process_server_hello_func       = arkime_parsers_get_named_func("tls_process_server_hello");
-    tls_process_server_certificate_func = arkime_parsers_get_named_func("tls_process_server_certificate");
 }

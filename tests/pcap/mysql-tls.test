@@ -146,6 +146,10 @@
      61
     ],
     "srcTTLCnt" : 1,
+    "tags" : [
+     "mysql:starttls"
+    ],
+    "tagsCnt" : 1,
     "tcpSynAckValidated" : true,
     "tcpSynValidated" : true,
     "tcpflags" : {

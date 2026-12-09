@@ -39860,9 +39860,10 @@
      "bindnameCnt" : 1,
      "op" : [
       "bind",
-      "bind_response"
+      "bind_response",
+      "unbind"
      ],
-     "opCnt" : 2,
+     "opCnt" : 3,
      "result" : [
       "invalidCredentials"
      ],
@@ -41836,9 +41837,10 @@
     ],
     "srcTTLCnt" : 1,
     "tags" : [
+     "mysql:starttls",
      "truncated-pcap"
     ],
-    "tagsCnt" : 1,
+    "tagsCnt" : 2,
     "tcpSynAckValidated" : true,
     "tcpSynValidated" : true,
     "tcpflags" : {

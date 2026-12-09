@@ -32,175 +32,303 @@ LOCAL const char *ldapResults[] = {
 };
 LOCAL  int authTypeField;
 
+typedef struct {
+    ArkimeParserBuf_t *pb;
+    uint8_t            done[2];      // this direction stopped being LDAP
+    uint8_t            startTls;     // 1 StartTLS asked, 2 accepted, 0 neither or refused
+    uint32_t           startTlsId;   // the messageID of the StartTLS request
+} LDAPInfo_t;
+
 /******************************************************************************/
-LOCAL void ldap_process(ArkimeSession_t *session, ArkimeParserBuf_t *ldap, int which)
+// The length of the LDAPMessage SEQUENCE at data, header included. Returns 1
+// and sets total and hdrLen, 0 when more bytes are needed to tell, or -1 when
+// it isn't the start of one.
+LOCAL int ldap_msg_len(const uint8_t *data, int len, uint32_t *total, uint32_t *hdrLen)
 {
-    BSB obsb, ibsb;
-    uint32_t opc, otag, olen;
+    if (data[0] != 0x30)
+        return -1;
+    if (len < 2)
+        return 0;
+
+    if (data[1] < 0x80) {
+        *hdrLen = 2;
+        *total = 2 + data[1];
+        return 1;
+    }
+
+    // Long form, LDAP never uses the indefinite form (0x80)
+    const int n = data[1] & 0x7f;
+    if (n == 0 || n > 4)
+        return -1;
+    if (len < 2 + n)
+        return 0;
+
+    uint32_t vlen = 0;
+    for (int i = 0; i < n; i++)
+        vlen = (vlen << 8) | data[2 + i];
+    if (vlen > 0x7fffffff - 6)
+        return -1;
+
+    *hdrLen = 2 + n;
+    *total = 2 + n + vlen;
+    return 1;
+}
+/******************************************************************************/
+// Decode one LDAPMessage, msg is the inside of its SEQUENCE. Returns FALSE when
+// it isn't one, so the direction isn't LDAP.
+LOCAL gboolean ldap_message(ArkimeSession_t *session, LDAPInfo_t *info, const uint8_t *msg, int msgLen)
+{
+    BSB ibsb;
     uint32_t ipc, itag, ilen;
     uint32_t protocolOp;
 
-    BSB_INIT(obsb, ldap->buf[which], ldap->len[which]);
-    ldap->len[which] = -1; // stop any calls for this direction
+    BSB_INIT(ibsb, msg, msgLen);
 
-    while (BSB_REMAINING(obsb) > 5) {
-        uint8_t *ovalue = arkime_parsers_asn_get_tlv(&obsb, &opc, &otag, &olen);
+    // messageID
+    const uint8_t *idvalue = arkime_parsers_asn_get_tlv(&ibsb, &ipc, &itag, &ilen);
+    if (!idvalue || ipc != 0 || itag != 2 || ilen == 0 || ilen > 4)
+        return FALSE;
+    uint32_t msgId = 0;
+    for (uint32_t i = 0; i < ilen; i++)
+        msgId = (msgId << 8) | idvalue[i];
 
-        BSB_INIT(ibsb, ovalue, olen);
+    // protocolOp, an APPLICATION class tag. UnbindRequest, DelRequest and
+    // AbandonRequest are a NULL, a DN and a messageID, not a SEQUENCE, so they
+    // are the ones that aren't constructed
+    if (BSB_REMAINING(ibsb) < 2 || (BSB_WORK_PTR(ibsb)[0] & 0xc0) != 0x40)
+        return FALSE;
+    uint8_t *ivalue = arkime_parsers_asn_get_tlv(&ibsb, &ipc, &protocolOp, &ilen);
+    if (!ivalue || protocolOp > 25)
+        return FALSE;
+    const gboolean primitive = protocolOp == 2 || protocolOp == 10 || protocolOp == 16;
+    if (ipc != (primitive ? 0 : 1))
+        return FALSE;
+    if (ldapOps[protocolOp])
+        arkime_field_string_add(opField, session, ldapOps[protocolOp], -1, TRUE);
 
-        // messageID
-        arkime_parsers_asn_get_tlv(&ibsb, &ipc, &itag, &ilen);
-        if (ipc != 0 || itag != 2)
-            return;
+    if (protocolOp == 0) {
+        BSB_INIT(ibsb, ivalue, ilen);
+        ivalue = arkime_parsers_asn_get_tlv(&ibsb, &ipc, &itag, &ilen); // version
+        if (!ivalue)
+            return TRUE;
 
-        // protocolOp
-        uint8_t *ivalue = arkime_parsers_asn_get_tlv(&ibsb, &ipc, &protocolOp, &ilen);
-        if (ipc != 1 || protocolOp > 25)
-            return;
-        if (ldapOps[protocolOp])
-            arkime_field_string_add(opField, session, ldapOps[protocolOp], -1, TRUE);
+        ivalue = arkime_parsers_asn_get_tlv(&ibsb, &ipc, &itag, &ilen); // name
+        if (!ivalue)
+            return TRUE;
+        if (ilen == 0) {
+            arkime_field_string_add(bindNameField, session, "<ROOT>", 6, TRUE);
+        } else {
+            arkime_field_string_add(bindNameField, session, (const char *)ivalue, ilen, TRUE);
+        }
+        ivalue = arkime_parsers_asn_get_tlv(&ibsb, &ipc, &itag, &ilen); // auth
+        if (!ivalue)
+            return TRUE;
 
-        if (protocolOp == 0) {
-            BSB_INIT(ibsb, ivalue, ilen);
-            ivalue = arkime_parsers_asn_get_tlv(&ibsb, &ipc, &itag, &ilen); // version
-            if (!ivalue)
-                continue;
-
-            ivalue = arkime_parsers_asn_get_tlv(&ibsb, &ipc, &itag, &ilen); // name
-            if (!ivalue)
-                continue;
-            if (ilen == 0) {
-                arkime_field_string_add(bindNameField, session, "<ROOT>", 6, TRUE);
-            } else {
-                arkime_field_string_add(bindNameField, session, (const char *)ivalue, ilen, TRUE);
-            }
-            ivalue = arkime_parsers_asn_get_tlv(&ibsb, &ipc, &itag, &ilen); // auth
-            if (!ivalue)
-                continue;
-
-            char str[100];
-            switch (itag) {
-            case 0:
-                if (ilen == 0)
-                    arkime_field_string_add(authTypeField, session, "none", 4, TRUE);
-                else
-                    arkime_field_string_add(authTypeField, session, "simple", 6, TRUE);
-                break;
-            case 3: {
-                arkime_field_string_add(authTypeField, session, "sasl", 4, TRUE);
-                /* SaslCredentials ::= SEQUENCE { mechanism LDAPString,
-                 *                                credentials OCTET STRING OPTIONAL }
-                 * Tag 3 is context-specific IMPLICIT, so the value is the inner
-                 * sequence contents directly. */
-                BSB sbsb;
-                BSB_INIT(sbsb, ivalue, ilen);
-                uint32_t spc, stag, slen;
-                const uint8_t *svalue = arkime_parsers_asn_get_tlv(&sbsb, &spc, &stag, &slen);
-                if (svalue && stag == 4) {
-                    svalue = arkime_parsers_asn_get_tlv(&sbsb, &spc, &stag, &slen);
-                    /* For now only handle NTLMSSP blobs delivered directly
-                     * (mechanism "NTLM"); SPNEGO/GSSAPI wrapping not yet
-                     * unwrapped. */
-                    if (svalue && stag == 4 && slen >= 8 &&
-                        memcmp(svalue, "NTLMSSP\0", 8) == 0) {
-                        arkime_parsers_ntlm_decode(session, svalue, slen);
-                    }
+        char str[100];
+        switch (itag) {
+        case 0:
+            if (ilen == 0)
+                arkime_field_string_add(authTypeField, session, "none", 4, TRUE);
+            else
+                arkime_field_string_add(authTypeField, session, "simple", 6, TRUE);
+            break;
+        case 3: {
+            arkime_field_string_add(authTypeField, session, "sasl", 4, TRUE);
+            /* SaslCredentials ::= SEQUENCE { mechanism LDAPString,
+             *                                credentials OCTET STRING OPTIONAL }
+             * Tag 3 is context-specific IMPLICIT, so the value is the inner
+             * sequence contents directly. */
+            BSB sbsb;
+            BSB_INIT(sbsb, ivalue, ilen);
+            uint32_t spc, stag, slen;
+            const uint8_t *svalue = arkime_parsers_asn_get_tlv(&sbsb, &spc, &stag, &slen);
+            if (svalue && stag == 4) {
+                svalue = arkime_parsers_asn_get_tlv(&sbsb, &spc, &stag, &slen);
+                /* For now only handle NTLMSSP blobs delivered directly
+                 * (mechanism "NTLM"); SPNEGO/GSSAPI wrapping not yet
+                 * unwrapped. */
+                if (svalue && stag == 4 && slen >= 8 &&
+                    memcmp(svalue, "NTLMSSP\0", 8) == 0) {
+                    arkime_parsers_ntlm_decode(session, svalue, slen);
                 }
-                break;
             }
-            case 10:
-                arkime_field_string_add(authTypeField, session, "ntlmsspNegotiate", 16, TRUE); // from wireshark
-                arkime_parsers_ntlm_decode(session, ivalue, ilen);
-                break;
-            case 11:
-                arkime_field_string_add(authTypeField, session, "ntlmsspAuth", 11, TRUE); // from wireshark
-                arkime_parsers_ntlm_decode(session, ivalue, ilen);
-                break;
-            default:
-                snprintf(str, sizeof(str), "%d", (int)itag);
-                arkime_field_string_add(authTypeField, session, str, -1, TRUE);
+            break;
+        }
+        case 10:
+            arkime_field_string_add(authTypeField, session, "ntlmsspNegotiate", 16, TRUE); // from wireshark
+            arkime_parsers_ntlm_decode(session, ivalue, ilen);
+            break;
+        case 11:
+            arkime_field_string_add(authTypeField, session, "ntlmsspAuth", 11, TRUE); // from wireshark
+            arkime_parsers_ntlm_decode(session, ivalue, ilen);
+            break;
+        default:
+            snprintf(str, sizeof(str), "%d", (int)itag);
+            arkime_field_string_add(authTypeField, session, str, -1, TRUE);
 
+        }
+    } else if (protocolOp == 1) {
+        /* BindResponse: look for NTLMSSP Type 2 challenge in either the
+         * matchedDN field (AD hack) or the [7] serverSaslCreds field. */
+        BSB rbsb;
+        BSB_INIT(rbsb, ivalue, ilen);
+        uint32_t rpc, rtag, rlen;
+        // resultCode (ENUMERATED)
+        const uint8_t *rcvalue = arkime_parsers_asn_get_tlv(&rbsb, &rpc, &rtag, &rlen);
+        if (rcvalue && rtag == 10 && rlen == 1 && rcvalue[0] < ARRAY_LEN(ldapResults) && ldapResults[rcvalue[0]])
+            arkime_field_string_add(resultField, session, ldapResults[rcvalue[0]], -1, TRUE);
+        // matchedDN (OCTET STRING)
+        const uint8_t *rvalue = arkime_parsers_asn_get_tlv(&rbsb, &rpc, &rtag, &rlen);
+        if (rvalue && rlen >= 8 && memcmp(rvalue, "NTLMSSP\0", 8) == 0) {
+            arkime_parsers_ntlm_decode(session, rvalue, rlen);
+        }
+        // diagnosticMessage (OCTET STRING)
+        arkime_parsers_asn_get_tlv(&rbsb, &rpc, &rtag, &rlen);
+        // optional referral [3] or serverSaslCreds [7]
+        while (BSB_REMAINING(rbsb) > 2) {
+            rvalue = arkime_parsers_asn_get_tlv(&rbsb, &rpc, &rtag, &rlen);
+            if (!rvalue)
+                break;
+            if (rtag == 7 && rlen >= 8 &&
+                memcmp(rvalue, "NTLMSSP\0", 8) == 0) {
+                arkime_parsers_ntlm_decode(session, rvalue, rlen);
+                break;
             }
-        } else if (protocolOp == 1) {
-            /* BindResponse: look for NTLMSSP Type 2 challenge in either the
-             * matchedDN field (AD hack) or the [7] serverSaslCreds field. */
+        }
+    } else if (protocolOp == 23) {
+        // ExtendedRequest, only StartTLS (RFC 4511 4.14) switches what follows to TLS
+        BSB ebsb;
+        BSB_INIT(ebsb, ivalue, ilen);
+        uint32_t epc, etag, elen;
+        const uint8_t *evalue = arkime_parsers_asn_get_tlv(&ebsb, &epc, &etag, &elen); // requestName
+        if (!evalue || etag != 0 || elen != 22 || memcmp(evalue, "1.3.6.1.4.1.1466.20037", 22) != 0)
+            return TRUE;
+
+        arkime_session_add_tag(session, "ldap:starttls");
+        info->startTls = 1;
+        info->startTlsId = msgId;
+    } else if (protocolOp == 24) {
+        // ExtendedResponse, the resultCode of the one that answers the StartTLS
+        // says whether TLS follows
+        if (info->startTls == 1 && msgId == info->startTlsId) {
             BSB rbsb;
             BSB_INIT(rbsb, ivalue, ilen);
             uint32_t rpc, rtag, rlen;
-            // resultCode (ENUMERATED)
             const uint8_t *rcvalue = arkime_parsers_asn_get_tlv(&rbsb, &rpc, &rtag, &rlen);
-            if (rcvalue && rtag == 10 && rlen == 1 && rcvalue[0] < ARRAY_LEN(ldapResults) && ldapResults[rcvalue[0]])
-                arkime_field_string_add(resultField, session, ldapResults[rcvalue[0]], -1, TRUE);
-            // matchedDN (OCTET STRING)
-            const uint8_t *rvalue = arkime_parsers_asn_get_tlv(&rbsb, &rpc, &rtag, &rlen);
-            if (rvalue && rlen >= 8 && memcmp(rvalue, "NTLMSSP\0", 8) == 0) {
-                arkime_parsers_ntlm_decode(session, rvalue, rlen);
-            }
-            // diagnosticMessage (OCTET STRING)
-            arkime_parsers_asn_get_tlv(&rbsb, &rpc, &rtag, &rlen);
-            // optional referral [3] or serverSaslCreds [7]
-            while (BSB_REMAINING(rbsb) > 2) {
-                rvalue = arkime_parsers_asn_get_tlv(&rbsb, &rpc, &rtag, &rlen);
-                if (!rvalue)
-                    break;
-                if (rtag == 7 && rlen >= 8 &&
-                    memcmp(rvalue, "NTLMSSP\0", 8) == 0) {
-                    arkime_parsers_ntlm_decode(session, rvalue, rlen);
-                    break;
-                }
-            }
-        } else if (protocolOp == 23) {
-            int len = BSB_REMAINING(obsb);
-            if (len > 0) {
-                arkime_parsers_classify_tcp(session, BSB_WORK_PTR(obsb), len, which);
-                arkime_packet_process_data(session, BSB_WORK_PTR(obsb), len, which);
-            }
-            return;
-        } else if (protocolOp == 24) {
-            int len = BSB_REMAINING(obsb);
-            if (len > 0) {
-                arkime_packet_process_data(session, BSB_WORK_PTR(obsb), len, which);
-            }
+            if (rcvalue && rtag == 10 && rlen == 1)
+                info->startTls = (rcvalue[0] == 0) ? 2 : 0;
         }
     }
+    return TRUE;
+}
+/******************************************************************************/
+// Too big to keep, a large search result or the like. Note the operation from
+// the start of it so the rest can be skipped. Returns FALSE when the start
+// isn't a messageID and a known operation, so it isn't LDAP and a length of up
+// to 2 GB isn't skipped on the strength of a single 0x30.
+LOCAL gboolean ldap_big_message(ArkimeSession_t *session, const uint8_t *data, int len, uint32_t hdrLen)
+{
+    uint32_t pos = hdrLen;
+
+    if ((int)pos + 2 > len || data[pos] != 0x02 || data[pos + 1] == 0 || data[pos + 1] > 4)
+        return FALSE;
+    pos += 2 + data[pos + 1];
+
+    // Only an operation with contents gets this big, so it is constructed
+    if ((int)pos >= len || (data[pos] & 0xe0) != 0x60)
+        return FALSE;
+
+    const uint32_t protocolOp = data[pos] & 0x1f;
+    if (protocolOp >= ARRAY_LEN(ldapOps) || !ldapOps[protocolOp])
+        return FALSE;
+
+    arkime_field_string_add(opField, session, ldapOps[protocolOp], -1, TRUE);
+    return TRUE;
+}
+/******************************************************************************/
+LOCAL int ldap_done(LDAPInfo_t *info, int which)
+{
+    info->done[which] = 1;
+    return info->done[(which + 1) % 2] ? ARKIME_PARSER_UNREGISTER : 0;
 }
 /******************************************************************************/
 LOCAL int ldap_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int remaining, int which)
 {
-    ArkimeParserBuf_t     *ldap          = uw;
+    LDAPInfo_t        *info = uw;
+    ArkimeParserBuf_t *pb = info->pb;
 
-    if (ldap->len[which] == -1) { // Stop recursion
+    // After a StartTLS that wasn't refused the client's next bytes are the
+    // TLS handshake, hand them to the classifiers so the TLS parser takes over.
+    // The server's answer isn't waited for, a capture can be missing it.
+    if (info->startTls && arkime_parsers_classify_starttls(session, data, remaining, which))
+        return ARKIME_PARSER_UNREGISTER;
+
+    if (info->done[which])
         return 0;
-    }
 
-    // Copy the data we have
-    if (arkime_parser_buf_add(ldap, which, data, remaining) == -1) {
-        ldap->len[which] = -1;
-        if (ldap->len[(which + 1) % 2] == -1)
-            return ARKIME_PARSER_UNREGISTER;
-        return 0;
-    }
+    if (arkime_parser_buf_add(pb, which, data, remaining) < 0)
+        return ldap_done(info, which);
 
-    if (ldap->len[which] > 6000) {
-        ldap_process(session, ldap, which);
-        if (ldap->len[(which + 1) % 2] == -1) // If other direction is finished then unregister
-            arkime_parsers_unregister(session, ldap);
+    // Decode every whole message, keep a partial one for the next packet
+    while (pb->len[which] > 0) {
+        uint32_t total = 0, hdrLen = 0;
+        const int r = ldap_msg_len(pb->buf[which], pb->len[which], &total, &hdrLen);
+        if (r < 0)
+            return ldap_done(info, which);
+        if (r == 0)
+            break;
+
+        if (total > pb->bufMax) {
+            // The operation comes after a messageID of up to 6 bytes, wait
+            // for it when a packet ends right after the start of the message
+            if (pb->len[which] < (int)hdrLen + 7)
+                break;
+            if (!ldap_big_message(session, pb->buf[which], pb->len[which], hdrLen))
+                return ldap_done(info, which);
+            arkime_parser_buf_skip(pb, which, total);
+            continue;
+        }
+        if ((int)total > pb->len[which])
+            break;
+
+        if (!ldap_message(session, info, pb->buf[which] + hdrLen, total - hdrLen))
+            return ldap_done(info, which);
+
+        arkime_parser_buf_del(pb, which, total);
     }
 
     return 0;
 }
 /******************************************************************************/
-LOCAL void ldap_save(ArkimeSession_t *session, void *uw, int UNUSED(final))
+// When the session ends with only the start of a message, the capture missing
+// the rest or a sender that got its length wrong, decode what there is. The
+// lengths inside are cut to what is there. Only the final save, a message the
+// rest of can still arrive would otherwise be decoded twice.
+LOCAL void ldap_save(ArkimeSession_t *session, void *uw, int final)
 {
-    ArkimeParserBuf_t     *ldap          = uw;
+    LDAPInfo_t        *info = uw;
+    ArkimeParserBuf_t *pb = info->pb;
 
-    if (ldap->len[0] > 5) {
-        ldap_process(session, ldap, 0);
-    }
+    if (!final)
+        return;
 
-    if (ldap->len[1] > 5) {
-        ldap_process(session, ldap, 1);
+    for (int which = 0; which < 2; which++) {
+        if (info->done[which] || pb->len[which] <= 0)
+            continue;
+
+        uint32_t total = 0, hdrLen = 0;
+        if (ldap_msg_len(pb->buf[which], pb->len[which], &total, &hdrLen) == 1 && (int)hdrLen < pb->len[which])
+            ldap_message(session, info, pb->buf[which] + hdrLen, pb->len[which] - hdrLen);
+        pb->len[which] = 0;
     }
+}
+/******************************************************************************/
+LOCAL void ldap_free(ArkimeSession_t UNUSED(*session), void *uw)
+{
+    LDAPInfo_t *info = uw;
+
+    arkime_parser_buf_free(info->pb);
+    ARKIME_TYPE_FREE(LDAPInfo_t, info);
 }
 /******************************************************************************/
 LOCAL void ldap_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
@@ -233,9 +361,12 @@ LOCAL void ldap_classify(ArkimeSession_t *session, const uint8_t *data, int len,
             return;
 
         arkime_session_add_protocol(session, "ldap");
-        ArkimeParserBuf_t  *ldap = arkime_parser_buf_create();
+        // Binds can carry SASL tokens of a few KB, only bigger messages, search
+        // results mostly, are skipped
+        LDAPInfo_t *info = ARKIME_TYPE_ALLOC0(LDAPInfo_t);
+        info->pb = arkime_parser_buf_create2(2048, 65535);
 
-        arkime_parsers_register2(session, ldap_parser, ldap, arkime_parser_buf_session_free, ldap_save);
+        arkime_parsers_register2(session, ldap_parser, info, ldap_free, ldap_save);
     }
 }
 /******************************************************************************/

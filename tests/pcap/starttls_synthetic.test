@@ -1,0 +1,10059 @@
+{
+ "sessions3" : [
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750400,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 274
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 1134,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 143
+    },
+    "dstPayload8" : "2a204f4b205b4341",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400000000,
+    "http" : {
+     "host" : [
+      "imap.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400000749,
+    "length" : 749,
+    "network" : {
+     "bytes" : 1894,
+     "community_id" : "1:TVvxzr6Pw2cZCVtU+5se8uPfzmU=",
+     "packets" : 16
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     152,
+     85,
+     145,
+     83,
+     103,
+     196,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     24,
+     94,
+     164,
+     234,
+     386,
+     471,
+     616,
+     699,
+     802,
+     998,
+     1583,
+     1704,
+     1825,
+     1964,
+     2034,
+     2104
+    ],
+    "packetRange" : {
+     "gte" : 1700400000000,
+     "lte" : 1700400000749
+    },
+    "protocol" : [
+     "imap",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 756
+    },
+    "source" : {
+     "bytes" : 760,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 9,
+     "port" : 43001
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "6131204341504142",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "imap:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 10,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 1030
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 61
+    },
+    "destination" : {
+     "bytes" : 465,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 143
+    },
+    "dstPayload8" : "2a204f4b20696d61",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "email" : {
+     "folder" : [
+      "INBOX-refused"
+     ],
+     "folderCnt" : 1
+    },
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400010000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400010599,
+    "length" : 599,
+    "network" : {
+     "bytes" : 904,
+     "community_id" : "1:TZW8lbDxv8p8AHqRVL3BqxsK9mc=",
+     "packets" : 13
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     111,
+     83,
+     98,
+     93,
+     93,
+     95,
+     119,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     2174,
+     2244,
+     2314,
+     2384,
+     2495,
+     2578,
+     2676,
+     2769,
+     2862,
+     2957,
+     3076,
+     3146,
+     3216
+    ],
+    "packetRange" : {
+     "gte" : 1700400010000,
+     "lte" : 1700400010599
+    },
+    "protocol" : [
+     "imap",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 141
+    },
+    "source" : {
+     "bytes" : 439,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 43002
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "6131205354415254",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "imap:starttls"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 7,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 202
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750380,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 258
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 1050,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 110
+    },
+    "dstPayload8" : "2b4f4b20706f7033",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400020000,
+    "http" : {
+     "host" : [
+      "pop3.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400020749,
+    "length" : 749,
+    "network" : {
+     "bytes" : 1794,
+     "community_id" : "1:SV13b92m0sKmaX0UUScKSlJK9ac=",
+     "packets" : 16
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     105,
+     76,
+     114,
+     76,
+     97,
+     196,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     3286,
+     3356,
+     3426,
+     3496,
+     3601,
+     3677,
+     3791,
+     3867,
+     3964,
+     4160,
+     4745,
+     4866,
+     4987,
+     5126,
+     5196,
+     5266
+    ],
+    "packetRange" : {
+     "gte" : 1700400020000,
+     "lte" : 1700400020749
+    },
+    "protocol" : [
+     "pop3",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 672
+    },
+    "source" : {
+     "bytes" : 744,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 9,
+     "port" : 43003
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "434150410d0a5354",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "pop3:starttls",
+     "yara:Pop3Yara",
+     "yara:tag1",
+     "yara:tag2"
+    ],
+    "tagsCnt" : 5,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 10,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 930
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 25
+    },
+    "destination" : {
+     "bytes" : 338,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 110
+    },
+    "dstPayload8" : "2b4f4b20706f7033",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400030000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400030500,
+    "length" : 500,
+    "network" : {
+     "bytes" : 687,
+     "community_id" : "1:QtW8dAHq+kYhPTHYTfkn4a8qsGM=",
+     "packets" : 11
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     105,
+     76,
+     98,
+     89,
+     75,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     5336,
+     5406,
+     5476,
+     5546,
+     5651,
+     5727,
+     5825,
+     5914,
+     5989,
+     6059,
+     6129
+    ],
+    "packetRange" : {
+     "gte" : 1700400030000,
+     "lte" : 1700400030500
+    },
+    "protocol" : [
+     "pop3",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 68
+    },
+    "source" : {
+     "bytes" : 349,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 43004
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "53544c530d0a5553",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "pop3:starttls",
+     "yara:Pop3Yara",
+     "yara:tag1",
+     "yara:tag2"
+    ],
+    "tagsCnt" : 4,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 5,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 93,
+    "user" : [
+     "pop3-refused"
+    ],
+    "userCnt" : 1
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750360,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 252
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 837,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 5432
+    },
+    "dstPayload8" : "5316030301fe0200",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400040000,
+    "http" : {
+     "host" : [
+      "db.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400040599,
+    "length" : 599,
+    "network" : {
+     "bytes" : 1521,
+     "community_id" : "1:egnQUtFKjTy7bFZd2zzvq+Oh1Bw=",
+     "packets" : 13
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     78,
+     71,
+     194,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     6199,
+     6269,
+     6339,
+     6409,
+     6487,
+     6558,
+     6752,
+     7337,
+     7458,
+     7579,
+     7718,
+     7788,
+     7858
+    ],
+    "packetRange" : {
+     "gte" : 1700400040000,
+     "lte" : 1700400040599
+    },
+    "protocol" : [
+     "postgresql",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 567
+    },
+    "source" : {
+     "bytes" : 684,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43005
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "0000000804d2162f",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "postgresql:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 7,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 819
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 74
+    },
+    "destination" : {
+     "bytes" : 226,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 4,
+     "port" : 5432
+    },
+    "dstPayload8" : "4e52000000080000",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400050000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400050450,
+    "length" : 450,
+    "network" : {
+     "bytes" : 624,
+     "community_id" : "1:ENKko9U1ydodXJZXi0DAuW8cd2Y=",
+     "packets" : 10
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     78,
+     71,
+     136,
+     79,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     7928,
+     7998,
+     8068,
+     8138,
+     8216,
+     8287,
+     8423,
+     8502,
+     8572,
+     8642
+    ],
+    "packetRange" : {
+     "gte" : 1700400050000,
+     "lte" : 1700400050450
+    },
+    "postgresql" : {
+     "app" : "psql",
+     "db" : "refuseddb",
+     "user" : "pg-refused"
+    },
+    "protocol" : [
+     "postgresql",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 10
+    },
+    "source" : {
+     "bytes" : 398,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 43006
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "0000000804d2162f",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "postgresql:starttls"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 4,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 84
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750340,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 280
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 923,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 3306
+    },
+    "dstPayload8" : "530000000a382e30",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400060000,
+    "http" : {
+     "host" : [
+      "db.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400060599,
+    "length" : 599,
+    "mysql" : {
+     "version" : "8.0.36-starttls"
+    },
+    "network" : {
+     "bytes" : 1635,
+     "community_id" : "1:xTw3i0iEr8Q0ErT47r22ZfldjIg=",
+     "packets" : 13
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     157,
+     106,
+     194,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     8712,
+     8782,
+     8852,
+     8922,
+     9079,
+     9185,
+     9379,
+     9964,
+     10085,
+     10206,
+     10345,
+     10415,
+     10485
+    ],
+    "packetRange" : {
+     "gte" : 1700400060000,
+     "lte" : 1700400060599
+    },
+    "protocol" : [
+     "mysql",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 653
+    },
+    "source" : {
+     "bytes" : 712,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43007
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "20000001008a0f00",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "mysql:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 7,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 933
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 95
+    },
+    "destination" : {
+     "bytes" : 314,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 4,
+     "port" : 3306
+    },
+    "dstPayload8" : "530000000a382e30",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400070000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400070400,
+    "length" : 400,
+    "mysql" : {
+     "user" : "mysql-cleartext",
+     "version" : "8.0.36-starttls"
+    },
+    "network" : {
+     "bytes" : 679,
+     "community_id" : "1:qkBpD6lGY1n1knSTwwEoUs6Fg2k=",
+     "packets" : 9
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     157,
+     165,
+     81,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     10555,
+     10625,
+     10695,
+     10765,
+     10922,
+     11087,
+     11168,
+     11238,
+     11308
+    ],
+    "packetRange" : {
+     "gte" : 1700400070000,
+     "lte" : 1700400070400
+    },
+    "protocol" : [
+     "mysql",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 98
+    },
+    "source" : {
+     "bytes" : 365,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 43008
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "5b00000100820f00",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 3,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 193
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750320,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 277
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 874,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 389
+    },
+    "dstPayload8" : "3024020101781f0a",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400080000,
+    "http" : {
+     "host" : [
+      "ldap.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400080599,
+    "ldap" : {
+     "op" : [
+      "extended",
+      "extended_response"
+     ],
+     "opCnt" : 2
+    },
+    "length" : 599,
+    "network" : {
+     "bytes" : 1583,
+     "community_id" : "1:jrbzocFSSDP4tiYkCBoQ0tov3kA=",
+     "packets" : 13
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     101,
+     108,
+     196,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     11378,
+     11448,
+     11518,
+     11588,
+     11689,
+     11797,
+     11993,
+     12578,
+     12699,
+     12820,
+     12959,
+     13029,
+     13099
+    ],
+    "packetRange" : {
+     "gte" : 1700400080000,
+     "lte" : 1700400080599
+    },
+    "protocol" : [
+     "ldap",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 604
+    },
+    "source" : {
+     "bytes" : 709,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43009
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "301d020101771880",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "ldap:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 7,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 881
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 91
+    },
+    "destination" : {
+     "bytes" : 244,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 4,
+     "port" : 389
+    },
+    "dstPayload8" : "300c02010178070a",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400090000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400090450,
+    "ldap" : {
+     "authtype" : [
+      "simple"
+     ],
+     "authtypeCnt" : 1,
+     "bindname" : [
+      "cn=whoami-then-bind,dc=starttls,dc=test"
+     ],
+     "bindnameCnt" : 1,
+     "op" : [
+      "bind",
+      "bind_response",
+      "extended",
+      "extended_response"
+     ],
+     "opCnt" : 4,
+     "result" : [
+      "success"
+     ],
+     "resultCnt" : 1
+    },
+    "length" : 450,
+    "network" : {
+     "bytes" : 659,
+     "community_id" : "1:DPtXKD5FzDgo6bg5L/c8SNbotCY=",
+     "packets" : 10
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     102,
+     84,
+     129,
+     84,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     13169,
+     13239,
+     13309,
+     13379,
+     13481,
+     13565,
+     13694,
+     13778,
+     13848,
+     13918
+    ],
+    "packetRange" : {
+     "gte" : 1700400090000,
+     "lte" : 1700400090450
+    },
+    "protocol" : [
+     "ldap",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 28
+    },
+    "source" : {
+     "bytes" : 415,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 43010
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "301e020101771980",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 4,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 119
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750300,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 283
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 1064,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 25
+    },
+    "dstPayload8" : "323230206d61696c",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "email" : {
+     "smtpHello" : [
+      "client.starttls.test"
+     ],
+     "smtpHelloCnt" : 1
+    },
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400100000,
+    "http" : {
+     "host" : [
+      "mail.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400100749,
+    "length" : 749,
+    "network" : {
+     "bytes" : 1833,
+     "community_id" : "1:pcF6rtuuKYl59dow+UMPuHQbIsI=",
+     "packets" : 16
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     106,
+     97,
+     124,
+     80,
+     100,
+     196,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     13988,
+     14058,
+     14128,
+     14198,
+     14304,
+     14401,
+     14525,
+     14605,
+     14705,
+     14901,
+     15486,
+     15607,
+     15728,
+     15867,
+     15937,
+     16007
+    ],
+    "packetRange" : {
+     "gte" : 1700400100000,
+     "lte" : 1700400100749
+    },
+    "protocol" : [
+     "smtp",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 686
+    },
+    "source" : {
+     "bytes" : 769,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 9,
+     "port" : 43011
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "45484c4f20636c69",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "smtp:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 10,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 969
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 121
+    },
+    "destination" : {
+     "bytes" : 564,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 25
+    },
+    "dstPayload8" : "323230206d61696c",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "email" : {
+     "dst" : [
+      "rcpt-refused@starttls.test"
+     ],
+     "dstCnt" : 1,
+     "smtpHello" : [
+      "client.starttls.test"
+     ],
+     "smtpHelloCnt" : 1,
+     "src" : [
+      "smtp-refused@starttls.test"
+     ],
+     "srcCnt" : 1
+    },
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400110000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400110799,
+    "length" : 799,
+    "network" : {
+     "bytes" : 1171,
+     "community_id" : "1:ro9q9+vnkfXO1lRlMXmqr9pV9Pg=",
+     "packets" : 17
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     106,
+     97,
+     94,
+     80,
+     99,
+     110,
+     84,
+     108,
+     84,
+     76,
+     85,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     16077,
+     16147,
+     16217,
+     16287,
+     16393,
+     16490,
+     16584,
+     16664,
+     16763,
+     16873,
+     16957,
+     17065,
+     17149,
+     17225,
+     17310,
+     17380,
+     17450
+    ],
+    "packetRange" : {
+     "gte" : 1700400110000,
+     "lte" : 1700400110799
+    },
+    "protocol" : [
+     "smtp",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 132
+    },
+    "source" : {
+     "bytes" : 607,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 9,
+     "port" : 43012
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "45484c4f20636c69",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "smtp:starttls"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 11,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 253
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "adb" : {
+     "command" : [
+      "cnxn",
+      "stls"
+     ],
+     "commandCnt" : 2,
+     "maxpayload" : [
+      "262144"
+     ],
+     "maxpayloadCnt" : 1,
+     "systemtype" : [
+      "host"
+     ],
+     "systemtypeCnt" : 1,
+     "version" : [
+      "0x01000001"
+     ],
+     "versionCnt" : 1
+    },
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750280,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 300
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 860,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 5555
+    },
+    "dstPayload8" : "53544c5300000001",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400120000,
+    "http" : {
+     "host" : [
+      "adb.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400120649,
+    "length" : 649,
+    "network" : {
+     "bytes" : 1646,
+     "community_id" : "1:0gi6Oge1d9dHRh5Dew8cuLln0wo=",
+     "packets" : 14
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     101,
+     94,
+     94,
+     195,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     17520,
+     17590,
+     17660,
+     17730,
+     17831,
+     17925,
+     18019,
+     18214,
+     18799,
+     18920,
+     19041,
+     19180,
+     19250,
+     19320
+    ],
+    "packetRange" : {
+     "gte" : 1700400120000,
+     "lte" : 1700400120649
+    },
+    "protocol" : [
+     "adb",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 590
+    },
+    "source" : {
+     "bytes" : 786,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 9,
+     "port" : 43013
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "434e584e01000001",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "adb:tls",
+     "adb:tls-encrypted",
+     "cert:self-signed"
+    ],
+    "tagsCnt" : 3,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 8,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 890
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750270,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 255
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 961,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 21
+    },
+    "dstPayload8" : "323230206674702e",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400130000,
+    "ftp" : {
+     "banner" : [
+      "ftp.starttls.test FTP server ready"
+     ],
+     "bannerCnt" : 1,
+     "command" : [
+      "AUTH"
+     ],
+     "commandCnt" : 1,
+     "responseCode" : [
+      "220",
+      "234"
+     ],
+     "responseCodeCnt" : 2,
+     "responseMsg" : [
+      "220 ftp.starttls.test FTP server ready",
+      "234 Proceed with negotiation."
+     ],
+     "responseMsgCnt" : 2
+    },
+    "http" : {
+     "host" : [
+      "ftp.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400130649,
+    "length" : 649,
+    "network" : {
+     "bytes" : 1648,
+     "community_id" : "1:Q9jda7CPaVskFBtacUXNisn9Y5s=",
+     "packets" : 14
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     110,
+     80,
+     101,
+     195,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     19390,
+     19460,
+     19530,
+     19600,
+     19710,
+     19790,
+     19891,
+     20086,
+     20671,
+     20792,
+     20913,
+     21052,
+     21122,
+     21192
+    ],
+    "packetRange" : {
+     "gte" : 1700400130000,
+     "lte" : 1700400130649
+    },
+    "protocol" : [
+     "ftp",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 637
+    },
+    "source" : {
+     "bytes" : 687,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43014
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "4155544820544c53",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "ftp:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 8,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 892
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 28
+    },
+    "destination" : {
+     "bytes" : 370,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 21
+    },
+    "dstPayload8" : "323230206674702e",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400140000,
+    "ftp" : {
+     "banner" : [
+      "ftp.starttls.test FTP server ready"
+     ],
+     "bannerCnt" : 1,
+     "command" : [
+      "AUTH",
+      "USER"
+     ],
+     "commandCnt" : 2,
+     "responseCode" : [
+      "220",
+      "331",
+      "534"
+     ],
+     "responseCodeCnt" : 3,
+     "responseMsg" : [
+      "220 ftp.starttls.test FTP server ready",
+      "331 Please specify the password.",
+      "534 Policy requires SSL."
+     ],
+     "responseMsgCnt" : 3
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400140500,
+    "length" : 500,
+    "network" : {
+     "bytes" : 722,
+     "community_id" : "1:zZUB+vNV48kUQuFffwrqp5FnkZY=",
+     "packets" : 11
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     110,
+     80,
+     96,
+     88,
+     104,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     21262,
+     21332,
+     21402,
+     21472,
+     21582,
+     21662,
+     21758,
+     21846,
+     21950,
+     22020,
+     22090
+    ],
+    "packetRange" : {
+     "gte" : 1700400140000,
+     "lte" : 1700400140500
+    },
+    "protocol" : [
+     "ftp",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 100
+    },
+    "source" : {
+     "bytes" : 352,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 43015
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "4155544820544c53",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "ftp:starttls"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 5,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 128,
+    "user" : [
+     "ftp-refused"
+    ],
+    "userCnt" : 1
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750250,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 295
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 855,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 3389
+    },
+    "dstPayload8" : "030000130ed00000",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400150000,
+    "http" : {
+     "host" : [
+      "rdp.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400150599,
+    "length" : 599,
+    "network" : {
+     "bytes" : 1582,
+     "community_id" : "1:GDueT4YtRmI0GfZznUOAqXY3zkE=",
+     "packets" : 13
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     120,
+     89,
+     195,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     22160,
+     22230,
+     22300,
+     22370,
+     22490,
+     22579,
+     22774,
+     23359,
+     23480,
+     23601,
+     23740,
+     23810,
+     23880
+    ],
+    "packetRange" : {
+     "gte" : 1700400150000,
+     "lte" : 1700400150599
+    },
+    "protocol" : [
+     "rdp",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "rdp" : {
+     "requestedProtocols" : [
+      "nla",
+      "nla-ext",
+      "ssl"
+     ],
+     "requestedProtocolsCnt" : 3,
+     "selectedProtocol" : [
+      "nla"
+     ],
+     "selectedProtocolCnt" : 1
+    },
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 585
+    },
+    "source" : {
+     "bytes" : 727,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43016
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "030000322de00000",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 7,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 880,
+    "user" : [
+     "rdp-accepted"
+    ],
+    "userCnt" : 1
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 50
+    },
+    "destination" : {
+     "bytes" : 181,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 3389
+    },
+    "dstPayload8" : "030000130ed00000",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400160000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400160350,
+    "length" : 350,
+    "network" : {
+     "bytes" : 501,
+     "community_id" : "1:E3Mz6QASfYBVCwCG2wsoZSt4+/o=",
+     "packets" : 8
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     120,
+     89,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     23950,
+     24020,
+     24090,
+     24160,
+     24280,
+     24369,
+     24439,
+     24509
+    ],
+    "packetRange" : {
+     "gte" : 1700400160000,
+     "lte" : 1700400160350
+    },
+    "protocol" : [
+     "rdp",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "rdp" : {
+     "requestedProtocols" : [
+      "rdp"
+     ],
+     "requestedProtocolsCnt" : 1,
+     "selectedProtocol" : [
+      "rdp"
+     ],
+     "selectedProtocolCnt" : 1
+    },
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 19
+    },
+    "source" : {
+     "bytes" : 320,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 43017
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "030000322de00000",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 2,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 69,
+    "user" : [
+     "rdp-standard"
+    ],
+    "userCnt" : 1
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750230,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 267
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 1013,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 6667
+    },
+    "dstPayload8" : "3a6972632e737461",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400170000,
+    "http" : {
+     "host" : [
+      "irc.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400170699,
+    "length" : 699,
+    "network" : {
+     "bytes" : 1766,
+     "community_id" : "1:oLpkIt7ujPQ602vpukMAfZ9d0EA=",
+     "packets" : 15
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     82,
+     117,
+     80,
+     146,
+     195,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     24579,
+     24649,
+     24719,
+     24789,
+     24871,
+     24988,
+     25068,
+     25214,
+     25409,
+     25994,
+     26115,
+     26236,
+     26375,
+     26445,
+     26515
+    ],
+    "packetRange" : {
+     "gte" : 1700400170000,
+     "lte" : 1700400170699
+    },
+    "protocol" : [
+     "irc",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 689
+    },
+    "source" : {
+     "bytes" : 753,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 9,
+     "port" : 43018
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "434150204c532033",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "irc:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 9,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 956
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 87
+    },
+    "destination" : {
+     "bytes" : 392,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 6667
+    },
+    "dstPayload8" : "3a6972632e737461",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400180000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "irc" : {
+     "channel" : [
+      "#refused"
+     ],
+     "channelCnt" : 1,
+     "nick" : [
+      "irc-refused"
+     ],
+     "nickCnt" : 1
+    },
+    "lastPacket" : 1700400180599,
+    "length" : 599,
+    "network" : {
+     "bytes" : 911,
+     "community_id" : "1:WcAOrhQyW/vrcxePbLCxJL/yUOU=",
+     "packets" : 13
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     82,
+     104,
+     80,
+     113,
+     120,
+     115,
+     85,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     26585,
+     26655,
+     26725,
+     26795,
+     26877,
+     26981,
+     27061,
+     27174,
+     27294,
+     27409,
+     27494,
+     27564,
+     27634
+    ],
+    "packetRange" : {
+     "gte" : 1700400180000,
+     "lte" : 1700400180599
+    },
+    "protocol" : [
+     "irc",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 122
+    },
+    "source" : {
+     "bytes" : 519,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43019
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "434150204c532033",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "irc:starttls"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 7,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 209
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750210,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 270
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 1101,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 119
+    },
+    "dstPayload8" : "323030206e657773",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400190000,
+    "http" : {
+     "host" : [
+      "news.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400190749,
+    "length" : 749,
+    "network" : {
+     "bytes" : 1857,
+     "community_id" : "1:Qi7aEluTbGmrC9CpfJf1f0DwIK4=",
+     "packets" : 16
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     138,
+     84,
+     124,
+     80,
+     105,
+     196,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     27704,
+     27774,
+     27844,
+     27914,
+     28052,
+     28136,
+     28260,
+     28340,
+     28445,
+     28641,
+     29226,
+     29347,
+     29468,
+     29607,
+     29677,
+     29747
+    ],
+    "packetRange" : {
+     "gte" : 1700400190000,
+     "lte" : 1700400190749
+    },
+    "protocol" : [
+     "nntp",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 723
+    },
+    "source" : {
+     "bytes" : 756,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 9,
+     "port" : 43020
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "4341504142494c49",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "nntp:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 10,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 993
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 36
+    },
+    "destination" : {
+     "bytes" : 401,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 119
+    },
+    "dstPayload8" : "323031206e657773",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400200000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400200500,
+    "length" : 500,
+    "network" : {
+     "bytes" : 761,
+     "community_id" : "1:vmdtcR8SVVfCK/adhroNWDD863A=",
+     "packets" : 11
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     133,
+     80,
+     108,
+     96,
+     100,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     29817,
+     29887,
+     29957,
+     30027,
+     30160,
+     30240,
+     30348,
+     30444,
+     30544,
+     30614,
+     30684
+    ],
+    "packetRange" : {
+     "gte" : 1700400200000,
+     "lte" : 1700400200500
+    },
+    "protocol" : [
+     "nntp",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 131
+    },
+    "source" : {
+     "bytes" : 360,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 43021
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "5354415254544c53",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "nntp:starttls"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 5,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 167
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750190,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 436
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 1175,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 5222
+    },
+    "dstPayload8" : "3c3f786d6c207665",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400210000,
+    "http" : {
+     "host" : [
+      "xmpp.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400210699,
+    "length" : 699,
+    "network" : {
+     "bytes" : 2097,
+     "community_id" : "1:l/jneLwoDQlLpHKmd4xb/14JGb4=",
+     "packets" : 15
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     209,
+     305,
+     121,
+     120,
+     196,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     30754,
+     30824,
+     30894,
+     30964,
+     31173,
+     31478,
+     31599,
+     31719,
+     31915,
+     32500,
+     32621,
+     32742,
+     32881,
+     32951,
+     33021
+    ],
+    "packetRange" : {
+     "gte" : 1700400210000,
+     "lte" : 1700400210699
+    },
+    "protocol" : [
+     "jabber",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 851
+    },
+    "source" : {
+     "bytes" : 922,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 9,
+     "port" : 43022
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "3c3f786d6c207665",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "jabber:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 9,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 1287
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 190
+    },
+    "destination" : {
+     "bytes" : 501,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 4,
+     "port" : 5222
+    },
+    "dstPayload8" : "3c3f786d6c207665",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400220000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400220450,
+    "length" : 450,
+    "network" : {
+     "bytes" : 1015,
+     "community_id" : "1:KWtPuBzOLOTEDGtR2gJBvVF0N20=",
+     "packets" : 10
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     209,
+     305,
+     121,
+     120,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     33091,
+     33161,
+     33231,
+     33301,
+     33510,
+     33815,
+     33936,
+     34056,
+     34126,
+     34196
+    ],
+    "packetRange" : {
+     "gte" : 1700400220000,
+     "lte" : 1700400220450
+    },
+    "protocol" : [
+     "jabber",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 285
+    },
+    "source" : {
+     "bytes" : 514,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 43023
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "3c3f786d6c207665",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "jabber:starttls"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 4,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 475
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750170,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 286
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 878,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 1433
+    },
+    "dstPayload8" : "0401001a00000100",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400230000,
+    "http" : {
+     "host" : [
+      "db.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400230599,
+    "length" : 599,
+    "network" : {
+     "bytes" : 1596,
+     "community_id" : "1:hScRpvYMW+XXXIUiRHSp8PjCrp4=",
+     "packets" : 13
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     96,
+     96,
+     202,
+     593,
+     129,
+     129,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     34266,
+     34336,
+     34406,
+     34476,
+     34572,
+     34668,
+     34870,
+     35463,
+     35592,
+     35721,
+     35860,
+     35930,
+     36000
+    ],
+    "packetRange" : {
+     "gte" : 1700400230000,
+     "lte" : 1700400230599
+    },
+    "protocol" : [
+     "tcp",
+     "tds",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 608
+    },
+    "source" : {
+     "bytes" : 718,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43024
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "1201001a00000100",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 7,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tds" : {
+     "encryption" : [
+      "on"
+     ],
+     "encryptionCnt" : 1,
+     "version" : [
+      "16.0.4000"
+     ],
+     "versionCnt" : 1
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 894
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 154
+    },
+    "destination" : {
+     "bytes" : 188,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 1433
+    },
+    "dstPayload8" : "0401001a00000100",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400240000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400240400,
+    "length" : 400,
+    "network" : {
+     "bytes" : 666,
+     "community_id" : "1:FV414WTqtILWUbJNCJ4X/OD7HiA=",
+     "packets" : 9
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     96,
+     96,
+     198,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     36070,
+     36140,
+     36210,
+     36280,
+     36376,
+     36472,
+     36670,
+     36740,
+     36810
+    ],
+    "packetRange" : {
+     "gte" : 1700400240000,
+     "lte" : 1700400240400
+    },
+    "protocol" : [
+     "tcp",
+     "tds"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 26
+    },
+    "source" : {
+     "bytes" : 478,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 43025
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "1201001a00000100",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "tds:unencrypted"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 3,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tds" : {
+     "encryption" : [
+      "not-supported"
+     ],
+     "encryptionCnt" : 1,
+     "version" : [
+      "16.0.4000"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 180,
+    "user" : [
+     "tds-cleartext"
+    ],
+    "userCnt" : 1
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750150,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 390
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 988,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 3868
+    },
+    "diameter" : {
+     "app" : [
+      "Common (0)"
+     ],
+     "appCnt" : 1,
+     "cmd" : [
+      "Capabilities-Exchange-Answer (257)",
+      "Capabilities-Exchange-Request (257)"
+     ],
+     "cmdCnt" : 2,
+     "originHost" : [
+      "client.starttls.test",
+      "server.starttls.test"
+     ],
+     "originHostCnt" : 2,
+     "originRealm" : [
+      "starttls.test"
+     ],
+     "originRealmCnt" : 1,
+     "resultCode" : [
+      2001
+     ],
+     "resultCodeCnt" : 1
+    },
+    "dstPayload8" : "0100009800000101",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400250000,
+    "http" : {
+     "host" : [
+      "diameter.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400250599,
+    "length" : 599,
+    "network" : {
+     "bytes" : 1810,
+     "community_id" : "1:OiNyUkRxhx9EaeZDIkG5LDVIirA=",
+     "packets" : 13
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     210,
+     222,
+     200,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     36880,
+     36950,
+     37020,
+     37090,
+     37300,
+     37522,
+     37722,
+     38307,
+     38428,
+     38549,
+     38688,
+     38758,
+     38828
+    ],
+    "packetRange" : {
+     "gte" : 1700400250000,
+     "lte" : 1700400250599
+    },
+    "protocol" : [
+     "diameter",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 718
+    },
+    "source" : {
+     "bytes" : 822,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43026
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "0100008c80000101",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "diameter:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 7,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 1108
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 224
+    },
+    "destination" : {
+     "bytes" : 452,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 4,
+     "port" : 3868
+    },
+    "diameter" : {
+     "app" : [
+      "Common (0)"
+     ],
+     "appCnt" : 1,
+     "cmd" : [
+      "Capabilities-Exchange-Answer (257)",
+      "Capabilities-Exchange-Request (257)",
+      "Device-Watchdog-Answer (280)",
+      "Device-Watchdog-Request (280)"
+     ],
+     "cmdCnt" : 4,
+     "originHost" : [
+      "client.starttls.test",
+      "server.starttls.test",
+      "watchdog-cleartext.starttls.test"
+     ],
+     "originHostCnt" : 3,
+     "originRealm" : [
+      "starttls.test"
+     ],
+     "originRealmCnt" : 1,
+     "resultCode" : [
+      2001
+     ],
+     "resultCodeCnt" : 1
+    },
+    "dstPayload8" : "0100009800000101",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400260000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400260450,
+    "length" : 450,
+    "network" : {
+     "bytes" : 1000,
+     "community_id" : "1:pjC4L3qF4lU7yXKvcmPKzas0Jt4=",
+     "packets" : 10
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     210,
+     222,
+     154,
+     154,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     38898,
+     38968,
+     39038,
+     39108,
+     39318,
+     39540,
+     39694,
+     39848,
+     39918,
+     39988
+    ],
+    "packetRange" : {
+     "gte" : 1700400260000,
+     "lte" : 1700400260450
+    },
+    "protocol" : [
+     "diameter",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 236
+    },
+    "source" : {
+     "bytes" : 548,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 43027
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "0100008c80000101",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "diameter:starttls"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 4,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 460
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750130,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 284
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 1120,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 143
+    },
+    "dstPayload8" : "2a204f4b205b4341",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400270000,
+    "http" : {
+     "host" : [
+      "imap-pipelined.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400270699,
+    "length" : 699,
+    "network" : {
+     "bytes" : 1836,
+     "community_id" : "1:bJ8igJKVRuyShWt0P/TQJ6XfxLQ=",
+     "packets" : 15
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     138,
+     98,
+     145,
+     103,
+     206,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     40058,
+     40128,
+     40198,
+     40268,
+     40406,
+     40504,
+     40649,
+     40752,
+     40958,
+     41543,
+     41664,
+     41785,
+     41924,
+     41994,
+     42064
+    ],
+    "packetRange" : {
+     "gte" : 1700400270000,
+     "lte" : 1700400270699
+    },
+    "protocol" : [
+     "imap",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 742
+    },
+    "source" : {
+     "bytes" : 716,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43028
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "6131204341504142",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "imap:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 9,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 1026
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 172
+    },
+    "destination" : {
+     "bytes" : 541,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 143
+    },
+    "dstPayload8" : "2a204f4b20696d61",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "email" : {
+     "folder" : [
+      "INBOX-append"
+     ],
+     "folderCnt" : 1
+    },
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400280000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400280699,
+    "length" : 699,
+    "network" : {
+     "bytes" : 1145,
+     "community_id" : "1:mNPv9tuJMhgzFCOlbZ3sNyDSIL4=",
+     "packets" : 15
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     111,
+     93,
+     93,
+     92,
+     96,
+     173,
+     94,
+     94,
+     119,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     42134,
+     42204,
+     42274,
+     42344,
+     42455,
+     42548,
+     42641,
+     42733,
+     42829,
+     43002,
+     43096,
+     43190,
+     43309,
+     43379,
+     43449
+    ],
+    "packetRange" : {
+     "gte" : 1700400280000,
+     "lte" : 1700400280699
+    },
+    "protocol" : [
+     "imap",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 163
+    },
+    "source" : {
+     "bytes" : 604,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43029
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "6131204c4f47494e",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 9,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 335
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750110,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 268
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 1056,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 110
+    },
+    "dstPayload8" : "2b4f4b20706f7033",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400290000,
+    "http" : {
+     "host" : [
+      "pop3-pipelined.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400290699,
+    "length" : 699,
+    "network" : {
+     "bytes" : 1756,
+     "community_id" : "1:JdIr9oqZi4xylwDadxSa7s8EPB0=",
+     "packets" : 15
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     105,
+     82,
+     120,
+     97,
+     206,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     43519,
+     43589,
+     43659,
+     43729,
+     43834,
+     43916,
+     44036,
+     44133,
+     44339,
+     44924,
+     45045,
+     45166,
+     45305,
+     45375,
+     45445
+    ],
+    "packetRange" : {
+     "gte" : 1700400290000,
+     "lte" : 1700400290699
+    },
+    "protocol" : [
+     "pop3",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 678
+    },
+    "source" : {
+     "bytes" : 700,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43030
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "434150410d0a5354",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "pop3:starttls",
+     "yara:Pop3Yara",
+     "yara:tag1",
+     "yara:tag2"
+    ],
+    "tagsCnt" : 5,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 9,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 946
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750100,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 294
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 1010,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 25
+    },
+    "dstPayload8" : "323230206d61696c",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "email" : {
+     "smtpHello" : [
+      "scanner.starttls.test"
+     ],
+     "smtpHelloCnt" : 1
+    },
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400300000,
+    "http" : {
+     "host" : [
+      "mail-pipelined.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400300649,
+    "length" : 649,
+    "network" : {
+     "bytes" : 1736,
+     "community_id" : "1:fV5RvP1EPkpABllxGVg+wzzBTlo=",
+     "packets" : 14
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     106,
+     108,
+     154,
+     206,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     45515,
+     45585,
+     45655,
+     45725,
+     45831,
+     45939,
+     46093,
+     46299,
+     46884,
+     47005,
+     47126,
+     47265,
+     47335,
+     47405
+    ],
+    "packetRange" : {
+     "gte" : 1700400300000,
+     "lte" : 1700400300649
+    },
+    "protocol" : [
+     "smtp",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 686
+    },
+    "source" : {
+     "bytes" : 726,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43031
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "45484c4f20736361",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "smtp:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 8,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 980
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750090,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 271
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 1057,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 21
+    },
+    "dstPayload8" : "323230206674702e",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400310000,
+    "ftp" : {
+     "banner" : [
+      "ftp.starttls.test FTP server ready"
+     ],
+     "bannerCnt" : 1,
+     "command" : [
+      "AUTH",
+      "FEAT"
+     ],
+     "commandCnt" : 2,
+     "responseCode" : [
+      "211",
+      "220",
+      "234"
+     ],
+     "responseCodeCnt" : 3,
+     "responseMsg" : [
+      "211 End",
+      "220 ftp.starttls.test FTP server ready",
+      "234 Proceed with negotiation."
+     ],
+     "responseMsgCnt" : 3
+    },
+    "http" : {
+     "host" : [
+      "ftp-pipelined.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400310699,
+    "length" : 699,
+    "network" : {
+     "bytes" : 1760,
+     "community_id" : "1:nYpcUedarFmQtrJrGMEI1qyMzyU=",
+     "packets" : 15
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     110,
+     86,
+     112,
+     101,
+     205,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     47475,
+     47545,
+     47615,
+     47685,
+     47795,
+     47881,
+     47993,
+     48094,
+     48299,
+     48884,
+     49005,
+     49126,
+     49265,
+     49335,
+     49405
+    ],
+    "packetRange" : {
+     "gte" : 1700400310000,
+     "lte" : 1700400310699
+    },
+    "protocol" : [
+     "ftp",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 679
+    },
+    "source" : {
+     "bytes" : 703,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43032
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "464541540d0a4155",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "ftp:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 9,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 950
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750080,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 280
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 1047,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 119
+    },
+    "dstPayload8" : "323030206e657773",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400320000,
+    "http" : {
+     "host" : [
+      "news-pipelined.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400320649,
+    "length" : 649,
+    "network" : {
+     "bytes" : 1759,
+     "community_id" : "1:mJHMQzp8rJZFGU4lJlERSLlnqE8=",
+     "packets" : 14
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     138,
+     94,
+     159,
+     206,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     49475,
+     49545,
+     49615,
+     49685,
+     49823,
+     49917,
+     50076,
+     50282,
+     50867,
+     50988,
+     51109,
+     51248,
+     51318,
+     51388
+    ],
+    "packetRange" : {
+     "gte" : 1700400320000,
+     "lte" : 1700400320649
+    },
+    "protocol" : [
+     "nntp",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 723
+    },
+    "source" : {
+     "bytes" : 712,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43033
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "4341504142494c49",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "nntp:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 8,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 1003
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750070,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 409
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 988,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 3868
+    },
+    "diameter" : {
+     "app" : [
+      "Common (0)"
+     ],
+     "appCnt" : 1,
+     "cmd" : [
+      "Capabilities-Exchange-Answer (257)",
+      "Capabilities-Exchange-Request (257)"
+     ],
+     "cmdCnt" : 2,
+     "originHost" : [
+      "client.starttls.test",
+      "server.starttls.test"
+     ],
+     "originHostCnt" : 2,
+     "originRealm" : [
+      "starttls.test"
+     ],
+     "originRealmCnt" : 1,
+     "resultCode" : [
+      2001
+     ],
+     "resultCodeCnt" : 1
+    },
+    "dstPayload8" : "0100009800000101",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400330000,
+    "http" : {
+     "host" : [
+      "diameter-listed.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400330599,
+    "length" : 599,
+    "network" : {
+     "bytes" : 1829,
+     "community_id" : "1:aBD2NFTp5Rah3S2kz5aUN3teCDQ=",
+     "packets" : 13
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     222,
+     222,
+     207,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     51458,
+     51528,
+     51598,
+     51668,
+     51890,
+     52112,
+     52319,
+     52904,
+     53025,
+     53146,
+     53285,
+     53355,
+     53425
+    ],
+    "packetRange" : {
+     "gte" : 1700400330000,
+     "lte" : 1700400330599
+    },
+    "protocol" : [
+     "diameter",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 718
+    },
+    "source" : {
+     "bytes" : 841,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43034
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "0100009880000101",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "diameter:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 7,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 1127
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750060,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 851
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 634,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 43035
+    },
+    "dstPayload8" : "3c7374617274746c",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400340000,
+    "http" : {
+     "host" : [
+      "xmpp-server-first.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400340500,
+    "length" : 500,
+    "network" : {
+     "bytes" : 1755,
+     "community_id" : "1:dhL6KxCcYml2ITHhCcrgf1XXgvo=",
+     "packets" : 11
+    },
+    "node" : "test",
+    "packetLen" : [
+     305,
+     121,
+     120,
+     209,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     53495,
+     53800,
+     53921,
+     54041,
+     54250,
+     54835,
+     54956,
+     55077,
+     55216,
+     55286,
+     55356
+    ],
+    "packetRange" : {
+     "gte" : 1700400340000,
+     "lte" : 1700400340500
+    },
+    "protocol" : [
+     "jabber",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 310
+    },
+    "source" : {
+     "bytes" : 1121,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 5222
+    },
+    "srcPayload8" : "3c3f786d6c207665",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "jabber:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpflags" : {
+     "ack" : 1,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 8,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 0,
+     "syn-ack" : 0,
+     "urg" : 0
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 1161
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750050,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 261
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 912,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 6667
+    },
+    "dstPayload8" : "3a6972632e737461",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400350000,
+    "http" : {
+     "host" : [
+      "irc-first.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400350599,
+    "length" : 599,
+    "network" : {
+     "bytes" : 1605,
+     "community_id" : "1:6O0r2Bz8LIe8GN7pPVTm++3w2aQ=",
+     "packets" : 13
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     80,
+     146,
+     201,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     55426,
+     55496,
+     55566,
+     55636,
+     55716,
+     55862,
+     56063,
+     56648,
+     56769,
+     56890,
+     57029,
+     57099,
+     57169
+    ],
+    "packetRange" : {
+     "gte" : 1700400350000,
+     "lte" : 1700400350599
+    },
+    "protocol" : [
+     "irc",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 642
+    },
+    "source" : {
+     "bytes" : 693,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43036
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "5354415254544c53",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "irc:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 7,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 903
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 93
+    },
+    "destination" : {
+     "bytes" : 310,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 4,
+     "port" : 6667
+    },
+    "dstPayload8" : "3a6972632e737461",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400360000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "irc" : {
+     "channel" : [
+      "#first-refused"
+     ],
+     "channelCnt" : 1,
+     "nick" : [
+      "irc-first-refused"
+     ],
+     "nickCnt" : 1
+    },
+    "lastPacket" : 1700400360500,
+    "length" : 500,
+    "network" : {
+     "bytes" : 781,
+     "community_id" : "1:9rJ+Ht53MvQlYXNjdxGnbUeBNCk=",
+     "packets" : 11
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     80,
+     113,
+     132,
+     121,
+     91,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     57239,
+     57309,
+     57379,
+     57449,
+     57529,
+     57642,
+     57774,
+     57895,
+     57986,
+     58056,
+     58126
+    ],
+    "packetRange" : {
+     "gte" : 1700400360000,
+     "lte" : 1700400360500
+    },
+    "protocol" : [
+     "irc",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 94
+    },
+    "source" : {
+     "bytes" : 471,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 43037
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "5354415254544c53",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "irc:starttls"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 5,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 187
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750030,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 292
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 950,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 1433
+    },
+    "dstPayload8" : "0401001a00000100",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400370000,
+    "http" : {
+     "host" : [
+      "db-split.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400370649,
+    "length" : 649,
+    "network" : {
+     "bytes" : 1674,
+     "community_id" : "1:QH4IfqbujwDhsl/My29iA3JrdFg=",
+     "packets" : 14
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     96,
+     96,
+     208,
+     245,
+     436,
+     129,
+     129,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     58196,
+     58266,
+     58336,
+     58406,
+     58502,
+     58598,
+     58806,
+     59051,
+     59487,
+     59616,
+     59745,
+     59884,
+     59954,
+     60024
+    ],
+    "packetRange" : {
+     "gte" : 1700400370000,
+     "lte" : 1700400370649
+    },
+    "protocol" : [
+     "tcp",
+     "tds",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 626
+    },
+    "source" : {
+     "bytes" : 724,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43038
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "1201001a00000100",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 8,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tds" : {
+     "encryption" : [
+      "on"
+     ],
+     "encryptionCnt" : 1,
+     "version" : [
+      "16.0.4000"
+     ],
+     "versionCnt" : 1
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 918
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750020,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 295
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 940,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 1433
+    },
+    "dstPayload8" : "0401001a00000100",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400380000,
+    "http" : {
+     "host" : [
+      "db-response.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400380649,
+    "length" : 649,
+    "network" : {
+     "bytes" : 1667,
+     "community_id" : "1:w+K7gQu9dd18ajXAAa61jz4y6IA=",
+     "packets" : 14
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     96,
+     96,
+     211,
+     335,
+     336,
+     129,
+     129,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     60094,
+     60164,
+     60234,
+     60304,
+     60400,
+     60496,
+     60707,
+     61042,
+     61378,
+     61507,
+     61636,
+     61775,
+     61845,
+     61915
+    ],
+    "packetRange" : {
+     "gte" : 1700400380000,
+     "lte" : 1700400380649
+    },
+    "protocol" : [
+     "tcp",
+     "tds",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 616
+    },
+    "source" : {
+     "bytes" : 727,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43039
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "1201001a00000100",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 8,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tds" : {
+     "encryption" : [
+      "on"
+     ],
+     "encryptionCnt" : 1,
+     "version" : [
+      "16.0.4000"
+     ],
+     "versionCnt" : 1
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 911
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750010,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 738
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 658,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 43040
+    },
+    "dstPayload8" : "434150204c532033",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400390000,
+    "http" : {
+     "host" : [
+      "irc-server-first.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400390599,
+    "length" : 599,
+    "network" : {
+     "bytes" : 1720,
+     "community_id" : "1:Oc6I6KU9l2x6/bMZ2/PF4wkxYJg=",
+     "packets" : 13
+    },
+    "node" : "test",
+    "packetLen" : [
+     132,
+     82,
+     104,
+     80,
+     146,
+     208,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     61985,
+     62117,
+     62199,
+     62303,
+     62383,
+     62529,
+     62737,
+     63322,
+     63443,
+     63564,
+     63703,
+     63773,
+     63843
+    ],
+    "packetRange" : {
+     "gte" : 1700400390000,
+     "lte" : 1700400390599
+    },
+    "protocol" : [
+     "irc",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 280
+    },
+    "source" : {
+     "bytes" : 1062,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 6667
+    },
+    "srcPayload8" : "3a6972632e737461",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "irc:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpflags" : {
+     "ack" : 1,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 10,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 0,
+     "syn-ack" : 0,
+     "urg" : 0
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 1018
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287750000,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 265
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 991,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 143
+    },
+    "dstPayload8" : "2a204f4b205b4341",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400400000,
+    "http" : {
+     "host" : [
+      "imap-short.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400400699,
+    "length" : 699,
+    "network" : {
+     "bytes" : 1742,
+     "community_id" : "1:VKV37YoGjyGT9v3gX4Hzpx3Qbgw=",
+     "packets" : 15
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     138,
+     83,
+     103,
+     75,
+     197,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     63913,
+     63983,
+     64053,
+     64123,
+     64261,
+     64344,
+     64447,
+     64522,
+     64719,
+     65304,
+     65425,
+     65546,
+     65685,
+     65755,
+     65825
+    ],
+    "packetRange" : {
+     "gte" : 1700400400000,
+     "lte" : 1700400400699
+    },
+    "protocol" : [
+     "imap",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 667
+    },
+    "source" : {
+     "bytes" : 751,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 9,
+     "port" : 43041
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "6131205354415254",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "imap:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 9,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 932
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287749990,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 268
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 1028,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 6667
+    },
+    "dstPayload8" : "3a6972632e737461",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400410000,
+    "http" : {
+     "host" : [
+      "irc-first-notice.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400410649,
+    "length" : 649,
+    "network" : {
+     "bytes" : 1728,
+     "community_id" : "1:J3gmv422+UWsFKCsdX202C7ofu8=",
+     "packets" : 14
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     80,
+     132,
+     146,
+     208,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     65895,
+     65965,
+     66035,
+     66105,
+     66185,
+     66317,
+     66463,
+     66671,
+     67256,
+     67377,
+     67498,
+     67637,
+     67707,
+     67777
+    ],
+    "packetRange" : {
+     "gte" : 1700400410000,
+     "lte" : 1700400410649
+    },
+    "protocol" : [
+     "irc",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 704
+    },
+    "source" : {
+     "bytes" : 700,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43042
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "5354415254544c53",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "irc:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 8,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 972
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287749980,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 279
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 1115,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 6667
+    },
+    "dstPayload8" : "3a6972632e737461",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400420000,
+    "http" : {
+     "host" : [
+      "irc-notice-text.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400420749,
+    "length" : 749,
+    "network" : {
+     "bytes" : 1880,
+     "community_id" : "1:TRVVYGONH2D7mDUYO4wDYOKvUgo=",
+     "packets" : 16
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     82,
+     104,
+     80,
+     131,
+     146,
+     207,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     67847,
+     67917,
+     67987,
+     68057,
+     68139,
+     68243,
+     68323,
+     68454,
+     68600,
+     68807,
+     69392,
+     69513,
+     69634,
+     69773,
+     69843,
+     69913
+    ],
+    "packetRange" : {
+     "gte" : 1700400420000,
+     "lte" : 1700400420749
+    },
+    "protocol" : [
+     "irc",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 737
+    },
+    "source" : {
+     "bytes" : 765,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 9,
+     "port" : 43043
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "434150204c532033",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "irc:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 10,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 1016
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287749970,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 278
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 1000,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 6667
+    },
+    "dstPayload8" : "3a6972632e737461",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400430000,
+    "http" : {
+     "host" : [
+      "irc-lower-case.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400430699,
+    "length" : 699,
+    "network" : {
+     "bytes" : 1764,
+     "community_id" : "1:liAGsEHpkWtJwIiBLdSr2sishO0=",
+     "packets" : 15
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     82,
+     104,
+     80,
+     146,
+     206,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     69983,
+     70053,
+     70123,
+     70193,
+     70275,
+     70379,
+     70459,
+     70605,
+     70811,
+     71396,
+     71517,
+     71638,
+     71777,
+     71847,
+     71917
+    ],
+    "packetRange" : {
+     "gte" : 1700400430000,
+     "lte" : 1700400430699
+    },
+    "protocol" : [
+     "irc",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 676
+    },
+    "source" : {
+     "bytes" : 764,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 9,
+     "port" : 43044
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "434150204c532033",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "irc:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 9,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 954
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287749960,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 272
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 1028,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 110
+    },
+    "dstPayload8" : "2b4f4b20706f7033",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400440000,
+    "http" : {
+     "host" : [
+      "pop3-pipelined-err.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400440699,
+    "length" : 699,
+    "network" : {
+     "bytes" : 1732,
+     "community_id" : "1:RPNlYiBRe2rv6gI5VuyZzgIw9P8=",
+     "packets" : 15
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     105,
+     82,
+     92,
+     97,
+     210,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     71987,
+     72057,
+     72127,
+     72197,
+     72302,
+     72384,
+     72476,
+     72573,
+     72783,
+     73368,
+     73489,
+     73610,
+     73749,
+     73819,
+     73889
+    ],
+    "packetRange" : {
+     "gte" : 1700400440000,
+     "lte" : 1700400440699
+    },
+    "protocol" : [
+     "pop3",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 650
+    },
+    "source" : {
+     "bytes" : 704,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 43045
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "434150410d0a5354",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "pop3:starttls",
+     "yara:Pop3Yara",
+     "yara:tag1",
+     "yara:tag2"
+    ],
+    "tagsCnt" : 5,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 9,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 922
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287749950,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 314
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 1100,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 25
+    },
+    "dstPayload8" : "323230206d61696c",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "email" : {
+     "smtpHello" : [
+      "client.starttls.test"
+     ],
+     "smtpHelloCnt" : 1
+    },
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400450000,
+    "http" : {
+     "host" : [
+      "mail-pipelined-err.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400450749,
+    "length" : 749,
+    "network" : {
+     "bytes" : 1900,
+     "community_id" : "1:FRKE6lpGWOuUHUpdTzTo+lkIiKI=",
+     "packets" : 16
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     106,
+     97,
+     124,
+     97,
+     136,
+     210,
+     585,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     73959,
+     74029,
+     74099,
+     74169,
+     74275,
+     74372,
+     74496,
+     74593,
+     74729,
+     74939,
+     75524,
+     75645,
+     75766,
+     75905,
+     75975,
+     76045
+    ],
+    "packetRange" : {
+     "gte" : 1700400450000,
+     "lte" : 1700400450749
+    },
+    "protocol" : [
+     "smtp",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 722
+    },
+    "source" : {
+     "bytes" : 800,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 9,
+     "port" : 43046
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "45484c4f20636c69",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "smtp:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 10,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 1036
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 149
+    },
+    "destination" : {
+     "bytes" : 336,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 389
+    },
+    "dstPayload8" : "3024020101781f0a",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400460000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400460549,
+    "ldap" : {
+     "authtype" : [
+      "simple"
+     ],
+     "authtypeCnt" : 1,
+     "bindname" : [
+      "cn=refused-then-bind,dc=starttls,dc=test"
+     ],
+     "bindnameCnt" : 1,
+     "op" : [
+      "bind",
+      "bind_response",
+      "extended",
+      "extended_response",
+      "search",
+      "search_result"
+     ],
+     "opCnt" : 6,
+     "result" : [
+      "success"
+     ],
+     "resultCnt" : 1
+    },
+    "length" : 549,
+    "network" : {
+     "bytes" : 863,
+     "community_id" : "1:CWdDva3j20qgwf5ClO9KpvI+ztI=",
+     "packets" : 12
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     101,
+     108,
+     130,
+     84,
+     128,
+     84,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     76115,
+     76185,
+     76255,
+     76325,
+     76426,
+     76534,
+     76664,
+     76748,
+     76876,
+     76960,
+     77030,
+     77100
+    ],
+    "packetRange" : {
+     "gte" : 1700400460000,
+     "lte" : 1700400460549
+    },
+    "protocol" : [
+     "ldap",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 66
+    },
+    "source" : {
+     "bytes" : 527,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 43047
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "301d020101771880",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "ldap:starttls"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 6,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 215
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "cert" : [
+     {
+      "alt" : [
+       "mail.starttls.test",
+       "db.starttls.test",
+       "ldap.starttls.test"
+      ],
+      "altCnt" : 3,
+      "curve" : "prime256v1",
+      "hash" : "00:55:50:75:ed:f8:85:34:7e:ec:c1:f8:22:cb:cd:1b:3d:cf:3a:fe",
+      "issuerCN" : [
+       "mail.starttls.test"
+      ],
+      "issuerON" : [
+       "Arkime StartTLS Test"
+      ],
+      "keyLength" : 256,
+      "notAfter" : 1988150400000,
+      "notBefore" : 1672531200000,
+      "publicAlgorithm" : "id-ecPublicKey",
+      "remainingDays" : 3330,
+      "remainingSeconds" : 287749930,
+      "serial" : "5354415254",
+      "sha256" : "dfaa71f28376ed3cb31ccf1aa2ff187e58eff289ea8434e123698e29d22a2e2d",
+      "signatureAlgorithm" : "ecdsa-with-SHA256",
+      "subjectCN" : [
+       "mail.starttls.test"
+      ],
+      "subjectON" : [
+       "Arkime StartTLS Test"
+      ],
+      "validDays" : 3653,
+      "validSeconds" : 315619200,
+      "version" : 3
+     }
+    ],
+    "certCnt" : 1,
+    "client" : {
+     "bytes" : 397
+    },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
+    "destination" : {
+     "bytes" : 79616,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 59,
+     "port" : 389
+    },
+    "dstPayload8" : "30830111b9020101",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400470000,
+    "http" : {
+     "host" : [
+      "ldap-long.starttls.test"
+     ],
+     "hostCnt" : 1
+    },
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400473399,
+    "ldap" : {
+     "authtype" : [
+      "simple"
+     ],
+     "authtypeCnt" : 1,
+     "bindname" : [
+      "cn=after-big-entry,dc=starttls,dc=test"
+     ],
+     "bindnameCnt" : 1,
+     "op" : [
+      "bind",
+      "bind_response",
+      "extended",
+      "extended_response",
+      "search",
+      "search_entry",
+      "search_result"
+     ],
+     "opCnt" : 7,
+     "result" : [
+      "invalidCredentials"
+     ],
+     "resultCnt" : 1
+    },
+    "length" : 3399,
+    "network" : {
+     "bytes" : 80553,
+     "community_id" : "1:8DcQVnPiYsw6Ll9NdJ1xz+Ku9Mc=",
+     "packets" : 69
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     128,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     658,
+     127,
+     84,
+     101,
+     108,
+     201,
+     1518,
+     1518,
+     1518,
+     1518,
+     513,
+     121,
+     121,
+     139,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     77170,
+     77240,
+     77310,
+     77380,
+     77508,
+     79026,
+     80544,
+     82062,
+     83580,
+     85098,
+     86616,
+     88134,
+     89652,
+     91170,
+     92688,
+     94206,
+     95724,
+     97242,
+     98760,
+     100278,
+     101796,
+     103314,
+     104832,
+     106350,
+     107868,
+     109386,
+     110904,
+     112422,
+     113940,
+     115458,
+     116976,
+     118494,
+     120012,
+     121530,
+     123048,
+     124566,
+     126084,
+     127602,
+     129120,
+     130638,
+     132156,
+     133674,
+     135192,
+     136710,
+     138228,
+     139746,
+     141264,
+     142782,
+     144300,
+     145818,
+     147336,
+     148854,
+     150372,
+     151030,
+     151157,
+     151241,
+     151342,
+     151450,
+     151651,
+     153169,
+     154687,
+     156205,
+     157723,
+     158236,
+     158357,
+     158478,
+     158617,
+     158687,
+     158757
+    ],
+    "packetRange" : {
+     "gte" : 1700400470000,
+     "lte" : 1700400473399
+    },
+    "protocol" : [
+     "ldap",
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 3,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 76430
+    },
+    "source" : {
+     "bytes" : 937,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 10,
+     "port" : 43048
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "3038020101633304",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "cert:self-signed",
+     "ldap:starttls"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 63,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "tls" : {
+     "cipher" : [
+      "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
+     ],
+     "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
+     "ja3" : [
+      "9bc4782b0ec8f4ecf730ca3847730d96"
+     ],
+     "ja3Cnt" : 1,
+     "ja3s" : [
+      "b8d072db1f2e5be0acbae44d5808eca0"
+     ],
+     "ja3sCnt" : 1,
+     "ja3sstring" : [
+      "771,49195,65281-11-23"
+     ],
+     "ja3sstringCnt" : 1,
+     "ja3string" : [
+      "771,49195-49199-49196-49200-158-156,0-10-11-13-23-65281,29-23,0"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t12d060600_421f658b3af9_aae4d1db17ec"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t12d060600_009c,009e,c02b,c02c,c02f,c030_000a,000b,000d,0017,ff01_0403,0804,0401"
+     ],
+     "ja4_rCnt" : 1,
+     "version" : [
+      "TLSv1.2"
+     ],
+     "versionCnt" : 1
+    },
+    "totDataBytes" : 76827
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 161
+    },
+    "destination" : {
+     "bytes" : 312,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 389
+    },
+    "dstPayload8" : "300c02010161070a",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400480000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400480649,
+    "ldap" : {
+     "authtype" : [
+      "simple"
+     ],
+     "authtypeCnt" : 1,
+     "bindname" : [
+      "cn=after-delete,dc=starttls,dc=test",
+      "cn=before-abandon,dc=starttls,dc=test"
+     ],
+     "bindnameCnt" : 2,
+     "op" : [
+      "abandon",
+      "bind",
+      "bind_response",
+      "delete",
+      "delete_response",
+      "unbind"
+     ],
+     "opCnt" : 6,
+     "result" : [
+      "success"
+     ],
+     "resultCnt" : 1
+    },
+    "length" : 649,
+    "network" : {
+     "bytes" : 959,
+     "community_id" : "1:uWBQMfDOAitBRrDXicWvKg7Et0s=",
+     "packets" : 14
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     127,
+     84,
+     78,
+     104,
+     84,
+     125,
+     84,
+     77,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     158827,
+     158897,
+     158967,
+     159037,
+     159164,
+     159248,
+     159326,
+     159430,
+     159514,
+     159639,
+     159723,
+     159800,
+     159870,
+     159940
+    ],
+    "packetRange" : {
+     "gte" : 1700400480000,
+     "lte" : 1700400480649
+    },
+    "protocol" : [
+     "ldap",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 42
+    },
+    "source" : {
+     "bytes" : 647,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 9,
+     "port" : 43049
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "3037020101603202",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 8,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 203
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 117
+    },
+    "destination" : {
+     "bytes" : 72969,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 53,
+     "port" : 389
+    },
+    "dstPayload8" : "30830111ba020101",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400490000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400492899,
+    "ldap" : {
+     "authtype" : [
+      "simple"
+     ],
+     "authtypeCnt" : 1,
+     "bindname" : [
+      "cn=after-big-header,dc=starttls,dc=test"
+     ],
+     "bindnameCnt" : 1,
+     "op" : [
+      "bind",
+      "bind_response",
+      "search",
+      "search_entry",
+      "search_result"
+     ],
+     "opCnt" : 5,
+     "result" : [
+      "success"
+     ],
+     "resultCnt" : 1
+    },
+    "length" : 2899,
+    "network" : {
+     "bytes" : 73410,
+     "community_id" : "1:iOh3o6kC3QrpJeWGOoCgx/EVlVc=",
+     "packets" : 59
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     128,
+     75,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     1518,
+     654,
+     129,
+     84,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     160010,
+     160080,
+     160150,
+     160220,
+     160348,
+     160423,
+     161941,
+     163459,
+     164977,
+     166495,
+     168013,
+     169531,
+     171049,
+     172567,
+     174085,
+     175603,
+     177121,
+     178639,
+     180157,
+     181675,
+     183193,
+     184711,
+     186229,
+     187747,
+     189265,
+     190783,
+     192301,
+     193819,
+     195337,
+     196855,
+     198373,
+     199891,
+     201409,
+     202927,
+     204445,
+     205963,
+     207481,
+     208999,
+     210517,
+     212035,
+     213553,
+     215071,
+     216589,
+     218107,
+     219625,
+     221143,
+     222661,
+     224179,
+     225697,
+     227215,
+     228733,
+     230251,
+     231769,
+     233287,
+     233941,
+     234070,
+     234154,
+     234224,
+     234294
+    ],
+    "packetRange" : {
+     "gte" : 1700400490000,
+     "lte" : 1700400492899
+    },
+    "protocol" : [
+     "ldap",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 70107
+    },
+    "source" : {
+     "bytes" : 441,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 43050
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "3038020101633304",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 53,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 70224
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 169
+    },
+    "destination" : {
+     "bytes" : 268,
+     "ip" : "10.43.0.2",
+     "mac" : [
+      "02:f1:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 4,
+     "port" : 389
+    },
+    "dstPayload8" : "300c02010161070a",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700400500000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700400500500,
+    "ldap" : {
+     "authtype" : [
+      "simple"
+     ],
+     "authtypeCnt" : 1,
+     "bindname" : [
+      "cn=before-junk,dc=starttls,dc=test"
+     ],
+     "bindnameCnt" : 1,
+     "op" : [
+      "bind",
+      "bind_response",
+      "extended_response"
+     ],
+     "opCnt" : 3,
+     "result" : [
+      "success"
+     ],
+     "resultCnt" : 1
+    },
+    "length" : 500,
+    "network" : {
+     "bytes" : 815,
+     "community_id" : "1:oj93W+/G4Pp9J4ZIEV5XLvkCBFE=",
+     "packets" : 11
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     124,
+     84,
+     132,
+     123,
+     108,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     234364,
+     234434,
+     234504,
+     234574,
+     234698,
+     234782,
+     234914,
+     235037,
+     235145,
+     235215,
+     235285
+    ],
+    "packetRange" : {
+     "gte" : 1700400500000,
+     "lte" : 1700400500500
+    },
+    "protocol" : [
+     "ldap",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 52
+    },
+    "source" : {
+     "bytes" : 547,
+     "ip" : "10.43.0.1",
+     "mac" : [
+      "02:f1:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 7,
+     "port" : 43051
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "3034020101602f02",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 5,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4096
+    },
+    "totDataBytes" : 221
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  }
+ ]
+}
+

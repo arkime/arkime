@@ -156,6 +156,11 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4551 More QUIC versions are decrypted for the host and JA4: drafts 22 to 34, Facebook mvfst and Google T050, T051 and Q050; QUIC probes with a reserved version are classified quic
   - #4556 quic.version is now set for IETF QUIC too (1, 2, draft-NN, T050, T051, Q050 or mvfst-faceb00N), not only Google QUIC
   - #4551 MPLS Ethernet pseudowires with a control word are decapsulated; fix outermac.src and outermac.dst being swapped, and tunnel outer macs and ips, such as GRE, GTP or VXLAN, now follow the session's direction
+  - #4560 IMAP, POP3, FTP, IRC, NNTP, XMPP, PostgreSQL, RDP, MSSQL (TDS) and Diameter sessions that switch to TLS, with STARTTLS or the like, now get the tls fields, JA4 and certificate, as SMTP, MySQL and LDAP already did
+  - #4560 Sessions where the client asks to switch to TLS are tagged <protocol>:starttls, like smtp:starttls
+  - #4560 NNTP sessions are now classified nntp, and XMPP sessions without the <?xml?> prolog are classified jabber
+  - #4560 Fix SMTP and LDAP sessions missing the fields after the server refuses STARTTLS, and LDAP sessions missing them after another extended operation, a delete, an abandon or a large search result
+  - #4560 Fix the certificate missing from OpenVPN sessions whose certificate doesn't fit in one TLS record, and irc.nick and irc.channel missing from IRC sessions captured without their start
 ## Viewer
   - #4456 Add a connection circle widget and SPI Graph type, hosts on a ring with an arc between each talking pair
   - #4456 Fix the settings editor resetting a connections widget or graph sample size to 100
