@@ -1,7 +1,7 @@
 # Test python
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 7;
+use Test::More tests => 9;
 use Test::Differences;
 use Data::Dumper;
 use JSON;
@@ -54,3 +54,10 @@ $out = runCapture("pythongilrepro.py", "pcap/http-301-get.pcap");
 
 is(scalar @{$out->{sessions3}}, 1, "closure parser: one session, no crash");
 ok((grep { $_ eq "pygilrepro" } @{$out->{sessions3}->[0]->{body}->{protocol}}), "closure parser: classifier ran");
+
+### Packet callbacks - a callback that runs inside itself, like it does for a
+### nested encapsulation, must not try to take the thread state it already has.
+$out = runCapture("pythonnestedcb.py", "pcap/python-packet-cb.pcap");
+
+is(scalar @{$out->{sessions3}}, 1, "nested callback: one session, no abort");
+is($out->{sessions3}->[0]->{body}->{network}->{packets}, 4, "nested callback: all 4 packets processed");

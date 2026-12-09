@@ -112,6 +112,17 @@ function ip6Fragment (id, off, more, payload, destopt) {
   return Buffer.concat([hdr, rest]);
 }
 
+// An ip4 packet in an ethernet frame in vxlan, in an outer ip4 udp datagram to port 4789
+function vxlanPacket (inner, vni = 5) {
+  const vxlan = Buffer.from('0800000000000000', 'hex');
+  vxlan.writeUIntBE(vni, 4, 3);
+  const ether = Buffer.from('020000000002' + '020000000001' + '0800', 'hex');
+  const payload = Buffer.concat([vxlan, ether, inner]);
+  const udp = Buffer.from('c00012b500000000', 'hex');
+  udp.writeUInt16BE(8 + payload.length, 4);
+  return ip4Packet(50, 0, false, Buffer.concat([udp, payload]));
+}
+
 // Split payload every size bytes, mk(off, more, data) makes each packet
 function fragments (payload, size, mk) {
   const out = [];
@@ -339,6 +350,27 @@ describe('Pcap.defrag', () => {
     // Nothing but part of one datagram, better to show it than nothing
     assert.equal(Pcap.defrag(decode(f.slice(0, -1)), true).length, f.length - 1);
   });
+
+  test('fragments in a tunnel that were never completed are the tunnel\'s own packets, like capture', () => {
+    const f = frags4(7).slice(0, -1).map(inner => vxlanPacket(inner));
+    const packets = Pcap.defrag(decode([vxlanPacket(whole), ...f]));
+    assert.equal(packets.length, 1 + f.length);
+    assert.equal(packets[0].udp?.dport, 53);
+    for (const packet of packets.slice(1)) {
+      assert.equal(packet.ip.frag, undefined);
+      assert.equal(packet.ip.p, 17);
+      assert.equal(packet.udp?.dport, 4789);
+    }
+  });
+
+  test('when not all the packets were read the fragments at the end are dropped in a tunnel too', () => {
+    const f = frags4(7).map(inner => vxlanPacket(inner));
+    const packets = Pcap.defrag(decode([vxlanPacket(whole), ...f, ...f.slice(0, -1)]), true);
+    // The session's own packets are left, not the tunnel's packet the fragments were in
+    assert.equal(packets.length, 2);
+    assert.equal(packets[0].udp?.dport, 53);
+    assertUdp(packets[1]);
+  });
 });
 
 describe('Pcap.defrag ip header', () => {
@@ -454,6 +486,25 @@ describe('Pcap.defrag bounds', () => {
     quietly(() => Pcap.defrag(packets));
     assert.ok(Date.now() - start < 3000, `took ${Date.now() - start}ms`);
     assert.equal(packets.length, 5000);
+  });
+
+  test('a datagram of more than 128 fragments is given up on, like capture, duplicates do not count', () => {
+    const mk = (count) => {
+      const dgram = udpDatagram(Buffer.alloc(count * 8 - 8, 0x42));
+      return fragments(dgram, 8, (off, more, d) => vxlanPacket(ip4Packet(6, off, more, d)));
+    };
+
+    // 128 fragments and a duplicate of each of the first 100 is still one datagram
+    const most = mk(128);
+    let packets = Pcap.defrag(decode([...most.slice(0, 100), ...most.slice(0, 100), ...most.slice(100)]));
+    assert.equal(packets.length, 1);
+    assert.equal(packets[0].udp?.dport, 53);
+    assert.equal(packets[0].udp?.data.length, 128 * 8 - 8);
+
+    // With 129 capture gave up when it saw the last one, they are all in the tunnel's own session
+    packets = Pcap.defrag(decode(mk(129)));
+    assert.equal(packets.length, 129);
+    assert.ok(packets.every(p => !p.ip.frag && p.udp?.dport === 4789));
   });
 });
 

@@ -707,7 +707,7 @@ LOCAL gboolean zeeklog_field_items(ZeekItems_t *items, const ArkimeSession_t *se
 /******************************************************************************/
 LOCAL const char *zeeklog_service_name(const char *protocol)
 {
-    static const char *skip[] = {"tcp", "udp", "icmp", "sctp", "gre", "ppp", "pppoe", "vxlan", "vxlan-gpe", "gtp", "geneve", "mpls", "erspan", "esp", "ah", NULL};
+    static const char *skip[] = {"tcp", "udp", "icmp", "sctp", "gre", "ppp", "pppoe", "vxlan", "vxlan-gpe", "gtp", "geneve", "mpls", "erspan", "esp", "ah", "l2tp", NULL};
     for (int i = 0; skip[i]; i++) {
         if (strcmp(protocol, skip[i]) == 0)
             return NULL;

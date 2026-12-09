@@ -161,6 +161,12 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4560 NNTP sessions are now classified nntp, and XMPP sessions without the <?xml?> prolog are classified jabber
   - #4560 Fix SMTP and LDAP sessions missing the fields after the server refuses STARTTLS, and LDAP sessions missing them after another extended operation, a delete, an abandon or a large search result
   - #4560 Fix the certificate missing from OpenVPN sessions whose certificate doesn't fit in one TLS record, and irc.nick and irc.channel missing from IRC sessions captured without their start
+  - #4563 L2TPv2 tunnels on UDP 1701 are now decapsulated, so the sessions inside are parsed, with the l2tp and ppp protocols and outerip.src and outerip.dst; the tunnel's own session is classified l2tp
+  - #4563 Fix IP fragments inside VXLAN, GENEVE, GTP-U, L2TP and PPPoE never being put back together, their packets went in the tunnel's session instead
+  - #4563 Fix the packets of a tunnel disappearing when the IP fragment inside them is never completed, they are now in the tunnel's own session, also when the fragment is still waiting at the end of an offline file or when capture stops
+  - #4563 Fix fragments from different VXLAN or GENEVE networks that use the same addresses being mixed together, and vni being the innermost id instead of the outermost when VXLAN or GENEVE is nested
+  - #4563 Fix capture aborting when a Python ethernet or IP callback runs inside another, as it does for a nested encapsulation
+  - #4563 With sessionIdTracking vlan or vni, _dropBySrc, _dropByDst and _dropBySession now only drop in the vlan or vni the session was in, a saved drops file from before isn't loaded
 ## Viewer
   - #4456 Add a connection circle widget and SPI Graph type, hosts on a ring with an arc between each talking pair
   - #4456 Fix the settings editor resetting a connections widget or graph sample size to 100

@@ -584,7 +584,8 @@ struct arkime_pcap_sf_pkthdr {
 #define ARKIME_PACKET_TUNNEL_GENEVE     0x80
 #define ARKIME_PACKET_TUNNEL_AH         0x100
 #define ARKIME_PACKET_TUNNEL_ERSPAN     0x200
-// Increase tunnel size below
+#define ARKIME_PACKET_TUNNEL_L2TP       0x400
+// The tunnel field below is 16 bits, the last flag is 0x8000
 
 #define ARKIME_PACKET_LEN_FILE_DONE     1
 
@@ -604,13 +605,14 @@ struct arkimepacket_t {
     uint16_t        payloadLen;           // length of ip payload
     uint16_t        payloadOffset;        // offset to ip payload from start
     uint16_t        vlan;                 // non zero if the reader gets the vlan
+    uint16_t        tunnel;               // tunnel type
     uint8_t         ipProtocol;           // ip protocol
     uint8_t         mProtocol;            // arkime protocol
     uint8_t         readerPos;            // offline - fileInfo, online - which interface
     uint8_t         interfaceIndex;       // which interface within fileInfo[readerPos] (pcapng EPB interface_id)
     uint32_t        etherOffset: 11;      // offset to current ethernet frame from start
     uint32_t        outerEtherOffset: 11; // offset to previous ethernet frame from start
-    uint32_t        tunnel: 10;           // tunnel type
+    uint32_t        fragDepth: 4;         // ONLY if wasfrag, the deepest ip layer that was reassembled
     uint32_t        direction: 1;         // direction of packet
     uint32_t        v6: 1;                // v6 or not
     uint32_t        outerv6: 1;           // outer v6 or not
@@ -623,7 +625,12 @@ struct arkimepacket_t {
     uint32_t        vni: 24;              // vxlan id
     uint32_t        isfrag: 1;            // in the fragPackets of a wasfrag packet
     uint32_t        ipDepth: 4;           // which ip header, 1 is the outermost, part of the frags key
+    uint32_t        fragGiveUp: 1;        // its inner datagram was given up on, don't hold its fragment again
 };
+
+// A reassembled datagram is parsed again from the start, and the lengths in the layers around it
+// are still those of the fragment that finished it, so those layers go by what is left instead
+#define ARKIME_PACKET_OUTER_LEN_STALE(packet) ((packet)->wasfrag && (packet)->ipDepth < (packet)->fragDepth)
 
 // Maximum tunnel/encapsulation nesting depth across IP-in-IP, GRE, ERSPAN,
 // VXLAN, etc. Must fit in the tunnelDepth bitfield above (4 bits, max 15).
@@ -652,7 +659,7 @@ typedef enum {
 
 typedef struct {
     ArkimePacketHead_t    packetQ[ARKIME_MAX_PACKET_THREADS];
-    uint32_t              packetStats[ARKIME_PACKET_MAX];
+    int32_t               packetStats[ARKIME_PACKET_MAX]; // can go below 0, see arkime_packet_frags_give_up_process
     uint64_t              totalBytes;
     uint32_t              totalPackets;
     int                   count;
@@ -1465,6 +1472,8 @@ typedef enum {
     ARKIME_TRACKING_VNI
 } ArkimeSessionIdTracking;
 
+void     arkime_session_id_tracking_init();
+void     arkime_session_id_tracking(uint8_t *out, uint16_t vlan, uint32_t vni);
 void     arkime_session_id(uint8_t *sessionId, uint32_t addr1, uint16_t port1, uint32_t addr2, uint16_t port2, uint16_t vlan, uint32_t vni);
 void     arkime_session_id6(uint8_t *sessionId, const uint8_t *addr1, uint16_t port1, const uint8_t *addr2, uint16_t port2, uint16_t vlan, uint32_t vni);
 void     arkime_session_id_ether(uint8_t *sessionId, const ArkimePacket_t *packet, int nbytes);
@@ -1591,6 +1600,8 @@ void     arkime_packet_set_ip_cb2(uint16_t type, ArkimePacketEnqueue_cb2 enqueue
 
 void     arkime_packet_set_udpport_enqueue_cb(uint16_t port, ArkimePacketEnqueue_cb enqueueCb);
 void     arkime_packet_set_udpport_enqueue_cb2(uint16_t port, ArkimePacketEnqueue_cb2 enqueueCb, void *cbuw);
+void     arkime_packet_set_udpport_type_enqueue_cb(uint16_t port, int type, ArkimePacketEnqueue_cb enqueueCb);
+int      arkime_packet_frags_flush();
 
 ArkimePacket_t *arkime_packet_alloc();
 void arkime_packet_free(ArkimePacket_t *packet);

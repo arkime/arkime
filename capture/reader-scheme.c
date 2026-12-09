@@ -187,6 +187,10 @@ LOCAL void arkime_reader_scheme_load_thread(const char *uri, ArkimeSchemeFlags f
     }
 
     int rcl = readerScheme->load(uri, flags, actions);
+    // Before the file's end is queued, so the packets flushed are still part of it, and the
+    // file did queue packets even if those are all it had
+    if (arkime_packet_frags_flush() > 0 && readerState.gotHeader)
+        fileInfo[readerState.readerPos].didBatch = 1;
     const gboolean lastDidBatch = readerState.gotHeader && fileInfo[readerState.readerPos].didBatch;
     lastLoadBatched = lastDidBatch || readerState.endedPos >= 0;
 

@@ -14,7 +14,10 @@ LOCAL ArkimePacketRC gtp_packet_enqueue(ArkimePacketBatch_t *batch, ArkimePacket
     if (len <= 12)
         return ARKIME_PACKET_UNKNOWN_IP;
 
-    if ((data[0] & 0xf0) != 0x30 || data[1] != 0xff || (data[2] << 8 | data[3]) != len - 8)
+    if ((data[0] & 0xf0) != 0x30 || data[1] != 0xff)
+        return ARKIME_PACKET_UNKNOWN_IP;
+
+    if ((data[2] << 8 | data[3]) != len - 8 && !ARKIME_PACKET_OUTER_LEN_STALE(packet))
         return ARKIME_PACKET_UNKNOWN_IP;
 
     BSB bsb;
