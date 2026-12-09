@@ -252,6 +252,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script setup>
 import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue';
+import { resolveMessage } from './resolveI18nMessage';
 import { useI18n } from 'vue-i18n';
 import { clearGrant, getConfig, getNodeConfig, getNodes, verifyTotp } from './ViewConfigService.js';
 
@@ -319,7 +320,7 @@ async function load () {
       needTotp.value = true;
       config.value = null;
     } else {
-      error.value = err.text || err.message;
+      error.value = resolveMessage(err, t);
     }
   } finally {
     loading.value = false;
@@ -339,7 +340,7 @@ async function loadRemote (node) {
       clearGrant();
       needTotp.value = true;
     } else {
-      error.value = err.text || err.message;
+      error.value = resolveMessage(err, t);
       compareNode.value = null;
     }
   } finally {
@@ -356,7 +357,7 @@ async function verify () {
     needTotp.value = false;
     await load();
   } catch (err) {
-    error.value = err.text || err.message;
+    error.value = resolveMessage(err, t);
     totpCode.value = '';
   } finally {
     verifying.value = false;

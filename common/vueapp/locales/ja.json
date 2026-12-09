@@ -1733,7 +1733,17 @@
       "createCustom": "独自のカスタムテーマを作成",
       "shiftyFound": "ヤハハ！見つかっちゃった！",
       "shiftyOff": "オフにする",
-      "shiftyWatching": "データの読み込み中、あなたを見ています"
+      "shiftyWatching": "データの読み込み中、あなたを見ています",
+      "logoNames": {
+        "light": "Arkime ライト",
+        "dark": "Arkime ダーク",
+        "color": "Arkime カラー",
+        "gradient": "Arkime グラデーション",
+        "circle-light": "Arkime サークル ライト",
+        "circle-dark": "Arkime サークル ダーク",
+        "circle-mint": "Arkime サークル ミント",
+        "circle-blue": "Arkime サークル ブルー"
+      }
     },
     "notifiers": {
       "helpViewer": "定期クエリやハントジョブに追加できる通知設定を構成します。",
@@ -3318,6 +3328,21 @@
       "dark-3": "ダーク 3",
       "v7-modern-light": "V7 モダン ライト",
       "v7-modern-dark": "V7 モダン ダーク"
+    },
+    "colors": {
+      "background": "背景",
+      "foreground": "前景",
+      "foreground-accent": "前景アクセント",
+      "primary": "プライマリ",
+      "secondary": "セカンダリ",
+      "success": "成功",
+      "info": "情報",
+      "warning": "警告",
+      "error": "エラー",
+      "water": "地図: 水域",
+      "land": "地図: 陸地",
+      "src": "送信元",
+      "dst": "宛先"
     }
   }
 }

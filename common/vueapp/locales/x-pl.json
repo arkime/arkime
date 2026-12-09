@@ -1734,7 +1734,17 @@
       "createCustom": "Eatecray ouryay ownway ustomcay emethay",
       "shiftyFound": "Ahahayay! Ouyay oundfay emay!",
       "shiftyOff": "Urntay Emay Offway",
-      "shiftyWatching": "Iway amway ownay atchingway ouyay ilewhay ataday oadslay"
+      "shiftyWatching": "Iway amway ownay atchingway ouyay ilewhay ataday oadslay",
+      "logoNames": {
+        "light": "Arkime Ightlay",
+        "dark": "Arkime Arkday",
+        "color": "Arkime Olorcay",
+        "gradient": "Arkime Adientgray",
+        "circle-light": "Arkime Irclecay Ightlay",
+        "circle-dark": "Arkime Irclecay Arkday",
+        "circle-mint": "Arkime Irclecay Intmay",
+        "circle-blue": "Arkime Irclecay Ueblay"
+      }
     },
     "notifiers": {
       "helpViewer": "OnfigureCay otifiersnay hattay ancay ebay addedway otay eriodicpay eriesquay andway unthay obsjay.",
@@ -3319,6 +3329,21 @@
       "dark-3": "Arkday 3",
       "v7-modern-light": "V7 Odernmay Ightlay",
       "v7-modern-dark": "V7 Odernmay Arkday"
+    },
+    "colors": {
+      "background": "Ackgroundbay",
+      "foreground": "Oregroundfay",
+      "foreground-accent": "Oregroundfay Accentway",
+      "primary": "Imarypray",
+      "secondary": "Econdarysay",
+      "success": "Uccesssay",
+      "info": "Infoway",
+      "warning": "Arningway",
+      "error": "Errorway",
+      "water": "Apmay Aterway",
+      "land": "Apmay Andlay",
+      "src": "Ourcesay",
+      "dst": "Estinationday"
     }
   }
 }

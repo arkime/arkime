@@ -1733,7 +1733,17 @@
       "createCustom": "Ihr eigenes benutzerdefiniertes Thema erstellen",
       "shiftyFound": "Yahaha! Sie haben mich gefunden!",
       "shiftyOff": "Schalte mich aus",
-      "shiftyWatching": "Ich beobachte Sie jetzt, während Daten geladen werden"
+      "shiftyWatching": "Ich beobachte Sie jetzt, während Daten geladen werden",
+      "logoNames": {
+        "light": "Arkime Hell",
+        "dark": "Arkime Dunkel",
+        "color": "Arkime Farbe",
+        "gradient": "Arkime Farbverlauf",
+        "circle-light": "Arkime Kreis Hell",
+        "circle-dark": "Arkime Kreis Dunkel",
+        "circle-mint": "Arkime Kreis Mint",
+        "circle-blue": "Arkime Kreis Blau"
+      }
     },
     "notifiers": {
       "helpViewer": "Benachrichtiger konfigurieren, die zu periodischen Abfragen und Jagdaufträgen hinzugefügt werden können.",
@@ -3318,6 +3328,21 @@
       "dark-3": "Dunkel 3",
       "v7-modern-light": "V7 Modern Hell",
       "v7-modern-dark": "V7 Modern Dunkel"
+    },
+    "colors": {
+      "background": "Hintergrund",
+      "foreground": "Vordergrund",
+      "foreground-accent": "Vordergrund-Akzent",
+      "primary": "Primär",
+      "secondary": "Sekundär",
+      "success": "Erfolg",
+      "info": "Info",
+      "warning": "Warnung",
+      "error": "Fehler",
+      "water": "Karte: Wasser",
+      "land": "Karte: Land",
+      "src": "Quelle",
+      "dst": "Ziel"
     }
   }
 }

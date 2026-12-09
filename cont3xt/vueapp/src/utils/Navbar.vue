@@ -114,6 +114,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script>
 import axios from 'axios';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import { mapGetters, useStore } from 'vuex';
 
 import Logout from '@common/Logout.vue';
@@ -223,7 +224,7 @@ export default {
             this.getHealth();
           }
         }).catch((error) => {
-          this.healthError = error.text || error;
+          this.healthError = resolveMessage(error, this.$t) || error;
           timeToWait = Math.min(timeToWait * 2, 300000); // max 5 minutes between retries
           this.getHealth();
         });

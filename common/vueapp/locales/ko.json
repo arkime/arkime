@@ -1733,7 +1733,17 @@
       "createCustom": "나만의 커스텀 테마 생성",
       "shiftyFound": "야하하! 저를 찾으셨네요!",
       "shiftyOff": "저를 끄기",
-      "shiftyWatching": "이제 데이터가 로드되는 동안 당신을 지켜봅니다"
+      "shiftyWatching": "이제 데이터가 로드되는 동안 당신을 지켜봅니다",
+      "logoNames": {
+        "light": "Arkime 라이트",
+        "dark": "Arkime 다크",
+        "color": "Arkime 컬러",
+        "gradient": "Arkime 그라데이션",
+        "circle-light": "Arkime 서클 라이트",
+        "circle-dark": "Arkime 서클 다크",
+        "circle-mint": "Arkime 서클 민트",
+        "circle-blue": "Arkime 서클 블루"
+      }
     },
     "notifiers": {
       "helpViewer": "주기적 쿼리 및 사냥 작업에 추가할 수 있는 알림기를 구성합니다.",
@@ -3318,6 +3328,21 @@
       "dark-3": "다크 3",
       "v7-modern-light": "V7 모던 라이트",
       "v7-modern-dark": "V7 모던 다크"
+    },
+    "colors": {
+      "background": "배경",
+      "foreground": "전경",
+      "foreground-accent": "전경 강조",
+      "primary": "기본",
+      "secondary": "보조",
+      "success": "성공",
+      "info": "정보",
+      "warning": "경고",
+      "error": "오류",
+      "water": "지도: 물",
+      "land": "지도: 육지",
+      "src": "출발지",
+      "dst": "목적지"
     }
   }
 }

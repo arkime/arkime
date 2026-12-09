@@ -5,6 +5,8 @@ SPDX-License-Identifier: Apache-2.0
 'use strict';
 
 import store from '../../store';
+import { resolveMessage } from '@common/resolveI18nMessage';
+import { globalT } from '@common/i18nSetup.js';
 import { fetchWrapper } from '@common/fetchWrapper.js';
 
 // the capture start times, fetched again after a minute so a capture
@@ -34,7 +36,7 @@ export default {
       store.commit('setESHealth', response);
       return response;
     } catch (error) {
-      store.commit('setESHealthError', error.text || String(error));
+      store.commit('setESHealthError', resolveMessage(error, globalT) || String(error));
       throw error;
     }
   },

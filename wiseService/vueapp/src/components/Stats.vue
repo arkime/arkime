@@ -111,6 +111,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script>
 import moment from 'moment-timezone';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import { mapGetters } from 'vuex';
 
 import { commaString } from '@common/vueFilters.js';
@@ -200,7 +201,7 @@ export default {
         }
       }).catch((error) => {
         this.showEmpty = true;
-        this.alertMessage = error.text ||
+        this.alertMessage = resolveMessage(error, this.$t) ||
           this.$t('wise.stats.fetchErr');
       });
     },

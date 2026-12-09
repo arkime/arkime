@@ -184,6 +184,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script setup>
 import { ref, computed, watch } from 'vue';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import RoleDropdown from '@common/RoleDropdown.vue';
@@ -343,7 +344,7 @@ const saveConfig = async () => {
     emit('saved', response.shareable);
     emit('close');
   } catch (err) {
-    error.value = err.text || String(err);
+    error.value = resolveMessage(err, t) || String(err);
   } finally {
     saving.value = false;
   }

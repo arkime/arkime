@@ -614,6 +614,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script>
 import { mapGetters } from 'vuex';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import JsonEditorVue from 'json-editor-vue';
 import VueJsonPretty from 'vue-json-pretty';
 import 'vue-json-pretty/lib/styles.css';
@@ -950,8 +951,8 @@ export default {
 
         WiseService.saveCurrConfig(this.currConfig, this.configCode).then((data) => {
           if (!data.success) {
-            if (!noError) { this.alertState = { text: data.text || this.$t('wise.config.saveFailed'), variant: 'danger' }; }
-            reject(data.text || this.$t('wise.config.saveFailed'));
+            if (!noError) { this.alertState = { text: resolveMessage(data, this.$t) || this.$t('wise.config.saveFailed'), variant: 'danger' }; }
+            reject(resolveMessage(data, this.$t) || this.$t('wise.config.saveFailed'));
           } else {
             this.alertState = { text: this.$t('wise.config.saved'), variant: 'success' };
             // Resync object that tests for changes
@@ -960,7 +961,7 @@ export default {
             resolve();
           }
         }).catch((err) => {
-          const errorMsg = err.text || this.$t('wise.config.saveErr');
+          const errorMsg = resolveMessage(err, this.$t) || this.$t('wise.config.saveErr');
           if (!noError) { this.alertState = { text: errorMsg, variant: 'danger' }; }
           reject(errorMsg);
         });
@@ -973,7 +974,7 @@ export default {
         })
         .catch((err) => {
           this.alertState = {
-            text: err.text || this.$t('wise.config.fetchDefsErr'),
+            text: resolveMessage(err, this.$t) || this.$t('wise.config.fetchDefsErr'),
             variant: 'danger'
           };
         });
@@ -983,7 +984,7 @@ export default {
         .then((data) => {
           if (!data.success) {
             this.alertState = {
-              text: data.text || this.$t('wise.config.fetchConfigErr'),
+              text: resolveMessage(data, this.$t) || this.$t('wise.config.fetchConfigErr'),
               variant: 'danger'
             };
             return;
@@ -1002,7 +1003,7 @@ export default {
         })
         .catch((err) => {
           this.alertState = {
-            text: err.text || this.$t('wise.config.fetchCurrentErr'),
+            text: resolveMessage(err, this.$t) || this.$t('wise.config.fetchCurrentErr'),
             variant: 'danger'
           };
         });
@@ -1036,7 +1037,7 @@ export default {
         })
         .catch((err) => {
           this.alertState = {
-            text: err.text || this.$t('wise.config.fetchFilesErr'),
+            text: resolveMessage(err, this.$t) || this.$t('wise.config.fetchFilesErr'),
             variant: 'danger'
           };
         });
@@ -1066,7 +1067,7 @@ export default {
         })
         .catch((err) => {
           this.alertState = {
-            text: err.text || this.$t('wise.config.saveFileErr', { source: this.selectedSourceKey }),
+            text: resolveMessage(err, this.$t) || this.$t('wise.config.saveFileErr', { source: this.selectedSourceKey }),
             variant: 'danger'
           };
         });
@@ -1083,7 +1084,7 @@ export default {
         })
         .catch((err) => {
           this.alertState = {
-            text: err.text || this.$t('wise.config.fetchDisplayErr'),
+            text: resolveMessage(err, this.$t) || this.$t('wise.config.fetchDisplayErr'),
             variant: 'danger'
           };
         });

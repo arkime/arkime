@@ -49,6 +49,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script setup>
 import ViewForm from '@/components/views/ViewForm.vue';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import UserService from '@/components/services/UserService';
 import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -101,7 +102,7 @@ function create () {
   UserService.saveIntegrationsView(view.value).then((response) => {
     closeModal();
   }).catch((err) => {
-    error.value = err.text || err;
+    error.value = resolveMessage(err, t) || err;
   });
 }
 </script>

@@ -57,19 +57,19 @@ SPDX-License-Identifier: Apache-2.0
               <span
                 class="theme-card__dot"
                 :style="{ background: theme.colors.success }"
-                title="success" />
+                :title="colorName('success')" />
               <span
                 class="theme-card__dot"
                 :style="{ background: theme.colors.info }"
-                title="info" />
+                :title="colorName('info')" />
               <span
                 class="theme-card__dot"
                 :style="{ background: theme.colors.warning }"
-                title="warning" />
+                :title="colorName('warning')" />
               <span
                 class="theme-card__dot"
                 :style="{ background: theme.colors.error }"
-                title="error" />
+                :title="colorName('error')" />
             </div>
             <div
               class="theme-card__subnavbar"
@@ -183,16 +183,20 @@ SPDX-License-Identifier: Apache-2.0
               <span class="theme-card__navbar-spacer" />
               <span
                 class="theme-card__dot"
-                :style="{ background: customTheme.colors.success }" />
+                :style="{ background: customTheme.colors.success }"
+                :title="colorName('success')" />
               <span
                 class="theme-card__dot"
-                :style="{ background: customTheme.colors.info }" />
+                :style="{ background: customTheme.colors.info }"
+                :title="colorName('info')" />
               <span
                 class="theme-card__dot"
-                :style="{ background: customTheme.colors.warning }" />
+                :style="{ background: customTheme.colors.warning }"
+                :title="colorName('warning')" />
               <span
                 class="theme-card__dot"
-                :style="{ background: customTheme.colors.error }" />
+                :style="{ background: customTheme.colors.error }"
+                :title="colorName('error')" />
             </div>
             <div
               class="theme-card__subnavbar"
@@ -293,7 +297,7 @@ SPDX-License-Identifier: Apache-2.0
                         v-bind="activatorProps"
                         class="theme-card__editor-swatch"
                         :style="{ background: customTheme.colors[key] || '#000' }"
-                        :title="$t('themePicker.editColor', { color: key })" />
+                        :title="$t('themePicker.editColor', { color: colorName(key) })" />
                     </template>
                     <template #default="{ isActive }">
                       <v-card class="theme-card__color-popover pa-2">
@@ -319,7 +323,9 @@ SPDX-License-Identifier: Apache-2.0
                       </v-card>
                     </template>
                   </v-menu>
-                  <span class="theme-card__editor-key">{{ key }}</span>
+                  <span
+                    class="theme-card__editor-key"
+                    :title="colorName(key)">{{ colorName(key) }}</span>
                 </div>
               </v-col>
             </v-row>
@@ -443,6 +449,11 @@ export default {
     themeName (theme) {
       const key = `themePicker.themes.${theme?.id}`;
       return this.$te(key) ? this.$t(key) : (theme?.name ?? '');
+    },
+    /* A theme color's name in the page's language, its id when it has none */
+    colorName (id) {
+      const key = `themePicker.colors.${id}`;
+      return this.$te(key) ? this.$t(key) : id;
     },
     previewSurfaceStyle (theme) {
       return { background: theme.colors.background };
@@ -716,7 +727,6 @@ export default {
 }
 .theme-card__editor-key {
   font-size: 0.78rem;
-  font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

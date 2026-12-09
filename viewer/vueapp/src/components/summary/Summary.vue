@@ -387,6 +387,7 @@ SPDX-License-Identifier: Apache-2.0
 <script setup>
 // external dependencies
 import { ref, inject, provide, onMounted, onBeforeUnmount, computed, watch, nextTick } from 'vue';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import { themedColor } from '@common/themes/themedColor.js';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
@@ -1154,7 +1155,7 @@ const generateSummary = async () => {
     pendingPromise = null;
     streaming.value = false;
     console.error('Error generating summary:', err);
-    error.value = err.text || err.message || String(err);
+    error.value = resolveMessage(err, t) || String(err);
   }
 };
 

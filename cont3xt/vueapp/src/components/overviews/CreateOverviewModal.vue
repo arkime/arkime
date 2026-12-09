@@ -56,8 +56,10 @@ SPDX-License-Identifier: Apache-2.0
 <script setup>
 
 import OverviewForm from './OverviewForm.vue';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import OverviewService from '../services/OverviewService';
 import { ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 
 const defaultOverview = {
   name: '',
@@ -67,6 +69,8 @@ const defaultOverview = {
   viewRoles: [],
   editRoles: []
 };
+
+const { t } = useI18n();
 
 const modalOpen = defineModel({ required: false, default: false, type: Boolean });
 
@@ -91,7 +95,7 @@ function create () {
   OverviewService.createOverview(overview.value).then(() => {
     closeModal();
   }).catch(err => {
-    error.value = err.text || err;
+    error.value = resolveMessage(err, t) || err;
   });
 }
 </script>

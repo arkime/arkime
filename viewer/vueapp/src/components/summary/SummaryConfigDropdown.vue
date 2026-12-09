@@ -359,6 +359,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script setup>
 import { ref, computed } from 'vue';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import { useStore } from 'vuex';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -468,7 +469,7 @@ const loadConfigs = async () => {
     noData.value = empty;
     configs.value = response.data || [];
   } catch (err) {
-    error.value = err.text || String(err);
+    error.value = resolveMessage(err, t) || String(err);
     configs.value = [];
   } finally {
     loading.value = false;
@@ -501,7 +502,7 @@ const saveToCurrent = async () => {
     menuOpen.value = false;
   } catch (err) {
     emit('message', {
-      msg: err.text || String(err),
+      msg: resolveMessage(err, t) || String(err),
       type: 'danger'
     });
   } finally {
@@ -533,7 +534,7 @@ const openEditModal = async (config) => {
     showSaveModal.value = true;
   } catch (err) {
     emit('message', {
-      msg: err.text || String(err),
+      msg: resolveMessage(err, t) || String(err),
       type: 'danger'
     });
   }
@@ -587,7 +588,7 @@ const deleteConfig = async (config) => {
     });
   } catch (err) {
     emit('message', {
-      msg: err.text || String(err),
+      msg: resolveMessage(err, t) || String(err),
       type: 'danger'
     });
   }
@@ -612,7 +613,7 @@ const toggleDefault = async (config) => {
     emit('message', { msg, type: 'success' });
   } catch (err) {
     emit('message', {
-      msg: err.text || String(err),
+      msg: resolveMessage(err, t) || String(err),
       type: 'danger'
     });
   }
@@ -677,7 +678,7 @@ const onImportFile = async (evt) => {
     });
   } catch (err) {
     emit('message', {
-      msg: err.message || err.text || String(err),
+      msg: resolveMessage(err, t) || String(err),
       type: 'danger'
     });
   } finally {

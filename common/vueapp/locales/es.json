@@ -1733,7 +1733,17 @@
       "createCustom": "Crea tu propio tema personalizado",
       "shiftyFound": "¡Yahaha! ¡Me encontraste!",
       "shiftyOff": "Apágame",
-      "shiftyWatching": "Ahora te observo mientras se cargan los datos"
+      "shiftyWatching": "Ahora te observo mientras se cargan los datos",
+      "logoNames": {
+        "light": "Arkime Claro",
+        "dark": "Arkime Oscuro",
+        "color": "Arkime Color",
+        "gradient": "Arkime Degradado",
+        "circle-light": "Arkime Círculo Claro",
+        "circle-dark": "Arkime Círculo Oscuro",
+        "circle-mint": "Arkime Círculo Menta",
+        "circle-blue": "Arkime Círculo Azul"
+      }
     },
     "notifiers": {
       "helpViewer": "Configurar notificadores que se pueden agregar a consultas periódicas y trabajos de búsqueda.",
@@ -3318,6 +3328,21 @@
       "dark-3": "Oscuro 3",
       "v7-modern-light": "V7 Moderno Claro",
       "v7-modern-dark": "V7 Moderno Oscuro"
+    },
+    "colors": {
+      "background": "Fondo",
+      "foreground": "Primer plano",
+      "foreground-accent": "Acento de primer plano",
+      "primary": "Primario",
+      "secondary": "Secundario",
+      "success": "Éxito",
+      "info": "Información",
+      "warning": "Advertencia",
+      "error": "Error",
+      "water": "Mapa: agua",
+      "land": "Mapa: tierra",
+      "src": "Origen",
+      "dst": "Destino"
     }
   }
 }

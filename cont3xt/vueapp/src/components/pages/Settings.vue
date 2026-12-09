@@ -1068,13 +1068,13 @@ export default {
         LinkService.updateLinkGroup(data).then((response) => {
           this.transferResourceModalOpen = false;
           LinkService.getLinkGroups(this.seeAllLinkGroups);
-          this.showMessage({ variant: 'success', message: response.text });
+          this.showMessage({ variant: 'success', message: resolveMessage(response, this.$t) });
         }); // store deals with failure
       } else if (data.integrations) { // it's a view
         UserService.updateIntegrationsView(data).then((response) => {
           this.transferResourceModalOpen = false;
           UserService.getIntegrationViews(this.seeAllViews);
-          this.showMessage({ variant: 'success', message: response.text });
+          this.showMessage({ variant: 'success', message: resolveMessage(response, this.$t) });
         }).catch((err) => {
           this.showError(err);
         });
@@ -1082,7 +1082,7 @@ export default {
         OverviewService.updateOverview(data).then((response) => {
           this.transferResourceModalOpen = false;
           OverviewService.getOverviews();
-          this.showMessage({ variant: 'success', message: response.text });
+          this.showMessage({ variant: 'success', message: resolveMessage(response, this.$t) });
         }); // store deals with failure
       } else {
         this.showError(this.$t('cont3xt.settings.cannotTransfer'));

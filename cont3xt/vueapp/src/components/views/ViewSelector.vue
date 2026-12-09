@@ -139,9 +139,11 @@ SPDX-License-Identifier: Apache-2.0
 
 <script setup>
 import UserService from '@/components/services/UserService';
+import { resolveMessage } from '@common/resolveI18nMessage';
 
 import { reactive, ref, watch, onMounted } from 'vue';
 import { useStore } from 'vuex';
+import { useI18n } from 'vue-i18n';
 import { useGetters } from '@/vue3-helpers';
 import { useRouter, useRoute } from 'vue-router';
 
@@ -149,6 +151,7 @@ const router = useRouter();
 const route = useRoute();
 
 const store = useStore();
+const { t } = useI18n();
 const {
   getViews, getUser, getSelectedView,
   getAllViews, getShiftKeyHold, getFocusViewSearch
@@ -197,8 +200,8 @@ function deleteView (view) {
       store.commit('SET_SELECTED_VIEW', undefined);
     }
   }).catch((err) => {
-    err.value = err.text || err;
-    setTimeout(() => { err.value = ''; }, 5000);
+    error.value = resolveMessage(err, t) || err;
+    setTimeout(() => { error.value = ''; }, 5000);
   });
 }
 

@@ -101,6 +101,7 @@ user can edit. The widget is a copy of the graph plus the layout chosen here.
 
 <script setup>
 import { ref, computed, watch } from 'vue';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import { createShareableService } from '../users/ShareableService';
@@ -205,7 +206,7 @@ watch(() => props.show, async (isOpen) => {
     current.value = cur;
   } catch (err) {
     dashboards.value = [];
-    error.value = err.text || String(err);
+    error.value = resolveMessage(err, t) || String(err);
   } finally {
     loading.value = false;
   }
@@ -251,7 +252,7 @@ const add = async () => {
     emit('added', { name: targetName, current: target.value === CURRENT });
     emit('close');
   } catch (err) {
-    error.value = err.text || err.message || String(err);
+    error.value = resolveMessage(err, t) || String(err);
   } finally {
     saving.value = false;
   }

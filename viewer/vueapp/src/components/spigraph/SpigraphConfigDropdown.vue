@@ -188,6 +188,7 @@ a dashboard as a widget.
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import { createShareableService } from '../users/ShareableService';
@@ -249,7 +250,7 @@ const loadGraphs = async () => {
     // shared graphs are other users' data: normalize them before use
     graphs.value = (response.data || []).map(g => ({ ...g, data: graphFromWidget(g.data) }));
   } catch (err) {
-    error.value = err.text || String(err);
+    error.value = resolveMessage(err, t) || String(err);
     graphs.value = [];
   } finally {
     loading.value = false;
@@ -270,7 +271,7 @@ const saveOver = async () => {
     emit('message', { msg: t('spigraph.graphs.saved'), type: 'success' });
     menuOpen.value = false;
   } catch (err) {
-    emit('message', { msg: err.text || String(err), type: 'danger' });
+    emit('message', { msg: resolveMessage(err, t) || String(err), type: 'danger' });
   }
 };
 
@@ -310,7 +311,7 @@ const deleteGraph = async (graph) => {
     graphs.value = graphs.value.filter(g => g.id !== graph.id);
     emit('message', { msg: t('spigraph.graphs.deleted'), type: 'success' });
   } catch (err) {
-    emit('message', { msg: err.text || String(err), type: 'danger' });
+    emit('message', { msg: resolveMessage(err, t) || String(err), type: 'danger' });
   }
 };
 </script>

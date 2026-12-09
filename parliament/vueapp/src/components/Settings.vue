@@ -441,6 +441,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script>
 import { mapGetters } from 'vuex';
+import { resolveMessage } from '@common/resolveI18nMessage';
 
 import SettingsService from './settings.service.js';
 import UserService from '@/components/user.service.js';
@@ -574,7 +575,7 @@ export default {
       }
 
       SettingsService.saveSettings(this.settings).then((data) => {
-        this.displayMessage({ msg: data.text || this.$t('parliament.settings.saved'), type: 'success' });
+        this.displayMessage({ msg: resolveMessage(data, this.$t) || this.$t('parliament.settings.saved'), type: 'success' });
         this.clearMessage();
       }).catch((error) => {
         this.displayMessage({ msg: error || this.$t('parliament.settings.saveErr'), type: 'danger' });
@@ -603,7 +604,7 @@ export default {
     restoreDefaults: function (type) {
       SettingsService.restoreDefaults(type).then((data) => {
         this.settings = data.settings;
-        this.displayMessage({ msg: data.text || this.$t('parliament.settings.restored', { type }), type: 'success' });
+        this.displayMessage({ msg: resolveMessage(data, this.$t) || this.$t('parliament.settings.restored', { type }), type: 'success' });
         this.clearMessage();
       }).catch((error) => {
         this.displayMessage({ msg: error || this.$t('parliament.settings.restoreErr', { type }), type: 'danger' });

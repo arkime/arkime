@@ -1115,12 +1115,12 @@ SPDX-License-Identifier: Apache-2.0
                 <label
                   class="cursor-pointer ms-2"
                   :for="logo.location">
-                  {{ logo.name }}
+                  {{ logoName(logo) }}
                 </label>
               </div>
               <img
                 :src="logo.location"
-                :alt="logo.name">
+                :alt="logoName(logo)">
             </v-col>
           </v-row> <!-- /logo picker -->
 
@@ -1540,15 +1540,17 @@ export default {
       // theme settings vars
       watching: 'assets/watching.gif',
       themes: THEMES, // from common/vueapp/themes/manifest.js
+      // A logo is saved by its location; its name shows through the
+      // settings.themes.logoNames.<id> locale key, name is the English fallback
       logos: [
-        { name: 'Arkime Light', location: 'assets/Arkime_Logo_Mark_White.png' },
-        { name: 'Arkime Dark', location: 'assets/Arkime_Logo_Mark_Black.png' },
-        { name: 'Arkime Color', location: 'assets/Arkime_Logo_Mark_Full.png' },
-        { name: 'Arkime Gradient', location: 'assets/Arkime_Logo_Mark_FullGradient.png' },
-        { name: 'Arkime Circle Light', location: 'assets/Arkime_Icon_White.png' },
-        { name: 'Arkime Circle Dark', location: 'assets/Arkime_Icon_Black.png' },
-        { name: 'Arkime Circle Mint', location: 'assets/Arkime_Icon_ColorMint.png' },
-        { name: 'Arkime Circle Blue', location: 'assets/Arkime_Icon_ColorBlue.png' }
+        { id: 'light', name: 'Arkime Light', location: 'assets/Arkime_Logo_Mark_White.png' },
+        { id: 'dark', name: 'Arkime Dark', location: 'assets/Arkime_Logo_Mark_Black.png' },
+        { id: 'color', name: 'Arkime Color', location: 'assets/Arkime_Logo_Mark_Full.png' },
+        { id: 'gradient', name: 'Arkime Gradient', location: 'assets/Arkime_Logo_Mark_FullGradient.png' },
+        { id: 'circle-light', name: 'Arkime Circle Light', location: 'assets/Arkime_Icon_White.png' },
+        { id: 'circle-dark', name: 'Arkime Circle Dark', location: 'assets/Arkime_Icon_Black.png' },
+        { id: 'circle-mint', name: 'Arkime Circle Mint', location: 'assets/Arkime_Icon_ColorMint.png' },
+        { id: 'circle-blue', name: 'Arkime Circle Blue', location: 'assets/Arkime_Icon_ColorBlue.png' }
       ],
       displayHelp: true,
       // password settings vars
@@ -1690,7 +1692,7 @@ export default {
       // Load TOTP status
       this.loadTotpStatus();
     }).catch((error) => {
-      this.error = error.text;
+      this.error = resolveMessage(error, this.$t);
       this.loading = false;
     });
   },
@@ -1726,7 +1728,7 @@ export default {
     update: function (updateTheme) {
       UserService.saveSettings(this.settings, this.userId).then((response) => {
         // display success message to user
-        this.displayMessage({ msg: response.text });
+        this.displayMessage({ msg: resolveMessage(response, this.$t) });
 
         if (updateTheme) {
           const now = Date.now();
@@ -1739,18 +1741,18 @@ export default {
         }
       }).catch((error) => {
         // display error message to user
-        this.displayMessage({ msg: error.text, type: 'danger' });
+        this.displayMessage({ msg: resolveMessage(error, this.$t), type: 'danger' });
       });
     },
     resetSettings: function () {
       // Choosing to skip reset of theme. UserService will save state to store
       UserService.resetSettings(this.userId, this.settings.vuetifyTheme || this.settings.theme).then((response) => {
         // display success message to user
-        this.displayMessage({ msg: response.text });
+        this.displayMessage({ msg: resolveMessage(response, this.$t) });
         this.getSettings(false);
       }).catch((error) => {
         // display error message to user
-        this.displayMessage({ msg: error.text, type: 'danger' });
+        this.displayMessage({ msg: resolveMessage(error, this.$t), type: 'danger' });
       });
     },
     // attach the full field object to the component's timelineDataFilters from array of dbField
@@ -1962,6 +1964,11 @@ export default {
       this.settings.logo = newLogoLocation;
       this.update();
     },
+    /* A logo's name in the page's language, its English name when it has none */
+    logoName: function (logo) {
+      const key = `settings.themes.logoNames.${logo.id}`;
+      return this.$te(key) ? this.$t(key) : logo.name;
+    },
     secretStuff: function (e) {
       secrets.push(e.key);
       for (let i = 0; i < secrets.length; i++) {
@@ -1982,7 +1989,7 @@ export default {
         this.displayMessage({ msg: 'SUPER SECRET THING HAPPENED!' });
       }).catch((error) => {
         // display error message to user
-        this.displayMessage({ msg: error.text, type: 'danger' });
+        this.displayMessage({ msg: resolveMessage(error, this.$t), type: 'danger' });
       });
     },
     /* PASSWORD ---------------------------------------- */
@@ -2205,7 +2212,7 @@ export default {
       LayoutServices.sessionstable.list(this.userId).then((layouts) => {
         this.colConfigs = layouts;
       }).catch((error) => {
-        this.colConfigError = error.text;
+        this.colConfigError = resolveMessage(error, this.$t);
       });
     },
     /* retrieves the specified user's custom info field layouts */
@@ -2213,7 +2220,7 @@ export default {
       LayoutServices.sessionsinfofields.list(this.userId).then((layouts) => {
         this.infoFieldLayouts = layouts;
       }).catch((error) => {
-        this.infoFieldError = error.text;
+        this.infoFieldError = resolveMessage(error, this.$t);
       });
     },
     /* retrieves the specified user's custom spiview fields layouts.
@@ -2247,7 +2254,7 @@ export default {
           }
         }
       }).catch((error) => {
-        this.spiviewConfigError = error.text;
+        this.spiviewConfigError = resolveMessage(error, this.$t);
       });
     },
     /**

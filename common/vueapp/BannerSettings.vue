@@ -282,6 +282,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script>
 import BannerMessage from './BannerMessage.vue';
+import { resolveMessage } from './resolveI18nMessage';
 import { bannerState, loadBanner, updateBanner, syncBanner } from './BannerService.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -350,9 +351,9 @@ export default {
     save () {
       this.saving = true;
       return updateBanner(this.banner).then((res) => {
-        this.notify(res.text || this.$t('common.success'));
+        this.notify(resolveMessage(res, this.$t) || this.$t('common.success'));
       }).catch((err) => {
-        this.notify(err.text || this.$t('common.error'), 'error');
+        this.notify(resolveMessage(err, this.$t) || this.$t('common.error'), 'error');
         throw err;
       }).finally(() => {
         this.saving = false;
@@ -364,8 +365,8 @@ export default {
       this.syncing = true;
       updateBanner(this.banner)
         .then(() => syncBanner())
-        .then((res) => { this.notify(res.text || this.$t('settings.banner.synced')); })
-        .catch((err) => { this.notify(err.text || this.$t('common.error'), 'error'); })
+        .then((res) => { this.notify(resolveMessage(res, this.$t) || this.$t('settings.banner.synced')); })
+        .catch((err) => { this.notify(resolveMessage(err, this.$t) || this.$t('common.error'), 'error'); })
         .finally(() => { this.syncing = false; });
     }
   }

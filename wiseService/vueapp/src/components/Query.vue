@@ -134,6 +134,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script>
 import { mapGetters } from 'vuex';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import VueJsonPretty from 'vue-json-pretty';
 
 import WiseService from './wise.service.js';
@@ -222,7 +223,7 @@ export default {
           this.sources = data;
         })
         .catch((error) => {
-          this.alertMessage = error.text ||
+          this.alertMessage = resolveMessage(error, this.$t) ||
             this.$t('wise.query.sourcesErr');
         });
     },
@@ -236,7 +237,7 @@ export default {
           }
         })
         .catch((error) => {
-          this.alertMessage = error.text ||
+          this.alertMessage = resolveMessage(error, this.$t) ||
             this.$t('wise.query.typesErr');
         });
     },
@@ -288,7 +289,7 @@ export default {
         })
         .catch((error) => {
           this.loading = false;
-          this.alertMessage = error.text ||
+          this.alertMessage = resolveMessage(error, this.$t) ||
             this.$t('wise.query.searchErr');
         });
     },

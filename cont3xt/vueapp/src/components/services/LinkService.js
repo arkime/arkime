@@ -3,6 +3,8 @@ Copyright Yahoo Inc.
 SPDX-License-Identifier: Apache-2.0
 */
 import store from '@/store';
+import { resolveMessage } from '@common/resolveI18nMessage';
+import { globalT } from '@common/i18nSetup.js';
 import setReqHeaders from '@common/setReqHeaders';
 import { paramStr } from '@/utils/paramStr';
 
@@ -57,7 +59,7 @@ export default {
           this.getLinkGroups();
           return resolve(response);
         } else {
-          return reject(response.text);
+          return reject(resolveMessage(response, globalT));
         }
       });
     });
@@ -82,8 +84,8 @@ export default {
           store.commit('REMOVE_LINK_GROUP', id);
           return resolve(response);
         } else {
-          store.commit('SET_LINK_GROUPS_ERROR', response.text);
-          return reject(response.text);
+          store.commit('SET_LINK_GROUPS_ERROR', resolveMessage(response, globalT));
+          return reject(resolveMessage(response, globalT));
         }
       });
     });
@@ -113,8 +115,8 @@ export default {
           store.commit('UPDATE_LINK_GROUP', linkGroup);
           return resolve(response);
         } else {
-          store.commit('SET_LINK_GROUPS_ERROR', response.text);
-          return reject(response.text);
+          store.commit('SET_LINK_GROUPS_ERROR', resolveMessage(response, globalT));
+          return reject(resolveMessage(response, globalT));
         }
       });
     });

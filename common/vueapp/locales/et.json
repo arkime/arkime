@@ -1733,7 +1733,17 @@
       "createCustom": "Loo oma kohandatud teema",
       "shiftyFound": "Yahaha! Sa leidsid mu!",
       "shiftyOff": "Lülita mind välja",
-      "shiftyWatching": "Nüüd jälgin sind, kuni andmed laadivad"
+      "shiftyWatching": "Nüüd jälgin sind, kuni andmed laadivad",
+      "logoNames": {
+        "light": "Arkime Hele",
+        "dark": "Arkime Tume",
+        "color": "Arkime Värviline",
+        "gradient": "Arkime Üleminek",
+        "circle-light": "Arkime Ring Hele",
+        "circle-dark": "Arkime Ring Tume",
+        "circle-mint": "Arkime Ring Münt",
+        "circle-blue": "Arkime Ring Sinine"
+      }
     },
     "notifiers": {
       "helpViewer": "Konfigureeri teavitajad, mida saab lisada perioodilistele päringutele ja jahi töödele.",
@@ -3318,6 +3328,21 @@
       "dark-3": "Tume 3",
       "v7-modern-light": "V7 Moodne Hele",
       "v7-modern-dark": "V7 Moodne Tume"
+    },
+    "colors": {
+      "background": "Taust",
+      "foreground": "Esiplaan",
+      "foreground-accent": "Esiplaani aktsent",
+      "primary": "Peamine",
+      "secondary": "Teisene",
+      "success": "Edu",
+      "info": "Teave",
+      "warning": "Hoiatus",
+      "error": "Viga",
+      "water": "Kaart: vesi",
+      "land": "Kaart: maa",
+      "src": "Allikas",
+      "dst": "Sihtkoht"
     }
   }
 }

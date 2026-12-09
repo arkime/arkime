@@ -1733,7 +1733,17 @@
       "createCustom": "Create your own custom theme",
       "shiftyFound": "Yahaha! You found me!",
       "shiftyOff": "Turn Me Off",
-      "shiftyWatching": "I am now watching you while data loads"
+      "shiftyWatching": "I am now watching you while data loads",
+      "logoNames": {
+        "light": "Arkime Light",
+        "dark": "Arkime Dark",
+        "color": "Arkime Color",
+        "gradient": "Arkime Gradient",
+        "circle-light": "Arkime Circle Light",
+        "circle-dark": "Arkime Circle Dark",
+        "circle-mint": "Arkime Circle Mint",
+        "circle-blue": "Arkime Circle Blue"
+      }
     },
     "notifiers": {
       "helpViewer": "Configure notifiers that can be added to periodic queries and hunt jobs.",
@@ -3318,6 +3328,21 @@
       "dark-3": "Dark 3",
       "v7-modern-light": "V7 Modern Light",
       "v7-modern-dark": "V7 Modern Dark"
+    },
+    "colors": {
+      "background": "Background",
+      "foreground": "Foreground",
+      "foreground-accent": "Foreground Accent",
+      "primary": "Primary",
+      "secondary": "Secondary",
+      "success": "Success",
+      "info": "Info",
+      "warning": "Warning",
+      "error": "Error",
+      "water": "Map Water",
+      "land": "Map Land",
+      "src": "Source",
+      "dst": "Destination"
     }
   }
 }

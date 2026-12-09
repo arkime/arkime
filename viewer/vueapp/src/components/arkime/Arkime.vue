@@ -269,6 +269,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script>
 import { newQueryBatch } from '@common/queryTimes.js';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import ArkimeSearch from '../search/Search.vue';
 import ArkimeCollapsible from '../utils/CollapsibleWrapper.vue';
 import PageLayout from '../utils/PageLayout.vue';
@@ -550,7 +551,7 @@ export default {
         return true;
       } catch (err) {
         if (seq !== this.dashboardLoadSeq) { return null; }
-        this.error = err.text || String(err);
+        this.error = resolveMessage(err, this.$t) || String(err);
         return (err instanceof ArkimeError && (err.status === 404 || err.status === 403)) ? false : null;
       }
     },
