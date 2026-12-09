@@ -39,6 +39,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
 ## Release
   - #4489 docker.sh new --insecure-all, like --insecure but also passes --insecure to the command it starts
   - #4489 Fix docker.sh --insecure after --wait-for-db waiting forever on a self-signed cert
+  - #4561 Node 22.24.0
 ## All
   - #4481 Fix oidc logout not returning to Arkime from the provider, leaving the Arkime session logged in
   - #4517 Fix user-auto-create allowing reserved or url breaking userIds, like a system role or ..
