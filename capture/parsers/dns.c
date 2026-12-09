@@ -1538,11 +1538,16 @@ LOCAL int dns_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data
 
     while (pb->len[which] >= 2) {
         int dnslength = ((pb->buf[which][0] & 0xff) << 8) | (pb->buf[which][1] & 0xff);
-
-        if (dnslength < 17)
-            return ARKIME_PARSER_UNREGISTER;
-
         int frameLen = dnslength + 2;
+
+        if (dnslength < 17) {
+            if (!(pb->flags & ARKIME_PARSER_BUF_FLAG_DECODED))
+                return ARKIME_PARSER_UNREGISTER;
+            arkime_session_add_tag(session, "dns:tcp-message-too-short");
+            arkime_parser_buf_skip(pb, which, frameLen);
+            continue;
+        }
+
         if (frameLen > pb->bufMax) {
             arkime_session_add_tag(session, "dns:tcp-message-too-long");
             arkime_parser_buf_skip(pb, which, frameLen);
@@ -1554,6 +1559,7 @@ LOCAL int dns_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data
 
         dns_parser(session, 0, pb->buf[which] + 2, dnslength);
         arkime_parser_buf_del(pb, which, frameLen);
+        pb->flags |= ARKIME_PARSER_BUF_FLAG_DECODED;
     }
     return 0;
 }

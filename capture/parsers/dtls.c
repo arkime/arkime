@@ -389,11 +389,15 @@ LOCAL int dtls_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
     if (len < 13)
         return 0;
 
-    // 22 is handshake
+    // 22 is handshake. Once both sides have sent handshake records another DTLS
+    // record means the handshake is done, before that it's reordered or stray.
+    // STUN and RTP share the 5-tuple (RFC 7983), only 20-63 is DTLS
     if (data[0] != 22) {
-        arkime_parsers_unregister(session, uw);
+        if (pb->flags == 0x3 && data[0] >= 20 && data[0] <= 63)
+            arkime_parsers_unregister(session, uw);
         return 0;
     }
+    pb->flags |= (1 << which);
 
     BSB_INIT(bbuf, data, len);
 

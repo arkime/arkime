@@ -482,6 +482,14 @@ def sec_m3ua_sctp_ooo():
     return build()
 
 
+# M2UA MAUP-DATA with Protocol Data 2 carrying SCCP/TCAP/CAMEL, calling 444444444
+_M2UA_PD2 = bytes.fromhex(
+    '0100060100000070030100683f8314006400090003070b044364000a044314000a4e'
+    '624c4804123456786b262824060700118605010101a019601780020780a109060704'
+    '000001003201be062804060251016c1ca11a02011002010030128007912143658709'
+    'f18307914444444444f4')
+
+
 def sec_m2ua_pd2():
     # M2UA MAUP-DATA carrying Protocol Data 2 (tag 0x0301), which per
     # RFC 3331 starts with a 1-byte Length Indicator before the MTP2-user
@@ -491,11 +499,7 @@ def sec_m2ua_pd2():
     # Session 10.20.1.1:2906 -> 10.20.1.2:2906, SCTP ppid 2.
     import struct
 
-    M2UA_PD2 = bytes.fromhex(
-        '0100060100000070030100683f8314006400090003070b044364000a044314000a4e'
-        '624c4804123456786b262824060700118605010101a019601780020780a109060704'
-        '000001003201be062804060251016c1ca11a02011002010030128007912143658709'
-        'f18307914444444444f4')
+    M2UA_PD2 = _M2UA_PD2
 
     CRC_TABLE = []
     for i in range(256):
@@ -727,12 +731,9 @@ def sec_m3ua_asp_handshake():
     return out
 
 
-def sec_m3ua_mixed_si():
-    # M3UA association carrying both ISUP (SI=5) and SCCP (SI=3) DATA
-    # messages. Regression for the TUP/ISUP sub-parser unregistering the
-    # whole m3ua parser after the first message, so the following SCCP/CAMEL
-    # message was never parsed (camel.calling == 999999999).
-    # Session 10.20.4.1:2905 -> 10.20.4.2:2905, SCTP ppid 3.
+def _m3ua_session(cli, srv, ts, messages, tags=(0x61616161, 0x62626262), tsn=100, ppid=3, port=2905):
+    # One SCTP association between cli:port and srv:port, INIT/INIT-ACK then
+    # each (si, payload) as an M3UA DATA message from cli, or bytes as they are
     import struct
 
     def m3ua_data(si, payload):
@@ -741,16 +742,6 @@ def sec_m3ua_mixed_si():
         mlen = 8 + 4 + len(pd) + pad
         return (struct.pack('>BBBBI', 1, 0, 1, 1, mlen) +
                 struct.pack('>HH', 0x0210, 4 + len(pd)) + pd + b'\0' * pad)
-
-    ISUP = bytes.fromhex('0001000a020100')  # minimal ISUP-ish bytes
-    SCCP = bytes.fromhex(
-        '090003070b044364000a044314000a4e'
-        '624c4804123456786b262824060700118605010101a019601780020780a109060704'
-        '000001003201be062804060251016c1ca11a020110020100301280079199999999'
-        '99f98307919999999999f9')
-
-    MSG_ISUP = m3ua_data(5, ISUP)
-    MSG_SCCP = m3ua_data(3, SCCP)
 
     CRC_TABLE = []
     for i in range(256):
@@ -777,7 +768,7 @@ def sec_m3ua_mixed_si():
     ETH_R = bytes.fromhex('02aa000014010 2aa00001402'.replace(' ','')) + b'\x08\x00'
 
     def sctp_packet(src, dst, eth, vtag, chunks):
-        sctp = struct.pack('>HHII', 2905, 2905, vtag, 0)
+        sctp = struct.pack('>HHII', port, port, vtag, 0)
         body = b''
         for c in chunks:
             body += c + b'\0' * ((4 - len(c) % 4) % 4)
@@ -795,21 +786,69 @@ def sec_m3ua_mixed_si():
     def data_chunk(tsn, ssn, ppid, payload):
         return chunk(0, 0x03, struct.pack('>IHHI', tsn, 0, ssn, ppid) + payload)
 
-    CLI, SRV = '10.20.4.1', '10.20.4.2'
     pkts = [
-        sctp_packet(CLI, SRV, ETH, 0, [chunk(1, 0, struct.pack('>IIHHI', 0x61616161, 65535, 4, 4, 100))]),
-        sctp_packet(SRV, CLI, ETH_R, 0x61616161, [chunk(2, 0, struct.pack('>IIHHI', 0x62626262, 65535, 4, 4, 200))]),
-        sctp_packet(CLI, SRV, ETH, 0x62626262, [data_chunk(100, 0, 3, MSG_ISUP)]),
-        sctp_packet(CLI, SRV, ETH, 0x62626262, [data_chunk(101, 1, 3, MSG_SCCP)]),
+        sctp_packet(cli, srv, ETH, 0, [chunk(1, 0, struct.pack('>IIHHI', tags[0], 65535, 4, 4, tsn))]),
+        sctp_packet(srv, cli, ETH_R, tags[0], [chunk(2, 0, struct.pack('>IIHHI', tags[1], 65535, 4, 4, tsn + 100))]),
     ]
+    for i, msg in enumerate(messages):
+        if isinstance(msg, tuple):
+            msg = m3ua_data(*msg)
+        pkts.append(sctp_packet(cli, srv, ETH, tags[1], [data_chunk(tsn + i, i, ppid, msg)]))
 
     out = b''
-    ts = 1781049300.0
     for p in pkts:
         sec = int(ts)
         usec = int(round((ts - sec) * 1e6))
         out += struct.pack('<IIII', sec, usec, len(p), len(p)) + p
         ts += 0.05
+    return out
+
+
+# SCCP UDT carrying a TCAP Begin with a CAMEL InitialDP, calling 999999999
+SCCP_CAMEL = bytes.fromhex(
+    '090003070b044364000a044314000a4e'
+    '624c4804123456786b262824060700118605010101a019601780020780a109060704'
+    '000001003201be062804060251016c1ca11a020110020100301280079199999999'
+    '99f98307919999999999f9')
+
+
+def sec_m3ua_mixed_si():
+    # M3UA association carrying both ISUP (SI=5) and SCCP (SI=3) DATA
+    # messages. Regression for the TUP/ISUP sub-parser unregistering the
+    # whole m3ua parser after the first message, so the following SCCP/CAMEL
+    # message was never parsed (camel.calling == 999999999).
+    # Session 10.20.4.1:2905 -> 10.20.4.2:2905, SCTP ppid 3.
+    ISUP = bytes.fromhex('0001000a020100')  # minimal ISUP-ish bytes
+    return _m3ua_session('10.20.4.1', '10.20.4.2', 1781049300.0, [(5, ISUP), (3, SCCP_CAMEL)])
+
+
+def sec_m3ua_unknown_si():
+    # M3UA association whose first DATA message has an SI no sub-parser
+    # handles (9, B-ISUP) and whose second is SCCP too short to decode. Neither
+    # may end the m3ua parser, the SCCP/CAMEL message after them must still be
+    # parsed. Expect m3ua.si 9 and 3 and camel.calling 999999999.
+    # Session 10.20.5.1:2905 -> 10.20.5.2:2905, SCTP ppid 3.
+    return _m3ua_session('10.20.5.1', '10.20.5.2', 1781049400.0,
+                         [(9, bytes.fromhex('0100000000')), (3, bytes.fromhex('0900')), (3, SCCP_CAMEL)],
+                         tags=(0x63636363, 0x64646464), tsn=300)
+
+
+def sec_m3ua_bad_data():
+    # A DATA message without a Protocol Data parameter, on M3UA between two
+    # that have one and on M2UA before one. Expect m3ua:bad-data and
+    # camel.calling 999999999 on 10.20.6.1:2905 -> 10.20.6.2:2905 (ppid 3),
+    # m2ua:bad-data and camel.calling 444444444 on 10.20.7.1:2906 ->
+    # 10.20.7.2:2906 (ppid 2). The only parameter is a Routing Context
+    # (0x0006), an Interface Identifier (0x0001) for M2UA.
+    import struct
+    m3uaNoData = struct.pack('>BBBBI', 1, 0, 1, 1, 16) + struct.pack('>HHI', 0x0006, 8, 1)
+    m2uaNoData = struct.pack('>BBBBI', 1, 0, 6, 1, 16) + struct.pack('>HHI', 0x0001, 8, 1)
+    out = _m3ua_session('10.20.6.1', '10.20.6.2', 1781049500.0,
+                        [(5, bytes.fromhex('0001000a020100')), m3uaNoData, (3, SCCP_CAMEL)],
+                        tags=(0x65656565, 0x66666666), tsn=400)
+    out += _m3ua_session('10.20.7.1', '10.20.7.2', 1781049600.0,
+                         [m2uaNoData, _M2UA_PD2],
+                         tags=(0x67676767, 0x68686868), tsn=500, ppid=2, port=2906)
     return out
 
 
@@ -821,6 +860,8 @@ def main():
     out += sec_m3ua_v6_pd1()
     out += sec_m3ua_asp_handshake()
     out += sec_m3ua_mixed_si()
+    out += sec_m3ua_unknown_si()
+    out += sec_m3ua_bad_data()
     with open(outpath, 'wb') as f:
         f.write(out)
     print('Created ' + outpath)

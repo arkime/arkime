@@ -611,14 +611,21 @@ LOCAL int enip_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
         uint16_t command = buf[0] | (buf[1] << 8);
         uint16_t length  = buf[2] | (buf[3] << 8);
 
+        uint32_t total = (uint32_t)ENIP_HEADER_LEN + length;
+
+        // Once messages have decoded an unknown command is skipped by its length
         if (!enip_command_known(command)) {
-            return ARKIME_PARSER_UNREGISTER;
+            if (!(enip->flags & ARKIME_PARSER_BUF_FLAG_DECODED))
+                return ARKIME_PARSER_UNREGISTER;
+            arkime_session_add_tag(session, "enip:unknown-command");
+            arkime_parser_buf_skip(enip, which, total);
+            continue;
         }
 
-        uint32_t total = (uint32_t)ENIP_HEADER_LEN + length;
         if (total > (uint32_t)enip->bufMax) {
             arkime_session_add_tag(session, "enip:message-too-long");
-            return ARKIME_PARSER_UNREGISTER;
+            arkime_parser_buf_skip(enip, which, total);
+            continue;
         }
         if (total > (uint32_t)enip->len[which]) {
             return 0;  // need more data
@@ -626,6 +633,7 @@ LOCAL int enip_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
 
         enip_parse_message(session, buf, total);
         arkime_parser_buf_del(enip, which, total);
+        enip->flags |= ARKIME_PARSER_BUF_FLAG_DECODED;
     }
 
     return 0;

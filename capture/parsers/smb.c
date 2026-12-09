@@ -741,14 +741,6 @@ LOCAL int smb_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
             BSB_INIT(bsb, buf, *buflen);
         }
 
-        if (*state != SMB_SKIP && *state != SMB1_ANDX_SKIP && *remlen > MAX_SMB_BUFFER) {
-#ifndef FUZZLOCH
-            LOG("WARNING - Not enough room to parse SMB packet of size %u", *remlen);
-#endif
-            arkime_parsers_unregister(session, smb);
-            return 0;
-        }
-
         while (!done && BSB_REMAINING(bsb) > 0) {
 #ifdef SMBDEBUG
             LOG(" S: bsbremaining: %u remaining: %d state: %d buflen: %d remlen: %u done: %d", (uint32_t)BSB_REMAINING(bsb), remaining, *state, *buflen, *remlen, done);
@@ -782,7 +774,21 @@ LOCAL int smb_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                     *state = SMB_NETBIOS;
                 }
                 break;
+            case SMB_SMBHEADER:
+                if (smb->version[which] == 0xff) {
+                    done = smb1_parse(session, smb, &bsb, state, remlen, which);
+                } else {
+                    done = smb2_parse(session, smb, &bsb, state, remlen, which);
+                }
+                break;
             default:
+                // A command we decode needs the whole message buffered, one that
+                // won't fit is skipped and the next message parsed as usual
+                if (*state != SMB1_ANDX_SKIP && *remlen > MAX_SMB_BUFFER) {
+                    arkime_session_add_tag(session, "smb:message-too-long");
+                    *state = SMB_SKIP;
+                    break;
+                }
                 if (smb->version[which] == 0xff) {
                     done = smb1_parse(session, smb, &bsb, state, remlen, which);
                 } else {

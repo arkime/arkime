@@ -206,9 +206,10 @@ LOCAL int m3ua_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
     int userLen = 0;
     int si = -1;
 
-    // Not a valid v1 common header - this isn't M2UA/M3UA after all
+    // Not a valid v1 common header, SCTP gives the parser every chunk whatever
+    // its PPID, so skip just this one
     if (len < 8 || data[0] != 0x01)
-        return ARKIME_PARSER_UNREGISTER;
+        return 0;
 
     // Valid message but not payload data (ASP handshake, heartbeats,
     // management, ...) - skip it and keep the parser registered
@@ -219,8 +220,10 @@ LOCAL int m3ua_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
     if (isM2UA) {
         // M2UA: parse M2UA header to get MTP3, then parse MTP3
         const uint8_t *mtp3Data = m3ua_parse_m2ua(data, len, &userLen);
-        if (!mtp3Data)
-            return ARKIME_PARSER_UNREGISTER;
+        if (!mtp3Data) {
+            arkime_session_add_tag(session, "m2ua:bad-data");
+            return 0;
+        }
 
         userData = m3ua_parse_mtp3(mtp3Data, userLen, &userLen, &si);
     } else {
@@ -228,8 +231,11 @@ LOCAL int m3ua_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
         userData = m3ua_parse_m3ua(data, len, &userLen, &si);
     }
 
-    if (!userData || si < 0)
-        return ARKIME_PARSER_UNREGISTER;
+    // A malformed DATA message, SCTP delivers each message whole so skip just this one
+    if (!userData || si < 0) {
+        arkime_session_add_tag(session, isM2UA ? "m2ua:bad-data" : "m3ua:bad-data");
+        return 0;
+    }
 
     // Record the Service Indicator
     arkime_field_int_add(siField, session, si);
@@ -237,12 +243,14 @@ LOCAL int m3ua_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
     // Look up sub-parser by SI hex value
     char siHex[3];
     snprintf(siHex, sizeof(siHex), "%02x", si);
+    // The sub-parsers decode one message each, an unknown SI or a message they
+    // can't decode says nothing about the rest of the association
     ArkimeParserInfo_t *info = g_hash_table_lookup(subParsers, siHex);
     if (info && info->parserFunc) {
-        return info->parserFunc(session, info->uw, userData, userLen, which);
+        info->parserFunc(session, info->uw, userData, userLen, which);
     }
 
-    return ARKIME_PARSER_UNREGISTER;
+    return 0;
 }
 
 /******************************************************************************/

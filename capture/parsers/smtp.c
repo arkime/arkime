@@ -606,8 +606,8 @@ LOCAL int smtp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
                 return 0;
             } else if (strncasecmp(line->str, "HELO ", 5) == 0 ||
                        strncasecmp(line->str, "EHLO ", 5) == 0) {
+                // ftp.c drops itself when the server answers this as SMTP, a 250 or an enhanced status code
                 arkime_field_string_add_lower(helloField, session, line->str + 5, -1);
-                arkime_session_rm_protocol(session, "ftp");
                 *state = EMAIL_CMD;
             } else {
                 *state = EMAIL_CMD;

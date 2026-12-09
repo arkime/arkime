@@ -8,6 +8,14 @@ exercised on both transports:
   10.0.0.1      TCP   Credit-Control over the Gx application
   172.16.0.1    SCTP  3GPP Update-Location over S6a, after an SCTP handshake
   192.168.50.1  SCTP  Accounting request and answer
+  10.0.1.1      TCP   CER, a version 2 message, then a Device-Watchdog with
+                      Origin-Host after-bad-tcp.example.com that must be parsed
+  10.0.2.1      SCTP  ACR, a version 2 message, then a Device-Watchdog with
+                      Origin-Host after-bad-sctp.example.com that must be parsed
+  10.0.3.1      TCP   CER, a 9000 byte message, over the 8192 Arkime buffers, then a
+                      Device-Watchdog with Origin-Host after-big-tcp.example.com
+  10.0.4.1      SCTP  ACR, a message whose length is more than the chunk holds,
+                      then a Device-Watchdog with Origin-Host after-short-sctp.example.com
 
 Run from the tests directory:  python3 gen/gen_diameter_synthetic.py
 
@@ -27,6 +35,7 @@ DIAMETER_PORT = 3868
 # Command codes
 CMD_CAPABILITIES_EXCHANGE = 257
 CMD_ACCOUNTING = 271
+CMD_DEVICE_WATCHDOG = 280
 CMD_CREDIT_CONTROL = 272
 CMD_UPDATE_LOCATION = 316
 
@@ -284,6 +293,63 @@ def packets():
                    avp(AVP_ORIGIN_HOST, b'aaa.isp.com') +
                    avp(AVP_ORIGIN_REALM, b'isp.com'))
     at(sctp(s, c, DIAMETER_PORT, cport, 0x33333333, data_chunk(6000, aca)))
+
+    # ---- TCP and SCTP, a bad message after a good one is skipped -------
+    def dwr(host):
+        return diameter(CMD_DEVICE_WATCHDOG, APP_BASE, FLAG_REQUEST,
+                        avp(AVP_ORIGIN_HOST, host) + avp(AVP_ORIGIN_REALM, b'example.com'))
+
+    def version2(msg):
+        return b'\x02' + msg[1:]
+
+    c, s, cport = '10.0.1.1', '10.0.1.2', 46001
+    cseq, sseq = 5000, 6000
+    at(tcp(c, s, cport, DIAMETER_PORT, cseq, 0, 0x02))
+    cseq += 1
+    at(tcp(s, c, DIAMETER_PORT, cport, sseq, cseq, 0x12))
+    sseq += 1
+    at(tcp(c, s, cport, DIAMETER_PORT, cseq, sseq, 0x10))
+    for msg in (cer, version2(dwr(b'bad-tcp.example.com')), dwr(b'after-bad-tcp.example.com')):
+        at(tcp(c, s, cport, DIAMETER_PORT, cseq, sseq, 0x18, msg))
+        cseq += len(msg)
+
+    c, s, cport = '10.0.2.1', '10.0.2.2', 48001
+    at(sctp(c, s, cport, DIAMETER_PORT, 0, init_chunk(SCTP_INIT, 0x55555555, 7000)))
+    at(sctp(s, c, DIAMETER_PORT, cport, 0x55555555,
+            init_chunk(SCTP_INIT_ACK, 0x66666666, 8000)))
+    at(sctp(c, s, cport, DIAMETER_PORT, 0x66666666,
+            chunk(SCTP_COOKIE_ECHO, b'cookie789')))
+    at(sctp(s, c, DIAMETER_PORT, cport, 0x55555555, chunk(SCTP_COOKIE_ACK, b'')))
+    for tsn, msg in enumerate((acr, version2(dwr(b'bad-sctp.example.com')), dwr(b'after-bad-sctp.example.com'))):
+        at(sctp(c, s, cport, DIAMETER_PORT, 0x66666666, data_chunk(7000 + tsn, msg, streamSeq=tsn)))
+
+    # ---- TCP, a message too big to buffer is skipped ------------------
+    big = diameter(CMD_DEVICE_WATCHDOG, APP_BASE, FLAG_REQUEST,
+                   avp(AVP_ORIGIN_HOST, b'big.example.com') + avp(AVP_PRODUCT_NAME, bytes(9000 - 80)))
+    c, s, cport = '10.0.3.1', '10.0.3.2', 46002
+    cseq, sseq = 9000, 10000
+    at(tcp(c, s, cport, DIAMETER_PORT, cseq, 0, 0x02))
+    cseq += 1
+    at(tcp(s, c, DIAMETER_PORT, cport, sseq, cseq, 0x12))
+    sseq += 1
+    at(tcp(c, s, cport, DIAMETER_PORT, cseq, sseq, 0x10))
+    stream = cer + big + dwr(b'after-big-tcp.example.com')
+    for i in range(0, len(stream), 1460):
+        at(tcp(c, s, cport, DIAMETER_PORT, cseq, sseq, 0x18, stream[i:i + 1460]))
+        cseq += len(stream[i:i + 1460])
+
+    # ---- SCTP, a message whose length is more than the chunk holds -----
+    c, s, cport = '10.0.4.1', '10.0.4.2', 48002
+    at(sctp(c, s, cport, DIAMETER_PORT, 0, init_chunk(SCTP_INIT, 0x77777777, 9000)))
+    at(sctp(s, c, DIAMETER_PORT, cport, 0x77777777,
+            init_chunk(SCTP_INIT_ACK, 0x88888888, 10000)))
+    at(sctp(c, s, cport, DIAMETER_PORT, 0x88888888,
+            chunk(SCTP_COOKIE_ECHO, b'cookieabc')))
+    at(sctp(s, c, DIAMETER_PORT, cport, 0x77777777, chunk(SCTP_COOKIE_ACK, b'')))
+    short = dwr(b'short-sctp.example.com')
+    short = short[:1] + struct.pack('>I', len(short) + 40)[1:] + short[4:]
+    for tsn, msg in enumerate((acr, short, dwr(b'after-short-sctp.example.com'))):
+        at(sctp(c, s, cport, DIAMETER_PORT, 0x88888888, data_chunk(9000 + tsn, msg, streamSeq=tsn)))
 
     return out
 

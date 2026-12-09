@@ -1734,6 +1734,381 @@
      "_index" : "tests_sessions3-26m06"
     }
    }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "camel" : {
+     "calling" : [
+      "999999999"
+     ],
+     "callingCnt" : 1,
+     "op" : [
+      "initialDP"
+     ],
+     "opCnt" : 1
+    },
+    "client" : {
+     "bytes" : 248
+    },
+    "destination" : {
+     "bytes" : 66,
+     "ip" : "10.20.5.2",
+     "mac" : [
+      "02:aa:00:00:14:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 1,
+     "port" : 2905
+    },
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1781049400000,
+    "ipProtocol" : 132,
+    "lastPacket" : 1781049400200,
+    "length" : 200,
+    "m3ua" : {
+     "si" : [
+      "3",
+      "9"
+     ],
+     "siCnt" : 2
+    },
+    "network" : {
+     "bytes" : 498,
+     "community_id" : "1:6DMndKol6Uz92ut1QfP+vgnSBHA=",
+     "packets" : 5
+    },
+    "node" : "test",
+    "packetLen" : [
+     82,
+     82,
+     110,
+     106,
+     198
+    ],
+    "packetPos" : [
+     9172,
+     9254,
+     9336,
+     9446,
+     9552
+    ],
+    "packetRange" : {
+     "gte" : 1781049400000,
+     "lte" : 1781049400200
+    },
+    "protocol" : [
+     "camel",
+     "m3ua",
+     "sccp",
+     "sctp",
+     "tcap"
+    ],
+    "protocolCnt" : 5,
+    "sccp" : {
+     "dst" : [
+      100
+     ],
+     "dstCnt" : 1,
+     "src" : [
+      20
+     ],
+     "srcCnt" : 1
+    },
+    "sctp" : {
+     "protoId" : [
+      3
+     ]
+    },
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 20
+    },
+    "source" : {
+     "bytes" : 432,
+     "ip" : "10.20.5.1",
+     "mac" : [
+      "02:aa:00:00:14:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 4,
+     "port" : 2905
+    },
+    "srcPayload8" : "0100010100000020",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcap" : {
+     "opcode" : [
+      0
+     ],
+     "opcodeCnt" : 1
+    },
+    "totDataBytes" : 268
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-26m06"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "camel" : {
+     "calling" : [
+      "999999999"
+     ],
+     "callingCnt" : 1,
+     "op" : [
+      "initialDP"
+     ],
+     "opCnt" : 1
+    },
+    "client" : {
+     "bytes" : 236
+    },
+    "destination" : {
+     "bytes" : 66,
+     "ip" : "10.20.6.2",
+     "mac" : [
+      "02:aa:00:00:14:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 1,
+     "port" : 2905
+    },
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1781049500000,
+    "ipProtocol" : 132,
+    "lastPacket" : 1781049500200,
+    "length" : 200,
+    "m3ua" : {
+     "si" : [
+      "3",
+      "5"
+     ],
+     "siCnt" : 2
+    },
+    "network" : {
+     "bytes" : 486,
+     "community_id" : "1:Bg+te9wxBRSIyxrLay4lVQ0C6A8=",
+     "packets" : 5
+    },
+    "node" : "test",
+    "packetLen" : [
+     82,
+     82,
+     110,
+     94,
+     198
+    ],
+    "packetPos" : [
+     9750,
+     9832,
+     9914,
+     10024,
+     10118
+    ],
+    "packetRange" : {
+     "gte" : 1781049500000,
+     "lte" : 1781049500200
+    },
+    "protocol" : [
+     "camel",
+     "isup",
+     "m3ua",
+     "sccp",
+     "sctp",
+     "tcap"
+    ],
+    "protocolCnt" : 6,
+    "sccp" : {
+     "dst" : [
+      100
+     ],
+     "dstCnt" : 1,
+     "src" : [
+      20
+     ],
+     "srcCnt" : 1
+    },
+    "sctp" : {
+     "protoId" : [
+      3
+     ]
+    },
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 20
+    },
+    "source" : {
+     "bytes" : 420,
+     "ip" : "10.20.6.1",
+     "mac" : [
+      "02:aa:00:00:14:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 4,
+     "port" : 2905
+    },
+    "srcPayload8" : "0100010100000020",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "m3ua:bad-data"
+    ],
+    "tagsCnt" : 1,
+    "tcap" : {
+     "opcode" : [
+      0
+     ],
+     "opcodeCnt" : 1
+    },
+    "totDataBytes" : 256
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-26m06"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "camel" : {
+     "calling" : [
+      "444444444"
+     ],
+     "callingCnt" : 1,
+     "op" : [
+      "initialDP"
+     ],
+     "opCnt" : 1
+    },
+    "client" : {
+     "bytes" : 180
+    },
+    "destination" : {
+     "bytes" : 66,
+     "ip" : "10.20.7.2",
+     "mac" : [
+      "02:aa:00:00:14:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 1,
+     "port" : 2906
+    },
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1781049600000,
+    "ipProtocol" : 132,
+    "lastPacket" : 1781049600150,
+    "length" : 150,
+    "m3ua" : {
+     "si" : [
+      3
+     ],
+     "siCnt" : 1
+    },
+    "network" : {
+     "bytes" : 384,
+     "community_id" : "1:Xw8gudPIFt19+QSuV85GXFVG5qA=",
+     "packets" : 4
+    },
+    "node" : "test",
+    "packetLen" : [
+     82,
+     82,
+     94,
+     190
+    ],
+    "packetPos" : [
+     10316,
+     10398,
+     10480,
+     10574
+    ],
+    "packetRange" : {
+     "gte" : 1781049600000,
+     "lte" : 1781049600150
+    },
+    "protocol" : [
+     "camel",
+     "m2ua",
+     "sccp",
+     "sctp",
+     "tcap"
+    ],
+    "protocolCnt" : 5,
+    "sccp" : {
+     "dst" : [
+      100
+     ],
+     "dstCnt" : 1,
+     "src" : [
+      20
+     ],
+     "srcCnt" : 1
+    },
+    "sctp" : {
+     "protoId" : [
+      2
+     ]
+    },
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 20
+    },
+    "source" : {
+     "bytes" : 318,
+     "ip" : "10.20.7.1",
+     "mac" : [
+      "02:aa:00:00:14:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 2906
+    },
+    "srcPayload8" : "0100060100000010",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "m2ua:bad-data"
+    ],
+    "tagsCnt" : 1,
+    "tcap" : {
+     "opcode" : [
+      0
+     ],
+     "opcodeCnt" : 1
+    },
+    "totDataBytes" : 200
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-26m06"
+    }
+   }
   }
  ]
 }

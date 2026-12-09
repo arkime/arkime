@@ -125,6 +125,29 @@ def sec_pana():
     ]
 
 
+def sec_pana_bad_datagram():
+    """A second flow, 10.0.0.1:12346 <-> 10.0.0.2:716, where a datagram that
+    doesn't decode must not end parsing:
+
+      1. client initiation
+      2. a datagram whose length field says 64 bytes, more than it has
+      3. auth carrying the EAP Response/Identity afterbad@example.com, expect it
+         as pana.user
+    """
+    session = 0x0badf00d
+    bad = pana(PANA_AUTH, session, 2)
+    bad = bad[:2] + struct.pack('>H', 64) + bad[4:]
+
+    return [
+        (CLI, SRV, CLI_PORT + 1, PANA_PORT, pana(PANA_CLIENT_INITIATION, 0, 1)),
+        (CLI, SRV, CLI_PORT + 1, PANA_PORT, bad),
+        (CLI, SRV, CLI_PORT + 1, PANA_PORT,
+         pana(PANA_AUTH, session, 3,
+              avp(AVP_EAP_PAYLOAD, eap(EAP_RESPONSE, 1, EAP_TYPE_IDENTITY,
+                                       b'afterbad@example.com')))),
+    ]
+
+
 def main():
     outpath = sys.argv[1] if len(sys.argv) > 1 else 'pcap/pana_synthetic.pcap'
     out = struct.pack('<IHHiIII', 0xa1b2c3d4, 2, 4, 0, 0, SNAPLEN, LINKTYPE)
@@ -132,6 +155,10 @@ def main():
     for (sec, usec), (src, dst, sport, dport, payload) in zip(TIMES, sec_pana()):
         pkt = udp_packet(src, dst, sport, dport, payload)
         out += struct.pack('<IIII', sec, usec, len(pkt), len(pkt)) + pkt
+
+    for i, (src, dst, sport, dport, payload) in enumerate(sec_pana_bad_datagram()):
+        pkt = udp_packet(src, dst, sport, dport, payload)
+        out += struct.pack('<IIII', 1770378340, 100000 * i, len(pkt), len(pkt)) + pkt
 
     with open(outpath, 'wb') as f:
         f.write(out)
