@@ -972,6 +972,19 @@ LOCAL int http_parse(ArkimeSession_t *session, void *uw, const uint8_t *data, in
             if (((http->isConnect & (1 << dir)) && http->isConnect != 0x3) || http->tunnelHttp) {
                 arkime_parsers_classify_tcp(session, data, remaining, which);
                 http->classified |= (1 << dir);
+            } else {
+                // A message that started well broke inside its headers or framing. Where it
+                // ends isn't known so the rest of this direction isn't parsed, tag the gap.
+                // Errors at a message start are other protocols, HTTP/2 or junk, not tagged
+                switch (HTTP_PARSER_ERRNO(&http->parsers[dir])) {
+                case HPE_INVALID_HEADER_TOKEN:
+                case HPE_INVALID_CONTENT_LENGTH:
+                case HPE_INVALID_CHUNK_SIZE:
+                    arkime_session_add_tag(session, "http:parse-error");
+                    break;
+                default:
+                    break;
+                }
             }
             http->wParsers &= ~(1 << dir);
             if (!http->wParsers) {

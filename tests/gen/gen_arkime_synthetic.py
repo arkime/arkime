@@ -8596,6 +8596,13 @@ def sec_parser_resync():
     #  12. 10.9.175.1:50451 -> :3478 STUN over TCP, a Binding request, a 9000 byte one,
     #      over the 8192 Arkime buffers, then one with SOFTWARE after-big-tcp. Expect that
     #      software and the tag stun:message-too-long
+    #  13. 10.9.176.1:50453 -> :4433 UDP DTLS ClientHello, a HelloVerifyRequest, an
+    #      application data record from the client, the ClientHello again with the cookie,
+    #      the ServerHello and Certificate, then a handshake record in epoch 1 whose bytes
+    #      look like a ClientHello with other ciphers. Expect the certificate and one JA4
+    #  14. 10.9.177.1:50454 -> :80 HTTP GET /before, a GET /bad with the header name @X,
+    #      then GET /after on the same connection. Expect /before and the tag
+    #      http:parse-error
     TS_START = 1700076000.0
     out = b''
     cmac = bytes.fromhex('02aa00016401')
@@ -8756,6 +8763,38 @@ def sec_parser_resync():
               _stun(0x0001, b'\x43' * 12, [_stun_attr(0x8022, b'after-big-tcp')]))
     out += _tcp_session('10.9.175.1', '10.9.175.2', 50451, 3478, TS_START + 110,
                         [('c', stream[i:i + 1460]) for i in range(0, len(stream), 1460)])
+
+    # 13: DTLS with a cookie exchange, then a stray record before the real handshake
+    def dtls_udp3(fromClient, payload):
+        if fromClient:
+            return _udp4('10.9.176.1', '10.9.176.2', cmac, smac, 50453, 4433, payload)
+        return _udp4('10.9.176.2', '10.9.176.1', smac, cmac, 4433, 50453, payload)
+
+    cookie = bytes(range(0x70, 0x80))
+    chelloCookie = (b'\xfe\xfd' + bytes(range(0x20, 0x40)) + b'\x00' + bytes([len(cookie)]) + cookie +
+                    struct.pack('>HHH', 4, 0xc02b, 0xc02f) + b'\x01\x00' + struct.pack('>H', 0))
+    hvr = b'\xfe\xff' + bytes([len(cookie)]) + cookie
+    otherHello = (b'\xfe\xfd' + bytes(range(0x20, 0x40)) + b'\x00' + b'\x00' +
+                  struct.pack('>HHH', 4, 0x009c, 0x009d) + b'\x01\x00' + struct.pack('>H', 0))
+    out += _records([
+        dtls_udp3(True, dtls_record(22, 0, 0, dtls_handshake(1, 0, chello))),
+        dtls_udp3(False, dtls_record(22, 0, 0, dtls_handshake(3, 0, hvr))),
+        dtls_udp3(True, dtls_record(23, 1, 0, bytes(range(20)))),
+        dtls_udp3(True, dtls_record(22, 0, 1, dtls_handshake(1, 1, chelloCookie))),
+        dtls_udp3(False, dtls_record(22, 0, 1, dtls_handshake(2, 1, shello)) +
+                  dtls_record(22, 0, 2, dtls_handshake(11, 2, certs))),
+        dtls_udp3(True, dtls_record(22, 1, 0, dtls_handshake(1, 2, otherHello))),
+    ], TS_START + 120)
+
+    # 14: HTTP with a bad header name
+    out += _tcp_session('10.9.177.1', '10.9.177.2', 50454, 80, TS_START + 130, [
+        ('c', b'GET /before HTTP/1.1\r\nHost: before.example\r\n\r\n'),
+        ('s', b'HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n'),
+        ('c', b'GET /bad HTTP/1.1\r\nHost: before.example\r\n@X: 1\r\n\r\n'),
+        ('s', b'HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n'),
+        ('c', b'GET /after HTTP/1.1\r\nHost: after.example\r\n\r\n'),
+        ('s', b'HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n'),
+    ])
     return out
 
 

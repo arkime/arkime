@@ -283,8 +283,12 @@ LOCAL int diameter_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t 
         // Message Length (3 bytes, big-endian)
         uint32_t msgLen = (msg[1] << 16) | (msg[2] << 8) | msg[3];
 
-        if (msgLen < 20)
+        // There's no way to find the next message, after messages have decoded tag it
+        if (msgLen < 20) {
+            if (pb->flags & ARKIME_PARSER_BUF_FLAG_DECODED)
+                arkime_session_add_tag(session, "diameter:bad-length");
             return ARKIME_PARSER_UNREGISTER;
+        }
 
         // Version (1 byte), once messages have decoded a bad one is skipped by its length
         // After TLS was chosen a bad version is a TLS record the starttls hand off missed

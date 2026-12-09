@@ -1148,6 +1148,136 @@
      "_index" : "tests_sessions3-26m02"
     }
    }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 208
+    },
+    "destination" : {
+     "bytes" : 54,
+     "ip" : "10.0.5.2",
+     "mac" : [
+      "6a:70:c5:af:f1:f9",
+      "94:2a:6f:ee:8c:82"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 1,
+     "port" : 3868
+    },
+    "diameter" : {
+     "app" : [
+      "Common (0)"
+     ],
+     "appCnt" : 1,
+     "cmd" : [
+      "Capabilities-Exchange-Request (257)"
+     ],
+     "cmdCnt" : 1,
+     "originHost" : [
+      "client.example.com"
+     ],
+     "originHostCnt" : 1,
+     "originRealm" : [
+      "example.com"
+     ],
+     "originRealmCnt" : 1
+    },
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1770203805489,
+    "initRTT" : 1000,
+    "ipProtocol" : 6,
+    "lastPacket" : 1770203810489,
+    "length" : 5000,
+    "network" : {
+     "bytes" : 532,
+     "community_id" : "1:n/hjOEtTPBDnKp+RB2Ui2ks9u+k=",
+     "packets" : 6
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     186,
+     90,
+     142
+    ],
+    "packetPos" : [
+     15032,
+     15102,
+     15172,
+     15242,
+     15428,
+     15518
+    ],
+    "packetRange" : {
+     "gte" : 1770203805489,
+     "lte" : 1770203810489
+    },
+    "protocol" : [
+     "diameter",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 478,
+     "ip" : "10.0.5.1",
+     "mac" : [
+      "6a:70:c5:af:f1:f9",
+      "94:2a:6f:ee:8c:82"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 5,
+     "port" : 46003
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "01000074c0000101",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "diameter:bad-length"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 1,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 0,
+     "psh" : 3,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 11000
+    },
+    "totDataBytes" : 208
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-26m02"
+    }
+   }
   }
  ]
 }

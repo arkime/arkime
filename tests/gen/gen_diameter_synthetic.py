@@ -16,6 +16,9 @@ exercised on both transports:
                       Device-Watchdog with Origin-Host after-big-tcp.example.com
   10.0.4.1      SCTP  ACR, a message whose length is more than the chunk holds,
                       then a Device-Watchdog with Origin-Host after-short-sctp.example.com
+  10.0.5.1      TCP   CER, a header whose length is 12, under the 20 a header takes,
+                      then a Device-Watchdog. There's no next message to find, expect
+                      the tag diameter:bad-length and not the Device-Watchdog
 
 Run from the tests directory:  python3 gen/gen_diameter_synthetic.py
 
@@ -350,6 +353,20 @@ def packets():
     short = short[:1] + struct.pack('>I', len(short) + 40)[1:] + short[4:]
     for tsn, msg in enumerate((acr, short, dwr(b'after-short-sctp.example.com'))):
         at(sctp(c, s, cport, DIAMETER_PORT, 0x88888888, data_chunk(9000 + tsn, msg, streamSeq=tsn)))
+
+    # ---- TCP, a header with a length under 20 -------------------------
+    c, s, cport = '10.0.5.1', '10.0.5.2', 46003
+    cseq, sseq = 11000, 12000
+    at(tcp(c, s, cport, DIAMETER_PORT, cseq, 0, 0x02))
+    cseq += 1
+    at(tcp(s, c, DIAMETER_PORT, cport, sseq, cseq, 0x12))
+    sseq += 1
+    at(tcp(c, s, cport, DIAMETER_PORT, cseq, sseq, 0x10))
+    shortHeader = dwr(b'short.example.com')[:20]
+    shortHeader = shortHeader[:1] + struct.pack('>I', 12)[1:] + shortHeader[4:]
+    for msg in (cer, shortHeader, dwr(b'not-parsed.example.com')):
+        at(tcp(c, s, cport, DIAMETER_PORT, cseq, sseq, 0x18, msg))
+        cseq += len(msg)
 
     return out
 

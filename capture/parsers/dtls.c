@@ -386,23 +386,26 @@ LOCAL int dtls_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
     ArkimeParserBuf_t *pb = uw;
     BSB bbuf;
 
-    if (len < 13)
+    // Only plaintext handshake records are decoded and the parser never unregisters,
+    // a stray or spoofed record can't end it before the certificate. STUN and RTP
+    // share the 5-tuple (RFC 7983), only a first byte of 20-63 is DTLS
+    if (len < 13 || data[0] < 20 || data[0] > 63)
         return 0;
-
-    // 22 is handshake. Once both sides have sent handshake records another DTLS
-    // record means the handshake is done, before that it's reordered or stray.
-    // STUN and RTP share the 5-tuple (RFC 7983), only 20-63 is DTLS
-    if (data[0] != 22) {
-        if (pb->flags == 0x3 && data[0] >= 20 && data[0] <= 63)
-            arkime_parsers_unregister(session, uw);
-        return 0;
-    }
-    pb->flags |= (1 << which);
 
     BSB_INIT(bbuf, data, len);
 
     while (BSB_NOT_ERROR(bbuf) && BSB_REMAINING(bbuf) >= 13) {
-        BSB_IMPORT_skip(bbuf, 11);
+        uint8_t contentType = 0;
+        BSB_IMPORT_u08(bbuf, contentType);
+
+        // A DTLS 1.3 unified header has no length to find the next record by
+        if (contentType >= 0x20)
+            return 0;
+
+        BSB_IMPORT_skip(bbuf, 2);  // version
+        uint16_t epoch = 0;
+        BSB_IMPORT_u16(bbuf, epoch);
+        BSB_IMPORT_skip(bbuf, 6);  // sequence number
         uint16_t tlen = 0;
         BSB_IMPORT_u16(bbuf, tlen);
 
@@ -411,6 +414,10 @@ LOCAL int dtls_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
 
         BSB msgBuf;
         BSB_IMPORT_bsb(bbuf, msgBuf, tlen);
+
+        // Anything but handshake, and handshake after the switch to encryption, is skipped
+        if (contentType != 22 || epoch != 0)
+            continue;
 
         while (BSB_NOT_ERROR(bbuf) && BSB_NOT_ERROR(msgBuf) && BSB_REMAINING(msgBuf) > 12) {
             uint8_t handshakeType = 0;

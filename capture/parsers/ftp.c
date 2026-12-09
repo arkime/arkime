@@ -23,7 +23,7 @@ typedef struct {
     uint8_t   sawBanner;
     uint8_t   sawCommand;
     uint8_t   startTls;     // 1 client sent AUTH TLS/SSL, 2 server said 234
-    uint8_t   sawHelo;      // client opened with HELO/EHLO/LHLO, the server reply decides
+    uint8_t   sawHelo;      // client opened with HELO/EHLO/LHLO, 1 waiting for the server, 2 it was rejected
     uint8_t   skipLine[2];  // dropping the rest of a line that was too long
 } FTPInfo_t;
 
@@ -111,9 +111,13 @@ LOCAL int ftp_process_server_line(FTPInfo_t *ftp, ArkimeSession_t *session, cons
 
     // SMTP accepts HELO with 250, or rejects it with an enhanced status code
     // (RFC 3463) right after the reply code, an FTP server rejects it plainly
-    if (ftp->sawHelo && code != 220) {
+    if (ftp->sawHelo == 1 && code != 220) {
         if (code == 250 || (len >= 9 && line[4] == line[0] && line[5] == '.' && isdigit((uint8_t)line[6])))
             return 1;
+        ftp->sawHelo = 2;
+    } else if (ftp->sawHelo == 2 && (code == 230 || code == 331)) {
+        // An FTP login reply, SMTP has neither, the smtp classifier took the HELO
+        arkime_session_rm_protocol(session, "smtp");
         ftp->sawHelo = 0;
     }
     arkime_field_int_add(responseCodeField, session, code);
