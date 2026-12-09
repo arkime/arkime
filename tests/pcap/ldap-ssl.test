@@ -192,9 +192,10 @@
     ],
     "srcTTLCnt" : 1,
     "tags" : [
-     "cert:self-signed"
+     "cert:self-signed",
+     "ldap:starttls"
     ],
-    "tagsCnt" : 1,
+    "tagsCnt" : 2,
     "tcpSynAckValidated" : true,
     "tcpSynValidated" : true,
     "tcpflags" : {

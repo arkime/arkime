@@ -124,7 +124,7 @@ is(join(",", sort @opcodes), "bind simple,search", "ldap opcodes folded and bind
 remove_tree($dir); make_path($dir);
 runCapture("ldap-and-search.pcap");
 @opcodes = split(/,/, (colValues(readLog("ldap.log"), "opcode"))[0]);
-is(join(",", sort @opcodes), "bind simple,search", "ldap anonymous bind (authtype none) is bind simple");
+is(join(",", sort @opcodes), "bind simple,search,unbind", "ldap anonymous bind (authtype none) is bind simple, unbind kept like zeek");
 
 remove_tree($dir); make_path($dir);
 runCapture("ldap-ssl.pcap");

@@ -44,9 +44,10 @@
       "bind",
       "bind_response",
       "search",
-      "search_result"
+      "search_result",
+      "unbind"
      ],
-     "opCnt" : 4,
+     "opCnt" : 5,
      "result" : [
       "success"
      ],

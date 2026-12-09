@@ -20,7 +20,30 @@ typedef struct {
     uint8_t   inFetch;
     uint8_t   inHeaders;
     uint8_t   inNtlmAuth;
+    uint8_t   startTls;     // 1 client sent STARTTLS, 2 server said OK
+    uint8_t   startTlsTagLen;
+    char      startTlsTag[32];
 } IMAPInfo_t;
+
+/******************************************************************************/
+// When the line is "<tag> <word>" followed by nothing or a space, returns where
+// the rest of the line starts and sets tagLen, otherwise NULL
+LOCAL const char *imap_tagged_word(const char *line, int len, const char *word, int wlen, int *tagLen)
+{
+    const char *end = line + len;
+    const char *p = line;
+    while (p < end && !isspace((uint8_t) *p)) p++;
+    if (p == line)
+        return NULL;
+    *tagLen = p - line;
+    while (p < end && isspace((uint8_t) *p)) p++;
+    if (end - p < wlen || strncasecmp(p, word, wlen) != 0)
+        return NULL;
+    p += wlen;
+    if (p < end && !isspace((uint8_t) *p))
+        return NULL;
+    return p;
+}
 
 /******************************************************************************/
 LOCAL void imap_parse_email_address(int field, ArkimeSession_t *session, const char *data, int len)
@@ -94,6 +117,27 @@ LOCAL void imap_parse_header_line(IMAPInfo_t UNUSED(*imap), ArkimeSession_t *ses
 /******************************************************************************/
 LOCAL void imap_process_line(IMAPInfo_t *imap, ArkimeSession_t *session, const char *line, int len, int which)
 {
+    /* "<tag> STARTTLS" with nothing after it, the TLS handshake starts after the
+     * server's OK for that tag. The tag is kept so the reply to an earlier
+     * pipelined command, or to an APPEND whose message has such a line, isn't
+     * taken for the answer */
+    int tagLen = 0;
+    if (which != imap->serverWhich) {
+        const char *rest = imap_tagged_word(line, len, "STARTTLS", 8, &tagLen);
+        while (rest && rest < line + len && isspace((uint8_t) *rest)) rest++;
+        if (rest == line + len && tagLen < (int)sizeof(imap->startTlsTag)) {
+            arkime_session_add_tag(session, "imap:starttls");
+            imap->startTls = 1;
+            imap->startTlsTagLen = tagLen;
+            memcpy(imap->startTlsTag, line, tagLen);
+            return;
+        }
+    } else if (imap->startTls == 1 && len > imap->startTlsTagLen &&
+               memcmp(line, imap->startTlsTag, imap->startTlsTagLen) == 0 && isspace((uint8_t)line[imap->startTlsTagLen])) {
+        imap->startTls = imap_tagged_word(line, len, "OK", 2, &tagLen) ? 2 : 0;
+        return;
+    }
+
     /* NTLM detection / decoding */
     if (which != imap->serverWhich && len > 16) {
         /* Client: "<tag> AUTHENTICATE NTLM [<base64>]" */
@@ -169,6 +213,11 @@ LOCAL void imap_process_line(IMAPInfo_t *imap, ArkimeSession_t *session, const c
 LOCAL int imap_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int remaining, int which)
 {
     IMAPInfo_t *imap = uw;
+
+    /* After an accepted STARTTLS the TLS handshake follows, hand it to the
+     * classifiers so the TLS parser takes over */
+    if (imap->startTls == 2 && arkime_parsers_classify_starttls(session, data, remaining, which))
+        return ARKIME_PARSER_UNREGISTER;
 
     while (remaining > 0) {
         /* Find end of line */

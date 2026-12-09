@@ -17,6 +17,12 @@ LOCAL  int instanceField;
 #define TDS_FLAG_PRELOGIN_SRV 0x01
 #define TDS_FLAG_PRELOGIN_CLI 0x02
 #define TDS_FLAG_CLI_WHICH1   0x04
+#define TDS_FLAG_TLS          0x08  // the TLS handshake is carried in the packets now
+
+typedef struct {
+    ArkimeParserBuf_t *pb;          // TDS packets per direction
+    ArkimeParserBuf_t *tls;         // the TLS records unwrapped from them
+} TDSInfo_t;
 
 /* PRELOGIN option tokens */
 #define TDS_PRELOGIN_VERSION    0x00
@@ -226,14 +232,52 @@ LOCAL gboolean tds_valid_type(uint8_t type)
     }
 }
 /******************************************************************************/
+// The TLS handshake of an encrypted login is carried in PRELOGIN packets
+// (responses from some servers), the records after it are bare. Unwrap the
+// handshake records and hand them to the TLS parser.
+LOCAL int tds_tls(ArkimeSession_t *session, TDSInfo_t *info, int which)
+{
+    ArkimeParserBuf_t *tds = info->pb;
+
+    while (tds->len[which] >= 8) {
+        const uint8_t *pkt = tds->buf[which];
+
+        // A bare TLS record means the handshake is over
+        if (pkt[0] != TDS_PKT_PRELOGIN && pkt[0] != TDS_PKT_RESPONSE)
+            return ARKIME_PARSER_UNREGISTER;
+
+        const int pktLen = (pkt[2] << 8) | pkt[3];
+        if (pktLen < 8 || pktLen > tds->bufMax)
+            return ARKIME_PARSER_UNREGISTER;
+        if (pktLen > tds->len[which])
+            return 0;
+
+        // A Client or Server Hello says this really is TLS
+        if (pktLen >= 14 && pkt[8] == 0x16 && pkt[9] == 0x03 && (pkt[13] == 1 || pkt[13] == 2))
+            arkime_session_add_protocol(session, "tls");
+
+        if (pktLen > 8 && arkime_parser_buf_add(info->tls, which, pkt + 8, pktLen - 8) < 0)
+            return ARKIME_PARSER_UNREGISTER;
+        arkime_parser_buf_del(tds, which, pktLen);
+
+        if (arkime_parsers_tls_handshake(session, info->tls, which) == ARKIME_PARSER_UNREGISTER)
+            return ARKIME_PARSER_UNREGISTER;
+    }
+    return 0;
+}
+/******************************************************************************/
 LOCAL int tds_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int remaining, int which)
 {
-    ArkimeParserBuf_t *tds = uw;
+    TDSInfo_t *info = uw;
+    ArkimeParserBuf_t *tds = info->pb;
 
     if (arkime_parser_buf_add(tds, which, data, remaining) < 0) {
         arkime_session_add_tag(session, "tds:packet-too-long");
         return ARKIME_PARSER_UNREGISTER;
     }
+
+    if (tds->flags & TDS_FLAG_TLS)
+        return tds_tls(session, info, which);
 
     // Lots of info from http://www.freetds.org/tds.html
     if (tds->version == 7) {
@@ -310,9 +354,12 @@ LOCAL int tds_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                 if (pktLen > 8 && tds_is_prelogin(ptr + pos + 8, pktLen - 8)) {
                     // Always from the server
                     if (tds_prelogin(session, 1, ptr + pos + 8, pktLen - 8)) {
-                        // Everything after this is TLS, stop before the
-                        // handshake bytes get walked as TDS packets
-                        return ARKIME_PARSER_UNREGISTER;
+                        // Everything after this is TLS, the handshake still
+                        // in TDS packets, so stop walking them as TDS
+                        arkime_parser_buf_del(tds, which, pos + pktLen);
+                        tds->flags |= TDS_FLAG_TLS;
+                        info->tls = arkime_parser_buf_create2(2048, 65535);
+                        return 0;
                     }
                 } else if (!(tds->flags & TDS_FLAG_PRELOGIN_CLI)) {
                     // A result set as the first response, and no PRELOGIN from
@@ -355,6 +402,16 @@ LOCAL int tds_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
     }
 
     return 0;
+}
+/******************************************************************************/
+LOCAL void tds_free(ArkimeSession_t UNUSED(*session), void *uw)
+{
+    TDSInfo_t *info = uw;
+
+    arkime_parser_buf_free(info->pb);
+    if (info->tls)
+        arkime_parser_buf_free(info->tls);
+    ARKIME_TYPE_FREE(TDSInfo_t, info);
 }
 /******************************************************************************/
 LOCAL void tds_classify(ArkimeSession_t *session, const uint8_t *data, int len, int which, void *UNUSED(uw))
@@ -415,7 +472,10 @@ LOCAL void tds_classify(ArkimeSession_t *session, const uint8_t *data, int len, 
     }
 
     arkime_session_add_protocol(session, "tds");
-    arkime_parsers_register(session, tds_parser, tds, arkime_parser_buf_session_free);
+
+    TDSInfo_t *info = ARKIME_TYPE_ALLOC0(TDSInfo_t);
+    info->pb = tds;
+    arkime_parsers_register(session, tds_parser, info, tds_free);
 }
 /******************************************************************************/
 LOCAL void tds7_classify(ArkimeSession_t *session, const uint8_t *data, int len, int which, void *uw)
@@ -476,7 +536,9 @@ LOCAL void tds_port_classify(ArkimeSession_t *session, const uint8_t *data, int 
     if (which == 0)
         tds->flags |= TDS_FLAG_CLI_WHICH1;
 
-    arkime_parsers_register(session, tds_parser, tds, arkime_parser_buf_session_free);
+    TDSInfo_t *info = ARKIME_TYPE_ALLOC0(TDSInfo_t);
+    info->pb = tds;
+    arkime_parsers_register(session, tds_parser, info, tds_free);
 }
 /******************************************************************************/
 void arkime_parser_init()

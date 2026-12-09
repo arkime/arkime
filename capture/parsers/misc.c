@@ -39,12 +39,6 @@ LOCAL void vnc_classify(ArkimeSession_t *session, const uint8_t *data, int len, 
         arkime_session_add_protocol(session, "vnc");
 }
 /******************************************************************************/
-LOCAL void jabber_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
-{
-    if (g_strstr_len((gchar *)data + 5, len - 5, "jabber") != NULL)
-        arkime_session_add_protocol(session, "jabber");
-}
-/******************************************************************************/
 LOCAL void user_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
     // A USER packet must not have NICK or +iw with it so we don't pick up IRC
@@ -382,8 +376,6 @@ void arkime_parser_init()
 
     CLASSIFY_TCP("mongo", 8, "\x00\x00\x00\x00\xd4\x07\x00\x00", misc_add_protocol_classify);
     CLASSIFY_TCP("mongo", 8, "\xff\xff\xff\xff\xd4\x07\x00\x00", misc_add_protocol_classify);
-
-    CLASSIFY_TCP("jabber", 0, "<?xml", jabber_classify);
 
     CLASSIFY_TCP("user", 0, "USER ", user_classify);
 

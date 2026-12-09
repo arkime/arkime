@@ -6,6 +6,11 @@
     "client" : {
      "bytes" : 274
     },
+    "crypto" : {
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "bytes" : 517,
      "ip" : "10.1.0.2",
@@ -60,9 +65,10 @@
     },
     "protocol" : [
      "tcp",
-     "tds"
+     "tds",
+     "tls"
     ],
-    "protocolCnt" : 2,
+    "protocolCnt" : 3,
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 355
@@ -118,6 +124,24 @@
       "16.0.4165"
      ],
      "versionCnt" : 2
+    },
+    "tls" : {
+     "ja3" : [
+      "9d8c1cb71f1e9f34a8946bfb9de8758d"
+     ],
+     "ja3Cnt" : 1,
+     "ja3string" : [
+      "769,,,"
+     ],
+     "ja3stringCnt" : 1,
+     "ja4" : [
+      "t10i000000_000000000000_000000000000"
+     ],
+     "ja4Cnt" : 1,
+     "ja4_r" : [
+      "t10i000000__"
+     ],
+     "ja4_rCnt" : 1
     },
     "totDataBytes" : 629
    },
@@ -2692,9 +2716,10 @@
     },
     "protocol" : [
      "tcp",
-     "tds"
+     "tds",
+     "tls"
     ],
-    "protocolCnt" : 2,
+    "protocolCnt" : 3,
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 171

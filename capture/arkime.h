@@ -1396,6 +1396,8 @@ int arkime_parser_buf_add(ArkimeParserBuf_t *pb, int which, const uint8_t *data,
 int arkime_parser_buf_put(ArkimeParserBuf_t *pb, int which, int offset, const uint8_t *data, int len);
 int arkime_parser_buf_del(ArkimeParserBuf_t *pb, int which, int len);
 void arkime_parser_buf_skip(ArkimeParserBuf_t *pb, int which, int skip);
+int arkime_parsers_tls_handshake(ArkimeSession_t *session, ArkimeParserBuf_t *pb, int which);
+gboolean arkime_parsers_classify_starttls(ArkimeSession_t *session, const uint8_t *data, int remaining, int which);
 void arkime_parser_buf_compact(ArkimeParserBuf_t *pb, int which);
 void arkime_parser_buf_free(ArkimeParserBuf_t *pb);
 void arkime_parser_buf_session_free(ArkimeSession_t *session, void *uw);

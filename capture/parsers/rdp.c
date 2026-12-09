@@ -33,6 +33,7 @@ LOCAL int selectedProtocolField;
 #define RDP_STATE_GOT_REQUEST   1
 #define RDP_STATE_GOT_CONFIRM   2
 #define RDP_STATE_GOT_MCS       3
+#define RDP_STATE_TLS           4   // server selected a TLS based protocol
 
 // RDP Negotiation types
 #define TYPE_RDP_NEG_REQ  0x01
@@ -205,6 +206,14 @@ LOCAL int rdp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
 {
     ArkimeParserBuf_t *rdp = uw;
 
+    // After a Connection Confirm that selects SSL, NLA or RDSTLS the client's
+    // next bytes are the TLS handshake, hand them to the classifiers so the
+    // TLS parser takes over
+    if (rdp->state[(which + 1) % 2] == RDP_STATE_TLS) {
+        arkime_parsers_classify_tcp(session, data, len, which);
+        return ARKIME_PARSER_UNREGISTER;
+    }
+
     if (arkime_parser_buf_add(rdp, which, data, len) < 0) {
         arkime_session_add_tag(session, "rdp:frame-too-long");
         return ARKIME_PARSER_UNREGISTER;
@@ -301,6 +310,11 @@ LOCAL int rdp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                     uint32_t selectedProtocol = 0;
                     BSB_LIMPORT_u32(frameBsb, selectedProtocol);
                     rdp_add_protocols(session, selectedProtocolField, selectedProtocol);
+                    if (selectedProtocol != PROTOCOL_RDP && BSB_NOT_ERROR(frameBsb)) {
+                        rdp->state[which] = RDP_STATE_TLS;
+                        arkime_parser_buf_del(rdp, which, frameOffset + tpktLen);
+                        return 0;
+                    }
                 }
             }
             rdp->state[which] = RDP_STATE_GOT_CONFIRM;
