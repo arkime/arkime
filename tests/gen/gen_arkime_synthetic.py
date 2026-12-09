@@ -8603,6 +8603,10 @@ def sec_parser_resync():
     #  14. 10.9.177.1:50454 -> :80 HTTP GET /before, a GET /bad with the header name @X,
     #      then GET /after on the same connection. Expect /before and the tag
     #      http:parse-error
+    #  15. 10.9.178.1:50455 -> :2121 FTP that opens with HELO, answered 500, logs in, then
+    #      sends MAIL FROM and RCPT TO, both answered 500. Expect ftp only, no email fields
+    #  16. 10.9.179.1:50456 -> :80 HTTP GET /lf whose header line ends in CR with no LF,
+    #      then GET /after-lf. Expect /lf and the tag http:parse-error
     TS_START = 1700076000.0
     out = b''
     cmac = bytes.fromhex('02aa00016401')
@@ -8793,6 +8797,29 @@ def sec_parser_resync():
         ('c', b'GET /bad HTTP/1.1\r\nHost: before.example\r\n@X: 1\r\n\r\n'),
         ('s', b'HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n'),
         ('c', b'GET /after HTTP/1.1\r\nHost: after.example\r\n\r\n'),
+        ('s', b'HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n'),
+    ])
+
+    # 15: FTP that opens with HELO, then SMTP commands after the login
+    out += _tcp_session('10.9.178.1', '10.9.178.2', 50455, 2121, TS_START + 140, [
+        ('s', b'220 files.example FTP server ready\r\n'),
+        ('c', b'HELO cover2.example\r\n'),
+        ('s', b'500 HELO not understood\r\n'),
+        ('c', b'USER helouser2\r\n'),
+        ('s', b'331 Password required\r\n'),
+        ('c', b'PASS secret\r\n'),
+        ('s', b'230 Logged in\r\n'),
+        ('c', b'MAIL FROM:<spoof@example.com>\r\n'),
+        ('s', b'500 MAIL not understood\r\n'),
+        ('c', b'RCPT TO:<victim@example.com>\r\n'),
+        ('s', b'500 RCPT not understood\r\n'),
+    ])
+
+    # 16: HTTP with a header line that ends in CR and no LF
+    out += _tcp_session('10.9.179.1', '10.9.179.2', 50456, 80, TS_START + 150, [
+        ('c', b'GET /lf HTTP/1.1\r\nHost: lf.example\r\nX: 1\rZ: 2\r\n\r\n'),
+        ('s', b'HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n'),
+        ('c', b'GET /after-lf HTTP/1.1\r\nHost: lf.example\r\n\r\n'),
         ('s', b'HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n'),
     ])
     return out

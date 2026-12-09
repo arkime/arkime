@@ -523,6 +523,9 @@ LOCAL int arkime_hp_cb_on_message_complete(http_parser *parser)
     if (pluginsCbs & ARKIME_PLUGIN_HP_OMC)
         arkime_plugins_cb_hp_omc(session, parser);
 
+    // Only an error inside a message is tagged, not junk after a whole one
+    http->inHeader &= ~(1 << http->which);
+
     if (http->inBody & (1 << http->which)) {
         uint8_t digest[MD5_DIGEST_LENGTH];
         char    md5[MD5_DIGEST_LENGTH * 2 + 1];
@@ -972,19 +975,11 @@ LOCAL int http_parse(ArkimeSession_t *session, void *uw, const uint8_t *data, in
             if (((http->isConnect & (1 << dir)) && http->isConnect != 0x3) || http->tunnelHttp) {
                 arkime_parsers_classify_tcp(session, data, remaining, which);
                 http->classified |= (1 << dir);
-            } else {
-                // A message that started well broke inside its headers or framing. Where it
-                // ends isn't known so the rest of this direction isn't parsed, tag the gap.
-                // Errors at a message start are other protocols, HTTP/2 or junk, not tagged
-                switch (HTTP_PARSER_ERRNO(&http->parsers[dir])) {
-                case HPE_INVALID_HEADER_TOKEN:
-                case HPE_INVALID_CONTENT_LENGTH:
-                case HPE_INVALID_CHUNK_SIZE:
-                    arkime_session_add_tag(session, "http:parse-error");
-                    break;
-                default:
-                    break;
-                }
+            } else if (http->inHeader & (1 << dir)) {
+                // A message broke after its first header, in the headers or the body framing.
+                // Where it ends isn't known so the rest of this direction isn't parsed, tag
+                // the gap. Errors before a header are other protocols, HTTP/2 or junk
+                arkime_session_add_tag(session, "http:parse-error");
             }
             http->wParsers &= ~(1 << dir);
             if (!http->wParsers) {

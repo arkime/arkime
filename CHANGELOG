@@ -173,7 +173,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4564 Fix M3UA sessions losing SCCP, TCAP and CAMEL fields after an unparsed or malformed message
   - #4564 Fix SMB sessions losing file names after a large read or write
   - #4564 Fix STUN sessions losing TURN peer addresses after relayed data, and DTLS sessions losing the certificate after STUN or a stray record
-  - #4564 Tag HTTP sessions http:parse-error when a malformed header stops parsing
+  - #4564 Tag HTTP sessions http:parse-error when a malformed request or response stops parsing
   - #4564 Fix FTP sessions losing fields after a line over 4 KB or a client HELO
 ## Viewer
   - #4456 Add a connection circle widget and SPI Graph type, hosts on a ring with an arc between each talking pair

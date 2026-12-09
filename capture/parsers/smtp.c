@@ -483,6 +483,10 @@ LOCAL int smtp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
     LOG("EMAILDEBUG: enter w:%d s:%d n:%d r:%d %.*s", which, *state, email->needStatus[(which + 1) % 2], remaining, remaining, data);
 #endif
 
+    // ftp.c removes the label when the server shows the session is FTP after all
+    if (!arkime_session_has_protocol(session, "smtp"))
+        return ARKIME_PARSER_UNREGISTER;
+
     // Whatever this side says answers the other side's lines so far
     email->pending[(which + 1) % 2] = 0;
 
