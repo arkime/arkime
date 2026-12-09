@@ -306,6 +306,20 @@ TXT_NULL = 'dns.query.type == [TXT, NULL]'
 # address outside them crossed the network's edge. A copy of a dashboard can
 # use another ip shortcut instead
 PRIVATE = '$internal'
+# the full width note under the navigation of each dashboard that uses
+# PRIVATE: what the dashboard is for and where to start (ABOUT, by dashboard),
+# then what internal means there and where an admin sets it
+ABOUT_TITLE = 'About this dashboard'
+INTERNAL_LINE = 'Internal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).'
+ABOUT = {
+    'perimeter': 'What crosses the network edge: **outbound** from an internal host to the internet, **inbound** the other way. Start with the legacy TLS, cleartext login and remote access counts; the tables name the hosts.',
+    'lateral': 'Remote access and administration between internal hosts, the way an attacker moves once inside. Look for a source that reaches many hosts (fan-out), admin share use and brute force.',
+    'remote': 'Interactive remote sessions in every direction. Look at what reaches in from the internet, what goes out to it, cleartext sessions and non-standard ports.',
+    'anomalies': 'Traffic that is off: corrupt packets, protocols on unexpected ports, internet sessions no parser recognized and hosts named by a bare IP. Each is usually rare, so a rise is worth a look.',
+    'capture': 'Whether the sensor sees all of the traffic. TCP seen one way or missing a handshake packet points at the span or tap; sessions between two internet addresses at traffic that isn\'t yours, or at public ranges of yours missing from `$internal`.',
+    'software': 'The software on the wire, from user agents and versions. The rarest tables list the clients and server names the fewest internal hosts use, where new or unwanted software shows first.',
+}
+def about_note(key): return markdown(f'{ABOUT[key]}\n\n{INTERNAL_LINE}', title=ABOUT_TITLE)
 MULTICAST_BROADCAST = '[224.0.0.0/4, 255.255.255.255, ff00::/8]'
 OUTBOUND = f'ip.src == {PRIVATE} && ip.dst != {PRIVATE} && ip.dst != {MULTICAST_BROADCAST}'
 INBOUND = f'ip.src != {PRIVATE} && ip.dst == {PRIVATE}'
@@ -822,6 +836,7 @@ D['files'] = plain('Files', 'Sessions that carried a file: HTTP bodies, SMB and 
 
 D['software'] = plain('Software', 'Client and server software seen on the wire: user agents, versions and operating systems', [
     nav(),
+    about_note('software'),
     timeline('http.user-agent', 'User agent share over time', w=4, percent=True),
     metric('HTTP user agents', expression='http.user-agent == EXISTS!'),
     metric('SSH versions', expression='ssh.ver == EXISTS!'),
@@ -1062,6 +1077,7 @@ D['health'] = plain('Network Health', 'TCP health: handshake round trip times, r
 
 D['capture'] = plain('Capture Quality', "Signs the sensor isn't seeing all of the traffic: TCP seen one way only, TCP missing a handshake packet, traffic between two internet addresses and port 443 that isn't TLS, by capture node and VLAN", [
     nav(),
+    about_note('capture'),
     metric('TCP sessions seen one way only', expression=ONE_WAY, sparkline=True, compare='day'),
     metric('TCP sessions missing a handshake packet', expression=MISSED_HANDSHAKE, sparkline=True, compare='day'),
     metric('Sessions between two internet addresses', expression=REMOTE_TO_REMOTE, sparkline=True, compare='day'),
@@ -1085,6 +1101,7 @@ D['capture'] = plain('Capture Quality', "Signs the sensor isn't seeing all of th
 
 D['perimeter'] = plain('Perimeter', 'Sessions crossing the network edge, between a private address and the internet: what goes out, what comes in, and how', [
     nav(),
+    about_note('perimeter'),
     timeline('protocols', 'Outbound sessions by protocol', length=10, w=2, h=2, expression=OUTBOUND),
     timeline('protocols', 'Inbound sessions by protocol', length=10, w=2, h=2, expression=INBOUND),
     metric('Outbound sessions', expression=OUTBOUND, sparkline=True, compare='week'),
@@ -1117,6 +1134,7 @@ D['perimeter'] = plain('Perimeter', 'Sessions crossing the network edge, between
 
 D['lateral'] = plain('Lateral Movement', 'Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others', [
     nav(),
+    about_note('lateral'),
     timeline('protocols', 'Internal remote access by protocol', length=10, expression=REMOTE,
              annotations=[mark(ADMIN_SHARES, 'Admin shares')]),
     metric('Internal remote access', expression=REMOTE, sparkline=True, compare='week'),
@@ -1144,6 +1162,7 @@ REMOTE_OFF_PORT = ('(protocols == ssh && port.dst != 22) || (protocols == [rdp, 
                    '(protocols == telnet && port.dst != 23) || (protocols == winrm && port.dst != [5985, 5986])')
 D['remote'] = plain('Remote Access', 'Interactive remote sessions in every direction (SSH, RDP, VNC, Telnet, X11, rexec and WinRM): who reaches what, from the internet or out to it, in cleartext, on odd ports and for how long', [
     nav(),
+    about_note('remote'),
     timeline('protocols', 'Remote access sessions by protocol', length=10,
              annotations=[mark(CLEARTEXT_REMOTE, 'Cleartext'), mark(INBOUND, 'From the internet', '#8e24aa')]),
     metric('Remote access sessions', sparkline=True, compare='week'),
@@ -1188,6 +1207,7 @@ BARE_IP_HOST = r'host.http == /[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(:[0-9]+)?/' + f' &
 UNCLASSIFIED = f'protocols == [tcp, udp] && protocols.cnt == 1 && databytes.src > 0 && databytes.dst > 0 && ip.dst != {PRIVATE} && port.dst != [443, 993, 995, 5223]'
 D['anomalies'] = plain('Anomalies', 'Traffic that is off: corrupt and unknown packets, protocols on unexpected ports, unrecognized internet sessions, bare IP hosts and TLS handshake alerts', [
     nav(),
+    about_note('anomalies'),
     timeline('protocols', 'Corrupt and unknown packets by type', length=5, w=4, expression=CORRUPT),
     metric('Corrupt and unknown', expression=CORRUPT, sparkline=True, compare='week'),
     metric('Protocols off their port', expression=OFF_PORT, sparkline=True, compare='week'),
@@ -1282,6 +1302,8 @@ PLUGINS['zeekintel'] = plain('Zeek Intel', 'Sessions that matched a Zeek Intel f
 LANGUAGES = ('de', 'es', 'et', 'fr', 'ja', 'ko', 'pt-BR', 'zh')
 I18N = {}  # dashboard key -> { language: { English: translation } }
 PLACEHOLDER = re.compile(r'\$\{[^}]*\}')
+# what x-pl leaves as is: placeholders, `code` and a link's ](destination)
+KEEP_ENGLISH = re.compile(r'\$\{[^}]*\}|`[^`]*`|\]\([^)]*\)')
 
 def shown_strings(dash):
     """What a dashboard shows that is translated, in order, each once."""
@@ -1296,7 +1318,8 @@ def shown_strings(dash):
 def pig_latin(text):
     """The x-pl pseudo translation, the way the viewer's x-pl locale reads:
     a word's leading consonants moved to its end plus ay (way after a vowel),
-    leaving ${variables}, the name Arkime and what isn't a word as they are."""
+    leaving ${variables}, `code`, link destinations, the name Arkime and what
+    isn't a word as they are."""
     def word(m):
         w = m.group(0)
         if w == 'Arkime': return w
@@ -1305,8 +1328,8 @@ def pig_latin(text):
         elif lead == w: out = w + 'ay'
         else: out = w[len(lead):] + lead.lower() + 'ay'
         return out[0].upper() + out[1:] if w[0].isupper() else out
-    parts = re.split(r'(\$\{[^}]*\})', text)
-    return ''.join(p if PLACEHOLDER.fullmatch(p) else re.sub(r'[A-Za-z]+', word, p) for p in parts)
+    parts = re.split(r'(\$\{[^}]*\}|`[^`]*`|\]\([^)]*\))', text)
+    return ''.join(p if KEEP_ENGLISH.fullmatch(p) else re.sub(r'[A-Za-z]+', word, p) for p in parts)
 
 def add_i18n(key, dash, translations):
     """Sets a dashboard's i18n block: translations ({ language: { English:
@@ -11242,6 +11265,97 @@ I18N["zeekintel"] = {
         "Intel tree: hosts to what they reached (click a host to re-root)": "情报树：主机到其访问的目标（点击主机可重设根节点）",
     },
 }
+
+# the about note (about_note) on each dashboard that uses PRIVATE: the title,
+# the internal line and each dashboard's ABOUT, by language
+ABOUT_I18N = {
+    "de": {
+        ABOUT_TITLE: "Über dieses Dashboard",
+        INTERNAL_LINE: "Interne Hosts sind die in `$internal`: Ein Admin fügt dort unter [Einstellungen > Verknüpfungen](settings#shortcuts) Ihre eigenen öffentlichen Bereiche hinzu.",
+        "perimeter": "Was die Netzwerkgrenze überquert: **ausgehend** von einem internen Host ins Internet, **eingehend** in die Gegenrichtung. Beginnen Sie mit den Zählern für veraltetes TLS, Klartext-Anmeldungen und Fernzugriff; die Tabellen nennen die Hosts.",
+        "lateral": "Fernzugriff und Administration zwischen internen Hosts, so wie sich ein Angreifer im Netz bewegt. Achten Sie auf eine Quelle, die viele Hosts erreicht (Fan-out), auf Admin-Freigaben und auf Brute Force.",
+        "remote": "Interaktive Fernsitzungen in jede Richtung. Sehen Sie sich an, was aus dem Internet hereinkommt, was hinausgeht, Klartextsitzungen und Nicht-Standard-Ports.",
+        "anomalies": "Auffälliger Verkehr: beschädigte Pakete, Protokolle auf unerwarteten Ports, Internetsitzungen, die kein Parser erkannt hat, und Hosts, die mit bloßer IP benannt sind. Jedes davon ist meist selten, ein Anstieg verdient also einen Blick.",
+        "capture": "Ob der Sensor den gesamten Verkehr sieht. Nur in eine Richtung gesehenes TCP oder ein fehlendes Handshake-Paket deutet auf den Span oder Tap; Sitzungen zwischen zwei Internetadressen auf Verkehr, der nicht Ihrer ist, oder auf eigene öffentliche Bereiche, die in `$internal` fehlen.",
+        "software": "Die Software im Netz, aus User Agents und Versionen. Die Tabellen der seltensten zeigen Clients und Servernamen, die die wenigsten internen Hosts nutzen, wo neue oder unerwünschte Software zuerst auftaucht.",
+    },
+    "es": {
+        ABOUT_TITLE: "Acerca de este panel",
+        INTERNAL_LINE: "Los hosts internos son los de `$internal`: un administrador añade tus propios rangos públicos en [Configuración > Accesos directos](settings#shortcuts).",
+        "perimeter": "Lo que cruza el borde de la red: **saliente** de un host interno a internet, **entrante** en sentido contrario. Empieza por los recuentos de TLS obsoleto, inicios de sesión en texto claro y acceso remoto; las tablas nombran los hosts.",
+        "lateral": "Acceso remoto y administración entre hosts internos, como se mueve un atacante una vez dentro. Busca un origen que alcance muchos hosts (fan-out), el uso de recursos compartidos de administración y la fuerza bruta.",
+        "remote": "Sesiones remotas interactivas en todas las direcciones. Mira lo que entra desde internet, lo que sale hacia él, las sesiones en texto claro y los puertos no estándar.",
+        "anomalies": "Tráfico fuera de lo normal: paquetes corruptos, protocolos en puertos inesperados, sesiones de internet que ningún analizador reconoció y hosts nombrados por una IP sin más. Cada uno suele ser raro, así que un aumento merece una mirada.",
+        "capture": "Si el sensor ve todo el tráfico. TCP visto en un solo sentido o al que le falta un paquete del handshake apunta al span o tap; las sesiones entre dos direcciones de internet, a tráfico que no es tuyo o a rangos públicos tuyos que faltan en `$internal`.",
+        "software": "El software en la red, a partir de agentes de usuario y versiones. Las tablas de los más raros muestran los clientes y nombres de servidor que usan menos hosts internos, donde aparece primero el software nuevo o no deseado.",
+    },
+    "et": {
+        ABOUT_TITLE: "Selle töölaua kohta",
+        INTERNAL_LINE: "Sisemised hostid on need, mis kuuluvad otseteesse `$internal`: administraator lisab sinna sinu enda avalikud vahemikud jaotises [Seaded > Otseteed](settings#shortcuts).",
+        "perimeter": "Mis ületab võrgu piiri: **väljuv** sisemisest hostist internetti, **sisenev** vastupidi. Alusta aegunud TLS-i, avatekstis sisselogimiste ja kaugjuurdepääsu loendustest; tabelid nimetavad hostid.",
+        "lateral": "Kaugjuurdepääs ja haldus sisemiste hostide vahel, nii nagu ründaja sees liigub. Otsi allikat, mis jõuab paljude hostideni (fan-out), halduskaustade kasutust ja jõuründeid.",
+        "remote": "Interaktiivsed kaugseansid igas suunas. Vaata, mis tuleb sisse internetist, mis läheb sinna välja, avatekstis seansse ja mittestandardseid porte.",
+        "anomalies": "Kahtlane liiklus: rikutud paketid, protokollid ootamatutel portidel, internetiseansid, mida ükski parser ei tundnud, ja paljalt IP-ga nimetatud hostid. Igaüks neist on tavaliselt harv, seega tõus väärib pilku.",
+        "capture": "Kas andur näeb kogu liiklust. Ainult ühes suunas nähtud TCP või puuduv kättlemispakett viitab span-pordile või tapile; seansid kahe internetiaadressi vahel viitavad liiklusele, mis pole sinu oma, või sinu avalikele vahemikele, mis puuduvad otseteest `$internal`.",
+        "software": "Võrgus nähtav tarkvara kasutajaagentide ja versioonide põhjal. Haruldaseimate tabelid näitavad kliente ja serverinimesid, mida kasutab kõige vähem sisemisi hoste – seal ilmub uus või soovimatu tarkvara esimesena.",
+    },
+    "fr": {
+        ABOUT_TITLE: "À propos de ce tableau de bord",
+        INTERNAL_LINE: "Les hôtes internes sont ceux de `$internal` : un administrateur y ajoute vos propres plages publiques dans [Paramètres > Raccourcis](settings#shortcuts).",
+        "perimeter": "Ce qui franchit la bordure du réseau : **sortant** d'un hôte interne vers Internet, **entrant** dans l'autre sens. Commencez par les compteurs de TLS obsolète, de connexions en clair et d'accès à distance ; les tableaux nomment les hôtes.",
+        "lateral": "Accès à distance et administration entre hôtes internes, comme un attaquant se déplace une fois à l'intérieur. Cherchez une source qui atteint beaucoup d'hôtes (fan-out), l'usage des partages d'administration et la force brute.",
+        "remote": "Sessions distantes interactives dans tous les sens. Regardez ce qui entre depuis Internet, ce qui en sort, les sessions en clair et les ports non standard.",
+        "anomalies": "Le trafic anormal : paquets corrompus, protocoles sur des ports inattendus, sessions Internet qu'aucun analyseur n'a reconnues et hôtes désignés par une simple IP. Chacun est en général rare, une hausse mérite donc un coup d'œil.",
+        "capture": "Si le capteur voit tout le trafic. Du TCP vu dans un seul sens ou sans paquet de la poignée de main désigne le span ou le tap ; des sessions entre deux adresses Internet, du trafic qui n'est pas le vôtre ou des plages publiques à vous absentes de `$internal`.",
+        "software": "Les logiciels sur le réseau, d'après les agents utilisateurs et les versions. Les tableaux des plus rares listent les clients et noms de serveur utilisés par le moins d'hôtes internes, là où un logiciel nouveau ou indésirable apparaît en premier.",
+    },
+    "ja": {
+        ABOUT_TITLE: "このダッシュボードについて",
+        INTERNAL_LINE: "内部ホストとは `$internal` に含まれるホストです。管理者が [設定 > ショートカット](settings#shortcuts) で自組織のパブリック範囲を追加します。",
+        "perimeter": "ネットワーク境界を越える通信です。**アウトバウンド** は内部ホストからインターネットへ、**インバウンド** はその逆です。まず古い TLS、平文ログイン、リモートアクセスの件数を見てください。表にホストが表示されます。",
+        "lateral": "内部ホスト間のリモートアクセスと管理操作で、侵入した攻撃者が横移動する経路です。多数のホストに接続する送信元 (ファンアウト)、管理共有の利用、総当たり攻撃に注目してください。",
+        "remote": "あらゆる方向の対話型リモートセッションです。インターネットから入ってくるもの、インターネットへ出ていくもの、平文セッション、非標準ポートを確認してください。",
+        "anomalies": "異常な通信です。破損したパケット、想定外のポート上のプロトコル、どのパーサーも認識しなかったインターネットセッション、IP アドレスだけで指定されたホストを示します。いずれも通常はまれなので、増加は確認する価値があります。",
+        "capture": "センサーがすべての通信を見ているかを示します。片方向だけの TCP やハンドシェイクのパケットが欠けた TCP は SPAN またはタップの問題を示し、2 つのインターネットアドレス間のセッションは自組織以外の通信か、`$internal` に入っていない自組織のパブリック範囲を示します。",
+        "software": "ユーザーエージェントとバージョンから見た、ネットワーク上のソフトウェアです。「最も珍しい」の表には、利用する内部ホストが最も少ないクライアントとサーバー名が並びます。新しいソフトウェアや望ましくないソフトウェアはまずここに現れます。",
+    },
+    "ko": {
+        ABOUT_TITLE: "이 대시보드 정보",
+        INTERNAL_LINE: "내부 호스트는 `$internal`에 포함된 호스트입니다. 관리자가 [설정 > 바로가기](settings#shortcuts)에서 조직의 공인 대역을 추가합니다.",
+        "perimeter": "네트워크 경계를 넘는 트래픽입니다. **아웃바운드**는 내부 호스트에서 인터넷으로, **인바운드**는 그 반대입니다. 레거시 TLS, 평문 로그인, 원격 접속 건수부터 보세요. 표에 호스트가 나옵니다.",
+        "lateral": "내부 호스트 사이의 원격 접속과 관리 작업으로, 침투한 공격자가 내부에서 이동하는 방식입니다. 많은 호스트에 접속하는 출발지(팬아웃), 관리 공유 사용, 무차별 대입을 살펴보세요.",
+        "remote": "모든 방향의 대화형 원격 세션입니다. 인터넷에서 들어오는 것, 인터넷으로 나가는 것, 평문 세션, 비표준 포트를 확인하세요.",
+        "anomalies": "이상한 트래픽입니다. 손상된 패킷, 예상하지 못한 포트의 프로토콜, 어떤 파서도 인식하지 못한 인터넷 세션, IP만으로 지정된 호스트를 보여 줍니다. 모두 보통은 드물기 때문에 증가하면 살펴볼 가치가 있습니다.",
+        "capture": "센서가 모든 트래픽을 보고 있는지 보여 줍니다. 한 방향으로만 보인 TCP나 핸드셰이크 패킷이 빠진 TCP는 SPAN이나 탭 문제를, 두 인터넷 주소 사이의 세션은 조직의 것이 아닌 트래픽이나 `$internal`에 빠진 조직의 공인 대역을 가리킵니다.",
+        "software": "사용자 에이전트와 버전으로 본 네트워크상의 소프트웨어입니다. 가장 드문 항목의 표에는 가장 적은 내부 호스트가 사용하는 클라이언트와 서버 이름이 나오며, 새롭거나 원치 않는 소프트웨어가 가장 먼저 드러나는 곳입니다.",
+    },
+    "pt-BR": {
+        ABOUT_TITLE: "Sobre este painel",
+        INTERNAL_LINE: "Os hosts internos são os de `$internal`: um administrador adiciona as suas próprias faixas públicas em [Configurações > Atalhos](settings#shortcuts).",
+        "perimeter": "O que cruza a borda da rede: **saída** de um host interno para a internet, **entrada** no sentido contrário. Comece pelas contagens de TLS legado, logins em texto claro e acesso remoto; as tabelas nomeiam os hosts.",
+        "lateral": "Acesso remoto e administração entre hosts internos, o jeito como um invasor se move depois de entrar. Procure uma origem que alcança muitos hosts (fan-out), o uso de compartilhamentos administrativos e força bruta.",
+        "remote": "Sessões remotas interativas em todas as direções. Veja o que entra a partir da internet, o que sai para ela, as sessões em texto claro e as portas não padrão.",
+        "anomalies": "Tráfego fora do normal: pacotes corrompidos, protocolos em portas inesperadas, sessões de internet que nenhum analisador reconheceu e hosts indicados só por IP. Cada um costuma ser raro, então um aumento merece uma olhada.",
+        "capture": "Se o sensor vê todo o tráfego. TCP visto em um só sentido ou sem um pacote do handshake aponta para o span ou tap; sessões entre dois endereços da internet, para tráfego que não é seu ou para faixas públicas suas que faltam em `$internal`.",
+        "software": "O software na rede, a partir de user agents e versões. As tabelas dos mais raros listam os clientes e nomes de servidor usados pelo menor número de hosts internos, onde software novo ou indesejado aparece primeiro.",
+    },
+    "zh": {
+        ABOUT_TITLE: "关于此仪表板",
+        INTERNAL_LINE: "内部主机是指 `$internal` 中的主机：管理员在 [设置 > 快捷方式](settings#shortcuts) 中添加您自己的公网地址段。",
+        "perimeter": "跨越网络边界的流量：**出站**是从内部主机到互联网，**入站**方向相反。先看旧版 TLS、明文登录和远程访问的计数；表格会列出相关主机。",
+        "lateral": "内部主机之间的远程访问和管理操作，也就是攻击者进入后横向移动的方式。留意访问大量主机的源（扇出）、管理共享的使用和暴力破解。",
+        "remote": "各个方向的交互式远程会话。查看从互联网进入的、向互联网发出的、明文会话以及非标准端口。",
+        "anomalies": "异常流量：损坏的数据包、在意外端口上的协议、没有解析器识别的互联网会话，以及仅以 IP 指定的主机。这些通常都很少见，因此一旦增加就值得查看。",
+        "capture": "传感器是否看到了全部流量。只在一个方向看到的 TCP 或缺少握手数据包的 TCP 指向 SPAN 或分光器问题；两个互联网地址之间的会话则指向不属于您的流量，或 `$internal` 中缺少的您自己的公网地址段。",
+        "software": "根据用户代理和版本看到的网络上的软件。“最少见”表格列出使用的内部主机最少的客户端和服务器名称，新的或不需要的软件往往最先出现在这里。",
+    },
+}
+for key, about in ABOUT.items():
+    english = f'{about}\n\n{INTERNAL_LINE}'
+    assert any(w.get('text') == english for w in D[key]['data']['widgets']), f'{key} has no about note'
+    for lang, strings in ABOUT_I18N.items():
+        I18N[key][lang][ABOUT_TITLE] = strings[ABOUT_TITLE]
+        I18N[key][lang][english] = f'{strings[key]}\n\n{strings[INTERNAL_LINE]}'
 
 # importable (a plugin's own generator reuses the helpers), the files are only written when run
 if __name__ == '__main__':

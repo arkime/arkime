@@ -14,6 +14,14 @@
       },
       {
         "id": "w1",
+        "viewMode": "markdown",
+        "width": 4,
+        "height": 1,
+        "title": "About this dashboard",
+        "text": "Traffic that is off: corrupt packets, protocols on unexpected ports, internet sessions no parser recognized and hosts named by a bare IP. Each is usually rare, so a rise is worth a look.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts)."
+      },
+      {
+        "id": "w2",
         "viewMode": "timeline",
         "splitField": "protocols",
         "splitLength": 5,
@@ -24,7 +32,7 @@
         "expression": "protocols == [corrupt-ip, corrupt-ether, unknown-ip, unknown-ether]"
       },
       {
-        "id": "w2",
+        "id": "w3",
         "viewMode": "metric",
         "width": 1,
         "height": 1,
@@ -34,7 +42,7 @@
         "expression": "protocols == [corrupt-ip, corrupt-ether, unknown-ip, unknown-ether]"
       },
       {
-        "id": "w3",
+        "id": "w4",
         "viewMode": "metric",
         "width": 1,
         "height": 1,
@@ -44,7 +52,7 @@
         "expression": "(protocols == http && port.dst != [80, 8000, 8008, 8080, 8888, 3128, 9200]) || (protocols == tls && port.dst != [443, 8443, 465, 563, 636, 853, 989, 990, 992, 993, 994, 995, 3269, 5061]) || (protocols == ssh && port.dst != [22, 2222]) || (protocols == dns && port.dst != [53, 5353, 5355])"
       },
       {
-        "id": "w4",
+        "id": "w5",
         "viewMode": "metric",
         "width": 1,
         "height": 1,
@@ -54,7 +62,7 @@
         "expression": "tls.alert == EXISTS!"
       },
       {
-        "id": "w5",
+        "id": "w6",
         "viewMode": "metric",
         "width": 1,
         "height": 1,
@@ -64,7 +72,7 @@
         "expression": "protocols == [tcp, udp] && protocols.cnt == 1 && databytes.src > 0 && databytes.dst > 0 && ip.dst != $internal && port.dst != [443, 993, 995, 5223]"
       },
       {
-        "id": "w6",
+        "id": "w7",
         "field": "port.dst",
         "viewMode": "table",
         "width": 2,
@@ -81,7 +89,7 @@
         "expression": "(protocols == http && port.dst != [80, 8000, 8008, 8080, 8888, 3128, 9200]) || (protocols == tls && port.dst != [443, 8443, 465, 563, 636, 853, 989, 990, 992, 993, 994, 995, 3269, 5061]) || (protocols == ssh && port.dst != [22, 2222]) || (protocols == dns && port.dst != [53, 5353, 5355])"
       },
       {
-        "id": "w7",
+        "id": "w8",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -97,7 +105,7 @@
         "expression": "(protocols == http && port.dst != [80, 8000, 8008, 8080, 8888, 3128, 9200]) || (protocols == tls && port.dst != [443, 8443, 465, 563, 636, 853, 989, 990, 992, 993, 994, 995, 3269, 5061]) || (protocols == ssh && port.dst != [22, 2222]) || (protocols == dns && port.dst != [53, 5353, 5355])"
       },
       {
-        "id": "w8",
+        "id": "w9",
         "field": "host.http",
         "viewMode": "table",
         "width": 2,
@@ -107,7 +115,7 @@
         "expression": "host.http == /[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+(:[0-9]+)?/ && ip.dst != $internal"
       },
       {
-        "id": "w9",
+        "id": "w10",
         "field": "ip.src",
         "viewMode": "table",
         "width": 2,
@@ -117,7 +125,7 @@
         "expression": "host.http == /[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+(:[0-9]+)?/ && ip.dst != $internal"
       },
       {
-        "id": "w10",
+        "id": "w11",
         "field": "tls.alert",
         "viewMode": "pie",
         "width": 2,
@@ -127,7 +135,7 @@
         "title": "TLS handshake alerts"
       },
       {
-        "id": "w11",
+        "id": "w12",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -137,7 +145,7 @@
         "expression": "tls.alert == EXISTS!"
       },
       {
-        "id": "w12",
+        "id": "w13",
         "field": "ip.protocol",
         "viewMode": "table",
         "width": 2,
@@ -147,7 +155,7 @@
         "expression": "protocols == unknown-ip"
       },
       {
-        "id": "w13",
+        "id": "w14",
         "field": "ethertype",
         "viewMode": "table",
         "width": 2,
@@ -157,7 +165,7 @@
         "expression": "protocols == unknown-ether"
       },
       {
-        "id": "w14",
+        "id": "w15",
         "field": "ip.src",
         "viewMode": "table",
         "width": 2,
@@ -167,7 +175,7 @@
         "expression": "protocols == [corrupt-ip, corrupt-ether]"
       },
       {
-        "id": "w15",
+        "id": "w16",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -183,7 +191,7 @@
         "expression": "protocols == [tcp, udp] && protocols.cnt == 1 && databytes.src > 0 && databytes.dst > 0 && ip.dst != $internal && port.dst != [443, 993, 995, 5223]"
       },
       {
-        "id": "w16",
+        "id": "w17",
         "field": "stoptime",
         "fields": [
           "stoptime",
@@ -207,6 +215,8 @@
       "Anomalies": "Anomalien",
       "Traffic that is off: corrupt and unknown packets, protocols on unexpected ports, unrecognized internet sessions, bare IP hosts and TLS handshake alerts": "Auffälliger Verkehr: beschädigte und unbekannte Pakete, Protokolle auf unerwarteten Ports, nicht erkannte Internetsitzungen, Hosts als reine IP und TLS-Handshake-Alerts",
       "Analysis": "Analyse",
+      "About this dashboard": "Über dieses Dashboard",
+      "Traffic that is off: corrupt packets, protocols on unexpected ports, internet sessions no parser recognized and hosts named by a bare IP. Each is usually rare, so a rise is worth a look.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Auffälliger Verkehr: beschädigte Pakete, Protokolle auf unerwarteten Ports, Internetsitzungen, die kein Parser erkannt hat, und Hosts, die mit bloßer IP benannt sind. Jedes davon ist meist selten, ein Anstieg verdient also einen Blick.\n\nInterne Hosts sind die in `$internal`: Ein Admin fügt dort unter [Einstellungen > Verknüpfungen](settings#shortcuts) Ihre eigenen öffentlichen Bereiche hinzu.",
       "Corrupt and unknown packets by type": "Beschädigte und unbekannte Pakete nach Typ",
       "Corrupt and unknown": "Beschädigt und unbekannt",
       "Protocols off their port": "Protokolle abseits ihres Ports",
@@ -226,6 +236,8 @@
       "Anomalies": "Anomalías",
       "Traffic that is off: corrupt and unknown packets, protocols on unexpected ports, unrecognized internet sessions, bare IP hosts and TLS handshake alerts": "Tráfico fuera de lo normal: paquetes corruptos y desconocidos, protocolos en puertos inesperados, sesiones de internet no reconocidas, hosts por IP directa y alertas de handshake TLS",
       "Analysis": "Análisis",
+      "About this dashboard": "Acerca de este panel",
+      "Traffic that is off: corrupt packets, protocols on unexpected ports, internet sessions no parser recognized and hosts named by a bare IP. Each is usually rare, so a rise is worth a look.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Tráfico fuera de lo normal: paquetes corruptos, protocolos en puertos inesperados, sesiones de internet que ningún analizador reconoció y hosts nombrados por una IP sin más. Cada uno suele ser raro, así que un aumento merece una mirada.\n\nLos hosts internos son los de `$internal`: un administrador añade tus propios rangos públicos en [Configuración > Accesos directos](settings#shortcuts).",
       "Corrupt and unknown packets by type": "Paquetes corruptos y desconocidos por tipo",
       "Corrupt and unknown": "Corruptos y desconocidos",
       "Protocols off their port": "Protocolos fuera de su puerto",
@@ -245,6 +257,8 @@
       "Anomalies": "Anomaaliad",
       "Traffic that is off: corrupt and unknown packets, protocols on unexpected ports, unrecognized internet sessions, bare IP hosts and TLS handshake alerts": "Kahtlane liiklus: rikutud ja tundmatud paketid, protokollid ootamatutel portidel, tuvastamata internetiseansid, palja IP-ga hostid ja TLS-i kätlemise hoiatused",
       "Analysis": "Analüüs",
+      "About this dashboard": "Selle töölaua kohta",
+      "Traffic that is off: corrupt packets, protocols on unexpected ports, internet sessions no parser recognized and hosts named by a bare IP. Each is usually rare, so a rise is worth a look.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Kahtlane liiklus: rikutud paketid, protokollid ootamatutel portidel, internetiseansid, mida ükski parser ei tundnud, ja paljalt IP-ga nimetatud hostid. Igaüks neist on tavaliselt harv, seega tõus väärib pilku.\n\nSisemised hostid on need, mis kuuluvad otseteesse `$internal`: administraator lisab sinna sinu enda avalikud vahemikud jaotises [Seaded > Otseteed](settings#shortcuts).",
       "Corrupt and unknown packets by type": "Rikutud ja tundmatud paketid tüübi järgi",
       "Corrupt and unknown": "Rikutud ja tundmatud",
       "Protocols off their port": "Protokollid võõral pordil",
@@ -264,6 +278,8 @@
       "Anomalies": "Anomalies",
       "Traffic that is off: corrupt and unknown packets, protocols on unexpected ports, unrecognized internet sessions, bare IP hosts and TLS handshake alerts": "Trafic anormal : paquets corrompus et inconnus, protocoles sur des ports inattendus, sessions Internet non reconnues, hôtes en IP brute et alertes de handshake TLS",
       "Analysis": "Analyse",
+      "About this dashboard": "À propos de ce tableau de bord",
+      "Traffic that is off: corrupt packets, protocols on unexpected ports, internet sessions no parser recognized and hosts named by a bare IP. Each is usually rare, so a rise is worth a look.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Le trafic anormal : paquets corrompus, protocoles sur des ports inattendus, sessions Internet qu'aucun analyseur n'a reconnues et hôtes désignés par une simple IP. Chacun est en général rare, une hausse mérite donc un coup d'œil.\n\nLes hôtes internes sont ceux de `$internal` : un administrateur y ajoute vos propres plages publiques dans [Paramètres > Raccourcis](settings#shortcuts).",
       "Corrupt and unknown packets by type": "Paquets corrompus et inconnus par type",
       "Corrupt and unknown": "Corrompus et inconnus",
       "Protocols off their port": "Protocoles hors de leur port",
@@ -283,6 +299,8 @@
       "Anomalies": "異常",
       "Traffic that is off: corrupt and unknown packets, protocols on unexpected ports, unrecognized internet sessions, bare IP hosts and TLS handshake alerts": "異常なトラフィック: 破損・不明なパケット、想定外のポート上のプロトコル、識別できないインターネットセッション、IP 直指定のホスト、TLS ハンドシェイクアラート",
       "Analysis": "分析",
+      "About this dashboard": "このダッシュボードについて",
+      "Traffic that is off: corrupt packets, protocols on unexpected ports, internet sessions no parser recognized and hosts named by a bare IP. Each is usually rare, so a rise is worth a look.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "異常な通信です。破損したパケット、想定外のポート上のプロトコル、どのパーサーも認識しなかったインターネットセッション、IP アドレスだけで指定されたホストを示します。いずれも通常はまれなので、増加は確認する価値があります。\n\n内部ホストとは `$internal` に含まれるホストです。管理者が [設定 > ショートカット](settings#shortcuts) で自組織のパブリック範囲を追加します。",
       "Corrupt and unknown packets by type": "タイプ別の破損・不明なパケット",
       "Corrupt and unknown": "破損・不明",
       "Protocols off their port": "標準外ポートのプロトコル",
@@ -302,6 +320,8 @@
       "Anomalies": "이상 징후",
       "Traffic that is off: corrupt and unknown packets, protocols on unexpected ports, unrecognized internet sessions, bare IP hosts and TLS handshake alerts": "비정상 트래픽: 손상 및 알 수 없는 패킷, 예상 밖 포트의 프로토콜, 식별되지 않은 인터넷 세션, IP 주소만 쓰는 호스트 및 TLS 핸드셰이크 경보",
       "Analysis": "분석",
+      "About this dashboard": "이 대시보드 정보",
+      "Traffic that is off: corrupt packets, protocols on unexpected ports, internet sessions no parser recognized and hosts named by a bare IP. Each is usually rare, so a rise is worth a look.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "이상한 트래픽입니다. 손상된 패킷, 예상하지 못한 포트의 프로토콜, 어떤 파서도 인식하지 못한 인터넷 세션, IP만으로 지정된 호스트를 보여 줍니다. 모두 보통은 드물기 때문에 증가하면 살펴볼 가치가 있습니다.\n\n내부 호스트는 `$internal`에 포함된 호스트입니다. 관리자가 [설정 > 바로가기](settings#shortcuts)에서 조직의 공인 대역을 추가합니다.",
       "Corrupt and unknown packets by type": "유형별 손상 및 알 수 없는 패킷",
       "Corrupt and unknown": "손상 및 알 수 없음",
       "Protocols off their port": "비표준 포트의 프로토콜",
@@ -321,6 +341,8 @@
       "Anomalies": "Anomalias",
       "Traffic that is off: corrupt and unknown packets, protocols on unexpected ports, unrecognized internet sessions, bare IP hosts and TLS handshake alerts": "Tráfego fora do normal: pacotes corrompidos e desconhecidos, protocolos em portas inesperadas, sessões de internet não reconhecidas, hosts acessados por IP direto e alertas de handshake TLS",
       "Analysis": "Análise",
+      "About this dashboard": "Sobre este painel",
+      "Traffic that is off: corrupt packets, protocols on unexpected ports, internet sessions no parser recognized and hosts named by a bare IP. Each is usually rare, so a rise is worth a look.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Tráfego fora do normal: pacotes corrompidos, protocolos em portas inesperadas, sessões de internet que nenhum analisador reconheceu e hosts indicados só por IP. Cada um costuma ser raro, então um aumento merece uma olhada.\n\nOs hosts internos são os de `$internal`: um administrador adiciona as suas próprias faixas públicas em [Configurações > Atalhos](settings#shortcuts).",
       "Corrupt and unknown packets by type": "Pacotes corrompidos e desconhecidos por tipo",
       "Corrupt and unknown": "Corrompidos e desconhecidos",
       "Protocols off their port": "Protocolos fora da porta padrão",
@@ -340,6 +362,8 @@
       "Anomalies": "异常",
       "Traffic that is off: corrupt and unknown packets, protocols on unexpected ports, unrecognized internet sessions, bare IP hosts and TLS handshake alerts": "异常流量：损坏和未知的数据包、非预期端口上的协议、无法识别的互联网会话、纯 IP 主机和 TLS 握手告警",
       "Analysis": "分析",
+      "About this dashboard": "关于此仪表板",
+      "Traffic that is off: corrupt packets, protocols on unexpected ports, internet sessions no parser recognized and hosts named by a bare IP. Each is usually rare, so a rise is worth a look.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "异常流量：损坏的数据包、在意外端口上的协议、没有解析器识别的互联网会话，以及仅以 IP 指定的主机。这些通常都很少见，因此一旦增加就值得查看。\n\n内部主机是指 `$internal` 中的主机：管理员在 [设置 > 快捷方式](settings#shortcuts) 中添加您自己的公网地址段。",
       "Corrupt and unknown packets by type": "按类型的损坏和未知数据包",
       "Corrupt and unknown": "损坏和未知",
       "Protocols off their port": "非标准端口上的协议",
@@ -359,6 +383,8 @@
       "Anomalies": "Anomaliesway",
       "Traffic that is off: corrupt and unknown packets, protocols on unexpected ports, unrecognized internet sessions, bare IP hosts and TLS handshake alerts": "Affictray atthay isway offway: orruptcay andway unknownway acketspay, otocolspray onway unexpectedway ortspay, unrecognizedway internetway essionssay, arebay IPway ostshay andway TLSay andshakehay alertsway",
       "Analysis": "Analysisway",
+      "About this dashboard": "Aboutway isthay ashboardday",
+      "Traffic that is off: corrupt packets, protocols on unexpected ports, internet sessions no parser recognized and hosts named by a bare IP. Each is usually rare, so a rise is worth a look.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Affictray atthay isway offway: orruptcay acketspay, otocolspray onway unexpectedway ortspay, internetway essionssay onay arserpay ecognizedray andway ostshay amednay byay away arebay IPway. Eachway isway usuallyway areray, osay away iseray isway orthway away ooklay.\n\nInternalway ostshay areway ethay onesway inway `$internal`: anway adminway addsway ouryay ownway ublicpay angesray otay itway inway [Ettingssay > Ortcutsshay](settings#shortcuts).",
       "Corrupt and unknown packets by type": "Orruptcay andway unknownway acketspay byay etypay",
       "Corrupt and unknown": "Orruptcay andway unknownway",
       "Protocols off their port": "Otocolspray offway eirthay ortpay",

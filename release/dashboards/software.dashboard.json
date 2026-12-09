@@ -14,6 +14,14 @@
       },
       {
         "id": "w1",
+        "viewMode": "markdown",
+        "width": 4,
+        "height": 1,
+        "title": "About this dashboard",
+        "text": "The software on the wire, from user agents and versions. The rarest tables list the clients and server names the fewest internal hosts use, where new or unwanted software shows first.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts)."
+      },
+      {
+        "id": "w2",
         "viewMode": "timeline",
         "splitField": "http.user-agent",
         "splitLength": 5,
@@ -24,7 +32,7 @@
         "yScale": "percent"
       },
       {
-        "id": "w2",
+        "id": "w3",
         "viewMode": "metric",
         "width": 1,
         "height": 1,
@@ -32,7 +40,7 @@
         "expression": "http.user-agent == EXISTS!"
       },
       {
-        "id": "w3",
+        "id": "w4",
         "viewMode": "metric",
         "width": 1,
         "height": 1,
@@ -40,7 +48,7 @@
         "expression": "ssh.ver == EXISTS!"
       },
       {
-        "id": "w4",
+        "id": "w5",
         "viewMode": "metric",
         "width": 1,
         "height": 1,
@@ -48,7 +56,7 @@
         "expression": "smb.os == EXISTS!"
       },
       {
-        "id": "w5",
+        "id": "w6",
         "viewMode": "metric",
         "width": 1,
         "height": 1,
@@ -56,7 +64,7 @@
         "expression": "dhcp.classId == EXISTS!"
       },
       {
-        "id": "w6",
+        "id": "w7",
         "field": "http.user-agent",
         "viewMode": "table",
         "width": 2,
@@ -65,7 +73,7 @@
         "title": "HTTP user agents"
       },
       {
-        "id": "w7",
+        "id": "w8",
         "field": "quic.user-agent",
         "viewMode": "table",
         "width": 2,
@@ -74,7 +82,7 @@
         "title": "QUIC user agents"
       },
       {
-        "id": "w8",
+        "id": "w9",
         "field": "ssh.ver.src",
         "viewMode": "table",
         "width": 2,
@@ -83,7 +91,7 @@
         "title": "SSH clients"
       },
       {
-        "id": "w9",
+        "id": "w10",
         "field": "ssh.ver.dst",
         "viewMode": "table",
         "width": 2,
@@ -92,7 +100,7 @@
         "title": "SSH servers"
       },
       {
-        "id": "w10",
+        "id": "w11",
         "field": "smb.os",
         "viewMode": "table",
         "width": 2,
@@ -101,7 +109,7 @@
         "title": "SMB operating systems"
       },
       {
-        "id": "w11",
+        "id": "w12",
         "field": "smb.ver",
         "viewMode": "table",
         "width": 2,
@@ -110,7 +118,7 @@
         "title": "SMB versions"
       },
       {
-        "id": "w12",
+        "id": "w13",
         "field": "dhcp.classId",
         "viewMode": "table",
         "width": 2,
@@ -119,7 +127,7 @@
         "title": "DHCP class IDs"
       },
       {
-        "id": "w13",
+        "id": "w14",
         "field": "rdp.client-build",
         "viewMode": "table",
         "width": 2,
@@ -128,7 +136,7 @@
         "title": "RDP client builds"
       },
       {
-        "id": "w14",
+        "id": "w15",
         "field": "sip.user-agent",
         "viewMode": "table",
         "width": 2,
@@ -137,7 +145,7 @@
         "title": "SIP user agents"
       },
       {
-        "id": "w15",
+        "id": "w16",
         "field": "ssdp.server",
         "viewMode": "table",
         "width": 2,
@@ -146,7 +154,7 @@
         "title": "SSDP servers"
       },
       {
-        "id": "w16",
+        "id": "w17",
         "field": "email.x-mailer",
         "viewMode": "table",
         "width": 2,
@@ -155,7 +163,7 @@
         "title": "Mailers"
       },
       {
-        "id": "w17",
+        "id": "w18",
         "field": "stun.software",
         "viewMode": "table",
         "width": 2,
@@ -164,7 +172,7 @@
         "title": "STUN software"
       },
       {
-        "id": "w18",
+        "id": "w19",
         "field": "tls.ja4",
         "viewMode": "table",
         "width": 2,
@@ -182,7 +190,7 @@
         "expression": "ip.src == $internal"
       },
       {
-        "id": "w19",
+        "id": "w20",
         "field": "ssh.hassh",
         "viewMode": "table",
         "width": 2,
@@ -200,7 +208,7 @@
         "expression": "ip.src == $internal"
       },
       {
-        "id": "w20",
+        "id": "w21",
         "field": "host.http",
         "viewMode": "table",
         "width": 4,
@@ -224,6 +232,8 @@
       "Software": "Software",
       "Client and server software seen on the wire: user agents, versions and operating systems": "Im Netzwerkverkehr gesehene Client- und Server-Software: User-Agents, Versionen und Betriebssysteme",
       "Analysis": "Analyse",
+      "About this dashboard": "Über dieses Dashboard",
+      "The software on the wire, from user agents and versions. The rarest tables list the clients and server names the fewest internal hosts use, where new or unwanted software shows first.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Die Software im Netz, aus User Agents und Versionen. Die Tabellen der seltensten zeigen Clients und Servernamen, die die wenigsten internen Hosts nutzen, wo neue oder unerwünschte Software zuerst auftaucht.\n\nInterne Hosts sind die in `$internal`: Ein Admin fügt dort unter [Einstellungen > Verknüpfungen](settings#shortcuts) Ihre eigenen öffentlichen Bereiche hinzu.",
       "User agent share over time": "User-Agent-Anteil im Zeitverlauf",
       "HTTP user agents": "HTTP-User-Agents",
       "SSH versions": "SSH-Versionen",
@@ -246,6 +256,8 @@
       "Software": "Software",
       "Client and server software seen on the wire: user agents, versions and operating systems": "Software cliente y servidor visto en la red: agentes de usuario, versiones y sistemas operativos",
       "Analysis": "Análisis",
+      "About this dashboard": "Acerca de este panel",
+      "The software on the wire, from user agents and versions. The rarest tables list the clients and server names the fewest internal hosts use, where new or unwanted software shows first.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "El software en la red, a partir de agentes de usuario y versiones. Las tablas de los más raros muestran los clientes y nombres de servidor que usan menos hosts internos, donde aparece primero el software nuevo o no deseado.\n\nLos hosts internos son los de `$internal`: un administrador añade tus propios rangos públicos en [Configuración > Accesos directos](settings#shortcuts).",
       "User agent share over time": "Proporción de agentes de usuario en el tiempo",
       "HTTP user agents": "Agentes de usuario HTTP",
       "SSH versions": "Versiones SSH",
@@ -268,6 +280,8 @@
       "Software": "Tarkvara",
       "Client and server software seen on the wire: user agents, versions and operating systems": "Võrgus nähtud kliendi- ja serveritarkvara: kasutajaagendid, versioonid ja operatsioonisüsteemid",
       "Analysis": "Analüüs",
+      "About this dashboard": "Selle töölaua kohta",
+      "The software on the wire, from user agents and versions. The rarest tables list the clients and server names the fewest internal hosts use, where new or unwanted software shows first.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Võrgus nähtav tarkvara kasutajaagentide ja versioonide põhjal. Haruldaseimate tabelid näitavad kliente ja serverinimesid, mida kasutab kõige vähem sisemisi hoste – seal ilmub uus või soovimatu tarkvara esimesena.\n\nSisemised hostid on need, mis kuuluvad otseteesse `$internal`: administraator lisab sinna sinu enda avalikud vahemikud jaotises [Seaded > Otseteed](settings#shortcuts).",
       "User agent share over time": "Kasutajaagentide osakaal ajas",
       "HTTP user agents": "HTTP-kasutajaagendid",
       "SSH versions": "SSH-versioonid",
@@ -290,6 +304,8 @@
       "Software": "Logiciels",
       "Client and server software seen on the wire: user agents, versions and operating systems": "Logiciels client et serveur vus sur le réseau : user agents, versions et systèmes d'exploitation",
       "Analysis": "Analyse",
+      "About this dashboard": "À propos de ce tableau de bord",
+      "The software on the wire, from user agents and versions. The rarest tables list the clients and server names the fewest internal hosts use, where new or unwanted software shows first.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Les logiciels sur le réseau, d'après les agents utilisateurs et les versions. Les tableaux des plus rares listent les clients et noms de serveur utilisés par le moins d'hôtes internes, là où un logiciel nouveau ou indésirable apparaît en premier.\n\nLes hôtes internes sont ceux de `$internal` : un administrateur y ajoute vos propres plages publiques dans [Paramètres > Raccourcis](settings#shortcuts).",
       "User agent share over time": "Part des user agents dans le temps",
       "HTTP user agents": "User agents HTTP",
       "SSH versions": "Versions SSH",
@@ -312,6 +328,8 @@
       "Software": "ソフトウェア",
       "Client and server software seen on the wire: user agents, versions and operating systems": "通信上で見られたクライアントとサーバーのソフトウェア: ユーザーエージェント、バージョン、OS",
       "Analysis": "分析",
+      "About this dashboard": "このダッシュボードについて",
+      "The software on the wire, from user agents and versions. The rarest tables list the clients and server names the fewest internal hosts use, where new or unwanted software shows first.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "ユーザーエージェントとバージョンから見た、ネットワーク上のソフトウェアです。「最も珍しい」の表には、利用する内部ホストが最も少ないクライアントとサーバー名が並びます。新しいソフトウェアや望ましくないソフトウェアはまずここに現れます。\n\n内部ホストとは `$internal` に含まれるホストです。管理者が [設定 > ショートカット](settings#shortcuts) で自組織のパブリック範囲を追加します。",
       "User agent share over time": "ユーザーエージェント比率の推移",
       "HTTP user agents": "HTTP ユーザーエージェント",
       "SSH versions": "SSH バージョン",
@@ -334,6 +352,8 @@
       "Software": "소프트웨어",
       "Client and server software seen on the wire: user agents, versions and operating systems": "네트워크에서 관찰된 클라이언트 및 서버 소프트웨어: 사용자 에이전트, 버전 및 운영 체제",
       "Analysis": "분석",
+      "About this dashboard": "이 대시보드 정보",
+      "The software on the wire, from user agents and versions. The rarest tables list the clients and server names the fewest internal hosts use, where new or unwanted software shows first.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "사용자 에이전트와 버전으로 본 네트워크상의 소프트웨어입니다. 가장 드문 항목의 표에는 가장 적은 내부 호스트가 사용하는 클라이언트와 서버 이름이 나오며, 새롭거나 원치 않는 소프트웨어가 가장 먼저 드러나는 곳입니다.\n\n내부 호스트는 `$internal`에 포함된 호스트입니다. 관리자가 [설정 > 바로가기](settings#shortcuts)에서 조직의 공인 대역을 추가합니다.",
       "User agent share over time": "시간별 사용자 에이전트 비율",
       "HTTP user agents": "HTTP 사용자 에이전트",
       "SSH versions": "SSH 버전",
@@ -356,6 +376,8 @@
       "Software": "Software",
       "Client and server software seen on the wire: user agents, versions and operating systems": "Software de cliente e servidor visto na rede: user agents, versões e sistemas operacionais",
       "Analysis": "Análise",
+      "About this dashboard": "Sobre este painel",
+      "The software on the wire, from user agents and versions. The rarest tables list the clients and server names the fewest internal hosts use, where new or unwanted software shows first.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "O software na rede, a partir de user agents e versões. As tabelas dos mais raros listam os clientes e nomes de servidor usados pelo menor número de hosts internos, onde software novo ou indesejado aparece primeiro.\n\nOs hosts internos são os de `$internal`: um administrador adiciona as suas próprias faixas públicas em [Configurações > Atalhos](settings#shortcuts).",
       "User agent share over time": "Participação dos user agents ao longo do tempo",
       "HTTP user agents": "User agents HTTP",
       "SSH versions": "Versões SSH",
@@ -378,6 +400,8 @@
       "Software": "软件",
       "Client and server software seen on the wire: user agents, versions and operating systems": "网络中观察到的客户端和服务器软件：用户代理、版本和操作系统",
       "Analysis": "分析",
+      "About this dashboard": "关于此仪表板",
+      "The software on the wire, from user agents and versions. The rarest tables list the clients and server names the fewest internal hosts use, where new or unwanted software shows first.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "根据用户代理和版本看到的网络上的软件。“最少见”表格列出使用的内部主机最少的客户端和服务器名称，新的或不需要的软件往往最先出现在这里。\n\n内部主机是指 `$internal` 中的主机：管理员在 [设置 > 快捷方式](settings#shortcuts) 中添加您自己的公网地址段。",
       "User agent share over time": "用户代理占比随时间变化",
       "HTTP user agents": "HTTP 用户代理",
       "SSH versions": "SSH 版本",
@@ -400,6 +424,8 @@
       "Software": "Oftwaresay",
       "Client and server software seen on the wire: user agents, versions and operating systems": "Ientclay andway erversay oftwaresay eensay onway ethay ireway: userway agentsway, ersionsvay andway operatingway emssystay",
       "Analysis": "Analysisway",
+      "About this dashboard": "Aboutway isthay ashboardday",
+      "The software on the wire, from user agents and versions. The rarest tables list the clients and server names the fewest internal hosts use, where new or unwanted software shows first.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Ethay oftwaresay onway ethay ireway, omfray userway agentsway andway ersionsvay. Ethay arestray ablestay istlay ethay ientsclay andway erversay amesnay ethay ewestfay internalway ostshay useway, erewhay ewnay orway unwantedway oftwaresay owsshay irstfay.\n\nInternalway ostshay areway ethay onesway inway `$internal`: anway adminway addsway ouryay ownway ublicpay angesray otay itway inway [Ettingssay > Ortcutsshay](settings#shortcuts).",
       "User agent share over time": "Userway agentway areshay overway imetay",
       "HTTP user agents": "HTTPay userway agentsway",
       "SSH versions": "SSHay ersionsvay",

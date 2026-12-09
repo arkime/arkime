@@ -15,6 +15,14 @@
       },
       {
         "id": "w1",
+        "viewMode": "markdown",
+        "width": 4,
+        "height": 1,
+        "title": "About this dashboard",
+        "text": "Remote access and administration between internal hosts, the way an attacker moves once inside. Look for a source that reaches many hosts (fan-out), admin share use and brute force.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts)."
+      },
+      {
+        "id": "w2",
         "viewMode": "timeline",
         "splitField": "protocols",
         "splitLength": 10,
@@ -33,7 +41,7 @@
         ]
       },
       {
-        "id": "w2",
+        "id": "w3",
         "viewMode": "metric",
         "width": 1,
         "height": 1,
@@ -43,7 +51,7 @@
         "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]"
       },
       {
-        "id": "w3",
+        "id": "w4",
         "viewMode": "metric",
         "width": 1,
         "height": 1,
@@ -54,7 +62,7 @@
         "gaugeWarn": 1
       },
       {
-        "id": "w4",
+        "id": "w5",
         "field": "ip.src",
         "viewMode": "table",
         "width": 2,
@@ -72,7 +80,7 @@
         "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]"
       },
       {
-        "id": "w5",
+        "id": "w6",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -86,7 +94,7 @@
         "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]"
       },
       {
-        "id": "w6",
+        "id": "w7",
         "field": "smb.share",
         "viewMode": "table",
         "width": 2,
@@ -102,7 +110,7 @@
         "title": "SMB shares"
       },
       {
-        "id": "w7",
+        "id": "w8",
         "field": "ip.src",
         "viewMode": "table",
         "width": 2,
@@ -119,7 +127,7 @@
         "expression": "smb.share == [*ADMIN$, *C$, *D$, *E$]"
       },
       {
-        "id": "w8",
+        "id": "w9",
         "field": "dcerpc.interface",
         "viewMode": "table",
         "width": 2,
@@ -128,7 +136,7 @@
         "title": "DCE/RPC interfaces"
       },
       {
-        "id": "w9",
+        "id": "w10",
         "field": "smb.fn",
         "viewMode": "table",
         "width": 2,
@@ -137,7 +145,7 @@
         "title": "SMB files"
       },
       {
-        "id": "w10",
+        "id": "w11",
         "field": "ip.src",
         "viewMode": "table",
         "width": 2,
@@ -154,7 +162,7 @@
         "expression": "port.dst == [22, 23, 3389, 5900, 5901, 5902, 5903, 5904] && session.length < 5000"
       },
       {
-        "id": "w11",
+        "id": "w12",
         "field": "ntlm.host",
         "viewMode": "table",
         "width": 2,
@@ -163,7 +171,7 @@
         "title": "NTLM hosts"
       },
       {
-        "id": "w12",
+        "id": "w13",
         "field": "ntlm.domain",
         "viewMode": "table",
         "width": 2,
@@ -172,7 +180,7 @@
         "title": "NTLM domains"
       },
       {
-        "id": "w13",
+        "id": "w14",
         "field": "smb.user",
         "viewMode": "table",
         "width": 2,
@@ -181,7 +189,7 @@
         "title": "SMB users"
       },
       {
-        "id": "w14",
+        "id": "w15",
         "field": "krb5.cname",
         "viewMode": "table",
         "width": 2,
@@ -190,7 +198,7 @@
         "title": "Kerberos clients"
       },
       {
-        "id": "w15",
+        "id": "w16",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -205,7 +213,7 @@
         "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]"
       },
       {
-        "id": "w16",
+        "id": "w17",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -220,7 +228,7 @@
         "expression": "protocols == [ssh, rdp, smb, krb5, dcerpc, ntlm, winrm, vnc, telnet]"
       },
       {
-        "id": "w17",
+        "id": "w18",
         "field": "stoptime",
         "fields": [
           "stoptime",
@@ -245,6 +253,8 @@
       "Lateral Movement": "Lateral Movement",
       "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others": "Fernzugriff und Administration zwischen internen Hosts: Admin-Freigaben, DCE/RPC, NTLM und Kerberos sowie die Hosts, die viele andere erreichen",
       "Analysis": "Analyse",
+      "About this dashboard": "Über dieses Dashboard",
+      "Remote access and administration between internal hosts, the way an attacker moves once inside. Look for a source that reaches many hosts (fan-out), admin share use and brute force.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Fernzugriff und Administration zwischen internen Hosts, so wie sich ein Angreifer im Netz bewegt. Achten Sie auf eine Quelle, die viele Hosts erreicht (Fan-out), auf Admin-Freigaben und auf Brute Force.\n\nInterne Hosts sind die in `$internal`: Ein Admin fügt dort unter [Einstellungen > Verknüpfungen](settings#shortcuts) Ihre eigenen öffentlichen Bereiche hinzu.",
       "Internal remote access by protocol": "Interner Fernzugriff nach Protokoll",
       "Admin shares": "Admin-Freigaben",
       "Internal remote access": "Interner Fernzugriff",
@@ -267,6 +277,8 @@
       "Lateral Movement": "Movimiento lateral",
       "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others": "Acceso remoto y administración entre hosts internos: recursos compartidos administrativos, DCE/RPC, NTLM y Kerberos, y los hosts que alcanzan a muchos otros",
       "Analysis": "Análisis",
+      "About this dashboard": "Acerca de este panel",
+      "Remote access and administration between internal hosts, the way an attacker moves once inside. Look for a source that reaches many hosts (fan-out), admin share use and brute force.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Acceso remoto y administración entre hosts internos, como se mueve un atacante una vez dentro. Busca un origen que alcance muchos hosts (fan-out), el uso de recursos compartidos de administración y la fuerza bruta.\n\nLos hosts internos son los de `$internal`: un administrador añade tus propios rangos públicos en [Configuración > Accesos directos](settings#shortcuts).",
       "Internal remote access by protocol": "Acceso remoto interno por protocolo",
       "Admin shares": "Recursos administrativos",
       "Internal remote access": "Acceso remoto interno",
@@ -289,6 +301,8 @@
       "Lateral Movement": "Külgliikumine",
       "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others": "Kaugjuurdepääs ja haldus sisehostide vahel: haldusjagamised, DCE/RPC, NTLM ja Kerberos ning hostid, mis jõuavad paljude teisteni",
       "Analysis": "Analüüs",
+      "About this dashboard": "Selle töölaua kohta",
+      "Remote access and administration between internal hosts, the way an attacker moves once inside. Look for a source that reaches many hosts (fan-out), admin share use and brute force.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Kaugjuurdepääs ja haldus sisemiste hostide vahel, nii nagu ründaja sees liigub. Otsi allikat, mis jõuab paljude hostideni (fan-out), halduskaustade kasutust ja jõuründeid.\n\nSisemised hostid on need, mis kuuluvad otseteesse `$internal`: administraator lisab sinna sinu enda avalikud vahemikud jaotises [Seaded > Otseteed](settings#shortcuts).",
       "Internal remote access by protocol": "Sisemine kaugjuurdepääs protokolli järgi",
       "Admin shares": "Haldusjagamised",
       "Internal remote access": "Sisemine kaugjuurdepääs",
@@ -311,6 +325,8 @@
       "Lateral Movement": "Mouvement latéral",
       "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others": "Accès à distance et administration entre hôtes internes : partages d'administration, DCE/RPC, NTLM et Kerberos, et les hôtes qui en atteignent beaucoup d'autres",
       "Analysis": "Analyse",
+      "About this dashboard": "À propos de ce tableau de bord",
+      "Remote access and administration between internal hosts, the way an attacker moves once inside. Look for a source that reaches many hosts (fan-out), admin share use and brute force.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Accès à distance et administration entre hôtes internes, comme un attaquant se déplace une fois à l'intérieur. Cherchez une source qui atteint beaucoup d'hôtes (fan-out), l'usage des partages d'administration et la force brute.\n\nLes hôtes internes sont ceux de `$internal` : un administrateur y ajoute vos propres plages publiques dans [Paramètres > Raccourcis](settings#shortcuts).",
       "Internal remote access by protocol": "Accès à distance interne par protocole",
       "Admin shares": "Partages d'administration",
       "Internal remote access": "Accès à distance interne",
@@ -333,6 +349,8 @@
       "Lateral Movement": "ラテラルムーブメント",
       "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others": "内部ホスト間のリモートアクセスと管理: 管理共有、DCE/RPC、NTLM、Kerberos、多数のホストに接続するホスト",
       "Analysis": "分析",
+      "About this dashboard": "このダッシュボードについて",
+      "Remote access and administration between internal hosts, the way an attacker moves once inside. Look for a source that reaches many hosts (fan-out), admin share use and brute force.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "内部ホスト間のリモートアクセスと管理操作で、侵入した攻撃者が横移動する経路です。多数のホストに接続する送信元 (ファンアウト)、管理共有の利用、総当たり攻撃に注目してください。\n\n内部ホストとは `$internal` に含まれるホストです。管理者が [設定 > ショートカット](settings#shortcuts) で自組織のパブリック範囲を追加します。",
       "Internal remote access by protocol": "プロトコル別内部リモートアクセス",
       "Admin shares": "管理共有",
       "Internal remote access": "内部リモートアクセス",
@@ -355,6 +373,8 @@
       "Lateral Movement": "측면 이동",
       "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others": "내부 호스트 간 원격 접속 및 관리: 관리 공유, DCE/RPC, NTLM 및 Kerberos, 그리고 다수의 호스트에 접속하는 호스트",
       "Analysis": "분석",
+      "About this dashboard": "이 대시보드 정보",
+      "Remote access and administration between internal hosts, the way an attacker moves once inside. Look for a source that reaches many hosts (fan-out), admin share use and brute force.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "내부 호스트 사이의 원격 접속과 관리 작업으로, 침투한 공격자가 내부에서 이동하는 방식입니다. 많은 호스트에 접속하는 출발지(팬아웃), 관리 공유 사용, 무차별 대입을 살펴보세요.\n\n내부 호스트는 `$internal`에 포함된 호스트입니다. 관리자가 [설정 > 바로가기](settings#shortcuts)에서 조직의 공인 대역을 추가합니다.",
       "Internal remote access by protocol": "프로토콜별 내부 원격 접속",
       "Admin shares": "관리 공유",
       "Internal remote access": "내부 원격 접속",
@@ -377,6 +397,8 @@
       "Lateral Movement": "Movimento lateral",
       "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others": "Acesso remoto e administração entre hosts internos: compartilhamentos administrativos, DCE/RPC, NTLM e Kerberos, e os hosts que acessam muitos outros",
       "Analysis": "Análise",
+      "About this dashboard": "Sobre este painel",
+      "Remote access and administration between internal hosts, the way an attacker moves once inside. Look for a source that reaches many hosts (fan-out), admin share use and brute force.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Acesso remoto e administração entre hosts internos, o jeito como um invasor se move depois de entrar. Procure uma origem que alcança muitos hosts (fan-out), o uso de compartilhamentos administrativos e força bruta.\n\nOs hosts internos são os de `$internal`: um administrador adiciona as suas próprias faixas públicas em [Configurações > Atalhos](settings#shortcuts).",
       "Internal remote access by protocol": "Acesso remoto interno por protocolo",
       "Admin shares": "Compartilhamentos administrativos",
       "Internal remote access": "Acesso remoto interno",
@@ -399,6 +421,8 @@
       "Lateral Movement": "横向移动",
       "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others": "内部主机之间的远程访问和管理：管理共享、DCE/RPC、NTLM 和 Kerberos，以及访问大量其他主机的主机",
       "Analysis": "分析",
+      "About this dashboard": "关于此仪表板",
+      "Remote access and administration between internal hosts, the way an attacker moves once inside. Look for a source that reaches many hosts (fan-out), admin share use and brute force.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "内部主机之间的远程访问和管理操作，也就是攻击者进入后横向移动的方式。留意访问大量主机的源（扇出）、管理共享的使用和暴力破解。\n\n内部主机是指 `$internal` 中的主机：管理员在 [设置 > 快捷方式](settings#shortcuts) 中添加您自己的公网地址段。",
       "Internal remote access by protocol": "按协议的内部远程访问",
       "Admin shares": "管理共享",
       "Internal remote access": "内部远程访问",
@@ -421,6 +445,8 @@
       "Lateral Movement": "Aterallay Ovementmay",
       "Remote access and administration between internal hosts: admin shares, DCE/RPC, NTLM and Kerberos, and the hosts that reach many others": "Emoteray accessway andway administrationway etweenbay internalway ostshay: adminway aresshay, Edcay/RPCay, NTLMay andway Erberoskay, andway ethay ostshay atthay eachray anymay othersway",
       "Analysis": "Analysisway",
+      "About this dashboard": "Aboutway isthay ashboardday",
+      "Remote access and administration between internal hosts, the way an attacker moves once inside. Look for a source that reaches many hosts (fan-out), admin share use and brute force.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Emoteray accessway andway administrationway etweenbay internalway ostshay, ethay ayway anway attackerway ovesmay onceway insideway. Ooklay orfay away ourcesay atthay eachesray anymay ostshay (anfay-outway), adminway areshay useway andway utebray orcefay.\n\nInternalway ostshay areway ethay onesway inway `$internal`: anway adminway addsway ouryay ownway ublicpay angesray otay itway inway [Ettingssay > Ortcutsshay](settings#shortcuts).",
       "Internal remote access by protocol": "Internalway emoteray accessway byay otocolpray",
       "Admin shares": "Adminway aresshay",
       "Internal remote access": "Internalway emoteray accessway",

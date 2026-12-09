@@ -15,6 +15,14 @@
       },
       {
         "id": "w1",
+        "viewMode": "markdown",
+        "width": 4,
+        "height": 1,
+        "title": "About this dashboard",
+        "text": "Interactive remote sessions in every direction. Look at what reaches in from the internet, what goes out to it, cleartext sessions and non-standard ports.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts)."
+      },
+      {
+        "id": "w2",
         "viewMode": "timeline",
         "splitField": "protocols",
         "splitLength": 10,
@@ -38,7 +46,7 @@
         ]
       },
       {
-        "id": "w2",
+        "id": "w3",
         "viewMode": "metric",
         "width": 1,
         "height": 1,
@@ -47,7 +55,7 @@
         "compare": "week"
       },
       {
-        "id": "w3",
+        "id": "w4",
         "viewMode": "metric",
         "width": 1,
         "height": 1,
@@ -56,7 +64,7 @@
         "metricAgg": "cardinality"
       },
       {
-        "id": "w4",
+        "id": "w5",
         "viewMode": "metric",
         "width": 1,
         "height": 1,
@@ -66,7 +74,7 @@
         "gaugeWarn": 1
       },
       {
-        "id": "w5",
+        "id": "w6",
         "viewMode": "metric",
         "width": 1,
         "height": 1,
@@ -76,7 +84,7 @@
         "gaugeWarn": 1
       },
       {
-        "id": "w6",
+        "id": "w7",
         "viewMode": "metric",
         "width": 1,
         "height": 1,
@@ -86,7 +94,7 @@
         "gaugeWarn": 1
       },
       {
-        "id": "w7",
+        "id": "w8",
         "viewMode": "metric",
         "width": 1,
         "height": 1,
@@ -95,7 +103,7 @@
         "expression": "session.length > 3600000"
       },
       {
-        "id": "w8",
+        "id": "w9",
         "field": "protocols",
         "viewMode": "boxplot",
         "width": 2,
@@ -111,7 +119,7 @@
         "title": "Session length by protocol (ms), ranked by p95"
       },
       {
-        "id": "w9",
+        "id": "w10",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -124,7 +132,7 @@
         "title": "Remote access clients by protocol"
       },
       {
-        "id": "w10",
+        "id": "w11",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -140,7 +148,7 @@
         "title": "Servers by distinct clients"
       },
       {
-        "id": "w11",
+        "id": "w12",
         "field": "ip.src",
         "viewMode": "table",
         "width": 2,
@@ -157,7 +165,7 @@
         "title": "Fan-out: clients by distinct servers and ports reached"
       },
       {
-        "id": "w12",
+        "id": "w13",
         "field": "country.src",
         "viewMode": "map",
         "width": 2,
@@ -166,7 +174,7 @@
         "expression": "ip.src != $internal && ip.dst == $internal"
       },
       {
-        "id": "w13",
+        "id": "w14",
         "field": "ip.src",
         "viewMode": "table",
         "width": 2,
@@ -183,7 +191,7 @@
         "expression": "ip.src != $internal && ip.dst == $internal"
       },
       {
-        "id": "w14",
+        "id": "w15",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -200,7 +208,7 @@
         "expression": "ip.src == $internal && ip.dst != $internal && ip.dst != [224.0.0.0/4, 255.255.255.255, ff00::/8]"
       },
       {
-        "id": "w15",
+        "id": "w16",
         "field": "ip.src",
         "viewMode": "table",
         "width": 2,
@@ -217,7 +225,7 @@
         "expression": "port.dst == [22, 23, 3389, 5900, 5901, 5902, 5903, 5904] && session.length < 5000"
       },
       {
-        "id": "w16",
+        "id": "w17",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -234,7 +242,7 @@
         "expression": "protocols == [telnet, vnc, x11, rexec]"
       },
       {
-        "id": "w17",
+        "id": "w18",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -251,7 +259,7 @@
         "expression": "(protocols == ssh && port.dst != 22) || (protocols == [rdp, rdpudp] && port.dst != 3389) || (protocols == vnc && port.dst != [5900, 5901, 5902, 5903, 5904, 5905]) || (protocols == telnet && port.dst != 23) || (protocols == winrm && port.dst != [5985, 5986])"
       },
       {
-        "id": "w18",
+        "id": "w19",
         "field": "ssh.ver.src",
         "viewMode": "table",
         "width": 2,
@@ -260,7 +268,7 @@
         "title": "SSH client versions"
       },
       {
-        "id": "w19",
+        "id": "w20",
         "field": "rdp.client-name",
         "viewMode": "table",
         "width": 2,
@@ -269,14 +277,14 @@
         "title": "RDP client names"
       },
       {
-        "id": "w20",
+        "id": "w21",
         "viewMode": "timeofday",
         "width": 4,
         "height": 2,
         "title": "Remote access sessions by hour of the week"
       },
       {
-        "id": "w21",
+        "id": "w22",
         "field": "ip.src",
         "fields": [
           "ip.src",
@@ -290,7 +298,7 @@
         "title": "Who reaches whom over remote access, by protocol"
       },
       {
-        "id": "w22",
+        "id": "w23",
         "field": "stoptime",
         "fields": [
           "stoptime",
@@ -314,6 +322,8 @@
       "Remote Access": "Fernzugriff",
       "Interactive remote sessions in every direction (SSH, RDP, VNC, Telnet, X11, rexec and WinRM): who reaches what, from the internet or out to it, in cleartext, on odd ports and for how long": "Interaktive Fernsitzungen in jede Richtung (SSH, RDP, VNC, Telnet, X11, rexec und WinRM): wer was erreicht, aus dem Internet oder ins Internet, im Klartext, auf ungewöhnlichen Ports und wie lange",
       "Analysis": "Analyse",
+      "About this dashboard": "Über dieses Dashboard",
+      "Interactive remote sessions in every direction. Look at what reaches in from the internet, what goes out to it, cleartext sessions and non-standard ports.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Interaktive Fernsitzungen in jede Richtung. Sehen Sie sich an, was aus dem Internet hereinkommt, was hinausgeht, Klartextsitzungen und Nicht-Standard-Ports.\n\nInterne Hosts sind die in `$internal`: Ein Admin fügt dort unter [Einstellungen > Verknüpfungen](settings#shortcuts) Ihre eigenen öffentlichen Bereiche hinzu.",
       "Remote access sessions by protocol": "Fernzugriffssitzungen nach Protokoll",
       "Cleartext": "Klartext",
       "From the internet": "Aus dem Internet",
@@ -341,6 +351,8 @@
       "Remote Access": "Acceso remoto",
       "Interactive remote sessions in every direction (SSH, RDP, VNC, Telnet, X11, rexec and WinRM): who reaches what, from the internet or out to it, in cleartext, on odd ports and for how long": "Sesiones remotas interactivas en todas las direcciones (SSH, RDP, VNC, Telnet, X11, rexec y WinRM): quién alcanza qué, desde internet o hacia internet, en texto claro, en puertos inusuales y durante cuánto tiempo",
       "Analysis": "Análisis",
+      "About this dashboard": "Acerca de este panel",
+      "Interactive remote sessions in every direction. Look at what reaches in from the internet, what goes out to it, cleartext sessions and non-standard ports.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Sesiones remotas interactivas en todas las direcciones. Mira lo que entra desde internet, lo que sale hacia él, las sesiones en texto claro y los puertos no estándar.\n\nLos hosts internos son los de `$internal`: un administrador añade tus propios rangos públicos en [Configuración > Accesos directos](settings#shortcuts).",
       "Remote access sessions by protocol": "Sesiones de acceso remoto por protocolo",
       "Cleartext": "Texto claro",
       "From the internet": "Desde internet",
@@ -368,6 +380,8 @@
       "Remote Access": "Kaugjuurdepääs",
       "Interactive remote sessions in every direction (SSH, RDP, VNC, Telnet, X11, rexec and WinRM): who reaches what, from the internet or out to it, in cleartext, on odd ports and for how long": "Interaktiivsed kaugseansid igas suunas (SSH, RDP, VNC, Telnet, X11, rexec ja WinRM): kes milleni jõuab, internetist või internetti, avatekstis, ebatavalistel portidel ja kui kaua",
       "Analysis": "Analüüs",
+      "About this dashboard": "Selle töölaua kohta",
+      "Interactive remote sessions in every direction. Look at what reaches in from the internet, what goes out to it, cleartext sessions and non-standard ports.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Interaktiivsed kaugseansid igas suunas. Vaata, mis tuleb sisse internetist, mis läheb sinna välja, avatekstis seansse ja mittestandardseid porte.\n\nSisemised hostid on need, mis kuuluvad otseteesse `$internal`: administraator lisab sinna sinu enda avalikud vahemikud jaotises [Seaded > Otseteed](settings#shortcuts).",
       "Remote access sessions by protocol": "Kaugjuurdepääsu seansid protokolli järgi",
       "Cleartext": "Avatekst",
       "From the internet": "Internetist",
@@ -395,6 +409,8 @@
       "Remote Access": "Accès à distance",
       "Interactive remote sessions in every direction (SSH, RDP, VNC, Telnet, X11, rexec and WinRM): who reaches what, from the internet or out to it, in cleartext, on odd ports and for how long": "Sessions distantes interactives dans tous les sens (SSH, RDP, VNC, Telnet, X11, rexec et WinRM) : qui atteint quoi, depuis internet ou vers internet, en clair, sur des ports inhabituels et pendant combien de temps",
       "Analysis": "Analyse",
+      "About this dashboard": "À propos de ce tableau de bord",
+      "Interactive remote sessions in every direction. Look at what reaches in from the internet, what goes out to it, cleartext sessions and non-standard ports.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Sessions distantes interactives dans tous les sens. Regardez ce qui entre depuis Internet, ce qui en sort, les sessions en clair et les ports non standard.\n\nLes hôtes internes sont ceux de `$internal` : un administrateur y ajoute vos propres plages publiques dans [Paramètres > Raccourcis](settings#shortcuts).",
       "Remote access sessions by protocol": "Sessions d'accès à distance par protocole",
       "Cleartext": "En clair",
       "From the internet": "Depuis internet",
@@ -422,6 +438,8 @@
       "Remote Access": "リモートアクセス",
       "Interactive remote sessions in every direction (SSH, RDP, VNC, Telnet, X11, rexec and WinRM): who reaches what, from the internet or out to it, in cleartext, on odd ports and for how long": "あらゆる方向の対話型リモートセッション (SSH、RDP、VNC、Telnet、X11、rexec、WinRM): 誰が何に接続したか、インターネットからかインターネットへか、平文か、標準外のポートか、どれだけ続いたか",
       "Analysis": "分析",
+      "About this dashboard": "このダッシュボードについて",
+      "Interactive remote sessions in every direction. Look at what reaches in from the internet, what goes out to it, cleartext sessions and non-standard ports.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "あらゆる方向の対話型リモートセッションです。インターネットから入ってくるもの、インターネットへ出ていくもの、平文セッション、非標準ポートを確認してください。\n\n内部ホストとは `$internal` に含まれるホストです。管理者が [設定 > ショートカット](settings#shortcuts) で自組織のパブリック範囲を追加します。",
       "Remote access sessions by protocol": "プロトコル別リモートアクセスセッション",
       "Cleartext": "平文",
       "From the internet": "インターネットから",
@@ -449,6 +467,8 @@
       "Remote Access": "원격 접속",
       "Interactive remote sessions in every direction (SSH, RDP, VNC, Telnet, X11, rexec and WinRM): who reaches what, from the internet or out to it, in cleartext, on odd ports and for how long": "모든 방향의 대화형 원격 세션 (SSH, RDP, VNC, Telnet, X11, rexec, WinRM): 누가 무엇에 접속했는지, 인터넷에서 또는 인터넷으로, 평문으로, 비표준 포트에서, 얼마나 오래",
       "Analysis": "분석",
+      "About this dashboard": "이 대시보드 정보",
+      "Interactive remote sessions in every direction. Look at what reaches in from the internet, what goes out to it, cleartext sessions and non-standard ports.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "모든 방향의 대화형 원격 세션입니다. 인터넷에서 들어오는 것, 인터넷으로 나가는 것, 평문 세션, 비표준 포트를 확인하세요.\n\n내부 호스트는 `$internal`에 포함된 호스트입니다. 관리자가 [설정 > 바로가기](settings#shortcuts)에서 조직의 공인 대역을 추가합니다.",
       "Remote access sessions by protocol": "프로토콜별 원격 접속 세션",
       "Cleartext": "평문",
       "From the internet": "인터넷에서",
@@ -476,6 +496,8 @@
       "Remote Access": "Acesso remoto",
       "Interactive remote sessions in every direction (SSH, RDP, VNC, Telnet, X11, rexec and WinRM): who reaches what, from the internet or out to it, in cleartext, on odd ports and for how long": "Sessões remotas interativas em todas as direções (SSH, RDP, VNC, Telnet, X11, rexec e WinRM): quem acessa o quê, da internet ou para a internet, em texto claro, em portas incomuns e por quanto tempo",
       "Analysis": "Análise",
+      "About this dashboard": "Sobre este painel",
+      "Interactive remote sessions in every direction. Look at what reaches in from the internet, what goes out to it, cleartext sessions and non-standard ports.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Sessões remotas interativas em todas as direções. Veja o que entra a partir da internet, o que sai para ela, as sessões em texto claro e as portas não padrão.\n\nOs hosts internos são os de `$internal`: um administrador adiciona as suas próprias faixas públicas em [Configurações > Atalhos](settings#shortcuts).",
       "Remote access sessions by protocol": "Sessões de acesso remoto por protocolo",
       "Cleartext": "Texto claro",
       "From the internet": "Da internet",
@@ -503,6 +525,8 @@
       "Remote Access": "远程访问",
       "Interactive remote sessions in every direction (SSH, RDP, VNC, Telnet, X11, rexec and WinRM): who reaches what, from the internet or out to it, in cleartext, on odd ports and for how long": "各方向的交互式远程会话（SSH、RDP、VNC、Telnet、X11、rexec 和 WinRM）：谁访问了什么、来自互联网还是去往互联网、是否明文、是否使用非常规端口以及持续多久",
       "Analysis": "分析",
+      "About this dashboard": "关于此仪表板",
+      "Interactive remote sessions in every direction. Look at what reaches in from the internet, what goes out to it, cleartext sessions and non-standard ports.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "各个方向的交互式远程会话。查看从互联网进入的、向互联网发出的、明文会话以及非标准端口。\n\n内部主机是指 `$internal` 中的主机：管理员在 [设置 > 快捷方式](settings#shortcuts) 中添加您自己的公网地址段。",
       "Remote access sessions by protocol": "按协议的远程访问会话",
       "Cleartext": "明文",
       "From the internet": "来自互联网",
@@ -530,6 +554,8 @@
       "Remote Access": "Emoteray Accessway",
       "Interactive remote sessions in every direction (SSH, RDP, VNC, Telnet, X11, rexec and WinRM): who reaches what, from the internet or out to it, in cleartext, on odd ports and for how long": "Interactiveway emoteray essionssay inway everyway irectionday (SSHay, RDPay, VNCay, Elnettay, Xay11, execray andway InRMway): owhay eachesray atwhay, omfray ethay internetway orway outway otay itway, inway eartextclay, onway oddway ortspay andway orfay owhay onglay",
       "Analysis": "Analysisway",
+      "About this dashboard": "Aboutway isthay ashboardday",
+      "Interactive remote sessions in every direction. Look at what reaches in from the internet, what goes out to it, cleartext sessions and non-standard ports.\n\nInternal hosts are the ones in `$internal`: an admin adds your own public ranges to it in [Settings > Shortcuts](settings#shortcuts).": "Interactiveway emoteray essionssay inway everyway irectionday. Ooklay atway atwhay eachesray inway omfray ethay internetway, atwhay oesgay outway otay itway, eartextclay essionssay andway onnay-andardstay ortspay.\n\nInternalway ostshay areway ethay onesway inway `$internal`: anway adminway addsway ouryay ownway ublicpay angesray otay itway inway [Ettingssay > Ortcutsshay](settings#shortcuts).",
       "Remote access sessions by protocol": "Emoteray accessway essionssay byay otocolpray",
       "Cleartext": "Eartextclay",
       "From the internet": "Omfray ethay internetway",
