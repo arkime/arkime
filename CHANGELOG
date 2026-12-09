@@ -58,6 +58,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4524 The shortcut name internal is now reserved for your networks and only an admin can set it, the built-in dashboards use $internal for internal hosts; an existing ip shortcut named internal is used as is, so rename it before upgrading if it isn't your networks
   - #4525 Form and oidc logins are only kept in the users db, and every app with a users db now uses the <prefix>sids_v50 index, so the users db account needs create_index, manage, read and write on it; form, oidc and v6Compatible=false fail to start without it
   - #4533 Connection graphs (SPI Graph connections, the dashboard widgets and arkime_connections) use the newest matching sessions instead of the oldest, so a long time range shows recent traffic
+## Release
+  - #4562 Node 26.15.0
 ## All
   - #4490 db.pl and ch.pl skip the cert check for localhost, 127.x.x.x and ::1, like capture
   - #4490 The Shark tab needs tshark 4.4.19 or later on 4.4, or 4.6.4 or later on 4.6
