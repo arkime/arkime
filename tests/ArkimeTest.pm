@@ -709,9 +709,10 @@ my ($check, $timeout) = @_;
 sub waitFor {
 my ($host, $port, $extraSleep) = @_;
     print "Connecting $host:$port\n" if ($main::debug);
-    my $deadline = time() + 20;
+    # Try often, a whole second between tries adds most of a second to every start
+    my $deadline = Time::HiRes::time() + 20;
     while (1) {
-        die "Nothing listening on $host:$port after 20s, it probably failed to start\n" if (time() > $deadline);
+        die "Nothing listening on $host:$port after 20s, it probably failed to start\n" if (Time::HiRes::time() > $deadline);
         my $sock = IO::Socket::INET->new(
 	    PeerAddr => $host,
 	    PeerPort => $port,
@@ -723,7 +724,7 @@ my ($host, $port, $extraSleep) = @_;
             sleep ($extraSleep) if (defined $extraSleep);
             return;
         };
-        sleep 1;
+        Time::HiRes::sleep(0.1);
     }
 }
 ################################################################################

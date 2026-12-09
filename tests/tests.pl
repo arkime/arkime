@@ -523,7 +523,8 @@ my ($cmd) = @_;
             system("cd ../wiseService ; $node wiseService.js $wes $INSECURE --webcode thecode --webconfig --regressionTests -c ../tests/config.wise.yaml > /dev/null &");
         }
 
-        waitFor($ArkimeTest::host, 8081, 1);
+        # WISE only listens once its sources have loaded, so it is ready as soon as it answers
+        waitFor($ArkimeTest::host, 8081);
     }
 
     my $es = $NOES ? "-o 'elasticsearch='" : "-o 'elasticsearch=$ELASTICSEARCH'";
