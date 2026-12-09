@@ -994,6 +994,10 @@ LOCAL gboolean arkime_quit_gfunc(gpointer UNUSED(user_data))
         readerExit = FALSE;
         if (arkime_reader_stop)
             arkime_reader_stop();
+        // Datagrams still waiting inside tunnels won't be completed now, their packets go to the
+        // tunnel's own session, session exit waits for them to be processed. For a live reader
+        // this is not one of its threads, so Python reader callbacks don't run for these packets.
+        arkime_packet_frags_flush();
         arkime_session_exit();
         if (config.debug)
             LOG("Read exit finished");

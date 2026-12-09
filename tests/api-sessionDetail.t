@@ -415,7 +415,7 @@ sessionsDeleteByTag($noPcapIndex, $cvTag);
     }
 
 # a packet that can't be decoded, like a GRE keepalive, doesn't leave the request waiting
-    $sdId = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("file=$pwd/arkime_synthetic.pcap && ip == 10.9.53.1 && ip.protocol == gre"));
+    $sdId = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("file=$pwd/tunnel_synthetic.pcap && ip == 10.9.53.1 && ip.protocol == gre"));
     is (scalar @{$sdId->{data}}, 2, "gre keepalive sessions");
     $ArkimeTest::userAgent->timeout(30);
     foreach my $item (@{$sdId->{data}}) {

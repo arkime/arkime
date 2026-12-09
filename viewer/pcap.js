@@ -939,11 +939,17 @@ class Pcap {
 
     // vxlan
     if ((obj.udp.dport === 4789) && (data.length > 8) && ((data[0] & 0x77) === 0) && ((data[1] & 0xb7) === 0)) {
+      Pcap.#enterTunnel(obj);
+      // Like capture the outermost non zero id is kept
+      if ((data[0] & 0x08) && !obj.vni) { obj.vni = data.readUIntBE(4, 3); }
       this.ether(buffer.slice(16), obj, pos + 16);
     }
 
     // vxlan gpe
     if ((obj.udp.dport === 4790) && (data.length > 8) && ((data[0] & 0xf0) === 0) && ((data[1] & 0xff) === 0)) {
+      Pcap.#enterTunnel(obj);
+      // Like capture the outermost non zero id is kept
+      if ((data[0] & 0x08) && !obj.vni) { obj.vni = data.readUIntBE(4, 3); }
       switch (data[3]) {
       case 1:
         return this.ip4(buffer.slice(16), obj, pos + 16);
@@ -958,8 +964,10 @@ class Pcap {
 
     // geneve
     if ((obj.udp.dport === 6081) && (data.length > 8) && ((data[0] & 0xc0) === 0) && ((data[1] & 0x3f) === 0)) {
+      Pcap.#enterTunnel(obj);
       const optlen = data[0] & 0x3f;
       const protocol = (data[2] << 8) | data[3];
+      if (!obj.vni) { obj.vni = data.readUIntBE(4, 3); }
       const offset = 8 + optlen * 4;
 
       if (8 + offset < buffer.length) {
@@ -969,6 +977,7 @@ class Pcap {
 
     // gtp
     if ((obj.udp.dport === 2152) && (data.length > 8) && ((data[0] & 0xf0) === 0x30) && (data[1] === 0xff)) {
+      Pcap.#enterTunnel(obj);
       let offset = 8;
       let next = 0;
       if (data[0] & 0x7) {
@@ -994,6 +1003,53 @@ class Pcap {
         this.ip4(data.slice(offset), obj, pos + 8 + offset);
       }
     }
+
+    // l2tp, like capture only one side has to use the port
+    if ((obj.udp.dport === 1701 || obj.udp.sport === 1701)) {
+      Pcap.#enterTunnel(obj);
+      this.l2tp(data, obj, pos + 8);
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // What the packet was before a tunnel at this ip layer was decoded. Capture leaves a tunnel
+  // as it is when the ip fragment in it is never completed, defrag() goes back to this then.
+  static #enterTunnel (obj, ipData) {
+    const before = { ...obj };
+    if (ipData) { before.ip = { ...obj.ip, data: ipData }; }
+    (obj.beforeTunnel ??= [])[obj.ipDepth] = before;
+  }
+
+  // --------------------------------------------------------------------------
+  // L2TPv2 (RFC 2661) data message, the PPP in it is decoded when it is IP, like capture.
+  // Control messages and other PPP stay part of the tunnel's udp session.
+  l2tp (data, obj, pos) {
+    if (data.length < 6 || (data[0] & 0x34) || data[1] !== 2 || (data[0] & 0x80)) { return; }
+
+    let end = data.length;
+    let offset = 6;
+    if (data[0] & 0x40) {
+      if (data.length < 8) { return; }
+      const msgLen = data.readUInt16BE(2);
+      if (msgLen < 8) { return; }
+      end = Math.min(end, msgLen);
+      offset += 2;
+    }
+    if (data[0] & 0x08) { offset += 4; }
+    if (data[0] & 0x02) {
+      if (offset + 2 > end) { return; }
+      offset += 2 + data.readUInt16BE(offset);
+    }
+    if (offset + 2 > end) { return; }
+
+    // PPP protocol after the optional address and control bytes, one byte when odd
+    let p = offset;
+    if (data[p] === 0xff) { p += 2; }
+    if (p >= end) { return; }
+    const type = (data[p] & 0x01) ? data[p] : (p + 1 < end ? data.readUInt16BE(p) : 0);
+    if (type !== 0x21 && type !== 0x57) { return; }
+
+    this.ppp(data.slice(offset, end), obj, pos + offset);
   }
 
   // --------------------------------------------------------------------------
@@ -1030,6 +1086,9 @@ class Pcap {
       obj.ip.data = buffer;
       return;
     }
+
+    // As GRE that can't be decapsulated, an ip session of its own
+    Pcap.#enterTunnel(obj, buffer);
 
     obj.gre = {
       flags_version: buffer.readUInt16BE(0),
@@ -1972,6 +2031,7 @@ class Pcap {
     // Saved order is the order capture saw them in unless time went backwards, then a
     // choice between two fragments can come out the other way round here.
     const groups = new Map();
+    const givenUp = [];
     const remove = new Set();
     let warned = false;
     for (let i = 0; i < packets.length; i++) {
@@ -1980,21 +2040,33 @@ class Pcap {
         const packet = packets[i];
         // Same key as capture, but for the vlan, which isn't decoded here and doesn't
         // need to be: arkime_session_id() takes the vlan, so fragments on different
-        // vlans are in different sessions and defrag only ever sees one of them.
+        // vlans are in different sessions and defrag only ever sees one of them. The
+        // vxlan/geneve id is only in the session id when sessionIdTracking says so.
         // An ip4 id is per protocol.
-        const key = `${packet.ip.frag.v}-${packet.ip.frag.depth}-${packet.ip.addr1}-${packet.ip.addr2}-${packet.ip.frag.id}-${packet.ip.frag.v === 4 ? packet.ip.frag.p : ''}`;
+        const key = `${packet.ip.frag.v}-${packet.ip.frag.depth}-${packet.vni ?? ''}-${packet.ip.addr1}-${packet.ip.addr2}-${packet.ip.frag.id}-${packet.ip.frag.v === 4 ? packet.ip.frag.p : ''}`;
         let group = groups.get(key);
         if (!group) {
           group = [];
+          group.fragments = 0;
           groups.set(key, group);
         }
-        group.push(i);
 
-        // Capture keeps at most 128 fragments and 128 duplicates of a datagram, a bigger group
-        // isn't one datagram. Its fragments are left as they are, which also keeps a crafted
-        // session from making every later fragment try the whole group again.
-        if (group.length > 256) {
+        // Like capture an exact duplicate, a retransmit, doesn't count against the datagram
+        const frag = packet.ip.frag;
+        const duplicate = group.some(j => {
+          const other = packets[j].ip.frag;
+          return other.off === frag.off && other.more === frag.more && other.payload.equals(frag.payload);
+        });
+        group.push(i);
+        if (!duplicate) { group.fragments++; }
+
+        // Capture gives up on a datagram once it has more than 128 fragments, even when that
+        // fragment would complete it, and keeps at most 128 duplicates. So a bigger group was
+        // never put together, the next fragment starts again like it did in capture. This also
+        // keeps a crafted session from making every later fragment try the whole group again.
+        if (group.fragments > 128 || group.length > 256) {
           groups.delete(key);
+          givenUp.push(group);
           break;
         }
 
@@ -2019,11 +2091,26 @@ class Pcap {
       }
     }
 
-    // What is left wasn't completed, a first ip4 fragment still starts with the transport header
-    for (const group of groups.values()) {
+    // Capture saves a datagram's fragments together, so when packets isn't all of the session's
+    // packets the fragments at the end are for a datagram whose other fragments weren't read,
+    // they are removed. If they are all there is, showing part of it is better than nothing.
+    let end = packets.length;
+    if (cutOff) {
+      while (end > 0 && (remove.has(end - 1) || packets[end - 1]?.ip?.frag)) { end--; }
+      if (end === 0) { end = packets.length; }
+    }
+
+    // What is left wasn't completed. Inside a tunnel capture put the packet in the tunnel's own
+    // session, as if the tunnel couldn't be decapsulated. Otherwise a first ip4 fragment still
+    // starts with the transport header.
+    for (const group of [...groups.values(), ...givenUp]) {
       for (const i of group) {
+        if (i >= end) { continue; }
         const frag = packets[i].ip.frag;
-        if (frag.v === 4 && frag.off === 0) {
+        const before = packets[i].beforeTunnel?.[frag.depth - 1];
+        if (before) {
+          packets[i] = before;
+        } else if (frag.v === 4 && frag.off === 0) {
           try {
             delete packets[i].ip.data;
             packets[i].ip.p = frag.p;
@@ -2036,20 +2123,12 @@ class Pcap {
       }
     }
 
-    if (remove.size > 0) {
+    if (remove.size > 0 || end < packets.length) {
       let n = 0;
-      for (let i = 0; i < packets.length; i++) {
+      for (let i = 0; i < end; i++) {
         if (!remove.has(i)) { packets[n++] = packets[i]; }
       }
       packets.length = n;
-    }
-
-    // Capture saves a datagram's fragments together, so the ones not read are for the last
-    // datagram. If it is all there is, showing part of it is better than nothing.
-    if (cutOff) {
-      let end = packets.length;
-      while (end > 0 && packets[end - 1]?.ip?.frag) { end--; }
-      if (end > 0) { packets.length = end; }
     }
     return packets;
   }

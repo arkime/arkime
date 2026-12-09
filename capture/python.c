@@ -1516,10 +1516,11 @@ LOCAL ArkimePacketRC arkime_python_packet_cb(ArkimePacketBatch_t *batch, ArkimeP
 {
     ArkimePyCbMap_t *map = cbuw;
 
-    // Chunks from the s3/http schemes are processed on the main thread, which has no reader
+    // Chunks from the s3/http schemes are processed on the main thread, and so are the packets
+    // arkime_packet_frags_flush gives up on when a live capture exits. It has no reader
     // interpreter, so reader callbacks can't run for them. Say so instead of silently skipping.
     if (arkimeReaderThread < 0) {
-        LOG_RATE(60, "WARNING - python reader callbacks are not run for packets read on the main thread (s3/http schemes)");
+        LOG_RATE(60, "WARNING - python reader callbacks are not run for packets processed on the main thread (s3/http schemes, unfinished tunnel fragments at exit)");
         return ARKIME_PACKET_DO_PROCESS;
     }
 
@@ -1529,7 +1530,11 @@ LOCAL ArkimePacketRC arkime_python_packet_cb(ArkimePacketBatch_t *batch, ArkimeP
         return ARKIME_PACKET_DO_PROCESS;
     }
 
-    PyEval_RestoreThread(readerThreadState[arkimeReaderThread]);
+    // A callback that runs inside another, from run_ethernet_cb or run_ip_cb on a nested
+    // encapsulation, already has the thread state
+    const gboolean nested = PyThreadState_GetUnchecked() != NULL;
+    if (!nested)
+        PyEval_RestoreThread(readerThreadState[arkimeReaderThread]);
 
     PyObject *py_callback_obj = map->cb[arkimeReaderThread];
 
@@ -1560,7 +1565,8 @@ LOCAL ArkimePacketRC arkime_python_packet_cb(ArkimePacketBatch_t *batch, ArkimeP
     Py_XDECREF(py_packet_opaque_ptr);
     Py_XDECREF(py_packet_memview);
 
-    PyEval_SaveThread();
+    if (!nested)
+        PyEval_SaveThread();
     return r;
 }
 /******************************************************************************/

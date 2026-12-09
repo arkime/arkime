@@ -5,6 +5,9 @@ The OT protocol sessions (Modbus, DNP3, BACnet, EtherNet/IP, CIP, C12.22,
 PTP, Synchrophasor, S7comm) were moved to gen_ot_synthetic.py so every OT
 protocol lives in one pcap.
 
+The tunnel and encapsulation sessions (GRE, VXLAN, GENEVE, GTP, ERSPAN, NSH,
+MPLS, PPPoE, AH, Cisco metadata) were moved to gen_tunnel_synthetic.py the same way.
+
 Layout:
   - LEGACY blob: packets 1-708 accumulated before per-session generator code
     (converted from base64 to per-flow hex sections by gen/pcap2py.py; the
@@ -30,7 +33,6 @@ Layout:
   - http2_stream_slots (2 sessions, 72 packets)
   - tls_hello_reassembly (3 sessions, 38 packets)
   - quic_duplicate_crypto (3 packets)
-  - udp_tunnel_port_fallback (2 sessions, 4 packets)
   - http_upgrade_not_switched (2 sessions, 20 packets)
   - http_connect_407 (12 packets)
   - smtp_bdat_dot_header (17 packets)
@@ -42,7 +44,6 @@ Layout:
   - http_connect_variants (4 sessions, 38 packets)
   - http_101_leftover (2 sessions, 19 packets)
   - http2_path_upgrade_hook (12 packets)
-  - gre_undecodable (2 sessions, 4 packets)
   - dtls_fragmented_hello (3 packets)
   - quic_v2 (2 packets)
   - sctp_bad_vtag (6 packets)
@@ -72,7 +73,6 @@ Layout:
   - malcolm_parser_fixes (19 sessions, SMTP and FTP without banners, DCE/RPC alter context,
     HSRP hello, short form Kerberos, RADIUS CoA, MySQL greeting only, bare RDP, older QUIC
     versions, MPLS pseudowire)
-  - tunnel_outer_sides (2 sessions, 9 packets, VXLAN tunnel starting with the SYN-ACK, VXLAN mirror)
   - classifier_rejects (7 sessions, high bit bytes that aren't SSLv2 on TLS sessions, MPLS
     pseudowires with and without a control word, FTP and LMTP banners that name smtp or lmtp)
   - sslv2_resumed (1 session, a capture with only the server's SSLv2 ServerHello resuming a session)
@@ -749,14 +749,6 @@ def sec_tls_01():
                                             '742e636f6d')))
 
 
-def sec_gre_icmp():
-    """An echo request tunnelled in GRE"""
-    inner = _ip4_raw('192.168.1.1', '192.168.1.2', 1, _icmp_echo())
-    return [rec(1737752462, 0,
-                _eth_ip('10.0.19.100', '10.0.19.1', MAC_CLIENT, MAC_SERVER,
-                        47, _gre(0x0800, inner)))]
-
-
 def sec_bgp_01():
     """A BGP session with 1 data packet"""
     session = TCPSession('10.0.20.100', '10.0.20.1', 54335, 179, 1737752463,
@@ -789,15 +781,6 @@ def sec_igmp_query():
                 _eth_ip('10.0.22.100', '224.0.0.1',
                         bytes.fromhex('6a70c5aff1f9'), bytes.fromhex('01005e000001'),
                         2, _igmp(0x11, 100, '224.0.0.1', checksum=0)))]
-
-
-def sec_vxlan():
-    """An echo request inside VXLAN"""
-    frame = _eth(MAC_SERVER, MAC_CLIENT, 0x0800,
-                 _ip4_raw('192.168.2.1', '192.168.2.2', 1, _icmp_echo()))
-    return [rec(1737752469, 0,
-                _udp4('10.0.23.100', '10.0.23.1', MAC_CLIENT, MAC_SERVER,
-                      54336, 4789, _vxlan(12345, frame)))]
 
 
 def sec_lldp():
@@ -917,57 +900,11 @@ def legacy_52_ether_00fe_001122334431_09002b000005():
     ]
 
 
-def sec_ah():
-    """An authentication header over a tunnelled echo request"""
-    inner = _ip4_raw('192.168.3.1', '192.168.3.2', 1, _icmp_echo())
-    return [rec(1737752481, 0,
-                _eth_ip('10.0.32.100', '10.0.32.1', MAC_CLIENT, MAC_SERVER,
-                        51, _ah(4, 0, 0, bytes(12)) + inner))]
-
-
 def sec_esp():
     """An ESP packet, whose payload is opaque"""
     return [rec(1737752482, 0,
                 _eth_ip('10.0.33.100', '10.0.33.1', MAC_CLIENT, MAC_SERVER,
                         50, _esp(0x12345678, 1, bytes(32))))]
-
-
-def sec_erspan_on_ethernet():
-    """ERSPAN straight on the wire under its own ethertype"""
-    inner = _ip4_raw('192.168.4.1', '192.168.4.2', 1, _icmp_echo())
-    erspan = struct.pack('>HHI', 0x1000, 0, 0)         # version 1, session 0
-    return [rec(1737752483, 0,
-                _eth(bytes.fromhex('001122334435'), bytes.fromhex('001122334434'),
-                     0x88be, erspan + _eth(MAC_SERVER, MAC_CLIENT, 0x0800, inner)))]
-
-
-def sec_gtp():
-    """An echo request inside GTP-U"""
-    return [rec(1737752484, 0,
-                _udp4('10.0.35.100', '10.0.35.1', MAC_CLIENT, MAC_SERVER, 2152, 2152,
-                      _gtp(0x12345678,
-                           _ip4_raw('192.168.5.1', '192.168.5.2', 1, _icmp_echo()))))]
-
-
-def sec_geneve():
-    """An echo request inside GENEVE, network id zero"""
-    frame = _eth(MAC_SERVER, MAC_CLIENT, 0x0800,
-                 _ip4_raw('192.168.6.1', '192.168.6.2', 1, _icmp_echo()))
-    return [rec(1737752485, 0,
-                _udp4('10.0.36.100', '10.0.36.1', MAC_CLIENT, MAC_SERVER,
-                      54343, 6081, _geneve(0, frame)))]
-
-
-def sec_nsh():
-    """A network service header wrapping an echo request. The service path and
-    index here read like a stray IP header, but that is what the capture has."""
-    inner = _ip4_raw('192.168.10.1', '192.168.10.2', 1, _icmp_echo(b'nsh payload'))
-    nsh = (struct.pack('>HBB', 0x0fc6, 1, 1) +         # ttl 63, length 6, md type 1, IPv4
-           struct.pack('>I', (0x004500 << 8) | 0x1c) +  # service path, service index
-           bytes(16))                                   # the four metadata words
-    return [rec(1737752486, 0,
-                _eth(bytes.fromhex('001122334443'), bytes.fromhex('001122334442'),
-                     0x894f, nsh + inner))]
 
 
 def sec_tls_02():
@@ -988,29 +925,6 @@ def sec_pim_hello():
                 _eth(bytes.fromhex('01005e00000d'), MAC_CLIENT, 0x0800,
                      _ip4_raw('10.0.39.100', '224.0.0.13', 103, pim)))]
 
-
-def sec_mpls():
-    """One MPLS label at the bottom of the stack over an echo request"""
-    inner = _ip4_raw('192.168.8.1', '192.168.8.2', 1, _icmp_echo())
-    return [rec(1737752492, 0,
-                _eth(bytes.fromhex('001122334441'), bytes.fromhex('001122334440'),
-                     0x8847, _mpls(100, inner)))]
-
-
-def sec_pppoe():
-    """PPPoE carrying IPv4"""
-    inner = _ip4_raw('192.168.9.1', '192.168.9.2', 1, _icmp_echo(b'pppoe test data'))
-    return [rec(1737752493, 0,
-                _eth(bytes.fromhex('001122334461'), bytes.fromhex('001122334460'),
-                     0x8864, _pppoe(1, 0x0021, inner)))]
-
-
-def sec_ether_8909():
-    """Ethertype 0x8909 with a six byte header ahead of an inner frame"""
-    inner = _ip4_raw('192.168.10.1', '192.168.10.2', 1, _icmp_echo())
-    return [rec(1737752494, 0,
-                _eth(bytes.fromhex('001122334443'), bytes.fromhex('001122334442'),
-                     0x8909, bytes(6) + struct.pack('>H', 0x0800) + inner))]
 
 
 def legacy_64_udp_10_0_43_1_443_10_0_43_100_54345():
@@ -2013,25 +1927,6 @@ def sec_icmp_qinq():
                 b'\x88\xa8' + _vlan(200, 0x8100, _vlan(300, 0x0800, inner)))]
 
 
-def sec_vxlan_other_macs():
-    """The same with addresses of its own inside and out"""
-    frame = _eth(bytes.fromhex('aabbccddee02'), bytes.fromhex('aabbccddee01'), 0x0800,
-                 _ip4_raw('192.168.100.1', '192.168.100.2', 1, _icmp_echo()))
-    return [rec(1737752693, 0,
-                _udp4('10.5.3.100', '10.5.3.1',
-                      bytes.fromhex('001122334457'), bytes.fromhex('66778899aabd'),
-                      12345, 4789, _vxlan(12345, frame)))]
-
-
-def sec_gre_icmp_payload():
-    """The same, with something to look at in the inner payload"""
-    inner = _ip4_raw('172.16.1.1', '172.16.1.2', 1, _icmp_echo(b'gre inner'))
-    return [rec(1737752694, 0,
-                _eth_ip('10.5.4.100', '10.5.4.1',
-                        bytes.fromhex('001122334458'), bytes.fromhex('66778899aabe'),
-                        47, _gre(0x0800, inner)))]
-
-
 def sec_icmp_ttl_extremes():
     """Two echo requests, one at the lowest time to live and one at the highest"""
     low = _ip4_raw('10.5.5.100', '10.5.5.1', 1, _icmp_echo(b'low ttl'), ttl=1)
@@ -2109,27 +2004,6 @@ def sec_dns_query_from_resolver():
                 _udp4('10.5.8.100', '1.1.1.1',
                       bytes.fromhex('6a70c5aff1f9'), bytes.fromhex('942a6fee8c83'),
                       12346, 53, _dns_query(0x1234, 'test.example.com')))]
-
-
-def sec_geneve_with_vni():
-    """GENEVE again, this time with a network id set"""
-    frame = _eth(MAC_SERVER, MAC_CLIENT, 0x0800,
-                 _ip4_raw('192.168.200.1', '192.168.200.2', 1, _icmp_echo()))
-    return [rec(1737752706, 0,
-                _udp4('10.5.9.100', '10.5.9.1', MAC_CLIENT, MAC_SERVER,
-                      12347, 6081, _geneve(54321, frame)))]
-
-
-def sec_gre_erspan():
-    """A TCP SYN mirrored through ERSPAN, which rides in GRE with a key and
-    wraps the captured frame in a session header"""
-    tcp = struct.pack('>HHIIHHHH', 80, 12345, 0, 0, 0x5002, 8192, 0x0534, 0)
-    frame = _eth(MAC_SERVER, MAC_CLIENT, 0x0800,
-                 _ip4_raw('172.17.1.1', '172.17.1.2', 6, tcp))
-    erspan = struct.pack('>HH', 0x1000, 100) + frame   # version 1, session 100
-    return [rec(1737752707, 0,
-                _eth_ip('10.5.10.100', '10.5.10.1', MAC_CLIENT, MAC_SERVER,
-                        47, _gre(0x88be, erspan, sequence=1)))]
 
 
 def sec_icmp_oui_cisco():
@@ -2577,22 +2451,6 @@ def sec_tls_05():
                                             '000000000000000000000000')))
 
 
-def sec_vxlan_gpe():
-    """A DNS-shaped packet inside VXLAN on the GPE port, sent once each way.
-    There is no inner ethernet frame here, just the inner IP, and the reserved
-    field of the VXLAN header is set to one."""
-    inner = _ip4_raw('192.0.2.10', '192.0.2.20', 17,
-                     _udp('192.0.2.10', '192.0.2.20', 12345, 53, bytes(12)))
-    body = _vxlan(54321, inner, reserved=1)
-    macs = (bytes.fromhex('001122334455'), bytes.fromhex('aabbccddeeff'))
-    return [
-        rec(1748736300, 0, _udp4('10.40.9.1', '10.40.9.100', macs[0], macs[1],
-                                 40000, 4790, body)),
-        rec(1748736300, 10000, _udp4('10.40.9.100', '10.40.9.1', macs[0], macs[1],
-                                     4790, 40000, body)),
-    ]
-
-
 def sec_dhcpv6_relay():
     """A DHCPv6 solicit relayed on, and the reply coming back. Both carry a
     client identifier built from a link layer address."""
@@ -2620,35 +2478,6 @@ def sec_dhcpv6_relay():
                        _udp6(server, client, 547, 546,
                              relay(0x0d, 2, '02deadbeef02'),         # relay reply, advertise
                              checksum=0xffff)))),
-    ]
-
-
-def sec_geneve_dns():
-    """A DNS question and answer tunnelled through GENEVE. Neither the outer
-    nor the inner UDP checksum is filled in here."""
-    def tunnel(innerSrc, innerDst, sport, dport, dns, smac, dmac, ipid):
-        inner = _ip4_raw(innerSrc, innerDst, 17,
-                         _udp(innerSrc, innerDst, sport, dport, dns, checksum=0),
-                         ipid=ipid)
-        return _geneve(0x123456, _eth(dmac, smac, 0x0800, inner))
-
-    innerMacs = (bytes.fromhex('aabbcc111101'), bytes.fromhex('aabbcc111102'))
-    query = _dns_query(0x1234, 'example.com')
-    answer = _dns(0x1234, 0x8180, [_dns_question('example.com')],
-                  [_dns_rr(DNS_QUESTION_NAME, 'A', _dns_a('93.184.216.34'), ttl=60)])
-    return [
-        rec(1748736303, 0,
-            _eth_ip('10.222.222.10', '10.222.222.20',
-                    bytes.fromhex('02dead010001'), bytes.fromhex('02dead010002'), 17,
-                    _udp('10.222.222.10', '10.222.222.20', 12345, 6081,
-                         tunnel('10.111.111.10', '10.111.111.20', 5353, 53, query,
-                                innerMacs[0], innerMacs[1], 1), checksum=0))),
-        rec(1748736304, 0,
-            _eth_ip('10.222.222.20', '10.222.222.10',
-                    bytes.fromhex('02dead010002'), bytes.fromhex('02dead010001'), 17,
-                    _udp('10.222.222.20', '10.222.222.10', 6081, 12345,
-                         tunnel('10.111.111.20', '10.111.111.10', 53, 5353, answer,
-                                innerMacs[1], innerMacs[0], 2), checksum=0), ipid=2)),
     ]
 
 
@@ -2951,21 +2780,6 @@ def _tcp(sport, dport, seq, ack, flags, payload=b'', window=8192,
                         window, checksum, urgent) + payload)
 
 
-def _vxlan(vni, frame, reserved=0):
-    """VXLAN: the one flag that says the id is valid, then the 24 bit id"""
-    return struct.pack('>II', 0x08000000 | reserved, vni << 8) + frame
-
-
-def _geneve(vni, frame, protocol=0x6558):
-    """GENEVE with no options. 0x6558 means an ethernet frame follows."""
-    return struct.pack('>BBHI', 0, 0, protocol, vni << 8) + frame
-
-
-def _gtp(teid, payload, msgType=0xff):
-    """GTP-U version 1. Message type 0xff is a user data packet."""
-    return struct.pack('>BBHI', 0x30, msgType, len(payload), teid) + payload
-
-
 def _sctp_init(sport, dport, verificationTag, initiateTag, initialTsn,
                rwnd=0xffff, outStreams=10, inStreams=10, checksum=0):
     """An SCTP packet holding one INIT chunk. The checksum is not computed in
@@ -3032,26 +2846,6 @@ def _ber(tag, value, length=None):
     return bytes([tag, len(value) if length is None else length]) + value
 
 
-def _gre(protocol, body, sequence=None):
-    """A GRE header. The only flag ever set here is the sequence number one,
-    which ERSPAN requires."""
-    if sequence is None:
-        return struct.pack('>HH', 0, protocol) + body
-    return struct.pack('>HHI', 0x1000, protocol, sequence) + body
-
-
-def _mpls(label, body, exp=0, bottomOfStack=1, ttl=0):
-    return struct.pack('>I', (label << 12) | (exp << 9) |
-                       (bottomOfStack << 8) | ttl) + body
-
-
-def _pppoe(sessionId, protocol, body, code=0x00):
-    """A PPPoE session header and the PPP protocol that follows it"""
-    return (bytes([0x11, code]) + struct.pack('>HH', sessionId,
-                                              len(body) + 2) +
-            struct.pack('>H', protocol) + body)
-
-
 def _ntp(leap, version, mode, stratum=0, poll=0, precision=0, refid=b'',
          rest=b''):
     """A 48 byte NTP message, zero from the root delay on unless given"""
@@ -3068,13 +2862,6 @@ def _lldp_tlv(tlvType, value):
 
 def _esp(spi, sequence, ciphertext):
     return struct.pack('>II', spi, sequence) + ciphertext
-
-
-def _ah(nextHeader, spi, sequence, icv):
-    """An AH header. The payload length counts 32 bit words beyond the first
-    two, which is why it is len/4 - 2 of the whole header."""
-    hdr = struct.pack('>BBHII', nextHeader, 0, 0, spi, sequence) + icv
-    return bytes([nextHeader, len(hdr) // 4 - 2]) + hdr[2:]
 
 
 def _arp(op, senderMac, senderIp, targetMac, targetIp):
@@ -3409,11 +3196,9 @@ LEGACY_SECTIONS = [
     sec_postgres_01,
     sec_oracle_01,
     sec_tls_01,
-    sec_gre_icmp,
     sec_bgp_01,
     sec_ospf_hello,
     sec_igmp_query,
-    sec_vxlan,
     sec_lldp,
     sec_rpc_portmap,
     sec_rpc_nfs,
@@ -3422,17 +3207,9 @@ LEGACY_SECTIONS = [
     sec_dtls_client_hello,
     sec_sctp_init,
     legacy_52_ether_00fe_001122334431_09002b000005,
-    sec_ah,
     sec_esp,
-    sec_erspan_on_ethernet,
-    sec_gtp,
-    sec_geneve,
-    sec_nsh,
     sec_tls_02,
     sec_pim_hello,
-    sec_mpls,
-    sec_pppoe,
-    sec_ether_8909,
     legacy_64_udp_10_0_43_1_443_10_0_43_100_54345,
     sec_bitcoin_version,
     sec_ntp_client,
@@ -3494,8 +3271,6 @@ LEGACY_SECTIONS = [
     sec_bgp_02,
     sec_icmp_vlan,
     sec_icmp_qinq,
-    sec_vxlan_other_macs,
-    sec_gre_icmp_payload,
     sec_icmp_ttl_extremes,
     sec_udp_voip_port,
     sec_udp_rtcp_port,
@@ -3506,8 +3281,6 @@ LEGACY_SECTIONS = [
     sec_tcp_psh_only,
     sec_dns_query_to_google,
     sec_dns_query_from_resolver,
-    sec_geneve_with_vni,
-    sec_gre_erspan,
     sec_icmp_oui_cisco,
     sec_icmp_oui_vmware,
     sec_icmp_oui_third,
@@ -3533,9 +3306,7 @@ LEGACY_SECTIONS = [
     sec_mqtt_02,
     sec_radius_tunnel_endpoint,
     sec_tls_05,
-    sec_vxlan_gpe,
     sec_dhcpv6_relay,
-    sec_geneve_dns,
     legacy_175_udp_10_99_99_10_10000_10_99_99_20_443,
     sec_netflow5_v4,
     sec_netflow5_v6,
@@ -6580,67 +6351,6 @@ def sec_quic_ja4l():
     return out
 
 
-def sec_udp_tunnel_port_fallback():
-    # Append UDP tunnel port fallback regression sessions to arkime_synthetic.pcap.
-    #
-    # Session 10.9.30.1:40001 -> 10.9.30.2:4789 UDP (Ethernet linktype):
-    #   VXLAN header whose inner frame has a bad IPv4 header, so decap fails
-    #   and the packets must still be a UDP session.
-    #
-    # Session 10.9.31.1:40002 -> 10.9.31.2:6081 UDP (Ethernet linktype):
-    #   Geneve header (ethernet protocol) with a truncated inner frame.
-
-    TS_START = 1700021800.0
-
-    CLI_MAC = bytes.fromhex('02aa00001e01')
-    SRV_MAC = bytes.fromhex('02aa00001e02')
-
-
-    def csum(data):
-        if len(data) & 1:
-            data += b'\0'
-        s = sum(struct.unpack('>%dH' % (len(data) // 2), data))
-        while s >> 16:
-            s = (s & 0xffff) + (s >> 16)
-        return (~s) & 0xffff
-
-
-    def eth_ip_udp(src, dst, smac, dmac, sport, dport, payload=b''):
-        udplen = 8 + len(payload)
-        iplen = 20 + udplen
-        ip = struct.pack('>BBHHHBBH4s4s', 0x45, 0, iplen, 1, 0, 64, 17, 0,
-                         bytes(map(int, src.split('.'))), bytes(map(int, dst.split('.'))))
-        ip = ip[:10] + struct.pack('>H', csum(ip)) + ip[12:]
-        udp = struct.pack('>HHHH', sport, dport, udplen, 0)
-        pseudo = ip[12:20] + struct.pack('>BBH', 0, 17, udplen)
-        ck = csum(pseudo + udp + payload)
-        udp = udp[:6] + struct.pack('>H', ck if ck else 0xffff)
-        return dmac + smac + b'\x08\x00' + ip + udp + payload
-
-
-    def build():
-        inner_eth = bytes.fromhex('02bb000000010200bb000002') + b'\x08\x00'
-        vxlan = b'\x08\x00\x00\x00\x00\x00\x2a\x00' + inner_eth + b'\x15' + bytes(39)
-        geneve = b'\x00\x00\x65\x58\x00\x00\x2b\x00' + b'\x02\xbb\x00\x00'
-        reply = b'tunnel-port-reply'
-        pkts = [
-            eth_ip_udp('10.9.30.1', '10.9.30.2', CLI_MAC, SRV_MAC, 40001, 4789, vxlan),
-            eth_ip_udp('10.9.30.2', '10.9.30.1', SRV_MAC, CLI_MAC, 4789, 40001, reply),
-            eth_ip_udp('10.9.31.1', '10.9.31.2', CLI_MAC, SRV_MAC, 40002, 6081, geneve),
-            eth_ip_udp('10.9.31.2', '10.9.31.1', SRV_MAC, CLI_MAC, 6081, 40002, reply),
-        ]
-
-        out = b''
-        ts = TS_START
-        for p in pkts:
-            sec = int(ts)
-            usec = int(round((ts - sec) * 1e6))
-            out += struct.pack('<IIII', sec, usec, len(p), len(p)) + p
-            ts += 0.05
-        return out
-    return build()
-
-
 def sec_http_upgrade_not_switched():
     # Append HTTP Upgrade regression sessions to arkime_synthetic.pcap.
     #
@@ -7083,25 +6793,6 @@ def _records(pkts, ts):
         out += struct.pack('<IIII', sec, usec, len(p), len(p)) + p
         ts += 0.05
     return out
-
-
-def sec_gre_undecodable():
-    # Append GRE regression sessions to arkime_synthetic.pcap.
-    #
-    # 10.9.53.1 <-> 10.9.53.2: GRE keepalives (protocol type 0) both ways.
-    # 10.9.54.1 <-> 10.9.54.2: GRE version 2 headers, which aren't defined.
-    # Neither can be decapsulated, expect an ip protocol 47 session for each.
-    amac = bytes.fromhex('02aa00002501')
-    bmac = bytes.fromhex('02aa00002502')
-    keepalive = b'\x00\x00\x00\x00'
-    v2 = b'\x00\x02\x08\x00' + bytes(20)
-    pkts = [
-        _eth_ip('10.9.53.1', '10.9.53.2', amac, bmac, 47, keepalive),
-        _eth_ip('10.9.53.2', '10.9.53.1', bmac, amac, 47, keepalive),
-        _eth_ip('10.9.54.1', '10.9.54.2', amac, bmac, 47, v2),
-        _eth_ip('10.9.54.2', '10.9.54.1', bmac, amac, 47, v2),
-    ]
-    return _records(pkts, 1700023400.0)
 
 
 def sec_dtls_fragmented_hello():
@@ -8741,59 +8432,6 @@ def sec_malcolm_parser_fixes():
     return out
 
 
-def sec_tunnel_outer_sides():
-    # Append VXLAN sessions that check which outer addresses land on which side
-    # (Ethernet linktype, inner 10.9.150.x):
-    #   1. 10.9.150.1:50300 -> 10.9.150.2:80 through a VXLAN tunnel between 10.9.151.1 (on the
-    #      client side) and 10.9.151.2, the capture starts with the SYN-ACK, expect srcOuterIp
-    #      10.9.151.1 and srcOuterMac 02:aa:00:01:51:01, dstOuterIp 10.9.151.2 and dstOuterMac
-    #      02:aa:00:01:51:02
-    #   2. 10.9.150.3:50301 -> 10.9.150.4:80 mirrored both ways from 10.9.152.1 to the
-    #      collector 10.9.152.2, like VPC traffic mirroring, expect srcOuterIp 10.9.152.1 and
-    #      dstOuterIp 10.9.152.2 only
-    TS_START = 1700073000.0
-    VTEP1_MAC = bytes.fromhex('02aa00015101')
-    VTEP2_MAC = bytes.fromhex('02aa00015102')
-    CLI_MAC = bytes.fromhex('02aa00015001')
-    SRV_MAC = bytes.fromhex('02aa00015002')
-
-    def inner(src, dst, smac, dmac, sport, dport, seq, ack, flags, payload=b''):
-        seg = _tcp(sport, dport, seq, ack, flags, payload)
-        pseudo = socket.inet_aton(src) + socket.inet_aton(dst) + struct.pack('>BBH', 0, 6, len(seg))
-        seg = seg[:16] + struct.pack('>H', _csum(pseudo + seg)) + seg[18:]
-        return _eth(dmac, smac, 0x0800, _ip4_raw(src, dst, 6, seg))
-
-    def vxlan(osrc, odst, osmac, odmac, frame):
-        return _udp4(osrc, odst, osmac, odmac, 49152, 4789, _vxlan(5001, frame))
-
-    request = b'GET /outer HTTP/1.1\r\nHost: outer.example\r\n\r\n'
-    response = b'HTTP/1.1 204 No Content\r\n\r\n'
-    out = b''
-
-    # 1: two way tunnel, starts with the SYN-ACK
-    c, s = '10.9.150.1', '10.9.150.2'
-    toSrv = ('10.9.151.1', '10.9.151.2', VTEP1_MAC, VTEP2_MAC)
-    toCli = ('10.9.151.2', '10.9.151.1', VTEP2_MAC, VTEP1_MAC)
-    out += _records([
-        vxlan(*toCli, inner(s, c, SRV_MAC, CLI_MAC, 80, 50300, 0x2000, 0x1001, 0x12)),
-        vxlan(*toSrv, inner(c, s, CLI_MAC, SRV_MAC, 50300, 80, 0x1001, 0x2001, 0x10)),
-        vxlan(*toSrv, inner(c, s, CLI_MAC, SRV_MAC, 50300, 80, 0x1001, 0x2001, 0x18, request)),
-        vxlan(*toCli, inner(s, c, SRV_MAC, CLI_MAC, 80, 50300, 0x2001, 0x1001 + len(request), 0x18, response)),
-    ], TS_START)
-
-    # 2: both directions mirrored from the same place to a collector
-    c, s = '10.9.150.3', '10.9.150.4'
-    mirror = ('10.9.152.1', '10.9.152.2', VTEP1_MAC, VTEP2_MAC)
-    out += _records([
-        vxlan(*mirror, inner(c, s, CLI_MAC, SRV_MAC, 50301, 80, 0x3000, 0, 0x02)),
-        vxlan(*mirror, inner(s, c, SRV_MAC, CLI_MAC, 80, 50301, 0x4000, 0x3001, 0x12)),
-        vxlan(*mirror, inner(c, s, CLI_MAC, SRV_MAC, 50301, 80, 0x3001, 0x4001, 0x10)),
-        vxlan(*mirror, inner(c, s, CLI_MAC, SRV_MAC, 50301, 80, 0x3001, 0x4001, 0x18, request)),
-        vxlan(*mirror, inner(s, c, SRV_MAC, CLI_MAC, 80, 50301, 0x4001, 0x3001 + len(request), 0x18, response)),
-    ], TS_START + 10)
-    return out
-
-
 def sec_classifier_rejects():
     # Append sessions that look like something a classifier or parser accepts but aren't
     # (Ethernet linktype, 10.9.160.x - 10.9.162.x):
@@ -8986,7 +8624,7 @@ def main():
         sec_http2_stream_slots(),
         sec_tls_hello_reassembly(),
         sec_quic_duplicate_crypto(),
-        sec_udp_tunnel_port_fallback(),
+        1748736644.15,  # udp_tunnel_port_fallback, moved to gen_tunnel_synthetic.py
         sec_http_upgrade_not_switched(),
         sec_http_connect_407(),
         sec_smtp_bdat_dot_header(),
@@ -8998,7 +8636,7 @@ def main():
         sec_http_connect_variants(),
         sec_http_101_leftover(),
         sec_http2_path_upgrade_hook(),
-        sec_gre_undecodable(),
+        1748737156.15,  # gre_undecodable, moved to gen_tunnel_synthetic.py
         sec_dtls_fragmented_hello(),
         sec_quic_v2(),
         sec_sctp_bad_vtag(),
@@ -9024,10 +8662,14 @@ def main():
         sec_zeek_trace_fixes(),
         sec_dhcpv6_leases(),
         sec_malcolm_parser_fixes(),
-        sec_tunnel_outer_sides(),
+        1748738462.2,  # tunnel_outer_sides, moved to gen_tunnel_synthetic.py
         sec_classifier_rejects(),
         sec_sslv2_resumed(),
     ]:
+        if isinstance(blob, float):
+            # A section moved to another pcap, keep the time it took so the sections after it don't move
+            tmax = blob
+            continue
         blob, tmax = _after(blob, tmax)
         out += blob
     with open(outpath, 'wb') as f:

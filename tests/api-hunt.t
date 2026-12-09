@@ -456,7 +456,7 @@ my $hToken = getTokenCookie('sac-huntuser');
   $HUNTS{"raw-regex-both-(.*a){25}x"} = viewerPostToken("/api/hunt?arkimeRegressionUser=sac-huntuser", '{"totalSessions":67,"name":"' . "raw-regex-both-(.*a){25}x-$$" . '", "size":"50","search":"(.*a){25}x","searchType":"regex","type":"raw","src":true,"dst":true,"query":{"startTime":1430916462,"stopTime":1569170858,"expression":"tags != bdat* && tags != scheme*"}}', $hToken);
 
   # create a src only hunt on gre keepalives, packets that can't be decoded are still searched
-  $HUNTS{"raw-hex-src-undecoded"} = viewerPostToken("/api/hunt?arkimeRegressionUser=sac-huntuser", '{"totalSessions":2,"name":"' . "raw-hex-src-undecoded-$$" . '", "size":"50","search":"0a093501","searchType":"hex","type":"raw","src":true,"dst":false,"query":{"startTime":1748737100,"stopTime":1748737200,"expression":"file == *arkime_synthetic.pcap && ip == 10.9.53.1 && ip.protocol == gre"}}', $hToken);
+  $HUNTS{"raw-hex-src-undecoded"} = viewerPostToken("/api/hunt?arkimeRegressionUser=sac-huntuser", '{"totalSessions":2,"name":"' . "raw-hex-src-undecoded-$$" . '", "size":"50","search":"0a093501","searchType":"hex","type":"raw","src":true,"dst":false,"query":{"startTime":1748737100,"stopTime":1748737200,"expression":"file == *tunnel_synthetic.pcap && ip == 10.9.53.1 && ip.protocol == gre"}}', $hToken);
 
   # Actually process the hunts
   viewerGet("/regressionTests/processHuntJobs");

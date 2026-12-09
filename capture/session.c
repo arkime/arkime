@@ -93,6 +93,68 @@ LOCAL int arkime_session_pre_save_func;
 
 void arkime_session_save(ArkimeSession_t *session);
 /******************************************************************************/
+// The 3 bytes of the session id that tell apart networks that use the same addresses,
+// the vlan or vni when sessionIdTracking says so, otherwise 0. The drop keys use them too.
+void arkime_session_id_tracking(uint8_t *out, uint16_t vlan, uint32_t vni)
+{
+    switch (sessionIdTracking) {
+    case ARKIME_TRACKING_NONE:
+        out[0] = out[1] = out[2] = 0;
+        break;
+    case ARKIME_TRACKING_VLAN:
+        out[0] = 0;
+        if (collapseTable) {
+            uint16_t value = GPOINTER_TO_UINT(g_hash_table_lookup(collapseTable, GINT_TO_POINTER(vlan)));
+            if (value) {
+                value--;
+                out[1] = value & 0xff;
+                out[2] = (value >> 8) & 0xff;
+                break;
+            }
+        }
+        out[1] = vlan & 0xff;
+        out[2] = (vlan >> 8) & 0xff;
+        break;
+    case ARKIME_TRACKING_VNI:
+        if (collapseTable) {
+            uint32_t value = GPOINTER_TO_UINT(g_hash_table_lookup(collapseTable, GINT_TO_POINTER(vni)));
+            if (value) {
+                value--;
+                out[0] = value & 0xff;
+                out[1] = (value >> 8) & 0xff;
+                out[2] = (value >> 16) & 0xff;
+                break;
+            }
+        }
+        out[0] = vni & 0xff;
+        out[1] = (vni >> 8) & 0xff;
+        out[2] = (vni >> 16) & 0xff;
+        break;
+    } /* switch */
+}
+/******************************************************************************/
+// Called by whoever needs sessionIdTracking first, arkime_packet_init sets up the drops before
+// arkime_session_init runs
+void arkime_session_id_tracking_init()
+{
+    LOCAL gboolean done;
+    if (done)
+        return;
+    done = TRUE;
+
+    char *str = arkime_config_str(NULL, "sessionIdTracking", "none");
+    if (strcmp(str, "none") == 0) {
+        sessionIdTracking = ARKIME_TRACKING_NONE;
+    } else if (strcmp(str, "vlan") == 0) {
+        sessionIdTracking = ARKIME_TRACKING_VLAN;
+    } else if (strcmp(str, "vni") == 0) {
+        sessionIdTracking = ARKIME_TRACKING_VNI;
+    } else {
+        CONFIGEXIT("sessionIdTracking must be none, vlan or vni not '%s'", str);
+    }
+    g_free(str);
+}
+/******************************************************************************/
 #if defined(FUZZLOCH) && !defined(SFUZZLOCH)
 // If FUZZLOCH mode we just use a unique sessionid for each input
 extern uint64_t fuzzloch_sessionid;
@@ -117,40 +179,7 @@ void arkime_session_id(uint8_t *buf, uint32_t addr1, uint16_t port1, uint32_t ad
     buf[0] = ARKIME_SESSIONID4_LEN;
 
     // Write vlan/vni at bytes 1-3 (unaligned, but only 3 bytes)
-    switch (sessionIdTracking) {
-    case ARKIME_TRACKING_NONE:
-        buf[1] = buf[2] = buf[3] = 0;
-        break;
-    case ARKIME_TRACKING_VLAN:
-        buf[1] = 0;
-        if (collapseTable) {
-            uint16_t value = GPOINTER_TO_UINT(g_hash_table_lookup(collapseTable, GINT_TO_POINTER(vlan)));
-            if (value) {
-                value--;
-                buf[2] = value & 0xff;
-                buf[3] = (value >> 8) & 0xff;
-                break;
-            }
-        }
-        buf[2] = vlan & 0xff;
-        buf[3] = (vlan >> 8) & 0xff;
-        break;
-    case ARKIME_TRACKING_VNI:
-        if (collapseTable) {
-            uint32_t value = GPOINTER_TO_UINT(g_hash_table_lookup(collapseTable, GINT_TO_POINTER(vni)));
-            if (value) {
-                value--;
-                buf[1] = value & 0xff;
-                buf[2] = (value >> 8) & 0xff;
-                buf[3] = (value >> 16) & 0xff;
-                break;
-            }
-        }
-        buf[1] = vni & 0xff;
-        buf[2] = (vni >> 8) & 0xff;
-        buf[3] = (vni >> 16) & 0xff;
-        break;
-    } /* switch */
+    arkime_session_id_tracking(buf + 1, vlan, vni);
 
     // Write addresses and ports at aligned offsets
     if (addr1 < addr2) {
@@ -183,40 +212,7 @@ void arkime_session_id6(uint8_t *buf, const uint8_t *addr1, uint16_t port1, cons
     buf[0] = ARKIME_SESSIONID6_LEN;
 
     // Write vlan/vni at bytes 1-3 (unaligned, but only 3 bytes)
-    switch (sessionIdTracking) {
-    case ARKIME_TRACKING_NONE:
-        buf[1] = buf[2] = buf[3] = 0;
-        break;
-    case ARKIME_TRACKING_VLAN:
-        buf[1] = 0;
-        if (collapseTable) {
-            uint16_t value = GPOINTER_TO_UINT(g_hash_table_lookup(collapseTable, GINT_TO_POINTER(vlan)));
-            if (value) {
-                value--;
-                buf[2] = value & 0xff;
-                buf[3] = (value >> 8) & 0xff;
-                break;
-            }
-        }
-        buf[2] = vlan & 0xff;
-        buf[3] = (vlan >> 8) & 0xff;
-        break;
-    case ARKIME_TRACKING_VNI:
-        if (collapseTable) {
-            uint32_t value = GPOINTER_TO_UINT(g_hash_table_lookup(collapseTable, GINT_TO_POINTER(vni)));
-            if (value) {
-                value--;
-                buf[1] = value & 0xff;
-                buf[2] = (value >> 8) & 0xff;
-                buf[3] = (value >> 16) & 0xff;
-                break;
-            }
-        }
-        buf[1] = vni & 0xff;
-        buf[2] = (vni >> 8) & 0xff;
-        buf[3] = (vni >> 16) & 0xff;
-        break;
-    } /* switch */
+    arkime_session_id_tracking(buf + 1, vlan, vni);
 
     // Write addresses and ports at aligned offsets
     int cmp = memcmp(addr1, addr2, 16);
@@ -1528,17 +1524,7 @@ void arkime_session_init()
                                         ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_LINKED_SESSIONS,
                                         (char *)NULL);
 
-    char *str = arkime_config_str(NULL, "sessionIdTracking", "none");
-    if (strcmp(str, "none") == 0) {
-        sessionIdTracking = ARKIME_TRACKING_NONE;
-    } else if (strcmp(str, "vlan") == 0) {
-        sessionIdTracking = ARKIME_TRACKING_VLAN;
-    } else if (strcmp(str, "vni") == 0) {
-        sessionIdTracking = ARKIME_TRACKING_VNI;
-    } else {
-        CONFIGEXIT("sessionIdTracking must be none, vlan or vni not '%s'", str);
-    }
-    g_free(str);
+    arkime_session_id_tracking_init();
 
     for (int t = 0; t < config.packetThreads; t++) {
         for (int mProtocol = ARKIME_MPROTOCOL_MIN; mProtocol < ARKIME_MPROTOCOL_MAX; mProtocol++) {

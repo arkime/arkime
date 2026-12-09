@@ -1,4 +1,4 @@
-use Test::More tests => 323;
+use Test::More tests => 332;
 use Cwd;
 use IO::Socket::INET;
 use URI::Escape;
@@ -577,6 +577,22 @@ sub s2sPost {
     like ($raw->content, qr/\x0ev6-first-tie--\x06ipedge/, "ip-edge ip6 the first of two first fragments wins");
     $raw = getBinary("/test/raw/" . $ipToId{"10.79.0.88"} . "?type=src");
     like ($raw->content, qr/\x18a{24}\x06ipedge/, "ip-edge the first of two last fragments says where it ends");
+
+    # Tunnels: HTTP inside L2TP, the same fragmented question in two VXLAN networks, and packets
+    # capture put back in the tunnel's own session because the fragment in them was never completed
+    my $tunnel = get("/sessions.json?length=1000&date=-1&expression=" . uri_escape("file=$pwd/tunnel_synthetic.pcap"));
+    my %tunnelId;
+    for my $session (@{$tunnel->{data}}) {
+        $tunnelId{"$session->{source}->{ip}:$session->{source}->{port}"} = $session->{id};
+    }
+    $raw = getBinary("/test/raw/" . $tunnelId{"10.10.0.2:40000"} . "?type=src");
+    like ($raw->content, qr/^GET \/l2tp.txt HTTP\/1.1\r\n/, "tunnel http inside l2tp");
+    $raw = getBinary("/test/raw/" . $tunnelId{"172.16.10.1:53053"} . "?type=src");
+    like ($raw->content, qr/\x07ten-vni\x07example\x00.*\x07two-vni\x07example\x00/s, "tunnel each vxlan network's fragments put back together on their own");
+    $raw = getBinary("/test/raw/" . $tunnelId{"10.9.31.1:1701"} . "?type=src");
+    like ($raw->content, qr/^flow from 1701\x00\x02/, "tunnel fragment never completed, the packet is the flow's own udp");
+    $raw = getBinary("/test/raw/" . $tunnelId{"10.9.36.1:40036"} . "?type=src");
+    like ($raw->content, qr/^\x09\x00\x00\x00.*\x08\x00\x00\x00\x00\x00\x24\x00/s, "tunnel fragment never completed, the packet is the vxlan's own udp");
 }
 
 # hidePcap / disablePcapDownload authorization on body & bodyhash endpoints
