@@ -268,7 +268,7 @@ export default {
             return callback(null, response);
           } catch (error) {
             console.log('Error fetching data for node:', nodeName, error);
-            return callback(new Error(this.$t('errors.loadingFailed')));
+            return callback(new Error(self.$t('errors.loadingFailed')));
           }
         }, nodeName);
       }

@@ -27,7 +27,7 @@ const allIpField = reactive({
   group: 'general',
   exp: 'ip',
   dbField: 'ip',
-  friendlyName: 'All IP Fields',
+  friendlyName: 'All IP fields',
   help: 'Search all ip fields'
 });
 

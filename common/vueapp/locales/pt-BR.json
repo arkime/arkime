@@ -3306,6 +3306,18 @@
     "swatchHelp": "Clique em uma amostra para editar. As variações de tom (mais claro/mais escuro) são calculadas automaticamente.",
     "editColor": "Editar {color}",
     "shareHelp": "Compartilhe este tema: copie o código abaixo ou cole o código de outra pessoa e pressione Enter (ou clique em Aplicar) para carregá-lo.",
-    "copied": "Copiado"
+    "copied": "Copiado",
+    "themes": {
+      "arkime-light": "Arkime Claro",
+      "arkime-dark": "Arkime Escuro",
+      "purp": "Purp-Purp",
+      "blue": "Azul",
+      "green": "Verde",
+      "cotton-candy": "Algodão-Doce",
+      "dark-2": "Escuro 2",
+      "dark-3": "Escuro 3",
+      "v7-modern-light": "V7 Moderno Claro",
+      "v7-modern-dark": "V7 Moderno Escuro"
+    }
   }
 }

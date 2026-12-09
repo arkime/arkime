@@ -34,7 +34,7 @@ SPDX-License-Identifier: Apache-2.0
               :icon="modelValue === theme.id ? '$radioOn' : '$radioOff'"
               :color="modelValue === theme.id ? 'primary' : undefined"
               class="me-2" />
-            <span class="theme-card__name">{{ theme.name }}</span>
+            <span class="theme-card__name">{{ themeName(theme) }}</span>
             <v-chip
               v-if="theme.dark"
               size="x-small"
@@ -265,7 +265,7 @@ SPDX-License-Identifier: Apache-2.0
                       class="theme-card__menu-swatch"
                       :style="{ background: theme.colors.primary }" />
                   </template>
-                  <v-list-item-title>{{ theme.name }}</v-list-item-title>
+                  <v-list-item-title>{{ themeName(theme) }}</v-list-item-title>
                 </v-list-item>
               </v-list>
             </v-menu>
@@ -413,9 +413,19 @@ export default {
     };
   },
   computed: {
+    /* The built in theme a new custom theme starts as a copy of: the
+       selected one, found by id. Custom1 itself is never in `this.themes`
+       (it's runtime-registered), so when the active selection is 'custom1'
+       but no customTheme prop exists (e.g. a stale settings row from before
+       the API allowlist included customTheme), fall back to a baked-in
+       theme so we don't no-op or clone a phantom. */
+    customSource () {
+      return this.themes.find(t => t.id === this.modelValue && t.id !== 'custom1') ||
+        this.themes.find(t => t.id === 'arkime-light') ||
+        this.themes[0];
+    },
     activeThemeName () {
-      const match = this.themes.find(theme => theme.id === this.modelValue);
-      return match ? match.name : 'Arkime Light';
+      return this.themeName(this.customSource);
     }
   },
   watch: {
@@ -429,6 +439,11 @@ export default {
     }
   },
   methods: {
+    /* A built in theme's name in the page's language, its manifest name when it has none */
+    themeName (theme) {
+      const key = `themePicker.themes.${theme?.id}`;
+      return this.$te(key) ? this.$t(key) : (theme?.name ?? '');
+    },
     previewSurfaceStyle (theme) {
       return { background: theme.colors.background };
     },
@@ -466,15 +481,7 @@ export default {
       }
     },
     initCustomFromActive () {
-      // Clone from the currently-selected manifest theme. Custom1
-      // itself is never in `this.themes` (it's runtime-registered),
-      // so when the active selection is 'custom1' but no customTheme
-      // prop exists (e.g. a stale settings row from before the API
-      // allowlist included customTheme), fall back to a baked-in
-      // theme so we don't no-op or clone a phantom.
-      const source = this.themes.find(t => t.id === this.modelValue && t.id !== 'custom1')
-        || this.themes.find(t => t.id === 'arkime-light')
-        || this.themes[0];
+      const source = this.customSource;
       const cloned = { dark: source.dark, colors: { ...source.colors } };
       this.$emit('update:customTheme', cloned);
       this.$emit('update:modelValue', 'custom1');

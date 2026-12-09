@@ -263,6 +263,10 @@ $t('search.timeRangeLabel')
 
 Vue I18n will automatically fall back to English if a translation is missing.
 
+### 5. Never Translate the Name Arkime
+
+Arkime stays Arkime in every language, including the x-pl test locale, and so do role names like `arkimeAdmin`. Where a language needs a case ending, add it after an apostrophe (Estonian `Arkime't`).
+
 ## 🔍 Advanced Usage
 
 ### 1. Pluralization (when needed)

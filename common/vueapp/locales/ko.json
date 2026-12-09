@@ -3306,6 +3306,18 @@
     "swatchHelp": "색상 견본을 클릭하여 편집하세요. 음영 변형(더 밝게/더 어둡게)은 자동으로 계산됩니다.",
     "editColor": "{color} 편집",
     "shareHelp": "이 테마 공유: 아래 코드를 복사하거나, 다른 사람의 코드를 붙여넣고 Enter 키를 누르면(또는 적용을 클릭하면) 불러옵니다.",
-    "copied": "복사됨"
+    "copied": "복사됨",
+    "themes": {
+      "arkime-light": "Arkime 라이트",
+      "arkime-dark": "Arkime 다크",
+      "purp": "Purp-Purp",
+      "blue": "블루",
+      "green": "그린",
+      "cotton-candy": "솜사탕",
+      "dark-2": "다크 2",
+      "dark-3": "다크 3",
+      "v7-modern-light": "V7 모던 라이트",
+      "v7-modern-dark": "V7 모던 다크"
+    }
   }
 }

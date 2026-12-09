@@ -35,6 +35,7 @@ There are three kinds of translations, see INTERNATIONALIZATION.md for the detai
    - Insert the missing key at the correct line number
    - Provide an appropriate translation for that language (translate the en.json value)
    - For x-pl.json, convert to Pig Latin style
+   - Never translate or alter the name Arkime, in any language and in x-pl too (no `Arkimeway`); role names like `arkimeAdmin` stay as they are. Where a language needs a case ending, add it after an apostrophe (Estonian `Arkime't`)
 4. After fixing, verify all files have the correct line count and all keys match
 
 ## Quick check script

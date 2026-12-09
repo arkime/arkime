@@ -3306,6 +3306,18 @@
     "swatchHelp": "Click a swatch to edit. Shade variants (lighter/darker) are computed automatically.",
     "editColor": "Edit {color}",
     "shareHelp": "Share this theme: copy the code below, or paste someone else's code and press Enter (or click Apply) to load it.",
-    "copied": "Copied"
+    "copied": "Copied",
+    "themes": {
+      "arkime-light": "Arkime Light",
+      "arkime-dark": "Arkime Dark",
+      "purp": "Purp-Purp",
+      "blue": "Blue",
+      "green": "Green",
+      "cotton-candy": "Cotton Candy",
+      "dark-2": "Dark 2",
+      "dark-3": "Dark 3",
+      "v7-modern-light": "V7 Modern Light",
+      "v7-modern-dark": "V7 Modern Dark"
+    }
   }
 }

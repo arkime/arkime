@@ -520,7 +520,7 @@ class Auth {
             return next();
           }
 
-          return res.serverError(403, 'Permission denied');
+          return res.serverError(403, 'Permission denied', 'api.users.permissionDenied');
         } catch (err) {
           if (ArkimeConfig.debug > 0) {
             console.log('ERROR - checking resource access:', err);
@@ -1989,7 +1989,7 @@ class Auth {
       userId = req.user.userId;
     } else if (!req.user.hasRole('usersAdmin') || (!req.url.toLowerCase().startsWith('/api/user/password') && Auth.#appAdminRole && !req.user.hasRole(Auth.#appAdminRole))) {
       // user is trying to get another user's settings without admin privilege
-      return res.serverError(403, 'Need admin privileges');
+      return res.serverError(403, 'Need admin privileges', 'api.viewer.needAdminPrivileges');
     } else {
       userId = req.query.userId;
     }
@@ -2006,7 +2006,7 @@ class Auth {
           req.settingUser = JSON.parse(JSON.stringify(req.user));
           delete req.settingUser.found;
         } else {
-          return res.serverError(403, 'Unknown user');
+          return res.serverError(403, 'Unknown user', 'api.users.unknownUser');
         }
 
         return next();

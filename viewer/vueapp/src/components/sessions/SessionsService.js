@@ -231,7 +231,7 @@ export default {
 
     const { options, error } = this.getReqOptions(url, 'POST', params, routeParams);
 
-    if (error) { return error; }
+    if (error) { throw error; }
 
     // add sort to params
     options.params.order = store.state.sortsParam;
@@ -253,7 +253,7 @@ export default {
   remove: async function (params, routeParams) {
     const { options, error } = this.getReqOptions('api/delete', 'POST', params, routeParams);
 
-    if (error) { return error; }
+    if (error) { throw error; }
 
     // add sort to params
     options.params.order = store.state.sortsParam;
@@ -272,7 +272,7 @@ export default {
     const cluster = params.cluster;
     const { options, error } = this.getReqOptions('api/sessions/send', 'POST', params, routeParams);
 
-    if (error) { return error; }
+    if (error) { throw error; }
 
     // add sort to params
     options.params.order = store.state.sortsParam;

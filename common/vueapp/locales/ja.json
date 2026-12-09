@@ -3306,6 +3306,18 @@
     "swatchHelp": "色見本をクリックして編集します。濃淡のバリエーション（明るい/暗い）は自動的に計算されます。",
     "editColor": "{color} を編集",
     "shareHelp": "このテーマを共有: 下のコードをコピーするか、他の人のコードを貼り付けて Enter キーを押す（または適用をクリックする）と読み込まれます。",
-    "copied": "コピーしました"
+    "copied": "コピーしました",
+    "themes": {
+      "arkime-light": "Arkime ライト",
+      "arkime-dark": "Arkime ダーク",
+      "purp": "Purp-Purp",
+      "blue": "ブルー",
+      "green": "グリーン",
+      "cotton-candy": "コットンキャンディ",
+      "dark-2": "ダーク 2",
+      "dark-3": "ダーク 3",
+      "v7-modern-light": "V7 モダン ライト",
+      "v7-modern-dark": "V7 モダン ダーク"
+    }
   }
 }

@@ -465,7 +465,7 @@ export default {
             return callback(null, response);
           } catch (error) {
             console.error('Error loading data for metric:', headerName, error);
-            return callback(new Error(this.$t('errors.loadingFailed')));
+            return callback(new Error(self.$t('errors.loadingFailed')));
           }
         }, headerName);
       }

@@ -1296,9 +1296,10 @@ def shown_strings(dash):
 def pig_latin(text):
     """The x-pl pseudo translation, the way the viewer's x-pl locale reads:
     a word's leading consonants moved to its end plus ay (way after a vowel),
-    leaving ${variables} and what isn't a word as they are."""
+    leaving ${variables}, the name Arkime and what isn't a word as they are."""
     def word(m):
         w = m.group(0)
+        if w == 'Arkime': return w
         lead = re.match(r'[^aeiouAEIOU]*', w).group(0)
         if not lead: out = w + 'way'
         elif lead == w: out = w + 'ay'

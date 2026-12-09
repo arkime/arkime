@@ -3306,6 +3306,18 @@
     "swatchHelp": "Cliquez sur un échantillon pour le modifier. Les nuances (plus claires/plus sombres) sont calculées automatiquement.",
     "editColor": "Modifier {color}",
     "shareHelp": "Partagez ce thème : copiez le code ci-dessous, ou collez le code de quelqu'un d'autre et appuyez sur Entrée (ou cliquez sur Appliquer) pour le charger.",
-    "copied": "Copié"
+    "copied": "Copié",
+    "themes": {
+      "arkime-light": "Arkime Clair",
+      "arkime-dark": "Arkime Sombre",
+      "purp": "Purp-Purp",
+      "blue": "Bleu",
+      "green": "Vert",
+      "cotton-candy": "Barbe à Papa",
+      "dark-2": "Sombre 2",
+      "dark-3": "Sombre 3",
+      "v7-modern-light": "V7 Moderne Clair",
+      "v7-modern-dark": "V7 Moderne Sombre"
+    }
   }
 }

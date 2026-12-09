@@ -309,7 +309,7 @@ $json = cont3xtPutToken("/api/linkGroup/$id?arkimeRegressionUser=sac-test", to_j
   }],
   creator => "sac-test"
 }), $token2);
-eq_or_diff($json, from_json('{"success": false, "text": "Permission denied"}'));
+eq_or_diff($json, from_json('{"success": false, "text": "Permission denied", "i18n": "api.users.permissionDenied"}'));
 
 # can't transfer ownership to invalid user
 $json = cont3xtPutToken("/api/linkGroup/$id", to_json({
@@ -763,7 +763,7 @@ eq_or_diff($json, from_json('{"overviews":[{"creator":"anonymous","_editable":tr
 $json = cont3xtPutToken("/api/overview/$id?arkimeRegressionUser=sac-test", to_json({
     creator => "sac-test"
 }), $token2);
-eq_or_diff($json, from_json('{"success": false, "text": "Permission denied"}'));
+eq_or_diff($json, from_json('{"success": false, "text": "Permission denied", "i18n": "api.users.permissionDenied"}'));
 
 # can't transfer ownership to invalid user
 $json = cont3xtPutToken("/api/overview/$id", to_json({
@@ -1319,7 +1319,7 @@ is (scalar @{$json->{views}}, 2);
 $json = cont3xtPutToken("/api/view/$id?arkimeRegressionUser=sac-test", to_json({
     creator => "sac-test"
 }), $token2);
-eq_or_diff($json, from_json('{"success": false, "text": "Permission denied"}'));
+eq_or_diff($json, from_json('{"success": false, "text": "Permission denied", "i18n": "api.users.permissionDenied"}'));
 
 # can't transfer ownership to invalid user
 $json = cont3xtPutToken("/api/view/$id", to_json({

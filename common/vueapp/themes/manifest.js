@@ -11,6 +11,8 @@ SPDX-License-Identifier: Apache-2.0
  * Each theme entry has the shape Vuetify 3's createVuetify({ theme })
  * expects:
  *   { id, name, dark: boolean, colors: { <vuetify-key>: '#hex' } }
+ * The theme picker shows a theme by its themePicker.themes.<id> locale key,
+ * name is the English fallback, so a new theme needs that key in every locale.
  *
  * Color-key naming conventions (kebab-case so Vuetify emits
  * --v-theme-{key}: r,g,b verbatim):

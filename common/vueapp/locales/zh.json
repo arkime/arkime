@@ -3306,6 +3306,18 @@
     "swatchHelp": "点击色块进行编辑。深浅变体（更浅/更深）会自动计算。",
     "editColor": "编辑 {color}",
     "shareHelp": "分享此主题：复制下面的代码，或粘贴他人的代码并按 Enter（或点击应用）加载。",
-    "copied": "已复制"
+    "copied": "已复制",
+    "themes": {
+      "arkime-light": "Arkime 浅色",
+      "arkime-dark": "Arkime 深色",
+      "purp": "Purp-Purp",
+      "blue": "蓝色",
+      "green": "绿色",
+      "cotton-candy": "棉花糖",
+      "dark-2": "深色 2",
+      "dark-3": "深色 3",
+      "v7-modern-light": "V7 现代浅色",
+      "v7-modern-dark": "V7 现代深色"
+    }
   }
 }

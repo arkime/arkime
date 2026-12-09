@@ -3306,6 +3306,18 @@
     "swatchHelp": "Klicken Sie auf ein Farbfeld, um es zu bearbeiten. Schattierungen (heller/dunkler) werden automatisch berechnet.",
     "editColor": "{color} bearbeiten",
     "shareHelp": "Dieses Thema teilen: Kopieren Sie den Code unten oder fügen Sie den Code von jemand anderem ein und drücken Sie die Eingabetaste (oder klicken Sie auf Anwenden), um ihn zu laden.",
-    "copied": "Kopiert"
+    "copied": "Kopiert",
+    "themes": {
+      "arkime-light": "Arkime Hell",
+      "arkime-dark": "Arkime Dunkel",
+      "purp": "Purp-Purp",
+      "blue": "Blau",
+      "green": "Grün",
+      "cotton-candy": "Zuckerwatte",
+      "dark-2": "Dunkel 2",
+      "dark-3": "Dunkel 3",
+      "v7-modern-light": "V7 Modern Hell",
+      "v7-modern-dark": "V7 Modern Dunkel"
+    }
   }
 }

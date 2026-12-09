@@ -1552,7 +1552,7 @@
     "roleAssigners": "Rolli määrajad",
     "roleAssignersTip": "Need kasutajad saavad seda rolli teistele kasutajatele määrata.",
     "lastUsed": "Viimati kasutatud",
-    "lastUsedTip": "Viimane kord, kui see konto Arkimet kasutas",
+    "lastUsedTip": "Viimane kord, kui see konto Arkime't kasutas",
     "newPasswordMsg": "Sa pead sisestama uue parooli",
     "confirmPasswordMsg": "Sa pead kinnitama oma uue parooli",
     "mismatchedPasswordMsg": "Sinu uus parool ja kinnitus ei vasta",
@@ -2834,7 +2834,7 @@
       "useRawValueActions": "Kasuta toor-väärtustoiminguid",
       "format": "Vorming:",
       "csvHelpHtml": "Read on eraldatud reavahetustega (<code>\\n</code>). Lahtrid on eraldatud komadega (<code>,</code>). Kommentaarid on eraldatud <code>#</code>-ga ja peaksid olema rea alguses.",
-      "pushWaitTime": "Märkus: Teie muudatuste Arkimesse jõudmine võib võtta kuni 3 minutit",
+      "pushWaitTime": "Märkus: Teie muudatuste Arkime'sse jõudmine võib võtta kuni 3 minutit",
       "removeValueAction": "Eemalda väärtustoiming",
       "toggleAdvancedOptions": "Lülita täpsemad valikud",
       "addValueAction": "Loo uus väärtustoiming",
@@ -3306,6 +3306,18 @@
     "swatchHelp": "Muutmiseks klõpsa värviruudul. Varjundid (heledam/tumedam) arvutatakse automaatselt.",
     "editColor": "Muuda {color}",
     "shareHelp": "Jaga seda teemat: kopeeri allolev kood või kleebi kellegi teise kood ja vajuta Enter (või klõpsa Rakenda), et see laadida.",
-    "copied": "Kopeeritud"
+    "copied": "Kopeeritud",
+    "themes": {
+      "arkime-light": "Arkime Hele",
+      "arkime-dark": "Arkime Tume",
+      "purp": "Purp-Purp",
+      "blue": "Sinine",
+      "green": "Roheline",
+      "cotton-candy": "Suhkruvatt",
+      "dark-2": "Tume 2",
+      "dark-3": "Tume 3",
+      "v7-modern-light": "V7 Moodne Hele",
+      "v7-modern-dark": "V7 Moodne Tume"
+    }
   }
 }

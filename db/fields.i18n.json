@@ -4706,7 +4706,7 @@
       },
       "crypto.kex": {
         "name": "Eykay Exchangeway",
-        "help": "Uantumqay esistanceray ofway ethay eykay exchangeway ethay otway idessay agreedway onway: assicalclay (onenay), idhybray (ostpay-uantumqay ombinedcay ithway assicalclay), pqcay (ostpay-uantumqay aloneway) orway unknownway (away ethodmay Arkimeway ashay onay amenay orfay)"
+        "help": "Uantumqay esistanceray ofway ethay eykay exchangeway ethay otway idessay agreedway onway: assicalclay (onenay), idhybray (ostpay-uantumqay ombinedcay ithway assicalclay), pqcay (ostpay-uantumqay aloneway) orway unknownway (away ethodmay Arkime ashay onay amenay orfay)"
       },
       "crypto.kex.offer": {
         "name": "Eykay Exchangeway Offeredway",
@@ -4754,7 +4754,7 @@
       },
       "file": {
         "name": "Ilenamefay",
-        "help": "Arkimeway offlineway appcay ilenamefay"
+        "help": "Arkime offlineway appcay ilenamefay"
       },
       "host": {
         "name": "Allway Osthay ieldsfay",
@@ -4769,8 +4769,8 @@
         "help": "Ethay amenay ofway ethay acketpay earchsay objay atthay atchedmay isthay essionsay"
       },
       "id": {
-        "name": "Arkimeway IDway",
-        "help": "Arkimeway IDway orfay ethay essionsay"
+        "name": "Arkime IDway",
+        "help": "Arkime IDway orfay ethay essionsay"
       },
       "initRTT": {
         "name": "Initialway RTTay",
@@ -4809,8 +4809,8 @@
         "help": "Ourcesay ethernetway acmay addressesway etsay orfay essionsay"
       },
       "node": {
-        "name": "Arkimeway Odenay",
-        "help": "Arkimeway odenay amenay ethay essionsay asway ecordedray onway"
+        "name": "Arkime Odenay",
+        "help": "Arkime odenay amenay ethay essionsay asway ecordedray onway"
       },
       "ntlm.dnsComputerName": {
         "name": "DNSay Omputercay",
@@ -4957,8 +4957,8 @@
         "help": "Earchsay allway irray ieldsfay"
       },
       "rootId": {
-        "name": "Arkimeway Ootray IDway",
-        "help": "Arkimeway IDway ofway ethay irstfay essionsay inway away ultimay essionsay eamstray"
+        "name": "Arkime Ootray IDway",
+        "help": "Arkime IDway ofway ethay irstfay essionsay inway away ultimay essionsay eamstray"
       },
       "scrubbed.by": {
         "name": "Ubbedscray Byay",
@@ -4981,8 +4981,8 @@
         "help": "EoIPgay ASNway Amenay alculatedcay omfray ethay ourcesay IPway"
       },
       "srcNode": {
-        "name": "Arkimeway Ourcesay Odenay",
-        "help": "Ourcesay Arkimeway odenay amenay ethay essionsay asway ecordedray onway enwhay usingway endsay otay usterclay"
+        "name": "Arkime Ourcesay Odenay",
+        "help": "Ourcesay Arkime odenay amenay ethay essionsay asway ecordedray onway enwhay usingway endsay otay usterclay"
       },
       "starttime": {
         "name": "Artstay Imetay",
@@ -5078,7 +5078,7 @@
       },
       "view": {
         "name": "Iewvay Amenay",
-        "help": "Arkimeway iewvay amenay"
+        "help": "Arkime iewvay amenay"
       },
       "vlan": {
         "name": "ANvlay",
@@ -5169,7 +5169,7 @@
       "session.payload8": "Ayloadpay8",
       "session.psh": "PSHay",
       "session.rst": "RSTay",
-      "session.scrubbedBy": "Ybay Arkimeway useray {user} atway {time}",
+      "session.scrubbedBy": "Ybay Arkime useray {user} atway {time}",
       "session.socksDst": "Ockssay Dstay",
       "session.socksHost": "Ockssay Osthay",
       "session.src": "Srcay",
