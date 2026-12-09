@@ -1134,9 +1134,10 @@
     ],
     "srcTTLCnt" : 1,
     "tags" : [
+     "modbus:bad-header",
      "zeek:intel"
     ],
-    "tagsCnt" : 1,
+    "tagsCnt" : 2,
     "tcpSynAckValidated" : true,
     "tcpSynValidated" : true,
     "tcpflags" : {

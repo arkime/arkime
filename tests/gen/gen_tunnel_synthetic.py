@@ -13,7 +13,8 @@ Moved from gen_arkime_synthetic.py, with the times they had there:
   - mpls: one MPLS label over an echo request
   - pppoe: PPPoE carrying IPv4
   - ether_8909: Cisco metadata, a six byte header ahead of an inner frame
-  - gre_erspan: a TCP SYN mirrored through ERSPAN in GRE
+  - gre_erspan: a TCP SYN mirrored through ERSPAN in GRE, with an ERSPAN
+    header that is 4 bytes short, so the session is corrupt-ip
   - vxlan_gpe: VXLAN on the GPE port
   - udp_tunnel_port_fallback (2 sessions, 4 packets)
   - gre_undecodable (2 sessions, 4 packets)
@@ -363,12 +364,14 @@ def sec_geneve_with_vni():
 
 
 def sec_gre_erspan():
-    """A TCP SYN mirrored through ERSPAN, which rides in GRE with a key and
-    wraps the captured frame in a session header"""
+    """A TCP SYN mirrored through ERSPAN, which rides in GRE with a sequence number.
+    The ERSPAN header here is only its first 4 bytes, not the 8 it should be, so the
+    captured frame is read from 4 bytes in and the session is corrupt-ip. A whole
+    header is covered by gre-erspan.pcap and gre-erspan-vxlan.pcap."""
     tcp = struct.pack('>HHIIHHHH', 80, 12345, 0, 0, 0x5002, 8192, 0x0534, 0)
     frame = _eth(MAC_SERVER, MAC_CLIENT, 0x0800,
                  _ip4_raw('172.17.1.1', '172.17.1.2', 6, tcp))
-    erspan = struct.pack('>HH', 0x1000, 100) + frame   # version 1, session 100
+    erspan = struct.pack('>HH', 0x1000, 100) + frame   # version 1, session 100, the last 4 bytes left off
     return [rec(1737752707, 0,
                 _eth_ip('10.5.10.100', '10.5.10.1', MAC_CLIENT, MAC_SERVER,
                         47, _gre(0x88be, erspan, sequence=1)))]

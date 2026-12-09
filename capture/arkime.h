@@ -562,6 +562,10 @@ typedef struct {
     uint8_t  flags;
 } ArkimeParserBuf_t;
 
+// Parsers may set this in flags once a message decodes, the stream is then known to be
+// the protocol and a bad message is skipped by its length instead of unregistering
+#define ARKIME_PARSER_BUF_FLAG_DECODED 0x80
+
 /******************************************************************************/
 struct arkime_pcap_timeval {
     uint32_t tv_sec;               /* seconds */

@@ -23,6 +23,8 @@ typedef struct {
     uint8_t   sawBanner;
     uint8_t   sawCommand;
     uint8_t   startTls;     // 1 client sent AUTH TLS/SSL, 2 server said 234
+    uint8_t   sawHelo;      // client opened with HELO/EHLO/LHLO, 1 waiting for the server, 2 it was rejected
+    uint8_t   skipLine[2];  // dropping the rest of a line that was too long
 } FTPInfo_t;
 
 /******************************************************************************/
@@ -49,9 +51,12 @@ LOCAL int ftp_process_client_line(FTPInfo_t *ftp, ArkimeSession_t *session, cons
     }
     cmd[cmdLen] = 0;
 
-    // SMTP that was classified as FTP, only before any FTP command
-    if (!ftp->sawCommand && (strcmp(cmd, "HELO") == 0 || strcmp(cmd, "EHLO") == 0 || strcmp(cmd, "LHLO") == 0))
-        return 1;
+    // Could be SMTP that was classified as FTP, only before any FTP command,
+    // the server's reply decides
+    if (!ftp->sawCommand && (strcmp(cmd, "HELO") == 0 || strcmp(cmd, "EHLO") == 0 || strcmp(cmd, "LHLO") == 0)) {
+        ftp->sawHelo = 1;
+        return 0;
+    }
 
     ftp->sawCommand = 1;
 
@@ -94,14 +99,27 @@ LOCAL int ftp_process_client_line(FTPInfo_t *ftp, ArkimeSession_t *session, cons
     return 0;
 }
 /******************************************************************************/
-LOCAL void ftp_process_server_line(FTPInfo_t *ftp, ArkimeSession_t *session, const char *line, int len)
+// Returns 1 when the server shows this is SMTP after all
+LOCAL int ftp_process_server_line(FTPInfo_t *ftp, ArkimeSession_t *session, const char *line, int len)
 {
     if (len < 4)
-        return;
+        return 0;
     if (!isdigit((uint8_t)line[0]) || !isdigit((uint8_t)line[1]) || !isdigit((uint8_t)line[2]))
-        return;
+        return 0;
 
     int code = (line[0] - '0') * 100 + (line[1] - '0') * 10 + (line[2] - '0');
+
+    // SMTP accepts HELO with 250, or rejects it with an enhanced status code
+    // (RFC 3463) right after the reply code, an FTP server rejects it plainly
+    if (ftp->sawHelo == 1 && code != 220) {
+        if (code == 250 || (len >= 9 && line[4] == line[0] && line[5] == '.' && isdigit((uint8_t)line[6])))
+            return 1;
+        ftp->sawHelo = 2;
+    } else if (ftp->sawHelo == 2 && (code == 230 || code == 331)) {
+        // An FTP login reply, SMTP has neither, the smtp classifier took the HELO
+        arkime_session_rm_protocol(session, "smtp");
+        ftp->sawHelo = 0;
+    }
     arkime_field_int_add(responseCodeField, session, code);
 
     // Only AUTH is answered with 234, so the reply to an earlier pipelined
@@ -128,6 +146,7 @@ LOCAL void ftp_process_server_line(FTPInfo_t *ftp, ArkimeSession_t *session, con
             ftp->sawBanner = 1;
         }
     }
+    return 0;
 }
 /******************************************************************************/
 LOCAL int ftp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int remaining, int which)
@@ -143,32 +162,34 @@ LOCAL int ftp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
 
     while (remaining > 0) {
         const uint8_t *lineEnd = memchr(data, '\n', remaining);
-        int chunkLen;
+        int chunkLen = lineEnd ? lineEnd - data : remaining;
 
-        if (!lineEnd) {
-            if (buf->len + remaining > FTP_LINE_MAX) {
+        // A line too long to be FTP is dropped up to its newline
+        if (ftp->skipLine[which] || buf->len + chunkLen > FTP_LINE_MAX) {
+            if (!ftp->skipLine[which]) {
+                arkime_session_add_tag(session, "ftp:line-too-long");
                 g_string_truncate(buf, 0);
-                return ARKIME_PARSER_UNREGISTER;
             }
-            g_string_append_len(buf, (const char *)data, remaining);
-            return 0;
+            ftp->skipLine[which] = !lineEnd;
+            if (!lineEnd)
+                return 0;
+            remaining -= chunkLen + 1;
+            data = lineEnd + 1;
+            continue;
         }
 
-        chunkLen = lineEnd - data;
-        if (buf->len + chunkLen > FTP_LINE_MAX) {
-            g_string_truncate(buf, 0);
-            return ARKIME_PARSER_UNREGISTER;
-        }
         g_string_append_len(buf, (const char *)data, chunkLen);
+        if (!lineEnd)
+            return 0;
 
         int lineLen = buf->len;
         if (lineLen > 0 && buf->str[lineLen - 1] == '\r')
             lineLen--;
 
         if (lineLen > 0) {
-            if (isServer) {
-                ftp_process_server_line(ftp, session, buf->str, lineLen);
-            } else if (ftp_process_client_line(ftp, session, buf->str, lineLen)) {
+            int smtp = isServer ? ftp_process_server_line(ftp, session, buf->str, lineLen)
+                       : ftp_process_client_line(ftp, session, buf->str, lineLen);
+            if (smtp) {
                 arkime_field_free_one(session, bannerField);
                 arkime_field_free_one(session, commandField);
                 arkime_field_free_one(session, filenameField);

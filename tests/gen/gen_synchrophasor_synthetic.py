@@ -305,10 +305,104 @@ def sec_cfg3():
     return out
 
 
+def sec_resync():
+    # A frame that doesn't decode doesn't end parsing (Ethernet linktype):
+    #   1. 10.0.4.1:50002 -> 10.0.4.2:4712 TCP command frame 2 (turn on), 20 bytes with
+    #      no sync byte, then command frame 5 (send CFG-2). Expect cmd 2 and 5
+    #   2. 10.0.5.1:4713 -> 10.0.5.2:4712 UDP command frame 2, a datagram with no sync
+    #      byte, then command frame 5. Expect cmd 2 and 5
+    #   3. 10.0.6.1:50003 -> 10.0.6.2:4712 TCP command frame 2, a 9000 byte data frame,
+    #      over the 8192 Arkime buffers, then command frame 5. Expect cmd 2 and 5 and the
+    #      tag synchrophasor:frame-too-long
+    TS_START = 1700008100.0
+    CLI_MAC = bytes.fromhex('02aa00001101')
+    SRV_MAC = bytes.fromhex('02aa00001102')
+
+    def csum(data):
+        if len(data) & 1:
+            data += b'\0'
+        s = sum(struct.unpack('>%dH' % (len(data) // 2), data))
+        while s >> 16:
+            s = (s & 0xffff) + (s >> 16)
+        return (~s) & 0xffff
+
+    def crc_ccitt(data):
+        crc = 0xffff
+        for b in data:
+            crc ^= b << 8
+            for _ in range(8):
+                crc = ((crc << 1) ^ 0x1021) if crc & 0x8000 else crc << 1
+                crc &= 0xffff
+        return crc
+
+    def command(cmd):
+        frame = struct.pack('>BBHHII', 0xaa, 0x41, 18, 7, 1700008100, 0) + struct.pack('>H', cmd)
+        return frame + struct.pack('>H', crc_ccitt(frame))
+
+    def ip(src, dst, proto, body):
+        hdr = struct.pack('>BBHHHBBH4s4s', 0x45, 0, 20 + len(body), 1, 0, 64, proto, 0,
+                          bytes(map(int, src.split('.'))), bytes(map(int, dst.split('.'))))
+        return hdr[:10] + struct.pack('>H', csum(hdr)) + hdr[12:] + body
+
+    def eth_ip_tcp(src, dst, smac, dmac, sport, dport, seq, ack, flags, payload=b''):
+        tcp = struct.pack('>HHIIBBHHH', sport, dport, seq, ack, 0x50, flags, 8192, 0, 0)
+        pseudo = bytes(map(int, src.split('.'))) + bytes(map(int, dst.split('.'))) + struct.pack('>BBH', 0, 6, 20 + len(payload))
+        tcp = tcp[:16] + struct.pack('>H', csum(pseudo + tcp + payload)) + tcp[18:]
+        return dmac + smac + b'\x08\x00' + ip(src, dst, 6, tcp + payload)
+
+    def eth_ip_udp(src, dst, smac, dmac, sport, dport, payload):
+        udp = struct.pack('>HHHH', sport, dport, 8 + len(payload), 0)
+        pseudo = bytes(map(int, src.split('.'))) + bytes(map(int, dst.split('.'))) + struct.pack('>BBH', 0, 17, 8 + len(payload))
+        udp = udp[:6] + struct.pack('>H', csum(pseudo + udp + payload)) + payload
+        return dmac + smac + b'\x08\x00' + ip(src, dst, 17, udp)
+
+    junk = bytes([0x55]) * 20
+    cli, srv, cport, sport = '10.0.4.1', '10.0.4.2', 50002, 4712
+    cseq, sseq = 0x1000, 0x2000
+    pkts = [eth_ip_tcp(cli, srv, CLI_MAC, SRV_MAC, cport, sport, cseq, 0, 0x02)]
+    cseq += 1
+    pkts.append(eth_ip_tcp(srv, cli, SRV_MAC, CLI_MAC, sport, cport, sseq, cseq, 0x12))
+    sseq += 1
+    pkts.append(eth_ip_tcp(cli, srv, CLI_MAC, SRV_MAC, cport, sport, cseq, sseq, 0x10))
+    for payload in (command(2), junk, command(5)):
+        pkts.append(eth_ip_tcp(cli, srv, CLI_MAC, SRV_MAC, cport, sport, cseq, sseq, 0x18, payload))
+        cseq += len(payload)
+    pkts.append(eth_ip_tcp(cli, srv, CLI_MAC, SRV_MAC, cport, sport, cseq, sseq, 0x11))
+    pkts.append(eth_ip_tcp(srv, cli, SRV_MAC, CLI_MAC, sport, cport, sseq, cseq + 1, 0x11))
+    pkts.append(eth_ip_tcp(cli, srv, CLI_MAC, SRV_MAC, cport, sport, cseq + 1, sseq + 1, 0x10))
+
+    for payload in (command(2), junk, command(5)):
+        pkts.append(eth_ip_udp('10.0.5.1', '10.0.5.2', CLI_MAC, SRV_MAC, 4713, 4712, payload))
+
+    big = struct.pack('>BBHHII', 0xaa, 0x01, 9000, 7, 1700008100, 0) + bytes(9000 - 16)
+    big += struct.pack('>H', crc_ccitt(big))
+    stream = command(2) + big + command(5)
+    cli, srv, cport = '10.0.6.1', '10.0.6.2', 50003
+    cseq, sseq = 0x3000, 0x4000
+    pkts.append(eth_ip_tcp(cli, srv, CLI_MAC, SRV_MAC, cport, sport, cseq, 0, 0x02))
+    cseq += 1
+    pkts.append(eth_ip_tcp(srv, cli, SRV_MAC, CLI_MAC, sport, cport, sseq, cseq, 0x12))
+    sseq += 1
+    pkts.append(eth_ip_tcp(cli, srv, CLI_MAC, SRV_MAC, cport, sport, cseq, sseq, 0x10))
+    for i in range(0, len(stream), 1460):
+        pkts.append(eth_ip_tcp(cli, srv, CLI_MAC, SRV_MAC, cport, sport, cseq, sseq, 0x18, stream[i:i + 1460]))
+        cseq += len(stream[i:i + 1460])
+
+    out = b''
+    ts = TS_START
+    for p in pkts:
+        sec = int(ts)
+        usec = int(round((ts - sec) * 1e6))
+        out += struct.pack('<IIII', sec, usec, len(p), len(p)) + p
+        ts += 0.05
+    return out
+
+
 def main():
     outpath = sys.argv[1] if len(sys.argv) > 1 else 'pcap/synchrophasor_synthetic.pcap'
     out = legacy()
     out += sec_cfg3()
+    out += sec_resync()
     with open(outpath, 'wb') as f:
         f.write(out)
     print('Created ' + outpath)

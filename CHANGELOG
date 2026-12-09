@@ -169,6 +169,12 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4563 Fix fragments from different VXLAN or GENEVE networks that use the same addresses being mixed together, and vni being the innermost id instead of the outermost when VXLAN or GENEVE is nested
   - #4563 Fix capture aborting when a Python ethernet or IP callback runs inside another, as it does for a nested encapsulation
   - #4563 With sessionIdTracking vlan or vni, _dropBySrc, _dropByDst and _dropBySession now only drop in the vlan or vni the session was in, a saved drops file from before isn't loaded
+  - #4564 Fix DNS, Modbus, EtherNet/IP, Diameter, SNMP, PANA, Synchrophasor and STUN sessions losing fields after one malformed message, some now tagged such as modbus:bad-header
+  - #4564 Fix M3UA sessions losing SCCP, TCAP and CAMEL fields after an unparsed or malformed message
+  - #4564 Fix SMB sessions losing file names after a large read or write
+  - #4564 Fix STUN sessions losing TURN peer addresses after relayed data, and DTLS sessions losing the certificate after STUN or a stray record
+  - #4564 Tag HTTP sessions http:parse-error when a malformed request or response stops parsing
+  - #4564 Fix FTP sessions losing fields after a line over 4 KB or a client HELO
 ## Viewer
   - #4456 Add a connection circle widget and SPI Graph type, hosts on a ring with an arc between each talking pair
   - #4456 Fix the settings editor resetting a connections widget or graph sample size to 100

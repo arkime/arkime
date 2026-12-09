@@ -3676,6 +3676,26 @@ def sec_dns_https_trailing_empty_param():
     return build()
 
 
+# subjectAltName (alt.example.test) BEFORE keyUsage = keyCertSign only
+_CERT_SAN_THEN_CERTSIGN = bytes.fromhex(
+    '308201e43082014da003020102020411223344300d06092a864886f70d01010b'
+    '0500301e311c301a06035504030c1373616e2d6265666f72652d6b6579757361'
+    '6765301e170d3234303130313030303030305a170d3334303130313030303030'
+    '305a301e311c301a06035504030c1373616e2d6265666f72652d6b6579757361'
+    '676530819f300d06092a864886f70d010101050003818d0030818902818100d0'
+    'ea4a40a365455a9cc89453abd70723f9c02b4572c9e51f4614a862c942724696'
+    '671ca4e9360d52790187a37034cd1eb06caa0074e4458fcccc4b489bd633932b'
+    'f9faa2f6f52e0616727070b3d6bfca4e04637e0c5ce862d61de82fac3d4ab37d'
+    '901ce4a7245a1a6324161e0a58814469b78e9113236883e376e706bbdc92b302'
+    '03010001a32f302d301b0603551d11041430128210616c742e6578616d706c65'
+    '2e74657374300e0603551d0f0101ff040403020204300d06092a864886f70d01'
+    '010b05000381810054f821cddd71009f4fa0bb250229acfad7fb8ee0e7dac4e0'
+    '8671da3734228b20c400a7101fd0b104f7d414d1cbf70ee170e6cb50a3f9b55e'
+    '64a0390033689fd607797125ade043e10e31ae75fa8fdacf5eef9700b466ef27'
+    '70257242b871f7a002b3a9e25f1263d5c540a30937cc55bca032b89426789d7c'
+    '32a2362061e7a7d6')
+
+
 def sec_certs_keyusage():
     # Append two TLS sessions with special keyUsage certificates to
     # tests/pcap/arkime_synthetic.pcap (Ethernet linktype).
@@ -3693,24 +3713,7 @@ def sec_certs_keyusage():
     CLI_MAC = bytes.fromhex('02aa00000901')
     SRV_MAC = bytes.fromhex('02aa00000902')
 
-    # subjectAltName (alt.example.test) BEFORE keyUsage = keyCertSign only
-    CERT_SAN_THEN_CERTSIGN = bytes.fromhex(
-        '308201e43082014da003020102020411223344300d06092a864886f70d01010b'
-        '0500301e311c301a06035504030c1373616e2d6265666f72652d6b6579757361'
-        '6765301e170d3234303130313030303030305a170d3334303130313030303030'
-        '305a301e311c301a06035504030c1373616e2d6265666f72652d6b6579757361'
-        '676530819f300d06092a864886f70d010101050003818d0030818902818100d0'
-        'ea4a40a365455a9cc89453abd70723f9c02b4572c9e51f4614a862c942724696'
-        '671ca4e9360d52790187a37034cd1eb06caa0074e4458fcccc4b489bd633932b'
-        'f9faa2f6f52e0616727070b3d6bfca4e04637e0c5ce862d61de82fac3d4ab37d'
-        '901ce4a7245a1a6324161e0a58814469b78e9113236883e376e706bbdc92b302'
-        '03010001a32f302d301b0603551d11041430128210616c742e6578616d706c65'
-        '2e74657374300e0603551d0f0101ff040403020204300d06092a864886f70d01'
-        '010b05000381810054f821cddd71009f4fa0bb250229acfad7fb8ee0e7dac4e0'
-        '8671da3734228b20c400a7101fd0b104f7d414d1cbf70ee170e6cb50a3f9b55e'
-        '64a0390033689fd607797125ade043e10e31ae75fa8fdacf5eef9700b466ef27'
-        '70257242b871f7a002b3a9e25f1263d5c540a30937cc55bca032b89426789d7c'
-        '32a2362061e7a7d6')
+    CERT_SAN_THEN_CERTSIGN = _CERT_SAN_THEN_CERTSIGN
 
     # keyUsage extension = keyCertSign only (bits 03 02 02 04)
     CERT_CERTSIGN = bytes.fromhex(
@@ -8558,6 +8561,270 @@ def sec_sslv2_resumed():
     ])
 
 
+def sec_parser_resync():
+    # Append sessions where one bad message mustn't end the parser for the rest of the
+    # session (Ethernet linktype, 10.9.164.x - 10.9.170.x):
+    #   1. 10.9.164.1:50440 -> :53 DNS over TCP, a query, a 12 byte header only message,
+    #      then a query for after-short.example. Expect both names and the tag
+    #      dns:tcp-message-too-short
+    #   2. 10.9.165.1:50441 -> :445 SMB2 CREATE before-big-write.txt, a 10000 byte WRITE
+    #      whose NetBIOS header ends a segment and whose SMB2 header is split over two,
+    #      then CREATE after-big-write.txt. Expect both filenames
+    #   3. 10.9.166.1:50442 -> :3478 UDP TURN Allocate and its answer, a ChannelData
+    #      datagram, then CreatePermission for peer 192.0.2.77, then a datagram starting
+    #      0x2c, a DTLS 1.3 record, whose length fits classic STUN and that has a SOFTWARE
+    #      attribute. Expect the peer address and only the software resync-client
+    #   4. 10.9.167.1:50443 -> :4433 UDP DTLS ClientHello, an application data record from
+    #      the server side before its flight, then the ServerHello and Certificate. Expect
+    #      the certificate, alt name alt.example.test
+    #   5. 10.9.168.1:50444 -> :2121 FTP, a 5000 byte SITE line over four segments, then
+    #      STOR after-long-line.txt. Expect the filename and the tag ftp:line-too-long
+    #   6. 10.9.169.1:50445 -> :2121 FTP whose client opens with HELO, answered 500, then
+    #      logs in as helouser and RETRs after-helo.bin. Expect ftp with that user and file
+    #   7. 10.9.170.1:50446 -> :161 SNMPv2c GetRequest community public, a datagram that
+    #      isn't SNMP, then one with community afterjunk. Expect both communities
+    #   8. 10.9.171.1:50447 -> :445 SMB2 CREATE whose name makes it over 8 KB, then CREATE
+    #      after-big-create.txt. Expect only after-big-create.txt and the tag
+    #      smb:message-too-long
+    #   9. 10.9.172.1:50448 -> :2525 a banner that doesn't say SMTP, so it's classified
+    #      ftp, then EHLO answered 250 and MAIL FROM. Expect smtp and no ftp
+    #  10. 10.9.173.1:50449 -> :2525 the same banner, EHLO answered 550 5.7.1. Expect smtp
+    #      and no ftp
+    #  11. 10.9.174.1:50450 -> :4433 UDP DTLS ClientHello, ServerHello, a STUN binding
+    #      request from the client, then the server's Certificate. Expect the certificate,
+    #      alt name alt.example.test
+    #  12. 10.9.175.1:50451 -> :3478 STUN over TCP, a Binding request, a 9000 byte one,
+    #      over the 8192 Arkime buffers, then one with SOFTWARE after-big-tcp. Expect that
+    #      software and the tag stun:message-too-long
+    #  13. 10.9.176.1:50453 -> :4433 UDP DTLS ClientHello, a HelloVerifyRequest, an
+    #      application data record from the client, the ClientHello again with the cookie,
+    #      the ServerHello and Certificate, then a handshake record in epoch 1 whose bytes
+    #      look like a ClientHello with other ciphers. Expect the certificate and one JA4
+    #  14. 10.9.177.1:50454 -> :80 HTTP GET /before, a GET /bad with the header name @X,
+    #      then GET /after on the same connection. Expect /before and the tag
+    #      http:parse-error
+    #  15. 10.9.178.1:50455 -> :2121 FTP that opens with HELO, answered 500, logs in, then
+    #      sends MAIL FROM and RCPT TO, both answered 500. Expect ftp only, no email fields
+    #  16. 10.9.179.1:50456 -> :80 HTTP GET /lf whose header line ends in CR with no LF,
+    #      then GET /after-lf. Expect /lf and the tag http:parse-error
+    TS_START = 1700076000.0
+    out = b''
+    cmac = bytes.fromhex('02aa00016401')
+    smac = bytes.fromhex('02aa00016402')
+
+    # 1: DNS over TCP
+    def tcpdns(msg):
+        return struct.pack('>H', len(msg)) + msg
+
+    out += _tcp_session('10.9.164.1', '10.9.164.2', 50440, 53, TS_START, [
+        ('c', tcpdns(_dns_query(0x6401, 'before-short.example'))),
+        ('s', tcpdns(_dns(0x6401, 0x8180, [_dns_question('before-short.example')],
+                          [_dns_rr('before-short.example', 'A', _dns_a('10.9.164.10'))]))),
+        ('c', tcpdns(struct.pack('>HHHHHH', 0x6402, 0x0100, 0, 0, 0, 0))),
+        ('c', tcpdns(_dns_query(0x6403, 'after-short.example'))),
+        ('s', tcpdns(_dns(0x6403, 0x8180, [_dns_question('after-short.example')],
+                          [_dns_rr('after-short.example', 'A', _dns_a('10.9.164.11'))]))),
+    ])
+
+    # 2: SMB2 WRITE over 8 KB with its header split
+    _, before = _smb2_create('before-big-write.txt', True)
+    _, after = _smb2_create('after-big-write.txt', True)
+    data = bytes(range(256)) * 39 + bytes(16)
+    write = _smb2_header(9) + struct.pack('<HHIQ16sIIHHI', 49, 0x70, len(data), 0, bytes(16), 0, 0, 0, 0, 0) + data
+    write = _nbss(write)
+    segments = [('c', _nbss(_smb2_header(5) + before)), ('c', write[:4]), ('c', write[4:34])]
+    for i in range(34, len(write), 1460):
+        segments.append(('c', write[i:i + 1460]))
+    segments.append(('c', _nbss(_smb2_header(5) + after)))
+    out += _tcp_session('10.9.165.1', '10.9.165.2', 50441, 445, TS_START + 10, segments)
+
+    # 3: STUN/TURN over UDP with ChannelData
+    def stun_udp(fromClient, payload):
+        if fromClient:
+            return _udp4('10.9.166.1', '10.9.166.2', cmac, smac, 50442, 3478, payload)
+        return _udp4('10.9.166.2', '10.9.166.1', smac, cmac, 3478, 50442, payload)
+
+    software = _stun_attr(0x8022, b'resync-client')
+    channelData = struct.pack('>HH', 0x4000, 20) + bytes(20)
+    notStun = _stun_attr(0x8022, b'not-stun-software')
+    out += _records([
+        stun_udp(True, _stun(0x0003, b'\x31' * 12, [software])),
+        stun_udp(False, _stun(0x0103, b'\x31' * 12, [_stun_attr(0x0016, _stun_address('10.9.166.2', 49152, xor=True))])),
+        stun_udp(True, channelData),
+        stun_udp(True, _stun(0x0008, b'\x32' * 12, [_stun_attr(0x0012, _stun_address('192.0.2.77', 5000, xor=True))])),
+        stun_udp(False, _stun(0x0108, b'\x32' * 12, [])),
+        stun_udp(False, b'\x2c\x00' + struct.pack('>H', len(notStun)) + bytes(16) + notStun),
+    ], TS_START + 20)
+
+    # 4: DTLS with a stray record before the server's flight
+    def dtls_record(ctype, epoch, seq, body):
+        return struct.pack('>BHHH', ctype, 0xfefd, epoch, seq >> 32) + struct.pack('>IH', seq & 0xffffffff, len(body)) + body
+
+    def dtls_handshake(hstype, msgSeq, body):
+        return (struct.pack('>B', hstype) + struct.pack('>I', len(body))[1:] + struct.pack('>H', msgSeq) +
+                b'\x00\x00\x00' + struct.pack('>I', len(body))[1:] + body)
+
+    chello = (b'\xfe\xfd' + bytes(range(0x20, 0x40)) + b'\x00' + b'\x00' +
+              struct.pack('>HHH', 4, 0xc02b, 0xc02f) + b'\x01\x00' + struct.pack('>H', 0))
+    shello = b'\xfe\xfd' + bytes(range(0x40, 0x60)) + b'\x00' + b'\xc0\x2b' + b'\x00' + b'\x00\x00'
+    cert = struct.pack('>I', len(_CERT_SAN_THEN_CERTSIGN))[1:] + _CERT_SAN_THEN_CERTSIGN
+    certs = struct.pack('>I', len(cert))[1:] + cert
+
+    def dtls_udp(fromClient, payload):
+        if fromClient:
+            return _udp4('10.9.167.1', '10.9.167.2', cmac, smac, 50443, 4433, payload)
+        return _udp4('10.9.167.2', '10.9.167.1', smac, cmac, 4433, 50443, payload)
+
+    out += _records([
+        dtls_udp(True, dtls_record(22, 0, 0, dtls_handshake(1, 0, chello))),
+        dtls_udp(False, dtls_record(23, 1, 0, bytes(range(32)))),
+        dtls_udp(False, dtls_record(22, 0, 0, dtls_handshake(2, 0, shello)) +
+                 dtls_record(22, 0, 1, dtls_handshake(11, 1, certs))),
+    ], TS_START + 30)
+
+    # 5: FTP line too long
+    longLine = b'SITE ' + b'A' * 4995 + b'\r\n'
+    out += _tcp_session('10.9.168.1', '10.9.168.2', 50444, 2121, TS_START + 40, [
+        ('s', b'220 files.example FTP server ready\r\n'),
+        ('c', b'USER longuser\r\n'),
+        ('s', b'331 Password required\r\n'),
+        ('c', longLine[0:1400]),
+        ('c', longLine[1400:2800]),
+        ('c', longLine[2800:4200]),
+        ('c', longLine[4200:]),
+        ('s', b'500 Line too long\r\n'),
+        ('c', b'STOR after-long-line.txt\r\n'),
+        ('s', b'226 Transfer complete\r\n'),
+    ])
+
+    # 6: FTP that opens with HELO
+    out += _tcp_session('10.9.169.1', '10.9.169.2', 50445, 2121, TS_START + 50, [
+        ('s', b'220 files.example FTP server ready\r\n'),
+        ('c', b'HELO cover.example\r\n'),
+        ('s', b'500 HELO not understood\r\n'),
+        ('c', b'USER helouser\r\n'),
+        ('s', b'331 Password required\r\n'),
+        ('c', b'PASS secret\r\n'),
+        ('s', b'230 Logged in\r\n'),
+        ('c', b'RETR after-helo.bin\r\n'),
+        ('s', b'226 Transfer complete\r\n'),
+    ])
+
+    # 7: SNMP with a datagram that isn't SNMP
+    def snmp_get(community, requestId):
+        varbind = _ber(0x30, _ber(0x30, _ber(0x06, bytes([0x2b, 6, 1, 2, 1, 1, 1, 0])) + _ber(0x05, b'')))
+        pdu = _ber(0xa0, _ber(0x02, bytes([requestId])) + _ber(0x02, b'\x00') + _ber(0x02, b'\x00') + varbind)
+        return _ber(0x30, _ber(0x02, b'\x01') + _ber(0x04, community) + pdu)
+
+    out += _records([
+        _udp4('10.9.170.1', '10.9.170.2', cmac, smac, 50446, 161, snmp_get(b'public', 1)),
+        _udp4('10.9.170.1', '10.9.170.2', cmac, smac, 50446, 161, b'\x30\x03\x02\x01\x01not snmp at all'),
+        _udp4('10.9.170.1', '10.9.170.2', cmac, smac, 50446, 161, snmp_get(b'afterjunk', 2)),
+    ], TS_START + 60)
+
+    # 8: SMB2 CREATE over 8 KB
+    _, big = _smb2_create('big-create-' + 'x' * 4100 + '.txt', True)
+    _, after = _smb2_create('after-big-create.txt', True)
+    out += _tcp_session('10.9.171.1', '10.9.171.2', 50447, 445, TS_START + 70, [
+        ('c', _nbss(_smb2_header(5) + big)),
+        ('c', _nbss(_smb2_header(5) + after)),
+    ])
+
+    # 9, 10: SMTP that was classified ftp
+    out += _tcp_session('10.9.172.1', '10.9.172.2', 50448, 2525, TS_START + 80, [
+        ('s', b'220 mx.example.com ready\r\n'),
+        ('c', b'EHLO client.example\r\n'),
+        ('s', b'250-mx.example.com\r\n250 8BITMIME\r\n'),
+        ('c', b'MAIL FROM:<a@client.example>\r\n'),
+        ('s', b'250 2.1.0 Ok\r\n'),
+        ('c', b'QUIT\r\n'),
+        ('s', b'221 2.0.0 Bye\r\n'),
+    ])
+    out += _tcp_session('10.9.173.1', '10.9.173.2', 50449, 2525, TS_START + 90, [
+        ('s', b'220 mx.example.com ready\r\n'),
+        ('c', b'EHLO client.example\r\n'),
+        ('s', b'550 5.7.1 Client host rejected\r\n'),
+        ('c', b'QUIT\r\n'),
+        ('s', b'221 2.0.0 Bye\r\n'),
+    ])
+
+    # 11: DTLS with STUN between the server's hello and its certificate
+    def dtls_udp2(fromClient, payload):
+        if fromClient:
+            return _udp4('10.9.174.1', '10.9.174.2', cmac, smac, 50450, 4433, payload)
+        return _udp4('10.9.174.2', '10.9.174.1', smac, cmac, 4433, 50450, payload)
+
+    out += _records([
+        dtls_udp2(True, dtls_record(22, 0, 0, dtls_handshake(1, 0, chello))),
+        dtls_udp2(False, dtls_record(22, 0, 0, dtls_handshake(2, 0, shello))),
+        dtls_udp2(True, _stun(0x0001, b'\x33' * 12, [_stun_attr(0x0006, b'ice:user')])),
+        dtls_udp2(False, dtls_record(22, 0, 1, dtls_handshake(11, 1, certs))),
+    ], TS_START + 100)
+
+    # 12: STUN over TCP with a message too big to buffer
+    stream = (_stun(0x0001, b'\x41' * 12, []) +
+              _stun(0x0001, b'\x42' * 12, [_stun_attr(0x0013, bytes(9000 - 24))]) +
+              _stun(0x0001, b'\x43' * 12, [_stun_attr(0x8022, b'after-big-tcp')]))
+    out += _tcp_session('10.9.175.1', '10.9.175.2', 50451, 3478, TS_START + 110,
+                        [('c', stream[i:i + 1460]) for i in range(0, len(stream), 1460)])
+
+    # 13: DTLS with a cookie exchange, then a stray record before the real handshake
+    def dtls_udp3(fromClient, payload):
+        if fromClient:
+            return _udp4('10.9.176.1', '10.9.176.2', cmac, smac, 50453, 4433, payload)
+        return _udp4('10.9.176.2', '10.9.176.1', smac, cmac, 4433, 50453, payload)
+
+    cookie = bytes(range(0x70, 0x80))
+    chelloCookie = (b'\xfe\xfd' + bytes(range(0x20, 0x40)) + b'\x00' + bytes([len(cookie)]) + cookie +
+                    struct.pack('>HHH', 4, 0xc02b, 0xc02f) + b'\x01\x00' + struct.pack('>H', 0))
+    hvr = b'\xfe\xff' + bytes([len(cookie)]) + cookie
+    otherHello = (b'\xfe\xfd' + bytes(range(0x20, 0x40)) + b'\x00' + b'\x00' +
+                  struct.pack('>HHH', 4, 0x009c, 0x009d) + b'\x01\x00' + struct.pack('>H', 0))
+    out += _records([
+        dtls_udp3(True, dtls_record(22, 0, 0, dtls_handshake(1, 0, chello))),
+        dtls_udp3(False, dtls_record(22, 0, 0, dtls_handshake(3, 0, hvr))),
+        dtls_udp3(True, dtls_record(23, 1, 0, bytes(range(20)))),
+        dtls_udp3(True, dtls_record(22, 0, 1, dtls_handshake(1, 1, chelloCookie))),
+        dtls_udp3(False, dtls_record(22, 0, 1, dtls_handshake(2, 1, shello)) +
+                  dtls_record(22, 0, 2, dtls_handshake(11, 2, certs))),
+        dtls_udp3(True, dtls_record(22, 1, 0, dtls_handshake(1, 2, otherHello))),
+    ], TS_START + 120)
+
+    # 14: HTTP with a bad header name
+    out += _tcp_session('10.9.177.1', '10.9.177.2', 50454, 80, TS_START + 130, [
+        ('c', b'GET /before HTTP/1.1\r\nHost: before.example\r\n\r\n'),
+        ('s', b'HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n'),
+        ('c', b'GET /bad HTTP/1.1\r\nHost: before.example\r\n@X: 1\r\n\r\n'),
+        ('s', b'HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n'),
+        ('c', b'GET /after HTTP/1.1\r\nHost: after.example\r\n\r\n'),
+        ('s', b'HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n'),
+    ])
+
+    # 15: FTP that opens with HELO, then SMTP commands after the login
+    out += _tcp_session('10.9.178.1', '10.9.178.2', 50455, 2121, TS_START + 140, [
+        ('s', b'220 files.example FTP server ready\r\n'),
+        ('c', b'HELO cover2.example\r\n'),
+        ('s', b'500 HELO not understood\r\n'),
+        ('c', b'USER helouser2\r\n'),
+        ('s', b'331 Password required\r\n'),
+        ('c', b'PASS secret\r\n'),
+        ('s', b'230 Logged in\r\n'),
+        ('c', b'MAIL FROM:<spoof@example.com>\r\n'),
+        ('s', b'500 MAIL not understood\r\n'),
+        ('c', b'RCPT TO:<victim@example.com>\r\n'),
+        ('s', b'500 RCPT not understood\r\n'),
+    ])
+
+    # 16: HTTP with a header line that ends in CR and no LF
+    out += _tcp_session('10.9.179.1', '10.9.179.2', 50456, 80, TS_START + 150, [
+        ('c', b'GET /lf HTTP/1.1\r\nHost: lf.example\r\nX: 1\rZ: 2\r\n\r\n'),
+        ('s', b'HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n'),
+        ('c', b'GET /after-lf HTTP/1.1\r\nHost: lf.example\r\n\r\n'),
+        ('s', b'HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n'),
+    ])
+    return out
+
+
 def _max_ts(blob):
     # Latest timestamp among the pcap records in blob (header already stripped for sections)
     pos = 24 if blob[:4] in (b'\xd4\xc3\xb2\xa1', b'\xa1\xb2\xc3\xd4') else 0
@@ -8665,6 +8932,7 @@ def main():
         1748738462.2,  # tunnel_outer_sides, moved to gen_tunnel_synthetic.py
         sec_classifier_rejects(),
         sec_sslv2_resumed(),
+        sec_parser_resync(),
     ]:
         if isinstance(blob, float):
             # A section moved to another pcap, keep the time it took so the sections after it don't move

@@ -2310,6 +2310,71 @@ def sec_cotp_big_tpkt():
     return iso_on_tcp_session(CLI, SRV, CMAC, SMAC, 50042, frames, TS_START + 280, ack=True, mss=1400)
 
 
+def sec_parser_resync():
+    # A bad message after good ones is skipped by its length, the parser stays
+    # (Ethernet linktype):
+    #   1. 10.0.0.36:50043 -> 10.0.0.37:502 Modbus read, then a frame whose protocol id
+    #      is 1, then a write single register (6). Expect function codes 3 and 6 and the
+    #      tag modbus:bad-header
+    #   2. 10.0.0.38:50044 -> 10.0.0.39:44818 ENIP RegisterSession, a message with
+    #      unknown command 0x00ab, then UnRegisterSession. Expect commands
+    #      RegisterSession and UnRegisterSession and the tag enip:unknown-command
+    #   3. 10.0.0.40:50045 -> 10.0.0.41:44818 ENIP RegisterSession, a 9000 byte SendRRData,
+    #      over the 8192 Arkime buffers, then UnRegisterSession. Expect RegisterSession and
+    #      UnRegisterSession and the tag enip:message-too-long
+    CMAC = bytes.fromhex('02ce00002301')
+    SMAC = bytes.fromhex('02ce00002302')
+
+    def session(cli, srv, cport, sport, exchanges, start):
+        cseq, sseq = 0x1000, 0x2000
+        pkts = [tcp(cli, srv, CMAC, SMAC, cport, sport, cseq, 0, 0x02)]
+        cseq += 1
+        pkts.append(tcp(srv, cli, SMAC, CMAC, sport, cport, sseq, cseq, 0x12))
+        sseq += 1
+        pkts.append(tcp(cli, srv, CMAC, SMAC, cport, sport, cseq, sseq, 0x10))
+        for fromClient, payload in exchanges:
+            if fromClient:
+                pkts.append(tcp(cli, srv, CMAC, SMAC, cport, sport, cseq, sseq, 0x18, payload))
+                cseq += len(payload)
+            else:
+                pkts.append(tcp(srv, cli, SMAC, CMAC, sport, cport, sseq, cseq, 0x18, payload))
+                sseq += len(payload)
+        pkts.append(tcp(cli, srv, CMAC, SMAC, cport, sport, cseq, sseq, 0x11))
+        pkts.append(tcp(srv, cli, SMAC, CMAC, sport, cport, sseq, cseq + 1, 0x11))
+        pkts.append(tcp(cli, srv, CMAC, SMAC, cport, sport, cseq + 1, sseq + 1, 0x10))
+        return records(pkts, start)
+
+    read = mbap(1, 1, bytes([0x03]) + struct.pack('>HH', 0, 2))
+    badProto = struct.pack('>HHHB', 2, 1, 6, 1) + bytes([0x10]) + struct.pack('>HH', 0, 1)
+    write = mbap(3, 1, bytes([0x06]) + struct.pack('>HH', 4, 0x1234))
+    out = session('10.0.0.36', '10.0.0.37', 50043, 502, [
+        (True, read),
+        (False, mbap(1, 1, bytes([0x03, 4]) + bytes(4))),
+        (True, badProto),
+        (True, write),
+        (False, write),
+    ], TS_START + 290)
+
+    def enip(command, body=b'', handle=0):
+        return struct.pack('<HHII', command, len(body), handle, 0) + bytes(8) + struct.pack('<I', 0) + body
+
+    out += session('10.0.0.38', '10.0.0.39', 50044, 44818, [
+        (True, enip(0x0065, struct.pack('<HH', 1, 0))),
+        (False, enip(0x0065, struct.pack('<HH', 1, 0), 0x11223344)),
+        (True, enip(0x00ab, b'\x01\x02\x03\x04', 0x11223344)),
+        (True, enip(0x0066, b'', 0x11223344)),
+    ], TS_START + 300)
+
+    # SendRRData: interface handle, timeout, then a CPF with a null address and an
+    # unconnected data item padded out with zeros
+    cpf = struct.pack('<IHH', 0, 0, 2) + struct.pack('<HH', 0, 0) + struct.pack('<HH', 0xb2, 9000 - 24 - 16)
+    sendRR = enip(0x006f, cpf + bytes(9000 - 24 - 16), 0x11223344)
+    stream = enip(0x0065, struct.pack('<HH', 1, 0)) + sendRR + enip(0x0066, b'', 0x11223344)
+    out += session('10.0.0.40', '10.0.0.41', 50045, 44818,
+                   [(True, stream[i:i + 1460]) for i in range(0, len(stream), 1460)], TS_START + 310)
+    return out
+
+
 SECTIONS = [
     sec_s7comm_frameclamp,
     sec_modbus_edge,
@@ -2363,6 +2428,7 @@ SECTIONS = [
     sec_hartip_v2,
     sec_osi_not_mms,
     sec_cotp_big_tpkt,
+    sec_parser_resync,
 ]
 
 

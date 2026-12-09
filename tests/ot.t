@@ -241,10 +241,10 @@ sub ot {
 ################################################################################
 # Sessions moved here out of arkime_synthetic, so every OT protocol Arkime
 # parses lives in one pcap
-    ot(4, "protocols == modbus");
+    ot(5, "protocols == modbus");
     ot(1, "protocols == dnp3");
     ot(1, "protocols == bacnet");
-    ot(6, "protocols == enip");
+    ot(8, "protocols == enip");
     ot(4, "protocols == cip");
     ot(1, "protocols == c1222");
     ot(2, "protocols == ptp");
@@ -263,12 +263,12 @@ sub ot {
     ot(2, "s7comm.rosctr == 1");
     ot(1, "s7comm.rosctr == 3");
     ot(2, "modbus.exccode == EXISTS!");
-    ot(4, "modbus.funccode == EXISTS!");
+    ot(5, "modbus.funccode == EXISTS!");
 
 # The OT dashboard's protocol list has to cover everything in this pcap except
 # four sessions: DCE/RPC with a non PROFINET interface UUID, the two BSAP
 # serial framed ones, and the PROFINET cyclic RT frames kept as unknown-ether.
-    ot(54, "protocols == [modbus, dnp3, bacnet, enip, cip, s7comm, s7comm-plus, cotp, opcua, synchrophasor, c1222, omron-fins, ptp, iec104, profinet, profinet-cm, bsap, mms, iccp, hartip]");
+    ot(57, "protocols == [modbus, dnp3, bacnet, enip, cip, s7comm, s7comm-plus, cotp, opcua, synchrophasor, c1222, omron-fins, ptp, iec104, profinet, profinet-cm, bsap, mms, iccp, hartip]");
     ot(4, "protocols != [modbus, dnp3, bacnet, enip, cip, s7comm, s7comm-plus, cotp, opcua, synchrophasor, c1222, omron-fins, ptp, iec104, profinet, profinet-cm, bsap, mms, iccp, hartip]");
 
 ################################################################################

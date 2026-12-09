@@ -280,15 +280,31 @@ LOCAL int diameter_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t 
     while (pb->len[which] >= 20) {
         const uint8_t *msg = pb->buf[which];
 
-        // Version (1 byte)
-        if (msg[0] != 1)
-            return ARKIME_PARSER_UNREGISTER;
-
         // Message Length (3 bytes, big-endian)
         uint32_t msgLen = (msg[1] << 16) | (msg[2] << 8) | msg[3];
 
-        if (msgLen < 20 || msgLen > pb->bufMax)
+        // There's no way to find the next message, after messages have decoded tag it
+        if (msgLen < 20) {
+            if (pb->flags & ARKIME_PARSER_BUF_FLAG_DECODED)
+                arkime_session_add_tag(session, "diameter:bad-length");
             return ARKIME_PARSER_UNREGISTER;
+        }
+
+        // Version (1 byte), once messages have decoded a bad one is skipped by its length
+        // After TLS was chosen a bad version is a TLS record the starttls hand off missed
+        if (msg[0] != 1) {
+            if (!(pb->flags & ARKIME_PARSER_BUF_FLAG_DECODED) || (pb->flags & DIAMETER_FLAG_TLS))
+                return ARKIME_PARSER_UNREGISTER;
+            arkime_session_add_tag(session, "diameter:bad-version");
+            arkime_parser_buf_skip(pb, which, msgLen);
+            continue;
+        }
+
+        if (msgLen > pb->bufMax) {
+            arkime_session_add_tag(session, "diameter:message-too-long");
+            arkime_parser_buf_skip(pb, which, msgLen);
+            continue;
+        }
 
         // Wait for full message
         if (pb->len[which] < (int)msgLen)
@@ -311,6 +327,7 @@ LOCAL int diameter_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t 
         }
 
         arkime_parser_buf_del(pb, which, msgLen);
+        pb->flags |= ARKIME_PARSER_BUF_FLAG_DECODED;
     }
 
     return 0;
@@ -324,13 +341,18 @@ LOCAL int diameter_sctp_parser(ArkimeSession_t *session, void *UNUSED(uw), const
     if (remaining < 20)
         return 0;
 
-    if (data[0] != 1)
-        return ARKIME_PARSER_UNREGISTER;
+    // SCTP delivers each message whole, so a bad one is skipped on its own
+    if (data[0] != 1) {
+        arkime_session_add_tag(session, "diameter:bad-version");
+        return 0;
+    }
 
     uint32_t msgLen = (data[1] << 16) | (data[2] << 8) | data[3];
 
-    if (msgLen < 20 || (int)msgLen > remaining)
-        return ARKIME_PARSER_UNREGISTER;
+    if (msgLen < 20 || (int)msgLen > remaining) {
+        arkime_session_add_tag(session, "diameter:bad-length");
+        return 0;
+    }
 
     diameter_decode_message(session, data, msgLen);   // over SCTP TLS would be DTLS
     return 0;
