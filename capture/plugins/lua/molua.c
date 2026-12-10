@@ -243,4 +243,5 @@ void arkime_plugin_init()
             molua_load_file(names[i]);
         }
     }
+    g_strfreev(names);
 }
