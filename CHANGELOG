@@ -38,7 +38,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
 
 7.0.0-rc3 2026/12/xx
 ## Capture
-  - #xxxx Normalize and sync the Lua and Python script APIs, both now support the same features and handle errors the same way, fix several crashes and a memory leak
+  - #4568 Normalize and sync the Lua and Python script APIs, both now support the same features and handle errors the same way, fix several crashes and a memory leak
 
 7.0.0-rc2 2026/12/10
 ## Breaking
