@@ -13,6 +13,7 @@ use URI::Escape;
 use Data::Dumper;
 use IO::Socket::INET;
 use Time::HiRes ();
+use POSIX ();
 use Try::Tiny;
 use Text::ParseWords qw(shellwords);
 use POSIX ();
@@ -523,10 +524,16 @@ sub startEchoServer {
         return ($port, $pid);
     }
 
-    # Don't hold the test's output open, and don't outlive a test that died
+    # Don't hold the test's output open, and don't outlive a test that died.
+    # Test::More keeps its own copies of stdout and stderr, so close everything but the socket,
+    # otherwise the harness waits for this server when a test exits early.
     open(STDIN, '<', '/dev/null');
     open(STDOUT, '>', '/dev/null');
     open(STDERR, '>', '/dev/null');
+    my $serverFd = fileno($server);
+    foreach my $fd (3 .. 255) {
+        POSIX::close($fd) if ($fd != $serverFd);
+    }
     alarm(300);
 
     while (my $client = $server->accept()) {

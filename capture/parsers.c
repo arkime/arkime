@@ -1624,6 +1624,10 @@ void arkime_parsers_classifier_register_tcp_internal(const char *name, void *uw,
     if (!match && matchlen != 0)
         CONFIGEXIT("Can't have a null match for %s", name);
 
+    // An empty match is every session, memcmp must not be given a NULL even for 0 bytes
+    if (!match)
+        match = (const uint8_t *)"";
+
     ArkimeClassify_t *c = ARKIME_TYPE_ALLOC0(ArkimeClassify_t);
     c->name     = name;
     c->uw       = uw;
@@ -1662,6 +1666,10 @@ void arkime_parsers_classifier_register_udp_internal(const char *name, void *uw,
     if (!match && matchlen != 0)
         CONFIGEXIT("Can't have a null match for %s", name);
 
+    // An empty match is every session, memcmp must not be given a NULL even for 0 bytes
+    if (!match)
+        match = (const uint8_t *)"";
+
     ArkimeClassify_t *c = ARKIME_TYPE_ALLOC0(ArkimeClassify_t);
     c->name     = name;
     c->uw       = uw;
@@ -1696,6 +1704,10 @@ void arkime_parsers_classifier_register_sctp_internal(const char *name, void *uw
 
     if (!match && matchlen != 0)
         CONFIGEXIT("Can't have a null match for %s", name);
+
+    // An empty match is every session, memcmp must not be given a NULL even for 0 bytes
+    if (!match)
+        match = (const uint8_t *)"";
 
     ArkimeClassify_t *c = ARKIME_TYPE_ALLOC0(ArkimeClassify_t);
     c->name     = name;
