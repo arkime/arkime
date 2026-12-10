@@ -37,6 +37,8 @@ NOTICE: Cross-cluster Shortcuts require you to not restart all your viewers at o
 NOTICE: Create a parliament config file before upgrading (see https://arkime.com/settings#parliament and https://arkime.com/faq#how_do_i_upgrade_to_arkime_5)
 
 7.0.0-rc3 2026/12/xx
+## Capture
+  - #xxxx Normalize and sync the Lua and Python script APIs, both now support the same features and handle errors the same way, fix several crashes and a memory leak
 
 7.0.0-rc2 2026/12/10
 ## Breaking

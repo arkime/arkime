@@ -4,7 +4,8 @@ Python Arkime Module
 The Python Arkime module has high level methods to register callbacks for packet processing.
 """
 
-from .types import ClassifyCb, SaveCb, PortKind
+from typing import Any
+from .types import ClassifyCb, HttpCb, HttpKind, SaveCb, PortKind
 
 # === Constants ===
 VERSION: str           # The Arkime version as a string
@@ -18,6 +19,16 @@ PORT_TCP_SRC: PortKind   # Match TCP source port
 PORT_TCP_DST: PortKind   # Match TCP destination port
 PORT_SCTP_SRC: PortKind  # Match SCTP source port
 PORT_SCTP_DST: PortKind  # Match SCTP destination port
+
+# === HttpKind constants for register_http_cb ===
+HTTP_MESSAGE_BEGIN: HttpKind     # Start of a request or response, the data is the method for a request and None for a response
+HTTP_URL: HttpKind               # The request url
+HTTP_HEADER_FIELD: HttpKind      # A header name, lower cased
+HTTP_HEADER_FIELD_RAW: HttpKind  # A header name, as sent
+HTTP_HEADER_VALUE: HttpKind      # A header value
+HTTP_HEADERS_COMPLETE: HttpKind  # All the headers have been seen, the data is None
+HTTP_BODY: HttpKind              # The next chunk of the body
+HTTP_MESSAGE_COMPLETE: HttpKind  # End of a request or response, the data is None
 
 # === Methods ===
 def field_define(fieldExpression: str, fieldDefinition: str) -> int:
@@ -46,6 +57,18 @@ def field_get(fieldExpression: str) -> int:
         int: The field position, or -1 if the field does not exist.
     """
     ...
+def config(key: str, default: Any = None) -> Any:
+    """
+    Read a setting from the Arkime config, the same way capture does: the node's section first, then [default].
+
+    Args:
+        key: The name of the setting (e.g., "rotateIndex").
+        default: What to return when the setting isn't set.
+
+    Returns:
+        str: The value of the setting as a string, or default when it isn't set.
+    """
+    ...
 
 def register_pre_save(saveCb: SaveCb) -> None:
     """
@@ -63,6 +86,18 @@ def register_save(saveCb: SaveCb) -> None:
 
     Args:
         saveCb: The callback function with signature (session, final) -> None.
+    """
+    ...
+
+def register_http_cb(httpKind: HttpKind, httpCb: HttpCb) -> None:
+    """
+    Register a callback to be called by the HTTP parser as it parses the requests and responses
+    of every HTTP session. Must be called at startup, not from callbacks. Up to 32 callbacks can
+    be registered for each kind.
+
+    Args:
+        httpKind: One of the HTTP_ constants, which part of the HTTP message to be called for.
+        httpCb: The callback function with signature (session, data, which) -> int | None.
     """
     ...
 

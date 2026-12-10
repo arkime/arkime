@@ -510,6 +510,42 @@ my ($test, $debug) = @_;
     ok (exists $json->{error}, " bsqErr exists");
 }
 ################################################################################
+# Start a http server on a free local port that answers every request with
+# "<method> <path> <body>". Returns the port and the pid to kill when done.
+sub startEchoServer {
+    my $server = IO::Socket::INET->new(Listen => 5, LocalAddr => '127.0.0.1', LocalPort => 0, ReuseAddr => 1) or die "Can't listen: $!";
+    my $port = $server->sockport();
+
+    my $pid = fork();
+    die "Can't fork: $!" if (!defined $pid);
+    if ($pid) {
+        close($server);
+        return ($port, $pid);
+    }
+
+    # Don't hold the test's output open, and don't outlive a test that died
+    open(STDIN, '<', '/dev/null');
+    open(STDOUT, '>', '/dev/null');
+    open(STDERR, '>', '/dev/null');
+    alarm(300);
+
+    while (my $client = $server->accept()) {
+        my $first = <$client> // "";
+        my ($method, $path) = split(/ /, $first);
+        my $length = 0;
+        while (my $line = <$client>) {
+            $length = $1 if ($line =~ /^content-length:\s*(\d+)/i);
+            last if ($line =~ /^\r?\n$/);
+        }
+        my $body = "";
+        read($client, $body, $length) if ($length > 0);
+        my $response = "$method $path $body";
+        print $client "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: " . length($response) . "\r\nConnection: close\r\n\r\n$response";
+        close($client);
+    }
+    exit(0);
+}
+################################################################################
 sub bin2hex {
     my ($data) = @_;
 

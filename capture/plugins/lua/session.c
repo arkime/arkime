@@ -9,8 +9,6 @@
 #include <sys/socket.h>
 /******************************************************************************/
 
-extern lua_State *Ls[ARKIME_MAX_PACKET_THREADS];
-
 #define HTTP_CONSTANT(x) { MOLUA_REF_HTTP_ ##x, #x }
 
 static struct {
@@ -53,6 +51,26 @@ LOCAL void register_http_constants(lua_State *L)
         lua_settable(L, -3);
     }
     lua_settable(L, -3);
+}
+/******************************************************************************/
+LOCAL void register_port_constants(lua_State *L)
+{
+    static const struct {
+        const char *name;
+        int         value;
+    } port_constants[] = {
+        { "PORT_UDP_SRC",  ARKIME_PARSERS_PORT_UDP_SRC },
+        { "PORT_UDP_DST",  ARKIME_PARSERS_PORT_UDP_DST },
+        { "PORT_TCP_SRC",  ARKIME_PARSERS_PORT_TCP_SRC },
+        { "PORT_TCP_DST",  ARKIME_PARSERS_PORT_TCP_DST },
+        { "PORT_SCTP_SRC", ARKIME_PARSERS_PORT_SCTP_SRC },
+        { "PORT_SCTP_DST", ARKIME_PARSERS_PORT_SCTP_DST }
+    };
+
+    for (size_t i = 0; i < ARRAY_LEN(port_constants); i++) {
+        lua_pushinteger(L, port_constants[i].value);
+        lua_setfield(L, -2, port_constants[i].name);
+    }
 }
 /******************************************************************************/
 LOCAL void *checkArkimeSession(lua_State *L, int index)
@@ -105,17 +123,17 @@ LOCAL int molua_parsers_cb(ArkimeSession_t *session, void *uw, const uint8_t *da
     lua_pushnumber(L, which);
 
     if (lua_pcall(L, 3, 1, 0) != 0) {
-        LOG_RATE(60, "ERROR - lua parser function failed, skipping: %s", lua_tostring(L, -1));
+        // The same as a python parser, one that fails is done with the session
+        LOG_RATE(60, "ERROR - lua parser function failed, unregistering: %s", lua_tostring(L, -1));
         lua_pop(L, 1);
-        return 0;
+        return -1;
     }
 
+    // -1 unregisters the parser, > 0 is the number of bytes consumed
     int num = lua_tointeger(L, -1);
-    if (num == -1)
-        arkime_parsers_unregister(session, uw);
     lua_pop(L, 1);
 
-    return 0;
+    return num < -1 ? 0 : num;
 }
 /******************************************************************************/
 LOCAL void molua_parsers_free_cb(ArkimeSession_t *session, void *uw)
@@ -124,14 +142,107 @@ LOCAL void molua_parsers_free_cb(ArkimeSession_t *session, void *uw)
     luaL_unref(L, LUA_REGISTRYINDEX, (long)uw);
 }
 /******************************************************************************/
+// Parser buf support - the function, the buffer and the ArkimeParserBuf handed to lua
+typedef struct {
+    long                ref;    // The lua function
+    long                pbRef;  // The ArkimeParserBuf userdata
+    ArkimeParserBuf_t  *pb;
+    ArkimeParserBuf_t **ud;     // Inside the userdata, cleared when the buffer is freed
+} MoluaParserBuf_t;
+
+/******************************************************************************/
+LOCAL ArkimeParserBuf_t *checkArkimeParserBuf(lua_State *L, int index)
+{
+    ArkimeParserBuf_t **ppb = (ArkimeParserBuf_t **)luaL_checkudata(L, index, "ArkimeParserBuf");
+    if (!*ppb)
+        luaL_error(L, "ArkimeParserBuf is no longer valid");
+    return *ppb;
+}
+/******************************************************************************/
+LOCAL int molua_parsers_buf_cb(ArkimeSession_t *session, void *uw, const uint8_t *data, int len, int which)
+{
+    MoluaParserBuf_t *info = uw;
+    lua_State *L = Ls[session->thread];
+
+    // which can carry more than the direction, the buffer only has the two directions
+    const int dir = which & 1;
+    arkime_parser_buf_add(info->pb, dir, data, len);
+
+    lua_rawgeti(L, LUA_REGISTRYINDEX, info->ref);
+    molua_pushArkimeSession(L, session);
+    lua_rawgeti(L, LUA_REGISTRYINDEX, info->pbRef);
+    lua_pushlstring(L, (char *)info->pb->buf[dir], info->pb->len[dir]);
+    lua_pushnumber(L, which);
+
+    if (lua_pcall(L, 4, 1, 0) != 0) {
+        LOG_RATE(60, "ERROR - lua parser buf function failed, unregistering: %s", lua_tostring(L, -1));
+        lua_pop(L, 1);
+        return -1;
+    }
+
+    // -1 unregisters the parser, > 0 is the number of bytes consumed
+    int num = lua_tointeger(L, -1);
+    lua_pop(L, 1);
+
+    return num < -1 ? 0 : num;
+}
+/******************************************************************************/
+LOCAL void molua_parsers_buf_free_cb(ArkimeSession_t *session, void *uw)
+{
+    MoluaParserBuf_t *info = uw;
+    lua_State *L = Ls[session->thread];
+
+    // A script might still hold the userdata
+    *info->ud = NULL;
+    luaL_unref(L, LUA_REGISTRYINDEX, info->ref);
+    luaL_unref(L, LUA_REGISTRYINDEX, info->pbRef);
+    arkime_parser_buf_free(info->pb);
+    ARKIME_TYPE_FREE(MoluaParserBuf_t, info);
+}
+/******************************************************************************/
+LOCAL int MPB_del(lua_State *L)
+{
+    if (lua_gettop(L) != 3 || !lua_isuserdata(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3)) {
+        return luaL_error(L, "usage: <parserBuf> <which> <length>");
+    }
+
+    ArkimeParserBuf_t *pb = checkArkimeParserBuf(L, 1);
+    const int which = lua_tointeger(L, 2) & 1;
+    arkime_parser_buf_del(pb, which, lua_tointeger(L, 3));
+    // The callback's string starts at buf, keep the remaining data there
+    arkime_parser_buf_compact(pb, which);
+    return 0;
+}
+/******************************************************************************/
+LOCAL int MPB_skip(lua_State *L)
+{
+    if (lua_gettop(L) != 3 || !lua_isuserdata(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3)) {
+        return luaL_error(L, "usage: <parserBuf> <which> <skip>");
+    }
+
+    ArkimeParserBuf_t *pb = checkArkimeParserBuf(L, 1);
+    const int which = lua_tointeger(L, 2) & 1;
+    arkime_parser_buf_skip(pb, which, lua_tointeger(L, 3));
+    arkime_parser_buf_compact(pb, which);
+    return 0;
+}
+/******************************************************************************/
+LOCAL int MPB_tostring(lua_State *L)
+{
+    ArkimeParserBuf_t **ppb = (ArkimeParserBuf_t **)luaL_checkudata(L, 1, "ArkimeParserBuf");
+    lua_pushfstring(L, "ArkimeParserBuf: %p", *ppb);
+    return 1;
+}
+/******************************************************************************/
 LOCAL int MS_register_tcp_classifier(lua_State *L)
 {
-    if (L != Ls[0]) // Only do in thread 0
-        return 0;
-
     if (lua_gettop(L) != 4 || !lua_isstring(L, 1) || !lua_isinteger(L, 2) || !lua_isstring(L, 3) || !lua_isstring(L, 4)) {
         return luaL_error(L, "usage: <name> <offset> <match> <function>");
     }
+
+    // Every interpreter checks the arguments, only the first one registers
+    if (L != Ls[0])
+        return 0;
 
     const char *name = g_strdup(lua_tostring(L, 1));
     int   offset = lua_tointeger(L, 2);
@@ -145,12 +256,13 @@ LOCAL int MS_register_tcp_classifier(lua_State *L)
 /******************************************************************************/
 LOCAL int MS_register_udp_classifier(lua_State *L)
 {
-    if (L != Ls[0]) // Only do in thread 0
-        return 0;
-
     if (lua_gettop(L) != 4 || !lua_isstring(L, 1) || !lua_isinteger(L, 2) || !lua_isstring(L, 3) || !lua_isstring(L, 4)) {
         return luaL_error(L, "usage: <name> <offset> <match> <function>");
     }
+
+    // Every interpreter checks the arguments, only the first one registers
+    if (L != Ls[0])
+        return 0;
 
     const char *name    = g_strdup(lua_tostring(L, 1));
     int   offset        = lua_tointeger(L, 2);
@@ -159,6 +271,75 @@ LOCAL int MS_register_udp_classifier(lua_State *L)
     char *function      = g_strdup(lua_tostring(L, 4));
 
     arkime_parsers_classifier_register_udp(name, function, offset, match, match_len, molua_classify_cb);
+    return 0;
+}
+/******************************************************************************/
+LOCAL int MS_register_sctp_classifier(lua_State *L)
+{
+    if (lua_gettop(L) != 4 || !lua_isstring(L, 1) || !lua_isinteger(L, 2) || !lua_isstring(L, 3) || !lua_isstring(L, 4)) {
+        return luaL_error(L, "usage: <name> <offset> <match> <function>");
+    }
+
+    // Every interpreter checks the arguments, only the first one registers
+    if (L != Ls[0])
+        return 0;
+
+    const char *name    = g_strdup(lua_tostring(L, 1));
+    int   offset        = lua_tointeger(L, 2);
+    int   match_len     = lua_rawlen(L, 3);
+    const guchar *match = g_memdup(lua_tostring(L, 3), match_len);
+    char *function      = g_strdup(lua_tostring(L, 4));
+
+    arkime_parsers_classifier_register_sctp(name, function, offset, match, match_len, molua_classify_cb);
+    return 0;
+}
+/******************************************************************************/
+LOCAL int MS_register_sctp_protocol_classifier(lua_State *L)
+{
+    if (lua_gettop(L) != 3 || !lua_isstring(L, 1) || !lua_isinteger(L, 2) || !lua_isstring(L, 3)) {
+        return luaL_error(L, "usage: <name> <protocol> <function>");
+    }
+
+    lua_Integer protocol = lua_tointeger(L, 2);
+    if (protocol < 0 || protocol > 255) {
+        return luaL_error(L, "protocol must be 0-255");
+    }
+
+    // Every interpreter checks the arguments, only the first one registers
+    if (L != Ls[0])
+        return 0;
+
+    const char *name    = g_strdup(lua_tostring(L, 1));
+    char *function      = g_strdup(lua_tostring(L, 3));
+
+    arkime_parsers_classifier_register_sctp_protocol(name, function, protocol, molua_classify_cb);
+    return 0;
+}
+/******************************************************************************/
+LOCAL int MS_register_port_classifier(lua_State *L)
+{
+    if (lua_gettop(L) != 4 || !lua_isstring(L, 1) || !lua_isinteger(L, 2) || !lua_isinteger(L, 3) || !lua_isstring(L, 4)) {
+        return luaL_error(L, "usage: <name> <port> <kind> <function>");
+    }
+
+    lua_Integer port = lua_tointeger(L, 2);
+    if (port < 0 || port > 65535) {
+        return luaL_error(L, "port must be 0-65535");
+    }
+
+    lua_Integer kind = lua_tointeger(L, 3);
+    if (kind <= 0 || kind > 0xff) {
+        return luaL_error(L, "kind must be made of the ArkimeSession.PORT_ constants");
+    }
+
+    // Every interpreter checks the arguments, only the first one registers
+    if (L != Ls[0])
+        return 0;
+
+    const char *name    = g_strdup(lua_tostring(L, 1));
+    char *function      = g_strdup(lua_tostring(L, 4));
+
+    arkime_parsers_classifier_register_port(name, function, port, kind, molua_classify_cb);
     return 0;
 }
 /******************************************************************************/
@@ -319,9 +500,6 @@ LOCAL void MS_register_all_http_cbs()
 /******************************************************************************/
 LOCAL int MS_register_http_cb(lua_State *L)
 {
-    if (L != Ls[0]) // Only do in thread 0
-        return 0;
-
     if (lua_gettop(L) != 2 || !lua_isnumber(L, 1) || !lua_isstring(L, 2)) {
         return luaL_error(L, "usage: <cb_type> <function name>");
     }
@@ -330,6 +508,10 @@ LOCAL int MS_register_http_cb(lua_State *L)
     if (num < MOLUA_REF_HTTP_CB_FIRST || num > MOLUA_REF_HTTP_CB_LAST) {
         return luaL_error(L, "invalid callback type");
     }
+
+    // Every interpreter checks the arguments, only the first one registers
+    if (L != Ls[0])
+        return 0;
 
     MS_register_all_http_cbs();
 
@@ -345,24 +527,25 @@ LOCAL int MS_register_http_cb(lua_State *L)
 /******************************************************************************/
 LOCAL int MS_register_body_feed(lua_State *L)
 {
-    if (L != Ls[0]) // Only do in thread 0
-        return 0;
-
     if (lua_gettop(L) != 2 || !lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         return luaL_error(L, "usage: <type> <functionName>");
     }
 
     const char *type = lua_tostring(L, 1);
 
-    if (strcmp(type, "http") == 0) {
-        MS_register_all_http_cbs();
-        if (callbackRefsCnt[MOLUA_REF_HTTP] < MOLUA_REF_MAX_CNT) {
-            callbackRefs[MOLUA_REF_HTTP][callbackRefsCnt[MOLUA_REF_HTTP]++] = g_strdup(lua_tostring(L, 2));
-        } else {
-            return luaL_error(L, "Can't have more than %d %s callbacks", MOLUA_REF_MAX_CNT, type);
-        }
-    } else {
+    if (strcmp(type, "http") != 0) {
         return luaL_error(L, "Unknown type: %s", type);
+    }
+
+    // Every interpreter checks the arguments, only the first one registers
+    if (L != Ls[0])
+        return 0;
+
+    MS_register_all_http_cbs();
+    if (callbackRefsCnt[MOLUA_REF_HTTP] < MOLUA_REF_MAX_CNT) {
+        callbackRefs[MOLUA_REF_HTTP][callbackRefsCnt[MOLUA_REF_HTTP]++] = g_strdup(lua_tostring(L, 2));
+    } else {
+        return luaL_error(L, "Can't have more than %d %s callbacks", MOLUA_REF_MAX_CNT, type);
     }
 
     return 0;
@@ -438,12 +621,13 @@ LOCAL void MS_register_all_save_cbs()
 /******************************************************************************/
 LOCAL int MS_register_save_cb(lua_State *L)
 {
-    if (L != Ls[0]) // Only do in thread 0
-        return 0;
-
     if (lua_gettop(L) != 1 || !lua_isstring(L, 1)) {
         return luaL_error(L, "usage: <function name>");
     }
+
+    // Every interpreter checks the arguments, only the first one registers
+    if (L != Ls[0])
+        return 0;
 
     MS_register_all_save_cbs();
 
@@ -459,12 +643,13 @@ LOCAL int MS_register_save_cb(lua_State *L)
 /******************************************************************************/
 LOCAL int MS_register_pre_save_cb(lua_State *L)
 {
-    if (L != Ls[0]) // Only do in thread 0
-        return 0;
-
     if (lua_gettop(L) != 1 || !lua_isstring(L, 1)) {
         return luaL_error(L, "usage: <function name>");
     }
+
+    // Every interpreter checks the arguments, only the first one registers
+    if (L != Ls[0])
+        return 0;
 
     MS_register_all_save_cbs();
 
@@ -488,6 +673,29 @@ LOCAL int MS_register_parser(lua_State *L)
     long ref = luaL_ref(L, LUA_REGISTRYINDEX);
 
     arkime_parsers_register2(session, molua_parsers_cb, (void *)ref, molua_parsers_free_cb, NULL);
+
+    return 0;
+}
+/******************************************************************************/
+LOCAL int MS_register_parser_buf(lua_State *L)
+{
+    if (lua_gettop(L) != 2 || !lua_isuserdata(L, 1) || !lua_isfunction(L, 2)) {
+        return luaL_error(L, "usage: <session> <function>");
+    }
+
+    ArkimeSession_t *session = checkArkimeSession(L, 1);
+
+    MoluaParserBuf_t *info = ARKIME_TYPE_ALLOC0(MoluaParserBuf_t);
+    info->ref = luaL_ref(L, LUA_REGISTRYINDEX);
+    info->pb = arkime_parser_buf_create();
+
+    info->ud = (ArkimeParserBuf_t **)lua_newuserdata(L, sizeof(ArkimeParserBuf_t *));
+    *info->ud = info->pb;
+    luaL_getmetatable(L, "ArkimeParserBuf");
+    lua_setmetatable(L, -2);
+    info->pbRef = luaL_ref(L, LUA_REGISTRYINDEX);
+
+    arkime_parsers_register2(session, molua_parsers_buf_cb, info, molua_parsers_buf_free_cb, NULL);
 
     return 0;
 }
@@ -570,7 +778,7 @@ LOCAL int MS_add_string(lua_State *L)
     if (lua_isinteger(L, 2)) {
         pos = lua_tointeger(L, 2);
     } else {
-        pos = arkime_field_by_exp(lua_tostring(L, 2));
+        pos = arkime_field_by_exp_ignore_error(lua_tostring(L, 2));
     }
     gboolean result;
     if (pos < 0 || pos >= ARKIME_FIELDS_MAX || !config.fields[pos]) {
@@ -598,7 +806,7 @@ LOCAL int MS_add_int(lua_State *L)
     if (lua_isinteger(L, 2)) {
         pos = lua_tointeger(L, 2);
     } else {
-        pos = arkime_field_by_exp(lua_tostring(L, 2));
+        pos = arkime_field_by_exp_ignore_error(lua_tostring(L, 2));
     }
     gboolean result;
     if (pos < 0 || pos >= ARKIME_FIELDS_MAX || !config.fields[pos]) {
@@ -661,6 +869,68 @@ LOCAL int MSP_get_port2(lua_State *L)
     return 1;
 }
 /******************************************************************************/
+LOCAL void MS_push_ip(lua_State *L, const struct in6_addr *ip)
+{
+    char addrbuf[INET6_ADDRSTRLEN];
+
+    if (IN6_IS_ADDR_V4MAPPED(ip)) {
+        inet_ntop(AF_INET, &ARKIME_V6_TO_V4(*ip), addrbuf, INET6_ADDRSTRLEN);
+    } else {
+        inet_ntop(AF_INET6, ip, addrbuf, INET6_ADDRSTRLEN);
+    }
+    lua_pushstring(L, addrbuf);
+}
+/******************************************************************************/
+LOCAL int MS_get_internal(lua_State *L, ArkimeSession_t *session, int pos)
+{
+    void *value = config.fields[pos]->getCb(session, pos);
+
+    // An int is returned in the pointer itself, so 0 is a value
+    if (config.fields[pos]->type == ARKIME_FIELD_TYPE_INT) {
+        lua_pushinteger(L, (long)value);
+        return 1;
+    }
+
+    if (!value) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    guint          i;
+    GHashTableIter iter;
+    gpointer       ikey;
+
+    switch (config.fields[pos]->type) {
+    case ARKIME_FIELD_TYPE_IP:
+        MS_push_ip(L, value);
+        break;
+    case ARKIME_FIELD_TYPE_STR:
+        lua_pushstring(L, value);
+        break;
+    case ARKIME_FIELD_TYPE_STR_ARRAY:
+        lua_newtable(L);
+        for (i = 0; i < ((GPtrArray *)value)->len; i++) {
+            lua_pushstring(L, g_ptr_array_index((GPtrArray *)value, i));
+            lua_rawseti(L, -2, i + 1);
+        }
+        break;
+    case ARKIME_FIELD_TYPE_STR_GHASH:
+        i = 0;
+        lua_newtable(L);
+        g_hash_table_iter_init(&iter, value);
+        while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
+            lua_pushstring(L, ikey);
+            lua_rawseti(L, -2, ++i);
+        }
+        break;
+    default:
+        lua_pushnil(L);
+        break;
+    }
+
+    return 1;
+}
+/******************************************************************************/
 LOCAL int MS_get(lua_State *L)
 {
     if (config.debug > 2)
@@ -676,66 +946,19 @@ LOCAL int MS_get(lua_State *L)
         pos = lua_tointeger(L, 2);
     } else {
         const char *exp = lua_tostring(L, 2);
-        switch (exp[0]) {
-        case 'd':
-            if (strcmp(exp, "databytes.src") == 0) {
-                lua_pushinteger(L, session->databytes[0]);
-                return 1;
-            }
-            if (strcmp(exp, "databytes.dst") == 0) {
-                lua_pushinteger(L, session->databytes[1]);
-                return 1;
-            }
-            break;
-        case 'i':
-            if (strcmp(exp, "ip.src") == 0)
-                return MSP_get_addr1(L);
-            if (strcmp(exp, "ip.dst") == 0)
-                return MSP_get_addr2(L);
-            break;
-        case 'p':
-            if (strcmp(exp, "port.src") == 0) {
-                lua_pushinteger(L, session->port1);
-                return 1;
-            }
-            if (strcmp(exp, "port.dst") == 0) {
-                lua_pushinteger(L, session->port2);
-                return 1;
-            }
-            if (strcmp(exp, "packets.src") == 0) {
-                lua_pushinteger(L, session->packets[0]);
-                return 1;
-            }
-            if (strcmp(exp, "packets.dst") == 0) {
-                lua_pushinteger(L, session->packets[1]);
-                return 1;
-            }
-            break;
-        case 't':
-            if (strncmp(exp, "tcpflags.", 9) != 0)
-                break;
-            if (strcmp(exp + 9, "syn") == 0)
-                lua_pushinteger(L, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_SYN]);
-            else if (strcmp(exp + 9, "syn-ack") == 0)
-                lua_pushinteger(L, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_SYN_ACK]);
-            else if (strcmp(exp + 9, "ack") == 0)
-                lua_pushinteger(L, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_ACK]);
-            else if (strcmp(exp + 9, "psh") == 0)
-                lua_pushinteger(L, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_PSH]);
-            else if (strcmp(exp + 9, "rst") == 0)
-                lua_pushinteger(L, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_RST]);
-            else if (strcasecmp(exp + 9, "fin") == 0)
-                lua_pushinteger(L, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_FIN]);
-            else if (strcasecmp(exp + 9, "urg") == 0)
-                lua_pushinteger(L, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_URG]);
-            else
-                break;
+
+        // Not a field capture defines, the value lives in the session itself
+        if (strcmp(exp, "ip.protocol") == 0) {
+            lua_pushinteger(L, session->ipProtocol);
             return 1;
         }
 
-
-        pos = arkime_field_by_exp(lua_tostring(L, 2));
+        pos = arkime_field_by_exp_ignore_error(exp);
     }
+
+    // Internal fields, such as ip.src or tcpflags.syn, are read from the session with a callback
+    if (pos >= config.minInternalField && pos < ARKIME_FIELDS_MAX && config.fields[pos] && config.fields[pos]->getCb)
+        return MS_get_internal(L, session, pos);
 
     if (pos < 0 || pos >= session->maxFields || !session->fields[pos] || !config.fields[pos]) {
         lua_pushnil(L);
@@ -751,10 +974,37 @@ LOCAL int MS_get(lua_State *L)
     GHashTable            *ghash;
     GHashTableIter         iter;
     gpointer               ikey;
-    char                   addrbuf[INET6_ADDRSTRLEN];
     switch (config.fields[pos]->type) {
     case ARKIME_FIELD_TYPE_INT:
         lua_pushinteger(L, field->i);
+        break;
+    case ARKIME_FIELD_TYPE_INT_ARRAY:
+    case ARKIME_FIELD_TYPE_INT_ARRAY_UNIQUE:
+        lua_newtable(L);
+        for (i = 0; i < field->iarray->len; i++) {
+            lua_pushinteger(L, g_array_index(field->iarray, uint32_t, i));
+            lua_rawseti(L, -2, i + 1);
+        }
+        break;
+    case ARKIME_FIELD_TYPE_FLOAT:
+        lua_pushnumber(L, field->f);
+        break;
+    case ARKIME_FIELD_TYPE_FLOAT_ARRAY:
+        lua_newtable(L);
+        for (i = 0; i < field->farray->len; i++) {
+            lua_pushnumber(L, g_array_index(field->farray, float, i));
+            lua_rawseti(L, -2, i + 1);
+        }
+        break;
+    case ARKIME_FIELD_TYPE_FLOAT_GHASH:
+        ghash = field->ghash;
+        i = 0;
+        lua_newtable(L);
+        g_hash_table_iter_init(&iter, ghash);
+        while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
+            lua_pushnumber(L, POINTER_TO_FLOAT(ikey));
+            lua_rawseti(L, -2, ++i);
+        }
         break;
     case ARKIME_FIELD_TYPE_INT_HASH:
         ihash = field->ihash;
@@ -814,13 +1064,7 @@ LOCAL int MS_get(lua_State *L)
         }
         break;
     case ARKIME_FIELD_TYPE_IP:
-        ikey = field->ip;
-        if (IN6_IS_ADDR_V4MAPPED((struct in6_addr *)ikey)) {
-            inet_ntop(AF_INET, &ARKIME_V6_TO_V4(*(struct in6_addr *)ikey), addrbuf, INET6_ADDRSTRLEN);
-        } else {
-            inet_ntop(AF_INET6, ikey, addrbuf, INET6_ADDRSTRLEN);
-        }
-        lua_pushstring(L, addrbuf);
+        MS_push_ip(L, field->ip);
         break;
     case ARKIME_FIELD_TYPE_IP_GHASH:
         ghash = field->ghash;
@@ -829,18 +1073,15 @@ LOCAL int MS_get(lua_State *L)
         g_hash_table_iter_init(&iter, ghash);
         while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
             lua_pushinteger(L, i + 1);
-            if (IN6_IS_ADDR_V4MAPPED((struct in6_addr *)ikey)) {
-                inet_ntop(AF_INET, &ARKIME_V6_TO_V4(*(struct in6_addr *)ikey), addrbuf, INET6_ADDRSTRLEN);
-            } else {
-                inet_ntop(AF_INET6, ikey, addrbuf, INET6_ADDRSTRLEN);
-            }
-            lua_pushstring(L, addrbuf);
+            MS_push_ip(L, ikey);
             lua_settable(L, -3);
             i++;
         }
         break;
     default:
-        LOGEXIT("Unsupported lua get");
+        // Unsupported
+        lua_pushnil(L);
+        break;
     }
 
     return 1;
@@ -904,6 +1145,7 @@ LOCAL int MSP__index(lua_State *L)
     static const struct luaL_Reg methods[] = {
         {"__tostring",       MS_tostring},
         {"register_parser",  MS_register_parser},
+        {"register_parser_buf", MS_register_parser_buf},
         {"add_tag",          MS_add_tag},
         {"add_protocol",     MS_add_protocol},
         {"has_protocol",     MS_has_protocol},
@@ -960,6 +1202,15 @@ void luaopen_arkimesession(lua_State *L)
         { "register_body_feed", MS_register_body_feed},
         { "register_tcp_classifier", MS_register_tcp_classifier},
         { "register_udp_classifier", MS_register_udp_classifier},
+        { "register_sctp_classifier", MS_register_sctp_classifier},
+        { "register_sctp_protocol_classifier", MS_register_sctp_protocol_classifier},
+        { "register_port_classifier", MS_register_port_classifier},
+        { NULL, NULL }
+    };
+    static const struct luaL_Reg parserBufMethods[] = {
+        {"__tostring", MPB_tostring},
+        {"del", MPB_del},
+        {"skip", MPB_skip},
         { NULL, NULL }
     };
 
@@ -969,7 +1220,14 @@ void luaopen_arkimesession(lua_State *L)
     luaL_setfuncs(L, methods, 0);
     luaL_newlib(L, functions);
     register_http_constants(L);
+    register_port_constants(L);
     lua_setglobal(L, "ArkimeSession");
+
+    luaL_newmetatable(L, "ArkimeParserBuf");
+    lua_pushvalue(L, -1);
+    lua_setfield(L, -2, "__index");
+    luaL_setfuncs(L, parserBufMethods, 0);
+    lua_pop(L, 1);
 
     if (certsField == 0)
         certsField = arkime_field_by_exp("cert");
