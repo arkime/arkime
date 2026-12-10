@@ -36,7 +36,7 @@ NOTICE: Restart wiseService before capture when upgrading
 NOTICE: Cross-cluster Shortcuts require you to not restart all your viewers at once after upgrading
 NOTICE: Create a parliament config file before upgrading (see https://arkime.com/settings#parliament and https://arkime.com/faq#how_do_i_upgrade_to_arkime_5)
 
-7.0.0-rc2 2026/12/xx
+7.0.0-rc2 2026/12/10
 ## Breaking
   - #4459 Offline directory reading (-R, --monitor, add-dir) no longer follows symlinks, use --followlinks to allow them
   - #4459 WISE views written in pug may only use simple tags, text, if tests on session fields and +arrayList, other views are skipped with a warning; require:/title:/fields: views are unaffected
