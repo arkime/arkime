@@ -30,8 +30,9 @@ sub runCapture {
         1;
     } or do {
         my $e = $@;
-        print "JSON Parse Error: $e\n";
-        print $input, "\n";
+        # diag so it shows in the harness output, the start is where a sanitizer report would be
+        diag("JSON Parse Error: $e");
+        diag(substr($input, 0, 5000));
         exit 1;
     };
     return $out;
@@ -59,8 +60,8 @@ my $expected = do {
 };
 my %bodies = map { ($_->{body}->{source}->{port} // 0) => $_->{body} } @{$out->{sessions3}};
 
-# Lua only, register_body_feed is the older way to get the http body
-push(@{$expected->{sctp}->{api}}, "http.feed=true");
+# Lua only, register_body_feed is the older way to get the http body, 1 is the direction
+push(@{$expected->{sctp}->{api}}, "http.feed=1");
 # Lua only, printing the objects and the older property names
 push(@{$expected->{http}->{api}}, "lua.objects=true");
 

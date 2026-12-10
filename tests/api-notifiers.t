@@ -372,7 +372,7 @@ viewerGet("/regressionTests/deleteAllNotifiers");
   my $suffix = int(rand() * 1000000);
   # creating a query runs it right away, so start with one that matches nothing and no alert goes out
   $json = viewerPostToken("/api/cron", to_json({ name => "notifier alert", query => "ip.src == 10.199.199.199", action => "tag", tags => "alert$suffix,x y!z", since => -1, notifier => [$sysId] }), $token);
-  ok($json->{success}, "periodic query with notifier created");
+  ok($json->{success}, "periodic query with notifier created") or diag(to_json($json));
   my $alertKey = $json->{query}->{key};
   my $lpValue = $json->{query}->{lpValue};
   ok($lpValue, "periodic query starts at the oldest session");

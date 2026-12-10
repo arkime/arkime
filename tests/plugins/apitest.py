@@ -494,6 +494,29 @@ def partial_pre_save(value, session, final):
         record(session, "python.partial", value)
 
 
+# A classifier with an empty match sees every session, its parser then gets every
+# chunk of data with the direction. Record every long word in the first chunk of each
+# direction. Lua has data:pcre_match_all for this, python has re.
+# No \b, the two regex engines disagree about which bytes over 0x7f are part of a word
+wordRegex = re.compile(rb"[A-Za-z]{6,}")
+
+
+def all_parser(session, data, length, which):
+    st = state(session)
+    key = "all" + str(which & 1)
+    if key not in st:
+        st[key] = True
+        record(session, "all." + str(which & 1), [word.decode() for word in wordRegex.findall(data)])
+    return 0
+
+
+def all_classify(session, data, length, which):
+    st = state(session)
+    if "all" not in st:
+        st["all"] = True
+        arkime_session.register_parser(session, all_parser)
+
+
 def raise_pre_save(session, final):
     record(session, "raise.pre_save", True)
     raise ApiTestError("pre_save")
@@ -522,6 +545,9 @@ arkime.register_udp_classifier("apitestudp", 7, b"packet", udp_classify)
 arkime.register_port_classifier("apitestport", 54321, arkime.PORT_UDP_DST, port_classify)
 arkime.register_sctp_classifier("apitestsctp", 0, b"GET ", sctp_classify)
 arkime.register_sctp_protocol_classifier("apitestsctpprotocol", 0, sctp_protocol_classify)
+arkime.register_tcp_classifier("apitestall", 0, b"", all_classify)
+arkime.register_udp_classifier("apitestall", 0, b"", all_classify)
+arkime.register_sctp_classifier("apitestall", 0, b"", all_classify)
 
 arkime.register_http_cb(arkime.HTTP_MESSAGE_BEGIN, on_message_begin)
 arkime.register_http_cb(arkime.HTTP_URL, on_url)

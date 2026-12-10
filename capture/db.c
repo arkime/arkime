@@ -2798,6 +2798,12 @@ int arkime_db_queue_length()
     return sessionsDb && sessionsDb->queue_length ? sessionsDb->queue_length() : 0;
 }
 /******************************************************************************/
+// Every cluster db write waiting, like the fields capture adds at startup
+int arkime_db_cluster_queue_length()
+{
+    return clusterDb && clusterDb->queue_length ? clusterDb->queue_length() : 0;
+}
+/******************************************************************************/
 // Important cluster db writes waiting, like a file create
 int arkime_db_queue_length_best()
 {

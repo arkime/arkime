@@ -24,8 +24,9 @@ sub runCapture {
         1;
     } or do {
         my $e = $@;
-        print "JSON Parse Error: $e\n";
-        print $input, "\n";
+        # diag so it shows in the harness output, the start is where a sanitizer report would be
+        diag("JSON Parse Error: $e");
+        diag(substr($input, 0, 5000));
         exit 1;
     };
     return $out;

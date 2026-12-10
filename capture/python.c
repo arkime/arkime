@@ -44,6 +44,10 @@ typedef struct {
 extern __thread int arkimePacketThread;
 LOCAL __thread int arkimeReaderThread = -1;
 LOCAL int loadingThread = -1;
+LOCAL __thread gboolean readerLoading;
+
+// How many callbacks each interpreter has registered while loading, [0] reader and [1] packet threads
+LOCAL int cbSeq[2][MAX_INTERFACES * MAX_THREADS_PER_INTERFACE];
 
 /******************************************************************************/
 // Convert an opaque Python integer handle (created with PyLong_FromVoidPtr) back
@@ -83,22 +87,33 @@ LOCAL void arkime_python_release_callbacks_for_thread(int thread, gboolean isPac
 }
 /******************************************************************************/
 /**
- * Need to save the py callback per thread. We use the register name + the callback name as the key.
+ * Need to save the py callback per thread. The key is the order of the register calls while
+ * the scripts load, and the register name + the callback name after that.
  */
 LOCAL ArkimePyCbMap_t *arkime_python_save_callback(const char *name, PyObject *py_callback_obj, gboolean isPacket)
 {
     char key[100];
 
-    PyObject *name_obj = PyObject_GetAttrString(py_callback_obj, "__name__");
-    if (name_obj != NULL) {
-        const char *pyname = PyUnicode_AsUTF8(name_obj);
-        snprintf(key, sizeof(key), "%s:%s", name, pyname);
+    // Every interpreter runs the same scripts, so while they load the same register call
+    // is made in the same order in each of them. That order is the key, so one function
+    // can be registered more than once: for tcp and udp, for several matches or ports.
+    const gboolean loading = arkimeReaderThread >= 0 ? readerLoading : arkimePacketThread < 0;
+    if (loading) {
+        const int thread = arkimeReaderThread >= 0 ? arkimeReaderThread : loadingThread;
+        snprintf(key, sizeof(key), "%c%d", isPacket ? 'p' : 'r', cbSeq[isPacket ? 1 : 0][thread]++);
     } else {
-        // Not every callable has a name, a functools.partial doesn't
-        PyErr_Clear();
-        g_strlcpy(key, name, sizeof(key));
+        // Registered later from a callback, all there is to go on is the names
+        PyObject *name_obj = PyObject_GetAttrString(py_callback_obj, "__name__");
+        if (name_obj != NULL) {
+            const char *pyname = PyUnicode_AsUTF8(name_obj);
+            snprintf(key, sizeof(key), "%s:%s", name, pyname);
+        } else {
+            // Not every callable has a name, a functools.partial doesn't
+            PyErr_Clear();
+            g_strlcpy(key, name, sizeof(key));
+        }
+        Py_XDECREF(name_obj);
     }
-    Py_XDECREF(name_obj);
 
     ARKIME_LOCK(singleLock);
     ArkimePyCbMap_t *map = g_hash_table_lookup(arkimePyCbMap, key);
@@ -1596,6 +1611,10 @@ LOCAL void arkime_python_reader_load_files(int thread)
     PyThreadState* target_tstate = readerThreadState[thread];
     PyThreadState* current_tstate_before_swap = PyThreadState_Swap(target_tstate);
 
+    // A reader thread that starts again registers its callbacks again, in the same order
+    cbSeq[0][thread] = 0;
+    readerLoading = TRUE;
+
     for (guint i = 0; i < filesLoaded->len; i++) {
         const gchar *file = g_ptr_array_index(filesLoaded, i);
         FILE *fp = fopen(file, "r");
@@ -1609,6 +1628,7 @@ LOCAL void arkime_python_reader_load_files(int thread)
         }
 
     }
+    readerLoading = FALSE;
 
     // Swap back to the script loader thread's original interpreter state
     PyThreadState_Swap(current_tstate_before_swap);

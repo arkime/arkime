@@ -117,6 +117,9 @@ local usageErrors =
     raises(someData.memmem, someData) and
     raises(someData.pcre_ismatch, someData) and
     raises(someData.pcre_match, someData) and
+    raises(someData.pcre_match_all, someData) and
+    #someData:pcre_match_all(ArkimeData.pcre_create("nothing matches")) == 0 and
+    math.type(ArkimeSession.HTTP.BODY) == "integer" and
     raises(someData.pattern_ismatch, someData) and
     raises(someData.get, server)
 
@@ -387,8 +390,32 @@ function on_message_complete(session, data, which)
 end
 
 -- Lua only, the older way to get the http body
-function on_body_feed(session, data)
-    record(session, "http.feed", #data:get() > 0)
+function on_body_feed(session, data, direction)
+    record(session, "http.feed", #data:get() > 0 and direction)
+end
+
+-- A classifier with an empty match sees every session, its parser then gets every
+-- chunk of data with the direction. Record every long word in the first chunk of each
+-- direction. Python uses re for the same thing.
+-- No \b, the two regex engines disagree about which bytes over 0x7f are part of a word
+local wordRegex = ArkimeData.pcre_create("[A-Za-z]{6,}")
+
+local function all_parser(session, str, which)
+    local st = state(session)
+    local key = "all" .. (which & 1)
+    if not st[key] then
+        st[key] = true
+        record(session, "all." .. (which & 1), ArkimeData.new(str):pcre_match_all(wordRegex))
+    end
+    return 0
+end
+
+function all_classify(session, str, which)
+    local st = state(session)
+    if not st.all then
+        st.all = true
+        session:register_parser(all_parser)
+    end
 end
 
 --- Save callbacks
@@ -491,6 +518,9 @@ ArkimeSession.register_udp_classifier("apitestudp", 7, "packet", "udp_classify")
 ArkimeSession.register_port_classifier("apitestport", 54321, ArkimeSession.PORT_UDP_DST, "port_classify")
 ArkimeSession.register_sctp_classifier("apitestsctp", 0, "GET ", "sctp_classify")
 ArkimeSession.register_sctp_protocol_classifier("apitestsctpprotocol", 0, "sctp_protocol_classify")
+ArkimeSession.register_tcp_classifier("apitestall", 0, "", "all_classify")
+ArkimeSession.register_udp_classifier("apitestall", 0, "", "all_classify")
+ArkimeSession.register_sctp_classifier("apitestall", 0, "", "all_classify")
 
 ArkimeSession.http_on(ArkimeSession.HTTP.MESSAGE_BEGIN, "on_message_begin")
 ArkimeSession.http_on(ArkimeSession.HTTP.URL, "on_url")

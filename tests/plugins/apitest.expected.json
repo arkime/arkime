@@ -8,6 +8,8 @@
    "add_string.dup=false",
    "add_string.new=true",
    "addresses=10.180.156.141:62341>192.30.252.130:80/tcp",
+   "all.0=Accept,OpenSSL,darwin,github,libcurl",
+   "all.1=Connection,Content,Location,Permanently,github,length",
    "classify=0:145:GET ",
    "config=monthly,fallback,true",
    "constants=true",
@@ -81,6 +83,8 @@
   "apiint": [7],
   "api": [
    "addresses=10.0.0.1:57406>173.194.68.26:25/tcp",
+   "all.0=xxxxxxxxxxxxx",
+   "all.1=google",
    "buf.accumulate=220 :205",
    "buf.calls=7",
    "buf.del=250-:184",
@@ -121,6 +125,7 @@
   "apiint": [7],
   "api": [
    "addresses=10.0.0.1:12345>10.0.0.2:54321/udp",
+   "all.0=packet,python",
    "config=monthly,fallback,true",
    "constants=true",
    "data.new=6",
@@ -156,6 +161,8 @@
   "apiint": [7],
   "api": [
    "addresses=155.230.24.155:32836>203.255.252.194:80/sctp",
+   "all.0=Accept,Accept,Accept,Accept,Charset,Connection,Debian,Encoding,Language,Mozilla,application,application,deflate",
+   "all.1=Accept,Apache,Connection,Content,Content,Length,Modified,Ranges,Server,timeout",
    "config=monthly,fallback,true",
    "constants=true",
    "data.copy=/images/CPL@KOREN_logo_menu.gif",
