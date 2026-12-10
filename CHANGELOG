@@ -36,6 +36,8 @@ NOTICE: Restart wiseService before capture when upgrading
 NOTICE: Cross-cluster Shortcuts require you to not restart all your viewers at once after upgrading
 NOTICE: Create a parliament config file before upgrading (see https://arkime.com/settings#parliament and https://arkime.com/faq#how_do_i_upgrade_to_arkime_5)
 
+7.0.0-rc3 2026/12/xx
+
 7.0.0-rc2 2026/12/10
 ## Breaking
   - #4459 Offline directory reading (-R, --monitor, add-dir) no longer follows symlinks, use --followlinks to allow them
@@ -618,6 +620,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
           of them honor --insecure now, like urlapi already did, and skip verification for an https://localhost url like
           the OpenSearch/Elasticsearch connections do unless the section sets insecure=false. The client certificate
           and caTrustFile are only used for the configured url's origin, a redirect elsewhere gets the system CAs
+
+6.9.4 2027/01/xx
 
 6.9.3 2026/12/10
 ## Release
