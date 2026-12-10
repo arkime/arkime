@@ -28,6 +28,8 @@ my $ELASTICSEARCH = $ENV{ELASTICSEARCH} = "http://127.0.0.1:9200";
 my $USERSELASTICSEARCH = $ENV{USERSELASTICSEARCH} || $ELASTICSEARCH;
 # No OpenSearch/Elasticsearch at all, see tests_noes.sh
 my $NOES = $ENV{ARKIME_TEST_NOES};
+# What the macOS leaks tool writes to stderr, where the pcap tests read the sessions from
+my $LEAKSNOISE = '^[a-zA-Z-]+\\([0-9]+\\) MallocStackLogging|^Process [0-9]+ is not debuggable';
 
 $ENV{'PERL5LIB'} = getcwd();
 $ENV{'TZ'} = 'US/Eastern';
@@ -194,6 +196,7 @@ sub doTests {
     plan tests => scalar @files;
 
     my @runs;
+    my @leaked;
     foreach my $origfilename (@files) {
         my $filename = $origfilename;
         if ($filename =~ /\.pcapng$/) {
@@ -209,6 +212,11 @@ sub doTests {
 
         if ($main::valgrind) {
             $cmd = "G_SLICE=always-malloc valgrind --leak-check=full --log-file=$filename.val " . $cmd;
+        }
+
+        # leaks puts its report on stdout after capture's log, and a few lines of its own on stderr
+        if ($main::macleaks) {
+            $cmd = "MallocStackLogging=1 leaks --atExit -- ../capture/capture $SCHEME $EXTRA --tests -c config.test.ini -n test -r $origfilename 2>&1 1>$filename.leaks | grep -v -E '$LEAKSNOISE' | ./tests.pl --fix";
         }
 
         push @runs, {filename => $filename, cmd => $cmd};
@@ -271,6 +279,29 @@ sub doTests {
         };
 
         eq_or_diff($testJson, $savedJson, "$filename [$runs[$i]->{ms}ms]", { context => 3 });
+
+        # Only keep the reports that have something in them
+        if ($main::macleaks) {
+            my $report = "";
+            if (open my $lfh, '<', "$filename.leaks") {
+                $report = do { local $/; <$lfh> };
+                close $lfh;
+            }
+            if ($report =~ /: (\d+) leaks? for (\d+) total leaked bytes/) {
+                if ($1 == 0) {
+                    unlink("$filename.leaks");
+                } else {
+                    push @leaked, "$filename.leaks: $1 " . ($1 == 1 ? "leak" : "leaks") . ", $2 bytes";
+                }
+            } else {
+                push @leaked, "$filename.leaks: no leaks report, capture may have crashed";
+            }
+        }
+    }
+
+    if ($main::macleaks) {
+        diag(scalar(@leaked) . " of " . scalar(@files) . " leaked");
+        diag($_) foreach (@leaked);
     }
 }
 ################################################################################
@@ -559,6 +590,10 @@ my ($cmd) = @_;
             $mcmd = "G_SLICE=always-malloc valgrind --leak-check=full --log-file=arkime.val " . $mcmd;
         }
 
+        if ($main::macleaks) {
+            $mcmd = "MallocStackLogging=1 leaks --atExit -- ../capture/capture $es $INSECURE $SCHEME $main::copy -c config.test.ini -n test -R pcap --flush > arkime.leaks 2>&1";
+        }
+
         print "$mcmd\n" if ($main::debug);
         system($mcmd);
 
@@ -667,6 +702,7 @@ my ($cmd) = @_;
 $main::debug = 0;
 $main::c8 = 0;
 $main::valgrind = 0;
+$main::macleaks = 0;
 $main::copy = "";
 $main::jobs = 4;
 $main::cmd = "--capture";
@@ -703,6 +739,10 @@ while (scalar (@ARGV) > 0) {
         shift @ARGV;
     } elsif ($ARGV[0] eq "--valgrind") {
         $main::valgrind = 1;
+        shift @ARGV;
+    } elsif ($ARGV[0] eq "--macleaks") {
+        die "--macleaks needs the macOS leaks tool" if ($^O ne "darwin");
+        $main::macleaks = 1;
         shift @ARGV;
     } elsif ($ARGV[0] eq "--scheme") {
         $ENV{SCHEME} = $SCHEME = "--scheme";
@@ -778,6 +818,7 @@ if ($main::cmd eq "--fix") {
     print "  --elasticsearch <url>  Set elasticsearch URL\n";
     print "  --debug                Turn on debugging\n";
     print "  --valgrind             Use valgrind on capture\n";
+    print "  --macleaks             Use the macOS leaks tool on capture, reports are saved as <pcap>.leaks\n";
     print "  --jobs <n>             Run up to n captures at once for the pcap tests (default 4)\n";
     print "  --splitprefix          Give the cluster db indices their own <prefix>cl_ prefix\n";
     print "\n";

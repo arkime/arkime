@@ -3,6 +3,7 @@
 *.o
 *.dSYM
 *.val
+*.leaks
 .*.swp
 .idea
 .vscode
