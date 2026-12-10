@@ -1063,7 +1063,10 @@ void arkime_quit()
  */
 LOCAL gboolean arkime_ready_gfunc(gpointer UNUSED(user_data))
 {
-    if (arkime_db_queue_length())
+    // Don't read packets until the startup writes are done. The cluster db can be a different database
+    // than the sessions one, and while it is still busy with the new fields it drops droppable writes,
+    // like the update that finishes each of the first files.
+    if (arkime_db_queue_length() || arkime_db_cluster_queue_length())
         return G_SOURCE_CONTINUE;
 
     if (config.debug)

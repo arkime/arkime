@@ -1243,6 +1243,7 @@ void     arkime_db_cluster_register(char *scheme, ArkimeClusterDbInit init);
 void     arkime_db_sessions_register(char *scheme, ArkimeSessionsDbInit init);
 void     arkime_db_init();
 int      arkime_db_queue_length();
+int      arkime_db_cluster_queue_length();
 int      arkime_db_queue_length_best();
 void    *arkime_db_es_server();
 gboolean arkime_db_cluster_each(const char *table, ArkimeDbRow_cb func);
