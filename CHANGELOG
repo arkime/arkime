@@ -39,6 +39,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
 7.0.0-rc3 2026/12/xx
 ## Capture
   - #4568 Normalize and sync the Lua and Python script APIs, both now support the same features and handle errors the same way, fix several crashes and a memory leak
+  - #4569 Lua body feed callbacks are given the direction, new data:pcre_match_all returns every match, callback directions and session ports are integers
+  - #4569 Fix Python only registering a function once when it is used for several classifiers or callbacks
 
 7.0.0-rc2 2026/12/10
 ## Breaking

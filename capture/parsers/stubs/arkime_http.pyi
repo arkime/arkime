@@ -3,6 +3,7 @@ Python Arkime Http Module
 
 The Python Arkime Http module makes async HTTP requests, such as asking another service about a session.
 The API is very unpythonic and treats the server as a opaque object that needs to be passed around.
+Added in 7.0.
 """
 
 from .types import ArkimeHttpServer, HttpResponseCb

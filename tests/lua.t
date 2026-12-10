@@ -59,8 +59,8 @@ my $expected = do {
 };
 my %bodies = map { ($_->{body}->{source}->{port} // 0) => $_->{body} } @{$out->{sessions3}};
 
-# Lua only, register_body_feed is the older way to get the http body
-push(@{$expected->{sctp}->{api}}, "http.feed=true");
+# Lua only, register_body_feed is the older way to get the http body, 1 is the direction
+push(@{$expected->{sctp}->{api}}, "http.feed=1");
 # Lua only, printing the objects and the older property names
 push(@{$expected->{http}->{api}}, "lua.objects=true");
 

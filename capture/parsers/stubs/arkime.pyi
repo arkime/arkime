@@ -20,7 +20,7 @@ PORT_TCP_DST: PortKind   # Match TCP destination port
 PORT_SCTP_SRC: PortKind  # Match SCTP source port
 PORT_SCTP_DST: PortKind  # Match SCTP destination port
 
-# === HttpKind constants for register_http_cb ===
+# === HttpKind constants for register_http_cb, added in 7.0 ===
 HTTP_MESSAGE_BEGIN: HttpKind     # Start of a request or response, the data is the method for a request and None for a response
 HTTP_URL: HttpKind               # The request url
 HTTP_HEADER_FIELD: HttpKind      # A header name, lower cased
@@ -59,7 +59,7 @@ def field_get(fieldExpression: str) -> int:
     ...
 def config(key: str, default: Any = None) -> Any:
     """
-    Read a setting from the Arkime config, the same way capture does: the node's section first, then [default].
+    Read a setting from the Arkime config, the same way capture does: the node's section first, then [default]. Added in 7.0.
 
     Args:
         key: The name of the setting (e.g., "rotateIndex").
@@ -93,7 +93,7 @@ def register_http_cb(httpKind: HttpKind, httpCb: HttpCb) -> None:
     """
     Register a callback to be called by the HTTP parser as it parses the requests and responses
     of every HTTP session. Must be called at startup, not from callbacks. Up to 32 callbacks can
-    be registered for each kind.
+    be registered for each kind. Added in 7.0.
 
     Args:
         httpKind: One of the HTTP_ constants, which part of the HTTP message to be called for.
@@ -120,7 +120,7 @@ def register_tcp_classifier(name: str, matchOffset: int, matchBytes: bytes, clas
     Args:
         name: The short name of the classifier, used internally to identify the classifier.
         matchOffset: The byte offset in the packet where the matchBytes should be found.
-        matchBytes: The bytes to match in the packet.
+        matchBytes: The bytes to match in the packet, b"" matches every session.
         classifyCb: The callback to call when the classifier matches.
     """
     ...
@@ -132,7 +132,8 @@ def register_udp_classifier(name: str, matchOffset: int, matchBytes: bytes, clas
     Args:
         name: The short name of the classifier, used internally to identify the classifier.
         matchOffset: The byte offset in the packet where the matchBytes should be found.
-        matchBytes: The bytes to match in the packet.
+        matchBytes: The bytes to match in the packet, b"" matches every session except the ones
+            on port 53, use register_port_classifier for those.
         classifyCb: The callback to call when the classifier matches.
     """
     ...
@@ -144,7 +145,7 @@ def register_sctp_classifier(name: str, matchOffset: int, matchBytes: bytes, cla
     Args:
         name: The short name of the classifier, used internally to identify the classifier.
         matchOffset: The byte offset in the packet where the matchBytes should be found.
-        matchBytes: The bytes to match in the packet.
+        matchBytes: The bytes to match in the packet, b"" matches every session.
         classifyCb: The callback to call when the classifier matches. The which field will contain the direction AND sctp stream id. Arkime will send full messages to the callback.
     """
     ...

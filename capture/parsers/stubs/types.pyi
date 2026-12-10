@@ -93,7 +93,7 @@ Returns:
 HttpCb = Callable[[ArkimeSession, memoryview | None, int], int | None]
 """
 HTTP parser callback. Called on the packet thread as the HTTP parser reaches each part of a
-request or response, after being registered with arkime.register_http_cb().
+request or response, after being registered with arkime.register_http_cb(). Added in 7.0.
 
 Args:
     session: Opaque session handle, use with arkime_session module methods.
@@ -109,7 +109,7 @@ Returns:
 HttpResponseCb = Callable[[int, bytes], None]
 """
 Response callback for arkime_http.request(). Called once on the packet thread that made the
-request, when the whole response has been received or the request has failed.
+request, when the whole response has been received or the request has failed. Added in 7.0.
 
 Args:
     code: The HTTP status code, 0 if there was no response.

@@ -19,6 +19,37 @@ How it works:
 * A lua file that fails to load is logged and skipped, capture keeps running
 * If any script registers a packet callback, each reader thread also gets its own lua interpreter that loads the same lua files, since packets haven't been assigned to a packet thread yet. In those interpreters only the packet callbacks are used, the other register functions do nothing.
 
+## Example:
+Every TCP and UDP session, not just the ones of a protocol capture knows: save each flag seen and tag which side sent it.
+
+```lua
+local flagField = Arkime.field_define("flag.value", "kind:termfield;db:flag.value")
+local flagRegex = ArkimeData.pcre_create("FLAG{[0-9a-f]+}")
+
+-- Called with each chunk of data of the session
+local function flag_parser(session, str, direction)
+    local flags = ArkimeData.new(str):pcre_match_all(flagRegex)
+    for i, flag in ipairs(flags) do
+        session:add_string(flagField, flag)
+        session:add_tag(direction == 0 and "flag-from-client" or "flag-from-server")
+    end
+    return 0
+end
+
+-- Called with the first packet of each direction, so only register the parser once
+function flag_classify(session, str, direction)
+    local state = session:table()
+    if not state.flagParser then
+        state.flagParser = true
+        session:register_parser(flag_parser)
+    end
+end
+
+-- An empty match is every session
+ArkimeSession.register_tcp_classifier("flag", 0, "", "flag_classify")
+ArkimeSession.register_udp_classifier("flag", 0, "", "flag_classify")
+```
+
 ## Callbacks:
 
 ### classifyFunction(session, str, direction)
@@ -37,7 +68,7 @@ Callback that receives the stream of data for session.  Will be called multiple 
 A parserFunction or parserBufFunction that fails with an error is logged and stops being called for the session.
 
 ### parserBufFunction(session, parserBuf, str, direction)
-Callback that receives the stream of data for session, like parserFunction, except capture keeps the data of each direction in a buffer (up to 8KB) until the function removes it. Use this when a message can be split across packets: leave the data in the buffer until the whole message is there.
+Callback that receives the stream of data for session, like parserFunction, except capture keeps the data of each direction in a buffer (up to 8KB) until the function removes it. Use this when a message can be split across packets: leave the data in the buffer until the whole message is there. Added in 7.0.
 * session = A ArkimeSession object
 * parserBuf = A ArkimeParserBuf object, used to remove data from the buffer
 * str = A lua string with everything in the buffer for this direction, including the data just received
@@ -45,7 +76,7 @@ Callback that receives the stream of data for session, like parserFunction, exce
 * returns = same as parserFunction
 
 ### packetFunction(packet, str)
-Callback for every packet with the ethertype or ip protocol it was registered for. It runs on a reader thread, before the packet belongs to a session. Usually it removes a header and hands the rest back to capture with packet:run_ethernet_cb or packet:run_ip_cb.
+Callback for every packet with the ethertype or ip protocol it was registered for. It runs on a reader thread, before the packet belongs to a session. Usually it removes a header and hands the rest back to capture with packet:run_ethernet_cb or packet:run_ip_cb. Added in 7.0.
 * packet = A ArkimePacket object, only valid until the function returns
 * str = A lua string with the binary data after the ethernet or ip header
 * returns = usually what packet:run_ethernet_cb or packet:run_ip_cb returned, or one of the ArkimePacket constants. Anything that isn't one of those is treated as ArkimePacket.DO_PROCESS
@@ -55,10 +86,11 @@ Callback to arkime_http_request.  It receives the full data response.
 * code = response code
 * str = A lua string with full response
 
-### bodyFeedFunction(session, data)
+### bodyFeedFunction(session, data, direction)
 Generic body feed function
 * session = A ArkimeSession object
 * data = A ArkimeData object with the next chunk of binary data
+* direction = 0 for a request body, 1 for a response body. Added in 7.0.
 
 ### httpCallbackFunction(session, data, direction)
 Generic http callback function
@@ -78,25 +110,25 @@ Look up a field expression and return the fieldId. Arkime.field_get is the same 
 * returns = the fieldId, or -1 if there is no such field
 
 ### Arkime.field_define(fieldExpression, fieldDefinition)
-Create a new field that can be used in sessions. Can only be called while the script is being loaded, not from callbacks.
+Create a new field that can be used in sessions. Can only be called while the script is being loaded, not from callbacks. Added in 7.0.
 * fieldExpression = the expression used in search box
 * fieldDefinition = the definition in custom-fields format, for example "kind:lotermfield;db:myproto.field;friendly:My Field"
 * returns = the fieldId
 
 ### Arkime.config(key, default)
-Read a setting from the Arkime config, the same way capture does: the node's section first, then [default]
+Read a setting from the Arkime config, the same way capture does: the node's section first, then [default]. Added in 7.0.
 * key = the name of the setting
 * default = optional, what to return when the setting isn't set
 * returns = the value as a string, or default (nil if not given) when the setting isn't set
 
 ### Arkime.VERSION
-The Arkime version as a string
+The Arkime version as a string. Added in 7.0.
 
 ### Arkime.CONFIG_PREFIX
-The Arkime install prefix, usually /opt/arkime
+The Arkime install prefix, usually /opt/arkime. Added in 7.0.
 
 ### Arkime.API_VERSION
-The Arkime API version number from arkime.h
+The Arkime API version number from arkime.h. Added in 7.0.
 
 ## ArkimeData
 A ArkimeData object is a wrapper for a C string that has access to pcre and other commands.  The main purpose is so we don't have to copy strings back and forth from lua and C.  The object can NOT be saved in a table or used in a closure directly, however a :copy version can be. It will throw an error if this rule is violated.
@@ -134,6 +166,11 @@ Perform a pcre match with results
 * compiledPCRE = results of a previous ArkimeData.pcre_create call
 * returns = true if match, the match, any groupings
 
+### data:pcre_match_all(compiledPCRE)
+Find every match in the data, not just the first one. Added in 7.0.
+* compiledPCRE = results of a previous ArkimeData.pcre_create call
+* returns = a table of the text of each match, empty if there are none
+
 ### data:get()
 Return the lua string version
 * returns = the lua string version
@@ -148,31 +185,31 @@ Make a copy of a ArkimeData for later use, such as in a table or in a closure
 Add a TCP classifier to match initial session packets against.
 * name = The human name of the classifier
 * offset = Where in the initial packet the match will be made
-* match = Binary data to match
+* match = Binary data to match, an empty string matches every session
 * classifyFunctionName = the string name of the lua function to call.  Function should implement the classifyFunction signature above
 
 ### ArkimeSession.register_udp_classifier(name, offset, match, classifyFunctionName)
 Add a UDP classifier to match initial session packets against.
 * name = The human name of the classifier
 * offset = Where in the initial packet the match will be made
-* match = Binary data to match
+* match = Binary data to match, an empty string matches every session except the ones on port 53, use register_port_classifier for those
 * classifyFunctionName = the string name of the lua function to call.  Function should implement the classifyFunction signature above.
 
 ### ArkimeSession.register_sctp_classifier(name, offset, match, classifyFunctionName)
-Add a SCTP classifier to match the first message of each direction against. Capture sends whole SCTP messages to the callbacks.
+Add a SCTP classifier to match the first message of each direction against. Capture sends whole SCTP messages to the callbacks. Added in 7.0.
 * name = The human name of the classifier
 * offset = Where in the initial message the match will be made
 * match = Binary data to match
 * classifyFunctionName = the string name of the lua function to call.  Function should implement the classifyFunction signature above.
 
 ### ArkimeSession.register_sctp_protocol_classifier(name, protocol, classifyFunctionName)
-Add a SCTP classifier that matches on the payload protocol id in the SCTP header.
+Add a SCTP classifier that matches on the payload protocol id in the SCTP header. Added in 7.0.
 * name = The human name of the classifier
 * protocol = The payload protocol id to match, 0-255
 * classifyFunctionName = the string name of the lua function to call.  Function should implement the classifyFunction signature above.
 
 ### ArkimeSession.register_port_classifier(name, port, kind, classifyFunctionName)
-Add a classifier that matches on a port. This usually isn't recommended since most protocols can run on any port.
+Add a classifier that matches on a port. This usually isn't recommended since most protocols can run on any port. Added in 7.0.
 * name = The human name of the classifier
 * port = The port to match
 * kind = Which ports to match, one or more of these added together:
@@ -253,7 +290,7 @@ Used usually inside a classify callback this function registers that the entire 
 * function = the lua function to call with all the data.  Function should implement the parserFunction signature above.
 
 ### session:register_parser_buf(function)
-Like session:register_parser, except capture buffers the data of each direction until the function removes it.
+Like session:register_parser, except capture buffers the data of each direction until the function removes it. Added in 7.0.
 * function = the lua function to call with the buffered data.  Function should implement the parserBufFunction signature above.
 
 ### session:table()
@@ -277,7 +314,7 @@ Returns the destination port as a number.
 
 
 ## ArkimeParserBuf
-The buffer of a session:register_parser_buf parser, it is passed to the parserBufFunction.
+The buffer of a session:register_parser_buf parser, it is passed to the parserBufFunction. Added in 7.0.
 
 ### parserBuf:del(direction, length)
 Remove data from the front of the buffer, usually a message that has been parsed
@@ -291,7 +328,7 @@ Like parserBuf:del, except length can be more than what is in the buffer, the re
 
 
 ## ArkimePacket
-Packet callbacks see packets on the reader threads before capture knows which session they belong to, so there is no ArkimeSession yet.
+Packet callbacks see packets on the reader threads before capture knows which session they belong to, so there is no ArkimeSession yet. Added in 7.0.
 
 ### ArkimePacket.set_ethernet_cb(type, packetFunctionName)
 Register to be called for every packet with an ethertype. Can only be called while the script is being loaded.

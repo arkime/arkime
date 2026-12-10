@@ -47,7 +47,7 @@ LOCAL void register_http_constants(lua_State *L)
 
     for (size_t i = 0; i < ARRAY_LEN(http_constants); i++) {
         lua_pushstring(L, http_constants[i].name);
-        lua_pushnumber(L, http_constants[i].value);
+        lua_pushinteger(L, http_constants[i].value);
         lua_settable(L, -3);
     }
     lua_settable(L, -3);
@@ -104,7 +104,7 @@ LOCAL void molua_classify_cb(ArkimeSession_t *session, const uint8_t *data, int 
     lua_getglobal(L, uw);
     molua_pushArkimeSession(L, session);
     lua_pushlstring(L, (char *)data, len);
-    lua_pushnumber(L, which);
+    lua_pushinteger(L, which);
     // Packet data can make a script fail, so don't exit capture
     if (lua_pcall(L, 3, 0, 0) != 0) {
         LOG_RATE(60, "ERROR - lua classify function %s failed, skipping: %s", (char *)uw, lua_tostring(L, -1));
@@ -120,7 +120,7 @@ LOCAL int molua_parsers_cb(ArkimeSession_t *session, void *uw, const uint8_t *da
     lua_rawgeti(L, LUA_REGISTRYINDEX, (long)uw);
     molua_pushArkimeSession(L, session);
     lua_pushlstring(L, (char *)data, remaining);
-    lua_pushnumber(L, which);
+    lua_pushinteger(L, which);
 
     if (lua_pcall(L, 3, 1, 0) != 0) {
         // The same as a python parser, one that fails is done with the session
@@ -172,7 +172,7 @@ LOCAL int molua_parsers_buf_cb(ArkimeSession_t *session, void *uw, const uint8_t
     molua_pushArkimeSession(L, session);
     lua_rawgeti(L, LUA_REGISTRYINDEX, info->pbRef);
     lua_pushlstring(L, (char *)info->pb->buf[dir], info->pb->len[dir]);
-    lua_pushnumber(L, which);
+    lua_pushinteger(L, which);
 
     if (lua_pcall(L, 4, 1, 0) != 0) {
         LOG_RATE(60, "ERROR - lua parser buf function failed, unregistering: %s", lua_tostring(L, -1));
@@ -364,7 +364,7 @@ LOCAL void molua_http_cb(int callback_type, ArkimeSession_t *session, const http
         lua_getglobal(L, callbackRefs[callback_type][i]);
         molua_pushArkimeSession(L, session);
         lua_pushvalue(L, -3);
-        lua_pushnumber(L, hp->type == HTTP_REQUEST ? 0 : 1);
+        lua_pushinteger(L, hp->type == HTTP_REQUEST ? 0 : 1);
 
         // On error turn the callback off for this session, the error is left where the result would be
         int num = -1;
@@ -398,9 +398,10 @@ LOCAL void molua_http_on_body_cb(ArkimeSession_t *session, http_parser *hp, cons
         lua_getglobal(L, callbackRefs[MOLUA_REF_HTTP][i]);
         molua_pushArkimeSession(L, session);
         lua_pushvalue(L, -3);
+        lua_pushinteger(L, hp->type == HTTP_REQUEST ? 0 : 1);
 
         int num = -1;
-        if (lua_pcall(L, 2, 1, 0) != 0)
+        if (lua_pcall(L, 3, 1, 0) != 0)
             LOG_RATE(60, "ERROR - lua http body callback %s failed, skipping for session: %s", callbackRefs[MOLUA_REF_HTTP][i], lua_tostring(L, -1));
         else
             num = lua_tointeger(L, -1);
@@ -840,7 +841,7 @@ LOCAL int MSP_get_addr1(lua_State *L)
 LOCAL int MSP_get_port1(lua_State *L)
 {
     ArkimeSession_t *session = checkArkimeSession(L, 1);
-    lua_pushnumber(L, session->port1);
+    lua_pushinteger(L, session->port1);
     return 1;
 }
 /******************************************************************************/
@@ -865,7 +866,7 @@ LOCAL int MSP_get_addr2(lua_State *L)
 LOCAL int MSP_get_port2(lua_State *L)
 {
     ArkimeSession_t *session = checkArkimeSession(L, 1);
-    lua_pushnumber(L, session->port2);
+    lua_pushinteger(L, session->port2);
     return 1;
 }
 /******************************************************************************/

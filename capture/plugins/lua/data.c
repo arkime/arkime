@@ -149,6 +149,29 @@ LOCAL int MD_pcre_match(lua_State *L)
     return cnt + 1;
 }
 /******************************************************************************/
+// Every match in the data, not just the first one. Returns a table of the matched text.
+LOCAL int MD_pcre_match_all(lua_State *L)
+{
+    const MD_t *data = checkArkimeData(L, 1);
+    const GRegex *pattern = *(GRegex **)luaL_checkudata(L, 2, "ArkimeRegex");
+    GMatchInfo *match_info;
+
+    lua_newtable(L);
+
+    int cnt = 0;
+    gboolean matched = g_regex_match_full(pattern, data->str, data->len, 0, 0, &match_info, NULL);
+    while (matched) {
+        gint start, end;
+        if (g_match_info_fetch_pos(match_info, 0, &start, &end) && start >= 0 && end >= start) {
+            lua_pushlstring(L, data->str + start, end - start);
+            lua_rawseti(L, -2, ++cnt);
+        }
+        matched = g_match_info_next(match_info, NULL);
+    }
+    g_match_info_free(match_info);
+    return 1;
+}
+/******************************************************************************/
 LOCAL int MD_pattern_create(lua_State *L)
 {
     const char *str = luaL_checkstring(L, 1);
@@ -192,6 +215,7 @@ void luaopen_arkimedata(lua_State *L)
         {"pattern_ismatch", MD_pattern_ismatch},
         {"pcre_ismatch", MD_pcre_ismatch},
         {"pcre_match", MD_pcre_match},
+        {"pcre_match_all", MD_pcre_match_all},
         {"get", MD_tostring},
         {"copy", MD_copy},
         { NULL, NULL }
