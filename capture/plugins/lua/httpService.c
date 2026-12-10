@@ -8,8 +8,6 @@
 /******************************************************************************/
 
 
-extern lua_State *Ls[ARKIME_MAX_PACKET_THREADS];
-extern ArkimeSession_t moluaFakeSessions[ARKIME_MAX_PACKET_THREADS];
 
 typedef struct {
     long ref;
@@ -98,6 +96,14 @@ LOCAL int MHS_request(lua_State *L)
 
     void *server = checkMHS(L, 1);
 
+    // The response is delivered on the packet thread that owns this interpreter.
+    // Scripts are also loaded into the reader interpreters, which have none.
+    const int thread = molua_packet_thread(L);
+    if (thread < 0) {
+        lua_pushboolean(L, FALSE);
+        return 1;
+    }
+
     int data_len = lua_rawlen(L, 4);
     char *data;
 
@@ -106,12 +112,6 @@ LOCAL int MHS_request(lua_State *L)
         memcpy(data, lua_tostring(L, 4), data_len);
     } else {
         data = NULL;
-    }
-
-    int thread;
-    for (thread = 0; thread < config.packetThreads; thread++) {
-        if (L == Ls[thread])
-            break;
     }
 
     LuaHttp_t *lhttp = ARKIME_TYPE_ALLOC(LuaHttp_t);

@@ -8,6 +8,7 @@
 
 #include <arpa/inet.h>
 #include <sys/socket.h>
+#include "arkimeconfig.h"
 #include "arkime.h"
 #include "siphash.h"
 
