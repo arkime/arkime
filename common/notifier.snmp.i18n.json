@@ -1,0 +1,326 @@
+{
+  "de": {
+    "snmp": {
+      "fields": {
+        "host": {
+          "help": "Hostname oder IP-Adresse des SNMP-Trap-Empfängers"
+        },
+        "port": {
+          "help": "Port des SNMP-Trap-Empfängers (Standard: 162)"
+        },
+        "version": {
+          "help": "SNMP-Version: 1, 2c oder 3 (Standard: 2c)"
+        },
+        "community": {
+          "help": "SNMP-Community-String für v1/v2c (z. B. public)"
+        },
+        "v3User": {
+          "help": "SNMPv3-Sicherheitsbenutzername (für v3 erforderlich)"
+        },
+        "v3AuthProtocol": {
+          "help": "SNMPv3-Authentifizierungsprotokoll: none, md5, sha, sha224, sha256, sha384, sha512 (Standard: none)"
+        },
+        "v3AuthKey": {
+          "help": "SNMPv3-Authentifizierungsschlüssel/-Passphrase"
+        },
+        "v3PrivProtocol": {
+          "help": "SNMPv3-Verschlüsselungsprotokoll: none, des, aes, aes256b, aes256r (Standard: none)"
+        },
+        "v3PrivKey": {
+          "help": "SNMPv3-Verschlüsselungsschlüssel/-Passphrase"
+        },
+        "trapOid": {
+          "help": "Unternehmensspezifische Trap-OID (Standard: {oid})"
+        }
+      }
+    }
+  },
+  "es": {
+    "snmp": {
+      "fields": {
+        "host": {
+          "help": "Nombre de host o dirección IP del receptor de traps SNMP"
+        },
+        "port": {
+          "help": "Puerto del receptor de traps SNMP (por defecto: 162)"
+        },
+        "version": {
+          "help": "Versión de SNMP: 1, 2c o 3 (por defecto: 2c)"
+        },
+        "community": {
+          "help": "Cadena de comunidad SNMP para v1/v2c (p. ej. public)"
+        },
+        "v3User": {
+          "help": "Nombre de usuario de seguridad SNMPv3 (obligatorio para v3)"
+        },
+        "v3AuthProtocol": {
+          "help": "Protocolo de autenticación SNMPv3: none, md5, sha, sha224, sha256, sha384, sha512 (por defecto: none)"
+        },
+        "v3AuthKey": {
+          "help": "Clave/frase de contraseña de autenticación SNMPv3"
+        },
+        "v3PrivProtocol": {
+          "help": "Protocolo de privacidad SNMPv3: none, des, aes, aes256b, aes256r (por defecto: none)"
+        },
+        "v3PrivKey": {
+          "help": "Clave/frase de contraseña de privacidad/cifrado SNMPv3"
+        },
+        "trapOid": {
+          "help": "OID de trap específico de la empresa (por defecto: {oid})"
+        }
+      }
+    }
+  },
+  "et": {
+    "snmp": {
+      "fields": {
+        "host": {
+          "help": "SNMP trap'ide vastuvõtja hostinimi või IP-aadress"
+        },
+        "port": {
+          "help": "SNMP trap'ide vastuvõtja port (vaikimisi: 162)"
+        },
+        "version": {
+          "help": "SNMP versioon: 1, 2c või 3 (vaikimisi: 2c)"
+        },
+        "community": {
+          "help": "SNMP kogukonnastring v1/v2c jaoks (nt public)"
+        },
+        "v3User": {
+          "help": "SNMPv3 turbekasutajanimi (v3 jaoks nõutav)"
+        },
+        "v3AuthProtocol": {
+          "help": "SNMPv3 autentimisprotokoll: none, md5, sha, sha224, sha256, sha384, sha512 (vaikimisi: none)"
+        },
+        "v3AuthKey": {
+          "help": "SNMPv3 autentimisvõti/paroolifraas"
+        },
+        "v3PrivProtocol": {
+          "help": "SNMPv3 privaatsusprotokoll: none, des, aes, aes256b, aes256r (vaikimisi: none)"
+        },
+        "v3PrivKey": {
+          "help": "SNMPv3 privaatsuse/krüpteerimise võti/paroolifraas"
+        },
+        "trapOid": {
+          "help": "Ettevõttepõhine trap'i OID (vaikimisi: {oid})"
+        }
+      }
+    }
+  },
+  "fr": {
+    "snmp": {
+      "fields": {
+        "host": {
+          "help": "Nom d'hôte ou adresse IP du récepteur de traps SNMP"
+        },
+        "port": {
+          "help": "Port du récepteur de traps SNMP (par défaut : 162)"
+        },
+        "version": {
+          "help": "Version SNMP : 1, 2c ou 3 (par défaut : 2c)"
+        },
+        "community": {
+          "help": "Chaîne de communauté SNMP pour v1/v2c (p. ex. public)"
+        },
+        "v3User": {
+          "help": "Nom d'utilisateur de sécurité SNMPv3 (obligatoire pour v3)"
+        },
+        "v3AuthProtocol": {
+          "help": "Protocole d'authentification SNMPv3 : none, md5, sha, sha224, sha256, sha384, sha512 (par défaut : none)"
+        },
+        "v3AuthKey": {
+          "help": "Clé/phrase secrète d'authentification SNMPv3"
+        },
+        "v3PrivProtocol": {
+          "help": "Protocole de confidentialité SNMPv3 : none, des, aes, aes256b, aes256r (par défaut : none)"
+        },
+        "v3PrivKey": {
+          "help": "Clé/phrase secrète de confidentialité/chiffrement SNMPv3"
+        },
+        "trapOid": {
+          "help": "OID de trap propre à l'entreprise (par défaut : {oid})"
+        }
+      }
+    }
+  },
+  "ja": {
+    "snmp": {
+      "fields": {
+        "host": {
+          "help": "SNMP トラップ受信側のホスト名または IP アドレス"
+        },
+        "port": {
+          "help": "SNMP トラップ受信側のポート (デフォルト: 162)"
+        },
+        "version": {
+          "help": "SNMP バージョン: 1、2c、3 (デフォルト: 2c)"
+        },
+        "community": {
+          "help": "v1/v2c 用の SNMP コミュニティ文字列 (例: public)"
+        },
+        "v3User": {
+          "help": "SNMPv3 セキュリティユーザー名 (v3 では必須)"
+        },
+        "v3AuthProtocol": {
+          "help": "SNMPv3 認証プロトコル: none, md5, sha, sha224, sha256, sha384, sha512 (デフォルト: none)"
+        },
+        "v3AuthKey": {
+          "help": "SNMPv3 認証キー/パスフレーズ"
+        },
+        "v3PrivProtocol": {
+          "help": "SNMPv3 プライバシープロトコル: none, des, aes, aes256b, aes256r (デフォルト: none)"
+        },
+        "v3PrivKey": {
+          "help": "SNMPv3 プライバシー/暗号化キー/パスフレーズ"
+        },
+        "trapOid": {
+          "help": "エンタープライズ固有のトラップ OID (デフォルト: {oid})"
+        }
+      }
+    }
+  },
+  "ko": {
+    "snmp": {
+      "fields": {
+        "host": {
+          "help": "SNMP 트랩 수신기 호스트 이름 또는 IP 주소"
+        },
+        "port": {
+          "help": "SNMP 트랩 수신기 포트 (기본값: 162)"
+        },
+        "version": {
+          "help": "SNMP 버전: 1, 2c 또는 3 (기본값: 2c)"
+        },
+        "community": {
+          "help": "v1/v2c용 SNMP 커뮤니티 문자열 (예: public)"
+        },
+        "v3User": {
+          "help": "SNMPv3 보안 사용자 이름 (v3에 필수)"
+        },
+        "v3AuthProtocol": {
+          "help": "SNMPv3 인증 프로토콜: none, md5, sha, sha224, sha256, sha384, sha512 (기본값: none)"
+        },
+        "v3AuthKey": {
+          "help": "SNMPv3 인증 키/암호문"
+        },
+        "v3PrivProtocol": {
+          "help": "SNMPv3 프라이버시 프로토콜: none, des, aes, aes256b, aes256r (기본값: none)"
+        },
+        "v3PrivKey": {
+          "help": "SNMPv3 프라이버시/암호화 키/암호문"
+        },
+        "trapOid": {
+          "help": "엔터프라이즈 전용 트랩 OID (기본값: {oid})"
+        }
+      }
+    }
+  },
+  "pt-BR": {
+    "snmp": {
+      "fields": {
+        "host": {
+          "help": "Nome de host ou endereço IP do receptor de traps SNMP"
+        },
+        "port": {
+          "help": "Porta do receptor de traps SNMP (padrão: 162)"
+        },
+        "version": {
+          "help": "Versão do SNMP: 1, 2c ou 3 (padrão: 2c)"
+        },
+        "community": {
+          "help": "String de comunidade SNMP para v1/v2c (ex.: public)"
+        },
+        "v3User": {
+          "help": "Nome de usuário de segurança SNMPv3 (obrigatório para v3)"
+        },
+        "v3AuthProtocol": {
+          "help": "Protocolo de autenticação SNMPv3: none, md5, sha, sha224, sha256, sha384, sha512 (padrão: none)"
+        },
+        "v3AuthKey": {
+          "help": "Chave/frase secreta de autenticação SNMPv3"
+        },
+        "v3PrivProtocol": {
+          "help": "Protocolo de privacidade SNMPv3: none, des, aes, aes256b, aes256r (padrão: none)"
+        },
+        "v3PrivKey": {
+          "help": "Chave/frase secreta de privacidade/criptografia SNMPv3"
+        },
+        "trapOid": {
+          "help": "OID de trap específico da empresa (padrão: {oid})"
+        }
+      }
+    }
+  },
+  "zh": {
+    "snmp": {
+      "fields": {
+        "host": {
+          "help": "SNMP trap 接收器主机名或 IP 地址"
+        },
+        "port": {
+          "help": "SNMP trap 接收器端口（默认：162）"
+        },
+        "version": {
+          "help": "SNMP 版本：1、2c 或 3（默认：2c）"
+        },
+        "community": {
+          "help": "用于 v1/v2c 的 SNMP 团体字符串（例如 public）"
+        },
+        "v3User": {
+          "help": "SNMPv3 安全用户名（v3 必需）"
+        },
+        "v3AuthProtocol": {
+          "help": "SNMPv3 认证协议：none, md5, sha, sha224, sha256, sha384, sha512（默认：none）"
+        },
+        "v3AuthKey": {
+          "help": "SNMPv3 认证密钥/口令"
+        },
+        "v3PrivProtocol": {
+          "help": "SNMPv3 隐私协议：none, des, aes, aes256b, aes256r（默认：none）"
+        },
+        "v3PrivKey": {
+          "help": "SNMPv3 隐私/加密密钥/口令"
+        },
+        "trapOid": {
+          "help": "企业特定的 trap OID（默认：{oid}）"
+        }
+      }
+    }
+  },
+  "x-pl": {
+    "snmp": {
+      "fields": {
+        "host": {
+          "help": "SNMPay aptray eceiverray ostnamehay orway IPway addressway"
+        },
+        "port": {
+          "help": "SNMPay aptray eceiverray ortpay (efaultday: 162)"
+        },
+        "version": {
+          "help": "SNMPay ersionvay: 1, 2cay, orway 3 (efaultday: 2cay)"
+        },
+        "community": {
+          "help": "SNMPay ommunitycay ingstray orfay vay1/vay2cay (eway.gay. ublicpay)"
+        },
+        "v3User": {
+          "help": "SNMPvay3 ecuritysay usernameway (equiredray orfay vay3)"
+        },
+        "v3AuthProtocol": {
+          "help": "SNMPvay3 authway otocolpray: onenay, mday5, ashay, ashay224, ashay256, ashay384, ashay512 (efaultday: onenay)"
+        },
+        "v3AuthKey": {
+          "help": "SNMPvay3 authenticationway eykay/assphrasepay"
+        },
+        "v3PrivProtocol": {
+          "help": "SNMPvay3 ivacypray otocolpray: onenay, esday, aesway, aesway256bay, aesway256ray (efaultday: onenay)"
+        },
+        "v3PrivKey": {
+          "help": "SNMPvay3 ivacypray/encryptionway eykay/assphrasepay"
+        },
+        "trapOid": {
+          "help": "Enterpriseway-ecificspay aptray OIDway (efaultday: {oid})"
+        }
+      }
+    }
+  }
+}

@@ -113,7 +113,8 @@
     "percent": "percent",
     "notifierCount": "Not notifying | Notifying on 1 notifier | Notifying on {count} notifiers",
     "retry": "Retry",
-    "youCanceledSearch": "You canceled the search"
+    "youCanceledSearch": "You canceled the search",
+    "now": "Now"
   },
   "navigation": {
     "arkime": "Arkime",
@@ -851,7 +852,16 @@
         "importInvalid": "Invalid dashboard file"
       },
       "exportChartFailed": "Failed to export chart as PNG",
-      "exportSummaryFailed": "Failed to export summary as PNG"
+      "exportSummaryFailed": "Failed to export summary as PNG",
+      "palettes": {
+        "rainbow": "Rainbow",
+        "tableau10": "Tableau",
+        "category10": "Category",
+        "viridis": "Viridis",
+        "cool": "Cool",
+        "warm": "Warm",
+        "spectral": "Spectral"
+      }
     },
     "exports": {
       "filename": "Filename",
@@ -2364,7 +2374,14 @@
       "ackSelectedErr": "Unable to acknowledge {count} issues",
       "ignoreSelectedErr": "Unable to ignore {count} issues",
       "unignoreSelectedErr": "Unable to unignore {count} issues",
-      "fetchErr": "Error fetching issues. The issues below are likely out of date"
+      "fetchErr": "Error fetching issues. The issues below are likely out of date",
+      "desc-esRed": "ES status is red",
+      "desc-esDown": "ES is unreachable",
+      "desc-esDropped": "the capture node is overloading ES",
+      "desc-outOfDate": "the capture node has not checked in",
+      "desc-noPackets": "the capture node is not receiving many packets",
+      "desc-lowDiskSpace": "the capture node has low disk space",
+      "desc-lowDiskSpaceES": "the ES node has low disk space"
     },
     "settings": {
       "title": "Parliament Settings",
@@ -2887,7 +2904,8 @@
       "fetchFilesErr": "Error fetching source files from wise.",
       "noConfigErr": "Wise config does not exist. Make sure to save config before the file!",
       "saveFileErr": "Error saving wise source file for {source}.",
-      "fetchDisplayErr": "Error fetching source display from wise."
+      "fetchDisplayErr": "Error fetching source display from wise.",
+      "display": "Display"
     },
     "nav": {
       "refreshEvery": "Refresh Data Every"
@@ -3128,7 +3146,8 @@
       "notAllowedDisableTotp": "Not allowed to disable TOTP for {role}",
       "totpDisabled": "Two-factor authentication disabled successfully",
       "totpDisableFailed": "Failed to disable two-factor authentication",
-      "permissionDenied": "Permission denied"
+      "permissionDenied": "Permission denied",
+      "dismissMessageFailed": "Error dismissing message"
     },
     "viewer": {
       "missingToken": "Missing token",
@@ -3211,7 +3230,16 @@
       "badSaveId": "Bad saveId",
       "percentilesMultiES": "Percentiles are not supported across clusters",
       "badScrubType": "Bad scrub type",
-      "scrubFailed": "Error scrubbing session"
+      "scrubFailed": "Error scrubbing session",
+      "deleteAllComplete": "Deletion PCAP and SPI of {count} sessions complete. Give OpenSearch/Elasticsearch 60 seconds to complete SPI deletion.",
+      "deleteSpiComplete": "Deletion SPI of {count} sessions complete. Give OpenSearch/Elasticsearch 60 seconds to complete SPI deletion.",
+      "scrubComplete": "Scrubbing PCAP of {count} sessions complete",
+      "sendComplete": "Sending of {count} sessions complete",
+      "detailLookupFailed": "Couldn't look up detail data for session {id}",
+      "tsharkNotConfigured": "tshark not configured on this viewer",
+      "tsharkBusy": "too many tshark requests in flight, max {max}",
+      "errorCreatingPcap": "Error creating pcap",
+      "errorWritingPcap": "Error writing pcap"
     },
     "stats": {
       "noResults": "No results",
@@ -3240,7 +3268,40 @@
       "nodeExclusionFailed": "Node exclusion failed",
       "unknownIncludeType": "Unknown include type",
       "nodeIncluded": "Successfully included node",
-      "nodeInclusionFailed": "Node inclusion failed"
+      "nodeInclusionFailed": "Node inclusion failed",
+      "queryKilled": "Query killed",
+      "queryNotFound": "Query not found",
+      "tableNotFound": "Table not found",
+      "tableActionDone": "{action} done",
+      "tableActionStarted": "{action} started",
+      "regexError": "Regex Error: {error}",
+      "noDataNodes": "No data nodes found in cluster",
+      "shardAssigned": "Shard {index}:{shard} is assigned to node {node} with state {state}. Cannot delete assigned shards via this API.",
+      "shardDeleteFailed": "Deleting shard {index}:{shard} failed",
+      "invalidShard": "Invalid shard number: {shard}"
+    },
+    "featherprint": {
+      "needAckPermission": "Need permission to ack featherprint alerts",
+      "dbVersionRequired": "featherprint requires database version {version}, run 'db/db.pl <host:port> upgrade'",
+      "invalidIp": "Invalid ip",
+      "ipOrCidr": "ip must be an exact IP or CIDR",
+      "notFound": "Not found"
+    },
+    "notifiers": {
+      "retrieveFailed": "Error retrieving notifiers",
+      "createFailed": "Error creating notifier",
+      "updateFailed": "Error updating notifier",
+      "deleteFailed": "Error deleting notifier",
+      "notFound": "Notifier not found",
+      "testFailed": "Error testing alert: {error}"
+    },
+    "viewConfig": {
+      "totpRequired": "TOTP code required",
+      "totpTooMany": "Too many attempts, try again later",
+      "totpInvalid": "Invalid TOTP code",
+      "nodeFetchFailed": "Error fetching config from node {node}",
+      "nodeBadResponse": "Bad config response from node {node}",
+      "nodeNoConfig": "Node {node} did not return its config"
     }
   },
   "updateCheck": {

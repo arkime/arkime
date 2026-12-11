@@ -117,14 +117,14 @@ SPDX-License-Identifier: Apache-2.0
                 {{ field.name }}
                 <sup v-if="field.required">*</sup>
                 <v-tooltip :activator="`#newNotifierField-${field.name}`">
-                  {{ field.description }}
+                  {{ fieldHelp(newNotifier.type, field) }}
                 </v-tooltip>
               </span>
               <input
                 :class="{'arkime-input-control':field.type !== 'checkbox'}"
                 v-model="field.value"
                 :type="getFieldInputType(field)"
-                :placeholder="field.description">
+                :placeholder="fieldHelp(newNotifier.type, field)">
               <span
                 v-if="field.type === 'secret'"
                 class="arkime-input-label arkime-input-label-fw cursor-pointer"
@@ -261,7 +261,7 @@ SPDX-License-Identifier: Apache-2.0
                 {{ field.name }}
                 <sup v-if="field.required">*</sup>
                 <v-tooltip :activator="`#notifierField-${field.name}-${index}`">
-                  {{ field.description }}
+                  {{ fieldHelp(notifier.type, field) }}
                 </v-tooltip>
               </span>
               <input
@@ -312,9 +312,9 @@ SPDX-License-Identifier: Apache-2.0
                       :name="notifierTypes[notifier.type.toLowerCase()].alerts[aKey].name + notifier.name"
                       :checked="notifier.alerts[aKey]"
                       @change="notifier.alerts[aKey] = $event.target.checked">
-                    {{ notifierTypes[notifier.type.toLowerCase()].alerts[aKey].name }}
+                    {{ alertText('title', aKey, notifierTypes[notifier.type.toLowerCase()].alerts[aKey].name) }}
                     <v-tooltip :activator="`#${aKey}${notifier.name}`">
-                      {{ $t('settings.notifiers.notifyIf', { when: notifierTypes[notifier.type.toLowerCase()].alerts[aKey].description }) }}
+                      {{ $t('settings.notifiers.notifyIf', { when: alertText('desc', aKey, notifierTypes[notifier.type.toLowerCase()].alerts[aKey].description) }) }}
                     </v-tooltip>
                   </span>
                 </template>
@@ -459,6 +459,11 @@ export default {
       for (const a in clone.alerts) {
         clone.alerts[a] = false; // off by default
       }
+      // what only describes the type isn't sent or saved with the notifier
+      delete clone.i18n;
+      for (const field of clone.fields || []) {
+        delete field.descriptionParams;
+      }
       clone.roles = ['arkimeUser', 'parliamentUser'];
       clone.users = '';
       this.newNotifier = clone;
@@ -478,6 +483,19 @@ export default {
       }
     },
     /* gets the type of input associated with a field */
+    /* A notifier field's help in the page's language. Each notifier type
+       brings its own translations (its <name>.i18n.json, sent with the types),
+       its English description shows when it has none for the language */
+    fieldHelp (type, field) {
+      const i18n = this.notifierTypes[(type || '').toLowerCase()]?.i18n;
+      return i18n?.[this.$i18n.locale]?.fields?.[field.name]?.help || field.description;
+    },
+    /* A Parliament alert's name (title) or description (desc) in the page's
+       language, looked up by the issue type; the server's text when it has none */
+    alertText (kind, issueType, fallback) {
+      const key = `parliament.issue.${kind}-${issueType}`;
+      return this.$te(key) ? this.$t(key) : fallback;
+    },
     getFieldInputType (field) {
       if (field.type === 'checkbox') {
         return 'checkbox';

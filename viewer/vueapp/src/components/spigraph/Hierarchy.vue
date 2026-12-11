@@ -1124,7 +1124,10 @@ export default {
      * @returns {Object} formattedData The formatted data object
      */
     formatDataFromSpigraphSankey: function (hierarchicalData) {
-      const { nodes, links } = hierarchyToSankey(hierarchicalData);
+      const { nodes, links, rootKept } = hierarchyToSankey(hierarchicalData);
+      // a kept root is the hard-coded "Top Talkers" that stands for the whole
+      // result set, so label it in the user's language
+      if (rootKept && nodes[0]) { nodes[0].name = this.$t('sessions.summary.sessions'); }
       for (const node of nodes) { // the popup resolves a node's field by name
         node.field = this.fieldList[node.depth] ? this.fieldList[node.depth].exp : this.baseField;
       }

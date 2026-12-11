@@ -109,7 +109,8 @@ exports.init = function (api) {
       description: 'SNMPv3 privacy/encryption key/passphrase'
     }, {
       name: 'trapOid',
-      description: `Enterprise-specific trap OID (default: ${DEFAULT_TRAP_OID})`
+      description: `Enterprise-specific trap OID (default: ${DEFAULT_TRAP_OID})`,
+      descriptionParams: { oid: DEFAULT_TRAP_OID }
     }],
     sendAlert: exports.sendSnmpAlert,
     validate: exports.validate

@@ -436,7 +436,7 @@ class StatsAPIs {
         try {
           regex = new RE2(req.query.filter);
         } catch (e) {
-          return res.serverError(500, `Regex Error: ${e}`);
+          return res.serverError(500, `Regex Error: ${e}`, 'api.stats.regexError', { error: String(e) });
         }
       }
 
@@ -598,7 +598,7 @@ class StatsAPIs {
             findices.push(index);
           }
         } catch (e) {
-          return res.serverError(500, `Regex Error: ${e}`);
+          return res.serverError(500, `Regex Error: ${e}`, 'api.stats.regexError', { error: String(e) });
         }
       } else {
         findices = indices;
@@ -852,7 +852,7 @@ class StatsAPIs {
         try {
           regex = new RE2(req.query.filter);
         } catch (e) {
-          return res.serverError(500, `Regex Error: ${e}`);
+          return res.serverError(500, `Regex Error: ${e}`, 'api.stats.regexError', { error: String(e) });
         }
       }
 
@@ -1000,7 +1000,7 @@ class StatsAPIs {
       try {
         regex = new RE2(req.query.filter);
       } catch (e) {
-        return res.serverError(400, `Regex Error: ${e}`);
+        return res.serverError(400, `Regex Error: ${e}`, 'api.stats.regexError', { error: String(e) });
       }
     }
 
@@ -1042,9 +1042,9 @@ class StatsAPIs {
 
     try {
       if (!await impl.adminKillQuery(req.params.id)) {
-        return res.serverError(404, 'Query not found');
+        return res.serverError(404, 'Query not found', 'api.stats.queryNotFound');
       }
-      return res.json({ success: true, text: 'Query killed' });
+      return res.json({ success: true, text: 'Query killed', i18n: 'api.stats.queryKilled' });
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/db/%s/queries/%s/kill`, ArkimeUtil.sanitizeStr(req.params.db), ArkimeUtil.sanitizeStr(req.params.id), util.inspect(err, false, 50));
       return res.serverError(500, err.toString());
@@ -1076,7 +1076,7 @@ class StatsAPIs {
       try {
         regex = new RE2(req.query.filter);
       } catch (e) {
-        return res.serverError(400, `Regex Error: ${e}`);
+        return res.serverError(400, `Regex Error: ${e}`, 'api.stats.regexError', { error: String(e) });
       }
     }
 
@@ -1125,9 +1125,14 @@ class StatsAPIs {
 
     try {
       if (!await impl.adminTableAction(req.params.id, action)) {
-        return res.serverError(404, 'Table not found');
+        return res.serverError(404, 'Table not found', 'api.stats.tableNotFound');
       }
-      return res.json({ success: true, text: `${action} ${action === 'drop' ? 'done' : 'started'}` });
+      return res.json({
+        success: true,
+        text: `${action} ${action === 'drop' ? 'done' : 'started'}`,
+        i18n: action === 'drop' ? 'api.stats.tableActionDone' : 'api.stats.tableActionStarted',
+        i18nParams: { action }
+      });
     } catch (err) {
       if (err.statusCode === 409) { return res.serverError(409, err.message); }
       console.log(`ERROR - ${req.method} /api/db/%s/tables/%s %s`, ArkimeUtil.sanitizeStr(req.params.db), ArkimeUtil.sanitizeStr(req.params.id), action, util.inspect(err, false, 50));
@@ -1583,7 +1588,7 @@ class StatsAPIs {
         try {
           regex = new RE2(req.query.filter.toLowerCase());
         } catch (e) {
-          return res.serverError(500, `Regex Error: ${e}`);
+          return res.serverError(500, `Regex Error: ${e}`, 'api.stats.regexError', { error: String(e) });
         }
       }
 
@@ -1762,7 +1767,7 @@ class StatsAPIs {
     try {
       const shardNum = parseInt(req.params.shard, 10);
       if (isNaN(shardNum)) {
-        return res.serverError(400, `Invalid shard number: ${ArkimeUtil.sanitizeStr(req.params.shard)}`);
+        return res.serverError(400, `Invalid shard number: ${ArkimeUtil.sanitizeStr(req.params.shard)}`, 'api.stats.invalidShard', { shard: ArkimeUtil.sanitizeStr(req.params.shard) });
       }
 
       // Get shard routing state to determine if it's unassigned
@@ -1780,7 +1785,7 @@ class StatsAPIs {
         }
       }
       if (!nodename) {
-        return res.serverError(500, 'No data nodes found in cluster');
+        return res.serverError(500, 'No data nodes found in cluster', 'api.stats.noDataNodes');
       }
 
       // Check if shard is truly unassigned
@@ -1823,14 +1828,16 @@ class StatsAPIs {
       } else {
         // Shard is assigned and started - we can't delete it via reroute API
         // The allocate_empty_primary command only works for unassigned primary shards
-        return res.serverError(400, `Shard ${ArkimeUtil.sanitizeStr(req.params.index)}:${shardNum} is assigned to node ${shardInfo.node} with state ${shardInfo.state}. Cannot delete assigned shards via this API.`);
+        return res.serverError(400, `Shard ${ArkimeUtil.sanitizeStr(req.params.index)}:${shardNum} is assigned to node ${shardInfo.node} with state ${shardInfo.state}. Cannot delete assigned shards via this API.`,
+          'api.stats.shardAssigned', { index: ArkimeUtil.sanitizeStr(req.params.index), shard: shardNum, node: shardInfo.node, state: shardInfo.state });
       }
 
       await Db.reroute(req.query.cluster, commands);
       return res.json({ success: true });
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/esshards/%s/%s/delete`, ArkimeUtil.sanitizeStr(req.params.index), ArkimeUtil.sanitizeStr(req.params.shard), util.inspect(err, false, 50));
-      return res.serverError(500, `Deleting shard ${ArkimeUtil.sanitizeStr(req.params.index)}:${ArkimeUtil.sanitizeStr(req.params.shard)} failed`);
+      return res.serverError(500, `Deleting shard ${ArkimeUtil.sanitizeStr(req.params.index)}:${ArkimeUtil.sanitizeStr(req.params.shard)} failed`,
+        'api.stats.shardDeleteFailed', { index: ArkimeUtil.sanitizeStr(req.params.index), shard: ArkimeUtil.sanitizeStr(req.params.shard) });
     }
   }
 
@@ -1859,7 +1866,7 @@ class StatsAPIs {
         try {
           regex = new RE2(req.query.filter);
         } catch (e) {
-          return res.serverError(500, `Regex Error: ${e}`);
+          return res.serverError(500, `Regex Error: ${e}`, 'api.stats.regexError', { error: String(e) });
         }
       }
 

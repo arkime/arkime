@@ -113,7 +113,8 @@
     "percent": "porcentagem",
     "notifierCount": "Sem notificação | Notificando em 1 notificador | Notificando em {count} notificadores",
     "retry": "Tentar novamente",
-    "youCanceledSearch": "Você cancelou a pesquisa"
+    "youCanceledSearch": "Você cancelou a pesquisa",
+    "now": "Agora"
   },
   "navigation": {
     "arkime": "Arkime",
@@ -851,7 +852,16 @@
         "importInvalid": "Arquivo de painel inválido"
       },
       "exportChartFailed": "Falha ao exportar o gráfico como PNG",
-      "exportSummaryFailed": "Falha ao exportar o resumo como PNG"
+      "exportSummaryFailed": "Falha ao exportar o resumo como PNG",
+      "palettes": {
+        "rainbow": "Arco-íris",
+        "tableau10": "Tableau",
+        "category10": "Categoria",
+        "viridis": "Viridis",
+        "cool": "Frio",
+        "warm": "Quente",
+        "spectral": "Espectral"
+      }
     },
     "exports": {
       "filename": "Nome do arquivo",
@@ -2364,7 +2374,14 @@
       "ackSelectedErr": "Não foi possível reconhecer {count} problemas",
       "ignoreSelectedErr": "Não foi possível ignorar {count} problemas",
       "unignoreSelectedErr": "Não foi possível deixar de ignorar {count} problemas",
-      "fetchErr": "Erro ao buscar problemas. Os problemas abaixo provavelmente estão desatualizados"
+      "fetchErr": "Erro ao buscar problemas. Os problemas abaixo provavelmente estão desatualizados",
+      "desc-esRed": "o status do ES estiver vermelho",
+      "desc-esDown": "o ES estiver inacessível",
+      "desc-esDropped": "o nó de captura estiver sobrecarregando o ES",
+      "desc-outOfDate": "o nó de captura não tiver feito check-in",
+      "desc-noPackets": "o nó de captura não estiver recebendo muitos pacotes",
+      "desc-lowDiskSpace": "o nó de captura estiver com pouco espaço em disco",
+      "desc-lowDiskSpaceES": "o nó do ES estiver com pouco espaço em disco"
     },
     "settings": {
       "title": "Configurações do Parliament",
@@ -2887,7 +2904,8 @@
       "fetchFilesErr": "Erro ao buscar os arquivos de fonte do WISE.",
       "noConfigErr": "A configuração do WISE não existe. Salve a configuração antes do arquivo!",
       "saveFileErr": "Erro ao salvar o arquivo de fonte do WISE para {source}.",
-      "fetchDisplayErr": "Erro ao buscar a exibição da fonte do WISE."
+      "fetchDisplayErr": "Erro ao buscar a exibição da fonte do WISE.",
+      "display": "Exibir"
     },
     "nav": {
       "refreshEvery": "Atualizar Dados a Cada"
@@ -3128,7 +3146,8 @@
       "notAllowedDisableTotp": "Não é permitido desabilitar o TOTP de {role}",
       "totpDisabled": "Autenticação de dois fatores desabilitada com sucesso",
       "totpDisableFailed": "Falha ao desabilitar a autenticação de dois fatores",
-      "permissionDenied": "Permissão negada"
+      "permissionDenied": "Permissão negada",
+      "dismissMessageFailed": "Erro ao descartar a mensagem"
     },
     "viewer": {
       "missingToken": "Token ausente",
@@ -3211,7 +3230,16 @@
       "badSaveId": "saveId inválido",
       "percentilesMultiES": "Percentis não são suportados entre clusters",
       "badScrubType": "Tipo de limpeza inválido",
-      "scrubFailed": "Erro ao limpar a sessão"
+      "scrubFailed": "Erro ao limpar a sessão",
+      "deleteAllComplete": "Exclusão de PCAP e SPI de {count} sessões concluída. Aguarde 60 segundos para o OpenSearch/Elasticsearch concluir a exclusão do SPI.",
+      "deleteSpiComplete": "Exclusão de SPI de {count} sessões concluída. Aguarde 60 segundos para o OpenSearch/Elasticsearch concluir a exclusão do SPI.",
+      "scrubComplete": "Limpeza de PCAP de {count} sessões concluída",
+      "sendComplete": "Envio de {count} sessões concluído",
+      "detailLookupFailed": "Não foi possível obter os dados de detalhe da sessão {id}",
+      "tsharkNotConfigured": "tshark não está configurado neste visualizador",
+      "tsharkBusy": "Muitas solicitações do tshark em andamento, máximo {max}",
+      "errorCreatingPcap": "Erro ao criar o pcap",
+      "errorWritingPcap": "Erro ao gravar o pcap"
     },
     "stats": {
       "noResults": "Nenhum resultado",
@@ -3240,7 +3268,40 @@
       "nodeExclusionFailed": "Falha na exclusão do nó",
       "unknownIncludeType": "Tipo de inclusão desconhecido",
       "nodeIncluded": "Nó incluído com sucesso",
-      "nodeInclusionFailed": "Falha na inclusão do nó"
+      "nodeInclusionFailed": "Falha na inclusão do nó",
+      "queryKilled": "Consulta encerrada",
+      "queryNotFound": "Consulta não encontrada",
+      "tableNotFound": "Tabela não encontrada",
+      "tableActionDone": "{action} concluído",
+      "tableActionStarted": "{action} iniciado",
+      "regexError": "Erro de expressão regular: {error}",
+      "noDataNodes": "Nenhum nó de dados encontrado no cluster",
+      "shardAssigned": "O shard {index}:{shard} está atribuído ao nó {node} com o estado {state}. Não é possível excluir shards atribuídos por esta API.",
+      "shardDeleteFailed": "Falha ao excluir o shard {index}:{shard}",
+      "invalidShard": "Número de shard inválido: {shard}"
+    },
+    "featherprint": {
+      "needAckPermission": "É necessária permissão para reconhecer alertas do featherprint",
+      "dbVersionRequired": "featherprint requer a versão {version} do banco de dados, execute 'db/db.pl <host:port> upgrade'",
+      "invalidIp": "IP inválido",
+      "ipOrCidr": "ip deve ser um IP exato ou um CIDR",
+      "notFound": "Não encontrado"
+    },
+    "notifiers": {
+      "retrieveFailed": "Erro ao obter os notificadores",
+      "createFailed": "Erro ao criar o notificador",
+      "updateFailed": "Erro ao atualizar o notificador",
+      "deleteFailed": "Erro ao excluir o notificador",
+      "notFound": "Notificador não encontrado",
+      "testFailed": "Erro ao testar o alerta: {error}"
+    },
+    "viewConfig": {
+      "totpRequired": "Código TOTP obrigatório",
+      "totpTooMany": "Muitas tentativas, tente novamente mais tarde",
+      "totpInvalid": "Código TOTP inválido",
+      "nodeFetchFailed": "Erro ao obter a configuração do nó {node}",
+      "nodeBadResponse": "Resposta de configuração inválida do nó {node}",
+      "nodeNoConfig": "O nó {node} não retornou sua configuração"
     }
   },
   "updateCheck": {

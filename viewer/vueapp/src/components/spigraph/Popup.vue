@@ -85,8 +85,8 @@ export default {
       }
       return [
         { label: this.$t('spigraph.tableCount'), value: this.commaString(info.size) },
-        { label: 'Src IPs', value: this.commaString(info.srcips) },
-        { label: 'Dst IPs', value: this.commaString(info.dstips) }
+        { label: this.$t('sessions.summary.sourceIPs'), value: this.commaString(info.srcips) },
+        { label: this.$t('sessions.summary.destinationIPs'), value: this.commaString(info.dstips) }
       ];
     },
     getPopupInfo (index) {

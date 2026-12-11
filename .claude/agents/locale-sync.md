@@ -14,10 +14,11 @@ description: |
     - "Translate the new dashboard"
 ---
 
-There are three kinds of translations, see INTERNATIONALIZATION.md for the details:
+There are four kinds of translations, see INTERNATIONALIZATION.md for the details:
  - `common/vueapp/locales/*.json`: the UI's own text (below)
  - `*.i18n.json`: field names, field help and session detail view text, one file per parser, plugin or WISE source
  - the `i18n` block of each `*.dashboard.json`: system dashboard text
+ - `common/notifier.*.i18n.json`: notifier field help, one file per notifier
 
 ## Locale file structure
  - Locale files live in `common/vueapp/locales/`
@@ -89,6 +90,13 @@ print('Done')
  - `name` is the short name shown in session detail (e.g. "Filename"), the selector shows "{group} {name}" via `fields.selectorName` in locales/*.json; only give `selector` when that pattern reads wrong in the language
  - Language order in each file: en, de, es, et, fr, ja, ko, pt-BR, zh, x-pl
  - Keep protocol names, acronyms (IP, MAC, JA4, ...), header names (User-Agent, ...), field expressions and quoted values untranslated; use the same terms as that language's locales/*.json (Src/Dst, Packets, Bytes, ...)
+
+## Notifier files (common/notifier.*.i18n.json)
+ - One beside each `common/notifier.<name>.js`: `{ "<lang>": { "<type>": { "fields": { "<field name>": { "help": "..." } } } } }`
+ - No `en` block: English is the field's `description` in the `.js`
+ - Keep each `{name}` placeholder as written, it is filled from the field's `descriptionParams`
+ - A new notifier or field needs its help in every language (de, es, et, fr, ja, ko, pt-BR, zh, x-pl)
+ - Check with `npm run test:unit` (`tests/notifierI18n.unit.mjs`)
 
 ## Dashboards (*.dashboard.json)
  - `release/dashboards/*.dashboard.json` and `capture/plugins/*.dashboard.json`

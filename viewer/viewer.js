@@ -1941,18 +1941,19 @@ function getRemoteConfig (req, res) {
   ViewerUtils.makeRequest(node, '/api/viewconfig/remote', req.user, (err, response) => {
     if (err) {
       console.log('ERROR - %s %s', req.method, ArkimeUtil.sanitizeStr(req.url), err);
-      return res.serverError(502, `Error fetching config from node ${ArkimeUtil.safeStr(node)}`);
+      return res.serverError(502, `Error fetching config from node ${ArkimeUtil.safeStr(node)}`, 'api.viewConfig.nodeFetchFailed', { node: ArkimeUtil.safeStr(node) });
     }
 
     let config;
     try {
       config = JSON.parse(response);
     } catch (e) {
-      return res.serverError(502, `Bad config response from node ${ArkimeUtil.safeStr(node)}`);
+      return res.serverError(502, `Bad config response from node ${ArkimeUtil.safeStr(node)}`, 'api.viewConfig.nodeBadResponse', { node: ArkimeUtil.safeStr(node) });
     }
 
     if (!config?.success) {
-      return res.serverError(502, ArkimeUtil.safeStr(config?.text ?? `Node ${node} did not return its config`));
+      if (config?.text) { return res.serverError(502, ArkimeUtil.safeStr(config.text)); }
+      return res.serverError(502, `Node ${ArkimeUtil.safeStr(node)} did not return its config`, 'api.viewConfig.nodeNoConfig', { node: ArkimeUtil.safeStr(node) });
     }
 
     return res.json({ ...config, node });

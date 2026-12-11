@@ -1533,7 +1533,7 @@ class FeatherprintAPIs {
   static async #dbGate (res) {
     if ((await FeatherprintAPIs.dbVersion()) >= FeatherprintAPIs.DB_VERSION) return false;
     res.serverError(503, `featherprint requires database version ${FeatherprintAPIs.DB_VERSION}, ` +
-      "run 'db/db.pl <host:port> upgrade'");
+      "run 'db/db.pl <host:port> upgrade'", 'api.featherprint.dbVersionRequired', { version: FeatherprintAPIs.DB_VERSION });
     return true;
   }
 
@@ -1542,7 +1542,7 @@ class FeatherprintAPIs {
   static #ackGate (req, res) {
     if (req.user?.hasRole(internals.featherprintAckRoles)) return false;
     req.user?.logRoleFailure(internals.featherprintAckRoles);
-    res.serverError(403, 'Need permission to ack featherprint alerts');
+    res.serverError(403, 'Need permission to ack featherprint alerts', 'api.featherprint.needAckPermission');
     return true;
   }
 
@@ -1556,10 +1556,10 @@ class FeatherprintAPIs {
     try {
       if (await FeatherprintAPIs.#dbGate(res)) return;
       if (net.isIP(req.params.ip) === 0) {
-        return res.serverError(400, 'Invalid ip');
+        return res.serverError(400, 'Invalid ip', 'api.featherprint.invalidIp');
       }
       const doc = await FeatherprintDb.getIp(req.params.ip);
-      if (!doc) return res.status(404).send({ success: false, text: 'Not found' });
+      if (!doc) return res.status(404).send({ success: false, text: 'Not found', i18n: 'api.featherprint.notFound' });
       return res.send({ success: true, device: doc });
     } catch (e) {
       return res.serverError(500, `featherprint getIp: ${e.message}`);
@@ -1587,7 +1587,7 @@ class FeatherprintAPIs {
     try {
       if (await FeatherprintAPIs.#dbGate(res)) return;
       if (req.query.ip !== undefined && !FeatherprintAPIs.#isIpOrCidr(req.query.ip)) {
-        return res.serverError(400, 'ip must be an exact IP or CIDR');
+        return res.serverError(400, 'ip must be an exact IP or CIDR', 'api.featherprint.ipOrCidr');
       }
       const { devices, total } = await FeatherprintDb.searchDevices({
         ip: req.query.ip,
@@ -1617,7 +1617,7 @@ class FeatherprintAPIs {
     try {
       if (await FeatherprintAPIs.#dbGate(res)) return;
       if (net.isIP(req.params.ip) === 0) {
-        return res.serverError(400, 'Invalid ip');
+        return res.serverError(400, 'Invalid ip', 'api.featherprint.invalidIp');
       }
       const out = await FeatherprintDb.listHistory(
         req.params.ip,
@@ -1747,7 +1747,7 @@ class FeatherprintAPIs {
     try {
       const ip = req.query.ip || req.params.ip;
       if (!ip) return res.status(400).send({ success: false, text: 'ip required' });
-      if (net.isIP(ip) === 0) return res.serverError(400, 'Invalid ip');
+      if (net.isIP(ip) === 0) return res.serverError(400, 'Invalid ip', 'api.featherprint.invalidIp');
       const start = req.query.start ? parseInt(req.query.start, 10) * 1000 : undefined;
       const stop = req.query.stop ? parseInt(req.query.stop, 10) * 1000 : undefined;
       const device = await FeatherprintAPIs.lookup(ip, {

@@ -114,7 +114,8 @@
     "percent": "Ercentpay",
     "notifierCount": "Otnay otifyingnay | Otifyingnay onway 1 otifiernay | Otifyingnay onway {count} otifiersnay",
     "retry": "Etryray",
-    "youCanceledSearch": "Ouyay anceledcay ethay earchsay"
+    "youCanceledSearch": "Ouyay anceledcay ethay earchsay",
+    "now": "Ownay"
   },
   "navigation": {
     "arkime": "Arkime",
@@ -852,7 +853,16 @@
         "importInvalid": "Invalidway ashboarday ilefay"
       },
       "exportChartFailed": "Ailedfay otay exportway artchay asway PNGay",
-      "exportSummaryFailed": "Ailedfay otay exportway ummarysay asway PNGay"
+      "exportSummaryFailed": "Ailedfay otay exportway ummarysay asway PNGay",
+      "palettes": {
+        "rainbow": "Ainbowray",
+        "tableau10": "Ableautay",
+        "category10": "Ategorycay",
+        "viridis": "Iridisvay",
+        "cool": "Oolcay",
+        "warm": "Armway",
+        "spectral": "Ectralspay"
+      }
     },
     "exports": {
       "filename": "Ilenamefay",
@@ -2365,7 +2375,14 @@
       "ackSelectedErr": "Unableway otay acknowledgeway {count} issuesway",
       "ignoreSelectedErr": "Unableway otay ignoreway {count} issuesway",
       "unignoreSelectedErr": "Unableway otay unignoreway {count} issuesway",
-      "fetchErr": "Errorway etchingfay issuesway. Ethay issuesway elowbay areway ikelylay outway ofway ateday"
+      "fetchErr": "Errorway etchingfay issuesway. Ethay issuesway elowbay areway ikelylay outway ofway ateday",
+      "desc-esRed": "ESway atusstay isway edray",
+      "desc-esDown": "ESway isway unreachableway",
+      "desc-esDropped": "ethay apturecay odenay isway overloadingway ESway",
+      "desc-outOfDate": "ethay apturecay odenay ashay otnay eckedchay inway",
+      "desc-noPackets": "ethay apturecay odenay isway otnay eceivingray anymay acketspay",
+      "desc-lowDiskSpace": "ethay apturecay odenay ashay owlay iskday acespay",
+      "desc-lowDiskSpaceES": "ethay ESway odenay ashay owlay iskday acespay"
     },
     "settings": {
       "title": "Arliamentpay Ettingssay",
@@ -2888,7 +2905,8 @@
       "fetchFilesErr": "Errorway etchingfay ourcesay ilesfay omfray iseway.",
       "noConfigErr": "Iseway onfigcay oesday otnay existway. Akemay uresay otay avesay onfigcay eforebay ethay ilefay!",
       "saveFileErr": "Errorway avingsay iseway ourcesay ilefay orfay {source}.",
-      "fetchDisplayErr": "Errorway etchingfay ourcesay isplayday omfray iseway."
+      "fetchDisplayErr": "Errorway etchingfay ourcesay isplayday omfray iseway.",
+      "display": "Isplayday"
     },
     "nav": {
       "refreshEvery": "Efreshrway Ataday Everyway"
@@ -3129,7 +3147,8 @@
       "notAllowedDisableTotp": "Otnay allowedway otay isableday TOTPay orfay {role}",
       "totpDisabled": "Two-factor authenticationway isabledday uccessfullysay",
       "totpDisableFailed": "Ailedfay otay isableday two-factor authenticationway",
-      "permissionDenied": "Ermissionpay eniedday"
+      "permissionDenied": "Ermissionpay eniedday",
+      "dismissMessageFailed": "Errorway ismissingday essagemay"
     },
     "viewer": {
       "missingToken": "Issingmay okentay",
@@ -3212,7 +3231,16 @@
       "badSaveId": "Adbay aveIdsay",
       "percentilesMultiES": "Ercentilespay areway otnay upportedsay acrossway ustersclay",
       "badScrubType": "Adbay ubscray etypay",
-      "scrubFailed": "Errorway ubbingscray essionsay"
+      "scrubFailed": "Errorway ubbingscray essionsay",
+      "deleteAllComplete": "Eletionday PCAP andway SPI ofway {count} essionssay ompletecay. Ivegay OpenSearch/Elasticsearch 60 econdssay otay ompletecay SPI eletionday.",
+      "deleteSpiComplete": "Eletionday SPI ofway {count} essionssay ompletecay. Ivegay OpenSearch/Elasticsearch 60 econdssay otay ompletecay SPI eletionday.",
+      "scrubComplete": "Ubbingscray PCAP ofway {count} essionssay ompletecay",
+      "sendComplete": "Endingsay ofway {count} essionssay ompletecay",
+      "detailLookupFailed": "Ouldncay'tay ooklay upway etailday ataday orfay essionsay {id}",
+      "tsharkNotConfigured": "tshark otnay onfiguredcay onway isthay iewervay",
+      "tsharkBusy": "ootay anymay tshark equestsray inway ightflay, axmay {max}",
+      "errorCreatingPcap": "Errorway eatingcray pcap",
+      "errorWritingPcap": "Errorway itingwray pcap"
     },
     "stats": {
       "noResults": "Onay esultsray",
@@ -3241,7 +3269,40 @@
       "nodeExclusionFailed": "Odenay exclusionway ailedfay",
       "unknownIncludeType": "Unknownway includeway ypetay",
       "nodeIncluded": "Uccessfullysay includedway odenay",
-      "nodeInclusionFailed": "Odenay inclusionway ailedfay"
+      "nodeInclusionFailed": "Odenay inclusionway ailedfay",
+      "queryKilled": "Ueryqay illedkay",
+      "queryNotFound": "Ueryqay otnay oundfay",
+      "tableNotFound": "Abletay otnay oundfay",
+      "tableActionDone": "{action} oneday",
+      "tableActionStarted": "{action} artedstay",
+      "regexError": "Egexray Errorway: {error}",
+      "noDataNodes": "Onay ataday odesnay oundfay inway usterclay",
+      "shardAssigned": "Ardshay {index}:{shard} isway assignedway otay odenay {node} ithway atestay {state}. Annotcay eleteday assignedway ardsshay iavay isthay API.",
+      "shardDeleteFailed": "Eletingday ardshay {index}:{shard} ailedfay",
+      "invalidShard": "Invalidway ardshay umbernay: {shard}"
+    },
+    "featherprint": {
+      "needAckPermission": "Eednay ermissionpay otay ackway featherprint alertsway",
+      "dbVersionRequired": "featherprint equiresray atabaseday ersionvay {version}, unray 'db/db.pl <host:port> upgrade'",
+      "invalidIp": "Invalidway ip",
+      "ipOrCidr": "ip ustmay ebay anway exactway IP orway CIDR",
+      "notFound": "Otnay oundfay"
+    },
+    "notifiers": {
+      "retrieveFailed": "Errorway etrievingray otifiersnay",
+      "createFailed": "Errorway eatingcray otifiernay",
+      "updateFailed": "Errorway updatingway otifiernay",
+      "deleteFailed": "Errorway eletingday otifiernay",
+      "notFound": "Otifiernay otnay oundfay",
+      "testFailed": "Errorway estingtay alertway: {error}"
+    },
+    "viewConfig": {
+      "totpRequired": "TOTP odecay equiredray",
+      "totpTooMany": "Ootay anymay attemptsway, tryay againway aterlay",
+      "totpInvalid": "Invalidway TOTP odecay",
+      "nodeFetchFailed": "Errorway etchingfay onfigcay omfray odenay {node}",
+      "nodeBadResponse": "Adbay onfigcay esponseray omfray odenay {node}",
+      "nodeNoConfig": "Odenay {node} idday otnay eturnray itsway onfigcay"
     }
   },
   "updateCheck": {

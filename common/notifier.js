@@ -35,18 +35,63 @@ class Notifier {
 
     Notifier.notifierTypes = {};
 
+    let registered; // the types the file being loaded registers
+
     const api = {
       register: (str, info) => {
         if (options.issueTypes) { info.alerts = options.issueTypes; }
         Notifier.notifierTypes[str] = info;
+        registered.push(str);
       }
     };
 
     // look for all notifier providers and initialize them
     const files = fs.globSync(path.join(__dirname, 'notifier.*.js'));
     for (const file of files) {
+      registered = [];
       const notifier = require(file);
       notifier.init(api);
+      Notifier.loadI18n(file, registered);
+    }
+  }
+
+  /**
+   * @ignore
+   * A notifier ships its field help in other languages in a <name>.i18n.json
+   * next to its <name>.js, so one dropped in brings its own and the shared
+   * locale files don't change:
+   *   { "<lang>": { "<type>": { "fields": { "<field name>": { "help": "..." } } } } }
+   * English is the field's description. A {name} in a help is filled from the
+   * field's descriptionParams, so numbers the code defines aren't repeated.
+   * Each type the file registers gets its languages as info.i18n, which
+   * /api/notifierTypes sends to the page. A type can also set i18n itself.
+   */
+  static loadI18n (file, types) {
+    const i18nFile = file.replace(/\.js$/, '.i18n.json');
+    let langs = {};
+    if (fs.existsSync(i18nFile)) {
+      try {
+        langs = JSON.parse(fs.readFileSync(i18nFile, 'utf8'));
+      } catch (err) {
+        console.log(`ERROR - couldn't read ${i18nFile}, its notifiers stay in English:`, err.message);
+      }
+    }
+
+    for (const type of types) {
+      const info = Notifier.notifierTypes[type];
+      const i18n = {};
+      for (const lang of new Set([...Object.keys(langs), ...Object.keys(info.i18n ?? {})])) {
+        const fields = { ...langs[lang]?.[type]?.fields, ...info.i18n?.[lang]?.fields };
+        for (const field of info.fields ?? []) {
+          const help = fields[field.name]?.help;
+          if (typeof help !== 'string') { continue; }
+          const params = field.descriptionParams ?? {};
+          const filled = help.replace(/\{(\w+)\}/g, (match, key) => params[key] ?? match);
+          i18n[lang] ??= { fields: {} };
+          i18n[lang].fields[field.name] = { help: filled };
+        }
+      }
+      info.i18n = i18n;
     }
   }
 
@@ -379,7 +424,7 @@ class Notifier {
 
       return res.send(results);
     } catch (err) {
-      return res.serverError(500, 'Error retrieving notifiers');
+      return res.serverError(500, 'Error retrieving notifiers', 'api.notifiers.retrieveFailed');
     }
   }
 
@@ -427,11 +472,12 @@ class Notifier {
         success: true,
         notifier: doc,
         text: 'Created notifier!',
+        i18n: 'settings.notifiers.successCreate',
         invalidUsers: users.invalidUsers
       });
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/notifier (createNotifier)`, util.inspect(err, false, 50));
-      return res.serverError(500, 'Error creating notifier');
+      return res.serverError(500, 'Error creating notifier', 'api.notifiers.createFailed');
     }
   }
 
@@ -458,7 +504,7 @@ class Notifier {
       const notifier = await Notifier.getNotifier(req.params.id);
 
       if (!notifier) {
-        return res.serverError(404, 'Notifier not found');
+        return res.serverError(404, 'Notifier not found', 'api.notifiers.notFound');
       }
 
       // only on, name, fields, roles, users, alerts can change
@@ -481,11 +527,12 @@ class Notifier {
         notifier,
         success: true,
         invalidUsers: users.invalidUsers,
-        text: 'Updated notifier successfully'
+        text: 'Updated notifier successfully',
+        i18n: 'settings.notifiers.successUpdate'
       });
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/notifier/%s (updateNotifier)`, ArkimeUtil.sanitizeStr(req.params.id), util.inspect(err, false, 50));
-      return res.serverError(500, 'Error updating notifier');
+      return res.serverError(500, 'Error updating notifier', 'api.notifiers.updateFailed');
     }
   }
 
@@ -502,17 +549,18 @@ class Notifier {
       const notifier = await Notifier.getNotifier(req.params.id);
 
       if (!notifier) {
-        return res.serverError(404, 'Notifier not found');
+        return res.serverError(404, 'Notifier not found', 'api.notifiers.notFound');
       }
 
       await Notifier.deleteNotifier(req.params.id);
       res.json({
         success: true,
-        text: 'Deleted notifier successfully'
+        text: 'Deleted notifier successfully',
+        i18n: 'settings.notifiers.successDelete'
       });
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/notifier/%s (deleteNotifier)`, ArkimeUtil.sanitizeStr(req.params.id), util.inspect(err, false, 50));
-      return res.serverError(500, 'Error deleting notifier');
+      return res.serverError(500, 'Error deleting notifier', 'api.notifiers.deleteFailed');
     }
   }
 
@@ -527,12 +575,13 @@ class Notifier {
   static apiTestNotifier (req, res) {
     function continueProcess (err, notifierName) {
       if (err) {
-        return res.serverError(500, `Error testing alert: ${err}`);
+        return res.serverError(500, `Error testing alert: ${err}`, 'api.notifiers.testFailed', { error: String(err) });
       }
 
       return res.json({
         success: true,
-        text: `Successfully issued alert using the ${notifierName} notifier.`
+        text: `Successfully issued alert using the ${notifierName} notifier.`,
+        i18n: 'settings.notifiers.successTest'
       });
     }
 

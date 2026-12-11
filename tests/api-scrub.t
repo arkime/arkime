@@ -34,7 +34,7 @@ countTest(3, "date=-1&expression=" . uri_escape("file=$copytest"));
 
 # scrub 1 id
     my $result = viewerPostToken("/delete?removePcap=true&removeSpi=false&date=-1", "ids=" . $idQuery->{data}->[0]->{id}, $token);
-    eq_or_diff($result, from_json('{"success":true,"text":"Scrubbing PCAP of 1 sessions complete"}'));
+    eq_or_diff($result, from_json('{"success":true,"text":"Scrubbing PCAP of 1 sessions complete","i18n":"api.sessions.scrubComplete","i18nParams":{"count":1}}'));
 
     esGet("/_flush");
     esGet("/_refresh");
@@ -57,7 +57,7 @@ countTest(3, "date=-1&expression=" . uri_escape("file=$copytest"));
 
 # scrub expression
     $result = viewerPostToken("/api/delete?removePcap=true&removeSpi=false&date=-1&expression=" . uri_escape("file=$copytest"), {}, $token);
-    eq_or_diff($result, from_json('{"success":true,"text":"Scrubbing PCAP of 3 sessions complete"}'));
+    eq_or_diff($result, from_json('{"success":true,"text":"Scrubbing PCAP of 3 sessions complete","i18n":"api.sessions.scrubComplete","i18nParams":{"count":3}}'));
 
     esGet("/_flush");
     esGet("/_refresh");
@@ -72,7 +72,7 @@ countTest(3, "date=-1&expression=" . uri_escape("file=$copytest"));
 
 # delete
     $result = viewerPostToken("/delete?removePcap=true&removeSpi=true&date=-1&expression=" . uri_escape("file=$copytest"), {}, $token);
-    eq_or_diff($result, from_json('{"success":true,"text":"Deletion PCAP and SPI of 3 sessions complete. Give OpenSearch/Elasticsearch 60 seconds to complete SPI deletion."}'));
+    eq_or_diff($result, from_json('{"success":true,"text":"Deletion PCAP and SPI of 3 sessions complete. Give OpenSearch/Elasticsearch 60 seconds to complete SPI deletion.","i18n":"api.sessions.deleteAllComplete","i18nParams":{"count":3}}'));
 
     esGet("/_flush");
     esGet("/_refresh");
@@ -100,7 +100,7 @@ countTest(3, "date=-1&expression=" . uri_escape("file=$copytest"));
     $idQuery = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("file=$copytest"));
 
     $result = multiPostToken("/api/delete?removePcap=true&removeSpi=false&date=-1", "ids=" . $idQuery->{data}->[0]->{id}, $token);
-    eq_or_diff($result, from_json('{"success":true,"text":"Scrubbing PCAP of 1 sessions complete"}'));
+    eq_or_diff($result, from_json('{"success":true,"text":"Scrubbing PCAP of 1 sessions complete","i18n":"api.sessions.scrubComplete","i18nParams":{"count":1}}'));
 
 # A remote scrub must not take the multiviewer down. The reply above is sent
 # before the owning node's response comes back, so give that response time to

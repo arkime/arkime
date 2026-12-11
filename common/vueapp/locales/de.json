@@ -113,7 +113,8 @@
     "percent": "Prozent",
     "notifierCount": "Nicht benachrichtigend | Benachrichtigung auf 1 Benachrichtiger | Benachrichtigung auf {count} Benachrichtigern",
     "retry": "Wiederholen",
-    "youCanceledSearch": "Sie haben die Suche abgebrochen"
+    "youCanceledSearch": "Sie haben die Suche abgebrochen",
+    "now": "Jetzt"
   },
   "navigation": {
     "arkime": "Arkime",
@@ -851,7 +852,16 @@
         "importInvalid": "Ungültige Dashboard-Datei"
       },
       "exportChartFailed": "Export des Diagramms als PNG fehlgeschlagen",
-      "exportSummaryFailed": "Export der Zusammenfassung als PNG fehlgeschlagen"
+      "exportSummaryFailed": "Export der Zusammenfassung als PNG fehlgeschlagen",
+      "palettes": {
+        "rainbow": "Regenbogen",
+        "tableau10": "Tableau",
+        "category10": "Kategorie",
+        "viridis": "Viridis",
+        "cool": "Kühl",
+        "warm": "Warm",
+        "spectral": "Spektral"
+      }
     },
     "exports": {
       "filename": "Dateiname",
@@ -2364,7 +2374,14 @@
       "ackSelectedErr": "{count} Probleme konnten nicht bestätigt werden",
       "ignoreSelectedErr": "{count} Probleme konnten nicht ignoriert werden",
       "unignoreSelectedErr": "Das Ignorieren von {count} Problemen konnte nicht beendet werden",
-      "fetchErr": "Fehler beim Abrufen der Probleme. Die unten stehenden Probleme sind wahrscheinlich veraltet"
+      "fetchErr": "Fehler beim Abrufen der Probleme. Die unten stehenden Probleme sind wahrscheinlich veraltet",
+      "desc-esRed": "der ES-Status rot ist",
+      "desc-esDown": "ES nicht erreichbar ist",
+      "desc-esDropped": "der Capture-Knoten ES überlastet",
+      "desc-outOfDate": "sich der Capture-Knoten nicht gemeldet hat",
+      "desc-noPackets": "der Capture-Knoten nur wenige Pakete empfängt",
+      "desc-lowDiskSpace": "der Capture-Knoten wenig freien Speicherplatz hat",
+      "desc-lowDiskSpaceES": "der ES-Knoten wenig freien Speicherplatz hat"
     },
     "settings": {
       "title": "Parlament-Einstellungen",
@@ -2887,7 +2904,8 @@
       "fetchFilesErr": "Fehler beim Abrufen der Quelldateien von WISE.",
       "noConfigErr": "Die WISE-Konfiguration existiert nicht. Speichern Sie die Konfiguration vor der Datei!",
       "saveFileErr": "Fehler beim Speichern der WISE-Quelldatei für {source}.",
-      "fetchDisplayErr": "Fehler beim Abrufen der Quellenanzeige von WISE."
+      "fetchDisplayErr": "Fehler beim Abrufen der Quellenanzeige von WISE.",
+      "display": "Anzeigen"
     },
     "nav": {
       "refreshEvery": "Daten aktualisieren alle"
@@ -3128,7 +3146,8 @@
       "notAllowedDisableTotp": "Deaktivieren von TOTP für {role} nicht erlaubt",
       "totpDisabled": "Zwei-Faktor-Authentifizierung erfolgreich deaktiviert",
       "totpDisableFailed": "Zwei-Faktor-Authentifizierung konnte nicht deaktiviert werden",
-      "permissionDenied": "Zugriff verweigert"
+      "permissionDenied": "Zugriff verweigert",
+      "dismissMessageFailed": "Fehler beim Verwerfen der Nachricht"
     },
     "viewer": {
       "missingToken": "Token fehlt",
@@ -3211,7 +3230,16 @@
       "badSaveId": "Ungültige saveId",
       "percentilesMultiES": "Perzentile werden über Cluster hinweg nicht unterstützt",
       "badScrubType": "Ungültiger Bereinigungstyp",
-      "scrubFailed": "Fehler beim Bereinigen der Sitzung"
+      "scrubFailed": "Fehler beim Bereinigen der Sitzung",
+      "deleteAllComplete": "PCAP und SPI von {count} Sitzungen gelöscht. OpenSearch/Elasticsearch benötigt bis zu 60 Sekunden, um die SPI-Löschung abzuschließen.",
+      "deleteSpiComplete": "SPI von {count} Sitzungen gelöscht. OpenSearch/Elasticsearch benötigt bis zu 60 Sekunden, um die SPI-Löschung abzuschließen.",
+      "scrubComplete": "PCAP von {count} Sitzungen bereinigt",
+      "sendComplete": "{count} Sitzungen gesendet",
+      "detailLookupFailed": "Detaildaten für Sitzung {id} konnten nicht abgerufen werden",
+      "tsharkNotConfigured": "tshark ist auf diesem Viewer nicht konfiguriert",
+      "tsharkBusy": "Zu viele laufende tshark-Anfragen, höchstens {max}",
+      "errorCreatingPcap": "Fehler beim Erstellen der pcap-Datei",
+      "errorWritingPcap": "Fehler beim Schreiben der pcap-Datei"
     },
     "stats": {
       "noResults": "Keine Ergebnisse",
@@ -3240,7 +3268,40 @@
       "nodeExclusionFailed": "Knotenausschluss fehlgeschlagen",
       "unknownIncludeType": "Unbekannter Einschlusstyp",
       "nodeIncluded": "Knoten erfolgreich eingeschlossen",
-      "nodeInclusionFailed": "Knoteneinschluss fehlgeschlagen"
+      "nodeInclusionFailed": "Knoteneinschluss fehlgeschlagen",
+      "queryKilled": "Abfrage abgebrochen",
+      "queryNotFound": "Abfrage nicht gefunden",
+      "tableNotFound": "Tabelle nicht gefunden",
+      "tableActionDone": "{action} abgeschlossen",
+      "tableActionStarted": "{action} gestartet",
+      "regexError": "Regex-Fehler: {error}",
+      "noDataNodes": "Keine Datenknoten im Cluster gefunden",
+      "shardAssigned": "Shard {index}:{shard} ist dem Knoten {node} mit dem Status {state} zugewiesen. Zugewiesene Shards können über diese API nicht gelöscht werden.",
+      "shardDeleteFailed": "Löschen von Shard {index}:{shard} fehlgeschlagen",
+      "invalidShard": "Ungültige Shard-Nummer: {shard}"
+    },
+    "featherprint": {
+      "needAckPermission": "Zum Bestätigen von Featherprint-Warnungen fehlt die Berechtigung",
+      "dbVersionRequired": "featherprint benötigt Datenbankversion {version}, führen Sie 'db/db.pl <host:port> upgrade' aus",
+      "invalidIp": "Ungültige IP",
+      "ipOrCidr": "ip muss eine genaue IP oder ein CIDR sein",
+      "notFound": "Nicht gefunden"
+    },
+    "notifiers": {
+      "retrieveFailed": "Fehler beim Abrufen der Benachrichtiger",
+      "createFailed": "Fehler beim Erstellen des Benachrichtigers",
+      "updateFailed": "Fehler beim Aktualisieren des Benachrichtigers",
+      "deleteFailed": "Fehler beim Löschen des Benachrichtigers",
+      "notFound": "Benachrichtiger nicht gefunden",
+      "testFailed": "Fehler beim Testen der Warnung: {error}"
+    },
+    "viewConfig": {
+      "totpRequired": "TOTP-Code erforderlich",
+      "totpTooMany": "Zu viele Versuche, bitte später erneut versuchen",
+      "totpInvalid": "Ungültiger TOTP-Code",
+      "nodeFetchFailed": "Fehler beim Abrufen der Konfiguration von Knoten {node}",
+      "nodeBadResponse": "Ungültige Konfigurationsantwort von Knoten {node}",
+      "nodeNoConfig": "Knoten {node} hat seine Konfiguration nicht zurückgegeben"
     }
   },
   "updateCheck": {

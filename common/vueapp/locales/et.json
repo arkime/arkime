@@ -113,7 +113,8 @@
     "percent": "protsent",
     "notifierCount": "Ei teavita | Teavitab 1 teavitajal | Teavitab {count} teavitajal",
     "retry": "Proovi uuesti",
-    "youCanceledSearch": "Sa tühistasid otsingu"
+    "youCanceledSearch": "Sa tühistasid otsingu",
+    "now": "Praegu"
   },
   "navigation": {
     "arkime": "Arkime",
@@ -851,7 +852,16 @@
         "importInvalid": "Vigane töölaua fail"
       },
       "exportChartFailed": "Diagrammi eksportimine PNG-na ebaõnnestus",
-      "exportSummaryFailed": "Kokkuvõtte eksportimine PNG-na ebaõnnestus"
+      "exportSummaryFailed": "Kokkuvõtte eksportimine PNG-na ebaõnnestus",
+      "palettes": {
+        "rainbow": "Vikerkaar",
+        "tableau10": "Tableau",
+        "category10": "Kategooria",
+        "viridis": "Viridis",
+        "cool": "Jahe",
+        "warm": "Soe",
+        "spectral": "Spektraalne"
+      }
     },
     "exports": {
       "filename": "Failinimi",
@@ -2364,7 +2374,14 @@
       "ackSelectedErr": "{count} probleemi ei saanud kinnitada",
       "ignoreSelectedErr": "{count} probleemi ei saanud ignoreerida",
       "unignoreSelectedErr": "{count} probleemi ignoreerimist ei saanud lõpetada",
-      "fetchErr": "Viga probleemide hankimisel. Allolevad probleemid on tõenäoliselt aegunud"
+      "fetchErr": "Viga probleemide hankimisel. Allolevad probleemid on tõenäoliselt aegunud",
+      "desc-esRed": "ES-i olek on punane",
+      "desc-esDown": "ES pole kättesaadav",
+      "desc-esDropped": "püüdmissõlm koormab ES-i üle",
+      "desc-outOfDate": "püüdmissõlm pole registreerunud",
+      "desc-noPackets": "püüdmissõlm ei saa palju pakette",
+      "desc-lowDiskSpace": "püüdmissõlmel on vähe kettaruumi",
+      "desc-lowDiskSpaceES": "ES-i sõlmel on vähe kettaruumi"
     },
     "settings": {
       "title": "Parliamenti seaded",
@@ -2887,7 +2904,8 @@
       "fetchFilesErr": "Viga allikafailide hankimisel WISE-st.",
       "noConfigErr": "WISE seadistust pole olemas. Salvestage seadistus enne faili!",
       "saveFileErr": "Viga WISE allikafaili salvestamisel: {source}.",
-      "fetchDisplayErr": "Viga allika kuva hankimisel WISE-st."
+      "fetchDisplayErr": "Viga allika kuva hankimisel WISE-st.",
+      "display": "Kuva"
     },
     "nav": {
       "refreshEvery": "Värskenda andmeid iga"
@@ -3128,7 +3146,8 @@
       "notAllowedDisableTotp": "{role} TOTP keelamine pole lubatud",
       "totpDisabled": "Kaheastmeline autentimine keelati edukalt",
       "totpDisableFailed": "Kaheastmelise autentimise keelamine ebaõnnestus",
-      "permissionDenied": "Juurdepääs keelatud"
+      "permissionDenied": "Juurdepääs keelatud",
+      "dismissMessageFailed": "Viga teate peitmisel"
     },
     "viewer": {
       "missingToken": "Token puudub",
@@ -3211,7 +3230,16 @@
       "badSaveId": "Vigane saveId",
       "percentilesMultiES": "Protsentiile ei toetata klastrite üleselt",
       "badScrubType": "Vigane puhastamise tüüp",
-      "scrubFailed": "Viga seansi puhastamisel"
+      "scrubFailed": "Viga seansi puhastamisel",
+      "deleteAllComplete": "{count} seansi PCAP ja SPI kustutatud. Andke OpenSearch/Elasticsearch-ile 60 sekundit SPI kustutamise lõpetamiseks.",
+      "deleteSpiComplete": "{count} seansi SPI kustutatud. Andke OpenSearch/Elasticsearch-ile 60 sekundit SPI kustutamise lõpetamiseks.",
+      "scrubComplete": "{count} seansi PCAP puhastatud",
+      "sendComplete": "{count} seanssi saadetud",
+      "detailLookupFailed": "Seansi {id} üksikasju ei õnnestunud leida",
+      "tsharkNotConfigured": "tshark pole selles vaaturis seadistatud",
+      "tsharkBusy": "Liiga palju pooleliolevaid tsharki päringuid, kuni {max}",
+      "errorCreatingPcap": "Viga pcap-i loomisel",
+      "errorWritingPcap": "Viga pcap-i kirjutamisel"
     },
     "stats": {
       "noResults": "Tulemusi pole",
@@ -3240,7 +3268,40 @@
       "nodeExclusionFailed": "Sõlme välistamine ebaõnnestus",
       "unknownIncludeType": "Tundmatu kaasatüüp",
       "nodeIncluded": "Sõlm edukalt kaasatud",
-      "nodeInclusionFailed": "Sõlme kaasamine ebaõnnestus"
+      "nodeInclusionFailed": "Sõlme kaasamine ebaõnnestus",
+      "queryKilled": "Päring peatatud",
+      "queryNotFound": "Päringut ei leitud",
+      "tableNotFound": "Tabelit ei leitud",
+      "tableActionDone": "{action} tehtud",
+      "tableActionStarted": "{action} käivitatud",
+      "regexError": "Regulaaravaldise viga: {error}",
+      "noDataNodes": "Klastrist ei leitud andmesõlmi",
+      "shardAssigned": "Shard {index}:{shard} on määratud sõlmele {node} olekuga {state}. Määratud sharde ei saa selle API kaudu kustutada.",
+      "shardDeleteFailed": "Shardi {index}:{shard} kustutamine ebaõnnestus",
+      "invalidShard": "Vigane shardi number: {shard}"
+    },
+    "featherprint": {
+      "needAckPermission": "Featherprinti hoiatuste kinnitamiseks on vaja õigust",
+      "dbVersionRequired": "featherprint vajab andmebaasi versiooni {version}, käivitage 'db/db.pl <host:port> upgrade'",
+      "invalidIp": "Vigane IP",
+      "ipOrCidr": "ip peab olema täpne IP või CIDR",
+      "notFound": "Ei leitud"
+    },
+    "notifiers": {
+      "retrieveFailed": "Viga teavitajate laadimisel",
+      "createFailed": "Viga teavitaja loomisel",
+      "updateFailed": "Viga teavitaja uuendamisel",
+      "deleteFailed": "Viga teavitaja kustutamisel",
+      "notFound": "Teavitajat ei leitud",
+      "testFailed": "Viga hoiatuse testimisel: {error}"
+    },
+    "viewConfig": {
+      "totpRequired": "TOTP-kood on nõutav",
+      "totpTooMany": "Liiga palju katseid, proovige hiljem uuesti",
+      "totpInvalid": "Vigane TOTP-kood",
+      "nodeFetchFailed": "Viga sõlme {node} seadistuse laadimisel",
+      "nodeBadResponse": "Vigane seadistuse vastus sõlmelt {node}",
+      "nodeNoConfig": "Sõlm {node} ei tagastanud oma seadistust"
     }
   },
   "updateCheck": {

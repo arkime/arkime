@@ -34,6 +34,7 @@ export class ArkimeError extends Error {
  * @param {string} [options.queryLabel] - The name the footer's query times show instead of the URL.
  * @param {string} [options.queryOwner] - The dashboard widget the request is for.
  * @param {function} [options.onResponse] - Called with the fetch Response before it is read (eg for its headers).
+ * @param {boolean} [options.asText] - Read the body as text whatever Content-Type the server gives it.
  * @returns {Promise<Object>} The response data parsed as JSON.
  * @throws {Error} If the URL is missing, the response status is not in the range 200-299, or if there is a bsq error (bsq = build session query).
  */
@@ -79,18 +80,19 @@ export async function fetchWrapper (options) {
     delete options.data;
   }
 
-  const { background, queryLabel, queryOwner, onResponse } = options;
+  const { background, queryLabel, queryOwner, onResponse, asText } = options;
   delete options.background;
   delete options.queryLabel;
   delete options.queryOwner;
   delete options.onResponse;
+  delete options.asText;
   const query = background ? undefined : startQuery({ url, method: options.method, label: queryLabel, owner: queryOwner });
 
   let response;
   try {
     response = await fetch(url, options); // fetch the data!
     onResponse?.(response);
-    const data = await checkResponse(response, options);
+    const data = await checkResponse(response, options, asText);
     finishQuery(query, { serverMs: response.headers.get('x-arkime-response-time') });
     return data; // done!
   } catch (err) {
@@ -103,12 +105,15 @@ export async function fetchWrapper (options) {
  * Parses a response and throws on a bad status or an error in its body.
  * @param {Response} response - The fetch response
  * @param {Object} options - The fetch options (for the requested Content-Type)
+ * @param {boolean} [asText] - Read the body as text whatever its Content-Type
  * @returns {Promise<Object>} The response data
  */
-async function checkResponse (response, options) {
+async function checkResponse (response, options, asText) {
   let data; // parse the response based on the content type
   const contentType = response.headers.get('Content-Type');
-  if (contentType?.includes('application/json') || (options.headers['Content-Type'] === 'application/json' && !contentType)) {
+  if (asText) {
+    data = await response.text();
+  } else if (contentType?.includes('application/json') || (options.headers['Content-Type'] === 'application/json' && !contentType)) {
     // parse as JSON if response is JSON, or if we requested JSON and server didn't specify content type
     data = await response.json();
   } else if (

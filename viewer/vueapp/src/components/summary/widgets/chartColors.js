@@ -7,7 +7,9 @@ The palette is a dashboard-level setting; the chart components build a
 d3.scaleOrdinal() from colorRange().
 */
 
-// Palette options for the dashboard palette picker (value + display label)
+// Palette options for the dashboard palette picker (value + display label).
+// The picker shows sessions.summary.palettes.<value> in the page's language,
+// the label is the English fallback
 export const CHART_PALETTES = [
   { value: 'rainbow', label: 'Rainbow' },
   { value: 'tableau10', label: 'Tableau' },

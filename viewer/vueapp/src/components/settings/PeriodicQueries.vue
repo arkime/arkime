@@ -719,7 +719,7 @@ export default {
     },
     cronProcessOptions () {
       return [
-        { value: 0, text: 'Now' },
+        { value: 0, text: this.$t('common.now') },
         { value: 1, text: this.$t('common.hourAgoCount', 1) },
         { value: 6, text: this.$t('common.hourAgoCount', 6) },
         { value: 24, text: this.$t('common.hourAgoCount', 24) },

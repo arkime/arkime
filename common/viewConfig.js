@@ -311,7 +311,7 @@ class ViewConfig {
       return next();
     }
 
-    return res.status(403).json({ success: false, needTotp: true, text: 'TOTP code required' });
+    return res.status(403).json({ success: false, needTotp: true, text: 'TOTP code required', i18n: 'api.viewConfig.totpRequired' });
   }
 
   // --------------------------------------------------------------------------
@@ -330,10 +330,10 @@ class ViewConfig {
 
     const result = req.user.verifyTotp(req.body?.code);
     if (result === 'rate-limited') {
-      return res.status(429).json({ success: false, text: 'Too many attempts, try again later' });
+      return res.status(429).json({ success: false, text: 'Too many attempts, try again later', i18n: 'api.viewConfig.totpTooMany' });
     }
     if (!result) {
-      return res.status(403).json({ success: false, needTotp: true, text: 'Invalid TOTP code' });
+      return res.status(403).json({ success: false, needTotp: true, text: 'Invalid TOTP code', i18n: 'api.viewConfig.totpInvalid' });
     }
 
     const grant = cryptoLib.randomBytes(32).toString('hex');
