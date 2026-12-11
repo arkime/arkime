@@ -42,6 +42,10 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4569 Lua body feed callbacks are given the direction, new data:pcre_match_all returns every match, callback directions and session ports are integers
   - #4569 Fix Python only registering a function once when it is used for several classifiers or callbacks
   - #4569 Capture waits for the dbUrl startup writes before reading packets, a slow Postgres lost the size and last packet time of the first files
+  - #4573 Python scripts each run as their own module, arkime_script_<file name>, instead of sharing __main__ where a later script's globals replaced an earlier one's. __name__ is no longer "__main__"
+  - #4573 Lua and Python scripts can only register callbacks and define fields while they load, and packet set can't change mProtocol or set offsets outside the packet
+  - #4573 Lua and Python script mistakes that exited or crashed capture are now errors the script can catch, including using a session object or memoryview kept after it was freed
+  - #4573 The same function registered twice for one classifier runs once and a second function for the same classifier is no longer dropped, fix crash with a first tag longer than 16384 bytes
 
 7.0.0-rc2 2026/12/10
 ## Breaking

@@ -18,6 +18,7 @@ How it works:
 * All interpreters load the same lua files configured by ```luaFiles```
 * A lua file that fails to load is logged and skipped, capture keeps running
 * If any script registers a packet callback, each reader thread also gets its own lua interpreter that loads the same lua files, since packets haven't been assigned to a packet thread yet. In those interpreters only the packet callbacks are used, the other register functions do nothing.
+* The register functions, ArkimeSession.http_on, ArkimePacket.set_ethernet_cb/set_ip_cb and Arkime.field_define can only be called while a script is loading, calling them from a callback is an error.
 
 ## Example:
 Every TCP and UDP session, not just the ones of a protocol capture knows: save each flag seen and tag which side sent it.
@@ -181,17 +182,23 @@ Make a copy of a ArkimeData for later use, such as in a table or in a closure
 
 
 ## ArkimeSession
+A session is the same ArkimeSession object in every callback, so it can be compared and used as a table key.
+The object can be kept, but the session is freed after its final save and using the object after that is an error, "null ArkimeSession".
+Use session:incr_outstanding() to keep a session around while waiting for something.
+
+Registering the same function twice for the same classifier, with the same name, offset and match or the same name and port, is one classifier that calls the function once.
+
 ### ArkimeSession.register_tcp_classifier(name, offset, match, classifyFunctionName)
 Add a TCP classifier to match initial session packets against.
 * name = The human name of the classifier
-* offset = Where in the initial packet the match will be made
+* offset = Where in the initial packet the match will be made, 0 to 65535
 * match = Binary data to match, an empty string matches every session
 * classifyFunctionName = the string name of the lua function to call.  Function should implement the classifyFunction signature above
 
 ### ArkimeSession.register_udp_classifier(name, offset, match, classifyFunctionName)
 Add a UDP classifier to match initial session packets against.
 * name = The human name of the classifier
-* offset = Where in the initial packet the match will be made
+* offset = Where in the initial packet the match will be made, 0 to 65535
 * match = Binary data to match, an empty string matches every session except the ones on port 53, use register_port_classifier for those
 * classifyFunctionName = the string name of the lua function to call.  Function should implement the classifyFunction signature above.
 
@@ -276,9 +283,11 @@ Check to see if protocol has already been added session
 
 ### session:incr_outstanding()
 Tell arkime that there is an async operation happening to the session, such as waiting for a http response.
+A save callback is too late to call this, use a pre save callback or earlier.
 
 ### session:decr_outstanding()
-Tell arkime that an async operation for the session finished
+Tell arkime that an async operation for the session finished.
+The session may be saved and freed by this call, so make it the last thing done with the session. Using the session afterwards is an error.
 
 ### session:get(fieldExpressionOrFieldId)
 Get the value of a field of the session
@@ -361,7 +370,7 @@ Get a value from the packet
 
 ### packet:set(field, value)
 Change a value of the packet
-* field = one of etherOffset, mProtocol, outerEtherOffset, outerIpOffset, outerv6, payloadLen, payloadOffset, tunnel, v6, vlan, vni
+* field = one of etherOffset, outerEtherOffset, outerIpOffset, outerv6, payloadLen, payloadOffset, tunnel, v6, vlan, vni
 * value = the integer value
 
 ### Return values

@@ -58,25 +58,40 @@ LOCAL int MD_gc(lua_State *L)
     return 0;
 }
 /******************************************************************************/
+// Data from capture can be 0 bytes at NULL
+#define MD_STR(md) ((md)->str ? (md)->str : "")
+/******************************************************************************/
 LOCAL int MD_memmem(lua_State *L)
 {
     const MD_t *md = checkArkimeData(L, 1);
     size_t len;
     const char *needle = luaL_checklstring(L, 2, &len);
-    const char *match = arkime_memstr(md->str, md->len, needle, len);
+    // An empty needle matches at the start, which arkime_memstr returns, so the start can't be NULL
+    const char *str = MD_STR(md);
+    const char *match = arkime_memstr(str, md->len, needle, len);
     if (match) {
-        lua_pushinteger(L, match - md->str);
+        lua_pushinteger(L, match - str);
     } else {
         lua_pushinteger(L, -1);
     }
     return 1;
 }
 /******************************************************************************/
+// A copy that is never NULL, g_memdup of 0 bytes is and the regex and pattern calls refuse a NULL
+LOCAL char *MD_dup(const char *str, int len)
+{
+    char *copy = g_malloc(len + 1);
+    if (len > 0)
+        memcpy(copy, str, len);
+    copy[len] = 0;
+    return copy;
+}
+/******************************************************************************/
 LOCAL int MD_copy(lua_State *L)
 {
     const MD_t *md = checkArkimeData(L, 1);
     MD_t *nmd = molua_pushArkimeData(L, md->str, md->len);
-    nmd->str = g_memdup(md->str, md->len);
+    nmd->str = MD_dup(md->str, md->len);
     nmd->needFree = 1;
     return 1;
 }
@@ -86,7 +101,7 @@ LOCAL int MD_new(lua_State *L)
     size_t len;
     const char *str = luaL_checklstring(L, 1, &len);
     MD_t *md = molua_pushArkimeData(L, str, len);
-    md->str = g_memdup(str, len);
+    md->str = MD_dup(str, len);
     md->needFree = 1;
     return 1;
 }
@@ -119,7 +134,7 @@ LOCAL int MD_pcre_ismatch(lua_State *L)
 {
     const MD_t *data = checkArkimeData(L, 1);
     const GRegex *pattern = *(GRegex **)luaL_checkudata(L, 2, "ArkimeRegex");
-    gboolean result = g_regex_match_full(pattern, data->str, data->len, 0, 0, NULL, NULL);
+    gboolean result = g_regex_match_full(pattern, MD_STR(data), data->len, 0, 0, NULL, NULL);
     lua_pushboolean(L, result);
     return 1;
 }
@@ -128,24 +143,28 @@ LOCAL int MD_pcre_match(lua_State *L)
 {
     MD_t *data = checkArkimeData(L, 1);
     const GRegex *pattern = *(GRegex **)luaL_checkudata(L, 2, "ArkimeRegex");
-    GMatchInfo *match_info;
-    gboolean result = g_regex_match_full(pattern, data->str, data->len, 0, 0, &match_info, NULL);
+    GMatchInfo *match_info = NULL;
+    const char *str = MD_STR(data);
+    gboolean result = g_regex_match_full(pattern, str, data->len, 0, 0, &match_info, NULL);
     lua_pushboolean(L, result);
 
     int i;
-    int cnt = g_match_info_get_match_count(match_info);
+    int cnt = match_info ? g_match_info_get_match_count(match_info) : 0;
+    if (cnt < 0)
+        cnt = 0;
     if (!lua_checkstack(L, cnt + 2)) {
         LOG("ERROR - Failed to increase stack from %d by %d", lua_gettop(L), cnt + 2);
     }
     for (i = 0; i < cnt; i++) {
         gint start, end;
         if (g_match_info_fetch_pos(match_info, i, &start, &end) && start >= 0 && end >= start) {
-            lua_pushlstring(L, data->str + start, end - start);
+            lua_pushlstring(L, str + start, end - start);
         } else {
             lua_pushnil(L);
         }
     }
-    g_match_info_free(match_info);
+    if (match_info)
+        g_match_info_free(match_info);
     return cnt + 1;
 }
 /******************************************************************************/
@@ -154,21 +173,23 @@ LOCAL int MD_pcre_match_all(lua_State *L)
 {
     const MD_t *data = checkArkimeData(L, 1);
     const GRegex *pattern = *(GRegex **)luaL_checkudata(L, 2, "ArkimeRegex");
-    GMatchInfo *match_info;
+    GMatchInfo *match_info = NULL;
+    const char *str = MD_STR(data);
 
     lua_newtable(L);
 
     int cnt = 0;
-    gboolean matched = g_regex_match_full(pattern, data->str, data->len, 0, 0, &match_info, NULL);
+    gboolean matched = g_regex_match_full(pattern, str, data->len, 0, 0, &match_info, NULL);
     while (matched) {
         gint start, end;
         if (g_match_info_fetch_pos(match_info, 0, &start, &end) && start >= 0 && end >= start) {
-            lua_pushlstring(L, data->str + start, end - start);
+            lua_pushlstring(L, str + start, end - start);
             lua_rawseti(L, -2, ++cnt);
         }
         matched = g_match_info_next(match_info, NULL);
     }
-    g_match_info_free(match_info);
+    if (match_info)
+        g_match_info_free(match_info);
     return 1;
 }
 /******************************************************************************/
@@ -195,11 +216,11 @@ LOCAL int MD_pattern_ismatch(lua_State *L)
     const MD_t *data = checkArkimeData(L, 1);
     GPatternSpec *pattern = *(GPatternSpec **)luaL_checkudata(L, 2, "ArkimePattern");
 
-    if (!g_utf8_validate(data->str, data->len, NULL)) {
+    if (!g_utf8_validate(MD_STR(data), data->len, NULL)) {
         lua_pushboolean(L, FALSE);
         return 1;
     }
-    char *str = g_strndup(data->str, data->len);
+    char *str = g_strndup(MD_STR(data), data->len);
     lua_pushboolean(L, g_pattern_match(pattern, data->len, str, NULL));
     g_free(str);
     return 1;

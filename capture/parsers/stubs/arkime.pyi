@@ -2,6 +2,14 @@
 Python Arkime Module
 
 The Python Arkime module has high level methods to register callbacks for packet processing.
+
+Each script runs as a module of its own named arkime_script_<file name>, for example
+arkime_script_myparser for myparser.py, so scripts don't share globals. A script can import one
+that was loaded before it by that name. __name__ is that module name and not "__main__", so the
+code of an if __name__ == "__main__": block isn't run.
+
+Registering the same function twice for the same classifier, with the same name, offset and match
+or the same name and port, is one classifier that calls the function once.
 """
 
 from typing import Any
@@ -119,7 +127,7 @@ def register_tcp_classifier(name: str, matchOffset: int, matchBytes: bytes, clas
 
     Args:
         name: The short name of the classifier, used internally to identify the classifier.
-        matchOffset: The byte offset in the packet where the matchBytes should be found.
+        matchOffset: The byte offset in the packet where the matchBytes should be found, 0 to 65535.
         matchBytes: The bytes to match in the packet, b"" matches every session.
         classifyCb: The callback to call when the classifier matches.
     """
@@ -131,7 +139,7 @@ def register_udp_classifier(name: str, matchOffset: int, matchBytes: bytes, clas
 
     Args:
         name: The short name of the classifier, used internally to identify the classifier.
-        matchOffset: The byte offset in the packet where the matchBytes should be found.
+        matchOffset: The byte offset in the packet where the matchBytes should be found, 0 to 65535.
         matchBytes: The bytes to match in the packet, b"" matches every session except the ones
             on port 53, use register_port_classifier for those.
         classifyCb: The callback to call when the classifier matches.
@@ -144,7 +152,7 @@ def register_sctp_classifier(name: str, matchOffset: int, matchBytes: bytes, cla
 
     Args:
         name: The short name of the classifier, used internally to identify the classifier.
-        matchOffset: The byte offset in the packet where the matchBytes should be found.
+        matchOffset: The byte offset in the packet where the matchBytes should be found, 0 to 65535.
         matchBytes: The bytes to match in the packet, b"" matches every session.
         classifyCb: The callback to call when the classifier matches. The which field will contain the direction AND sctp stream id. Arkime will send full messages to the callback.
     """

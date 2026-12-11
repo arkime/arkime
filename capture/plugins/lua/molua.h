@@ -43,6 +43,7 @@ typedef struct {
 typedef struct {
     uint32_t callbackOff[MOLUA_REF_SIZE];
     long     table;
+    int      sessionRef;                // The one ArkimeSession userdata of the session, made invalid when it is freed
     char     done_message_begin[2];     // 0 for REQ, 1 for RESP
 } MoluaPlugin_t;
 
@@ -60,6 +61,7 @@ extern __thread int molua_readerThread;  // Reader thread index of the current t
 extern __thread int molua_loading;       // True while this thread is running a script's top level
 extern int molua_packetCbs;              // True if a script registered packet callbacks
 
-int molua_packet_thread(const lua_State *L);
+int molua_packet_thread(lua_State *L);
+gboolean molua_is_first(lua_State *L);
 
 #endif

@@ -1542,14 +1542,17 @@ LOCAL ArkimeClassifyHead_t classifiersUdpPortDst[0x10000];
 LOCAL void arkime_parsers_classifier_add(ArkimeClassifyHead_t *ch, ArkimeClassify_t *c)
 {
     for (int i = 0; i < ch->cnt; i++) {
+        // The scripting languages have 1 func for every classifier, what it calls is the uw
         if (ch->arr[i]->offset == c->offset &&
             ch->arr[i]->func == c->func &&
+            ch->arr[i]->uw == c->uw &&
             c->matchlen == ch->arr[i]->matchlen &&
             strcmp(ch->arr[i]->name, c->name) == 0 &&
-            memcmp(ch->arr[i]->match, c->match, c->matchlen) == 0) {
+            (c->matchlen == 0 || memcmp(ch->arr[i]->match, c->match, c->matchlen) == 0)) {
 
+            // match is bytes, not a string
             if (config.debug > 1) {
-                LOG("Info, duplicate (could be normal) %s %s", c->name, c->match);
+                LOG("Info, duplicate (could be normal) %s %.*s", c->name, c->matchlen, c->match ? (char *)c->match : "");
             }
             ARKIME_TYPE_FREE(ArkimeClassify_t, c);
             return;
@@ -1680,7 +1683,7 @@ void arkime_parsers_classifier_register_udp_internal(const char *name, void *uw,
     c->func     = func;
 
     if (config.debug > 1)
-        LOG("adding %s matchlen:%d offset:%d match %s ", name, matchlen, offset, match);
+        LOG("adding %s matchlen:%d offset:%d match %.*s ", name, matchlen, offset, matchlen, (char *)match);
     if (matchlen == 0 || offset != 0) {
         arkime_parsers_classifier_add(&classifiersUdp0, c);
     } else if (matchlen == 1) {
@@ -2224,7 +2227,9 @@ void arkime_parser_buf_skip(ArkimeParserBuf_t *pb, int which, int skip)
     if (skip <= pb->len[which]) {
         arkime_parser_buf_del(pb, which, skip);
     } else {
-        pb->skipping[which] += skip - pb->len[which];
+        // More can be asked for while already skipping, lengths off the wire are big
+        const int more = skip - pb->len[which];
+        pb->skipping[which] = more > INT_MAX - pb->skipping[which] ? INT_MAX : pb->skipping[which] + more;
         pb->len[which] = 0;
     }
 }

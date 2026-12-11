@@ -79,10 +79,10 @@ LOCAL int M_field_define(lua_State *L)
 
     // Every interpreter runs the script, only the first one defines the field
     int pos;
-    if (L == Ls[0])
+    if (molua_is_first(L))
         pos = arkime_field_define_text_full((char *)lua_tostring(L, 1), lua_tostring(L, 2), NULL);
     else
-        pos = arkime_field_by_exp(lua_tostring(L, 1));
+        pos = arkime_field_by_exp_ignore_error(lua_tostring(L, 1)); // -1 like the first one got for a bad definition
     lua_pushinteger(L, pos);
 
     return 1;
@@ -101,14 +101,30 @@ LOCAL int M_config(lua_State *L)
     return 1;
 }
 /******************************************************************************/
-// The packet thread that owns the interpreter, or -1 for a reader interpreter
-int molua_packet_thread(const lua_State *L)
+// Inside a coroutine L is the coroutine, the interpreter is its main thread
+LOCAL const lua_State *molua_main_state(lua_State *L)
 {
+    lua_rawgeti(L, LUA_REGISTRYINDEX, LUA_RIDX_MAINTHREAD);
+    const lua_State *main = lua_tothread(L, -1);
+    lua_pop(L, 1);
+    return main ? main : L;
+}
+/******************************************************************************/
+// The packet thread that owns the interpreter, or -1 for a reader interpreter
+int molua_packet_thread(lua_State *L)
+{
+    const lua_State *main = molua_main_state(L);
     for (int thread = 0; thread < config.packetThreads; thread++) {
-        if (L == Ls[thread])
+        if (main == Ls[thread])
             return thread;
     }
     return -1;
+}
+/******************************************************************************/
+// Every interpreter runs the scripts, only the first one registers things with capture
+gboolean molua_is_first(lua_State *L)
+{
+    return molua_main_state(L) == Ls[0];
 }
 /******************************************************************************/
 LOCAL void luaopen_arkime(lua_State *L)
