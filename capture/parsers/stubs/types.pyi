@@ -2,6 +2,7 @@ from typing import Any, Callable
 
 PacketRC = int  # Return code from packet callbacks
 PortKind = int  # Bitwise flags for port classifier types
+HttpKind = int  # Which part of a HTTP message a http callback is for
 
 # === Opaque objects ===
 # These are C pointers passed as Python integers. Use with arkime_* module functions.
@@ -9,6 +10,7 @@ ArkimeSession = Any   # Session handle, valid during callback unless incref'd
 ArkimePacketBatch = Any  # Batch handle for packet processing
 ArkimePacket = Any    # Packet handle, use with arkime_packet.get()/set()
 ArkimeParserBuf = Any  # Parser buffer handle for buffered parsing
+ArkimeHttpServer = Any  # Http server handle from arkime_http.create_server()
 memoryview = Any      # Read-only packet bytes, only valid during callback
 
 # === Callback types ===
@@ -86,4 +88,30 @@ Args:
 
 Returns:
     PacketRC: Return result from run_*_cb(), or DO_PROCESS/CORRUPT/DONT_PROCESS/etc.
+"""
+
+HttpCb = Callable[[ArkimeSession, memoryview | None, int], int | None]
+"""
+HTTP parser callback. Called on the packet thread as the HTTP parser reaches each part of a
+request or response, after being registered with arkime.register_http_cb(). Added in 7.0.
+
+Args:
+    session: Opaque session handle, use with arkime_session module methods.
+    data: Read-only memoryview of the part being reported; only valid during callback.
+          None for the kinds that have no data.
+    which: 0 = request, 1 = response.
+
+Returns:
+    -1: Stop calling this callback for this session
+    anything else: Keep calling
+"""
+
+HttpResponseCb = Callable[[int, bytes], None]
+"""
+Response callback for arkime_http.request(). Called once on the packet thread that made the
+request, when the whole response has been received or the request has failed. Added in 7.0.
+
+Args:
+    code: The HTTP status code, 0 if there was no response.
+    data: The response body.
 """

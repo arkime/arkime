@@ -1,0 +1,56 @@
+{
+  "de": {
+    "strings": {
+      "email.emailHeaderDetail": "E-Mail-Header-Details",
+      "email.title": "E-Mail"
+    }
+  },
+  "es": {
+    "strings": {
+      "email.emailHeaderDetail": "Detalle de cabeceras del email",
+      "email.title": "Email"
+    }
+  },
+  "et": {
+    "strings": {
+      "email.emailHeaderDetail": "E-kirja päise üksikasjad",
+      "email.title": "E-post"
+    }
+  },
+  "fr": {
+    "strings": {
+      "email.emailHeaderDetail": "Détail des en-têtes e-mail",
+      "email.title": "E-mail"
+    }
+  },
+  "ja": {
+    "strings": {
+      "email.emailHeaderDetail": "メールヘッダー詳細",
+      "email.title": "メール"
+    }
+  },
+  "ko": {
+    "strings": {
+      "email.emailHeaderDetail": "이메일 헤더 상세 정보",
+      "email.title": "이메일"
+    }
+  },
+  "pt-BR": {
+    "strings": {
+      "email.emailHeaderDetail": "Detalhes do cabeçalho do e-mail",
+      "email.title": "E-mail"
+    }
+  },
+  "zh": {
+    "strings": {
+      "email.emailHeaderDetail": "邮件标头详情",
+      "email.title": "邮件"
+    }
+  },
+  "x-pl": {
+    "strings": {
+      "email.emailHeaderDetail": "Emailway Eaderhay Etailday",
+      "email.title": "Emailway"
+    }
+  }
+}

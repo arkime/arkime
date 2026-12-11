@@ -16,7 +16,7 @@ def add_int(session: ArkimeSession, fieldPosOrExp: int | str, value: int) -> boo
     Args:
         session: The session object from the classifyCb or parserCb.
         fieldPosOrExp: The field position returned by field_define/field_get or the field expression.
-        value: The integer value to add to the session field.
+        value: The integer value to add to the session field, integer fields are 32 bit unsigned.
 
     Returns:
         bool: True if the value was added, False if it was a duplicate or field doesn't exist.
@@ -57,7 +57,7 @@ def add_tag(session: ArkimeSession, tag: str) -> None:
 def decref(session: ArkimeSession) -> None:
     """
     Decrement the reference count of a session. Call after incref when done with async operations.
-    The session may be freed when the reference count reaches zero.
+    The session may be saved and freed when the reference count reaches zero, don't use it afterwards.
 
     Args:
         session: The session object previously passed to incref.
@@ -66,7 +66,9 @@ def decref(session: ArkimeSession) -> None:
 def incref(session: ArkimeSession) -> None:
     """
     Increment the reference count of a session. Use when storing a session handle for later use
-    outside of the callback (e.g., async operations). Must call decref when done.
+    outside of the callback (e.g., an arkime_http request). Must call decref when done.
+    When called from a pre save callback the save waits for the decref. A save callback
+    is too late, since 7.0 it raises RuntimeError there.
 
     Args:
         session: The session object from the classifyCb or parserCb.
@@ -80,6 +82,9 @@ def get(session: ArkimeSession, fieldPosOrExp: int | str) -> Any | list[Any] | N
     Args:
         session: The session object from the classifyCb or parserCb.
         fieldPosOrExp: The field position returned by field_define/field_get or the field expression.
+            Besides the fields sessions are saved with, these can be read by expression:
+            ip.src, port.src, ip.dst, port.dst, ip.protocol (the number), packets.src, packets.dst,
+            databytes.src, databytes.dst, communityId and the tcpflags.* counts.
 
     Returns:
         The field value. Returns a list for multi-value fields, a single value for single-value

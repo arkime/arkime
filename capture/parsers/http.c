@@ -42,6 +42,7 @@ typedef struct {
     MD5_CTX          md5Ctx[2];
     GChecksum       *sha256[2];
     const char      *magicString[2];
+    uint32_t         bodyLen[2];
 
     uint16_t         wParsers: 2;
     uint16_t         inHeader: 2;
@@ -83,6 +84,8 @@ LOCAL  int keyField;
 LOCAL  int valueField;
 LOCAL  int magicField;
 LOCAL  int statuscodeField;
+LOCAL  int reqBodyLenField;
+LOCAL  int resBodyLenField;
 LOCAL  int methodField;
 LOCAL  int reqBodyField;
 LOCAL  int headerReqField;
@@ -426,6 +429,7 @@ LOCAL int arkime_hp_cb_on_body(http_parser *parser, const char *at, size_t lengt
 
     }
 
+    http->bodyLen[http->which] += length;
     MD5_Update(&http->md5Ctx[http->which], at, length);
     if (config.supportSha256) {
         g_checksum_update(http->sha256[http->which], (guchar *)at, length);
@@ -519,6 +523,9 @@ LOCAL int arkime_hp_cb_on_message_complete(http_parser *parser)
     if (pluginsCbs & ARKIME_PLUGIN_HP_OMC)
         arkime_plugins_cb_hp_omc(session, parser);
 
+    // Only an error inside a message is tagged, not junk after a whole one
+    http->inHeader &= ~(1 << http->which);
+
     if (http->inBody & (1 << http->which)) {
         uint8_t digest[MD5_DIGEST_LENGTH];
         char    md5[MD5_DIGEST_LENGTH * 2 + 1];
@@ -530,6 +537,9 @@ LOCAL int arkime_hp_cb_on_message_complete(http_parser *parser)
             arkime_field_string_uw_add(sha256Field, session, (char *)sha256, 64, (gpointer)http->magicString[http->which], TRUE);
         }
     }
+
+    arkime_field_int_add(http->which == http->urlWhich ? reqBodyLenField : resBodyLenField, session, http->bodyLen[http->which]);
+    http->bodyLen[http->which] = 0;
 
     return 0;
 }
@@ -965,6 +975,11 @@ LOCAL int http_parse(ArkimeSession_t *session, void *uw, const uint8_t *data, in
             if (((http->isConnect & (1 << dir)) && http->isConnect != 0x3) || http->tunnelHttp) {
                 arkime_parsers_classify_tcp(session, data, remaining, which);
                 http->classified |= (1 << dir);
+            } else if (http->inHeader & (1 << dir)) {
+                // A message broke after its first header, in the headers or the body framing.
+                // Where it ends isn't known so the rest of this direction isn't parsed, tag
+                // the gap. Errors before a header are other protocols, HTTP/2 or junk
+                arkime_session_add_tag(session, "http:parse-error");
             }
             http->wParsers &= ~(1 << dir);
             if (!http->wParsers) {
@@ -1035,9 +1050,14 @@ LOCAL void http_free(ArkimeSession_t UNUSED(*session), void *uw)
     ARKIME_TYPE_FREE(HTTPInfo_t, http);
 }
 /******************************************************************************/
-LOCAL void http_classify(ArkimeSession_t *session, const uint8_t *UNUSED(data), int UNUSED(len), int UNUSED(which), void *UNUSED(uw))
+LOCAL void http_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
     if (arkime_session_has_protocol(session, "http"))
+        return;
+
+    // SIP shares the method names, its request line ends in SIP/2.0
+    const char *crlf = arkime_memstr((const char *)data, MIN(len, 200), "\r\n", 2);
+    if (crlf && crlf - (const char *)data >= 8 && memcmp(crlf - 8, " SIP/2.0", 8) == 0)
         return;
 
     arkime_session_add_protocol(session, "http");
@@ -1258,6 +1278,18 @@ void arkime_parser_init()
                                   ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
                                   (char *)NULL);
 
+    reqBodyLenField = arkime_field_define("http", "integer",
+                                          "http.bodylen.src", "Request Body Length", "http.requestBodyLen",
+                                          "Length of the request body in bytes",
+                                          ARKIME_FIELD_TYPE_INT_GHASH,  ARKIME_FIELD_FLAG_CNT,
+                                          (char *)NULL);
+
+    resBodyLenField = arkime_field_define("http", "integer",
+                                          "http.bodylen.dst", "Response Body Length", "http.responseBodyLen",
+                                          "Length of the response body in bytes",
+                                          ARKIME_FIELD_TYPE_INT_GHASH,  ARKIME_FIELD_FLAG_CNT,
+                                          (char *)NULL);
+
     statuscodeField = arkime_field_define("http", "integer",
                                           "http.statuscode", "HTTP Status Code", "http.statuscode",
                                           "Response HTTP numeric status code",
@@ -1296,10 +1328,15 @@ void arkime_parser_init()
     arkime_config_load_header("headers-http-request", "http", "Request header ", "http.request.", "http.", "http.request-", &httpReqHeaders, 0);
     arkime_config_load_header("headers-http-response", "http", "Response header ", "http.response.", "http.", "http.response-", &httpResHeaders, 0);
 
+    // A method is followed by a space or ends the line, so IRC's PRIVMSG doesn't match PRI
+    static const char *methodEnds[] = {" ", "\r", "\n"};
     int i;
     for (i = 0; method_strings[i]; i++) {
-        arkime_parsers_classifier_register_tcp("http", NULL, 0, (uint8_t *)method_strings[i], strlen(method_strings[i]), http_classify);
-        arkime_parsers_classifier_register_sctp("http", NULL, 0, (uint8_t *)method_strings[i], strlen(method_strings[i]), http_classify);
+        for (int e = 0; e < 3; e++) {
+            const char *method = g_strconcat(method_strings[i], methodEnds[e], NULL);
+            arkime_parsers_classifier_register_tcp("http", NULL, 0, (uint8_t *)method, strlen(method), http_classify);
+            arkime_parsers_classifier_register_sctp("http", NULL, 0, (uint8_t *)method, strlen(method), http_classify);
+        }
     }
 
     arkime_parsers_classifier_register_tcp("http", NULL, 0, (uint8_t *)"HTTP", 4, http_classify);

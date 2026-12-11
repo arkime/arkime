@@ -1,0 +1,8 @@
+if (session.mms)
+  +sectionTitle("mms.title", "MMS")
+  dl.sessionDetailMeta
+    +arrayList(session.mms, "pduType", "PDU Types", "mms.pduType")
+    +arrayList(session.mms, "service", "Services", "mms.service")
+    +arrayList(session.mms, "invokeId", "Invoke IDs", "mms.invokeId")
+    +arrayList(session.mms, "domain", "Domains", "mms.domain")
+    +arrayList(session.mms, "item", "Items", "mms.item")

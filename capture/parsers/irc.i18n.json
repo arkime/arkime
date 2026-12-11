@@ -1,0 +1,177 @@
+{
+  "en": {
+    "groups": {
+      "irc": "IRC"
+    },
+    "fields": {
+      "irc.channel": {
+        "name": "Channel"
+      },
+      "irc.nick": {
+        "name": "Nickname"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "irc": "IRC"
+    },
+    "fields": {
+      "irc.channel": {
+        "name": "Kanal",
+        "help": "Beigetretene Kanäle"
+      },
+      "irc.nick": {
+        "name": "Nickname",
+        "help": "Gesetzte Nicknames"
+      }
+    },
+    "strings": {
+      "irc.title": "IRC"
+    }
+  },
+  "es": {
+    "groups": {
+      "irc": "IRC"
+    },
+    "fields": {
+      "irc.channel": {
+        "name": "Canal",
+        "help": "Canales a los que se unió"
+      },
+      "irc.nick": {
+        "name": "Apodo",
+        "help": "Apodos establecidos"
+      }
+    },
+    "strings": {
+      "irc.title": "IRC"
+    }
+  },
+  "et": {
+    "groups": {
+      "irc": "IRC"
+    },
+    "fields": {
+      "irc.channel": {
+        "name": "Kanal",
+        "help": "Liitutud kanalid"
+      },
+      "irc.nick": {
+        "name": "Hüüdnimi",
+        "help": "Määratud hüüdnimed"
+      }
+    },
+    "strings": {
+      "irc.title": "IRC"
+    }
+  },
+  "fr": {
+    "groups": {
+      "irc": "IRC"
+    },
+    "fields": {
+      "irc.channel": {
+        "name": "Canal",
+        "help": "Canaux rejoints"
+      },
+      "irc.nick": {
+        "name": "Pseudo",
+        "help": "Pseudos définis"
+      }
+    },
+    "strings": {
+      "irc.title": "IRC"
+    }
+  },
+  "ja": {
+    "groups": {
+      "irc": "IRC"
+    },
+    "fields": {
+      "irc.channel": {
+        "name": "チャンネル",
+        "help": "参加したチャンネル"
+      },
+      "irc.nick": {
+        "name": "ニックネーム",
+        "help": "設定されたニックネーム"
+      }
+    },
+    "strings": {
+      "irc.title": "IRC"
+    }
+  },
+  "ko": {
+    "groups": {
+      "irc": "IRC"
+    },
+    "fields": {
+      "irc.channel": {
+        "name": "채널",
+        "help": "참여한 채널"
+      },
+      "irc.nick": {
+        "name": "닉네임",
+        "help": "설정된 닉네임"
+      }
+    },
+    "strings": {
+      "irc.title": "IRC"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "irc": "IRC"
+    },
+    "fields": {
+      "irc.channel": {
+        "name": "Canal",
+        "help": "Canais acessados"
+      },
+      "irc.nick": {
+        "name": "Apelido",
+        "help": "Apelidos definidos"
+      }
+    },
+    "strings": {
+      "irc.title": "IRC"
+    }
+  },
+  "zh": {
+    "groups": {
+      "irc": "IRC"
+    },
+    "fields": {
+      "irc.channel": {
+        "name": "频道",
+        "help": "加入的频道"
+      },
+      "irc.nick": {
+        "name": "昵称",
+        "help": "设置的昵称"
+      }
+    },
+    "strings": {
+      "irc.title": "IRC"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "irc": "IRCway"
+    },
+    "fields": {
+      "irc.channel": {
+        "name": "Annelchay",
+        "help": "Annelschay oinedjay"
+      },
+      "irc.nick": {
+        "name": "Icknamenay",
+        "help": "Icknamesnay etsay"
+      }
+    },
+    "strings": {
+      "irc.title": "IRCway"
+    }
+  }
+}

@@ -24,6 +24,7 @@ extern ArkimeConfig_t        config;
 typedef struct ArkimePyCbMap {
     PyObject *cb[MAX_INTERFACES * MAX_THREADS_PER_INTERFACE];
     gboolean  isPacket;
+    gboolean  isSave;      // A save callback, not a pre_save one
 } ArkimePyCbMap_t;
 
 GHashTable *arkimePyCbMap = NULL;
@@ -44,6 +45,11 @@ typedef struct {
 extern __thread int arkimePacketThread;
 LOCAL __thread int arkimeReaderThread = -1;
 LOCAL int loadingThread = -1;
+LOCAL __thread gboolean readerLoading;
+LOCAL __thread ArkimeSession_t *finalSaveSession; // The session the final save callbacks are running for
+
+// How many callbacks each interpreter has registered while loading, [0] reader and [1] packet threads
+LOCAL int cbSeq[2][MAX_INTERFACES * MAX_THREADS_PER_INTERFACE];
 
 /******************************************************************************/
 // Convert an opaque Python integer handle (created with PyLong_FromVoidPtr) back
@@ -82,21 +88,95 @@ LOCAL void arkime_python_release_callbacks_for_thread(int thread, gboolean isPac
     ARKIME_UNLOCK(singleLock);
 }
 /******************************************************************************/
+// True while this thread is running the top level of the scripts
+LOCAL gboolean arkime_python_loading()
+{
+    return arkimeReaderThread >= 0 ? readerLoading : arkimePacketThread < 0;
+}
+/******************************************************************************/
+// Run a script as a module of its own, arkime_script_<file name>. PyRun_SimpleFile runs every file
+// in the one __main__ of the interpreter, where the globals of the script loaded last replaced the
+// ones the callbacks of the earlier scripts use. Being in sys.modules lets pickle and typing find
+// what a script defines, and a later script can import an earlier one by that name.
+LOCAL gboolean arkime_python_run_file(FILE *fp, const char *file)
+{
+    // The file name up to its first ., with what a module name can't have changed to _
+    char *base = g_path_get_basename(file);
+    char *dot = strchr(base, '.');
+    if (dot)
+        *dot = 0;
+    GString *name = g_string_new("arkime_script_");
+    for (const char *c = base; *c; c++)
+        g_string_append_c(name, g_ascii_isalnum(*c) ? *c : '_');
+    g_free(base);
+
+    // Files with the same name in different directories each get a module
+    PyObject *modules = PyImport_GetModuleDict(); // borrowed
+    const gsize nameLen = name->len;
+    for (int i = 2; PyDict_GetItemString(modules, name->str); i++) {
+        g_string_truncate(name, nameLen);
+        g_string_append_printf(name, "_%d", i);
+    }
+
+    PyObject *module = PyModule_New(name->str);
+    PyObject *path = PyUnicode_DecodeFSDefault(file);
+    PyObject *globals = module ? PyModule_GetDict(module) : NULL; // borrowed
+    if (!globals || !path ||
+        PyDict_SetItemString(globals, "__file__", path) < 0 ||
+        PyDict_SetItemString(globals, "__builtins__", PyEval_GetBuiltins()) < 0 ||
+        PyDict_SetItemString(modules, name->str, module) < 0) {
+        Py_XDECREF(module);
+        Py_XDECREF(path);
+        g_string_free(name, TRUE);
+        fclose(fp);
+        return FALSE;
+    }
+    Py_DECREF(path);
+
+    // sys.modules and the functions the script defined keep the globals alive
+    PyObject *result = PyRun_FileExFlags(fp, file, Py_file_input, globals, globals, 1, NULL);
+    Py_DECREF(module);
+    if (!result) {
+        // Like a failed import, keep the error for the caller to print
+        PyObject *exc = PyErr_GetRaisedException();
+        if (PyDict_DelItemString(modules, name->str) < 0)
+            PyErr_Clear();
+        PyErr_SetRaisedException(exc);
+        g_string_free(name, TRUE);
+        return FALSE;
+    }
+    Py_DECREF(result);
+    g_string_free(name, TRUE);
+    return TRUE;
+}
+/******************************************************************************/
 /**
- * Need to save the py callback per thread. We use the register name + the callback name as the key.
+ * Need to save the py callback per thread. The key is the order of the register calls while
+ * the scripts load, and the register name + the callback name after that.
  */
 LOCAL ArkimePyCbMap_t *arkime_python_save_callback(const char *name, PyObject *py_callback_obj, gboolean isPacket)
 {
     char key[100];
 
-    PyObject *name_obj = PyObject_GetAttrString(py_callback_obj, "__name__");
-    if (name_obj != NULL) {
-        const char *pyname = PyUnicode_AsUTF8(name_obj);
-        snprintf(key, sizeof(key), "%s:%s", name, pyname);
+    // Every interpreter runs the same scripts, so while they load the same register call
+    // is made in the same order in each of them. That order is the key, so one function
+    // can be registered more than once: for tcp and udp, for several matches or ports.
+    if (arkime_python_loading()) {
+        const int thread = arkimeReaderThread >= 0 ? arkimeReaderThread : loadingThread;
+        snprintf(key, sizeof(key), "%c%d", isPacket ? 'p' : 'r', cbSeq[isPacket ? 1 : 0][thread]++);
     } else {
-        g_strlcpy(key, name, sizeof(key));
+        // Registered later from a callback, all there is to go on is the names
+        PyObject *name_obj = PyObject_GetAttrString(py_callback_obj, "__name__");
+        if (name_obj != NULL) {
+            const char *pyname = PyUnicode_AsUTF8(name_obj);
+            snprintf(key, sizeof(key), "%s:%s", name, pyname);
+        } else {
+            // Not every callable has a name, a functools.partial doesn't
+            PyErr_Clear();
+            g_strlcpy(key, name, sizeof(key));
+        }
+        Py_XDECREF(name_obj);
     }
-    Py_XDECREF(name_obj);
 
     ARKIME_LOCK(singleLock);
     ArkimePyCbMap_t *map = g_hash_table_lookup(arkimePyCbMap, key);
@@ -122,9 +202,129 @@ LOCAL ArkimePyCbMap_t *arkime_python_save_callback(const char *name, PyObject *p
     return NULL;
 }
 
+/******************************************************************************/
+/**
+ * Every register call gets its own map, which the classifiers use as uw. So the same function
+ * registered twice for the same classifier would look like two classifiers and run twice. A
+ * function's first map is its uw for every classifier, which lets the second be found a duplicate.
+ * The functions are looked up in a dict of the interpreter that is registering, so ones that are
+ * equal are the same function: obj.method is a new object every time it is written.
+ */
+LOCAL ArkimePyCbMap_t *arkime_python_classify_uw(ArkimePyCbMap_t *map, PyObject *py_callback_obj)
+{
+    if (!map)
+        return NULL;
+
+    PyObject *idict = PyInterpreterState_GetDict(PyInterpreterState_Get()); // borrowed
+    if (!idict)
+        return map;
+
+    PyObject *firstMaps = PyDict_GetItemString(idict, "arkime_classify_uw"); // borrowed
+    if (!firstMaps) {
+        firstMaps = PyDict_New();
+        if (!firstMaps || PyDict_SetItemString(idict, "arkime_classify_uw", firstMaps) < 0) {
+            Py_XDECREF(firstMaps);
+            PyErr_Clear();
+            return map;
+        }
+        Py_DECREF(firstMaps); // idict has it now
+    }
+
+    PyObject *first = PyDict_GetItemWithError(firstMaps, py_callback_obj); // borrowed
+    if (first)
+        return PyLong_AsVoidPtr(first);
+
+    // Something that can't be hashed is never a duplicate
+    if (PyErr_Occurred()) {
+        PyErr_Clear();
+        return map;
+    }
+
+    PyObject *value = PyLong_FromVoidPtr(map);
+    if (!value || PyDict_SetItem(firstMaps, py_callback_obj, value) < 0)
+        PyErr_Clear();
+    Py_XDECREF(value);
+    return map;
+}
+
+/******************************************************************************/
+/**
+ * The classifiers keep the name and match they are given for good, and both point into Python
+ * objects that can be freed. One copy of each is kept, so what was copied for a registration
+ * that is dropped as a duplicate isn't leaked.
+ */
+LOCAL const void *arkime_python_keep(const void *data, size_t len)
+{
+    static GHashTable *kept;
+
+    if (len == 0)
+        return NULL;
+
+    GBytes *bytes = g_bytes_new(data, len);
+
+    ARKIME_LOCK(singleLock);
+    if (!kept)
+        kept = g_hash_table_new(g_bytes_hash, g_bytes_equal);
+    GBytes *found = g_hash_table_lookup(kept, bytes);
+    if (found) {
+        g_bytes_unref(bytes);
+        bytes = found;
+    } else {
+        g_hash_table_add(kept, bytes);
+    }
+    ARKIME_UNLOCK(singleLock);
+    return g_bytes_get_data(bytes, NULL);
+}
+
 ///////////////////////////////////////////////////////////////////////////////
 // Arkime
 ///////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+// What a parser callback returned as an int. One that doesn't fit is all consumed, and the
+// OverflowError can't be left set for the next call into python to trip over.
+LOCAL int arkime_python_result_int(PyObject *result)
+{
+    const long value = PyLong_AsLong(result);
+    if (value == -1 && PyErr_Occurred()) {
+        PyErr_Clear();
+        return 0;
+    }
+    if (value > INT_MAX || value < INT_MIN)
+        return 0;
+    return value;
+}
+/******************************************************************************/
+// Strings from capture are bytes off the wire, and a long one is cut at a byte count, so they
+// aren't always utf-8. PyUnicode_FromString fails on those and the callback died with a SystemError.
+LOCAL PyObject *arkime_python_str(const char *str)
+{
+    return PyUnicode_DecodeUTF8(str, strlen(str), "replace");
+}
+/******************************************************************************/
+// The memory a view is of is only good during the callback. A script that kept the view gets a
+// ValueError when it reads it later instead of what is in that memory by then.
+LOCAL void arkime_python_view_done(PyObject *view)
+{
+    if (!view || !PyMemoryView_Check(view))
+        return;
+
+#ifdef _Py_MANAGED_BUFFER_RELEASED
+    // Every view of the memory, so the slices too, shares this. Python does the same when the
+    // last view goes, and there is nothing to release for memory from PyMemoryView_FromMemory.
+    _PyManagedBufferObject *mbuf = ((PyMemoryViewObject *)view)->mbuf;
+    if (!(mbuf->flags & _Py_MANAGED_BUFFER_RELEASED)) {
+        mbuf->flags |= _Py_MANAGED_BUFFER_RELEASED;
+        PyObject_GC_UnTrack(mbuf);
+    }
+#else
+    // Only stops this view, a slice the script kept is a view of its own
+    PyObject *result = PyObject_CallMethod(view, "release", NULL);
+    if (result)
+        Py_DECREF(result);
+    else
+        PyErr_Clear();
+#endif
+}
 /******************************************************************************/
 LOCAL void arkime_python_classify_cb(ArkimeSession_t *session, const uint8_t *data, int len, int which, void *uw)
 {
@@ -150,6 +350,7 @@ LOCAL void arkime_python_classify_cb(ArkimeSession_t *session, const uint8_t *da
         Py_DECREF(result); // Decrement reference count of the Python result object
     }
 
+    arkime_python_view_done(py_packet_memview);
     Py_XDECREF(py_packet_memview);
     Py_XDECREF(py_args);
     Py_XDECREF(py_session_opaque_ptr);
@@ -159,6 +360,12 @@ LOCAL void arkime_python_classify_cb(ArkimeSession_t *session, const uint8_t *da
 /******************************************************************************/
 LOCAL PyObject *arkime_python_register_tcp_classifier(PyObject UNUSED(*self), PyObject *args)
 {
+    // After start up only the calling thread would have the callback, the others would call NULL
+    if (!arkime_python_loading()) {
+        PyErr_SetString(PyExc_RuntimeError, "Callbacks can only be registered at start up.");
+        return NULL;
+    }
+
     if (arkimePacketThread == -1 && loadingThread == -1) {
         Py_RETURN_NONE;
     }
@@ -180,12 +387,13 @@ LOCAL PyObject *arkime_python_register_tcp_classifier(PyObject UNUSED(*self), Py
         return NULL;
     }
 
-    if (!PyBytes_Check(py_match_bytes_obj)) {
-        PyErr_SetString(PyExc_TypeError, "Match argument must be a bytes object.");
+    if (PyBytes_AsStringAndSize(py_match_bytes_obj, (char **)&match_bytes, &match_len) == -1) {
         return NULL;
     }
 
-    if (PyBytes_AsStringAndSize(py_match_bytes_obj, (char **)&match_bytes, &match_len) == -1) {
+    // The classifier looks at data + offset, so it has to be inside a packet
+    if (offset < 0 || offset > ARKIME_PACKET_MAX_LEN || match_len > ARKIME_PACKET_MAX_LEN) {
+        PyErr_SetString(PyExc_ValueError, "offset and the match length must be from 0 to 65535");
         return NULL;
     }
 
@@ -196,15 +404,16 @@ LOCAL PyObject *arkime_python_register_tcp_classifier(PyObject UNUSED(*self), Py
     Py_INCREF(py_callback_obj);
 
     ArkimePyCbMap_t *map = arkime_python_save_callback(name_str, py_callback_obj, TRUE);
+    map = arkime_python_classify_uw(map, py_callback_obj);
 
     if (map) {
         // Copy name/match: the classifier stores the pointers permanently but
         // they point into Python object internals that may be freed
         arkime_parsers_classifier_register_tcp(
-            g_strdup(name_str),
+            arkime_python_keep(name_str, strlen(name_str) + 1),
             map,
             offset,
-            g_memdup(match_bytes, match_len),
+            arkime_python_keep(match_bytes, match_len),
             (int)match_len,
             arkime_python_classify_cb
         );
@@ -215,6 +424,12 @@ LOCAL PyObject *arkime_python_register_tcp_classifier(PyObject UNUSED(*self), Py
 /******************************************************************************/
 LOCAL PyObject *arkime_python_register_udp_classifier(PyObject UNUSED(*self), PyObject *args)
 {
+    // After start up only the calling thread would have the callback, the others would call NULL
+    if (!arkime_python_loading()) {
+        PyErr_SetString(PyExc_RuntimeError, "Callbacks can only be registered at start up.");
+        return NULL;
+    }
+
     if (arkimePacketThread == -1 && loadingThread == -1) {
         Py_RETURN_NONE;
     }
@@ -236,12 +451,13 @@ LOCAL PyObject *arkime_python_register_udp_classifier(PyObject UNUSED(*self), Py
         return NULL;
     }
 
-    if (!PyBytes_Check(py_match_bytes_obj)) {
-        PyErr_SetString(PyExc_TypeError, "Match argument must be a bytes object.");
+    if (PyBytes_AsStringAndSize(py_match_bytes_obj, (char **)&match_bytes, &match_len) == -1) {
         return NULL;
     }
 
-    if (PyBytes_AsStringAndSize(py_match_bytes_obj, (char **)&match_bytes, &match_len) == -1) {
+    // The classifier looks at data + offset, so it has to be inside a packet
+    if (offset < 0 || offset > ARKIME_PACKET_MAX_LEN || match_len > ARKIME_PACKET_MAX_LEN) {
+        PyErr_SetString(PyExc_ValueError, "offset and the match length must be from 0 to 65535");
         return NULL;
     }
 
@@ -252,13 +468,14 @@ LOCAL PyObject *arkime_python_register_udp_classifier(PyObject UNUSED(*self), Py
     Py_INCREF(py_callback_obj);
 
     ArkimePyCbMap_t *map = arkime_python_save_callback(name_str, py_callback_obj, TRUE);
+    map = arkime_python_classify_uw(map, py_callback_obj);
 
     if (map)
         arkime_parsers_classifier_register_udp(
-            g_strdup(name_str),
+            arkime_python_keep(name_str, strlen(name_str) + 1),
             map,
             offset,
-            g_memdup(match_bytes, match_len),
+            arkime_python_keep(match_bytes, match_len),
             (int)match_len,
             arkime_python_classify_cb
         );
@@ -268,6 +485,12 @@ LOCAL PyObject *arkime_python_register_udp_classifier(PyObject UNUSED(*self), Py
 /******************************************************************************/
 LOCAL PyObject *arkime_python_register_sctp_classifier(PyObject UNUSED(*self), PyObject *args)
 {
+    // After start up only the calling thread would have the callback, the others would call NULL
+    if (!arkime_python_loading()) {
+        PyErr_SetString(PyExc_RuntimeError, "Callbacks can only be registered at start up.");
+        return NULL;
+    }
+
     if (arkimePacketThread == -1 && loadingThread == -1) {
         Py_RETURN_NONE;
     }
@@ -289,12 +512,13 @@ LOCAL PyObject *arkime_python_register_sctp_classifier(PyObject UNUSED(*self), P
         return NULL;
     }
 
-    if (!PyBytes_Check(py_match_bytes_obj)) {
-        PyErr_SetString(PyExc_TypeError, "Match argument must be a bytes object.");
+    if (PyBytes_AsStringAndSize(py_match_bytes_obj, (char **)&match_bytes, &match_len) == -1) {
         return NULL;
     }
 
-    if (PyBytes_AsStringAndSize(py_match_bytes_obj, (char **)&match_bytes, &match_len) == -1) {
+    // The classifier looks at data + offset, so it has to be inside a packet
+    if (offset < 0 || offset > ARKIME_PACKET_MAX_LEN || match_len > ARKIME_PACKET_MAX_LEN) {
+        PyErr_SetString(PyExc_ValueError, "offset and the match length must be from 0 to 65535");
         return NULL;
     }
 
@@ -305,13 +529,14 @@ LOCAL PyObject *arkime_python_register_sctp_classifier(PyObject UNUSED(*self), P
     Py_INCREF(py_callback_obj);
 
     ArkimePyCbMap_t *map = arkime_python_save_callback(name_str, py_callback_obj, TRUE);
+    map = arkime_python_classify_uw(map, py_callback_obj);
 
     if (map)
         arkime_parsers_classifier_register_sctp(
-            g_strdup(name_str),
+            arkime_python_keep(name_str, strlen(name_str) + 1),
             map,
             offset,
-            g_memdup(match_bytes, match_len),
+            arkime_python_keep(match_bytes, match_len),
             (int)match_len,
             arkime_python_classify_cb
         );
@@ -321,6 +546,12 @@ LOCAL PyObject *arkime_python_register_sctp_classifier(PyObject UNUSED(*self), P
 /******************************************************************************/
 LOCAL PyObject *arkime_python_register_sctp_protocol_classifier(PyObject UNUSED(*self), PyObject *args)
 {
+    // After start up only the calling thread would have the callback, the others would call NULL
+    if (!arkime_python_loading()) {
+        PyErr_SetString(PyExc_RuntimeError, "Callbacks can only be registered at start up.");
+        return NULL;
+    }
+
     if (arkimePacketThread == -1 && loadingThread == -1) {
         Py_RETURN_NONE;
     }
@@ -341,13 +572,22 @@ LOCAL PyObject *arkime_python_register_sctp_protocol_classifier(PyObject UNUSED(
         PyErr_SetString(PyExc_TypeError, "Callback must be a callable Python object.");
         return NULL;
     }
+
+    if (protocol < 0 || protocol > 255) {
+        PyErr_SetString(PyExc_ValueError, "protocol must be 0-255");
+        return NULL;
+    }
+
     Py_INCREF(py_callback_obj);
 
     ArkimePyCbMap_t *map = arkime_python_save_callback(name_str, py_callback_obj, TRUE);
+    map = arkime_python_classify_uw(map, py_callback_obj);
 
+    // Copy name: the classifier stores the pointer permanently but it points
+    // into Python object internals that may be freed
     if (map)
         arkime_parsers_classifier_register_sctp_protocol(
-            name_str,
+            arkime_python_keep(name_str, strlen(name_str) + 1),
             map,
             protocol,
             arkime_python_classify_cb
@@ -358,6 +598,12 @@ LOCAL PyObject *arkime_python_register_sctp_protocol_classifier(PyObject UNUSED(
 /******************************************************************************/
 LOCAL PyObject *arkime_python_register_port_classifier(PyObject UNUSED(*self), PyObject *args)
 {
+    // After start up only the calling thread would have the callback, the others would call NULL
+    if (!arkime_python_loading()) {
+        PyErr_SetString(PyExc_RuntimeError, "Callbacks can only be registered at start up.");
+        return NULL;
+    }
+
     if (arkimePacketThread == -1 && loadingThread == -1) {
         Py_RETURN_NONE;
     }
@@ -380,13 +626,25 @@ LOCAL PyObject *arkime_python_register_port_classifier(PyObject UNUSED(*self), P
         PyErr_SetString(PyExc_TypeError, "Callback must be a callable Python object.");
         return NULL;
     }
+
+    if (port < 0 || port > 65535) {
+        PyErr_SetString(PyExc_ValueError, "port must be 0-65535");
+        return NULL;
+    }
+
+    if (type <= 0 || type > (ARKIME_PARSERS_PORT_UDP | ARKIME_PARSERS_PORT_TCP | ARKIME_PARSERS_PORT_SCTP)) {
+        PyErr_SetString(PyExc_ValueError, "kind must be made of the arkime.PORT_ constants");
+        return NULL;
+    }
+
     Py_INCREF(py_callback_obj);
 
     ArkimePyCbMap_t *map = arkime_python_save_callback(name_str, py_callback_obj, TRUE);
+    map = arkime_python_classify_uw(map, py_callback_obj);
 
     if (map)
         arkime_parsers_classifier_register_port(
-            name_str,
+            arkime_python_keep(name_str, strlen(name_str) + 1),
             map,
             port,
             type,
@@ -400,11 +658,20 @@ LOCAL PyObject *arkime_python_register_port_classifier(PyObject UNUSED(*self), P
 // Both presave/save use same callback
 LOCAL uint32_t arkime_python_session_save_cb(ArkimeSession_t *session, const uint8_t UNUSED(*data), int len, void UNUSED(*uw), void *cbuw)
 {
-    PyEval_RestoreThread(packetThreadState[arkimePacketThread]);
+    // A session is saved from inside a callback when arkime_session.decref
+    // finishes the last outstanding request, which already has the thread state
+    const gboolean nested = PyThreadState_GetUnchecked() != NULL;
+    if (!nested)
+        PyEval_RestoreThread(packetThreadState[arkimePacketThread]);
 
     ArkimePyCbMap_t *map = cbuw;
     PyObject *py_callback_obj = map->cb[arkimePacketThread];
     PyObject *py_session_opaque_ptr = PyLong_FromVoidPtr(session);
+
+    // len is final. After the final save callbacks the session is freed, so incref is refused.
+    ArkimeSession_t *const wasFinalSave = finalSaveSession;
+    if (map->isSave && len)
+        finalSaveSession = session;
 
     PyObject *py_args = Py_BuildValue("(Oi)", py_session_opaque_ptr, len);
 
@@ -421,16 +688,25 @@ LOCAL uint32_t arkime_python_session_save_cb(ArkimeSession_t *session, const uin
         Py_DECREF(result); // Decrement reference count of the Python result object
     }
 
+    finalSaveSession = wasFinalSave;
+
     Py_XDECREF(py_args);
     Py_XDECREF(py_session_opaque_ptr);
 
-    PyEval_SaveThread();
+    if (!nested)
+        PyEval_SaveThread();
     return 0;
 }
 
 /******************************************************************************/
 LOCAL PyObject *arkime_python_register_save(PyObject UNUSED(*self), PyObject *args)
 {
+    // After start up only the calling thread would have the callback, the others would call NULL
+    if (!arkime_python_loading()) {
+        PyErr_SetString(PyExc_RuntimeError, "Callbacks can only be registered at start up.");
+        return NULL;
+    }
+
     if (arkimePacketThread == -1 && loadingThread == -1) {
         Py_RETURN_NONE;
     }
@@ -450,6 +726,8 @@ LOCAL PyObject *arkime_python_register_save(PyObject UNUSED(*self), PyObject *ar
     Py_INCREF(py_callback_obj);
 
     ArkimePyCbMap_t *map = arkime_python_save_callback(":save", py_callback_obj, TRUE);
+    if (map)
+        map->isSave = 1;
 
     if (map)
         arkime_parsers_add_named_func2("arkime_session_save", arkime_python_session_save_cb, map);
@@ -459,6 +737,12 @@ LOCAL PyObject *arkime_python_register_save(PyObject UNUSED(*self), PyObject *ar
 /******************************************************************************/
 LOCAL PyObject *arkime_python_register_pre_save(PyObject UNUSED(*self), PyObject *args)
 {
+    // After start up only the calling thread would have the callback, the others would call NULL
+    if (!arkime_python_loading()) {
+        PyErr_SetString(PyExc_RuntimeError, "Callbacks can only be registered at start up.");
+        return NULL;
+    }
+
     if (arkimePacketThread == -1 && loadingThread == -1) {
         Py_RETURN_NONE;
     }
@@ -502,7 +786,8 @@ LOCAL PyObject *arkime_python_field_define(PyObject UNUSED(*self), PyObject *arg
         return NULL;
     }
     if (loadingThread != 0) {
-        return PyLong_FromLong(arkime_field_by_exp(field));
+        // -1 like the first interpreter got when the definition was bad, arkime_field_by_exp would exit
+        return PyLong_FromLong(arkime_field_by_exp_ignore_error(field));
     }
     return PyLong_FromLong(arkime_field_define_text_full((char *)field, def, NULL));
 }
@@ -517,7 +802,286 @@ LOCAL PyObject *arkime_python_field_get(PyObject UNUSED(*self), PyObject *args)
         return NULL;
     }
 
-    return PyLong_FromLong(arkime_field_by_exp(field));
+    // A field that doesn't exist is -1, not a reason to exit
+    return PyLong_FromLong(arkime_field_by_exp_ignore_error(field));
+}
+/******************************************************************************/
+LOCAL PyObject *arkime_python_config(PyObject UNUSED(*self), PyObject *args)
+{
+    const char *key;
+    PyObject   *py_default = Py_None;
+
+    // s: config key
+    // O: optional value to return when the key isn't set
+    if (!PyArg_ParseTuple(args, "s|O", &key, &py_default)) {
+        return NULL;
+    }
+
+    char *value = arkime_config_str(NULL, key, NULL);
+    if (!value) {
+        return Py_NewRef(py_default);
+    }
+
+    PyObject *py_value = arkime_python_str(value);
+    g_free(value);
+    return py_value;
+}
+///////////////////////////////////////////////////////////////////////////////
+// Arkime HTTP parser callbacks
+///////////////////////////////////////////////////////////////////////////////
+enum {
+    ARKIME_PY_HTTP_MESSAGE_BEGIN,
+    ARKIME_PY_HTTP_URL,
+    ARKIME_PY_HTTP_HEADER_FIELD,
+    ARKIME_PY_HTTP_HEADER_FIELD_RAW,
+    ARKIME_PY_HTTP_HEADER_VALUE,
+    ARKIME_PY_HTTP_HEADERS_COMPLETE,
+    ARKIME_PY_HTTP_BODY,
+    ARKIME_PY_HTTP_MESSAGE_COMPLETE,
+    ARKIME_PY_HTTP_MAX
+};
+
+#define ARKIME_PY_HTTP_MAX_CBS 32
+
+// Per session state, stored in the python plugin data slot of the session
+typedef struct {
+    uint32_t httpOff[ARKIME_PY_HTTP_MAX];  // Bit per callback that is turned off for the session
+    uint8_t  doneMessageBegin[2];          // 0 for request, 1 for response
+} ArkimePySession_t;
+
+LOCAL int              pythonPluginIndex = -1;
+LOCAL ArkimePyCbMap_t *httpCbs[ARKIME_PY_HTTP_MAX][ARKIME_PY_HTTP_MAX_CBS];
+LOCAL int              httpCbsCnt[ARKIME_PY_HTTP_MAX];
+
+/******************************************************************************/
+LOCAL ArkimePySession_t *arkime_python_session_data(ArkimeSession_t *session, gboolean create)
+{
+    if (!session->pluginData)
+        return NULL;
+
+    ArkimePySession_t *ps = session->pluginData[pythonPluginIndex];
+    if (!ps && create)
+        ps = session->pluginData[pythonPluginIndex] = ARKIME_TYPE_ALLOC0(ArkimePySession_t);
+    return ps;
+}
+/******************************************************************************/
+LOCAL void arkime_python_http_cb(int type, ArkimeSession_t *session, const http_parser *hp, const char *at, size_t length)
+{
+    const int cnt = httpCbsCnt[type];
+    if (cnt == 0 || arkimePacketThread < 0 || !packetThreadState[arkimePacketThread])
+        return;
+
+    ArkimePySession_t *ps = arkime_python_session_data(session, FALSE);
+
+    const gboolean nested = PyThreadState_GetUnchecked() != NULL;
+    if (!nested)
+        PyEval_RestoreThread(packetThreadState[arkimePacketThread]);
+
+    PyObject *py_session_opaque_ptr = PyLong_FromVoidPtr(session);
+    PyObject *py_data;
+    if (at) {
+        py_data = PyMemoryView_FromMemory((char *)at, length, PyBUF_READ);
+    } else {
+        py_data = Py_None;
+        Py_INCREF(py_data);
+    }
+
+    for (int i = 0; i < cnt; i++) {
+        if (ps && (ps->httpOff[type] & (1U << i)))
+            continue;
+
+        PyObject *py_callback_obj = httpCbs[type][i]->cb[arkimePacketThread];
+        if (!py_callback_obj)
+            continue;
+
+        // On error turn the callback off for this session
+        long num = -1;
+        PyObject *result = PyObject_CallFunction(py_callback_obj, "OOi", py_session_opaque_ptr, py_data, hp->type == HTTP_REQUEST ? 0 : 1);
+        if (result == NULL) {
+            PyErr_Print(); // Print any unhandled Python exceptions from the callback
+            LOG("Error calling Python http callback function from C, skipping for session");
+        } else {
+            num = 0;
+            if (PyLong_Check(result)) {
+                num = PyLong_AsLong(result);
+                if (num == -1 && PyErr_Occurred()) {
+                    PyErr_Clear();
+                    num = 0;
+                }
+            }
+            Py_DECREF(result);
+        }
+
+        if (num == -1) {
+            if (!ps)
+                ps = arkime_python_session_data(session, TRUE);
+            if (ps)
+                ps->httpOff[type] |= (1U << i);
+        }
+    }
+
+    arkime_python_view_done(py_data);
+    Py_XDECREF(py_data);
+    Py_XDECREF(py_session_opaque_ptr);
+
+    if (!nested)
+        PyEval_SaveThread();
+}
+/******************************************************************************/
+// The http parser reports the start of a message before it knows the method, so
+// MESSAGE_BEGIN is sent with the first callback of each message instead.
+LOCAL void arkime_python_http_message_begin(ArkimeSession_t *session, const http_parser *hp)
+{
+    if (httpCbsCnt[ARKIME_PY_HTTP_MESSAGE_BEGIN] == 0)
+        return;
+
+    ArkimePySession_t *ps = arkime_python_session_data(session, TRUE);
+    const int which = hp->type == HTTP_REQUEST ? 0 : 1;
+    if (!ps || ps->doneMessageBegin[which])
+        return;
+    ps->doneMessageBegin[which] = 1;
+
+    if (which == 0) {
+        const char *method = http_method_str(hp->method);
+        arkime_python_http_cb(ARKIME_PY_HTTP_MESSAGE_BEGIN, session, hp, method, strlen(method));
+    } else {
+        arkime_python_http_cb(ARKIME_PY_HTTP_MESSAGE_BEGIN, session, hp, NULL, 0);
+    }
+}
+/******************************************************************************/
+LOCAL void arkime_python_http_on_url(ArkimeSession_t *session, http_parser *hp, const char *at, size_t length)
+{
+    arkime_python_http_message_begin(session, hp);
+    arkime_python_http_cb(ARKIME_PY_HTTP_URL, session, hp, at, length);
+}
+/******************************************************************************/
+LOCAL void arkime_python_http_on_header_field(ArkimeSession_t *session, http_parser *hp, const char *at, size_t length)
+{
+    arkime_python_http_message_begin(session, hp);
+    arkime_python_http_cb(ARKIME_PY_HTTP_HEADER_FIELD, session, hp, at, length);
+}
+/******************************************************************************/
+LOCAL void arkime_python_http_on_header_field_raw(ArkimeSession_t *session, http_parser *hp, const char *at, size_t length)
+{
+    arkime_python_http_message_begin(session, hp);
+    arkime_python_http_cb(ARKIME_PY_HTTP_HEADER_FIELD_RAW, session, hp, at, length);
+}
+/******************************************************************************/
+LOCAL void arkime_python_http_on_header_value(ArkimeSession_t *session, http_parser *hp, const char *at, size_t length)
+{
+    arkime_python_http_cb(ARKIME_PY_HTTP_HEADER_VALUE, session, hp, at, length);
+}
+/******************************************************************************/
+LOCAL void arkime_python_http_on_headers_complete(ArkimeSession_t *session, http_parser *hp)
+{
+    arkime_python_http_message_begin(session, hp);
+    arkime_python_http_cb(ARKIME_PY_HTTP_HEADERS_COMPLETE, session, hp, NULL, 0);
+}
+/******************************************************************************/
+LOCAL void arkime_python_http_on_body(ArkimeSession_t *session, http_parser *hp, const char *at, size_t length)
+{
+    arkime_python_http_cb(ARKIME_PY_HTTP_BODY, session, hp, at, length);
+}
+/******************************************************************************/
+LOCAL void arkime_python_http_on_message_complete(ArkimeSession_t *session, http_parser *hp)
+{
+    arkime_python_http_message_begin(session, hp);
+    arkime_python_http_cb(ARKIME_PY_HTTP_MESSAGE_COMPLETE, session, hp, NULL, 0);
+
+    // Allow MESSAGE_BEGIN to fire again for the next message (keep-alive)
+    ArkimePySession_t *ps = arkime_python_session_data(session, FALSE);
+    if (ps)
+        ps->doneMessageBegin[hp->type == HTTP_REQUEST ? 0 : 1] = 0;
+}
+/******************************************************************************/
+LOCAL void arkime_python_plugin_save(ArkimeSession_t *session, int final)
+{
+    if (!final || !session->pluginData)
+        return;
+
+    ArkimePySession_t *ps = session->pluginData[pythonPluginIndex];
+    if (ps) {
+        ARKIME_TYPE_FREE(ArkimePySession_t, ps);
+        session->pluginData[pythonPluginIndex] = NULL;
+    }
+}
+/******************************************************************************/
+// Only hook the http parser when a script asks for http callbacks
+LOCAL void arkime_python_http_register_all()
+{
+    if (pythonPluginIndex != -1)
+        return;
+
+    pythonPluginIndex = arkime_plugins_register("python", TRUE);
+
+    arkime_plugins_set_cb("python",
+                          NULL,
+                          NULL,
+                          NULL,
+                          NULL,
+                          arkime_python_plugin_save,
+                          NULL,
+                          NULL,
+                          NULL);
+
+    arkime_plugins_set_http_ext_cb("python",
+                                   NULL,
+                                   arkime_python_http_on_url,
+                                   arkime_python_http_on_header_field,
+                                   arkime_python_http_on_header_field_raw,
+                                   arkime_python_http_on_header_value,
+                                   arkime_python_http_on_headers_complete,
+                                   arkime_python_http_on_body,
+                                   arkime_python_http_on_message_complete);
+}
+/******************************************************************************/
+LOCAL PyObject *arkime_python_register_http_cb(PyObject UNUSED(*self), PyObject *args)
+{
+    int       type;
+    PyObject *py_callback_obj;
+
+    // i: type
+    // O: py_callback_obj (Python object -> C PyObject*)
+    if (!PyArg_ParseTuple(args, "iO", &type, &py_callback_obj)) {
+        return NULL;
+    }
+
+    if (type < 0 || type >= ARKIME_PY_HTTP_MAX) {
+        PyErr_SetString(PyExc_ValueError, "Type must be one of the arkime.HTTP_* constants.");
+        return NULL;
+    }
+
+    if (!PyCallable_Check(py_callback_obj)) {
+        PyErr_SetString(PyExc_TypeError, "Callback must be a callable Python object.");
+        return NULL;
+    }
+
+    if (arkimePacketThread != -1) {
+        PyErr_SetString(PyExc_RuntimeError, "arkime.register_http_cb() can only be called at start up.");
+        return NULL;
+    }
+
+    // Scripts are also loaded into the reader interpreters, which never see http
+    if (loadingThread == -1) {
+        Py_RETURN_NONE;
+    }
+
+    char name[32];
+    snprintf(name, sizeof(name), ":http_%d", type);
+
+    Py_INCREF(py_callback_obj);
+    ArkimePyCbMap_t *map = arkime_python_save_callback(name, py_callback_obj, TRUE);
+
+    if (map) {
+        if (httpCbsCnt[type] >= ARKIME_PY_HTTP_MAX_CBS) {
+            PyErr_Format(PyExc_RuntimeError, "Can't have more than %d http callbacks of the same type.", ARKIME_PY_HTTP_MAX_CBS);
+            return NULL;
+        }
+        arkime_python_http_register_all();
+        httpCbs[type][httpCbsCnt[type]++] = map;
+    }
+
+    Py_RETURN_NONE;
 }
 /******************************************************************************/
 LOCAL PyMethodDef arkime_methods[] = {
@@ -528,8 +1092,10 @@ LOCAL PyMethodDef arkime_methods[] = {
     { "register_port_classifier", arkime_python_register_port_classifier, METH_VARARGS, NULL },
     { "register_save", arkime_python_register_save, METH_VARARGS, NULL },
     { "register_pre_save", arkime_python_register_pre_save, METH_VARARGS, NULL },
+    { "register_http_cb", arkime_python_register_http_cb, METH_VARARGS, NULL },
     { "field_define", arkime_python_field_define, METH_VARARGS, NULL },
     { "field_get", arkime_python_field_get, METH_VARARGS, NULL },
+    { "config", arkime_python_config, METH_VARARGS, NULL },
     {NULL, NULL, 0, NULL}
 };
 
@@ -545,24 +1111,6 @@ LOCAL struct PyModuleDef arkime_module = {
     NULL      // m_free
 };
 
-// Function to initialize our arkime C module
-PyMODINIT_FUNC PyInit_arkime(void)
-{
-    PyObject* m = PyModule_Create(&arkime_module);
-    if (m == NULL) {
-        return NULL;
-    }
-    // Get the per-interpreter state pointer and initialize it
-    ArkimeState* state = (ArkimeState *)PyModule_GetState(m);
-    if (state == NULL) {
-        // This should not happen if m_size is set correctly
-        Py_DECREF(m);
-        return NULL;
-    }
-    state->dummy = 0;
-
-    return m;
-}
 ///////////////////////////////////////////////////////////////////////////////
 // Arkime Session
 ///////////////////////////////////////////////////////////////////////////////
@@ -595,10 +1143,11 @@ LOCAL int arkime_python_session_parsers_cb(ArkimeSession_t *session, void *uw, c
         resultn = -1; // Indicate an error
     } else {
         if (PyLong_Check(result))
-            resultn = PyLong_AsLong(result);
+            resultn = arkime_python_result_int(result);
         Py_DECREF(result); // Decrement reference count of the Python result object
     }
 
+    arkime_python_view_done(py_packet_memview);
     Py_XDECREF(py_packet_memview);
     Py_XDECREF(py_args);
     Py_XDECREF(py_session_opaque_ptr);
@@ -648,6 +1197,13 @@ LOCAL PyObject *arkime_python_session_register_parser(PyObject UNUSED(*self), Py
         PyErr_SetString(PyExc_TypeError, "Callback must be a callable Python object.");
         return NULL;
     }
+    // A classifier runs for both directions, so the same callback is often registered twice.
+    // The register ignores the second one, which would leave a reference nothing releases.
+    for (int i = 0; i < session->parserNum; i++) {
+        if (session->parserInfo[i].parserFunc == arkime_python_session_parsers_cb && session->parserInfo[i].uw == py_callback_obj)
+            Py_RETURN_NONE;
+    }
+
     Py_INCREF(py_callback_obj);
 
     arkime_parsers_register2(
@@ -670,13 +1226,16 @@ LOCAL int arkime_python_session_parsers_buf_cb(ArkimeSession_t *session, void *u
 {
     ArkimePyParserBufInfo_t *info = (ArkimePyParserBufInfo_t *)uw;
 
+    // which can carry more than the direction, the buffer only has the two directions
+    const int dir = which & 1;
+
     // Add incoming data to the parser buffer
-    arkime_parser_buf_add(info->pb, which, data, len);
+    arkime_parser_buf_add(info->pb, dir, data, len);
 
     PyEval_RestoreThread(packetThreadState[arkimePacketThread]);
 
     // Create memoryview of the buffered data
-    PyObject *py_buf_memview = PyMemoryView_FromMemory((char *)info->pb->buf[which], info->pb->len[which], PyBUF_READ);
+    PyObject *py_buf_memview = PyMemoryView_FromMemory((char *)info->pb->buf[dir], info->pb->len[dir], PyBUF_READ);
     PyObject *py_session_opaque_ptr = PyLong_FromVoidPtr(session);
     PyObject *py_pb_opaque_ptr = PyLong_FromVoidPtr(info->pb);
 
@@ -695,10 +1254,11 @@ LOCAL int arkime_python_session_parsers_buf_cb(ArkimeSession_t *session, void *u
         resultn = -1;
     } else {
         if (PyLong_Check(result))
-            resultn = PyLong_AsLong(result);
+            resultn = arkime_python_result_int(result);
         Py_DECREF(result);
     }
 
+    arkime_python_view_done(py_buf_memview);
     Py_XDECREF(py_buf_memview);
     Py_XDECREF(py_args);
     Py_XDECREF(py_session_opaque_ptr);
@@ -758,6 +1318,7 @@ LOCAL PyObject *arkime_python_parser_buf_del(PyObject UNUSED(*self), PyObject *a
     }
 
     ARKIME_PY_HANDLE(pb, ArkimeParserBuf_t, py_pb_obj);
+    which &= 1;
     arkime_parser_buf_del(pb, which, len);
     // The callback's memoryview starts at buf, keep the remaining data there
     arkime_parser_buf_compact(pb, which);
@@ -776,6 +1337,7 @@ LOCAL PyObject *arkime_python_parser_buf_skip(PyObject UNUSED(*self), PyObject *
     }
 
     ARKIME_PY_HANDLE(pb, ArkimeParserBuf_t, py_pb_obj);
+    which &= 1;
     arkime_parser_buf_skip(pb, which, skip);
     arkime_parser_buf_compact(pb, which);
 
@@ -826,34 +1388,69 @@ LOCAL PyObject *arkime_python_session_has_protocol(PyObject UNUSED(*self), PyObj
     }
 }
 /******************************************************************************/
+// Resolve a field from a field position or a field expression. Returns FALSE
+// with an exception set when the argument is neither.
+LOCAL gboolean arkime_python_field_pos(PyObject *py_field_obj, int *pos)
+{
+    if (PyLong_Check(py_field_obj)) {
+        *pos = PyLong_AsLong(py_field_obj);
+        return *pos != -1 || !PyErr_Occurred();
+    }
+
+    if (PyUnicode_Check(py_field_obj)) {
+        const char *field = PyUnicode_AsUTF8(py_field_obj);
+        if (!field)
+            return FALSE;
+        if (isdigit(field[0]))
+            *pos = atoi(field);
+        else
+            *pos = arkime_field_by_exp_ignore_error(field);
+        return TRUE;
+    }
+
+    PyErr_SetString(PyExc_TypeError, "Field must be a string or integer.");
+    return FALSE;
+}
+/******************************************************************************/
+// The field adds exit capture when the field is the wrong kind, so check here and raise instead.
+// A field that doesn't exist is left for the add to turn down.
+LOCAL gboolean arkime_python_field_is(int pos, gboolean isInt)
+{
+    if (pos < 0 || pos >= ARKIME_FIELDS_MAX || !config.fields[pos])
+        return TRUE;
+
+    const ArkimeFieldInfo_t *info = config.fields[pos];
+    if (isInt ? ARKIME_FIELD_TYPE_IS_INT(info->type) : ARKIME_FIELD_TYPE_IS_STR(info->type))
+        return TRUE;
+
+    PyErr_Format(PyExc_TypeError, "Field %s isn't %s field", info->expression, isInt ? "an integer" : "a string");
+    return FALSE;
+}
+/******************************************************************************/
 LOCAL PyObject *arkime_python_session_add_int(PyObject UNUSED(*self), PyObject *args)
 {
     PyObject *py_session_obj;
     PyObject *py_field_obj;
-    int value;
+    long long value;
 
-    if (!PyArg_ParseTuple(args, "OOi", &py_session_obj, &py_field_obj, &value)) {
+    if (!PyArg_ParseTuple(args, "OOL", &py_session_obj, &py_field_obj, &value)) {
+        return NULL;
+    }
+
+    // Integer fields are 32 bits unsigned, a negative int is taken as its 32 bits like before
+    if (value < INT_MIN || value > UINT32_MAX) {
+        PyErr_SetString(PyExc_OverflowError, "value doesn't fit in 32 bits");
         return NULL;
     }
 
     int pos;
-    if (PyLong_Check(py_field_obj)) {
-        pos = PyLong_AsLong(py_field_obj);
-    } else if (PyUnicode_Check(py_field_obj)) {
-        const char *field = PyUnicode_AsUTF8(py_field_obj);
-        if (!field)
-            return NULL;
-        if (isdigit(field[0]))
-            pos = atoi(field);
-        else
-            pos = arkime_field_by_exp(field);
-    } else {
-        PyErr_SetString(PyExc_TypeError, "Field must be a string or integer.");
+    if (!arkime_python_field_pos(py_field_obj, &pos))
         return NULL;
-    }
 
     ARKIME_PY_HANDLE(session, ArkimeSession_t, py_session_obj);
-    gboolean result = arkime_field_int_add(pos, session, value);
+    if (!arkime_python_field_is(pos, TRUE))
+        return NULL;
+    gboolean result = arkime_field_int_add(pos, session, (int)(uint32_t)value);
 
     if (result) {
         Py_RETURN_TRUE;
@@ -873,22 +1470,12 @@ LOCAL PyObject *arkime_python_session_add_string(PyObject UNUSED(*self), PyObjec
     }
 
     int pos;
-    if (PyLong_Check(py_field_obj)) {
-        pos = PyLong_AsLong(py_field_obj);
-    } else if (PyUnicode_Check(py_field_obj)) {
-        const char *field = PyUnicode_AsUTF8(py_field_obj);
-        if (!field)
-            return NULL;
-        if (isdigit(field[0]))
-            pos = atoi(field);
-        else
-            pos = arkime_field_by_exp(field);
-    } else {
-        PyErr_SetString(PyExc_TypeError, "Field must be a string or integer.");
+    if (!arkime_python_field_pos(py_field_obj, &pos))
         return NULL;
-    }
 
     ARKIME_PY_HANDLE(session, ArkimeSession_t, py_session_obj);
+    if (!arkime_python_field_is(pos, FALSE))
+        return NULL;
     const char *result = arkime_field_string_add(pos, session, value, -1, TRUE);
 
     if (result) {
@@ -907,6 +1494,12 @@ LOCAL PyObject *arkime_python_session_incref(PyObject UNUSED(*self), PyObject *a
     }
 
     ARKIME_PY_HANDLE(session, ArkimeSession_t, py_session_obj);
+
+    // A save callback is too late, the session is freed as soon as the save callbacks return
+    if (session == finalSaveSession) {
+        PyErr_SetString(PyExc_RuntimeError, "The session is already being saved, use incref in a pre_save callback or earlier.");
+        return NULL;
+    }
     arkime_session_incr_outstanding(session);
     Py_RETURN_NONE;
 }
@@ -920,6 +1513,12 @@ LOCAL PyObject *arkime_python_session_decref(PyObject UNUSED(*self), PyObject *a
     }
 
     ARKIME_PY_HANDLE(session, ArkimeSession_t, py_session_obj);
+
+    // The count would wrap and the session would never be saved
+    if (session->outstandingQueries == 0) {
+        PyErr_SetString(PyExc_RuntimeError, "decref without an incref.");
+        return NULL;
+    }
     arkime_session_decr_outstanding(session);
     Py_RETURN_NONE;
 }
@@ -932,7 +1531,7 @@ LOCAL PyObject *arkime_python_session_get(PyObject UNUSED(*self), PyObject *args
     GHashTableIter               iter;
     gpointer                     ikey;
     PyObject                    *py_session_obj;
-    const char                  *field;
+    PyObject                    *py_field_obj;
     const ArkimeStringHashStd_t *shash;
     const ArkimeString_t        *hstring = NULL;
     const ArkimeIntHashStd_t    *ihash;
@@ -940,21 +1539,26 @@ LOCAL PyObject *arkime_python_session_get(PyObject UNUSED(*self), PyObject *args
     struct in6_addr             *ip6;
     char                         ipstr[INET6_ADDRSTRLEN + 10];
 
-    if (!PyArg_ParseTuple(args, "Os", &py_session_obj, &field)) {
+    if (!PyArg_ParseTuple(args, "OO", &py_session_obj, &py_field_obj)) {
         return NULL;
     }
 
     ARKIME_PY_HANDLE(session, ArkimeSession_t, py_session_obj);
 
+    // Not a field capture defines, the value lives in the session itself
+    if (PyUnicode_Check(py_field_obj) && PyUnicode_CompareWithASCIIString(py_field_obj, "ip.protocol") == 0)
+        return PyLong_FromLong(session->ipProtocol);
+
     int pos;
-    if (isdigit(field[0]))
-        pos = atoi(field);
-    else {
-        pos = arkime_field_by_exp(field);
-    }
+    if (!arkime_python_field_pos(py_field_obj, &pos))
+        return NULL;
 
     if (pos >= config.minInternalField && pos < ARKIME_FIELDS_MAX && config.fields[pos] && config.fields[pos]->getCb) {
         void *value = config.fields[pos]->getCb(session, pos);
+
+        // An int is returned in the pointer itself, so 0 is a value
+        if (config.fields[pos]->type == ARKIME_FIELD_TYPE_INT)
+            return PyLong_FromLong((long)value);
 
         if (!value) {
             Py_RETURN_NONE;
@@ -969,14 +1573,11 @@ LOCAL PyObject *arkime_python_session_get(PyObject UNUSED(*self), PyObject *args
             } else {
                 inet_ntop(AF_INET6, ip6, ipstr, sizeof(ipstr));
             }
-            return PyUnicode_FromString(ipstr);
+            return arkime_python_str(ipstr);
         }
 
-        case ARKIME_FIELD_TYPE_INT:
-            return PyLong_FromLong((long)value);
-
         case ARKIME_FIELD_TYPE_STR:
-            return PyUnicode_FromString((const char *)value);
+            return arkime_python_str((const char *)value);
 
         case ARKIME_FIELD_TYPE_STR_ARRAY: {
             const GPtrArray *sarray = (const GPtrArray *)value;
@@ -984,7 +1585,7 @@ LOCAL PyObject *arkime_python_session_get(PyObject UNUSED(*self), PyObject *args
             py_list = PyList_New(sarray->len);
             for (int i = 0; i < (int)sarray->len; i++) {
                 const gchar *c_str = (const char *)g_ptr_array_index(sarray, i);
-                PyObject *py_str = PyUnicode_FromString(c_str);
+                PyObject *py_str = arkime_python_str(c_str);
                 PyList_SetItem(py_list, i, py_str);
             }
             return py_list;
@@ -996,7 +1597,7 @@ LOCAL PyObject *arkime_python_session_get(PyObject UNUSED(*self), PyObject *args
             py_list = PyList_New(g_hash_table_size(ghash));
             int i = 0;
             while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
-                PyObject *py_str = PyUnicode_FromString(ikey);
+                PyObject *py_str = arkime_python_str(ikey);
                 PyList_SetItem(py_list, i, py_str);
                 i++;
             }
@@ -1045,7 +1646,7 @@ LOCAL PyObject *arkime_python_session_get(PyObject UNUSED(*self), PyObject *args
         py_list = PyList_New(g_hash_table_size(ghash));
         int i = 0;
         while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
-            PyList_SetItem(py_list, i, PyLong_FromUnsignedLong((unsigned long)ikey));
+            PyList_SetItem(py_list, i, PyLong_FromUnsignedLong((uint32_t)(unsigned long)ikey));
             i++;
         }
         return py_list;
@@ -1081,7 +1682,7 @@ LOCAL PyObject *arkime_python_session_get(PyObject UNUSED(*self), PyObject *args
         } else {
             inet_ntop(AF_INET6, ip6, ipstr, sizeof(ipstr));
         }
-        return PyUnicode_FromString(ipstr);
+        return arkime_python_str(ipstr);
 
     case ARKIME_FIELD_TYPE_IP_GHASH: {
         ghash = session->fields[pos]->ghash;
@@ -1096,19 +1697,19 @@ LOCAL PyObject *arkime_python_session_get(PyObject UNUSED(*self), PyObject *args
             } else {
                 inet_ntop(AF_INET6, ip6, ipstr, sizeof(ipstr));
             }
-            PyList_SetItem(py_list, i, PyUnicode_FromString(ipstr));
+            PyList_SetItem(py_list, i, arkime_python_str(ipstr));
             i++;
         }
         return py_list;
     }
 
     case ARKIME_FIELD_TYPE_STR:
-        return PyUnicode_FromString(session->fields[pos]->str);
+        return arkime_python_str(session->fields[pos]->str);
 
     case ARKIME_FIELD_TYPE_STR_ARRAY:
         py_list = PyList_New(session->fields[pos]->sarray->len);
         for (int i = 0; i < (int)session->fields[pos]->sarray->len; i++) {
-            PyList_SetItem(py_list, i, PyUnicode_FromString((char *)g_ptr_array_index(session->fields[pos]->sarray, i)));
+            PyList_SetItem(py_list, i, arkime_python_str((char *)g_ptr_array_index(session->fields[pos]->sarray, i)));
         }
         return py_list;
 
@@ -1118,7 +1719,7 @@ LOCAL PyObject *arkime_python_session_get(PyObject UNUSED(*self), PyObject *args
         int i = 0;
 
         HASH_FORALL2(s_, *shash, hstring) {
-            PyList_SetItem(py_list, i, PyUnicode_FromString(hstring->str));
+            PyList_SetItem(py_list, i, arkime_python_str(hstring->str));
             i++;
         }
         return py_list;
@@ -1131,7 +1732,7 @@ LOCAL PyObject *arkime_python_session_get(PyObject UNUSED(*self), PyObject *args
         py_list = PyList_New(g_hash_table_size(ghash));
         int i = 0;
         while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
-            PyList_SetItem(py_list, i, PyUnicode_FromString((char *)ikey));
+            PyList_SetItem(py_list, i, arkime_python_str((char *)ikey));
             i++;
         }
 
@@ -1226,32 +1827,35 @@ LOCAL struct PyModuleDef arkime_session_module = {
     NULL      // m_free
 };
 /******************************************************************************/
-// Function to initialize our arkime_session C module
-PyMODINIT_FUNC PyInit_arkime_session(void)
+// g_hash_table_foreach_steal callback, frees the key and leaves the value alone
+LOCAL gboolean arkime_python_attr_steal(gpointer key, gpointer UNUSED(value), gpointer UNUSED(user_data))
 {
-    PyObject* m = PyModule_Create(&arkime_session_module);
-    if (m == NULL) {
-        return NULL;
-    }
-    // Get the per-interpreter state pointer and initialize it
-    ArkimeSessionState* state = (ArkimeSessionState *)PyModule_GetState(m);
-    if (state == NULL) {
-        Py_DECREF(m);
-        return NULL;
-    }
-    state->dummy_value = 0; // Initialize dummy value
-
-    return m;
+    g_free(key);
+    return TRUE;
 }
 /******************************************************************************/
+// The attr values belong to the interpreter of the packet thread that owns the session
 void arkime_python_session_free(ArkimeSession_t *session)
 {
-    if (session->pythonAttrs) {
-        PyGILState_STATE gstate = PyGILState_Ensure();
+    if (!session->pythonAttrs)
+        return;
+
+    PyThreadState *state = arkimePacketThread >= 0 ? packetThreadState[arkimePacketThread] : NULL;
+
+    if (PyThreadState_GetUnchecked()) {
+        // A session is freed from inside a callback when arkime_session.decref
+        // finishes the last outstanding request, which already has the thread state
         g_hash_table_destroy(session->pythonAttrs);
-        PyGILState_Release(gstate);
-        session->pythonAttrs = NULL;
+    } else if (state) {
+        PyEval_RestoreThread(state);
+        g_hash_table_destroy(session->pythonAttrs);
+        PyEval_SaveThread();
+    } else {
+        // The interpreter has ended and took the values with it
+        g_hash_table_foreach_steal(session->pythonAttrs, arkime_python_attr_steal, NULL);
+        g_hash_table_destroy(session->pythonAttrs);
     }
+    session->pythonAttrs = NULL;
 }
 /******************************************************************************/
 LOCAL void arkime_python_packet_load_file(const char *file)
@@ -1280,7 +1884,7 @@ LOCAL void arkime_python_packet_load_file(const char *file)
             PyThreadState_Swap(current_tstate_before_swap);
             continue;
         }
-        if (PyRun_SimpleFileExFlags(fp, file, 1, NULL)) {
+        if (!arkime_python_run_file(fp, file)) {
             LOG("Error loading '%s'", file);
             PyErr_Print();
         }
@@ -1313,6 +1917,10 @@ LOCAL void arkime_python_reader_load_files(int thread)
     PyThreadState* target_tstate = readerThreadState[thread];
     PyThreadState* current_tstate_before_swap = PyThreadState_Swap(target_tstate);
 
+    // A reader thread that starts again registers its callbacks again, in the same order
+    cbSeq[0][thread] = 0;
+    readerLoading = TRUE;
+
     for (guint i = 0; i < filesLoaded->len; i++) {
         const gchar *file = g_ptr_array_index(filesLoaded, i);
         FILE *fp = fopen(file, "r");
@@ -1320,12 +1928,13 @@ LOCAL void arkime_python_reader_load_files(int thread)
             LOG("Error opening '%s': %s", file, strerror(errno));
             continue;
         }
-        if (PyRun_SimpleFileExFlags(fp, file, 1, NULL)) {
+        if (!arkime_python_run_file(fp, file)) {
             LOG("Error loading '%s'", file);
             PyErr_Print();
         }
 
     }
+    readerLoading = FALSE;
 
     // Swap back to the script loader thread's original interpreter state
     PyThreadState_Swap(current_tstate_before_swap);
@@ -1396,7 +2005,8 @@ LOCAL PyObject *arkime_python_packet_get(PyObject UNUSED(*self), PyObject *args)
         break;
     case 'r':
         if (strcmp(field, "readerFilePos") == 0) {
-            return PyLong_FromUnsignedLong(packet->readerFilePos);
+            // A reassembled packet wasn't read from the file, the space holds its fragPackets
+            return PyLong_FromUnsignedLong(packet->wasfrag ? 0 : packet->readerFilePos);
         }
         if (strcmp(field, "readerPos") == 0) {
             return PyLong_FromUnsignedLong(packet->readerPos);
@@ -1431,7 +2041,7 @@ LOCAL PyObject *arkime_python_packet_get(PyObject UNUSED(*self), PyObject *args)
         break;
     }
 
-    LOG("Unknown field '%s' in arkime_packet.get()\n", field);
+    LOG_RATE(60, "Unknown field '%s' in arkime_packet.get()", field);
 
     Py_RETURN_NONE;
 }
@@ -1440,9 +2050,10 @@ LOCAL PyObject *arkime_python_packet_set(PyObject UNUSED(*self), PyObject *args)
 {
     PyObject                    *py_packet_obj;
     const char                  *field;
-    uint32_t                     value;
+    long long                    value;
 
-    if (!PyArg_ParseTuple(args, "OsI", &py_packet_obj, &field, &value)) {
+    // Signed, so a negative offset is refused instead of wrapping to a huge one that passes the checks
+    if (!PyArg_ParseTuple(args, "OsL", &py_packet_obj, &field, &value)) {
         return NULL;
     }
 
@@ -1451,22 +2062,27 @@ LOCAL PyObject *arkime_python_packet_set(PyObject UNUSED(*self), PyObject *args)
     switch (field[0]) {
     case 'e':
         if (strcmp(field, "etherOffset") == 0) {
+            // An 11 bit field
+            if (value < 0 || value > 0x7ff || value + 14 > packet->pktlen)
+                goto outside;
             packet->etherOffset = value;
             Py_RETURN_NONE;
         }
         break;
-    case 'm':
-        if (strcmp(field, "mProtocol") == 0) {
-            packet->mProtocol = value;
-            Py_RETURN_NONE;
-        }
-        break;
+    // mProtocol is read only. A script can't register a protocol, and the functions of an
+    // existing one crash on a packet that wasn't decoded for it.
     case 'o':
         if (strcmp(field, "outerEtherOffset") == 0) {
+            // An 11 bit field
+            if (value < 0 || value > 0x7ff || value + 14 > packet->pktlen)
+                goto outside;
             packet->outerEtherOffset = value;
             Py_RETURN_NONE;
         }
         if (strcmp(field, "outerIpOffset") == 0) {
+            // An 11 bit field
+            if (value < 0 || value > 0x7ff || value + 20 > packet->pktlen)
+                goto outside;
             packet->outerIpOffset = value;
             Py_RETURN_NONE;
         }
@@ -1477,10 +2093,14 @@ LOCAL PyObject *arkime_python_packet_set(PyObject UNUSED(*self), PyObject *args)
         break;
     case 'p':
         if (strcmp(field, "payloadLen") == 0) {
+            if (value < 0 || value > packet->pktlen)
+                goto outside;
             packet->payloadLen = value;
             Py_RETURN_NONE;
         }
         if (strcmp(field, "payloadOffset") == 0) {
+            if (value < 0 || value > packet->pktlen)
+                goto outside;
             packet->payloadOffset = value;
             Py_RETURN_NONE;
         }
@@ -1507,15 +2127,38 @@ LOCAL PyObject *arkime_python_packet_set(PyObject UNUSED(*self), PyObject *args)
         break;
     }
 
-    LOG("Unknown field '%s' in arkime_packet.set()\n", field);
+    LOG_RATE(60, "Unknown or read only field '%s' in arkime_packet.set()", field);
     Py_RETURN_NONE;
+
+outside:
+    PyErr_Format(PyExc_ValueError, "%s %lld is outside of the %d byte packet", field, value, (int)packet->pktlen);
+    return NULL;
 }
 /******************************************************************************/
 LOCAL ArkimePacketRC arkime_python_packet_cb(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len, void *cbuw)
 {
-    PyEval_RestoreThread(readerThreadState[arkimeReaderThread]);
-
     ArkimePyCbMap_t *map = cbuw;
+
+    // Chunks from the s3/http schemes are processed on the main thread, and so are the packets
+    // arkime_packet_frags_flush gives up on when a live capture exits. It has no reader
+    // interpreter, so reader callbacks can't run for them. Say so instead of silently skipping.
+    if (arkimeReaderThread < 0) {
+        LOG_RATE(60, "WARNING - python reader callbacks are not run for packets processed on the main thread (s3/http schemes, unfinished tunnel fragments at exit)");
+        return ARKIME_PACKET_DO_PROCESS;
+    }
+
+    // The reader interpreter and its callbacks are released by the reader exit hook, which for
+    // main loop based readers can run while a dispatch is still pending
+    if (!readerThreadState[arkimeReaderThread] || !map->cb[arkimeReaderThread]) {
+        return ARKIME_PACKET_DO_PROCESS;
+    }
+
+    // A callback that runs inside another, from run_ethernet_cb or run_ip_cb on a nested
+    // encapsulation, already has the thread state
+    const gboolean nested = PyThreadState_GetUnchecked() != NULL;
+    if (!nested)
+        PyEval_RestoreThread(readerThreadState[arkimeReaderThread]);
+
     PyObject *py_callback_obj = map->cb[arkimeReaderThread];
 
     PyObject *py_batch_opaque_ptr = PyLong_FromVoidPtr(batch);
@@ -1535,24 +2178,42 @@ LOCAL ArkimePacketRC arkime_python_packet_cb(ArkimePacketBatch_t *batch, ArkimeP
         PyErr_Print(); // Print any unhandled Python exceptions from the callback
         LOG("Error calling Python callback function from C");
     } else {
-        if (PyLong_Check(result))
-            r = PyLong_AsLong(result);
+        if (PyLong_Check(result)) {
+            // The return code indexes the packet stats, so it has to be one of the arkime_packet ones
+            const long rc = PyLong_AsLong(result);
+            if (rc == -1 && PyErr_Occurred())
+                PyErr_Clear();
+            if (rc < 0 || rc >= ARKIME_PACKET_MAX)
+                LOG_RATE(60, "ERROR - Python packet callback returned %ld which isn't an arkime_packet return code, using DO_PROCESS", rc);
+            else
+                r = rc;
+        }
         Py_DECREF(result); // Decrement reference count of the Python result object
     }
 
     Py_XDECREF(py_args);
     Py_XDECREF(py_batch_opaque_ptr);
     Py_XDECREF(py_packet_opaque_ptr);
+    arkime_python_view_done(py_packet_memview);
     Py_XDECREF(py_packet_memview);
 
-    PyEval_SaveThread();
+    if (!nested)
+        PyEval_SaveThread();
+
+    // What the callback set is about to be used to read the packet
+    if (r == ARKIME_PACKET_DO_PROCESS && packet->payloadOffset + packet->payloadLen > packet->pktlen) {
+        LOG_RATE(60, "ERROR - Python packet callback left a payload of %u bytes at %u in a %u byte packet, marking corrupt", packet->payloadLen, packet->payloadOffset, packet->pktlen);
+        r = ARKIME_PACKET_CORRUPT;
+    }
     return r;
 }
 /******************************************************************************/
 LOCAL PyObject *arkime_python_set_ethernet_cb(PyObject UNUSED(*self), PyObject *args)
 {
-    if (arkimeReaderThread == -1) {
-        Py_RETURN_NONE;
+    // After start up only the calling thread would have the callback, the others would call NULL
+    if (!arkime_python_loading()) {
+        PyErr_SetString(PyExc_RuntimeError, "Callbacks can only be registered at start up.");
+        return NULL;
     }
 
     int       type;
@@ -1569,6 +2230,17 @@ LOCAL PyObject *arkime_python_set_ethernet_cb(PyObject UNUSED(*self), PyObject *
         PyErr_SetString(PyExc_TypeError, "Callback must be a callable Python object.");
         return NULL;
     }
+
+    if (type < 0 || type > 0xffff) {
+        PyErr_SetString(PyExc_ValueError, "Invalid type.");
+        return NULL;
+    }
+
+    // Every interpreter checks the arguments, only the reader ones register
+    if (arkimeReaderThread == -1) {
+        Py_RETURN_NONE;
+    }
+
     Py_INCREF(py_callback_obj);
 
     ArkimePyCbMap_t *map = arkime_python_save_callback(":ethernet_cb", py_callback_obj, FALSE);
@@ -1581,8 +2253,10 @@ LOCAL PyObject *arkime_python_set_ethernet_cb(PyObject UNUSED(*self), PyObject *
 /******************************************************************************/
 LOCAL PyObject *arkime_python_set_ip_cb(PyObject UNUSED(*self), PyObject *args)
 {
-    if (arkimeReaderThread == -1) {
-        Py_RETURN_NONE;
+    // After start up only the calling thread would have the callback, the others would call NULL
+    if (!arkime_python_loading()) {
+        PyErr_SetString(PyExc_RuntimeError, "Callbacks can only be registered at start up.");
+        return NULL;
     }
 
     int       type;
@@ -1599,6 +2273,17 @@ LOCAL PyObject *arkime_python_set_ip_cb(PyObject UNUSED(*self), PyObject *args)
         PyErr_SetString(PyExc_TypeError, "Callback must be a callable Python object.");
         return NULL;
     }
+
+    if (type < 0 || type > ARKIME_IPPROTO_MAX - 1) {
+        PyErr_SetString(PyExc_ValueError, "Invalid type.");
+        return NULL;
+    }
+
+    // Every interpreter checks the arguments, only the reader ones register
+    if (arkimeReaderThread == -1) {
+        Py_RETURN_NONE;
+    }
+
     Py_INCREF(py_callback_obj);
 
     ArkimePyCbMap_t *map = arkime_python_save_callback(":ip_cb", py_callback_obj, FALSE);
@@ -1628,8 +2313,16 @@ LOCAL PyObject *arkime_python_run_ethernet_cb(PyObject UNUSED(*self), PyObject *
 
     Py_buffer py_data_buf;
     if (PyObject_GetBuffer(py_packet_memview, &py_data_buf, PyBUF_SIMPLE) == -1) {
-        PyErr_Print();
-        LOGEXIT("Error getting buffer from Python memoryview object");
+        // The TypeError is already set
+        return NULL;
+    }
+
+    // The offsets saved for the packet are from where it starts, so it has to be the
+    // callback's packetBytes or a slice of it and not a copy
+    if ((uint8_t *)py_data_buf.buf < packet->pkt || (uint8_t *)py_data_buf.buf + py_data_buf.len > packet->pkt + packet->pktlen) {
+        PyBuffer_Release(&py_data_buf);
+        PyErr_SetString(PyExc_ValueError, "packetBytes must be the callback's packetBytes or a slice of it.");
+        return NULL;
     }
 
     ArkimePacketRC result = arkime_packet_run_ethernet_cb(batch, packet, py_data_buf.buf, py_data_buf.len, type, str);
@@ -1657,8 +2350,16 @@ LOCAL PyObject *arkime_python_run_ip_cb(PyObject UNUSED(*self), PyObject *args)
 
     Py_buffer py_data_buf;
     if (PyObject_GetBuffer(py_packet_memview, &py_data_buf, PyBUF_SIMPLE) == -1) {
-        PyErr_Print();
-        LOGEXIT("Error getting buffer from Python memoryview object");
+        // The TypeError is already set
+        return NULL;
+    }
+
+    // The offsets saved for the packet are from where it starts, so it has to be the
+    // callback's packetBytes or a slice of it and not a copy
+    if ((uint8_t *)py_data_buf.buf < packet->pkt || (uint8_t *)py_data_buf.buf + py_data_buf.len > packet->pkt + packet->pktlen) {
+        PyBuffer_Release(&py_data_buf);
+        PyErr_SetString(PyExc_ValueError, "packetBytes must be the callback's packetBytes or a slice of it.");
+        return NULL;
     }
 
     ArkimePacketRC result = arkime_packet_run_ip_cb(batch, packet, py_data_buf.buf, py_data_buf.len, type, str);
@@ -1688,24 +2389,182 @@ LOCAL struct PyModuleDef arkime_packet_module = {
     NULL,     // m_clear
     NULL      // m_free
 };
+///////////////////////////////////////////////////////////////////////////////
+// Arkime Http
+///////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
-// Function to initialize our arkime_packet C module
-PyMODINIT_FUNC PyInit_arkime_packet(void)
-{
-    PyObject* m = PyModule_Create(&arkime_packet_module);
-    if (m == NULL) {
-        return NULL;
-    }
-    // Get the per-interpreter state pointer and initialize it
-    ArkimePacketState* state = (ArkimePacketState *)PyModule_GetState(m);
-    if (state == NULL) {
-        Py_DECREF(m);
-        return NULL;
-    }
-    state->dummy_value = 0; // Initialize dummy value
+typedef struct {
+    int dummy_value;
+} ArkimeHttpState;
 
-    return m;
+typedef struct {
+    PyObject *callback;
+    int       thread;
+    int       code;
+    uint8_t  *data;
+    int       len;
+} ArkimePyHttp_t;
+/******************************************************************************/
+LOCAL PyObject *arkime_python_http_create_server(PyObject UNUSED(*self), PyObject *args)
+{
+    const char *hostports;
+    int         maxConns;
+    int         maxRequests;
+
+    // s: hostports
+    // i: maxConns
+    // i: maxRequests
+    if (!PyArg_ParseTuple(args, "sii", &hostports, &maxConns, &maxRequests)) {
+        return NULL;
+    }
+
+    // arkime_http_create_server exits capture when there isn't a single endpoint
+    const char *h = hostports;
+    while (*h == ',' || g_ascii_isspace(*h))
+        h++;
+    if (!*h) {
+        PyErr_SetString(PyExc_ValueError, "hostports doesn't have an endpoint");
+        return NULL;
+    }
+
+    void *server = arkime_http_create_server(hostports, maxConns, maxRequests, 0);
+    arkime_http_set_dont_free_response(server);
+    return PyLong_FromVoidPtr(server);
 }
+/******************************************************************************/
+LOCAL PyObject *arkime_python_http_free_server(PyObject UNUSED(*self), PyObject *args)
+{
+    PyObject *py_server_obj;
+
+    if (!PyArg_ParseTuple(args, "O", &py_server_obj)) {
+        return NULL;
+    }
+
+    ARKIME_PY_HANDLE(server, void, py_server_obj);
+    arkime_http_free_server(server);
+    Py_RETURN_NONE;
+}
+/******************************************************************************/
+// Runs on the packet thread that made the request
+LOCAL void arkime_python_http_response_cb_process(ArkimeSession_t UNUSED(*session), gpointer uw1, gpointer UNUSED(uw2))
+{
+    ArkimePyHttp_t *info = uw1;
+
+    // The interpreter that owns the callback is gone when capture is exiting
+    if (packetThreadState[info->thread]) {
+        PyEval_RestoreThread(packetThreadState[info->thread]);
+
+        PyObject *py_data = PyBytes_FromStringAndSize((char *)info->data, info->data ? info->len : 0);
+        PyObject *result = py_data ? PyObject_CallFunction(info->callback, "iO", info->code, py_data) : NULL;
+        if (result == NULL) {
+            PyErr_Print(); // Print any unhandled Python exceptions from the callback
+            LOG("Error calling Python http response callback function from C");
+        } else {
+            Py_DECREF(result);
+        }
+
+        Py_XDECREF(py_data);
+        Py_DECREF(info->callback);
+
+        PyEval_SaveThread();
+    }
+
+    arkime_http_free_response(info->data);
+    ARKIME_TYPE_FREE(ArkimePyHttp_t, info);
+}
+/******************************************************************************/
+LOCAL void arkime_python_http_response_cb(int code, uint8_t *data, int len, gpointer uw)
+{
+    ArkimePyHttp_t *info = uw;
+    info->code = code;
+    info->data = data;
+    info->len = len;
+
+    // Need to get http data off main thread into the packet thread
+    arkime_session_add_cmd_thread(info->thread, info, NULL, arkime_python_http_response_cb_process);
+}
+/******************************************************************************/
+LOCAL PyObject *arkime_python_http_request(PyObject UNUSED(*self), PyObject *args)
+{
+    PyObject   *py_server_obj;
+    const char *method;
+    const char *path;
+    Py_buffer   py_data_buf;
+    PyObject   *py_callback_obj;
+
+    // O: server
+    // s: method
+    // s: path
+    // z*: data (str, bytes like or None)
+    // O: py_callback_obj (Python object -> C PyObject*)
+    if (!PyArg_ParseTuple(args, "Ossz*O", &py_server_obj, &method, &path, &py_data_buf, &py_callback_obj)) {
+        return NULL;
+    }
+
+    void *server = PyLong_AsVoidPtr(py_server_obj);
+    if (server == NULL) {
+        if (!PyErr_Occurred())
+            PyErr_SetString(PyExc_ValueError, "Invalid Arkime handle");
+        PyBuffer_Release(&py_data_buf);
+        return NULL;
+    }
+
+    if (!PyCallable_Check(py_callback_obj)) {
+        PyErr_SetString(PyExc_TypeError, "Callback must be a callable Python object.");
+        PyBuffer_Release(&py_data_buf);
+        return NULL;
+    }
+
+    // The response is delivered on the packet thread that owns this interpreter.
+    // Scripts are also loaded into the reader interpreters, which have none.
+    const int thread = arkimePacketThread >= 0 ? arkimePacketThread : loadingThread;
+    if (thread < 0) {
+        PyBuffer_Release(&py_data_buf);
+        Py_RETURN_FALSE;
+    }
+
+    char *data = NULL;
+    const int data_len = py_data_buf.buf ? py_data_buf.len : 0;
+    if (data_len > 0) {
+        data = arkime_http_get_buffer(data_len);
+        memcpy(data, py_data_buf.buf, data_len);
+    }
+    PyBuffer_Release(&py_data_buf);
+
+    ArkimePyHttp_t *info = ARKIME_TYPE_ALLOC0(ArkimePyHttp_t);
+    info->callback = py_callback_obj;
+    info->thread = thread;
+    Py_INCREF(py_callback_obj);
+
+    // arkime_http_send returns 0 on success, non-zero when dropped
+    if (arkime_http_send(server, method, path, -1, data, data_len, NULL, FALSE, arkime_python_http_response_cb, info) != 0) {
+        // Request dropped, the callback will never fire
+        Py_DECREF(py_callback_obj);
+        ARKIME_TYPE_FREE(ArkimePyHttp_t, info);
+        Py_RETURN_FALSE;
+    }
+
+    Py_RETURN_TRUE;
+}
+/******************************************************************************/
+LOCAL PyMethodDef arkime_http_methods[] = {
+    { "create_server", arkime_python_http_create_server, METH_VARARGS, NULL },
+    { "free_server", arkime_python_http_free_server, METH_VARARGS, NULL },
+    { "request", arkime_python_http_request, METH_VARARGS, NULL },
+    {NULL, NULL, 0, NULL} // Sentinel
+};
+/******************************************************************************/
+LOCAL struct PyModuleDef arkime_http_module = {
+    PyModuleDef_HEAD_INIT,
+    "arkime_http", // name of module (lowercase with underscore)
+    NULL,            // module documentation, may be NULL
+    sizeof(ArkimeHttpState), // m_size: Size of per-interpreter state for this module
+    arkime_http_methods,
+    NULL,     // m_slots
+    NULL,     // m_traverse
+    NULL,     // m_clear
+    NULL      // m_free
+};
 ///////////////////////////////////////////////////////////////////////////////
 // Common
 ///////////////////////////////////////////////////////////////////////////////
@@ -1720,7 +2579,7 @@ LOCAL int arkime_python_pp_load(const char *path)
     return 0;
 }
 /******************************************************************************/
-LOCAL int threads;
+LOCAL int readerThreads;
 LOCAL ARKIME_LOCK_DEFINE(interpLock);
 
 LOCAL void arkime_python_thread_init(PyThreadState **threadState)
@@ -1755,6 +2614,12 @@ LOCAL void arkime_python_thread_init(PyThreadState **threadState)
         LOGEXIT("Failed to create arkime_packet module for sub-interpreter.");
     }
 
+    PyObject *p_arkime_http_module_obj = PyModule_Create(&arkime_http_module);
+    if (!p_arkime_http_module_obj) {
+        PyErr_Print();
+        LOGEXIT("Failed to create arkime_http module for sub-interpreter.");
+    }
+
     // Get the sub-interpreter's module dictionary (sys.modules)
     PyObject* sys_modules = PyImport_GetModuleDict();
     if (!sys_modules) {
@@ -1775,6 +2640,11 @@ LOCAL void arkime_python_thread_init(PyThreadState **threadState)
     if (PyDict_SetItemString(sys_modules, "arkime_packet", p_arkime_packet_module_obj) < 0) {
         PyErr_Print();
         LOGEXIT("Failed to add arkime_packet module to sys.modules.\n");
+    }
+
+    if (PyDict_SetItemString(sys_modules, "arkime_http", p_arkime_http_module_obj) < 0) {
+        PyErr_Print();
+        LOGEXIT("Failed to add arkime_http module to sys.modules.\n");
     }
 
     if (!PyDict_GetItemString(sys_modules, "arkime")) {
@@ -1800,6 +2670,15 @@ LOCAL void arkime_python_thread_init(PyThreadState **threadState)
     PyModule_AddIntConstant(p_arkime_module_obj, "PORT_SCTP_SRC", ARKIME_PARSERS_PORT_SCTP_SRC);
     PyModule_AddIntConstant(p_arkime_module_obj, "PORT_SCTP_DST", ARKIME_PARSERS_PORT_SCTP_DST);
 
+    PyModule_AddIntConstant(p_arkime_module_obj, "HTTP_MESSAGE_BEGIN", ARKIME_PY_HTTP_MESSAGE_BEGIN);
+    PyModule_AddIntConstant(p_arkime_module_obj, "HTTP_URL", ARKIME_PY_HTTP_URL);
+    PyModule_AddIntConstant(p_arkime_module_obj, "HTTP_HEADER_FIELD", ARKIME_PY_HTTP_HEADER_FIELD);
+    PyModule_AddIntConstant(p_arkime_module_obj, "HTTP_HEADER_FIELD_RAW", ARKIME_PY_HTTP_HEADER_FIELD_RAW);
+    PyModule_AddIntConstant(p_arkime_module_obj, "HTTP_HEADER_VALUE", ARKIME_PY_HTTP_HEADER_VALUE);
+    PyModule_AddIntConstant(p_arkime_module_obj, "HTTP_HEADERS_COMPLETE", ARKIME_PY_HTTP_HEADERS_COMPLETE);
+    PyModule_AddIntConstant(p_arkime_module_obj, "HTTP_BODY", ARKIME_PY_HTTP_BODY);
+    PyModule_AddIntConstant(p_arkime_module_obj, "HTTP_MESSAGE_COMPLETE", ARKIME_PY_HTTP_MESSAGE_COMPLETE);
+
     PyModule_AddIntConstant(p_arkime_packet_module_obj, "DO_PROCESS", ARKIME_PACKET_DO_PROCESS);
     PyModule_AddIntConstant(p_arkime_packet_module_obj, "CORRUPT", ARKIME_PACKET_CORRUPT);
     PyModule_AddIntConstant(p_arkime_packet_module_obj, "UNKNOWN_ETHER", ARKIME_PACKET_UNKNOWN_ETHER);
@@ -1811,6 +2690,7 @@ LOCAL void arkime_python_thread_init(PyThreadState **threadState)
     Py_DECREF(p_arkime_module_obj);
     Py_DECREF(p_arkime_session_module_obj);
     Py_DECREF(p_arkime_packet_module_obj);
+    Py_DECREF(p_arkime_http_module_obj);
     // Note: sys_modules is a borrowed reference from PyImport_GetModuleDict(), do NOT Py_DECREF it
 
     PyEval_SaveThread();
@@ -1822,7 +2702,6 @@ LOCAL uint32_t arkime_python_packet_thread_init(int thread, void UNUSED(*uw), vo
         return 0;
     }
 
-    ARKIME_THREAD_INCR(threads);
     arkime_python_thread_init(&packetThreadState[thread]);
 
     return 0;
@@ -1840,7 +2719,6 @@ LOCAL uint32_t arkime_python_packet_thread_exit(int thread, void UNUSED(*uw), vo
     arkime_python_release_callbacks_for_thread(thread, TRUE);
     Py_EndInterpreter(packetThreadState[thread]);
     packetThreadState[thread] = NULL;
-    ARKIME_THREAD_DECR(threads);
     return 0;
 }
 /******************************************************************************/
@@ -1851,7 +2729,7 @@ LOCAL uint32_t arkime_python_reader_thread_init(int thread, void UNUSED(*uw), vo
     }
 
     arkimeReaderThread = thread;
-    ARKIME_THREAD_INCR(threads);
+    ARKIME_THREAD_INCR(readerThreads);
     arkime_python_thread_init(&readerThreadState[thread]);
     arkime_python_reader_load_files(thread);
 
@@ -1870,7 +2748,33 @@ LOCAL uint32_t arkime_python_reader_thread_exit(int thread, void UNUSED(*uw), vo
     arkime_python_release_callbacks_for_thread(thread, FALSE);
     Py_EndInterpreter(readerThreadState[thread]);
     readerThreadState[thread] = NULL;
-    ARKIME_THREAD_DECR(threads);
+    ARKIME_THREAD_DECR(readerThreads);
+    return 0;
+}
+/******************************************************************************/
+// Keep the main loop running until the readers have ended their interpreters,
+// some readers need it to finish outstanding http requests.
+// Don't wait forever though, a reader that never reaches its exit hook would
+// otherwise block the writer exit and leave pcap files unfinished.
+#define PYTHON_READER_WAIT_SECS 10
+LOCAL int arkime_python_reader_outstanding()
+{
+    LOCAL int ticks; // arkime_quit_gfunc runs every 100ms
+
+    int outstanding = ARKIME_THREAD_ATOMIC_LOAD_RELAXED(readerThreads);
+    if (!outstanding) {
+        return 0;
+    }
+
+    if (ticks < PYTHON_READER_WAIT_SECS * 10) {
+        ticks++;
+        return outstanding;
+    }
+
+    if (ticks == PYTHON_READER_WAIT_SECS * 10) {
+        ticks++;
+        LOG("WARNING - %d python reader interpreter(s) still running after %d seconds, continuing shutdown without them", outstanding, PYTHON_READER_WAIT_SECS);
+    }
     return 0;
 }
 /******************************************************************************/
@@ -1898,6 +2802,8 @@ void arkime_python_init()
 
     arkime_add_named_func("arkime_reader_thread_init", arkime_python_reader_thread_init, NULL);
     arkime_add_named_func("arkime_reader_thread_exit", arkime_python_reader_thread_exit, NULL);
+
+    arkime_add_can_quit(arkime_python_reader_outstanding, "python reader threads");
 }
 /******************************************************************************/
 void arkime_python_exit()
@@ -1906,15 +2812,26 @@ void arkime_python_exit()
         return;
     }
 
+    // Packet threads were joined in arkime_packet_exit and reader interpreters
+    // were waited for with a can quit, so every sub-interpreter should have ended.
+    // Verify since Py_FinalizeEx aborts if one is still alive, and the callback
+    // map free would decref objects owned by a live interpreter.
+    int live = 0;
+    for (int t = 0; t < ARKIME_MAX_PACKET_THREADS; t++) {
+        if (packetThreadState[t])
+            live++;
+    }
+    for (int t = 0; t < MAX_INTERFACES * MAX_THREADS_PER_INTERFACE; t++) {
+        if (readerThreadState[t])
+            live++;
+    }
+    if (live) {
+        LOG("WARNING - %d python sub-interpreter(s) still running, skipping python finalization", live);
+        return;
+    }
+
     if (config.debug)
         LOG("Exiting Python");
-    arkime_packet_thread_wake(-1);
-
-    while (threads > 0) {
-        if (config.debug > 1)
-            LOG("Waiting for %d Python threads to exit", threads);
-        usleep(10000);
-    }
 
     // Clean up the callback map - the PyObjects have already been decref'd in thread exit
     if (arkimePyCbMap) {

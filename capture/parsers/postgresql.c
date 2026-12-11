@@ -8,6 +8,7 @@ extern ArkimeConfig_t        config;
 
 typedef struct {
     int       which;
+    uint8_t   ssl;          // 1 client sent SSLRequest, 2 server answered 'S'
 } Info_t;
 
 LOCAL  int userField;
@@ -18,11 +19,26 @@ LOCAL  int appField;
 LOCAL int postgresql_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int len, int which)
 {
     Info_t *info = uw;
-    if (which != info->which)
+
+    // The server answers an SSLRequest with a single byte, 'S' to start TLS or
+    // 'N' to carry on in the clear with the startup message
+    if (which != info->which) {
+        if (info->ssl == 1 && len >= 1)
+            info->ssl = (data[0] == 'S') ? 2 : 0;
         return 0;
+    }
+
+    // After an accepted SSLRequest the next client bytes are the TLS handshake,
+    // hand them to the classifiers so the TLS parser takes over
+    if (info->ssl == 2) {
+        arkime_parsers_classify_tcp(session, data, len, which);
+        return ARKIME_PARSER_UNREGISTER;
+    }
 
     if (len == 8 && memcmp(data, "\x00\x00\x00\x08\x04\xd2\x16\x2f", 8) == 0) {
         arkime_session_add_protocol(session, "postgresql");
+        arkime_session_add_tag(session, "postgresql:starttls");
+        info->ssl = 1;
         return 0;
     }
 

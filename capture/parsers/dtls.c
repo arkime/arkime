@@ -386,19 +386,26 @@ LOCAL int dtls_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
     ArkimeParserBuf_t *pb = uw;
     BSB bbuf;
 
-    if (len < 13)
+    // Only plaintext handshake records are decoded and the parser never unregisters,
+    // a stray or spoofed record can't end it before the certificate. STUN and RTP
+    // share the 5-tuple (RFC 7983), only a first byte of 20-63 is DTLS
+    if (len < 13 || data[0] < 20 || data[0] > 63)
         return 0;
-
-    // 22 is handshake
-    if (data[0] != 22) {
-        arkime_parsers_unregister(session, uw);
-        return 0;
-    }
 
     BSB_INIT(bbuf, data, len);
 
     while (BSB_NOT_ERROR(bbuf) && BSB_REMAINING(bbuf) >= 13) {
-        BSB_IMPORT_skip(bbuf, 11);
+        uint8_t contentType = 0;
+        BSB_IMPORT_u08(bbuf, contentType);
+
+        // A DTLS 1.3 unified header has no length to find the next record by
+        if (contentType >= 0x20)
+            return 0;
+
+        BSB_IMPORT_skip(bbuf, 2);  // version
+        uint16_t epoch = 0;
+        BSB_IMPORT_u16(bbuf, epoch);
+        BSB_IMPORT_skip(bbuf, 6);  // sequence number
         uint16_t tlen = 0;
         BSB_IMPORT_u16(bbuf, tlen);
 
@@ -407,6 +414,10 @@ LOCAL int dtls_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
 
         BSB msgBuf;
         BSB_IMPORT_bsb(bbuf, msgBuf, tlen);
+
+        // Anything but handshake, and handshake after the switch to encryption, is skipped
+        if (contentType != 22 || epoch != 0)
+            continue;
 
         while (BSB_NOT_ERROR(bbuf) && BSB_NOT_ERROR(msgBuf) && BSB_REMAINING(msgBuf) > 12) {
             uint8_t handshakeType = 0;
@@ -440,7 +451,17 @@ LOCAL int dtls_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
 /******************************************************************************/
 LOCAL void dtls_udp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
-    if (len < 100 || data[13] != 1)
+    // Record header (13) plus handshake header (12) of an epoch 0 ClientHello or
+    // ServerHello. The hello may be fragmented over several small records, so
+    // check the headers agree instead of requiring a minimum size.
+    if (len < 25 || data[3] != 0 || data[4] != 0 || (data[13] != 1 && data[13] != 2))
+        return;
+
+    const uint32_t recordLen = (data[11] << 8) | data[12];
+    const uint32_t helloLen = (data[14] << 16) | (data[15] << 8) | data[16];
+    const uint32_t fragOffset = (data[19] << 16) | (data[20] << 8) | data[21];
+    const uint32_t fragLen = (data[22] << 16) | (data[23] << 8) | data[24];
+    if (recordLen < 12 || recordLen > (uint32_t)len - 13 || fragLen > recordLen - 12 || fragOffset + fragLen > helloLen)
         return;
     if (arkime_parsers_has_registered(session, dtls_udp_parser))
         return;

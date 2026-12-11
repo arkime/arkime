@@ -19,6 +19,7 @@ const OIDC = require('openid-client');
 const jose = require('jose');
 const { LRUCache } = require('lru-cache');
 const bodyParser = require('body-parser');
+const pbkdf2 = require('util').promisify(crypto.pbkdf2);
 
 class Auth {
   static mode;
@@ -34,7 +35,6 @@ class Auth {
   static #requiredAuthHeader;
   static #requiredAuthHeaderVal;
   static #requiredAuthHeaderHmacs;
-  static #userAutoCreateTmpl;
   static #userAutoCreateFuncs;
   static #userAuthIps;
   static #strategies;
@@ -46,6 +46,12 @@ class Auth {
   static #passwordSecretSection;
   static #app;
   static #keyCache = new LRUCache({ max: 1000, ttl: 1000 * 60 * 5 });
+  static #macKeys = new Map();
+  static #cookieKey;
+  static #cookieKeyReady;
+  static #cookieSalt;
+  static #cookieReloaded = 0;
+  static #v6Compatible;
   static #logoutUrl;
   static #logoutUrlMethod;
 
@@ -58,6 +64,10 @@ class Auth {
     Auth.#app = app;
     app.use(Auth.#ppChecker);
     app.use(Auth.#authRouter);
+    // every app keeps its cookie salts in the sids store
+    DbStore.start();
+    Auth.#startCookieKey();
+    app.use(Auth.#waitCookieKey);
 
     app.post('/api/login', bodyParser.urlencoded({ extended: true }));
     app.use(Auth.doAuth);
@@ -75,9 +85,9 @@ class Auth {
    * @param {string} options.userNameHeader In header auth mode, which http header has the user id
    * @param {string} options.passwordSecret=password For basic/digest mode, what password to use to encrypt the password hash
    * @param {string} options.serverSecret=passwordSecret What password is used to encrypt S2S auth
+   * @param {boolean} options.v6Compatible=true Accept what older versions send, like S2S tokens without a mac, and make browser cookie tokens they accept
    * @param {string} options.requiredAuthHeader In header auth mode, another header can be required
    * @param {string} options.requiredAuthHeaderVal In header auth mode, a comma separated list of values for requiredAuthHeader, if none are matched the user will not be authorized
-   * @param {string} options.userAutoCreateTmpl A JavaScript string function that is used to create users that don't exist
    * @param {boolean} options.s2s Support s2s auth also
    * @param {object} options.authConfig options specific to each auth mode
    * @param {object} options.caTrustFile Optional path to CA certificate file to use for external authentication
@@ -92,9 +102,9 @@ class Auth {
     options.userNameHeader ??= ArkimeConfig.get('userNameHeader');
     options.passwordSecret ??= ArkimeConfig.getFull(options.passwordSecretSection ?? undefined, 'passwordSecret');
     options.serverSecret ??= ArkimeConfig.get('serverSecret');
+    options.v6Compatible ??= ArkimeConfig.getBool('v6Compatible', true);
     options.requiredAuthHeader ??= ArkimeConfig.get('requiredAuthHeader');
     options.requiredAuthHeaderVal ??= ArkimeConfig.get('requiredAuthHeaderVal');
-    options.userAutoCreateTmpl ??= ArkimeConfig.get('userAutoCreateTmpl');
     options.userAuthIps = ArkimeConfig.getArray('userAuthIps');
     options.caTrustFile ??= ArkimeConfig.get('caTrustFile');
 
@@ -120,25 +130,25 @@ class Auth {
     options.authConfig.jwtUserIdPrefix ??= ArkimeConfig.get('authJwtUserIdPrefix');
     options.authConfig.jwtRequiredScopes ??= ArkimeConfig.get('authJwtRequiredScopes');
     options.authConfig.jwtClockSkew ??= ArkimeConfig.getInt('authJwtClockSkew', 60);
+    options.authConfig.headerJwtVerify ??= ArkimeConfig.getBool('authHeaderJwtVerify', false);
 
     if (ArkimeConfig.debug > 1) {
       console.log('Auth.initialize', options);
     }
 
+    // userNameHeader used to also select the auth mode, now it is only ever the header name
+    if (options.userNameHeader?.match(/^(digest|basic|anonymous|oidc|basic\+oidc|form|basic\+form|s2s)$/)) {
+      console.log(`WARNING - Ignoring userNameHeader=${options.userNameHeader}, it no longer selects the auth mode, use authMode instead.`);
+      delete options.userNameHeader;
+    }
+
     if (options.mode === undefined) {
       if (options.userNameHeader) {
-        if (options.userNameHeader.match(/^(digest|basic|anonymous|oidc|basic\+oidc|form|basic\+form)$/)) {
-          console.log(`WARNING - Using authMode=${options.userNameHeader} setting since userNameHeader set, add to config file to silence this warning.`);
-          options.mode = options.userNameHeader;
-          delete options.userNameHeader;
-        } else {
-          console.log('WARNING - Using authMode=header since not set, add to config file to silence this warning.');
-          options.mode = 'header';
-        }
+        console.log('WARNING - Using authMode=digest since not set, userNameHeader alone no longer enables header auth, set authMode=header to use it.');
       } else {
         console.log('WARNING - Using authMode=digest since not set, add to config file to silence this warning.');
-        options.mode = 'digest';
       }
+      options.mode = 'digest';
     }
 
     Auth.mode = options.mode;
@@ -155,6 +165,11 @@ class Auth {
       Auth.#serverSecret = Auth.passwordSecret;
       Auth.#serverSecret256 = Auth.passwordSecret256;
     }
+    Auth.#v6Compatible = options.v6Compatible;
+    DbStore.saltRequired = !options.v6Compatible;
+    // Derive now so the first request doesn't pay for it
+    Auth.#macKey(Auth.#serverSecret);
+    Auth.#macKey(Auth.passwordSecret256);
     Auth.#requiredAuthHeader = options.requiredAuthHeader;
     Auth.#requiredAuthHeaderVal = options.requiredAuthHeaderVal?.split(',').map(s => s.trim()).filter(s => s !== '');
     Auth.#requiredAuthHeaderHmacs = Auth.#requiredAuthHeaderVal?.map(v => crypto.createHmac('sha256', 'compare').update(v).digest());
@@ -168,17 +183,13 @@ class Auth {
       console.log('ERROR - requiredAuthHeaderVal is set but requiredAuthHeader is missing or empty');
       process.exit(1);
     }
-    Auth.#userAutoCreateTmpl = options.userAutoCreateTmpl;
-    if (Auth.#userAutoCreateTmpl) {
-      console.log('WARNING - userAutoCreateTmpl is deprecated and INSECURE, use [user-auto-create] section instead. This functionality will be removed in Arkime 7.');
+    if (options.userAutoCreateTmpl ?? ArkimeConfig.get('userAutoCreateTmpl')) {
+      console.log('ERROR - userAutoCreateTmpl has been removed, use the [user-auto-create] section instead');
+      process.exit(1);
     }
 
     const userAutoCreate = ArkimeConfig.getSection('user-auto-create');
     if (userAutoCreate) {
-      if (Auth.#userAutoCreateTmpl) {
-        console.log('ERROR - Cannot use both userAutoCreateTmpl and [user-auto-create] section');
-        process.exit(1);
-      }
       const allowedUserFields = new Set([
         'userId', 'userName', 'passStore', 'enabled', 'webEnabled', 'headerAuthEnabled',
         'emailSearch', 'createEnabled', 'removeEnabled', 'packetSearch',
@@ -290,6 +301,11 @@ class Auth {
       break;
     case 'header-jwt':
       check('userIdField', 'authUserIdField');
+      if (Auth.#authConfig.headerJwtVerify) {
+        check('jwtJwksUrl', 'authJwtJwksUrl');
+        check('jwtIssuer', 'authJwtIssuer');
+        check('jwtAudience', 'authJwtAudience');
+      }
       Auth.#strategies = ['header'];
       break;
     case 's2s':
@@ -322,6 +338,12 @@ class Auth {
       process.exit(1);
     }
 
+    // Before 7.0 mcpAllowedIps also limited jwt callers, so it may have been widened for them
+    if (ArkimeConfig.getBool('mcpEnabled', false) && ArkimeConfig.getArray('mcpAuthMode', 'header').includes('jwt') &&
+        ArkimeConfig.getArray('mcpAllowedIps', '').length > 0) {
+      console.log('WARNING - mcpAllowedIps only lists the hosts trusted to send the MCP username header, jwt requests are not checked against it. Make sure it only lists your proxies.');
+    }
+
     // Add basic to beginning
     if (addBasic) {
       Auth.#strategies.unshift('basic');
@@ -340,13 +362,18 @@ class Auth {
 
     // If sessionAuth is required enable the express and passport sessions
     if (sessionAuth) {
+      DbStore.sessions = true;
+      // Scripts like addUser.js never mount an app, so they never open the sids store
+      if (Auth.#app) {
+        DbStore.start();
+      }
       Auth.#authRouter.use(expressSession({
         name: 'ARKIME-SID',
         secret: Auth.passwordSecret + Auth.#serverSecret,
         resave: false,
         saveUninitialized: false,
         cookie: { path: Auth.#basePath, secure: Auth.#authConfig.cookieSecure, sameSite: Auth.#authConfig.cookieSameSite ?? 'Lax', maxAge: 24 * 60 * 60 * 1000, httpOnly: true },
-        store: new ESStore({ })
+        store: new DbStore({ })
       }));
       Auth.#authRouter.use(passport.initialize());
       Auth.#authRouter.use(passport.session());
@@ -379,17 +406,28 @@ class Auth {
         });
       }
 
-      // only save the userId to passport session
-      passport.serializeUser(function (user, done) {
+      // only save the userId to passport session, and a tag of the password next to it.
+      // passport.user stays a string, the sids index already maps it as one.
+      passport.serializeUser(function (req, user, done) {
+        if (req.session) {
+          req.session.passTag = Auth.passwordTag(user.passStore);
+        }
         done(null, user.userId);
       });
 
       // load the user using the userId in the passport session
-      passport.deserializeUser(function (userId, done) {
+      passport.deserializeUser(function (req, userId, done) {
         User.getUserCache(userId, async (err, user) => {
           if (err) { return done('ERROR - passport-session getUser - user: ' + userId + ' err:' + err); }
           if (!user) { return done(userId + " doesn't exist"); }
           if (!user.enabled) { return done(userId + ' not enabled'); }
+          // The password changed since this session logged in, so whoever changed it can end a stolen session.
+          // Sessions from before the tag don't have one.
+          const passTag = req.session?.passTag;
+          if (passTag !== undefined && passTag !== Auth.passwordTag(user.passStore)) {
+            console.log('AUTH: User', ArkimeUtil.sanitizeStr(userId), 'session ended by a password change');
+            return done(null, false);
+          }
 
           user.setLastUsed();
           return done(null, user);
@@ -430,6 +468,11 @@ class Auth {
     let logoutUrl = Auth.#logoutUrl;
     if (logoutUrl && req.session?.id_token !== undefined) {
       logoutUrl = logoutUrl.replace('ARKIME_ID_TOKEN', req.session.id_token);
+    }
+    // /auth/logout/callback only ends the session when the IdP hands this back, so another site can't log the user out
+    if (logoutUrl?.includes('ARKIME_LOGOUT_STATE') && req.session) {
+      req.session.logoutState ??= crypto.randomBytes(16).toString('hex');
+      logoutUrl = logoutUrl.replace('ARKIME_LOGOUT_STATE', req.session.logoutState);
     }
     if (ArkimeConfig.debug > 0) {
       console.log('Set logoutUrl to', req.user.userId, '=>', logoutUrl);
@@ -477,7 +520,7 @@ class Auth {
             return next();
           }
 
-          return res.serverError(403, 'Permission denied');
+          return res.serverError(403, 'Permission denied', 'api.users.permissionDenied');
         } catch (err) {
           if (ArkimeConfig.debug > 0) {
             console.log('ERROR - checking resource access:', err);
@@ -512,9 +555,10 @@ class Auth {
 
     User.getUserCache(userId, (err, user) => {
       // No claims means identity only, so no auto create either
-      if (claims === undefined || (Auth.#userAutoCreateTmpl === undefined && Auth.#userAutoCreateFuncs === undefined)) {
+      if (claims === undefined || Auth.#userAutoCreateFuncs === undefined) {
         return authCheck(err, user);
-      } else if ((err && err.toString().includes('Not Found')) || (!user)) { // Try dynamic creation
+      } else if (!err && !user) { // Try dynamic creation
+        // Only when the db says there's no user, after a failed read the create would overwrite it
         Auth.#dynamicCreate(userId, claims, authCheck);
       } else {
         return authCheck(err, user);
@@ -553,42 +597,82 @@ class Auth {
       }
     }
 
-    let userId;
-    let vals;
-
     if (Auth.mode === 'header-jwt') {
-      // No signature verification — the upstream proxy (ALB, Cloudflare Access, etc.)
-      // has already verified the JWT before forwarding the request.
+      // The upstream proxy (ALB, Cloudflare Access, etc.) has already verified the JWT,
+      // so by default only check it is well formed and current. authHeaderJwtVerify
+      // also checks the signature against authJwtJwksUrl.
+      const jwt = req.headers[Auth.#userNameHeader];
+      let payload;
       try {
-        const jwt = req.headers[Auth.#userNameHeader];
-        const parts = jwt.split('.');
-        if (parts.length !== 3) {
-          return done('Invalid JWT in header');
-        }
-        const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
-        userId = payload[Auth.#authConfig.userIdField]?.toString().trim();
-        vals = payload;
+        payload = Auth.#decodeHeaderJwt(jwt);
       } catch (e) {
-        console.log('AUTH: Failed to decode JWT from header', Auth.#userNameHeader, e.message);
-        return done('Failed to decode JWT');
+        console.log('AUTH: Bad JWT in header', Auth.#userNameHeader, e.message);
+        return done('Invalid JWT in header');
       }
-    } else {
-      // Node decodes HTTP header values as ISO-8859-1 (RFC 7230). Reverse proxies
-      // (Caddy, nginx, oauth2-proxy, ALB OIDC, etc.) typically write UTF-8 bytes
-      // directly into headers, so non-ASCII characters arrive as mojibake. Re-decode
-      // each string header from latin-1 bytes back to UTF-8 so auto-create
-      // expressions, dynamic roles, and downstream consumers see the original UTF-8
-      // string. Pure-ASCII values are unchanged.
-      vals = Auth.#utf8Headers(req.headers);
-      userId = vals[Auth.#userNameHeader].trim();
+
+      const userIdOf = (claims) => claims[Auth.#authConfig.userIdField]?.toString().trim();
+      if (!Auth.#authConfig.headerJwtVerify) {
+        return Auth.#headerAuthUser(userIdOf(payload), payload, done);
+      }
+
+      Auth.verifyJwt(jwt, { checkScopes: false }).then(
+        (claims) => Auth.#headerAuthUser(userIdOf(claims), claims, done),
+        (e) => {
+          console.log('AUTH: JWT in header failed verification', Auth.#userNameHeader, e.message);
+          done('Invalid JWT in header');
+        }
+      );
+      return;
     }
 
+    // Node decodes HTTP header values as ISO-8859-1 (RFC 7230). Reverse proxies
+    // (Caddy, nginx, oauth2-proxy, ALB OIDC, etc.) typically write UTF-8 bytes
+    // directly into headers, so non-ASCII characters arrive as mojibake. Re-decode
+    // each string header from latin-1 bytes back to UTF-8 so auto-create
+    // expressions, dynamic roles, and downstream consumers see the original UTF-8
+    // string. Pure-ASCII values are unchanged.
+    const vals = Auth.#utf8Headers(req.headers);
+    return Auth.#headerAuthUser(vals[Auth.#userNameHeader].trim(), vals, done);
+  }
+
+  // ----------------------------------------------------------------------------
+  /* Decode a proxy supplied JWT without checking its signature, rejecting
+   * anything malformed, unsigned, expired or not yet valid. */
+  static #decodeHeaderJwt (jwt) {
+    if (!ArkimeUtil.isString(jwt) || jwt.split('.').some(part => part === '')) {
+      throw new Error('not a signed JWT');
+    }
+
+    const header = jose.decodeProtectedHeader(jwt);
+    if (typeof header.alg !== 'string' || header.alg.toLowerCase() === 'none') {
+      throw new Error('unsigned JWT');
+    }
+
+    const payload = jose.decodeJwt(jwt);
+    const now = Date.now() / 1000;
+    const skew = Auth.#authConfig.jwtClockSkew;
+    if (payload.exp !== undefined && !(typeof payload.exp === 'number' && now <= payload.exp + skew)) {
+      throw new Error('expired JWT');
+    }
+    if (payload.nbf !== undefined && !(typeof payload.nbf === 'number' && now + skew >= payload.nbf)) {
+      throw new Error('JWT not yet valid');
+    }
+
+    return payload;
+  }
+
+  // ----------------------------------------------------------------------------
+  static #headerAuthUser (userId, vals, done) {
     if (!userId || userId === '') {
       return done('User name header is empty');
     }
 
     if (userId.startsWith('role:')) {
       return done('Cannot authenticate with role');
+    }
+
+    if (userId.includes('\ufffd')) {
+      return done('Bad userId');
     }
 
     // MCP header auth while authMode isn't a header mode: the header only says who the user is. The
@@ -623,8 +707,9 @@ class Auth {
   /**
    * Verify a Bearer JWT against the configured remote JWKS and return its claims.
    * Throws when the token is missing, malformed, or fails any check.
+   * authJwtRequiredScopes is for Bearer tokens, a proxy's header JWT passes { checkScopes: false }.
    */
-  static async verifyJwt (token) {
+  static async verifyJwt (token, { checkScopes = true } = {}) {
     // Refuse to run half configured. Without an expected issuer and audience a
     // valid token minted for some *other* service would authenticate here.
     // Checked on every call, not just when the JWKS is first built.
@@ -640,7 +725,7 @@ class Auth {
       clockTolerance: Auth.#authConfig.jwtClockSkew
     });
 
-    const required = Auth.#authConfig.jwtRequiredScopes?.split(',').map(s => s.trim()).filter(s => s !== '');
+    const required = !checkScopes ? undefined : Auth.#authConfig.jwtRequiredScopes?.split(',').map(s => s.trim()).filter(s => s !== '');
     if (required?.length) {
       const scopes = Array.isArray(payload.scp) ? payload.scp : (payload.scope ?? '').split(' ');
       const missing = required.filter(s => !scopes.includes(s));
@@ -726,9 +811,13 @@ class Auth {
       return done('Cannot authenticate with role');
     }
 
-    User.getUserCache(userId, (err, user) => {
+    User.getUserCache(userId, async (err, user) => {
+      // Await lastUsed so it can't race a setUser later in the same
+      // request. On stores that bump lastUsed via a full-document
+      // read-modify-write (redis), a fire-and-forget write here can land
+      // after a settings save and clobber it.
       if (user) {
-        user.setLastUsed();
+        await user.setLastUsed();
       }
       return done(null, user);
     });
@@ -863,6 +952,11 @@ class Auth {
       });
       await user.expandFromRoles();
 
+      // An anonymous app may have no users db at all, like WISE
+      if (User.getDbUrl() === undefined) {
+        return done(null, user);
+      }
+
       User.getUserCache('anonymous', (err, dbUser) => {
         // Replace certain fields if available from db
         if (dbUser) {
@@ -874,7 +968,7 @@ class Auth {
           user.tableStates = dbUser.tableStates;
           user.cont3xt = dbUser.cont3xt;
         } else {
-          user.save();
+          User.setUser(user.userId, user).catch(err => console.log('ERROR - saving anonymous user', ArkimeUtil.sanitizeLine(err?.message ?? String(err))));
         }
         return done(null, user);
       });
@@ -897,13 +991,13 @@ class Auth {
       if (!userId || !password) { return done(null, false, Auth.#basicChallenge()); }
 
       if (userId.startsWith('role:')) {
-        console.log(`AUTH: User ${userId} Cannot authenticate with role`);
+        console.log(`AUTH: User ${ArkimeUtil.sanitizeLine(userId)} Cannot authenticate with role`);
         return done('Cannot authenticate with role');
       }
       User.getUserCache(userId, async (err, user) => {
         if (err) { return done(err); }
-        if (!user) { console.log('AUTH: User', userId, "doesn't exist"); return done(null, false, Auth.#basicChallenge()); }
-        if (!user.enabled) { console.log('AUTH: User', userId, 'not enabled'); return done('Not enabled'); }
+        if (!user) { console.log('AUTH: User', ArkimeUtil.sanitizeLine(userId), "doesn't exist"); return done(null, false, Auth.#basicChallenge()); }
+        if (!user.enabled) { console.log('AUTH: User', ArkimeUtil.sanitizeLine(userId), 'not enabled'); return done('Not enabled'); }
 
         const storeHa1 = Auth.store2ha1(user.passStore, user.userId);
         const ha1 = Auth.pass2ha1(userId, password);
@@ -939,13 +1033,13 @@ class Auth {
 
       const userId = creds.username;
       if (userId.startsWith('role:')) {
-        console.log(`AUTH: User ${userId} Cannot authenticate with role`);
+        console.log(`AUTH: User ${ArkimeUtil.sanitizeLine(userId)} Cannot authenticate with role`);
         return done('Cannot authenticate with role');
       }
       User.getUserCache(userId, async (err, user) => {
         if (err) { return done(err); }
-        if (!user) { console.log('AUTH: User', userId, "doesn't exist"); return done(null, false, Auth.#digestChallenge()); }
-        if (!user.enabled) { console.log('AUTH: User', userId, 'not enabled'); return done('Not enabled'); }
+        if (!user) { console.log('AUTH: User', ArkimeUtil.sanitizeLine(userId), "doesn't exist"); return done(null, false, Auth.#digestChallenge()); }
+        if (!user.enabled) { console.log('AUTH: User', ArkimeUtil.sanitizeLine(userId), 'not enabled'); return done('Not enabled'); }
 
         const ha1 = Auth.store2ha1(user.passStore, user.userId);
         if (!ha1) {
@@ -985,6 +1079,7 @@ class Auth {
           logoutUrl.searchParams ??= new URLSearchParams();
           logoutUrl.searchParams.set('id_token_hint', 'ARKIME_ID_TOKEN');
           logoutUrl.searchParams.set('post_logout_redirect_uri', Auth.#authConfig.redirectURIs.split(',')[0].replace(/\/auth\/login\/callback$/, '/auth/logout/callback'));
+          logoutUrl.searchParams.set('state', 'ARKIME_LOGOUT_STATE');
           Auth.#logoutUrl = logoutUrl.toString();
           Auth.#logoutUrlMethod = 'GET';
         } else {
@@ -1013,7 +1108,7 @@ class Auth {
         }
 
         if (userId.startsWith('role:')) {
-          console.log(`AUTH: User ${userId} Cannot authenticate with role`);
+          console.log(`AUTH: User ${ArkimeUtil.sanitizeLine(userId)} Cannot authenticate with role`);
           return done('Cannot authenticate with role');
         }
 
@@ -1028,14 +1123,18 @@ class Auth {
       if (req.query.username !== undefined || req.query.password !== undefined) {
         return done('Credentials must be in the POST body');
       }
+      // Another site can post a login form here too, logging the victim in as the attacker
+      if (!Auth.#sameSiteRequest(req)) {
+        return done('Login must come from this site');
+      }
       if (userId.startsWith('role:')) {
-        console.log(`AUTH: User ${userId} Cannot authenticate with role`);
+        console.log(`AUTH: User ${ArkimeUtil.sanitizeLine(userId)} Cannot authenticate with role`);
         return done('Cannot authenticate with role');
       }
       User.getUserCache(userId, async (err, user) => {
         if (err) { return done(err); }
-        if (!user) { console.log('AUTH: User', userId, "doesn't exist"); return done(null, false); }
-        if (!user.enabled) { console.log('AUTH: User', userId, 'not enabled'); return done('Not enabled'); }
+        if (!user) { console.log('AUTH: User', ArkimeUtil.sanitizeLine(userId), "doesn't exist"); return done(null, false); }
+        if (!user.enabled) { console.log('AUTH: User', ArkimeUtil.sanitizeLine(userId), 'not enabled'); return done('Not enabled'); }
 
         const storeHa1 = Auth.store2ha1(user.passStore, user.userId);
         const ha1 = Auth.pass2ha1(userId, password);
@@ -1077,7 +1176,7 @@ class Auth {
           packetSearch: true,
           settings: {},
           welcomeMsgNum: 1,
-          roles: ['arkimeAdmin', 'cont3xtUser', 'parliamentUser', 'usersAdmin', 'wiseUser']
+          roles: ['arkimeAdmin', 'cont3xtUser', 'dbAdmin', 'parliamentUser', 'usersAdmin', 'wiseUser']
         });
         await user.expandFromRoles();
         return done(null, user);
@@ -1134,13 +1233,46 @@ class Auth {
   }
 
   // ----------------------------------------------------------------------------
+  // Browsers set Sec-Fetch-Site and pages can't. Older browsers don't send it, but do
+  // send Origin on a cross-site POST. Scripts send neither and are allowed.
+  static #sameSiteRequest (req) {
+    const fetchSite = req.headers['sec-fetch-site'];
+    if (fetchSite !== undefined) {
+      return fetchSite === 'same-origin' || fetchSite === 'none';
+    }
+
+    if (req.headers.origin === undefined) {
+      return true;
+    }
+
+    try {
+      const host = new URL(req.headers.origin).host;
+      return host === req.headers.host || host === req.headers['x-forwarded-host'];
+    } catch (err) {
+      return false; // includes the 'null' origin a sandboxed page sends
+    }
+  }
+
+  // ----------------------------------------------------------------------------
+  static #utf8Decoder = new TextDecoder('utf-8', { fatal: true });
+
   // Re-decode header values from latin-1 (Node's default) back to UTF-8.
   // Pure-ASCII values are unchanged; UTF-8 bytes that Node mis-decoded as latin-1
   // (e.g. "AndrÃ©" -> "André") are restored to the original UTF-8 string.
+  // Bytes that aren't UTF-8 stay latin-1, replacing them with U+FFFD would
+  // give different user names the same userId.
   static #utf8Headers (headers) {
     const out = {};
     for (const [k, v] of Object.entries(headers)) {
-      out[k] = typeof v === 'string' ? Buffer.from(v, 'latin1').toString('utf8') : v;
+      if (typeof v !== 'string') {
+        out[k] = v;
+        continue;
+      }
+      try {
+        out[k] = Auth.#utf8Decoder.decode(Buffer.from(v, 'latin1'));
+      } catch (err) {
+        out[k] = v;
+      }
     }
     return out;
   }
@@ -1153,7 +1285,8 @@ class Auth {
 
     // userIds end up in the admin pages' api urls, where these could send an admin's request
     // elsewhere. The UI encodes ids, but no encoding stops . and .. from being dot segments.
-    if (/[\u0000-\u001f\u007f/?#%]/.test(userId) || userId === '.' || userId === '..') {
+    // U+FFFD means the name was mangled, so it may not be unique.
+    if (/[\u0000-\u001f\u007f/?#%\ufffd]/.test(userId) || userId === '.' || userId === '..') {
       console.log('AUTH - not auto creating user with a bad userId', ArkimeUtil.sanitizeStr(userId));
       return cb('Bad userId');
     }
@@ -1164,30 +1297,25 @@ class Auth {
       return cb('Bad userId');
     }
 
-    let nuser;
-    if (Auth.#userAutoCreateTmpl) {
-      nuser = JSON.parse(new Function('return `' + Auth.#userAutoCreateTmpl + '`;').call(vars));
-    } else {
-      nuser = {};
-      // No user record exists yet, so `this` is undefined in these expressions,
-      // unlike [user-role-mappings] which binds the existing user
-      for (const [field, func] of Auth.#userAutoCreateFuncs) {
-        try {
-          nuser[field] = func(vars);
-        } catch (e) {
-          console.log(`ERROR - user-auto-create function for '${field}' failed:`, e.message);
-          return cb('User auto-create failed');
-        }
+    const nuser = {};
+    // No user record exists yet, so `this` is undefined in these expressions,
+    // unlike [user-role-mappings] which binds the existing user
+    for (const [field, func] of Auth.#userAutoCreateFuncs) {
+      try {
+        nuser[field] = func(vars);
+      } catch (e) {
+        console.log(`ERROR - user-auto-create function for '${field}' failed:`, e.message);
+        return cb('User auto-create failed');
       }
     }
 
     if (nuser.userId !== userId) {
       if (nuser.userId === undefined) {
         if (ArkimeConfig.debug > 0) {
-          console.log(`WARNING - the userAutoCreateTmpl didn't set a userId field, instead using header/oidc set '${userId}'`);
+          console.log(`WARNING - user-auto-create didn't set a userId field, instead using header/oidc set '${userId}'`);
         }
       } else {
-        console.log(`WARNING - the userAutoCreateTmpl set userId to a different value than header/oidc '${userId}' while the userAutoCreateTmpl returned '${nuser.userId}', resetting to use '${userId}'`);
+        console.log(`WARNING - user-auto-create set userId to '${nuser.userId}' but header/oidc set '${userId}', resetting to use '${userId}'`);
       }
       nuser.userId = userId;
     }
@@ -1197,10 +1325,12 @@ class Auth {
     }
 
     if (nuser.userName === undefined || nuser.userName === 'undefined') {
-      console.log(`WARNING - The userAutoCreateTmpl didn't set a userName, using userId ${nuser.userId} for userName`);
+      console.log(`WARNING - user-auto-create didn't set a userName, using userId ${nuser.userId} for userName`);
       nuser.userName = nuser.userId;
     }
 
+    // Create only, if the user exists after all (another node made it) check that one instead
+    nuser._createOnly = true;
     User.setUser(userId, nuser, (err, info) => {
       if (err) {
         console.log('OpenSearch/Elasticsearch error adding user: (%s):(%s):', userId, JSON.stringify(User.forLog(nuser)), err);
@@ -1243,10 +1373,15 @@ class Auth {
     }
 
     if (req._parsedUrl.pathname === '/auth/logout/callback') {
-      if (req.session) {
+      // The IdP sends the user here after logging them out, but any site can link here too,
+      // so only end the session when the IdP returns the state from Auth.logoutUrl
+      const state = req.session?.logoutState;
+      if (state !== undefined && typeof req.query.state === 'string' &&
+          Buffer.byteLength(req.query.state) === state.length &&
+          crypto.timingSafeEqual(Buffer.from(req.query.state), Buffer.from(state))) {
         req.session.destroy((err) => {});
+        res.cookie('ARKIME-SID', '', { maxAge: 0, path: Auth.#basePath });
       }
-      res.cookie('ARKIME-SID', '', { maxAge: 0, path: Auth.#basePath });
       res.redirect(Auth.#basePath);
       return;
     }
@@ -1280,15 +1415,28 @@ class Auth {
       // the ogurl is saved in the form login page and accessed using req.body.ogurl
       // a very long one isn't kept, it only makes each unauthenticated session bigger
       if (req.originalUrl.length <= 4096) {
-        req.session.ogurl = Buffer.from(Auth.obj2authNext(req.originalUrl)).toString('base64');
+        try {
+          // escaping can make the token longer than login accepts, then it isn't kept either
+          const ogurl = Buffer.from(Auth.obj2cookie(req.originalUrl, 'ogurl')).toString('base64');
+          if (ogurl.length <= Auth.#OGURL_MAX) { req.session.ogurl = ogurl; }
+        } catch (err) { } // no cookie key yet, login goes to the base path
       }
     }
 
     const savedOgurl = req.session?.ogurl;
 
     const passportAuthOptionsExtra = {};
-    if (Auth.#strategies.includes('oidc') && (Auth.#authConfig.redirectURIs === undefined || Auth.#authConfig.redirectURIs.split(',').length > 1)) {
-      passportAuthOptionsExtra.redirect_uri = req.protocol + '://' + req.hostname + `${Auth.#basePath}auth/login/callback`;
+    if (Auth.#strategies.includes('oidc')) {
+      const redirectURIs = Auth.#authConfig.redirectURIs?.split(',').map(s => s.trim()).filter(s => s !== '') ?? [];
+      if (redirectURIs.length === 0) {
+        passportAuthOptionsExtra.redirect_uri = req.protocol + '://' + req.hostname + `${Auth.#basePath}auth/login/callback`;
+      } else if (redirectURIs.length > 1) {
+        // Always one of ours, so a forged Host header can't have the IdP send the code elsewhere
+        const host = req.hostname?.toLowerCase();
+        passportAuthOptionsExtra.redirect_uri = redirectURIs.find(uri => {
+          try { return new URL(uri).hostname.toLowerCase() === host; } catch { return false; }
+        }) ?? redirectURIs[0];
+      }
     }
     // receiveSession's s2s placeholder user has no userId, so never try to session-serialize it
     if (req.url.match(/^\/receiveSession/i) || req.url.match(/^\/api\/sessions\/receive/i)) {
@@ -1319,9 +1467,10 @@ class Auth {
         if (req.route?.path === '/api/login' || req._parsedUrl.pathname === '/auth/login/callback') {
           const loginRedirect = () => {
             const ogurlEncoded = req.body?.ogurl || req.session?.ogurl || savedOgurl;
-            if (ogurlEncoded) {
+            // Buffer.from walks any object with a length, so only a bounded string
+            if (typeof ogurlEncoded === 'string' && ogurlEncoded.length <= Auth.#OGURL_MAX) {
               try {
-                const ogurl = Auth.auth2objNext(Buffer.from(ogurlEncoded, 'base64').toString());
+                const ogurl = Auth.cookie2obj(Buffer.from(ogurlEncoded, 'base64').toString(), 'ogurl');
                 // Only redirect to a local same-origin path; reject absolute, protocol-relative
                 // ('//') and backslash ('/\') targets to prevent an open redirect.
                 if (typeof ogurl === 'string' && ogurl[0] === '/' && ogurl[1] !== '/' && ogurl[1] !== '\\') {
@@ -1345,6 +1494,12 @@ class Auth {
         return next();
       }
     });
+  }
+
+  // ----------------------------------------------------------------------------
+  // A short tag of the stored password, kept in the login session so a password change ends it
+  static passwordTag (passStore) {
+    return crypto.createHash('sha256').update(passStore ?? '').digest('base64url').substring(0, 22);
   }
 
   // ----------------------------------------------------------------------------
@@ -1468,8 +1623,158 @@ class Auth {
       data, // already hex
       tag: tag.toString('hex')
     };
+    auth.mac = Auth.#authMac(secret, auth.iv, auth.salt, auth.data, auth.tag).toString('hex');
 
     return JSON.stringify(auth);
+  }
+
+  // ----------------------------------------------------------------------------
+  // Lets auth2objNext reject a forged token before paying for its PBKDF2. The key
+  // is derived once per secret, so it uses a fixed salt.
+  static #authMac (secret, iv, salt, data, tag) {
+    return crypto.createHmac('sha256', Auth.#macKey(secret)).update(`${iv}.${salt}.${data}.${tag}`).digest();
+  }
+
+  static #macKey (secret) {
+    const id = crypto.createHash('sha256').update(secret).digest('hex');
+    let key = Auth.#macKeys.get(id);
+    if (!key) {
+      key = crypto.pbkdf2Sync(secret, 'arkime auth mac', 300000, 32, 'sha256');
+      Auth.#macKeys.set(id, key);
+    }
+    return key;
+  }
+
+  // ----------------------------------------------------------------------------
+  // Cookie tokens are minted and checked by the same app, so unlike s2s tokens
+  // their key doesn't have to come from the serverSecret alone. It is
+  // PBKDF2(serverSecret, salt) with one random salt kept in the sids store.
+  // Without the db a cookie can't be used to test serverSecret guesses, nodes
+  // sharing the db and serverSecret accept each other's cookies, and a node
+  // with a different serverSecret doesn't. While v6Compatible they are still
+  // minted as s2s tokens so older nodes accept them, and both kinds are accepted.
+  static #COOKIE_RE = /^c1\.([0-9a-f]{24})\.([0-9a-f]{2,16384})\.([0-9a-f]{32})$/;
+  static #OGURL_MAX = 16384; // base64 ogurl token length login accepts
+
+  static #startCookieKey () {
+    if (Auth.#cookieKeyReady) { return; }
+    Auth.#cookieKeyReady = Promise.withResolvers();
+    let failures = 0;
+    const useSalt = async (salt) => {
+      Auth.#cookieKey = await pbkdf2(Auth.#serverSecret, `arkime cookie ${salt}`, 300000, 32, 'sha256');
+      Auth.#cookieSalt = salt;
+      Auth.#cookieKeyReady.resolve();
+    };
+    const load = async () => {
+      try {
+        await useSalt(await DbStore.cookieSalt());
+        if (failures) { console.log('INFO - loaded the cookie key'); }
+      } catch (err) {
+        failures++;
+        if (DbStore.needed()) {
+          // the sids store was made but can't be read or written, like missing read rights
+          if (failures >= 15) {
+            console.log('ERROR - loading the cookie key, sessions and v6Compatible=false need the sids store', err.message ?? err);
+            process.exit(1);
+          }
+          console.log('ERROR - loading the cookie key, trying again in 2s', err.message ?? err);
+          setTimeout(load, 2 * 1000).unref();
+        } else {
+          // until it loads use the serverSecret alone, while v6Compatible cookies don't use the key
+          if (failures === 1) {
+            console.log('WARNING - loading the cookie key, using the serverSecret alone and trying again every minute', err.message ?? err);
+            await useSalt(DbStore.FIXED_SALT).catch(() => {});
+          }
+          setTimeout(load, 60 * 1000).unref();
+        }
+      }
+    };
+    // the serverSecret is set by initialize, which some apps call after app
+    DbStore.ready().then(load);
+  }
+
+  // A token that doesn't decrypt may be from a node that made a new salt after the
+  // sids store was rebuilt, so look again, at most once a minute
+  static #reloadCookieKey () {
+    if (Date.now() - Auth.#cookieReloaded < 60 * 1000) { return; }
+    Auth.#cookieReloaded = Date.now();
+    DbStore.cookieSalt().then(async (salt) => {
+      if (salt === Auth.#cookieSalt) { return; }
+      const key = await pbkdf2(Auth.#serverSecret, `arkime cookie ${salt}`, 300000, 32, 'sha256');
+      Auth.#cookieKey = key;
+      Auth.#cookieSalt = salt;
+      console.log('WARNING - the cookie salt in the users db changed, using the new one');
+    }).catch(() => {});
+  }
+
+  // Requests wait for the key, up to 30s if the db is slow to answer at startup
+  static #waitCookieKey (req, res, next) {
+    if (Auth.#cookieKey || Auth.#v6Compatible) { return next(); }
+    Auth.cookieReady().then(() => next());
+  }
+
+  /**
+   * @ignore
+   * Resolves once the cookie key is loaded, or after 30s if it can't be
+   */
+  static cookieReady () {
+    if (Auth.#cookieKey || !Auth.#cookieKeyReady) { return Promise.resolve(); }
+    return Promise.race([Auth.#cookieKeyReady.promise, new Promise(resolve => setTimeout(resolve, 30 * 1000).unref())]);
+  }
+
+  /**
+   * @ignore
+   * Encrypt an object into a cookie token, name binds it to one cookie
+   */
+  static obj2cookie (obj, cookieName) {
+    // older versions only accept s2s style tokens, the name goes inside instead
+    if (Auth.#v6Compatible) {
+      return Auth.obj2auth(obj !== null && typeof obj === 'object' ? { ...obj, cookie: cookieName } : obj);
+    }
+    if (!Auth.#cookieKey) { throw new Error('Cookie key not loaded'); }
+
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', Auth.#cookieKey, iv);
+    cipher.setAAD(Buffer.from(cookieName));
+    const data = Buffer.concat([cipher.update(JSON.stringify(obj), 'utf8'), cipher.final()]);
+    return `c1.${iv.toString('hex')}.${data.toString('hex')}.${cipher.getAuthTag().toString('hex')}`;
+  }
+
+  /**
+   * @ignore
+   * Decrypt a cookie token made by obj2cookie with the same name
+   */
+  static cookie2obj (token, cookieName) {
+    // anything else is an s2s style token, including the IV.E.H ones from before 6.4
+    if (Auth.#v6Compatible && typeof token === 'string' && !token.startsWith('c1.')) {
+      const obj = Auth.auth2obj(token);
+      if (obj !== null && typeof obj === 'object') {
+        // one made by an older version has no name
+        if (obj.cookie !== undefined && obj.cookie !== cookieName) { throw new Error('Incorrect auth supplied'); }
+        delete obj.cookie;
+      }
+      return obj;
+    }
+    try {
+      const m = typeof token === 'string' ? token.match(Auth.#COOKIE_RE) : null;
+      if (!m || !Auth.#cookieKey) { throw new Error('Malformed cookie token'); }
+
+      const decipher = crypto.createDecipheriv('aes-256-gcm', Auth.#cookieKey, Buffer.from(m[1], 'hex'));
+      decipher.setAAD(Buffer.from(cookieName));
+      decipher.setAuthTag(Buffer.from(m[3], 'hex'));
+      let data;
+      try {
+        data = Buffer.concat([decipher.update(Buffer.from(m[2], 'hex')), decipher.final()]);
+      } catch (err) {
+        Auth.#reloadCookieKey();
+        throw err;
+      }
+      return JSON.parse(data.toString('utf8'));
+    } catch (error) {
+      // debug only, an unauthenticated peer can trigger this at will
+      if (ArkimeConfig.debug > 0) { console.log(error); }
+      throw new Error('Incorrect auth supplied');
+    }
   }
 
   // ----------------------------------------------------------------------------
@@ -1484,16 +1789,18 @@ class Auth {
   static STORED_AUTH_MAX = 1024 * 1024;
 
   // ----------------------------------------------------------------------------
-  // Decrypt the auth string into an object
-  static auth2objNext (auth, secret, maxDataLen = 8192) {
+  // Decrypt the auth string into an object. Pass { stored: true } only for values
+  // read back from our own db, which may be larger and may predate the mac.
+  static auth2objNext (auth, secret, { stored = false } = {}) {
     secret ??= Auth.#serverSecret;
+    const maxDataLen = stored ? Auth.STORED_AUTH_MAX : 8192;
     try {
       const parsed = JSON.parse(auth);
       if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed) ||
           ArkimeUtil.isPP(Object.keys(parsed))) {
         throw new Error('Malformed auth token');
       }
-      const { iv, salt, data, tag } = parsed;
+      const { iv, salt, data, tag, mac } = parsed;
 
       // Validate strict shapes BEFORE expensive PBKDF2 (DoS protection)
       const isHex = /^[0-9a-fA-F]+$/;
@@ -1502,6 +1809,15 @@ class Auth {
           typeof tag !== 'string' || tag.length !== 32 || !isHex.test(tag) ||
           typeof data !== 'string' || data.length === 0 || data.length > maxDataLen || !isHex.test(data)) {
         throw new Error('Malformed auth token');
+      }
+
+      if (mac !== undefined) {
+        if (typeof mac !== 'string' || mac.length !== 64 || !isHex.test(mac) ||
+            !crypto.timingSafeEqual(Buffer.from(mac, 'hex'), Auth.#authMac(secret, iv, salt, data, tag))) {
+          throw new Error('Bad auth token mac');
+        }
+      } else if (!Auth.#v6Compatible && !stored) {
+        throw new Error('Auth token has no mac');
       }
 
       const cacheKey = `${secret}:${salt}`;
@@ -1530,14 +1846,17 @@ class Auth {
 
   // ----------------------------------------------------------------------------
   // Decrypt the auth string into an object
-  static auth2obj (auth, secret, maxDataLen) {
+  static auth2obj (auth, secret, options) {
     // New json style
-    if (auth[0] === '{') { return Auth.auth2objNext(auth, secret, maxDataLen); }
+    if (auth[0] === '{') { return Auth.auth2objNext(auth, secret, options); }
 
     // New json style, but still encoded, bad proxy probably
-    if (auth.startsWith('%7B%22')) { return Auth.auth2objNext(decodeURIComponent(auth), secret, maxDataLen); }
+    if (auth.startsWith('%7B%22')) { return Auth.auth2objNext(decodeURIComponent(auth), secret, options); }
 
-    // IV.E.H
+    // IV.E.H, written before 6.4.0, cont3xt keys saved then are still stored this way
+    if (!Auth.#v6Compatible && !options?.stored) {
+      throw new Error('Unsupported auth2obj IV.E.H');
+    }
     const parts = auth.split('.');
 
     if (parts.length !== 3) {
@@ -1670,9 +1989,15 @@ class Auth {
       userId = req.user.userId;
     } else if (!req.user.hasRole('usersAdmin') || (!req.url.toLowerCase().startsWith('/api/user/password') && Auth.#appAdminRole && !req.user.hasRole(Auth.#appAdminRole))) {
       // user is trying to get another user's settings without admin privilege
-      return res.serverError(403, 'Need admin privileges');
+      return res.serverError(403, 'Need admin privileges', 'api.viewer.needAdminPrivileges');
     } else {
       userId = req.query.userId;
+    }
+
+    // No users db, like an anonymous WISE, so there are no saved settings to load
+    if (User.getDbUrl() === undefined) {
+      req.settingUser = req.user;
+      return next();
     }
 
     User.getUser(userId, function (err, user) {
@@ -1681,7 +2006,7 @@ class Auth {
           req.settingUser = JSON.parse(JSON.stringify(req.user));
           delete req.settingUser.found;
         } else {
-          return res.serverError(403, 'Unknown user');
+          return res.serverError(403, 'Unknown user', 'api.users.unknownUser');
         }
 
         return next();
@@ -1694,150 +2019,151 @@ class Auth {
 }
 
 // ----------------------------------------------------------------------------
-class ESStore extends expressSession.Store {
-  static #client;
-  static #index;
+class DbStore extends expressSession.Store {
+  static #sids;
+  static #started = false;
   static #ttl = 24 * 60 * 60 * 1000; // 24 hrs
-  static #memoryStore = new expressSession.MemoryStore(); // fallback when there's no Elasticsearch client
+  static #ready = Promise.withResolvers();
+  static COOKIE_SALT_ID = 'cookiesalt';
+  // without a writable users db the cookie key comes from the serverSecret alone, as it used to
+  static FIXED_SALT = 'no users db';
+  static sessions = false; // set by Auth.initialize when a session authMode needs the store
+  static saltRequired = false; // set by Auth.initialize when v6Compatible=false
 
-  constructor (options) {
-    super();
-    setTimeout(async () => {
-      ESStore.#client = User.getClient();
-      if (!ESStore.#client) {
-        console.log('WARNING - usersElasticsearch is not Elasticsearch/OpenSearch, using in-memory sessions (lost on restart, not shared across nodes)');
-        // MemoryStore only drops an expired session when it is read again, all() checks every one
-        setInterval(() => ESStore.#memoryStore.all(), 60 * 1000).unref();
-        return;
-      }
-      ESStore.start();
-      setInterval(() => ESStore.#prune(), 10 * 60 * 1000).unref();
-    }, 100);
-    const prefix = ArkimeUtil.formatPrefix(ArkimeConfig.get('usersPrefix', ArkimeConfig.get('prefix', 'arkime_')));
-    ESStore.#index = `${prefix}sids_v50`;
+  // Without sessions or v6Compatible=false a missing store only costs the salt. An
+  // anonymous app may have no users db at all, so it never needs it.
+  static needed () {
+    return DbStore.sessions || (DbStore.saltRequired && Auth.mode !== 'anonymous');
   }
 
-  // ----------------------------------------------------------------------------
-  static async start () {
-    // Create Index if needed
-    try {
-      await ESStore.#client.indices.create({
-        index: ESStore.#index,
-        body: {
-          settings: {
-            number_of_shards: 1,
-            number_of_replicas: 0,
-            auto_expand_replicas: '0-1'
-          }
-        }
-      });
-    } catch (err) {
-      // If already exists ignore error
-      if (err.meta?.body?.error?.type !== 'resource_already_exists_exception') {
-        console.log(err);
+  static start () {
+    if (DbStore.#started) { return; }
+    DbStore.#started = true;
+    DbStore.#start(0);
+  }
+
+  static ready () {
+    return DbStore.#ready.promise;
+  }
+
+  // The app sets up its users db after auth, which can take a while, like cont3xt
+  // moving its old data first. An anonymous app may never have one, so it only waits 3s.
+  static #start (tries) {
+    setTimeout(async () => {
+      if (User.getDbUrl() === undefined && (Auth.mode !== 'anonymous' || tries < 30)) {
+        if (tries > 0 && tries % 300 === 0) { console.log('WARNING - still waiting for the users db to be set up'); }
+        return DbStore.#start(tries + 1);
+      }
+      // The same prefix as the users index, whichever way the app picked it
+      const prefix = User.getDbPrefix() ?? '';
+      const conn = User.dbConnect();
+      if (!conn && DbStore.needed()) {
+        console.log('ERROR - no users db for the sids store, sessions and v6Compatible=false need it');
         process.exit(1);
       }
-    }
-
-    // Update mapping if needed
-    await ESStore.#client.indices.putMapping({
-      index: ESStore.#index,
-      body: {
-        dynamic_templates: [
-          {
-            string_template: {
-              match_mapping_type: 'string',
-              mapping: {
-                type: 'keyword'
-              }
+      // A multi viewer reading users through multies can't write, so it has no sids store
+      if (conn && User.isReadOnly() && DbStore.sessions) {
+        console.log('ERROR - Please set usersDbUrl and usersDbPrefix in config.ini for a multi-viewer with a session authMode. Maybe something like');
+        console.log('usersDbUrl=http://localhost:9200');
+        console.log('usersDbPrefix=arkime');
+        process.exit(1);
+      }
+      if (!conn || User.isReadOnly()) {
+        // while v6Compatible cookies don't use the key
+        if (DbStore.saltRequired) { console.log('WARNING - no writable users db, the cookie key only uses the serverSecret'); }
+        DbStore.#ready.resolve();
+        return;
+      }
+      let sids;
+      try {
+        sids = conn.collection('sids', {
+          fields: {
+            _timestamp: { type: 'date', indexed: true },
+            _expires: { type: 'date', indexed: true }
+          },
+          es: {
+            index: `${prefix}sids_v50`,
+            create: {
+              settings: { number_of_shards: 1, number_of_replicas: 0, auto_expand_replicas: '0-1' },
+              mappings: { dynamic_templates: [{ string_template: { match_mapping_type: 'string', mapping: { type: 'keyword' } } }] }
             }
           }
-        ],
-        properties: {
-          _timestamp: { type: 'date' },
-          _expires: { type: 'date' }
+        });
+        await sids.init();
+      } catch (err) {
+        if (DbStore.needed()) {
+          console.log('ERROR - creating the sids store, sessions and v6Compatible=false need it', err);
+          process.exit(1);
         }
+        console.log('WARNING - couldn\'t create the sids store, the cookie key only uses the serverSecret', err.message ?? err);
+        DbStore.#ready.resolve();
+        return;
       }
-    });
-
-    await ESStore.#prune();
+      DbStore.#sids = sids;
+      DbStore.#ready.resolve();
+      await DbStore.#prune();
+      setInterval(() => DbStore.#prune(), 10 * 60 * 1000).unref();
+    }, 100);
   }
 
   // ----------------------------------------------------------------------------
   // Delete expired sids, ignore errors. Older docs only have _timestamp.
   static async #prune () {
-    const now = new Date().getTime();
+    const now = Date.now();
     try {
-      await ESStore.#client.deleteByQuery({
-        index: ESStore.#index,
-        body: {
-          query: {
-            bool: {
-              should: [
-                { range: { _expires: { lte: now } } },
-                { range: { _timestamp: { lte: now - ESStore.#ttl } } }
-              ]
-            }
-          }
-        },
-        timeout: '5m'
-      });
+      await DbStore.#sids.deleteWhere({ $or: [{ _expires: { $lte: now } }, { _timestamp: { $lte: now - DbStore.#ttl } }] });
     } catch (err) { }
   }
 
   // ----------------------------------------------------------------------------
-  destroy (sid, callback) {
-    if (!ESStore.#client) {
-      return ESStore.#memoryStore.destroy(sid, callback);
+  // The cookie salt, made the first time. It has no _timestamp or _expires so it
+  // is never pruned, deleting it and restarting the apps makes a new one.
+  static async cookieSalt () {
+    await DbStore.#ready.promise;
+    if (!DbStore.#sids) { return DbStore.FIXED_SALT; }
+
+    let doc = await DbStore.#sids.get(DbStore.COOKIE_SALT_ID);
+    if (!doc) {
+      try {
+        await DbStore.#sids.put(DbStore.COOKIE_SALT_ID, { salt: crypto.randomBytes(32).toString('hex') }, { createOnly: true });
+      } catch (err) {
+        // another node made it first, use theirs
+        if (err.statusCode !== 409) { throw err; }
+      }
+      doc = await DbStore.#sids.get(DbStore.COOKIE_SALT_ID);
     }
-    ESStore.#client.delete({
-      index: ESStore.#index,
-      id: sid
-    }, (err, response) => {
-      callback();
-    });
+    if (typeof doc?.salt !== 'string') { throw new Error('Bad cookie salt doc'); }
+    return doc.salt;
+  }
+
+  // ----------------------------------------------------------------------------
+  destroy (sid, callback) {
+    DbStore.#ready.promise
+      .then(() => DbStore.#sids.delete(sid, { refresh: false }))
+      .then(() => callback(), () => callback());
   }
 
   // ----------------------------------------------------------------------------
   get (sid, callback) {
-    if (!ESStore.#client) {
-      return ESStore.#memoryStore.get(sid, callback);
-    }
-    ESStore.#client.get({
-      index: ESStore.#index,
-      id: sid
-    }, (err, response) => {
-      if (err) {
-        if (response?.statusCode === 404) {
-          return callback();
-        }
-        return callback(err);
-      }
-
-      const _source = response.body._source;
-      const now = new Date().getTime();
-      if (now - _source._timestamp > ESStore.#ttl || now > (_source._expires ?? Infinity)) {
+    DbStore.#ready.promise.then(() => DbStore.#sids.get(sid)).then((session) => {
+      // a cookie salt is never a session
+      if (!session || sid === DbStore.COOKIE_SALT_ID) { return callback(); }
+      const now = Date.now();
+      if (now - session._timestamp > DbStore.#ttl || now > (session._expires ?? Infinity)) {
         this.destroy(sid, () => {});
         return callback();
       }
-      return callback(err, _source);
-    });
+      return callback(null, session);
+    }, err => callback(err));
   }
 
   // ----------------------------------------------------------------------------
   set (sid, session, callback) {
-    if (!ESStore.#client) {
-      return ESStore.#memoryStore.set(sid, session, callback);
-    }
-    session._timestamp = new Date().getTime();
-    session._expires = session.cookie?.expires ? new Date(session.cookie.expires).getTime() : session._timestamp + ESStore.#ttl;
-    ESStore.#client.index({
-      index: ESStore.#index,
-      id: sid,
-      body: session
-    }, (err, response) => {
-      callback(err);
-    });
+    session._timestamp = Date.now();
+    session._expires = session.cookie?.expires ? new Date(session.cookie.expires).getTime() : session._timestamp + DbStore.#ttl;
+    DbStore.#ready.promise
+      .then(() => DbStore.#sids.put(sid, session, { refresh: false }))
+      .then(() => callback(), err => callback(err));
   }
 }
 // ----------------------------------------------------------------------------
@@ -1847,8 +2173,14 @@ const User = require('../common/user');
 const ArkimeUtil = require('../common/arkimeUtil');
 const ArkimeConfig = require('../common/arkimeConfig');
 
-ArkimeConfig.registerValidated({
+ArkimeConfig.registerSettings({
+  passwordSecret: { secret: true },
+  serverSecret: { secret: true },
+  authClientSecret: { secret: true },
+  requiredAuthHeaderVal: { secret: true },
   userAuthIps: { type: 'cidrs' },
+  v6Compatible: { type: 'bool' },
+  authHeaderJwtVerify: { type: 'bool' },
   // A non numeric skew becomes NaN, and jose compares exp against NaN, which is
   // always false - so an expired token would verify forever
   authJwtClockSkew: { type: 'int', min: 0 }

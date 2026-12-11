@@ -65,20 +65,16 @@
     ],
     "dstOuiCnt" : 1,
     "dstOuterASN" : [
-     "---",
      "AS8100 QuadraNet Enterprises LLC"
     ],
     "dstOuterGEO" : [
-     "US",
      "US"
     ],
     "dstOuterIp" : [
-     "16.0.0.200",
      "192.52.166.154"
     ],
-    "dstOuterIpCnt" : 2,
+    "dstOuterIpCnt" : 1,
     "dstOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "dstPayload8" : "a62c818300010000",
@@ -144,20 +140,16 @@
     ],
     "srcOuiCnt" : 1,
     "srcOuterASN" : [
-     "---",
-     "AS8100 QuadraNet Enterprises LLC"
+     "---"
     ],
     "srcOuterGEO" : [
-     "US",
      "US"
     ],
     "srcOuterIp" : [
-     "16.0.0.200",
-     "192.52.166.154"
+     "16.0.0.200"
     ],
-    "srcOuterIpCnt" : 2,
+    "srcOuterIpCnt" : 1,
     "srcOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "srcPayload8" : "a62c010000010000",

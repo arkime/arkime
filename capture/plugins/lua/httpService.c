@@ -8,11 +8,10 @@
 /******************************************************************************/
 
 
-extern lua_State *Ls[ARKIME_MAX_PACKET_THREADS];
-extern ArkimeSession_t moluaFakeSessions[ARKIME_MAX_PACKET_THREADS];
 
 typedef struct {
     long ref;
+    int  serverRef;
     int  thread;
     int code;
     uint8_t *data;
@@ -20,7 +19,7 @@ typedef struct {
 } LuaHttp_t;
 
 /******************************************************************************/
-LOCAL void *checkMHS (lua_State *L, int index)
+LOCAL void *checkMHS(lua_State *L, int index)
 {
     void **pmhs, *mhs;
     luaL_checktype(L, index, LUA_TUSERDATA);
@@ -35,7 +34,7 @@ LOCAL void *checkMHS (lua_State *L, int index)
     return mhs;
 }
 /******************************************************************************/
-LOCAL void *pushMHS (lua_State *L, void *mhs)
+LOCAL void *pushMHS(lua_State *L, void *mhs)
 {
     void **pmhs = (void **)lua_newuserdata(L, sizeof(void *));
     *pmhs = mhs;
@@ -49,6 +48,14 @@ LOCAL int MHS_new(lua_State *L)
 {
     if (lua_gettop(L) != 3 || !lua_isstring(L, 1) || !lua_isinteger(L, 2) || !lua_isinteger(L, 3)) {
         return luaL_error(L, "usage: <hosts:ports> <maxConnections> <maxRequests>");
+    }
+
+    // arkime_http_create_server exits capture when there isn't a single endpoint
+    const char *h = lua_tostring(L, 1);
+    while (*h == ',' || g_ascii_isspace(*h))
+        h++;
+    if (!*h) {
+        return luaL_error(L, "hosts:ports doesn't have an endpoint");
     }
 
     void *server = arkime_http_create_server(lua_tostring(L, 1), lua_tointeger(L, 2), lua_tointeger(L, 3), 0);
@@ -72,6 +79,7 @@ LOCAL void mhs_http_response_cb_process(ArkimeSession_t *UNUSED(session), gpoint
     }
 
     luaL_unref(L, LUA_REGISTRYINDEX, lhttp->ref);
+    luaL_unref(L, LUA_REGISTRYINDEX, lhttp->serverRef);
     arkime_http_free_response(lhttp->data);
     ARKIME_TYPE_FREE(LuaHttp_t, lhttp);
 }
@@ -98,31 +106,41 @@ LOCAL int MHS_request(lua_State *L)
 
     void *server = checkMHS(L, 1);
 
-    int data_len = lua_rawlen(L, 4);
+    // The response is delivered on the packet thread that owns this interpreter.
+    // Scripts are also loaded into the reader interpreters, which have none.
+    const int thread = molua_packet_thread(L);
+    if (thread < 0) {
+        lua_pushboolean(L, FALSE);
+        return 1;
+    }
+
+    // A number is only a string, with a length, once it has been converted
+    size_t data_len, key_len;
+    const char *body = lua_tolstring(L, 4, &data_len);
+    const char *key = lua_tolstring(L, 3, &key_len);
     char *data;
 
     if (data_len > 0) {
         data = arkime_http_get_buffer(data_len);
-        memcpy(data, lua_tostring(L, 4), data_len);
+        memcpy(data, body, data_len);
     } else {
         data = NULL;
-    }
-
-    int thread;
-    for (thread = 0; thread < config.packetThreads; thread++) {
-        if (L == Ls[thread])
-            break;
     }
 
     LuaHttp_t *lhttp = ARKIME_TYPE_ALLOC(LuaHttp_t);
     lhttp->ref = luaL_ref(L, LUA_REGISTRYINDEX);
     lhttp->thread = thread;
 
+    // The request uses the server until it is answered, so the service can't be collected, which
+    // frees the server, just because the script dropped it right after making the request
+    lua_pushvalue(L, 1);
+    lhttp->serverRef = luaL_ref(L, LUA_REGISTRYINDEX);
+
     gboolean result;
     result = arkime_http_send(server,
                               lua_tostring(L, 2),   // method
-                              lua_tostring(L, 3),   // key
-                              lua_rawlen(L, 3),     // key_len
+                              key,
+                              key_len,
                               data,
                               data_len,
                               NULL,
@@ -134,6 +152,7 @@ LOCAL int MHS_request(lua_State *L)
     if (result != 0) {
         // Request dropped, the callback will never fire
         luaL_unref(L, LUA_REGISTRYINDEX, lhttp->ref);
+        luaL_unref(L, LUA_REGISTRYINDEX, lhttp->serverRef);
         ARKIME_TYPE_FREE(LuaHttp_t, lhttp);
     }
 
@@ -153,7 +172,7 @@ LOCAL int MHS_gc(lua_State *L)
     return 0;
 }
 /******************************************************************************/
-LOCAL int MHS_tostring (lua_State *L)
+LOCAL int MHS_tostring(lua_State *L)
 {
     lua_pushfstring(L, "ArkimeHttpService: %p", lua_touserdata(L, 1));
     return 1;

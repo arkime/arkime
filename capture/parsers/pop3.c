@@ -14,11 +14,42 @@ typedef struct {
     uint8_t   inNtlmAuth;
     uint8_t   ntlmCount;
     uint8_t   done;
+    uint8_t   startTls;     // 1 client sent STLS, 2 server said +OK
+    uint8_t   startTlsSkip; // replies still owed for commands pipelined before the STLS
+    uint8_t   pending;      // client lines since the server last said anything
 } POP3Info_t;
 
 /******************************************************************************/
 LOCAL void pop3_process_line(POP3Info_t *pop3, ArkimeSession_t *session, const char *line, int len, int which)
 {
+    /* Client: "STLS" (RFC 2595), the TLS handshake starts after the server's
+     * +OK. Replies have no tag to match to their command, so count the client
+     * lines the server hasn't answered yet, commands pipelined before the STLS,
+     * and let that many replies go by before the one that decides */
+    if (which != pop3->serverWhich) {
+        const uint8_t pending = pop3->pending;
+        if (pop3->pending < 255)
+            pop3->pending++;
+
+        if (len >= 4 && strncasecmp(line, "STLS", 4) == 0 && (len == 4 || isspace((unsigned char)line[4]))) {
+            arkime_session_add_tag(session, "pop3:starttls");
+            pop3->startTls = 1;
+            pop3->startTlsSkip = pending;
+            return;
+        }
+    } else {
+        pop3->pending = 0;
+
+        const gboolean ok = len >= 3 && memcmp(line, "+OK", 3) == 0;
+        if (pop3->startTls == 1 && (ok || (len >= 4 && memcmp(line, "-ERR", 4) == 0))) {
+            if (pop3->startTlsSkip == 0) {
+                pop3->startTls = ok ? 2 : 0;
+                return;
+            }
+            pop3->startTlsSkip--;
+        }
+    }
+
     /* Client: "AUTH NTLM [<base64>]" */
     if (which != pop3->serverWhich && len >= 9 &&
         strncasecmp(line, "AUTH NTLM", 9) == 0) {
@@ -68,6 +99,12 @@ LOCAL int pop3_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
 {
     POP3Info_t *pop3 = uw;
     GString *line = pop3->line[which];
+
+    /* After an accepted STLS the TLS handshake follows, hand it to the
+     * classifiers so the TLS parser takes over. Anything else is still parsed
+     * as POP3 until the handshake shows up */
+    if (pop3->startTls == 2 && arkime_parsers_classify_starttls(session, data, remaining, which))
+        return ARKIME_PARSER_UNREGISTER;
 
     while (remaining > 0) {
         const uint8_t *lineEnd = memchr(data, '\n', remaining);

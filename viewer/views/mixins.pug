@@ -11,25 +11,57 @@ mixin clickableValue(expr, value, parse, session)
   else
     | &nbsp;
 
-mixin clickableLabelBody(field, title)
-  b-dropdown-item(@click=`exportUnique(${vueStr(field)}, 0)`)
-    | {{ $t('sessions.exportUnique', {name: !{vueStr(title)}} ) }}
-  b-dropdown-item(@click=`exportUnique(${vueStr(field)}, 1)`)
-    | {{ $t('sessions.exportUniqueCounts', {name: !{vueStr(title)}} ) }}
-  b-dropdown-item(@click=`openSpiGraph(${vueStr(field)})`)
-    | {{ $t('sessions.openSpiGraph', {name: !{vueStr(title)}} ) }}
-  b-dropdown-item(@click=`toggleColVis(${vueStr(field)})`)
-    | {{ $t('sessions.toggleColumn', {name: !{vueStr(title)}} ) }}
-  b-dropdown-item(@click=`toggleInfoVis(${vueStr(field)})`)
-    | {{ $t('sessions.toggleInfoColumn', {name: !{vueStr(title)}} ) }}
-  b-dropdown-item(@click=`fieldExists(${vueStr(field)}, '==')`)
-    | {{ $t('sessions.addExists', {name: !{vueStr(title)}} ) }}
+//- a label for a field: its short name in the page's language from the
+//- *.i18n.json files, else the title
+mixin fieldText(expr, title)
+  span(v-text=`fieldLabel(${vueStr(expr)}, ${vueStr(title)})`)
 
-//- Method to add a menu to field labels
-mixin clickableLabel(field, title)
-  b-dropdown.clickable-label(size="sm", text=title, variant="default")
-    +clickableLabelBody(field, title)
-    +clickableFieldActions(field, true)
+//- text a view shows that isn't a field's name: the *.i18n.json files'
+//- strings in the page's language, else the English text. params fill its
+//- {name}s, so each language can put them where its word order wants them
+mixin viewText(key, text, params)
+  if params
+    - var vueParams = '{' + Object.keys(params).map((k) => `${vueStr(k)}: ${vueStr(params[k])}`).join(', ') + '}'
+    span(v-text=`viewText(${vueStr(key)}, ${vueStr(text)}, ${vueParams})`)
+  else
+    span(v-text=`viewText(${vueStr(key)}, ${vueStr(text)})`)
+
+//- a label's text: the field's short name, or its full name ({Group} {Name})
+//- in a card of another group, where sessionDetail.pug sets fullLabels
+- function labelText (field, title) { return `${(typeof fullLabels !== 'undefined' && fullLabels) ? 'fieldName' : 'fieldLabel'}(${vueStr(field)}, ${vueStr(title)})`; }
+
+//- a session detail card's title, see viewText; a line with it starts a card
+//- like a div.sessionDetailMeta.bold one does (viewer.js sessionDetailCard)
+mixin sectionTitle(key, title)
+  h4.session-card-title(v-text=`viewText(${vueStr(key)}, ${vueStr(title)})`)
+
+mixin clickableLabelBody(field, title)
+  //- the field's full name in the page's language when it has one, a menu
+  //- item has no card around it to say which SOCKS or DNS field it is
+  - var label = `fieldName(${vueStr(field)}, ${vueStr(title)})`
+  v-list-item(@click=`exportUnique(${vueStr(field)}, 0)`)
+    | {{ $t('sessions.exportUnique', {name: !{label}} ) }}
+  v-list-item(@click=`exportUnique(${vueStr(field)}, 1)`)
+    | {{ $t('sessions.exportUniqueCounts', {name: !{label}} ) }}
+  v-list-item(@click=`openSpiGraph(${vueStr(field)})`)
+    | {{ $t('sessions.openSpiGraph', {name: !{label}} ) }}
+  v-list-item(@click=`toggleColVis(${vueStr(field)})`)
+    | {{ $t('sessions.toggleColumn', {name: !{label}} ) }}
+  v-list-item(@click=`toggleInfoVis(${vueStr(field)})`)
+    | {{ $t('sessions.toggleInfoColumn', {name: !{label}} ) }}
+  v-list-item(@click=`fieldExists(${vueStr(field)}, '==')`)
+    | {{ $t('sessions.addExists', {name: !{label}} ) }}
+
+//- Method to add a menu to field labels. key, for a label inside a row such
+//- as DNS's Query: Type .. Class .., shows the view's own word for it instead
+mixin clickableLabel(field, title, key)
+  - var label = key ? `viewText(${vueStr(key)}, ${vueStr(title)})` : labelText(field, title)
+  v-menu
+    template(#activator="{ props: activatorProps }")
+      button.clickable-label(v-bind="activatorProps" type="button" v-text=label)
+    v-list.clickable-label-menu(density="compact")
+      +clickableLabelBody(field, title)
+      +clickableFieldActions(field, true)
 
 //- Display a clickable field action in the field menu
 mixin clickableFieldActions(fieldExpr, sep)
@@ -61,8 +93,8 @@ mixin arrayList(container, field, title, expr, extra, max, session)
           else
             +clickableValue(expr, value, null, session)
         if (container[field].length > max)
-          |<a class="cursor-pointer show-more-items" @click="showFewerItems($event)">less...</a></span>
-          a.cursor-pointer.show-more-items(@click="showMoreItems($event)") more...
+          |<a class="cursor-pointer show-more-items" @click="showFewerItems($event)" v-text="$t('common.less')"></a></span>
+          a.cursor-pointer.show-more-items(@click="showMoreItems($event)" v-text="$t('common.more')")
       if (extra)
         |!{extra}
       div(style="display:inline;") &nbsp;
@@ -129,51 +161,65 @@ mixin ipPrint(session, ipstr, port, geo, as, rir, expr, full, region, city)
 
 //- Standard method to print ip info with commas
 mixin ipArrayList(container, field, title, expr, max)
+  //- the IP field and the GEO, ASN and RIR fields capture makes from it
+  //- (capture/field.c): ip.X has country.X, asn.X and rir.X, any other IP
+  //- field <exp>.country, .asn and .rir. The dns and email views pass just X.
+  - var ipShort = expr.startsWith('ip.') ? expr.slice(3) : ((field == 'ip' && !expr.endsWith('.ip')) ? expr : undefined)
+  - var ipExpr = ipShort !== undefined ? 'ip.' + ipShort : expr
+  - var ipDerived = function (kind) { return ipShort !== undefined ? kind + '.' + ipShort : expr + '.' + kind; }
+  //- ipPrint's way of saying the same: X and not full, or the expression and full
+  - var ipPrintExpr = ipShort !== undefined ? ipShort : expr
+  - var ipPrintFull = ipShort === undefined
+  //- the label's text, and the field's full name for its menu
+  - var labelShown = labelText(ipExpr, title)
+  - var label = `fieldName(${vueStr(ipExpr)}, ${vueStr(title)})`
   if (!max)
     - max = 25
   if (container[field])
     dt
-      b-dropdown.clickable-label(text=title, size="sm", variant="default")
-        b-dropdown-item(@click=`exportUnique(${vueStr(expr)}, 0)`)
-          | {{ $t('sessions.exportUnique', {name: !{vueStr(title)}} ) }}
-        b-dropdown-item(@click=`exportUnique(${vueStr(expr)}, 1)`)
-          | {{ $t('sessions.exportUniqueCounts', {name: !{vueStr(title)}} ) }}
-        b-dropdown-item(@click=`openSpiGraph(${vueStr(expr)})`)
-          | {{ $t('sessions.openSpiGraph', {name: !{vueStr(title)}} ) }}
-        b-dropdown-divider
-        b-dropdown-item(@click=`exportUnique(${vueStr(expr + '.country')}, 0)`)
-          | {{ $t('sessions.exportUniqueCountry', {name: !{vueStr(title)}} ) }}
-        b-dropdown-item(@click=`exportUnique(${vueStr(expr + '.country')}, 1)`)
-          | {{ $t('sessions.exportUniqueCountryCounts', {name: !{vueStr(title)}} ) }}
-        b-dropdown-item(@click=`openSpiGraph(${vueStr(expr + '.country')})`)
-          | {{ $t('sessions.openSpiGraphCountry', {name: !{vueStr(title)}} ) }}
-        b-dropdown-divider
-        b-dropdown-item(@click=`exportUnique(${vueStr(expr + '.asn')}, 0)`)
-          | {{ $t('sessions.exportUniqueASN', {name: !{vueStr(title)}} ) }}
-        b-dropdown-item(@click=`exportUnique(${vueStr(expr + '.asn')}, 1)`)
-          | {{ $t('sessions.exportUniqueASNCounts', {name: !{vueStr(title)}} ) }}
-        b-dropdown-item(@click=`openSpiGraph(${vueStr(expr + '.asn')})`)
-          | {{ $t('sessions.openSpiGraphASN', {name: !{vueStr(title)}} ) }}
-        b-dropdown-divider
-        b-dropdown-item(@click=`exportUnique(${vueStr(expr + '.rir')}, 0)`)
-          | {{ $t('sessions.exportUniqueRIR', {name: !{vueStr(title)}} ) }}
-        b-dropdown-item(@click=`exportUnique(${vueStr(expr + '.rir')}, 1)`)
-          | {{ $t('sessions.exportUniqueRIRCounts', {name: !{vueStr(title)}} ) }}
-        b-dropdown-item(@click=`openSpiGraph(${vueStr(expr + '.rir')})`)
-          | {{ $t('sessions.openSpiGraphRIR', {name: !{vueStr(title)}} ) }}
-        b-dropdown-divider
-        b-dropdown-item(@click=`fieldExists(${vueStr(expr)}, '==')`)
-          | {{ $t('sessions.addExists', {name: !{vueStr(title)}} ) }}
-
+      v-menu
+        template(#activator="{ props: activatorProps }")
+          button.clickable-label(v-bind="activatorProps" type="button" v-text=labelShown)
+        v-list.clickable-label-menu(density="compact")
+          v-list-item(@click=`exportUnique(${vueStr(ipExpr)}, 0)`)
+            | {{ $t('sessions.exportUnique', {name: !{label}} ) }}
+          v-list-item(@click=`exportUnique(${vueStr(ipExpr)}, 1)`)
+            | {{ $t('sessions.exportUniqueCounts', {name: !{label}} ) }}
+          v-list-item(@click=`openSpiGraph(${vueStr(ipExpr)})`)
+            | {{ $t('sessions.openSpiGraph', {name: !{label}} ) }}
+          v-divider
+          v-list-item(@click=`exportUnique(${vueStr(ipDerived('country'))}, 0)`)
+            | {{ $t('sessions.exportUniqueCountry', {name: !{label}} ) }}
+          v-list-item(@click=`exportUnique(${vueStr(ipDerived('country'))}, 1)`)
+            | {{ $t('sessions.exportUniqueCountryCounts', {name: !{label}} ) }}
+          v-list-item(@click=`openSpiGraph(${vueStr(ipDerived('country'))})`)
+            | {{ $t('sessions.openSpiGraphCountry', {name: !{label}} ) }}
+          v-divider
+          v-list-item(@click=`exportUnique(${vueStr(ipDerived('asn'))}, 0)`)
+            | {{ $t('sessions.exportUniqueASN', {name: !{label}} ) }}
+          v-list-item(@click=`exportUnique(${vueStr(ipDerived('asn'))}, 1)`)
+            | {{ $t('sessions.exportUniqueASNCounts', {name: !{label}} ) }}
+          v-list-item(@click=`openSpiGraph(${vueStr(ipDerived('asn'))})`)
+            | {{ $t('sessions.openSpiGraphASN', {name: !{label}} ) }}
+          v-divider
+          v-list-item(@click=`exportUnique(${vueStr(ipDerived('rir'))}, 0)`)
+            | {{ $t('sessions.exportUniqueRIR', {name: !{label}} ) }}
+          v-list-item(@click=`exportUnique(${vueStr(ipDerived('rir'))}, 1)`)
+            | {{ $t('sessions.exportUniqueRIRCounts', {name: !{label}} ) }}
+          v-list-item(@click=`openSpiGraph(${vueStr(ipDerived('rir'))})`)
+            | {{ $t('sessions.openSpiGraphRIR', {name: !{label}} ) }}
+          v-divider
+          v-list-item(@click=`fieldExists(${vueStr(ipExpr)}, '==')`)
+            | {{ $t('sessions.addExists', {name: !{label}} ) }}
     dd
       - fieldShort = (field.endsWith("Ip") ? field.slice(0, -2) : field)
       each ip,i in container[field]
         if (i == max)
           |<span style="display:none">
         if (field == "ip")
-          +ipPrint(container, container.ip[i], undefined, (container.GEO?container.GEO[i]:null), (container.ASN?container.ASN[i]:null), (container.RIR?container.RIR[i]:null), expr, expr.endsWith(".ip"))
+          +ipPrint(container, container.ip[i], undefined, (container.GEO?container.GEO[i]:null), (container.ASN?container.ASN[i]:null), (container.RIR?container.RIR[i]:null), ipPrintExpr, ipPrintFull)
         else
-          +ipPrint(container, container[field][i], undefined, (container[fieldShort + "GEO"]?container[fieldShort + "GEO"][i]:null), (container[fieldShort + "ASN"]?container[fieldShort + "ASN"][i]:null), (container[fieldShort + "RIR"]?container[fieldShort + "RIR"][i]:null), expr, true)
+          +ipPrint(container, container[field][i], undefined, (container[fieldShort + "GEO"]?container[fieldShort + "GEO"][i]:null), (container[fieldShort + "ASN"]?container[fieldShort + "ASN"][i]:null), (container[fieldShort + "RIR"]?container[fieldShort + "RIR"][i]:null), ipPrintExpr, ipPrintFull)
       if (container[field].length > max)
         |</span>
         a.cursor-pointer.show-more-items &hellip;
@@ -203,47 +249,56 @@ mixin printHeader(inHeaderNames, inHeaderValues, expr)
   - headerNames = Object.keys(headers)
   for headerName in headerNames
     dt
-      b-dropdown.clickable-label(size="sm", text=headerName, variant="default")
-        b-dropdown-item(@click=`exportUnique(${vueStr(expr)}, 1)`)
-          | {{ $t('sessions.exportUniqueHeader') }}
+      v-menu
+        template(#activator="{ props: activatorProps }")
+          button.clickable-label(v-bind="activatorProps" type="button" v-text=vueStr(headerName))
+        v-list.clickable-label-menu(density="compact")
+          v-list-item(@click=`exportUnique(${vueStr(expr)}, 1)`)
+            | {{ $t('sessions.exportUniqueHeader') }}
     - var headerValues = Array.from (headers[headerName]);
     dd
       each headerValue,i in headerValues
         +clickableValue(expr, headerValue)
 
 mixin ipArrayListDNS(container, field, title, expr, max)
+  //- the label's text, and the field's full name for its menu
+  - var labelShown = labelText('ip.' + expr, title)
+  - var label = `fieldName(${vueStr('ip.' + expr)}, ${vueStr(title)})`
   if (!max)
     - max = 25
   if (container[field+ "Ip"])
     dt
-      b-dropdown.clickable-label(text=title, size="sm", variant="default")
-        b-dropdown-item(@click=`exportUnique(${vueStr('ip.' + expr)}, 0)`)
-          | {{ $t('sessions.exportUnique', {name: !{vueStr(title)}} ) }}
-        b-dropdown-item(@click=`exportUnique(${vueStr('ip.' + expr)}, 1)`)
-          | {{ $t('sessions.exportUniqueCounts', {name: !{vueStr(title)}} ) }}
-        b-dropdown-item(@click=`openSpiGraph(${vueStr('ip.' + expr)})`)
-          | {{ $t('sessions.openSpiGraph', {name: !{vueStr(title)}} ) }}
-        b-dropdown-divider
-        b-dropdown-item(@click=`exportUnique(${vueStr('country.' + expr)}, 0)`)
-          | {{ $t('sessions.exportUniqueCountry', {name: !{vueStr(title)}} ) }}
-        b-dropdown-item(@click=`exportUnique(${vueStr('country.' + expr)}, 1)`)
-          | {{ $t('sessions.exportUniqueCountryCounts', {name: !{vueStr(title)}} ) }}
-        b-dropdown-item(@click=`openSpiGraph(${vueStr('country.' + expr)})`)
-          | {{ $t('sessions.openSpiGraphCountry', {name: !{vueStr(title)}} ) }}
-        b-dropdown-divider
-        b-dropdown-item(@click=`exportUnique(${vueStr('asn.' + expr)}, 0)`)
-          | {{ $t('sessions.exportUniqueASN', {name: !{vueStr(title)}} ) }}
-        b-dropdown-item(@click=`exportUnique(${vueStr('asn.' + expr)}, 1)`)
-          | {{ $t('sessions.exportUniqueASNCounts', {name: !{vueStr(title)}} ) }}
-        b-dropdown-item(@click=`openSpiGraph(${vueStr('asn.' + expr)})`)
-          | {{ $t('sessions.openSpiGraphASN', {name: !{vueStr(title)}} ) }}
-        b-dropdown-divider
-        b-dropdown-item(@click=`exportUnique(${vueStr('rir.' + expr)}, 0)`)
-          | {{ $t('sessions.exportUniqueRIR', {name: !{vueStr(title)}} ) }}
-        b-dropdown-item(@click=`exportUnique(${vueStr('rir.' + expr)}, 1)`)
-          | {{ $t('sessions.exportUniqueRIRCounts', {name: !{vueStr(title)}} ) }}
-        b-dropdown-item(@click=`openSpiGraph(${vueStr('rir.' + expr)})`)
-          | {{ $t('sessions.openSpiGraphRIR', {name: !{vueStr(title)}} ) }}
+      v-menu
+        template(#activator="{ props: activatorProps }")
+          button.clickable-label(v-bind="activatorProps" type="button" v-text=labelShown)
+        v-list.clickable-label-menu(density="compact")
+          v-list-item(@click=`exportUnique(${vueStr('ip.' + expr)}, 0)`)
+            | {{ $t('sessions.exportUnique', {name: !{label}} ) }}
+          v-list-item(@click=`exportUnique(${vueStr('ip.' + expr)}, 1)`)
+            | {{ $t('sessions.exportUniqueCounts', {name: !{label}} ) }}
+          v-list-item(@click=`openSpiGraph(${vueStr('ip.' + expr)})`)
+            | {{ $t('sessions.openSpiGraph', {name: !{label}} ) }}
+          v-divider
+          v-list-item(@click=`exportUnique(${vueStr('country.' + expr)}, 0)`)
+            | {{ $t('sessions.exportUniqueCountry', {name: !{label}} ) }}
+          v-list-item(@click=`exportUnique(${vueStr('country.' + expr)}, 1)`)
+            | {{ $t('sessions.exportUniqueCountryCounts', {name: !{label}} ) }}
+          v-list-item(@click=`openSpiGraph(${vueStr('country.' + expr)})`)
+            | {{ $t('sessions.openSpiGraphCountry', {name: !{label}} ) }}
+          v-divider
+          v-list-item(@click=`exportUnique(${vueStr('asn.' + expr)}, 0)`)
+            | {{ $t('sessions.exportUniqueASN', {name: !{label}} ) }}
+          v-list-item(@click=`exportUnique(${vueStr('asn.' + expr)}, 1)`)
+            | {{ $t('sessions.exportUniqueASNCounts', {name: !{label}} ) }}
+          v-list-item(@click=`openSpiGraph(${vueStr('asn.' + expr)})`)
+            | {{ $t('sessions.openSpiGraphASN', {name: !{label}} ) }}
+          v-divider
+          v-list-item(@click=`exportUnique(${vueStr('rir.' + expr)}, 0)`)
+            | {{ $t('sessions.exportUniqueRIR', {name: !{label}} ) }}
+          v-list-item(@click=`exportUnique(${vueStr('rir.' + expr)}, 1)`)
+            | {{ $t('sessions.exportUniqueRIRCounts', {name: !{label}} ) }}
+          v-list-item(@click=`openSpiGraph(${vueStr('rir.' + expr)})`)
+            | {{ $t('sessions.openSpiGraphRIR', {name: !{label}} ) }}
     dd
       each ip,i in container[field + "Ip"]
         if (i == max)

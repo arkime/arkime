@@ -1,8 +1,11 @@
 if (session.krb5)
-  div.sessionDetailMeta.bold krb5
+  +sectionTitle("krb5.title", "Kerberos")
   dl.sessionDetailMeta
     +arrayList(session.krb5, "realm", "Realm", "krb5.realm")
     +arrayList(session.krb5, "cname", "cname", "krb5.cname")
     +arrayList(session.krb5, "sname", "sname", "krb5.sname")
     +arrayList(session.krb5, "etype", "Encryption Type", "krb5.etype")
     +arrayList(session.krb5, "error", "Error Code", "krb5.error")
+    +arrayList(session.krb5, "msgType", "Message Type", "krb5.msgType")
+    +arrayList(session.krb5, "options", "KDC Options", "krb5.options")
+    +arrayList(session.krb5, "ticketEtype", "Ticket Encryption Type", "krb5.ticketEtype")

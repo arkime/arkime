@@ -1,0 +1,177 @@
+{
+  "en": {
+    "groups": {
+      "mysql": "MySQL"
+    },
+    "fields": {
+      "mysql.user": {
+        "name": "User"
+      },
+      "mysql.ver": {
+        "name": "Version"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "mysql": "MySQL"
+    },
+    "fields": {
+      "mysql.user": {
+        "name": "Benutzer",
+        "help": "MySQL-Benutzername"
+      },
+      "mysql.ver": {
+        "name": "Version",
+        "help": "MySQL-Serverversionszeichenfolge"
+      }
+    },
+    "strings": {
+      "mysql.title": "MySQL"
+    }
+  },
+  "es": {
+    "groups": {
+      "mysql": "MySQL"
+    },
+    "fields": {
+      "mysql.user": {
+        "name": "Usuario",
+        "help": "Nombre de usuario de MySQL"
+      },
+      "mysql.ver": {
+        "name": "Versión",
+        "help": "Cadena de versión del servidor MySQL"
+      }
+    },
+    "strings": {
+      "mysql.title": "MySQL"
+    }
+  },
+  "et": {
+    "groups": {
+      "mysql": "MySQL"
+    },
+    "fields": {
+      "mysql.user": {
+        "name": "Kasutaja",
+        "help": "MySQL-i kasutajanimi"
+      },
+      "mysql.ver": {
+        "name": "Versioon",
+        "help": "MySQL-serveri versioonistring"
+      }
+    },
+    "strings": {
+      "mysql.title": "MySQL"
+    }
+  },
+  "fr": {
+    "groups": {
+      "mysql": "MySQL"
+    },
+    "fields": {
+      "mysql.user": {
+        "name": "Utilisateur",
+        "help": "Nom d'utilisateur MySQL"
+      },
+      "mysql.ver": {
+        "name": "Version",
+        "help": "Chaîne de version du serveur MySQL"
+      }
+    },
+    "strings": {
+      "mysql.title": "MySQL"
+    }
+  },
+  "ja": {
+    "groups": {
+      "mysql": "MySQL"
+    },
+    "fields": {
+      "mysql.user": {
+        "name": "ユーザー",
+        "help": "MySQL ユーザー名"
+      },
+      "mysql.ver": {
+        "name": "バージョン",
+        "help": "MySQL サーバーバージョン文字列"
+      }
+    },
+    "strings": {
+      "mysql.title": "MySQL"
+    }
+  },
+  "ko": {
+    "groups": {
+      "mysql": "MySQL"
+    },
+    "fields": {
+      "mysql.user": {
+        "name": "사용자",
+        "help": "MySQL 사용자 이름"
+      },
+      "mysql.ver": {
+        "name": "버전",
+        "help": "MySQL 서버 버전 문자열"
+      }
+    },
+    "strings": {
+      "mysql.title": "MySQL"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "mysql": "MySQL"
+    },
+    "fields": {
+      "mysql.user": {
+        "name": "Usuário",
+        "help": "Nome de usuário MySQL"
+      },
+      "mysql.ver": {
+        "name": "Versão",
+        "help": "String da versão do servidor MySQL"
+      }
+    },
+    "strings": {
+      "mysql.title": "MySQL"
+    }
+  },
+  "zh": {
+    "groups": {
+      "mysql": "MySQL"
+    },
+    "fields": {
+      "mysql.user": {
+        "name": "用户",
+        "help": "MySQL 用户名"
+      },
+      "mysql.ver": {
+        "name": "版本",
+        "help": "MySQL 服务器版本字符串"
+      }
+    },
+    "strings": {
+      "mysql.title": "MySQL"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "mysql": "MySQLay"
+    },
+    "fields": {
+      "mysql.user": {
+        "name": "Userway",
+        "help": "MySQLay userway amenay"
+      },
+      "mysql.ver": {
+        "name": "Ersionvay",
+        "help": "MySQLay erversay ersionvay ingstray"
+      }
+    },
+    "strings": {
+      "mysql.title": "MySQLay"
+    }
+  }
+}

@@ -43,27 +43,45 @@ function protoName (value) {
   return String(value || 'none').toLowerCase();
 }
 
+// English for what validate refuses, the other languages are the messages in notifier.snmp.i18n.json
+const MESSAGES = {
+  v3UserRequired: 'Security username is required for SNMPv3',
+  v3AuthUnknown: 'Unknown SNMPv3 auth protocol',
+  v3PrivUnknown: 'Unknown SNMPv3 privacy protocol',
+  v3AuthKeyNoProtocol: 'SNMPv3 auth key is set but auth protocol is none',
+  v3AuthNeedsKey: 'SNMPv3 auth protocol needs an auth key',
+  v3PrivKeyNoProtocol: 'SNMPv3 privacy key is set but privacy protocol is none',
+  v3PrivNeedsKey: 'SNMPv3 privacy protocol needs a privacy key',
+  v3PrivNeedsAuth: 'SNMPv3 privacy needs an auth protocol',
+  versionInvalid: 'Version must be 1, 2c, or 3',
+  communityRequired: 'Community string is required for SNMPv1/v2c'
+};
+
+function refused (key) {
+  return { key, text: MESSAGES[key] };
+}
+
 // SNMPv3 settings that don't add up used to quietly send noAuthNoPriv traps, refuse them instead.
-// Returns an error string, or undefined when ok.
+// Returns { key, text } with a MESSAGES key and its English text, or undefined when ok.
 function checkV3 (config) {
-  if (!config.v3User) { return 'Security username is required for SNMPv3'; }
+  if (!config.v3User) { return refused('v3UserRequired'); }
   const auth = protoName(config.v3AuthProtocol);
   const priv = protoName(config.v3PrivProtocol);
-  if (!AUTH_PROTOCOLS.has(auth)) { return 'Unknown SNMPv3 auth protocol'; }
-  if (!PRIV_PROTOCOLS.has(priv)) { return 'Unknown SNMPv3 privacy protocol'; }
-  if (auth === 'none' && config.v3AuthKey) { return 'SNMPv3 auth key is set but auth protocol is none'; }
-  if (auth !== 'none' && !config.v3AuthKey) { return 'SNMPv3 auth protocol needs an auth key'; }
-  if (priv === 'none' && config.v3PrivKey) { return 'SNMPv3 privacy key is set but privacy protocol is none'; }
-  if (priv !== 'none' && !config.v3PrivKey) { return 'SNMPv3 privacy protocol needs a privacy key'; }
-  if (priv !== 'none' && auth === 'none') { return 'SNMPv3 privacy needs an auth protocol'; }
+  if (!AUTH_PROTOCOLS.has(auth)) { return refused('v3AuthUnknown'); }
+  if (!PRIV_PROTOCOLS.has(priv)) { return refused('v3PrivUnknown'); }
+  if (auth === 'none' && config.v3AuthKey) { return refused('v3AuthKeyNoProtocol'); }
+  if (auth !== 'none' && !config.v3AuthKey) { return refused('v3AuthNeedsKey'); }
+  if (priv === 'none' && config.v3PrivKey) { return refused('v3PrivKeyNoProtocol'); }
+  if (priv !== 'none' && !config.v3PrivKey) { return refused('v3PrivNeedsKey'); }
+  if (priv !== 'none' && auth === 'none') { return refused('v3PrivNeedsAuth'); }
 }
 
 // Everything sendSnmpAlert would refuse, so the settings page refuses it first
 exports.validate = function (config) {
   const version = getVersion(config);
-  if (version === undefined) { return 'Version must be 1, 2c, or 3'; }
+  if (version === undefined) { return refused('versionInvalid'); }
   if (version === snmp.Version3) { return checkV3(config); }
-  if (!config.community) { return 'Community string is required for SNMPv1/v2c'; }
+  if (!config.community) { return refused('communityRequired'); }
 };
 
 // Default enterprise OID for Arkime Parliament alerts
@@ -109,8 +127,10 @@ exports.init = function (api) {
       description: 'SNMPv3 privacy/encryption key/passphrase'
     }, {
       name: 'trapOid',
-      description: `Enterprise-specific trap OID (default: ${DEFAULT_TRAP_OID})`
+      description: `Enterprise-specific trap OID (default: ${DEFAULT_TRAP_OID})`,
+      descriptionParams: { oid: DEFAULT_TRAP_OID }
     }],
+    messages: MESSAGES,
     sendAlert: exports.sendSnmpAlert,
     validate: exports.validate
   });
@@ -126,7 +146,7 @@ exports.sendSnmpAlert = function (config, message, links, cb) {
   // Notifiers saved before validate existed could still have a bad combination
   const error = exports.validate(config);
   if (error) {
-    if (cb) { cb({ errors: { snmp: error } }); }
+    if (cb) { cb({ errors: { snmp: error.text } }); }
     return;
   }
   const version = getVersion(config);

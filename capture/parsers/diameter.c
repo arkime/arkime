@@ -16,6 +16,9 @@ LOCAL int cmdCodeField;
 LOCAL int appIdField;
 LOCAL int resultCodeField;
 
+#define DIAMETER_FLAG_CER_TLS 0x01  // the CER offered TLS
+#define DIAMETER_FLAG_TLS     0x02  // the CEA chose it, TLS follows
+
 #define DIAMETER_MAX_MSG_LEN 8192
 
 // Common Diameter command codes (RFC 6733)
@@ -136,7 +139,7 @@ LOCAL const char *diameter_app_name(uint32_t appId)
 
 /******************************************************************************/
 // Parse AVPs from Diameter message
-LOCAL void diameter_parse_avps(ArkimeSession_t *session, const uint8_t *data, int len)
+LOCAL void diameter_parse_avps(ArkimeSession_t *session, const uint8_t *data, int len, uint32_t *inbandSecurity)
 {
     BSB bsb;
     BSB_INIT(bsb, data, len);
@@ -194,6 +197,10 @@ LOCAL void diameter_parse_avps(ArkimeSession_t *session, const uint8_t *data, in
         case 296: // Origin-Realm
             arkime_field_string_add(originRealmField, session, (char *)avpData, dataLen, TRUE);
             break;
+        case 299: // Inband-Security-Id, 1 is TLS. A CER can list several, TLS anywhere in the list counts
+            if (dataLen == 4 && *inbandSecurity != 1)
+                *inbandSecurity = (avpData[0] << 24) | (avpData[1] << 16) | (avpData[2] << 8) | avpData[3];
+            break;
         case 268: // Result-Code
             if (dataLen == 4) {
                 uint32_t resultCode = (avpData[0] << 24) | (avpData[1] << 16) | (avpData[2] << 8) | avpData[3];
@@ -208,7 +215,9 @@ LOCAL void diameter_parse_avps(ArkimeSession_t *session, const uint8_t *data, in
 // Decode a single complete diameter message (msg, length msgLen).
 // msgLen must already be validated to be >= 20 and msg must contain at least
 // msgLen bytes.
-LOCAL void diameter_decode_message(ArkimeSession_t *session, const uint8_t *msg, uint32_t msgLen)
+// Returns the Inband-Security-Id the message carries, 1 if any of them is TLS,
+// 0 if there is none
+LOCAL uint32_t diameter_decode_message(ArkimeSession_t *session, const uint8_t *msg, uint32_t msgLen)
 {
     // Command Flags (1 byte) + Command Code (3 bytes)
     uint8_t cmdFlags = msg[4];
@@ -247,9 +256,11 @@ LOCAL void diameter_decode_message(ArkimeSession_t *session, const uint8_t *msg,
     }
 
     // Parse AVPs (remaining bytes in message)
+    uint32_t inbandSecurity = 0;
     if (msgLen > 20) {
-        diameter_parse_avps(session, msg + 20, msgLen - 20);
+        diameter_parse_avps(session, msg + 20, msgLen - 20, &inbandSecurity);
     }
+    return inbandSecurity;
 }
 
 /******************************************************************************/
@@ -257,29 +268,66 @@ LOCAL int diameter_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t 
 {
     ArkimeParserBuf_t *pb = uw;
 
+    // Both peers chose TLS in the CER/CEA exchange (RFC 6733 2.1 and 6.10),
+    // the TLS handshake follows, hand it to the classifiers so the TLS parser
+    // takes over
+    if ((pb->flags & DIAMETER_FLAG_TLS) && arkime_parsers_classify_starttls(session, data, remaining, which))
+        return ARKIME_PARSER_UNREGISTER;
+
     if (arkime_parser_buf_add(pb, which, data, remaining) < 0)
         return ARKIME_PARSER_UNREGISTER;
 
     while (pb->len[which] >= 20) {
         const uint8_t *msg = pb->buf[which];
 
-        // Version (1 byte)
-        if (msg[0] != 1)
-            return ARKIME_PARSER_UNREGISTER;
-
         // Message Length (3 bytes, big-endian)
         uint32_t msgLen = (msg[1] << 16) | (msg[2] << 8) | msg[3];
 
-        if (msgLen < 20 || msgLen > pb->bufMax)
+        // There's no way to find the next message, after messages have decoded tag it
+        if (msgLen < 20) {
+            if (pb->flags & ARKIME_PARSER_BUF_FLAG_DECODED)
+                arkime_session_add_tag(session, "diameter:bad-length");
             return ARKIME_PARSER_UNREGISTER;
+        }
+
+        // Version (1 byte), once messages have decoded a bad one is skipped by its length
+        // After TLS was chosen a bad version is a TLS record the starttls hand off missed
+        if (msg[0] != 1) {
+            if (!(pb->flags & ARKIME_PARSER_BUF_FLAG_DECODED) || (pb->flags & DIAMETER_FLAG_TLS))
+                return ARKIME_PARSER_UNREGISTER;
+            arkime_session_add_tag(session, "diameter:bad-version");
+            arkime_parser_buf_skip(pb, which, msgLen);
+            continue;
+        }
+
+        if (msgLen > pb->bufMax) {
+            arkime_session_add_tag(session, "diameter:message-too-long");
+            arkime_parser_buf_skip(pb, which, msgLen);
+            continue;
+        }
 
         // Wait for full message
         if (pb->len[which] < (int)msgLen)
             return 0;
 
-        diameter_decode_message(session, msg, msgLen);
+        const uint32_t inbandSecurity = diameter_decode_message(session, msg, msgLen);
+
+        // Capabilities-Exchange: the request offering TLS, then the answer
+        // choosing it, switch the connection to TLS
+        const uint32_t cmdCode = (msg[5] << 16) | (msg[6] << 8) | msg[7];
+        if (cmdCode == 257 && inbandSecurity == 1) {
+            if (msg[4] & 0x80) {
+                arkime_session_add_tag(session, "diameter:starttls");
+                pb->flags |= DIAMETER_FLAG_CER_TLS;
+            } else if (pb->flags & DIAMETER_FLAG_CER_TLS) {
+                pb->flags |= DIAMETER_FLAG_TLS;
+                arkime_parser_buf_del(pb, which, msgLen);
+                return 0;
+            }
+        }
 
         arkime_parser_buf_del(pb, which, msgLen);
+        pb->flags |= ARKIME_PARSER_BUF_FLAG_DECODED;
     }
 
     return 0;
@@ -293,15 +341,20 @@ LOCAL int diameter_sctp_parser(ArkimeSession_t *session, void *UNUSED(uw), const
     if (remaining < 20)
         return 0;
 
-    if (data[0] != 1)
-        return ARKIME_PARSER_UNREGISTER;
+    // SCTP delivers each message whole, so a bad one is skipped on its own
+    if (data[0] != 1) {
+        arkime_session_add_tag(session, "diameter:bad-version");
+        return 0;
+    }
 
     uint32_t msgLen = (data[1] << 16) | (data[2] << 8) | data[3];
 
-    if (msgLen < 20 || (int)msgLen > remaining)
-        return ARKIME_PARSER_UNREGISTER;
+    if (msgLen < 20 || (int)msgLen > remaining) {
+        arkime_session_add_tag(session, "diameter:bad-length");
+        return 0;
+    }
 
-    diameter_decode_message(session, data, msgLen);
+    diameter_decode_message(session, data, msgLen);   // over SCTP TLS would be DTLS
     return 0;
 }
 

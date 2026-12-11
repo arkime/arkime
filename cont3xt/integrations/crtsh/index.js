@@ -118,7 +118,7 @@ class CrtShIntegration extends Integration {
       if (err?.response?.data) {
         console.log(this.name, domain, 'Error:', err.response.status, JSON.stringify(err.response.data));
       } else {
-        console.log(this.name, domain, err);
+        this.logError(domain, err);
       }
       return null;
     }

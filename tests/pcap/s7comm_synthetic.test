@@ -6,6 +6,26 @@
     "client" : {
      "bytes" : 76
     },
+    "cotp" : {
+     "class" : [
+      0
+     ],
+     "classCnt" : 1,
+     "dstTsap" : [
+      "0102"
+     ],
+     "dstTsapCnt" : 1,
+     "pdutype" : [
+      "CC",
+      "CR",
+      "DT"
+     ],
+     "pdutypeCnt" : 3,
+     "srcTsap" : [
+      "0100"
+     ],
+     "srcTsapCnt" : 1
+    },
     "destination" : {
      "as" : {
       "full" : "AS1 Cool Beans!",
@@ -76,10 +96,11 @@
      "lte" : 1700000000060
     },
     "protocol" : [
+     "cotp",
      "s7comm",
      "tcp"
     ],
-    "protocolCnt" : 2,
+    "protocolCnt" : 3,
     "s7comm" : {
      "func" : [
       "240",
@@ -220,6 +241,26 @@
     "client" : {
      "bytes" : 82
     },
+    "cotp" : {
+     "class" : [
+      0
+     ],
+     "classCnt" : 1,
+     "dstTsap" : [
+      "0201"
+     ],
+     "dstTsapCnt" : 1,
+     "pdutype" : [
+      "CC",
+      "CR",
+      "DT"
+     ],
+     "pdutypeCnt" : 3,
+     "srcTsap" : [
+      "0200"
+     ],
+     "srcTsapCnt" : 1
+    },
     "destination" : {
      "bytes" : 358,
      "ip" : "10.0.0.4",
@@ -281,10 +322,11 @@
      "lte" : 1700000000640
     },
     "protocol" : [
+     "cotp",
      "s7comm",
      "tcp"
     ],
-    "protocolCnt" : 2,
+    "protocolCnt" : 3,
     "s7comm" : {
      "errorClass" : [
       129
@@ -410,6 +452,26 @@
     "client" : {
      "bytes" : 43
     },
+    "cotp" : {
+     "class" : [
+      0
+     ],
+     "classCnt" : 1,
+     "dstTsap" : [
+      "0100"
+     ],
+     "dstTsapCnt" : 1,
+     "pdutype" : [
+      "CC",
+      "CR",
+      "DT"
+     ],
+     "pdutypeCnt" : 3,
+     "srcTsap" : [
+      "0100"
+     ],
+     "srcTsapCnt" : 1
+    },
     "destination" : {
      "bytes" : 278,
      "ip" : "10.0.0.6",
@@ -467,10 +529,11 @@
      "lte" : 1700000001200
     },
     "protocol" : [
+     "cotp",
      "s7comm-plus",
      "tcp"
     ],
-    "protocolCnt" : 2,
+    "protocolCnt" : 3,
     "s7comm" : {
      "opcode" : [
       "49",
@@ -558,6 +621,26 @@
     "client" : {
      "bytes" : 126
     },
+    "cotp" : {
+     "class" : [
+      0
+     ],
+     "classCnt" : 1,
+     "dstTsap" : [
+      "0102"
+     ],
+     "dstTsapCnt" : 1,
+     "pdutype" : [
+      "CC",
+      "CR",
+      "DT"
+     ],
+     "pdutypeCnt" : 3,
+     "srcTsap" : [
+      "0100"
+     ],
+     "srcTsapCnt" : 1
+    },
     "destination" : {
      "bytes" : 444,
      "ip" : "10.0.0.8",
@@ -625,10 +708,11 @@
      "lte" : 1700000001810
     },
     "protocol" : [
+     "cotp",
      "s7comm",
      "tcp"
     ],
-    "protocolCnt" : 2,
+    "protocolCnt" : 3,
     "s7comm" : {
      "func" : [
       "0",

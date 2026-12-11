@@ -1,0 +1,294 @@
+{
+  "en": {
+    "groups": {
+      "rdp": "RDP"
+    },
+    "fields": {
+      "rdp.client-build": {
+        "name": "Client Build"
+      },
+      "rdp.client-name": {
+        "name": "Client Name"
+      },
+      "rdp.keyboard-layout": {
+        "name": "Keyboard Layout"
+      },
+      "rdp.requested-protocols": {
+        "name": "Requested Protocols"
+      },
+      "rdp.selected-protocol": {
+        "name": "Selected Protocol"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "rdp": "RDP"
+    },
+    "fields": {
+      "rdp.client-build": {
+        "name": "Client-Build",
+        "help": "Build-Nummer des RDP-Clients"
+      },
+      "rdp.client-name": {
+        "name": "Client-Name",
+        "help": "Computername des RDP-Clients"
+      },
+      "rdp.keyboard-layout": {
+        "name": "Tastaturlayout",
+        "help": "Tastaturlayout des RDP-Clients"
+      },
+      "rdp.requested-protocols": {
+        "name": "Angeforderte Protokolle",
+        "help": "Angeforderte RDP-Sicherheitsprotokolle"
+      },
+      "rdp.selected-protocol": {
+        "name": "Gewähltes Protokoll",
+        "help": "Gewähltes RDP-Sicherheitsprotokoll"
+      }
+    },
+    "strings": {
+      "rdp.title": "RDP"
+    }
+  },
+  "es": {
+    "groups": {
+      "rdp": "RDP"
+    },
+    "fields": {
+      "rdp.client-build": {
+        "name": "Build del cliente",
+        "help": "Número de build del cliente RDP"
+      },
+      "rdp.client-name": {
+        "name": "Nombre del cliente",
+        "help": "Nombre del equipo cliente RDP"
+      },
+      "rdp.keyboard-layout": {
+        "name": "Distribución de teclado",
+        "help": "Distribución de teclado del cliente RDP"
+      },
+      "rdp.requested-protocols": {
+        "name": "Protocolos solicitados",
+        "help": "Protocolos de seguridad solicitados de RDP"
+      },
+      "rdp.selected-protocol": {
+        "name": "Protocolo seleccionado",
+        "help": "Protocolo de seguridad seleccionado de RDP"
+      }
+    },
+    "strings": {
+      "rdp.title": "RDP"
+    }
+  },
+  "et": {
+    "groups": {
+      "rdp": "RDP"
+    },
+    "fields": {
+      "rdp.client-build": {
+        "name": "Kliendi järk",
+        "help": "RDP kliendi järgu number"
+      },
+      "rdp.client-name": {
+        "name": "Kliendi nimi",
+        "help": "RDP kliendi arvuti nimi"
+      },
+      "rdp.keyboard-layout": {
+        "name": "Klaviatuuripaigutus",
+        "help": "RDP kliendi klaviatuuripaigutus"
+      },
+      "rdp.requested-protocols": {
+        "name": "Soovitud protokollid",
+        "help": "RDP soovitud turvaprotokollid"
+      },
+      "rdp.selected-protocol": {
+        "name": "Valitud protokoll",
+        "help": "RDP valitud turvaprotokoll"
+      }
+    },
+    "strings": {
+      "rdp.title": "RDP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "rdp": "RDP"
+    },
+    "fields": {
+      "rdp.client-build": {
+        "name": "Build client",
+        "help": "Numéro de build du client RDP"
+      },
+      "rdp.client-name": {
+        "name": "Nom du client",
+        "help": "Nom de l'ordinateur client RDP"
+      },
+      "rdp.keyboard-layout": {
+        "name": "Disposition du clavier",
+        "help": "Disposition du clavier du client RDP"
+      },
+      "rdp.requested-protocols": {
+        "name": "Protocoles demandés",
+        "help": "Protocoles de sécurité RDP demandés"
+      },
+      "rdp.selected-protocol": {
+        "name": "Protocole sélectionné",
+        "help": "Protocole de sécurité RDP sélectionné"
+      }
+    },
+    "strings": {
+      "rdp.title": "RDP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "rdp": "RDP"
+    },
+    "fields": {
+      "rdp.client-build": {
+        "name": "クライアントビルド",
+        "help": "RDP クライアントのビルド番号"
+      },
+      "rdp.client-name": {
+        "name": "クライアント名",
+        "help": "RDP クライアントのコンピューター名"
+      },
+      "rdp.keyboard-layout": {
+        "name": "キーボードレイアウト",
+        "help": "RDP クライアントのキーボードレイアウト"
+      },
+      "rdp.requested-protocols": {
+        "name": "要求プロトコル",
+        "help": "RDP で要求されたセキュリティプロトコル"
+      },
+      "rdp.selected-protocol": {
+        "name": "選択プロトコル",
+        "help": "RDP で選択されたセキュリティプロトコル"
+      }
+    },
+    "strings": {
+      "rdp.title": "RDP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "rdp": "RDP"
+    },
+    "fields": {
+      "rdp.client-build": {
+        "name": "클라이언트 빌드",
+        "help": "RDP 클라이언트 빌드 번호"
+      },
+      "rdp.client-name": {
+        "name": "클라이언트 이름",
+        "help": "RDP 클라이언트 컴퓨터 이름"
+      },
+      "rdp.keyboard-layout": {
+        "name": "키보드 레이아웃",
+        "help": "RDP 클라이언트 키보드 레이아웃"
+      },
+      "rdp.requested-protocols": {
+        "name": "요청된 프로토콜",
+        "help": "RDP 요청 보안 프로토콜"
+      },
+      "rdp.selected-protocol": {
+        "name": "선택된 프로토콜",
+        "help": "RDP 선택 보안 프로토콜"
+      }
+    },
+    "strings": {
+      "rdp.title": "RDP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "rdp": "RDP"
+    },
+    "fields": {
+      "rdp.client-build": {
+        "name": "Build do cliente",
+        "help": "Número do build do cliente RDP"
+      },
+      "rdp.client-name": {
+        "name": "Nome do cliente",
+        "help": "Nome do computador cliente RDP"
+      },
+      "rdp.keyboard-layout": {
+        "name": "Layout do teclado",
+        "help": "Layout do teclado do cliente RDP"
+      },
+      "rdp.requested-protocols": {
+        "name": "Protocolos solicitados",
+        "help": "Protocolos de segurança solicitados RDP"
+      },
+      "rdp.selected-protocol": {
+        "name": "Protocolo selecionado",
+        "help": "Protocolo de segurança selecionado RDP"
+      }
+    },
+    "strings": {
+      "rdp.title": "RDP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "rdp": "RDP"
+    },
+    "fields": {
+      "rdp.client-build": {
+        "name": "客户端版本号",
+        "help": "RDP 客户端内部版本号"
+      },
+      "rdp.client-name": {
+        "name": "客户端名称",
+        "help": "RDP 客户端计算机名"
+      },
+      "rdp.keyboard-layout": {
+        "name": "键盘布局",
+        "help": "RDP 客户端键盘布局"
+      },
+      "rdp.requested-protocols": {
+        "name": "请求的协议",
+        "help": "RDP 请求的安全协议"
+      },
+      "rdp.selected-protocol": {
+        "name": "选定的协议",
+        "help": "RDP 选定的安全协议"
+      }
+    },
+    "strings": {
+      "rdp.title": "RDP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "rdp": "RDPay"
+    },
+    "fields": {
+      "rdp.client-build": {
+        "name": "Ientclay Uildbay",
+        "help": "RDPay ientclay uildbay umbernay"
+      },
+      "rdp.client-name": {
+        "name": "Ientclay Amenay",
+        "help": "RDPay ientclay omputercay amenay"
+      },
+      "rdp.keyboard-layout": {
+        "name": "Eyboardkay Ayoutlay",
+        "help": "RDPay ientclay eyboardkay ayoutlay"
+      },
+      "rdp.requested-protocols": {
+        "name": "Equestedray Otocolspray",
+        "help": "RDPay equestedray ecuritysay otocolspray"
+      },
+      "rdp.selected-protocol": {
+        "name": "Electedsay Otocolpray",
+        "help": "RDPay electedsay ecuritysay otocolpray"
+      }
+    },
+    "strings": {
+      "rdp.title": "RDPay"
+    }
+  }
+}

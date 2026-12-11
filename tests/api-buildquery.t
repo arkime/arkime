@@ -1,4 +1,4 @@
-use Test::More tests => 204;
+use Test::More tests => 362;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -13,11 +13,13 @@ sub doTest {
 my ($expression, $expected, $debug) = @_;
     local $Test::Builder::Level = $Test::Builder::Level + 1;
     $json = viewerGet('/api/buildquery?date=-1&expression=' . uri_escape($expression));
-    if (exists $json->{error}) {
+    # An expected error (not JSON) is compared as one even when a query came back
+    my $expectedQuery = eval { from_json($expected) };
+    if (exists $json->{error} || !defined $expectedQuery) {
         is($json->{error}, $expected);
         diag to_json($json) if ($debug);
     } else {
-        eq_or_diff($json->{esquery}->{query}->{bool}->{filter}[0], from_json($expected), {context => 3});
+        eq_or_diff($json->{esquery}->{query}->{bool}->{filter}[0], $expectedQuery, {context => 3});
         diag to_json($json->{esquery}->{query}->{bool}->{filter}[0]) if ($debug);
     }
 }
@@ -126,6 +128,52 @@ doTest('ip.src == ]$ipshortcut1[', q(]$ipshortcut1[ - AND array not supported wi
 doTest('ip.src == 1::2', qq({"term":{"source.ip":"1::2"}}));
 doTest('ip.src == 1::2.80', qq({"bool":{"filter":[{"term":{"source.ip":"1::2"}},{"term":{"source.port":"80"}}]}}));
 doTest('ip.src == 1::2/8.80', qq({"bool":{"filter":[{"term":{"source.ip":"1::2/8"}},{"term":{"source.port":"80"}}]}}));
+
+#### $internal: private address space while no saved internal ip shortcut can be seen
+my $internal = '["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","100.64.0.0/10","169.254.0.0/16","fc00::/7","fe80::/10"]';
+my $internalWritten = '[10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,169.254.0.0/16,fc00::/7,fe80::/10]';
+doTest('ip.src == $internal', qq({"bool":{"should":[{"terms":{"source.ip":$internal}}]}}));
+doTest('ip.src != $internal', qq({"bool":{"must_not":[{"terms":{"source.ip":$internal}}]}}));
+doTest('ip.src == [$internal,1.2.3.4]', qq({"bool":{"should":[{"term":{"source.ip":"1.2.3.4"}},{"terms":{"source.ip":$internal}}]}}));
+doTest('ip.src == $intern*', qq({"bool":{"should":[{"terms":{"source.ip":$internal}}]}}));
+doTest('ip.src == $internal && ip.dst != $internal', qq({"bool":{"filter":[{"bool":{"should":[{"terms":{"source.ip":$internal}}]}},{"bool":{"must_not":[{"terms":{"destination.ip":$internal}}]}}]}}));
+doTest('port == $internal', 'shortcut must be of type number');
+doTest('host.http == $internal', 'shortcut must be of type string');
+doTest('host.http == $*in*', qq({"bool":{"should":[{"terms":{"http.host":{"index":"tests_lookups","path":"string","id":"$stringshort1"}}},{"terms":{"http.host":{"index":"tests_lookups","path":"string","id":"$stringshort2"}}}]}}));
+# a wildcard adds the default internal only on an ip field
+my $intport = viewerPostToken('/api/shortcut', '{"name":"intport","type":"number","value":"80"}', $token)->{shortcut}->{id};
+doTest('port.src == $int*', qq({"terms":{"source.port":{"index":"tests_lookups","path":"number","id":"$intport"}}}));
+viewerDeleteToken("/api/shortcut/$intport", $token);
+
+# the sessions its ranges written out find, on a viewer and a multi viewer
+my $outbound = 'ip.src == $internal && ip.dst != $internal';
+sub sessionCount { my ($get, $expression) = @_; return $get->('/sessions.json?date=-1&length=1&expression=' . uri_escape($expression))->{recordsFiltered}; }
+my $writtenCount = sessionCount(\&viewerGet, "ip.src == $internalWritten && ip.dst != $internalWritten");
+ok($writtenCount > 0, 'test sessions go from an internal network out');
+is(sessionCount(\&viewerGet, $outbound), $writtenCount, '$internal finds the sessions its ranges do');
+is(sessionCount(\&multiGet, $outbound), sessionCount(\&multiGet, "ip.src == $internalWritten && ip.dst != $internalWritten"), '$internal finds the sessions its ranges do on a multi viewer');
+
+# the primary viewer creates a saved one, once, which searches then look up
+my $internalId = viewerGet('/regressionTests/createInternalShortcut')->{id};
+ok($internalId, 'the viewer creates the internal shortcut');
+ok(!viewerGet('/regressionTests/createInternalShortcut')->{id}, 'only once');
+doTest('ip.src == $internal', qq({"terms":{"source.ip":{"index":"tests_lookups","path":"ip","id":"$internalId"}}}));
+doTest('ip.src == $intern*', qq({"terms":{"source.ip":{"index":"tests_lookups","path":"ip","id":"$internalId"}}}));
+is(sessionCount(\&viewerGet, $outbound), $writtenCount, 'the saved one starts as private address space');
+
+# an admin sets it to the site's networks
+my $saved = viewerPutToken("/api/shortcut/$internalId", '{"name":"internal","type":"ip","value":"10.0.0.0/8","roles":["arkimeUser"]}', $token);
+ok($saved->{success}, 'an admin sets the internal shortcut');
+is(sessionCount(\&viewerGet, $outbound), sessionCount(\&viewerGet, 'ip.src == 10.0.0.0/8 && ip.dst != 10.0.0.0/8'), '$internal is what the admin set');
+
+# a saved internal of another type doesn't stop an ip search falling back
+viewerDeleteToken("/api/shortcut/$internalId", $token);
+my $stringInternal = viewerPostToken('/api/shortcut', '{"name":"internal","type":"string","value":"astring"}', $token)->{shortcut}->{id};
+doTest('ip.src == $internal', qq({"bool":{"should":[{"terms":{"source.ip":$internal}}]}}));
+doTest('host.http == $internal', qq({"terms":{"http.host":{"index":"tests_lookups","path":"string","id":"$stringInternal"}}}));
+ok(!viewerGet('/regressionTests/createInternalShortcut')->{id}, "it isn't created when a shortcut has the name");
+viewerDeleteToken("/api/shortcut/$stringInternal", $token);
+
 doTest('ip.src == 1:2:3', qq({"term":{"source.ip":"1:2:3::/48"}}));
 doTest('ip.src == 1:2:3.80', qq({"bool":{"filter":[{"term":{"source.ip":"1:2:3::/48"}},{"term":{"source.port":"80"}}]}}));
 
@@ -140,34 +188,70 @@ doTest('ip.src == ::', qq({"term":{"source.ip":"::"}}));
 doTest('ip.src == ::.80', qq({"bool":{"filter":[{"term":{"source.ip":"::"}},{"term":{"source.port":"80"}}]}}));
 doTest('ip.src == ::/8.80', qq({"bool":{"filter":[{"term":{"source.ip":"::/8"}},{"term":{"source.port":"80"}}]}}));
 
+# Every field the query builder expands a bare ip, country or rir term across,
+# in the order it emits them. The tests that cover a whole expansion build
+# their expectation from these lists, so a new parser field is one line here
+# instead of a rewrite of every expectation below.
+my @ipFields = qw(arp.ip cert.altIp dhcp.requestIp dhcp.serverIp dhcp.yiaddrIp dns.answers.ip dns.ip dns.mailserverIp dns.nameserverIp destination.ip email.ip socks.ip source.ip http.xffIp nbns.ip dstOuterIp srcOuterIp profinet.ip radius.endpointIp radius.framedIp radius.nasIp sip.mediaIp socks.boundIp stun.mappedIp stun.xorMappedIp stun.xorPeerIp stun.xorRelayedIp test.ip);
+my @geoFields = qw(arp.GEO dns.GEO dns.mailserverGEO dns.nameserverGEO destination.geo.country_iso_code email.GEO socks.GEO source.geo.country_iso_code http.xffGEO dhcp.requestGEO dhcp.serverGEO dhcp.yiaddrGEO nbns.GEO dstOuterGEO srcOuterGEO profinet.GEO radius.endpointGEO radius.framedGEO radius.nasGEO sip.mediaGEO socks.boundGEO stun.mappedGEO stun.xorMappedGEO stun.xorPeerGEO stun.xorRelayedGEO test.GEO);
+my @rirFields = qw(arp.RIR dhcp.requestRIR dhcp.serverRIR dhcp.yiaddrRIR nbns.RIR dstOuterRIR srcOuterRIR profinet.RIR radius.endpointRIR radius.framedRIR radius.nasRIR dns.RIR dns.mailserverRIR dns.nameserverRIR dstRIR email.RIR socks.RIR srcRIR http.xffRIR sip.mediaRIR socks.boundRIR stun.mappedRIR stun.xorMappedRIR stun.xorPeerRIR stun.xorRelayedRIR test.RIR);
+
+# $pattern is the per field JSON with %s where the field name goes
+sub allOf {
+    my ($bool, $pattern, @fields) = @_;
+    return '{"bool":{"' . $bool . '":[' .
+           join(',', map { sprintf($pattern, $_) } @fields) . ']}}';
+}
+
 #### country
-doTest('country == US', '{"bool":{"should":[{"term":{"arp.GEO":"US"}},{"term":{"dns.GEO":"US"}},{"term":{"dns.mailserverGEO":"US"}},{"term":{"dns.nameserverGEO":"US"}},{"term":{"destination.geo.country_iso_code":"US"}},{"term":{"email.GEO":"US"}},{"term":{"socks.GEO":"US"}},{"term":{"source.geo.country_iso_code":"US"}},{"term":{"http.xffGEO":"US"}},{"term":{"dhcp.requestGEO":"US"}},{"term":{"dhcp.yiaddrGEO":"US"}},{"term":{"nbns.GEO":"US"}},{"term":{"dstOuterGEO":"US"}},{"term":{"srcOuterGEO":"US"}},{"term":{"radius.endpointGEO":"US"}},{"term":{"radius.framedGEO":"US"}},{"term":{"radius.nasGEO":"US"}},{"term":{"stun.mappedGEO":"US"}},{"term":{"stun.xorMappedGEO":"US"}},{"term":{"stun.xorPeerGEO":"US"}},{"term":{"stun.xorRelayedGEO":"US"}},{"term":{"test.GEO":"US"}}]}}');
+doTest('country == US', allOf('should', '{"term":{"%s":"US"}}', @geoFields));
 
 #### rir
-doTest('rir == US', '{"bool":{"should":[{"term":{"arp.RIR":"US"}},{"term":{"dhcp.requestRIR":"US"}},{"term":{"dhcp.yiaddrRIR":"US"}},{"term":{"nbns.RIR":"US"}},{"term":{"dstOuterRIR":"US"}},{"term":{"srcOuterRIR":"US"}},{"term":{"radius.endpointRIR":"US"}},{"term":{"radius.framedRIR":"US"}},{"term":{"radius.nasRIR":"US"}},{"term":{"dns.RIR":"US"}},{"term":{"dns.mailserverRIR":"US"}},{"term":{"dns.nameserverRIR":"US"}},{"term":{"dstRIR":"US"}},{"term":{"email.RIR":"US"}},{"term":{"socks.RIR":"US"}},{"term":{"srcRIR":"US"}},{"term":{"http.xffRIR":"US"}},{"term":{"stun.mappedRIR":"US"}},{"term":{"stun.xorMappedRIR":"US"}},{"term":{"stun.xorPeerRIR":"US"}},{"term":{"stun.xorRelayedRIR":"US"}},{"term":{"test.RIR":"US"}}]}}');
+doTest('rir == US', allOf('should', '{"term":{"%s":"US"}}', @rirFields));
+
+#### IP.SRCDST (a session's two endpoints: ip.src or ip.dst, each with its own port)
+
+doTest('ip.srcdst == 1.2.3.4', '{"bool":{"should":[{"term":{"destination.ip":"1.2.3.4"}},{"term":{"source.ip":"1.2.3.4"}}]}}');
+doTest('ip.srcdst != 1.2.3.4', '{"bool":{"must_not":[{"term":{"destination.ip":"1.2.3.4"}},{"term":{"source.ip":"1.2.3.4"}}]}}');
+doTest('ip.srcdst == 1.2.3.4:80', '{"bool":{"should":[{"bool":{"filter":[{"term":{"destination.ip":"1.2.3.4"}},{"term":{"destination.port":"80"}}]}},{"bool":{"filter":[{"term":{"source.ip":"1.2.3.4"}},{"term":{"source.port":"80"}}]}}]}}');
+doTest('ip.srcdst == [1.2.3.4,2.3.4.5]', '{"bool":{"should":[{"terms":{"destination.ip":["1.2.3.4","2.3.4.5"]}},{"terms":{"source.ip":["1.2.3.4","2.3.4.5"]}}]}}');
+doTest('ip.srcdst == 1.2.3/24', '{"bool":{"should":[{"term":{"destination.ip":"1.2.3.0/24"}},{"term":{"source.ip":"1.2.3.0/24"}}]}}');
+doTest('ip.srcdst == :80', '{"bool":{"should":[{"term":{"destination.port":80}},{"term":{"source.port":80}}]}}');
+doTest('ip.srcdst == $ipshortcut1', qq({"bool":{"should":[{"terms":{"destination.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"source.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}}]}}));
+doTest('ip.srcdst == fred', 'fred.0.0.0/8 not a valid ip');
+# a shortcut on any ip shorthand looks up each of its fields, never the shorthand's own name
+doTest('ip.dns.all == $ipshortcut1', qq({"bool":{"should":[{"terms":{"dns.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dns.mailserverIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dns.nameserverIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}}]}}));
 
 #### IP
 
-doTest('ip == 1.2.3.4', '{"bool":{"should":[{"term":{"arp.ip":"1.2.3.4"}},{"term":{"dhcp.requestIp":"1.2.3.4"}},{"term":{"dhcp.yiaddrIp":"1.2.3.4"}},{"term":{"dns.answers.ip":"1.2.3.4"}},{"term":{"dns.ip":"1.2.3.4"}},{"term":{"dnsipall":"1.2.3.4"}},{"term":{"dns.mailserverIp":"1.2.3.4"}},{"term":{"dns.nameserverIp":"1.2.3.4"}},{"term":{"destination.ip":"1.2.3.4"}},{"term":{"email.ip":"1.2.3.4"}},{"term":{"socks.ip":"1.2.3.4"}},{"term":{"source.ip":"1.2.3.4"}},{"term":{"http.xffIp":"1.2.3.4"}},{"term":{"nbns.ip":"1.2.3.4"}},{"term":{"dstOuterIp":"1.2.3.4"}},{"term":{"srcOuterIp":"1.2.3.4"}},{"term":{"radius.endpointIp":"1.2.3.4"}},{"term":{"radius.framedIp":"1.2.3.4"}},{"term":{"radius.nasIp":"1.2.3.4"}},{"term":{"stun.mappedIp":"1.2.3.4"}},{"term":{"stun.xorMappedIp":"1.2.3.4"}},{"term":{"stun.xorPeerIp":"1.2.3.4"}},{"term":{"stun.xorRelayedIp":"1.2.3.4"}},{"term":{"test.ip":"1.2.3.4"}}]}}');
-doTest('ip != 1.2.3.4', '{"bool":{"must_not":[{"term":{"arp.ip":"1.2.3.4"}},{"term":{"dhcp.requestIp":"1.2.3.4"}},{"term":{"dhcp.yiaddrIp":"1.2.3.4"}},{"term":{"dns.answers.ip":"1.2.3.4"}},{"term":{"dns.ip":"1.2.3.4"}},{"term":{"dnsipall":"1.2.3.4"}},{"term":{"dns.mailserverIp":"1.2.3.4"}},{"term":{"dns.nameserverIp":"1.2.3.4"}},{"term":{"destination.ip":"1.2.3.4"}},{"term":{"email.ip":"1.2.3.4"}},{"term":{"socks.ip":"1.2.3.4"}},{"term":{"source.ip":"1.2.3.4"}},{"term":{"http.xffIp":"1.2.3.4"}},{"term":{"nbns.ip":"1.2.3.4"}},{"term":{"dstOuterIp":"1.2.3.4"}},{"term":{"srcOuterIp":"1.2.3.4"}},{"term":{"radius.endpointIp":"1.2.3.4"}},{"term":{"radius.framedIp":"1.2.3.4"}},{"term":{"radius.nasIp":"1.2.3.4"}},{"term":{"stun.mappedIp":"1.2.3.4"}},{"term":{"stun.xorMappedIp":"1.2.3.4"}},{"term":{"stun.xorPeerIp":"1.2.3.4"}},{"term":{"stun.xorRelayedIp":"1.2.3.4"}},{"term":{"test.ip":"1.2.3.4"}}]}}');
+doTest('ip == 1.2.3.4', allOf('should', '{"term":{"%s":"1.2.3.4"}}', @ipFields));
+doTest('ip != 1.2.3.4', allOf('must_not', '{"term":{"%s":"1.2.3.4"}}', @ipFields));
 
 doTest('ip == 1.2.3.4:80', '{"bool":{"should":[{"bool":{"filter":[{"term":{"destination.ip":"1.2.3.4"}},{"term":{"destination.port":"80"}}]}},{"bool":{"filter":[{"term":{"socks.ip":"1.2.3.4"}},{"term":{"socks.port":"80"}}]}},{"bool":{"filter":[{"term":{"source.ip":"1.2.3.4"}},{"term":{"source.port":"80"}}]}}]}}');
 doTest('ip != 1.2.3.4:80', '{"bool":{"must_not":[{"bool":{"filter":[{"term":{"destination.ip":"1.2.3.4"}},{"term":{"destination.port":"80"}}]}},{"bool":{"filter":[{"term":{"socks.ip":"1.2.3.4"}},{"term":{"socks.port":"80"}}]}},{"bool":{"filter":[{"term":{"source.ip":"1.2.3.4"}},{"term":{"source.port":"80"}}]}}]}}');
 
-doTest('ip == [1.2.3.4]', '{"bool":{"should":[{"term":{"arp.ip":"1.2.3.4"}},{"term":{"dhcp.requestIp":"1.2.3.4"}},{"term":{"dhcp.yiaddrIp":"1.2.3.4"}},{"term":{"dns.answers.ip":"1.2.3.4"}},{"term":{"dns.ip":"1.2.3.4"}},{"term":{"dnsipall":"1.2.3.4"}},{"term":{"dns.mailserverIp":"1.2.3.4"}},{"term":{"dns.nameserverIp":"1.2.3.4"}},{"term":{"destination.ip":"1.2.3.4"}},{"term":{"email.ip":"1.2.3.4"}},{"term":{"socks.ip":"1.2.3.4"}},{"term":{"source.ip":"1.2.3.4"}},{"term":{"http.xffIp":"1.2.3.4"}},{"term":{"nbns.ip":"1.2.3.4"}},{"term":{"dstOuterIp":"1.2.3.4"}},{"term":{"srcOuterIp":"1.2.3.4"}},{"term":{"radius.endpointIp":"1.2.3.4"}},{"term":{"radius.framedIp":"1.2.3.4"}},{"term":{"radius.nasIp":"1.2.3.4"}},{"term":{"stun.mappedIp":"1.2.3.4"}},{"term":{"stun.xorMappedIp":"1.2.3.4"}},{"term":{"stun.xorPeerIp":"1.2.3.4"}},{"term":{"stun.xorRelayedIp":"1.2.3.4"}},{"term":{"test.ip":"1.2.3.4"}}]}}');
-doTest('ip != [1.2.3.4]', '{"bool":{"must_not":[{"term":{"arp.ip":"1.2.3.4"}},{"term":{"dhcp.requestIp":"1.2.3.4"}},{"term":{"dhcp.yiaddrIp":"1.2.3.4"}},{"term":{"dns.answers.ip":"1.2.3.4"}},{"term":{"dns.ip":"1.2.3.4"}},{"term":{"dnsipall":"1.2.3.4"}},{"term":{"dns.mailserverIp":"1.2.3.4"}},{"term":{"dns.nameserverIp":"1.2.3.4"}},{"term":{"destination.ip":"1.2.3.4"}},{"term":{"email.ip":"1.2.3.4"}},{"term":{"socks.ip":"1.2.3.4"}},{"term":{"source.ip":"1.2.3.4"}},{"term":{"http.xffIp":"1.2.3.4"}},{"term":{"nbns.ip":"1.2.3.4"}},{"term":{"dstOuterIp":"1.2.3.4"}},{"term":{"srcOuterIp":"1.2.3.4"}},{"term":{"radius.endpointIp":"1.2.3.4"}},{"term":{"radius.framedIp":"1.2.3.4"}},{"term":{"radius.nasIp":"1.2.3.4"}},{"term":{"stun.mappedIp":"1.2.3.4"}},{"term":{"stun.xorMappedIp":"1.2.3.4"}},{"term":{"stun.xorPeerIp":"1.2.3.4"}},{"term":{"stun.xorRelayedIp":"1.2.3.4"}},{"term":{"test.ip":"1.2.3.4"}}]}}');
+doTest('ip == [1.2.3.4]', allOf('should', '{"term":{"%s":"1.2.3.4"}}', @ipFields));
+doTest('ip != [1.2.3.4]', allOf('must_not', '{"term":{"%s":"1.2.3.4"}}', @ipFields));
 
-doTest('ip == [1.2.3.4,2.3.4.5:80,:81,1.2.3:82]', '{"bool":{"should":[{"term":{"arp.ip":"1.2.3.4"}},{"term":{"dhcp.requestIp":"1.2.3.4"}},{"term":{"dhcp.yiaddrIp":"1.2.3.4"}},{"term":{"dns.answers.ip":"1.2.3.4"}},{"term":{"dns.ip":"1.2.3.4"}},{"term":{"dnsipall":"1.2.3.4"}},{"term":{"dns.mailserverIp":"1.2.3.4"}},{"term":{"dns.nameserverIp":"1.2.3.4"}},{"term":{"destination.ip":"1.2.3.4"}},{"term":{"email.ip":"1.2.3.4"}},{"term":{"socks.ip":"1.2.3.4"}},{"term":{"source.ip":"1.2.3.4"}},{"term":{"http.xffIp":"1.2.3.4"}},{"term":{"nbns.ip":"1.2.3.4"}},{"term":{"dstOuterIp":"1.2.3.4"}},{"term":{"srcOuterIp":"1.2.3.4"}},{"term":{"radius.endpointIp":"1.2.3.4"}},{"term":{"radius.framedIp":"1.2.3.4"}},{"term":{"radius.nasIp":"1.2.3.4"}},{"term":{"stun.mappedIp":"1.2.3.4"}},{"term":{"stun.xorMappedIp":"1.2.3.4"}},{"term":{"stun.xorPeerIp":"1.2.3.4"}},{"term":{"stun.xorRelayedIp":"1.2.3.4"}},{"term":{"test.ip":"1.2.3.4"}},{"bool":{"filter":[{"term":{"destination.ip":"2.3.4.5"}},{"term":{"destination.port":"80"}}]}},{"bool":{"filter":[{"term":{"socks.ip":"2.3.4.5"}},{"term":{"socks.port":"80"}}]}},{"bool":{"filter":[{"term":{"source.ip":"2.3.4.5"}},{"term":{"source.port":"80"}}]}},{"term":{"destination.port":"81"}},{"term":{"socks.port":"81"}},{"term":{"source.port":"81"}},{"bool":{"filter":[{"term":{"destination.ip":"1.2.3.0/24"}},{"term":{"destination.port":"82"}}]}},{"bool":{"filter":[{"term":{"socks.ip":"1.2.3.0/24"}},{"term":{"socks.port":"82"}}]}},{"bool":{"filter":[{"term":{"source.ip":"1.2.3.0/24"}},{"term":{"source.port":"82"}}]}}]}}');
-doTest('ip != [1.2.3.4,2.3.4.5:80,:81,1.2.3:82]', '{"bool":{"must_not":[{"term":{"arp.ip":"1.2.3.4"}},{"term":{"dhcp.requestIp":"1.2.3.4"}},{"term":{"dhcp.yiaddrIp":"1.2.3.4"}},{"term":{"dns.answers.ip":"1.2.3.4"}},{"term":{"dns.ip":"1.2.3.4"}},{"term":{"dnsipall":"1.2.3.4"}},{"term":{"dns.mailserverIp":"1.2.3.4"}},{"term":{"dns.nameserverIp":"1.2.3.4"}},{"term":{"destination.ip":"1.2.3.4"}},{"term":{"email.ip":"1.2.3.4"}},{"term":{"socks.ip":"1.2.3.4"}},{"term":{"source.ip":"1.2.3.4"}},{"term":{"http.xffIp":"1.2.3.4"}},{"term":{"nbns.ip":"1.2.3.4"}},{"term":{"dstOuterIp":"1.2.3.4"}},{"term":{"srcOuterIp":"1.2.3.4"}},{"term":{"radius.endpointIp":"1.2.3.4"}},{"term":{"radius.framedIp":"1.2.3.4"}},{"term":{"radius.nasIp":"1.2.3.4"}},{"term":{"stun.mappedIp":"1.2.3.4"}},{"term":{"stun.xorMappedIp":"1.2.3.4"}},{"term":{"stun.xorPeerIp":"1.2.3.4"}},{"term":{"stun.xorRelayedIp":"1.2.3.4"}},{"term":{"test.ip":"1.2.3.4"}},{"bool":{"filter":[{"term":{"destination.ip":"2.3.4.5"}},{"term":{"destination.port":"80"}}]}},{"bool":{"filter":[{"term":{"socks.ip":"2.3.4.5"}},{"term":{"socks.port":"80"}}]}},{"bool":{"filter":[{"term":{"source.ip":"2.3.4.5"}},{"term":{"source.port":"80"}}]}},{"term":{"destination.port":"81"}},{"term":{"socks.port":"81"}},{"term":{"source.port":"81"}},{"bool":{"filter":[{"term":{"destination.ip":"1.2.3.0/24"}},{"term":{"destination.port":"82"}}]}},{"bool":{"filter":[{"term":{"socks.ip":"1.2.3.0/24"}},{"term":{"socks.port":"82"}}]}},{"bool":{"filter":[{"term":{"source.ip":"1.2.3.0/24"}},{"term":{"source.port":"82"}}]}}]}}');
+doTest('ip == [1.2.3.4,2.3.4.5:80,:81,1.2.3:82]', '{"bool":{"should":[' .
+       join(',', map { qq({"terms":{"$_":["1.2.3.4"]}}) } @ipFields) . ',' .
+       '{"bool":{"filter":[{"term":{"destination.ip":"2.3.4.5"}},{"term":{"destination.port":"80"}}]}},{"bool":{"filter":[{"term":{"socks.ip":"2.3.4.5"}},{"term":{"socks.port":"80"}}]}},{"bool":{"filter":[{"term":{"source.ip":"2.3.4.5"}},{"term":{"source.port":"80"}}]}},{"terms":{"destination.port":["81"]}},{"terms":{"socks.port":["81"]}},{"terms":{"source.port":["81"]}},{"bool":{"filter":[{"term":{"destination.ip":"1.2.3.0/24"}},{"term":{"destination.port":"82"}}]}},{"bool":{"filter":[{"term":{"socks.ip":"1.2.3.0/24"}},{"term":{"socks.port":"82"}}]}},{"bool":{"filter":[{"term":{"source.ip":"1.2.3.0/24"}},{"term":{"source.port":"82"}}]}}' . ']}}');
+doTest('ip != [1.2.3.4,2.3.4.5:80,:81,1.2.3:82]', '{"bool":{"must_not":[' .
+       join(',', map { qq({"terms":{"$_":["1.2.3.4"]}}) } @ipFields) . ',' .
+       '{"bool":{"filter":[{"term":{"destination.ip":"2.3.4.5"}},{"term":{"destination.port":"80"}}]}},{"bool":{"filter":[{"term":{"socks.ip":"2.3.4.5"}},{"term":{"socks.port":"80"}}]}},{"bool":{"filter":[{"term":{"source.ip":"2.3.4.5"}},{"term":{"source.port":"80"}}]}},{"terms":{"destination.port":["81"]}},{"terms":{"socks.port":["81"]}},{"terms":{"source.port":["81"]}},{"bool":{"filter":[{"term":{"destination.ip":"1.2.3.0/24"}},{"term":{"destination.port":"82"}}]}},{"bool":{"filter":[{"term":{"socks.ip":"1.2.3.0/24"}},{"term":{"socks.port":"82"}}]}},{"bool":{"filter":[{"term":{"source.ip":"1.2.3.0/24"}},{"term":{"source.port":"82"}}]}}' . ']}}');
 
-doTest('ip == $ipshortcut1', qq({"bool":{"should":[{"terms":{"arp.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dhcp.requestIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dhcp.yiaddrIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dns.answers.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dns.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dnsipall":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"dns.mailserverIp":{"id":"$ipshortcut1","path":"ip","index":"tests_lookups"}}},{"terms":{"dns.nameserverIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"destination.ip":{"path":"ip","id":"$ipshortcut1","index":"tests_lookups"}}},{"terms":{"email.ip":{"id":"$ipshortcut1","path":"ip","index":"tests_lookups"}}},{"terms":{"socks.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"source.ip":{"id":"$ipshortcut1","path":"ip","index":"tests_lookups"}}},{"terms":{"http.xffIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"nbns.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"dstOuterIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"srcOuterIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"radius.endpointIp":{"id":"$ipshortcut1","path":"ip","index":"tests_lookups"}}},{"terms":{"radius.framedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"radius.nasIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.mappedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorMappedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorPeerIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorRelayedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"test.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}}]}}));
-doTest('ip != $ipshortcut1', qq({"bool":{"must_not":[{"terms":{"arp.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dhcp.requestIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dhcp.yiaddrIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dns.answers.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dns.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dnsipall":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"dns.mailserverIp":{"id":"$ipshortcut1","path":"ip","index":"tests_lookups"}}},{"terms":{"dns.nameserverIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"destination.ip":{"path":"ip","id":"$ipshortcut1","index":"tests_lookups"}}},{"terms":{"email.ip":{"id":"$ipshortcut1","path":"ip","index":"tests_lookups"}}},{"terms":{"socks.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"source.ip":{"id":"$ipshortcut1","path":"ip","index":"tests_lookups"}}},{"terms":{"http.xffIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"nbns.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"dstOuterIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"srcOuterIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"radius.endpointIp":{"id":"$ipshortcut1","path":"ip","index":"tests_lookups"}}},{"terms":{"radius.framedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"radius.nasIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.mappedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorMappedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorPeerIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorRelayedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"test.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}}]}}));
+doTest('ip == $ipshortcut1', allOf('should', qq({"terms":{"%s":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}}), @ipFields));
+doTest('ip != $ipshortcut1', allOf('must_not', qq({"terms":{"%s":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}}), @ipFields));
 
-doTest('ip == [$ipshortcut1]', qq({"bool":{"should":[{"terms":{"arp.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dhcp.requestIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dhcp.yiaddrIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dns.answers.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dns.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dnsipall":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"dns.mailserverIp":{"id":"$ipshortcut1","path":"ip","index":"tests_lookups"}}},{"terms":{"dns.nameserverIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"destination.ip":{"path":"ip","id":"$ipshortcut1","index":"tests_lookups"}}},{"terms":{"email.ip":{"id":"$ipshortcut1","path":"ip","index":"tests_lookups"}}},{"terms":{"socks.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"source.ip":{"id":"$ipshortcut1","path":"ip","index":"tests_lookups"}}},{"terms":{"http.xffIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"nbns.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"dstOuterIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"srcOuterIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"radius.endpointIp":{"id":"$ipshortcut1","path":"ip","index":"tests_lookups"}}},{"terms":{"radius.framedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"radius.nasIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.mappedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorMappedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorPeerIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorRelayedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"test.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}}]}}));
-doTest('ip != [$ipshortcut1]', qq({"bool":{"must_not":[{"terms":{"arp.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dhcp.requestIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dhcp.yiaddrIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dns.answers.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dns.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dnsipall":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"dns.mailserverIp":{"id":"$ipshortcut1","path":"ip","index":"tests_lookups"}}},{"terms":{"dns.nameserverIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"destination.ip":{"path":"ip","id":"$ipshortcut1","index":"tests_lookups"}}},{"terms":{"email.ip":{"id":"$ipshortcut1","path":"ip","index":"tests_lookups"}}},{"terms":{"socks.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"source.ip":{"id":"$ipshortcut1","path":"ip","index":"tests_lookups"}}},{"terms":{"http.xffIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"nbns.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"dstOuterIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"srcOuterIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"radius.endpointIp":{"id":"$ipshortcut1","path":"ip","index":"tests_lookups"}}},{"terms":{"radius.framedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"radius.nasIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.mappedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorMappedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorPeerIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorRelayedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"test.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}}]}}));
+doTest('ip == [$ipshortcut1]', allOf('should', qq({"terms":{"%s":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}}), @ipFields));
+doTest('ip != [$ipshortcut1]', allOf('must_not', qq({"terms":{"%s":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}}), @ipFields));
 
-doTest('ip == [$ipshortcut1,$ipshortcut2]', qq({"bool":{"should":[{"terms":{"arp.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dhcp.requestIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dhcp.yiaddrIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dns.answers.ip":{"path":"ip","id":"$ipshortcut1","index":"tests_lookups"}}},{"terms":{"dns.ip":{"path":"ip","id":"$ipshortcut1","index":"tests_lookups"}}},{"terms":{"dnsipall":{"path":"ip","id":"$ipshortcut1","index":"tests_lookups"}}},{"terms":{"dns.mailserverIp":{"path":"ip","id":"$ipshortcut1","index":"tests_lookups"}}},{"terms":{"dns.nameserverIp":{"path":"ip","id":"$ipshortcut1","index":"tests_lookups"}}},{"terms":{"destination.ip":{"path":"ip","index":"tests_lookups","id":"$ipshortcut1"}}},{"terms":{"email.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"socks.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"source.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"http.xffIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"nbns.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"dstOuterIp":{"id":"$ipshortcut1","index":"tests_lookups","path":"ip"}}},{"terms":{"srcOuterIp":{"path":"ip","id":"$ipshortcut1","index":"tests_lookups"}}},{"terms":{"radius.endpointIp":{"path":"ip","index":"tests_lookups","id":"$ipshortcut1"}}},{"terms":{"radius.framedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"radius.nasIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.mappedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorMappedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorPeerIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorRelayedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"test.ip":{"path":"ip","index":"tests_lookups","id":"$ipshortcut1"}}},{"terms":{"arp.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut2"}}},{"terms":{"dhcp.requestIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut2"}}},{"terms":{"dhcp.yiaddrIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut2"}}},{"terms":{"dns.answers.ip":{"path":"ip","id":"$ipshortcut2","index":"tests_lookups"}}},{"terms":{"dns.ip":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"dnsipall":{"path":"ip","id":"$ipshortcut2","index":"tests_lookups"}}},{"terms":{"dns.mailserverIp":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"dns.nameserverIp":{"path":"ip","id":"$ipshortcut2","index":"tests_lookups"}}},{"terms":{"destination.ip":{"path":"ip","index":"tests_lookups","id":"$ipshortcut2"}}},{"terms":{"email.ip":{"path":"ip","id":"$ipshortcut2","index":"tests_lookups"}}},{"terms":{"socks.ip":{"id":"$ipshortcut2","index":"tests_lookups","path":"ip"}}},{"terms":{"source.ip":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"http.xffIp":{"path":"ip","id":"$ipshortcut2","index":"tests_lookups"}}},{"terms":{"nbns.ip":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"dstOuterIp":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"srcOuterIp":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"radius.endpointIp":{"path":"ip","id":"$ipshortcut2","index":"tests_lookups"}}},{"terms":{"radius.framedIp":{"id":"$ipshortcut2","index":"tests_lookups","path":"ip"}}},{"terms":{"radius.nasIp":{"id":"$ipshortcut2","index":"tests_lookups","path":"ip"}}},{"terms":{"stun.mappedIp":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"stun.xorMappedIp":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"stun.xorPeerIp":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"stun.xorRelayedIp":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"test.ip":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}}]}}));
-doTest('ip != [$ipshortcut1,$ipshortcut2]', qq({"bool":{"must_not":[{"terms":{"arp.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dhcp.requestIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dhcp.yiaddrIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}},{"terms":{"dns.answers.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"dns.ip":{"path":"ip","index":"tests_lookups","id":"$ipshortcut1"}}},{"terms":{"dnsipall":{"id":"$ipshortcut1","index":"tests_lookups","path":"ip"}}},{"terms":{"dns.mailserverIp":{"path":"ip","index":"tests_lookups","id":"$ipshortcut1"}}},{"terms":{"dns.nameserverIp":{"id":"$ipshortcut1","index":"tests_lookups","path":"ip"}}},{"terms":{"destination.ip":{"id":"$ipshortcut1","index":"tests_lookups","path":"ip"}}},{"terms":{"email.ip":{"path":"ip","id":"$ipshortcut1","index":"tests_lookups"}}},{"terms":{"socks.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"source.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"http.xffIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"nbns.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"dstOuterIp":{"path":"ip","index":"tests_lookups","id":"$ipshortcut1"}}},{"terms":{"srcOuterIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"radius.endpointIp":{"path":"ip","id":"$ipshortcut1","index":"tests_lookups"}}},{"terms":{"radius.framedIp":{"id":"$ipshortcut1","index":"tests_lookups","path":"ip"}}},{"terms":{"radius.nasIp":{"id":"$ipshortcut1","index":"tests_lookups","path":"ip"}}},{"terms":{"stun.mappedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorMappedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorPeerIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"stun.xorRelayedIp":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"test.ip":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}},{"terms":{"arp.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut2"}}},{"terms":{"dhcp.requestIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut2"}}},{"terms":{"dhcp.yiaddrIp":{"index":"tests_lookups","path":"ip","id":"$ipshortcut2"}}},{"terms":{"dns.answers.ip":{"id":"$ipshortcut2","index":"tests_lookups","path":"ip"}}},{"terms":{"dns.ip":{"path":"ip","id":"$ipshortcut2","index":"tests_lookups"}}},{"terms":{"dnsipall":{"path":"ip","index":"tests_lookups","id":"$ipshortcut2"}}},{"terms":{"dns.mailserverIp":{"path":"ip","index":"tests_lookups","id":"$ipshortcut2"}}},{"terms":{"dns.nameserverIp":{"id":"$ipshortcut2","index":"tests_lookups","path":"ip"}}},{"terms":{"destination.ip":{"path":"ip","index":"tests_lookups","id":"$ipshortcut2"}}},{"terms":{"email.ip":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"socks.ip":{"id":"$ipshortcut2","index":"tests_lookups","path":"ip"}}},{"terms":{"source.ip":{"id":"$ipshortcut2","index":"tests_lookups","path":"ip"}}},{"terms":{"http.xffIp":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"nbns.ip":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"dstOuterIp":{"id":"$ipshortcut2","index":"tests_lookups","path":"ip"}}},{"terms":{"srcOuterIp":{"id":"$ipshortcut2","index":"tests_lookups","path":"ip"}}},{"terms":{"radius.endpointIp":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"radius.framedIp":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"radius.nasIp":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"stun.mappedIp":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"stun.xorMappedIp":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"stun.xorPeerIp":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"stun.xorRelayedIp":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}},{"terms":{"test.ip":{"path":"ip","id":"$ipshortcut2","index":"tests_lookups"}}}]}}));
+doTest('ip == [$ipshortcut1,$ipshortcut2]', '{"bool":{"should":[' .
+       join(',', map { qq({"terms":{"$_":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}}) } @ipFields) . ',' .
+       join(',', map { qq({"terms":{"$_":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}}) } @ipFields) . ']}}');
+doTest('ip != [$ipshortcut1,$ipshortcut2]', '{"bool":{"must_not":[' .
+       join(',', map { qq({"terms":{"$_":{"index":"tests_lookups","id":"$ipshortcut1","path":"ip"}}}) } @ipFields) . ',' .
+       join(',', map { qq({"terms":{"$_":{"index":"tests_lookups","id":"$ipshortcut2","path":"ip"}}}) } @ipFields) . ']}}');
 
 #### host.http
 
@@ -314,6 +398,88 @@ doTest('http.reqbody == ]"/barney/","fred","fred*"[', '{"bool":{"filter":[{"term
 doTest('host.http == [a\,b\,c,d]', '{"terms":{"http.host":["a,b,c","d"]}}');
 doTest('host.http == [a\,b\,c\,d\,e]', '{"terms":{"http.host":["a,b,c,d,e"]}}');
 
+#### The parser's checks
+
+# EXISTS! and a range on ip are each ip field's (ip has no column of its own)
+doTest('ip == EXISTS!', allOf('should', '{"exists":{"field":"%s"}}', @ipFields));
+doTest('ip != EXISTS!', allOf('must_not', '{"exists":{"field":"%s"}}', @ipFields));
+doTest('ip < 1.2.3.4', allOf('should', '{"range":{"%s":{"lt":"1.2.3.4"}}}', @ipFields));
+doTest('ip.src == EXISTS!', '{"exists":{"field":"source.ip"}}');
+doTest('ip.src != EXISTS!', '{"bool":{"must_not":{"exists":{"field":"source.ip"}}}}');
+doTest('ip.srcdst == EXISTS!', '{"bool":{"should":[{"exists":{"field":"destination.ip"}},{"exists":{"field":"source.ip"}}]}}');
+doTest('ip.srcdst != EXISTS!', '{"bool":{"must_not":[{"exists":{"field":"destination.ip"}},{"exists":{"field":"source.ip"}}]}}');
+doTest('ip.src > 1.2.3.4', '{"range":{"source.ip":{"gt":"1.2.3.4"}}}');
+doTest('ip.srcdst < fe80::1', '{"bool":{"should":[{"range":{"destination.ip":{"lt":"fe80::1"}}},{"range":{"source.ip":{"lt":"fe80::1"}}}]}}');
+# a range compares single addresses (OpenSearch/Elasticsearch takes nothing else)
+doTest('ip.src <= 1.2.3/24', '1.2.3/24 not a valid ip, a range takes a single address');
+doTest('ip.src > 10.0.0.0/8', '10.0.0.0/8 not a valid ip, a range takes a single address');
+
+# A comma in a quoted list item is part of it, the space around an item isn't
+doTest('http.uri == ["a,b",c]', '{"terms":{"http.uri":["a,b","c"]}}');
+doTest('http.uri == [ "a , b" , c ]', '{"terms":{"http.uri":["a , b","c"]}}');
+doTest('http.uri == [foo"bar,baz]', '{"terms":{"http.uri":["foo\"bar","baz"]}}');
+# a quote that never closes isn't one, the items after it are still split
+doTest('http.uri == ["abc, def, ghi]', '{"terms":{"http.uri":["\"abc","def","ghi"]}}');
+
+# Backslashes in a list (in these Perl strings each backslash is written twice):
+# \, is a comma in the item and \\ is one backslash, a backslash before
+# anything else stays, and a list can't end in a lone one
+doTest('http.uri == [a\\,b,c]', '{"terms":{"http.uri":["a,b","c"]}}');
+doTest('http.uri == [a\\,b\\,c]', '{"terms":{"http.uri":["a,b,c"]}}');
+doTest('http.uri == [\\,,a]', '{"terms":{"http.uri":[",","a"]}}');
+doTest('http.uri == [a , b\\, c]', '{"terms":{"http.uri":["a","b, c"]}}');
+doTest('http.uri == [a\\\\b,c]', '{"terms":{"http.uri":["a\\\\b","c"]}}');
+doTest('http.uri == [a\\b,c]', '{"terms":{"http.uri":["a\\\\b","c"]}}');
+doTest('http.uri == [a\\\\,b]', '{"terms":{"http.uri":["a\\\\","b"]}}');
+doTest('http.uri == [a\\\\\\,b]', '{"terms":{"http.uri":["a\\\\,b"]}}');
+doTest('http.uri == [a\\\\\\\\,b]', '{"terms":{"http.uri":["a\\\\\\\\","b"]}}');
+doTest('http.uri == [a\\\\\\\\\\,b,c]', '{"terms":{"http.uri":["a\\\\\\\\,b","c"]}}');
+doTest('http.uri == [\\\\,a]', '{"terms":{"http.uri":["\\\\","a"]}}');
+doTest('http.uri == [a\\, b, c\\\\]', '{"terms":{"http.uri":["a, b","c\\\\"]}}');
+doTest('http.uri == [a\\\\,b\\,c\\\\\\,d]', '{"terms":{"http.uri":["a\\\\","b,c\\\\,d"]}}');
+doTest('http.uri != [a\\,b,c]', '{"bool":{"must_not":{"terms":{"http.uri":["a,b","c"]}}}}');
+doTest('http.uri == ]a\\,b,c[', '{"bool":{"filter":[{"term":{"http.uri":"a,b"}},{"term":{"http.uri":"c"}}]}}');
+doTest('http.uri == [a\\,b*,c]', '{"bool":{"should":[{"wildcard":{"http.uri":"a,b*"}},{"terms":{"http.uri":["c"]}}]}}');
+doTest('http.uri == [/a\\,b/,c]', '{"bool":{"should":[{"regexp":{"http.uri":"a,b"}},{"terms":{"http.uri":["c"]}}]}}');
+doTest('host.http == [a\\,b,$stringshort1]', qq({"bool":{"should":[{"terms":{"http.host":["a,b"]}},{"terms":{"http.host":{"index":"tests_lookups","path":"string","id":"$stringshort1"}}}]}}));
+like(viewerGet('/api/buildquery?date=-1&expression=' . uri_escape('http.uri == [a,b\\]'))->{error}, qr/Parse error/, 'a list ending in a lone backslash is a parse error');
+# and in a quoted item, which also keeps an escaped quote (\")
+doTest('http.uri == ["a\\,b",c]', '{"terms":{"http.uri":["a,b","c"]}}');
+doTest('http.uri == [" a\\, b ",c]', '{"terms":{"http.uri":[" a, b ","c"]}}');
+doTest('http.uri == ["a,b\\\\",c]', '{"terms":{"http.uri":["a,b\\\\","c"]}}');
+doTest('http.uri == ["a\\"b,c",d]', '{"terms":{"http.uri":["a\\"b,c","d"]}}');
+doTest('http.uri == ["a\\,b*",c]', '{"bool":{"should":[{"wildcard":{"http.uri":"a,b*"}},{"terms":{"http.uri":["c"]}}]}}');
+
+# A date that doesn't parse is an error, not sent on as "Invalid date"
+doTest('starttime > "garbage"', 'garbage is not a valid date');
+doTest('stoptime == ["2014/02/26 10:27:57", "nope"]', 'nope is not a valid date');
+
+# Addresses, blocks and ports are checked before they reach the database
+doTest('ip.src == 256.1.1.1', '256.1.1.1 not a valid ip');
+doTest('ip.src == 1.2.3.4/33', '1.2.3.4/33 not a valid ip');
+doTest('ip.src == 1::2/129', '1::2/129 not a valid ip');
+doTest('ip.src == [fe80::1%eth0]', 'fe80::1%eth0 not a valid ip');
+doTest('ip.src == 1.2.3.4:65536', '65536 not a valid port');
+doTest('ip.src == :70000', '70000 not a valid port');
+doTest('ip.src == :abc', 'abc not a valid port');
+doTest('ip.src == 1.2.3.4:65535', '{"bool":{"filter":[{"term":{"source.ip":"1.2.3.4"}},{"term":{"source.port":"65535"}}]}}');
+doTest('ip.src == 1.2.3.4/32', '{"term":{"source.ip":"1.2.3.4"}}');
+
+# Aliases, precedence (&& before ||), a leading !, quoted numbers, IPv6 blocks and lists
+doTest('ip.dst:port == 1.2.3.4:80', '{"bool":{"filter":[{"term":{"destination.ip":"1.2.3.4"}},{"term":{"destination.port":"80"}}]}}');
+doTest('source.ip == 1.2.3.4', '{"term":{"source.ip":"1.2.3.4"}}');
+doTest('ip.src == 1.2.3.4 && ip.dst == 1.2.3.5 || port.dst == 80', '{"bool":{"should":[{"bool":{"filter":[{"term":{"source.ip":"1.2.3.4"}},{"term":{"destination.ip":"1.2.3.5"}}]}},{"term":{"destination.port":80}}]}}');
+doTest('ip.src == 1.2.3.4 || ip.dst == 1.2.3.5 && port.dst == 80', '{"bool":{"should":[{"term":{"source.ip":"1.2.3.4"}},{"bool":{"filter":[{"term":{"destination.ip":"1.2.3.5"}},{"term":{"destination.port":80}}]}}]}}');
+doTest('!ip.src == 1.2.3.4', '{"bool":{"must_not":{"term":{"source.ip":"1.2.3.4"}}}}');
+doTest('port.dst == "80"', '{"term":{"destination.port":80}}');
+doTest('ip.srcdst == fe80::/10', '{"bool":{"should":[{"term":{"destination.ip":"fe80::/10"}},{"term":{"source.ip":"fe80::/10"}}]}}');
+doTest('ip.srcdst == [::1,fe80::1.443]', '{"bool":{"should":[{"terms":{"destination.ip":["::1"]}},{"bool":{"filter":[{"term":{"destination.ip":"fe80::1"}},{"term":{"destination.port":"443"}}]}},{"terms":{"source.ip":["::1"]}},{"bool":{"filter":[{"term":{"source.ip":"fe80::1"}},{"term":{"source.port":"443"}}]}}]}}');
+
+# Errors
+doTest('nosuch == 1', 'Unknown field nosuch');
+like(viewerGet('/api/buildquery?date=-1&expression=' . uri_escape('ip.src == 1.2.3.4 &&'))->{error}, qr/Parse error/, 'a dangling && is a parse error');
+like(viewerGet('/api/buildquery?date=-1&expression=' . uri_escape('(ip.src == 1.2.3.4'))->{error}, qr/Parse error/, 'an unclosed ( is a parse error');
+
 # Invalid port error message
 doTest('ip == 1.2.3.4:80x', '80x not a valid port');
 
@@ -332,6 +498,16 @@ doTimeTest(viewerGet('/api/buildquery?startTime=0&stopTime=0'), '[{"range":{"las
 doTimeTest(viewerGet('/api/buildquery?startTime=1386000000&stopTime=0'), '[{"range":{"lastPacket":{"gte":1386000000000,"lte":0}}}]', 'stopTime before startTime is bounded');
 doTimeTest(viewerPost('/api/buildquery', '{"startTime":0,"stopTime":0}'), '[{"range":{"lastPacket":{"gte":0,"lte":0}}}]', 'POST stopTime 0 is bounded');
 
+# Sorting by a field every session has doesn't set missing, a missing of _first is slow
+$json = viewerGet('/api/buildquery?date=-1&order=lastPacket:desc');
+eq_or_diff($json->{esquery}->{sort}, from_json('[{"lastPacket":{"order":"desc","unmapped_type":"date"}}]'), 'lastPacket desc sort has no missing');
+$json = viewerGet('/api/buildquery?date=-1&order=firstPacket:asc');
+eq_or_diff($json->{esquery}->{sort}, from_json('[{"firstPacket":{"order":"asc","unmapped_type":"date"}}]'), 'firstPacket asc sort has no missing');
+$json = viewerGet('/api/buildquery?date=-1&order=source.port:desc,source.ip:asc');
+eq_or_diff($json->{esquery}->{sort}, from_json('[{"source.port":{"order":"desc","unmapped_type":"long","missing":"_first"}},{"source.ip":{"order":"asc","unmapped_type":"ip","missing":"_last"}}]'), 'other sorts keep missing');
+$json = viewerGet('/api/buildquery?date=-1&order=node:asc');
+eq_or_diff($json->{esquery}->{sort}, from_json('[{"node":{"order":"asc","unmapped_type":"keyword","missing":"_last"}}]'), 'a string sort is unmapped keyword, string is not a type and fails the shard');
+
 # A view id wins over a view named after that id
 viewerGet("/regressionTests/deleteAllViews");
 my $viewId = viewerPostToken("/api/view", '{"name":"bqview1","expression":"ip.src == 1.1.1.1"}', $token)->{view}->{id};
@@ -340,6 +516,99 @@ $json = viewerGet("/api/buildquery?date=-1&view=$viewId");
 my $esquery = to_json($json->{esquery});
 ok($esquery =~ /1\.1\.1\.1/ && $esquery !~ /2\.2\.2\.2/, "view id wins over a view named after it");
 viewerGet("/regressionTests/deleteAllViews");
+
+#### An integer list item can be a range, and what isn't a whole number is an error
+doTest('packets.src == [5-10,20]', '{"bool":{"should":[{"terms":{"source.packets":[20]}},{"range":{"source.packets":{"gte":5,"lte":10}}}]}}');
+doTest('packets.src == [1,5-10,20,30-40]', '{"bool":{"should":[{"terms":{"source.packets":[1,20]}},{"range":{"source.packets":{"gte":5,"lte":10}}},{"range":{"source.packets":{"gte":30,"lte":40}}}]}}');
+doTest('packets.src == [5-10]', '{"range":{"source.packets":{"gte":5,"lte":10}}}');
+doTest('packets.src != [5-10,20]', '{"bool":{"must_not":[{"terms":{"source.packets":[20]}},{"range":{"source.packets":{"gte":5,"lte":10}}}]}}');
+doTest('packets.src == ]5-10,7[', '{"bool":{"filter":[{"range":{"source.packets":{"gte":5,"lte":10}}},{"term":{"source.packets":7}}]}}');
+doTest('packets.src == [5,6]', '{"terms":{"source.packets":[5,6]}}');
+doTest('packets.src == [5,abc]', 'abc is not a number');
+doTest('packets.src == ]5,abc[', 'abc is not a number');
+doTest('packets.src > abc', 'abc is not a number');
+doTest('packets.src > 1e3', '1e3 is not a number');
+doTest('packets.src >= 5.5', '5.5 is not a number');
+doTest('packets.src > "5"', '{"range":{"source.packets":{"gt":5}}}');
+doTest('packets.src < -5', '{"range":{"source.packets":{"lt":-5}}}');
+doTest('ethertype > arp', '{"range":{"ethertype":{"gt":2054}}}');
+
+#### An ip that can't be parsed is an error, it used to match everything
+doTest('ip.src == 1.2.3.4.80', '1.2.3.4.80 not a valid ip');
+doTest('ip.src == 1.2.3.4.5/16', '1.2.3.4.5/16 not a valid ip');
+doTest('ip.src == 1.2.3.4.5:80', '1.2.3.4.5:80 not a valid ip');
+doTest('ip == 1.2.3.4.5/16:80', '1.2.3.4.5/16:80 not a valid ip');
+doTest('ip.src != 1.2.3.4.80', '1.2.3.4.80 not a valid ip');
+doTest('ip == 1.2.3.4.80', '1.2.3.4.80 not a valid ip');
+doTest('ip.src == 192.168.1.1-192.168.1.9', '192.168.1.1-192.168.1.9 not a valid ip');
+doTest('ip.src == [1.2.3.4,1.2.3.4.5.6]', '1.2.3.4.5.6 not a valid ip');
+doTest('ip.src == [1.2.3.4,]', '[1.2.3.4,] not a valid ip');
+doTest('ip.src == 1.2.3.4:80:80', '1.2.3.4:80:80 not a valid ip');
+doTest('ip.src == []', '[] not a valid ip');
+
+#### ipv6 is every address outside the ip4 block, a session without the field isn't one
+my $v6src = '{"range":{"source.ip":{"lt":"0.0.0.0"}}},{"range":{"source.ip":{"gt":"255.255.255.255"}}}';
+my $v6dst = '{"range":{"destination.ip":{"lt":"0.0.0.0"}}},{"range":{"destination.ip":{"gt":"255.255.255.255"}}}';
+doTest('ip.src == ipv6', qq({"bool":{"should":[$v6src]}}));
+doTest('ip.src != ipv6', qq({"bool":{"must_not":[$v6src]}}));
+doTest('ip.srcdst == ipv6', qq({"bool":{"should":[$v6dst,$v6src]}}));
+doTest('ip.srcdst != ipv6', qq({"bool":{"must_not":[$v6dst,$v6src]}}));
+doTest('ip.src == ipv4', '{"term":{"source.ip":"0.0.0.0/0"}}');
+doTest('ip.src != ipv4', '{"bool":{"must_not":{"term":{"source.ip":"0.0.0.0/0"}}}}');
+
+#### An ip6 can end in an ip4, whose dots aren't the port, and an ip4 written as ip6 is that ip4
+doTest('ip.src == ::ffff:1.2.3.4', '{"term":{"source.ip":"1.2.3.4"}}');
+doTest('ip.src == ::ffff:1.2.3.4.80', '{"bool":{"filter":[{"term":{"source.ip":"1.2.3.4"}},{"term":{"source.port":"80"}}]}}');
+doTest('ip.src == ::ffff:1.2.3.0/120', '{"term":{"source.ip":"1.2.3.0/24"}}');
+doTest('ip.src == ::ffff:1.2.3.0/120.80', '{"bool":{"filter":[{"term":{"source.ip":"1.2.3.0/24"}},{"term":{"source.port":"80"}}]}}');
+doTest('ip.src == 64:ff9b::1.2.3.4', '{"term":{"source.ip":"64:ff9b::1.2.3.4"}}');
+doTest('ip.src == 1:2:3:4:5:6:1.2.3.4', '{"term":{"source.ip":"1:2:3:4:5:6:1.2.3.4"}}');
+doTest('ip.src == ::1.80', '{"bool":{"filter":[{"term":{"source.ip":"::1"}},{"term":{"source.port":"80"}}]}}');
+doTest('ip.src == 1:2:3.80', '{"bool":{"filter":[{"term":{"source.ip":"1:2:3::/48"}},{"term":{"source.port":"80"}}]}}');
+
+#### A list on ip is one terms per ip field, not a term per item per field
+doTest('ip == [1.2.3.4,2.3.4.5,3.4.5.6]', allOf('should', '{"terms":{"%s":["1.2.3.4","2.3.4.5","3.4.5.6"]}}', @ipFields));
+doTest('ip != [1.2.3.4,2.3.4.5]', allOf('must_not', '{"terms":{"%s":["1.2.3.4","2.3.4.5"]}}', @ipFields));
+doTest('ip.srcdst == [1.2.3.4,2.3.4.5]', '{"bool":{"should":[{"terms":{"destination.ip":["1.2.3.4","2.3.4.5"]}},{"terms":{"source.ip":["1.2.3.4","2.3.4.5"]}}]}}');
+my $ips = join(',', map { "10." . int($_ / 250) . "." . ($_ % 250) . ".1" } (0 .. 999));
+$json = viewerGet('/api/sessions?date=-1&length=1&expression=' . uri_escape("ip == [$ips]"));
+ok(!exists $json->{error} && exists $json->{recordsFiltered}, 'a 1000 item ip list can be searched') or diag(substr(to_json($json), 0, 300));
+
+#### A regex keeps its backslashes, \. is a dot and not any character
+doTest('host.dns == /a\.b/', '{"regexp":{"dns.host":"a\\\\.b"}}');
+doTest('host.dns == /a\*b\(c/', '{"regexp":{"dns.host":"a\\\\*b\\\\(c"}}');
+doTest('http.uri == /a\/b\.c/', '{"regexp":{"http.uri":"a/b\\\\.c"}}');
+doTest('http.uri == /a\\\\\/b/', '{"regexp":{"http.uri":"a\\\\\\\\/b"}}');
+doTest('host.dns == [/a\.b/,x]', '{"bool":{"should":[{"regexp":{"dns.host":"a\\\\.b"}},{"terms":{"dns.host":["x"]}}]}}');
+doTest('host.http == /a2e.*/', '{"regexp":{"http.host":"a2e.*"}}');
+
+#### A tokens field is analyzed, a number is matched as a phrase like any other value
+doTest('http.user-agent.tokens == 5.0', '{"match_phrase":{"http.useragentTokens":"5.0"}}');
+doTest('http.user-agent.tokens == 5', '{"match_phrase":{"http.useragentTokens":"5"}}');
+doTest('http.user-agent == 5.0', '{"term":{"http.useragent":"5.0"}}');
+
+#### A regex on a hex stored field: each character is its hex bytes, and . is one byte
+doTest('payload8.src.utf8 == /GET.*/', '{"regexp":{"srcPayload8":"474554(..)*"}}');
+doTest('payload8.src.utf8 == /(GET|POST) .*/', '{"regexp":{"srcPayload8":"(474554|504f5354)20(..)*"}}');
+doTest('payload8.src.utf8 == /G.T/', '{"regexp":{"srcPayload8":"47..54"}}');
+doTest('payload8.src.utf8 == /ab?c+/', '{"regexp":{"srcPayload8":"61(62)?(63)+"}}');
+doTest('payload8.src.utf8 == /a{2,3}\.[0-2x]/', '{"regexp":{"srcPayload8":"(61){2,3}2e(30|31|32|78)"}}');
+doTest('payload8.src.utf8 == /[^a]/', '[^a] - a negated character class is not supported on this field');
+
+#### A number shortcut on port is looked up in every port field
+my $portshort1 = viewerPostToken("/api/shortcut", '{"name":"portshort1","type":"number","value":"80"}', $token)->{shortcut}->{id};
+my @portFields = qw(dns.answers.port destination.port socks.port source.port radius.nasPort socks.boundPort stun.xorPeerPort);
+doTest('port == $portshort1', '{"bool":{"should":[' . join(',', map { qq({"terms":{"$_":{"index":"tests_lookups","id":"$portshort1","path":"number"}}}) } @portFields) . ']}}');
+doTest('port != $portshort1', '{"bool":{"must_not":[' . join(',', map { qq({"terms":{"$_":{"index":"tests_lookups","id":"$portshort1","path":"number"}}}) } @portFields) . ']}}');
+
+#### A file name that several nodes have is every one of them, the second time from the cache too
+clusterPut(8123, "files", "samename1-9101", '{"num": 9101, "name": "/samename/same.pcap", "first": 1000000000, "node": "samename1", "filesize": 100, "locked": 0}');
+clusterPut(8123, "files", "samename2-9102", '{"num": 9102, "name": "/samename/same.pcap", "first": 1000000000, "node": "samename2", "filesize": 100, "locked": 0}');
+my $sameName = '{"bool":{"should":[{"bool":{"filter":[{"term":{"node":"samename2"}},{"term":{"fileId":9102}}]}},{"bool":{"filter":[{"term":{"node":"samename1"}},{"term":{"fileId":9101}}]}}]}}';
+doTest('file == /samename/same.pcap', $sameName);
+doTest('file == /samename/same.pcap', $sameName);
+clusterDelete(8123, "files", "samename1-9101");
+clusterDelete(8123, "files", "samename2-9102");
 
 # Delete shortcuts
 viewerGet("/regressionTests/deleteAllShortcuts");

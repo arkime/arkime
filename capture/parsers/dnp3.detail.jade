@@ -1,5 +1,5 @@
 if (session.dnp3)
-  div.sessionDetailMeta.bold DNP3
+  +sectionTitle("dnp3.title", "DNP3")
   dl.sessionDetailMeta
     +arrayList(session.dnp3, "src", "Source Address", "dnp3.src")
     +arrayList(session.dnp3, "dst", "Destination Address", "dnp3.dst")

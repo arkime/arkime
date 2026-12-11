@@ -1,5 +1,7 @@
 if (session.ldap)
-  div.sessionDetailMeta.bold ldap
+  +sectionTitle("ldap.title", "LDAP")
   dl.sessionDetailMeta
     +arrayList(session.ldap, "bindname", "BindNames", "ldap.bindname")
     +arrayList(session.ldap, "authtype", "AuthTypes", "ldap.authtype")
+    +arrayList(session.ldap, "op", "Operations", "ldap.op")
+    +arrayList(session.ldap, "result", "Bind Results", "ldap.result")

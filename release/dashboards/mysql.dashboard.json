@@ -1,0 +1,191 @@
+{
+  "name": "MySQL",
+  "description": "MySQL sessions: protocols == mysql",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == mysql",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "mysql.user",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "MySQL sessions by mysql.user"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "MySQL sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "MySQL bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "mysql.user",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20
+      },
+      {
+        "id": "w5",
+        "field": "mysql.ver",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true
+      },
+      {
+        "id": "w6",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w7",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w8",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "mysql.user",
+          "mysql.ver"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "MySQL": "MySQL",
+      "MySQL sessions: protocols == mysql": "MySQL-Sitzungen: protocols == mysql",
+      "Protocols": "Protokolle",
+      "MySQL sessions by mysql.user": "MySQL-Sitzungen nach mysql.user",
+      "MySQL sessions": "MySQL-Sitzungen",
+      "MySQL bytes": "MySQL-Bytes",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "MySQL": "MySQL",
+      "MySQL sessions: protocols == mysql": "Sesiones MySQL: protocols == mysql",
+      "Protocols": "Protocolos",
+      "MySQL sessions by mysql.user": "Sesiones MySQL por mysql.user",
+      "MySQL sessions": "Sesiones MySQL",
+      "MySQL bytes": "Bytes MySQL",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "MySQL": "MySQL",
+      "MySQL sessions: protocols == mysql": "MySQL-seansid: protocols == mysql",
+      "Protocols": "Protokollid",
+      "MySQL sessions by mysql.user": "MySQL-seansid mysql.user järgi",
+      "MySQL sessions": "MySQL-seansid",
+      "MySQL bytes": "MySQL-baidid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "MySQL": "MySQL",
+      "MySQL sessions: protocols == mysql": "Sessions MySQL : protocols == mysql",
+      "Protocols": "Protocoles",
+      "MySQL sessions by mysql.user": "Sessions MySQL par mysql.user",
+      "MySQL sessions": "Sessions MySQL",
+      "MySQL bytes": "Octets MySQL",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "MySQL": "MySQL",
+      "MySQL sessions: protocols == mysql": "MySQL セッション: protocols == mysql",
+      "Protocols": "プロトコル",
+      "MySQL sessions by mysql.user": "mysql.user 別 MySQL セッション",
+      "MySQL sessions": "MySQL セッション",
+      "MySQL bytes": "MySQL バイト",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "MySQL": "MySQL",
+      "MySQL sessions: protocols == mysql": "MySQL 세션: protocols == mysql",
+      "Protocols": "프로토콜",
+      "MySQL sessions by mysql.user": "mysql.user별 MySQL 세션",
+      "MySQL sessions": "MySQL 세션",
+      "MySQL bytes": "MySQL 바이트",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "MySQL": "MySQL",
+      "MySQL sessions: protocols == mysql": "Sessões MySQL: protocols == mysql",
+      "Protocols": "Protocolos",
+      "MySQL sessions by mysql.user": "Sessões MySQL por mysql.user",
+      "MySQL sessions": "Sessões MySQL",
+      "MySQL bytes": "Bytes MySQL",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "MySQL": "MySQL",
+      "MySQL sessions: protocols == mysql": "MySQL 会话：protocols == mysql",
+      "Protocols": "协议",
+      "MySQL sessions by mysql.user": "按 mysql.user 的 MySQL 会话",
+      "MySQL sessions": "MySQL 会话",
+      "MySQL bytes": "MySQL 字节",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "MySQL": "MySQLay",
+      "MySQL sessions: protocols == mysql": "MySQLay essionssay: otocolspray == mysqlay",
+      "Protocols": "Otocolspray",
+      "MySQL sessions by mysql.user": "MySQLay essionssay byay mysqlay.userway",
+      "MySQL sessions": "MySQLay essionssay",
+      "MySQL bytes": "MySQLay esbytay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
+  }
+}

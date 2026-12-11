@@ -50,6 +50,9 @@ uint64_t                 arkime_parsers_has_named_func;
 LOCAL uint16_t           namedFuncsMax = 0;
 LOCAL ArkimeNamedInfo_t *namedFuncsArr[MAX_NAMED_FUNCS];
 LOCAL GHashTable        *namedFuncsHash;
+LOCAL uint32_t          tlsClientHelloFunc;
+LOCAL uint32_t          tlsServerHelloFunc;
+LOCAL uint32_t          tlsServerCertificateFunc;
 LOCAL GHashTable        *subParserHash;
 /******************************************************************************/
 typedef struct {
@@ -778,6 +781,7 @@ LOCAL int ntlmHostField;
 LOCAL int ntlmTargetField;
 LOCAL int ntlmVersionField;
 LOCAL int ntlmTypeField;
+LOCAL int ntlmAvFields[6];
 
 #define NTLM_NEGOTIATE_UNICODE   0x00000001
 #define NTLM_NEGOTIATE_VERSION   0x02000000
@@ -885,11 +889,30 @@ void arkime_parsers_ntlm_decode(ArkimeSession_t *session,
         hostPos    = 24;
         versionPos = 32;
         break;
-    case 2: // CHALLENGE_MESSAGE: target secbuf @12, flags @20
+    case 2: // CHALLENGE_MESSAGE: target secbuf @12, flags @20, target info secbuf @40
         targetPos  = 12;
         BSB_LIMPORT_skip(msg, 8);          // skip target secbuf
         BSB_LIMPORT_u32(msg, flags);
         versionPos = 48;
+        {
+            BSB sb;
+            if (dlen >= 48 && arkime_ntlm_secbuf(data, dlen, 40, &sb)) {
+                // AV_PAIR list: u16 id, u16 len, unicode value, ends with MsvAvEOL(0)
+                while (BSB_REMAINING(sb) >= 4) {
+                    uint16_t avId = 0, avLen = 0;
+                    BSB_LIMPORT_u16(sb, avId);
+                    BSB_LIMPORT_u16(sb, avLen);
+                    if (BSB_IS_ERROR(sb) || avId == 0 || avLen > BSB_REMAINING(sb))
+                        break;
+                    if (avId >= 1 && avId <= 5 && avLen > 0) {
+                        BSB vb;
+                        BSB_INIT(vb, BSB_WORK_PTR(sb), avLen);
+                        arkime_ntlm_add_string(session, ntlmAvFields[avId], &vb, 1);
+                    }
+                    BSB_LIMPORT_skip(sb, avLen);
+                }
+            }
+        }
         break;
     case 3: // AUTHENTICATE_MESSAGE: lm/nt/domain/user/host/sessionkey, flags @60
         domainPos  = 28;
@@ -918,7 +941,19 @@ void arkime_parsers_ntlm_decode(ArkimeSession_t *session,
     if (targetPos && arkime_ntlm_secbuf(data, dlen, targetPos, &sb))
         arkime_ntlm_add_string(session, ntlmTargetField, &sb, unicode);
 
-    if ((flags & NTLM_NEGOTIATE_VERSION) && versionPos) {
+    // Older clients set the version flag without sending one, then a payload
+    // starts where the version would be, which Wireshark checks for too
+    static const uint8_t secbufPos[4][6] = {{0}, {16, 24}, {12, 40}, {12, 20, 28, 36, 44, 52}};
+    uint32_t payloadStart = dlen;
+    for (int i = 0; i < 6 && secbufPos[mtype][i] && secbufPos[mtype][i] + 8U <= dlen; i++) {
+        const uint8_t *secbuf = data + secbufPos[mtype][i];
+        const uint32_t slen = secbuf[0] | secbuf[1] << 8;
+        const uint32_t soff = secbuf[4] | secbuf[5] << 8 | secbuf[6] << 16 | (uint32_t)secbuf[7] << 24;
+        if (slen > 0 && soff < payloadStart)
+            payloadStart = soff;
+    }
+
+    if ((flags & NTLM_NEGOTIATE_VERSION) && versionPos && versionPos + 8 <= payloadStart) {
         BSB vb;
         BSB_INIT(vb, data, dlen);
         BSB_LIMPORT_skip(vb, versionPos);
@@ -963,6 +998,68 @@ gboolean arkime_parsers_ntlm_decode_base64(ArkimeSession_t *session,
     return TRUE;
 }
 /******************************************************************************/
+/* Find the NTLMSSP message in a SPNEGO token: the mechToken [2] of a
+ * negTokenInit, bare or behind the GSS-API header and SPNEGO OID, or the
+ * responseToken [2] of a negTokenResp. A bare NTLMSSP message comes back as
+ * is. Returns NULL when there isn't one. */
+const uint8_t *arkime_parsers_spnego_ntlmssp(const uint8_t *data, uint32_t len, uint32_t *ntlmLen)
+{
+    if (!data || len < 8)
+        return NULL;
+
+    if (memcmp(data, "NTLMSSP\0", 8) == 0) {
+        *ntlmLen = len;
+        return data;
+    }
+
+    BSB bsb;
+    uint32_t apc = 0, atag = 0, alen = 0;
+    const uint8_t *value;
+
+    if (data[0] == 0x60) {
+        // GSS-API InitialContextToken: the SPNEGO OID, then the negTokenInit
+        BSB_INIT(bsb, data, len);
+        value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+        if (!value)
+            return NULL;
+        BSB_INIT(bsb, value, alen);
+        value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+        if (!value || atag != 6 || BSB_REMAINING(bsb) < 2)
+            return NULL;
+        data = BSB_WORK_PTR(bsb);
+        len = BSB_REMAINING(bsb);
+    }
+
+    // negTokenInit [0] or negTokenResp [1], each a SEQUENCE holding the token at [2]
+    if (data[0] != 0xa0 && data[0] != 0xa1)
+        return NULL;
+
+    BSB_INIT(bsb, data, len);
+    value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+    if (!value)
+        return NULL;
+
+    BSB_INIT(bsb, value, alen);
+    value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+    if (!value || atag != 16)
+        return NULL;
+
+    BSB_INIT(bsb, value, alen);
+    do {
+        value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+    } while (value && atag != 2 && BSB_REMAINING(bsb) > 0);
+    if (!value || atag != 2)
+        return NULL;
+
+    BSB_INIT(bsb, value, alen);
+    value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+    if (!value || atag != 4 || alen < 8 || memcmp(value, "NTLMSSP\0", 8) != 0)
+        return NULL;
+
+    *ntlmLen = alen;
+    return value;
+}
+/******************************************************************************/
 LOCAL int filewext_cmp(const void *a, const void *b)
 {
     return strcmp(((ArkimeFileWithExtension_t *)a)->filename, ((ArkimeFileWithExtension_t *)b)->filename);
@@ -997,7 +1094,7 @@ int arkime_parsers_load()
     ArkimeString_t *hstring;
     int count = 0;
 
-    char **disableParsers = arkime_config_str_list(NULL, "disableParsers", "arp.so");
+    char **disableParsers = arkime_config_str_list(NULL, "disableParsers", "");
     for (int d = 0; disableParsers[d]; d++) {
         hstring = ARKIME_TYPE_ALLOC0(ArkimeString_t);
         hstring->str = disableParsers[d];
@@ -1114,6 +1211,10 @@ void arkime_parsers_init()
     if (!namedFuncsHash)
         namedFuncsHash = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
 
+    tlsClientHelloFunc       = arkime_parsers_get_named_func("tls_process_client_hello");
+    tlsServerHelloFunc       = arkime_parsers_get_named_func("tls_process_server_hello");
+    tlsServerCertificateFunc = arkime_parsers_get_named_func("tls_process_server_certificate");
+
     subParserHash = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
 
     if (config.nodeClass)
@@ -1162,6 +1263,36 @@ void arkime_parsers_init()
                                            "NTLMSSP client/server OS version (major.minor.build)",
                                            ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
                                            (char *)NULL);
+
+    ntlmAvFields[1] = arkime_field_define("ntlm", "termfield",
+                                          "ntlm.nbComputerName", "NTLM NetBIOS Computer", "ntlm.nbComputerName",
+                                          "NTLMSSP server NetBIOS computer name from the challenge target info",
+                                          ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                          (char *)NULL);
+
+    ntlmAvFields[2] = arkime_field_define("ntlm", "termfield",
+                                          "ntlm.nbDomainName", "NTLM NetBIOS Domain", "ntlm.nbDomainName",
+                                          "NTLMSSP server NetBIOS domain name from the challenge target info",
+                                          ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                          (char *)NULL);
+
+    ntlmAvFields[3] = arkime_field_define("ntlm", "termfield",
+                                          "ntlm.dnsComputerName", "NTLM DNS Computer", "ntlm.dnsComputerName",
+                                          "NTLMSSP server DNS computer name from the challenge target info",
+                                          ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                          (char *)NULL);
+
+    ntlmAvFields[4] = arkime_field_define("ntlm", "termfield",
+                                          "ntlm.dnsDomainName", "NTLM DNS Domain", "ntlm.dnsDomainName",
+                                          "NTLMSSP server DNS domain name from the challenge target info",
+                                          ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                          (char *)NULL);
+
+    ntlmAvFields[5] = arkime_field_define("ntlm", "termfield",
+                                          "ntlm.dnsTreeName", "NTLM DNS Tree", "ntlm.dnsTreeName",
+                                          "NTLMSSP server DNS tree name from the challenge target info",
+                                          ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                          (char *)NULL);
 
     ntlmTypeField = arkime_field_define("ntlm", "integer",
                                         "ntlm.type", "NTLM Message Type", "ntlm.type",
@@ -1411,14 +1542,17 @@ LOCAL ArkimeClassifyHead_t classifiersUdpPortDst[0x10000];
 LOCAL void arkime_parsers_classifier_add(ArkimeClassifyHead_t *ch, ArkimeClassify_t *c)
 {
     for (int i = 0; i < ch->cnt; i++) {
+        // The scripting languages have 1 func for every classifier, what it calls is the uw
         if (ch->arr[i]->offset == c->offset &&
             ch->arr[i]->func == c->func &&
+            ch->arr[i]->uw == c->uw &&
             c->matchlen == ch->arr[i]->matchlen &&
             strcmp(ch->arr[i]->name, c->name) == 0 &&
-            memcmp(ch->arr[i]->match, c->match, c->matchlen) == 0) {
+            (c->matchlen == 0 || memcmp(ch->arr[i]->match, c->match, c->matchlen) == 0)) {
 
+            // match is bytes, not a string
             if (config.debug > 1) {
-                LOG("Info, duplicate (could be normal) %s %s", c->name, c->match);
+                LOG("Info, duplicate (could be normal) %s %.*s", c->name, c->matchlen, c->match ? (char *)c->match : "");
             }
             ARKIME_TYPE_FREE(ArkimeClassify_t, c);
             return;
@@ -1493,6 +1627,10 @@ void arkime_parsers_classifier_register_tcp_internal(const char *name, void *uw,
     if (!match && matchlen != 0)
         CONFIGEXIT("Can't have a null match for %s", name);
 
+    // An empty match is every session, memcmp must not be given a NULL even for 0 bytes
+    if (!match)
+        match = (const uint8_t *)"";
+
     ArkimeClassify_t *c = ARKIME_TYPE_ALLOC0(ArkimeClassify_t);
     c->name     = name;
     c->uw       = uw;
@@ -1531,6 +1669,10 @@ void arkime_parsers_classifier_register_udp_internal(const char *name, void *uw,
     if (!match && matchlen != 0)
         CONFIGEXIT("Can't have a null match for %s", name);
 
+    // An empty match is every session, memcmp must not be given a NULL even for 0 bytes
+    if (!match)
+        match = (const uint8_t *)"";
+
     ArkimeClassify_t *c = ARKIME_TYPE_ALLOC0(ArkimeClassify_t);
     c->name     = name;
     c->uw       = uw;
@@ -1541,7 +1683,7 @@ void arkime_parsers_classifier_register_udp_internal(const char *name, void *uw,
     c->func     = func;
 
     if (config.debug > 1)
-        LOG("adding %s matchlen:%d offset:%d match %s ", name, matchlen, offset, match);
+        LOG("adding %s matchlen:%d offset:%d match %.*s ", name, matchlen, offset, matchlen, (char *)match);
     if (matchlen == 0 || offset != 0) {
         arkime_parsers_classifier_add(&classifiersUdp0, c);
     } else if (matchlen == 1) {
@@ -1565,6 +1707,10 @@ void arkime_parsers_classifier_register_sctp_internal(const char *name, void *uw
 
     if (!match && matchlen != 0)
         CONFIGEXIT("Can't have a null match for %s", name);
+
+    // An empty match is every session, memcmp must not be given a NULL even for 0 bytes
+    if (!match)
+        match = (const uint8_t *)"";
 
     ArkimeClassify_t *c = ARKIME_TYPE_ALLOC0(ArkimeClassify_t);
     c->name     = name;
@@ -1919,6 +2065,33 @@ int arkime_parser_buf_add(ArkimeParserBuf_t *pb, int which, const uint8_t *data,
     return (available < len) ? -1 : 0;
 }
 /******************************************************************************/
+// Copy data to a position in the buffer instead of onto its end, for a protocol that numbers
+// its bytes and can deliver them out of order (quic CRYPTO frames). The caller keeps track of
+// which bytes have arrived, len[which] is the end of the furthest ones. Returns -1 and copies
+// nothing if any of it would be past bufMax
+int arkime_parser_buf_put(ArkimeParserBuf_t *pb, int which, int offset, const uint8_t *data, int len)
+{
+    if (len <= 0 || offset < 0)
+        return 0;
+
+    if (offset + len > pb->bufMax)
+        return -1;
+
+    arkime_parser_buf_compact(pb, which);
+    arkime_parser_buf_grow(pb, which, offset + len);
+    if (offset + len > pb->memSize[which])
+        return -1;
+
+    // Bytes that haven't arrived yet are zero until they do
+    if (offset > pb->len[which])
+        memset(pb->buf[which] + pb->len[which], 0, offset - pb->len[which]);
+
+    memcpy(pb->buf[which] + offset, data, len);
+    if (offset + len > pb->len[which])
+        pb->len[which] = offset + len;
+    return 0;
+}
+/******************************************************************************/
 int arkime_parser_buf_del(ArkimeParserBuf_t *pb, int which, int len)
 {
     if (len <= 0)
@@ -1935,6 +2108,117 @@ int arkime_parser_buf_del(ArkimeParserBuf_t *pb, int which, int len)
     return 0;
 }
 /******************************************************************************/
+// A TLS handshake carried inside another protocol (OpenVPN control packets, TDS
+// PRELOGIN packets) can't go to the TLS parser as a byte stream. The caller
+// appends the inner TLS bytes for a direction to pb, this walks the complete
+// records and hands the handshake messages to the TLS parser's named functions.
+// A message that carries on in the next record is put back together first.
+// Returns ARKIME_PARSER_UNREGISTER once a record that isn't a handshake shows
+// the handshake is over, or the records can't be framed.
+int arkime_parsers_tls_handshake(ArkimeSession_t *session, ArkimeParserBuf_t *pb, int which)
+{
+    while (pb->len[which] >= 5) {
+        uint8_t *rec = pb->buf[which];
+
+        // ChangeCipherSpec, Alert or ApplicationData mean the handshake is done
+        if (rec[0] != 0x16)
+            return ARKIME_PARSER_UNREGISTER;
+
+        int reclen = (rec[3] << 8) | rec[4];
+        if (pb->len[which] < 5 + reclen)
+            return 0;
+
+        // Hand over every whole message in the record
+        int pos = 0;
+        while (reclen - pos >= 4) {
+            const uint8_t *hs = rec + 5 + pos;
+            const int      hlen = (hs[1] << 16) | (hs[2] << 8) | hs[3];
+            if (hlen > reclen - pos - 4)
+                break;
+
+            switch (hs[0]) {
+            case 1: // ClientHello, with its 4 byte handshake header
+                arkime_parsers_call_named_func(tlsClientHelloFunc, session, hs, hlen + 4, NULL);
+                break;
+            case 2: // ServerHello, body only
+                arkime_parsers_call_named_func(tlsServerHelloFunc, session, hs + 4, hlen, NULL);
+                break;
+            case 11: // Certificate, body only
+                arkime_parsers_call_named_func(tlsServerCertificateFunc, session, hs + 4, hlen, NULL);
+                break;
+            }
+            pos += 4 + hlen;
+        }
+
+        if (pos == reclen) {
+            arkime_parser_buf_del(pb, which, 5 + reclen);
+            continue;
+        }
+
+        // What is left is the start of a message that carries on in the next
+        // record. Make it a record of its own, the header goes over the end of
+        // what was just handled
+        if (pos > 0) {
+            reclen -= pos;
+            memmove(rec + pos, rec, 3);
+            rec[pos + 3] = reclen >> 8;
+            rec[pos + 4] = reclen;
+            arkime_parser_buf_del(pb, which, pos);
+            continue;
+        }
+
+        // A message this long could never be joined back together
+        if (reclen >= 4) {
+            const int hlen = (rec[6] << 16) | (rec[7] << 8) | rec[8];
+            if (4 + hlen > 0xffff || 5 + 4 + hlen > pb->bufMax)
+                return ARKIME_PARSER_UNREGISTER;
+        }
+
+        // Join the next record on to this one by dropping its header
+        const int after = pb->len[which] - 5 - reclen;
+        if (after < 5)
+            return 0;
+
+        uint8_t *next = rec + 5 + reclen;
+        if (next[0] != 0x16)
+            return ARKIME_PARSER_UNREGISTER;
+
+        const int nextlen = (next[3] << 8) | next[4];
+        if (reclen + nextlen > 0xffff)
+            return ARKIME_PARSER_UNREGISTER;
+        if (after < 5 + nextlen)
+            return 0;
+
+        memmove(next, next + 5, after - 5);
+        pb->len[which] -= 5;
+        reclen += nextlen;
+        rec[3] = reclen >> 8;
+        rec[4] = reclen;
+    }
+    return 0;
+}
+/******************************************************************************/
+// For a parser whose STARTTLS, or the like, has been accepted. When data is the
+// start of a TLS handshake record it goes to the classifiers so the TLS parser
+// takes over, and TRUE is returned so the caller can unregister. Anything else,
+// such as a reply to an earlier pipelined command, is left for the caller to
+// carry on parsing. The checks are the TLS classifier's, so a segment that only
+// has the start of the record header still goes over. A segment with just the
+// first byte of the record isn't enough to tell and is not handed off, the
+// classifiers need two bytes, that is left alone as real stacks don't send it.
+gboolean arkime_parsers_classify_starttls(ArkimeSession_t *session, const uint8_t *data, int remaining, int which)
+{
+    if (remaining < 2 || data[0] != 0x16 || data[1] != 0x03)
+        return FALSE;
+    if (remaining >= 3 && data[2] > 0x03)
+        return FALSE;
+    if (remaining >= 6 && data[5] != 1 && data[5] != 2)
+        return FALSE;
+
+    arkime_parsers_classify_tcp(session, data, remaining, which);
+    return TRUE;
+}
+/******************************************************************************/
 void arkime_parser_buf_skip(ArkimeParserBuf_t *pb, int which, int skip)
 {
     if (skip <= 0)
@@ -1943,7 +2227,9 @@ void arkime_parser_buf_skip(ArkimeParserBuf_t *pb, int which, int skip)
     if (skip <= pb->len[which]) {
         arkime_parser_buf_del(pb, which, skip);
     } else {
-        pb->skipping[which] += skip - pb->len[which];
+        // More can be asked for while already skipping, lengths off the wire are big
+        const int more = skip - pb->len[which];
+        pb->skipping[which] = more > INT_MAX - pb->skipping[which] ? INT_MAX : pb->skipping[which] + more;
         pb->len[which] = 0;
     }
 }

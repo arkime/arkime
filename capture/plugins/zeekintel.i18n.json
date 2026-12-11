@@ -1,0 +1,351 @@
+{
+  "en": {
+    "groups": {
+      "zeekintel": "Zeek Intel"
+    },
+    "fields": {
+      "zeekintel.desc": {
+        "name": "Description"
+      },
+      "zeekintel.indicator": {
+        "name": "Indicator"
+      },
+      "zeekintel.source": {
+        "name": "Source"
+      },
+      "zeekintel.type": {
+        "name": "Indicator Type"
+      },
+      "zeekintel.url": {
+        "name": "URL"
+      },
+      "zeekintel.where": {
+        "name": "Where"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "zeekintel": "Zeek Intel"
+    },
+    "fields": {
+      "zeekintel.desc": {
+        "name": "Beschreibung",
+        "help": "Zeek-Intel meta.desc des Treffers"
+      },
+      "zeekintel.indicator": {
+        "name": "Indikator",
+        "help": "Zeek-Intel-Indikator, der getroffen hat"
+      },
+      "zeekintel.source": {
+        "name": "Quelle",
+        "help": "Zeek-Intel meta.source des Treffers"
+      },
+      "zeekintel.type": {
+        "name": "Indikatortyp",
+        "help": "Zeek-Intel indicator_type des Treffers"
+      },
+      "zeekintel.url": {
+        "name": "URL",
+        "help": "Zeek-Intel meta.url des Treffers"
+      },
+      "zeekintel.where": {
+        "name": "Fundort",
+        "help": "Arkime-Feldausdruck, in dem der Indikator getroffen hat"
+      }
+    },
+    "strings": {
+      "zeekintel.match": "Treffer",
+      "zeekintel.title": "Zeek Intel",
+      "zeekintel.type": "Typ"
+    }
+  },
+  "es": {
+    "groups": {
+      "zeekintel": "Zeek Intel"
+    },
+    "fields": {
+      "zeekintel.desc": {
+        "name": "Descripción",
+        "help": "meta.desc de Zeek intel de la coincidencia"
+      },
+      "zeekintel.indicator": {
+        "name": "Indicador",
+        "help": "Indicador de Zeek intel que coincidió"
+      },
+      "zeekintel.source": {
+        "name": "Fuente",
+        "help": "meta.source de Zeek intel de la coincidencia"
+      },
+      "zeekintel.type": {
+        "name": "Tipo de indicador",
+        "help": "indicator_type de Zeek intel de la coincidencia"
+      },
+      "zeekintel.url": {
+        "name": "URL",
+        "help": "meta.url de Zeek intel de la coincidencia"
+      },
+      "zeekintel.where": {
+        "name": "Dónde",
+        "help": "Expresión de campo de Arkime en la que coincidió el indicador"
+      }
+    },
+    "strings": {
+      "zeekintel.match": "Coincidencia",
+      "zeekintel.title": "Zeek Intel",
+      "zeekintel.type": "Tipo"
+    }
+  },
+  "et": {
+    "groups": {
+      "zeekintel": "Zeek Intel"
+    },
+    "fields": {
+      "zeekintel.desc": {
+        "name": "Kirjeldus",
+        "help": "Vaste Zeek intel meta.desc"
+      },
+      "zeekintel.indicator": {
+        "name": "Indikaator",
+        "help": "Zeek inteli indikaator, mis vastas"
+      },
+      "zeekintel.source": {
+        "name": "Allikas",
+        "help": "Vaste Zeek intel meta.source"
+      },
+      "zeekintel.type": {
+        "name": "Indikaatori tüüp",
+        "help": "Vaste Zeek intel indicator_type"
+      },
+      "zeekintel.url": {
+        "name": "URL",
+        "help": "Vaste Zeek intel meta.url"
+      },
+      "zeekintel.where": {
+        "name": "Kus",
+        "help": "Arkime välja avaldis, milles indikaator vastas"
+      }
+    },
+    "strings": {
+      "zeekintel.match": "Vaste",
+      "zeekintel.title": "Zeek Intel",
+      "zeekintel.type": "Tüüp"
+    }
+  },
+  "fr": {
+    "groups": {
+      "zeekintel": "Zeek Intel"
+    },
+    "fields": {
+      "zeekintel.desc": {
+        "name": "Description",
+        "help": "meta.desc Zeek intel de la correspondance"
+      },
+      "zeekintel.indicator": {
+        "name": "Indicateur",
+        "help": "Indicateur Zeek intel correspondant"
+      },
+      "zeekintel.source": {
+        "name": "Source",
+        "help": "meta.source Zeek intel de la correspondance"
+      },
+      "zeekintel.type": {
+        "name": "Type d'indicateur",
+        "help": "indicator_type Zeek intel de la correspondance"
+      },
+      "zeekintel.url": {
+        "name": "URL",
+        "help": "meta.url Zeek intel de la correspondance"
+      },
+      "zeekintel.where": {
+        "name": "Où",
+        "help": "Expression de champ Arkime dans laquelle l'indicateur a correspondu"
+      }
+    },
+    "strings": {
+      "zeekintel.match": "Correspondance",
+      "zeekintel.title": "Zeek Intel",
+      "zeekintel.type": "Type"
+    }
+  },
+  "ja": {
+    "groups": {
+      "zeekintel": "Zeek Intel"
+    },
+    "fields": {
+      "zeekintel.desc": {
+        "name": "説明",
+        "help": "一致した Zeek intel の meta.desc"
+      },
+      "zeekintel.indicator": {
+        "name": "インジケーター",
+        "help": "一致した Zeek intel インジケーター"
+      },
+      "zeekintel.source": {
+        "name": "ソース",
+        "help": "一致した Zeek intel の meta.source"
+      },
+      "zeekintel.type": {
+        "name": "インジケータータイプ",
+        "help": "一致した Zeek intel の indicator_type"
+      },
+      "zeekintel.url": {
+        "name": "URL",
+        "help": "一致した Zeek intel の meta.url"
+      },
+      "zeekintel.where": {
+        "name": "一致箇所",
+        "help": "インジケーターが一致した Arkime フィールド式"
+      }
+    },
+    "strings": {
+      "zeekintel.match": "一致",
+      "zeekintel.title": "Zeek Intel",
+      "zeekintel.type": "タイプ"
+    }
+  },
+  "ko": {
+    "groups": {
+      "zeekintel": "Zeek Intel"
+    },
+    "fields": {
+      "zeekintel.desc": {
+        "name": "설명",
+        "help": "일치 항목의 Zeek intel meta.desc"
+      },
+      "zeekintel.indicator": {
+        "name": "지표",
+        "help": "일치한 Zeek intel 지표"
+      },
+      "zeekintel.source": {
+        "name": "소스",
+        "help": "일치 항목의 Zeek intel meta.source"
+      },
+      "zeekintel.type": {
+        "name": "지표 유형",
+        "help": "일치 항목의 Zeek intel indicator_type"
+      },
+      "zeekintel.url": {
+        "name": "URL",
+        "help": "일치 항목의 Zeek intel meta.url"
+      },
+      "zeekintel.where": {
+        "name": "위치",
+        "help": "지표가 일치한 Arkime 필드 표현식"
+      }
+    },
+    "strings": {
+      "zeekintel.match": "일치",
+      "zeekintel.title": "Zeek Intel",
+      "zeekintel.type": "유형"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "zeekintel": "Zeek Intel"
+    },
+    "fields": {
+      "zeekintel.desc": {
+        "name": "Descrição",
+        "help": "meta.desc do Zeek intel para a correspondência"
+      },
+      "zeekintel.indicator": {
+        "name": "Indicador",
+        "help": "Indicador do Zeek intel que correspondeu"
+      },
+      "zeekintel.source": {
+        "name": "Fonte",
+        "help": "meta.source do Zeek intel para a correspondência"
+      },
+      "zeekintel.type": {
+        "name": "Tipo de indicador",
+        "help": "indicator_type do Zeek intel para a correspondência"
+      },
+      "zeekintel.url": {
+        "name": "URL",
+        "help": "meta.url do Zeek intel para a correspondência"
+      },
+      "zeekintel.where": {
+        "name": "Onde",
+        "help": "Expressão de campo do Arkime em que o indicador correspondeu"
+      }
+    },
+    "strings": {
+      "zeekintel.match": "Correspondência",
+      "zeekintel.title": "Zeek Intel",
+      "zeekintel.type": "Tipo"
+    }
+  },
+  "zh": {
+    "groups": {
+      "zeekintel": "Zeek Intel"
+    },
+    "fields": {
+      "zeekintel.desc": {
+        "name": "描述",
+        "help": "匹配项的 Zeek intel meta.desc"
+      },
+      "zeekintel.indicator": {
+        "name": "指标",
+        "help": "匹配的 Zeek intel 指标"
+      },
+      "zeekintel.source": {
+        "name": "来源",
+        "help": "匹配项的 Zeek intel meta.source"
+      },
+      "zeekintel.type": {
+        "name": "指标类型",
+        "help": "匹配项的 Zeek intel indicator_type"
+      },
+      "zeekintel.url": {
+        "name": "URL",
+        "help": "匹配项的 Zeek intel meta.url"
+      },
+      "zeekintel.where": {
+        "name": "匹配位置",
+        "help": "指标所匹配的 Arkime 字段表达式"
+      }
+    },
+    "strings": {
+      "zeekintel.match": "匹配",
+      "zeekintel.title": "Zeek Intel",
+      "zeekintel.type": "类型"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "zeekintel": "Eekzay Intelway"
+    },
+    "fields": {
+      "zeekintel.desc": {
+        "name": "Escriptionday",
+        "help": "Eekzay intelway etamay.escday ofway ethay atchmay"
+      },
+      "zeekintel.indicator": {
+        "name": "Indicatorway",
+        "help": "Eekzay intelway indicatorway atthay atchedmay"
+      },
+      "zeekintel.source": {
+        "name": "Ourcesay",
+        "help": "Eekzay intelway etamay.ourcesay ofway ethay atchmay"
+      },
+      "zeekintel.type": {
+        "name": "Indicatorway Etypay",
+        "help": "Eekzay intelway indicatorway_etypay ofway ethay atchmay"
+      },
+      "zeekintel.url": {
+        "name": "URLway",
+        "help": "Eekzay intelway etamay.urlway ofway ethay atchmay"
+      },
+      "zeekintel.where": {
+        "name": "Erewhay",
+        "help": "Arkime ieldfay expressionway ethay indicatorway atchedmay inway"
+      }
+    },
+    "strings": {
+      "zeekintel.match": "Atchmay",
+      "zeekintel.title": "Eekzay Intelway",
+      "zeekintel.type": "Etypay"
+    }
+  }
+}

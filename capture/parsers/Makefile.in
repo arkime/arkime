@@ -21,11 +21,14 @@ all:$(SOS)
 install:
 	$(MKDIR_P) "$(PARSERSDIR)"
 	$(INSTALL) *.so *.jade $(PARSERSDIR)
+	$(INSTALL) -m 644 *.i18n.json $(PARSERSDIR)
 
 distclean realclean clean:
 	rm -f *.o *.so
 
 tls.so: tls-cipher.h
+
+rtp.so sip.so: rtp_info.h
 
 tlscipher:
 	curl http://www.iana.org/assignments/tls-parameters/tls-parameters-4.csv | ./tls-cipher.h.pl > tls-cipher.h

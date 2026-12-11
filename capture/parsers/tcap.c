@@ -158,15 +158,19 @@ LOCAL const uint8_t *sccp_parse(ArkimeSession_t *session, const uint8_t *data, i
 LOCAL int sccp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t *data, int len, int which)
 {
     if (len < 6)
-        return ARKIME_PARSER_UNREGISTER;
+        return 0;
 
     // Parse SCCP to get TCAP user data
     int tcapLen = 0;
     const uint8_t *tcapData = sccp_parse(session, data, len, &tcapLen);
     if (!tcapData || tcapLen < 2)
-        return ARKIME_PARSER_UNREGISTER;
+        return 0;
 
     arkime_session_add_protocol(session, "sccp");
+
+    // Unidirectional, Begin, End, Continue, Abort
+    if (tcapData[0] == 0x61 || tcapData[0] == 0x62 || tcapData[0] == 0x64 || tcapData[0] == 0x65 || tcapData[0] == 0x67)
+        arkime_session_add_protocol(session, "tcap");
 
     // Try to extract application context OID from TCAP
     char appCtx[64];

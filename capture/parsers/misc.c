@@ -39,12 +39,6 @@ LOCAL void vnc_classify(ArkimeSession_t *session, const uint8_t *data, int len, 
         arkime_session_add_protocol(session, "vnc");
 }
 /******************************************************************************/
-LOCAL void jabber_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
-{
-    if (g_strstr_len((gchar *)data + 5, len - 5, "jabber") != NULL)
-        arkime_session_add_protocol(session, "jabber");
-}
-/******************************************************************************/
 LOCAL void user_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
     // A USER packet must not have NICK or +iw with it so we don't pick up IRC
@@ -173,7 +167,12 @@ LOCAL void hsrp_udp_classify(ArkimeSession_t *session, const uint8_t *data, int 
     if (session->port1 != session->port2 || len < 3)
         return;
 
+    // Version 0: opcode 0-2 (hello, coup, resign) with a 20 byte header and
+    // a valid state, or opcode 3 (advertise)
     if (data[0] == 0 && data[1] == 3)
+        arkime_session_add_protocol(session, "hsrp");
+    else if (data[0] == 0 && data[1] <= 2 && len >= 20 &&
+             (data[2] == 0 || data[2] == 1 || data[2] == 2 || data[2] == 4 || data[2] == 8 || data[2] == 16))
         arkime_session_add_protocol(session, "hsrp");
     else if (data[0] == 1 && data[1] == 40 && data[2] == 2)
         arkime_session_add_protocol(session, "hsrpv2");
@@ -377,8 +376,6 @@ void arkime_parser_init()
 
     CLASSIFY_TCP("mongo", 8, "\x00\x00\x00\x00\xd4\x07\x00\x00", misc_add_protocol_classify);
     CLASSIFY_TCP("mongo", 8, "\xff\xff\xff\xff\xd4\x07\x00\x00", misc_add_protocol_classify);
-
-    CLASSIFY_TCP("jabber", 0, "<?xml", jabber_classify);
 
     CLASSIFY_TCP("user", 0, "USER ", user_classify);
 

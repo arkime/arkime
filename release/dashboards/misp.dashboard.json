@@ -1,0 +1,327 @@
+{
+  "name": "MISP",
+  "description": "Sessions that matched a MISP indicator (WISE misp source): events, categories, tags, threat levels and the hosts involved",
+  "requires": [
+    "misp.event"
+  ],
+  "data": {
+    "version": 1,
+    "folder": "Analysis",
+    "colorScheme": "rainbow",
+    "expression": "misp.event == EXISTS!",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "misp.category",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "MISP hits by category"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Sessions with MISP hits"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Events",
+        "metricType": "misp.event",
+        "metricAgg": "cardinality"
+      },
+      {
+        "id": "w4",
+        "field": "misp.tag",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Tags"
+      },
+      {
+        "id": "w5",
+        "field": "misp.threat-level",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Threat levels"
+      },
+      {
+        "id": "w6",
+        "field": "misp.category",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "orientation": "horizontal",
+        "title": "Categories"
+      },
+      {
+        "id": "w7",
+        "field": "misp.event",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Top events"
+      },
+      {
+        "id": "w8",
+        "field": "misp.org",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Organizations"
+      },
+      {
+        "id": "w9",
+        "field": "misp.event-id",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Event IDs"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Hosts with MISP hits"
+      },
+      {
+        "id": "w11",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "MISP destinations"
+      },
+      {
+        "id": "w12",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "ip.dst"
+        ],
+        "viewMode": "tree",
+        "width": 4,
+        "height": 3,
+        "length": 500,
+        "treeDepth": 3,
+        "title": "MISP tree: hosts to what they reached (click a host to re-root)"
+      },
+      {
+        "id": "w13",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "port.dst",
+          "misp.event",
+          "misp.category",
+          "misp.threat-level",
+          "misp.tag"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "MISP": "MISP",
+      "Sessions that matched a MISP indicator (WISE misp source): events, categories, tags, threat levels and the hosts involved": "Sitzungen mit Treffer auf einen MISP-Indikator (WISE-Quelle misp): Ereignisse, Kategorien, Tags, Bedrohungsstufen und beteiligte Hosts",
+      "Analysis": "Analyse",
+      "MISP hits by category": "MISP-Treffer nach Kategorie",
+      "Sessions with MISP hits": "Sitzungen mit MISP-Treffern",
+      "Events": "Ereignisse",
+      "Tags": "Tags",
+      "Threat levels": "Bedrohungsstufen",
+      "Categories": "Kategorien",
+      "Top events": "Top-Ereignisse",
+      "Organizations": "Organisationen",
+      "Event IDs": "Ereignis-IDs",
+      "Hosts with MISP hits": "Hosts mit MISP-Treffern",
+      "MISP destinations": "MISP-Ziele",
+      "MISP tree: hosts to what they reached (click a host to re-root)": "MISP-Baum: Hosts zu dem, was sie erreicht haben (Host anklicken, um ihn zur Wurzel zu machen)"
+    },
+    "es": {
+      "MISP": "MISP",
+      "Sessions that matched a MISP indicator (WISE misp source): events, categories, tags, threat levels and the hosts involved": "Sesiones que coincidieron con un indicador de MISP (fuente misp de WISE): eventos, categorías, etiquetas, niveles de amenaza y los hosts involucrados",
+      "Analysis": "Análisis",
+      "MISP hits by category": "Coincidencias MISP por categoría",
+      "Sessions with MISP hits": "Sesiones con coincidencias MISP",
+      "Events": "Eventos",
+      "Tags": "Etiquetas",
+      "Threat levels": "Niveles de amenaza",
+      "Categories": "Categorías",
+      "Top events": "Principales eventos",
+      "Organizations": "Organizaciones",
+      "Event IDs": "IDs de evento",
+      "Hosts with MISP hits": "Hosts con coincidencias MISP",
+      "MISP destinations": "Destinos MISP",
+      "MISP tree: hosts to what they reached (click a host to re-root)": "Árbol MISP: hosts y lo que alcanzaron (haz clic en un host para cambiar la raíz)"
+    },
+    "et": {
+      "MISP": "MISP",
+      "Sessions that matched a MISP indicator (WISE misp source): events, categories, tags, threat levels and the hosts involved": "MISP-indikaatoriga sobinud seansid (WISE misp allikas): sündmused, kategooriad, sildid, ohutasemed ja seotud hostid",
+      "Analysis": "Analüüs",
+      "MISP hits by category": "MISP-tabamused kategooria järgi",
+      "Sessions with MISP hits": "MISP-tabamustega seansid",
+      "Events": "Sündmused",
+      "Tags": "Sildid",
+      "Threat levels": "Ohutasemed",
+      "Categories": "Kategooriad",
+      "Top events": "Peamised sündmused",
+      "Organizations": "Organisatsioonid",
+      "Event IDs": "Sündmuste ID-d",
+      "Hosts with MISP hits": "MISP-tabamustega hostid",
+      "MISP destinations": "MISP-sihtkohad",
+      "MISP tree: hosts to what they reached (click a host to re-root)": "MISP-puu: hostid ja kuhu nad jõudsid (juure muutmiseks klõpsa hostil)"
+    },
+    "fr": {
+      "MISP": "MISP",
+      "Sessions that matched a MISP indicator (WISE misp source): events, categories, tags, threat levels and the hosts involved": "Sessions correspondant à un indicateur MISP (source WISE misp) : événements, catégories, étiquettes, niveaux de menace et hôtes impliqués",
+      "Analysis": "Analyse",
+      "MISP hits by category": "Correspondances MISP par catégorie",
+      "Sessions with MISP hits": "Sessions avec correspondances MISP",
+      "Events": "Événements",
+      "Tags": "Étiquettes",
+      "Threat levels": "Niveaux de menace",
+      "Categories": "Catégories",
+      "Top events": "Principaux événements",
+      "Organizations": "Organisations",
+      "Event IDs": "ID d'événement",
+      "Hosts with MISP hits": "Hôtes avec correspondances MISP",
+      "MISP destinations": "Destinations MISP",
+      "MISP tree: hosts to what they reached (click a host to re-root)": "Arbre MISP : des hôtes vers ce qu'ils ont atteint (cliquez sur un hôte pour en faire la racine)"
+    },
+    "ja": {
+      "MISP": "MISP",
+      "Sessions that matched a MISP indicator (WISE misp source): events, categories, tags, threat levels and the hosts involved": "MISP インジケーターに一致したセッション (WISE misp ソース): イベント、カテゴリ、タグ、脅威レベル、関与したホスト",
+      "Analysis": "分析",
+      "MISP hits by category": "カテゴリ別 MISP ヒット",
+      "Sessions with MISP hits": "MISP ヒットのあるセッション",
+      "Events": "イベント",
+      "Tags": "タグ",
+      "Threat levels": "脅威レベル",
+      "Categories": "カテゴリ",
+      "Top events": "上位イベント",
+      "Organizations": "組織",
+      "Event IDs": "イベント ID",
+      "Hosts with MISP hits": "MISP ヒットのあるホスト",
+      "MISP destinations": "MISP 宛先",
+      "MISP tree: hosts to what they reached (click a host to re-root)": "MISP ツリー: ホストから接続先へ (ホストをクリックでルート変更)"
+    },
+    "ko": {
+      "MISP": "MISP",
+      "Sessions that matched a MISP indicator (WISE misp source): events, categories, tags, threat levels and the hosts involved": "MISP 지표와 일치한 세션 (WISE misp 소스): 이벤트, 카테고리, 태그, 위협 수준 및 관련 호스트",
+      "Analysis": "분석",
+      "MISP hits by category": "카테고리별 MISP 일치",
+      "Sessions with MISP hits": "MISP 일치 세션",
+      "Events": "이벤트",
+      "Tags": "태그",
+      "Threat levels": "위협 수준",
+      "Categories": "카테고리",
+      "Top events": "상위 이벤트",
+      "Organizations": "조직",
+      "Event IDs": "이벤트 ID",
+      "Hosts with MISP hits": "MISP 일치 호스트",
+      "MISP destinations": "MISP 목적지",
+      "MISP tree: hosts to what they reached (click a host to re-root)": "MISP 트리: 호스트와 접속 대상 (호스트를 클릭해 루트 변경)"
+    },
+    "pt-BR": {
+      "MISP": "MISP",
+      "Sessions that matched a MISP indicator (WISE misp source): events, categories, tags, threat levels and the hosts involved": "Sessões que corresponderam a um indicador MISP (fonte misp do WISE): eventos, categorias, tags, níveis de ameaça e os hosts envolvidos",
+      "Analysis": "Análise",
+      "MISP hits by category": "Ocorrências MISP por categoria",
+      "Sessions with MISP hits": "Sessões com ocorrências MISP",
+      "Events": "Eventos",
+      "Tags": "Tags",
+      "Threat levels": "Níveis de ameaça",
+      "Categories": "Categorias",
+      "Top events": "Principais eventos",
+      "Organizations": "Organizações",
+      "Event IDs": "IDs de evento",
+      "Hosts with MISP hits": "Hosts com ocorrências MISP",
+      "MISP destinations": "Destinos MISP",
+      "MISP tree: hosts to what they reached (click a host to re-root)": "Árvore MISP: hosts e o que acessaram (clique em um host para torná-lo a raiz)"
+    },
+    "zh": {
+      "MISP": "MISP",
+      "Sessions that matched a MISP indicator (WISE misp source): events, categories, tags, threat levels and the hosts involved": "匹配 MISP 指标的会话（WISE misp 源）：事件、类别、标签、威胁级别和相关主机",
+      "Analysis": "分析",
+      "MISP hits by category": "按类别的 MISP 命中",
+      "Sessions with MISP hits": "含 MISP 命中的会话",
+      "Events": "事件",
+      "Tags": "标签",
+      "Threat levels": "威胁级别",
+      "Categories": "类别",
+      "Top events": "热门事件",
+      "Organizations": "组织",
+      "Event IDs": "事件 ID",
+      "Hosts with MISP hits": "含 MISP 命中的主机",
+      "MISP destinations": "MISP 目标",
+      "MISP tree: hosts to what they reached (click a host to re-root)": "MISP 树：主机到其访问的目标（点击主机可重设根节点）"
+    },
+    "x-pl": {
+      "MISP": "ISPmay",
+      "Sessions that matched a MISP indicator (WISE misp source): events, categories, tags, threat levels and the hosts involved": "Essionssay atthay atchedmay away ISPmay indicatorway (ISEway ispmay ourcesay): eventsway, ategoriescay, agstay, eatthray evelslay andway ethay ostshay involvedway",
+      "Analysis": "Analysisway",
+      "MISP hits by category": "ISPmay itshay byay ategorycay",
+      "Sessions with MISP hits": "Essionssay ithway ISPmay itshay",
+      "Events": "Eventsway",
+      "Tags": "Agstay",
+      "Threat levels": "Eatthray evelslay",
+      "Categories": "Ategoriescay",
+      "Top events": "Optay eventsway",
+      "Organizations": "Organizationsway",
+      "Event IDs": "Eventway IDsway",
+      "Hosts with MISP hits": "Ostshay ithway ISPmay itshay",
+      "MISP destinations": "ISPmay estinationsday",
+      "MISP tree: hosts to what they reached (click a host to re-root)": "ISPmay eetray: ostshay otay atwhay eythay eachedray (ickclay away osthay otay eray-ootray)"
+    }
+  }
+}

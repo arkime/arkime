@@ -1,0 +1,1128 @@
+{
+  "en": {
+    "groups": {
+      "cert": "Cert"
+    },
+    "fields": {
+      "cert.alt": {
+        "name": "Alt Name"
+      },
+      "cert.alt.email": {
+        "name": "Alt Email"
+      },
+      "cert.alt.ip": {
+        "name": "Alt IP"
+      },
+      "cert.alt.uri": {
+        "name": "Alt URI"
+      },
+      "cert.cnt": {
+        "name": "Cnt"
+      },
+      "cert.curve": {
+        "name": "Curve"
+      },
+      "cert.exponent": {
+        "name": "Exponent"
+      },
+      "cert.hash": {
+        "name": "Hash"
+      },
+      "cert.issuer.cn": {
+        "name": "Issuer CN"
+      },
+      "cert.issuer.on": {
+        "name": "Issuer ON"
+      },
+      "cert.issuer.ou": {
+        "name": "Issuer Org Unit"
+      },
+      "cert.keyLength": {
+        "name": "Key Length"
+      },
+      "cert.notafter": {
+        "name": "Not After"
+      },
+      "cert.notbefore": {
+        "name": "Not Before"
+      },
+      "cert.pathLen": {
+        "name": "Path Length"
+      },
+      "cert.publicAlgorithm": {
+        "name": "Public Algorithm"
+      },
+      "cert.remainingDays": {
+        "name": "Days remaining"
+      },
+      "cert.remainingSeconds": {
+        "name": "Seconds remaining"
+      },
+      "cert.serial": {
+        "name": "Serial Number"
+      },
+      "cert.sha256": {
+        "name": "SHA256"
+      },
+      "cert.signatureAlgorithm": {
+        "name": "Signature Algorithm"
+      },
+      "cert.subject.cn": {
+        "name": "Subject CN"
+      },
+      "cert.subject.on": {
+        "name": "Subject ON"
+      },
+      "cert.subject.ou": {
+        "name": "Subject Org Unit"
+      },
+      "cert.validfor": {
+        "name": "Days Valid For"
+      },
+      "cert.validforSeconds": {
+        "name": "Seconds Valid For"
+      },
+      "cert.version": {
+        "name": "Version"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "cert": "Zertifikat"
+    },
+    "fields": {
+      "cert.alt": {
+        "name": "Alt-Name",
+        "help": "Alternative Namen des Zertifikats"
+      },
+      "cert.alt.email": {
+        "name": "Alt-E-Mail",
+        "help": "Alternative rfc822Name-Namen des Zertifikats"
+      },
+      "cert.alt.ip": {
+        "name": "Alt-IP",
+        "help": "Alternative IP-Namen des Zertifikats"
+      },
+      "cert.alt.uri": {
+        "name": "Alt-URI",
+        "help": "Alternative URI-Namen des Zertifikats"
+      },
+      "cert.cnt": {
+        "name": "Anzahl",
+        "help": "Anzahl der Zertifikate"
+      },
+      "cert.curve": {
+        "name": "Kurve",
+        "help": "Kurvenalgorithmus"
+      },
+      "cert.exponent": {
+        "name": "Exponent",
+        "help": "Öffentlicher RSA-Exponent"
+      },
+      "cert.hash": {
+        "name": "Hash",
+        "help": "SHA1-Hash des gesamten Zertifikats"
+      },
+      "cert.issuer.cn": {
+        "name": "Aussteller-CN",
+        "help": "Allgemeiner Name (CN) des Ausstellers"
+      },
+      "cert.issuer.on": {
+        "name": "Aussteller-ON",
+        "help": "Organisationsname des Ausstellers"
+      },
+      "cert.issuer.ou": {
+        "name": "Aussteller-Org.-Einheit",
+        "help": "Organisationseinheit des Ausstellers"
+      },
+      "cert.keyLength": {
+        "name": "Schlüssellänge",
+        "help": "Länge des öffentlichen Schlüssels in Bit"
+      },
+      "cert.notafter": {
+        "name": "Nicht nach",
+        "help": "Zertifikat ist nach diesem Datum nicht gültig"
+      },
+      "cert.notbefore": {
+        "name": "Nicht vor",
+        "help": "Zertifikat ist vor diesem Datum nicht gültig"
+      },
+      "cert.pathLen": {
+        "name": "Pfadlänge",
+        "help": "Pfadlänge der Basiseinschränkungen"
+      },
+      "cert.publicAlgorithm": {
+        "name": "Public-Key-Algorithmus",
+        "help": "Algorithmus des öffentlichen Schlüssels"
+      },
+      "cert.remainingDays": {
+        "name": "Verbleibende Tage",
+        "help": "Zertifikat ist noch so viele Tage gültig"
+      },
+      "cert.remainingSeconds": {
+        "name": "Verbleibende Sekunden",
+        "help": "Zertifikat ist noch so viele Sekunden gültig"
+      },
+      "cert.serial": {
+        "name": "Seriennummer",
+        "help": "Seriennummer"
+      },
+      "cert.sha256": {
+        "name": "SHA256",
+        "help": "SHA256-Fingerabdruck des Zertifikats"
+      },
+      "cert.signatureAlgorithm": {
+        "name": "Signaturalgorithmus",
+        "help": "Signaturalgorithmus des Zertifikats"
+      },
+      "cert.subject.cn": {
+        "name": "Antragsteller-CN",
+        "help": "Allgemeiner Name (CN) des Antragstellers"
+      },
+      "cert.subject.on": {
+        "name": "Antragsteller-ON",
+        "help": "Organisationsname des Antragstellers"
+      },
+      "cert.subject.ou": {
+        "name": "Antragsteller-Org.-Einheit",
+        "help": "Organisationseinheit des Antragstellers"
+      },
+      "cert.validfor": {
+        "name": "Gültige Tage",
+        "help": "Zertifikat ist insgesamt so viele Tage gültig"
+      },
+      "cert.validforSeconds": {
+        "name": "Gültige Sekunden",
+        "help": "Zertifikat ist insgesamt so viele Sekunden gültig"
+      },
+      "cert.version": {
+        "name": "Version",
+        "help": "X.509-Version"
+      }
+    }
+  },
+  "es": {
+    "groups": {
+      "cert": "Certificado"
+    },
+    "fields": {
+      "cert.alt": {
+        "name": "Nombre alternativo",
+        "help": "Nombres alternativos del certificado"
+      },
+      "cert.alt.email": {
+        "name": "Email alternativo",
+        "help": "Nombres alternativos rfc822Name del certificado"
+      },
+      "cert.alt.ip": {
+        "name": "IP alternativa",
+        "help": "Nombres alternativos IP del certificado"
+      },
+      "cert.alt.uri": {
+        "name": "URI alternativo",
+        "help": "Nombres alternativos URI del certificado"
+      },
+      "cert.cnt": {
+        "name": "Recuento",
+        "selector": "Recuento de certificados",
+        "help": "Número de certificados"
+      },
+      "cert.curve": {
+        "name": "Curva",
+        "help": "Algoritmo de curva"
+      },
+      "cert.exponent": {
+        "name": "Exponente",
+        "help": "Exponente público RSA"
+      },
+      "cert.hash": {
+        "name": "Hash",
+        "help": "Hash SHA1 del certificado completo"
+      },
+      "cert.issuer.cn": {
+        "name": "CN del emisor",
+        "help": "Nombre común (CN) del emisor"
+      },
+      "cert.issuer.on": {
+        "name": "ON del emisor",
+        "help": "Nombre de la organización del emisor"
+      },
+      "cert.issuer.ou": {
+        "name": "Unidad org. del emisor",
+        "help": "Unidad organizativa del emisor"
+      },
+      "cert.keyLength": {
+        "name": "Longitud de clave",
+        "help": "Longitud de la clave pública en bits"
+      },
+      "cert.notafter": {
+        "name": "No válido después de",
+        "help": "El certificado no es válido después de esta fecha"
+      },
+      "cert.notbefore": {
+        "name": "No válido antes de",
+        "help": "El certificado no es válido antes de esta fecha"
+      },
+      "cert.pathLen": {
+        "name": "Longitud de ruta",
+        "help": "Longitud de ruta de las restricciones básicas"
+      },
+      "cert.publicAlgorithm": {
+        "name": "Algoritmo público",
+        "help": "Algoritmo de clave pública"
+      },
+      "cert.remainingDays": {
+        "name": "Días restantes",
+        "help": "Número de días que el certificado sigue siendo válido"
+      },
+      "cert.remainingSeconds": {
+        "name": "Segundos restantes",
+        "help": "Número de segundos que el certificado sigue siendo válido"
+      },
+      "cert.serial": {
+        "name": "Número de serie",
+        "help": "Número de serie"
+      },
+      "cert.sha256": {
+        "name": "SHA256",
+        "help": "Huella digital SHA256 del certificado"
+      },
+      "cert.signatureAlgorithm": {
+        "name": "Algoritmo de firma",
+        "help": "Algoritmo de firma del certificado"
+      },
+      "cert.subject.cn": {
+        "name": "CN del sujeto",
+        "help": "Nombre común (CN) del sujeto"
+      },
+      "cert.subject.on": {
+        "name": "ON del sujeto",
+        "help": "Nombre de la organización del sujeto"
+      },
+      "cert.subject.ou": {
+        "name": "Unidad org. del sujeto",
+        "help": "Unidad organizativa del sujeto"
+      },
+      "cert.validfor": {
+        "name": "Días de validez",
+        "help": "Número total de días de validez del certificado"
+      },
+      "cert.validforSeconds": {
+        "name": "Segundos de validez",
+        "help": "Número total de segundos de validez del certificado"
+      },
+      "cert.version": {
+        "name": "Versión",
+        "help": "Versión de X.509"
+      }
+    }
+  },
+  "et": {
+    "groups": {
+      "cert": "Cert"
+    },
+    "fields": {
+      "cert.alt": {
+        "name": "Alternatiivne nimi",
+        "help": "Sertifikaadi alternatiivsed nimed"
+      },
+      "cert.alt.email": {
+        "name": "Alternatiivne e-post",
+        "help": "Sertifikaadi rfc822Name alternatiivsed nimed"
+      },
+      "cert.alt.ip": {
+        "name": "Alternatiivne IP",
+        "help": "Sertifikaadi IP alternatiivsed nimed"
+      },
+      "cert.alt.uri": {
+        "name": "Alternatiivne URI",
+        "help": "Sertifikaadi URI alternatiivsed nimed"
+      },
+      "cert.cnt": {
+        "name": "arv",
+        "help": "Sertifikaatide arv"
+      },
+      "cert.curve": {
+        "name": "Kõver",
+        "help": "Kõvera algoritm"
+      },
+      "cert.exponent": {
+        "name": "Eksponent",
+        "help": "RSA avalik eksponent"
+      },
+      "cert.hash": {
+        "name": "Räsi",
+        "help": "Kogu sertifikaadi SHA1 räsi"
+      },
+      "cert.issuer.cn": {
+        "name": "Väljaandja CN",
+        "help": "Väljaandja üldnimi (common name)"
+      },
+      "cert.issuer.on": {
+        "name": "Väljaandja ON",
+        "help": "Väljaandja organisatsiooni nimi"
+      },
+      "cert.issuer.ou": {
+        "name": "Väljaandja org. üksus",
+        "help": "Väljaandja organisatsiooniüksus"
+      },
+      "cert.keyLength": {
+        "name": "Võtme pikkus",
+        "help": "Avaliku võtme pikkus bittides"
+      },
+      "cert.notafter": {
+        "name": "Ei kehti pärast",
+        "help": "Sertifikaat ei kehti pärast seda kuupäeva"
+      },
+      "cert.notbefore": {
+        "name": "Ei kehti enne",
+        "help": "Sertifikaat ei kehti enne seda kuupäeva"
+      },
+      "cert.pathLen": {
+        "name": "Tee pikkus",
+        "help": "Põhipiirangute (basic constraints) tee pikkus"
+      },
+      "cert.publicAlgorithm": {
+        "name": "Avaliku võtme algoritm",
+        "help": "Avaliku võtme algoritm"
+      },
+      "cert.remainingDays": {
+        "name": "Järelejäänud päevad",
+        "help": "Sertifikaat kehtib veel nii mitu päeva"
+      },
+      "cert.remainingSeconds": {
+        "name": "Järelejäänud sekundid",
+        "help": "Sertifikaat kehtib veel nii mitu sekundit"
+      },
+      "cert.serial": {
+        "name": "Seerianumber",
+        "help": "Seerianumber"
+      },
+      "cert.sha256": {
+        "name": "SHA256",
+        "help": "Sertifikaadi SHA256 sõrmejälg"
+      },
+      "cert.signatureAlgorithm": {
+        "name": "Allkirja algoritm",
+        "help": "Sertifikaadi allkirja algoritm"
+      },
+      "cert.subject.cn": {
+        "name": "Subjekti CN",
+        "help": "Subjekti üldnimi (common name)"
+      },
+      "cert.subject.on": {
+        "name": "Subjekti ON",
+        "help": "Subjekti organisatsiooni nimi"
+      },
+      "cert.subject.ou": {
+        "name": "Subjekti org. üksus",
+        "help": "Subjekti organisatsiooniüksus"
+      },
+      "cert.validfor": {
+        "name": "Kehtivus päevades",
+        "help": "Sertifikaat kehtib kokku nii mitu päeva"
+      },
+      "cert.validforSeconds": {
+        "name": "Kehtivus sekundites",
+        "help": "Sertifikaat kehtib kokku nii mitu sekundit"
+      },
+      "cert.version": {
+        "name": "Versioon",
+        "help": "X.509 versioon"
+      }
+    }
+  },
+  "fr": {
+    "groups": {
+      "cert": "Cert"
+    },
+    "fields": {
+      "cert.alt": {
+        "name": "Nom alternatif",
+        "help": "Noms alternatifs du certificat"
+      },
+      "cert.alt.email": {
+        "name": "E-mail alternatif",
+        "help": "Noms alternatifs rfc822Name du certificat"
+      },
+      "cert.alt.ip": {
+        "name": "IP alternative",
+        "help": "Noms alternatifs IP du certificat"
+      },
+      "cert.alt.uri": {
+        "name": "URI alternatif",
+        "help": "Noms alternatifs URI du certificat"
+      },
+      "cert.cnt": {
+        "name": "Nombre",
+        "selector": "Nombre de certificats",
+        "help": "Nombre de certificats"
+      },
+      "cert.curve": {
+        "name": "Courbe",
+        "help": "Algorithme de courbe"
+      },
+      "cert.exponent": {
+        "name": "Exposant",
+        "help": "Exposant public RSA"
+      },
+      "cert.hash": {
+        "name": "Hachage",
+        "help": "Hachage SHA1 du certificat entier"
+      },
+      "cert.issuer.cn": {
+        "name": "CN de l'émetteur",
+        "help": "Nom commun de l'émetteur"
+      },
+      "cert.issuer.on": {
+        "name": "ON de l'émetteur",
+        "help": "Nom d'organisation de l'émetteur"
+      },
+      "cert.issuer.ou": {
+        "name": "Unité org. de l'émetteur",
+        "help": "Unité organisationnelle de l'émetteur"
+      },
+      "cert.keyLength": {
+        "name": "Longueur de clé",
+        "help": "Longueur de la clé publique en bits"
+      },
+      "cert.notafter": {
+        "name": "Pas après",
+        "help": "Le certificat n'est pas valide après cette date"
+      },
+      "cert.notbefore": {
+        "name": "Pas avant",
+        "help": "Le certificat n'est pas valide avant cette date"
+      },
+      "cert.pathLen": {
+        "name": "Longueur de chemin",
+        "help": "Longueur de chemin des contraintes de base"
+      },
+      "cert.publicAlgorithm": {
+        "name": "Algorithme public",
+        "help": "Algorithme de clé publique"
+      },
+      "cert.remainingDays": {
+        "name": "Jours restants",
+        "help": "Le certificat est encore valide pendant ce nombre de jours"
+      },
+      "cert.remainingSeconds": {
+        "name": "Secondes restantes",
+        "help": "Le certificat est encore valide pendant ce nombre de secondes"
+      },
+      "cert.serial": {
+        "name": "Numéro de série",
+        "help": "Numéro de série"
+      },
+      "cert.sha256": {
+        "name": "SHA256",
+        "help": "Empreinte SHA256 du certificat"
+      },
+      "cert.signatureAlgorithm": {
+        "name": "Algorithme de signature",
+        "help": "Algorithme de signature du certificat"
+      },
+      "cert.subject.cn": {
+        "name": "CN du sujet",
+        "help": "Nom commun du sujet"
+      },
+      "cert.subject.on": {
+        "name": "ON du sujet",
+        "help": "Nom d'organisation du sujet"
+      },
+      "cert.subject.ou": {
+        "name": "Unité org. du sujet",
+        "help": "Unité organisationnelle du sujet"
+      },
+      "cert.validfor": {
+        "name": "Jours de validité",
+        "help": "Le certificat est valide pendant ce nombre total de jours"
+      },
+      "cert.validforSeconds": {
+        "name": "Secondes de validité",
+        "help": "Le certificat est valide pendant ce nombre total de secondes"
+      },
+      "cert.version": {
+        "name": "Version",
+        "help": "Version X.509"
+      }
+    }
+  },
+  "ja": {
+    "groups": {
+      "cert": "証明書"
+    },
+    "fields": {
+      "cert.alt": {
+        "name": "代替名",
+        "help": "証明書の代替名"
+      },
+      "cert.alt.email": {
+        "name": "代替メール",
+        "help": "証明書の rfc822Name 代替名"
+      },
+      "cert.alt.ip": {
+        "name": "代替 IP",
+        "help": "証明書の IP 代替名"
+      },
+      "cert.alt.uri": {
+        "name": "代替 URI",
+        "help": "証明書の URI 代替名"
+      },
+      "cert.cnt": {
+        "name": "数",
+        "help": "証明書の数"
+      },
+      "cert.curve": {
+        "name": "曲線",
+        "help": "曲線アルゴリズム"
+      },
+      "cert.exponent": {
+        "name": "指数",
+        "help": "RSA 公開指数"
+      },
+      "cert.hash": {
+        "name": "ハッシュ",
+        "help": "証明書全体の SHA1 ハッシュ"
+      },
+      "cert.issuer.cn": {
+        "name": "発行者 CN",
+        "help": "発行者のコモンネーム"
+      },
+      "cert.issuer.on": {
+        "name": "発行者 ON",
+        "help": "発行者の組織名"
+      },
+      "cert.issuer.ou": {
+        "name": "発行者組織単位",
+        "help": "発行者の組織単位"
+      },
+      "cert.keyLength": {
+        "name": "鍵長",
+        "help": "公開鍵の長さ（ビット）"
+      },
+      "cert.notafter": {
+        "name": "有効期限終了",
+        "help": "この日付以降、証明書は無効です"
+      },
+      "cert.notbefore": {
+        "name": "有効期間開始",
+        "help": "この日付より前は証明書は無効です"
+      },
+      "cert.pathLen": {
+        "name": "パス長",
+        "help": "基本制約のパス長"
+      },
+      "cert.publicAlgorithm": {
+        "name": "公開鍵アルゴリズム",
+        "help": "公開鍵アルゴリズム"
+      },
+      "cert.remainingDays": {
+        "name": "残り日数",
+        "help": "証明書があと何日有効か"
+      },
+      "cert.remainingSeconds": {
+        "name": "残り秒数",
+        "help": "証明書があと何秒有効か"
+      },
+      "cert.serial": {
+        "name": "シリアル番号",
+        "help": "シリアル番号"
+      },
+      "cert.sha256": {
+        "name": "SHA256",
+        "help": "証明書の SHA256 フィンガープリント"
+      },
+      "cert.signatureAlgorithm": {
+        "name": "署名アルゴリズム",
+        "help": "証明書の署名アルゴリズム"
+      },
+      "cert.subject.cn": {
+        "name": "サブジェクト CN",
+        "help": "サブジェクトのコモンネーム"
+      },
+      "cert.subject.on": {
+        "name": "サブジェクト ON",
+        "help": "サブジェクトの組織名"
+      },
+      "cert.subject.ou": {
+        "name": "サブジェクト組織単位",
+        "help": "サブジェクトの組織単位"
+      },
+      "cert.validfor": {
+        "name": "有効日数",
+        "help": "証明書の有効期間の合計日数"
+      },
+      "cert.validforSeconds": {
+        "name": "有効秒数",
+        "help": "証明書の有効期間の合計秒数"
+      },
+      "cert.version": {
+        "name": "バージョン",
+        "help": "X.509 バージョン"
+      }
+    }
+  },
+  "ko": {
+    "groups": {
+      "cert": "인증서"
+    },
+    "fields": {
+      "cert.alt": {
+        "name": "대체 이름",
+        "help": "인증서 대체 이름"
+      },
+      "cert.alt.email": {
+        "name": "대체 이메일",
+        "help": "인증서 rfc822Name 대체 이름"
+      },
+      "cert.alt.ip": {
+        "name": "대체 IP",
+        "help": "인증서 IP 대체 이름"
+      },
+      "cert.alt.uri": {
+        "name": "대체 URI",
+        "help": "인증서 URI 대체 이름"
+      },
+      "cert.cnt": {
+        "name": "수",
+        "help": "인증서 수"
+      },
+      "cert.curve": {
+        "name": "곡선",
+        "help": "곡선 알고리즘"
+      },
+      "cert.exponent": {
+        "name": "지수",
+        "help": "RSA 공개 지수"
+      },
+      "cert.hash": {
+        "name": "해시",
+        "help": "인증서 전체의 SHA1 해시"
+      },
+      "cert.issuer.cn": {
+        "name": "발급자 CN",
+        "help": "발급자의 일반 이름"
+      },
+      "cert.issuer.on": {
+        "name": "발급자 ON",
+        "help": "발급자의 조직 이름"
+      },
+      "cert.issuer.ou": {
+        "name": "발급자 조직 단위",
+        "help": "발급자의 조직 단위"
+      },
+      "cert.keyLength": {
+        "name": "키 길이",
+        "help": "공개 키 길이(비트)"
+      },
+      "cert.notafter": {
+        "name": "유효 종료",
+        "help": "이 날짜 이후에는 인증서가 유효하지 않음"
+      },
+      "cert.notbefore": {
+        "name": "유효 시작",
+        "help": "이 날짜 이전에는 인증서가 유효하지 않음"
+      },
+      "cert.pathLen": {
+        "name": "경로 길이",
+        "help": "기본 제약 조건 경로 길이"
+      },
+      "cert.publicAlgorithm": {
+        "name": "공개 알고리즘",
+        "help": "공개 키 알고리즘"
+      },
+      "cert.remainingDays": {
+        "name": "남은 일수",
+        "help": "인증서가 앞으로 유효한 일수"
+      },
+      "cert.remainingSeconds": {
+        "name": "남은 초",
+        "help": "인증서가 앞으로 유효한 초"
+      },
+      "cert.serial": {
+        "name": "일련번호",
+        "help": "일련번호"
+      },
+      "cert.sha256": {
+        "name": "SHA256",
+        "help": "인증서의 SHA256 지문"
+      },
+      "cert.signatureAlgorithm": {
+        "name": "서명 알고리즘",
+        "help": "인증서 서명 알고리즘"
+      },
+      "cert.subject.cn": {
+        "name": "주체 CN",
+        "help": "주체의 일반 이름"
+      },
+      "cert.subject.on": {
+        "name": "주체 ON",
+        "help": "주체의 조직 이름"
+      },
+      "cert.subject.ou": {
+        "name": "주체 조직 단위",
+        "help": "주체의 조직 단위"
+      },
+      "cert.validfor": {
+        "name": "유효 기간(일)",
+        "help": "인증서의 전체 유효 기간(일)"
+      },
+      "cert.validforSeconds": {
+        "name": "유효 기간(초)",
+        "help": "인증서의 전체 유효 기간(초)"
+      },
+      "cert.version": {
+        "name": "버전",
+        "help": "X.509 버전"
+      }
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "cert": "Cert"
+    },
+    "fields": {
+      "cert.alt": {
+        "name": "Nome alternativo",
+        "help": "Nomes alternativos do certificado"
+      },
+      "cert.alt.email": {
+        "name": "E-mail alternativo",
+        "help": "Nomes alternativos rfc822Name do certificado"
+      },
+      "cert.alt.ip": {
+        "name": "IP alternativo",
+        "help": "Nomes alternativos IP do certificado"
+      },
+      "cert.alt.uri": {
+        "name": "URI alternativo",
+        "help": "Nomes alternativos URI do certificado"
+      },
+      "cert.cnt": {
+        "name": "Contagem",
+        "selector": "Contagem de certificados",
+        "help": "Quantidade de certificados"
+      },
+      "cert.curve": {
+        "name": "Curva",
+        "help": "Algoritmo da curva"
+      },
+      "cert.exponent": {
+        "name": "Expoente",
+        "help": "Expoente público RSA"
+      },
+      "cert.hash": {
+        "name": "Hash",
+        "help": "Hash SHA1 do certificado inteiro"
+      },
+      "cert.issuer.cn": {
+        "name": "CN do emissor",
+        "help": "Nome comum do emissor"
+      },
+      "cert.issuer.on": {
+        "name": "ON do emissor",
+        "help": "Nome da organização do emissor"
+      },
+      "cert.issuer.ou": {
+        "name": "Unidade org. do emissor",
+        "help": "Unidade organizacional do emissor"
+      },
+      "cert.keyLength": {
+        "name": "Tamanho da chave",
+        "help": "Tamanho da chave pública em bits"
+      },
+      "cert.notafter": {
+        "name": "Não após",
+        "help": "O certificado não é válido após esta data"
+      },
+      "cert.notbefore": {
+        "name": "Não antes",
+        "help": "O certificado não é válido antes desta data"
+      },
+      "cert.pathLen": {
+        "name": "Comprimento do caminho",
+        "help": "Comprimento do caminho das restrições básicas"
+      },
+      "cert.publicAlgorithm": {
+        "name": "Algoritmo público",
+        "help": "Algoritmo da chave pública"
+      },
+      "cert.remainingDays": {
+        "name": "Dias restantes",
+        "help": "O certificado ainda é válido por esta quantidade de dias"
+      },
+      "cert.remainingSeconds": {
+        "name": "Segundos restantes",
+        "help": "O certificado ainda é válido por esta quantidade de segundos"
+      },
+      "cert.serial": {
+        "name": "Número de série",
+        "help": "Número de série"
+      },
+      "cert.sha256": {
+        "name": "SHA256",
+        "help": "Impressão digital SHA256 do certificado"
+      },
+      "cert.signatureAlgorithm": {
+        "name": "Algoritmo de assinatura",
+        "help": "Algoritmo de assinatura do certificado"
+      },
+      "cert.subject.cn": {
+        "name": "CN do titular",
+        "help": "Nome comum do titular"
+      },
+      "cert.subject.on": {
+        "name": "ON do titular",
+        "help": "Nome da organização do titular"
+      },
+      "cert.subject.ou": {
+        "name": "Unidade org. do titular",
+        "help": "Unidade organizacional do titular"
+      },
+      "cert.validfor": {
+        "name": "Dias de validade",
+        "help": "O certificado é válido por esta quantidade total de dias"
+      },
+      "cert.validforSeconds": {
+        "name": "Segundos de validade",
+        "help": "O certificado é válido por esta quantidade total de segundos"
+      },
+      "cert.version": {
+        "name": "Versão",
+        "help": "Versão X.509"
+      }
+    }
+  },
+  "zh": {
+    "groups": {
+      "cert": "证书"
+    },
+    "fields": {
+      "cert.alt": {
+        "name": "备用名称",
+        "help": "证书备用名称"
+      },
+      "cert.alt.email": {
+        "name": "备用邮箱",
+        "help": "证书 rfc822Name 备用名称"
+      },
+      "cert.alt.ip": {
+        "name": "备用 IP",
+        "help": "证书 IP 备用名称"
+      },
+      "cert.alt.uri": {
+        "name": "备用 URI",
+        "help": "证书 URI 备用名称"
+      },
+      "cert.cnt": {
+        "name": "计数",
+        "help": "证书数量"
+      },
+      "cert.curve": {
+        "name": "曲线",
+        "help": "曲线算法"
+      },
+      "cert.exponent": {
+        "name": "指数",
+        "help": "RSA 公钥指数"
+      },
+      "cert.hash": {
+        "name": "哈希",
+        "help": "整个证书的 SHA1 哈希"
+      },
+      "cert.issuer.cn": {
+        "name": "颁发者 CN",
+        "help": "颁发者的通用名称"
+      },
+      "cert.issuer.on": {
+        "name": "颁发者 ON",
+        "help": "颁发者的组织名称"
+      },
+      "cert.issuer.ou": {
+        "name": "颁发者组织单位",
+        "help": "颁发者的组织单位"
+      },
+      "cert.keyLength": {
+        "name": "密钥长度",
+        "help": "公钥长度（位）"
+      },
+      "cert.notafter": {
+        "name": "失效日期",
+        "help": "证书在此日期之后无效"
+      },
+      "cert.notbefore": {
+        "name": "生效日期",
+        "help": "证书在此日期之前无效"
+      },
+      "cert.pathLen": {
+        "name": "路径长度",
+        "help": "基本约束路径长度"
+      },
+      "cert.publicAlgorithm": {
+        "name": "公钥算法",
+        "help": "公钥算法"
+      },
+      "cert.remainingDays": {
+        "name": "剩余天数",
+        "help": "证书仍有效的天数"
+      },
+      "cert.remainingSeconds": {
+        "name": "剩余秒数",
+        "help": "证书仍有效的秒数"
+      },
+      "cert.serial": {
+        "name": "序列号",
+        "help": "序列号"
+      },
+      "cert.sha256": {
+        "name": "SHA256",
+        "help": "证书的 SHA256 指纹"
+      },
+      "cert.signatureAlgorithm": {
+        "name": "签名算法",
+        "help": "证书签名算法"
+      },
+      "cert.subject.cn": {
+        "name": "主体 CN",
+        "help": "主体的通用名称"
+      },
+      "cert.subject.on": {
+        "name": "主体 ON",
+        "help": "主体的组织名称"
+      },
+      "cert.subject.ou": {
+        "name": "主体组织单位",
+        "help": "主体的组织单位"
+      },
+      "cert.validfor": {
+        "name": "有效天数",
+        "help": "证书总有效天数"
+      },
+      "cert.validforSeconds": {
+        "name": "有效秒数",
+        "help": "证书总有效秒数"
+      },
+      "cert.version": {
+        "name": "版本",
+        "help": "X.509 版本"
+      }
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "cert": "Ertcay"
+    },
+    "fields": {
+      "cert.alt": {
+        "name": "Altway Amenay",
+        "help": "Ertificatecay alternativeway amesnay"
+      },
+      "cert.alt.email": {
+        "name": "Altway Emailway",
+        "help": "Ertificatecay rfcay822Amenay alternativeway amesnay"
+      },
+      "cert.alt.ip": {
+        "name": "Altway IPway",
+        "help": "Ertificatecay IPway alternativeway amesnay"
+      },
+      "cert.alt.uri": {
+        "name": "Altway URIway",
+        "help": "Ertificatecay URIway alternativeway amesnay"
+      },
+      "cert.cnt": {
+        "name": "Ntcay",
+        "help": "Ountcay ofway ertificatescay"
+      },
+      "cert.curve": {
+        "name": "Urvecay",
+        "help": "Urvecay Algorithmway"
+      },
+      "cert.exponent": {
+        "name": "Exponentway",
+        "help": "Arsay ublicpay exponentway"
+      },
+      "cert.hash": {
+        "name": "Ashhay",
+        "help": "Ashay1 ashhay ofway entireway ertificatecay"
+      },
+      "cert.issuer.cn": {
+        "name": "Issuerway CNay",
+        "help": "Issuerway'say ommoncay amenay"
+      },
+      "cert.issuer.on": {
+        "name": "Issuerway ONway",
+        "help": "Issuerway'say organizationway amenay"
+      },
+      "cert.issuer.ou": {
+        "name": "Issuerway Orgway Unitway",
+        "help": "Issuerway'say organizationalway unitway"
+      },
+      "cert.keyLength": {
+        "name": "Eykay Engthlay",
+        "help": "Ublicpay eykay engthlay inway itsbay"
+      },
+      "cert.notafter": {
+        "name": "Otnay Afterway",
+        "help": "Ertificatecay isway otnay alidvay afterway isthay ateday"
+      },
+      "cert.notbefore": {
+        "name": "Otnay Eforebay",
+        "help": "Ertificatecay isway otnay alidvay eforebay isthay ateday"
+      },
+      "cert.pathLen": {
+        "name": "Athpay Engthlay",
+        "help": "Asicbay onstraintscay athpay engthlay"
+      },
+      "cert.publicAlgorithm": {
+        "name": "Ublicpay Algorithmway",
+        "help": "Ublicpay Eykay Algorithmway"
+      },
+      "cert.remainingDays": {
+        "name": "Aysday emainingray",
+        "help": "Ertificatecay isway illstay alidvay orfay isthay anymay aysday"
+      },
+      "cert.remainingSeconds": {
+        "name": "Econdssay emainingray",
+        "help": "Ertificatecay isway illstay alidvay orfay isthay anymay econdssay"
+      },
+      "cert.serial": {
+        "name": "Erialsay Umbernay",
+        "help": "Erialsay Umbernay"
+      },
+      "cert.sha256": {
+        "name": "Ashay256",
+        "help": "Ashay256 ingerprintfay ofway ethay ertificatecay"
+      },
+      "cert.signatureAlgorithm": {
+        "name": "Ignaturesay Algorithmway",
+        "help": "Ertificatecay ignaturesay algorithmway"
+      },
+      "cert.subject.cn": {
+        "name": "Ubjectsay CNay",
+        "help": "Ubjectsay'say ommoncay amenay"
+      },
+      "cert.subject.on": {
+        "name": "Ubjectsay ONway",
+        "help": "Ubjectsay'say organizationway amenay"
+      },
+      "cert.subject.ou": {
+        "name": "Ubjectsay Orgway Unitway",
+        "help": "Ubjectsay'say organizationalway unitway"
+      },
+      "cert.validfor": {
+        "name": "Aysday Alidvay Orfay",
+        "help": "Ertificatecay isway alidvay orfay isthay anymay aysday otaltay"
+      },
+      "cert.validforSeconds": {
+        "name": "Econdssay Alidvay Orfay",
+        "help": "Ertificatecay isway alidvay orfay isthay anymay econdssay otaltay"
+      },
+      "cert.version": {
+        "name": "Ersionvay",
+        "help": "Xay.509 ersionvay"
+      }
+    }
+  }
+}

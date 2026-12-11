@@ -1,5 +1,5 @@
 if (session.pana)
-  div.sessionDetailMeta.bold PANA
+  +sectionTitle("pana.title", "PANA")
   dl.sessionDetailMeta
     +arrayList(session.pana, "user", "User", "pana.user")
     +arrayList(session.pana, "msgType", "Msg Type", "pana.msg-type")

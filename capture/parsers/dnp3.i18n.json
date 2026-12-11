@@ -1,0 +1,255 @@
+{
+  "en": {
+    "groups": {
+      "dnp3": "DNP3"
+    },
+    "fields": {
+      "dnp3.dst": {
+        "name": "Destination Address"
+      },
+      "dnp3.func": {
+        "name": "Function Code"
+      },
+      "dnp3.funcName": {
+        "name": "Function Name"
+      },
+      "dnp3.src": {
+        "name": "Source Address"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "dnp3": "DNP3"
+    },
+    "fields": {
+      "dnp3.dst": {
+        "name": "Zieladresse",
+        "help": "DNP3-Zieladressen"
+      },
+      "dnp3.func": {
+        "name": "Funktionscode",
+        "help": "DNP3-Funktionscodes"
+      },
+      "dnp3.funcName": {
+        "name": "Funktionsname",
+        "help": "DNP3-Funktionscodenamen (Read, Write, DirectOperate, Response usw.)"
+      },
+      "dnp3.src": {
+        "name": "Quelladresse",
+        "help": "DNP3-Quelladressen"
+      }
+    },
+    "strings": {
+      "dnp3.title": "DNP3"
+    }
+  },
+  "es": {
+    "groups": {
+      "dnp3": "DNP3"
+    },
+    "fields": {
+      "dnp3.dst": {
+        "name": "Dirección de destino",
+        "help": "Direcciones de destino de DNP3"
+      },
+      "dnp3.func": {
+        "name": "Código de función",
+        "help": "Códigos de función de DNP3"
+      },
+      "dnp3.funcName": {
+        "name": "Nombre de función",
+        "help": "Nombres de códigos de función de DNP3 (Read, Write, DirectOperate, Response, etc.)"
+      },
+      "dnp3.src": {
+        "name": "Dirección de origen",
+        "help": "Direcciones de origen de DNP3"
+      }
+    },
+    "strings": {
+      "dnp3.title": "DNP3"
+    }
+  },
+  "et": {
+    "groups": {
+      "dnp3": "DNP3"
+    },
+    "fields": {
+      "dnp3.dst": {
+        "name": "Sihtaadress",
+        "help": "DNP3 sihtaadressid"
+      },
+      "dnp3.func": {
+        "name": "Funktsioonikood",
+        "help": "DNP3 funktsioonikoodid"
+      },
+      "dnp3.funcName": {
+        "name": "Funktsiooni nimi",
+        "help": "DNP3 funktsioonikoodide nimed (Read, Write, DirectOperate, Response jne)"
+      },
+      "dnp3.src": {
+        "name": "Lähteaadress",
+        "help": "DNP3 lähteaadressid"
+      }
+    },
+    "strings": {
+      "dnp3.title": "DNP3"
+    }
+  },
+  "fr": {
+    "groups": {
+      "dnp3": "DNP3"
+    },
+    "fields": {
+      "dnp3.dst": {
+        "name": "Adresse de destination",
+        "help": "Adresses de destination DNP3"
+      },
+      "dnp3.func": {
+        "name": "Code de fonction",
+        "help": "Codes de fonction DNP3"
+      },
+      "dnp3.funcName": {
+        "name": "Nom de fonction",
+        "help": "Noms des codes de fonction DNP3 (Read, Write, DirectOperate, Response, etc.)"
+      },
+      "dnp3.src": {
+        "name": "Adresse source",
+        "help": "Adresses source DNP3"
+      }
+    },
+    "strings": {
+      "dnp3.title": "DNP3"
+    }
+  },
+  "ja": {
+    "groups": {
+      "dnp3": "DNP3"
+    },
+    "fields": {
+      "dnp3.dst": {
+        "name": "送信先アドレス",
+        "help": "DNP3 送信先アドレス"
+      },
+      "dnp3.func": {
+        "name": "ファンクションコード",
+        "help": "DNP3 ファンクションコード"
+      },
+      "dnp3.funcName": {
+        "name": "ファンクション名",
+        "help": "DNP3 ファンクションコード名（Read、Write、DirectOperate、Response など）"
+      },
+      "dnp3.src": {
+        "name": "送信元アドレス",
+        "help": "DNP3 送信元アドレス"
+      }
+    },
+    "strings": {
+      "dnp3.title": "DNP3"
+    }
+  },
+  "ko": {
+    "groups": {
+      "dnp3": "DNP3"
+    },
+    "fields": {
+      "dnp3.dst": {
+        "name": "목적지 주소",
+        "help": "DNP3 목적지 주소"
+      },
+      "dnp3.func": {
+        "name": "기능 코드",
+        "help": "DNP3 기능 코드"
+      },
+      "dnp3.funcName": {
+        "name": "기능 이름",
+        "help": "DNP3 기능 코드 이름 (Read, Write, DirectOperate, Response 등)"
+      },
+      "dnp3.src": {
+        "name": "출발지 주소",
+        "help": "DNP3 출발지 주소"
+      }
+    },
+    "strings": {
+      "dnp3.title": "DNP3"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "dnp3": "DNP3"
+    },
+    "fields": {
+      "dnp3.dst": {
+        "name": "Endereço de destino",
+        "help": "Endereços de destino DNP3"
+      },
+      "dnp3.func": {
+        "name": "Código de função",
+        "help": "Códigos de função DNP3"
+      },
+      "dnp3.funcName": {
+        "name": "Nome da função",
+        "help": "Nomes dos códigos de função DNP3 (Read, Write, DirectOperate, Response, etc)"
+      },
+      "dnp3.src": {
+        "name": "Endereço de origem",
+        "help": "Endereços de origem DNP3"
+      }
+    },
+    "strings": {
+      "dnp3.title": "DNP3"
+    }
+  },
+  "zh": {
+    "groups": {
+      "dnp3": "DNP3"
+    },
+    "fields": {
+      "dnp3.dst": {
+        "name": "目标地址",
+        "help": "DNP3 目标地址"
+      },
+      "dnp3.func": {
+        "name": "功能码",
+        "help": "DNP3 功能码"
+      },
+      "dnp3.funcName": {
+        "name": "功能名称",
+        "help": "DNP3 功能码名称（Read、Write、DirectOperate、Response 等）"
+      },
+      "dnp3.src": {
+        "name": "源地址",
+        "help": "DNP3 源地址"
+      }
+    },
+    "strings": {
+      "dnp3.title": "DNP3"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "dnp3": "DNPay3"
+    },
+    "fields": {
+      "dnp3.dst": {
+        "name": "Estinationday Addressway",
+        "help": "DNPay3 Estinationday Addressesway"
+      },
+      "dnp3.func": {
+        "name": "Unctionfay Odecay",
+        "help": "DNPay3 Unctionfay Odescay"
+      },
+      "dnp3.funcName": {
+        "name": "Unctionfay Amenay",
+        "help": "DNPay3 Unctionfay Odecay Amesnay (Eadray, Itewray, IrectOperateday, Esponseray, etcway)"
+      },
+      "dnp3.src": {
+        "name": "Ourcesay Addressway",
+        "help": "DNPay3 Ourcesay Addressesway"
+      }
+    },
+    "strings": {
+      "dnp3.title": "DNPay3"
+    }
+  }
+}

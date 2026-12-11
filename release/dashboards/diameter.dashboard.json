@@ -1,0 +1,285 @@
+{
+  "name": "Diameter",
+  "description": "Diameter sessions: protocols == diameter",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == diameter",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "diameter.cmd",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "Diameter sessions by diameter.cmd"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Diameter sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Diameter bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "diameter.user",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Users"
+      },
+      {
+        "id": "w5",
+        "field": "diameter.resultCode",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Result codes"
+      },
+      {
+        "id": "w6",
+        "field": "diameter.origin-host",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Origin hosts"
+      },
+      {
+        "id": "w7",
+        "field": "diameter.dest-host",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Destination hosts"
+      },
+      {
+        "id": "w8",
+        "field": "diameter.app",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Applications"
+      },
+      {
+        "id": "w9",
+        "field": "diameter.origin-realm",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Origin realms"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w11",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w12",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "diameter.cmd",
+          "diameter.user",
+          "diameter.origin-host",
+          "diameter.resultCode"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "Diameter": "Diameter",
+      "Diameter sessions: protocols == diameter": "Diameter-Sitzungen: protocols == diameter",
+      "Protocols": "Protokolle",
+      "Diameter sessions by diameter.cmd": "Diameter-Sitzungen nach diameter.cmd",
+      "Diameter sessions": "Diameter-Sitzungen",
+      "Diameter bytes": "Diameter-Bytes",
+      "Users": "Benutzer",
+      "Result codes": "Ergebniscodes",
+      "Origin hosts": "Ursprungs-Hosts",
+      "Destination hosts": "Ziel-Hosts",
+      "Applications": "Anwendungen",
+      "Origin realms": "Ursprungs-Realms",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "Diameter": "Diameter",
+      "Diameter sessions: protocols == diameter": "Sesiones Diameter: protocols == diameter",
+      "Protocols": "Protocolos",
+      "Diameter sessions by diameter.cmd": "Sesiones Diameter por diameter.cmd",
+      "Diameter sessions": "Sesiones Diameter",
+      "Diameter bytes": "Bytes Diameter",
+      "Users": "Usuarios",
+      "Result codes": "Códigos de resultado",
+      "Origin hosts": "Hosts de origen",
+      "Destination hosts": "Hosts de destino",
+      "Applications": "Aplicaciones",
+      "Origin realms": "Realms de origen",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "Diameter": "Diameter",
+      "Diameter sessions: protocols == diameter": "Diameter-seansid: protocols == diameter",
+      "Protocols": "Protokollid",
+      "Diameter sessions by diameter.cmd": "Diameter-seansid diameter.cmd järgi",
+      "Diameter sessions": "Diameter-seansid",
+      "Diameter bytes": "Diameter-baidid",
+      "Users": "Kasutajad",
+      "Result codes": "Tulemuskoodid",
+      "Origin hosts": "Lähtehostid",
+      "Destination hosts": "Sihthostid",
+      "Applications": "Rakendused",
+      "Origin realms": "Lähtevaldkonnad",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "Diameter": "Diameter",
+      "Diameter sessions: protocols == diameter": "Sessions Diameter : protocols == diameter",
+      "Protocols": "Protocoles",
+      "Diameter sessions by diameter.cmd": "Sessions Diameter par diameter.cmd",
+      "Diameter sessions": "Sessions Diameter",
+      "Diameter bytes": "Octets Diameter",
+      "Users": "Utilisateurs",
+      "Result codes": "Codes de résultat",
+      "Origin hosts": "Hôtes d'origine",
+      "Destination hosts": "Hôtes de destination",
+      "Applications": "Applications",
+      "Origin realms": "Realms d'origine",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "Diameter": "Diameter",
+      "Diameter sessions: protocols == diameter": "Diameter セッション: protocols == diameter",
+      "Protocols": "プロトコル",
+      "Diameter sessions by diameter.cmd": "diameter.cmd 別 Diameter セッション",
+      "Diameter sessions": "Diameter セッション",
+      "Diameter bytes": "Diameter バイト",
+      "Users": "ユーザー",
+      "Result codes": "結果コード",
+      "Origin hosts": "発信元ホスト",
+      "Destination hosts": "宛先ホスト",
+      "Applications": "アプリケーション",
+      "Origin realms": "発信元レルム",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "Diameter": "Diameter",
+      "Diameter sessions: protocols == diameter": "Diameter 세션: protocols == diameter",
+      "Protocols": "프로토콜",
+      "Diameter sessions by diameter.cmd": "diameter.cmd별 Diameter 세션",
+      "Diameter sessions": "Diameter 세션",
+      "Diameter bytes": "Diameter 바이트",
+      "Users": "사용자",
+      "Result codes": "결과 코드",
+      "Origin hosts": "발신 호스트",
+      "Destination hosts": "목적지 호스트",
+      "Applications": "애플리케이션",
+      "Origin realms": "발신 렐름",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "Diameter": "Diameter",
+      "Diameter sessions: protocols == diameter": "Sessões Diameter: protocols == diameter",
+      "Protocols": "Protocolos",
+      "Diameter sessions by diameter.cmd": "Sessões Diameter por diameter.cmd",
+      "Diameter sessions": "Sessões Diameter",
+      "Diameter bytes": "Bytes Diameter",
+      "Users": "Usuários",
+      "Result codes": "Códigos de resultado",
+      "Origin hosts": "Hosts de origem (Origin-Host)",
+      "Destination hosts": "Hosts de destino",
+      "Applications": "Aplicações",
+      "Origin realms": "Realms de origem",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "Diameter": "Diameter",
+      "Diameter sessions: protocols == diameter": "Diameter 会话：protocols == diameter",
+      "Protocols": "协议",
+      "Diameter sessions by diameter.cmd": "按 diameter.cmd 的 Diameter 会话",
+      "Diameter sessions": "Diameter 会话",
+      "Diameter bytes": "Diameter 字节",
+      "Users": "用户",
+      "Result codes": "结果码",
+      "Origin hosts": "源主机",
+      "Destination hosts": "目标主机",
+      "Applications": "应用",
+      "Origin realms": "源域",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "Diameter": "Iameterday",
+      "Diameter sessions: protocols == diameter": "Iameterday essionssay: otocolspray == iameterday",
+      "Protocols": "Otocolspray",
+      "Diameter sessions by diameter.cmd": "Iameterday essionssay byay iameterday.cmday",
+      "Diameter sessions": "Iameterday essionssay",
+      "Diameter bytes": "Iameterday esbytay",
+      "Users": "Usersway",
+      "Result codes": "Esultray odescay",
+      "Origin hosts": "Originway ostshay",
+      "Destination hosts": "Estinationday ostshay",
+      "Applications": "Applicationsway",
+      "Origin realms": "Originway ealmsray",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
+  }
+}

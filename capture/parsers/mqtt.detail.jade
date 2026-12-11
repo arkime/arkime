@@ -1,5 +1,5 @@
 if (session.mqtt)
-  div.sessionDetailMeta.bold MQTT
+  +sectionTitle("mqtt.title", "MQTT")
   dl.sessionDetailMeta
     +arrayList(session.mqtt, 'version', 'Version', 'mqtt.version')
     +arrayList(session.mqtt, 'clientId', 'Client ID', 'mqtt.clientId')
@@ -9,3 +9,4 @@ if (session.mqtt)
     +arrayList(session.mqtt, 'willTopic', 'Will Topic', 'mqtt.willTopic')
     +arrayList(session.mqtt, 'qos', 'QoS', 'mqtt.qos')
     +arrayList(session.mqtt, 'flags', 'Flags', 'mqtt.flags')
+    +arrayList(session.mqtt, 'payloadLen', 'Payload Length', 'mqtt.payloadLen')

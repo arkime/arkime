@@ -28,7 +28,7 @@
     ],
     "dstOuterIpCnt" : 1,
     "dstOuterMac" : [
-     "ee:ee:ee:ee:ee:e1"
+     "ff:dd:ff:ff:ff:f1"
     ],
     "dstOuterMac-cnt" : 1,
     "dstOuterRIR" : [
@@ -51,6 +51,10 @@
       "/Hello"
      ],
      "pathCnt" : 1,
+     "responseBodyLen" : [
+      8
+     ],
+     "responseBodyLenCnt" : 1,
      "serverVersion" : [
       "1.1"
      ],
@@ -101,12 +105,13 @@
      "lte" : 1652950005876
     },
     "protocol" : [
+     "erspan",
      "gre",
      "http",
      "tcp",
      "vxlan-gpe"
     ],
-    "protocolCnt" : 4,
+    "protocolCnt" : 5,
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 27
@@ -134,7 +139,7 @@
     ],
     "srcOuterIpCnt" : 1,
     "srcOuterMac" : [
-     "ff:dd:ff:ff:ff:f1"
+     "ee:ee:ee:ee:ee:e1"
     ],
     "srcOuterMac-cnt" : 1,
     "srcOuterRIR" : [

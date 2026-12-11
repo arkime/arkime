@@ -33,7 +33,7 @@
      "idCnt" : 1
     },
     "dstOuterMac" : [
-     "64:00:f1:e2:01:01"
+     "64:00:f1:e2:01:12"
     ],
     "dstOuterMac-cnt" : 1,
     "dstOuterOui" : [
@@ -72,9 +72,10 @@
     },
     "protocol" : [
      "corrupt-ip",
+     "erspan",
      "gre"
     ],
-    "protocolCnt" : 2,
+    "protocolCnt" : 3,
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 0
@@ -105,7 +106,7 @@
     ],
     "srcOuiCnt" : 1,
     "srcOuterMac" : [
-     "64:00:f1:e2:01:12"
+     "64:00:f1:e2:01:01"
     ],
     "srcOuterMac-cnt" : 1,
     "srcOuterOui" : [
@@ -176,7 +177,7 @@
     ],
     "dstOuterIpCnt" : 1,
     "dstOuterMac" : [
-     "64:00:f1:e2:01:01"
+     "64:00:f1:e2:01:12"
     ],
     "dstOuterMac-cnt" : 1,
     "dstOuterOui" : [
@@ -235,10 +236,11 @@
      "lte" : 1402723255669
     },
     "protocol" : [
+     "erspan",
      "gre",
      "icmp"
     ],
-    "protocolCnt" : 2,
+    "protocolCnt" : 3,
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 160
@@ -278,7 +280,7 @@
     ],
     "srcOuterIpCnt" : 1,
     "srcOuterMac" : [
-     "64:00:f1:e2:01:12"
+     "64:00:f1:e2:01:01"
     ],
     "srcOuterMac-cnt" : 1,
     "srcOuterOui" : [

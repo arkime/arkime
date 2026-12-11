@@ -1,0 +1,528 @@
+{
+  "en": {
+    "groups": {
+      "ssh": "SSH"
+    },
+    "fields": {
+      "ssh.cipher": {
+        "name": "Cipher"
+      },
+      "ssh.compression": {
+        "name": "Compression"
+      },
+      "ssh.hassh": {
+        "name": "HASSH"
+      },
+      "ssh.hasshServer": {
+        "name": "HASSH Server"
+      },
+      "ssh.hostKeyAlg": {
+        "name": "Host Key Algorithm"
+      },
+      "ssh.kex": {
+        "name": "KEX Algorithm"
+      },
+      "ssh.key": {
+        "name": "Key"
+      },
+      "ssh.mac": {
+        "name": "MAC"
+      },
+      "ssh.ver": {
+        "name": "Version"
+      },
+      "ssh.ver.dst": {
+        "name": "Server Version"
+      },
+      "ssh.ver.src": {
+        "name": "Client Version"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "ssh": "SSH"
+    },
+    "fields": {
+      "ssh.cipher": {
+        "name": "Cipher",
+        "help": "Ausgehandelte SSH-Cipher vom Client zum Server"
+      },
+      "ssh.compression": {
+        "name": "Komprimierung",
+        "help": "Ausgehandelter SSH-Komprimierungsalgorithmus vom Client zum Server"
+      },
+      "ssh.hassh": {
+        "name": "HASSH",
+        "help": "SSH-HASSH-Feld"
+      },
+      "ssh.hasshServer": {
+        "name": "HASSH-Server",
+        "help": "SSH-HASSH-Server-Feld"
+      },
+      "ssh.hostKeyAlg": {
+        "name": "Host-Key-Algorithmus",
+        "help": "Ausgehandelter SSH-Host-Key-Algorithmus"
+      },
+      "ssh.kex": {
+        "name": "KEX-Algorithmus",
+        "help": "Ausgehandelter SSH-Schlüsselaustauschalgorithmus"
+      },
+      "ssh.key": {
+        "name": "Schlüssel",
+        "help": "SSH-Schlüssel"
+      },
+      "ssh.mac": {
+        "name": "MAC",
+        "help": "Ausgehandelter SSH-MAC-Algorithmus vom Client zum Server"
+      },
+      "ssh.ver": {
+        "name": "Version",
+        "help": "SSH-Softwareversion"
+      },
+      "ssh.ver.dst": {
+        "name": "Serverversion",
+        "help": "SSH-Server-Softwareversion"
+      },
+      "ssh.ver.src": {
+        "name": "Client-Version",
+        "help": "SSH-Client-Softwareversion"
+      }
+    },
+    "strings": {
+      "ssh.title": "SSH"
+    }
+  },
+  "es": {
+    "groups": {
+      "ssh": "SSH"
+    },
+    "fields": {
+      "ssh.cipher": {
+        "name": "Cifrado",
+        "help": "Cifrado negociado de SSH de cliente a servidor"
+      },
+      "ssh.compression": {
+        "name": "Compresión",
+        "help": "Algoritmo de compresión negociado de SSH de cliente a servidor"
+      },
+      "ssh.hassh": {
+        "name": "HASSH",
+        "help": "Campo HASSH de SSH"
+      },
+      "ssh.hasshServer": {
+        "name": "HASSH del servidor",
+        "help": "Campo HASSH Server de SSH"
+      },
+      "ssh.hostKeyAlg": {
+        "name": "Algoritmo de clave de host",
+        "help": "Algoritmo de clave de host negociado de SSH"
+      },
+      "ssh.kex": {
+        "name": "Algoritmo KEX",
+        "help": "Algoritmo de intercambio de claves negociado de SSH"
+      },
+      "ssh.key": {
+        "name": "Clave",
+        "help": "Clave SSH"
+      },
+      "ssh.mac": {
+        "name": "MAC",
+        "help": "Algoritmo MAC negociado de SSH de cliente a servidor"
+      },
+      "ssh.ver": {
+        "name": "Versión",
+        "help": "Versión de software de SSH"
+      },
+      "ssh.ver.dst": {
+        "name": "Versión del servidor",
+        "help": "Versión de software del servidor SSH"
+      },
+      "ssh.ver.src": {
+        "name": "Versión del cliente",
+        "help": "Versión de software del cliente SSH"
+      }
+    },
+    "strings": {
+      "ssh.title": "SSH"
+    }
+  },
+  "et": {
+    "groups": {
+      "ssh": "SSH"
+    },
+    "fields": {
+      "ssh.cipher": {
+        "name": "Šiffer",
+        "help": "SSH läbiräägitud kliendilt serverile šiffer"
+      },
+      "ssh.compression": {
+        "name": "Tihendus",
+        "help": "SSH läbiräägitud kliendilt serverile tihendusalgoritm"
+      },
+      "ssh.hassh": {
+        "name": "HASSH",
+        "help": "SSH HASSH väli"
+      },
+      "ssh.hasshServer": {
+        "name": "HASSH server",
+        "help": "SSH HASSH Server väli"
+      },
+      "ssh.hostKeyAlg": {
+        "name": "Hostivõtme algoritm",
+        "help": "SSH läbiräägitud hostivõtme algoritm"
+      },
+      "ssh.kex": {
+        "name": "KEX algoritm",
+        "help": "SSH läbiräägitud võtmevahetusalgoritm"
+      },
+      "ssh.key": {
+        "name": "Võti",
+        "help": "SSH võti"
+      },
+      "ssh.mac": {
+        "name": "MAC",
+        "help": "SSH läbiräägitud kliendilt serverile MAC-algoritm"
+      },
+      "ssh.ver": {
+        "name": "Versioon",
+        "help": "SSH tarkvara versioon"
+      },
+      "ssh.ver.dst": {
+        "name": "Serveri versioon",
+        "help": "SSH serveri tarkvara versioon"
+      },
+      "ssh.ver.src": {
+        "name": "Kliendi versioon",
+        "help": "SSH kliendi tarkvara versioon"
+      }
+    },
+    "strings": {
+      "ssh.title": "SSH"
+    }
+  },
+  "fr": {
+    "groups": {
+      "ssh": "SSH"
+    },
+    "fields": {
+      "ssh.cipher": {
+        "name": "Chiffrement",
+        "help": "Algorithme de chiffrement client vers serveur négocié SSH"
+      },
+      "ssh.compression": {
+        "name": "Compression",
+        "help": "Algorithme de compression client vers serveur négocié SSH"
+      },
+      "ssh.hassh": {
+        "name": "HASSH",
+        "help": "Champ HASSH SSH"
+      },
+      "ssh.hasshServer": {
+        "name": "HASSH serveur",
+        "help": "Champ HASSH Server SSH"
+      },
+      "ssh.hostKeyAlg": {
+        "name": "Algorithme de clé d'hôte",
+        "help": "Algorithme de clé d'hôte négocié SSH"
+      },
+      "ssh.kex": {
+        "name": "Algorithme KEX",
+        "help": "Algorithme d'échange de clés négocié SSH"
+      },
+      "ssh.key": {
+        "name": "Clé",
+        "help": "Clé SSH"
+      },
+      "ssh.mac": {
+        "name": "MAC",
+        "help": "Algorithme MAC client vers serveur négocié SSH"
+      },
+      "ssh.ver": {
+        "name": "Version",
+        "help": "Version du logiciel SSH"
+      },
+      "ssh.ver.dst": {
+        "name": "Version du serveur",
+        "help": "Version du logiciel serveur SSH"
+      },
+      "ssh.ver.src": {
+        "name": "Version du client",
+        "help": "Version du logiciel client SSH"
+      }
+    },
+    "strings": {
+      "ssh.title": "SSH"
+    }
+  },
+  "ja": {
+    "groups": {
+      "ssh": "SSH"
+    },
+    "fields": {
+      "ssh.cipher": {
+        "name": "暗号",
+        "help": "SSH でネゴシエートされたクライアントからサーバーへの暗号"
+      },
+      "ssh.compression": {
+        "name": "圧縮",
+        "help": "SSH でネゴシエートされたクライアントからサーバーへの圧縮アルゴリズム"
+      },
+      "ssh.hassh": {
+        "name": "HASSH",
+        "help": "SSH HASSH フィールド"
+      },
+      "ssh.hasshServer": {
+        "name": "HASSH サーバー",
+        "help": "SSH HASSH Server フィールド"
+      },
+      "ssh.hostKeyAlg": {
+        "name": "ホスト鍵アルゴリズム",
+        "help": "SSH でネゴシエートされたホスト鍵アルゴリズム"
+      },
+      "ssh.kex": {
+        "name": "KEX アルゴリズム",
+        "help": "SSH でネゴシエートされた鍵交換アルゴリズム"
+      },
+      "ssh.key": {
+        "name": "鍵",
+        "help": "SSH 鍵"
+      },
+      "ssh.mac": {
+        "name": "MAC",
+        "help": "SSH でネゴシエートされたクライアントからサーバーへの MAC アルゴリズム"
+      },
+      "ssh.ver": {
+        "name": "バージョン",
+        "help": "SSH ソフトウェアバージョン"
+      },
+      "ssh.ver.dst": {
+        "name": "サーバーバージョン",
+        "help": "SSH サーバーのソフトウェアバージョン"
+      },
+      "ssh.ver.src": {
+        "name": "クライアントバージョン",
+        "help": "SSH クライアントのソフトウェアバージョン"
+      }
+    },
+    "strings": {
+      "ssh.title": "SSH"
+    }
+  },
+  "ko": {
+    "groups": {
+      "ssh": "SSH"
+    },
+    "fields": {
+      "ssh.cipher": {
+        "name": "암호 알고리즘",
+        "help": "협상된 SSH 클라이언트→서버 암호 알고리즘"
+      },
+      "ssh.compression": {
+        "name": "압축",
+        "help": "협상된 SSH 클라이언트→서버 압축 알고리즘"
+      },
+      "ssh.hassh": {
+        "name": "HASSH",
+        "help": "SSH HASSH 필드"
+      },
+      "ssh.hasshServer": {
+        "name": "HASSH 서버",
+        "help": "SSH HASSH Server 필드"
+      },
+      "ssh.hostKeyAlg": {
+        "name": "호스트 키 알고리즘",
+        "help": "협상된 SSH 호스트 키 알고리즘"
+      },
+      "ssh.kex": {
+        "name": "KEX 알고리즘",
+        "help": "협상된 SSH 키 교환 알고리즘"
+      },
+      "ssh.key": {
+        "name": "키",
+        "help": "SSH 키"
+      },
+      "ssh.mac": {
+        "name": "MAC",
+        "help": "협상된 SSH 클라이언트→서버 MAC 알고리즘"
+      },
+      "ssh.ver": {
+        "name": "버전",
+        "help": "SSH 소프트웨어 버전"
+      },
+      "ssh.ver.dst": {
+        "name": "서버 버전",
+        "help": "SSH 서버 소프트웨어 버전"
+      },
+      "ssh.ver.src": {
+        "name": "클라이언트 버전",
+        "help": "SSH 클라이언트 소프트웨어 버전"
+      }
+    },
+    "strings": {
+      "ssh.title": "SSH"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "ssh": "SSH"
+    },
+    "fields": {
+      "ssh.cipher": {
+        "name": "Cifra",
+        "help": "Cifra negociada do cliente para o servidor SSH"
+      },
+      "ssh.compression": {
+        "name": "Compressão",
+        "help": "Algoritmo de compressão negociado do cliente para o servidor SSH"
+      },
+      "ssh.hassh": {
+        "name": "HASSH",
+        "help": "Campo HASSH do SSH"
+      },
+      "ssh.hasshServer": {
+        "name": "HASSH do servidor",
+        "help": "Campo HASSH Server do SSH"
+      },
+      "ssh.hostKeyAlg": {
+        "name": "Algoritmo da chave do host",
+        "help": "Algoritmo de chave do host negociado SSH"
+      },
+      "ssh.kex": {
+        "name": "Algoritmo KEX",
+        "help": "Algoritmo de troca de chaves negociado SSH"
+      },
+      "ssh.key": {
+        "name": "Chave",
+        "help": "Chave SSH"
+      },
+      "ssh.mac": {
+        "name": "MAC",
+        "help": "Algoritmo MAC negociado do cliente para o servidor SSH"
+      },
+      "ssh.ver": {
+        "name": "Versão",
+        "help": "Versão do software SSH"
+      },
+      "ssh.ver.dst": {
+        "name": "Versão do servidor",
+        "help": "Versão do software do servidor SSH"
+      },
+      "ssh.ver.src": {
+        "name": "Versão do cliente",
+        "help": "Versão do software do cliente SSH"
+      }
+    },
+    "strings": {
+      "ssh.title": "SSH"
+    }
+  },
+  "zh": {
+    "groups": {
+      "ssh": "SSH"
+    },
+    "fields": {
+      "ssh.cipher": {
+        "name": "加密算法",
+        "help": "SSH 协商的客户端到服务器加密算法"
+      },
+      "ssh.compression": {
+        "name": "压缩",
+        "help": "SSH 协商的客户端到服务器压缩算法"
+      },
+      "ssh.hassh": {
+        "name": "HASSH",
+        "help": "SSH HASSH 字段"
+      },
+      "ssh.hasshServer": {
+        "name": "HASSH 服务器",
+        "help": "SSH HASSH 服务器字段"
+      },
+      "ssh.hostKeyAlg": {
+        "name": "主机密钥算法",
+        "help": "SSH 协商的主机密钥算法"
+      },
+      "ssh.kex": {
+        "name": "KEX 算法",
+        "help": "SSH 协商的密钥交换算法"
+      },
+      "ssh.key": {
+        "name": "密钥",
+        "help": "SSH 密钥"
+      },
+      "ssh.mac": {
+        "name": "MAC",
+        "help": "SSH 协商的客户端到服务器 MAC 算法"
+      },
+      "ssh.ver": {
+        "name": "版本",
+        "help": "SSH 软件版本"
+      },
+      "ssh.ver.dst": {
+        "name": "服务器版本",
+        "help": "SSH 服务器软件版本"
+      },
+      "ssh.ver.src": {
+        "name": "客户端版本",
+        "help": "SSH 客户端软件版本"
+      }
+    },
+    "strings": {
+      "ssh.title": "SSH"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "ssh": "SSHay"
+    },
+    "fields": {
+      "ssh.cipher": {
+        "name": "Iphercay",
+        "help": "SSHay egotiatednay ientclay otay erversay iphercay"
+      },
+      "ssh.compression": {
+        "name": "Ompressioncay",
+        "help": "SSHay egotiatednay ientclay otay erversay ompressioncay algorithmway"
+      },
+      "ssh.hassh": {
+        "name": "ASSHhay",
+        "help": "SSHay ASSHhay ieldfay"
+      },
+      "ssh.hasshServer": {
+        "name": "ASSHhay Erversay",
+        "help": "SSHay ASSHhay Erversay ieldfay"
+      },
+      "ssh.hostKeyAlg": {
+        "name": "Osthay Eykay Algorithmway",
+        "help": "SSHay egotiatednay osthay eykay algorithmway"
+      },
+      "ssh.kex": {
+        "name": "EXkay Algorithmway",
+        "help": "SSHay egotiatednay eykay exchangeway algorithmway"
+      },
+      "ssh.key": {
+        "name": "Eykay",
+        "help": "SSHay Eykay"
+      },
+      "ssh.mac": {
+        "name": "ACmay",
+        "help": "SSHay egotiatednay ientclay otay erversay ACmay algorithmway"
+      },
+      "ssh.ver": {
+        "name": "Ersionvay",
+        "help": "SSHay Oftwaresay Ersionvay"
+      },
+      "ssh.ver.dst": {
+        "name": "Erversay Ersionvay",
+        "help": "SSHay erversay oftwaresay ersionvay"
+      },
+      "ssh.ver.src": {
+        "name": "Ientclay Ersionvay",
+        "help": "SSHay ientclay oftwaresay ersionvay"
+      }
+    },
+    "strings": {
+      "ssh.title": "SSHay"
+    }
+  }
+}

@@ -10,6 +10,9 @@ LOCAL  int verField;
 LOCAL  int keyField;
 LOCAL  int hasshField;
 LOCAL  int hasshServerField;
+LOCAL  int verSrcField;
+LOCAL  int verDstField;
+LOCAL  int negotiatedFields[5];
 
 LOCAL uint32_t ssh_counting200_func;
 
@@ -98,6 +101,148 @@ LOCAL void ssh_parse_keyinit(ArkimeSession_t *session, const uint8_t *data, int 
     }
 }
 /******************************************************************************/
+// The ARKIME_KEX_ value of a key exchange method name, 0 for the names that aren't methods.
+// A method that isn't one of the classical families is unknown, since it could be post-quantum
+LOCAL int ssh_kex_class(const char *name)
+{
+    static const char *pq[] = {"mlkem", "sntrup", "kyber", "frodo", "ntru", "bike", "hqc", "mceliece"};
+    static const char *classical[] = {"25519", "x448", "nistp", "ecdh", "diffie-hellman"};
+    // The classical methods (RFC 4253, 4419, 4432, 5656, 8268, 8731), and what a gss- one
+    // (RFC 4462, 8732) has after the gss-
+    static const char *classicalPrefixes[] = {"diffie-hellman-", "ecdh-sha2-", "ecmqv-sha2", "curve25519-", "curve448-", "rsa1024-", "rsa2048-"};
+    static const char *gssPrefixes[] = {"gex", "group", "nistp", "curve25519", "curve448"};
+
+    // ext-info-, kex-strict- and Dropbear's kexguess2 only signal support for something
+    if (!*name || strncmp(name, "ext-info-", 9) == 0 || strncmp(name, "kex-strict-", 11) == 0 || strncmp(name, "kexguess2@", 10) == 0)
+        return 0;
+
+    // Only the method is looked at, not the @domain or the base64 mechanism a gss- name ends with
+    char  method[64];
+    g_strlcpy(method, name, sizeof(method));
+    char *end = strchr(method, '@');
+    if (end)
+        end[0] = 0;
+    if (strncmp(method, "gss-", 4) == 0) {
+        end = strrchr(method, '-');
+        end[0] = 0;
+    }
+
+    for (int i = 0; i < (int)ARRAY_LEN(pq); i++) {
+        if (!strstr(method, pq[i]))
+            continue;
+        // mlkem768x25519-sha256 and sntrup761x25519-sha512 are hybrids, mlkem768-sha256 is not
+        for (int j = 0; j < (int)ARRAY_LEN(classical); j++) {
+            if (strstr(method, classical[j]))
+                return ARKIME_KEX_HYBRID;
+        }
+        return ARKIME_KEX_PQC;
+    }
+
+    if (strncmp(method, "gss-", 4) == 0) {
+        for (int i = 0; i < (int)ARRAY_LEN(gssPrefixes); i++) {
+            if (strncmp(method + 4, gssPrefixes[i], strlen(gssPrefixes[i])) == 0)
+                return ARKIME_KEX_CLASSICAL;
+        }
+    } else {
+        for (int i = 0; i < (int)ARRAY_LEN(classicalPrefixes); i++) {
+            if (strncmp(method, classicalPrefixes[i], strlen(classicalPrefixes[i])) == 0)
+                return ARKIME_KEX_CLASSICAL;
+        }
+    }
+    return ARKIME_KEX_UNKNOWN;
+}
+/******************************************************************************/
+// Every ARKIME_KEX_ value in the client's comma separated list of key exchange methods
+LOCAL int ssh_kex_offer(const char *client)
+{
+    char **names = g_strsplit(client, ",", 0);
+    int    kexs = 0;
+
+    for (int i = 0; names[i]; i++)
+        kexs |= ssh_kex_class(names[i]);
+    g_strfreev(names);
+    return kexs;
+}
+/******************************************************************************/
+// RFC 4253 7.1: the chosen algorithm is the first on the client's list that the server also lists
+// Returns the chosen algorithm, which the caller frees, or NULL
+LOCAL char *ssh_negotiate_one(ArkimeSession_t *session, int field, const char *client, const char *server)
+{
+    char **cnames = g_strsplit(client, ",", 0);
+    char **snames = g_strsplit(server, ",", 0);
+
+    for (int c = 0; cnames[c]; c++) {
+        if (!*cnames[c] || strncmp(cnames[c], "ext-info-", 9) == 0 || strncmp(cnames[c], "kex-strict-", 11) == 0)
+            continue;
+        for (int s = 0; snames[s]; s++) {
+            if (strcmp(cnames[c], snames[s]) == 0) {
+                char *chosen = g_strdup(cnames[c]);
+                arkime_field_string_add(field, session, chosen, -1, TRUE);
+                g_strfreev(cnames);
+                g_strfreev(snames);
+                return chosen;
+            }
+        }
+    }
+    g_strfreev(cnames);
+    g_strfreev(snames);
+    return NULL;
+}
+/******************************************************************************/
+LOCAL void ssh_negotiate(ArkimeSession_t *session, SSHInfo_t *ssh, const uint8_t *data, int remaining, int which)
+{
+    // KEXINIT: cookie[16] then name-lists kex, hostkey, enc c2s, enc s2c, mac c2s, mac s2c, comp c2s, comp s2c
+    static const int wanted[5] = {0, 1, 2, 4, 6};
+    BSB   bsb;
+    char *lists[5] = {NULL, NULL, NULL, NULL, NULL};
+
+    BSB_INIT(bsb, data, remaining);
+    BSB_IMPORT_skip(bsb, 16);
+    for (int i = 0, w = 0; i < 8 && w < 5; i++) {
+        uint32_t       len = 0;
+        const uint8_t *value = NULL;
+        BSB_IMPORT_u32(bsb, len);
+        BSB_IMPORT_ptr(bsb, value, len);
+        if (BSB_IS_ERROR(bsb) || len > 4096)
+            break;
+        if (i == wanted[w])
+            lists[w++] = g_strndup((char *)value, len);
+    }
+
+    // What the client offers, saved now since the server might never send its KEXINIT
+    if (which == 0 && lists[0])
+        arkime_session_add_kex_offer(session, ssh_kex_offer(lists[0]));
+
+    if (ssh->listsWhich == -1 || ssh->listsWhich == which) {
+        for (int i = 0; i < 5; i++) {
+            g_free(ssh->lists[i]);
+            ssh->lists[i] = lists[i];
+        }
+        ssh->listsWhich = which;
+        return;
+    }
+
+    for (int i = 0; i < 5; i++) {
+        const char *client = which == 0 ? lists[i] : ssh->lists[i];
+        const char *server = which == 0 ? ssh->lists[i] : lists[i];
+        if (client && server) {
+            char *chosen = ssh_negotiate_one(session, negotiatedFields[i], client, server);
+            if (i == 0 && chosen) {
+                arkime_session_add_kex(session, ssh_kex_class(chosen));
+                // gss-* and rsa* use 31 for a token or secret, not the reply, so they stay unknown
+                if (strncmp(chosen, "diffie-hellman-group-exchange-", 30) == 0)
+                    ssh->kex = SSH_KEX_GEX;
+                else if (strncmp(chosen, "gss-", 4) != 0 && strncmp(chosen, "rsa", 3) != 0)
+                    ssh->kex = SSH_KEX_OTHER;
+            }
+            g_free(chosen);
+        }
+        g_free(lists[i]);
+        g_free(ssh->lists[i]);
+        ssh->lists[i] = NULL;
+    }
+}
+/******************************************************************************/
 LOCAL void ssh_send_counting200(ArkimeSession_t *session, SSHInfo_t *ssh)
 {
     arkime_parsers_call_named_func(ssh_counting200_func, session, NULL, 0, ssh);
@@ -136,22 +281,28 @@ LOCAL int ssh_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         }
     }
 
-    // ssh->done is set when are finished decoding
-    if (ssh->done)
+    // ssh->done is set when are finished decoding, after NEWKEYS this side is encrypted
+    if (ssh->done || (ssh->newKeys & (1 << which)))
         return 0;
 
     // Version handshake
     if (remaining > 3 && memcmp("SSH", data, 3) == 0) {
-        const uint8_t *n = memchr(data + 3, 0x0a, remaining - 3);
-        if (n && *(n - 1) == 0x0d)
-            n--;
+        const uint8_t *nl = memchr(data + 3, 0x0a, remaining - 3);
+        if (!nl)
+            return 0;
 
-        if (n) {
-            int len = (n - data);
+        int len = nl - data;
+        if (data[len - 1] == 0x0d)
+            len--;
 
-            arkime_field_string_add_lower(verField, session, (char *)data, len);
-        }
-        return 0;
+        arkime_field_string_add_lower(verField, session, (char *)data, len);
+        arkime_field_string_add_lower(which == 0 ? verSrcField : verDstField, session, (char *)data, len);
+
+        // The KEXINIT can follow the version line in the same segment
+        remaining -= nl + 1 - data;
+        data = nl + 1;
+        if (remaining <= 0)
+            return 0;
     }
 
     // Actual messages
@@ -180,9 +331,16 @@ LOCAL int ssh_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         if (sshCode == 20) {
             // Only this record's content, not everything buffered
             ssh_parse_keyinit(session, BSB_WORK_PTR(bsb), sshLen - 2, which);
-        } else if (sshCode == 33) {
-            ssh->done = 1;
-
+            ssh_negotiate(session, ssh, BSB_WORK_PTR(bsb), sshLen - 2, which);
+        } else if (sshCode == 21) {
+            // NEWKEYS, everything after it from this side is encrypted
+            ssh->newKeys |= 1 << which;
+            if (ssh->newKeys == 3)
+                arkime_session_add_encrypted(session, "ssh");
+            ssh->len[which] = 0;
+            return 0;
+        } else if (sshCode == 33 || (sshCode == 31 && ssh->kex == SSH_KEX_OTHER)) {
+            // The reply starts with the server host key, it is 33 for group exchange and 31 for the rest
             uint32_t keyLen = 0;
             BSB_IMPORT_u32(bsb, keyLen);
 
@@ -192,7 +350,6 @@ LOCAL int ssh_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                     g_free(str);
                 }
             }
-            break;
         }
         ssh->len[which] -= 4 + sshLen;
         memmove(ssh->buf[which], ssh->buf[which] + sshLen + 4, ssh->len[which]);
@@ -202,6 +359,10 @@ LOCAL int ssh_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
 /******************************************************************************/
 LOCAL void ssh_free(ArkimeSession_t UNUSED(*session), void *uw)
 {
+    SSHInfo_t *sshInfo = uw;
+    for (int i = 0; i < 5; i++) {
+        g_free(sshInfo->lists[i]);
+    }
     SSHInfo_t            *ssh          = uw;
 
     ARKIME_TYPE_FREE(SSHInfo_t, ssh);
@@ -223,6 +384,7 @@ LOCAL void ssh_classify(ArkimeSession_t *session, const uint8_t *UNUSED(data), i
     arkime_session_add_protocol(session, "ssh");
 
     SSHInfo_t            *ssh          = ARKIME_TYPE_ALLOC0(SSHInfo_t);
+    ssh->listsWhich = -1;
 
     arkime_parsers_register2(session, ssh_parser, ssh, ssh_free, ssh_save);
 }
@@ -252,6 +414,48 @@ void arkime_parser_init()
                                            "SSH HASSH Server field",
                                            ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
                                            (char *)NULL);
+
+    verSrcField = arkime_field_define("ssh", "lotermfield",
+                                      "ssh.ver.src", "Client Version", "ssh.clientVersion",
+                                      "SSH client software version",
+                                      ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                      (char *)NULL);
+
+    verDstField = arkime_field_define("ssh", "lotermfield",
+                                      "ssh.ver.dst", "Server Version", "ssh.serverVersion",
+                                      "SSH server software version",
+                                      ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                      (char *)NULL);
+
+    negotiatedFields[0] = arkime_field_define("ssh", "termfield",
+                                              "ssh.kex", "KEX Algorithm", "ssh.kex",
+                                              "SSH negotiated key exchange algorithm",
+                                              ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                              (char *)NULL);
+
+    negotiatedFields[1] = arkime_field_define("ssh", "termfield",
+                                              "ssh.hostKeyAlg", "Host Key Algorithm", "ssh.hostKeyAlg",
+                                              "SSH negotiated host key algorithm",
+                                              ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                              (char *)NULL);
+
+    negotiatedFields[2] = arkime_field_define("ssh", "termfield",
+                                              "ssh.cipher", "Cipher", "ssh.cipher",
+                                              "SSH negotiated client to server cipher",
+                                              ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                              (char *)NULL);
+
+    negotiatedFields[3] = arkime_field_define("ssh", "termfield",
+                                              "ssh.mac", "MAC", "ssh.mac",
+                                              "SSH negotiated client to server MAC algorithm",
+                                              ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                              (char *)NULL);
+
+    negotiatedFields[4] = arkime_field_define("ssh", "termfield",
+                                              "ssh.compression", "Compression", "ssh.compression",
+                                              "SSH negotiated client to server compression algorithm",
+                                              ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                              (char *)NULL);
 
     arkime_parsers_classifier_register_tcp("ssh", NULL, 0, (uint8_t *)"SSH", 3, ssh_classify);
 

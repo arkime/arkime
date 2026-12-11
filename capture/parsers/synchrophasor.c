@@ -198,7 +198,9 @@ LOCAL int synchrophasor_tcp_parser(ArkimeSession_t *session, void *uw, const uin
             }
             if (i >= bufLen) {
                 arkime_parser_buf_del(buf, which, bufLen);
-                return ARKIME_PARSER_UNREGISTER;
+                if (!(buf->flags & ARKIME_PARSER_BUF_FLAG_DECODED))
+                    return ARKIME_PARSER_UNREGISTER;
+                return 0;
             }
             arkime_parser_buf_del(buf, which, i);
             continue;
@@ -214,7 +216,9 @@ LOCAL int synchrophasor_tcp_parser(ArkimeSession_t *session, void *uw, const uin
         }
 
         if ((int)frameSize > (int)buf->bufMax) {
-            return ARKIME_PARSER_UNREGISTER;
+            arkime_session_add_tag(session, "synchrophasor:frame-too-long");
+            arkime_parser_buf_skip(buf, which, frameSize);
+            continue;
         }
 
         if ((int)frameSize > (int)buf->len[which]) {
@@ -223,6 +227,7 @@ LOCAL int synchrophasor_tcp_parser(ArkimeSession_t *session, void *uw, const uin
 
         synchrophasor_parse_frame(session, buf->buf[which], frameSize);
         arkime_parser_buf_del(buf, which, frameSize);
+        buf->flags |= ARKIME_PARSER_BUF_FLAG_DECODED;
     }
 
     return 0;
@@ -231,10 +236,10 @@ LOCAL int synchrophasor_tcp_parser(ArkimeSession_t *session, void *uw, const uin
 LOCAL int synchrophasor_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t *data, int len, int UNUSED(which))
 {
     if (len < SYNCHROPHASOR_MIN_LEN)
-        return ARKIME_PARSER_UNREGISTER;
+        return 0;
 
     if (data[0] != SYNCHROPHASOR_SYNC_BYTE)
-        return ARKIME_PARSER_UNREGISTER;
+        return 0;
 
     synchrophasor_parse_frame(session, data, len);
 

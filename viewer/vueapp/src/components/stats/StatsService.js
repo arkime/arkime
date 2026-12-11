@@ -1,9 +1,25 @@
+/*
+Copyright Yahoo Inc.
+SPDX-License-Identifier: Apache-2.0
+*/
 'use strict';
 
 import store from '../../store';
+import { resolveMessage } from '@common/resolveI18nMessage';
+import { globalT } from '@common/i18nSetup.js';
 import { fetchWrapper } from '@common/fetchWrapper.js';
 
-const fetchedCapStartTimes = [];
+// the capture start times, fetched again after a minute so a capture
+// restarted since shows up without reloading the page
+const CAP_START_TIMES_TTL = 60000;
+let capStartTimesPromise;
+let capStartTimesFetchedAt = 0;
+// the start times handed out last. The same starts fetched again, and no
+// start times at all, are each the same array every time, so the timeline
+// graphs watching the store only redraw when a start changes
+let lastCapStartTimes = [];
+// need something for the timeline graph viz to function
+const noCapStartTimes = [{ nodeName: 'none', startTime: 1 }];
 // Helper to cache promises for script loading, preventing multiple fetches for the same URL.
 const scriptLoadingPromises = {};
 
@@ -15,18 +31,19 @@ export default {
    */
   async getESHealth () {
     try {
-      const response = await fetchWrapper({ url: 'api/eshealth' });
+      const response = await fetchWrapper({ url: 'api/eshealth', background: true });
       store.commit('setESHealthError', undefined);
       store.commit('setESHealth', response);
       return response;
     } catch (error) {
-      store.commit('setESHealthError', error.text || String(error));
+      store.commit('setESHealthError', resolveMessage(error, globalT) || String(error));
       throw error;
     }
   },
 
   /**
-   * Gets a list capture start times
+   * Gets a list of capture start times, every start of each node the
+   * detailed stats still hold (about the last 10 days)
    * @param {string} basePath The page that is requesting this data
                               Determine whether it's toggled on/off for this page
    * @returns {Promise} Promise A promise object that signals the completion
@@ -37,32 +54,33 @@ export default {
       localStorage[`${basePath}-cap-times`] &&
       localStorage[`${basePath}-cap-times`] !== 'false';
 
-    // need something for the timeline graph viz to function
-    const noCapStartTimes = [{ nodeName: 'none', startTime: 1 }];
-
     if (!showCapStartTimes) {
       store.commit('setCapStartTimes', noCapStartTimes);
       return noCapStartTimes;
     }
 
-    // check if the cap start times already exist first
-    if (fetchedCapStartTimes.length) {
-      // we've already fetched the data, just return it
-      store.commit('setCapStartTimes', fetchedCapStartTimes);
-      return fetchedCapStartTimes;
+    if (!capStartTimesPromise || Date.now() - capStartTimesFetchedAt > CAP_START_TIMES_TTL) {
+      capStartTimesFetchedAt = Date.now();
+      // every node, not the first 500 the api answers with by default
+      capStartTimesPromise = fetchWrapper({ url: 'api/stats', params: { length: 10000 } }).then((response) => {
+        const capStartTimes = response.data.flatMap((data) => (data.startTimes ?? [data.startTime]).map((startTime) => ({
+          nodeName: data.nodeName,
+          startTime: startTime * 1000
+        })));
+        const same = capStartTimes.length === lastCapStartTimes.length && capStartTimes.every((cap, i) => {
+          return cap.nodeName === lastCapStartTimes[i].nodeName && cap.startTime === lastCapStartTimes[i].startTime;
+        });
+        if (!same) { lastCapStartTimes = capStartTimes; }
+        return lastCapStartTimes;
+      });
     }
 
     try {
-      const response = await fetchWrapper({ url: 'api/stats' });
-      for (const data of response.data) {
-        fetchedCapStartTimes.push({
-          nodeName: data.nodeName,
-          startTime: data.startTime * 1000
-        });
-      }
-      store.commit('setCapStartTimes', fetchedCapStartTimes);
-      return fetchedCapStartTimes;
+      const capStartTimes = await capStartTimesPromise;
+      store.commit('setCapStartTimes', capStartTimes);
+      return capStartTimes;
     } catch (error) {
+      capStartTimesPromise = undefined;
       store.commit('setCapStartTimes', noCapStartTimes);
       return noCapStartTimes;
     }
@@ -295,12 +313,56 @@ export default {
   },
 
   /**
+   * Gets the queries running on a non OpenSearch/Elasticsearch db
+   * @param {string} db The db, like sessions
+   * @param {Object} params The parameters for the request
+   * @returns {Promise<Object>} The response data parsed as JSON.
+   */
+  async getDbQueries (db, params) {
+    return fetchWrapper({ url: `api/db/${encodeURIComponent(db)}/queries`, params });
+  },
+
+  /**
+   * Kills a query running on a non OpenSearch/Elasticsearch db
+   * @param {string} db The db, like sessions
+   * @param {string} id The query id
+   * @returns {Promise<Object>} The response data parsed as JSON.
+   */
+  async killDbQuery (db, id) {
+    return fetchWrapper({ url: `api/db/${encodeURIComponent(db)}/queries/${encodeURIComponent(id)}/kill`, method: 'POST' });
+  },
+
+  /**
+   * Gets the tables, or partitions, of a non OpenSearch/Elasticsearch db
+   * @param {string} db The db, like sessions
+   * @param {Object} params The parameters for the request
+   * @returns {Promise<Object>} The response data parsed as JSON.
+   */
+  async getDbTables (db, params) {
+    return fetchWrapper({ url: `api/db/${encodeURIComponent(db)}/tables`, params });
+  },
+
+  /**
+   * Runs an action on a table of a non OpenSearch/Elasticsearch db, drop deletes it
+   * @param {string} db The db, like sessions
+   * @param {string} id The table id
+   * @param {string} action optimize, vacuum or drop
+   * @returns {Promise<Object>} The response data parsed as JSON.
+   */
+  async dbTableAction (db, id, action) {
+    const url = `api/db/${encodeURIComponent(db)}/tables/${encodeURIComponent(id)}`;
+    return action === 'drop'
+      ? fetchWrapper({ url, method: 'DELETE' })
+      : fetchWrapper({ url: `${url}/${encodeURIComponent(action)}`, method: 'POST' });
+  },
+
+  /**
    * Cancels all cancellable database tasks
    * @param {Object} params The parameters for the request
    * @returns {Promise<Object>} The response data parsed as JSON.
    */
   async cancelAllTasks (params) {
-    return fetchWrapper({ url: 'api/estasks/cancel', method: 'POST', params });
+    return fetchWrapper({ url: 'api/estasks/cancelall', method: 'POST', params });
   },
 
   /**

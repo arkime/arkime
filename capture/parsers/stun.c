@@ -192,8 +192,10 @@ LOCAL void stun_parse_address(ArkimeSession_t *session, BSB *bsb, int attrLen,
 /******************************************************************************/
 LOCAL int stun_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t *data, int len, int UNUSED(which))
 {
-    if (len < 20)
-        return ARKIME_PARSER_UNREGISTER;
+    // A UDP 5-tuple also carries TURN ChannelData, and with WebRTC DTLS and RTP
+    // (RFC 7983), so a datagram that isn't STUN is skipped and the parser kept
+    if (len < 20 || data[0] > 3)
+        return 0;
 
     BSB bsb;
     BSB_INIT(bsb, data, len);
@@ -215,9 +217,9 @@ LOCAL int stun_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t 
     if (magicCookie != STUN_MAGIC_COOKIE) {
         // Could be classic STUN (RFC 3489) without magic cookie
         if (msgLen + 20 != len)
-            return ARKIME_PARSER_UNREGISTER;
+            return 0;
     } else if (msgLen + 20 > len) {
-        return ARKIME_PARSER_UNREGISTER;
+        return 0;
     }
 
     // Re-init BSB to bound attribute parsing to the declared msgLen
@@ -373,7 +375,8 @@ LOCAL int stun_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
 
         if (msgLen + 20 > pb->bufMax) {
             arkime_session_add_tag(session, "stun:message-too-long");
-            return ARKIME_PARSER_UNREGISTER;
+            arkime_parser_buf_skip(pb, which, msgLen + 20);
+            continue;
         }
 
         if (pb->len[which] < msgLen + 20)

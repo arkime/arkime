@@ -6,6 +6,14 @@
     "client" : {
      "bytes" : 1224
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "as" : {
       "full" : "AS3320 Deutsche Telekom AG",

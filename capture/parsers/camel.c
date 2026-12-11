@@ -206,7 +206,7 @@ LOCAL int camel_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, 
     const int *opcodeField = uw;
 
     if (len < 2)
-        return ARKIME_PARSER_UNREGISTER;
+        return 0;
 
     int foundOpcode = 0;
     BSB bsb;
@@ -230,7 +230,7 @@ LOCAL int camel_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, 
         if (lenByte & 0x80) {
             int numBytes = lenByte & 0x7f;
             if (numBytes == 0 || numBytes > 3)
-                return ARKIME_PARSER_UNREGISTER;
+                return 0;
             elemLen = 0;
             for (int i = 0; i < numBytes && BSB_REMAINING(bsb) > 0; i++) {
                 uint8_t b = 0;
@@ -240,7 +240,7 @@ LOCAL int camel_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, 
         }
 
         if (BSB_IS_ERROR(bsb))
-            return ARKIME_PARSER_UNREGISTER;
+            return 0;
 
         if (tag == 0x6C) {
             BSB compBsb;

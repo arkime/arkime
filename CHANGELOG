@@ -17,6 +17,7 @@ Elasticsearch Versions:
   * Moloch >= 0.18.1 supports ES 2.4.x, >= 5.3.1 not 6.x or later
 
 Node Versions:
+  * Arkime >= 7.0.0 requires NodeJS >= 24.0.0 or < 27
   * Arkime >= 6.0.0 requires NodeJS >= 22.15.0 or < 23
   * Arkime >= 5.4.0 requires NodeJS >= 20.0.0 or < 21
   * Arkime >= 5.0.2 requires NodeJS >= 18.15.0 or < 21
@@ -34,6 +35,604 @@ Node Versions:
 NOTICE: Restart wiseService before capture when upgrading
 NOTICE: Cross-cluster Shortcuts require you to not restart all your viewers at once after upgrading
 NOTICE: Create a parliament config file before upgrading (see https://arkime.com/settings#parliament and https://arkime.com/faq#how_do_i_upgrade_to_arkime_5)
+
+7.0.0-rc3 2026/12/xx
+## Breaking
+  - #4573 Python scripts each run as their own module, arkime_script_<file name>, they no longer share globals and __name__ is no longer "__main__", import the other script by that name
+  - #4573 Lua and Python scripts can only register callbacks while they load, and a Python memoryview can't be used after the callback it was given to returns, copy it with bytes()
+  - #4573 Python packet set can't change mProtocol, and run_ethernet_cb/run_ip_cb have to be given the callback's packetBytes or a slice of it
+  - #4573 A second function registered for the same classifier name, offset and match is called too instead of being dropped, and a number isn't a Lua classifier match
+  - #4569 Lua callback directions, HTTP constants and session ports are integers instead of floats, 80 not 80.0
+## Capture
+  - #4568 Normalize and sync the Lua and Python script APIs, both now support the same features and handle errors the same way, fix several crashes and a memory leak
+  - #4569 Lua body feed callbacks are given the direction, new data:pcre_match_all returns every match
+  - #4569 Fix Python only registering a function once when it is used for several classifiers or callbacks
+  - #4569 Capture waits for the dbUrl startup writes before reading packets, a slow Postgres lost the size and last packet time of the first files
+  - #4573 Lua and Python script mistakes that exited or crashed capture are now errors the script can catch, including using a session object or memoryview kept after it was freed
+  - #4573 The same function registered twice for one classifier runs once, fix crash with a first tag longer than 16384 bytes
+
+7.0.0-rc2 2026/12/10
+## Breaking
+  - #4459 Offline directory reading (-R, --monitor, add-dir) no longer follows symlinks, use --followlinks to allow them
+  - #4459 WISE views written in pug may only use simple tags, text, if tests on session fields and +arrayList, other views are skipped with a warning; require:/title:/fields: views are unaffected
+  - #4459 Removed the wiseproxy WISE source, point wiseURL at WISE directly
+  - #4460 authMode=header-jwt now refuses JWTs that are malformed, unsigned (alg none), expired or not yet valid
+  - #4460 mcpAllowedIps now only limits which hosts can send the MCP username header, not JWT requests, and defaults to userAuthIps with a header authMode
+  - #4460 With mcpAuthMode=jwt,header a Bearer token that fails to verify is refused instead of falling back to the username header
+  - #4460 superAdmins get their permissions only from their own user record, not their roles, anything unset uses the defaults
+  - #4462 Parliament no longer follows redirects when polling a cluster, set each cluster's url to its final address
+  - #4464 disableParsers now defaults to empty so every parser loads, including arp, set disableParsers=arp.so for the old behavior
+  - #4464 saveUnknownPackets now defaults to all;corrupt so unknown ether, unknown ip and corrupt packets are saved as sessions, set saveUnknownPackets= for the old behavior
+  - #4472 DNS, mDNS and LLMNR names that are valid UTF-8 are saved as is (andy’s macbook pro) instead of escaped (andym-bm-^@m-^ys macbook pro), so searches for the escaped form won't match new sessions; invalid and invisible characters are still escaped
+  - #4492 tpacketv3ClusterId now defaults to 0, so the kernel picks an unused fanout group id, set to 8005 for the old behavior (thanks @DresslerFrank)
+  - #4498 The new default rule "Stop saving pcap once encrypted" stops saving pcap shortly after a TLS, QUIC or SSH handshake finishes, SPI data is still saved; if you decrypt saved pcap, turn it off with disabled: true in your own rules file
+  - #4501 IP fragments are saved to pcap as they were seen on the wire instead of reassembled, so packet and byte counts include every fragment; older viewers show the fragments without reassembling them
+  - #4501 Removed the disableIp4Defrag setting, fragments are always reassembled
+  - #4522 Cont3xt users can only set their own Threatstream host or SourceIP.io endpoint if it is in that section's allowedHosts or allowedEndpoints, which default to the configured one
+  - #4522 Cont3xt disabled, viewRoles, locked, cachePolicy and cacheTimeout in the [VirusTotal] or [IPQualityScore] section now apply to all of their integrations
+  - #4524 The shortcut name internal is now reserved for your networks and only an admin can set it, the built-in dashboards use $internal for internal hosts; an existing ip shortcut named internal is used as is, so rename it before upgrading if it isn't your networks
+  - #4525 Form and oidc logins are only kept in the users db, and every app with a users db now uses the <prefix>sids_v50 index, so the users db account needs create_index, manage, read and write on it; form, oidc and v6Compatible=false fail to start without it
+  - #4533 Connection graphs (SPI Graph connections, the dashboard widgets and arkime_connections) use the newest matching sessions instead of the oldest, so a long time range shows recent traffic
+## Release
+  - #4562 Node 26.15.0
+## All
+  - #4490 db.pl and ch.pl skip the cert check for localhost, 127.x.x.x and ::1, like capture
+  - #4490 The Shark tab needs tshark 4.4.19 or later on 4.4, or 4.6.4 or later on 4.6
+  - #4490 Fix docker.sh --insecure after --wait-for-ch waiting forever on a self-signed cert
+  - #4460 A role assigner can no longer change the roles of a user with an admin role the assigner doesn't have
+  - #4460 Add authHeaderJwtVerify=true to also verify authMode=header-jwt signatures, using authJwtJwksUrl, authJwtIssuer and authJwtAudience
+  - #4460 Enrolling a new two-factor authenticator now requires turning off the current one first
+  - #4460 requiredAuthHeaderVal and WISE source credential headers are hidden on the config pages
+  - #4460 A usersAdmin can no longer delete, and so recreate, a user with an admin role they don't have
+  - #4460 JSON request bodies in a charset other than UTF-8 are refused
+  - #4460 Notifier fields can't contain control characters, a bad syslog tag is sent as arkime
+  - #4460 Fix a login request being able to stall the viewer
+  - #4460 Changing your own password always requires the current one, including for usersAdmin and superAdmin
+  - #4460 With several authRedirectURIs, OIDC login uses the one for the request's host
+  - #4460 authMode=form refuses logins posted from another web site
+  - #4460 User settings are validated and size limited, so one user can't break the users index (needs db.pl upgrade)
+  - #4460 User auto-create refuses userIds containing / ? # % or control characters, or that are . or ..
+  - #4460 Fix the Users page acting on the wrong user for userIds with characters like + or /
+  - #4460 Viewer to viewer tokens are now signed, once every node, including other clusters, runs this version set v6Compatible=false to refuse older tokens
+  - #4462 Only a usersAdmin can change the roles of a role, not a role assigner
+  - #4462 User time limits and banner expiration must be plain numbers
+  - #4519 Changing a password logs out the user's other sessions
+  - #4519 A usersAdmin can no longer update a user with an admin role they don't have
+  - #4519 Fix several auth and user auto-create issues found in a security review
+  - #4525 v6Compatible=false also makes browser cookies safe from offline serverSecret guessing; only set it once every node runs this version, and nodes need the same serverSecret and users db to accept each other's cookies
+  - #4525 A browser cookie from one app is no longer accepted by another, like a viewer cookie sent to cont3xt
+  - #4558 The docker image uses Arkime's tshark 5.0.0 build instead of Debian's tshark 4.4
+  - #4558 tshark-arkime packages are built for Debian 13 too, no longer include the extcap tools, and the newest of each is also uploaded as tshark-arkime-latest.<platform>.<rpm|deb>
+## Capture
+  - #4459 Add --followlinks, also on add-file/add-dir, to follow symlinks in offline directories
+  - #4459 Fix pcap-over-ip with several peers: each connection has its own link type and bpf filter, and a bad link type closes only that connection
+  - #4459 Fix pcapng files with many sections attributing packets to the wrong file
+  - #4459 Fix the saved pcapng file size and the add-file --notify byte count counting the file header twice
+  - #4459 Fix duplicate IPv4 fragments dropping the whole datagram
+  - #4459 IPv6 fragments are now reassembled instead of dropped
+  - #4459 Datagrams of up to 128 fragments are reassembled (was 50)
+  - #4459 Fix crafted IP fragments being able to slow down reassembly
+  - #4459 Fix a crash when _flipSrcDst is set on a session with a corrupt TCP packet
+  - #4459 Certificates keep at most 256 of each alt name type and 16 subject/issuer names, more are tagged cert-too-many-names
+  - #4459 DNS HTTPS/SVCB answers keep at most 16 params and 16 alpn/ipv4hint/ipv6hint values, more are tagged dns:svcb-truncated
+  - #4459 An https://localhost server no longer turns off certificate checks for the other servers in the same list
+  - #4459 When exiting takes over 30s, capture logs what it is waiting on
+  - #4459 S3 and SQS requests that get no data for 60s are retried instead of waiting forever
+  - #4459 TCP sessions with no SYN now have all their data parsed, not just one packet
+  - #4472 Fix DNS names from punycode with uppercase letters not matching searches
+  - #4472 Searches on dns.answer.name, dns.answer.cname, dns.answer.ns, dns.answer.mx, dns.answer.ptr and dns.answer.srv ignore case, capture updates these fields in the db on startup
+  - #4498 Add the encrypted field, tls, quic or ssh once both sides of the handshake have switched to encrypted traffic; tls includes SMTP STARTTLS, MySQL, SOCKS and HTTP CONNECT
+  - #4498 _maxPacketsToSave: +N saves N more packets than the session has now, and only ever lowers the limit
+  - #4498 Fix ssh.key only being saved for diffie-hellman-group-exchange, it is now saved for every key exchange
+  - #4498 Fix SSH sessions missing ssh.hasshServer and the negotiated algorithms when the server's version and KEXINIT arrive in one packet
+  - #4498 Fix a long session saving more packets than _maxPacketsToSave
+  - #4498 Fix sessions that stopped saving pcap, from _maxPacketsToSave or a full disk, losing every later part of a long session
+  - #4499 Plugins can use the new udp_raw_packet named func, like tcp_raw_packet
+  - #4501 Fix reassembled IP fragments using the IP header of the last fragment seen instead of the first
+  - #4501 With enablePacketDedup, reading files uses packet time, so packets repeated minutes later in a file are no longer dropped as duplicates
+  - #4502 IP fragments are only reassembled with fragments from the same tunnel layer
+  - #4521 New tcpflags.srcZero and tcpflags.dstZero fields, the packets each side sent with a zero receive window
+  - #4526 Add an rtp parser: each stream's ssrc, payload type, packets, loss, jitter and estimated MOS; RTCP sessions are tagged rtcp (thanks @usmanTheCoder)
+  - #4526 SIP sessions save the RTP media they offer or answer in sip.media-ip, sip.media-port and sip.codec (thanks @usmanTheCoder)
+  - #4541 Add a COTP parser, so ISO on TCP sessions get the cotp protocol and fields whether or not they are S7comm
+  - #4541 Add an IEC 60870-5-104 parser on TCP 2404 or by content: function, type, cause of transmission, ASDU address and information object addresses
+  - #4541 Add a PROFINET parser for DCP and the IO context manager: station names, vendor and device ids, IPs and services
+  - #4541 Add a BSAP-IP parser on UDP 1234: functions, variables and status, writes are tagged bsap:write
+  - #4541 TDS (MS SQL) now saves tds.version, tds.encryption and tds.instance, is classified on port 1433, and tags tds:unencrypted or tds:login-only-encryption
+  - #4541 Fix S7comm claiming ICCP/MMS and other ISO on TCP traffic
+  - #4541 Fix s7comm.opcode missing for S7comm-plus protocol versions 1 and 2
+  - #4541 Fix false tds:packet-too-long tags on one sided or lossy captures
+  - #4541 Fix TCP reassembly stopping when a retransmit started before the sequence number wrapped
+  - #4541 Data sent with a SYN or SYN-ACK, such as TCP Fast Open, is now parsed
+  - #4541 A TCP stream that starts with tiny segments is now classified instead of never being parsed
+  - #4541 IP fragments that overlap or disagree on where the datagram ends are reassembled like Wireshark does instead of dropped, and the viewer shows them the same way
+  - #4541 IP fragments are also matched on protocol and vlan, so two datagrams that share an id aren't mixed together
+  - #4542 Add an MMS parser on TCP 102, the protocol of IEC 61850 and ICCP/TASE.2: PDU type, service, invoke id, domain and item; sessions that name TASE2_Version also get the iccp protocol
+  - #4542 Add a HART-IP parser, versions 1 and 2, on TCP and UDP 5094: message type, message id, status, host type and error code
+  - #4542 MMS and S7comm messages split across several COTP frames are now reassembled, and MMS sent directly on COTP is parsed
+  - #4542 X.400 and X.500 sessions on port 102 are no longer labelled mms
+  - #4542 A TPKT frame longer than 8192 bytes no longer ends COTP and S7comm parsing for the rest of the session
+  - #4543 Add crypto.kex, how quantum resistant a TLS, QUIC, SSH or IKE session's key exchange is (classical, hybrid, pqc or unknown), and crypto.kex.offer, the same for what the client offered
+  - #4543 Add tls.group.src, the key exchange groups a TLS or QUIC client offers; tls.group names ML-KEM and the older curves instead of showing hex
+  - #4543 QUIC sessions now get tls.group, tls.version, tls.cipher and tls.ja3s from the server's hello
+  - #4543 TLS sessions with a HelloRetryRequest now get the group the server picked in tls.group
+  - #4543 isakmp.dh-group names ML-KEM and GOST, and includes the IKEv2 additional key exchanges
+  - #4544 ONC RPC sessions are tagged rpc with the program in rpc.program, and large reads and writes no longer stop the rest of the session being parsed
+  - #4544 NFS now saves nfs.version and the procedure for versions 2, 3 and 4, and file names in nfs.filename for versions 2 and 3
+  - #4544 Add an iSCSI parser on TCP 3260: opcode, LUN, initiator and target names, auth method, CHAP user and login status
+  - #4551 Fix DNP3 function codes being read from frames that don't carry one
+  - #4551 Fix NTLM fields missing from DCE/RPC and SMB when wrapped in SPNEGO, and smb.user, smb.domain and smb.host missing for clients that send OEM strings
+  - #4551 Fix SOCKS5 replies with an IPv6 address being classified as dcerpc; DCE/RPC sessions that start with an alter context are now classified
+  - #4551 Fix IRC that starts with PRIVMSG being classified as http, IRC that starts with CAP LS is now classified; fix HTTP bodies with a Transfer-Encoding list such as gzip, chunked
+  - #4551 NTP control and private messages (ntpq, ntpdc, monlist) are now classified ntp
+  - #4551 DNS messages with more than one question, or none, are now parsed, and DNS over TCP is classified when the capture only has the server side
+  - #4551 SSLv2 is now parsed for tls.version, tls.cipher and the certificate; more DTLS sessions are classified
+  - #4551 SMTP and FTP are classified without their usual banner, and SMTP rejection banners are no longer classified ftp
+  - #4551 DHCPv6 saves leased and requested addresses, and delegated prefixes in the new dhcp.prefix; fix dhcp.classId being empty for DHCPv6
+  - #4551 More Kerberos, RADIUS, MySQL, RDP and HSRP sessions are classified, with radius.msgType names and mysql.version from the server greeting
+  - #4551 More QUIC versions are decrypted for the host and JA4: drafts 22 to 34, Facebook mvfst and Google T050, T051 and Q050; QUIC probes with a reserved version are classified quic
+  - #4556 quic.version is now set for IETF QUIC too (1, 2, draft-NN, T050, T051, Q050 or mvfst-faceb00N), not only Google QUIC
+  - #4551 MPLS Ethernet pseudowires with a control word are decapsulated; fix outermac.src and outermac.dst being swapped, and tunnel outer macs and ips, such as GRE, GTP or VXLAN, now follow the session's direction
+  - #4560 IMAP, POP3, FTP, IRC, NNTP, XMPP, PostgreSQL, RDP, MSSQL (TDS) and Diameter sessions that switch to TLS, with STARTTLS or the like, now get the tls fields, JA4 and certificate, as SMTP, MySQL and LDAP already did
+  - #4560 Sessions where the client asks to switch to TLS are tagged <protocol>:starttls, like smtp:starttls
+  - #4560 NNTP sessions are now classified nntp, and XMPP sessions without the <?xml?> prolog are classified jabber
+  - #4560 Fix SMTP and LDAP sessions missing the fields after the server refuses STARTTLS, and LDAP sessions missing them after another extended operation, a delete, an abandon or a large search result
+  - #4560 Fix the certificate missing from OpenVPN sessions whose certificate doesn't fit in one TLS record, and irc.nick and irc.channel missing from IRC sessions captured without their start
+  - #4563 L2TPv2 tunnels on UDP 1701 are now decapsulated, so the sessions inside are parsed, with the l2tp and ppp protocols and outerip.src and outerip.dst; the tunnel's own session is classified l2tp
+  - #4563 Fix IP fragments inside VXLAN, GENEVE, GTP-U, L2TP and PPPoE never being put back together, their packets went in the tunnel's session instead
+  - #4563 Fix the packets of a tunnel disappearing when the IP fragment inside them is never completed, they are now in the tunnel's own session, also when the fragment is still waiting at the end of an offline file or when capture stops
+  - #4563 Fix fragments from different VXLAN or GENEVE networks that use the same addresses being mixed together, and vni being the innermost id instead of the outermost when VXLAN or GENEVE is nested
+  - #4563 Fix capture aborting when a Python ethernet or IP callback runs inside another, as it does for a nested encapsulation
+  - #4563 With sessionIdTracking vlan or vni, _dropBySrc, _dropByDst and _dropBySession now only drop in the vlan or vni the session was in, a saved drops file from before isn't loaded
+  - #4564 Fix DNS, Modbus, EtherNet/IP, Diameter, SNMP, PANA, Synchrophasor and STUN sessions losing fields after one malformed message, some now tagged such as modbus:bad-header
+  - #4564 Fix M3UA sessions losing SCCP, TCAP and CAMEL fields after an unparsed or malformed message
+  - #4564 Fix SMB sessions losing file names after a large read or write
+  - #4564 Fix STUN sessions losing TURN peer addresses after relayed data, and DTLS sessions losing the certificate after STUN or a stray record
+  - #4564 Tag HTTP sessions http:parse-error when a malformed request or response stops parsing
+  - #4564 Fix FTP sessions losing fields after a line over 4 KB or a client HELO
+## Viewer
+  - #4456 Add a connection circle widget and SPI Graph type, hosts on a ring with an arc between each talking pair
+  - #4456 Fix the settings editor resetting a connections widget or graph sample size to 100
+  - #4457 Add a New dashboard option to the dashboards menu
+  - #4459 Custom and WISE session views can no longer run code in the viewer
+  - #4461 The footer shows the longest query time of the last search, click it to see each query's time; dashboard widgets show their own in their menu
+  - #4462 Fix crafted session ids from a sensor turning viewer to viewer requests into other actions
+  - #4462 Fix field definitions from a sensor being able to run scripts in OpenSearch/Elasticsearch
+  - #4462 Deleting an OpenSearch/Elasticsearch index needs the request token like other admin actions and is recorded in history
+  - #4462 Viewing or changing another user's views, shareables, crons, shortcuts and page settings needs both usersAdmin and arkimeAdmin
+  - #4462 Fix authMode=anonymous viewers accepting sent sessions and pcap from anyone, not just other viewers
+  - #4462 A $shortcut that matches no shortcuts is now an error; with ClickHouse, a forced expression using one showed every session
+  - #4462 Fix CIDRs in ip shortcuts never matching with ClickHouse
+  - #4462 The Hunts page only shows name, status and progress for hunts you don't have access to
+  - #4462 SPI Graph returns at most 10000 values per field
+  - #4462 Fix interrupted CyberChef page loads leaving files open on the viewer
+  - #4462 Fix a crafted Sessions page link changing what remove, tag and send act on
+  - #4463 SPI Graph and its dashboard widgets are much faster with ClickHouse
+  - #4466 Featherprint lists up to 10000 tracked IPs and alerts instead of 500, says when a list is cut short, and counts every open alert
+  - #4466 Deleting a saved graph or dashboard asks first, and SPI Graph and the widget editor use the same graph type names
+  - #4466 Fix the History page Expression and View exists checkboxes never showing
+  - #4469 Add a box plot widget and SPI Graph type, the spread of a numeric field over each top value's sessions
+  - #4471 Non-IP sessions show their ethertype name (arp, lldp, ...) instead of not-ip, and ip.protocol == not-ip and ethertype == arp can be searched
+  - #4472 Search expressions accept non ASCII characters in unquoted values, host.dns==café.example.com
+  - #4483 Add a disableCron user permission, the user can't see or change Periodic Queries and the ones they own don't run, needs db.pl upgrade
+  - #4495 Unique values show an error when the search fails on some shards, instead of an empty list
+  - #4497 Add an icicle (flame graph) widget and SPI Graph type, click a value to zoom into it
+  - #4501 Saved IP fragments are reassembled when a session's packets are shown or hunted
+  - #4502 Sessions show the packets inside IPv4-in-IPv4, IPv6-in-IPv6, NSH and more PPP in GRE tunnels, and pcap files with link type 229 (raw IPv6)
+  - #4502 Fix IPv6 packets with extension headers, and UDP, showing extra bytes after the packet
+  - #4502 Fix a malformed packet leaving hunts, body downloads and other packet requests waiting forever
+  - #4502 Fix scrubbing leaving some packets, such as ICMPv6, ESP and truncated packets, unscrubbed
+  - #4502 Unknown GRE, PPP, PPPoE, MPLS and link types are logged at most once a minute
+  - #4504 Add an ip.srcdst field that searches a session's source or destination IP, ip still searches every IP field; dashboard widgets on ip become ip.srcdst, which is what they always counted
+  - #4504 Fix ip == EXISTS! and ranges on ip, like ip < 10.0.0.0, matching no sessions
+  - #4504 Fix a comma in a quoted list item splitting it, http.uri == ["a,b",c] searches for a,b and c
+  - #4504 Search expressions with an invalid date, IP, CIDR or port show an error instead of failing the search
+  - #4507 Fix number and IP search expressions: number lists take ranges (packets.src == [5-10,20]), values like 1e3, 5.5 or 1.2.3.4.80 are errors, ip == ipv6 no longer matches sessions without an IP, ::ffff:1.2.3.4 finds the IPv4 address, long IP lists work and number shortcuts work on port
+  - #4507 Fix regex search expressions losing their escapes (\. matched any character), regex on hex fields such as payload8.src.utf8, and numbers on tokens fields such as http.user-agent.tokens == 5.0
+  - #4507 Fix file == with a wildcard only searching the first 10 matching files, sorting by a field some indices don't have hiding their sessions, weekly indices starting a day early, and spiDataMaxIndices not keeping the newest indices
+  - #4508 Refreshing, paging or re-sorting the Sessions page reuses the cached graph and map; canceling the search cancels both
+  - #4509 A new search on the Sessions page is 2 to 4 times faster
+  - #4510 Gauge widgets can be a half, three quarter or full circle, or a bar; a metric widget with a maximum shows a progress bar; fix the gauge's track being invisible
+  - #4510 Nested field widgets (sankey, treemap, icicle, nested pie, matrix, mosaic, intersection) use far less OpenSearch/Elasticsearch memory on large databases
+  - #4512 Widgets and SPI Graph tables ranked by a percentile only rank the 1000 values with the most sessions, much faster on large databases; the widget's info says when it is cut short
+  - #4513 Add a flow map dashboard widget, a line between countries for the busiest source and destination pairs
+  - #4513 Timeline and area widgets can have up to 3 annotations: a note marks a time, a search marks the time buckets with matching sessions
+  - #4514 Destination ip and port widgets (the Servers table of most dashboards) are several times faster on OpenSearch/Elasticsearch
+  - #4515 Fix ip.src == 1.2.3.4.5/16 not being an error and 1.2.3.4.5:80 searching only the port; file == only searching one node when several share a file name; and spiDataMaxIndices preferring undated queryExtraIndices over newer indices
+  - #4516 Dashboards can have up to 3 annotations of their own, drawn on every timeline and area widget
+  - #4516 Fix timeline graphs using the browser's time zone instead of the time zone setting
+  - #4518 New built-in dashboards: Perimeter, Lateral Movement, Anomalies, Network Management, ICMP, and MISP (once the WISE misp source's fields exist)
+  - #4518 The built-in dashboards gain hunting widgets, such as long connections, resets, top uploaders, fan-out, TLS SNI and JA3S, HTTP referrers and uploads, DNS TXT and short TTL answers, Kerberos RC4 tickets and certificate hashes; Security's metrics compare to the week before and turn amber or red
+  - #4520 New Movers dashboard widget: the values whose sessions, or another metric, changed the most against an hour, day, week or four weeks earlier; Top Talkers uses it
+  - #4520 SPI Graph has Movers and Flow map graph types
+  - #4520 Dashboard widgets can be shown full screen and duplicated from their menu
+  - #4520 Timeline and area widgets can show values per second, as a moving average or a running total, and compare to the previous hour, day, week or four weeks
+  - #4520 The HTTP, TLS and RDP dashboards include HTTP/2, DTLS and RDP over UDP sessions
+  - #4520 Dashboards load faster, and loading one again is more often served from the database's cache
+  - #4521 New Network Health dashboard: round trip times, resets, unanswered SYNs and zero windows by peer, and the DSCP, TTL and VLAN of the traffic
+  - #4521 Movers widgets can show only new or only gone values; Top Talkers shows new ports, TLS clients and destinations, sources gone quiet and new Suricata signatures
+  - #4521 Built-in dashboards add encrypted and cleartext sessions, unanswered inbound SYNs, possible UDP amplification and brute force, HTTP status classes and top sources to destination networks
+  - #4523 New Conversations dashboard widget: the top pairs of two fields with bytes and packets each way and first and last seen, on the Connections dashboard
+  - #4523 One field table widgets can draw each value's trend line, Top Talkers' tables do
+  - #4523 The connection graph widget can mark new and gone hosts compared to an hour, day, week or four weeks earlier
+  - #4523 A dashboard widget's info shows the full search it sends
+  - #4523 Clicking a folder in the dashboard navigation widget folds its dashboards away and back
+  - #4524 New $internal shortcut for your internal networks, private address space until an admin sets it
+  - #4524 A dashboard widget's bottom N on OpenSearch/Elasticsearch counts each value over every index, so a value rare on only one day no longer ranks as rare
+  - #4529 Dashboard widgets and SPI Graph box plots can use float fields such as rtp.mos, rtp.loss and rtp.jitter as a metric
+  - #4529 New RTP dashboard: MOS, jitter and packet loss by codec, destination and source; the SIP dashboard shows the codecs and media addresses offered
+  - #4539 Table and Movers widget columns sort with a click, without changing the saved dashboard
+  - #4540 The sessions graph and dashboard timelines label midnight with its date instead of 12am
+  - #4541, #4542 The OT dashboard covers COTP, IEC 60870-5-104, PROFINET, BSAP, MMS, ICCP/TASE.2 and HART-IP, and the Databases dashboard has an MS SQL section
+  - #4543 New built-in Post-Quantum dashboard: the share of TLS, QUIC, SSH and IKE sessions with a post-quantum, hybrid or classical key exchange, servers that chose classical though the client offered post-quantum, and clients that only offer classical; sessions captured before this version aren't counted
+  - #4544 New built-in Storage dashboard: NFS, iSCSI and ONC RPC, including file names, iSCSI targets, initiators and CHAP users, and logins without authentication
+  - #4545 Cap Restarts on the sessions graph works again and shows every capture restart of about the last 10 days, hover one for its node and time
+  - #4554 The dashboard menu and navigation widget hide built-in dashboards with no sessions for the search and time range, except the open one and your default; Show N with no data lists them
+  - #4558 New Credits section on the help page, with links to this version's third-party notices and SBOM
+  - #4558 For arkimeAdmins the Credits section shows the tshark in use and the versions accepted, or, when none is found, where it looked, why each one was skipped and that tsharkPath sets it
+  - #4559 Field names, field help and session detail views are shown in the page's language, from a <name>.i18n.json beside each parser, plugin and WISE source
+  - #4559 Field names in the pull-downs, columns and Help page are consistent, {Group} {Name} with singular names (SMB Filename, Email Sender, DNS IP GEO), the session detail shows just the name and the field's help is the tooltip
+## Cont3xt
+  - #4488 New VPNDetection integration for IPs, shows VPN, Tor exit, privacy relay and proxy flags (thanks @UmanShahzad)
+  - #4494 New SourceIP.io integration for IPs, shows the operators that publish an IP and how they use it, its ASN origins with RPKI status and registry allocation; works without a key at 100 lookups a day (thanks @AlanKK)
+  - #4522 Results fetched with a user's own IPQualityScore key are only cached for that user, and error results aren't cached
+  - #4522 EmailVerify's mailbox check works with mail servers that send a multi-line greeting, no longer hangs on one that never answers, and only connects to public addresses
+  - #4522 Whois follows at most one referral
+  - #4522 Integration failures no longer log the request with its api keys
+  - #4522 A second integration with the same name is skipped with an error
+  - #4522 Fix requests with a malformed cookie not timing out
+  - #4522 Saved integration settings are size limited and keep only each integration's own settings
+## ch.pl
+  - #4493 Schema version 3 gives only the 256 most used session fields their own subcolumns instead of 4096, so inserts and merges keep up on busy sites; upgrade has ClickHouse rewrite the sessions table once in the background, --max-dynamic-paths picks a different number
+## ESProxy
+  - #4462 A sensor can no longer change a pcap file's scheme or S3 location after creating its file record
+## Multies
+  - #4462 multiESBasicAuth is checked before the request body is read, and request bodies over 32MB are refused
+  - #4462 Fix results with values like constructor or __proto__ being dropped or failing to merge
+  - #4525 A multi-viewer with a session authMode and no usersDbUrl no longer stops multies, the viewer exits with the error instead
+## Parliament
+  - #4462 Number settings are range checked, an out of range saved value uses the default
+  - #4462 Cluster polls time out after esQueryTimeout even when a cluster responds slowly
+  - #4462 Fix duplicate alerts for the same issue
+  - #4462, #4525 Fix a cluster reporting many node names slowing Parliament or flooding it with issues and alerts; ES red and down alerts are always sent
+  - #4462 Fix one bad request being able to stop Parliament
+  - #4525 Fix a notifier missing a required field still being sent every alert
+  - #4525 Fix a cluster's health response being able to blank the dashboard
+  - #4525 Fix a cluster or group title with invalid unicode stopping alerts, such titles are refused
+  - #4525 A cluster's stats error is logged when it changes instead of every poll
+  - #4525 Cluster urls are only sent to parliamentAdmins, and disabled clusters are left out of the stats
+  - #4525 Parliament pages can't be shown in a frame unless the new iframe setting, like viewer's, allows it
+  - #4525 --debug no longer logs notifier secrets or cluster url passwords, use --debug --debug for those
+## WISE
+  - #4459 Built in source views label values by field name, OpenDNS Security Cat/Content Cat are now Security/Content and VirusTotal Links is now Link
+  - #4494 New sourceip source fills sourceip.provider with the operators of public IPs from sourceip.io; it sends every public IP it is asked about to sourceip.io, so it only loads with a [sourceip] section (thanks @AlanKK)
+  - #4519 Fix a user without permission for the config page stopping WISE, and cross site requests to the config apis
+  - Fix WISE stopping on the first signed in request when run with --webconfig and authMode=anonymous
+
+7.0.0-rc1 2026/11/12
+## Breaking
+  - Session columns, info field config and spiview layouts moved from the user record to the shareables index so they can be
+          shared. The db.pl upgrade copies existing ones over for you, or run db.pl <host:port> shareables-import all
+          by hand; the originals are left in place so Arkime 6 keeps working, and either can be re-run.
+  - wiseService no longer generates a random config pin code, use --webcode <code> or each user's own TOTP code.
+  - #4080 Removed the esAdminUsers setting; the ES admin page and the ES index/shard/task actions now require the dbAdmin role
+          (superAdmin includes it, arkimeAdmin no longer grants it), eg db.pl <host:port> users-update '<userId glob>' --addRole dbAdmin.
+          dbAdmin implies no other role, so pair it with arkimeUser, which viewer requires for any access
+  - #4210 The packet threads used maxPackets instead of maxPacketsInQueue when deciding the packet queue was
+          75% full, so session command processing was throttled once a thread had 7500 packets queued rather
+          than 150000. Busy sensors that sat above the old threshold will now do more work per packet
+  - Removed the simpleDEKEncoding setting, the DEK is now always encrypted with aes-256-gcm.
+  - Removed the userAutoCreateTmpl setting, use the [user-auto-create] section instead.
+  - offlineFilenameRegex default now also matches .pcapng files (previously .pcap/.cap only)
+  - #4210 lldp, xid, isis, esis, igmp and pim used to record all their traffic as a single session per capture
+          node, they now create a session per talker pair like every other protocol - by src/dst mac for the
+          ethernet protocols and by src/dst ip for igmp and pim. Expect more, smaller sessions for these
+  - #4403 userNameHeader no longer selects the auth mode, authMode must be set or it defaults to digest. Header auth now needs
+          authMode=header, and a userNameHeader that is an auth mode name (digest, basic, oidc, ...) is ignored, so replace
+          userNameHeader=digest from older cont3xt and wise sample configs with authMode=digest
+  - #4430 Viewer no longer reads sessions2 indices (Arkime 2 and earlier), run db.pl <host:port> reindex-sessions2 before
+          upgrading to keep that data. 2@ session ids, which only sessions2 used, are no longer accepted.
+          esProxy still accepts the sessions2 requests Arkime 6 sensor viewers send
+  - #4430 Viewer no longer reads the unprefixed history_v1-* indices from before Arkime 3, only <prefix>history_v1-*
+  - Removed the demoMode setting; roles do not replace it, so put a shared instance behind an external identity provider
+  - The _flipSrcDst rule op used to only swap the ips and ports, leaving the rest of the session pointing the old way.
+          It now also swaps the per-direction data: packets, bytes, databytes, payload8, mac, oui, dscp, ttl,
+          tcp seq/state tracking and zero window counts, so flipped sessions are saved self consistent
+  - More settings are validated at startup, so a value that used to be silently ignored now refuses to start. Booleans
+          must be true or false (not 0, 1 or False), rotateIndex must be one capture accepts, freeSpaceG must be a
+          number or a percentage, and the hunt/tshark limits, timeouts and ports must be numbers in range
+  - Parliament no longer upgrades pre Arkime 5 parliament.json files into the DB, upgrade with Arkime 6.x first.
+          The file setting is now only used to name the parliament.issues.json file
+  - #4430 lmdb:// and redis:// are no longer supported for usersUrl, cont3xt dbUrl, parliament or notifiers, there is no
+          migration, use sqlite:// or postgres://. Redis and LMDB are still supported for caches and config
+  - #4432 The s3 writer now finds AWS credentials the same way as the s3/sqs readers: s3AccessKeyId, then AWS_ACCESS_KEY_ID,
+          ~/.aws credentials/config (--profile), EKS, ECS and finally instance metadata. A host with an instance role
+          and AWS env variables or ~/.aws files now uses those instead. s3UseECSEnv is no longer needed
+  - #4432 awsUseTokenForMetadata now defaults to true, so the s3/sqs readers use IMDSv2 like the s3 writer did
+          (s3UseTokenForMetadata is still accepted). Set it to false to skip the token request on hosts without IMDSv2
+  - #4432 s3UseHttp now also applies to the s3/sqs readers when s3Host is set, they always used https before
+## Breaking - Developers
+  - Removed the /api/user/layouts/:type APIs, layouts are shareables now. /api/user/config/sessions no longer
+          returns colConfigs or infoConfigs and /api/user/config/spiview no longer returns fieldConfigs
+  - #4080 Removed the derived esAdminUser field from /api/user/current, check the user's roles for dbAdmin instead
+  - Capture arkime_packet_set_dltsnap() was replaced by arkime_packet_set_interface(), so custom readers/plugins must be updated and rebuilt
+  - Capture ARKIME_HTTP_PRIORITY_DROPABLE was renamed to ARKIME_HTTP_PRIORITY_DROPPABLE, fixing the spelling
+  - Removed User.isDemoMode(), along with the demoMode setting
+  - #4210 Removed the internal session type (ses) concept, everything is now per mProtocol. Session hash tables,
+          stream limits and community id selection are all keyed by mProtocol, and arkime_mprotocol_register() takes
+          flags instead of a session type, so custom parsers/plugins must be updated and rebuilt
+  - #4430 Capture's stats no longer have totalPackets, totalK, totalSessions or totalDropped, which nothing displayed, so
+          /api/stats no longer returns them
+  - #4430 Users, views, hunts, notifiers, shortcuts, cont3xt, parliament and wise data now go through the common/arkimeDb.js
+          collection API instead of direct OpenSearch/Elasticsearch calls, so custom code that read or wrote those indices
+          must use it, the data may live in another db. User.getClient() and Db.searchHunt() were removed
+  - #4430 Viewer plugin Db session calls use the configured sessions db, raw OpenSearch/Elasticsearch calls like Db.search()
+          only work when the sessions db is OpenSearch/Elasticsearch
+  - #4430 Capture's config.prefix is now only the sessions prefix, use config.clusterPrefix for stats, dstats, files, fields
+          and sequence. Capture plugins should use the arkime_db_* functions instead of OpenSearch/Elasticsearch requests
+          so they work with other dbs
+## Release
+  - #4266 easybutton-build.sh no longer builds glib, curl, zstd, lua or libpcap, the OS packages are used everywhere.
+          EL9 and EL10 also use the OS yara, libmaxminddb, nghttp2 and librdkafka, AL2023 uses the OS libmaxminddb
+          and nghttp2. The rpm and deb packages now depend on those libraries instead of bundling static copies
+  - #4267 Amazon Linux 2027 support, uses the OS libraries except yara and librdkafka which AL2027 does not package
+  - #4280 Each release now includes a CycloneDX SBOM, arkime-sbom.cdx.json, covering the server and browser npm
+          packages, the libraries built into capture, the bundled Node.js and CyberChef
+  - #4346 Alpine 3.24 apk packages for x86_64 and aarch64, unsigned so install with apk add --allow-untrusted
+  - Node 26.13.1
+  - #4430 Add Fedora 45 builds
+  - #4446 Releases no longer include the moloch el9 rpm with the old /data/moloch layout, use the arkime rpm
+## All
+  - Add a "newer release available" check to the version menu in viewer, cont3xt, parliament and wise. It only ever sends
+          the major version. Controlled by the new checkForUpdates setting: off, manual (the default, nothing is sent until 
+	  the user clicks) or auto (checks once a day), plus updateCheckUrl, which can point at an internal mirror.
+  - New admin only View Config page in viewer, cont3xt, parliament and wise showing the config the app is actually running
+          with plus the command line -o overrides and which settings came from the environment. Who it is shown to is the
+          new viewConfigMode setting: off, superAdmin (the default) or appAdmin.
+  - All four apps are now Vuetify only, with ten built in themes plus a shareable custom theme
+  - #3992 Theme choice is saved per user and follows you between all four apps
+  - #4384 A caTrustFile with no PEM certificates in it, or an esClientKey/esClientCert without the other, is now a startup error
+          instead of being silently ignored
+  - Icons switched from Font Awesome to Material Design Icons
+  - #4384 The https://localhost rule that skips certificate verification now only matches a loopback host (localhost,
+          127.x.x.x, [::1]) instead of any host starting with localhost or 127.0.0.1, and only when every https url is
+          one, so a mixed list like https://localhost:9200,https://es2:9200 is now verified; set insecure to keep skipping it
+  - #4424 /api/users/min without a roleId now requires usersAdmin, it was listing every user to any logged in user
+  - #4430 New dbUrl setting holds everything, with sessionsDbUrl and usersDbUrl moving those dbs elsewhere:
+          sessions: sessionsDbUrl -> dbUrl -> elasticsearch
+          cluster: dbUrl -> elasticsearch
+          users: usersDbUrl -> usersUrl -> usersElasticsearch -> dbUrl -> elasticsearch
+          A db with its own url uses its own prefix setting then prefix, one in dbUrl uses its own then dbPrefix
+          then prefix
+          multiESNodes entries take sessionsDbUrl, sessionsDbPrefix, dbUrl and dbPrefix
+  - #4430 Sessions supports OpenSearch/Elasticsearch or ClickHouse, cluster supports OpenSearch/Elasticsearch or Postgres,
+          users supports OpenSearch/Elasticsearch, SQLite or Postgres
+  - #4430 New dbPlugins setting loads plugins that add more db url schemes for viewer, cont3xt, parliament and wise
+  - #4430 A multiES viewer reads everything through its elasticsearch setting, the multies, so its own sessionsDbUrl
+          and dbUrl are ignored. A multiESNodes cluster with both sessionsDbUrl and dbUrl off OpenSearch/Elasticsearch
+          needs no OpenSearch/Elasticsearch, so a multi viewer can run with none
+  - #4430 cont3xt dbUrl is the db for an OpenSearch/Elasticsearch url too, it used to be ignored in favor of elasticsearch.
+          Without a users url the cont3xt, parliament and wise users db is dbUrl, then elasticsearch
+  - Add Pushover notifier, with priority (including emergency alerts that repeat until acknowledged), sound,
+          device and optional end-to-end encryption settings
+## Capture/Viewer
+  - pcapng support greatly improved: read/write files with multiple interfaces (up to 255) and different link types (DLTs), write pcapng when copying pcapng input, and download/export sessions as pcapng
+## Capture
+  - #4210 Add the [protocol-settings] section to set idle/save/closing/packets per mProtocol, eg tcp=idle:600;closing:5
+  - #4210 Add streams: to [protocol-settings] to set maxStreams per mProtocol, the stream limit is now compared against
+          the same per mProtocol count it bounds instead of a broader per session type count
+  - #4210 Fix a tcp and udp session on the same 5 tuple sharing their stop saving/stop SPI state. The
+          <node>.stoppedsessions file from before the upgrade is ignored
+  - #4210 tcpSaveTimeout and tcpClosingTimeout now only apply to tcp; use [protocol-settings] for the other mProtocols.
+          tcpClosingTimeout previously also applied to sctp and to sessions closed by the closeNow rule action, so set
+          eg sctp=closing:<seconds> if you had changed it from the default of 5
+  - #4360 New zeeklog plugin writes Zeek style conn/dns/http/ssl/x509/files/... log files from sessions, see capture/plugins/zeeklog/README.md
+  - #4360 New fields: tls.alpn, tls.alpn.src, tls.group, tls.alert; cert.sha256, cert.version, cert.signatureAlgorithm, cert.keyLength, cert.exponent, 
+          cert.pathLen, cert.alt.email, cert.alt.uri, cert.alt.ip; ssh.ver.src, ssh.ver.dst, ssh.kex, ssh.hostKeyAlg, ssh.cipher, ssh.mac, ssh.compression; 
+	  ntlm.nbComputerName, ntlm.nbDomainName, ntlm.dnsComputerName, ntlm.dnsDomainName, ntlm.dnsTreeName; http.bodylen.src, http.bodylen.dst;
+          dhcp.leaseTime, dhcp.serverIp, dhcp.domain; krb5.msgType, krb5.options, krb5.ticketEtype; email.date, email.reply-to,
+          email.in-reply-to, email.reply; ftp.responseMsg; socks.version, socks.status, socks.bound.ip, socks.bound.port;
+          mqtt.payloadLen; ldap.op, ldap.result; ntp.stratumNum, ntp.poll, ntp.precision, ntp.rootDelay, ntp.rootDispersion, ntp.refTime,
+          ntp.orgTime, ntp.recTime, ntp.xmtTime, ntp.extensions
+  - #4360 SMB session setup responses (SMB1 and SMB2) are now decoded so the NTLM challenge is seen, SMB sessions gain the ntlm protocol
+  - New xdp pcapReadMethod that reads with AF_XDP sockets, one socket and thread per nic receive queue. Linux only, requires libxdp at build time
+  - #4360 socks.ip/socks.port now record IPv6 SOCKS5 targets, and SOCKS4 replies fill socks.bound.ip/port when the server sets them
+  - #4360 ntp.refId for stratum 2+ is now the dotted upstream address (was hex), NTP timestamps are rounded to the microsecond
+  - #4360 SOCKS5 replies and similar 05 00 prefixed data are no longer tagged dcerpc
+  - Support multiple GeoIP vendors (MaxMind GeoLite2/GeoIP2, GeoOpen, ipinfo, db-ip)
+  - Renamed geoLite2Country/geoLite2ASN config settings to geoFile/geoASNFile (deprecated names still accepted)
+  - #4360 The SMTP Date, Reply-To and In-Reply-To headers now have their own fields instead of landing in email.headerValue,
+          an existing [headers-email] entry for one of them keeps its configured field
+  - #4360 IMAP now records the Message-ID header in email.id like SMTP
+  - #4360 Sessions carried in AH, ERSPAN or UDP encapsulated ESP (port 4500) are now tagged ah, erspan and esp, TCAP over SCCP is tagged tcap
+  - #4360 SIP is now classified on every request method (ACK, BYE, SUBSCRIBE, MESSAGE, ...) and on tel: URIs, not just sip: URIs
+  - #4360 SIP requests over TCP are no longer also tagged http
+  - #4360 DHCP packets shorter than 256 bytes are now parsed, and BGP sessions seen only from the server side are now classified
+  - #4364 Rules can use expression: instead of fields: or bpf:, with a syntax similar to the viewer's search plus math and functions,
+          eg protocols == tls && port.dst != [443, 8443] && !(ip.dst == 10.0.0.0/8). Works in existing version 1 rules
+          files alongside fields:/bpf: rules, which are unchanged, and in every when: except everyPacket, log: true logs
+          what matched. See capture/RULES.md
+  - #4364 fields: rules match about 1.3-2x faster and use less memory. log: true for a fields: rule now logs
+          "field (value), ..." instead of "field: value, ..."
+  - #4400 rulesFiles entries can be directories, every *.rules.yml / *.rules.yaml in one is loaded and the directory is watched so
+          added or removed files reload like edits do, once they stop changing. The default is now
+          /opt/arkime/etc;/opt/arkime/share, default.rules.yml is installed in share and replaced on upgrade (DO NOT
+          EDIT it). default.* files load first and a rule in a later file with the same name replaces it, or
+          disabled: true removes it, so put your own rules in eg /opt/arkime/etc/local.rules.yml. rulesFiles= turns
+          rules off. See capture/RULES.md
+  - #4406 Session and packet dedup hashing now use a random key, so traffic can't be crafted to pile into one packet
+          thread or hash bucket. Dedup is also faster
+  - #4410 Add a perf-stats command socket command that dumps queue depths, session hash and dedup usage and outstanding
+          http requests for performance debugging
+  - #4410 Fix command socket responses larger than the socket buffer being truncated, a client that stops reading for 5s is disconnected
+  - #4410 Session hash tables now resize at 2 sessions per bucket instead of 4, keeping chains shorter for faster lookups
+  - #4410 Faster session hash lookups
+  - #4430 The tagger plugin works with no OpenSearch/Elasticsearch, it reads the dbUrl tagger table instead. Upload to it
+          with plugins/taggerUpload.js -c <config> -n <node> (ip|host|md5|email|uri) <file> [<tags>], or give
+          taggerUpload.pl the dbUrl in place of ESHOST:ESPORT. taggerUpload.pl now runs taggerUpload.js and uses only the
+          file's name as its id
+  - #4432 s3 writer and s3/sqs readers support EKS IRSA (AWS_ROLE_ARN + AWS_WEB_IDENTITY_TOKEN_FILE) and Pod Identity
+          (AWS_CONTAINER_CREDENTIALS_FULL_URI + AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE) credentials, so EKS pods
+          no longer need instance metadata access. Used when the env variables are set and no access key is configured
+  - #4432 s3/sqs readers treat an empty s3AccessKeyId/sqsAccessKeyId setting as unset, like the s3 writer, instead of signing with an empty key
+  - Capture shuts down cleanly, the offline and scheme readers stop mid file on SIGINT and log what was skipped,
+          and a quiet tzsp link no longer blocks exit
+  - #4432 AWS instance metadata credentials use a 10 second timeout instead of 120, and the ECS credentials endpoint no longer gets an IMDSv2 token request
+## Viewer
+  - #3956 New matrix heatmap SPI Graph graph type
+  - Fix reading zstd compressed pcap with Node 24.22 and later
+  - Column, info field and spiview layouts can now be created, edited and shared from the Settings page
+  - Add an Arkime Dashboards settings tab to rename dashboards, change who they are shared with and reorder their widgets
+  - #3971 The Arkime tab is now a modular dashboard of configurable visualization widgets
+  - #4029 Replace the welcome message with cycling help notes and per page tips
+  - #4038 Fix the sticky page headers getting out of sync with the page when scrolling
+  - #4039 Connections folded into SPI Graph as a graph type, /connections redirects there
+  - #4062 Add find in content to session detail
+  - #4069 Consolidate the time controls into the search row
+  - #4070 Add an admin editable per app banner with optional expiry and goofy effects
+  - #4080 Fix the ES Tasks "Cancel All" button posting to a non-existent route, it has 404ed since 6.0.0
+  - #4081 Add an Admin navbar menu for Users, Roles, Banner and ES/DB admin; ES admin moves to /esadmin
+  - #4085 Prettier stats page: resource meter bars plus a capture centric node dashboard
+  - #4086 Move TOTP setup to its own settings tab, so it works when the password page is disabled
+  - #4225 Add a sankey dashboard widget that shows flows between 1-3 fields
+  - #4225 Add a connections dashboard widget: a display-only src → dst force graph with hover details
+  - New Shark tab on session detail, a tshark dissection panel; requires tshark >= 4.6.4, see tsharkPath
+  - Session detail is now three tabs, Details/Packets/Shark, behind one shared toolbar
+  - #4225 Fix the multi viewer Sessions timeline showing only one cluster's bytes and packets per bar
+  - #4225 Fix multi viewer top 10/20/50 lists showing the wrong rows when sorted by bytes or packets
+  - #4225 Fix the multi viewer Nodes page retention showing one cluster's oldest pcap when clusters share a node name
+  - #4226 Add Featherprint, passive device fingerprinting built from session metadata (ARP, DHCP, DNS/mDNS, NBNS, SSDP). A
+          per-subnet monitor maintains device records (MAC and history, hostnames, services, DHCP/SSDP attributes and a
+          rule-based classification), records a change history and raises alerts on new or changed devices; any IP can also
+          be fingerprinted on demand from the new Featherprint page. Configure watched ranges in [featherprint-subnet];
+          adds the featherprint, featherprint_history and featherprint_alerts indices (db.pl v89). Alert ack state is
+          shared by everyone and reversible; featherprintAckRoles (default arkimeAdmin) controls who may change it
+  - #4235 Session and export PCAP downloads can now be saved as PCAPNG, which preserves every interface and link type; a PCAP download that would span multiple link types is refused with a message to use PCAPNG instead
+  - #4375 Dashboard bar, pie, table and metric widgets can aggregate their metric field by sum, average, min, max or unique count
+  - #4375 Dashboard bar widgets can be split by a second field into stacked or grouped bars
+  - #4375 Add a metric dashboard widget: one big number for the search, or one per top value of a field
+  - #4375 Add a text dashboard widget for notes
+  - #4375 Fix multi viewer SPI Graph hierarchy views (pie/treemap/sankey with 2-3 fields) keeping only one cluster's inner levels
+  - #4377 Add a bar graph type to SPI Graph, with an optional second field drawn as stacked or grouped segments
+  - Replace Flot with uPlot for the timeline and jvectormap with D3 for the world map
+  - Add a Shareables settings tab to rename, re-share or delete any shareable
+  - #4377 Dashboard widgets link to their full page view in SPI Graph or Sessions with the same search
+  - #4379 Saved graphs: SPI Graph can save, share and load a graph, and add it or the current graph to a dashboard as a widget;
+          a dashboard widget can be saved as a graph and the widget editor can start from one (spigraphConfig shareables)
+  - #4400 Featherprint classifier rules are loaded from every *.featherprint.yml / *.featherprint.yaml file in the
+          featherprintRulesFiles files and directories (default /opt/arkime/etc;/opt/arkime/share), where
+          default.featherprint.yml is installed in share and replaced on upgrade (DO NOT EDIT it). Other files are
+          consulted before default.*, so a classify rule in eg /opt/arkime/etc/local.featherprint.yml wins over the
+          default one. Replaces the featherprintRulesFile setting
+          and viewer/featherprint.rules.yaml
+  - #4420 Dashboard pie, treemap, sankey, table and intersection widgets take up to 7 fields
+  - #4420 Dashboard pie widgets can show an Other slice for the sessions outside the top values, and can be split by a
+          second field into one small pie per value
+  - #4420 Add a sessions list dashboard widget: the matching sessions as a compact table with chosen columns, sort and rows
+  - #4420 The text dashboard widget is now a Markdown widget: headings, bold, italic, code, lists and links, up to 5000
+          characters. Links may only go to http/https sites or Arkime's own pages, never to its API
+  - #4420 SPI Graph pies can be split into 3, 5 or 10 small pies, one per value of the first field, and can show Other slices
+  - 54 built-in dashboards: Overview, Connections, one per protocol, and Certificates, Databases, Files, Hosts,
+          Multicast, OT, Routing, Security, Software and Tunnels under Analysis. They are *.dashboard.json files in
+          /opt/arkime/share/dashboards (replaced on upgrade); to add or override one, export a dashboard and drop the
+          file in /opt/arkime/etc/dashboards (see the new dashboardsDir setting), no restart needed
+  - The suricata and zeekintel plugins each ship a dashboard, listed once the plugin's fields exist
+  - #4420 SPI Graph tables with several fields can list each field's own top values (Unique) instead of their combinations (Intersection)
+  - Dashboards can be grouped into folders, saved back into the dashboard they were loaded from, and opened
+          by url with ?dashboard=<id>
+  - A dashboard can have its own search expression (gear button), applied with the search to every widget
+  - Add gauge, tag cloud and dashboard navigation widgets, and a tag cloud SPI Graph type
+  - Timeline widgets can be split by a field, one series per top value, as stacked bars or lines on a linear
+          or log scale
+  - Bar, pie, table, metric and tag cloud widgets can group a numeric field into ranges (ports, sizes, key
+          lengths) and can be ordered by the field's value instead of the metric
+  - Bar widgets and SPI Graph bars can be horizontal; map widgets can shade countries by any metric
+  - Add a connection tree widget and SPI Graph type: who reached what from one host, hop by hop
+  - #4420 SPI Graph pie labels are cut to fit their ring, and a replaced or abandoned hierarchy request cancels its search
+  - #4420 Fix SPI Graph breaking the page when switching from a pie with several fields to a bar
+  - #4422 A built-in dashboard can be your default dashboard; the dashboards menu and the navigation widget star the default; with no
+          default set the Arkime tab opens the Overview dashboard, shown as the current one (a layout of your own that was
+          never saved as a dashboard stays)
+  - #4422 Add a time of day widget and SPI Graph type: a week of hours colored by the metric, to spot off hours traffic
+          (the sessions and spigraph APIs take interval=hourOfWeek and a timezone to fold the hours server side)
+  - #4422 The Arkime page's search bar no longer offers the pin and hide graph/map options, which it has no graph or map for
+  - #4422 Add a matrix widget and SPI Graph type: one field's values down the side, another's across the top, a pair
+          outside its row's top values is hatched rather than shown as zero
+  - #4422 A split timeline can show each value's share of the plotted values in each bucket (percent y axis); SPI Graph's
+          Timeline can stack its values the same way
+  - #4422 The metric widget can draw a trend line of the metric under its number
+  - #4424 Add an area widget and SPI Graph type: the timeline drawn as filled areas, a split field's top values stacked,
+          as shares of each bucket (percent) or overlaid
+  - #4424 Add a combo widget and SPI Graph type: a field's top values as bars of one metric with a line of another on its
+          own right axis (sessions and bytes, say)
+  - #4424 Add a scatter widget and SPI Graph type: a field's top values placed by two metrics and sized by an optional
+          third, on linear or log axes, to spot values that stand apart
+  - #4424 The Arkime tab can reload every widget on a timer (?refresh=<seconds>, off by default) and save the dashboard
+          as a PDF through the browser's print dialog
+  - #4425 Dashboard widgets that aggregate a metric field can use its median, p90, p95 or p99 and rank their values by it
+          (p95 session length per protocol, say); the summary API takes metricAgg=p50, p90, p95 or p99
+  - #4425 Timeline and heatmap widgets, and SPI Graph's Timeline and Heatmap, can draw a percentile of their metric per
+          time bucket in place of its sum, ranking each value by its percentile over the whole range (the spigraph API
+          takes metricAgg); percentiles are not available in a multi viewer
+  - #4425 Add a filter control dashboard widget: pick some of a field's top values (listed with their session counts) to
+          filter every widget by them; the picks are kept in the url (?var.<name>=...) so a filtered dashboard can be linked
+  - #4425 Dashboard variables: ${name} in a widget's title or filter, or in the dashboard filter, is filled with a control's
+          picked values; with none picked a title shows All and the part of a filter using it is left out. A control can
+          also only set its variable rather than filter every widget
+  - #4427 Timeline, area and metric widgets can compare to the same time range a day or a week earlier: a dashed line
+          on the timeline, the change in percent under the metric's number
+  - #4427 A filter control can be a range slider of a numeric field or a text box (* wildcards allowed) as well as a list
+          of values; a value in a chart's tooltip can be picked into its field's control
+  - #4427 Metric, table, bar and timeline widgets take the gauge's warning and critical levels: numbers and table cells
+          turn amber or red at them, bars and timelines draw a line at each
+  - #4427 Add a mosaic widget and SPI Graph type: one field's values as columns as wide as their share of the sessions,
+          each split by another field's values
+  - #4427 Add a waffle widget and SPI Graph type: 100 squares, each 1% of the sessions, colored by a field's top values;
+          split by another field it draws one waffle per value
+  - #4428 Add dashboardMaxQueryDays limiting how much time a dashboard may search, in days, default 7, -1 for no limit;
+          a wider time range (or All) shows why and searches nothing
+  - #4430 A viewer with no OpenSearch/Elasticsearch db (sessions, cluster and users elsewhere and no elasticsearch
+          setting) no longer connects to one, its ES health, ES stats tabs and ES Admin page are hidden
+  - #4430 Fix saving user settings, password, table state or TOTP on a multi viewer removing the user's roles other
+          than usersAdmin
+  - #4430 Fix a hunt resumed after a pause or restart skipping sessions, hunts now search in lastPacket order
+  - #4433 Add a Start Page setting, Arkime or Sessions (the default), for where the viewer opens when no page is given
+  - #4433 Add a Session Detail Tab setting for which tab an opened session shows: Details (the default), Packets, Shark or Last Used
+  - #4442 Stats has CH Partitions and CH Queries tabs when sessions are in ClickHouse, and PG Tables and PG Queries tabs when
+          the cluster or users db is in Postgres: sizes, rows and memory, the running queries, and for dbAdmin optimize or
+          drop a partition, vacuum a table and kill a query. PG Tables shows what is cached when pg_buffercache is installed
+  - #4443 With no OpenSearch/Elasticsearch, the health icon and Parliament show the ClickHouse, Postgres or SQLite versions
+          and whether they answer, so Parliament no longer reports ES Down for these clusters
+  - #4445 Dashboard widgets have a single menu button instead of a row of icons, the title opens the full page view
+  - #4445 SPI Graph has a settings dialog (gear button) with every option a dashboard widget has, plus sort and refresh
+## Cont3xt
+  - #4075 Redesigned the integrations settings tab
+  - Mask integration secret fields that were not declared type=password
+  - #4279 New MISP integration, configured with [misp:<name>] sections so multiple instances are supported
+  - #4384 esClientKey/esClientCert/esClientKeyPass now also apply to the cont3xt OpenSearch/Elasticsearch connection, not just the users one
+  - #4384 The urlapi, elasticsearch, arkime, misp, csv and json sections accept caTrustFile, clientKey, clientCert and
+          clientKeyPass to verify the server with a private CA and present a client certificate (mTLS). The elasticsearch,
+          arkime and misp sections also honor --insecure now, like urlapi already did, and all of them skip verification
+          for an https://localhost url like the OpenSearch/Elasticsearch connections do unless the section sets insecure=false.
+          The client certificate and caTrustFile are only used for the configured url's origin, a redirect elsewhere gets
+          the system CAs. A urlapi maxRedirects that isn't a number is now 0 instead of following redirects
+## db.pl
+  - #4449 Fix restore failing when a cont3xt index was empty at backup time
+## ESProxy
+  - #4430 [tee] sessionsDbUrl also writes the sessions sensors send to ClickHouse or a dbPlugins sessions db like
+          MongoDB, the way capture writes them to that db. A ClickHouse table is created with db/ch.pl init. [tee]
+          takes prefix, maxBatchBytes and the db's own settings, like clickhouseDatabase or clickhouseUser
+## Parliament
+  - #4449 Parliament keeps its issues in a parliament_issues index it creates, importing parliament.issues.json the first time
+  - #4449 Issue names and messages are shown in the selected language, and the Issues page searches and sorts on the translated text
+## WISE
+  - #4279 New MISP source that either periodically bulk loads attributes or queries per item, configured with [misp:<name>] sections
+  - #4384 New esClientKey/esClientCert/esClientKeyPass settings present a client certificate (mTLS) to the users OpenSearch/Elasticsearch
+  - #4384 The urlapi, url, elasticsearch, elasticsearchfile and misp sources accept insecure, caTrustFile, clientKey, clientCert and
+          clientKeyPass to verify the server with a private CA and present a client certificate (mTLS), and all
+          of them honor --insecure now, like urlapi already did, and skip verification for an https://localhost url like
+          the OpenSearch/Elasticsearch connections do unless the section sets insecure=false. The client certificate
+          and caTrustFile are only used for the configured url's origin, a redirect elsewhere gets the system CAs
 
 6.9.4 2027/01/xx
 

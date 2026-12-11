@@ -488,9 +488,10 @@
      },
      {
       "host" : [
-       "1.e.6.0.8.9.e.c.7.d.9.3.9.9.9.0.0.0.0.0.d.2.0.1.8.f.6.0.1.0.0.2.ip6.arpa"
+       "1.e.6.0.8.9.e.c.7.d.9.3.9.9.9.0.0.0.0.0.d.2.0.1.8.f.6.0.1.0.0.2.ip6.arpa",
+       "linux.local"
       ],
-      "hostCnt" : 1,
+      "hostCnt" : 2,
       "opcode" : "QUERY",
       "qc" : "IN",
       "qt" : "ANY",
@@ -739,6 +740,10 @@
       "/"
      ],
      "pathCnt" : 1,
+     "requestBodyLen" : [
+      0
+     ],
+     "requestBodyLenCnt" : 1,
      "requestHeader" : [
       "accept",
       "accept-encoding",
@@ -758,6 +763,10 @@
       "text/html, text/plain, text/css, text/sgml, */*;q=0.01"
      ],
      "requestHeaderValueCnt" : 3,
+     "responseBodyLen" : [
+      2121
+     ],
+     "responseBodyLenCnt" : 1,
      "responseHeader" : [
       "connection",
       "content-length",

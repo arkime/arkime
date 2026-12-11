@@ -55,7 +55,7 @@
 #endif
 #define ARKIME_CACHE_ALIGN __attribute__((aligned(ARKIME_CACHE_LINE_SIZE)))
 
-#define ARKIME_API_VERSION 609
+#define ARKIME_API_VERSION 703
 
 #define ARKIME_SESSIONID_LEN  40
 #define ARKIME_SESSIONID6_LEN 40
@@ -103,7 +103,7 @@ typedef struct arkime_int {
 
 typedef struct {
     struct arkime_int *i_next, *i_prev;
-    int i_count;
+    int                i_count;
 } ArkimeIntHead_t;
 
 typedef HASH_VAR(s_, ArkimeIntHash_t, ArkimeIntHead_t, 1);
@@ -121,7 +121,7 @@ typedef struct arkime_string {
 
 typedef struct {
     struct arkime_string *s_next, *s_prev;
-    int s_count;
+    int                   s_count;
 } ArkimeStringHead_t;
 typedef HASH_VAR(s_, ArkimeStringHash_t, ArkimeStringHead_t, 1);
 typedef HASH_VAR(s_, ArkimeStringHashStd_t, ArkimeStringHead_t, 13);
@@ -248,6 +248,7 @@ typedef struct arkime_field_info {
     ArkimeFieldObjectFreeFunc object_free;
     ArkimeFieldObjectHashFunc object_hash;
     ArkimeFieldObjectCmpFunc  object_cmp;
+    char                      runsFieldSet;    // internal field that calls ARKIME_RULES_RUN_FIELD_SET, see arkime_field_internal_sets_rules
 } ArkimeFieldInfo_t;
 
 typedef struct {
@@ -264,12 +265,13 @@ typedef struct {
         struct in6_addr            *ip;
         ArkimeFieldObjectHashStd_t *ohash;
     };
-    uint32_t                   jsonSize;
+    uint32_t                        jsonSize;
 } ArkimeField_t;
 
 #define ARKIME_FIELD_OP_SET           0
 #define ARKIME_FIELD_OP_SET_IF_LESS   1
 #define ARKIME_FIELD_OP_SET_IF_MORE   2
+#define ARKIME_FIELD_OP_SET_FROM_NOW  3 // _maxPacketsToSave: +N, N more than the session has now
 
 typedef struct {
     char                 *str;
@@ -349,16 +351,6 @@ typedef struct {
 
 /******************************************************************************/
 
-typedef enum {
-    SESSION_TCP,
-    SESSION_UDP,
-    SESSION_ICMP,
-    SESSION_SCTP,
-    SESSION_ESP,
-    SESSION_OTHER,
-    SESSION_MAX
-} SessionTypes;
-
 /******************************************************************************/
 /*
  * Configuration Information
@@ -409,7 +401,6 @@ typedef struct arkime_config {
     gboolean  copyPcap;
     gboolean  pcapRecursive;
     gboolean  noStats;
-    gboolean  tests;
     gboolean  pcapMonitor;
     gboolean  pcapDelete;
     gboolean  pcapSkip;
@@ -438,7 +429,8 @@ typedef struct arkime_config {
     int                numPlugins;
 
     GRegex  *offlineRegex;
-    char     *prefix;
+    char     *prefix;        // sessions indices, sessionsDbPrefix, then prefix with a sessionsDbUrl or the cluster one
+    char     *clusterPrefix; // stats, dstats, files, fields and sequence, dbPrefix or prefix
     char     *nodeClass;
     char     *elasticsearch;
     char    **interface;
@@ -449,8 +441,8 @@ typedef struct arkime_config {
     char     *bpf;
     char     *yara;
     char     *caTrustFile;
-    char    **geoLite2ASN;
-    char    **geoLite2Country;
+    char    **geoASNFile;
+    char    **geoFile;
     char     *rirFile;
     char     *ouiFile;
     char     *dropUser;
@@ -465,9 +457,6 @@ typedef struct arkime_config {
     double    maxFileSizeG;
     uint64_t  maxFileSizeB;
     uint32_t  maxFileTimeM;
-    uint32_t  tcpSaveTimeout;
-    uint32_t  maxStreams[SESSION_MAX];
-    uint32_t  maxPackets;
     uint32_t  maxPacketsInQueue;
     uint32_t  dbBulkSize;
     uint32_t  dbFlushTimeout;
@@ -515,6 +504,7 @@ typedef struct arkime_config {
     char    **commandList;
     char      noConfigOption;
     gboolean  pcapSorted;
+    gboolean  pcapFollowLinks;
 } ArkimeConfig_t;
 
 typedef struct {
@@ -572,6 +562,10 @@ typedef struct {
     uint8_t  flags;
 } ArkimeParserBuf_t;
 
+// Parsers may set this in flags once a message decodes, the stream is then known to be
+// the protocol and a bad message is skipped by its length instead of unregistering
+#define ARKIME_PARSER_BUF_FLAG_DECODED 0x80
+
 /******************************************************************************/
 struct arkime_pcap_timeval {
     uint32_t tv_sec;               /* seconds */
@@ -592,39 +586,55 @@ struct arkime_pcap_sf_pkthdr {
 #define ARKIME_PACKET_TUNNEL_VXLAN      0x20
 #define ARKIME_PACKET_TUNNEL_VXLAN_GPE  0x40
 #define ARKIME_PACKET_TUNNEL_GENEVE     0x80
-// Increase tunnel size below
+#define ARKIME_PACKET_TUNNEL_AH         0x100
+#define ARKIME_PACKET_TUNNEL_ERSPAN     0x200
+#define ARKIME_PACKET_TUNNEL_L2TP       0x400
+// The tunnel field below is 16 bits, the last flag is 0x8000
 
 #define ARKIME_PACKET_LEN_FILE_DONE     1
 
-typedef struct arkimepacket_t {
-    struct arkimepacket_t   *packet_next, *packet_prev;
-    struct timeval ts;                  // timestamp
-    uint8_t       *pkt;                 // full packet
-    uint64_t       writerFilePos;       // where in output file
-    uint64_t       readerFilePos;       // where in input file
-    uint32_t       writerFileNum;       // file number in db
-    uint32_t       hash;                // Saved hash
-    uint16_t       pktlen;              // length of packet
-    uint16_t       payloadLen;          // length of ip payload
-    uint16_t       payloadOffset;       // offset to ip payload from start
-    uint16_t       vlan;                // non zero if the reader gets the vlan
-    uint8_t        ipProtocol;          // ip protocol
-    uint8_t        mProtocol;           // arkime protocol
-    uint8_t        readerPos;           // offline - offlineInfo, online - which interface
-    uint32_t       etherOffset: 11;     // offset to current ethernet frame from start
-    uint32_t       outerEtherOffset: 11; // offset to previous ethernet frame from start
-    uint32_t       tunnel: 8;           // tunnel type
-    uint32_t       direction: 1;        // direction of packet
-    uint32_t       v6: 1;               // v6 or not
-    uint32_t       outerv6: 1;          // outer v6 or not
-    uint32_t       copied: 1;           // don't need to copy
-    uint32_t       wasfrag: 1;          // was a fragment
-    uint32_t       vlanCopy: 1;         // vlan was copied from packet
-    uint32_t       tunnelDepth: 4;      // nesting depth for tunnel dispatch (see ARKIME_PACKET_MAX_TUNNEL_DEPTH)
-    uint32_t       ipOffset: 11;        // offset to ip header from start
-    uint32_t       outerIpOffset: 11;   // offset to outer ip header from start
-    uint32_t       vni: 24;             // vxlan id
-} ArkimePacket_t;
+typedef struct arkimepacket_t ArkimePacket_t;
+struct arkimepacket_t {
+    ArkimePacket_t *packet_next, *packet_prev;
+    struct timeval  ts;                   // timestamp
+    uint8_t        *pkt;                  // full packet
+    uint64_t        writerFilePos;        // where in output file
+    union {
+        uint64_t        readerFilePos;    // where in input file
+        ArkimePacket_t *fragPackets;      // ONLY if wasfrag, the packets from the wire
+    };
+    uint32_t        writerFileNum;        // file number in db
+    uint32_t        hash;                 // Saved hash
+    uint16_t        pktlen;               // length of packet
+    uint16_t        payloadLen;           // length of ip payload
+    uint16_t        payloadOffset;        // offset to ip payload from start
+    uint16_t        vlan;                 // non zero if the reader gets the vlan
+    uint16_t        tunnel;               // tunnel type
+    uint8_t         ipProtocol;           // ip protocol
+    uint8_t         mProtocol;            // arkime protocol
+    uint8_t         readerPos;            // offline - fileInfo, online - which interface
+    uint8_t         interfaceIndex;       // which interface within fileInfo[readerPos] (pcapng EPB interface_id)
+    uint32_t        etherOffset: 11;      // offset to current ethernet frame from start
+    uint32_t        outerEtherOffset: 11; // offset to previous ethernet frame from start
+    uint32_t        fragDepth: 4;         // ONLY if wasfrag, the deepest ip layer that was reassembled
+    uint32_t        direction: 1;         // direction of packet
+    uint32_t        v6: 1;                // v6 or not
+    uint32_t        outerv6: 1;           // outer v6 or not
+    uint32_t        copied: 1;            // don't need to copy
+    uint32_t        wasfrag: 1;           // was a fragment
+    uint32_t        vlanCopy: 1;          // vlan was copied from packet
+    uint32_t        tunnelDepth: 4;       // nesting depth for tunnel dispatch (see ARKIME_PACKET_MAX_TUNNEL_DEPTH)
+    uint32_t        ipOffset: 11;         // offset to ip header from start
+    uint32_t        outerIpOffset: 11;    // offset to outer ip header from start
+    uint32_t        vni: 24;              // vxlan id
+    uint32_t        isfrag: 1;            // in the fragPackets of a wasfrag packet
+    uint32_t        ipDepth: 4;           // which ip header, 1 is the outermost, part of the frags key
+    uint32_t        fragGiveUp: 1;        // its inner datagram was given up on, don't hold its fragment again
+};
+
+// A reassembled datagram is parsed again from the start, and the lengths in the layers around it
+// are still those of the fragment that finished it, so those layers go by what is left instead
+#define ARKIME_PACKET_OUTER_LEN_STALE(packet) ((packet)->wasfrag && (packet)->ipDepth < (packet)->fragDepth)
 
 // Maximum tunnel/encapsulation nesting depth across IP-in-IP, GRE, ERSPAN,
 // VXLAN, etc. Must fit in the tunnelDepth bitfield above (4 bits, max 15).
@@ -653,12 +663,22 @@ typedef enum {
 
 typedef struct {
     ArkimePacketHead_t    packetQ[ARKIME_MAX_PACKET_THREADS];
-    uint32_t              packetStats[ARKIME_PACKET_MAX];
+    int32_t               packetStats[ARKIME_PACKET_MAX]; // can go below 0, see arkime_packet_frags_give_up_process
     uint64_t              totalBytes;
     uint32_t              totalPackets;
     int                   count;
     uint8_t               readerPos; // used by libpcap reader to set readerPos
 } ArkimePacketBatch_t;
+
+/******************************************************************************/
+// Per-interface link layer info. A single reader slot (fileInfo[readerPos]) can
+// describe multiple interfaces: classic pcap and live interfaces have exactly
+// one (index 0), while a pcapng file can have many (one per IDB), selected by
+// ArkimePacket_t.interfaceIndex (the EPB interface_id).
+#define ARKIME_MAX_INTERFACES_PER_FILE 256
+// Max number of distinct DLTs Arkime dispatches/compiles BPF for. Must be >=
+// the number of entries in the supported-DLT table in packet.c.
+#define ARKIME_DLT_MAX 16
 
 // Global counters bumped with ARKIME_THREAD_INCR* by every reader thread.
 typedef struct {
@@ -673,21 +693,34 @@ typedef struct {
 extern ArkimeCounters_t       arkimeCounters;
 
 typedef struct {
-    char           *filename;
-    char           *scheme;
-    char           *extra;
-    uint64_t        size;
-    uint64_t        lastBytes;
-    uint64_t        lastPackets;
-    struct timeval  lastPacketTime;
-    uint32_t        outputId;
-    uint32_t        sessionsStarted;
-    uint32_t        sessionsPresent;
-    uint8_t         didBatch;
-    uint8_t         finishWaiting;
-    void           *notifyClientRef; // command-socket --notify: client to receive file-done
-    char           *notifyFilename;  // filename to report in the notification
-} ArkimeOfflineInfo_t;
+    uint32_t        dlt;                // data link type
+    uint32_t        snaplen;            // snap length
+    int             dltIndex;           // index into the supported-DLT table, -1 if unsupported
+    uint64_t        blockOffset;        // pcapng: file offset of this interface's IDB (for read-back); else 0
+} ArkimeInterfaceInfo_t;
+
+typedef struct {
+    char                 *filename;
+    char                 *scheme;
+    char                 *extra;
+    uint64_t              size;
+    uint64_t              lastBytes;
+    uint64_t              lastPackets;
+    struct timeval        lastPacketTime;
+    uint32_t              outputId;
+    uint32_t              sessionsStarted;
+    uint32_t              sessionsPresent;
+    uint8_t               didBatch;
+    uint8_t               finishWaiting;
+    void                 *notifyClientRef; // command-socket --notify: client to receive file-done
+    char                 *notifyFilename;  // filename to report in the notification
+    uint64_t              notifyBytes;     // totals to report, a pcapng file can span several slots
+    uint64_t              notifyPackets;
+    ArkimeInterfaceInfo_t interfaces[ARKIME_MAX_INTERFACES_PER_FILE];
+    uint16_t              numInterfaces;   // number of populated entries in interfaces[]
+    uint8_t               isPcapNG;        // source file was pcapng (multiple interfaces possible)
+} ArkimeFileInfo_t;
+extern ArkimeFileInfo_t fileInfo[256];
 /******************************************************************************/
 typedef enum {
     ARKIME_TCPFLAG_SYN = 0,
@@ -770,7 +803,7 @@ typedef struct arkime_sctp {
 #define ARKIME_SESSION_HASH ARKIME_SESSION_HASH_SLL
 
 typedef struct arkime_session {
-    struct arkime_session *tcp_next, *tcp_prev;
+    struct arkime_session *save_next, *save_prev;
     struct arkime_session *q_next, *q_prev;
 #if ARKIME_SESSION_HASH == ARKIME_SESSION_HASH_CTRL_PROBE
     uint32_t               ses_slot;
@@ -779,8 +812,11 @@ typedef struct arkime_session {
 #elif ARKIME_SESSION_HASH == ARKIME_SESSION_HASH_DLL
     struct arkime_session *ses_next, *ses_prev;
 #endif
+    uint32_t               ses_hash; // Next to the hash links so a chain walk touches one cache line per node
 
     uint8_t                sessionId[ARKIME_SESSIONID_LEN];
+    uint16_t               port1;    // Here to fill the padding after sessionId
+    uint16_t               port2;
 
     ArkimeField_t        **fields;
 
@@ -809,13 +845,10 @@ typedef struct arkime_session {
     uint64_t               databytes[2];
     uint64_t               totalDatabytes[2];
 
-    uint32_t               ses_hash;
     uint32_t               lastFileNum;
     uint32_t               saveTime;
     uint32_t               packets[2];
 
-    uint16_t               port1;
-    uint16_t               port2;
     uint16_t               outstandingQueries;
     uint16_t               segments;
     uint16_t               stopSaving;
@@ -844,7 +877,6 @@ typedef struct arkime_session {
     uint16_t               stopSPI: 1;
     uint16_t               closingQ: 1;
     uint16_t               stopTCP: 1;
-    SessionTypes           ses: 3;
     uint16_t               midSave: 1;
     uint16_t               outOfOrder: 2;
     uint16_t               ackedUnseenSegment: 2;
@@ -855,6 +887,8 @@ typedef struct arkime_session {
     uint16_t               closeValidated: 2; // per direction, saw an in sequence RST or FIN
     uint16_t               inStoppedSave: 1;
     uint16_t               v6: 1;
+    uint16_t               outerSeen: 2;   // per direction, saved outer tunnel addresses
+    uint16_t               outerTwoWay: 1; // outer tunnel addresses are kept by session side, not as on the wire
 
 #if ARKIME_SESSION_HASH == ARKIME_SESSION_HASH_SLL
     uint16_t               inSessionTable: 1;
@@ -862,7 +896,7 @@ typedef struct arkime_session {
 } ArkimeSession_t;
 
 typedef struct arkime_session_head {
-    struct arkime_session *tcp_next, *tcp_prev;
+    struct arkime_session *save_next, *save_prev;
     struct arkime_session *q_next, *q_prev;
 #if ARKIME_SESSION_HASH == ARKIME_SESSION_HASH_CTRL_PROBE
     uint32_t               ses_slot;
@@ -873,7 +907,7 @@ typedef struct arkime_session_head {
 #else
 #error "Unknown ARKIME_SESSION_HASH"
 #endif
-    int                    tcp_count;
+    int                    save_count;
     int                    q_count;
     int                    ses_count;
 } ArkimeSessionHead_t;
@@ -1005,7 +1039,6 @@ extern ARKIME_LOCK_EXTERN(LOG);
 typedef struct {
     time_t                       currentTime;
     time_t                       lastPacketSecs;
-    ArkimeSessionHead_t          tcpWriteQ;
 } ARKIME_CACHE_ALIGN ArkimeThreadData_t;
 extern ArkimeThreadData_t arkimeThreadData[ARKIME_MAX_PACKET_THREADS];
 
@@ -1024,6 +1057,9 @@ gboolean arkime_string_add(void *hashv, char *string, gpointer uw, gboolean copy
 
 uint32_t arkime_string_hash(const void *key);
 uint32_t arkime_string_hash_len(const void *key, int len);
+uint32_t arkime_string_hash_keyed(const void *key);
+uint32_t arkime_string_hash_keyed_len(const void *key, int len);
+gboolean arkime_is_loopback_host(const char *host);
 int arkime_string_cmp(const void *keyv, const void *elementv);
 int arkime_string_ncmp(const void *keyv, const void *elementv);
 
@@ -1087,6 +1123,7 @@ gchar *arkime_config_section_str(GKeyFile *keyfile, const char *section, const c
 gchar **arkime_config_section_keys(GKeyFile *keyfile, const char *section, gsize *keys_len);
 
 gchar *arkime_config_str(GKeyFile *keyfile, const char *key, const char *d);
+char  *arkime_config_es_url(const char *url);
 gchar **arkime_config_str_list(GKeyFile *keyfile, const char *key, const char *d);
 gchar **arkime_config_raw_str_list(GKeyFile *keyfile, const char *key, const char *d);
 uint32_t arkime_config_int(GKeyFile *keyfile, const char *key, uint32_t d, uint32_t min, uint32_t max);
@@ -1097,6 +1134,7 @@ typedef void (*ArkimeFilesChange_cb)(char **names);
 void arkime_config_monitor_file_msg(const char *desc, char *name, ArkimeFileChange_cb cb, const char *msg);
 void arkime_config_monitor_file(const char *desc, char *name, ArkimeFileChange_cb cb);
 void arkime_config_monitor_files(const char *desc, char **names, ArkimeFilesChange_cb cb);
+void arkime_config_monitor_dir_files(const char *desc, char **entries, const char *suffixes, ArkimeFilesChange_cb cb);
 
 #define ARKIME_CONFIG_CMD_VAR_STR_PTR 16
 void arkime_config_register_cmd_var(const char *name, void *var, size_t typelen);
@@ -1140,7 +1178,79 @@ typedef struct {
     uint8_t  asnLen;
 } ArkimeGeoInfo_t;
 
+typedef void (*ArkimeDbRow_cb)(const uint8_t *id, int id_len, const uint8_t *doc, int doc_len);
+
+// The dbUrl, holds the stats, dstats, files, fields and sequence tables, ES by default.
+// put and update copy json. put_stats writes this node's stats doc, live captures version it so an older one can't replace a newer one.
+typedef struct {
+    void     (*put)(const char *table, const char *id, const char *json, int len, gboolean sync, int priority);
+    void     (*put_stats)(const char *json, int len, gboolean sync, int priority);
+    void     (*update)(const char *table, const char *id, const char *json, int len, int priority);
+    void     (*del)(const char *table, const char *id);
+    void     (*sequence)(const char *name, ArkimeSeqNum_cb func, gpointer uw);
+    uint32_t (*sequence_sync)(const char *name);
+    gboolean (*each)(const char *table, ArkimeDbRow_cb func);
+    gboolean (*file_exists)(const char *node, const char *name, uint32_t *num);
+    int      (*queue_length)(void);
+    int      (*queue_length_best)(void);
+    void     (*exit)(void);
+} ArkimeClusterDb_t;
+
+typedef const ArkimeClusterDb_t *(*ArkimeClusterDbInit)(const char *url);
+
+// The tables a cluster db writer creates, the same layout as COLLECTION_OPTIONS in viewer/db.cluster.js.
+// A typed table keeps every field in its own column, the others are json docs with the indexed fields as columns.
+// type is the ES mapping type: keyword, ip, boolean, short, long, date or float.
+enum {
+    ARKIME_DB_INDEXED = 1,
+    ARKIME_DB_INDEXED_SORT,     // also sorted on, descending
+    ARKIME_DB_INDEXED_WILDCARD  // also searched with *wildcards*
+};
+typedef struct {
+    const char *field;
+    const char *type;
+    int         indexed;
+} ArkimeDbField_t;
+
+typedef struct {
+    const char            *name;   // without the dbPrefix
+    gboolean               typed;
+    const ArkimeDbField_t *fields; // ends with a NULL field
+} ArkimeDbTable_t;
+
+// Ends with a NULL name
+const ArkimeDbTable_t *arkime_db_cluster_tables();
+
+// The sessionsDbUrl, or dbUrl when it isn't set. Every member can be NULL.
+// check exits when the db isn't set up and returns its schema version, health runs every 30 seconds
+// and health_ms is how long the last one took, dropped counts writes given up on.
+typedef struct {
+    int      (*check)(void);
+    void     (*health)(gboolean first);
+    uint64_t (*health_ms)(void);
+    int      (*queue_length)(void);
+    uint64_t (*dropped)(void);
+    void     (*exit)(void);
+} ArkimeSessionsDb_t;
+
+// A rootPlugins plugin can add a dbUrl or sessionsDbUrl scheme, they load before arkime_db_init picks one.
+// A sessions init sets up sending the sessions with arkime_db_set_send_bulk2.
+typedef const ArkimeSessionsDb_t *(*ArkimeSessionsDbInit)(const char *url);
+
+#define ARKIME_MIN_DB_VERSION 85
+
+void     arkime_db_cluster_register(char *scheme, ArkimeClusterDbInit init);
+void     arkime_db_sessions_register(char *scheme, ArkimeSessionsDbInit init);
 void     arkime_db_init();
+int      arkime_db_queue_length();
+int      arkime_db_cluster_queue_length();
+int      arkime_db_queue_length_best();
+void    *arkime_db_es_server();
+gboolean arkime_db_cluster_each(const char *table, ArkimeDbRow_cb func);
+void     arkime_db_set_tokens_enabled(gboolean enabled);
+gboolean arkime_db_tokens_enabled(void);
+void     arkime_db_set_tokens_field(int pos, const char *tokensKey);
+void     arkime_db_export_tokens_str(BSB *jbsb, const char *str);
 char    *arkime_db_create_file_full(const struct timeval *firstPacket, const char *name, uint64_t size, int locked, uint32_t *id, ...);
 void     arkime_db_save_session(ArkimeSession_t *session, int final);
 void     arkime_db_add_override_ip(char *str, ArkimeIpInfo_t *ii);
@@ -1177,6 +1287,7 @@ void     arkime_db_set_send_bulk(ArkimeDbSendBulkFunc func);
 void arkime_dedup_init();
 void arkime_dedup_exit();
 int arkime_dedup_should_drop(const ArkimePacket_t *packet, int headerLen);
+void arkime_dedup_perf_stats(GString *out, gboolean all);
 
 /******************************************************************************/
 /*
@@ -1224,6 +1335,7 @@ void arkime_parsers_asn_decode_oid(char *buf, int bufsz, const uint8_t *oid, int
 uint64_t arkime_parsers_asn_parse_time(ArkimeSession_t *session, uint32_t tag, uint8_t *value, uint32_t len);
 void arkime_parsers_ntlm_decode(ArkimeSession_t *session, const uint8_t *buf, uint32_t len);
 gboolean arkime_parsers_ntlm_decode_base64(ArkimeSession_t *session, const char *b64, int b64len);
+const uint8_t *arkime_parsers_spnego_ntlmssp(const uint8_t *data, uint32_t len, uint32_t *ntlmLen);
 void arkime_parsers_classify_tcp(ArkimeSession_t *session, const uint8_t *data, int remaining, int which);
 void arkime_parsers_classify_udp(ArkimeSession_t *session, const uint8_t *data, int remaining, int which);
 void arkime_parsers_classify_sctp(ArkimeSession_t *session, uint32_t protocol, const uint8_t *data, int remaining, int which);
@@ -1293,8 +1405,11 @@ GHashTable *arkime_parsers_get_sub(const char *parserName);
 ArkimeParserBuf_t *arkime_parser_buf_create();
 ArkimeParserBuf_t *arkime_parser_buf_create2(uint16_t initialSize, uint16_t maxSize);
 int arkime_parser_buf_add(ArkimeParserBuf_t *pb, int which, const uint8_t *data, int len);
+int arkime_parser_buf_put(ArkimeParserBuf_t *pb, int which, int offset, const uint8_t *data, int len);
 int arkime_parser_buf_del(ArkimeParserBuf_t *pb, int which, int len);
 void arkime_parser_buf_skip(ArkimeParserBuf_t *pb, int which, int skip);
+int arkime_parsers_tls_handshake(ArkimeSession_t *session, ArkimeParserBuf_t *pb, int which);
+gboolean arkime_parsers_classify_starttls(ArkimeSession_t *session, const uint8_t *data, int remaining, int which);
 void arkime_parser_buf_compact(ArkimeParserBuf_t *pb, int which);
 void arkime_parser_buf_free(ArkimeParserBuf_t *pb);
 void arkime_parser_buf_session_free(ArkimeSession_t *session, void *uw);
@@ -1312,11 +1427,11 @@ typedef void (*ArkimeHttpHeader_cb)(char *url, const char *field, const char *va
 void arkime_http_init();
 
 uint8_t *arkime_http_send_sync(void *serverV, const char *method, const char *key, int32_t key_len, char *data, uint32_t data_len, char **headers, size_t *return_len, int *code);
-gboolean arkime_http_send(void *serverV, const char *method, const char *key, int32_t key_len, char *data, uint32_t data_len, char **headers, gboolean dropable, ArkimeHttpResponse_cb func, gpointer uw);
+gboolean arkime_http_send(void *serverV, const char *method, const char *key, int32_t key_len, char *data, uint32_t data_len, char **headers, gboolean droppable, ArkimeHttpResponse_cb func, gpointer uw);
 
 #define ARKIME_HTTP_PRIORITY_BEST      0
 #define ARKIME_HTTP_PRIORITY_NORMAL    1
-#define ARKIME_HTTP_PRIORITY_DROPABLE  2
+#define ARKIME_HTTP_PRIORITY_DROPPABLE 2
 gboolean arkime_http_schedule(void *serverV, const char *method, const char *key, int32_t key_len, char *data, uint32_t data_len, char **headers, int priority, ArkimeHttpResponse_cb func, gpointer uw);
 
 gboolean arkime_http_schedule2(void *serverV, const char *method, const char *key, int32_t key_len, char *data, uint32_t data_len, char **headers, int priority, ArkimeHttpResponse_cb func, ArkimeHttpRead_cb, gpointer uw);
@@ -1330,16 +1445,20 @@ void arkime_http_exit();
 int arkime_http_queue_length(const void *server);
 int arkime_http_queue_length_best(const void *server);
 uint64_t arkime_http_dropped_count(const void *server);
+void arkime_http_perf_stats(GString *out);
 
 void *arkime_http_create_server(const char *hostnames, int maxConns, int maxOutstandingRequests, int compress);
 void *arkime_http_get_or_create_server(const char *name, const char *hostnames, int maxConns, int maxOutstandingRequests, int compress, int *isNew);
 
 void arkime_http_set_retries(void *server, uint16_t retries);
 void arkime_http_set_timeout(void *serverV, uint64_t timeout);
+void arkime_http_set_stall_timeout(void *serverV, uint32_t secs);
 void arkime_http_set_client_cert(void *serverV, char *clientCert, char *clientKey, char *clientKeyPass);
 void arkime_http_set_print_errors(void *server);
 void arkime_http_set_dont_free_response(void *server);
 void arkime_http_set_headers(void *server, char **headers);
+void arkime_http_set_insecure(void *server, gboolean insecure);
+void arkime_http_set_ca_trust_file(void *server, const char *caTrustFile);
 void arkime_http_set_header_cb(void *server, ArkimeHttpHeader_cb cb);
 void arkime_http_set_userpwd(void *server, const char *userpwd);
 void arkime_http_set_aws_sigv4(void *server, const char *aws_sigv4);
@@ -1358,8 +1477,11 @@ typedef enum {
     ARKIME_TRACKING_VNI
 } ArkimeSessionIdTracking;
 
+void     arkime_session_id_tracking_init();
+void     arkime_session_id_tracking(uint8_t *out, uint16_t vlan, uint32_t vni);
 void     arkime_session_id(uint8_t *sessionId, uint32_t addr1, uint16_t port1, uint32_t addr2, uint16_t port2, uint16_t vlan, uint32_t vni);
 void     arkime_session_id6(uint8_t *sessionId, const uint8_t *addr1, uint16_t port1, const uint8_t *addr2, uint16_t port2, uint16_t vlan, uint32_t vni);
+void     arkime_session_id_ether(uint8_t *sessionId, const ArkimePacket_t *packet, int nbytes);
 char    *arkime_session_id_string(const uint8_t *sessionId, char *buf);
 char    *arkime_session_pretty_string(ArkimeSession_t *session, char *buf, int len);
 
@@ -1368,12 +1490,22 @@ uint32_t arkime_session_hash(const void *key);
 // Packet thread from the high hash bits (fastrange), the low bits pick the session bucket
 #define ARKIME_SESSION_HASH_THREAD(hash) ((uint32_t)(((uint64_t)(hash) * (uint32_t)config.packetThreads) >> 32))
 
-ArkimeSession_t *arkime_session_find(int ses, const uint8_t *sessionId);
 ArkimeSession_t *arkime_session_find_or_create(int mProtocol, uint32_t hash, const uint8_t *sessionId, int *isNew);
 
 void     arkime_session_init();
+void     arkime_session_config();
+void     arkime_session_mprotocol_init(int mProtocol);
 void     arkime_session_exit();
 void     arkime_session_add_protocol(ArkimeSession_t *session, const char *protocol);
+void     arkime_session_add_encrypted(ArkimeSession_t *session, const char *protocol);
+
+// Quantum resistance of a key exchange, a bit each so a parser can collect what a client offers
+#define ARKIME_KEX_CLASSICAL 0x01 // none: rsa, dh, ecdh
+#define ARKIME_KEX_HYBRID    0x02 // a post-quantum KEM combined with a classical exchange
+#define ARKIME_KEX_PQC       0x04 // a post-quantum KEM alone
+#define ARKIME_KEX_UNKNOWN   0x08 // a method the parser has no name for, so it can't say which
+void     arkime_session_add_kex(ArkimeSession_t *session, int kex);
+void     arkime_session_add_kex_offer(ArkimeSession_t *session, int kexs);
 gboolean arkime_session_has_protocol(ArkimeSession_t *session, const char *protocol);
 gboolean arkime_session_rm_protocol(ArkimeSession_t *session, const char *protocol);
 void     arkime_session_add_tag(ArkimeSession_t *session, const char *tag);
@@ -1386,7 +1518,7 @@ void     arkime_session_flip_src_dst(ArkimeSession_t *session);
 
 void     arkime_session_mid_save(ArkimeSession_t *session, uint32_t tv_sec);
 
-int      arkime_session_watch_count(SessionTypes ses);
+int      arkime_session_watch_count(int mProtocol); // -1 for all mProtocols
 int      arkime_session_idle_seconds(int mProtocol);
 int      arkime_session_close_outstanding();
 
@@ -1397,6 +1529,9 @@ void     arkime_session_process_commands(int thread);
 
 int      arkime_session_need_save_outstanding();
 int      arkime_session_cmd_outstanding();
+void     arkime_session_perf_stats(GString *out, gboolean all);
+#define ARKIME_PERF_TIME_LEN 20
+const char *arkime_perf_time(char *buf, time_t t, gboolean human);
 
 typedef enum {
     ARKIME_SES_CMD_FUNC
@@ -1429,6 +1564,7 @@ int      arkime_packet_frags_size();
 uint64_t arkime_packet_dropped_frags();
 uint64_t arkime_packet_dropped_overload();
 uint64_t arkime_packet_total_bytes();
+void     arkime_packet_perf_stats(GString *out, gboolean human);
 uint64_t arkime_packet_written_bytes();
 uint64_t arkime_packet_unwritten_bytes();
 uint64_t arkime_packet_stats(int stat);
@@ -1444,12 +1580,22 @@ void     arkime_packet_batch(ArkimePacketBatch_t *batch, ArkimePacket_t *const p
 void     arkime_packet_batch_process(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, int thread);
 void     arkime_packet_batch_end_of_file(int readerPos);
 
-void     arkime_packet_set_dltsnap(int dlt, int snaplen);
+int      arkime_packet_set_interface(int readerPos, int interfaceIndex, int dlt, int snaplen);
+int      arkime_packet_interface_offsets_json(char *buf, int buflen, const ArkimeInterfaceInfo_t *interfaces, int count);
+int      arkime_packet_dlt_to_index(int dlt);
+int      arkime_packet_index_to_dlt(int dltIndex);
+int      arkime_packet_dlt_index_count(void);
+int      arkime_packet_dlt_index(const ArkimePacket_t *packet);
 uint32_t arkime_packet_dlt_to_linktype(int dlt);
 uint32_t arkime_packet_linktype_to_dlt(int linktype);
 void     arkime_packet_drophash_add(ArkimeSession_t *session, int which, int min);
+void     arkime_packet_flip_src_dst(ArkimeSession_t *session);
 
 ArkimePacketRC arkime_packet_run_ethernet_cb(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len, uint16_t type, const char *str);
+/* For a parser registered on an ethertype that only wants some of its frames:
+ * hands the rest back to the unknown ethertype handling, which a registered
+ * callback otherwise bypasses. */
+ArkimePacketRC arkime_packet_unknown_ether(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len, uint16_t type, const char *str);
 void     arkime_packet_set_ethernet_cb(uint16_t type, ArkimePacketEnqueue_cb enqueueCb);
 void     arkime_packet_set_ethernet_cb2(uint16_t type, ArkimePacketEnqueue_cb2 enqueueCb, void *cbuw);
 
@@ -1459,6 +1605,8 @@ void     arkime_packet_set_ip_cb2(uint16_t type, ArkimePacketEnqueue_cb2 enqueue
 
 void     arkime_packet_set_udpport_enqueue_cb(uint16_t port, ArkimePacketEnqueue_cb enqueueCb);
 void     arkime_packet_set_udpport_enqueue_cb2(uint16_t port, ArkimePacketEnqueue_cb2 enqueueCb, void *cbuw);
+void     arkime_packet_set_udpport_type_enqueue_cb(uint16_t port, int type, ArkimePacketEnqueue_cb enqueueCb);
+int      arkime_packet_frags_flush();
 
 ArkimePacket_t *arkime_packet_alloc();
 void arkime_packet_free(ArkimePacket_t *packet);
@@ -1472,20 +1620,40 @@ typedef void (*ArkimeProtocolSessionMidSave_cb)(ArkimeSession_t *session);
 
 typedef struct {
     const char                       *name;
-    SessionTypes                      ses;
+    uint32_t                          flags;
     ArkimeProtocolCreateSessionId_cb  createSessionId;
     ArkimeProtocolPreProcess_cb       preProcess;
     ArkimeProtocolProcess_cb          process;
     ArkimeProtocolSessionFree_cb      sFree;
     ArkimeProtocolSessionMidSave_cb   midSave;
     int                               sessionTimeout;
+    int                               saveTimeout;
+    int                               closingTimeout;
+    uint32_t                          maxPackets;
+    uint32_t                          maxStreams;
 } ArkimeProtocol_t;
 
 #define ARKIME_MPROTOCOL_MIN 1
 #define ARKIME_MPROTOCOL_MAX 256
 
+// Sessions have a normal ip community id
+#define ARKIME_MPROTOCOL_FLAG_COMMUNITYID      0x01
+// Sessions have an icmp style community id
+#define ARKIME_MPROTOCOL_FLAG_COMMUNITYID_ICMP 0x02
+// Expect a lot of sessions, 1.25x the maxStreams setting
+#define ARKIME_MPROTOCOL_FLAG_STREAMS_HIGH     0x04
+// Expect very few sessions, maxStreams/256, which is also the default
+#define ARKIME_MPROTOCOL_FLAG_STREAMS_LOW      0x08
+// Expect a moderate number of sessions, maxStreams/16
+#define ARKIME_MPROTOCOL_FLAG_STREAMS_MED      0x10
+
+// A save timeout of 0 means never mid save because of time, which is the
+// default for everything except tcp
+#define ARKIME_DEFAULT_SAVE_TIMEOUT    0
+#define ARKIME_DEFAULT_CLOSING_TIMEOUT 5
+
 int arkime_mprotocol_register_internal(const char                      *name,
-                                       int                              ses,
+                                       uint32_t                         flags,
                                        ArkimeProtocolCreateSessionId_cb createSessionId,
                                        ArkimeProtocolPreProcess_cb      preProcess,
                                        ArkimeProtocolProcess_cb         process,
@@ -1495,11 +1663,25 @@ int arkime_mprotocol_register_internal(const char                      *name,
                                        size_t                           sessionsize,
                                        int                              apiversion);
 
-#define arkime_mprotocol_register(name, ses, createSessionId, preProcess, process, sFree, midSave, sessionTimeout) arkime_mprotocol_register_internal(name, ses, createSessionId, preProcess, process, sFree, midSave, sessionTimeout, sizeof(ArkimeSession_t), ARKIME_API_VERSION)
+#define arkime_mprotocol_register(name, flags, createSessionId, preProcess, process, sFree, midSave, sessionTimeout) arkime_mprotocol_register_internal(name, flags, createSessionId, preProcess, process, sFree, midSave, sessionTimeout, sizeof(ArkimeSession_t), ARKIME_API_VERSION)
 
 int arkime_mprotocol_get(const char *name);
 
+// The mProtocols common enough to be worth not looking up by name. These stay 0
+// until the parser registers, and forever if it never loads. mProtocol 0 is
+// never assigned to a session, so counts and timeouts for it are always empty.
+extern int mProtocolTcp;
+extern int mProtocolUdp;
+extern int mProtocolIcmp;
+extern int mProtocolIcmpv6;
+extern int mProtocolSctp;
+extern int mProtocolEsp;
+
+void arkime_mprotocol_set_timeouts(int mProtocol, int saveTimeout, int closingTimeout);
+
 void arkime_mprotocol_init();
+
+void arkime_mprotocol_config();
 
 
 /******************************************************************************/
@@ -1645,8 +1827,11 @@ gboolean arkime_field_ip6_add(int pos, ArkimeSession_t *session, const uint8_t *
 gboolean arkime_field_ip_add_str(int pos, ArkimeSession_t *session, const char *str);
 gboolean arkime_field_float_add(int pos, ArkimeSession_t *session, float f);
 void arkime_field_macoui_add(ArkimeSession_t *session, int macField, int ouiField, const uint8_t *mac);
+gboolean arkime_field_mac_has(int pos, ArkimeSession_t *session, const uint8_t *mac);
+gboolean arkime_field_ip_has(int pos, ArkimeSession_t *session, const struct in6_addr *ip);
 
 int  arkime_field_count(int pos, ArkimeSession_t *session);
+void arkime_field_swap(int pos1, int pos2, ArkimeSession_t *session);
 void arkime_field_certsinfo_update_extra(void *cert, char *key, char *value);
 GPtrArray *arkime_field_certsinfo_get_extra(const ArkimeSession_t *session, const char *key);
 void arkime_field_free(ArkimeSession_t *session);
@@ -1654,6 +1839,7 @@ void arkime_field_free_one(ArkimeSession_t *session, int pos);
 void arkime_field_exit();
 
 int arkime_field_by_exp_add_internal(const char *exp, ArkimeFieldType type, ArkimeFieldGetFunc getCb, ArkimeFieldSetFunc setCb);
+void arkime_field_internal_sets_rules(int pos);
 
 void arkime_field_ops_init(ArkimeFieldOps_t *ops, int numOps, uint16_t flags);
 void arkime_field_ops_free(ArkimeFieldOps_t *ops);
@@ -1725,6 +1911,10 @@ void arkime_readers_compile_bpf(const char *name, int dlt, int snaplen, const ch
 void arkime_readers_start();
 void arkime_readers_add(char *name, ArkimeReaderInit func);
 void arkime_readers_exit();
+gboolean arkime_readers_is_dir(const char *path, gboolean followLinks);
+struct stat;
+int  arkime_readers_open_nofollow(const char *path, struct stat *st);
+void arkime_readers_delete(const char *path, const struct stat *opened);
 
 /******************************************************************************/
 /*
@@ -1738,7 +1928,9 @@ typedef enum {
     ARKIME_SCHEME_FLAG_RECURSIVE = 0x0004,
     ARKIME_SCHEME_FLAG_SKIP      = 0x0008,
     ARKIME_SCHEME_FLAG_DELETE    = 0x0010,
-    ARKIME_SCHEME_FLAG_SORTED    = 0x0020
+    ARKIME_SCHEME_FLAG_SORTED    = 0x0020,
+    ARKIME_SCHEME_FLAG_INDIR     = 0x0040, // found by a directory walk or monitor, don't follow links
+    ARKIME_SCHEME_FLAG_FOLLOWLINKS = 0x0080
 } ArkimeSchemeFlags;
 
 typedef struct {
@@ -1755,6 +1947,7 @@ int arkime_reader_scheme_process(const char *uri, uint8_t *data, int len, const 
 void arkime_reader_scheme_actions_ref(ArkimeSchemeAction_t *actions);
 void arkime_reader_scheme_actions_deref(ArkimeSchemeAction_t *actions);
 void arkime_reader_scheme_load(const char *uri, ArkimeSchemeFlags flags, ArkimeSchemeAction_t *actions);
+gboolean arkime_reader_scheme_last_load_batched();
 gboolean arkime_reader_scheme_s3_valid_bucket(const char *bucket);
 
 /******************************************************************************/
@@ -1773,7 +1966,6 @@ typedef enum {
 
 void arkime_rules_init();
 void arkime_rules_recompile();
-gboolean arkime_rules_bpf_compiles(int dlt, int snaplen);
 #define ARKIME_RULES_RUN_FIELD_SET(session, pos, value) do { if (config.fields[pos]->ruleEnabled) arkime_rules_run_field_set(session, pos, value); } while (0)
 void arkime_rules_run_field_set(ArkimeSession_t *session, int pos, const gpointer value);
 int arkime_rules_run_every_packet(ArkimePacket_t *packet);
@@ -1783,6 +1975,91 @@ void arkime_rules_run_after_classify(ArkimeSession_t *session);
 void arkime_rules_run_before_save(ArkimeSession_t *session, int final);
 void arkime_rules_stats();
 void arkime_rules_exit();
+struct bpf_program;
+void arkime_rules_bpf_compile(const char *filename, const char *bpf, struct bpf_program **bpfp);
+void arkime_rules_bpfp_free(gpointer data);
+
+/******************************************************************************/
+/*
+ * rulesv2.c
+ */
+typedef struct arkime_rulesv2_node ArkimeRulesV2Node_t;
+typedef struct arkime_rulesv2_prog ArkimeRulesV2Prog_t;
+
+ArkimeRulesV2Node_t *arkime_rulesv2_parse(const char *expression, int ruleType, char **error);
+void arkime_rulesv2_print(const ArkimeRulesV2Node_t *node, GString *out);
+void arkime_rulesv2_free(ArkimeRulesV2Node_t *node);
+ArkimeRulesV2Prog_t *arkime_rulesv2_compile(const char *filename, const char *ruleName, int ruleType, const char *expression);
+gboolean arkime_rulesv2_eval(const ArkimeRulesV2Prog_t *prog, ArkimeSession_t *session, ArkimePacket_t *packet);
+gboolean arkime_rulesv2_eval_set(const ArkimeRulesV2Prog_t *prog, ArkimeSession_t *session, int field, const void *value);
+void arkime_rulesv2_explain(const ArkimeRulesV2Prog_t *prog, ArkimeSession_t *session, ArkimePacket_t *packet,
+                            int triggerField, const void *triggerValue, GString *out);
+void arkime_rulesv2_recompile(ArkimeRulesV2Prog_t *prog, const char *filename);
+void arkime_rulesv2_disassemble(const ArkimeRulesV2Prog_t *prog, GString *out);
+void arkime_rulesv2_prog_free(ArkimeRulesV2Prog_t *prog);
+
+typedef enum {
+    ARKIME_RULESV2_TRIGGER_ANY,         // any new value
+    ARKIME_RULESV2_TRIGGER_INT,
+    ARKIME_RULESV2_TRIGGER_INT_RANGE,
+    ARKIME_RULESV2_TRIGGER_FLOAT,
+    ARKIME_RULESV2_TRIGGER_STR,
+    ARKIME_RULESV2_TRIGGER_HEAD,
+    ARKIME_RULESV2_TRIGGER_TAIL,
+    ARKIME_RULESV2_TRIGGER_CONTAINS,
+    ARKIME_RULESV2_TRIGGER_CIDR         // str is addr/bits
+} ArkimeRulesV2TriggerKind;
+
+// Which fieldSet values should evaluate an expression rule
+typedef struct {
+    ArkimeRulesV2TriggerKind  kind;
+    int16_t                   field;
+    union {
+        struct {
+            int64_t           imin;
+            int64_t           imax;
+        };
+        float                 f;
+        struct {
+            char             *str;
+            uint8_t           family;   // CIDR: 4 or 6
+        };
+    };
+} ArkimeRulesV2Trigger_t;
+
+int arkime_rulesv2_triggers(const ArkimeRulesV2Prog_t *prog, const ArkimeRulesV2Trigger_t **triggers);
+
+// A value passed to or returned from a rules function
+typedef union {
+    int64_t                i;       // also the result of a boolean function
+    double                 f;
+    const char            *s;
+    const struct in6_addr *ip;
+} ArkimeRulesV2Value_t;
+
+/* A function rule expressions can call, from any packet thread. Return FALSE
+ * for no result, the condition using it is then false like a missing field.
+ * A returned string must stay valid until the evaluation finishes, for example
+ * session memory or arkime_free_later. */
+typedef gboolean (*ArkimeRulesV2FuncCb)(ArkimeSession_t *session, const ArkimeRulesV2Value_t *args, int nargs, ArkimeRulesV2Value_t *result, gpointer uw);
+
+// Same args always give the same result without using the session, calls with constant args run once at load with a NULL session
+#define ARKIME_RULESV2_FUNC_PURE 0x0001
+
+/* Register before rules load, normally from arkime_plugin_init. signature is
+ * the return type, a colon, then up to 8 argument types, using i integer,
+ * f float, s string, a ip, and b boolean for the return, e.g. "b:si". */
+void arkime_rulesv2_register_function(const char *name, const char *signature, uint32_t flags, ArkimeRulesV2FuncCb cb, gpointer uw);
+
+// Compile fields: rules, matchType is how a string value compares
+#define ARKIME_RULESV2_FIELDS_EXACT     0
+#define ARKIME_RULESV2_FIELDS_HEAD      1
+#define ARKIME_RULESV2_FIELDS_TAIL      2
+#define ARKIME_RULESV2_FIELDS_CONTAINS  3
+typedef struct arkime_rulesv2_fields ArkimeRulesV2Fields_t;
+ArkimeRulesV2Fields_t *arkime_rulesv2_fields_new();
+void arkime_rulesv2_fields_add(ArkimeRulesV2Fields_t *fields, int pos, gboolean negated, int matchType, const char *key);
+ArkimeRulesV2Prog_t *arkime_rulesv2_fields_compile(ArkimeRulesV2Fields_t *fields, const char *filename, const char *ruleName, int ruleType);
 
 /******************************************************************************/
 /*
@@ -1799,6 +2076,7 @@ void arkime_pq_remove(ArkimePQ_t *pq, ArkimeSession_t *session);
 void arkime_pq_run(int thread, int max);
 void arkime_pq_free(ArkimeSession_t *session);
 void arkime_pq_flush(int thread);
+void arkime_pq_perf_stats(GString *out, gboolean human);
 
 /******************************************************************************/
 /*

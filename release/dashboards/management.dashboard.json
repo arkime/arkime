@@ -1,0 +1,277 @@
+{
+  "name": "Network Management",
+  "description": "The network looking after itself: syslog, SNMP, NetFlow/IPFIX/sFlow export, TACACS+, LLDP, HSRP, PIM and IGMP",
+  "data": {
+    "version": 1,
+    "folder": "Analysis",
+    "colorScheme": "rainbow",
+    "expression": "protocols == [syslog, snmp, netflow, ipfix, sflow, tacacs, lldp, hsrp, hsrpv2, pim, igmp]",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "protocols",
+        "splitLength": 10,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "Management sessions by protocol"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Management sessions",
+        "sparkline": true
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Devices",
+        "metricType": "ip.src",
+        "metricAgg": "cardinality"
+      },
+      {
+        "id": "w4",
+        "field": "protocols",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 3,
+        "length": 11,
+        "other": true,
+        "title": "Management protocols"
+      },
+      {
+        "id": "w5",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Devices"
+      },
+      {
+        "id": "w6",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Collectors and managers"
+      },
+      {
+        "id": "w7",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "protocols"
+        ],
+        "viewMode": "matrix",
+        "width": 2,
+        "height": 3,
+        "length": 10,
+        "title": "Devices by protocol"
+      },
+      {
+        "id": "w8",
+        "field": "snmp.version",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "SNMP versions",
+        "expression": "protocols == snmp"
+      },
+      {
+        "id": "w9",
+        "field": "snmp.community",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "SNMP communities",
+        "expression": "protocols == snmp"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "ip.dst"
+        ],
+        "viewMode": "connections",
+        "width": 4,
+        "height": 3,
+        "length": 500,
+        "title": "Devices to collectors"
+      },
+      {
+        "id": "w11",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "port.dst",
+          "protocols",
+          "bytes",
+          "packets"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "Network Management": "Netzwerkverwaltung",
+      "The network looking after itself: syslog, SNMP, NetFlow/IPFIX/sFlow export, TACACS+, LLDP, HSRP, PIM and IGMP": "Das Netzwerk, das sich selbst verwaltet: Syslog, SNMP, NetFlow/IPFIX/sFlow-Export, TACACS+, LLDP, HSRP, PIM und IGMP",
+      "Analysis": "Analyse",
+      "Management sessions by protocol": "Verwaltungssitzungen nach Protokoll",
+      "Management sessions": "Verwaltungssitzungen",
+      "Devices": "Geräte",
+      "Management protocols": "Verwaltungsprotokolle",
+      "Collectors and managers": "Collectors und Manager",
+      "Devices by protocol": "Geräte nach Protokoll",
+      "SNMP versions": "SNMP-Versionen",
+      "SNMP communities": "SNMP-Communitys",
+      "Devices to collectors": "Geräte zu Collectors"
+    },
+    "es": {
+      "Network Management": "Gestión de red",
+      "The network looking after itself: syslog, SNMP, NetFlow/IPFIX/sFlow export, TACACS+, LLDP, HSRP, PIM and IGMP": "La red cuidando de sí misma: syslog, SNMP, exportación NetFlow/IPFIX/sFlow, TACACS+, LLDP, HSRP, PIM e IGMP",
+      "Analysis": "Análisis",
+      "Management sessions by protocol": "Sesiones de gestión por protocolo",
+      "Management sessions": "Sesiones de gestión",
+      "Devices": "Dispositivos",
+      "Management protocols": "Protocolos de gestión",
+      "Collectors and managers": "Colectores y gestores",
+      "Devices by protocol": "Dispositivos por protocolo",
+      "SNMP versions": "Versiones SNMP",
+      "SNMP communities": "Comunidades SNMP",
+      "Devices to collectors": "Dispositivos a colectores"
+    },
+    "et": {
+      "Network Management": "Võrguhaldus",
+      "The network looking after itself: syslog, SNMP, NetFlow/IPFIX/sFlow export, TACACS+, LLDP, HSRP, PIM and IGMP": "Võrk hoolitseb enda eest: syslog, SNMP, NetFlow/IPFIX/sFlow eksport, TACACS+, LLDP, HSRP, PIM ja IGMP",
+      "Analysis": "Analüüs",
+      "Management sessions by protocol": "Haldusseansid protokolli järgi",
+      "Management sessions": "Haldusseansid",
+      "Devices": "Seadmed",
+      "Management protocols": "Haldusprotokollid",
+      "Collectors and managers": "Kogujad ja haldurid",
+      "Devices by protocol": "Seadmed protokolli järgi",
+      "SNMP versions": "SNMP-versioonid",
+      "SNMP communities": "SNMP-kogukonnad",
+      "Devices to collectors": "Seadmed kogujateni"
+    },
+    "fr": {
+      "Network Management": "Gestion du réseau",
+      "The network looking after itself: syslog, SNMP, NetFlow/IPFIX/sFlow export, TACACS+, LLDP, HSRP, PIM and IGMP": "Le réseau qui veille sur lui-même : syslog, SNMP, export NetFlow/IPFIX/sFlow, TACACS+, LLDP, HSRP, PIM et IGMP",
+      "Analysis": "Analyse",
+      "Management sessions by protocol": "Sessions de gestion par protocole",
+      "Management sessions": "Sessions de gestion",
+      "Devices": "Équipements",
+      "Management protocols": "Protocoles de gestion",
+      "Collectors and managers": "Collecteurs et gestionnaires",
+      "Devices by protocol": "Équipements par protocole",
+      "SNMP versions": "Versions SNMP",
+      "SNMP communities": "Communautés SNMP",
+      "Devices to collectors": "Équipements vers collecteurs"
+    },
+    "ja": {
+      "Network Management": "ネットワーク管理",
+      "The network looking after itself: syslog, SNMP, NetFlow/IPFIX/sFlow export, TACACS+, LLDP, HSRP, PIM and IGMP": "ネットワーク自身の管理通信: syslog、SNMP、NetFlow/IPFIX/sFlow エクスポート、TACACS+、LLDP、HSRP、PIM、IGMP",
+      "Analysis": "分析",
+      "Management sessions by protocol": "プロトコル別管理セッション",
+      "Management sessions": "管理セッション",
+      "Devices": "デバイス",
+      "Management protocols": "管理プロトコル",
+      "Collectors and managers": "コレクターとマネージャー",
+      "Devices by protocol": "プロトコル別デバイス",
+      "SNMP versions": "SNMP バージョン",
+      "SNMP communities": "SNMP コミュニティ",
+      "Devices to collectors": "デバイスからコレクターへ"
+    },
+    "ko": {
+      "Network Management": "네트워크 관리",
+      "The network looking after itself: syslog, SNMP, NetFlow/IPFIX/sFlow export, TACACS+, LLDP, HSRP, PIM and IGMP": "네트워크 자체 관리 트래픽: syslog, SNMP, NetFlow/IPFIX/sFlow 내보내기, TACACS+, LLDP, HSRP, PIM 및 IGMP",
+      "Analysis": "분석",
+      "Management sessions by protocol": "프로토콜별 관리 세션",
+      "Management sessions": "관리 세션",
+      "Devices": "장치",
+      "Management protocols": "관리 프로토콜",
+      "Collectors and managers": "수집기 및 관리자",
+      "Devices by protocol": "프로토콜별 장치",
+      "SNMP versions": "SNMP 버전",
+      "SNMP communities": "SNMP 커뮤니티",
+      "Devices to collectors": "장치에서 수집기로"
+    },
+    "pt-BR": {
+      "Network Management": "Gerenciamento de rede",
+      "The network looking after itself: syslog, SNMP, NetFlow/IPFIX/sFlow export, TACACS+, LLDP, HSRP, PIM and IGMP": "A rede cuidando de si mesma: syslog, SNMP, exportação NetFlow/IPFIX/sFlow, TACACS+, LLDP, HSRP, PIM e IGMP",
+      "Analysis": "Análise",
+      "Management sessions by protocol": "Sessões de gerenciamento por protocolo",
+      "Management sessions": "Sessões de gerenciamento",
+      "Devices": "Dispositivos",
+      "Management protocols": "Protocolos de gerenciamento",
+      "Collectors and managers": "Coletores e gerenciadores",
+      "Devices by protocol": "Dispositivos por protocolo",
+      "SNMP versions": "Versões SNMP",
+      "SNMP communities": "Comunidades SNMP",
+      "Devices to collectors": "Dispositivos para coletores"
+    },
+    "zh": {
+      "Network Management": "网络管理",
+      "The network looking after itself: syslog, SNMP, NetFlow/IPFIX/sFlow export, TACACS+, LLDP, HSRP, PIM and IGMP": "网络的自我管理：syslog、SNMP、NetFlow/IPFIX/sFlow 导出、TACACS+、LLDP、HSRP、PIM 和 IGMP",
+      "Analysis": "分析",
+      "Management sessions by protocol": "按协议的管理会话",
+      "Management sessions": "管理会话",
+      "Devices": "设备",
+      "Management protocols": "管理协议",
+      "Collectors and managers": "收集器和管理器",
+      "Devices by protocol": "按协议的设备",
+      "SNMP versions": "SNMP 版本",
+      "SNMP communities": "SNMP 团体名",
+      "Devices to collectors": "设备到收集器"
+    },
+    "x-pl": {
+      "Network Management": "Etworknay Anagementmay",
+      "The network looking after itself: syslog, SNMP, NetFlow/IPFIX/sFlow export, TACACS+, LLDP, HSRP, PIM and IGMP": "Ethay etworknay ookinglay afterway itselfway: ogsyslay, SNMPay, EtFlownay/IPFIXway/owsflay exportway, ACACStay+, LLDPay, HSRPay, IMpay andway IGMPway",
+      "Analysis": "Analysisway",
+      "Management sessions by protocol": "Anagementmay essionssay byay otocolpray",
+      "Management sessions": "Anagementmay essionssay",
+      "Devices": "Evicesday",
+      "Management protocols": "Anagementmay otocolspray",
+      "Collectors and managers": "Ollectorscay andway anagersmay",
+      "Devices by protocol": "Evicesday byay otocolpray",
+      "SNMP versions": "SNMPay ersionsvay",
+      "SNMP communities": "SNMPay ommunitiescay",
+      "Devices to collectors": "Evicesday otay ollectorscay"
+    }
+  }
+}

@@ -25,6 +25,10 @@ LOCAL  ArkimeStringHashStd_t emailHeaders;
 // Not a real field, just a sentinel for the emailHeaders dispatch; -1 can
 // never collide with a defined field id
 LOCAL  int receivedField = -1;
+LOCAL  int dateField = -2;
+LOCAL  int replyToField = -2;
+LOCAL  int inReplyToField = -2;
+LOCAL  int replyField;
 LOCAL  int idField;
 LOCAL  int ipField;
 LOCAL  int hostField;
@@ -49,6 +53,8 @@ typedef struct {
     ArkimeStringHead_t boundaries;
     char               state[2];
     char               needStatus[2];
+    uint8_t            pending[2];   // command lines since the other side last said anything
+    uint8_t            tlsSkip;      // replies still owed for commands pipelined before the STARTTLS
     GString           *line[2];
     gint               state64[2];
     guint              save64[2];
@@ -477,6 +483,13 @@ LOCAL int smtp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
     LOG("EMAILDEBUG: enter w:%d s:%d n:%d r:%d %.*s", which, *state, email->needStatus[(which + 1) % 2], remaining, remaining, data);
 #endif
 
+    // ftp.c removes the label when the server shows the session is FTP after all
+    if (!arkime_session_has_protocol(session, "smtp"))
+        return ARKIME_PARSER_UNREGISTER;
+
+    // Whatever this side says answers the other side's lines so far
+    email->pending[(which + 1) % 2] = 0;
+
     while (remaining > 0) {
         switch (*state) {
         case EMAIL_AUTHPLAIN:
@@ -493,6 +506,10 @@ LOCAL int smtp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
 #ifdef EMAILDEBUG
             printf("%d %d cmd => %s\n", which, *state, line->str);
 #endif
+            const uint8_t pending = email->pending[which];
+            if (email->pending[which] < 255)
+                email->pending[which]++;
+
             if (email->inNtlmAuth) {
                 /* Server "334 TlRMTVN..." or bare client base64 line */
                 const char *b = line->str;
@@ -515,6 +532,8 @@ LOCAL int smtp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
                 char tag[200];
                 snprintf(tag, sizeof(tag), "smtp:statuscode:%d", atoi(line->str));
                 arkime_session_add_tag(session, tag);
+                if (line->len > 0)
+                    arkime_field_string_add(replyField, session, line->str, MIN((int)line->len, 200), TRUE);
             } else if (strncasecmp(line->str, "MAIL FROM:", 10) == 0) {
                 *state = EMAIL_CMD;
                 arkime_field_string_add_lower(srcField, session, smtp_remove_matching(line->str + 10, '<', '>'), -1);
@@ -587,11 +606,12 @@ LOCAL int smtp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
                 arkime_session_add_tag(session, "smtp:starttls");
                 *state = EMAIL_TLS;
                 email->state[(which + 1) % 2] = EMAIL_TLS_OK;
+                email->tlsSkip = pending;
                 return 0;
             } else if (strncasecmp(line->str, "HELO ", 5) == 0 ||
                        strncasecmp(line->str, "EHLO ", 5) == 0) {
+                // ftp.c drops itself when the server answers this as SMTP, a 250 or an enhanced status code
                 arkime_field_string_add_lower(helloField, session, line->str + 5, -1);
-                arkime_session_rm_protocol(session, "ftp");
                 *state = EMAIL_CMD;
             } else {
                 *state = EMAIL_CMD;
@@ -699,6 +719,8 @@ LOCAL int smtp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
                     smtp_parse_email_addresses(dstField, session, line->str + cpos, line->len - cpos);
                 } else if ((long)emailHeader->uw == srcField) {
                     smtp_parse_email_addresses(srcField, session, line->str + cpos, line->len - cpos);
+                } else if ((long)emailHeader->uw == replyToField) {
+                    smtp_parse_email_addresses(replyToField, session, line->str + cpos, line->len - cpos);
                 } else if ((long)emailHeader->uw == idField) {
                     arkime_field_string_add(idField, session, smtp_remove_matching(line->str + cpos, '<', '>'), -1, TRUE);
                 } else if ((long)emailHeader->uw == receivedField) {
@@ -848,7 +870,25 @@ LOCAL int smtp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
 #ifdef EMAILDEBUG
             printf("%d %d tls_ok => %s\n", which, *state, line->str);
 #endif
-            *state = EMAIL_TLS;
+            // 220 goes ahead with TLS, a final 4xx or 5xx refuses it and both
+            // sides carry on in the clear. Replies have no tag to match to
+            // their command, so the replies owed for commands pipelined before
+            // the STARTTLS go by first, whatever they say. Any other line
+            // isn't the answer either, so keep waiting
+            const gboolean final = line->len >= 3 && (line->len == 3 || line->str[3] != '-');
+            if (final && email->tlsSkip > 0) {
+                email->tlsSkip--;
+                *state = EMAIL_TLS_OK;
+            } else if (final && memcmp(line->str, "220", 3) == 0) {
+                *state = EMAIL_TLS;
+            } else if (final && (line->str[0] == '4' || line->str[0] == '5')) {
+                g_string_truncate(email->line[(which + 1) % 2], 0);
+                *state = EMAIL_CMD;
+                email->state[(which + 1) % 2] = EMAIL_CMD;
+            } else {
+                *state = EMAIL_TLS_OK;
+            }
+            g_string_truncate(line, 0);
             if (*data != '\n')
                 continue;
             break;
@@ -981,36 +1021,86 @@ LOCAL void smtp_free(ArkimeSession_t UNUSED(*session), void *uw)
     ARKIME_TYPE_FREE(SMTPInfo_t, email);
 }
 /******************************************************************************/
+LOCAL void smtp_register(ArkimeSession_t *session)
+{
+    if (arkime_session_has_protocol(session, "smtp"))
+        return;
+
+    arkime_session_add_protocol(session, "smtp");
+
+    SMTPInfo_t *email = ARKIME_TYPE_ALLOC0(SMTPInfo_t);
+
+    email->line[0] = g_string_sized_new(100);
+    email->line[1] = g_string_sized_new(100);
+
+    MD5_Init(&email->md5Ctx[0]);
+    MD5_Init(&email->md5Ctx[1]);
+    if (config.supportSha256) {
+        email->sha256[0] = g_checksum_new(G_CHECKSUM_SHA256);
+        email->sha256[1] = g_checksum_new(G_CHECKSUM_SHA256);
+    }
+
+    DLL_INIT(s_, &(email->boundaries));
+
+    arkime_parsers_register(session, smtp_parser, email, smtp_free);
+}
+/******************************************************************************/
+// Whether a banner has the 4 letter word, in any case and with or without a leading e, as a
+// word of its own. Inside a host name doesn't count, an FTP server can be named after one
+LOCAL gboolean smtp_banner_word(const uint8_t *data, int len, const char *word)
+{
+    for (int i = 0; i + 4 <= len; i++) {
+        if (strncasecmp((const char *)data + i, word, 4) != 0)
+            continue;
+
+        int start = i;
+        if (start > 0 && tolower(data[start - 1]) == 'e')
+            start--;
+
+        if ((start == 0 || isspace(data[start - 1])) && (i + 4 == len || isspace(data[i + 4])))
+            return TRUE;
+    }
+    return FALSE;
+}
+/******************************************************************************/
 LOCAL void smtp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
     if (len < 5)
         return;
 
-    if (memcmp("HELO ", data, 5) == 0 ||
-        memcmp("EHLO ", data, 5) == 0 ||
+    // Commands are case insensitive, a banner has to say SMTP, or smtp or esmtp as a word
+    if (strncasecmp("HELO ", (const char *)data, 5) == 0 ||
+        strncasecmp("EHLO ", (const char *)data, 5) == 0 ||
         ((memcmp("220 ", data, 4) == 0 || memcmp("220-", data, 4) == 0) &&
-         g_strstr_len((char *)data, len, "SMTP") != 0)) {
+         (g_strstr_len((const char *)data, len, "SMTP") != NULL || smtp_banner_word(data, len, "smtp")))) {
+        smtp_register(session);
+    }
+}
+/******************************************************************************/
+// On the SMTP ports a session that starts with a reply or a command is SMTP,
+// that covers servers that greet with a rejection such as 554 or 421, banners
+// that don't mention SMTP, and captures that missed the start of the session
+LOCAL void smtp_port_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
+{
+    static const char *commands[] = {"HELO", "EHLO", "MAIL", "RCPT", "DATA", "RSET", "QUIT", "NOOP", "VRFY", "EXPN",
+                                     "AUTH", "BDAT", "ETRN", "STARTTLS", NULL
+                                    };
 
-        if (arkime_session_has_protocol(session, "smtp"))
+    if (len < 4 || arkime_session_has_protocol(session, "smtp"))
+        return;
+
+    if (data[0] >= '2' && data[0] <= '5' && isdigit(data[1]) && isdigit(data[2]) && (data[3] == ' ' || data[3] == '-')) {
+        smtp_register(session);
+        return;
+    }
+
+    for (int i = 0; commands[i]; i++) {
+        int clen = strlen(commands[i]);
+        if (len > clen && strncasecmp(commands[i], (const char *)data, clen) == 0 &&
+            (data[clen] == ' ' || data[clen] == '\r' || data[clen] == '\n')) {
+            smtp_register(session);
             return;
-
-        arkime_session_add_protocol(session, "smtp");
-
-        SMTPInfo_t *email = ARKIME_TYPE_ALLOC0(SMTPInfo_t);
-
-        email->line[0] = g_string_sized_new(100);
-        email->line[1] = g_string_sized_new(100);
-
-        MD5_Init(&email->md5Ctx[0]);
-        MD5_Init(&email->md5Ctx[1]);
-        if (config.supportSha256) {
-            email->sha256[0] = g_checksum_new(G_CHECKSUM_SHA256);
-            email->sha256[1] = g_checksum_new(G_CHECKSUM_SHA256);
         }
-
-        DLL_INIT(s_, &(email->boundaries));
-
-        arkime_parsers_register(session, smtp_parser, email, smtp_free);
     }
 }
 /******************************************************************************/
@@ -1147,6 +1237,12 @@ void arkime_parser_init()
                                      ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
                                      (char *)NULL);
 
+    replyField = arkime_field_define("email", "termfield",
+                                     "email.reply", "Server Reply", "email.reply",
+                                     "SMTP server reply lines to MAIL, RCPT and DATA",
+                                     ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                     (char *)NULL);
+
     helloField = arkime_field_define("email", "lotermfield",
                                      "email.smtp-hello", "SMTP Hello", "email.smtpHello",
                                      "SMTP HELO/EHLO",
@@ -1166,8 +1262,44 @@ void arkime_parser_init()
     arkime_config_add_header(&emailHeaders, "received", receivedField);
     arkime_config_load_header("headers-email", "email", "Email header ", "email.", NULL, "email.header-", &emailHeaders, 0);
 
+    // Built in after the config so an existing [headers-email] definition keeps its field
+    ArkimeString_t *hstring;
+    HASH_FIND(s_, emailHeaders, "date", hstring);
+    if (!hstring) {
+        dateField = arkime_field_define("email", "termfield",
+                                        "email.date", "Date", "email.date",
+                                        "Email Date header",
+                                        ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                        (char *)NULL);
+        arkime_config_add_header(&emailHeaders, "date", dateField);
+    }
+
+    HASH_FIND(s_, emailHeaders, "reply-to", hstring);
+    if (!hstring) {
+        replyToField = arkime_field_define("email", "lotermfield",
+                                           "email.reply-to", "Reply-To", "email.replyTo",
+                                           "Email Reply-To address",
+                                           ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                           (char *)NULL);
+        arkime_config_add_header(&emailHeaders, "reply-to", replyToField);
+    }
+
+    HASH_FIND(s_, emailHeaders, "in-reply-to", hstring);
+    if (!hstring) {
+        inReplyToField = arkime_field_define("email", "termfield",
+                                             "email.in-reply-to", "In-Reply-To", "email.inReplyTo",
+                                             "Email In-Reply-To header",
+                                             ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                             (char *)NULL);
+        arkime_config_add_header(&emailHeaders, "in-reply-to", inReplyToField);
+    }
+
     arkime_parsers_classifier_register_tcp("smtp", NULL, 0, (uint8_t *)"HELO", 4, smtp_classify);
     arkime_parsers_classifier_register_tcp("smtp", NULL, 0, (uint8_t *)"EHLO", 4, smtp_classify);
+    arkime_parsers_classifier_register_tcp("smtp", NULL, 0, (uint8_t *)"helo", 4, smtp_classify);
+    arkime_parsers_classifier_register_tcp("smtp", NULL, 0, (uint8_t *)"ehlo", 4, smtp_classify);
+    arkime_parsers_classifier_register_port("smtp", NULL, 25, ARKIME_PARSERS_PORT_TCP, smtp_port_classify);
+    arkime_parsers_classifier_register_port("smtp", NULL, 587, ARKIME_PARSERS_PORT_TCP, smtp_port_classify);
     arkime_parsers_classifier_register_tcp("smtp", NULL, 0, (uint8_t *)"220 ", 4, smtp_classify);
     arkime_parsers_classifier_register_tcp("smtp", NULL, 0, (uint8_t *)"220-", 4, smtp_classify);
 }

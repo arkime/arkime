@@ -1,0 +1,255 @@
+{
+  "en": {
+    "groups": {
+      "bacnet": "BACnet"
+    },
+    "fields": {
+      "bacnet.apdu-type": {
+        "name": "APDU Type"
+      },
+      "bacnet.function": {
+        "name": "Function"
+      },
+      "bacnet.object-name": {
+        "name": "Object Name"
+      },
+      "bacnet.service": {
+        "name": "Service"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "bacnet": "BACnet"
+    },
+    "fields": {
+      "bacnet.apdu-type": {
+        "name": "APDU-Typ",
+        "help": "BACnet-APDU-Typ"
+      },
+      "bacnet.function": {
+        "name": "Funktion",
+        "help": "BACnet-BVLC-Funktion"
+      },
+      "bacnet.object-name": {
+        "name": "Objektname",
+        "help": "BACnet-Objektname"
+      },
+      "bacnet.service": {
+        "name": "Dienst",
+        "help": "BACnet-APDU-Dienst"
+      }
+    },
+    "strings": {
+      "bacnet.title": "BACnet"
+    }
+  },
+  "es": {
+    "groups": {
+      "bacnet": "BACnet"
+    },
+    "fields": {
+      "bacnet.apdu-type": {
+        "name": "Tipo de APDU",
+        "help": "Tipo de APDU de BACnet"
+      },
+      "bacnet.function": {
+        "name": "Función",
+        "help": "Función BVLC de BACnet"
+      },
+      "bacnet.object-name": {
+        "name": "Nombre de objeto",
+        "help": "Nombre de objeto de BACnet"
+      },
+      "bacnet.service": {
+        "name": "Servicio",
+        "help": "Servicio APDU de BACnet"
+      }
+    },
+    "strings": {
+      "bacnet.title": "BACnet"
+    }
+  },
+  "et": {
+    "groups": {
+      "bacnet": "BACnet"
+    },
+    "fields": {
+      "bacnet.apdu-type": {
+        "name": "APDU tüüp",
+        "help": "BACnet APDU tüüp"
+      },
+      "bacnet.function": {
+        "name": "Funktsioon",
+        "help": "BACnet BVLC funktsioon"
+      },
+      "bacnet.object-name": {
+        "name": "Objekti nimi",
+        "help": "BACneti objekti nimi"
+      },
+      "bacnet.service": {
+        "name": "Teenus",
+        "help": "BACnet APDU teenus"
+      }
+    },
+    "strings": {
+      "bacnet.title": "BACnet"
+    }
+  },
+  "fr": {
+    "groups": {
+      "bacnet": "BACnet"
+    },
+    "fields": {
+      "bacnet.apdu-type": {
+        "name": "Type d'APDU",
+        "help": "Type d'APDU BACnet"
+      },
+      "bacnet.function": {
+        "name": "Fonction",
+        "help": "Fonction BVLC BACnet"
+      },
+      "bacnet.object-name": {
+        "name": "Nom d'objet",
+        "help": "Nom d'objet BACnet"
+      },
+      "bacnet.service": {
+        "name": "Service",
+        "help": "Service APDU BACnet"
+      }
+    },
+    "strings": {
+      "bacnet.title": "BACnet"
+    }
+  },
+  "ja": {
+    "groups": {
+      "bacnet": "BACnet"
+    },
+    "fields": {
+      "bacnet.apdu-type": {
+        "name": "APDU タイプ",
+        "help": "BACnet APDU タイプ"
+      },
+      "bacnet.function": {
+        "name": "ファンクション",
+        "help": "BACnet BVLC ファンクション"
+      },
+      "bacnet.object-name": {
+        "name": "オブジェクト名",
+        "help": "BACnet オブジェクト名"
+      },
+      "bacnet.service": {
+        "name": "サービス",
+        "help": "BACnet APDU サービス"
+      }
+    },
+    "strings": {
+      "bacnet.title": "BACnet"
+    }
+  },
+  "ko": {
+    "groups": {
+      "bacnet": "BACnet"
+    },
+    "fields": {
+      "bacnet.apdu-type": {
+        "name": "APDU 유형",
+        "help": "BACnet APDU 유형"
+      },
+      "bacnet.function": {
+        "name": "기능",
+        "help": "BACnet BVLC 기능"
+      },
+      "bacnet.object-name": {
+        "name": "객체 이름",
+        "help": "BACnet 객체 이름"
+      },
+      "bacnet.service": {
+        "name": "서비스",
+        "help": "BACnet APDU 서비스"
+      }
+    },
+    "strings": {
+      "bacnet.title": "BACnet"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "bacnet": "BACnet"
+    },
+    "fields": {
+      "bacnet.apdu-type": {
+        "name": "Tipo de APDU",
+        "help": "Tipo de APDU BACnet"
+      },
+      "bacnet.function": {
+        "name": "Função",
+        "help": "Função BVLC BACnet"
+      },
+      "bacnet.object-name": {
+        "name": "Nome do objeto",
+        "help": "Nome do objeto BACnet"
+      },
+      "bacnet.service": {
+        "name": "Serviço",
+        "help": "Serviço APDU BACnet"
+      }
+    },
+    "strings": {
+      "bacnet.title": "BACnet"
+    }
+  },
+  "zh": {
+    "groups": {
+      "bacnet": "BACnet"
+    },
+    "fields": {
+      "bacnet.apdu-type": {
+        "name": "APDU 类型",
+        "help": "BACnet APDU 类型"
+      },
+      "bacnet.function": {
+        "name": "功能",
+        "help": "BACnet BVLC 功能"
+      },
+      "bacnet.object-name": {
+        "name": "对象名称",
+        "help": "BACnet 对象名称"
+      },
+      "bacnet.service": {
+        "name": "服务",
+        "help": "BACnet APDU 服务"
+      }
+    },
+    "strings": {
+      "bacnet.title": "BACnet"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "bacnet": "ACnetbay"
+    },
+    "fields": {
+      "bacnet.apdu-type": {
+        "name": "APDUway Etypay",
+        "help": "ACnetbay APDUway etypay"
+      },
+      "bacnet.function": {
+        "name": "Unctionfay",
+        "help": "ACnetbay BVLCay unctionfay"
+      },
+      "bacnet.object-name": {
+        "name": "Objectway Amenay",
+        "help": "ACnetbay objectway amenay"
+      },
+      "bacnet.service": {
+        "name": "Ervicesay",
+        "help": "ACnetbay APDUway ervicesay"
+      }
+    },
+    "strings": {
+      "bacnet.title": "ACnetbay"
+    }
+  }
+}
