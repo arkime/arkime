@@ -31,7 +31,8 @@ export default {
     return await fetchWrapper({ url: 'source/' + sourceName + '/put', method: 'PUT', data: { raw: data, configCode } });
   },
   getSourceDisplay: async function (sourceName) {
-    return await fetchWrapper({ url: 'dump/' + sourceName, headers: { 'Content-Type': 'text/plain' } });
+    // a dump is a list of objects with no enclosing array, sent as application/json
+    return await fetchWrapper({ url: 'dump/' + sourceName, headers: { 'Content-Type': 'text/plain' }, asText: true });
   },
   saveCurrConfig: async function (config, configCode) {
     return await fetchWrapper({ url: 'config/save', method: 'PUT', data: { config, configCode } });

@@ -113,7 +113,8 @@
     "percent": "パーセント",
     "notifierCount": "通知なし | 1 つの通知設定で通知中 | {count} つの通知設定で通知中",
     "retry": "再試行",
-    "youCanceledSearch": "検索をキャンセルしました"
+    "youCanceledSearch": "検索をキャンセルしました",
+    "now": "現在"
   },
   "navigation": {
     "arkime": "Arkime",
@@ -851,7 +852,16 @@
         "importInvalid": "無効なダッシュボードファイル"
       },
       "exportChartFailed": "チャートの PNG エクスポートに失敗しました",
-      "exportSummaryFailed": "サマリーの PNG エクスポートに失敗しました"
+      "exportSummaryFailed": "サマリーの PNG エクスポートに失敗しました",
+      "palettes": {
+        "rainbow": "レインボー",
+        "tableau10": "Tableau",
+        "category10": "カテゴリ",
+        "viridis": "Viridis",
+        "cool": "クール",
+        "warm": "ウォーム",
+        "spectral": "スペクトル"
+      }
     },
     "exports": {
       "filename": "ファイル名",
@@ -2364,7 +2374,14 @@
       "ackSelectedErr": "{count} 件の問題を承認できません",
       "ignoreSelectedErr": "{count} 件の問題を無視できません",
       "unignoreSelectedErr": "{count} 件の問題の無視を解除できません",
-      "fetchErr": "問題の取得エラー。以下の問題は古い可能性があります"
+      "fetchErr": "問題の取得エラー。以下の問題は古い可能性があります",
+      "desc-esRed": "ES のステータスが Red",
+      "desc-esDown": "ES に到達できない",
+      "desc-esDropped": "キャプチャノードが ES に過負荷をかけている",
+      "desc-outOfDate": "キャプチャノードがチェックインしていない",
+      "desc-noPackets": "キャプチャノードの受信パケットが少ない",
+      "desc-lowDiskSpace": "キャプチャノードのディスク空き容量が少ない",
+      "desc-lowDiskSpaceES": "ES ノードのディスク空き容量が少ない"
     },
     "settings": {
       "title": "Parliament 設定",
@@ -2887,7 +2904,8 @@
       "fetchFilesErr": "WISE からのソースファイルの取得エラー。",
       "noConfigErr": "WISE の設定が存在しません。ファイルより先に設定を保存してください！",
       "saveFileErr": "{source} の WISE ソースファイルの保存エラー。",
-      "fetchDisplayErr": "WISE からのソース表示の取得エラー。"
+      "fetchDisplayErr": "WISE からのソース表示の取得エラー。",
+      "display": "表示"
     },
     "nav": {
       "refreshEvery": "データ更新間隔"
@@ -3128,7 +3146,8 @@
       "notAllowedDisableTotp": "{role} の TOTP の無効化は許可されていません",
       "totpDisabled": "二要素認証を無効にしました",
       "totpDisableFailed": "二要素認証を無効にできませんでした",
-      "permissionDenied": "権限がありません"
+      "permissionDenied": "権限がありません",
+      "dismissMessageFailed": "メッセージを非表示にできませんでした"
     },
     "viewer": {
       "missingToken": "トークンが未入力です",
@@ -3211,7 +3230,16 @@
       "badSaveId": "無効なsaveId",
       "percentilesMultiES": "クラスターをまたぐパーセンタイルはサポートされていません",
       "badScrubType": "スクラブの種類が正しくありません",
-      "scrubFailed": "セッションのスクラブエラー"
+      "scrubFailed": "セッションのスクラブエラー",
+      "deleteAllComplete": "{count} 件のセッションの PCAP と SPI を削除しました。OpenSearch/Elasticsearch が SPI の削除を完了するまで 60 秒お待ちください。",
+      "deleteSpiComplete": "{count} 件のセッションの SPI を削除しました。OpenSearch/Elasticsearch が SPI の削除を完了するまで 60 秒お待ちください。",
+      "scrubComplete": "{count} 件のセッションの PCAP をスクラブしました",
+      "sendComplete": "{count} 件のセッションを送信しました",
+      "detailLookupFailed": "セッション {id} の詳細データを取得できませんでした",
+      "tsharkNotConfigured": "このビューアでは tshark が設定されていません",
+      "tsharkBusy": "実行中の tshark リクエストが多すぎます (最大 {max})",
+      "errorCreatingPcap": "pcap の作成エラー",
+      "errorWritingPcap": "pcap の書き込みエラー"
     },
     "stats": {
       "noResults": "結果がありません",
@@ -3240,7 +3268,40 @@
       "nodeExclusionFailed": "ノードの除外に失敗しました",
       "unknownIncludeType": "不明な包含タイプ",
       "nodeIncluded": "ノードを正常に包含しました",
-      "nodeInclusionFailed": "ノードの包含に失敗しました"
+      "nodeInclusionFailed": "ノードの包含に失敗しました",
+      "queryKilled": "クエリを停止しました",
+      "queryNotFound": "クエリが見つかりません",
+      "tableNotFound": "テーブルが見つかりません",
+      "tableActionDone": "{action} が完了しました",
+      "tableActionStarted": "{action} を開始しました",
+      "regexError": "正規表現エラー：{error}",
+      "noDataNodes": "クラスター内にデータノードが見つかりません",
+      "shardAssigned": "シャード {index}:{shard} はノード {node} に状態 {state} で割り当てられています。割り当て済みのシャードはこの API では削除できません。",
+      "shardDeleteFailed": "シャード {index}:{shard} の削除に失敗しました",
+      "invalidShard": "無効なシャード番号：{shard}"
+    },
+    "featherprint": {
+      "needAckPermission": "Featherprint アラートを承認する権限が必要です",
+      "dbVersionRequired": "featherprint にはデータベースバージョン {version} が必要です。'db/db.pl <host:port> upgrade' を実行してください",
+      "invalidIp": "無効な IP",
+      "ipOrCidr": "ip は正確な IP または CIDR である必要があります",
+      "notFound": "見つかりません"
+    },
+    "notifiers": {
+      "retrieveFailed": "通知設定の取得エラー",
+      "createFailed": "通知設定の作成エラー",
+      "updateFailed": "通知設定の更新エラー",
+      "deleteFailed": "通知設定の削除エラー",
+      "notFound": "通知設定が見つかりません",
+      "testFailed": "アラートのテストエラー：{error}"
+    },
+    "viewConfig": {
+      "totpRequired": "TOTP コードが必要です",
+      "totpTooMany": "試行回数が多すぎます。しばらくしてからもう一度お試しください",
+      "totpInvalid": "TOTP コードが無効です",
+      "nodeFetchFailed": "ノード {node} からの設定の取得エラー",
+      "nodeBadResponse": "ノード {node} からの設定応答が不正です",
+      "nodeNoConfig": "ノード {node} が設定を返しませんでした"
     }
   },
   "updateCheck": {

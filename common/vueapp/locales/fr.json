@@ -113,7 +113,8 @@
     "percent": "pourcentage",
     "notifierCount": "Pas de notification | Notification sur 1 notificateur | Notification sur {count} notificateurs",
     "retry": "Réessayer",
-    "youCanceledSearch": "Vous avez annulé la recherche"
+    "youCanceledSearch": "Vous avez annulé la recherche",
+    "now": "Maintenant"
   },
   "navigation": {
     "arkime": "Arkime",
@@ -851,7 +852,16 @@
         "importInvalid": "Fichier de tableau de bord invalide"
       },
       "exportChartFailed": "Échec de l'export du graphique en PNG",
-      "exportSummaryFailed": "Échec de l'export du résumé en PNG"
+      "exportSummaryFailed": "Échec de l'export du résumé en PNG",
+      "palettes": {
+        "rainbow": "Arc-en-ciel",
+        "tableau10": "Tableau",
+        "category10": "Catégorie",
+        "viridis": "Viridis",
+        "cool": "Froid",
+        "warm": "Chaud",
+        "spectral": "Spectral"
+      }
     },
     "exports": {
       "filename": "Nom de fichier",
@@ -2364,7 +2374,14 @@
       "ackSelectedErr": "Impossible d'acquitter {count} problèmes",
       "ignoreSelectedErr": "Impossible d'ignorer {count} problèmes",
       "unignoreSelectedErr": "Impossible de cesser d'ignorer {count} problèmes",
-      "fetchErr": "Erreur lors de la récupération des problèmes. Les problèmes ci-dessous sont probablement obsolètes"
+      "fetchErr": "Erreur lors de la récupération des problèmes. Les problèmes ci-dessous sont probablement obsolètes",
+      "desc-esRed": "l'état d'ES est rouge",
+      "desc-esDown": "ES est injoignable",
+      "desc-esDropped": "le nœud de capture surcharge ES",
+      "desc-outOfDate": "le nœud de capture ne s'est pas enregistré",
+      "desc-noPackets": "le nœud de capture ne reçoit pas beaucoup de paquets",
+      "desc-lowDiskSpace": "le nœud de capture manque d'espace disque",
+      "desc-lowDiskSpaceES": "le nœud ES manque d'espace disque"
     },
     "settings": {
       "title": "Paramètres Parliament",
@@ -2887,7 +2904,8 @@
       "fetchFilesErr": "Erreur lors de la récupération des fichiers source de WISE.",
       "noConfigErr": "La configuration WISE n'existe pas. Enregistrez la configuration avant le fichier !",
       "saveFileErr": "Erreur lors de l'enregistrement du fichier source WISE pour {source}.",
-      "fetchDisplayErr": "Erreur lors de la récupération de l'affichage de la source de WISE."
+      "fetchDisplayErr": "Erreur lors de la récupération de l'affichage de la source de WISE.",
+      "display": "Afficher"
     },
     "nav": {
       "refreshEvery": "Actualiser les Données Toutes les"
@@ -3128,7 +3146,8 @@
       "notAllowedDisableTotp": "Désactivation de TOTP pour {role} non autorisée",
       "totpDisabled": "Authentification à deux facteurs désactivée avec succès",
       "totpDisableFailed": "Échec de la désactivation de l'authentification à deux facteurs",
-      "permissionDenied": "Permission refusée"
+      "permissionDenied": "Permission refusée",
+      "dismissMessageFailed": "Erreur lors du rejet du message"
     },
     "viewer": {
       "missingToken": "Jeton manquant",
@@ -3211,7 +3230,16 @@
       "badSaveId": "saveId invalide",
       "percentilesMultiES": "Les centiles ne sont pas pris en charge entre clusters",
       "badScrubType": "Type de nettoyage invalide",
-      "scrubFailed": "Erreur lors du nettoyage de la session"
+      "scrubFailed": "Erreur lors du nettoyage de la session",
+      "deleteAllComplete": "Suppression du PCAP et du SPI de {count} sessions terminée. Laissez 60 secondes à OpenSearch/Elasticsearch pour terminer la suppression du SPI.",
+      "deleteSpiComplete": "Suppression du SPI de {count} sessions terminée. Laissez 60 secondes à OpenSearch/Elasticsearch pour terminer la suppression du SPI.",
+      "scrubComplete": "Nettoyage du PCAP de {count} sessions terminé",
+      "sendComplete": "Envoi de {count} sessions terminé",
+      "detailLookupFailed": "Impossible de récupérer les données détaillées de la session {id}",
+      "tsharkNotConfigured": "tshark n'est pas configuré sur ce viewer",
+      "tsharkBusy": "Trop de requêtes tshark en cours, {max} au maximum",
+      "errorCreatingPcap": "Erreur lors de la création du pcap",
+      "errorWritingPcap": "Erreur lors de l'écriture du pcap"
     },
     "stats": {
       "noResults": "Aucun résultat",
@@ -3240,7 +3268,40 @@
       "nodeExclusionFailed": "Échec de l'exclusion du nœud",
       "unknownIncludeType": "Type d'inclusion inconnu",
       "nodeIncluded": "Nœud inclus avec succès",
-      "nodeInclusionFailed": "Échec de l'inclusion du nœud"
+      "nodeInclusionFailed": "Échec de l'inclusion du nœud",
+      "queryKilled": "Requête arrêtée",
+      "queryNotFound": "Requête introuvable",
+      "tableNotFound": "Table introuvable",
+      "tableActionDone": "{action} terminé",
+      "tableActionStarted": "{action} démarré",
+      "regexError": "Erreur d'expression régulière : {error}",
+      "noDataNodes": "Aucun nœud de données trouvé dans le cluster",
+      "shardAssigned": "Le shard {index}:{shard} est assigné au nœud {node} avec l'état {state}. Impossible de supprimer des shards assignés via cette API.",
+      "shardDeleteFailed": "Échec de la suppression du shard {index}:{shard}",
+      "invalidShard": "Numéro de shard invalide : {shard}"
+    },
+    "featherprint": {
+      "needAckPermission": "Autorisation requise pour acquitter les alertes featherprint",
+      "dbVersionRequired": "featherprint nécessite la version {version} de la base de données, exécutez 'db/db.pl <host:port> upgrade'",
+      "invalidIp": "IP invalide",
+      "ipOrCidr": "ip doit être une IP exacte ou un CIDR",
+      "notFound": "Introuvable"
+    },
+    "notifiers": {
+      "retrieveFailed": "Erreur lors de la récupération des notificateurs",
+      "createFailed": "Erreur lors de la création du notificateur",
+      "updateFailed": "Erreur lors de la mise à jour du notificateur",
+      "deleteFailed": "Erreur lors de la suppression du notificateur",
+      "notFound": "Notificateur introuvable",
+      "testFailed": "Erreur lors du test de l'alerte : {error}"
+    },
+    "viewConfig": {
+      "totpRequired": "Code TOTP requis",
+      "totpTooMany": "Trop de tentatives, réessayez plus tard",
+      "totpInvalid": "Code TOTP invalide",
+      "nodeFetchFailed": "Erreur lors de la récupération de la configuration du nœud {node}",
+      "nodeBadResponse": "Réponse de configuration incorrecte du nœud {node}",
+      "nodeNoConfig": "Le nœud {node} n'a pas renvoyé sa configuration"
     }
   },
   "updateCheck": {

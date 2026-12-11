@@ -49,10 +49,12 @@ const FIELDS = [{
   description: 'Priority: -2 (no notification), -1 (quiet), 0 (normal), 1 (high, bypasses quiet hours), or 2 (emergency, repeats until acknowledged) (default: 0)'
 }, {
   name: 'retry',
-  description: `Emergency priority only, seconds between repeats, at least ${MIN_RETRY} (default: ${DEFAULT_RETRY})`
+  description: `Emergency priority only, seconds between repeats, at least ${MIN_RETRY} (default: ${DEFAULT_RETRY})`,
+  descriptionParams: { min: MIN_RETRY, default: DEFAULT_RETRY }
 }, {
   name: 'expire',
-  description: `Emergency priority only, seconds to keep repeating, at most ${MAX_EXPIRE} and at most ${MAX_REPEATS} times retry since Pushover stops after ${MAX_REPEATS} repeats (default: the longest allowed)`
+  description: `Emergency priority only, seconds to keep repeating, at most ${MAX_EXPIRE} and at most ${MAX_REPEATS} times retry since Pushover stops after ${MAX_REPEATS} repeats (default: the longest allowed)`,
+  descriptionParams: { max: MAX_EXPIRE, repeats: MAX_REPEATS }
 }, {
   name: 'sound',
   description: 'Sound name, such as pushover, siren, persistent, or none, or a custom sound (default: the user\'s default sound)'

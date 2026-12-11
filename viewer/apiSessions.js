@@ -3260,7 +3260,7 @@ class SessionAPIs {
     Db.getSession(req.params.id, options, (err, session) => {
       if (err || !session.found) {
         console.log("Couldn't look up detail data, error for session %s Error: ", ArkimeUtil.safeStr(req.params.id), err);
-        return res.serverError(500, "Couldn't look up detail data for session " + ArkimeUtil.safeStr(req.params.id));
+        return res.serverError(500, "Couldn't look up detail data for session " + ArkimeUtil.safeStr(req.params.id), 'api.sessions.detailLookupFailed', { id: ArkimeUtil.safeStr(req.params.id) });
       }
 
       session = session.fields;
@@ -3448,7 +3448,7 @@ class SessionAPIs {
 
     if (!internals.tsharkPath) {
       res.status(503);
-      return res.end(JSON.stringify({ success: false, text: 'tshark not configured on this viewer' }));
+      return res.end(JSON.stringify({ success: false, text: 'tshark not configured on this viewer', i18n: 'api.sessions.tsharkNotConfigured' }));
     }
 
     // Express decodes %2F/%23/%3F in params; on the remote path they would turn
@@ -3464,7 +3464,7 @@ class SessionAPIs {
     if (internals.tsharkRunning >= internals.tsharkMaxConcurrent) {
       res.status(503);
       res.set('Retry-After', '2');
-      return res.end(JSON.stringify({ success: false, text: `too many tshark requests in flight, max ${internals.tsharkMaxConcurrent}` }));
+      return res.end(JSON.stringify({ success: false, text: `too many tshark requests in flight, max ${internals.tsharkMaxConcurrent}`, i18n: 'api.sessions.tsharkBusy', i18nParams: { max: internals.tsharkMaxConcurrent } }));
     }
     internals.tsharkRunning++;
     let slotHeld = true;
@@ -5190,14 +5190,18 @@ class SessionAPIs {
     function sendResult(total) {
       Db.refresh('sessions*');
       let text;
+      let i18n;
       if (whatToRemove === 'all') {
         text = `Deletion PCAP and SPI of ${total} sessions complete. Give OpenSearch/Elasticsearch 60 seconds to complete SPI deletion.`;
+        i18n = 'api.sessions.deleteAllComplete';
       } else if (whatToRemove === 'spi') {
         text = `Deletion SPI of ${total} sessions complete. Give OpenSearch/Elasticsearch 60 seconds to complete SPI deletion.`;
+        i18n = 'api.sessions.deleteSpiComplete';
       } else {
         text = `Scrubbing PCAP of ${total} sessions complete`;
+        i18n = 'api.sessions.scrubComplete';
       }
-      res.end(JSON.stringify({ success: true, text }));
+      res.end(JSON.stringify({ success: true, text, i18n, i18nParams: { count: total } }));
     }
 
     if (req.body.ids) {
@@ -5341,7 +5345,9 @@ class SessionAPIs {
     function sendResult(total) {
       return res.end(JSON.stringify({
         success: true,
-        text: 'Sending of ' + total + ' sessions complete'
+        text: 'Sending of ' + total + ' sessions complete',
+        i18n: 'api.sessions.sendComplete',
+        i18nParams: { count: total }
       }));
     }
 
@@ -5425,7 +5431,7 @@ class SessionAPIs {
         console.log(`ERROR - ${req.method} /api/sessions/receive ${saveId}`, util.inspect(err, false, 50));
         saveId.inProgress = 0;
         req.resume();
-        if (!res.headersSent) { res.send({ success: false, text: 'Error creating pcap' }); }
+        if (!res.headersSent) { res.send({ success: false, text: 'Error creating pcap', i18n: 'api.sessions.errorCreatingPcap' }); }
       }
     }
 
@@ -5546,7 +5552,7 @@ class SessionAPIs {
       }
       file.end(async (err) => {
         if (err) {
-          return res.send({ success: false, text: 'Error writing pcap' });
+          return res.send({ success: false, text: 'Error writing pcap', i18n: 'api.sessions.errorWritingPcap' });
         }
         return res.send({ success: await saveSession() });
       });

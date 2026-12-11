@@ -232,11 +232,11 @@ eq_or_diff($result->{notifier}->{fields}->[0]->{value}, "https://hooks.slack.com
 
 # can issue notification
 $result = parliamentPostToken("/parliament/api/notifier/$id/test?arkimeRegressionUser=parliamentAdminP", '{}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"text": "Successfully issued alert using the Slack notifier.", "success": true}'));
+eq_or_diff($result, from_json('{"text": "Successfully issued alert using the Slack notifier.", "i18n": "settings.notifiers.successTest", "success": true}'));
 
 # can delete notifier
 $result = parliamentDeleteToken("/parliament/api/notifier/$id?arkimeRegressionUser=parliamentAdminP", $parliamentAdminToken);
-eq_or_diff($result, from_json('{"text": "Deleted notifier successfully", "success": true}'));
+eq_or_diff($result, from_json('{"text": "Deleted notifier successfully", "i18n": "settings.notifiers.successDelete", "success": true}'));
 
 # Create group no title
 $result = parliamentPostToken("/parliament/api/groups?arkimeRegressionUser=parliamentAdminP", '{}', $parliamentAdminToken);

@@ -165,15 +165,21 @@ SPDX-License-Identifier: Apache-2.0
           </div>
 
           <div v-if="configDefs[selectedSourceSplit].editable || configDefs[selectedSourceSplit].displayable">
-            <v-radio-group
+            <v-btn-toggle
               v-model="configViewSelected"
-              @input="configViewChanged"
-              :options="configViews"
-              buttons
-              button-color="secondary"
+              @update:model-value="configViewChanged"
+              mandatory
+              density="compact"
+              divided
               variant="outlined"
-              size="md"
-              name="radio-btn-outline" />
+              color="secondary">
+              <v-btn
+                v-for="view in configViews"
+                :key="view.value"
+                :value="view.value">
+                {{ view.text }}
+              </v-btn>
+            </v-btn-toggle>
             <v-checkbox
               switch
               v-model="showPrettyJSON"
@@ -727,14 +733,14 @@ export default {
       return this.currFile === this.currFileBefore;
     },
     configViews: function () {
-      const views = [{ text: 'Config', value: 'config' }];
+      const views = [{ text: this.$t('navigation.config'), value: 'config' }];
 
       if (this.configDefs[this.selectedSourceSplit].editable) {
-        views.push({ text: 'Edit', value: 'edit' });
+        views.push({ text: this.$t('common.edit'), value: 'edit' });
       }
 
       if (this.configDefs[this.selectedSourceSplit].displayable) {
-        views.push({ text: 'Display', value: 'display' });
+        views.push({ text: this.$t('wise.config.display'), value: 'display' });
       }
 
       return views;

@@ -258,7 +258,7 @@ SKIP: {
     is($shards->{i18n}, "api.stats.noResults", "unknown cluster esshards no results i18n");
 
     $result = viewerPostToken("/api/esshards/theindex/0/delete", "", $token);
-    eq_or_diff($result, from_json('{"success": false, "text": "Deleting shard theindex:0 failed"}'), "esshard: delete failed");
+    eq_or_diff($result, from_json('{"success": false, "text": "Deleting shard theindex:0 failed", "i18n": "api.stats.shardDeleteFailed", "i18nParams": {"index": "theindex", "shard": "0"}}'), "esshard: delete failed");
 
     $result = viewerPostToken("/api/esshards/theindex/theshard/delete?arkimeRegressionUser=test1", "", $test1Token);
     eq_or_diff($result, from_json('{"success": false, "text": "You do not have permission to access this resource", "i18n": "api.viewer.noPermission"}'), "esshard: delete not admin");
@@ -268,7 +268,7 @@ SKIP: {
     is($result->{i18n}, "api.stats.missingCluster", "esshard: delete missing cluster i18n");
 
     $result = multiPostToken("/api/esshards/theindex/0/delete?cluster=unknown", "", $token);
-    eq_or_diff($result, from_json('{"success": false, "text": "Deleting shard theindex:0 failed"}'));
+    eq_or_diff($result, from_json('{"success": false, "text": "Deleting shard theindex:0 failed", "i18n": "api.stats.shardDeleteFailed", "i18nParams": {"index": "theindex", "shard": "0"}}'));
 
     $result = multiPostToken("/api/esshards/theindex/theshard/delete?arkimeRegressionUser=test1&cluster=unknown", "", $test1Token);
     eq_or_diff($result, from_json('{"success": false, "text": "You do not have permission to access this resource", "i18n": "api.viewer.noPermission"}'), "esshard: delete not admin");

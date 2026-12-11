@@ -383,13 +383,45 @@ translations in an `i18n` block, keyed by the English text itself:
 - Field names in widgets come from the field files above, not from here.
 - Dashboards users save from the page are not translated.
 
+## 🔔 Notifier Field Help
+
+A notifier's field help isn't in `locales/*.json` either. Each notifier ships a
+`notifier.<name>.i18n.json` next to its `common/notifier.<name>.js`, so one
+dropped in brings its own translations and no shared file changes:
+
+```json
+{
+  "de": {
+    "syslog": {
+      "fields": {
+        "host": { "help": "Hostname oder IP-Adresse des Syslog-Servers" }
+      }
+    }
+  }
+}
+```
+
+- The second level is the notifier type the file registers (a file can register
+  several, as `notifier.notifme.js` does) and the fields are keyed by field `name`
+- English is the field's `description` in the `.js`, so the file has no `en` block
+- A number the code defines goes in the field's `descriptionParams` and is
+  written `{name}` in each help, which `common/notifier.js` fills when it loads
+  the file (see `retry` in `notifier.pushover.js`)
+- A type can instead set the same `{ "<lang>": { "fields": ... } }` block as
+  `i18n` in its `api.register()` call when it wants to stay one file
+- A language or field with no translation shows the English description
+- `tests/notifierI18n.unit.mjs` (`npm run test:unit`) checks every shipped
+  notifier covers every field in every language
+
 ## 🆕 Adding a Language
 
 A new language needs more than `common/vueapp/locales/<lang>.json`:
 
 1. `common/vueapp/locales/<lang>.json`, with every key in `en.json` at the same line
 2. A `<lang>` block in every `*.i18n.json` (`capture/parsers`, `capture/plugins`,
-   `wiseService`, `db/fields.i18n.json`, `tests/plugins/test.i18n.json` is optional)
+   `wiseService`, `db/fields.i18n.json`, `common/notifier.*.i18n.json`,
+   `tests/plugins/test.i18n.json` is optional), and the language in the `LANGS`
+   list of `tests/notifierI18n.unit.mjs`
 3. A `<lang>` entry in the `i18n` block of every `*.dashboard.json`
    (`release/dashboards`, `capture/plugins`)
 4. The language in the LanguageSwitcher and each application's `main.js`
@@ -433,6 +465,7 @@ arkime/
 ├── capture/plugins/*.i18n.json          # ... per plugin
 ├── wiseService/source.*.i18n.json       # ... per WISE source
 ├── db/fields.i18n.json                  # Base fields and the General view
+├── common/notifier.*.i18n.json          # Notifier field help per notifier
 ├── release/dashboards/*.dashboard.json  # System dashboards, each with an i18n block
 ├── viewer/fieldI18n.js                  # Reads the *.i18n.json files, /api/fields/i18n
 └── viewer/vueapp/src/

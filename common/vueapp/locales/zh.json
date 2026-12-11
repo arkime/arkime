@@ -113,7 +113,8 @@
     "percent": "百分比",
     "notifierCount": "无通知 | 1 个通知器通知中 | {count} 个通知器通知中",
     "retry": "重试",
-    "youCanceledSearch": "您已取消搜索"
+    "youCanceledSearch": "您已取消搜索",
+    "now": "现在"
   },
   "navigation": {
     "arkime": "Arkime",
@@ -851,7 +852,16 @@
         "importInvalid": "无效的仪表板文件"
       },
       "exportChartFailed": "导出图表为 PNG 失败",
-      "exportSummaryFailed": "导出摘要为 PNG 失败"
+      "exportSummaryFailed": "导出摘要为 PNG 失败",
+      "palettes": {
+        "rainbow": "彩虹",
+        "tableau10": "Tableau",
+        "category10": "分类",
+        "viridis": "Viridis",
+        "cool": "冷色",
+        "warm": "暖色",
+        "spectral": "光谱"
+      }
     },
     "exports": {
       "filename": "文件名",
@@ -2364,7 +2374,14 @@
       "ackSelectedErr": "无法确认 {count} 个问题",
       "ignoreSelectedErr": "无法忽略 {count} 个问题",
       "unignoreSelectedErr": "无法取消忽略 {count} 个问题",
-      "fetchErr": "获取问题时出错。下面的问题可能已过时"
+      "fetchErr": "获取问题时出错。下面的问题可能已过时",
+      "desc-esRed": "ES 状态为红色",
+      "desc-esDown": "ES 无法访问",
+      "desc-esDropped": "捕获节点使 ES 过载",
+      "desc-outOfDate": "捕获节点未签入",
+      "desc-noPackets": "捕获节点接收的数据包不多",
+      "desc-lowDiskSpace": "捕获节点磁盘空间不足",
+      "desc-lowDiskSpaceES": "ES 节点磁盘空间不足"
     },
     "settings": {
       "title": "Parliament 设置",
@@ -2887,7 +2904,8 @@
       "fetchFilesErr": "从 WISE 获取源文件时出错。",
       "noConfigErr": "WISE 配置不存在。请先保存配置再保存文件！",
       "saveFileErr": "保存 {source} 的 WISE 源文件时出错。",
-      "fetchDisplayErr": "从 WISE 获取源显示时出错。"
+      "fetchDisplayErr": "从 WISE 获取源显示时出错。",
+      "display": "显示"
     },
     "nav": {
       "refreshEvery": "数据刷新间隔"
@@ -3128,7 +3146,8 @@
       "notAllowedDisableTotp": "不允许禁用 {role} 的 TOTP",
       "totpDisabled": "双因素认证已成功禁用",
       "totpDisableFailed": "禁用双因素认证失败",
-      "permissionDenied": "权限被拒绝"
+      "permissionDenied": "权限被拒绝",
+      "dismissMessageFailed": "关闭消息出错"
     },
     "viewer": {
       "missingToken": "缺少令牌",
@@ -3211,7 +3230,16 @@
       "badSaveId": "无效的 saveId",
       "percentilesMultiES": "不支持跨集群的百分位数",
       "badScrubType": "清除类型无效",
-      "scrubFailed": "清除会话时出错"
+      "scrubFailed": "清除会话时出错",
+      "deleteAllComplete": "已完成 {count} 个会话的 PCAP 和 SPI 删除。请等待 60 秒，让 OpenSearch/Elasticsearch 完成 SPI 删除。",
+      "deleteSpiComplete": "已完成 {count} 个会话的 SPI 删除。请等待 60 秒，让 OpenSearch/Elasticsearch 完成 SPI 删除。",
+      "scrubComplete": "已完成 {count} 个会话的 PCAP 清除",
+      "sendComplete": "已完成 {count} 个会话的发送",
+      "detailLookupFailed": "无法查询会话 {id} 的详细数据",
+      "tsharkNotConfigured": "此查看器未配置 tshark",
+      "tsharkBusy": "正在进行的 tshark 请求过多，最多 {max} 个",
+      "errorCreatingPcap": "创建 pcap 出错",
+      "errorWritingPcap": "写入 pcap 出错"
     },
     "stats": {
       "noResults": "无结果",
@@ -3240,7 +3268,40 @@
       "nodeExclusionFailed": "节点排除失败",
       "unknownIncludeType": "未知的包含类型",
       "nodeIncluded": "节点已成功包含",
-      "nodeInclusionFailed": "节点包含失败"
+      "nodeInclusionFailed": "节点包含失败",
+      "queryKilled": "查询已终止",
+      "queryNotFound": "未找到查询",
+      "tableNotFound": "未找到表",
+      "tableActionDone": "{action} 已完成",
+      "tableActionStarted": "{action} 已开始",
+      "regexError": "正则表达式错误：{error}",
+      "noDataNodes": "集群中未找到数据节点",
+      "shardAssigned": "分片 {index}:{shard} 已分配给节点 {node}，状态为 {state}。无法通过此 API 删除已分配的分片。",
+      "shardDeleteFailed": "删除分片 {index}:{shard} 失败",
+      "invalidShard": "无效的分片编号：{shard}"
+    },
+    "featherprint": {
+      "needAckPermission": "需要权限才能确认 featherprint 告警",
+      "dbVersionRequired": "featherprint 需要数据库版本 {version}，请运行 'db/db.pl <host:port> upgrade'",
+      "invalidIp": "无效的 IP",
+      "ipOrCidr": "ip 必须是确切的 IP 或 CIDR",
+      "notFound": "未找到"
+    },
+    "notifiers": {
+      "retrieveFailed": "获取通知器出错",
+      "createFailed": "创建通知器出错",
+      "updateFailed": "更新通知器出错",
+      "deleteFailed": "删除通知器出错",
+      "notFound": "未找到通知器",
+      "testFailed": "测试告警出错：{error}"
+    },
+    "viewConfig": {
+      "totpRequired": "需要 TOTP 验证码",
+      "totpTooMany": "尝试次数过多，请稍后再试",
+      "totpInvalid": "TOTP 验证码无效",
+      "nodeFetchFailed": "从节点 {node} 获取配置出错",
+      "nodeBadResponse": "节点 {node} 的配置响应无效",
+      "nodeNoConfig": "节点 {node} 未返回其配置"
     }
   },
   "updateCheck": {

@@ -40,7 +40,7 @@ SPDX-License-Identifier: Apache-2.0
                   :key="p.value"
                   :active="colorScheme === p.value"
                   @click="setColorScheme(p.value)">
-                  <v-list-item-title>{{ p.label }}</v-list-item-title>
+                  <v-list-item-title>{{ $te(`sessions.summary.palettes.${p.value}`) ? $t(`sessions.summary.palettes.${p.value}`) : p.label }}</v-list-item-title>
                 </v-list-item>
               </v-list>
             </v-menu>

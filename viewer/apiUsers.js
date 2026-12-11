@@ -143,7 +143,7 @@ class UserAPIs {
       if (!saved) {
         return noteId !== undefined
           ? res.serverError(500, 'Note dismissal failed', 'api.users.dismissNoteFailed')
-          : res.serverError(500, 'Error dismissing message');
+          : res.serverError(500, 'Error dismissing message', 'api.users.dismissMessageFailed');
       }
 
       if (noteId !== undefined) {
