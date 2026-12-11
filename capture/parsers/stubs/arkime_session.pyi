@@ -68,7 +68,7 @@ def incref(session: ArkimeSession) -> None:
     Increment the reference count of a session. Use when storing a session handle for later use
     outside of the callback (e.g., an arkime_http request). Must call decref when done.
     When called from a pre save callback the save waits for the decref. A save callback
-    is too late, there it raises RuntimeError.
+    is too late, since 7.0 it raises RuntimeError there.
 
     Args:
         session: The session object from the classifyCb or parserCb.

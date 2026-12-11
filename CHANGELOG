@@ -37,15 +37,19 @@ NOTICE: Cross-cluster Shortcuts require you to not restart all your viewers at o
 NOTICE: Create a parliament config file before upgrading (see https://arkime.com/settings#parliament and https://arkime.com/faq#how_do_i_upgrade_to_arkime_5)
 
 7.0.0-rc3 2026/12/xx
+## Breaking
+  - #4573 Python scripts each run as their own module, arkime_script_<file name>, they no longer share globals and __name__ is no longer "__main__", import the other script by that name
+  - #4573 Lua and Python scripts can only register callbacks while they load, and a Python memoryview can't be used after the callback it was given to returns, copy it with bytes()
+  - #4573 Python packet set can't change mProtocol, and run_ethernet_cb/run_ip_cb have to be given the callback's packetBytes or a slice of it
+  - #4573 A second function registered for the same classifier name, offset and match is called too instead of being dropped, and a number isn't a Lua classifier match
+  - #4569 Lua callback directions, HTTP constants and session ports are integers instead of floats, 80 not 80.0
 ## Capture
   - #4568 Normalize and sync the Lua and Python script APIs, both now support the same features and handle errors the same way, fix several crashes and a memory leak
-  - #4569 Lua body feed callbacks are given the direction, new data:pcre_match_all returns every match, callback directions and session ports are integers
+  - #4569 Lua body feed callbacks are given the direction, new data:pcre_match_all returns every match
   - #4569 Fix Python only registering a function once when it is used for several classifiers or callbacks
   - #4569 Capture waits for the dbUrl startup writes before reading packets, a slow Postgres lost the size and last packet time of the first files
-  - #4573 Python scripts each run as their own module, arkime_script_<file name>, instead of sharing __main__ where a later script's globals replaced an earlier one's. __name__ is no longer "__main__"
-  - #4573 Lua and Python scripts can only register callbacks and define fields while they load, and packet set can't change mProtocol or set offsets outside the packet
   - #4573 Lua and Python script mistakes that exited or crashed capture are now errors the script can catch, including using a session object or memoryview kept after it was freed
-  - #4573 The same function registered twice for one classifier runs once and a second function for the same classifier is no longer dropped, fix crash with a first tag longer than 16384 bytes
+  - #4573 The same function registered twice for one classifier runs once, fix crash with a first tag longer than 16384 bytes
 
 7.0.0-rc2 2026/12/10
 ## Breaking
