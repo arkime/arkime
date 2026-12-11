@@ -2963,7 +2963,12 @@
       "errorDeleting": "删除视图出错",
       "updated": "视图已更新！",
       "errorUpdating": "更新视图出错",
-      "errorFetching": "获取待更新的视图失败"
+      "errorFetching": "获取待更新的视图失败",
+      "rolesMustBeArray": "角色字段必须是字符串数组",
+      "editRolesMustBeArray": "编辑角色字段必须是字符串数组",
+      "usersMustBeString": "用户字段必须是字符串",
+      "userMustBeString": "user 字段必须是字符串",
+      "colConfigMustBeObject": "sessionsColConfig 必须是对象"
     },
     "history": {
       "needAdminPrivileges": "需要管理员权限",
@@ -3006,7 +3011,8 @@
       "errorDeleting": "删除共享项出错",
       "invalidTypeParam": "缺少或无效的类型参数",
       "invalidSearchTerm": "搜索词无效",
-      "listFailed": "列出共享项出错"
+      "listFailed": "列出共享项出错",
+      "dataMustBeObject": "数据必须是对象"
     },
     "shortcuts": {
       "retrieveFailed": "检索快捷方式出错",
@@ -3026,7 +3032,8 @@
       "errorUpdating": "更新快捷方式出错",
       "errorFetching": "获取待更新的快捷方式失败",
       "deleted": "快捷方式已成功删除",
-      "errorDeleting": "删除快捷方式出错"
+      "errorDeleting": "删除快捷方式出错",
+      "descriptionMustBeString": "描述必须是字符串"
     },
     "dashboards": {
       "listFailed": "列出系统仪表板时出错",
@@ -3147,7 +3154,14 @@
       "totpDisabled": "双因素认证已成功禁用",
       "totpDisableFailed": "禁用双因素认证失败",
       "permissionDenied": "权限被拒绝",
-      "dismissMessageFailed": "关闭消息出错"
+      "dismissMessageFailed": "关闭消息出错",
+      "stateTooLarge": "状态过大",
+      "tooManyStates": "状态过多",
+      "tooMuchSavedState": "已保存的状态过多",
+      "missingResourceId": "缺少资源ID",
+      "unknownResource": "未知的资源",
+      "notAllowedByIp": "不允许从此 IP 访问",
+      "notAllowedByIpAddr": "不允许从此 IP 访问（{ip}）"
     },
     "viewer": {
       "missingToken": "缺少令牌",
@@ -3155,7 +3169,10 @@
       "cannotChangeHunt": "除非拥有管理员权限，否则无法更改其他用户的搜寻",
       "checkHuntAccessError": "检查搜寻访问权限出错",
       "noPermission": "您没有权限访问此资源",
-      "needAdminPrivileges": "需要管理员权限"
+      "needAdminPrivileges": "需要管理员权限",
+      "packetPortalS2s": "数据包门户请求需要 s2s 认证",
+      "noEsConfigured": "未配置 OpenSearch/Elasticsearch",
+      "missingNode": "缺少节点"
     },
     "hunts": {
       "cannotStartWhileRunning": "在运行中的作业完成或暂停之前，无法启动新的搜寻。",
@@ -3239,7 +3256,10 @@
       "tsharkNotConfigured": "此查看器未配置 tshark",
       "tsharkBusy": "正在进行的 tshark 请求过多，最多 {max} 个",
       "errorCreatingPcap": "创建 pcap 出错",
-      "errorWritingPcap": "写入 pcap 出错"
+      "errorWritingPcap": "写入 pcap 出错",
+      "internalError": "内部错误：意外的代码路径",
+      "unknownExpression": "未知的表达式 {expression}",
+      "badSessionId": "无效的会话 ID"
     },
     "stats": {
       "noResults": "无结果",
@@ -3278,14 +3298,22 @@
       "noDataNodes": "集群中未找到数据节点",
       "shardAssigned": "分片 {index}:{shard} 已分配给节点 {node}，状态为 {state}。无法通过此 API 删除已分配的分片。",
       "shardDeleteFailed": "删除分片 {index}:{shard} 失败",
-      "invalidShard": "无效的分片编号：{shard}"
+      "invalidShard": "无效的分片编号：{shard}",
+      "unknownDb": "未知的数据库",
+      "missingQueryId": "缺少要终止的查询ID",
+      "unknownDbOrAction": "未知的数据库或操作",
+      "missingTableId": "缺少表ID"
     },
     "featherprint": {
       "needAckPermission": "需要权限才能确认 featherprint 告警",
       "dbVersionRequired": "featherprint 需要数据库版本 {version}，请运行 'db/db.pl <host:port> upgrade'",
       "invalidIp": "无效的 IP",
       "ipOrCidr": "ip 必须是确切的 IP 或 CIDR",
-      "notFound": "未找到"
+      "notFound": "未找到",
+      "invalidId": "无效的 ID",
+      "idsRequired": "必须提供非空的 ids 数组",
+      "tooManyIds": "ID 过多，最多 {max} 个",
+      "ipRequired": "需要 IP"
     },
     "notifiers": {
       "retrieveFailed": "获取通知器出错",
@@ -3316,7 +3344,8 @@
       "totpInvalid": "TOTP 验证码无效",
       "nodeFetchFailed": "从节点 {node} 获取配置出错",
       "nodeBadResponse": "节点 {node} 的配置响应无效",
-      "nodeNoConfig": "节点 {node} 未返回其配置"
+      "nodeNoConfig": "节点 {node} 未返回其配置",
+      "notFound": "未找到"
     },
     "parliament": {
       "fetchFailed": "获取 Parliament 出错",

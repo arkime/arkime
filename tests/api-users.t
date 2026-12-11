@@ -1,7 +1,7 @@
 # Many of these test user/roles start with sac- (skip auto create) because
 # otherwise viewer in regression mode would auto create the user.
 # Some day should remove all autocreate code.
-use Test::More tests => 348;
+use Test::More tests => 349;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -434,6 +434,7 @@ SKIP: {
     my $big = "x" x (70 * 1024);
     my $stateInfo = viewerPostToken("/api/user/state/bigstate?arkimeRegressionUser=sac-test1", '{"a": "' . $big . '"}', $test1Token);
     is($stateInfo->{text}, "State too large", "state: too large rejected");
+    is($stateInfo->{i18n}, "api.users.stateTooLarge", "state: too large key");
 
     # a throwaway user, filling its states up to the limit
     viewerPostToken("/api/user", '{"userId": "sac-statelimit", "userName": "statelimit", "enabled":true, "password":"password", "roles":["arkimeUser"]}', $token);

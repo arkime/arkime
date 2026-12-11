@@ -993,7 +993,7 @@ class StatsAPIs {
    */
   static async getDbQueries (req, res) {
     const impl = Db.adminDb(req.params.db);
-    if (!impl) { return res.serverError(404, 'Unknown db'); }
+    if (!impl) { return res.serverError(404, 'Unknown db', 'api.stats.unknownDb'); }
 
     let regex;
     if (ArkimeUtil.isString(req.query.filter) && req.query.filter !== '') {
@@ -1035,9 +1035,9 @@ class StatsAPIs {
    */
   static async killDbQuery (req, res) {
     const impl = Db.adminDb(req.params.db);
-    if (!impl) { return res.serverError(404, 'Unknown db'); }
+    if (!impl) { return res.serverError(404, 'Unknown db', 'api.stats.unknownDb'); }
     if (!ArkimeUtil.isString(req.params.id) || req.params.id.length > 1000) {
-      return res.serverError(400, 'Missing ID of query to kill');
+      return res.serverError(400, 'Missing ID of query to kill', 'api.stats.missingQueryId');
     }
 
     try {
@@ -1069,7 +1069,7 @@ class StatsAPIs {
    */
   static async getDbTables (req, res) {
     const impl = Db.adminDb(req.params.db);
-    if (typeof impl?.adminTables !== 'function') { return res.serverError(404, 'Unknown db'); }
+    if (typeof impl?.adminTables !== 'function') { return res.serverError(404, 'Unknown db', 'api.stats.unknownDb'); }
 
     let regex;
     if (ArkimeUtil.isString(req.query.filter) && req.query.filter !== '') {
@@ -1118,9 +1118,9 @@ class StatsAPIs {
     // Only the DELETE route, which also needs removeEnabled, drops
     const action = req.method === 'DELETE' ? 'drop' : req.params.action;
     const impl = Db.adminDb(req.params.db);
-    if ((req.method !== 'DELETE' && action === 'drop') || !impl?.adminTableActions?.includes(action)) { return res.serverError(404, 'Unknown db or action'); }
+    if ((req.method !== 'DELETE' && action === 'drop') || !impl?.adminTableActions?.includes(action)) { return res.serverError(404, 'Unknown db or action', 'api.stats.unknownDbOrAction'); }
     if (!ArkimeUtil.isString(req.params.id) || req.params.id.length > 2000) {
-      return res.serverError(400, 'Missing table id');
+      return res.serverError(400, 'Missing table id', 'api.stats.missingTableId');
     }
 
     try {

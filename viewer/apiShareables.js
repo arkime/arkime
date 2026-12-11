@@ -267,7 +267,7 @@ class ShareableAPIs {
     }
 
     if (req.body.data !== undefined && (typeof req.body.data !== 'object' || Array.isArray(req.body.data) || req.body.data === null)) {
-      return res.serverError(403, 'Data must be an object');
+      return res.serverError(403, 'Data must be an object', 'api.shareables.dataMustBeObject');
     }
 
     const data = req.body.data || {};
@@ -403,7 +403,7 @@ class ShareableAPIs {
       }
 
       if (req.body.data !== undefined && (typeof req.body.data !== 'object' || Array.isArray(req.body.data) || req.body.data === null)) {
-        return res.serverError(403, 'Data must be an object');
+        return res.serverError(403, 'Data must be an object', 'api.shareables.dataMustBeObject');
       }
 
       // only what the request actually sends is validated -- revalidating the

@@ -1,4 +1,4 @@
-use Test::More tests => 93;
+use Test::More tests => 94;
 use ArkimeTest;
 use JSON;
 use Test::Differences;
@@ -290,6 +290,7 @@ is($info->{text}, "Users field must be a string", "update array users error mess
 $info = viewerPutToken("/api/view/${colViewId}?arkimeRegressionUser=sac-test1", '{"name":"good_col_view","expression":"ip.src==1.2.3.4","user":123}', $token);
 ok(!$info->{success}, "update view with number user (owner) fails");
 is($info->{text}, "User field must be a string", "update number user error message");
+is($info->{i18n}, "api.views.userMustBeString", "update number user error key");
 
 # update view with object user (owner) should fail
 $info = viewerPutToken("/api/view/${colViewId}?arkimeRegressionUser=sac-test1", '{"name":"good_col_view","expression":"ip.src==1.2.3.4","user":{"bad":"obj"}}', $token);

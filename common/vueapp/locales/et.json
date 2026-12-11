@@ -2963,7 +2963,12 @@
       "errorDeleting": "Viga vaate kustutamisel",
       "updated": "Vaade uuendatud!",
       "errorUpdating": "Viga vaate uuendamisel",
-      "errorFetching": "Uuendatava vaate toomine ebaõnnestus"
+      "errorFetching": "Uuendatava vaate toomine ebaõnnestus",
+      "rolesMustBeArray": "Rollide väli peab olema sõnede massiiv",
+      "editRolesMustBeArray": "Muutmisrollide väli peab olema sõnede massiiv",
+      "usersMustBeString": "Kasutajate väli peab olema sõne",
+      "userMustBeString": "Väli user peab olema sõne",
+      "colConfigMustBeObject": "sessionsColConfig peab olema objekt"
     },
     "history": {
       "needAdminPrivileges": "Vajalikud administraatoriõigused",
@@ -3006,7 +3011,8 @@
       "errorDeleting": "Viga jagatud elemendi kustutamisel",
       "invalidTypeParam": "Puuduv või vigane tüübiparameeter",
       "invalidSearchTerm": "Vigane otsingusõna",
-      "listFailed": "Viga jagatud elementide loetlemisel"
+      "listFailed": "Viga jagatud elementide loetlemisel",
+      "dataMustBeObject": "Andmed peavad olema objekt"
     },
     "shortcuts": {
       "retrieveFailed": "Viga otseteede toomisel",
@@ -3026,7 +3032,8 @@
       "errorUpdating": "Viga otsetee uuendamisel",
       "errorFetching": "Uuendatava otsetee toomine ebaõnnestus",
       "deleted": "Otsetee edukalt kustutatud",
-      "errorDeleting": "Viga otsetee kustutamisel"
+      "errorDeleting": "Viga otsetee kustutamisel",
+      "descriptionMustBeString": "Kirjeldus peab olema sõne"
     },
     "dashboards": {
       "listFailed": "Viga süsteemi töölaudade loetlemisel",
@@ -3147,7 +3154,14 @@
       "totpDisabled": "Kaheastmeline autentimine keelati edukalt",
       "totpDisableFailed": "Kaheastmelise autentimise keelamine ebaõnnestus",
       "permissionDenied": "Juurdepääs keelatud",
-      "dismissMessageFailed": "Viga teate peitmisel"
+      "dismissMessageFailed": "Viga teate peitmisel",
+      "stateTooLarge": "Olek on liiga suur",
+      "tooManyStates": "Liiga palju olekuid",
+      "tooMuchSavedState": "Liiga palju salvestatud olekut",
+      "missingResourceId": "Ressursi id puudub",
+      "unknownResource": "Tundmatu ressurss",
+      "notAllowedByIp": "Selle IP-ga pole lubatud",
+      "notAllowedByIpAddr": "Selle IP-ga pole lubatud ({ip})"
     },
     "viewer": {
       "missingToken": "Token puudub",
@@ -3155,7 +3169,10 @@
       "cannotChangeHunt": "Te ei saa teise kasutaja otsingut muuta, kui teil pole administraatoriõigusi",
       "checkHuntAccessError": "Viga otsingu juurdepääsu kontrollimisel",
       "noPermission": "Teil puudub õigus sellele ressursile juurde pääseda",
-      "needAdminPrivileges": "Vajalikud administraatoriõigused"
+      "needAdminPrivileges": "Vajalikud administraatoriõigused",
+      "packetPortalS2s": "Paketiportaali päringud nõuavad s2s autentimist",
+      "noEsConfigured": "OpenSearch/Elasticsearch pole seadistatud",
+      "missingNode": "Sõlm puudub"
     },
     "hunts": {
       "cannotStartWhileRunning": "Te ei saa uut otsingut alustada, kuni käimasolev töö on lõppenud või peatatud.",
@@ -3239,7 +3256,10 @@
       "tsharkNotConfigured": "tshark pole selles vaaturis seadistatud",
       "tsharkBusy": "Liiga palju pooleliolevaid tsharki päringuid, kuni {max}",
       "errorCreatingPcap": "Viga pcap-i loomisel",
-      "errorWritingPcap": "Viga pcap-i kirjutamisel"
+      "errorWritingPcap": "Viga pcap-i kirjutamisel",
+      "internalError": "Sisemine viga: ootamatu kooditee",
+      "unknownExpression": "Tundmatu avaldis {expression}",
+      "badSessionId": "Vigane seansi id"
     },
     "stats": {
       "noResults": "Tulemusi pole",
@@ -3278,14 +3298,22 @@
       "noDataNodes": "Klastrist ei leitud andmesõlmi",
       "shardAssigned": "Shard {index}:{shard} on määratud sõlmele {node} olekuga {state}. Määratud sharde ei saa selle API kaudu kustutada.",
       "shardDeleteFailed": "Shardi {index}:{shard} kustutamine ebaõnnestus",
-      "invalidShard": "Vigane shardi number: {shard}"
+      "invalidShard": "Vigane shardi number: {shard}",
+      "unknownDb": "Tundmatu andmebaas",
+      "missingQueryId": "Lõpetatava päringu ID puudub",
+      "unknownDbOrAction": "Tundmatu andmebaas või toiming",
+      "missingTableId": "Tabeli id puudub"
     },
     "featherprint": {
       "needAckPermission": "Featherprinti hoiatuste kinnitamiseks on vaja õigust",
       "dbVersionRequired": "featherprint vajab andmebaasi versiooni {version}, käivitage 'db/db.pl <host:port> upgrade'",
       "invalidIp": "Vigane IP",
       "ipOrCidr": "ip peab olema täpne IP või CIDR",
-      "notFound": "Ei leitud"
+      "notFound": "Ei leitud",
+      "invalidId": "Vigane id",
+      "idsRequired": "Tuleb esitada mittetühi ids massiiv",
+      "tooManyIds": "Liiga palju id-sid, maksimum on {max}",
+      "ipRequired": "IP on nõutav"
     },
     "notifiers": {
       "retrieveFailed": "Viga teavitajate laadimisel",
@@ -3316,7 +3344,8 @@
       "totpInvalid": "Vigane TOTP-kood",
       "nodeFetchFailed": "Viga sõlme {node} seadistuse laadimisel",
       "nodeBadResponse": "Vigane seadistuse vastus sõlmelt {node}",
-      "nodeNoConfig": "Sõlm {node} ei tagastanud oma seadistust"
+      "nodeNoConfig": "Sõlm {node} ei tagastanud oma seadistust",
+      "notFound": "Ei leitud"
     },
     "parliament": {
       "fetchFailed": "Viga parliamendi laadimisel",

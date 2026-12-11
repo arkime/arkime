@@ -2963,7 +2963,12 @@
       "errorDeleting": "Erreur lors de la suppression de la vue",
       "updated": "Vue mise à jour !",
       "errorUpdating": "Erreur lors de la mise à jour de la vue",
-      "errorFetching": "Échec de la récupération de la vue à mettre à jour"
+      "errorFetching": "Échec de la récupération de la vue à mettre à jour",
+      "rolesMustBeArray": "Le champ des rôles doit être un tableau de chaînes",
+      "editRolesMustBeArray": "Le champ des rôles d'édition doit être un tableau de chaînes",
+      "usersMustBeString": "Le champ des utilisateurs doit être une chaîne",
+      "userMustBeString": "Le champ user doit être une chaîne",
+      "colConfigMustBeObject": "sessionsColConfig doit être un objet"
     },
     "history": {
       "needAdminPrivileges": "Privilèges administrateur requis",
@@ -3006,7 +3011,8 @@
       "errorDeleting": "Erreur lors de la suppression de l'élément partageable",
       "invalidTypeParam": "Paramètre de type manquant ou invalide",
       "invalidSearchTerm": "Terme de recherche invalide",
-      "listFailed": "Erreur lors du listage des éléments partageables"
+      "listFailed": "Erreur lors du listage des éléments partageables",
+      "dataMustBeObject": "Les données doivent être un objet"
     },
     "shortcuts": {
       "retrieveFailed": "Erreur lors de la récupération des raccourcis",
@@ -3026,7 +3032,8 @@
       "errorUpdating": "Erreur lors de la mise à jour du raccourci",
       "errorFetching": "Échec de la récupération du raccourci à mettre à jour",
       "deleted": "Raccourci supprimé avec succès",
-      "errorDeleting": "Erreur lors de la suppression du raccourci"
+      "errorDeleting": "Erreur lors de la suppression du raccourci",
+      "descriptionMustBeString": "La description doit être une chaîne de caractères"
     },
     "dashboards": {
       "listFailed": "Erreur lors du listage des tableaux de bord système",
@@ -3147,7 +3154,14 @@
       "totpDisabled": "Authentification à deux facteurs désactivée avec succès",
       "totpDisableFailed": "Échec de la désactivation de l'authentification à deux facteurs",
       "permissionDenied": "Permission refusée",
-      "dismissMessageFailed": "Erreur lors du rejet du message"
+      "dismissMessageFailed": "Erreur lors du rejet du message",
+      "stateTooLarge": "État trop volumineux",
+      "tooManyStates": "Trop d'états",
+      "tooMuchSavedState": "Trop d'état enregistré",
+      "missingResourceId": "Id de la ressource manquant",
+      "unknownResource": "Ressource inconnue",
+      "notAllowedByIp": "Non autorisé depuis cette IP",
+      "notAllowedByIpAddr": "Non autorisé depuis cette IP ({ip})"
     },
     "viewer": {
       "missingToken": "Jeton manquant",
@@ -3155,7 +3169,10 @@
       "cannotChangeHunt": "Vous ne pouvez pas modifier la recherche d'un autre utilisateur sauf si vous avez les privilèges administrateur",
       "checkHuntAccessError": "Erreur lors de la vérification de l'accès à la recherche",
       "noPermission": "Vous n'avez pas la permission d'accéder à cette ressource",
-      "needAdminPrivileges": "Privilèges administrateur requis"
+      "needAdminPrivileges": "Privilèges administrateur requis",
+      "packetPortalS2s": "Les requêtes au portail de paquets nécessitent une authentification s2s",
+      "noEsConfigured": "Aucun OpenSearch/Elasticsearch n'est configuré",
+      "missingNode": "Nœud manquant"
     },
     "hunts": {
       "cannotStartWhileRunning": "Vous ne pouvez pas démarrer une nouvelle recherche tant que la tâche en cours n'est pas terminée ou mise en pause.",
@@ -3239,7 +3256,10 @@
       "tsharkNotConfigured": "tshark n'est pas configuré sur ce viewer",
       "tsharkBusy": "Trop de requêtes tshark en cours, {max} au maximum",
       "errorCreatingPcap": "Erreur lors de la création du pcap",
-      "errorWritingPcap": "Erreur lors de l'écriture du pcap"
+      "errorWritingPcap": "Erreur lors de l'écriture du pcap",
+      "internalError": "Erreur interne : chemin de code inattendu",
+      "unknownExpression": "Expression inconnue {expression}",
+      "badSessionId": "Id de session invalide"
     },
     "stats": {
       "noResults": "Aucun résultat",
@@ -3278,14 +3298,22 @@
       "noDataNodes": "Aucun nœud de données trouvé dans le cluster",
       "shardAssigned": "Le shard {index}:{shard} est assigné au nœud {node} avec l'état {state}. Impossible de supprimer des shards assignés via cette API.",
       "shardDeleteFailed": "Échec de la suppression du shard {index}:{shard}",
-      "invalidShard": "Numéro de shard invalide : {shard}"
+      "invalidShard": "Numéro de shard invalide : {shard}",
+      "unknownDb": "Base de données inconnue",
+      "missingQueryId": "ID de la requête à arrêter manquant",
+      "unknownDbOrAction": "Base de données ou action inconnue",
+      "missingTableId": "Id de la table manquant"
     },
     "featherprint": {
       "needAckPermission": "Autorisation requise pour acquitter les alertes featherprint",
       "dbVersionRequired": "featherprint nécessite la version {version} de la base de données, exécutez 'db/db.pl <host:port> upgrade'",
       "invalidIp": "IP invalide",
       "ipOrCidr": "ip doit être une IP exacte ou un CIDR",
-      "notFound": "Introuvable"
+      "notFound": "Introuvable",
+      "invalidId": "Id invalide",
+      "idsRequired": "Vous devez fournir un tableau ids non vide",
+      "tooManyIds": "Trop d'ids, le maximum est {max}",
+      "ipRequired": "IP requise"
     },
     "notifiers": {
       "retrieveFailed": "Erreur lors de la récupération des notificateurs",
@@ -3316,7 +3344,8 @@
       "totpInvalid": "Code TOTP invalide",
       "nodeFetchFailed": "Erreur lors de la récupération de la configuration du nœud {node}",
       "nodeBadResponse": "Réponse de configuration incorrecte du nœud {node}",
-      "nodeNoConfig": "Le nœud {node} n'a pas renvoyé sa configuration"
+      "nodeNoConfig": "Le nœud {node} n'a pas renvoyé sa configuration",
+      "notFound": "Introuvable"
     },
     "parliament": {
       "fetchFailed": "Erreur lors de la récupération du parliament",

@@ -127,7 +127,7 @@ class ViewConfig {
   static checkAccess (req, res, next) {
     const mode = ViewConfig.mode;
     if (mode === 'off') {
-      return res.status(404).json({ success: false, text: 'Not found' });
+      return res.status(404).json({ success: false, text: 'Not found', i18n: 'api.viewConfig.notFound' });
     }
     return User.checkRole(mode === 'superAdmin' ? 'superAdmin' : ViewConfig.#appAdminRole)(req, res, next);
   }

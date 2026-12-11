@@ -2963,7 +2963,12 @@
       "errorDeleting": "ビューの削除エラー",
       "updated": "ビューを更新しました！",
       "errorUpdating": "ビューの更新エラー",
-      "errorFetching": "更新するビューの取得に失敗しました"
+      "errorFetching": "更新するビューの取得に失敗しました",
+      "rolesMustBeArray": "ロールフィールドは文字列の配列である必要があります",
+      "editRolesMustBeArray": "編集ロールフィールドは文字列の配列である必要があります",
+      "usersMustBeString": "ユーザーフィールドは文字列である必要があります",
+      "userMustBeString": "user フィールドは文字列である必要があります",
+      "colConfigMustBeObject": "sessionsColConfig はオブジェクトである必要があります"
     },
     "history": {
       "needAdminPrivileges": "管理者権限が必要です",
@@ -3006,7 +3011,8 @@
       "errorDeleting": "共有アイテムの削除エラー",
       "invalidTypeParam": "タイプパラメータが未入力または無効です",
       "invalidSearchTerm": "検索語が無効です",
-      "listFailed": "共有アイテムの一覧取得エラー"
+      "listFailed": "共有アイテムの一覧取得エラー",
+      "dataMustBeObject": "データはオブジェクトである必要があります"
     },
     "shortcuts": {
       "retrieveFailed": "ショートカットの取得エラー",
@@ -3026,7 +3032,8 @@
       "errorUpdating": "ショートカットの更新エラー",
       "errorFetching": "更新するショートカットの取得に失敗しました",
       "deleted": "ショートカットを正常に削除しました",
-      "errorDeleting": "ショートカットの削除エラー"
+      "errorDeleting": "ショートカットの削除エラー",
+      "descriptionMustBeString": "説明は文字列である必要があります"
     },
     "dashboards": {
       "listFailed": "システムダッシュボードの一覧取得に失敗しました",
@@ -3147,7 +3154,14 @@
       "totpDisabled": "二要素認証を無効にしました",
       "totpDisableFailed": "二要素認証を無効にできませんでした",
       "permissionDenied": "権限がありません",
-      "dismissMessageFailed": "メッセージを非表示にできませんでした"
+      "dismissMessageFailed": "メッセージを非表示にできませんでした",
+      "stateTooLarge": "ステートが大きすぎます",
+      "tooManyStates": "ステートが多すぎます",
+      "tooMuchSavedState": "保存されたステートが多すぎます",
+      "missingResourceId": "リソースIDが未入力です",
+      "unknownResource": "不明なリソース",
+      "notAllowedByIp": "この IP からは許可されていません",
+      "notAllowedByIpAddr": "この IP からは許可されていません ({ip})"
     },
     "viewer": {
       "missingToken": "トークンが未入力です",
@@ -3155,7 +3169,10 @@
       "cannotChangeHunt": "管理者権限がない限り、他のユーザーのハントを変更できません",
       "checkHuntAccessError": "ハントアクセスの確認エラー",
       "noPermission": "このリソースにアクセスする権限がありません",
-      "needAdminPrivileges": "管理者権限が必要です"
+      "needAdminPrivileges": "管理者権限が必要です",
+      "packetPortalS2s": "パケットポータルへのリクエストには s2s 認証が必要です",
+      "noEsConfigured": "OpenSearch/Elasticsearch が設定されていません",
+      "missingNode": "ノードが未入力です"
     },
     "hunts": {
       "cannotStartWhileRunning": "実行中のジョブが完了または一時停止するまで、新しいハントを開始できません。",
@@ -3239,7 +3256,10 @@
       "tsharkNotConfigured": "このビューアでは tshark が設定されていません",
       "tsharkBusy": "実行中の tshark リクエストが多すぎます (最大 {max})",
       "errorCreatingPcap": "pcap の作成エラー",
-      "errorWritingPcap": "pcap の書き込みエラー"
+      "errorWritingPcap": "pcap の書き込みエラー",
+      "internalError": "内部エラー: 予期しないコードパス",
+      "unknownExpression": "不明な式 {expression}",
+      "badSessionId": "無効なセッションID"
     },
     "stats": {
       "noResults": "結果がありません",
@@ -3278,14 +3298,22 @@
       "noDataNodes": "クラスター内にデータノードが見つかりません",
       "shardAssigned": "シャード {index}:{shard} はノード {node} に状態 {state} で割り当てられています。割り当て済みのシャードはこの API では削除できません。",
       "shardDeleteFailed": "シャード {index}:{shard} の削除に失敗しました",
-      "invalidShard": "無効なシャード番号：{shard}"
+      "invalidShard": "無効なシャード番号：{shard}",
+      "unknownDb": "不明なデータベース",
+      "missingQueryId": "強制終了するクエリのIDが未入力です",
+      "unknownDbOrAction": "不明なデータベースまたはアクション",
+      "missingTableId": "テーブルIDが未入力です"
     },
     "featherprint": {
       "needAckPermission": "Featherprint アラートを承認する権限が必要です",
       "dbVersionRequired": "featherprint にはデータベースバージョン {version} が必要です。'db/db.pl <host:port> upgrade' を実行してください",
       "invalidIp": "無効な IP",
       "ipOrCidr": "ip は正確な IP または CIDR である必要があります",
-      "notFound": "見つかりません"
+      "notFound": "見つかりません",
+      "invalidId": "無効な ID",
+      "idsRequired": "空でない ids 配列を指定してください",
+      "tooManyIds": "ID が多すぎます。最大 {max} 件です",
+      "ipRequired": "IP が必要です"
     },
     "notifiers": {
       "retrieveFailed": "通知設定の取得エラー",
@@ -3316,7 +3344,8 @@
       "totpInvalid": "TOTP コードが無効です",
       "nodeFetchFailed": "ノード {node} からの設定の取得エラー",
       "nodeBadResponse": "ノード {node} からの設定応答が不正です",
-      "nodeNoConfig": "ノード {node} が設定を返しませんでした"
+      "nodeNoConfig": "ノード {node} が設定を返しませんでした",
+      "notFound": "見つかりません"
     },
     "parliament": {
       "fetchFailed": "Parliament の取得エラー",

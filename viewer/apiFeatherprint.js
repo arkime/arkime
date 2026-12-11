@@ -1680,7 +1680,7 @@ class FeatherprintAPIs {
       if (await FeatherprintAPIs.#dbGate(res)) return;
       if (FeatherprintAPIs.#ackGate(req, res)) return;
       if (!ArkimeUtil.isString(req.params.id)) {
-        return res.serverError(400, 'Invalid id');
+        return res.serverError(400, 'Invalid id', 'api.featherprint.invalidId');
       }
       const acked = req.body?.acked !== false;
       const user = req.user?.userId || 'unknown';
@@ -1713,10 +1713,10 @@ class FeatherprintAPIs {
       if (FeatherprintAPIs.#ackGate(req, res)) return;
       const ids = req.body?.ids;
       if (!Array.isArray(ids) || ids.length === 0 || !ids.every(id => ArkimeUtil.isString(id))) {
-        return res.serverError(400, 'Must provide a non-empty ids array');
+        return res.serverError(400, 'Must provide a non-empty ids array', 'api.featherprint.idsRequired');
       }
       if (ids.length > 10000) {
-        return res.serverError(400, 'Too many ids, max is 10000');
+        return res.serverError(400, 'Too many ids, max is 10000', 'api.featherprint.tooManyIds', { max: 10000 });
       }
       const setAcked = req.body?.acked !== false;
       const user = req.user?.userId || 'unknown';
@@ -1746,7 +1746,7 @@ class FeatherprintAPIs {
   static async apiLookup (req, res) {
     try {
       const ip = req.query.ip || req.params.ip;
-      if (!ip) return res.status(400).send({ success: false, text: 'ip required' });
+      if (!ip) return res.serverError(400, 'ip required', 'api.featherprint.ipRequired');
       if (net.isIP(ip) === 0) return res.serverError(400, 'Invalid ip', 'api.featherprint.invalidIp');
       const start = req.query.start ? parseInt(req.query.start, 10) * 1000 : undefined;
       const stop = req.query.stop ? parseInt(req.query.stop, 10) * 1000 : undefined;

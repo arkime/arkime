@@ -762,7 +762,7 @@ class PacketPortal {
         console.log('packetPortal: rejecting portal request for %s -', ArkimeUtil.sanitizeStr(req.url), error);
         res.statusCode = 401;
         res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify({ success: false, text: 'Packet portal requests require s2s auth' }));
+        res.end(JSON.stringify({ success: false, text: 'Packet portal requests require s2s auth', i18n: 'api.viewer.packetPortalS2s' }));
         return;
       }
       app(req, res);

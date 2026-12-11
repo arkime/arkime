@@ -1,4 +1,4 @@
-use Test::More tests => 268;
+use Test::More tests => 269;
 use ArkimeTest;
 use JSON;
 use Test::Differences;
@@ -345,6 +345,7 @@ ok($info->{success}, "creator can delete");
 $info = viewerPostToken("/api/shareable?arkimeRegressionUser=sac-test1", '{"name":"bad_data1","type":"test","data":"not-an-object"}', $token);
 ok(!$info->{success}, "create shareable with string data fails");
 is($info->{text}, "Data must be an object", "create string data error message");
+is($info->{i18n}, "api.shareables.dataMustBeObject", "create string data error key");
 
 # create shareable with array data should fail
 $info = viewerPostToken("/api/shareable?arkimeRegressionUser=sac-test1", '{"name":"bad_data2","type":"test","data":["bad"]}', $token);

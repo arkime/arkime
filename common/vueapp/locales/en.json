@@ -2963,7 +2963,12 @@
       "errorDeleting": "Error deleting view",
       "updated": "Updated view!",
       "errorUpdating": "Error updating view",
-      "errorFetching": "Fetching view to update failed"
+      "errorFetching": "Fetching view to update failed",
+      "rolesMustBeArray": "Roles field must be an array of strings",
+      "editRolesMustBeArray": "Edit roles field must be an array of strings",
+      "usersMustBeString": "Users field must be a string",
+      "userMustBeString": "User field must be a string",
+      "colConfigMustBeObject": "sessionsColConfig must be an object"
     },
     "history": {
       "needAdminPrivileges": "Need admin privileges",
@@ -3006,7 +3011,8 @@
       "errorDeleting": "Error deleting shareable item",
       "invalidTypeParam": "Missing or invalid type parameter",
       "invalidSearchTerm": "Invalid search term",
-      "listFailed": "Error listing shareable items"
+      "listFailed": "Error listing shareable items",
+      "dataMustBeObject": "Data must be an object"
     },
     "shortcuts": {
       "retrieveFailed": "Error retrieving shortcuts",
@@ -3026,7 +3032,8 @@
       "errorUpdating": "Error updating shortcut",
       "errorFetching": "Fetching shortcut to update failed",
       "deleted": "Deleted shortcut successfully",
-      "errorDeleting": "Error deleting shortcut"
+      "errorDeleting": "Error deleting shortcut",
+      "descriptionMustBeString": "Description must be a string"
     },
     "dashboards": {
       "listFailed": "Error listing system dashboards",
@@ -3147,7 +3154,14 @@
       "totpDisabled": "Two-factor authentication disabled successfully",
       "totpDisableFailed": "Failed to disable two-factor authentication",
       "permissionDenied": "Permission denied",
-      "dismissMessageFailed": "Error dismissing message"
+      "dismissMessageFailed": "Error dismissing message",
+      "stateTooLarge": "State too large",
+      "tooManyStates": "Too many states",
+      "tooMuchSavedState": "Too much saved state",
+      "missingResourceId": "Missing resource id",
+      "unknownResource": "Unknown resource",
+      "notAllowedByIp": "Not allowed by ip",
+      "notAllowedByIpAddr": "Not allowed by ip ({ip})"
     },
     "viewer": {
       "missingToken": "Missing token",
@@ -3155,7 +3169,10 @@
       "cannotChangeHunt": "You cannot change another user's hunt unless you have admin privileges",
       "checkHuntAccessError": "Error checking hunt access",
       "noPermission": "You do not have permission to access this resource",
-      "needAdminPrivileges": "Need admin privileges"
+      "needAdminPrivileges": "Need admin privileges",
+      "packetPortalS2s": "Packet portal requests require s2s auth",
+      "noEsConfigured": "No OpenSearch/Elasticsearch is configured",
+      "missingNode": "Missing node"
     },
     "hunts": {
       "cannotStartWhileRunning": "You cannot start a new hunt until the running job completes or is paused.",
@@ -3239,7 +3256,10 @@
       "tsharkNotConfigured": "tshark not configured on this viewer",
       "tsharkBusy": "too many tshark requests in flight, max {max}",
       "errorCreatingPcap": "Error creating pcap",
-      "errorWritingPcap": "Error writing pcap"
+      "errorWritingPcap": "Error writing pcap",
+      "internalError": "Internal error: unexpected code path",
+      "unknownExpression": "Unknown expression {expression}",
+      "badSessionId": "Bad session id"
     },
     "stats": {
       "noResults": "No results",
@@ -3278,14 +3298,22 @@
       "noDataNodes": "No data nodes found in cluster",
       "shardAssigned": "Shard {index}:{shard} is assigned to node {node} with state {state}. Cannot delete assigned shards via this API.",
       "shardDeleteFailed": "Deleting shard {index}:{shard} failed",
-      "invalidShard": "Invalid shard number: {shard}"
+      "invalidShard": "Invalid shard number: {shard}",
+      "unknownDb": "Unknown db",
+      "missingQueryId": "Missing ID of query to kill",
+      "unknownDbOrAction": "Unknown db or action",
+      "missingTableId": "Missing table id"
     },
     "featherprint": {
       "needAckPermission": "Need permission to ack featherprint alerts",
       "dbVersionRequired": "featherprint requires database version {version}, run 'db/db.pl <host:port> upgrade'",
       "invalidIp": "Invalid ip",
       "ipOrCidr": "ip must be an exact IP or CIDR",
-      "notFound": "Not found"
+      "notFound": "Not found",
+      "invalidId": "Invalid id",
+      "idsRequired": "Must provide a non-empty ids array",
+      "tooManyIds": "Too many ids, max is {max}",
+      "ipRequired": "ip required"
     },
     "notifiers": {
       "retrieveFailed": "Error retrieving notifiers",
@@ -3316,7 +3344,8 @@
       "totpInvalid": "Invalid TOTP code",
       "nodeFetchFailed": "Error fetching config from node {node}",
       "nodeBadResponse": "Bad config response from node {node}",
-      "nodeNoConfig": "Node {node} did not return its config"
+      "nodeNoConfig": "Node {node} did not return its config",
+      "notFound": "Not found"
     },
     "parliament": {
       "fetchFailed": "Error fetching parliament",
