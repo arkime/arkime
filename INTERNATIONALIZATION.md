@@ -383,7 +383,7 @@ translations in an `i18n` block, keyed by the English text itself:
 - Field names in widgets come from the field files above, not from here.
 - Dashboards users save from the page are not translated.
 
-## 🔔 Notifier Field Help
+## 🔔 Notifier Field Help and Messages
 
 A notifier's field help isn't in `locales/*.json` either. Each notifier ships a
 `notifier.<name>.i18n.json` next to its `common/notifier.<name>.js`, so one
@@ -410,8 +410,14 @@ dropped in brings its own translations and no shared file changes:
 - A type can instead set the same `{ "<lang>": { "fields": ... } }` block as
   `i18n` in its `api.register()` call when it wants to stay one file
 - A language or field with no translation shows the English description
+- What a type's own `validate` refuses goes beside `fields` as
+  `"messages": { "<key>": "..." }`. English is the `messages` map the type
+  registers, `validate` returns `{ key, params, text }`, the server answers with
+  `notifierI18n: "<key>"` and `i18nParams`, and the page fills each `{name}`
+  (see `notifier.pushover.js`). A `validate` that returns a plain string still
+  works and shows in English
 - `tests/notifierI18n.unit.mjs` (`npm run test:unit`) checks every shipped
-  notifier covers every field in every language
+  notifier covers every field and message in every language
 
 ## 🆕 Adding a Language
 

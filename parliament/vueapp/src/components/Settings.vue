@@ -578,7 +578,7 @@ export default {
         this.displayMessage({ msg: resolveMessage(data, this.$t) || this.$t('parliament.settings.saved'), type: 'success' });
         this.clearMessage();
       }).catch((error) => {
-        this.displayMessage({ msg: error || this.$t('parliament.settings.saveErr'), type: 'danger' });
+        this.displayMessage({ msg: resolveMessage(error, this.$t) || this.$t('parliament.settings.saveErr'), type: 'danger' });
       });
     },
     getFieldInputType: function (field) {
@@ -607,7 +607,7 @@ export default {
         this.displayMessage({ msg: resolveMessage(data, this.$t) || this.$t('parliament.settings.restored', { type }), type: 'success' });
         this.clearMessage();
       }).catch((error) => {
-        this.displayMessage({ msg: error || this.$t('parliament.settings.restoreErr', { type }), type: 'danger' });
+        this.displayMessage({ msg: resolveMessage(error, this.$t) || this.$t('parliament.settings.restoreErr', { type }), type: 'danger' });
       });
     },
     displayMessage: function ({ msg, type }) {

@@ -53,6 +53,15 @@ describe('notifier i18n files', () => {
             const used = [...help.matchAll(PLACEHOLDER)].map(m => m[1]);
             assert.deepEqual([...new Set(used)].sort(), Object.keys(field.descriptionParams ?? {}).sort(), `${lang} ${type}.${field.name} placeholders`);
           }
+          // what the type's validate refuses, with the same params as the English
+          const messages = info.messages ?? {};
+          assert.deepEqual(Object.keys(i18n[lang][type].messages ?? {}).sort(), Object.keys(messages).sort(), `${lang} ${type} messages`);
+          for (const [key, english] of Object.entries(messages)) {
+            const message = i18n[lang][type].messages[key];
+            assert.ok(typeof message === 'string' && message.length > 0, `${lang} ${type} message ${key}`);
+            const names = (text) => [...new Set([...text.matchAll(PLACEHOLDER)].map(m => m[1]))].sort();
+            assert.deepEqual(names(message), names(english), `${lang} ${type} message ${key} placeholders`);
+          }
         }
       }
     });
@@ -69,6 +78,17 @@ describe('notifier i18n files', () => {
       assert.ok(!/[{}]/.test(help), `${lang} has nothing left to fill: ${help}`);
       assert.ok(help.includes(String(retry.descriptionParams.min)) && help.includes(String(retry.descriptionParams.default)), `${lang} quotes the limits: ${help}`);
     }
+  });
+
+  test('the loader passes on the messages a type declares', () => {
+    const file = path.join(COMMON, 'notifier.snmp.js');
+    Notifier.notifierTypes = typesOf(file);
+    Notifier.loadI18n(file, ['snmp']);
+    const { i18n, messages } = Notifier.notifierTypes.snmp;
+    for (const lang of LANGS) {
+      assert.deepEqual(Object.keys(i18n[lang].messages).sort(), Object.keys(messages).sort(), lang);
+    }
+    assert.equal(i18n.de.messages.v3AuthNeedsKey, 'Das SNMPv3-Authentifizierungsprotokoll benötigt einen Authentifizierungsschlüssel');
   });
 
   test('a notifier with no i18n file keeps what it sets itself, and stays English otherwise', () => {

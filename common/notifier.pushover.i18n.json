@@ -29,6 +29,15 @@
         "encryptionKey": {
           "help": "Ende-zu-Ende-Verschlüsselungsschlüssel, der 64-stellige Hex-Schlüssel aus der Pushover-App. Nachricht und Titel werden verschlüsselt, sodass nur Ihre Geräte sie lesen können; Links werden in der Nachricht gesendet"
         }
+      },
+      "messages": {
+        "fieldMustBeText": "{field} muss Text sein",
+        "valueMissing": "Wert für {field} fehlt",
+        "priorityRange": "priority muss -2, -1, 0, 1 oder 2 sein",
+        "retryMin": "retry muss eine Anzahl von Sekunden sein, mindestens {min}",
+        "expireRange": "expire muss eine Anzahl von Sekunden sein, von 1 bis {max}",
+        "expireRepeats": "Pushover beendet einen Notfallalarm nach {repeats} Wiederholungen, daher darf expire höchstens das {repeats}-fache von retry betragen ({limit})",
+        "encryptionKeyHex": "encryptionKey muss aus 64 Hex-Zeichen bestehen"
       }
     }
   },
@@ -62,6 +71,15 @@
         "encryptionKey": {
           "help": "Clave de cifrado de extremo a extremo, la clave hexadecimal de 64 caracteres de la app de Pushover. El mensaje y el título se cifran para que solo sus dispositivos puedan leerlos; los enlaces se envían en el mensaje"
         }
+      },
+      "messages": {
+        "fieldMustBeText": "{field} debe ser texto",
+        "valueMissing": "Falta un valor para {field}",
+        "priorityRange": "priority debe ser -2, -1, 0, 1 o 2",
+        "retryMin": "retry debe ser un número de segundos, al menos {min}",
+        "expireRange": "expire debe ser un número de segundos, de 1 a {max}",
+        "expireRepeats": "Pushover detiene una alerta de emergencia tras {repeats} repeticiones, por lo que expire puede ser como máximo {repeats} veces retry ({limit})",
+        "encryptionKeyHex": "encryptionKey debe tener 64 caracteres hexadecimales"
       }
     }
   },
@@ -95,6 +113,15 @@
         "encryptionKey": {
           "help": "Otspunktkrüpteerimise võti, 64-märgiline kuueteistkümnendvõti Pushoveri rakendusest. Sõnum ja pealkiri krüpteeritakse, nii et ainult teie seadmed saavad neid lugeda; lingid saadetakse sõnumis"
         }
+      },
+      "messages": {
+        "fieldMustBeText": "{field} peab olema tekst",
+        "valueMissing": "Välja {field} väärtus puudub",
+        "priorityRange": "priority peab olema -2, -1, 0, 1 või 2",
+        "retryMin": "retry peab olema sekundite arv, vähemalt {min}",
+        "expireRange": "expire peab olema sekundite arv vahemikus 1 kuni {max}",
+        "expireRepeats": "Pushover lõpetab hädaolukorra hoiatuse pärast {repeats} kordust, seega võib expire olla kõige rohkem {repeats} korda retry ({limit})",
+        "encryptionKeyHex": "encryptionKey peab olema 64 kuueteistkümnendmärki"
       }
     }
   },
@@ -128,6 +155,15 @@
         "encryptionKey": {
           "help": "Clé de chiffrement de bout en bout, la clé hexadécimale de 64 caractères de l'application Pushover. Le message et le titre sont chiffrés afin que seuls vos appareils puissent les lire ; les liens sont envoyés dans le message"
         }
+      },
+      "messages": {
+        "fieldMustBeText": "{field} doit être du texte",
+        "valueMissing": "Valeur manquante pour {field}",
+        "priorityRange": "priority doit être -2, -1, 0, 1 ou 2",
+        "retryMin": "retry doit être un nombre de secondes, au moins {min}",
+        "expireRange": "expire doit être un nombre de secondes, de 1 à {max}",
+        "expireRepeats": "Pushover arrête une alerte d'urgence après {repeats} répétitions, expire peut donc valoir au plus {repeats} fois retry ({limit})",
+        "encryptionKeyHex": "encryptionKey doit comporter 64 caractères hexadécimaux"
       }
     }
   },
@@ -161,6 +197,15 @@
         "encryptionKey": {
           "help": "エンドツーエンド暗号化キー。Pushover アプリの 64 文字の 16 進キーです。メッセージとタイトルは暗号化され、お使いのデバイスだけが読めます。リンクはメッセージ内で送信されます"
         }
+      },
+      "messages": {
+        "fieldMustBeText": "{field} はテキストである必要があります",
+        "valueMissing": "{field} の値がありません",
+        "priorityRange": "priority は -2、-1、0、1、2 のいずれかである必要があります",
+        "retryMin": "retry は {min} 以上の秒数である必要があります",
+        "expireRange": "expire は 1 から {max} までの秒数である必要があります",
+        "expireRepeats": "Pushover は緊急アラートを {repeats} 回の繰り返しで停止するため、expire は retry の {repeats} 倍 ({limit}) までです",
+        "encryptionKeyHex": "encryptionKey は 64 文字の 16 進数である必要があります"
       }
     }
   },
@@ -194,6 +239,15 @@
         "encryptionKey": {
           "help": "종단 간 암호화 키. Pushover 앱의 64자 16진수 키입니다. 메시지와 제목이 암호화되어 사용자의 기기에서만 읽을 수 있으며, 링크는 메시지에 포함되어 전송됩니다"
         }
+      },
+      "messages": {
+        "fieldMustBeText": "{field}은(는) 텍스트여야 합니다",
+        "valueMissing": "{field}의 값이 없습니다",
+        "priorityRange": "priority는 -2, -1, 0, 1 또는 2여야 합니다",
+        "retryMin": "retry는 {min} 이상의 초 단위 숫자여야 합니다",
+        "expireRange": "expire는 1에서 {max} 사이의 초 단위 숫자여야 합니다",
+        "expireRepeats": "Pushover는 긴급 알림을 {repeats}회 반복 후 중지하므로 expire는 retry의 {repeats}배({limit}) 이하여야 합니다",
+        "encryptionKeyHex": "encryptionKey는 64자의 16진수여야 합니다"
       }
     }
   },
@@ -227,6 +281,15 @@
         "encryptionKey": {
           "help": "Chave de criptografia de ponta a ponta, a chave hexadecimal de 64 caracteres do app Pushover. A mensagem e o título são criptografados para que apenas seus dispositivos possam lê-los; os links são enviados na mensagem"
         }
+      },
+      "messages": {
+        "fieldMustBeText": "{field} deve ser texto",
+        "valueMissing": "Valor ausente para {field}",
+        "priorityRange": "priority deve ser -2, -1, 0, 1 ou 2",
+        "retryMin": "retry deve ser um número de segundos, no mínimo {min}",
+        "expireRange": "expire deve ser um número de segundos, de 1 a {max}",
+        "expireRepeats": "O Pushover interrompe um alerta de emergência após {repeats} repetições, portanto expire pode ser no máximo {repeats} vezes retry ({limit})",
+        "encryptionKeyHex": "encryptionKey deve ter 64 caracteres hexadecimais"
       }
     }
   },
@@ -260,6 +323,15 @@
         "encryptionKey": {
           "help": "端到端加密密钥，即 Pushover 应用中的 64 位十六进制密钥。消息和标题会被加密，只有您的设备可以读取；链接在消息中发送"
         }
+      },
+      "messages": {
+        "fieldMustBeText": "{field} 必须是文本",
+        "valueMissing": "缺少 {field} 的值",
+        "priorityRange": "priority 必须是 -2、-1、0、1 或 2",
+        "retryMin": "retry 必须是秒数，至少 {min}",
+        "expireRange": "expire 必须是秒数，范围为 1 到 {max}",
+        "expireRepeats": "Pushover 在重复 {repeats} 次后停止紧急告警，因此 expire 最多为 retry 的 {repeats} 倍（{limit}）",
+        "encryptionKeyHex": "encryptionKey 必须是 64 位十六进制字符"
       }
     }
   },
@@ -293,6 +365,15 @@
         "encryptionKey": {
           "help": "Endway-otay-endway encryptionway eykay, ethay 64 aracterchay exhay eykay omfray ethay Ushoverpay appway. Ethay essagemay andway itletay areway encryptedway osay onlyway ouryay evicesday ancay eadray emthay, inkslay areway entsay inway ethay essagemay"
         }
+      },
+      "messages": {
+        "fieldMustBeText": "{field} ustmay ebay exttay",
+        "valueMissing": "Issingmay away aluevay orfay {field}",
+        "priorityRange": "Ioritypray ustmay ebay -2, -1, 0, 1, orway 2",
+        "retryMin": "Etryray ustmay ebay away umbernay ofway econdssay, atway eastlay {min}",
+        "expireRange": "Expireway ustmay ebay away umbernay ofway econdssay, omfray 1 otay {max}",
+        "expireRepeats": "Pushover opsstay anway emergencyway alertway afterway {repeats} epeatsray, osay expireway ancay ebay atway ostmay {repeats} imestay etryray ({limit})",
+        "encryptionKeyHex": "Encryptionway eykay ustmay ebay 64 exhay aracterschay"
       }
     }
   }

@@ -420,6 +420,7 @@ import { toRaw } from 'vue';
 import { mapGetters } from 'vuex';
 
 import ParliamentService from './parliament.service.js';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import IssueActions from './IssueActions.vue';
 import Pagination from '@common/Pagination.vue';
 import moment from 'moment-timezone';
@@ -690,7 +691,7 @@ export default {
             this.loadData(); // fetch new issues
           })
           .catch((error) => {
-            this.error = error || this.$t('parliament.issue.removeAllAckErr');
+            this.error = resolveMessage(error, this.$t) || this.$t('parliament.issue.removeAllAckErr');
           });
       }
     },
@@ -705,7 +706,7 @@ export default {
           this.loadData(); // fetch new issues
         })
         .catch((error) => {
-          this.error = error || this.$t('parliament.issue.removeSelectedErr', { count: selectedIssues.length });
+          this.error = resolveMessage(error, this.$t) || this.$t('parliament.issue.removeSelectedErr', { count: selectedIssues.length });
         });
     },
     toggleIssue (issue, index) {
@@ -765,7 +766,7 @@ export default {
           }
         })
         .catch((error) => {
-          this.error = error || this.$t('parliament.issue.ackSelectedErr', { count: selectedIssues.length });
+          this.error = resolveMessage(error, this.$t) || this.$t('parliament.issue.ackSelectedErr', { count: selectedIssues.length });
         });
     },
     ignoreIssues: function (forMs) {
@@ -783,7 +784,7 @@ export default {
           }
         })
         .catch((error) => {
-          this.error = error || this.$t('parliament.issue.ignoreSelectedErr', { count: selectedIssues.length });
+          this.error = resolveMessage(error, this.$t) || this.$t('parliament.issue.ignoreSelectedErr', { count: selectedIssues.length });
         });
     },
     removeIgnore: function () {
@@ -801,7 +802,7 @@ export default {
           }
         })
         .catch((error) => {
-          this.error = error || this.$t('parliament.issue.unignoreSelectedErr', { count: selectedIssues.length });
+          this.error = resolveMessage(error, this.$t) || this.$t('parliament.issue.unignoreSelectedErr', { count: selectedIssues.length });
         });
     },
     /* Fired by the shared Pagination component (page-size select or
@@ -852,7 +853,7 @@ export default {
         this.recordsTotal = data.recordsFiltered;
       }).catch((error) => {
         this.loading = false;
-        this.error = error || this.$t('parliament.issue.fetchErr');
+        this.error = resolveMessage(error, this.$t) || this.$t('parliament.issue.fetchErr');
       });
     },
     firstPage: function () {

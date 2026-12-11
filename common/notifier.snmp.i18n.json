@@ -32,6 +32,18 @@
         "trapOid": {
           "help": "Unternehmensspezifische Trap-OID (Standard: {oid})"
         }
+      },
+      "messages": {
+        "v3UserRequired": "Für SNMPv3 ist ein Sicherheitsbenutzername erforderlich",
+        "v3AuthUnknown": "Unbekanntes SNMPv3-Authentifizierungsprotokoll",
+        "v3PrivUnknown": "Unbekanntes SNMPv3-Verschlüsselungsprotokoll",
+        "v3AuthKeyNoProtocol": "Ein SNMPv3-Authentifizierungsschlüssel ist gesetzt, aber das Authentifizierungsprotokoll ist none",
+        "v3AuthNeedsKey": "Das SNMPv3-Authentifizierungsprotokoll benötigt einen Authentifizierungsschlüssel",
+        "v3PrivKeyNoProtocol": "Ein SNMPv3-Verschlüsselungsschlüssel ist gesetzt, aber das Verschlüsselungsprotokoll ist none",
+        "v3PrivNeedsKey": "Das SNMPv3-Verschlüsselungsprotokoll benötigt einen Verschlüsselungsschlüssel",
+        "v3PrivNeedsAuth": "SNMPv3-Verschlüsselung benötigt ein Authentifizierungsprotokoll",
+        "versionInvalid": "version muss 1, 2c oder 3 sein",
+        "communityRequired": "Für SNMPv1/v2c ist ein Community-String erforderlich"
       }
     }
   },
@@ -68,6 +80,18 @@
         "trapOid": {
           "help": "OID de trap específico de la empresa (por defecto: {oid})"
         }
+      },
+      "messages": {
+        "v3UserRequired": "Se requiere un nombre de usuario de seguridad para SNMPv3",
+        "v3AuthUnknown": "Protocolo de autenticación SNMPv3 desconocido",
+        "v3PrivUnknown": "Protocolo de privacidad SNMPv3 desconocido",
+        "v3AuthKeyNoProtocol": "Hay una clave de autenticación SNMPv3, pero el protocolo de autenticación es none",
+        "v3AuthNeedsKey": "El protocolo de autenticación SNMPv3 necesita una clave de autenticación",
+        "v3PrivKeyNoProtocol": "Hay una clave de privacidad SNMPv3, pero el protocolo de privacidad es none",
+        "v3PrivNeedsKey": "El protocolo de privacidad SNMPv3 necesita una clave de privacidad",
+        "v3PrivNeedsAuth": "La privacidad SNMPv3 necesita un protocolo de autenticación",
+        "versionInvalid": "version debe ser 1, 2c o 3",
+        "communityRequired": "Se requiere una cadena de comunidad para SNMPv1/v2c"
       }
     }
   },
@@ -104,6 +128,18 @@
         "trapOid": {
           "help": "Ettevõttepõhine trap'i OID (vaikimisi: {oid})"
         }
+      },
+      "messages": {
+        "v3UserRequired": "SNMPv3 jaoks on nõutav turbekasutajanimi",
+        "v3AuthUnknown": "Tundmatu SNMPv3 autentimisprotokoll",
+        "v3PrivUnknown": "Tundmatu SNMPv3 privaatsusprotokoll",
+        "v3AuthKeyNoProtocol": "SNMPv3 autentimisvõti on määratud, kuid autentimisprotokoll on none",
+        "v3AuthNeedsKey": "SNMPv3 autentimisprotokoll vajab autentimisvõtit",
+        "v3PrivKeyNoProtocol": "SNMPv3 privaatsusvõti on määratud, kuid privaatsusprotokoll on none",
+        "v3PrivNeedsKey": "SNMPv3 privaatsusprotokoll vajab privaatsusvõtit",
+        "v3PrivNeedsAuth": "SNMPv3 privaatsus vajab autentimisprotokolli",
+        "versionInvalid": "version peab olema 1, 2c või 3",
+        "communityRequired": "SNMPv1/v2c jaoks on nõutav kogukonnastring"
       }
     }
   },
@@ -140,6 +176,18 @@
         "trapOid": {
           "help": "OID de trap propre à l'entreprise (par défaut : {oid})"
         }
+      },
+      "messages": {
+        "v3UserRequired": "Un nom d'utilisateur de sécurité est requis pour SNMPv3",
+        "v3AuthUnknown": "Protocole d'authentification SNMPv3 inconnu",
+        "v3PrivUnknown": "Protocole de confidentialité SNMPv3 inconnu",
+        "v3AuthKeyNoProtocol": "Une clé d'authentification SNMPv3 est définie, mais le protocole d'authentification est none",
+        "v3AuthNeedsKey": "Le protocole d'authentification SNMPv3 nécessite une clé d'authentification",
+        "v3PrivKeyNoProtocol": "Une clé de confidentialité SNMPv3 est définie, mais le protocole de confidentialité est none",
+        "v3PrivNeedsKey": "Le protocole de confidentialité SNMPv3 nécessite une clé de confidentialité",
+        "v3PrivNeedsAuth": "La confidentialité SNMPv3 nécessite un protocole d'authentification",
+        "versionInvalid": "version doit être 1, 2c ou 3",
+        "communityRequired": "Une chaîne de communauté est requise pour SNMPv1/v2c"
       }
     }
   },
@@ -176,6 +224,18 @@
         "trapOid": {
           "help": "エンタープライズ固有のトラップ OID (デフォルト: {oid})"
         }
+      },
+      "messages": {
+        "v3UserRequired": "SNMPv3 にはセキュリティユーザー名が必要です",
+        "v3AuthUnknown": "不明な SNMPv3 認証プロトコル",
+        "v3PrivUnknown": "不明な SNMPv3 プライバシープロトコル",
+        "v3AuthKeyNoProtocol": "SNMPv3 認証キーが設定されていますが、認証プロトコルが none です",
+        "v3AuthNeedsKey": "SNMPv3 認証プロトコルには認証キーが必要です",
+        "v3PrivKeyNoProtocol": "SNMPv3 プライバシーキーが設定されていますが、プライバシープロトコルが none です",
+        "v3PrivNeedsKey": "SNMPv3 プライバシープロトコルにはプライバシーキーが必要です",
+        "v3PrivNeedsAuth": "SNMPv3 プライバシーには認証プロトコルが必要です",
+        "versionInvalid": "version は 1、2c、3 のいずれかである必要があります",
+        "communityRequired": "SNMPv1/v2c にはコミュニティ文字列が必要です"
       }
     }
   },
@@ -212,6 +272,18 @@
         "trapOid": {
           "help": "엔터프라이즈 전용 트랩 OID (기본값: {oid})"
         }
+      },
+      "messages": {
+        "v3UserRequired": "SNMPv3에는 보안 사용자 이름이 필요합니다",
+        "v3AuthUnknown": "알 수 없는 SNMPv3 인증 프로토콜",
+        "v3PrivUnknown": "알 수 없는 SNMPv3 프라이버시 프로토콜",
+        "v3AuthKeyNoProtocol": "SNMPv3 인증 키가 설정되어 있지만 인증 프로토콜이 none입니다",
+        "v3AuthNeedsKey": "SNMPv3 인증 프로토콜에는 인증 키가 필요합니다",
+        "v3PrivKeyNoProtocol": "SNMPv3 프라이버시 키가 설정되어 있지만 프라이버시 프로토콜이 none입니다",
+        "v3PrivNeedsKey": "SNMPv3 프라이버시 프로토콜에는 프라이버시 키가 필요합니다",
+        "v3PrivNeedsAuth": "SNMPv3 프라이버시에는 인증 프로토콜이 필요합니다",
+        "versionInvalid": "version은 1, 2c 또는 3이어야 합니다",
+        "communityRequired": "SNMPv1/v2c에는 커뮤니티 문자열이 필요합니다"
       }
     }
   },
@@ -248,6 +320,18 @@
         "trapOid": {
           "help": "OID de trap específico da empresa (padrão: {oid})"
         }
+      },
+      "messages": {
+        "v3UserRequired": "Um nome de usuário de segurança é obrigatório para SNMPv3",
+        "v3AuthUnknown": "Protocolo de autenticação SNMPv3 desconhecido",
+        "v3PrivUnknown": "Protocolo de privacidade SNMPv3 desconhecido",
+        "v3AuthKeyNoProtocol": "Há uma chave de autenticação SNMPv3 definida, mas o protocolo de autenticação é none",
+        "v3AuthNeedsKey": "O protocolo de autenticação SNMPv3 precisa de uma chave de autenticação",
+        "v3PrivKeyNoProtocol": "Há uma chave de privacidade SNMPv3 definida, mas o protocolo de privacidade é none",
+        "v3PrivNeedsKey": "O protocolo de privacidade SNMPv3 precisa de uma chave de privacidade",
+        "v3PrivNeedsAuth": "A privacidade SNMPv3 precisa de um protocolo de autenticação",
+        "versionInvalid": "version deve ser 1, 2c ou 3",
+        "communityRequired": "Uma string de comunidade é obrigatória para SNMPv1/v2c"
       }
     }
   },
@@ -284,6 +368,18 @@
         "trapOid": {
           "help": "企业特定的 trap OID（默认：{oid}）"
         }
+      },
+      "messages": {
+        "v3UserRequired": "SNMPv3 需要安全用户名",
+        "v3AuthUnknown": "未知的 SNMPv3 认证协议",
+        "v3PrivUnknown": "未知的 SNMPv3 隐私协议",
+        "v3AuthKeyNoProtocol": "已设置 SNMPv3 认证密钥，但认证协议为 none",
+        "v3AuthNeedsKey": "SNMPv3 认证协议需要认证密钥",
+        "v3PrivKeyNoProtocol": "已设置 SNMPv3 隐私密钥，但隐私协议为 none",
+        "v3PrivNeedsKey": "SNMPv3 隐私协议需要隐私密钥",
+        "v3PrivNeedsAuth": "SNMPv3 隐私需要认证协议",
+        "versionInvalid": "version 必须是 1、2c 或 3",
+        "communityRequired": "SNMPv1/v2c 需要团体字符串"
       }
     }
   },
@@ -320,6 +416,18 @@
         "trapOid": {
           "help": "Enterpriseway-ecificspay aptray OIDway (efaultday: {oid})"
         }
+      },
+      "messages": {
+        "v3UserRequired": "Ecuritysay usernameway isway equiredray orfay SNMPv3",
+        "v3AuthUnknown": "Unknownway SNMPv3 authway otocolpray",
+        "v3PrivUnknown": "Unknownway SNMPv3 ivacypray otocolpray",
+        "v3AuthKeyNoProtocol": "SNMPv3 authway eykay isway etsay utbay authway otocolpray isway none",
+        "v3AuthNeedsKey": "SNMPv3 authway otocolpray eedsnay anway authway eykay",
+        "v3PrivKeyNoProtocol": "SNMPv3 ivacypray eykay isway etsay utbay ivacypray otocolpray isway none",
+        "v3PrivNeedsKey": "SNMPv3 ivacypray otocolpray eedsnay away ivacypray eykay",
+        "v3PrivNeedsAuth": "SNMPv3 ivacypray eedsnay anway authway otocolpray",
+        "versionInvalid": "Ersionvay ustmay ebay 1, 2c, orway 3",
+        "communityRequired": "Ommunitycay ingstray isway equiredray orfay SNMPv1/v2c"
       }
     }
   }

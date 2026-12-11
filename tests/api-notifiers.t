@@ -1,4 +1,4 @@
-use Test::More tests => 142;
+use Test::More tests => 148;
 use Cwd;
 use IO::Socket::INET;
 use IO::Select;
@@ -24,6 +24,7 @@ viewerGet("/regressionTests/deleteAllNotifiers");
   ok(exists $notifierTypes->{pushover}, "pushover notifier exists");
   ok(exists $notifierTypes->{slack}, "slack notifier exists");
   ok(exists $notifierTypes->{snmp}, "snmp notifier exists");
+  is($notifierTypes->{pushover}->{i18n}->{de}->{messages}->{priorityRange}, "priority muss -2, -1, 0, 1 oder 2 sein", "notifier types carry their translated check messages");
   ok(exists $notifierTypes->{syslog}, "syslog notifier exists");
   ok(exists $notifierTypes->{teams}, "teams notifier exists");
   ok(exists $notifierTypes->{twilio}, "twilio notifier exists");
@@ -35,6 +36,7 @@ viewerGet("/regressionTests/deleteAllNotifiers");
 # create notifier required items
   my $json = viewerPostToken("/api/notifier", '{}', $token);
   is($json->{text}, "Missing a notifier name", "notifier name required");
+  is($json->{i18n}, "api.notifiers.nameMissing", "notifier name required key");
   $json = viewerPostToken("/api/notifier", '{"name":"test1"}', $token);
   is($json->{text}, "Missing notifier type", "notifier type required");
   $json = viewerPostToken("/api/notifier", '{"name":"test1","type":"slack"}', $token);
@@ -59,6 +61,7 @@ viewerGet("/regressionTests/deleteAllNotifiers");
 # create notifier requires required fields
   $json = viewerPostToken("/api/notifier", '{"name":"test1","type":"slack","fields":[]}', $token);
   is($json->{text}, "Missing a value for slackWebhookUrl", "missing required field caught");
+  eq_or_diff($json, from_json('{"success": false, "text": "Missing a value for slackWebhookUrl", "i18n": "api.notifiers.fieldValueMissing", "i18nParams": {"field": "slackWebhookUrl"}}'), "missing required field key and params");
   $json = viewerPostToken("/api/notifier", '{"name":"test1","type":"slack","fields":[{"name":"slackWebhookUrl","value":""}]}', $token);
   is($json->{text}, "Missing a value for slackWebhookUrl", "empty required field caught");
 
@@ -101,6 +104,7 @@ viewerGet("/regressionTests/deleteAllNotifiers");
   is($json->{text}, "Notifier fields must each have a name", "null field rejected");
   $json = viewerPostToken("/api/notifier", '{"name":"testbad","type":"slack","fields":[{"name":"slackWebhookUrl","value":1}]}', $token);
   is($json->{text}, "Notifier field slackWebhookUrl must be a string or true/false", "non-string field value rejected");
+  is($json->{i18n}, "api.notifiers.fieldValueType", "non-string field value key");
 
 # type is stored lowercase so parliament can look it up
   $json = viewerPostToken("/api/notifier", '{"name":"testcase","type":"SLACK","fields":[{"name":"slackWebhookUrl","value":"testcaseurl"}]}', $token);
@@ -126,6 +130,7 @@ viewerGet("/regressionTests/deleteAllNotifiers");
   is($json->{text}, "Retry must be a number of seconds, at least 30", "pushover short emergency retry caught");
   $json = viewerPostToken("/api/notifier", "{\"name\":\"pushover1\",\"type\":\"pushover\",\"fields\":[$pushoverFields,{\"name\":\"priority\",\"value\":\"2\"},{\"name\":\"expire\",\"value\":\"3600\"}]}", $token);
   is($json->{text}, "Pushover stops an emergency alert after 50 repeats, so expire can be at most 50 times retry (3000)", "pushover emergency expire past 50 repeats caught");
+  eq_or_diff($json, from_json('{"success": false, "text": "Pushover stops an emergency alert after 50 repeats, so expire can be at most 50 times retry (3000)", "notifierI18n": "expireRepeats", "i18nParams": {"repeats": 50, "limit": 3000}}'), "pushover check names its own message and params");
   $json = viewerPostToken("/api/notifier", "{\"name\":\"pushover1\",\"type\":\"pushover\",\"fields\":[$pushoverFields,{\"name\":\"encryptionKey\",\"value\":\"notahexkey\"}]}", $token);
   is($json->{text}, "Encryption key must be 64 hex characters", "pushover bad encryption key caught");
   $json = viewerPostToken("/api/notifier", "{\"name\":\"pushover1\",\"type\":\"pushover\",\"fields\":[$pushoverFields,{\"name\":\"priority\",\"value\":\"2\"},{\"name\":\"encryptionKey\",\"value\":\"4f3c2a1b0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a090\"}]}", $token);
@@ -305,6 +310,7 @@ viewerGet("/regressionTests/deleteAllNotifiers");
   is($json->{text}, "SNMPv3 auth key is set but auth protocol is none", "snmp v3 auth key without protocol refused");
   $json = viewerPutToken("/api/notifier/$snmpId", "$v3,{\"name\":\"v3AuthProtocol\",\"value\":\"sha\"}]}", $token);
   is($json->{text}, "SNMPv3 auth protocol needs an auth key", "snmp v3 auth protocol without key refused");
+  eq_or_diff($json, from_json('{"success": false, "text": "SNMPv3 auth protocol needs an auth key", "notifierI18n": "v3AuthNeedsKey"}'), "snmp check names its own message");
   $json = viewerPutToken("/api/notifier/$snmpId", "$v3,{\"name\":\"v3AuthProtocol\",\"value\":\"SHA256\"},{\"name\":\"v3AuthKey\",\"value\":\"authpass1\"}]}", $token);
   ok($json->{success}, "snmp v3 protocol names are case insensitive");
   $json = viewerPutToken("/api/notifier/$snmpId", "$v3]}", $token);

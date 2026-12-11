@@ -461,6 +461,7 @@ export default {
       }
       // what only describes the type isn't sent or saved with the notifier
       delete clone.i18n;
+      delete clone.messages;
       for (const field of clone.fields || []) {
         delete field.descriptionParams;
       }
@@ -489,6 +490,16 @@ export default {
     fieldHelp (type, field) {
       const i18n = this.notifierTypes[(type || '').toLowerCase()]?.i18n;
       return i18n?.[this.$i18n.locale]?.fields?.[field.name]?.help || field.description;
+    },
+    /* Why the server refused a notifier, in the page's language. A check the
+       notifier type does itself names one of the type's own messages
+       (notifierI18n), translated in its <name>.i18n.json like the field help */
+    refusedText (response, type) {
+      const i18n = this.notifierTypes[(type || '').toLowerCase()]?.i18n;
+      const message = response?.notifierI18n && i18n?.[this.$i18n.locale]?.messages?.[response.notifierI18n];
+      if (typeof message !== 'string') { return resolveMessage(response, this.$t); }
+      const params = response.i18nParams ?? {};
+      return message.replace(/\{(\w+)\}/g, (match, param) => params[param] ?? match);
     },
     /* A Parliament alert's name (title) or description (desc) in the page's
        language, looked up by the issue type; the server's text when it has none */
@@ -540,7 +551,7 @@ export default {
         return response.json();
       }).then((response) => {
         if (!response.success) {
-          this.newNotifierError = resolveMessage(response, this.$t);
+          this.newNotifierError = this.refusedText(response, this.newNotifier.type);
           return;
         }
 
@@ -592,7 +603,7 @@ export default {
         return response.json();
       }).then((response) => {
         if (!response.success) {
-          this.$emit('display-message', { msg: resolveMessage(response, this.$t) || this.$t('settings.notifiers.errorUpdate'), type: 'danger' });
+          this.$emit('display-message', { msg: this.refusedText(response, notifier.type) || this.$t('settings.notifiers.errorUpdate'), type: 'danger' });
           return;
         }
 
