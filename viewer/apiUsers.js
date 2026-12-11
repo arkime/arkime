@@ -211,15 +211,15 @@ class UserAPIs {
       }
 
       if (UserAPIs.#tooLarge(req.body)) {
-        return res.serverError(400, 'State too large');
+        return res.serverError(400, 'State too large', 'api.users.stateTooLarge');
       }
       if (!Object.hasOwn(user.tableStates, req.params.name) && Object.keys(user.tableStates).length >= UserAPIs.#maxUiItems) {
-        return res.serverError(400, 'Too many states');
+        return res.serverError(400, 'Too many states', 'api.users.tooManyStates');
       }
 
       user.tableStates[req.params.name] = req.body;
       if (UserAPIs.#userTooLarge(user)) {
-        return res.serverError(400, 'Too much saved state');
+        return res.serverError(400, 'Too much saved state', 'api.users.tooMuchSavedState');
       }
 
       let saved;

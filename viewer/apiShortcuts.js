@@ -263,7 +263,7 @@ class ShortcutAPIs {
     }
 
     if (req.body.description !== undefined && !ArkimeUtil.isString(req.body.description, 0)) {
-      return res.serverError(403, 'Description must be a string');
+      return res.serverError(403, 'Description must be a string', 'api.shortcuts.descriptionMustBeString');
     }
 
     req.body.name = req.body.name.replace(/[^-a-zA-Z0-9_]/g, '');
@@ -380,7 +380,7 @@ class ShortcutAPIs {
     }
 
     if (req.body.description !== undefined && !ArkimeUtil.isString(req.body.description, 0)) {
-      return res.serverError(403, 'Description must be a string');
+      return res.serverError(403, 'Description must be a string', 'api.shortcuts.descriptionMustBeString');
     }
 
     req.body.name = req.body.name.replace(/[^-a-zA-Z0-9_]/g, '');

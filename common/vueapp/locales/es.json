@@ -2963,7 +2963,12 @@
       "errorDeleting": "Error al eliminar la vista",
       "updated": "¡Vista actualizada!",
       "errorUpdating": "Error al actualizar la vista",
-      "errorFetching": "Error al obtener la vista para actualizar"
+      "errorFetching": "Error al obtener la vista para actualizar",
+      "rolesMustBeArray": "El campo de roles debe ser un arreglo de cadenas de texto",
+      "editRolesMustBeArray": "El campo de roles de edición debe ser un arreglo de cadenas de texto",
+      "usersMustBeString": "El campo de usuarios debe ser una cadena de texto",
+      "userMustBeString": "El campo user debe ser una cadena de texto",
+      "colConfigMustBeObject": "sessionsColConfig debe ser un objeto"
     },
     "history": {
       "needAdminPrivileges": "Se necesitan privilegios de administrador",
@@ -3006,7 +3011,8 @@
       "errorDeleting": "Error al eliminar el elemento compartido",
       "invalidTypeParam": "Parámetro de tipo faltante o inválido",
       "invalidSearchTerm": "Término de búsqueda no válido",
-      "listFailed": "Error al listar los elementos compartidos"
+      "listFailed": "Error al listar los elementos compartidos",
+      "dataMustBeObject": "Los datos deben ser un objeto"
     },
     "shortcuts": {
       "retrieveFailed": "Error al recuperar los atajos",
@@ -3026,7 +3032,8 @@
       "errorUpdating": "Error al actualizar el atajo",
       "errorFetching": "Error al obtener el atajo para actualizar",
       "deleted": "Atajo eliminado exitosamente",
-      "errorDeleting": "Error al eliminar el atajo"
+      "errorDeleting": "Error al eliminar el atajo",
+      "descriptionMustBeString": "La descripción debe ser una cadena de texto"
     },
     "dashboards": {
       "listFailed": "Error al listar los paneles del sistema",
@@ -3147,7 +3154,14 @@
       "totpDisabled": "Autenticación de dos factores deshabilitada correctamente",
       "totpDisableFailed": "Error al deshabilitar la autenticación de dos factores",
       "permissionDenied": "Permiso denegado",
-      "dismissMessageFailed": "Error al descartar el mensaje"
+      "dismissMessageFailed": "Error al descartar el mensaje",
+      "stateTooLarge": "Estado demasiado grande",
+      "tooManyStates": "Demasiados estados",
+      "tooMuchSavedState": "Demasiado estado guardado",
+      "missingResourceId": "Falta el id del recurso",
+      "unknownResource": "Recurso desconocido",
+      "notAllowedByIp": "No permitido desde esta IP",
+      "notAllowedByIpAddr": "No permitido desde esta IP ({ip})"
     },
     "viewer": {
       "missingToken": "Falta el token",
@@ -3155,7 +3169,10 @@
       "cannotChangeHunt": "No puede cambiar la búsqueda de otro usuario a menos que tenga privilegios de administrador",
       "checkHuntAccessError": "Error al verificar el acceso a la búsqueda",
       "noPermission": "No tiene permiso para acceder a este recurso",
-      "needAdminPrivileges": "Se necesitan privilegios de administrador"
+      "needAdminPrivileges": "Se necesitan privilegios de administrador",
+      "packetPortalS2s": "Las solicitudes al portal de paquetes requieren autenticación s2s",
+      "noEsConfigured": "No hay OpenSearch/Elasticsearch configurado",
+      "missingNode": "Falta el nodo"
     },
     "hunts": {
       "cannotStartWhileRunning": "No puede iniciar una nueva búsqueda hasta que el trabajo en ejecución se complete o se pause.",
@@ -3239,7 +3256,10 @@
       "tsharkNotConfigured": "tshark no está configurado en este visor",
       "tsharkBusy": "Demasiadas solicitudes de tshark en curso, máximo {max}",
       "errorCreatingPcap": "Error al crear el pcap",
-      "errorWritingPcap": "Error al escribir el pcap"
+      "errorWritingPcap": "Error al escribir el pcap",
+      "internalError": "Error interno: ruta de código inesperada",
+      "unknownExpression": "Expresión desconocida {expression}",
+      "badSessionId": "Id de sesión inválido"
     },
     "stats": {
       "noResults": "Sin resultados",
@@ -3278,14 +3298,22 @@
       "noDataNodes": "No se encontraron nodos de datos en el clúster",
       "shardAssigned": "El shard {index}:{shard} está asignado al nodo {node} con el estado {state}. No se pueden eliminar shards asignados mediante esta API.",
       "shardDeleteFailed": "Error al eliminar el shard {index}:{shard}",
-      "invalidShard": "Número de shard no válido: {shard}"
+      "invalidShard": "Número de shard no válido: {shard}",
+      "unknownDb": "Base de datos desconocida",
+      "missingQueryId": "Falta el ID de la consulta a terminar",
+      "unknownDbOrAction": "Base de datos o acción desconocida",
+      "missingTableId": "Falta el id de la tabla"
     },
     "featherprint": {
       "needAckPermission": "Se necesita permiso para reconocer alertas de featherprint",
       "dbVersionRequired": "featherprint requiere la versión {version} de la base de datos, ejecute 'db/db.pl <host:port> upgrade'",
       "invalidIp": "IP no válida",
       "ipOrCidr": "ip debe ser una IP exacta o un CIDR",
-      "notFound": "No encontrado"
+      "notFound": "No encontrado",
+      "invalidId": "Id no válido",
+      "idsRequired": "Debe proporcionar un arreglo ids no vacío",
+      "tooManyIds": "Demasiados ids, el máximo es {max}",
+      "ipRequired": "Se requiere una IP"
     },
     "notifiers": {
       "retrieveFailed": "Error al obtener los notificadores",
@@ -3316,7 +3344,8 @@
       "totpInvalid": "Código TOTP no válido",
       "nodeFetchFailed": "Error al obtener la configuración del nodo {node}",
       "nodeBadResponse": "Respuesta de configuración incorrecta del nodo {node}",
-      "nodeNoConfig": "El nodo {node} no devolvió su configuración"
+      "nodeNoConfig": "El nodo {node} no devolvió su configuración",
+      "notFound": "No encontrado"
     },
     "parliament": {
       "fetchFailed": "Error al obtener el parliament",

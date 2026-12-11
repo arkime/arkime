@@ -445,7 +445,7 @@ app.get(
 app.use(['/api/esstats', '/api/esindices', '/api/estasks', '/api/esadmin', '/api/esshards', '/api/esrecovery', '/esstats.json'], (req, res, next) => {
   // cancelwith cancels a user's own search, which a non ES sessions db that can does itself
   if (internals.hasEs || (Db.cancelsSearches() && /^\/[^/]+\/cancelwith$/.test(req.path))) { return next(); }
-  return res.serverError(404, 'No OpenSearch/Elasticsearch is configured');
+  return res.serverError(404, 'No OpenSearch/Elasticsearch is configured', 'api.viewer.noEsConfigured');
 });
 
 app.get( // es health endpoint, the health of the other dbs without OpenSearch/Elasticsearch
@@ -1152,11 +1152,11 @@ function sendSessionWorker (options, cb) {
   let tags = [];
 
   if (!options.saveId) {
-    return cb({ success: false, text: 'Missing saveId' });
+    return cb({ success: false, text: 'Missing saveId', i18n: 'api.sessions.missingSaveId' });
   }
 
   if (!options.cluster) {
-    return cb({ success: false, text: 'Missing cluster' });
+    return cb({ success: false, text: 'Missing cluster', i18n: 'api.sessions.missingCluster' });
   }
 
   SessionAPIs.processSessionId(options.id, true, function (pcap, header) {
@@ -1935,7 +1935,7 @@ app.post( // sync banner to all apps endpoint (admin only)
 function getRemoteConfig (req, res) {
   const node = req.params.nodeName;
   if (!ArkimeUtil.isString(node)) {
-    return res.serverError(403, 'Missing node');
+    return res.serverError(403, 'Missing node', 'api.viewer.missingNode');
   }
 
   ViewerUtils.makeRequest(node, '/api/viewconfig/remote', req.user, (err, response) => {

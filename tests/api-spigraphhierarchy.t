@@ -81,7 +81,7 @@ is($json->{success}, 0, "Missing exp parameter");
 is($json->{i18n}, "api.sessions.missingExpParam", "Missing exp parameter i18n");
 
 my $json = get("exp=unknownfield");
-eq_or_diff($json, from_json('{"success":false,"text":"Unknown expression unknownfield\n"}'));
+eq_or_diff($json, from_json('{"success":false,"text":"Unknown expression unknownfield\n","i18n":"api.sessions.unknownExpression","i18nParams":{"expression":"unknownfield"}}'));
 
 my $json = get("date=-1&exp=node&expression=$files");
 eq_or_diff($json, from_json('{"tableResults":[{"size":19,"parents":[],"name":"test"}],"success":true,"hierarchicalResults":{"children":[{"srcips":9,"name":"test","size":19,"dstips":9}],"name":"Top Talkers"}}'));
@@ -198,7 +198,7 @@ eq_or_diff (pairs($uniqueScript->{columns}->[0]->{values}), [['10.180.156.249:10
 
 # an unknown field is an error, whatever the mode
 my $uniqueBad = get("date=-1&exp=ip.src,unknownfield&mode=unique");
-eq_or_diff ($uniqueBad, from_json('{"success":false,"text":"Unknown expression unknownfield\n"}'), "unique: unknown field");
+eq_or_diff ($uniqueBad, from_json('{"success":false,"text":"Unknown expression unknownfield\n","i18n":"api.sessions.unknownExpression","i18nParams":{"expression":"unknownfield"}}'), "unique: unknown field");
 
 # ipCounts=false leaves each value's unique ip counts out (the dashboard's
 # widgets don't show them) and changes nothing else

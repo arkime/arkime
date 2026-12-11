@@ -500,7 +500,7 @@ class Auth {
         try {
           const id = req.params.id ?? req.params.key;
           if (!id) {
-            return res.serverError(404, 'Missing resource id');
+            return res.serverError(404, 'Missing resource id', 'api.users.missingResourceId');
           }
 
           let resource = await dbFunc(id);
@@ -509,7 +509,7 @@ class Auth {
           }
 
           if (!resource) {
-            return res.serverError(404, 'Unknown resource');
+            return res.serverError(404, 'Unknown resource', 'api.users.unknownResource');
           }
 
           const settingUser = req.settingUser || req.user;
@@ -525,7 +525,7 @@ class Auth {
           if (ArkimeConfig.debug > 0) {
             console.log('ERROR - checking resource access:', err);
           }
-          return res.serverError(404, 'Unknown resource');
+          return res.serverError(404, 'Unknown resource', 'api.users.unknownResource');
         }
       }
     };
@@ -1205,7 +1205,7 @@ class Auth {
     const ip = req.socket?.remoteAddress;
     if (ip === undefined) {
       res.status(403);
-      res.json({ success: false, text: 'Not allowed by ip' });
+      res.json({ success: false, text: 'Not allowed by ip', i18n: 'api.users.notAllowedByIp' });
       // debug only, an unauthenticated peer can trigger this at will
       if (ArkimeConfig.debug > 0) {
         console.log('Blocked (userAuthIps setting), no peer address', ArkimeUtil.sanitizeStr(req.url));
@@ -1216,14 +1216,14 @@ class Auth {
     if (ip.includes(':')) {
       if (!Auth.#userAuthIps.find(ip)) {
         res.status(403);
-        res.json({ success: false, text: `Not allowed by ip (${ip})` });
+        res.json({ success: false, text: `Not allowed by ip (${ip})`, i18n: 'api.users.notAllowedByIpAddr', i18nParams: { ip } });
         console.log('Blocked (userAuthIps setting) by ip', ip, req.url);
         return 1;
       }
     } else {
       if (!Auth.#userAuthIps.find(`::ffff:${ip}`)) {
         res.status(403);
-        res.json({ success: false, text: `Not allowed by ip (${ip})` });
+        res.json({ success: false, text: `Not allowed by ip (${ip})`, i18n: 'api.users.notAllowedByIpAddr', i18nParams: { ip } });
         console.log('Blocked (userAuthIps setting) by ip', ip, req.url);
         return 1;
       }

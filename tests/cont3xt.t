@@ -347,7 +347,7 @@ $json = cont3xtDeleteToken("/api/linkGroup/$id?arkimeRegressionUser=sac-test", "
 eq_or_diff($json, from_json('{"success": true, "text": "Success"}'));
 
 $json = cont3xtDeleteToken("/api/linkGroup/foo", "{}", $token);
-eq_or_diff($json, from_json('{"success": false, "text": "Unknown resource"}'));
+eq_or_diff($json, from_json('{"success": false, "text": "Unknown resource", "i18n": "api.users.unknownResource"}'));
 
 $json = cont3xtGet('/api/linkGroup');
 eq_or_diff($json, from_json('{"success": true, "linkGroups": []}'));
@@ -813,7 +813,7 @@ $json = cont3xtDeleteToken("/api/overview/$id?arkimeRegressionUser=sac-test", "{
 eq_or_diff($json, from_json('{"success": true, "text": "Success"}'));
 
 $json = cont3xtDeleteToken("/api/overview/foo", "{}", $token);
-eq_or_diff($json, from_json('{"success": false, "text": "Unknown resource"}'));
+eq_or_diff($json, from_json('{"success": false, "text": "Unknown resource", "i18n": "api.users.unknownResource"}'));
 
 $json = cont3xtGet('/api/overview');
 eq_or_diff($json, from_json('{"success": true, "overviews": []}'));
@@ -1308,7 +1308,7 @@ eq_or_diff($json, from_json('{"success": true, "text": "Success"}'));
 $json = cont3xtPutToken("/api/view/foo", to_json({
   name => "view2changed"
 }), $token);
-eq_or_diff($json, from_json('{"success": false, "text": "Unknown resource"}'));
+eq_or_diff($json, from_json('{"success": false, "text": "Unknown resource", "i18n": "api.users.unknownResource"}'));
 
 $json = cont3xtGet('/api/views');
 is($json->{success}, 1);
@@ -1343,7 +1343,7 @@ $json = cont3xtDeleteToken("/api/view/$id?arkimeRegressionUser=sac-test", '{}', 
 eq_or_diff($json, from_json('{"success": true, "text": "Success"}'));
 
 $json = cont3xtDeleteToken('/api/view/foo', '{}', $token);
-eq_or_diff($json, from_json('{"success": false, "text": "Unknown resource"}'));
+eq_or_diff($json, from_json('{"success": false, "text": "Unknown resource", "i18n": "api.users.unknownResource"}'));
 
 $json = cont3xtGet('/api/views');
 is($json->{success}, 1);

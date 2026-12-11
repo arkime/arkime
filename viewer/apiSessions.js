@@ -480,7 +480,7 @@ class SessionAPIs {
       });
     } else { // return SPI data and packets
       console.trace('Unexpected code path in localSessionDetail');
-      return res.serverError(500, 'Internal error: unexpected code path');
+      return res.serverError(500, 'Internal error: unexpected code path', 'api.sessions.internalError');
     }
   }
 
@@ -2755,7 +2755,7 @@ class SessionAPIs {
       }
       const field = Config.getFieldsMap()[parts[i]];
       if (!field) {
-        return res.serverError(403, `Unknown expression ${parts[i]}\n`);
+        return res.serverError(403, `Unknown expression ${parts[i]}\n`, 'api.sessions.unknownExpression', { expression: parts[i] });
       }
       fields.push(field);
     }
@@ -3455,7 +3455,7 @@ class SessionAPIs {
     // the s2s pcap fetch into a request for some other s2s-only route
     if (/[/\\?#]/.test(req.params.nodeName) || /[/\\?#]/.test(req.params.id)) {
       res.status(400);
-      return res.end(JSON.stringify({ success: false, text: 'Bad session id' }));
+      return res.end(JSON.stringify({ success: false, text: 'Bad session id', i18n: 'api.sessions.badSessionId' }));
     }
 
     // Each request forks a dissector; without a ceiling a single user can fork

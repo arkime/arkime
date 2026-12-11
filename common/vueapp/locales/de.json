@@ -2963,7 +2963,12 @@
       "errorDeleting": "Fehler beim Löschen der Ansicht",
       "updated": "Ansicht aktualisiert!",
       "errorUpdating": "Fehler beim Aktualisieren der Ansicht",
-      "errorFetching": "Abrufen der zu aktualisierenden Ansicht fehlgeschlagen"
+      "errorFetching": "Abrufen der zu aktualisierenden Ansicht fehlgeschlagen",
+      "rolesMustBeArray": "Rollenfeld muss ein Array von Zeichenketten sein",
+      "editRolesMustBeArray": "Bearbeitungsrollenfeld muss ein Array von Zeichenketten sein",
+      "usersMustBeString": "Benutzerfeld muss eine Zeichenkette sein",
+      "userMustBeString": "Das Feld user muss eine Zeichenkette sein",
+      "colConfigMustBeObject": "sessionsColConfig muss ein Objekt sein"
     },
     "history": {
       "needAdminPrivileges": "Administratorrechte erforderlich",
@@ -3006,7 +3011,8 @@
       "errorDeleting": "Fehler beim Löschen des gemeinsamen Elements",
       "invalidTypeParam": "Fehlender oder ungültiger Typparameter",
       "invalidSearchTerm": "Ungültiger Suchbegriff",
-      "listFailed": "Fehler beim Auflisten der gemeinsamen Elemente"
+      "listFailed": "Fehler beim Auflisten der gemeinsamen Elemente",
+      "dataMustBeObject": "Daten müssen ein Objekt sein"
     },
     "shortcuts": {
       "retrieveFailed": "Fehler beim Abrufen der Verknüpfungen",
@@ -3026,7 +3032,8 @@
       "errorUpdating": "Fehler beim Aktualisieren der Verknüpfung",
       "errorFetching": "Abrufen der zu aktualisierenden Verknüpfung fehlgeschlagen",
       "deleted": "Verknüpfung erfolgreich gelöscht",
-      "errorDeleting": "Fehler beim Löschen der Verknüpfung"
+      "errorDeleting": "Fehler beim Löschen der Verknüpfung",
+      "descriptionMustBeString": "Beschreibung muss eine Zeichenkette sein"
     },
     "dashboards": {
       "listFailed": "Fehler beim Auflisten der Systemdashboards",
@@ -3147,7 +3154,14 @@
       "totpDisabled": "Zwei-Faktor-Authentifizierung erfolgreich deaktiviert",
       "totpDisableFailed": "Zwei-Faktor-Authentifizierung konnte nicht deaktiviert werden",
       "permissionDenied": "Zugriff verweigert",
-      "dismissMessageFailed": "Fehler beim Verwerfen der Nachricht"
+      "dismissMessageFailed": "Fehler beim Verwerfen der Nachricht",
+      "stateTooLarge": "Status zu groß",
+      "tooManyStates": "Zu viele Status",
+      "tooMuchSavedState": "Zu viel gespeicherter Status",
+      "missingResourceId": "Ressourcen-ID fehlt",
+      "unknownResource": "Unbekannte Ressource",
+      "notAllowedByIp": "Von dieser IP nicht erlaubt",
+      "notAllowedByIpAddr": "Von dieser IP nicht erlaubt ({ip})"
     },
     "viewer": {
       "missingToken": "Token fehlt",
@@ -3155,7 +3169,10 @@
       "cannotChangeHunt": "Sie können die Suche eines anderen Benutzers nicht ändern, es sei denn, Sie haben Administratorrechte",
       "checkHuntAccessError": "Fehler beim Überprüfen des Suchzugriffs",
       "noPermission": "Sie haben keine Berechtigung, auf diese Ressource zuzugreifen",
-      "needAdminPrivileges": "Administratorrechte erforderlich"
+      "needAdminPrivileges": "Administratorrechte erforderlich",
+      "packetPortalS2s": "Anfragen an das Paketportal erfordern s2s-Authentifizierung",
+      "noEsConfigured": "Kein OpenSearch/Elasticsearch konfiguriert",
+      "missingNode": "Knoten fehlt"
     },
     "hunts": {
       "cannotStartWhileRunning": "Sie können keine neue Suche starten, bis der laufende Auftrag abgeschlossen oder pausiert ist.",
@@ -3239,7 +3256,10 @@
       "tsharkNotConfigured": "tshark ist auf diesem Viewer nicht konfiguriert",
       "tsharkBusy": "Zu viele laufende tshark-Anfragen, höchstens {max}",
       "errorCreatingPcap": "Fehler beim Erstellen der pcap-Datei",
-      "errorWritingPcap": "Fehler beim Schreiben der pcap-Datei"
+      "errorWritingPcap": "Fehler beim Schreiben der pcap-Datei",
+      "internalError": "Interner Fehler: unerwarteter Codepfad",
+      "unknownExpression": "Unbekannter Ausdruck {expression}",
+      "badSessionId": "Ungültige Sitzungs-ID"
     },
     "stats": {
       "noResults": "Keine Ergebnisse",
@@ -3278,14 +3298,22 @@
       "noDataNodes": "Keine Datenknoten im Cluster gefunden",
       "shardAssigned": "Shard {index}:{shard} ist dem Knoten {node} mit dem Status {state} zugewiesen. Zugewiesene Shards können über diese API nicht gelöscht werden.",
       "shardDeleteFailed": "Löschen von Shard {index}:{shard} fehlgeschlagen",
-      "invalidShard": "Ungültige Shard-Nummer: {shard}"
+      "invalidShard": "Ungültige Shard-Nummer: {shard}",
+      "unknownDb": "Unbekannte Datenbank",
+      "missingQueryId": "ID der zu beendenden Abfrage fehlt",
+      "unknownDbOrAction": "Unbekannte Datenbank oder Aktion",
+      "missingTableId": "Tabellen-ID fehlt"
     },
     "featherprint": {
       "needAckPermission": "Zum Bestätigen von Featherprint-Warnungen fehlt die Berechtigung",
       "dbVersionRequired": "featherprint benötigt Datenbankversion {version}, führen Sie 'db/db.pl <host:port> upgrade' aus",
       "invalidIp": "Ungültige IP",
       "ipOrCidr": "ip muss eine genaue IP oder ein CIDR sein",
-      "notFound": "Nicht gefunden"
+      "notFound": "Nicht gefunden",
+      "invalidId": "Ungültige ID",
+      "idsRequired": "Es muss ein nicht leeres ids-Array angegeben werden",
+      "tooManyIds": "Zu viele IDs, höchstens {max}",
+      "ipRequired": "IP erforderlich"
     },
     "notifiers": {
       "retrieveFailed": "Fehler beim Abrufen der Benachrichtiger",
@@ -3316,7 +3344,8 @@
       "totpInvalid": "Ungültiger TOTP-Code",
       "nodeFetchFailed": "Fehler beim Abrufen der Konfiguration von Knoten {node}",
       "nodeBadResponse": "Ungültige Konfigurationsantwort von Knoten {node}",
-      "nodeNoConfig": "Knoten {node} hat seine Konfiguration nicht zurückgegeben"
+      "nodeNoConfig": "Knoten {node} hat seine Konfiguration nicht zurückgegeben",
+      "notFound": "Nicht gefunden"
     },
     "parliament": {
       "fetchFailed": "Fehler beim Abrufen des Parliament",

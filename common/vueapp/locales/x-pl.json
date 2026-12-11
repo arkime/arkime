@@ -2964,7 +2964,12 @@
       "errorDeleting": "Errorway eletingday iewvay",
       "updated": "Updatedway iewvay!",
       "errorUpdating": "Errorway updatingway iewvay",
-      "errorFetching": "Etchingfay iewvay otay updateway ailedfay"
+      "errorFetching": "Etchingfay iewvay otay updateway ailedfay",
+      "rolesMustBeArray": "Olesray ieldfay ustmay ebay anway arrayway ofway ingstray",
+      "editRolesMustBeArray": "Editway olesray ieldfay ustmay ebay anway arrayway ofway ingstray",
+      "usersMustBeString": "Usersway ieldfay ustmay ebay away ingstray",
+      "userMustBeString": "Userway ieldfay ustmay ebay away ingstray",
+      "colConfigMustBeObject": "sessionsColConfig ustmay ebay anway objectway"
     },
     "history": {
       "needAdminPrivileges": "Eednay adminway ivilegespray",
@@ -3007,7 +3012,8 @@
       "errorDeleting": "Errorway eletingday areableshay itemway",
       "invalidTypeParam": "Issingmay orway invalidway ypetay arameterpay",
       "invalidSearchTerm": "Invalidway earchsay ermtay",
-      "listFailed": "Errorway istinglay areableshay itemsway"
+      "listFailed": "Errorway istinglay areableshay itemsway",
+      "dataMustBeObject": "Ataday ustmay ebay anway objectway"
     },
     "shortcuts": {
       "retrieveFailed": "Errorway etrievingray ortcutsshay",
@@ -3027,7 +3033,8 @@
       "errorUpdating": "Errorway updatingway ortcutshay",
       "errorFetching": "Etchingfay ortcutshay otay updateway ailedfay",
       "deleted": "Eletedday ortcutshay uccessfullysay",
-      "errorDeleting": "Errorway eletingday ortcutshay"
+      "errorDeleting": "Errorway eletingday ortcutshay",
+      "descriptionMustBeString": "Escriptionday ustmay ebay away ingstray"
     },
     "dashboards": {
       "listFailed": "Errorway istinglay ystemsay ashboardsday",
@@ -3148,7 +3155,14 @@
       "totpDisabled": "Two-factor authenticationway isabledday uccessfullysay",
       "totpDisableFailed": "Ailedfay otay isableday two-factor authenticationway",
       "permissionDenied": "Ermissionpay eniedday",
-      "dismissMessageFailed": "Errorway ismissingday essagemay"
+      "dismissMessageFailed": "Errorway ismissingday essagemay",
+      "stateTooLarge": "Atestay ootay argelay",
+      "tooManyStates": "Ootay anymay atesstay",
+      "tooMuchSavedState": "Ootay uchmay avedsay atestay",
+      "missingResourceId": "Issingmay esourceray idway",
+      "unknownResource": "Unknownway esourceray",
+      "notAllowedByIp": "Otnay allowedway byay ipway",
+      "notAllowedByIpAddr": "Otnay allowedway byay ipway ({ip})"
     },
     "viewer": {
       "missingToken": "Issingmay okentay",
@@ -3156,7 +3170,10 @@
       "cannotChangeHunt": "Ouyay annotcay angechay anotherway userway's unthay unlessway ouyay avehay adminway ivilegespray",
       "checkHuntAccessError": "Errorway eckingchay unthay accessway",
       "noPermission": "Ouyay oday otnay avehay ermissionpay otay accessway isthay esourceray",
-      "needAdminPrivileges": "Eednay adminway ivilegespray"
+      "needAdminPrivileges": "Eednay adminway ivilegespray",
+      "packetPortalS2s": "Acketpay ortalpay equestsray equireray s2s authway",
+      "noEsConfigured": "Onay OpenSearch/Elasticsearch isway onfiguredcay",
+      "missingNode": "Issingmay odenay"
     },
     "hunts": {
       "cannotStartWhileRunning": "Ouyay annotcay artstay away ewnay unthay untilway ethay unningray objay ompletescay orway isway ausedpay.",
@@ -3240,7 +3257,10 @@
       "tsharkNotConfigured": "tshark otnay onfiguredcay onway isthay iewervay",
       "tsharkBusy": "ootay anymay tshark equestsray inway ightflay, axmay {max}",
       "errorCreatingPcap": "Errorway eatingcray pcap",
-      "errorWritingPcap": "Errorway itingwray pcap"
+      "errorWritingPcap": "Errorway itingwray pcap",
+      "internalError": "Internalway errorway: unexpectedway odecay athpay",
+      "unknownExpression": "Unknownway expressionway {expression}",
+      "badSessionId": "Adbay essionsay idway"
     },
     "stats": {
       "noResults": "Onay esultsray",
@@ -3279,14 +3299,22 @@
       "noDataNodes": "Onay ataday odesnay oundfay inway usterclay",
       "shardAssigned": "Ardshay {index}:{shard} isway assignedway otay odenay {node} ithway atestay {state}. Annotcay eleteday assignedway ardsshay iavay isthay API.",
       "shardDeleteFailed": "Eletingday ardshay {index}:{shard} ailedfay",
-      "invalidShard": "Invalidway ardshay umbernay: {shard}"
+      "invalidShard": "Invalidway ardshay umbernay: {shard}",
+      "unknownDb": "Unknownway dbay",
+      "missingQueryId": "Issingmay IDway ofway ueryqay otay illkay",
+      "unknownDbOrAction": "Unknownway dbay orway actionway",
+      "missingTableId": "Issingmay abletay idway"
     },
     "featherprint": {
       "needAckPermission": "Eednay ermissionpay otay ackway featherprint alertsway",
       "dbVersionRequired": "featherprint equiresray atabaseday ersionvay {version}, unray 'db/db.pl <host:port> upgrade'",
       "invalidIp": "Invalidway ip",
       "ipOrCidr": "ip ustmay ebay anway exactway IP orway CIDR",
-      "notFound": "Otnay oundfay"
+      "notFound": "Otnay oundfay",
+      "invalidId": "Invalidway idway",
+      "idsRequired": "Ustmay ovidepray away onnay-emptyway idsway arrayway",
+      "tooManyIds": "Ootay anymay idsway, axmay isway {max}",
+      "ipRequired": "ipway equiredray"
     },
     "notifiers": {
       "retrieveFailed": "Errorway etrievingray otifiersnay",
@@ -3317,7 +3345,8 @@
       "totpInvalid": "Invalidway TOTP odecay",
       "nodeFetchFailed": "Errorway etchingfay onfigcay omfray odenay {node}",
       "nodeBadResponse": "Adbay onfigcay esponseray omfray odenay {node}",
-      "nodeNoConfig": "Odenay {node} idday otnay eturnray itsway onfigcay"
+      "nodeNoConfig": "Odenay {node} idday otnay eturnray itsway onfigcay",
+      "notFound": "Otnay oundfay"
     },
     "parliament": {
       "fetchFailed": "Errorway etchingfay parliament",
