@@ -36,6 +36,8 @@ NOTICE: Cross-cluster Shortcuts require you to not restart all your viewers at o
 NOTICE: Create a parliament config file before upgrading (see https://arkime.com/settings#parliament and https://arkime.com/faq#how_do_i_upgrade_to_arkime_5)
 
 6.9.4 2027/01/xx
+## Capture
+  - #4574 Fix capture reading a field's type2 as its type, which logged a kind mismatch warning for dbTimestamp
 
 6.9.3 2026/12/10
 ## Release
