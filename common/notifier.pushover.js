@@ -67,11 +67,27 @@ const FIELDS = [{
   description: 'End-to-end encryption key, the 64 character hex key from the Pushover app. The message and title are encrypted so only your devices can read them, links are sent in the message'
 }];
 
+// English for what validate refuses, the other languages are the messages in notifier.pushover.i18n.json
+const MESSAGES = {
+  fieldMustBeText: '{field} must be text',
+  valueMissing: 'Missing a value for {field}',
+  priorityRange: 'Priority must be -2, -1, 0, 1, or 2',
+  retryMin: 'Retry must be a number of seconds, at least {min}',
+  expireRange: 'Expire must be a number of seconds, from 1 to {max}',
+  expireRepeats: 'Pushover stops an emergency alert after {repeats} repeats, so expire can be at most {repeats} times retry ({limit})',
+  encryptionKeyHex: 'Encryption key must be 64 hex characters'
+};
+
+function refused (key, params) {
+  return { key, params, text: MESSAGES[key].replace(/\{(\w+)\}/g, (match, param) => params?.[param] ?? match) };
+}
+
 exports.init = function (api) {
   api.register('pushover', {
     name: 'Pushover',
     type: 'pushover',
     fields: FIELDS,
+    messages: MESSAGES,
     sendAlert: exports.sendPushoverAlert,
     validate: exports.validate
   });
@@ -140,42 +156,42 @@ function fit (body, suffix, max, encode, size) {
 }
 
 // Everything sendPushoverAlert would refuse, so the settings page refuses it first.
-// Returns an error string, or undefined when ok.
+// Returns { key, params, text } with a MESSAGES key and its English text, or undefined when ok.
 exports.validate = function (config) {
   for (const field of FIELDS) {
     if (config[field.name] !== undefined && typeof config[field.name] !== 'string') {
-      return `${field.name} must be text`;
+      return refused('fieldMustBeText', { field: field.name });
     }
     if (field.required && value(config, field.name) === undefined) {
-      return `Missing a value for ${field.name}`;
+      return refused('valueMissing', { field: field.name });
     }
   }
 
   const priority = value(config, 'priority');
   if (priority !== undefined && !PRIORITIES.has(priority)) {
-    return 'Priority must be -2, -1, 0, 1, or 2';
+    return refused('priorityRange');
   }
 
   const retryStr = value(config, 'retry');
   const retry = retryStr === undefined ? DEFAULT_RETRY : wholeNumber(retryStr);
   if (!(retry >= MIN_RETRY)) {
-    return `Retry must be a number of seconds, at least ${MIN_RETRY}`;
+    return refused('retryMin', { min: MIN_RETRY });
   }
 
   const expireStr = value(config, 'expire');
   if (expireStr !== undefined) {
     const expire = wholeNumber(expireStr);
     if (!(expire >= 1 && expire <= MAX_EXPIRE)) {
-      return `Expire must be a number of seconds, from 1 to ${MAX_EXPIRE}`;
+      return refused('expireRange', { max: MAX_EXPIRE });
     }
     if (priority === '2' && expire > retry * MAX_REPEATS) {
-      return `Pushover stops an emergency alert after ${MAX_REPEATS} repeats, so expire can be at most ${MAX_REPEATS} times retry (${retry * MAX_REPEATS})`;
+      return refused('expireRepeats', { repeats: MAX_REPEATS, limit: retry * MAX_REPEATS });
     }
   }
 
   const key = value(config, 'encryptionKey');
   if (key !== undefined && !/^[0-9a-fA-F]{64}$/.test(key)) {
-    return 'Encryption key must be 64 hex characters';
+    return refused('encryptionKeyHex');
   }
 };
 
@@ -262,8 +278,8 @@ async function checkResponse (response) {
 exports.sendPushoverAlert = function (config, message, links, cb) {
   const invalid = exports.validate(config);
   if (invalid) {
-    console.error(`Pushover notifier: ${invalid}, fix it on the Settings page to enable Pushover notifications`);
-    if (cb) { cb({ errors: { pushover: invalid } }); }
+    console.error(`Pushover notifier: ${invalid.text}, fix it on the Settings page to enable Pushover notifications`);
+    if (cb) { cb({ errors: { pushover: invalid.text } }); }
     return;
   }
 

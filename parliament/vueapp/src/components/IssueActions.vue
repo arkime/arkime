@@ -89,6 +89,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script>
 import ParliamentService from './parliament.service.js';
+import { resolveMessage } from '@common/resolveI18nMessage';
 
 export default {
   name: 'IssueActions',
@@ -128,7 +129,7 @@ export default {
           this.updateIssue(true, 'Issue acknowledged', issueClone);
         })
         .catch((error) => {
-          this.updateIssue(false, error || this.$t('parliament.issue.ackErr'));
+          this.updateIssue(false, resolveMessage(error, this.$t) || this.$t('parliament.issue.ackErr'));
         });
     },
     /* Sends a request to remove an issue
@@ -139,7 +140,7 @@ export default {
           this.updateIssue(true, 'Issue removed', undefined);
         })
         .catch((error) => {
-          this.updateIssue(false, error || this.$t('parliament.issue.removeErr'));
+          this.updateIssue(false, resolveMessage(error, this.$t) || this.$t('parliament.issue.removeErr'));
         });
     },
     /**
@@ -155,7 +156,7 @@ export default {
           this.updateIssue(true, 'Issue ignored', issueClone);
         })
         .catch((error) => {
-          this.updateIssue(false, error || this.$t('parliament.issue.ignoreErr'));
+          this.updateIssue(false, resolveMessage(error, this.$t) || this.$t('parliament.issue.ignoreErr'));
         });
     },
     /* Sends a request to remove an ignore for an issue
@@ -168,7 +169,7 @@ export default {
           this.updateIssue(true, 'Issue unignored', issueClone);
         })
         .catch((error) => {
-          this.updateIssue(false, error || this.$t('parliament.issue.unignoreErr'));
+          this.updateIssue(false, resolveMessage(error, this.$t) || this.$t('parliament.issue.unignoreErr'));
         });
     },
     /* helper functions ---------------------------------------------------- */

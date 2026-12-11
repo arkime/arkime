@@ -320,26 +320,30 @@ https://arkime.example/sessions?expression=huntId==1&stopTime=2&startTime=1`);
   test('validate refuses settings Pushover would reject', () => {
     assert.equal(pushover.validate(PUSHOVER), undefined);
     assert.equal(pushover.validate({ ...PUSHOVER, priority: '2', retry: '30', expire: '1500', encryptionKey: KEY.toUpperCase() }), undefined);
-    assert.equal(pushover.validate({ ...PUSHOVER, priority: '3' }), 'Priority must be -2, -1, 0, 1, or 2');
-    assert.equal(pushover.validate({ ...PUSHOVER, priority: 'high' }), 'Priority must be -2, -1, 0, 1, or 2');
-    assert.equal(pushover.validate({ ...PUSHOVER, priority: true }), 'priority must be text');
-    assert.match(pushover.validate({ ...PUSHOVER, retry: '29' }), /^Retry must be/);
-    assert.match(pushover.validate({ ...PUSHOVER, retry: '30s' }), /^Retry must be/);
-    assert.match(pushover.validate({ ...PUSHOVER, expire: '10801' }), /^Expire must be/);
-    assert.match(pushover.validate({ ...PUSHOVER, expire: '0' }), /^Expire must be/);
-    assert.equal(pushover.validate({ ...PUSHOVER, encryptionKey: KEY.slice(1) }), 'Encryption key must be 64 hex characters');
-    assert.equal(pushover.validate({ ...PUSHOVER, encryptionKey: 'g' + KEY.slice(1) }), 'Encryption key must be 64 hex characters');
+    assert.equal(pushover.validate({ ...PUSHOVER, priority: '3' }).text, 'Priority must be -2, -1, 0, 1, or 2');
+    assert.equal(pushover.validate({ ...PUSHOVER, priority: 'high' }).text, 'Priority must be -2, -1, 0, 1, or 2');
+    assert.equal(pushover.validate({ ...PUSHOVER, priority: true }).text, 'priority must be text');
+    assert.match(pushover.validate({ ...PUSHOVER, retry: '29' }).text, /^Retry must be/);
+    assert.match(pushover.validate({ ...PUSHOVER, retry: '30s' }).text, /^Retry must be/);
+    assert.match(pushover.validate({ ...PUSHOVER, expire: '10801' }).text, /^Expire must be/);
+    assert.match(pushover.validate({ ...PUSHOVER, expire: '0' }).text, /^Expire must be/);
+    assert.equal(pushover.validate({ ...PUSHOVER, encryptionKey: KEY.slice(1) }).text, 'Encryption key must be 64 hex characters');
+    assert.equal(pushover.validate({ ...PUSHOVER, encryptionKey: 'g' + KEY.slice(1) }).text, 'Encryption key must be 64 hex characters');
   });
 
   test('validate refuses blank or non text tokens', () => {
-    assert.equal(pushover.validate({ userKey: PUSHOVER.userKey }), 'Missing a value for appToken');
-    assert.equal(pushover.validate({ ...PUSHOVER, appToken: '   ' }), 'Missing a value for appToken');
-    assert.equal(pushover.validate({ ...PUSHOVER, userKey: '\t' }), 'Missing a value for userKey');
-    assert.equal(pushover.validate({ ...PUSHOVER, appToken: true }), 'appToken must be text');
+    assert.equal(pushover.validate({ userKey: PUSHOVER.userKey }).text, 'Missing a value for appToken');
+    assert.equal(pushover.validate({ ...PUSHOVER, appToken: '   ' }).text, 'Missing a value for appToken');
+    assert.equal(pushover.validate({ ...PUSHOVER, userKey: '\t' }).text, 'Missing a value for userKey');
+    assert.equal(pushover.validate({ ...PUSHOVER, appToken: true }).text, 'appToken must be text');
   });
 
   test('validate refuses an emergency expire past the 50 repeats Pushover sends', () => {
-    assert.equal(pushover.validate({ ...PUSHOVER, priority: '2', expire: '3600' }), 'Pushover stops an emergency alert after 50 repeats, so expire can be at most 50 times retry (3000)');
+    assert.deepEqual(pushover.validate({ ...PUSHOVER, priority: '2', expire: '3600' }), {
+      key: 'expireRepeats',
+      params: { repeats: 50, limit: 3000 },
+      text: 'Pushover stops an emergency alert after 50 repeats, so expire can be at most 50 times retry (3000)'
+    });
     assert.equal(pushover.validate({ ...PUSHOVER, priority: '2', retry: '72', expire: '3600' }), undefined);
     assert.equal(pushover.validate({ ...PUSHOVER, priority: '1', expire: '3600' }), undefined);
   });

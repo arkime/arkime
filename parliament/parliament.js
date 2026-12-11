@@ -237,19 +237,19 @@ function setCookie (req, res, next) {
 
 function checkCookieToken (req, res, next) {
   if (!req.headers['x-parliament-cookie']) {
-    return res.serverError(500, 'Missing token');
+    return res.serverError(500, 'Missing token', 'api.viewer.missingToken');
   }
 
   const cookie = req.headers['x-parliament-cookie'];
   try {
     req.token = Auth.cookie2obj(cookie, 'PARLIAMENT-COOKIE');
   } catch (err) { // a page from before an upgrade or a salt change
-    return res.serverError(500, 'Timeout - Please try reloading page and repeating the action');
+    return res.serverError(500, 'Timeout - Please try reloading page and repeating the action', 'api.viewer.sessionTimeout');
   }
   const diff = Math.abs(Date.now() - req.token.date);
   if (diff > 2400000 || req.token.userId !== req.user.userId) {
     console.trace('bad token', req.token, diff, req.token.userId, req.user.userId);
-    return res.serverError(500, 'Timeout - Please try reloading page and repeating the action');
+    return res.serverError(500, 'Timeout - Please try reloading page and repeating the action', 'api.viewer.sessionTimeout');
   }
 
   return next();
@@ -473,7 +473,7 @@ class Parliament {
       if (ArkimeConfig.debug) {
         console.log('Error fetching parliament', err);
       }
-      return res.serverError(500, 'Error fetching parliament');
+      return res.serverError(500, 'Error fetching parliament', 'api.parliament.fetchFailed');
     }
   }
 
@@ -487,7 +487,7 @@ class Parliament {
    */
   static async apiUpdateSettings (req, res, next) {
     if (!req.body.settings?.general) {
-      return res.serverError(422, 'You must provide the settings to update.');
+      return res.serverError(422, 'You must provide the settings to update.', 'api.parliament.settingsMissing');
     }
 
     try {
@@ -502,25 +502,25 @@ class Parliament {
 
         if (s === 'hostname') { // hostname must be a string
           if (!ArkimeUtil.isString(setting)) {
-            return res.serverError(422, 'hostname must be a string.');
+            return res.serverError(422, 'hostname must be a string.', 'api.parliament.fieldMustBeString', { field: 'hostname' });
           }
         } else if (s === 'wiseUrl' || s === 'cont3xtUrl') { // urls must be strings or empty
           if (setting && !ArkimeUtil.isString(setting)) {
-            return res.serverError(422, `${s} must be a string.`);
+            return res.serverError(422, `${s} must be a string.`, 'api.parliament.fieldMustBeString', { field: s });
           }
         } else if (s === 'lowDiskSpaceType' || s === 'lowDiskSpaceESType') { // low disk space type must be 'percentage' or 'gb'
           if (setting !== 'percentage' && setting !== 'gb') {
-            return res.serverError(422, `${s} must be either "percentage" or "gb".`);
+            return res.serverError(422, `${s} must be either "percentage" or "gb".`, 'api.parliament.fieldPercentOrGb', { field: s });
           }
         } else if (s === 'includeUrl') { // include url must be a bool
           if (typeof setting !== 'boolean') {
-            return res.serverError(422, 'includeUrl must be a boolean.');
+            return res.serverError(422, 'includeUrl must be a boolean.', 'api.parliament.fieldMustBeBoolean', { field: 'includeUrl' });
           }
         } else { // all other settings are numbers
           setting = Parliament.#parseNumberSetting(s, setting);
           if (setting === undefined) {
             const [min, max] = Parliament.#numberSettings[s];
-            return res.serverError(422, `${s} must be a number from ${min} to ${max}.`);
+            return res.serverError(422, `${s} must be a number from ${min} to ${max}.`, 'api.parliament.fieldNumberRange', { field: s, min, max });
           }
         }
 
@@ -528,12 +528,12 @@ class Parliament {
       }
 
       await Parliament.setParliament(parliament);
-      res.json({ success: true, text: 'Successfully updated settings.' });
+      res.json({ success: true, text: 'Successfully updated settings.', i18n: 'api.parliament.settingsUpdated' });
     } catch (e) {
       if (ArkimeConfig.debug) {
         console.log('Error updating settings', e);
       }
-      res.serverError(500, 'Unable to update settings.');
+      res.serverError(500, 'Unable to update settings.', 'api.parliament.settingsUpdateFailed');
     }
   }
 
@@ -553,12 +553,12 @@ class Parliament {
       parliament.settings = Parliament.settingsDefault;
 
       await Parliament.setParliament(parliament);
-      res.json({ success: true, text: 'Successfully restored default settings.', settings: parliament.settings });
+      res.json({ success: true, text: 'Successfully restored default settings.', i18n: 'api.parliament.settingsRestored', settings: parliament.settings });
     } catch (e) {
       if (ArkimeConfig.debug) {
         console.log('Error restoring default settings', e);
       }
-      res.serverError(500, 'Unable to restore default settings.');
+      res.serverError(500, 'Unable to restore default settings.', 'api.parliament.settingsRestoreFailed');
     }
   }
 
@@ -576,41 +576,41 @@ class Parliament {
       const parliament = await Parliament.getParliament();
 
       if (isNaN(req.body.oldIdx) || isNaN(req.body.newIdx)) {
-        return res.serverError(500, 'Error updating parliament order. Need old and new indexes!');
+        return res.serverError(500, 'Error updating parliament order. Need old and new indexes!', 'api.parliament.orderNeedIndexes');
       }
 
       if (req.body.newGroupId) { // we're rearranging clusters
         if (!ArkimeUtil.isString(req.body.newGroupId) || !ArkimeUtil.isString(req.body.oldGroupId)) {
-          return res.serverError(422, 'Error updating parliament order. Old and new group ids must be strings!');
+          return res.serverError(422, 'Error updating parliament order. Old and new group ids must be strings!', 'api.parliament.orderGroupIdsStrings');
         }
 
         const newGroup = parliament.groups.filter(group => group.id === req.body.newGroupId);
-        if (!newGroup.length) { return res.serverError(500, `Error updating parliament order. Can't find group to place cluster.`); }
+        if (!newGroup.length) { return res.serverError(500, `Error updating parliament order. Can't find group to place cluster.`, 'api.parliament.orderNoGroupToPlace'); }
 
         const oldGroup = parliament.groups.filter(group => group.id === req.body.oldGroupId);
-        if (!oldGroup.length) { return res.serverError(500, `Error updating parliament order. Can't find group to move cluster from.`); }
+        if (!oldGroup.length) { return res.serverError(500, `Error updating parliament order. Can't find group to move cluster from.`, 'api.parliament.orderNoGroupFrom'); }
 
         const cluster = oldGroup[0].clusters[req.body.oldIdx];
-        if (!cluster) { return res.serverError(500, `Error updating parliament order. Can't find cluster to move.`); }
+        if (!cluster) { return res.serverError(500, `Error updating parliament order. Can't find cluster to move.`, 'api.parliament.orderNoCluster'); }
 
         oldGroup[0].clusters.splice(req.body.oldIdx, 1);
         newGroup[0].clusters.splice(req.body.newIdx, 0, cluster);
       } else { // we're rearranging groups
         const group = parliament.groups[req.body.oldIdx];
         if (!group) {
-          return res.serverError(500, `Error updating parliament order. Can't find group to move.`);
+          return res.serverError(500, `Error updating parliament order. Can't find group to move.`, 'api.parliament.orderNoGroup');
         }
         parliament.groups.splice(req.body.oldIdx, 1);
         parliament.groups.splice(req.body.newIdx, 0, group);
       }
 
       await Parliament.setParliament(parliament);
-      return res.json({ success: true, text: 'Parliament updated successfully' });
+      return res.json({ success: true, text: 'Parliament updated successfully', i18n: 'api.parliament.updated' });
     } catch (err) {
       if (ArkimeConfig.debug) {
         console.log('Error updating parliament', err);
       }
-      return res.serverError(500, 'Error updating parliament');
+      return res.serverError(500, 'Error updating parliament', 'api.parliament.updateFailed');
     }
   }
 
@@ -625,14 +625,14 @@ class Parliament {
    */
   static async apiCreateGroup (req, res, next) {
     if (!ArkimeUtil.isString(req.body.title)) {
-      return res.serverError(422, 'A group must have a title');
+      return res.serverError(422, 'A group must have a title', 'api.parliament.groupNeedsTitle');
     }
     if (!req.body.title.isWellFormed()) {
-      return res.serverError(422, 'A group title can\'t have invalid unicode.');
+      return res.serverError(422, 'A group title can\'t have invalid unicode.', 'api.parliament.groupTitleUnicode');
     }
 
     if (req.body.description && !ArkimeUtil.isString(req.body.description)) {
-      return res.serverError(422, 'A group must have a string description.');
+      return res.serverError(422, 'A group must have a string description.', 'api.parliament.groupDescriptionString');
     }
 
     const newGroup = { title: req.body.title, description: req.body.description, id: uuid(), clusters: [] };
@@ -642,12 +642,12 @@ class Parliament {
       parliament.groups.push(newGroup);
 
       await Parliament.setParliament(parliament);
-      res.json({ success: true, group: newGroup, text: 'Successfully added new group.' });
+      res.json({ success: true, group: newGroup, text: 'Successfully added new group.', i18n: 'api.parliament.groupAdded' });
     } catch (e) {
       if (ArkimeConfig.debug) {
         console.log('Error adding new group', e);
       }
-      res.serverError(500, 'Unable to add new group.');
+      res.serverError(500, 'Unable to add new group.', 'api.parliament.groupAddFailed');
     }
   }
 
@@ -676,16 +676,16 @@ class Parliament {
       }
 
       if (!foundGroup) {
-        return res.serverError(500, 'Unable to find group to delete.');
+        return res.serverError(500, 'Unable to find group to delete.', 'api.parliament.groupDeleteNotFound');
       }
 
       await Parliament.setParliament(parliament);
-      res.json({ success: true, text: 'Successfully removed group.' });
+      res.json({ success: true, text: 'Successfully removed group.', i18n: 'api.parliament.groupRemoved' });
     } catch (e) {
       if (ArkimeConfig.debug) {
         console.log('Error removing group', e);
       }
-      res.serverError(500, 'Unable to remove group.');
+      res.serverError(500, 'Unable to remove group.', 'api.parliament.groupRemoveFailed');
     }
   }
 
@@ -702,11 +702,11 @@ class Parliament {
 
   static async apiUpdateGroup (req, res, next) {
     if (!ArkimeUtil.isString(req.body.title)) {
-      return res.serverError(422, 'A group must have a title.');
+      return res.serverError(422, 'A group must have a title.', 'api.parliament.groupNeedsTitle');
     }
 
     if (req.body.description && !ArkimeUtil.isString(req.body.description)) {
-      return res.serverError(422, 'A group must have a string description.');
+      return res.serverError(422, 'A group must have a string description.', 'api.parliament.groupDescriptionString');
     }
 
     try {
@@ -717,7 +717,7 @@ class Parliament {
         if (group.id === req.params.id) {
           // only a changed title is checked, one saved before the check can still be edited
           if (req.body.title !== group.title && !req.body.title.isWellFormed()) {
-            return res.serverError(422, 'A group title can\'t have invalid unicode.');
+            return res.serverError(422, 'A group title can\'t have invalid unicode.', 'api.parliament.groupTitleUnicode');
           }
           group.title = req.body.title;
           group.description = req.body.description;
@@ -727,16 +727,16 @@ class Parliament {
       }
 
       if (!foundGroup) {
-        return res.serverError(500, 'Unable to find group to edit.');
+        return res.serverError(500, 'Unable to find group to edit.', 'api.parliament.groupEditNotFound');
       }
 
       await Parliament.setParliament(parliament);
-      res.json({ success: true, text: 'Successfully updated the group.' });
+      res.json({ success: true, text: 'Successfully updated the group.', i18n: 'api.parliament.groupUpdated' });
     } catch (e) {
       if (ArkimeConfig.debug) {
         console.log('Error updating group', e);
       }
-      res.serverError(500, 'Unable to update group.');
+      res.serverError(500, 'Unable to update group.', 'api.parliament.groupUpdateFailed');
     }
   }
 
@@ -753,30 +753,30 @@ class Parliament {
    */
   static async apiCreateCluster (req, res, next) {
     if (!ArkimeUtil.isString(req.body.title)) {
-      return res.serverError(422, 'A cluster must have a title.');
+      return res.serverError(422, 'A cluster must have a title.', 'api.parliament.clusterNeedsTitle');
     }
     if (!req.body.title.isWellFormed()) {
-      return res.serverError(422, 'A cluster title can\'t have invalid unicode.');
+      return res.serverError(422, 'A cluster title can\'t have invalid unicode.', 'api.parliament.clusterTitleUnicode');
     }
 
     if (!ArkimeUtil.isString(req.body.url) || !(req.body.url.startsWith('http') || req.body.url.startsWith('/')) || req.body.url.startsWith('//')) {
-      return res.serverError(422, 'A cluster must have a url that starts with http or / (and not //).');
+      return res.serverError(422, 'A cluster must have a url that starts with http or / (and not //).', 'api.parliament.clusterUrl');
     }
 
     if (req.body.description && !ArkimeUtil.isString(req.body.description)) {
-      return res.serverError(422, 'A cluster must have a string description.');
+      return res.serverError(422, 'A cluster must have a string description.', 'api.parliament.clusterDescriptionString');
     }
 
     if (req.body.localUrl && !ArkimeUtil.isString(req.body.localUrl)) {
-      return res.serverError(422, 'A cluster must have a string localUrl.');
+      return res.serverError(422, 'A cluster must have a string localUrl.', 'api.parliament.clusterLocalUrlString');
     }
 
     if (req.body.localUrl && (!(req.body.localUrl.startsWith('http') || req.body.localUrl.startsWith('/')) || req.body.localUrl.startsWith('//'))) {
-      return res.serverError(422, 'A cluster localUrl must start with http or / (and not //).');
+      return res.serverError(422, 'A cluster localUrl must start with http or / (and not //).', 'api.parliament.clusterLocalUrl');
     }
 
     if (req.body.type && !ArkimeUtil.isString(req.body.type)) {
-      return res.serverError(422, 'A cluster must have a string type.');
+      return res.serverError(422, 'A cluster must have a string type.', 'api.parliament.clusterTypeString');
     }
 
     const newCluster = {
@@ -807,16 +807,16 @@ class Parliament {
       }
 
       if (!foundGroup) {
-        return res.serverError(500, 'Unable to find group to place cluster.');
+        return res.serverError(500, 'Unable to find group to place cluster.', 'api.parliament.clusterNoGroup');
       }
 
       await Parliament.setParliament(parliament);
-      res.json({ success: true, cluster: newCluster, text: 'Successfully added the cluster.' });
+      res.json({ success: true, cluster: newCluster, text: 'Successfully added the cluster.', i18n: 'api.parliament.clusterAdded' });
     } catch (e) {
       if (ArkimeConfig.debug) {
         console.log('Error creating cluster', e);
       }
-      res.serverError(500, 'Unable to create cluster.');
+      res.serverError(500, 'Unable to create cluster.', 'api.parliament.clusterCreateFailed');
     }
   }
 
@@ -850,16 +850,16 @@ class Parliament {
       }
 
       if (!foundCluster) {
-        return res.serverError(500, 'Unable to find cluster to delete.');
+        return res.serverError(500, 'Unable to find cluster to delete.', 'api.parliament.clusterDeleteNotFound');
       }
 
       await Parliament.setParliament(parliament);
-      res.json({ success: true, text: 'Successfully removed the cluster.' });
+      res.json({ success: true, text: 'Successfully removed the cluster.', i18n: 'api.parliament.clusterRemoved' });
     } catch (e) {
       if (ArkimeConfig.debug) {
         console.log('Error removing cluster', e);
       }
-      res.serverError(500, 'Unable to remove cluster.');
+      res.serverError(500, 'Unable to remove cluster.', 'api.parliament.clusterRemoveFailed');
     }
   }
 
@@ -876,27 +876,27 @@ class Parliament {
    */
   static async apiUpdateCluster (req, res, next) {
     if (!ArkimeUtil.isString(req.body.title)) {
-      return res.serverError(422, 'A cluster must have a title.');
+      return res.serverError(422, 'A cluster must have a title.', 'api.parliament.clusterNeedsTitle');
     }
 
     if (!ArkimeUtil.isString(req.body.url) || !(req.body.url.startsWith('http') || req.body.url.startsWith('/')) || req.body.url.startsWith('//')) {
-      return res.serverError(422, 'A cluster must have a url that starts with http or / (and not //).');
+      return res.serverError(422, 'A cluster must have a url that starts with http or / (and not //).', 'api.parliament.clusterUrl');
     }
 
     if (req.body.description && !ArkimeUtil.isString(req.body.description)) {
-      return res.serverError(422, 'A cluster must have a string description.');
+      return res.serverError(422, 'A cluster must have a string description.', 'api.parliament.clusterDescriptionString');
     }
 
     if (req.body.localUrl && !ArkimeUtil.isString(req.body.localUrl)) {
-      return res.serverError(422, 'A cluster must have a string localUrl.');
+      return res.serverError(422, 'A cluster must have a string localUrl.', 'api.parliament.clusterLocalUrlString');
     }
 
     if (req.body.localUrl && (!(req.body.localUrl.startsWith('http') || req.body.localUrl.startsWith('/')) || req.body.localUrl.startsWith('//'))) {
-      return res.serverError(422, 'A cluster localUrl must start with http or / (and not //).');
+      return res.serverError(422, 'A cluster localUrl must start with http or / (and not //).', 'api.parliament.clusterLocalUrl');
     }
 
     if (req.body.type && !ArkimeUtil.isString(req.body.type)) {
-      return res.serverError(422, 'A cluster must have a string type.');
+      return res.serverError(422, 'A cluster must have a string type.', 'api.parliament.clusterTypeString');
     }
 
     try {
@@ -908,7 +908,7 @@ class Parliament {
           for (const cluster of group.clusters) {
             if (cluster.id === req.params.clusterId) {
               if (req.body.title !== cluster.title && !req.body.title.isWellFormed()) {
-                return res.serverError(422, 'A cluster title can\'t have invalid unicode.');
+                return res.serverError(422, 'A cluster title can\'t have invalid unicode.', 'api.parliament.clusterTitleUnicode');
               }
               cluster.url = req.body.url;
               cluster.title = req.body.title;
@@ -930,16 +930,16 @@ class Parliament {
       }
 
       if (!foundCluster) {
-        return res.serverError(500, 'Unable to find cluster to update.');
+        return res.serverError(500, 'Unable to find cluster to update.', 'api.parliament.clusterUpdateNotFound');
       }
 
       await Parliament.setParliament(parliament);
-      res.json({ success: true, text: 'Successfully updated the cluster.' });
+      res.json({ success: true, text: 'Successfully updated the cluster.', i18n: 'api.parliament.clusterUpdated' });
     } catch (e) {
       if (ArkimeConfig.debug) {
         console.log('Error updating cluster', e);
       }
-      res.serverError(500, 'Unable to update cluster.');
+      res.serverError(500, 'Unable to update cluster.', 'api.parliament.clusterUpdateFailed');
     }
   }
 
@@ -975,7 +975,8 @@ function isUser (req, res, next) {
   req.user.logRoleFailure('parliamentUser');
   res.status(403).json({
     success: false,
-    text: 'Permission Denied: Not a Parliament user'
+    text: 'Permission Denied: Not a Parliament user',
+    i18n: 'api.parliament.notUser'
   });
 }
 
@@ -987,7 +988,8 @@ function isAdmin (req, res, next) {
   req.user.logRoleFailure('parliamentAdmin');
   res.status(403).json({
     success: false,
-    text: 'Permission Denied: Not a Parliament admin'
+    text: 'Permission Denied: Not a Parliament admin',
+    i18n: 'api.parliament.notAdmin'
   });
 }
 
@@ -1856,7 +1858,7 @@ async function writeIssues (req, res, next, successObj, errorText, sendIssues) {
   try {
     await saveIssues();
   } catch (err) {
-    return res.serverError(500, 'Unable to write issue data');
+    return res.serverError(500, 'Unable to write issue data', 'api.parliament.issueWriteFailed');
   }
 
   // send the updated issues with the response
@@ -2112,10 +2114,10 @@ app.get('/parliament/api/issues', (req, res, next) => {
 // acknowledge one or more issues
 app.put('/parliament/api/acknowledgeIssues', [isUser, checkCookieToken], (req, res, next) => {
   if (!Array.isArray(req.body.issues) || !req.body.issues.length) {
-    return res.serverError(422, 'Must specify the issue(s) to acknowledge.');
+    return res.serverError(422, 'Must specify the issue(s) to acknowledge.', 'api.parliament.ackMissing');
   }
   if (req.body.issues.length > MAX_REQUEST_ISSUES) {
-    return res.serverError(422, `Can't change more than ${MAX_REQUEST_ISSUES} issues at once.`);
+    return res.serverError(422, `Can't change more than ${MAX_REQUEST_ISSUES} issues at once.`, 'api.parliament.tooManyIssues', { max: MAX_REQUEST_ISSUES });
   }
 
   const now = Date.now();
@@ -2132,7 +2134,7 @@ app.put('/parliament/api/acknowledgeIssues', [isUser, checkCookieToken], (req, r
   if (!count) {
     errorText = 'Unable to acknowledge requested issue';
     if (req.body.issues.length > 1) { errorText += 's'; }
-    return res.serverError(500, errorText);
+    return res.serverError(500, errorText, 'api.parliament.ackFailed', { count: req.body.issues.length });
   }
 
   let successText = `Successfully acknowledged ${count} requested issue`;
@@ -2142,7 +2144,7 @@ app.put('/parliament/api/acknowledgeIssues', [isUser, checkCookieToken], (req, r
     errorText += 's';
   }
 
-  const successObj = { success: true, text: successText, acknowledged: now };
+  const successObj = { success: true, text: successText, acknowledged: now, i18n: 'api.parliament.acked', i18nParams: { count } };
   writeIssues(req, res, next, successObj, errorText);
 });
 
@@ -2150,15 +2152,15 @@ app.put('/parliament/api/acknowledgeIssues', [isUser, checkCookieToken], (req, r
 app.put('/parliament/api/ignoreIssues', [isUser, checkCookieToken], (req, res, next) => {
   if (!Array.isArray(req.body.issues) || !req.body.issues.length) {
     const message = 'Must specify the issue(s) to ignore.';
-    return res.serverError(422, message);
+    return res.serverError(422, message, 'api.parliament.ignoreMissing');
   }
   if (req.body.issues.length > MAX_REQUEST_ISSUES) {
-    return res.serverError(422, `Can't change more than ${MAX_REQUEST_ISSUES} issues at once.`);
+    return res.serverError(422, `Can't change more than ${MAX_REQUEST_ISSUES} issues at once.`, 'api.parliament.tooManyIssues', { max: MAX_REQUEST_ISSUES });
   }
 
   const ms = req.body.ms ?? 3600000; // Default to 1 hour
   if (ms !== -1 && !(Number.isSafeInteger(ms) && ms > 0 && ms <= MAX_IGNORE_MS)) {
-    return res.serverError(422, 'ms must be -1 or a positive number of milliseconds up to 10 years.');
+    return res.serverError(422, 'ms must be -1 or a positive number of milliseconds up to 10 years.', 'api.parliament.ignoreMs');
   }
 
   let ignoreUntil = Date.now() + ms;
@@ -2177,7 +2179,7 @@ app.put('/parliament/api/ignoreIssues', [isUser, checkCookieToken], (req, res, n
   if (!count) {
     errorText = 'Unable to ignore requested issue';
     if (req.body.issues.length > 1) { errorText += 's'; }
-    return res.serverError(500, errorText);
+    return res.serverError(500, errorText, 'api.parliament.ignoreFailed', { count: req.body.issues.length });
   }
 
   let successText = `Successfully ignored ${count} requested issue`;
@@ -2187,7 +2189,7 @@ app.put('/parliament/api/ignoreIssues', [isUser, checkCookieToken], (req, res, n
     errorText += 's';
   }
 
-  const successObj = { success: true, text: successText, ignoreUntil };
+  const successObj = { success: true, text: successText, ignoreUntil, i18n: 'api.parliament.ignored', i18nParams: { count } };
   writeIssues(req, res, next, successObj, errorText);
 });
 
@@ -2195,10 +2197,10 @@ app.put('/parliament/api/ignoreIssues', [isUser, checkCookieToken], (req, res, n
 app.put('/parliament/api/removeIgnoreIssues', [isUser, checkCookieToken], (req, res, next) => {
   if (!Array.isArray(req.body.issues) || !req.body.issues.length) {
     const message = 'Must specify the issue(s) to unignore.';
-    return res.serverError(422, message);
+    return res.serverError(422, message, 'api.parliament.unignoreMissing');
   }
   if (req.body.issues.length > MAX_REQUEST_ISSUES) {
-    return res.serverError(422, `Can't change more than ${MAX_REQUEST_ISSUES} issues at once.`);
+    return res.serverError(422, `Can't change more than ${MAX_REQUEST_ISSUES} issues at once.`, 'api.parliament.tooManyIssues', { max: MAX_REQUEST_ISSUES });
   }
 
   let count = 0;
@@ -2215,7 +2217,7 @@ app.put('/parliament/api/removeIgnoreIssues', [isUser, checkCookieToken], (req, 
   if (!count) {
     errorText = 'Unable to unignore requested issue';
     if (req.body.issues.length > 1) { errorText += 's'; }
-    return res.serverError(500, errorText);
+    return res.serverError(500, errorText, 'api.parliament.unignoreFailed', { count: req.body.issues.length });
   }
 
   let successText = `Successfully unignored ${count} requested issue`;
@@ -2225,7 +2227,7 @@ app.put('/parliament/api/removeIgnoreIssues', [isUser, checkCookieToken], (req, 
     errorText += 's';
   }
 
-  const successObj = { success: true, text: successText };
+  const successObj = { success: true, text: successText, i18n: 'api.parliament.unignored', i18nParams: { count } };
   writeIssues(req, res, next, successObj, errorText);
 });
 
@@ -2233,16 +2235,16 @@ app.put('/parliament/api/removeIgnoreIssues', [isUser, checkCookieToken], (req, 
 app.put('/parliament/api/groups/:groupId/clusters/:clusterId/removeIssue', [isUser, checkCookieToken], (req, res, next) => {
   if (!ArkimeUtil.isString(req.body.type)) {
     const message = 'Must specify the issue type to remove.';
-    return res.serverError(422, message);
+    return res.serverError(422, message, 'api.parliament.removeTypeMissing');
   }
 
   const foundIssue = removeIssue(req.body.type, req.params.clusterId, req.body.node);
 
   if (!foundIssue) {
-    return res.serverError(500, 'Unable to find issue to remove. Maybe it was already removed.');
+    return res.serverError(500, 'Unable to find issue to remove. Maybe it was already removed.', 'api.parliament.removeNotFound');
   }
 
-  const successObj = { success: true, text: 'Successfully removed the requested issue.' };
+  const successObj = { success: true, text: 'Successfully removed the requested issue.', i18n: 'api.parliament.issueRemoved' };
   const errorText = 'Unable to remove that issue.';
   writeIssues(req, res, next, successObj, errorText);
 });
@@ -2261,10 +2263,10 @@ app.put('/parliament/api/issues/removeAllAcknowledgedIssues', [isUser, checkCook
   }
 
   if (!count) {
-    return res.serverError(400, 'There are no acknowledged issues to remove.');
+    return res.serverError(400, 'There are no acknowledged issues to remove.', 'api.parliament.noAckIssues');
   }
 
-  const successObj = { success: true, text: `Successfully removed ${count} acknowledged issues.` };
+  const successObj = { success: true, text: `Successfully removed ${count} acknowledged issues.`, i18n: 'api.parliament.ackIssuesRemoved', i18nParams: { count } };
   const errorText = 'Unable to remove acknowledged issues.';
   writeIssues(req, res, next, successObj, errorText, true);
 });
@@ -2273,10 +2275,10 @@ app.put('/parliament/api/issues/removeAllAcknowledgedIssues', [isUser, checkCook
 app.put('/parliament/api/removeSelectedAcknowledgedIssues', [isUser, checkCookieToken], (req, res, next) => {
   if (!Array.isArray(req.body.issues) || !req.body.issues.length) {
     const message = 'Must specify the acknowledged issue(s) to remove.';
-    return res.serverError(422, message);
+    return res.serverError(422, message, 'api.parliament.removeAckMissing');
   }
   if (req.body.issues.length > MAX_REQUEST_ISSUES) {
-    return res.serverError(422, `Can't change more than ${MAX_REQUEST_ISSUES} issues at once.`);
+    return res.serverError(422, `Can't change more than ${MAX_REQUEST_ISSUES} issues at once.`, 'api.parliament.tooManyIssues', { max: MAX_REQUEST_ISSUES });
   }
 
   let count = 0;
@@ -2290,7 +2292,7 @@ app.put('/parliament/api/removeSelectedAcknowledgedIssues', [isUser, checkCookie
   }
 
   if (!count) {
-    return res.serverError(400, 'There are no acknowledged issues to remove.');
+    return res.serverError(400, 'There are no acknowledged issues to remove.', 'api.parliament.noAckIssues');
   }
 
   count = 0;
@@ -2307,7 +2309,7 @@ app.put('/parliament/api/removeSelectedAcknowledgedIssues', [isUser, checkCookie
   if (!count) {
     errorText = 'Unable to remove requested issue';
     if (req.body.issues.length > 1) { errorText += 's'; }
-    return res.serverError(500, errorText);
+    return res.serverError(500, errorText, 'api.parliament.removeFailed', { count: req.body.issues.length });
   }
 
   let successText = `Successfully removed ${count} requested issue`;
@@ -2317,7 +2319,7 @@ app.put('/parliament/api/removeSelectedAcknowledgedIssues', [isUser, checkCookie
     errorText += 's';
   }
 
-  const successObj = { success: true, text: successText };
+  const successObj = { success: true, text: successText, i18n: 'api.parliament.removed', i18nParams: { count } };
   writeIssues(req, res, next, successObj, errorText);
 });
 

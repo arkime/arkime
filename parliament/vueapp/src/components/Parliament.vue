@@ -984,6 +984,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script>
 import ParliamentService from './parliament.service.js';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import Issue from './Issue.vue';
 import Focus from '@common/Focus.vue';
 import { commaString, humanReadableBits, humanReadableNumber } from '@common/vueFilters.js';
@@ -1266,7 +1267,7 @@ export default {
         this.focusGroupInput = false;
         this.parliament.groups.push(data.group);
       }).catch((error) => {
-        this.error = error || this.$t('parliament.createGroupErr');
+        this.error = resolveMessage(error, this.$t) || this.$t('parliament.createGroupErr');
       });
     },
     displayEditGroupForm (group) {
@@ -1293,7 +1294,7 @@ export default {
         this.groupBeingEdited = undefined;
         this.focusGroupInput = false;
       }).catch((error) => {
-        this.error = error || this.$t('parliament.updateGroupErr');
+        this.error = resolveMessage(error, this.$t) || this.$t('parliament.updateGroupErr');
       });
     },
     deleteGroup (group) {
@@ -1307,7 +1308,7 @@ export default {
           ++index;
         }
       }).catch((error) => {
-        this.error = error || this.$t('parliament.deleteGroupErr');
+        this.error = resolveMessage(error, this.$t) || this.$t('parliament.deleteGroupErr');
       });
     },
     cancelUpdateGroup (group) {
@@ -1367,7 +1368,7 @@ export default {
         group.clusters.push(data.cluster);
         this.cancelUpdateGroup(group);
       }).catch((error) => {
-        this.error = error || this.$t('parliament.addClusterErr');
+        this.error = resolveMessage(error, this.$t) || this.$t('parliament.addClusterErr');
       });
     },
     displayEditClusterForm (cluster) {
@@ -1430,7 +1431,7 @@ export default {
         cluster.description = cluster.newDescription;
         this.cancelEditCluster();
       }).catch((error) => {
-        this.error = error || this.$t('parliament.updateClusterErr');
+        this.error = resolveMessage(error, this.$t) || this.$t('parliament.updateClusterErr');
       });
     },
     deleteCluster (group, cluster) {
@@ -1443,7 +1444,7 @@ export default {
 
         originalGroup.clusters.splice(index, 1);
       }).catch((error) => {
-        this.error = error || this.$t('parliament.removeClusterErr');
+        this.error = resolveMessage(error, this.$t) || this.$t('parliament.removeClusterErr');
       });
     },
     showMoreIssues (cluster) {
@@ -1457,7 +1458,7 @@ export default {
       ParliamentService.acknowledgeIssues(this.issues[cluster.id]).then((data) => {
         this.issues[cluster.id] = [];
       }).catch((error) => {
-        this.error = error || this.$t('parliament.ackAllErr');
+        this.error = resolveMessage(error, this.$t) || this.$t('parliament.ackAllErr');
       });
     },
     getIssueTrackingId (issue) {
@@ -1483,7 +1484,7 @@ export default {
         this.stats = data.results;
         this.$store.commit('setStats', data.results);
       }).catch((error) => {
-        this.error = error || this.$t('parliament.fetchStatsErr');
+        this.error = resolveMessage(error, this.$t) || this.$t('parliament.fetchStatsErr');
       });
     },
     loadIssues () {
@@ -1491,7 +1492,7 @@ export default {
       ParliamentService.getIssues({ map: true }).then((data) => {
         this.issues = data.results;
       }).catch((error) => {
-        this.error = error || this.$t('parliament.fetchIssuesErr');
+        this.error = resolveMessage(error, this.$t) || this.$t('parliament.fetchIssuesErr');
       });
     },
     startAutoRefresh () {
@@ -1526,7 +1527,7 @@ export default {
     },
     updateOrder ({ oldIdx, newIdx, oldGroupId, newGroupId, errorText }) {
       ParliamentService.updateOrder({ oldIdx, newIdx, oldGroupId, newGroupId }).catch((error) => {
-        this.error = error || errorText;
+        this.error = resolveMessage(error, this.$t) || errorText;
         // reset the parliament order by fetching parliament
         ParliamentService.getParliament().then((data) => {
           this.$store.commit('setParliament', data);

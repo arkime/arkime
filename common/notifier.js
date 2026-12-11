@@ -63,6 +63,10 @@ class Notifier {
    *   { "<lang>": { "<type>": { "fields": { "<field name>": { "help": "..." } } } } }
    * English is the field's description. A {name} in a help is filled from the
    * field's descriptionParams, so numbers the code defines aren't repeated.
+   * What a type's validate refuses is translated beside the fields:
+   *   { "<lang>": { "<type>": { "messages": { "<key>": "..." } } } }
+   * English is the type's messages, validate returns the key and the page
+   * fills a {name} from the params validate returned.
    * Each type the file registers gets its languages as info.i18n, which
    * /api/notifierTypes sends to the page. A type can also set i18n itself.
    */
@@ -89,6 +93,13 @@ class Notifier {
           const filled = help.replace(/\{(\w+)\}/g, (match, key) => params[key] ?? match);
           i18n[lang] ??= { fields: {} };
           i18n[lang].fields[field.name] = { help: filled };
+        }
+        const messages = { ...langs[lang]?.[type]?.messages, ...info.i18n?.[lang]?.messages };
+        for (const key of Object.keys(info.messages ?? {})) {
+          if (typeof messages[key] !== 'string') { continue; }
+          i18n[lang] ??= { fields: {} };
+          i18n[lang].messages ??= {};
+          i18n[lang].messages[key] = messages[key];
         }
       }
       info.i18n = i18n;
@@ -198,33 +209,33 @@ class Notifier {
    * Checks that the notifier is valid.
    * Mutates the notifier if on/alerts properties are missing or the name has special chars.
    * @param {object} notifier - The notifier object to be checked
-   * @returns {string|undefined} - String message to describe check error or undefined if all is good
+   * @returns {object|undefined} - { text, i18n, notifierI18n, params } to describe check error or undefined if all is good
    */
   static #validateNotifier (notifier) {
     if (!ArkimeUtil.isString(notifier.name)) {
-      return 'Missing a notifier name';
+      return { text: 'Missing a notifier name', i18n: 'api.notifiers.nameMissing' };
     }
 
     if (!ArkimeUtil.isString(notifier.type)) {
-      return 'Missing notifier type';
+      return { text: 'Missing notifier type', i18n: 'api.notifiers.typeMissing' };
     }
 
     if (!notifier.fields) {
-      return 'Missing notifier fields';
+      return { text: 'Missing notifier fields', i18n: 'api.notifiers.fieldsMissing' };
     }
 
     if (!Array.isArray(notifier.fields)) {
-      return 'Notifier fields must be an array';
+      return { text: 'Notifier fields must be an array', i18n: 'api.notifiers.fieldsMustBeArray' };
     }
 
     notifier.name = notifier.name.replace(/[^-a-zA-Z0-9_: ]/g, '');
     if (notifier.name.length === 0) {
-      return 'Notifier name is empty';
+      return { text: 'Notifier name is empty', i18n: 'api.notifiers.nameEmpty' };
     }
 
     notifier.on ??= false;
     if (typeof notifier.on !== 'boolean') {
-      return 'Notifier on state must be true or false';
+      return { text: 'Notifier on state must be true or false', i18n: 'api.notifiers.onMustBeBoolean' };
     }
 
     const type = notifier.type.toLowerCase();
@@ -237,21 +248,21 @@ class Notifier {
     }
 
     if (!foundNotifier) {
-      return 'Unknown notifier type';
+      return { text: 'Unknown notifier type', i18n: 'api.notifiers.unknownType' };
     }
     notifier.type = type; // store lowercase, parliament looks types up case sensitively
 
     // Senders call string methods on these, so a bad field would throw when an alert fires
     for (const field of notifier.fields) {
       if (typeof field !== 'object' || field === null || !ArkimeUtil.isString(field.name)) {
-        return 'Notifier fields must each have a name';
+        return { text: 'Notifier fields must each have a name', i18n: 'api.notifiers.fieldNeedsName' };
       }
       if (field.value !== undefined && typeof field.value !== 'string' && typeof field.value !== 'boolean') {
-        return `Notifier field ${field.name} must be a string or true/false`;
+        return { text: `Notifier field ${field.name} must be a string or true/false`, i18n: 'api.notifiers.fieldValueType', params: { field: field.name } };
       }
       // Senders write some of these straight into a protocol stream, like the syslog tag
       if (typeof field.value === 'string' && /[\u0000-\u001f\u007f]/.test(field.value)) {
-        return `Notifier field ${field.name} can not contain control characters`;
+        return { text: `Notifier field ${field.name} can not contain control characters`, i18n: 'api.notifiers.fieldControlChars', params: { field: field.name } };
       }
     }
 
@@ -260,7 +271,7 @@ class Notifier {
       if (field.required) {
         const sentField = notifier.fields.find(f => f.name === field.name);
         if (!sentField || !sentField.value) {
-          return `Missing a value for ${field.name}`;
+          return { text: `Missing a value for ${field.name}`, i18n: 'api.notifiers.fieldValueMissing', params: { field: field.name } };
         }
       }
     }
@@ -268,28 +279,43 @@ class Notifier {
     // Type specific checks, like SNMPv3 settings that would send unprotected traps
     if (foundNotifier.validate) {
       const typeError = foundNotifier.validate(Object.fromEntries(notifier.fields.map(f => [f.name, f.value])));
-      if (typeError) { return typeError; }
+      if (typeof typeError === 'string') { return { text: typeError }; }
+      if (typeError) { return { text: typeError.text, notifierI18n: typeError.key, params: typeError.params }; }
     }
 
     notifier.alerts ??= Notifier.#defaultAlerts;
     if (typeof notifier.alerts !== 'object') {
-      return 'Alerts must be an object';
+      return { text: 'Alerts must be an object', i18n: 'api.notifiers.alertsMustBeObject' };
     }
     for (const a in notifier.alerts) {
       if (typeof notifier.alerts[a] !== 'boolean') {
-        return 'Alert must be true or false';
+        return { text: 'Alert must be true or false', i18n: 'api.notifiers.alertMustBeBoolean' };
       }
     }
 
     if (notifier.roles !== undefined && !ArkimeUtil.isStringArray(notifier.roles)) {
-      return 'Roles field must be an array of strings';
+      return { text: 'Roles field must be an array of strings', i18n: 'api.notifiers.rolesMustBeArray' };
     }
 
     if (notifier.users !== undefined && !ArkimeUtil.isString(notifier.users, 0)) {
-      return 'Users field must be a string';
+      return { text: 'Users field must be a string', i18n: 'api.notifiers.usersMustBeString' };
     }
 
     return;
+  }
+
+  /**
+   * @private
+   *
+   * Sends what validateNotifier refused. A shared check names its message in the
+   * locale files as i18n. A notifier type's own check names one of its messages
+   * as notifierI18n, which the page finds in that type's i18n.
+   */
+  static #sendInvalid (res, invalid) {
+    if (!invalid.notifierI18n) {
+      return res.serverError(403, invalid.text, invalid.i18n, invalid.params);
+    }
+    return res.status(403).send({ success: false, text: invalid.text, notifierI18n: invalid.notifierI18n, i18nParams: invalid.params });
   }
 
   /**
@@ -441,9 +467,9 @@ class Notifier {
    * @returns {Notifier} notifier - If successful, the notifier with name sanitized and created/user fields added.
    */
   static async apiCreateNotifier (req, res) {
-    const errorMsg = Notifier.#validateNotifier(req.body);
-    if (errorMsg) {
-      return res.serverError(403, errorMsg);
+    const invalid = Notifier.#validateNotifier(req.body);
+    if (invalid) {
+      return Notifier.#sendInvalid(res, invalid);
     }
 
     // add user and created date
@@ -495,9 +521,9 @@ class Notifier {
    */
 
   static async apiUpdateNotifier (req, res) {
-    const errorMsg = Notifier.#validateNotifier(req.body);
-    if (errorMsg) {
-      return res.serverError(403, errorMsg);
+    const invalid = Notifier.#validateNotifier(req.body);
+    if (invalid) {
+      return Notifier.#sendInvalid(res, invalid);
     }
 
     try {
