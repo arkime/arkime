@@ -94,6 +94,22 @@ local usageErrors =
     raises(ArkimeSession.register_port_classifier) and
     raises(ArkimeSession.register_port_classifier, "bad", 70000, ArkimeSession.PORT_TCP_DST, "nothing") and
     raises(ArkimeSession.register_port_classifier, "bad", 80, 0, "nothing") and
+    raises(ArkimeSession.register_port_classifier, "bad", 80, 0x40, "nothing") and
+    -- A classifier offset has to be inside a packet, and a number isn't a match
+    raises(ArkimeSession.register_tcp_classifier, "bad", -1, "x", "nothing") and
+    raises(ArkimeSession.register_udp_classifier, "bad", 70000, "x", "nothing") and
+    raises(ArkimeSession.register_sctp_classifier, "bad", (1 << 31) - 1, "x", "nothing") and
+    raises(ArkimeSession.register_tcp_classifier, "bad", 0, 220, "nothing") and
+    -- These used to exit capture
+    raises(ArkimeHttpService.new, "", 1, 1) and
+    raises(ArkimeHttpService.new, " , ", 1, 1) and
+    -- Data with nothing in it
+    ArkimeData.new(""):memmem("") == 0 and someData:memmem("") == 0 and
+    ArkimeData.new(""):pcre_match(ArkimeData.pcre_create("x*")) == true and
+    ArkimeData.new(""):pcre_ismatch(ArkimeData.pcre_create("x")) == false and
+    #ArkimeData.new(""):pcre_match_all(ArkimeData.pcre_create("x")) == 0 and
+    ArkimeData.new(""):pattern_ismatch(ArkimeData.pattern_create("*")) == true and
+    ArkimeData.new(""):copy():get() == "" and
     raises(ArkimeSession.register_save) and
     raises(ArkimeSession.register_body_feed) and
     raises(ArkimeSession.register_body_feed, "smtp", "nothing") and
@@ -127,7 +143,7 @@ local usageErrors =
 local PACKET_GET = {"copied", "direction", "etherOffset", "ipOffset", "ipProtocol", "mProtocol", "outerEtherOffset",
                     "outerIpOffset", "outerv6", "payloadLen", "payloadOffset", "pktlen", "readerFilePos", "readerPos",
                     "tunnel", "v6", "vlan", "vni", "wasfrag", "writerFileNum", "writerFilePos"}
-local PACKET_SET = {"etherOffset", "mProtocol", "outerEtherOffset", "outerIpOffset", "outerv6", "payloadLen",
+local PACKET_SET = {"etherOffset", "outerEtherOffset", "outerIpOffset", "outerv6", "payloadLen",
                     "payloadOffset", "tunnel", "v6", "vlan", "vni"}
 
 -- Fields of every kind get can read. They are recorded for the sessions that have
@@ -163,6 +179,21 @@ function ether_cb(packet, data)
 
     -- There is no packet thread to bring the response back to
     if server:request("GET", "/reader", "", nothing) ~= false then
+        return ArkimePacket.CORRUPT
+    end
+
+    -- Values that would have capture read outside of the packet
+    if not (raises(packet.set, packet, "payloadLen", 65535)
+            and raises(packet.set, packet, "payloadOffset", 65535) and raises(packet.set, packet, "etherOffset", 2000)
+            and raises(packet.set, packet, "etherOffset", -1) and raises(packet.set, packet, "outerIpOffset", -1)
+            and raises(packet.set, packet, "payloadLen", -1)) then
+        return ArkimePacket.CORRUPT
+    end
+
+    -- mProtocol can only be read, setting it is logged and ignored
+    local mProtocol = packet:get("mProtocol")
+    packet:set("mProtocol", mProtocol + 1)
+    if packet:get("mProtocol") ~= mProtocol then
         return ArkimePacket.CORRUPT
     end
 
@@ -245,7 +276,10 @@ function tcp_classify(session, data, which)
     session:register_parser(raise_parser)
 
     -- Things that can only be done while the script is loading
-    record(session, "usage.startup", raises(Arkime.field_define, "test.late", "kind:termfield;db:test.late"))
+    record(session, "usage.startup", raises(Arkime.field_define, "test.late", "kind:termfield;db:test.late")
+           and raises(ArkimeSession.register_tcp_classifier, "late", 0, "", "nothing")
+           and raises(ArkimeSession.register_save, "nothing") and raises(ArkimeSession.register_pre_save, "nothing")
+           and raises(ArkimeSession.http_on, ArkimeSession.HTTP.URL, "nothing"))
 
     -- Wrong arguments with a real session, and fields that don't exist
     record(session, "usage.loading", usageErrors)
@@ -254,6 +288,10 @@ function tcp_classify(session, data, which)
            and raises(session.add_int, session) and raises(session.add_string, session)
            and raises(session.get, session) and raises(session.add_tag, session)
            and raises(session.add_protocol, session) and raises(session.has_protocol, session)
+           -- The wrong kind of field used to exit capture, as did a decr too many. A key that isn't a string crashed.
+           and raises(session.add_string, session, intPos, "bad") and raises(session.add_int, session, apiPos, 1)
+           and raises(session.decr_outstanding, session)
+           and session[nothing] == nil and session[1.5] == nil
            and session:add_string("test.nosuchfield", "bad") == false
            and session:add_int("test.nosuchfield", 1) == false
            and session:get("test.nosuchfield") == nil
@@ -414,8 +452,21 @@ function all_classify(session, str, which)
     local st = state(session)
     if not st.all then
         st.all = true
+        st.self = session
         session:register_parser(all_parser)
     end
+end
+
+-- Registered twice for the same classifier, which is one classifier that runs once. A session
+-- can be classified more than once, so it has to run as often as the one that is registered once.
+function once_classify(session, str, which)
+    local st = state(session)
+    st.once = (st.once or 0) + 1
+end
+
+function control_classify(session, str, which)
+    local st = state(session)
+    st.control = (st.control or 0) + 1
 end
 
 --- Save callbacks
@@ -493,9 +544,26 @@ function raise_pre_save(session, final)
     error("apitest pre_save")
 end
 
+-- The session of the last final save, which has been freed
+local freedSession
+
 function save(session, final)
     session:add_int(intPos, 7)
-    record(session, "save", final)
+
+    -- A session is the same object in every callback, and one that was kept can't be used once the session is freed
+    local st = state(session)
+    local checks = st.once == st.control and (st.self == nil or rawequal(st.self, session))
+    if freedSession then
+        checks = checks and not rawequal(freedSession, session)
+                 and raises(function() return freedSession:get("ip.src") end)
+                 and raises(function() return freedSession:add_tag("freed") end)
+                 and raises(function() return freedSession.addr1 end)
+                 and raises(function() return freedSession:table() end)
+    end
+    if final then
+        freedSession = session
+    end
+    record(session, "save", final and checks)
     -- So objects nothing uses any more are freed while the test runs
     collectgarbage()
 end
@@ -521,6 +589,12 @@ ArkimeSession.register_sctp_protocol_classifier("apitestsctpprotocol", 0, "sctp_
 ArkimeSession.register_tcp_classifier("apitestall", 0, "", "all_classify")
 ArkimeSession.register_udp_classifier("apitestall", 0, "", "all_classify")
 ArkimeSession.register_sctp_classifier("apitestall", 0, "", "all_classify")
+ArkimeSession.register_tcp_classifier("apitestonce", 0, "", "once_classify")
+ArkimeSession.register_tcp_classifier("apitestonce", 0, "", "once_classify")
+ArkimeSession.register_udp_classifier("apitestonce", 0, "", "once_classify")
+ArkimeSession.register_udp_classifier("apitestonce", 0, "", "once_classify")
+ArkimeSession.register_tcp_classifier("apitestcontrol", 0, "", "control_classify")
+ArkimeSession.register_udp_classifier("apitestcontrol", 0, "", "control_classify")
 
 ArkimeSession.http_on(ArkimeSession.HTTP.MESSAGE_BEGIN, "on_message_begin")
 ArkimeSession.http_on(ArkimeSession.HTTP.URL, "on_url")

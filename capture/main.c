@@ -716,6 +716,11 @@ char *arkime_js0n_get_str(const uint8_t *data, uint32_t len, const char *key)
 const char *arkime_memstr(const char *haystack, int haysize, const char *needle, int needlesize)
 {
     const char *p;
+
+    // Like memmem, and the memchr below would look 1 byte past the end
+    if (needlesize <= 0)
+        return haystack;
+
     while (haysize >= needlesize && (p = memchr(haystack, *needle, haysize - needlesize + 1))) {
         if (memcmp(p, needle, needlesize) == 0)
             return p;

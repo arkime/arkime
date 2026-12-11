@@ -68,6 +68,12 @@ LOCAL ArkimePacketRC molua_packet_cb(ArkimePacketBatch_t *batch, ArkimePacket_t 
             rc = ARKIME_PACKET_DO_PROCESS;
     }
 
+    // What the callback set is about to be used to read the packet
+    if (rc == ARKIME_PACKET_DO_PROCESS && packet->payloadOffset + packet->payloadLen > packet->pktlen) {
+        LOG_RATE(60, "ERROR - lua packet callback %s left a payload of %u bytes at %u in a %u byte packet, marking corrupt", (char *)cbuw, packet->payloadLen, packet->payloadOffset, packet->pktlen);
+        rc = ARKIME_PACKET_CORRUPT;
+    }
+
     mp->packet = NULL;
     lua_pop(L, 2);
 
@@ -91,7 +97,7 @@ LOCAL int MP_set_cb(lua_State *L, gboolean ethernet)
 
     // Every interpreter runs the script and checks the arguments, only the first one
     // registers. The reader interpreters find the function by name when the callback runs.
-    if (L != Ls[0])
+    if (!molua_is_first(L))
         return 0;
 
     molua_packetCbs = 1;
@@ -208,10 +214,18 @@ LOCAL int MP_set(lua_State *L)
 
     ArkimePacket_t *packet = checkArkimePacket(L, 1)->packet;
     const char     *field = lua_tostring(L, 2);
-    const uint32_t  value = lua_tointeger(L, 3);
+    // Signed, so a negative offset is refused instead of wrapping to a huge one that passes the checks
+    const lua_Integer value = lua_tointeger(L, 3);
+
+    // What is set gets used to read the packet, and the offsets are 11 bit fields. mProtocol is read only, a script can't
+    // register a protocol and the functions of an existing one crash on a packet that wasn't decoded for it.
+    if (((strcmp(field, "etherOffset") == 0 || strcmp(field, "outerEtherOffset") == 0) && (value < 0 || value > 0x7ff || value + 14 > packet->pktlen)) ||
+        (strcmp(field, "outerIpOffset") == 0 && (value < 0 || value > 0x7ff || value + 20 > packet->pktlen)) ||
+        ((strcmp(field, "payloadLen") == 0 || strcmp(field, "payloadOffset") == 0) && (value < 0 || value > packet->pktlen))) {
+        return luaL_error(L, "%s is outside of the %d byte packet", field, (int)packet->pktlen);
+    }
 
     MP_SET(etherOffset);
-    MP_SET(mProtocol);
     MP_SET(outerEtherOffset);
     MP_SET(outerIpOffset);
     MP_SET(outerv6);

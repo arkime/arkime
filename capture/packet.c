@@ -2267,6 +2267,12 @@ skip_switch:
             if (config.corruptSavePcap && packet->pktlen >= packet->etherOffset + 14) {
                 packet->tunnelDepth = 0;
                 rc = arkime_packet_run_ethernet_cb(batch, packet, packet->pkt, packet->pktlen, ARKIME_ETHERTYPE_CORRUPT, "CORRUPT");
+                // A plugin or script can replace the corrupt handler and not claim the packet
+                if (rc != ARKIME_PACKET_DO_PROCESS || packet->mProtocol == 0) {
+                    if (rc != ARKIME_PACKET_DONT_PROCESS_OR_FREE)
+                        arkime_packet_free(packet);
+                    return;
+                }
                 goto process_packet;
             } else {
                 arkime_packet_free(packet);

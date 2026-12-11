@@ -767,6 +767,7 @@ const char *arkime_field_string_add(int pos, ArkimeSession_t *session, const cha
     ArkimeField_t                    *field;
     ArkimeStringHashStd_t            *hash;
     ArkimeString_t                   *hstring;
+    gboolean                          truncated = FALSE;
 
     if (pos < 0 || pos >= session->maxFields)
         return NULL;
@@ -784,7 +785,7 @@ const char *arkime_field_string_add(int pos, ArkimeSession_t *session, const cha
 
         if (len > ARKIME_FIELD_MAX_ELEMENT_SIZE) {
             len = ARKIME_FIELD_MAX_ELEMENT_SIZE;
-            arkime_field_truncated(session, info);
+            truncated = TRUE; // Tag once this field is set up, the tag could be going in this field
         }
 
         field->jsonSize = info->dbFieldLen;
@@ -882,6 +883,8 @@ const char *arkime_field_string_add(int pos, ArkimeSession_t *session, const cha
 
 added:
     JSON_SIZE_INCR(6 + 2 * len);
+    if (truncated)
+        arkime_field_truncated(session, info);
     if (info->ruleEnabled)
         arkime_rules_run_field_set(session, pos, (const gpointer) string);
 
@@ -991,9 +994,10 @@ const char *arkime_field_string_uw_add(int pos, ArkimeSession_t *session, const 
         session->fields[pos] = field;
         if (len < 0)
             len = strlen(string);
+        gboolean truncated = FALSE;
         if (len > ARKIME_FIELD_MAX_ELEMENT_SIZE) {
             len = ARKIME_FIELD_MAX_ELEMENT_SIZE;
-            arkime_field_truncated(session, info);
+            truncated = TRUE; // Tag once this field is set up, the tag could be going in this field
         }
         field->jsonSize = 6 + info->dbFieldLen + 2 * len;
         if (copy)
@@ -1009,6 +1013,8 @@ const char *arkime_field_string_uw_add(int pos, ArkimeSession_t *session, const 
             hstring->utf8 = 0;
             hstring->uw = uw;
             HASH_ADD_HASH(s_, *hash, arkime_string_hash_len(hstring->str, hstring->len), hstring->str, hstring);
+            if (truncated)
+                arkime_field_truncated(session, info);
             if (info->ruleEnabled)
                 arkime_rules_run_field_set(session, pos, (const gpointer) string);
             return string;

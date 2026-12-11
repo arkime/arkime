@@ -81,6 +81,8 @@ def state(session):
     return st
 
 
+keptView = None
+
 ### Calls that have to be refused
 class ApiTestError(Exception):
     pass
@@ -162,6 +164,14 @@ usageChecks = [
     (arkime.register_port_classifier,),
     (arkime.register_port_classifier, "bad", 70000, arkime.PORT_TCP_DST, nothing),
     (arkime.register_port_classifier, "bad", 80, 0, nothing),
+    (arkime.register_port_classifier, "bad", 80, 0x40, nothing),
+    # A classifier offset has to be inside a packet
+    (arkime.register_tcp_classifier, "bad", -1, b"x", nothing),
+    (arkime.register_udp_classifier, "bad", 70000, b"x", nothing),
+    (arkime.register_sctp_classifier, "bad", 2**31 - 1, b"x", nothing),
+    # These used to exit capture
+    (arkime_http.create_server, "", 1, 1),
+    (arkime_http.create_server, " , ", 1, 1),
     (arkime_packet.set_ethernet_cb,),
     (arkime_packet.set_ethernet_cb, 1, 1),
     (arkime_packet.set_ethernet_cb, 0x10000, nothing),
@@ -184,7 +194,7 @@ usageFailed = [check[0].__name__ + "/" + str(len(check) - 1) for check in usageC
 PACKET_GET = ["copied", "direction", "etherOffset", "ipOffset", "ipProtocol", "mProtocol", "outerEtherOffset",
               "outerIpOffset", "outerv6", "payloadLen", "payloadOffset", "pktlen", "readerFilePos", "readerPos",
               "tunnel", "v6", "vlan", "vni", "wasfrag", "writerFileNum", "writerFilePos"]
-PACKET_SET = ["etherOffset", "mProtocol", "outerEtherOffset", "outerIpOffset", "outerv6", "payloadLen",
+PACKET_SET = ["etherOffset", "outerEtherOffset", "outerIpOffset", "outerv6", "payloadLen",
               "payloadOffset", "tunnel", "v6", "vlan", "vni"]
 
 # Fields of every kind get can read. They are recorded for the sessions that have
@@ -220,6 +230,28 @@ def ether_cb(batch, packet, data, length):
     if not (raises(arkime_packet.get, packet) and raises(arkime_packet.set, packet, "vlan")
             and raises(arkime_packet.run_ethernet_cb, batch, packet) and raises(arkime_packet.run_ip_cb, batch, packet)):
         return arkime_packet.CORRUPT
+
+    # Values that would have capture read outside of the packet,
+    # and data that isn't the packet. Not having a buffer at all used to exit capture.
+    if not (raises(arkime_packet.set, packet, "payloadLen", 65535)
+            and raises(arkime_packet.set, packet, "payloadOffset", 65535) and raises(arkime_packet.set, packet, "etherOffset", 2000)
+            and raises(arkime_packet.set, packet, "etherOffset", -1) and raises(arkime_packet.set, packet, "outerIpOffset", -1)
+            and raises(arkime_packet.set, packet, "payloadLen", -1)
+            and raises(arkime_packet.run_ethernet_cb, batch, packet, bytes(data), 0x0800, "apitest")
+            and raises(arkime_packet.run_ip_cb, batch, packet, None, 253, "apitest")):
+        return arkime_packet.CORRUPT
+
+    # mProtocol can only be read, setting it is logged and ignored
+    mProtocol = arkime_packet.get(packet, "mProtocol")
+    arkime_packet.set(packet, "mProtocol", mProtocol + 1)
+    if arkime_packet.get(packet, "mProtocol") != mProtocol:
+        return arkime_packet.CORRUPT
+
+    # The bytes are only there during the callback, a view that was kept can't be read
+    global keptView
+    if keptView is not None and not (raises(bytes, keptView[0]) and raises(bytes, keptView[1])):
+        return arkime_packet.CORRUPT
+    keptView = (data, data[2:])
 
     # A callback that fails doesn't stop the packet
     if arkime_packet.run_ethernet_cb(batch, packet, data, 0x88B6, "apitest") != arkime_packet.DO_PROCESS:
@@ -289,7 +321,12 @@ def tcp_classify(session, data, length, which):
 
     # Things that can only be done while the script is loading
     record(session, "usage.startup", raises(arkime.field_define, "test.late", "kind:termfield;db:test.late")
-           and raises(arkime.register_http_cb, arkime.HTTP_URL, nothing))
+           and raises(arkime.register_http_cb, arkime.HTTP_URL, nothing)
+           and raises(arkime.register_tcp_classifier, "late", 0, b"", nothing)
+           and raises(arkime.register_save, nothing) and raises(arkime.register_pre_save, nothing)
+           and raises(arkime_packet.set_ethernet_cb, 0x88B7, nothing)
+           # Each script is a module of its own
+           and __name__ == "arkime_script_apitest" and sys.modules[__name__].tcp_classify is tcp_classify)
 
     # Wrong arguments with a real session, and fields that don't exist
     record(session, "usage.loading", usageFailed if usageFailed else True)
@@ -298,6 +335,9 @@ def tcp_classify(session, data, length, which):
            and raises(arkime_session.add_int, session, [], 1) and raises(arkime_session.add_string, session, [], "bad")
            and raises(arkime_session.get, session, []) and raises(arkime_session.add_tag, session)
            and raises(arkime_session.get, session, "\udcff")
+           # The wrong kind of field used to exit capture, as did a decref too many
+           and raises(arkime_session.add_string, session, intPos, "bad") and raises(arkime_session.add_int, session, apiPos, 1)
+           and raises(arkime_session.decref, session)
            and arkime_session.add_string(session, "test.nosuchfield", "bad") is False
            and arkime_session.add_int(session, "test.nosuchfield", 1) is False
            and arkime_session.get(session, "test.nosuchfield") is None
@@ -517,6 +557,30 @@ def all_classify(session, data, length, which):
         arkime_session.register_parser(session, all_parser)
 
 
+# Registered twice for the same classifier, which is one classifier that runs once. A session
+# can be classified more than once, so it has to run as often as the one that is registered once.
+# A method is a new object every time it is written, the two are still the same function.
+def count(session, key):
+    st = state(session)
+    st[key] = st.get(key, 0) + 1
+
+
+def once_classify(session, data, length, which):
+    count(session, "once")
+
+
+def control_classify(session, data, length, which):
+    count(session, "control")
+
+
+class Once:
+    def classify(self, session, data, length, which):
+        count(session, "oncemethod")
+
+
+once = Once()
+
+
 def raise_pre_save(session, final):
     record(session, "raise.pre_save", True)
     raise ApiTestError("pre_save")
@@ -524,7 +588,8 @@ def raise_pre_save(session, final):
 
 def save(session, final):
     arkime_session.add_int(session, intPos, 7)
-    record(session, "save", bool(final))
+    st = state(session)
+    record(session, "save", bool(final) and st.get("once") == st.get("control") == st.get("oncemethod"))
 
 
 def raise_save(session, final):
@@ -548,6 +613,16 @@ arkime.register_sctp_protocol_classifier("apitestsctpprotocol", 0, sctp_protocol
 arkime.register_tcp_classifier("apitestall", 0, b"", all_classify)
 arkime.register_udp_classifier("apitestall", 0, b"", all_classify)
 arkime.register_sctp_classifier("apitestall", 0, b"", all_classify)
+arkime.register_tcp_classifier("apitestonce", 0, b"", once_classify)
+arkime.register_tcp_classifier("apitestonce", 0, b"", once_classify)
+arkime.register_udp_classifier("apitestonce", 0, b"", once_classify)
+arkime.register_udp_classifier("apitestonce", 0, b"", once_classify)
+arkime.register_tcp_classifier("apitestoncemethod", 0, b"", once.classify)
+arkime.register_tcp_classifier("apitestoncemethod", 0, b"", once.classify)
+arkime.register_udp_classifier("apitestoncemethod", 0, b"", once.classify)
+arkime.register_udp_classifier("apitestoncemethod", 0, b"", once.classify)
+arkime.register_tcp_classifier("apitestcontrol", 0, b"", control_classify)
+arkime.register_udp_classifier("apitestcontrol", 0, b"", control_classify)
 
 arkime.register_http_cb(arkime.HTTP_MESSAGE_BEGIN, on_message_begin)
 arkime.register_http_cb(arkime.HTTP_URL, on_url)

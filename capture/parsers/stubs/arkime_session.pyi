@@ -16,7 +16,7 @@ def add_int(session: ArkimeSession, fieldPosOrExp: int | str, value: int) -> boo
     Args:
         session: The session object from the classifyCb or parserCb.
         fieldPosOrExp: The field position returned by field_define/field_get or the field expression.
-        value: The integer value to add to the session field.
+        value: The integer value to add to the session field, integer fields are 32 bit unsigned.
 
     Returns:
         bool: True if the value was added, False if it was a duplicate or field doesn't exist.
@@ -67,7 +67,8 @@ def incref(session: ArkimeSession) -> None:
     """
     Increment the reference count of a session. Use when storing a session handle for later use
     outside of the callback (e.g., an arkime_http request). Must call decref when done.
-    When called from a pre save callback the save waits for the decref.
+    When called from a pre save callback the save waits for the decref. A save callback
+    is too late, there it raises RuntimeError.
 
     Args:
         session: The session object from the classifyCb or parserCb.
