@@ -103,6 +103,9 @@ LOCAL void arkime_field_free_info(ArkimeFieldInfo_t *info)
     ARKIME_TYPE_FREE(ArkimeFieldInfo_t, info);
 }
 /******************************************************************************/
+// The key at out[i] is exactly _str, so "type" doesn't also match "type2"
+#define FIELD_KEY_IS(_str) (out[i + 1] == sizeof(_str) - 1 && memcmp(_str, data + out[i], sizeof(_str) - 1) == 0)
+
 void arkime_field_define_json(const uint8_t *expression, int expression_len, const uint8_t *data, int data_len)
 {
     ArkimeFieldInfo_t *info = ARKIME_TYPE_ALLOC0(ArkimeFieldInfo_t);
@@ -115,34 +118,33 @@ void arkime_field_define_json(const uint8_t *expression, int expression_len, con
 
     info->expression = g_strndup((char *)expression, expression_len);
     for (int i = 0; out[i] && out[i + 2]; i += 4) {
-        if (strncmp("group", (char *)data + out[i], 5) == 0) {
+        if (FIELD_KEY_IS("group")) {
             g_free(info->group);
             info->group = g_strndup((char *)data + out[i + 2], out[i + 3]);
-        } else if (strncmp("dbField2", (char *)data + out[i], 7) == 0) {
+        } else if (FIELD_KEY_IS("dbField2")) {
             g_free(info->dbFieldFull);
             info->dbFieldFull = info->dbField = g_strndup((char *)data + out[i + 2], out[i + 3]);
             info->dbFieldLen  = out[i + 3];
-        } else if (strncmp("fieldECS", (char *)data + out[i], 7) == 0) {
+        } else if (FIELD_KEY_IS("fieldECS")) {
             g_free(info->dbFieldFull);
             info->dbFieldFull = info->dbField = g_strndup((char *)data + out[i + 2], out[i + 3]);
             info->dbFieldLen  = out[i + 3];
-        } else if (strncmp("type", (char *)data + out[i], 4) == 0) {
+        } else if (FIELD_KEY_IS("type")) {
             g_free(info->kind);
             info->kind = g_strndup((char *)data + out[i + 2], out[i + 3]);
-        } else if (strncmp("category", (char *)data + out[i], 8) == 0) {
+        } else if (FIELD_KEY_IS("category")) {
             g_free(info->category);
             info->category = g_strndup((char *)data + out[i + 2], out[i + 3]);
-        } else if (strncmp("transform", (char *)data + out[i], 8) == 0) {
+        } else if (FIELD_KEY_IS("transform")) {
             g_free(info->transform);
             info->transform = g_strndup((char *)data + out[i + 2], out[i + 3]);
-        } else if (strncmp("aliases", (char *)data + out[i], 7) == 0) {
+        } else if (FIELD_KEY_IS("aliases")) {
             g_free(info->aliases);
             info->aliases = g_strndup((char *)data + out[i + 2], out[i + 3]);
-        } else if (strncmp("friendly", (char *)data + out[i], 8) == 0 ||
-                   strncmp("friendlyName", (char *)data + out[i], 12) == 0) {
+        } else if (FIELD_KEY_IS("friendly") || FIELD_KEY_IS("friendlyName")) {
             g_free(info->friendlyName);
             info->friendlyName = g_strndup((char *)data + out[i + 2], out[i + 3]);
-        } else if (strncmp("disabled", (char *)data + out[i], 8) == 0) {
+        } else if (FIELD_KEY_IS("disabled")) {
             if (strncmp((char *)data + out[i + 2], "true", 4) == 0) {
                 disabled = 1;
             }
