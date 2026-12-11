@@ -6,6 +6,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 
 import store from '@/store';
 import { newQueryBatch } from '@common/queryTimes.js';
+import { globalT } from '@common/i18nSetup.js';
 import UserService from '@/components/users/UserService';
 import { createRequireRole } from '@common/routeGuards.js';
 import Stats from '@/components/stats/Stats.vue';
@@ -64,23 +65,27 @@ const router = createRouter({
     {
       path: '/stats',
       name: 'Stats',
+      meta: { title: 'navigation.stats' },
       component: Stats
     },
     {
       path: '/esadmin',
       name: 'EsAdmin',
+      meta: { title: 'navigation.esadmin' },
       component: EsAdmin,
       beforeEnter: async () => await requireRole('dbAdmin')
     },
     {
       path: '/banner',
       name: 'Banner',
+      meta: { title: 'navigation.banner' },
       component: Banner,
       beforeEnter: async () => await requireRole('arkimeAdmin')
     },
     {
       path: '/viewconfig',
       name: 'ViewConfig',
+      meta: { title: 'navigation.viewConfig' },
       component: ViewConfig,
       // access is viewConfigMode as well as a role, so the server decides
       beforeEnter: async () => await requireRole(u => !!u?.canViewConfig)
@@ -88,11 +93,13 @@ const router = createRouter({
     {
       path: '/arkime',
       name: 'Arkime',
+      meta: { title: 'navigation.arkime' },
       component: Arkime
     },
     {
       path: '/sessions',
       name: 'Sessions',
+      meta: { title: 'navigation.sessions' },
       component: Sessions
     },
     {
@@ -110,21 +117,25 @@ const router = createRouter({
     {
       path: '/help',
       name: 'Help',
+      meta: { title: 'common.help' },
       component: Help
     },
     {
       path: '/files',
       name: 'Files',
+      meta: { title: 'navigation.files' },
       component: Files
     },
     {
       path: '/users',
       name: 'Users',
+      meta: { title: 'navigation.users' },
       component: Users
     },
     {
       path: '/roles',
       name: 'Roles',
+      meta: { title: 'navigation.roles' },
       component: Roles,
       // only role assigners see the nav item, so guard the url the same way
       beforeEnter: async () => await requireRole(u => !!u?.canAssignRoles)
@@ -132,16 +143,19 @@ const router = createRouter({
     {
       path: '/history',
       name: 'ArkimeHistory',
+      meta: { title: 'navigation.history' },
       component: ArkimeHistory
     },
     {
       path: '/spiview',
       name: 'Spiview',
+      meta: { title: 'navigation.spiview' },
       component: Spiview
     },
     {
       path: '/spigraph',
       name: 'Spigraph',
+      meta: { title: 'navigation.spigraph' },
       component: Spigraph
     },
     {
@@ -156,11 +170,13 @@ const router = createRouter({
     {
       path: '/settings',
       name: 'Settings',
+      meta: { title: 'navigation.settings' },
       component: Settings
     },
     {
       path: '/upload',
       name: 'Upload',
+      meta: { title: 'navigation.upload' },
       component: Upload,
       // the nav item is hidden when the user lacks canUpload; guard the
       // route too so /upload can't be reached by typing the url directly.
@@ -176,38 +192,45 @@ const router = createRouter({
     {
       path: '/hunt',
       name: 'Hunt',
+      meta: { title: 'navigation.hunt' },
       component: Hunt
     },
     {
       path: '/featherprintadmin',
       name: 'FeatherprintAdmin',
+      meta: { title: 'navigation.featherprintadmin' },
       component: FeatherprintAdmin,
       beforeEnter: async () => await requireRole('arkimeAdmin')
     },
     {
       path: '/featherprint',
       name: 'Featherprint',
+      meta: { title: 'navigation.featherprint' },
       component: Featherprint,
       redirect: { name: 'FeatherprintTracked' }
     },
     {
       path: '/featherprint/tracked',
       name: 'FeatherprintTracked',
+      meta: { title: ['navigation.featherprint', 'featherprint.trackedIps'] },
       component: Featherprint
     },
     {
       path: '/featherprint/lookup',
       name: 'FeatherprintLookup',
+      meta: { title: ['navigation.featherprint', 'featherprint.lookup'] },
       component: Featherprint
     },
     {
       path: '/featherprint/alerts',
       name: 'FeatherprintAlerts',
+      meta: { title: ['navigation.featherprint', 'featherprint.alerts'] },
       component: Featherprint
     },
     {
       path: '/:pathMatch(.*)*', // see: https://router.vuejs.org/guide/migration/#removed-star-or-catch-all-routes
       name: 'Not Found',
+      meta: { title: 'errors.notFound' },
       component: Arkime404
     }
   ]
@@ -225,16 +248,24 @@ router.beforeEach((to, from) => {
     store.commit('setExpression', to.query.expression);
   }
 
-  const page = to.name || 'Arkime - ';
+  setTitle(to);
+});
+
+/**
+ * Set the browser tab title for a route. The page name is the route's
+ * meta.title locale key(s) in the page's language, else the route name.
+ * @param {Object} to - The route to title the tab for
+ */
+export function setTitle (to) {
+  const names = [].concat(to.meta?.title || []).map(key => globalT(key));
+  const page = names.length ? names.join(' - ') : (to.name || 'Arkime - ');
   const view = to.query.view ? ` - ${to.query.view}` : '';
   const expression = to.query.expression ? ` - ${to.query.expression}` : '';
 
   // eslint-disable-next-line no-undef
-  const title = TITLE_CONFIG.replace(/_page_/g, page)
+  document.title = TITLE_CONFIG.replace(/_page_/g, page)
     .replace(/( *_-expression|_expression)_/g, expression)
     .replace(/( *_-view|_view)_/g, view);
-
-  document.title = title;
-});
+}
 
 export default router;

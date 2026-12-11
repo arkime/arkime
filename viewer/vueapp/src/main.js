@@ -2,7 +2,7 @@
 Copyright Yahoo Inc.
 SPDX-License-Identifier: Apache-2.0
 */
-import { createApp } from 'vue';
+import { createApp, watch } from 'vue';
 import { enableQueryTimes } from '@common/queryTimes.js';
 import { createVuetify } from 'vuetify/lib/framework.mjs';
 import { aliases as mdiAliases, mdi as mdiSet } from 'vuetify/iconsets/mdi';
@@ -19,7 +19,7 @@ import App from './App.vue';
 import ArkimeSessionField from './components/sessions/SessionField.vue';
 import HasPermission from './components/utils/HasPermission.vue';
 import HasRole from '@common/HasRole.vue';
-import router from './router.js';
+import router, { setTitle } from './router.js';
 import store from './store.js';
 import { i18nValue, i18nBDD } from '@common/i18nHelpers.js';
 import { buildVuetifyThemes } from './theme.js';
@@ -54,6 +54,9 @@ async function initializeApp() {
   app.use(store);
   app.use(router);
   app.use(i18n);
+
+  // the tab title names the page in the page's language
+  watch(i18n.global.locale, () => { setTitle(router.currentRoute.value); });
 
   // Icons: Material Design Icons (mdi) across all four apps.
   const vuetify = createVuetify({
