@@ -2123,8 +2123,8 @@ class DbCHImpl {
     const target = `${quoteIdent(database)}.${quoteIdent(table)}`;
     if (action === 'optimize') {
       const key = `${target} ${pid}`;
-      if (this.#optimizing.has(key)) { throw Object.assign(new Error('That partition is already being optimized'), { statusCode: 409 }); }
-      if (this.#optimizing.size >= MAX_OPTIMIZES) { throw Object.assign(new Error(`Already optimizing ${MAX_OPTIMIZES} partitions, try again later`), { statusCode: 409 }); }
+      if (this.#optimizing.has(key)) { throw Object.assign(new Error('That partition is already being optimized'), { statusCode: 409, i18n: 'api.stats.alreadyOptimizing' }); }
+      if (this.#optimizing.size >= MAX_OPTIMIZES) { throw Object.assign(new Error(`Already optimizing ${MAX_OPTIMIZES} partitions, try again later`), { statusCode: 409, i18n: 'api.stats.tooManyOptimizes', i18nParams: { max: MAX_OPTIMIZES } }); }
       this.#optimizing.add(key);
       this.query(`OPTIMIZE TABLE ${target} PARTITION ID ${sqlLiteral(pid)} FINAL`, { text: true, timeout: 0 }).catch((err) => {
         console.log(`CH backend: optimize ${ArkimeUtil.sanitizeStr(target)} partition ${ArkimeUtil.sanitizeStr(pid)} failed`, ArkimeUtil.sanitizeLine(err.message));

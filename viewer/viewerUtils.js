@@ -520,6 +520,16 @@ class ViewerUtils {
   }
 
   // ----------------------------------------------------------------------------
+  /**
+   * Replies with a database error: the db's own text, which stays English,
+   * behind a translated "Database error:"
+   */
+  static sendDbError (res, resStatus, err) {
+    const error = String(err?.message ?? err);
+    return res.serverError(resStatus, String(err), 'api.viewer.dbError', { error });
+  }
+
+  // ----------------------------------------------------------------------------
   static errorString (err, result) {
     return ViewerUtils.errorInfo(err, result).text;
   }

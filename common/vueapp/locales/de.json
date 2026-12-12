@@ -3034,6 +3034,8 @@
       "userExists": "Benutzer existiert bereits",
       "userCreated": "Benutzer erfolgreich erstellt",
       "roleCreated": "Rolle erfolgreich erstellt",
+      "userCreateFailed": "Benutzer konnte nicht erstellt werden",
+      "roleCreateFailed": "Rolle konnte nicht erstellt werden",
       "missingUserId": "userId fehlt",
       "cannotDeleteSelf": "Sie können sich nicht selbst löschen",
       "deleteSuperAdminDenied": "Nur ein superAdmin kann einen superAdmin löschen",
@@ -3095,7 +3097,8 @@
       "noEsConfigured": "Kein OpenSearch/Elasticsearch konfiguriert",
       "missingNode": "Knoten fehlt",
       "pageNotFound": "Seite nicht gefunden",
-      "internalError": "Interner Serverfehler"
+      "internalError": "Interner Serverfehler",
+      "dbError": "Datenbankfehler: {error}"
     },
     "upload": {
       "needUploadCommand": "Für Uploads muss https://arkime.com/settings#uploadcommand in der Konfigurationsdatei gesetzt sein. Wenn Sie PCAP-Dateien über die Befehlszeile importieren möchten, verwenden Sie stattdessen einfach capture, https://arkime.com/faq#how-do-i-import-existing-pcaps",
@@ -3234,6 +3237,10 @@
       "tableNotFound": "Tabelle nicht gefunden",
       "tableActionDone": "{action} abgeschlossen",
       "tableActionStarted": "{action} gestartet",
+      "alreadyVacuuming": "Diese Tabelle wird bereits bereinigt (VACUUM)",
+      "tooManyVacuums": "Es werden bereits {max} Tabellen bereinigt (VACUUM), versuchen Sie es später erneut",
+      "alreadyOptimizing": "Diese Partition wird bereits optimiert",
+      "tooManyOptimizes": "Es werden bereits {max} Partitionen optimiert, versuchen Sie es später erneut",
       "regexError": "Regex-Fehler: {error}",
       "noDataNodes": "Keine Datenknoten im Cluster gefunden",
       "shardAssigned": "Shard {index}:{shard} ist dem Knoten {node} mit dem Status {state} zugewiesen. Zugewiesene Shards können über diese API nicht gelöscht werden.",

@@ -3034,6 +3034,8 @@
       "userExists": "用户已存在",
       "userCreated": "用户创建成功",
       "roleCreated": "角色创建成功",
+      "userCreateFailed": "无法创建用户",
+      "roleCreateFailed": "无法创建角色",
       "missingUserId": "缺少 userId",
       "cannotDeleteSelf": "不能删除自己",
       "deleteSuperAdminDenied": "只有 superAdmin 才能删除 superAdmin",
@@ -3095,7 +3097,8 @@
       "noEsConfigured": "未配置 OpenSearch/Elasticsearch",
       "missingNode": "缺少节点",
       "pageNotFound": "找不到页面",
-      "internalError": "服务器内部错误"
+      "internalError": "服务器内部错误",
+      "dbError": "数据库错误：{error}"
     },
     "upload": {
       "needUploadCommand": "需要在配置文件中设置 https://arkime.com/settings#uploadcommand 才能上传。如果要从命令行导入 pcap 文件，请改用 capture，https://arkime.com/faq#how-do-i-import-existing-pcaps",
@@ -3234,6 +3237,10 @@
       "tableNotFound": "未找到表",
       "tableActionDone": "{action} 已完成",
       "tableActionStarted": "{action} 已开始",
+      "alreadyVacuuming": "该表已在执行 VACUUM",
+      "tooManyVacuums": "已有 {max} 个表在执行 VACUUM，请稍后重试",
+      "alreadyOptimizing": "该分区已在优化中",
+      "tooManyOptimizes": "已有 {max} 个分区在优化中，请稍后重试",
       "regexError": "正则表达式错误：{error}",
       "noDataNodes": "集群中未找到数据节点",
       "shardAssigned": "分片 {index}:{shard} 已分配给节点 {node}，状态为 {state}。无法通过此 API 删除已分配的分片。",

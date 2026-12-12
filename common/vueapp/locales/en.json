@@ -3034,6 +3034,8 @@
       "userExists": "User already exists",
       "userCreated": "User created successfully",
       "roleCreated": "Role created successfully",
+      "userCreateFailed": "Unable to create user",
+      "roleCreateFailed": "Unable to create role",
       "missingUserId": "Missing userId",
       "cannotDeleteSelf": "Can not delete yourself",
       "deleteSuperAdminDenied": "Can not delete superAdmin unless you are superAdmin",
@@ -3095,7 +3097,8 @@
       "noEsConfigured": "No OpenSearch/Elasticsearch is configured",
       "missingNode": "Missing node",
       "pageNotFound": "Page not found",
-      "internalError": "Internal Server Error"
+      "internalError": "Internal Server Error",
+      "dbError": "Database error: {error}"
     },
     "upload": {
       "needUploadCommand": "Need to set https://arkime.com/settings#uploadcommand in config file for uploads to work. However if you are trying to import pcap files from the command line, just use capture instead, https://arkime.com/faq#how-do-i-import-existing-pcaps",
@@ -3234,6 +3237,10 @@
       "tableNotFound": "Table not found",
       "tableActionDone": "{action} done",
       "tableActionStarted": "{action} started",
+      "alreadyVacuuming": "That table is already being vacuumed",
+      "tooManyVacuums": "Already vacuuming {max} tables, try again later",
+      "alreadyOptimizing": "That partition is already being optimized",
+      "tooManyOptimizes": "Already optimizing {max} partitions, try again later",
       "regexError": "Regex Error: {error}",
       "noDataNodes": "No data nodes found in cluster",
       "shardAssigned": "Shard {index}:{shard} is assigned to node {node} with state {state}. Cannot delete assigned shards via this API.",

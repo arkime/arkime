@@ -3034,6 +3034,8 @@
       "userExists": "사용자가 이미 존재합니다",
       "userCreated": "사용자가 생성되었습니다",
       "roleCreated": "역할이 생성되었습니다",
+      "userCreateFailed": "사용자를 생성할 수 없습니다",
+      "roleCreateFailed": "역할을 생성할 수 없습니다",
       "missingUserId": "userId가 없습니다",
       "cannotDeleteSelf": "자기 자신은 삭제할 수 없습니다",
       "deleteSuperAdminDenied": "superAdmin만 superAdmin을 삭제할 수 있습니다",
@@ -3095,7 +3097,8 @@
       "noEsConfigured": "OpenSearch/Elasticsearch가 구성되지 않았습니다",
       "missingNode": "노드가 없습니다",
       "pageNotFound": "페이지를 찾을 수 없습니다",
-      "internalError": "내부 서버 오류"
+      "internalError": "내부 서버 오류",
+      "dbError": "데이터베이스 오류: {error}"
     },
     "upload": {
       "needUploadCommand": "업로드를 사용하려면 설정 파일에서 https://arkime.com/settings#uploadcommand 을(를) 설정해야 합니다. 명령줄에서 pcap 파일을 가져오려는 경우에는 대신 capture를 사용하세요. https://arkime.com/faq#how-do-i-import-existing-pcaps",
@@ -3234,6 +3237,10 @@
       "tableNotFound": "테이블을 찾을 수 없습니다",
       "tableActionDone": "{action} 완료",
       "tableActionStarted": "{action} 시작됨",
+      "alreadyVacuuming": "해당 테이블은 이미 VACUUM 중입니다",
+      "tooManyVacuums": "이미 {max}개의 테이블을 VACUUM 중입니다. 나중에 다시 시도하세요",
+      "alreadyOptimizing": "해당 파티션은 이미 최적화 중입니다",
+      "tooManyOptimizes": "이미 {max}개의 파티션을 최적화 중입니다. 나중에 다시 시도하세요",
       "regexError": "정규식 오류: {error}",
       "noDataNodes": "클러스터에서 데이터 노드를 찾을 수 없습니다",
       "shardAssigned": "샤드 {index}:{shard}는 {state} 상태로 노드 {node}에 할당되어 있습니다. 할당된 샤드는 이 API로 삭제할 수 없습니다.",

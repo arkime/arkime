@@ -3034,6 +3034,8 @@
       "userExists": "El usuario ya existe",
       "userCreated": "Usuario creado correctamente",
       "roleCreated": "Rol creado correctamente",
+      "userCreateFailed": "No se puede crear el usuario",
+      "roleCreateFailed": "No se puede crear el rol",
       "missingUserId": "Falta userId",
       "cannotDeleteSelf": "No puede eliminarse a sí mismo",
       "deleteSuperAdminDenied": "No se puede eliminar un superAdmin a menos que usted sea superAdmin",
@@ -3095,7 +3097,8 @@
       "noEsConfigured": "No hay OpenSearch/Elasticsearch configurado",
       "missingNode": "Falta el nodo",
       "pageNotFound": "Página no encontrada",
-      "internalError": "Error interno del servidor"
+      "internalError": "Error interno del servidor",
+      "dbError": "Error de la base de datos: {error}"
     },
     "upload": {
       "needUploadCommand": "Debe configurar https://arkime.com/settings#uploadcommand en el archivo de configuración para que funcionen las subidas. Sin embargo, si intenta importar archivos pcap desde la línea de comandos, use capture en su lugar, https://arkime.com/faq#how-do-i-import-existing-pcaps",
@@ -3234,6 +3237,10 @@
       "tableNotFound": "Tabla no encontrada",
       "tableActionDone": "{action} completado",
       "tableActionStarted": "{action} iniciado",
+      "alreadyVacuuming": "Ya se está ejecutando VACUUM en esa tabla",
+      "tooManyVacuums": "Ya se está ejecutando VACUUM en {max} tablas, inténtelo más tarde",
+      "alreadyOptimizing": "Esa partición ya se está optimizando",
+      "tooManyOptimizes": "Ya se están optimizando {max} particiones, inténtelo más tarde",
       "regexError": "Error de expresión regular: {error}",
       "noDataNodes": "No se encontraron nodos de datos en el clúster",
       "shardAssigned": "El shard {index}:{shard} está asignado al nodo {node} con el estado {state}. No se pueden eliminar shards asignados mediante esta API.",

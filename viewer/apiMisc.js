@@ -17,6 +17,7 @@ const util = require('util');
 const ArkimeUtil = require('../common/arkimeUtil');
 const ArkimeConfig = require('../common/arkimeConfig');
 const Locales = require('../common/locales');
+const ViewerUtils = require('./viewerUtils');
 const User = require('../common/user');
 const View = require('./apiViews');
 const internals = require('./internals');
@@ -417,7 +418,7 @@ class MiscAPIs {
       });
     } catch (err) {
       console.log('ERROR - /api/appinfo', err);
-      return res.serverError(500, err.toString());
+      return ViewerUtils.sendDbError(res, 500, err);
     }
   }
 

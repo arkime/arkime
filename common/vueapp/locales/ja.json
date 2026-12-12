@@ -3034,6 +3034,8 @@
       "userExists": "ユーザーは既に存在します",
       "userCreated": "ユーザーを作成しました",
       "roleCreated": "ロールを作成しました",
+      "userCreateFailed": "ユーザーを作成できません",
+      "roleCreateFailed": "ロールを作成できません",
       "missingUserId": "userId がありません",
       "cannotDeleteSelf": "自分自身は削除できません",
       "deleteSuperAdminDenied": "superAdmin でなければ superAdmin を削除できません",
@@ -3095,7 +3097,8 @@
       "noEsConfigured": "OpenSearch/Elasticsearch が設定されていません",
       "missingNode": "ノードが未入力です",
       "pageNotFound": "ページが見つかりません",
-      "internalError": "サーバー内部エラー"
+      "internalError": "サーバー内部エラー",
+      "dbError": "データベースのエラー: {error}"
     },
     "upload": {
       "needUploadCommand": "アップロードを使うには、設定ファイルで https://arkime.com/settings#uploadcommand を設定する必要があります。コマンドラインから pcap ファイルをインポートする場合は、代わりに capture を使用してください。https://arkime.com/faq#how-do-i-import-existing-pcaps",
@@ -3234,6 +3237,10 @@
       "tableNotFound": "テーブルが見つかりません",
       "tableActionDone": "{action} が完了しました",
       "tableActionStarted": "{action} を開始しました",
+      "alreadyVacuuming": "そのテーブルは既に VACUUM 中です",
+      "tooManyVacuums": "既に {max} 個のテーブルを VACUUM 中です。後でもう一度お試しください",
+      "alreadyOptimizing": "そのパーティションは既に最適化中です",
+      "tooManyOptimizes": "既に {max} 個のパーティションを最適化中です。後でもう一度お試しください",
       "regexError": "正規表現エラー：{error}",
       "noDataNodes": "クラスター内にデータノードが見つかりません",
       "shardAssigned": "シャード {index}:{shard} はノード {node} に状態 {state} で割り当てられています。割り当て済みのシャードはこの API では削除できません。",

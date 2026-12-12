@@ -66,7 +66,7 @@ class StatsAPIs {
       const health = await Db.healthCache(req.query.cluster);
       return res.send(health);
     } catch (err) {
-      return res.serverError(500, err.toString());
+      return ViewerUtils.sendDbError(res, 500, err);
     }
   }
 
@@ -943,7 +943,7 @@ class StatsAPIs {
       return res.json({ success: true, text: result });
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/estasks/%s/cancel`, ArkimeUtil.sanitizeStr(taskId), util.inspect(err, false, 50));
-      return res.serverError(500, err.toString());
+      return ViewerUtils.sendDbError(res, 500, err);
     }
   }
 
@@ -972,7 +972,7 @@ class StatsAPIs {
       return res.json({ success: true, text: result });
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/estasks/%s/cancelwith`, ArkimeUtil.sanitizeStr(cancelId), util.inspect(err, false, 50));
-      return res.serverError(500, err.toString());
+      return ViewerUtils.sendDbError(res, 500, err);
     }
   }
 
@@ -1018,7 +1018,7 @@ class StatsAPIs {
       return res.send({ recordsTotal: queries.length, recordsFiltered: data.length, data });
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/db/%s/queries`, ArkimeUtil.sanitizeStr(req.params.db), util.inspect(err, false, 50));
-      return res.serverError(500, err.toString());
+      return ViewerUtils.sendDbError(res, 500, err);
     }
   }
 
@@ -1047,7 +1047,7 @@ class StatsAPIs {
       return res.json({ success: true, text: 'Query killed', i18n: 'api.stats.queryKilled' });
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/db/%s/queries/%s/kill`, ArkimeUtil.sanitizeStr(req.params.db), ArkimeUtil.sanitizeStr(req.params.id), util.inspect(err, false, 50));
-      return res.serverError(500, err.toString());
+      return ViewerUtils.sendDbError(res, 500, err);
     }
   }
 
@@ -1096,7 +1096,7 @@ class StatsAPIs {
       return res.send({ recordsTotal: tables.length, recordsFiltered: data.length, data });
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/db/%s/tables`, ArkimeUtil.sanitizeStr(req.params.db), util.inspect(err, false, 50));
-      return res.serverError(500, err.toString());
+      return ViewerUtils.sendDbError(res, 500, err);
     }
   }
 
@@ -1134,9 +1134,9 @@ class StatsAPIs {
         i18nParams: { action }
       });
     } catch (err) {
-      if (err.statusCode === 409) { return res.serverError(409, err.message); }
+      if (err.statusCode === 409) { return res.serverError(409, err.message, err.i18n, err.i18nParams); }
       console.log(`ERROR - ${req.method} /api/db/%s/tables/%s %s`, ArkimeUtil.sanitizeStr(req.params.db), ArkimeUtil.sanitizeStr(req.params.id), action, util.inspect(err, false, 50));
-      return res.serverError(500, err.toString());
+      return ViewerUtils.sendDbError(res, 500, err);
     }
   }
 
@@ -1155,7 +1155,7 @@ class StatsAPIs {
       return res.json({ success: true, text: result });
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/estasks/cancelall`, util.inspect(err, false, 50));
-      return res.serverError(500, err.toString());
+      return ViewerUtils.sendDbError(res, 500, err);
     }
   }
 
@@ -1513,7 +1513,7 @@ class StatsAPIs {
       });
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/esadmin/clearcache`, util.inspect(err, false, 50));
-      return res.serverError(500, err.toString());
+      return ViewerUtils.sendDbError(res, 500, err);
     }
   }
 
@@ -1540,7 +1540,7 @@ class StatsAPIs {
       return res.send(data);
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/esadmin/allocation`, util.inspect(err, false, 50));
-      return res.serverError(500, err.toString());
+      return ViewerUtils.sendDbError(res, 500, err);
     }
   }
 

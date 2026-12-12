@@ -989,7 +989,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
         hunt.users = [...new Set(hunt.users)];
         response.invalidUsers = users.invalidUsers;
       } catch (err) {
-        return res.serverError(500, err);
+        return res.serverError(500, 'Unable to validate user IDs provided', 'api.hunts.unableToValidateUsers');
       }
     }
 
@@ -1349,7 +1349,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
         }
       } catch (err) {
         console.log(`ERROR - ${req.method} /api/hunt/%s/users (validateUserIds)`, ArkimeUtil.sanitizeStr(req.params.id), util.inspect(err, false, 50));
-        return res.serverError(500, err);
+        return res.serverError(500, 'Unable to validate user IDs provided', 'api.hunts.unableToValidateUsers');
       }
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/hunt/%s/users (getHunt)`, ArkimeUtil.sanitizeStr(req.params.id), util.inspect(err, false, 50));

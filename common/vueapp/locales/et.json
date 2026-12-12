@@ -3034,6 +3034,8 @@
       "userExists": "Kasutaja on juba olemas",
       "userCreated": "Kasutaja loodi edukalt",
       "roleCreated": "Roll loodi edukalt",
+      "userCreateFailed": "Kasutaja loomine ebaõnnestus",
+      "roleCreateFailed": "Rolli loomine ebaõnnestus",
       "missingUserId": "userId puudub",
       "cannotDeleteSelf": "Iseennast ei saa kustutada",
       "deleteSuperAdminDenied": "superAdmin kasutajat saab kustutada ainult superAdmin",
@@ -3095,7 +3097,8 @@
       "noEsConfigured": "OpenSearch/Elasticsearch pole seadistatud",
       "missingNode": "Sõlm puudub",
       "pageNotFound": "Lehte ei leitud",
-      "internalError": "Serveri sisemine viga"
+      "internalError": "Serveri sisemine viga",
+      "dbError": "Andmebaasi viga: {error}"
     },
     "upload": {
       "needUploadCommand": "Üleslaadimiseks tuleb konfiguratsioonifailis seadistada https://arkime.com/settings#uploadcommand. Kui soovid aga pcap-faile käsurealt importida, kasuta selle asemel lihtsalt capture’it, https://arkime.com/faq#how-do-i-import-existing-pcaps",
@@ -3234,6 +3237,10 @@
       "tableNotFound": "Tabelit ei leitud",
       "tableActionDone": "{action} tehtud",
       "tableActionStarted": "{action} käivitatud",
+      "alreadyVacuuming": "Seda tabelit juba puhastatakse (VACUUM)",
+      "tooManyVacuums": "Juba puhastatakse {max} tabelit (VACUUM), proovi hiljem uuesti",
+      "alreadyOptimizing": "Seda partitsiooni juba optimeeritakse",
+      "tooManyOptimizes": "Juba optimeeritakse {max} partitsiooni, proovi hiljem uuesti",
       "regexError": "Regulaaravaldise viga: {error}",
       "noDataNodes": "Klastrist ei leitud andmesõlmi",
       "shardAssigned": "Shard {index}:{shard} on määratud sõlmele {node} olekuga {state}. Määratud sharde ei saa selle API kaudu kustutada.",

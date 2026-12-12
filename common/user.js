@@ -973,7 +973,7 @@ class User {
           });
         } else {
           console.log(`ERROR - ${req.method} /api/user`, util.inspect(err, false, 50), info);
-          return res.serverError(403, err);
+          return res.serverError(403, `Unable to create ${isRole ? 'role' : 'user'}`, isRole ? 'api.users.roleCreateFailed' : 'api.users.userCreateFailed');
         }
       });
     });

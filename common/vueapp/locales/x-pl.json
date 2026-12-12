@@ -3035,6 +3035,8 @@
       "userExists": "Userway alreadyway existsway",
       "userCreated": "Userway eatedcray uccessfullysay",
       "roleCreated": "Oleray eatedcray uccessfullysay",
+      "userCreateFailed": "Unableway otay eatecray userway",
+      "roleCreateFailed": "Unableway otay eatecray oleray",
       "missingUserId": "Issingmay userIdway",
       "cannotDeleteSelf": "Ancay otnay eleteday ourselfyay",
       "deleteSuperAdminDenied": "Ancay otnay eleteday uperAdminsay unlessway ouyay areway uperAdminsay",
@@ -3096,7 +3098,8 @@
       "noEsConfigured": "Onay OpenSearch/Elasticsearch isway onfiguredcay",
       "missingNode": "Issingmay odenay",
       "pageNotFound": "Agepay otnay oundfay",
-      "internalError": "Internalway Erversay Errorway"
+      "internalError": "Internalway Erversay Errorway",
+      "dbError": "Atabaseday errorway: {error}"
     },
     "upload": {
       "needUploadCommand": "Eednay otay etsay https://arkime.com/settings#uploadcommand inway onfigcay ilefay orfay uploadsway otay orkway. Oweverhay ifway ouyay areway ingtryay otay importway appcay ilesfay omfray ethay ommandcay inelay, ustjay useway apturecay insteadway, https://arkime.com/faq#how-do-i-import-existing-pcaps",
@@ -3235,6 +3238,10 @@
       "tableNotFound": "Abletay otnay oundfay",
       "tableActionDone": "{action} oneday",
       "tableActionStarted": "{action} artedstay",
+      "alreadyVacuuming": "Atthay abletay isway alreadyway eingbay acuumedvay",
+      "tooManyVacuums": "Alreadyway acuumingvay {max} ablestay, ytray againway aterlay",
+      "alreadyOptimizing": "Atthay artitionpay isway alreadyway eingbay optimizedway",
+      "tooManyOptimizes": "Alreadyway optimizingway {max} artitionspay, ytray againway aterlay",
       "regexError": "Egexray Errorway: {error}",
       "noDataNodes": "Onay ataday odesnay oundfay inway usterclay",
       "shardAssigned": "Ardshay {index}:{shard} isway assignedway otay odenay {node} ithway atestay {state}. Annotcay eleteday assignedway ardsshay iavay isthay API.",

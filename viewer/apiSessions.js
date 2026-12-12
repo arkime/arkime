@@ -3105,10 +3105,10 @@ class SessionAPIs {
         if (msg !== undefined) {
           console.log(`ERROR - ${req.method} /api/unique`, msg);
           if (req.query.autocomplete !== undefined) {
-            return res.serverError(400, msg);
+            return res.serverError(400, msg, 'api.viewer.dbError', { error: msg });
           }
           res.status(400);
-          return res.type('text/plain').end(msg);
+          return res.type('text/plain').end(Locales.translate(req, 'api.viewer.dbError', { error: msg }));
         }
         if (Config.debug) {
           console.log('/api/unique result', util.inspect(result, false, 50));

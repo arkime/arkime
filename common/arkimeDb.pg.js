@@ -930,8 +930,8 @@ class PGConnection {
     if (!rows.length) { return false; }
     const ident = (s) => '"' + s.replace(/"/g, '""') + '"';
     const target = `${ident(schema)}.${ident(table)}`;
-    if (this.#vacuuming.has(target)) { throw Object.assign(new Error('That table is already being vacuumed'), { statusCode: 409 }); }
-    if (this.#vacuuming.size >= MAX_VACUUMS) { throw Object.assign(new Error(`Already vacuuming ${MAX_VACUUMS} tables, try again later`), { statusCode: 409 }); }
+    if (this.#vacuuming.has(target)) { throw Object.assign(new Error('That table is already being vacuumed'), { statusCode: 409, i18n: 'api.stats.alreadyVacuuming' }); }
+    if (this.#vacuuming.size >= MAX_VACUUMS) { throw Object.assign(new Error(`Already vacuuming ${MAX_VACUUMS} tables, try again later`), { statusCode: 409, i18n: 'api.stats.tooManyVacuums', i18nParams: { max: MAX_VACUUMS } }); }
     this.#vacuuming.add(target);
     this.pool.query(`VACUUM (ANALYZE) ${target}`).catch((err) => {
       console.log(`ERROR - Postgres vacuum of ${ArkimeUtil.sanitizeStr(target)} failed:`, ArkimeUtil.sanitizeLine(err.message));

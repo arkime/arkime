@@ -3034,6 +3034,8 @@
       "userExists": "L'utilisateur existe déjà",
       "userCreated": "Utilisateur créé avec succès",
       "roleCreated": "Rôle créé avec succès",
+      "userCreateFailed": "Impossible de créer l'utilisateur",
+      "roleCreateFailed": "Impossible de créer le rôle",
       "missingUserId": "userId manquant",
       "cannotDeleteSelf": "Vous ne pouvez pas vous supprimer vous-même",
       "deleteSuperAdminDenied": "Impossible de supprimer un superAdmin sans être superAdmin",
@@ -3095,7 +3097,8 @@
       "noEsConfigured": "Aucun OpenSearch/Elasticsearch n'est configuré",
       "missingNode": "Nœud manquant",
       "pageNotFound": "Page introuvable",
-      "internalError": "Erreur interne du serveur"
+      "internalError": "Erreur interne du serveur",
+      "dbError": "Erreur de base de données : {error}"
     },
     "upload": {
       "needUploadCommand": "Vous devez définir https://arkime.com/settings#uploadcommand dans le fichier de configuration pour que les téléversements fonctionnent. Toutefois, pour importer des fichiers pcap depuis la ligne de commande, utilisez plutôt capture, https://arkime.com/faq#how-do-i-import-existing-pcaps",
@@ -3234,6 +3237,10 @@
       "tableNotFound": "Table introuvable",
       "tableActionDone": "{action} terminé",
       "tableActionStarted": "{action} démarré",
+      "alreadyVacuuming": "Cette table est déjà en cours de VACUUM",
+      "tooManyVacuums": "VACUUM déjà en cours sur {max} tables, réessayez plus tard",
+      "alreadyOptimizing": "Cette partition est déjà en cours d’optimisation",
+      "tooManyOptimizes": "Optimisation déjà en cours sur {max} partitions, réessayez plus tard",
       "regexError": "Erreur d'expression régulière : {error}",
       "noDataNodes": "Aucun nœud de données trouvé dans le cluster",
       "shardAssigned": "Le shard {index}:{shard} est assigné au nœud {node} avec l'état {state}. Impossible de supprimer des shards assignés via cette API.",
