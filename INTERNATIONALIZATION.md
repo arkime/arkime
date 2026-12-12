@@ -419,6 +419,49 @@ dropped in brings its own translations and no shared file changes:
 - `tests/notifierI18n.unit.mjs` (`npm run test:unit`) checks every shipped
   notifier covers every field and message in every language
 
+## ❓ Help Pages
+
+The Help pages are prose, so they are not in `locales/*.json`. Each app has one
+Vue file per language, `Help.<lang>.vue`, next to `Help.en.vue`:
+
+| App | Directory |
+|---|---|
+| Viewer | `viewer/vueapp/src/components/help/` |
+| Cont3xt | `cont3xt/vueapp/src/components/pages/help/` |
+| Parliament | `parliament/vueapp/src/components/help/` |
+| WISE | `wiseService/vueapp/src/components/help/` |
+
+- The app's `Help.vue` hands every language's file to `common/vueapp/HelpPage.vue`,
+  which loads only the one for the page's language. A language with no file gets
+  the English page
+- `Help.en.vue` is the source. The other files are the same page with only the
+  reader's text changed: the text between tags, the `title`, `placeholder`,
+  `label`, `alt` and `aria-label` attributes, and the strings in the script's
+  `data()` (the viewer's `navTitles`, Cont3xt's tab titles and tips)
+- Everything else stays as it is in English: the elements and their order, every
+  other attribute, `{{ }}` expressions, and what is inside `<code>`, `<pre>`,
+  `<kbd>` and `<textarea>`. An inline element (a link, `<strong>`, an icon) may
+  move within its own paragraph when the language's word order needs it
+- Name things on screen (pages, tabs, buttons, settings) the way that language's
+  `locales/<lang>.json` does
+- Styles and anything computed are not in the language files: styles are in the
+  app's `Help.vue`, shared logic in `helpPage.js`, and the viewer's side nav and
+  field list in `HelpNav.vue` and `HelpFields.vue` (their text is `help.fields.*`
+  in `locales/*.json`)
+
+Changing a Help page means changing it in every language:
+
+1. Edit `Help.en.vue`
+2. Make the same change in each `Help.<lang>.vue`, translated
+3. `node tests/helpI18n.mjs pseudo` rewrites the `x-pl` pages from the English ones
+4. `node tests/helpI18n.mjs check` lists where a language's page no longer matches
+   the English one, and `node tests/helpI18n.mjs english <lang>` lists text that
+   language still has in English
+
+`tests/helpI18n.unit.mjs` (`npm run test:unit`) runs the same check, so a section
+added only to the English page fails the build instead of going missing in the
+other languages.
+
 ## 🆕 Adding a Language
 
 A new language needs more than `common/vueapp/locales/<lang>.json`:
@@ -431,6 +474,8 @@ A new language needs more than `common/vueapp/locales/<lang>.json`:
 3. A `<lang>` entry in the `i18n` block of every `*.dashboard.json`
    (`release/dashboards`, `capture/plugins`)
 4. The language in the LanguageSwitcher and each application's `main.js`
+5. A `Help.<lang>.vue` for each of the four apps (see Help Pages), and the
+   language in the `LANGS` list of `tests/helpI18n.mjs`
 
 ## 🐛 Troubleshooting
 
@@ -472,6 +517,9 @@ arkime/
 ├── wiseService/source.*.i18n.json       # ... per WISE source
 ├── db/fields.i18n.json                  # Base fields and the General view
 ├── common/notifier.*.i18n.json          # Notifier field help per notifier
+├── common/vueapp/HelpPage.vue           # Loads an app's Help page in the page's language
+├── */vueapp/src/components/**/help/Help.<lang>.vue # Each app's Help page, one file per language
+├── tests/helpI18n.mjs                   # Checks the Help pages against Help.en.vue, writes the x-pl ones
 ├── release/dashboards/*.dashboard.json  # System dashboards, each with an i18n block
 ├── viewer/fieldI18n.js                  # Reads the *.i18n.json files, /api/fields/i18n
 └── viewer/vueapp/src/

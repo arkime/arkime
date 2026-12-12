@@ -622,7 +622,7 @@ export default {
         .replace(/\${type}/g, this.itype)
         .replace(/\${numDays}/g, this.numDays)
         .replace(/\${numHours}/g, this.numHours)
-        .replace(/\${(stopTs|endTs)}/g, this.stopDate)
+        .replace(/\${(stop|end)T[sS]}/g, this.stopDate)
         .replace(/\${startTS}/g, this.startDate)
         .replace(/\${(stopDate|endDate)}/g, this.stopDate.split('T')[0])
         .replace(/\${startDate}/g, this.startDate.split('T')[0])

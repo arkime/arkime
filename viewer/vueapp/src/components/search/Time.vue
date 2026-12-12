@@ -447,20 +447,25 @@ export default {
     presets: function () {
       const limit = this.user.timeLimit;
       const ranges = [
-        { value: '0.25', label: this.$t('common.minuteCount', 15), min: 0 },
-        { value: '0.5', label: this.$t('common.minuteCount', 30), min: 0 },
-        { value: '1', label: this.$t('common.hourCount', 1), min: 0 },
-        { value: '6', label: this.$t('common.hourCount', 6), min: 6 },
-        { value: '24', label: this.$t('common.hourCount', 24), min: 24 },
-        { value: '48', label: this.$t('common.hourCount', 48), min: 48 },
-        { value: '72', label: this.$t('common.hourCount', 72), min: 72 },
-        { value: '168', label: this.$t('common.weekCount', 1), min: 168 },
-        { value: '336', label: this.$t('common.weekCount', 2), min: 336 },
-        { value: '720', label: this.$t('common.monthCount', 1), min: 720 },
-        { value: '1440', label: this.$t('common.monthCount', 2), min: 1440 },
-        { value: '4380', label: this.$t('common.monthCount', 6), min: 4380 },
-        { value: '8760', label: this.$t('common.yearCount', 1), min: 8760 }
-      ].filter(p => !limit || limit >= p.min);
+        { value: '0.25', unit: 'Minute', count: 15, min: 0 },
+        { value: '0.5', unit: 'Minute', count: 30, min: 0 },
+        { value: '1', unit: 'Hour', count: 1, min: 0 },
+        { value: '6', unit: 'Hour', count: 6, min: 6 },
+        { value: '24', unit: 'Hour', count: 24, min: 24 },
+        { value: '48', unit: 'Hour', count: 48, min: 48 },
+        { value: '72', unit: 'Hour', count: 72, min: 72 },
+        { value: '168', unit: 'Week', count: 1, min: 168 },
+        { value: '336', unit: 'Week', count: 2, min: 336 },
+        { value: '720', unit: 'Month', count: 1, min: 720 },
+        { value: '1440', unit: 'Month', count: 2, min: 1440 },
+        { value: '4380', unit: 'Month', count: 6, min: 4380 },
+        { value: '8760', unit: 'Year', count: 1, min: 8760 }
+      ].map(p => ({
+        ...p,
+        label: this.$t(`common.${p.unit.toLowerCase()}Count`, p.count),
+        // "Last 6 hours", one phrase so each language can make it agree
+        last: this.$t(`search.last${p.unit}s`, p.count)
+      })).filter(p => !limit || limit >= p.min);
       // "All" only when there's no limit or it exceeds a year
       if (!limit || limit > 8760) {
         ranges.push({ value: '-1', label: this.$t('common.allCareful'), min: 0 });
@@ -478,7 +483,7 @@ export default {
       const match = this.presets.find(p => this.isPresetActive(p));
       if (!match) { return this.$t('search.timeOptions'); }
       if (match.value === '-1') { return match.label; }
-      return this.$t('search.lastRange', { range: match.label });
+      return match.last;
     },
     // whether the bounding/interval section (and its divider) should render
     showBoundingInterval: function () {

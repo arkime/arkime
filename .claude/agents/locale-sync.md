@@ -14,11 +14,12 @@ description: |
     - "Translate the new dashboard"
 ---
 
-There are four kinds of translations, see INTERNATIONALIZATION.md for the details:
+There are five kinds of translations, see INTERNATIONALIZATION.md for the details:
  - `common/vueapp/locales/*.json`: the UI's own text (below)
  - `*.i18n.json`: field names, field help and session detail view text, one file per parser, plugin or WISE source
  - the `i18n` block of each `*.dashboard.json`: system dashboard text
  - `common/notifier.*.i18n.json`: notifier field help, one file per notifier
+ - `Help.<lang>.vue`: each app's Help page, one Vue file per language
 
 ## Locale file structure
  - Locale files live in `common/vueapp/locales/`
@@ -97,6 +98,14 @@ print('Done')
  - Keep each `{name}` placeholder as written, it is filled from the field's `descriptionParams`
  - A new notifier or field needs its help in every language (de, es, et, fr, ja, ko, pt-BR, zh, x-pl)
  - Check with `npm run test:unit` (`tests/notifierI18n.unit.mjs`)
+
+## Help pages (Help.<lang>.vue)
+ - One per language beside each app's `Help.en.vue`: `viewer/vueapp/src/components/help/`, `cont3xt/vueapp/src/components/pages/help/`, `parliament/vueapp/src/components/help/`, `wiseService/vueapp/src/components/help/`
+ - `Help.en.vue` is the source; a change to it is made in every other language's file too
+ - Only reader text differs: text between tags, the `title`/`placeholder`/`label`/`alt`/`aria-label` attributes, and the strings in the script's `data()`. Elements, other attributes, `{{ }}` expressions and everything inside `<code>`, `<pre>`, `<kbd>`, `<textarea>` stay as in English; an inline element may move within its own paragraph
+ - Name pages, tabs, buttons and settings the way that language's `locales/<lang>.json` does
+ - Never hand edit `Help.x-pl.vue`: `node tests/helpI18n.mjs pseudo` writes it from the English page
+ - Check with `node tests/helpI18n.mjs check [lang]` (where a page differs from English) and `node tests/helpI18n.mjs english <lang>` (text still in English); `npm run test:unit` runs the check too (`tests/helpI18n.unit.mjs`)
 
 ## Dashboards (*.dashboard.json)
  - `release/dashboards/*.dashboard.json` and `capture/plugins/*.dashboard.json`

@@ -674,12 +674,12 @@ export default {
     },
     rangeOptions () {
       return [
-        { label: this.$t('search.lastRange', { range: this.$t('common.minuteCount', 15) }), seconds: 900 },
-        { label: this.$t('search.lastRange', { range: this.$t('common.hourCount', 1) }), seconds: 3600 },
-        { label: this.$t('search.lastRange', { range: this.$t('common.hourCount', 6) }), seconds: 21600 },
-        { label: this.$t('search.lastRange', { range: this.$t('common.hourCount', 24) }), seconds: 86400 },
-        { label: this.$t('search.lastRange', { range: this.$t('common.dayCount', 7) }), seconds: 604800 },
-        { label: this.$t('search.lastRange', { range: this.$t('common.dayCount', 30) }), seconds: 2592000 }
+        { label: this.$t('search.lastMinutes', 15), seconds: 900 },
+        { label: this.$t('search.lastHours', 1), seconds: 3600 },
+        { label: this.$t('search.lastHours', 6), seconds: 21600 },
+        { label: this.$t('search.lastHours', 24), seconds: 86400 },
+        { label: this.$t('search.lastDays', 7), seconds: 604800 },
+        { label: this.$t('search.lastDays', 30), seconds: 2592000 }
       ];
     },
     filteredAlerts () {

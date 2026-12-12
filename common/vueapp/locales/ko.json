@@ -144,7 +144,7 @@
     "cont3xt": "Cont3xt",
     "wise": "WISE",
     "query": "쿼리",
-    "config": "설정",
+    "config": "구성",
     "toggleLightDark": "라이트/다크 테마 전환"
   },
   "spiview": {
@@ -1142,12 +1142,17 @@
     "timeRangeDisplayTip": "쿼리 시간 범위",
     "timeOptions": "시간",
     "timeOptionsTip": "모든 시간 범위 옵션",
-    "lastRange": "최근 {range}",
     "createSummary": "요약 생성",
     "removeFromFieldHistory": "필드 기록에서 {field} 제거",
     "actionsMenu": "작업 메뉴",
     "timeStopBeforeStart": "종료 시간은 시작 시간보다 이전일 수 없습니다",
-    "timeLimitExceeded": "쿼리는 {hours}시간을 초과할 수 없습니다"
+    "timeLimitExceeded": "쿼리는 {hours}시간을 초과할 수 없습니다",
+    "lastMinutes": "최근 0분 | 최근 1분 | 최근 {count}분",
+    "lastHours": "최근 0시간 | 최근 1시간 | 최근 {count}시간",
+    "lastDays": "최근 0일 | 최근 1일 | 최근 {count}일",
+    "lastWeeks": "최근 0주 | 최근 1주 | 최근 {count}주",
+    "lastMonths": "최근 0개월 | 최근 1개월 | 최근 {count}개월",
+    "lastYears": "최근 0년 | 최근 1년 | 최근 {count}년"
   },
   "stats": {
     "noResults": "검색과 일치하는 결과가 없습니다.",
@@ -1285,7 +1290,7 @@
       "segmentsCount": "세그먼트",
       "rep": "레플리카",
       "memoryTotal": "메모리",
-      "health": "상태",
+      "health": "헬스",
       "status": "상태",
       "cd": "생성 날짜",
       "pri-search-query_current": "현재 쿼리 단계 작업",
@@ -2048,7 +2053,7 @@
     "toggleSrcCountry": "출발지 국가 전환",
     "toggleDstCountry": "목적지 국가 전환",
     "toggleXffCountry": "XFF 국가 전환",
-    "graphLines": "선형",
+    "graphLines": "선",
     "graphBars": "막대형",
     "graphLinear": "선형",
     "graphLog": "로그",

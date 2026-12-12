@@ -304,7 +304,7 @@ Arkime supports languages through Vue i18n. Translation files in common/vueapp/l
 - ja.json (Japanese), ko.json (Korean), zh.json (Chinese)
 - And more...
 
-Field names, field help and session detail view text are in `<name>.i18n.json` beside each parser's/plugin's `.detail.jade` (and `wiseService/source.<name>.i18n.json`, `db/fields.i18n.json`). System dashboards translate through the `i18n` block in each `*.dashboard.json`. Notifier field help is in `common/notifier.<name>.i18n.json` beside each notifier. A new parser, field, view string or dashboard needs its translations in every language; the locale-sync agent has a check script.
+Field names, field help and session detail view text are in `<name>.i18n.json` beside each parser's/plugin's `.detail.jade` (and `wiseService/source.<name>.i18n.json`, `db/fields.i18n.json`). System dashboards translate through the `i18n` block in each `*.dashboard.json`. Notifier field help is in `common/notifier.<name>.i18n.json` beside each notifier. Each app's Help page is one Vue file per language, `Help.<lang>.vue` beside `Help.en.vue`; a change to the English page is made in every language's file, and `node tests/helpI18n.mjs check` finds where they differ. A new parser, field, view string or dashboard needs its translations in every language; the locale-sync agent has a check script.
 
 See INTERNATIONALIZATION.md for adding/updating translations.
 

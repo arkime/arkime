@@ -139,7 +139,7 @@
     "tooltipHelpTip": "PIU! Posso ajudá-lo? Clique em mim para ver a página de ajuda",
     "helpTip": "AJUDA!",
     "toggleTopStuffTip": "Alternar barras de ferramentas e visualização",
-    "parliament": "Parlamento",
+    "parliament": "Parliament",
     "issues": "Problemas",
     "cont3xt": "Cont3xt",
     "wise": "WISE",
@@ -1142,12 +1142,17 @@
     "timeRangeDisplayTip": "Intervalo de tempo da consulta",
     "timeOptions": "Tempo",
     "timeOptionsTip": "Todas as opções de intervalo de tempo",
-    "lastRange": "Últimas {range}",
     "createSummary": "Criar Resumo",
     "removeFromFieldHistory": "Remover {field} do seu histórico de campos",
     "actionsMenu": "Menu de ações",
     "timeStopBeforeStart": "A hora de fim não pode ser anterior à hora de início",
-    "timeLimitExceeded": "Sua consulta não pode exceder {hours} horas"
+    "timeLimitExceeded": "Sua consulta não pode exceder {hours} horas",
+    "lastMinutes": "Últimos 0 minutos | Último minuto | Últimos {count} minutos",
+    "lastHours": "Últimas 0 horas | Última hora | Últimas {count} horas",
+    "lastDays": "Últimos 0 dias | Último dia | Últimos {count} dias",
+    "lastWeeks": "Últimas 0 semanas | Última semana | Últimas {count} semanas",
+    "lastMonths": "Últimos 0 meses | Último mês | Últimos {count} meses",
+    "lastYears": "Últimos 0 anos | Último ano | Últimos {count} anos"
   },
   "stats": {
     "noResults": "Nenhum resultado corresponde à sua pesquisa.",
@@ -2258,7 +2263,7 @@
   },
   "parliament": {
     "newGroup": "Novo Grupo",
-    "editModeToggleTip": "Alternar Modo de Edição (permite adicionar/editar grupos/clusters e reorganizar seu parlamento)",
+    "editModeToggleTip": "Alternar Modo de Edição (permite adicionar/editar grupos/clusters e reorganizar seu Parliament)",
     "groupTitle": "Título",
     "groupTitlePlaceholder": "Título do grupo",
     "groupDescription": "Descrição",

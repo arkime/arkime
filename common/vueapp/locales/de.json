@@ -139,7 +139,7 @@
     "tooltipHelpTip": "HOOT! Kann ich Ihnen helfen? Klicken Sie mich an, um die Hilfeseite zu sehen",
     "helpTip": "HILFE!",
     "toggleTopStuffTip": "Symbolleisten und Visualisierung umschalten",
-    "parliament": "Parlament",
+    "parliament": "Parliament",
     "issues": "Probleme",
     "cont3xt": "Cont3xt",
     "wise": "WISE",
@@ -1142,12 +1142,17 @@
     "timeRangeDisplayTip": "Abfragezeitbereich",
     "timeOptions": "Zeit",
     "timeOptionsTip": "Alle Optionen für den Zeitbereich",
-    "lastRange": "Letzte {range}",
     "createSummary": "Zusammenfassung erstellen",
     "removeFromFieldHistory": "{field} aus Ihrem Feldverlauf entfernen",
     "actionsMenu": "Aktionsmenü",
     "timeStopBeforeStart": "Die Endzeit darf nicht vor der Startzeit liegen",
-    "timeLimitExceeded": "Ihre Abfrage darf {hours} Stunden nicht überschreiten"
+    "timeLimitExceeded": "Ihre Abfrage darf {hours} Stunden nicht überschreiten",
+    "lastMinutes": "Letzte 0 Minuten | Letzte Minute | Letzte {count} Minuten",
+    "lastHours": "Letzte 0 Stunden | Letzte Stunde | Letzte {count} Stunden",
+    "lastDays": "Letzte 0 Tage | Letzter Tag | Letzte {count} Tage",
+    "lastWeeks": "Letzte 0 Wochen | Letzte Woche | Letzte {count} Wochen",
+    "lastMonths": "Letzte 0 Monate | Letzter Monat | Letzte {count} Monate",
+    "lastYears": "Letzte 0 Jahre | Letztes Jahr | Letzte {count} Jahre"
   },
   "stats": {
     "noResults": "Keine Ergebnisse stimmen mit Ihrer Suche überein.",
@@ -1227,8 +1232,8 @@
       "deltaBytesPerSec": "Bytes/s",
       "deltaSessions": "Sitzungen/s",
       "deltaSessionsPerSec": "Sitzungen/s",
-      "deltaDropped": "Paketverrluste/s",
-      "deltaDroppedPerSec": "Paketverrluste/s",
+      "deltaDropped": "Paketverluste/s",
+      "deltaDroppedPerSec": "Paketverluste/s",
       "deltaBitsPerSec": "Bits/Sek",
       "deltaWrittenBytesPerSec": "Geschriebene Bytes/s",
       "deltaUnwrittenBytesPerSec": "Ungeschriebene Bytes/s",
@@ -2198,7 +2203,7 @@
     "sortBy": "Sortieren nach",
     "sortBy-name": "Alphabetisch",
     "sortBy-graph": "Anzahl",
-    "refreshEvery": "Alle aktualisieren",
+    "refreshEvery": "Aktualisierung alle",
     "settings": {
       "title": "Graph-Einstellungen",
       "tip": "Alle Einstellungen dieses Graphen, auch die ohne eigenes Steuerelement hier",
@@ -2258,7 +2263,7 @@
   },
   "parliament": {
     "newGroup": "Neue Gruppe",
-    "editModeToggleTip": "Bearbeitungsmodus umschalten (ermöglicht das Hinzufügen/Bearbeiten von Gruppen/Clustern und das Neuordnen Ihres Parlaments)",
+    "editModeToggleTip": "Bearbeitungsmodus umschalten (ermöglicht das Hinzufügen/Bearbeiten von Gruppen/Clustern und das Neuordnen Ihres Parliament)",
     "groupTitle": "Titel",
     "groupTitlePlaceholder": "Gruppentitel",
     "groupDescription": "Beschreibung",
@@ -2279,7 +2284,7 @@
     "clusterType-multiviewerTip": "Multiviewer: hat keine Warnungen oder Statistiken, zeigt aber Zustand.",
     "clusterType-disabled": "Deaktiviert (keine Warnungen, keine Statistiken oder Zustand, kein Link zum Cluster)",
     "clusterType-disabledTip": "Deaktivieren: hat keine Warnungen, Statistiken oder Zustand.",
-    "noClusters": "Keine Cluster in Ihrem Parlament.",
+    "noClusters": "Keine Cluster in Ihrem Parliament.",
     "noClustersInGroup": "Keine Cluster in dieser Gruppe.",
     "createGroup": "Erstellen Sie eine Gruppe, um zu beginnen!",
     "needEditMode": "Sie müssen im Bearbeitungsmodus sein, um eine Gruppe zu erstellen",
@@ -2310,7 +2315,7 @@
     "navEsIssues": "ES-Probleme",
     "navEsIssuesTip": "{cluster} mit ES-Problemen. Klicken zum Navigieren.",
     "404": {
-      "messageHtml": "Möchten Sie vielleicht Ihr <a href=\"\" class=\"no-decoration\"> Parlament</a> ansehen?"
+      "messageHtml": "Möchten Sie vielleicht Ihr <a href=\"\" class=\"no-decoration\"> Parliament</a> ansehen?"
     },
     "issue": {
       "firstHtml": "<strong>Erstmals</strong> bemerkt am: <br> <strong> {first} </strong>",
@@ -2326,7 +2331,7 @@
       "ignoreMonthCount": "nicht verwendet | 1 Monat ignorieren | {count} Monate ignorieren",
       "ignoreForever": "Für immer ignorieren",
       "searchTermPlaceholder": "Beginnen Sie mit der Eingabe, um nach Problemen zu suchen",
-      "removeAllAckIssuesBtnTip": "ALLE bestätigten Probleme im GESAMTEN Parlament entfernen",
+      "removeAllAckIssuesBtnTip": "ALLE bestätigten Probleme im GESAMTEN Parliament entfernen",
       "removeAllAcknowledgedIssuesConfirm": "Zum Bestätigen klicken",
       "ignoredIssues": "Ignorierte Probleme",
       "ackedIssues": "Bestätigte Probleme",
@@ -2346,7 +2351,7 @@
       "table-ackedAt": "Bestätigt am",
       "removeSelectedIssuesBtnTip": "Die ausgewählten bestätigten Probleme entfernen",
       "acknowledgeIssuesBtnTip": "Alle ausgewählten Probleme bestätigen. Sie werden automatisch oder manuell entfernt, nachdem das Problem behoben wurde.",
-      "noIssues": "Keine Probleme in Ihrem Parlament",
+      "noIssues": "Keine Probleme in Ihrem Parliament",
       "noIssuesMatch": "Keine Probleme entsprechen Ihrer Suche und Ihren Filtern",
       "title-esRed": "ES Rot",
       "title-esDown": "ES Ausfall",
@@ -2384,7 +2389,7 @@
       "desc-lowDiskSpaceES": "der ES-Knoten wenig freien Speicherplatz hat"
     },
     "settings": {
-      "title": "Parlament-Einstellungen",
+      "title": "Parliament-Einstellungen",
       "ifProblem": "Wenn das Problem weiterhin besteht, versuchen Sie",
       "restoreDefaults": "sie auf die Standardwerte zurückzusetzen",
       "general": "Allgemein",
@@ -2422,7 +2427,7 @@
       "cont3xtUrl": "Cont3xt-URL",
       "cont3xtUrlHtml": "Fügt eine Schaltfläche in der Navigationsleiste hinzu, um Cont3xt zu öffnen",
       "parliamentHostname": "Parliament-Hostname",
-      "parliamentHostnameHtml": "Konfigurieren Sie den Hostnamen des Parlaments, um einen Link zum Parliament-Dashboard zu jeder Warnung hinzuzufügen",
+      "parliamentHostnameHtml": "Konfigurieren Sie den Hostnamen des Parliaments, um einen Link zum Parliament-Dashboard zu jeder Warnung hinzuzufügen",
       "includeDashboardUrl": "Parliament-Dashboard-URL in Benachrichtigungen einschließen",
       "packetsUnit": "Pakete",
       "saved": "Ihre Einstellungen wurden gespeichert.",
@@ -2443,8 +2448,8 @@
     "updateClusterErr": "Dieser Cluster konnte nicht aktualisiert werden",
     "removeClusterErr": "Cluster konnte nicht aus dieser Gruppe entfernt werden",
     "ackAllErr": "Nicht alle Probleme in diesem Cluster konnten bestätigt werden",
-    "fetchStatsErr": "Fehler beim Abrufen der Statistiken für Cluster in Ihrem Parlament",
-    "fetchIssuesErr": "Fehler beim Abrufen der Probleme in Ihrem Parlament",
+    "fetchStatsErr": "Fehler beim Abrufen der Statistiken für Cluster in Ihrem Parliament",
+    "fetchIssuesErr": "Fehler beim Abrufen der Probleme in Ihrem Parliament",
     "moveGroupErr": "Fehler beim Verschieben dieser Gruppe.",
     "moveClusterErr": "Fehler beim Verschieben dieses Clusters."
   },

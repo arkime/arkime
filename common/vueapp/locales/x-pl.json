@@ -1143,12 +1143,17 @@
     "timeRangeDisplayTip": "Ueryqay imetay angeray",
     "timeOptions": "Imetay",
     "timeOptionsTip": "Allway imetay angeray optionsway",
-    "lastRange": "Astlay {range}",
     "createSummary": "Eatecray Ummarysay",
     "removeFromFieldHistory": "Emoveray {field} omfray ouryay ieldfay istoryhay",
     "actionsMenu": "Actionsway enumay",
     "timeStopBeforeStart": "Opstay imetay annotcay ebay eforebay artstay imetay",
-    "timeLimitExceeded": "Ouryay ueryqay annotcay exceedway {hours} ourshay"
+    "timeLimitExceeded": "Ouryay ueryqay annotcay exceedway {hours} ourshay",
+    "lastMinutes": "Astlay 0 inutesmay | Astlay inutemay | Astlay {count} inutesmay",
+    "lastHours": "Astlay 0 ourshay | Astlay ourhay | Astlay {count} ourshay",
+    "lastDays": "Astlay 0 aysday | Astlay ayday | Astlay {count} aysday",
+    "lastWeeks": "Astlay 0 eeksway | Astlay eekway | Astlay {count} eeksway",
+    "lastMonths": "Astlay 0 onthsmay | Astlay onthmay | Astlay {count} onthsmay",
+    "lastYears": "Astlay 0 earsyay | Astlay earyay | Astlay {count} earsyay"
   },
   "stats": {
     "noResults": "Onay esultsray atchmay ouryay earchsay.",

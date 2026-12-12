@@ -139,12 +139,12 @@
     "tooltipHelpTip": "¡HOOT! ¿Puedo ayudarte? Haz clic en mí para ver la página de ayuda",
     "helpTip": "¡AYUDA!",
     "toggleTopStuffTip": "Alternar barras de herramientas y visualización",
-    "parliament": "Parlamento",
+    "parliament": "Parliament",
     "issues": "Problemas",
     "cont3xt": "Cont3xt",
     "wise": "WISE",
     "query": "Consulta",
-    "config": "Configuración",
+    "config": "Configurar",
     "toggleLightDark": "Alternar tema claro/oscuro"
   },
   "spiview": {
@@ -1142,12 +1142,17 @@
     "timeRangeDisplayTip": "Rango de tiempo de consulta",
     "timeOptions": "Tiempo",
     "timeOptionsTip": "Todas las opciones de rango de tiempo",
-    "lastRange": "Últimas {range}",
     "createSummary": "Crear resumen",
     "removeFromFieldHistory": "Quitar {field} de tu historial de campos",
     "actionsMenu": "Menú de acciones",
     "timeStopBeforeStart": "La hora de fin no puede ser anterior a la hora de inicio",
-    "timeLimitExceeded": "Su consulta no puede superar las {hours} horas"
+    "timeLimitExceeded": "Su consulta no puede superar las {hours} horas",
+    "lastMinutes": "Últimos 0 minutos | Último minuto | Últimos {count} minutos",
+    "lastHours": "Últimas 0 horas | Última hora | Últimas {count} horas",
+    "lastDays": "Últimos 0 días | Último día | Últimos {count} días",
+    "lastWeeks": "Últimas 0 semanas | Última semana | Últimas {count} semanas",
+    "lastMonths": "Últimos 0 meses | Último mes | Últimos {count} meses",
+    "lastYears": "Últimos 0 años | Último año | Últimos {count} años"
   },
   "stats": {
     "noResults": "Ningún resultado coincide con su búsqueda.",
@@ -2258,7 +2263,7 @@
   },
   "parliament": {
     "newGroup": "Nuevo Grupo",
-    "editModeToggleTip": "Alternar Modo de Edición (permite agregar/editar grupos/clústeres y reorganizar su parlamento)",
+    "editModeToggleTip": "Alternar Modo de Edición (permite agregar/editar grupos/clústeres y reorganizar su Parliament)",
     "groupTitle": "Título",
     "groupTitlePlaceholder": "Título del grupo",
     "groupDescription": "Descripción",
@@ -2279,7 +2284,7 @@
     "clusterType-multiviewerTip": "Multivisor: no tiene alertas ni estadísticas, pero muestra salud.",
     "clusterType-disabled": "Deshabilitado (sin alertas, sin estadísticas ni salud, sin enlace al clúster)",
     "clusterType-disabledTip": "Deshabilitar: no tiene alertas, estadísticas ni salud.",
-    "noClusters": "No hay clústeres en su Parlamento.",
+    "noClusters": "No hay clústeres en su Parliament.",
     "noClustersInGroup": "No hay clústeres en este grupo.",
     "createGroup": "¡Cree un grupo para comenzar!",
     "needEditMode": "Necesita estar en modo de edición para crear un grupo",
@@ -2310,7 +2315,7 @@
     "navEsIssues": "Problemas ES",
     "navEsIssuesTip": "{cluster} con problemas ES. Haga clic para navegar.",
     "404": {
-      "messageHtml": "¿Quizás desea ver su <a href=\"\" class=\"no-decoration\"> Parlamento</a>?"
+      "messageHtml": "¿Quizás desea ver su <a href=\"\" class=\"no-decoration\"> Parliament</a>?"
     },
     "issue": {
       "firstHtml": "<strong>Primero</strong> notado en: <br> <strong> {first} </strong>",
@@ -2326,7 +2331,7 @@
       "ignoreMonthCount": "no usado | Ignorar por 1 mes | Ignorar por {count} meses",
       "ignoreForever": "Ignorar para siempre",
       "searchTermPlaceholder": "Comience a escribir para buscar problemas",
-      "removeAllAckIssuesBtnTip": "Eliminar TODOS los problemas reconocidos en TODO el Parlamento",
+      "removeAllAckIssuesBtnTip": "Eliminar TODOS los problemas reconocidos en TODO el Parliament",
       "removeAllAcknowledgedIssuesConfirm": "Haga clic para confirmar",
       "ignoredIssues": "Problemas Ignorados",
       "ackedIssues": "Problemas Reconocidos",
@@ -2346,7 +2351,7 @@
       "table-ackedAt": "Reconocido En",
       "removeSelectedIssuesBtnTip": "Eliminar los problemas reconocidos seleccionados",
       "acknowledgeIssuesBtnTip": "Reconocer todos los problemas seleccionados. Se eliminarán automáticamente o pueden eliminarse manualmente después de que se haya resuelto el problema.",
-      "noIssues": "No hay problemas en su Parlamento",
+      "noIssues": "No hay problemas en su Parliament",
       "noIssuesMatch": "Ningún problema coincide con su búsqueda y filtros",
       "title-esRed": "ES Rojo",
       "title-esDown": "ES Caído",
@@ -2421,9 +2426,9 @@
       "wiseUrlHtml": "Agregar un botón en la barra de navegación para abrir WISE",
       "cont3xtUrl": "URL de Cont3xt",
       "cont3xtUrlHtml": "Agregar un botón en la barra de navegación para abrir Cont3xt",
-      "parliamentHostname": "Nombre de Host del Parlamento",
-      "parliamentHostnameHtml": "Configure el nombre de host del Parlamento para agregar un enlace al Panel del Parlamento en cada alerta",
-      "includeDashboardUrl": "incluir url del panel del parlamento en las notificaciones",
+      "parliamentHostname": "Nombre de Host del Parliament",
+      "parliamentHostnameHtml": "Configure el nombre de host del Parliament para agregar un enlace al Panel del Parliament en cada alerta",
+      "includeDashboardUrl": "incluir url del panel del Parliament en las notificaciones",
       "packetsUnit": "paquetes",
       "saved": "Se guardó su configuración.",
       "saveErr": "Error al guardar su configuración.",
@@ -2443,8 +2448,8 @@
     "updateClusterErr": "No se pudo actualizar este clúster",
     "removeClusterErr": "No se pudo quitar el clúster de este grupo",
     "ackAllErr": "No se pudieron reconocer todos los problemas de este clúster",
-    "fetchStatsErr": "Error al obtener las estadísticas de los clústeres de su Parlamento",
-    "fetchIssuesErr": "Error al obtener los problemas de su Parlamento",
+    "fetchStatsErr": "Error al obtener las estadísticas de los clústeres de su Parliament",
+    "fetchIssuesErr": "Error al obtener los problemas de su Parliament",
     "moveGroupErr": "Error al mover este grupo.",
     "moveClusterErr": "Error al mover este clúster."
   },

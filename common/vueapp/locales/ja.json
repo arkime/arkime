@@ -23,8 +23,8 @@
     "views": "表示",
     "refresh": "更新",
     "transfer": "転送",
-    "export": "エクスポト",
-    "import": "インポト",
+    "export": "エクスポート",
+    "import": "インポート",
     "close": "閉じる",
     "open": "開く",
     "settings": "設定",
@@ -144,7 +144,7 @@
     "cont3xt": "Cont3xt",
     "wise": "WISE",
     "query": "クエリ",
-    "config": "設定",
+    "config": "構成",
     "toggleLightDark": "ライト/ダークテーマの切り替え"
   },
   "spiview": {
@@ -1142,12 +1142,17 @@
     "timeRangeDisplayTip": "クエリ時間範囲",
     "timeOptions": "時間",
     "timeOptionsTip": "すべての時間範囲オプション",
-    "lastRange": "過去 {range}",
     "createSummary": "サマリーを作成",
     "removeFromFieldHistory": "フィールド履歴から {field} を削除",
     "actionsMenu": "アクションメニュー",
     "timeStopBeforeStart": "終了時刻を開始時刻より前にすることはできません",
-    "timeLimitExceeded": "クエリは {hours} 時間を超えることはできません"
+    "timeLimitExceeded": "クエリは {hours} 時間を超えることはできません",
+    "lastMinutes": "過去 0 分 | 過去 1 分 | 過去 {count} 分",
+    "lastHours": "過去 0 時間 | 過去 1 時間 | 過去 {count} 時間",
+    "lastDays": "過去 0 日間 | 過去 1 日間 | 過去 {count} 日間",
+    "lastWeeks": "過去 0 週間 | 過去 1 週間 | 過去 {count} 週間",
+    "lastMonths": "過去 0 ヶ月 | 過去 1 ヶ月 | 過去 {count} ヶ月",
+    "lastYears": "過去 0 年 | 過去 1 年 | 過去 {count} 年"
   },
   "stats": {
     "noResults": "検索に一致する結果はありません。",

@@ -1142,12 +1142,17 @@
     "timeRangeDisplayTip": "Query time range",
     "timeOptions": "Time",
     "timeOptionsTip": "All time range options",
-    "lastRange": "Last {range}",
     "createSummary": "Create Summary",
     "removeFromFieldHistory": "Remove {field} from your field history",
     "actionsMenu": "Actions menu",
     "timeStopBeforeStart": "Stop time cannot be before start time",
-    "timeLimitExceeded": "Your query cannot exceed {hours} hours"
+    "timeLimitExceeded": "Your query cannot exceed {hours} hours",
+    "lastMinutes": "Last 0 minutes | Last minute | Last {count} minutes",
+    "lastHours": "Last 0 hours | Last hour | Last {count} hours",
+    "lastDays": "Last 0 days | Last day | Last {count} days",
+    "lastWeeks": "Last 0 weeks | Last week | Last {count} weeks",
+    "lastMonths": "Last 0 months | Last month | Last {count} months",
+    "lastYears": "Last 0 years | Last year | Last {count} years"
   },
   "stats": {
     "noResults": "No results match your search.",
