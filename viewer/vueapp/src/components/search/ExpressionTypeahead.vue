@@ -733,7 +733,7 @@ export default {
         } catch (error) {
           this.cancellablePromise = null;
           this.loadingValues = false;
-          this.loadingError = error.message || error;
+          this.loadingError = resolveMessage(error, this.$t);
         }
       }
     },

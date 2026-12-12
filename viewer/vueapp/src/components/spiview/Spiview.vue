@@ -732,7 +732,7 @@ export default {
     },
     /* Cancels the loading of all server requests */
     cancelLoading: function () {
-      abortPending('You canceled the search');
+      abortPending(this.$t('common.youCanceledSearch'));
 
       this.canceled = true; // indicate cancellation for future requests
       this.dataLoading = false;
@@ -1508,7 +1508,7 @@ export default {
 
     if (timeout) { clearTimeout(timeout); }
 
-    abortPending('Closing the SPIView page canceled the search');
+    abortPending(this.$t('spiview.closingCancelsSearch'));
   }
 };
 </script>

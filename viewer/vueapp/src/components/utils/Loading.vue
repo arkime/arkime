@@ -11,7 +11,7 @@ SPDX-License-Identifier: Apache-2.0
       v-if="!shiftyEyes"
       @click="bounce"
       :class="{'bouncing':bouncing, 'shifty-eyes': shiftyEyes}"
-      :title="shiftyEyes ? 'I\'m watching you' : 'Arkime Logo'"
+      :title="$t('utils.arkimeLogo')"
       :src="logo">
     <img
       v-else

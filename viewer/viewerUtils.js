@@ -13,6 +13,7 @@ const http = require('http');
 const https = require('https');
 const util = require('util');
 const ArkimeUtil = require('../common/arkimeUtil');
+const Locales = require('../common/locales');
 const Auth = require('../common/auth');
 const User = require('../common/user');
 const internals = require('./internals');
@@ -494,7 +495,41 @@ class ViewerUtils {
   }
 
   // ----------------------------------------------------------------------------
+  /**
+   * Put a search expression error's key beside its English text in error, so
+   * the page can show it in the user's language
+   * @param {object} response - The response body, given errorI18n and errorI18nParams
+   * @param {*} err - The error, a QueryError from the parser has i18n
+   * @returns {object} The response
+   */
+  static addErrorI18n (response, err) {
+    if (err?.i18n) {
+      response.errorI18n = err.i18n;
+      if (err.i18nParams) { response.errorI18nParams = err.i18nParams; }
+    }
+    return response;
+  }
+
+  // ----------------------------------------------------------------------------
+  /**
+   * The text of a keyed error, like a bad search expression, in the user's
+   * language, for replies that are plain text. undefined when it has no key.
+   */
+  static translateError (req, err) {
+    return err?.i18n ? Locales.translate(req, err.i18n, err.i18nParams) : undefined;
+  }
+
+  // ----------------------------------------------------------------------------
   static errorString (err, result) {
+    return ViewerUtils.errorInfo(err, result).text;
+  }
+
+  // ----------------------------------------------------------------------------
+  /**
+   * A database error, as errorString words it, with its locale key
+   * @returns {object} { text, i18n, i18nParams }
+   */
+  static errorInfo (err, result) {
     let str;
     if (err && typeof err === 'string') {
       str = err;
@@ -508,9 +543,9 @@ class ViewerUtils {
     }
 
     if (str.includes('IndexMissingException')) {
-      return "Arkime's OpenSearch/Elasticsearch database has no matching session indices for the timeframe selected.";
+      return { text: "Arkime's OpenSearch/Elasticsearch database has no matching session indices for the timeframe selected.", i18n: 'api.sessions.noIndices' };
     } else {
-      return 'OpenSearch/Elasticsearch error: ' + str;
+      return { text: 'OpenSearch/Elasticsearch error: ' + str, i18n: 'api.sessions.dbError', i18nParams: { error: str } };
     }
   }
 
@@ -795,6 +830,8 @@ class ViewerUtils {
 
       const urlPath = url.pathname + (url.search ?? '');
       Auth.addS2SAuth(options, req.user, req.params.nodeName, urlPath, ViewerUtils.getClusterSecret(req.query.cluster));
+      // the node writes its own errors in the user's language
+      options.headers['x-arkime-lang'] = Locales.requestLang(req);
       if (!portal) { ViewerUtils.addCaTrust(options, req.params.nodeName); }
 
       const preq = client.request(url, options, (pres) => {
@@ -814,16 +851,16 @@ class ViewerUtils {
 
       preq.on('error', (e) => {
         console.log("ERROR - Couldn't proxy request=", url, '\nerror=', util.inspect(e, false, 50), '\nYou might want to run viewer with two --debug for more info');
-        res.send(`Error talking to node '${ArkimeUtil.safeStr(req.params.nodeName)}' using host '${url.host}' check viewer logs on '${Config.hostName()}'`);
+        res.send(Locales.translate(req, 'api.sessions.nodeUnreachable', { node: ArkimeUtil.safeStr(req.params.nodeName), host: ArkimeUtil.safeStr(url.host), viewer: ArkimeUtil.safeStr(Config.hostName()) }));
       });
       preq.end();
     } catch (err) {
       if (err?.portalUnreachable) {
         console.log('ERROR - packet portal not connected for node:', req.params.nodeName);
-        return res.send(`Packet portal to node '${ArkimeUtil.safeStr(req.params.nodeName)}' is not connected, try again later`);
+        return res.send(Locales.translate(req, 'api.sessions.portalNotConnected', { node: ArkimeUtil.safeStr(req.params.nodeName) }));
       }
       console.log('ERROR - getViewUrl in proxyRequest - node:', req.params.nodeName, 'err:', util.inspect(err, false, 50));
-      res.send(`Can't find view url for '${ArkimeUtil.safeStr(req.params.nodeName)}' check viewer logs on '${Config.hostName()}'`);
+      res.send(Locales.translate(req, 'api.sessions.noViewUrl', { node: ArkimeUtil.safeStr(req.params.nodeName), viewer: ArkimeUtil.safeStr(Config.hostName()) }));
     }
   }
 

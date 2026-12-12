@@ -1815,7 +1815,7 @@ export default {
     }
   },
   beforeUnmount () {
-    abortPending('Closing the page canceled the request');
+    abortPending(this.$t('spigraph.closingCancelsRequest'));
 
     // remove listeners
     window.removeEventListener('resize', this.resize);

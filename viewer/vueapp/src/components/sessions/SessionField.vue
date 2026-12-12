@@ -21,7 +21,7 @@ SPDX-License-Identifier: Apache-2.0
             target="_blank"
             rel="noreferrer noopener nofollow"
             href="https://arkime.com/faq#what-browsers-are-supported">
-            {{ $t('sessions.field.unsupportedBrowser') }}</a>?
+            {{ $t('sessions.field.unsupportedBrowser') }}</a>
           <br>
           <em>{{ $t('sessions.field.contactAdmin') }}</em>
         </v-tooltip>

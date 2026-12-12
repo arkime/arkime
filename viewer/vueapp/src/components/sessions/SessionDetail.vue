@@ -950,12 +950,12 @@ const packetOptionsHandlers = {
 
 const showSrcBytesImg = () => {
   const url = `api/session/raw/${encodeURIComponent(props.session.node)}/${encodeURIComponent(props.session.id)}.png?type=src`;
-  packetContainerRef.value.getElementsByClassName('src-col-tip')[0].innerHTML = `Source Bytes:
+  packetContainerRef.value.getElementsByClassName('src-col-tip')[0].innerHTML = `${escapeHtml(t('sessions.detail.srcBytes'))}
     <br>
     <img src="${url}">
     <a class="no-decoration download-bytes" href="${url}" download="${escapeHtml(props.session.id)}-src.png">
       <i class="mdi mdi-download"></i>&nbsp;
-      Download source bytes image
+      ${escapeHtml(t('sessions.detail.downloadSrcBytes'))}
     </a>
   `;
   packetContainerRef.value.getElementsByClassName('srccol')[0].removeEventListener('mouseenter', showSrcBytesImg);
@@ -963,12 +963,12 @@ const showSrcBytesImg = () => {
 
 const showDstBytesImg = () => {
   const url = `api/session/raw/${encodeURIComponent(props.session.node)}/${encodeURIComponent(props.session.id)}.png?type=dst`;
-  packetContainerRef.value.getElementsByClassName('dst-col-tip')[0].innerHTML = `Destination Bytes:
+  packetContainerRef.value.getElementsByClassName('dst-col-tip')[0].innerHTML = `${escapeHtml(t('sessions.detail.dstBytes'))}
     <br>
     <img src="${url}">
     <a class="no-decoration download-bytes" href="${url}" download="${escapeHtml(props.session.id)}-dst.png">
       <i class="mdi mdi-download"></i>&nbsp;
-      Download destination bytes image
+      ${escapeHtml(t('sessions.detail.downloadDstBytes'))}
     </a>
   `;
   packetContainerRef.value.getElementsByClassName('dstcol')[0].removeEventListener('mouseenter', showDstBytesImg);
@@ -1115,7 +1115,7 @@ const getPackets = async () => {
 
       const tooltip = document.createElement('span');
       tooltip.className = 'img-tip';
-      tooltip.innerHTML = `File Bytes:
+      tooltip.innerHTML = `${escapeHtml(t('sessions.detail.fileBytes'))}
         <br>
         <img src="${href}">
       `;

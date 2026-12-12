@@ -159,11 +159,11 @@ export default {
     },
     esMenuHoverText () {
       if (this.selectedCluster.length === 0) {
-        return 'No Selection';
+        return this.$t('utils.noClusterSelection');
       } else if (this.selectedCluster.length === 1) {
         return this.selectedCluster[0];
       } else {
-        return this.selectedCluster.length + ' out of ' + this.availableCluster.active.length + ' selected';
+        return this.$t('utils.clustersSelected', { count: this.selectedCluster.length, total: this.availableCluster.active.length });
       }
     }
   },

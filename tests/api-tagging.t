@@ -1,4 +1,4 @@
-use Test::More tests => 76;
+use Test::More tests => 82;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -98,12 +98,20 @@ my $json;
     countTest(0, "date=-1&expression=" . uri_escape("file=$pwd/irc.pcap && tags==MTAGTEST3"));
     countTest(1, "date=-1&expression=" . uri_escape("file=$pwd/irc.pcap && tags!=EXISTS!"));
 
-# addtags with bad view should return error as text/plain
+# addtags with bad view should return error as json, never html
     my $resp = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8123/api/sessions/addtags?view=unknown&date=-1&expression=file=$pwd/socks-http-example.pcap", Content => "tags=BADVIEWTEST");
-    like ($resp->content, qr/Could not build query/, "addtags bad view error text");
-    is ($resp->header('Content-Type'), 'text/plain; charset=utf-8', "addtags bad view content-type");
+    is ($resp->code, 400, "addtags bad view status");
+    like ($resp->header('Content-Type'), qr{^application/json}, "addtags bad view content-type");
+    is ($resp->header('X-Content-Type-Options'), 'nosniff', "addtags bad view nosniff");
+    my $json = from_json($resp->content);
+    like ($json->{text}, qr/Could not build query/, "addtags bad view error text");
+    is ($json->{i18n}, "api.query.cantFindView", "addtags bad view i18n");
 
-# removetags with bad view should return error as text/plain
+# removetags with bad view should return error as json, never html
     $resp = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8123/api/sessions/removetags?view=unknown&date=-1&expression=file=$pwd/socks-http-example.pcap", Content => "tags=BADVIEWTEST");
-    like ($resp->content, qr/Could not build query/, "removetags bad view error text");
-    is ($resp->header('Content-Type'), 'text/plain; charset=utf-8', "removetags bad view content-type");
+    is ($resp->code, 400, "removetags bad view status");
+    like ($resp->header('Content-Type'), qr{^application/json}, "removetags bad view content-type");
+    is ($resp->header('X-Content-Type-Options'), 'nosniff', "removetags bad view nosniff");
+    $json = from_json($resp->content);
+    like ($json->{text}, qr/Could not build query/, "removetags bad view error text");
+    is ($json->{i18n}, "api.query.cantFindView", "removetags bad view i18n");

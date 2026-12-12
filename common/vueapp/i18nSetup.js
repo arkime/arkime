@@ -5,6 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 import { createI18n } from 'vue-i18n';
 import { fetchWrapper } from '@common/fetchWrapper.js';
+import { setFiltersTranslator } from '@common/vueFilters.js';
 
 /**
  * Dynamically load all locale files from the backend API
@@ -105,5 +106,6 @@ export async function createI18nInstance(apiUrl) {
   }
 
   activeI18n = i18n;
+  setFiltersTranslator(globalT);
   return i18n;
 }

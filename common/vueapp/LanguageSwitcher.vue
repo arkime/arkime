@@ -116,6 +116,8 @@ const changeLanguage = (langCode) => {
 
   // Store preference in localStorage
   localStorage.setItem('arkime-language', langCode);
+  // and a cookie, for the text the server writes itself
+  document.cookie = `ARKIME-LANG=${encodeURIComponent(langCode)}; path=/; max-age=31536000; SameSite=Lax`;
 
   // Set HTML lang attribute for accessibility
   document.documentElement.lang = langCode;

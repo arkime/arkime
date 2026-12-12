@@ -1,8 +1,9 @@
-use Test::More tests => 88;
+use Test::More tests => 92;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
 use Test::Differences;
+use JSON;
 use strict;
 
 viewerGet("/regressionTests/deleteAllUsers");
@@ -272,6 +273,14 @@ ok($res->content =~ /fielddata/i, "unique search failure returns error reason");
 $res = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/unique?date=-1&field=dns.hostTokens&autocomplete=1");
 is($res->code, 400, "unique autocomplete search failure returns 400");
 ok($res->content =~ /"success":false/, "unique autocomplete search failure returns json error");
+
+# A bad expression is json with its key for the typeahead, plain text for an export tab
+$res = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/unique?date=-1&field=source.ip&autocomplete=1&expression=" . uri_escape("ip.src == fred"));
+is($res->code, 403, "unique autocomplete bad expression returns 403");
+like($res->header('Content-Type'), qr{^application/json}, "unique autocomplete bad expression is json");
+is(from_json($res->content)->{i18n}, "api.query.invalidIp", "unique autocomplete bad expression has its key");
+$res = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/unique?date=-1&field=source.ip&expression=" . uri_escape("ip.src == fred"));
+like($res->header('Content-Type'), qr{^text/plain}, "unique export bad expression is plain text");
 
 # A partial index without the sessions template answers on its own shard while
 # the others fail, or fails while the others answer

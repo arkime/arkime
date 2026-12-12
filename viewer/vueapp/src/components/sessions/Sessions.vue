@@ -2000,7 +2000,7 @@ export default {
         this.cancelAndLoad(true);
       } else {
         this.loading = false;
-        this.error = 'Now, issue a query!';
+        this.error = this.$t('sessions.sessions.issueQuery');
       }
     },
     /**

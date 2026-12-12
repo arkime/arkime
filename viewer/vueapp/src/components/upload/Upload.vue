@@ -93,6 +93,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script>
 import setReqHeaders from '@common/setReqHeaders';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import ArkimeToast from '../utils/Toast.vue';
 
 export default {
@@ -136,10 +137,11 @@ export default {
           // which is required for multipart uploads. Setting it manually will break the upload.
         });
 
-        const responseText = await response.text();
-
         if (!response.ok) {
-          throw new Error(responseText || this.$t('uploads.uploadFailed'));
+          // the server says what went wrong as { text, i18n }, in English and as a key
+          let data;
+          try { data = await response.json(); } catch (e) { /* not JSON, a proxy in the way */ }
+          throw new Error((data && resolveMessage(data, this.$t)) || this.$t('uploads.uploadFailed'));
         }
 
         this.file = null;
@@ -149,7 +151,7 @@ export default {
         this.msgType = 'success';
         this.msg = this.$t('uploads.uploadWorked');
       } catch (error) {
-        this.error = String(error);
+        this.error = error.message;
         this.uploading = false;
       }
     },

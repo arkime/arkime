@@ -174,12 +174,12 @@ is ($response->code, 401);
 # No arkimeUser role
 $ArkimeTest::userAgent->credentials( "$ArkimeTest::host:8126", 'Moloch', 'test6', 'test6' );
 $response = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8126/api/upload", "x-arkime-cookie" => $test6Token);
-is ($response->content, "Not covered by role");
+is (from_json($response->content)->{i18n}, "api.upload.notCoveredByRole");
 is ($response->code, 403);
 
 $ArkimeTest::userAgent->credentials( "$ArkimeTest::host:8126", 'Moloch', 'test7', 'test7');
 $response = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8126/api/upload", "x-arkime-cookie" => $test7Token);
-is ($response->content, "Missing file");
+is (from_json($response->content)->{text}, "Missing file");
 is ($response->code, 403);
 
 # Filename and tags are sanitized before reaching uploadCommand, and the tmp file is removed
@@ -190,7 +190,7 @@ $response = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8126/api/uplo
         file => [undef, 'a;rm -rf x$(id).pcap', 'Content-Type' => 'application/octet-stream', Content => 'notreallyapcap']
     ]);
 is ($response->code, 200);
-is ($response->content, "Upload succeeded");
+is (from_json($response->content)->{text}, "Upload succeeded");
 my $uploadOut = do { local $/; open my $fh, '<', '/tmp/arkime.test3.upload'; <$fh> };
 like ($uploadOut, qr{^--tag good --tag badtag --tag x arm-rfxid\.pcap /tmp/[0-9a-f]{32} \.\./tests/config\.test\.ini$}m, "upload command gets the config arg as given");
 my ($tmpFile) = $uploadOut =~ m{/tmp/([0-9a-f]{32})};
