@@ -88,6 +88,41 @@ const moment = require('moment');
 const net = require('net');
 const RE2 = require('re2');
 
+/* An error in a search expression. text is the English, which the API
+ * sends as it always has; i18n is its key in the locale files and
+ * i18nParams the values for its {placeholders}, so the page can show it in
+ * the user's language. Not an Error, a typo in the search box doesn't need
+ * a stack in the log.
+ */
+class QueryError {
+  constructor (text, key, params) {
+    this.message = text;
+    this.i18n = `api.query.${key}`;
+    if (params) { this.i18nParams = params; }
+  }
+
+  toString () { return this.message; }
+}
+exports.QueryError = QueryError;
+
+function queryError (text, key, params) {
+  return new QueryError(text, key, params);
+}
+
+/* A syntax error, from the parser jison makes. Its text is
+ * "Parse error on line N:", where in the expression, then what was expected
+ */
+parser.parseError = function (str, hash) {
+  if (hash.recoverable) { return this.trace(str); }
+  const m = str.match(/^Parse error on line (\d+):\n([\s\S]*)\nExpecting (.*), got ('.*')$/);
+  if (m) {
+    throw queryError(str, 'parseError', { line: m[1], position: m[2], expected: m[3], got: m[4] });
+  }
+  const error = new Error(str);
+  error.hash = hash;
+  throw error;
+};
+
 /* Given a field name, if prefixed with 'db:' return dbFieldsMap entry (i.e., looked up according to
  * the OpenSearch/Elasticsearch field name); otherwise return fieldsMap entry (see #1461)
  */
@@ -175,7 +210,7 @@ function parseIpPort (yy, field, ipPortStr) {
     let singleObj;
 
     if (singlePort !== -1 && !(/^\d+$/.test(String(singlePort)) && +singlePort <= 65535)) {
-      throw singlePort + ' not a valid port';
+      throw queryError(singlePort + ' not a valid port', 'invalidPort', { port: singlePort });
     }
 
     if (singleIp !== undefined) {
@@ -185,7 +220,7 @@ function parseIpPort (yy, field, ipPortStr) {
       const v4 = net.isIPv4(addr);
       if (extra !== undefined || addr.includes('%') || !(v4 || net.isIPv6(addr)) ||
           (prefix !== undefined && !(/^\d+$/.test(prefix) && +prefix <= (v4 ? 32 : 128)))) {
-        throw singleIp + ' not a valid ip';
+        throw queryError(singleIp + ' not a valid ip', 'invalidIp', { ip: singleIp });
       }
 
       singleObj = { term: {} };
@@ -198,7 +233,7 @@ function parseIpPort (yy, field, ipPortStr) {
         singleObj = { bool: { filter: [singleObj, { term: {} }] } };
         singleObj.bool.filter[1].term[expInfo.portField] = singlePort;
       } else {
-        throw exp + " doesn't support port";
+        throw queryError(exp + " doesn't support port", 'noPort', { field: exp });
       }
 
       if (singleIp === undefined) {
@@ -230,7 +265,7 @@ function parseIpPort (yy, field, ipPortStr) {
 
   // We really have a list of them
   if (isArrayFull(ipPortStr)) {
-    if (ListToArray(ipPortStr).some(item => item === '')) { throw ipPortStr + ' not a valid ip'; }
+    if (ListToArray(ipPortStr).some(item => item === '')) { throw queryError(ipPortStr + ' not a valid ip', 'invalidIp', { ip: ipPortStr }); }
     const listAND = ListToArrayMap(ipPortStr, str => parseIpPort(yy, field, str));
 
     // Optimize 1 item in array
@@ -270,7 +305,7 @@ function parseIpPort (yy, field, ipPortStr) {
   // Support ':80' and '.80'
   if ((ipPortStr[0] === ':' && ipPortStr[1] !== ':') ||
       (ipPortStr[0] === '.')) {
-    if (!/^\d+$/.test(ipPortStr.slice(1))) { throw ipPortStr.slice(1) + ' not a valid port'; }
+    if (!/^\d+$/.test(ipPortStr.slice(1))) { throw queryError(ipPortStr.slice(1) + ' not a valid port', 'invalidPort', { port: ipPortStr.slice(1) }); }
     if (dbField !== 'ipall') {
       return parseSingleIp(field, dbField, undefined, +ipPortStr.slice(1));
     } else {
@@ -294,11 +329,11 @@ function parseIpPort (yy, field, ipPortStr) {
       port6 = ip4end[3];
     } else {
       const dots = ipPortStr.split('.');
-      if (dots.length > 2) { throw ipPortStr + ' not a valid ip'; }
+      if (dots.length > 2) { throw queryError(ipPortStr + ' not a valid ip', 'invalidIp', { ip: ipPortStr }); }
       ip6 = dots[0];
       port6 = dots[1];
     }
-    if (!ip6.includes(':')) { throw ipPortStr + ' not a valid ip'; }
+    if (!ip6.includes(':')) { throw queryError(ipPortStr + ' not a valid ip', 'invalidIp', { ip: ipPortStr }); }
     if (port6 !== undefined && port6 !== '') {
       port = port6;
     }
@@ -377,7 +412,7 @@ function parseIpPort (yy, field, ipPortStr) {
       break;
     default:
       // too many parts, with a port (1.2.3.4.5:80) it used to search the port alone
-      throw ipPortStr + ' not a valid ip';
+      throw queryError(ipPortStr + ' not a valid ip', 'invalidIp', { ip: ipPortStr });
     }
 
     // Add the slash back to the ip, when there is one (:80 has none)
@@ -387,7 +422,7 @@ function parseIpPort (yy, field, ipPortStr) {
   }
 
   // Nothing to search for (an empty ip, /16 alone) used to be a query matching everything
-  if (ip === undefined && port === -1) { throw ipPortStr + ' not a valid ip'; }
+  if (ip === undefined && port === -1) { throw queryError(ipPortStr + ' not a valid ip', 'invalidIp', { ip: ipPortStr }); }
 
   if (dbField !== 'ipall') {
     return parseSingleIp(field, dbField, ip, port);
@@ -405,10 +440,10 @@ function stripQuotes (str) {
 
 function formatExists (yy, field, op) {
   const info = getFieldInfo(yy, field);
-  if (!info) { throw 'Unknown field ' + field; }
+  if (!info) { throw queryError('Unknown field ' + field, 'unknownField', { field }); }
 
   if (info.requiredRight && yy[info.requiredRight] !== true) {
-    throw field + ' - permission denied, ask your Arkime admin to give you access using + on Users tab';
+    throw queryError(field + ' - permission denied, ask your Arkime admin to give you access using + on Users tab', 'permissionDenied', { field });
   }
 
   if (info.regex) {
@@ -453,10 +488,10 @@ function formatQuery (yy, field, op, value, completed) {
   }
 
   const info = getFieldInfo(yy, field);
-  if (!info) { throw 'Unknown field ' + field; }
+  if (!info) { throw queryError('Unknown field ' + field, 'unknownField', { field }); }
 
   if (info.requiredRight && yy[info.requiredRight] !== true) {
-    throw field + ' - permission denied, ask your Arkime admin to give you access using + on Users tab';
+    throw queryError(field + ' - permission denied, ask your Arkime admin to give you access using + on Users tab', 'permissionDenied', { field });
   }
 
   // A quoted value is one literal string, a , inside it doesn't start a $shortcut
@@ -469,7 +504,7 @@ function formatQuery (yy, field, op, value, completed) {
   const shortcutsObj = formatShortcutsQuery(yy, field, op, value);
   if (nonShortcuts.length === 0) {
     // A $shortcut* matching none would otherwise drop the clause, so it matches everything
-    if (shortcutsObj === undefined) { throw value + ' - no shortcuts match'; }
+    if (shortcutsObj === undefined) { throw queryError(value + ' - no shortcuts match', 'noShortcutsMatch', { value }); }
     return shortcutsObj;
   }
 
@@ -485,12 +520,12 @@ function formatShortcutsQuery (yy, field, op, value, shortcutParent) {
   const shortcuts = ListToArrayShortcuts(yy, value, fieldType);
   if (shortcuts.length === 0) { return undefined; }
 
-  if (isArrayAND(value)) { throw value + ' - AND array not supported with shortcuts'; }
+  if (isArrayAND(value)) { throw queryError(value + ' - AND array not supported with shortcuts', 'shortcutAndList', { value }); }
 
   let obj;
 
   if (op !== 'eq' && op !== 'ne') {
-    throw 'Shortcuts only support == and !=';
+    throw queryError('Shortcuts only support == and !=', 'shortcutOperator');
   }
 
   obj = { bool: {} };
@@ -515,7 +550,9 @@ function formatShortcutsQuery (yy, field, op, value, shortcutParent) {
     }
 
     if (!saved) {
-      throw fallback ? 'shortcut must be of type ' + fieldType : shortcutVal + ' - Shortcut not found';
+      throw fallback
+        ? queryError('shortcut must be of type ' + fieldType, 'shortcutType', { type: fieldType })
+        : queryError(shortcutVal + ' - Shortcut not found', 'shortcutNotFound', { shortcut: shortcutVal });
     }
 
     const shortcutObj = yy.shortcuts[shortcutVal];
@@ -524,11 +561,11 @@ function formatShortcutsQuery (yy, field, op, value, shortcutParent) {
     const shortcutType = yy.shortcutTypeMap[type];
 
     if (!shortcutType) {
-      throw 'Unsupported field type: ' + type;
+      throw queryError('Unsupported field type: ' + type, 'unsupportedFieldType', { type });
     }
 
     if (!shortcutObj._source[shortcutType]) {
-      throw 'shortcut must be of type ' + shortcutType;
+      throw queryError('shortcut must be of type ' + shortcutType, 'shortcutType', { type: shortcutType });
     }
 
     const terms = {};
@@ -595,7 +632,7 @@ function formatShortcutsQuery (yy, field, op, value, shortcutParent) {
       }
       break;
     default:
-      throw 'Unsupported field type: ' + type;
+      throw queryError('Unsupported field type: ' + type, 'unsupportedFieldType', { type });
     }
   }
 
@@ -628,9 +665,9 @@ function formatNormalQuery (yy, field, op, value, completed) {
 
   switch (info.type2 || info.type) {
   case 'ip':
-    if (value[0] === '/') { throw value + ' - Regex not supported for ip queries'; }
+    if (value[0] === '/') { throw queryError(value + ' - Regex not supported for ip queries', 'regexNotForIp', { value }); }
 
-    if (value.indexOf('*') !== -1) { throw value + ' - Wildcard not supported for ip queries'; }
+    if (value.indexOf('*') !== -1) { throw queryError(value + ' - Wildcard not supported for ip queries', 'wildcardNotForIp', { value }); }
 
     if (value === 'ipv4') {
       value = '0.0.0.0/0';
@@ -650,10 +687,10 @@ function formatNormalQuery (yy, field, op, value, completed) {
       return { bool: { must_not: parseIpPort(yy, field, value) } };
     }
 
-    if (isArrayStart(value)) { throw value + ' - List queries not supported for gt/lt queries - ' + value; }
+    if (isArrayStart(value)) { throw queryError(value + ' - List queries not supported for gt/lt queries - ' + value, 'listNotForRange', { value }); }
 
     // a range compares single addresses, not a block or a port
-    if (!net.isIP(stripQuotes(value))) { throw value + ' not a valid ip, a range takes a single address'; }
+    if (!net.isIP(stripQuotes(value))) { throw queryError(value + ' not a valid ip, a range takes a single address', 'rangeNeedsOneIp', { value }); }
 
     // ip is every ip field, it has no column of its own
     if (field === 'ip') {
@@ -665,7 +702,7 @@ function formatNormalQuery (yy, field, op, value, completed) {
     obj.range[info.dbField][op] = stripQuotes(value);
     return obj;
   case 'integer':
-    if (value[0] === '/') { throw value + ' - Regex queries not supported for integer queries'; }
+    if (value[0] === '/') { throw queryError(value + ' - Regex queries not supported for integer queries', 'regexNotForInteger', { value }); }
 
     if (op === 'eq' || op === 'ne') {
       obj = termOrTermsInt(info.dbField, value, fieldTransform(info));
@@ -675,14 +712,14 @@ function formatNormalQuery (yy, field, op, value, completed) {
       return obj;
     }
 
-    if (isArrayStart(value)) { throw value + ' - List queries not supported for gt/lt queries - ' + value; }
+    if (isArrayStart(value)) { throw queryError(value + ' - List queries not supported for gt/lt queries - ' + value, 'listNotForRange', { value }); }
 
     obj = { range: {} };
     obj.range[info.dbField] = {};
     obj.range[info.dbField][op] = toInt(intTransform(stripQuotes(value), fieldTransform(info)));
     return obj;
   case 'float':
-    if (value[0] === '/') { throw value + ' - Regex queries not supported for float queries'; }
+    if (value[0] === '/') { throw queryError(value + ' - Regex queries not supported for float queries', 'regexNotForFloat', { value }); }
 
     if (op === 'eq' || op === 'ne') {
       obj = termOrTermsFloat(info.dbField, value);
@@ -692,7 +729,7 @@ function formatNormalQuery (yy, field, op, value, completed) {
       return obj;
     }
 
-    if (isArrayStart(value)) { throw value + ' - List queries not supported for gt/lt queries - ' + value; }
+    if (isArrayStart(value)) { throw queryError(value + ' - List queries not supported for gt/lt queries - ' + value, 'listNotForRange', { value }); }
 
     obj = { range: {} };
     obj.range[info.dbField] = {};
@@ -702,34 +739,34 @@ function formatNormalQuery (yy, field, op, value, completed) {
   case 'lotextfield':
     if (op === 'eq') { return stringQuery(yy, field, value.toLowerCase()); }
     if (op === 'ne') { return { bool: { must_not: stringQuery(yy, field, value.toLowerCase()) } }; }
-    throw "Invalid operator '" + op + "' for " + field;
+    throw queryError("Invalid operator '" + op + "' for " + field, 'invalidOperator', { op, field });
   case 'termfield':
   case 'textfield':
     if (op === 'eq') { return stringQuery(yy, field, value); }
     if (op === 'ne') { return { bool: { must_not: stringQuery(yy, field, value) } }; }
-    throw "Invalid operator '" + op + "' for " + field;
+    throw queryError("Invalid operator '" + op + "' for " + field, 'invalidOperator', { op, field });
   case 'uptermfield':
   case 'uptextfield':
     if (op === 'eq') { return stringQuery(yy, field, value.toUpperCase()); }
     if (op === 'ne') { return { bool: { must_not: stringQuery(yy, field, value.toUpperCase()) } }; }
-    throw "Invalid operator '" + op + "' for " + field;
+    throw queryError("Invalid operator '" + op + "' for " + field, 'invalidOperator', { op, field });
   case 'fileand':
-    if (isArrayStart(value)) { throw value + ' - List queries not supported for file queries - ' + value; }
+    if (isArrayStart(value)) { throw queryError(value + ' - List queries not supported for file queries - ' + value, 'listNotForFile', { value }); }
 
     if (op === 'eq') { return { fileand: stripQuotes(value) }; }
     if (op === 'ne') { return { bool: { must_not: { fileand: stripQuotes(value) } } }; }
-    throw op + ' - not supported for file queries';
+    throw queryError(op + ' - not supported for file queries', 'opNotForFile', { op });
   case 'viewand':
-    if (isArrayStart(value)) { throw value + ' - List queries not supported for view queries - ' + value; }
+    if (isArrayStart(value)) { throw queryError(value + ' - List queries not supported for view queries - ' + value, 'listNotForView', { value }); }
 
     value = stripQuotes(value);
-    if (!yy.views || !yy.views[value]) { throw value + ' - View not found for user'; }
+    if (!yy.views || !yy.views[value]) { throw queryError(value + ' - View not found for user', 'viewNotFound', { view: value }); }
 
     if (op === 'eq') { return exports.parse(yy.views[value].expression); }
     if (op === 'ne') { return { bool: { must_not: exports.parse(yy.views[value].expression) } }; }
-    throw op + ' - not supported for view queries';
+    throw queryError(op + ' - not supported for view queries', 'opNotForView', { op });
   case 'seconds':
-    if (value[0] === '/') { throw value + ' - Regex queries not supported for date queries'; }
+    if (value[0] === '/') { throw queryError(value + ' - Regex queries not supported for date queries', 'regexNotForDate', { value }); }
 
     if (op === 'eq' || op === 'ne') {
       obj = termOrTermsSeconds(info.dbField, value);
@@ -739,14 +776,14 @@ function formatNormalQuery (yy, field, op, value, completed) {
       return obj;
     }
 
-    if (isArrayStart(value)) { throw value + ' - List queries not supported for gt/lt queries - ' + value; }
+    if (isArrayStart(value)) { throw queryError(value + ' - List queries not supported for gt/lt queries - ' + value, 'listNotForRange', { value }); }
 
     obj = { range: {} };
     obj.range[info.dbField] = {};
     obj.range[info.dbField][op] = parseSeconds(stripQuotes(value));
     return obj;
   case 'date':
-    if (value[0] === '/') { throw value + ' - Regex queries not supported for date queries'; }
+    if (value[0] === '/') { throw queryError(value + ' - Regex queries not supported for date queries', 'regexNotForDate', { value }); }
 
     if (op === 'eq' || op === 'ne') {
       obj = termOrTermsDate(info.dbField, value);
@@ -756,21 +793,21 @@ function formatNormalQuery (yy, field, op, value, completed) {
       return obj;
     }
 
-    if (isArrayStart(value)) { throw value + ' - List queries not supported for gt/lt queries - ' + value; }
+    if (isArrayStart(value)) { throw queryError(value + ' - List queries not supported for gt/lt queries - ' + value, 'listNotForRange', { value }); }
 
     obj = { range: {} };
     obj.range[info.dbField] = {};
     obj.range[info.dbField][op] = moment.unix(parseSeconds(stripQuotes(value))).format();
     return obj;
   default:
-    throw 'Unknown field type: ' + info.type;
+    throw queryError('Unknown field type: ' + info.type, 'unknownFieldType', { type: info.type });
   }
 }
 
 function checkRegex (str) {
   let m;
   if ((m = str.match(/^\/(?:\\.|[^/\\\n])*(?:\/|\\\/)/)) && m[0].length !== str.length) {
-    throw 'Must back slash any forward slashes in regexp query - ' + m[0];
+    throw queryError('Must back slash any forward slashes in regexp query - ' + m[0], 'regexSlash', { regex: m[0] });
   }
 }
 
@@ -830,7 +867,7 @@ function stringQuery (yy, field, str) {
         items.push(item);
       } else if (typeof astr === 'string' && astr.indexOf('*') !== -1) {
         if (astr === '*') {
-          throw "Please use 'EXISTS!' instead of a '*' in expression";
+          throw queryError("Please use 'EXISTS!' instead of a '*' in expression", 'useExists');
         }
 
         let cleanStr = astr;
@@ -892,7 +929,7 @@ function stringQuery (yy, field, str) {
     obj.term[dbField] = str;
   } else if (typeof str === 'string' && str.indexOf('*') !== -1) {
     if (str === '*') {
-      throw "Please use 'EXISTS!' instead of a '*' in expression";
+      throw queryError("Please use 'EXISTS!' instead of a '*' in expression", 'useExists');
     }
     dbField = field2Raw(yy, field);
     obj = { wildcard: {} };
@@ -927,7 +964,7 @@ function utf8RegexToHex (re) {
   for (let i = 0; i < chars.length; i++) {
     const c = chars[i];
     if (c === '\\') {
-      if (++i >= chars.length) { throw re + ' - a regex can not end with a \\'; }
+      if (++i >= chars.length) { throw queryError(re + ' - a regex can not end with a \\', 'regexEndsBackslash', { regex: re, backslash: '\\' }); }
       out += atom(hex(chars[i]), i + 1);
     } else if (c === '.') {
       out += atom('..', i + 1);
@@ -936,11 +973,11 @@ function utf8RegexToHex (re) {
     } else if (c === '{') {
       const end = chars.indexOf('}', i);
       const repeat = end === -1 ? '' : chars.slice(i, end + 1).join('');
-      if (!/^\{\d+(,\d*)?\}$/.test(repeat)) { throw re + ' - a { is a repeat like {2,3}, or use \\{'; }
+      if (!/^\{\d+(,\d*)?\}$/.test(repeat)) { throw queryError(re + ' - a { is a repeat like {2,3}, or use \\{', 'regexRepeat', { regex: re, brace: '{', example: '{2,3}', escaped: '\\{' }); }
       out += repeat;
       i = end;
     } else if (c === '[') {
-      if (chars[i + 1] === '^') { throw re + ' - a negated character class is not supported on this field'; }
+      if (chars[i + 1] === '^') { throw queryError(re + ' - a negated character class is not supported on this field', 'regexNegatedClass', { regex: re }); }
       const alts = [];
       for (i++; i < chars.length && chars[i] !== ']'; i++) {
         const from = chars[i] === '\\' ? chars[++i] : chars[i];
@@ -950,13 +987,13 @@ function utf8RegexToHex (re) {
           const to = chars[i] === '\\' ? chars[++i] : chars[i];
           const first = from.codePointAt(0);
           const last = to === undefined ? -1 : to.codePointAt(0);
-          if (first > last || last > 0x7f) { throw re + ' - a character class range has to be ascii on this field'; }
+          if (first > last || last > 0x7f) { throw queryError(re + ' - a character class range has to be ascii on this field', 'regexClassAscii', { regex: re }); }
           for (let cp = first; cp <= last; cp++) { alts.push(hex(String.fromCodePoint(cp))); }
         } else {
           alts.push(hex(from));
         }
       }
-      if (chars[i] !== ']' || alts.length === 0) { throw re + ' - a character class has to end with ]'; }
+      if (chars[i] !== ']' || alts.length === 0) { throw queryError(re + ' - a character class has to end with ]', 'regexClassEnd', { regex: re }); }
       out += `(${alts.join('|')})`;
     } else {
       out += atom(hex(c), i + 1);
@@ -987,7 +1024,7 @@ const protocols = {
 
 function ipProtocolNumber (text) {
   if (Object.hasOwn(protocols, text)) { return protocols[text]; }
-  if (isNaN(text)) { throw ('Unknown protocol string ' + text); }
+  if (isNaN(text)) { throw queryError('Unknown protocol string ' + text, 'unknownProtocol', { protocol: text }); }
   return +text;
 }
 
@@ -1169,7 +1206,7 @@ function intTransform (str, transform) {
 
 // parseInt takes the digits a string starts with (1e3 is 1, 5.5 is 5) and is NaN for the rest
 function toInt (str) {
-  if (!/^-?\d+$/.test(str)) { throw str + ' is not a number'; }
+  if (!/^-?\d+$/.test(str)) { throw queryError(str + ' is not a number', 'notANumber', { value: str }); }
   return parseInt(str);
 }
 
@@ -1206,7 +1243,7 @@ function termOrTermsInt (dbField, str, transform) {
       obj.range[dbField] = { gte: parseInt(match[1]), lte: parseInt(match[2]) };
       return obj;
     } else if (!str.match(/^-?\d+$/)) {
-      throw str + ' is not a number';
+      throw queryError(str + ' is not a number', 'notANumber', { value: str });
     }
     obj = { term: {} };
     obj.term[dbField] = parseInt(str);
@@ -1240,7 +1277,7 @@ function termOrTermsFloat (dbField, str) {
       obj.range[dbField] = { gte: parseFloat(match[1]), lte: parseFloat(match[2]) };
       return obj;
     } else if (!(str.match(/^-?\d+$/) || str.match(/^-?\d+\.\d+$/))) {
-      throw str + ' is not a float';
+      throw queryError(str + ' is not a float', 'notAFloat', { value: str });
     }
     obj = { term: {} };
     obj.term[dbField] = parseFloat(str);
@@ -1358,6 +1395,6 @@ function parseSeconds (str) {
   // The UI display format can end in a timezone abbreviation (2026/07/27 09:33:05 UTC),
   // which moment can't parse but Date.parse can
   const ms = Date.parse(str);
-  if (Number.isNaN(ms)) { throw str + ' is not a valid date'; }
+  if (Number.isNaN(ms)) { throw queryError(str + ' is not a valid date', 'invalidDate', { value: str }); }
   return Math.floor(ms / 1000);
 }

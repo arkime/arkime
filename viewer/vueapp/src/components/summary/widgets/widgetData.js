@@ -16,6 +16,10 @@ import { spigraphQueryFromGraph } from '../dashboardConfig';
 import { DEFAULT_CIRCLE_COLOR_FIELD } from './connectionCircle';
 import { controlFilters, substituteExpression, withoutPicks } from './dashboardVariables';
 
+// A widget's error, with its key when it is a bad search expression so the
+// widget can show it in the user's language
+const chunkError = (chunk) => Object.assign(new Error(chunk.error), { i18n: chunk.errorI18n, i18nParams: chunk.errorI18nParams });
+
 /**
  * A widget's field list, capped at what its view mode takes (see
  * FIELD_COUNT_LIMITS). Multi-field widgets store `fields`; single-field widgets
@@ -600,7 +604,7 @@ export async function fetchSummaryWidget (route, store, widget, { signal } = {})
   const body = { facets: 1, noStats: true, widgets: [{ ...summaryRequestWidget(widget, store), id: 'w' }] };
   const res = await postSummary(route, store, body, signal, undefined, undefined, widget);
   const chunk = (Array.isArray(res) ? res : []).find(c => c && c.id === 'w');
-  if (chunk?.error) { throw new Error(chunk.error); }
+  if (chunk?.error) { throw chunkError(chunk); }
   return { data: chunk?.data || [], other: chunk?.other || null };
 }
 
@@ -658,7 +662,7 @@ export async function fetchBoxPlot (route, store, widget, { signal } = {}) {
   };
   const res = await postSummary(route, store, body, signal, undefined, undefined, widget);
   const chunk = (Array.isArray(res) ? res : []).find(c => c && c.id === 'b');
-  if (chunk?.error) { throw new Error(chunk.error); }
+  if (chunk?.error) { throw chunkError(chunk); }
   return chunk?.data || [];
 }
 
@@ -698,7 +702,7 @@ export async function fetchControlRange (route, store, widget, excludeVariable, 
   const chunks = Array.isArray(res) ? res : [];
   const value = (id) => {
     const chunk = chunks.find(c => c && c.id === id);
-    if (chunk?.error) { throw new Error(chunk.error); }
+    if (chunk?.error) { throw chunkError(chunk); }
     const item = chunk?.data?.[0];
     return item?.sessions ? item.value : undefined;
   };
@@ -732,7 +736,7 @@ async function postSummary (route, store, body, signal, excludeVariable, timeShi
   // the search itself failed (a time limit, a bad expression): its one chunk
   // has no widget's id, so say so rather than hand back no data
   const failed = (Array.isArray(res) ? res : []).find(c => c?.bsqErr);
-  if (failed) { throw new Error(String(failed.bsqErr)); }
+  if (failed) { throw Object.assign(new Error(String(failed.bsqErr)), { i18n: failed.i18n, i18nParams: failed.i18nParams }); }
   return res;
 }
 
@@ -770,7 +774,7 @@ export async function fetchMetric (route, store, widget, { signal, timeShift } =
   const res = await postSummary(route, store, body, signal, undefined, timeShift, widget);
   const chunkOf = (id) => {
     const chunk = (Array.isArray(res) ? res : []).find(c => c && c.id === id);
-    if (chunk?.error) { throw new Error(chunk.error); }
+    if (chunk?.error) { throw chunkError(chunk); }
     return chunk?.data || [];
   };
   const rows = chunkOf('m');
@@ -936,7 +940,7 @@ export async function fetchMovers (route, store, widget, { signal } = {}) {
     };
     const res = await postSummary(route, store, body, signal, undefined, timeShift, widget);
     const chunk = (Array.isArray(res) ? res : []).find(c => c && c.id === 'm');
-    if (chunk?.error) { throw new Error(chunk.error); }
+    if (chunk?.error) { throw chunkError(chunk); }
     return new Map((chunk?.data || []).map(r => [String(r.item), { item: r.item, value: r.value ?? r.sessions ?? 0 }]));
   };
 
@@ -1006,6 +1010,6 @@ export async function fetchConversations (route, store, widget, { signal } = {})
   };
   const res = await postSummary(route, store, body, signal, undefined, undefined, widget);
   const chunk = (Array.isArray(res) ? res : []).find(c => c && c.id === 'c');
-  if (chunk?.error) { throw new Error(chunk.error); }
+  if (chunk?.error) { throw chunkError(chunk); }
   return chunk?.data || [];
 }

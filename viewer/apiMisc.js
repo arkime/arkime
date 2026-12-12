@@ -16,6 +16,7 @@ const unzipper = require('unzipper');
 const util = require('util');
 const ArkimeUtil = require('../common/arkimeUtil');
 const ArkimeConfig = require('../common/arkimeConfig');
+const Locales = require('../common/locales');
 const User = require('../common/user');
 const View = require('./apiViews');
 const internals = require('./internals');
@@ -258,16 +259,13 @@ class MiscAPIs {
   static checkUpload (req, res, next) {
     if (!Config.get('uploadCommand')) {
       const msg = 'Need to set https://arkime.com/settings#uploadcommand in config file for uploads to work. However if you are trying to import pcap files from the command line, just use capture instead, https://arkime.com/faq#how-do-i-import-existing-pcaps';
-      res.status(500);
-      res.end(msg);
       console.log('ERROR -', msg);
-      return;
+      return res.serverError(500, msg, 'api.upload.needUploadCommand');
     }
 
     if (!req.user.hasRole(internals.uploadRoles)) {
       req.user.logRoleFailure(internals.uploadRoles);
-      res.status(403);
-      return res.end('Not covered by role');
+      return res.serverError(403, 'Not covered by role', 'api.upload.notCoveredByRole');
     }
 
     return next();
@@ -287,8 +285,7 @@ class MiscAPIs {
     const uploadCommand = Config.get('uploadCommand');
 
     if (req.file === undefined) {
-      res.status(403);
-      return res.end('Missing file');
+      return res.serverError(403, 'Missing file', 'api.upload.missingFile');
     }
 
     let tags = '';
@@ -327,10 +324,9 @@ class MiscAPIs {
         } else {
           console.log(`ERROR - ${req.method} /api/upload command failed with ${error.signal ? `signal ${error.signal}` : `exit code ${error.code}`}, use --debug to see the command and output`);
         }
-        res.status(500);
-        return res.end('Upload command failed');
+        return res.serverError(500, 'Upload command failed', 'api.upload.commandFailed');
       }
-      res.end('Upload succeeded');
+      res.send({ success: true, text: 'Upload succeeded', i18n: 'api.upload.succeeded' });
     });
   }
 
@@ -492,7 +488,7 @@ class MiscAPIs {
     }).on('finish', () => {
       // A corrupt zip can still finish after pipeline already answered
       if (!found && !res.headersSent) {
-        res.status(404).end('Page not found');
+        res.status(404).end(Locales.translate(req, 'api.viewer.pageNotFound'));
       }
     });
     stream.pipeline(file, zip, (err) => {

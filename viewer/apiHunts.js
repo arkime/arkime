@@ -23,6 +23,7 @@ const SessionAPIs = require('./apiSessions');
 const CronAPIs = require('./apiCrons');
 const ArkimeConfig = require('../common/arkimeConfig');
 const BuildQuery = require('./buildQuery');
+const { QueryError } = require('./arkimeparser.js');
 
 let huntThrottleMs;
 ArkimeConfig.loaded(() => {
@@ -639,7 +640,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
     // buildPromise only checks the default window, the hunt's own window replaces it below
     const timeLimit = user.getTimeLimit();
     if (timeLimit && (hunt.query.stopTime - hunt.query.startTime) / 3600 > timeLimit) {
-      throw new Error(`User time limit (${timeLimit} hours) exceeded`);
+      throw new QueryError(`User time limit (${timeLimit} hours) exceeded`, 'timeLimit', { hours: timeLimit });
     }
 
     const fakeReq = {
@@ -959,7 +960,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
     try {
       query = await HuntAPIs.#buildHuntQuery(hunt, req.user);
     } catch (err) {
-      return res.serverError(400, err?.message ?? String(err));
+      return res.serverError(400, err?.message ?? String(err), err?.i18n, err?.i18nParams);
     }
 
     try {

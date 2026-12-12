@@ -69,7 +69,7 @@ class ShortcutAPIs {
 
   static async #normalizeShortcut (shortcut) {
     if (!ArkimeUtil.isString(shortcut.type) || !ShortcutAPIs.#validTypes.has(shortcut.type)) {
-      return { type: shortcut.type, values: [], invalidUsers: [], error: 'Invalid shortcut type' };
+      return { type: shortcut.type, values: [], invalidUsers: [], error: 'Invalid shortcut type', errorI18n: 'api.shortcuts.invalidType' };
     }
 
     // comma/newline separated value -> array of values
@@ -301,11 +301,11 @@ class ShortcutAPIs {
           editRoles: req.body.editRoles
         };
 
-        const { type, values, invalidUsers, error } = await ShortcutAPIs.#normalizeShortcut(newShortcut);
+        const { type, values, invalidUsers, error, errorI18n } = await ShortcutAPIs.#normalizeShortcut(newShortcut);
 
         if (error) {
           ShortcutAPIs.#shortcutMutex.unlock();
-          return res.serverError(403, error);
+          return res.serverError(403, error, errorI18n);
         }
 
         try {
@@ -422,11 +422,11 @@ class ShortcutAPIs {
             }
           }
 
-          const { values, invalidUsers, error } = await ShortcutAPIs.#normalizeShortcut(sentShortcut);
+          const { values, invalidUsers, error, errorI18n } = await ShortcutAPIs.#normalizeShortcut(sentShortcut);
 
           if (error) {
             ShortcutAPIs.#shortcutMutex.unlock();
-            return res.serverError(403, error);
+            return res.serverError(403, error, errorI18n);
           }
 
           // sets the owner if it has changed

@@ -9,6 +9,7 @@ import { aliases as mdiAliases, mdi as mdiSet } from 'vuetify/iconsets/mdi';
 
 // internationalization
 import { createI18nInstance } from '@common/i18nSetup.js';
+import { vuetifyLocaleOptions, followLanguage } from '@common/vuetifyLocale.js';
 import { initUpdateCheck } from '@common/UpdateCheckService.js';
 
 import { buildVuetifyThemes } from './theme.js';
@@ -33,6 +34,7 @@ async function initializeApp () {
   const app = createApp(App);
 
   const vuetify = createVuetify({
+    ...vuetifyLocaleOptions(),
     icons: {
       defaultSet: 'mdi',
       aliases: mdiAliases,
@@ -75,6 +77,7 @@ async function initializeApp () {
   app.use(router);
   app.use(i18n);
   app.use(vuetify);
+  followLanguage(vuetify, i18n);
 
   // these globals are injected into index.ejs.html, by wiseService.js
   /* eslint-disable no-undef */

@@ -66,10 +66,10 @@ my ($json, $mjson);
     $json = viewerGet("/api/connections?date=-1&expression=" . uri_escape("$files&&ip.protocol==blah"));
     my $pjson = viewerPost("/api/connections", '{"date":-1, "expression":"ip.protocol==blah"}');
     eq_or_diff($json, $pjson, "GET and POST versions of connections endpoint are the same");
-    eq_or_diff($json, from_json('{ "success": false,  "text": "Unknown protocol string blah" }', {relaxed => 1}), "ip.protocol==blah", { context => 3 });
+    eq_or_diff($json, from_json('{ "success": false,  "text": "Unknown protocol string blah", "i18n": "api.query.unknownProtocol", "i18nParams": { "protocol": "blah" } }', {relaxed => 1}), "ip.protocol==blah", { context => 3 });
 
     $mjson = multiGet("/api/connections?date=-1&expression=" . uri_escape("$files&&ip.protocol==blah"));
-    eq_or_diff($mjson, from_json('{ "success": false, "text": "Unknown protocol string blah" }', {relaxed => 1}), "multi ip.protocol==blah", { context => 3 });
+    eq_or_diff($mjson, from_json('{ "success": false, "text": "Unknown protocol string blah", "i18n": "api.query.unknownProtocol", "i18nParams": { "protocol": "blah" } }', {relaxed => 1}), "multi ip.protocol==blah", { context => 3 });
 
 # node to protocols with baseline
     $json = viewerGet("/api/connections?date=0&startTime=1388559600&stopTime=1404194399&srcField=node&dstField=protocol&baselineDate=1x&baselineVis=all&expression=" . uri_escape("$files_baseline"));

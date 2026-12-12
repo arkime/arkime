@@ -43,7 +43,7 @@ SPDX-License-Identifier: Apache-2.0
         item-title="label"
         item-value="value"
         :items="timeRangeOptions"
-        :label="$t('search.timeRange')"
+        :label="$t('search.timeOptions')"
         v-model="selectedTimeRange" />
     </div>
 
@@ -94,9 +94,9 @@ const welcomeMessage = computed(() => {
 
 // Options array with translations
 const timeRangeOptions = computed(() => [
-  { value: '1h', label: t('common.loading') + ' 1 hour' },
-  { value: '1d', label: t('common.loading') + ' 1 day' },
-  { value: '1w', label: t('common.loading') + ' 1 week' }
+  { value: '1h', label: t('search.lastHours', 1) },
+  { value: '1d', label: t('search.lastDays', 1) },
+  { value: '1w', label: t('search.lastDays', 7) }
 ]);
 
 // Methods using translations
@@ -105,7 +105,7 @@ const performSearch = () => {
   // Simulate API call
   setTimeout(() => {
     isLoading.value = false;
-    alert(t('search.searchSessions') + ' completed!');
+    alert(t('search.searchSessions'));
   }, 2000);
 };
 </script>

@@ -23,6 +23,7 @@ const util = require('util');
 const decode = require('./decode.js');
 const ArkimeUtil = require('../common/arkimeUtil');
 const ArkimeConfig = require('../common/arkimeConfig');
+const Locales = require('../common/locales');
 const Auth = require('../common/auth');
 const Pcap = require('./pcap.js');
 const internals = require('./internals');
@@ -630,7 +631,7 @@ class SessionAPIs {
       cb(null);
     }, async (err, session, cutOff) => {
       if (err) {
-        return res.type('text/plain').end('Problem loading packets for ' + ArkimeUtil.safeStr(req.params.id) + ' Error: ' + err);
+        return res.type('text/plain').end(Locales.translate(req, 'api.sessions.packetsLoadFailed', { id: ArkimeUtil.safeStr(req.params.id), error: ArkimeUtil.safeStr(err) }));
       }
       // A throw in here would leave the request waiting forever
       try {
@@ -706,7 +707,7 @@ class SessionAPIs {
       } catch (e) {
         console.log('ERROR - localSessionDetail', util.inspect(e, false, 50));
         if (!res.headersSent) {
-          res.type('text/plain').end('Problem decoding packets for ' + ArkimeUtil.safeStr(req.params.id));
+          res.type('text/plain').end(Locales.translate(req, 'api.sessions.packetsDecodeFailed', { id: ArkimeUtil.safeStr(req.params.id) }));
         }
       }
     },
@@ -2043,11 +2044,11 @@ class SessionAPIs {
 
       res.send({ esquery: query, indices });
     } catch (bsqErr) {
-      return res.send({
+      return res.send(ViewerUtils.addErrorI18n({
         recordsTotal: 0,
         recordsFiltered: 0,
         error: bsqErr.toString()
-      });
+      }, bsqErr));
     }
   }
 
@@ -2204,6 +2205,7 @@ class SessionAPIs {
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/sessions`, util.inspect(err, false, 50));
       response.error = err.message || err.toString();
+      ViewerUtils.addErrorI18n(response, err);
       return res.send(response);
     }
   }
@@ -2297,6 +2299,7 @@ class SessionAPIs {
     BuildQuery.build(req, (bsqErr, query, indices) => {
       if (bsqErr) {
         response.error = bsqErr.toString();
+        ViewerUtils.addErrorI18n(response, bsqErr);
         return res.send(response);
       }
 
@@ -2336,9 +2339,12 @@ class SessionAPIs {
 
       const indicesa = indices.split(',');
       if (spiDataMaxIndices !== -1 && indicesa.length > spiDataMaxIndices) {
-        bsqErr = `To save OpenSearch/Elasticsearch from blowing up, Arkime is reducing the number of spi data indices searched from ${indicesa.length} to ${spiDataMaxIndices} for this query.  The Arkime admin can increase the number of searched indices for future queries by setting spiDataMaxIndices to a larger value in the config file.  Indices being searched: `;
         indices = indicesa.slice(-spiDataMaxIndices).join(',');
-        bsqErr += indices;
+        bsqErr = {
+          message: `To save OpenSearch/Elasticsearch from blowing up, Arkime is reducing the number of spi data indices searched from ${indicesa.length} to ${spiDataMaxIndices} for this query.  The Arkime admin can increase the number of searched indices for future queries by setting spiDataMaxIndices to a larger value in the config file.  Indices being searched: ${indices}`,
+          i18n: 'api.sessions.spiIndicesReduced',
+          i18nParams: { from: indicesa.length, to: spiDataMaxIndices, indices }
+        };
       }
 
       let protocols;
@@ -2357,7 +2363,8 @@ class SessionAPIs {
         }
 
         if (sessions.error) {
-          bsqErr = ViewerUtils.errorString(null, sessions);
+          const info = ViewerUtils.errorInfo(null, sessions);
+          bsqErr = { message: info.text, i18n: info.i18n, i18nParams: info.i18nParams };
           console.log(`ERROR - ${req.method} /api/spiview`, util.inspect(sessions ? sessions.error : null, false, 50));
           sendResult();
           return;
@@ -2398,7 +2405,8 @@ class SessionAPIs {
           try {
             response.map = map;
             response.graph = graph;
-            response.error = bsqErr;
+            response.error = bsqErr ? bsqErr.message : bsqErr;
+            ViewerUtils.addErrorI18n(response, bsqErr);
             response.protocols = protocols;
             response.recordsTotal = total.count;
             response.spi = sessions.aggregations;
@@ -2505,7 +2513,7 @@ class SessionAPIs {
     BuildQuery.build(req, (bsqErr, query, indices) => {
       const results = { items: [], graph: {}, map: {} };
       if (bsqErr) {
-        return res.serverError(403, bsqErr.toString());
+        return res.serverError(403, bsqErr.toString(), bsqErr.i18n, bsqErr.i18nParams);
       }
 
       let options = {};
@@ -2718,7 +2726,8 @@ class SessionAPIs {
         return endCb();
       }).catch((err) => {
         console.log(`ERROR - ${req.method} /api/spigraph`, util.inspect(err, false, 50));
-        return res.serverError(403, ViewerUtils.errorString(err));
+        const info = ViewerUtils.errorInfo(err);
+        return res.serverError(403, info.text, info.i18n, info.i18nParams);
       });
     });
   }
@@ -2763,7 +2772,7 @@ class SessionAPIs {
     BuildQuery.build(req, (err, query, indices) => {
       if (err) {
         console.log(`ERROR - ${req.method} /api/spigraphhierarchy`, util.inspect(err, false, 50));
-        return res.serverError(403, err);
+        return res.serverError(403, err.message ?? String(err), err.i18n, err.i18nParams);
       }
 
       query.size = 0; // Don't need any real results, just aggregations
@@ -2833,8 +2842,8 @@ class SessionAPIs {
       Db.searchSessions(indices, query, options, (err, result) => {
         if (err) {
           console.log(`ERROR - ${req.method} /api/spigraphhierarchy`, util.inspect(err, false, 50));
-          res.status(400);
-          return res.type('text/plain').end(String(err.message ?? err));
+          const info = ViewerUtils.errorInfo(err);
+          return res.serverError(400, info.text, info.i18n, info.i18nParams);
         }
 
         if (Config.debug > 2) {
@@ -3010,9 +3019,14 @@ class SessionAPIs {
 
     BuildQuery.build(req, (err, query, indices) => {
       if (err) {
+        // the expression typeahead shows the error itself and translates its key,
+        // an export opened in a tab shows the text as it is
+        if (req.query.autocomplete !== undefined) {
+          return res.serverError(403, err.toString(), err.i18n, err.i18nParams);
+        }
         res.status(403);
 
-        return res.type('text/plain').send(err.toString());
+        return res.type('text/plain').send(ViewerUtils.translateError(req, err) ?? err.toString());
       }
 
       const fieldDef = Config.getFieldsMap()[req.query.field];
@@ -3166,7 +3180,7 @@ class SessionAPIs {
       if (err) {
         console.log(`ERROR - ${req.method} /api/multiunique`, util.inspect(err, false, 50));
         res.status(400);
-        return res.type('text/plain').end(String(err.message ?? err));
+        return res.type('text/plain').end(ViewerUtils.translateError(req, err) ?? String(err.message ?? err));
       }
 
       delete query.sort;
@@ -3766,7 +3780,12 @@ class SessionAPIs {
         }, async (err, total) => {
           if (err) {
             console.log('ERROR - Could not build query for addTags', err);
-            return res.type('text/plain').send('Could not build query. Err: ' + err);
+            // JSON, never HTML, as the error can echo the request; a bad search
+            // expression has its own key, so the page says what is wrong with it
+            const text = `Could not build query. Err: ${err}`;
+            return err.i18n
+              ? res.serverError(400, text, err.i18n, err.i18nParams)
+              : res.serverError(400, text, 'api.sessions.cantBuildQuery', { error: String(err) });
           }
           if (!total) {
             return res.serverError(200, 'No sessions to add tags to', 'api.sessions.noSessionsToAddTags');
@@ -3831,7 +3850,12 @@ class SessionAPIs {
         }, async (err, total) => {
           if (err) {
             console.log('ERROR - Could not build query for removeTags', err);
-            return res.type('text/plain').send('Could not build query. Err: ' + err);
+            // JSON, never HTML, as the error can echo the request; a bad search
+            // expression has its own key, so the page says what is wrong with it
+            const text = `Could not build query. Err: ${err}`;
+            return err.i18n
+              ? res.serverError(400, text, err.i18n, err.i18nParams)
+              : res.serverError(400, text, 'api.sessions.cantBuildQuery', { error: String(err) });
           }
           if (!total) {
             return res.serverError(200, 'No sessions to remove tags from', 'api.sessions.noSessionsToRemoveTags');
@@ -4443,7 +4467,7 @@ class SessionAPIs {
       }
 
       if (bsqErr) {
-        return await send({ bsqErr: bsqErr.toString() }, true);
+        return await send(bsqErr.i18n ? { bsqErr: bsqErr.toString(), i18n: bsqErr.i18n, i18nParams: bsqErr.i18nParams } : { bsqErr: bsqErr.toString() }, true);
       }
 
       query._source = false;
@@ -4515,7 +4539,8 @@ class SessionAPIs {
             await send(response, false);
           } catch (err) {
             ended = true;
-            await send({ bsqErr: ViewerUtils.errorString(err) }, true);
+            const info = ViewerUtils.errorInfo(err);
+            await send({ bsqErr: info.text, i18n: info.i18n, i18nParams: info.i18nParams }, true);
           }
         })();
 
@@ -4577,7 +4602,7 @@ class SessionAPIs {
         const specStart = Date.now();
         try {
           if (spec.unknown) {
-            sendSpec(spec, { id: spec.id, field: spec.field, error: `Unknown field: ${spec.unknownFields.join(', ')}`, took: Date.now() - specStart });
+            sendSpec(spec, { id: spec.id, field: spec.field, error: `Unknown field: ${spec.unknownFields.join(', ')}`, errorI18n: 'api.sessions.unknownFields', errorI18nParams: { fields: spec.unknownFields.join(', ') }, took: Date.now() - specStart });
             return;
           }
           if (spec.unsupported) {
@@ -4729,7 +4754,7 @@ class SessionAPIs {
           sendSpec(spec, field);
         } catch (fieldErr) {
           // Send error for this specific widget, continue with others
-          sendSpec(spec, { id: spec.id, field: spec.field, error: fieldErr.message || String(fieldErr), took: Date.now() - specStart });
+          sendSpec(spec, ViewerUtils.addErrorI18n({ id: spec.id, field: spec.field, error: fieldErr.message || String(fieldErr), took: Date.now() - specStart }, fieldErr));
         }
       });
       await chunksSent;

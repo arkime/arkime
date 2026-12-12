@@ -514,7 +514,7 @@ app.use(async (req, res, next) => {
 
   if (!req.user.hasRole('arkimeUser')) {
     req.user.logRoleFailure('arkimeUser');
-    return res.status(403).send('Need arkimeUser role assigned');
+    return res.status(403).send(Locales.translate(req, 'api.users.needRole', { role: 'arkimeUser' }));
   }
   next();
 });
@@ -2565,7 +2565,7 @@ app.get( // reverse dns endpoint
 // uploads apis ---------------------------------------------------------------
 app.post(
   ['/api/upload'],
-  [checkCookieToken, logAction(), MiscAPIs.checkUpload, multer({ dest: '/tmp', limits: internals.uploadLimits }).single('file')],
+  [ArkimeUtil.noCacheJson, checkCookieToken, logAction(), MiscAPIs.checkUpload, multer({ dest: '/tmp', limits: internals.uploadLimits }).single('file')],
   MiscAPIs.upload
 );
 
@@ -2635,11 +2635,11 @@ const manifest = parseManifest();
 
 app.use(cspHeader, setCookie, (req, res) => {
   if (!req.user.webEnabled) {
-    return res.status(403).send('Permission denied');
+    return res.status(403).send(Locales.translate(req, 'api.users.permissionDenied'));
   }
 
   if (req.path.toLowerCase() === '/users' && !req.user.hasRole('usersAdmin')) {
-    return res.status(403).send('Permission denied');
+    return res.status(403).send(Locales.translate(req, 'api.users.permissionDenied'));
   }
 
   let theme = ArkimeUtil.isString(req.user?.settings?.theme) ? req.user.settings.theme : 'default-theme';
@@ -2708,9 +2708,9 @@ app.use(cspHeader, setCookie, (req, res) => {
     if (err) {
       console.log('ERROR - fetching vue index page:', err);
       if (err.code === 404) {
-        res.status(404).end('Page not found');
+        res.status(404).end(Locales.translate(req, 'api.viewer.pageNotFound'));
       } else {
-        res.status(500).end('Internal Server Error');
+        res.status(500).end(Locales.translate(req, 'api.viewer.internalError'));
       }
       return;
     }

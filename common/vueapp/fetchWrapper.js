@@ -141,13 +141,17 @@ async function checkResponse (response, options, asText) {
   }
 
   if (data?.data?.bsqErr) { // check for a bsq error
-    // bsq = build session query
-    throw new Error(data.data.bsqErr);
+    // bsq = build session query, a bad search expression has its key in i18n
+    throw new ArkimeError(data.data.bsqErr, data.data.i18n ? data.data : undefined);
   }
 
   if (data?.error) { // check for a general error
     if (typeof data.error === 'object') {
       throw new ArkimeError(data.error.text || 'error', data.error);
+    }
+    // a bad search expression has its key beside the English
+    if (data.errorI18n) {
+      throw new ArkimeError(data.error, { text: data.error, i18n: data.errorI18n, i18nParams: data.errorI18nParams });
     }
     throw new Error(data.error);
   }

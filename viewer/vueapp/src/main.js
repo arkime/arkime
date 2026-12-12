@@ -9,6 +9,7 @@ import { aliases as mdiAliases, mdi as mdiSet } from 'vuetify/iconsets/mdi';
 
 // internationalization
 import { createI18nInstance } from '@common/i18nSetup.js';
+import { vuetifyLocaleOptions, followLanguage } from '@common/vuetifyLocale.js';
 import { initUpdateCheck } from '@common/UpdateCheckService.js';
 
 // css frameworks
@@ -60,6 +61,7 @@ async function initializeApp() {
 
   // Icons: Material Design Icons (mdi) across all four apps.
   const vuetify = createVuetify({
+    ...vuetifyLocaleOptions(),
     icons: {
       defaultSet: 'mdi',
       aliases: mdiAliases,
@@ -82,6 +84,7 @@ async function initializeApp() {
     theme: buildVuetifyThemes()
   });
   app.use(vuetify);
+  followLanguage(vuetify, i18n);
 
   app.directive('has-role', HasRole);
   app.directive('has-permission', HasPermission);

@@ -793,8 +793,7 @@ const widgetInfo = (w) => {
       const orderLabel = t(`sessions.summary.widget.sort-${w.order === 'asc' ? 'asc' : 'desc'}`);
       rows.push({ label: t('sessions.summary.widget.limit'), value: `${limit} (${t('sessions.summary.widget.orderBy-key')}, ${orderLabel})` });
     } else if (hasOrder(w.viewMode)) {
-      const orderLabel = w.order === 'asc' ? t('sessions.summary.bottom') : t('sessions.summary.top');
-      rows.push({ label: t('sessions.summary.widget.limit'), value: `${orderLabel} ${limit}` });
+      rows.push({ label: t('sessions.summary.widget.limit'), value: t(w.order === 'asc' ? 'sessions.summary.bottomCount' : 'sessions.summary.topCount', { count: limit }) });
     } else {
       rows.push({ label: t('sessions.summary.widget.limit'), value: `${limit}` });
     }
@@ -908,7 +907,8 @@ const mergeFieldChunk = (chunk) => {
     otherData: chunk.other || null, // the pie's "Other" share, when asked for
     rankedAmong: chunk.rankedAmong || 0, // a percentile ranking only looked at this many values
     loading: false,
-    error: chunk.error || null
+    // a bad search expression has its key beside the English
+    error: chunk.error ? resolveMessage({ text: chunk.error, i18n: chunk.errorI18n, i18nParams: chunk.errorI18nParams }, t) : null
   };
 };
 
@@ -984,7 +984,7 @@ const fetchWidgets = async (widgetDefs) => {
           // the search itself failed (a time limit, a bad expression): the
           // stream has no widget chunks, so say so on each widget asked for
           searchFailed = true;
-          markErrored(widgetDefs, String(chunk.bsqErr));
+          markErrored(widgetDefs, resolveMessage({ text: String(chunk.bsqErr), i18n: chunk.i18n, i18nParams: chunk.i18nParams }, t));
         } else if (chunk && chunk.id) {
           // Only process widget chunks — ignore the stats chunk
           mergeFieldChunk(chunk);
@@ -1098,7 +1098,7 @@ const generateSummary = async () => {
     const handleChunk = (chunk) => {
       // Check for query errors (can come as first chunk)
       if (chunk.bsqErr) {
-        throw new Error(chunk.bsqErr);
+        throw Object.assign(new Error(chunk.bsqErr), { i18n: chunk.i18n, i18nParams: chunk.i18nParams });
       }
 
       // First chunk has summary stats (sessions, packets, bytes, etc.) + map/graph

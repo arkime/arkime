@@ -1118,7 +1118,7 @@ class FeatherprintAPIs {
     const tlErr = FeatherprintAPIs.#timeLimitError(user, range.start, range.end);
     if (tlErr) {
       const e = new Error(tlErr);
-      e.timeLimit = true;
+      e.timeLimit = user.timeLimit;
       throw e;
     }
     // Lookup overrides subnet policy -- operator typed the IP explicitly.
@@ -1562,7 +1562,7 @@ class FeatherprintAPIs {
       if (!doc) return res.status(404).send({ success: false, text: 'Not found', i18n: 'api.featherprint.notFound' });
       return res.send({ success: true, device: doc });
     } catch (e) {
-      return res.serverError(500, `featherprint getIp: ${e.message}`);
+      return res.serverError(500, `featherprint getIp: ${e.message}`, 'api.featherprint.requestFailed', { error: e.message });
     }
   }
 
@@ -1597,7 +1597,7 @@ class FeatherprintAPIs {
       });
       return res.send({ success: true, devices, total });
     } catch (e) {
-      return res.serverError(500, `featherprint search: ${e.message}`);
+      return res.serverError(500, `featherprint search: ${e.message}`, 'api.featherprint.requestFailed', { error: e.message });
     }
   }
 
@@ -1625,7 +1625,7 @@ class FeatherprintAPIs {
       );
       return res.send({ success: true, history: out });
     } catch (e) {
-      return res.serverError(500, `featherprint history: ${e.message}`);
+      return res.serverError(500, `featherprint history: ${e.message}`, 'api.featherprint.requestFailed', { error: e.message });
     }
   }
 
@@ -1657,7 +1657,7 @@ class FeatherprintAPIs {
       const openCount = await FeatherprintDb.countOpenAlerts();
       return res.send({ success: true, alerts, total, openCount });
     } catch (e) {
-      return res.serverError(500, `featherprint alerts: ${e.message}`);
+      return res.serverError(500, `featherprint alerts: ${e.message}`, 'api.featherprint.requestFailed', { error: e.message });
     }
   }
 
@@ -1688,7 +1688,7 @@ class FeatherprintAPIs {
       await FeatherprintDb.ackAlert(req.params.id, user, ackedAt, acked);
       return res.send({ success: true, acked, ackedBy: user, ackedAt });
     } catch (e) {
-      return res.serverError(500, `featherprint ack: ${e.message}`);
+      return res.serverError(500, `featherprint ack: ${e.message}`, 'api.featherprint.requestFailed', { error: e.message });
     }
   }
 
@@ -1724,7 +1724,7 @@ class FeatherprintAPIs {
       const { acked, failed } = await FeatherprintDb.ackAlerts(ids, user, ackedAt, setAcked);
       return res.send({ success: true, acked, failed, ackedBy: user, ackedAt });
     } catch (e) {
-      return res.serverError(500, `featherprint ack all: ${e.message}`);
+      return res.serverError(500, `featherprint ack all: ${e.message}`, 'api.featherprint.requestFailed', { error: e.message });
     }
   }
 
@@ -1757,8 +1757,8 @@ class FeatherprintAPIs {
       });
       return res.send({ success: true, device });
     } catch (e) {
-      if (e.timeLimit) return res.serverError(403, e.message);
-      return res.serverError(500, `featherprint lookup: ${e.message}`);
+      if (e.timeLimit) return res.serverError(403, e.message, 'api.query.timeLimit', { hours: e.timeLimit });
+      return res.serverError(500, `featherprint lookup: ${e.message}`, 'api.featherprint.requestFailed', { error: e.message });
     }
   }
 
@@ -1790,7 +1790,7 @@ class FeatherprintAPIs {
         requiredDbVersion: FeatherprintAPIs.DB_VERSION
       });
     } catch (e) {
-      return res.serverError(500, `featherprint state: ${e.message}`);
+      return res.serverError(500, `featherprint state: ${e.message}`, 'api.featherprint.requestFailed', { error: e.message });
     }
   }
 
@@ -1809,7 +1809,7 @@ class FeatherprintAPIs {
     try {
       return res.send({ success: true, config: FeatherprintAPIs.getResolvedConfig() });
     } catch (e) {
-      return res.serverError(500, `featherprint config: ${e.message}`);
+      return res.serverError(500, `featherprint config: ${e.message}`, 'api.featherprint.requestFailed', { error: e.message });
     }
   }
 
@@ -1834,7 +1834,7 @@ class FeatherprintAPIs {
       const result = await FeatherprintAPIs.runTickNow();
       return res.send({ success: true, ...result });
     } catch (e) {
-      return res.serverError(500, `featherprint tick: ${e.message}`);
+      return res.serverError(500, `featherprint tick: ${e.message}`, 'api.featherprint.requestFailed', { error: e.message });
     }
   }
 }

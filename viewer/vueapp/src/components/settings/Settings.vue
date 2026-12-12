@@ -1443,7 +1443,7 @@ SPDX-License-Identifier: Apache-2.0
 </template>
 
 <script>
-import { timezoneDateString } from '@common/vueFilters.js';
+import { timezoneDateString, escapeHtml } from '@common/vueFilters.js';
 import CommonUserService from '@common/UserService';
 import UserService from '../users/UserService';
 import Notifiers from '@common/Notifiers.vue';
@@ -1692,7 +1692,8 @@ export default {
       // Load TOTP status
       this.loadTotpStatus();
     }).catch((error) => {
-      this.error = resolveMessage(error, this.$t);
+      // the page error is html, the message is text
+      this.error = escapeHtml(resolveMessage(error, this.$t));
       this.loading = false;
     });
   },
@@ -2151,11 +2152,11 @@ export default {
         this.loading = false;
         if (error.i18n === 'api.users.userNotFound' || error.text === 'User not found') {
           this.error = `<div class="text-center">
-                          ${resolveMessage(error, this.$t)}
+                          ${escapeHtml(resolveMessage(error, this.$t))}
                           <small><a href="settings">${this.$t('settings.viewOwnSettings')}</a></small>
                         </div>`;
         } else {
-          this.error = resolveMessage(error, this.$t);
+          this.error = escapeHtml(resolveMessage(error, this.$t));
         }
         this.displayName = '';
       });

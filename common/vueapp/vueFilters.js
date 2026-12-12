@@ -6,6 +6,11 @@
 // TODO this is duplicated between cont3xt and viewer, should be moved to top level common
 import moment from 'moment-timezone';
 
+// The page's translator, which i18nSetup.js hands over once the locales are
+// loaded; without one (the unit tests) the English is used
+let translate = (key, english) => english;
+export function setFiltersTranslator (t) { translate = (key) => t(key); }
+
 /**
  * Escapes HTML special characters.
  *
@@ -143,7 +148,7 @@ export const humanReadableNumber = function (num) {
  * @returns {string}         The date formatted and converted to the requested timezone
  */
 export const timezoneDateString = function (ms, timezone, showMs) {
-  if (isNaN(ms)) { return 'Invalid date'; }
+  if (isNaN(ms)) { return translate('common.invalidDate', 'Invalid date'); }
 
   let format = showMs ? 'YYYY/MM/DD HH:mm:ss.SSS z' : 'YYYY/MM/DD HH:mm:ss z';
 

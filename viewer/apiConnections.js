@@ -510,7 +510,7 @@ class ConnectionAPIs {
    */
   static getConnections (req, res) {
     ConnectionAPIs.#buildConnections(req, res, (err, nodes, links, total) => {
-      if (err) { return res.serverError(403, err.toString()); }
+      if (err) { return res.serverError(403, err.toString(), err.i18n, err.i18nParams); }
       res.send({
         nodes,
         links,
@@ -536,7 +536,7 @@ class ConnectionAPIs {
     const separator = req.query.separator ?? ',';
     ConnectionAPIs.#buildConnections(req, res, (err, nodes, links, total) => {
       if (err) {
-        return res.type('text/plain').send(err);
+        return res.type('text/plain').send(String(err));
       }
 
       // write out the fields requested

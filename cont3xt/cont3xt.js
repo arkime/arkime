@@ -250,7 +250,7 @@ Auth.app(app);
 app.use((req, res, next) => {
   if (!req.user.hasRole('cont3xtUser')) {
     req.user.logRoleFailure('cont3xtUser');
-    return res.send('Need cont3xtUser role assigned');
+    return res.send(Locales.translate(req, 'api.users.needRole', { role: 'cont3xtUser' }));
   }
   next();
 });
@@ -474,7 +474,7 @@ const manifest = parseManifest();
 // vue index page
 app.use(cspHeader, setCookie, (req, res, next) => {
   if (req.path.toLowerCase() === '/users' && !req.user.hasRole('usersAdmin')) {
-    return res.status(403).send('Permission denied');
+    return res.status(403).send(Locales.translate(req, 'api.users.permissionDenied'));
   }
 
   const appContext = {
@@ -494,9 +494,9 @@ app.use(cspHeader, setCookie, (req, res, next) => {
     if (err) {
       console.log('ERROR - fetching vue index page:', err);
       if (err.code === 404) {
-        res.status(404).end('Page not found');
+        res.status(404).end(Locales.translate(req, 'api.viewer.pageNotFound'));
       } else {
-        res.status(500).end('Internal Server Error');
+        res.status(500).end(Locales.translate(req, 'api.viewer.internalError'));
       }
       return;
     }

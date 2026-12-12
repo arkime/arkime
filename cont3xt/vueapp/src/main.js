@@ -12,6 +12,7 @@ import vueDebounce from 'vue-debounce';
 // internationalization -- the shared common/vueapp components use $t(),
 // so cont3xt needs a vue-i18n instance backed by /api/locales.
 import { createI18nInstance } from '@common/i18nSetup.js';
+import { vuetifyLocaleOptions, followLanguage } from '@common/vuetifyLocale.js';
 import { initUpdateCheck } from '@common/UpdateCheckService.js';
 
 // internal deps
@@ -40,6 +41,7 @@ async function initializeApp () {
   app.use(i18n);
 
   const vuetify = createVuetify({
+    ...vuetifyLocaleOptions(),
     icons: {
       defaultSet: 'mdi',
       aliases: mdiAliases,
@@ -80,6 +82,7 @@ async function initializeApp () {
   });
 
   app.use(vuetify);
+  followLanguage(vuetify, i18n);
   app.use(store);
   app.use(router);
 

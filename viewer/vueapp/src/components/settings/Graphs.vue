@@ -305,9 +305,9 @@ const fieldsLabel = (data) => {
 };
 const limitLabel = (data) => {
   if (!data) { return ''; }
-  const order = data.order === 'asc' ? t('sessions.summary.bottom') : t('sessions.summary.top');
   // a timeline or time of day draws its split field's top values, one series each
-  return `${order} ${isSplitGraph(data) ? data.splitLength : data.length}`;
+  const count = isSplitGraph(data) ? data.splitLength : data.length;
+  return t(data.order === 'asc' ? 'sessions.summary.bottomCount' : 'sessions.summary.topCount', { count });
 };
 const viewName = (id) => (store.state.views || []).find(v => v.id === id || v.name === id)?.name || id;
 

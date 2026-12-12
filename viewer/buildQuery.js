@@ -12,6 +12,7 @@ const Db = require('./db.js');
 const ArkimeUtil = require('../common/arkimeUtil');
 const ViewerUtils = require('./viewerUtils');
 const arkimeparser = require('./arkimeparser.js');
+const { QueryError } = arkimeparser;
 const util = require('util');
 const internals = require('./internals');
 
@@ -135,7 +136,7 @@ class BuildQuery {
 
       if (!view) {
         console.log(`ERROR - User does not have permission to access this view or the view doesn't exist: ${reqQuery.view}`);
-        throw 'Can\'t find view';
+        throw new QueryError('Can\'t find view', 'cantFindView');
       }
 
       try {
@@ -273,9 +274,9 @@ class BuildQuery {
         delete obj.fileand;
         const files = await Db.fileNameToFiles(fileName);
         if (files === null || files.length === 0) {
-          err = "File '" + fileName + "' not found";
+          err = new QueryError("File '" + fileName + "' not found", 'fileNotFound', { file: fileName });
         } else if (files.total > files.length) {
-          err = `File '${fileName}' matches ${files.total} files, only ${files.length} can be searched`;
+          err = new QueryError(`File '${fileName}' matches ${files.total} files, only ${files.length} can be searched`, 'tooManyFiles', { file: fileName, total: files.total, count: files.length });
         } else if (files.length > 1) {
           // A node's files are one terms, a clause per file runs into the db's clause limit
           const nodes = new Map();
@@ -427,7 +428,7 @@ class BuildQuery {
 
     if (timeLimitExceeded) {
       console.log(`${req.user.userName} trying to exceed time limit: ${timeLimit} hours`);
-      return buildCb(`User time limit (${timeLimit} hours) exceeded`, {});
+      return buildCb(new QueryError(`User time limit (${timeLimit} hours) exceeded`, 'timeLimit', { hours: timeLimit }), {});
     }
 
     const limit = Math.min(Config.getInt('maxSessionsQueried', 2000000), +reqQuery.length || 100);
@@ -593,7 +594,7 @@ class BuildQuery {
 
     if (reqQuery.expression) {
       if (!ArkimeUtil.isString(reqQuery.expression)) {
-        err = 'Expression needs to be a string';
+        err = new QueryError('Expression needs to be a string', 'expressionNotString');
       } else {
         // reqQuery.expression = reqQuery.expression.replace(/\\/g, "\\\\");
         try {
