@@ -1201,7 +1201,7 @@ void arkime_rules_init()
                 g_ptr_array_add(dirs, g_strdup(defaultDirs[i]));
             } else {
                 if (!g_error_matches(error, G_FILE_ERROR, G_FILE_ERROR_NOENT))
-                    LOG("WARNING - Not loading rules from %s, set rulesFiles= to silence: %s", defaultDirs[i], error->message);
+                    LOG("WARNING - Not loading rules from %s, set rulesFiles= to silence: %s", defaultDirs[i], arkime_gerror_message(error));
                 g_error_free(error);
             }
         }

@@ -155,7 +155,7 @@ LOCAL char *eks_read_token(const char *fileName)
     gchar *token = NULL;
     GError *error = NULL;
     if (!g_file_get_contents(fileName, &token, NULL, &error)) {
-        LOG("ERROR - Couldn't read token file %s: %s", fileName, error->message);
+        LOG("ERROR - Couldn't read token file %s: %s", fileName, arkime_gerror_message(error));
         g_error_free(error);
         return NULL;
     }
@@ -427,7 +427,7 @@ LOCAL int aws_get_credentials_file(const char UNUSED(*service), const char *envN
     GError *error = NULL;
     if (!g_key_file_load_from_file(keyFile, credFilename, G_KEY_FILE_NONE, &error)) {
         g_free(credFilename);
-        g_printerr("Error loading credentials file: %s\n", error->message);
+        g_printerr("Error loading credentials file: %s\n", arkime_gerror_message(error));
         g_error_free(error);
         g_key_file_free(keyFile);
         return 0;

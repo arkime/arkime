@@ -309,7 +309,7 @@ LOCAL void parse_args(int argc, char **argv)
     context = g_option_context_new("- capture");
     g_option_context_add_main_entries(context, entries, NULL);
     if (!g_option_context_parse(context, &argc, &argv, &error)) {
-        g_print("option parsing failed: %s\n", error->message);
+        g_print("option parsing failed: %s\n", arkime_gerror_message(error));
         exit(1);
     }
 
@@ -752,6 +752,26 @@ const char *arkime_memcasestr(const char *haystack, int haysize, const char *nee
             return p;
     }
     return NULL;
+}
+/******************************************************************************/
+// GLib error messages use curly quotes, log them with plain ones
+const char *arkime_gerror_message(const GError *error)
+{
+    if (!error || !error->message)
+        return "unknown error";
+
+    char *in = error->message;
+    char *out = error->message;
+    while (*in) {
+        if ((uint8_t)in[0] == 0xe2 && (uint8_t)in[1] == 0x80 && (uint8_t)in[2] >= 0x98 && (uint8_t)in[2] <= 0x9d) {
+            *out++ = ((uint8_t)in[2] <= 0x9b) ? '\'' : '"';
+            in += 3;
+        } else {
+            *out++ = *in++;
+        }
+    }
+    *out = 0;
+    return error->message;
 }
 /******************************************************************************/
 gboolean arkime_string_add(void *hashv, char *string, gpointer uw, gboolean copy)

@@ -649,7 +649,7 @@ LOCAL void arkime_config_load_includes(char **includes)
                 g_key_file_free(keyFile);
                 continue;
             } else {
-                CONFIGEXIT("Couldn't load config includes file (%s) %s", fn, (error ? error->message : ""));
+                CONFIGEXIT("Couldn't load config includes file (%s) %s", fn, (error ? arkime_gerror_message(error) : ""));
             }
         }
 
@@ -1135,13 +1135,13 @@ LOCAL void arkime_config_load()
         if (g_str_has_suffix(config.configFile, ".json")) {
             gchar *data;
             if (!g_file_get_contents(config.configFile, &data, NULL, &error))
-                CONFIGEXIT("Couldn't load config file (%s) %s", config.configFile, (error ? error->message : ""));
+                CONFIGEXIT("Couldn't load config file (%s) %s", config.configFile, (error ? arkime_gerror_message(error) : ""));
             status = arkime_config_load_json(keyfile, data, &error);
             g_free(data);
         } else if (g_str_has_suffix(config.configFile, ".yml") || g_str_has_suffix(config.configFile, ".yaml")) {
             gchar *data;
             if (!g_file_get_contents(config.configFile, &data, NULL, &error))
-                CONFIGEXIT("Couldn't load config file (%s) %s", config.configFile, (error ? error->message : ""));
+                CONFIGEXIT("Couldn't load config file (%s) %s", config.configFile, (error ? arkime_gerror_message(error) : ""));
             status = arkime_config_load_yaml(keyfile, data, &error);
             g_free(data);
         } else
@@ -1150,11 +1150,11 @@ LOCAL void arkime_config_load()
 
     if (!status || error) {
         if (config.noConfigOption) {
-            LOG("Couldn't load config file (%s) %s", config.debug ? config.configFile : "use --debug to see the location", (error ? error->message : ""));
+            LOG("Couldn't load config file (%s) %s", config.debug ? config.configFile : "use --debug to see the location", (error ? arkime_gerror_message(error) : ""));
             g_clear_error(&error);
             g_key_file_load_from_data(keyfile, (gchar *)"[default]\n", (gsize) -1, G_KEY_FILE_NONE, &error);
         } else
-            CONFIGEXIT("Couldn't load config file (%s) %s", config.configFile, (error ? error->message : ""));
+            CONFIGEXIT("Couldn't load config file (%s) %s", config.configFile, (error ? arkime_gerror_message(error) : ""));
     }
 
     char **includes = arkime_config_str_list(keyfile, "includes", NULL);
@@ -1376,7 +1376,7 @@ LOCAL void arkime_config_load()
     error = NULL;
     config.offlineRegex     = g_regex_new(offlineRegex, 0, 0, &error);
     if (!config.offlineRegex || error) {
-        CONFIGEXIT("Couldn't parse offlineRegex (%s) %s", offlineRegex, (error ? error->message : ""));
+        CONFIGEXIT("Couldn't parse offlineRegex (%s) %s", offlineRegex, (error ? arkime_gerror_message(error) : ""));
     }
     g_free(offlineRegex);
 
@@ -1497,7 +1497,7 @@ LOCAL void arkime_config_parse_override_ips(GKeyFile *keyFile)
     gsize keys_len;
     gchar **keys = g_key_file_get_keys(keyFile, "override-ips", &keys_len, &error);
     if (error) {
-        CONFIGEXIT("Error with override-ips: %s", error->message ? error->message : "unknown error");
+        CONFIGEXIT("Error with override-ips: %s", arkime_gerror_message(error));
     }
 
     // Anchored so the AS number is always at values[v] + 6 for the parsing below
@@ -1578,7 +1578,7 @@ void arkime_config_load_override_ips()
                     g_key_file_free(keyfile);
                     continue;
                 } else {
-                    CONFIGEXIT("Couldn't load overrideIpsFiles file (%s) %s", overrideIpsFiles[i], (error ? error->message : ""));
+                    CONFIGEXIT("Couldn't load overrideIpsFiles file (%s) %s", overrideIpsFiles[i], (error ? arkime_gerror_message(error) : ""));
                 }
             }
             arkime_config_parse_override_ips(keyfile);
@@ -1599,7 +1599,7 @@ LOCAL void arkime_config_parse_packet_ips(GKeyFile *keyFile)
     gsize keys_len;
     gchar **keys = g_key_file_get_keys(keyFile, "packet-drop-ips", &keys_len, &error);
     if (error) {
-        CONFIGEXIT("Error with packet-drop-ips: %s", error->message ? error->message : "unknown error");
+        CONFIGEXIT("Error with packet-drop-ips: %s", arkime_gerror_message(error));
     }
 
     gsize k, v;
@@ -1645,7 +1645,7 @@ void arkime_config_load_packet_ips()
                     g_key_file_free(keyfile);
                     continue;
                 } else {
-                    CONFIGEXIT("Couldn't load packetDropIpsFiles file (%s) %s", packetDropIpsFiles[i], (error ? error->message : ""));
+                    CONFIGEXIT("Couldn't load packetDropIpsFiles file (%s) %s", packetDropIpsFiles[i], (error ? arkime_gerror_message(error) : ""));
                 }
             }
             arkime_config_parse_packet_ips(keyfile);
@@ -1678,7 +1678,7 @@ void arkime_config_load_header(const char *section, const char *group, const cha
     gsize keys_len;
     gchar **keys = g_key_file_get_keys(arkimeKeyFile, section, &keys_len, &error);
     if (error) {
-        CONFIGEXIT("Error with %s: %s", section, error->message ? error->message : "unknown error");
+        CONFIGEXIT("Error with %s: %s", section, arkime_gerror_message(error));
     }
 
     gsize k, v;
@@ -1897,8 +1897,8 @@ LOCAL char **arkime_config_expand_files(const char *desc, char **entries, char *
         GDir *dir = g_dir_open(entries[i], 0, &error);
         if (!dir) {
             if (fatal)
-                CONFIGEXIT("Couldn't open %s directory %s error %s", desc, entries[i], error->message);
-            LOG("Couldn't open %s directory %s error %s", desc, entries[i], error->message);
+                CONFIGEXIT("Couldn't open %s directory %s error %s", desc, entries[i], arkime_gerror_message(error));
+            LOG("Couldn't open %s directory %s error %s", desc, entries[i], arkime_gerror_message(error));
             g_error_free(error);
             g_ptr_array_set_free_func(out, g_free);
             g_ptr_array_free(out, TRUE);

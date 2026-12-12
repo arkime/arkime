@@ -921,7 +921,7 @@ LOCAL gboolean rv2_parse_value_str(RV2Parser_t *p, RV2Value_t *value, const char
         value->regex = g_regex_new(pattern, G_REGEX_OPTIMIZE, 0, &error);
         g_free(pattern);
         if (!value->regex) {
-            rv2_error(p, itemPos, "bad regex %.*s: %s", itemLen, item, error->message);
+            rv2_error(p, itemPos, "bad regex %.*s: %s", itemLen, item, arkime_gerror_message(error));
             g_error_free(error);
             return FALSE;
         }

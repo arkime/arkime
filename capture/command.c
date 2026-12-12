@@ -82,7 +82,7 @@ LOCAL gboolean arkime_command_data_read_cb(gint UNUSED(fd), GIOCondition cond, g
 
     if (error || cond & (G_IO_HUP | G_IO_ERR) || len <= 0) {
         if (error) {
-            LOG("ERROR - Receive Error: %s", error->message);
+            LOG("ERROR - Receive Error: %s", arkime_gerror_message(error));
             g_error_free(error);
         }
         arkime_command_client_free(cc);
@@ -119,7 +119,7 @@ LOCAL gboolean arkime_command_server_read_cb(gint UNUSED(fd), GIOCondition UNUSE
     GSocket *client = g_socket_accept((GSocket *)data, NULL, &error);
     if (!client || error) {
         if (error) {
-            LOG("ERROR - Error accepting command: %s", error->message);
+            LOG("ERROR - Error accepting command: %s", arkime_gerror_message(error));
             g_error_free(error);
         } else {
             LOG("ERROR - Error accepting command");
@@ -242,7 +242,7 @@ void arkime_command_respond(gpointer cc, const char *data, int len)
     while (len > 0) {
         gssize sent = g_socket_send(client->socket, data, len, NULL, &error);
         if (sent < 0) {
-            LOG("ERROR - Sending response: %s", error ? error->message : "Unknown error");
+            LOG("ERROR - Sending response: %s", arkime_gerror_message(error));
             g_clear_error(&error);
             // Shut down so a half sent response can't misframe later replies, the read watch then frees the client
             g_socket_shutdown(client->socket, TRUE, TRUE, NULL);
@@ -293,7 +293,7 @@ LOCAL gboolean arkime_command_notify_idle_cb(gpointer data)
 
     if (g_socket_send(fn->client->socket, msg, strlen(msg), NULL, &error) < 0) {
         if (config.debug)
-            LOG("DEBUG - Notification send failed (client disconnected?): %s", error ? error->message : "unknown");
+            LOG("DEBUG - Notification send failed (client disconnected?): %s", arkime_gerror_message(error));
         g_clear_error(&error);
     }
 
@@ -397,21 +397,21 @@ void arkime_command_init()
     socket = g_socket_new(G_SOCKET_FAMILY_UNIX, G_SOCKET_TYPE_STREAM, 0, &error);
 
     if (!socket || error) {
-        CONFIGEXIT("Error creating command: %s", error ? error->message : "unknown error");
+        CONFIGEXIT("Error creating command: %s", arkime_gerror_message(error));
     }
 
     unlink(config.commandSocket);
     addr = g_unix_socket_address_new(config.commandSocket);
 
     if (!g_socket_bind(socket, addr, TRUE, &error)) {
-        CONFIGEXIT("Error binding command socket: %s", error ? error->message : "unknown error");
+        CONFIGEXIT("Error binding command socket: %s", arkime_gerror_message(error));
     }
     g_object_unref(addr);
 
     chmod(config.commandSocket, S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP);
 
     if (!g_socket_listen(socket, &error)) {
-        CONFIGEXIT("Error listening command socket: %s", error ? error->message : "unknown error");
+        CONFIGEXIT("Error listening command socket: %s", arkime_gerror_message(error));
     }
 
     int fd = g_socket_get_fd(socket);

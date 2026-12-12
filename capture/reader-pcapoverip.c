@@ -99,7 +99,7 @@ LOCAL gboolean pcapoverip_client_read_cb(gint UNUSED(fd), GIOCondition cond, gpo
 
     if (error || cond & (G_IO_HUP | G_IO_ERR) || len <= 0) {
         if (error) {
-            LOG("ERROR - Receive Error: %s", error->message);
+            LOG("ERROR - Receive Error: %s", arkime_gerror_message(error));
             g_error_free(error);
         }
         pcapoverip_client_free(poic);
@@ -275,7 +275,7 @@ LOCAL void pcapoverip_client_connect(int interface)
         g_clear_error(&error);
     } else if (error) {
         if (config.debug > 0)
-            LOG("%s Error: %s", config.interface[interface], error->message);
+            LOG("%s Error: %s", config.interface[interface], arkime_gerror_message(error));
         g_clear_error(&error);
         return;
     }
@@ -322,7 +322,7 @@ LOCAL gboolean pcapoverip_server_read_cb(gint UNUSED(fd), GIOCondition UNUSED(co
     GSocket *client = g_socket_accept((GSocket *)data, NULL, &error);
     if (!client || error) {
         if (error) {
-            LOG("ERROR - Error accepting pcap-over-ip: %s", error->message);
+            LOG("ERROR - Error accepting pcap-over-ip: %s", arkime_gerror_message(error));
             g_error_free(error);
         } else {
             LOG("ERROR - Error accepting pcap-over-ip");
@@ -373,19 +373,19 @@ LOCAL void pcapoverip_server_start()
     socket = g_socket_new(G_SOCKET_FAMILY_IPV4, G_SOCKET_TYPE_STREAM, 0, &error);
 
     if (!socket || error) {
-        CONFIGEXIT("Error creating pcap-over-ip: %s", error ? error->message : "unknown error");
+        CONFIGEXIT("Error creating pcap-over-ip: %s", arkime_gerror_message(error));
     }
 
     g_socket_set_blocking(socket, FALSE);
     addr = g_inet_socket_address_new(g_inet_address_new_any(G_SOCKET_FAMILY_IPV4), port);
 
     if (!g_socket_bind(socket, addr, TRUE, &error)) {
-        CONFIGEXIT("Error binding pcap-over-ip: %s", error ? error->message : "unknown error");
+        CONFIGEXIT("Error binding pcap-over-ip: %s", arkime_gerror_message(error));
     }
     g_object_unref(addr);
 
     if (!g_socket_listen(socket, &error)) {
-        CONFIGEXIT("Error listening pcap-over-ip: %s", error ? error->message : "unknown error");
+        CONFIGEXIT("Error listening pcap-over-ip: %s", arkime_gerror_message(error));
     }
 
     int fd = g_socket_get_fd(socket);

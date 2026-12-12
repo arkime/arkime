@@ -802,7 +802,7 @@ LOCAL void arkime_ntlm_add_string(ArkimeSession_t *session, int field, BSB *sb, 
         char *out = g_convert((const char *)buf, len, "utf-8", "ucs-2le", &bread, &bwritten, &error);
         if (error) {
             if (config.debug)
-                LOG("ntlm utf-8 convert error: %s", error->message);
+                LOG("ntlm utf-8 convert error: %s", arkime_gerror_message(error));
             g_error_free(error);
             return;
         }
@@ -1107,7 +1107,7 @@ int arkime_parsers_load()
         GDir *dir = g_dir_open(config.parsersDir[d], 0, &error);
 
         if (error) {
-            LOG("Error with %s: %s", config.parsersDir[d], error->message);
+            LOG("Error with %s: %s", config.parsersDir[d], arkime_gerror_message(error));
             g_error_free(error);
             if (dir)
                 g_dir_close(dir);

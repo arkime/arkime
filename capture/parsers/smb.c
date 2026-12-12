@@ -71,7 +71,7 @@ LOCAL void smb_add_string(ArkimeSession_t *session, int field, const char *buf, 
         char *out = g_convert(buf, len, "utf-8", "ucs-2le", &bread, &bwritten, &error);
         if (error) {
             if (config.debug)
-                LOG("ERROR %s", error->message);
+                LOG("ERROR %s", arkime_gerror_message(error));
             g_error_free(error);
         } else {
             if (!arkime_field_string_add(field, session, out, -1, FALSE)) {
@@ -169,7 +169,7 @@ LOCAL void smb1_parse_osverdomain(ArkimeSession_t *session, char *buf, int len, 
 
     if (error) {
         if (config.debug)
-            LOG("ERROR %s", error->message);
+            LOG("ERROR %s", arkime_gerror_message(error));
         g_error_free(error);
         return;
     }
@@ -204,7 +204,7 @@ LOCAL void smb1_parse_userdomainosver(ArkimeSession_t *session, char *buf, int l
 
     if (error) {
         if (config.debug)
-            LOG("ERROR %s", error->message);
+            LOG("ERROR %s", arkime_gerror_message(error));
         g_error_free(error);
         return;
     }
@@ -696,7 +696,7 @@ LOCAL int smb2_parse(ArkimeSession_t *session, SMBInfo_t *smb, BSB *bsb, char *s
             GError      *error = 0;
             char *out = g_convert((char *)BSB_WORK_PTR(mbsb), namelen, "utf-8", "ucs-2le", &bread, &bwritten, &error);
             if (error) {
-                LOG_RATE(5, "ERROR %s", error->message);
+                LOG_RATE(5, "ERROR %s", arkime_gerror_message(error));
                 g_error_free(error);
             } else {
                 if (!arkime_field_string_add(fnField, session, out, -1, FALSE)) {

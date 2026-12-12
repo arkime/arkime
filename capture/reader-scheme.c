@@ -409,7 +409,7 @@ LOCAL int reader_scheme_header_common(const char *uri, int dlt, int snaplen, con
                 GError *error = 0;
                 char *expand = g_match_info_expand_references(match_info, readerFilenameOps[i].expand, &error);
                 if (error) {
-                    LOG("Error expanding '%s' with '%s' - %s", uri, readerFilenameOps[i].expand, error->message);
+                    LOG("Error expanding '%s' with '%s' - %s", uri, readerFilenameOps[i].expand, arkime_gerror_message(error));
                     g_error_free(error);
                 }
                 if (expand) {

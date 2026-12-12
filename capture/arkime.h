@@ -1071,6 +1071,7 @@ int arkime_atoin(const char *str, int len);
 
 const char *arkime_memstr(const char *haystack, int haysize, const char *needle, int needlesize);
 const char *arkime_memcasestr(const char *haystack, int haysize, const char *needle, int needlesize);
+const char *arkime_gerror_message(const GError *error);
 
 void arkime_free_later(void *ptr, GDestroyNotify cb);
 

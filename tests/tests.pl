@@ -803,9 +803,11 @@ if ($main::cmd eq "--fix") {
 } elsif ($main::cmd eq "--fuzz") {
     doGeo();
     local $ENV{G_SLICE} = "always-malloc";
-    my @cmd = ("../capture/fuzzloch-capture", "-max_len=8196", "-timeout=5", @ARGV);
+    my @cmd = ("../capture/fuzzloch-capture", "-max_len=10000", "-timeout=5", @ARGV);
     print join(' ', @cmd), "\n";
     system(@cmd);
+    # Pass on the fuzzer's status so scripts can tell when a run or merge failed or was killed
+    exit(($? & 127) ? 128 + ($? & 127) : $? >> 8);
 } elsif ($main::cmd eq "--fuzz2pcap") {
     doFuzz2Pcap();
 } elsif ($main::cmd eq "--fuzz2pcapAll") {

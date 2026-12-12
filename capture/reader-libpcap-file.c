@@ -123,7 +123,7 @@ LOCAL void reader_libpcapfile_monitor_dir(char *dirname)
     GDir     *dir = g_dir_open(dirname, 0, &error);
 
     if (error)
-        LOGEXIT("ERROR - Couldn't open pcap directory %s: Receive Error: %s", dirname, error->message);
+        LOGEXIT("ERROR - Couldn't open pcap directory %s: Receive Error: %s", dirname, arkime_gerror_message(error));
 
     while (1) {
         const gchar *filename = g_dir_read_name(dir);
@@ -343,7 +343,7 @@ fileListsDone:
         if (!pcapGDir[pcapGDirLevel]) {
             pcapGDir[pcapGDirLevel] = g_dir_open(pcapBase[pcapGDirLevel], 0, &error);
             if (error) {
-                LOGEXIT("ERROR - Couldn't open pcap directory: Receive Error: %s", error->message);
+                LOGEXIT("ERROR - Couldn't open pcap directory: Receive Error: %s", arkime_gerror_message(error));
             }
         }
         while (1) {
@@ -639,7 +639,7 @@ LOCAL void reader_libpcapfile_opened()
                 GError *error = 0;
                 char *expand = g_match_info_expand_references(match_info, readerFilenameOps[i].expand, &error);
                 if (error) {
-                    LOG("Error expanding '%s' with '%s' - %s", offlinePcapFilename, readerFilenameOps[i].expand, error->message);
+                    LOG("Error expanding '%s' with '%s' - %s", offlinePcapFilename, readerFilenameOps[i].expand, arkime_gerror_message(error));
                     g_error_free(error);
                 }
                 if (expand) {

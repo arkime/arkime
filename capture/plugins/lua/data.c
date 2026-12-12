@@ -112,7 +112,7 @@ LOCAL int MD_pcre_create(lua_State *L)
     GError     *error = NULL;
     GRegex     *regex = g_regex_new(str, G_REGEX_RAW, 0, &error);
     if (!regex) {
-        lua_pushfstring(L, "pcre_create: %s", error ? error->message : "compile failed");
+        lua_pushfstring(L, "pcre_create: %s", error ? arkime_gerror_message(error) : "compile failed");
         g_clear_error(&error);
         return lua_error(L);
     }
