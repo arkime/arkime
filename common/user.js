@@ -34,11 +34,11 @@ const adminRolesWithSuper = ['superAdmin', 'usersAdmin', 'arkimeAdmin', 'parliam
 const searchColumns = [
   'userId', 'userName', 'expression', 'enabled',
   'webEnabled', 'headerAuthEnabled', 'emailSearch', 'removeEnabled', 'packetSearch',
-  'hideStats', 'hideFiles', 'hidePcap', 'disablePcapDownload', 'disableCron', 'welcomeMsgNum',
+  'hideStats', 'hideFiles', 'hidePcap', 'disablePcapDownload', 'disableCron', 'hideDetections', 'hideFeatherprint', 'welcomeMsgNum',
   'lastUsed', 'timeLimit', 'roles', 'roleAssigners'
 ];
 
-const allSettingColumns = [ 'emailSearch', 'removeEnabled', 'packetSearch', 'hideStats', 'hideFiles', 'hidePcap', 'disablePcapDownload', 'disableCron'];
+const allSettingColumns = [ 'emailSearch', 'removeEnabled', 'packetSearch', 'hideStats', 'hideFiles', 'hidePcap', 'disablePcapDownload', 'disableCron', 'hideDetections', 'hideFeatherprint'];
 
 // What the Users page gives a new user, and what a superAdmin gets for anything its own record leaves unset
 const DEFAULT_PERMISSIONS = Object.freeze({
@@ -49,7 +49,9 @@ const DEFAULT_PERMISSIONS = Object.freeze({
   hideFiles: false,
   hidePcap: false,
   disablePcapDownload: false,
-  disableCron: false
+  disableCron: false,
+  hideDetections: false,
+  hideFeatherprint: false
 });
 
 let readOnly = false;
@@ -614,6 +616,8 @@ class User {
    * @param {boolean} hidePcap=false - Hide PCAP (and only show metadata/session detail) for this user when they open a Session.
    * @param {boolean} disablePcapDownload=false - Do not allow this user to download PCAP files.
    * @param {boolean} disableCron=false - Do not allow this user to see, create, or edit periodic queries, and do not run the ones they own.
+   * @param {boolean} hideDetections=false - Hide the Detections page and APIs from this user. Detections aren't filtered by the forced expression.
+   * @param {boolean} hideFeatherprint=false - Hide the Featherprint page and APIs from this user. Featherprint devices and alerts aren't filtered by the forced expression.
    * @param {string} expression - An Arkime search expression that is silently added to all queries. Useful to limit what data a user can access (e.g. which nodes or IPs).
    * @param {ArkimeSettings} settings - The Arkime application settings.
    * @param {object} columnConfigs - A list of sessions table column configurations that a user has created.
@@ -733,7 +737,7 @@ class User {
       User.numberOfUsers()
     ]).then(([users, total]) => {
       if (users.error) { throw users.error; }
-      const columns = 'userId,userName,enabled,webEnabled,headerAuthEnabled,roles,emailSearch,removeEnabled,packetSearch,hideStats,hideFiles,hidePcap,disablePcapDownload,disableCron,expression,timeLimit'.split(',');
+      const columns = 'userId,userName,enabled,webEnabled,headerAuthEnabled,roles,emailSearch,removeEnabled,packetSearch,hideStats,hideFiles,hidePcap,disablePcapDownload,disableCron,hideDetections,hideFeatherprint,expression,timeLimit'.split(',');
       res.write(columns.join(','));
       res.write('\r\n');
       users = users.users;
@@ -954,6 +958,8 @@ class User {
         hidePcap: req.body.hidePcap,
         disablePcapDownload: req.body.disablePcapDownload,
         disableCron: req.body.disableCron,
+        hideDetections: req.body.hideDetections,
+        hideFeatherprint: req.body.hideFeatherprint,
 
         roles: req.body.roles,
         welcomeMsgNum: 0,
@@ -1113,6 +1119,8 @@ class User {
         hidePcap: req.body.hidePcap ?? User.UNSET_FIELD,
         disablePcapDownload: req.body.disablePcapDownload ?? User.UNSET_FIELD,
         disableCron: req.body.disableCron ?? User.UNSET_FIELD,
+        hideDetections: req.body.hideDetections ?? User.UNSET_FIELD,
+        hideFeatherprint: req.body.hideFeatherprint ?? User.UNSET_FIELD,
 
         roles: req.body.roles,
         roleAssigners: req.body.roleAssigners ?? []
@@ -1945,7 +1953,9 @@ class User {
       hideFiles: true,
       hideStats: true,
       disablePcapDownload: true,
-      disableCron: true
+      disableCron: true,
+      hideDetections: true,
+      hideFeatherprint: true
     };
 
     return (req, res, next) => {

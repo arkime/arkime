@@ -640,6 +640,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
           and caTrustFile are only used for the configured url's origin, a redirect elsewhere gets the system CAs
 
 6.9.4 2027/01/xx
+## Capture
+  - #4574 Fix capture reading a field's type2 as its type, which logged a kind mismatch warning for dbTimestamp
 
 6.9.3 2026/12/10
 ## Release
