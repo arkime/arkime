@@ -1531,6 +1531,8 @@
     "hideFilesPage": "隐藏 Arkime 文件页面",
     "hidePcap": "隐藏 Arkime PCAP",
     "disablePcapDownload": "禁用 Arkime PCAP 下载",
+    "hidePcapTip": "在会话详情中隐藏数据包。用户仍可下载 PCAP；如果只允许查看元数据，请同时禁用 PCAP 下载。",
+    "disablePcapDownloadTip": "阻止下载 PCAP。用户仍可在会话详情中查看数据包；如果只允许查看元数据，请同时隐藏 PCAP。",
     "disableCron": "禁用 Arkime 周期性查询",
     "superAdminNoInherit": "superAdmin 不会从其角色继承任何内容。保持为“继承”的项目使用默认值：允许数据包搜索任务，禁用电子邮件搜索和数据移除，不隐藏任何内容。",
     "forcedExpression": "强制表达式",

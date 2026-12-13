@@ -1531,6 +1531,8 @@
     "hideFilesPage": "Arkime ファイルページを隠す",
     "hidePcap": "Arkime PCAP を隠す",
     "disablePcapDownload": "Arkime PCAP ダウンロードを無効化",
+    "hidePcapTip": "セッション詳細のパケットを非表示にします。PCAP のダウンロードは引き続き可能です。メタデータのみのユーザーには PCAP ダウンロードも無効化してください。",
+    "disablePcapDownloadTip": "PCAP のダウンロードをブロックします。セッション詳細のパケットは引き続き表示できます。メタデータのみのユーザーには PCAP も隠してください。",
     "disableCron": "Arkime 定期クエリを無効化",
     "superAdminNoInherit": "superAdmin はロールから何も継承しません。「継承」のままの項目は既定値になります: ハントは許可、メール検索とデータ削除は無効、非表示なし。",
     "forcedExpression": "強制式",

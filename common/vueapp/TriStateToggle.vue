@@ -6,6 +6,19 @@ SPDX-License-Identifier: Apache-2.0
   <div class="tri-state-toggle">
     <div class="tri-state-label mb-1">
       {{ label }}
+      <span
+        v-if="tip"
+        class="cursor-help">
+        <v-icon
+          icon="mdi-information"
+          size="small" />
+        <v-tooltip
+          activator="parent"
+          location="top"
+          max-width="300">
+          {{ tip }}
+        </v-tooltip>
+      </span>
     </div>
     <v-btn-toggle
       mandatory
@@ -72,6 +85,10 @@ export default {
     label: {
       type: String,
       required: true
+    },
+    tip: {
+      type: String,
+      default: undefined
     },
     negated: {
       type: Boolean,

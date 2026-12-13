@@ -1531,6 +1531,8 @@
     "hideFilesPage": "Ocultar Página de Archivos de Arkime",
     "hidePcap": "Ocultar PCAP de Arkime",
     "disablePcapDownload": "Desactivar Descarga de PCAP de Arkime",
+    "hidePcapTip": "Oculta los paquetes en el detalle de la sesión. El usuario aún puede descargar el PCAP; desactiva también la descarga de PCAP para un usuario solo de metadatos.",
+    "disablePcapDownloadTip": "Bloquea la descarga de PCAP. El usuario aún puede ver los paquetes en el detalle de la sesión; oculta también el PCAP para un usuario solo de metadatos.",
     "disableCron": "Desactivar Consultas Periódicas de Arkime",
     "superAdminNoInherit": "Los superAdmins no heredan nada de sus roles. Lo que quede en Heredar usa el valor predeterminado: búsqueda permitida, búsqueda de correo electrónico y eliminación de datos desactivadas, nada oculto.",
     "forcedExpression": "Expresión Forzada",

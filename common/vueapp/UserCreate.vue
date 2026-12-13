@@ -195,11 +195,13 @@ SPDX-License-Identifier: Apache-2.0
               class="toggle-group rounded p-1"
               :model-value="newUser.hidePcap"
               :label="$t('users.hidePcap')"
+              :tip="$t('users.hidePcapTip')"
               @update:model-value="setRoleField('hidePcap', $event)" />
             <TriStateToggle
               class="toggle-group rounded p-1"
               :model-value="newUser.disablePcapDownload"
               :label="$t('users.disablePcapDownload')"
+              :tip="$t('users.disablePcapDownloadTip')"
               @update:model-value="setRoleField('disablePcapDownload', $event)" />
             <TriStateToggle
               class="toggle-group rounded p-1"
@@ -252,11 +254,13 @@ SPDX-License-Identifier: Apache-2.0
               class="toggle-group rounded p-1"
               :model-value="newUser.hidePcap"
               :label="$t('users.hidePcap')"
+              :tip="$t('users.hidePcapTip')"
               @update:model-value="setRoleField('hidePcap', $event)" />
             <TriStateToggle
               class="toggle-group rounded p-1"
               :model-value="newUser.disablePcapDownload"
               :label="$t('users.disablePcapDownload')"
+              :tip="$t('users.disablePcapDownloadTip')"
               @update:model-value="setRoleField('disablePcapDownload', $event)" />
             <TriStateToggle
               class="toggle-group rounded p-1"

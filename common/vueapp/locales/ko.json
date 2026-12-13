@@ -1531,6 +1531,8 @@
     "hideFilesPage": "Arkime 파일 페이지 숨기기",
     "hidePcap": "Arkime PCAP 숨기기",
     "disablePcapDownload": "Arkime PCAP 다운로드 비활성화",
+    "hidePcapTip": "세션 상세 정보에서 패킷을 숨깁니다. 사용자는 여전히 PCAP을 다운로드할 수 있습니다. 메타데이터 전용 사용자라면 PCAP 다운로드도 비활성화하세요.",
+    "disablePcapDownloadTip": "PCAP 다운로드를 차단합니다. 사용자는 여전히 세션 상세 정보에서 패킷을 볼 수 있습니다. 메타데이터 전용 사용자라면 PCAP도 숨기세요.",
     "disableCron": "Arkime 주기적 쿼리 비활성화",
     "superAdminNoInherit": "superAdmin은 역할에서 아무것도 상속받지 않습니다. 상속으로 남겨 둔 항목은 기본값을 사용합니다: 사냥(Hunting) 허용, 이메일 검색 및 데이터 제거 비활성화, 숨김 없음.",
     "forcedExpression": "강제 식",

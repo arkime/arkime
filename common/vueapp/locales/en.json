@@ -1531,6 +1531,8 @@
     "hideFilesPage": "Hide Arkime Files Page",
     "hidePcap": "Hide Arkime PCAP",
     "disablePcapDownload": "Disable Arkime PCAP Download",
+    "hidePcapTip": "Hides packets in the session detail. The user can still download PCAP; also disable PCAP download for a metadata-only user.",
+    "disablePcapDownloadTip": "Blocks PCAP download. The user can still view packets in the session detail; also hide PCAP for a metadata-only user.",
     "disableCron": "Disable Arkime Periodic Queries",
     "superAdminNoInherit": "superAdmins don't inherit anything from their roles. Anything left on Inherit uses the default: hunting allowed, email search and data removal disabled, nothing hidden.",
     "forcedExpression": "Forced Expression",

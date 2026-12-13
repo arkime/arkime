@@ -1531,6 +1531,8 @@
     "hideFilesPage": "Peida Arkime failide leht",
     "hidePcap": "Peida Arkime PCAP",
     "disablePcapDownload": "Keela Arkime PCAP allalaadimine",
+    "hidePcapTip": "Peidab paketid seansi detailides. Kasutaja saab PCAP-i siiski alla laadida; ainult metaandmetega kasutaja jaoks keela ka PCAP-i allalaadimine.",
+    "disablePcapDownloadTip": "Blokeerib PCAP-i allalaadimise. Kasutaja näeb pakette seansi detailides siiski; ainult metaandmetega kasutaja jaoks peida ka PCAP.",
     "disableCron": "Keela Arkime perioodilised päringud",
     "superAdminNoInherit": "superAdminid ei päri oma rollidelt midagi. Kõik, mis on jäetud valikule Päri, kasutab vaikeväärtust: jaht lubatud, e-posti otsing ja andmete eemaldamine keelatud, midagi pole peidetud.",
     "forcedExpression": "Sunnitud avaldis",

@@ -1532,6 +1532,8 @@
     "hideFilesPage": "Idehay Arkime IlesFay AgePay",
     "hidePcap": "Idehay Arkime ACAPpay",
     "disablePcapDownload": "Isableday Arkime ACAPpay Ownloadday",
+    "hidePcapTip": "Idesshay acketspay inway ethay essionsay etailday. Ethay useray ancay illstay ownloadday ACAPpay; alsoway isableday ACAPpay ownloadday orfay away etadatamay-onlyway useray.",
+    "disablePcapDownloadTip": "Locksbay ACAPpay ownloadday. Ethay useray ancay illstay iewvay acketspay inway ethay essionsay etailday; alsoway idehay ACAPpay orfay away etadatamay-onlyway useray.",
     "disableCron": "Isableday Arkime EriodicPay EriesQuay",
     "superAdminNoInherit": "uperAdminssay on'tday inheritway anythingway omfray eirthay olesray. Anythingway eftlay onway Inheritway usesway ethay efaultday: untinghay allowedway, emailway earchsay andway ataday emovalray isabledday, othingnay iddenhay.",
     "forcedExpression": "OrcedFay Expressionway",
