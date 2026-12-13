@@ -64,7 +64,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4580 Sigma rules can use the Zeek, dns, proxy, webserver and firewall log sources, [sigma-fields] maps more fields
   - #4580 Rules files and Sigma rules can use system ip shortcuts, like ip.dst == $internal or dst_ip|expand: '%internal%', a changed shortcut is used within 5 minutes without a restart
   - #4580 Rules on ip.src, ip.dst, port.src or port.dst only run for sessions that could match, so thousands of them stay fast
-  - #4580 Sample detections, off by default, for weak TLS ciphers, Kerberos tickets encrypted with RC4, DES or 3DES, CVE-2026-98432 TCP SYNs with IPv4 options and CVE-2026-145705 IIS2Bleed are in /opt/arkime/share/detections/samples, symlink one into /opt/arkime/etc/detections or add the directory to detectionsDir to turn them on, plus a NemesIIS (CVE-2026-142748) Lua sample in capture/plugins/lua/samples
+  - #4580 Sample detections, off by default, for weak TLS ciphers, Kerberos tickets encrypted with RC4, DES or 3DES, CVE-2026-98432 TCP SYNs with IPv4 options, CVE-2026-145705 IIS2Bleed (C and Python) and CVE-2026-142748 NemesIIS (Lua) are in /opt/arkime/share/detections/samples, symlink one into /opt/arkime/etc/detections or add the directory to detectionsDir to turn them on
 ## Viewer
   - #4580 New System checkbox on shortcuts, only an admin can change a system shortcut, capture and the dashboards only use system shortcuts, needs db.pl upgrade, which makes the existing unowned and locked shortcuts system shortcuts
   - #4580 New Detections page to search, group by rule and triage detections, and a Detections dashboard on the Arkime page, detectionsTriageRoles picks who can triage, disableDetectionsUI=true hides them

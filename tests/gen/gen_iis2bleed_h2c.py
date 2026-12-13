@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Writes tests/pcap/iis2bleed-h2c.pcap, the request sequence from https://iis2bleed.com/
-# against a made up IIS server, for capture/detections/iis2bleed.c, its python version and the
+# against a made up IIS server, for capture/detections/samples/iis2bleed.c, its python version and the
 # http events http2.c fires. No real server or leaked memory, the replies are invented.
 #
 # Session 10.9.90.1:50100 -> 10.9.90.2:80, h2c with prior knowledge:

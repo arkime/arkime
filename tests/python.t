@@ -137,8 +137,8 @@ eq_or_diff([sort grep { !/^syn/ } @{$h2->{body}->{test}->{pyevent}}],
      "response 1 200", "response 2 200", "response 3 404", "response 4 404", "response 5 206", "response 6 206"],
     "events: http2 requests, responses and done");
 
-### iis2bleed.py, the same rules as the shipped capture/detections/iis2bleed.c
-$out = runCapture("python/iis2bleed.py", "pcap/iis2bleed-h2c.pcap");
+### iis2bleed.py, the same rules as the shipped capture/detections/samples/iis2bleed.c
+$out = runCapture("../detections/samples/iis2bleed.py", "pcap/iis2bleed-h2c.pcap");
 my %ports = map { $_->{body}->{source}->{port} => $_->{body} } @{$out->{sessions3}};
 eq_or_diff([sort @{$ports{50100}->{detection}->{rule}}],
     ["iis2bleed.config-shortname", "iis2bleed.inverted-range", "iis2bleed.multipart-206", "iis2bleed.open-ranges", "iis2bleed.probe-then-206", "iis2bleed.shortname"],

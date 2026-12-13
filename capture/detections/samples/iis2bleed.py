@@ -3,7 +3,7 @@
 #
 # iis2bleed: CVE-2026-145705, the http.sys range over-read on HTTP/2 and HTTP/3,
 # written from the write-up at https://iis2bleed.com/. The same detection as
-# capture/detections/iis2bleed.c, load only one.
+# capture/detections/samples/iis2bleed.c, load only one.
 #
 # Only HTTP/2 and HTTP/3 are vulnerable, so the attack itself is only seen in cleartext
 # h2c or traffic decrypted before capture. HTTP/1 isn't vulnerable but shows the probing.

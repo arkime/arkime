@@ -114,15 +114,15 @@ $out = runCapture("test", "-o plugins= -o rulesFiles=", $samplePcaps, "$dir/defa
 eq_or_diff(sampleGroups($out), [], "samples: none load by default");
 
 mkdir "$dir/etc" or die;
-symlink(abs_path("../capture/detections/$_"), "$dir/etc/$_") or die foreach ("tls-weak-cipher.rules.yml", "tcp-ip-options.so");
+symlink(abs_path("../capture/detections/samples/$_"), "$dir/etc/$_") or die foreach ("tls-weak-cipher.rules.yml", "tcp-ip-options.so");
 $out = runCapture("test", "-o plugins= -o rulesFiles= -o detectionsDir=$dir/etc", $samplePcaps, "$dir/default.ini");
 eq_or_diff(sampleGroups($out), ["arkime.tcp-ip-options", "arkime.tls-weak-cipher"], "samples: a symlink in etc/detections turns one on");
-$out = runCapture("test", "-o plugins= -o rulesFiles= -o 'detectionsDir=$dir/etc;../capture/detections'", $samplePcaps, "$dir/default.ini");
+$out = runCapture("test", "-o plugins= -o rulesFiles= -o 'detectionsDir=$dir/etc;../capture/detections/samples'", $samplePcaps, "$dir/default.ini");
 eq_or_diff(sampleGroups($out), ["arkime.krb5-weak-ticket", "arkime.tcp-ip-options", "arkime.tls-weak-cipher", "iis2bleed"], "samples: the samples directory in detectionsDir turns them all on");
 
 ### Each sample detection
 mkdir "$dir/shipped" or die;
-system("/bin/cp", glob("../capture/detections/*.rules.yml"), "$dir/shipped/") == 0 or die;
+system("/bin/cp", glob("../capture/detections/samples/*.rules.yml"), "$dir/shipped/") == 0 or die;
 my $shipped = "-o plugins= -o rulesFiles= -o detectionsDir=$dir/shipped";
 
 $out = runCapture("test", $shipped, "pcap/openssl-tls1.pcap");
@@ -141,7 +141,7 @@ ok(!grep({ $_->{body}->{destination}->{ip} eq "10.9.201.2" } @{$out->{detections
 
 ### CVE-2026-98432, SYNs with IPv4 options and the SYN-ACKs that answer them
 mkdir "$dir/ipopts" or die;
-system("/bin/cp", "../capture/detections/tcp-ip-options.so", "$dir/ipopts/") == 0 or die;
+system("/bin/cp", "../capture/detections/samples/tcp-ip-options.so", "$dir/ipopts/") == 0 or die;
 $out = runCapture("test", "-o plugins= -o rulesFiles= -o detectionsDir=$dir/ipopts", "pcap/tcp-ip-options_synthetic.pcap");
 my %ipopts;
 push @{$ipopts{$_->{body}->{rule}->{id}}}, $_->{body} foreach (@{$out->{detections}});
@@ -165,7 +165,7 @@ is($synAckFirst->{body}->{source}->{ip}, "10.45.0.1", "ip options: a client's SY
 
 ### CVE-2026-145705, IIS2Bleed, the write-up's sequence over h2c and the same requests over HTTP/1.1
 mkdir "$dir/iis2bleed" or die;
-system("/bin/cp", "../capture/detections/iis2bleed.so", "$dir/iis2bleed/") == 0 or die;
+system("/bin/cp", "../capture/detections/samples/iis2bleed.so", "$dir/iis2bleed/") == 0 or die;
 $out = runCapture("test", "-o plugins= -o rulesFiles= -o detectionsDir=$dir/iis2bleed", "pcap/iis2bleed-h2c.pcap");
 my %bleed;
 push @{$bleed{($_->{body}->{source}->{port} // 0) . " " . $_->{body}->{rule}->{id}}}, $_->{body} foreach (grep { $_->{body}->{destination}->{ip} eq "10.9.90.2" } @{$out->{detections}});

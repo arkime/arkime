@@ -4,7 +4,7 @@
 
 **smb.lua** - Adds the OpCode and Command used in SMB
 
-**nemesiis.lua** - Detections for NemesIIS, CVE-2026-142748, ASP.NET requests that break out of the Visual Basic a path is compiled into, copy it into detectionsDir
+The NemesIIS (CVE-2026-142748) detection sample, nemesiis.lua, is in capture/detections/samples and installs in /opt/arkime/share/detections/samples
 
 **Config.ini**
 

@@ -128,7 +128,7 @@ eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{luadetect}}],
     "detections: dns events");
 
 ### nemesiis.lua, the NemesIIS sample, on requests with the exploit's markers and near misses
-$out = runCapture("lua.so;lua/samples/nemesiis.lua", "pcap/nemesiis.pcap");
+$out = runCapture("lua.so;../detections/samples/nemesiis.lua", "pcap/nemesiis.pcap");
 my %nem = map { $_->{body}->{source}->{port} => [sort @{$_->{body}->{detection}->{rule} || []}] } @{$out->{sessions3}};
 eq_or_diff(\%nem, {
     50200 => ["nemesiis.answered", "nemesiis.breakout"],
@@ -143,7 +143,7 @@ is($nd{"50201 nemesiis.breakout"}->[0]->{arkime}->{evidence}->{decode_passes}, 2
 is($nd{"50201 nemesiis.breakout"}->[0]->{arkime}->{evidence}->{quote}, "U+FF02", "nemesiis: full-width quote");
 is($nd{"50200 nemesiis.answered"}->[0]->{arkime}->{evidence}->{header}, "x-marker: arkime-test", "nemesiis: answer with a marker header");
 is($nd{"0 nemesiis.winsxs-scan"}->[0]->{arkime}->{scope}, "pair", "nemesiis: scan is per client and server");
-$out = runCapture("lua.so;lua/samples/nemesiis.lua", "pcap/nemesiis.pcap", "-o nemesiisAllDirections=true");
+$out = runCapture("lua.so;../detections/samples/nemesiis.lua", "pcap/nemesiis.pcap", "-o nemesiisAllDirections=true");
 my ($ext) = grep { $_->{body}->{source}->{port} == 50204 } @{$out->{sessions3}};
 eq_or_diff([sort @{$ext->{body}->{detection}->{rule}}], ["nemesiis.answered", "nemesiis.breakout"], "nemesiis: nemesiisAllDirections looks at every server");
 

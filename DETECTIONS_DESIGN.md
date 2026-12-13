@@ -451,7 +451,7 @@ All new strings need every locale.
   `detectionsMaxPerSecond` (500), `detectionsMaxGroups` (100000).
 - `detectionsDir` (default `etc/detections` under the install dir): every `.so`, `.py`, `.lua`
   and `.rules.yml` in it loads without being listed, the first directory with a file name wins,
-  `disableDetections` turns files off. The detections in `capture/detections` install in
+  `disableDetections` turns files off. The detections in `capture/detections/samples` install in
   `share/detections/samples` and are off by default, an admin symlinks one into `etc/detections`
   (the directory Docker mounts) or adds the samples directory to `detectionsDir`. Their entry point is
   `arkime_detection_init` (a parser `.so` there is refused, and a C detection in parsersDir). A file with
@@ -476,8 +476,8 @@ All new strings need every locale.
   `arkime_session.detect()`, `count()`, `count_unique()`. Lua: `Arkime.detection_define`,
   `Arkime.counter`, `session:detect`, `session:count`, `session:count_unique`.
 - IIS2Bleed (CVE-2026-145705) is the sample C pack `iis2bleed.so` with the same rules in
-  `capture/plugins/python/iis2bleed.py`, NemesIIS (CVE-2026-142748) is
-  `capture/plugins/lua/samples/nemesiis.lua`, both written from the vulnerability write-ups.
+  `capture/detections/samples/iis2bleed.py`, NemesIIS (CVE-2026-142748) is
+  `capture/detections/samples/nemesiis.lua`, both written from the vulnerability write-ups.
 
 ### DB
 

@@ -10,18 +10,18 @@ MKDIR_P = mkdir -p
 INSTALL = @INSTALL@
 DETECTIONSDIR = $(DESTDIR)@prefix@/share/detections/samples
 
-SRCS=$(wildcard *.c)
+SRCS=$(wildcard samples/*.c)
 SOS=$(SRCS:.c=.so)
 
-%.so : %.c ../arkime.h ../hash.h ../dll.h ../bsb.h
+samples/%.so : samples/%.c ../arkime.h ../hash.h ../dll.h ../bsb.h
 	$(CC) -pthread @SHARED_FLAGS@ $(EXTRA_CFLAGS) -o $@ @CFLAGS@ -Wall -Wextra -D_GNU_SOURCE -std=gnu99 -fno-strict-aliasing -g -fPIC $(INCLUDE_PCAP) $(INCLUDE_OTHER) $<
 
 all:$(SOS)
 
 install:
 	$(MKDIR_P) "$(DETECTIONSDIR)"
-	$(INSTALL) *.so $(DETECTIONSDIR)
-	$(INSTALL) -m 644 *.rules.yml $(DETECTIONSDIR)
+	$(INSTALL) samples/*.so $(DETECTIONSDIR)
+	$(INSTALL) -m 644 samples/*.rules.yml samples/*.lua samples/*.py $(DETECTIONSDIR)
 
 distclean realclean clean:
-	rm -f *.o *.so
+	rm -f samples/*.o samples/*.so

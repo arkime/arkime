@@ -4,7 +4,7 @@
 #
 # Writes tests/pcap/nemesiis.pcap, requests with the shape of the NemesIIS (CVE-2026-142748)
 # requests in https://slcyber.io/research/nemesiis-writeup against a made up IIS server, for
-# capture/plugins/lua/samples/nemesiis.lua. Only the markers, the breakout carries a fixed
+# capture/detections/samples/nemesiis.lua. Only the markers, the breakout carries a fixed
 # text and no code, and the replies are invented.
 #
 # 10.9.91.1 -> 10.9.91.2:80, HTTP/1.1:

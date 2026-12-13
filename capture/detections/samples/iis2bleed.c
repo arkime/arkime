@@ -3,7 +3,7 @@
  *
  * Only HTTP/2 and HTTP/3 are vulnerable, so the attack itself is only seen in cleartext
  * h2c or traffic decrypted before capture.  HTTP/1 isn't vulnerable but shows the probing.
- * capture/plugins/python/iis2bleed.py is the same detection for scripters.
+ * capture/detections/samples/iis2bleed.py is the same detection for scripters.
  *
  *   iis2bleed.shortname         low     an 8.3 short name request (WEB~1.CON), which puts the
  *                                       file in the cache, once per session and name
