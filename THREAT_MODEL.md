@@ -221,7 +221,7 @@ These come up often in reports and scans. They are not vulnerabilities.
 - **Auth strength.** Brute force, no rate limiting, digest/MD5 weaknesses and OSC52 are out of scope (SECURITY.md).
 
 ## Detections and rules
-Applies with the detections work (see `DETECTIONS_DESIGN.md`).
+Applies to detections, capture rules and the system shortcuts they use.
 
 - **Traffic that makes a detection fire is expected, not a vulnerability.** Either side of a connection can send traffic that matches a rule, or that fills a detection's fields (hosts, URLs, signature text from Suricata) with whatever it likes. Detections are evidence to triage, not proof. What is in scope: that crafted traffic crashing capture, breaking rule matching for *other* sessions, injecting into the viewer or the notifier text, or making a rule match something the rule does not say.
 - **Hiding from a rule is a detection quality issue, not a vulnerability.** For example, splitting a payload so a rule misses it. Report it as a bug.
