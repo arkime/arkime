@@ -6,6 +6,7 @@ Layout:
   - mqtt_unsub (7 packets)
   - mqtt_oversized_pub (9 packets)
   - mqtt_too_long (2 sessions, 22 packets)
+  - mqtt_v5_will (3 sessions, an MQTT 5.0 will, an unknown level and bad lengths)
 
 Run from the tests directory:  python3 gen/gen_mqtt_synthetic.py
 Each section function below documents the session(s) it generates.
@@ -458,12 +459,81 @@ def sec_mqtt_too_long():
     return out
 
 
+def sec_mqtt_v5_will():
+    # Append MQTT sessions to mqtt_synthetic.pcap (raw IPv4 linktype, server 10.0.0.100:1883):
+    #   192.168.1.64:55560 an MQTT 5.0 CONNECT with a retained QoS 1 will that has will
+    #     properties, then a PUBLISH and DISCONNECT. Expect mqtt.flags hasWill and willRetain
+    #     and mqtt.topic devices/v5/status
+    #   192.168.1.65:55561 a CONNECT with protocol level 6, then a remaining length with five
+    #     bytes. Expect mqtt.version unknown and the tag mqtt:bad-varint
+    #   192.168.1.66:55562 a PUBLISH whose topic is longer than the message, expect the tag
+    #     mqtt:bad-publish
+    SRV_IP = '10.0.0.100'
+    SRV_PORT = 1883
+    TS_START = 1700000300.0
+
+    def csum(data):
+        if len(data) & 1:
+            data += b'\0'
+        s = sum(struct.unpack('>%dH' % (len(data) // 2), data))
+        while s >> 16:
+            s = (s & 0xffff) + (s >> 16)
+        return (~s) & 0xffff
+
+    def ip_tcp(src, dst, sport, dport, seq, ack, flags, payload=b''):
+        ip = struct.pack('>BBHHHBBH4s4s', 0x45, 0, 40 + len(payload), 1, 0, 64, 6, 0,
+                         bytes(map(int, src.split('.'))), bytes(map(int, dst.split('.'))))
+        ip = ip[:10] + struct.pack('>H', csum(ip)) + ip[12:]
+        tcp = struct.pack('>HHIIBBHHH', sport, dport, seq, ack, 0x50, flags, 8192, 0, 0)
+        pseudo = ip[12:20] + struct.pack('>BBH', 0, 6, 20 + len(payload))
+        tcp = tcp[:16] + struct.pack('>H', csum(pseudo + tcp + payload)) + tcp[18:]
+        return ip + tcp + payload
+
+    def string(s):
+        return struct.pack('>H', len(s)) + s
+
+    def session(cli_ip, cli_port, ts, messages):
+        cseq, sseq = 0x7000, 0x8000
+        pkts = [ip_tcp(cli_ip, SRV_IP, cli_port, SRV_PORT, cseq, 0, 0x02),
+                ip_tcp(SRV_IP, cli_ip, SRV_PORT, cli_port, sseq, cseq + 1, 0x12)]
+        cseq += 1
+        sseq += 1
+        pkts.append(ip_tcp(cli_ip, SRV_IP, cli_port, SRV_PORT, cseq, sseq, 0x10))
+        for m in messages:
+            pkts.append(ip_tcp(cli_ip, SRV_IP, cli_port, SRV_PORT, cseq, sseq, 0x18, m))
+            cseq += len(m)
+            pkts.append(ip_tcp(SRV_IP, cli_ip, SRV_PORT, cli_port, sseq, cseq, 0x10))
+        out = b''
+        for p in pkts:
+            sec = int(ts)
+            usec = int(round((ts - sec) * 1e6))
+            out += struct.pack('<IIII', sec, usec, len(p), len(p)) + p
+            ts += 0.05
+        return out
+
+    def connect(level, flags, props, payload):
+        body = string(b'MQTT') + bytes([level, flags]) + struct.pack('>H', 60) + props + payload
+        return bytes([0x10, len(body)]) + body
+
+    v5 = connect(5, 0xee, bytes([5, 0x11]) + struct.pack('>I', 3600),
+                 string(b'v5-will-client') + bytes([5, 0x18]) + struct.pack('>I', 30) +
+                 string(b'devices/v5/status') + string(b'offline') + string(b'v5user') + string(b'v5pass'))
+    publish = string(b'devices/v5/temp') + b'\x00' + b'21.5'
+    out = session('192.168.1.64', 55560, TS_START, [v5, bytes([0x30, len(publish)]) + publish, b'\xe0\x00'])
+    v6 = connect(6, 0x02, b'', string(b'v6-client'))
+    out += session('192.168.1.65', 55561, TS_START + 10, [v6, b'\x30\xff\xff\xff\xff\x01'])
+    v4 = connect(4, 0x02, b'', string(b'bad-publish-client'))
+    out += session('192.168.1.66', 55562, TS_START + 20, [v4, b'\x30\x05\x00\x10abc'])
+    return out
+
+
 def main():
     outpath = sys.argv[1] if len(sys.argv) > 1 else 'pcap/mqtt_synthetic.pcap'
     out = legacy()
     out += sec_mqtt_unsub()
     out += sec_mqtt_oversized_pub()
     out += sec_mqtt_too_long()
+    out += sec_mqtt_v5_will()
     with open(outpath, 'wb') as f:
         f.write(out)
     print('Created ' + outpath)

@@ -2375,6 +2375,138 @@ def sec_parser_resync():
     return out
 
 
+def sec_iec104_types():
+    # Session 10.0.0.44:50046 -> 10.0.0.45:2404, one I-frame for every type identification
+    # Arkime names, each with one object sized for its type, then a general interrogation
+    # for each cause of transmission. Expect iec104.typeName and iec104.cotName to have them all
+    CLI, SRV = '10.0.0.44', '10.0.0.45'
+    CMAC = bytes.fromhex('02ce00002401')
+    SMAC = bytes.fromhex('02ce00002402')
+    CP, SP = 50046, 2404
+    cp16 = struct.pack('<H', 1000)
+    cp24 = cp16 + bytes([30])
+    cp56 = cp24 + bytes([12, 13, 12, 26])    # 12:30:01.000 13/12/26
+    # Information element without its time tag, and the time tag
+    elements = {
+        1: (1, b''), 2: (1, cp24), 3: (1, b''), 4: (1, cp24), 5: (2, b''), 6: (2, cp24),
+        7: (5, b''), 8: (5, cp24), 9: (3, b''), 10: (3, cp24), 11: (3, b''), 12: (3, cp24),
+        13: (5, b''), 14: (5, cp24), 15: (5, b''), 16: (5, cp24), 17: (1, cp16 + cp24),
+        18: (2, cp16 + cp24), 19: (2, cp16 + cp24), 20: (5, b''), 21: (2, b''),
+        30: (1, cp56), 31: (1, cp56), 32: (2, cp56), 33: (5, cp56), 34: (3, cp56), 35: (3, cp56),
+        36: (5, cp56), 37: (5, cp56), 38: (1, cp16 + cp56), 39: (2, cp16 + cp56), 40: (2, cp16 + cp56),
+        45: (1, b''), 46: (1, b''), 47: (1, b''), 48: (3, b''), 49: (3, b''), 50: (5, b''), 51: (4, b''),
+        58: (1, cp56), 59: (1, cp56), 60: (1, cp56), 61: (3, cp56), 62: (3, cp56), 63: (5, cp56),
+        64: (4, cp56), 70: (1, b''), 100: (1, b''), 101: (1, b''), 102: (0, b''), 103: (0, cp56),
+        104: (2, b''), 105: (1, b''), 106: (0, cp16), 107: (2, cp56), 110: (3, b''), 111: (3, b''),
+        112: (5, b''), 113: (1, b''),
+        120: (6, b''), 121: (7, b''), 122: (4, b''), 123: (5, b''), 124: (4, b''),
+        125: (0, b'\x01\x00\x01\x01x'), 126: (6, cp56), 127: (2, cp56 + cp56),
+    }
+    pkts = []
+    cseq, sseq = 0x5000, 0x6000
+
+    def c(payload=b'', flags=0x18):
+        nonlocal cseq
+        p = tcp(CLI, SRV, CMAC, SMAC, CP, SP, cseq, sseq, flags, payload)
+        cseq += len(payload) or (1 if flags & 0x03 else 0)
+        return p
+
+    def s(payload=b'', flags=0x18):
+        nonlocal sseq
+        p = tcp(SRV, CLI, SMAC, CMAC, SP, CP, sseq, cseq, flags, payload)
+        sseq += len(payload) or (1 if flags & 0x03 else 0)
+        return p
+
+    pkts.append(c(flags=0x02))
+    pkts.append(s(flags=0x12))
+    pkts.append(c(flags=0x10))
+    pkts.append(c(apdu_u(0x07)))
+    pkts.append(s(apdu_u(0x0b)))
+    ssn = 0
+    for typeId, (size, tail) in elements.items():
+        cot = 6 if 45 <= typeId < 120 and typeId != 70 else (4 if typeId == 70 else 3)
+        frame = apdu_i(ssn, 0, asdu(typeId, 0x01, cot, 1, ioa(5000 + typeId) + bytes(size) + tail))
+        pkts.append(s(frame) if cot != 6 else c(frame))
+        ssn += 1
+    for cot in [1, 2, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 21, 36, 37, 41, 44, 45, 46, 47]:
+        pkts.append(c(apdu_i(ssn, 0, asdu(100, 0x01, cot, 1, ioa(0) + bytes([20])))))
+        ssn += 1
+    pkts.append(c(flags=0x11))
+    pkts.append(s(flags=0x11))
+    pkts.append(c(flags=0x10))
+    return records(pkts, TS_START + 320)
+
+
+def sec_enip_cip_paths():
+    # Session 10.0.0.46:50047 -> 10.0.0.47:44818, SendRRData requests for the CIP services
+    # Arkime names, with request paths that have 16 and 32 bit class ids, instance segments
+    # ahead of the class, port segments with and without an extended link address, an ANSI
+    # symbol, and segments Arkime stops at. Then a reply, a SendUnitData, IndicateStatus
+    # and Cancel. Expect cip.service and cip.class with Identity, Class-0xf5 and the rest
+    CLI, SRV = '10.0.0.46', '10.0.0.47'
+    CMAC = bytes.fromhex('02ce00002501')
+    SMAC = bytes.fromhex('02ce00002502')
+    HANDLE = 0x55667788
+
+    def enip(command, body=b''):
+        return struct.pack('<HHII', command, len(body), HANDLE, 0) + bytes(8) + struct.pack('<I', 0) + body
+
+    def send_rr(item):
+        return enip(0x006f, struct.pack('<IHH', 0, 10, 2) + struct.pack('<HH', 0, 0) +
+                    struct.pack('<HH', 0xb2, len(item)) + item)
+
+    def request(svc, path, data=b''):
+        return bytes([svc, len(path) // 2]) + path + data
+
+    paths = [
+        bytes([0x21, 0x00, 0x01, 0x00, 0x24, 0x01]),                    # 16 bit class 1
+        bytes([0x22, 0x00, 0xf5, 0x00, 0x00, 0x00, 0x24, 0x01]),        # 32 bit class 0xf5
+        bytes([0x24, 0x01, 0x20, 0x02]),                                # instance, class 2
+        bytes([0x25, 0x00, 0x01, 0x00, 0x20, 0x04]),                    # 16 bit instance, class 4
+        bytes([0x26, 0x00, 0x01, 0x00, 0x00, 0x00, 0x20, 0x05]),        # 32 bit instance, class 5
+        bytes([0x01, 0x00, 0x20, 0x06, 0x24, 0x01]),                    # port 1, class 6
+        bytes([0x12, 0x08]) + b'10.0.0.1' + bytes([0x20, 0x06, 0x24, 0x01]),  # port 2 extended link
+        bytes([0x0f, 0x12, 0x00, 0x01, 0x20, 0x07, 0x24, 0x01]),        # extended port number
+        bytes([0x91, 0x03]) + b'Tag\x00' + bytes([0x20, 0x67]),         # ANSI symbol, class 0x67
+        bytes([0x23, 0x00, 0x20, 0x01]),                                # reserved class format
+        bytes([0x2f, 0x00, 0x20, 0x01]),                                # reserved logical format
+        bytes([0x43, 0x01, 0x20, 0x01]),                                # network segment
+    ]
+    services = [(0x02, b'\x00\x00'), (0x03, b'\x01\x00\x01\x00'), (0x04, b'\x01\x00\x01\x00\x00\x00'),
+                (0x05, b''), (0x06, b''), (0x07, b''), (0x08, b''), (0x09, b''), (0x0d, b''),
+                (0x11, b'\x01'), (0x15, b''), (0x16, b''), (0x17, b''), (0x18, b''), (0x19, b''),
+                (0x1a, b''), (0x1b, b''), (0x1c, b''), (0x4b, b''), (0x5f, b'')]
+    exchanges = [(True, enip(0x0065, struct.pack('<HH', 1, 0))),
+                 (False, enip(0x0065, struct.pack('<HH', 1, 0)))]
+    for i, (svc, data) in enumerate(services):
+        exchanges.append((True, send_rr(request(svc, paths[i % len(paths)], data))))
+    exchanges.append((False, send_rr(bytes([0x85, 0, 0, 0]))))
+    connected = (struct.pack('<IHH', 0, 0, 2) + struct.pack('<HHI', 0xa1, 4, 0x01020304) +
+                 struct.pack('<HH', 0xb1, 2 + 6) + struct.pack('<H', 1) + request(0x0e, bytes([0x20, 0x01, 0x24, 0x01])))
+    exchanges.append((True, enip(0x0070, connected)))
+    exchanges.append((True, enip(0x0072)))
+    exchanges.append((True, enip(0x0073)))
+    exchanges.append((True, enip(0x0066)))
+
+    cseq, sseq = 0x7000, 0x8000
+    pkts = [tcp(CLI, SRV, CMAC, SMAC, 50047, 44818, cseq, 0, 0x02)]
+    cseq += 1
+    pkts.append(tcp(SRV, CLI, SMAC, CMAC, 44818, 50047, sseq, cseq, 0x12))
+    sseq += 1
+    pkts.append(tcp(CLI, SRV, CMAC, SMAC, 50047, 44818, cseq, sseq, 0x10))
+    for fromClient, payload in exchanges:
+        if fromClient:
+            pkts.append(tcp(CLI, SRV, CMAC, SMAC, 50047, 44818, cseq, sseq, 0x18, payload))
+            cseq += len(payload)
+        else:
+            pkts.append(tcp(SRV, CLI, SMAC, CMAC, 44818, 50047, sseq, cseq, 0x18, payload))
+            sseq += len(payload)
+    pkts.append(tcp(CLI, SRV, CMAC, SMAC, 50047, 44818, cseq, sseq, 0x11))
+    pkts.append(tcp(SRV, CLI, SMAC, CMAC, 44818, 50047, sseq, cseq + 1, 0x11))
+    pkts.append(tcp(CLI, SRV, CMAC, SMAC, 50047, 44818, cseq + 1, sseq + 1, 0x10))
+    return records(pkts, TS_START + 330)
+
+
 SECTIONS = [
     sec_s7comm_frameclamp,
     sec_modbus_edge,
@@ -2429,6 +2561,8 @@ SECTIONS = [
     sec_osi_not_mms,
     sec_cotp_big_tpkt,
     sec_parser_resync,
+    sec_iec104_types,
+    sec_enip_cip_paths,
 ]
 
 

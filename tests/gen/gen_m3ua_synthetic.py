@@ -4,6 +4,7 @@
 Layout:
   - LEGACY blob: packets 1-60 (original m3ua/camel sessions)
   - m3ua_sctp_ooo (15 packets)
+  - camel_long_forms (1 session, long form TCAP lengths and tags, * and # digits)
 
 Run from the tests directory:  python3 gen/gen_m3ua_synthetic.py
 Each section function below documents the session(s) it generates.
@@ -852,6 +853,33 @@ def sec_m3ua_bad_data():
     return out
 
 
+def sec_camel_long_forms():
+    # M3UA DATA carrying SCCP, then a TCAP Begin and CAMEL initialDP long enough for
+    # long form lengths, with a calledPartyNumber holding * and # and an iMSI under the
+    # long form tag [50]. Session 10.20.8.1:2905 -> 10.20.8.2:2905, SCTP ppid 3.
+    # Expect camel.called 12*#345*#6, camel.calling 777777777 and camel.imsi 001010123456789
+    def der(tag, body):
+        n = len(body)
+        if n < 0x80:
+            return tag + bytes([n]) + body
+        return tag + bytes([0x81, n]) + body
+
+    called = bytes([0x03, 0x10]) + bytes([0x21, 0xba, 0x43, 0xa5, 0x6b])           # even count, 10 digits
+    calling = bytes([0x83, 0x13]) + bytes([0x77, 0x77, 0x77, 0x77, 0xf7])           # odd count, 9 digits
+    imsi = bytes([0x00, 0x01, 0x01, 0x21, 0x43, 0x65, 0x87, 0xf9])
+    extension = der(b'\x30', der(b'\x02', b'\x01') + der(b'\x0a', b'\x00') +
+                    der(b'\xa1', der(b'\x04', bytes(range(94)))))
+    params = (der(b'\x80', b'\x05') + der(b'\x82', called) + der(b'\x83', calling) +
+              der(b'\xaf', extension) + der(b'\x9f\x32', imsi))
+    invoke = der(b'\xa1', der(b'\x02', b'\x01') + der(b'\x02', b'\x00') + der(b'\x30', params))
+    dialogue = bytes.fromhex('6b262824060700118605010101a019601780020780a109060704000001003201be06280406025101')
+    tcap = der(b'\x62', der(b'\x48', bytes.fromhex('a1b2c3d4')) + dialogue + der(b'\x6c', invoke))
+    assert len(tcap) < 256
+    sccp = bytes.fromhex('090003070b044364000a044314000a') + bytes([len(tcap)]) + tcap
+    return _m3ua_session('10.20.8.1', '10.20.8.2', 1781049700.0, [(3, sccp)],
+                         tags=(0x69696969, 0x6a6a6a6a), tsn=600)
+
+
 def main():
     outpath = sys.argv[1] if len(sys.argv) > 1 else 'pcap/m3ua_synthetic.pcap'
     out = legacy()
@@ -862,6 +890,7 @@ def main():
     out += sec_m3ua_mixed_si()
     out += sec_m3ua_unknown_si()
     out += sec_m3ua_bad_data()
+    out += sec_camel_long_forms()
     with open(outpath, 'wb') as f:
         f.write(out)
     print('Created ' + outpath)

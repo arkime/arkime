@@ -1,0 +1,61 @@
+---
+# Copyright Andy Wick
+# SPDX-License-Identifier: Apache-2.0
+#
+# fuzzloch rules, see [fuzz] in config.test.ini. Expressions on internal fields call their getCb.
+version: 1
+rules:
+  - name: "fuzz dns.host"
+    when: "beforeFinalSave"
+    expression: 'dns.host == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz host.dns.nameserver"
+    when: "beforeFinalSave"
+    expression: 'host.dns.nameserver == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz host.dns.mailserver"
+    when: "beforeFinalSave"
+    expression: 'host.dns.mailserver == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz dns.puny"
+    when: "beforeFinalSave"
+    expression: 'dns.puny == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz dns.status"
+    when: "beforeFinalSave"
+    expression: 'dns.status == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz dns.opcode"
+    when: "beforeFinalSave"
+    expression: 'dns.opcode == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz dns.query.type"
+    when: "beforeFinalSave"
+    expression: 'dns.query.type == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz dns.query.class"
+    when: "beforeFinalSave"
+    expression: 'dns.query.class == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz dns.query.host"
+    when: "beforeFinalSave"
+    expression: 'dns.query.host == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+

@@ -192,9 +192,14 @@ LOCAL void rdp_parse_mcs_connect(ArkimeSession_t *session, BSB *bsb)
 
     for (int i = 0; i < remaining - 4; i++) {
         if (ptr[i] == 0x44 && ptr[i + 1] == 0x75 && ptr[i + 2] == 0x63 && ptr[i + 3] == 0x61) {
-            // Found "Duca" - user data starts after
+            // Found "Duca", then a PER length of 1 or 2 bytes before the user data blocks
+            int pos = i + 4;
+            if (pos < remaining)
+                pos += (ptr[pos] & 0x80) ? 2 : 1;
+            if (pos >= remaining)
+                break;
             BSB gccBsb;
-            BSB_INIT(gccBsb, ptr + i + 4, remaining - i - 4);
+            BSB_INIT(gccBsb, ptr + pos, remaining - pos);
             rdp_parse_gcc_user_data(session, &gccBsb);
             break;
         }

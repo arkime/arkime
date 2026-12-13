@@ -173,15 +173,19 @@ void arkime_plugin_init()
 {
     chad_plugin_num = arkime_plugins_register("chad", TRUE);
 
-    chad_http_num = arkime_field_by_exp("http.request.chad");
-    if (chad_http_num == -1) {
-        CONFIGEXIT("Add 'chad=type:string;count:true;' to the '[headers-http-request]' section of the config.ini file");
-    }
+    // An existing [headers-http-request] or [headers-email] chad entry is reused
+    chad_http_num = arkime_field_define("http", "termfield",
+                                        "http.request.chad", "http.request.chad", "http.request-chad",
+                                        "Request header chad",
+                                        ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                        "aliases", "[\"http.chad\"]",
+                                        (char *)NULL);
 
-    chad_email_num = arkime_field_by_exp("email.chad");
-    if (chad_email_num == -1) {
-        CONFIGEXIT("Add 'chad=type:string;count:true;' to the '[headers-email]' section of the config.ini file");
-    }
+    chad_email_num = arkime_field_define("email", "termfield",
+                                         "email.chad", "email.chad", "email.header-chad",
+                                         "Email header chad",
+                                         ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                         (char *)NULL);
 
     LOG("chad plugin num = %d", chad_plugin_num);
 
