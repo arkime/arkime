@@ -5,7 +5,7 @@
 # Capture starts slowly under the sanitizers, so most checks are queued and run by
 # runQueued() at the end: expressions that load share one capture run, each load
 # error needs a run of its own, and those runs go in parallel, one per cpu.
-use Test::More tests => 220;
+use Test::More tests => 224;
 use JSON;
 use POSIX ();
 use strict;
@@ -356,6 +356,25 @@ pcapTags("http-content-zip.pcap", [
     ok($tags->{"rv2-r4"}, "two shortcuts in a list");
 });
 triggers('cert.alt == *.example.com', 'cert.alt:tail:.example.com');
+
+# Rules with the same shortcut or the same list, in any order, share one ip set
+{
+    my $yaml = "";
+    for my $i (0 .. 49) {
+        $yaml .= ruleYaml("sc$i", "afterClassify", 'ip.dst == $internal', tag => "sc$i");
+        $yaml .= ruleYaml("ls$i", "afterClassify", $i % 2 ? 'ip.dst == [10.0.0.2, 192.0.2.0/24, 10.0.0.0/8, 10.0.0.2]' : 'ip.dst == [10.0.0.0/8, 10.0.0.2, 192.0.2.0/24]', tag => "ls$i");
+    }
+    $yaml .= ruleYaml("other", "afterClassify", 'ip.dst == [192.0.2.0/24, 198.51.100.0/24]', tag => "other");
+    queueRun($yaml, "http-content-zip.pcap", 1, sub {
+        my ($out) = @_;
+        my %tags;
+        $tags{$_} = 1 for map { @{from_json("[$_]")} } ($out =~ /"tags":\[([^\]]*)\]/g);
+        is(scalar(grep { $tags{"sc$_"} } (0 .. 49)), 50, "50 rules sharing a shortcut all match");
+        is(scalar(grep { $tags{"ls$_"} } (0 .. 49)), 50, "50 rules sharing a list all match");
+        ok(!$tags{other}, "a different list isn't shared");
+        like($out, qr/Built 3 ip sets for the rules, shared 98 times/, "one ip set for each different list");
+    });
+}
 
 # More than the 32 rules the seen list holds before using a hash, each indexed under 3 overlapping cidrs
 # that all match 10.0.0.2, ops and logs must run once per rule

@@ -1935,7 +1935,13 @@ typedef struct {
 typedef struct {
     patricia_tree_t     *tree4;
     patricia_tree_t     *tree6;
+    int                  refs;      // rules sharing it, the last one frees it
 } RV2IpSet_t;
+
+// While the rules load, rules with the same ip list share one set
+LOCAL GHashTable *rv2IpSets;
+LOCAL int         rv2IpSetsBuilt;
+LOCAL int         rv2IpSetsShared;
 
 typedef struct {
     char               *filter;
@@ -2398,11 +2404,97 @@ LOCAL gboolean rv2_strset_match(const RV2StrSet_t *set, const char *str)
     return FALSE;
 }
 /******************************************************************************/
+LOCAL void rv2_ip_str(const RV2Value_t *value, char *str)
+{
+    if (value->family == 4)
+        inet_ntop(AF_INET, value->ip.s6_addr + 12, str, INET6_ADDRSTRLEN);
+    else
+        inet_ntop(AF_INET6, &value->ip, str, INET6_ADDRSTRLEN);
+    snprintf(str + strlen(str), 5, "/%u", value->bits);
+}
+/******************************************************************************/
+LOCAL int rv2_strp_cmp(const void *a, const void *b)
+{
+    return strcmp(*(char *const *)a, *(char *const *)b);
+}
+/******************************************************************************/
+// The sorted, deduped list, shortcuts by name since their ips can't change during a load
+LOCAL char *rv2_ipset_key(const RV2Value_t *values, int nvalues)
+{
+    GPtrArray *strs = g_ptr_array_new_with_free_func(g_free);
+    for (int v = 0; v < nvalues; v++) {
+        if (values[v].kind == RV2_VAL_NETS) {
+            g_ptr_array_add(strs, g_strdup(values[v].spec));
+        } else {
+            char str[INET6_ADDRSTRLEN + 5];
+            rv2_ip_str(&values[v], str);
+            g_ptr_array_add(strs, g_strdup(str));
+        }
+    }
+    g_ptr_array_sort(strs, rv2_strp_cmp);
+
+    GString *key = g_string_new(NULL);
+    for (guint i = 0; i < strs->len; i++) {
+        const char *str = g_ptr_array_index(strs, i);
+        if (i > 0 && strcmp(str, g_ptr_array_index(strs, i - 1)) == 0)
+            continue;
+        g_string_append(key, str);
+        g_string_append_c(key, ';');
+    }
+    g_ptr_array_free(strs, TRUE);
+    return g_string_free(key, FALSE);
+}
+/******************************************************************************/
+LOCAL void rv2_ipset_unref(RV2IpSet_t *set)
+{
+    if (--set->refs > 0)
+        return;
+    Destroy_Patricia(set->tree4, NULL);
+    Destroy_Patricia(set->tree6, NULL);
+    g_free(set);
+}
+/******************************************************************************/
+// Before the rules load
+void arkime_rulesv2_share_start()
+{
+    rv2IpSets = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, (GDestroyNotify)rv2_ipset_unref);
+    rv2IpSetsBuilt = rv2IpSetsShared = 0;
+}
+/******************************************************************************/
+// After the rules load and before they are used, only their progs hold the sets after
+void arkime_rulesv2_share_end()
+{
+    if (!rv2IpSets)
+        return;
+    if (config.debug)
+        LOG("Built %d ip sets for the rules, shared %d times", rv2IpSetsBuilt, rv2IpSetsShared);
+    g_hash_table_destroy(rv2IpSets);
+    rv2IpSets = NULL;
+}
+/******************************************************************************/
 LOCAL RV2IpSet_t *rv2_ipset_new(const RV2Value_t *values, int nvalues)
 {
+    char *key = NULL;
+    if (rv2IpSets) {
+        key = rv2_ipset_key(values, nvalues);
+        RV2IpSet_t *set = g_hash_table_lookup(rv2IpSets, key);
+        if (set) {
+            g_free(key);
+            set->refs++;
+            rv2IpSetsShared++;
+            return set;
+        }
+    }
+
     RV2IpSet_t *set = g_new0(RV2IpSet_t, 1);
+    set->refs = 1;
     set->tree4 = New_Patricia(32);
     set->tree6 = New_Patricia(128);
+    rv2IpSetsBuilt++;
+    if (key) {
+        set->refs++;
+        g_hash_table_insert(rv2IpSets, key, set);
+    }
 
     for (int v = 0; v < nvalues; v++) {
         if (values[v].kind == RV2_VAL_NETS) {
@@ -2415,15 +2507,8 @@ LOCAL RV2IpSet_t *rv2_ipset_new(const RV2Value_t *values, int nvalues)
             continue;
         }
         char str[INET6_ADDRSTRLEN + 5];
-        if (values[v].family == 4) {
-            inet_ntop(AF_INET, values[v].ip.s6_addr + 12, str, INET6_ADDRSTRLEN);
-            snprintf(str + strlen(str), 5, "/%u", values[v].bits);
-            make_and_lookup(set->tree4, str);
-        } else {
-            inet_ntop(AF_INET6, &values[v].ip, str, INET6_ADDRSTRLEN);
-            snprintf(str + strlen(str), 5, "/%u", values[v].bits);
-            make_and_lookup(set->tree6, str);
-        }
+        rv2_ip_str(&values[v], str);
+        make_and_lookup(values[v].family == 4 ? set->tree4 : set->tree6, str);
     }
     return set;
 }
@@ -2480,9 +2565,7 @@ LOCAL void rv2_const_free(RV2Const_t *k)
         g_free(k->sset);
         break;
     case RV2_K_IPSET:
-        Destroy_Patricia(k->ipset->tree4, NULL);
-        Destroy_Patricia(k->ipset->tree6, NULL);
-        g_free(k->ipset);
+        rv2_ipset_unref(k->ipset);
         break;
     case RV2_K_BPF:
         for (int d = 0; d < ARKIME_DLT_MAX; d++) {

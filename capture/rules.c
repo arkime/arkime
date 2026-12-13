@@ -2007,6 +2007,7 @@ LOCAL void arkime_rules_load(char **names)
         g_strfreev(old);
     }
     arkime_nets_rules_unuse();
+    arkime_rulesv2_share_start();
 
     for (int t = 0; t < ARKIME_RULE_TYPE_NUM; t++) {
         if (!loading.rules[t])
@@ -2087,6 +2088,7 @@ LOCAL void arkime_rules_load(char **names)
         ARKIME_TYPE_FREE(ArkimeRulePending_t, rp);
     }
     g_ptr_array_free(pending, TRUE);
+    arkime_rulesv2_share_end();
 
     for (guint p = 0; p < parents->len; p++)
         arkime_rules_parser_free_node(g_ptr_array_index(parents, p));

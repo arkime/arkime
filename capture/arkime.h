@@ -2121,6 +2121,8 @@ void arkime_rulesv2_explain(const ArkimeRulesV2Prog_t *prog, ArkimeSession_t *se
 void arkime_rulesv2_recompile(ArkimeRulesV2Prog_t *prog, const char *filename);
 void arkime_rulesv2_disassemble(const ArkimeRulesV2Prog_t *prog, GString *out);
 void arkime_rulesv2_prog_free(ArkimeRulesV2Prog_t *prog);
+void arkime_rulesv2_share_start();
+void arkime_rulesv2_share_end();
 
 typedef enum {
     ARKIME_RULESV2_TRIGGER_ANY,         // any new value
