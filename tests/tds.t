@@ -9,11 +9,13 @@ my $real  = "file=*/pcap/tds7.pcap";
 
 sub tds {
     my ($count, $expression) = @_;
+    local $Test::Builder::Level = $Test::Builder::Level + 1;
     countTest($count, "date=-1&expression=" . uri_escape("$files&&$expression"));
 }
 
 sub tds7 {
     my ($count, $expression) = @_;
+    local $Test::Builder::Level = $Test::Builder::Level + 1;
     countTest($count, "date=-1&expression=" . uri_escape("$real&&$expression"));
 }
 

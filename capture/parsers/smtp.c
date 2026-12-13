@@ -253,13 +253,13 @@ LOCAL char *smtp_gformat(char *format)
     return format;
 }
 /******************************************************************************/
-LOCAL void smtp_email_add_encoded(ArkimeSession_t *session, int pos, char *string, int len)
+LOCAL void smtp_email_decode_encoded(ArkimeSession_t *session, int pos, const char *string, char *copy, int len)
 {
     /* Decode this nightmare - https://www.rfc-editor.org/rfc/rfc2047.txt */
     /* =?charset?encoding?encoded-text?= */
 
     char  output[0xfff];
-    char *str = string;
+    char *str = copy;
     char *end = str + len;
     GError  *error = 0;
     gsize    bread, bwritten, olen;
@@ -385,6 +385,14 @@ LOCAL void smtp_email_add_encoded(ArkimeSession_t *session, int pos, char *strin
         return;
     }
     arkime_field_string_add(pos, session, output, BSB_LENGTH(bsb), TRUE);
+}
+/******************************************************************************/
+// Decoding works in place, so the fallbacks that save the text as sent get the original
+LOCAL void smtp_email_add_encoded(ArkimeSession_t *session, int pos, char *string, int len)
+{
+    char *copy = g_strndup(string, len);
+    smtp_email_decode_encoded(session, pos, string, copy, len);
+    g_free(copy);
 }
 /******************************************************************************/
 LOCAL void smtp_parse_email_addresses(int field, ArkimeSession_t *session, char *data, int len)

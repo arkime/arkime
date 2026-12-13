@@ -50,6 +50,11 @@ Fragments inside tunnels:
     whose control message comes after the fragment that is given up on, the
     session's first packet is still the fragment's
 
+Control and newer encapsulations:
+  - erspan3: ERSPAN Type III in GRE, with and without the platform subheader
+  - gtp_control: GTPv2-C, GTPv1-C and GTP' echo requests and responses
+  - nsh_next_protocols: NSH carrying IPv6, Ethernet, NSH and MPLS
+
 Run from the tests directory:  python3 gen/gen_tunnel_synthetic.py
 """
 
@@ -853,6 +858,70 @@ def sec_frags_given_up():
     return out
 
 
+def sec_erspan3():
+    """ERSPAN Type III in GRE (protocol 0x22eb), vlan 182, one with the 8 byte platform
+    specific subheader (the O bit). Expect two icmp sessions with vlan 182."""
+    t0 = 1765001000
+    frames = []
+    for i, platform in enumerate((None, struct.pack('>II', 3 << 26, 0x00001234))):
+        inner = _eth(MAC_SERVER, MAC_CLIENT, 0x0800,
+                     _ip4_raw('192.168.182.%d' % (1 + 2 * i), '192.168.182.%d' % (2 + 2 * i), 1,
+                              _icmp_echo(b'erspan3', ident=0x182, sequence=i)))
+        erspan = struct.pack('>HHIHH', 0x2000 | 182, 0x0100 | i, 0x12345678, 0,
+                             (0x0001 if platform else 0) | (3 << 1))  # granularity 3, O bit
+        erspan += platform or b''
+        frames.append((t0 + i, _eth_ip('10.9.182.1', '10.9.182.2', MAC_CLIENT, MAC_SERVER,
+                                       47, _gre(0x22eb, erspan + inner, sequence=i))))
+    return b''.join(rec(t, 0, f) for t, f in frames)
+
+
+def sec_gtp_control():
+    """GTP control messages, which only add the gtp protocol: GTPv2-C and GTPv1-C echo
+    request and response on 2123, and a GTP' (version 0) echo request and response on 3386"""
+    t0 = 1765001100
+    v2req = struct.pack('>BBHI', 0x40, 1, 9, 0x00000100) + struct.pack('>BHBB', 3, 1, 0, 7)
+    v2rsp = struct.pack('>BBHI', 0x40, 2, 9, 0x00000100) + struct.pack('>BHBB', 3, 1, 0, 9)
+    v1req = struct.pack('>BBHIHBB', 0x32, 1, 4, 0, 0x0101, 0, 0)
+    v1rsp = struct.pack('>BBHIHBB', 0x32, 2, 6, 0, 0x0101, 0, 0) + struct.pack('>BB', 14, 7)
+    v0req = struct.pack('>BBHH', 0x0f, 1, 0, 0x0201)
+    v0rsp = struct.pack('>BBHH', 0x0f, 2, 2, 0x0201) + struct.pack('>BB', 14, 7)
+    pkts = [
+        _udp4('10.9.183.1', '10.9.183.2', MAC_CLIENT, MAC_SERVER, 2123, 2123, v2req),
+        _udp4('10.9.183.2', '10.9.183.1', MAC_SERVER, MAC_CLIENT, 2123, 2123, v2rsp),
+        _udp4('10.9.183.3', '10.9.183.4', MAC_CLIENT, MAC_SERVER, 2123, 2123, v1req),
+        _udp4('10.9.183.4', '10.9.183.3', MAC_SERVER, MAC_CLIENT, 2123, 2123, v1rsp),
+        _udp4('10.9.183.5', '10.9.183.6', MAC_CLIENT, MAC_SERVER, 3386, 3386, v0req),
+        _udp4('10.9.183.6', '10.9.183.5', MAC_SERVER, MAC_CLIENT, 3386, 3386, v0rsp),
+    ]
+    return b''.join(rec(t0 + i, 0, p) for i, p in enumerate(pkts))
+
+
+def sec_nsh_next_protocols():
+    """NSH whose next protocol is IPv6, Ethernet, NSH and MPLS, each with an echo request inside"""
+    t0 = 1765001200
+
+    def nsh(nextProto, body):
+        return struct.pack('>HBBI', 0x0fc2, 2, nextProto, (190 << 8) | 255) + body   # ttl 63, length 2, md type 2
+
+    src6, dst6 = '2001:db8:190::1', '2001:db8:190::2'
+    echo6 = struct.pack('>BBHHH', 128, 0, 0, 0x190, 1) + b'nsh ipv6'
+    pseudo = (socket.inet_pton(socket.AF_INET6, src6) + socket.inet_pton(socket.AF_INET6, dst6) +
+              struct.pack('>IxxxB', len(echo6), 58))
+    echo6 = echo6[:2] + struct.pack('>H', _csum(pseudo + echo6)) + echo6[4:]
+
+    def ip4(n):
+        return _ip4_raw('192.168.190.%d' % (2 * n + 1), '192.168.190.%d' % (2 * n + 2), 1,
+                        _icmp_echo(b'nsh', ident=0x190, sequence=n))
+
+    bodies = [
+        nsh(2, _ip6_raw(src6, dst6, 58, echo6)),
+        nsh(3, _eth(MAC_SERVER, MAC_CLIENT, 0x0800, ip4(1))),
+        nsh(4, nsh(1, ip4(2))),
+        nsh(5, _mpls(190, ip4(3), ttl=64)),
+    ]
+    return b''.join(rec(t0 + i, 0, _eth(MAC_SERVER, MAC_CLIENT, 0x894f, b)) for i, b in enumerate(bodies))
+
+
 # ---------------------------------------------------------------------------
 
 def _at(blob, start):
@@ -901,6 +970,9 @@ def main():
     out += sec_frags_in_tunnels()
     out += sec_frags_tiny()
     out += sec_frags_given_up()
+    out += sec_erspan3()
+    out += sec_gtp_control()
+    out += sec_nsh_next_protocols()
     with open(outpath, 'wb') as f:
         f.write(out)
     print('Created ' + outpath)

@@ -50,6 +50,11 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4569 Capture waits for the dbUrl startup writes before reading packets, a slow Postgres lost the size and last packet time of the first files
   - #4573 Lua and Python script mistakes that exited or crashed capture are now errors the script can catch, including using a session object or memoryview kept after it was freed
   - #4573 The same function registered twice for one classifier runs once, fix crash with a first tag longer than 16384 bytes
+  - #4578 The chad plugin no longer needs chad entries in [headers-http-request] and [headers-email]
+  - #4578 Fix RDP client name, keyboard layout and client build not being parsed from the MCS Connect Initial
+  - #4578 Fix ES-IS packets not being recognized
+  - #4578 Fix SMTP subjects in an unknown charset not being saved as sent
+  - #4578 Fix an HTTP cookie without an = being merged into the next cookie name
 
 7.0.0-rc2 2026/12/10
 ## Breaking

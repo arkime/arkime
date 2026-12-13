@@ -8,22 +8,23 @@ my $files = "file=*/pcap/ot_synthetic.pcap";
 
 sub ot {
     my ($count, $expression) = @_;
+    local $Test::Builder::Level = $Test::Builder::Level + 1;
     countTest($count, "date=-1&expression=" . uri_escape("$files&&$expression"));
 }
 
 ################################################################################
 # IEC 60870-5-104
-    ot(5, "protocols == iec104");
+    ot(6, "protocols == iec104");
 
 # iec104.apdu
-    ot(4, "iec104.apdu == I");
+    ot(5, "iec104.apdu == I");
     ot(2, "iec104.apdu == S");
-    ot(4, "iec104.apdu == U");
+    ot(5, "iec104.apdu == U");
     ot(1, "iec104.apdu.cnt == 3");
 
 # iec104.func, the U format functions
-    ot(4, 'iec104.func == "STARTDT act"');
-    ot(1, 'iec104.func == "STARTDT con"');
+    ot(5, 'iec104.func == "STARTDT act"');
+    ot(2, 'iec104.func == "STARTDT con"');
     ot(1, 'iec104.func == "TESTFR act"');
     ot(1, 'iec104.func == "TESTFR con"');
     ot(1, 'iec104.func == "STOPDT act"');
@@ -31,43 +32,43 @@ sub ot {
     ot(1, "iec104.func.cnt == 6");
 
 # iec104.typeid
-    ot(1, "iec104.typeid == 1");    # M_SP_NA_1
-    ot(1, "iec104.typeid == 11");   # M_ME_NB_1
-    ot(1, "iec104.typeid == 13");   # M_ME_NC_1
-    ot(1, "iec104.typeid == 45");   # C_SC_NA_1
-    ot(1, "iec104.typeid == 100");  # C_IC_NA_1
-    ot(1, "iec104.typeid == 101");  # C_CI_NA_1
-    ot(1, "iec104.typeid == 102");  # C_RD_NA_1
-    ot(1, "iec104.typeid == 103");  # C_CS_NA_1
+    ot(2, "iec104.typeid == 1");    # M_SP_NA_1
+    ot(2, "iec104.typeid == 11");   # M_ME_NB_1
+    ot(2, "iec104.typeid == 13");   # M_ME_NC_1
+    ot(2, "iec104.typeid == 45");   # C_SC_NA_1
+    ot(2, "iec104.typeid == 100");  # C_IC_NA_1
+    ot(2, "iec104.typeid == 101");  # C_CI_NA_1
+    ot(2, "iec104.typeid == 102");  # C_RD_NA_1
+    ot(2, "iec104.typeid == 103");  # C_CS_NA_1
     ot(0, "iec104.typeid == 200");
 
 # iec104.typeName
-    ot(1, "iec104.typeName == M_SP_NA_1");
-    ot(1, "iec104.typeName == M_ME_NC_1");
-    ot(1, "iec104.typeName == C_IC_NA_1");
-    ot(1, "iec104.typeName == C_SC_NA_1");
-    ot(1, "iec104.typeName == C_RD_NA_1");
-    ot(2, "iec104.typeName == [M_SP_NA_1, C_IC_NA_1]");
+    ot(2, "iec104.typeName == M_SP_NA_1");
+    ot(2, "iec104.typeName == M_ME_NC_1");
+    ot(2, "iec104.typeName == C_IC_NA_1");
+    ot(2, "iec104.typeName == C_SC_NA_1");
+    ot(2, "iec104.typeName == C_RD_NA_1");
+    ot(3, "iec104.typeName == [M_SP_NA_1, C_IC_NA_1]");
 
 # iec104.cot
-    ot(3, "iec104.cot == 3");       # spontaneous
-    ot(1, "iec104.cot == 5");       # request
-    ot(2, "iec104.cot == 6");       # activation
+    ot(4, "iec104.cot == 3");       # spontaneous
+    ot(2, "iec104.cot == 5");       # request
+    ot(3, "iec104.cot == 6");       # activation
     ot(1, "iec104.cot == 7");       # activation confirmation
     ot(1, "iec104.cot == 20");      # interrogated by station
-    ot(2, 'iec104.cotName == "activation"');
+    ot(3, 'iec104.cotName == "activation"');
     ot(1, 'iec104.cotName == "interrogated by station"');
-    ot(3, 'iec104.cotName == "spontaneous"');
+    ot(4, 'iec104.cotName == "spontaneous"');
 
 # iec104.asduAddr, the common address of the ASDU
-    ot(1, "iec104.asduAddr == 1");
+    ot(2, "iec104.asduAddr == 1");
     ot(1, "iec104.asduAddr == 2");
     ot(1, "iec104.asduAddr == 3");
     ot(1, "iec104.asduAddr == 7");
     ot(1, "iec104.asduAddr.cnt == 2");
 
 # iec104.ioa, with SQ set only the first address is on the wire
-    ot(2, "iec104.ioa == 0");
+    ot(3, "iec104.ioa == 0");
     ot(1, "iec104.ioa == 100");
     ot(1, "iec104.ioa == 1001");
     ot(1, "iec104.ioa == 1002");
@@ -86,7 +87,7 @@ sub ot {
 # A mid stream session with no TCP handshake, which is what nearly all real
 # IEC 104 captures look like
     ot(1, "iec104.asduAddr == 99");
-    ot(1, "iec104.typeid == 36");
+    ot(2, "iec104.typeid == 36");
     ot(1, "iec104.ioa == 7000");
 
 ################################################################################
@@ -244,8 +245,8 @@ sub ot {
     ot(5, "protocols == modbus");
     ot(1, "protocols == dnp3");
     ot(1, "protocols == bacnet");
-    ot(8, "protocols == enip");
-    ot(4, "protocols == cip");
+    ot(9, "protocols == enip");
+    ot(5, "protocols == cip");
     ot(1, "protocols == c1222");
     ot(2, "protocols == ptp");
     ot(1, "protocols == synchrophasor");
@@ -258,7 +259,7 @@ sub ot {
     ot(1, "bacnet.service == read-property");
     ot(1, 'c1222.calledApTitle == "2.16.0.2.0.1"');
     ot(1, 'c1222.securityMode == cleartext');
-    ot(3, "enip.class == Identity");
+    ot(4, "enip.class == Identity");
     ot(2, 's7comm.funcName == "Read Var"');
     ot(2, "s7comm.rosctr == 1");
     ot(1, "s7comm.rosctr == 3");
@@ -268,7 +269,7 @@ sub ot {
 # The OT dashboard's protocol list has to cover everything in this pcap except
 # four sessions: DCE/RPC with a non PROFINET interface UUID, the two BSAP
 # serial framed ones, and the PROFINET cyclic RT frames kept as unknown-ether.
-    ot(57, "protocols == [modbus, dnp3, bacnet, enip, cip, s7comm, s7comm-plus, cotp, opcua, synchrophasor, c1222, omron-fins, ptp, iec104, profinet, profinet-cm, bsap, mms, iccp, hartip]");
+    ot(59, "protocols == [modbus, dnp3, bacnet, enip, cip, s7comm, s7comm-plus, cotp, opcua, synchrophasor, c1222, omron-fins, ptp, iec104, profinet, profinet-cm, bsap, mms, iccp, hartip]");
     ot(4, "protocols != [modbus, dnp3, bacnet, enip, cip, s7comm, s7comm-plus, cotp, opcua, synchrophasor, c1222, omron-fins, ptp, iec104, profinet, profinet-cm, bsap, mms, iccp, hartip]");
 
 ################################################################################

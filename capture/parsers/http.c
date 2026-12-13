@@ -103,21 +103,23 @@ void http_common_parse_cookie(ArkimeSession_t *session, char *cookie, int len)
     char *end = cookie + len;
     while (start < end) {
         while (start < end && isspace((unsigned char) *start)) start++;
-        char *equal = memchr(start, '=', end - start);
-        if (!equal)
-            break;
-        arkime_field_string_add(cookieKeyField, session, start, equal - start, TRUE);
-        start = memchr(equal + 1, ';', end - (equal + 1));
-        if (config.parseCookieValue) {
-            equal++;
-            while (equal < end && isspace((unsigned char) *equal)) equal++;
-            if (equal < end && equal != start)
-                arkime_field_string_add(cookieValueField, session, equal, start ? start - equal : end - equal, TRUE);
+        // A cookie without an = is skipped, not merged into the next cookie name
+        char *semi = memchr(start, ';', end - start);
+        char *cend = semi ? semi : end;
+        char *equal = memchr(start, '=', cend - start);
+        if (equal) {
+            arkime_field_string_add(cookieKeyField, session, start, equal - start, TRUE);
+            if (config.parseCookieValue) {
+                equal++;
+                while (equal < cend && isspace((unsigned char) *equal)) equal++;
+                if (equal < cend)
+                    arkime_field_string_add(cookieValueField, session, equal, cend - equal, TRUE);
+            }
         }
 
-        if (!start)
+        if (!semi)
             break;
-        start++;
+        start = semi + 1;
     }
 }
 /******************************************************************************/

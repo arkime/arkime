@@ -14,6 +14,10 @@ Three DNP3 conversations:
                                      an empty segment, and a segment with a
                                      corrupt data CRC, none of which add a
                                      function code
+  10.0.0.9:33300 -> 10.0.0.10:20000  TCP: junk ahead of a frame, a frame whose
+                                     length is too short, every other function
+                                     code, an unsolicited and an authentication
+                                     response, then bytes with no start bytes
 
 Run from the tests directory:  python3 gen/gen_dnp3_synthetic.py
 
@@ -243,6 +247,31 @@ def packets():
     # And a read the outstation answers in one segment
     master(38, dnp3_frame(CTRL_MASTER_DATA, 10, 1, app(0xc7, FUNC_READ, CLASS_1)))
     outstation(39, dnp3_frame(CTRL_OUTSTATION_DATA, 1, 10, app(0xc7, FUNC_RESPONSE, IIN_NONE)))
+
+    # ---- TCP, bytes between frames and every other function code --------
+    c, s = '10.0.0.9', '10.0.0.10'
+    cport = 33300
+    cseq, sseq = 5000, 6000
+
+    at(40, tcp(cm, sm, c, s, cport, DNP3_PORT, cseq, 0, 0x02))
+    cseq += 1
+    at(41, tcp(sm, cm, s, c, DNP3_PORT, cport, sseq, cseq, 0x12))
+    sseq += 1
+    at(42, tcp(cm, sm, c, s, cport, DNP3_PORT, cseq, sseq, 0x10))
+
+    master(43, dnp3_frame(CTRL_MASTER_DATA, 10, 1, app(0xc8, FUNC_READ, CLASS_0)))
+    # Junk ahead of a frame, then a frame whose length is under the 5 it must be
+    master(44, b'junk' + dnp3_frame(CTRL_MASTER_DATA, 10, 1, app(0xc9, 0x03)))
+    short = bytes([0x05, 0x64, 0x03, CTRL_MASTER_DATA]) + struct.pack('<HH', 10, 1)
+    master(45, short + dnp3_crc(short) + dnp3_frame(CTRL_MASTER_DATA, 10, 1, app(0xca, 0x04)))
+    seq = 0xcb
+    for func in [0x00] + list(range(0x05, 0x0d)) + list(range(0x0e, 0x22)):
+        master(46, dnp3_frame(CTRL_MASTER_DATA, 10, 1, app(0xc0 | (seq & 0x0f), func)))
+        seq += 1
+    outstation(47, dnp3_frame(CTRL_OUTSTATION_DATA, 1, 10, app(0xf0, 0x82, IIN_NONE)))
+    outstation(48, dnp3_frame(CTRL_OUTSTATION_DATA, 1, 10, app(0xc1, 0x83, IIN_NONE)))
+    # Trailing bytes with no start bytes in them
+    master(49, b'no start bytes here')
 
     return out
 
