@@ -8,6 +8,7 @@ my $files = "file=*/pcap/storage_synthetic.pcap";
 
 sub st {
     my ($count, $expression) = @_;
+    local $Test::Builder::Level = $Test::Builder::Level + 1;
     countTest($count, "date=-1&expression=" . uri_escape("$files&&$expression"));
 }
 
