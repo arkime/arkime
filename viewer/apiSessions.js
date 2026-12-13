@@ -3296,6 +3296,7 @@ class SessionAPIs {
         basedir: '/',
         hidePackets,
         customViews: internals.customViews,
+        disableDetectionsUI: internals.disableDetectionsUI || req.user.getPermission('hideDetections') === true,
         reqFields: Config.headers('headers-http-request'),
         resFields: Config.headers('headers-http-response'),
         emailFields: Config.headers('headers-email')
@@ -3977,6 +3978,7 @@ class SessionAPIs {
         order: w.order === 'asc' ? 'asc' : (w.order === 'desc' ? 'desc' : defaultOrder),
         orderBy: w.orderBy === 'key' ? 'key' : 'value',
         expression: ArkimeUtil.isString(w.expression) && w.expression.length > 0 ? w.expression : undefined,
+        dashboardExpression: ArkimeUtil.isString(w.dashboardExpression) && w.dashboardExpression.length > 0 ? w.dashboardExpression : undefined,
         // viewMode/metricType are owned by the client; the response only echoes
         // sensible field-based defaults for the legacy fields-string callers.
         viewMode: metadata.viewMode,
@@ -4562,18 +4564,21 @@ class SessionAPIs {
       // cache) one base query per distinct combined expression so widgets that share
       // a filter — or use none — don't rebuild the query.
       const queryCache = new Map();
-      const globalExpression = req.query.expression;
+      const and = (a, b) => a && b ? `(${a}) && (${b})` : (a || b);
 
       // the base query (shared, never changed) for a widget's local filter;
-      // widgets with the same filter share one build
-      const widgetBaseQuery = (expression) => {
-        if (!expression) { return query; } // reuse the global base query
-        const combined = globalExpression ? `(${globalExpression}) && (${expression})` : expression;
-        if (!queryCache.has(combined)) {
-          const override = { ...req.query, expression: combined };
-          queryCache.set(combined, BuildQuery.buildPromise(req, override).then(built => built.query));
+      // widgets with the same filter share one build. A dashboard's widget
+      // filters only use system shortcuts, like its own filter
+      const widgetBaseQuery = (spec) => {
+        if (!spec.expression && !spec.dashboardExpression) { return query; } // reuse the global base query
+        const expression = and(req.query.expression, spec.expression);
+        const dashboardExpression = and(req.query.dashboardExpression, spec.dashboardExpression);
+        const key = JSON.stringify([expression, dashboardExpression]);
+        if (!queryCache.has(key)) {
+          const override = { ...req.query, expression, dashboardExpression };
+          queryCache.set(key, BuildQuery.buildPromise(req, override).then(built => built.query));
         }
-        return queryCache.get(combined);
+        return queryCache.get(key);
       };
 
       // A widget asked for twice (the same search but for its id: a ${var}
@@ -4610,7 +4615,7 @@ class SessionAPIs {
             return;
           }
 
-          const wquery = structuredClone(await widgetBaseQuery(spec.expression));
+          const wquery = structuredClone(await widgetBaseQuery(spec));
           wquery._source = false;
           wquery.size = 0;
           delete wquery.sort;

@@ -227,7 +227,7 @@ function node2Prefixes (node) {
   if (!p) {
     p = { sessions: node2SessionsPrefix(node), cluster: node2ClusterPrefix(node) };
     p.res = [
-      [new RegExp('(index":\\s*|[,{]|  )"' + p.cluster + '(stats|dstats|sequence|files|history)', 'g'), '$1"MULTIPREFIX_$2'],
+      [new RegExp('(index":\\s*|[,{]|  )"' + p.cluster + '(stats|dstats|sequence|files|history|detections)', 'g'), '$1"MULTIPREFIX_$2'],
       [new RegExp('(index":\\s*)"' + p.cluster + '(fields_v[1-4][0-9]?)"', 'g'), '$1"MULTIPREFIX_$2"'],
       [new RegExp('(index":\\s*|[,{]|  )"' + p.sessions + '(sessions3|users)', 'g'), '$1"MULTIPREFIX_$2']
     ];
@@ -1481,6 +1481,7 @@ app.post(['/:index/:type/:id/_update', '/:index/_update/:id'], async (req, res) 
       id,
       timeout: '10m'
     };
+    if (['true', 'wait_for', 'false'].includes(req.query.refresh)) { params.refresh = req.query.refresh; }
 
     try {
       const client = clusterDbs[node]?.client && isClusterDbPath(req.path) ? clusterDbs[node].client : clients[node];

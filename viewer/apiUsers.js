@@ -20,6 +20,7 @@ class UserAPIs {
     clone.canUpload = internals.allowUploads && user.hasRole(internals.uploadRoles);
     clone.canViewConfig = ViewConfig.allowed(user);
     clone.canAckFeatherprint = user.hasRole(internals.featherprintAckRoles);
+    clone.canTriageDetections = user.hasRole(internals.detectionsTriageRoles);
 
     // If no settings, use defaults
     if (clone.settings === undefined) { clone.settings = internals.settingDefaults; }

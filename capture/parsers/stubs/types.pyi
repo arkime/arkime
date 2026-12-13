@@ -11,6 +11,7 @@ ArkimePacketBatch = Any  # Batch handle for packet processing
 ArkimePacket = Any    # Packet handle, use with arkime_packet.get()/set()
 ArkimeParserBuf = Any  # Parser buffer handle for buffered parsing
 ArkimeHttpServer = Any  # Http server handle from arkime_http.create_server()
+ArkimeNets = Any      # Set of networks from arkime.nets(), added in 7.0
 memoryview = Any      # Read-only packet bytes, only valid during callback
 
 # === Callback types ===
@@ -104,6 +105,17 @@ Args:
 Returns:
     -1: Stop calling this callback for this session
     anything else: Keep calling
+"""
+
+EventCb = Callable[..., None]
+"""
+Event callback. Called on the packet thread each time a parser fires the event, after being
+registered with arkime.on() or arkime.event_subscribe(). Added in 7.0.
+
+Args:
+    session: Opaque session handle, use with arkime_session module methods.
+    The rest are the arguments of the event: str or int, a str keeps bytes that aren't
+    utf-8 with surrogateescape.
 """
 
 HttpResponseCb = Callable[[int, bytes], None]

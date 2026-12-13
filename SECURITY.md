@@ -3,6 +3,8 @@
 The Arkime project takes security very seriously, but any complex software project is going to have some vulnerabilities.
 Please submit any security issues to security@arkime.com, please use [github issues](https://github.com/arkime/arkime/issues) or slack for non security issues.
 
+See [THREAT_MODEL.md](THREAT_MODEL.md) for what each user restriction is meant to stop, and what is by design.
+
 ## Scope
 Examples of security items in scope
 

@@ -24,6 +24,16 @@
 // Only track DELETE, GET, HEAD, POST, PUT, CONNECT, OPTIONS
 #define HTTP_MAX_METHOD 6
 
+// Scans a multipart body for the headers of each part, only for the part header events
+typedef struct {
+    char             boundary[80];    // "--" + boundary
+    char             line[1024];
+    uint16_t         lineLen;
+    uint16_t         part;
+    uint8_t          boundaryLen;
+    uint8_t          state;
+} HTTPMultipart_t;
+
 typedef struct {
     ArkimeSession_t *session;
     GString         *urlString;
@@ -33,6 +43,8 @@ typedef struct {
     GString         *proxyAuthString;
 
     GString         *valueString[2];
+    GString         *evValue[2];      // Header value being collected for a header event
+    HTTPMultipart_t *multipart[2];
 
     char             header[2][40];
     short            pos[2];
@@ -56,6 +68,12 @@ typedef struct {
     uint16_t         tunnelHttp: 1; // Tunnel bytes looked like http, so a parse error still gets classified
     uint16_t         http2Upgrade: 2; // 1 offered in response headers, 2 switched by a 101
     uint16_t         websocketUpgrade: 2;
+    uint16_t         evWant: 2;       // Sides whose current header has a header event listener
+    uint16_t         evContentType: 2; // Sides whose current header is a content-type to check for multipart
+    uint16_t         clientRequest: 1; // The client side sent a request
+    uint16_t         reqNum;          // Requests seen
+    uint16_t         resNum;          // Final responses seen
+    uint16_t         resEventNum;     // Request number the current response answers
 } HTTPInfo_t;
 
 extern ArkimeConfig_t        config;
@@ -95,6 +113,12 @@ LOCAL  int headerResValue;
 LOCAL  int methodCountFields[HTTP_MAX_METHOD + 1];
 
 LOCAL  int parseHTTPHeaderValueMaxLen;
+
+LOCAL  int requestEvent;
+LOCAL  int responseEvent;
+LOCAL  int headerEvents[2];          // 0 request, 1 response
+LOCAL  int partHeaderEvents[2];      // 0 request, 1 response
+LOCAL  int doneEvents[2];            // 0 request, 1 response
 
 /******************************************************************************/
 void http_common_parse_cookie(ArkimeSession_t *session, char *cookie, int len)
@@ -359,6 +383,248 @@ void http_common_parse_url(ArkimeSession_t *session, char *url, int len)
         }
     }
 }
+/*############################## EVENTS ##############################*/
+/******************************************************************************/
+LOCAL void http_event_header(ArkimeSession_t *session, int event, const char *name, int nameLen, const char *value, int valueLen, int part)
+{
+    char lower[sizeof(((HTTPInfo_t *)0)->header[0])];
+
+    nameLen = MIN(nameLen, (int)sizeof(lower));
+    for (int i = 0; i < nameLen; i++)
+        lower[i] = g_ascii_tolower(name[i]);
+
+    if (part < 0)
+        ARKIME_EVENT_FIRE(event, session, ARKIME_EVENT_STR(lower, nameLen), ARKIME_EVENT_STR(value, valueLen));
+    else
+        ARKIME_EVENT_FIRE(event, session, ARKIME_EVENT_STR(lower, nameLen), ARKIME_EVENT_STR(value, valueLen), ARKIME_EVENT_INT(part));
+}
+/******************************************************************************/
+// A multipart content-type with a part header listener starts the body scan
+LOCAL void http_multipart_start(HTTPMultipart_t **mpp, const char *value, int len)
+{
+    if (len < 10 || g_ascii_strncasecmp(value, "multipart/", 10) != 0)
+        return;
+
+    const char *end = value + len;
+    const char *b = value + 10;
+    for (; b + 9 <= end; b++) {
+        if (g_ascii_strncasecmp(b, "boundary=", 9) == 0)
+            break;
+    }
+    if (b + 9 > end)
+        return;
+    b += 9;
+
+    const char *e;
+    if (b < end && *b == '"') {
+        b++;
+        e = memchr(b, '"', end - b);
+        if (!e)
+            e = end;
+    } else {
+        for (e = b; e < end && *e != ';' && !g_ascii_isspace(*e); e++);
+    }
+
+    HTTPMultipart_t *mp = *mpp;
+    if (e == b || e - b > (int)sizeof(mp->boundary) - 3)
+        return;
+
+    if (!mp)
+        mp = *mpp = ARKIME_TYPE_ALLOC(HTTPMultipart_t);
+
+    mp->boundary[0] = mp->boundary[1] = '-';
+    memcpy(mp->boundary + 2, b, e - b);
+    mp->boundaryLen = e - b + 2;
+    mp->lineLen = 0;
+    mp->part = 0;
+    mp->state = 0;
+}
+/******************************************************************************/
+// Body bytes of a multipart message, fire a part header event for each header of each part
+LOCAL void http_multipart_feed(ArkimeSession_t *session, HTTPMultipart_t *mp, int event, const char *data, int len)
+{
+    enum { MP_BODY, MP_BOUNDARY, MP_HEADERS, MP_DONE };
+
+    const char *end = data + len;
+    while (data < end && mp->state != MP_DONE) {
+        if (mp->state == MP_BODY && mp->lineLen >= mp->boundaryLen) {
+            // This line isn't a boundary, nothing to look at until the next line
+            data = memchr(data, '\n', end - data);
+            if (!data)
+                return;
+            data++;
+            mp->lineLen = 0;
+            continue;
+        }
+
+        const char ch = *data++;
+
+        switch (mp->state) {
+        case MP_BODY:
+            if (ch == '\n') {
+                mp->lineLen = 0;
+                break;
+            }
+            mp->line[mp->lineLen++] = ch;
+            if (mp->lineLen == mp->boundaryLen) {
+                if (memcmp(mp->line, mp->boundary, mp->boundaryLen) == 0) {
+                    mp->state = MP_BOUNDARY;
+                    mp->lineLen = 0;
+                }
+            }
+            break;
+        case MP_BOUNDARY:
+            // Rest of the boundary line, -- right after the boundary is the end of the last part,
+            // only whitespace can follow, anything else means the line just started with it
+            if (ch == '\n') {
+                mp->state = MP_HEADERS;
+                mp->lineLen = 0;
+                mp->part++;
+            } else if (ch == '-' && (mp->lineLen == 0 || (mp->lineLen == 1 && mp->line[0] == '-'))) {
+                mp->line[mp->lineLen++] = ch;
+                if (mp->lineLen == 2)
+                    mp->state = MP_DONE;
+            } else if (ch == ' ' || ch == '\t' || ch == '\r') {
+                mp->line[0] = ' ';
+                mp->lineLen = 2;
+            } else {
+                mp->state = MP_BODY;
+                mp->lineLen = mp->boundaryLen;
+            }
+            break;
+        case MP_HEADERS:
+            if (ch != '\n') {
+                if (mp->lineLen < sizeof(mp->line))
+                    mp->line[mp->lineLen++] = ch;
+                break;
+            }
+
+            if (mp->lineLen > 0 && mp->line[mp->lineLen - 1] == '\r')
+                mp->lineLen--;
+
+            if (mp->lineLen == 0) {
+                mp->state = MP_BODY;
+                break;
+            }
+
+            const char *colon = memchr(mp->line, ':', mp->lineLen);
+            if (colon && colon != mp->line) {
+                const char *value = colon + 1;
+                const char *valueEnd = mp->line + mp->lineLen;
+                while (value < valueEnd && (*value == ' ' || *value == '\t'))
+                    value++;
+                while (valueEnd > value && (valueEnd[-1] == ' ' || valueEnd[-1] == '\t'))
+                    valueEnd--;
+                http_event_header(session, event, mp->line, colon - mp->line, value, valueEnd - value, mp->part);
+            }
+            mp->lineLen = 0;
+            break;
+        }
+    }
+}
+/******************************************************************************/
+// The multipart scan for http2.c, NULL when nothing listens for the part headers or it isn't multipart
+void *http_common_multipart_start(int isRes, const char *contentType, int len)
+{
+    if (!ARKIME_EVENT_HAS_LISTENERS(partHeaderEvents[isRes]))
+        return NULL;
+    HTTPMultipart_t *mp = NULL;
+    http_multipart_start(&mp, contentType, len);
+    return mp;
+}
+/******************************************************************************/
+void http_common_multipart_feed(ArkimeSession_t *session, void *mp, int isRes, const char *data, int len)
+{
+    http_multipart_feed(session, mp, partHeaderEvents[isRes], data, len);
+}
+/******************************************************************************/
+void http_common_multipart_free(void *mp)
+{
+    if (mp)
+        ARKIME_TYPE_FREE(HTTPMultipart_t, mp);
+}
+/******************************************************************************/
+// The header value for this side is complete
+LOCAL void http_event_header_done(ArkimeSession_t *session, HTTPInfo_t *http, int isRes)
+{
+    const int bit = 1 << http->which;
+
+    if (((http->evWant | http->evContentType) & bit) == 0)
+        return;
+
+    const GString *value = http->evValue[http->which];
+    const char    *header = http->header[http->which];
+
+    if (http->evWant & bit)
+        http_event_header(session, headerEvents[isRes], header, strlen(header), value->str, value->len, -1);
+
+    if (http->evContentType & bit)
+        http_multipart_start(&http->multipart[http->which], value->str, value->len);
+
+    http->evWant &= ~bit;
+    http->evContentType &= ~bit;
+    g_string_truncate(http->evValue[http->which], 0);
+}
+/******************************************************************************/
+// Request events only from the client side and response events only from the server side
+// once the client sent a request, so neither side can make the other's events
+LOCAL inline gboolean http_event_side_ok(const HTTPInfo_t *http, int isRes)
+{
+    return isRes ? http->which == 1 && http->clientRequest : http->which == 0;
+}
+/******************************************************************************/
+// The http events, also fired by http2.c so detections see every http version
+void http_common_event_request(ArkimeSession_t *session, const char *method, int methodLen, const char *url, int urlLen,
+                               const char *host, int hostLen, const char *version, int num)
+{
+    if (!ARKIME_EVENT_HAS_LISTENERS(requestEvent))
+        return;
+
+    const char *question = memchr(url, '?', urlLen);
+    int         pathLen = question ? (int)(question - url) : urlLen;
+    char       *path = g_strndup(url, pathLen);
+
+    pathLen = http_percent_decode(path, pathLen);
+
+    ARKIME_EVENT_FIRE(requestEvent, session,
+                      ARKIME_EVENT_STR(method, methodLen),
+                      ARKIME_EVENT_STR(url, urlLen),
+                      ARKIME_EVENT_STR(path, pathLen),
+                      host ? (ArkimeEventArg_t)ARKIME_EVENT_STR(host, hostLen) : ARKIME_EVENT_CSTR(NULL),
+                      ARKIME_EVENT_CSTR(version),
+                      ARKIME_EVENT_INT(num));
+
+    g_free(path);
+}
+/******************************************************************************/
+void http_common_event_response(ArkimeSession_t *session, int status, const char *version, int num)
+{
+    ARKIME_EVENT_FIRE(responseEvent, session, ARKIME_EVENT_INT(status), ARKIME_EVENT_CSTR(version), ARKIME_EVENT_INT(num));
+}
+/******************************************************************************/
+void http_common_event_header(ArkimeSession_t *session, int isRes, const char *name, int nameLen, const char *value, int valueLen)
+{
+    if (ARKIME_EVENT_HAS_LISTENERS(headerEvents[isRes]) && arkime_event_wants_str(headerEvents[isRes], 0, name, nameLen))
+        http_event_header(session, headerEvents[isRes], name, nameLen, value, valueLen, -1);
+}
+/******************************************************************************/
+void http_common_event_done(ArkimeSession_t *session, int isRes, int status, int bodyLen, int num)
+{
+    if (isRes)
+        ARKIME_EVENT_FIRE(doneEvents[1], session, ARKIME_EVENT_INT(status), ARKIME_EVENT_INT(bodyLen), ARKIME_EVENT_INT(num));
+    else
+        ARKIME_EVENT_FIRE(doneEvents[0], session, ARKIME_EVENT_INT(bodyLen), ARKIME_EVENT_INT(num));
+}
+/******************************************************************************/
+LOCAL void http_event_request(ArkimeSession_t *session, const HTTPInfo_t *http, const http_parser *parser, const char *version)
+{
+    const char *method = http_method_str(parser->method);
+
+    http_common_event_request(session, method, strlen(method), http->urlString->str, http->urlString->len,
+                              http->hostString ? http->hostString->str : NULL, http->hostString ? http->hostString->len : 0,
+                              version, http->reqNum);
+}
+/*############################## PARSER ##############################*/
 /******************************************************************************/
 LOCAL int arkime_hp_cb_on_message_begin(http_parser *parser)
 {
@@ -373,6 +639,14 @@ LOCAL int arkime_hp_cb_on_message_begin(http_parser *parser)
     http->inHeader &= ~(1 << http->which);
     http->inValue  &= ~(1 << http->which);
     http->inBody   &= ~(1 << http->which);
+    http->evWant   &= ~(1 << http->which);
+    http->evContentType &= ~(1 << http->which);
+    if (http->evValue[http->which])
+        g_string_truncate(http->evValue[http->which], 0);
+    if (http->multipart[http->which]) {
+        ARKIME_TYPE_FREE(HTTPMultipart_t, http->multipart[http->which]);
+        http->multipart[http->which] = NULL;
+    }
     MD5_Init(&http->md5Ctx[http->which]);
     if (config.supportSha256) {
         g_checksum_reset(http->sha256[http->which]);
@@ -436,6 +710,9 @@ LOCAL int arkime_hp_cb_on_body(http_parser *parser, const char *at, size_t lengt
     if (config.supportSha256) {
         g_checksum_update(http->sha256[http->which], (guchar *)at, length);
     }
+
+    if (http->multipart[http->which])
+        http_multipart_feed(session, http->multipart[http->which], partHeaderEvents[parser->status_code != 0], at, length);
 
     if (pluginsCbs & ARKIME_PLUGIN_HP_OB)
         arkime_plugins_cb_hp_ob(session, parser, at, length);
@@ -528,6 +805,13 @@ LOCAL int arkime_hp_cb_on_message_complete(http_parser *parser)
     // Only an error inside a message is tagged, not junk after a whole one
     http->inHeader &= ~(1 << http->which);
 
+    if (http_event_side_ok(http, parser->status_code != 0)) {
+        if (parser->status_code != 0)
+            ARKIME_EVENT_FIRE(doneEvents[1], session, ARKIME_EVENT_INT(parser->status_code), ARKIME_EVENT_INT(http->bodyLen[http->which]), ARKIME_EVENT_INT(http->resEventNum));
+        else if (parser->http_major < 2)
+            ARKIME_EVENT_FIRE(doneEvents[0], session, ARKIME_EVENT_INT(http->bodyLen[http->which]), ARKIME_EVENT_INT(http->reqNum));
+    }
+
     if (http->inBody & (1 << http->which)) {
         uint8_t digest[MD5_DIGEST_LENGTH];
         char    md5[MD5_DIGEST_LENGTH * 2 + 1];
@@ -570,6 +854,8 @@ LOCAL int arkime_hp_cb_on_header_field(http_parser *parser, const char *at, size
 
     if (http->inValue & (1 << http->which)) {
         http->inValue &= ~(1 << http->which);
+
+        http_event_header_done(session, http, parser->status_code != 0);
 
         http->header[http->which][0] = 0;
 
@@ -644,7 +930,22 @@ LOCAL int arkime_hp_cb_on_header_value(http_parser *parser, const char *at, size
         if (strcmp(lower, "upgrade") == 0 && length >= 9 && strncasecmp((const char *)at, "websocket", 9) == 0) {
             http->websocketUpgrade = 1;
         }
+
+        const int isRes = parser->status_code != 0;
+        if (http_event_side_ok(http, isRes)) {
+            if (ARKIME_EVENT_HAS_LISTENERS(headerEvents[isRes]) && arkime_event_wants_str(headerEvents[isRes], 0, lower, headerLen))
+                http->evWant |= (1 << http->which);
+            if (ARKIME_EVENT_HAS_LISTENERS(partHeaderEvents[isRes]) && strcmp(lower, "content-type") == 0)
+                http->evContentType |= (1 << http->which);
+        }
         g_free(lower);
+    }
+
+    if ((http->evWant | http->evContentType) & (1 << http->which)) {
+        if (!http->evValue[http->which])
+            http->evValue[http->which] = g_string_new_len(at, length);
+        else
+            HTTP_GSTR_APPEND(http->evValue[http->which], at, length);
     }
 
     arkime_plugins_cb_hp_ohv(session, parser, at, length);
@@ -745,6 +1046,9 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
         http_add_value(session, http);
     }
 
+    if (http->inValue & (1 << http->which))
+        http_event_header_done(session, http, parser->status_code != 0);
+
     http->header[0][0] = http->header[1][0] = 0;
 
     if (http->urlString) {
@@ -776,6 +1080,23 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
 
     if (http->hostString) {
         g_string_ascii_down(http->hostString);
+    }
+
+    // Events fire here, with all the headers seen, so a request event has its host
+    if (parser->status_code == 0) {
+        http->reqNum++;
+        if (http->which == 0)
+            http->clientRequest = 1;
+        // Not the PRI preface of http2, which fires its own
+        if (http->urlString && parser->http_major < 2 && http_event_side_ok(http, 0) && ARKIME_EVENT_HAS_LISTENERS(requestEvent))
+            http_event_request(session, http, parser, version);
+    } else {
+        // An interim 1xx response is for the same request as the final response after it
+        const int num = http->resEventNum = http->resNum + 1;
+        if (parser->status_code >= 200)
+            http->resNum = num;
+        if (http_event_side_ok(http, 1))
+            http_common_event_response(session, parser->status_code, version, num);
     }
 
     gboolean truncated = FALSE;
@@ -1044,6 +1365,12 @@ LOCAL void http_free(ArkimeSession_t UNUSED(*session), void *uw)
         g_string_free(http->valueString[0], TRUE);
     if (http->valueString[1])
         g_string_free(http->valueString[1], TRUE);
+    for (int i = 0; i < 2; i++) {
+        if (http->evValue[i])
+            g_string_free(http->evValue[i], TRUE);
+        if (http->multipart[i])
+            ARKIME_TYPE_FREE(HTTPMultipart_t, http->multipart[i]);
+    }
     if (config.supportSha256) {
         g_checksum_free(http->sha256[0]);
         g_checksum_free(http->sha256[1]);
@@ -1085,6 +1412,16 @@ LOCAL void http_classify(ArkimeSession_t *session, const uint8_t *data, int len,
 void arkime_parser_init()
 {
     httpSubParsers = arkime_parsers_get_sub("http");
+
+    // num is the request's number in the session, a response has the num of the request it answers
+    requestEvent        = arkime_event_define("http.request", "method:s,target:s,uri_path:s,host_http:s,version:s,num:i");
+    responseEvent       = arkime_event_define("http.response", "statuscode:i,version:s,num:i");
+    headerEvents[0]     = arkime_event_define("http.request.header", "name:s,value:s");
+    headerEvents[1]     = arkime_event_define("http.response.header", "name:s,value:s");
+    partHeaderEvents[0] = arkime_event_define("http.request.part_header", "name:s,value:s,part:i");
+    partHeaderEvents[1] = arkime_event_define("http.response.part_header", "name:s,value:s,part:i");
+    doneEvents[0]       = arkime_event_define("http.request.done", "bodylen_src:i,num:i");
+    doneEvents[1]       = arkime_event_define("http.response.done", "statuscode:i,bodylen_dst:i,num:i");
 
     static const char *method_strings[] = {
 #define XX(num, name, string) #string,

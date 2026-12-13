@@ -43,6 +43,9 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4573 Python packet set can't change mProtocol, and run_ethernet_cb/run_ip_cb have to be given the callback's packetBytes or a slice of it
   - #4573 A second function registered for the same classifier name, offset and match is called too instead of being dropped, and a number isn't a Lua classifier match
   - #4569 Lua callback directions, HTTP constants and session ports are integers instead of floats, 80 not 80.0
+## Capture/Viewer
+  - #4580 New detections: rules files, Sigma rules, Lua and Python scripts, C code and Suricata alerts (unless suricataDetections=false) raise detections, saved to a new weekly detections index, linked to their sessions and searchable with detection.rule and detection.severity, needs db.pl upgrade
+  - #4580 Detections can also be written to a local file in Suricata eve or ECS form with detectionsFile, forwarded by the primary viewer to a file, syslog, a webhook or a notifier with the detectionsForward settings, and searched across clusters with a multiviewer
 ## Capture
   - #4568 Normalize and sync the Lua and Python script APIs, both now support the same features and handle errors the same way, fix several crashes and a memory leak
   - #4569 Lua body feed callbacks are given the direction, new data:pcre_match_all returns every match
@@ -54,7 +57,21 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4578 Fix RDP client name, keyboard layout and client build not being parsed from the MCS Connect Initial
   - #4578 Fix ES-IS packets not being recognized
   - #4578 Fix SMTP subjects in an unknown charset not being saved as sent
+  - #4580 A client that sends a SYN-ACK before its SYN is no longer saved as the server, and a TLS ServerHello sent before any ClientHello only counts from the server side
   - #4578 Fix an HTTP cookie without an = being merged into the next cookie name
+  - #4580 Detection files in /opt/arkime/etc/detections load without being listed: .rules.yml, .sigma.yml, Lua and Python scripts and C detections built as .so files, Arkime's own are in /opt/arkime/share/detections, disableDetections turns one off
+  - #4580 Rules files raise a detection with detect:, scripts with detect, and scripts have new DNS, TLS, TCP SYN and session events, the http events include HTTP/2
+  - #4580 Sigma rules can use the Zeek, dns, proxy, webserver and firewall log sources, [sigma-fields] maps more fields
+  - #4580 Rules files and Sigma rules can use system ip shortcuts, like ip.dst == $internal or dst_ip|expand: '%internal%', a changed shortcut is used within 5 minutes without a restart
+  - #4580 Rules on ip.src, ip.dst, port.src or port.dst only run for sessions that could match, so thousands of them stay fast
+## Viewer
+  - #4580 New System checkbox on shortcuts, only an admin can change a system shortcut, capture and the dashboards only use system shortcuts, needs db.pl upgrade, which makes the existing unowned and locked shortcuts system shortcuts
+  - #4580 New Detections page to search, group by rule and triage detections, and a Detections dashboard on the Arkime page, detectionsTriageRoles picks who can triage, disableDetectionsUI=true hides them
+  - #4580 The detections notifier sends at most detectionsNotifierMaxPerRun alerts a minute, default 20, then one alert with how many more by rule
+  - #4580 New hideDetections and hideFeatherprint user and role settings hide the Detections and Featherprint pages and APIs, a forced expression doesn't filter detections or Featherprint devices and alerts, needs db.pl upgrade
+  - #4580 Fix a time limit inherited from a role not applying to Featherprint lookups
+## db.pl
+  - #4580 db.pl expire deletes detections older than --detections weeks, default 13
 
 7.0.0-rc2 2026/12/10
 ## Breaking

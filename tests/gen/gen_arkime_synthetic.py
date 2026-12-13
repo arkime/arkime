@@ -93,6 +93,7 @@ Layout:
   - ja4h_edges (1 session, a cookie without = and an Accept-Language of *)
   - dhcp_ja4d_edges (5 sessions, DHCP and DHCPv6 options and message types for JA4D)
   - ntp_ja4n_edges (1 session, a negative poll and one second root delay for JA4N)
+  - tls_client_server_hello (1 session, a client whose first record is a ServerHello)
 
 Run from the tests directory:  python3 gen/gen_arkime_synthetic.py
 main() shifts every section after the legacy() blob so file timestamps never run backwards
@@ -9473,6 +9474,18 @@ def sec_ntp_ja4n_edges():
     ], TS_START)
 
 
+def sec_tls_client_server_hello():
+    # Append a client whose first record is a ServerHello picking TLS_RSA_WITH_RC4_128_SHA
+    # (Ethernet linktype, 10.9.201.1:51010 -> 10.9.201.2:443), the server answers with an
+    # unexpected_message alert. The client isn't the server, expect tls without a tls.cipher
+    # or version
+    hello = b'\x02\x00\x00\x26\x03\x03' + bytes(range(0x60, 0x80)) + b'\x00\x00\x05\x00'
+    return _tcp_session('10.9.201.1', '10.9.201.2', 51010, 443, 1700095000.0, [
+        ('c', b'\x16\x03\x03' + struct.pack('>H', len(hello)) + hello),
+        ('s', b'\x15\x03\x03\x00\x02\x02\x0a'),
+    ])
+
+
 def _max_ts(blob):
     # Latest timestamp among the pcap records in blob (header already stripped for sections)
     pos = 24 if blob[:4] in (b'\xd4\xc3\xb2\xa1', b'\xa1\xb2\xc3\xd4') else 0
@@ -9598,6 +9611,7 @@ def main():
         sec_ja4h_edges(),
         sec_dhcp_ja4d_edges(),
         sec_ntp_ja4n_edges(),
+        sec_tls_client_server_hello(),
     ]:
         if isinstance(blob, float):
             # A section moved to another pcap, keep the time it took so the sections after it don't move

@@ -1105,6 +1105,53 @@ SPDX-License-Identifier: Apache-2.0
         세션을 검색할 수 없고, 관리자는 10,000,000개가 넘는 세션을 검색할 수 없습니다 (이 값은 설정에서 변경할 수 있습니다).
       </p>
 
+      <template v-if="!$constants.DISABLE_DETECTIONS_UI">
+        <hr>
+
+        <!-- DETECTIONS -->
+        <h3 id="detections">
+          <v-icon icon="mdi-shield-alert-outline" />&nbsp;
+          탐지
+        </h3>
+        <p>
+          탐지 페이지에는 규칙 파일, 스크립트, Suricata가 발생시킨 탐지 레코드가 나열됩니다.
+          레코드는 한 규칙의 탐지 하나이며, 레코드가 아직 열려 있는 동안 반복되면 새 레코드를 만드는 대신 그 횟수가 늘어납니다.
+          이 페이지는 검색창에서 선택한 시간 범위를 검색합니다.
+        </p>
+        <dl class="dl-horizontal dl-horizontal-wide">
+          <dt>검색</dt>
+          <dd>
+            레코드에 대한 표현식입니다. 예: <code>severity &gt;= medium &amp;&amp; ip == 10.0.0.0/8</code>.
+            입력하는 동안 필드가 자동 완성되며, <v-icon icon="mdi-arrow-expand" />는 더 큰 편집기를 엽니다.
+            처음에는 <code>status != archived</code>로 시작하므로 보관된 레코드는 숨겨집니다. 모든 레코드를 보려면 지우십시오.
+          </dd>
+          <dt>심각도</dt>
+          <dd>
+            높음, 중간, 낮음, 정보 개수입니다. 하나를 클릭하면 검색에 추가됩니다. 예: <code>severity == high</code>.
+          </dd>
+          <dt>레코드 / 규칙별</dt>
+          <dd>
+            레코드는 각 레코드를 나열합니다. 규칙별은 규칙별로 묶어 레코드 수와 전체 횟수를 보여 줍니다.
+            규칙을 클릭하면 해당 레코드를 볼 수 있습니다.
+          </dd>
+          <dt>세부 정보</dt>
+          <dd>
+            레코드를 펼치면 규칙, 규칙 세트, 범주, 참조, 취약점, MITRE ATT&amp;CK 기법,
+            범위, 식별자, Community ID, 증거, 분류 기록을 볼 수 있습니다.
+            "세션 보기"는 탐지가 발생한 세션으로 세션 페이지를 열며, 옆의 숫자는 그 세션 수입니다.
+          </dd>
+          <dt>분류</dt>
+          <dd>
+            레코드를 선택하여 에스컬레이션, 보관 또는 신규로 표시할 수 있으며, 설명은 선택 사항입니다.
+            분류는 모두가 공유하며 <code>detectionsTriageRoles</code> 중 하나(기본값 arkimeUser)가 필요합니다.
+          </dd>
+        </dl>
+        <p>
+          탐지가 있는 세션에는 <code>detection.id</code>, <code>detection.rule</code>,
+          <code>detection.severity</code> 필드가 있으며, Arkime 페이지의 탐지 대시보드가 이를 차트로 보여 줍니다.
+        </p>
+      </template>
+
       <hr>
 
       <!-- FEATHERPRINT -->
@@ -1754,6 +1801,10 @@ SPDX-License-Identifier: Apache-2.0
           <dd>사용자가 Arkime 통계 탭을 볼 수 있는지 여부</dd>
           <dt>Arkime 파일 페이지 숨기기</dt>
           <dd>사용자가 Arkime 파일 페이지를 볼 수 있는지 여부</dd>
+          <dt>Arkime 탐지 숨기기</dt>
+          <dd>사용자가 탐지 페이지를 볼 수 있는지 여부. 탐지는 강제 식으로 필터링되지 않습니다</dd>
+          <dt>Featherprint 숨기기</dt>
+          <dd>사용자가 Featherprint 페이지를 볼 수 있는지 여부. Featherprint 장치와 경고는 강제 식으로 필터링되지 않습니다</dd>
           <dt>Arkime PCAP 숨기기</dt>
           <dd>세션을 열 때 사용자에게 PCAP 섹션이 보이는지 여부</dd>
           <dt>Arkime PCAP 다운로드 비활성화</dt>
@@ -1919,6 +1970,7 @@ export default {
         savedGraphs: '저장된 그래프',
         connections: '연결 그래프',
         hunt: '사냥(Hunt)',
+        detections: '탐지',
         featherprint: 'Featherprint',
         files: '파일',
         stats: '통계',

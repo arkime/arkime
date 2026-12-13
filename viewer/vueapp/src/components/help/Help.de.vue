@@ -1105,6 +1105,53 @@ SPDX-License-Identifier: Apache-2.0
         Sitzungen durchsuchen, Administratoren nicht mehr als 10.000.000 Sitzungen (diese Werte können in der Konfiguration überschrieben werden).
       </p>
 
+      <template v-if="!$constants.DISABLE_DETECTIONS_UI">
+        <hr>
+
+        <!-- DETECTIONS -->
+        <h3 id="detections">
+          <v-icon icon="mdi-shield-alert-outline" />&nbsp;
+          Erkennungen
+        </h3>
+        <p>
+          Die Seite Erkennungen listet die Erkennungsdatensätze auf, die von Regeldateien, Skripten und Suricata ausgelöst wurden.
+          Ein Datensatz ist eine Erkennung einer Regel; Wiederholungen, solange er noch offen ist, erhöhen seinen Zähler, statt neue Datensätze anzulegen.
+          Die Seite durchsucht den in der Suchleiste gewählten Zeitraum.
+        </p>
+        <dl class="dl-horizontal dl-horizontal-wide">
+          <dt>Suche</dt>
+          <dd>
+            Ein Ausdruck über die Datensätze, zum Beispiel <code>severity &gt;= medium &amp;&amp; ip == 10.0.0.0/8</code>.
+            Felder werden beim Tippen automatisch ergänzt, und <v-icon icon="mdi-arrow-expand" /> öffnet einen größeren Editor.
+            Sie beginnt mit <code>status != archived</code>, sodass archivierte Datensätze ausgeblendet sind; leeren Sie sie, um alle Datensätze zu sehen.
+          </dd>
+          <dt>Schweregrad</dt>
+          <dd>
+            Die Zähler für Hoch, Mittel, Niedrig und Info. Klicken Sie auf einen, um ihn zur Suche hinzuzufügen, zum Beispiel <code>severity == high</code>.
+          </dd>
+          <dt>Datensätze / Nach Regel</dt>
+          <dd>
+            Datensätze listet jeden Datensatz auf. Nach Regel gruppiert sie nach Regel mit der Anzahl der Datensätze und dem Gesamtzähler;
+            klicken Sie auf eine Regel, um ihre Datensätze zu sehen.
+          </dd>
+          <dt>Details</dt>
+          <dd>
+            Klappen Sie einen Datensatz auf, um Regel, Regelsatz, Kategorie, Referenzen, Schwachstellen, MITRE-ATT&amp;CK-Techniken,
+            Geltungsbereich, Kennung, Community ID, Nachweis und Triage-Verlauf zu sehen.
+            „Sitzungen anzeigen“ öffnet die Seite Sitzungen mit den Sitzungen, bei denen er ausgelöst wurde, und die Zahl daneben gibt an, wie viele es sind.
+          </dd>
+          <dt>Triage</dt>
+          <dd>
+            Wählen Sie Datensätze aus und eskalieren, archivieren oder markieren Sie sie als neu, optional mit einem Kommentar.
+            Die Triage ist für alle gemeinsam und erfordert eine der <code>detectionsTriageRoles</code> (Standard arkimeUser).
+          </dd>
+        </dl>
+        <p>
+          Sitzungen mit einer Erkennung haben die Felder <code>detection.id</code>, <code>detection.rule</code> und
+          <code>detection.severity</code>, und das Dashboard Erkennungen auf der Seite Arkime stellt sie grafisch dar.
+        </p>
+      </template>
+
       <hr>
 
       <!-- FEATHERPRINT -->
@@ -1754,6 +1801,10 @@ SPDX-License-Identifier: Apache-2.0
           <dd>Ob der Benutzer die Registerkarten der Arkime-Seite „Statistik“ sehen können soll</dd>
           <dt>Arkime Dateiseite ausblenden</dt>
           <dd>Ob der Benutzer die Arkime-Seite „Dateien“ sehen können soll</dd>
+          <dt>Arkime Erkennungen ausblenden</dt>
+          <dd>Ob der Benutzer die Seite „Erkennungen“ sehen können soll. Erkennungen werden nicht durch den erzwungenen Ausdruck gefiltert</dd>
+          <dt>Featherprint ausblenden</dt>
+          <dd>Ob der Benutzer die Seite „Featherprint“ sehen können soll. Featherprint-Geräte und -Warnungen werden nicht durch den erzwungenen Ausdruck gefiltert</dd>
           <dt>Arkime PCAP ausblenden</dt>
           <dd>Ob der Benutzer beim Öffnen einer Sitzung den PCAP-Abschnitt sehen soll</dd>
           <dt>Arkime PCAP-Download deaktivieren</dt>
@@ -1919,6 +1970,7 @@ export default {
         savedGraphs: 'Gespeicherte Graphen',
         connections: 'Verbindungsgraphen',
         hunt: 'Jagd',
+        detections: 'Erkennungen',
         featherprint: 'Featherprint',
         files: 'Dateien',
         stats: 'Statistik',

@@ -1105,6 +1105,53 @@ SPDX-License-Identifier: Apache-2.0
         essionssay, andway adminsway annotcay earchsay oremay anthay 10,000,000 essionssay (esethay aluesvay ancay ebay overwrittenway inway ethay onfigcay).
       </p>
 
+      <template v-if="!$constants.DISABLE_DETECTIONS_UI">
+        <hr>
+
+        <!-- DETECTIONS -->
+        <h3 id="detections">
+          <v-icon icon="mdi-shield-alert-outline" />&nbsp;
+          Etectionsday
+        </h3>
+        <p>
+          Ethay Etectionsday agepay istslay ethay etectionday ecordsray aisedray byay ulesray ilesfay, iptsscray, andway Uricatasay.
+          A ecordray isway oneway etectionday ofway a uleray; epeatsray ofway itway ilewhay itway isway illstay openway addway otay itsway ountcay insteadway ofway akingmay ewnay ecordsray.
+          Ethay agepay earchessay ethay imetay angeray ickedpay inway ethay earchsay arbay.
+        </p>
+        <dl class="dl-horizontal dl-horizontal-wide">
+          <dt>Earchsay</dt>
+          <dd>
+            Anway expressionway overway ethay ecordsray, orfay exampleway <code>severity &gt;= medium &amp;&amp; ip == 10.0.0.0/8</code>.
+            Ieldsfay autocompleteway asway ouyay etypay, andway <v-icon icon="mdi-arrow-expand" /> opensway a iggerbay editorway.
+            Itway artsstay asway <code>status != archived</code> osay archivedway ecordsray areway iddenhay; earclay itway otay eesay everyway ecordray.
+          </dd>
+          <dt>Everitysay</dt>
+          <dd>
+            Ethay Ighhay, Ediummay, Owlay, andway Infoway ountscay. Ickclay oneway otay addway itway otay ethay earchsay, orfay exampleway <code>severity == high</code>.
+          </dd>
+          <dt>Ecordsray / Byay Uleray</dt>
+          <dd>
+            Ecordsray istslay eachway ecordray. Byay Uleray oupsgray emthay byay uleray ithway owhay anymay ecordsray andway ethay otaltay ountcay;
+            ickclay a uleray otay eesay itsway ecordsray.
+          </dd>
+          <dt>Etailsday</dt>
+          <dd>
+            Expandway a ecordray otay eesay itsway uleray, ulesetray, ategorycay, eferencesray, ulnerabilitiesvay, MITRE ATT&amp;CK echniquestay,
+            opescay, identifierway, ommunitycay ID, evidenceway, andway iagetray istoryhay.
+            "Iewvay essionssay" opensway ethay Essionssay agepay atway ethay essionssay itway asway aisedray onway, andway ethay umbernay esidebay itway isway owhay anymay erethay areway.
+          </dd>
+          <dt>Iagetray</dt>
+          <dd>
+            Electsay ecordsray andway Escalateway, Archiveway, orway Arkmay Ewnay emthay, ithway anway optionalway ommentcay.
+            Iagetray isway aredshay byay everyoneway andway eedsnay oneway ofway ethay <code>detectionsTriageRoles</code> (efaultday arkimeUser).
+          </dd>
+        </dl>
+        <p>
+          Essionssay ithway a etectionday avehay ethay <code>detection.id</code>, <code>detection.rule</code>, andway
+          <code>detection.severity</code> ieldsfay, andway ethay Etectionsday ashboardday onway ethay Arkime agepay artschay emthay.
+        </p>
+      </template>
+
       <hr>
 
       <!-- FEATHERPRINT -->
@@ -1754,6 +1801,10 @@ SPDX-License-Identifier: Apache-2.0
           <dd>Ouldshay ethay userway ebay ableway otay iewvay ethay Arkime Atsstay abstay</dd>
           <dt>Idehay Arkime Ilesfay Agepay</dt>
           <dd>Ouldshay ethay userway ebay ableway otay iewvay ethay Arkime Ilesfay agepay</dd>
+          <dt>Idehay Arkime Etectionsday</dt>
+          <dd>Ouldshay ethay userway ebay ableway otay iewvay ethay Etectionsday agepay. Etectionsday arenway't ilteredfay byay ethay orcedfay expressionway</dd>
+          <dt>Idehay Featherprint</dt>
+          <dd>Ouldshay ethay userway ebay ableway otay iewvay ethay Featherprint agepay. Featherprint evicesday andway alertsway arenway't ilteredfay byay ethay orcedfay expressionway</dd>
           <dt>Idehay Arkime PCAP</dt>
           <dd>Enwhay openingway a essionsay, ouldshay ethay userway eesay ethay PCAP ectionsay</dd>
           <dt>Isableday Arkime PCAP Ownloadday</dt>
@@ -1919,6 +1970,7 @@ export default {
         savedGraphs: 'Avedsay Aphsgray',
         connections: 'Onnectioncay Aphsgray',
         hunt: 'Unthay',
+        detections: 'Etectionsday',
         featherprint: 'Featherprint',
         files: 'Ilesfay',
         stats: 'Atsstay',

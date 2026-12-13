@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 <template>
   <div class="help-nav">
     <template
-      v-for="item in nav"
+      v-for="item in nav.filter(item => item.id !== 'detections' || !$constants.DISABLE_DETECTIONS_UI)"
       :key="item.id">
       <a
         :href="`help#${item.id}`"
@@ -89,6 +89,7 @@ const nav = [
     ]
   },
   { id: 'hunt', icon: 'mdi-eye' },
+  { id: 'detections', icon: 'mdi-shield-alert-outline' },
   { id: 'featherprint', icon: 'mdi-fingerprint' },
   { id: 'files', icon: 'mdi-file-multiple-outline' },
   { id: 'stats', icon: 'mdi-chart-line' },

@@ -12,12 +12,14 @@ const ArkimeDb = require('./arkimeDb');
 // are only created when fields or es.create are set and es.dbpl isn't, otherwise db.pl owns them.
 // With es.create.version the index made is <index>_<version>, with <index> as its alias.
 // With es.writeIndex the index is a read pattern and each put goes to
-// writeIndex(), so gets and deletes by id search across the pattern.
+// writeIndex(), so gets, updates and deletes by id search across the pattern,
+// unless es.indexForId(id) names the index from the id.
 // Every call takes an optional cluster, which multi cluster viewers route on.
 class ESCollection extends ArkimeDb.Collection {
   #client;
   #index;
   #writeIndex;
+  #indexForId;
   #multiES;
 
   constructor (client, prefix, collName, options, multiES) {
@@ -26,6 +28,14 @@ class ESCollection extends ArkimeDb.Collection {
     this.#multiES = multiES;
     this.#index = options.es?.index ?? `${prefix}${collName}`;
     this.#writeIndex = options.es?.writeIndex;
+    this.#indexForId = options.es?.indexForId;
+  }
+
+  // Which dated index holds id, null if none does. A delete by query would find it too, but multies has no route for one
+  async #locate (id, cluster) {
+    if (this.#indexForId) { return this.#indexForId(id); }
+    const { body: { hits } } = await this.#client.search({ index: this.#index, body: { query: { ids: { values: [id] } }, size: 1, _source: false }, cluster });
+    return hits.hits[0]?._index ?? null;
   }
 
   get index () {
@@ -90,12 +100,12 @@ class ESCollection extends ArkimeDb.Collection {
   }
 
   async get (id, { cluster } = {}) {
-    if (this.#writeIndex) {
+    if (this.#writeIndex && !this.#indexForId) {
       const { body: { hits } } = await this.#client.search({ index: this.#index, body: { query: { ids: { values: [id] } }, size: 1 }, cluster });
       return hits.hits[0]?._source ?? null;
     }
     try {
-      const { body } = await this.#client.get({ index: this.#index, id, cluster });
+      const { body } = await this.#client.get({ index: this.#indexForId ? this.#indexForId(id) : this.#index, id, cluster });
       return body._source ?? null;
     } catch (err) {
       if (err.meta?.statusCode === 404) { return null; }
@@ -116,10 +126,17 @@ class ESCollection extends ArkimeDb.Collection {
     }
   }
 
+  // A collection with dated indices needs indexForId
+  #versionedIndex (id) {
+    if (!this.#writeIndex) { return this.#index; }
+    if (this.#indexForId) { return this.#indexForId(id); }
+    throw new Error(`Versioned reads and writes aren't supported on ${this.#index}`);
+  }
+
   async getVersioned (id, { cluster } = {}) {
-    if (this.#writeIndex) { throw new Error(`getVersioned isn't supported on ${this.#index}`); }
+    const index = this.#versionedIndex(id);
     try {
-      const { body } = await this.#client.get({ index: this.#index, id, cluster });
+      const { body } = await this.#client.get({ index, id, cluster });
       return body._source ? { doc: body._source, version: { seqNo: body._seq_no, primaryTerm: body._primary_term } } : null;
     } catch (err) {
       if (err.meta?.statusCode === 404) { return null; }
@@ -129,9 +146,9 @@ class ESCollection extends ArkimeDb.Collection {
 
   // A missing doc or a newer write is a 409
   async putIfVersion (id, doc, version, { refresh = true, cluster } = {}) {
-    if (this.#writeIndex) { throw new Error(`putIfVersion isn't supported on ${this.#index}`); }
+    const index = this.#versionedIndex(id);
     try {
-      await this.#client.index({ index: this.#index, id, body: doc, refresh, cluster, if_seq_no: version.seqNo, if_primary_term: version.primaryTerm });
+      await this.#client.index({ index, id, body: doc, refresh, cluster, if_seq_no: version.seqNo, if_primary_term: version.primaryTerm });
     } catch (err) {
       if (err.meta?.statusCode === 409) { throw new ArkimeDb.ConflictError(id, `Document '${id}' was changed or deleted`); }
       throw err;
@@ -139,14 +156,18 @@ class ESCollection extends ArkimeDb.Collection {
   }
 
   async update (id, fields, { refresh = true, cluster } = {}) {
-    if (this.#writeIndex) { throw new Error(`update isn't supported on ${this.#index}`); }
+    let index = this.#index;
+    if (this.#writeIndex) {
+      index = await this.#locate(id, cluster);
+      if (!index) { return false; }
+    }
     try {
       // A doc update merges nested objects and can't remove a field, the script replaces them whole
       const { set, unset } = ArkimeDb.updateParts(fields);
       const body = unset.length || Object.values(set).some(v => ArkimeUtil.isPlainObject(v))
         ? { script: { lang: 'painless', source: ESConnection.UPDATE_SCRIPT, params: { set, unset } } }
         : { doc: set };
-      await this.#client.update({ index: this.#index, id, body, retry_on_conflict: 3, refresh, cluster });
+      await this.#client.update({ index, id, body, retry_on_conflict: 3, refresh, cluster });
       return true;
     } catch (err) {
       if (err.meta?.statusCode === 404) { return false; }
@@ -157,10 +178,8 @@ class ESCollection extends ArkimeDb.Collection {
   async delete (id, { refresh = true, cluster } = {}) {
     let index = this.#index;
     if (this.#writeIndex) {
-      // Which dated index holds it, a delete by query would and multies has no route for one
-      const { body: { hits } } = await this.#client.search({ index, body: { query: { ids: { values: [id] } }, size: 1, _source: false }, cluster });
-      if (!hits.hits[0]) { return false; }
-      index = hits.hits[0]._index;
+      index = await this.#locate(id, cluster);
+      if (!index) { return false; }
     }
     try {
       // multies answers 200 with the cluster's body, a miss or failure is only in it

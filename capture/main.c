@@ -8,6 +8,7 @@
 
 #include "arkime.h"
 #include "siphash.h"
+#include "gmodule.h"
 #include <pwd.h>
 #include <grp.h>
 #include <errno.h>
@@ -405,9 +406,7 @@ LOCAL void parse_args(int argc, char **argv)
     if (tests) {
         // The same as --dryrun -o dbUrl=tests://, the tests db prints every session
         config.dryRun = 1;
-        if (!config.override)
-            config.override = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
-        g_hash_table_insert(config.override, g_strdup("dbUrl"), g_strdup("tests://"));
+        config.testsDb = 1;
         // Same session to packet thread assignment every run so output is reproducible
         memset(hashKey, 0, sizeof(hashKey));
     }
@@ -1298,6 +1297,231 @@ void arkime_call_named_func(uint32_t id, int thread, void *uw)
     }
 }
 /******************************************************************************/
+// Parsers, plugins and detections load .so files and any script extension registered here,
+// an extension registered with no loadFunc is loaded by its own code, like rules files
+typedef struct {
+    const char     *extension;
+    ArkimeLoadFunc  loadFunc;
+    int             loaded;   // already loaded from every directory
+    int             so;
+} ArkimeLoadExtension_t;
+LOCAL GPtrArray  *loadExtensions;
+LOCAL GHashTable *loadSkipped;
+
+typedef struct {
+    char                  *filename;
+    ArkimeLoadExtension_t *ext;
+} ArkimeLoadFile_t;
+/******************************************************************************/
+LOCAL void arkime_load_extensions_init()
+{
+    if (loadExtensions)
+        return;
+    loadExtensions = g_ptr_array_new();
+    ArkimeLoadExtension_t *ext = ARKIME_TYPE_ALLOC0(ArkimeLoadExtension_t);
+    ext->extension = ".so";
+    ext->so = 1;
+    g_ptr_array_add(loadExtensions, ext);
+}
+/******************************************************************************/
+void arkime_register_load_extension(const char *extension, ArkimeLoadFunc loadFunc)
+{
+    if (extension[0] != '.') {
+        LOGEXIT("ERROR - Extension '%s' must start with a .", extension);
+    }
+    arkime_load_extensions_init();
+    for (guint e = 0; e < loadExtensions->len; e++) {
+        if (strcmp(((ArkimeLoadExtension_t *)g_ptr_array_index(loadExtensions, e))->extension, extension) == 0)
+            return;
+    }
+    ArkimeLoadExtension_t *ext = ARKIME_TYPE_ALLOC0(ArkimeLoadExtension_t);
+    ext->extension = extension;
+    ext->loadFunc = loadFunc;
+    g_ptr_array_add(loadExtensions, ext);
+}
+/******************************************************************************/
+LOCAL ArkimeLoadExtension_t *arkime_load_find_extension(const char *filename)
+{
+    arkime_load_extensions_init();
+    for (guint e = 0; e < loadExtensions->len; e++) {
+        ArkimeLoadExtension_t *ext = g_ptr_array_index(loadExtensions, e);
+        if (g_str_has_suffix(filename, ext->extension))
+            return ext;
+    }
+    return NULL;
+}
+/******************************************************************************/
+LOCAL int arkime_load_ext(const ArkimeLoadExtension_t *ext, const char *path, const char *soInit)
+{
+    if (ext->loadFunc)
+        return ext->loadFunc(path);
+
+    if (!ext->so) {
+        LOG("ERROR - %s files aren't loaded this way: %s", ext->extension, path);
+        return 1;
+    }
+
+    GModule *module = g_module_open(path, 0); /*G_MODULE_BIND_LAZY | G_MODULE_BIND_LOCAL);*/
+    if (!module) {
+        LOG("ERROR - Couldn't load '%s'\n%s", path, g_module_error());
+        return 1;
+    }
+
+    void (*init)();
+    if (!g_module_symbol(module, soInit, (gpointer *)(char *)&init) || init == NULL) {
+        LOG("ERROR - Module %s doesn't have an %s", path, soInit);
+        g_module_close(module);
+        return 1;
+    }
+
+    init();
+    return 0;
+}
+/******************************************************************************/
+int arkime_load_file(const char *path, const char *soInit)
+{
+    const ArkimeLoadExtension_t *ext = arkime_load_find_extension(path);
+    if (!ext) {
+        LOG("WARNING - '%s' has unknown extension", path);
+        return 1;
+    }
+    return arkime_load_ext(ext, path, soInit);
+}
+/******************************************************************************/
+LOCAL gint arkime_load_file_cmp(gconstpointer a, gconstpointer b)
+{
+    return strcmp(((ArkimeLoadFile_t *)a)->filename, ((ArkimeLoadFile_t *)b)->filename);
+}
+/******************************************************************************/
+LOCAL gboolean arkime_load_skipped_warn(gpointer UNUSED(uw))
+{
+    GHashTableIter iter;
+    gpointer       path;
+    g_hash_table_iter_init(&iter, loadSkipped);
+    while (g_hash_table_iter_next(&iter, NULL, &path)) {
+        // Registered since it was skipped, by a plugin or by code that loads its own files
+        if (arkime_load_find_extension(path))
+            continue;
+        LOG("WARNING - Not loading %s, nothing loads %s files, is the plugin that does in plugins?", (char *)path, strrchr(path, '.'));
+    }
+    return G_SOURCE_REMOVE;
+}
+/******************************************************************************/
+// Load every file in dirs with a registered extension not yet loaded, except those
+// the disableKey setting names. An optional dir may be missing, and once startup is
+// done a file in it with no registered extension is warned about.
+int arkime_load_dirs(char **dirs, const char *disableKey, const char *soInit, gboolean optional)
+{
+    arkime_load_extensions_init();
+    if (optional && !loadSkipped) {
+        loadSkipped = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+        g_idle_add(arkime_load_skipped_warn, NULL);
+    }
+
+    ArkimeStringHashStd_t loaded;
+    HASH_INIT(s_, loaded, arkime_string_hash, arkime_string_cmp);
+
+    ArkimeString_t *hstring;
+    int count = 0;
+
+    char **disabled = arkime_config_str_list(NULL, disableKey, "");
+    for (int d = 0; disabled[d]; d++) {
+        hstring = ARKIME_TYPE_ALLOC0(ArkimeString_t);
+        hstring->str = disabled[d];
+        hstring->len = strlen(disabled[d]);
+        HASH_ADD(s_, loaded, hstring->str, hstring);
+    }
+
+    for (int d = 0; dirs && dirs[d]; d++) {
+        GError *error = 0;
+        GDir   *dir = g_dir_open(dirs[d], 0, &error);
+
+        if (error) {
+            if (!optional || !g_error_matches(error, G_FILE_ERROR, G_FILE_ERROR_NOENT))
+                LOG("Error with %s: %s", dirs[d], arkime_gerror_message(error));
+            g_error_free(error);
+            if (dir)
+                g_dir_close(dir);
+            continue;
+        }
+
+        if (!dir)
+            continue;
+
+        const gchar *filename;
+        GArray      *files = g_array_new(FALSE, FALSE, sizeof(ArkimeLoadFile_t));
+
+        while ((filename = g_dir_read_name(dir))) {
+            // Skip hidden files/directories
+            if (filename[0] == '.')
+                continue;
+
+            HASH_FIND(s_, loaded, filename, hstring);
+            if (hstring) {
+                if (config.debug) {
+                    LOG("Skipping %s in %s since already loaded or disabled", filename, dirs[d]);
+                }
+                continue;
+            }
+
+            ArkimeLoadExtension_t *ext = arkime_load_find_extension(filename);
+            if (!ext) {
+                if (optional && strchr(filename, '.'))
+                    g_hash_table_insert(loadSkipped, g_strdup(filename), g_build_filename(dirs[d], filename, NULL));
+                continue;
+            }
+            if (ext->loaded || (!ext->loadFunc && !ext->so))
+                continue;
+
+            ArkimeLoadFile_t file = {g_strdup(filename), ext};
+            g_array_append_val(files, file);
+        }
+
+        g_array_sort(files, arkime_load_file_cmp);
+
+        for (guint i = 0; i < files->len; i++) {
+            ArkimeLoadFile_t *file = &g_array_index(files, ArkimeLoadFile_t, i);
+            gchar *path = g_build_filename(dirs[d], file->filename, NULL);
+
+            if (arkime_load_ext(file->ext, path, soInit) != 0) {
+                g_free(file->filename);
+                g_free(path);
+                continue;
+            }
+
+            hstring = ARKIME_TYPE_ALLOC0(ArkimeString_t);
+            hstring->str = file->filename;
+            hstring->len = strlen(file->filename);
+            HASH_ADD(s_, loaded, hstring->str, hstring);
+            count++;
+
+            if (config.debug)
+                LOG("Loaded %s", path);
+
+            g_free(path);
+        }
+        g_array_free(files, TRUE);
+        g_dir_close(dir);
+    }
+
+    HASH_FORALL_POP_HEAD2(s_, loaded, hstring) {
+        g_free(hstring->str);
+        ARKIME_TYPE_FREE(ArkimeString_t, hstring);
+    }
+    g_free(disabled); // NOT g_strfreev, because using the pointers
+
+    return count;
+}
+/******************************************************************************/
+// Later arkime_load_dirs calls only load extensions registered after this
+void arkime_load_dirs_done()
+{
+    arkime_load_extensions_init();
+    for (guint e = 0; e < loadExtensions->len; e++) {
+        ((ArkimeLoadExtension_t *)g_ptr_array_index(loadExtensions, e))->loaded = 1;
+    }
+}
+/******************************************************************************/
 
 /*
 void arkime_sched_init()
@@ -1372,6 +1596,7 @@ LLVMFuzzerInitialize(int *UNUSED(argc), char ***UNUSED(argv))
     arkime_hex_init();
     arkime_http_init();
     arkime_config_init();
+    arkime_nets_init();
     arkime_cloud_init();
     arkime_writers_init();
     arkime_writers_start("null");
@@ -1380,6 +1605,7 @@ LLVMFuzzerInitialize(int *UNUSED(argc), char ***UNUSED(argv))
     arkime_plugins_init();
     arkime_field_init();
     arkime_db_init();
+    arkime_detections_init();
     arkime_python_init();
     arkime_mprotocol_init();
     arkime_packet_init();
@@ -1435,6 +1661,7 @@ LLVMFuzzerInitialize(int *UNUSED(argc), char ***UNUSED(argv))
     arkime_hex_init();
     arkime_http_init();
     arkime_config_init();
+    arkime_nets_init();
     arkime_cloud_init();
     arkime_writers_init();
     arkime_writers_start("null");
@@ -1443,6 +1670,7 @@ LLVMFuzzerInitialize(int *UNUSED(argc), char ***UNUSED(argv))
     arkime_plugins_init();
     arkime_field_init();
     arkime_db_init();
+    arkime_detections_init();
     arkime_python_init();
     arkime_mprotocol_init();
     arkime_packet_init();
@@ -1533,6 +1761,7 @@ int main(int argc, char **argv)
     arkime_http_init();
     arkime_command_init();
     arkime_config_init();
+    arkime_nets_init();
     arkime_command_register("version", arkime_cmd_version, "Arkime Version");
     arkime_command_register("shutdown", arkime_cmd_shutdown, "Shutdown Arkime");
     arkime_command_register_opts("perf-stats", arkime_cmd_perf_stats, "Internal queue, hash and table stats for performance debugging",
@@ -1561,6 +1790,7 @@ int main(int argc, char **argv)
     }
     arkime_field_init();
     arkime_db_init();
+    arkime_detections_init();
     arkime_python_init();
     arkime_mprotocol_init();
     arkime_packet_init();
@@ -1570,6 +1800,7 @@ int main(int argc, char **argv)
     arkime_session_init();
     arkime_dedup_init();
     arkime_plugins_load(config.plugins, TRUE);
+    arkime_event_check();
     arkime_config_load_override_ips();
     arkime_mprotocol_config();
     arkime_session_config();
@@ -1582,6 +1813,9 @@ int main(int argc, char **argv)
         LOG("Final cleanup");
     arkime_plugins_exit();
     arkime_parsers_exit();
+    arkime_detections_exit();
+    arkime_event_exit();
+    arkime_nets_exit();
     arkime_db_exit();
     arkime_http_exit();
     arkime_field_exit();

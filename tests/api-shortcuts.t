@@ -1,4 +1,4 @@
-use Test::More tests => 163;
+use Test::More tests => 196;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -395,6 +395,8 @@ is($internal->{id}, $internalId, 'a user sees the internal shortcut');
 is($internal->{type}, 'ip', 'it is an ip shortcut');
 like($internal->{value}, qr/^10\.0\.0\.0\/8\n172\.16\.0\.0\/12\n192\.168\.0\.0\/16\n/, 'it starts as private address space');
 ok(!exists $internal->{userId}, 'it has no owner');
+ok($internal->{system}, 'it is a system shortcut, users can see that');
+is(viewerGet('/regressionTests/createInternalShortcut')->{id}, undef, 'it is only created once');
 $json = viewerPutToken("/api/shortcut/$internalId?arkimeRegressionUser=sac-user2", '{"name":"internal","type":"ip","value":"1.2.3.4","roles":["arkimeUser"]}', $otherToken);
 eq_or_diff($json->{text}, 'Permission denied', 'a user can not edit it');
 $json = viewerDeleteToken("/api/shortcut/$internalId?arkimeRegressionUser=sac-user2", $otherToken);
@@ -404,6 +406,7 @@ ok($json->{success}, 'an admin sets it to the networks');
 ($internal) = grep { $_->{name} eq 'internal' } @{viewerGet('/api/shortcuts?arkimeRegressionUser=sac-user2')->{data}};
 is($internal->{value}, "10.0.0.0/8\n203.0.113.0/24", 'users see the networks the admin set');
 ok(!exists $internal->{userId}, 'it still has no owner');
+ok($internal->{system}, 'it is still a system shortcut after an admin edits it in the UI');
 $json = viewerPostToken('/api/shortcut', '{"name":"internal","type":"ip","value":"1.2.3.4"}', $token);
 is($json->{text}, 'A shortcut with the name, internal, already exists', 'there is one internal shortcut');
 viewerDeleteToken("/api/shortcut/$internalId", $token);
@@ -423,6 +426,101 @@ viewerDeleteToken("/api/shortcut/$notInternalId", $token);
 $json = viewerPostToken('/api/shortcut', '{"name":"internal","type":"ip","value":"10.0.0.0/8","roles":["arkimeUser"]}', $token);
 ok($json->{success}, 'an admin can create a shortcut named internal');
 viewerDeleteToken("/api/shortcut/$json->{shortcut}->{id}", $token);
+
+# only an admin sets or unsets system, capture only uses system shortcuts
+$json = viewerPostToken('/api/shortcut?arkimeRegressionUser=sac-user2', '{"name":"user2_system","type":"ip","value":"1.2.3.4","system":true}', $otherToken);
+is($json->{text}, 'Only an admin can set a system shortcut', 'a user can not create a system shortcut');
+$json = viewerPostToken('/api/shortcut?arkimeRegressionUser=sac-user2', '{"name":"user2_system","type":"ip","value":"1.2.3.4"}', $otherToken);
+ok($json->{success} && !$json->{shortcut}->{system}, 'a user creates a shortcut that is not a system one');
+my $user2SystemId = $json->{shortcut}->{id};
+$json = viewerPutToken("/api/shortcut/$user2SystemId?arkimeRegressionUser=sac-user2", '{"name":"user2_system","type":"ip","value":"1.2.3.4","system":true}', $otherToken);
+is($json->{text}, 'Only an admin can set a system shortcut', 'a user can not make theirs a system one');
+$json = viewerPutToken("/api/shortcut/$user2SystemId", '{"name":"user2_system","type":"ip","value":"1.2.3.4","system":"yes"}', $token);
+is($json->{text}, 'System must be true or false', 'system is a boolean');
+$json = viewerPutToken("/api/shortcut/$user2SystemId", '{"name":"user2_system","type":"ip","value":"1.2.3.4","system":true}', $token);
+ok($json->{success} && $json->{shortcut}->{system}, 'an admin makes it a system one');
+$json = viewerPutToken("/api/shortcut/$user2SystemId?arkimeRegressionUser=sac-user2", '{"name":"user2_system","type":"ip","value":"1.2.3.5"}', $otherToken);
+ok($json->{success} && $json->{shortcut}->{system}, 'its owner can still edit it, and it stays a system one');
+$json = viewerPutToken("/api/shortcut/$user2SystemId?arkimeRegressionUser=sac-user2", '{"name":"user2_system","type":"ip","value":"1.2.3.6","system":true}', $otherToken);
+ok($json->{success}, 'its owner can send system unchanged');
+$json = viewerPutToken("/api/shortcut/$user2SystemId?arkimeRegressionUser=sac-user2", '{"name":"user2_system","type":"ip","value":"1.2.3.6","system":false}', $otherToken);
+is($json->{text}, 'Only an admin can set a system shortcut', 'its owner can not unset system');
+$json = viewerDeleteToken("/api/shortcut/$user2SystemId?arkimeRegressionUser=sac-user2", $otherToken);
+is($json->{text}, 'Only an admin can delete a system shortcut', 'its owner can not delete it');
+my ($user2System) = grep { $_->{id} eq $user2SystemId } @{viewerGet('/api/shortcuts?arkimeRegressionUser=sac-user2')->{data}};
+ok($user2System->{system}, 'it is still a system one');
+is($user2System->{value}, '1.2.3.6', 'with the values its owner set');
+
+# a user who can edit someone else's shortcut can't set or unset system on it either
+$json = viewerPostToken('/api/shortcut', '{"name":"shared_edit","type":"ip","value":"1.1.1.1","roles":["arkimeUser"],"editRoles":["arkimeUser"]}', $token);
+my $sharedEditId = $json->{shortcut}->{id};
+$json = viewerPutToken("/api/shortcut/$sharedEditId?arkimeRegressionUser=sac-user2", '{"name":"shared_edit","type":"ip","value":"1.1.1.2","system":true}', $otherToken);
+is($json->{text}, 'Only an admin can set a system shortcut', 'an editor can not set system');
+$json = viewerPutToken("/api/shortcut/$sharedEditId", '{"name":"shared_edit","type":"ip","value":"1.1.1.1","roles":["arkimeUser"],"editRoles":["arkimeUser"],"system":true}', $token);
+ok($json->{shortcut}->{system}, 'an admin sets system on it');
+$json = viewerPutToken("/api/shortcut/$sharedEditId?arkimeRegressionUser=sac-user2", '{"name":"shared_edit","type":"ip","value":"1.1.1.2","system":false}', $otherToken);
+is($json->{text}, 'Only an admin can set a system shortcut', 'an editor can not unset system');
+$json = viewerDeleteToken("/api/shortcut/$sharedEditId?arkimeRegressionUser=sac-user2", $otherToken);
+isnt($json->{success}, 1, 'an editor can not delete it');
+
+# names are unique, so no other shortcut can take a system shortcut's name
+$json = viewerPostToken('/api/shortcut?arkimeRegressionUser=sac-user2', '{"name":"shared_edit","type":"ip","value":"9.9.9.9"}', $otherToken);
+is($json->{text}, 'A shortcut with the name, shared_edit, already exists', 'a user can not make another with its name');
+$json = viewerPostToken('/api/shortcut', '{"name":"shared_edit","type":"ip","value":"9.9.9.9","system":true}', $token);
+is($json->{text}, 'A shortcut with the name, shared_edit, already exists', 'nor can an admin, system or not');
+$json = viewerPutToken("/api/shortcut/$sharedEditId", '{"name":"user2_system","type":"ip","value":"1.1.1.1","roles":["arkimeUser"],"editRoles":["arkimeUser"]}', $token);
+is($json->{text}, 'A shortcut with the name, user2_system, already exists', 'a system shortcut can not be renamed to the name of another');
+$json = viewerPutToken("/api/shortcut/$user2SystemId", '{"name":"user2_system","type":"ip","value":"1.2.3.6","system":false}', $token);
+ok($json->{success} && !$json->{shortcut}->{system}, 'an admin unsets system');
+$json = viewerDeleteToken("/api/shortcut/$user2SystemId?arkimeRegressionUser=sac-user2", $otherToken);
+ok($json->{success}, 'then its owner can delete it');
+viewerDeleteToken("/api/shortcut/$sharedEditId", $token);
+
+# a dashboard's own expressions only use system shortcuts the user can see, the typed search uses any
+$json = viewerPostToken('/api/shortcut', '{"name":"dash_nets","type":"ip","value":"10.9.9.9","roles":["arkimeUser"]}', $token);
+my $dashNetsId = $json->{shortcut}->{id};
+is(viewerGet('/api/buildquery?date=-1&expression=' . uri_escape('ip.src == $dash_nets'))->{error}, undef, 'the typed search uses a shortcut that is not a system one');
+is(viewerGet('/api/buildquery?date=-1&dashboardExpression=' . uri_escape('ip.src == $dash_nets'))->{error}, '$dash_nets is not a system shortcut, dashboards only use system shortcuts', 'a dashboard does not');
+like(viewerGet('/api/buildquery?date=-1&dashboardExpression=' . uri_escape('ip.src == $no_such_nets'))->{error}, qr/Shortcut not found/, 'a dashboard reports a missing shortcut');
+is(viewerPost('/api/buildquery', '{"date":-1,"dashboardExpression":["ip.src == 1.2.3.4"]}')->{error}, 'Dashboard expression needs to be a string', 'a dashboard expression is a string');
+my $sumDash = viewerPostToken('/api/sessions/summary', to_json({date => -1, facets => 1, noStats => JSON::true, widgets => [{id => "d", field => "ip.src", dashboardExpression => 'ip.src == $dash_nets'}]}), $token);
+my ($dashChunk) = grep { ref($_) eq "HASH" && ($_->{id} // "") eq "d" } @{ref($sumDash) eq "ARRAY" ? $sumDash : []};
+like($dashChunk->{error} // to_json($sumDash), qr/dash_nets is not a system shortcut/, 'a dashboard widget filter does not either');
+viewerPutToken("/api/shortcut/$dashNetsId", '{"name":"dash_nets","type":"ip","value":"10.9.9.9","roles":["arkimeUser"],"system":true}', $token);
+is(viewerGet('/api/buildquery?date=-1&dashboardExpression=' . uri_escape('ip.src == $dash_nets'))->{error}, undef, 'a dashboard uses a system shortcut');
+is(viewerGet('/api/buildquery?date=-1&arkimeRegressionUser=sac-user2&dashboardExpression=' . uri_escape('ip.src == $dash_nets'))->{error}, undef, 'for every user it is shared with');
+viewerPutToken("/api/shortcut/$dashNetsId", '{"name":"dash_nets","type":"ip","value":"10.9.9.9","roles":[],"system":true}', $token);
+like(viewerGet('/api/buildquery?date=-1&arkimeRegressionUser=sac-user2&dashboardExpression=' . uri_escape('ip.src == $dash_nets'))->{error}, qr/Shortcut not found/, 'but not users it is not shared with');
+viewerPutToken("/api/shortcut/$dashNetsId", '{"name":"dash_nets","type":"ip","value":"10.9.9.9","roles":[],"system":false}', $token);
+viewerDeleteToken("/api/shortcut/$dashNetsId", $token);
+
+# A change's own sync runs after it is written, even while other syncs race it, so the copy is never left stale
+SKIP: {
+    skip "shortcuts are only copied to an ES lookups index when the sessions are in ES", 2 if $ArkimeTest::noEs;
+    my $token2 = getTokenCookie2();
+    $json = viewerPostToken2('/api/shortcut', '{"name":"sync_race","type":"ip","value":"10.0.0.0"}', $token2);
+    my $raceId = $json->{shortcut}->{id};
+    my $pid = fork() // die "can't fork: $!";
+    if ($pid == 0) {
+        my $ua = LWP::UserAgent->new(timeout => 10);
+        my $end = time() + 4;
+        $ua->get("http://$ArkimeTest::host:8124/api/syncshortcuts") while (time() < $end);
+        exit(0);
+    }
+    my $stale = 0;
+    for (my $i = 1; $i <= 15; $i++) {
+        my $r = HTTP::Request->new('PUT', "http://$ArkimeTest::host:8124/api/shortcut/$raceId");
+        $r->header('Content-Type' => 'application/json', 'x-arkime-cookie' => $token2);
+        $r->content(qq({"name":"sync_race","type":"ip","value":"10.0.0.$i"}));
+        $ArkimeTest::userAgent->request($r);
+        my $copy = esGet("/tests2_lookups/_doc/$raceId")->{_source};
+        $stale++ if (join(",", @{$copy->{ip} // []}) ne "10.0.0.$i");
+    }
+    waitpid($pid, 0);
+    is($stale, 0, 'every edit is in the local copy once it returns, while syncs race it');
+    viewerDeleteToken2("/api/shortcut/$raceId", $token2);
+    ok(!esGet("/tests2_lookups/_doc/$raceId")->{found}, 'the delete is in the local copy once it returns');
+}
 
 # remove sac-user2
 viewerDeleteToken("/api/user/sac-user2", $token);

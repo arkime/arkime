@@ -31,6 +31,8 @@ SPDX-License-Identifier: Apache-2.0
           textarea
           rows="5"
           :model-value="expression"
+          :field-list="fieldList"
+          :fetch-values="fetchValues"
           @update:model-value="$emit('update:expression', $event)"
           :placeholder="placeholder || $t('common.search')"
           @apply="onApply" />
@@ -78,7 +80,10 @@ export default {
     modelValue: { type: Boolean, default: false },
     expression: { type: String, default: '' },
     placeholder: { type: String, default: '' },
-    applyLabel: { type: String, default: '' }
+    applyLabel: { type: String, default: '' },
+    // Passed to the input, for a page with its own fields instead of the session fields
+    fieldList: { type: Array, default: undefined },
+    fetchValues: { type: Function, default: undefined }
   },
   data () {
     return {

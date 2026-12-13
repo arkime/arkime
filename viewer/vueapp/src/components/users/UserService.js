@@ -29,7 +29,7 @@ export default {
    *                      'emailSearch', 'enabled', 'packetSearch',
    *                      'headerAuthEnabled', 'removeEnabled', 'webEnabled',
    *                      '!hideStats', '!hideFiles', '!hidePcap', '!disablePcapDownload',
-   *                      '!disableCron'
+   *                      '!disableCron', '!hideDetections', '!hideFeatherprint'
    * @returns {boolean}   true if all permissions are included.
    */
   hasPermission (priv) {

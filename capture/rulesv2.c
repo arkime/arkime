@@ -92,7 +92,8 @@ typedef enum {
     RV2_VAL_CONTAINS,
     RV2_VAL_GLOB,
     RV2_VAL_REGEX,
-    RV2_VAL_CIDR
+    RV2_VAL_CIDR,
+    RV2_VAL_NETS
 } RV2ValueKind;
 
 typedef struct {
@@ -115,6 +116,10 @@ typedef struct {
             struct in6_addr  ip;
             uint8_t          family;
             uint8_t          bits;
+        };
+        struct {                        // NETS, an ip shortcut and the ; separated ips it held when the rules loaded
+            char               *spec;
+            char               *ips;
         };
     };
 } RV2Value_t;
@@ -311,6 +316,10 @@ LOCAL void rv2_node_add_kid(ArkimeRulesV2Node_t *node, ArkimeRulesV2Node_t *kid)
 /******************************************************************************/
 LOCAL void rv2_value_free(RV2Value_t *value)
 {
+    if (value->kind == RV2_VAL_NETS) {
+        g_free(value->spec);
+        g_free(value->ips);
+    }
     if (!RV2_VAL_IS_STR(value->kind))
         return;
     g_free(value->str);
@@ -845,7 +854,7 @@ LOCAL int rv2_resolve_word(RV2Parser_t *p, ArkimeRulesV2Node_t *node, gboolean l
     }
 
     if (str[0] == '$') {
-        rv2_error(p, node->start, "shortcuts like '%s' aren't supported in capture rules", str);
+        rv2_error(p, node->start, "a shortcut like '%s' can only be compared to an ip field", str);
         return 0;
     }
 
@@ -1024,6 +1033,22 @@ bad:
 /******************************************************************************/
 LOCAL gboolean rv2_parse_value(RV2Parser_t *p, RV2Value_t *value, int vtype, const char *item, int itemLen, int itemPos, char strKind)
 {
+    if (item[0] == '$') {
+        if (vtype != RV2_VT_IP) {
+            rv2_error(p, itemPos, "shortcuts like '%.*s' can only be used with ip fields", itemLen, item);
+            return FALSE;
+        }
+        if (itemLen < 2 || memchr(item, ';', itemLen) || memchr(item, ' ', itemLen)) {
+            rv2_error(p, itemPos, "'%.*s' isn't a shortcut name", itemLen, item);
+            return FALSE;
+        }
+        // Only system ip shortcuts, a change to one reloads the rules
+        value->kind = RV2_VAL_NETS;
+        value->spec = g_strndup(item, itemLen);
+        value->ips = arkime_nets_rules_use(value->spec + 1);
+        return TRUE;
+    }
+
     if (vtype == RV2_VT_STR)
         return rv2_parse_value_str(p, value, item, itemLen, itemPos, strKind);
 
@@ -1099,10 +1124,6 @@ LOCAL gboolean rv2_match_values(RV2Parser_t *p, ArkimeRulesV2Node_t *node, const
     const int textLen = rhs->end - rhs->start;
 
     if (rhs->type != RV2_NODE_LIST) {
-        if (text[0] == '$') {
-            rv2_error(p, rhs->start, "shortcuts like '%.*s' aren't supported in capture rules", textLen, text);
-            return FALSE;
-        }
         node->values = g_new0(RV2Value_t, 1);
         node->nvalues = 1;
         return rv2_parse_value(p, &node->values[0], lhs->vtype, text, textLen, rhs->start, strKind);
@@ -1137,11 +1158,6 @@ LOCAL gboolean rv2_match_values(RV2Parser_t *p, ArkimeRulesV2Node_t *node, const
             rv2_error(p, rhs->start + start, "empty list item");
             return FALSE;
         }
-        if (text[start] == '$') {
-            rv2_error(p, rhs->start + start, "shortcuts like '%.*s' aren't supported in capture rules", end - start, text + start);
-            return FALSE;
-        }
-
         if (!rv2_parse_value(p, &node->values[node->nvalues], lhs->vtype, text + start, end - start, rhs->start + start, strKind))
             return FALSE;
         node->nvalues++;
@@ -1567,6 +1583,9 @@ LOCAL void rv2_print_value(GString *out, const RV2Value_t *value)
                 g_string_append_printf(out, "%s/%u", inet_ntop(AF_INET6, &value->ip, ipstr, sizeof(ipstr)), value->bits);
         }
         break;
+    case RV2_VAL_NETS:
+        g_string_append(out, value->spec);
+        break;
     }
 }
 /******************************************************************************/
@@ -1914,14 +1933,14 @@ typedef struct {
 } RV2StrSet_t;
 
 typedef struct {
-    patricia_tree_t *tree4;
-    patricia_tree_t *tree6;
+    patricia_tree_t     *tree4;
+    patricia_tree_t     *tree6;
 } RV2IpSet_t;
 
 typedef struct {
     char               *filter;
     struct bpf_program *bpfp[ARKIME_DLT_MAX];   // per supported DLT, atomically replaced by recompile
-} RV2Bpf_t;
+} ARKIME_CACHE_ALIGN RV2Bpf_t;
 
 typedef struct {
     const RV2Func_t    *func;
@@ -2083,6 +2102,8 @@ struct arkime_rulesv2_prog {
     int                     nregs;
     ArkimeRulesV2Trigger_t *triggers;   // fieldSet rules only
     int                     ntriggers;
+    ArkimeRulesV2Trigger_t *guards;     // Other rules, true needs one to hold, ip and port only
+    int                     nguards;    // -1 when there are no guards, the rule always runs
     char                   *source;
     int                     sourceLen;
     gboolean                testsOnly;   // just field tests, runs on the small interpreter
@@ -2384,6 +2405,15 @@ LOCAL RV2IpSet_t *rv2_ipset_new(const RV2Value_t *values, int nvalues)
     set->tree6 = New_Patricia(128);
 
     for (int v = 0; v < nvalues; v++) {
+        if (values[v].kind == RV2_VAL_NETS) {
+            char **ips = g_strsplit(values[v].ips, ";", 0);
+            for (int i = 0; ips[i]; i++) {
+                if (ips[i][0])
+                    make_and_lookup(strchr(ips[i], ':') ? set->tree6 : set->tree4, ips[i]);
+            }
+            g_strfreev(ips);
+            continue;
+        }
         char str[INET6_ADDRSTRLEN + 5];
         if (values[v].family == 4) {
             inet_ntop(AF_INET, values[v].ip.s6_addr + 12, str, INET6_ADDRSTRLEN);
@@ -2400,9 +2430,13 @@ LOCAL RV2IpSet_t *rv2_ipset_new(const RV2Value_t *values, int nvalues)
 /******************************************************************************/
 LOCAL inline gboolean rv2_ipset_match(const RV2IpSet_t *set, const struct in6_addr *ip)
 {
-    if (IN6_IS_ADDR_V4MAPPED(ip))
-        return patricia_search_best3(set->tree4, ip->s6_addr + 12, 32) != NULL;
-    return patricia_search_best3(set->tree6, ip->s6_addr, 128) != NULL;
+    if (IN6_IS_ADDR_V4MAPPED(ip)) {
+        if (patricia_search_best3(set->tree4, ip->s6_addr + 12, 32))
+            return TRUE;
+    } else if (patricia_search_best3(set->tree6, ip->s6_addr, 128)) {
+        return TRUE;
+    }
+    return FALSE;
 }
 /******************************************************************************/
 LOCAL void rv2_str_array_free(RV2Str_t *array, int n)
@@ -2456,7 +2490,7 @@ LOCAL void rv2_const_free(RV2Const_t *k)
                 arkime_rules_bpfp_free(k->bpf->bpfp[d]);
         }
         g_free(k->bpf->filter);
-        g_free(k->bpf);
+        ARKIME_TYPE_FREE(RV2Bpf_t, k->bpf);
         break;
     case RV2_K_CALL:
         g_free(k->call);
@@ -2483,6 +2517,11 @@ void arkime_rulesv2_prog_free(ArkimeRulesV2Prog_t *prog)
             g_free(prog->triggers[t].str);
     }
     g_free(prog->triggers);
+    for (int t = 0; t < prog->nguards; t++) {
+        if (prog->guards[t].kind == ARKIME_RULESV2_TRIGGER_CIDR)
+            g_free(prog->guards[t].str);
+    }
+    g_free(prog->guards);
     g_free(prog->source);
     g_free(prog);
 }
@@ -2507,6 +2546,8 @@ LOCAL gboolean rv2_value_equal(const RV2Value_t *a, const RV2Value_t *b)
         return a->fmin == b->fmin && a->fmax == b->fmax;
     case RV2_VAL_CIDR:
         return a->family == b->family && a->bits == b->bits && memcmp(&a->ip, &b->ip, sizeof(a->ip)) == 0;
+    case RV2_VAL_NETS:
+        return strcmp(a->spec, b->spec) == 0;
     default:
         return strcmp(a->str, b->str) == 0;
     }
@@ -2919,7 +2960,7 @@ LOCAL int rv2_cost(const ArkimeRulesV2Node_t *node)
             static const int valueCost[] = {
                 [RV2_VAL_INT] = 1, [RV2_VAL_INT_RANGE] = 1, [RV2_VAL_FLOAT] = 1, [RV2_VAL_FLOAT_RANGE] = 1,
                 [RV2_VAL_STR] = 2, [RV2_VAL_HEAD] = 2, [RV2_VAL_TAIL] = 2, [RV2_VAL_CONTAINS] = 3,
-                [RV2_VAL_GLOB] = 4, [RV2_VAL_REGEX] = 10, [RV2_VAL_CIDR] = 2
+                [RV2_VAL_GLOB] = 4, [RV2_VAL_REGEX] = 10, [RV2_VAL_CIDR] = 2, [RV2_VAL_NETS] = 3
             };
             worst = MAX(worst, valueCost[node->values[v].kind]);
         }
@@ -3380,7 +3421,8 @@ LOCAL void rv2_gen_leaf(RV2Gen_t *gen, ArkimeRulesV2Node_t *node, int lt, int lf
             insn->field = RV2_KID(node, 0)->field;
         } else if (strcmp(name, "bpf") == 0) {
             RV2Const_t bk = {.kind = RV2_K_BPF};
-            bk.bpf = g_new0(RV2Bpf_t, 1);
+            // Packet threads read bpfp while a recompile replaces it
+            bk.bpf = ARKIME_TYPE_ALLOC0_ALIGNED(RV2Bpf_t);
             bk.bpf->filter = g_strdup(RV2_KID(node, 0)->str);
             k = rv2_const_add(gen, &bk);
             insn = rv2_emit(gen, RV2_OP_BPF);
@@ -5066,6 +5108,22 @@ LOCAL void rv2_trigger_match(GArray *triggers, const ArkimeRulesV2Node_t *node, 
             trigger.str = g_strdup(str);
             break;
         }
+        case RV2_VAL_NETS: {
+            // Indexed like cidrs, an empty shortcut checks any value until a change reloads the rules
+            if (!value->ips[0])
+                goto any;
+            char **ips = g_strsplit(value->ips, ";", 0);
+            for (int i = 0; ips[i]; i++) {
+                if (!ips[i][0])
+                    continue;
+                trigger.kind = ARKIME_RULESV2_TRIGGER_CIDR;
+                trigger.family = strchr(ips[i], ':') ? 6 : 4;
+                trigger.str = strchr(ips[i], '/') ? g_strdup(ips[i]) : g_strdup_printf("%s/%d", ips[i], trigger.family == 6 ? 128 : 32);
+                g_array_append_val(values, trigger);
+            }
+            g_strfreev(ips);
+            continue;
+        }
         default:
             goto any;
         }
@@ -5120,6 +5178,110 @@ LOCAL void rv2_triggers(GArray *triggers, const ArkimeRulesV2Node_t *node, gbool
     rv2_trigger_fields(triggers, node);
 }
 /******************************************************************************/
+LOCAL void rv2_guards_free(GArray *guards)
+{
+    for (guint t = 0; t < guards->len; t++) {
+        if (g_array_index(guards, ArkimeRulesV2Trigger_t, t).kind == ARKIME_RULESV2_TRIGGER_CIDR)
+            g_free(g_array_index(guards, ArkimeRulesV2Trigger_t, t).str);
+    }
+    g_array_free(guards, TRUE);
+}
+/******************************************************************************/
+LOCAL gboolean rv2_guard_field(int pos)
+{
+    const char *exp = config.fields[pos]->expression;
+    return pos >= config.minInternalField && config.fields[pos]->getCb &&
+           (strcmp(exp, "ip.src") == 0 || strcmp(exp, "ip.dst") == 0 || strcmp(exp, "port.src") == 0 || strcmp(exp, "port.dst") == 0);
+}
+/******************************************************************************/
+// Lower is more selective, an ip set beats a port set, then fewer entries
+LOCAL int rv2_guards_score(const GArray *guards)
+{
+    int score = guards->len;
+    for (guint t = 0; t < guards->len; t++) {
+        if (g_array_index(guards, ArkimeRulesV2Trigger_t, t).kind != ARKIME_RULESV2_TRIGGER_CIDR) {
+            score += 100000;
+            break;
+        }
+    }
+    return score;
+}
+/******************************************************************************/
+/* A necessary condition for node to be true: one of the guards appended holds.
+ * FALSE when there isn't one, then nothing is appended. */
+LOCAL gboolean rv2_guards(GArray *guards, const ArkimeRulesV2Node_t *node)
+{
+    switch (node->type) {
+    case RV2_NODE_BOOL:
+        return !node->i; // false never holds, so no guard is needed, true always might
+
+    case RV2_NODE_OR: {
+        GArray *all = g_array_new(FALSE, TRUE, sizeof(ArkimeRulesV2Trigger_t));
+        for (int k = 0; k < RV2_NKIDS(node); k++) {
+            if (!rv2_guards(all, RV2_KID(node, k))) {
+                rv2_guards_free(all);
+                return FALSE;
+            }
+        }
+        g_array_append_vals(guards, all->data, all->len);
+        g_array_free(all, TRUE);
+        return TRUE;
+    }
+
+    case RV2_NODE_AND: {
+        GArray *best = NULL;
+        int bestScore = 0;
+        for (int k = 0; k < RV2_NKIDS(node); k++) {
+            GArray *kid = g_array_new(FALSE, TRUE, sizeof(ArkimeRulesV2Trigger_t));
+            if (!rv2_guards(kid, RV2_KID(node, k))) {
+                g_array_free(kid, TRUE);
+                continue;
+            }
+            const int score = rv2_guards_score(kid);
+            if (!best || score < bestScore) {
+                if (best)
+                    rv2_guards_free(best);
+                best = kid;
+                bestScore = score;
+            } else {
+                rv2_guards_free(kid);
+            }
+        }
+        if (!best)
+            return FALSE;
+        g_array_append_vals(guards, best->data, best->len);
+        g_array_free(best, TRUE);
+        return TRUE;
+    }
+
+    case RV2_NODE_MATCH: {
+        const ArkimeRulesV2Node_t *lhs = RV2_KID(node, 0);
+        if (lhs->type != RV2_NODE_FIELD || !rv2_guard_field(lhs->field))
+            return FALSE;
+        GArray *kid = g_array_new(FALSE, TRUE, sizeof(ArkimeRulesV2Trigger_t));
+        rv2_trigger_match(kid, node, lhs->field);
+        for (guint t = 0; t < kid->len; t++) {
+            if (g_array_index(kid, ArkimeRulesV2Trigger_t, t).kind == ARKIME_RULESV2_TRIGGER_ANY) {
+                rv2_guards_free(kid);
+                return FALSE;
+            }
+        }
+        g_array_append_vals(guards, kid->data, kid->len);
+        g_array_free(kid, TRUE);
+        return TRUE;
+    }
+
+    default:
+        return FALSE;
+    }
+}
+/******************************************************************************/
+int arkime_rulesv2_guards(const ArkimeRulesV2Prog_t *prog, const ArkimeRulesV2Trigger_t **guards)
+{
+    *guards = prog->guards;
+    return prog->nguards;
+}
+/******************************************************************************/
 LOCAL char *rv2_trigger_key(const ArkimeRulesV2Trigger_t *trigger)
 {
     switch (trigger->kind) {
@@ -5171,12 +5333,16 @@ int arkime_rulesv2_triggers(const ArkimeRulesV2Prog_t *prog, const ArkimeRulesV2
     return prog->ntriggers;
 }
 /******************************************************************************/
-LOCAL void rv2_print_triggers(const ArkimeRulesV2Prog_t *prog, GString *out)
+LOCAL void rv2_print_triggers(const char *label, const ArkimeRulesV2Trigger_t *triggers, int num, GString *out)
 {
     static const char *kinds[] = {"any", "int", "range", "float", "str", "head", "tail", "contains", "cidr"};
-    g_string_append(out, "triggers:");
-    for (int t = 0; t < prog->ntriggers; t++) {
-        const ArkimeRulesV2Trigger_t *trigger = &prog->triggers[t];
+    g_string_append_printf(out, "%s:", label);
+    if (num < 0)
+        g_string_append(out, " always");
+    else if (num == 0)
+        g_string_append(out, " never");
+    for (int t = 0; t < num; t++) {
+        const ArkimeRulesV2Trigger_t *trigger = &triggers[t];
         g_string_append_printf(out, " %s:%s", config.fields[trigger->field]->expression, kinds[trigger->kind]);
         switch (trigger->kind) {
         case ARKIME_RULESV2_TRIGGER_ANY:
@@ -5256,6 +5422,16 @@ LOCAL ArkimeRulesV2Prog_t *rv2_compile_tree(const char *filename, const char *ru
         prog->triggers = (ArkimeRulesV2Trigger_t *)g_array_free(triggers, FALSE);
         if (prog->ntriggers == 0)
             CONFIGEXIT("%s: rule '%s' fieldSet expression has nothing to trigger on, it needs a condition not under ! on a field that is set while parsing, such as ip.src, port.dst, cert.alt or any non internal field, internal fields like packets.src aren't", filename, ruleName);
+    } else if (!p.error) {
+        GArray *guards = g_array_new(FALSE, TRUE, sizeof(ArkimeRulesV2Trigger_t));
+        if (rv2_guards(guards, root)) {
+            rv2_triggers_finish(guards);
+            prog->nguards = guards->len;
+            prog->guards = (ArkimeRulesV2Trigger_t *)g_array_free(guards, FALSE);
+        } else {
+            g_array_free(guards, TRUE);
+            prog->nguards = -1;
+        }
     }
     arkime_rulesv2_free(root);
 
@@ -5306,7 +5482,9 @@ LOCAL ArkimeRulesV2Prog_t *rv2_compile_tree(const char *filename, const char *ru
         GString *dis = g_string_new(NULL);
         arkime_rulesv2_disassemble(prog, dis);
         if (prog->ntriggers)
-            rv2_print_triggers(prog, dis);
+            rv2_print_triggers("triggers", prog->triggers, prog->ntriggers, dis);
+        else if (!wantTriggers)
+            rv2_print_triggers("guards", prog->guards, prog->nguards, dis);
         LOG("%s: rule '%s' %s %s\n%s", filename, ruleName, label, ast->str, dis->str);
         g_string_free(dis, TRUE);
         g_string_free(ast, TRUE);
@@ -5397,10 +5575,19 @@ void arkime_rulesv2_fields_add(ArkimeRulesV2Fields_t *builder, int pos, gboolean
         rv2_fields_add_value(match, &value);
         break;
     case RV2_VT_IP: {
+        if (key[0] == '$' && key[1] && !strpbrk(key, "; ")) {
+            value.kind = RV2_VAL_NETS;
+            value.spec = g_strdup(key);
+            value.ips = arkime_nets_rules_use(key + 1);
+            rv2_fields_add_value(match, &value);
+            break;
+        }
         RV2Parser_t p;
         memset(&p, 0, sizeof(p));
         if (rv2_parse_value_ip(&p, &value, key, 0))
             rv2_fields_add_value(match, &value);
+        else
+            LOG("WARNING - %s '%s' isn't an ip, cidr or ip shortcut, leaving it out", config.fields[pos]->expression, key);
         g_free(p.error);
         break;
     }

@@ -324,6 +324,11 @@ class SQLiteConnection {
     this.db.function('arkime_values', { deterministic: true }, (json, field) => JSON.stringify(ArkimeDb.pathValues(JSON.parse(json), field)));
   }
 
+  // Collections make their own tables, so SQLite has everything the db.pl schema version it matches has
+  async schemaVersion () {
+    return ArkimeDb.SCHEMA_VERSION;
+  }
+
   collection (collName, options = {}) {
     let coll = this.#collections.get(collName);
     if (!coll) {

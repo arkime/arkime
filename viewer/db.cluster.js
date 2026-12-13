@@ -44,6 +44,19 @@ const COLLECTION_OPTIONS = {
   featherprint: { fields: { ip: { type: 'ip', indexed: true }, lastSeen: { type: 'long', indexed: 'sort' } } },
   featherprint_history: { fields: { ip: { type: 'ip', indexed: true }, ts: { type: 'long', indexed: 'sort' } } },
   featherprint_alerts: { fields: { acked: { type: 'boolean', indexed: true }, ts: { type: 'long', indexed: 'sort' } } },
+  // The system ip shortcuts capture reads by name, a copy of the users db ones
+  lookups: { fields: { name: { type: 'keyword', indexed: true }, system: { type: 'boolean', indexed: true } } },
+  // What capture's detections raise, deduplicated by arkime.key, the viewer only writes triage
+  detections: {
+    fields: {
+      'arkime.key': { type: 'keyword', indexed: true },
+      'rule.id': { type: 'keyword', indexed: true },
+      'event.severity': { type: 'short', indexed: true },
+      'seen.last': { type: 'long', indexed: 'sort' },
+      'seen.updated': { type: 'long', indexed: 'sort' },
+      'triage.status': { type: 'keyword', indexed: true }
+    }
+  },
   dstats: {
     typed: true,
     fields: {
@@ -73,9 +86,13 @@ class DbClusterImpl {
   #hunts;
   #queries;
   #history;
+  detections;
   featherprint = {};
   #sharedES;
   #multiES;
+
+  // capture reads the system shortcuts from it
+  lookups;
 
   // capture writes these, to the cluster db like the rest
   files;
@@ -105,6 +122,7 @@ class DbClusterImpl {
       this[collName] = conn.collection(collName, options(collName, collName === 'files' ? { checkMapping: true } : {}));
     }
 
+    this.lookups = conn.collection('lookups', options('lookups'));
     this.#hunts = conn.collection('hunts', options('hunts'));
     this.#queries = conn.collection('queries', options('queries'));
     this.#history = conn.collection('history', options('history', {
@@ -117,20 +135,27 @@ class DbClusterImpl {
       }
     }));
 
+    // Weekly like history, the id starts with its week so capture and the viewer find the index without a search
+    this.detections = conn.collection('detections', options('detections', {
+      index: fixIndex('detections_v1-*'),
+      writeIndex: () => { throw new Error('Only capture writes detections'); },
+      indexForId: (id) => prefix + 'detections_v1-' + String(id).split('-')[0]
+    }));
+
     for (const [key, collName] of [['devices', 'featherprint'], ['history', 'featherprint_history'], ['alerts', 'featherprint_alerts']]) {
       this.featherprint[key] = conn.collection(collName, options(collName));
     }
   }
 
   // The index names the cluster db holds, every other index is a sessions or users one
-  static INDEX_NAMES = ['files', 'stats', 'dstats', 'fields', 'sequence', 'hunts', 'queries', 'history', 'featherprint'];
+  static INDEX_NAMES = ['files', 'stats', 'dstats', 'fields', 'sequence', 'hunts', 'queries', 'history', 'featherprint', 'detections'];
 
   static collectionOptions (collName) {
     return COLLECTION_OPTIONS[collName] ?? {};
   }
 
   async init () {
-    await Promise.all([this.#hunts.init(), this.#queries.init(), this.#history.init(), ...Object.values(this.featherprint).map(c => c.init())]);
+    await Promise.all([this.lookups.init(), this.#hunts.init(), this.#queries.init(), this.#history.init(), this.detections.init(), ...Object.values(this.featherprint).map(c => c.init())]);
   }
 
   /**
@@ -164,6 +189,25 @@ class DbClusterImpl {
 
   #cluster (cluster) {
     return this.#sharedES ? cluster : undefined;
+  }
+
+  get sharedES () {
+    return this.#sharedES;
+  }
+
+  /**
+   * Make the lookups hold the system shortcuts, capture reads them by name and checks updateTime.
+   * Only system docs are written or removed, the lookups can also be the ES copy of every shortcut.
+   * @param shortcuts every shortcut from the users db, [{ id, source }]
+   */
+  async syncSystemShortcuts (shortcuts) {
+    const want = new Map(shortcuts.filter(s => s.source.system === true).map(s => [s.id, s.source]));
+    const { data } = await this.lookups.find({ where: { system: true }, size: 10000 });
+    const have = new Map(data.map(h => [h.id, canonical(h.doc)]));
+    await Promise.all([
+      ...data.filter(h => !want.has(h.id)).map(h => this.lookups.delete(h.id)),
+      ...[...want].filter(([id, doc]) => have.get(id) !== canonical(doc)).map(([id, doc]) => this.lookups.put(id, doc))
+    ]);
   }
 
   // The regression tests clear these wherever the cluster db is
@@ -241,6 +285,16 @@ class DbClusterImpl {
     // Older versions kept it in the queries index _meta. multies has no _mapping route, a request there never answers
     if (this.#multiES) { return { node: undefined, updateTime: undefined }; }
     return { node: await this.#queries.getMeta('node'), updateTime: await this.#queries.getMeta('updateTime') };
+  }
+
+  // Where the central detections forwarder got to for an output (file, syslog, webhook) or notify,
+  // kept with the primary-viewer lease
+  async getDetectionsCursor (kind) {
+    return this.#queries.getMeta(`detections_${kind}_cursor`);
+  }
+
+  async setDetectionsCursor (kind, cursor) {
+    return this.#queries.setMeta({ [`detections_${kind}_cursor`]: cursor });
   }
 
   // --------------------------------------------------------------------------

@@ -26,6 +26,8 @@ LOCAL  gboolean              ja4Raw;
 
 extern uint8_t    arkime_char_to_hexstr[256][3];
 
+LOCAL int clientHelloEvent;
+LOCAL int serverHelloEvent;
 LOCAL uint32_t tls_process_client_hello_func;
 LOCAL uint32_t tls_process_server_hello_func;
 LOCAL int alpnField;
@@ -50,37 +52,34 @@ LOCAL int tls_is_grease_value(uint32_t val)
     return 1;
 }
 /******************************************************************************/
+LOCAL const char *tls_version_name(uint16_t ver, char *buf, int bufLen)
+{
+    switch (ver) {
+    case 0x0002:
+        return "SSLv2";
+    case 0x0300:
+        return "SSLv3";
+    case 0x0301:
+        return "TLSv1";
+    case 0x0302:
+        return "TLSv1.1";
+    case 0x0303:
+        return "TLSv1.2";
+    case 0x0304:
+        return "TLSv1.3";
+    case 0x7f00 ... 0x7fff:
+        snprintf(buf, bufLen, "TLSv1.3-draft-%02d", ver & 0xff);
+        return buf;
+    default:
+        snprintf(buf, bufLen, "0x%04x", ver);
+        return buf;
+    }
+}
+/******************************************************************************/
 LOCAL void tls_session_version(ArkimeSession_t *session, uint16_t ver)
 {
     char str[100];
-
-    switch (ver) {
-    case 0x0002:
-        arkime_field_string_add(verField, session, "SSLv2", 5, TRUE);
-        break;
-    case 0x0300:
-        arkime_field_string_add(verField, session, "SSLv3", 5, TRUE);
-        break;
-    case 0x0301:
-        arkime_field_string_add(verField, session, "TLSv1", 5, TRUE);
-        break;
-    case 0x0302:
-        arkime_field_string_add(verField, session, "TLSv1.1", 7, TRUE);
-        break;
-    case 0x0303:
-        arkime_field_string_add(verField, session, "TLSv1.2", 7, TRUE);
-        break;
-    case 0x0304:
-        arkime_field_string_add(verField, session, "TLSv1.3", 7, TRUE);
-        break;
-    case 0x7f00 ... 0x7fff:
-        snprintf(str, sizeof(str), "TLSv1.3-draft-%02d", ver & 0xff);
-        arkime_field_string_add(verField, session, str, -1, TRUE);
-        break;
-    default:
-        snprintf(str, sizeof(str), "0x%04x", ver);
-        arkime_field_string_add(verField, session, str, 6, TRUE);
-    }
+    arkime_field_string_add(verField, session, tls_version_name(ver, str, sizeof(str)), -1, TRUE);
 }
 /******************************************************************************/
 LOCAL void tls_ja4_version(uint16_t ver, char vstr[3])
@@ -442,6 +441,7 @@ LOCAL uint32_t tls_process_server_hello(ArkimeSession_t *session, const uint8_t 
 
     int  add12Later = FALSE;
     int  is13 = (ver >= 0x7f00 && ver <= 0x7fff); // The TLS 1.3 drafts
+    uint16_t finalVer = ver;
 
     // If ver is 0x303 that means there should be an extended header with actual version
     if (ver != 0x0303)
@@ -519,6 +519,7 @@ LOCAL uint32_t tls_process_server_hello(ArkimeSession_t *session, const uint8_t 
 
                 if (supported_version == 0x0304) {
                     tls_session_version(session, supported_version);
+                    finalVer = supported_version;
                     add12Later = FALSE;
                 }
                 if (supported_version >= 0x0304)
@@ -561,6 +562,16 @@ LOCAL uint32_t tls_process_server_hello(ArkimeSession_t *session, const uint8_t 
 
     if (add12Later)
         tls_session_version(session, 0x303);
+
+    if (ARKIME_EVENT_HAS_LISTENERS(serverHelloEvent)) {
+        char vbuf[30], cbuf[10];
+        const char *verStr = tls_version_name(finalVer, vbuf, sizeof(vbuf));
+        if (!cipherStr) {
+            snprintf(cbuf, sizeof(cbuf), "0x%04x", cipher);
+            cipherStr = cbuf;
+        }
+        ARKIME_EVENT_FIRE(serverHelloEvent, session, ARKIME_EVENT_CSTR(verStr), ARKIME_EVENT_CSTR(cipherStr));
+    }
 
     // Only TLS 1.3 has post-quantum groups, every earlier key exchange (and the one a resumed
     // session came from) is rsa, dhe or ecdhe. A TLS 1.3 server names its group in key_share
@@ -675,6 +686,8 @@ LOCAL uint32_t tls_process_client_hello_data(ArkimeSession_t *session, const uin
     BSB ecja3bsb;
 
     char     ja4HasSNI = 'i';
+    const char *sniStr = "";
+    int      sniLen = 0;
     uint16_t ja4Ciphers[JA4_MAX_CIPHERS];
     uint16_t ja4NumCiphers = 0;
     uint16_t ja4NumExtensions = 0;
@@ -796,6 +809,8 @@ LOCAL uint32_t tls_process_client_hello_data(ArkimeSession_t *session, const uin
                         continue;
 
                     arkime_field_string_add(hostField, session, (char *)BSB_WORK_PTR(bsb), sni, TRUE);
+                    sniStr = (const char *)BSB_WORK_PTR(bsb);
+                    sniLen = sni;
                     ja4HasSNI = 'd';
                 } else if (etype == 0x000a) { // Elliptic Curves
                     BSB bsb;
@@ -1002,6 +1017,8 @@ LOCAL uint32_t tls_process_client_hello_data(ArkimeSession_t *session, const uin
 
     // Add the field
     arkime_field_string_add(ja4Field, session, ja4, 36, TRUE);
+
+    ARKIME_EVENT_FIRE(clientHelloEvent, session, ARKIME_EVENT_STR(sniStr, sniLen), ARKIME_EVENT_STR(ja4, 36));
     if (ja4Raw && BSB_NOT_ERROR(ja4_rbsb)) {
         arkime_field_string_add(ja4RawField, session, ja4_r, BSB_LENGTH(ja4_rbsb) - 1, TRUE);
     }
@@ -1093,6 +1110,10 @@ LOCAL int tls_merge_records(ArkimeSession_t *session, ArkimeParserBuf_t *tls, in
 #define TLS_FLAG_WATCH(which)     (0x20 << (which)) // done decoding this side, only watching for encrypted
 #define TLS_FLAG_HRR_HELLO        0x80              // server sent the ServerHello that follows its HelloRetryRequest
 
+// The server is the other side of a ClientHello, any other first message only makes the session's
+// server side the server, so a client can't pose as one
+#define TLS_SERVER_WHICH(clientHello, which) ((clientHello) ? ((which) + 1) % 2 : 1)
+
 // SHA-256 of "HelloRetryRequest", the ServerHello random that marks a HelloRetryRequest
 LOCAL const uint8_t tlsHrrRandom[32] = {
     0xcf, 0x21, 0xad, 0x74, 0xe5, 0x9a, 0x61, 0x11, 0xbe, 0x1d, 0x8c, 0x02, 0x1e, 0x65, 0xb8, 0x91,
@@ -1161,14 +1182,15 @@ LOCAL void tls_sslv2_add_cipher(ArkimeSession_t *session, const uint8_t *kind)
  * A client that also speaks SSLv3 or TLS can send its ClientHello in this format,
  * then the rest of the handshake uses normal records.
  */
-LOCAL void tls_sslv2_record(ArkimeSession_t *session, const uint8_t *msg, int len)
+LOCAL void tls_sslv2_record(ArkimeSession_t *session, const uint8_t *msg, int len, gboolean serverHello)
 {
     switch (msg[0]) {
     case 1:
         arkime_session_add_protocol(session, "tls");
         break;
     case 2:
-        if (len >= 4)
+        // The client picks the cipher, it only counts from the ones a ServerHello offered
+        if (len >= 4 && serverHello)
             tls_sslv2_add_cipher(session, msg + 1);
         break;
     case 4:
@@ -1259,9 +1281,9 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                     return 0;
 
                 if (tls->serverWhich == -1 && type != 2)
-                    tls->serverWhich = (type == 1) ? (which + 1) % 2 : which;
+                    tls->serverWhich = TLS_SERVER_WHICH(type == 1, which);
 
-                tls_sslv2_record(session, record + 2, need - 2);
+                tls_sslv2_record(session, record + 2, need - 2, (tls->flags & TLS_FLAG_ENCRYPTED((which + 1) % 2)) != 0);
                 arkime_parser_buf_del(tls, which, need);
 
                 // After its ClientHello the client sends a ClientMasterKey or normal records
@@ -1335,7 +1357,7 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
 
         // Direction wasn't known at classify time, only a Client Hello starts the client side
         if (tls->serverWhich == -1 && need >= 6)
-            tls->serverWhich = (tls->buf[which][5] == 1) ? (which + 1) % 2 : which;
+            tls->serverWhich = TLS_SERVER_WHICH(tls->buf[which][5] == 1, which);
 
         // Now actually process server or client records
         if (which == tls->serverWhich) {
@@ -1423,10 +1445,8 @@ LOCAL void tls_classify(ArkimeSession_t *session, const uint8_t *data, int len, 
     // A short first segment can't tell which side this is, tls_parser decides when it sees a hello
     if (len < 6) {
         tls_register(session, -1);
-    } else if (data[5] == 1) {
-        tls_register(session, (which + 1) % 2);
     } else {
-        tls_register(session, which);
+        tls_register(session, TLS_SERVER_WHICH(data[5] == 1, which));
     }
 }
 /******************************************************************************/
@@ -1441,12 +1461,15 @@ LOCAL void tls_sslv2_classify(ArkimeSession_t *session, const uint8_t *data, int
         return;
 
     arkime_session_add_protocol(session, "tls");
-    tls_register(session, (data[2] == 1) ? (which + 1) % 2 : which);
+    tls_register(session, TLS_SERVER_WHICH(data[2] == 1, which));
 }
 /******************************************************************************/
 void arkime_parser_init()
 {
     ja4Raw = arkime_config_boolean(NULL, "ja4Raw", FALSE);
+
+    clientHelloEvent = arkime_event_define("tls.client_hello", "host_http:s,ja4:s");
+    serverHelloEvent = arkime_event_define("tls.server_hello", "version:s,cipher:s");
 
     hostField = arkime_field_by_exp("host.http");
 

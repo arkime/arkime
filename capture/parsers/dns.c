@@ -122,6 +122,10 @@ LOCAL  char                  dnsOutputAnswers;
 
 LOCAL  int                   parseDNSRecordAll;
 
+LOCAL  int                   queryEvent;
+LOCAL  int                   answerEvent;
+LOCAL  int                   responseEvent;
+
 // forward declarations
 LOCAL void dns_save(BSB *jbsb, ArkimeFieldObject_t *object, struct arkime_session *session);
 LOCAL void dns_free_object(ArkimeFieldObject_t *object);
@@ -734,6 +738,39 @@ LOCAL void dns_free_answer(DNSAnswer_t *answer)
     ARKIME_TYPE_FREE(DNSAnswer_t, answer);
 }
 /******************************************************************************/
+LOCAL void dns_event_answer(ArkimeSession_t *session, const DNSAnswer_t *answer)
+{
+    char        buf[INET6_ADDRSTRLEN];
+    const char *value = NULL;
+    switch (answer->type_id) {
+    case DNS_RR_A:
+        value = inet_ntop(AF_INET, &answer->ipA, buf, sizeof(buf));
+        break;
+    case DNS_RR_AAAA:
+        if (answer->ipAAAA)
+            value = inet_ntop(AF_INET6, answer->ipAAAA, buf, sizeof(buf));
+        break;
+    case DNS_RR_CNAME:
+        value = answer->cname;
+        break;
+    case DNS_RR_NS:
+        value = answer->nsdname;
+        break;
+    case DNS_RR_PTR:
+        value = answer->ptrdname;
+        break;
+    case DNS_RR_MX:
+        value = answer->mx ? answer->mx->exchange : NULL;
+        break;
+    case DNS_RR_TXT:
+        value = answer->txts && answer->txts->len > 0 ? g_ptr_array_index(answer->txts, 0) : NULL;
+        break;
+    }
+    ARKIME_EVENT_FIRE(answerEvent, session,
+                      ARKIME_EVENT_CSTR(answer->name), ARKIME_EVENT_CSTR(answer->type),
+                      ARKIME_EVENT_CSTR(value), ARKIME_EVENT_INT(answer->ttl));
+}
+/******************************************************************************/
 LOCAL void dns_parser(ArkimeSession_t *session, int kind, const uint8_t *data, int len)
 {
 
@@ -952,6 +989,9 @@ LOCAL void dns_parser(ArkimeSession_t *session, int kind, const uint8_t *data, i
     }
 
     if (qr == 0) {
+        ARKIME_EVENT_FIRE(queryEvent, session,
+                          ARKIME_EVENT_CSTR(dns->query.hostname), ARKIME_EVENT_CSTR(dns->query.type),
+                          ARKIME_EVENT_CSTR(dns->query.class), ARKIME_EVENT_CSTR(dns->query.opcode));
         session->fields[dnsField]->jsonSize += questionsLen;
         if (session->fields[dnsField]->jsonSize > DNS_MAX_JSON_SIZE)
             session->midSave = 1;
@@ -969,6 +1009,7 @@ LOCAL void dns_parser(ArkimeSession_t *session, int kind, const uint8_t *data, i
         dns->mxIPs = g_hash_table_new_full(arkime_field_ip_hash, arkime_field_ip_equal, g_free, NULL);
     }
 
+    int answers = 0;
     dns->rcode_id    = data[3] & 0xf;
     dns->rcode       = rcodes[dns->rcode_id];
     ARKIME_RULES_RUN_FIELD_SET(session, dnsStatusField, dns->rcode);
@@ -1510,6 +1551,11 @@ nsecdone:
             answer->ttl = anttl;
 
             DLL_PUSH_TAIL(t_, &dns->answers, answer);
+            if (recordType == RESULT_RECORD_ANSWER) {
+                answers++;
+                if (ARKIME_EVENT_HAS_LISTENERS(answerEvent))
+                    dns_event_answer(session, answer);
+            }
             // namelen may have been reused for rdata names, so measure the owner name
             jsonLen += ANSWER_JSON_LEN + strlen(answer->name) * 2;
             continue;
@@ -1521,6 +1567,10 @@ continueerr:
 
 recordsdone:
     dns->headerFlags = (data[2] & 0x07) << 4 | ((data[3] & 0xf0) >> 4);
+
+    ARKIME_EVENT_FIRE(responseEvent, session,
+                      ARKIME_EVENT_CSTR(dns->query.hostname), ARKIME_EVENT_CSTR(dns->query.type),
+                      ARKIME_EVENT_CSTR(dns->rcode), ARKIME_EVENT_INT(answers));
 
     session->fields[dnsField]->jsonSize += jsonLen;
 
@@ -2322,6 +2372,10 @@ void arkime_parser_init()
     dnsOutputAnswers = arkime_config_boolean(NULL, "dnsOutputAnswers", TRUE);
 
     dnsField = arkime_field_object_register("dns", "DNS Query/Responses", dns_save, dns_free_object, dns_hash, dns_cmp);
+
+    queryEvent    = arkime_event_define("dns.query", "query_host:s,query_type:s,query_class:s,opcode:s");
+    answerEvent   = arkime_event_define("dns.answer", "answer_name:s,answer_type:s,value:s,answer_ttl:i");
+    responseEvent = arkime_event_define("dns.response", "query_host:s,query_type:s,status:s,answers:i");
 
     arkime_field_define("dns", "ip",
                         "ip.dns", "DNS IP",  "dns.ip",

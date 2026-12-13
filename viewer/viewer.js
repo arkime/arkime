@@ -62,6 +62,7 @@ const SessionAPIs = require('./apiSessions');
 const ConnectionAPIs = require('./apiConnections');
 const StatsAPIs = require('./apiStats');
 const HuntAPIs = require('./apiHunts');
+const DetectionAPIs = require('./apiDetections');
 const UserAPIs = require('./apiUsers');
 const HistoryAPIs = require('./apiHistory');
 const ShortcutAPIs = require('./apiShortcuts');
@@ -281,6 +282,10 @@ if (ArkimeConfig.regressionTests) {
   app.post('/regressionTests/shutdown', function (req, res) {
     Db.close();
     process.exit(0);
+  });
+  app.post('/regressionTests/detectionsForward', async function (req, res) {
+    await DetectionAPIs.forwardNow();
+    res.send('{}');
   });
   app.post('/regressionTests/flushCache', async function (req, res) {
     User.flushCache();
@@ -1812,52 +1817,89 @@ app.post( // update cron endpoint
   CronAPIs.updateCron
 );
 
+// detection apis -------------------------------------------------------------
+async function checkDetections (req, res, next) {
+  if (internals.disableDetectionsUI) { return res.serverError(404, 'Detections are turned off'); }
+  if (await DetectionAPIs.dbGate(res)) { return; }
+  return next();
+}
+
+app.get( // detections search endpoint
+  ['/api/detections'],
+  [checkDetections, ArkimeUtil.noCacheJson, User.checkPermissions(['webEnabled', 'hideDetections'])],
+  DetectionAPIs.apiGetDetections
+);
+
+app.get( // detections by rule endpoint
+  ['/api/detections/rules'],
+  [checkDetections, ArkimeUtil.noCacheJson, User.checkPermissions(['webEnabled', 'hideDetections'])],
+  DetectionAPIs.apiGetDetectionRules
+);
+
+app.get( // detections expression values endpoint
+  ['/api/detections/values'],
+  [checkDetections, ArkimeUtil.noCacheJson, User.checkPermissions(['webEnabled', 'hideDetections'])],
+  DetectionAPIs.apiGetDetectionValues
+);
+
+app.get( // detection record endpoint
+  ['/api/detection/:id'],
+  [checkDetections, ArkimeUtil.noCacheJson, User.checkPermissions(['webEnabled', 'hideDetections'])],
+  DetectionAPIs.apiGetDetection
+);
+
+app.post( // detections triage endpoint
+  ['/api/detections/triage'],
+  [checkDetections, ArkimeUtil.noCacheJson, checkCookieToken, logAction(), User.checkPermissions(['webEnabled', 'hideDetections'])],
+  DetectionAPIs.apiTriage
+);
+
 // featherprint apis ----------------------------------------------------------
 app.get( // featherprint device record endpoint
   ['/api/featherprint/ip/:ip'],
-  [ArkimeUtil.noCacheJson],
+  [ArkimeUtil.noCacheJson, User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiGetIp
 );
 
 app.get( // featherprint device search endpoint
   ['/api/featherprint/search'],
-  [ArkimeUtil.noCacheJson],
+  [ArkimeUtil.noCacheJson, User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiSearch
 );
 
 app.get( // featherprint device history endpoint
   ['/api/featherprint/history/:ip'],
-  [ArkimeUtil.noCacheJson],
+  [ArkimeUtil.noCacheJson, User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiGetHistory
 );
 
 app.get( // featherprint alerts endpoint
   ['/api/featherprint/alerts'],
-  [ArkimeUtil.noCacheJson],
+  [ArkimeUtil.noCacheJson, User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiGetAlerts
 );
 
 app.post( // featherprint ack alert endpoint
   ['/api/featherprint/ack/:id'],
-  [ArkimeUtil.noCacheJson, checkCookieToken, logAction()],
+  [ArkimeUtil.noCacheJson, checkCookieToken, logAction(), User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiAckAlert
 );
 
 app.post( // featherprint ack many alerts endpoint
   ['/api/featherprint/ackall'],
-  [ArkimeUtil.noCacheJson, checkCookieToken, logAction()],
+  [ArkimeUtil.noCacheJson, checkCookieToken, logAction(), User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiAckAlerts
 );
 
 app.get( // featherprint on-demand lookup endpoint
   ['/api/featherprint/lookup'],
-  [ArkimeUtil.noCacheJson],
+  [ArkimeUtil.noCacheJson, User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiLookup
 );
 
 app.get( // featherprint monitor state endpoint
   ['/api/featherprint/state'],
-  [ArkimeUtil.noCacheJson],
+  [ArkimeUtil.noCacheJson, User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiGetMonitorState
 );
 
@@ -2693,6 +2735,7 @@ app.use(cspHeader, setCookie, (req, res) => {
     turnOffGraphDays: Config.getInt('turnOffGraphDays', 30),
     dashboardMaxQueryDays: Config.getFloat('dashboardMaxQueryDays', 7),
     disableUserPasswordUI: Config.getBool('disableUserPasswordUI', true),
+    disableDetectionsUI: internals.disableDetectionsUI,
     logoutUrl: Auth.logoutUrl(req),
     logoutUrlMethod: Auth.logoutUrlMethod,
     defaultTimeRange: Config.get('defaultTimeRange', '1'),

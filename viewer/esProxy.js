@@ -15,6 +15,7 @@ const http = require('http');
 const https = require('https');
 const basicAuth = require('basic-auth');
 const zlib = require('zlib');
+const { LRUCache } = require('lru-cache');
 const ArkimeUtil = require('../common/arkimeUtil');
 const ArkimeConfig = require('../common/arkimeConfig');
 const aws4 = require('aws4');
@@ -53,6 +54,10 @@ let sessionsIndexRe;
 let historyDocRe;
 let usersDocRe;
 let huntsDocRe;
+let detectionsDocRe;
+let detectionsIndexRe;
+// The detection records a sensor has shown it owns, so its seen updates don't look each one up
+const ownDetections = new LRUCache({ max: 100000 });
 let esSSLOptions; // set once the config is loaded
 let authHeader;
 let sigV4Signer = null;
@@ -73,6 +78,9 @@ ArkimeConfig.loaded(() => {
   historyDocRe = new RegExp(`^/${esc(prefix)}history_v1-\\d+w\\d+/_doc$`);
   usersDocRe = new RegExp(`^/${esc(prefix)}users/_doc/([^/]+)$`);
   huntsDocRe = new RegExp(`^/${esc(prefix)}hunts/_doc/([^/]+)$`);
+  // A detection record, its id starts with the week of its weekly index
+  detectionsDocRe = new RegExp(`^/${esc(prefix)}detections_v1-(\\d\\dw\\d\\d)/(_doc|_update)/(\\1-[A-Za-z0-9_-]{22})$`);
+  detectionsIndexRe = new RegExp(`^${esc(prefix)}detections_v1-(\\d\\dw\\d\\d)$`);
   // has the sensor passwords
   if (Config.debug) {
     console.log('sensors', sensors);
@@ -413,6 +421,8 @@ ArkimeConfig.loaded(() => {
   getExact[`/${prefix}queries/_mapping`] = 1;
   getExact[`/${prefix}queries/_doc/primary-viewer`] = 1;
   getExact[`/${prefix}files/_mapping`] = 1;
+  // capture's $shortcuts for its network sets, no body so no query
+  getExact[`/${prefix}lookups/_search`] = 1;
 
   postExact[`/${prefix}stats/_search`] = 1;
   postExact[`/${prefix}fields/_search`] = 1;
@@ -835,6 +845,9 @@ async function validateBulk (req) {
   const out = [];
   const fieldCreates = [];
   const deletedFields = new Set();
+  // Detection records created in this bulk and the seen updates, an update must be of the sensor's own
+  const detectionCreates = new Set();
+  const detectionUpdates = [];
   // [operation, doc line] of the sessions, for the ClickHouse tee
   const sessions = [];
   let rewrote = false;
@@ -852,6 +865,19 @@ async function validateBulk (req) {
 
         // Eventually this should only allow fields
         const _index = json.index._index;
+        const det = bulkDetection(json.index);
+        if (det) {
+          // Created only, so it can't replace another's record
+          if (lines[i + 1] === undefined) { throw new Error('Missing detection body'); }
+          errLine = i + 1;
+          const source = JSON.parse(lines[i + 1]);
+          if (!detectionDocOk(source, req.sensor.node, det.id)) { throw new Error('Bad detection'); }
+          detectionCreates.add(det.id);
+          out.push(JSON.stringify({ create: { _index, _id: det.id } }), JSON.stringify(source));
+          rewrote = true;
+          i++;
+          continue;
+        }
         if (isFieldsIndex(_index)) {
           if (lines[i + 1] === undefined) { throw new Error('Missing index body'); }
           const id = json.index._id;
@@ -882,6 +908,20 @@ async function validateBulk (req) {
         if (!isSessionMeta(json.create)) { throw new Error('Bad session metadata'); }
       } else if (typeof json.update === 'object') {
         const _index = json.update._index;
+        const det = bulkDetection(json.update);
+        if (det) {
+          if (lines[i + 1] === undefined) { throw new Error('Missing detection update body'); }
+          errLine = i + 1;
+          const seenUpdate = JSON.parse(lines[i + 1]);
+          if (!detectionSeenUpdateOk(seenUpdate)) { throw new Error('Detection update must only be seen'); }
+          const retry = json.update.retry_on_conflict;
+          const detUpdate = { lines: [JSON.stringify({ update: { _index, _id: det.id, ...(Number.isSafeInteger(retry) && retry >= 0 && retry <= 10 ? { retry_on_conflict: retry } : {}) } }), JSON.stringify(seenUpdate)], ...det };
+          detectionUpdates.push(detUpdate);
+          out.push(detUpdate);
+          rewrote = true;
+          i++;
+          continue;
+        }
         if (!isFieldsIndex(_index)) { throw new Error(`Bad index ${_index}`); }
         if (lines[i + 1] === undefined) { throw new Error('Missing update body'); }
         errLine = i + 1;
@@ -959,6 +999,8 @@ async function validateBulk (req) {
       for (const create of fieldCreates) { create.dropped = true; }
     }
   }
+
+  await checkDetectionUpdates(req.sensor.node, detectionUpdates, detectionCreates);
 
   if (sessions.length > 0) { req.teeSessions = sessions; }
 
@@ -1310,6 +1352,123 @@ function validateFilesUpdate (req) {
   }
 }
 
+const detectionDocKeys = new Set(['@timestamp', 'event', 'rule', 'vulnerability', 'threat', 'message', 'source', 'destination', 'network', 'observer', 'arkime', 'seen', 'triage']);
+const isPlainObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+// The index merges "a.b" with {a:{b}}, so a dotted key would get past the checks on the nested one.
+// Evidence isn't indexed, so its keys can be anything.
+function hasDottedKey (obj, path) {
+  if (Array.isArray(obj)) { return obj.some(v => hasDottedKey(v, path)); }
+  if (!isPlainObject(obj) || path === 'arkime.evidence') { return false; }
+  return Object.entries(obj).some(([k, v]) => k.includes('.') || hasDottedKey(v, path ? `${path}.${k}` : k));
+}
+
+// The viewer's db client refuses to read a doc with these anywhere in it, evidence too
+function hasProtoKey (obj) {
+  if (typeof obj !== 'object' || obj === null) { return false; }
+  if (Object.hasOwn(obj, '__proto__')) { return true; }
+  if (Object.hasOwn(obj, 'constructor') && typeof obj.constructor === 'object' && obj.constructor !== null && Object.hasOwn(obj.constructor, 'prototype')) { return true; }
+  return Object.values(obj).some(hasProtoKey);
+}
+
+// The UTC form capture writes, that the db and Date.parse read the same, the notifier's cursor is from it
+const detectionCreatedRe = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+
+// A new detection record from the sensor itself, created only so it can't replace another's.
+// Capture sets triage to new and the viewer owns it after that. Only the fields capture writes,
+// typed the way the viewer reads them.
+function detectionDocOk (json, node, id) {
+  const seen = json?.seen;
+  return isPlainObject(json) && Object.keys(json).every(k => detectionDocKeys.has(k)) && !hasDottedKey(json, '') && !hasProtoKey(json) &&
+    json.observer?.name === node && json.arkime?.node === node && json.event?.id === id &&
+    isPlainObject(json.triage) && Object.keys(json.triage).length === 1 && json.triage.status === 'new' &&
+    typeof json['@timestamp'] === 'string' && Number.isFinite(Date.parse(json['@timestamp'])) &&
+    typeof json.event.created === 'string' && detectionCreatedRe.test(json.event.created) && Number.isFinite(Date.parse(json.event.created)) &&
+    [1, 2, 3, 4].includes(json.event.severity) &&
+    isPlainObject(seen) && ['first', 'last', 'count', 'updated'].every(k => Number.isSafeInteger(seen[k]) && seen[k] >= 0) &&
+    (json.network === undefined || (isPlainObject(json.network) && Object.values(json.network).every(v => typeof v === 'string')));
+}
+
+function validateDetectionDoc (req, match) {
+  try {
+    const json = parseDocBody(req);
+    if (!detectionDocOk(json, req.sensor.node, match[3])) {
+      return false;
+    }
+    req.esPath = `/${prefix}detections_v1-${match[1]}/_create/${match[3]}`;
+    req.body = Buffer.from(JSON.stringify(json));
+    delete req.headers['content-encoding'];
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// Capture only updates when and how often a record was seen, on records it raised
+function detectionSeenUpdateOk (json) {
+  const seen = json?.doc?.seen;
+  return isPlainObject(json) && Object.keys(json).length === 1 && isPlainObject(json.doc) && Object.keys(json.doc).length === 1 &&
+    isPlainObject(seen) &&
+    Object.entries(seen).every(([k, v]) => ['first', 'last', 'count', 'updated'].includes(k) && Number.isSafeInteger(v) && v >= 0);
+}
+
+async function ownsDetection (node, week, id) {
+  const key = `${node}\t${id}`;
+  if (ownDetections.get(key)) { return true; }
+  const { statusCode, body } = await esRequestJson('GET', `/${prefix}detections_v1-${week}/_doc/${id}?_source=observer.name`);
+  if (statusCode !== 200 || body?._source?.observer?.name !== node) { return false; }
+  ownDetections.set(key, true);
+  return true;
+}
+
+async function validateDetectionUpdate (req, match) {
+  let json;
+  try {
+    json = parseDocBody(req);
+  } catch (e) {
+    return false;
+  }
+  return detectionSeenUpdateOk(json) && await ownsDetection(req.sensor.node, match[1], match[3]);
+}
+
+// Drops the bulk's seen updates of records the sensor didn't create. A record still missing
+// is only its own when this bulk creates it, a create of another's id fails on the conflict.
+async function checkDetectionUpdates (node, updates, creates) {
+  const unknown = [...new Map(updates.filter(u => !ownDetections.get(`${node}\t${u.id}`)).map(u => [u.id, u])).values()];
+  const owner = new Map();
+  if (unknown.length > 0) {
+    try {
+      const { statusCode, body } = await esRequestJson('POST', '/_mget', {
+        docs: unknown.map(u => ({ _index: `${prefix}detections_v1-${u.week}`, _id: u.id, _source: ['observer.name'] }))
+      });
+      if (statusCode === 200 && Array.isArray(body?.docs)) {
+        for (const doc of body.docs) {
+          if (typeof doc?._id !== 'string') { continue; }
+          owner.set(doc._id, doc.found ? doc._source?.observer?.name ?? null : undefined);
+        }
+      }
+    } catch (err) {}
+  }
+  for (const update of updates) {
+    if (ownDetections.get(`${node}\t${update.id}`)) { continue; }
+    const ownerName = owner.get(update.id);
+    if (ownerName === node) {
+      ownDetections.set(`${node}\t${update.id}`, true);
+    } else if (!(owner.has(update.id) && ownerName === undefined && creates.has(update.id))) {
+      update.dropped = true;
+      console.log(`Bulk dropping update of a detection the sensor didn't create node: ${node}`, ArkimeUtil.sanitizeStr(update.id));
+    }
+  }
+}
+
+// A detection index or update command in a bulk, its index's week starts the id
+function bulkDetection (op) {
+  const week = typeof op._index === 'string' ? op._index.match(detectionsIndexRe)?.[1] : undefined;
+  if (!week) { return undefined; }
+  if (typeof op._id !== 'string' || !new RegExp(`^${week}-[A-Za-z0-9_-]{22}$`).test(op._id)) { throw new Error('Bad detection _id'); }
+  return { week, id: op._id };
+}
+
 // Post requests
 // Express 4 doesn't catch a rejected async handler, and an unhandled rejection
 // would exit esProxy for every sensor
@@ -1338,6 +1497,8 @@ async function handlePost (req, res) {
   const bulkOk = path.startsWith('/_bulk') && await validateBulk(req);
   const sessionsSearchOk = isSessionsIndicesPath(path, '_search', true) && await validateSessionsSearch(req);
   const updateOk = isSessionsDocPath(path, '_update') && await validateUpdate(req);
+  const detection = path.match(detectionsDocRe);
+  const detectionUpdateOk = detection?.[2] === '_update' && await validateDetectionUpdate(req, detection);
 
   // Empty IFs since those are allowed requests and will run code at end
   if (postExact[path] && validateSearchBody(req)) {
@@ -1351,6 +1512,8 @@ async function handlePost (req, res) {
   } else if (filesSearchOk) {
   } else if (sessionsSearchOk) {
   } else if (historyDocRe.test(path) && validateHistoryDoc(req)) {
+  } else if (detection?.[2] === '_doc' && validateDetectionDoc(req, detection)) {
+  } else if (detectionUpdateOk) {
   } else if (updateOk) {
     console.log(`UPDATE : ${req.sensor.node} path:>%s<:`, ArkimeUtil.sanitizeStr(path));
     if (Config.debug) {

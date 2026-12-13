@@ -6,7 +6,7 @@ The Python Arkime Session module has methods for dealing with sessions. The API 
 
 from typing import Any
 
-from .types import ArkimeSession, ArkimeParserBuf, ParserCb, ParserBufCb
+from .types import ArkimeNets, ArkimeSession, ArkimeParserBuf, ParserCb, ParserBufCb
 
 # === Methods ===
 def add_int(session: ArkimeSession, fieldPosOrExp: int | str, value: int) -> bool:
@@ -102,6 +102,56 @@ def get_attr(session: ArkimeSession, key: str) -> Any | None:
 
     Returns:
         The stored Python object, or None if the key does not exist.
+    """
+    ...
+
+def in_nets(session: ArkimeSession, nets: ArkimeNets, which: int) -> bool:
+    """
+    Is an address of the session in a set of networks. Added in 7.0.
+
+    Args:
+        session: The session object from the callback.
+        nets: The set from arkime.nets().
+        which: 0 = source address, 1 = destination address.
+    """
+    ...
+
+def detect(session: ArkimeSession, rule: int, message: str | None = None, evidence: dict[str, Any] | None = None, identifier: str | None = None) -> bool:
+    """
+    Raise a detection. It is saved to the detections table and file, and its id and rule are
+    added to the session. A session scope rule is only raised once for each session and identifier,
+    other scopes are deduplicated by key in the rule's suppress window and only count repeats.
+    Added in 7.0.
+
+    Args:
+        session: The session object from the callback.
+        rule: The rule from arkime.detection().
+        message: The text for the analyst, the rule name when not given.
+        evidence: str, bytes, int, float, bool or list values, saved with the detection.
+        identifier: What makes this detection different from others of the same rule, part of the key.
+
+    Returns:
+        bool: True when it was saved or counted as a repeat, False when it was dropped, a bad
+            rule or over detectionsMaxPerSecond.
+    """
+    ...
+
+def count(session: ArkimeSession, counter: int, key: str | bytes, inc: int = 1) -> int:
+    """
+    Add to a key of a counter at the time of the session's last packet. Added in 7.0.
+
+    Returns:
+        int: The key's count in the window that ends then.
+    """
+    ...
+
+def count_unique(session: ArkimeSession, counter: int, key: str | bytes, value: str | bytes) -> int:
+    """
+    Add a value to the distinct values of a key of a counter at the time of the session's
+    last packet, at most 10000 values are kept for a key. Added in 7.0.
+
+    Returns:
+        int: How many different values the key has in the window that ends then.
     """
     ...
 

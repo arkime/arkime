@@ -43,7 +43,7 @@ my %settings;
 my $capture = `egrep -h 'arkime_config_(str|int|boolean|double).*"' ../capture/*.c ../capture/*/*.c ../capture/*/*/*.c`;
 foreach my $line (split("\n", $capture)) {
     my ($match) = $line =~ /"([^"]*)"/;
-    next if ($match =~ /^(nodeClass)$/);
+    next if ($match =~ /^(nodeClass|dryrunShortcuts)$/);
     $settings{$match} = $line;
 }
 

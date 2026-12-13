@@ -24,19 +24,26 @@ enum {
     PG_OP_UPDATE,
     PG_OP_DELETE,
     PG_OP_SEQUENCE,
+    PG_OP_EACH,
+    PG_OP_SHORTCUTS,
     PG_OP_EXIT
 };
 
 typedef struct {
-    int              type;
-    const char      *table;
-    char            *id;
-    char            *json;
-    uint64_t         version;
-    int              priority;
-    int              tries;
-    ArkimeSeqNum_cb  func;
-    gpointer         uw;
+    int                  type;
+    const char          *table;
+    char                *id;
+    char                *json;
+    uint64_t             version;
+    int                  priority;
+    int                  tries;
+    ArkimeSeqNum_cb      func;
+    ArkimeDbRow_cb       rowFunc;
+    ArkimeDbShortcut_cb  shortcutFunc;
+    ArkimeDbEachDone_cb  doneFunc;
+    gpointer             uw;
+    PGresult            *res;
+    uint32_t             seq;
 } ArkimeDbPgOp_t;
 
 LOCAL PGconn       *pgConn;
@@ -64,6 +71,16 @@ LOCAL int arkime_db_pg_table_num(const char *name)
             return i;
     }
     LOGEXIT("ERROR - Unknown Postgres table %s", name);
+}
+/******************************************************************************/
+// each can be asked for a table Postgres doesn't keep, like the shortcuts
+LOCAL gboolean arkime_db_pg_has_table(const char *name)
+{
+    for (int i = 0; pgLayout[i].name; i++) {
+        if (strcmp(name, pgLayout[i].name) == 0)
+            return TRUE;
+    }
+    return FALSE;
 }
 /******************************************************************************/
 LOCAL const char *arkime_db_pg_table(const char *name)
@@ -190,6 +207,63 @@ LOCAL void arkime_db_pg_op_free(ArkimeDbPgOp_t *op)
     ARKIME_TYPE_FREE(ArkimeDbPgOp_t, op);
 }
 /******************************************************************************/
+// The system shortcuts with the names in a json array, caller holds the pgConn lock
+LOCAL PGresult *arkime_db_pg_shortcuts_exec(const char *names, gboolean full)
+{
+    char sql[400];
+    const char *params[1] = {names};
+    snprintf(sql, sizeof(sql), "SELECT id, %s FROM %s WHERE f_system = 'true'::jsonb AND $1::jsonb @> f_name",
+             full ? "doc::text" : "jsonb_build_object('name', doc->'name', 'updateTime', doc->'updateTime', 'system', doc->'system')::text",
+             arkime_db_pg_table("lookups"));
+    return arkime_db_pg_exec("lookups", sql, 1, params, PGRES_TUPLES_OK);
+}
+/******************************************************************************/
+LOCAL char *arkime_db_pg_names_json(char **names)
+{
+    int size = 10;
+    for (int i = 0; names[i]; i++)
+        size += strlen(names[i]) * 6 + 3;
+    char *buf = g_malloc(size);
+    BSB   bsb;
+    BSB_INIT(bsb, buf, size);
+    BSB_EXPORT_u08(bsb, '[');
+    for (int i = 0; names[i]; i++) {
+        if (i)
+            BSB_EXPORT_u08(bsb, ',');
+        arkime_db_js0n_str(&bsb, (uint8_t *)names[i], TRUE);
+    }
+    BSB_EXPORT_u08(bsb, ']');
+    BSB_EXPORT_u08(bsb, 0);
+    return buf;
+}
+/******************************************************************************/
+// Main thread, pgOutstanding only drops once the callbacks ran so exit waits for them
+LOCAL gboolean arkime_db_pg_answer(gpointer data)
+{
+    ArkimeDbPgOp_t *op = data;
+    PGresult *res = op->res;
+
+    if (op->type == PG_OP_SEQUENCE) {
+        if (op->seq)
+            op->func(op->seq, op->uw);
+    } else {
+        if (res) {
+            for (int i = 0; i < PQntuples(res); i++) {
+                if (op->type == PG_OP_EACH)
+                    op->rowFunc((uint8_t *)PQgetvalue(res, i, 0), PQgetlength(res, i, 0), (uint8_t *)PQgetvalue(res, i, 1), PQgetlength(res, i, 1));
+                else
+                    op->shortcutFunc((uint8_t *)PQgetvalue(res, i, 0), PQgetlength(res, i, 0), (uint8_t *)PQgetvalue(res, i, 1), PQgetlength(res, i, 1), op->uw);
+            }
+            PQclear(res);
+        }
+        op->doneFunc(res != NULL, op->uw);
+    }
+
+    arkime_db_pg_op_free(op);
+    ARKIME_THREAD_DECR(pgOutstanding);
+    return G_SOURCE_REMOVE;
+}
+/******************************************************************************/
 LOCAL void *arkime_db_pg_thread(void *UNUSED(threadp))
 {
     while (1) {
@@ -199,10 +273,11 @@ LOCAL void *arkime_db_pg_thread(void *UNUSED(threadp))
             break;
         }
 
-        char     sql[300];
-        uint32_t seq = 0;
-        gboolean ok;
-        gboolean down;
+        char      sql[300];
+        uint32_t  seq = 0;
+        PGresult *res = NULL;
+        gboolean  ok;
+        gboolean  down;
 
         // A files or fields write waits in place for Postgres to come back, so a file's create still
         // lands before its update. What queues up behind it is droppable, or waits too.
@@ -224,6 +299,15 @@ LOCAL void *arkime_db_pg_thread(void *UNUSED(threadp))
                 ok = arkime_db_pg_command(op->table, sql, 1, params);
                 break;
             }
+            case PG_OP_EACH:
+                snprintf(sql, sizeof(sql), "SELECT id, doc::text FROM %s", arkime_db_pg_table(op->table));
+                res = arkime_db_pg_exec(op->table, sql, 0, NULL, PGRES_TUPLES_OK);
+                ok = res != NULL;
+                break;
+            case PG_OP_SHORTCUTS:
+                res = arkime_db_pg_shortcuts_exec(op->json, op->version);
+                ok = res != NULL;
+                break;
             default:
                 seq = arkime_db_pg_next_sequence(op->id);
                 ok = seq != 0;
@@ -233,7 +317,7 @@ LOCAL void *arkime_db_pg_thread(void *UNUSED(threadp))
             down = !ok && PQstatus(pgConn) != CONNECTION_OK;
             ARKIME_UNLOCK(pgConn);
 
-            if (!down || op->type == PG_OP_SEQUENCE || op->priority == ARKIME_HTTP_PRIORITY_DROPPABLE || pgExiting)
+            if (!down || op->type == PG_OP_SEQUENCE || op->type == PG_OP_EACH || op->type == PG_OP_SHORTCUTS || op->priority == ARKIME_HTTP_PRIORITY_DROPPABLE || pgExiting)
                 break;
             if (++op->tries >= PG_MAX_RETRIES) {
                 pgLost++;
@@ -243,9 +327,13 @@ LOCAL void *arkime_db_pg_thread(void *UNUSED(threadp))
             sleep(1);
         }
 
-        // Callbacks run unlocked, they may take their own locks
-        if (op->type == PG_OP_SEQUENCE && seq && op->func)
-            op->func(seq, op->uw);
+        // Callbacks run on the main thread, same as ES answers
+        if ((op->type == PG_OP_SEQUENCE && op->func) || op->type == PG_OP_EACH || op->type == PG_OP_SHORTCUTS) {
+            op->res = res;
+            op->seq = seq;
+            g_idle_add_full(G_PRIORITY_DEFAULT, arkime_db_pg_answer, op, NULL);
+            continue;
+        }
 
         arkime_db_pg_op_free(op);
         ARKIME_THREAD_DECR(pgOutstanding);
@@ -334,6 +422,9 @@ LOCAL uint32_t arkime_db_pg_sequence_sync(const char *name)
 /******************************************************************************/
 LOCAL gboolean arkime_db_pg_each(const char *table, ArkimeDbRow_cb func)
 {
+    if (!arkime_db_pg_has_table(table))
+        return FALSE;
+
     char sql[100];
     snprintf(sql, sizeof(sql), "SELECT id, doc::text FROM %s", arkime_db_pg_table(table));
 
@@ -350,6 +441,60 @@ LOCAL gboolean arkime_db_pg_each(const char *table, ArkimeDbRow_cb func)
     }
     PQclear(res);
     return TRUE;
+}
+/******************************************************************************/
+// Answered on the Postgres thread
+LOCAL void arkime_db_pg_each_async(const char *table, ArkimeDbRow_cb func, ArkimeDbEachDone_cb done, gpointer uw)
+{
+    if (!arkime_db_pg_has_table(table)) {
+        done(FALSE, uw);
+        return;
+    }
+
+    ArkimeDbPgOp_t *op = ARKIME_TYPE_ALLOC0(ArkimeDbPgOp_t);
+    op->type = PG_OP_EACH;
+    op->table = pgLayout[arkime_db_pg_table_num(table)].name;
+    op->rowFunc = func;
+    op->doneFunc = done;
+    op->uw = uw;
+
+    ARKIME_THREAD_INCR(pgOutstanding);
+    g_async_queue_push(pgQueue, op);
+}
+/******************************************************************************/
+LOCAL gboolean arkime_db_pg_shortcuts(char **names, gboolean full, ArkimeDbShortcut_cb func, gpointer uw)
+{
+    char *json = arkime_db_pg_names_json(names);
+    ARKIME_LOCK(pgConn);
+    PGresult *res = arkime_db_pg_shortcuts_exec(json, full);
+    ARKIME_UNLOCK(pgConn);
+    g_free(json);
+    if (!res) {
+        LOG("ERROR - Couldn't load the ip shortcuts from Postgres");
+        return FALSE;
+    }
+
+    for (int i = 0; i < PQntuples(res); i++) {
+        func((uint8_t *)PQgetvalue(res, i, 0), PQgetlength(res, i, 0), (uint8_t *)PQgetvalue(res, i, 1), PQgetlength(res, i, 1), uw);
+    }
+    PQclear(res);
+    return TRUE;
+}
+/******************************************************************************/
+// Answered on the Postgres thread
+LOCAL void arkime_db_pg_shortcuts_async(char **names, gboolean full, ArkimeDbShortcut_cb func, ArkimeDbEachDone_cb done, gpointer uw)
+{
+    ArkimeDbPgOp_t *op = ARKIME_TYPE_ALLOC0(ArkimeDbPgOp_t);
+    op->type = PG_OP_SHORTCUTS;
+    op->table = "lookups";
+    op->json = arkime_db_pg_names_json(names);
+    op->version = full;
+    op->shortcutFunc = func;
+    op->doneFunc = done;
+    op->uw = uw;
+
+    ARKIME_THREAD_INCR(pgOutstanding);
+    g_async_queue_push(pgQueue, op);
 }
 /******************************************************************************/
 LOCAL gboolean arkime_db_pg_file_exists(const char *node, const char *name, uint32_t *num)
@@ -408,6 +553,9 @@ LOCAL const ArkimeClusterDb_t pgClusterDb = {
     .sequence      = arkime_db_pg_sequence,
     .sequence_sync = arkime_db_pg_sequence_sync,
     .each          = arkime_db_pg_each,
+    .each_async    = arkime_db_pg_each_async,
+    .shortcuts     = arkime_db_pg_shortcuts,
+    .shortcuts_async = arkime_db_pg_shortcuts_async,
     .file_exists   = arkime_db_pg_file_exists,
     .queue_length  = arkime_db_pg_queue_length,
     .exit          = arkime_db_pg_exit
@@ -677,7 +825,8 @@ LOCAL const ArkimeClusterDb_t *arkime_db_pg_cluster_init(const char *url)
     PQsetNoticeProcessor(pgConn, arkime_db_pg_notice, NULL);
 
     char sql[300];
-    for (int i = 0; i < ntables; i++) {
+    // A dry run only reads the shortcuts
+    for (int i = 0; i < ntables && !config.dryRun; i++) {
         if (pgLayout[i].typed) {
             arkime_db_pg_typed_init(i);
             continue;
@@ -690,8 +839,21 @@ LOCAL const ArkimeClusterDb_t *arkime_db_pg_cluster_init(const char *url)
         for (const ArkimeDbField_t *field = pgLayout[i].fields; field->field; field++) {
             if (!field->indexed)
                 continue;
-            const char *f = field->field;
-            snprintf(sql, sizeof(sql), "ALTER TABLE %s ADD COLUMN IF NOT EXISTS f_%s JSONB GENERATED ALWAYS AS (NULLIF(doc #> '{%s}', 'null'::jsonb)) STORED", t, f, f);
+            // Same names as the viewer, a dotted field is column f_a__b and path {a,b}
+            char f[100], path[100];
+            int  fl = 0;
+            for (const char *c = field->field; *c && fl < (int)sizeof(f) - 3; c++) {
+                if (*c == '.') {
+                    f[fl++] = '_';
+                    f[fl++] = '_';
+                } else {
+                    f[fl++] = *c;
+                }
+            }
+            f[fl] = 0;
+            g_strlcpy(path, field->field, sizeof(path));
+            g_strdelimit(path, ".", ',');
+            snprintf(sql, sizeof(sql), "ALTER TABLE %s ADD COLUMN IF NOT EXISTS f_%s JSONB GENERATED ALWAYS AS (NULLIF(doc #> '{%s}', 'null'::jsonb)) STORED", t, f, path);
             arkime_db_pg_create(sql);
             snprintf(sql, sizeof(sql), "CREATE INDEX IF NOT EXISTS %s_f_%s ON %s (f_%s)", t, f, t, f);
             arkime_db_pg_create(sql);
@@ -707,7 +869,7 @@ LOCAL const ArkimeClusterDb_t *arkime_db_pg_cluster_init(const char *url)
     snprintf(fn, sizeof(fn), "fn-%s", config.nodeName);
     const char *params[1] = {fn};
     snprintf(sql, sizeof(sql), "INSERT INTO %s (id, doc) VALUES ($1, '{\"seq\":100}') ON CONFLICT (id) DO NOTHING", arkime_db_pg_table("sequence"));
-    if (!arkime_db_pg_command("sequence", sql, 1, params))
+    if (!config.dryRun && !arkime_db_pg_command("sequence", sql, 1, params))
         LOGEXIT("ERROR - Couldn't create the %s sequence in Postgres", fn);
 
     if (!config.pcapReadOffline && !config.dryRun) {

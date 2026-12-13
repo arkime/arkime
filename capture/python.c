@@ -1083,6 +1083,565 @@ LOCAL PyObject *arkime_python_register_http_cb(PyObject UNUSED(*self), PyObject 
 
     Py_RETURN_NONE;
 }
+///////////////////////////////////////////////////////////////////////////////
+// Events
+///////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+// The callback gets the session and the event's arguments in its order, as many as it takes
+typedef struct {
+    char            *name;
+    ArkimePyCbMap_t *map;
+    int              numArgs;                          // -1 for every argument
+} ArkimePyEventSub_t;
+
+LOCAL GPtrArray *pyEventSubs;
+
+/******************************************************************************/
+LOCAL void arkime_python_event_sub_free(gpointer data)
+{
+    ArkimePyEventSub_t *sub = data;
+    g_free(sub->name);
+    ARKIME_TYPE_FREE(ArkimePyEventSub_t, sub);
+}
+/******************************************************************************/
+LOCAL void arkime_python_event_cb(ArkimeSession_t *session, int UNUSED(event), const ArkimeEventArg_t *args, int nargs, void *uw)
+{
+    ArkimePyEventSub_t *sub = uw;
+    const int           thread = arkimePacketThread;
+
+    if (thread < 0 || !packetThreadState[thread] || !sub->map->cb[thread])
+        return;
+
+    // A parser run from inside a python callback already has the thread state
+    const gboolean nested = PyThreadState_GetUnchecked() != NULL;
+    if (!nested)
+        PyEval_RestoreThread(packetThreadState[thread]);
+
+    // surrogateescape keeps bytes that aren't utf-8, encode gets them back
+    const int  num = sub->numArgs < 0 ? nargs : MIN(sub->numArgs, nargs);
+    PyObject  *stack[1 + ARKIME_EVENT_MAX_ARGS];
+    int        n = 0;
+
+    stack[n] = PyLong_FromVoidPtr(session);
+    gboolean ok = stack[n++] != NULL;
+    for (int i = 0; ok && i < num; i++) {
+        if (args[i].type == 'i')
+            stack[n] = PyLong_FromLongLong(args[i].num);
+        else if (args[i].type == 'b')
+            stack[n] = PyBytes_FromStringAndSize(args[i].str, args[i].len);
+        else
+            stack[n] = PyUnicode_DecodeUTF8(args[i].str, args[i].len, "surrogateescape");
+        ok = stack[n++] != NULL;
+    }
+
+    PyObject *result = ok ? PyObject_Vectorcall(sub->map->cb[thread], stack, n, NULL) : NULL;
+
+    if (result) {
+        Py_DECREF(result);
+    } else {
+        PyErr_Print();
+        LOG_RATE(60, "Error calling Python handler for event '%s', skipping", sub->name);
+    }
+
+    for (int i = 0; i < n; i++)
+        Py_XDECREF(stack[i]);
+
+    if (!nested)
+        PyEval_SaveThread();
+}
+/******************************************************************************/
+LOCAL PyObject *arkime_python_event_subscribe(PyObject UNUSED(*self), PyObject *args)
+{
+    const char *name;
+    PyObject   *py_callback_obj;
+    PyObject   *py_filters = NULL;
+    int         numArgs = -1;
+
+    // s: event name
+    // O: callback, called with the session and then the event's arguments in its order
+    // O: optional dict of argument name to the value it must have
+    // i: optional number of the event's arguments the callback takes, every argument when not given
+    if (!PyArg_ParseTuple(args, "sO|Oi", &name, &py_callback_obj, &py_filters, &numArgs)) {
+        return NULL;
+    }
+
+    if (!PyCallable_Check(py_callback_obj)) {
+        PyErr_SetString(PyExc_TypeError, "Callback must be a callable Python object.");
+        return NULL;
+    }
+
+    if (py_filters == Py_None)
+        py_filters = NULL;
+    if (py_filters && !PyDict_Check(py_filters)) {
+        PyErr_SetString(PyExc_TypeError, "Filters must be a dict.");
+        return NULL;
+    }
+
+
+    if (arkimePacketThread != -1) {
+        PyErr_SetString(PyExc_RuntimeError, "arkime.event_subscribe() can only be called at start up.");
+        return NULL;
+    }
+
+    // Scripts are also loaded into the reader interpreters, which never see sessions
+    if (loadingThread == -1) {
+        Py_RETURN_NONE;
+    }
+
+    const char *filterArgs[ARKIME_EVENT_MAX_FILTERS];
+    const char *filterValues[ARKIME_EVENT_MAX_FILTERS];
+    PyObject   *py_values[ARKIME_EVENT_MAX_FILTERS];
+    int         numFilters = 0;
+    gboolean    ok = TRUE;
+
+    PyObject   *key, *value;
+    Py_ssize_t  pos = 0;
+    while (ok && py_filters && PyDict_Next(py_filters, &pos, &key, &value)) {
+        if (numFilters >= ARKIME_EVENT_MAX_FILTERS) {
+            PyErr_Format(PyExc_ValueError, "At most %d filters for an event.", ARKIME_EVENT_MAX_FILTERS);
+            ok = FALSE;
+            break;
+        }
+        py_values[numFilters] = PyObject_Str(value);
+        if (!py_values[numFilters]) {
+            ok = FALSE;
+            break;
+        }
+        filterArgs[numFilters] = PyUnicode_Check(key) ? PyUnicode_AsUTF8(key) : NULL;
+        filterValues[numFilters] = PyUnicode_AsUTF8(py_values[numFilters]);
+        numFilters++;
+        if (!filterArgs[numFilters - 1] || !filterValues[numFilters - 1]) {
+            if (!PyErr_Occurred())
+                PyErr_SetString(PyExc_TypeError, "Filter names must be strings.");
+            ok = FALSE;
+        }
+    }
+
+    if (ok) {
+        // Only the first interpreter to register gets the map back and subscribes
+        Py_INCREF(py_callback_obj);
+        ArkimePyCbMap_t *map = arkime_python_save_callback(":event", py_callback_obj, TRUE);
+        if (map) {
+            ArkimePyEventSub_t *sub = ARKIME_TYPE_ALLOC0(ArkimePyEventSub_t);
+            sub->name = g_strdup(name);
+            sub->map = map;
+            sub->numArgs = numArgs;
+            g_ptr_array_add(pyEventSubs, sub);
+            arkime_event_subscribe(name, numFilters, filterArgs, filterValues, arkime_python_event_cb, sub);
+        }
+    }
+
+    for (int i = 0; i < numFilters; i++)
+        Py_DECREF(py_values[i]);
+
+    if (!ok)
+        return NULL;
+
+    Py_RETURN_NONE;
+}
+/******************************************************************************/
+LOCAL PyObject *arkime_python_nets(PyObject UNUSED(*self), PyObject *args)
+{
+    const char *spec;
+
+    // s: ips, cidrs and $shortcuts separated by ; or ,
+    if (!PyArg_ParseTuple(args, "s", &spec)) {
+        return NULL;
+    }
+
+    // Sets are made while loading, making one can read the db.  A reader interpreter
+    // loads the script after the packet ones, so there the set is already made.
+    if (loadingThread == -1 && arkimePacketThread != -1) {
+        PyErr_SetString(PyExc_RuntimeError, "Networks can only be made while the script is loading");
+        return NULL;
+    }
+
+    return PyCapsule_New(arkime_nets_get(spec), "arkime.nets", NULL);
+}
+/******************************************************************************/
+LOCAL PyObject *arkime_python_nets_has(PyObject UNUSED(*self), PyObject *args)
+{
+    PyObject   *py_nets;
+    const char *ip;
+
+    // O: what arkime.nets returned
+    // z: ip as text, None is never in a set
+    if (!PyArg_ParseTuple(args, "Oz", &py_nets, &ip)) {
+        return NULL;
+    }
+
+    const ArkimeNets_t *nets = PyCapsule_GetPointer(py_nets, "arkime.nets");
+    if (!nets) {
+        return NULL;
+    }
+
+    return PyBool_FromLong(arkime_nets_has_str(nets, ip));
+}
+/******************************************************************************/
+LOCAL PyObject *arkime_python_counter(PyObject UNUSED(*self), PyObject *args)
+{
+    const char *name;
+    int         window;
+    int         maxKeys = 0;
+
+    if (!PyArg_ParseTuple(args, "si|i", &name, &window, &maxKeys)) {
+        return NULL;
+    }
+
+    return PyLong_FromLong(arkime_counter_define(name, window, maxKeys));
+}
+/******************************************************************************/
+LOCAL PyObject *arkime_python_detection_define(PyObject UNUSED(*self), PyObject *args)
+{
+    const char *id;
+    const char *spec = "";
+
+    if (!PyArg_ParseTuple(args, "s|s", &id, &spec)) {
+        return NULL;
+    }
+
+    return PyLong_FromLong(arkime_detection_define(id, spec));
+}
+/******************************************************************************/
+// One python value into the evidence, lists of strings or numbers stay lists
+LOCAL void arkime_python_evidence_value(ArkimeDetectionEvidence_t *ev, const char *key, PyObject *value)
+{
+    if (value == Py_None)
+        return;
+    if (PyBool_Check(value)) {
+        arkime_detection_evidence_bool(ev, key, value == Py_True);
+        return;
+    }
+    if (PyLong_Check(value)) {
+        int overflow = 0;
+        const long long v = PyLong_AsLongLongAndOverflow(value, &overflow);
+        if (!overflow) {
+            arkime_detection_evidence_int(ev, key, v);
+            return;
+        }
+        PyErr_Clear();
+    } else if (PyFloat_Check(value)) {
+        arkime_detection_evidence_double(ev, key, PyFloat_AsDouble(value));
+        return;
+    } else if (PyBytes_Check(value)) {
+        arkime_detection_evidence_str(ev, key, PyBytes_AS_STRING(value), PyBytes_GET_SIZE(value));
+        return;
+    } else if (PyList_Check(value) || PyTuple_Check(value)) {
+        PyObject *seq = PySequence_Fast(value, "evidence list");
+        if (!seq) {
+            PyErr_Clear();
+            return;
+        }
+        const Py_ssize_t n = MIN(PySequence_Fast_GET_SIZE(seq), 64);
+        PyObject **items = PySequence_Fast_ITEMS(seq);
+        gboolean   ints = TRUE;
+        for (Py_ssize_t i = 0; i < n; i++) {
+            if (!PyLong_Check(items[i]) || PyBool_Check(items[i]))
+                ints = FALSE;
+        }
+        if (ints && n) {
+            int64_t nums[64];
+            for (Py_ssize_t i = 0; i < n; i++)
+                nums[i] = PyLong_AsLongLong(items[i]);
+            PyErr_Clear();
+            arkime_detection_evidence_int_array(ev, key, nums, n);
+        } else {
+            const char *strs[64];
+            int         lens[64];
+            PyObject   *strObjs[64];
+            int         num = 0;
+            for (Py_ssize_t i = 0; i < n; i++) {
+                if (PyUnicode_Check(items[i])) {
+                    Py_INCREF(items[i]);
+                    strObjs[num] = items[i];
+                } else {
+                    strObjs[num] = PyObject_Str(items[i]);
+                }
+                if (!strObjs[num]) {
+                    PyErr_Clear();
+                    continue;
+                }
+                Py_ssize_t len;
+                strs[num] = PyUnicode_AsUTF8AndSize(strObjs[num], &len);
+                if (!strs[num]) {
+                    PyErr_Clear();
+                    Py_DECREF(strObjs[num]);
+                    continue;
+                }
+                lens[num++] = len;
+            }
+            arkime_detection_evidence_str_array(ev, key, strs, lens, num);
+            for (int i = 0; i < num; i++)
+                Py_DECREF(strObjs[i]);
+        }
+        Py_DECREF(seq);
+        return;
+    }
+
+    PyObject *str;
+    if (PyUnicode_Check(value)) {
+        Py_INCREF(value);
+        str = value;
+    } else {
+        str = PyObject_Str(value);
+    }
+    if (!str) {
+        PyErr_Clear();
+        return;
+    }
+    Py_ssize_t  len;
+    const char *utf8 = PyUnicode_AsUTF8AndSize(str, &len);
+    if (utf8)
+        arkime_detection_evidence_str(ev, key, utf8, len);
+    else
+        PyErr_Clear();
+    Py_DECREF(str);
+}
+/******************************************************************************/
+LOCAL PyObject *arkime_python_session_count(PyObject UNUSED(*self), PyObject *args)
+{
+    PyObject   *py_session_obj;
+    int         counter;
+    const char *key;
+    Py_ssize_t  keyLen;
+    unsigned int inc = 1;
+
+    if (!PyArg_ParseTuple(args, "Ois#|I", &py_session_obj, &counter, &key, &keyLen, &inc)) {
+        return NULL;
+    }
+    ARKIME_PY_HANDLE(session, ArkimeSession_t, py_session_obj);
+
+    return PyLong_FromUnsignedLong(arkime_counter_add(counter, session, key, keyLen, inc));
+}
+/******************************************************************************/
+LOCAL PyObject *arkime_python_session_count_unique(PyObject UNUSED(*self), PyObject *args)
+{
+    PyObject   *py_session_obj;
+    int         counter;
+    const char *key, *value;
+    Py_ssize_t  keyLen, valueLen;
+
+    if (!PyArg_ParseTuple(args, "Ois#s#", &py_session_obj, &counter, &key, &keyLen, &value, &valueLen)) {
+        return NULL;
+    }
+    ARKIME_PY_HANDLE(session, ArkimeSession_t, py_session_obj);
+
+    return PyLong_FromUnsignedLong(arkime_counter_add_unique(counter, session, key, keyLen, value, valueLen));
+}
+/******************************************************************************/
+LOCAL PyObject *arkime_python_session_detect(PyObject UNUSED(*self), PyObject *args, PyObject *kwargs)
+{
+    static char *kwlist[] = {"session", "rule", "message", "evidence", "identifier", NULL};
+    PyObject   *py_session_obj;
+    int         rule;
+    const char *msg = NULL;
+    Py_ssize_t  msgLen = 0;
+    PyObject   *evidence = Py_None;
+    const char *identifier = NULL;
+    Py_ssize_t  identifierLen = 0;
+
+    // O: session, i: rule, z#: message, O: evidence dict, z#: identifier
+    if (!PyArg_ParseTupleAndKeywords(args, kwargs, "Oi|z#Oz#", kwlist, &py_session_obj, &rule, &msg, &msgLen, &evidence, &identifier, &identifierLen)) {
+        return NULL;
+    }
+    ARKIME_PY_HANDLE(session, ArkimeSession_t, py_session_obj);
+
+    if (rule < 0 || rule >= arkime_detection_rule_count()) {
+        PyErr_SetString(PyExc_ValueError, "Not a rule from arkime.detection");
+        return NULL;
+    }
+
+    ArkimeDetectionEvidence_t  ev;
+    ArkimeDetectionEvidence_t *evp = NULL;
+    if (evidence != Py_None) {
+        if (!PyDict_Check(evidence)) {
+            PyErr_SetString(PyExc_TypeError, "evidence must be a dict");
+            return NULL;
+        }
+        arkime_detection_evidence_init(&ev);
+        PyObject  *key, *value;
+        Py_ssize_t pos = 0;
+        while (PyDict_Next(evidence, &pos, &key, &value)) {
+            if (!PyUnicode_Check(key))
+                continue;
+            const char *k = PyUnicode_AsUTF8(key);
+            if (!k) {
+                PyErr_Clear();
+                continue;
+            }
+            arkime_python_evidence_value(&ev, k, value);
+        }
+        evp = &ev;
+    }
+
+    return PyBool_FromLong(arkime_detection_add(session, rule, msg, msgLen, evp, identifier, identifierLen));
+}
+/******************************************************************************/
+// Append ";key:value" to a spec, bools are true/false and lists are comma separated
+LOCAL int arkime_python_spec_append(GString *spec, const char *key, PyObject *value)
+{
+    if (value == Py_None)
+        return 0;
+
+    if (spec->len)
+        g_string_append_c(spec, ';');
+    g_string_append_printf(spec, "%s:", key);
+
+    if (PyBool_Check(value)) {
+        g_string_append(spec, value == Py_True ? "true" : "false");
+        return 0;
+    }
+
+    PyObject *items = NULL;
+    if (PyList_Check(value) || PyTuple_Check(value) || PyAnySet_Check(value)) {
+        items = PySequence_Fast(value, "");
+        if (!items)
+            return -1;
+    }
+
+    const Py_ssize_t n = items ? PySequence_Fast_GET_SIZE(items) : 1;
+    for (Py_ssize_t i = 0; i < n; i++) {
+        PyObject *str = PyObject_Str(items ? PySequence_Fast_GET_ITEM(items, i) : value);
+        const char *cstr = str ? PyUnicode_AsUTF8(str) : NULL;
+        if (!cstr) {
+            Py_XDECREF(str);
+            Py_XDECREF(items);
+            return -1;
+        }
+        if (i > 0)
+            g_string_append_c(spec, ',');
+        g_string_append(spec, cstr);
+        Py_DECREF(str);
+    }
+    Py_XDECREF(items);
+    return 0;
+}
+/******************************************************************************/
+LOCAL int arkime_python_spec_append_kwargs(GString *spec, PyObject *kwargs, const char *skip)
+{
+    PyObject   *key, *value;
+    Py_ssize_t  pos = 0;
+    while (kwargs && PyDict_Next(kwargs, &pos, &key, &value)) {
+        const char *k = PyUnicode_AsUTF8(key);
+        if (!k)
+            return -1;
+        if (skip && strcmp(k, skip) == 0)
+            continue;
+        if (arkime_python_spec_append(spec, k, value) != 0)
+            return -1;
+    }
+    return 0;
+}
+/******************************************************************************/
+LOCAL PyObject *arkime_python_spec_call(PyCFunction func, const char *name, GString *spec)
+{
+    PyObject *args = Py_BuildValue("(ss)", name, spec->str);
+    g_string_free(spec, TRUE);
+    if (!args)
+        return NULL;
+    PyObject *result = func(NULL, args);
+    Py_DECREF(args);
+    return result;
+}
+/******************************************************************************/
+LOCAL PyObject *arkime_python_field(PyObject UNUSED(*self), PyObject *args, PyObject *kwargs)
+{
+    const char *expression;
+    PyObject   *kind = NULL;
+
+    if (!PyArg_ParseTuple(args, "s|O", &expression, &kind))
+        return NULL;
+    PyObject *kwKind = kwargs ? PyDict_GetItemString(kwargs, "kind") : NULL;
+    if (kind && kwKind) {
+        PyErr_SetString(PyExc_TypeError, "field() got multiple values for argument 'kind'");
+        return NULL;
+    }
+    if (!kind)
+        kind = kwKind;
+
+    GString *spec = g_string_new(NULL);
+    if (!kind || kind == Py_None)
+        g_string_append(spec, "kind:termfield");
+    if ((kind && arkime_python_spec_append(spec, "kind", kind) != 0) ||
+        arkime_python_spec_append_kwargs(spec, kwargs, "kind") != 0) {
+        g_string_free(spec, TRUE);
+        return NULL;
+    }
+    PyObject *db = kwargs ? PyDict_GetItemString(kwargs, "db") : NULL;
+    if (!db || db == Py_None)
+        g_string_append_printf(spec, ";db:%s", expression);
+
+    return arkime_python_spec_call(arkime_python_field_define, expression, spec);
+}
+/******************************************************************************/
+LOCAL PyObject *arkime_python_detection(PyObject UNUSED(*self), PyObject *args, PyObject *kwargs)
+{
+    const char *id;
+
+    if (!PyArg_ParseTuple(args, "s", &id))
+        return NULL;
+
+    GString *spec = g_string_new(NULL);
+    if (arkime_python_spec_append_kwargs(spec, kwargs, NULL) != 0) {
+        g_string_free(spec, TRUE);
+        return NULL;
+    }
+
+    return arkime_python_spec_call(arkime_python_detection_define, id, spec);
+}
+/******************************************************************************/
+// The decorator arkime.on returns, self is (event, filters)
+LOCAL PyObject *arkime_python_on_decorator(PyObject *self, PyObject *handler)
+{
+    PyObject *code = PyObject_GetAttrString(handler, "__code__");
+    if (!code)
+        return NULL;
+
+    // The event's arguments go to the handler in order, as many as it takes after the session
+    PyObject *argcount = PyObject_GetAttrString(code, "co_argcount");
+    PyObject *flags = PyObject_GetAttrString(code, "co_flags");
+    Py_DECREF(code);
+    if (!argcount || !flags) {
+        Py_XDECREF(argcount);
+        Py_XDECREF(flags);
+        return NULL;
+    }
+    const long numArgs = (PyLong_AsLong(flags) & CO_VARARGS) ? -1 : MAX(PyLong_AsLong(argcount) - 1, 0);
+    Py_DECREF(argcount);
+    Py_DECREF(flags);
+
+    PyObject *args = Py_BuildValue("(OOOl)", PyTuple_GET_ITEM(self, 0), handler, PyTuple_GET_ITEM(self, 1), numArgs);
+    if (!args)
+        return NULL;
+
+    PyObject *result = arkime_python_event_subscribe(NULL, args);
+    Py_DECREF(args);
+    if (!result)
+        return NULL;
+    Py_DECREF(result);
+
+    Py_INCREF(handler);
+    return handler;
+}
+
+LOCAL PyMethodDef arkime_python_on_decorator_def = {"on_decorator", arkime_python_on_decorator, METH_O, NULL};
+/******************************************************************************/
+LOCAL PyObject *arkime_python_on(PyObject UNUSED(*self), PyObject *args, PyObject *kwargs)
+{
+    PyObject *event;
+
+    if (!PyArg_ParseTuple(args, "U", &event))
+        return NULL;
+
+    PyObject *state = Py_BuildValue("(OO)", event, kwargs ? kwargs : Py_None);
+    if (!state)
+        return NULL;
+
+    PyObject *decorator = PyCFunction_New(&arkime_python_on_decorator_def, state);
+    Py_DECREF(state);
+    return decorator;
+}
+
 /******************************************************************************/
 LOCAL PyMethodDef arkime_methods[] = {
     { "register_tcp_classifier", arkime_python_register_tcp_classifier, METH_VARARGS, NULL },
@@ -1096,6 +1655,29 @@ LOCAL PyMethodDef arkime_methods[] = {
     { "field_define", arkime_python_field_define, METH_VARARGS, NULL },
     { "field_get", arkime_python_field_get, METH_VARARGS, NULL },
     { "config", arkime_python_config, METH_VARARGS, NULL },
+    { "event_subscribe", arkime_python_event_subscribe, METH_VARARGS, NULL },
+    { "nets", arkime_python_nets, METH_VARARGS, NULL },
+    { "detection_define", arkime_python_detection_define, METH_VARARGS, NULL },
+    { "counter", arkime_python_counter, METH_VARARGS, NULL },
+    { "nets_has", arkime_python_nets_has, METH_VARARGS, NULL },
+    {
+        "on", (PyCFunction)(void (*)(void))arkime_python_on, METH_VARARGS | METH_KEYWORDS,
+        "on(event, **filters)\n--\n\nDecorator, call the function each time the event fires. Its first parameter is the session,\n"
+        "the same opaque handle every arkime_session function takes, the rest are the event arguments\n"
+        "it wants, by name. Keyword arguments are event arguments that must have that value, checked\n"
+        "before python is called, strings ignoring case."
+    },
+    {
+        "field", (PyCFunction)(void (*)(void))arkime_python_field, METH_VARARGS | METH_KEYWORDS,
+        "field(expression, kind='termfield', **attrs)\n--\n\nDefine a session field, attrs are friendly, help, group, category, db ..."
+    },
+    {
+        "detection", (PyCFunction)(void (*)(void))arkime_python_detection, METH_VARARGS | METH_KEYWORDS,
+        "detection(id, **attrs)\n--\n\nDefine a detection rule, returns what arkime_session.detect takes. attrs are name, severity\n"
+        "(high, medium, low, info), category, ruleset, reference, cve and mitre (a string or a list),\n"
+        "scope (session, src, dst, pair, global), suppress seconds, sid, rev, session (False to not add\n"
+        "the detection fields to the session) and tag."
+    },
     {NULL, NULL, 0, NULL}
 };
 
@@ -1797,6 +2379,26 @@ LOCAL PyObject *arkime_python_session_get_attr(PyObject UNUSED(*self), PyObject 
     Py_RETURN_NONE;
 }
 /******************************************************************************/
+// Is the source (which 0) or destination (which 1) of the session in what arkime.nets returned
+LOCAL PyObject *arkime_python_session_in_nets(PyObject UNUSED(*self), PyObject *args)
+{
+    PyObject *py_session_obj;
+    PyObject *py_nets;
+    int       which;
+
+    if (!PyArg_ParseTuple(args, "OOi", &py_session_obj, &py_nets, &which)) {
+        return NULL;
+    }
+
+    ARKIME_PY_HANDLE(session, ArkimeSession_t, py_session_obj);
+    const ArkimeNets_t *nets = PyCapsule_GetPointer(py_nets, "arkime.nets");
+    if (!nets) {
+        return NULL;
+    }
+
+    return PyBool_FromLong(arkime_nets_has(nets, which ? &session->addr2 : &session->addr1));
+}
+/******************************************************************************/
 LOCAL PyMethodDef arkime_session_methods[] = {
     { "register_parser", arkime_python_session_register_parser, METH_VARARGS, NULL },
     { "register_parser_buf", arkime_python_session_register_parser_buf, METH_VARARGS, NULL },
@@ -1812,6 +2414,10 @@ LOCAL PyMethodDef arkime_session_methods[] = {
     { "get", arkime_python_session_get, METH_VARARGS, NULL },
     { "set_attr", arkime_python_session_set_attr, METH_VARARGS, NULL },
     { "get_attr", arkime_python_session_get_attr, METH_VARARGS, NULL },
+    { "in_nets", arkime_python_session_in_nets, METH_VARARGS, NULL },
+    { "detect", (PyCFunction)(void (*)(void))arkime_python_session_detect, METH_VARARGS | METH_KEYWORDS, NULL },
+    { "count", arkime_python_session_count, METH_VARARGS, NULL },
+    { "count_unique", arkime_python_session_count_unique, METH_VARARGS, NULL },
     {NULL, NULL, 0, NULL} // Sentinel
 };
 /******************************************************************************/
@@ -2778,11 +3384,18 @@ LOCAL int arkime_python_reader_outstanding()
     return 0;
 }
 /******************************************************************************/
+LOCAL int arkime_python_disabled_load(const char *path)
+{
+    LOG("WARNING - Not loading %s, Python is off, set disablePython=false", path);
+    return 1;
+}
+/******************************************************************************/
 void arkime_python_init()
 {
     disablePython = arkime_config_boolean(NULL, "disablePython", TRUE);
 
     if (disablePython) {
+        arkime_register_load_extension(".py", arkime_python_disabled_load);
         return;
     }
 
@@ -2792,10 +3405,10 @@ void arkime_python_init()
 
     mainThreadState = PyEval_SaveThread();
 
-    arkime_parsers_register_load_extension(".py", arkime_python_pp_load);
-    arkime_plugins_register_load_extension(".py", arkime_python_pp_load);
+    arkime_register_load_extension(".py", arkime_python_pp_load);
 
     arkimePyCbMap = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, arkime_python_cb_map_free);
+    pyEventSubs = g_ptr_array_new_with_free_func(arkime_python_event_sub_free);
 
     arkime_add_named_func("arkime_packet_thread_init", arkime_python_packet_thread_init, NULL);
     arkime_add_named_func("arkime_packet_thread_exit", arkime_python_packet_thread_exit, NULL);
@@ -2837,6 +3450,11 @@ void arkime_python_exit()
     if (arkimePyCbMap) {
         g_hash_table_destroy(arkimePyCbMap);
         arkimePyCbMap = NULL;
+    }
+
+    if (pyEventSubs) {
+        g_ptr_array_free(pyEventSubs, TRUE);
+        pyEventSubs = NULL;
     }
 
     // Clean up filesLoaded

@@ -1,7 +1,7 @@
 # Test python
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 30;
+use Test::More tests => 47;
 use Test::Differences;
 use Data::Dumper;
 use JSON;
@@ -114,3 +114,56 @@ my $http = $bodies{$expected->{http}->{port}};
 ok((grep { $_ eq "apitest" } @{$http->{tags}}), "api: add_tag");
 ok((grep { $_ eq "apitest" } @{$http->{protocol}}), "api: add_protocol");
 eq_or_diff($http->{network}->{vlan}->{id}, [77], "api: packet set reaches the session");
+
+### Events - handlers get the event's arguments in order, a filter is checked before python is
+### called, state is kept with the session, and a request and its response
+### have the same num.  The second script reuses a function name of the first.
+$out = runCapture("'pythonevents.py;pythonevents2.py'", "pcap/http-301-get.pcap");
+
+is(scalar @{$out->{sessions3}}, 1, "events: one session");
+eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{pyevent}}],
+    ["done 1 301 headers=1 internal=True,True", "everything 301 1.1 1", "header location https://www.github.com/", "request 1 GET / www.github.com 1.1", "response 1 301", "second /", "syn 0 65535 bytes 24 2", "syn 1 14240 bytes 20 2"],
+    "events: request, response, filtered header, done, syn options as bytes and a second script");
+
+### HTTP/2 fires the same http events as HTTP/1, a request and its response have the stream's num
+$out = runCapture("pythonevents.py", "pcap/http2-nghttp2.pcap");
+my ($h2) = grep { $_->{body}->{source}->{port} == 49570 } @{$out->{sessions3}};
+eq_or_diff([sort grep { !/^syn/ } @{$h2->{body}->{test}->{pyevent}}],
+    ["done 1 200 headers=0 internal=True,True", "everything 200 2 1", "request 1 GET / nghttp2.org 2", "response 1 200"],
+    "events: http2 request, response and done");
+
+### Detections - a rule raised with evidence and an identifier, a shared counter, and the
+### tls, dns and session.close events
+$out = runCapture("pythondetect.py", "pcap/https2-301-get.pcap");
+my $body = $out->{sessions3}->[0]->{body};
+eq_or_diff([sort @{$body->{test}->{pydetect}}],
+    ["certificate digicert high assurance ev ca-1 digicert high assurance ev root ca ca=1 subjects=2",
+     "certificate github.com digicert high assurance ev ca-1 ca=0 subjects=1",
+     "close reset 1", "server_hello TLSv1 TLS_RSA_WITH_RC4_128_SHA"],
+    "detections: tls events, counters and close");
+eq_or_diff([sort @{$body->{detection}->{rule}}], ["test.py-cert", "test.py-close"], "detections: session rules");
+is($body->{detection}->{severity}, 1, "detections: session severity is the highest");
+is($body->{detection}->{idCnt}, 3, "detections: one id per detection");
+my %det = map { ($_->{body}->{arkime}->{identifier} // "close") => $_->{body} } @{$out->{detections}};
+eq_or_diff([sort keys %det], ["close", "digicert high assurance ev ca-1", "github.com"], "detections: one record per identifier");
+is($det{"github.com"}->{arkime}->{evidence}->{issuer}, "digicert high assurance ev ca-1", "detections: string evidence");
+ok(!$det{"github.com"}->{arkime}->{evidence}->{ca} && $det{"digicert high assurance ev ca-1"}->{arkime}->{evidence}->{ca}, "detections: bool evidence");
+eq_or_diff($det{"github.com"}->{vulnerability}->{id}, ["CVE-2026-0001", "CVE-2026-0002"], "detections: cve list");
+is($det{close}->{arkime}->{scope}, "pair", "detections: scope");
+ok((grep { $_ eq $det{close}->{event}->{id} } @{$body->{detection}->{id}}), "detections: session links the record");
+
+$out = runCapture("pythondetect.py", "pcap/dns-mx.pcap");
+eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{pydetect}}],
+    ["answer mx.com MX cluster5.us.messagelabs.com 3600", "answer mx.com MX cluster5a.us.messagelabs.com 3600",
+     "close none 1", "query mx.com MX QUERY", "response mx.com NOERROR 2"],
+    "detections: dns events");
+
+### A filter on an argument the event doesn't have stops capture at start up,
+### not on the first matching packet, here a pcap with no dns at all
+my $badarg = `../capture/capture -c config.test.ini -n test --regressionTests --tests -o disablePython=false -o plugins=pythonbadarg.py -r pcap/http-301-get.pcap 2>&1`;
+like($badarg, qr/Event 'dns.query' has no argument 'qurey' to filter on, its arguments are: query_host,query_type,query_class,opcode/, "bad filter: names the event, the argument and what it has");
+unlike($badarg, qr/Processing pcap/, "bad filter: stops before reading packets");
+
+### A script that doesn't load logs python's error, not just that it didn't load
+my $syntax = `../capture/capture -c config.test.ini -n test --regressionTests --tests -o disablePython=false -o plugins=pythonsyntax.py -r pcap/http-301-get.pcap 2>&1`;
+like($syntax, qr/Error loading .*pythonsyntax.py.*SyntaxError/s, "syntax error: python's error is logged");

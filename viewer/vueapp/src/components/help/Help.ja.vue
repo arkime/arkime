@@ -1105,6 +1105,53 @@ SPDX-License-Identifier: Apache-2.0
         セッションを検索できず、管理者は 10,000,000 件を超えるセッションを検索できません (これらの値は設定で上書きできます)。
       </p>
 
+      <template v-if="!$constants.DISABLE_DETECTIONS_UI">
+        <hr>
+
+        <!-- DETECTIONS -->
+        <h3 id="detections">
+          <v-icon icon="mdi-shield-alert-outline" />&nbsp;
+          検知
+        </h3>
+        <p>
+          検知ページには、ルールファイル、スクリプト、Suricata が発生させた検知レコードが一覧表示されます。
+          レコードは 1 つのルールの 1 件の検知です。レコードがまだオープンの間に繰り返し検知されると、新しいレコードを作らずにそのカウントが増えます。
+          このページは検索バーで選んだ時間範囲を検索します。
+        </p>
+        <dl class="dl-horizontal dl-horizontal-wide">
+          <dt>検索</dt>
+          <dd>
+            レコードに対する式です。例: <code>severity &gt;= medium &amp;&amp; ip == 10.0.0.0/8</code>。
+            入力中にフィールドが補完され、<v-icon icon="mdi-arrow-expand" /> で大きなエディターが開きます。
+            初期値は <code>status != archived</code> なので、アーカイブ済みのレコードは表示されません。すべてのレコードを見るにはこれを消してください。
+          </dd>
+          <dt>重大度</dt>
+          <dd>
+            高、中、低、情報の件数です。クリックすると検索に追加されます。例: <code>severity == high</code>。
+          </dd>
+          <dt>レコード / ルール別</dt>
+          <dd>
+            レコードは各レコードを一覧表示します。ルール別はルールごとにまとめ、レコード数と合計カウントを表示します。
+            ルールをクリックするとそのレコードが表示されます。
+          </dd>
+          <dt>詳細</dt>
+          <dd>
+            レコードを展開すると、ルール、ルールセット、カテゴリ、参照、脆弱性、MITRE ATT&amp;CK テクニック、
+            スコープ、識別子、Community ID、証拠、トリアージ履歴が表示されます。
+            「セッションを表示」は検知が発生したセッションでセッションページを開き、その横の数字はセッションの数です。
+          </dd>
+          <dt>トリアージ</dt>
+          <dd>
+            レコードを選択して、エスカレーション、アーカイブ、または新規にすることができます。コメントは任意です。
+            トリアージは全員で共有され、<code>detectionsTriageRoles</code> のいずれか (既定は arkimeUser) が必要です。
+          </dd>
+        </dl>
+        <p>
+          検知のあるセッションには <code>detection.id</code>、<code>detection.rule</code>、
+          <code>detection.severity</code> フィールドがあり、Arkime ページの検知ダッシュボードでグラフ表示されます。
+        </p>
+      </template>
+
       <hr>
 
       <!-- FEATHERPRINT -->
@@ -1754,6 +1801,10 @@ SPDX-License-Identifier: Apache-2.0
           <dd>ユーザーが Arkime の統計タブを表示できるようにするかどうか</dd>
           <dt>Arkime ファイルページを隠す</dt>
           <dd>ユーザーが Arkime のファイルページを表示できるようにするかどうか</dd>
+          <dt>Arkime 検知を隠す</dt>
+          <dd>ユーザーが検知ページを表示できるようにするかどうか。検知は強制式でフィルタされません</dd>
+          <dt>Featherprint を隠す</dt>
+          <dd>ユーザーが Featherprint ページを表示できるようにするかどうか。Featherprint のデバイスとアラートは強制式でフィルタされません</dd>
           <dt>Arkime PCAP を隠す</dt>
           <dd>セッションを開いたときに、ユーザーに PCAP セクションを表示するかどうか</dd>
           <dt>Arkime PCAP ダウンロードを無効化</dt>
@@ -1919,6 +1970,7 @@ export default {
         savedGraphs: '保存したグラフ',
         connections: 'コネクショングラフ',
         hunt: 'ハント',
+        detections: '検知',
         featherprint: 'Featherprint',
         files: 'ファイル',
         stats: '統計',

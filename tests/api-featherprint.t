@@ -1,7 +1,8 @@
-use Test::More tests => 65;
+use Test::More tests => 80;
 use ArkimeTest;
 use JSON;
 use Data::Dumper;
+use Test::Differences;
 use strict;
 
 # Featherprint is viewer-resident. The monitor runs only on the cron-leader;
@@ -229,3 +230,49 @@ is(viewerGet("/api/featherprint/ip/10.177.1.52")->{device}->{classification},
 # matches its sticky discovered name first (rule ordering is deliberate).
 is(viewerGet("/api/featherprint/ip/10.177.0.13")->{device}->{classification},
    "android",                                            "sticky name outranks later vendor class");
+
+# ---------------------------------------------------------------------------
+# hideFeatherprint blocks every non-admin route, set directly or from a role.
+my $base = "http://$ArkimeTest::host:8123";
+sub fpCodes {
+    my ($userId, $tok) = @_;
+    my @codes = map { $ArkimeTest::userAgent->get("$base$_" . ($_ =~ /\?/ ? "&" : "?") . "arkimeRegressionUser=$userId", "x-arkime-cookie" => $tok)->code }
+        ("/api/featherprint/ip/10.177.1.50", "/api/featherprint/search?limit=1", "/api/featherprint/history/10.177.1.50?limit=1",
+         "/api/featherprint/alerts?limit=1", "/api/featherprint/lookup?ip=10.177.1.51&start=1", "/api/featherprint/state");
+    push @codes, map { $ArkimeTest::userAgent->post("$base$_?arkimeRegressionUser=$userId", Content => to_json({ ids => [$openAlert->{_id}] }),
+        "Content-Type" => "application/json", "x-arkime-cookie" => $tok)->code }
+        ("/api/featherprint/ack/$openAlert->{_id}", "/api/featherprint/ackall");
+    return \@codes;
+}
+my @all403 = (403) x 8;
+
+my $json = viewerPostToken("/api/user", '{"userId": "sac-nofp", "userName": "No Featherprint", "enabled":true, "webEnabled":true, "password":"password", "roles":["arkimeUser"], "hideFeatherprint":true}', $token);
+ok($json->{success}, "hideFeatherprint: user created");
+my $noFpToken = getTokenCookie("sac-nofp");
+is(viewerGetToken("/api/user?arkimeRegressionUser=sac-nofp", $noFpToken)->{hideFeatherprint}, 1, "hideFeatherprint: api/user returns it");
+eq_or_diff(fpCodes("sac-nofp", $noFpToken), \@all403, "hideFeatherprint: every route is 403");
+ok(!exists viewerGet("/api/valueactions?arkimeRegressionUser=sac-nofp")->{featherprintLookup}, "hideFeatherprint: no Featherprint Lookup value action");
+ok(exists viewerGet("/api/valueactions?arkimeRegressionUser=featherprintuser")->{featherprintLookup}, "Featherprint Lookup value action without hideFeatherprint");
+is($ArkimeTest::userAgent->get("$base/api/featherprint/state?arkimeRegressionUser=featherprintuser")->code, 200, "without hideFeatherprint state is 200");
+
+$json = viewerPostToken("/api/user", '{"userId": "role:sac-nofp", "userName": "No Featherprint Role", "enabled":true, "hideFeatherprint":true}', $token);
+ok($json->{success}, "hideFeatherprint: role created");
+$json = viewerPostToken("/api/user", '{"userId": "sac-nofprole", "userName": "No Featherprint Role User", "enabled":true, "webEnabled":true, "password":"password", "roles":["role:sac-nofp", "arkimeUser"]}', $token);
+ok($json->{success}, "hideFeatherprint: role user created");
+eq_or_diff(fpCodes("sac-nofprole", getTokenCookie("sac-nofprole")), \@all403, "hideFeatherprint: from a role every route is 403");
+
+addUser("-n testuser sac-nofpadd sac-nofpadd sac-nofpadd --hideFeatherprint --roles arkimeUser");
+is($ArkimeTest::userAgent->get("$base/api/featherprint/search?arkimeRegressionUser=sac-nofpadd")->code, 403, "addUser --hideFeatherprint blocks search");
+
+# A time limit inherited from a role applies to lookups.
+$json = viewerPostToken("/api/user", '{"userId": "role:sac-fptl", "userName": "Featherprint Time Limit Role", "enabled":true, "timeLimit":1}', $token);
+ok($json->{success}, "timeLimit role created");
+$json = viewerPostToken("/api/user", '{"userId": "sac-fptl", "userName": "Featherprint Time Limit User", "enabled":true, "webEnabled":true, "password":"password", "roles":["role:sac-fptl", "arkimeUser"]}', $token);
+ok($json->{success}, "timeLimit role user created");
+my $tlRes = $ArkimeTest::userAgent->get("$base/api/featherprint/lookup?ip=10.177.1.51&start=1&arkimeRegressionUser=sac-fptl");
+is($tlRes->code, 403, "lookup wider than the role time limit is refused");
+like($tlRes->content, qr/time limit \(1 hours\)/, "lookup refusal names the role time limit");
+my $recent = time() - 1800;
+is($ArkimeTest::userAgent->get("$base/api/featherprint/lookup?ip=10.177.1.51&start=$recent&arkimeRegressionUser=sac-fptl")->code, 200, "lookup inside the role time limit works");
+
+viewerDeleteToken("/api/user/$_", $token) foreach ("sac-nofp", "sac-nofprole", "sac-nofpadd", "role:sac-nofp", "sac-fptl", "role:sac-fptl");

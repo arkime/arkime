@@ -1105,6 +1105,53 @@ SPDX-License-Identifier: Apache-2.0
         seansist ja administraatorid rohkem kui 10 000 000 seansist (neid väärtusi saab seadistuses muuta).
       </p>
 
+      <template v-if="!$constants.DISABLE_DETECTIONS_UI">
+        <hr>
+
+        <!-- DETECTIONS -->
+        <h3 id="detections">
+          <v-icon icon="mdi-shield-alert-outline" />&nbsp;
+          Tuvastused
+        </h3>
+        <p>
+          Tuvastuste leht loetleb tuvastuskirjed, mille on tekitanud reeglifailid, skriptid ja Suricata.
+          Kirje on ühe reegli üks tuvastus; selle kordused, kuni kirje on veel avatud, suurendavad selle loendurit uute kirjete loomise asemel.
+          Leht otsib otsinguribal valitud ajavahemikust.
+        </p>
+        <dl class="dl-horizontal dl-horizontal-wide">
+          <dt>Otsing</dt>
+          <dd>
+            Avaldis kirjete kohta, näiteks <code>severity &gt;= medium &amp;&amp; ip == 10.0.0.0/8</code>.
+            Väljad täienevad tippimisel automaatselt ja <v-icon icon="mdi-arrow-expand" /> avab suurema redaktori.
+            See algab väärtusega <code>status != archived</code>, nii et arhiveeritud kirjed on peidetud; tühjendage see, et näha kõiki kirjeid.
+          </dd>
+          <dt>Tõsidus</dt>
+          <dd>
+            Loendurid Kõrge, Keskmine, Madal ja Info. Klõpsake ühel, et lisada see otsingusse, näiteks <code>severity == high</code>.
+          </dd>
+          <dt>Kirjed / Reegli järgi</dt>
+          <dd>
+            Kirjed loetleb iga kirje. Reegli järgi rühmitab need reegli kaupa koos kirjete arvu ja kogu loenduriga;
+            klõpsake reeglil, et näha selle kirjeid.
+          </dd>
+          <dt>Üksikasjad</dt>
+          <dd>
+            Laiendage kirjet, et näha selle reeglit, reeglistikku, kategooriat, viiteid, haavatavusi, MITRE ATT&amp;CK tehnikaid,
+            ulatust, identifikaatorit, Community ID-d, tõendeid ja triaaži ajalugu.
+            „Kuva seansid“ avab Seansside lehe seanssidega, millel see tekkis, ja selle kõrval olev number näitab, mitu neid on.
+          </dd>
+          <dt>Triaaž</dt>
+          <dd>
+            Valige kirjed ning eskaleerige, arhiveerige või märkige need uueks, soovi korral kommentaariga.
+            Triaaž on kõigile ühine ja nõuab ühte rollidest <code>detectionsTriageRoles</code> (vaikimisi arkimeUser).
+          </dd>
+        </dl>
+        <p>
+          Tuvastusega seanssidel on väljad <code>detection.id</code>, <code>detection.rule</code> ja
+          <code>detection.severity</code> ning Arkime lehe armatuurlaud Tuvastused kuvab neid graafikutena.
+        </p>
+      </template>
+
       <hr>
 
       <!-- FEATHERPRINT -->
@@ -1754,6 +1801,10 @@ SPDX-License-Identifier: Apache-2.0
           <dd>Kas kasutaja peaks saama vaadata Arkime statistika vahekaarte</dd>
           <dt>Peida Arkime failide leht</dt>
           <dd>Kas kasutaja peaks saama vaadata Arkime lehte Failid</dd>
+          <dt>Peida Arkime tuvastused</dt>
+          <dd>Kas kasutaja peaks saama vaadata lehte Tuvastused. Tuvastusi ei filtreerita sunnitud avaldise järgi</dd>
+          <dt>Peida Featherprint</dt>
+          <dd>Kas kasutaja peaks saama vaadata lehte Featherprint. Featherprinti seadmeid ja hoiatusi ei filtreerita sunnitud avaldise järgi</dd>
           <dt>Peida Arkime PCAP</dt>
           <dd>Kas kasutaja peaks seansi avamisel nägema PCAP-i jaotist</dd>
           <dt>Keela Arkime PCAP allalaadimine</dt>
@@ -1919,6 +1970,7 @@ export default {
         savedGraphs: 'Salvestatud graafikud',
         connections: 'Ühenduste graafikud',
         hunt: 'Jaht',
+        detections: 'Tuvastused',
         featherprint: 'Featherprint',
         files: 'Failid',
         stats: 'Statistika',

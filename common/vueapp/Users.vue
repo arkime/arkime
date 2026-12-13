@@ -271,6 +271,18 @@ SPDX-License-Identifier: Apache-2.0
                     @update:model-value="setRoleField(item, 'hideFiles', $event)" />
                   <TriStateToggle
                     class="toggle-group rounded p-1"
+                    :model-value="item.hideDetections"
+                    :label="$t('users.hideDetections')"
+                    :tip="$t('users.hideDetectionsTip')"
+                    @update:model-value="setRoleField(item, 'hideDetections', $event)" />
+                  <TriStateToggle
+                    class="toggle-group rounded p-1"
+                    :model-value="item.hideFeatherprint"
+                    :label="$t('users.hideFeatherprint')"
+                    :tip="$t('users.hideFeatherprintTip')"
+                    @update:model-value="setRoleField(item, 'hideFeatherprint', $event)" />
+                  <TriStateToggle
+                    class="toggle-group rounded p-1"
                     :model-value="item.hidePcap"
                     :label="$t('users.hidePcap')"
                     :tip="$t('users.hidePcapTip')"
@@ -400,6 +412,18 @@ SPDX-License-Identifier: Apache-2.0
                       :model-value="item.hideFiles"
                       :label="$t('users.hideFilesPage')"
                       @update:model-value="setRoleField(item, 'hideFiles', $event)" />
+                    <TriStateToggle
+                      class="toggle-group rounded p-1"
+                      :model-value="item.hideDetections"
+                      :label="$t('users.hideDetections')"
+                      :tip="$t('users.hideDetectionsTip')"
+                      @update:model-value="setRoleField(item, 'hideDetections', $event)" />
+                    <TriStateToggle
+                      class="toggle-group rounded p-1"
+                      :model-value="item.hideFeatherprint"
+                      :label="$t('users.hideFeatherprint')"
+                      :tip="$t('users.hideFeatherprintTip')"
+                      @update:model-value="setRoleField(item, 'hideFeatherprint', $event)" />
                     <TriStateToggle
                       class="toggle-group rounded p-1"
                       :model-value="item.hidePcap"
@@ -708,7 +732,9 @@ export default {
     hasRestrictions (item) {
       return !item.emailSearch || !item.removeEnabled || !item.packetSearch ||
         item.hideStats || item.hideFiles || item.hidePcap ||
-        item.disablePcapDownload || item.disableCron || item.timeLimit || item.expression;
+        item.disablePcapDownload || item.disableCron || item.hideDetections ||
+        item.hideFeatherprint ||
+        item.timeLimit || item.expression;
     },
     userHasChanged (user) {
       this.changed[user.userId] = true;

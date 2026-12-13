@@ -24,6 +24,7 @@ import Spigraph from '@/components/spigraph/Spigraph.vue';
 import Settings from '@/components/settings/Settings.vue';
 import Upload from '@/components/upload/Upload.vue';
 import Hunt from '@/components/hunt/Hunt.vue';
+import Detections from '@/components/detections/Detections.vue';
 import Featherprint from '@/components/featherprint/Featherprint.vue';
 import FeatherprintAdmin from '@/components/featherprint/FeatherprintAdmin.vue';
 import Arkime404 from '@/components/utils/404.vue';
@@ -33,6 +34,14 @@ import Arkime from '@/components/arkime/Arkime.vue';
 // guard the routes too so they can't be reached by typing the url directly.
 // On a hard load the user isn't fetched yet, so pull it first.
 const requireRole = createRequireRole(UserService.getCurrent, () => store.state.user, 'Sessions');
+
+async function requireFeatherprint () {
+  let user = store.state.user;
+  if (!user) {
+    try { user = await UserService.getCurrent(); } catch { /* treated as no access */ }
+  }
+  if (!user || user.hideFeatherprint) { return { name: 'Sessions' }; }
+}
 
 // The element id a url hash names: '#' dropped, escapes undone (a malformed
 // one is used as it is)
@@ -196,6 +205,20 @@ const router = createRouter({
       component: Hunt
     },
     {
+      path: '/detections',
+      name: 'Detections',
+      component: Detections,
+      beforeEnter: async () => {
+        // eslint-disable-next-line no-undef
+        if (DISABLE_DETECTIONS_UI) { return { name: 'Sessions' }; }
+        let user = store.state.user;
+        if (!user) {
+          try { user = await UserService.getCurrent(); } catch { /* treated as no access */ }
+        }
+        if (!user || user.hideDetections) { return { name: 'Sessions' }; }
+      }
+    },
+    {
       path: '/featherprintadmin',
       name: 'FeatherprintAdmin',
       meta: { title: 'navigation.featherprintadmin' },
@@ -213,19 +236,22 @@ const router = createRouter({
       path: '/featherprint/tracked',
       name: 'FeatherprintTracked',
       meta: { title: ['navigation.featherprint', 'featherprint.trackedIps'] },
-      component: Featherprint
+      component: Featherprint,
+      beforeEnter: requireFeatherprint
     },
     {
       path: '/featherprint/lookup',
       name: 'FeatherprintLookup',
       meta: { title: ['navigation.featherprint', 'featherprint.lookup'] },
-      component: Featherprint
+      component: Featherprint,
+      beforeEnter: requireFeatherprint
     },
     {
       path: '/featherprint/alerts',
       name: 'FeatherprintAlerts',
       meta: { title: ['navigation.featherprint', 'featherprint.alerts'] },
-      component: Featherprint
+      component: Featherprint,
+      beforeEnter: requireFeatherprint
     },
     {
       path: '/:pathMatch(.*)*', // see: https://router.vuejs.org/guide/migration/#removed-star-or-catch-all-routes

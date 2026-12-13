@@ -193,6 +193,18 @@ SPDX-License-Identifier: Apache-2.0
               @update:model-value="setRoleField('hideFiles', $event)" />
             <TriStateToggle
               class="toggle-group rounded p-1"
+              :model-value="newUser.hideDetections"
+              :label="$t('users.hideDetections')"
+              :tip="$t('users.hideDetectionsTip')"
+              @update:model-value="setRoleField('hideDetections', $event)" />
+            <TriStateToggle
+              class="toggle-group rounded p-1"
+              :model-value="newUser.hideFeatherprint"
+              :label="$t('users.hideFeatherprint')"
+              :tip="$t('users.hideFeatherprintTip')"
+              @update:model-value="setRoleField('hideFeatherprint', $event)" />
+            <TriStateToggle
+              class="toggle-group rounded p-1"
               :model-value="newUser.hidePcap"
               :label="$t('users.hidePcap')"
               :tip="$t('users.hidePcapTip')"
@@ -250,6 +262,18 @@ SPDX-License-Identifier: Apache-2.0
               :model-value="newUser.hideFiles"
               :label="$t('users.hideFilesPage')"
               @update:model-value="setRoleField('hideFiles', $event)" />
+            <TriStateToggle
+              class="toggle-group rounded p-1"
+              :model-value="newUser.hideDetections"
+              :label="$t('users.hideDetections')"
+              :tip="$t('users.hideDetectionsTip')"
+              @update:model-value="setRoleField('hideDetections', $event)" />
+            <TriStateToggle
+              class="toggle-group rounded p-1"
+              :model-value="newUser.hideFeatherprint"
+              :label="$t('users.hideFeatherprint')"
+              :tip="$t('users.hideFeatherprintTip')"
+              @update:model-value="setRoleField('hideFeatherprint', $event)" />
             <TriStateToggle
               class="toggle-group rounded p-1"
               :model-value="newUser.hidePcap"

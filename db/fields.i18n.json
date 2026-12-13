@@ -2,7 +2,8 @@
   "en": {
     "groups": {
       "general": "",
-      "ntlm": "NTLM"
+      "ntlm": "NTLM",
+      "detection": "Detection"
     },
     "fields": {
       "asn": {
@@ -364,12 +365,28 @@
       },
       "cluster": {
         "name": "Cluster"
+      },
+      "detection.id": {
+        "name": "ID",
+        "help": "IDs of the detection records raised on this session"
+      },
+      "detection.rule": {
+        "name": "Rule",
+        "help": "Rules that raised a detection on this session"
+      },
+      "detection.severity": {
+        "name": "Severity",
+        "help": "Highest detection severity on this session, 1 high, 2 medium, 3 low, 4 info"
       }
+    },
+    "strings": {
+      "detection.title": "Detections"
     }
   },
   "de": {
     "groups": {
-      "ntlm": "NTLM"
+      "ntlm": "NTLM",
+      "detection": "Erkennung"
     },
     "fields": {
       "asn": {
@@ -851,6 +868,18 @@
       "ip.dst:port": {
         "name": "Ziel-IP:Zielport",
         "help": "Ziel-IP:Zielport"
+      },
+      "detection.id": {
+        "name": "ID",
+        "help": "IDs der Erkennungsdatensätze, die für diese Sitzung ausgelöst wurden"
+      },
+      "detection.rule": {
+        "name": "Regel",
+        "help": "Regeln, die für diese Sitzung eine Erkennung ausgelöst haben"
+      },
+      "detection.severity": {
+        "name": "Schweregrad",
+        "help": "Höchster Erkennungsschweregrad dieser Sitzung, 1 hoch, 2 mittel, 3 niedrig, 4 Info"
       }
     },
     "strings": {
@@ -900,12 +929,14 @@
       "session.title": "Allgemein",
       "session.type": "Typ",
       "session.urg": "URG",
-      "session.vlan": "VLAN"
+      "session.vlan": "VLAN",
+      "detection.title": "Erkennungen"
     }
   },
   "es": {
     "groups": {
-      "ntlm": "NTLM"
+      "ntlm": "NTLM",
+      "detection": "Detección"
     },
     "fields": {
       "asn": {
@@ -1387,6 +1418,18 @@
       "ip.dst:port": {
         "name": "IP destino:Puerto destino",
         "help": "IP de destino:Puerto de destino"
+      },
+      "detection.id": {
+        "name": "ID",
+        "help": "IDs de los registros de detección generados en esta sesión"
+      },
+      "detection.rule": {
+        "name": "Regla",
+        "help": "Reglas que generaron una detección en esta sesión"
+      },
+      "detection.severity": {
+        "name": "Gravedad",
+        "help": "Mayor gravedad de detección en esta sesión, 1 alta, 2 media, 3 baja, 4 informativa"
       }
     },
     "strings": {
@@ -1436,12 +1479,14 @@
       "session.title": "General",
       "session.type": "Tipo",
       "session.urg": "URG",
-      "session.vlan": "VLAN"
+      "session.vlan": "VLAN",
+      "detection.title": "Detecciones"
     }
   },
   "et": {
     "groups": {
-      "ntlm": "NTLM"
+      "ntlm": "NTLM",
+      "detection": "Tuvastus"
     },
     "fields": {
       "asn": {
@@ -1923,6 +1968,18 @@
       "ip.dst:port": {
         "name": "Sihtkoha IP:Sihtkoha port",
         "help": "Sihtkoha IP:Sihtkoha port"
+      },
+      "detection.id": {
+        "name": "ID",
+        "help": "Selles seansis tekkinud tuvastuskirjete ID-d"
+      },
+      "detection.rule": {
+        "name": "Reegel",
+        "help": "Reeglid, mis tekitasid selles seansis tuvastuse"
+      },
+      "detection.severity": {
+        "name": "Tõsidus",
+        "help": "Selle seansi kõrgeim tuvastuse tõsidus, 1 kõrge, 2 keskmine, 3 madal, 4 info"
       }
     },
     "strings": {
@@ -1972,12 +2029,14 @@
       "session.title": "Üldine",
       "session.type": "Tüüp",
       "session.urg": "URG",
-      "session.vlan": "VLAN"
+      "session.vlan": "VLAN",
+      "detection.title": "Tuvastused"
     }
   },
   "fr": {
     "groups": {
-      "ntlm": "NTLM"
+      "ntlm": "NTLM",
+      "detection": "Détection"
     },
     "fields": {
       "asn": {
@@ -2459,6 +2518,18 @@
       "ip.dst:port": {
         "name": "IP dest:Port dest",
         "help": "IP de destination:Port de destination"
+      },
+      "detection.id": {
+        "name": "ID",
+        "help": "ID des enregistrements de détection levés sur cette session"
+      },
+      "detection.rule": {
+        "name": "Règle",
+        "help": "Règles ayant levé une détection sur cette session"
+      },
+      "detection.severity": {
+        "name": "Gravité",
+        "help": "Gravité de détection la plus élevée de cette session, 1 haute, 2 moyenne, 3 basse, 4 info"
       }
     },
     "strings": {
@@ -2508,12 +2579,14 @@
       "session.title": "Général",
       "session.type": "Type",
       "session.urg": "URG",
-      "session.vlan": "VLAN"
+      "session.vlan": "VLAN",
+      "detection.title": "Détections"
     }
   },
   "ja": {
     "groups": {
-      "ntlm": "NTLM"
+      "ntlm": "NTLM",
+      "detection": "検知"
     },
     "fields": {
       "asn": {
@@ -2995,6 +3068,18 @@
       "ip.dst:port": {
         "name": "送信先 IP:送信先ポート",
         "help": "送信先 IP:送信先ポート"
+      },
+      "detection.id": {
+        "name": "ID",
+        "help": "このセッションで発生した検知レコードの ID"
+      },
+      "detection.rule": {
+        "name": "ルール",
+        "help": "このセッションで検知を発生させたルール"
+      },
+      "detection.severity": {
+        "name": "重大度",
+        "help": "このセッションの最も高い検知の重大度、1 高、2 中、3 低、4 情報"
       }
     },
     "strings": {
@@ -3044,12 +3129,14 @@
       "session.title": "一般",
       "session.type": "タイプ",
       "session.urg": "URG",
-      "session.vlan": "VLAN"
+      "session.vlan": "VLAN",
+      "detection.title": "検知"
     }
   },
   "ko": {
     "groups": {
-      "ntlm": "NTLM"
+      "ntlm": "NTLM",
+      "detection": "탐지"
     },
     "fields": {
       "asn": {
@@ -3531,6 +3618,18 @@
       "ip.dst:port": {
         "name": "목적지 IP:목적지 포트",
         "help": "목적지 IP:목적지 포트"
+      },
+      "detection.id": {
+        "name": "ID",
+        "help": "이 세션에서 발생한 탐지 레코드의 ID"
+      },
+      "detection.rule": {
+        "name": "규칙",
+        "help": "이 세션에서 탐지를 발생시킨 규칙"
+      },
+      "detection.severity": {
+        "name": "심각도",
+        "help": "이 세션의 가장 높은 탐지 심각도, 1 높음, 2 중간, 3 낮음, 4 정보"
       }
     },
     "strings": {
@@ -3580,12 +3679,14 @@
       "session.title": "일반",
       "session.type": "유형",
       "session.urg": "URG",
-      "session.vlan": "VLAN"
+      "session.vlan": "VLAN",
+      "detection.title": "탐지"
     }
   },
   "pt-BR": {
     "groups": {
-      "ntlm": "NTLM"
+      "ntlm": "NTLM",
+      "detection": "Detecção"
     },
     "fields": {
       "asn": {
@@ -4067,6 +4168,18 @@
       "ip.dst:port": {
         "name": "IP de destino:Porta de destino",
         "help": "IP de destino:Porta de destino"
+      },
+      "detection.id": {
+        "name": "ID",
+        "help": "IDs dos registros de detecção gerados nesta sessão"
+      },
+      "detection.rule": {
+        "name": "Regra",
+        "help": "Regras que geraram uma detecção nesta sessão"
+      },
+      "detection.severity": {
+        "name": "Severidade",
+        "help": "Maior severidade de detecção nesta sessão, 1 alta, 2 média, 3 baixa, 4 informativa"
       }
     },
     "strings": {
@@ -4116,12 +4229,14 @@
       "session.title": "Geral",
       "session.type": "Tipo",
       "session.urg": "URG",
-      "session.vlan": "VLAN"
+      "session.vlan": "VLAN",
+      "detection.title": "Detecções"
     }
   },
   "zh": {
     "groups": {
-      "ntlm": "NTLM"
+      "ntlm": "NTLM",
+      "detection": "检测"
     },
     "fields": {
       "asn": {
@@ -4603,6 +4718,18 @@
       "ip.dst:port": {
         "name": "目标 IP:目标端口",
         "help": "目标 IP:目标端口"
+      },
+      "detection.id": {
+        "name": "ID",
+        "help": "此会话上产生的检测记录的 ID"
+      },
+      "detection.rule": {
+        "name": "规则",
+        "help": "在此会话上产生检测的规则"
+      },
+      "detection.severity": {
+        "name": "严重性",
+        "help": "此会话上最高的检测严重性，1 高，2 中，3 低，4 信息"
       }
     },
     "strings": {
@@ -4652,12 +4779,14 @@
       "session.title": "常规",
       "session.type": "类型",
       "session.urg": "URG",
-      "session.vlan": "VLAN"
+      "session.vlan": "VLAN",
+      "detection.title": "检测"
     }
   },
   "x-pl": {
     "groups": {
-      "ntlm": "NTLMay"
+      "ntlm": "NTLMay",
+      "detection": "Etectionday"
     },
     "fields": {
       "asn": {
@@ -5139,6 +5268,18 @@
       "ip.dst:port": {
         "name": "Dstay IPway:Dstay Ortpay",
         "help": "Estinationday IPway:Estinationday Ortpay"
+      },
+      "detection.id": {
+        "name": "IDway",
+        "help": "IDsway ofway ethay etectionday ecordsray aisedray onway isthay essionsay"
+      },
+      "detection.rule": {
+        "name": "Uleray",
+        "help": "Ulesray atthay aisedray away etectionday onway isthay essionsay"
+      },
+      "detection.severity": {
+        "name": "Everitysay",
+        "help": "Ighesthay etectionday everitysay onway isthay essionsay, 1 ighhay, 2 ediummay, 3 owlay, 4 infoway"
       }
     },
     "strings": {
@@ -5188,7 +5329,8 @@
       "session.title": "Eneralgay",
       "session.type": "Etypay",
       "session.urg": "URGway",
-      "session.vlan": "VLANway"
+      "session.vlan": "VLANway",
+      "detection.title": "Etectionsday"
     }
   }
 }

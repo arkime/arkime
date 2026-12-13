@@ -257,7 +257,7 @@ describe('fetchSessions', () => {
   const route = { name: 'Arkime', query: { expression: 'port.dst == 80', bounding: 'first', interval: 'auto' } };
   const store = { state: { views: [{ id: 'v1', expression: 'ip.src == 10.0.0.1' }], timeRange: '-1', time: {} } };
 
-  test('POSTs /api/sessions with the combined search, time and columns', async () => {
+  test('POSTs /api/sessions with the global and dashboard searches apart, time and columns', async () => {
     globalThis.fetchResult = { data: [{ id: 'a' }], recordsFiltered: 1234, recordsTotal: 9999 };
     const widget = { viewMode: 'sessions', fields: ['ip.src'], view: 'v1', expression: 'tags == x', length: 10, order: 'desc' };
     const res = await fetchSessions(route, store, widget, { signal: 'sig' });
@@ -272,7 +272,8 @@ describe('fetchSessions', () => {
       length: 10,
       order: 'lastPacket:desc',
       fields: 'source.ip,lastPacket',
-      expression: '(port.dst == 80) && ((ip.src == 10.0.0.1) && (tags == x))',
+      expression: 'port.dst == 80',
+      dashboardExpression: '(ip.src == 10.0.0.1) && (tags == x)',
       bounding: 'first',
       interval: 'auto',
       date: '-1',

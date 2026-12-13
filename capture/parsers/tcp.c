@@ -24,6 +24,8 @@
 
 /******************************************************************************/
 extern ArkimeConfig_t        config;
+LOCAL int                    establishedEvent;
+LOCAL int                    synEvent;
 
 
 LOCAL int                    maxTcpOutOfOrderPackets;
@@ -323,6 +325,8 @@ LOCAL int tcp_packet_process(ArkimeSession_t *const session, ArkimePacket_t *con
         if (tcphdr->th_flags & TH_ACK) {
             session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_SYN_ACK]++;
             ARKIME_RULES_RUN_FIELD_SET(session, tcpflagsSynAckField, (gpointer)(long)session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_SYN_ACK]);
+            if (session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_SYN_ACK] == 1 && ARKIME_EVENT_HAS_LISTENERS(establishedEvent))
+                arkime_event_fire(establishedEvent, session, NULL, 0);
 
             // The value a peer must ack to prove it received THIS side's ISN. Recorded per
             // direction so a forged syn-ack cannot supply both halves of the comparison.
@@ -380,6 +384,14 @@ LOCAL int tcp_packet_process(ArkimeSession_t *const session, ArkimePacket_t *con
         }
 
         session->haveTcpSession = 1;
+
+        // SYNs from the client and SYN-ACKs from the server, so neither side can make the other's
+        if (packet->direction == ((tcphdr->th_flags & TH_ACK) ? 1 : 0))
+            ARKIME_EVENT_FIRE(synEvent, session,
+                              ARKIME_EVENT_INT((tcphdr->th_flags & TH_ACK) ? 1 : 0),
+                              ARKIME_EVENT_INT(ntohs(tcphdr->th_win)),
+                              ARKIME_EVENT_BYTES((uint8_t *)tcphdr + 20, 4 * tcphdr->th_off - 20),
+                              ARKIME_EVENT_BYTES(packet->pkt + packet->ipOffset + 20, packet->v6 ? 0 : packet->payloadOffset - packet->ipOffset - 20));
 
         // Only reset the initial SYN if we haven't set it before in each direction
         if ((session->synSet & (1 << packet->direction)) == 0) {
@@ -670,6 +682,14 @@ LOCAL int tcp_pre_process(ArkimeSession_t *session, ArkimePacket_t *const packet
     packet->direction = (dir &&
                          session->port1 == ntohs(tcphdr->th_sport) &&
                          session->port2 == ntohs(tcphdr->th_dport)) ? 0 : 1;
+
+    // A first SYN-ACK made its sender the server, a SYN from that side before any from the
+    // other means it was the client, so a forged SYN-ACK can't swap the sides
+    if (packet->direction == 1 && (tcphdr->th_flags & (TH_SYN | TH_ACK)) == TH_SYN &&
+        (session->tcpData.synAckSeen & 0x2) && !session->tcpData.synSeen) {
+        arkime_session_flip_src_dst(session);
+        packet->direction = 0;
+    }
     session->tcp_flags |= tcphdr->th_flags;
 
     return 0;
@@ -687,6 +707,8 @@ LOCAL int tcp_process(ArkimeSession_t *session, ArkimePacket_t *const packet)
 /******************************************************************************/
 void arkime_parser_init()
 {
+    establishedEvent = arkime_event_define("session.established", "");
+    synEvent = arkime_event_define("tcp.syn", "synack:i,window:i,options:b,ip_options:b");
     maxTcpOutOfOrderPackets = arkime_config_int(NULL, "maxTcpOutOfOrderPackets", 256, 64, 10000);
     maxTcpNoSynPackets = maxTcpOutOfOrderPackets / 8;
     tcp_raw_packet_func = arkime_parsers_get_named_func("tcp_raw_packet");

@@ -1357,6 +1357,7 @@ LOCAL void arkime_config_load()
     config.dropGroup        = arkime_config_str(keyfile, "dropGroup", NULL);
     config.pluginsDir       = arkime_config_str_list(keyfile, "pluginsDir", CONFIG_PREFIX "/plugins ; ./plugins ");
     config.parsersDir       = arkime_config_str_list(keyfile, "parsersDir", CONFIG_PREFIX "/parsers ; ./parsers ");
+    config.detectionsDir    = arkime_config_str_list(keyfile, "detectionsDir", CONFIG_PREFIX "/etc/detections ; " CONFIG_PREFIX "/share/detections");
     config.caTrustFile      = arkime_config_str(keyfile, "caTrustFile", NULL);
     char *offlineRegex      = arkime_config_str(keyfile, "offlineFilenameRegex", "(?i)\\.(pcap|pcapng|cap)$");
 
@@ -2340,6 +2341,8 @@ void arkime_config_exit()
         g_strfreev(config.pluginsDir);
     if (config.parsersDir)
         g_strfreev(config.parsersDir);
+    if (config.detectionsDir)
+        g_strfreev(config.detectionsDir);
     if (config.plugins)
         g_strfreev(config.plugins);
     if (config.rootPlugins)
