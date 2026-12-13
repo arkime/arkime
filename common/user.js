@@ -48,12 +48,12 @@ const usersMissing = {
 const searchColumns = [
   'userId', 'userName', 'expression', 'enabled',
   'webEnabled', 'headerAuthEnabled', 'emailSearch', 'removeEnabled', 'packetSearch',
-  'hideStats', 'hideFiles', 'hidePcap', 'disablePcapDownload', 'disableCron', 'welcomeMsgNum',
+  'hideStats', 'hideFiles', 'hidePcap', 'disablePcapDownload', 'disableCron', 'hideDetections', 'hideFeatherprint', 'welcomeMsgNum',
   'lastUsed', 'timeLimit', 'roles', 'roleAssigners'
 ];
 
-// disableCron is only enforced by 7.x, carried here so a mixed 6.x/7.x cluster doesn't drop it
-const allSettingColumns = [ 'emailSearch', 'removeEnabled', 'packetSearch', 'hideStats', 'hideFiles', 'hidePcap', 'disablePcapDownload', 'disableCron'];
+// disableCron, hideDetections and hideFeatherprint are only enforced by 7.x, carried here so a mixed 6.x/7.x cluster doesn't drop it
+const allSettingColumns = [ 'emailSearch', 'removeEnabled', 'packetSearch', 'hideStats', 'hideFiles', 'hidePcap', 'disablePcapDownload', 'disableCron', 'hideDetections', 'hideFeatherprint'];
 
 let readOnly = false;
 let getCurrentUserCB;
@@ -889,6 +889,8 @@ class User {
         hidePcap: req.body.hidePcap,
         disablePcapDownload: req.body.disablePcapDownload,
         disableCron: req.body.disableCron,
+        hideDetections: req.body.hideDetections,
+        hideFeatherprint: req.body.hideFeatherprint,
 
         roles: req.body.roles,
         welcomeMsgNum: 0,
@@ -1062,6 +1064,8 @@ class User {
       user.hidePcap = req.body.hidePcap;
       user.disablePcapDownload = req.body.disablePcapDownload;
       user.disableCron = req.body.disableCron;
+      user.hideDetections = req.body.hideDetections;
+      user.hideFeatherprint = req.body.hideFeatherprint;
 
       if (req.body.timeLimit !== undefined && req.body.timeLimit !== null && req.body.timeLimit !== '') {
         const tl = parseInt(req.body.timeLimit, 10);
