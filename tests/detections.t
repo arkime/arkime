@@ -1,19 +1,21 @@
 # Test detections raised by rules and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 69;
+use Test::More tests => 102;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
+use Cwd qw(abs_path);
 use URI::Escape;
 use strict;
 
 my $dir = tempdir(CLEANUP => 1);
 
 sub runCapture {
-    my ($node, $opts, $pcap) = @_;
+    my ($node, $opts, $pcap, $config) = @_;
+    $config //= "config.test.ini";
 
-    my $input = `../capture/capture -c config.test.ini -n $node --regressionTests --tests $opts -r $pcap 2>&1 1>/dev/null | ./tests.pl --fix`;
+    my $input = `../capture/capture -c $config -n $node --regressionTests --tests $opts -r $pcap 2>&1 1>/dev/null | ./tests.pl --fix`;
     my $out;
     eval {
         $out = from_json($input, {relaxed => 1});
@@ -92,6 +94,100 @@ print $fh "version: 1\nrules:\n  - name: \"Listed\"\n    when: \"beforeFinalSave
 close $fh;
 my $listed = `../capture/capture -c config.test.ini -n test --regressionTests --tests -o plugins= -o rulesFiles=$dir/list.rules.yml -r pcap/http-301-get.pcap 2>&1`;
 like($listed, qr/detect a for rule 'Listed' must be a value/, "rule: a detect list is an error, not a crash");
+
+### The sample detections capture installs in share/detections/samples, none load by default
+open my $din, '<', "config.test.ini" or die;
+open my $dout, '>', "$dir/default.ini" or die;
+print $dout grep { !/^detectionsDir\s*=/ } <$din>;
+close $din;
+close $dout;
+my $samplePcaps = "pcap/openssl-tls1.pcap -r pcap/arkime_synthetic.pcap -r pcap/tcp-ip-options_synthetic.pcap -r pcap/iis2bleed-h2c.pcap";
+sub sampleGroups {
+    my ($out) = @_;
+    my %groups = map { (my $id = $_->{body}->{rule}->{id}) =~ s/^(arkime\.tcp-ip-options|iis2bleed)[.-].*/$1/; $id => 1 } @{$out->{detections} || []};
+    return [sort keys %groups];
+}
+
+my $defaultLog = `../capture/capture -c $dir/default.ini -n test --regressionTests --tests --debug -o plugins= -o rulesFiles= -r pcap/http-301-get.pcap 2>/dev/null`;
+like($defaultLog, qr/detectionsDir=[^;\n]*\/etc\/detections\n/, "samples: detectionsDir defaults to only etc/detections");
+$out = runCapture("test", "-o plugins= -o rulesFiles=", $samplePcaps, "$dir/default.ini");
+eq_or_diff(sampleGroups($out), [], "samples: none load by default");
+
+mkdir "$dir/etc" or die;
+symlink(abs_path("../capture/detections/$_"), "$dir/etc/$_") or die foreach ("tls-weak-cipher.rules.yml", "tcp-ip-options.so");
+$out = runCapture("test", "-o plugins= -o rulesFiles= -o detectionsDir=$dir/etc", $samplePcaps, "$dir/default.ini");
+eq_or_diff(sampleGroups($out), ["arkime.tcp-ip-options", "arkime.tls-weak-cipher"], "samples: a symlink in etc/detections turns one on");
+$out = runCapture("test", "-o plugins= -o rulesFiles= -o 'detectionsDir=$dir/etc;../capture/detections'", $samplePcaps, "$dir/default.ini");
+eq_or_diff(sampleGroups($out), ["arkime.krb5-weak-ticket", "arkime.tcp-ip-options", "arkime.tls-weak-cipher", "iis2bleed"], "samples: the samples directory in detectionsDir turns them all on");
+
+### Each sample detection
+mkdir "$dir/shipped" or die;
+system("/bin/cp", glob("../capture/detections/*.rules.yml"), "$dir/shipped/") == 0 or die;
+my $shipped = "-o plugins= -o rulesFiles= -o detectionsDir=$dir/shipped";
+
+$out = runCapture("test", $shipped, "pcap/openssl-tls1.pcap");
+eq_or_diff([map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["arkime.tls-weak-cipher"], "weak cipher: an RC4 cipher");
+is($out->{detections}->[0]->{body}->{destination}->{ip}, "74.125.228.39", "weak cipher: about the server");
+$out = runCapture("test", $shipped, "pcap/openssl-tls1_2.pcap");
+is(scalar @{$out->{detections} || []}, 0, "weak cipher: not AES-GCM");
+
+# The synthetic pcap has AES tickets for clients that offered RC4, and one RC4 ticket for 10.9.180.1
+$out = runCapture("test", $shipped, "pcap/arkime_synthetic.pcap");
+my @krb5 = grep { $_->{body}->{rule}->{id} eq "arkime.krb5-weak-ticket" } @{$out->{detections}};
+is(scalar @krb5, 1, "weak ticket: only the RC4 ticket");
+is($krb5[0]->{body}->{source}->{ip}, "10.9.180.1", "weak ticket: about the client");
+is($krb5[0]->{body}->{arkime}->{scope}, "src", "weak ticket: src scope");
+ok(!grep({ $_->{body}->{destination}->{ip} eq "10.9.201.2" } @{$out->{detections}}), "weak cipher: not from a client that sends a ServerHello");
+
+### CVE-2026-98432, SYNs with IPv4 options and the SYN-ACKs that answer them
+mkdir "$dir/ipopts" or die;
+system("/bin/cp", "../capture/detections/tcp-ip-options.so", "$dir/ipopts/") == 0 or die;
+$out = runCapture("test", "-o plugins= -o rulesFiles= -o detectionsDir=$dir/ipopts", "pcap/tcp-ip-options_synthetic.pcap");
+my %ipopts;
+push @{$ipopts{$_->{body}->{rule}->{id}}}, $_->{body} foreach (@{$out->{detections}});
+my %syn = map { $_->{destination}->{ip} => $_ } @{$ipopts{"arkime.tcp-ip-options-syn"}};
+is_deeply([sort keys %syn], ["10.45.0.2", "10.45.0.4", "10.45.0.5"], "ip options: the SYNs of a pair are one record");
+is($syn{"10.45.0.2"}->{event}->{severity}, 2, "ip options: a SYN is medium");
+eq_or_diff($syn{"10.45.0.2"}->{arkime}->{evidence}, {length => 40, kinds => [130]}, "ip options: SYN length and kinds");
+my %echo = map { $_->{destination}->{ip} => $_ } @{$ipopts{"arkime.tcp-ip-options-echo"}};
+is_deeply([sort keys %echo], ["10.45.0.2", "10.45.0.3", "10.45.0.4"], "ip options: the echoes and the SYN-ACK without its SYN are one record for each server");
+like($echo{"10.45.0.4"}->{message}, qr/^A server echoed/, "ip options: a kernel pointer the SYN sent and the server echoed isn't a leak");
+is($echo{"10.45.0.3"}->{message}, "A server sent 40 bytes of IPv4 options in a SYN-ACK to a SYN without any", "ip options: a SYN-ACK with options to a plain SYN says so");
+my %leak = map { $_->{source}->{port} => $_ } @{$ipopts{"arkime.tcp-ip-options-leak"}};
+is_deeply([sort keys %leak], [40002, 40003, 40006], "ip options: the reused markers and the kernel pointer leak, not echoes with timestamps filled in");
+is($leak{40002}->{event}->{severity}, 1, "ip options: a leak is high");
+is(substr($leak{40002}->{arkime}->{evidence}->{synack_options}, 0, 12), "8226deadbeef", "ip options: leak has another flow's marker");
+is(substr($leak{40002}->{arkime}->{evidence}->{syn_options}, 0, 12), "822601020304", "ip options: leak has the SYN's marker");
+is($leak{40003}->{arkime}->{evidence}->{kernel_pointers}, 1, "ip options: leak kernel pointer");
+is($leak{40006}->{arkime}->{evidence}->{synack_options}, "44280d000519abd80519abd900000000000000003161562465656565656565656565656565656565", "ip options: the lab's leaking SYN-ACK");
+my ($synAckFirst) = grep { $_->{body}->{source}->{port} == 40012 } @{$out->{sessions3}};
+is($synAckFirst->{body}->{source}->{ip}, "10.45.0.1", "ip options: a client's SYN-ACK before its SYN doesn't make it the server");
+
+### CVE-2026-145705, IIS2Bleed, the write-up's sequence over h2c and the same requests over HTTP/1.1
+mkdir "$dir/iis2bleed" or die;
+system("/bin/cp", "../capture/detections/iis2bleed.so", "$dir/iis2bleed/") == 0 or die;
+$out = runCapture("test", "-o plugins= -o rulesFiles= -o detectionsDir=$dir/iis2bleed", "pcap/iis2bleed-h2c.pcap");
+my %bleed;
+push @{$bleed{($_->{body}->{source}->{port} // 0) . " " . $_->{body}->{rule}->{id}}}, $_->{body} foreach (grep { $_->{body}->{destination}->{ip} eq "10.9.90.2" } @{$out->{detections}});
+eq_or_diff([sort keys %bleed],
+    ["0 iis2bleed.config-shortname", "0 iis2bleed.probe-then-206", "50100 iis2bleed.inverted-range", "50100 iis2bleed.multipart-206", "50100 iis2bleed.open-ranges",
+     "50100 iis2bleed.shortname", "50101 iis2bleed.inverted-range", "50101 iis2bleed.open-ranges"],
+    "iis2bleed: every rule on h2c, only the ranges and the inverted part on HTTP/1.1");
+my %seen = map { $_->{id} => $_->{doc}->{seen}->{count} } @{$out->{detectionUpdates} || []};
+my ($short) = grep { $_->{body}->{rule}->{id} eq "iis2bleed.shortname" && $_->{body}->{source}->{port} == 50100 } @{$out->{detections}};
+is($seen{$short->{id}}, 2, "iis2bleed: both short name requests are one record");
+is($bleed{"50100 iis2bleed.shortname"}->[0]->{arkime}->{evidence}->{status}, 404, "iis2bleed: short name answer");
+is($bleed{"0 iis2bleed.probe-then-206"}->[0]->{event}->{severity}, 1, "iis2bleed: a 206 after the probe is high");
+eq_or_diff([sort map { $_->{arkime}->{evidence}->{content_range} } @{$bleed{"50100 iis2bleed.inverted-range"}}],
+    ["bytes 256-254/5000", "bytes 300-298/5000"], "iis2bleed: h2c inverted multipart part and single range");
+is($bleed{"50101 iis2bleed.inverted-range"}->[0]->{arkime}->{evidence}->{part}, 2, "iis2bleed: HTTP/1.1 inverted range is the second part");
+is($bleed{"50100 iis2bleed.open-ranges"}->[0]->{arkime}->{evidence}->{range}, "bytes=5000-, 256-", "iis2bleed: the open ended ranges");
+my %later = map { $_->{body}->{source}->{port} => $_->{body}->{detection}->{rule} } @{$out->{sessions3}};
+eq_or_diff([$later{50102}, $later{50103}, $later{50104}], [["iis2bleed.probe-then-206"], undef, undef],
+    "iis2bleed: probes are remembered for 10 minutes across a counter bucket edge, only for the client that probed");
+eq_or_diff([sort map { "$_->{body}->{source}->{ip} $_->{body}->{rule}->{id}" } grep { $_->{body}->{destination}->{ip} ne "10.9.90.2" } @{$out->{detections}}],
+    ["10.9.90.4 iis2bleed.open-ranges", "10.9.90.4 iis2bleed.shortname", "198.51.100.9 iis2bleed.shortname"],
+    "iis2bleed: only the client's requests and the server's replies count, and a SYN-ACK first doesn't swap them");
 
 ### Sigma rules for network log sources become detections
 # The rules in tests/detections and the ones in tests/sigma that are skipped or never fire

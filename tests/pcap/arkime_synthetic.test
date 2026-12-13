@@ -54931,6 +54931,113 @@
    "body" : {
     "@timestamp" : "SET",
     "client" : {
+     "bytes" : 238
+    },
+    "destination" : {
+     "bytes" : 320,
+     "ip" : "10.9.180.2",
+     "mac" : [
+      "02:aa:00:01:80:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 1,
+     "port" : 88
+    },
+    "dstPayload8" : "6d8201123082010e",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1748738722000,
+    "ipProtocol" : 17,
+    "krb5" : {
+     "etype" : [
+      "rc4-hmac"
+     ],
+     "etypeCnt" : 1,
+     "msgType" : [
+      "TGS-REP",
+      "TGS-REQ"
+     ],
+     "msgTypeCnt" : 2,
+     "options" : [
+      "canonicalize",
+      "forwardable",
+      "renewable",
+      "renewable-ok"
+     ],
+     "optionsCnt" : 4,
+     "realm" : [
+      "SYNTH.EXAMPLE"
+     ],
+     "realmCnt" : 1,
+     "sname" : [
+      "MSSQLSvc/sql.synth.example:1433"
+     ],
+     "snameCnt" : 1,
+     "ticketEtype" : [
+      "rc4-hmac"
+     ],
+     "ticketEtypeCnt" : 1
+    },
+    "lastPacket" : 1748738722050,
+    "length" : 50,
+    "network" : {
+     "bytes" : 600,
+     "community_id" : "1:2ckbSExzsdQASaRq5+FikcZZOxc=",
+     "packets" : 2
+    },
+    "node" : "test",
+    "packetLen" : [
+     296,
+     336
+    ],
+    "packetPos" : [
+     561219,
+     561515
+    ],
+    "packetRange" : {
+     "gte" : 1748738722000,
+     "lte" : 1748738722050
+    },
+    "protocol" : [
+     "krb5",
+     "udp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 278
+    },
+    "source" : {
+     "bytes" : 280,
+     "ip" : "10.9.180.1",
+     "mac" : [
+      "02:aa:00:01:80:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 1,
+     "port" : 60180
+    },
+    "srcPayload8" : "6c81eb3081e8a103",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "totDataBytes" : 516
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m06"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
      "bytes" : 47
     },
     "destination" : {
@@ -54950,10 +55057,10 @@
     "dstTTLCnt" : 1,
     "ethertype" : 2048,
     "fileId" : [],
-    "firstPacket" : 1748738722000,
+    "firstPacket" : 1748738723000,
     "initRTT" : 50,
     "ipProtocol" : 6,
-    "lastPacket" : 1748738722350,
+    "lastPacket" : 1748738723350,
     "length" : 350,
     "network" : {
      "bytes" : 486,
@@ -54972,18 +55079,18 @@
      70
     ],
     "packetPos" : [
-     561219,
-     561289,
-     561359,
-     561429,
-     561546,
-     561623,
-     561693,
-     561763
+     561851,
+     561921,
+     561991,
+     562061,
+     562178,
+     562255,
+     562325,
+     562395
     ],
     "packetRange" : {
-     "gte" : 1748738722000,
-     "lte" : 1748738722350
+     "gte" : 1748738723000,
+     "lte" : 1748738723350
     },
     "protocol" : [
      "tcp",

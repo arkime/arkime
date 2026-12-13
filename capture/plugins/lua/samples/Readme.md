@@ -4,6 +4,8 @@
 
 **smb.lua** - Adds the OpCode and Command used in SMB
 
+**nemesiis.lua** - Detections for NemesIIS, CVE-2026-142748, ASP.NET requests that break out of the Visual Basic a path is compiled into, copy it into detectionsDir
+
 **Config.ini**
 
 The below code is added to the bottom of the config.ini to enable the fields

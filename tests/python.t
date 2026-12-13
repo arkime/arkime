@@ -1,7 +1,7 @@
 # Test python
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 47;
+use Test::More tests => 53;
 use Test::Differences;
 use Data::Dumper;
 use JSON;
@@ -126,11 +126,32 @@ eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{pyevent}}],
     "events: request, response, filtered header, done, syn options as bytes and a second script");
 
 ### HTTP/2 fires the same http events as HTTP/1, a request and its response have the stream's num
-$out = runCapture("pythonevents.py", "pcap/http2-nghttp2.pcap");
-my ($h2) = grep { $_->{body}->{source}->{port} == 49570 } @{$out->{sessions3}};
+$out = runCapture("pythonevents.py", "pcap/iis2bleed-h2c.pcap");
+my ($h2) = grep { $_->{body}->{source}->{port} == 50100 } @{$out->{sessions3}};
 eq_or_diff([sort grep { !/^syn/ } @{$h2->{body}->{test}->{pyevent}}],
-    ["done 1 200 headers=0 internal=True,True", "everything 200 2 1", "request 1 GET / nghttp2.org 2", "response 1 200"],
-    "events: http2 request, response and done");
+    ["done 1 200 headers=0 internal=True,True", "done 2 200 headers=0 internal=True,True", "done 3 404 headers=0 internal=True,True",
+     "done 4 404 headers=0 internal=True,True", "done 5 206 headers=0 internal=True,True", "done 6 206 headers=0 internal=True,True",
+     "everything 200 2 1", "everything 200 2 2", "everything 206 2 5", "everything 206 2 6", "everything 404 2 3", "everything 404 2 4",
+     "request 1 GET /assets/logo.png iis.example 2", "request 2 GET /assets/logo.png iis.example 2", "request 3 GET /WEB~1.CON iis.example 2",
+     "request 4 GET /WEB~1.CON iis.example 2", "request 5 GET /assets/logo.png iis.example 2", "request 6 GET /assets/logo.png iis.example 2",
+     "response 1 200", "response 2 200", "response 3 404", "response 4 404", "response 5 206", "response 6 206"],
+    "events: http2 requests, responses and done");
+
+### iis2bleed.py, the same rules as the shipped capture/detections/iis2bleed.c
+$out = runCapture("python/iis2bleed.py", "pcap/iis2bleed-h2c.pcap");
+my %ports = map { $_->{body}->{source}->{port} => $_->{body} } @{$out->{sessions3}};
+eq_or_diff([sort @{$ports{50100}->{detection}->{rule}}],
+    ["iis2bleed.config-shortname", "iis2bleed.inverted-range", "iis2bleed.multipart-206", "iis2bleed.open-ranges", "iis2bleed.probe-then-206", "iis2bleed.shortname"],
+    "iis2bleed.py: every rule on the http2 session");
+eq_or_diff([sort @{$ports{50101}->{detection}->{rule}}], ["iis2bleed.inverted-range", "iis2bleed.open-ranges"],
+    "iis2bleed.py: http1 isn't vulnerable, so only the ranges and the inverted part");
+my %ir;
+push @{$ir{($_->{body}->{source}->{port} // 0) . " " . $_->{body}->{rule}->{id}}}, $_->{body} foreach (@{$out->{detections}});
+eq_or_diff([sort map { $_->{arkime}->{evidence}->{part} // 0 } @{$ir{"50100 iis2bleed.inverted-range"}}], [0, 2], "iis2bleed.py: http2 single range and multipart part");
+is($ir{"50101 iis2bleed.inverted-range"}->[0]->{arkime}->{evidence}->{writeup_shape}, 1, "iis2bleed.py: http1 inverted part has the write-up shape");
+is($ir{"50100 iis2bleed.shortname"}->[0]->{arkime}->{identifier}, "WEB~1.CON", "iis2bleed.py: short name");
+eq_or_diff([$ports{50102}->{detection}->{rule}, $ports{50103}->{detection}->{rule}, $ports{50104}->{detection}->{rule}], [["iis2bleed.probe-then-206"], undef, undef],
+    "iis2bleed.py: probes are remembered for 10 minutes, only for the client that probed");
 
 ### Detections - a rule raised with evidence and an identifier, a shared counter, and the
 ### tls, dns and session.close events

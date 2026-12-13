@@ -11,7 +11,7 @@ use strict;
 if (! -f "../capture/plugins/lua.so") {
     plan skip_all => "lua plugin isn't built";
 }
-plan tests => 37;
+plan tests => 44;
 
 sub runCapture {
     my ($plugins, $pcap, $extra) = @_;
@@ -126,6 +126,26 @@ eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{luadetect}}],
     ["answer mx.com MX cluster5.us.messagelabs.com 3600", "answer mx.com MX cluster5a.us.messagelabs.com 3600",
      "close none 1", "query mx.com MX QUERY", "response mx.com NOERROR 2"],
     "detections: dns events");
+
+### nemesiis.lua, the NemesIIS sample, on requests with the exploit's markers and near misses
+$out = runCapture("lua.so;lua/samples/nemesiis.lua", "pcap/nemesiis.pcap");
+my %nem = map { $_->{body}->{source}->{port} => [sort @{$_->{body}->{detection}->{rule} || []}] } @{$out->{sessions3}};
+eq_or_diff(\%nem, {
+    50200 => ["nemesiis.answered", "nemesiis.breakout"],
+    50201 => ["nemesiis.answered", "nemesiis.breakout"],
+    50202 => ["nemesiis.answered", "nemesiis.chain", "nemesiis.tool", "nemesiis.winsxs-scan"],
+    50203 => [],
+    50204 => []}, "nemesiis: the chain, the breakout alone, a scan, nothing for near misses or a server outside \$internal");
+my %nd;
+push @{$nd{($_->{body}->{source}->{port} // 0) . " " . $_->{body}->{rule}->{id}}}, $_->{body} foreach (@{$out->{detections}});
+eq_or_diff($nd{"50200 nemesiis.breakout"}->[0]->{arkime}->{evidence}->{markers}, ["cookieless", "multidot", "winsxs", "backslash-dots"], "nemesiis: chain markers");
+is($nd{"50201 nemesiis.breakout"}->[0]->{arkime}->{evidence}->{decode_passes}, 2, "nemesiis: double encoded");
+is($nd{"50201 nemesiis.breakout"}->[0]->{arkime}->{evidence}->{quote}, "U+FF02", "nemesiis: full-width quote");
+is($nd{"50200 nemesiis.answered"}->[0]->{arkime}->{evidence}->{header}, "x-marker: arkime-test", "nemesiis: answer with a marker header");
+is($nd{"0 nemesiis.winsxs-scan"}->[0]->{arkime}->{scope}, "pair", "nemesiis: scan is per client and server");
+$out = runCapture("lua.so;lua/samples/nemesiis.lua", "pcap/nemesiis.pcap", "-o nemesiisAllDirections=true");
+my ($ext) = grep { $_->{body}->{source}->{port} == 50204 } @{$out->{sessions3}};
+eq_or_diff([sort @{$ext->{body}->{detection}->{rule}}], ["nemesiis.answered", "nemesiis.breakout"], "nemesiis: nemesiisAllDirections looks at every server");
 
 ### A handler asking for an argument the event doesn't have stops capture at start up,
 ### not on the first matching packet, here a pcap with no dns at all

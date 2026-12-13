@@ -93,6 +93,7 @@ Layout:
   - ja4h_edges (1 session, a cookie without = and an Accept-Language of *)
   - dhcp_ja4d_edges (5 sessions, DHCP and DHCPv6 options and message types for JA4D)
   - ntp_ja4n_edges (1 session, a negative poll and one second root delay for JA4N)
+  - krb5_rc4_ticket (1 session, a Kerberoasting style TGS exchange whose ticket is rc4-hmac)
   - tls_client_server_hello (1 session, a client whose first record is a ServerHello)
 
 Run from the tests directory:  python3 gen/gen_arkime_synthetic.py
@@ -9478,12 +9479,98 @@ def sec_tls_client_server_hello():
     # Append a client whose first record is a ServerHello picking TLS_RSA_WITH_RC4_128_SHA
     # (Ethernet linktype, 10.9.201.1:51010 -> 10.9.201.2:443), the server answers with an
     # unexpected_message alert. The client isn't the server, expect tls without a tls.cipher
-    # or version
+    # or version, so arkime.tls-weak-cipher doesn't fire
     hello = b'\x02\x00\x00\x26\x03\x03' + bytes(range(0x60, 0x80)) + b'\x00\x00\x05\x00'
     return _tcp_session('10.9.201.1', '10.9.201.2', 51010, 443, 1700095000.0, [
         ('c', b'\x16\x03\x03' + struct.pack('>H', len(hello)) + hello),
         ('s', b'\x15\x03\x03\x00\x02\x02\x0a'),
     ])
+
+
+def sec_krb5_rc4_ticket():
+    # Append a Kerberoasting style ticket request (Ethernet linktype, 10.9.180.x):
+    #   1. 10.9.180.1:60180 -> 10.9.180.2:88 UDP TGS-REQ for MSSQLSvc/sql.synth.example:1433
+    #      offering only rc4-hmac, and the TGS-REP whose ticket is rc4-hmac. Expect
+    #      krb5.ticketEtype rc4-hmac, which the arkime.krb5-weak-ticket detection matches
+    TS_START = 1700070000.0
+    CLI_MAC = bytes.fromhex('02aa00018001')
+    SRV_MAC = bytes.fromhex('02aa00018002')
+    CLI_IP = '10.9.180.1'
+    SRV_IP = '10.9.180.2'
+
+    def csum(data):
+        if len(data) & 1:
+            data += b'\0'
+        s = sum(struct.unpack('>%dH' % (len(data) // 2), data))
+        while s >> 16:
+            s = (s & 0xffff) + (s >> 16)
+        return (~s) & 0xffff
+
+    def ip4(a):
+        return bytes(map(int, a.split('.')))
+
+    def eth_ip_udp(src, dst, smac, dmac, sport, dport, payload):
+        udplen = 8 + len(payload)
+        ip = struct.pack('>BBHHHBBH4s4s', 0x45, 0, 20 + udplen, 1, 0, 64, 17, 0, ip4(src), ip4(dst))
+        ip = ip[:10] + struct.pack('>H', csum(ip)) + ip[12:]
+        udp = struct.pack('>HHHH', sport, dport, udplen, 0)
+        pseudo = ip[12:20] + struct.pack('>BBH', 0, 17, udplen)
+        ck = csum(pseudo + udp + payload)
+        udp = udp[:6] + struct.pack('>H', ck if ck else 0xffff)
+        return dmac + smac + b'\x08\x00' + ip + udp + payload
+
+    def der(tag, body):
+        if len(body) < 128:
+            return bytes([tag, len(body)]) + body
+        if len(body) < 256:
+            return bytes([tag, 0x81, len(body)]) + body
+        return bytes([tag, 0x82]) + struct.pack('>H', len(body)) + body
+
+    def ctx(n, body):
+        return der(0xa0 | n, body)
+
+    def app(n, body):
+        return der(0x60 | n, body)
+
+    def integer(v):
+        return der(0x02, bytes([v]))
+
+    def gstr(v):
+        return der(0x1b, v.encode())
+
+    def seq(*items):
+        return der(0x30, b''.join(items))
+
+    def principal(ntype, names):
+        return seq(ctx(0, integer(ntype)), ctx(1, seq(*[gstr(n) for n in names])))
+
+    REALM = 'SYNTH.EXAMPLE'
+    SNAME = ['MSSQLSvc', 'sql.synth.example:1433']
+    # pre-auth data pads the message past 128 bytes so the pvno lands at the classifier offset
+    padata = seq(seq(ctx(1, integer(1)), ctx(2, der(0x04, b'\x22' * 96))))
+    req_body = seq(ctx(0, der(0x03, b'\x00\x40\x81\x00\x10')),
+                   ctx(2, gstr(REALM)),
+                   ctx(3, principal(2, SNAME)),
+                   ctx(5, der(0x18, b'20370913024805Z')),
+                   ctx(7, der(0x02, b'\x23\x45\x67\x89')),
+                   ctx(8, seq(integer(23))))
+    tgs_req = app(12, seq(ctx(1, integer(5)), ctx(2, integer(12)), ctx(3, padata), ctx(4, req_body)))
+    ticket = app(1, seq(ctx(0, integer(5)), ctx(1, gstr(REALM)), ctx(2, principal(2, SNAME)),
+                        ctx(3, seq(ctx(0, integer(23)), ctx(1, integer(3)), ctx(2, der(0x04, b'\xcc' * 64))))))
+    tgs_rep = app(13, seq(ctx(0, integer(5)), ctx(1, integer(13)), ctx(3, gstr(REALM)),
+                          ctx(4, principal(1, ['roaster'])), ctx(5, ticket),
+                          ctx(6, seq(ctx(0, integer(23)), ctx(2, der(0x04, b'\xdd' * 48))))))
+
+    pkts = [eth_ip_udp(CLI_IP, SRV_IP, CLI_MAC, SRV_MAC, 60180, 88, tgs_req),
+            eth_ip_udp(SRV_IP, CLI_IP, SRV_MAC, CLI_MAC, 88, 60180, tgs_rep)]
+    out = b''
+    ts = TS_START
+    for p in pkts:
+        sec = int(ts)
+        usec = int(round((ts - sec) * 1e6))
+        out += struct.pack('<IIII', sec, usec, len(p), len(p)) + p
+        ts += 0.05
+    return out
 
 
 def _max_ts(blob):
@@ -9611,6 +9698,7 @@ def main():
         sec_ja4h_edges(),
         sec_dhcp_ja4d_edges(),
         sec_ntp_ja4n_edges(),
+        sec_krb5_rc4_ticket(),
         sec_tls_client_server_hello(),
     ]:
         if isinstance(blob, float):
