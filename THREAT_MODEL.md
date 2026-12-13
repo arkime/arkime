@@ -239,7 +239,12 @@ Applies to detections, capture rules and the system shortcuts they use.
   - Global keys come from config, which is trusted. They are never sent to a browser.
   - Per-user keys are stored encrypted with `passwordSecret`. Only their owner gets them back, on their own settings page.
   - A key leaking to another user, into logs, or in an error message is in scope.
-- **Shared cache.** Results fetched with the global keys are cached and shared by every user. Results fetched with a user's own keys are cached for that user only. Seeing a cached result another user's search fetched with the global keys is by design. Seeing one fetched with someone's own keys is in scope.
+- **Shared cache.** Each integration has a `cachePolicy`, set in its section or for all of Cont3xt:
+  - `shared` (the default): results are cached once and shared by every user. A user with their own key gets a cache of their own, *unless* that key gives the same results for everyone. Such keys are marked `sameResults` in the integration, as VirusTotal's is, and results fetched with them stay in the shared cache to save rate limit.
+  - `user`: every user has their own cache.
+  - `none`: nothing is cached.
+
+  Seeing a result another user's search fetched into the shared cache is by design. That includes a VirusTotal result fetched with someone's own key. Seeing a result from another user's own cache is in scope. So is a key not marked `sameResults` that lands its results in the shared cache.
 - **Views, link groups and overviews.** These are shared by `viewRoles`/`viewUsers`, and only the creator or an editor can change them. Their content comes from users: render it safely. A link's URL is a template the author chose, so a link going somewhere bad is like an admin-configured URL. A `javascript:` URL running in another user's browser is in scope.
 - **Audit history.** Each user sees their own searches. A `cont3xtAdmin` can choose to see everyone's.
 
