@@ -179,7 +179,8 @@ LOCAL void iis2bleed_range_header(ArkimeSession_t *session, int UNUSED(event), c
 {
     Iis2bleed_t *state = iis2bleed_state(session);
     state->rangeLen = MIN(args[HEADER_VALUE].len, (int)sizeof(state->range));
-    memcpy(state->range, args[HEADER_VALUE].str, state->rangeLen);
+    if (state->rangeLen > 0)
+        memcpy(state->range, args[HEADER_VALUE].str, state->rangeLen);
 }
 /******************************************************************************/
 LOCAL void iis2bleed_content_type(ArkimeSession_t *session, int UNUSED(event), const ArkimeEventArg_t *args, int UNUSED(nargs), void UNUSED(*uw))
@@ -226,7 +227,8 @@ LOCAL void iis2bleed_request(ArkimeSession_t *session, int UNUSED(event), const 
     memset(req, 0, sizeof(*req));
     req->num = args[REQUEST_NUM].num;
     req->tokenLen = tokenLen;
-    memcpy(req->token, token, tokenLen);
+    if (tokenLen)
+        memcpy(req->token, token, tokenLen);
     req->isConfig = isConfig;
     if (open >= 2) {
         req->openRanges = open;
