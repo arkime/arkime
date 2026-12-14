@@ -1465,7 +1465,7 @@ async function checkDetectionUpdates (node, updates, creates) {
 function bulkDetection (op) {
   const week = typeof op._index === 'string' ? op._index.match(detectionsIndexRe)?.[1] : undefined;
   if (!week) { return undefined; }
-  if (typeof op._id !== 'string' || !new RegExp(`^${week}-[A-Za-z0-9_-]{22}$`).test(op._id)) { throw new Error('Bad detection _id'); }
+  if (typeof op._id !== 'string' || op._id.match(/^(\d\dw\d\d)-[A-Za-z0-9_-]{22}$/)?.[1] !== week) { throw new Error('Bad detection _id'); }
   return { week, id: op._id };
 }
 

@@ -509,7 +509,9 @@ class DetectionAPIs {
     });
   }
 
-  static async #sendWebhook (url, auth, records) {
+  static async #sendWebhook (webhook, auth, records) {
+    const url = new URL(webhook);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') { throw new Error('detectionsForwardWebhook must be http or https'); }
     const headers = { 'Content-Type': 'application/json' };
     if (auth) { headers.Authorization = auth; }
     const resp = await fetch(url, { method: 'POST', headers, body: JSON.stringify(records.map(r => r.line)), signal: AbortSignal.timeout(15000) });

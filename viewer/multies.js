@@ -222,14 +222,17 @@ const MULTI_CLUSTER_RE = new RegExp(`MULTIPREFIX_(?=(${DbClusterImpl.INDEX_NAMES
 
 // A cluster's prefixes and the regexes that turn them back into MULTIPREFIX_, they never change
 const nodePrefixes = new Map();
+const escRe = str => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function node2Prefixes (node) {
   let p = nodePrefixes.get(node);
   if (!p) {
     p = { sessions: node2SessionsPrefix(node), cluster: node2ClusterPrefix(node) };
+    const cluster = escRe(p.cluster);
+    const sessions = escRe(p.sessions);
     p.res = [
-      [new RegExp('(index":\\s*|[,{]|  )"' + p.cluster + '(stats|dstats|sequence|files|history|detections)', 'g'), '$1"MULTIPREFIX_$2'],
-      [new RegExp('(index":\\s*)"' + p.cluster + '(fields_v[1-4][0-9]?)"', 'g'), '$1"MULTIPREFIX_$2"'],
-      [new RegExp('(index":\\s*|[,{]|  )"' + p.sessions + '(sessions3|users)', 'g'), '$1"MULTIPREFIX_$2']
+      [new RegExp('(index":\\s*|[,{]|  )"' + cluster + '(stats|dstats|sequence|files|history|detections)', 'g'), '$1"MULTIPREFIX_$2'],
+      [new RegExp('(index":\\s*)"' + cluster + '(fields_v[1-4][0-9]?)"', 'g'), '$1"MULTIPREFIX_$2"'],
+      [new RegExp('(index":\\s*|[,{]|  )"' + sessions + '(sessions3|users)', 'g'), '$1"MULTIPREFIX_$2']
     ];
     nodePrefixes.set(node, p);
   }
