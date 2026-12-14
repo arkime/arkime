@@ -30,19 +30,19 @@ enum {
 };
 
 typedef struct {
-    int                  type;
     const char          *table;
     char                *id;
     char                *json;
-    uint64_t             version;
-    int                  priority;
-    int                  tries;
     ArkimeSeqNum_cb      func;
     ArkimeDbRow_cb       rowFunc;
     ArkimeDbShortcut_cb  shortcutFunc;
     ArkimeDbEachDone_cb  doneFunc;
     gpointer             uw;
     PGresult            *res;
+    uint64_t             version;
+    int                  type;
+    int                  priority;
+    int                  tries;
     uint32_t             seq;
 } ArkimeDbPgOp_t;
 

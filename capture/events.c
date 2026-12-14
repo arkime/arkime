@@ -22,8 +22,8 @@ typedef struct arkime_event_sub {
     struct arkime_event_sub *next;
     ArkimeEventCb            cb;
     void                    *uw;
-    int                      numFilters;
     ArkimeEventFilter_t      filters[ARKIME_EVENT_MAX_FILTERS];
+    int                      numFilters;
 } ArkimeEventSub_t;
 
 typedef struct {
@@ -31,9 +31,9 @@ typedef struct {
     char             *spec;       // NULL until a parser defines the event
     char             *argNames;   // "method,target,uri_path", for error messages
     char             *argName[ARKIME_EVENT_MAX_ARGS];
+    ArkimeEventSub_t *subs;
     char              argType[ARKIME_EVENT_MAX_ARGS];
     int               nargs;
-    ArkimeEventSub_t *subs;
 } ArkimeEvent_t;
 
 // Id 0 is never used, so an event id a parser hasn't set has no listeners

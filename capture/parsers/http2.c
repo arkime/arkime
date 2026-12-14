@@ -25,6 +25,8 @@ typedef struct {
     const char              *magicString[2];
     MD5_CTX                  md5Ctx[2];
     GChecksum               *sha256[2];
+    char                    *blockPath;     // the header block being read, it fires its events once complete
+    void                    *multipart[2];  // the part header scan of a multipart body
     uint8_t                  authorityLen;  // lowercased :authority, used to build http.uri
     char                     authority[255];
     // For the http events
@@ -34,13 +36,10 @@ typedef struct {
     uint8_t                  reqWhich;      // which + 1 the request came from, 0 not known
     uint8_t                  methodLen;
     char                     method[24];
-    // The header block being read, it fires its events once complete
-    char                    *blockPath;
     uint16_t                 blockPathLen;
     uint16_t                 blockStatus;
     uint8_t                  blockSide;     // 1 request, 2 response, 0 not known
     uint8_t                  endAfterHeaders;
-    void                    *multipart[2];  // the part header scan of a multipart body
 } HTTP2Stream_t;
 
 typedef enum {

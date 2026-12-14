@@ -1,0 +1,37 @@
+# Copyright Andy Wick
+# SPDX-License-Identifier: Apache-2.0
+#
+# A Log4Shell JNDI lookup in an HTTP request, a sample Sigma rule.
+# Sigma matches are case insensitive, so ${JNDI: and %24%7bjndi: match too.
+title: Log4Shell JNDI lookup in an HTTP request
+id: 03622237-b6f2-46f6-b428-c7ec94d8e403
+status: experimental
+description: An HTTP request with a Log4j JNDI lookup in its url, user agent or referer, which exploits CVE-2021-44228 on a vulnerable server
+references:
+    - https://nvd.nist.gov/vuln/detail/CVE-2021-44228
+tags:
+    - attack.initial-access
+    - attack.t1190
+    - cve.2021-44228
+logsource:
+    category: webserver
+detection:
+    selection_uri:
+        cs-uri|contains:
+            - '${jndi:'
+            - '${${'
+            - '${j${'
+            - '%24%7Bjndi:'
+            - '%24%7B%24%7B'
+    selection_useragent:
+        cs-user-agent|contains:
+            - '${jndi:'
+            - '${${'
+            - '${j${'
+    selection_referer:
+        cs-referer|contains:
+            - '${jndi:'
+            - '${${'
+            - '${j${'
+    condition: 1 of selection_*
+level: high

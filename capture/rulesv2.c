@@ -2102,15 +2102,15 @@ typedef struct {
 
 struct arkime_rulesv2_prog {
     RV2Block_t             *blocks;
-    int                     nblocks;
     RV2Const_t             *consts;
+    ArkimeRulesV2Trigger_t *triggers;   // fieldSet rules only
+    ArkimeRulesV2Trigger_t *guards;     // Other rules, true needs one to hold, ip and port only
+    char                   *source;
+    int                     nblocks;
     int                     nconsts;
     int                     nregs;
-    ArkimeRulesV2Trigger_t *triggers;   // fieldSet rules only
     int                     ntriggers;
-    ArkimeRulesV2Trigger_t *guards;     // Other rules, true needs one to hold, ip and port only
     int                     nguards;    // -1 when there are no guards, the rule always runs
-    char                   *source;
     int                     sourceLen;
     gboolean                testsOnly;   // just field tests, runs on the small interpreter
     int                     quickField;  // first test's session field, when unset the answer is quickResult

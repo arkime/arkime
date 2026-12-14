@@ -613,16 +613,16 @@ typedef struct {
     const char            *id;
     const char            *key;
     const char            *msg;
-    int                    msgLen;
     const char            *evidence;
-    int                    evidenceLen;
     const char            *identifier;
-    int                    identifierLen;
+    gchar                 *communityId;
     uint64_t               ms;
+    int                    msgLen;
+    int                    evidenceLen;
+    int                    identifierLen;
     int                    usec;
     char                   srcIp[INET6_ADDRSTRLEN];
     char                   dstIp[INET6_ADDRSTRLEN];
-    gchar                 *communityId;
 } ArkimeDetectionInfo_t;
 /******************************************************************************/
 LOCAL gboolean arkime_detection_has_src(const ArkimeDetectionInfo_t *info)
@@ -1256,10 +1256,10 @@ LOCAL gboolean arkime_detection_timer(gpointer UNUSED(uw))
 #define COUNTER_BUCKETS 10
 
 typedef struct {
+    GHashTable *values;                     // value hash -> the bucket it was last added in
     uint64_t    bucket;                     // the newest bucket, counts[bucket % COUNTER_BUCKETS]
     uint32_t    counts[COUNTER_BUCKETS];
     uint32_t    total;                      // the sum of counts
-    GHashTable *values;                     // value hash -> the bucket it was last added in
 } ArkimeCounterEntry_t;
 
 typedef struct {

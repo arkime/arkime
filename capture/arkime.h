@@ -503,10 +503,10 @@ typedef struct arkime_config {
     char      commandWait;
     char      noRefresh;
     char    **commandList;
+    char    **detectionsDir;
     char      noConfigOption;
     gboolean  pcapSorted;
     gboolean  pcapFollowLinks;
-    char    **detectionsDir;
 } ArkimeConfig_t;
 
 typedef struct {

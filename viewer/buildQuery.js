@@ -10,6 +10,7 @@
 const Config = require('./config.js');
 const Db = require('./db.js');
 const ArkimeUtil = require('../common/arkimeUtil');
+const User = require('../common/user');
 const ViewerUtils = require('./viewerUtils');
 const arkimeparser = require('./arkimeparser.js');
 const { QueryError } = arkimeparser;
@@ -232,7 +233,11 @@ class BuildQuery {
   static #parseDashboardExpression (expression) {
     const yy = arkimeparser.parser.yy;
     const all = yy.shortcuts;
-    yy.shortcuts = Object.fromEntries(Object.entries(all).filter(([, s]) => s._source?.system));
+    // Until db.pl upgrade 91 marks them no shortcut is a system one, so dashboards use them all
+    const schemaVersion = User.getSchemaVersion();
+    if (schemaVersion === undefined || schemaVersion >= 91) {
+      yy.shortcuts = Object.fromEntries(Object.entries(all).filter(([, s]) => s._source?.system));
+    }
     try {
       return arkimeparser.parse(expression);
     } catch (e) {

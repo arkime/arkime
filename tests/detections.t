@@ -1,7 +1,7 @@
 # Test detections raised by rules and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 102;
+use Test::More tests => 104;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -119,6 +119,9 @@ $out = runCapture("test", "-o plugins= -o rulesFiles= -o detectionsDir=$dir/etc"
 eq_or_diff(sampleGroups($out), ["arkime.tcp-ip-options", "arkime.tls-weak-cipher"], "samples: a symlink in etc/detections turns one on");
 $out = runCapture("test", "-o plugins= -o rulesFiles= -o 'detectionsDir=$dir/etc;../capture/detections/samples'", $samplePcaps, "$dir/default.ini");
 eq_or_diff(sampleGroups($out), ["arkime.krb5-weak-ticket", "arkime.tcp-ip-options", "arkime.tls-weak-cipher", "iis2bleed"], "samples: the samples directory in detectionsDir turns them all on");
+my $sampleLog = `../capture/capture -c $dir/default.ini -n test --regressionTests --tests --debug -o plugins= -o rulesFiles= -o 'detectionsDir=../capture/detections/samples' -r pcap/http-301-get.pcap 2>/dev/null`;
+like($sampleLog, qr/Sigma rule 'Log4Shell JNDI lookup in an HTTP request' is protocols == \[http,http2\] && .*http.user-agent == .*http.request.referer == /, "samples: the log4shell sigma rule loads");
+unlike($sampleLog, qr/Skipping Sigma rule/, "samples: no sigma rule is skipped");
 
 ### Each sample detection
 mkdir "$dir/shipped" or die;

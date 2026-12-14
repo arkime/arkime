@@ -53,11 +53,11 @@ typedef struct {
     struct bpf_program  *bpfp[ARKIME_DLT_MAX];       // Per-DLT compiled bpf; atomic pointers, rebuilt on recompile, old defer-freed
     ArkimeFieldOps_t     ops;                        // Ops to run on match
     ArkimeRulesV2Prog_t *prog;                       // Compiled expression or fields:, NULL for bpf rules
+    char                *detectMessage;
+    int                  detection;                  // detect: rule + 1, 0 for none
     uint8_t              saveFlags;                  // When to save for beforeSave
     uint8_t              log;                        // should we log or not
     uint8_t              setRule;                    // This is a set rule type
-    int                  detection;                  // detect: rule + 1, 0 for none
-    char                *detectMessage;
     // Every packet thread increments it, so it gets its own line away from the fields they read
     ARKIME_CACHE_ALIGN uint64_t matched;
 } ArkimeRule_t;
@@ -1216,9 +1216,9 @@ LOCAL GHashTable *sigmaConfigFields;
 typedef struct {
     YamlNode_t *detection;
     char      **tokens;
-    int         pos;
     GHashTable *selections;
     char       *error;
+    int         pos;
     char        logsource[64];
 } ArkimeSigma_t;
 
@@ -1374,9 +1374,9 @@ LOCAL void arkime_sigma_string(GString *out, const char *exp, const GString *cha
 /******************************************************************************/
 enum { SIGMA_EQ, SIGMA_CONTAINS, SIGMA_STARTS, SIGMA_ENDS };
 typedef struct {
-    int         match;
     const char *cmp;
     GString    *reFlags;
+    int         match;
     uint8_t     all, re, cidr, exists, cased, base64, expand;
 } ArkimeSigmaMods_t;
 
