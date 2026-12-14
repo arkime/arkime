@@ -341,7 +341,7 @@ for my $i (0 .. 10049) {
     my $net = $i == 10049 ? "192.30.252.130" : "198.51." . int($i / 256 % 256) . "." . ($i % 256);
     $many .= "  - name: \"d$i\"\n    when: \"afterClassify\"\n    expression: 'ip.dst == $net'\n    detect:\n      id: many.d$i\n      severity: low\n";
 }
-queueRun($many, "http-301-get.pcap", 0, sub { like($_[0], qr/"rule":\["many\.d10049"\]/, "a detection rule past 10000 raises its detection") or diag(substr($_[0], 0, 2000)); });
+queueRun($many, "http-301-get.pcap", 0, sub { like($_[0], qr/"detection":\[\{"rule":"many\.d10049"/, "a detection rule past 10000 raises its detection") or diag(substr($_[0], 0, 2000)); });
 pcapTags("http-content-zip.pcap", [
     ["afterClassify", 'ip.dst == $internal'],
     ["afterClassify", 'ip.dst == $rv2missing'],
