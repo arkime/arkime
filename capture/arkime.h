@@ -2141,6 +2141,7 @@ void arkime_rulesv2_explain(const ArkimeRulesV2Prog_t *prog, ArkimeSession_t *se
 void arkime_rulesv2_recompile(ArkimeRulesV2Prog_t *prog, const char *filename);
 void arkime_rulesv2_disassemble(const ArkimeRulesV2Prog_t *prog, GString *out);
 void arkime_rulesv2_prog_free(ArkimeRulesV2Prog_t *prog);
+int arkime_rulesv2_required(const ArkimeRulesV2Prog_t *prog, const int16_t **required);
 void arkime_rulesv2_share_start();
 void arkime_rulesv2_share_end();
 
@@ -2169,9 +2170,11 @@ typedef struct {
         struct {
             char             *str;
             uint8_t           family;   // CIDR: 4 or 6
+            uint8_t           nocase;   // CONTAINS from a regex, compared ignoring ascii case
         };
     };
 } ArkimeRulesV2Trigger_t;
+int arkime_rulesv2_early(const ArkimeRulesV2Prog_t *prog, const ArkimeRulesV2Trigger_t **early);
 
 int arkime_rulesv2_triggers(const ArkimeRulesV2Prog_t *prog, const ArkimeRulesV2Trigger_t **triggers);
 // Rules that aren't fieldSet can only be true when the session's ip.src, ip.dst, port.src or port.dst

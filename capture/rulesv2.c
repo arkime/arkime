@@ -2113,6 +2113,10 @@ struct arkime_rulesv2_prog {
     int                     nguards;    // -1 when there are no guards, the rule always runs
     int                     sourceLen;
     gboolean                testsOnly;   // just field tests, runs on the small interpreter
+    ArkimeRulesV2Trigger_t *early;       // fieldSet rules, a necessary ip or port condition
+    int                     nearly;
+    int16_t                *required;    // fieldSet rules, session fields that need a value for it to be true
+    int                     nrequired;
     int                     quickField;  // first test's session field, when unset the answer is quickResult
     gboolean                quickResult;
     gboolean                firstTest;   // field test only program, run the first test on its own
@@ -2605,6 +2609,12 @@ void arkime_rulesv2_prog_free(ArkimeRulesV2Prog_t *prog)
             g_free(prog->guards[t].str);
     }
     g_free(prog->guards);
+    g_free(prog->required);
+    for (int t = 0; t < prog->nearly; t++) {
+        if (prog->early[t].kind >= ARKIME_RULESV2_TRIGGER_STR)
+            g_free(prog->early[t].str);
+    }
+    g_free(prog->early);
     g_free(prog->source);
     g_free(prog);
 }
@@ -5136,6 +5146,240 @@ LOCAL gboolean rv2_non_monotone(const ArkimeRulesV2Node_t *node)
     return FALSE;
 }
 /******************************************************************************/
+/* The longest string every match of a regex contains, lowercased, so a fieldSet
+ * regex only runs on values that have it. Anything not understood ends a run,
+ * so the string found is always required. */
+typedef struct {
+    const char *re;
+    int         bestLen;
+    int         runLen;
+    char        best[256];
+    char        run[256];
+} RV2RegexLit_t;
+
+LOCAL void rv2_re_flush(RV2RegexLit_t *l)
+{
+    if (l->runLen > l->bestLen) {
+        memcpy(l->best, l->run, l->runLen);
+        l->bestLen = l->runLen;
+    }
+    l->runLen = 0;
+}
+/******************************************************************************/
+// i is at '[', returns the index after the matching ']', or -1
+LOCAL int rv2_re_class_end(const char *re, int i, int e)
+{
+    i++;
+    if (i < e && re[i] == '^')
+        i++;
+    if (i < e && re[i] == ']')
+        i++;
+    while (i < e && re[i] != ']') {
+        if (re[i] == '\\')
+            i++;
+        else if (re[i] == '[' && i + 1 < e && re[i + 1] == ':') {
+            const char *end = g_strstr_len(re + i + 2, e - i - 2, ":]");
+            if (!end)
+                return -1;
+            i = end - re + 1;
+        }
+        i++;
+    }
+    return i < e ? i + 1 : -1;
+}
+/******************************************************************************/
+// i is at '(', returns the index of the matching ')', or -1
+LOCAL int rv2_re_group_end(const char *re, int i, int e)
+{
+    int depth = 0;
+    while (i < e) {
+        if (re[i] == '\\') {
+            i += 2;
+            continue;
+        }
+        if (re[i] == '[') {
+            i = rv2_re_class_end(re, i, e);
+            if (i < 0)
+                return -1;
+            continue;
+        }
+        if (re[i] == '(')
+            depth++;
+        else if (re[i] == ')' && --depth == 0)
+            return i;
+        i++;
+    }
+    return -1;
+}
+/******************************************************************************/
+// Length of a quantifier at i, 0 for none, optional is set when it allows zero
+LOCAL int rv2_re_quant(const char *re, int i, int e, gboolean *optional)
+{
+    *optional = FALSE;
+    if (i >= e)
+        return 0;
+    int n = 0;
+    if (re[i] == '?' || re[i] == '*') {
+        *optional = TRUE;
+        n = 1;
+    } else if (re[i] == '+') {
+        n = 1;
+    } else if (re[i] == '{') {
+        int j = i + 1;
+        int min = 0, digits = 0;
+        while (j < e && g_ascii_isdigit(re[j])) {
+            min = min * 10 + re[j++] - '0';
+            digits++;
+        }
+        if (j < e && re[j] == ',') {
+            j++;
+            while (j < e && g_ascii_isdigit(re[j])) {
+                j++;
+                digits++;
+            }
+        }
+        if (!digits || j >= e || re[j] != '}')
+            return 0; // a literal {, which never joins a run
+        *optional = min == 0;
+        n = j + 1 - i;
+    } else {
+        return 0;
+    }
+    if (i + n < e && (re[i + n] == '?' || re[i + n] == '+'))
+        n++;
+    return n;
+}
+/******************************************************************************/
+LOCAL gboolean rv2_re_seq(RV2RegexLit_t *l, int s, int e)
+{
+    const char *re = l->re;
+
+    // An alternation at this level, nothing in it is required
+    for (int i = s; i < e; i++) {
+        if (re[i] == '\\')
+            i++;
+        else if (re[i] == '[') {
+            i = rv2_re_class_end(re, i, e);
+            if (i < 0)
+                return FALSE;
+            i--;
+        } else if (re[i] == '(') {
+            i = rv2_re_group_end(re, i, e);
+            if (i < 0)
+                return FALSE;
+        } else if (re[i] == '|')
+            return TRUE;
+    }
+
+    int i = s;
+    while (i < e) {
+        int lit = -1;
+        int next = i + 1;
+        const char c = re[i];
+
+        if (c == '(') {
+            const int close = rv2_re_group_end(re, i, e);
+            if (close < 0)
+                return FALSE;
+            next = close + 1;
+            int bs = i + 1;
+            gboolean inner = TRUE;
+            if (re[bs] == '?') {
+                int j = bs + 1;
+                while (j < close && (g_ascii_isalpha(re[j]) || re[j] == '-' || re[j] == '^')) {
+                    if (re[j] == 'x')
+                        return FALSE;
+                    j++;
+                }
+                if (j == close) {
+                    rv2_re_flush(l); // (?i) alone, changes how what follows matches
+                    i = next;
+                    continue;
+                }
+                if (re[j] == ':')
+                    bs = j + 1;
+                else if (re[j] == '=' && j == bs + 1)
+                    bs = j + 1; // a positive lookahead's strings are required too
+                else if (re[j] == '<' && j == bs + 1 && j + 1 < close && re[j + 1] == '=')
+                    bs = j + 2;
+                else
+                    inner = FALSE; // negative lookaround, named group or something else
+            }
+            gboolean optional;
+            const int ql = rv2_re_quant(re, next, e, &optional);
+            rv2_re_flush(l);
+            if (inner && !optional && !rv2_re_seq(l, bs, close))
+                return FALSE;
+            i = next + ql;
+            continue;
+        } else if (c == '[') {
+            next = rv2_re_class_end(re, i, e);
+            if (next < 0)
+                return FALSE;
+        } else if (c == '\\') {
+            if (i + 1 >= e)
+                return FALSE;
+            const char d = re[i + 1];
+            next = i + 2;
+            if (g_ascii_isalnum(d)) {
+                if (d == 'Q' || d == 'E')
+                    return FALSE;
+                if (next < e && re[next] == '{' && strchr("xopPgkN", d)) {
+                    const char *end = memchr(re + next, '}', e - next);
+                    if (!end)
+                        return FALSE;
+                    next = end - re + 1;
+                } else if (d == 'x') {
+                    for (int h = 0; h < 2 && next < e && g_ascii_isxdigit(re[next]); h++)
+                        next++;
+                } else if (d == 'c' || d == 'p' || d == 'P') {
+                    next++;
+                }
+            } else {
+                lit = d;
+            }
+        } else if (c == ')' || c == '*' || c == '+' || c == '?') {
+            return FALSE;
+        } else if (c != '.' && c != '^' && c != '$' && c != '{') {
+            lit = c;
+        }
+
+        gboolean optional;
+        const int ql = rv2_re_quant(re, next, e, &optional);
+        if (lit >= 0) {
+            const char lower = g_ascii_tolower(lit);
+            if (lit & 0x80)
+                lit = -1;
+            else
+                lit = lower;
+        }
+        if (lit < 0 || optional) {
+            rv2_re_flush(l);
+        } else {
+            if (l->runLen < (int)sizeof(l->run))
+                l->run[l->runLen++] = lit;
+            if (ql)
+                rv2_re_flush(l);
+        }
+        i = next + ql;
+    }
+    rv2_re_flush(l);
+    return TRUE;
+}
+/******************************************************************************/
+// Returns the length of the literal put in out, 0 for none
+LOCAL int rv2_regex_literal(const char *re, char *out, int outSize)
+{
+    RV2RegexLit_t l;
+    memset(&l, 0, sizeof(l));
+    l.re = re;
+    if (!rv2_re_seq(&l, 0, strlen(re)) || l.bestLen >= outSize)
+        return 0;
+    memcpy(out, l.best, l.bestLen);
+    out[l.bestLen] = 0;
+    return l.bestLen;
+}
+/******************************************************************************/
 // Index on the match values when they all can be, else any value of the field
 LOCAL void rv2_trigger_match(GArray *triggers, const ArkimeRulesV2Node_t *node, int pos)
 {
@@ -5179,6 +5423,16 @@ LOCAL void rv2_trigger_match(GArray *triggers, const ArkimeRulesV2Node_t *node, 
                            value->kind == RV2_VAL_TAIL ? ARKIME_RULESV2_TRIGGER_TAIL : ARKIME_RULESV2_TRIGGER_CONTAINS;
             trigger.str = value->str;
             break;
+        case RV2_VAL_REGEX: {
+            char lit[256];
+            if (ARKIME_FIELD_TYPE_IS_INT(config.fields[pos]->type) || ARKIME_FIELD_TYPE_IS_IP(config.fields[pos]->type) ||
+                rv2_regex_literal(value->str, lit, sizeof(lit)) < 3)
+                goto any;
+            trigger.kind = ARKIME_RULESV2_TRIGGER_CONTAINS;
+            trigger.nocase = 1;
+            trigger.str = g_strdup(lit);
+            break;
+        }
         case RV2_VAL_CIDR: {
             char str[INET6_ADDRSTRLEN + 5];
             if (value->family == 4)
@@ -5215,7 +5469,7 @@ LOCAL void rv2_trigger_match(GArray *triggers, const ArkimeRulesV2Node_t *node, 
 
     for (guint t = 0; t < values->len; t++) {
         ArkimeRulesV2Trigger_t *trigger = &g_array_index(values, ArkimeRulesV2Trigger_t, t);
-        if (trigger->kind >= ARKIME_RULESV2_TRIGGER_STR && trigger->kind != ARKIME_RULESV2_TRIGGER_CIDR)
+        if (trigger->kind >= ARKIME_RULESV2_TRIGGER_STR && trigger->kind != ARKIME_RULESV2_TRIGGER_CIDR && !trigger->nocase)
             trigger->str = g_strdup(trigger->str);
         g_array_append_val(triggers, *trigger);
     }
@@ -5224,17 +5478,141 @@ LOCAL void rv2_trigger_match(GArray *triggers, const ArkimeRulesV2Node_t *node, 
 
 any:
     for (guint t = 0; t < values->len; t++) {
-        if (g_array_index(values, ArkimeRulesV2Trigger_t, t).kind == ARKIME_RULESV2_TRIGGER_CIDR)
-            g_free(g_array_index(values, ArkimeRulesV2Trigger_t, t).str);
+        const ArkimeRulesV2Trigger_t *trigger = &g_array_index(values, ArkimeRulesV2Trigger_t, t);
+        if (trigger->kind == ARKIME_RULESV2_TRIGGER_CIDR || trigger->nocase)
+            g_free(trigger->str);
     }
     g_array_free(values, TRUE);
     rv2_trigger_any(triggers, pos);
+}
+/******************************************************************************/
+LOCAL void rv2_triggers(GArray *triggers, const ArkimeRulesV2Node_t *node, gboolean positive);
+LOCAL gboolean rv2_guard_field(int pos);
+LOCAL void rv2_triggers_finish(GArray *triggers);
+
+// Only triggers on fields set when the session is created
+LOCAL gboolean rv2_triggers_early(const GArray *triggers, guint from)
+{
+    for (guint t = from; t < triggers->len; t++) {
+        if (!rv2_guard_field(g_array_index(triggers, ArkimeRulesV2Trigger_t, t).field))
+            return FALSE;
+    }
+    return TRUE;
+}
+/******************************************************************************/
+LOCAL void rv2_trigger_free_from(GArray *triggers, guint from)
+{
+    for (guint t = from; t < triggers->len; t++) {
+        if (g_array_index(triggers, ArkimeRulesV2Trigger_t, t).kind >= ARKIME_RULESV2_TRIGGER_STR)
+            g_free(g_array_index(triggers, ArkimeRulesV2Trigger_t, t).str);
+    }
+    g_array_set_size(triggers, from);
+}
+/******************************************************************************/
+// Lower is more specific, any value is the worst, then wider cidrs
+LOCAL int64_t rv2_triggers_score(const GArray *triggers)
+{
+    int64_t score = triggers->len;
+    for (guint t = 0; t < triggers->len; t++) {
+        const ArkimeRulesV2Trigger_t *trigger = &g_array_index(triggers, ArkimeRulesV2Trigger_t, t);
+        if (trigger->kind == ARKIME_RULESV2_TRIGGER_ANY)
+            score += 1LL << 40;
+        else if (trigger->kind == ARKIME_RULESV2_TRIGGER_INT || trigger->kind == ARKIME_RULESV2_TRIGGER_INT_RANGE)
+            score += 1LL << 16; // a port matches about as many sessions as a /16
+        else if (trigger->kind == ARKIME_RULESV2_TRIGGER_CIDR) {
+            const int max = trigger->family == 4 ? 32 : 128;
+            const char *slash = strchr(trigger->str, '/');
+            const int bits = slash ? atoi(slash + 1) : max;
+            score += 1LL << MIN(max - bits, 39);
+        }
+    }
+    return score;
+}
+/******************************************************************************/
+// The early only part with the most specific triggers, -1 for none
+LOCAL int rv2_triggers_best(GArray **kids, int n)
+{
+    int keep = -1;
+    int64_t bestScore = 0;
+    for (int k = 0; k < n; k++) {
+        if (!kids[k]->len || !rv2_triggers_early(kids[k], 0))
+            continue;
+        const int64_t score = rv2_triggers_score(kids[k]);
+        if (keep < 0 || score < bestScore) {
+            keep = k;
+            bestScore = score;
+        }
+    }
+    return keep;
+}
+/******************************************************************************/
+/* A necessary ip or port condition of the whole rule, from the most specific
+ * part of a top level && that only uses them. Lets a rule triggered by a value
+ * that many rules share be found by the session's ips and ports instead. */
+LOCAL void rv2_early(ArkimeRulesV2Prog_t *prog, const ArkimeRulesV2Node_t *root)
+{
+    if (root->type != RV2_NODE_AND)
+        return;
+    const int n = RV2_NKIDS(root);
+    GArray *kids[n];
+    for (int k = 0; k < n; k++) {
+        kids[k] = g_array_new(FALSE, TRUE, sizeof(ArkimeRulesV2Trigger_t));
+        rv2_triggers(kids[k], RV2_KID(root, k), TRUE);
+    }
+    const int keep = rv2_triggers_best(kids, n);
+    if (keep >= 0 && rv2_triggers_score(kids[keep]) < (1LL << 40)) {
+        rv2_triggers_finish(kids[keep]);
+        prog->nearly = kids[keep]->len;
+        prog->early = (ArkimeRulesV2Trigger_t *)g_array_free(kids[keep], FALSE);
+        kids[keep] = NULL;
+    }
+    for (int k = 0; k < n; k++) {
+        if (!kids[k])
+            continue;
+        rv2_trigger_free_from(kids[k], 0);
+        g_array_free(kids[k], TRUE);
+    }
+}
+/******************************************************************************/
+int arkime_rulesv2_early(const ArkimeRulesV2Prog_t *prog, const ArkimeRulesV2Trigger_t **early)
+{
+    *early = prog->early;
+    return prog->nearly;
+}
+/******************************************************************************/
+/* An && can only become true when its last part does. The ip and port fields
+ * are set when the session is created, before anything else, so a part only on
+ * them never needs to trigger when another part triggers on later fields. */
+LOCAL void rv2_triggers_and(GArray *triggers, const ArkimeRulesV2Node_t *node)
+{
+    const int n = RV2_NKIDS(node);
+    GArray *kids[n];
+    gboolean anyLate = FALSE;
+    for (int k = 0; k < n; k++) {
+        kids[k] = g_array_new(FALSE, TRUE, sizeof(ArkimeRulesV2Trigger_t));
+        rv2_triggers(kids[k], RV2_KID(node, k), TRUE);
+        if (kids[k]->len && !rv2_triggers_early(kids[k], 0))
+            anyLate = TRUE;
+    }
+    // All early, every value is there at the first trigger, so the most specific part is enough
+    const int keep = anyLate ? -1 : rv2_triggers_best(kids, n);
+    for (int k = 0; k < n; k++) {
+        if ((anyLate && rv2_triggers_early(kids[k], 0)) || (keep >= 0 && k != keep))
+            rv2_trigger_free_from(kids[k], 0);
+        g_array_append_vals(triggers, kids[k]->data, kids[k]->len);
+        g_array_free(kids[k], TRUE);
+    }
 }
 /******************************************************************************/
 LOCAL void rv2_triggers(GArray *triggers, const ArkimeRulesV2Node_t *node, gboolean positive)
 {
     switch (node->type) {
     case RV2_NODE_AND:
+        if (positive) {
+            rv2_triggers_and(triggers, node);
+            return;
+        }
+    // fall through
     case RV2_NODE_OR:
         for (int k = 0; k < RV2_NKIDS(node); k++)
             rv2_triggers(triggers, RV2_KID(node, k), positive);
@@ -5376,7 +5754,7 @@ LOCAL char *rv2_trigger_key(const ArkimeRulesV2Trigger_t *trigger)
     case ARKIME_RULESV2_TRIGGER_FLOAT:
         return g_strdup_printf("%d:%d:%a", trigger->field, trigger->kind, trigger->f);
     default:
-        return g_strdup_printf("%d:%d:%s", trigger->field, trigger->kind, trigger->str);
+        return g_strdup_printf("%d:%d:%d:%s", trigger->field, trigger->kind, trigger->nocase, trigger->str);
     }
 }
 /******************************************************************************/
@@ -5410,6 +5788,36 @@ LOCAL void rv2_triggers_finish(GArray *triggers)
     g_hash_table_destroy(seen);
 }
 /******************************************************************************/
+// Session fields a positive match at the top level && needs a value in
+LOCAL void rv2_required(GArray *required, const ArkimeRulesV2Node_t *node)
+{
+    if (node->type == RV2_NODE_AND) {
+        for (int k = 0; k < RV2_NKIDS(node); k++)
+            rv2_required(required, RV2_KID(node, k));
+        return;
+    }
+    if (node->type != RV2_NODE_MATCH && node->type != RV2_NODE_EXISTS)
+        return;
+    const ArkimeRulesV2Node_t *lhs = RV2_KID(node, 0);
+    if (lhs->type != RV2_NODE_FIELD || config.fields[lhs->field]->cntForPos)
+        return;
+    // Internal string fields are checked by their getCb, which returns NULL when there are no values
+    if (lhs->field >= config.minInternalField && (!config.fields[lhs->field]->getCb || !ARKIME_FIELD_TYPE_IS_STR(config.fields[lhs->field]->type)))
+        return;
+    for (guint r = 0; r < required->len; r++) {
+        if (g_array_index(required, int16_t, r) == lhs->field)
+            return;
+    }
+    const int16_t field = lhs->field;
+    g_array_append_val(required, field);
+}
+/******************************************************************************/
+int arkime_rulesv2_required(const ArkimeRulesV2Prog_t *prog, const int16_t **required)
+{
+    *required = prog->required;
+    return prog->nrequired;
+}
+/******************************************************************************/
 int arkime_rulesv2_triggers(const ArkimeRulesV2Prog_t *prog, const ArkimeRulesV2Trigger_t **triggers)
 {
     *triggers = prog->triggers;
@@ -5440,7 +5848,7 @@ LOCAL void rv2_print_triggers(const char *label, const ArkimeRulesV2Trigger_t *t
             g_string_append_printf(out, ":%g", trigger->f);
             break;
         default:
-            g_string_append_printf(out, ":%s", trigger->str);
+            g_string_append_printf(out, ":%s%s", trigger->str, trigger->nocase ? "/i" : "");
             break;
         }
     }
@@ -5501,6 +5909,11 @@ LOCAL ArkimeRulesV2Prog_t *rv2_compile_tree(const char *filename, const char *ru
         GArray *triggers = g_array_new(FALSE, TRUE, sizeof(ArkimeRulesV2Trigger_t));
         rv2_triggers(triggers, root, TRUE);
         rv2_triggers_finish(triggers);
+        GArray *required = g_array_new(FALSE, FALSE, sizeof(int16_t));
+        rv2_required(required, root);
+        rv2_early(prog, root);
+        prog->nrequired = required->len;
+        prog->required = (int16_t *)g_array_free(required, FALSE);
         prog->ntriggers = triggers->len;
         prog->triggers = (ArkimeRulesV2Trigger_t *)g_array_free(triggers, FALSE);
         if (prog->ntriggers == 0)

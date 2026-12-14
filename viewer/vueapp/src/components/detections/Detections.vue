@@ -49,17 +49,23 @@ SPDX-License-Identifier: Apache-2.0
               </div>
               <v-btn-toggle
                 v-model="view"
-                class="flex-shrink-0"
+                class="flex-shrink-0 view-toggle"
                 mandatory
                 density="compact"
                 variant="outlined"
                 color="secondary"
                 divided
                 @update:model-value="applyFilters">
-                <v-btn value="records">
+                <v-btn
+                  value="records"
+                  size="small"
+                  density="comfortable">
                   {{ $t('detections.viewRecords') }}
                 </v-btn>
-                <v-btn value="rules">
+                <v-btn
+                  value="rules"
+                  size="small"
+                  density="comfortable">
                   {{ $t('detections.viewByRule') }}
                 </v-btn>
               </v-btn-toggle>
@@ -980,6 +986,10 @@ onMounted(() => {
 }
 .search-row :deep(.v-btn) {
   height: 32px;
+}
+/* compact button groups have a fixed 36px height, taller than the row */
+.view-toggle.v-btn-group {
+  height: auto !important;
 }
 .detections-message {
   position: fixed;
