@@ -69,6 +69,9 @@ LOCAL int                    signatureIdField;
 LOCAL int                    severityField;
 
 LOCAL int                    suricataExpireSeconds;
+LOCAL gboolean               suricataDetections;
+LOCAL GHashTable            *detectionRules;    // "gid:sid" -> detection rule + 1
+LOCAL ARKIME_LOCK_DEFINE(detectionRules);
 
 extern int                   mProtocolIcmp;
 extern int                   mProtocolIcmpv6;
@@ -140,6 +143,58 @@ LOCAL void suricata_alerts_del(SuricataItem_t *item)
 /*
  * Called by arkime when a session is about to be saved
  */
+// Each signature is its own detection rule, so the detections dedup and group by signature
+LOCAL int suricata_detection_rule(const SuricataItem_t *item)
+{
+    char key[24];
+    snprintf(key, sizeof(key), "%u:%u", item->gid, item->signature_id);
+    ARKIME_LOCK(detectionRules);
+    // rule + 1, or -1 for a signature that couldn't be defined so it isn't tried on every alert
+    const int cached = GPOINTER_TO_INT(g_hash_table_lookup(detectionRules, key));
+    if (cached) {
+        ARKIME_UNLOCK(detectionRules);
+        return cached > 0 ? cached - 1 : -1;
+    }
+
+    char id[50];
+    char spec[1500];
+    static const char *severities[] = {"info", "high", "medium", "low"};
+    if (arkime_detection_rule_count() >= ARKIME_DETECTION_MAX_RULES - 100) {
+        LOG_RATE(300, "WARNING - Too many suricata signatures for their own detection rules, the rest share suricata.alert");
+        snprintf(id, sizeof(id), "suricata.alert");
+        snprintf(spec, sizeof(spec), "name:Suricata alert;ruleset:suricata;severity:medium");
+    } else {
+        snprintf(id, sizeof(id), "suricata.%u.%u", item->gid, item->signature_id);
+        // The spec separates options with ;
+        char *name = g_strndup(item->signature ? item->signature : id, MIN(item->signature_len ? item->signature_len : strlen(id), 500));
+        g_strdelimit(name, ";", ',');
+        char *category = g_strndup(item->category ? item->category : "", MIN(item->category_len, 200));
+        g_strdelimit(category, ";", ',');
+        snprintf(spec, sizeof(spec), "name:%s;category:%s;ruleset:suricata;severity:%s;sid:%u;rev:%u",
+                 name, category, severities[item->severity <= 3 ? item->severity : 0], item->signature_id, MAX(item->rev, 1));
+        g_free(name);
+        g_free(category);
+    }
+    const int rule = arkime_detection_define(id, spec);
+    g_hash_table_insert(detectionRules, g_strdup(key), GINT_TO_POINTER(rule >= 0 ? rule + 1 : -1));
+    ARKIME_UNLOCK(detectionRules);
+    return rule;
+}
+/******************************************************************************/
+LOCAL void suricata_detection(ArkimeSession_t *session, const SuricataItem_t *item)
+{
+    ArkimeDetectionEvidence_t ev;
+    arkime_detection_evidence_init(&ev);
+    arkime_detection_evidence_int(&ev, "gid", item->gid);
+    arkime_detection_evidence_int(&ev, "signature_id", item->signature_id);
+    arkime_detection_evidence_int(&ev, "rev", item->rev);
+    if (item->action)
+        arkime_detection_evidence_str(&ev, "action", item->action, item->action_len);
+    if (item->flow_id)
+        arkime_detection_evidence_str(&ev, "flow_id", item->flow_id, item->flow_id_len);
+    arkime_detection_add(session, suricata_detection_rule(item), item->signature, item->signature_len, &ev, NULL, 0);
+}
+/******************************************************************************/
 LOCAL void suricata_plugin_save(ArkimeSession_t *session, int UNUSED(final))
 {
     SuricataItem_t *item;
@@ -172,6 +227,9 @@ LOCAL void suricata_plugin_save(ArkimeSession_t *session, int UNUSED(final))
         arkime_field_int_add(gidField, session, item->gid);
         arkime_field_int_add(signatureIdField, session, item->signature_id);
         arkime_field_int_add(severityField, session, item->severity);
+
+        if (suricataDetections)
+            suricata_detection(session, item);
     }
 }
 
@@ -515,6 +573,8 @@ void arkime_plugin_init()
 
     suricataAlertFile     = arkime_config_str(NULL, "suricataAlertFile", NULL);
     suricataExpireSeconds = arkime_config_int(NULL, "suricataExpireMinutes", 60, 10, 0xffffff) * 60;
+    suricataDetections    = arkime_config_boolean(NULL, "suricataDetections", TRUE);
+    detectionRules        = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
 
     suricata_alerts_init();
 

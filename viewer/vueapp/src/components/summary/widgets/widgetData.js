@@ -174,6 +174,44 @@ export function pageExpression (route, store, excludeVariable) {
   return parts.length > 1 ? parts.map(p => `(${p})`).join(' && ') : parts[0];
 }
 
+const andExpressions = (...exps) => {
+  const parts = exps.filter(Boolean);
+  return parts.length > 1 ? parts.map(p => `(${p})`).join(' && ') : parts[0];
+};
+
+/**
+ * The dashboard's own part of the page's search: its filter AND the picks of
+ * its controls, without the global search. The server parses it with only
+ * system shortcuts, so a user's shortcut can't change what a dashboard shows.
+ * @returns {string|undefined} the expression (or undefined off the dashboard)
+ */
+export function dashboardExpression (route, store, excludeVariable) {
+  if (!onDashboard(route)) { return undefined; }
+  const vars = withoutPicks(store.state.dashboardVariables, excludeVariable);
+  return andExpressions(substituteExpression(store.state.dashboardExpression, vars), ...controlFilters(vars, excludeVariable));
+}
+
+/**
+ * Put a dashboard request's searches in a summary body: the global search as
+ * expression, and the dashboard's own part and each widget's filter as
+ * dashboardExpression. Off the dashboard it is all the expression.
+ */
+export function setSummaryExpressions (route, store, body, excludeVariable) {
+  if (!onDashboard(route)) {
+    const pageExp = pageExpression(route, store, excludeVariable);
+    if (pageExp) { body.expression = pageExp; }
+    return body;
+  }
+  if (route.query.expression) { body.expression = route.query.expression; }
+  const own = dashboardExpression(route, store, excludeVariable);
+  if (own) { body.dashboardExpression = own; }
+  for (const w of body.widgets || []) {
+    if (w.expression) { w.dashboardExpression = w.expression; }
+    delete w.expression;
+  }
+  return body;
+}
+
 /**
  * Combine the page's search (global + dashboard filter) with a widget's local
  * filter (View + expression).
@@ -308,8 +346,14 @@ export function dashboardPageQuery (route) {
 export function buildWidgetParams (route, store, widget, extra = {}) {
   const params = { ...extra, dashboardPage: dashboardPageQuery(route) };
 
-  const exp = combinedExpression(route, store, widget);
-  if (exp) { params.expression = exp; }
+  if (onDashboard(route)) {
+    if (route.query.expression) { params.expression = route.query.expression; }
+    const own = andExpressions(dashboardExpression(route, store), widgetLocalExpression(widget, store.state.views, store.state.dashboardVariables));
+    if (own) { params.dashboardExpression = own; }
+  } else {
+    const exp = combinedExpression(route, store, widget);
+    if (exp) { params.expression = exp; }
+  }
 
   for (const p of ['view', 'bounding', 'interval', 'cluster']) {
     if (route.query[p]) { params[p] = route.query[p]; }
@@ -712,8 +756,7 @@ export async function fetchControlRange (route, store, widget, excludeVariable, 
 /** POST a widgets body to /api/sessions/summary with the page's search, time
  *  window and route params folded in. Returns the chunk array. */
 async function postSummary (route, store, body, signal, excludeVariable, timeShift, widget) {
-  const pageExp = pageExpression(route, store, excludeVariable); // global search + dashboard filter + controls
-  if (pageExp) { body.expression = pageExp; }
+  setSummaryExpressions(route, store, body, excludeVariable);
   body.dashboardPage = dashboardPageQuery(route);
   // no widget shows a value's bytes and packets, and summing them is most of
   // a count only search

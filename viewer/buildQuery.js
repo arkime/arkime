@@ -10,6 +10,7 @@
 const Config = require('./config.js');
 const Db = require('./db.js');
 const ArkimeUtil = require('../common/arkimeUtil');
+const User = require('../common/user');
 const ViewerUtils = require('./viewerUtils');
 const arkimeparser = require('./arkimeparser.js');
 const { QueryError } = arkimeparser;
@@ -224,12 +225,41 @@ class BuildQuery {
 
   // ----------------------------------------------------------------------------
   /**
-   * An expression as a query filter, with the user's shortcuts (so a shared
-   * one such as $internal works) but none of their forced expressions, views
-   * or time limits, to AND onto a query build made: eg a system dashboard's
-   * filter, to see whether any session of a search matches it.
+   * A dashboard's own expression (its filter, controls and widget filters)
+   * parsed with only the system shortcuts the user can see, so a user's
+   * shortcut of the same name can't change what a dashboard shows
+   * @ignore
+   */
+  static #parseDashboardExpression (expression) {
+    const yy = arkimeparser.parser.yy;
+    const all = yy.shortcuts;
+    // Until db.pl upgrade 91 marks them no shortcut is a system one, so dashboards use them all
+    const schemaVersion = User.getSchemaVersion();
+    if (schemaVersion === undefined || schemaVersion >= 91) {
+      yy.shortcuts = Object.fromEntries(Object.entries(all).filter(([, s]) => s._source?.system));
+    }
+    try {
+      return arkimeparser.parse(expression);
+    } catch (e) {
+      const shortcutName = e?.i18n === 'api.query.shortcutNotFound' ? e.i18nParams?.shortcut : undefined;
+      if (shortcutName && Object.hasOwn(all, shortcutName)) {
+        const shortcut = `$${shortcutName}`;
+        throw new QueryError(`${shortcut} is not a system shortcut, dashboards only use system shortcuts`, 'notSystemShortcut', { shortcut });
+      }
+      throw e;
+    } finally {
+      yy.shortcuts = all;
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  /**
+   * A dashboard's expression as a query filter, with the system shortcuts
+   * the user can see but none of their forced expressions, views or time
+   * limits, to AND onto a query build made: eg a system dashboard's filter,
+   * to see whether any session of a search matches it.
    * @param {object} req - the request, for its user's shortcuts
-   * @param {string} expression - the search expression
+   * @param {string} expression - the dashboard's expression
    * @returns {Promise<object>} the filter; throws when it doesn't parse
    */
   static async expressionFilter (req, expression) {
@@ -249,7 +279,7 @@ class BuildQuery {
       defaultShortcuts: internals.defaultShortcuts,
       shortcutTypeMap: internals.shortcutTypeMap
     };
-    const filter = [arkimeparser.parse(expression)];
+    const filter = [BuildQuery.#parseDashboardExpression(expression)];
     const err = await BuildQuery.lookupQueryItems(filter);
     if (err) { throw err; }
     return filter[0];
@@ -599,6 +629,18 @@ class BuildQuery {
         // reqQuery.expression = reqQuery.expression.replace(/\\/g, "\\\\");
         try {
           query.query.bool.filter.push(arkimeparser.parse(reqQuery.expression));
+        } catch (e) {
+          err = e;
+        }
+      }
+    }
+
+    if (!err && reqQuery.dashboardExpression) {
+      if (!ArkimeUtil.isString(reqQuery.dashboardExpression)) {
+        err = 'Dashboard expression needs to be a string';
+      } else {
+        try {
+          query.query.bool.filter.push(BuildQuery.#parseDashboardExpression(reqQuery.dashboardExpression));
         } catch (e) {
           err = e;
         }

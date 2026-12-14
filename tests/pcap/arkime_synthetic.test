@@ -54926,6 +54926,230 @@
      "_index" : "tests_sessions3-25m06"
     }
    }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 238
+    },
+    "destination" : {
+     "bytes" : 320,
+     "ip" : "10.9.180.2",
+     "mac" : [
+      "02:aa:00:01:80:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 1,
+     "port" : 88
+    },
+    "dstPayload8" : "6d8201123082010e",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1748738722000,
+    "ipProtocol" : 17,
+    "krb5" : {
+     "etype" : [
+      "rc4-hmac"
+     ],
+     "etypeCnt" : 1,
+     "msgType" : [
+      "TGS-REP",
+      "TGS-REQ"
+     ],
+     "msgTypeCnt" : 2,
+     "options" : [
+      "canonicalize",
+      "forwardable",
+      "renewable",
+      "renewable-ok"
+     ],
+     "optionsCnt" : 4,
+     "realm" : [
+      "SYNTH.EXAMPLE"
+     ],
+     "realmCnt" : 1,
+     "sname" : [
+      "MSSQLSvc/sql.synth.example:1433"
+     ],
+     "snameCnt" : 1,
+     "ticketEtype" : [
+      "rc4-hmac"
+     ],
+     "ticketEtypeCnt" : 1
+    },
+    "lastPacket" : 1748738722050,
+    "length" : 50,
+    "network" : {
+     "bytes" : 600,
+     "community_id" : "1:2ckbSExzsdQASaRq5+FikcZZOxc=",
+     "packets" : 2
+    },
+    "node" : "test",
+    "packetLen" : [
+     296,
+     336
+    ],
+    "packetPos" : [
+     561219,
+     561515
+    ],
+    "packetRange" : {
+     "gte" : 1748738722000,
+     "lte" : 1748738722050
+    },
+    "protocol" : [
+     "krb5",
+     "udp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 278
+    },
+    "source" : {
+     "bytes" : 280,
+     "ip" : "10.9.180.1",
+     "mac" : [
+      "02:aa:00:01:80:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 1,
+     "port" : 60180
+    },
+    "srcPayload8" : "6c81eb3081e8a103",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "totDataBytes" : 516
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m06"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 47
+    },
+    "destination" : {
+     "bytes" : 169,
+     "ip" : "10.9.201.2",
+     "mac" : [
+      "02:aa:00:00:23:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 443
+    },
+    "dstPayload8" : "1503030002020a",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1748738723000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1748738723350,
+    "length" : 350,
+    "network" : {
+     "bytes" : 486,
+     "community_id" : "1:KXB7Kh2wIbJs40XHewwz4mrNBMs=",
+     "packets" : 8
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     117,
+     77,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     561851,
+     561921,
+     561991,
+     562061,
+     562178,
+     562255,
+     562325,
+     562395
+    ],
+    "packetRange" : {
+     "gte" : 1748738723000,
+     "lte" : 1748738723350
+    },
+    "protocol" : [
+     "tcp",
+     "tls"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 7
+    },
+    "source" : {
+     "bytes" : 317,
+     "ip" : "10.9.201.1",
+     "mac" : [
+      "02:aa:00:00:23:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 51010
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "160303002a020000",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 2,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 36864
+    },
+    "tls" : {
+     "alert" : [
+      "unexpected_message"
+     ],
+     "alertCnt" : 1
+    },
+    "totDataBytes" : 54
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m06"
+    }
+   }
   }
  ]
 }

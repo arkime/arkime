@@ -967,6 +967,8 @@ class Auth {
           user.spiviewFieldConfigs = dbUser.spiviewFieldConfigs;
           user.tableStates = dbUser.tableStates;
           user.cont3xt = dbUser.cont3xt;
+          user.dismissedHelpNotes = dbUser.dismissedHelpNotes;
+          user.welcomeMsgNum = dbUser.welcomeMsgNum ?? user.welcomeMsgNum;
         } else {
           User.setUser(user.userId, user).catch(err => console.log('ERROR - saving anonymous user', ArkimeUtil.sanitizeLine(err?.message ?? String(err))));
         }

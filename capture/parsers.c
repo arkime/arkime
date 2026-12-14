@@ -9,7 +9,6 @@
 #include "arkime.h"
 #include <inttypes.h>
 #include <fcntl.h>
-#include "gmodule.h"
 #include "magic.h"
 
 //#define DEBUG_PARSERS 1
@@ -54,19 +53,6 @@ LOCAL uint32_t          tlsClientHelloFunc;
 LOCAL uint32_t          tlsServerHelloFunc;
 LOCAL uint32_t          tlsServerCertificateFunc;
 LOCAL GHashTable        *subParserHash;
-/******************************************************************************/
-typedef struct {
-    char *filename;
-    int   extensionPos;
-} ArkimeFileWithExtension_t;
-
-typedef struct arkime_extensions {
-    const char               *extension;
-    ArkimeParserLoadFunc      loadFunc;
-    int                       loaded;
-} ArkimeExtensions_t;
-LOCAL GPtrArray *extensionsArr;
-
 /******************************************************************************/
 #define MAGIC_MATCH(offset, needle) memcmp(data+offset, needle, sizeof(needle)-1) == 0
 #define MAGIC_MATCH_LEN(offset, needle) ((len > (int)sizeof(needle)-1+offset) && (memcmp(data+offset, needle, sizeof(needle)-1) == 0))
@@ -1060,150 +1046,12 @@ const uint8_t *arkime_parsers_spnego_ntlmssp(const uint8_t *data, uint32_t len, 
     return value;
 }
 /******************************************************************************/
-LOCAL int filewext_cmp(const void *a, const void *b)
-{
-    return strcmp(((ArkimeFileWithExtension_t *)a)->filename, ((ArkimeFileWithExtension_t *)b)->filename);
-}
-/******************************************************************************/
-LOCAL int arkime_parsers_load_so(const char *path)
-{
-    GModule *parser = g_module_open(path, 0); /*G_MODULE_BIND_LAZY | G_MODULE_BIND_LOCAL);*/
-
-    if (!parser) {
-        LOG("ERROR - Couldn't load parser from '%s'\n%s", path, g_module_error());
-        return 1;
-    }
-
-    ArkimePluginInitFunc parser_init;
-
-    if (!g_module_symbol(parser, "arkime_parser_init", (gpointer *)(char *)&parser_init) || parser_init == NULL) {
-        LOG("ERROR - Module %s doesn't have an arkime_parser_init", path);
-        g_module_close(parser);
-        return 1;
-    }
-
-    parser_init();
-    return 0;
-}
-/******************************************************************************/
 int arkime_parsers_load()
 {
-    ArkimeStringHashStd_t loaded;
-    HASH_INIT(s_, loaded, arkime_string_hash, arkime_string_cmp);
-
-    ArkimeString_t *hstring;
-    int count = 0;
-
-    char **disableParsers = arkime_config_str_list(NULL, "disableParsers", "");
-    for (int d = 0; disableParsers[d]; d++) {
-        hstring = ARKIME_TYPE_ALLOC0(ArkimeString_t);
-        hstring->str = disableParsers[d];
-        hstring->len = strlen(disableParsers[d]);
-        HASH_ADD(s_, loaded, hstring->str, hstring);
-    }
-
-    for (int d = 0; config.parsersDir[d]; d++) {
-        GError      *error = 0;
-        GDir *dir = g_dir_open(config.parsersDir[d], 0, &error);
-
-        if (error) {
-            LOG("Error with %s: %s", config.parsersDir[d], arkime_gerror_message(error));
-            g_error_free(error);
-            if (dir)
-                g_dir_close(dir);
-            continue;
-        }
-
-        if (!dir)
-            continue;
-
-        const gchar               *filename;
-        ArkimeFileWithExtension_t  files[100];
-        int                        flen = 0;
-
-        while ((filename = g_dir_read_name(dir)) && flen < 100) {
-            // Skip hidden files/directories
-            if (filename[0] == '.')
-                continue;
-
-            guint e;
-            for (e = 0; e < extensionsArr->len; e++) {
-                ArkimeExtensions_t *ext = (ArkimeExtensions_t *)g_ptr_array_index(extensionsArr, e);
-                if (!ext->loaded && g_str_has_suffix(filename, ext->extension)) {
-                    break;
-                }
-            }
-
-            if (e == extensionsArr->len) {
-                continue;
-            }
-
-            HASH_FIND(s_, loaded, filename, hstring);
-            if (hstring) {
-                if (config.debug) {
-                    LOG("Skipping %s in %s since already loaded", filename, config.parsersDir[d]);
-                }
-                continue; /* Already loaded */
-            }
-
-            files[flen].filename = g_strdup(filename);
-            files[flen].extensionPos = e;
-            flen++;
-        }
-
-        qsort((void *)files, (size_t)flen, sizeof(ArkimeFileWithExtension_t), filewext_cmp);
-
-        for (int i = 0; i < flen; i++) {
-            gchar *path = g_build_filename(config.parsersDir[d], files[i].filename, NULL);
-
-            int rc = ((ArkimeExtensions_t *)g_ptr_array_index(extensionsArr, files[i].extensionPos))->loadFunc(path);
-
-            if (rc != 0) {
-                g_free(files[i].filename);
-                g_free(path);
-                continue;
-            }
-
-            hstring = ARKIME_TYPE_ALLOC0(ArkimeString_t);
-            hstring->str = files[i].filename;
-            hstring->len = strlen(files[i].filename);
-            HASH_ADD(s_, loaded, hstring->str, hstring);
-            count++;
-
-            if (config.debug)
-                LOG("Loaded %s", path);
-
-            g_free(path);
-        }
-        g_dir_close(dir);
-    }
-
-    for (guint e = 0; e < extensionsArr->len; e++) {
-        ArkimeExtensions_t *ext = (ArkimeExtensions_t *)g_ptr_array_index(extensionsArr, e);
-        ext->loaded = 1;
-    }
-
-    HASH_FORALL_POP_HEAD2(s_, loaded, hstring) {
-        g_free(hstring->str);
-        ARKIME_TYPE_FREE(ArkimeString_t, hstring);
-    }
-    g_free(disableParsers); // NOT g_strfreev, because using the pointers
-
+    int count = arkime_load_dirs(config.parsersDir, "disableParsers", "arkime_parser_init", FALSE);
+    arkime_load_dirs(config.detectionsDir, "disableDetections", "arkime_detection_init", TRUE);
+    arkime_load_dirs_done();
     return count;
-}
-/******************************************************************************/
-void arkime_parsers_register_load_extension(const char *extension, ArkimeParserLoadFunc loadFunc)
-{
-    if (extension[0] != '.') {
-        LOGEXIT("ERROR - Extension '%s' must start with a .", extension);
-    }
-    if (!extensionsArr) {
-        extensionsArr = g_ptr_array_new_full(4, NULL);
-    }
-    ArkimeExtensions_t *ext = ARKIME_TYPE_ALLOC0(ArkimeExtensions_t);
-    ext->extension = extension;
-    ext->loadFunc = loadFunc;
-    g_ptr_array_add(extensionsArr, ext);
 }
 /******************************************************************************/
 void arkime_parsers_init()
@@ -1345,8 +1193,6 @@ void arkime_parsers_init()
             }
         }
     }
-
-    arkime_parsers_register_load_extension(".so", arkime_parsers_load_so);
 
     int count = arkime_parsers_load();
     if (count == 0) {

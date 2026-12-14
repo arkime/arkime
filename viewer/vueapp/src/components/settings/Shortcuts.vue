@@ -10,7 +10,7 @@ SPDX-License-Identifier: Apache-2.0
         color="success"
         variant="flat"
         size="large"
-        @click="showShortcutModal = true">
+        @click="newShortcut">
         <v-icon
           icon="mdi-plus-circle"
           class="me-1" />
@@ -101,6 +101,7 @@ SPDX-License-Identifier: Apache-2.0
           </th>
           <th>{{ $t('settings.shortcuts.table-values') }}</th>
           <th>{{ $t('settings.shortcuts.table-type') }}</th>
+          <th>{{ $t('settings.shortcuts.table-system') }}</th>
           <th>{{ $t('settings.shortcuts.table-creator') }}</th>
           <th>&nbsp;</th>
         </tr>
@@ -155,6 +156,17 @@ SPDX-License-Identifier: Apache-2.0
               {{ item.type }}
             </td>
             <td>
+              <span
+                v-if="item.system"
+                :id="`system-${item.id}`"
+                class="cursor-help">
+                <v-icon icon="mdi-check-decagram" />
+                <v-tooltip :activator="`#system-${item.id}`">
+                  {{ $t('settings.shortcuts.systemTip') }}
+                </v-tooltip>
+              </span>
+            </td>
+            <td>
               {{ item.userId }}
             </td>
             <td class="shortcut-btns text-end">
@@ -189,6 +201,7 @@ SPDX-License-Identifier: Apache-2.0
                   </v-tooltip>
                 </v-btn>
                 <v-btn
+                  v-if="!item.system || isAdmin"
                   color="error"
                   variant="flat"
                   size="small"
@@ -393,6 +406,20 @@ SPDX-License-Identifier: Apache-2.0
                 :placeholder="$t('settings.shortcuts.shortcutFormUsersPlaceholder')">
             </div>
           </div>
+          <div
+            id="shortcutFormSystem"
+            class="d-inline-flex mt-2">
+            <v-checkbox
+              v-model="newShortcutSystem"
+              :disabled="!isAdmin"
+              density="compact"
+              hide-details
+              color="primary"
+              :label="$t('settings.shortcuts.shortcutFormSystem')" />
+            <v-tooltip activator="#shortcutFormSystem">
+              {{ $t(isAdmin ? 'settings.shortcuts.shortcutFormSystemTip' : 'settings.shortcuts.shortcutFormSystemAdminTip') }}
+            </v-tooltip>
+          </div>
           <!-- create form error -->
           <v-alert
             v-if="shortcutFormError"
@@ -497,6 +524,7 @@ export default {
       newShortcutUsers: '',
       newShortcutRoles: [],
       newShortcutEditRoles: [],
+      newShortcutSystem: false,
       editingShortcut: false,
       shortcutsStart: 0,
       shortcutsSize: 50,
@@ -529,6 +557,9 @@ export default {
     },
     roles () {
       return this.$store.state.roles;
+    },
+    isAdmin () {
+      return this.user.roles.includes('arkimeAdmin');
     }
   },
   watch: {
@@ -577,6 +608,12 @@ export default {
       this.shortcutsQuery.sortField = sort;
       this.getShortcuts();
     },
+    /* opens up an empty modal, a cancelled edit left the last shortcut in it */
+    newShortcut () {
+      this.clearShortcutForm();
+      this.editingShortcut = false;
+      this.showShortcutModal = true;
+    },
     /* opens up modal to edit shortcut */
     editShortcut (shortcut) {
       this.shortcutFormError = '';
@@ -588,6 +625,7 @@ export default {
       this.newShortcutEditRoles = shortcut.editRoles || [];
       this.newShortcutType = shortcut.type || 'string';
       this.newShortcutDescription = shortcut.description || '';
+      this.newShortcutSystem = !!shortcut.system;
       this.showShortcutModal = true;
     },
     /* show/hide the entire shortcut value */
@@ -615,6 +653,7 @@ export default {
         editRoles: this.newShortcutEditRoles,
         description: this.newShortcutDescription
       };
+      if (this.isAdmin) { data.system = this.newShortcutSystem; }
 
       SettingsService.createShortcut(data).then((response) => {
         this.getShortcuts();
@@ -682,10 +721,12 @@ export default {
         editRoles: this.newShortcutEditRoles,
         description: this.newShortcutDescription
       };
+      if (this.isAdmin) { data.system = this.newShortcutSystem; }
 
       SettingsService.updateShortcut(this.editingShortcut, data).then((response) => {
         response.shortcut.id = this.editingShortcut; // server doesn't return id
         response.shortcut.type = this.newShortcutType; // server doesn't return type
+        response.shortcut.system = !!response.shortcut.system;
         // update the shortcut in the table
         for (let i = 0; i < this.shortcuts.data.length; i++) {
           if (this.shortcuts.data[i].id === this.editingShortcut) {
@@ -765,10 +806,12 @@ export default {
       this.shortcutFormError = '';
       this.newShortcutName = '';
       this.newShortcutValue = '';
+      this.newShortcutType = 'string';
       this.newShortcutUsers = '';
       this.newShortcutRoles = [];
       this.newShortcutEditRoles = [];
       this.newShortcutDescription = '';
+      this.newShortcutSystem = false;
       this.createShortcutLoading = false;
     },
     /* display success message to user and add any invalid users if they exist */

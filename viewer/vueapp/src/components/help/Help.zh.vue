@@ -1105,6 +1105,53 @@ SPDX-License-Identifier: Apache-2.0
         普通用户最多只能搜索 1,000,000 个会话，管理员最多只能搜索 10,000,000 个会话（这些值可以在配置中覆盖）。
       </p>
 
+      <template v-if="!$constants.DISABLE_DETECTIONS_UI">
+        <hr>
+
+        <!-- DETECTIONS -->
+        <h3 id="detections">
+          <v-icon icon="mdi-shield-alert-outline" />&nbsp;
+          检测
+        </h3>
+        <p>
+          检测页面列出由规则文件、脚本和 Suricata 产生的检测记录。
+          一条记录是一条规则的一次检测；在记录仍处于打开状态时重复出现只会增加其计数，而不会创建新记录。
+          该页面搜索在搜索栏中选择的时间范围。
+        </p>
+        <dl class="dl-horizontal dl-horizontal-wide">
+          <dt>搜索</dt>
+          <dd>
+            针对记录的表达式，例如 <code>severity &gt;= medium &amp;&amp; ip == 10.0.0.0/8</code>。
+            输入时会自动补全字段，<v-icon icon="mdi-arrow-expand" /> 会打开更大的编辑器。
+            初始值为 <code>status != archived</code>，因此已归档的记录被隐藏；清空它即可查看所有记录。
+          </dd>
+          <dt>严重性</dt>
+          <dd>
+            高、中、低和信息的计数。点击其中一个即可将其添加到搜索中，例如 <code>severity == high</code>。
+          </dd>
+          <dt>记录 / 按规则</dt>
+          <dd>
+            记录列出每条记录。按规则将记录按规则分组，并显示记录数和总计数；
+            点击某条规则即可查看其记录。
+          </dd>
+          <dt>详细信息</dt>
+          <dd>
+            展开一条记录可查看其规则、规则集、类别、参考、漏洞、MITRE ATT&amp;CK 技术、
+            范围、标识符、Community ID、证据和分诊历史。
+            “查看会话”会在产生该检测的会话上打开会话页面，旁边的数字是会话数量。
+          </dd>
+          <dt>分诊</dt>
+          <dd>
+            选择记录后可将其升级、归档或标记为新，并可附加评论。
+            分诊由所有人共享，需要 <code>detectionsTriageRoles</code> 中的一个角色（默认 arkimeAdmin）。
+          </dd>
+        </dl>
+        <p>
+          带有检测的会话具有 <code>detection.id</code>、<code>detection.rule</code> 和
+          <code>detection.severity</code> 字段，Arkime 页面上的检测仪表板会以图表显示它们。
+        </p>
+      </template>
+
       <hr>
 
       <!-- FEATHERPRINT -->
@@ -1754,6 +1801,10 @@ SPDX-License-Identifier: Apache-2.0
           <dd>用户是否可以查看 Arkime 的“统计”选项卡</dd>
           <dt>隐藏 Arkime 文件页面</dt>
           <dd>用户是否可以查看 Arkime 的“文件”页面</dd>
+          <dt>隐藏 Arkime 检测</dt>
+          <dd>用户是否可以查看“检测”页面。检测不会按强制表达式过滤</dd>
+          <dt>隐藏 Featherprint</dt>
+          <dd>用户是否可以查看“Featherprint”页面。Featherprint 设备和告警不会按强制表达式过滤</dd>
           <dt>隐藏 Arkime PCAP</dt>
           <dd>打开会话时，用户是否可以看到 PCAP 部分</dd>
           <dt>禁用 Arkime PCAP 下载</dt>
@@ -1919,6 +1970,7 @@ export default {
         savedGraphs: '已保存的图表',
         connections: '连接图',
         hunt: '数据包搜索',
+        detections: '检测',
         featherprint: 'Featherprint',
         files: '文件',
         stats: '统计',

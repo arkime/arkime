@@ -1,6 +1,7 @@
 # OS & Editor directories and files
 *.so
 *.o
+__pycache__/
 *.dSYM
 *.val
 *.leaks

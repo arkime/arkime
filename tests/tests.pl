@@ -463,6 +463,17 @@ sub doShutdown {
     eval { $main::userAgent->get("https://localhost:9998/_shutdown"); };
 }
 
+# The [test] node's plugins from config.test.ini
+sub testPlugins {
+    open my $fh, '<', "config.test.ini" or die "Can't open config.test.ini: $!";
+    my $section = "";
+    while (<$fh>) {
+        $section = $1 if (/^\[(.*)\]/);
+        return $1 if ($section eq "test" && /^plugins\s*=\s*(.*?)\s*$/);
+    }
+    return "";
+}
+
 sub doViewer {
 my ($cmd) = @_;
 
@@ -545,6 +556,7 @@ my ($cmd) = @_;
 
         # WISE connects to the mock Splunk/Databricks server at startup, so wait for it first
         waitFor($ArkimeTest::host, 9998, 1);
+        waitFor($ArkimeTest::host, 9997, 1);
 
         my $wes = "-o 'wiseService.usersElasticsearch=$USERSELASTICSEARCH'";
         step("Starting WISE");
@@ -578,7 +590,11 @@ my ($cmd) = @_;
 
         step("Loading PCAP");
 
-        my $mcmd = "../capture/capture $es $INSECURE $SCHEME $main::copy -c config.test.ini -n test -R pcap --flush";
+        # tests/detections raise detections on the test pcaps, see detections.t and api-detections.t
+        my $detections = "-o detectionsDir=detections -o disablePython=false";
+        $detections .= " -o 'plugins=" . testPlugins() . ";lua.so'" if (-f "../capture/plugins/lua.so");
+
+        my $mcmd = "../capture/capture $es $INSECURE $SCHEME $main::copy $detections -c config.test.ini -n test -R pcap --flush";
         if (!$main::debug) {
             $mcmd .= " 2>&1 1>/dev/null";
         } else {
@@ -591,7 +607,7 @@ my ($cmd) = @_;
         }
 
         if ($main::macleaks) {
-            $mcmd = "MallocStackLogging=1 leaks --atExit -- ../capture/capture $es $INSECURE $SCHEME $main::copy -c config.test.ini -n test -R pcap --flush > arkime.leaks 2>&1";
+            $mcmd = "MallocStackLogging=1 leaks --atExit -- ../capture/capture $es $INSECURE $SCHEME $main::copy $detections -c config.test.ini -n test -R pcap --flush > arkime.leaks 2>&1";
         }
 
         print "$mcmd\n" if ($main::debug);
@@ -602,6 +618,8 @@ my ($cmd) = @_;
 
     if ($cmd ne "--viewernostart") {
         step("Starting viewers");
+        # The test viewer's detections forward file, see config.test.ini
+        unlink("/tmp/arkime.detections-forward");
         if ($main::debug) {
             system("cd ../viewer ; $node --trace-warnings multies.js --regressionTests $mes -c ../tests/config.test.ini -n all --debug $INSECURE > /tmp/arkime.multies &");
             waitFor($ArkimeTest::host, 8200, 1);

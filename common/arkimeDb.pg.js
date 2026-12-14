@@ -133,7 +133,9 @@ class PGCollection extends ArkimeDb.Collection {
     const cols = Object.entries(metrics).map(([metricName, metric]) => {
       const [op, field] = Object.entries(metric)[0];
       const v = this.#indexed.get(field) ?? `(doc #> ${pathLiteral(field)})`;
-      const agg = `${op.toUpperCase()}(CASE WHEN jsonb_typeof(${v}) = 'number' THEN (${v} #>> '{}')::numeric END)`;
+      const agg = op === 'any'
+        ? `MIN(CASE WHEN jsonb_typeof(${v}) = 'string' THEN ${v} #>> '{}' END COLLATE "C")`
+        : `${op.toUpperCase()}(CASE WHEN jsonb_typeof(${v}) = 'number' THEN (${v} #>> '{}')::numeric END)`;
       return `${op === 'sum' ? `COALESCE(${agg}, 0)` : agg} AS "m_${ArkimeDb.checkField(metricName)}"`;
     });
     params.push(size);
@@ -142,9 +144,9 @@ class PGCollection extends ArkimeDb.Collection {
       GROUP BY ${key} ORDER BY count DESC, ${key} LIMIT $${params.length}`, params);
     return rows.map(r => {
       const bucket = { key: r.key, count: r.count };
-      for (const metricName of Object.keys(metrics)) {
+      for (const [metricName, metric] of Object.entries(metrics)) {
         const m = r[`m_${metricName}`];
-        bucket[metricName] = m === null ? null : Number(m);
+        bucket[metricName] = m === null || metric.any ? m : Number(m);
       }
       return bucket;
     });
@@ -620,6 +622,9 @@ class PGTypedCollection extends ArkimeDb.Collection {
     }
     const cols = Object.entries(metrics).map(([metricName, metric]) => {
       const [op, field] = Object.entries(metric)[0];
+      if (op === 'any') {
+        return `MIN(${this.#columns.has(field) ? `"${field}"::text` : 'NULL::text'} COLLATE "C") AS "m_${ArkimeDb.checkField(metricName)}"`;
+      }
       const v = PG_NUMERIC.has(this.#columns.get(field)) ? `"${field}"` : 'NULL::numeric';
       const agg = `${op.toUpperCase()}(${v})`;
       return `${op === 'sum' ? `COALESCE(${agg}, 0)` : agg} AS "m_${ArkimeDb.checkField(metricName)}"`;
@@ -630,9 +635,9 @@ class PGTypedCollection extends ArkimeDb.Collection {
       GROUP BY ${key} ORDER BY count DESC, ${key} LIMIT $${params.length}`, params);
     return rows.map(r => {
       const bucket = { key: numericKey ? Number(r.key) : r.key, count: r.count };
-      for (const metricName of Object.keys(metrics)) {
+      for (const [metricName, metric] of Object.entries(metrics)) {
         const m = r[`m_${metricName}`];
-        bucket[metricName] = m === null ? null : Number(m);
+        bucket[metricName] = m === null || metric.any ? m : Number(m);
       }
       return bucket;
     });

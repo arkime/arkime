@@ -87,6 +87,7 @@
 # 88 - added interfaceOffsets to files
 # 89 - added featherprint, featherprint_history, featherprint_alerts indices
 # 90 - added disableCron field to users
+# 91 - added detections_v1 weekly indices, system shortcuts, hideDetections and hideFeatherprint fields to users
 
 use HTTP::Request::Common;
 use LWP::UserAgent;
@@ -100,7 +101,7 @@ use URI;
 use strict;
 use warnings;
 
-my $VERSION = 90;
+my $VERSION = 91;
 my $verbose = 0;
 my $PREFIX = $ENV{ARKIME_default__prefix} || $ENV{ARKIME__prefix};
 my $OLDPREFIX = "";
@@ -117,6 +118,7 @@ my $SHARDS = -1;
 my $COMPRESSION;
 my $REPLICAS = -1;
 my $HISTORY = 13;
+my $DETECTIONS = 13;
 my $SEGMENTS = 1;
 my $SEGMENTSMIN = -1;
 my $NOOPTIMIZE = 0;
@@ -136,6 +138,7 @@ my $SHAREROLES = "";
 my $SHAREUSERS = "";
 my $DESCRIPTION = "";
 my $LOCKED = 0;
+my $SYSTEM = 0;
 my $GZ = 0;
 my $REFRESH = 60;
 my $ESAPIKEY = $ENV{ARKIME_default__elasticsearchAPIKey} || $ENV{ARKIME__elasticsearchAPIKey} || "";
@@ -228,6 +231,7 @@ sub showHelp($)
     print "    --replicas <num>           - Number of replicas for older sessions indices, default 0\n";
     print "    --nooptimize               - Do not optimize session indices during this operation\n";
     print "    --history <num>            - Number of weeks of history to keep, default 13\n";
+    print "    --detections <num>         - Number of weeks of detections to keep, default 13\n";
     print "    --segments <num>           - Number of segments to optimize sessions to, default 1\n";
     print "    --segmentsmin <num>        - Only optimize indices with at least <num> segments, default is <segments> \n";
     print "    --reverse                  - Optimize from most recent to oldest\n";
@@ -246,6 +250,7 @@ sub showHelp($)
     print "    --shareUsers <users>       - Share to specific users (comma separated list of userIds)\n";
     print "    --description <description>- Description of the shortcut\n";
     print "    --locked                   - Whether the shortcut is locked and cannot be modified by the web interface\n";
+    print "    --system                   - Make it a system shortcut, capture only uses system shortcuts\n";
     print "  shrink <index> <node> <num>  - Shrink a session index\n";
     print "      index                    - The session index to shrink\n";
     print "      node                     - The node to temporarily use for shrinking\n";
@@ -258,6 +263,7 @@ sub showHelp($)
     print "    --segments <num>           - Number of segments to optimize sessions to, default 1\n";
     print "    --replicas <num>           - Number of replicas for older sessions indices, default 0\n";
     print "    --history <num>            - Number of weeks of history to keep, default 13\n";
+    print "    --detections <num>         - Number of weeks of detections to keep, default 13\n";
     print "  ism <force> <delete>         - Create ISM profile for OpenSearch\n";
     print "     Same options as ilm command above\n";
     print "  reindex <src> [<dst>]        - Reindex OpenSearch/Elasticsearch indices\n";
@@ -4703,6 +4709,22 @@ sub sessions3Update
         }
       }
     },
+    "detection" : {
+      "properties" : {
+        "id" : {
+          "type" : "keyword"
+        },
+        "rule" : {
+          "type" : "keyword"
+        },
+        "severity" : {
+          "type" : "short"
+        }
+      }
+    },
+    "detectionCnt" : {
+      "type" : "long"
+    },
     "dhcp" : {
       "properties" : {
         "classId" : {
@@ -7892,6 +7914,102 @@ if ($UPGRADEALLSESSIONS) {
 ################################################################################
 
 ################################################################################
+# Detection records capture writes, weekly like history
+sub detectionsUpdate
+{
+    my $mapping = '
+{
+  "_source": {"enabled": "true"},
+  "dynamic": "false",
+  "properties": {
+    "@timestamp": {"type": "date"},
+    "message": {"type": "keyword", "ignore_above": 1024},
+    "event": {
+      "properties": {
+        "kind": {"type": "keyword"},
+        "category": {"type": "keyword"},
+        "type": {"type": "keyword"},
+        "module": {"type": "keyword"},
+        "dataset": {"type": "keyword"},
+        "id": {"type": "keyword"},
+        "severity": {"type": "short"},
+        "created": {"type": "date"}
+      }
+    },
+    "rule": {
+      "properties": {
+        "id": {"type": "keyword"},
+        "name": {"type": "keyword"},
+        "ruleset": {"type": "keyword"},
+        "category": {"type": "keyword"},
+        "reference": {"type": "keyword"},
+        "uuid": {"type": "keyword"},
+        "version": {"type": "keyword"}
+      }
+    },
+    "source": {"properties": {"ip": {"type": "ip"}, "port": {"type": "integer"}}},
+    "destination": {"properties": {"ip": {"type": "ip"}, "port": {"type": "integer"}}},
+    "network": {"properties": {"transport": {"type": "keyword"}, "community_id": {"type": "keyword"}}},
+    "observer": {"properties": {"name": {"type": "keyword"}, "hostname": {"type": "keyword"}, "product": {"type": "keyword"}, "type": {"type": "keyword"}}},
+    "vulnerability": {"properties": {"id": {"type": "keyword"}}},
+    "threat": {"properties": {"framework": {"type": "keyword"}, "technique": {"properties": {"id": {"type": "keyword"}}}}},
+    "arkime": {
+      "properties": {
+        "key": {"type": "keyword"},
+        "scope": {"type": "keyword"},
+        "sid": {"type": "long"},
+        "severity": {"type": "keyword"},
+        "node": {"type": "keyword"},
+        "identifier": {"type": "keyword", "ignore_above": 1024},
+        "session": {"properties": {"firstPacket": {"type": "date"}, "ipProtocol": {"type": "short"}, "flowId": {"type": "long"}}},
+        "evidence": {"type": "object", "enabled": false}
+      }
+    },
+    "seen": {"properties": {"first": {"type": "long"}, "last": {"type": "long"}, "count": {"type": "long"}, "updated": {"type": "long"}}},
+    "triage": {
+      "properties": {
+        "status": {"type": "keyword"},
+        "updated": {"type": "long"},
+        "user": {"type": "keyword"},
+        "history": {"type": "object", "enabled": false}
+      }
+    }
+  }
+}';
+
+my $settings = '';
+if ($DOILM) {
+  $settings .= qq/"lifecycle.name": "${PREFIX}arkimedetections",
+/;
+}
+
+ my $template = qq/
+{
+  "index_patterns": "${PREFIX}detections_v1-*",
+  "settings": {
+      ${settings}
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "auto_expand_replicas": "0-1"
+    },
+  "mappings": ${mapping}
+}/;
+
+logmsg "Creating detections template\n" if ($verbose > 0);
+esPut("/_template/${PREFIX}detections_v1_template?master_timeout=${ESTIMEOUT}s&pretty", $template);
+
+my $indices = esGet("/${PREFIX}detections_v1-*/_alias", 1);
+
+if ($UPGRADEALLSESSIONS) {
+    foreach my $i (keys %{$indices}) {
+        progress("$i ");
+        esPutIndexMapping($i, $mapping);
+    }
+    logmsg "\n" if (scalar(keys %{$indices}) != 0);
+}
+
+}
+################################################################################
 sub huntsCreate
 {
   my $settings = '
@@ -8059,6 +8177,12 @@ sub lookupsUpdate
     "locked": {
       "type": "boolean"
     },
+    "system": {
+      "type": "boolean"
+    },
+    "updateTime": {
+      "type": "date"
+    },
     "users": {
       "type": "keyword"
     },
@@ -8080,6 +8204,26 @@ foreach my $j (@{$json->{hits}->{hits}}) {
    delete $j->{_source}->{shared};
    $j->{_source}->{roles} = ["arkimeUser"];
    esPut("/${PREFIX}lookups/_doc/$j->{_id}", to_json($j->{_source}));
+}
+
+# Capture used the unowned and locked shortcuts, it now only uses system ones
+if ($main::versionNumber >= 0 && $main::versionNumber < 91) {
+    my $made = 0;
+    $json = esGet("/${PREFIX}lookups/_search?size=10000");
+    foreach my $j (@{$json->{hits}->{hits}}) {
+        my $s = $j->{_source};
+        next if (defined $s->{userId} && $s->{userId} ne "" && !$s->{locked});
+        $s->{system} = \1;
+        esPut("/${PREFIX}lookups/_doc/$j->{_id}", to_json($s));
+        $made++;
+    }
+    if ($made) {
+        my $mapping = esGet("/${PREFIX}lookups/_mapping");
+        my $meta = $mapping->{(keys %{$mapping})[0]}->{mappings}->{_meta} // {};
+        $meta->{version}++;
+        esPut("/${PREFIX}lookups/_mapping", to_json({"_meta" => $meta}));
+        logmsg "Made $made unowned or locked shortcuts system shortcuts\n";
+    }
 }
 }
 ################################################################################
@@ -9259,6 +9403,10 @@ sub parseArgs {
             $pos++;
             die "--history must be a positive number\n" if (!defined $ARGV[$pos] || $ARGV[$pos] !~ /^\d+$/ || int($ARGV[$pos]) < 1);
             $HISTORY = int($ARGV[$pos]);
+        } elsif ($ARGV[$pos] eq "--detections") {
+            $pos++;
+            die "--detections must be a positive number\n" if (!defined $ARGV[$pos] || $ARGV[$pos] !~ /^\d+$/ || int($ARGV[$pos]) < 1);
+            $DETECTIONS = int($ARGV[$pos]);
         } elsif ($ARGV[$pos] eq "--segments") {
             $pos++;
             $SEGMENTS = int($ARGV[$pos]);
@@ -9309,6 +9457,8 @@ sub parseArgs {
             $SHAREROLES = $ARGV[$pos];
         } elsif ($ARGV[$pos] eq "--locked") {
             $LOCKED = 1;
+        } elsif ($ARGV[$pos] eq "--system") {
+            $SYSTEM = 1;
         } elsif ($ARGV[$pos] eq "--gz") {
             $GZ = 1;
         } elsif ($ARGV[$pos] eq "--type") {
@@ -9450,7 +9600,7 @@ $PREFIX = "arkime_" if (! defined $PREFIX);
 
 showHelp("Missing arguments") if (@ARGV < 2);
 showHelp("Help:") if ($ARGV[1] =~ /^help$/);
-showHelp("Unknown command '$ARGV[1]'") if ($ARGV[1] !~ /^(init|initnoprompt|initorupgrade|initorupgradenoprompt|clean|info|wipe|wipenoprompt|upgrade|upgradenoprompt|disable-?users|shareables-?import|users-?update|set-?shortcut|users-?import|import|restore|restorenoprompt|users-?export|export|repair|repair-old|backup|expire|rotate|optimize|optimize-admin|mv|rm|rm-?missing|rm-?node|add-?missing|field|field-list|field-rm|field-enable|field-disable|force-?put-?version|sync-?files|hide-?node|unhide-?node|add-?alias|show-?nodes|set-?replicas|set-?shards-?per-?node|set-?allocation-?enable|allocate-?empty|unflood-?stage|shrink|ilm|ism|recreate-users|recreate-stats|recreate-dstats|recreate-fields|recreate-files|update-fields|update-history|reindex|reindex-sessions2|force-sessions3-update|es-adduser|es-passwd|es-addapikey)$/);
+showHelp("Unknown command '$ARGV[1]'") if ($ARGV[1] !~ /^(init|initnoprompt|initorupgrade|initorupgradenoprompt|clean|info|wipe|wipenoprompt|upgrade|upgradenoprompt|disable-?users|shareables-?import|users-?update|set-?shortcut|users-?import|import|restore|restorenoprompt|users-?export|export|repair|repair-old|backup|expire|rotate|optimize|optimize-admin|mv|rm|rm-?missing|rm-?node|add-?missing|field|field-list|field-rm|field-enable|field-disable|force-?put-?version|sync-?files|hide-?node|unhide-?node|add-?alias|show-?nodes|set-?replicas|set-?shards-?per-?node|set-?allocation-?enable|allocate-?empty|unflood-?stage|shrink|ilm|ism|recreate-users|recreate-stats|recreate-dstats|recreate-fields|recreate-files|update-fields|update-history|update-detections|reindex|reindex-sessions2|force-sessions3-update|es-adduser|es-passwd|es-addapikey)$/);
 showHelp("Missing arguments") if (@ARGV < 3 && $ARGV[1] =~ /^(users-?update|users-?import|import|users-?export|backup|restore|restorenoprompt|rm|rm-?missing|rm-?node|hide-?node|unhide-?node|set-?allocation-?enable|unflood-?stage|reindex|reindex-sessions2|es-adduser|es-addapikey|field-rm|field-enable|field-disable)$/);
 showHelp("Missing arguments") if (@ARGV < 4 && $ARGV[1] =~ /^(field|export|add-?missing|sync-?files|add-?alias|set-?replicas|set-?shards-?per-?node|set-?shortcut|ilm|ism)$/);
 showHelp("Missing arguments") if (@ARGV < 5 && $ARGV[1] =~ /^(allocate-?empty|set-?shortcut|shrink)$/);
@@ -9613,7 +9763,7 @@ if ($ARGV[1] =~ /^(users-?import|import)$/) {
         close($fh);
     }
     logmsg "Exporting templates...\n";
-    my @templates = ("sessions3_ecs",  "sessions3", "history_v1");
+    my @templates = ("sessions3_ecs",  "sessions3", "history_v1", "detections_v1");
     foreach my $template (@templates) {
         my $data = esGet("/_template/${PREFIX}${template}_template");
         my $fh = bopen("${PREFIX}${template}.template");
@@ -9804,6 +9954,22 @@ if ($ARGV[1] =~ /^(users-?import|import)$/) {
     }
     esForceMerge("${OLDPREFIX}history_*,${PREFIX}history_*", 1, 1) unless $NOOPTIMIZE;
     esPost("/_flush/synced", "", 1);
+
+    # Detections expire like history, by week
+    my $dindices = esGet("/${PREFIX}detections_v1-*/_alias", 1);
+    my @dstart = gmtime($endTime);
+    $dstart[3] -= 7 * $DETECTIONS;
+    my $dkeep = 0;
+    for (my $t = mktimegm(@dstart); $t <= $endTime + 2*24*60*60; $t += 24*60*60) {
+        my $iname = time2index("weekly", "${PREFIX}detections_v1-", $t);
+        $dkeep++ if (exists $dindices->{$iname} && !exists $dindices->{$iname}->{KEEPIT});
+        $dindices->{$iname}->{KEEPIT} = 1 if (exists $dindices->{$iname});
+    }
+    logmsg sprintf ("Expiring %s detections indices\n", commify(scalar(keys %{$dindices}) - $dkeep));
+    foreach my $i (sort (keys %{$dindices})) {
+        progress("$i ");
+        esDelete("/$i", 1) if (! exists $dindices->{$i}->{KEEPIT});
+    }
 
     # Give the cluster a kick to rebalance
     esPost("/_cluster/reroute?master_timeout=${ESTIMEOUT}s&retry_failed");
@@ -10062,6 +10228,10 @@ if ($ARGV[1] =~ /^(users-?import|import)$/) {
     if ($LOCKED) {
       $newShortcut->{locked} = \1;
     }
+    if ($SYSTEM || ($existingShortcut && $existingShortcut->{_source}->{system})) {
+      $newShortcut->{system} = \1;
+    }
+    $newShortcut->{updateTime} = time() * 1000;
 
     my $verb = "Created";
     if ($existingShortcut) { # update the shortcut
@@ -10156,6 +10326,9 @@ if ($ARGV[1] =~ /^(users-?import|import)$/) {
     exit 0;
 } elsif ($ARGV[1] eq "update-history") {
     historyUpdate();
+    exit 0;
+} elsif ($ARGV[1] eq "update-detections") {
+    detectionsUpdate();
     exit 0;
 } elsif ($ARGV[1] =~ /^es-adduser$/) {
     my $password = waitForPassword("Enter 6+ character OpenSearch/Elasticsearch password for $ARGV[2]:");
@@ -10618,6 +10791,13 @@ qq/ {
     esPut("/${PREFIX}history_v*/_settings?master_timeout=${ESTIMEOUT}s", qq/{"settings": {"index.lifecycle.name": "${PREFIX}molochhistory"}}/, 1);
     print "History Policy:\n$hpolicy\n" if ($verbose > 1);
 
+    my $detectionsDays = $DETECTIONS * 7;
+    print "Creating detections ilm policy '${PREFIX}arkimedetections' with: deleteTime ${detectionsDays}d\n";
+    my $dpolicy = $hpolicy;
+    $dpolicy =~ s/"min_age": "${HISTORY}d"/"min_age": "${detectionsDays}d"/;
+    esPut("/_ilm/policy/${PREFIX}arkimedetections?master_timeout=${ESTIMEOUT}s", $dpolicy);
+    esPut("/${PREFIX}detections_v*/_settings?master_timeout=${ESTIMEOUT}s", qq/{"settings": {"index.lifecycle.name": "${PREFIX}arkimedetections"}}/, 1);
+
     my $policy;
     if ($DOHOTWARM) {
         $policy =
@@ -10749,6 +10929,21 @@ qq/{"policy": {
       esPost("/_plugins/_ism/add/${PREFIX}history_v*", qq/{"policy_id": "${PREFIX}history"}/, 1);
     }
     print "History Policy:\n$hpolicy\n" if ($verbose > 1);
+
+    #### DETECTIONS ####
+    my $detectionsDays = $DETECTIONS * 7;
+    my $dpolicy = $hpolicy;
+    $dpolicy =~ s/Delete Arkime history indices/Delete Arkime detections indices/;
+    $dpolicy =~ s/"min_index_age" : "${HISTORY}d"/"min_index_age" : "${detectionsDays}d"/;
+    $dpolicy =~ s/"${PREFIX}history_v\*"/"${PREFIX}detections_v*"/;
+    my $dprevious = esGet("/_plugins/_ism/policies/${PREFIX}detections", 1);
+    if (exists $dprevious->{policy}) {
+      esPut("/_plugins/_ism/policies/${PREFIX}detections?if_seq_no=$dprevious->{_seq_no}&if_primary_term=$dprevious->{_primary_term}", $dpolicy);
+      esPost("/_plugins/_ism/change_policy/${PREFIX}detections_v*", qq/{"policy_id": "${PREFIX}detections"}/, 1);
+    } else {
+      esPut("/_plugins/_ism/policies/${PREFIX}detections", $dpolicy);
+    }
+    esPost("/_plugins/_ism/add/${PREFIX}detections_v*", qq/{"policy_id": "${PREFIX}detections"}/, 1);
 
     #### SESSIONS ####
     my $policy;
@@ -11291,6 +11486,11 @@ $policy = qq/{
         historyUpdate();
     }
 
+    if (!defined $templates{"${PREFIX}detections_v1_template"}) {
+        $UPGRADEALLSESSIONS = 0;
+        detectionsUpdate();
+    }
+
     # cont3xt exits at startup when its indices are aliases, there are no create functions so use the mapping of the index the alias points to
     my $cont3xtAliases = esGet("/_cat/aliases/cont3xt_*?format=json", 1);
     my %seenAliases;
@@ -11389,7 +11589,7 @@ $policy = qq/{
     my $templatesa = esGet("/_cat/templates/${PREFIX}*?format=json", 1);
     my %templates = map { $_->{name} => $_ } @{$templatesa};
 
-    foreach my $t ("sessions3_ecs", "history_v1") {
+    foreach my $t ("sessions3_ecs", "history_v1", "detections_v1") {
         if (!defined $templates{"${PREFIX}${t}_template"}) {
             print "--> The ${PREFIX}$t template is missing, will recreate\n"
         }
@@ -11519,6 +11719,11 @@ $policy = qq/{
         historyUpdate();
     }
 
+    if (!defined $templates{"${PREFIX}detections_v1_template"}) {
+        $UPGRADEALLSESSIONS = 0;
+        detectionsUpdate();
+    }
+
 
     print "\n";
     print "* You should also run ./db.pl upgrade again\n";
@@ -11615,6 +11820,7 @@ if ($ARGV[1] =~ /^(init|wipe|clean)/) {
     esDeleteIndices($indices, 1) if (($indices = esMatchingIndices("${PREFIX}sessions3-*")) ne "");
     esDeleteIndices($indices, 1) if (($indices = esMatchingIndices("${OLDPREFIX}history_v1-*")) ne "");
     esDeleteIndices($indices, 1) if (($indices = esMatchingIndices("${PREFIX}history_v1-*")) ne "");
+    esDeleteIndices($indices, 1) if (($indices = esMatchingIndices("${PREFIX}detections_v1-*")) ne "");
     esDelete("/_template/${OLDPREFIX}template_1", 1);
     esDelete("/_template/${OLDPREFIX}sessions_template", 1);
     esDelete("/_template/${OLDPREFIX}sessions2_template", 1);
@@ -11622,6 +11828,7 @@ if ($ARGV[1] =~ /^(init|wipe|clean)/) {
     esDelete("/_template/${PREFIX}sessions3_ecs_template", 1);
     esDelete("/_template/${OLDPREFIX}history_v1_template", 1);
     esDelete("/_template/${PREFIX}history_v1_template", 1);
+    esDelete("/_template/${PREFIX}detections_v1_template", 1);
     if ($ARGV[1] =~ /^(init|clean)/) {
         esDelete("/${PREFIX}users_v30,${OLDPREFIX}users_v7,${OLDPREFIX}users_v6,${OLDPREFIX}users_v5,${OLDPREFIX}users,${PREFIX}users?ignore_unavailable=true", 1);
         esDelete("/${PREFIX}queries_v30,${OLDPREFIX}queries_v3,${OLDPREFIX}queries_v2,${OLDPREFIX}queries_v1,${OLDPREFIX}queries,${PREFIX}queries?ignore_unavailable=true", 1);
@@ -11646,6 +11853,7 @@ if ($ARGV[1] =~ /^(init|wipe|clean)/) {
     sessions3Update();
     fieldsCreate();
     historyUpdate();
+    detectionsUpdate();
     huntsCreate();
     lookupsCreate();
     notifiersCreate();
@@ -11675,7 +11883,7 @@ if ($ARGV[1] =~ /^(init|wipe|clean)/) {
         push(@filelist, "$ARGV[2].${index}.settings.json\n") if (-e "$ARGV[2].${index}.settings.json");
         push(@filelist, "$ARGV[2].${index}.mappings.json\n") if (-e "$ARGV[2].${index}.mappings.json");
     }
-    foreach my $index ("sessions3_ecs", "sessions3", "history_v1") { # list of templates
+    foreach my $index ("sessions3_ecs", "sessions3", "history_v1", "detections_v1") { # list of templates
         @filelist = (@filelist, "$ARGV[2].${PREFIX}${index}.template.json\n") if (-e "$ARGV[2].${PREFIX}${index}.template.json");
     }
 
@@ -11774,7 +11982,7 @@ if ($ARGV[1] =~ /^(init|wipe|clean)/) {
     }
 
     logmsg "Importing templates for Sessions and History...\n\n";
-    my @templates = ("sessions2", "sessions3_ecs", "sessions3", "history_v1");
+    my @templates = ("sessions2", "sessions3_ecs", "sessions3", "history_v1", "detections_v1");
     foreach my $template (@templates) { # import templates
         next unless (-e "$ARGV[2].${PREFIX}${template}.template.json");
         open(my $fh, "<", "$ARGV[2].${PREFIX}${template}.template.json");
@@ -11856,6 +12064,7 @@ if ($ARGV[1] =~ /^(init|wipe|clean)/) {
         checkForOld7Indices();
         sessions3Update();
         historyUpdate();
+        detectionsUpdate();
     }
 
     if ($main::versionNumber < 79) {
@@ -11865,7 +12074,6 @@ if ($ARGV[1] =~ /^(init|wipe|clean)/) {
         notifiersAddMissingProps();
         parliamentCreate();
         viewsUpdate();
-        lookupsUpdate();
         configsCreate();
         fields82Fix();
         shareablesCreate();
@@ -11896,8 +12104,14 @@ if ($ARGV[1] =~ /^(init|wipe|clean)/) {
         filesUpdate();
     } elsif ($main::versionNumber <= 89) {
         usersUpdate();
-    } else {
+    } elsif ($main::versionNumber > $VERSION) {
         logmsg "db.pl is hosed\n";
+    }
+
+    # <= so a db already at 91 from a dev build gets updateTime
+    if ($main::versionNumber <= 91) {
+        lookupsUpdate();
+        usersUpdate();
     }
 
     # Sharables import one time version bump

@@ -10,6 +10,7 @@ import { useRoute } from 'vue-router';
 import { VMenu } from 'vuetify/components/VMenu';
 import { VList, VListItem } from 'vuetify/components/VList';
 import { VDivider } from 'vuetify/components/VDivider';
+import { VChip } from 'vuetify/components/VChip';
 // internal imports
 import store from '@/store';
 import SessionsService from './SessionsService';
@@ -73,7 +74,8 @@ export default {
         VMenu,
         VList,
         VListItem,
-        VDivider
+        VDivider,
+        VChip
       },
       emits: ['toggleColVis', 'toggleInfoVis', 'addTags'],
       computed: {
@@ -165,6 +167,14 @@ export default {
           const str = store.state.fieldViewStrings[key] || text;
           if (!params) { return str; }
           return str.replace(/\{(\w+)\}/g, (all, p) => Object.hasOwn(params, p) ? String(params[p]) : all);
+        },
+        // the sessions page's time range as query params, for links to other pages
+        timeQuery: function () {
+          const time = store.state.time;
+          if (store.state.timeRange === '0' || store.state.timeRange === 0) {
+            return `startTime=${encodeURIComponent(time.startTime)}&stopTime=${encodeURIComponent(time.stopTime)}`;
+          }
+          return `date=${encodeURIComponent(store.state.timeRange)}`;
         },
         getField: function (expr) {
           if (!this.fields[expr]) {

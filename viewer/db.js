@@ -43,7 +43,8 @@ const internals = {
   queryExtraIndicesRegex: [],
   remoteShortcutsIndex: undefined,
   localShortcutsIndex: undefined,
-  localShortcutsVersion: -1 // always start with -1 so there's an initial sync of shortcuts from user's es db
+  localShortcutsVersion: -1, // always start with -1 so there's an initial sync of shortcuts from user's es db
+  clusterShortcutsVersion: -1
 };
 
 function checkURLs (nodes) {
@@ -666,6 +667,9 @@ function addFlattenedFields (fields, field, value) {
 }
 
 // Get a session from OpenSearch/Elasticsearch and decode packetPos if requested.
+// The object arrays a session keeps in _source, the fields api only gives their flattened leaves
+Db.SESSION_OBJECT_FIELDS = Object.freeze(['cert', 'dns', 'zeekintel', 'detection']);
+
 // esProxy's searchIdsFilter only passes this exact query shape from sensor viewers.
 Db.getSession = async (id, options, cb) => {
   if (internals.debug > 2) {
@@ -674,7 +678,7 @@ Db.getSession = async (id, options, cb) => {
 
   try {
     if (!options) {
-      options = { _source: ['cert', 'dns', 'zeekintel'], fields: ['*'] };
+      options = { _source: [...Db.SESSION_OBJECT_FIELDS], fields: ['*'] };
     }
     const query = { query: { ids: { values: [Db.sid2Id(id)] } }, _source: options._source, fields: options.fields };
 
@@ -705,7 +709,7 @@ Db.getSession = async (id, options, cb) => {
     }
     const session = results.hits.hits[0];
     session.found = true;
-    for (const field of ['cert', 'dns', 'zeekintel']) {
+    for (const field of Db.SESSION_OBJECT_FIELDS) {
       if (session.fields && session._source && session._source[field]) {
         session.fields[field] = session._source[field];
         addFlattenedFields(session.fields, field, session._source[field]);
@@ -1282,6 +1286,10 @@ Db.deleteAllHistory = async () => {
 // Hunt DB interactions
 // { devices, history, alerts } collections
 Db.featherprint = () => internals.clusterImpl.featherprint;
+// The detections collection capture writes, and the forwarder's cursor
+Db.detections = () => internals.clusterImpl.detections;
+Db.getDetectionsCursor = async (kind) => internals.clusterImpl.getDetectionsCursor(kind);
+Db.setDetectionsCursor = async (kind, cursor) => internals.clusterImpl.setDetectionsCursor(kind, cursor);
 
 Db.createHunt = async (doc, cluster) => {
   return internals.clusterImpl.createHunt(doc, cluster);
@@ -1308,111 +1316,141 @@ Db.getHunt = async (id, cluster) => {
 async function getShortcutsVersion () {
   return internals.usersImpl.getShortcutsVersion();
 }
-// increments the shortcuts version so local ES nodes know to sync
+// increments the shortcuts version so local ES nodes know to sync, after the change is written,
+// one at a time since it is a get then set
+let shortcutsVersionBump = Promise.resolve();
 async function setShortcutsVersion () {
-  return internals.usersImpl.setShortcutsVersion();
+  const bump = shortcutsVersionBump.then(() => internals.usersImpl.setShortcutsVersion());
+  shortcutsVersionBump = bump.catch(() => {});
+  return bump;
 }
 // updates the shortcuts in the local ES db if they are out of sync with the users backend
 // the users backend (ES or SQLite) is the source of truth, local ES nodes are replicas for session queries
+// One sync at a time, a call during one runs it again after, so a change written meanwhile isn't missed
+let shortcutsSync = null;
+let shortcutsResync = false;
 Db.updateLocalShortcuts = async () => {
-  if (!internals.info.usersHost ||
-     !internals.info.isPrimaryViewer || // If no isPrimaryViewer then we aren't actually viewer, don't do this
-    !internals.info.isPrimaryViewer() ||
-    internals.info.host === internals.info.usersHost) {
-    return;
-  }
-
+  // If no isPrimaryViewer then we aren't actually viewer, don't do this
+  if (!internals.info.isPrimaryViewer || !internals.info.isPrimaryViewer()) { return; }
   if (internals.multiES) { return; } // don't sync shortcuts for multies
   if (!internals.usersImpl) { return; } // no users backend configured
-  if (internals.sessionsImpl !== internals.esImpl) { return; } // only ES sessions queries read the local copy
 
-  const msg = `updating local shortcuts (${internals.info.host}/${internals.localShortcutsIndex}) from users backend`;
+  const sharedES = internals.clusterImpl.sharedES;
+  // ES sessions queries read every shortcut from the local copy, which is also capture's when the cluster db is that ES
+  const localSync = internals.info.usersHost && internals.info.host !== internals.info.usersHost &&
+    (internals.sessionsImpl === internals.esImpl || sharedES);
+  // A cluster db with its own prefix has its own lookups even in the same ES
+  const clusterSync = !sharedES || internals.clusterPrefix !== internals.prefix;
 
-  try {
-    // fetch the version of the users backend shortcuts to check if the local shortcuts index
-    // is up to date. if not, something has changed and we need to sync
-    const version = await getShortcutsVersion();
-
-    if (version === internals.localShortcutsVersion) { return; } // versions match, stop!
-
-    console.log(msg);
-
-    internals.shortcutsCache.clear(); // Clear cache when updating
-    // fetch shortcuts from users backend and local ES index
-    const [remoteShortcuts, { body: localResults }] = await Promise.all([
-      internals.usersImpl.getAllShortcuts(),
-      Db.searchShortcutsLocal({ size: 10000 })
-    ]);
-
-    // compare the local shortcuts to the remote shortcuts to determine
-    // if any shortcuts have been deleted from the users backend
-    for (const localShortcut of localResults.hits.hits) {
-      let missing = true;
-      for (const remoteShortcut of remoteShortcuts) {
-        if (remoteShortcut.id === localShortcut._id) {
-          missing = false;
-          break;
-        }
-      }
-      if (missing) {
-        if (internals.debug > 1) {
-          console.log(`SHORTCUT - deleting ${localShortcut._id} ${localShortcut._source.name} locally`);
-        }
-        await internals.client7.delete({
-          index: internals.localShortcutsIndex,
-          id: localShortcut._id,
-          refresh: true
-        });
-      }
-    }
-
-    // compare remote shortcuts to local shortcuts to determine if any
-    // shortcuts have been added or updated from the users backend
-    let changed = false;
-    for (const remoteShortcut of remoteShortcuts) {
-      let missing = true;
-      for (const localShortcut of localResults.hits.hits) {
-        if (remoteShortcut.id === localShortcut._id) {
-          missing = false;
-          if (remoteShortcut.version !== localShortcut._version) {
-            if (internals.debug > 1) {
-              console.log(`SHORTCUT - update from remote ${remoteShortcut.id} ${remoteShortcut.source.name}`);
-            }
-            await internals.client7.index({
-              id: remoteShortcut.id,
-              index: internals.localShortcutsIndex,
-              body: remoteShortcut.source,
-              version_type: 'external',
-              version: remoteShortcut.version
-            });
-            changed = true;
-          }
-        }
-      }
-      if (missing) {
-        if (internals.debug > 1) {
-          console.log(`SHORTCUT - add from remote ${remoteShortcut.id} ${remoteShortcut.source.name}`);
-        }
-        await internals.client7.index({
-          id: remoteShortcut.id,
-          index: internals.localShortcutsIndex,
-          body: remoteShortcut.source,
-          version_type: 'external',
-          version: remoteShortcut.version
-        });
-        changed = true;
-      }
-    }
-
-    if (changed) {
-      await internals.client7.indices.refresh({ index: internals.localShortcutsIndex });
-    }
-
-    internals.localShortcutsVersion = version;
-  } catch (err) {
-    console.log(`ERROR - ${msg}:`, err);
+  if (shortcutsSync) {
+    shortcutsResync = true;
+    return shortcutsSync;
   }
+  shortcutsSync = (async () => {
+    try {
+      do {
+        shortcutsResync = false;
+        await syncShortcuts(localSync, clusterSync);
+      } while (shortcutsResync);
+    } finally {
+      shortcutsSync = null;
+    }
+  })();
+  return shortcutsSync;
 };
+
+async function syncShortcuts (localSync, clusterSync) {
+  try {
+    // fetch the version of the users backend shortcuts to check if the copies are up to date
+    const version = await getShortcutsVersion();
+    if (localSync && version !== internals.localShortcutsVersion) {
+      await updateLocalShortcutsES();
+      internals.localShortcutsVersion = version;
+    }
+    // Otherwise capture reads the system ones from their own copy in the cluster db
+    if (clusterSync && version !== internals.clusterShortcutsVersion) {
+      await internals.clusterImpl.syncSystemShortcuts(await internals.usersImpl.getAllShortcuts());
+      internals.clusterShortcutsVersion = version;
+    }
+  } catch (err) {
+    console.log('ERROR - updating the shortcut copies from the users backend:', err);
+  }
+}
+
+async function updateLocalShortcutsES () {
+  console.log(`updating local shortcuts (${internals.info.host}/${internals.localShortcutsIndex}) from users backend`);
+
+  internals.shortcutsCache.clear(); // Clear cache when updating
+  // fetch shortcuts from users backend and local ES index
+  const [remoteShortcuts, { body: localResults }] = await Promise.all([
+    internals.usersImpl.getAllShortcuts(),
+    Db.searchShortcutsLocal({ size: 10000 })
+  ]);
+
+  // compare the local shortcuts to the remote shortcuts to determine
+  // if any shortcuts have been deleted from the users backend
+  for (const localShortcut of localResults.hits.hits) {
+    let missing = true;
+    for (const remoteShortcut of remoteShortcuts) {
+      if (remoteShortcut.id === localShortcut._id) {
+        missing = false;
+        break;
+      }
+    }
+    if (missing) {
+      if (internals.debug > 1) {
+        console.log(`SHORTCUT - deleting ${localShortcut._id} ${localShortcut._source.name} locally`);
+      }
+      await internals.client7.delete({
+        index: internals.localShortcutsIndex,
+        id: localShortcut._id,
+        refresh: true
+      });
+    }
+  }
+
+  // compare remote shortcuts to local shortcuts to determine if any
+  // shortcuts have been added or updated from the users backend
+  let changed = false;
+  for (const remoteShortcut of remoteShortcuts) {
+    let missing = true;
+    for (const localShortcut of localResults.hits.hits) {
+      if (remoteShortcut.id === localShortcut._id) {
+        missing = false;
+        if (remoteShortcut.version !== localShortcut._version) {
+          if (internals.debug > 1) {
+            console.log(`SHORTCUT - update from remote ${remoteShortcut.id} ${remoteShortcut.source.name}`);
+          }
+          await internals.client7.index({
+            id: remoteShortcut.id,
+            index: internals.localShortcutsIndex,
+            body: remoteShortcut.source,
+            version_type: 'external',
+            version: remoteShortcut.version
+          });
+          changed = true;
+        }
+      }
+    }
+    if (missing) {
+      if (internals.debug > 1) {
+        console.log(`SHORTCUT - add from remote ${remoteShortcut.id} ${remoteShortcut.source.name}`);
+      }
+      await internals.client7.index({
+        id: remoteShortcut.id,
+        index: internals.localShortcutsIndex,
+        body: remoteShortcut.source,
+        version_type: 'external',
+        version: remoteShortcut.version
+      });
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    await internals.client7.indices.refresh({ index: internals.localShortcutsIndex });
+  }
+}
 Db.searchShortcuts = async (params) => {
   return internals.usersImpl.searchShortcuts(params);
 };
@@ -1424,23 +1462,27 @@ Db.searchShortcutsLocal = async (query) => {
 Db.numberOfShortcuts = async (params) => {
   return internals.usersImpl.numberOfShortcuts(params);
 };
+// Capture checks updateTime to know a shortcut it uses changed, a db before 91 has no mapping for it
+async function withUpdateTime (doc) {
+  return (await User.loadedSchemaVersion() < 91) ? doc : { ...doc, updateTime: Date.now() };
+}
 Db.createShortcut = async (doc) => {
   internals.shortcutsCache.clear();
+  const id = await internals.usersImpl.createShortcut(await withUpdateTime(doc));
   await setShortcutsVersion();
-  const id = await internals.usersImpl.createShortcut(doc);
   await Db.updateLocalShortcuts();
   return id;
 };
 Db.deleteShortcut = async (id) => {
   internals.shortcutsCache.clear();
-  await setShortcutsVersion();
   await internals.usersImpl.deleteShortcut(id);
+  await setShortcutsVersion();
   await Db.updateLocalShortcuts();
 };
 Db.setShortcut = async (id, doc) => {
   internals.shortcutsCache.clear();
+  await internals.usersImpl.setShortcut(id, await withUpdateTime(doc));
   await setShortcutsVersion();
-  await internals.usersImpl.setShortcut(id, doc);
   await Db.updateLocalShortcuts();
 };
 Db.getShortcut = async (id) => {

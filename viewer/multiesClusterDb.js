@@ -13,8 +13,8 @@ const ESConnection = require('../common/arkimeDb.es.js');
 const ArkimeUtil = require('../common/arkimeUtil');
 const ArkimeDb = require('../common/arkimeDb');
 
-// Only history has dated indices. Nothing ES would decode, so a %2C list can't pass as one index
-const INDEX_RE = /^MULTIPREFIX_(?:(files|stats|dstats|fields|sequence|hunts|queries)(?:_v\d+)?|(history)(?:_v1(?:-(?:\d+w\d+)?)?)?)\*?$/;
+// Only history and detections have dated indices. Nothing ES would decode, so a %2C list can't pass as one index
+const INDEX_RE = /^MULTIPREFIX_(?:(files|stats|dstats|fields|sequence|hunts|queries)(?:_v\d+)?|(history|detections)(?:_v1(?:-(?:\d+w\d+)?)?)?)\*?$/;
 
 /**
  * The cluster db collection a multi viewer request is for
@@ -49,7 +49,8 @@ async function search (coll, index, query, body) {
     const metrics = {};
     for (const [metricName, metric] of Object.entries(agg.aggregations ?? agg.aggs ?? {})) {
       const [op, { field }] = Object.entries(metric)[0];
-      metrics[metricName] = { [op]: field };
+      // the ES backend asks for any as the lowest term
+      metrics[metricName] = { [op === 'terms' ? 'any' : op]: field };
     }
     const groupBy = agg.terms.field === '_id' ? 'id' : agg.terms.field;
     const buckets = await coll.aggregate({ where, groupBy, metrics, size: agg.terms.size ?? 10 });
@@ -59,7 +60,10 @@ async function search (coll, index, query, body) {
         [aggName]: {
           buckets: buckets.map((b) => {
             const bucket = { key: b.key, doc_count: b.count };
-            for (const metricName of Object.keys(metrics)) { bucket[metricName] = { value: b[metricName] }; }
+            for (const [metricName, metric] of Object.entries(metrics)) {
+              const m = b[metricName];
+              bucket[metricName] = metric.any ? { buckets: m === null || m === undefined ? [] : [{ key: m, doc_count: 1 }] } : { value: m };
+            }
             return bucket;
           })
         }
@@ -110,7 +114,7 @@ function updateFields (body) {
  */
 async function answer (coll, op, id, query, bodyStr) {
   // The index names the ES cluster dbs use
-  const index = coll.name === 'history' ? 'MULTIPREFIX_history_v1' : `MULTIPREFIX_${coll.name}_v30`;
+  const index = coll.name === 'history' || coll.name === 'detections' ? `MULTIPREFIX_${coll.name}_v1` : `MULTIPREFIX_${coll.name}_v30`;
   const body = bodyStr ? JSON.parse(bodyStr) : {};
   id ??= null;
 

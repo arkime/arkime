@@ -1105,6 +1105,53 @@ SPDX-License-Identifier: Apache-2.0
         de sessions, et les administrateurs dans plus de 10 000 000 de sessions (ces valeurs peuvent être modifiées dans la configuration).
       </p>
 
+      <template v-if="!$constants.DISABLE_DETECTIONS_UI">
+        <hr>
+
+        <!-- DETECTIONS -->
+        <h3 id="detections">
+          <v-icon icon="mdi-shield-alert-outline" />&nbsp;
+          Détections
+        </h3>
+        <p>
+          La page Détections liste les enregistrements de détection levés par les fichiers de règles, les scripts et Suricata.
+          Un enregistrement est une détection d’une règle ; ses répétitions tant qu’il est encore ouvert s’ajoutent à son compteur au lieu de créer de nouveaux enregistrements.
+          La page recherche dans la plage de temps choisie dans la barre de recherche.
+        </p>
+        <dl class="dl-horizontal dl-horizontal-wide">
+          <dt>Recherche</dt>
+          <dd>
+            Une expression sur les enregistrements, par exemple <code>severity &gt;= medium &amp;&amp; ip == 10.0.0.0/8</code>.
+            Les champs se complètent automatiquement pendant la saisie, et <v-icon icon="mdi-arrow-expand" /> ouvre un éditeur plus grand.
+            Elle commence par <code>status != archived</code> pour masquer les enregistrements archivés ; videz-la pour voir tous les enregistrements.
+          </dd>
+          <dt>Gravité</dt>
+          <dd>
+            Les compteurs Haute, Moyenne, Basse et Info. Cliquez sur l’un d’eux pour l’ajouter à la recherche, par exemple <code>severity == high</code>.
+          </dd>
+          <dt>Enregistrements / Par règle</dt>
+          <dd>
+            Enregistrements liste chaque enregistrement. Par règle les regroupe par règle avec leur nombre et le compteur total ;
+            cliquez sur une règle pour voir ses enregistrements.
+          </dd>
+          <dt>Détails</dt>
+          <dd>
+            Dépliez un enregistrement pour voir sa règle, son jeu de règles, sa catégorie, ses références, ses vulnérabilités, ses techniques MITRE ATT&amp;CK,
+            sa portée, son identifiant, son Community ID, ses preuves et son historique de triage.
+            « Voir les sessions » ouvre la page Sessions sur les sessions où il a été levé, et le nombre à côté indique combien il y en a.
+          </dd>
+          <dt>Triage</dt>
+          <dd>
+            Sélectionnez des enregistrements et escaladez-les, archivez-les ou marquez-les comme nouveaux, avec un commentaire facultatif.
+            Le triage est partagé par tous et nécessite l’un des <code>detectionsTriageRoles</code> (arkimeAdmin par défaut).
+          </dd>
+        </dl>
+        <p>
+          Les sessions avec une détection ont les champs <code>detection.id</code>, <code>detection.rule</code> et
+          <code>detection.severity</code>, et le tableau de bord Détections de la page Arkime les représente en graphiques.
+        </p>
+      </template>
+
       <hr>
 
       <!-- FEATHERPRINT -->
@@ -1754,6 +1801,10 @@ SPDX-License-Identifier: Apache-2.0
           <dd>Indique si l'utilisateur peut voir les onglets de statistiques d'Arkime</dd>
           <dt>Masquer la page de fichiers Arkime</dt>
           <dd>Indique si l'utilisateur peut voir la page Fichiers d'Arkime</dd>
+          <dt>Masquer les détections Arkime</dt>
+          <dd>Indique si l'utilisateur peut voir la page Détections. Les détections ne sont pas filtrées par l'expression forcée</dd>
+          <dt>Masquer Featherprint</dt>
+          <dd>Indique si l'utilisateur peut voir la page Featherprint. Les appareils et alertes Featherprint ne sont pas filtrés par l'expression forcée</dd>
           <dt>Masquer PCAP Arkime</dt>
           <dd>Indique si l'utilisateur voit la section PCAP lorsqu'il ouvre une session</dd>
           <dt>Désactiver le téléchargement de PCAP Arkime</dt>
@@ -1919,6 +1970,7 @@ export default {
         savedGraphs: 'Graphiques enregistrés',
         connections: 'Graphiques de connexions',
         hunt: 'Chasse',
+        detections: 'Détections',
         featherprint: 'Featherprint',
         files: 'Fichiers',
         stats: 'Statistiques',

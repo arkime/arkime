@@ -130,5 +130,11 @@ export default {
 .tri-state-label {
   font-size: 0.85rem;
   font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.tri-state-label .cursor-help {
+  display: inline-flex;
 }
 </style>

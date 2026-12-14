@@ -397,6 +397,7 @@ typedef struct arkime_config {
     gboolean  regressionTests;
     gboolean  quiet;
     gboolean  dryRun;
+    gboolean  testsDb;          // --tests, a dry run that prints the sessions
     gboolean  noSPI;
     gboolean  copyPcap;
     gboolean  pcapRecursive;
@@ -502,6 +503,7 @@ typedef struct arkime_config {
     char      commandWait;
     char      noRefresh;
     char    **commandList;
+    char    **detectionsDir;
     char      noConfigOption;
     gboolean  pcapSorted;
     gboolean  pcapFollowLinks;
@@ -1096,6 +1098,14 @@ uint32_t arkime_add_named_func(const char *name, ArkimeNamedFunc func, void *cbu
 #define arkime_get_named_func(name) arkime_add_named_func(name, NULL, NULL)
 void arkime_call_named_func(uint32_t id, int thread, void *uw);
 
+typedef int (* ArkimeLoadFunc)(const char *path);
+void arkime_register_load_extension(const char *extension, ArkimeLoadFunc loadFunc);
+#define arkime_plugins_register_load_extension arkime_register_load_extension
+#define arkime_parsers_register_load_extension arkime_register_load_extension
+int  arkime_load_file(const char *path, const char *soInit);
+int  arkime_load_dirs(char **dirs, const char *disableKey, const char *soInit, gboolean optional);
+void arkime_load_dirs_done();
+
 gboolean arkime_is_main_thread();
 
 char *arkime_ip4tostr(uint32_t ip, char *str, int len);
@@ -1180,9 +1190,15 @@ typedef struct {
 } ArkimeGeoInfo_t;
 
 typedef void (*ArkimeDbRow_cb)(const uint8_t *id, int id_len, const uint8_t *doc, int doc_len);
+typedef void (*ArkimeDbEachDone_cb)(gboolean ok, gpointer uw);
+typedef void (*ArkimeDbShortcut_cb)(const uint8_t *id, int id_len, const uint8_t *doc, int doc_len, gpointer uw);
 
 // The dbUrl, holds the stats, dstats, files, fields and sequence tables, ES by default.
 // put and update copy json. put_stats writes this node's stats doc, live captures version it so an older one can't replace a newer one.
+// Async answers, sequence, each_async and shortcuts_async, run on the main thread for every db.
+// each waits for the table. each_async doesn't: func gets every row and then done is called, maybe before each_async returns, ok is FALSE when the table couldn't be read. each_async can be NULL.
+// shortcuts reads the system ip shortcuts with the NULL terminated names from the lookups table, a doc only has
+// name, updateTime and system unless full. shortcuts_async answers like each_async. Either can be NULL.
 typedef struct {
     void     (*put)(const char *table, const char *id, const char *json, int len, gboolean sync, int priority);
     void     (*put_stats)(const char *json, int len, gboolean sync, int priority);
@@ -1191,6 +1207,9 @@ typedef struct {
     void     (*sequence)(const char *name, ArkimeSeqNum_cb func, gpointer uw);
     uint32_t (*sequence_sync)(const char *name);
     gboolean (*each)(const char *table, ArkimeDbRow_cb func);
+    void     (*each_async)(const char *table, ArkimeDbRow_cb func, ArkimeDbEachDone_cb done, gpointer uw);
+    gboolean (*shortcuts)(char **names, gboolean full, ArkimeDbShortcut_cb func, gpointer uw);
+    void     (*shortcuts_async)(char **names, gboolean full, ArkimeDbShortcut_cb func, ArkimeDbEachDone_cb done, gpointer uw);
     gboolean (*file_exists)(const char *node, const char *name, uint32_t *num);
     int      (*queue_length)(void);
     int      (*queue_length_best)(void);
@@ -1239,6 +1258,9 @@ typedef struct {
 typedef const ArkimeSessionsDb_t *(*ArkimeSessionsDbInit)(const char *url);
 
 #define ARKIME_MIN_DB_VERSION 85
+// The schema version that added the detections indices
+#define ARKIME_DETECTIONS_DB_VERSION 91
+extern int arkimeClusterDbVersion;
 
 void     arkime_db_cluster_register(char *scheme, ArkimeClusterDbInit init);
 void     arkime_db_sessions_register(char *scheme, ArkimeSessionsDbInit init);
@@ -1248,6 +1270,11 @@ int      arkime_db_cluster_queue_length();
 int      arkime_db_queue_length_best();
 void    *arkime_db_es_server();
 gboolean arkime_db_cluster_each(const char *table, ArkimeDbRow_cb func);
+void     arkime_db_cluster_each_async(const char *table, ArkimeDbRow_cb func, ArkimeDbEachDone_cb done, gpointer uw);
+gboolean arkime_db_cluster_shortcuts(char **names, gboolean full, ArkimeDbShortcut_cb func, gpointer uw);
+void     arkime_db_cluster_shortcuts_async(char **names, gboolean full, ArkimeDbShortcut_cb func, ArkimeDbEachDone_cb done, gpointer uw);
+void     arkime_db_cluster_put(const char *table, const char *id, const char *json, int len);
+void     arkime_db_cluster_update(const char *table, const char *id, const char *json, int len);
 void     arkime_db_set_tokens_enabled(gboolean enabled);
 gboolean arkime_db_tokens_enabled(void);
 void     arkime_db_set_tokens_field(int pos, const char *tokensKey);
@@ -1396,8 +1423,106 @@ uint32_t arkime_parsers_add_named_func2(const char *name, ArkimeParsersNamedFunc
 #define arkime_parsers_get_named_func(name) arkime_parsers_add_named_func(name, NULL)
 void arkime_parsers_call_named_func(uint32_t id, ArkimeSession_t *session, const uint8_t *data, int len, void *uw);
 
-typedef int (* ArkimeParserLoadFunc)(const char *path);
-void arkime_parsers_register_load_extension(const char *extension, ArkimeParserLoadFunc loadFunc);
+/******************************************************************************/
+/*
+ * events.c
+ */
+#define ARKIME_EVENT_MAX         256
+#define ARKIME_EVENT_MAX_ARGS    8
+#define ARKIME_EVENT_MAX_FILTERS 4
+
+typedef struct {
+    const char *str;  // 's' and 'b' arguments, not NUL terminated
+    int64_t     num;  // 'i' arguments
+    int         len;
+    char        type; // 's' string, 'i' number or 'b' bytes
+} ArkimeEventArg_t;
+
+// The arguments of ARKIME_EVENT_FIRE, in the order the event defines them
+#define ARKIME_EVENT_STR(s, l) { .str = (s), .len = (l), .type = 's' }
+#define ARKIME_EVENT_INT(n)    { .num = (n), .type = 'i' }
+#define ARKIME_EVENT_BYTES(s, l) { .str = (const char *)(s), .len = (l), .type = 'b' }
+// A NUL terminated string, NULL is ""
+static inline ArkimeEventArg_t ARKIME_EVENT_CSTR(const char *s)
+{
+    return (ArkimeEventArg_t) { .str = s ? s : "", .len = s ? (int)strlen(s) : 0, .type = 's' };
+}
+
+typedef void (* ArkimeEventCb)(ArkimeSession_t *session, int event, const ArkimeEventArg_t *args, int nargs, void *uw);
+
+// Check before doing any work to build an event, most events have no listeners
+extern uint16_t arkimeEventListeners[ARKIME_EVENT_MAX];
+#define ARKIME_EVENT_HAS_LISTENERS(id) (arkimeEventListeners[id] != 0)
+
+// Fires the event when something listens, the arguments aren't evaluated when nothing does
+#define ARKIME_EVENT_FIRE(id, session, ...) do { \
+    if (ARKIME_EVENT_HAS_LISTENERS(id)) { \
+        const ArkimeEventArg_t _args[] = { __VA_ARGS__ }; \
+        arkime_event_fire(id, session, _args, (int)(sizeof(_args) / sizeof(_args[0]))); \
+    } \
+} while (0)
+
+int         arkime_event_define(const char *name, const char *spec);
+int         arkime_event_subscribe(const char *name, int numFilters, const char **filterArgs, const char **filterValues, ArkimeEventCb cb, void *uw);
+gboolean    arkime_event_wants_str(int id, int arg, const char *str, int len);
+void        arkime_event_fire(int id, ArkimeSession_t *session, const ArkimeEventArg_t *args, int nargs);
+void        arkime_event_check();
+void        arkime_event_exit();
+
+extern int  arkimeSessionNewEvent;
+
+/******************************************************************************/
+/*
+ * nets.c
+ */
+typedef struct arkime_nets ArkimeNets_t;
+
+// arkime_nets_get once at start up, the set it returns stays current as its shortcuts change
+ArkimeNets_t *arkime_nets_get(const char *spec);
+ArkimeNets_t *arkime_config_nets(const char *key, const char *defaultSpec);
+gboolean      arkime_nets_has(const ArkimeNets_t *nets, const struct in6_addr *addr);
+gboolean      arkime_nets_has_str(const ArkimeNets_t *nets, const char *ip);
+char         *arkime_nets_rules_use(const char *name);
+void          arkime_nets_rules_unuse();
+void          arkime_nets_init();
+void          arkime_nets_exit();
+
+/******************************************************************************/
+/*
+ * detections.c
+ */
+#define ARKIME_DETECTION_SCOPE_SESSION 0
+#define ARKIME_DETECTION_SCOPE_SRC     1
+#define ARKIME_DETECTION_SCOPE_DST     2
+#define ARKIME_DETECTION_SCOPE_PAIR    3
+#define ARKIME_DETECTION_SCOPE_GLOBAL  4
+
+// The free-form evidence of one detection, a json object built with the evidence calls
+typedef struct {
+    BSB      bsb;
+    uint8_t  buf[4096];
+    int      num;
+} ArkimeDetectionEvidence_t;
+
+void        arkime_detections_init();
+void        arkime_detections_exit();
+#define ARKIME_DETECTION_MAX_RULES (1024 * 1024)
+int         arkime_detection_define(const char *id, const char *spec);
+int         arkime_detection_define_rules(const char *id, const char *spec);
+int         arkime_detection_rule_count();
+const char *arkime_detection_rule_id(int rule);
+void        arkime_detection_evidence_init(ArkimeDetectionEvidence_t *ev);
+void        arkime_detection_evidence_str(ArkimeDetectionEvidence_t *ev, const char *key, const char *str, int len);
+void        arkime_detection_evidence_str_array(ArkimeDetectionEvidence_t *ev, const char *key, const char **strs, const int *lens, int n);
+void        arkime_detection_evidence_int(ArkimeDetectionEvidence_t *ev, const char *key, int64_t value);
+void        arkime_detection_evidence_int_array(ArkimeDetectionEvidence_t *ev, const char *key, const int64_t *values, int n);
+void        arkime_detection_evidence_double(ArkimeDetectionEvidence_t *ev, const char *key, double value);
+void        arkime_detection_evidence_bool(ArkimeDetectionEvidence_t *ev, const char *key, gboolean value);
+gboolean    arkime_detection_add(ArkimeSession_t *session, int rule, const char *msg, int msgLen, const ArkimeDetectionEvidence_t *ev, const char *identifier, int identifierLen);
+void        arkime_detection_session_save(ArkimeSession_t *session, int final);
+int         arkime_counter_define(const char *name, int windowSeconds, int maxKeys);
+uint32_t    arkime_counter_add(int counter, const ArkimeSession_t *session, const char *key, int keyLen, uint32_t inc);
+uint32_t    arkime_counter_add_unique(int counter, const ArkimeSession_t *session, const char *key, int keyLen, const char *value, int valueLen);
 
 void arkime_parsers_register_sub(const char *parserName, const char *hexKey, ArkimeParserFunc func, void *uw);
 int  arkime_parsers_add_protocol_cb(ArkimeSession_t *session, void *uw, const uint8_t *data, int remaining, int which);
@@ -1789,9 +1914,6 @@ void arkime_plugins_cb_smtp_ohc(ArkimeSession_t *session);
 
 void arkime_plugins_exit();
 
-typedef int (* ArkimePluginLoadFunc)(const char *path);
-void arkime_plugins_register_load_extension(const char *extension, ArkimePluginLoadFunc loadFunc);
-
 /******************************************************************************/
 /*
  * yara.c
@@ -1967,6 +2089,7 @@ typedef enum {
 
 void arkime_rules_init();
 void arkime_rules_recompile();
+void arkime_rules_reload();
 #define ARKIME_RULES_RUN_FIELD_SET(session, pos, value) do { if (config.fields[pos]->ruleEnabled) arkime_rules_run_field_set(session, pos, value); } while (0)
 void arkime_rules_run_field_set(ArkimeSession_t *session, int pos, const gpointer value);
 int arkime_rules_run_every_packet(ArkimePacket_t *packet);
@@ -1998,6 +2121,8 @@ void arkime_rulesv2_explain(const ArkimeRulesV2Prog_t *prog, ArkimeSession_t *se
 void arkime_rulesv2_recompile(ArkimeRulesV2Prog_t *prog, const char *filename);
 void arkime_rulesv2_disassemble(const ArkimeRulesV2Prog_t *prog, GString *out);
 void arkime_rulesv2_prog_free(ArkimeRulesV2Prog_t *prog);
+void arkime_rulesv2_share_start();
+void arkime_rulesv2_share_end();
 
 typedef enum {
     ARKIME_RULESV2_TRIGGER_ANY,         // any new value
@@ -2029,6 +2154,9 @@ typedef struct {
 } ArkimeRulesV2Trigger_t;
 
 int arkime_rulesv2_triggers(const ArkimeRulesV2Prog_t *prog, const ArkimeRulesV2Trigger_t **triggers);
+// Rules that aren't fieldSet can only be true when the session's ip.src, ip.dst, port.src or port.dst
+// matches one of the guards. -1 when there aren't any, the rule always has to run.
+int arkime_rulesv2_guards(const ArkimeRulesV2Prog_t *prog, const ArkimeRulesV2Trigger_t **guards);
 
 // A value passed to or returned from a rules function
 typedef union {

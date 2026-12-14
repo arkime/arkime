@@ -91,7 +91,7 @@ LOCAL void *checkArkimeSession(lua_State *L, int index)
 /******************************************************************************/
 // A session has one userdata, kept until the session is freed. Then it is marked invalid, so every
 // copy a script kept errors instead of reading freed memory.
-LOCAL void molua_pushArkimeSession(lua_State *L, ArkimeSession_t *session)
+void molua_pushArkimeSession(lua_State *L, ArkimeSession_t *session)
 {
     MoluaPlugin_t *mp = session->pluginData[molua_pluginIndex];
     if (mp && mp->sessionRef) {
@@ -1221,6 +1221,155 @@ LOCAL int MS_get(lua_State *L)
     return 1;
 }
 /******************************************************************************/
+LOCAL int molua_which(lua_State *L, int index)
+{
+    const char *which = luaL_checkstring(L, index);
+    if (strcmp(which, "src") == 0)
+        return 0;
+    if (strcmp(which, "dst") == 0)
+        return 1;
+    return luaL_error(L, "which must be \"src\" or \"dst\"");
+}
+/******************************************************************************/
+// session:in_nets(nets from Arkime.nets, "src" or "dst")
+LOCAL int MS_in_nets(lua_State *L)
+{
+    const ArkimeSession_t *session = checkArkimeSession(L, 1);
+    luaL_argcheck(L, lua_islightuserdata(L, 2), 2, "not from Arkime.nets");
+    const ArkimeNets_t    *nets = lua_touserdata(L, 2);
+    const int              which = molua_which(L, 3);
+    lua_pushboolean(L, arkime_nets_has(nets, which ? &session->addr2 : &session->addr1));
+    return 1;
+}
+/******************************************************************************/
+// One evidence value from the table at the top of the stack
+LOCAL void molua_evidence_value(lua_State *L, ArkimeDetectionEvidence_t *ev, const char *key)
+{
+    switch (lua_type(L, -1)) {
+    case LUA_TBOOLEAN:
+        arkime_detection_evidence_bool(ev, key, lua_toboolean(L, -1));
+        break;
+    case LUA_TNUMBER:
+        if (lua_isinteger(L, -1))
+            arkime_detection_evidence_int(ev, key, lua_tointeger(L, -1));
+        else
+            arkime_detection_evidence_double(ev, key, lua_tonumber(L, -1));
+        break;
+    case LUA_TSTRING: {
+        size_t      len;
+        const char *str = lua_tolstring(L, -1, &len);
+        arkime_detection_evidence_str(ev, key, str, len);
+        break;
+    }
+    case LUA_TTABLE: {
+        const int    t = lua_gettop(L);
+        const int    n = MIN(luaL_len(L, t), 64);
+        gboolean     ints = n > 0;
+        for (int i = 1; i <= n; i++) {
+            lua_geti(L, t, i);
+            if (!lua_isinteger(L, -1))
+                ints = FALSE;
+            lua_pop(L, 1);
+        }
+        if (ints) {
+            int64_t nums[64];
+            for (int i = 1; i <= n; i++) {
+                lua_geti(L, t, i);
+                nums[i - 1] = lua_tointeger(L, -1);
+                lua_pop(L, 1);
+            }
+            arkime_detection_evidence_int_array(ev, key, nums, n);
+        } else {
+            const char *strs[64];
+            int         lens[64];
+            luaL_checkstack(L, n + 2, "evidence list");
+            for (int i = 1; i <= n; i++) {
+                lua_geti(L, t, i);
+                size_t len;
+                strs[i - 1] = luaL_tolstring(L, -1, &len);
+                lens[i - 1] = len;
+                // The strings stay on the stack until the evidence is built
+                lua_remove(L, -2);
+            }
+            arkime_detection_evidence_str_array(ev, key, strs, lens, n);
+            lua_pop(L, n);
+        }
+        break;
+    }
+    default:
+        break;
+    }
+}
+/******************************************************************************/
+LOCAL int molua_key_cmp(const void *a, const void *b)
+{
+    return strcmp(*(const char **)a, *(const char **)b);
+}
+/******************************************************************************/
+// session:detect(rule from Arkime.detection_define, message, evidence table, identifier)
+LOCAL int MS_count(lua_State *L)
+{
+    ArkimeSession_t *session = checkArkimeSession(L, 1);
+    const int        counter = luaL_checkinteger(L, 2);
+    size_t           keyLen;
+    const char      *key = luaL_checklstring(L, 3, &keyLen);
+    lua_pushinteger(L, arkime_counter_add(counter, session, key, keyLen, luaL_optinteger(L, 4, 1)));
+    return 1;
+}
+/******************************************************************************/
+LOCAL int MS_count_unique(lua_State *L)
+{
+    ArkimeSession_t *session = checkArkimeSession(L, 1);
+    const int        counter = luaL_checkinteger(L, 2);
+    size_t           keyLen, valueLen;
+    const char      *key = luaL_checklstring(L, 3, &keyLen);
+    const char      *value = luaL_checklstring(L, 4, &valueLen);
+    lua_pushinteger(L, arkime_counter_add_unique(counter, session, key, keyLen, value, valueLen));
+    return 1;
+}
+/******************************************************************************/
+LOCAL int MS_detect(lua_State *L)
+{
+    ArkimeSession_t *session = checkArkimeSession(L, 1);
+    const int        rule = luaL_checkinteger(L, 2);
+    size_t           msgLen = 0, identifierLen = 0;
+    const char      *msg = luaL_optlstring(L, 3, NULL, &msgLen);
+    const char      *identifier = luaL_optlstring(L, 5, NULL, &identifierLen);
+
+    if (rule < 0 || rule >= arkime_detection_rule_count())
+        return luaL_error(L, "Not a rule from Arkime.detection_define");
+
+    ArkimeDetectionEvidence_t  ev;
+    ArkimeDetectionEvidence_t *evp = NULL;
+    if (lua_type(L, 4) == LUA_TTABLE) {
+        // Sorted keys, the evidence is the same each time
+        const char *keys[64];
+        int         nkeys = 0;
+        lua_pushnil(L);
+        while (nkeys < 64 && lua_next(L, 4)) {
+            if (lua_type(L, -2) == LUA_TSTRING)
+                keys[nkeys++] = lua_tostring(L, -2);
+            lua_pop(L, 1);
+        }
+        if (nkeys == 64)
+            lua_pop(L, 1);
+        qsort(keys, nkeys, sizeof(keys[0]), molua_key_cmp);
+
+        arkime_detection_evidence_init(&ev);
+        for (int i = 0; i < nkeys; i++) {
+            lua_getfield(L, 4, keys[i]);
+            molua_evidence_value(L, &ev, keys[i]);
+            lua_pop(L, 1);
+        }
+        evp = &ev;
+    } else if (!lua_isnoneornil(L, 4)) {
+        return luaL_error(L, "evidence must be a table");
+    }
+
+    lua_pushboolean(L, arkime_detection_add(session, rule, msg, msgLen, evp, identifier, identifierLen));
+    return 1;
+}
+/******************************************************************************/
 LOCAL int MS_tostring(lua_State *L)
 {
     ArkimeSession_t *session = checkArkimeSession(L, 1);
@@ -1289,6 +1438,10 @@ LOCAL int MSP__index(lua_State *L)
         {"incr_outstanding", MS_incr_outstanding},
         {"decr_outstanding", MS_decr_outstanding},
         {"table",            MS_table},
+        {"in_nets",          MS_in_nets},
+        {"detect",           MS_detect},
+        {"count",            MS_count},
+        {"count_unique",     MS_count_unique},
         { NULL, NULL }
     };
 

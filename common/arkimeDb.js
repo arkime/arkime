@@ -612,14 +612,14 @@ class ArkimeDb {
   static checkMetrics (metrics = {}) {
     for (const metric of Object.values(metrics)) {
       const [op, field] = Object.entries(metric)[0] ?? [];
-      if (!['min', 'max', 'sum'].includes(op)) { throw new Error(`Unknown db metric '${op}'`); }
+      if (!['min', 'max', 'sum', 'any'].includes(op)) { throw new Error(`Unknown db metric '${op}'`); }
       ArkimeDb.checkField(field);
     }
     return metrics;
   }
 
   // The db.pl schema version a backend that makes its own tables matches
-  static SCHEMA_VERSION = 90;
+  static SCHEMA_VERSION = 91;
 
   // An update field set to this is removed, an undefined one is left alone
   static UNSET = Symbol('ArkimeDb.UNSET');
@@ -656,9 +656,10 @@ class ArkimeDbConflictError extends Error {
  *   init(), get(id), put(id, doc, { createOnly, refresh }), create(doc), update(id, fields, { refresh }),
  *   delete(id), deleteWhere(where), deleteAll(), find({ where, sort, from, size, version, fields }),
  *   count(where), getMeta(key), setMeta(obj), refresh(), flush(), check(), lease(id, owner, ttlMs), nextSequence(id),
- *   aggregate({ where, groupBy, metrics: { name: { min|max|sum: field } }, size }),
+ *   aggregate({ where, groupBy, metrics: { name: { min|max|sum|any: field } }, size }),
  *   getVersioned(id), putIfVersion(id, doc, version)
  * aggregate returns [{ key, count, <metric names> }] like an ES terms aggregation, biggest first.
+ * min, max and sum are of numbers, any is the group's lowest string value.
  * find returns { total, data: [{ id, doc, version? }] }, with no size it returns every match.
  * fields is a hint (ES only fetches those), callers still get whatever the backend returns.
  * update sets top level fields of an existing doc, replacing any old value whole. A field set to ArkimeDb.UNSET is

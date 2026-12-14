@@ -1,0 +1,62 @@
+# Copyright Andy Wick
+# SPDX-License-Identifier: Apache-2.0
+#
+# Hand written Sigma rules the viewer tests load with the test pcaps, each fires on a test pcap
+title: Curl web request
+id: 5f1c0a52-7d0b-4b2e-9c39-1d6a0f0b1a01
+status: test
+description: A web request made with curl; a common download tool
+references:
+    - https://example.com/curl
+tags:
+    - attack.command-and-control
+    - attack.t1105
+logsource:
+    product: zeek
+    service: http
+detection:
+    selection:
+        user_agent|startswith: 'curl/'
+        method: 'get'
+    condition: selection
+level: high
+---
+title: Github redirect
+id: 5f1c0a52-7d0b-4b2e-9c39-1d6a0f0b1a02
+logsource:
+    category: proxy
+detection:
+    selection_host:
+        cs-host: 'www.github.com'
+    selection_uri:
+        c-uri|endswith: '/nothing'
+    filter_ok:
+        sc-status: 200
+    condition: 1 of selection_* and not filter_ok
+level: low
+---
+title: Github lookup
+id: 5f1c0a52-7d0b-4b2e-9c39-1d6a0f0b1a03
+logsource:
+    category: dns
+detection:
+    selection:
+        query|endswith: '.GitHub.com'
+        record_type: A
+    condition: selection
+level: informational
+---
+title: RC4 TLS cipher
+id: 5f1c0a52-7d0b-4b2e-9c39-1d6a0f0b1a04
+tags:
+    - cve.2015-2808
+logsource:
+    product: zeek
+    service: ssl
+detection:
+    sel_cipher:
+        cipher|contains: '_rc4_'
+    sel_port:
+        id.resp_p: 443
+    condition: all of sel_*
+level: critical

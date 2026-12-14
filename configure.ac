@@ -20,6 +20,7 @@ AC_CONFIG_FILES([
   capture/plugins/mongodb/Makefile
   capture/plugins/mysqldb/Makefile
   capture/parsers/Makefile
+  capture/detections/Makefile
   db/Makefile
   tests/plugins/Makefile
   viewer/Makefile

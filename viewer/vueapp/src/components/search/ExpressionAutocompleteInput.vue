@@ -119,6 +119,16 @@ const props = defineProps({
   disabled: {
     type: Boolean,
     default: false
+  },
+  // Another page's own fields instead of the session fields: [{ exp, friendlyName, type, values }]
+  fieldList: {
+    type: Array,
+    default: undefined
+  },
+  // async (field, text) => values, for a fieldList field without values
+  fetchValues: {
+    type: Function,
+    default: undefined
   }
 });
 
@@ -165,9 +175,15 @@ const dropdownStyle = computed(() => ({
 }));
 
 // store access
-const fields = computed(() => store.state.fieldsArr);
+const fields = computed(() => props.fieldList ?? store.state.fieldsArr);
 const views = computed(() => store.state.views);
-const fieldHistory = computed(() => store.state.fieldhistory);
+const fieldHistory = computed(() => props.fieldList ? [] : store.state.fieldhistory);
+
+function getField (token) {
+  if (!props.fieldList) { return FieldService.getField(token, true); }
+  const lower = token?.toLowerCase();
+  return props.fieldList.find(f => f.exp === lower);
+}
 
 // --- Utility functions ported from ExpressionTypeahead ---
 
@@ -330,7 +346,7 @@ function cancelPromise () {
 
 function addFieldToHistory (field) {
   let found = false;
-  if (!field) { return found; }
+  if (!field || props.fieldList) { return found; }
 
   let index = 0;
   for (const historyField of fieldHistory.value) {
@@ -414,7 +430,7 @@ async function changeExpression () {
   }
 
   let token = tokens[tokens.length - 2];
-  let field = FieldService.getField(token, true);
+  let field = getField(token);
 
   if (field) { addFieldToHistory(field); }
 
@@ -434,7 +450,7 @@ async function changeExpression () {
   const operatorToken = token;
 
   token = tokens[tokens.length - 3];
-  field = FieldService.getField(token, true);
+  field = getField(token);
 
   if (!field) {
     if (/^[!<=>]/.test(token)) {
@@ -447,6 +463,11 @@ async function changeExpression () {
       results.value = findMatch(lastToken, fields.value);
       updateFieldHistoryResults(lastToken);
     }
+    return;
+  }
+
+  if (props.fieldList) {
+    await customValues(field, lastToken, operatorToken);
     return;
   }
 
@@ -549,6 +570,26 @@ async function changeExpression () {
       loadingValues.value = false;
       loadingError.value = error.message || error;
     }
+  }
+}
+
+async function customValues (field, lastToken, operatorToken) {
+  if (/^[[/"]/.test(lastToken)) { return; }
+  if (field.values) {
+    results.value = findMatch(lastToken, field.values);
+    if (results.value) { addExistsItem(lastToken, operatorToken); }
+    return;
+  }
+  if (!props.fetchValues || field.type !== 'str') { return; }
+  loadingValues.value = true;
+  try {
+    const values = await props.fetchValues(field, lastToken);
+    loadingValues.value = false;
+    results.value = values?.length ? values : null;
+    if (results.value) { addExistsItem(lastToken, operatorToken); }
+  } catch (error) {
+    loadingValues.value = false;
+    loadingError.value = resolveMessage(error, t);
   }
 }
 
@@ -664,10 +705,7 @@ function onKeydown (e) {
       } else {
         result = results.value[activeIdx.value - fieldHistoryResults.value.length];
       }
-      if (result) {
-        caretPos.value--;
-        addToQuery(result);
-      }
+      if (result) { addToQuery(result); }
       return;
     }
 

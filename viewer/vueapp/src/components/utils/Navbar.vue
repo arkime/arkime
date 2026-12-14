@@ -110,7 +110,7 @@ export default {
     return {
       path: this.$constants.PATH,
       menuOrder: [
-        'arkime', 'sessions', 'spiview', 'spigraph', 'hunt', 'featherprint',
+        'arkime', 'sessions', 'spiview', 'spigraph', 'hunt', 'detections', 'featherprint',
         'files', 'stats', 'history', 'upload', 'settings'
       ],
       adminOrder: ['users', 'roles', 'banner', 'esadmin', 'featherprintadmin', 'viewconfig'],
@@ -147,11 +147,13 @@ export default {
         esadmin: { title: this.$t('navigation.esadmin'), link: 'esadmin', role: 'dbAdmin', name: 'EsAdmin' },
         featherprintadmin: { title: this.$t('navigation.featherprintadmin'), link: 'featherprintadmin', role: 'arkimeAdmin', name: 'FeatherprintAdmin' },
         hunt: { title: this.$t('navigation.hunt'), link: 'hunt', permission: 'packetSearch', hotkey: ['H', 'unt'], name: 'Hunt' },
-        featherprint: { title: this.$t('navigation.featherprint'), link: 'featherprint', name: 'Featherprint' },
+        detections: { title: this.$t('navigation.detections'), link: 'detections', permission: 'hideDetections', reverse: true, name: 'Detections' },
+        featherprint: { title: this.$t('navigation.featherprint'), link: 'featherprint', permission: 'hideFeatherprint', reverse: true, name: 'Featherprint' },
         viewconfig: { title: this.$t('navigation.viewConfig'), link: 'viewconfig', userFlag: 'canViewConfig', name: 'ViewConfig' }
       };
 
       if (!this.$constants.HASES) { delete menu.esadmin; }
+      if (this.$constants.DISABLE_DETECTIONS_UI) { delete menu.detections; }
 
       // preserve url query parameters
       for (const m in menu) {

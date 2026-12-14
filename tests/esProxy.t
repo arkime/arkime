@@ -1,5 +1,5 @@
 # ESProxy
-use Test::More tests => 424;
+use Test::More tests => 461;
 use ArkimeTest;
 use Cwd;
 use URI::Escape;
@@ -1287,3 +1287,108 @@ SKIP: {
     }
     is (scalar @{$teeDocs->(["tee-own", "tee-other"])} + scalar @{$teeDocs->(undef, "tee-noid")}, 0, "tee sessions cleaned up");
 }
+
+# Detections - capture creates its own records, create only, then only updates their seen
+sub detPost {
+    my ($path, $body) = @_;
+    my $r = HTTP::Request->new('POST', "http://test:test\@$ArkimeTest::host:7200$path");
+    $r->header('Content-Type' => 'application/json');
+    $r->content($body);
+    return $ArkimeTest::userAgent->request($r);
+}
+sub detDoc {
+    my ($id, $node, $status) = @_;
+    my ($extra) = $_[3] // "";
+    return qq({"\@timestamp":"2026-12-01T00:00:00.000Z","event":{"id":"$id","severity":2,"created":"2026-12-01T00:00:00.000Z"},"observer":{"name":"$node"},"arkime":{"node":"$node"$extra},"triage":{"status":"$status"},"message":"esProxy test","seen":{"first":1,"last":1,"count":1,"updated":1}});
+}
+my $detIndex = "/tests_detections_v1-26w49";
+my $detId = "26w49-AAAAAAAAAAAAAAAAAAAAAA";
+my $detOther = "26w49-BBBBBBBBBBBBBBBBBBBBBB";
+
+$response = detPost("$detIndex/_doc/$detId", detDoc($detId, "test", "new"));
+ok ($response->code == 200 || $response->code == 201, "POST own detection allowed") or diag($response->content);
+isnt ($response->content, "Not authorized for API");
+$response = detPost("$detIndex/_doc/$detId", detDoc($detId, "test", "new"));
+like ($response->content, qr/version_conflict|already exists/, "POST detection is create only");
+$response = detPost("$detIndex/_doc/26w49-CCCCCCCCCCCCCCCCCCCCCC", detDoc("26w49-CCCCCCCCCCCCCCCCCCCCCC", "test2", "new"));
+is ($response->code, 400, "POST detection for other node rejected");
+$response = detPost("$detIndex/_doc/26w49-DDDDDDDDDDDDDDDDDDDDDD", detDoc("26w49-DDDDDDDDDDDDDDDDDDDDDD", "test", "archived"));
+is ($response->code, 400, "POST detection already triaged rejected");
+$response = detPost("$detIndex/_doc/26w49-EEEEEEEEEEEEEEEEEEEEEE", detDoc("26w49-XXXXXXXXXXXXXXXXXXXXXX", "test", "new"));
+is ($response->code, 400, "POST detection with another event.id rejected");
+$response = detPost("/tests_detections_v1-26w48/_doc/26w49-FFFFFFFFFFFFFFFFFFFFFF", detDoc("26w49-FFFFFFFFFFFFFFFFFFFFFF", "test", "new"));
+is ($response->code, 400, "POST detection in another week's index rejected");
+$response = detPost("$detIndex/_doc/26w49-GGGGGGGGGGGGGGGGGGGGGG", detDoc("26w49-GGGGGGGGGGGGGGGGGGGGGG", "test", "new", ',"x.y":1'));
+is ($response->code, 400, "POST detection with a dotted key rejected");
+$response = detPost("$detIndex/_doc/26w49-HHHHHHHHHHHHHHHHHHHHHH", detDoc("26w49-HHHHHHHHHHHHHHHHHHHHHH", "test", "new", ',"evidence":{"a.b":1}'));
+ok ($response->code == 200 || $response->code == 201, "POST detection with a dotted evidence key allowed") or diag($response->content);
+$response = detPost("$detIndex/_doc/26w49-IIIIIIIIIIIIIIIIIIIIII", '{"other":1,' . substr(detDoc("26w49-IIIIIIIIIIIIIIIIIIIIII", "test", "new"), 1));
+is ($response->code, 400, "POST detection with an unknown top level key rejected");
+my $detBadTs = detDoc("26w49-JJJJJJJJJJJJJJJJJJJJJJ", "test", "new");
+$detBadTs =~ s/2026-12-01T00:00:00.000Z/x/;
+$response = detPost("$detIndex/_doc/26w49-JJJJJJJJJJJJJJJJJJJJJJ", $detBadTs);
+is ($response->code, 400, "POST detection with a bad \@timestamp rejected");
+# The notifier's cursor is from event.created, a time Date.parse reads differently would move it
+my $detBadCreated = detDoc("26w49-NNNNNNNNNNNNNNNNNNNNNN", "test", "new");
+$detBadCreated =~ s/"created":"[^"]*"/"created":1765613000000/;
+$response = detPost("$detIndex/_doc/26w49-NNNNNNNNNNNNNNNNNNNNNN", $detBadCreated);
+is ($response->code, 400, "POST detection with an epoch millis event.created rejected");
+$detBadCreated =~ s/"created":\d+/"created":"2026-12-01T00:00:00"/;
+$response = detPost("$detIndex/_doc/26w49-NNNNNNNNNNNNNNNNNNNNNN", $detBadCreated);
+is ($response->code, 400, "POST detection with an event.created without a zone rejected");
+# The viewer's db client refuses to read a record with a prototype key, anywhere in it
+$response = detPost("$detIndex/_doc/26w49-OOOOOOOOOOOOOOOOOOOOOO", detDoc("26w49-OOOOOOOOOOOOOOOOOOOOOO", "test", "new", ',"evidence":{"__proto__":{"x":1}}'));
+is ($response->code, 400, "POST detection with a __proto__ evidence key rejected");
+$response = detPost("$detIndex/_doc/26w49-OOOOOOOOOOOOOOOOOOOOOO", detDoc("26w49-OOOOOOOOOOOOOOOOOOOOOO", "test", "new", ',"session":{"a":[{"__proto__":"x"}]}'));
+is ($response->code, 400, "POST detection with a nested __proto__ key rejected");
+$response = detPost("$detIndex/_doc/26w49-OOOOOOOOOOOOOOOOOOOOOO", detDoc("26w49-OOOOOOOOOOOOOOOOOOOOOO", "test", "new", ',"evidence":{"constructor":{"prototype":{}}}'));
+is ($response->code, 400, "POST detection with a constructor.prototype key rejected");
+$response = detPost("$detIndex/_doc/26w49-OOOOOOOOOOOOOOOOOOOOOO", detDoc("26w49-OOOOOOOOOOOOOOOOOOOOOO", "test", "new", ',"evidence":{"constructor":"x"}'));
+ok ($response->code == 200 || $response->code == 201, "POST detection with a plain constructor evidence key allowed") or diag($response->content);
+
+$response = detPost("$detIndex/_update/$detId?retry_on_conflict=3", '{"doc":{"seen":{"first":1,"last":5,"count":3,"updated":9}}}');
+is ($response->code, 200, "POST own detection seen update allowed") or diag($response->content);
+$response = detPost("$detIndex/_update/$detId", '{"doc":{"seen":{"count":3},"triage":{"status":"archived"}}}');
+is ($response->code, 400, "POST detection triage update rejected");
+$response = detPost("$detIndex/_update/$detId", '{"doc":{"seen":{"count":-1}}}');
+is ($response->code, 400, "POST detection negative count rejected");
+$response = detPost("$detIndex/_update/$detId", '{"script":{"source":"ctx._source.x=1"}}');
+is ($response->code, 400, "POST detection script update rejected");
+esPut("$detIndex/_doc/$detOther?refresh=true", detDoc($detOther, "test2", "new"));
+$response = detPost("$detIndex/_update/$detOther", '{"doc":{"seen":{"count":7}}}');
+is ($response->code, 400, "POST detection update of other node's record rejected");
+
+$response = $ArkimeTest::userAgent->get("http://test:test\@$ArkimeTest::host:7200/tests_lookups/_search?size=3000");
+is ($response->code, 200, "GET lookups for capture's shortcuts allowed");
+$response = detPost("/tests_lookups/_search", '{"size":10000,"query":{"bool":{"should":[{"bool":{"must_not":{"exists":{"field":"userId"}}}},{"term":{"userId":""}},{"term":{"locked":true}}]}}}');
+is ($response->code, 200, "POST lookups search for capture's shortcuts allowed") or diag($response->content);
+
+# Capture sends its detections in bulk, the same checks per command
+my $detBulk = "26w49-KKKKKKKKKKKKKKKKKKKKKK";
+my $detMeta = sub { my ($op, $id, $extra) = @_; return '{"' . $op . '":{"_index":"tests_detections_v1-26w49","_id":"' . $id . '"' . ($extra // "") . "}}\n"; };
+my $seenBody = qq({"doc":{"seen":{"first":1,"last":9,"count":4,"updated":9}}}\n);
+$response = bulkPost("test", $detMeta->("index", $detBulk) . detDoc($detBulk, "test", "new") . "\n" . $detMeta->("update", $detBulk, ',"retry_on_conflict":3') . $seenBody);
+is ($response->code, 200, "bulk own detection create and update allowed") or diag($response->content);
+unlike ($response->content, qr/"errors":true/, "bulk own detection create and update have no errors") or diag($response->content);
+$response = bulkPost("test", $detMeta->("index", "26w49-LLLLLLLLLLLLLLLLLLLLLL") . detDoc("26w49-LLLLLLLLLLLLLLLLLLLLLL", "test2", "new") . "\n");
+is ($response->code, 400, "bulk detection for other node rejected");
+$response = bulkPost("test", $detMeta->("index", "26w48-MMMMMMMMMMMMMMMMMMMMMM") . detDoc("26w48-MMMMMMMMMMMMMMMMMMMMMM", "test", "new") . "\n");
+is ($response->code, 400, "bulk detection in another week's index rejected");
+$response = bulkPost("test", $detMeta->("index", "26w49-PPPPPPPPPPPPPPPPPPPPPP") . detDoc("26w49-PPPPPPPPPPPPPPPPPPPPPP", "test", "new", ',"evidence":{"__proto__":{"x":1}}') . "\n");
+is ($response->code, 400, "bulk detection with a __proto__ evidence key rejected");
+$response = bulkPost("test", $detMeta->("update", $detBulk) . qq({"doc":{"seen":{"count":3},"triage":{"status":"archived"}}}\n));
+is ($response->code, 400, "bulk detection triage update rejected");
+$response = bulkPost("test", $detMeta->("index", $detId) . detDoc($detId, "test", "new") . "\n");
+like ($response->content, qr/version_conflict|already exists/, "bulk detection is create only");
+$response = bulkPost("test", $detMeta->("update", $detOther) . $seenBody);
+is ($response->code, 200, "bulk update of other node's detection dropped, not failed") or diag($response->content);
+$response = bulkPost("test", $detMeta->("index", $detOther) . detDoc($detOther, "test", "new") . "\n" . $detMeta->("update", $detOther) . $seenBody);
+like ($response->content, qr/version_conflict|already exists/, "bulk create of other node's detection id fails");
+
+esGet("/tests_detections_v1-26w49/_refresh");
+is (esGet("$detIndex/_doc/$detBulk")->{_source}{seen}{count}, 4, "bulk own detection has the update");
+my $detSaved = esGet("$detIndex/_doc/$detId")->{_source};
+is_deeply ([$detSaved->{seen}{count}, $detSaved->{triage}{status}], [3, "new"], "own detection has the update");
+is (esGet("$detIndex/_doc/$detOther")->{_source}{seen}{count}, 1, "other node's detection unchanged");
+ok (!esGet("$detIndex/_doc/26w49-PPPPPPPPPPPPPPPPPPPPPP")->{found}, "bulk detection with a __proto__ key not stored");
+esDelete($detIndex);

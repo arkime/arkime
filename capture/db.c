@@ -39,6 +39,8 @@ LOCAL const char      **geoASNOrgPath;
 
 
 int                     arkimeDbVersion = 0;
+// The cluster db's schema version, 0 when it doesn't have one, negative when it couldn't be read
+int                     arkimeClusterDbVersion = 0;
 LOCAL  uint16_t         myPid;
 extern uint32_t         pluginsCbs;
 
@@ -710,6 +712,8 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
         arkime_plugins_cb_save(session, final);
 
     arkime_parsers_call_named_func(arkime_session_save_func, session, NULL, final, NULL);
+
+    arkime_detection_session_save(session, final);
 
     /* Don't save spi data for session */
     if (session->stopSPI)
@@ -2460,6 +2464,47 @@ gboolean arkime_db_cluster_each(const char *table, ArkimeDbRow_cb func)
     return clusterDb->each(table, func);
 }
 /******************************************************************************/
+// The same without waiting: func gets every row and then done is called, on the thread
+// the db answers on and maybe before this returns
+void arkime_db_cluster_each_async(const char *table, ArkimeDbRow_cb func, ArkimeDbEachDone_cb done, gpointer uw)
+{
+    if (clusterDb->each_async) {
+        clusterDb->each_async(table, func, done, uw);
+        return;
+    }
+    done(clusterDb->each(table, func), uw);
+}
+/******************************************************************************/
+// The system ip shortcuts with these names, FALSE when they couldn't be read
+gboolean arkime_db_cluster_shortcuts(char **names, gboolean full, ArkimeDbShortcut_cb func, gpointer uw)
+{
+    if (!clusterDb->shortcuts) {
+        LOG("WARNING - This dbUrl can't hold ip shortcuts, $internal is the private address ranges and other $shortcuts match nothing");
+        return FALSE;
+    }
+    return clusterDb->shortcuts(names, full, func, uw);
+}
+/******************************************************************************/
+void arkime_db_cluster_shortcuts_async(char **names, gboolean full, ArkimeDbShortcut_cb func, ArkimeDbEachDone_cb done, gpointer uw)
+{
+    if (clusterDb->shortcuts_async) {
+        clusterDb->shortcuts_async(names, full, func, done, uw);
+        return;
+    }
+    done(clusterDb->shortcuts ? clusterDb->shortcuts(names, full, func, uw) : FALSE, uw);
+}
+/******************************************************************************/
+// One doc in a cluster db table, the json is copied
+void arkime_db_cluster_put(const char *table, const char *id, const char *json, int len)
+{
+    clusterDb->put(table, id, json, len, FALSE, ARKIME_HTTP_PRIORITY_NORMAL);
+}
+/******************************************************************************/
+void arkime_db_cluster_update(const char *table, const char *id, const char *json, int len)
+{
+    clusterDb->update(table, id, json, len, ARKIME_HTTP_PRIORITY_NORMAL);
+}
+/******************************************************************************/
 // Only allow raw JSON of the form ["name","name2"] or [], like the aliases and category arrays
 LOCAL gboolean arkime_db_field_names_array(const char *value)
 {
@@ -2708,6 +2753,22 @@ LOCAL const ArkimeDbField_t filesFields[] = {
     {"locked", "long", ARKIME_DB_INDEXED},
     {NULL, NULL, 0}
 };
+// The same layout as the viewer's detections collection
+LOCAL const ArkimeDbField_t detectionsFields[] = {
+    {"arkime.key", "keyword", ARKIME_DB_INDEXED},
+    {"rule.id", "keyword", ARKIME_DB_INDEXED},
+    {"event.severity", "short", ARKIME_DB_INDEXED},
+    {"seen.last", "long", ARKIME_DB_INDEXED_SORT},
+    {"seen.updated", "long", ARKIME_DB_INDEXED_SORT},
+    {"triage.status", "keyword", ARKIME_DB_INDEXED},
+    {NULL, NULL, 0}
+};
+// The system ip shortcuts the viewer copies from the users db
+LOCAL const ArkimeDbField_t lookupsFields[] = {
+    {"name", "keyword", ARKIME_DB_INDEXED},
+    {"system", "boolean", ARKIME_DB_INDEXED},
+    {NULL, NULL, 0}
+};
 LOCAL const ArkimeDbField_t noFields[] = {{NULL, NULL, 0}};
 LOCAL const ArkimeDbTable_t clusterTables[] = {
     {"stats", TRUE, statsFields},
@@ -2716,6 +2777,8 @@ LOCAL const ArkimeDbTable_t clusterTables[] = {
     {"fields", FALSE, noFields},
     {"sequence", FALSE, noFields},
     {"tagger", FALSE, noFields},
+    {"detections", FALSE, detectionsFields},
+    {"lookups", FALSE, lookupsFields},
     {NULL, FALSE, NULL}
 };
 /******************************************************************************/
@@ -2751,16 +2814,9 @@ LOCAL char *arkime_db_url_scheme(const char *url)
 }
 /******************************************************************************/
 // dbUrl or else elasticsearch, it holds everything sessionsDbUrl doesn't
-// A dryRun never writes, so tests:// that prints the sessions is the only dbUrl it uses
-LOCAL char *arkime_db_url()
+LOCAL char *arkime_db_real_url()
 {
     char *url = arkime_config_str(NULL, "dbUrl", NULL);
-    if (config.dryRun) {
-        if (url && g_ascii_strncasecmp(url, "tests://", 8) == 0)
-            return url;
-        g_free(url);
-        return g_strdup("dryrun://");
-    }
     if (!url)
         url = arkime_config_str(NULL, "elasticsearch", NULL);
     if (!url) {
@@ -2770,6 +2826,19 @@ LOCAL char *arkime_db_url()
         url = g_strdup("localhost:9200");
     }
     return url;
+}
+/******************************************************************************/
+// A dryRun never writes, so tests:// that prints the sessions is the only dbUrl it uses
+LOCAL char *arkime_db_url()
+{
+    if (!config.dryRun)
+        return arkime_db_real_url();
+
+    char *url = arkime_config_str(NULL, "dbUrl", NULL);
+    if (url && g_ascii_strncasecmp(url, "tests://", 8) == 0)
+        return url;
+    g_free(url);
+    return g_strdup(config.testsDb ? "tests://" : "dryrun://");
 }
 /******************************************************************************/
 // sessionsDbUrl or else dbUrl, the first url's scheme picks it
@@ -2834,6 +2903,23 @@ LOCAL void arkime_db_cluster_init()
     clusterDb = ((ArkimeClusterDbInit)str->uw)(url);
     g_free(scheme);
     g_free(url);
+
+    // A dry run that still reads the ip shortcuts from the real dbUrl, it writes nothing there
+    if (config.dryRun && arkime_config_boolean(NULL, "dryrunShortcuts", FALSE)) {
+        url = arkime_db_real_url();
+        scheme = arkime_db_url_scheme(url);
+        HASH_FIND(s_, clusterDbSchemes, scheme, str);
+        if (!str)
+            CONFIGEXIT("dbUrl scheme '%s' can't hold the cluster db", scheme);
+        const ArkimeClusterDb_t *real = ((ArkimeClusterDbInit)str->uw)(url);
+        LOCAL ArkimeClusterDb_t dryrunClusterDb;
+        dryrunClusterDb = *clusterDb;
+        dryrunClusterDb.shortcuts = real->shortcuts;
+        dryrunClusterDb.shortcuts_async = real->shortcuts_async;
+        clusterDb = &dryrunClusterDb;
+        g_free(scheme);
+        g_free(url);
+    }
 }
 /******************************************************************************/
 LOCAL  guint timers[10];

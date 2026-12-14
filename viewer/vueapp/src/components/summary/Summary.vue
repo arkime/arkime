@@ -431,7 +431,7 @@ import ControlWidget from './widgets/ControlWidget.vue';
 import { controlVariable, substituteExpression, withoutVariableParams } from './widgets/dashboardVariables';
 import SummaryChartTooltip from './SummaryChartTooltip.vue';
 import { isStreamMode, isFieldMode, isGeoFieldMode, isListMode, hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, defaultLength, allowsMultiField, allowsSplit, allowsBucketInterval, isGaugeMode, isTreeMode, isNavMode, isStaticMode, isTimelineMode, metricSlots, slotMetrics, hasLevels, allowsCompare, isMoversMode, isBoxMode, boxMetric, boxRank, showsPercent } from './widgets/viewModes';
-import { summaryRequestWidget, pageExpression, combinedExpression, widgetFields, metricLabel, widgetFullPageLink, widgetThresholds, defaultWidgetTitle, dashboardPageQuery, circleColorDbField } from './widgets/widgetData';
+import { summaryRequestWidget, setSummaryExpressions, combinedExpression, widgetFields, metricLabel, widgetFullPageLink, widgetThresholds, defaultWidgetTitle, dashboardPageQuery, circleColorDbField } from './widgets/widgetData';
 import { DEFAULT_CIRCLE_MAX_NODES } from './widgets/connectionCircle';
 import { setVisibilityProbe, recheckVisible } from './widgets/dashboardRequests';
 import FieldService from '../search/FieldService';
@@ -861,10 +861,9 @@ const buildRequestBody = (widgetDefs, cancelId, statsless = false) => {
   // a count only search
   body.noValueTotals = true;
 
-  // the global search AND the dashboard's own filter; the server ANDs each
+  // the global search, and the dashboard's own filter; the server ANDs each
   // widget's local filter on top
-  const pageExp = pageExpression(route, store);
-  if (pageExp) { body.expression = pageExp; }
+  setSummaryExpressions(route, store, body);
   body.dashboardPage = dashboardPageQuery(route); // the history logs the call as the dashboard's
 
   const routeParams = ['view', 'bounding', 'interval', 'cluster'];
@@ -1677,6 +1676,10 @@ watch(maximizedId, (id) => {
 // a widget that is removed, or a dashboard that is replaced, ends it
 watch(() => summary.value?.fields?.map(f => f.id), (ids) => {
   if (maximizedId.value && !ids?.includes(maximizedId.value)) { toggleMaximize(maximizedId.value); }
+});
+// dashboards reuse widget ids (w0, w1, ...), so another one's widget would take it over
+watch(() => route.query.dashboard, () => {
+  if (maximizedId.value) { toggleMaximize(maximizedId.value); }
 });
 
 // A copy of a widget, right after it (its menu's Duplicate), with its own id.

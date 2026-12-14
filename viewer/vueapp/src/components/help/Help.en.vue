@@ -1105,6 +1105,53 @@ SPDX-License-Identifier: Apache-2.0
         sessions, and admins cannot search more than 10,000,000 sessions (these values can be overwritten in the config).
       </p>
 
+      <template v-if="!$constants.DISABLE_DETECTIONS_UI">
+        <hr>
+
+        <!-- DETECTIONS -->
+        <h3 id="detections">
+          <v-icon icon="mdi-shield-alert-outline" />&nbsp;
+          Detections
+        </h3>
+        <p>
+          The Detections page lists the detection records raised by rules files, scripts, and Suricata.
+          A record is one detection of a rule; repeats of it while it is still open add to its count instead of making new records.
+          The page searches the time range picked in the search bar.
+        </p>
+        <dl class="dl-horizontal dl-horizontal-wide">
+          <dt>Search</dt>
+          <dd>
+            An expression over the records, for example <code>severity &gt;= medium &amp;&amp; ip == 10.0.0.0/8</code>.
+            Fields autocomplete as you type, and <v-icon icon="mdi-arrow-expand" /> opens a bigger editor.
+            It starts as <code>status != archived</code> so archived records are hidden; clear it to see every record.
+          </dd>
+          <dt>Severity</dt>
+          <dd>
+            The High, Medium, Low, and Info counts. Click one to add it to the search, for example <code>severity == high</code>.
+          </dd>
+          <dt>Records / By Rule</dt>
+          <dd>
+            Records lists each record. By Rule groups them by rule with how many records and the total count;
+            click a rule to see its records.
+          </dd>
+          <dt>Details</dt>
+          <dd>
+            Expand a record to see its rule, ruleset, category, references, vulnerabilities, MITRE ATT&amp;CK techniques,
+            scope, identifier, community ID, evidence, and triage history.
+            "View sessions" opens the Sessions page at the sessions it was raised on, and the number beside it is how many there are.
+          </dd>
+          <dt>Triage</dt>
+          <dd>
+            Select records and Escalate, Archive, or Mark New them, with an optional comment.
+            Triage is shared by everyone and needs one of the <code>detectionsTriageRoles</code> (default arkimeAdmin).
+          </dd>
+        </dl>
+        <p>
+          Sessions with a detection have the <code>detection.id</code>, <code>detection.rule</code>, and
+          <code>detection.severity</code> fields, and the Detections dashboard on the Arkime page charts them.
+        </p>
+      </template>
+
       <hr>
 
       <!-- FEATHERPRINT -->
@@ -1754,6 +1801,10 @@ SPDX-License-Identifier: Apache-2.0
           <dd>Should the user be able to view the Arkime Stats tabs</dd>
           <dt>Hide Arkime Files Page</dt>
           <dd>Should the user be able to view the Arkime Files page</dd>
+          <dt>Hide Arkime Detections</dt>
+          <dd>Should the user be able to view the Detections page. Detections aren't filtered by the forced expression</dd>
+          <dt>Hide Featherprint</dt>
+          <dd>Should the user be able to view the Featherprint page. Featherprint devices and alerts aren't filtered by the forced expression</dd>
           <dt>Hide Arkime PCAP</dt>
           <dd>When opening a session, should the user see the PCAP section</dd>
           <dt>Disable Arkime PCAP Download</dt>
@@ -1919,6 +1970,7 @@ export default {
         savedGraphs: 'Saved Graphs',
         connections: 'Connection Graphs',
         hunt: 'Hunt',
+        detections: 'Detections',
         featherprint: 'Featherprint',
         files: 'Files',
         stats: 'Stats',

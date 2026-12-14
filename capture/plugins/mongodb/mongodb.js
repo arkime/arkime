@@ -403,7 +403,9 @@ function defineCollections () {
       for (const [metricName, metric] of Object.entries(metrics)) {
         const [op, field] = Object.entries(metric)[0];
         const v = `$d.${ArkimeDb.checkField(field)}`;
-        group[`m_${ArkimeDb.checkField(metricName)}`] = { [`$${op}`]: { $cond: [{ $isNumber: v }, v, op === 'sum' ? 0 : null] } };
+        group[`m_${ArkimeDb.checkField(metricName)}`] = op === 'any'
+          ? { $min: { $cond: [{ $eq: [{ $type: v }, 'string'] }, v, null] } }
+          : { [`$${op}`]: { $cond: [{ $isNumber: v }, v, op === 'sum' ? 0 : null] } };
       }
       pipeline.push({ $group: group }, { $sort: { count: -1, _id: 1 } }, { $limit: count(size) || 1 });
       const rows = await this.#run(q, (opts) => this.coll.aggregate(pipeline, opts).toArray());

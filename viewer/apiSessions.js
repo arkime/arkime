@@ -40,6 +40,7 @@ const { pdmlTreeBuilder } = require('./tsharkPdml');
 // Replace pug's escape with the same algorithm plus {. Detail HTML must be
 // sanitized with decodeEntities:false so the &#123; survives to the client.
 const pugRuntime = require('pug-runtime');
+const DetectionAPIs = require('./apiDetections');
 const pugMatchHtmlVue = /["&<>{]/;
 pugRuntime.escape = function pugEscapeVue (_html) {
   const html = '' + _html;
@@ -3244,7 +3245,7 @@ class SessionAPIs {
    */
   static getSessionById (req, res) {
     const options = ViewerUtils.addCluster(req.query.cluster);
-    options._source = ['cert', 'dns', 'zeekintel'];
+    options._source = [...Db.SESSION_OBJECT_FIELDS];
     options.fields = ['*'];
     options.arkime_unflatten = parseInt(req.query.flatten) !== 1;
     Db.getSession(req.params.id, options, (err, session) => {
@@ -3267,11 +3268,28 @@ class SessionAPIs {
    * @returns {object} { html, info } - the detail html plus the session
    * fields the client row may not carry (rootId, communityId, packets, etc.)
    */
+  // A session's detections for its detail card, most severe first, with the record each
+  // rule raised when it can be read. A session from before the detection array has lists.
+  static async #detailDetections (session, noRecords, cluster) {
+    const det = session.detection;
+    const list = Array.isArray(det)
+      ? det.filter(o => o && typeof o === 'object' && !Array.isArray(o))
+      : [det.rule ?? []].flat().map(rule => ({ rule, severity: [det.severity].flat()[0] }));
+    const records = noRecords ? undefined : await DetectionAPIs.forSession(det.id, cluster);
+    const byId = new Map((records ?? []).map(r => [r.id, r]));
+    const byRule = new Map((records ?? []).map(r => [r.ruleId, r]));
+    return list.map(o => ({ rule: String(o.rule ?? ''), severity: Number(o.severity) || undefined, record: o.id ? byId.get(o.id) : byRule.get(o.rule) }))
+      .filter(d => d.rule)
+      .sort((a, b) => (a.severity ?? 5) - (b.severity ?? 5) ||
+        (a.record?.ruleName ?? a.rule).localeCompare(b.record?.ruleName ?? b.rule));
+  }
+
+  // --------------------------------------------------------------------------
   static getDetail (req, res) {
     const options = ViewerUtils.addCluster(req.query.cluster);
-    options._source = ['cert', 'dns', 'zeekintel'];
+    options._source = [...Db.SESSION_OBJECT_FIELDS];
     options.fields = ['*'];
-    Db.getSession(req.params.id, options, (err, session) => {
+    Db.getSession(req.params.id, options, async (err, session) => {
       if (err || !session.found) {
         console.log("Couldn't look up detail data, error for session %s Error: ", ArkimeUtil.safeStr(req.params.id), err);
         return res.serverError(500, "Couldn't look up detail data for session " + ArkimeUtil.safeStr(req.params.id), 'api.sessions.detailLookupFailed', { id: ArkimeUtil.safeStr(req.params.id) });
@@ -3296,10 +3314,16 @@ class SessionAPIs {
         basedir: '/',
         hidePackets,
         customViews: internals.customViews,
+        disableDetectionsUI: internals.disableDetectionsUI || req.user.getPermission('hideDetections') === true,
+        detections: undefined,
         reqFields: Config.headers('headers-http-request'),
         resFields: Config.headers('headers-http-response'),
         emailFields: Config.headers('headers-email')
       };
+
+      if (session.detection) {
+        locals.detections = await SessionAPIs.#detailDetections(session, locals.disableDetectionsUI, req.query.cluster);
+      }
 
       // Plugin (WISE) views render by themselves, so one that throws only loses its own card.
       // They get their own copy of session since arrayList changes it.
@@ -3332,7 +3356,7 @@ class SessionAPIs {
             'template', 'button',
             // Vuetify components used in the pug session-detail
             'v-menu', 'v-list', 'v-list-item', 'v-divider', 'v-btn',
-            'v-alert', 'v-icon',
+            'v-alert', 'v-icon', 'v-chip',
             // Arkime / app components
             'arkime-toast', 'arkime-session-field', 'arkime-tag-sessions',
             'arkime-export-pcap', 'arkime-remove-data',
@@ -3348,9 +3372,12 @@ class SessionAPIs {
               'src-col-tip', 'dst-col-tip', 'dstcol', 'srccol',
               'clickable-label', 'clickable-label-menu', 'detail-field',
               'tag-list', 'session-card-title', 'no-wrap', 'str', 'bytes',
+              'session-detection', 'session-detection-head', 'session-detection-name',
+              'session-detection-sev', 'session-detection-body',
+              'session-detection-message', 'session-detection-rule',
               // Vuetify spacing/utility classes used inside the pug
               'cursor-pointer',
-              'mb-2', 'mt-2', 'me-1', 'me-5', 'ms-1', 'ms-auto',
+              'mb-2', 'mt-1', 'mt-2', 'me-1', 'me-5', 'ms-1', 'ms-auto',
               'float-end', 'small',
               // Shared toolbar styling -- matches the .arkime-pcap-toolbar
               // bar used by the Packets + tshark toolbars in SessionDetail.vue
@@ -3382,7 +3409,7 @@ class SessionAPIs {
               'text', ':text', 'suffix', 'columns',
               // Vuetify component props (v-btn, v-menu, v-list, v-alert, v-icon)
               'variant', 'size', 'density', 'activator', 'location',
-              'icon', 'prepend-icon', 'append-icon'
+              'icon', 'prepend-icon', 'append-icon', 'color'
             ]
           }
         });
@@ -3977,6 +4004,7 @@ class SessionAPIs {
         order: w.order === 'asc' ? 'asc' : (w.order === 'desc' ? 'desc' : defaultOrder),
         orderBy: w.orderBy === 'key' ? 'key' : 'value',
         expression: ArkimeUtil.isString(w.expression) && w.expression.length > 0 ? w.expression : undefined,
+        dashboardExpression: ArkimeUtil.isString(w.dashboardExpression) && w.dashboardExpression.length > 0 ? w.dashboardExpression : undefined,
         // viewMode/metricType are owned by the client; the response only echoes
         // sensible field-based defaults for the legacy fields-string callers.
         viewMode: metadata.viewMode,
@@ -4562,18 +4590,21 @@ class SessionAPIs {
       // cache) one base query per distinct combined expression so widgets that share
       // a filter — or use none — don't rebuild the query.
       const queryCache = new Map();
-      const globalExpression = req.query.expression;
+      const and = (a, b) => a && b ? `(${a}) && (${b})` : (a || b);
 
       // the base query (shared, never changed) for a widget's local filter;
-      // widgets with the same filter share one build
-      const widgetBaseQuery = (expression) => {
-        if (!expression) { return query; } // reuse the global base query
-        const combined = globalExpression ? `(${globalExpression}) && (${expression})` : expression;
-        if (!queryCache.has(combined)) {
-          const override = { ...req.query, expression: combined };
-          queryCache.set(combined, BuildQuery.buildPromise(req, override).then(built => built.query));
+      // widgets with the same filter share one build. A dashboard's widget
+      // filters only use system shortcuts, like its own filter
+      const widgetBaseQuery = (spec) => {
+        if (!spec.expression && !spec.dashboardExpression) { return query; } // reuse the global base query
+        const expression = and(req.query.expression, spec.expression);
+        const dashboardExpression = and(req.query.dashboardExpression, spec.dashboardExpression);
+        const key = JSON.stringify([expression, dashboardExpression]);
+        if (!queryCache.has(key)) {
+          const override = { ...req.query, expression, dashboardExpression };
+          queryCache.set(key, BuildQuery.buildPromise(req, override).then(built => built.query));
         }
-        return queryCache.get(combined);
+        return queryCache.get(key);
       };
 
       // A widget asked for twice (the same search but for its id: a ${var}
@@ -4610,7 +4641,7 @@ class SessionAPIs {
             return;
           }
 
-          const wquery = structuredClone(await widgetBaseQuery(spec.expression));
+          const wquery = structuredClone(await widgetBaseQuery(spec));
           wquery._source = false;
           wquery.size = 0;
           delete wquery.sort;

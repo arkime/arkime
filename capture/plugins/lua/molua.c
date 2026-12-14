@@ -67,6 +67,106 @@ LOCAL int M_expression_to_fieldId(lua_State *L)
     return 1;
 }
 /******************************************************************************/
+// Every packet thread interpreter loads the same scripts in the same order, so the
+// Nth Arkime.on in each is the same subscription, added to the event once.
+typedef struct {
+    char     *name;
+    int       ref[ARKIME_MAX_PACKET_THREADS];
+} MoluaEventSub_t;
+
+LOCAL GPtrArray *eventSubs;
+LOCAL int        eventSubCount[ARKIME_MAX_PACKET_THREADS];
+
+/******************************************************************************/
+LOCAL void molua_event_cb(ArkimeSession_t *session, int UNUSED(event), const ArkimeEventArg_t *args, int nargs, void *uw)
+{
+    MoluaEventSub_t *sub = uw;
+    lua_State       *L = Ls[session->thread];
+
+    // This thread's script didn't subscribe, its scripts can differ by a condition
+    if (!sub->ref[session->thread])
+        return;
+
+    lua_rawgeti(L, LUA_REGISTRYINDEX, sub->ref[session->thread]);
+    molua_pushArkimeSession(L, session);
+    // Every argument in the event's order, lua drops the ones the function doesn't take
+    for (int i = 0; i < nargs; i++) {
+        if (args[i].type == 'i')
+            lua_pushinteger(L, args[i].num);
+        else
+            lua_pushlstring(L, args[i].str, args[i].len);
+    }
+
+    if (lua_pcall(L, 1 + nargs, 0, 0) != 0) {
+        LOG_RATE(60, "ERROR - lua handler for event '%s' failed, skipping: %s", sub->name, lua_tostring(L, -1));
+        lua_pop(L, 1);
+    }
+}
+/******************************************************************************/
+// Arkime.on(event, [filters table,] function(session, <event arguments in order>))
+LOCAL int M_on(lua_State *L)
+{
+    const int top = lua_gettop(L);
+    if (top < 2 || top > 3 || lua_type(L, 1) != LUA_TSTRING || !lua_isfunction(L, top) || lua_iscfunction(L, top) || (top == 3 && !lua_istable(L, 2))) {
+        return luaL_error(L, "usage: <event> [<filters table>] <function>");
+    }
+
+    if (!molua_loading) {
+        return luaL_error(L, "on can only be called at start up");
+    }
+
+    // Reader interpreters load the scripts too but don't see sessions
+    const int thread = molua_packet_thread(L);
+    if (thread < 0)
+        return 0;
+
+    const char      *name = lua_tostring(L, 1);
+    const guint      n = eventSubCount[thread];
+    MoluaEventSub_t *sub;
+
+    if (!eventSubs)
+        eventSubs = g_ptr_array_new();
+
+    if (n < eventSubs->len) {
+        sub = g_ptr_array_index(eventSubs, n);
+        if (strcmp(sub->name, name) != 0)
+            return luaL_error(L, "event subscriptions must be the same in every packet thread, got '%s' where the first thread had '%s'", name, sub->name);
+    } else {
+        // Copied, a number converted to a string is only on the stack
+        char       *filterArgs[ARKIME_EVENT_MAX_FILTERS];
+        char       *filterValues[ARKIME_EVENT_MAX_FILTERS];
+        int         numFilters = 0;
+
+        if (top == 3) {
+            lua_pushnil(L);
+            while (lua_next(L, 2)) {
+                if (numFilters >= ARKIME_EVENT_MAX_FILTERS)
+                    return luaL_error(L, "at most %d filters for an event", ARKIME_EVENT_MAX_FILTERS);
+                if (lua_type(L, -2) != LUA_TSTRING || !lua_isstring(L, -1))
+                    return luaL_error(L, "filters must be argument name = string or number");
+                filterArgs[numFilters] = g_strdup(lua_tostring(L, -2));
+                filterValues[numFilters] = g_strdup(lua_tostring(L, -1));
+                numFilters++;
+                lua_pop(L, 1);
+            }
+        }
+
+        sub = ARKIME_TYPE_ALLOC0(MoluaEventSub_t);
+        sub->name = g_strdup(name);
+        g_ptr_array_add(eventSubs, sub);
+        arkime_event_subscribe(name, numFilters, (const char **)filterArgs, (const char **)filterValues, molua_event_cb, sub);
+        for (int f = 0; f < numFilters; f++) {
+            g_free(filterArgs[f]);
+            g_free(filterValues[f]);
+        }
+    }
+
+    lua_pushvalue(L, top);
+    sub->ref[thread] = luaL_ref(L, LUA_REGISTRYINDEX);
+    eventSubCount[thread]++;
+    return 0;
+}
+/******************************************************************************/
 LOCAL int M_field_define(lua_State *L)
 {
     if (lua_gettop(L) != 2 || !lua_isstring(L, 1) || !lua_isstring(L, 2)) {
@@ -127,6 +227,71 @@ gboolean molua_is_first(lua_State *L)
     return molua_main_state(L) == Ls[0];
 }
 /******************************************************************************/
+// Arkime.nets("$internal;192.0.2.0/24") for session:in_nets, ips, cidrs and ip shortcuts
+LOCAL int M_nets(lua_State *L)
+{
+    if (!molua_loading) {
+        return luaL_error(L, "nets can only be called at start up");
+    }
+
+    lua_pushlightuserdata(L, arkime_nets_get(luaL_checkstring(L, 1)));
+    return 1;
+}
+/******************************************************************************/
+// A lua value as a detection spec value, a table is a list
+LOCAL void molua_spec_value(lua_State *L, int index, GString *spec)
+{
+    if (lua_type(L, index) == LUA_TBOOLEAN) {
+        g_string_append(spec, lua_toboolean(L, index) ? "true" : "false");
+    } else if (lua_type(L, index) == LUA_TTABLE) {
+        const lua_Integer n = luaL_len(L, index);
+        for (lua_Integer i = 1; i <= n; i++) {
+            lua_geti(L, index, i);
+            if (i > 1)
+                g_string_append_c(spec, ',');
+            g_string_append(spec, luaL_tolstring(L, -1, NULL));
+            lua_pop(L, 2);
+        }
+    } else {
+        g_string_append(spec, luaL_tolstring(L, index, NULL));
+        lua_pop(L, 1);
+    }
+}
+/******************************************************************************/
+// Arkime.detection_define("id", {name=, severity=, category=, cve=, mitre=, scope=, suppress=, ...})
+// or with the spec string, returns the rule for session:detect
+LOCAL int M_counter(lua_State *L)
+{
+    lua_pushinteger(L, arkime_counter_define(luaL_checkstring(L, 1), luaL_checkinteger(L, 2), luaL_optinteger(L, 3, 0)));
+    return 1;
+}
+/******************************************************************************/
+LOCAL int M_detection_define(lua_State *L)
+{
+    const char *id = luaL_checkstring(L, 1);
+
+    if (lua_type(L, 2) != LUA_TTABLE) {
+        lua_pushinteger(L, arkime_detection_define(id, luaL_optstring(L, 2, "")));
+        return 1;
+    }
+
+    GString *spec = g_string_new(NULL);
+    lua_pushnil(L);
+    while (lua_next(L, 2)) {
+        if (lua_type(L, -2) == LUA_TSTRING) {
+            if (spec->len)
+                g_string_append_c(spec, ';');
+            g_string_append_printf(spec, "%s:", lua_tostring(L, -2));
+            molua_spec_value(L, lua_gettop(L), spec);
+        }
+        lua_pop(L, 1);
+    }
+    const int rule = arkime_detection_define(id, spec->str);
+    g_string_free(spec, TRUE);
+    lua_pushinteger(L, rule);
+    return 1;
+}
+/******************************************************************************/
 LOCAL void luaopen_arkime(lua_State *L)
 {
     static const struct luaL_Reg methods[] = {
@@ -138,6 +303,10 @@ LOCAL void luaopen_arkime(lua_State *L)
         {"field_get", M_expression_to_fieldId},
         {"field_define", M_field_define},
         {"config", M_config},
+        {"on", M_on},
+        {"nets", M_nets},
+        {"detection_define", M_detection_define},
+        {"counter", M_counter},
         { NULL, NULL }
     };
 
@@ -225,22 +394,11 @@ LOCAL uint32_t molua_reader_thread_exit(int thread, void UNUSED(*uw), void UNUSE
     return 0;
 }
 /******************************************************************************/
-LOCAL int molua_parser_load(const char *path)
-{
-    return molua_load_file(path);
-}
-/******************************************************************************/
-LOCAL int molua_plugin_load(const char *path)
-{
-    return molua_load_file(path);
-}
-/******************************************************************************/
 void arkime_plugin_init()
 {
     molua_pluginIndex = arkime_plugins_register("lua", TRUE);
 
-    arkime_parsers_register_load_extension(".lua", molua_parser_load);
-    arkime_plugins_register_load_extension(".lua", molua_plugin_load);
+    arkime_register_load_extension(".lua", molua_load_file);
 
     filesLoaded = g_ptr_array_new_with_free_func(g_free);
 

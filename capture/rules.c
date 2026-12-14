@@ -53,10 +53,13 @@ typedef struct {
     struct bpf_program  *bpfp[ARKIME_DLT_MAX];       // Per-DLT compiled bpf; atomic pointers, rebuilt on recompile, old defer-freed
     ArkimeFieldOps_t     ops;                        // Ops to run on match
     ArkimeRulesV2Prog_t *prog;                       // Compiled expression or fields:, NULL for bpf rules
-    uint64_t             matched;                    // How many times was matched
+    char                *detectMessage;
+    int                  detection;                  // detect: rule + 1, 0 for none
     uint8_t              saveFlags;                  // When to save for beforeSave
     uint8_t              log;                        // should we log or not
     uint8_t              setRule;                    // This is a set rule type
+    // Every packet thread increments it, so it gets its own line away from the fields they read
+    ARKIME_CACHE_ALIGN uint64_t matched;
 } ArkimeRule_t;
 
 /* All the information about the rules.  To support reloading while running
@@ -69,6 +72,23 @@ typedef struct {
  * that we need to eval.
  */
 typedef struct {
+    uint32_t               min;
+    uint32_t               max;
+    GArray                *rules;
+} ArkimeRulesGuardRange_t;
+
+// The rules of a stage that can only match some ips or ports, by number in rules[type].
+// [0] is the src side, [1] the dst side.
+typedef struct {
+    patricia_tree_t       *tree4[2];   // data is a GArray of rule numbers
+    patricia_tree_t       *tree6[2];
+    GHashTable            *ports[2];   // port -> GArray of rule numbers
+    GArray                *ranges[2];  // ArkimeRulesGuardRange_t
+    GArray                *always;     // rule numbers without guards, in order
+    int                    guarded;
+} ArkimeRulesGuards_t;
+
+typedef struct {
     GHashTable            *fieldsHash[ARKIME_FIELDS_MAX];
     patricia_tree_t       *fieldsTree4[ARKIME_FIELDS_MAX];
     patricia_tree_t       *fieldsTree6[ARKIME_FIELDS_MAX];
@@ -76,11 +96,14 @@ typedef struct {
     GPtrArray             *fieldsAny[ARKIME_FIELDS_MAX];   // expression rules to check on any new value
 
     GPtrArray             *rules[ARKIME_RULE_TYPE_NUM];
+    ArkimeRulesGuards_t   *guards[ARKIME_RULE_TYPE_NUM];  // sessionSetup, afterClassify and beforeSave
 } ArkimeRulesInfo_t;
 
-LOCAL ArkimeRulesInfo_t    current;
+LOCAL ArkimeRulesInfo_t   *current;   // Packet threads load it once per call, a reload swaps it and frees the old later
 LOCAL ArkimeRulesInfo_t    loading;
 LOCAL char               **rulesFiles;
+LOCAL char               **rulesLoaded;    // The files the last load read, a shortcut change loads them again
+LOCAL char               **disabledDetections;
 
 extern ArkimeFileInfo_t    fileInfo[256];
 
@@ -119,14 +142,15 @@ LOCAL void arkime_rules_parser_free_node(YamlNode_t *node)
     ARKIME_TYPE_FREE(YamlNode_t, node);
 }
 /******************************************************************************/
-LOCAL YamlNode_t *arkime_rules_parser_add_node(YamlNode_t *parent, char *key, char *value)
+// expand turns a value of ${name} into that config value, Sigma values are literal
+LOCAL YamlNode_t *arkime_rules_parser_add_node(YamlNode_t *parent, char *key, char *value, gboolean expand)
 {
     YamlNode_t *node = ARKIME_TYPE_ALLOC(YamlNode_t);
     node->key = key;
 
     if (!value || value == YAML_NODE_SEQUENCE_VALUE)
         node->value = value;
-    else if (value[0] == '$' && value[1] == '{' && value[strlen(value) - 1] == '}') {
+    else if (expand && value[0] == '$' && value[1] == '{' && value[strlen(value) - 1] == '}') {
         value[strlen(value) - 1] = 0;
         char *config_value = arkime_config_str(NULL, value + 2, NULL);
         if (!config_value)
@@ -155,7 +179,7 @@ LOCAL YamlNode_t *arkime_rules_parser_add_node(YamlNode_t *parent, char *key, ch
     return node;
 }
 /******************************************************************************/
-LOCAL YamlNode_t *arkime_rules_parser_parse_yaml(char *filename, YamlNode_t *parent, yaml_parser_t *parser, gboolean sequence)
+LOCAL YamlNode_t *arkime_rules_parser_parse_yaml(char *filename, YamlNode_t *parent, yaml_parser_t *parser, gboolean sequence, gboolean expand)
 {
 
     char *key = NULL;
@@ -182,9 +206,9 @@ LOCAL YamlNode_t *arkime_rules_parser_parse_yaml(char *filename, YamlNode_t *par
 #endif
 
             if (sequence) {
-                arkime_rules_parser_add_node(parent, g_strdup((gchar *)event.data.scalar.value), YAML_NODE_SEQUENCE_VALUE);
+                arkime_rules_parser_add_node(parent, g_strdup((gchar *)event.data.scalar.value), YAML_NODE_SEQUENCE_VALUE, expand);
             } else if (key) {
-                arkime_rules_parser_add_node(parent, key, g_strdup((gchar *)event.data.scalar.value));
+                arkime_rules_parser_add_node(parent, key, g_strdup((gchar *)event.data.scalar.value), expand);
                 key = NULL;
             } else {
                 key = g_strdup((gchar *)event.data.scalar.value);
@@ -193,12 +217,14 @@ LOCAL YamlNode_t *arkime_rules_parser_parse_yaml(char *filename, YamlNode_t *par
         case YAML_SEQUENCE_START_EVENT:
         case YAML_MAPPING_START_EVENT:
             if (parent == NULL) {
-                parent = node = arkime_rules_parser_add_node(NULL, g_strdup("root"), NULL);
+                // One document, the next call reads the next one
+                parent = node = arkime_rules_parser_add_node(NULL, g_strdup("root"), NULL, expand);
+                done = 1;
             } else {
-                node = arkime_rules_parser_add_node(parent, key, NULL);
+                node = arkime_rules_parser_add_node(parent, key, NULL, expand);
             }
             key = NULL;
-            if (arkime_rules_parser_parse_yaml(filename, node, parser, event.type == YAML_SEQUENCE_START_EVENT) == NULL)
+            if (arkime_rules_parser_parse_yaml(filename, node, parser, event.type == YAML_SEQUENCE_START_EVENT, expand) == NULL)
                 return NULL;
 
             break;
@@ -211,6 +237,8 @@ LOCAL YamlNode_t *arkime_rules_parser_parse_yaml(char *filename, YamlNode_t *par
         yaml_event_delete(&event);
     }
 
+    // A scalar with no value after it, such as an empty document
+    g_free(key);
     return parent;
 }
 /******************************************************************************/
@@ -528,8 +556,9 @@ LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
         CONFIGEXIT("%s: Only one of bpf, fields, or expressions can be set for rule '%s'", filename, name);
 
     GPtrArray  *ops = arkime_rules_parser_get_values(parent, "ops");
-    if (!ops)
-        CONFIGEXIT("%s: ops required for rule '%s'", filename, name);
+    GPtrArray  *detect = arkime_rules_parser_get_values(parent, "detect");
+    if (!ops && !detect)
+        CONFIGEXIT("%s: ops or detect required for rule '%s'", filename, name);
 
     char *log = arkime_rules_parser_get_value(parent, "log");
 
@@ -569,7 +598,7 @@ LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
     }
 
 
-    ArkimeRule_t *rule = ARKIME_TYPE_ALLOC0(ArkimeRule_t);
+    ArkimeRule_t *rule = ARKIME_TYPE_ALLOC0_ALIGNED(ArkimeRule_t);
     g_ptr_array_add(loading.rules[type], rule);
     rule->name = g_strdup(name);
     rule->filename = g_strdup(filename);
@@ -640,8 +669,42 @@ LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
         rule->prog = arkime_rulesv2_fields_compile(builder, filename, rule->name, type);
     }
 
-    arkime_field_ops_init(&rule->ops, ops->len, ARKIME_FIELD_OPS_FLAGS_COPY);
-    for (int i = 0; i < (int)ops->len; i++) {
+    if (detect) {
+        // The detection's id is detect: id or the rule's name, its other keys are its spec
+        GString    *spec = g_string_new(NULL);
+        const char *id = NULL;
+        gboolean    named = FALSE;
+        for (int i = 0; i < (int)detect->len; i++) {
+            const YamlNode_t *node = g_ptr_array_index(detect, i);
+            if (!node->value || node->value == YAML_NODE_SEQUENCE_VALUE)
+                CONFIGEXIT("%s: detect %s for rule '%s' must be a value", filename, node->key, name);
+            if (strchr(node->value, ';'))
+                CONFIGEXIT("%s: detect %s for rule '%s' can't have a ;", filename, node->key, name);
+            if (strcmp(node->key, "id") == 0)
+                id = node->value;
+            else if (strcmp(node->key, "message") == 0)
+                rule->detectMessage = g_strdup(node->value);
+            else {
+                named |= strcmp(node->key, "name") == 0;
+                g_string_append_printf(spec, "%s%s:%s", spec->len ? ";" : "", node->key, node->value);
+            }
+        }
+        if (!named)
+            g_string_append_printf(spec, "%sname:%s", spec->len ? ";" : "", name);
+        char *ruleId = g_strdup(id ? id : name);
+        if (!id) {
+            for (char *c = ruleId; *c; c++) {
+                if (!g_ascii_isalnum(*c) && *c != '.' && *c != '_' && *c != '-' && *c != ':')
+                    *c = '-';
+            }
+        }
+        rule->detection = arkime_detection_define_rules(ruleId, spec->str) + 1;
+        g_free(ruleId);
+        g_string_free(spec, TRUE);
+    }
+
+    arkime_field_ops_init(&rule->ops, ops ? ops->len : 0, ARKIME_FIELD_OPS_FLAGS_COPY);
+    for (int i = 0; ops && i < (int)ops->len; i++) {
         YamlNode_t *node = g_ptr_array_index(ops, i);
         int pos = arkime_field_by_exp(node->key);
         if (pos == -1)
@@ -655,6 +718,28 @@ typedef struct {
     YamlNode_t *node;
 } ArkimeRulePending_t;
 
+LOCAL void arkime_rules_pending_add(char *filename, YamlNode_t *node, const char *name, gboolean isDisabled, GPtrArray *pending)
+{
+    for (guint p = 0; p < pending->len;) {
+        ArkimeRulePending_t *prev = g_ptr_array_index(pending, p);
+        if (prev->filename == filename || strcmp(arkime_rules_parser_get_value(prev->node, "name"), name) != 0) {
+            p++;
+            continue;
+        }
+        LOG("%s: rule '%s' %s the one from %s", filename, name, isDisabled ? "disables" : "replaces", prev->filename);
+        ARKIME_TYPE_FREE(ArkimeRulePending_t, prev);
+        g_ptr_array_remove_index(pending, p);
+    }
+
+    if (isDisabled)
+        return;
+
+    ArkimeRulePending_t *rp = ARKIME_TYPE_ALLOC0(ArkimeRulePending_t);
+    rp->filename = filename;
+    rp->node = node;
+    g_ptr_array_add(pending, rp);
+}
+/******************************************************************************/
 /* Collect the rules of one file. A rule with the same name as ones collected from earlier
  * files replaces them, so files loaded later (user files after default.*) override earlier
  * ones. A rule with just name: and disabled: true removes them instead. Rules in the same
@@ -683,27 +768,166 @@ LOCAL void arkime_rules_parser_load_file(char *filename, YamlNode_t *parent, GPt
             CONFIGEXIT("%s: name required for rule", filename);
 
         const char *disabled = arkime_rules_parser_get_value(node, "disabled");
-        gboolean isDisabled = disabled && strcasecmp(disabled, "true") == 0;
-
-        for (guint p = 0; p < pending->len;) {
-            ArkimeRulePending_t *prev = g_ptr_array_index(pending, p);
-            if (prev->filename == filename || strcmp(arkime_rules_parser_get_value(prev->node, "name"), name) != 0) {
-                p++;
-                continue;
-            }
-            LOG("%s: rule '%s' %s the one from %s", filename, name, isDisabled ? "disables" : "replaces", prev->filename);
-            ARKIME_TYPE_FREE(ArkimeRulePending_t, prev);
-            g_ptr_array_remove_index(pending, p);
-        }
-
-        if (isDisabled)
-            continue;
-
-        ArkimeRulePending_t *rp = ARKIME_TYPE_ALLOC0(ArkimeRulePending_t);
-        rp->filename = filename;
-        rp->node = node;
-        g_ptr_array_add(pending, rp);
+        arkime_rules_pending_add(filename, node, name, disabled && strcasecmp(disabled, "true") == 0, pending);
     }
+}
+/******************************************************************************/
+LOCAL void arkime_rules_guard_add(GArray **array, uint32_t r)
+{
+    if (!*array)
+        *array = g_array_new(FALSE, FALSE, sizeof(uint32_t));
+    // A rule with several guards on one value is only added once
+    if ((*array)->len == 0 || g_array_index(*array, uint32_t, (*array)->len - 1) != r)
+        g_array_append_val(*array, r);
+}
+/******************************************************************************/
+LOCAL void arkime_rules_guards_free_array(gpointer data)
+{
+    g_array_free(data, TRUE);
+}
+/******************************************************************************/
+LOCAL ArkimeRulesGuards_t *arkime_rules_guards_build(const GPtrArray *rules)
+{
+    ArkimeRulesGuards_t *g = ARKIME_TYPE_ALLOC0(ArkimeRulesGuards_t);
+    g->always = g_array_new(FALSE, FALSE, sizeof(uint32_t));
+
+    for (uint32_t r = 0; r < rules->len; r++) {
+        const ArkimeRule_t *rule = g_ptr_array_index(rules, r);
+        const ArkimeRulesV2Trigger_t *guards;
+        const int num = rule->prog ? arkime_rulesv2_guards(rule->prog, &guards) : -1;
+        if (num < 0) {
+            g_array_append_val(g->always, r);
+            continue;
+        }
+        // num == 0 is a rule that is never true, it isn't run
+        g->guarded++;
+        for (int i = 0; i < num; i++) {
+            const ArkimeRulesV2Trigger_t *guard = &guards[i];
+            const int side = guard->field == dstIpField || guard->field == dstPortField;
+            switch (guard->kind) {
+            case ARKIME_RULESV2_TRIGGER_CIDR: {
+                patricia_tree_t **tree = guard->family == 4 ? &g->tree4[side] : &g->tree6[side];
+                if (!*tree)
+                    *tree = New_Patricia(guard->family == 4 ? 32 : 128);
+                patricia_node_t *node = make_and_lookup(*tree, guard->str);
+                arkime_rules_guard_add((GArray **)&node->data, r);
+                break;
+            }
+            case ARKIME_RULESV2_TRIGGER_INT: {
+                if (!g->ports[side])
+                    g->ports[side] = g_hash_table_new_full(NULL, NULL, NULL, arkime_rules_guards_free_array);
+                GArray *array = g_hash_table_lookup(g->ports[side], GUINT_TO_POINTER((uint32_t)guard->imin));
+                const gboolean isNew = !array;
+                arkime_rules_guard_add(&array, r);
+                if (isNew)
+                    g_hash_table_insert(g->ports[side], GUINT_TO_POINTER((uint32_t)guard->imin), array);
+                break;
+            }
+            case ARKIME_RULESV2_TRIGGER_INT_RANGE: {
+                if (!g->ranges[side])
+                    g->ranges[side] = g_array_new(FALSE, FALSE, sizeof(ArkimeRulesGuardRange_t));
+                ArkimeRulesGuardRange_t range = {(uint32_t)guard->imin, (uint32_t)guard->imax, NULL};
+                arkime_rules_guard_add(&range.rules, r);
+                g_array_append_val(g->ranges[side], range);
+                break;
+            }
+            default:
+                break;
+            }
+        }
+    }
+    return g;
+}
+/******************************************************************************/
+LOCAL void arkime_rules_guards_free(ArkimeRulesGuards_t *g)
+{
+    if (!g)
+        return;
+    for (int side = 0; side < 2; side++) {
+        if (g->tree4[side])
+            Destroy_Patricia(g->tree4[side], arkime_rules_guards_free_array);
+        if (g->tree6[side])
+            Destroy_Patricia(g->tree6[side], arkime_rules_guards_free_array);
+        if (g->ports[side])
+            g_hash_table_destroy(g->ports[side]);
+        if (g->ranges[side]) {
+            for (guint i = 0; i < g->ranges[side]->len; i++)
+                g_array_free(g_array_index(g->ranges[side], ArkimeRulesGuardRange_t, i).rules, TRUE);
+            g_array_free(g->ranges[side], TRUE);
+        }
+    }
+    g_array_free(g->always, TRUE);
+    ARKIME_TYPE_FREE(ArkimeRulesGuards_t, g);
+}
+/******************************************************************************/
+LOCAL int arkime_rules_uint32_cmp(gconstpointer a, gconstpointer b)
+{
+    const uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b;
+    return x < y ? -1 : x > y;
+}
+/******************************************************************************/
+LOCAL void arkime_rules_candidates_ip(GArray *cands, patricia_tree_t *tree4, patricia_tree_t *tree6, const struct in6_addr *ip)
+{
+    patricia_node_t *nodes[PATRICIA_MAXBITS + 1];
+    int cnt = 0;
+    if (IN6_IS_ADDR_V4MAPPED(ip)) {
+        if (tree4)
+            cnt = patricia_search_all2(tree4, ((u_char *)ip->s6_addr) + 12, 32, nodes, PATRICIA_MAXBITS + 1);
+    } else if (tree6) {
+        cnt = patricia_search_all2(tree6, (u_char *)ip->s6_addr, 128, nodes, PATRICIA_MAXBITS + 1);
+    }
+    for (int i = 0; i < cnt; i++) {
+        const GArray *rules = nodes[i]->data;
+        g_array_append_vals(cands, rules->data, rules->len);
+    }
+}
+/******************************************************************************/
+LOCAL void arkime_rules_candidates_port(GArray *cands, const ArkimeRulesGuards_t *g, int side, uint32_t port)
+{
+    if (g->ports[side]) {
+        const GArray *rules = g_hash_table_lookup(g->ports[side], GUINT_TO_POINTER(port));
+        if (rules)
+            g_array_append_vals(cands, rules->data, rules->len);
+    }
+    if (g->ranges[side]) {
+        for (guint i = 0; i < g->ranges[side]->len; i++) {
+            const ArkimeRulesGuardRange_t *range = &g_array_index(g->ranges[side], ArkimeRulesGuardRange_t, i);
+            if (port >= range->min && port <= range->max)
+                g_array_append_vals(cands, range->rules->data, range->rules->len);
+        }
+    }
+}
+/******************************************************************************/
+LOCAL GArray *candBufs[ARKIME_RULE_TYPE_NUM][ARKIME_MAX_PACKET_THREADS];
+
+/* The rule numbers of a stage that could match the session, in file order. NULL when
+ * no rule of the stage has guards, then every rule runs. */
+LOCAL const GArray *arkime_rules_candidates(const ArkimeRulesGuards_t *g, const ArkimeSession_t *session, GArray **buf)
+{
+    if (!g || g->guarded == 0)
+        return NULL;
+    if (!*buf)
+        *buf = g_array_sized_new(FALSE, FALSE, sizeof(uint32_t), 64);
+    GArray *cands = *buf;
+    g_array_set_size(cands, 0);
+
+    g_array_append_vals(cands, g->always->data, g->always->len);
+    const guint always = cands->len;
+    arkime_rules_candidates_ip(cands, g->tree4[0], g->tree6[0], &session->addr1);
+    arkime_rules_candidates_ip(cands, g->tree4[1], g->tree6[1], &session->addr2);
+    arkime_rules_candidates_port(cands, g, 0, session->port1);
+    arkime_rules_candidates_port(cands, g, 1, session->port2);
+
+    if (cands->len > always) {
+        g_array_sort(cands, arkime_rules_uint32_cmp);
+        guint o = 1;
+        for (guint i = 1; i < cands->len; i++) {
+            if (g_array_index(cands, uint32_t, i) != g_array_index(cands, uint32_t, o - 1))
+                g_array_index(cands, uint32_t, o++) = g_array_index(cands, uint32_t, i);
+        }
+        g_array_set_size(cands, o);
+    }
+    return cands;
 }
 /******************************************************************************/
 LOCAL void arkime_rules_load_complete()
@@ -721,7 +945,7 @@ LOCAL void arkime_rules_load_complete()
     gint start_pos;
     if (bpfs) {
         for (int i = 0; bpfs[i]; i++) {
-            ArkimeRule_t *rule = ARKIME_TYPE_ALLOC0(ArkimeRule_t);
+            ArkimeRule_t *rule = ARKIME_TYPE_ALLOC0_ALIGNED(ArkimeRule_t);
             g_ptr_array_add(loading.rules[ARKIME_RULE_TYPE_SESSION_SETUP], rule);
             rule->filename = g_strdup("dontSaveBPFs");
             arkime_field_ops_init(&rule->ops, 1, ARKIME_FIELD_OPS_FLAGS_COPY);
@@ -747,7 +971,7 @@ LOCAL void arkime_rules_load_complete()
     pos = arkime_field_by_exp("_minPacketsBeforeSavingSPI");
     if (bpfs) {
         for (int i = 0; bpfs[i]; i++) {
-            ArkimeRule_t *rule = ARKIME_TYPE_ALLOC0(ArkimeRule_t);
+            ArkimeRule_t *rule = ARKIME_TYPE_ALLOC0_ALIGNED(ArkimeRule_t);
             g_ptr_array_add(loading.rules[ARKIME_RULE_TYPE_SESSION_SETUP], rule);
             rule->filename = g_strdup("minPacketsSaveBPFs");
             arkime_field_ops_init(&rule->ops, 1, ARKIME_FIELD_OPS_FLAGS_COPY);
@@ -770,8 +994,14 @@ LOCAL void arkime_rules_load_complete()
     }
     g_regex_unref(regex);
 
-    memcpy(&current, &loading, sizeof(loading));
+    const int guardTypes[] = {ARKIME_RULE_TYPE_SESSION_SETUP, ARKIME_RULE_TYPE_AFTER_CLASSIFY, ARKIME_RULE_TYPE_BEFORE_SAVE};
+    for (int i = 0; i < 3; i++)
+        loading.guards[guardTypes[i]] = arkime_rules_guards_build(loading.rules[guardTypes[i]]);
+
+    ArkimeRulesInfo_t *next = ARKIME_TYPE_ALLOC(ArkimeRulesInfo_t);
+    memcpy(next, &loading, sizeof(loading));
     memset(&loading, 0, sizeof(loading));
+    ARKIME_THREAD_ATOMIC_STORE(current, next);
 
     // Precompile each rule's bpf for every supported DLT now that current is set.
     arkime_rules_recompile();
@@ -806,6 +1036,7 @@ LOCAL void arkime_rules_free(ArkimeRulesInfo_t *freeing)
     }
 
     for (int t = 0; t < ARKIME_RULE_TYPE_NUM; t++) {
+        arkime_rules_guards_free(freeing->guards[t]);
         if (!freeing->rules[t])
             continue;
         for (guint r = 0; r < freeing->rules[t]->len; r++) {
@@ -821,6 +1052,7 @@ LOCAL void arkime_rules_free(ArkimeRulesInfo_t *freeing)
             }
 
             arkime_field_ops_free(&rule->ops);
+            g_free(rule->detectMessage);
             arkime_rulesv2_prog_free(rule->prog);
             ARKIME_TYPE_FREE(ArkimeRule_t, rule);
         }
@@ -830,12 +1062,955 @@ LOCAL void arkime_rules_free(ArkimeRulesInfo_t *freeing)
     ARKIME_TYPE_FREE(ArkimeRulesInfo_t, freeing);
 }
 /******************************************************************************/
+// A rules file in detectionsDir that disableDetections names, or that an earlier detectionsDir
+// has a file of the same name for, like the scripts the first one with a name wins
+LOCAL gboolean arkime_rules_detection_skip(const char *name, const char *base)
+{
+    char    *nameDir = g_path_get_dirname(name);
+    char    *dir = realpath(nameDir, NULL);
+    gboolean skip = FALSE;
+    g_free(nameDir);
+    if (!dir)
+        return FALSE;
+    for (int d = 0; config.detectionsDir && config.detectionsDir[d]; d++) {
+        char *entry = realpath(config.detectionsDir[d], NULL);
+        const gboolean here = entry && strcmp(dir, entry) == 0;
+        free(entry);
+        if (!here)
+            continue;
+
+        skip = g_strv_contains((const gchar * const *)disabledDetections, base + 1);
+        for (int e = 0; !skip && e < d; e++) {
+            char *earlier = g_build_filename(config.detectionsDir[e], base + 1, NULL);
+            skip = g_file_test(earlier, G_FILE_TEST_EXISTS);
+            g_free(earlier);
+        }
+        break;
+    }
+    free(dir);
+    return skip;
+}
+/******************************************************************************/
+/* Sigma rules, *.sigma.yml files. A rule for network traffic becomes an expression
+ * rule with a detect: block, its Sigma fields mapped to Arkime fields, the rest are
+ * skipped.
+ */
+/******************************************************************************/
+typedef struct {
+    const char *logsource;  // NULL for every log source, zeek for every zeek service
+    const char *sigma;
+    const char *arkime;
+} ArkimeSigmaField_t;
+
+LOCAL const ArkimeSigmaField_t sigmaFields[] = {
+    {NULL,               "src_ip",                 "ip.src"},
+    {NULL,               "dst_ip",                 "ip.dst"},
+    {NULL,               "src_port",               "port.src"},
+    {NULL,               "dst_port",               "port.dst"},
+    {"zeek",             "id.orig_h",              "ip.src"},
+    {"zeek",             "id.resp_h",              "ip.dst"},
+    {"zeek",             "id.orig_p",              "port.src"},
+    {"zeek",             "id.resp_p",              "port.dst"},
+    {"zeek:conn",        "orig_bytes",             "databytes.src"},
+    {"zeek:conn",        "resp_bytes",             "databytes.dst"},
+    {"zeek:conn",        "orig_pkts",              "packets.src"},
+    {"zeek:conn",        "resp_pkts",              "packets.dst"},
+    {"zeek:dns",         "query",                  "dns.query.host"},
+    {"zeek:dns",         "qtype_name",             "dns.query.type"},
+    {"zeek:dns",         "qclass_name",            "dns.query.class"},
+    {"zeek:dns",         "rcode_name",             "dns.status"},
+    {"zeek:http",        "host",                   "host.http"},
+    {"zeek:http",        "uri",                    "http.uri"},
+    {"zeek:http",        "method",                 "http.method"},
+    {"zeek:http",        "user_agent",             "http.user-agent"},
+    {"zeek:http",        "status_code",            "http.statuscode"},
+    {"zeek:http",        "referrer",               "http.request.referer"},
+    {"zeek:http",        "username",               "http.user"},
+    {"zeek:http",        "request_body_len",       "http.bodylen.src"},
+    {"zeek:http",        "response_body_len",      "http.bodylen.dst"},
+    {"zeek:http",        "orig_mime_types",        "http.bodymagic"},
+    {"zeek:http",        "resp_mime_types",        "http.bodymagic"},
+    {"zeek:ssl",         "server_name",            "host.http"},
+    {"zeek:ssl",         "cipher",                 "tls.cipher"},
+    {"zeek:ssl",         "ja3",                    "tls.ja3"},
+    {"zeek:ssl",         "ja3s",                   "tls.ja3s"},
+    {"zeek:ssl",         "ja4",                    "tls.ja4"},
+    {"zeek:ssl",         "next_protocol",          "tls.alpn"},
+    {"zeek:x509",        "san.dns",                "cert.alt"},
+    {"zeek:x509",        "certificate.serial",     "cert.serial"},
+    {"zeek:x509",        "certificate.key_length", "cert.keyLength"},
+    {"zeek:kerberos",    "client",                 "krb5.cname"},
+    {"zeek:kerberos",    "service",                "krb5.sname"},
+    {"zeek:kerberos",    "cipher",                 "krb5.ticketEtype"},
+    {"zeek:smb_files",   "name",                   "smb.fn"},
+    {"zeek:smb_files",   "path",                   "smb.share"},
+    {"zeek:smb_mapping", "path",                   "smb.share"},
+    {"zeek:dce_rpc",     "endpoint",               "dcerpc.interface"},
+    {"zeek:ftp",         "command",                "ftp.command"},
+    {"zeek:ftp",         "arg",                    "ftp.filename"},
+    {"zeek:ftp",         "reply_code",             "ftp.responseCode"},
+    {"zeek:ftp",         "reply_msg",              "ftp.responseMsg"},
+    {"zeek:smtp",        "mailfrom",               "email.src"},
+    {"zeek:smtp",        "rcptto",                 "email.dst"},
+    {"zeek:smtp",        "subject",                "email.subject"},
+    {"zeek:smtp",        "helo",                   "email.smtp-hello"},
+    {"zeek:smtp",        "user_agent",             "email.x-mailer"},
+    {"zeek:ssh",         "client",                 "ssh.ver.src"},
+    {"zeek:ssh",         "server",                 "ssh.ver.dst"},
+    {"zeek:ssh",         "hassh",                  "ssh.hassh"},
+    {"zeek:ssh",         "hasshServer",            "ssh.hasshServer"},
+    {"zeek:ssh",         "cipher_alg",             "ssh.cipher"},
+    {"zeek:ssh",         "mac_alg",                "ssh.mac"},
+    {"zeek:ssh",         "kex_alg",                "ssh.kex"},
+    {"zeek:ssh",         "host_key_alg",           "ssh.hostKeyAlg"},
+    {"zeek:rdp",         "client_name",            "rdp.client-name"},
+    {"zeek:rdp",         "keyboard_layout",        "rdp.keyboard-layout"},
+    {"dns",              "query",                  "dns.query.host"},
+    {"dns",              "record_type",            "dns.query.type"},
+    {"proxy",            "c-uri",                  "http.uri"},
+    {"proxy",            "c-uri-query",            "http.uri"},
+    {"proxy",            "c-uri-stem",             "http.uri.path"},
+    {"proxy",            "cs-uri",                 "http.uri"},
+    {"proxy",            "cs-uri-query",           "http.uri"},
+    {"proxy",            "cs-uri-stem",            "http.uri.path"},
+    {"proxy",            "c-useragent",            "http.user-agent"},
+    {"proxy",            "cs-host",                "host.http"},
+    {"proxy",            "r-dns",                  "host.http"},
+    {"proxy",            "cs-method",              "http.method"},
+    {"proxy",            "sc-status",              "http.statuscode"},
+    {"proxy",            "cs-referrer",            "http.request.referer"},
+    {"proxy",            "c-ip",                   "ip.src"},
+    {"webserver",        "cs-uri",                 "http.uri"},
+    {"webserver",        "cs-uri-query",           "http.uri"},
+    {"webserver",        "cs-uri-stem",            "http.uri.path"},
+    {"webserver",        "cs-method",              "http.method"},
+    {"webserver",        "sc-status",              "http.statuscode"},
+    {"webserver",        "cs-user-agent",          "http.user-agent"},
+    {"webserver",        "cs-referer",             "http.request.referer"},
+    {"webserver",        "cs-host",                "host.http"},
+    {"webserver",        "c-ip",                   "ip.src"}
+};
+
+LOCAL const char *sigmaProtocols[][2] = {
+    {"proxy",            "[http,http2]"},
+    {"webserver",        "[http,http2]"},
+    {"dns",              "dns"},
+    {"zeek:http",        "[http,http2]"},
+    {"zeek:dns",         "dns"},
+    {"zeek:ssl",         "tls"},
+    {"zeek:x509",        "tls"},
+    {"zeek:kerberos",    "krb5"},
+    {"zeek:smb_files",   "smb"},
+    {"zeek:smb_mapping", "smb"},
+    {"zeek:dce_rpc",     "dcerpc"},
+    {"zeek:ftp",         "ftp"},
+    {"zeek:smtp",        "smtp"},
+    {"zeek:ssh",         "ssh"},
+    {"zeek:rdp",         "rdp"}
+};
+
+LOCAL const char *sigmaZeekServices[] = {"conn", "dns", "http", "ssl", "x509", "kerberos", "smb_files", "smb_mapping", "dce_rpc", "ftp", "smtp", "ssh", "rdp", NULL};
+LOCAL const char *sigmaCategories[] = {"dns", "proxy", "webserver", "firewall", NULL};
+LOCAL const char *sigmaEndpoints[] = {"windows", "linux", "macos", NULL};
+LOCAL GHashTable *sigmaConfigFields;
+
+typedef struct {
+    YamlNode_t *detection;
+    char      **tokens;
+    GHashTable *selections;
+    char       *error;
+    int         pos;
+    char        logsource[64];
+} ArkimeSigma_t;
+
+#define SIGMA_PEEK_IS(s) (sigma->tokens[sigma->pos] && strcmp(sigma->tokens[sigma->pos], s) == 0)
+/******************************************************************************/
+LOCAL gboolean arkime_sigma_fail(ArkimeSigma_t *sigma, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+LOCAL gboolean arkime_sigma_fail(ArkimeSigma_t *sigma, const char *fmt, ...)
+{
+    if (!sigma->error) {
+        va_list args;
+        va_start(args, fmt);
+        sigma->error = g_strdup_vprintf(fmt, args);
+        va_end(args);
+    }
+    return FALSE;
+}
+/******************************************************************************/
+LOCAL gboolean arkime_sigma_logsource(ArkimeSigma_t *sigma, YamlNode_t *doc)
+{
+    const char *product = arkime_rules_parser_get_value(doc, "logsource:product");
+    const char *service = arkime_rules_parser_get_value(doc, "logsource:service");
+    const char *category = arkime_rules_parser_get_value(doc, "logsource:category");
+
+    if (product && strcmp(product, "zeek") == 0) {
+        if (service && !g_strv_contains(sigmaZeekServices, service))
+            return arkime_sigma_fail(sigma, "zeek service %s isn't supported", service);
+        snprintf(sigma->logsource, sizeof(sigma->logsource), "zeek%s%s", service ? ":" : "", service ? service : "");
+        return TRUE;
+    }
+
+    if (category && g_strv_contains(sigmaCategories, category) && (!product || !g_strv_contains(sigmaEndpoints, product))) {
+        snprintf(sigma->logsource, sizeof(sigma->logsource), "%s", category);
+        return TRUE;
+    }
+
+    return arkime_sigma_fail(sigma, "log source %s/%s/%s isn't network traffic", product ? product : "", category ? category : "", service ? service : "");
+}
+/******************************************************************************/
+LOCAL int arkime_sigma_field(ArkimeSigma_t *sigma, const char *name)
+{
+    const char *exp = sigmaConfigFields ? g_hash_table_lookup(sigmaConfigFields, name) : NULL;
+    for (guint i = 0; !exp && i < G_N_ELEMENTS(sigmaFields); i++) {
+        const ArkimeSigmaField_t *field = &sigmaFields[i];
+        if (strcmp(field->sigma, name) != 0)
+            continue;
+        if (!field->logsource || strcmp(field->logsource, sigma->logsource) == 0 ||
+            (strcmp(field->logsource, "zeek") == 0 && strncmp(sigma->logsource, "zeek", 4) == 0))
+            exp = field->arkime;
+    }
+
+    if (!exp) {
+        arkime_sigma_fail(sigma, "field %s has no Arkime field, add it to [sigma-fields]", name);
+        return -1;
+    }
+
+    const int pos = arkime_field_by_exp_ignore_error(exp);
+    if (pos < 0)
+        arkime_sigma_fail(sigma, "field %s is %s, which capture doesn't have", name, exp);
+    return pos;
+}
+/******************************************************************************/
+LOCAL gboolean arkime_sigma_null(const char *value)
+{
+    return !value || !*value || strcmp(value, "null") == 0 || strcmp(value, "~") == 0;
+}
+/******************************************************************************/
+// The values of a field, a NULL value for a null
+LOCAL GPtrArray *arkime_sigma_values(const YamlNode_t *node)
+{
+    GPtrArray *values = g_ptr_array_new();
+    if (!node->values) {
+        g_ptr_array_add(values, arkime_sigma_null(node->value) ? NULL : node->value);
+        return values;
+    }
+
+    for (guint i = 0; i < node->values->len; i++) {
+        const YamlNode_t *kid = g_ptr_array_index(node->values, i);
+        if (kid->value != YAML_NODE_SEQUENCE_VALUE) {
+            g_ptr_array_free(values, TRUE);
+            return NULL;
+        }
+        g_ptr_array_add(values, arkime_sigma_null(kid->key) ? NULL : kid->key);
+    }
+    return values;
+}
+/******************************************************************************/
+// chars has the value and mask has a W for each * or ? wildcard and an L for each literal
+LOCAL void arkime_sigma_pattern(const char *value, int len, gboolean wildcards, GString *chars, GString *mask)
+{
+    for (int i = 0; i < len; i++) {
+        if (wildcards && value[i] == '\\' && i + 1 < len && strchr("*?\\", value[i + 1])) {
+            i++;
+            g_string_append_c(chars, value[i]);
+            g_string_append_c(mask, 'L');
+        } else {
+            g_string_append_c(chars, value[i]);
+            g_string_append_c(mask, wildcards && (value[i] == '*' || value[i] == '?') ? 'W' : 'L');
+        }
+    }
+}
+/******************************************************************************/
+LOCAL void arkime_sigma_regex_char(GString *out, char c)
+{
+    if ((unsigned char)c < 0x80 && !g_ascii_isalnum(c) && c != '_')
+        g_string_append_c(out, '\\');
+    g_string_append_c(out, c);
+}
+/******************************************************************************/
+// A quoted wildcard value when the expression can match it the way Sigma would, otherwise a regex
+LOCAL void arkime_sigma_string(GString *out, const char *exp, const GString *chars, const GString *mask, gboolean foldsCase, gboolean cased)
+{
+    gboolean onlyStars = TRUE;
+    gboolean needRegex = FALSE;
+    for (gsize i = 0; i < chars->len; i++) {
+        const char c = chars->str[i];
+        if (mask->str[i] == 'W') {
+            if (c == '?') {
+                needRegex = TRUE;
+                onlyStars = FALSE;
+            }
+            continue;
+        }
+        onlyStars = FALSE;
+        if (c == '*' || c == '?' || (!foldsCase && !cased && g_ascii_isalpha(c)))
+            needRegex = TRUE;
+    }
+
+    if (onlyStars) {
+        g_string_append_printf(out, "%s == EXISTS!", exp);
+        return;
+    }
+
+    if (!needRegex) {
+        g_string_append_printf(out, "%s == \"", exp);
+        for (gsize i = 0; i < chars->len; i++) {
+            if (chars->str[i] == '"' || chars->str[i] == '\\')
+                g_string_append_c(out, '\\');
+            g_string_append_c(out, chars->str[i]);
+        }
+        g_string_append_c(out, '"');
+        return;
+    }
+
+    g_string_append_printf(out, "%s == /(?%ss)", exp, cased ? "" : "i");
+    for (gsize i = 0; i < chars->len; i++) {
+        if (mask->str[i] == 'W')
+            g_string_append(out, chars->str[i] == '*' ? ".*" : ".");
+        else
+            arkime_sigma_regex_char(out, chars->str[i]);
+    }
+    g_string_append_c(out, '/');
+}
+/******************************************************************************/
+enum { SIGMA_EQ, SIGMA_CONTAINS, SIGMA_STARTS, SIGMA_ENDS };
+typedef struct {
+    const char *cmp;
+    GString    *reFlags;
+    int         match;
+    uint8_t     all, re, cidr, exists, cased, base64, expand;
+} ArkimeSigmaMods_t;
+
+/******************************************************************************/
+LOCAL void arkime_sigma_string_value(GString *out, const char *exp, const char *value, int len, gboolean wildcards, const ArkimeSigmaMods_t *mods, gboolean foldsCase)
+{
+    GString *chars = g_string_new(NULL);
+    GString *mask = g_string_new(NULL);
+
+    if (mods->match == SIGMA_CONTAINS || mods->match == SIGMA_ENDS) {
+        if (!wildcards || value[0] != '*') {
+            g_string_append_c(chars, '*');
+            g_string_append_c(mask, 'W');
+        }
+    }
+    arkime_sigma_pattern(value, len, wildcards, chars, mask);
+    if (mods->match == SIGMA_CONTAINS || mods->match == SIGMA_STARTS) {
+        if (!wildcards || len == 0 || value[len - 1] != '*' || (len > 1 && value[len - 2] == '\\')) {
+            g_string_append_c(chars, '*');
+            g_string_append_c(mask, 'W');
+        }
+    }
+
+    // base64 is case sensitive
+    arkime_sigma_string(out, exp, chars, mask, foldsCase, mods->cased || mods->base64);
+    g_string_free(chars, TRUE);
+    g_string_free(mask, TRUE);
+}
+/******************************************************************************/
+LOCAL gboolean arkime_sigma_value(ArkimeSigma_t *sigma, GString *out, const char *exp, int pos, const char *value, const ArkimeSigmaMods_t *mods)
+{
+    const ArkimeFieldInfo_t *info = config.fields[pos];
+
+    if (info->cntForPos || ARKIME_FIELD_TYPE_IS_INT(info->type)) {
+        if (mods->match != SIGMA_EQ || mods->re || mods->cidr || mods->base64)
+            return arkime_sigma_fail(sigma, "%s is a number, it only supports lt, lte, gt and gte", exp);
+        char *end;
+        g_ascii_strtoll(value, &end, 10);
+        if (!*value || *end)
+            return arkime_sigma_fail(sigma, "%s is a number, not %s", exp, value);
+        g_string_append_printf(out, "%s %s %s", exp, mods->cmp ? mods->cmp : "==", value);
+        return TRUE;
+    }
+
+    if (mods->cmp)
+        return arkime_sigma_fail(sigma, "%s isn't a number for lt, lte, gt or gte", exp);
+
+    // A %name% placeholder is the system ip shortcut of that name
+    if (mods->expand) {
+        const size_t len = strlen(value);
+        if (!ARKIME_FIELD_TYPE_IS_IP(info->type))
+            return arkime_sigma_fail(sigma, "%s isn't an ip field, expand only works with ip shortcuts", exp);
+        if (mods->match != SIGMA_EQ || mods->re || mods->base64 || len < 3 || value[0] != '%' || value[len - 1] != '%' ||
+            strspn(value + 1, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.") != len - 2)
+            return arkime_sigma_fail(sigma, "%s expand needs a %%name%% placeholder, not %s", exp, value);
+        g_string_append_printf(out, "%s == $%.*s", exp, (int)len - 2, value + 1);
+        return TRUE;
+    }
+
+    if (ARKIME_FIELD_TYPE_IS_IP(info->type)) {
+        if (mods->match != SIGMA_EQ || mods->re || mods->base64 || strspn(value, "0123456789abcdefABCDEF:./") != strlen(value))
+            return arkime_sigma_fail(sigma, "%s is an ip, it needs an ip or a cidr, not %s", exp, value);
+        g_string_append_printf(out, "%s == %s", exp, value);
+        return TRUE;
+    }
+
+    if (!ARKIME_FIELD_TYPE_IS_STR(info->type))
+        return arkime_sigma_fail(sigma, "%s isn't a string, number or ip field", exp);
+
+    if (mods->cidr)
+        return arkime_sigma_fail(sigma, "%s isn't an ip for cidr", exp);
+
+    const gboolean foldsCase = info->strKind != ARKIME_FIELD_STRKIND_NORMAL;
+
+    // Sigma regex isn't anchored and is case sensitive, but capture lowercases or uppercases some fields
+    if (mods->re) {
+        g_string_append_printf(out, "%s == /(?s:.*)(?%s%s:", exp, foldsCase && !strchr(mods->reFlags->str, 'i') ? "i" : "", mods->reFlags->str);
+        for (const char *c = value; *c; c++) {
+            if (*c == '\\' && c[1]) {
+                g_string_append_c(out, *c++);
+                g_string_append_c(out, *c);
+            } else if (*c == '/') {
+                g_string_append(out, "\\/");
+            } else {
+                g_string_append_c(out, *c);
+            }
+        }
+        g_string_append(out, ")(?s:.*)/");
+        return TRUE;
+    }
+
+    if (!mods->base64) {
+        arkime_sigma_string_value(out, exp, value, strlen(value), TRUE, mods, foldsCase);
+        return TRUE;
+    }
+
+    if (mods->base64 == 1) {
+        char *b64 = g_base64_encode((const guchar *)value, strlen(value));
+        arkime_sigma_string_value(out, exp, b64, strlen(b64), FALSE, mods, foldsCase);
+        g_free(b64);
+        return TRUE;
+    }
+
+    // base64offset, the value's base64 at each of the three byte offsets with the edges that change trimmed
+    const int len = strlen(value);
+    const int starts[] = {0, 2, 3};
+    const int ends[] = {0, 3, 2};
+    g_string_append_c(out, '(');
+    for (int i = 0; i < 3; i++) {
+        char *buf = g_strdup_printf("%.*s%s", i, "  ", value);
+        char *b64 = g_base64_encode((const guchar *)buf, len + i);
+        const int b64Len = strlen(b64) - ends[(len + i) % 3] - starts[i];
+        if (i)
+            g_string_append(out, " || ");
+        if (b64Len > 0)
+            arkime_sigma_string_value(out, exp, b64 + starts[i], b64Len, FALSE, mods, foldsCase);
+        else
+            g_string_append_printf(out, "%s == EXISTS!", exp);
+        g_free(b64);
+        g_free(buf);
+    }
+    g_string_append_c(out, ')');
+    return TRUE;
+}
+/******************************************************************************/
+LOCAL gboolean arkime_sigma_mods(ArkimeSigma_t *sigma, char **parts, ArkimeSigmaMods_t *mods)
+{
+    for (int p = 1; parts[p]; p++) {
+        const char *m = parts[p];
+        if (strcmp(m, "contains") == 0)
+            mods->match = SIGMA_CONTAINS;
+        else if (strcmp(m, "startswith") == 0)
+            mods->match = SIGMA_STARTS;
+        else if (strcmp(m, "endswith") == 0)
+            mods->match = SIGMA_ENDS;
+        else if (strcmp(m, "all") == 0)
+            mods->all = 1;
+        else if (strcmp(m, "re") == 0)
+            mods->re = 1;
+        else if (mods->re && (strcmp(m, "i") == 0 || strcmp(m, "m") == 0 || strcmp(m, "s") == 0)) {
+            if (!strchr(mods->reFlags->str, m[0]))
+                g_string_append(mods->reFlags, m);
+        } else if (strcmp(m, "cidr") == 0)
+            mods->cidr = 1;
+        else if (strcmp(m, "exists") == 0)
+            mods->exists = 1;
+        else if (strcmp(m, "cased") == 0)
+            mods->cased = 1;
+        else if (strcmp(m, "base64") == 0)
+            mods->base64 = 1;
+        else if (strcmp(m, "expand") == 0)
+            mods->expand = 1;
+        else if (strcmp(m, "base64offset") == 0)
+            mods->base64 = 2;
+        else if (strcmp(m, "lt") == 0)
+            mods->cmp = "<";
+        else if (strcmp(m, "lte") == 0)
+            mods->cmp = "<=";
+        else if (strcmp(m, "gt") == 0)
+            mods->cmp = ">";
+        else if (strcmp(m, "gte") == 0)
+            mods->cmp = ">=";
+        else
+            return arkime_sigma_fail(sigma, "modifier %s isn't supported", m);
+    }
+    return TRUE;
+}
+/******************************************************************************/
+// One field: value entry of a selection
+LOCAL gboolean arkime_sigma_entry(ArkimeSigma_t *sigma, const YamlNode_t *node, GString *out)
+{
+    char             **parts = g_strsplit(node->key, "|", 0);
+    ArkimeSigmaMods_t  mods;
+    GPtrArray         *values = NULL;
+    gboolean           ok = FALSE;
+
+    memset(&mods, 0, sizeof(mods));
+    mods.reFlags = g_string_new(NULL);
+
+    if (!parts[0] || !*parts[0]) {
+        arkime_sigma_fail(sigma, "a selection has an empty field");
+        goto done;
+    }
+    if (!arkime_sigma_mods(sigma, parts, &mods))
+        goto done;
+
+    const int pos = arkime_sigma_field(sigma, parts[0]);
+    if (pos < 0)
+        goto done;
+    const char *exp = config.fields[pos]->expression;
+
+    values = arkime_sigma_values(node);
+    if (!values || values->len == 0) {
+        arkime_sigma_fail(sigma, "%s needs a value or a list of values", parts[0]);
+        goto done;
+    }
+
+    if (mods.exists) {
+        const char *value = g_ptr_array_index(values, 0);
+        if (values->len != 1 || !value || (strcmp(value, "true") != 0 && strcmp(value, "false") != 0)) {
+            arkime_sigma_fail(sigma, "%s|exists needs true or false", parts[0]);
+            goto done;
+        }
+        g_string_append_printf(out, "%s %s EXISTS!", exp, value[0] == 't' ? "==" : "!=");
+        ok = TRUE;
+        goto done;
+    }
+
+    if (values->len > 1)
+        g_string_append_c(out, '(');
+    for (guint v = 0; v < values->len; v++) {
+        const char *value = g_ptr_array_index(values, v);
+        if (v)
+            g_string_append(out, mods.all ? " && " : " || ");
+        if (!value)
+            g_string_append_printf(out, "%s != EXISTS!", exp);
+        else if (!arkime_sigma_value(sigma, out, exp, pos, value, &mods))
+            goto done;
+    }
+    if (values->len > 1)
+        g_string_append_c(out, ')');
+    ok = TRUE;
+
+done:
+    if (values)
+        g_ptr_array_free(values, TRUE);
+    g_string_free(mods.reFlags, TRUE);
+    g_strfreev(parts);
+    return ok;
+}
+/******************************************************************************/
+// The parser keeps no sequence flag, a sequence's kids are scalars or keyed by their index
+LOCAL gboolean arkime_sigma_is_seq(const YamlNode_t *node)
+{
+    char str[12];
+    for (guint i = 0; i < node->values->len; i++) {
+        const YamlNode_t *kid = g_ptr_array_index(node->values, i);
+        snprintf(str, sizeof(str), "%u", i);
+        if (kid->value != YAML_NODE_SEQUENCE_VALUE && (kid->value || strcmp(kid->key, str) != 0))
+            return FALSE;
+    }
+    return node->values->len > 0;
+}
+/******************************************************************************/
+LOCAL gboolean arkime_sigma_map(ArkimeSigma_t *sigma, const YamlNode_t *map, GString *out)
+{
+    if (map->value || !map->values->len || arkime_sigma_is_seq(map))
+        return arkime_sigma_fail(sigma, "selection %s isn't a map of fields to values", map->key);
+
+    if (map->values->len > 1)
+        g_string_append_c(out, '(');
+    for (guint i = 0; i < map->values->len; i++) {
+        if (i)
+            g_string_append(out, " && ");
+        if (!arkime_sigma_entry(sigma, g_ptr_array_index(map->values, i), out))
+            return FALSE;
+    }
+    if (map->values->len > 1)
+        g_string_append_c(out, ')');
+    return TRUE;
+}
+/******************************************************************************/
+LOCAL const char *arkime_sigma_selection(ArkimeSigma_t *sigma, const char *name)
+{
+    const char *cached = g_hash_table_lookup(sigma->selections, name);
+    if (cached)
+        return cached;
+
+    const YamlNode_t *node = arkime_rules_parser_get(sigma->detection, name);
+    if (!node || strcmp(name, "condition") == 0 || strcmp(name, "timeframe") == 0) {
+        arkime_sigma_fail(sigma, "condition has %s, which isn't a selection", name);
+        return NULL;
+    }
+    if (node->value) {
+        arkime_sigma_fail(sigma, "selection %s is a keyword search, which isn't supported", name);
+        return NULL;
+    }
+
+    GString *out = g_string_new(NULL);
+    gboolean ok;
+    if (arkime_sigma_is_seq(node)) {
+        // A list of maps, any of them
+        ok = TRUE;
+        g_string_append_c(out, '(');
+        for (guint i = 0; ok && i < node->values->len; i++) {
+            const YamlNode_t *kid = g_ptr_array_index(node->values, i);
+            if (kid->value == YAML_NODE_SEQUENCE_VALUE) {
+                ok = arkime_sigma_fail(sigma, "selection %s is a keyword search, which isn't supported", name);
+                break;
+            }
+            if (i)
+                g_string_append(out, " || ");
+            ok = arkime_sigma_map(sigma, kid, out);
+        }
+        g_string_append_c(out, ')');
+    } else {
+        ok = arkime_sigma_map(sigma, node, out);
+    }
+
+    if (!ok) {
+        g_string_free(out, TRUE);
+        return NULL;
+    }
+    char *expression = g_string_free(out, FALSE);
+    g_hash_table_insert(sigma->selections, g_strdup(name), expression);
+    return expression;
+}
+/******************************************************************************/
+LOCAL gboolean arkime_sigma_or(ArkimeSigma_t *sigma, GString *out);
+
+LOCAL gboolean arkime_sigma_of(ArkimeSigma_t *sigma, gboolean all, GString *out)
+{
+    const char *pattern = sigma->tokens[sigma->pos];
+    if (!pattern)
+        return arkime_sigma_fail(sigma, "condition needs a selection after of");
+    sigma->pos++;
+
+    const gboolean them = strcmp(pattern, "them") == 0;
+    int n = 0;
+    g_string_append_c(out, '(');
+    for (guint i = 0; i < sigma->detection->values->len; i++) {
+        const char *key = ((YamlNode_t *)g_ptr_array_index(sigma->detection->values, i))->key;
+        if (strcmp(key, "condition") == 0 || strcmp(key, "timeframe") == 0)
+            continue;
+        if (them ? key[0] == '_' : !g_pattern_match_simple(pattern, key))
+            continue;
+        const char *expression = arkime_sigma_selection(sigma, key);
+        if (!expression)
+            return FALSE;
+        if (n++)
+            g_string_append(out, all ? " && " : " || ");
+        g_string_append_printf(out, "(%s)", expression);
+    }
+    g_string_append_c(out, ')');
+
+    if (!n)
+        return arkime_sigma_fail(sigma, "condition's %s matches no selections", pattern);
+    return TRUE;
+}
+/******************************************************************************/
+LOCAL gboolean arkime_sigma_primary(ArkimeSigma_t *sigma, GString *out)
+{
+    const char *tok = sigma->tokens[sigma->pos];
+    if (!tok)
+        return arkime_sigma_fail(sigma, "condition ends early");
+    sigma->pos++;
+
+    if (strcmp(tok, "(") == 0) {
+        g_string_append_c(out, '(');
+        if (!arkime_sigma_or(sigma, out))
+            return FALSE;
+        if (!SIGMA_PEEK_IS(")"))
+            return arkime_sigma_fail(sigma, "condition is missing a )");
+        sigma->pos++;
+        g_string_append_c(out, ')');
+        return TRUE;
+    }
+
+    if ((strcmp(tok, "1") == 0 || strcmp(tok, "any") == 0 || strcmp(tok, "all") == 0) && SIGMA_PEEK_IS("of")) {
+        sigma->pos++;
+        return arkime_sigma_of(sigma, tok[0] == 'a' && tok[1] == 'l', out);
+    }
+
+    if (strcmp(tok, "|") == 0)
+        return arkime_sigma_fail(sigma, "aggregations aren't supported");
+    if (strcmp(tok, ")") == 0 || strcmp(tok, "and") == 0 || strcmp(tok, "or") == 0 || strcmp(tok, "of") == 0 || g_ascii_isdigit(tok[0]))
+        return arkime_sigma_fail(sigma, "condition has %s where a selection should be", tok);
+
+    const char *expression = arkime_sigma_selection(sigma, tok);
+    if (!expression)
+        return FALSE;
+    g_string_append_printf(out, "(%s)", expression);
+    return TRUE;
+}
+/******************************************************************************/
+LOCAL gboolean arkime_sigma_not(ArkimeSigma_t *sigma, GString *out)
+{
+    if (SIGMA_PEEK_IS("not")) {
+        sigma->pos++;
+        g_string_append_c(out, '!');
+        return arkime_sigma_not(sigma, out);
+    }
+    return arkime_sigma_primary(sigma, out);
+}
+/******************************************************************************/
+LOCAL gboolean arkime_sigma_and(ArkimeSigma_t *sigma, GString *out)
+{
+    if (!arkime_sigma_not(sigma, out))
+        return FALSE;
+    while (SIGMA_PEEK_IS("and")) {
+        sigma->pos++;
+        g_string_append(out, " && ");
+        if (!arkime_sigma_not(sigma, out))
+            return FALSE;
+    }
+    return TRUE;
+}
+/******************************************************************************/
+LOCAL gboolean arkime_sigma_or(ArkimeSigma_t *sigma, GString *out)
+{
+    if (!arkime_sigma_and(sigma, out))
+        return FALSE;
+    while (SIGMA_PEEK_IS("or")) {
+        sigma->pos++;
+        g_string_append(out, " || ");
+        if (!arkime_sigma_and(sigma, out))
+            return FALSE;
+    }
+    return TRUE;
+}
+/******************************************************************************/
+LOCAL gboolean arkime_sigma_condition(ArkimeSigma_t *sigma, const char *condition, GString *out)
+{
+    GPtrArray *tokens = g_ptr_array_new();
+    for (const char *c = condition; *c;) {
+        if (g_ascii_isspace(*c)) {
+            c++;
+            continue;
+        }
+        const char *start = c;
+        if (strchr("()|", *c))
+            c++;
+        else {
+            while (*c && !g_ascii_isspace(*c) && !strchr("()|", *c))
+                c++;
+        }
+        g_ptr_array_add(tokens, g_strndup(start, c - start));
+    }
+    g_ptr_array_add(tokens, NULL);
+    sigma->tokens = (char **)g_ptr_array_free(tokens, FALSE);
+    sigma->pos = 0;
+
+    gboolean ok = arkime_sigma_or(sigma, out);
+    if (ok && sigma->tokens[sigma->pos])
+        ok = arkime_sigma_fail(sigma, strcmp(sigma->tokens[sigma->pos], "|") == 0 ? "aggregations aren't supported" : "condition has an extra %s", sigma->tokens[sigma->pos]);
+
+    g_strfreev(sigma->tokens);
+    sigma->tokens = NULL;
+    return ok;
+}
+/******************************************************************************/
+// A copy without the ; a detect: value can't have or line breaks, at most max bytes
+LOCAL char *arkime_sigma_clean(const char *str, int max)
+{
+    char *out = g_strdup(str);
+    for (char *c = out; *c; c++) {
+        if (*c == ';')
+            *c = ',';
+        else if (*c == '\n' || *c == '\r' || *c == '\t')
+            *c = ' ';
+    }
+    g_strstrip(out);
+    if ((int)strlen(out) > max) {
+        const char *end = out + max;
+        g_utf8_validate(out, max, &end);
+        out[end - out] = 0;
+    }
+    return out;
+}
+/******************************************************************************/
+LOCAL YamlNode_t *arkime_sigma_node(YamlNode_t *parent, const char *key, char *value)
+{
+    YamlNode_t *node = ARKIME_TYPE_ALLOC0(YamlNode_t);
+    node->key = g_strdup(key);
+    node->value = value;
+    if (!value)
+        node->values = g_ptr_array_new_with_free_func((GDestroyNotify)arkime_rules_parser_free_node);
+    if (parent)
+        g_ptr_array_add(parent->values, node);
+    return node;
+}
+/******************************************************************************/
+LOCAL char *arkime_sigma_tags(YamlNode_t *doc, const char *prefix, const char *upper)
+{
+    const GPtrArray *tags = arkime_rules_parser_get_values(doc, "tags");
+    GString *out = g_string_new(NULL);
+    const int plen = strlen(prefix);
+    for (guint i = 0; tags && i < tags->len; i++) {
+        const YamlNode_t *tag = g_ptr_array_index(tags, i);
+        if (tag->value != YAML_NODE_SEQUENCE_VALUE || g_ascii_strncasecmp(tag->key, prefix, plen) != 0 || !g_ascii_isdigit(tag->key[plen]))
+            continue;
+        if (strspn(tag->key + plen, "0123456789.-") != strlen(tag->key + plen))
+            continue;
+        g_string_append_printf(out, "%s%s%s", out->len ? "," : "", upper, tag->key + plen);
+    }
+    return g_string_free(out, out->len == 0);
+}
+/******************************************************************************/
+// The rule a Sigma rule becomes, NULL with why in error if it can't be
+LOCAL YamlNode_t *arkime_sigma_convert(const char *filename, YamlNode_t *doc, char **error)
+{
+    ArkimeSigma_t sigma;
+    memset(&sigma, 0, sizeof(sigma));
+
+    const char *title = arkime_rules_parser_get_value(doc, "title");
+    const char *status = arkime_rules_parser_get_value(doc, "status");
+    sigma.detection = arkime_rules_parser_get(doc, "detection");
+
+    if (!title)
+        arkime_sigma_fail(&sigma, "it has no title");
+    else if (arkime_rules_parser_get(doc, "correlation") || arkime_rules_parser_get(doc, "filter"))
+        arkime_sigma_fail(&sigma, "correlation and filter rules aren't supported");
+    else if (arkime_rules_parser_get(doc, "action"))
+        arkime_sigma_fail(&sigma, "rule collections aren't supported");
+    else if (status && (strcmp(status, "deprecated") == 0 || strcmp(status, "unsupported") == 0))
+        arkime_sigma_fail(&sigma, "it is %s", status);
+    else if (!sigma.detection || !sigma.detection->values)
+        arkime_sigma_fail(&sigma, "it has no detection");
+
+    if (sigma.error) {
+        *error = sigma.error;
+        return NULL;
+    }
+
+    GString *expression = g_string_new(NULL);
+    sigma.selections = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+
+    if (arkime_sigma_logsource(&sigma, doc)) {
+        const YamlNode_t *condition = arkime_rules_parser_get(sigma.detection, "condition");
+        if (!condition) {
+            arkime_sigma_fail(&sigma, "it has no condition");
+        } else if (condition->value) {
+            arkime_sigma_condition(&sigma, condition->value, expression);
+        } else {
+            for (guint i = 0; !sigma.error && i < condition->values->len; i++) {
+                const YamlNode_t *kid = g_ptr_array_index(condition->values, i);
+                if (kid->value != YAML_NODE_SEQUENCE_VALUE) {
+                    arkime_sigma_fail(&sigma, "condition isn't a string or a list of strings");
+                    break;
+                }
+                g_string_append(expression, i ? " || (" : "(");
+                arkime_sigma_condition(&sigma, kid->key, expression);
+                g_string_append_c(expression, ')');
+            }
+        }
+    }
+    g_hash_table_destroy(sigma.selections);
+
+    for (guint i = 0; !sigma.error && i < G_N_ELEMENTS(sigmaProtocols); i++) {
+        if (strcmp(sigmaProtocols[i][0], sigma.logsource) == 0) {
+            char *prefix = g_strdup_printf("protocols == %s && (", sigmaProtocols[i][1]);
+            g_string_prepend(expression, prefix);
+            g_string_append_c(expression, ')');
+            g_free(prefix);
+            break;
+        }
+    }
+
+    if (!sigma.error) {
+        char *perror = NULL;
+        ArkimeRulesV2Node_t *root = arkime_rulesv2_parse(expression->str, ARKIME_RULE_TYPE_BEFORE_SAVE, &perror);
+        if (root)
+            arkime_rulesv2_free(root);
+        else {
+            arkime_sigma_fail(&sigma, "its expression '%s' doesn't parse: %s", expression->str, perror);
+            g_free(perror);
+        }
+    }
+
+    if (sigma.error) {
+        g_string_free(expression, TRUE);
+        *error = sigma.error;
+        return NULL;
+    }
+
+    if (config.debug)
+        LOG("%s: Sigma rule '%s' is %s", filename, title, expression->str);
+
+    YamlNode_t *rule = arkime_sigma_node(NULL, "sigma", NULL);
+    char *name = arkime_sigma_clean(title, 200);
+    arkime_sigma_node(rule, "name", g_strdup(name));
+    arkime_sigma_node(rule, "when", g_strdup("beforeFinalSave"));
+    arkime_sigma_node(rule, "expression", g_string_free(expression, FALSE));
+
+    YamlNode_t *detect = arkime_sigma_node(rule, "detect", NULL);
+
+    const char *sid = arkime_rules_parser_get_value(doc, "id");
+    char *id = g_strdup_printf("sigma.%s", sid ? sid : title);
+    for (char *c = id; *c; c++) {
+        if (!g_ascii_isalnum(*c) && !strchr("._-:", *c))
+            *c = '-';
+    }
+    arkime_sigma_node(detect, "id", id);
+    arkime_sigma_node(detect, "name", name);
+
+    const char *level = arkime_rules_parser_get_value(doc, "level");
+    const char *severity = "medium";
+    if (level && (strcmp(level, "critical") == 0 || strcmp(level, "high") == 0))
+        severity = "high";
+    else if (level && strcmp(level, "low") == 0)
+        severity = "low";
+    else if (level && strcmp(level, "informational") == 0)
+        severity = "info";
+    arkime_sigma_node(detect, "severity", g_strdup(severity));
+
+    char *mitre = arkime_sigma_tags(doc, "attack.t", "T");
+    if (mitre)
+        arkime_sigma_node(detect, "mitre", mitre);
+    char *cve = arkime_sigma_tags(doc, "cve.", "CVE-");
+    if (cve)
+        arkime_sigma_node(detect, "cve", cve);
+
+    const GPtrArray *references = arkime_rules_parser_get_values(doc, "references");
+    for (guint i = 0; references && i < references->len; i++) {
+        const YamlNode_t *ref = g_ptr_array_index(references, i);
+        if (ref->value == YAML_NODE_SEQUENCE_VALUE && !strchr(ref->key, ';') && strlen(ref->key) < 500) {
+            arkime_sigma_node(detect, "reference", g_strdup(ref->key));
+            break;
+        }
+    }
+
+    const char *description = arkime_rules_parser_get_value(doc, "description");
+    arkime_sigma_node(detect, "message", arkime_sigma_clean(description ? description : title, 1000));
+
+    return rule;
+}
+/******************************************************************************/
+LOCAL gboolean arkime_rules_is_sigma(const char *filename)
+{
+    return g_str_has_suffix(filename, ".sigma.yml") || g_str_has_suffix(filename, ".sigma.yaml");
+}
+/******************************************************************************/
 LOCAL void arkime_rules_load(char **names)
 {
-    // Make a copy of current items to free later
+    ArkimeRulesInfo_t *freeing = current;
 
-    ArkimeRulesInfo_t *freeing = ARKIME_TYPE_ALLOC0(ArkimeRulesInfo_t);
-    memcpy(freeing, &current, sizeof(current));
+    if (names != rulesLoaded) {
+        char **old = rulesLoaded;
+        rulesLoaded = g_strdupv(names);
+        g_strfreev(old);
+    }
+    arkime_nets_rules_unuse();
+    arkime_rulesv2_share_start();
 
     for (int t = 0; t < ARKIME_RULE_TYPE_NUM; t++) {
         if (!loading.rules[t])
@@ -845,12 +2020,18 @@ LOCAL void arkime_rules_load(char **names)
     // Read all the rule files, later files override earlier ones by rule name
     GPtrArray *parents = g_ptr_array_new();
     GPtrArray *pending = g_ptr_array_new();
+    int sigmaLoaded = 0, sigmaSkipped = 0;
     for (int i = 0; names[i]; i++) {
         // TODO, remove in 7.1
         // featherprint.rules.yaml was the viewer's override file before featherprint was released
         const char *base = strrchr(names[i], '/');
         if (strcmp(base ? base + 1 : names[i], "featherprint.rules.yaml") == 0) {
             LOG("WARNING - Skipping %s, it isn't used anymore and should be deleted", names[i]);
+            continue;
+        }
+        if (base && arkime_rules_detection_skip(names[i], base)) {
+            if (config.debug)
+                LOG("Skipping %s since disabled or overridden", names[i]);
             continue;
         }
 
@@ -861,7 +2042,32 @@ LOCAL void arkime_rules_load(char **names)
             CONFIGEXIT("cannot open rules file %s", names[i]);
 
         yaml_parser_set_input_file(&parser, input);
-        YamlNode_t *parent = arkime_rules_parser_parse_yaml(names[i], NULL, &parser, FALSE);
+
+        if (arkime_rules_is_sigma(names[i])) {
+            YamlNode_t *doc;
+            while ((doc = arkime_rules_parser_parse_yaml(names[i], NULL, &parser, FALSE, FALSE))) {
+                g_ptr_array_add(parents, doc);
+                char *error = NULL;
+                YamlNode_t *rule = arkime_sigma_convert(names[i], doc, &error);
+                if (!rule) {
+                    sigmaSkipped++;
+                    if (config.debug) {
+                        const char *title = arkime_rules_parser_get_value(doc, "title");
+                        LOG("%s: Skipping Sigma rule '%s', %s", names[i], title ? title : "", error);
+                    }
+                    g_free(error);
+                    continue;
+                }
+                sigmaLoaded++;
+                g_ptr_array_add(parents, rule);
+                arkime_rules_pending_add(names[i], rule, arkime_rules_parser_get_value(rule, "name"), FALSE, pending);
+            }
+            yaml_parser_delete(&parser);
+            fclose(input);
+            continue;
+        }
+
+        YamlNode_t *parent = arkime_rules_parser_parse_yaml(names[i], NULL, &parser, FALSE, TRUE);
         yaml_parser_delete(&parser);
         fclose(input);
         if (!parent) {
@@ -875,6 +2081,9 @@ LOCAL void arkime_rules_load(char **names)
         arkime_rules_parser_load_file(names[i], parent, pending);
     }
 
+    if (sigmaSkipped)
+        LOG("Loaded %d Sigma rules, skipped %d%s", sigmaLoaded, sigmaSkipped, config.debug ? "" : ", run with --debug to see why");
+
     // Now load the rules that survived
     for (guint p = 0; p < pending->len; p++) {
         ArkimeRulePending_t *rp = g_ptr_array_index(pending, p);
@@ -882,6 +2091,7 @@ LOCAL void arkime_rules_load(char **names)
         ARKIME_TYPE_FREE(ArkimeRulePending_t, rp);
     }
     g_ptr_array_free(pending, TRUE);
+    arkime_rulesv2_share_end();
 
     for (guint p = 0; p < parents->len; p++)
         arkime_rules_parser_free_node(g_ptr_array_index(parents, p));
@@ -890,8 +2100,17 @@ LOCAL void arkime_rules_load(char **names)
     // Part 2, which will also copy loading to current
     arkime_rules_load_complete();
 
-    // Now schedule free of current items
-    arkime_free_later(freeing, (GDestroyNotify) arkime_rules_free);
+    if (freeing)
+        arkime_free_later(freeing, (GDestroyNotify) arkime_rules_free);
+}
+/******************************************************************************/
+// Main thread, a shortcut the rules use changed
+void arkime_rules_reload()
+{
+    if (!rulesLoaded)
+        return;
+    LOG("Reloading the rules files, a shortcut they use changed");
+    arkime_rules_load(rulesLoaded);
 }
 /******************************************************************************/
 /* Precompile a filter for every DLT Arkime supports, indexed by the supported-DLT
@@ -943,10 +2162,10 @@ void arkime_rules_bpf_compile(const char *filename, const char *bpf, struct bpf_
 void arkime_rules_recompile()
 {
     for (int t = 0; t < ARKIME_RULE_TYPE_NUM; t++) {
-        if (!current.rules[t])
+        if (!current->rules[t])
             continue;
-        for (guint r = 0; r < current.rules[t]->len; r++) {
-            ArkimeRule_t *rule = g_ptr_array_index(current.rules[t], r);
+        for (guint r = 0; r < current->rules[t]->len; r++) {
+            ArkimeRule_t *rule = g_ptr_array_index(current->rules[t], r);
             if (rule->bpf)
                 arkime_rules_bpf_compile(rule->filename, rule->bpf, rule->bpfp);
             if (rule->prog)
@@ -975,6 +2194,8 @@ LOCAL void arkime_rules_match(ArkimeSession_t *const session, ArkimeRule_t *cons
     }
     ARKIME_THREAD_INCR(rule->matched);
     arkime_field_ops_run(session, &rule->ops);
+    if (rule->detection)
+        arkime_detection_add(session, rule->detection - 1, rule->detectMessage, rule->detectMessage ? -1 : 0, NULL, NULL, 0);
 }
 /******************************************************************************/
 // One field being set, and the rules already checked for it
@@ -1015,6 +2236,7 @@ LOCAL void arkime_rules_run_field_set_rules(ArkimeSession_t *session, int pos, G
 /******************************************************************************/
 void arkime_rules_run_field_set(ArkimeSession_t *session, int pos, const gpointer value)
 {
+    const ArkimeRulesInfo_t *info = ARKIME_THREAD_ATOMIC_LOAD(current);
     ArkimeRulesSetEvent_t event;
     event.value = value;
     event.num = 0;
@@ -1026,11 +2248,11 @@ void arkime_rules_run_field_set(ArkimeSession_t *session, int pos, const gpointe
 
         int cnt = 0;
         if (IN6_IS_ADDR_V4MAPPED((struct in6_addr *)value)) {
-            if (current.fieldsTree4[pos])
-                cnt = patricia_search_all2(current.fieldsTree4[pos], ((u_char *)value) + 12, 32, nodes, PATRICIA_MAXBITS + 1);
+            if (info->fieldsTree4[pos])
+                cnt = patricia_search_all2(info->fieldsTree4[pos], ((u_char *)value) + 12, 32, nodes, PATRICIA_MAXBITS + 1);
         } else {
-            if (current.fieldsTree6[pos])
-                cnt = patricia_search_all2(current.fieldsTree6[pos], (u_char *)value, 128, nodes, PATRICIA_MAXBITS + 1);
+            if (info->fieldsTree6[pos])
+                cnt = patricia_search_all2(info->fieldsTree6[pos], (u_char *)value, 128, nodes, PATRICIA_MAXBITS + 1);
         }
 
         // These are all the possible rules that match
@@ -1041,10 +2263,10 @@ void arkime_rules_run_field_set(ArkimeSession_t *session, int pos, const gpointe
         GPtrArray *rules;
 
         // See if this value matches anything in our matching list
-        if (current.fieldsMatch[pos]) {
+        if (info->fieldsMatch[pos]) {
             GHashTableIter         iter;
 
-            g_hash_table_iter_init(&iter, current.fieldsMatch[pos]);
+            g_hash_table_iter_init(&iter, info->fieldsMatch[pos]);
             if (ARKIME_FIELD_TYPE_IS_INT(config.fields[pos]->type)) {
                 uint64_t               num;
 
@@ -1082,15 +2304,15 @@ void arkime_rules_run_field_set(ArkimeSession_t *session, int pos, const gpointe
         }
 
         // See if this value is in the hash table of values we are watching for
-        if (current.fieldsHash[pos]) {
-            rules = g_hash_table_lookup(current.fieldsHash[pos], value);
+        if (info->fieldsHash[pos]) {
+            rules = g_hash_table_lookup(info->fieldsHash[pos], value);
             if (rules)
                 arkime_rules_run_field_set_rules(session, pos, rules, &event);
         }
     }
 
-    if (current.fieldsAny[pos])
-        arkime_rules_run_field_set_rules(session, pos, current.fieldsAny[pos], &event);
+    if (info->fieldsAny[pos])
+        arkime_rules_run_field_set_rules(session, pos, info->fieldsAny[pos], &event);
 
     if (event.more)
         g_hash_table_destroy(event.more);
@@ -1098,8 +2320,12 @@ void arkime_rules_run_field_set(ArkimeSession_t *session, int pos, const gpointe
 /******************************************************************************/
 void arkime_rules_run_session_setup(ArkimeSession_t *session, ArkimePacket_t *packet)
 {
-    for (guint r = 0; r < current.rules[ARKIME_RULE_TYPE_SESSION_SETUP]->len; r++) {
-        ArkimeRule_t *rule = g_ptr_array_index(current.rules[ARKIME_RULE_TYPE_SESSION_SETUP], r);
+    const ArkimeRulesInfo_t *info = ARKIME_THREAD_ATOMIC_LOAD(current);
+    const GPtrArray *rules = info->rules[ARKIME_RULE_TYPE_SESSION_SETUP];
+    const GArray *cands = arkime_rules_candidates(info->guards[ARKIME_RULE_TYPE_SESSION_SETUP], session, &candBufs[ARKIME_RULE_TYPE_SESSION_SETUP][session->thread]);
+    const guint n = cands ? cands->len : rules->len;
+    for (guint c = 0; c < n; c++) {
+        ArkimeRule_t *rule = g_ptr_array_index(rules, cands ? g_array_index(cands, uint32_t, c) : c);
         if (rule->prog) {
             if (arkime_rulesv2_eval(rule->prog, session, packet))
                 arkime_rules_match(session, rule, packet, -1, NULL);
@@ -1117,8 +2343,12 @@ void arkime_rules_run_session_setup(ArkimeSession_t *session, ArkimePacket_t *pa
 /******************************************************************************/
 void arkime_rules_run_after_classify(ArkimeSession_t *session)
 {
-    for (guint r = 0; r < current.rules[ARKIME_RULE_TYPE_AFTER_CLASSIFY]->len; r++) {
-        ArkimeRule_t *rule = g_ptr_array_index(current.rules[ARKIME_RULE_TYPE_AFTER_CLASSIFY], r);
+    const ArkimeRulesInfo_t *info = ARKIME_THREAD_ATOMIC_LOAD(current);
+    const GPtrArray *rules = info->rules[ARKIME_RULE_TYPE_AFTER_CLASSIFY];
+    const GArray *cands = arkime_rules_candidates(info->guards[ARKIME_RULE_TYPE_AFTER_CLASSIFY], session, &candBufs[ARKIME_RULE_TYPE_AFTER_CLASSIFY][session->thread]);
+    const guint n = cands ? cands->len : rules->len;
+    for (guint c = 0; c < n; c++) {
+        ArkimeRule_t *rule = g_ptr_array_index(rules, cands ? g_array_index(cands, uint32_t, c) : c);
         if (rule->prog && arkime_rulesv2_eval(rule->prog, session, NULL))
             arkime_rules_match(session, rule, NULL, -1, NULL);
     }
@@ -1127,8 +2357,12 @@ void arkime_rules_run_after_classify(ArkimeSession_t *session)
 void arkime_rules_run_before_save(ArkimeSession_t *session, int final)
 {
     final = 1 << final;
-    for (guint r = 0; r < current.rules[ARKIME_RULE_TYPE_BEFORE_SAVE]->len; r++) {
-        ArkimeRule_t *rule = g_ptr_array_index(current.rules[ARKIME_RULE_TYPE_BEFORE_SAVE], r);
+    const ArkimeRulesInfo_t *info = ARKIME_THREAD_ATOMIC_LOAD(current);
+    const GPtrArray *rules = info->rules[ARKIME_RULE_TYPE_BEFORE_SAVE];
+    const GArray *cands = arkime_rules_candidates(info->guards[ARKIME_RULE_TYPE_BEFORE_SAVE], session, &candBufs[ARKIME_RULE_TYPE_BEFORE_SAVE][session->thread]);
+    const guint n = cands ? cands->len : rules->len;
+    for (guint c = 0; c < n; c++) {
+        ArkimeRule_t *rule = g_ptr_array_index(rules, cands ? g_array_index(cands, uint32_t, c) : c);
         if ((rule->saveFlags & final) == 0) {
             continue;
         }
@@ -1166,8 +2400,8 @@ void arkime_rules_stats()
     int header = 0;
 
     for (int t = 0; t < ARKIME_RULE_TYPE_NUM; t++) {
-        for (guint r = 0; r < current.rules[t]->len; r++) {
-            const ArkimeRule_t *rule = g_ptr_array_index(current.rules[t], r);
+        for (guint r = 0; r < current->rules[t]->len; r++) {
+            const ArkimeRule_t *rule = g_ptr_array_index(current->rules[t], r);
             if (rule->matched) {
                 if (!header) {
                     printf("%-35s %-30s %s\n", "File", "Rule", "Matched");
@@ -1182,9 +2416,24 @@ void arkime_rules_stats()
     }
 }
 /******************************************************************************/
-#define ARKIME_RULES_SUFFIXES ".rules.yml;.rules.yaml"
+#define ARKIME_RULES_SUFFIXES ".rules.yml;.rules.yaml;.sigma.yml;.sigma.yaml"
 void arkime_rules_init()
 {
+    // Rules files in detectionsDir are loaded below, not by the file loader
+    arkime_register_load_extension(".rules.yml", NULL);
+    arkime_register_load_extension(".rules.yaml", NULL);
+    arkime_register_load_extension(".sigma.yml", NULL);
+    arkime_register_load_extension(".sigma.yaml", NULL);
+
+    gsize keysLen = 0;
+    gchar **keys = arkime_config_section_keys(NULL, "sigma-fields", &keysLen);
+    if (keys) {
+        sigmaConfigFields = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+        for (gsize k = 0; k < keysLen; k++)
+            g_hash_table_insert(sigmaConfigFields, keys[k], arkime_config_section_str(NULL, "sigma-fields", keys[k], ""));
+        g_free(keys); // NOT g_strfreev, the hash has the keys
+    }
+
     rulesFiles = arkime_config_str_list(NULL, "rulesFiles", NULL);
 
     // Not set, use the etc (admin's) and share (installed default.rules.yml) directories that exist,
@@ -1213,6 +2462,24 @@ void arkime_rules_init()
         }
     }
 
+    // Rules files in detectionsDir load without being listed, like its scripts
+    disabledDetections = arkime_config_str_list(NULL, "disableDetections", "");
+    GPtrArray *entries = g_ptr_array_new();
+    for (int i = 0; rulesFiles && rulesFiles[i]; i++)
+        g_ptr_array_add(entries, rulesFiles[i]);
+    for (int d = 0; config.detectionsDir && config.detectionsDir[d]; d++) {
+        if (g_file_test(config.detectionsDir[d], G_FILE_TEST_IS_DIR))
+            g_ptr_array_add(entries, g_strdup(config.detectionsDir[d]));
+    }
+    g_free(rulesFiles); // NOT g_strfreev, the strings moved to entries
+    if (entries->len > 0) {
+        g_ptr_array_add(entries, NULL);
+        rulesFiles = (char **)g_ptr_array_free(entries, FALSE);
+    } else {
+        g_ptr_array_free(entries, TRUE);
+        rulesFiles = NULL;
+    }
+
     srcPortField = arkime_field_by_exp("port.src");
     srcIpField = arkime_field_by_exp("ip.src");
     dstPortField = arkime_field_by_exp("port.dst");
@@ -1233,4 +2500,14 @@ void arkime_rules_init()
 void arkime_rules_exit()
 {
     g_strfreev(rulesFiles);
+    g_strfreev(rulesLoaded);
+    g_strfreev(disabledDetections);
+    if (sigmaConfigFields)
+        g_hash_table_destroy(sigmaConfigFields);
+    for (int t = 0; t < ARKIME_RULE_TYPE_NUM; t++) {
+        for (int i = 0; i < ARKIME_MAX_PACKET_THREADS; i++) {
+            if (candBufs[t][i])
+                g_array_free(candBufs[t][i], TRUE);
+        }
+    }
 }

@@ -59,7 +59,7 @@ const {
   migrateDashboard, DASHBOARD_VERSION
 } = await import('../viewer/vueapp/src/components/summary/dashboardConfig.js');
 const { viewModeLabelKey, fieldCountLimits, MAX_FIELDS, metricAggsFor, allowsCompare, isMoversMode, COMPARE_BASELINE_HOURS, hasLevels, boxMetric, boxRank, isFieldPair, isFlowMapMode, fieldUsableBy, allowsPercent, showsPercent } = await import('../viewer/vueapp/src/components/summary/widgets/viewModes.js');
-const { widgetFullPageLink, widgetFields, hierarchyFields, defaultWidgetTitle, pageExpression, combinedExpression, metricHistoKey, compareOffset, widgetThresholds, thresholdColor, summaryRequestWidget, circleColorFieldUsable, circleColorDbField, moversRows, sortMovers, nextSort, tableSort, withTableSort, compareItems, isNumericField, formatMetricValue, metricLabel, percentOfTotal, percentNumber, formatPercent } = await import('../viewer/vueapp/src/components/summary/widgets/widgetData.js');
+const { widgetFullPageLink, widgetFields, hierarchyFields, defaultWidgetTitle, pageExpression, combinedExpression, dashboardExpression, setSummaryExpressions, metricHistoKey, compareOffset, widgetThresholds, thresholdColor, summaryRequestWidget, circleColorFieldUsable, circleColorDbField, moversRows, sortMovers, nextSort, tableSort, withTableSort, compareItems, isNumericField, formatMetricValue, metricLabel, percentOfTotal, percentNumber, formatPercent } = await import('../viewer/vueapp/src/components/summary/widgets/widgetData.js');
 const { seriesMath, bucketSeconds, widgetSeriesMath, MOVING_AVG_BUCKETS } = await import('../viewer/vueapp/src/components/summary/widgets/seriesMath.js');
 const { findTreeRoot, buildConnectionTree, MAX_TREE_CHILDREN, MAX_TREE_NODES } = await import('../viewer/vueapp/src/components/summary/widgets/connectionTree.js');
 const { showsOwnLayout, defaultDashboardId, FALLBACK_DEFAULT_ID, splitEmptyDashboards, pageSearchParams } = await import('../viewer/vueapp/src/components/summary/systemDashboards.js');
@@ -938,6 +938,26 @@ describe('dashboard filter', () => {
     assert.equal(pageExpression(spigraph({ expression: 'node == a' }), { state }), 'node == a');
     assert.equal(pageExpression(spigraph(), { state }), undefined);
     assert.equal(combinedExpression(spigraph({ expression: 'node == a' }), { state }, {}), 'node == a');
+  });
+
+  test('dashboardExpression is the dashboard filter and controls without the global search', () => {
+    const state = { dashboardExpression: 'protocols == dns', dashboardVariables: { proto: { field: 'protocols', applyAll: true, values: ['tls'] } } };
+    assert.equal(dashboardExpression(dash({ expression: 'node == a' }), { state }), '(protocols == dns) && (protocols == [tls])');
+    assert.equal(dashboardExpression(dash(), { state }, 'proto'), 'protocols == dns');
+    assert.equal(dashboardExpression(dash(), { state: {} }), undefined);
+    assert.equal(dashboardExpression({ name: 'Spigraph', query: {} }, { state }), undefined);
+  });
+
+  test('setSummaryExpressions keeps the global search apart from the dashboard\'s own', () => {
+    const store = { state: { dashboardExpression: 'protocols == dns' } };
+    const body = setSummaryExpressions(dash({ expression: 'node == a' }), store, { widgets: [{ expression: 'dns.status == NXDOMAIN' }, {}] });
+    assert.deepEqual(body, {
+      expression: 'node == a',
+      dashboardExpression: 'protocols == dns',
+      widgets: [{ dashboardExpression: 'dns.status == NXDOMAIN' }, {}]
+    });
+    const off = setSummaryExpressions({ name: 'Spigraph', query: { expression: 'node == a' } }, store, { widgets: [] });
+    assert.deepEqual(off, { expression: 'node == a', widgets: [] });
   });
 
   test('the full page link carries the dashboard filter', () => {

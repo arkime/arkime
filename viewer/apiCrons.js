@@ -23,6 +23,7 @@ const arkimeparser = require('./arkimeparser.js');
 const Notifier = require('../common/notifier');
 const BuildQuery = require('./buildQuery');
 const ShortcutAPIs = require('./apiShortcuts');
+const DetectionAPIs = require('./apiDetections');
 
 class CronAPIs {
 
@@ -44,6 +45,7 @@ class CronAPIs {
     CronAPIs.processCronQueries();
     HuntAPIs.processHuntJobs();
     Db.updateLocalShortcuts();
+    DetectionAPIs.forward();
   }
 
   // --------------------------------------------------------------------------

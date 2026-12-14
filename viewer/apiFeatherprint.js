@@ -1115,10 +1115,11 @@ class FeatherprintAPIs {
     const i = FeatherprintAPIs.#internals;
     const now = Date.now();
     const range = { start: start ?? (now - 24 * 60 * 60 * 1000), end: stop ?? now };
-    const tlErr = FeatherprintAPIs.#timeLimitError(user, range.start, range.end);
+    const limit = user?.getTimeLimit?.();
+    const tlErr = FeatherprintAPIs.#timeLimitError(limit, range.start, range.end);
     if (tlErr) {
       const e = new Error(tlErr);
-      e.timeLimit = user.timeLimit;
+      e.timeLimit = limit;
       throw e;
     }
     // Lookup overrides subnet policy -- operator typed the IP explicitly.
@@ -1284,12 +1285,11 @@ class FeatherprintAPIs {
     await BuildQuery.lookupQueryItems(must);
   }
 
-  // Reject a lookup window wider than the caller's admin-set time limit
+  // Reject a lookup window wider than the caller's role-aggregated time limit
   // (hours). Returns an error string or null. Mirrors buildQuery.js.
-  static #timeLimitError (user, startMs, stopMs) {
-    const limit = user?.timeLimit;
+  static #timeLimitError (limit, startMs, stopMs) {
     if (!limit) return null;
-    if ((stopMs - startMs) / 3600000 > limit) {
+    if (!Number.isFinite(startMs) || !Number.isFinite(stopMs) || (stopMs - startMs) / 3600000 > limit) {
       return `User time limit (${limit} hours) exceeded`;
     }
     return null;

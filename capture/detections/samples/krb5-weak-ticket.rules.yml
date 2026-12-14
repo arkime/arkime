@@ -1,0 +1,18 @@
+# Copyright Andy Wick
+# SPDX-License-Identifier: Apache-2.0
+#
+# A KDC issued a ticket encrypted with RC4, DES or 3DES, which RFC 8429 deprecates.
+# RC4 tickets are what Kerberoasting and AS-REP roasting ask for, since they crack fastest.
+version: 1
+rules:
+  - name: "Weak Kerberos ticket encryption"
+    when: "beforeFinalSave"
+    expression: "krb5.ticketEtype == [rc4-hmac, rc4-hmac-exp, des-cbc-crc, des-cbc-md4, des-cbc-md5, des3-cbc-md5, des3-cbc-sha1, des3-cbc-sha1-kd]"
+    detect:
+      id: arkime.krb5-weak-ticket
+      severity: medium
+      category: policy-violation
+      scope: src
+      mitre: T1558.003, T1558.004
+      reference: https://www.rfc-editor.org/rfc/rfc8429
+      message: "A Kerberos ticket was issued with RC4, DES or 3DES encryption"

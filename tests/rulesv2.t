@@ -5,7 +5,7 @@
 # Capture starts slowly under the sanitizers, so most checks are queued and run by
 # runQueued() at the end: expressions that load share one capture run, each load
 # error needs a run of its own, and those runs go in parallel, one per cpu.
-use Test::More tests => 190;
+use Test::More tests => 224;
 use JSON;
 use POSIX ();
 use strict;
@@ -135,6 +135,11 @@ sub triggers {
     queueShared("fieldSet", $expression, sub { is(ruleResult($_[0], "triggers"), $expected, "triggers: $expression"); });
 }
 
+sub guards {
+    my ($expression, $expected) = @_;
+    queueShared("afterClassify", $expression, sub { is(ruleResult($_[0], "guards"), $expected, "guards: $expression"); });
+}
+
 sub error {
     my ($expression, $expected, $when) = @_;
     queueRun(ruleYaml("t", $when // "afterClassify", $expression), undef, 1, sub {
@@ -207,7 +212,9 @@ error('nope(host.http)', "unknown function 'nope'");
 error('count(5) > 1', "count() argument 1 must be a field");
 error('_ == 5', "'_' can only be used inside any() or all()");
 error('host.http + 1 > 2', "'+' needs numbers, found a string");
-error('host.http == $shortcut', "shortcuts like '\$shortcut' aren't supported");
+error('host.http == $shortcut', "shortcuts like '\$shortcut' can only be used with ip fields");
+error('ip.dst == $', "'\$' isn't a shortcut name");
+error('$shortcut == ip.dst', "a shortcut like '\$shortcut' can only be compared to an ip field");
 error('port.dst == [80,,90]', "empty list item");
 error('port.dst == 80 extra', "expected an operator");
 error(("(" x 300) . "port.dst == 80" . (")" x 300), "expression is nested more than 256 deep");
@@ -289,7 +296,85 @@ pcapTags("dns-udp.pcap", [
     ok($tags->{"rv2-r3"}, "fieldSet count() counts the value being set once");
 });
 triggers('dns.query.host == www.github.com', 'dns.query.host:str:www.github.com');
+
+# --tests has no shortcuts, so $internal is private address space and other shortcuts match nothing
+parsed('ip.dst == [$internal, 1.2.3.4]', '(== ip.dst $internal 1.2.3.4/32)');
+triggers('ip.dst == [$internal, 1.2.3.4]', 'ip.dst:cidr:10.0.0.0/8 ip.dst:cidr:172.16.0.0/12 ip.dst:cidr:192.168.0.0/16 ip.dst:cidr:100.64.0.0/10 ip.dst:cidr:169.254.0.0/16 ip.dst:cidr:fc00::/7 ip.dst:cidr:fe80::/10 ip.dst:cidr:1.2.3.4/32');
+triggers('ip.dst == $rulesv2missing', 'ip.dst:any');
+
+# Other rules only run for sessions whose ips or ports match their guards
+guards('ip.dst == 10.0.0.0/8 && port.dst == 80', 'ip.dst:cidr:10.0.0.0/8');
+guards('port.dst == 53 && host.http == x', 'port.dst:int:53');
+guards('ip.src == 1.2.3.4 || port.dst == [80, 443]', 'port.dst:int:80 port.dst:int:443 ip.src:cidr:1.2.3.4/32');
+guards('ip.dst == 1.1.1.1 && ip.dst == 2.2.2.2', 'ip.dst:cidr:1.1.1.1/32');
+guards('port.dst == 1000-2000', 'port.dst:range:1000-2000');
+guards('ip.src == fe80::/10', 'ip.src:cidr:fe80::/10');
+guards('ip.src == 1.2.3.4 || host.http == x', 'always');
+guards('ip.dst != 10.0.0.0/8', 'always');
+guards('!(port.dst == 53)', 'always');
+guards('ip.dst == $rulesv2missing', 'always');
+pcapTags("dns-udp.pcap", [
+    ["afterClassify", 'ip.dst == 10.2.95.39 && port.dst == 53'],
+    ["afterClassify", 'ip.dst == 10.2.95.0/24 || port.dst == 9999'],
+    ["afterClassify", 'ip.dst == 192.0.2.1 || port.dst == 9999'],
+    ["afterClassify", 'port.src == 62000-63000 && tags == rv2-r0'],
+    ["beforeFinalSave", 'ip.src == 10.180.156.141 && port.dst == 53'],
+    ["sessionSetup", 'ip.dst == 10.0.0.0/8'],
+    ["afterClassify", 'ip.dst != 10.2.95.39 && port.dst == 53'],
+    ["afterClassify", 'protocols == dns'],
+    ["afterClassify", 'tags == rv2-r7 && port.dst == 53']], sub {
+    my ($tags) = @_;
+    ok($tags->{"rv2-r0"}, "guarded ip and port rule matches");
+    ok($tags->{"rv2-r1"}, "guarded ip or port rule matches on the ip");
+    ok(!$tags->{"rv2-r2"}, "guarded rule doesn't match other ips and ports");
+    ok($tags->{"rv2-r3"}, "guarded port range rule sees an earlier guarded rule's tag");
+    ok($tags->{"rv2-r4"}, "guarded beforeFinalSave rule matches");
+    ok($tags->{"rv2-r5"}, "guarded sessionSetup rule matches");
+    ok($tags->{"rv2-r6"}, "rule under != always runs");
+    ok($tags->{"rv2-r7"}, "unguarded rule runs");
+    ok($tags->{"rv2-r8"}, "guarded rule sees an earlier unguarded rule's tag");
+});
+
+# More detection rules than the old limit of 10000, only the last matches
+my $many = "";
+for my $i (0 .. 10049) {
+    my $net = $i == 10049 ? "192.30.252.130" : "198.51." . int($i / 256 % 256) . "." . ($i % 256);
+    $many .= "  - name: \"d$i\"\n    when: \"afterClassify\"\n    expression: 'ip.dst == $net'\n    detect:\n      id: many.d$i\n      severity: low\n";
+}
+queueRun($many, "http-301-get.pcap", 0, sub { like($_[0], qr/"detection":\[\{"rule":"many\.d10049"/, "a detection rule past 10000 raises its detection") or diag(substr($_[0], 0, 2000)); });
+pcapTags("http-content-zip.pcap", [
+    ["afterClassify", 'ip.dst == $internal'],
+    ["afterClassify", 'ip.dst == $rv2missing'],
+    ["afterClassify", 'ip.dst != $internal'],
+    ["afterClassify", 'ip.dst == [$rv2missing, 10.0.0.2]'],
+    ["afterClassify", 'ip.dst == [$rv2missing, $internal]']], sub {
+    my ($tags) = @_;
+    ok($tags->{"rv2-r0"}, "\$internal matches a private ip");
+    ok(!$tags->{"rv2-r1"}, "a missing shortcut matches nothing");
+    ok(!$tags->{"rv2-r2"}, "!= \$internal doesn't match a private ip");
+    ok($tags->{"rv2-r3"}, "a shortcut in a list with an ip");
+    ok($tags->{"rv2-r4"}, "two shortcuts in a list");
+});
 triggers('cert.alt == *.example.com', 'cert.alt:tail:.example.com');
+
+# Rules with the same shortcut or the same list, in any order, share one ip set
+{
+    my $yaml = "";
+    for my $i (0 .. 49) {
+        $yaml .= ruleYaml("sc$i", "afterClassify", 'ip.dst == $internal', tag => "sc$i");
+        $yaml .= ruleYaml("ls$i", "afterClassify", $i % 2 ? 'ip.dst == [10.0.0.2, 192.0.2.0/24, 10.0.0.0/8, 10.0.0.2]' : 'ip.dst == [10.0.0.0/8, 10.0.0.2, 192.0.2.0/24]', tag => "ls$i");
+    }
+    $yaml .= ruleYaml("other", "afterClassify", 'ip.dst == [192.0.2.0/24, 198.51.100.0/24]', tag => "other");
+    queueRun($yaml, "http-content-zip.pcap", 1, sub {
+        my ($out) = @_;
+        my %tags;
+        $tags{$_} = 1 for map { @{from_json("[$_]")} } ($out =~ /"tags":\[([^\]]*)\]/g);
+        is(scalar(grep { $tags{"sc$_"} } (0 .. 49)), 50, "50 rules sharing a shortcut all match");
+        is(scalar(grep { $tags{"ls$_"} } (0 .. 49)), 50, "50 rules sharing a list all match");
+        ok(!$tags{other}, "a different list isn't shared");
+        like($out, qr/Built 3 ip sets for the rules, shared 98 times/, "one ip set for each different list");
+    });
+}
 
 # More than the 32 rules the seen list holds before using a hash, each indexed under 3 overlapping cidrs
 # that all match 10.0.0.2, ops and logs must run once per rule

@@ -16,6 +16,7 @@ LOCAL void          *esServer;
 // esServer unless dbUrl is a different OpenSearch/Elasticsearch
 LOCAL void          *clusterServer;
 LOCAL const char    *clusterServerName;
+LOCAL int arkime_db_es_version(void *server, const char *prefix);
 
 LOCAL char          *esBulkQuery;
 LOCAL int            esBulkQueryLen;
@@ -93,6 +94,146 @@ LOCAL void arkime_db_es_fieldbsb_make(int len)
         arkime_db_es_fieldbsb_timeout(0);
         fieldBSBTimeout = g_timeout_add_seconds(1, arkime_db_es_fieldbsb_timeout, 0);
     }
+}
+/******************************************************************************/
+// Detection creates and updates are batched into a bulk sent every DET_BULK_SECONDS or when it
+// fills.  Only one is in flight at a time so an update never gets there before its create.
+#define DET_BULK_SECONDS  2
+#define DET_BULK_MAX_OPS  1000
+
+#define DET_BULK_TRIES    3
+
+typedef struct {
+    char *buf;
+    int   len;
+    int   tries;
+} ArkimeDbEsDetBulk_t;
+
+LOCAL BSB       detBSB;
+LOCAL int       detOps;
+LOCAL GQueue    detQueue = G_QUEUE_INIT;
+LOCAL gboolean  detInFlight;
+LOCAL ARKIME_LOCK_DEFINE(det);
+
+LOCAL void arkime_db_es_det_next();
+
+// Called with det locked
+LOCAL void arkime_db_es_det_close()
+{
+    if (!detBSB.buf || BSB_LENGTH(detBSB) == 0)
+        return;
+    ArkimeDbEsDetBulk_t *bulk = ARKIME_TYPE_ALLOC0(ArkimeDbEsDetBulk_t);
+    bulk->buf = (char *)detBSB.buf;
+    bulk->len = BSB_LENGTH(detBSB);
+    g_queue_push_tail(&detQueue, bulk);
+    detBSB.buf = NULL;
+    detOps = 0;
+}
+/******************************************************************************/
+LOCAL void arkime_db_es_det_cb(int code, uint8_t *data, int data_len, gpointer uw)
+{
+    ArkimeDbEsDetBulk_t *bulk = uw;
+
+    // No answer, too many requests or a server error is tried again on the next tick, first in line
+    // so a create still gets there before its updates
+    if ((code == 0 || code == 429 || code >= 500) && bulk->tries < DET_BULK_TRIES) {
+        LOG_RATE(60, "WARNING - Saving detections failed, code %d, trying again", code);
+        ARKIME_LOCK(det);
+        g_queue_push_head(&detQueue, bulk);
+        detInFlight = FALSE;
+        ARKIME_UNLOCK(det);
+        return;
+    }
+    arkime_http_free_buffer(bulk->buf);
+    ARKIME_TYPE_FREE(ArkimeDbEsDetBulk_t, bulk);
+
+    if (code != 200) {
+        LOG_RATE(60, "ERROR - Saving detections failed, code %d %.*s", code, MIN(data_len, 500), data);
+    } else if (data && data_len > 0 && g_strstr_len((char *)data, MIN(data_len, 100), "\"errors\":true")) {
+        const char *reason = g_strstr_len((char *)data, data_len, "\"reason\"");
+        LOG_RATE(60, "ERROR - Saving some detections failed %.*s", reason ? (int)MIN(300, (char *)data + data_len - reason) : 0, reason ? reason : "");
+    }
+
+    ARKIME_LOCK(det);
+    detInFlight = FALSE;
+    ARKIME_UNLOCK(det);
+    arkime_db_es_det_next();
+}
+/******************************************************************************/
+LOCAL void arkime_db_es_det_next()
+{
+    while (1) {
+        ARKIME_LOCK(det);
+        ArkimeDbEsDetBulk_t *bulk = detInFlight ? NULL : g_queue_pop_head(&detQueue);
+        if (bulk)
+            detInFlight = TRUE;
+        ARKIME_UNLOCK(det);
+        if (!bulk)
+            return;
+
+        // Best, so an overloaded db doesn't drop records whose ids sessions already have. The http
+        // code frees what it sends, the bulk keeps its own copy to try again with.
+        bulk->tries++;
+        char *send = arkime_http_get_buffer(bulk->len);
+        memcpy(send, bulk->buf, bulk->len);
+        const gboolean dropped = arkime_http_schedule(clusterServer, "POST", "/_bulk", 6, send, bulk->len, NULL, ARKIME_HTTP_PRIORITY_BEST, arkime_db_es_det_cb, bulk);
+        if (!dropped)
+            return;
+        arkime_http_free_buffer(bulk->buf);
+        ARKIME_TYPE_FREE(ArkimeDbEsDetBulk_t, bulk);
+        ARKIME_LOCK(det);
+        detInFlight = FALSE;
+        ARKIME_UNLOCK(det);
+    }
+}
+/******************************************************************************/
+LOCAL gboolean arkime_db_es_det_timer(gpointer UNUSED(user_data))
+{
+    ARKIME_LOCK(det);
+    arkime_db_es_det_close();
+    ARKIME_UNLOCK(det);
+    arkime_db_es_det_next();
+    return G_SOURCE_CONTINUE;
+}
+/******************************************************************************/
+// Add one bulk operation, header is the action line and the doc is wrapped in pre and post
+LOCAL void arkime_db_es_det_add(const char *action, const char *id, const char *json, int len, const char *pre, const char *post)
+{
+    const char *dash = strchr(id, '-');
+    const uint32_t need = len + 300 + strlen(id) * 2 + strlen(config.clusterPrefix);
+
+    ARKIME_LOCK(det);
+    if (detBSB.buf && BSB_REMAINING(detBSB) < need)
+        arkime_db_es_det_close();
+    if (!detBSB.buf) {
+        const int size = MAX(config.dbBulkSize, need);
+        BSB_INIT(detBSB, arkime_http_get_buffer(size), size);
+    }
+    BSB_EXPORT_sprintf(detBSB, "{\"%s\":{\"_index\":\"%sdetections_v1-%.*s\",\"_id\":\"%s\"%s}}\n%s",
+                       action, config.clusterPrefix, dash ? (int)(dash - id) : 5, id, id,
+                       action[0] == 'u' ? ",\"retry_on_conflict\":3" : "", pre);
+    BSB_EXPORT_ptr(detBSB, json, len);
+    BSB_EXPORT_ptr(detBSB, post, strlen(post));
+    if (++detOps >= DET_BULK_MAX_OPS)
+        arkime_db_es_det_close();
+    const gboolean full = detQueue.length > 0;
+    ARKIME_UNLOCK(det);
+
+    if (full)
+        arkime_db_es_det_next();
+}
+/******************************************************************************/
+LOCAL int arkime_db_es_det_length()
+{
+    ARKIME_LOCK(det);
+    // Quitting, don't wait for the timer
+    if (config.quitting)
+        arkime_db_es_det_close();
+    const int len = detQueue.length + detInFlight + (detBSB.buf && BSB_LENGTH(detBSB) > 0);
+    ARKIME_UNLOCK(det);
+    if (config.quitting)
+        arkime_db_es_det_next();
+    return len;
 }
 /******************************************************************************/
 // ES drops an update that gets there before its doc's create, so a files update waits for the create
@@ -178,10 +319,22 @@ LOCAL void arkime_db_es_put(const char *table, const char *id, const char *json,
         return;
     }
 
+    if (strcmp(table, "detections") == 0) {
+        arkime_db_es_det_add("index", id, json, len, "", "\n");
+        return;
+    }
+
     char key[300];
-    const gboolean files = strcmp(table, "files") == 0;
-    int  key_len = arkime_snprintf_len(key, sizeof(key), "/%s%s/_doc/%s%s", config.clusterPrefix, table, id, files ? "?refresh=true" : "");
-    arkime_db_es_send(key, key_len, json, len, sync, priority, files ? id : NULL);
+    int  key_len;
+    // An update of a files doc waits for its put
+    const char *waitId = id;
+    if (strcmp(table, "files") == 0) {
+        key_len = arkime_snprintf_len(key, sizeof(key), "/%sfiles/_doc/%s?refresh=true", config.clusterPrefix, id);
+    } else {
+        key_len = arkime_snprintf_len(key, sizeof(key), "/%s%s/_doc/%s", config.clusterPrefix, table, id);
+        waitId = NULL;
+    }
+    arkime_db_es_send(key, key_len, json, len, sync, priority, waitId);
 }
 /******************************************************************************/
 // Live captures use an external version so an out of order stats doc is rejected
@@ -209,8 +362,16 @@ LOCAL void arkime_db_es_update(const char *table, const char *id, const char *js
         return;
     }
 
-    char key[300];
-    int  key_len = arkime_snprintf_len(key, sizeof(key), "/%s%s/_update/%s", config.clusterPrefix, table, id);
+    if (strcmp(table, "detections") == 0) {
+        arkime_db_es_det_add("update", id, json, len, "{\"doc\": ", "}\n");
+        return;
+    }
+
+    char     key[300];
+    int      key_len;
+    // An update of a files doc waits for its put
+    key_len = arkime_snprintf_len(key, sizeof(key), "/%s%s/_update/%s?retry_on_conflict=3", config.clusterPrefix, table, id);
+    const gboolean waits = strcmp(table, "files") == 0;
 
     int   buf_len = len + 9;
     char *buf = arkime_http_get_buffer(buf_len);
@@ -218,7 +379,7 @@ LOCAL void arkime_db_es_update(const char *table, const char *id, const char *js
     memcpy(buf + 8, json, len);
     buf[buf_len - 1] = '}';
 
-    if (strcmp(table, "files") == 0) {
+    if (waits) {
         ARKIME_LOCK(pendingFiles);
         ArkimeDbEsPending_t *pending = g_hash_table_lookup(pendingFiles, id);
         if (pending) {
@@ -324,15 +485,9 @@ LOCAL uint32_t arkime_db_es_sequence_sync(const char *name)
     }
 }
 /******************************************************************************/
-LOCAL gboolean arkime_db_es_each(const char *table, ArkimeDbRow_cb func)
+// Every hit of a search response, FALSE when it isn't one
+LOCAL gboolean arkime_db_es_each_rows_uw(const char *table, const uint8_t *data, int data_len, ArkimeDbShortcut_cb func, gpointer uw)
 {
-    size_t                 data_len;
-    char                   key[100];
-    int                    key_len;
-
-    key_len = arkime_snprintf_len(key, sizeof(key), "/%s%s/_search?size=3000", config.clusterPrefix, table);
-    uint8_t           *data = arkime_http_get(clusterServer, key, key_len, &data_len);
-
     if (!data) {
         LOG("ERROR - Couldn't download %s%s, database (%s) might be down or not initialized.", config.clusterPrefix, table, clusterServerName);
         return FALSE;
@@ -345,7 +500,6 @@ LOCAL gboolean arkime_db_es_each(const char *table, ArkimeDbRow_cb func)
 
     if (!ahits) {
         LOG("ERROR - Couldn't download %s%s, database (%s) might be down or not initialized.", config.clusterPrefix, table, clusterServerName);
-        free(data);
         return FALSE;
     }
 
@@ -363,10 +517,141 @@ LOCAL gboolean arkime_db_es_each(const char *table, ArkimeDbRow_cb func)
             continue;
         }
 
-        func(id, id_len, source, source_len);
+        func(id, id_len, source, source_len, uw);
     }
-    free(data);
     return TRUE;
+}
+/******************************************************************************/
+LOCAL void arkime_db_es_row(const uint8_t *id, int id_len, const uint8_t *source, int source_len, gpointer uw)
+{
+    ((ArkimeDbRow_cb)uw)(id, id_len, source, source_len);
+}
+/******************************************************************************/
+LOCAL gboolean arkime_db_es_each_rows(const char *table, const uint8_t *data, int data_len, ArkimeDbRow_cb func)
+{
+    return arkime_db_es_each_rows_uw(table, data, data_len, arkime_db_es_row, (gpointer)func);
+}
+
+LOCAL gboolean arkime_db_es_each(const char *table, ArkimeDbRow_cb func)
+{
+    size_t                 data_len = 0;
+    char                   key[100];
+    int                    key_len;
+    uint8_t               *data;
+
+    key_len = arkime_snprintf_len(key, sizeof(key), "/%s%s/_search?size=3000", config.clusterPrefix, table);
+    data = arkime_http_get(clusterServer, key, key_len, &data_len);
+
+    const gboolean ok = arkime_db_es_each_rows(table, data, data_len, func);
+    free(data);
+    return ok;
+}
+/******************************************************************************/
+typedef struct {
+    char                *table;
+    ArkimeDbRow_cb       func;
+    ArkimeDbEachDone_cb  done;
+    gpointer             uw;
+} ArkimeDbEsEach_t;
+
+LOCAL void arkime_db_es_each_cb(int code, uint8_t *data, int data_len, gpointer uw)
+{
+    ArkimeDbEsEach_t *e = uw;
+
+    e->done(arkime_db_es_each_rows(e->table, code == 200 ? data : NULL, data_len, e->func), e->uw);
+    g_free(e->table);
+    ARKIME_TYPE_FREE(ArkimeDbEsEach_t, e);
+}
+/******************************************************************************/
+LOCAL void arkime_db_es_each_async(const char *table, ArkimeDbRow_cb func, ArkimeDbEachDone_cb done, gpointer uw)
+{
+    char              key[100];
+    int               key_len;
+    ArkimeDbEsEach_t *e = ARKIME_TYPE_ALLOC(ArkimeDbEsEach_t);
+
+    key_len = arkime_snprintf_len(key, sizeof(key), "/%s%s/_search?size=3000", config.clusterPrefix, table);
+
+    e->table = g_strdup(table);
+    e->func  = func;
+    e->done  = done;
+    e->uw    = uw;
+
+    // TRUE is dropped, the server has too much queued
+    if (arkime_http_schedule(clusterServer, "GET", key, key_len, NULL, 0, NULL, ARKIME_HTTP_PRIORITY_NORMAL, arkime_db_es_each_cb, e)) {
+        g_free(e->table);
+        ARKIME_TYPE_FREE(ArkimeDbEsEach_t, e);
+        done(FALSE, uw);
+    }
+}
+/******************************************************************************/
+// The search for the system shortcuts with these names, any user can add shortcuts so only system ones are read
+LOCAL char *arkime_db_es_shortcuts_query(char **names, gboolean full, int *len)
+{
+    int size = 300;
+    for (int i = 0; names[i]; i++)
+        size += strlen(names[i]) * 6 + 3;
+
+    char *buf = arkime_http_get_buffer(size);
+    BSB   bsb;
+    BSB_INIT(bsb, buf, size);
+    BSB_EXPORT_sprintf(bsb, "{\"size\":10000,\"_source\":[\"name\",\"updateTime\",\"system\"%s],"
+                       "\"query\":{\"bool\":{\"filter\":[{\"term\":{\"system\":true}},{\"terms\":{\"name\":[", full ? ",\"ip\"" : "");
+    for (int i = 0; names[i]; i++) {
+        if (i)
+            BSB_EXPORT_u08(bsb, ',');
+        arkime_db_js0n_str(&bsb, (uint8_t *)names[i], TRUE);
+    }
+    BSB_EXPORT_cstr(bsb, "]}}]}}}");
+    *len = BSB_LENGTH(bsb);
+    return buf;
+}
+/******************************************************************************/
+LOCAL gboolean arkime_db_es_shortcuts(char **names, gboolean full, ArkimeDbShortcut_cb func, gpointer uw)
+{
+    char    key[100];
+    int     key_len = arkime_snprintf_len(key, sizeof(key), "/%slookups/_search", config.clusterPrefix);
+    int     body_len;
+    char   *body = arkime_db_es_shortcuts_query(names, full, &body_len);
+    size_t  data_len = 0;
+
+    uint8_t *data = arkime_http_send_sync(clusterServer, "POST", key, key_len, body, body_len, NULL, &data_len, NULL);
+    arkime_http_free_buffer(body);
+    const gboolean ok = arkime_db_es_each_rows_uw("lookups", data, data_len, func, uw);
+    free(data);
+    return ok;
+}
+/******************************************************************************/
+typedef struct {
+    ArkimeDbShortcut_cb  func;
+    ArkimeDbEachDone_cb  done;
+    gpointer             uw;
+} ArkimeDbEsShortcuts_t;
+
+LOCAL void arkime_db_es_shortcuts_cb(int code, uint8_t *data, int data_len, gpointer uw)
+{
+    ArkimeDbEsShortcuts_t *e = uw;
+
+    e->done(arkime_db_es_each_rows_uw("lookups", code == 200 ? data : NULL, data_len, e->func, e->uw), e->uw);
+    ARKIME_TYPE_FREE(ArkimeDbEsShortcuts_t, e);
+}
+/******************************************************************************/
+LOCAL void arkime_db_es_shortcuts_async(char **names, gboolean full, ArkimeDbShortcut_cb func, ArkimeDbEachDone_cb done, gpointer uw)
+{
+    char                   key[100];
+    int                    key_len = arkime_snprintf_len(key, sizeof(key), "/%slookups/_search", config.clusterPrefix);
+    int                    body_len;
+    char                  *body = arkime_db_es_shortcuts_query(names, full, &body_len);
+    ArkimeDbEsShortcuts_t *e = ARKIME_TYPE_ALLOC(ArkimeDbEsShortcuts_t);
+
+    e->func = func;
+    e->done = done;
+    e->uw   = uw;
+
+    // TRUE is dropped, the server has too much queued
+    if (arkime_http_schedule(clusterServer, "POST", key, key_len, body, body_len, NULL, ARKIME_HTTP_PRIORITY_NORMAL, arkime_db_es_shortcuts_cb, e)) {
+        ARKIME_TYPE_FREE(ArkimeDbEsShortcuts_t, e);
+        done(FALSE, uw);
+    }
 }
 /******************************************************************************/
 LOCAL gboolean arkime_db_es_file_exists(const char *node, const char *filename, uint32_t *outputId)
@@ -455,11 +740,23 @@ LOCAL int arkime_db_es_queue_length()
     ARKIME_LOCK(pendingFiles);
     const int pending = g_hash_table_size(pendingFiles);
     ARKIME_UNLOCK(pendingFiles);
-    return arkime_http_queue_length(clusterServer) + pending;
+    return arkime_http_queue_length(clusterServer) + pending + arkime_db_es_det_length();
 }
 /******************************************************************************/
 LOCAL void arkime_db_es_exit()
 {
+    ARKIME_LOCK(det);
+    arkime_db_es_det_close();
+    ArkimeDbEsDetBulk_t *bulk;
+    while ((bulk = g_queue_pop_head(&detQueue))) {
+        uint8_t *data = arkime_http_send_sync(clusterServer, "POST", "/_bulk", 6, bulk->buf, bulk->len, NULL, NULL, NULL);
+        if (data)
+            free(data);
+        arkime_http_free_buffer(bulk->buf);
+        ARKIME_TYPE_FREE(ArkimeDbEsDetBulk_t, bulk);
+    }
+    ARKIME_UNLOCK(det);
+
     if (fieldBSBTimeout)
         g_source_remove(fieldBSBTimeout);
 
@@ -496,6 +793,9 @@ LOCAL const ArkimeClusterDb_t esClusterDb = {
     .sequence      = arkime_db_es_sequence,
     .sequence_sync = arkime_db_es_sequence_sync,
     .each          = arkime_db_es_each,
+    .each_async    = arkime_db_es_each_async,
+    .shortcuts     = arkime_db_es_shortcuts,
+    .shortcuts_async = arkime_db_es_shortcuts_async,
     .file_exists   = arkime_db_es_file_exists,
     .queue_length  = arkime_db_es_queue_length,
     .queue_length_best = arkime_db_es_queue_length_best,
@@ -506,6 +806,7 @@ LOCAL const ArkimeClusterDb_t esClusterDb = {
 LOCAL const ArkimeClusterDb_t *arkime_db_es_cluster_init(const char *url)
 {
     pendingFiles = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    g_timeout_add_seconds(DET_BULK_SECONDS, arkime_db_es_det_timer, NULL);
 
     char *httpUrl = url ? arkime_config_es_url(url) : NULL;
     if (!httpUrl || (esServer && strcmp(httpUrl, config.elasticsearch) == 0)) {
@@ -517,8 +818,11 @@ LOCAL const ArkimeClusterDb_t *arkime_db_es_cluster_init(const char *url)
         clusterServerName = httpUrl;
     }
 
-    // File numbers start at 101
-    if (clusterServer) {
+    if (clusterServer && !config.dryRun)
+        arkimeClusterDbVersion = arkime_db_es_version(clusterServer, config.clusterPrefix);
+
+    // File numbers start at 101, a dry run only reads the shortcuts
+    if (clusterServer && !config.dryRun) {
         char     key[200];
         int      key_len = arkime_snprintf_len(key, sizeof(key), "/%ssequence/_doc/fn-%s", config.clusterPrefix, config.nodeName);
         size_t   data_len;
@@ -623,60 +927,52 @@ LOCAL uint64_t arkime_db_es_health_ms()
     return esHealthMS;
 }
 /******************************************************************************/
-LOCAL int arkime_db_es_check()
+// The schema version db.pl keeps in a prefix's sessions template, -1 when it can't
+// be read, -2 when there is no template and -3 when the template has no version
+LOCAL int arkime_db_es_version(void *server, const char *prefix)
 {
-    size_t             data_len;
-    char               key[1000];
-    int                key_len;
-    char               tname[100];
-    uint8_t           *data;
+    char tname[100];
+    snprintf(tname, sizeof(tname), "%ssessions3_template", prefix);
 
-    snprintf(tname, sizeof(tname), "%ssessions3_template", config.prefix);
+    char key[1000];
+    int  key_len = arkime_snprintf_len(key, sizeof(key), "/_template/%s?filter_path=**._meta", tname);
 
-    key_len = arkime_snprintf_len(key, sizeof(key), "/_template/%s?filter_path=**._meta", tname);
-    data = arkime_http_get(esServer, key, key_len, &data_len);
-
+    size_t   data_len;
+    uint8_t *data = arkime_http_get(server, key, key_len, &data_len);
     if (!data || data_len == 0) {
-        LOGEXIT("ERROR - Couldn't load version information, database (%s) might be down or not initialized.", config.elasticsearch);
+        free(data);
+        return -1;
     }
 
-    uint32_t           template_len;
-    const uint8_t     *template = 0;
+    uint32_t       len;
+    const uint8_t *value = arkime_js0n_get(data, data_len, tname, &len);
+    if (value && len)
+        value = arkime_js0n_get(value, len, "mappings", &len);
+    if (value && len)
+        value = arkime_js0n_get(value, len, "_meta", &len);
 
-    template = arkime_js0n_get(data, data_len, tname, &template_len);
-    if (!template || template_len == 0) {
-        LOGEXIT("ERROR - Couldn't load version information, database might be down or out of date.  Run \"db/db.pl host:port upgrade\"");
-    }
-
-    uint32_t           mappings_len;
-    const uint8_t     *mappings = 0;
-
-    mappings = arkime_js0n_get(template, template_len, "mappings", &mappings_len);
-    if (!mappings || mappings_len == 0) {
-        LOGEXIT("ERROR - Couldn't load version information, database might be down or out of date.  Run \"db/db.pl host:port upgrade\"");
-    }
-
-    uint32_t           meta_len;
-    const uint8_t     *meta = 0;
-
-    meta = arkime_js0n_get(mappings, mappings_len, "_meta", &meta_len);
-    if (!meta || meta_len == 0) {
-        LOGEXIT("ERROR - Couldn't load version information, database might be down or out of date.  Run \"db/db.pl host:port upgrade\"");
-    }
-
-    uint32_t           version_len = 0;
-    const uint8_t     *version = 0;
-
-    version = arkime_js0n_get(meta, meta_len, "molochDbVersion", &version_len);
-
-    if (!version)
-        LOGEXIT("ERROR - Database version couldn't be found, have you run \"db/db.pl host:port init\"");
-
-    const int dbVersion = atoi((char *)version);
-    if (dbVersion < ARKIME_MIN_DB_VERSION) {
-        LOGEXIT("ERROR - Database version '%.*s' is too old, needs to be at least (%d), run \"db/db.pl host:port upgrade\"", version_len, version, ARKIME_MIN_DB_VERSION);
+    int version = -2;
+    if (value && len) {
+        value = arkime_js0n_get(value, len, "molochDbVersion", &len);
+        version = value ? atoi((const char *)value) : -3;
     }
     free(data);
+    return version;
+}
+/******************************************************************************/
+LOCAL int arkime_db_es_check()
+{
+    const int dbVersion = arkime_db_es_version(esServer, config.prefix);
+
+    if (dbVersion == -1)
+        LOGEXIT("ERROR - Couldn't load version information, database (%s) might be down or not initialized.", config.elasticsearch);
+    if (dbVersion == -2)
+        LOGEXIT("ERROR - Couldn't load version information, database might be down or out of date.  Run \"db/db.pl host:port upgrade\"");
+    if (dbVersion == -3)
+        LOGEXIT("ERROR - Database version couldn't be found, have you run \"db/db.pl host:port init\"");
+    if (dbVersion < ARKIME_MIN_DB_VERSION)
+        LOGEXIT("ERROR - Database version '%d' is too old, needs to be at least (%d), run \"db/db.pl host:port upgrade\"", dbVersion, ARKIME_MIN_DB_VERSION);
+
     return dbVersion;
 }
 /******************************************************************************/

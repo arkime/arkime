@@ -91,6 +91,8 @@ ArkimeSessionIdTracking sessionIdTracking = ARKIME_TRACKING_NONE;
 GHashTable *collapseTable;
 
 LOCAL int arkime_session_pre_save_func;
+LOCAL int sessionCloseEvent;
+int       arkimeSessionNewEvent;
 
 void arkime_session_save(ArkimeSession_t *session);
 /******************************************************************************/
@@ -853,6 +855,33 @@ LOCAL void arkime_session_flush_close(ArkimeSession_t *session, gpointer uw1, gp
 }
 #endif
 /******************************************************************************/
+// How a tcp session went, like zeek's connection events
+LOCAL const char *arkime_session_state(const ArkimeSession_t *session)
+{
+    if (session->ipProtocol != IPPROTO_TCP)
+        return "none";
+    const uint16_t *flags = session->tcpData.tcpFlagCnt;
+    if (flags[ARKIME_TCPFLAG_SYN_ACK]) {
+        if (flags[ARKIME_TCPFLAG_RST])
+            return "reset";
+        if (flags[ARKIME_TCPFLAG_FIN])
+            return "closed";
+        return "established";
+    }
+    if (flags[ARKIME_TCPFLAG_SYN])
+        return flags[ARKIME_TCPFLAG_RST] ? "rejected" : "attempt";
+    return "partial";
+}
+/******************************************************************************/
+LOCAL void arkime_session_close_event(ArkimeSession_t *session)
+{
+    ARKIME_EVENT_FIRE(sessionCloseEvent, session,
+                      ARKIME_EVENT_CSTR(arkime_session_state(session)),
+                      ARKIME_EVENT_INT(session->totalDatabytes[0]),
+                      ARKIME_EVENT_INT(session->totalDatabytes[1]),
+                      ARKIME_EVENT_INT(((int64_t)session->lastPacket.tv_sec - session->firstPacket.tv_sec) * 1000 + (session->lastPacket.tv_usec - session->firstPacket.tv_usec) / 1000));
+}
+/******************************************************************************/
 void arkime_session_save(ArkimeSession_t *session)
 {
     if (IN_SESSION_TABLE(session)) {
@@ -873,6 +902,8 @@ void arkime_session_save(ArkimeSession_t *session)
                 session->parserInfo[i].parserSaveFunc(session, session->parserInfo[i].uw, TRUE);
         }
     }
+
+    arkime_session_close_event(session);
 
     if (pluginsCbs & ARKIME_PLUGIN_PRE_SAVE)
         arkime_plugins_cb_pre_save(session, TRUE);
@@ -1501,6 +1532,9 @@ LOCAL void arkime_session_load_collapse()
 /******************************************************************************/
 void arkime_session_init()
 {
+    arkimeSessionNewEvent = arkime_event_define("session.new", "");
+    sessionCloseEvent = arkime_event_define("session.close", "state:s,databytes_src:i,databytes_dst:i,length:i");
+
     protocolField = arkime_field_define("general", "termfield",
                                         "protocols", "Protocols", "protocol",
                                         "Protocols set for session",

@@ -25,8 +25,21 @@ typedef struct {
     const char              *magicString[2];
     MD5_CTX                  md5Ctx[2];
     GChecksum               *sha256[2];
+    char                    *blockPath;     // the header block being read, it fires its events once complete
+    void                    *multipart[2];  // the part header scan of a multipart body
     uint8_t                  authorityLen;  // lowercased :authority, used to build http.uri
     char                     authority[255];
+    // For the http events
+    uint32_t                 num;
+    uint32_t                 bodyLen[2];
+    uint16_t                 status;
+    uint8_t                  reqWhich;      // which + 1 the request came from, 0 not known
+    uint8_t                  methodLen;
+    char                     method[24];
+    uint16_t                 blockPathLen;
+    uint16_t                 blockStatus;
+    uint8_t                  blockSide;     // 1 request, 2 response, 0 not known
+    uint8_t                  endAfterHeaders;
 } HTTP2Stream_t;
 
 typedef enum {
@@ -44,6 +57,7 @@ typedef struct {
     int                      dataNeeded[2];
     uint32_t                 dataStreamId[2];
     int                      which;
+    uint32_t                 reqNum;
 
     int                      numStreams;
     HTTP2Stream_t            streams[MAX_STREAMS];
@@ -68,6 +82,14 @@ LOCAL  int urlsField;
 void http_common_parse_cookie(ArkimeSession_t *session, char *cookie, int len);
 void http_common_add_header(ArkimeSession_t *session, int pos, int isReq, const char *name, int namelen, const char *value, int valuelen);
 void http_common_parse_url(ArkimeSession_t *session, char *url, int len);
+void http_common_event_request(ArkimeSession_t *session, const char *method, int methodLen, const char *url, int urlLen,
+                               const char *host, int hostLen, const char *version, int num);
+void http_common_event_response(ArkimeSession_t *session, int status, const char *version, int num);
+void http_common_event_header(ArkimeSession_t *session, int isRes, const char *name, int nameLen, const char *value, int valueLen);
+void http_common_event_done(ArkimeSession_t *session, int isRes, int status, int bodyLen, int num);
+void *http_common_multipart_start(int isRes, const char *contentType, int len);
+void http_common_multipart_feed(ArkimeSession_t *session, void *mp, int isRes, const char *data, int len);
+void http_common_multipart_free(void *mp);
 
 /******************************************************************************/
 LOCAL int http2_spos_get(HTTP2Info_t *http2, uint32_t streamId, int create)
@@ -107,6 +129,9 @@ LOCAL void http2_spos_free(HTTP2Info_t *http2, uint32_t streamId)
 
     for (int i = 0; i < http2->numStreams; i++) {
         if (streamId == http2->streams[i].id) {
+            g_free(http2->streams[i].blockPath);
+            http_common_multipart_free(http2->streams[i].multipart[0]);
+            http_common_multipart_free(http2->streams[i].multipart[1]);
             if (http2->streams[i].sha256[0])
                 g_checksum_free(http2->streams[i].sha256[0]);
             if (http2->streams[i].sha256[1])
@@ -117,22 +142,85 @@ LOCAL void http2_spos_free(HTTP2Info_t *http2, uint32_t streamId)
     }
 }
 /******************************************************************************/
-LOCAL void http2_stream_end(HTTP2Info_t *http2, uint32_t streamId, int which)
+// Request events only from the client side and response events only from the server side
+// to a request the client sent, so neither side can make the other's events
+LOCAL inline gboolean http2_event_side_ok(const HTTP2Stream_t *stream, int which, int isRes)
+{
+    return isRes ? which == 1 && stream && stream->num && stream->reqWhich == 1 : which == 0;
+}
+/******************************************************************************/
+LOCAL void http2_stream_end(ArkimeSession_t *session, HTTP2Info_t *http2, uint32_t streamId, int which)
 {
     int spos = http2_spos_get(http2, streamId, FALSE);
     if (spos == -1)
         return;
+
+    HTTP2Stream_t *stream = &http2->streams[spos];
+    if (stream->reqWhich && !(stream->ended & (1 << which))) {
+        const int isRes = which + 1 != stream->reqWhich;
+        if (http2_event_side_ok(stream, which, isRes))
+            http_common_event_done(session, isRes, stream->status, stream->bodyLen[which], stream->num);
+    }
 
     http2->streams[spos].ended |= (1 << which);
     if (http2->streams[spos].ended == 0x3)
         http2_spos_free(http2, streamId);
 }
 /******************************************************************************/
-LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2, int which, uint8_t flags, uint32_t streamId, uint8_t *in, int inlen)
+// http.uri is authority + path, matching what http/1 builds from Host + url
+LOCAL void http2_add_uri(ArkimeSession_t *session, const HTTP2Stream_t *stream, const char *path, int pathLen, gboolean truncated)
+{
+    char                 uri[MAX_URL_LENGTH];
+    int                  uriLen = stream->authorityLen;
+
+    memcpy(uri, stream->authority, uriLen);
+
+    const int copyLen = MIN(pathLen, (int)sizeof(uri) - uriLen);
+    if (copyLen != pathLen)
+        truncated = TRUE;
+    memcpy(uri + uriLen, path, copyLen);
+    uriLen += copyLen;
+
+    arkime_field_string_add(urlsField, session, uri, uriLen, TRUE);
+
+    if (truncated)
+        arkime_session_add_tag(session, "http:url-truncated");
+}
+/******************************************************************************/
+// A complete header block fires the http events, like http/1 once its headers are read
+LOCAL void http2_block_events(ArkimeSession_t *session, HTTP2Info_t *http2, HTTP2Stream_t *stream, int which)
+{
+    if (stream->blockSide == 2 && stream->blockStatus) {
+        if (!stream->reqWhich)
+            stream->reqWhich = (which ^ 1) + 1;
+        if (stream->blockStatus >= 200)
+            stream->status = stream->blockStatus;
+        if (http2_event_side_ok(stream, which, 1))
+            http_common_event_response(session, stream->blockStatus, "2", stream->num);
+    } else if (stream->blockSide == 1 && stream->blockPath) {
+        if (!stream->num) {
+            stream->num = ++http2->reqNum;
+            stream->reqWhich = which + 1;
+        }
+        if (http2_event_side_ok(stream, which, 0))
+            http_common_event_request(session, stream->method, stream->methodLen, stream->blockPath, stream->blockPathLen,
+                                      stream->authorityLen ? stream->authority : NULL, stream->authorityLen, "2", stream->num);
+    }
+}
+/******************************************************************************/
+LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2, int which, uint8_t flags, uint32_t streamId, uint8_t *in, int inlen, gboolean events)
 {
     int spos = http2_spos_get(http2, streamId, TRUE);
     if (spos == -1)
         arkime_session_add_tag(session, "http2:too-many-streams");
+    HTTP2Stream_t *stream = spos == -1 ? NULL : &http2->streams[spos];
+
+    // The pseudo headers come first and say which side this is, trailers have none
+    int isRes = -1;
+    if (stream && stream->blockSide)
+        isRes = stream->blockSide - 1;
+    else if (stream && stream->reqWhich)
+        isRes = which + 1 != stream->reqWhich;
 
     if (!http2->hd_inflater[which])
         nghttp2_hd_inflate_new(&http2->hd_inflater[which]);
@@ -179,7 +267,18 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
             } else if (nv.name[0] == ':') {
                 if (nv.namelen == 7 && memcmp(nv.name, ":method", 7) == 0) {
                     arkime_field_string_add(methodField, session, (char *)nv.value, nv.valuelen, TRUE);
+                    isRes = 0;
+                    if (stream) {
+                        stream->blockSide = 1;
+                        stream->methodLen = MIN(nv.valuelen, sizeof(stream->method));
+                        memcpy(stream->method, nv.value, stream->methodLen);
+                    }
                 } else if (nv.namelen == 10 && memcmp(nv.name, ":authority", 10) == 0) {
+                    isRes = 0;
+                    // Like Suricata, :authority is the host header for the http events
+                    if (events && http2_event_side_ok(stream, which, 0))
+                        http_common_event_header(session, 0, "host", 4, (const char *)nv.value, nv.valuelen);
+
                     const uint8_t *colon = memchr(nv.value, ':', nv.valuelen);
                     if (colon) {
                         arkime_field_string_add(hostField, session, (char *)nv.value, colon - nv.value, TRUE);
@@ -196,16 +295,34 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
                     }
                 } else if (nv.namelen == 5 && memcmp(nv.name, ":path", 5) == 0) {
                     http_common_parse_url(session, (char *)nv.value, nv.valuelen);
+                    isRes = 0;
+                    if (stream && events && !stream->blockPath) {
+                        stream->blockSide = 1;
+                        stream->blockPathLen = MIN(nv.valuelen, MAX_URL_LENGTH);
+                        stream->blockPath = g_strndup((const char *)nv.value, stream->blockPathLen);
+                    }
 
                     pathLen = MIN(nv.valuelen, sizeof(path));
                     if ((size_t)pathLen != nv.valuelen)
                         truncated = TRUE;
                     memcpy(path, nv.value, pathLen);
                 } else if (nv.namelen == 7 && memcmp(nv.name, ":status", 7) == 0) {
-                    arkime_field_int_add(statuscodeField, session, arkime_atoin((const char *)nv.value, nv.valuelen));
+                    const int status = arkime_atoin((const char *)nv.value, nv.valuelen);
+                    arkime_field_int_add(statuscodeField, session, status);
+                    isRes = 1;
+                    if (stream) {
+                        stream->blockSide = 2;
+                        stream->blockStatus = status;
+                    }
                 }
             } else {
                 http_common_add_header(session, 0, which == http2->which, (const char *)nv.name, nv.namelen, (const char *)nv.value, nv.valuelen);
+                const int side = isRes == -1 ? which != http2->which : isRes;
+                if (events && http2_event_side_ok(stream, which, side)) {
+                    http_common_event_header(session, side, (const char *)nv.name, nv.namelen, (const char *)nv.value, nv.valuelen);
+                    if (stream && !stream->multipart[which] && nv.namelen == 12 && memcmp(nv.name, "content-type", 12) == 0)
+                        stream->multipart[which] = http_common_multipart_start(side, (const char *)nv.value, nv.valuelen);
+                }
 
                 if (nv.namelen == 6 && memcmp(nv.name, "cookie", 6) == 0) {
                     http_common_parse_cookie(session, (char *)nv.value, nv.valuelen);
@@ -228,26 +345,23 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
         }
     }
 
-    if (pathLen == 0 || spos == -1)
-        return;
+    if (stream && final) {
+        if (events)
+            http2_block_events(session, http2, stream, which);
+        g_free(stream->blockPath);
+        stream->blockPath = NULL;
+        stream->blockSide = 0;
+        stream->blockStatus = 0;
+    }
 
-    // http.uri is authority + path, matching what http/1 builds from Host + url
-    const HTTP2Stream_t *stream = &http2->streams[spos];
-    char                 uri[MAX_URL_LENGTH];
-    int                  uriLen = stream->authorityLen;
+    if (pathLen && stream)
+        http2_add_uri(session, stream, path, pathLen, truncated);
 
-    memcpy(uri, stream->authority, uriLen);
-
-    const int copyLen = MIN(pathLen, (int)sizeof(uri) - uriLen);
-    if (copyLen != pathLen)
-        truncated = TRUE;
-    memcpy(uri + uriLen, path, copyLen);
-    uriLen += copyLen;
-
-    arkime_field_string_add(urlsField, session, uri, uriLen, TRUE);
-
-    if (truncated)
-        arkime_session_add_tag(session, "http:url-truncated");
+    // END_STREAM on a HEADERS frame takes effect once its CONTINUATION frames are read
+    if (stream && final && (stream->endAfterHeaders & (1 << which))) {
+        stream->endAfterHeaders &= ~(1 << which);
+        http2_stream_end(session, http2, streamId, which);
+    }
 }
 /******************************************************************************/
 /*
@@ -283,7 +397,7 @@ LOCAL void http2_parse_frame_headers(ArkimeSession_t *session, HTTP2Info_t *http
         inlen -= 5;
     }
 
-    http2_parse_header_block(session, http2, which, flags, streamId, in, inlen);
+    http2_parse_header_block(session, http2, which, flags, streamId, in, inlen, TRUE);
 }
 /******************************************************************************/
 /* https://http2.github.io/http2-spec/#PUSH_PROMISE
@@ -315,7 +429,8 @@ LOCAL void http2_parse_frame_push_promise(ArkimeSession_t *session, HTTP2Info_t 
     in += 4;
     inlen -= 4;
 
-    http2_parse_header_block(session, http2, which, flags, streamId, in, inlen);
+    // A pushed request, not one the client sent
+    http2_parse_header_block(session, http2, which, flags, streamId, in, inlen, FALSE);
 }
 /******************************************************************************/
 /* https://http2.github.io/http2-spec/#DATA
@@ -370,6 +485,9 @@ LOCAL void http2_parse_frame_data(ArkimeSession_t *session, HTTP2Info_t *http2, 
         }
     }
 
+    http2->streams[spos].bodyLen[which] += inlen;
+    if (http2->streams[spos].multipart[which])
+        http_common_multipart_feed(session, http2->streams[spos].multipart[which], which + 1 != http2->streams[spos].reqWhich, (const char *)in, inlen);
     MD5_Update(&http2->streams[spos].md5Ctx[which], in, inlen);
     if (config.supportSha256) {
         g_checksum_update(http2->streams[spos].sha256[which], (guchar *)in, inlen);
@@ -457,7 +575,11 @@ LOCAL int http2_parse_frame(ArkimeSession_t *session, HTTP2Info_t *http2, int wh
     http2->lastType[which] = type;
 
     if (flags & NGHTTP2_FLAG_END_STREAM) {
-        http2_stream_end(http2, streamId, which);
+        const int spos = type == NGHTTP2_HEADERS && !(flags & NGHTTP2_FLAG_END_HEADERS) ? http2_spos_get(http2, streamId, FALSE) : -1;
+        if (spos != -1)
+            http2->streams[spos].endAfterHeaders |= (1 << which);
+        else
+            http2_stream_end(session, http2, streamId, which);
     }
 
 cleanup:
@@ -481,7 +603,7 @@ LOCAL int http2_parse(ArkimeSession_t *session, void *uw, const uint8_t *data, i
         http2->dataNeeded[which] -= used;
         http2_parse_frame_data(session, http2, which, 0, http2->dataStreamId[which], data, used, FALSE);
         if (http2->dataNeeded[which] == 0 && http2->isEnd[which])
-            http2_stream_end(http2, http2->dataStreamId[which], which);
+            http2_stream_end(session, http2, http2->dataStreamId[which], which);
         if (used == len)
             return 0;
 
@@ -536,6 +658,9 @@ LOCAL void http2_free(ArkimeSession_t UNUSED(*session), void *uw)
         nghttp2_hd_inflate_del(http2->hd_inflater[1]);
     }
     for (int i = 0; i < http2->numStreams; i++) {
+        g_free(http2->streams[i].blockPath);
+        http_common_multipart_free(http2->streams[i].multipart[0]);
+        http_common_multipart_free(http2->streams[i].multipart[1]);
         if (http2->streams[i].sha256[0])
             g_checksum_free(http2->streams[i].sha256[0]);
         if (http2->streams[i].sha256[1])
@@ -565,6 +690,12 @@ LOCAL int http2_upgrade_sub(ArkimeSession_t *session, void *uw, const uint8_t *d
 
     if (!arkime_parsers_replace(session, uw, http2_parse, http2, http2_free, http2_save))
         return 0;
+
+    // Stream 1 answers the http/1 request that asked for the upgrade, which sent its events
+    const int spos = http2_spos_get(http2, 1, TRUE);
+    http2->streams[spos].num = http2->reqNum = 1;
+    http2->streams[spos].reqWhich = (which ^ 1) + 1;
+    http2->streams[spos].ended = 1 << (which ^ 1);
 
     arkime_session_add_protocol(session, "http2");
 

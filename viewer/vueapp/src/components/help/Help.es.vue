@@ -1105,6 +1105,53 @@ SPDX-License-Identifier: Apache-2.0
         de sesiones, y los administradores no pueden buscar en más de 10,000,000 de sesiones (estos valores se pueden cambiar en la configuración).
       </p>
 
+      <template v-if="!$constants.DISABLE_DETECTIONS_UI">
+        <hr>
+
+        <!-- DETECTIONS -->
+        <h3 id="detections">
+          <v-icon icon="mdi-shield-alert-outline" />&nbsp;
+          Detecciones
+        </h3>
+        <p>
+          La página Detecciones lista los registros de detección generados por archivos de reglas, scripts y Suricata.
+          Un registro es una detección de una regla; sus repeticiones mientras sigue abierto suman a su contador en lugar de crear registros nuevos.
+          La página busca en el rango de tiempo elegido en la barra de búsqueda.
+        </p>
+        <dl class="dl-horizontal dl-horizontal-wide">
+          <dt>Búsqueda</dt>
+          <dd>
+            Una expresión sobre los registros, por ejemplo <code>severity &gt;= medium &amp;&amp; ip == 10.0.0.0/8</code>.
+            Los campos se autocompletan al escribir, y <v-icon icon="mdi-arrow-expand" /> abre un editor más grande.
+            Empieza como <code>status != archived</code>, por lo que los registros archivados quedan ocultos; bórrela para ver todos los registros.
+          </dd>
+          <dt>Gravedad</dt>
+          <dd>
+            Los contadores Alta, Media, Baja e Info. Haga clic en uno para añadirlo a la búsqueda, por ejemplo <code>severity == high</code>.
+          </dd>
+          <dt>Registros / Por regla</dt>
+          <dd>
+            Registros lista cada registro. Por regla los agrupa por regla con cuántos registros hay y el contador total;
+            haga clic en una regla para ver sus registros.
+          </dd>
+          <dt>Detalles</dt>
+          <dd>
+            Despliegue un registro para ver su regla, conjunto de reglas, categoría, referencias, vulnerabilidades, técnicas de MITRE ATT&amp;CK,
+            alcance, identificador, Community ID, evidencia e historial de triaje.
+            «Ver sesiones» abre la página Sesiones en las sesiones en las que se generó, y el número a su lado indica cuántas son.
+          </dd>
+          <dt>Triaje</dt>
+          <dd>
+            Seleccione registros y escálelos, archívelos o márquelos como nuevos, con un comentario opcional.
+            El triaje es compartido por todos y requiere uno de los <code>detectionsTriageRoles</code> (por defecto arkimeAdmin).
+          </dd>
+        </dl>
+        <p>
+          Las sesiones con una detección tienen los campos <code>detection.id</code>, <code>detection.rule</code> y
+          <code>detection.severity</code>, y el panel Detecciones de la página Arkime los representa en gráficos.
+        </p>
+      </template>
+
       <hr>
 
       <!-- FEATHERPRINT -->
@@ -1754,6 +1801,10 @@ SPDX-License-Identifier: Apache-2.0
           <dd>Si el usuario puede ver las pestañas de Estadísticas de Arkime</dd>
           <dt>Ocultar Página de Archivos de Arkime</dt>
           <dd>Si el usuario puede ver la página Archivos de Arkime</dd>
+          <dt>Ocultar Detecciones de Arkime</dt>
+          <dd>Si el usuario puede ver la página Detecciones. Las detecciones no se filtran por la expresión forzada</dd>
+          <dt>Ocultar Featherprint</dt>
+          <dd>Si el usuario puede ver la página Featherprint. Los dispositivos y alertas de Featherprint no se filtran por la expresión forzada</dd>
           <dt>Ocultar PCAP de Arkime</dt>
           <dd>Si, al abrir una sesión, el usuario ve la sección PCAP</dd>
           <dt>Desactivar Descarga de PCAP de Arkime</dt>
@@ -1919,6 +1970,7 @@ export default {
         savedGraphs: 'Gráficos guardados',
         connections: 'Gráficos de conexiones',
         hunt: 'Búsqueda',
+        detections: 'Detecciones',
         featherprint: 'Featherprint',
         files: 'Archivos',
         stats: 'Estadísticas',

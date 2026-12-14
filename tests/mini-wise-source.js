@@ -35,6 +35,12 @@
  * SourceIP.io - GET /v1/lookup?ip= and POST /v1/lookup/batch for the cont3xt
  *           sourceip integration and WISE source, x-api-key sourceip-test-key.
  *
+ * Webhooks - plain http on <port> - 1, for clients that won't take the self
+ *           signed cert. POST /webhook/<name> records the body and headers,
+ *           GET /webhook/<name> returns what was recorded and forgets it,
+ *           PUT /webhook/<name>?status=500 answers posts with that status.
+ *           The detections forwarder webhook and a Slack notifier use it.
+ *
  * Usage: node mini-wise-source.js [--debug] <port>
  *
  * To add fake data, edit SPLUNK_ROWS / DATABRICKS_ROWS below. Each row is a
@@ -44,6 +50,7 @@
 'use strict';
 
 const fs = require('fs');
+const http = require('http');
 const https = require('https');
 const net = require('net');
 const path = require('path');
@@ -588,5 +595,36 @@ const server = https.createServer({ key: KEY, cert: CERT, requestCert: true, rej
 server.listen(port, '127.0.0.1', () => {
   console.log(`mini-wise-source listening on port ${port}`);
 });
+
+const webhooks = new Map();
+const webhookStatus = new Map();
+const webhookServer = http.createServer((req, res) => {
+  const chunks = [];
+  req.on('data', (c) => chunks.push(c));
+  req.on('end', () => {
+    const hook = req.url.split('?')[0].match(/^\/webhook\/([\w-]+)$/)?.[1];
+    if (!hook) { return send(res, 404, 'text/plain', 'not found'); }
+    if (req.method === 'PUT') {
+      webhookStatus.set(hook, parseInt(new URLSearchParams(req.url.split('?')[1]).get('status'), 10) || 200);
+      return sendJSON(res, { ok: true });
+    }
+    if (req.method === 'POST') {
+      const answer = webhookStatus.get(hook) ?? 200;
+      if (answer !== 200) { return send(res, answer, 'text/plain', 'failing'); }
+      const body = Buffer.concat(chunks).toString('utf8');
+      log(`WEBHOOK ${hook} ${body.length} bytes`);
+      if (!webhooks.has(hook)) { webhooks.set(hook, []); }
+      webhooks.get(hook).push({ headers: req.headers, body });
+      return sendJSON(res, { ok: true });
+    }
+    const got = webhooks.get(hook) || [];
+    webhooks.delete(hook);
+    return sendJSON(res, got);
+  });
+});
+webhookServer.on('error', (err) => {
+  console.log(`mini-wise-source webhooks can't listen on port ${port - 1}:`, err.message);
+});
+webhookServer.listen(port - 1, '127.0.0.1');
 
 process.on('SIGINT', () => process.exit(0));

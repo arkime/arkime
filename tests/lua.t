@@ -11,7 +11,7 @@ use strict;
 if (! -f "../capture/plugins/lua.so") {
     plan skip_all => "lua plugin isn't built";
 }
-plan tests => 22;
+plan tests => 43;
 
 sub runCapture {
     my ($plugins, $pcap, $extra) = @_;
@@ -91,3 +91,63 @@ eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{api}}], $expected->{
 ### A script that fails to load is logged and capture carries on, the same as python
 $out = runCapture("lua.so;luabad.lua", "pcap/python-packet-cb.pcap");
 is(scalar @{$out->{sessions3}}, 1, "failed load: capture still makes the session");
+
+### Events - handlers get the event's arguments in order, a filter is checked before lua is
+### called, and a request and its response have the same num
+$out = runCapture("lua.so;luaevents.lua", "pcap/http-301-get.pcap");
+
+is(scalar @{$out->{sessions3}}, 1, "events: one session");
+eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{luaevent}}],
+    ["done 1 301 headers=1 internal=true,true", "header location https://www.github.com/", "request 1 GET / www.github.com 1.1", "response 1 301", "syn 0 65535 24 2", "syn 1 14240 20 2"],
+    "events: request, response, filtered header, done and syn options");
+
+### Detections - a rule raised with evidence and an identifier, a shared counter, and the
+### tls, dns and session.close events
+$out = runCapture("lua.so;luadetect.lua", "pcap/https2-301-get.pcap");
+my $body = $out->{sessions3}->[0]->{body};
+eq_or_diff([sort @{$body->{test}->{luadetect}}],
+    ["certificate digicert high assurance ev ca-1 digicert high assurance ev root ca ca=1 subjects=2",
+     "certificate github.com digicert high assurance ev ca-1 ca=0 subjects=1",
+     "close reset 1", "server_hello TLSv1 TLS_RSA_WITH_RC4_128_SHA"],
+    "detections: tls events, counters and close");
+eq_or_diff([sort map { "$_->{rule} $_->{severity}" } @{$body->{detection}}], ["test.lua-cert 1", "test.lua-cert 1", "test.lua-close 3"], "detections: session rules, one per record, each with its severity");
+is($body->{detectionCnt}, 3, "detections: one entry per record");
+my %det = map { ($_->{body}->{arkime}->{identifier} // "close") => $_->{body} } @{$out->{detections}};
+eq_or_diff([sort keys %det], ["close", "digicert high assurance ev ca-1", "github.com"], "detections: one record per identifier");
+is($det{"github.com"}->{arkime}->{evidence}->{issuer}, "digicert high assurance ev ca-1", "detections: string evidence");
+ok(!$det{"github.com"}->{arkime}->{evidence}->{ca} && $det{"digicert high assurance ev ca-1"}->{arkime}->{evidence}->{ca}, "detections: bool evidence");
+eq_or_diff($det{"github.com"}->{vulnerability}->{id}, ["CVE-2026-0001", "CVE-2026-0002"], "detections: cve list");
+is($det{close}->{arkime}->{scope}, "pair", "detections: scope");
+ok((grep { $_->{rule} eq "test.lua-close" && $_->{id} eq $det{close}->{event}->{id} } @{$body->{detection}}), "detections: session links the record");
+
+$out = runCapture("lua.so;luadetect.lua", "pcap/dns-mx.pcap");
+eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{luadetect}}],
+    ["answer mx.com MX cluster5.us.messagelabs.com 3600", "answer mx.com MX cluster5a.us.messagelabs.com 3600",
+     "close none 1", "query mx.com MX QUERY", "response mx.com NOERROR 2"],
+    "detections: dns events");
+
+### nemesiis.lua, the NemesIIS sample, on requests with the exploit's markers and near misses
+$out = runCapture("lua.so;../detections/samples/nemesiis.lua", "pcap/nemesiis.pcap");
+my %nem = map { $_->{body}->{source}->{port} => [sort map { $_->{rule} } @{$_->{body}->{detection} || []}] } @{$out->{sessions3}};
+eq_or_diff(\%nem, {
+    50200 => ["nemesiis.answered", "nemesiis.breakout"],
+    50201 => ["nemesiis.answered", "nemesiis.breakout"],
+    50202 => ["nemesiis.answered", "nemesiis.chain", "nemesiis.tool", "nemesiis.winsxs-scan"],
+    50203 => [],
+    50204 => []}, "nemesiis: the chain, the breakout alone, a scan, nothing for near misses or a server outside \$internal");
+my %nd;
+push @{$nd{($_->{body}->{source}->{port} // 0) . " " . $_->{body}->{rule}->{id}}}, $_->{body} foreach (@{$out->{detections}});
+eq_or_diff($nd{"50200 nemesiis.breakout"}->[0]->{arkime}->{evidence}->{markers}, ["cookieless", "multidot", "winsxs", "backslash-dots"], "nemesiis: chain markers");
+is($nd{"50201 nemesiis.breakout"}->[0]->{arkime}->{evidence}->{decode_passes}, 2, "nemesiis: double encoded");
+is($nd{"50201 nemesiis.breakout"}->[0]->{arkime}->{evidence}->{quote}, "U+FF02", "nemesiis: full-width quote");
+is($nd{"50200 nemesiis.answered"}->[0]->{arkime}->{evidence}->{header}, "x-marker: arkime-test", "nemesiis: answer with a marker header");
+is($nd{"0 nemesiis.winsxs-scan"}->[0]->{arkime}->{scope}, "pair", "nemesiis: scan is per client and server");
+$out = runCapture("lua.so;../detections/samples/nemesiis.lua", "pcap/nemesiis.pcap", "-o nemesiisAllDirections=true");
+my ($ext) = grep { $_->{body}->{source}->{port} == 50204 } @{$out->{sessions3}};
+eq_or_diff([sort map { $_->{rule} } @{$ext->{body}->{detection}}], ["nemesiis.answered", "nemesiis.breakout"], "nemesiis: nemesiisAllDirections looks at every server");
+
+### A handler asking for an argument the event doesn't have stops capture at start up,
+### not on the first matching packet, here a pcap with no dns at all
+my $badarg = `../capture/capture -c config.test.ini -n test --regressionTests --tests -o 'plugins=lua.so;luabadarg.lua' -r pcap/http-301-get.pcap 2>&1`;
+like($badarg, qr/Event 'dns.query' has no argument 'qurey' to filter on, its arguments are: query_host,query_type,query_class,opcode/, "bad filter: names the event, the argument and what it has");
+unlike($badarg, qr/Processing pcap/, "bad filter: stops before reading packets");

@@ -36,6 +36,10 @@ function help (msg) {
   console.log('  --email                   Can do email searches');
   console.log('  --no-email                Cannot do email searches');
   console.log('  --expression <expr>       Forced user expression');
+  console.log('  --hideDetections          Hide the detections page from this user');
+  console.log('  --no-hideDetections       Show the detections page to this user');
+  console.log('  --hideFeatherprint        Hide the featherprint page from this user');
+  console.log('  --no-hideFeatherprint     Show the featherprint page to this user');
   console.log('  --hideFiles               Hide the files page from this user');
   console.log('  --no-hideFiles            Show the files page to this user');
   console.log('  --hidePcap                Hide the pcap from this user, only metadata is shown');
@@ -152,6 +156,22 @@ function mainWithPassword (password) {
       if (i + 1 >= process.argv.length) { help('Missing value for --roles'); }
       process.argv[i + 1].split(',').forEach(r => roles.add(r));
       i++;
+      break;
+
+    case '--hideDetections':
+      nuser.hideDetections = true;
+      break;
+
+    case '--no-hideDetections':
+      nuser.hideDetections = false;
+      break;
+
+    case '--hideFeatherprint':
+      nuser.hideFeatherprint = true;
+      break;
+
+    case '--no-hideFeatherprint':
+      nuser.hideFeatherprint = false;
       break;
 
     case '--hideFiles':

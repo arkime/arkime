@@ -472,6 +472,9 @@ LOCAL void arkime_packet_process(ArkimePacket_t *packet, int thread)
         if (pluginsCbs & ARKIME_PLUGIN_NEW)
             arkime_plugins_cb_new(session);
 
+        if (ARKIME_EVENT_HAS_LISTENERS(arkimeSessionNewEvent))
+            arkime_event_fire(arkimeSessionNewEvent, session, NULL, 0);
+
         arkime_rules_session_create(session);
     }
 

@@ -2245,6 +2245,45 @@ dl:hover:not(:has(dl:hover)) > .session-detail-grip {
   position: relative;
 }
 
+/* the Detections card: severity in its own column, the rest lined up beside it */
+.session-detail .session-detection {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  column-gap: 0.5rem;
+  align-items: start;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid rgb(var(--v-theme-neutral-light));
+}
+.session-detail .session-detection:last-of-type {
+  border-bottom: none;
+}
+.session-detail .session-detection-sev {
+  padding-top: 0.125rem;
+}
+.session-detail .session-detection-body {
+  min-width: 0;
+}
+.session-detail .session-detection-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.session-detail .session-detection-name {
+  font-weight: bold;
+}
+.session-detail .session-detection-message {
+  margin-top: 0.125rem;
+}
+.session-detail .session-detection-rule {
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+/* the field's own 2px padding and margin would push it past the name above */
+.session-detail .session-detection-rule .field {
+  padding-left: 0;
+  margin-left: 0;
+}
+
 /* Subsections nested inside a card's <dl> (DNS "Query", HTTP/email
    "... Header Detail"). They render as a bold header + its own <dl>
    nested inside the top-level <dl>, so the `> .session-card-title` /
