@@ -706,7 +706,10 @@ function createSessionDetail () {
                  'div.session-detail(sessionid=session.id,hidepackets=hidePackets)\n' +
                  '  div.session-detail-cards\n' +
                  '    div.session-detail-card\n' +
-                 '      include views/sessionDetail\n';
+                 '      include views/sessionDetail\n' +
+                 '    if (session.detection)\n' +
+                 '      div.session-detail-card\n' +
+                 '        include views/sessionDetections\n';
     for (const k of Object.keys(found).sort()) {
       if (ArkimeUtil.isString(found[k])) {
         detail += sessionDetailCard(found[k]) + '\n';
@@ -1826,25 +1829,25 @@ async function checkDetections (req, res, next) {
 
 app.get( // detections search endpoint
   ['/api/detections'],
-  [checkDetections, ArkimeUtil.noCacheJson, User.checkPermissions(['webEnabled', 'hideDetections'])],
+  [checkDetections, ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['webEnabled', 'hideDetections'])],
   DetectionAPIs.apiGetDetections
 );
 
 app.get( // detections by rule endpoint
   ['/api/detections/rules'],
-  [checkDetections, ArkimeUtil.noCacheJson, User.checkPermissions(['webEnabled', 'hideDetections'])],
+  [checkDetections, ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['webEnabled', 'hideDetections'])],
   DetectionAPIs.apiGetDetectionRules
 );
 
 app.get( // detections expression values endpoint
   ['/api/detections/values'],
-  [checkDetections, ArkimeUtil.noCacheJson, User.checkPermissions(['webEnabled', 'hideDetections'])],
+  [checkDetections, ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['webEnabled', 'hideDetections'])],
   DetectionAPIs.apiGetDetectionValues
 );
 
 app.get( // detection record endpoint
   ['/api/detection/:id'],
-  [checkDetections, ArkimeUtil.noCacheJson, User.checkPermissions(['webEnabled', 'hideDetections'])],
+  [checkDetections, ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['webEnabled', 'hideDetections'])],
   DetectionAPIs.apiGetDetection
 );
 
@@ -1857,25 +1860,25 @@ app.post( // detections triage endpoint
 // featherprint apis ----------------------------------------------------------
 app.get( // featherprint device record endpoint
   ['/api/featherprint/ip/:ip'],
-  [ArkimeUtil.noCacheJson, User.checkPermissions(['hideFeatherprint'])],
+  [ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiGetIp
 );
 
 app.get( // featherprint device search endpoint
   ['/api/featherprint/search'],
-  [ArkimeUtil.noCacheJson, User.checkPermissions(['hideFeatherprint'])],
+  [ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiSearch
 );
 
 app.get( // featherprint device history endpoint
   ['/api/featherprint/history/:ip'],
-  [ArkimeUtil.noCacheJson, User.checkPermissions(['hideFeatherprint'])],
+  [ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiGetHistory
 );
 
 app.get( // featherprint alerts endpoint
   ['/api/featherprint/alerts'],
-  [ArkimeUtil.noCacheJson, User.checkPermissions(['hideFeatherprint'])],
+  [ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiGetAlerts
 );
 
@@ -1893,13 +1896,13 @@ app.post( // featherprint ack many alerts endpoint
 
 app.get( // featherprint on-demand lookup endpoint
   ['/api/featherprint/lookup'],
-  [ArkimeUtil.noCacheJson, User.checkPermissions(['hideFeatherprint'])],
+  [ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiLookup
 );
 
 app.get( // featherprint monitor state endpoint
   ['/api/featherprint/state'],
-  [ArkimeUtil.noCacheJson, User.checkPermissions(['hideFeatherprint'])],
+  [ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiGetMonitorState
 );
 

@@ -200,7 +200,7 @@ For a metadata-only user, set **both**. Body-hash download and CyberChef are par
 | `removeEnabled` | Removing tags, scrubbing pcap, deleting sessions | A data-integrity control. |
 | `hideStats` | The Stats pages | Hides capture node and ES health. Not a data boundary. |
 | `hideFiles` | The Files page | Hides pcap file names and paths. Not a data boundary. |
-| `hideDetections` | The Detections page and its APIs | A data boundary: detections are not filtered by the forced expression. Triage also needs one of `detectionsTriageRoles` (viewer config, default `arkimeUser`). |
+| `hideDetections` | The Detections page and its APIs | A data boundary: detections are not filtered by the forced expression. Triage also needs one of `detectionsTriageRoles` (viewer config, default `arkimeAdmin`). |
 | `hideFeatherprint` | The Featherprint page and its device and alert APIs | A data boundary: devices are not filtered by the forced expression. `/config` and `/tick` are `arkimeAdmin` only either way. |
 | `disableCron` | Creating periodic queries | |
 | `webEnabled` | Using the web UI | API-only users can still use the API. |
@@ -228,7 +228,7 @@ Applies to detections, capture rules and the system shortcuts they use.
 - **Rules and detector code are trusted.** Rules files, Sigma rules, and detectors in C, Lua or Python come from the operator.
 - **Arkime's detections ship as opt-in samples.** The detections Arkime includes (IIS2Bleed, TCP IPv4 options, weak TLS ciphers, Kerberos RC4 tickets, and the Lua and Python samples) are installed in `share/detections/samples` but don't run until an operator turns them on, by linking one into `etc/detections` or adding that folder to `detectionsDir`. A sample that is noisy, misses attacks, or that either side of a connection can make fire is a detection quality bug, not a vulnerability. A sample that crashes capture or reads out of bounds on hostile traffic is in scope, even though it is opt-in.
 - **System shortcuts feed capture's rules.** Capture reads only shortcuts flagged `system`, and only an `arkimeAdmin` can set that flag. But users in a system shortcut's `editRoles` can change its values, and that changes what capture's rules match: they can add or remove IPs from a rule's list. An admin should only give edit rights on a system shortcut to roles trusted to change those rules.
-- **Who sees and triages detections.** Any user without `hideDetections` sees every detection. Triage is shared: any of those users who also has one of the `detectionsTriageRoles` (default `arkimeUser`) can change the triage status of any detection. Sensors can't.
+- **Who sees and triages detections.** Any user without `hideDetections` sees every detection. Triage is shared: any of those users who also has one of the `detectionsTriageRoles` (default `arkimeAdmin`) can change the triage status of any detection. Sensors can't.
 - **The notifier sends detection text outside Arkime.** Text from traffic or from a sensor reaches the configured notifier. Making the notifier say something misleading is expected. Injecting into the notifier's format, or getting past `detectionsNotifierMaxPerRun` to flood it, is in scope.
 
 ## Cont3xt

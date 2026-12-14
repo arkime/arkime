@@ -205,6 +205,9 @@ for (const backend of backends) {
           { key: 'a', count: 1, total: 5 },
           { key: 'c', count: 1, total: 1 }
         ]);
+        assert.deepEqual((await c().aggregate({ groupBy: 'creator', metrics: { name: { any: 'name' }, none: { any: 'n' } } })).map(b => `${b.key}:${b.name}:${b.none}`),
+          ['bob:alpha:null', 'ann:delta:null', 'sue:Beta:null']);
+        assert.deepEqual((await c().aggregate({ where: { creator: 'bob' }, groupBy: 'id', metrics: { name: { any: 'name' } } })).map(b => `${b.key}:${b.name}`), ['a:alpha', 'c:gamma']);
         await assert.rejects(c().aggregate({ groupBy: 'creator', metrics: { x: { avg: 'n' } } }), /Unknown db metric/);
       });
     }

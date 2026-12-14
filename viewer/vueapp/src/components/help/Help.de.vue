@@ -1143,7 +1143,7 @@ SPDX-License-Identifier: Apache-2.0
           <dt>Triage</dt>
           <dd>
             Wählen Sie Datensätze aus und eskalieren, archivieren oder markieren Sie sie als neu, optional mit einem Kommentar.
-            Die Triage ist für alle gemeinsam und erfordert eine der <code>detectionsTriageRoles</code> (Standard arkimeUser).
+            Die Triage ist für alle gemeinsam und erfordert eine der <code>detectionsTriageRoles</code> (Standard arkimeAdmin).
           </dd>
         </dl>
         <p>

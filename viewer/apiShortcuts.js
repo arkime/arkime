@@ -240,7 +240,7 @@ class ShortcutAPIs {
    * @returns {Shortcut} shortcut - The new shortcut object.
    * @returns {boolean} success - Whether the create shortcut operation was successful.
    */
-  static createShortcut (req, res) {
+  static async createShortcut (req, res) {
     // make sure all the necessary data is included in the post body
     if (!ArkimeUtil.isString(req.body.name)) {
       return res.serverError(403, 'Missing shortcut name', 'api.shortcuts.missingName');
@@ -285,6 +285,9 @@ class ShortcutAPIs {
     const system = req.body.system === true;
     if (system && !req.user.hasRole('arkimeAdmin')) {
       return res.serverError(403, 'Only an admin can set a system shortcut', 'api.shortcuts.systemAdmin');
+    }
+    if (system && !await ShortcutAPIs.#systemSupported()) {
+      return res.serverError(503, 'System shortcuts need database version 91, run db.pl upgrade', 'api.shortcuts.systemNeedsUpgrade');
     }
 
     const nameCheckParams = { nameCheck: req.body.name, all: true };
@@ -429,6 +432,9 @@ class ShortcutAPIs {
       if (system !== !!fetchedSource.system && !req.user.hasRole('arkimeAdmin')) {
         return res.serverError(403, 'Only an admin can set a system shortcut', 'api.shortcuts.systemAdmin');
       }
+      if (system && !await ShortcutAPIs.#systemSupported()) {
+        return res.serverError(503, 'System shortcuts need database version 91, run db.pl upgrade', 'api.shortcuts.systemNeedsUpgrade');
+      }
       if (system) { sentShortcut.system = true; }
 
       const nameCheckParams = { nameCheck: req.body.name, excludeId: req.params.id, all: true };
@@ -528,8 +534,14 @@ class ShortcutAPIs {
    * @returns {string|undefined} the id when it was created and kept
    * @ignore
    */
+  // An older db's strict shortcuts mapping has no system field
+  static async #systemSupported () {
+    return !(await User.loadedSchemaVersion() < 91);
+  }
+
   static async createInternalShortcut () {
     if (internals.multiES) { return undefined; } // its users db is read only
+    const system = await ShortcutAPIs.#systemSupported();
     const findInternal = async () => {
       const { data } = await Db.searchShortcuts({ nameCheck: 'internal', all: true, size: 100 });
       return data.filter(hit => hit.source.name === 'internal');
@@ -538,7 +550,7 @@ class ShortcutAPIs {
     try {
       const existing = await findInternal();
       if (existing.length) {
-        const old = existing.find(hit => !hit.source.userId && !hit.source.system);
+        const old = system && existing.find(hit => !hit.source.userId && !hit.source.system);
         if (old) {
           await Db.setShortcut(old.id, { ...old.source, system: true });
           console.log('Made the internal shortcut ($internal) a system shortcut');
@@ -555,7 +567,7 @@ class ShortcutAPIs {
         ip: [...internals.internalNetworks],
         roles: ['arkimeUser'],
         users: [],
-        system: true
+        ...(system && { system: true })
       });
 
       // another cluster's primary viewer may have created one at the same time

@@ -1143,7 +1143,7 @@ SPDX-License-Identifier: Apache-2.0
           <dt>Triaje</dt>
           <dd>
             Seleccione registros y escálelos, archívelos o márquelos como nuevos, con un comentario opcional.
-            El triaje es compartido por todos y requiere uno de los <code>detectionsTriageRoles</code> (por defecto arkimeUser).
+            El triaje es compartido por todos y requiere uno de los <code>detectionsTriageRoles</code> (por defecto arkimeAdmin).
           </dd>
         </dl>
         <p>

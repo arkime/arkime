@@ -449,7 +449,7 @@ function defineCollections () {
       if (!group) { return []; }
       const cols = Object.entries(metrics).map(([metricName, metric]) => {
         const [op, field] = Object.entries(metric)[0];
-        const agg = `${op.toUpperCase()}(${this.metricValue(ArkimeDb.checkField(field))})`;
+        const agg = op === 'any' ? `MIN(${this.metricString(ArkimeDb.checkField(field))})` : `${op.toUpperCase()}(${this.metricValue(ArkimeDb.checkField(field))})`;
         return `${op === 'sum' ? `COALESCE(${agg}, 0)` : agg} AS \`m_${ArkimeDb.checkField(metricName)}\``;
       });
       const [rows] = await this.query(`SELECT ${group.key} AS k, COUNT(*) AS n${cols.map(c => ', ' + c).join('')}
@@ -457,9 +457,9 @@ function defineCollections () {
         GROUP BY k ORDER BY n DESC, k LIMIT ${count(size)}`, q);
       return rows.map(r => {
         const bucket = { key: group.isId ? r.k.toString() : group.numeric ? Number(r.k) : r.k, count: Number(r.n) };
-        for (const metricName of Object.keys(metrics)) {
+        for (const [metricName, metric] of Object.entries(metrics)) {
           const m = r[`m_${metricName}`];
-          bucket[metricName] = m === null ? null : Number(m);
+          bucket[metricName] = m === null || metric.any ? m : Number(m);
         }
         return bucket;
       });
@@ -540,6 +540,11 @@ function defineCollections () {
     metricValue (field) {
       const j = `JSON_EXTRACT(\`${this.table}\`.doc, ${jsonPath(field)})`;
       return `CASE WHEN JSON_TYPE(${j}) IN (${NUM_JSON}) THEN CAST(${j} AS DECIMAL(65, 10)) END`;
+    }
+
+    metricString (field) {
+      const j = `JSON_EXTRACT(\`${this.table}\`.doc, ${jsonPath(field)})`;
+      return `CASE WHEN JSON_TYPE(${j}) = 'STRING' THEN JSON_UNQUOTE(${j}) END`;
     }
 
     async put (id, doc, { createOnly } = {}) {

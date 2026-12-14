@@ -66,6 +66,32 @@ class DetectionAPIs {
    * Answers with a 503 when the database is older than the detections indices
    * @ignore
    */
+  /**
+   * The detection records a session's detail shows, by its detection.id values.
+   * undefined when they can't be read and the card shows the session's own fields instead.
+   * @ignore
+   */
+  static async forSession (ids, cluster) {
+    ids = [ids ?? []].flat().filter(id => ArkimeUtil.isString(id) && id.length <= 100).slice(0, 100);
+    if (!ids.length) { return undefined; }
+    try {
+      if (!internals.multiES && !((await DetectionAPIs.dbVersion()) >= DetectionAPIs.DB_VERSION)) { return undefined; }
+      const found = await Db.detections().find({ where: { id: { $in: ids } }, size: ids.length, cluster });
+      return found.data.map(({ id, doc }) => ({
+        id,
+        ruleId: doc.rule?.id,
+        ruleName: doc.rule?.name,
+        severity: doc.event?.severity,
+        message: doc.message,
+        status: STATUSES.includes(doc.triage?.status) ? doc.triage.status : 'new'
+      }));
+    } catch (err) {
+      console.log('ERROR - detections for a session detail', util(err));
+      return undefined;
+    }
+  }
+
+  // --------------------------------------------------------------------------
   static async dbGate (res) {
     // A multiviewer's version is its oldest cluster's, each cluster's own viewer gates it instead
     if (internals.multiES) { return false; }
@@ -206,7 +232,7 @@ class DetectionAPIs {
    *
    * The matching records grouped by rule, takes the same filters as /api/detections.
    * @name /detections/rules
-   * @returns {Array} data - { rule, records, count (with repeats), severity (the highest), first, last } for each rule, most recent first.
+   * @returns {Array} data - { rule, name, records, count (with repeats), severity (the highest), first, last } for each rule, most recent first.
    * @returns {object} severities - How many records match at each severity, 1 to 4.
    */
   static async apiGetDetectionRules (req, res) {
@@ -217,12 +243,12 @@ class DetectionAPIs {
           where: DetectionAPIs.buildWhere(req.query),
           groupBy: 'rule.id',
           size: 1000,
-          metrics: { total: { sum: 'seen.count' }, severity: { min: 'event.severity' }, first: { min: 'seen.first' }, last: { max: 'seen.last' } },
+          metrics: { total: { sum: 'seen.count' }, severity: { min: 'event.severity' }, first: { min: 'seen.first' }, last: { max: 'seen.last' }, name: { any: 'rule.name' } },
           cluster: req.query.cluster
         }),
         coll.aggregate({ where: DetectionAPIs.buildWhere(req.query, { noSeverity: true }), groupBy: 'event.severity', size: 10, cluster: req.query.cluster })
       ]);
-      const data = buckets.map(b => ({ rule: b.key, records: b.count, count: b.total, severity: b.severity, first: b.first, last: b.last }));
+      const data = buckets.map(b => ({ rule: b.key, name: b.name, records: b.count, count: b.total, severity: b.severity, first: b.first, last: b.last }));
       data.sort((a, b) => (b.last ?? 0) - (a.last ?? 0));
       return res.send({ success: true, severities: Object.fromEntries(severities.map(b => [b.key, b.count])), data });
     } catch (err) {
@@ -292,11 +318,12 @@ class DetectionAPIs {
    * POST - /api/detections/triage
    *
    * Set the triage status of detection records, EveBox's inbox model: new, escalated or archived.
-   * Triage is shared by everyone, so this needs one of the detectionsTriageRoles (default arkimeUser).
+   * With no status only the comment is added to the history.
+   * Triage is shared by everyone, so this needs one of the detectionsTriageRoles (default arkimeAdmin).
    * @name /detections/triage
    * @param {Array} ids - The record ids, at most 1000.
-   * @param {string} status - new, escalated or archived.
-   * @param {string} comment - Optional, kept in the record's triage history.
+   * @param {string} status - new, escalated or archived, or none to only comment.
+   * @param {string} comment - Kept in the record's triage history, needed when there is no status.
    * @param {string} cluster - On a multiviewer, the cluster the records are in, default each record's own.
    * @returns {number} updated - How many records changed.
    * @returns {number} failed - How many weren't found.
@@ -311,23 +338,27 @@ class DetectionAPIs {
       if (!ArkimeUtil.isStringArray(ids) || ids.length > 1000) {
         return res.serverError(400, 'ids must be a list of at most 1000 ids');
       }
-      const newStatus = req.body?.status;
-      if (!STATUSES.includes(newStatus)) {
+      const newStatus = req.body?.status || undefined;
+      if (newStatus !== undefined && !STATUSES.includes(newStatus)) {
         return res.serverError(400, `status must be one of ${STATUSES.join(', ')}`);
       }
       const comment = req.body?.comment;
       if (comment !== undefined && (typeof comment !== 'string' || comment.length > 1000)) {
         return res.serverError(400, 'comment must be a string of at most 1000 characters');
       }
+      if (!newStatus && !comment?.trim()) {
+        return res.serverError(400, 'Need a status or a comment');
+      }
 
       const user = req.user.userId;
       const now = Date.now();
       const coll = Db.detections();
-      const entry = { status: newStatus, user, time: now };
+      const entry = { user, time: now };
+      if (newStatus) { entry.status = newStatus; }
       if (comment) { entry.comment = comment; }
       const triage = (doc) => {
         const past = [...(Array.isArray(doc.triage?.history) ? doc.triage.history : []), entry].slice(-MAX_HISTORY);
-        return { status: newStatus, user, updated: now, history: past };
+        return { status: newStatus ?? doc.triage?.status ?? 'new', user, updated: now, history: past };
       };
 
       // Written only if nothing else changed the record since it was read, so another triage or capture's count isn't lost

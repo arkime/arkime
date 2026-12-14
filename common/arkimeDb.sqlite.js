@@ -92,7 +92,8 @@ class SQLiteCollection extends ArkimeDb.Collection {
     }
     const cols = Object.entries(metrics).map(([metricName, metric]) => {
       const [op, field] = Object.entries(metric)[0];
-      const agg = `${op.toUpperCase()}(${this.#expr(field)})`;
+      const e = this.#expr(field);
+      const agg = op === 'any' ? `MIN(CASE WHEN typeof(${e}) = 'text' THEN ${e} END)` : `${op.toUpperCase()}(${e})`;
       return `${op === 'sum' ? `COALESCE(${agg}, 0)` : agg} AS m_${ArkimeDb.checkField(metricName)}`;
     });
     const rows = this.#db.prepare(`SELECT ${key} AS key, COUNT(*) AS count${cols.map(c => ', ' + c).join('')}

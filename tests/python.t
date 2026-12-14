@@ -1,7 +1,7 @@
 # Test python
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 53;
+use Test::More tests => 52;
 use Test::Differences;
 use Data::Dumper;
 use JSON;
@@ -140,17 +140,17 @@ eq_or_diff([sort grep { !/^syn/ } @{$h2->{body}->{test}->{pyevent}}],
 ### iis2bleed.py, the same rules as the shipped capture/detections/samples/iis2bleed.c
 $out = runCapture("../detections/samples/iis2bleed.py", "pcap/iis2bleed-h2c.pcap");
 my %ports = map { $_->{body}->{source}->{port} => $_->{body} } @{$out->{sessions3}};
-eq_or_diff([sort @{$ports{50100}->{detection}->{rule}}],
-    ["iis2bleed.config-shortname", "iis2bleed.inverted-range", "iis2bleed.multipart-206", "iis2bleed.open-ranges", "iis2bleed.probe-then-206", "iis2bleed.shortname"],
-    "iis2bleed.py: every rule on the http2 session");
-eq_or_diff([sort @{$ports{50101}->{detection}->{rule}}], ["iis2bleed.inverted-range", "iis2bleed.open-ranges"],
+eq_or_diff([sort map { $_->{rule} } @{$ports{50100}->{detection}}],
+    ["iis2bleed.config-shortname", "iis2bleed.inverted-range", "iis2bleed.inverted-range", "iis2bleed.multipart-206", "iis2bleed.open-ranges", "iis2bleed.probe-then-206", "iis2bleed.shortname"],
+    "iis2bleed.py: every rule on the http2 session, inverted-range once for each of its two records");
+eq_or_diff([sort map { $_->{rule} } @{$ports{50101}->{detection}}], ["iis2bleed.inverted-range", "iis2bleed.open-ranges"],
     "iis2bleed.py: http1 isn't vulnerable, so only the ranges and the inverted part");
 my %ir;
 push @{$ir{($_->{body}->{source}->{port} // 0) . " " . $_->{body}->{rule}->{id}}}, $_->{body} foreach (@{$out->{detections}});
 eq_or_diff([sort map { $_->{arkime}->{evidence}->{part} // 0 } @{$ir{"50100 iis2bleed.inverted-range"}}], [0, 2], "iis2bleed.py: http2 single range and multipart part");
 is($ir{"50101 iis2bleed.inverted-range"}->[0]->{arkime}->{evidence}->{writeup_shape}, 1, "iis2bleed.py: http1 inverted part has the write-up shape");
 is($ir{"50100 iis2bleed.shortname"}->[0]->{arkime}->{identifier}, "WEB~1.CON", "iis2bleed.py: short name");
-eq_or_diff([$ports{50102}->{detection}->{rule}, $ports{50103}->{detection}->{rule}, $ports{50104}->{detection}->{rule}], [["iis2bleed.probe-then-206"], undef, undef],
+eq_or_diff([map { $ports{$_}->{detection} ? [map { $_->{rule} } @{$ports{$_}->{detection}}] : undef } (50102, 50103, 50104)], [["iis2bleed.probe-then-206"], undef, undef],
     "iis2bleed.py: probes are remembered for 10 minutes, only for the client that probed");
 
 ### Detections - a rule raised with evidence and an identifier, a shared counter, and the
@@ -162,16 +162,15 @@ eq_or_diff([sort @{$body->{test}->{pydetect}}],
      "certificate github.com digicert high assurance ev ca-1 ca=0 subjects=1",
      "close reset 1", "server_hello TLSv1 TLS_RSA_WITH_RC4_128_SHA"],
     "detections: tls events, counters and close");
-eq_or_diff([sort @{$body->{detection}->{rule}}], ["test.py-cert", "test.py-close"], "detections: session rules");
-is($body->{detection}->{severity}, 1, "detections: session severity is the highest");
-is($body->{detection}->{idCnt}, 3, "detections: one id per detection");
+eq_or_diff([sort map { "$_->{rule} $_->{severity}" } @{$body->{detection}}], ["test.py-cert 1", "test.py-cert 1", "test.py-close 3"], "detections: session rules, one per record, each with its severity");
+is($body->{detectionCnt}, 3, "detections: one entry per record");
 my %det = map { ($_->{body}->{arkime}->{identifier} // "close") => $_->{body} } @{$out->{detections}};
 eq_or_diff([sort keys %det], ["close", "digicert high assurance ev ca-1", "github.com"], "detections: one record per identifier");
 is($det{"github.com"}->{arkime}->{evidence}->{issuer}, "digicert high assurance ev ca-1", "detections: string evidence");
 ok(!$det{"github.com"}->{arkime}->{evidence}->{ca} && $det{"digicert high assurance ev ca-1"}->{arkime}->{evidence}->{ca}, "detections: bool evidence");
 eq_or_diff($det{"github.com"}->{vulnerability}->{id}, ["CVE-2026-0001", "CVE-2026-0002"], "detections: cve list");
 is($det{close}->{arkime}->{scope}, "pair", "detections: scope");
-ok((grep { $_ eq $det{close}->{event}->{id} } @{$body->{detection}->{id}}), "detections: session links the record");
+ok((grep { $_->{rule} eq "test.py-close" && $_->{id} eq $det{close}->{event}->{id} } @{$body->{detection}}), "detections: session links the record");
 
 $out = runCapture("pythondetect.py", "pcap/dns-mx.pcap");
 eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{pydetect}}],

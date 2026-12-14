@@ -1143,7 +1143,7 @@ SPDX-License-Identifier: Apache-2.0
           <dt>분류</dt>
           <dd>
             레코드를 선택하여 에스컬레이션, 보관 또는 신규로 표시할 수 있으며, 설명은 선택 사항입니다.
-            분류는 모두가 공유하며 <code>detectionsTriageRoles</code> 중 하나(기본값 arkimeUser)가 필요합니다.
+            분류는 모두가 공유하며 <code>detectionsTriageRoles</code> 중 하나(기본값 arkimeAdmin)가 필요합니다.
           </dd>
         </dl>
         <p>

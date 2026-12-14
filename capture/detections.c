@@ -78,9 +78,15 @@ LOCAL ARKIME_LOCK_DEFINE(groupHash);
 LOCAL uint32_t               maxGroups;
 
 LOCAL int                    pluginNum = -1;
-LOCAL int                    idField = -1;
+LOCAL int                    detectionField = -1;
 LOCAL int                    ruleField = -1;
-LOCAL int                    severityField = -1;
+
+// One per rule in a session's detection array
+typedef struct {
+    char                      *rule;
+    char                      *id;
+    int                        severity;
+} ArkimeDetectionObject_t;
 
 LOCAL gboolean               sessionFields;
 LOCAL gboolean               dbOutput;
@@ -852,16 +858,89 @@ LOCAL void arkime_detection_group_free(ArkimeDetectionGroup_t *group)
     ARKIME_TYPE_FREE(ArkimeDetectionGroup_t, group);
 }
 /******************************************************************************/
+LOCAL void arkime_detection_object_save(BSB *jbsb, ArkimeFieldObject_t *object, ArkimeSession_t *UNUSED(session))
+{
+    const ArkimeDetectionObject_t *ds = (ArkimeDetectionObject_t *)object->object;
+
+    BSB_EXPORT_cstr(*jbsb, "{\"rule\":");
+    arkime_db_js0n_str(jbsb, (uint8_t *)ds->rule, TRUE);
+    if (ds->id) {
+        BSB_EXPORT_cstr(*jbsb, ",\"id\":");
+        arkime_db_js0n_str(jbsb, (uint8_t *)ds->id, TRUE);
+    }
+    BSB_EXPORT_sprintf(*jbsb, ",\"severity\":%d}", ds->severity);
+}
+/******************************************************************************/
+LOCAL void arkime_detection_object_free(ArkimeFieldObject_t *object)
+{
+    ArkimeDetectionObject_t *ds = (ArkimeDetectionObject_t *)object->object;
+
+    g_free(ds->rule);
+    g_free(ds->id);
+    ARKIME_TYPE_FREE(ArkimeDetectionObject_t, ds);
+    ARKIME_TYPE_FREE(ArkimeFieldObject_t, object);
+}
+/******************************************************************************/
+LOCAL uint32_t arkime_detection_object_hash(const void *key)
+{
+    const ArkimeDetectionObject_t *ds = (const ArkimeDetectionObject_t *)key;
+    return arkime_string_hash(ds->rule) ^ (ds->id ? arkime_string_hash(ds->id) : 0);
+}
+/******************************************************************************/
+LOCAL int arkime_detection_object_cmp(const void *keyv, const void *elementv)
+{
+    const ArkimeDetectionObject_t *key = (const ArkimeDetectionObject_t *)keyv;
+    const ArkimeFieldObject_t *element = (const ArkimeFieldObject_t *)elementv;
+
+    const ArkimeDetectionObject_t *ds = (const ArkimeDetectionObject_t *)element->object;
+
+    return strcmp(key->rule, ds->rule) == 0 && g_strcmp0(key->id, ds->id) == 0;
+}
+/******************************************************************************/
+LOCAL void arkime_detection_get_free(void *ptr)
+{
+    g_ptr_array_free((GPtrArray *)ptr, TRUE);
+}
+/******************************************************************************/
+// detection.rule for rules, read from the session's detection array
+LOCAL void *arkime_detection_getcb_rule(const ArkimeSession_t *session, int UNUSED(pos))
+{
+    if (!session->fields[detectionField])
+        return NULL;
+
+    const ArkimeFieldObjectHashStd_t *ohash = session->fields[detectionField]->ohash;
+    const ArkimeFieldObject_t *object;
+
+    GPtrArray *array = g_ptr_array_new();
+    HASH_FORALL2(o_, *ohash, object) {
+        g_ptr_array_add(array, ((ArkimeDetectionObject_t *)object->object)->rule);
+    }
+
+    arkime_free_later(array, (GDestroyNotify) arkime_detection_get_free);
+    return array;
+}
+/******************************************************************************/
 LOCAL void arkime_detection_session_fields(ArkimeSession_t *session, const ArkimeDetectionRule_t *rule, const char *id)
 {
     if (!sessionFields || rule->noSession)
         return;
-    if (id)
-        arkime_field_string_add(idField, session, id, -1, TRUE);
-    arkime_field_string_add(ruleField, session, rule->id, -1, TRUE);
-    const ArkimeField_t *field = session->fields[severityField];
-    if (!field || field->i > rule->severity)
-        arkime_field_int_add(severityField, session, rule->severity);
+
+    // One entry per rule and record, a rule can raise several records on a session
+    ArkimeDetectionObject_t *ds = ARKIME_TYPE_ALLOC(ArkimeDetectionObject_t);
+    ds->rule = g_strdup(rule->id);
+    ds->id = g_strdup(id);
+    ds->severity = rule->severity;
+
+    ArkimeFieldObject_t *fobject = ARKIME_TYPE_ALLOC0(ArkimeFieldObject_t);
+    fobject->object = ds;
+
+    // js0n escapes a byte to at most 6
+    if (!arkime_field_object_add(detectionField, session, fobject, (strlen(ds->rule) + (id ? strlen(id) : 0)) * 6 + 50)) {
+        arkime_detection_object_free(fobject);
+        return;
+    }
+    ARKIME_RULES_RUN_FIELD_SET(session, ruleField, rule->id);
+
     const char *tag = rule->tag;
     if (tag)
         arkime_session_add_tag(session, tag);
@@ -1515,23 +1594,36 @@ void arkime_detections_init()
 
     groupHash = g_hash_table_new(g_str_hash, g_str_equal);
 
-    idField = arkime_field_define("detection", "termfield",
-                                  "detection.id", "ID", "detection.id",
-                                  "Ids of the detection records raised on this session",
-                                  ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
-                                  (char *)NULL);
+    detectionField = arkime_field_object_register("detection", "Detections raised on this session",
+                                                  arkime_detection_object_save, arkime_detection_object_free,
+                                                  arkime_detection_object_hash, arkime_detection_object_cmp);
 
-    ruleField = arkime_field_define("detection", "termfield",
-                                    "detection.rule", "Rule", "detection.rule",
-                                    "Rules that raised a detection on this session",
-                                    ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
-                                    (char *)NULL);
+    arkime_field_define("detection", "integer",
+                        "detection.cnt", "Count", "detectionCnt",
+                        "Count of rules that raised a detection on this session",
+                        0, ARKIME_FIELD_FLAG_FAKE,
+                        (char *)NULL);
 
-    severityField = arkime_field_define("detection", "integer",
-                                        "detection.severity", "Severity", "detection.severity",
-                                        "Highest detection severity on this session, 1 high, 2 medium, 3 low, 4 info",
-                                        ARKIME_FIELD_TYPE_INT, 0,
-                                        (char *)NULL);
+    arkime_field_define("detection", "termfield",
+                        "detection.id", "ID", "detection.id",
+                        "Ids of the detection records raised on this session",
+                        0, ARKIME_FIELD_FLAG_FAKE,
+                        (char *)NULL);
+
+    arkime_field_define("detection", "termfield",
+                        "detection.rule", "Rule", "detection.rule",
+                        "Rules that raised a detection on this session",
+                        0, ARKIME_FIELD_FLAG_FAKE,
+                        (char *)NULL);
+
+    ruleField = arkime_field_by_exp_add_internal("detection.rule", ARKIME_FIELD_TYPE_STR_ARRAY, arkime_detection_getcb_rule, NULL);
+    arkime_field_internal_sets_rules(ruleField);
+
+    arkime_field_define("detection", "integer",
+                        "detection.severity", "Severity", "detection.severity",
+                        "Severity of each rule's detection on this session, 1 high, 2 medium, 3 low, 4 info",
+                        0, ARKIME_FIELD_FLAG_FAKE,
+                        (char *)NULL);
 
     pluginNum = arkime_plugins_register("detections", TRUE);
 

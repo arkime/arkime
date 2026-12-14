@@ -1,7 +1,7 @@
 # Test detections raised by rules and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 105;
+use Test::More tests => 106;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -48,7 +48,8 @@ is($det->{arkime}->{scope}, "dst", "rule: scope");
 ok(!exists $det->{source} && $det->{destination}->{ip} eq "192.30.252.130", "rule: dst scope only has the destination");
 is($det->{event}->{severity}, 2, "rule: severity");
 is($det->{triage}->{status}, "new", "rule: starts new");
-eq_or_diff($body->{detection}->{id}, [$out->{detections}->[0]->{id}], "rule: session links the record");
+eq_or_diff($body->{detection}, [{rule => $det->{rule}->{id}, id => $out->{detections}->[0]->{id}, severity => 2}], "rule: session links the record");
+is($body->{detectionCnt}, 1, "rule: session detection count");
 
 my $eve = readLines("$dir/det.eve");
 is(scalar @{$eve}, 1, "file: one line");
@@ -71,7 +72,7 @@ eq_or_diff([sort keys %rules], ["suricata.1.2000001", "suricata.1.2000002"], "su
 is($rules{"suricata.1.2000001"}->{rule}->{uuid}, "2000001", "suricata: the signature id is the eve signature id");
 is($rules{"suricata.1.2000001"}->{message}, "ET TEST one; two", "suricata: message is the signature");
 eq_or_diff([$rules{"suricata.1.2000001"}->{event}->{severity}, $rules{"suricata.1.2000002"}->{event}->{severity}], [1, 3], "suricata: severity");
-eq_or_diff($out->{sessions3}->[0]->{body}->{detection}->{rule}, ["suricata.1.2000001", "suricata.1.2000002"], "suricata: session has both");
+eq_or_diff([sort map { "$_->{rule} $_->{severity}" } @{$out->{sessions3}->[0]->{body}->{detection}}], ["suricata.1.2000001 1", "suricata.1.2000002 3"], "suricata: session has both, each with its severity");
 
 ### Files in detectionsDir load without being listed, unless disableDetections names them
 mkdir "$dir/dets" or die;
@@ -185,7 +186,7 @@ eq_or_diff([sort map { $_->{arkime}->{evidence}->{content_range} } @{$bleed{"501
     ["bytes 256-254/5000", "bytes 300-298/5000"], "iis2bleed: h2c inverted multipart part and single range");
 is($bleed{"50101 iis2bleed.inverted-range"}->[0]->{arkime}->{evidence}->{part}, 2, "iis2bleed: HTTP/1.1 inverted range is the second part");
 is($bleed{"50100 iis2bleed.open-ranges"}->[0]->{arkime}->{evidence}->{range}, "bytes=5000-, 256-", "iis2bleed: the open ended ranges");
-my %later = map { $_->{body}->{source}->{port} => $_->{body}->{detection}->{rule} } @{$out->{sessions3}};
+my %later = map { $_->{body}->{source}->{port} => ($_->{body}->{detection} ? [map { $_->{rule} } @{$_->{body}->{detection}}] : undef) } @{$out->{sessions3}};
 eq_or_diff([$later{50102}, $later{50103}, $later{50104}], [["iis2bleed.probe-then-206"], undef, undef],
     "iis2bleed: probes are remembered for 10 minutes across a counter bucket edge, only for the client that probed");
 eq_or_diff([sort map { "$_->{body}->{source}->{ip} $_->{body}->{rule}->{id}" } grep { $_->{body}->{destination}->{ip} ne "10.9.90.2" } @{$out->{detections}}],

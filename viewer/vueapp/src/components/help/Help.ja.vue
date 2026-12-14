@@ -1143,7 +1143,7 @@ SPDX-License-Identifier: Apache-2.0
           <dt>トリアージ</dt>
           <dd>
             レコードを選択して、エスカレーション、アーカイブ、または新規にすることができます。コメントは任意です。
-            トリアージは全員で共有され、<code>detectionsTriageRoles</code> のいずれか (既定は arkimeUser) が必要です。
+            トリアージは全員で共有され、<code>detectionsTriageRoles</code> のいずれか (既定は arkimeAdmin) が必要です。
           </dd>
         </dl>
         <p>

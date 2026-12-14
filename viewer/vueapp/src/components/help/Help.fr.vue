@@ -1143,7 +1143,7 @@ SPDX-License-Identifier: Apache-2.0
           <dt>Triage</dt>
           <dd>
             Sélectionnez des enregistrements et escaladez-les, archivez-les ou marquez-les comme nouveaux, avec un commentaire facultatif.
-            Le triage est partagé par tous et nécessite l’un des <code>detectionsTriageRoles</code> (arkimeUser par défaut).
+            Le triage est partagé par tous et nécessite l’un des <code>detectionsTriageRoles</code> (arkimeAdmin par défaut).
           </dd>
         </dl>
         <p>

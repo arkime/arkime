@@ -4714,19 +4714,16 @@ sub sessions3Update
         "id" : {
           "type" : "keyword"
         },
-        "idCnt" : {
-          "type" : "long"
-        },
         "rule" : {
           "type" : "keyword"
-        },
-        "ruleCnt" : {
-          "type" : "long"
         },
         "severity" : {
           "type" : "short"
         }
       }
+    },
+    "detectionCnt" : {
+      "type" : "long"
     },
     "dhcp" : {
       "properties" : {
@@ -12107,7 +12104,7 @@ if ($ARGV[1] =~ /^(init|wipe|clean)/) {
         filesUpdate();
     } elsif ($main::versionNumber <= 89) {
         usersUpdate();
-    } elsif ($main::versionNumber > 90) {
+    } elsif ($main::versionNumber > $VERSION) {
         logmsg "db.pl is hosed\n";
     }
 

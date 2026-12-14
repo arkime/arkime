@@ -49,7 +49,8 @@ async function search (coll, index, query, body) {
     const metrics = {};
     for (const [metricName, metric] of Object.entries(agg.aggregations ?? agg.aggs ?? {})) {
       const [op, { field }] = Object.entries(metric)[0];
-      metrics[metricName] = { [op]: field };
+      // the ES backend asks for any as the lowest term
+      metrics[metricName] = { [op === 'terms' ? 'any' : op]: field };
     }
     const groupBy = agg.terms.field === '_id' ? 'id' : agg.terms.field;
     const buckets = await coll.aggregate({ where, groupBy, metrics, size: agg.terms.size ?? 10 });
@@ -59,7 +60,10 @@ async function search (coll, index, query, body) {
         [aggName]: {
           buckets: buckets.map((b) => {
             const bucket = { key: b.key, doc_count: b.count };
-            for (const metricName of Object.keys(metrics)) { bucket[metricName] = { value: b[metricName] }; }
+            for (const [metricName, metric] of Object.entries(metrics)) {
+              const m = b[metricName];
+              bucket[metricName] = metric.any ? { buckets: m === null || m === undefined ? [] : [{ key: m, doc_count: 1 }] } : { value: m };
+            }
             return bucket;
           })
         }

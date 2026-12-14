@@ -1143,7 +1143,7 @@ SPDX-License-Identifier: Apache-2.0
           <dt>Triaaž</dt>
           <dd>
             Valige kirjed ning eskaleerige, arhiveerige või märkige need uueks, soovi korral kommentaariga.
-            Triaaž on kõigile ühine ja nõuab ühte rollidest <code>detectionsTriageRoles</code> (vaikimisi arkimeUser).
+            Triaaž on kõigile ühine ja nõuab ühte rollidest <code>detectionsTriageRoles</code> (vaikimisi arkimeAdmin).
           </dd>
         </dl>
         <p>

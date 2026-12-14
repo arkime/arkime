@@ -1143,7 +1143,7 @@ SPDX-License-Identifier: Apache-2.0
           <dt>分诊</dt>
           <dd>
             选择记录后可将其升级、归档或标记为新，并可附加评论。
-            分诊由所有人共享，需要 <code>detectionsTriageRoles</code> 中的一个角色（默认 arkimeUser）。
+            分诊由所有人共享，需要 <code>detectionsTriageRoles</code> 中的一个角色（默认 arkimeAdmin）。
           </dd>
         </dl>
         <p>

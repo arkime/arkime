@@ -667,6 +667,9 @@ function addFlattenedFields (fields, field, value) {
 }
 
 // Get a session from OpenSearch/Elasticsearch and decode packetPos if requested.
+// The object arrays a session keeps in _source, the fields api only gives their flattened leaves
+Db.SESSION_OBJECT_FIELDS = Object.freeze(['cert', 'dns', 'zeekintel', 'detection']);
+
 // esProxy's searchIdsFilter only passes this exact query shape from sensor viewers.
 Db.getSession = async (id, options, cb) => {
   if (internals.debug > 2) {
@@ -675,7 +678,7 @@ Db.getSession = async (id, options, cb) => {
 
   try {
     if (!options) {
-      options = { _source: ['cert', 'dns', 'zeekintel'], fields: ['*'] };
+      options = { _source: [...Db.SESSION_OBJECT_FIELDS], fields: ['*'] };
     }
     const query = { query: { ids: { values: [Db.sid2Id(id)] } }, _source: options._source, fields: options.fields };
 
@@ -706,7 +709,7 @@ Db.getSession = async (id, options, cb) => {
     }
     const session = results.hits.hits[0];
     session.found = true;
-    for (const field of ['cert', 'dns', 'zeekintel']) {
+    for (const field of Db.SESSION_OBJECT_FIELDS) {
       if (session.fields && session._source && session._source[field]) {
         session.fields[field] = session._source[field];
         addFlattenedFields(session.fields, field, session._source[field]);
@@ -1459,10 +1462,13 @@ Db.searchShortcutsLocal = async (query) => {
 Db.numberOfShortcuts = async (params) => {
   return internals.usersImpl.numberOfShortcuts(params);
 };
-// Capture checks updateTime to know a shortcut it uses changed
+// Capture checks updateTime to know a shortcut it uses changed, a db before 91 has no mapping for it
+async function withUpdateTime (doc) {
+  return (await User.loadedSchemaVersion() < 91) ? doc : { ...doc, updateTime: Date.now() };
+}
 Db.createShortcut = async (doc) => {
   internals.shortcutsCache.clear();
-  const id = await internals.usersImpl.createShortcut({ ...doc, updateTime: Date.now() });
+  const id = await internals.usersImpl.createShortcut(await withUpdateTime(doc));
   await setShortcutsVersion();
   await Db.updateLocalShortcuts();
   return id;
@@ -1475,7 +1481,7 @@ Db.deleteShortcut = async (id) => {
 };
 Db.setShortcut = async (id, doc) => {
   internals.shortcutsCache.clear();
-  await internals.usersImpl.setShortcut(id, { ...doc, updateTime: Date.now() });
+  await internals.usersImpl.setShortcut(id, await withUpdateTime(doc));
   await setShortcutsVersion();
   await Db.updateLocalShortcuts();
 };

@@ -1143,7 +1143,7 @@ SPDX-License-Identifier: Apache-2.0
           <dt>Triage</dt>
           <dd>
             Select records and Escalate, Archive, or Mark New them, with an optional comment.
-            Triage is shared by everyone and needs one of the <code>detectionsTriageRoles</code> (default arkimeUser).
+            Triage is shared by everyone and needs one of the <code>detectionsTriageRoles</code> (default arkimeAdmin).
           </dd>
         </dl>
         <p>

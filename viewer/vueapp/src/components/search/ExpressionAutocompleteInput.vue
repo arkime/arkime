@@ -705,10 +705,7 @@ function onKeydown (e) {
       } else {
         result = results.value[activeIdx.value - fieldHistoryResults.value.length];
       }
-      if (result) {
-        caretPos.value--;
-        addToQuery(result);
-      }
+      if (result) { addToQuery(result); }
       return;
     }
 

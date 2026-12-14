@@ -78,7 +78,7 @@ const DEFAULT_FIELDS = [
 // `cert.notAfter` cannot be addressed directly via `fields.cert.notAfter` and
 // are read as `fields.<parent>[].<sub>` subcolumns.
 // Seeds each instance's set, refreshSchema adds the rest per cluster.
-const NESTED_OBJECT_ARRAY_PARENTS = ['cert', 'dns'];
+const NESTED_OBJECT_ARRAY_PARENTS = ['cert', 'dns', 'detection'];
 
 // Array-of-objects children inside a nested parent, e.g. each element of
 // fields.dns[] carries an answers[] array of objects (dnsOutputAnswers)

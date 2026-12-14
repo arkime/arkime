@@ -376,11 +376,16 @@
       },
       "detection.severity": {
         "name": "Severity",
-        "help": "Highest detection severity on this session, 1 high, 2 medium, 3 low, 4 info"
+        "help": "Severity of each rule's detection on this session, 1 high, 2 medium, 3 low, 4 info"
+      },
+      "detection.cnt": {
+        "name": "Count",
+        "help": "Count of rules that raised a detection on this session"
       }
     },
     "strings": {
-      "detection.title": "Detections"
+      "detection.title": "Detections",
+      "detection.openAll": "Open All in Detections"
     }
   },
   "de": {
@@ -879,7 +884,11 @@
       },
       "detection.severity": {
         "name": "Schweregrad",
-        "help": "Höchster Erkennungsschweregrad dieser Sitzung, 1 hoch, 2 mittel, 3 niedrig, 4 Info"
+        "help": "Schweregrad der Erkennung jeder Regel in dieser Sitzung, 1 hoch, 2 mittel, 3 niedrig, 4 Info"
+      },
+      "detection.cnt": {
+        "name": "Anzahl",
+        "help": "Anzahl der Regeln, die in dieser Sitzung eine Erkennung ausgelöst haben"
       }
     },
     "strings": {
@@ -930,7 +939,8 @@
       "session.type": "Typ",
       "session.urg": "URG",
       "session.vlan": "VLAN",
-      "detection.title": "Erkennungen"
+      "detection.title": "Erkennungen",
+      "detection.openAll": "Alle in Erkennungen öffnen"
     }
   },
   "es": {
@@ -1429,7 +1439,11 @@
       },
       "detection.severity": {
         "name": "Gravedad",
-        "help": "Mayor gravedad de detección en esta sesión, 1 alta, 2 media, 3 baja, 4 informativa"
+        "help": "Gravedad de la detección de cada regla en esta sesión, 1 alta, 2 media, 3 baja, 4 informativa"
+      },
+      "detection.cnt": {
+        "name": "Cantidad",
+        "help": "Cantidad de reglas que generaron una detección en esta sesión"
       }
     },
     "strings": {
@@ -1480,7 +1494,8 @@
       "session.type": "Tipo",
       "session.urg": "URG",
       "session.vlan": "VLAN",
-      "detection.title": "Detecciones"
+      "detection.title": "Detecciones",
+      "detection.openAll": "Abrir todas en Detecciones"
     }
   },
   "et": {
@@ -1979,7 +1994,11 @@
       },
       "detection.severity": {
         "name": "Tõsidus",
-        "help": "Selle seansi kõrgeim tuvastuse tõsidus, 1 kõrge, 2 keskmine, 3 madal, 4 info"
+        "help": "Iga reegli tuvastuse tõsidus selles seansis, 1 kõrge, 2 keskmine, 3 madal, 4 info"
+      },
+      "detection.cnt": {
+        "name": "Arv",
+        "help": "Selles seansis tuvastuse tekitanud reeglite arv"
       }
     },
     "strings": {
@@ -2030,7 +2049,8 @@
       "session.type": "Tüüp",
       "session.urg": "URG",
       "session.vlan": "VLAN",
-      "detection.title": "Tuvastused"
+      "detection.title": "Tuvastused",
+      "detection.openAll": "Ava kõik tuvastustes"
     }
   },
   "fr": {
@@ -2529,7 +2549,11 @@
       },
       "detection.severity": {
         "name": "Gravité",
-        "help": "Gravité de détection la plus élevée de cette session, 1 haute, 2 moyenne, 3 basse, 4 info"
+        "help": "Gravité de la détection de chaque règle dans cette session, 1 haute, 2 moyenne, 3 basse, 4 info"
+      },
+      "detection.cnt": {
+        "name": "Nombre",
+        "help": "Nombre de règles ayant levé une détection dans cette session"
       }
     },
     "strings": {
@@ -2580,7 +2604,8 @@
       "session.type": "Type",
       "session.urg": "URG",
       "session.vlan": "VLAN",
-      "detection.title": "Détections"
+      "detection.title": "Détections",
+      "detection.openAll": "Tout ouvrir dans Détections"
     }
   },
   "ja": {
@@ -3079,7 +3104,11 @@
       },
       "detection.severity": {
         "name": "重大度",
-        "help": "このセッションの最も高い検知の重大度、1 高、2 中、3 低、4 情報"
+        "help": "このセッションでの各ルールの検知の重大度、1 高、2 中、3 低、4 情報"
+      },
+      "detection.cnt": {
+        "name": "件数",
+        "help": "このセッションで検知を発生させたルールの数"
       }
     },
     "strings": {
@@ -3130,7 +3159,8 @@
       "session.type": "タイプ",
       "session.urg": "URG",
       "session.vlan": "VLAN",
-      "detection.title": "検知"
+      "detection.title": "検知",
+      "detection.openAll": "すべて検出で開く"
     }
   },
   "ko": {
@@ -3629,7 +3659,11 @@
       },
       "detection.severity": {
         "name": "심각도",
-        "help": "이 세션의 가장 높은 탐지 심각도, 1 높음, 2 중간, 3 낮음, 4 정보"
+        "help": "이 세션에서 각 규칙 탐지의 심각도, 1 높음, 2 중간, 3 낮음, 4 정보"
+      },
+      "detection.cnt": {
+        "name": "개수",
+        "help": "이 세션에서 탐지를 발생시킨 규칙 수"
       }
     },
     "strings": {
@@ -3680,7 +3714,8 @@
       "session.type": "유형",
       "session.urg": "URG",
       "session.vlan": "VLAN",
-      "detection.title": "탐지"
+      "detection.title": "탐지",
+      "detection.openAll": "탐지에서 모두 열기"
     }
   },
   "pt-BR": {
@@ -4179,7 +4214,11 @@
       },
       "detection.severity": {
         "name": "Severidade",
-        "help": "Maior severidade de detecção nesta sessão, 1 alta, 2 média, 3 baixa, 4 informativa"
+        "help": "Severidade da detecção de cada regra nesta sessão, 1 alta, 2 média, 3 baixa, 4 informativa"
+      },
+      "detection.cnt": {
+        "name": "Quantidade",
+        "help": "Quantidade de regras que geraram uma detecção nesta sessão"
       }
     },
     "strings": {
@@ -4230,7 +4269,8 @@
       "session.type": "Tipo",
       "session.urg": "URG",
       "session.vlan": "VLAN",
-      "detection.title": "Detecções"
+      "detection.title": "Detecções",
+      "detection.openAll": "Abrir todas em Detecções"
     }
   },
   "zh": {
@@ -4729,7 +4769,11 @@
       },
       "detection.severity": {
         "name": "严重性",
-        "help": "此会话上最高的检测严重性，1 高，2 中，3 低，4 信息"
+        "help": "此会话上每条规则检测的严重性，1 高，2 中，3 低，4 信息"
+      },
+      "detection.cnt": {
+        "name": "数量",
+        "help": "在此会话上触发检测的规则数量"
       }
     },
     "strings": {
@@ -4780,7 +4824,8 @@
       "session.type": "类型",
       "session.urg": "URG",
       "session.vlan": "VLAN",
-      "detection.title": "检测"
+      "detection.title": "检测",
+      "detection.openAll": "在检测中全部打开"
     }
   },
   "x-pl": {
@@ -5279,7 +5324,11 @@
       },
       "detection.severity": {
         "name": "Everitysay",
-        "help": "Ighesthay etectionday everitysay onway isthay essionsay, 1 ighhay, 2 ediummay, 3 owlay, 4 infoway"
+        "help": "Everitysay ofway eachway ule'sray etectionday onway isthay essionsay, 1 ighhay, 2 ediummay, 3 owlay, 4 infoway"
+      },
+      "detection.cnt": {
+        "name": "Ountcay",
+        "help": "Ountcay ofway ulesray atthay aisedray away etectionday onway isthay essionsay"
       }
     },
     "strings": {
@@ -5330,7 +5379,8 @@
       "session.type": "Etypay",
       "session.urg": "URGway",
       "session.vlan": "VLANway",
-      "detection.title": "Etectionsday"
+      "detection.title": "Etectionsday",
+      "detection.openAll": "Openway Allway inway Etectionsday"
     }
   }
 }

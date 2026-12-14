@@ -360,21 +360,6 @@ dl
   if (session.huntName && session.huntName.length > 0)
     +arrayList(session, "huntName", "Hunt Names", "huntName")
 
-  if (session.detection)
-    +arrayList(session.detection, "rule", "Detection Rules", "detection.rule")
-    if (session.detection.severity)
-      dt
-        +clickableLabel("detection.severity", "Detection Severity")
-      dd
-        +clickableValue("detection.severity", session.detection.severity)
-    if (session.detection.id && !disableDetectionsUI)
-      dt
-        +clickableLabel("detection.id", "Detection IDs")
-      dd
-        a.no-decoration(href=`detections?id=${[].concat(session.detection.id).join(',')}`, target="_blank")
-          +viewText("detection.title", "Detections")
-          | &nbsp;(#{[].concat(session.detection.id).length})
-
   if (session.scrubby)
     dt
       +clickableLabel('scrubbed.by', 'Scrubbed')

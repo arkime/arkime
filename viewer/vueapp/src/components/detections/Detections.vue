@@ -102,24 +102,62 @@ SPDX-License-Identifier: Apache-2.0
               </v-chip>
             </button>
             <template v-if="view === 'records'">
-              <v-btn
-                v-for="act in actions"
-                :key="act.status"
-                size="small"
-                density="comfortable"
-                variant="flat"
-                :color="act.color"
-                :disabled="!canTriage || !selected.length || triaging"
-                @click="triage(act.status)">
-                {{ act.label }}
-              </v-btn>
-              <input
-                type="text"
-                class="arkime-input-control comment-input"
-                v-model="comment"
-                :disabled="!canTriage"
-                :aria-label="$t('detections.commentPlaceholder')"
-                :placeholder="$t('detections.commentPlaceholder')">
+              <div class="arkime-input-group comment-input">
+                <input
+                  type="text"
+                  class="arkime-input-control"
+                  v-model="comment"
+                  :disabled="!canTriage"
+                  :aria-label="$t('detections.commentPlaceholder')"
+                  :placeholder="$t('detections.commentPlaceholder')">
+                <v-btn
+                  v-if="comment"
+                  variant="text"
+                  size="x-small"
+                  density="comfortable"
+                  icon
+                  class="arkime-input-append-btn"
+                  :aria-label="$t('common.clear')"
+                  :title="$t('common.clear')"
+                  @click="comment = ''">
+                  <v-icon icon="mdi-close" />
+                </v-btn>
+              </div>
+              <v-menu location="bottom start">
+                <template #activator="{ props: activatorProps }">
+                  <!-- the tip is on a span, a disabled button gets no mouse events -->
+                  <span :title="$t('detections.setStatusTip')">
+                    <v-btn
+                      v-bind="activatorProps"
+                      size="small"
+                      density="comfortable"
+                      variant="flat"
+                      color="primary"
+                      append-icon="mdi-menu-down"
+                      :disabled="!canTriage || !selected.length || triaging">
+                      {{ $t('detections.setStatus') }}
+                    </v-btn>
+                  </span>
+                </template>
+                <v-list
+                  density="compact"
+                  lines="three"
+                  max-width="380">
+                  <v-list-item
+                    v-for="act in actions"
+                    :key="act.status"
+                    :title="act.label"
+                    :subtitle="act.tip"
+                    :disabled="act.status === '' && !comment.trim()"
+                    @click="triage(act.status)">
+                    <template #prepend>
+                      <v-icon
+                        :icon="act.icon"
+                        :color="act.color" />
+                    </template>
+                  </v-list-item>
+                </v-list>
+              </v-menu>
               <span
                 v-if="selected.length"
                 class="text-muted-more">
@@ -144,22 +182,6 @@ SPDX-License-Identifier: Apache-2.0
     </template>
 
     <div class="px-2 mt-2">
-      <v-alert
-        v-if="idFilter"
-        type="info"
-        variant="tonal"
-        density="compact"
-        class="mb-2">
-        {{ $t('detections.filteringById') }}
-        <v-btn
-          size="x-small"
-          variant="text"
-          class="ms-2"
-          @click="clearId">
-          {{ $t('detections.clearIdFilter') }}
-        </v-btn>
-      </v-alert>
-
       <v-alert
         v-if="error"
         type="error"
@@ -212,7 +234,12 @@ SPDX-License-Identifier: Apache-2.0
               <a
                 href="#"
                 :title="$t('detections.filterByRule')"
-                @click.prevent="filterRule(r.rule)">{{ r.rule }}</a>
+                @click.prevent="filterRule(r.rule)">{{ r.name || r.rule }}</a>
+              <div
+                v-if="r.name && r.name !== r.rule"
+                class="text-muted-more small">
+                {{ r.rule }}
+              </div>
             </td>
             <td class="text-end">
               {{ (r.records || 0).toLocaleString() }}
@@ -237,7 +264,8 @@ SPDX-License-Identifier: Apache-2.0
       <!-- records -->
       <table
         v-else
-        class="detections-table small">
+        class="detections-table small"
+        :style="recordsTableStyle">
         <thead>
           <tr>
             <th class="col-check">
@@ -251,15 +279,23 @@ SPDX-License-Identifier: Apache-2.0
             <th class="col-expand" />
             <th
               v-for="c in columns"
-              :key="c.label"
+              :key="c.id"
+              class="resizable"
               :class="[c.classes, { 'cursor-pointer': c.sort }]"
+              :style="colWidths[c.id] ? { width: `${colWidths[c.id]}px` } : undefined"
               :aria-sort="c.sort && sortField === c.sort ? (desc ? 'descending' : 'ascending') : undefined"
-              @click="c.sort && sortBy(c.sort)">
+              @click="c.sort && !resizedJustNow() && sortBy(c.sort)">
               {{ c.label }}
               <v-icon
                 v-if="c.sort && sortField === c.sort"
                 size="x-small"
                 :icon="desc ? 'mdi-chevron-down' : 'mdi-chevron-up'" />
+              <div
+                class="grip"
+                :title="$t('detections.resizeColumnTip')"
+                @click.stop
+                @dblclick.stop="resetColWidth(c.id)"
+                @pointerdown="startColResize($event, c.id)" />
             </th>
           </tr>
         </thead>
@@ -398,8 +434,7 @@ SPDX-License-Identifier: Apache-2.0
                   <li
                     v-for="(h, i) in d.triage.history"
                     :key="i">
-                    {{ fmtTs(h.time) }} {{ h.user }}: {{ statusLabel(h.status) }}
-                    <span v-if="h.comment">- {{ h.comment }}</span>
+                    {{ fmtTs(h.time) }} {{ h.user }}: {{ [h.status && statusLabel(h.status), h.comment].filter(Boolean).join(' - ') }}
                   </li>
                 </ul>
 
@@ -464,6 +499,8 @@ import ToggleBtn from '@common/ToggleBtn.vue';
 import { timezoneDateString } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 import DetectionsService from './DetectionsService.js';
+import UserService from '../users/UserService.js';
+import { useColumnResize } from '@common/composables/useColumnResize.js';
 
 const store = useStore();
 const route = useRoute();
@@ -478,11 +515,10 @@ const SEVERITY_COLORS = { 1: 'error', 2: 'warning', 3: 'info', 4: 'secondary' };
 const q = route.query;
 const DEFAULT_EXPRESSION = 'status != archived';
 const filters = reactive({
-  expression: q.detExpression ?? (q.id ? '' : DEFAULT_EXPRESSION)
+  expression: q.detExpression ?? DEFAULT_EXPRESSION
 });
 const bigSearch = ref(false);
 const view = ref(q.detView === 'rules' ? 'rules' : 'records');
-const idFilter = ref(q.id || '');
 const sortField = ref(q.sortField || 'seen.last');
 const desc = ref(q.desc !== 'false');
 const start = ref(0);
@@ -509,15 +545,47 @@ const canTriage = computed(() => !!user.value?.canTriageDetections);
 const allSelected = computed(() => records.value.length > 0 && selected.value.length === records.value.length);
 
 const columns = computed(() => [
-  { label: t('detections.colSeverity'), sort: 'event.severity' },
-  { label: t('detections.colLastSeen'), sort: 'seen.last' },
-  { label: t('detections.colRule'), sort: 'rule.id' },
-  { label: t('detections.colMessage') },
-  { label: t('detections.colConnection') },
-  { label: t('detections.colCount'), sort: 'seen.count', classes: 'text-end' },
-  { label: t('detections.colStatus') },
-  { label: t('detections.colNode') }
+  { id: 'severity', label: t('detections.colSeverity'), sort: 'event.severity' },
+  { id: 'lastSeen', label: t('detections.colLastSeen'), sort: 'seen.last' },
+  { id: 'rule', label: t('detections.colRule'), sort: 'rule.id' },
+  { id: 'message', label: t('detections.colMessage') },
+  { id: 'connection', label: t('detections.colConnection') },
+  { id: 'count', label: t('detections.colCount'), sort: 'seen.count', classes: 'text-end' },
+  { id: 'status', label: t('detections.colStatus') },
+  { id: 'node', label: t('detections.colNode') }
 ]);
+
+// Column widths the user dragged, kept in their saved table states
+const COL_WIDTHS_STATE = 'detectionsColWidths';
+const colWidths = ref({});
+const { startResize } = useColumnResize({ minWidth: 50 });
+let resizedAt = 0;
+function resizedJustNow () { return Date.now() - resizedAt < 300; }
+function saveColWidths () {
+  UserService.saveState(colWidths.value, COL_WIDTHS_STATE).catch(() => {});
+}
+// Once a column has a width they all get one, a fixed layout keeps them
+const recordsTableStyle = computed(() => {
+  if (!columns.value.every(c => colWidths.value[c.id])) { return undefined; }
+  const total = columns.value.reduce((sum, c) => sum + colWidths.value[c.id], 28 + 36);
+  return { tableLayout: 'fixed', width: `${total}px`, minWidth: '100%' };
+});
+function startColResize (e, id) {
+  const th = e.target.closest('th');
+  const widths = {};
+  th.parentElement.querySelectorAll('th.resizable').forEach((el, i) => { widths[columns.value[i].id] = el.offsetWidth; });
+  startResize(e, th, e.target, (width) => {
+    colWidths.value = { ...widths, ...colWidths.value, [id]: width };
+    resizedAt = Date.now();
+    saveColWidths();
+  });
+}
+function resetColWidth (id) {
+  const rest = { ...colWidths.value };
+  delete rest[id];
+  colWidths.value = rest;
+  saveColWidths();
+}
 
 // the fields the api's detectionExpression.js knows
 const expressionFields = computed(() => [
@@ -557,9 +625,11 @@ async function fetchValues (field, text) {
 }
 
 const actions = computed(() => [
-  { status: 'escalated', label: t('detections.escalate'), color: 'warning' },
-  { status: 'archived', label: t('detections.archive'), color: 'primary' },
-  { status: 'new', label: t('detections.markNew'), color: 'secondary' }
+  { status: 'escalated', label: t('detections.escalate'), tip: t('detections.escalateTip'), icon: 'mdi-arrow-up-bold', color: 'warning' },
+  { status: 'archived', label: t('detections.archive'), tip: t('detections.archiveTip'), icon: 'mdi-archive', color: 'primary' },
+  { status: 'new', label: t('detections.markNew'), tip: t('detections.markNewTip'), icon: 'mdi-new-box', color: 'secondary' },
+  // no status, only the comment goes in the history
+  { status: '', label: t('detections.commentOnly'), tip: t('detections.commentOnlyTip'), icon: 'mdi-comment-text', color: 'secondary' }
 ]);
 
 function severityNum (sev) { return severityNames.length - severityNames.indexOf(sev); }
@@ -642,16 +712,11 @@ async function countSessions (d) {
 
 function apiParams () {
   const p = {};
-  if (idFilter.value) {
-    p.id = idFilter.value;
-    p.date = -1;
+  if (store.state.timeRange === '0') {
+    p.startTime = store.state.time.startTime;
+    p.stopTime = store.state.time.stopTime;
   } else {
-    if (store.state.timeRange === '0') {
-      p.startTime = store.state.time.startTime;
-      p.stopTime = store.state.time.stopTime;
-    } else {
-      p.date = store.state.timeRange;
-    }
+    p.date = store.state.timeRange;
   }
   if (filters.expression) { p.expression = filters.expression; }
   if (route.query.cluster) { p.cluster = route.query.cluster; }
@@ -661,7 +726,6 @@ function apiParams () {
 function syncRoute () {
   const query = { ...route.query };
   const set = (k, v) => { if (v) { query[k] = v; } else { delete query[k]; } };
-  set('id', idFilter.value);
   set('detView', view.value === 'rules' ? 'rules' : '');
   query.detExpression = filters.expression;
   query.sortField = sortField.value;
@@ -748,12 +812,6 @@ function filterRule (rule) {
   applyFilters();
 }
 
-function clearId () {
-  idFilter.value = '';
-  if (!filters.expression.trim()) { filters.expression = DEFAULT_EXPRESSION; }
-  applyFilters();
-}
-
 function toggleExpand (d) {
   expanded.value = { ...expanded.value, [d.id]: !expanded.value[d.id] };
   if (expanded.value[d.id]) { countSessions(d); }
@@ -797,6 +855,11 @@ watch(() => route.query.cluster, (newVal, oldVal) => {
 onMounted(() => {
   // wait for the time component to settle the store's time range
   setTimeout(load);
+  UserService.getState(COL_WIDTHS_STATE).then((state) => {
+    if (state && typeof state === 'object') {
+      colWidths.value = Object.fromEntries(Object.entries(state).filter(([, w]) => Number.isFinite(w)));
+    }
+  }).catch(() => {});
 });
 </script>
 
@@ -830,6 +893,13 @@ onMounted(() => {
 }
 .detections-table .col-check {
   width: 28px;
+}
+/* in line with the expand button beside it */
+.detections-table td.col-check input {
+  margin-top: 6px;
+}
+.detections-table th.resizable {
+  position: relative;
 }
 .detections-table .col-expand {
   width: 36px;
@@ -885,5 +955,8 @@ onMounted(() => {
 .comment-input {
   width: 220px;
   height: 32px;
+}
+.comment-input input {
+  height: 100%;
 }
 </style>

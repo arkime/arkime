@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # The detections APIs, on the records tests/detections raised while tests.pl loaded the test pcaps
-use Test::More tests => 53;
+use Test::More tests => 61;
 use ArkimeTest;
 use JSON;
 use URI::Escape;
@@ -52,6 +52,7 @@ my %rules = map { $_->{rule} => $_ } @{$json->{data}};
 is($rules{"test.py-old-tls"}->{count}, 15, "rules: count has the repeats");
 eq_or_diff([map { $rules{$_}->{severity} } ("${sigma}1", "test.telnet", "test.snmp-public", "${sigma}3")], [1, 2, 3, 4], "rules: severity");
 is($rules{"test.telnet"}->{first}, 952109348977, "rules: first seen is the packet time");
+eq_or_diff([map { $rules{$_}->{name} } ("test.telnet", "${sigma}1")], ["Telnet session", "Curl web request"], "rules: each rule has its name");
 
 ### Values
 $json = viewerGet("/api/detections/values?field=rule&date=-1&autocomplete=test.");
@@ -105,6 +106,12 @@ ok(!$json->{success}, "triage: bad status");
 $json = viewerPostToken("/api/detections/triage", to_json({ids => [$id], status => "new"}), $token);
 is($json->{updated}, 1, "triage: back to new");
 is(search("$loaded&status=new")->{recordsFiltered}, $total, "triage: all new again");
+$json = viewerPostToken("/api/detections/triage", to_json({ids => [$id], comment => "just a note"}), $token);
+is($json->{updated}, 1, "triage: comment only");
+$rec = viewerGet("/api/detection/$id")->{detection};
+eq_or_diff([$rec->{triage}->{status}, $rec->{triage}->{history}->[-1]->{comment}, exists $rec->{triage}->{history}->[-1]->{status} ? 1 : 0], ["new", "just a note", 0], "triage: comment only keeps the status");
+$json = viewerPostToken("/api/detections/triage", to_json({ids => [$id], comment => " "}), $token);
+ok(!$json->{success}, "triage: no status needs a comment");
 
 ### hideDetections
 my $base = "http://$ArkimeTest::host:8123";
@@ -122,18 +129,23 @@ sub detailHtml {
     return from_json($ArkimeTest::userAgent->get("$base/api/session/test/$session->{id}/detail$q")->content)->{html};
 }
 
-like(detailHtml(), qr/detections\?id=/, "hideDetections: session detail links detections");
+like(detailHtml(), qr/detections\?date=-1&amp;detExpression=id/, "hideDetections: session detail links detections");
+like(detailHtml(), qr/A cleartext telnet session/, "detail: the Detections card shows the record's message");
 
 $json = viewerPostToken("/api/user", '{"userId": "sac-nodet", "userName": "No Detections", "enabled":true, "webEnabled":true, "password":"password", "roles":["arkimeUser"], "hideDetections":true}', $token);
 ok($json->{success}, "hideDetections: user created");
 my $noDetToken = getTokenCookie("sac-nodet");
 is(viewerGetToken("/api/user?arkimeRegressionUser=sac-nodet", $noDetToken)->{hideDetections}, 1, "hideDetections: api/user returns it");
 eq_or_diff(detectionCodes("sac-nodet", $noDetToken), [403, 403, 403, 403, 403], "hideDetections: every route is 403");
-unlike(detailHtml("sac-nodet"), qr/detections\?id=/, "hideDetections: no detections link in session detail");
+unlike(detailHtml("sac-nodet"), qr/detections\?/, "hideDetections: no detections link in session detail");
+my $noDetHtml = detailHtml("sac-nodet");
+ok($noDetHtml =~ /test\.telnet/ && $noDetHtml !~ /A cleartext telnet session/, "hideDetections: the card shows the rule but not the record");
 
 $json = viewerPostToken("/api/user/sac-nodet", '{"userName":"No Detections", "enabled":true, "webEnabled":true, "roles":["arkimeUser"]}', $token);
 ok($json->{success}, "hideDetections: cleared");
 is($ArkimeTest::userAgent->get("$base/api/detections?$loaded&arkimeRegressionUser=sac-nodet")->code, 200, "hideDetections: cleared can search");
+eq_or_diff(detectionCodes("sac-nodet", $noDetToken), [200, 200, 200, 200, 403], "triage: an arkimeUser can't triage by default");
+ok(!viewerGetToken("/api/user?arkimeRegressionUser=sac-nodet", $noDetToken)->{canTriageDetections}, "triage: api/user says an arkimeUser can't triage");
 
 # inherited from a role
 $json = viewerPostToken("/api/user", '{"userId": "role:sac-nodet", "userName": "No Detections Role", "enabled":true, "hideDetections":true}', $token);

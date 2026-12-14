@@ -282,7 +282,12 @@ class ESCollection extends ArkimeDb.Collection {
         const bucket = { key: id, count: 1 };
         for (const [metricName, metric] of Object.entries(metrics)) {
           const [op, field] = Object.entries(metric)[0];
-          const values = [field.split('.').reduce((v, k) => v?.[k], doc)].flat().filter(v => typeof v === 'number');
+          const all = [field.split('.').reduce((v, k) => v?.[k], doc)].flat();
+          if (op === 'any') {
+            bucket[metricName] = all.filter(v => typeof v === 'string').sort()[0] ?? null;
+            continue;
+          }
+          const values = all.filter(v => typeof v === 'number');
           if (op === 'sum') {
             bucket[metricName] = values.reduce((s, v) => s + v, 0);
           } else {
@@ -295,7 +300,7 @@ class ESCollection extends ArkimeDb.Collection {
     const aggs = {};
     for (const [metricName, metric] of Object.entries(metrics)) {
       const [op, field] = Object.entries(metric)[0];
-      aggs[metricName] = { [op]: { field } };
+      aggs[metricName] = op === 'any' ? { terms: { field, size: 1, order: { _key: 'asc' } } } : { [op]: { field } };
     }
     const { body } = await this.#client.search({
       index: this.#index,
@@ -309,7 +314,14 @@ class ESCollection extends ArkimeDb.Collection {
     });
     return (body.aggregations?.groups?.buckets ?? []).map(b => {
       const bucket = { key: b.key, count: b.doc_count };
-      for (const metricName of Object.keys(metrics)) { bucket[metricName] = b[metricName]?.value ?? null; }
+      for (const [metricName, metric] of Object.entries(metrics)) {
+        if (metric.any) {
+          const key = b[metricName]?.buckets?.[0]?.key;
+          bucket[metricName] = typeof key === 'string' ? key : null;
+        } else {
+          bucket[metricName] = b[metricName]?.value ?? null;
+        }
+      }
       return bucket;
     });
   }

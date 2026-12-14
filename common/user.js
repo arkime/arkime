@@ -172,6 +172,27 @@ class User {
     return undefined;
   }
 
+  // The same once it has been read at startup
+  static async loadedSchemaVersion () {
+    return (await User.#implementation.loadedSchemaVersion?.()) ?? User.getSchemaVersion();
+  }
+
+  // User fields and the db version that maps them (6.9.3 maps disableCron at 86)
+  static #NEW_USER_FIELDS = Object.freeze({ disableCron: 90, hideDetections: 91, hideFeatherprint: 91 });
+
+  // An older db's strict mapping refuses them: drop the ones not turned on, and an error for one
+  // that is. One the stored user already has is mapped.
+  static #dropNewFields (fields, stored) {
+    const version = User.getSchemaVersion();
+    if (version === undefined) { return undefined; }
+    for (const [f, min] of Object.entries(User.#NEW_USER_FIELDS)) {
+      if (version >= min || stored?.[f] !== undefined) { continue; }
+      if (fields[f] === true) { return new Error(`${f} needs database version ${min}, run 'db/db.pl <host:port> upgrade' and restart`); }
+      delete fields[f];
+    }
+    return undefined;
+  }
+
   static getDbUrl () {
     return User.#dbUrl;
   }
@@ -416,6 +437,8 @@ class User {
     delete user.notifiers;
 
     User.#usersCache.delete(userId);
+    const tooOld = User.#dropNewFields(user);
+    if (tooOld) { return cb ? cb(tooOld) : Promise.reject(tooOld); }
     if (cb) {
       User.#implementation.setUser(userId, user, (err, boo) => {
         cb(err, boo);
@@ -444,6 +467,9 @@ class User {
     } else if (fields.roles === User.UNSET_FIELD) {
       fields = { ...fields, createEnabled: User.UNSET_FIELD };
     }
+    fields = { ...fields };
+    const tooOld = User.#dropNewFields(fields);
+    if (tooOld) { throw tooOld; }
     User.#usersCache.delete(userId);
     return User.#implementation.updateUser(userId, fields);
   }
@@ -965,6 +991,9 @@ class User {
         welcomeMsgNum: 0,
         roleAssigners: req.body.roleAssigners
       };
+      if (User.#dropNewFields(nuser)) {
+        return res.serverError(503, 'Users database needs an upgrade, run db.pl upgrade', 'api.users.dbNeedsUpgrade');
+      }
 
       if (ArkimeConfig.debug) {
         console.log('Creating new user', User.forLog(nuser));
@@ -1172,13 +1201,18 @@ class User {
           return res.serverError(403, 'Only superAdmin user can enable Admin roles on a user', 'api.users.adminRolesNeedSuperAdmin');
         }
 
+        const toWrite = { ...fields };
+        if (User.#dropNewFields(toWrite, hit?.doc)) {
+          return res.serverError(503, 'Users database needs an upgrade, run db.pl upgrade', 'api.users.dbNeedsUpgrade');
+        }
+
         try {
           if (!hit) { // an anonymous user that isn't stored yet
-            if (!await User.saveFields(user, fields)) {
+            if (!await User.saveFields(user, toWrite)) {
               return res.serverError(403, 'User not found', 'api.users.userNotFound');
             }
           } else {
-            const { set, unset } = ArkimeDb.updateParts(fields);
+            const { set, unset } = ArkimeDb.updateParts(toWrite);
             const doc = { ...hit.doc, ...set, createEnabled: fields.roles.includes('usersAdmin') };
             for (const k of unset) { delete doc[k]; }
             await User.#implementation.putIfVersion(userId, doc, hit.version);
@@ -2219,6 +2253,7 @@ class UserDbImplementation {
   #users;
   #prefix;
   #schemaVersion;
+  #schemaVersionLoaded;
 
   constructor (options) {
     this.#prefix = ArkimeUtil.formatPrefix(options.prefix);
@@ -2243,8 +2278,8 @@ class UserDbImplementation {
     });
 
     // soft fetch (no minVersion): the users db may not have the sessions3 template
-    this.#conn.schemaVersion?.()
-      .then((version) => { this.#schemaVersion = version; });
+    this.#schemaVersionLoaded = this.#conn.schemaVersion?.()
+      .then((version) => { this.#schemaVersion = version; return version; }, () => undefined);
 
     if (!Auth.isAnonymousMode()) {
       process.nextTick(async () => {
@@ -2268,6 +2303,10 @@ class UserDbImplementation {
 
   getSchemaVersion () {
     return this.#schemaVersion;
+  }
+
+  loadedSchemaVersion () {
+    return this.#schemaVersionLoaded;
   }
 
   async flush (cluster) {

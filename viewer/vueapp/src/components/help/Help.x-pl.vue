@@ -1143,7 +1143,7 @@ SPDX-License-Identifier: Apache-2.0
           <dt>Iagetray</dt>
           <dd>
             Electsay ecordsray andway Escalateway, Archiveway, orway Arkmay Ewnay emthay, ithway anway optionalway ommentcay.
-            Iagetray isway aredshay byay everyoneway andway eedsnay oneway ofway ethay <code>detectionsTriageRoles</code> (efaultday arkimeUser).
+            Iagetray isway aredshay byay everyoneway andway eedsnay oneway ofway ethay <code>detectionsTriageRoles</code> (efaultday arkimeAdmin).
           </dd>
         </dl>
         <p>
