@@ -1276,7 +1276,8 @@ gboolean arkime_detection_add(ArkimeSession_t *session, int ruleNum, const char 
     memset(&info, 0, sizeof(info));
     info.session = session;
     info.rule = ARKIME_THREAD_ATOMIC_LOAD(*arkime_detection_rule_slot(ruleNum));
-    if (info.rule->disabled)
+    // Rules files turn off each of their rules instead, a detection can be raised by several
+    if (info.rule->disabled && !info.rule->fromRules)
         return FALSE;
     info.msg = msg ? msg : "";
     info.msgLen = msg ? (msgLen < 0 ? (int)strlen(msg) : msgLen) : 0;

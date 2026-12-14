@@ -180,6 +180,7 @@ LOCAL YamlNode_t *arkime_rules_parser_add_node(YamlNode_t *parent, char *key, ch
     return node;
 }
 /******************************************************************************/
+LOCAL GHashTable *loadDetectFiles; // detection id to the rules file that defined it, during one load
 LOCAL gboolean yamlSoft; // a parse error logs instead of exiting, for files reread while running
 
 LOCAL YamlNode_t *arkime_rules_parser_parse_yaml(char *filename, YamlNode_t *parent, yaml_parser_t *parser, gboolean sequence, gboolean expand)
@@ -621,6 +622,7 @@ LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
     GString    *spec = NULL;
     char       *ruleId = NULL;
     const char *detectMessage = NULL;
+    gboolean    detectOff = FALSE;
     if (detect) {
         // The detection's id is detect: id or the rule's name, its other keys are its spec
         spec = g_string_new(NULL);
@@ -651,9 +653,22 @@ LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
             }
         }
 
-        // A rule whose only job is a detection the tuning turns off isn't compiled, the
-        // detection is still defined so tuning can turn it back on
-        if (!ops && !(log && strcasecmp(log, "true") == 0) && arkime_detection_tuned_off(ruleId, spec->str, &src)) {
+        // Several files can raise one detection, tuning by file: then only knows the last one's
+        if (loadDetectFiles) {
+            const char *other = g_hash_table_lookup(loadDetectFiles, ruleId);
+            if (!other)
+                g_hash_table_insert(loadDetectFiles, g_strdup(ruleId), g_strdup(filename));
+            else if (*other && strcmp(other, filename) != 0) {
+                LOG("WARNING - Detection %s is raised by rules in %s and %s, tuning that changes it uses %s", ruleId, other, filename, filename);
+                g_hash_table_insert(loadDetectFiles, g_strdup(ruleId), g_strdup(""));
+            }
+        }
+
+        // Disable and enable are per rule, by the rule's own file and Sigma metadata, so a
+        // shared detection keeps the rules that weren't turned off. One whose only job is the
+        // detection isn't compiled, the detection is still defined so tuning can turn it back on.
+        detectOff = arkime_detection_tuned_off(ruleId, spec->str, &src);
+        if (detectOff && !ops && !(log && strcasecmp(log, "true") == 0)) {
             arkime_detection_define_rules(ruleId, spec->str, &src);
             g_free(ruleId);
             g_string_free(spec, TRUE);
@@ -733,7 +748,8 @@ LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
     }
 
     if (detect) {
-        rule->detection = arkime_detection_define_rules(ruleId, spec->str, &src) + 1;
+        const int detection = arkime_detection_define_rules(ruleId, spec->str, &src);
+        rule->detection = detectOff ? 0 : detection + 1;
         rule->detectMessage = g_strdup(detectMessage);
         g_free(ruleId);
         g_string_free(spec, TRUE);
@@ -2541,6 +2557,8 @@ LOCAL void arkime_rules_load(char **names)
             loading.rules[t] = g_ptr_array_new();
     }
 
+    loadDetectFiles = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+
     // Read all the rule files, later files override earlier ones by rule name
     GPtrArray *parents = g_ptr_array_new();
     GPtrArray *pending = g_ptr_array_new();
@@ -2621,6 +2639,8 @@ LOCAL void arkime_rules_load(char **names)
         ARKIME_TYPE_FREE(ArkimeRulePending_t, rp);
     }
     g_ptr_array_free(pending, TRUE);
+    g_hash_table_destroy(loadDetectFiles);
+    loadDetectFiles = NULL;
     arkime_rulesv2_share_end();
 
     for (guint p = 0; p < parents->len; p++)
