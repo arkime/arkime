@@ -112,7 +112,8 @@ $tags = captureTags();
 ok($tags->{"capnets-system"}, "the system shortcut matches again");
 
 ### A running capture picks up a changed shortcut, --tests checks every second
-my $port = 40000 + $$ % 20000;
+# A port the OS says is free, a fixed range can hit one an outbound connection holds
+my $port = do { my $s = IO::Socket::INET->new(Listen => 1, LocalAddr => '127.0.0.1', LocalPort => 0, Proto => 'tcp') or die "no free port: $!"; my $p = $s->sockport; close($s); $p };
 my $live = "$dir/live.out";
 my $pid = `../capture/capture --tests -c config.test.ini -n test -o rulesFiles=$dir/rules.yaml -o dryrunShortcuts=true -o pcapReadMethod=pcap-over-ip-server -o pcapOverIpPort=$port -o interface=shortcut-nets -o tcpClosingTimeout=1 > $live 2>&1 & echo \$!`;
 chomp $pid;
@@ -143,7 +144,7 @@ sub liveWait {
     return 0;
 }
 
-ok(liveSend(), "send to the running capture");
+ok(liveSend(), "send to the running capture") or diag(liveLog());
 $json = viewerPutToken("/api/shortcut/$systemId", qq({"name":"$system","type":"ip","value":"192.0.2.0/24"}), $token);
 viewerGet("/api/syncshortcuts");
 ok(liveWait(qr/Shortcut \$$system changed to '192.0.2.0\/24'.*\n(?:.*\n)*?.*Reloading the rules files/), "the running capture sees the change");
