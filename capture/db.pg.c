@@ -443,7 +443,7 @@ LOCAL gboolean arkime_db_pg_each(const char *table, ArkimeDbRow_cb func)
     return TRUE;
 }
 /******************************************************************************/
-// Answered on the Postgres thread
+// Queried on the Postgres thread, answered on the main thread
 LOCAL void arkime_db_pg_each_async(const char *table, ArkimeDbRow_cb func, ArkimeDbEachDone_cb done, gpointer uw)
 {
     if (!arkime_db_pg_has_table(table)) {
@@ -481,7 +481,7 @@ LOCAL gboolean arkime_db_pg_shortcuts(char **names, gboolean full, ArkimeDbShort
     return TRUE;
 }
 /******************************************************************************/
-// Answered on the Postgres thread
+// Queried on the Postgres thread, answered on the main thread
 LOCAL void arkime_db_pg_shortcuts_async(char **names, gboolean full, ArkimeDbShortcut_cb func, ArkimeDbEachDone_cb done, gpointer uw)
 {
     ArkimeDbPgOp_t *op = ARKIME_TYPE_ALLOC0(ArkimeDbPgOp_t);

@@ -1,7 +1,7 @@
 # Test detections raised by rules and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 106;
+use Test::More tests => 107;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -73,6 +73,32 @@ is($rules{"suricata.1.2000001"}->{rule}->{uuid}, "2000001", "suricata: the signa
 is($rules{"suricata.1.2000001"}->{message}, "ET TEST one; two", "suricata: message is the signature");
 eq_or_diff([$rules{"suricata.1.2000001"}->{event}->{severity}, $rules{"suricata.1.2000002"}->{event}->{severity}], [1, 3], "suricata: severity");
 eq_or_diff([sort map { "$_->{rule} $_->{severity}" } @{$out->{sessions3}->[0]->{body}->{detection}}], ["suricata.1.2000001 1", "suricata.1.2000002 3"], "suricata: session has both, each with its severity");
+
+### Rules on detection.rule that raise each other run once per rule, so they can't recurse
+open(my $loop, '>', "$dir/loop.yml") or die;
+print $loop <<'EOF';
+version: 1
+rules:
+  - name: "Loop seed"
+    when: "beforeFinalSave"
+    fields:
+      http.statuscode: 301
+    detect: {id: test.loop-seed, suppress: 0, scope: dst}
+  - name: "Loop a"
+    when: "fieldSet"
+    fields:
+      detection.rule: [test.loop-seed, test.loop-b]
+    detect: {id: test.loop-a, suppress: 0, scope: dst}
+  - name: "Loop b"
+    when: "fieldSet"
+    fields:
+      detection.rule: test.loop-a
+    detect: {id: test.loop-b, suppress: 0, scope: dst}
+EOF
+close($loop);
+$out = runCapture("test", "-o plugins= -o rulesFiles=$dir/loop.yml -o detectionsFile=$dir/loop.eve", "pcap/http-301-get.pcap");
+eq_or_diff([sort map { $_->{rule} } @{$out->{sessions3}->[0]->{body}->{detection}}], ["test.loop-a", "test.loop-a", "test.loop-b", "test.loop-seed"],
+    "loop: rules raising each other on detection.rule stop");
 
 ### Files in detectionsDir load without being listed, unless disableDetections names them
 mkdir "$dir/dets" or die;

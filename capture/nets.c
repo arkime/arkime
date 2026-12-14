@@ -336,7 +336,7 @@ LOCAL void arkime_nets_pull_done(gboolean ok, gpointer uw)
     ArkimeNetsRead_t *read = uw;
 
     ARKIME_LOCK(nets);
-    if (ok) {
+    if (ok && shortcutsHash) {
         arkime_nets_read_apply(read, FALSE);
         arkime_nets_remake();
     }
@@ -352,7 +352,7 @@ LOCAL void arkime_nets_check_done(gboolean ok, gpointer uw)
     ArkimeNetsRead_t *read = uw;
 
     ARKIME_LOCK(nets);
-    if (!ok) {
+    if (!ok || !shortcutsHash) {
         checking = FALSE;
         ARKIME_UNLOCK(nets);
         arkime_nets_read_free(read);
@@ -366,6 +366,9 @@ LOCAL void arkime_nets_check_done(gboolean ok, gpointer uw)
     g_hash_table_iter_init(&iter, shortcutsHash);
     while (g_hash_table_iter_next(&iter, &key, &value)) {
         ArkimeNetsShortcut_t       *sc = value;
+        // Read since the check started, it isn't in this answer
+        if (!g_strv_contains((const char * const *)read->names, key))
+            continue;
         const ArkimeNetsShortcut_t *row = g_hash_table_lookup(read->rows, key);
         if (!row) {
             if (sc->id) {
@@ -593,9 +596,13 @@ void arkime_nets_exit()
         g_free(nets->resolved);
         ARKIME_TYPE_FREE(ArkimeNets_t, nets);
     }
+    if (checkTimer) {
+        g_source_remove(checkTimer);
+        checkTimer = 0;
+    }
     g_hash_table_destroy(netsHash);
     g_hash_table_destroy(shortcutsHash);
     g_hash_table_destroy(warnedHash);
-    netsHash = NULL;
+    netsHash = shortcutsHash = warnedHash = NULL;
     ARKIME_UNLOCK(nets);
 }

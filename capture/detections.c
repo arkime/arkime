@@ -167,7 +167,15 @@ LOCAL uint32_t arkime_detection_hash_sid(const char *id)
 /******************************************************************************/
 /* spec is name:..;severity:high;category:..;ruleset:..;reference:..;cve:A,B;mitre:T1,T2;
  * scope:session|src|dst|pair|global;suppress:secs;sid:n;rev:n;session:false;tag:.. */
-LOCAL void arkime_detection_rule_build(ArkimeDetectionRule_t *rule, const char *id, const char *spec)
+/* Once capture is running a rule with a bad option is skipped, a reload mustn't stop it */
+#define ARKIME_DETECTION_BUILD_ERROR(...) do { \
+    if (!rulesRunning) \
+        LOGEXIT("ERROR - " __VA_ARGS__); \
+    LOG("ERROR - " __VA_ARGS__); \
+    goto fail; \
+} while (0)
+
+LOCAL gboolean arkime_detection_rule_build(ArkimeDetectionRule_t *rule, const char *id, const char *spec)
 {
     memset(rule, 0, sizeof(*rule));
     rule->spec = g_strdup(spec);
@@ -175,8 +183,11 @@ LOCAL void arkime_detection_rule_build(ArkimeDetectionRule_t *rule, const char *
     rule->rev = 1;
     rule->suppress = 3600;
 
-    char  *name = NULL, *category = NULL, *ruleset = NULL, *reference = NULL;
-    char **cves = NULL, **mitre = NULL;
+    char    *name = NULL, *category = NULL, *ruleset = NULL, *reference = NULL, *ownRuleset = NULL;
+    char   **cves = NULL, **mitre = NULL;
+    gboolean ok = FALSE;
+    char     buf[4096];
+    BSB      bsb;
 
     char **parts = g_strsplit(spec, ";", 0);
     for (int i = 0; parts[i]; i++) {
@@ -184,7 +195,7 @@ LOCAL void arkime_detection_rule_build(ArkimeDetectionRule_t *rule, const char *
         if (!parts[i][0])
             continue;
         if (!colon)
-            LOGEXIT("ERROR - Detection rule '%s' option '%s' has no value", id, parts[i]);
+            ARKIME_DETECTION_BUILD_ERROR("Detection rule '%s' option '%s' has no value", id, parts[i]);
         *colon = 0;
         const char *k = g_strstrip(parts[i]);
         char       *v = g_strstrip(colon + 1);
@@ -194,7 +205,7 @@ LOCAL void arkime_detection_rule_build(ArkimeDetectionRule_t *rule, const char *
         } else if (strcmp(k, "severity") == 0) {
             rule->severity = arkime_detection_severity(v);
             if (!rule->severity)
-                LOGEXIT("ERROR - Detection rule '%s' severity '%s' isn't high, medium, low or info", id, v);
+                ARKIME_DETECTION_BUILD_ERROR("Detection rule '%s' severity '%s' isn't high, medium, low or info", id, v);
         } else if (strcmp(k, "category") == 0) {
             category = v;
         } else if (strcmp(k, "ruleset") == 0) {
@@ -212,10 +223,10 @@ LOCAL void arkime_detection_rule_build(ArkimeDetectionRule_t *rule, const char *
                     rule->scope = s;
             }
             if (rule->scope == 255)
-                LOGEXIT("ERROR - Detection rule '%s' scope '%s' isn't session, src, dst, pair or global", id, v);
+                ARKIME_DETECTION_BUILD_ERROR("Detection rule '%s' scope '%s' isn't session, src, dst, pair or global", id, v);
         } else if (strcmp(k, "suppress") == 0) {
             if (!*v || strspn(v, "0123456789") != strlen(v) || strlen(v) > 9)
-                LOGEXIT("ERROR - Detection rule '%s' suppress '%s' isn't a number of seconds", id, v);
+                ARKIME_DETECTION_BUILD_ERROR("Detection rule '%s' suppress '%s' isn't a number of seconds", id, v);
             rule->suppress = atoi(v);
         } else if (strcmp(k, "sid") == 0) {
             rule->sid = strtoul(v, NULL, 10);
@@ -226,7 +237,7 @@ LOCAL void arkime_detection_rule_build(ArkimeDetectionRule_t *rule, const char *
         } else if (strcmp(k, "tag") == 0) {
             rule->tag = g_strdup(v);
         } else {
-            LOGEXIT("ERROR - Detection rule '%s' has unknown option '%s'", id, k);
+            ARKIME_DETECTION_BUILD_ERROR("Detection rule '%s' has unknown option '%s'", id, k);
         }
     }
 
@@ -245,13 +256,10 @@ LOCAL void arkime_detection_rule_build(ArkimeDetectionRule_t *rule, const char *
     rule->category = g_strdup(category ? category : "");
     if (!ruleset) {
         const char *dot = strchr(id, '.');
-        ruleset = dot ? g_strndup(id, dot - id) : g_strdup(id);
+        ruleset = ownRuleset = dot ? g_strndup(id, dot - id) : g_strdup(id);
     } else {
-        ruleset = g_strdup(ruleset);
+        ruleset = ownRuleset = g_strdup(ruleset);
     }
-
-    char buf[4096];
-    BSB  bsb;
 
     BSB_INIT(bsb, buf, sizeof(buf));
     BSB_EXPORT_cstr(bsb, ",\"rule\":{\"id\":");
@@ -280,7 +288,7 @@ LOCAL void arkime_detection_rule_build(ArkimeDetectionRule_t *rule, const char *
         BSB_EXPORT_cstr(bsb, "}}");
     }
     if (BSB_IS_ERROR(bsb))
-        LOGEXIT("ERROR - Detection rule '%s' options are too long", id);
+        ARKIME_DETECTION_BUILD_ERROR("Detection rule '%s' options are too long", id);
     rule->ruleJson = g_strndup(buf, BSB_LENGTH(bsb));
 
     BSB_INIT(bsb, buf, sizeof(buf));
@@ -304,16 +312,19 @@ LOCAL void arkime_detection_rule_build(ArkimeDetectionRule_t *rule, const char *
     }
     BSB_EXPORT_u08(bsb, '}');
     if (BSB_IS_ERROR(bsb))
-        LOGEXIT("ERROR - Detection rule '%s' options are too long", id);
+        ARKIME_DETECTION_BUILD_ERROR("Detection rule '%s' options are too long", id);
     rule->eveMeta = g_strndup(buf, BSB_LENGTH(bsb));
+    ok = TRUE;
 
-    g_free(ruleset);
+fail:
+    g_free(ownRuleset);
     g_strfreev(cves);
     g_strfreev(mitre);
     g_strfreev(parts);
 
-    if (config.debug)
+    if (ok && config.debug)
         LOG("Detection rule %s sid %u severity %s scope %s suppress %u", id, rule->sid, severityNames[rule->severity], scopeNames[rule->scope], rule->suppress);
+    return ok;
 }
 /******************************************************************************/
 LOCAL ArkimeDetectionRule_t **arkime_detection_rule_slot(int r)
@@ -372,7 +383,11 @@ LOCAL int arkime_detection_define_from(const char *id, const char *spec, gboolea
         }
         if (fromRules && rule->fromRules) {
             ArkimeDetectionRule_t *next = g_new(ArkimeDetectionRule_t, 1);
-            arkime_detection_rule_build(next, id, spec);
+            if (!arkime_detection_rule_build(next, id, spec)) {
+                arkime_detection_rule_free(next);
+                ARKIME_UNLOCK(rules);
+                return -1;
+            }
             next->id = rule->id;
             next->fromRules = 1;
             ARKIME_THREAD_ATOMIC_STORE(*slot, next);
@@ -394,7 +409,11 @@ LOCAL int arkime_detection_define_from(const char *id, const char *spec, gboolea
     }
 
     ArkimeDetectionRule_t *rule = g_new(ArkimeDetectionRule_t, 1);
-    arkime_detection_rule_build(rule, id, spec);
+    if (!arkime_detection_rule_build(rule, id, spec)) {
+        arkime_detection_rule_free(rule);
+        ARKIME_UNLOCK(rules);
+        return -1;
+    }
     rule->id = g_strdup(id);
     rule->fromRules = fromRules;
 
@@ -925,6 +944,18 @@ LOCAL void arkime_detection_session_fields(ArkimeSession_t *session, const Arkim
     if (!sessionFields || rule->noSession)
         return;
 
+    // Rules on detection.rule run once per rule, so rules raising each other can't recurse
+    gboolean seenRule = FALSE;
+    if (session->fields[detectionField]) {
+        const ArkimeFieldObject_t *object;
+        HASH_FORALL2(o_, *(session->fields[detectionField]->ohash), object) {
+            if (strcmp(((ArkimeDetectionObject_t *)object->object)->rule, rule->id) == 0) {
+                seenRule = TRUE;
+                break;
+            }
+        }
+    }
+
     // One entry per rule and record, a rule can raise several records on a session
     ArkimeDetectionObject_t *ds = ARKIME_TYPE_ALLOC(ArkimeDetectionObject_t);
     ds->rule = g_strdup(rule->id);
@@ -939,7 +970,8 @@ LOCAL void arkime_detection_session_fields(ArkimeSession_t *session, const Arkim
         arkime_detection_object_free(fobject);
         return;
     }
-    ARKIME_RULES_RUN_FIELD_SET(session, ruleField, rule->id);
+    if (!seenRule)
+        ARKIME_RULES_RUN_FIELD_SET(session, ruleField, rule->id);
 
     const char *tag = rule->tag;
     if (tag)
@@ -1031,7 +1063,9 @@ LOCAL void arkime_detection_output(ArkimeDetectionInfo_t *info, ArkimeDetectionG
             info->communityId = arkime_db_community_id(info->session);
     }
 
-    const int size = 8192 + info->evidenceLen + info->msgLen * 6;
+    // js0n escapes a byte to at most 6
+    const int size = 8192 + info->evidenceLen + (info->msgLen + info->identifierLen) * 6 +
+                     strlen(rule->ruleJson) + strlen(rule->eveMeta);
     char *buf = g_malloc(size);
     BSB   bsb;
 
@@ -1201,17 +1235,28 @@ gboolean arkime_detection_add(ArkimeSession_t *session, int ruleNum, const char 
     group->key = key;
 
     if (rule->suppress) {
-        // Full, write the oldest groups out early
+        // Full, write out early the groups whose windows end within a minute of the soonest, then any.
+        // A hundredth of the table at a time, so the scans are rare even when it is large
         if (g_hash_table_size(groupHash) >= maxGroups) {
             GHashTableIter iter;
             gpointer       gkey, gvalue;
-            int            removed = 0;
+            const uint32_t evict = MAX(100, maxGroups / 100);
+            uint32_t       removed = 0;
+            uint32_t       soonest = UINT32_MAX;
             g_hash_table_iter_init(&iter, groupHash);
-            while (g_hash_table_iter_next(&iter, &gkey, &gvalue) && removed < 100) {
-                arkime_detection_db_update(gvalue);
-                arkime_detection_group_free(gvalue);
-                g_hash_table_iter_remove(&iter);
-                removed++;
+            while (g_hash_table_iter_next(&iter, &gkey, &gvalue)) {
+                soonest = MIN(soonest, ((ArkimeDetectionGroup_t *)gvalue)->windowEnd);
+            }
+            for (int pass = 0; pass < 2 && removed < evict; pass++) {
+                g_hash_table_iter_init(&iter, groupHash);
+                while (removed < evict && g_hash_table_iter_next(&iter, &gkey, &gvalue)) {
+                    if (pass == 0 && ((ArkimeDetectionGroup_t *)gvalue)->windowEnd > soonest + 60)
+                        continue;
+                    arkime_detection_db_update(gvalue);
+                    arkime_detection_group_free(gvalue);
+                    g_hash_table_iter_remove(&iter);
+                    removed++;
+                }
             }
             LOG_RATE(60, "WARNING - Over detectionsMaxGroups %u, ending some dedup windows early", maxGroups);
         }

@@ -55,6 +55,9 @@ typedef struct {
     GChecksum       *sha256[2];
     const char      *magicString[2];
     uint32_t         bodyLen[2];
+    uint32_t         reqNum;          // Requests seen
+    uint32_t         resNum;          // Final responses seen
+    uint32_t         resEventNum;     // Request number the current response answers
 
     uint16_t         wParsers: 2;
     uint16_t         inHeader: 2;
@@ -71,9 +74,6 @@ typedef struct {
     uint16_t         evWant: 2;       // Sides whose current header has a header event listener
     uint16_t         evContentType: 2; // Sides whose current header is a content-type to check for multipart
     uint16_t         clientRequest: 1; // The client side sent a request
-    uint16_t         reqNum;          // Requests seen
-    uint16_t         resNum;          // Final responses seen
-    uint16_t         resEventNum;     // Request number the current response answers
 } HTTPInfo_t;
 
 extern ArkimeConfig_t        config;
@@ -1084,9 +1084,11 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
 
     // Events fire here, with all the headers seen, so a request event has its host
     if (parser->status_code == 0) {
-        http->reqNum++;
-        if (http->which == 0)
+        // Only the client's requests are numbered, as only they fire events
+        if (http->which == 0) {
+            http->reqNum++;
             http->clientRequest = 1;
+        }
         // Not the PRI preface of http2, which fires its own
         if (http->urlString && parser->http_major < 2 && http_event_side_ok(http, 0) && ARKIME_EVENT_HAS_LISTENERS(requestEvent))
             http_event_request(session, http, parser, version);

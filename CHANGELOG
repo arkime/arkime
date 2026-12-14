@@ -45,7 +45,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4569 Lua callback directions, HTTP constants and session ports are integers instead of floats, 80 not 80.0
 ## Capture/Viewer
   - #4580 New detections: rules files, Sigma rules, Lua and Python scripts, C code and Suricata alerts (unless suricataDetections=false) raise detections, saved to a new weekly detections index, linked to their sessions and searchable with detection.rule and detection.severity, needs db.pl upgrade
-  - #4580 Detections can also be written to a local file in Suricata eve or ECS form with detectionsFile, forwarded by the primary viewer to a file, syslog, a webhook or a notifier with the detectionsForward settings, and searched across clusters with a multiviewer
+  - #4580 Detections can also be written to a local file in Suricata eve or ECS form with detectionsFile, forwarded by the primary viewer to a file, syslog, a webhook or a notifier with the detectionsForward settings (records the db gets more than detectionsForwardLag seconds late, default 60, aren't forwarded, so raise it to ride out longer db outages), and searched across clusters with a multiviewer
 ## Capture
   - #4568 Normalize and sync the Lua and Python script APIs, both now support the same features and handle errors the same way, fix several crashes and a memory leak
   - #4569 Lua body feed callbacks are given the direction, new data:pcre_match_all returns every match

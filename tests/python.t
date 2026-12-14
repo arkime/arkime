@@ -122,8 +122,8 @@ $out = runCapture("'pythonevents.py;pythonevents2.py'", "pcap/http-301-get.pcap"
 
 is(scalar @{$out->{sessions3}}, 1, "events: one session");
 eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{pyevent}}],
-    ["done 1 301 headers=1 internal=True,True", "everything 301 1.1 1", "header location https://www.github.com/", "request 1 GET / www.github.com 1.1", "response 1 301", "second /", "syn 0 65535 bytes 24 2", "syn 1 14240 bytes 20 2"],
-    "events: request, response, filtered header, done, syn options as bytes and a second script");
+    ["bound GET", "done 1 301 headers=1 internal=True,True", "everything 301 1.1 1", "header location https://www.github.com/", "partial 6", "request 1 GET / www.github.com 1.1", "response 1 301", "second /", "syn 0 65535 bytes 24 2", "syn 1 14240 bytes 20 2"],
+    "events: request, response, filtered header, done, syn options as bytes, a second script, a bound method and a partial");
 
 ### HTTP/2 fires the same http events as HTTP/1, a request and its response have the stream's num
 $out = runCapture("pythonevents.py", "pcap/iis2bleed-h2c.pcap");

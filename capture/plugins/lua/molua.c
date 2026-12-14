@@ -83,6 +83,10 @@ LOCAL void molua_event_cb(ArkimeSession_t *session, int UNUSED(event), const Ark
     MoluaEventSub_t *sub = uw;
     lua_State       *L = Ls[session->thread];
 
+    // This thread's script didn't subscribe, its scripts can differ by a condition
+    if (!sub->ref[session->thread])
+        return;
+
     lua_rawgeti(L, LUA_REGISTRYINDEX, sub->ref[session->thread]);
     molua_pushArkimeSession(L, session);
     // Every argument in the event's order, lua drops the ones the function doesn't take

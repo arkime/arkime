@@ -101,9 +101,12 @@ LOCAL void arkime_db_es_fieldbsb_make(int len)
 #define DET_BULK_SECONDS  2
 #define DET_BULK_MAX_OPS  1000
 
+#define DET_BULK_TRIES    3
+
 typedef struct {
     char *buf;
     int   len;
+    int   tries;
 } ArkimeDbEsDetBulk_t;
 
 LOCAL BSB       detBSB;
@@ -119,7 +122,7 @@ LOCAL void arkime_db_es_det_close()
 {
     if (!detBSB.buf || BSB_LENGTH(detBSB) == 0)
         return;
-    ArkimeDbEsDetBulk_t *bulk = ARKIME_TYPE_ALLOC(ArkimeDbEsDetBulk_t);
+    ArkimeDbEsDetBulk_t *bulk = ARKIME_TYPE_ALLOC0(ArkimeDbEsDetBulk_t);
     bulk->buf = (char *)detBSB.buf;
     bulk->len = BSB_LENGTH(detBSB);
     g_queue_push_tail(&detQueue, bulk);
@@ -127,8 +130,23 @@ LOCAL void arkime_db_es_det_close()
     detOps = 0;
 }
 /******************************************************************************/
-LOCAL void arkime_db_es_det_cb(int code, uint8_t *data, int data_len, gpointer UNUSED(uw))
+LOCAL void arkime_db_es_det_cb(int code, uint8_t *data, int data_len, gpointer uw)
 {
+    ArkimeDbEsDetBulk_t *bulk = uw;
+
+    // No answer, too many requests or a server error is tried again on the next tick, first in line
+    // so a create still gets there before its updates
+    if ((code == 0 || code == 429 || code >= 500) && bulk->tries < DET_BULK_TRIES) {
+        LOG_RATE(60, "WARNING - Saving detections failed, code %d, trying again", code);
+        ARKIME_LOCK(det);
+        g_queue_push_head(&detQueue, bulk);
+        detInFlight = FALSE;
+        ARKIME_UNLOCK(det);
+        return;
+    }
+    arkime_http_free_buffer(bulk->buf);
+    ARKIME_TYPE_FREE(ArkimeDbEsDetBulk_t, bulk);
+
     if (code != 200) {
         LOG_RATE(60, "ERROR - Saving detections failed, code %d %.*s", code, MIN(data_len, 500), data);
     } else if (data && data_len > 0 && g_strstr_len((char *)data, MIN(data_len, 100), "\"errors\":true")) {
@@ -153,10 +171,16 @@ LOCAL void arkime_db_es_det_next()
         if (!bulk)
             return;
 
-        const gboolean dropped = arkime_http_schedule(clusterServer, "POST", "/_bulk", 6, bulk->buf, bulk->len, NULL, ARKIME_HTTP_PRIORITY_NORMAL, arkime_db_es_det_cb, NULL);
-        ARKIME_TYPE_FREE(ArkimeDbEsDetBulk_t, bulk);
+        // Best, so an overloaded db doesn't drop records whose ids sessions already have. The http
+        // code frees what it sends, the bulk keeps its own copy to try again with.
+        bulk->tries++;
+        char *send = arkime_http_get_buffer(bulk->len);
+        memcpy(send, bulk->buf, bulk->len);
+        const gboolean dropped = arkime_http_schedule(clusterServer, "POST", "/_bulk", 6, send, bulk->len, NULL, ARKIME_HTTP_PRIORITY_BEST, arkime_db_es_det_cb, bulk);
         if (!dropped)
             return;
+        arkime_http_free_buffer(bulk->buf);
+        ARKIME_TYPE_FREE(ArkimeDbEsDetBulk_t, bulk);
         ARKIME_LOCK(det);
         detInFlight = FALSE;
         ARKIME_UNLOCK(det);

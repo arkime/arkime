@@ -149,10 +149,11 @@ LOCAL int suricata_detection_rule(const SuricataItem_t *item)
     char key[24];
     snprintf(key, sizeof(key), "%u:%u", item->gid, item->signature_id);
     ARKIME_LOCK(detectionRules);
-    int rule = GPOINTER_TO_INT(g_hash_table_lookup(detectionRules, key)) - 1;
-    if (rule >= 0) {
+    // rule + 1, or -1 for a signature that couldn't be defined so it isn't tried on every alert
+    const int cached = GPOINTER_TO_INT(g_hash_table_lookup(detectionRules, key));
+    if (cached) {
         ARKIME_UNLOCK(detectionRules);
-        return rule;
+        return cached > 0 ? cached - 1 : -1;
     }
 
     char id[50];
@@ -174,8 +175,8 @@ LOCAL int suricata_detection_rule(const SuricataItem_t *item)
         g_free(name);
         g_free(category);
     }
-    rule = arkime_detection_define(id, spec);
-    g_hash_table_insert(detectionRules, g_strdup(key), GINT_TO_POINTER(rule + 1));
+    const int rule = arkime_detection_define(id, spec);
+    g_hash_table_insert(detectionRules, g_strdup(key), GINT_TO_POINTER(rule >= 0 ? rule + 1 : -1));
     ARKIME_UNLOCK(detectionRules);
     return rule;
 }

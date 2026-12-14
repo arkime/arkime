@@ -1594,22 +1594,28 @@ LOCAL PyObject *arkime_python_detection(PyObject UNUSED(*self), PyObject *args, 
 // The decorator arkime.on returns, self is (event, filters)
 LOCAL PyObject *arkime_python_on_decorator(PyObject *self, PyObject *handler)
 {
+    // The event's arguments go to the handler in order, as many as it takes after the session,
+    // or every one when it takes *args or its parameters can't be read, like a functools.partial
+    long      numArgs = -1;
     PyObject *code = PyObject_GetAttrString(handler, "__code__");
-    if (!code)
-        return NULL;
-
-    // The event's arguments go to the handler in order, as many as it takes after the session
-    PyObject *argcount = PyObject_GetAttrString(code, "co_argcount");
-    PyObject *flags = PyObject_GetAttrString(code, "co_flags");
-    Py_DECREF(code);
-    if (!argcount || !flags) {
-        Py_XDECREF(argcount);
-        Py_XDECREF(flags);
-        return NULL;
+    if (!code) {
+        PyErr_Clear();
+    } else {
+        PyObject *argcount = PyObject_GetAttrString(code, "co_argcount");
+        PyObject *flags = PyObject_GetAttrString(code, "co_flags");
+        Py_DECREF(code);
+        if (!argcount || !flags) {
+            Py_XDECREF(argcount);
+            Py_XDECREF(flags);
+            return NULL;
+        }
+        // A bound method's code counts self too
+        const long skip = PyMethod_Check(handler) ? 2 : 1;
+        if (!(PyLong_AsLong(flags) & CO_VARARGS))
+            numArgs = MAX(PyLong_AsLong(argcount) - skip, 0);
+        Py_DECREF(argcount);
+        Py_DECREF(flags);
     }
-    const long numArgs = (PyLong_AsLong(flags) & CO_VARARGS) ? -1 : MAX(PyLong_AsLong(argcount) - 1, 0);
-    Py_DECREF(argcount);
-    Py_DECREF(flags);
 
     PyObject *args = Py_BuildValue("(OOOl)", PyTuple_GET_ITEM(self, 0), handler, PyTuple_GET_ITEM(self, 1), numArgs);
     if (!args)

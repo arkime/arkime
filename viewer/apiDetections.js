@@ -484,7 +484,7 @@ class DetectionAPIs {
     const port = parseInt(rawPort ?? '514', 10);
     const hostname = os.hostname();
     const lines = records.map(({ doc, line }) => {
-      const pri = 16 * 8 + [3, 4, 5, 6][(doc.event?.severity ?? 4) - 1];
+      const pri = 16 * 8 + ({ 1: 3, 2: 4, 3: 5 }[doc.event?.severity] ?? 6);
       return Buffer.from(`<${pri}>1 ${new Date().toISOString()} ${hostname} arkime - detection - ${JSON.stringify(line)}\n`);
     });
 
@@ -596,8 +596,9 @@ class DetectionAPIs {
    * Each output follows seen.updated, the wall time capture last wrote a record, and the notifier
    * follows event.created, each with its own cursor kept in the cluster db, so one failing only
    * retries itself. Records written in the last detectionsForwardLag seconds wait for the next run,
-   * so ones the db hasn't made searchable yet aren't skipped. A record is forwarded again each time
-   * its count changes, a notifier alert is once.
+   * so ones the db hasn't made searchable yet aren't skipped. The times are capture's, so a record
+   * the db gets more than detectionsForwardLag late, like one capture held through a db outage, is
+   * skipped. A record is forwarded again each time its count changes, a notifier alert is once.
    * @ignore
    */
   static async forward () {
