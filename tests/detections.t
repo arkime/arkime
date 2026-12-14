@@ -1,7 +1,7 @@
 # Test detections raised by rules and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 104;
+use Test::More tests => 105;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -219,7 +219,8 @@ like($log, qr/Skipping Sigma rule 'Endpoint process', log source windows\/proces
 like($log, qr/Skipping Sigma rule 'Unmapped field', field cs-cookie has no Arkime field/, "sigma: skips unmapped fields");
 like($log, qr/Skipping Sigma rule 'Aggregation', aggregations aren't supported/, "sigma: skips aggregations");
 like($log, qr/Skipping Sigma rule 'Keywords', selection keywords is a keyword search/, "sigma: skips keywords");
-like($log, qr/Loaded 6 Sigma rules, skipped 5\n/, "sigma: counts");
+like($log, qr/Loaded 7 Sigma rules, skipped 5\n/, "sigma: counts");
+like($log, qr/\QSigma rule 'Dollar brace' is protocols == [http,http2] && ((http.user-agent == \/(?is)\$\{env\:path\}\/))\E/, "sigma: a \${name} value is literal, not a config value");
 like($log, qr/Sigma rule 'Expand' is \(ip.dst == \$capnetsnever\)/, "sigma: expand placeholder is an ip shortcut");
 like($log, qr/Skipping Sigma rule 'Expand string', host.http isn't an ip field, expand only works with ip shortcuts/, "sigma: expand only on ip fields");
 my ($conversions) = $log =~ /Sigma rule 'Conversions' is (.*)/;

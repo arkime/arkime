@@ -78,3 +78,11 @@ detection:
     selection:
         cs-host|expand: '%hosts%'
     condition: selection
+---
+title: Dollar brace
+logsource:
+    category: proxy
+detection:
+    selection:
+        c-useragent: '${env:path}'
+    condition: selection

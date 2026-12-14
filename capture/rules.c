@@ -142,14 +142,15 @@ LOCAL void arkime_rules_parser_free_node(YamlNode_t *node)
     ARKIME_TYPE_FREE(YamlNode_t, node);
 }
 /******************************************************************************/
-LOCAL YamlNode_t *arkime_rules_parser_add_node(YamlNode_t *parent, char *key, char *value)
+// expand turns a value of ${name} into that config value, Sigma values are literal
+LOCAL YamlNode_t *arkime_rules_parser_add_node(YamlNode_t *parent, char *key, char *value, gboolean expand)
 {
     YamlNode_t *node = ARKIME_TYPE_ALLOC(YamlNode_t);
     node->key = key;
 
     if (!value || value == YAML_NODE_SEQUENCE_VALUE)
         node->value = value;
-    else if (value[0] == '$' && value[1] == '{' && value[strlen(value) - 1] == '}') {
+    else if (expand && value[0] == '$' && value[1] == '{' && value[strlen(value) - 1] == '}') {
         value[strlen(value) - 1] = 0;
         char *config_value = arkime_config_str(NULL, value + 2, NULL);
         if (!config_value)
@@ -178,7 +179,7 @@ LOCAL YamlNode_t *arkime_rules_parser_add_node(YamlNode_t *parent, char *key, ch
     return node;
 }
 /******************************************************************************/
-LOCAL YamlNode_t *arkime_rules_parser_parse_yaml(char *filename, YamlNode_t *parent, yaml_parser_t *parser, gboolean sequence)
+LOCAL YamlNode_t *arkime_rules_parser_parse_yaml(char *filename, YamlNode_t *parent, yaml_parser_t *parser, gboolean sequence, gboolean expand)
 {
 
     char *key = NULL;
@@ -205,9 +206,9 @@ LOCAL YamlNode_t *arkime_rules_parser_parse_yaml(char *filename, YamlNode_t *par
 #endif
 
             if (sequence) {
-                arkime_rules_parser_add_node(parent, g_strdup((gchar *)event.data.scalar.value), YAML_NODE_SEQUENCE_VALUE);
+                arkime_rules_parser_add_node(parent, g_strdup((gchar *)event.data.scalar.value), YAML_NODE_SEQUENCE_VALUE, expand);
             } else if (key) {
-                arkime_rules_parser_add_node(parent, key, g_strdup((gchar *)event.data.scalar.value));
+                arkime_rules_parser_add_node(parent, key, g_strdup((gchar *)event.data.scalar.value), expand);
                 key = NULL;
             } else {
                 key = g_strdup((gchar *)event.data.scalar.value);
@@ -217,13 +218,13 @@ LOCAL YamlNode_t *arkime_rules_parser_parse_yaml(char *filename, YamlNode_t *par
         case YAML_MAPPING_START_EVENT:
             if (parent == NULL) {
                 // One document, the next call reads the next one
-                parent = node = arkime_rules_parser_add_node(NULL, g_strdup("root"), NULL);
+                parent = node = arkime_rules_parser_add_node(NULL, g_strdup("root"), NULL, expand);
                 done = 1;
             } else {
-                node = arkime_rules_parser_add_node(parent, key, NULL);
+                node = arkime_rules_parser_add_node(parent, key, NULL, expand);
             }
             key = NULL;
-            if (arkime_rules_parser_parse_yaml(filename, node, parser, event.type == YAML_SEQUENCE_START_EVENT) == NULL)
+            if (arkime_rules_parser_parse_yaml(filename, node, parser, event.type == YAML_SEQUENCE_START_EVENT, expand) == NULL)
                 return NULL;
 
             break;
@@ -2044,7 +2045,7 @@ LOCAL void arkime_rules_load(char **names)
 
         if (arkime_rules_is_sigma(names[i])) {
             YamlNode_t *doc;
-            while ((doc = arkime_rules_parser_parse_yaml(names[i], NULL, &parser, FALSE))) {
+            while ((doc = arkime_rules_parser_parse_yaml(names[i], NULL, &parser, FALSE, FALSE))) {
                 g_ptr_array_add(parents, doc);
                 char *error = NULL;
                 YamlNode_t *rule = arkime_sigma_convert(names[i], doc, &error);
@@ -2066,7 +2067,7 @@ LOCAL void arkime_rules_load(char **names)
             continue;
         }
 
-        YamlNode_t *parent = arkime_rules_parser_parse_yaml(names[i], NULL, &parser, FALSE);
+        YamlNode_t *parent = arkime_rules_parser_parse_yaml(names[i], NULL, &parser, FALSE, TRUE);
         yaml_parser_delete(&parser);
         fclose(input);
         if (!parent) {
