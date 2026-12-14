@@ -1117,6 +1117,7 @@ SPDX-License-Identifier: Apache-2.0
           탐지 페이지에는 규칙 파일, 스크립트, Suricata가 발생시킨 탐지 레코드가 나열됩니다.
           레코드는 한 규칙의 탐지 하나이며, 레코드가 아직 열려 있는 동안 반복되면 새 레코드를 만드는 대신 그 횟수가 늘어납니다.
           이 페이지는 검색창에서 선택한 시간 범위를 검색합니다.
+          탐지를 켜는 방법, 샘플 규칙 사용법, 직접 규칙을 작성하는 방법은 <a href="https://arkime.com/detections">arkime.com/detections</a>을(를) 참조하세요.
         </p>
         <dl class="dl-horizontal dl-horizontal-wide">
           <dt>검색</dt>

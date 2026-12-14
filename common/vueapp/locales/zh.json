@@ -460,6 +460,7 @@
     "selectAll": "选择此页上的所有检测",
     "selectRow": "选择检测",
     "noResults": "没有符合筛选条件的检测",
+    "noneYet": "此时间范围内没有检测。要开启检测、使用示例规则或编写自己的规则，请参阅 {link}。",
     "noTriagePermission": "您无权对检测进行分诊",
     "triageDone": "已更新 {count} 项",
     "triageFailed": "{count} 项更新失败",

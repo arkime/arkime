@@ -460,6 +460,7 @@
     "selectAll": "Sélectionner toutes les détections de cette page",
     "selectRow": "Sélectionner la détection",
     "noResults": "Aucune détection ne correspond à vos filtres",
+    "noneYet": "Aucune détection dans cette période. Pour activer les détections, utiliser les règles d’exemple ou écrire les vôtres, consultez {link}.",
     "noTriagePermission": "Vous n'avez pas la permission de trier les détections",
     "triageDone": "{count} mises à jour",
     "triageFailed": "{count} n'ont pas pu être mises à jour",

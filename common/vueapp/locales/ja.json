@@ -460,6 +460,7 @@
     "selectAll": "このページのすべての検知を選択",
     "selectRow": "検知を選択",
     "noResults": "フィルターに一致する検知はありません",
+    "noneYet": "この時間範囲に検知はありません。検知を有効にする方法、サンプルルールの使い方、独自ルールの書き方は {link} を参照してください。",
     "noTriagePermission": "検知をトリアージする権限がありません",
     "triageDone": "{count} 件を更新しました",
     "triageFailed": "{count} 件を更新できませんでした",

@@ -1117,6 +1117,7 @@ SPDX-License-Identifier: Apache-2.0
           La page Détections liste les enregistrements de détection levés par les fichiers de règles, les scripts et Suricata.
           Un enregistrement est une détection d’une règle ; ses répétitions tant qu’il est encore ouvert s’ajoutent à son compteur au lieu de créer de nouveaux enregistrements.
           La page recherche dans la plage de temps choisie dans la barre de recherche.
+          Pour activer les détections, utiliser les règles d’exemple ou écrire les vôtres, consultez <a href="https://arkime.com/detections">arkime.com/detections</a>.
         </p>
         <dl class="dl-horizontal dl-horizontal-wide">
           <dt>Recherche</dt>

@@ -460,6 +460,7 @@
     "selectAll": "이 페이지의 모든 탐지 선택",
     "selectRow": "탐지 선택",
     "noResults": "필터와 일치하는 탐지가 없습니다",
+    "noneYet": "이 시간 범위에 탐지가 없습니다. 탐지를 켜는 방법, 샘플 규칙 사용법, 직접 규칙을 작성하는 방법은 {link}을(를) 참조하세요.",
     "noTriagePermission": "탐지를 분류할 권한이 없습니다",
     "triageDone": "{count}개 업데이트됨",
     "triageFailed": "{count}개를 업데이트할 수 없습니다",

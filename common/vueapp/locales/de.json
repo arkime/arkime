@@ -460,6 +460,7 @@
     "selectAll": "Alle Erkennungen auf dieser Seite auswählen",
     "selectRow": "Erkennung auswählen",
     "noResults": "Keine Erkennungen entsprechen Ihren Filtern",
+    "noneYet": "Keine Erkennungen in diesem Zeitraum. Wie man Erkennungen einschaltet, die Beispielregeln nutzt oder eigene schreibt, steht unter {link}.",
     "noTriagePermission": "Sie haben keine Berechtigung zur Triage von Erkennungen",
     "triageDone": "{count} aktualisiert",
     "triageFailed": "{count} konnten nicht aktualisiert werden",

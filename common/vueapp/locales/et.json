@@ -460,6 +460,7 @@
     "selectAll": "Vali kõik selle lehe tuvastused",
     "selectRow": "Vali tuvastus",
     "noResults": "Ükski tuvastus ei vasta teie filtritele",
+    "noneYet": "Selles ajavahemikus tuvastusi pole. Tuvastuste sisselülitamise, näidisreeglite kasutamise või oma reeglite kirjutamise kohta vaata {link}.",
     "noTriagePermission": "Teil pole õigust tuvastusi triaažida",
     "triageDone": "{count} uuendatud",
     "triageFailed": "{count} uuendamine ebaõnnestus",

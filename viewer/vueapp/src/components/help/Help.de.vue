@@ -1117,6 +1117,7 @@ SPDX-License-Identifier: Apache-2.0
           Die Seite Erkennungen listet die Erkennungsdatensätze auf, die von Regeldateien, Skripten und Suricata ausgelöst wurden.
           Ein Datensatz ist eine Erkennung einer Regel; Wiederholungen, solange er noch offen ist, erhöhen seinen Zähler, statt neue Datensätze anzulegen.
           Die Seite durchsucht den in der Suchleiste gewählten Zeitraum.
+          Wie man Erkennungen einschaltet, die Beispielregeln nutzt oder eigene schreibt, steht unter <a href="https://arkime.com/detections">arkime.com/detections</a>.
         </p>
         <dl class="dl-horizontal dl-horizontal-wide">
           <dt>Suche</dt>

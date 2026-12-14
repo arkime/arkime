@@ -1117,6 +1117,7 @@ SPDX-License-Identifier: Apache-2.0
           A página Detecções lista os registros de detecção gerados por arquivos de regras, scripts e Suricata.
           Um registro é uma detecção de uma regra; repetições enquanto ele ainda está aberto somam à sua contagem em vez de criar novos registros.
           A página busca no intervalo de tempo escolhido na barra de busca.
+          Para ativar as detecções, usar as regras de exemplo ou escrever as suas, consulte <a href="https://arkime.com/detections">arkime.com/detections</a>.
         </p>
         <dl class="dl-horizontal dl-horizontal-wide">
           <dt>Busca</dt>

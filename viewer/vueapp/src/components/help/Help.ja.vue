@@ -1117,6 +1117,7 @@ SPDX-License-Identifier: Apache-2.0
           検知ページには、ルールファイル、スクリプト、Suricata が発生させた検知レコードが一覧表示されます。
           レコードは 1 つのルールの 1 件の検知です。レコードがまだオープンの間に繰り返し検知されると、新しいレコードを作らずにそのカウントが増えます。
           このページは検索バーで選んだ時間範囲を検索します。
+          検知を有効にする方法、サンプルルールの使い方、独自ルールの書き方は <a href="https://arkime.com/detections">arkime.com/detections</a> を参照してください。
         </p>
         <dl class="dl-horizontal dl-horizontal-wide">
           <dt>検索</dt>

@@ -1117,6 +1117,7 @@ SPDX-License-Identifier: Apache-2.0
           检测页面列出由规则文件、脚本和 Suricata 产生的检测记录。
           一条记录是一条规则的一次检测；在记录仍处于打开状态时重复出现只会增加其计数，而不会创建新记录。
           该页面搜索在搜索栏中选择的时间范围。
+          要开启检测、使用示例规则或编写自己的规则，请参阅 <a href="https://arkime.com/detections">arkime.com/detections</a>。
         </p>
         <dl class="dl-horizontal dl-horizontal-wide">
           <dt>搜索</dt>

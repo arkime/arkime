@@ -1117,6 +1117,7 @@ SPDX-License-Identifier: Apache-2.0
           Tuvastuste leht loetleb tuvastuskirjed, mille on tekitanud reeglifailid, skriptid ja Suricata.
           Kirje on ühe reegli üks tuvastus; selle kordused, kuni kirje on veel avatud, suurendavad selle loendurit uute kirjete loomise asemel.
           Leht otsib otsinguribal valitud ajavahemikust.
+          Tuvastuste sisselülitamise, näidisreeglite kasutamise või oma reeglite kirjutamise kohta vaata <a href="https://arkime.com/detections">arkime.com/detections</a>.
         </p>
         <dl class="dl-horizontal dl-horizontal-wide">
           <dt>Otsing</dt>

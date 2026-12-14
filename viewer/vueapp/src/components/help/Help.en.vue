@@ -1117,6 +1117,7 @@ SPDX-License-Identifier: Apache-2.0
           The Detections page lists the detection records raised by rules files, scripts, and Suricata.
           A record is one detection of a rule; repeats of it while it is still open add to its count instead of making new records.
           The page searches the time range picked in the search bar.
+          To turn detections on, use the sample rules, or write your own, see <a href="https://arkime.com/detections">arkime.com/detections</a>.
         </p>
         <dl class="dl-horizontal dl-horizontal-wide">
           <dt>Search</dt>

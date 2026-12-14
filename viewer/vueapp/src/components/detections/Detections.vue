@@ -217,7 +217,21 @@ SPDX-License-Identifier: Apache-2.0
             <td
               colspan="7"
               class="text-center text-muted-more">
-              {{ $t('detections.noResults') }}
+              <i18n-t
+                v-if="unfiltered"
+                keypath="detections.noneYet"
+                tag="span"
+                scope="global">
+                <template #link>
+                  <a
+                    href="https://arkime.com/detections"
+                    target="_blank"
+                    rel="noopener noreferrer">arkime.com/detections</a>
+                </template>
+              </i18n-t>
+              <template v-else>
+                {{ $t('detections.noResults') }}
+              </template>
             </td>
           </tr>
           <tr
@@ -304,7 +318,21 @@ SPDX-License-Identifier: Apache-2.0
             <td
               :colspan="columns.length + 2"
               class="text-center text-muted-more">
-              {{ $t('detections.noResults') }}
+              <i18n-t
+                v-if="unfiltered"
+                keypath="detections.noneYet"
+                tag="span"
+                scope="global">
+                <template #link>
+                  <a
+                    href="https://arkime.com/detections"
+                    target="_blank"
+                    rel="noopener noreferrer">arkime.com/detections</a>
+                </template>
+              </i18n-t>
+              <template v-else>
+                {{ $t('detections.noResults') }}
+              </template>
             </td>
           </tr>
           <template
@@ -532,6 +560,9 @@ const recordsTotal = ref(undefined);
 const recordsFiltered = ref(undefined);
 const loading = ref(false);
 const error = ref('');
+// Nothing found without a search of the user's own, so point at how to turn detections on
+const loadedExpression = ref(null);
+const unfiltered = computed(() => !loadedExpression.value || loadedExpression.value === DEFAULT_EXPRESSION);
 const expanded = ref({});
 const sessionCounts = ref({});
 const selected = ref([]);
@@ -752,6 +783,7 @@ async function load () {
       if (seq !== loadSeq) { return; }
       rules.value = r.data || [];
       severities.value = r.severities || {};
+      loadedExpression.value = params.expression ?? '';
     } else {
       const r = await DetectionsService.get({
         ...params, sortField: sortField.value, desc: sortField.value === 'event.severity' ? !desc.value : desc.value, start: start.value, length: pageLen.value
@@ -759,6 +791,7 @@ async function load () {
       if (seq !== loadSeq) { return; }
       records.value = r.data || [];
       severities.value = r.severities || {};
+      loadedExpression.value = params.expression ?? '';
       recordsTotal.value = r.recordsTotal;
       recordsFiltered.value = r.recordsFiltered;
       selected.value = [];

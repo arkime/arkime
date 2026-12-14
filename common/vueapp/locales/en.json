@@ -460,6 +460,7 @@
     "selectAll": "Select all detections on this page",
     "selectRow": "Select detection",
     "noResults": "No detections match your filters",
+    "noneYet": "No detections in this time range. To turn detections on, use the sample rules, or write your own, see {link}.",
     "noTriagePermission": "You do not have permission to triage detections",
     "triageDone": "Updated {count}",
     "triageFailed": "{count} could not be updated",

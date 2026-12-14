@@ -1117,6 +1117,7 @@ SPDX-License-Identifier: Apache-2.0
           Ethay Etectionsday agepay istslay ethay etectionday ecordsray aisedray byay ulesray ilesfay, iptsscray, andway Uricatasay.
           A ecordray isway oneway etectionday ofway a uleray; epeatsray ofway itway ilewhay itway isway illstay openway addway otay itsway ountcay insteadway ofway akingmay ewnay ecordsray.
           Ethay agepay earchessay ethay imetay angeray ickedpay inway ethay earchsay arbay.
+          Otay urntay etectionsday onway, useway ethay amplesay ulesray, orway itewray ouryay ownway, eesay <a href="https://arkime.com/detections">arkime.com/detections</a>.
         </p>
         <dl class="dl-horizontal dl-horizontal-wide">
           <dt>Earchsay</dt>

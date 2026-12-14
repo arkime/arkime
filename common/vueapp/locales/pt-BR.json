@@ -460,6 +460,7 @@
     "selectAll": "Selecionar todas as detecções desta página",
     "selectRow": "Selecionar detecção",
     "noResults": "Nenhuma detecção corresponde aos seus filtros",
+    "noneYet": "Nenhuma detecção neste intervalo de tempo. Para ativar as detecções, usar as regras de exemplo ou escrever as suas, consulte {link}.",
     "noTriagePermission": "Você não tem permissão para triar detecções",
     "triageDone": "{count} atualizadas",
     "triageFailed": "Não foi possível atualizar {count}",
