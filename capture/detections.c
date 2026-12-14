@@ -24,7 +24,12 @@ extern ArkimeThreadData_t    arkimeThreadData[ARKIME_MAX_PACKET_THREADS];
 
 typedef struct {
     char     *id;
-    char     *spec;
+    char     *spec;        // as defined, before tuning
+    char     *set;         // the tuning's changes to the spec, NULL for none
+    char     *file;        // where it was defined, for tuning to match on
+    char     *sigmaLevel;
+    char     *sigmaStatus;
+    char     *sigmaTags;
     char     *name;
     char     *tag;
     char     *ruleJson;    // ,"rule":{...},"vulnerability":...,"threat":... for the ecs doc
@@ -34,6 +39,9 @@ typedef struct {
     uint32_t  rev;
     uint32_t  suppress;
     uint8_t   severity;    // 1 high .. 4 info
+    uint8_t   origSeverity; // before tuning
+    uint8_t   disabled;    // by tuning
+    uint8_t   reenabled;   // a tuning disable matched but an enable won
     uint8_t   scope;
     uint8_t   noSession;
     uint8_t   warned;
@@ -71,6 +79,9 @@ LOCAL ArkimeDetectionRule_t **ruleChunks[ARKIME_DETECTION_MAX_RULES / ARKIME_DET
 LOCAL int                     numRules;
 LOCAL GHashTable             *ruleIds;  // id -> rule number + 1
 LOCAL gboolean                rulesRunning;
+LOCAL void                   *tuning;      // rules.c's, used under the rules lock
+LOCAL GDestroyNotify          tuningFree;
+LOCAL char                   *loadingFile; // the file being loaded, for rules scripts define
 LOCAL ARKIME_LOCK_DEFINE(rules);
 
 LOCAL GHashTable            *groupHash;
@@ -175,10 +186,11 @@ LOCAL uint32_t arkime_detection_hash_sid(const char *id)
     goto fail; \
 } while (0)
 
-LOCAL gboolean arkime_detection_rule_build(ArkimeDetectionRule_t *rule, const char *id, const char *spec)
+LOCAL gboolean arkime_detection_rule_build(ArkimeDetectionRule_t *rule, const char *id, const char *spec, const char *set)
 {
     memset(rule, 0, sizeof(*rule));
     rule->spec = g_strdup(spec);
+    rule->set = g_strdup(set);
     rule->severity = 3;
     rule->rev = 1;
     rule->suppress = 3600;
@@ -189,8 +201,16 @@ LOCAL gboolean arkime_detection_rule_build(ArkimeDetectionRule_t *rule, const ch
     char     buf[4096];
     BSB      bsb;
 
-    char **parts = g_strsplit(spec, ";", 0);
+    // The tuning's changes are options after the rule's own, so they win
+    char *all = set ? g_strconcat(spec, ";", set, NULL) : g_strdup(spec);
+    char **parts = g_strsplit(all, ";", 0);
+    g_free(all);
+    int specParts = 1;
+    for (const char *c = spec; *c; c++)
+        specParts += *c == ';';
     for (int i = 0; parts[i]; i++) {
+        if (i == specParts)
+            rule->origSeverity = rule->severity;
         char *colon = strchr(parts[i], ':');
         if (!parts[i][0])
             continue;
@@ -235,11 +255,14 @@ LOCAL gboolean arkime_detection_rule_build(ArkimeDetectionRule_t *rule, const ch
         } else if (strcmp(k, "session") == 0) {
             rule->noSession = strcmp(v, "false") == 0 || strcmp(v, "0") == 0;
         } else if (strcmp(k, "tag") == 0) {
+            g_free(rule->tag);
             rule->tag = g_strdup(v);
         } else {
             ARKIME_DETECTION_BUILD_ERROR("Detection rule '%s' has unknown option '%s'", id, k);
         }
     }
+    if (!rule->origSeverity)
+        rule->origSeverity = rule->severity;
 
     if (cves) {
         for (int i = 0; cves[i]; i++)
@@ -337,6 +360,11 @@ LOCAL void arkime_detection_rule_free(gpointer data)
 {
     ArkimeDetectionRule_t *old = data;
     g_free(old->spec);
+    g_free(old->set);
+    g_free(old->file);
+    g_free(old->sigmaLevel);
+    g_free(old->sigmaStatus);
+    g_free(old->sigmaTags);
     g_free(old->name);
     g_free(old->tag);
     g_free(old->ruleJson);
@@ -356,7 +384,32 @@ LOCAL void arkime_detection_rule_free(gpointer data)
     return -1; \
 } while (0)
 
-LOCAL int arkime_detection_define_from(const char *id, const char *spec, gboolean fromRules)
+// Called with the rules lock, the tuning's changes for a rule, NULL for none
+LOCAL char *arkime_detection_tune(const char *id, const char *spec, const ArkimeDetectionSource_t *src, gboolean *disabled, gboolean *reenabled)
+{
+    *disabled = *reenabled = FALSE;
+    if (!tuning)
+        return NULL;
+    return arkime_rules_tuning_apply(tuning, id, spec, src, disabled, reenabled);
+}
+/******************************************************************************/
+LOCAL void arkime_detection_rule_source(ArkimeDetectionRule_t *rule, const ArkimeDetectionSource_t *src, gboolean disabled, gboolean reenabled)
+{
+    rule->file = g_strdup(src->file);
+    rule->sigmaLevel = g_strdup(src->sigmaLevel);
+    rule->sigmaStatus = g_strdup(src->sigmaStatus);
+    rule->sigmaTags = g_strdup(src->sigmaTags);
+    rule->disabled = disabled;
+    rule->reenabled = reenabled;
+}
+/******************************************************************************/
+LOCAL gboolean arkime_detection_source_same(const ArkimeDetectionRule_t *rule, const ArkimeDetectionSource_t *src)
+{
+    return g_strcmp0(rule->file, src->file) == 0 && g_strcmp0(rule->sigmaLevel, src->sigmaLevel) == 0 &&
+           g_strcmp0(rule->sigmaStatus, src->sigmaStatus) == 0 && g_strcmp0(rule->sigmaTags, src->sigmaTags) == 0;
+}
+/******************************************************************************/
+LOCAL int arkime_detection_define_from(const char *id, const char *spec, const ArkimeDetectionSource_t *src, gboolean fromRules)
 {
     if (!id || !*id)
         ARKIME_DETECTION_DEFINE_ERROR("A detection rule needs an id");
@@ -370,6 +423,10 @@ LOCAL int arkime_detection_define_from(const char *id, const char *spec, gboolea
         spec = "";
 
     ARKIME_LOCK(rules);
+    // Scripts and C detections define their rules while their file loads
+    const ArkimeDetectionSource_t loadingSrc = {loadingFile, NULL, NULL, NULL};
+    if (!src)
+        src = &loadingSrc;
     if (!ruleIds)
         ruleIds = g_hash_table_new(g_str_hash, g_str_equal);
     const int found = GPOINTER_TO_INT(g_hash_table_lookup(ruleIds, id)) - 1;
@@ -377,22 +434,30 @@ LOCAL int arkime_detection_define_from(const char *id, const char *spec, gboolea
         const int r = found;
         ArkimeDetectionRule_t **slot = arkime_detection_rule_slot(r);
         ArkimeDetectionRule_t *rule = *slot;
-        if (strcmp(rule->spec, spec) == 0) {
+        // A rules file rule with the same options can still have moved file or changed Sigma metadata, which tuning matches on
+        const gboolean sameSpec = strcmp(rule->spec, spec) == 0;
+        if (sameSpec && (!fromRules || !rule->fromRules || arkime_detection_source_same(rule, src))) {
             ARKIME_UNLOCK(rules);
             return r;
         }
         if (fromRules && rule->fromRules) {
+            gboolean disabled, reenabled;
+            char *set = arkime_detection_tune(id, spec, src, &disabled, &reenabled);
             ArkimeDetectionRule_t *next = g_new(ArkimeDetectionRule_t, 1);
-            if (!arkime_detection_rule_build(next, id, spec)) {
+            const gboolean built = arkime_detection_rule_build(next, id, spec, set);
+            g_free(set);
+            if (!built) {
                 arkime_detection_rule_free(next);
                 ARKIME_UNLOCK(rules);
                 return -1;
             }
+            arkime_detection_rule_source(next, src, disabled, reenabled);
             next->id = rule->id;
             next->fromRules = 1;
             ARKIME_THREAD_ATOMIC_STORE(*slot, next);
             arkime_free_later(rule, arkime_detection_rule_free);
-            LOG("Detection rule '%s' changed to '%s'", id, spec);
+            if (!sameSpec)
+                LOG("Detection rule '%s' changed to '%s'", id, spec);
         } else if (!rule->warned) {
             // Each script interpreter defines its rules again, so only once
             rule->warned = 1;
@@ -408,12 +473,17 @@ LOCAL int arkime_detection_define_from(const char *id, const char *spec, gboolea
         ARKIME_DETECTION_DEFINE_ERROR("Too many detection rules, at most %d, leaving out '%s'", ARKIME_DETECTION_MAX_RULES, id);
     }
 
+    gboolean disabled, reenabled;
+    char *set = arkime_detection_tune(id, spec, src, &disabled, &reenabled);
     ArkimeDetectionRule_t *rule = g_new(ArkimeDetectionRule_t, 1);
-    if (!arkime_detection_rule_build(rule, id, spec)) {
+    const gboolean built = arkime_detection_rule_build(rule, id, spec, set);
+    g_free(set);
+    if (!built) {
         arkime_detection_rule_free(rule);
         ARKIME_UNLOCK(rules);
         return -1;
     }
+    arkime_detection_rule_source(rule, src, disabled, reenabled);
     rule->id = g_strdup(id);
     rule->fromRules = fromRules;
 
@@ -428,12 +498,100 @@ LOCAL int arkime_detection_define_from(const char *id, const char *spec, gboolea
 /******************************************************************************/
 int arkime_detection_define(const char *id, const char *spec)
 {
-    return arkime_detection_define_from(id, spec, FALSE);
+    return arkime_detection_define_from(id, spec, NULL, FALSE);
 }
 /******************************************************************************/
-int arkime_detection_define_rules(const char *id, const char *spec)
+int arkime_detection_define_rules(const char *id, const char *spec, const ArkimeDetectionSource_t *src)
 {
-    return arkime_detection_define_from(id, spec, TRUE);
+    return arkime_detection_define_from(id, spec, src, TRUE);
+}
+/******************************************************************************/
+// Main thread, around loading a file that may define detections
+void arkime_detection_loading_file(const char *path)
+{
+    ARKIME_LOCK(rules);
+    g_free(loadingFile);
+    loadingFile = g_strdup(path);
+    ARKIME_UNLOCK(rules);
+}
+/******************************************************************************/
+// Would the tuning turn off this rule, so a rules file needn't compile a rule that only raises it
+gboolean arkime_detection_tuned_off(const char *id, const char *spec, const ArkimeDetectionSource_t *src)
+{
+    gboolean disabled, reenabled;
+    ARKIME_LOCK(rules);
+    g_free(arkime_detection_tune(id, spec, src, &disabled, &reenabled));
+    ARKIME_UNLOCK(rules);
+    return disabled;
+}
+/******************************************************************************/
+// Is a tuning's change to a spec good, at startup a bad one exits
+gboolean arkime_detection_spec_ok(const char *what, const char *spec)
+{
+    ArkimeDetectionRule_t rule;
+    const gboolean ok = arkime_detection_rule_build(&rule, what, "", spec);
+    g_free(rule.spec);
+    g_free(rule.set);
+    g_free(rule.name);
+    g_free(rule.tag);
+    g_free(rule.ruleJson);
+    g_free(rule.eveMeta);
+    g_free(rule.category);
+    return ok;
+}
+/******************************************************************************/
+/* Main thread, use a new tuning, NULL for none, and tune every rule again. A rule whose
+ * tuning changed is swapped for a new one, the old freed later like a rules file reload. */
+void arkime_detection_tuning_use(void *newTuning, GDestroyNotify freeFunc)
+{
+    ARKIME_LOCK(rules);
+    void *old = tuning;
+    const GDestroyNotify oldFree = tuningFree;
+    tuning = newTuning;
+    tuningFree = freeFunc;
+
+    for (int r = 0; r < numRules; r++) {
+        ArkimeDetectionRule_t **slot = arkime_detection_rule_slot(r);
+        ArkimeDetectionRule_t *rule = *slot;
+        const ArkimeDetectionSource_t src = {rule->file, rule->sigmaLevel, rule->sigmaStatus, rule->sigmaTags};
+        gboolean disabled, reenabled;
+        char *set = arkime_detection_tune(rule->id, rule->spec, &src, &disabled, &reenabled);
+        if (disabled == rule->disabled && reenabled == rule->reenabled && g_strcmp0(set, rule->set) == 0) {
+            g_free(set);
+            continue;
+        }
+        ArkimeDetectionRule_t *next = g_new(ArkimeDetectionRule_t, 1);
+        const gboolean built = arkime_detection_rule_build(next, rule->id, rule->spec, set);
+        g_free(set);
+        if (!built) {
+            arkime_detection_rule_free(next);
+            continue;
+        }
+        arkime_detection_rule_source(next, &src, disabled, reenabled);
+        next->id = rule->id;
+        next->fromRules = rule->fromRules;
+        next->warned = rule->warned;
+        ARKIME_THREAD_ATOMIC_STORE(*slot, next);
+        arkime_free_later(rule, arkime_detection_rule_free);
+    }
+    ARKIME_UNLOCK(rules);
+
+    // Only used under the lock, nothing else has it now
+    if (old && oldFree)
+        oldFree(old);
+}
+/******************************************************************************/
+void arkime_detection_tuning_counts(int *disabled, int *reenabled, int *modified)
+{
+    *disabled = *reenabled = *modified = 0;
+    ARKIME_LOCK(rules);
+    for (int r = 0; r < numRules; r++) {
+        const ArkimeDetectionRule_t *rule = *arkime_detection_rule_slot(r);
+        *disabled += rule->disabled;
+        *reenabled += rule->reenabled;
+        *modified += !rule->disabled && rule->set != NULL;
+    }
+    ARKIME_UNLOCK(rules);
 }
 /******************************************************************************/
 int arkime_detection_rule_count()
@@ -730,6 +888,8 @@ LOCAL void arkime_detection_ecs(BSB *bsb, const ArkimeDetectionInfo_t *info)
     BSB_EXPORT_ptr(*bsb, info->key, strlen(info->key));
     BSB_EXPORT_sprintf(*bsb, "\",\"scope\":\"%s\",\"sid\":%u,\"severity\":\"%s\",\"node\":", scopeNames[rule->scope], rule->sid, severityNames[rule->severity]);
     arkime_detection_json_str(bsb, config.nodeName, -1);
+    if (rule->origSeverity != rule->severity)
+        BSB_EXPORT_sprintf(*bsb, ",\"severity_original\":\"%s\"", severityNames[rule->origSeverity]);
     if (info->identifierLen) {
         BSB_EXPORT_cstr(*bsb, ",\"identifier\":");
         arkime_detection_json_str(bsb, info->identifier, info->identifierLen);
@@ -794,7 +954,10 @@ LOCAL void arkime_detection_eve(BSB *bsb, const ArkimeDetectionInfo_t *info)
     BSB_EXPORT_ptr(*bsb, info->id, strlen(info->id));
     BSB_EXPORT_cstr(*bsb, "\",\"key\":\"");
     BSB_EXPORT_ptr(*bsb, info->key, strlen(info->key));
-    BSB_EXPORT_sprintf(*bsb, "\",\"rule\":\"%s\",\"scope\":\"%s\",\"severity\":\"%s\",\"message\":", rule->id, scopeNames[rule->scope], severityNames[rule->severity]);
+    BSB_EXPORT_sprintf(*bsb, "\",\"rule\":\"%s\",\"scope\":\"%s\",\"severity\":\"%s\",", rule->id, scopeNames[rule->scope], severityNames[rule->severity]);
+    if (rule->origSeverity != rule->severity)
+        BSB_EXPORT_sprintf(*bsb, "\"severity_original\":\"%s\",", severityNames[rule->origSeverity]);
+    BSB_EXPORT_cstr(*bsb, "\"message\":");
     if (info->msgLen)
         arkime_detection_json_str(bsb, info->msg, info->msgLen);
     else
@@ -1113,6 +1276,9 @@ gboolean arkime_detection_add(ArkimeSession_t *session, int ruleNum, const char 
     memset(&info, 0, sizeof(info));
     info.session = session;
     info.rule = ARKIME_THREAD_ATOMIC_LOAD(*arkime_detection_rule_slot(ruleNum));
+    // Rules files turn off each of their rules instead, a detection can be raised by several
+    if (info.rule->disabled && !info.rule->fromRules)
+        return FALSE;
     info.msg = msg ? msg : "";
     info.msgLen = msg ? (msgLen < 0 ? (int)strlen(msg) : msgLen) : 0;
     info.msgLen = MIN(info.msgLen, 4096);
@@ -1679,6 +1845,10 @@ void arkime_detections_init()
 /******************************************************************************/
 void arkime_detections_exit()
 {
+    if (tuning && tuningFree)
+        tuningFree(tuning);
+    tuning = NULL;
+    g_free(loadingFile);
     for (int i = 0; i < numCounters; i++) {
         g_hash_table_destroy(counters[i].keys);
         g_free(counters[i].name);

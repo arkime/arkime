@@ -393,6 +393,10 @@ SPDX-License-Identifier: Apache-2.0
                 :colspan="columns.length"
                 class="detail-cell">
                 <dl class="detail-list">
+                  <template v-if="d.arkime?.severity_original">
+                    <dt>{{ $t('detections.severityOriginal') }}</dt>
+                    <dd>{{ severityLabel(d.arkime.severity_original) }}</dd>
+                  </template>
                   <template v-if="d.rule?.category">
                     <dt>{{ $t('detections.category') }}</dt>
                     <dd>{{ d.rule.category }}</dd>

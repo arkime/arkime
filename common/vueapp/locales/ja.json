@@ -414,6 +414,7 @@
     "severityMedium": "中",
     "severityLow": "低",
     "severityInfo": "情報",
+    "severityOriginal": "調整前の重大度",
     "statusNew": "新規",
     "statusEscalated": "エスカレーション済み",
     "statusArchived": "アーカイブ済み",

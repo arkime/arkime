@@ -414,6 +414,7 @@
     "severityMedium": "Mittel",
     "severityLow": "Niedrig",
     "severityInfo": "Info",
+    "severityOriginal": "Schweregrad vor dem Tuning",
     "statusNew": "Neu",
     "statusEscalated": "Eskaliert",
     "statusArchived": "Archiviert",

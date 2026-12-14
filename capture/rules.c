@@ -9,6 +9,7 @@
 #include "arkime.h"
 #include <stdarg.h>
 #include <arpa/inet.h>
+#include <sys/stat.h>
 #include "yaml.h"
 #include "patricia.h"
 #include "pcap.h"
@@ -179,6 +180,9 @@ LOCAL YamlNode_t *arkime_rules_parser_add_node(YamlNode_t *parent, char *key, ch
     return node;
 }
 /******************************************************************************/
+LOCAL GHashTable *loadDetectFiles; // detection id to the rules file that defined it, during one load
+LOCAL gboolean yamlSoft; // a parse error logs instead of exiting, for files reread while running
+
 LOCAL YamlNode_t *arkime_rules_parser_parse_yaml(char *filename, YamlNode_t *parent, yaml_parser_t *parser, gboolean sequence, gboolean expand)
 {
 
@@ -189,8 +193,13 @@ LOCAL YamlNode_t *arkime_rules_parser_parse_yaml(char *filename, YamlNode_t *par
     while (!done) {
         yaml_event_t event;
 
-        if (!yaml_parser_parse(parser, &event))
-            CONFIGEXIT("%s:%zu - Parse error '%s'", filename, parser->problem_mark.line, parser->problem);
+        if (!yaml_parser_parse(parser, &event)) {
+            if (!yamlSoft)
+                CONFIGEXIT("%s:%zu - Parse error '%s'", filename, parser->problem_mark.line, parser->problem);
+            LOG("ERROR - %s:%zu - Parse error '%s'", filename, parser->problem_mark.line, parser->problem);
+            g_free(key);
+            return NULL;
+        }
 
 #ifdef RULES_DEBUG
         LOG("%s %d", yaml_names[event.type], event.type);
@@ -215,19 +224,25 @@ LOCAL YamlNode_t *arkime_rules_parser_parse_yaml(char *filename, YamlNode_t *par
             }
             break;
         case YAML_SEQUENCE_START_EVENT:
-        case YAML_MAPPING_START_EVENT:
+        case YAML_MAPPING_START_EVENT: {
+            gboolean root = FALSE;
             if (parent == NULL) {
                 // One document, the next call reads the next one
                 parent = node = arkime_rules_parser_add_node(NULL, g_strdup("root"), NULL, expand);
+                root = TRUE;
                 done = 1;
             } else {
                 node = arkime_rules_parser_add_node(parent, key, NULL, expand);
             }
             key = NULL;
-            if (arkime_rules_parser_parse_yaml(filename, node, parser, event.type == YAML_SEQUENCE_START_EVENT, expand) == NULL)
+            if (arkime_rules_parser_parse_yaml(filename, node, parser, event.type == YAML_SEQUENCE_START_EVENT, expand) == NULL) {
+                yaml_event_delete(&event);
+                if (root)
+                    arkime_rules_parser_free_node(parent);
                 return NULL;
-
+            }
             break;
+        }
         case YAML_MAPPING_END_EVENT:
         case YAML_SEQUENCE_END_EVENT:
             done = 1;
@@ -597,6 +612,69 @@ LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
         CONFIGEXIT("%s: Unknown when '%s'", filename, when);
     }
 
+    // Sigma rules carry their Sigma metadata for tuning to match on
+    const ArkimeDetectionSource_t src = {
+        filename,
+        arkime_rules_parser_get_value(parent, "sigma-level"),
+        arkime_rules_parser_get_value(parent, "sigma-status"),
+        arkime_rules_parser_get_value(parent, "sigma-tags")
+    };
+    GString    *spec = NULL;
+    char       *ruleId = NULL;
+    const char *detectMessage = NULL;
+    gboolean    detectOff = FALSE;
+    if (detect) {
+        // The detection's id is detect: id or the rule's name, its other keys are its spec
+        spec = g_string_new(NULL);
+        const char *id = NULL;
+        gboolean    named = FALSE;
+        for (int i = 0; i < (int)detect->len; i++) {
+            const YamlNode_t *node = g_ptr_array_index(detect, i);
+            if (!node->value || node->value == YAML_NODE_SEQUENCE_VALUE)
+                CONFIGEXIT("%s: detect %s for rule '%s' must be a value", filename, node->key, name);
+            if (strchr(node->value, ';'))
+                CONFIGEXIT("%s: detect %s for rule '%s' can't have a ;", filename, node->key, name);
+            if (strcmp(node->key, "id") == 0)
+                id = node->value;
+            else if (strcmp(node->key, "message") == 0)
+                detectMessage = node->value;
+            else {
+                named |= strcmp(node->key, "name") == 0;
+                g_string_append_printf(spec, "%s%s:%s", spec->len ? ";" : "", node->key, node->value);
+            }
+        }
+        if (!named)
+            g_string_append_printf(spec, "%sname:%s", spec->len ? ";" : "", name);
+        ruleId = g_strdup(id ? id : name);
+        if (!id) {
+            for (char *c = ruleId; *c; c++) {
+                if (!g_ascii_isalnum(*c) && *c != '.' && *c != '_' && *c != '-' && *c != ':')
+                    *c = '-';
+            }
+        }
+
+        // Several files can raise one detection, tuning by file: then only knows the last one's
+        if (loadDetectFiles) {
+            const char *other = g_hash_table_lookup(loadDetectFiles, ruleId);
+            if (!other)
+                g_hash_table_insert(loadDetectFiles, g_strdup(ruleId), g_strdup(filename));
+            else if (*other && strcmp(other, filename) != 0) {
+                LOG("WARNING - Detection %s is raised by rules in %s and %s, tuning that changes it uses %s", ruleId, other, filename, filename);
+                g_hash_table_insert(loadDetectFiles, g_strdup(ruleId), g_strdup(""));
+            }
+        }
+
+        // Disable and enable are per rule, by the rule's own file and Sigma metadata, so a
+        // shared detection keeps the rules that weren't turned off. One whose only job is the
+        // detection isn't compiled, the detection is still defined so tuning can turn it back on.
+        detectOff = arkime_detection_tuned_off(ruleId, spec->str, &src);
+        if (detectOff && !ops && !(log && strcasecmp(log, "true") == 0)) {
+            arkime_detection_define_rules(ruleId, spec->str, &src);
+            g_free(ruleId);
+            g_string_free(spec, TRUE);
+            return;
+        }
+    }
 
     ArkimeRule_t *rule = ARKIME_TYPE_ALLOC0_ALIGNED(ArkimeRule_t);
     g_ptr_array_add(loading.rules[type], rule);
@@ -670,35 +748,9 @@ LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
     }
 
     if (detect) {
-        // The detection's id is detect: id or the rule's name, its other keys are its spec
-        GString    *spec = g_string_new(NULL);
-        const char *id = NULL;
-        gboolean    named = FALSE;
-        for (int i = 0; i < (int)detect->len; i++) {
-            const YamlNode_t *node = g_ptr_array_index(detect, i);
-            if (!node->value || node->value == YAML_NODE_SEQUENCE_VALUE)
-                CONFIGEXIT("%s: detect %s for rule '%s' must be a value", filename, node->key, name);
-            if (strchr(node->value, ';'))
-                CONFIGEXIT("%s: detect %s for rule '%s' can't have a ;", filename, node->key, name);
-            if (strcmp(node->key, "id") == 0)
-                id = node->value;
-            else if (strcmp(node->key, "message") == 0)
-                rule->detectMessage = g_strdup(node->value);
-            else {
-                named |= strcmp(node->key, "name") == 0;
-                g_string_append_printf(spec, "%s%s:%s", spec->len ? ";" : "", node->key, node->value);
-            }
-        }
-        if (!named)
-            g_string_append_printf(spec, "%sname:%s", spec->len ? ";" : "", name);
-        char *ruleId = g_strdup(id ? id : name);
-        if (!id) {
-            for (char *c = ruleId; *c; c++) {
-                if (!g_ascii_isalnum(*c) && *c != '.' && *c != '_' && *c != '-' && *c != ':')
-                    *c = '-';
-            }
-        }
-        rule->detection = arkime_detection_define_rules(ruleId, spec->str) + 1;
+        const int detection = arkime_detection_define_rules(ruleId, spec->str, &src);
+        rule->detection = detectOff ? 0 : detection + 1;
+        rule->detectMessage = g_strdup(detectMessage);
         g_free(ruleId);
         g_string_free(spec, TRUE);
     }
@@ -1992,6 +2044,19 @@ LOCAL YamlNode_t *arkime_sigma_convert(const char *filename, YamlNode_t *doc, ch
     const char *description = arkime_rules_parser_get_value(doc, "description");
     arkime_sigma_node(detect, "message", arkime_sigma_clean(description ? description : title, 1000));
 
+    // For tuning to match on
+    if (level)
+        arkime_sigma_node(rule, "sigma-level", g_strdup(level));
+    arkime_sigma_node(rule, "sigma-status", g_strdup(status ? status : ""));
+    const GPtrArray *tags = arkime_rules_parser_get_values(doc, "tags");
+    GString *tagList = g_string_new(NULL);
+    for (guint i = 0; tags && i < tags->len; i++) {
+        const YamlNode_t *tag = g_ptr_array_index(tags, i);
+        if (tag->value == YAML_NODE_SEQUENCE_VALUE && !strchr(tag->key, ','))
+            g_string_append_printf(tagList, "%s%s", tagList->len ? "," : "", tag->key);
+    }
+    arkime_sigma_node(rule, "sigma-tags", g_string_free(tagList, FALSE));
+
     return rule;
 }
 /******************************************************************************/
@@ -2000,6 +2065,481 @@ LOCAL gboolean arkime_rules_is_sigma(const char *filename)
     return g_str_has_suffix(filename, ".sigma.yml") || g_str_has_suffix(filename, ".sigma.yaml");
 }
 /******************************************************************************/
+/* Detection tuning, detectionsTuning files with disable, enable and modify lists that
+ * change rules without editing the rulesets they came from. Each entry's keys must all
+ * match, a key given more than once matches any of its values. Disable then enable then
+ * modify, so enable wins over disable and later modify entries win over earlier ones. */
+typedef struct {
+    char         *key;
+    GPatternSpec *glob;  // lowercased, matched against the lowercased value
+    GRegex       *re;
+} ArkimeTuneMatch_t;
+
+typedef struct {
+    GPtrArray *matches;  // sorted by key
+    char      *set;      // modify's spec changes
+    char      *where;    // file and entry, for warnings
+    uint32_t   hits;
+} ArkimeTuneEntry_t;
+
+#define ARKIME_TUNE_DISABLE 0
+#define ARKIME_TUNE_ENABLE  1
+#define ARKIME_TUNE_MODIFY  2
+LOCAL const char *tuneLists[] = {"disable", "enable", "modify"};
+
+typedef struct {
+    GPtrArray *lists[3];
+} ArkimeTuning_t;
+
+LOCAL const char *tuneKeys[] = {"id", "ruleset", "file", "name", "category", "severity", "sigma-level", "sigma-status", "sigma-tags", NULL};
+LOCAL const char *tuneSetKeys[] = {"severity", "suppress", "category", "scope", "name", "session", "tag", NULL};
+
+LOCAL char          **tuningFiles;      // as configured
+LOCAL char          **tuningPaths;      // dir/base of each, what the monitor reports
+LOCAL ArkimeTuning_t *tuningCurrent;    // owned by detections.c once used
+LOCAL char           *tuningSnapshot;   // the tuning files' stats when last loaded
+LOCAL gboolean        tuningReport;
+LOCAL gboolean        rulesStarted;     // after startup a bad tuning file or a vanished rules file is logged, not fatal
+/******************************************************************************/
+LOCAL void arkime_rules_tune_match_free(gpointer data)
+{
+    ArkimeTuneMatch_t *m = data;
+    g_free(m->key);
+    if (m->glob)
+        g_pattern_spec_free(m->glob);
+    if (m->re)
+        g_regex_unref(m->re);
+    ARKIME_TYPE_FREE(ArkimeTuneMatch_t, m);
+}
+/******************************************************************************/
+LOCAL void arkime_rules_tune_entry_free(gpointer data)
+{
+    ArkimeTuneEntry_t *e = data;
+    g_ptr_array_free(e->matches, TRUE);
+    g_free(e->set);
+    g_free(e->where);
+    ARKIME_TYPE_FREE(ArkimeTuneEntry_t, e);
+}
+/******************************************************************************/
+LOCAL void arkime_rules_tuning_free(gpointer data)
+{
+    ArkimeTuning_t *t = data;
+    for (int l = 0; l < 3; l++)
+        g_ptr_array_free(t->lists[l], TRUE);
+    ARKIME_TYPE_FREE(ArkimeTuning_t, t);
+}
+/******************************************************************************/
+LOCAL gint arkime_rules_tune_match_cmp(gconstpointer a, gconstpointer b)
+{
+    return strcmp((*(ArkimeTuneMatch_t **)a)->key, (*(ArkimeTuneMatch_t **)b)->key);
+}
+/******************************************************************************/
+// The last value of key in a spec, like arkime_detection_rule_build reads it
+LOCAL char *arkime_rules_spec_value(const char *spec, const char *key)
+{
+    char  *value = NULL;
+    char **parts = g_strsplit(spec, ";", 0);
+    for (int i = 0; parts[i]; i++) {
+        char *colon = strchr(parts[i], ':');
+        if (!colon)
+            continue;
+        *colon = 0;
+        if (strcmp(g_strstrip(parts[i]), key) == 0) {
+            g_free(value);
+            value = g_strdup(g_strstrip(colon + 1));
+        }
+    }
+    g_strfreev(parts);
+    return value;
+}
+/******************************************************************************/
+LOCAL gboolean arkime_rules_tune_value_match(const ArkimeTuneMatch_t *m, const char *value)
+{
+    if (!value)
+        value = "";
+    if (m->re)
+        return g_regex_match(m->re, value, 0, NULL);
+    char *lower = g_ascii_strdown(value, -1);
+#if GLIB_CHECK_VERSION(2, 70, 0)
+    const gboolean match = g_pattern_spec_match_string(m->glob, lower);
+#else
+    const gboolean match = g_pattern_match_string(m->glob, lower);
+#endif
+    g_free(lower);
+    return match;
+}
+/******************************************************************************/
+// The rule's values for each tuning key, in tuneKeys order
+typedef struct {
+    const char *values[9];
+    char       *own[4];
+} ArkimeTuneRule_t;
+
+LOCAL void arkime_rules_tune_rule(ArkimeTuneRule_t *tr, const char *id, const char *spec, const ArkimeDetectionSource_t *src)
+{
+    static const char *severities[] = {"", "high", "medium", "low", "info"};
+
+    tr->values[0] = id;
+
+    tr->own[0] = arkime_rules_spec_value(spec, "ruleset");
+    if (!tr->own[0]) {
+        const char *dot = strchr(id, '.');
+        tr->own[0] = dot ? g_strndup(id, dot - id) : g_strdup(id);
+    }
+    tr->values[1] = tr->own[0];
+    tr->values[2] = src ? src->file : NULL;
+    tr->own[1] = arkime_rules_spec_value(spec, "name");
+    tr->values[3] = tr->own[1] && *tr->own[1] ? tr->own[1] : id;
+    tr->own[2] = arkime_rules_spec_value(spec, "category");
+    tr->values[4] = tr->own[2];
+
+    // The same names and default as arkime_detection_rule_build
+    tr->own[3] = arkime_rules_spec_value(spec, "severity");
+    int sev = 3;
+    if (tr->own[3]) {
+        if (g_ascii_isdigit(tr->own[3][0]))
+            sev = atoi(tr->own[3]);
+        else if (g_ascii_strcasecmp(tr->own[3], "critical") == 0)
+            sev = 1;
+        for (int i = 1; i <= 4; i++) {
+            if (g_ascii_strcasecmp(tr->own[3], severities[i]) == 0)
+                sev = i;
+        }
+    }
+    tr->values[5] = sev >= 1 && sev <= 4 ? severities[sev] : "";
+    tr->values[6] = src ? src->sigmaLevel : NULL;
+    tr->values[7] = src ? src->sigmaStatus : NULL;
+    tr->values[8] = src ? src->sigmaTags : NULL;
+}
+/******************************************************************************/
+LOCAL gboolean arkime_rules_tune_entry_match(ArkimeTuneEntry_t *e, const ArkimeTuneRule_t *tr)
+{
+    guint i = 0;
+    while (i < e->matches->len) {
+        const char *key = ((ArkimeTuneMatch_t *)g_ptr_array_index(e->matches, i))->key;
+        int k = 0;
+        while (strcmp(tuneKeys[k], key) != 0)
+            k++;
+
+        gboolean any = FALSE;
+        for (; i < e->matches->len; i++) {
+            const ArkimeTuneMatch_t *m = g_ptr_array_index(e->matches, i);
+            if (strcmp(m->key, key) != 0)
+                break;
+            if (any)
+                continue;
+            if (strcmp(key, "sigma-tags") == 0) {
+                char **tags = g_strsplit(tr->values[k] ? tr->values[k] : "", ",", 0);
+                for (int t = 0; tags[t] && !any; t++)
+                    any = arkime_rules_tune_value_match(m, tags[t]);
+                g_strfreev(tags);
+            } else {
+                any = arkime_rules_tune_value_match(m, tr->values[k]);
+            }
+        }
+        if (!any)
+            return FALSE;
+    }
+    e->hits++;
+    return TRUE;
+}
+/******************************************************************************/
+// Called with detections.c's rules lock. The spec changes to make, NULL for none.
+char *arkime_rules_tuning_apply(void *data, const char *id, const char *spec, const ArkimeDetectionSource_t *src, gboolean *disabled, gboolean *reenabled)
+{
+    ArkimeTuning_t *t = data;
+    ArkimeTuneRule_t tr;
+    memset(&tr, 0, sizeof(tr));
+    arkime_rules_tune_rule(&tr, id, spec, src);
+
+    gboolean matched[2] = {FALSE, FALSE};
+    for (int l = ARKIME_TUNE_DISABLE; l <= ARKIME_TUNE_ENABLE; l++) {
+        // Every entry is checked so each one's hits are right for the warnings
+        for (guint i = 0; i < t->lists[l]->len; i++)
+            matched[l] |= arkime_rules_tune_entry_match(g_ptr_array_index(t->lists[l], i), &tr);
+    }
+    *disabled = matched[ARKIME_TUNE_DISABLE] && !matched[ARKIME_TUNE_ENABLE];
+    *reenabled = matched[ARKIME_TUNE_DISABLE] && matched[ARKIME_TUNE_ENABLE];
+
+    GString *set = NULL;
+    for (guint i = 0; i < t->lists[ARKIME_TUNE_MODIFY]->len; i++) {
+        ArkimeTuneEntry_t *e = g_ptr_array_index(t->lists[ARKIME_TUNE_MODIFY], i);
+        if (!arkime_rules_tune_entry_match(e, &tr))
+            continue;
+        if (!set)
+            set = g_string_new(e->set);
+        else
+            g_string_append_printf(set, ";%s", e->set);
+    }
+
+    for (int i = 0; i < 4; i++)
+        g_free(tr.own[i]);
+    return set ? g_string_free(set, FALSE) : NULL;
+}
+/******************************************************************************/
+#define TUNE_FAIL(...) do { LOG("ERROR - " __VA_ARGS__); return FALSE; } while (0)
+
+LOCAL gboolean arkime_rules_tune_add_match(ArkimeTuneEntry_t *e, const char *where, const char *key, const char *value)
+{
+    ArkimeTuneMatch_t *m = ARKIME_TYPE_ALLOC0(ArkimeTuneMatch_t);
+    m->key = g_strdup(key);
+    g_ptr_array_add(e->matches, m);
+    if (strncmp(value, "re:", 3) == 0) {
+        GError *error = NULL;
+        m->re = g_regex_new(value + 3, G_REGEX_CASELESS, 0, &error);
+        if (!m->re) {
+            LOG("ERROR - %s: %s regex '%s' %s", where, key, value + 3, arkime_gerror_message(error));
+            g_error_free(error);
+            return FALSE;
+        }
+    } else {
+        char *lower = g_ascii_strdown(value, -1);
+        m->glob = g_pattern_spec_new(lower);
+        g_free(lower);
+    }
+    return TRUE;
+}
+/******************************************************************************/
+LOCAL gboolean arkime_rules_tune_add_entry(ArkimeTuning_t *t, const char *filename, int list, guint n, YamlNode_t *node)
+{
+    ArkimeTuneEntry_t *e = ARKIME_TYPE_ALLOC0(ArkimeTuneEntry_t);
+    e->matches = g_ptr_array_new_with_free_func(arkime_rules_tune_match_free);
+    e->where = g_strdup_printf("%s %s entry %u", filename, tuneLists[list], n + 1);
+    g_ptr_array_add(t->lists[list], e);
+
+    if (!node->values || node->value)
+        TUNE_FAIL("%s isn't a list of keys like id: and ruleset:", e->where);
+
+    for (guint i = 0; i < node->values->len; i++) {
+        YamlNode_t *kv = g_ptr_array_index(node->values, i);
+        if (strcmp(kv->key, "set") == 0) {
+            if (list != ARKIME_TUNE_MODIFY)
+                TUNE_FAIL("%s has set:, which only modify entries can have", e->where);
+            if (!kv->values || kv->value)
+                TUNE_FAIL("%s set: isn't a list of options like severity: low", e->where);
+            GString *set = g_string_new(NULL);
+            for (guint s = 0; s < kv->values->len; s++) {
+                const YamlNode_t *opt = g_ptr_array_index(kv->values, s);
+                if (!g_strv_contains(tuneSetKeys, opt->key)) {
+                    g_string_free(set, TRUE);
+                    TUNE_FAIL("%s set: can't change %s, only severity, suppress, category, scope, name, session and tag", e->where, opt->key);
+                }
+                if (!opt->value || opt->value == YAML_NODE_SEQUENCE_VALUE || strchr(opt->value, ';')) {
+                    g_string_free(set, TRUE);
+                    TUNE_FAIL("%s set: %s must be one value without a ;", e->where, opt->key);
+                }
+                g_string_append_printf(set, "%s%s:%s", set->len ? ";" : "", opt->key, opt->value);
+            }
+            e->set = g_string_free(set, FALSE);
+            if (!*e->set || !arkime_detection_spec_ok(e->where, e->set))
+                TUNE_FAIL("%s set: has nothing to change or a bad value", e->where);
+            continue;
+        }
+
+        if (!g_strv_contains(tuneKeys, kv->key))
+            TUNE_FAIL("%s has unknown key %s, use id, ruleset, file, name, category, severity, sigma-level, sigma-status or sigma-tags", e->where, kv->key);
+
+        if (kv->value == YAML_NODE_SEQUENCE_VALUE || (!kv->value && !kv->values))
+            TUNE_FAIL("%s %s has no value", e->where, kv->key);
+        if (kv->value) {
+            if (!arkime_rules_tune_add_match(e, e->where, kv->key, kv->value))
+                return FALSE;
+            continue;
+        }
+        // A list of values, any of them matches
+        for (guint v = 0; v < kv->values->len; v++) {
+            const YamlNode_t *item = g_ptr_array_index(kv->values, v);
+            if (item->value != YAML_NODE_SEQUENCE_VALUE)
+                TUNE_FAIL("%s %s list can only have values", e->where, kv->key);
+            if (!arkime_rules_tune_add_match(e, e->where, kv->key, item->key))
+                return FALSE;
+        }
+    }
+
+    if (e->matches->len == 0)
+        TUNE_FAIL("%s needs at least one of id, ruleset, file, name, category, severity, sigma-level, sigma-status or sigma-tags", e->where);
+    if (list == ARKIME_TUNE_MODIFY && !e->set)
+        TUNE_FAIL("%s needs a set: with what to change", e->where);
+    g_ptr_array_sort(e->matches, arkime_rules_tune_match_cmp);
+    return TRUE;
+}
+/******************************************************************************/
+LOCAL gboolean arkime_rules_tune_read_file(ArkimeTuning_t *t, const char *filename)
+{
+    FILE *input = fopen(filename, "rb");
+    if (!input)
+        TUNE_FAIL("Couldn't open detection tuning file %s: %s", filename, strerror(errno));
+
+    yaml_parser_t parser;
+    yaml_parser_initialize(&parser);
+    yaml_parser_set_input_file(&parser, input);
+    yamlSoft = TRUE;
+    YamlNode_t *doc = arkime_rules_parser_parse_yaml((char *)filename, NULL, &parser, FALSE, FALSE);
+    yamlSoft = FALSE;
+    const gboolean parseError = parser.error != YAML_NO_ERROR;
+    yaml_parser_delete(&parser);
+    fclose(input);
+
+    if (parseError) {
+        if (doc)
+            arkime_rules_parser_free_node(doc);
+        return FALSE;
+    }
+    // Empty, nothing to tune
+    if (!doc)
+        return TRUE;
+
+    gboolean ok = TRUE;
+    for (guint i = 0; ok && doc->values && i < doc->values->len; i++) {
+        YamlNode_t *section = g_ptr_array_index(doc->values, i);
+        int list = -1;
+        for (int l = 0; l < 3; l++) {
+            if (strcmp(section->key, tuneLists[l]) == 0)
+                list = l;
+        }
+        if (list == -1) {
+            LOG("ERROR - %s: unknown section %s, use disable, enable and modify", filename, section->key);
+            ok = FALSE;
+            break;
+        }
+        // Nothing under it, or every entry commented out
+        if (section->value && !*section->value)
+            continue;
+        if (!section->values || section->value) {
+            LOG("ERROR - %s: %s must be a list", filename, section->key);
+            ok = FALSE;
+            break;
+        }
+        for (guint n = 0; ok && n < section->values->len; n++)
+            ok = arkime_rules_tune_add_entry(t, filename, list, n, g_ptr_array_index(section->values, n));
+    }
+    arkime_rules_parser_free_node(doc);
+    return ok;
+}
+/******************************************************************************/
+// How the tuning changed the rules, and which entries match nothing, once after each tuning load
+LOCAL void arkime_rules_tuning_report()
+{
+    if (!tuningReport)
+        return;
+    tuningReport = FALSE;
+    if (!tuningCurrent)
+        return;
+
+    int disabled, reenabled, modified;
+    arkime_detection_tuning_counts(&disabled, &reenabled, &modified);
+    LOG("Detection tuning: %d rules disabled, %d enabled again, %d modified", disabled, reenabled, modified);
+
+    // Suricata's rules are defined when their first alert arrives, so those can't be checked yet
+    for (int l = 0; l < 3; l++) {
+        for (guint i = 0; i < tuningCurrent->lists[l]->len; i++) {
+            const ArkimeTuneEntry_t *e = g_ptr_array_index(tuningCurrent->lists[l], i);
+            if (!e->hits)
+                LOG("WARNING - %s doesn't match any rule yet", e->where);
+        }
+    }
+}
+/******************************************************************************/
+LOCAL void arkime_rules_load(char **names);
+
+/* The monitor's files are every file in the tuning files' dirs with one of their names, and
+ * it calls back for any change in those dirs, so only go on when a tuning file changed */
+LOCAL void arkime_rules_tuning_load(char **names)
+{
+    GString *snapshot = g_string_new(NULL);
+    for (int f = 0; tuningPaths[f]; f++) {
+        struct stat sb;
+        if (stat(tuningPaths[f], &sb) == 0)
+            g_string_append_printf(snapshot, "%lld %lld.%09ld %llu;", (long long)sb.st_size, (long long)ARKIME_STAT_MTIME(sb).tv_sec,
+                                   (long)ARKIME_STAT_MTIME(sb).tv_nsec, (unsigned long long)sb.st_ino);
+        else
+            g_string_append(snapshot, "-;");
+    }
+    if (tuningSnapshot && strcmp(snapshot->str, tuningSnapshot) == 0) {
+        g_string_free(snapshot, TRUE);
+        return;
+    }
+    g_free(tuningSnapshot);
+    tuningSnapshot = g_string_free(snapshot, FALSE);
+
+    ArkimeTuning_t *t = ARKIME_TYPE_ALLOC0(ArkimeTuning_t);
+    for (int l = 0; l < 3; l++)
+        t->lists[l] = g_ptr_array_new_with_free_func(arkime_rules_tune_entry_free);
+
+    int files = 0;
+    for (int f = 0; tuningPaths[f]; f++) {
+        if (!g_strv_contains((const char *const *)names, tuningPaths[f]))
+            continue;
+        files++;
+        if (!arkime_rules_tune_read_file(t, tuningPaths[f])) {
+            arkime_rules_tuning_free(t);
+            if (!rulesStarted)
+                CONFIGEXIT("Fix the detection tuning file %s", tuningFiles[f]);
+            LOG("ERROR - Keeping the detection tuning from before, fix %s", tuningFiles[f]);
+            return;
+        }
+    }
+
+    if (files == 0) {
+        arkime_rules_tuning_free(t);
+        t = NULL;
+    }
+    if (!t && !tuningCurrent)
+        return;
+    if (rulesStarted)
+        LOG("Reloading the detection tuning");
+    tuningCurrent = t;
+    tuningReport = TRUE;
+    arkime_detection_tuning_use(t, t ? arkime_rules_tuning_free : NULL);
+
+    // Rules that only raise a detection the tuning turns on or off are compiled or skipped
+    if (rulesLoaded)
+        arkime_rules_load(rulesLoaded);
+    else if (rulesStarted)
+        arkime_rules_tuning_report();
+}
+/******************************************************************************/
+// detectionsTuning, missing files are fine so a container can mount one later
+LOCAL void arkime_rules_tuning_init()
+{
+    char **configured = arkime_config_str_list(NULL, "detectionsTuning", NULL);
+    const gboolean explicit = configured != NULL;
+    tuningFiles = configured ? configured : g_strsplit(CONFIG_PREFIX "/etc/detections.tuning.yml", ";", 0);
+
+    GPtrArray *paths = g_ptr_array_new();
+    GPtrArray *dirs = g_ptr_array_new_with_free_func(g_free);
+    GString   *bases = g_string_new(NULL);
+    for (int f = 0; tuningFiles[f]; f++) {
+        if (!*tuningFiles[f])
+            continue;
+        char *dir = g_path_get_dirname(tuningFiles[f]);
+        char *base = g_path_get_basename(tuningFiles[f]);
+        g_ptr_array_add(paths, g_build_filename(dir, base, NULL));
+        if (explicit && !g_file_test(dir, G_FILE_TEST_IS_DIR))
+            LOG("WARNING - Detection tuning file %s's directory doesn't exist, restart capture once it does", tuningFiles[f]);
+        else if (explicit && !g_file_test(tuningFiles[f], G_FILE_TEST_EXISTS))
+            LOG("Detection tuning file %s doesn't exist yet, it is loaded once it does", tuningFiles[f]);
+        g_string_append_printf(bases, "%s%s", bases->len ? ";" : "", base);
+        g_free(base);
+
+        gboolean seen = FALSE;
+        for (guint d = 0; d < dirs->len; d++)
+            seen |= strcmp(g_ptr_array_index(dirs, d), dir) == 0;
+        if (!seen && g_file_test(dir, G_FILE_TEST_IS_DIR))
+            g_ptr_array_add(dirs, dir);
+        else
+            g_free(dir);
+    }
+    g_ptr_array_add(paths, NULL);
+    tuningPaths = (char **)g_ptr_array_free(paths, FALSE);
+
+    if (dirs->len > 0) {
+        g_ptr_array_add(dirs, NULL);
+        arkime_config_monitor_dir_files("detection tuning files", (char **)dirs->pdata, bases->str, arkime_rules_tuning_load);
+    }
+    g_ptr_array_free(dirs, TRUE);
+    g_string_free(bases, TRUE);
+}
 LOCAL void arkime_rules_load(char **names)
 {
     ArkimeRulesInfo_t *freeing = current;
@@ -2016,6 +2556,8 @@ LOCAL void arkime_rules_load(char **names)
         if (!loading.rules[t])
             loading.rules[t] = g_ptr_array_new();
     }
+
+    loadDetectFiles = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
 
     // Read all the rule files, later files override earlier ones by rule name
     GPtrArray *parents = g_ptr_array_new();
@@ -2038,8 +2580,14 @@ LOCAL void arkime_rules_load(char **names)
         yaml_parser_t parser;
         yaml_parser_initialize(&parser);
         FILE *input = fopen(names[i], "rb");
-        if (!input)
-            CONFIGEXIT("cannot open rules file %s", names[i]);
+        if (!input) {
+            // A tuning reload uses the last list, a file can be gone before the rules monitor notices
+            if (!rulesStarted)
+                CONFIGEXIT("cannot open rules file %s", names[i]);
+            LOG("WARNING - Skipping rules file %s, it can't be opened: %s", names[i], strerror(errno));
+            yaml_parser_delete(&parser);
+            continue;
+        }
 
         yaml_parser_set_input_file(&parser, input);
 
@@ -2091,6 +2639,8 @@ LOCAL void arkime_rules_load(char **names)
         ARKIME_TYPE_FREE(ArkimeRulePending_t, rp);
     }
     g_ptr_array_free(pending, TRUE);
+    g_hash_table_destroy(loadDetectFiles);
+    loadDetectFiles = NULL;
     arkime_rulesv2_share_end();
 
     for (guint p = 0; p < parents->len; p++)
@@ -2102,6 +2652,8 @@ LOCAL void arkime_rules_load(char **names)
 
     if (freeing)
         arkime_free_later(freeing, (GDestroyNotify) arkime_rules_free);
+
+    arkime_rules_tuning_report();
 }
 /******************************************************************************/
 // Main thread, a shortcut the rules use changed
@@ -2491,14 +3043,22 @@ void arkime_rules_init()
     arkime_field_internal_sets_rules(dstPortField);
     arkime_field_internal_sets_rules(dstIpField);
 
+    // Before the rules, so they load tuned
+    arkime_rules_tuning_init();
+
     if (rulesFiles) {
         arkime_config_monitor_dir_files("rules files", rulesFiles, ARKIME_RULES_SUFFIXES, arkime_rules_load);
     } else
         arkime_rules_load_complete();
+    arkime_rules_tuning_report();
+    rulesStarted = TRUE;
 }
 /******************************************************************************/
 void arkime_rules_exit()
 {
+    g_strfreev(tuningFiles);
+    g_strfreev(tuningPaths);
+    g_free(tuningSnapshot);
     g_strfreev(rulesFiles);
     g_strfreev(rulesLoaded);
     g_strfreev(disabledDetections);

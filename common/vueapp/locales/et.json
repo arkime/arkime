@@ -414,6 +414,7 @@
     "severityMedium": "Keskmine",
     "severityLow": "Madal",
     "severityInfo": "Info",
+    "severityOriginal": "Tõsidus enne häälestamist",
     "statusNew": "Uus",
     "statusEscalated": "Eskaleeritud",
     "statusArchived": "Arhiveeritud",

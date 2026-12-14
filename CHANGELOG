@@ -61,6 +61,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4578 Fix an HTTP cookie without an = being merged into the next cookie name
   - #4580 Detection files in /opt/arkime/etc/detections (detectionsDir) load without being listed: .rules.yml, .sigma.yml, Lua and Python scripts and C detections built as .so files, disableDetections turns one off
   - #4580 Rules files raise a detection with detect:, scripts with detect, and scripts have new DNS, TLS, TCP SYN and session events, the http events include HTTP/2
+  - #4581 Detection tuning disables, enables again or changes the severity, category and other settings of detection rules without editing the rulesets they came from, matching on id, ruleset, file, name, category, severity and Sigma level, status and tags, in /opt/arkime/etc/detections.tuning.yml (detectionsTuning), reloaded when it changes and fine to be missing
   - #4580 Sigma rules can use the Zeek, dns, proxy, webserver and firewall log sources, [sigma-fields] maps more fields
   - #4580 Rules files and Sigma rules can use system ip shortcuts, like ip.dst == $internal or dst_ip|expand: '%internal%', a changed shortcut is used within 5 minutes without a restart
   - #4580 Rules on ip.src, ip.dst, port.src or port.dst only run for sessions that could match, so thousands of them stay fast

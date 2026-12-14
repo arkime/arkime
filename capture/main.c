@@ -1351,7 +1351,7 @@ LOCAL ArkimeLoadExtension_t *arkime_load_find_extension(const char *filename)
     return NULL;
 }
 /******************************************************************************/
-LOCAL int arkime_load_ext(const ArkimeLoadExtension_t *ext, const char *path, const char *soInit)
+LOCAL int arkime_load_ext_file(const ArkimeLoadExtension_t *ext, const char *path, const char *soInit)
 {
     if (ext->loadFunc)
         return ext->loadFunc(path);
@@ -1376,6 +1376,15 @@ LOCAL int arkime_load_ext(const ArkimeLoadExtension_t *ext, const char *path, co
 
     init();
     return 0;
+}
+/******************************************************************************/
+// Detections defined while a file loads remember it, so tuning can match on it
+LOCAL int arkime_load_ext(const ArkimeLoadExtension_t *ext, const char *path, const char *soInit)
+{
+    arkime_detection_loading_file(path);
+    const int ret = arkime_load_ext_file(ext, path, soInit);
+    arkime_detection_loading_file(NULL);
+    return ret;
 }
 /******************************************************************************/
 int arkime_load_file(const char *path, const char *soInit)

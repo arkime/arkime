@@ -1,7 +1,7 @@
 # Test detections raised by rules and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 107;
+use Test::More tests => 134;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -240,6 +240,181 @@ is($out->{detections}->[0]->{body}->{event}->{severity}, 4, "sigma: informationa
 $out = runCapture("test", $sigma, "pcap/openssl-tls1.pcap");
 eq_or_diff([map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["${sigmaId}4"], "sigma: all of on zeek ssl");
 eq_or_diff($out->{detections}->[0]->{body}->{vulnerability}->{id}, ["CVE-2015-2808"], "sigma: cve tag");
+
+### Detection tuning changes rules without editing the files they came from
+sub writeTuning {
+    my ($name, $yaml) = @_;
+    open(my $fh, '>', "$dir/$name") or die;
+    print $fh $yaml;
+    close($fh);
+    return "-o detectionsTuning=$dir/$name";
+}
+sub tuneLog {
+    my ($opts) = @_;
+    return `../capture/capture -c config.test.ini -n test --regressionTests --tests $opts -r pcap/http-301-get.pcap 2>&1`;
+}
+my $rulesOpts = "-o plugins= -o rulesFiles=detections.rules.yml";
+
+my $tune = writeTuning("modify.yml", "modify:\n  - ruleset: test\n    set:\n      severity: low\n  - id: test.redirect\n    set:\n      category: tuned\n");
+$out = runCapture("test", "$rulesOpts $tune", "pcap/http-301-get.pcap");
+$det = $out->{detections}->[0]->{body};
+eq_or_diff([$det->{event}->{severity}, $det->{arkime}->{severity}, $det->{arkime}->{severity_original}, $det->{rule}->{category}], [3, "low", "medium", "tuned"], "tuning: modify changes severity and category, keeps the original severity");
+like(tuneLog("$rulesOpts $tune"), qr/Detection tuning: 0 rules disabled, 0 enabled again, 1 modified/, "tuning: modify count");
+
+$tune = writeTuning("disable.yml", "disable:\n  - ruleset: TEST\n");
+$out = runCapture("test", "$rulesOpts $tune", "pcap/http-301-get.pcap");
+is(scalar @{$out->{detections}}, 0, "tuning: disable by ruleset, any case");
+like(tuneLog("$rulesOpts $tune"), qr/Detection tuning: 1 rules disabled, 0 enabled again, 0 modified/, "tuning: disable count");
+
+$tune = writeTuning("enable.yml", "disable:\n  - id: test.*\nenable:\n  - name: 're:^redirect'\n");
+$out = runCapture("test", "$rulesOpts $tune", "pcap/http-301-get.pcap");
+is(scalar @{$out->{detections}}, 1, "tuning: enable wins over disable");
+ok(!exists $out->{detections}->[0]->{body}->{arkime}->{severity_original}, "tuning: no original severity when it didn't change");
+
+$tune = writeTuning("unmatched.yml", "disable:\n  - id: [nothing.here, also.nothing]\n    severity: high\n");
+like(tuneLog("$rulesOpts $tune"), qr/WARNING - \S+unmatched.yml disable entry 1 doesn't match any rule yet/, "tuning: warns about entries that match nothing");
+
+$out = runCapture("test", "$rulesOpts -o detectionsTuning=$dir/missing.yml", "pcap/http-301-get.pcap");
+is(scalar @{$out->{detections}}, 1, "tuning: a missing file isn't an error");
+like(tuneLog("$rulesOpts -o detectionsTuning=$dir/missing.yml"), qr/missing.yml doesn't exist yet/, "tuning: a missing file is noted");
+
+$tune = writeTuning("bad.yml", "disable:\n  - idd: foo\n");
+like(tuneLog("$rulesOpts $tune"), qr/unknown key idd.*\n.*FATAL CONFIG ERROR - Fix the detection tuning file/s, "tuning: bad key is fatal at startup");
+$tune = writeTuning("badset.yml", "modify:\n  - id: test.redirect\n    set:\n      sid: 5\n");
+like(tuneLog("$rulesOpts $tune"), qr/set: can't change sid/, "tuning: set only changes some options");
+
+$tune = writeTuning("sigma.yml", "disable:\n  - sigma-level: critical\nmodify:\n  - sigma-tags: attack.t1105\n    sigma-status: test\n    set:\n      severity: info\n");
+$out = runCapture("test", "$sigma $tune", "pcap/http-301-get.pcap");
+%dets = map { $_->{body}->{rule}->{id} => $_->{body} } @{$out->{detections}};
+eq_or_diff([$dets{"${sigmaId}1"}->{event}->{severity}, $dets{"${sigmaId}1"}->{arkime}->{severity_original}], [4, "high"], "tuning: sigma tags and status");
+$out = runCapture("test", "$sigma $tune", "pcap/openssl-tls1.pcap");
+is(scalar @{$out->{detections}}, 0, "tuning: sigma level");
+
+$tune = writeTuning("empty.yml", "disable:\n#  - id: test.redirect\nenable:\nmodify:\n  - id: test.redirect\n    set:\n      severity: high\n");
+$out = runCapture("test", "$rulesOpts $tune", "pcap/http-301-get.pcap");
+is($out->{detections}->[0]->{body}->{event}->{severity}, 1, "tuning: empty sections are empty lists");
+
+$tune = writeTuning("files.yml", "disable:\n  - file: '*/PYTHONDETECT.py'\nmodify:\n  - file: '*/test.rules.yml'\n    set:\n      severity: info\n");
+$out = runCapture("test", "-o plugins= -o rulesFiles= -o disablePython=false -o detectionsDir=$dir/dets $tune", "pcap/http-301-get.pcap");
+eq_or_diff([map { [$_->{body}->{rule}->{id}, $_->{body}->{event}->{severity}] } @{$out->{detections}}], [["test.redirect", 4]], "tuning: file matches python scripts and rules files");
+
+SKIP: {
+    skip "lua plugin isn't built", 1 if (! -f "../capture/plugins/lua.so");
+    $tune = writeTuning("lua.yml", "modify:\n  - file: '*/test.lua'\n    set:\n      severity: high\n      category: tuned-lua\n");
+    $out = runCapture("test", "-o plugins=lua.so -o rulesFiles= -o detectionsDir=detections -o 'disableDetections=test.rules.yml;test.py;net.sigma.yml' $tune", "pcap/dns-error.pcap");
+    eq_or_diff([map { [$_->{body}->{rule}->{id}, $_->{body}->{event}->{severity}, $_->{body}->{rule}->{category}] } @{$out->{detections}}], [["test.lua-nxdomain", 1, "tuned-lua"]], "tuning: file matches lua scripts");
+}
+
+# A detection raised by rules in two files, disabling one file's rules keeps the other's
+mkdir "$dir/shared" or die;
+foreach my $f ("a", "b") {
+    open(my $in, '<', "detections.rules.yml") or die;
+    open(my $fh, '>', "$dir/shared/$f.rules.yml") or die;
+    print $fh map { s/Redirect from a web server/Redirect \U$f/r } <$in>;
+    close($fh);
+    close($in);
+}
+foreach my $f ("a", "b") {
+    $tune = writeTuning("shared-$f.yml", "disable:\n  - file: '*/$f.rules.yml'\n");
+    $out = runCapture("test", "-o plugins= -o rulesFiles= -o detectionsDir=$dir/shared $tune", "pcap/http-301-get.pcap");
+    is(scalar @{$out->{detections}}, 1, "tuning: disabling $f.rules.yml keeps the other file's rule raising the shared detection");
+}
+like(tuneLog("-o plugins= -o rulesFiles= -o detectionsDir=$dir/shared"), qr/WARNING - Detection test.redirect is raised by rules in \S+a.rules.yml and \S+b.rules.yml/, "tuning: warns about a detection raised from two files");
+
+### A running capture picks up tuning changes, held open on a fifo with --command-wait so files are checked every second
+my $live = "$dir/live";
+mkdir $live or die;
+mkdir "$live/etc" or die;
+system("/bin/cp", "detections.rules.yml", "$live/etc/a.rules.yml") == 0 or die;
+open(my $in, '<', "detections.rules.yml") or die;
+open(my $fh, '>', "$live/etc/b.rules.yml") or die;
+print $fh map { s/test.redirect/test.redirect-b/r } <$in>;
+close($fh);
+close($in);
+my $liveTuning = "$live/etc/detections.tuning.yml";
+open($fh, '>', $liveTuning) or die;
+print $fh "disable:\n  - id: test.redirect-b\n";
+close($fh);
+system("mkfifo", "$live/fifo") == 0 or die;
+
+my $writer = fork();
+if ($writer == 0) {
+    open(my $fifo, '>', "$live/fifo") or exit 1;
+    open(my $pcap, '<', "pcap/http-301-get.pcap") or exit 1;
+    read($pcap, my $header, 24);
+    print $fifo $header;
+    $fifo->flush();
+    sleep 60;
+    exit 0;
+}
+my $capture = fork();
+if ($capture == 0) {
+    open(STDOUT, '>>', "$live/log") or exit 1;
+    open(STDERR, '>&', \*STDOUT) or exit 1;
+    exec("../capture/capture", "-c", "config.test.ini", "-n", "test", "--regressionTests", "--tests", "--command-wait",
+         "-o", "plugins=", "-o", "rulesFiles=$live/etc", "-o", "detectionsTuning=$liveTuning", "-r", "$live/fifo");
+    exit 1;
+}
+
+# The log once it matches, or after secs
+sub waitLog {
+    my ($re, $secs) = @_;
+    my $log = "";
+    for (my $i = 0; $i < $secs * 5; $i++) {
+        if (open(my $lh, '<', "$live/log")) {
+            local $/;
+            $log = <$lh>;
+            close($lh);
+        }
+        return $log if ($log =~ $re);
+        select(undef, undef, undef, 0.2);
+    }
+    return $log;
+}
+sub liveSince {
+    my ($marker) = @_;
+    my $log = waitLog(qr/\Q$marker\E/, 1);
+    return substr($log, index($log, $marker));
+}
+sub liveMark {
+    my ($marker) = @_;
+    open(my $lh, '>>', "$live/log") or die;
+    print $lh "$marker\n";
+    close($lh);
+}
+
+like(waitLog(qr/Detection tuning:/, 15), qr/Detection tuning: 1 rules disabled, 0 enabled again, 0 modified/, "tuning live: loads at startup");
+
+liveMark("== unrelated");
+open($fh, '>', "$live/etc/unrelated.txt") or die;
+close($fh);
+waitLog(qr/NEVER/, 4);
+unlike(liveSince("== unrelated"), qr/Reloading the detection tuning/, "tuning live: an unrelated file in the directory doesn't reload");
+
+liveMark("== edited");
+open($fh, '>', $liveTuning) or die;
+print $fh "modify:\n  - id: test.redirect\n    set:\n      severity: low\n";
+close($fh);
+unlink("$live/etc/b.rules.yml") or die;
+waitLog(qr/== edited.*Detection tuning:/s, 15);
+my $since = liveSince("== edited");
+like($since, qr/Reloading the detection tuning/, "tuning live: an edited file reloads");
+like($since, qr/Detection tuning: 0 rules disabled, 0 enabled again, 1 modified/, "tuning live: the new tuning is used");
+ok(kill(0, $capture) && $since !~ /FATAL/, "tuning live: a rules file deleted at the same time doesn't stop capture");
+
+liveMark("== bad");
+open($fh, '>', $liveTuning) or die;
+print $fh "disable: [\n";
+close($fh);
+waitLog(qr/== bad.*Keeping the detection tuning/s, 15);
+$since = liveSince("== bad");
+like($since, qr/Parse error/, "tuning live: a parse error is logged");
+like($since, qr/Keeping the detection tuning from before/, "tuning live: a bad file keeps the tuning from before");
+ok(kill(0, $capture), "tuning live: capture is still running");
+
+kill('TERM', $capture, $writer);
+waitpid($capture, 0);
+waitpid($writer, 0);
 
 my $log = `../capture/capture -c config.test.ini -n test --regressionTests --tests $sigma --debug -r pcap/http-301-get.pcap 2>/dev/null`;
 like($log, qr/Skipping Sigma rule 'Endpoint process', log source windows\/process_creation\/ isn't network traffic/, "sigma: skips endpoint rules");

@@ -1852,12 +1852,6 @@ LOCAL gint arkime_config_expand_sort(gconstpointer a, gconstpointer b)
     return strcmp(*(const char *const *)a, *(const char *const *)b);
 }
 /******************************************************************************/
-#ifdef __APPLE__
-#define ARKIME_STAT_MTIME(sb) (sb).st_mtimespec
-#else
-#define ARKIME_STAT_MTIME(sb) (sb).st_mtim
-#endif
-
 // Add what a reload cares about for a dir or file, nanosecond mtimes so a change in the same second is seen
 LOCAL void arkime_config_snapshot_add(GString *snapshot, const char *path, const struct stat *sb)
 {

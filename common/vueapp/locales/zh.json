@@ -414,6 +414,7 @@
     "severityMedium": "中",
     "severityLow": "低",
     "severityInfo": "信息",
+    "severityOriginal": "调整前的严重性",
     "statusNew": "新",
     "statusEscalated": "已升级",
     "statusArchived": "已归档",
