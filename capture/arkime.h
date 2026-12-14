@@ -1015,6 +1015,12 @@ extern ARKIME_LOCK_EXTERN(LOG);
 #define CONFIGEXIT(...) do { printf("vvvvvvvvvvvvvvvvvvvvvvvvv IMPORTANT vvvvvvvvvvvvvvvvvvvvvvvvv\n"); printf("FATAL CONFIG ERROR - " __VA_ARGS__); printf("\n^^^^^^^^^^^^^^^^^^^^^^^^^ IMPORTANT ^^^^^^^^^^^^^^^^^^^^^^^^^\n"); exit(1); } while (0) /* no trailing ; */
 #define REMOVEDCONFIG(_var,_help) do { if (arkime_config_str(NULL, _var, NULL) != NULL) CONFIGEXIT("Setting '" _var "' removed - " _help); } while (0) /* no trailing ; */
 
+#ifdef __APPLE__
+#define ARKIME_STAT_MTIME(sb) (sb).st_mtimespec
+#else
+#define ARKIME_STAT_MTIME(sb) (sb).st_mtim
+#endif
+
 #define LOG_RATE(rate, ...) do { \
     struct timespec ts_current; \
     clock_gettime(CLOCK_MONOTONIC, &ts_current); \
@@ -1507,8 +1513,22 @@ typedef struct {
 void        arkime_detections_init();
 void        arkime_detections_exit();
 #define ARKIME_DETECTION_MAX_RULES (1024 * 1024)
+// Where a rule came from, for tuning to match on
+typedef struct {
+    const char *file;
+    const char *sigmaLevel;
+    const char *sigmaStatus;
+    const char *sigmaTags;    // comma separated
+} ArkimeDetectionSource_t;
+
 int         arkime_detection_define(const char *id, const char *spec);
-int         arkime_detection_define_rules(const char *id, const char *spec);
+int         arkime_detection_define_rules(const char *id, const char *spec, const ArkimeDetectionSource_t *src);
+void        arkime_detection_loading_file(const char *path);
+gboolean    arkime_detection_tuned_off(const char *id, const char *spec, const ArkimeDetectionSource_t *src);
+gboolean    arkime_detection_spec_ok(const char *what, const char *spec);
+void        arkime_detection_tuning_use(void *tuning, GDestroyNotify freeFunc);
+void        arkime_detection_tuning_counts(int *disabled, int *reenabled, int *modified);
+char       *arkime_rules_tuning_apply(void *tuning, const char *id, const char *spec, const ArkimeDetectionSource_t *src, gboolean *disabled, gboolean *reenabled);
 int         arkime_detection_rule_count();
 const char *arkime_detection_rule_id(int rule);
 void        arkime_detection_evidence_init(ArkimeDetectionEvidence_t *ev);

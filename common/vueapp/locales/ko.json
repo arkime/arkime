@@ -414,6 +414,7 @@
     "severityMedium": "중간",
     "severityLow": "낮음",
     "severityInfo": "정보",
+    "severityOriginal": "조정 전 심각도",
     "statusNew": "신규",
     "statusEscalated": "에스컬레이션됨",
     "statusArchived": "보관됨",

@@ -414,6 +414,7 @@
     "severityMedium": "Media",
     "severityLow": "Baja",
     "severityInfo": "Info",
+    "severityOriginal": "Severidad antes del ajuste",
     "statusNew": "Nueva",
     "statusEscalated": "Escalada",
     "statusArchived": "Archivada",

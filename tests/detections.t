@@ -1,7 +1,7 @@
 # Test detections raised by rules and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 107;
+use Test::More tests => 123;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -240,6 +240,70 @@ is($out->{detections}->[0]->{body}->{event}->{severity}, 4, "sigma: informationa
 $out = runCapture("test", $sigma, "pcap/openssl-tls1.pcap");
 eq_or_diff([map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["${sigmaId}4"], "sigma: all of on zeek ssl");
 eq_or_diff($out->{detections}->[0]->{body}->{vulnerability}->{id}, ["CVE-2015-2808"], "sigma: cve tag");
+
+### Detection tuning changes rules without editing the files they came from
+sub writeTuning {
+    my ($name, $yaml) = @_;
+    open(my $fh, '>', "$dir/$name") or die;
+    print $fh $yaml;
+    close($fh);
+    return "-o detectionsTuning=$dir/$name";
+}
+sub tuneLog {
+    my ($opts) = @_;
+    return `../capture/capture -c config.test.ini -n test --regressionTests --tests $opts -r pcap/http-301-get.pcap 2>&1`;
+}
+my $rulesOpts = "-o plugins= -o rulesFiles=detections.rules.yml";
+
+my $tune = writeTuning("modify.yml", "modify:\n  - ruleset: test\n    set:\n      severity: low\n  - id: test.redirect\n    set:\n      category: tuned\n");
+$out = runCapture("test", "$rulesOpts $tune", "pcap/http-301-get.pcap");
+$det = $out->{detections}->[0]->{body};
+eq_or_diff([$det->{event}->{severity}, $det->{arkime}->{severity}, $det->{arkime}->{severity_original}, $det->{rule}->{category}], [3, "low", "medium", "tuned"], "tuning: modify changes severity and category, keeps the original severity");
+like(tuneLog("$rulesOpts $tune"), qr/Detection tuning: 0 rules disabled, 0 enabled again, 1 modified/, "tuning: modify count");
+
+$tune = writeTuning("disable.yml", "disable:\n  - ruleset: TEST\n");
+$out = runCapture("test", "$rulesOpts $tune", "pcap/http-301-get.pcap");
+is(scalar @{$out->{detections}}, 0, "tuning: disable by ruleset, any case");
+like(tuneLog("$rulesOpts $tune"), qr/Detection tuning: 1 rules disabled, 0 enabled again, 0 modified/, "tuning: disable count");
+
+$tune = writeTuning("enable.yml", "disable:\n  - id: test.*\nenable:\n  - name: 're:^redirect'\n");
+$out = runCapture("test", "$rulesOpts $tune", "pcap/http-301-get.pcap");
+is(scalar @{$out->{detections}}, 1, "tuning: enable wins over disable");
+ok(!exists $out->{detections}->[0]->{body}->{arkime}->{severity_original}, "tuning: no original severity when it didn't change");
+
+$tune = writeTuning("unmatched.yml", "disable:\n  - id: [nothing.here, also.nothing]\n    severity: high\n");
+like(tuneLog("$rulesOpts $tune"), qr/WARNING - \S+unmatched.yml disable entry 1 doesn't match any rule yet/, "tuning: warns about entries that match nothing");
+
+$out = runCapture("test", "$rulesOpts -o detectionsTuning=$dir/missing.yml", "pcap/http-301-get.pcap");
+is(scalar @{$out->{detections}}, 1, "tuning: a missing file isn't an error");
+like(tuneLog("$rulesOpts -o detectionsTuning=$dir/missing.yml"), qr/missing.yml doesn't exist yet/, "tuning: a missing file is noted");
+
+$tune = writeTuning("bad.yml", "disable:\n  - idd: foo\n");
+like(tuneLog("$rulesOpts $tune"), qr/unknown key idd.*\n.*FATAL CONFIG ERROR - Fix the detection tuning file/s, "tuning: bad key is fatal at startup");
+$tune = writeTuning("badset.yml", "modify:\n  - id: test.redirect\n    set:\n      sid: 5\n");
+like(tuneLog("$rulesOpts $tune"), qr/set: can't change sid/, "tuning: set only changes some options");
+
+$tune = writeTuning("sigma.yml", "disable:\n  - sigma-level: critical\nmodify:\n  - sigma-tags: attack.t1105\n    sigma-status: test\n    set:\n      severity: info\n");
+$out = runCapture("test", "$sigma $tune", "pcap/http-301-get.pcap");
+%dets = map { $_->{body}->{rule}->{id} => $_->{body} } @{$out->{detections}};
+eq_or_diff([$dets{"${sigmaId}1"}->{event}->{severity}, $dets{"${sigmaId}1"}->{arkime}->{severity_original}], [4, "high"], "tuning: sigma tags and status");
+$out = runCapture("test", "$sigma $tune", "pcap/openssl-tls1.pcap");
+is(scalar @{$out->{detections}}, 0, "tuning: sigma level");
+
+$tune = writeTuning("empty.yml", "disable:\n#  - id: test.redirect\nenable:\nmodify:\n  - id: test.redirect\n    set:\n      severity: high\n");
+$out = runCapture("test", "$rulesOpts $tune", "pcap/http-301-get.pcap");
+is($out->{detections}->[0]->{body}->{event}->{severity}, 1, "tuning: empty sections are empty lists");
+
+$tune = writeTuning("files.yml", "disable:\n  - file: '*/PYTHONDETECT.py'\nmodify:\n  - file: '*/test.rules.yml'\n    set:\n      severity: info\n");
+$out = runCapture("test", "-o plugins= -o rulesFiles= -o disablePython=false -o detectionsDir=$dir/dets $tune", "pcap/http-301-get.pcap");
+eq_or_diff([map { [$_->{body}->{rule}->{id}, $_->{body}->{event}->{severity}] } @{$out->{detections}}], [["test.redirect", 4]], "tuning: file matches python scripts and rules files");
+
+SKIP: {
+    skip "lua plugin isn't built", 1 if (! -f "../capture/plugins/lua.so");
+    $tune = writeTuning("lua.yml", "modify:\n  - file: '*/test.lua'\n    set:\n      severity: high\n      category: tuned-lua\n");
+    $out = runCapture("test", "-o plugins=lua.so -o rulesFiles= -o detectionsDir=detections -o 'disableDetections=test.rules.yml;test.py;net.sigma.yml' $tune", "pcap/dns-error.pcap");
+    eq_or_diff([map { [$_->{body}->{rule}->{id}, $_->{body}->{event}->{severity}, $_->{body}->{rule}->{category}] } @{$out->{detections}}], [["test.lua-nxdomain", 1, "tuned-lua"]], "tuning: file matches lua scripts");
+}
 
 my $log = `../capture/capture -c config.test.ini -n test --regressionTests --tests $sigma --debug -r pcap/http-301-get.pcap 2>/dev/null`;
 like($log, qr/Skipping Sigma rule 'Endpoint process', log source windows\/process_creation\/ isn't network traffic/, "sigma: skips endpoint rules");
