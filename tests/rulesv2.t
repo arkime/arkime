@@ -5,7 +5,7 @@
 # Capture starts slowly under the sanitizers, so most checks are queued and run by
 # runQueued() at the end: expressions that load share one capture run, each load
 # error needs a run of its own, and those runs go in parallel, one per cpu.
-use Test::More tests => 224;
+use Test::More tests => 234;
 use JSON;
 use POSIX ();
 use strict;
@@ -419,7 +419,17 @@ queueShared("afterClassify", 'databytes.src * databytes.src > databytes.src + 1'
 
 # fieldSet triggers, only fields used without ! and that capture sets
 triggers('host.http == [a, *.b, c*, *d*] && port.dst == [80, 1000-2000] && ip.dst == [10.0.0.0/8, ipv6]',
-         'port.dst:int:80 port.dst:range:1000-2000 ip.dst:cidr:10.0.0.0/8 ip.dst:cidr:::/0 host.http:str:a host.http:tail:.b host.http:head:c host.http:contains:d');
+         'host.http:str:a host.http:tail:.b host.http:head:c host.http:contains:d');
+triggers('ip.src == 10.0.0.1 && ip.dst == [10.0.0.0/8, ipv6] && port.dst == 80', 'ip.src:cidr:10.0.0.1/32');
+triggers('(ip.src == 10.0.0.1 && host.http == a) || ip.dst == 10.0.0.2', 'ip.dst:cidr:10.0.0.2/32 host.http:str:a');
+triggers('host.http == /(?s:.*)(?i:evil\\.com)(?s:.*)/', 'host.http:contains:evil.com/i');
+triggers('host.http == /(?=(?:(?s:.*)abc(?s:.*))\\z)(?s:.{9})/', 'host.http:contains:abc/i');
+triggers('host.http == /(?:evil|bad)\\.com/', 'host.http:contains:.com/i');
+triggers('host.http == /(?i)as(?s:.*)/', 'host.http:any');
+triggers('host.http == /x?abcd*/', 'host.http:contains:abc/i');
+triggers('host.http == /(?P<n>ab)(?P=n)xyz/', 'host.http:contains:xyz/i');
+triggers('host.http == /abc{,3}def/', 'host.http:contains:def/i');
+triggers('host.http == /(?s:.*)(?i:hakai\.psrc)(?s:.*)/', 'host.http:contains:hakai.psrc/i');
 triggers('host.http == [a, /b/]', 'host.http:any');
 triggers('host.http == a || host.http == EXISTS!', 'host.http:any');
 triggers('port.src == 1-3', 'port.src:int:1 port.src:int:2 port.src:int:3');

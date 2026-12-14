@@ -89,11 +89,41 @@ typedef struct {
     int                    guarded;
 } ArkimeRulesGuards_t;
 
+// One head, tail or contains string, found through a 4 byte gram of it
+typedef struct {
+    const uint8_t         *key;      // fieldsMatch key: type, len, string
+    GPtrArray             *rules;
+    int                    off;      // where the gram starts in the string
+} ArkimeRulesLit_t;
+
+typedef struct {
+    uint64_t               filter[1024];  // gram hash bits, most value positions stop here
+    GHashTable            *grams;         // gram -> GPtrArray of ArkimeRulesLit_t
+    GPtrArray             *shorts;        // shorter than a gram, checked one by one
+    ArkimeRulesLit_t      *lits;
+} ArkimeRulesLits_t;
+
+/* The rules many share a value of a field under, found when it is set through
+ * the session's other values instead, by the indexes those values use */
+typedef struct {
+    GHashTable            *rules;      // found through their string fields, a set
+    int16_t                fields[8];  // those string fields
+    int                    nfields;
+    patricia_tree_t       *tree4[2];   // found by ip.src [0] or ip.dst [1], data is a GPtrArray
+    patricia_tree_t       *tree6[2];
+    GHashTable            *ports[2];   // port.src [0] or port.dst [1] -> GPtrArray
+} ArkimeRulesDefer_t;
+
+#define ARKIME_RULES_DEFER_MIN 32
+LOCAL void arkime_rules_defer_build(int pos);
+
 typedef struct {
     GHashTable            *fieldsHash[ARKIME_FIELDS_MAX];
     patricia_tree_t       *fieldsTree4[ARKIME_FIELDS_MAX];
     patricia_tree_t       *fieldsTree6[ARKIME_FIELDS_MAX];
     GHashTable            *fieldsMatch[ARKIME_FIELDS_MAX];
+    ArkimeRulesLits_t     *fieldsLits[ARKIME_FIELDS_MAX];  // the string keys of fieldsMatch
+    GHashTable            *fieldsDefer[ARKIME_FIELDS_MAX]; // fieldsHash value -> ArkimeRulesDefer_t
     GPtrArray             *fieldsAny[ARKIME_FIELDS_MAX];   // expression rules to check on any new value
 
     GPtrArray             *rules[ARKIME_RULE_TYPE_NUM];
@@ -111,6 +141,7 @@ extern ArkimeFileInfo_t    fileInfo[256];
 #define ARKIME_RULES_STR_MATCH_HEAD      1
 #define ARKIME_RULES_STR_MATCH_TAIL      2
 #define ARKIME_RULES_STR_MATCH_CONTAINS  3
+#define ARKIME_RULES_STR_MATCH_NOCASE    0x80
 
 typedef union {
     struct {
@@ -337,6 +368,71 @@ LOCAL void arkime_rules_index_add(GHashTable **index, gboolean strKey, gpointer 
     g_ptr_array_add(rules, rule);
 }
 /******************************************************************************/
+#define ARKIME_RULES_LOWER(c) ((c) >= 'A' && (c) <= 'Z' ? (c) | 0x20 : (c))
+#define ARKIME_RULES_GRAM_BIT(g) (((g) * 2654435761u) >> 16)
+
+LOCAL uint32_t arkime_rules_gram(const uint8_t *str)
+{
+    return (uint32_t)ARKIME_RULES_LOWER(str[0]) << 24 | (uint32_t)ARKIME_RULES_LOWER(str[1]) << 16 |
+           (uint32_t)ARKIME_RULES_LOWER(str[2]) << 8 | ARKIME_RULES_LOWER(str[3]);
+}
+/******************************************************************************/
+LOCAL void arkime_rules_lits_free(ArkimeRulesLits_t *lits)
+{
+    g_hash_table_destroy(lits->grams);
+    g_ptr_array_free(lits->shorts, TRUE);
+    g_free(lits->lits);
+    g_free(lits);
+}
+/******************************************************************************/
+/* Index the head, tail and contains strings of a field by a 4 byte gram each,
+ * picking the gram that the fewest strings share so far */
+LOCAL ArkimeRulesLits_t *arkime_rules_lits_build(GHashTable *match)
+{
+    ArkimeRulesLits_t *lits = ARKIME_TYPE_ALLOC0(ArkimeRulesLits_t);
+    lits->grams = g_hash_table_new_full(NULL, NULL, NULL, (GDestroyNotify)g_ptr_array_unref);
+    lits->shorts = g_ptr_array_new();
+    lits->lits = g_new0(ArkimeRulesLit_t, g_hash_table_size(match));
+
+    GHashTableIter iter;
+    const uint8_t *key;
+    GPtrArray     *rules;
+    int            n = 0;
+    g_hash_table_iter_init(&iter, match);
+    while (g_hash_table_iter_next(&iter, (gpointer *)&key, (gpointer *)&rules)) {
+        ArkimeRulesLit_t *lit = &lits->lits[n++];
+        lit->key = key;
+        lit->rules = rules;
+        const int len = key[1];
+        if (len < 4) {
+            g_ptr_array_add(lits->shorts, lit);
+            continue;
+        }
+
+        uint32_t bestGram = 0;
+        guint    bestNum = G_MAXUINT;
+        for (int o = 0; o + 4 <= len; o++) {
+            const uint32_t gram = arkime_rules_gram(key + 2 + o);
+            const GPtrArray *same = g_hash_table_lookup(lits->grams, GUINT_TO_POINTER(gram));
+            const guint num = same ? same->len : 0;
+            if (num < bestNum) {
+                bestNum = num;
+                bestGram = gram;
+                lit->off = o;
+            }
+        }
+        GPtrArray *same = g_hash_table_lookup(lits->grams, GUINT_TO_POINTER(bestGram));
+        if (!same) {
+            same = g_ptr_array_new();
+            g_hash_table_insert(lits->grams, GUINT_TO_POINTER(bestGram), same);
+        }
+        g_ptr_array_add(same, lit);
+        const uint32_t bit = ARKIME_RULES_GRAM_BIT(bestGram);
+        lits->filter[bit >> 6] |= 1ULL << (bit & 63);
+    }
+    return lits;
+}
+/******************************************************************************/
 LOCAL void arkime_rules_index_ip(int pos, gboolean v4, const char *key, ArkimeRule_t *rule)
 {
     if (!loading.fieldsTree4[pos]) {
@@ -536,8 +632,9 @@ LOCAL void arkime_rules_load_triggers(ArkimeRule_t *rule)
         case ARKIME_RULESV2_TRIGGER_HEAD:
         case ARKIME_RULESV2_TRIGGER_TAIL:
         case ARKIME_RULESV2_TRIGGER_CONTAINS: {
-            const int type = trigger->kind == ARKIME_RULESV2_TRIGGER_HEAD ? ARKIME_RULES_STR_MATCH_HEAD :
-                             trigger->kind == ARKIME_RULESV2_TRIGGER_TAIL ? ARKIME_RULES_STR_MATCH_TAIL : ARKIME_RULES_STR_MATCH_CONTAINS;
+            const int type = (trigger->kind == ARKIME_RULESV2_TRIGGER_HEAD ? ARKIME_RULES_STR_MATCH_HEAD :
+                              trigger->kind == ARKIME_RULESV2_TRIGGER_TAIL ? ARKIME_RULES_STR_MATCH_TAIL : ARKIME_RULES_STR_MATCH_CONTAINS) |
+                             (trigger->nocase ? ARKIME_RULES_STR_MATCH_NOCASE : 0);
             uint8_t *nkey = arkime_rules_str_match_key(type, trigger->str);
             arkime_rules_index_add(&loading.fieldsMatch[pos], TRUE, nkey, rule);
             g_free(nkey);
@@ -1050,6 +1147,13 @@ LOCAL void arkime_rules_load_complete()
     for (int i = 0; i < 3; i++)
         loading.guards[guardTypes[i]] = arkime_rules_guards_build(loading.rules[guardTypes[i]]);
 
+    for (int pos = 0; pos < ARKIME_FIELDS_MAX; pos++) {
+        if (loading.fieldsMatch[pos] && !ARKIME_FIELD_TYPE_IS_INT(config.fields[pos]->type))
+            loading.fieldsLits[pos] = arkime_rules_lits_build(loading.fieldsMatch[pos]);
+        if (loading.fieldsHash[pos] && ARKIME_FIELD_TYPE_IS_STR(config.fields[pos]->type))
+            arkime_rules_defer_build(pos);
+    }
+
     ArkimeRulesInfo_t *next = ARKIME_TYPE_ALLOC(ArkimeRulesInfo_t);
     memcpy(next, &loading, sizeof(loading));
     memset(&loading, 0, sizeof(loading));
@@ -1067,9 +1171,134 @@ void arkime_rules_bpfp_free(gpointer data)
     g_free(bpfp);
 }
 /******************************************************************************/
+LOCAL void arkime_rules_defer_free(ArkimeRulesDefer_t *defer)
+{
+    g_hash_table_destroy(defer->rules);
+    for (int side = 0; side < 2; side++) {
+        if (defer->tree4[side]) {
+            Destroy_Patricia(defer->tree4[side], arkime_rules_free_array);
+            Destroy_Patricia(defer->tree6[side], arkime_rules_free_array);
+        }
+        if (defer->ports[side])
+            g_hash_table_destroy(defer->ports[side]);
+    }
+    g_free(defer);
+}
+/******************************************************************************/
+// A string field the rule requires and only triggers on values of, other than pos, -1 for none
+LOCAL int arkime_rules_defer_field(const ArkimeRule_t *rule, int pos)
+{
+    const ArkimeRulesV2Trigger_t *triggers;
+    const int num = arkime_rulesv2_triggers(rule->prog, &triggers);
+    const int16_t *required;
+    const int nrequired = arkime_rulesv2_required(rule->prog, &required);
+    for (int q = 0; q < nrequired; q++) {
+        const int f = required[q];
+        if (f == pos || !ARKIME_FIELD_TYPE_IS_STR(config.fields[f]->type) || (f >= config.minInternalField && !config.fields[f]->getCb))
+            continue;
+        gboolean ok = FALSE;
+        for (int u = 0; u < num; u++) {
+            if (triggers[u].field != f)
+                continue;
+            ok = triggers[u].kind >= ARKIME_RULESV2_TRIGGER_STR && triggers[u].kind <= ARKIME_RULESV2_TRIGGER_CONTAINS;
+            if (!ok)
+                break;
+        }
+        if (ok)
+            return f;
+    }
+    return -1;
+}
+/******************************************************************************/
+// Index the rule by its necessary ip or port condition, FALSE when it has none that can be
+LOCAL gboolean arkime_rules_defer_early(ArkimeRulesDefer_t *defer, ArkimeRule_t *rule, gboolean add)
+{
+    const ArkimeRulesV2Trigger_t *early;
+    const int num = arkime_rulesv2_early(rule->prog, &early);
+    if (num <= 0)
+        return FALSE;
+    for (int t = 0; t < num; t++) {
+        const int f = early[t].field;
+        if (!(early[t].kind == ARKIME_RULESV2_TRIGGER_CIDR && (f == srcIpField || f == dstIpField)) &&
+            !(early[t].kind == ARKIME_RULESV2_TRIGGER_INT && (f == srcPortField || f == dstPortField)))
+            return FALSE;
+    }
+    if (!add)
+        return TRUE;
+
+    for (int t = 0; t < num; t++) {
+        const int f = early[t].field;
+        GPtrArray *rules = NULL;
+        if (early[t].kind == ARKIME_RULESV2_TRIGGER_CIDR) {
+            const int side = f == dstIpField;
+            if (!defer->tree4[side]) {
+                defer->tree4[side] = New_Patricia(32);
+                defer->tree6[side] = New_Patricia(128);
+            }
+            patricia_node_t *node = make_and_lookup(early[t].family == 4 ? defer->tree4[side] : defer->tree6[side], early[t].str);
+            if (!node)
+                continue;
+            if (!node->data)
+                node->data = g_ptr_array_new();
+            rules = node->data;
+        } else {
+            const int side = f == dstPortField;
+            if (!defer->ports[side])
+                defer->ports[side] = g_hash_table_new_full(NULL, NULL, NULL, arkime_rules_free_array);
+            rules = g_hash_table_lookup(defer->ports[side], GINT_TO_POINTER(early[t].imin));
+            if (!rules) {
+                rules = g_ptr_array_new();
+                g_hash_table_insert(defer->ports[side], GINT_TO_POINTER(early[t].imin), rules);
+            }
+        }
+        g_ptr_array_add(rules, rule);
+    }
+    return TRUE;
+}
+/******************************************************************************/
+// Move the rules of values many rules share that can be found another way
+LOCAL void arkime_rules_defer_build(int pos)
+{
+    GHashTableIter iter;
+    const char    *key;
+    GPtrArray     *rules;
+
+    g_hash_table_iter_init(&iter, loading.fieldsHash[pos]);
+    while (g_hash_table_iter_next(&iter, (gpointer *)&key, (gpointer *)&rules)) {
+        if (rules->len < ARKIME_RULES_DEFER_MIN)
+            continue;
+
+        ArkimeRulesDefer_t *defer = ARKIME_TYPE_ALLOC0(ArkimeRulesDefer_t);
+        defer->rules = g_hash_table_new(NULL, NULL);
+        guint o = 0;
+        for (guint r = 0; r < rules->len; r++) {
+            ArkimeRule_t *rule = g_ptr_array_index(rules, r);
+            const int f = rule->prog ? arkime_rules_defer_field(rule, pos) : -1;
+            int i = 0;
+            if (f >= 0) {
+                for (i = 0; i < defer->nfields && defer->fields[i] != f; i++);
+                if (i == defer->nfields && i < (int)G_N_ELEMENTS(defer->fields))
+                    defer->fields[defer->nfields++] = f;
+            }
+            if (f >= 0 && i < defer->nfields)
+                g_hash_table_add(defer->rules, rule);
+            else if (!rule->prog || !arkime_rules_defer_early(defer, rule, TRUE))
+                g_ptr_array_index(rules, o++) = rule;
+        }
+        g_ptr_array_set_size(rules, o);
+
+        if (!loading.fieldsDefer[pos])
+            loading.fieldsDefer[pos] = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, (GDestroyNotify)arkime_rules_defer_free);
+        g_hash_table_insert(loading.fieldsDefer[pos], (gpointer)key, defer);
+    }
+}
+/******************************************************************************/
 LOCAL void arkime_rules_free(ArkimeRulesInfo_t *freeing)
 {
     for (int i = 0; i < ARKIME_FIELDS_MAX; i++) {
+        if (freeing->fieldsDefer[i]) {
+            g_hash_table_destroy(freeing->fieldsDefer[i]);
+        }
         if (freeing->fieldsHash[i]) {
             g_hash_table_destroy(freeing->fieldsHash[i]);
         }
@@ -1078,6 +1307,9 @@ LOCAL void arkime_rules_free(ArkimeRulesInfo_t *freeing)
         }
         if (freeing->fieldsTree6[i]) {
             Destroy_Patricia(freeing->fieldsTree6[i], arkime_rules_free_array);
+        }
+        if (freeing->fieldsLits[i]) {
+            arkime_rules_lits_free(freeing->fieldsLits[i]);
         }
         if (freeing->fieldsMatch[i]) {
             g_hash_table_destroy(freeing->fieldsMatch[i]);
@@ -2756,7 +2988,43 @@ typedef struct {
     ArkimeRule_t *rules[32];
     int           num;
     GHashTable   *more;     // once rules is full
+    GHashTable   *only;     // just these rules, while finding deferred ones
+    int           ngot;     // internal fields' getCb results, NULL is no values
+    int16_t       gotPos[8];
+    void         *gotValue[8];
 } ArkimeRulesSetEvent_t;
+
+// Whether every field the rule requires, other than the one being set, has a value
+LOCAL gboolean arkime_rules_has_required(const ArkimeRule_t *rule, ArkimeSession_t *session, int setPos, ArkimeRulesSetEvent_t *event)
+{
+    const int16_t *required;
+    const int num = arkime_rulesv2_required(rule->prog, &required);
+    for (int r = 0; r < num; r++) {
+        const int pos = required[r];
+        if (pos == setPos)
+            continue;
+        if (pos < config.minInternalField) {
+            if (pos >= session->maxFields || !session->fields[pos])
+                return FALSE;
+            continue;
+        }
+        int g;
+        for (g = 0; g < event->ngot && event->gotPos[g] != pos; g++);
+        void *value;
+        if (g < event->ngot) {
+            value = event->gotValue[g];
+        } else {
+            value = config.fields[pos]->getCb(session, pos);
+            if (event->ngot < (int)G_N_ELEMENTS(event->gotPos)) {
+                event->gotPos[event->ngot] = pos;
+                event->gotValue[event->ngot++] = value;
+            }
+        }
+        if (!value)
+            return FALSE;
+    }
+    return TRUE;
+}
 
 // A rule can be indexed under several keys that match the same value, returns if it was already checked
 LOCAL gboolean arkime_rules_set_event_seen(ArkimeRulesSetEvent_t *event, ArkimeRule_t *rule)
@@ -2778,12 +3046,223 @@ LOCAL void arkime_rules_run_field_set_rules(ArkimeSession_t *session, int pos, G
 {
     for (int r = 0; r < (int)rules->len; r++) {
         ArkimeRule_t *rule = g_ptr_array_index(rules, r);
-        if (arkime_rules_set_event_seen(event, rule))
+        if (event->only && !g_hash_table_contains(event->only, rule))
+            continue;
+        if (!arkime_rules_has_required(rule, session, pos, event) || arkime_rules_set_event_seen(event, rule))
             continue;
 
         if (arkime_rulesv2_eval_set(rule->prog, session, pos, event->value))
             arkime_rules_match(session, rule, NULL, pos, event->value);
     }
+}
+/******************************************************************************/
+// Whether lit is in value at start
+LOCAL gboolean arkime_rules_lit_at(const ArkimeRulesLit_t *lit, const uint8_t *value, int len, int start)
+{
+    const int klen = lit->key[1];
+    if (start < 0 || start + klen > len)
+        return FALSE;
+    switch (lit->key[0] & ~ARKIME_RULES_STR_MATCH_NOCASE) {
+    case ARKIME_RULES_STR_MATCH_HEAD:
+        if (start != 0)
+            return FALSE;
+        break;
+    case ARKIME_RULES_STR_MATCH_TAIL:
+        if (start + klen != len)
+            return FALSE;
+        break;
+    }
+    const uint8_t *str = lit->key + 2;
+    if (!(lit->key[0] & ARKIME_RULES_STR_MATCH_NOCASE))
+        return memcmp(value + start, str, klen) == 0;
+    for (int i = 0; i < klen; i++) {
+        if (ARKIME_RULES_LOWER(value[start + i]) != str[i])
+            return FALSE;
+    }
+    return TRUE;
+}
+/******************************************************************************/
+// Run the rules of every head, tail and contains string in value, once each
+LOCAL void arkime_rules_lits_scan_one(ArkimeSession_t *session, int pos, const ArkimeRulesLits_t *lits, const char *value, ArkimeRulesSetEvent_t *event)
+{
+    const uint8_t *v = (const uint8_t *)value;
+    const int len = strlen(value);
+    const ArkimeRulesLit_t *done[16];
+    int ndone = 0;
+
+    for (guint s = 0; s < lits->shorts->len; s++) {
+        const ArkimeRulesLit_t *lit = g_ptr_array_index(lits->shorts, s);
+        const int klen = lit->key[1];
+        const int type = lit->key[0] & ~ARKIME_RULES_STR_MATCH_NOCASE;
+        int start = type == ARKIME_RULES_STR_MATCH_TAIL ? len - klen : 0;
+        const int last = type == ARKIME_RULES_STR_MATCH_CONTAINS ? len - klen : start;
+        for (; start <= last; start++) {
+            if (arkime_rules_lit_at(lit, v, len, start)) {
+                arkime_rules_run_field_set_rules(session, pos, lit->rules, event);
+                break;
+            }
+        }
+    }
+
+    uint32_t gram = 0;
+    for (int i = 0; i < len; i++) {
+        gram = gram << 8 | ARKIME_RULES_LOWER(v[i]);
+        if (i < 3)
+            continue;
+        const uint32_t bit = ARKIME_RULES_GRAM_BIT(gram);
+        if (!(lits->filter[bit >> 6] & (1ULL << (bit & 63))))
+            continue;
+        const GPtrArray *same = g_hash_table_lookup(lits->grams, GUINT_TO_POINTER(gram));
+        if (!same)
+            continue;
+        for (guint s = 0; s < same->len; s++) {
+            const ArkimeRulesLit_t *lit = g_ptr_array_index(same, s);
+            if (!arkime_rules_lit_at(lit, v, len, i - 3 - lit->off))
+                continue;
+            gboolean seen = FALSE;
+            for (int d = 0; d < ndone && !seen; d++)
+                seen = done[d] == lit;
+            if (seen)
+                continue;
+            if (ndone < (int)G_N_ELEMENTS(done))
+                done[ndone++] = lit;
+            arkime_rules_run_field_set_rules(session, pos, lit->rules, event);
+        }
+    }
+}
+/******************************************************************************/
+/* A caseless regex's k and s also match the kelvin sign and the long s, the
+ * only non ascii letters that fold to ascii ones, so scan with them folded too */
+LOCAL void arkime_rules_lits_scan(ArkimeSession_t *session, int pos, const ArkimeRulesLits_t *lits, const char *value, ArkimeRulesSetEvent_t *event)
+{
+    arkime_rules_lits_scan_one(session, pos, lits, value, event);
+    if (!strstr(value, "\xE2\x84\xAA") && !strstr(value, "\xC5\xBF"))
+        return;
+
+    GString *folded = g_string_new(NULL);
+    for (const char *v = value; *v;) {
+        if (memcmp(v, "\xE2\x84\xAA", 3) == 0) {
+            g_string_append_c(folded, 'k');
+            v += 3;
+        } else if (memcmp(v, "\xC5\xBF", 2) == 0) {
+            g_string_append_c(folded, 's');
+            v += 2;
+        } else {
+            g_string_append_c(folded, *v++);
+        }
+    }
+    arkime_rules_lits_scan_one(session, pos, lits, folded->str, event);
+    g_string_free(folded, TRUE);
+}
+/******************************************************************************/
+// Find deferred rules by every value of one string field
+LOCAL void arkime_rules_defer_values(ArkimeSession_t *session, int pos, const ArkimeRulesInfo_t *info, int f, ArkimeRulesSetEvent_t *event)
+{
+    const ArkimeFieldInfo_t *finfo = config.fields[f];
+    const char *one = NULL;
+    const GPtrArray *sarray = NULL;
+    GHashTable *ghash = NULL;
+    const ArkimeStringHashStd_t *shash = NULL;
+
+    if (f >= config.minInternalField) {
+        void *value = finfo->getCb(session, f);
+        if (!value)
+            return;
+        switch (finfo->type) {
+        case ARKIME_FIELD_TYPE_STR:
+            one = value;
+            break;
+        case ARKIME_FIELD_TYPE_STR_ARRAY:
+            sarray = value;
+            break;
+        case ARKIME_FIELD_TYPE_STR_GHASH:
+            ghash = value;
+            break;
+        default:
+            return;
+        }
+    } else {
+        if (f >= session->maxFields || !session->fields[f])
+            return;
+        const ArkimeField_t *field = session->fields[f];
+        switch (finfo->type) {
+        case ARKIME_FIELD_TYPE_STR:
+            one = field->str;
+            break;
+        case ARKIME_FIELD_TYPE_STR_ARRAY:
+            sarray = field->sarray;
+            break;
+        case ARKIME_FIELD_TYPE_STR_HASH:
+            shash = field->shash;
+            break;
+        case ARKIME_FIELD_TYPE_STR_GHASH:
+            ghash = field->ghash;
+            break;
+        default:
+            return;
+        }
+    }
+
+#define DEFER_ONE(v) do { \
+        const char *dv = (v); \
+        if (info->fieldsHash[f]) { \
+            GPtrArray *drules = g_hash_table_lookup(info->fieldsHash[f], dv); \
+            if (drules) \
+                arkime_rules_run_field_set_rules(session, pos, drules, event); \
+        } \
+        if (info->fieldsLits[f]) \
+            arkime_rules_lits_scan(session, pos, info->fieldsLits[f], dv, event); \
+    } while (0)
+
+    if (one)
+        DEFER_ONE(one);
+    if (sarray) {
+        for (guint i = 0; i < sarray->len; i++)
+            DEFER_ONE(g_ptr_array_index(sarray, i));
+    }
+    if (shash) {
+        const ArkimeString_t *hstring;
+        HASH_FORALL2(s_, *shash, hstring) {
+            DEFER_ONE(hstring->str);
+        }
+    }
+    if (ghash) {
+        GHashTableIter iter;
+        gpointer ikey;
+        g_hash_table_iter_init(&iter, ghash);
+        while (g_hash_table_iter_next(&iter, &ikey, NULL))
+            DEFER_ONE(ikey);
+    }
+#undef DEFER_ONE
+}
+/******************************************************************************/
+LOCAL void arkime_rules_defer_run(ArkimeSession_t *session, int pos, const ArkimeRulesInfo_t *info, const ArkimeRulesDefer_t *defer, ArkimeRulesSetEvent_t *event)
+{
+    for (int side = 0; side < 2; side++) {
+        const struct in6_addr *ip = side ? &session->addr2 : &session->addr1;
+        if (defer->tree4[side]) {
+            patricia_node_t *nodes[PATRICIA_MAXBITS + 1];
+            int cnt;
+            if (IN6_IS_ADDR_V4MAPPED(ip))
+                cnt = patricia_search_all2(defer->tree4[side], ((u_char *)ip->s6_addr) + 12, 32, nodes, PATRICIA_MAXBITS + 1);
+            else
+                cnt = patricia_search_all2(defer->tree6[side], (u_char *)ip->s6_addr, 128, nodes, PATRICIA_MAXBITS + 1);
+            for (int i = 0; i < cnt; i++)
+                arkime_rules_run_field_set_rules(session, pos, nodes[i]->data, event);
+        }
+        if (defer->ports[side] && (session->ipProtocol == IPPROTO_TCP || session->ipProtocol == IPPROTO_UDP || session->ipProtocol == IPPROTO_SCTP)) {
+            GPtrArray *rules = g_hash_table_lookup(defer->ports[side], GINT_TO_POINTER(side ? session->port2 : session->port1));
+            if (rules)
+                arkime_rules_run_field_set_rules(session, pos, rules, event);
+        }
+    }
+
+    if (!defer->nfields)
+        return;
+    event->only = defer->rules;
+    for (int i = 0; i < defer->nfields; i++)
+        arkime_rules_defer_values(session, pos, info, defer->fields[i], event);
+    event->only = NULL;
 }
 /******************************************************************************/
 void arkime_rules_run_field_set(ArkimeSession_t *session, int pos, const gpointer value)
@@ -2793,6 +3272,8 @@ void arkime_rules_run_field_set(ArkimeSession_t *session, int pos, const gpointe
     event.value = value;
     event.num = 0;
     event.more = NULL;
+    event.ngot = 0;
+    event.only = NULL;
 
     if (ARKIME_FIELD_TYPE_IS_IP(config.fields[pos]->type)) {
 
@@ -2831,27 +3312,7 @@ void arkime_rules_run_field_set(ArkimeSession_t *session, int pos, const gpointe
                     }
                 }
             } else {
-                uint8_t               *akey;
-                int                    len = strlen(value);
-
-                while (g_hash_table_iter_next(&iter, (gpointer *)&akey, (gpointer *)&rules)) {
-                    if (len < akey[1])
-                        continue;
-
-                    switch (akey[0]) {
-                    case ARKIME_RULES_STR_MATCH_TAIL:
-                        if (memcmp(akey + 2, (char *)value + len - akey[1], akey[1]) == 0)
-                            arkime_rules_run_field_set_rules(session, pos, rules, &event);
-                        break;
-                    case ARKIME_RULES_STR_MATCH_HEAD:
-                        if (memcmp(akey + 2, (char *)value, akey[1]) == 0)
-                            arkime_rules_run_field_set_rules(session, pos, rules, &event);
-                        break;
-                    case ARKIME_RULES_STR_MATCH_CONTAINS:
-                        if (arkime_memstr((char *)value, len, (char *)akey + 2, akey[1]) != 0)
-                            arkime_rules_run_field_set_rules(session, pos, rules, &event);
-                    }
-                }
+                arkime_rules_lits_scan(session, pos, info->fieldsLits[pos], value, &event);
             }
         }
 
@@ -2860,6 +3321,12 @@ void arkime_rules_run_field_set(ArkimeSession_t *session, int pos, const gpointe
             rules = g_hash_table_lookup(info->fieldsHash[pos], value);
             if (rules)
                 arkime_rules_run_field_set_rules(session, pos, rules, &event);
+        }
+
+        if (info->fieldsDefer[pos]) {
+            const ArkimeRulesDefer_t *defer = g_hash_table_lookup(info->fieldsDefer[pos], value);
+            if (defer)
+                arkime_rules_defer_run(session, pos, info, defer, &event);
         }
     }
 
