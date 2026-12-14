@@ -313,4 +313,3 @@ Add rows here as new questions come up, then move them into a section above once
 |---|---|
 | Are users in a system shortcut's `editRoles` trusted to change what capture's rules match, or should changing a system shortcut's values be admin-only? | Today editors can change the values. |
 | Should Parliament's dashboard and issues need `parliamentUser`? Today any logged-in user can read them, whatever their roles. | Today: any login. |
-| Featherprint checks the user's own `timeLimit` but not one that comes from a role (`apiFeatherprint.js` reads `user.timeLimit`, not `getTimeLimit()`). | A bug to fix; time limit is not a security control. |
