@@ -897,6 +897,8 @@ LOCAL void arkime_rules_candidates_port(GArray *cands, const ArkimeRulesGuards_t
     }
 }
 /******************************************************************************/
+LOCAL GArray *candBufs[ARKIME_RULE_TYPE_NUM][ARKIME_MAX_PACKET_THREADS];
+
 /* The rule numbers of a stage that could match the session, in file order. NULL when
  * no rule of the stage has guards, then every rule runs. */
 LOCAL const GArray *arkime_rules_candidates(const ArkimeRulesGuards_t *g, const ArkimeSession_t *session, GArray **buf)
@@ -2319,8 +2321,7 @@ void arkime_rules_run_session_setup(ArkimeSession_t *session, ArkimePacket_t *pa
 {
     const ArkimeRulesInfo_t *info = ARKIME_THREAD_ATOMIC_LOAD(current);
     const GPtrArray *rules = info->rules[ARKIME_RULE_TYPE_SESSION_SETUP];
-    static __thread GArray *buf;
-    const GArray *cands = arkime_rules_candidates(info->guards[ARKIME_RULE_TYPE_SESSION_SETUP], session, &buf);
+    const GArray *cands = arkime_rules_candidates(info->guards[ARKIME_RULE_TYPE_SESSION_SETUP], session, &candBufs[ARKIME_RULE_TYPE_SESSION_SETUP][session->thread]);
     const guint n = cands ? cands->len : rules->len;
     for (guint c = 0; c < n; c++) {
         ArkimeRule_t *rule = g_ptr_array_index(rules, cands ? g_array_index(cands, uint32_t, c) : c);
@@ -2343,8 +2344,7 @@ void arkime_rules_run_after_classify(ArkimeSession_t *session)
 {
     const ArkimeRulesInfo_t *info = ARKIME_THREAD_ATOMIC_LOAD(current);
     const GPtrArray *rules = info->rules[ARKIME_RULE_TYPE_AFTER_CLASSIFY];
-    static __thread GArray *buf;
-    const GArray *cands = arkime_rules_candidates(info->guards[ARKIME_RULE_TYPE_AFTER_CLASSIFY], session, &buf);
+    const GArray *cands = arkime_rules_candidates(info->guards[ARKIME_RULE_TYPE_AFTER_CLASSIFY], session, &candBufs[ARKIME_RULE_TYPE_AFTER_CLASSIFY][session->thread]);
     const guint n = cands ? cands->len : rules->len;
     for (guint c = 0; c < n; c++) {
         ArkimeRule_t *rule = g_ptr_array_index(rules, cands ? g_array_index(cands, uint32_t, c) : c);
@@ -2358,8 +2358,7 @@ void arkime_rules_run_before_save(ArkimeSession_t *session, int final)
     final = 1 << final;
     const ArkimeRulesInfo_t *info = ARKIME_THREAD_ATOMIC_LOAD(current);
     const GPtrArray *rules = info->rules[ARKIME_RULE_TYPE_BEFORE_SAVE];
-    static __thread GArray *buf;
-    const GArray *cands = arkime_rules_candidates(info->guards[ARKIME_RULE_TYPE_BEFORE_SAVE], session, &buf);
+    const GArray *cands = arkime_rules_candidates(info->guards[ARKIME_RULE_TYPE_BEFORE_SAVE], session, &candBufs[ARKIME_RULE_TYPE_BEFORE_SAVE][session->thread]);
     const guint n = cands ? cands->len : rules->len;
     for (guint c = 0; c < n; c++) {
         ArkimeRule_t *rule = g_ptr_array_index(rules, cands ? g_array_index(cands, uint32_t, c) : c);
@@ -2504,4 +2503,10 @@ void arkime_rules_exit()
     g_strfreev(disabledDetections);
     if (sigmaConfigFields)
         g_hash_table_destroy(sigmaConfigFields);
+    for (int t = 0; t < ARKIME_RULE_TYPE_NUM; t++) {
+        for (int i = 0; i < ARKIME_MAX_PACKET_THREADS; i++) {
+            if (candBufs[t][i])
+                g_array_free(candBufs[t][i], TRUE);
+        }
+    }
 }

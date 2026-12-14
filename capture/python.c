@@ -10,6 +10,7 @@ void arkime_python_init() {}
 void arkime_python_exit() {}
 #else
 #include "arkime.h"
+#define PY_SSIZE_T_CLEAN
 #include "Python.h"
 #include <arpa/inet.h>
 #include <sys/socket.h>

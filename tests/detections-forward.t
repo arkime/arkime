@@ -3,14 +3,20 @@
 #
 # The central detections forwarder, the test viewer sends to mini-wise-source.js's webhook
 # recorder, both its webhook and a Slack notifier, see [test] in config.test.ini
-use Test::More tests => 25;
 use ArkimeTest;
+use Test::More;
 use JSON;
 use LWP::UserAgent;
 use Time::HiRes qw(time sleep);
 use strict;
 
-my $index = "tests_detections_v1-fwdtest";
+# The test writes its records straight to Elasticsearch, the viewer can't write detections
+plan skip_all => "the detections aren't in Elasticsearch" if ($ArkimeTest::clusterDbNonES || $ArkimeTest::noEs);
+plan tests => 25;
+
+# tests.pl --splitprefix gives the cluster db indices <prefix>cl_
+my $prefix = $ENV{ARKIME_TEST_SPLIT} ? "testscl_" : "tests_";
+my $index = "${prefix}detections_v1-fwdtest";
 my $hooks = "http://127.0.0.1:9997/webhook";
 my $ua = LWP::UserAgent->new(timeout => 10);
 
@@ -61,7 +67,7 @@ sub iso {
 }
 
 # A record like the ones capture writes, from one the test pcaps raised
-my $template = esGet("/tests_detections_v1-*/_search?size=1&q=rule.id:test.telnet")->{hits}->{hits}->[0]->{_source};
+my $template = esGet("/${prefix}detections_v1-*/_search?size=1&q=rule.id:test.telnet")->{hits}->{hits}->[0]->{_source};
 sub record {
     my ($id, $severity, $created, $updated, $count) = @_;
     my %doc = %{$template};
@@ -109,6 +115,8 @@ is($posts->[0]->{headers}->{authorization}, "Bearer fwdtest", "webhook: sends th
 is($posts->[0]->{headers}->{"content-type"}, "application/json", "webhook: json");
 
 ### A record updated again before the forwarder first sees it is still notified, once
+# Created after the last run's notifier cursor
+sleep(0.1);
 put("fwdtest-repeat", 1, now() - 50, now() + 2000, 3);
 forward();
 is(scalar @{forwarded()}, 0, "lag: not forwarded until its update is in the window");

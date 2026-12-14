@@ -10,6 +10,7 @@
 #include "arkime.h"
 #include <inttypes.h>
 #include <math.h>
+#include <sys/socket.h>
 #include <arpa/inet.h>
 #include <sys/stat.h>
 #include <uuid/uuid.h>

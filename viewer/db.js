@@ -1336,6 +1336,8 @@ Db.updateLocalShortcuts = async () => {
   // ES sessions queries read every shortcut from the local copy, which is also capture's when the cluster db is that ES
   const localSync = internals.info.usersHost && internals.info.host !== internals.info.usersHost &&
     (internals.sessionsImpl === internals.esImpl || sharedES);
+  // A cluster db with its own prefix has its own lookups even in the same ES
+  const clusterSync = !sharedES || internals.clusterPrefix !== internals.prefix;
 
   if (shortcutsSync) {
     shortcutsResync = true;
@@ -1345,7 +1347,7 @@ Db.updateLocalShortcuts = async () => {
     try {
       do {
         shortcutsResync = false;
-        await syncShortcuts(localSync, sharedES);
+        await syncShortcuts(localSync, clusterSync);
       } while (shortcutsResync);
     } finally {
       shortcutsSync = null;
@@ -1354,7 +1356,7 @@ Db.updateLocalShortcuts = async () => {
   return shortcutsSync;
 };
 
-async function syncShortcuts (localSync, sharedES) {
+async function syncShortcuts (localSync, clusterSync) {
   try {
     // fetch the version of the users backend shortcuts to check if the copies are up to date
     const version = await getShortcutsVersion();
@@ -1363,7 +1365,7 @@ async function syncShortcuts (localSync, sharedES) {
       internals.localShortcutsVersion = version;
     }
     // Otherwise capture reads the system ones from their own copy in the cluster db
-    if (!sharedES && version !== internals.clusterShortcutsVersion) {
+    if (clusterSync && version !== internals.clusterShortcutsVersion) {
       await internals.clusterImpl.syncSystemShortcuts(await internals.usersImpl.getAllShortcuts());
       internals.clusterShortcutsVersion = version;
     }

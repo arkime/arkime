@@ -122,7 +122,8 @@ class DbClusterImpl {
       this[collName] = conn.collection(collName, options(collName, collName === 'files' ? { checkMapping: true } : {}));
     }
 
-    this.lookups = conn.collection('lookups', options('lookups'));
+    // capture reads the system shortcuts with the cluster prefix, the sessions prefix lookups is the ES terms lookup copy
+    this.lookups = conn.collection('lookups', options('lookups', { index: prefix + 'lookups' }));
     this.#hunts = conn.collection('hunts', options('hunts'));
     this.#queries = conn.collection('queries', options('queries'));
     this.#history = conn.collection('history', options('history', {
