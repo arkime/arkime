@@ -1677,6 +1677,10 @@ watch(maximizedId, (id) => {
 watch(() => summary.value?.fields?.map(f => f.id), (ids) => {
   if (maximizedId.value && !ids?.includes(maximizedId.value)) { toggleMaximize(maximizedId.value); }
 });
+// dashboards reuse widget ids (w0, w1, ...), so another one's widget would take it over
+watch(() => route.query.dashboard, () => {
+  if (maximizedId.value) { toggleMaximize(maximizedId.value); }
+});
 
 // A copy of a widget, right after it (its menu's Duplicate), with its own id.
 // Not a control's: two controls can't set the same variable
