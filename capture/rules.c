@@ -212,6 +212,7 @@ LOCAL YamlNode_t *arkime_rules_parser_add_node(YamlNode_t *parent, char *key, ch
 }
 /******************************************************************************/
 LOCAL GHashTable *loadDetectFiles; // detection id to the rules file that defined it, during one load
+LOCAL GHashTable *loadDetectDefs;  // detection id to the distinct definitions of its rules not tuned off, during one load
 LOCAL gboolean yamlSoft; // a parse error logs instead of exiting, for files reread while running
 
 LOCAL YamlNode_t *arkime_rules_parser_parse_yaml(char *filename, YamlNode_t *parent, yaml_parser_t *parser, gboolean sequence, gboolean expand)
@@ -647,7 +648,58 @@ LOCAL void arkime_rules_load_triggers(ArkimeRule_t *rule)
     }
 }
 /******************************************************************************/
-LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
+#define ARKIME_RULES_DEFINITION_MAX 4096
+// Every record carries the definition, so a long one is cut on a UTF-8 boundary
+LOCAL char *arkime_rules_definition_cap(char *def)
+{
+    if (strlen(def) <= ARKIME_RULES_DEFINITION_MAX)
+        return def;
+    int len = ARKIME_RULES_DEFINITION_MAX;
+    while (len > 0 && ((unsigned char)def[len] & 0xc0) == 0x80)
+        len--;
+    char *cut = g_strdup_printf("%.*s...", len, def);
+    g_free(def);
+    return cut;
+}
+/******************************************************************************/
+// What the rule matches on, saved with its detection records for the viewer to show
+LOCAL char *arkime_rules_definition(const char *bpf, const GPtrArray *fields, const char *expression)
+{
+    if (expression)
+        return arkime_rules_definition_cap(g_strstrip(g_strdup(expression)));
+    if (bpf)
+        return arkime_rules_definition_cap(g_strdup_printf("bpf: %s", bpf));
+
+    GString *def = g_string_new(NULL);
+    for (int i = 0; fields && i < (int)fields->len; i++) {
+        const YamlNode_t *node = g_ptr_array_index(fields, i);
+        g_string_append_printf(def, "%s%s: ", def->len ? "\n" : "", node->key);
+        if (node->value) {
+            g_string_append(def, node->value);
+        } else {
+            for (int j = 0; node->values && j < (int)node->values->len; j++) {
+                const YamlNode_t *fnode = g_ptr_array_index(node->values, j);
+                g_string_append_printf(def, "%s%s", j ? ", " : "", fnode->key);
+            }
+        }
+    }
+    return arkime_rules_definition_cap(g_string_free(def, FALSE));
+}
+/******************************************************************************/
+// Every rule raising a detection gives it the same definitions, so a reload with no change rebuilds nothing
+LOCAL char *arkime_rules_detect_definition(const char *ruleId)
+{
+    const GPtrArray *defs = g_hash_table_lookup(loadDetectDefs, ruleId);
+    if (!defs)
+        return NULL;
+    GString *joined = g_string_new(NULL);
+    for (guint i = 0; i < defs->len; i++)
+        g_string_append_printf(joined, "%s%s", i ? "\n---\n" : "", (char *)g_ptr_array_index(defs, i));
+    return arkime_rules_definition_cap(g_string_free(joined, FALSE));
+}
+/******************************************************************************/
+// collect only gathers each detection's definitions, a second pass loads the rules
+LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent, gboolean collect)
 {
     const char *name = arkime_rules_parser_get_value(parent, "name");
     if (!name)
@@ -667,10 +719,21 @@ LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
     if ((bpf && fields) || (bpf && expression) || (fields && expression))
         CONFIGEXIT("%s: Only one of bpf, fields, or expressions can be set for rule '%s'", filename, name);
 
+    for (int i = 0; fields && i < (int)fields->len; i++) {
+        const YamlNode_t *node = g_ptr_array_index(fields, i);
+        if (node->value == YAML_NODE_SEQUENCE_VALUE)
+            CONFIGEXIT("%s: fields for rule '%s' must be field: values, %s isn't", filename, name, node->key);
+    }
+
     GPtrArray  *ops = arkime_rules_parser_get_values(parent, "ops");
     GPtrArray  *detect = arkime_rules_parser_get_values(parent, "detect");
     if (!ops && !detect)
         CONFIGEXIT("%s: ops or detect required for rule '%s'", filename, name);
+    for (int i = 0; ops && i < (int)ops->len; i++) {
+        const YamlNode_t *node = g_ptr_array_index(ops, i);
+        if (!node->value || node->value == YAML_NODE_SEQUENCE_VALUE)
+            CONFIGEXIT("%s: ops for rule '%s' must be field: value, %s isn't", filename, name, node->key);
+    }
 
     char *log = arkime_rules_parser_get_value(parent, "log");
 
@@ -709,12 +772,17 @@ LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
         CONFIGEXIT("%s: Unknown when '%s'", filename, when);
     }
 
+    if (collect && !detect)
+        return;
+
     // Sigma rules carry their Sigma metadata for tuning to match on
-    const ArkimeDetectionSource_t src = {
+    char *definition = detect ? arkime_rules_definition(bpf, fields, expression) : NULL;
+    ArkimeDetectionSource_t src = {
         filename,
         arkime_rules_parser_get_value(parent, "sigma-level"),
         arkime_rules_parser_get_value(parent, "sigma-status"),
-        arkime_rules_parser_get_value(parent, "sigma-tags")
+        arkime_rules_parser_get_value(parent, "sigma-tags"),
+        definition
     };
     GString    *spec = NULL;
     char       *ruleId = NULL;
@@ -751,7 +819,7 @@ LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
         }
 
         // Several files can raise one detection, tuning by file: then only knows the last one's
-        if (loadDetectFiles) {
+        if (loadDetectFiles && !collect) {
             const char *other = g_hash_table_lookup(loadDetectFiles, ruleId);
             if (!other)
                 g_hash_table_insert(loadDetectFiles, g_strdup(ruleId), g_strdup(filename));
@@ -765,10 +833,38 @@ LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
         // shared detection keeps the rules that weren't turned off. One whose only job is the
         // detection isn't compiled, the detection is still defined so tuning can turn it back on.
         detectOff = arkime_detection_tuned_off(ruleId, spec->str, &src);
+
+        // Rules sharing a detection show every definition, one tuned off adds none
+        if (collect) {
+            if (!detectOff && definition) {
+                GPtrArray *defs = g_hash_table_lookup(loadDetectDefs, ruleId);
+                if (!defs) {
+                    defs = g_ptr_array_new_with_free_func(g_free);
+                    g_hash_table_insert(loadDetectDefs, g_strdup(ruleId), defs);
+                }
+                guint d = 0;
+                while (d < defs->len && strcmp(g_ptr_array_index(defs, d), definition) != 0)
+                    d++;
+                if (d == defs->len)
+                    g_ptr_array_add(defs, g_strdup(definition));
+            }
+            g_free(ruleId);
+            g_string_free(spec, TRUE);
+            g_free(definition);
+            return;
+        }
+        char *def = loadDetectDefs ? arkime_rules_detect_definition(ruleId) : NULL;
+        if (def) {
+            g_free(definition);
+            definition = def;
+            src.definition = definition;
+        }
+
         if (detectOff && !ops && !(log && strcasecmp(log, "true") == 0)) {
             arkime_detection_define_rules(ruleId, spec->str, &src);
             g_free(ruleId);
             g_string_free(spec, TRUE);
+            g_free(definition);
             return;
         }
     }
@@ -850,6 +946,7 @@ LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
         rule->detectMessage = g_strdup(detectMessage);
         g_free(ruleId);
         g_string_free(spec, TRUE);
+        g_free(definition);
     }
 
     arkime_field_ops_init(&rule->ops, ops ? ops->len : 0, ARKIME_FIELD_OPS_FLAGS_COPY);
@@ -2828,6 +2925,7 @@ LOCAL void arkime_rules_load(char **names)
     }
 
     loadDetectFiles = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    loadDetectDefs = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, (GDestroyNotify)g_ptr_array_unref);
 
     // Read all the rule files, later files override earlier ones by rule name
     GPtrArray *parents = g_ptr_array_new();
@@ -2902,15 +3000,21 @@ LOCAL void arkime_rules_load(char **names)
     if (sigmaSkipped)
         LOG("Loaded %d Sigma rules, skipped %d%s", sigmaLoaded, sigmaSkipped, config.debug ? "" : ", run with --debug to see why");
 
-    // Now load the rules that survived
+    // Now load the rules that survived, after gathering the definitions of each detection
+    for (guint p = 0; p < pending->len; p++) {
+        const ArkimeRulePending_t *rp = g_ptr_array_index(pending, p);
+        arkime_rules_parser_load_rule(rp->filename, rp->node, TRUE);
+    }
     for (guint p = 0; p < pending->len; p++) {
         ArkimeRulePending_t *rp = g_ptr_array_index(pending, p);
-        arkime_rules_parser_load_rule(rp->filename, rp->node);
+        arkime_rules_parser_load_rule(rp->filename, rp->node, FALSE);
         ARKIME_TYPE_FREE(ArkimeRulePending_t, rp);
     }
     g_ptr_array_free(pending, TRUE);
     g_hash_table_destroy(loadDetectFiles);
     loadDetectFiles = NULL;
+    g_hash_table_destroy(loadDetectDefs);
+    loadDetectDefs = NULL;
     arkime_rulesv2_share_end();
 
     for (guint p = 0; p < parents->len; p++)

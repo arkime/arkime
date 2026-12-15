@@ -88,8 +88,12 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - Detections can be the start page in Settings, users who can't see detections start on Sessions
   - #4585 History search is an expression with autocomplete, api == /api/sessions && query.time > 1000, plain text still finds the expression, user, API or view, == EXISTS! replaces the Exists checkboxes and columns resize
   - turnOffGraphDays=-1 never turns off the graph and map, even for All
+  - #4586 New Needs Tuning detection status, for detections whose rule needs work, search it with status == tuning
+  - #4586 The Detections By Rule columns sort when their header is clicked
+  - #4586 An expanded detection shows the definition of the rule that raised it, the expression, fields or bpf from its rules file
 ## db.pl
   - #4580 db.pl expire deletes detections older than --detections weeks, default 13
+  - #4586 New detections indices use best_compression, needs db.pl upgrade
 ## WISE
   - #4587 The WISE web page can't view or save a source file in the Arkime code directories or the sourcePath directory, or the config file
   - #4587 A source's hidden password or key isn't kept when its host changes on the WISE web page, type it again

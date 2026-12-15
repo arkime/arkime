@@ -10,7 +10,7 @@
 const WhereExpression = require('../common/whereExpression');
 
 const SEVERITIES = ['high', 'medium', 'low', 'info'];
-const STATUSES = ['new', 'escalated', 'archived'];
+const STATUSES = ['new', 'escalated', 'tuning', 'archived'];
 
 function severityValue (v) {
   const i = SEVERITIES.indexOf(v.toLowerCase());

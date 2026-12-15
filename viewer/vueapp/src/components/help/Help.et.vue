@@ -1133,17 +1133,17 @@ SPDX-License-Identifier: Apache-2.0
           <dt>Kirjed / Reegli järgi</dt>
           <dd>
             Kirjed loetleb iga kirje. Reegli järgi rühmitab need reegli kaupa koos kirjete arvu ja kogu loenduriga;
-            klõpsake reeglil, et näha selle kirjeid.
+            klõpsake reeglil, et näha selle kirjeid, või veeru päisel, et selle järgi sortida.
           </dd>
           <dt>Üksikasjad</dt>
           <dd>
-            Laiendage kirjet, et näha selle reeglit, reeglistikku, kategooriat, viiteid, haavatavusi, MITRE ATT&amp;CK tehnikaid,
+            Laiendage kirjet, et näha selle reeglit, reegli definitsiooni, reeglistikku, kategooriat, viiteid, haavatavusi, MITRE ATT&amp;CK tehnikaid,
             ulatust, identifikaatorit, Community ID-d, tõendeid ja triaaži ajalugu.
             „Kuva seansid“ avab Seansside lehe seanssidega, millel see tekkis, ja selle kõrval olev number näitab, mitu neid on.
           </dd>
           <dt>Triaaž</dt>
           <dd>
-            Valige kirjed ning eskaleerige, arhiveerige või märkige need uueks, soovi korral kommentaariga.
+            Valige kirjed ning eskaleerige, märkige häälestamist vajavaks, arhiveerige või märkige need uueks, soovi korral kommentaariga.
             Triaaž on kõigile ühine ja nõuab ühte rollidest <code>detectionsTriageRoles</code> (vaikimisi arkimeAdmin).
           </dd>
         </dl>
