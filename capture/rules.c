@@ -3141,10 +3141,10 @@ LOCAL void arkime_rules_lits_scan(ArkimeSession_t *session, int pos, const Arkim
 
     GString *folded = g_string_new(NULL);
     for (const char *v = value; *v;) {
-        if (memcmp(v, "\xE2\x84\xAA", 3) == 0) {
+        if (strncmp(v, "\xE2\x84\xAA", 3) == 0) {
             g_string_append_c(folded, 'k');
             v += 3;
-        } else if (memcmp(v, "\xC5\xBF", 2) == 0) {
+        } else if (strncmp(v, "\xC5\xBF", 2) == 0) {
             g_string_append_c(folded, 's');
             v += 2;
         } else {
