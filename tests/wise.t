@@ -1,5 +1,5 @@
 # WISE tests
-use Test::More tests => 253;
+use Test::More tests => 273;
 use ArkimeTest;
 use Cwd;
 use URI::Escape;
@@ -673,6 +673,9 @@ is(wiseSave(sub { $_[0]->{cache}->{type} = "sqlite"; $_[0]->{cache}->{sqliteFile
 eq_or_diff(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/new.csv", type => "ip"}; }), $wouldSave, "new file in trusted dir");
 ok(-f "$trustDir/new.csv", "new file created");
 unlink("$trustDir/new.csv");
+eq_or_diff(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/new.csv", type => "ip"}; $_[0]->{"file:new2"} = {file => "$trustDir/new.csv", type => "ip"}; }), $wouldSave, "two new sources with one new file");
+ok(-f "$trustDir/new.csv", "shared new file created");
+unlink("$trustDir/new.csv");
 eq_or_diff(wiseSave(sub { $_[0]->{"file:new"} = {file => "/etc/passwd", type => "ip"}; }), {success => JSON::false, text => "Section file:new file: /etc/passwd is not in a directory listed in the WISE trust file", i18n => "wise.config.trust.untrustedDir", i18nParams => {section => "file:new", key => "file", value => "/etc/passwd"}}, "file outside trusted dirs");
 is(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/../arkime-wise-trust/x.csv", type => "ip"}; })->{i18n}, "wise.config.trust.dotDot", "file with ..");
 is(wiseSave(sub { $_[0]->{"file:new"} = {file => "../tests/ip.wise", type => "ip"}; })->{i18n}, "wise.config.trust.notAbsolute", "relative file");
@@ -683,16 +686,38 @@ is(wiseSave(sub { $_[0]->{"file:ip"}->{file} = "/etc/hosts"; })->{i18n}, "wise.c
 
 # Hosts must be listed, the unchanged url:aws-ips host isn't and still saves above
 eq_or_diff(wiseSave(sub { $_[0]->{"url:new"} = {url => "https://localhost.evil.com/x", type => "ip"}; }), {success => JSON::false, text => "Section url:new url: localhost.evil.com is not a host listed in the WISE trust file", i18n => "wise.config.trust.untrustedHost", i18nParams => {section => "url:new", key => "url", value => "localhost.evil.com"}}, "localhost prefix isn't localhost");
-is(wiseSave(sub { $_[0]->{"url:new"} = {url => "http://evil.example\\\@localhost/", type => "ip"}; })->{i18nParams}->{value}, "evil.example", "backslash ends the host");
+is(wiseSave(sub { $_[0]->{"url:new"} = {url => "http://evil.example\\\@localhost/", type => "ip"}; })->{i18n}, "wise.config.trust.badValue", "backslash in the host");
 eq_or_diff(wiseSave(sub { $_[0]->{"url:new"} = {url => "https://feed.trusted.example/x.json", type => "ip"}; }), $wouldSave, "trusted domain");
 eq_or_diff(wiseSave(sub { $_[0]->{"url:new"} = {url => "http://10.10.3.4/x.json", type => "ip"}; }), $wouldSave, "trusted CIDR");
 is(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://evil.example"; })->{i18n}, "wise.config.trust.untrustedHost", "changed url of existing source");
 is(wiseSave(sub { $_[0]->{"splunk:test"}->{host} = "evil.example"; })->{i18n}, "wise.config.trust.untrustedHost", "changed host of existing source");
 
+# Only plain urls, hosts and ports, the clients parse anything else their own way
+is(wiseSave(sub { $_[0]->{"splunk:test"}->{port} = "8089\@evil.example:443"; })->{i18n}, "wise.config.trust.badValue", "port is only digits");
+is(wiseSave(sub { $_[0]->{"splunk:test"}->{host} = "localhost:x\@evil.example"; })->{i18n}, "wise.config.trust.badValue", "host is only host:port");
+is(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis-cluster://evil.example:6379:\@localhost/0"; })->{i18n}, "wise.config.trust.badValue", "redis-cluster password must start with :");
+is(wiseSave(sub { $_[0]->{cache}->{memcachedURL} = "memcached://localhost/x\@evil.example:11211"; })->{i18n}, "wise.config.trust.badValue", "no @ after the servers");
+is(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://localhost/x://usersElasticsearch/arkime_users/_doc/admin"; })->{i18n}, "wise.config.trust.badValue", "no second ://");
+is(wiseSave(sub { $_[0]->{"file:ip"}->{format} = "bad"; })->{i18n}, "wise.config.trust.badValue", "the field regex is checked");
+is(wiseSave(sub { $_[0]->{cache}->{memcachedURL} = "memcached://localhost/,evil.example:11211"; })->{i18n}, "wise.config.trust.badValue", "nothing after the memcached servers");
+is(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis-sentinel://a:b\@localhost,evil.example:26379:\@localhost/name/0"; })->{i18n}, "wise.config.trust.badValue", "only the first sentinel has a password");
+is(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis-sentinel://localhost/a:b\@evil.example/name/0"; })->{i18n}, "wise.config.trust.badValue", "sentinel password after the servers");
+is(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis-sentinel://localhost//redis-sentinel://evil.example/name/0"; })->{i18n}, "wise.config.trust.badValue", "second redis-sentinel url in the path");
+is(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis-sentinel://localhost,http://localhost/redis-sentinel://evil.example/name/0"; })->{i18n}, "wise.config.trust.badValue", "redis-sentinel url in a url list");
+is(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis-cluster://localhost/x/redis-cluster://evil.example/0"; })->{i18n}, "wise.config.trust.badValue", "second redis-cluster url in the path");
+is(wiseSave(sub { $_[0]->{cache}->{memcachedURL} = "memcached://localhost,http://localhost/,evil.example:11211"; })->{i18n}, "wise.config.trust.badValue", "memcached server after a url list");
+eq_or_diff(wiseSave(sub { $_[0]->{"url:new"} = {url => "http://localhost/feed?user=me\@example.com&next=https://localhost/x", type => "ip"}; }), $wouldSave, "http query can have @ and ://");
+
+# A scraped url is checked as prefix + match + suffix
+is(wiseSave(sub { $_[0]->{"url:aws-ips"}->{urlScrapeRedirect} = ".*"; $_[0]->{"url:aws-ips"}->{urlScrapePrefix} = "http://"; $_[0]->{"url:aws-ips"}->{urlScrapeSuffix} = "evil.example/x"; })->{i18n}, "wise.config.trust.untrustedHost", "url scrape suffix can't pick the host");
+is(wiseSave(sub { $_[0]->{"url:aws-ips"}->{urlScrapeRedirect} = "http://"; $_[0]->{"url:aws-ips"}->{urlScrapeSuffix} = "evil.example/x"; })->{i18n}, "wise.config.trust.badValue", "url scrape suffix without a prefix can't pick the host");
+eq_or_diff(wiseSave(sub { $_[0]->{"url:aws-ips"}->{urlScrapeRedirect} = "https://[^\"]*"; $_[0]->{"url:aws-ips"}->{urlScrapeSuffix} = "?raw=1"; }), $wouldSave, "url scrape suffix without a prefix can add a query");
+
 # A hidden secret is never sent to a new host
 eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://other.trusted.example"; }), {success => JSON::false, text => "Section misp:test has a new host, so type key again", i18n => "wise.config.trust.retypeSecret", i18nParams => {section => "misp:test", keys => "key"}}, "new host needs the key again");
 eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://other.trusted.example"; $_[0]->{"misp:test"}->{key} = "newkey"; }), $wouldSave, "new host with the key typed");
 eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{insecure} = "false"; }), $wouldSave, "insecure change on a trusted host");
+eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://localhost:9998/other"; }), $wouldSave, "new path on the same host keeps the key");
 
 # A new CA or client cert needs every host of the source trusted
 is(wiseSave(sub { $_[0]->{"url:aws-ips"}->{clientCert} = "$trustDir/x.crt"; $_[0]->{"url:aws-ips"}->{clientKey} = "$trustDir/x.key"; })->{i18n}, "wise.config.trust.untrustedHost", "client cert for an untrusted host");

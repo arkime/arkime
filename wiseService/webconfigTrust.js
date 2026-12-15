@@ -36,6 +36,17 @@ const MESSAGES = {
   badValue: 'Section {section} {key}: {value} is not a valid value'
 };
 
+// memjs and the redis-sentinel and redis-cluster clients take these urls apart
+// with their own unanchored splits and regexes, so only these exact forms are
+// allowed, no @ , / \\ ? or # in a password
+const SERVER = String.raw`(?:\[[0-9a-fA-F:.]+\]|[a-zA-Z0-9_.-]+)(?::[0-9]{1,5})?`;
+const USERINFO = String.raw`[^@,/\\?#]`;
+const STRICT_URLS = {
+  memcached: new RegExp(String.raw`^memcached://(?:${USERINFO}*@)?${SERVER}(?:,(?:${USERINFO}*@)?${SERVER})*$`),
+  'redis-sentinel': new RegExp(String.raw`^redis-sentinel://(?:[^:@,/\\?#]*:${USERINFO}*@)?${SERVER}(?:,${SERVER})*/[^/@:]+/[0-9]+(?:/[^/@:]+)?$`),
+  'redis-cluster': new RegExp(String.raw`^redis-cluster://(?::${USERINFO}+@)?${SERVER}(?:,${SERVER})*/[0-9]+(?:/[^/@:]+)?$`)
+};
+
 class WebConfigTrust {
   static #hosts = new Set(); // exact names, lowercase
   static #domains = []; // '.example.com' from *.example.com
@@ -173,7 +184,7 @@ class WebConfigTrust {
   // ----------------------------------------------------------------------------
   /**
    * Check a value the web page set for a field
-   * @param {string} kind - url, host or path
+   * @param {string} kind - url, host, port or path
    * @param {*} value - the new value
    * @returns {object|undefined} undefined when allowed, else {code, value}
    */
@@ -194,11 +205,38 @@ class WebConfigTrust {
       return WebConfigTrust.#checkUrl(value);
     case 'host':
       return WebConfigTrust.#checkHosts(value, value.split(/[,;\s]+/).filter(h => h !== ''));
+    case 'port':
+      // Clients build host + ':' + port, so anything but digits could change the host
+      return /^[0-9]{1,5}$/.test(value) ? undefined : { code: 'badValue', value };
     case 'path':
       return WebConfigTrust.#checkPath(value);
     default:
       return { code: 'badValue', value };
     }
+  }
+
+  // ----------------------------------------------------------------------------
+  /**
+   * Where a value sends requests, to tell if a change is a new host or just a new
+   * path on the same one: the scheme and host:port of each, or the file path
+   * @param {string} kind - url, host, port or path
+   * @param {*} value - the value
+   * @returns {string} the same string for two values that go to the same places
+   */
+  static endpoints (kind, value) {
+    if (value === undefined || value === null) { return ''; }
+    value = String(value).trim();
+    if (kind === 'host') { return value.split(/[,;\s]+/).filter(h => h !== '').map(h => h.toLowerCase()).sort().join(','); }
+    if (kind !== 'url') { return value; }
+
+    const urls = value.split(/,(?=\s*[a-z][a-z0-9+.-]*:\/\/)/i);
+    return urls.map((url) => {
+      const match = url.trim().match(/^([a-z][a-z0-9+.-]*):\/\/(.*)$/is);
+      if (!match || match[1].toLowerCase() === 'file' || match[1].toLowerCase() === 'sqlite') { return url.trim(); }
+      const authority = match[2].split('/')[0];
+      const hosts = authority.split(',').map(hp => hp.slice(hp.lastIndexOf('@') + 1).toLowerCase()).sort();
+      return `${match[1].toLowerCase()}://${hosts.join(',')}`;
+    }).sort().join(' ');
   }
 
   // ----------------------------------------------------------------------------
@@ -285,23 +323,35 @@ class WebConfigTrust {
     if (/[\x00-\x20\x7f]/.test(value)) {
       return { code: 'badValue', value };
     }
+    // An elasticsearch url with ://usersElasticsearch reads the users db with its password
+    if (/:\/\/userselasticsearch/i.test(value)) {
+      return { code: 'badValue', value };
+    }
     if (value.toLowerCase().startsWith('file://')) {
       return WebConfigTrust.#checkPath(value.slice(7));
     }
 
     const match = value.match(/^([a-z][a-z0-9+.-]*):\/\/(.*)$/is);
     if (!match) {
-      if (value.startsWith('//')) {
-        return WebConfigTrust.#checkHosts(value, WebConfigTrust.#authorityHosts(value.slice(2)));
-      }
-      if (value.startsWith('/') || value.startsWith('.')) {
+      if (!value.startsWith('//') && (value.startsWith('/') || value.startsWith('.'))) {
         return WebConfigTrust.#checkPath(value);
       }
-      return WebConfigTrust.#checkHosts(value, WebConfigTrust.#authorityHosts(value));
+      const servers = WebConfigTrust.#authorityHosts(value.startsWith('//') ? value.slice(2) : value);
+      return servers === undefined ? { code: 'badValue', value } : WebConfigTrust.#checkHosts(value, servers);
     }
 
     if (match[1].toLowerCase() === 'sqlite') {
       return WebConfigTrust.#checkPath(match[2]);
+    }
+
+    // Before the comma list split, memjs splits the whole url on , itself
+    const strict = STRICT_URLS[match[1].toLowerCase()];
+    if (strict) {
+      if (!strict.test(value)) {
+        return { code: 'badValue', value };
+      }
+      const servers = match[2].split('/')[0].split(',').map(server => server.slice(server.lastIndexOf('@') + 1));
+      return WebConfigTrust.#checkHosts(value, servers);
     }
 
     // A comma separated list of urls, like http://es1:9200,http://es2:9200
@@ -314,21 +364,40 @@ class WebConfigTrust {
       return;
     }
 
-    return WebConfigTrust.#checkHosts(value, WebConfigTrust.#authorityHosts(match[2]));
+    const hosts = WebConfigTrust.#authorityHosts(match[2]);
+    if (hosts === undefined) {
+      return { code: 'badValue', value };
+    }
+    return WebConfigTrust.#checkHosts(value, hosts);
   }
 
   // ----------------------------------------------------------------------------
-  // The hosts of a url after the scheme://, without user:password@ and port.
-  // A comma list of hosts, like memcached and redis-sentinel use, gives each,
-  // and each may have its own user:password@, like memcached.
+  // The host[:port] of each server of a url after the scheme://, without the
+  // user:password@, these clients parse urls the normal way so / ? or # ends
+  // the servers. A \\ in them or two @ in one is refused, undefined.
   static #authorityHosts (rest) {
-    // WHATWG urls treat a backslash like / for http, so it ends the host too
-    let end = rest.search(/[/\\?#]/);
+    let end = rest.search(/[/?#]/);
     if (end === -1) { end = rest.length; }
-    return rest.slice(0, end).split(',').map((hostPort) => {
-      const at = hostPort.lastIndexOf('@');
-      return (at === -1 ? hostPort : hostPort.slice(at + 1)).trim();
-    });
+    const authority = rest.slice(0, end);
+    if (authority.includes('\\')) { return undefined; }
+
+    const hosts = [];
+    for (const server of authority.split(',')) {
+      const parts = server.split('@');
+      if (parts.length > 2) { return undefined; }
+      hosts.push(parts[parts.length - 1]);
+    }
+    return hosts;
+  }
+
+  // ----------------------------------------------------------------------------
+  // host, host:port, [ipv6], [ipv6]:port or a bare ipv6, the host or undefined
+  static #hostOf (hostPort) {
+    let match = hostPort.match(/^\[([0-9a-f:.]+)\](?::[0-9]{1,5})?$/i);
+    if (match) { return net.isIPv6(match[1]) ? match[1] : undefined; }
+    if (net.isIPv6(hostPort)) { return hostPort; }
+    match = hostPort.match(/^([a-z0-9_]([a-z0-9_.-]*[a-z0-9_])?\.?)(?::[0-9]{1,5})?$/i);
+    return match ? match[1] : undefined;
   }
 
   // ----------------------------------------------------------------------------
@@ -337,22 +406,16 @@ class WebConfigTrust {
       return { code: 'noHost', value };
     }
     for (const hostPort of hosts) {
-      let host;
-      if (hostPort.startsWith('[')) {
-        host = hostPort.slice(1, hostPort.indexOf(']'));
-      } else if ((hostPort.match(/:/g) ?? []).length > 1) {
-        host = hostPort; // IPv6 without brackets or port
-      } else {
-        host = hostPort.split(':')[0];
-      }
-      host = host.trim().toLowerCase().replace(/\.$/, '');
-      if (host === '') {
+      if (hostPort === '' || (hostPort.startsWith(':') && !net.isIPv6(hostPort))) {
         return { code: 'noHost', value };
       }
-      // Only plain names and IPs, a %-encoded or odd host may not be what it looks like
-      if (net.isIP(host) === 0 && !/^[a-z0-9_]([a-z0-9_.-]*[a-z0-9_])?$/.test(host)) {
-        return { code: 'untrustedHost', value: host };
+      // Only plain names and IPs with a numeric port, anything else may not be
+      // the host a client ends up using
+      let host = WebConfigTrust.#hostOf(hostPort);
+      if (host === undefined) {
+        return { code: 'badValue', value };
       }
+      host = host.toLowerCase().replace(/\.$/, '');
       if (!WebConfigTrust.#hostTrusted(host)) {
         return { code: 'untrustedHost', value: host };
       }

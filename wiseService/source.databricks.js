@@ -204,7 +204,7 @@ exports.initSource = function (api) {
       { name: 'type', required: true, help: 'The wise query type this source supports' },
       { name: 'tags', required: false, help: 'Comma separated list of tags to set for matches', regex: '^[-a-z0-9,]+' },
       { name: 'host', kind: 'host', required: true, help: 'The Databricks hostname' },
-      { name: 'port', required: false, help: 'The Databricks port (defaults to 443)' },
+      { name: 'port', kind: 'port', required: false, help: 'The Databricks port (defaults to 443)' },
       { name: 'path', required: true, help: 'The Databricks path' },
       { name: 'token', required: true, password: true, help: 'The Databricks token' },
       { name: 'insecure', kind: 'tls', required: false, regex: '^(true|false)$', help: 'Set to true to disable TLS certificate verification' },

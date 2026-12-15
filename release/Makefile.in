@@ -10,7 +10,7 @@ check:
 install:
 	$(INSTALL) README.txt $(DESTDIR)@prefix@
 	$(INSTALL) ../LICENSE $(DESTDIR)@prefix@
-	@mkdir -p $(etcdir) $(DESTDIR)@prefix@/logs
+	@mkdir -p $(etcdir) $(etcdir)/wise $(DESTDIR)@prefix@/logs
 	$(INSTALL) config.ini.sample $(etcdir)/
 	$(INSTALL) wise.ini.sample $(etcdir)/
 	$(INSTALL) cont3xt.ini.sample $(etcdir)/

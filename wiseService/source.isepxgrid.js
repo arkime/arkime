@@ -635,10 +635,10 @@ exports.initSource = function (api) {
     cacheable: false,
     fields: [
       { name: 'host', kind: 'host', required: true, help: 'ISE pxGrid node hostname' },
-      { name: 'port', required: false, help: 'pxGrid port (default 8910)' },
-      { name: 'certFile', kind: 'path', required: true, help: 'Path to mTLS client cert PEM' },
-      { name: 'keyFile', kind: 'path', required: true, help: 'Path to mTLS client key PEM' },
-      { name: 'caFile', kind: 'path', required: false, help: 'Path to ISE CA cert for server verification' },
+      { name: 'port', kind: 'port', required: false, help: 'pxGrid port (default 8910)' },
+      { name: 'certFile', kind: 'path', tlsCredential: true, required: true, help: 'Path to mTLS client cert PEM' },
+      { name: 'keyFile', kind: 'path', tlsCredential: true, required: true, help: 'Path to mTLS client key PEM' },
+      { name: 'caFile', kind: 'path', tlsCredential: true, required: false, help: 'Path to ISE CA cert for server verification' },
       { name: 'nodeName', required: true, help: 'pxGrid account name' },
       { name: 'cacheAgeMin', required: false, help: 'How often (minutes) to fully refresh the session cache from ISE getSessions. Default: 1440 (24h).' },
       { name: 'logEvents', required: false, help: 'Set to true to log each STOMP session ADD/UPDATE/REMOVE event to the WISE log. Default: false.' }

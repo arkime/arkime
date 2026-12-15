@@ -307,8 +307,9 @@ function pinMatches (code) {
 // Check authorization for config changes - supports both PIN code and TOTP
 function checkConfigCode (req, res, next) {
   const code = req.body?.configCode;
-  // Everyone is the same user in anonymous mode, so count by IP there
-  const failureKey = req.user?.userId && !Auth.isAnonymousMode() ? `user:${req.user.userId}` : `ip:${req.ip}`;
+  // Everyone is the same user in anonymous mode, so count by IP there, the
+  // socket's since X-Forwarded-For is whatever the client says
+  const failureKey = req.user?.userId && !Auth.isAnonymousMode() ? `user:${req.user.userId}` : `ip:${req.socket?.remoteAddress}`;
   const now = Date.now();
 
   const failures = codeFailures.get(failureKey);
@@ -596,6 +597,9 @@ class WISESourceAPI {
    * @property {string} [ifField] - Only show the field if the 'ifField' field is set and is equal to 'ifValue'
    * @property {string} [ifValue] - Only show the field if the 'ifValue' field is set and is equal to 'ifValue'
    * @property {string} [regex] - The value must match the regex to be considered valid
+   * @property {string} [kind] - What the web config checks a new value against the trust file as: url, host, port, path, urlPart (part of a url the source builds) or tls (turns off certificate checks)
+   * @property {boolean} [tlsCredential=false] - A CA, client cert or key, a new one needs every host of the section trusted
+   * @property {boolean} [webLocked=false] - Only the config file can change it, never the web config
    */
 
   /**
@@ -1868,7 +1872,7 @@ if (internals.webconfig) {
       console.log('Saving config sections', Object.keys(config).join(', '));
     }
 
-    const newFiles = [];
+    const newFiles = new Set(); // two new sources may share a new file
     for (const section in config) {
       const sectionType = section.split(':')[0];
       // hasOwn so a section named __proto__ doesn't find Object.prototype
@@ -1943,25 +1947,55 @@ if (internals.webconfig) {
         if (fieldDef(key) === undefined) { config[section][key] = structuredClone(stored[key]); }
       }
 
-      // A new url, host or path must be one the trust file lists. Turning off
-      // certificate checks, or a new CA or client cert, needs every host of
+      // The page checks a field's regex, but a request doesn't have to come from it
+      for (const key of changed) {
+        const regex = fieldDef(key)?.regex;
+        const value = config[section][key];
+        if (regex && value !== undefined && value !== null && value !== '' && !new RegExp(regex).test(String(value))) {
+          return res.send(WebConfigTrust.message({ code: 'badValue', value: String(value) }, section, key));
+        }
+      }
+
+      // A new url, host, port or path must be one the trust file lists. Turning
+      // off certificate checks, or a new CA or client cert, needs every host of
       // the section trusted.
-      const isHostKind = (field) => field?.kind === 'url' || field?.kind === 'host';
+      const isHostKind = (field) => ['url', 'host', 'port', 'urlPart'].includes(field?.kind);
+      // A new path on the same host isn't a new host
+      const newHost = (key) => {
+        const kind = fieldDef(key).kind;
+        return kind === 'urlPart' || WebConfigTrust.endpoints(kind, config[section][key]) !== WebConfigTrust.endpoints(kind, stored[key]);
+      };
       const tlsChanged = [...changed].some(key => fieldDef(key)?.kind === 'tls' || fieldDef(key)?.tlsCredential);
       let hostChanged = false;
       for (const field of configDef.fields) {
-        if (!isHostKind(field) && field.kind !== 'path') { continue; }
+        if (!['url', 'host', 'port', 'path'].includes(field.kind)) { continue; }
         if (!changed.has(field.name) && !(tlsChanged && isHostKind(field))) { continue; }
-        if (changed.has(field.name) && isHostKind(field)) { hostChanged = true; }
+        if (changed.has(field.name) && isHostKind(field) && newHost(field.name)) { hostChanged = true; }
         const err = WebConfigTrust.check(field.kind, config[section][field.name]);
         if (err) {
           return res.send(WebConfigTrust.message(err, section, field.name));
         }
       }
 
+      // A url source fetches urlScrapePrefix + what urlScrapeRedirect matched +
+      // urlScrapeSuffix, check that url with x for the match
+      if (configDef.fields.some(field => field.kind === 'urlPart' && changed.has(field.name))) {
+        hostChanged = true;
+        const prefix = config[section].urlScrapePrefix ?? '';
+        const suffix = config[section].urlScrapeSuffix ?? '';
+        // Without a prefix the match must be the whole url up to its path, so a
+        // suffix can only add a ? query or # fragment
+        const err = prefix !== ''
+          ? WebConfigTrust.check('url', `${prefix}x${suffix}`)
+          : (suffix !== '' && !/^[?#][^@\\]*$/.test(suffix) ? { code: 'badValue', value: suffix } : undefined);
+        if (err) {
+          return res.send(WebConfigTrust.message(err, section, prefix !== '' ? 'urlScrapePrefix' : 'urlScrapeSuffix'));
+        }
+      }
+
       // A secret the page kept hidden never goes to a new host, it has to be
       // typed again. A url that still has its old host keeps its own secret.
-      const atRisk = [...kept].filter(key => !isHostKind(fieldDef(key)) || changed.has(key));
+      const atRisk = [...kept].filter(key => !isHostKind(fieldDef(key)) || (changed.has(key) && newHost(key)));
       if (hostChanged && atRisk.length > 0) {
         const keys = atRisk.join(', ');
         return res.send({
@@ -1978,7 +2012,7 @@ if (internals.webconfig) {
         if (WebConfigTrust.isDenied(file)) {
           return res.send(WebConfigTrust.message({ code: 'deniedPath', value: file }, section, 'file'));
         }
-        newFiles.push(file);
+        newFiles.add(file);
       }
     }
 
@@ -1986,6 +2020,16 @@ if (internals.webconfig) {
     for (const [section, configDef] of Object.entries(internals.configDefs)) {
       if (configDef.fields.some(f => f.webLocked) && config[section] === undefined && ArkimeConfig.getSection(section) !== undefined) {
         config[section] = structuredClone(ArkimeConfig.getSection(section));
+      }
+    }
+
+    // Sections the page doesn't know, like right-click, stay what the config file has
+    for (const section of ArkimeConfig.getSections()) {
+      const stored = ArkimeConfig.getSection(section);
+      // an ini setting above the first [section] comes back as a string, not a section
+      if (!Object.hasOwn(internals.configDefs, section.split(':')[0]) && config[section] === undefined &&
+          typeof stored === 'object' && stored !== null && !Array.isArray(stored)) {
+        config[section] = structuredClone(stored);
       }
     }
 
@@ -2142,6 +2186,14 @@ async function buildConfigAndStart () {
       process.exit(1);
     }
     if (!cluster.isWorker) {
+      // A source's url, host or file setting without a kind isn't checked
+      for (const [defName, def] of Object.entries(internals.configDefs)) {
+        for (const field of def.fields) {
+          if (!field.kind && !field.webLocked && /(url|host|file|dir|servers|endpoint)$/i.test(field.name)) {
+            console.log(`WARNING - ${defName} ${field.name} has no kind, the web config can't check it against the trust file`);
+          }
+        }
+      }
       const trust = WebConfigTrust.describe();
       console.log(`Web config ${trust.fromFile ? `trust file ${trust.file}` : `defaults, no ${trust.file}`} - hosts: ${trust.hosts.join(', ') || 'none'} - dirs: ${trust.dirs.join(', ') || 'none'}`);
       if (trust.anything) {
