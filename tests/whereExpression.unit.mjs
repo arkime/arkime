@@ -128,7 +128,7 @@ describe('detections fields', () => {
     assert.throws(() => DetectionExpression.parse('severity == bogus'), /bogus is not a severity/);
     assert.throws(() => DetectionExpression.parse('port == -1'), /-1 is not a number/);
     assert.throws(() => DetectionExpression.parse('id == a*'), /only matches whole values/);
-    assert.throws(() => DetectionExpression.parse('status == open'), /status is one of new, escalated, archived/);
+    assert.throws(() => DetectionExpression.parse('status == open'), /status is one of new, escalated, tuning, archived/);
   });
 });
 
