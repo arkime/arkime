@@ -1133,17 +1133,17 @@ SPDX-License-Identifier: Apache-2.0
           <dt>Enregistrements / Par règle</dt>
           <dd>
             Enregistrements liste chaque enregistrement. Par règle les regroupe par règle avec leur nombre et le compteur total ;
-            cliquez sur une règle pour voir ses enregistrements.
+            cliquez sur une règle pour voir ses enregistrements, ou sur un en-tête de colonne pour trier par celle-ci.
           </dd>
           <dt>Détails</dt>
           <dd>
-            Dépliez un enregistrement pour voir sa règle, son jeu de règles, sa catégorie, ses références, ses vulnérabilités, ses techniques MITRE ATT&amp;CK,
+            Dépliez un enregistrement pour voir sa règle, la définition de la règle, son jeu de règles, sa catégorie, ses références, ses vulnérabilités, ses techniques MITRE ATT&amp;CK,
             sa portée, son identifiant, son Community ID, ses preuves et son historique de triage.
             « Voir les sessions » ouvre la page Sessions sur les sessions où il a été levé, et le nombre à côté indique combien il y en a.
           </dd>
           <dt>Triage</dt>
           <dd>
-            Sélectionnez des enregistrements et escaladez-les, archivez-les ou marquez-les comme nouveaux, avec un commentaire facultatif.
+            Sélectionnez des enregistrements et escaladez-les, marquez-les à ajuster, archivez-les ou marquez-les comme nouveaux, avec un commentaire facultatif.
             Le triage est partagé par tous et nécessite l’un des <code>detectionsTriageRoles</code> (arkimeAdmin par défaut).
           </dd>
         </dl>

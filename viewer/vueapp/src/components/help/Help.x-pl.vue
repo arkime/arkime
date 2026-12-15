@@ -1133,17 +1133,17 @@ SPDX-License-Identifier: Apache-2.0
           <dt>Ecordsray / Byay Uleray</dt>
           <dd>
             Ecordsray istslay eachway ecordray. Byay Uleray oupsgray emthay byay uleray ithway owhay anymay ecordsray andway ethay otaltay ountcay;
-            ickclay a uleray otay eesay itsway ecordsray.
+            ickclay a uleray otay eesay itsway ecordsray, orway a olumncay eaderhay otay ortsay byay itway.
           </dd>
           <dt>Etailsday</dt>
           <dd>
-            Expandway a ecordray otay eesay itsway uleray, ulesetray, ategorycay, eferencesray, ulnerabilitiesvay, MITRE ATT&amp;CK echniquestay,
+            Expandway a ecordray otay eesay itsway uleray, itsway efinitionday, ulesetray, ategorycay, eferencesray, ulnerabilitiesvay, MITRE ATT&amp;CK echniquestay,
             opescay, identifierway, ommunitycay ID, evidenceway, andway iagetray istoryhay.
             "Iewvay essionssay" opensway ethay Essionssay agepay atway ethay essionssay itway asway aisedray onway, andway ethay umbernay esidebay itway isway owhay anymay erethay areway.
           </dd>
           <dt>Iagetray</dt>
           <dd>
-            Electsay ecordsray andway Escalateway, Archiveway, orway Arkmay Ewnay emthay, ithway anway optionalway ommentcay.
+            Electsay ecordsray andway Escalateway, arkmay emthay Eedsnay Uningtay, Archiveway, orway Arkmay Ewnay emthay, ithway anway optionalway ommentcay.
             Iagetray isway aredshay byay everyoneway andway eedsnay oneway ofway ethay <code>detectionsTriageRoles</code> (efaultday arkimeAdmin).
           </dd>
         </dl>

@@ -1133,17 +1133,17 @@ SPDX-License-Identifier: Apache-2.0
           <dt>Datensätze / Nach Regel</dt>
           <dd>
             Datensätze listet jeden Datensatz auf. Nach Regel gruppiert sie nach Regel mit der Anzahl der Datensätze und dem Gesamtzähler;
-            klicken Sie auf eine Regel, um ihre Datensätze zu sehen.
+            klicken Sie auf eine Regel, um ihre Datensätze zu sehen, oder auf eine Spaltenüberschrift, um danach zu sortieren.
           </dd>
           <dt>Details</dt>
           <dd>
-            Klappen Sie einen Datensatz auf, um Regel, Regelsatz, Kategorie, Referenzen, Schwachstellen, MITRE-ATT&amp;CK-Techniken,
+            Klappen Sie einen Datensatz auf, um Regel, Regeldefinition, Regelsatz, Kategorie, Referenzen, Schwachstellen, MITRE-ATT&amp;CK-Techniken,
             Geltungsbereich, Kennung, Community ID, Nachweis und Triage-Verlauf zu sehen.
             „Sitzungen anzeigen“ öffnet die Seite Sitzungen mit den Sitzungen, bei denen er ausgelöst wurde, und die Zahl daneben gibt an, wie viele es sind.
           </dd>
           <dt>Triage</dt>
           <dd>
-            Wählen Sie Datensätze aus und eskalieren, archivieren oder markieren Sie sie als neu, optional mit einem Kommentar.
+            Wählen Sie Datensätze aus und eskalieren, archivieren oder markieren Sie sie als anpassungsbedürftig oder neu, optional mit einem Kommentar.
             Die Triage ist für alle gemeinsam und erfordert eine der <code>detectionsTriageRoles</code> (Standard arkimeAdmin).
           </dd>
         </dl>

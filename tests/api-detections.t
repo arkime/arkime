@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # The detections APIs, on the records tests/detections raised while tests.pl loaded the test pcaps
-use Test::More tests => 77;
+use Test::More tests => 79;
 use ArkimeTest;
 use JSON;
 use URI::Escape;
@@ -118,6 +118,9 @@ $rec = viewerGet("/api/detection/$id")->{detection};
 eq_or_diff([$rec->{triage}->{status}, $rec->{triage}->{history}->[-1]->{comment}], ["escalated", "api-detections"], "triage: status and comment");
 is(search("$loaded&status=escalated")->{recordsFiltered}, 1, "triage: search by status");
 is(search($loaded, "status == escalated && rule == test.telnet")->{recordsFiltered}, 1, "triage: status expression");
+$json = viewerPostToken("/api/detections/triage", to_json({ids => [$id], status => "tuning"}), $token);
+is($json->{updated}, 1, "triage: tuning");
+is(search($loaded, "status == tuning")->{recordsFiltered}, 1, "triage: tuning expression");
 $json = viewerPostToken("/api/detections/triage", to_json({ids => [$id], status => "bogus"}), $token);
 ok(!$json->{success}, "triage: bad status");
 $json = viewerPostToken("/api/detections/triage", to_json({ids => [$id], status => "new"}), $token);

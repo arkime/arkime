@@ -21,7 +21,7 @@ const internals = require('./internals');
 const DetectionExpression = require('./detectionExpression');
 
 const SEVERITIES = ['high', 'medium', 'low', 'info'];
-const STATUSES = ['new', 'escalated', 'archived'];
+const STATUSES = ['new', 'escalated', 'tuning', 'archived'];
 const SORT_FIELDS = new Set(['seen.last', 'seen.first', 'seen.count', 'event.severity', 'rule.id', '@timestamp']);
 const MAX_HISTORY = 50;
 const PAGE = 1000;
@@ -163,13 +163,13 @@ class DetectionAPIs {
    * @param {string} id - The record id, it starts with the week of the detections_v1 index it is in.
    * @param {string} message - What was found.
    * @param {object} event - kind alert, severity 1 high to 4 info, created.
-   * @param {object} rule - id, name, ruleset, category, reference, uuid (the eve signature id) and version.
+   * @param {object} rule - id, name, ruleset, category, reference, definition (the rules file rule's expression, fields or bpf), uuid (the eve signature id) and version.
    * @param {object} source - ip and port, which scope the rule raises at decides.
    * @param {object} destination - ip and port.
    * @param {object} observer - name is the capture node that raised it.
    * @param {object} arkime - key (the deduplication key), scope, sid, severity name, identifier, session and evidence.
    * @param {object} seen - first and last (ms), count, updated.
-   * @param {object} triage - status (new, escalated or archived), user, updated and history.
+   * @param {object} triage - status (new, escalated, tuning or archived), user, updated and history.
    */
 
   /**
@@ -181,7 +181,7 @@ class DetectionAPIs {
    * @param {number} startTime - Seconds since epoch, records last seen after it.
    * @param {number} stopTime - Seconds since epoch, records first seen before it.
    * @param {string} severity - The lowest severity to return, high, medium, low or info, or 1 to 4.
-   * @param {string} status - Comma list of triage statuses, new, escalated, archived.
+   * @param {string} status - Comma list of triage statuses, new, escalated, tuning, archived.
    * @param {string} rule - Comma list of rule ids.
    * @param {string} ruleset - Comma list of rulesets.
    * @param {string} node - Comma list of capture nodes.
@@ -317,12 +317,12 @@ class DetectionAPIs {
   /**
    * POST - /api/detections/triage
    *
-   * Set the triage status of detection records, EveBox's inbox model: new, escalated or archived.
+   * Set the triage status of detection records, EveBox's inbox model plus tuning: new, escalated, tuning or archived.
    * With no status only the comment is added to the history.
    * Triage is shared by everyone, so this needs one of the detectionsTriageRoles (default arkimeAdmin).
    * @name /detections/triage
    * @param {Array} ids - The record ids, at most 1000.
-   * @param {string} status - new, escalated or archived, or none to only comment.
+   * @param {string} status - new, escalated, tuning or archived, or none to only comment.
    * @param {string} comment - Kept in the record's triage history, needed when there is no status.
    * @param {string} cluster - On a multiviewer, the cluster the records are in, default each record's own.
    * @returns {number} updated - How many records changed.

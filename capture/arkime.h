@@ -1519,6 +1519,7 @@ typedef struct {
     const char *sigmaLevel;
     const char *sigmaStatus;
     const char *sigmaTags;    // comma separated
+    const char *definition;   // the rule's expression, fields or bpf, for the record
 } ArkimeDetectionSource_t;
 
 int         arkime_detection_define(const char *id, const char *spec);

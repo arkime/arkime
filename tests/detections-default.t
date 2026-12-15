@@ -5,7 +5,7 @@
 # pcap/arkime_detections_synthetic.pcap, written by gen/gen_detections_synthetic.py, has the traffic the other test pcaps don't.
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 26;
+use Test::More tests => 27;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -50,6 +50,9 @@ my $default = "-o detectionsDir=$defaultDir";
 my $pcap = "pcap/arkime_detections_synthetic.pcap";
 my $out = runCapture($default, $pcap);
 my $synthetic = recordRules($out);
+my %definition = map { ($_->{body}->{rule}->{id} => $_->{body}->{rule}->{definition}) } @{$out->{detections}};
+eq_or_diff([@definition{qw(arkime.smb1 arkime.smb-to-internet)}],
+           ['smb.dialect == "NT LM 0.12"', 'protocols == smb && ip.src == $internal && ip.dst != $internal'], "records carry the rule definition");
 eq_or_diff(sessionRules($out), [
     "198.51.100.7 -> 10.20.0.5:445 arkime.exposed-remote-access",
     "198.51.100.8 -> 10.20.0.6:3389 arkime.exposed-remote-access",

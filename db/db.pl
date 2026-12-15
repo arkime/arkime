@@ -7953,7 +7953,8 @@ sub detectionsUpdate
         "category": {"type": "keyword"},
         "reference": {"type": "keyword"},
         "uuid": {"type": "keyword"},
-        "version": {"type": "keyword"}
+        "version": {"type": "keyword"},
+        "definition": {"type": "keyword", "index": false, "doc_values": false}
       }
     },
     "source": {"properties": {"ip": {"type": "ip"}, "port": {"type": "integer"}}},
@@ -7997,6 +7998,7 @@ if ($DOILM) {
   "index_patterns": "${PREFIX}detections_v1-*",
   "settings": {
       ${settings}
+      "codec": "best_compression",
       "number_of_shards": 1,
       "number_of_replicas": 0,
       "auto_expand_replicas": "0-1"
