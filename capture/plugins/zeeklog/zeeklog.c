@@ -134,7 +134,7 @@ typedef struct {
 
 /******************************************************************************/
 enum {
-    ZS_TS, ZS_UID, ZS_ORIG_H, ZS_ORIG_P, ZS_RESP_H, ZS_RESP_P, ZS_PROTO, ZS_SERVICE,
+    ZS_TS, ZS_UID, ZS_ORIG_H, ZS_ORIG_P, ZS_RESP_H, ZS_RESP_P, ZS_PROTO, ZS_SERVICE, ZS_SERVICE_ALL,
     ZS_DURATION, ZS_ORIG_BYTES, ZS_RESP_BYTES, ZS_ORIG_PKTS, ZS_RESP_PKTS, ZS_ORIG_IP_BYTES, ZS_RESP_IP_BYTES,
     ZS_CONN_STATE, ZS_HISTORY, ZS_MISSED_BYTES, ZS_IP_PROTO, ZS_TRANS_DEPTH, ZS_NODE, ZS_SESSION_ID,
     ZS_TRUE, ZS_FALSE, ZS_ZERO, ZS_EMPTY,
@@ -162,6 +162,7 @@ LOCAL const ZeekSpecialDef_t zeekSpecials[ZS_MAX] = {
     [ZS_RESP_P]                   = {"resp_p", ZB_PORT, ZC_SCALAR},
     [ZS_PROTO]                    = {"proto", ZB_ENUM, ZC_SCALAR},
     [ZS_SERVICE]                  = {"service", ZB_STRING, ZC_SCALAR},
+    [ZS_SERVICE_ALL]              = {"service.all", ZB_STRING, ZC_SCALAR},
     [ZS_DURATION]                 = {"duration", ZB_INTERVAL, ZC_SCALAR},
     [ZS_ORIG_BYTES]               = {"orig_bytes", ZB_COUNT, ZC_SCALAR},
     [ZS_RESP_BYTES]               = {"resp_bytes", ZB_COUNT, ZC_SCALAR},
@@ -456,6 +457,7 @@ LOCAL gboolean       zeekUtf8;
 LOCAL uint32_t       zeekRotateSeconds;
 LOCAL ZeekThread_t  *zeekThreads[ARKIME_MAX_PACKET_THREADS];
 
+LOCAL int confirmedField;
 LOCAL int protocolField;
 LOCAL int certsField;
 LOCAL int dnsField;
@@ -705,20 +707,14 @@ LOCAL gboolean zeeklog_field_items(ZeekItems_t *items, const ArkimeSession_t *se
     return TRUE;
 }
 /******************************************************************************/
-LOCAL const char *zeeklog_service_name(const char *protocol)
+LOCAL const char *zeeklog_service_name(const char *protocol, int ipProtocol)
 {
     static const char *skip[] = {"tcp", "udp", "icmp", "sctp", "gre", "ppp", "pppoe", "vxlan", "vxlan-gpe", "gtp", "geneve", "mpls", "erspan", "esp", "ah", "l2tp", NULL};
     for (int i = 0; skip[i]; i++) {
         if (strcmp(protocol, skip[i]) == 0)
             return NULL;
     }
-    if (strcmp(protocol, "tls") == 0)
-        return "ssl";
-    if (strcmp(protocol, "krb5") == 0)
-        return "krb";
-    if (strcmp(protocol, "dcerpc") == 0)
-        return "dce_rpc";
-    return protocol;
+    return arkime_zeek_service_from_protocol(protocol, ipProtocol);
 }
 /******************************************************************************/
 LOCAL void zeeklog_conn_state(ZeekItems_t *items, const ArkimeSession_t *session)
@@ -1244,14 +1240,16 @@ LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_
             break;
         }
         break;
-    case ZS_SERVICE: {
+    case ZS_SERVICE:
+    case ZS_SERVICE_ALL: {
         char buf[1024];
         BSB  bsb;
         BSB_INIT(bsb, buf, sizeof(buf));
-        field = zeeklog_session_field(session, protocolField);
+        // @service like Zeek has only the protocols the server answered in
+        field = zeeklog_session_field(session, special == ZS_SERVICE ? confirmedField : protocolField);
         if (field) {
             HASH_FORALL2(s_, *field->shash, hstring) {
-                const char *name = zeeklog_service_name(hstring->str);
+                const char *name = zeeklog_service_name(hstring->str, session->ipProtocol);
                 if (name)
                     BSB_EXPORT_sprintf(bsb, "%s,", name);
             }
@@ -2596,6 +2594,7 @@ void arkime_plugin_init()
     zeekUtf8 = arkime_config_boolean(NULL, "zeekLogUtf8", TRUE);
     zeekRotateSeconds = arkime_config_int(NULL, "zeekLogRotateSeconds", 0, 0, 0x7fffffff);
 
+    confirmedField       = arkime_field_by_exp("protocols.confirmed");
     protocolField        = arkime_field_by_exp("protocols");
     certsField           = arkime_field_by_exp_ignore_error("cert");
     dnsField             = arkime_field_by_exp_ignore_error("dns");

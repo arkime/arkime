@@ -211,6 +211,10 @@ LOCAL int m3ua_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
     if (len < 8 || data[0] != 0x01)
         return 0;
 
+    // ASP Up Ack (ASPSM 3/4) and ASP Active Ack (ASPTM 4/3) come from the SGW/peer answering
+    if (data[1] == 0 && ((data[2] == 3 && data[3] == 4) || (data[2] == 4 && data[3] == 3)))
+        arkime_session_confirm_protocol(session, isM2UA ? "m2ua" : "m3ua");
+
     // Valid message but not payload data (ASP handshake, heartbeats,
     // management, ...) - skip it and keep the parser registered
     if (data[2] != (isM2UA ? M2UA_MSG_CLASS_MAUP : M3UA_MSG_CLASS_TRANSFER) ||

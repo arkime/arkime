@@ -46,6 +46,9 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
 ## Capture/Viewer
   - #4580 New detections: rules files, Sigma rules, Lua and Python scripts, C code and Suricata alerts (unless suricataDetections=false) raise detections, saved to a new weekly detections index, linked to their sessions and searchable with detection.rule and detection.severity, needs db.pl upgrade
   - #4580 Detections can also be written to a local file in Suricata eve or ECS form with detectionsFile, forwarded by the primary viewer to a file, syslog, a webhook or a notifier with the detectionsForward settings (records the db gets more than detectionsForwardLag seconds late, default 60, aren't forwarded, so raise it to ride out longer db outages), and searched across clusters with a multiviewer
+  - #4584 New protocols.confirmed field with the protocols the server answered in, a probe the server doesn't answer, like a scanner sending SMB to port 443, has the protocol but not confirmed, the way Zeek's service field works
+  - #4584 Sample detection for executables downloaded over plain HTTP from a bare internet IP, at info, it skips Windows Delivery Optimization downloads from a Microsoft Connected Cache
+  - #4584 The zeeklog conn.log service column has protocols.confirmed like Zeek, set service=@service.all in [zeeklog-conn] for every protocol as before
 ## Capture
   - #4568 Normalize and sync the Lua and Python script APIs, both now support the same features and handle errors the same way, fix several crashes and a memory leak
   - #4569 Lua body feed callbacks are given the direction, new data:pcre_match_all returns every match
@@ -67,7 +70,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4580 Rules on ip.src, ip.dst, port.src or port.dst only run for sessions that could match, so thousands of them stay fast
   - #4580 Rules that use the same shortcut or ip list share one copy, using less memory
   - #4580 Sample detections, off by default, for weak TLS ciphers, Kerberos tickets encrypted with RC4, DES or 3DES, CVE-2026-98432 TCP SYNs with IPv4 options, CVE-2026-145705 IIS2Bleed (C and Python), CVE-2026-142748 NemesIIS (Lua) and CVE-2021-44228 Log4Shell (Sigma) are in /opt/arkime/share/detections/samples, symlink one into /opt/arkime/etc/detections or add the directory to detectionsDir to turn them on
-  - #4583 New default detections, on unless tuned off: cleartext logins, SMBv1, SMB, RDP, VNC, telnet or WinRM reached from the internet, SMB to the internet, remote service creation and PetitPotam or DFSCoerce calls over DCE/RPC, the default Cobalt Strike certificate, certificates from eMudhra's compromised intermediates, executables downloaded from a bare IP, and remote access or tunnel services like AnyDesk or ngrok
+  - #4583 New default detections, on unless tuned off: cleartext logins, SMBv1, internal hosts answering SMB, RDP, VNC, telnet or WinRM from the internet, SMB to the internet, remote service creation and PetitPotam or DFSCoerce calls over DCE/RPC, the default Cobalt Strike certificate, certificates from eMudhra's compromised intermediates, and remote access or tunnel services like AnyDesk or ngrok
   - #4583 detectionsDir now defaults to /opt/arkime/etc/detections;/opt/arkime/share/detections so the default detections load, /opt/arkime/etc/detections.tuning.yml.sample shows how to turn each one off
   - #4583 The default detections tell internal from internet with the $internal shortcut, set it to your organization's networks, like HOME_NET, so hosts on your public addresses count as internal
   - #4583 PsExec, atexec, PetitPotam and other DCE/RPC calls inside SMB now show in the dcerpc fields

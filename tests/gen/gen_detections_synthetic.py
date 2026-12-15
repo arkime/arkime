@@ -6,25 +6,31 @@ in capture/detections/default and some near misses, for tests/detections-default
 
   198.51.100.7 -> 10.20.0.5:445    SMB2 from the internet, exposed-remote-access
   198.51.100.8 -> 10.20.0.6:3389   RDP from the internet, exposed-remote-access
+  198.51.100.9 -> 10.20.0.6:443    SMB2 negotiate the server resets, a scanner's probe, nothing
+  198.51.100.9 -> 10.20.0.6:443    RDP connection request the server resets, nothing
   10.20.0.9    -> 10.20.0.5:445    internal SMB, nothing
   10.20.0.9    -> 203.0.113.9:445  SMB to the internet, smb-to-internet
-  10.20.0.9    -> 203.0.113.5:80   executable from Host: 203.0.113.5, exe-from-ip
+  10.20.0.9    -> 203.0.113.5:80   executable from Host: 203.0.113.5, exe-from-ip sample
   10.20.0.9    -> 203.0.113.6:80   executable from Host: download.example.com, nothing
   10.20.0.9    -> 203.0.113.5:80   html from Host: 203.0.113.5, nothing
-  10.20.0.10   -> 203.0.113.10:80  PIE ELF from Host: 203.0.113.10, exe-from-ip
+  10.20.0.10   -> 203.0.113.10:80  PIE ELF from Host: 203.0.113.10, exe-from-ip sample
+  10.20.0.10   -> 203.0.113.11:80  Delivery Optimization from a Microsoft Connected Cache node, nothing
+  10.20.0.10   -> 203.0.113.11:80  the Delivery Optimization user agent alone, exe-from-ip sample
+  10.20.0.10   -> 10.20.0.40:80    executable from internal Host: 10.20.0.40, nothing
   10.20.0.11   -> 10.20.0.1:53     DNS relay-7.net.anydesk.com, remote-access-service
   10.20.0.11   -> 10.20.0.1:53     DNS notanydesk.com, nothing
   10.20.0.12   -> 203.0.113.7:80   Host: quiet-lake-1234.trycloudflare.com, remote-access-service
   10.20.0.12   -> 203.0.113.8:80   Host: trycloudflare.com.example.net, nothing
-  10.20.0.21   -> 10.20.0.5:445    SMB2 svcctl CreateServiceW over a pipe ioctl, remote-execution
+  10.20.0.21   -> 10.20.0.5:445    SMB2 svcctl CreateServiceW over a pipe ioctl and its reply, remote-execution
   10.20.0.22   -> 10.20.0.5:445    SMB2 efsrpc over pipe writes, auth-coercion
-  10.20.0.23   -> 10.20.0.5:445    SMB1 atsvc NetrJobAdd over WRITE_ANDX and TransactNmPipe, remote-execution
+  10.20.0.23   -> 10.20.0.5:445    SMB1 atsvc NetrJobAdd over WRITE_ANDX and TransactNmPipe and its reply, remote-execution
   10.20.0.24   -> 10.20.0.5:445    SMB2 file writes, one holding svcctl calls, another ioctl and a srvsvc bind, nothing
   10.20.0.25   -> 10.20.0.5:445    SMB2 svcctl and lsarpc pipes, lsarpc's opnum 44 isn't svcctl's, nothing
   10.20.0.26   -> 10.20.0.5:445    SMB2 svcctl on a tree whose connect capture didn't see, remote-execution
   10.20.0.27   -> 10.20.0.5:445    SMB1 IPC$ and data connects with the same MID, svcctl calls in a data share file, nothing
   10.20.0.28   -> 10.20.0.5:445    SMB2 IPC$ tree 1 of one login, svcctl calls in a file on another login's tree 1, nothing
   10.20.0.29   -> 10.20.0.5:445    SMB2 svcctl on the ninth context of a bind, remote-execution
+  10.20.0.30   -> 10.20.0.5:445    SMB1 srvsvc bind and its bind_ack over READ_ANDX, nothing
   10.20.0.31   -> 10.20.0.32:80    HTTP basic auth, cleartext-credentials
   10.20.0.33   -> 10.20.0.5:445    SMB1 negotiating NT LM 0.12, smb1
   10.20.0.35   -> 203.0.113.21:50050 the default Cobalt Strike teamserver certificate subject, cobaltstrike-cert
@@ -112,6 +118,19 @@ def conversation(cli, srv, dport, *msgs):
     add(MAC_A, MAC_B, tcp(cli, srv, sp, dport, c + 1, s + 1, ACK))
 
 
+def probe(cli, srv, dport, msg):
+    """The client sends msg and the server only resets"""
+    ports[0] += 1
+    sp = ports[0]
+    c, s = 1001, 5001
+    SYN, ACK, PSH, RST = 0x02, 0x10, 0x08, 0x04
+    add(MAC_A, MAC_B, tcp(cli, srv, sp, dport, c - 1, 0, SYN))
+    add(MAC_B, MAC_A, tcp(srv, cli, dport, sp, s - 1, c, SYN | ACK))
+    add(MAC_A, MAC_B, tcp(cli, srv, sp, dport, c, s, ACK))
+    add(MAC_A, MAC_B, tcp(cli, srv, sp, dport, c, s, PSH | ACK, msg))
+    add(MAC_B, MAC_A, tcp(srv, cli, dport, sp, s, c + len(msg), RST | ACK))
+
+
 def dns_name(name):
     return b''.join(bytes([len(p)]) + p.encode() for p in name.split('.')) + b'\0'
 
@@ -129,8 +148,8 @@ def netbios(data):
     return b'\x00' + len(data).to_bytes(3, 'big') + data
 
 
-def http(host, path, ctype, body):
-    req = ('GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: test\r\n\r\n' % (path, host)).encode()
+def http(host, path, ctype, body, ua='test'):
+    req = ('GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: %s\r\n\r\n' % (path, host, ua)).encode()
     resp = ('HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\n\r\n' % (ctype, len(body))).encode() + body
     return req, resp
 
@@ -149,6 +168,16 @@ def dce_bind(iface, major, ctx_id=0, more=()):
 def dce_request(opnum, stub, ctx_id=0):
     body = struct.pack('<IHH', len(stub), ctx_id, opnum) + stub
     return struct.pack('<BBBB4sHHI', 5, 0, 0, 3, b'\x10\0\0\0', 16 + len(body), 0, 2) + body
+
+
+def dce_bind_ack():
+    body = struct.pack('<HHIH', 4280, 4280, 0x1234, 0) + b'\0\0' + struct.pack('<B3x', 1) + b'\0' * 24
+    return struct.pack('<BBBB4sHHI', 5, 0, 12, 3, b'\x10\0\0\0', 16 + len(body), 0, 1) + body
+
+
+def dce_response(stub, ctx_id=0):
+    body = struct.pack('<IHBB', len(stub), ctx_id, 0, 0) + stub
+    return struct.pack('<BBBB4sHHI', 5, 0, 2, 3, b'\x10\0\0\0', 16 + len(body), 0, 2) + body
 
 
 PIPE = b'\x11' * 16
@@ -174,6 +203,10 @@ def smb2_ioctl(ctl, data, tid=5, fid=PIPE, sid=1):
     return smb2(0x0b, struct.pack('<HHI16sIIIIIIII', 57, 0, ctl, fid, 64 + 56, len(data), 0, 0, 0, 1024, 1, 0) + data, tid=tid, sid=sid)
 
 
+def smb2_ioctl_rsp(ctl, data, tid=5, fid=PIPE, sid=1):
+    return smb2(0x0b, struct.pack('<HHI16sIIIIII', 49, 0, ctl, fid, 64 + 48, 0, 64 + 48, len(data), 0, 0) + data, tid=tid, flags=1, sid=sid)
+
+
 def smb1(cmd, words, data, tid=1, mid=1, flags=0x18):
     return netbios(b'\xffSMB' + struct.pack('<BIBHH8sHHHHH', cmd, 0, flags, 0x0001, 0, b'', 0, tid, 1, 1, mid) + bytes([len(words) // 2]) + words + struct.pack('<H', len(data)) + data)
 
@@ -197,6 +230,19 @@ def smb1_transact_nmpipe(data, tid=6):
     pad = offset % 4 and 4 - offset % 4
     words = struct.pack('<HHHHBBHIHHHHHBBHH', 0, len(data), 0, 1024, 0, 0, 0, 0, 0, 0, offset + pad, len(data), offset + pad, 2, 0, 0x26, 0x4000)
     return smb1(0x25, words, name + b'\0' * pad + data, tid=tid)
+
+
+def smb1_read_andx_rsp(data, tid=6):
+    offset = 32 + 1 + 24 + 2 + 1  # one pad byte
+    words = struct.pack('<BBHHHHHH10s', 0xff, 0, 0, 0xffff, 0, 0, len(data), offset, b'')
+    return smb1(0x2e, words, b'\0' + data, tid=tid, flags=0x98)
+
+
+def smb1_transact_rsp(data, tid=6):
+    offset = 32 + 1 + 20 + 2
+    pad = offset % 4 and 4 - offset % 4
+    words = struct.pack('<HHHHHHHHHBB', 0, len(data), 0, 0, offset + pad, 0, len(data), offset + pad, 0, 0, 0)
+    return smb1(0x25, words, b'\0' * pad + data, tid=tid, flags=0x98)
 
 
 SVCCTL = '367abb81-9844-35f1-ad32-98f038001003'
@@ -296,7 +342,7 @@ def smb1_negotiate():
 
 
 SMB_REQ = netbios(b'\xfeSMB\x40\x00' + b'\x00' * 58 + b'\x24\x00\x01\x00\x01\x00\x00\x00' + b'\x00' * 28 + b'\x02\x02')
-SMB_RESP = netbios(b'\xfeSMB\x40\x00' + b'\x00' * 6 + b'\x00\x00\x01\x00' + b'\x00' * 48 + b'\x41\x00\x01\x00\x02\x02' + b'\x00' * 58)
+SMB_RESP = netbios(b'\xfeSMB\x40\x00' + b'\x00' * 6 + b'\x00\x00\x01\x00' + b'\x01\x00\x00\x00' + b'\x00' * 44 + b'\x41\x00\x01\x00\x02\x02' + b'\x00' * 58)
 RDP_REQ = b'\x03\x00\x00\x13\x0e\xe0\x00\x00\x00\x00\x00\x01\x00\x08\x00\x03\x00\x00\x00'
 RDP_RESP = b'\x03\x00\x00\x13\x0e\xd0\x00\x00\x12\x34\x00\x02\x00\x08\x00\x02\x00\x00\x00'
 EXE = b'MZ\x90\x00\x03\x00\x00\x00\x04\x00\x00\x00\xff\xff\x00\x00' + b'\x00' * 48
@@ -307,22 +353,30 @@ IPC1 = smb1_tree('\\\\10.20.0.5\\IPC$', 6, 2)
 
 conversation('198.51.100.7', '10.20.0.5', 445, SMB_REQ, SMB_RESP)
 conversation('198.51.100.8', '10.20.0.6', 3389, RDP_REQ, RDP_RESP)
+probe('198.51.100.9', '10.20.0.6', 443, SMB_REQ)
+probe('198.51.100.9', '10.20.0.6', 443, RDP_REQ)
 conversation('10.20.0.9', '10.20.0.5', 445, SMB_REQ, SMB_RESP)
 conversation('10.20.0.9', '203.0.113.9', 445, SMB_REQ, SMB_RESP)
 conversation('10.20.0.9', '203.0.113.5', 80, *http('203.0.113.5', '/update.exe', 'application/octet-stream', EXE))
 conversation('10.20.0.9', '203.0.113.6', 80, *http('download.example.com', '/setup.exe', 'application/octet-stream', EXE))
 conversation('10.20.0.9', '203.0.113.5', 80, *http('203.0.113.5', '/index.html', 'text/html', b'<html>hi</html>'))
 conversation('10.20.0.10', '203.0.113.10', 80, *http('203.0.113.10', '/agent', 'application/octet-stream', PIE))
+DO_UA = 'Microsoft-Delivery-Optimization/10.1'
+conversation('10.20.0.10', '203.0.113.11', 80, *http('203.0.113.11', '/d/msdownload/update/software/defu/2026/12/am_delta.exe?cacheHostOrigin=3.au.download.windowsupdate.com', 'application/octet-stream', EXE, DO_UA))
+conversation('10.20.0.10', '203.0.113.11', 80, *http('203.0.113.11', '/am_delta.exe', 'application/octet-stream', EXE, DO_UA))
+conversation('10.20.0.10', '10.20.0.40', 80, *http('10.20.0.40', '/setup.exe', 'application/octet-stream', EXE))
 dns('10.20.0.11', 'relay-7.net.anydesk.com')
 dns('10.20.0.11', 'notanydesk.com')
 conversation('10.20.0.12', '203.0.113.7', 80, *http('quiet-lake-1234.trycloudflare.com', '/', 'text/plain', b'ok'))
 conversation('10.20.0.12', '203.0.113.8', 80, *http('trycloudflare.com.example.net', '/', 'text/plain', b'ok'))
 conversation('10.20.0.21', '10.20.0.5', 445, SMB_REQ, SMB_RESP, *IPC2,
-             smb2_write(dce_bind(SVCCTL, 2)) + smb2_ioctl(PIPE_TRANSCEIVE, dce_request(12, b'\0' * 64)))
+             smb2_write(dce_bind(SVCCTL, 2)) + smb2_ioctl(PIPE_TRANSCEIVE, dce_request(12, b'\0' * 64)),
+             smb2_ioctl_rsp(PIPE_TRANSCEIVE, dce_response(b'\0' * 24)))
 conversation('10.20.0.22', '10.20.0.5', 445, SMB_REQ, SMB_RESP, *IPC2,
              smb2_write(dce_bind(EFSRPC, 1)) + smb2_write(dce_request(0, b'\0' * 32)))
 conversation('10.20.0.23', '10.20.0.5', 445, *IPC1,
-             smb1_write_andx(dce_bind(ATSVC, 1)) + smb1_transact_nmpipe(dce_request(0, b'\0' * 32)))
+             smb1_write_andx(dce_bind(ATSVC, 1)) + smb1_transact_nmpipe(dce_request(0, b'\0' * 32)),
+             smb1_transact_rsp(dce_response(b'\0' * 8)))
 conversation('10.20.0.24', '10.20.0.5', 445, SMB_REQ, SMB_RESP, *IPC2, *DATA2,
              smb2_write(b'hello world, not dce/rpc', tid=7) + smb2_write(b'\0' * 9000, tid=7) +
              smb2_write(dce_bind(SVCCTL, 2) + dce_request(12, b'\0' * 64), tid=7, fid=b'\x22' * 16) +
@@ -340,6 +394,8 @@ conversation('10.20.0.28', '10.20.0.5', 445, SMB_REQ, SMB_RESP, *smb2_tree('\\\\
 conversation('10.20.0.29', '10.20.0.5', 445, SMB_REQ, SMB_RESP, *IPC2,
              smb2_write(dce_bind(SVCCTL, 2, ctx_id=8, more=[(c, SRVSVC, 3) for c in range(8)])) +
              smb2_ioctl(PIPE_TRANSCEIVE, dce_request(12, b'\0' * 64, ctx_id=8)))
+conversation('10.20.0.30', '10.20.0.5', 445, *IPC1,
+             smb1_write_andx(dce_bind(SRVSVC, 3)), smb1_read_andx_rsp(dce_bind_ack()))
 conversation('10.20.0.31', '10.20.0.32', 80,
              b'GET /admin HTTP/1.1\r\nHost: 10.20.0.32\r\nAuthorization: Basic YWRtaW46aHVudGVyMg==\r\n\r\n',
              b'HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok')

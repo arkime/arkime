@@ -20,13 +20,12 @@ disable:
   # disableDetections in config.ini instead.
   # - id: arkime.cleartext-credentials    # HTTP basic, LDAP simple bind, FTP, telnet, POP3, IMAP logins
   # - id: arkime.smb1                     # SMBv1 in use
-  # - id: arkime.exposed-remote-access    # SMB, RDP, VNC, telnet or WinRM reached from the internet
+  # - id: arkime.exposed-remote-access    # internal hosts answering SMB, RDP, VNC, telnet or WinRM from the internet
   # - id: arkime.smb-to-internet          # an internal host using SMB on the internet
   # - id: arkime.remote-execution         # remote service or scheduled job creation, registry hive saves
   # - id: arkime.auth-coercion            # PetitPotam and DFSCoerce style calls
   # - id: arkime.cobaltstrike-cert        # the default Cobalt Strike team server certificate
   # - id: arkime.compromised-ca           # a certificate from a CA whose private key is public
-  # - id: arkime.exe-from-ip              # an executable downloaded from a bare IP address
   # - id: arkime.remote-access-service    # remote access tools and tunnel services
   # exposed-remote-access and smb-to-internet tell internal from internet with the
   # $internal system shortcut, your organization's own networks like HOME_NET, and

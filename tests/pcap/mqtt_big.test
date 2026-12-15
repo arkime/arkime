@@ -220,6 +220,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "mqtt"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 15089

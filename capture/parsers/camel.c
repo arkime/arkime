@@ -215,6 +215,7 @@ LOCAL int camel_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, 
     // Skip transaction portion tag and length
     uint8_t tag = 0, lenByte = 0;
     BSB_IMPORT_u08(bsb, tag);
+    const uint8_t txTag = tag;
     BSB_IMPORT_u08(bsb, lenByte);
     if (lenByte & 0x80) {
         int numBytes = lenByte & 0x7f;
@@ -326,6 +327,9 @@ LOCAL int camel_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, 
 
             if (foundOpcode) {
                 arkime_session_add_protocol(session, "camel");
+                // TCAP End or Continue, the responder answered in the CAMEL dialogue
+                if (txTag == 0x64 || txTag == 0x65)
+                    arkime_session_confirm_protocol(session, "camel");
             }
             return 0;
         }

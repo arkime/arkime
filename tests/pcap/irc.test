@@ -132,6 +132,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "irc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 6901

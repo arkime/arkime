@@ -192,6 +192,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "smtp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 493

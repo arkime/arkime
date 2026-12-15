@@ -10,6 +10,7 @@ typedef struct {
     int     ircState;
     int     startTls;     // 1 client sent STARTTLS, 2 server said 670
     uint8_t serverWhich;
+    uint8_t confirmed;
 } IRCInfo_t;
 
 LOCAL  int channelsField;
@@ -45,6 +46,23 @@ LOCAL int irc_starttls_numeric(const uint8_t *data, int len)
     return 0;
 }
 /******************************************************************************/
+// Whether data starts with a line only a server sends, a prefixed numeric reply or a NOTICE
+LOCAL gboolean irc_server_line(const uint8_t *data, int len)
+{
+    if (len >= 11 && memcmp(data, "NOTICE AUTH", 11) == 0)
+        return TRUE;
+    if (len < 6 || data[0] != ':')
+        return FALSE;
+
+    const uint8_t *end = data + len;
+    const uint8_t *sp = memchr(data, ' ', len);
+    if (!sp || end - sp < 5)
+        return FALSE;
+    if (isdigit(sp[1]) && isdigit(sp[2]) && isdigit(sp[3]) && sp[4] == ' ')
+        return TRUE;
+    return end - sp >= 8 && memcmp(sp, " NOTICE ", 8) == 0;
+}
+/******************************************************************************/
 LOCAL int irc_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int remaining, int which)
 {
     IRCInfo_t *irc = uw;
@@ -55,6 +73,11 @@ LOCAL int irc_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         return ARKIME_PARSER_UNREGISTER;
 
     if (which == irc->serverWhich) {
+        if (!irc->confirmed && irc_server_line(data, remaining)) {
+            irc->confirmed = 1;
+            arkime_session_confirm_protocol(session, "irc");
+        }
+
         // The server answers STARTTLS with numeric 670 to go ahead or 691 if it failed
         if (irc->startTls == 1) {
             const int numeric = irc_starttls_numeric(data, remaining);

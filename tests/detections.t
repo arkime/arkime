@@ -1,7 +1,7 @@
 # Test detections raised by rules and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 134;
+use Test::More tests => 137;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -170,6 +170,12 @@ is(scalar @krb5, 1, "weak ticket: only the RC4 ticket");
 is($krb5[0]->{body}->{source}->{ip}, "10.9.180.1", "weak ticket: about the client");
 is($krb5[0]->{body}->{arkime}->{scope}, "src", "weak ticket: src scope");
 ok(!grep({ $_->{body}->{destination}->{ip} eq "10.9.201.2" } @{$out->{detections}}), "weak cipher: not from a client that sends a ServerHello");
+
+# Executables from 203.0.113.5 and .10 by IP, .11 with just the Delivery Optimization user agent
+$out = runCapture("test", $shipped, "pcap/arkime_detections_synthetic.pcap");
+my @exe = grep { $_->{body}->{rule}->{id} eq "arkime.exe-from-ip" } @{$out->{detections}};
+eq_or_diff([sort map { $_->{body}->{destination}->{ip} } @exe], ["203.0.113.10", "203.0.113.11", "203.0.113.5"], "exe from ip: bare internet IPs, not a host name, an internal server or a Connected Cache download");
+eq_or_diff([map { $_->{body}->{arkime}->{severity} } @exe], ["info", "info", "info"], "exe from ip: info");
 
 ### CVE-2026-98432, SYNs with IPv4 options and the SYN-ACKs that answer them
 mkdir "$dir/ipopts" or die;
@@ -471,18 +477,25 @@ title: Key length
 id: scoped-6
 logsource: {product: zeek, service: x509}
 detection: {selection: {certificate.serial: 7a5b0bd895632f87, certificate.key_length|gte: 2048}, condition: selection}
+---
+title: Zeek ssl service
+id: scoped-7
+logsource: {product: zeek, service: conn}
+detection: {selection: {service: [ssl, rfb, ldap_tcp]}, condition: selection}
 YML
 close $scoped;
 my $scopedOpts = "-o plugins= -o rulesFiles= -o detectionsDir=$dir/scoped";
 $log = `../capture/capture -c config.test.ini -n test --regressionTests --tests $scopedOpts --debug -r pcap/http-301-get.pcap 2>/dev/null`;
 like($log, qr/Sigma rule 'Outside rdp' is protocols == rdp && \(!\(ip.src == 192.0.2.0\/24\)\)\n/, "sigma: zeek rdp checks the protocol");
 unlike($log, qr/Skipping Sigma rule/, "sigma: cs-uri, certificate.serial and certificate.key_length load");
+like($log, qr/Sigma rule 'Zeek ssl service' is \(\(protocols.confirmed == \/\(\?is\)tls\/ \|\| protocols.confirmed == \/\(\?is\)vnc\/ \|\| protocols.confirmed == \/\(\?is\)ldap\/\)\)/,
+     "sigma: zeek conn services ssl, rfb and ldap_tcp are the tls, vnc and ldap protocols the server answered in");
 $out = runCapture("test", $scopedOpts, "pcap/dns-udp.pcap");
 eq_or_diff($out->{detections} // [], [], "sigma: no rule fires on another protocol's sessions");
 $out = runCapture("test", $scopedOpts, "pcap/http-301-get.pcap");
 eq_or_diff([sort map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["sigma.scoped-2", "sigma.scoped-4"], "sigma: http and proxy rules fire on http");
 $out = runCapture("test", $scopedOpts, "pcap/openssl-tls1.pcap");
-eq_or_diff([sort map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["sigma.scoped-5", "sigma.scoped-6"], "sigma: certificate serial and key length");
+eq_or_diff([sort map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["sigma.scoped-5", "sigma.scoped-6", "sigma.scoped-7"], "sigma: certificate serial and key length, and the zeek ssl service");
 
 ### tests.pl loads the test pcaps with tests/detections, each rule's sessions are the traffic it matches.
 ### Other tests capture more copies without tests/detections, so the traffic is only the loaded files.

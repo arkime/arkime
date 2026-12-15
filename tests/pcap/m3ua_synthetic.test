@@ -1565,6 +1565,9 @@
      "tcap"
     ],
     "protocolCnt" : 5,
+    "protocolConfirmed" : [
+     "m3ua"
+    ],
     "sccp" : {
      "dst" : [
       100

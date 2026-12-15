@@ -258,6 +258,20 @@ LOCAL void krb5_parse_req(ArkimeSession_t *session, const uint8_t *data, int len
     }
 }
 /******************************************************************************/
+// KDC-REP and KRB-ERROR both start pvno[0] 5, msg-type[1], only a KDC sends them
+LOCAL void krb5_confirm(ArkimeSession_t *session, const ArkimeASNSeq_t *seq, int num)
+{
+    if (num < 2 || !seq[0].pc || seq[0].tag != 0 || seq[0].len == 0 || seq[0].value[seq[0].len - 1] != 5)
+        return;
+
+    if (!seq[1].pc || seq[1].tag != 1 || seq[1].len == 0)
+        return;
+
+    const uint8_t msgType = seq[1].value[seq[1].len - 1];
+    if (msgType == 11 || msgType == 13 || msgType == 30)
+        arkime_session_confirm_protocol(session, "krb5");
+}
+/******************************************************************************/
 /* wireshark: k5.asn which is based on http://www.h5l.org/dist/src/heimdal-1.2.tar.gz
 --KDC-REP ::= SEQUENCE {
 --      pvno[0]                 Krb5int32,
@@ -275,6 +289,7 @@ LOCAL void krb5_parse_rep(ArkimeSession_t *session, const uint8_t *data, int len
 
     ArkimeASNSeq_t seq[7];
     int num = arkime_parsers_asn_get_sequence(seq, 7, data, len, TRUE);
+    krb5_confirm(session, seq, num);
     for (int i = 0; i < num; i++) {
         if (seq[i].tag != 5)
             continue;
@@ -335,6 +350,7 @@ LOCAL void krb5_parse_error(ArkimeSession_t *session, const uint8_t *data, int l
         return;
 
     arkime_session_add_protocol(session, "krb5");
+    krb5_confirm(session, seq, num);
 
     int vlen;
     const char *value;

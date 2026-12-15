@@ -17,6 +17,10 @@ LOCAL const char *ldapOps[26] = {
     [19] = "search_reference", [23] = "extended", [24] = "extended_response", [25] = "intermediate_response"
 };
 
+// The protocolOps only a server sends
+#define LDAP_RESPONSE_OPS ((1U << 1) | (1U << 4) | (1U << 5) | (1U << 7) | (1U << 9) | (1U << 11) | (1U << 13) | (1U << 15) | (1U << 19) | (1U << 24) | (1U << 25))
+#define LDAP_IS_RESPONSE(op) ((op) < 32 && (LDAP_RESPONSE_OPS & (1U << (op))))
+
 LOCAL const char *ldapResults[] = {
     [0] = "success", [1] = "operationsError", [2] = "protocolError", [3] = "timeLimitExceeded", [4] = "sizeLimitExceeded",
     [5] = "compareFalse", [6] = "compareTrue", [7] = "authMethodNotSupported", [8] = "strongerAuthRequired",
@@ -105,6 +109,8 @@ LOCAL gboolean ldap_message(ArkimeSession_t *session, LDAPInfo_t *info, const ui
         return FALSE;
     if (ldapOps[protocolOp])
         arkime_field_string_add(opField, session, ldapOps[protocolOp], -1, TRUE);
+    if (LDAP_IS_RESPONSE(protocolOp))
+        arkime_session_confirm_protocol(session, "ldap");
 
     if (protocolOp == 0) {
         BSB_INIT(ibsb, ivalue, ilen);
@@ -243,6 +249,8 @@ LOCAL gboolean ldap_big_message(ArkimeSession_t *session, const uint8_t *data, i
         return FALSE;
 
     arkime_field_string_add(opField, session, ldapOps[protocolOp], -1, TRUE);
+    if (LDAP_IS_RESPONSE(protocolOp))
+        arkime_session_confirm_protocol(session, "ldap");
     return TRUE;
 }
 /******************************************************************************/

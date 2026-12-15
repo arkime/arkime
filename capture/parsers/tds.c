@@ -18,6 +18,8 @@ LOCAL  int instanceField;
 #define TDS_FLAG_PRELOGIN_CLI 0x02
 #define TDS_FLAG_CLI_WHICH1   0x04
 #define TDS_FLAG_TLS          0x08  // the TLS handshake is carried in the packets now
+#define TDS_FLAG_LOGIN        0x10  // the TDS 4.2/5.0 login was read
+#define TDS_FLAG_SRV_SEEN     0x20  // the TDS 4.2/5.0 server has sent
 
 typedef struct {
     ArkimeParserBuf_t *pb;          // TDS packets per direction
@@ -266,6 +268,8 @@ LOCAL int tds_tls(ArkimeSession_t *session, TDSInfo_t *info, int which)
     return 0;
 }
 /******************************************************************************/
+LOCAL gboolean tds_valid_header(const uint8_t *data, int len);
+/******************************************************************************/
 LOCAL int tds_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int remaining, int which)
 {
     TDSInfo_t *info = uw;
@@ -351,6 +355,9 @@ LOCAL int tds_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                 // Only the first tabular response can be the PRELOGIN answer
                 tds->flags |= TDS_FLAG_PRELOGIN_SRV;
 
+                if (tds_valid_header(ptr + pos, pktLen))
+                    arkime_session_confirm_protocol(session, "tds");
+
                 if (pktLen > 8 && tds_is_prelogin(ptr + pos + 8, pktLen - 8)) {
                     // Always from the server
                     if (tds_prelogin(session, 1, ptr + pos + 8, pktLen - 8)) {
@@ -384,6 +391,21 @@ LOCAL int tds_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         // TDS 4.2/5.0 login packet, in whichever direction the client is on
         const int cw = (tds->flags & TDS_FLAG_CLI_WHICH1) ? 1 : 0;
 
+        // The server answers the login with a tabular response, which can come before
+        // the client's next packet finishes the login here
+        if (which != cw) {
+            if (!(tds->flags & TDS_FLAG_SRV_SEEN) && tds->buf[which][0] == TDS_PKT_RESPONSE && tds_valid_header(tds->buf[which], tds->len[which]))
+                arkime_session_confirm_protocol(session, "tds");
+            tds->flags |= TDS_FLAG_SRV_SEEN;
+            arkime_parser_buf_del(tds, which, tds->len[which]);
+            return (tds->flags & TDS_FLAG_LOGIN) ? ARKIME_PARSER_UNREGISTER : 0;
+        }
+
+        if (tds->flags & TDS_FLAG_LOGIN) {
+            arkime_parser_buf_del(tds, cw, tds->len[cw]);
+            return 0;
+        }
+
         if (tds->len[cw] > 598) {
 #if 0
             LOG("host:%.*s user:%.*s pass:%.*s process:%.*s app:%.*s server:%.*s lib:%.*s",
@@ -397,7 +419,9 @@ LOCAL int tds_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                );
 #endif
             arkime_field_string_add_lower(userField, session, (const char *)tds->buf[cw] + 39, tds->buf[cw][69]);
-            arkime_parsers_unregister(session, uw);
+            tds->flags |= TDS_FLAG_LOGIN;
+            if (tds->flags & TDS_FLAG_SRV_SEEN)
+                return ARKIME_PARSER_UNREGISTER;
         }
     }
 
@@ -508,8 +532,12 @@ LOCAL gboolean tds_valid_header(const uint8_t *data, int len)
 /******************************************************************************/
 LOCAL void tds_port_classify(ArkimeSession_t *session, const uint8_t *data, int len, int which, void *uw)
 {
-    if (arkime_session_has_protocol(session, "tds"))
+    if (arkime_session_has_protocol(session, "tds")) {
+        // The server's side of a session that started after the login
+        if (data[0] == TDS_PKT_RESPONSE && tds_valid_header(data, len))
+            arkime_session_confirm_protocol(session, "tds");
         return;
+    }
 
     if (!tds_valid_header(data, len))
         return;

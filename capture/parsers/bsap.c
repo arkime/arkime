@@ -222,6 +222,7 @@ LOCAL int bsap_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
     }
 
     if (msgFunc == BSAP_CMD_RESPONSE || msgFunc == BSAP_CMD_RESPONSE_1) {
+        arkime_session_confirm_protocol(session, "bsap");
         arkime_field_int_add(respStatusField, session, body[9]);
         return 0;
     }

@@ -33,10 +33,16 @@ LOCAL void other220_classify(ArkimeSession_t *session, const uint8_t *data, int 
     }
 }
 /******************************************************************************/
-LOCAL void vnc_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
+LOCAL void vnc_classify(ArkimeSession_t *session, const uint8_t *data, int len, int which, void *UNUSED(uw))
 {
-    if (len >= 12 && data[7] == '.' && data[11] == 0xa)
-        arkime_session_add_protocol(session, "vnc");
+    if (len >= 12 && data[7] == '.' && data[11] == 0xa) {
+        // Both sides send the version, without a handshake to say which is the server wait for both
+        if (ARKIME_SESSION_IS_SERVER(session, which) ||
+            (session->firstBytesLen[(which + 1) % 2] >= 5 && memcmp(session->firstBytes[(which + 1) % 2], "RFB 0", 5) == 0))
+            arkime_session_confirm_protocol(session, "vnc");
+        else
+            arkime_session_add_protocol(session, "vnc");
+    }
 }
 /******************************************************************************/
 LOCAL void user_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
@@ -185,11 +191,16 @@ LOCAL void safet_udp_classify(ArkimeSession_t *session, const uint8_t *data, int
     arkime_session_add_protocol(session, "safet");
 }
 /******************************************************************************/
-LOCAL void telnet_tcp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
+LOCAL void telnet_tcp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int which, void *UNUSED(uw))
 {
     if (len < 3 || data[0] != 0xff || data[1] < 0xfa)
         return;
-    arkime_session_add_protocol(session, "telnet");
+    // Both sides start with option negotiation, without a handshake to say which is the server wait for both
+    const uint8_t *other = (const uint8_t *)session->firstBytes[(which + 1) % 2];
+    if (ARKIME_SESSION_IS_SERVER(session, which) || (session->firstBytesLen[(which + 1) % 2] >= 2 && other[0] == 0xff && other[1] >= 0xfa))
+        arkime_session_confirm_protocol(session, "telnet");
+    else
+        arkime_session_add_protocol(session, "telnet");
 }
 LOCAL void omron_fins_udp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {

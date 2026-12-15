@@ -38,6 +38,7 @@ dl
       +clickableValue('srcNode', session.srcNode)
 
   +arrayList(session, "protocol", "Protocols", "protocols")
+  +arrayList(session, "protocolConfirmed", "Confirmed Protocols", "protocols.confirmed")
   +arrayList(session, "encrypted", "Encrypted", "encrypted")
   if (session.crypto)
     +arrayList(session.crypto, "kex", "Key Exchange", "crypto.kex")

@@ -118,6 +118,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "ssh"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 1407

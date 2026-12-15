@@ -559,6 +559,10 @@ LOCAL int ike_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8
     snprintf(versionStr, sizeof(versionStr), "%d.%d", majorVersion, minorVersion);
     arkime_field_string_add(versionField, session, versionStr, -1, TRUE);
 
+    // IKEv2 Response flag, IKEv1 only has the responder cookie once the responder has replied
+    if ((isV2 && (flags & 0x20)) || (majorVersion == 1 && hasResponder))
+        arkime_session_confirm_protocol(session, "isakmp");
+
     // Exchange type
     const char *exchangeStr = NULL;
     if (isV2) {

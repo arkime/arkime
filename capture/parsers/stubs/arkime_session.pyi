@@ -31,6 +31,16 @@ def add_protocol(session: ArkimeSession, protocol: str) -> None:
         protocol: The protocol string to add to the session.
     """
     ...
+def confirm_protocol(session: ArkimeSession, protocol: str) -> None:
+    """
+    Add a protocol the server was seen speaking, to both protocols and protocols.confirmed.
+    Call it from a message only the server sends, like a response.
+
+    Args:
+        session: The session object from the classifyCb or parserCb.
+        protocol: The protocol string to add to the session.
+    """
+    ...
 def add_string(session: ArkimeSession, fieldPosOrExp: int | str, value: str) -> bool:
     """
     Add a string value to a session field.

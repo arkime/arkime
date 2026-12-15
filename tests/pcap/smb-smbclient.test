@@ -119,6 +119,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "smb"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 801

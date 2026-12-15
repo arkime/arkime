@@ -83,6 +83,10 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "rdp",
+     "socks"
+    ],
     "rdp" : {
      "requestedProtocols" : [
       "rdp"

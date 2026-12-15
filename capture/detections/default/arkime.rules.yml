@@ -48,7 +48,7 @@ rules:
 
   - name: "Remote access reached from the internet"
     when: "fieldSet"
-    expression: "protocols == [smb, rdp, vnc, telnet, winrm] && ip.src != $internal && ip.dst == $internal"
+    expression: "protocols.confirmed == [smb, rdp, vnc, telnet, winrm] && ip.src != $internal && ip.dst == $internal"
     detect:
       id: arkime.exposed-remote-access
       severity: high
@@ -57,7 +57,7 @@ rules:
       suppress: 86400
       mitre: T1133, T1021
       reference: https://www.cisa.gov/stopransomware/misconfigurations-and-weaknesses-known-be-used-ransomware-campaigns
-      message: "An internet address connected to SMB, RDP, VNC, telnet or WinRM on an internal host"
+      message: "An internal host answered SMB, RDP, VNC, telnet or WinRM from an internet address"
 
   - name: "SMB to the internet"
     when: "fieldSet"
@@ -140,17 +140,6 @@ rules:
       mitre: T1588.004, T1557
       reference: https://bugzilla.mozilla.org/show_bug.cgi?id=2083449
       message: "A certificate from a CA whose private key is public, anyone can forge certificates it signs"
-
-  - name: "Executable from an IP address"
-    when: "fieldSet"
-    expression: 'http.bodymagic == [application/x-dosexec, application/vnd.microsoft.portable-executable, application/x-executable, application/x-pie-executable, application/x-sharedlib, application/x-mach-binary] && host.http == /[0-9.]+(:[0-9]+)?|\[[0-9a-fA-F:.]+\](:[0-9]+)?/'
-    detect:
-      id: arkime.exe-from-ip
-      severity: high
-      category: trojan-activity
-      scope: pair
-      mitre: T1105
-      message: "An executable was downloaded over plain HTTP from a bare IP address"
 
   - name: "Remote access or tunnel service"
     when: "fieldSet"

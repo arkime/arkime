@@ -122,6 +122,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "ldap"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 188

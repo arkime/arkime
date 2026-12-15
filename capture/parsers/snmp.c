@@ -149,6 +149,18 @@ LOCAL int snmp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t 
             arkime_field_string_add(userField, session, (char *)value, alen, TRUE);
         }
 
+        // Plaintext scopedPDU: contextEngineID, contextName, then a Response or Report PDU from the agent
+        value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+        if (value && atag == 16) {
+            BSB pbsb;
+            BSB_INIT(pbsb, value, alen);
+            arkime_parsers_asn_get_tlv(&pbsb, &apc, &atag, &alen);
+            arkime_parsers_asn_get_tlv(&pbsb, &apc, &atag, &alen);
+            value = arkime_parsers_asn_get_tlv(&pbsb, &apc, &atag, &alen);
+            if (value && apc && (atag == 2 || atag == 8))
+                arkime_session_confirm_protocol(session, "snmp");
+        }
+
         return 0;  // Don't parse encrypted PDU
     }
 
@@ -172,6 +184,9 @@ LOCAL int snmp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t 
         return 0;
 
     arkime_field_string_add(typeField, session, types[dataType], lens[dataType], TRUE);
+
+    if (dataType == 2) // GetResponse
+        arkime_session_confirm_protocol(session, "snmp");
 
     if (!alen)
         return 0;

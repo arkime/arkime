@@ -274,6 +274,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "modbus"
+    ],
     "rootId" : "SET",
     "segmentCnt" : 1,
     "server" : {
@@ -406,6 +409,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "modbus"
+    ],
     "rootId" : "SET",
     "segmentCnt" : 2,
     "server" : {
@@ -756,6 +762,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "modbus"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 69
@@ -2092,6 +2101,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "modbus"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 1278
@@ -4003,6 +4015,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "modbus"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 50340

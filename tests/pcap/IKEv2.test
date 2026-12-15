@@ -173,6 +173,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "isakmp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 3056

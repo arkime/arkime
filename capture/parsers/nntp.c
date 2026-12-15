@@ -91,7 +91,8 @@ LOCAL void nntp_classify(ArkimeSession_t *session, const uint8_t *data, int len,
         session->port1 != 119 && session->port2 != 119)
         return;
 
-    arkime_session_add_protocol(session, "nntp");
+    // Only the server sends the greeting
+    arkime_session_confirm_protocol(session, "nntp");
 
     NNTPInfo_t *nntp = ARKIME_TYPE_ALLOC0(NNTPInfo_t);
     nntp->serverWhich = which;

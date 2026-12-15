@@ -102,6 +102,10 @@ LOCAL int ntp_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data
     arkime_field_int_add(versionField, session, version);
     arkime_field_string_add(modeField, session, ntpModes[mode], -1, TRUE);
 
+    // Server reply, or a control/private reply with the response bit set
+    if (mode == 4 || (mode == 6 && (data[1] & 0x80)) || (mode == 7 && (flags & 0x80)))
+        arkime_session_confirm_protocol(session, "ntp");
+
     // Modes 6 and 7 (control, private) use a different layout after the first byte
     if (mode >= 6) {
         return 0;

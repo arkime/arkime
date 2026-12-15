@@ -39,8 +39,8 @@ vlan=vlan
 community_id=communityId
 node=@node
 orig_country=country.src
-# or replace a builtin column's source
-service=protocols
+# or replace a builtin column's source, here every protocol rather than just the confirmed ones
+service=@service.all
 # drop columns
 exclude=local_orig,local_resp,tunnel_parents
 # or keep only these (in this order)
@@ -96,7 +96,8 @@ Run capture with `--debug` to print the final schema of every log at startup.
 | `@uid` | string | Zeek style `C...` id derived from the Arkime session id, stable across mid-session saves |
 | `@orig_h` `@orig_p` `@resp_h` `@resp_p` | addr/port | session 4-tuple |
 | `@proto` | enum | tcp, udp, icmp or unknown_transport |
-| `@service` | string | Arkime protocols minus the transports, renamed to Zeek names (tls→ssl, krb5→krb, dcerpc→dce_rpc) |
+| `@service` | string | Arkime protocols.confirmed, the protocols the server answered in like Zeek, renamed to Zeek names (tls→ssl, krb5→krb or krb_tcp, ldap→ldap_udp or ldap_tcp, dcerpc→dce_rpc, jabber→xmpp, vnc→rfb) |
+| `@service.all` | string | Like `@service` but every protocol in Arkime protocols, answered or not |
 | `@duration` | interval | last packet - first packet |
 | `@orig_bytes` `@resp_bytes` | count | payload bytes per direction |
 | `@orig_pkts` `@resp_pkts` | count | packets per direction |

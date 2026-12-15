@@ -24,6 +24,10 @@ LOCAL  int programField;
  * credential and the verifier, each a flavor and a length and that many bytes */
 #define RPC_CALL_HDR_LEN    24
 
+/* xid(4) msg_type(4) reply_stat(4), then a denied reply's reject_stat and
+ * auth_stat is the shortest reply */
+#define RPC_REPLY_MIN_LEN   20
+
 /* A record marking header, TCP only: the top bit says this is the last
  * fragment of the message and the rest is the fragment's length */
 #define RPC_RM_LEN          4
@@ -43,6 +47,7 @@ LOCAL  int programField;
 #define RPC_FRAG_MAX        0x1000000
 
 #define RPC_MSG_CALL        0
+#define RPC_MSG_REPLY       1
 
 /* Per direction state for a TCP stream: the record marking buffer, and
  * whether the record before this one was a fragment that said more of its
@@ -87,18 +92,53 @@ LOCAL const char *rpc_program_name(uint8_t low)
     }
 }
 /******************************************************************************/
+/* A reply from the server, after xid and msg_type: MSG_ACCEPTED with a
+ * verifier and an accept_stat, or MSG_DENIED with a reject_stat */
+LOCAL gboolean rpc_is_reply(const uint8_t *data, int len)
+{
+    BSB bsb;
+    BSB_INIT(bsb, data + 8, len - 8);
+
+    uint32_t replyStat = 0, stat = 0;
+    BSB_IMPORT_u32(bsb, replyStat);
+
+    if (replyStat == 0) {
+        uint32_t verfLen = 0;
+        BSB_IMPORT_skip(bsb, 4); // verifier flavor
+        BSB_IMPORT_u32(bsb, verfLen);
+        if (verfLen > 400)
+            return FALSE;
+        BSB_IMPORT_skip(bsb, (verfLen + 3) & ~3);
+        BSB_IMPORT_u32(bsb, stat);
+        return BSB_NOT_ERROR(bsb) && stat <= 5;
+    }
+
+    if (replyStat == 1) {
+        BSB_IMPORT_u32(bsb, stat);
+        return BSB_NOT_ERROR(bsb) && stat <= 1;
+    }
+
+    return FALSE;
+}
+/******************************************************************************/
 /* One whole RPC message, starting at the xid. Names the program and hands the
  * message to that program's sub parser, if one registered. */
 LOCAL void rpc_message(ArkimeSession_t *session, const uint8_t *data, int len, int which)
 {
-    if (len < RPC_CALL_HDR_LEN)
+    if (len < RPC_REPLY_MIN_LEN)
         return;
 
     const uint32_t msgType = (data[4] << 24) | (data[5] << 16) | (data[6] << 8) | data[7];
 
     /* Only a call names its program. A reply is matched to its call by xid,
      * which this parser doesn't track, so there is nothing to dispatch on. */
-    if (msgType != RPC_MSG_CALL)
+    if (msgType != RPC_MSG_CALL) {
+        if (msgType == RPC_MSG_REPLY && rpc_is_reply(data, len))
+            arkime_session_confirm_protocol(session, "rpc");
+        return;
+    }
+
+    if (len < RPC_CALL_HDR_LEN)
         return;
 
     const uint32_t rpcvers = (data[8] << 24) | (data[9] << 16) | (data[10] << 8) | data[11];
@@ -174,10 +214,10 @@ LOCAL int rpc_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data
 
         /* A record that finishes a message split over fragments starts in the
          * middle of that message, not at an xid, so there is no header to
-         * read at the front of it. A short record is a reply too small to
-         * hold a call header, or an empty fragment. None of the three is a
-         * reason to stop reading the session. */
-        if (last && !info->continuation[which] && fragLen >= RPC_CALL_HDR_LEN)
+         * read at the front of it. A short record is too small to be a
+         * reply, or an empty fragment. None of the three is a reason to stop
+         * reading the session. */
+        if (last && !info->continuation[which] && fragLen >= RPC_REPLY_MIN_LEN)
             rpc_message(session, p + RPC_RM_LEN, (int)want, which);
 
         info->continuation[which] = !last;

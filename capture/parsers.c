@@ -861,7 +861,11 @@ void arkime_parsers_ntlm_decode(ArkimeSession_t *session,
     if (BSB_IS_ERROR(msg) || mtype < 1 || mtype > 3)
         return;
 
-    arkime_session_add_protocol(session, "ntlm");
+    // Only the server sends the CHALLENGE
+    if (mtype == 2)
+        arkime_session_confirm_protocol(session, "ntlm");
+    else
+        arkime_session_add_protocol(session, "ntlm");
     arkime_field_int_add(ntlmTypeField, session, mtype);
 
     uint32_t flags = 0;
@@ -1987,6 +1991,9 @@ int arkime_parsers_tls_handshake(ArkimeSession_t *session, ArkimeParserBuf_t *pb
                 arkime_parsers_call_named_func(tlsClientHelloFunc, session, hs, hlen + 4, NULL);
                 break;
             case 2: // ServerHello, body only
+                // version(2) random(32), tds names the session tls, openvpn doesn't
+                if (hlen >= 34 && arkime_session_has_protocol(session, "tls"))
+                    arkime_session_confirm_protocol(session, "tls");
                 arkime_parsers_call_named_func(tlsServerHelloFunc, session, hs + 4, hlen, NULL);
                 break;
             case 11: // Certificate, body only

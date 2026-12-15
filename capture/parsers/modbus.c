@@ -83,6 +83,13 @@ LOCAL int modbus_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *d
             arkime_field_int_add(protocolIdField, session, protocolId);
         }
 
+        // Requests and responses share a format, confirm once both sides sent a valid frame
+        if (!(modbus->flags & (1 << which))) {
+            modbus->flags |= (1 << which);
+            if ((modbus->flags & 0x03) == 0x03)
+                arkime_session_confirm_protocol(session, "modbus");
+        }
+
         arkime_parser_buf_del(modbus, which, 6 + modbusLen);
         modbus->flags |= ARKIME_PARSER_BUF_FLAG_DECODED;
     }

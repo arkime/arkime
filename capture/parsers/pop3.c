@@ -168,7 +168,8 @@ LOCAL void pop3_classify(ArkimeSession_t *session, const uint8_t *data, int len,
     if (!arkime_memcasestr((const char *)data + 4, len - 4, "pop", 3))
         return;
 
-    arkime_session_add_protocol(session, "pop3");
+    // Only the server sends the greeting
+    arkime_session_confirm_protocol(session, "pop3");
 
     POP3Info_t *pop3 = ARKIME_TYPE_ALLOC0(POP3Info_t);
     pop3->line[0] = g_string_sized_new(256);

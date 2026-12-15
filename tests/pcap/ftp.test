@@ -111,6 +111,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "ftp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 90

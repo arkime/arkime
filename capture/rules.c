@@ -1399,6 +1399,7 @@ LOCAL const ArkimeSigmaField_t sigmaFields[] = {
     {"zeek:conn",        "resp_bytes",             "databytes.dst"},
     {"zeek:conn",        "orig_pkts",              "packets.src"},
     {"zeek:conn",        "resp_pkts",              "packets.dst"},
+    {"zeek:conn",        "service",                "protocols.confirmed"},
     {"zeek:dns",         "query",                  "dns.query.host"},
     {"zeek:dns",         "qtype_name",             "dns.query.type"},
     {"zeek:dns",         "qclass_name",            "dns.query.class"},
@@ -1492,6 +1493,41 @@ LOCAL const char *sigmaProtocols[][2] = {
     {"zeek:ssh",         "ssh"},
     {"zeek:rdp",         "rdp"}
 };
+
+// Zeek service names that Arkime calls something else, ipProtocol 0 is any
+LOCAL const struct {
+    const char *zeek;
+    const char *arkime;
+    int         ipProtocol;
+} zeekServiceNames[] = {
+    {"ssl",              "tls",    0},
+    {"krb",              "krb5",   IPPROTO_UDP},
+    {"krb_tcp",          "krb5",   IPPROTO_TCP},
+    {"ldap_udp",         "ldap",   IPPROTO_UDP},
+    {"ldap_tcp",         "ldap",   IPPROTO_TCP},
+    {"dce_rpc",          "dcerpc", 0},
+    {"xmpp",             "jabber", 0},
+    {"rfb",              "vnc",    0}
+};
+
+const char *arkime_zeek_service_to_protocol(const char *service)
+{
+    for (guint i = 0; i < G_N_ELEMENTS(zeekServiceNames); i++) {
+        if (strcmp(service, zeekServiceNames[i].zeek) == 0)
+            return zeekServiceNames[i].arkime;
+    }
+    return service;
+}
+
+const char *arkime_zeek_service_from_protocol(const char *protocol, int ipProtocol)
+{
+    for (guint i = 0; i < G_N_ELEMENTS(zeekServiceNames); i++) {
+        if (strcmp(protocol, zeekServiceNames[i].arkime) == 0 &&
+            (zeekServiceNames[i].ipProtocol == 0 || zeekServiceNames[i].ipProtocol == ipProtocol))
+            return zeekServiceNames[i].zeek;
+    }
+    return protocol;
+}
 
 LOCAL const char *sigmaZeekServices[] = {"conn", "dns", "http", "ssl", "x509", "kerberos", "smb_files", "smb_mapping", "dce_rpc", "ftp", "smtp", "ssh", "rdp", NULL};
 LOCAL const char *sigmaCategories[] = {"dns", "proxy", "webserver", "firewall", NULL};
@@ -1876,6 +1912,8 @@ LOCAL gboolean arkime_sigma_entry(ArkimeSigma_t *sigma, const YamlNode_t *node, 
         const char *value = g_ptr_array_index(values, v);
         if (v)
             g_string_append(out, mods.all ? " && " : " || ");
+        if (value && strcmp(exp, "protocols.confirmed") == 0)
+            value = arkime_zeek_service_to_protocol(value);
         if (!value)
             g_string_append_printf(out, "%s != EXISTS!", exp);
         else if (!arkime_sigma_value(sigma, out, exp, pos, value, &mods))

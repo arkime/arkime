@@ -6584,6 +6584,9 @@ sub sessions3Update
     "protocolCnt" : {
       "type" : "long"
     },
+    "protocolConfirmed" : {
+      "type" : "keyword"
+    },
     "quic" : {
       "properties" : {
         "host" : {

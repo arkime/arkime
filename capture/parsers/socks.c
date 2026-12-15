@@ -55,7 +55,7 @@ LOCAL int socks4_parser(ArkimeSession_t *session, void *uw, const uint8_t *data,
             if (socks->ip)
                 arkime_field_ip4_add(ipField, session, socks->ip);
             arkime_field_int_add(portField, session, socks->port);
-            arkime_session_add_protocol(session, "socks");
+            arkime_session_confirm_protocol(session, "socks");
             arkime_field_int_add(versionField, session, 4);
             static const char *socks4Status[] = {"granted", "rejected", "no-identd", "identd-mismatch"};
             arkime_field_string_add(statusField, session, socks4Status[data[1] - 0x5a], -1, TRUE);
@@ -131,7 +131,7 @@ LOCAL int socks5_parser(ArkimeSession_t *session, void *uw, const uint8_t *data,
             return 0;
         }
 
-        arkime_session_add_protocol(session, "socks");
+        arkime_session_confirm_protocol(session, "socks");
 
         if (socks->state5[socks->which] == SOCKS5_STATE_CONN_DATA) {
             // Other side of connection already in data state

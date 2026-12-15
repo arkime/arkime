@@ -1643,6 +1643,9 @@ void     arkime_session_config();
 void     arkime_session_mprotocol_init(int mProtocol);
 void     arkime_session_exit();
 void     arkime_session_add_protocol(ArkimeSession_t *session, const char *protocol);
+void     arkime_session_confirm_protocol(ArkimeSession_t *session, const char *protocol);
+// TCP only, the side that sent the SYN-ACK, so data from it is the server's
+#define  ARKIME_SESSION_IS_SERVER(session, which) ((which) == 1 && ((session)->tcpData.synAckSeen & 0x2))
 void     arkime_session_add_encrypted(ArkimeSession_t *session, const char *protocol);
 
 // Quantum resistance of a key exchange, a bit each so a parser can collect what a client offers
@@ -2119,6 +2122,8 @@ void arkime_rules_run_after_classify(ArkimeSession_t *session);
 void arkime_rules_run_before_save(ArkimeSession_t *session, int final);
 void arkime_rules_stats();
 void arkime_rules_exit();
+const char *arkime_zeek_service_to_protocol(const char *service);
+const char *arkime_zeek_service_from_protocol(const char *protocol, int ipProtocol);
 struct bpf_program;
 void arkime_rules_bpf_compile(const char *filename, const char *bpf, struct bpf_program **bpfp);
 void arkime_rules_bpfp_free(gpointer data);

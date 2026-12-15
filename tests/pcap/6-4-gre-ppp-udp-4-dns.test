@@ -120,6 +120,9 @@
      "udp"
     ],
     "protocolCnt" : 4,
+    "protocolConfirmed" : [
+     "dns"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 146

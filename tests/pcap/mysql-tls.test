@@ -121,6 +121,10 @@
      "tls"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "mysql",
+     "tls"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 951

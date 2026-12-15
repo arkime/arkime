@@ -219,6 +219,9 @@
       "protocols": {
         "name": "Protocols"
       },
+      "protocols.confirmed": {
+        "name": "Confirmed Protocols"
+      },
       "region.dst": {
         "name": "Dst Region"
       },
@@ -677,6 +680,10 @@
       "protocols": {
         "name": "Protokolle",
         "help": "Für die Sitzung gesetzte Protokolle"
+      },
+      "protocols.confirmed": {
+        "name": "Bestätigte Protokolle",
+        "help": "Protokolle, die der Server nachweislich gesprochen hat, nur die, deren Parser die Antwort des Servers prüft, werden aufgeführt"
       },
       "region.dst": {
         "name": "Ziel-Region",
@@ -1233,6 +1240,10 @@
         "name": "Protocolos",
         "help": "Protocolos asignados a la sesión"
       },
+      "protocols.confirmed": {
+        "name": "Protocolos confirmados",
+        "help": "Protocolos que el servidor habló, solo aparecen aquellos cuyo analizador comprueba la respuesta del servidor"
+      },
       "region.dst": {
         "name": "Región destino",
         "help": "Región ISO de la IP de destino"
@@ -1787,6 +1798,10 @@
       "protocols": {
         "name": "Protokollid",
         "help": "Seansile määratud protokollid"
+      },
+      "protocols.confirmed": {
+        "name": "Kinnitatud protokollid",
+        "help": "Protokollid, mida server kasutas, loetletakse ainult need, mille parser kontrollib serveri vastust"
       },
       "region.dst": {
         "name": "Sihtkoha piirkond",
@@ -2343,6 +2358,10 @@
         "name": "Protocoles",
         "help": "Protocoles définis pour la session"
       },
+      "protocols.confirmed": {
+        "name": "Protocoles confirmés",
+        "help": "Protocoles que le serveur a parlés, seuls ceux dont l'analyseur vérifie la réponse du serveur sont listés"
+      },
       "region.dst": {
         "name": "Région dest",
         "help": "Région ISO de l'IP de destination"
@@ -2897,6 +2916,10 @@
       "protocols": {
         "name": "プロトコル",
         "help": "セッションに設定されたプロトコル"
+      },
+      "protocols.confirmed": {
+        "name": "確認済みプロトコル",
+        "help": "サーバーが実際に応答したプロトコル。サーバーの応答を確認するパーサーを持つものだけが表示されます"
       },
       "region.dst": {
         "name": "送信先地域",
@@ -3453,6 +3476,10 @@
         "name": "프로토콜",
         "help": "세션에 설정된 프로토콜"
       },
+      "protocols.confirmed": {
+        "name": "확인된 프로토콜",
+        "help": "서버가 실제로 응답한 프로토콜, 서버의 응답을 확인하는 파서가 있는 프로토콜만 표시됩니다"
+      },
       "region.dst": {
         "name": "목적지 지역",
         "help": "목적지 IP 지역 ISO 코드"
@@ -4007,6 +4034,10 @@
       "protocols": {
         "name": "Protocolos",
         "help": "Protocolos definidos para a sessão"
+      },
+      "protocols.confirmed": {
+        "name": "Protocolos confirmados",
+        "help": "Protocolos que o servidor falou, só aparecem aqueles cujo analisador verifica a resposta do servidor"
       },
       "region.dst": {
         "name": "Região de destino",
@@ -4563,6 +4594,10 @@
         "name": "协议",
         "help": "为会话设置的协议"
       },
+      "protocols.confirmed": {
+        "name": "已确认协议",
+        "help": "服务器实际使用的协议，仅列出其解析器会检查服务器回复的协议"
+      },
       "region.dst": {
         "name": "目标地区",
         "help": "目标 IP 地区 ISO 代码"
@@ -5117,6 +5152,10 @@
       "protocols": {
         "name": "Otocolspray",
         "help": "Otocolspray etsay orfay essionsay"
+      },
+      "protocols.confirmed": {
+        "name": "Onfirmedcay Otocolspray",
+        "help": "Otocolspray ethay erversay asway eensay eakingspay, onlyway osethay osewhay arserpay eckschay ethay erver'ssay eplyray areway istedlay"
       },
       "region.dst": {
         "name": "Dstay Egionray",
