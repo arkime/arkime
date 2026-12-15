@@ -4,6 +4,9 @@
       "dcerpc": "DCE/RPC"
     },
     "fields": {
+      "dcerpc.call": {
+        "name": "Call"
+      },
       "dcerpc.interface": {
         "name": "Interface"
       },
@@ -26,6 +29,10 @@
       "dcerpc": "DCE/RPC"
     },
     "fields": {
+      "dcerpc.call": {
+        "name": "Aufruf",
+        "help": "DCE/RPC-Schnittstelle und Operationsnummer jeder Anfrage, z. B. svcctl:12"
+      },
       "dcerpc.interface": {
         "name": "Schnittstelle",
         "help": "DCE/RPC-Schnittstellenname"
@@ -56,6 +63,10 @@
       "dcerpc": "DCE/RPC"
     },
     "fields": {
+      "dcerpc.call": {
+        "name": "Llamada",
+        "help": "Interfaz DCE/RPC y número de operación de cada solicitud, como svcctl:12"
+      },
       "dcerpc.interface": {
         "name": "Interfaz",
         "help": "Nombre de la interfaz DCE/RPC"
@@ -86,6 +97,10 @@
       "dcerpc": "DCE/RPC"
     },
     "fields": {
+      "dcerpc.call": {
+        "name": "Kutse",
+        "help": "Iga päringu DCE/RPC liides ja toimingu number, näiteks svcctl:12"
+      },
       "dcerpc.interface": {
         "name": "Liides",
         "help": "DCE/RPC liidese nimi"
@@ -116,6 +131,10 @@
       "dcerpc": "DCE/RPC"
     },
     "fields": {
+      "dcerpc.call": {
+        "name": "Appel",
+        "help": "Interface DCE/RPC et numéro d'opération de chaque requête, comme svcctl:12"
+      },
       "dcerpc.interface": {
         "name": "Interface",
         "help": "Nom de l'interface DCE/RPC"
@@ -146,6 +165,10 @@
       "dcerpc": "DCE/RPC"
     },
     "fields": {
+      "dcerpc.call": {
+        "name": "呼び出し",
+        "help": "各リクエストの DCE/RPC インターフェースとオペレーション番号（例: svcctl:12）"
+      },
       "dcerpc.interface": {
         "name": "インターフェース",
         "help": "DCE/RPC インターフェース名"
@@ -176,6 +199,10 @@
       "dcerpc": "DCE/RPC"
     },
     "fields": {
+      "dcerpc.call": {
+        "name": "호출",
+        "help": "각 요청의 DCE/RPC 인터페이스와 연산 번호, 예: svcctl:12"
+      },
       "dcerpc.interface": {
         "name": "인터페이스",
         "help": "DCE/RPC 인터페이스 이름"
@@ -206,6 +233,10 @@
       "dcerpc": "DCE/RPC"
     },
     "fields": {
+      "dcerpc.call": {
+        "name": "Chamada",
+        "help": "Interface DCE/RPC e número da operação de cada solicitação, como svcctl:12"
+      },
       "dcerpc.interface": {
         "name": "Interface",
         "help": "Nome da interface DCE/RPC"
@@ -236,6 +267,10 @@
       "dcerpc": "DCE/RPC"
     },
     "fields": {
+      "dcerpc.call": {
+        "name": "调用",
+        "help": "每个请求的 DCE/RPC 接口和操作号，例如 svcctl:12"
+      },
       "dcerpc.interface": {
         "name": "接口",
         "help": "DCE/RPC 接口名称"
@@ -266,6 +301,10 @@
       "dcerpc": "Edcay/RPCay"
     },
     "fields": {
+      "dcerpc.call": {
+        "name": "Allcay",
+        "help": "Edcay/RPCay interfaceway andway opnumway ofway eachway equestray, ikelay svcctl:12"
+      },
       "dcerpc.interface": {
         "name": "Interfaceway",
         "help": "Edcay/RPCay interfaceway amenay"

@@ -497,7 +497,7 @@ sub s2sPost {
     like ($resp->header('Content-Type'), qr|application/json|, "spigraphhierarchy bad view content-type is json");
 
 # TCP reassembly synthetic pcap tests
-    my $json = get("/sessions.json?length=1000&date=-1&expression=" . uri_escape("file=$pwd/tcp-reassembly-synthetic.pcap"));
+    my $json = get("/sessions.json?length=1000&date=-1&expression=" . uri_escape("file=$pwd/tcp-reassembly_synthetic.pcap"));
     is ($json->{recordsFiltered}, 11, "tcp-reassembly 11 sessions");
 
     # Build a hash of source port -> session id

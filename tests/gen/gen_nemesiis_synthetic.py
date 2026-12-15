@@ -2,7 +2,7 @@
 # Copyright Andy Wick
 # SPDX-License-Identifier: Apache-2.0
 #
-# Writes tests/pcap/nemesiis.pcap, requests with the shape of the NemesIIS (CVE-2026-142748)
+# Writes tests/pcap/nemesiis_synthetic.pcap, requests with the shape of the NemesIIS (CVE-2026-142748)
 # requests in https://slcyber.io/research/nemesiis-writeup against a made up IIS server, for
 # capture/detections/samples/nemesiis.lua. Only the markers, the breakout carries a fixed
 # text and no code, and the replies are invented.
@@ -95,7 +95,7 @@ def chain(n, breakout):
 
 
 def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else 'nemesiis.pcap'
+    out = sys.argv[1] if len(sys.argv) > 1 else 'nemesiis_synthetic.pcap'
     pkts = []
 
     f = Flow(50200, TS_START)

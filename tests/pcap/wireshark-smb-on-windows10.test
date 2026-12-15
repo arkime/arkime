@@ -1271,6 +1271,33 @@
     "client" : {
      "bytes" : 2540
     },
+    "dcerpc" : {
+     "call" : [
+      "srvsvc:15"
+     ],
+     "callCnt" : 1,
+     "interface" : [
+      "srvsvc"
+     ],
+     "interfaceCnt" : 1,
+     "msgType" : [
+      "bind",
+      "request"
+     ],
+     "msgTypeCnt" : 2,
+     "opnum" : [
+      15
+     ],
+     "opnumCnt" : 1,
+     "uuid" : [
+      "4b324fc8-1670-01d3-1278-5a47bf6ee188"
+     ],
+     "uuidCnt" : 1,
+     "version" : [
+      "3"
+     ],
+     "versionCnt" : 1
+    },
     "destination" : {
      "bytes" : 4147,
      "ip" : "192.168.199.133",
@@ -1425,11 +1452,13 @@
      "lte" : 1476605881504
     },
     "protocol" : [
+     "dcerpc",
      "ntlm",
      "smb",
+     "srvsvc",
      "tcp"
     ],
-    "protocolCnt" : 3,
+    "protocolCnt" : 5,
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 3192

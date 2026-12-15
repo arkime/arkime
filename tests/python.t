@@ -43,7 +43,7 @@ is($out->{sessions3}->[0]->{body}->{http}->{statuscode}->[0], 12345);
 ### Packet callbacks - a callback returning a non-int (None) must not turn
 ### into ArkimePacketRC -1, which dropped the packet and did an out of
 ### bounds packetStats write.
-$out = runCapture("pythonpacketcb.py", "pcap/python-packet-cb.pcap");
+$out = runCapture("pythonpacketcb.py", "pcap/python-packet-cb_synthetic.pcap");
 
 is(scalar @{$out->{sessions3}}, 1, "one session");
 is($out->{sessions3}->[0]->{body}->{network}->{packets}, 4, "all 4 packets processed");
@@ -59,13 +59,13 @@ ok((grep { $_ eq "pygilrepro" } @{$out->{sessions3}->[0]->{body}->{protocol}}), 
 
 ### Packet callbacks - a callback that runs inside itself, like it does for a
 ### nested encapsulation, must not try to take the thread state it already has.
-$out = runCapture("pythonnestedcb.py", "pcap/python-packet-cb.pcap");
+$out = runCapture("pythonnestedcb.py", "pcap/python-packet-cb_synthetic.pcap");
 
 is(scalar @{$out->{sessions3}}, 1, "nested callback: one session, no abort");
 is($out->{sessions3}->[0]->{body}->{network}->{packets}, 4, "nested callback: all 4 packets processed");
 
 ### A script that fails to load is logged and capture carries on, debug output doesn't get in the way
-$out = runCapture("pythonbad.py --debug", "pcap/python-packet-cb.pcap");
+$out = runCapture("pythonbad.py --debug", "pcap/python-packet-cb_synthetic.pcap");
 
 is(scalar @{$out->{sessions3}}, 1, "failed load: capture still makes the session");
 
@@ -77,7 +77,7 @@ $ENV{ARKIME_TEST_HTTP_PORT} = $port;
 # The script writes to this file each time the state it kept with a session is freed
 my (undef, $freedFile) = tempfile("apitestXXXXXX", TMPDIR => 1, UNLINK => 1);
 $ENV{ARKIME_TEST_FREED_FILE} = $freedFile;
-$out = runCapture("apitest.py", "pcap/script-api.pcap -r pcap/smtp-starttls.pcap -r pcap/python-packet-cb.pcap -r pcap/sctp-www.pcap -r pcap/socks-http-example.pcap -r pcap/wireshark-sip-rtp-magicjack.pcap -r pcap/SNMPv2c_get_requests.pcap -r pcap/dns-udp.pcap -r pcap/v6-http.pcap -r pcap/http-xff.pcap");
+$out = runCapture("apitest.py", "pcap/script-api_synthetic.pcap -r pcap/smtp-starttls.pcap -r pcap/python-packet-cb_synthetic.pcap -r pcap/sctp-www.pcap -r pcap/socks-http-example.pcap -r pcap/wireshark-sip-rtp-magicjack.pcap -r pcap/SNMPv2c_get_requests.pcap -r pcap/dns-udp.pcap -r pcap/v6-http.pcap -r pcap/http-xff.pcap");
 kill('TERM', $pid);
 waitpid($pid, 0);
 delete $ENV{ARKIME_TEST_FREED_FILE};
@@ -126,7 +126,7 @@ eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{pyevent}}],
     "events: request, response, filtered header, done, syn options as bytes, a second script, a bound method and a partial");
 
 ### HTTP/2 fires the same http events as HTTP/1, a request and its response have the stream's num
-$out = runCapture("pythonevents.py", "pcap/iis2bleed-h2c.pcap");
+$out = runCapture("pythonevents.py", "pcap/iis2bleed-h2c_synthetic.pcap");
 my ($h2) = grep { $_->{body}->{source}->{port} == 50100 } @{$out->{sessions3}};
 eq_or_diff([sort grep { !/^syn/ } @{$h2->{body}->{test}->{pyevent}}],
     ["done 1 200 headers=0 internal=True,True", "done 2 200 headers=0 internal=True,True", "done 3 404 headers=0 internal=True,True",
@@ -138,7 +138,7 @@ eq_or_diff([sort grep { !/^syn/ } @{$h2->{body}->{test}->{pyevent}}],
     "events: http2 requests, responses and done");
 
 ### iis2bleed.py, the same rules as the shipped capture/detections/samples/iis2bleed.c
-$out = runCapture("../detections/samples/iis2bleed.py", "pcap/iis2bleed-h2c.pcap");
+$out = runCapture("../detections/samples/iis2bleed.py", "pcap/iis2bleed-h2c_synthetic.pcap");
 my %ports = map { $_->{body}->{source}->{port} => $_->{body} } @{$out->{sessions3}};
 eq_or_diff([sort map { $_->{rule} } @{$ports{50100}->{detection}}],
     ["iis2bleed.config-shortname", "iis2bleed.inverted-range", "iis2bleed.inverted-range", "iis2bleed.multipart-206", "iis2bleed.open-ranges", "iis2bleed.probe-then-206", "iis2bleed.shortname"],

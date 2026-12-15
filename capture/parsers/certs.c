@@ -15,7 +15,30 @@ extern ArkimeConfig_t        config;
 
 LOCAL int certsField;
 LOCAL int certAltField;
+LOCAL int certSerialField;
 LOCAL int certificateEvent;
+
+// The cert fields rules can read, the field positions are filled in at init
+LOCAL const char *certStrExps[] = {"cert.hash", "cert.sha256", "cert.issuer.cn", "cert.issuer.on", "cert.issuer.ou",
+                                   "cert.subject.cn", "cert.subject.on", "cert.subject.ou", "cert.publicAlgorithm",
+                                   "cert.signatureAlgorithm", "cert.curve", "cert.alt.email", "cert.alt.uri"
+                                  };
+LOCAL const char *certIntExps[] = {"cert.version", "cert.keyLength", "cert.exponent", "cert.pathLen", "cert.validfor",
+                                   "cert.validforSeconds", "cert.remainingDays", "cert.remainingSeconds"
+                                  };
+LOCAL int certStrFields[G_N_ELEMENTS(certStrExps)];
+LOCAL int certIntFields[G_N_ELEMENTS(certIntExps)];
+
+// Each getter has a slot, the field position maps straight to it
+#define CERT_ALT_SLOT    G_N_ELEMENTS(certStrExps)
+#define CERT_SERIAL_SLOT (CERT_ALT_SLOT + 1)
+#define CERT_INT_SLOT    (CERT_SERIAL_SLOT + 1)
+#define CERT_SLOTS       (CERT_INT_SLOT + G_N_ELEMENTS(certIntExps))
+LOCAL uint8_t certSlot[ARKIME_FIELDS_MAX];
+
+// Getters run on the session's packet thread and reuse its array for the slot,
+// the values point into the certs so a refill for the same session is identical
+LOCAL void *certCache[ARKIME_MAX_PACKET_THREADS][CERT_SLOTS];
 
 #define MAX_CERTS 100
 
@@ -193,6 +216,7 @@ LOCAL void certinfo_free(ArkimeFieldObject_t *object)
 
     g_free(ci->issuerDN);
     g_free(ci->subjectDN);
+    g_free(ci->serialHex);
     ARKIME_TYPE_FREE(ArkimeCertsInfo_t, ci);
     ARKIME_TYPE_FREE(ArkimeFieldObject_t, object);
 }
@@ -571,6 +595,152 @@ LOCAL void certinfo_process_publickey(ArkimeCertsInfo_t *certs, uint8_t *data, u
     }
 }
 /******************************************************************************/
+LOCAL void certs_add_head(GPtrArray *array, const ArkimeStringHead_t *head)
+{
+    const ArkimeString_t *string;
+    DLL_FOREACH(s_, head, string) {
+        g_ptr_array_add(array, string->str);
+    }
+}
+/******************************************************************************/
+// The values of string cert field i for one cert, pointers into the cert
+LOCAL void certs_str_values(const ArkimeCertsInfo_t *ci, guint i, GPtrArray *array)
+{
+    switch (i) {
+    case 0:
+        g_ptr_array_add(array, (char *)ci->hash);
+        break;
+    case 1:
+        g_ptr_array_add(array, (char *)ci->sha256);
+        break;
+    case 2:
+        certs_add_head(array, &ci->issuer.commonName);
+        break;
+    case 3:
+        certs_add_head(array, &ci->issuer.orgName);
+        break;
+    case 4:
+        certs_add_head(array, &ci->issuer.orgUnit);
+        break;
+    case 5:
+        certs_add_head(array, &ci->subject.commonName);
+        break;
+    case 6:
+        certs_add_head(array, &ci->subject.orgName);
+        break;
+    case 7:
+        certs_add_head(array, &ci->subject.orgUnit);
+        break;
+    case 8:
+        if (ci->publicAlgorithm)
+            g_ptr_array_add(array, (char *)ci->publicAlgorithm);
+        break;
+    case 9:
+        if (ci->signatureAlgorithm)
+            g_ptr_array_add(array, (char *)ci->signatureAlgorithm);
+        break;
+    case 10:
+        if (ci->curve)
+            g_ptr_array_add(array, (char *)ci->curve);
+        break;
+    case 11:
+        certs_add_head(array, &ci->altEmail);
+        break;
+    case 12:
+        certs_add_head(array, &ci->altUri);
+        break;
+    case CERT_ALT_SLOT:
+        certs_add_head(array, &ci->alt);
+        break;
+    }
+}
+/******************************************************************************/
+// The value of int cert field i for one cert, the same values the session saves
+LOCAL gboolean certs_int_value(const ArkimeSession_t *session, const ArkimeCertsInfo_t *ci, guint i, uint32_t *value)
+{
+    const int64_t valid = (int64_t)ci->notAfter - (int64_t)ci->notBefore;
+    const int64_t remaining = MAX((int64_t)ci->notAfter - (int64_t)session->firstPacket.tv_sec, 0);
+
+    switch (i) {
+    case 0:
+        *value = ci->version;
+        return TRUE;
+    case 1:
+        *value = ci->keyLength;
+        return ci->keyLength != 0;
+    case 2:
+        *value = (uint32_t)ci->exponent;
+        return ci->exponent != 0 && ci->exponent <= UINT32_MAX;
+    case 3:
+        *value = (uint32_t)ci->pathLen;
+        return ci->pathLen >= 0;
+    case 4:
+        *value = (uint32_t)(valid / (60 * 60 * 24));
+        return valid >= 0;
+    case 5:
+        *value = (uint32_t)MIN(valid, UINT32_MAX);
+        return valid >= 0;
+    case 6:
+        *value = (uint32_t)(remaining / (60 * 60 * 24));
+        return TRUE;
+    case 7:
+        *value = (uint32_t)MIN(remaining, UINT32_MAX);
+        return TRUE;
+    }
+    return FALSE;
+}
+/******************************************************************************/
+// Arkime's padded hex and Zeek's without leading zeros, so either form matches
+LOCAL void certs_serial_values(ArkimeCertsInfo_t *ci, GPtrArray *array)
+{
+    if (!ci->serialNumberLen)
+        return;
+    if (!ci->serialHex) {
+        ci->serialHex = g_malloc(ci->serialNumberLen * 2 + 1);
+        for (uint32_t i = 0; i < ci->serialNumberLen; i++)
+            snprintf(ci->serialHex + i * 2, 3, "%02x", ci->serialNumber[i]);
+    }
+    g_ptr_array_add(array, ci->serialHex);
+    char *trimmed = ci->serialHex;
+    while (trimmed[0] == '0' && trimmed[1])
+        trimmed++;
+    if (trimmed != ci->serialHex)
+        g_ptr_array_add(array, trimmed);
+}
+/******************************************************************************/
+// Once a cert is in the session rules can read all of its fields
+LOCAL void certs_run_field_set(ArkimeSession_t *session, ArkimeCertsInfo_t *ci)
+{
+    const ArkimeString_t *string;
+    DLL_FOREACH(s_, &ci->alt, string) {
+        ARKIME_RULES_RUN_FIELD_SET(session, certAltField, string->str);
+    }
+
+    for (guint i = 0; i < G_N_ELEMENTS(certStrFields); i++) {
+        if (!config.fields[certStrFields[i]]->ruleEnabled)
+            continue;
+        GPtrArray *array = g_ptr_array_new();
+        certs_str_values(ci, i, array);
+        for (guint v = 0; v < array->len; v++)
+            arkime_rules_run_field_set(session, certStrFields[i], g_ptr_array_index(array, v));
+        g_ptr_array_free(array, TRUE);
+    }
+
+    for (guint i = 0; i < G_N_ELEMENTS(certIntFields); i++) {
+        uint32_t value;
+        if (config.fields[certIntFields[i]]->ruleEnabled && certs_int_value(session, ci, i, &value))
+            arkime_rules_run_field_set(session, certIntFields[i], (gpointer)(long)value);
+    }
+
+    if (config.fields[certSerialField]->ruleEnabled) {
+        GPtrArray *array = g_ptr_array_new();
+        certs_serial_values(ci, array);
+        for (guint v = 0; v < array->len; v++)
+            arkime_rules_run_field_set(session, certSerialField, g_ptr_array_index(array, v));
+        g_ptr_array_free(array, TRUE);
+    }
+}
+/******************************************************************************/
 // Process a single raw DER-encoded X.509 certificate
 // Returns 0 on success, -1 on failure
 LOCAL int certinfo_process_single_cert(ArkimeSession_t *session, const uint8_t *data, int clen)
@@ -770,13 +940,8 @@ LOCAL int certinfo_process_single_cert(ArkimeSession_t *session, const uint8_t *
         certs = 0;
     }
 
-    // Once the cert is in the session cert.alt can read back all its names
-    if (certs) {
-        const ArkimeString_t *string;
-        DLL_FOREACH(s_, &certs->alt, string) {
-            ARKIME_RULES_RUN_FIELD_SET(session, certAltField, string->str);
-        }
-    }
+    if (certs)
+        certs_run_field_set(session, certs);
 
     if (certs)
         arkime_parsers_call_named_func(tls_process_certificate_wInfo_func, session, data, clen, certs);
@@ -862,74 +1027,56 @@ GPtrArray *arkime_field_certsinfo_get_extra(const ArkimeSession_t *session, cons
     return array;
 }
 /******************************************************************************/
-LOCAL void *certs_getcb_alt(const ArkimeSession_t *session, int UNUSED(pos))
+LOCAL GPtrArray *certs_cache_ptr(const ArkimeSession_t *session, int slot)
 {
-    if (!session->fields[certsField])
-        return NULL;
-
-    ArkimeString_t *string;
-    const ArkimeFieldObjectHashStd_t *ohash = session->fields[certsField]->ohash;
-    const ArkimeFieldObject_t *object;
-
-    GPtrArray *array = g_ptr_array_new();
-    HASH_FORALL2(o_, *ohash, object) {
-        DLL_FOREACH(s_, &((ArkimeCertsInfo_t *)object->object)->alt, string) {
-            g_ptr_array_add(array, string->str);
-        }
-    }
-
-    arkime_free_later(array, (GDestroyNotify) certs_get_free);
-    return array;
+    GPtrArray **array = (GPtrArray **)&certCache[session->thread][slot];
+    if (*array)
+        g_ptr_array_set_size(*array, 0);
+    else
+        *array = g_ptr_array_new();
+    return *array;
 }
 /******************************************************************************/
-// Arkime's padded hex and Zeek's without leading zeros, so either form matches
-LOCAL void *certs_getcb_serial(const ArkimeSession_t *session, int UNUSED(pos))
+LOCAL void *certs_getcb_str(const ArkimeSession_t *session, int pos)
 {
     if (!session->fields[certsField])
         return NULL;
 
+    const int slot = certSlot[pos];
+    GPtrArray *array = certs_cache_ptr(session, slot);
     const ArkimeFieldObjectHashStd_t *ohash = session->fields[certsField]->ohash;
-    const ArkimeFieldObject_t *object;
-
-    GPtrArray *array = g_ptr_array_new_with_free_func(g_free);
+    ArkimeFieldObject_t *object;
     HASH_FORALL2(o_, *ohash, object) {
-        const ArkimeCertsInfo_t *ci = object->object;
-        if (!ci->serialNumberLen)
-            continue;
-        char *hex = g_malloc(ci->serialNumberLen * 2 + 1);
-        for (uint32_t i = 0; i < ci->serialNumberLen; i++)
-            snprintf(hex + i * 2, 3, "%02x", ci->serialNumber[i]);
-        g_ptr_array_add(array, hex);
-        const char *trimmed = hex;
-        while (trimmed[0] == '0' && trimmed[1])
-            trimmed++;
-        if (trimmed != hex)
-            g_ptr_array_add(array, g_strdup(trimmed));
+        if (slot == CERT_SERIAL_SLOT)
+            certs_serial_values(object->object, array);
+        else
+            certs_str_values(object->object, slot, array);
     }
 
-    arkime_free_later(array, (GDestroyNotify) certs_get_free);
-    return array;
+    return array->len ? array : NULL;
 }
 /******************************************************************************/
-LOCAL void *certs_getcb_keylength(const ArkimeSession_t *session, int UNUSED(pos))
+LOCAL void *certs_getcb_int(const ArkimeSession_t *session, int pos)
 {
     if (!session->fields[certsField])
         return NULL;
 
+    const int slot = certSlot[pos];
+    GArray **array = (GArray **)&certCache[session->thread][slot];
+    if (*array)
+        g_array_set_size(*array, 0);
+    else
+        *array = g_array_new(FALSE, FALSE, sizeof(uint32_t));
+
     const ArkimeFieldObjectHashStd_t *ohash = session->fields[certsField]->ohash;
     const ArkimeFieldObject_t *object;
-
-    GArray *array = g_array_new(FALSE, FALSE, sizeof(uint32_t));
     HASH_FORALL2(o_, *ohash, object) {
-        const ArkimeCertsInfo_t *ci = object->object;
-        if (ci->keyLength) {
-            uint32_t len = ci->keyLength;
-            g_array_append_val(array, len);
-        }
+        uint32_t value;
+        if (certs_int_value(session, object->object, slot - CERT_INT_SLOT, &value))
+            g_array_append_val(*array, value);
     }
 
-    arkime_free_later(array, (GDestroyNotify) g_array_unref);
-    return array;
+    return (*array)->len ? *array : NULL;
 }
 /******************************************************************************/
 void arkime_parser_init()
@@ -950,7 +1097,8 @@ void arkime_parser_init()
                         0,  ARKIME_FIELD_FLAG_CNT | ARKIME_FIELD_FLAG_FAKE,
                         (char *)NULL);
 
-    certAltField = arkime_field_by_exp_add_internal("cert.alt", ARKIME_FIELD_TYPE_STR_ARRAY, certs_getcb_alt, NULL);
+    certAltField = arkime_field_by_exp_add_internal("cert.alt", ARKIME_FIELD_TYPE_STR_ARRAY, certs_getcb_str, NULL);
+    certSlot[certAltField] = CERT_ALT_SLOT;
     arkime_field_internal_sets_rules(certAltField);
 
     arkime_field_define("cert", "lotermfield",
@@ -994,7 +1142,6 @@ void arkime_parser_init()
                         "Public key length in bits",
                         0, ARKIME_FIELD_FLAG_FAKE,
                         (char *)NULL);
-    arkime_field_by_exp_add_internal("cert.keyLength", ARKIME_FIELD_TYPE_INT_ARRAY, certs_getcb_keylength, NULL);
 
     arkime_field_define("cert", "integer",
                         "cert.exponent", "Exponent", "cert.exponent",
@@ -1013,7 +1160,9 @@ void arkime_parser_init()
                         "Serial Number",
                         0, ARKIME_FIELD_FLAG_FAKE,
                         (char *)NULL);
-    arkime_field_by_exp_add_internal("cert.serial", ARKIME_FIELD_TYPE_STR_ARRAY, certs_getcb_serial, NULL);
+    certSerialField = arkime_field_by_exp_add_internal("cert.serial", ARKIME_FIELD_TYPE_STR_ARRAY, certs_getcb_str, NULL);
+    certSlot[certSerialField] = CERT_SERIAL_SLOT;
+    arkime_field_internal_sets_rules(certSerialField);
 
     arkime_field_define("cert", "lotermfield",
                         "cert.issuer.cn", "Issuer CN", "cert.issuerCN",
@@ -1104,6 +1253,17 @@ void arkime_parser_init()
                         "Public Key Algorithm",
                         0, ARKIME_FIELD_FLAG_FAKE,
                         (char *)NULL);
+
+    for (guint i = 0; i < G_N_ELEMENTS(certStrExps); i++) {
+        certStrFields[i] = arkime_field_by_exp_add_internal(certStrExps[i], ARKIME_FIELD_TYPE_STR_ARRAY, certs_getcb_str, NULL);
+        certSlot[certStrFields[i]] = i;
+        arkime_field_internal_sets_rules(certStrFields[i]);
+    }
+    for (guint i = 0; i < G_N_ELEMENTS(certIntExps); i++) {
+        certIntFields[i] = arkime_field_by_exp_add_internal(certIntExps[i], ARKIME_FIELD_TYPE_INT_ARRAY, certs_getcb_int, NULL);
+        certSlot[certIntFields[i]] = CERT_INT_SLOT + i;
+        arkime_field_internal_sets_rules(certIntFields[i]);
+    }
 
     arkime_parsers_add_named_func("tls_process_server_certificate", certinfo_process_server_certificate);
     arkime_parsers_add_named_func("tls_process_single_certificate", tls_process_single_certificate);

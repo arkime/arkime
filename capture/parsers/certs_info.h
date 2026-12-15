@@ -37,5 +37,6 @@ typedef struct arkime_certsinfo {
     const char              *curve;
     char                    *issuerDN;  // RFC 2253, only set by tls_process_certificate_wInfo listeners
     char                    *subjectDN;
+    char                    *serialHex; // filled in when rules or plugins read cert.serial
     GHashTable              *extra;
 } ArkimeCertsInfo_t;

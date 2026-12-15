@@ -7,6 +7,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "drsuapi:3"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "drsuapi"
      ],
@@ -176,6 +180,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "samr:5"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "samr"
      ],
@@ -576,6 +584,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "srvsvc:21"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "srvsvc"
      ],
@@ -713,6 +725,10 @@
      "bytes" : 140
     },
     "dcerpc" : {
+     "call" : [
+      "atsvc:0"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "atsvc"
      ],
@@ -850,6 +866,10 @@
      "bytes" : 140
     },
     "dcerpc" : {
+     "call" : [
+      "winreg:2"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "winreg"
      ],
@@ -987,6 +1007,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "efsrpc:7"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "efsrpc"
      ],
@@ -1124,6 +1148,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "efsr:8"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "efsr"
      ],
@@ -1261,6 +1289,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "lsarpc:9"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "lsarpc"
      ],
@@ -1398,6 +1430,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "wkssvc:10"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "wkssvc"
      ],
@@ -1535,6 +1571,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "dssetup:11"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "dssetup"
      ],
@@ -1672,6 +1712,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "epmapper:12"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "epmapper"
      ],
@@ -1809,6 +1853,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "itaskscheduler:13"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "itaskscheduler"
      ],
@@ -1946,6 +1994,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "iremunknown:14"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "iremunknown"
      ],
@@ -2083,6 +2135,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "iremunknown2:15"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "iremunknown2"
      ],
@@ -2220,6 +2276,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "isystemactivator:16"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "isystemactivator"
      ],
@@ -2357,6 +2417,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "deadbeef-cafe-babe-1234-567890abcdef:99"
+     ],
+     "callCnt" : 1,
      "msgType" : [
       "bind",
       "bind-ack",

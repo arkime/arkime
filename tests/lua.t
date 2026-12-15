@@ -46,7 +46,7 @@ $ENV{ARKIME_TEST_HTTP_PORT} = $port;
 # The script writes to this file each time the state it kept with a session is freed
 my (undef, $freedFile) = tempfile("apitestXXXXXX", TMPDIR => 1, UNLINK => 1);
 $ENV{ARKIME_TEST_FREED_FILE} = $freedFile;
-my $out = runCapture("lua.so;apitest.lua", "pcap/script-api.pcap -r pcap/smtp-starttls.pcap -r pcap/python-packet-cb.pcap -r pcap/sctp-www.pcap -r pcap/socks-http-example.pcap -r pcap/wireshark-sip-rtp-magicjack.pcap -r pcap/SNMPv2c_get_requests.pcap -r pcap/dns-udp.pcap -r pcap/v6-http.pcap -r pcap/http-xff.pcap");
+my $out = runCapture("lua.so;apitest.lua", "pcap/script-api_synthetic.pcap -r pcap/smtp-starttls.pcap -r pcap/python-packet-cb_synthetic.pcap -r pcap/sctp-www.pcap -r pcap/socks-http-example.pcap -r pcap/wireshark-sip-rtp-magicjack.pcap -r pcap/SNMPv2c_get_requests.pcap -r pcap/dns-udp.pcap -r pcap/v6-http.pcap -r pcap/http-xff.pcap");
 kill('TERM', $pid);
 waitpid($pid, 0);
 delete $ENV{ARKIME_TEST_FREED_FILE};
@@ -85,11 +85,11 @@ ok((grep { $_ eq "apitest" } @{$http->{protocol}}), "api: add_protocol");
 eq_or_diff($http->{network}->{vlan}->{id}, [77], "api: packet set reaches the session");
 
 ### The luaFiles setting loads the same script
-$out = runCapture("lua.so", "pcap/python-packet-cb.pcap", "-o luaFiles=plugins/apitest.lua");
+$out = runCapture("lua.so", "pcap/python-packet-cb_synthetic.pcap", "-o luaFiles=plugins/apitest.lua");
 eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{api}}], $expected->{udp}->{api}, "luaFiles: udp session callbacks");
 
 ### A script that fails to load is logged and capture carries on, the same as python
-$out = runCapture("lua.so;luabad.lua", "pcap/python-packet-cb.pcap");
+$out = runCapture("lua.so;luabad.lua", "pcap/python-packet-cb_synthetic.pcap");
 is(scalar @{$out->{sessions3}}, 1, "failed load: capture still makes the session");
 
 ### Events - handlers get the event's arguments in order, a filter is checked before lua is
@@ -127,7 +127,7 @@ eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{luadetect}}],
     "detections: dns events");
 
 ### nemesiis.lua, the NemesIIS sample, on requests with the exploit's markers and near misses
-$out = runCapture("lua.so;../detections/samples/nemesiis.lua", "pcap/nemesiis.pcap");
+$out = runCapture("lua.so;../detections/samples/nemesiis.lua", "pcap/nemesiis_synthetic.pcap");
 my %nem = map { $_->{body}->{source}->{port} => [sort map { $_->{rule} } @{$_->{body}->{detection} || []}] } @{$out->{sessions3}};
 eq_or_diff(\%nem, {
     50200 => ["nemesiis.answered", "nemesiis.breakout"],
@@ -142,7 +142,7 @@ is($nd{"50201 nemesiis.breakout"}->[0]->{arkime}->{evidence}->{decode_passes}, 2
 is($nd{"50201 nemesiis.breakout"}->[0]->{arkime}->{evidence}->{quote}, "U+FF02", "nemesiis: full-width quote");
 is($nd{"50200 nemesiis.answered"}->[0]->{arkime}->{evidence}->{header}, "x-marker: arkime-test", "nemesiis: answer with a marker header");
 is($nd{"0 nemesiis.winsxs-scan"}->[0]->{arkime}->{scope}, "pair", "nemesiis: scan is per client and server");
-$out = runCapture("lua.so;../detections/samples/nemesiis.lua", "pcap/nemesiis.pcap", "-o nemesiisAllDirections=true");
+$out = runCapture("lua.so;../detections/samples/nemesiis.lua", "pcap/nemesiis_synthetic.pcap", "-o nemesiisAllDirections=true");
 my ($ext) = grep { $_->{body}->{source}->{port} == 50204 } @{$out->{sessions3}};
 eq_or_diff([sort map { $_->{rule} } @{$ext->{body}->{detection}}], ["nemesiis.answered", "nemesiis.breakout"], "nemesiis: nemesiisAllDirections looks at every server");
 

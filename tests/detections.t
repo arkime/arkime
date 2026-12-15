@@ -128,7 +128,7 @@ open my $dout, '>', "$dir/default.ini" or die;
 print $dout grep { !/^detectionsDir\s*=/ } <$din>;
 close $din;
 close $dout;
-my $samplePcaps = "pcap/openssl-tls1.pcap -r pcap/arkime_synthetic.pcap -r pcap/tcp-ip-options_synthetic.pcap -r pcap/iis2bleed-h2c.pcap";
+my $samplePcaps = "pcap/openssl-tls1.pcap -r pcap/arkime_synthetic.pcap -r pcap/tcp-ip-options_synthetic.pcap -r pcap/iis2bleed-h2c_synthetic.pcap";
 sub sampleGroups {
     my ($out) = @_;
     my %groups = map { (my $id = $_->{body}->{rule}->{id}) =~ s/^(arkime\.tcp-ip-options|iis2bleed)[.-].*/$1/; $id => 1 } @{$out->{detections} || []};
@@ -136,7 +136,7 @@ sub sampleGroups {
 }
 
 my $defaultLog = `../capture/capture -c $dir/default.ini -n test --regressionTests --tests --debug -o plugins= -o rulesFiles= -r pcap/http-301-get.pcap 2>/dev/null`;
-like($defaultLog, qr/detectionsDir=[^;\n]*\/etc\/detections\n/, "samples: detectionsDir defaults to only etc/detections");
+like($defaultLog, qr/detectionsDir=[^;\n]*\/etc\/detections;[^;\n]*\/share\/detections\n/, "samples: detectionsDir defaults to etc/detections and share/detections, not the samples");
 $out = runCapture("test", "-o plugins= -o rulesFiles=", $samplePcaps, "$dir/default.ini");
 eq_or_diff(sampleGroups($out), [], "samples: none load by default");
 
@@ -196,7 +196,7 @@ is($synAckFirst->{body}->{source}->{ip}, "10.45.0.1", "ip options: a client's SY
 ### CVE-2026-145705, IIS2Bleed, the write-up's sequence over h2c and the same requests over HTTP/1.1
 mkdir "$dir/iis2bleed" or die;
 system("/bin/cp", "../capture/detections/samples/iis2bleed.so", "$dir/iis2bleed/") == 0 or die;
-$out = runCapture("test", "-o plugins= -o rulesFiles= -o detectionsDir=$dir/iis2bleed", "pcap/iis2bleed-h2c.pcap");
+$out = runCapture("test", "-o plugins= -o rulesFiles= -o detectionsDir=$dir/iis2bleed", "pcap/iis2bleed-h2c_synthetic.pcap");
 my %bleed;
 push @{$bleed{($_->{body}->{source}->{port} // 0) . " " . $_->{body}->{rule}->{id}}}, $_->{body} foreach (grep { $_->{body}->{destination}->{ip} eq "10.9.90.2" } @{$out->{detections}});
 eq_or_diff([sort keys %bleed],

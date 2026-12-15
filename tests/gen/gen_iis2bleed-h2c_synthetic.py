@@ -2,7 +2,7 @@
 # Copyright Andy Wick
 # SPDX-License-Identifier: Apache-2.0
 #
-# Writes tests/pcap/iis2bleed-h2c.pcap, the request sequence from https://iis2bleed.com/
+# Writes tests/pcap/iis2bleed-h2c_synthetic.pcap, the request sequence from https://iis2bleed.com/
 # against a made up IIS server, for capture/detections/samples/iis2bleed.c, its python version and the
 # http events http2.c fires. No real server or leaked memory, the replies are invented.
 #
@@ -231,7 +231,7 @@ def forged_sessions(start):
 
 
 def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else 'iis2bleed-h2c.pcap'
+    out = sys.argv[1] if len(sys.argv) > 1 else 'iis2bleed-h2c_synthetic.pcap'
     with open(out, 'wb') as fp:
         fp.write(struct.pack('<IHHiIII', 0xa1b2c3d4, 2, 4, 0, 0, 65535, 1))
         for ts, pkt in h2c_session() + http1_session() + h2c_later(50102, TS_START + 300) + h2c_later(50103, TS_START + 720) + \

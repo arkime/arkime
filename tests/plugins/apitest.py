@@ -16,11 +16,11 @@ import arkime_session
 #
 # Everything a callback sees is recorded as name=value strings in the test.api
 # field of the session. The test reads these pcaps in one run:
-#   script-api.pcap        http inside a made up tunnel: packet callbacks, tcp
-#                          classifier, parser, http callbacks, gets, http client
-#   smtp-starttls.pcap     buffered parser
-#   python-packet-cb.pcap  udp and port classifiers, also behind 0x88B5
-#   sctp-www.pcap          sctp classifiers
+#   script-api_synthetic.pcap        http inside a made up tunnel: packet callbacks, tcp
+#                                    classifier, parser, http callbacks, gets, http client
+#   smtp-starttls.pcap               buffered parser
+#   python-packet-cb_synthetic.pcap  udp and port classifiers, also behind 0x88B5
+#   sctp-www.pcap                    sctp classifiers
 # and a few more only for the kinds of fields get can read, see TYPE_FIELDS
 
 # Callbacks that raise are part of the test. Python prints their traceback to

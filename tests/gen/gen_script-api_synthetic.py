@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate script-api.pcap for tests/python.t and tests/lua.t
+"""Generate script-api_synthetic.pcap for tests/python.t and tests/lua.t
 
 Every packet of http-301-get.pcap wrapped in a made up tunnel:
 
@@ -37,7 +37,7 @@ def wrap(pkt, ident):
 
 def main():
     inpath = sys.argv[1] if len(sys.argv) > 1 else '../pcap/http-301-get.pcap'
-    outpath = sys.argv[2] if len(sys.argv) > 2 else '../pcap/script-api.pcap'
+    outpath = sys.argv[2] if len(sys.argv) > 2 else '../pcap/script-api_synthetic.pcap'
     with open(inpath, 'rb') as f:
         data = f.read()
 

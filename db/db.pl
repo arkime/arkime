@@ -4582,6 +4582,12 @@ sub sessions3Update
     },
     "dcerpc" : {
       "properties" : {
+        "call" : {
+          "type" : "keyword"
+        },
+        "callCnt" : {
+          "type" : "long"
+        },
         "interface" : {
           "type" : "keyword"
         },

@@ -1,5 +1,5 @@
 # Test the drop rules, _dropBySession and _dropByDst, when sessions are told apart by vlan.
-# Runs capture in --tests mode, no Elasticsearch. The pcaps are from gen/gen_drop_vlan.py,
+# Runs capture in --tests mode, no Elasticsearch. The pcaps are from gen/gen_drop-vlan_synthetic.py,
 # the first has the vlan 100 session the rule drops, read with --flush so the drop is in
 # place before the second is read.
 use lib ".";
@@ -27,7 +27,7 @@ sub run {
     remove_tree($dir);
     make_path($dir);
     writeRule($op);
-    my $input = `../capture/capture -c config.test.ini -n test --regressionTests --tests -o stateDir=$dir -o rulesFiles=$dir/drop.rules.yml $extra --flush -r pcap/drop-vlan-1.pcap -r pcap/drop-vlan-2.pcap 2>&1 1>/dev/null | ./tests.pl --fix`;
+    my $input = `../capture/capture -c config.test.ini -n test --regressionTests --tests -o stateDir=$dir -o rulesFiles=$dir/drop.rules.yml $extra --flush -r pcap/drop-vlan-1_synthetic.pcap -r pcap/drop-vlan-2_synthetic.pcap 2>&1 1>/dev/null | ./tests.pl --fix`;
     my $out = from_json($input, {relaxed => 1});
     my %packets;
     foreach my $session (@{$out->{sessions3}}) {
@@ -62,12 +62,12 @@ make_path($dir);
 open(my $fh, '>:raw', "$dir/test.tcp.drops.4S") or die "can't write $dir/test.tcp.drops.4S";
 print $fh pack("lCl", 2, 12, 0);
 close($fh);
-my $log = `../capture/capture -c config.test.ini -n test --tests -o stateDir=$dir -r pcap/drop-vlan-1.pcap 2>&1`;
+my $log = `../capture/capture -c config.test.ini -n test --tests -o stateDir=$dir -r pcap/drop-vlan-1_synthetic.pcap 2>&1`;
 like($log, qr/keyLen mismatch 12 != 16/, "vlan tracking: saved session drops without the vlan aren't loaded");
 # The file that wasn't loaded is replaced at the next save, so write it again
 open($fh, '>:raw', "$dir/test.tcp.drops.4S") or die "can't write $dir/test.tcp.drops.4S";
 print $fh pack("lCl", 2, 12, 0);
 close($fh);
-$log = `../capture/capture -c config.test.ini -n test --tests -o stateDir=$dir -o sessionIdTracking=none -r pcap/drop-vlan-1.pcap 2>&1`;
+$log = `../capture/capture -c config.test.ini -n test --tests -o stateDir=$dir -o sessionIdTracking=none -r pcap/drop-vlan-1_synthetic.pcap 2>&1`;
 unlike($log, qr/keyLen mismatch/, "no tracking: saved session drops load as before");
 like($log, qr/"sessions3"/, "no tracking: capture ran");

@@ -5,7 +5,7 @@
 # Capture starts slowly under the sanitizers, so most checks are queued and run by
 # runQueued() at the end: expressions that load share one capture run, each load
 # error needs a run of its own, and those runs go in parallel, one per cpu.
-use Test::More tests => 234;
+use Test::More tests => 247;
 use JSON;
 use POSIX ();
 use strict;
@@ -282,6 +282,41 @@ pcapTags("https-generalizedtime.pcap", [
     ok($tags->{"rv2-r0"}, "fieldSet count(cert.alt) sees all 12 names of a cert");
     ok(!$tags->{"rv2-r1"}, "fieldSet count(cert.alt) doesn't over count");
     ok($tags->{"rv2-r2"}, "fieldSet count(cert.alt) exact with a name");
+});
+
+pcapTags("arkime_synthetic.pcap", [
+    ["fieldSet", 'cert.alt.email == admin@san-synth.example && cert.alt.uri == "https://san-synth.example/x"'],
+    ["fieldSet", 'cert.alt.email == nobody@san-synth.example']], sub {
+    my ($tags) = @_;
+    ok($tags->{"rv2-r0"}, "cert.alt.email and cert.alt.uri");
+    ok(!$tags->{"rv2-r1"}, "cert.alt.email doesn't match another address");
+});
+
+# The other cert fields, read back the same as the session saves them, first cert only
+pcapTags("https-generalizedtime.pcap", [
+    ["fieldSet", 'cert.hash == "59:4d:51:83:75:d0:9c:29:82:26:58:5f:ec:83:7b:60:ce:33:ba:d8"'],
+    ["fieldSet", "cert.sha256 == 0270c49323ab28ff8690792b713737e1e639a7ec2c03f28db20aaa6ba956fe38"],
+    ["fieldSet", 'cert.subject.cn == mail.yandex.ru && cert.issuer.cn == "certum level iv ca"'],
+    ["fieldSet", 'cert.subject.on == "Yandex LLC" && cert.issuer.on == "Unizeto Technologies S.A."'],
+    ["fieldSet", "cert.keyLength == 2048 && cert.version == 3 && cert.exponent == 65537"],
+    ["fieldSet", "cert.validfor == 415 && cert.remainingDays == 344 && cert.validforSeconds == 35856000"],
+    ["beforeFinalSave", "cert.publicAlgorithm == rsaEncryption && cert.signatureAlgorithm == sha1WithRSAEncryption"],
+    ["fieldSet", "cert.serial == 2e8f3b9cbc17eacb6459a3b8c0b598fb"],
+    ["fieldSet", 'cert.hash == "00:11:22"'],
+    ["beforeFinalSave", "cert.remainingDays < 30"],
+    ["fieldSet", "!has(cert.curve) && cert.keyLength >= 2048"]], sub {
+    my ($tags) = @_;
+    ok($tags->{"rv2-r0"}, "cert.hash");
+    ok($tags->{"rv2-r1"}, "cert.sha256");
+    ok($tags->{"rv2-r2"}, "cert.subject.cn and cert.issuer.cn");
+    ok($tags->{"rv2-r3"}, "cert.subject.on and cert.issuer.on");
+    ok($tags->{"rv2-r4"}, "cert.keyLength, cert.version and cert.exponent");
+    ok($tags->{"rv2-r5"}, "cert.validfor, cert.remainingDays and cert.validforSeconds");
+    ok($tags->{"rv2-r6"}, "cert.publicAlgorithm and cert.signatureAlgorithm at beforeFinalSave");
+    ok($tags->{"rv2-r7"}, "cert.serial is a fieldSet trigger too");
+    ok(!$tags->{"rv2-r8"}, "cert.hash doesn't match another hash");
+    ok(!$tags->{"rv2-r9"}, "cert.remainingDays doesn't match a cert with more days left");
+    ok($tags->{"rv2-r10"}, "a cert without a curve");
 });
 
 pcapTags("dns-udp.pcap", [

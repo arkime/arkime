@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Generate the pcaps for tests/drops.t, the drop rules when sessions are told apart by vlan.
 
-pcap/drop-vlan-1.pcap
+pcap/drop-vlan-1_synthetic.pcap
   - 10.78.0.1:40001 -> 10.78.0.2:80 on vlan 100, an HTTP request and its reply. The test's
     rule drops this session, or its server, for vlan 100 only.
 
-pcap/drop-vlan-2.pcap, read after the first so the drops are in place
+pcap/drop-vlan-2_synthetic.pcap, read after the first so the drops are in place
   - the same connection on vlan 100 again, which the drop matches
   - the same connection on vlan 200, which it doesn't when sessionIdTracking is vlan
   - 10.78.0.1:40002 -> 10.78.0.2:80 on vlan 100, a new connection to the same server
@@ -70,8 +70,8 @@ def _write(path, pkts, ts):
 
 def main():
     pcapdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'pcap')
-    _write(os.path.join(pcapdir, 'drop-vlan-1.pcap'), _connection(100, 40001), 1766000000)
-    _write(os.path.join(pcapdir, 'drop-vlan-2.pcap'),
+    _write(os.path.join(pcapdir, 'drop-vlan-1_synthetic.pcap'), _connection(100, 40001), 1766000000)
+    _write(os.path.join(pcapdir, 'drop-vlan-2_synthetic.pcap'),
            _connection(100, 40001, 2000, 6000) + _connection(200, 40001, 3000, 7000) + _connection(100, 40002, 4000, 8000),
            1766000010)
 
