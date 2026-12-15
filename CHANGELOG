@@ -84,6 +84,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4580 Fix a time limit inherited from a role not applying to Featherprint lookups
   - Detections can be the start page in Settings, users who can't see detections start on Sessions
   - #4585 History search is an expression with autocomplete, api == /api/sessions && query.time > 1000, plain text still finds the expression, user, API or view, == EXISTS! replaces the Exists checkboxes and columns resize
+  - turnOffGraphDays=-1 never turns off the graph and map, even for All
 ## db.pl
   - #4580 db.pl expire deletes detections older than --detections weeks, default 13
 

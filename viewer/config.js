@@ -388,7 +388,7 @@ class Config {
       tsharkMemoryLimitMB: { type: 'int', min: 0, unlimited: -1 },
       tsharkTimeoutMs: { type: 'int', min: 1 },
       summaryChunkDelay: { type: 'int', min: 0 },
-      turnOffGraphDays: { type: 'int', min: 0 },
+      turnOffGraphDays: { type: 'int', min: 0, unlimited: -1 },
       elasticsearchTimeout: { type: 'int', min: 1 },
       elasticsearchScrollTimeout: { type: 'int', min: 1 },
       dbFlushTimeout: { type: 'int', min: 0 },

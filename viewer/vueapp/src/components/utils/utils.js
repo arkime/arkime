@@ -137,6 +137,13 @@ export default {
       return;
     }
 
+    // eslint-disable-next-line no-undef
+    const turnOffGraphDays = TURN_OFF_GRAPH_DAYS || 30;
+    if (turnOffGraphDays === -1) { // never turn off the graph, even for All
+      store.commit('setDisabledAggregations', false);
+      return;
+    }
+
     if (query.date === '-1') {
       store.commit('setDisabledAggregations', true);
       query.facets = 0;
@@ -144,8 +151,7 @@ export default {
     } else if (query.stopTime && query.startTime) {
       store.commit('setDisabledAggregations', true);
       const deltaTime = (query.stopTime - query.startTime) / 86400; // secs to days
-      // eslint-disable-next-line no-undef
-      if (deltaTime >= (TURN_OFF_GRAPH_DAYS || 30)) {
+      if (deltaTime >= turnOffGraphDays) {
         query.facets = 0;
         return;
       }
