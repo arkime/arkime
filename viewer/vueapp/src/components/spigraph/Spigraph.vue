@@ -455,7 +455,7 @@ SPDX-License-Identifier: Apache-2.0
               :style="{ background: s.color }" />
             <arkime-session-field
               :field="fieldObj"
-              :value="s.label"
+              :value="s.value"
               :expr="fieldObj.exp"
               :parse="true"
               :pull-left="true"
@@ -674,6 +674,8 @@ import { commaString, humanReadableBytes } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 // import utils
 import Utils from '../utils/utils';
+import { valueLabel } from '../detections/ruleNames';
+import { spigraphCsv } from '../utils/spigraphCsv';
 
 let refreshInterval;
 let respondedAt; // the time that the last data load successfully responded
@@ -920,7 +922,7 @@ export default {
     },
     stackedSeries: function () {
       const colors = this.stackedColors;
-      return this.items.map((item, i) => ({ label: String(item.name), key: `s${i}`, color: colors[i % (colors.length || 1)] || '#888' }));
+      return this.items.map((item, i) => ({ label: String(valueLabel(this.fieldObj?.exp, item.name)), value: item.name, key: `s${i}`, color: colors[i % (colors.length || 1)] || '#888' }));
     },
     query: function () {
       let sort = 'name';
@@ -1464,34 +1466,7 @@ export default {
       let fieldList = [this.baseFieldObj.friendlyName];
       fieldList = fieldList.concat(this.fieldTypeaheadList.map(f => f.friendlyName));
 
-      let csv = '';
-      if (this.tableResults.length) {
-        const keys = ['name', 'size'];
-
-        // add the headers
-        fieldList.forEach((field) => {
-          keys.forEach((key) => {
-            csv += `${field} ${key === 'name' ? 'value' : 'count'},`;
-          });
-        });
-
-        csv = csv.slice(0, -1); // remove trailing comma
-        csv += '\n'; // newline for next row
-
-        // add the values
-        this.tableResults.forEach((row) => {
-          if (row.parents) {
-            csv += row.parents.map(p => {
-              return keys.map(key => p[key]).join(',');
-            }).join(',');
-            if (row.parents.length) {
-              csv += ',';
-            }
-          }
-          csv += keys.map(key => row[key]).join(',') + '\n';
-        });
-      }
-
+      const csv = spigraphCsv(fieldList, this.tableResults);
       const blob = new Blob([csv], { type: 'text/csv' });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');

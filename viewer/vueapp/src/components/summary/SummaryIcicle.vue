@@ -49,6 +49,7 @@ import { ref, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { colorRange, OTHER_COLOR } from './widgets/chartColors';
 import { icicleLayout, iciclePathKey, fitLabel, sharePercent } from '../utils/hierarchyLayout';
+import { valueLabel } from '../detections/ruleNames';
 
 const props = defineProps({
   // the hierarchy: { children: [{ name, size | sizeValue, other?, children: [...] }] }
@@ -70,6 +71,8 @@ const d3 = ref(null);
 import('d3').then((lib) => { d3.value = lib; }).catch(() => {});
 
 const nameOf = (node) => (node.other ? t('sessions.summary.other') : String(node.name ?? ''));
+// what a cell shows: a detection rule's name for its id
+const shownOf = (node) => (node.other ? nameOf(node) : String(valueLabel(props.fieldConfigs[node.depth - 1]?.exp, node.name) ?? ''));
 
 // the path zoomed into, [] for the whole tree
 const zoomPath = ref([]);
@@ -88,7 +91,7 @@ const palette = computed(() => {
 const byKey = computed(() => new Map((layout.value?.cells || []).map(c => [c.key, c])));
 
 const cells = computed(() => (layout.value?.cells || []).map((c) => {
-  const cellName = nameOf(c);
+  const cellName = shownOf(c);
   // the share where the name fits whole with it, else the name (cut to fit)
   const withPct = `${cellName} ${sharePercent(c.share)}`;
   const label = c.h < 12 ? '' : (withPct.length * CHAR_PX <= c.w - 8 ? withPct : fitLabel(cellName, c.w - 8, CHAR_PX));
@@ -117,7 +120,7 @@ const onHover = (cell, evt) => {
     fieldConfig: props.fieldConfigs[cell.depth - 1] || props.fieldConfigs[0],
     metricType: 'sessions',
     percentage: cell.share * 100,
-    split: parentCell && parentField ? { label: parentField.friendlyName, value: nameOf(parentCell) } : null
+    split: parentCell && parentField ? { label: parentField.friendlyName, value: shownOf(parentCell) } : null
   });
 };
 </script>

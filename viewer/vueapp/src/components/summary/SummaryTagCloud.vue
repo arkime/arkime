@@ -38,6 +38,7 @@ import { ref, computed, watch, onMounted } from 'vue';
 import { useStore } from 'vuex';
 import { buildExpression } from '@common/vueFilters.js';
 import { colorRange } from './widgets/chartColors';
+import { valueLabel } from '../detections/ruleNames';
 
 const props = defineProps({
   data: { type: Array, required: true },
@@ -80,7 +81,7 @@ const sized = computed(() => {
   const hi = Math.max(...vals, -Infinity);
   return rows.map((d, i) => {
     const t = hi > lo ? (vals[i] - lo) / (hi - lo) : 1;
-    const full = String(d.item);
+    const full = String(valueLabel(props.fieldConfig?.exp, d.item));
     const label = full.length > MAX_LABEL ? `${full.slice(0, MAX_LABEL - 1)}…` : full;
     return { data: d, label, size: Math.round(MIN_SIZE + t * (MAX_SIZE - MIN_SIZE)), index: i };
   });

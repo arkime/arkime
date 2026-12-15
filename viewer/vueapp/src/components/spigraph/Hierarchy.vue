@@ -410,10 +410,11 @@ import { waffleGroups } from '../utils/waffleLayout';
 import SummaryChartTooltip from '../summary/SummaryChartTooltip.vue';
 import { OTHER_COLOR } from '../summary/widgets/chartColors';
 import { isUnderOther, splitPieLayout, fitLabel, nodeCount } from '../utils/hierarchyLayout';
+import { valueLabel, valueLabelsVersion, hasValueLabels } from '../detections/ruleNames';
 // import utils
 import Utils from '../utils/utils';
 import ConfigService from '../utils/ConfigService';
-import { hierarchyToSankey } from '../utils/sankeyData';
+import { hierarchyToSankey, layoutSankey } from '../utils/sankeyData';
 import { commaString } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 import { attachTableGrips } from '@common/composables/useColumnResize.js';
@@ -567,13 +568,11 @@ function withoutOther (node) {
 
 const SLICE_LABEL_PX = 7; // ~width of a label character
 
-// a slice's label: "Other" is translated; a label runs along the radius, so
-// it is cut to what fits across its ring, and a slice too thin for a line
-// of text gets none
-function sliceLabel (d, t) {
+// a slice's label runs along the radius, so it is cut to what fits across
+// its ring, and a slice too thin for a line of text gets none
+function sliceLabel (d, text) {
   if (!d.depth || (d.y0 + d.y1) / 2 * (d.x1 - d.x0) < 15) { return ''; }
-  const label = d.data.other ? t('sessions.summary.other') : d.data.name;
-  return fitLabel(label, d.y1 - d.y0 - 8, SLICE_LABEL_PX);
+  return fitLabel(text, d.y1 - d.y0 - 8, SLICE_LABEL_PX);
 }
 
 // color based on largest parent
@@ -709,6 +708,10 @@ export default {
     document.addEventListener('click', this.closeBarTooltipOnOutsideClick);
   },
   watch: {
+    // a detection rule's name loaded after the chart was drawn
+    labelsVersion: function () {
+      if (this.vizData && ['pie', 'treemap', 'sankey'].includes(this.spiGraphType)) { this.applyGraphData(this.vizData, true); }
+    },
     graphData: function (newVal, oldVal) {
       this.baseFieldObj = this.getFieldObj(this.baseField);
       // if there is more data to fetch than the spigraph component can provide
@@ -725,8 +728,8 @@ export default {
       this.closeInfo();
       this.barTooltip.visible = false;
       // a unique table fetches no hierarchy, so there may be nothing to redraw
-      // yet (its watcher's refetch draws the new type)
-      if (this.vizData) { this.applyGraphData(this.vizData); }
+      // yet (its watcher's refetch draws the new type); the rows are the same
+      if (this.vizData) { this.applyGraphData(this.vizData, true); }
       if (newVal === 'table') {
         this.initializeColResizable();
       }
@@ -764,7 +767,7 @@ export default {
       if (this.fieldTypeaheadList.length) {
         this.loadData();
       } else if (this.vizData) { // nothing to lay out until the first fetch has landed
-        this.applyGraphData(this.vizData);
+        this.applyGraphData(this.vizData, true);
       }
     },
     pieCount: function () {
@@ -799,6 +802,9 @@ export default {
     // Boolean in the store will remember chosen toggle state for all pages
     showToolBars: function () {
       return this.$store.state.showToolBars;
+    },
+    labelsVersion: function () {
+      return this.fieldList.some(f => hasValueLabels(f?.exp)) ? valueLabelsVersion.value : 0;
     },
     fieldList: function () {
       const fieldList = [this.baseFieldObj];
@@ -1038,7 +1044,7 @@ export default {
           .select('g');
 
         // just rerender the pie graph (seems like the only way)
-        if (this.vizData) { this.applyGraphData(this.vizData); }
+        if (this.vizData) { this.applyGraphData(this.vizData, true); }
       }, 500);
     },
     /* helper functions ---------------------------------------------------- */
@@ -1127,7 +1133,7 @@ export default {
       const { nodes, links, rootKept } = hierarchyToSankey(hierarchicalData);
       // a kept root is the hard-coded "Top Talkers" that stands for the whole
       // result set, so label it in the user's language
-      if (rootKept && nodes[0]) { nodes[0].name = this.$t('sessions.summary.sessions'); }
+      if (rootKept && nodes[0]) { nodes[0].name = this.$t('sessions.summary.sessions'); nodes[0].root = true; }
       for (const node of nodes) { // the popup resolves a node's field by name
         node.field = this.fieldList[node.depth] ? this.fieldList[node.depth].exp : this.baseField;
       }
@@ -1226,11 +1232,17 @@ export default {
 
       if (data) { this.applyGraphData(data); }
     },
+    // the text for a node at a depth of the hierarchy, the first field at 1
+    nodeLabel: function (depth, node) {
+      if (node.other) { return this.$t('sessions.summary.other'); }
+      return String(valueLabel(this.fieldList[depth - 1]?.exp, node.name) ?? '');
+    },
     /**
      * Applies the graph data to the pie chart or tree map
      * @param {Object} data The data to add to the graph
+     * @param {boolean} redrawOnly Leaves the page's table rows (its csv export) as they are
      */
-    applyGraphData: function (data) {
+    applyGraphData: function (data, redrawOnly) {
       // save viz data for resize and switching between viz types
       this.vizData = data;
       // "Other" is fetched for a pie showing it, a matrix or a mosaic: the
@@ -1238,7 +1250,7 @@ export default {
       // those) never draw it, and the page's csv export (handed the rows
       // here) leaves it out, as the server's table rows do
       const shown = data?.children ? withoutOther(data) : data;
-      this.$emit('fetchedResults', shown.children, this.fieldTypeaheadList, this.baseFieldObj);
+      if (!redrawOnly) { this.$emit('fetchedResults', shown.children, this.fieldTypeaheadList, this.baseFieldObj); }
       // the svgs exist once the first hierarchy fetch returns (initializeGraphs
       // draws the saved data then); the parent's spigraph data can land first
       if (!g || !gtree || !gsankey) { return; }
@@ -1262,7 +1274,7 @@ export default {
           // This is hierarchical data from additional field requests
           sankeyData = this.formatDataFromSpigraphSankey(data);
         }
-        this.applySankeyGraphData(sankeyData);
+        this.applySankeyGraphData(sankeyData, redrawOnly);
       }
     },
     /**
@@ -1345,7 +1357,7 @@ export default {
         .attr('transform', textTransform)
         .attr('text-anchor', 'middle')
         .attr('dy', '.35em')
-        .text((d) => sliceLabel(d, this.$t));
+        .text((d) => sliceLabel(d, this.nodeLabel(infoNode(d).depth, d.data)));
     },
     /**
      * Applies the graph data as a split pie: one small pie per value of the
@@ -1379,7 +1391,7 @@ export default {
           .attr('text-anchor', 'middle')
           .style('fill', foreground)
           .style('font-weight', 'bold')
-          .text(fitLabel(pie.data.name, cellWidth - 8, 7))
+          .text(fitLabel(this.nodeLabel(1, pie.data), cellWidth - 8, 7))
           .append('title').text(pie.data.name);
 
         // lay the pie out on a copy rooted at it (partition sizes rings by
@@ -1490,7 +1502,7 @@ export default {
         .attr('fill', fillBoxText) // color the test
         .style('font-size', '.85rem')
         .style('font-weight', 'bold')
-        .text((d) => { return d.data.name; }); // show the box name
+        .text((d) => this.nodeLabel(d.depth, d.data)); // show the box name
 
       // show value (size)
       newBox.append('text') // add text element for box size
@@ -1509,13 +1521,14 @@ export default {
     /**
      * Applies the graph data to the sankey diagram
      * @param {Object} data The data to add to the graph
+     * @param {boolean} redrawOnly Leaves the page's table rows (its csv export) as they are
      */
-    applySankeyGraphData: function (data) {
+    applySankeyGraphData: function (data, redrawOnly) {
       // save sankey data for resize
       this.sankeyData = JSON.parse(JSON.stringify(data)); // clone the data so we don't mutate it
 
       // update the spigraph page with results
-      this.$emit('fetchedResults', data.tableResults || data.nodes || [], this.fieldTypeaheadList, this.baseFieldObj);
+      if (!redrawOnly) { this.$emit('fetchedResults', data.tableResults || data.nodes || [], this.fieldTypeaheadList, this.baseFieldObj); }
 
       if (!data || !data.nodes || !data.nodes.length) {
         return;
@@ -1531,8 +1544,7 @@ export default {
         .nodePadding(10)
         .extent([[1, 1], [sankeyWidth - sankeyMargin.left - sankeyMargin.right - 1, sankeyHeight - sankeyMargin.top - sankeyMargin.bottom - 2]]);
 
-      // Generate the sankey layout
-      const graph = sankeyLayout(data);
+      const graph = layoutSankey(sankeyLayout, data);
 
       // Clear existing elements
       gsankey.selectAll('*').remove();
@@ -1575,7 +1587,7 @@ export default {
         .attr('y', d => (d.y1 + d.y0) / 2)
         .attr('dy', '0.35em')
         .attr('text-anchor', d => d.x0 < sankeyWidth / 2 ? 'start' : 'end')
-        .text(d => d.name)
+        .text(d => (d.root ? d.name : d.other ? this.$t('sessions.summary.other') : String(valueLabel(d.field, d.name) ?? '')))
         .style('fill', foreground);
 
       // add popup functionality for nodes

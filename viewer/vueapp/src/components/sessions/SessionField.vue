@@ -45,7 +45,10 @@ SPDX-License-Identifier: Apache-2.0
               <a
                 v-bind="activatorProps"
                 class="value">
-                <span class="all-copy">{{ pd.value }}</span><v-icon icon="mdi-menu-down" />
+                <span
+                  class="all-copy"
+                  :title="valueTitle(expr, pd.value)"
+                  @copy="copyRawValue($event, pd.value)">{{ valueLabel(expr, pd.value) }}</span><v-icon icon="mdi-menu-down" />
               </a>
             </template>
             <v-list
@@ -228,6 +231,7 @@ import {
   commaString, timezoneDateString, buildExpression, extractIPv6String, protocol, ethertype
 } from '@common/vueFilters.js';
 import { fetchWrapper } from '@common/fetchWrapper.js';
+import { valueLabel, valueTitle } from '../detections/ruleNames';
 
 const noCommas = { vlan: true, 'suricata.signatureId': true };
 
@@ -373,6 +377,15 @@ export default {
     }
   },
   methods: {
+    valueLabel,
+    valueTitle,
+    // a copied rule name copies its id, which is what a search matches
+    copyRawValue (e, value) {
+      const shown = this.valueLabel(this.expr, value);
+      if (shown === value || window.getSelection()?.toString().trim() !== String(shown)) { return; }
+      e.clipboardData.setData('text/plain', String(value));
+      e.preventDefault();
+    },
     /* exposed page functions ---------------------------------------------- */
     /**
      * Triggered when v-menu opens or closes for a parsed datum.

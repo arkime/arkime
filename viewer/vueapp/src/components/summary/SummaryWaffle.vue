@@ -72,6 +72,7 @@ import { colorRange, OTHER_COLOR } from './widgets/chartColors';
 import { metricIsAdditive } from './widgets/widgetData';
 import { apportionCells, waffleGrid, splitWaffleLayout } from '../utils/waffleLayout';
 import { fitLabel, sharePercent } from '../utils/hierarchyLayout';
+import { valueLabel } from '../detections/ruleNames';
 
 const props = defineProps({
   // the top values: [{ item, sessions, value }]
@@ -164,7 +165,7 @@ const drawn = computed(() => {
       total,
       size: grid?.size || 0,
       cells: (grid?.cells || []).map(c => ({ ...c, x: c.x + box.x, y: c.y + box.y })),
-      title: split.value ? fitLabel(panel.name, box.cellW - 8, CHAR_PX) : '',
+      title: split.value ? fitLabel(String(valueLabel(props.splitFieldConfig?.exp, panel.name)), box.cellW - 8, CHAR_PX) : '',
       titleX: box.titleX,
       titleY: box.titleY
     };
@@ -183,8 +184,9 @@ const legend = computed(() => {
   const total = drawn.value[0]?.total || 0;
   const rows = all.slice(0, shown).map((part, i) => {
     const item = String(part.item ?? '');
+    const text = part.other ? item : String(valueLabel(props.fieldConfig?.exp, part.item) ?? '');
     const pct = split.value || !total ? '' : ` ${sharePercent(part.value / total)}`;
-    return { key: keyOf(part), part, name: item, y: y0 + i * ROW_H, label: `${fitLabel(item, legendW.value - 15 - pct.length * CHAR_PX, CHAR_PX)}${pct}` };
+    return { key: keyOf(part), part, name: item, y: y0 + i * ROW_H, label: `${fitLabel(text, legendW.value - 15 - pct.length * CHAR_PX, CHAR_PX)}${pct}` };
   });
   if (shown < all.length) {
     const more = t('sessions.summary.widget.moreValues', { count: all.length - shown });
@@ -202,7 +204,7 @@ const showTooltip = (part, panel, evt) => {
     fieldConfig: props.fieldConfig,
     metricType: props.metricType,
     metricAgg: props.metricAgg,
-    split: panel && split.value && props.splitFieldConfig ? { label: props.splitFieldConfig.friendlyName, value: panel.name } : null
+    split: panel && split.value && props.splitFieldConfig ? { label: props.splitFieldConfig.friendlyName, value: String(valueLabel(props.splitFieldConfig.exp, panel.name)) } : null
   });
 };
 

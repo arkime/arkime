@@ -15,6 +15,7 @@ import { ref, computed, watch, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { colorRange } from './widgets/chartColors';
 import { metricIsAdditive } from './widgets/widgetData';
+import { valueLabel, valueTitle, valueLabelsVersion, hasValueLabels } from '../detections/ruleNames';
 
 const { t } = useI18n();
 
@@ -87,8 +88,13 @@ const LEGEND_HEIGHT = 26;
 const H_MARGIN = { top: 12, right: 16, bottom: 28 };
 const MAX_LABEL = 28;
 const shortLabel = (v) => {
-  const s = String(v);
+  const s = String(valueLabel(props.fieldConfig?.exp, v));
   return s.length > MAX_LABEL ? `${s.slice(0, MAX_LABEL - 1)}…` : s;
+};
+// the whole label, and the value when the label is a rule's name
+const fullLabel = (v) => {
+  const id = valueTitle(props.fieldConfig?.exp, v);
+  return id === undefined ? String(v) : `${valueLabel(props.fieldConfig?.exp, v)} (${id})`;
 };
 
 const horizontal = computed(() => props.orientation === 'horizontal');
@@ -127,7 +133,7 @@ const splitKeys = computed(() => {
   return keys;
 });
 
-const keyLabel = (k) => (k === OTHER_KEY ? t('sessions.summary.other') : k);
+const keyLabel = (k) => (k === OTHER_KEY ? t('sessions.summary.other') : valueLabel(props.splitFieldConfig?.exp, k));
 
 // One row of swatches across the top, drawn in the SVG so PNG exports keep it.
 // Entries that don't fit the width are left off.
@@ -321,7 +327,7 @@ const renderHorizontal = (root, svgWidth, svgHeight, legendHeight) => {
   // labels down the left, cut short with the whole value on hover
   const labels = svg.append('g').call(d3.axisLeft(y).tickFormat(shortLabel));
   labels.selectAll('text').style('font-size', '10px');
-  labels.selectAll('.tick').append('title').text(d => String(d));
+  labels.selectAll('.tick').append('title').text(fullLabel);
 };
 
 const renderChart = async () => {
@@ -471,17 +477,19 @@ const renderChart = async () => {
   }
 
   // X axis
-  svg.append('g')
+  const xAxis = svg.append('g')
     .attr('transform', `translate(0,${height})`)
-    .call(d3.axisBottom(x))
-    .selectAll('text')
+    .call(d3.axisBottom(x).tickFormat(v => (hasValueLabels(props.fieldConfig?.exp) ? shortLabel(v) : String(v))));
+  xAxis.selectAll('text')
     .attr('transform', 'rotate(-45)')
     .style('text-anchor', 'end')
     .style('font-size', '10px');
+  xAxis.selectAll('.tick').filter(() => hasValueLabels(props.fieldConfig?.exp)).append('title').text(fullLabel);
 };
 
 // Watch for data, metric type, or dimension changes
-watch([() => props.data, () => props.metricType, () => props.metricAgg, () => props.width, () => props.height, () => props.colorScheme, () => props.barMode, () => props.orientation, () => props.splitFieldConfig, () => JSON.stringify(props.thresholds)], () => {
+const labelsVersion = () => (hasValueLabels(props.fieldConfig?.exp) || hasValueLabels(props.splitFieldConfig?.exp) ? valueLabelsVersion.value : 0);
+watch([() => props.data, labelsVersion, () => props.metricType, () => props.metricAgg, () => props.width, () => props.height, () => props.colorScheme, () => props.barMode, () => props.orientation, () => props.splitFieldConfig, () => JSON.stringify(props.thresholds)], () => {
   renderChart();
 }, { deep: true });
 
