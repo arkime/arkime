@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Regenerate tests/pcap/tcp-reassembly-synthetic.pcap in full.
+"""Regenerate tests/pcap/tcp-reassembly_synthetic.pcap in full.
 
 Written by gen/pcap2py.py from the pcap it replaces, so the packets come
 out byte for byte identical. Each run of packets belonging to one flow is
 its own section function and each packet is its own hex literal, so a
 single packet can be edited without disturbing the others.
 
-Run from the tests directory:  python3 gen/gen_tcp-reassembly-synthetic.py
+Run from the tests directory:  python3 gen/gen_tcp-reassembly_synthetic.py
 """
 
 import struct
@@ -527,7 +527,7 @@ SECTIONS = [
 
 
 def main():
-    outpath = sys.argv[1] if len(sys.argv) > 1 else 'pcap/tcp-reassembly-synthetic.pcap'
+    outpath = sys.argv[1] if len(sys.argv) > 1 else 'pcap/tcp-reassembly_synthetic.pcap'
     out = struct.pack("<IHHiIII", 0xa1b2c3d4, 2, 4, 0, 0, SNAPLEN, LINKTYPE)
     for section in SECTIONS:
         for record in section():

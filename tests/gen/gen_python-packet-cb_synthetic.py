@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate python-packet-cb.pcap for tests/python-packet-cb.t
+"""Generate python-packet-cb_synthetic.pcap for tests/python-packet-cb.t
 
 4 ethernet frames with experimental ethertype 0x88B5, each carrying a
 complete IPv4/UDP datagram (same flow, different payloads).
@@ -36,7 +36,7 @@ def frame(payload_str, ident):
 
 
 def main():
-    outpath = sys.argv[1] if len(sys.argv) > 1 else '../pcap/python-packet-cb.pcap'
+    outpath = sys.argv[1] if len(sys.argv) > 1 else '../pcap/python-packet-cb_synthetic.pcap'
     with open(outpath, 'wb') as f:
         f.write(struct.pack('<IHHiIII', 0xa1b2c3d4, 2, 4, 0, 0, 65535, 1))
         ts = 1704067200

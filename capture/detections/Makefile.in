@@ -8,7 +8,8 @@ INCLUDE_OTHER = -I.. -I../thirdparty \
 
 MKDIR_P = mkdir -p
 INSTALL = @INSTALL@
-DETECTIONSDIR = $(DESTDIR)@prefix@/share/detections/samples
+DEFAULTDIR    = $(DESTDIR)@prefix@/share/detections
+DETECTIONSDIR = $(DEFAULTDIR)/samples
 
 SRCS=$(wildcard samples/*.c)
 SOS=$(SRCS:.c=.so)
@@ -20,6 +21,7 @@ all:$(SOS)
 
 install:
 	$(MKDIR_P) "$(DETECTIONSDIR)"
+	$(INSTALL) -m 644 default/*.rules.yml $(DEFAULTDIR)
 	$(INSTALL) samples/*.so $(DETECTIONSDIR)
 	$(INSTALL) -m 644 samples/*.rules.yml samples/*.sigma.yml samples/*.lua samples/*.py $(DETECTIONSDIR)
 
