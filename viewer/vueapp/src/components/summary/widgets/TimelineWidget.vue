@@ -32,10 +32,10 @@ ANDed in). Drag-select emits a new time range to the host.
         v-if="seriesDefs || marks.length"
         class="timeline-widget__legend">
         <span
-          v-for="s in (seriesDefs || [])"
+          v-for="s in (labeledDefs || [])"
           :key="s.key"
           class="timeline-widget__legend-item"
-          :title="s.label">
+          :title="s.title || s.label">
           <span
             class="timeline-widget__swatch"
             :style="{ background: s.color }" />
@@ -69,7 +69,7 @@ ANDed in). Drag-select emits a new time range to the host.
         <TimelineGraph
           :graph-data="graphData"
           :graph-type="graphType"
-          :series-defs="seriesDefs"
+          :series-defs="labeledDefs"
           :series-type="seriesType"
           :stacked="!!seriesDefs && widget.barMode !== 'grouped' && !percentile && !comparing"
           :y-scale="percentile && widget.yScale === 'percent' ? 'linear' : (widget.yScale || 'linear')"
@@ -99,6 +99,7 @@ import { resolveMessage } from '@common/resolveI18nMessage';
 import { colorRange } from './chartColors';
 import { metricSeries } from '../../visualizations/metrics.js';
 import { widgetSeriesMath } from './seriesMath';
+import { valueLabel, valueTitle } from '../../detections/ruleNames';
 
 const { t } = useI18n();
 const store = useStore();
@@ -122,6 +123,10 @@ const marks = ref([]);
 // [{ label, key, color }] when split by a field, else null (the single series)
 const seriesDefs = ref(null);
 const split = computed(() => !!props.widget.splitField);
+// a split value shows its label, a detection rule's name with its id on hover
+const labeledDefs = computed(() => seriesDefs.value?.map(d => (d.value === undefined
+  ? d
+  : { ...d, label: String(valueLabel(props.widget.splitField, d.value)), title: valueTitle(props.widget.splitField, d.value) })) ?? null);
 const isArea = computed(() => props.widget.viewMode === 'area');
 // drawn beside the same window earlier (compare): overlaid lines
 const comparing = computed(() => !!seriesDefs.value?.some(d => d.key === 'prev'));
@@ -163,7 +168,7 @@ const applySplit = async (res, seq) => {
   const defs = items.map((item, i) => {
     const key = `s${i}`;
     data[key] = metricSeries(item.graph, graphType.value); // packets/bytes: src + dst summed
-    return { label: String(item.name), key, color: colors[i % colors.length] };
+    return { label: String(item.name), value: item.name, key, color: colors[i % colors.length] };
   });
   seriesDefs.value = defs;
   graphData.value = data;

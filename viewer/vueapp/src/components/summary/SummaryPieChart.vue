@@ -15,6 +15,7 @@ import { ref, computed, watch, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { colorRange, OTHER_COLOR } from './widgets/chartColors';
 import { metricIsAdditive } from './widgets/widgetData';
+import { valueLabel, valueLabelsVersion, hasValueLabels } from '../detections/ruleNames';
 
 const props = defineProps({
   data: {
@@ -176,12 +177,12 @@ const renderChart = async () => {
         return '';
       }
 
-      return d.data.item;
+      return d.data.other ? d.data.item : valueLabel(props.fieldConfig?.exp, d.data.item);
     });
 };
 
 // Watch for data, metric type, or dimension changes
-watch([slices, () => props.metricType, () => props.width, () => props.height, () => props.colorScheme], () => {
+watch([slices, () => (hasValueLabels(props.fieldConfig?.exp) ? valueLabelsVersion.value : 0), () => props.metricType, () => props.width, () => props.height, () => props.colorScheme], () => {
   renderChart();
 }, { deep: true });
 

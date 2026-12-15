@@ -57,7 +57,7 @@ export function hierarchyToSankey (root) {
     const id = `${n.name}_${depth}`;
     const seen = nodeMap.has(id);
     if (!seen) {
-      nodeMap.set(id, { id, name: n.name, value: cumulative(n), depth });
+      nodeMap.set(id, { id, name: n.name, value: cumulative(n), depth, ...(n.other ? { other: true } : {}) });
       nodes.push(nodeMap.get(id));
     }
     if (parentId && parentId !== id) {
@@ -76,4 +76,15 @@ export function hierarchyToSankey (root) {
   }
 
   return { nodes, links, rootKept: !multiLevel };
+}
+
+/**
+ * Lays a sankey out on copies of its nodes and links, the layout links the
+ * objects it is given into a cycle and data may be drawn again
+ * @param {Function} layout A d3-sankey layout
+ * @param {Object} data { nodes, links }
+ * @returns {Object} The laid out { nodes, links }
+ */
+export function layoutSankey (layout, data) {
+  return layout({ nodes: data.nodes.map(n => ({ ...n })), links: (data.links || []).map(l => ({ ...l })) });
 }
