@@ -1720,18 +1720,14 @@ export default {
   from { overflow: hidden; }
 }
 
-/* expand drawer button icon */
-.spiview-page .btn-drawer.expanded .fa-angle-double-up {
-  display: block;
-}
-.spiview-page .btn-drawer:not(.expanded) .fa-angle-double-up {
+/* expand drawer button icon, down when it can open, up when it can close */
+.spiview-page .btn-drawer.expanded .btn-drawer-toggle > .when-closed,
+.spiview-page .btn-drawer:not(.expanded) .btn-drawer-toggle > .when-opened {
   display: none;
 }
-.spiview-page .btn-drawer.expanded .fa-angle-double-down {
-  display: none;
-}
-.spiview-page .btn-drawer:not(.expanded) .fa-angle-double-down {
-  display: block;
+.spiview-page .btn-drawer.expanded .btn-drawer-toggle > .when-opened,
+.spiview-page .btn-drawer:not(.expanded) .btn-drawer-toggle > .when-closed {
+  display: inline-flex;
 }
 
 /* stripes! */
