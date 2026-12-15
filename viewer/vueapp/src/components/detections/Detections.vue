@@ -205,16 +205,19 @@ SPDX-License-Identifier: Apache-2.0
         class="detections-table small">
         <thead>
           <tr>
-            <th>{{ $t('detections.colSeverity') }}</th>
-            <th>{{ $t('detections.colRule') }}</th>
-            <th class="text-end">
-              {{ $t('detections.colRecords') }}
+            <th
+              v-for="c in ruleColumns"
+              :key="c.id"
+              class="cursor-pointer"
+              :class="c.classes"
+              :aria-sort="ruleSort === c.id ? (ruleDesc ? 'descending' : 'ascending') : undefined"
+              @click="sortRulesBy(c.id)">
+              {{ c.label }}
+              <v-icon
+                v-if="ruleSort === c.id"
+                size="x-small"
+                :icon="ruleDesc ? 'mdi-chevron-down' : 'mdi-chevron-up'" />
             </th>
-            <th class="text-end">
-              {{ $t('detections.colCount') }}
-            </th>
-            <th>{{ $t('detections.colFirstSeen') }}</th>
-            <th>{{ $t('detections.colLastSeen') }}</th>
             <th>{{ $t('detections.sessions') }}</th>
           </tr>
         </thead>
@@ -241,7 +244,7 @@ SPDX-License-Identifier: Apache-2.0
             </td>
           </tr>
           <tr
-            v-for="r in rules"
+            v-for="r in sortedRules"
             :key="r.rule">
             <td>
               <v-chip
@@ -422,6 +425,10 @@ SPDX-License-Identifier: Apache-2.0
                       <span v-else>{{ d.rule.reference }}</span>
                     </dd>
                   </template>
+                  <template v-if="d.rule?.definition">
+                    <dt>{{ $t('detections.ruleDefinition') }}</dt>
+                    <dd><pre class="rule-definition">{{ d.rule.definition }}</pre></dd>
+                  </template>
                   <template v-if="list(d.vulnerability?.id).length">
                     <dt>{{ $t('detections.vulnerabilities') }}</dt>
                     <dd>{{ list(d.vulnerability.id).join(', ') }}</dd>
@@ -546,7 +553,7 @@ const router = useRouter();
 const { t } = useI18n();
 
 const severityNames = ['info', 'low', 'medium', 'high'];
-const statusNames = ['new', 'escalated', 'archived'];
+const statusNames = ['new', 'escalated', 'tuning', 'archived'];
 const SEVERITY_COLORS = { 1: 'error', 2: 'warning', 3: 'info', 4: 'secondary' };
 
 // Own param names, expression and view belong to the session pages and the navbar carries them
@@ -595,6 +602,40 @@ const columns = computed(() => [
   { id: 'status', label: t('detections.colStatus') },
   { id: 'node', label: t('detections.colNode') }
 ]);
+
+// By Rule has every rule loaded, so it sorts here
+const ruleColumns = computed(() => [
+  { id: 'severity', label: t('detections.colSeverity') },
+  { id: 'rule', label: t('detections.colRule') },
+  { id: 'records', label: t('detections.colRecords'), classes: 'text-end' },
+  { id: 'count', label: t('detections.colCount'), classes: 'text-end' },
+  { id: 'first', label: t('detections.colFirstSeen') },
+  { id: 'last', label: t('detections.colLastSeen') }
+]);
+const ruleSort = ref('last');
+const ruleDesc = ref(true);
+// severity 1 is high, so negate it to put high first when descending
+const RULE_SORT_KEYS = {
+  severity: r => -(r.severity ?? 5),
+  rule: r => (r.name || r.rule || '').toLowerCase(),
+  records: r => r.records ?? 0,
+  count: r => r.count ?? 0,
+  first: r => r.first ?? 0,
+  last: r => r.last ?? 0
+};
+const sortedRules = computed(() => {
+  const key = RULE_SORT_KEYS[ruleSort.value];
+  const dir = ruleDesc.value ? -1 : 1;
+  return [...rules.value].sort((a, b) => {
+    const ka = key(a);
+    const kb = key(b);
+    const c = typeof ka === 'string' ? ka.localeCompare(kb) : ka - kb;
+    return c * dir || (b.last ?? 0) - (a.last ?? 0);
+  });
+});
+function sortRulesBy (id) {
+  if (ruleSort.value === id) { ruleDesc.value = !ruleDesc.value; } else { ruleSort.value = id; ruleDesc.value = id !== 'rule'; }
+}
 
 // Column widths the user dragged, kept in their saved table states
 const COL_WIDTHS_STATE = 'detectionsColWidths';
@@ -667,6 +708,7 @@ async function fetchValues (field, text) {
 
 const actions = computed(() => [
   { status: 'escalated', label: t('detections.escalate'), tip: t('detections.escalateTip'), icon: 'mdi-arrow-up-bold', color: 'warning' },
+  { status: 'tuning', label: t('detections.needsTuning'), tip: t('detections.needsTuningTip'), icon: 'mdi-tune', color: 'info' },
   { status: 'archived', label: t('detections.archive'), tip: t('detections.archiveTip'), icon: 'mdi-archive', color: 'primary' },
   { status: 'new', label: t('detections.markNew'), tip: t('detections.markNewTip'), icon: 'mdi-new-box', color: 'secondary' },
   // no status, only the comment goes in the history
@@ -962,6 +1004,12 @@ onMounted(() => {
 .detail-list dd {
   margin: 0;
   word-break: break-word;
+}
+.rule-definition {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: inherit;
 }
 .history-list {
   margin: 4px 0 8px;

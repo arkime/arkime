@@ -48,7 +48,7 @@ export default {
   /**
    * Sets the triage status of detection records
    * @param {string[]} ids The record ids
-   * @param {string} newStatus new, escalated or archived
+   * @param {string} newStatus new, escalated, tuning or archived
    * @param {string} comment Optional comment kept in the triage history
    * @param {string} cluster The cluster the records are in, on a multiviewer
    * @returns {Promise} Promise A promise object that signals the completion

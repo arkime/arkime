@@ -1133,17 +1133,17 @@ SPDX-License-Identifier: Apache-2.0
           <dt>Registros / Por regla</dt>
           <dd>
             Registros lista cada registro. Por regla los agrupa por regla con cuántos registros hay y el contador total;
-            haga clic en una regla para ver sus registros.
+            haga clic en una regla para ver sus registros, o en un encabezado de columna para ordenar por él.
           </dd>
           <dt>Detalles</dt>
           <dd>
-            Despliegue un registro para ver su regla, conjunto de reglas, categoría, referencias, vulnerabilidades, técnicas de MITRE ATT&amp;CK,
+            Despliegue un registro para ver su regla, la definición de la regla, conjunto de reglas, categoría, referencias, vulnerabilidades, técnicas de MITRE ATT&amp;CK,
             alcance, identificador, Community ID, evidencia e historial de triaje.
             «Ver sesiones» abre la página Sesiones en las sesiones en las que se generó, y el número a su lado indica cuántas son.
           </dd>
           <dt>Triaje</dt>
           <dd>
-            Seleccione registros y escálelos, archívelos o márquelos como nuevos, con un comentario opcional.
+            Seleccione registros y escálelos, márquelos para ajuste, archívelos o márquelos como nuevos, con un comentario opcional.
             El triaje es compartido por todos y requiere uno de los <code>detectionsTriageRoles</code> (por defecto arkimeAdmin).
           </dd>
         </dl>

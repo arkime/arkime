@@ -647,6 +647,30 @@ LOCAL void arkime_rules_load_triggers(ArkimeRule_t *rule)
     }
 }
 /******************************************************************************/
+// What the rule matches on, saved with its detection records for the viewer to show
+LOCAL char *arkime_rules_definition(const char *bpf, const GPtrArray *fields, const char *expression)
+{
+    if (expression)
+        return g_strstrip(g_strdup(expression));
+    if (bpf)
+        return g_strdup_printf("bpf: %s", bpf);
+
+    GString *def = g_string_new(NULL);
+    for (int i = 0; fields && i < (int)fields->len; i++) {
+        const YamlNode_t *node = g_ptr_array_index(fields, i);
+        g_string_append_printf(def, "%s%s: ", def->len ? "\n" : "", node->key);
+        if (node->value) {
+            g_string_append(def, node->value);
+        } else {
+            for (int j = 0; node->values && j < (int)node->values->len; j++) {
+                const YamlNode_t *fnode = g_ptr_array_index(node->values, j);
+                g_string_append_printf(def, "%s%s", j ? ", " : "", fnode->key);
+            }
+        }
+    }
+    return g_string_free(def, FALSE);
+}
+/******************************************************************************/
 LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
 {
     const char *name = arkime_rules_parser_get_value(parent, "name");
@@ -710,11 +734,13 @@ LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
     }
 
     // Sigma rules carry their Sigma metadata for tuning to match on
+    char *definition = detect ? arkime_rules_definition(bpf, fields, expression) : NULL;
     const ArkimeDetectionSource_t src = {
         filename,
         arkime_rules_parser_get_value(parent, "sigma-level"),
         arkime_rules_parser_get_value(parent, "sigma-status"),
-        arkime_rules_parser_get_value(parent, "sigma-tags")
+        arkime_rules_parser_get_value(parent, "sigma-tags"),
+        definition
     };
     GString    *spec = NULL;
     char       *ruleId = NULL;
@@ -769,6 +795,7 @@ LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
             arkime_detection_define_rules(ruleId, spec->str, &src);
             g_free(ruleId);
             g_string_free(spec, TRUE);
+            g_free(definition);
             return;
         }
     }
@@ -850,6 +877,7 @@ LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent)
         rule->detectMessage = g_strdup(detectMessage);
         g_free(ruleId);
         g_string_free(spec, TRUE);
+        g_free(definition);
     }
 
     arkime_field_ops_init(&rule->ops, ops ? ops->len : 0, ARKIME_FIELD_OPS_FLAGS_COPY);

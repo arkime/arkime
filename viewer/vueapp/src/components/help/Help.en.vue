@@ -1133,17 +1133,17 @@ SPDX-License-Identifier: Apache-2.0
           <dt>Records / By Rule</dt>
           <dd>
             Records lists each record. By Rule groups them by rule with how many records and the total count;
-            click a rule to see its records.
+            click a rule to see its records, or a column header to sort by it.
           </dd>
           <dt>Details</dt>
           <dd>
-            Expand a record to see its rule, ruleset, category, references, vulnerabilities, MITRE ATT&amp;CK techniques,
+            Expand a record to see its rule, its definition, ruleset, category, references, vulnerabilities, MITRE ATT&amp;CK techniques,
             scope, identifier, community ID, evidence, and triage history.
             "View sessions" opens the Sessions page at the sessions it was raised on, and the number beside it is how many there are.
           </dd>
           <dt>Triage</dt>
           <dd>
-            Select records and Escalate, Archive, or Mark New them, with an optional comment.
+            Select records and Escalate, mark them Needs Tuning, Archive, or Mark New them, with an optional comment.
             Triage is shared by everyone and needs one of the <code>detectionsTriageRoles</code> (default arkimeAdmin).
           </dd>
         </dl>
