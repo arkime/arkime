@@ -824,7 +824,7 @@ LOCAL const ArkimeClusterDb_t *arkime_db_pg_cluster_init(const char *url)
     // Every start creates the tables IF NOT EXISTS, which libpq would print a NOTICE for
     PQsetNoticeProcessor(pgConn, arkime_db_pg_notice, NULL);
 
-    char sql[300];
+    char sql[512];
     // A dry run only reads the shortcuts
     for (int i = 0; i < ntables && !config.dryRun; i++) {
         if (pgLayout[i].typed) {

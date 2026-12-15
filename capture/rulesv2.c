@@ -5529,21 +5529,21 @@ LOCAL int64_t rv2_triggers_score(const GArray *triggers)
     return score;
 }
 /******************************************************************************/
-// The early only part with the most specific triggers, -1 for none
-LOCAL int rv2_triggers_best(GArray **kids, int n)
+// The early only part with the most specific triggers, NULL for none
+LOCAL GArray *rv2_triggers_best(GArray **kids, int n)
 {
-    int keep = -1;
+    GArray *best = NULL;
     int64_t bestScore = 0;
     for (int k = 0; k < n; k++) {
         if (!kids[k]->len || !rv2_triggers_early(kids[k], 0))
             continue;
         const int64_t score = rv2_triggers_score(kids[k]);
-        if (keep < 0 || score < bestScore) {
-            keep = k;
+        if (!best || score < bestScore) {
+            best = kids[k];
             bestScore = score;
         }
     }
-    return keep;
+    return best;
 }
 /******************************************************************************/
 /* A necessary ip or port condition of the whole rule, from the most specific
@@ -5559,18 +5559,19 @@ LOCAL void rv2_early(ArkimeRulesV2Prog_t *prog, const ArkimeRulesV2Node_t *root)
         kids[k] = g_array_new(FALSE, TRUE, sizeof(ArkimeRulesV2Trigger_t));
         rv2_triggers(kids[k], RV2_KID(root, k), TRUE);
     }
-    const int keep = rv2_triggers_best(kids, n);
-    if (keep >= 0 && rv2_triggers_score(kids[keep]) < (1LL << 40)) {
-        rv2_triggers_finish(kids[keep]);
-        prog->nearly = kids[keep]->len;
-        prog->early = (ArkimeRulesV2Trigger_t *)g_array_free(kids[keep], FALSE);
-        kids[keep] = NULL;
-    }
+    GArray *best = rv2_triggers_best(kids, n);
+    if (best && rv2_triggers_score(best) >= (1LL << 40))
+        best = NULL;
     for (int k = 0; k < n; k++) {
-        if (!kids[k])
+        if (kids[k] == best)
             continue;
         rv2_trigger_free_from(kids[k], 0);
         g_array_free(kids[k], TRUE);
+    }
+    if (best) {
+        rv2_triggers_finish(best);
+        prog->nearly = best->len;
+        prog->early = (ArkimeRulesV2Trigger_t *)g_array_free(best, FALSE);
     }
 }
 /******************************************************************************/
@@ -5595,9 +5596,9 @@ LOCAL void rv2_triggers_and(GArray *triggers, const ArkimeRulesV2Node_t *node)
             anyLate = TRUE;
     }
     // All early, every value is there at the first trigger, so the most specific part is enough
-    const int keep = anyLate ? -1 : rv2_triggers_best(kids, n);
+    const GArray *best = anyLate ? NULL : rv2_triggers_best(kids, n);
     for (int k = 0; k < n; k++) {
-        if ((anyLate && rv2_triggers_early(kids[k], 0)) || (keep >= 0 && k != keep))
+        if ((anyLate && rv2_triggers_early(kids[k], 0)) || (best && kids[k] != best))
             rv2_trigger_free_from(kids[k], 0);
         g_array_append_vals(triggers, kids[k]->data, kids[k]->len);
         g_array_free(kids[k], TRUE);

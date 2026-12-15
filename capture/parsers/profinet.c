@@ -133,9 +133,9 @@ LOCAL void profinet_dcp_blocks(ArkimeSession_t *session, BSB *bsb, uint8_t servi
     /* A Get request is only a list of option/suboption pairs */
     if (serviceId == PN_DCP_GET && serviceType == PN_DCP_REQUEST) {
         while (BSB_REMAINING(*bsb) >= 2) {
-            uint8_t option = 0, suboption = 0;
+            uint8_t option = 0;
             BSB_IMPORT_u08(*bsb, option);
-            BSB_IMPORT_u08(*bsb, suboption);
+            BSB_IMPORT_skip(*bsb, 1);
 
             const char *oname = profinet_option_name(option);
             if (oname)
