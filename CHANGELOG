@@ -85,12 +85,12 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - Detections can be the start page in Settings, users who can't see detections start on Sessions
   - #4585 History search is an expression with autocomplete, api == /api/sessions && query.time > 1000, plain text still finds the expression, user, API or view, == EXISTS! replaces the Exists checkboxes and columns resize
   - turnOffGraphDays=-1 never turns off the graph and map, even for All
-  - New Needs Tuning detection status, for detections whose rule needs work, search it with status == tuning
-  - The Detections By Rule columns sort when their header is clicked
-  - An expanded detection shows the definition of the rule that raised it, the expression, fields or bpf from its rules file, needs db.pl upgrade
+  - #4586 New Needs Tuning detection status, for detections whose rule needs work, search it with status == tuning
+  - #4586 The Detections By Rule columns sort when their header is clicked
+  - #4586 An expanded detection shows the definition of the rule that raised it, the expression, fields or bpf from its rules file, needs db.pl upgrade
 ## db.pl
   - #4580 db.pl expire deletes detections older than --detections weeks, default 13
-  - New detections indices use best_compression, needs db.pl upgrade
+  - #4586 New detections indices use best_compression, needs db.pl upgrade
 
 7.0.0-rc2 2026/12/10
 ## Breaking
