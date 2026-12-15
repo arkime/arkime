@@ -129,9 +129,11 @@ print $dout grep { !/^detectionsDir\s*=/ } <$din>;
 close $din;
 close $dout;
 my $samplePcaps = "pcap/openssl-tls1.pcap -r pcap/arkime_synthetic.pcap -r pcap/tcp-ip-options_synthetic.pcap -r pcap/iis2bleed-h2c_synthetic.pcap";
+# An installed capture also loads the default detections from share/detections
+my %defaultIds = map { /^\s*id:\s*(\S+)/ ? ($1 => 1) : () } `cat ../capture/detections/default/*.rules.yml`;
 sub sampleGroups {
     my ($out) = @_;
-    my %groups = map { (my $id = $_->{body}->{rule}->{id}) =~ s/^(arkime\.tcp-ip-options|iis2bleed)[.-].*/$1/; $id => 1 } @{$out->{detections} || []};
+    my %groups = map { (my $id = $_->{body}->{rule}->{id}) =~ s/^(arkime\.tcp-ip-options|iis2bleed)[.-].*/$1/; $id => 1 } grep { !$defaultIds{$_->{body}->{rule}->{id}} } @{$out->{detections} || []};
     return [sort keys %groups];
 }
 
