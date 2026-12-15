@@ -2938,7 +2938,19 @@
       "noConfigErr": "Wise config does not exist. Make sure to save config before the file!",
       "saveFileErr": "Error saving wise source file for {source}.",
       "fetchDisplayErr": "Error fetching source display from wise.",
-      "display": "Display"
+      "display": "Display",
+      "lockedSection": "The settings with a lock can only be changed in the config file on the WISE server.",
+      "trust": {
+        "lockedSection": "Section {section} {keys} can only be changed in the config file, not from the web page",
+        "retypeSecret": "Section {section} has a new host, so type {keys} again",
+        "notAbsolute": "Section {section} {key}: {value} must be an absolute path",
+        "dotDot": "Section {section} {key}: {value} may not have a .. in it",
+        "untrustedDir": "Section {section} {key}: {value} is not in a directory listed in the WISE trust file",
+        "deniedPath": "Section {section} {key}: {value} is an Arkime code directory, config file or trust file",
+        "noHost": "Section {section} {key}: {value} has no host",
+        "untrustedHost": "Section {section} {key}: {value} is not a host listed in the WISE trust file",
+        "badValue": "Section {section} {key}: {value} is not a valid value"
+      }
     },
     "query": {
       "source": "Source",

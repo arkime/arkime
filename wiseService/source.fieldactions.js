@@ -39,6 +39,7 @@ class FieldActionsSource extends WISESource {
         return;
       }
       this.load = this.loadFile;
+      this.rawFile = this.url; // the web page checks it before reading or writing
       this.getSourceRaw = this.getSourceRawFile;
       this.putSourceRaw = this.putSourceRawFile;
     } else if (this.url.startsWith('elasticsearch://') || this.url.startsWith('elasticsearchs://')) {
@@ -264,7 +265,7 @@ exports.initSource = function (api) {
     types: [], // This is a fake source, no types
     format: 'valueactions', // Which vueapp editor to use
     fields: [
-      { name: 'url', required: true, password: true, help: 'The file to load, can be a file path, redis url (Format is redis://[:password@]host:port/db-number/key, redis-sentinel://[[sentinelPassword]:[password]@]host[:port]/redis-name/db-number/key, or redis-cluster://[:password@]host:port/db-number/key), or elasticsearch url (elasticsearch://host:9200/INDEX/_doc/DOCNAME)' }
+      { name: 'url', kind: 'url', required: true, password: true, help: 'The file to load, can be a file path, redis url (Format is redis://[:password@]host:port/db-number/key, redis-sentinel://[[sentinelPassword]:[password]@]host[:port]/redis-name/db-number/key, or redis-cluster://[:password@]host:port/db-number/key), or elasticsearch url (elasticsearch://host:9200/INDEX/_doc/DOCNAME)' }
     ]
   });
 

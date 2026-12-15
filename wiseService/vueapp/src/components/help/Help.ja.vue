@@ -195,6 +195,10 @@ SPDX-License-Identifier: Apache-2.0
         起動しておく必要があります。また、変更を行うたびに設定用暗証番号を
         入力する必要があります。暗証番号は、WISE の実行時に出力される
         ログで確認できます。次の文字列を探してください: <code>IMPORTANT - Config pin code is</code>
+        <br>
+        新規または変更した URL、ホスト、ファイルパスは、信頼ファイル
+        <code>/opt/arkime/etc/wise.webconfig.yml</code>、または <code>--webconfig-trust</code> で指定したファイルに記載されている必要があります。
+        このファイルがない場合、信頼されるのは localhost、127.0.0.1、::1 と <code>/opt/arkime/etc/wise</code> だけです。
       </p>
 
       <h6 id="configWiseService">
@@ -202,7 +206,7 @@ SPDX-License-Identifier: Apache-2.0
       </h6>
       <p>
         wiseService タブでは、WISE サービスを設定できます。
-        WISE の設定ファイルを手作業で編集する代わりに、このツールを使用できます。
+        認証、ユーザーデータベース、sourcePath の設定には鍵が付いており、WISE の設定ファイルでのみ変更でき、このページからは変更できません。
       </p>
 
       <h6 id="configCache">

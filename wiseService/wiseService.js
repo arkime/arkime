@@ -20,6 +20,7 @@ const Locales = require('../common/locales');
 const Banner = require('../common/banner');
 const ViewConfig = require('../common/viewConfig');
 const WISESource = require('./wiseSource.js');
+const WebConfigTrust = require('./webconfigTrust.js');
 const cluster = require('cluster');
 const cryptoLib = require('crypto');
 const favicon = require('serve-favicon');
@@ -50,24 +51,24 @@ const internals = {
       service: true,
       fields: [
         { name: 'port', required: false, regex: '^[0-9]+$', help: 'Port that the wiseService runs on. Defaults to 8081' },
-        { name: 'keyFile', required: false, help: 'Path to PEM encoded key file' },
-        { name: 'certFile', required: false, help: 'Path to PEM encoded cert file' },
-        { name: 'caTrustFile', required: false, help: 'Path to PEM encoded CA file' },
-        { name: 'esClientKey', required: false, help: 'Path to PEM encoded private key presented to OpenSearch/Elasticsearch (mTLS), requires esClientCert' },
-        { name: 'esClientCert', required: false, help: 'Path to PEM encoded certificate presented to OpenSearch/Elasticsearch (mTLS), requires esClientKey' },
-        { name: 'esClientKeyPass', required: false, password: true, help: 'Passphrase for esClientKey' },
-        { name: 'authMode', required: true, help: 'How should auth be done: anonymous - no auth, basic - basic auth, digest - digest auth, header - http header auth, oidc - oidc auth, form - form auth', regex: '(anonymous|basic|digest|header|oidc|form|basic\\+oidc|basic\\+form|header\\+basic|header\\+digest|headerOnly|)' },
-        { name: 'userNameHeader', required: true, help: 'the http header to use for username', ifField: 'authMode', ifValue: 'header' },
+        { name: 'keyFile', kind: 'path', required: false, help: 'Path to PEM encoded key file' },
+        { name: 'certFile', kind: 'path', required: false, help: 'Path to PEM encoded cert file' },
+        { name: 'caTrustFile', kind: 'path', webLocked: true, required: false, help: 'Path to PEM encoded CA file' },
+        { name: 'esClientKey', kind: 'path', webLocked: true, required: false, help: 'Path to PEM encoded private key presented to OpenSearch/Elasticsearch (mTLS), requires esClientCert' },
+        { name: 'esClientCert', kind: 'path', webLocked: true, required: false, help: 'Path to PEM encoded certificate presented to OpenSearch/Elasticsearch (mTLS), requires esClientKey' },
+        { name: 'esClientKeyPass', webLocked: true, required: false, password: true, help: 'Passphrase for esClientKey' },
+        { name: 'authMode', webLocked: true, required: true, help: 'How should auth be done: anonymous - no auth, basic - basic auth, digest - digest auth, header - http header auth, oidc - oidc auth, form - form auth', regex: '(anonymous|basic|digest|header|oidc|form|basic\\+oidc|basic\\+form|header\\+basic|header\\+digest|headerOnly|)' },
+        { name: 'userNameHeader', webLocked: true, required: true, help: 'the http header to use for username', ifField: 'authMode', ifValue: 'header' },
         { name: 'httpRealm', ifField: 'authMode', ifValue: 'digest', required: false, help: 'The realm to use for digest requests. Must be the same as viewer is using. Default Moloch' },
-        { name: 'passwordSecret', ifField: 'authMode', ifValue: 'digest', required: false, password: true, help: 'The secret used to encrypt password hashes. Must be the same as viewer is using. Default password' },
-        { name: 'usersDbUrl', required: false, help: 'The users db: an OpenSearch/Elasticsearch url, sqlite:// or postgres://. Falls back to usersUrl, usersElasticsearch, dbUrl, then elasticsearch' },
-        { name: 'usersElasticsearch', required: false, help: 'Older name for usersDbUrl' },
-        { name: 'usersElasticsearchAPIKey', required: false, help: 'OpenSearch/Elasticsearch API key for users DB access', password: true },
-        { name: 'usersElasticsearchBasicAuth', required: false, help: 'OpenSearch/Elasticsearch Basic Auth', password: true },
-        { name: 'userAuthIps', required: false, help: 'Comma separated list of CIDRs to allow authed requests from' },
-        { name: 'usersDbPrefix', required: false, help: 'The prefix used with db.pl --prefix for the users db. Falls back to usersPrefix, then prefix with a users url or dbPrefix without one, then arkime_' },
-        { name: 'usersPrefix', required: false, help: 'Older name for usersDbPrefix' },
-        { name: 'sourcePath', required: false, help: 'Where to look for the source files. Defaults to "./"' },
+        { name: 'passwordSecret', webLocked: true, ifField: 'authMode', ifValue: 'digest', required: false, password: true, help: 'The secret used to encrypt password hashes. Must be the same as viewer is using. Default password' },
+        { name: 'usersDbUrl', kind: 'url', webLocked: true, required: false, help: 'The users db: an OpenSearch/Elasticsearch url, sqlite:// or postgres://. Falls back to usersUrl, usersElasticsearch, dbUrl, then elasticsearch' },
+        { name: 'usersElasticsearch', kind: 'url', webLocked: true, required: false, help: 'Older name for usersDbUrl' },
+        { name: 'usersElasticsearchAPIKey', webLocked: true, required: false, help: 'OpenSearch/Elasticsearch API key for users DB access', password: true },
+        { name: 'usersElasticsearchBasicAuth', webLocked: true, required: false, help: 'OpenSearch/Elasticsearch Basic Auth', password: true },
+        { name: 'userAuthIps', webLocked: true, required: false, help: 'Comma separated list of CIDRs to allow authed requests from' },
+        { name: 'usersDbPrefix', webLocked: true, required: false, help: 'The prefix used with db.pl --prefix for the users db. Falls back to usersPrefix, then prefix with a users url or dbPrefix without one, then arkime_' },
+        { name: 'usersPrefix', webLocked: true, required: false, help: 'Older name for usersDbPrefix' },
+        { name: 'sourcePath', webLocked: true, required: false, help: 'Where to look for the source files. Defaults to "./"' },
         { name: 'webBasePath', required: false, help: 'The base URL to wise requests, must end with slash. Defaults to "/"' }
       ]
     },
@@ -78,10 +79,11 @@ const internals = {
       fields: [
         { name: 'type', required: false, regex: '^(memory|redis|memcached|lmdb|sqlite)$', help: 'Where to cache results: memory (default), redis, memcached, lmdb, sqlite' },
         { name: 'cacheSize', required: false, help: 'How many elements to cache in memory. Defaults to 100000' },
-        { name: 'redisURL', password: true, required: false, ifField: 'type', ifValue: 'redis', help: 'Format is redis://[:password@]host:port/db-number, redis-sentinel://[[sentinelPassword]:[password]@]host[:port]/redis-name/db-number, or redis-cluster://[:password@]host:port/db-number' },
+        { name: 'redisURL', kind: 'url', password: true, required: false, ifField: 'type', ifValue: 'redis', help: 'Format is redis://[:password@]host:port/db-number, redis-sentinel://[[sentinelPassword]:[password]@]host[:port]/redis-name/db-number, or redis-cluster://[:password@]host:port/db-number' },
         { name: 'redisFormat', required: false, ifField: 'type', ifValue: 'redis', help: 'Use 2 (default) if WISE 2.x & WISE 3.x in use or 3 if just WISE 3.x', regex: '[23]' },
-        { name: 'memcachedURL', password: true, required: false, ifField: 'type', ifValue: 'memcached', help: 'Format is memcached://[user:pass@]server1[:11211],[user:pass@]server2[:11211],...' },
-        { name: 'lmdbDir', password: false, required: false, ifField: 'type', ifValue: 'lmdb', help: 'Directory for lmdb cache' }
+        { name: 'memcachedURL', kind: 'url', password: true, required: false, ifField: 'type', ifValue: 'memcached', help: 'Format is memcached://[user:pass@]server1[:11211],[user:pass@]server2[:11211],...' },
+        { name: 'lmdbDir', kind: 'path', password: false, required: false, ifField: 'type', ifValue: 'lmdb', help: 'Directory for lmdb cache' },
+        { name: 'sqliteFile', kind: 'path', required: false, ifField: 'type', ifValue: 'sqlite', help: 'File for the sqlite cache' }
       ]
     }
   },
@@ -93,6 +95,7 @@ const internals = {
   valueActions: new Map(),
   workers: 1,
   webconfig: false,
+  webconfigTrust: undefined, // --webconfig-trust file, else INSTALLDIR/etc/wise.webconfig.yml
   configCode: undefined, // only set by --webcode, otherwise TOTP is the only way in
   startTime: Date.now()
 };
@@ -124,6 +127,9 @@ function processArgs (argv) {
       internals.configCode = argv[i];
     } else if (argv[i] === '--webconfig') {
       internals.webconfig = true;
+    } else if (argv[i] === '--webconfig-trust') {
+      i++;
+      internals.webconfigTrust = argv[i];
     } else if (argv[i] === '--workers') {
       i++;
       internals.workers = +argv[i];
@@ -135,6 +141,7 @@ function processArgs (argv) {
       console.log('  -o <section>.<key>=<value>  Override the config file');
       console.log('  --debug                     Increase debug level, multiple are supported');
       console.log('  --webconfig                 Allow the config to be edited from web page');
+      console.log('  --webconfig-trust <file>    Hosts and directories the web page may use, default INSTALLDIR/etc/wise.webconfig.yml');
       console.log('  --webcode <code>            Shared pin code for config changes, otherwise each user needs TOTP');
       console.log('  --workers <num>             Number of worker processes to create');
       console.log('  --insecure                  Disable certificate verification for https calls');
@@ -274,12 +281,47 @@ async function setupAuth () {
 }
 
 // ----------------------------------------------------------------------------
+// Is a config value the same as the config file has, '' and missing are the same
+function sameConfigValue (a, b) {
+  const norm = (v) => {
+    if (v === undefined || v === null || v === '') { return ''; }
+    return typeof v === 'object' ? JSON.stringify(v) : String(v);
+  };
+  return norm(a) === norm(b);
+}
+
+// ----------------------------------------------------------------------------
+// Wrong config codes per user, or per IP without one, so the PIN can't be guessed
+const CODE_FAILURE_WINDOW = 15 * 60 * 1000;
+const CODE_FAILURE_MAX = 10;
+const codeFailures = new Map();
+
+function pinMatches (code) {
+  if (!internals.configCode || typeof code !== 'string') { return false; }
+  const a = cryptoLib.createHash('sha256').update(code).digest();
+  const b = cryptoLib.createHash('sha256').update(internals.configCode).digest();
+  return cryptoLib.timingSafeEqual(a, b);
+}
+
+// ----------------------------------------------------------------------------
 // Check authorization for config changes - supports both PIN code and TOTP
 function checkConfigCode (req, res, next) {
   const code = req.body?.configCode;
+  // Everyone is the same user in anonymous mode, so count by IP there, the
+  // socket's since X-Forwarded-For is whatever the client says
+  const failureKey = req.user?.userId && !Auth.isAnonymousMode() ? `user:${req.user.userId}` : `ip:${req.socket?.remoteAddress}`;
+  const now = Date.now();
+
+  const failures = codeFailures.get(failureKey);
+  if (failures && now - failures.first > CODE_FAILURE_WINDOW) {
+    codeFailures.delete(failureKey);
+  } else if (failures && failures.count >= CODE_FAILURE_MAX) {
+    return res.send(JSON.stringify({ success: false, text: 'Too many attempts, try again later' }));
+  }
 
   // Check PIN code, only available when --webcode was given
-  if (internals.configCode && code === internals.configCode) {
+  if (pinMatches(code)) {
+    codeFailures.delete(failureKey);
     return next();
   }
 
@@ -290,8 +332,21 @@ function checkConfigCode (req, res, next) {
       return res.send(JSON.stringify({ success: false, text: 'Too many attempts, try again later' }));
     }
     if (result) {
+      codeFailures.delete(failureKey);
       return next();
     }
+  }
+
+  // A missing code doesn't use up an attempt
+  if (code) {
+    if (codeFailures.size > 10000) {
+      for (const [key, value] of codeFailures) {
+        if (now - value.first > CODE_FAILURE_WINDOW) { codeFailures.delete(key); }
+      }
+    }
+    const entry = codeFailures.get(failureKey) ?? { count: 0, first: now };
+    entry.count++;
+    codeFailures.set(failureKey, entry);
   }
 
   console.log('Incorrect pin/TOTP code used for config change');
@@ -542,6 +597,9 @@ class WISESourceAPI {
    * @property {string} [ifField] - Only show the field if the 'ifField' field is set and is equal to 'ifValue'
    * @property {string} [ifValue] - Only show the field if the 'ifValue' field is set and is equal to 'ifValue'
    * @property {string} [regex] - The value must match the regex to be considered valid
+   * @property {string} [kind] - What the web config checks a new value against the trust file as: url, host, port, path, urlPart (part of a url the source builds) or tls (turns off certificate checks)
+   * @property {boolean} [tlsCredential=false] - A CA, client cert or key, a new one needs every host of the section trusted
+   * @property {boolean} [webLocked=false] - Only the config file can change it, never the web config
    */
 
   /**
@@ -603,7 +661,8 @@ class WISESourceAPI {
       if (configDef.singleton === false && types.length > 0) {
         configDef.fields = configDef.fields.concat([
           { name: 'fields', required: false, multiline: '\\n', help: 'Create a list of fields in Arkime, this may also be defined in the input file. See the Tagger Format docs for more information. In general they look like field:[EXPRESSION];db:[ES FIELD NAME];kind:[FIELD TYPE];friendly:[UI NAME];help:[HELP TEXT];shortcut:[JSON FIELD PATH or CSV column number]' },
-          { name: 'view', required: false, multiline: '\\n', help: 'The view to show in session detail when opening up a session with unique fields, this also may be done in the input file. The value for view can either be written in simplified format or in more powerful pug format. For the pug format see Tagger Format in the docs for more information. Simple format looks like require:[toplevel db name];title:[title string];fields:[field1],[field2],[fieldN]' }
+          { name: 'view', required: false, multiline: '\\n', help: 'The view to show in session detail when opening up a session with unique fields, this also may be done in the input file. The value for view can either be written in simplified format or in more powerful pug format. For the pug format see Tagger Format in the docs for more information. Simple format looks like require:[toplevel db name];title:[title string];fields:[field1],[field2],[fieldN]' },
+          { name: 'i18n', kind: 'path', required: false, help: 'A *.i18n.json file with the names of the fields in other languages' }
         ]);
       }
 
@@ -1708,6 +1767,10 @@ if (internals.webconfig) {
       return res.send({ success: false, text: 'Source does not support viewing' });
     }
 
+    if (source.rawFile !== undefined && WebConfigTrust.isDenied(source.rawFile)) {
+      return res.send(WebConfigTrust.message({ code: 'deniedPath', value: source.rawFile }, req.params.source, 'file'));
+    }
+
     source.getSourceRaw((err, raw) => {
       if (err) {
         return res.send({ success: false, text: String(err.message ?? err) });
@@ -1718,13 +1781,13 @@ if (internals.webconfig) {
   // ----------------------------------------------------------------------------
   /**
    * PUT - Used by wise UI to save the raw file being used by the source.
-   *       This is an authenticated API and requires wiseService to be started with --webconfig.
+   *       This is an authenticated API, requires the pin code, and requires wiseService to be started with --webconfig.
    *
    * @name "/source/:source/put"
    * @param {string} :source - The source to put the raw data for
    * @returns {object} {success, text} - The result of saving the raw source data
    */
-  app.put('/source/:source/put', [isWiseAdmin, ArkimeUtil.noCacheJson, jsonParser], (req, res) => {
+  app.put('/source/:source/put', [isWiseAdmin, ArkimeUtil.noCacheJson, jsonParser, checkConfigCode], (req, res) => {
     const source = internals.sources.get(req.params.source);
     if (!source) {
       return res.send({ success: false, text: `Source ${req.params.source} not found` });
@@ -1732,6 +1795,10 @@ if (internals.webconfig) {
 
     if (!source.putSourceRaw) {
       return res.send({ success: false, text: 'Source does not support editing' });
+    }
+
+    if (source.rawFile !== undefined && WebConfigTrust.isDenied(source.rawFile)) {
+      return res.send(WebConfigTrust.message({ code: 'deniedPath', value: source.rawFile }, req.params.source, 'file'));
     }
 
     const raw = req.body.raw;
@@ -1792,15 +1859,20 @@ if (internals.webconfig) {
    * @name "/config/save"
    */
   app.put('/config/save', [isWiseAdmin, ArkimeUtil.noCacheJson, jsonParser, checkConfigCode], (req, res) => {
-    if (req.body.config === undefined) {
+    const config = req.body.config;
+    if (config === undefined) {
       return res.send({ success: false, text: 'Missing config' });
     }
-
-    const config = req.body.config;
-    if (ArkimeConfig.debug > 0) {
-      console.log(config);
+    if (typeof config !== 'object' || config === null || Array.isArray(config)) {
+      return res.send({ success: false, text: 'Config must be an object' });
     }
 
+    if (ArkimeConfig.debug > 0) {
+      // Not the values, they hold the sources' secrets
+      console.log('Saving config sections', Object.keys(config).join(', '));
+    }
+
+    const newFiles = new Set(); // two new sources may share a new file
     for (const section in config) {
       const sectionType = section.split(':')[0];
       // hasOwn so a section named __proto__ doesn't find Object.prototype
@@ -1814,33 +1886,158 @@ if (internals.webconfig) {
       if (configDef.singleton === true && sectionType !== section) {
         return res.send({ success: false, text: `Section ${section} must not have a :uniquename` });
       }
-
-      // Create new source files
-      if (configDef.editable && config[section].file && !fs.existsSync(config[section].file)) {
-        try {
-          fs.writeFileSync(config[section].file, '');
-        } catch (e) {
-          return res.send({ success: false, text: 'New file could not be written to system' });
-        }
+      if (typeof config[section] !== 'object' || config[section] === null || Array.isArray(config[section])) {
+        return res.send({ success: false, text: `Section ${section} must be an object` });
       }
 
+      const stored = ArkimeConfig.getSection(section) ?? {};
+      const fieldDef = (key) => configDef.fields.find(element => element.name === key);
+      const changed = new Set(); // keys that aren't what the config file has
+      const kept = new Set(); // keys whose hidden secret was filled back in from the config file
+
       for (const key in config[section]) {
-        const field = configDef.fields.find(element => element.name === key);
+        const field = fieldDef(key);
         if (field === undefined) {
-          console.log(`Section ${section} field ${key} unknown, deleting`);
+          // A setting the page doesn't know is put back from the config file below
+          if (!Object.hasOwn(stored, key)) { console.log(`Section ${section} field ${key} unknown, deleting`); }
           delete config[section][key];
-        } else if (field.password === true) {
-          if (config[section][key] === '********') {
-            config[section][key] = ArkimeConfig.getFull(section, key);
+          continue;
+        }
+
+        const value = config[section][key];
+        if (field.password === true) {
+          if (value === '********') {
+            config[section][key] = stored[key];
+            kept.add(key);
           }
         } else {
           // A value comes back the way /config/get redacted it
           try {
-            config[section][key] = ViewConfig.unredactValue(key, config[section][key], ArkimeConfig.getSection(section)?.[key]);
+            config[section][key] = ViewConfig.unredactValue(key, value, stored[key]);
           } catch (err) {
             return res.send({ success: false, text: `Section ${section} ${err.message}` });
           }
+          if (config[section][key] !== value) { kept.add(key); }
         }
+
+        if (!sameConfigValue(config[section][key], stored[key])) { changed.add(key); }
+      }
+
+      // A setting the page removed is a change too
+      for (const key in stored) {
+        if (!Object.hasOwn(config[section], key) && fieldDef(key) !== undefined && !sameConfigValue(undefined, stored[key])) {
+          changed.add(key);
+        }
+      }
+
+      // Only the config file can change the auth, users db and sourcePath settings
+      const locked = [...changed].filter(key => fieldDef(key)?.webLocked);
+      if (locked.length > 0) {
+        const keys = locked.join(', ');
+        return res.send({
+          success: false,
+          text: `Section ${section} ${keys} can only be changed in the config file, not from the web page`,
+          i18n: 'wise.config.trust.lockedSection',
+          i18nParams: { section, keys }
+        });
+      }
+
+      // Settings the page doesn't know stay what the config file has
+      for (const key in stored) {
+        if (fieldDef(key) === undefined) { config[section][key] = structuredClone(stored[key]); }
+      }
+
+      // The page checks a field's regex, but a request doesn't have to come from it
+      for (const key of changed) {
+        const regex = fieldDef(key)?.regex;
+        const value = config[section][key];
+        if (regex && value !== undefined && value !== null && value !== '' && !new RegExp(regex).test(String(value))) {
+          return res.send(WebConfigTrust.message({ code: 'badValue', value: String(value) }, section, key));
+        }
+      }
+
+      // A new url, host, port or path must be one the trust file lists. Turning
+      // off certificate checks, or a new CA or client cert, needs every host of
+      // the section trusted.
+      const isHostKind = (field) => ['url', 'host', 'port', 'urlPart'].includes(field?.kind);
+      // A new path on the same host isn't a new host
+      const newHost = (key) => {
+        const kind = fieldDef(key).kind;
+        return kind === 'urlPart' || WebConfigTrust.endpoints(kind, config[section][key]) !== WebConfigTrust.endpoints(kind, stored[key]);
+      };
+      const tlsChanged = [...changed].some(key => fieldDef(key)?.kind === 'tls' || fieldDef(key)?.tlsCredential);
+      let hostChanged = false;
+      for (const field of configDef.fields) {
+        if (!['url', 'host', 'port', 'path'].includes(field.kind)) { continue; }
+        if (!changed.has(field.name) && !(tlsChanged && isHostKind(field))) { continue; }
+        if (changed.has(field.name) && isHostKind(field) && newHost(field.name)) { hostChanged = true; }
+        const err = WebConfigTrust.check(field.kind, config[section][field.name]);
+        if (err) {
+          return res.send(WebConfigTrust.message(err, section, field.name));
+        }
+      }
+
+      // A url source fetches urlScrapePrefix + what urlScrapeRedirect matched +
+      // urlScrapeSuffix, check that url with x for the match
+      if (configDef.fields.some(field => field.kind === 'urlPart' && changed.has(field.name))) {
+        hostChanged = true;
+        const prefix = config[section].urlScrapePrefix ?? '';
+        const suffix = config[section].urlScrapeSuffix ?? '';
+        // Without a prefix the match must be the whole url up to its path, so a
+        // suffix can only add a ? query or # fragment
+        const err = prefix !== ''
+          ? WebConfigTrust.check('url', `${prefix}x${suffix}`)
+          : (suffix !== '' && !/^[?#][^@\\]*$/.test(suffix) ? { code: 'badValue', value: suffix } : undefined);
+        if (err) {
+          return res.send(WebConfigTrust.message(err, section, prefix !== '' ? 'urlScrapePrefix' : 'urlScrapeSuffix'));
+        }
+      }
+
+      // A secret the page kept hidden never goes to a new host, it has to be
+      // typed again. A url that still has its old host keeps its own secret.
+      const atRisk = [...kept].filter(key => !isHostKind(fieldDef(key)) || (changed.has(key) && newHost(key)));
+      if (hostChanged && atRisk.length > 0) {
+        const keys = atRisk.join(', ');
+        return res.send({
+          success: false,
+          text: `Section ${section} has a new host, so type ${keys} again`,
+          i18n: 'wise.config.trust.retypeSecret',
+          i18nParams: { section, keys }
+        });
+      }
+
+      // Create new source files
+      const file = config[section].file;
+      if (configDef.editable && typeof file === 'string' && file !== '' && !fs.existsSync(file)) {
+        if (WebConfigTrust.isDenied(file)) {
+          return res.send(WebConfigTrust.message({ code: 'deniedPath', value: file }, section, 'file'));
+        }
+        newFiles.add(file);
+      }
+    }
+
+    // A section with locked settings can't be removed from the web page either
+    for (const [section, configDef] of Object.entries(internals.configDefs)) {
+      if (configDef.fields.some(f => f.webLocked) && config[section] === undefined && ArkimeConfig.getSection(section) !== undefined) {
+        config[section] = structuredClone(ArkimeConfig.getSection(section));
+      }
+    }
+
+    // Sections the page doesn't know, like right-click, stay what the config file has
+    for (const section of ArkimeConfig.getSections()) {
+      const stored = ArkimeConfig.getSection(section);
+      // an ini setting above the first [section] comes back as a string, not a section
+      if (!Object.hasOwn(internals.configDefs, section.split(':')[0]) && config[section] === undefined &&
+          typeof stored === 'object' && stored !== null && !Array.isArray(stored)) {
+        config[section] = structuredClone(stored);
+      }
+    }
+
+    for (const file of newFiles) {
+      try {
+        fs.writeFileSync(file, '', { flag: 'wx' });
+      } catch (e) {
+        return res.send({ success: false, text: 'New file could not be written to system' });
       }
     }
 
@@ -1850,6 +2047,7 @@ if (internals.webconfig) {
 
     // Make sure updateTime has increased in case of clock skew
     // updateTime may be a string from the config file, force numeric so + 1 doesn't concatenate
+    config.wiseService ??= {};
     config.wiseService.updateTime = Math.max(Date.now(), +internals.updateTime + 1);
 
     ArkimeConfig.replace(config);
@@ -1976,6 +2174,34 @@ async function buildConfigAndStart () {
   }, ((3000 * 60) + (Math.random() * 3000 * 60))); // Check 3min + 0-3min
 
   if (internals.webconfig) {
+    try {
+      WebConfigTrust.initialize({
+        file: internals.webconfigTrust,
+        installDir: version.config_prefix,
+        sourcePath: ArkimeConfig.get('sourcePath'),
+        configFile: ArkimeConfig.localConfigFile
+      });
+    } catch (err) {
+      console.log('ERROR - --webconfig-trust', err.message);
+      process.exit(1);
+    }
+    if (!cluster.isWorker) {
+      // A source's url, host or file setting without a kind isn't checked
+      for (const [defName, def] of Object.entries(internals.configDefs)) {
+        for (const field of def.fields) {
+          if (!field.kind && !field.webLocked && /(url|host|file|dir|servers|endpoint)$/i.test(field.name)) {
+            console.log(`WARNING - ${defName} ${field.name} has no kind, the web config can't check it against the trust file`);
+          }
+        }
+      }
+      const trust = WebConfigTrust.describe();
+      console.log(`Web config ${trust.fromFile ? `trust file ${trust.file}` : `defaults, no ${trust.file}`} - hosts: ${trust.hosts.join(', ') || 'none'} - dirs: ${trust.dirs.join(', ') || 'none'}`);
+      if (trust.anything) {
+        console.log(styleText('yellow',
+          `${styleText(['bgYellow', 'black'], 'WARNING')} - The web config trusts any host or directory, a wiseAdmin with the config code can read and write files and reach any host as WISE`
+        ));
+      }
+    }
     await setupAuth();
   }
   if (internals.workers <= 1 || cluster.isWorker) {

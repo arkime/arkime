@@ -172,6 +172,12 @@ url:gcloud-ips6:
   keyPath: ipv6Prefix
   fields: field:cloud.service;db:cloud.service;kind:lotermfield;friendly:Service;shortcut:service\nfield:cloud.region;db:cloud.region;kind:lotermfield;friendly:Region;shortcut:scope
   reload: 120
+# A source file in an Arkime code directory, the web page can't view or save it
+file:code:
+  file: ../common/version.js.in
+  tags: codewise
+  type: md5
+  format: tagger
 valueactions:test:
   url: ../tests/valueactions.ini
 fieldactions:test:

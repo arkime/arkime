@@ -70,9 +70,15 @@ class URLSource extends SimpleSource {
 
           const url = `${this.urlScrapePrefix}${match[0]}${this.urlScrapeSuffix}`;
           // the section's caTrustFile and client cert are for the configured url, a
-          // scraped url on another host gets the default agent and system CAs
-          const axiosTls = new URL(url).origin === new URL(this.url).origin ? this.axiosTls : {};
-          axios.get(url, { headers: this.headers, ...axiosTls, transformResponse: x => x })
+          // scraped url on another host gets the default agent and system CAs, and
+          // the headers, which can hold an Authorization, only go to the configured url
+          let sameOrigin;
+          try {
+            sameOrigin = new URL(url).origin === new URL(this.url).origin;
+          } catch (err) {
+            return cb(`URL Scrape found a bad url: ${err.message}`);
+          }
+          axios.get(url, { headers: sameOrigin ? this.headers : {}, ...(sameOrigin ? this.axiosTls : {}), transformResponse: x => x })
             .then((subResponse) => {
               return cb(null, subResponse.data);
             }).catch((subError) => {
@@ -103,10 +109,10 @@ exports.initSource = function (api) {
       { name: 'column', required: false, help: 'The numerical column number to use as the key', regex: '^[0-9]*$', ifField: 'format', ifValue: 'csv' },
       { name: 'arrayPath', required: false, help: "The path of where to find the array, if the json result isn't an array", ifField: 'format', ifValue: ['jsonl', 'json'] },
       { name: 'keyPath', required: true, help: 'The path of what field to use as the key', ifField: 'format', ifValue: ['jsonl', 'json'] },
-      { name: 'url', required: true, help: 'The URL to load' },
-      { name: 'urlScrapeRedirect', required: false, help: 'If set this is a regex to match against the results of URL to find the url with the real data' },
-      { name: 'urlScrapePrefix', required: false, help: 'If set, prefix the results of urlScrapeRedirect with this value' },
-      { name: 'urlScrapeSuffix', required: false, help: 'If set, add this value as the suffix to the results of urlScrapeRedirect' },
+      { name: 'url', kind: 'url', required: true, help: 'The URL to load' },
+      { name: 'urlScrapeRedirect', kind: 'urlPart', required: false, help: 'If set this is a regex to match against the results of URL to find the url with the real data' },
+      { name: 'urlScrapePrefix', kind: 'urlPart', required: false, help: 'If set, prefix the results of urlScrapeRedirect with this value' },
+      { name: 'urlScrapeSuffix', kind: 'urlPart', required: false, help: 'If set, add this value as the suffix to the results of urlScrapeRedirect' },
       { name: 'reload', required: false, help: 'How often in minutes to refresh the file, or -1 (default) to never refresh it' },
       { name: 'headers', required: false, multiline: ';', help: 'List of headers to send in the URL request' },
       ...WISESource.tlsConfigFields

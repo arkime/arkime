@@ -43,6 +43,9 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4573 Python packet set can't change mProtocol, and run_ethernet_cb/run_ip_cb have to be given the callback's packetBytes or a slice of it
   - #4573 A second function registered for the same classifier name, offset and match is called too instead of being dropped, and a number isn't a Lua classifier match
   - #4569 Lua callback directions, HTTP constants and session ports are integers instead of floats, 80 not 80.0
+  - #4587 WISE --webconfig only allows a new or changed url, host or file path that the trust file lists, /opt/arkime/etc/wise.webconfig.yml or --webconfig-trust <file>, without it localhost and /opt/arkime/etc/wise, see wise.webconfig.yml.sample
+  - #4587 WISE --webconfig can't change the auth, users db and sourcePath settings, edit the config file instead
+  - #4587 WISE saving a source file from the web page needs the config code
 ## Capture/Viewer
   - #4580 New detections: rules files, Sigma rules, Lua and Python scripts, C code and Suricata alerts (unless suricataDetections=false) raise detections, saved to a new weekly detections index, linked to their sessions and searchable with detection.rule and detection.severity, needs db.pl upgrade
   - #4580 Detections can also be written to a local file in Suricata eve or ECS form with detectionsFile, forwarded by the primary viewer to a file, syslog, a webhook or a notifier with the detectionsForward settings (records the db gets more than detectionsForwardLag seconds late, default 60, aren't forwarded, so raise it to ride out longer db outages), and searched across clusters with a multiviewer
@@ -91,6 +94,13 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
 ## db.pl
   - #4580 db.pl expire deletes detections older than --detections weeks, default 13
   - #4586 New detections indices use best_compression, needs db.pl upgrade
+## WISE
+  - #4587 The WISE web page can't view or save a source file in the Arkime code directories or the sourcePath directory, or the config file
+  - #4587 Saving a new host on the WISE web page is refused until the section's hidden password or key is typed again
+  - #4587 After 10 wrong WISE config codes (--webcode PIN or TOTP) a user waits up to 15 minutes before the next try
+  - #4587 Fix the WISE web page dropping settings and sections it doesn't show, like wiseHost, a source's i18n or [right-click], when saving
+  - #4587 A WISE url source sends its headers only to its own url's host, not a urlScrapeRedirect url on another host
+  - #4587 make install creates /opt/arkime/etc/wise, the directory the WISE web config trusts by default
 
 7.0.0-rc2 2026/12/10
 ## Breaking

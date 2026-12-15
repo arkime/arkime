@@ -2938,7 +2938,19 @@
       "noConfigErr": "WISE seadistust pole olemas. Salvestage seadistus enne faili!",
       "saveFileErr": "Viga WISE allikafaili salvestamisel: {source}.",
       "fetchDisplayErr": "Viga allika kuva hankimisel WISE-st.",
-      "display": "Kuva"
+      "display": "Kuva",
+      "lockedSection": "Lukuga seadeid saab muuta ainult WISE serveri konfiguratsioonifailis.",
+      "trust": {
+        "lockedSection": "Jaotise {section} {keys} saab muuta ainult konfiguratsioonifailis, mitte veebilehelt",
+        "retypeSecret": "Jaotisel {section} on uus host, seega sisesta {keys} uuesti",
+        "notAbsolute": "Jaotis {section} {key}: {value} peab olema absoluutne tee",
+        "dotDot": "Jaotis {section} {key}: {value} ei tohi sisaldada ..",
+        "untrustedDir": "Jaotis {section} {key}: {value} ei ole WISE usaldusfailis loetletud kataloogis",
+        "deniedPath": "Jaotis {section} {key}: {value} on Arkime'i koodikataloog, konfiguratsioonifail või usaldusfail",
+        "noHost": "Jaotis {section} {key}: {value} ei sisalda hosti",
+        "untrustedHost": "Jaotis {section} {key}: {value} ei ole WISE usaldusfailis loetletud host",
+        "badValue": "Jaotis {section} {key}: {value} ei ole sobiv väärtus"
+      }
     },
     "query": {
       "source": "Allikas",

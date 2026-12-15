@@ -253,8 +253,16 @@ Applies to detections, capture rules and the system shortcuts they use.
 - **Web config is optional.** The UI and its APIs only exist with `--webconfig`:
   - Reading the config needs `wiseUser`, and passwords are masked.
   - Changing a source needs `wiseAdmin`.
-  - Saving the whole config needs `wiseAdmin` **plus** a config code: the `--webcode` PIN, or the user's TOTP.
+  - Saving the whole config, or a source's file, needs `wiseAdmin` **plus** a config code: the `--webcode` PIN, or the user's TOTP. Both have an attempt limit.
   - Getting past the config code is in scope.
+- **The web config is not root.** Even a `wiseAdmin` with the config code is limited to what the trust file allows (`--webconfig-trust`, default `/opt/arkime/etc/wise.webconfig.yml`, set only on the command line):
+  - A new or changed url or host must be a host the trust file lists. Without the file that is localhost.
+  - A new or changed file path must be absolute, have no `..`, and be in a directory the trust file lists. Without the file that is `/opt/arkime/etc/wise`. Files linked into that directory work.
+  - The page can never view or save a file that really is in the Arkime code directories or the `sourcePath` directory, or is the WISE config file or the trust file, even one the config file names.
+  - The auth settings, the users db and its TLS settings, and `sourcePath` can only change in the config file. The other `wiseService` paths, like `keyFile`, and the `cache` hosts and paths are checked like a source's.
+  - A source's hidden secret is never refilled for a new host, it has to be typed again. A new CA or client cert, or turning off certificate checks, needs every host of the source trusted.
+  - Values already in the config file are trusted, someone with access to the server wrote them. So is anything the operator puts in the trust file, including `*` or `/`.
+  - Reading or writing a file, reaching a host, running code or changing auth through the web config past these limits is in scope.
 - **Source data is untrusted.** Threat feeds, URL sources, Redis and Elasticsearch sources are outside data. Their values end up in session fields and on the viewer's screen, so they must render safely and must not inject into queries. An admin pointing a source at a bad feed is not a vulnerability.
 - **Source credentials and client certs stay with their source.** A source's TLS client cert, CA and API key are for that source's own host. Sending them to another host, for example by following a redirect or a scraped link, is in scope.
 - **Value actions and views.** WISE serves these to the viewer. They come from config, so a value action URL going somewhere bad is an admin choice. Hostile data filling in one of those URL templates must still be escaped.

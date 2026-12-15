@@ -10,12 +10,13 @@ check:
 install:
 	$(INSTALL) README.txt $(DESTDIR)@prefix@
 	$(INSTALL) ../LICENSE $(DESTDIR)@prefix@
-	@mkdir -p $(etcdir) $(DESTDIR)@prefix@/logs
+	@mkdir -p $(etcdir) $(etcdir)/wise $(DESTDIR)@prefix@/logs
 	$(INSTALL) config.ini.sample $(etcdir)/
 	$(INSTALL) wise.ini.sample $(etcdir)/
 	$(INSTALL) cont3xt.ini.sample $(etcdir)/
 	$(INSTALL) parliament.ini.sample $(etcdir)/
 	$(INSTALL) -m 644 detections.tuning.yml.sample $(etcdir)/
+	$(INSTALL) -m 644 wise.webconfig.yml.sample $(etcdir)/
 	$(INSTALL) parliament.env.example $(etcdir)/
 	$(INSTALL) env.example $(etcdir)/
 	@mkdir -p $(sharedir)/dashboards

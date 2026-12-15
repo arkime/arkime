@@ -2939,7 +2939,19 @@
       "noConfigErr": "Iseway onfigcay oesday otnay existway. Akemay uresay otay avesay onfigcay eforebay ethay ilefay!",
       "saveFileErr": "Errorway avingsay iseway ourcesay ilefay orfay {source}.",
       "fetchDisplayErr": "Errorway etchingfay ourcesay isplayday omfray iseway.",
-      "display": "Isplayday"
+      "display": "Isplayday",
+      "lockedSection": "Ethay ettingssay ithway away ocklay ancay onlyway ebay angedchay inway ethay onfigcay ilefay onway ethay WISE erversay.",
+      "trust": {
+        "lockedSection": "Ectionsay {section} {keys} ancay onlyway ebay angedchay inway ethay onfigcay ilefay, otnay omfray ethay ebway agepay",
+        "retypeSecret": "Ectionsay {section} ashay away ewnay osthay, osay ypetay {keys} againway",
+        "notAbsolute": "Ectionsay {section} {key}: {value} ustmay ebay anway absoluteway athpay",
+        "dotDot": "Ectionsay {section} {key}: {value} aymay otnay avehay away .. inway itway",
+        "untrustedDir": "Ectionsay {section} {key}: {value} isway otnay inway away irectoryday istedlay inway ethay WISE usttray ilefay",
+        "deniedPath": "Ectionsay {section} {key}: {value} isway anway Arkime odecay irectoryday, onfigcay ilefay orway usttray ilefay",
+        "noHost": "Ectionsay {section} {key}: {value} ashay onay osthay",
+        "untrustedHost": "Ectionsay {section} {key}: {value} isway otnay away osthay istedlay inway ethay WISE usttray ilefay",
+        "badValue": "Ectionsay {section} {key}: {value} isway otnay away alidvay aluevay"
+      }
     },
     "query": {
       "source": "Ourcesay",

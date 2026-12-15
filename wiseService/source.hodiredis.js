@@ -88,7 +88,7 @@ exports.initSource = function (api) {
     cacheable: false,
     fields: [
       { name: 'contentTypes', required: true, help: 'Comma separated list of contentTypes to store md5 results for' },
-      { name: 'url', required: true, help: 'The format is [redis:]//[[user][:password@]]host:port[/db-number]' }
+      { name: 'url', kind: 'url', required: true, help: 'The format is [redis:]//[[user][:password@]]host:port[/db-number]' }
     ]
   });
 

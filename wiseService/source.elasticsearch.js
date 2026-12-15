@@ -112,7 +112,7 @@ exports.initSource = function (api) {
       { name: 'type', required: true, help: 'The wise type of this source' },
       { name: 'tags', required: true, help: 'The tags to set on matches' },
       { name: 'esQueryField', required: true, help: 'The elasticsearch field in each document that is being queried' },
-      { name: 'elasticsearch', required: true, help: 'Elasticsearch base url' },
+      { name: 'elasticsearch', kind: 'url', required: true, help: 'Elasticsearch base url' },
       { name: 'esIndex', required: true, help: 'The index pattern to look at' },
       { name: 'esTimestampField', required: true, help: 'The field to use in queries that has the timestamp in ms' },
       { name: 'esMaxTimeMS', required: false, help: 'Maximum age in ms; only documents whose timestamp is newer than now minus this are matched (default: 1hr)' },

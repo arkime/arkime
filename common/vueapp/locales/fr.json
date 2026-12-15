@@ -2938,7 +2938,19 @@
       "noConfigErr": "La configuration WISE n'existe pas. Enregistrez la configuration avant le fichier !",
       "saveFileErr": "Erreur lors de l'enregistrement du fichier source WISE pour {source}.",
       "fetchDisplayErr": "Erreur lors de la récupération de l'affichage de la source de WISE.",
-      "display": "Afficher"
+      "display": "Afficher",
+      "lockedSection": "Les paramètres avec un cadenas ne peuvent être modifiés que dans le fichier de configuration du serveur WISE.",
+      "trust": {
+        "lockedSection": "Section {section} {keys} ne peut être modifié que dans le fichier de configuration, pas depuis la page web",
+        "retypeSecret": "La section {section} a un nouvel hôte, saisissez donc à nouveau {keys}",
+        "notAbsolute": "Section {section} {key} : {value} doit être un chemin absolu",
+        "dotDot": "Section {section} {key} : {value} ne doit pas contenir de ..",
+        "untrustedDir": "Section {section} {key} : {value} n'est pas dans un répertoire du fichier de confiance WISE",
+        "deniedPath": "Section {section} {key} : {value} est un répertoire de code Arkime, le fichier de configuration ou le fichier de confiance",
+        "noHost": "Section {section} {key} : {value} n'a pas d'hôte",
+        "untrustedHost": "Section {section} {key} : {value} n'est pas un hôte du fichier de confiance WISE",
+        "badValue": "Section {section} {key} : {value} n'est pas une valeur valide"
+      }
     },
     "query": {
       "source": "Source",

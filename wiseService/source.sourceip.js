@@ -243,7 +243,7 @@ exports.initSource = function (api) {
     types: ['ip'],
     fields: [
       { name: 'key', password: true, required: false, help: 'SourceIP.io API key, without one lookups are anonymous and limited to 100 a day' },
-      { name: 'endpoint', required: false, help: `The endpoint that came with the key (defaults to ${DEFAULT_ENDPOINT})` },
+      { name: 'endpoint', kind: 'url', required: false, help: `The endpoint that came with the key (defaults to ${DEFAULT_ENDPOINT})` },
       { name: 'field', required: false, help: 'The field to fill with provider names (defaults to sourceip.provider)' },
       { name: 'dailyBudget', required: false, regex: '^[0-9]+$', help: 'Addresses to look up per UTC day, counted in memory (defaults to 800 with a key, 60 without)' },
       { name: 'reserve', required: false, regex: '^[0-9]+$', help: 'Pause when the server says this many lookups or fewer are left, leaving them for Cont3xt (defaults to 100 with a key, 0 without)' },

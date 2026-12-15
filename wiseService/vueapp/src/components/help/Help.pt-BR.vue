@@ -195,6 +195,10 @@ SPDX-License-Identifier: Apache-2.0
         para que as alterações feitas nesta página sejam salvas, e você precisa informar o código pin de configuração
         a cada alteração. Ele pode ser encontrado nos logs gerados
         durante a execução do WISE. Procure por <code>IMPORTANT - Config pin code is</code>
+        <br>
+        Uma URL, um host ou um caminho de arquivo novo ou alterado precisa estar no arquivo de confiança,
+        <code>/opt/arkime/etc/wise.webconfig.yml</code>, ou no arquivo indicado com <code>--webconfig-trust</code>.
+        Sem esse arquivo, só localhost, 127.0.0.1, ::1 e <code>/opt/arkime/etc/wise</code> são confiáveis.
       </p>
 
       <h6 id="configWiseService">
@@ -202,7 +206,7 @@ SPDX-License-Identifier: Apache-2.0
       </h6>
       <p>
         A aba wiseService permite configurar o seu serviço WISE.
-        Você pode usar esta ferramenta em vez de editar manualmente o arquivo de configuração do WISE.
+        As configurações de autenticação, banco de dados de usuários e sourcePath têm um cadeado, só podem ser alteradas no arquivo de configuração do WISE, não por esta página.
       </p>
 
       <h6 id="configCache">

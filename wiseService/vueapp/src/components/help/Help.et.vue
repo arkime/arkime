@@ -195,6 +195,10 @@ SPDX-License-Identifier: Apache-2.0
         ning iga muudatuse tegemisel tuleb sisestada seadistuse PIN-kood.
         Selle leiate logidest, mis tekivad WISE käivitamisel.
         Otsige rida <code>IMPORTANT - Config pin code is</code>
+        <br>
+        Uus või muudetud URL, host või failitee peab olema usaldusfailis
+        <code>/opt/arkime/etc/wise.webconfig.yml</code> või failis, mille annab <code>--webconfig-trust</code>.
+        Ilma selle failita usaldatakse ainult localhost'i, 127.0.0.1, ::1 ja kataloogi <code>/opt/arkime/etc/wise</code>.
       </p>
 
       <h6 id="configWiseService">
@@ -202,7 +206,7 @@ SPDX-License-Identifier: Apache-2.0
       </h6>
       <p>
         Vahekaardil wiseService saate seadistada oma WISE teenust.
-        Seda tööriista saate kasutada WISE seadistusfaili käsitsi muutmise asemel.
+        Autentimise, kasutajate andmebaasi ja sourcePath seadetel on lukk, neid saab muuta ainult WISE konfiguratsioonifailis, mitte sellel lehel.
       </p>
 
       <h6 id="configCache">

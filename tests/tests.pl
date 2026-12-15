@@ -561,9 +561,9 @@ my ($cmd) = @_;
         my $wes = "-o 'wiseService.usersElasticsearch=$USERSELASTICSEARCH'";
         step("Starting WISE");
         if ($main::debug) {
-            system("cd ../wiseService ; $node wiseService.js $wes $INSECURE --webcode thecode --webconfig --regressionTests -c ../tests/config.wise.yaml > /tmp/arkime.wise &");
+            system("cd ../wiseService ; $node wiseService.js $wes $INSECURE --webcode thecode --webconfig --webconfig-trust ../tests/wise.webconfig.yml --regressionTests -c ../tests/config.wise.yaml > /tmp/arkime.wise &");
         } else {
-            system("cd ../wiseService ; $node wiseService.js $wes $INSECURE --webcode thecode --webconfig --regressionTests -c ../tests/config.wise.yaml > /dev/null &");
+            system("cd ../wiseService ; $node wiseService.js $wes $INSECURE --webcode thecode --webconfig --webconfig-trust ../tests/wise.webconfig.yml --regressionTests -c ../tests/config.wise.yaml > /dev/null &");
         }
 
         # WISE only listens once its sources have loaded, so it is ready as soon as it answers
