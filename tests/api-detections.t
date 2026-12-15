@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # The detections APIs, on the records tests/detections raised while tests.pl loaded the test pcaps
-use Test::More tests => 61;
+use Test::More tests => 64;
 use ArkimeTest;
 use JSON;
 use URI::Escape;
@@ -140,9 +140,15 @@ eq_or_diff(detectionCodes("sac-nodet", $noDetToken), [403, 403, 403, 403, 403], 
 unlike(detailHtml("sac-nodet"), qr/detections\?/, "hideDetections: no detections link in session detail");
 my $noDetHtml = detailHtml("sac-nodet");
 ok($noDetHtml =~ /test\.telnet/ && $noDetHtml !~ /A cleartext telnet session/, "hideDetections: the card shows the rule but not the record");
+my $noRedirectUA = LWP::UserAgent->new(timeout => 10, max_redirect => 0);
+sub startPage { return $noRedirectUA->get("$base/?arkimeRegressionUser=sac-nodet")->header('Location'); }
+$json = viewerPostToken("/api/user/settings?arkimeRegressionUser=sac-nodet", '{"startPage":"detections"}', $noDetToken);
+is(viewerGetToken("/api/user/settings?arkimeRegressionUser=sac-nodet", $noDetToken)->{startPage}, "detections", "start page: detections is saved");
+is(startPage(), "sessions?arkimeRegressionUser=sac-nodet", "start page: detections opens sessions when hidden");
 
 $json = viewerPostToken("/api/user/sac-nodet", '{"userName":"No Detections", "enabled":true, "webEnabled":true, "roles":["arkimeUser"]}', $token);
 ok($json->{success}, "hideDetections: cleared");
+is(startPage(), "detections?arkimeRegressionUser=sac-nodet", "start page: detections opens detections");
 is($ArkimeTest::userAgent->get("$base/api/detections?$loaded&arkimeRegressionUser=sac-nodet")->code, 200, "hideDetections: cleared can search");
 eq_or_diff(detectionCodes("sac-nodet", $noDetToken), [200, 200, 200, 200, 403], "triage: an arkimeUser can't triage by default");
 ok(!viewerGetToken("/api/user?arkimeRegressionUser=sac-nodet", $noDetToken)->{canTriageDetections}, "triage: api/user says an arkimeUser can't triage");

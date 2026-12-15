@@ -1599,7 +1599,7 @@ SPDX-License-Identifier: Apache-2.0
           Aqui, um usuário pode:
           <ul>
             <li>Gerenciar o formato de fuso horário (local, local com fuso horário ou UTC) e se os milissegundos são mostrados</li>
-            <li>Definir a sua página inicial (Arkime ou Sessões)</li>
+            <li>Definir a sua página inicial (Arkime, Sessões ou Detecções)</li>
             <li>Definir qual aba dos detalhes da sessão abre primeiro (Detalhes, Pacotes, Shark ou a última usada)</li>
             <li>Definir o formato padrão dos pacotes nos detalhes da sessão</li>
             <li>Definir o número padrão de pacotes retornados</li>

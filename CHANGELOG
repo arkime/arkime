@@ -79,6 +79,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4580 The detections notifier sends at most detectionsNotifierMaxPerRun alerts a minute, default 20, then one alert with how many more by rule
   - #4580 New hideDetections and hideFeatherprint user and role settings hide the Detections and Featherprint pages and APIs, a forced expression doesn't filter detections or Featherprint devices and alerts, needs db.pl upgrade
   - #4580 Fix a time limit inherited from a role not applying to Featherprint lookups
+  - Detections can be the start page in Settings, users who can't see detections start on Sessions
 ## db.pl
   - #4580 db.pl expire deletes detections older than --detections weeks, default 13
 

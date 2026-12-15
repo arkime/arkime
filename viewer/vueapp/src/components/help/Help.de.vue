@@ -1599,7 +1599,7 @@ SPDX-License-Identifier: Apache-2.0
           Hier kann ein Benutzer:
           <ul>
             <li>Sein Zeitzonenformat (lokal, lokal mit Zeitzone oder UTC) verwalten und festlegen, ob Millisekunden angezeigt werden</li>
-            <li>Seine Startseite festlegen (Arkime oder Sitzungen)</li>
+            <li>Seine Startseite festlegen (Arkime, Sitzungen oder Erkennungen)</li>
             <li>Festlegen, welche Registerkarte der Sitzungsdetails zuerst geöffnet wird (Details, Pakete, Shark oder die zuletzt verwendete)</li>
             <li>Sein Standardformat für Pakete in den Sitzungsdetails festlegen</li>
             <li>Seine Standardanzahl zurückgegebener Pakete festlegen</li>

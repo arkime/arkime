@@ -1484,7 +1484,12 @@ async function expireCheckAll () {
 // redirect to the user's start page (sessions by default) and conserve params
 app.get(['/', '/app'], (req, res) => {
   const startPage = req.user?.settings?.startPage ?? internals.settingDefaults.startPage;
-  const page = startPage === 'arkime' ? 'arkime' : 'sessions';
+  let page = 'sessions';
+  if (startPage === 'arkime') {
+    page = 'arkime';
+  } else if (startPage === 'detections' && !internals.disableDetectionsUI && req.user?.getPermission('hideDetections') !== true) {
+    page = 'detections';
+  }
   const question = req.url.indexOf('?');
   if (question === -1) {
     res.redirect(page);

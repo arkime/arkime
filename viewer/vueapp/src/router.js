@@ -120,7 +120,9 @@ const router = createRouter({
         if (!user) {
           try { user = await UserService.getCurrent(); } catch { /* use the default */ }
         }
-        return { path: user?.settings?.startPage === 'arkime' ? '/arkime' : '/sessions', query: to.query, hash: to.hash };
+        // Detections falls back to Sessions on its own when the user can't see it
+        const pages = { arkime: '/arkime', detections: '/detections' };
+        return { path: pages[user?.settings?.startPage] ?? '/sessions', query: to.query, hash: to.hash };
       }
     },
     {

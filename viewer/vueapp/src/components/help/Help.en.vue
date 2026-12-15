@@ -1599,7 +1599,7 @@ SPDX-License-Identifier: Apache-2.0
           Here, a user can:
           <ul>
             <li>Manage their timezone format (local, local with time zone, or UTC) and whether to show milliseconds</li>
-            <li>Set their start page (Arkime or Sessions)</li>
+            <li>Set their start page (Arkime, Sessions or Detections)</li>
             <li>Set which session detail tab opens first (Details, Packets, Shark, or the last one used)</li>
             <li>Set their default session detail packets format</li>
             <li>Set their default number of packets returned</li>

@@ -272,6 +272,11 @@ SPDX-License-Identifier: Apache-2.0
                 <v-btn value="sessions">
                   {{ $t('navigation.sessions') }}
                 </v-btn>
+                <v-btn
+                  v-if="!$constants.DISABLE_DETECTIONS_UI && !user?.hideDetections"
+                  value="detections">
+                  {{ $t('navigation.detections') }}
+                </v-btn>
               </v-btn-toggle>
             </v-col>
           </v-row> <!-- /start page -->

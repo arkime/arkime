@@ -1599,7 +1599,7 @@ SPDX-License-Identifier: Apache-2.0
           Erehay, a userway ancay:
           <ul>
             <li>Anagemay eirthay imezonetay ormatfay (ocallay, ocallay ithway imetay onezay, orway UTC) andway etherwhay otay owshay illisecondsmay</li>
-            <li>Etsay eirthay artstay agepay (Arkime orway Essionssay)</li>
+            <li>Etsay eirthay artstay agepay (Arkime, Essionssay orway Etectionsday)</li>
             <li>Etsay ichwhay essionsay etailday abtay opensway irstfay (Etailsday, Acketspay, Arkshay, orway ethay astlay oneway usedway)</li>
             <li>Etsay eirthay efaultday essionsay etailday acketspay ormatfay</li>
             <li>Etsay eirthay efaultday umbernay ofway acketspay eturnedray</li>

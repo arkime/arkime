@@ -1599,7 +1599,7 @@ SPDX-License-Identifier: Apache-2.0
           Siin saab kasutaja:
           <ul>
             <li>Hallata oma ajavööndi formaati (kohalik, kohalik koos ajavööndiga või UTC) ja seda, kas kuvada millisekundeid</li>
-            <li>Määrata oma avalehe (Arkime või Seansid)</li>
+            <li>Määrata oma avalehe (Arkime, Seansid või Tuvastused)</li>
             <li>Määrata, milline seansi detailide vahekaart avaneb esimesena (Detailid, Paketid, Shark või viimati kasutatud)</li>
             <li>Määrata oma vaikimisi seansi detailide pakettide formaadi</li>
             <li>Määrata oma vaikimisi tagastatavate pakettide arvu</li>

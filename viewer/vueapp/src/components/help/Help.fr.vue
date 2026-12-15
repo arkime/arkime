@@ -1599,7 +1599,7 @@ SPDX-License-Identifier: Apache-2.0
           Ici, un utilisateur peut :
           <ul>
             <li>Gérer son format de fuseau horaire (local, local avec fuseau horaire ou UTC) et l'affichage des millisecondes</li>
-            <li>Définir sa page de démarrage (Arkime ou Sessions)</li>
+            <li>Définir sa page de démarrage (Arkime, Sessions ou Détections)</li>
             <li>Définir l'onglet du détail de session qui s'ouvre en premier (Détails, Paquets, Shark ou le dernier utilisé)</li>
             <li>Définir son format par défaut pour les paquets du détail de session</li>
             <li>Définir le nombre de paquets renvoyés par défaut</li>
