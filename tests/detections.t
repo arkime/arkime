@@ -1,7 +1,7 @@
 # Test detections raised by rules and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 137;
+use Test::More tests => 145;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -121,6 +121,18 @@ print $fh "version: 1\nrules:\n  - name: \"Listed\"\n    when: \"beforeFinalSave
 close $fh;
 my $listed = `../capture/capture -c config.test.ini -n test --regressionTests --tests -o plugins= -o rulesFiles=$dir/list.rules.yml -r pcap/http-301-get.pcap 2>&1`;
 like($listed, qr/detect a for rule 'Listed' must be a value/, "rule: a detect list is an error, not a crash");
+
+### fields: or ops: written as a list, or ops: without a value, stops capture with the rule's name
+foreach my $test (["a fields list naming nosuchfield", "fields:\n      - nosuchfield\n    detect:\n      id: test.flist", "fields", "values, nosuchfield"],
+                  ["a fields list naming protocols", "fields:\n      - protocols\n    ops:\n      tags: flist", "fields", "values, protocols"],
+                  ["an ops list", "fields:\n      protocols: smb\n    ops:\n      - tags", "ops", "value, tags"],
+                  ["an ops entry without a value", "fields:\n      protocols: smb\n    ops:\n      tags:\n        a: b", "ops", "value, tags"]) {
+    open $fh, '>', "$dir/flist.rules.yml" or die;
+    print $fh "version: 1\nrules:\n  - name: \"FList\"\n    when: \"fieldSet\"\n    $test->[1]\n";
+    close $fh;
+    $listed = `../capture/capture -c config.test.ini -n test --regressionTests --tests -o plugins= -o rulesFiles=$dir/flist.rules.yml -r pcap/http-301-get.pcap 2>&1`;
+    like($listed, qr/$test->[2] for rule 'FList' must be field: $test->[3] isn't/, "rule: $test->[0] is an error, not a crash");
+}
 
 ### The sample detections capture installs in share/detections/samples, none load by default
 open my $din, '<', "config.test.ini" or die;
@@ -328,6 +340,35 @@ foreach my $f ("a", "b") {
     is(scalar @{$out->{detections}}, 1, "tuning: disabling $f.rules.yml keeps the other file's rule raising the shared detection");
 }
 like(tuneLog("-o plugins= -o rulesFiles= -o detectionsDir=$dir/shared"), qr/WARNING - Detection test.redirect is raised by rules in \S+a.rules.yml and \S+b.rules.yml/, "tuning: warns about a detection raised from two files");
+
+# Its record has each distinct definition of the rules raising it, not of one tuned off
+mkdir "$dir/defs" or die;
+my %defExpr = (a => "protocols == http", b => "port.dst == 80", c => "protocols == http");
+foreach my $f (sort keys %defExpr) {
+    open(my $fh, '>', "$dir/defs/$f.rules.yml") or die;
+    print $fh "version: 1\nrules:\n  - name: \"Def \U$f\E\"\n    when: \"fieldSet\"\n    expression: $defExpr{$f}\n    detect:\n      id: test.defs\n      name: Shared definitions\n";
+    close($fh);
+}
+sub definitions {
+    my ($opts, $rulesDir) = @_;
+    my $o = runCapture("test", "-o plugins= -o rulesFiles= -o detectionsDir=$rulesDir $opts", "pcap/http-301-get.pcap");
+    my %seen;
+    return [grep { !$seen{$_}++ } map { $_->{body}->{rule}->{definition} } @{$o->{detections}}];
+}
+eq_or_diff(definitions("", "$dir/defs"), ["protocols == http\n---\nport.dst == 80"], "definition: each distinct one of the rules sharing a detection");
+$tune = writeTuning("defs-a.yml", "disable:\n  - file: '*/a.rules.yml'\n");
+eq_or_diff(definitions($tune, "$dir/defs"), ["port.dst == 80\n---\nprotocols == http"], "definition: a rule tuned off before the others is left out");
+$tune = writeTuning("defs-b.yml", "disable:\n  - file: '*/b.rules.yml'\n");
+eq_or_diff(definitions($tune, "$dir/defs"), ["protocols == http"], "definition: a rule tuned off after another is left out");
+
+# A long definition is cut at 4 KB on a character boundary
+mkdir "$dir/longdef" or die;
+open($fh, '>:utf8', "$dir/longdef/long.rules.yml") or die;
+print $fh "version: 1\nrules:\n  - name: \"Long\"\n    when: \"fieldSet\"\n    fields:\n      protocols: [http, " . join(", ", map { "pr\x{f8}to$_" } 1..2000) . "]\n    detect:\n      id: test.longdef\n";
+close($fh);
+my ($longDef) = @{definitions("", "$dir/longdef")}; # from_json leaves it UTF-8 bytes
+my $longChars = $longDef;
+ok($longDef =~ /^protocols: http, pr\xc3\xb8to1, .*\.\.\.$/s && length($longDef) <= 4099 && length($longDef) > 4090 && utf8::decode($longChars), "definition: cut at 4 KB on a character boundary, ending in ...");
 
 ### A running capture picks up tuning changes, held open on a fifo with --command-wait so files are checked every second
 my $live = "$dir/live";
