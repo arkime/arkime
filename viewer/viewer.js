@@ -2042,6 +2042,12 @@ app.get( // get histories endpoint
   HistoryAPIs.getHistories
 );
 
+app.get( // history expression values endpoint
+  ['/api/histories/values'],
+  [ArkimeUtil.noCacheJson, recordResponseTime],
+  HistoryAPIs.getHistoryValues
+);
+
 app.delete( // delete history endpoint
   ['/api/history/:id'],
   [ArkimeUtil.noCacheJson, checkCookieToken, User.checkRole('arkimeAdmin'), User.checkPermissions(['removeEnabled'])],

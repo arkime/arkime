@@ -609,7 +609,7 @@ describe('viewer cluster db', () => {
     const DbClusterImpl = cjsRequire('../viewer/db.cluster.js');
     for (const [collName, field] of [['stats', 'currentTime'], ['dstats', 'currentTime'], ['history', 'timestamp']]) {
       const where = { $or: [{ [field]: { $gte: 1700000000, $lte: 1700000060 } }] };
-      const query = ESConnection.compile(where, DbClusterImpl.collectionOptions(collName).es.dateFormats);
+      const query = ESConnection.compile(where, DbClusterImpl.collectionOptions(collName).es);
       assert.deepEqual(query.bool.filter[0].bool.should[0].bool.filter, [
         { range: { [field]: { gte: 1700000000, format: 'epoch_second' } } },
         { range: { [field]: { lte: 1700000060, format: 'epoch_second' } } }
@@ -619,7 +619,85 @@ describe('viewer cluster db', () => {
     }
     assert.deepEqual(ESConnection.compile({ n: { $gt: 5 } }), { bool: { filter: [{ range: { n: { gt: 5 } } }] } });
   });
+
+  test('es history view fields match on their keyword copy, multies hands the other backends the field', () => {
+    const DbClusterImpl = cjsRequire('../viewer/db.cluster.js');
+    const es = DbClusterImpl.collectionOptions('history').es;
+    for (const field of ['view.name', 'view.expression']) {
+      assert.deepEqual(ESConnection.compile({ [field]: 'a b' }, es), { bool: { filter: [{ term: { [`${field}.keyword`]: 'a b' } }] } }, field);
+      assert.deepEqual(ESConnection.compile({ [field]: { $exists: true } }, es), { bool: { filter: [{ exists: { field } }] } }, field);
+      for (const where of [{ [field]: 'a b' }, { [field]: { $in: ['a', 'b'] } }, { [field]: { $wildcard: 'a*' } }, { $not: { [field]: 'a' } }]) {
+        assert.deepEqual(ESConnection.decompile(ESConnection.compile(where, es)), where, JSON.stringify(where));
+      }
+      // contains also looks in the text, a value past the keyword's ignore_above isn't in the keyword
+      assert.deepEqual(ESConnection.decompile(ESConnection.compile({ [field]: { $icontains: 'a' } }, es)), { $or: [{ [field]: { $icontains: 'a' } }, { [field]: { $icontains: 'a' } }] }, field);
+    }
+    // only the fields named, and not an Object property
+    assert.deepEqual(ESConnection.compile({ api: 'a', constructor: 'b' }, es), { bool: { filter: [{ term: { api: 'a' } }, { term: { constructor: 'b' } }] } });
+  });
 });
+
+// es keywordFields: a field ES maps dynamically is text with a .keyword copy, == and wildcards
+// match the whole value on that copy and not the text's words, the other backends ignore it
+for (const backend of backends) {
+  describe(`ArkimeDb ${backend.name} keywordFields`, () => {
+    const kwName = `kw${run}`;
+    let conn, coll;
+    // e is past the keyword copy's ignore_above, ES finds it by a word of its text
+    const kwDocs = { a: { v: { name: 'My View' } }, b: { v: { name: 'my test' } }, c: { v: { name: 'test' } }, d: { other: 1 }, e: { v: { name: 'x'.repeat(300) + ' needle' } } };
+
+    before(async () => {
+      conn = ArkimeUtil.dbConnect(backend.url, { prefix: backend.prefix });
+      coll = conn.collection(kwName, { es: { keywordFields: { 'v.name': 'v.name.keyword' } } });
+      await coll.init();
+      for (const [id, doc] of Object.entries(kwDocs)) { await coll.put(id, doc); }
+      if (backend.name === 'es') { await conn.client.indices.refresh({ index: `${backend.prefix}${kwName}` }); }
+    });
+
+    after(async () => {
+      if (backend.name === 'es') {
+        await conn.client.indices.delete({ index: `${backend.prefix}${kwName}` });
+      } else if (backend.name === 'pg') {
+        await conn.pool.query(`DROP TABLE IF EXISTS ${backend.prefix}${kwName}`);
+      } else {
+        await coll.deleteAll();
+      }
+    });
+
+    test('sort and group', async () => {
+      const where = { 'v.name': { $in: ['My View', 'my test', 'test'] } };
+      assert.equal((await coll.find({ where, sort: { 'v.name': 'desc' } })).data.map(d => d.id).join(''), 'cba');
+      assert.deepEqual((await coll.aggregate({ where, groupBy: 'v.name' })).map(b => b.key).sort(), ['My View', 'my test', 'test']);
+    });
+
+    for (const [where, expected] of [
+      [{ 'v.name': 'test' }, 'c'],
+      [{ 'v.name': 'My View' }, 'a'],
+      [{ 'v.name': 'my view' }, ''],
+      [{ 'v.name': { $in: ['test', 'My View'] } }, 'ac'],
+      [{ $not: { 'v.name': 'test' } }, 'abde'],
+      [{ 'v.name': { $wildcard: 'v*' } }, ''],
+      [{ 'v.name': { $wildcard: 'my *' } }, 'b'],
+      [{ 'v.name': { $icontains: 'VIEW' } }, 'a'],
+      [{ 'v.name': { $contains: 'y t' } }, 'b'],
+      [{ 'v.name': { $contains: 'needle' } }, 'e'],
+      [{ 'v.name': { $icontains: 'NEEDLE' } }, 'e'],
+      [{ 'v.name': { $prefix: 'My' } }, 'a'],
+      [{ 'v.name': { $regex: 'my.*' } }, 'b'],
+      [{ 'v.name': { $exists: true } }, 'abce']
+    ]) {
+      test(`where ${JSON.stringify(where)}`, async () => {
+        assert.equal(ids(await coll.find({ where })), expected);
+      });
+      if (backend.name !== 'es') {
+        test(`where from es ${JSON.stringify(where)}`, async () => {
+          const query = ESConnection.compile(where, { keywordFields: { 'v.name': 'v.name.keyword' } });
+          assert.equal(ids(await coll.find({ where: ESConnection.decompile(query) })), expected);
+        });
+      }
+    }
+  });
+}
 
 describe('viewer users db', () => {
   test('views are only looked up by a string id or name', async () => {

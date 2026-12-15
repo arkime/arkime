@@ -1276,6 +1276,10 @@ Db.searchHistory = async (params, cluster) => {
 Db.countHistory = async (cluster) => {
   return internals.clusterImpl.countHistory(cluster);
 };
+// params are collection aggregate params, returns [{ key, count }]
+Db.aggregateHistory = async (params, cluster) => {
+  return internals.clusterImpl.aggregateHistory(params, cluster);
+};
 Db.deleteHistory = async (id, cluster) => {
   return internals.clusterImpl.deleteHistory(id, cluster);
 };

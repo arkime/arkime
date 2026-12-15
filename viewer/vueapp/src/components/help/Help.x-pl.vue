@@ -1544,17 +1544,25 @@ SPDX-License-Identifier: Apache-2.0
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-magnify" /> Earchsay</dt>
         <dd>
-          Earchsay orfay ecificspay istoryhay itemsway
-          (<code>*</code> andway <code>?</code> ildcardsway areway upportedsay).
+          Ainplay exttay, ithway onay <code>==</code>, <code>!=</code>, <code>&lt;</code> orway <code>&gt;</code>,
+          indsfay ethay istoryhay itemsway osewhay expressionway, userway, API orway iewvay ontainscay itway.
+          Anythingway elseway isway anway expressionway ofway ethay istoryhay ieldsfay, orfay exampleway
+          <code>api == /api/sessions &amp;&amp; query.time &gt; 1000</code> orway <code>records.filtered == 0</code>.
+          Ethay ieldsfay areway <code>user</code>, <code>api</code>, <code>method</code>, <code>page</code>,
+          <code>expression</code>, <code>view</code>, <code>view.expression</code>, <code>query</code>,
+          <code>range</code> (econdssay), <code>query.time</code> (illisecondsmay), <code>records.returned</code>,
+          <code>records.filtered</code> andway <code>records.total</code>; adminsway ancay alsoway earchsay <code>forced.expression</code>.
+          Ombinecay emthay ithway <code>&amp;&amp;</code>, <code>||</code>, <code>!</code> andway arenthesespay, andway atchmay ithway
+          <code>*</code> andway <code>?</code> ildcardsway, istslay ikelay <code>[GET,POST]</code>, <code>/regex/</code> andway <code>EXISTS!</code>;
+          onway ethay expressionway, iewvay andway ueryqay ieldsfay <code>*text*</code> ignoresway asecay.
+          Ieldsfay andway aluesvay autocompleteway asway ouyay etypay, andway <v-icon icon="mdi-arrow-expand" /> opensway a iggerbay editorway.
         </dd>
         <dt><v-icon icon="mdi-clock-outline" /> Imetay angeray</dt>
         <dd>Ilterfay istoryhay byay a imetay angeray usingway ethay imetay ontrolscay underway ethay earchsay arbay.</dd>
         <dt><v-icon icon="mdi-account-circle" /> Allway / Myay</dt>
-        <dd>Adminsway ancay itchsway etweenbay eeingsay everyoneway's istoryhay andway onlyway eirthay ownway.</dd>
+        <dd>Adminsway ancay itchsway etweenbay eeingsay everyoneway's istoryhay andway onlyway eirthay ownway. A earchsay ithway <code>user ==</code> orway <code>user !=</code> ickspay ethay usersway itselfway, osay ethay uttonbay isway offway ilewhay itway oesday.</dd>
         <dt><v-icon icon="mdi-sort" /> Ortsay</dt>
         <dd>Ortsay istoryhay byay ickingclay anyway olumncay eaderhay.</dd>
-        <dt><v-icon icon="mdi-checkbox-marked" /> Existsway</dt>
-        <dd>Ethay eckboxeschay inway ethay Expressionway andway Iewvay olumncay eadershay onlyway owshay istoryhay itemsway atthay avehay a aluevay orfay atthay ieldfay.</dd>
         <dt><v-icon icon="mdi-plus" /> Expandway</dt>
         <dd>Isplaysday oremay informationway aboutway a istoryhay itemway.</dd>
         <dt><v-icon icon="mdi-folder-open" /> Openway</dt>

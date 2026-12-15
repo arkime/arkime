@@ -1,4 +1,4 @@
-use Test::More tests => 76;
+use Test::More tests => 106;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -161,6 +161,50 @@ my ($check) = @_;
     $json = viewerGet("/api/histories?searchTerm=zzznomatch");
     is ($json->{recordsFiltered}, 0, "Test6: searchTerm no match");
 
+# Should be able to filter by a history expression
+    sub hexp {
+    my ($expression, $extra) = @_;
+        return viewerGet("/api/histories?" . ($extra // "userId=historytest1") . "&expression=" . uri_escape($expression));
+    }
+    is (hexp("api == /sessions.json")->{recordsFiltered}, 1, "Expression: api path");
+    is (hexp("api == /sessions.json && records.filtered == 4")->{recordsFiltered}, 1, "Expression: and");
+    is (multiGet("/api/histories?userId=historytest1&expression=" . uri_escape("api == /sessions.json && records.filtered == 4"))->{recordsFiltered}, 1, "Expression: and, multi");
+    is (hexp("records.filtered > 4")->{recordsFiltered}, 0, "Expression: greater than");
+    is (hexp("records.returned >= 4 && page == sessions && method == GET")->{recordsFiltered}, 1, "Expression: page and method");
+    is (hexp("expression == *DOMAINWISE*")->{recordsFiltered}, 1, "Expression: text contains, case ignored");
+    is (hexp("expression == *zzznomatch*")->{recordsFiltered}, 0, "Expression: text contains no match");
+    is (hexp("api == /.*sess.*/")->{recordsFiltered}, 1, "Expression: regex");
+    is (hexp("api == /sess.*/")->{recordsFiltered}, 0, "Expression: regex matches the whole value");
+    is (hexp("api == [/api/nothing,/sessions.json]")->{recordsFiltered}, 1, "Expression: list");
+    is (hexp("!(api == /sessions.json) || query.time < 0")->{recordsFiltered}, 0, "Expression: not and or");
+    is (hexp("view == EXISTS!")->{recordsFiltered}, 0, "Expression: exists");
+    is (hexp("api != /api/nothing && user == historytest1")->{recordsFiltered}, 1, "Expression: not equal and user");
+    is (hexp("domainwise")->{recordsFiltered}, 1, "Expression: plain text");
+    is (hexp("zzznomatch")->{recordsFiltered}, 0, "Expression: plain text no match");
+    like (hexp("nosuchfield == 1")->{text}, qr/Unknown field nosuchfield/, "Expression: unknown field");
+    like (hexp("query.time > abc")->{text}, qr/abc is not a number/, "Expression: bad number");
+    like (hexp("query.time > 3000000000")->{text}, qr/out of range/, "Expression: number past an integer");
+
+# A user that isn't an admin can't search or see the admin only fields
+    is (hexp("api == /sessions.json", "arkimeRegressionUser=historytest1")->{recordsFiltered}, 1, "Expression: own history");
+    like (hexp("forced.expression == EXISTS!", "arkimeRegressionUser=historytest1")->{text}, qr/Unknown field forced.expression/, "Expression: forced.expression is admin only");
+    is (viewerGet("/api/histories?arkimeRegressionUser=historytest1&exists=forcedExpression")->{recordsFiltered}, 1, "exists ignores admin only fields");
+    is (viewerGet("/api/histories?arkimeRegressionUser=historytest1&exists=nosuchfield")->{recordsFiltered}, 1, "exists ignores unknown fields");
+
+# Values for the expression autocomplete
+    $json = viewerGet("/api/histories/values?field=api&userId=historytest1");
+    eq_or_diff ($json->{data}, ["/sessions.json"], "Values: api");
+    $json = viewerGet("/api/histories/values?field=api&userId=historytest1&autocomplete=SESS");
+    eq_or_diff ($json->{data}, ["/sessions.json"], "Values: api autocomplete");
+    $json = viewerGet("/api/histories/values?field=api&userId=historytest1&autocomplete=zzz");
+    eq_or_diff ($json->{data}, [], "Values: api autocomplete no match");
+    $json = viewerGet("/api/histories/values?field=user&arkimeRegressionUser=historytest1");
+    eq_or_diff ($json->{data}, ["historytest1"], "Values: a user only sees their own");
+    $json = viewerGet("/api/histories/values?field=expression");
+    is ($json->{success}, 0, "Values: not for text fields");
+    $json = viewerGet("/api/histories/values?field=constructor");
+    is ($json->{success}, 0, "Values: not for Object properties");
+
 # isPP sortField should be rejected
     $json = viewerGet("/api/histories?sortField=__proto__");
     is ($json->{success}, 0, "isPP sortField rejected");
@@ -266,6 +310,8 @@ my ($check) = @_;
     $item = $json->{data}->[0];
     is ($item->{view}->{name}, "historyview", "View: history has view name");
     is ($item->{view}->{expression}, "tags == domainwise", "View: history has view expression");
+    is (hexp("view == historyview && view.expression == \"tags == domainwise\"", "userId=anonymous&api=sessions")->{recordsFiltered}, 1, "View: expression finds the view");
+    is (hexp("view == *VIEW*", "userId=anonymous&api=sessions")->{recordsFiltered}, 1, "View: expression contains the view name");
 
     $json = viewerDeleteToken("/api/view/$viewId", $token);
     is ($json->{success}, 1, "View: deleted");

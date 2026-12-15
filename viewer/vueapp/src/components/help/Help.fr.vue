@@ -1544,17 +1544,25 @@ SPDX-License-Identifier: Apache-2.0
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-magnify" /> Rechercher</dt>
         <dd>
-          Recherchez des éléments précis de l'historique
-          (les caractères génériques <code>*</code> et <code>?</code> sont pris en charge).
+          Un texte simple, sans <code>==</code>, <code>!=</code>, <code>&lt;</code> ni <code>&gt;</code>,
+          trouve les éléments de l'historique dont l'expression, l'utilisateur, l'API ou la vue le contient.
+          Tout le reste est une expression sur les champs de l'historique, par exemple
+          <code>api == /api/sessions &amp;&amp; query.time &gt; 1000</code> ou <code>records.filtered == 0</code>.
+          Les champs sont <code>user</code>, <code>api</code>, <code>method</code>, <code>page</code>,
+          <code>expression</code>, <code>view</code>, <code>view.expression</code>, <code>query</code>,
+          <code>range</code> (secondes), <code>query.time</code> (millisecondes), <code>records.returned</code>,
+          <code>records.filtered</code> et <code>records.total</code> ; les administrateurs peuvent aussi rechercher dans <code>forced.expression</code>.
+          Combinez-les avec <code>&amp;&amp;</code>, <code>||</code>, <code>!</code> et des parenthèses, et comparez avec
+          les caractères génériques <code>*</code> et <code>?</code>, des listes comme <code>[GET,POST]</code>, <code>/regex/</code> et <code>EXISTS!</code> ;
+          sur les champs d'expression, de vue et de requête, <code>*text*</code> ignore la casse.
+          Les champs et les valeurs se complètent automatiquement pendant la saisie, et <v-icon icon="mdi-arrow-expand" /> ouvre un éditeur plus grand.
         </dd>
         <dt><v-icon icon="mdi-clock-outline" /> Plage de temps</dt>
         <dd>Filtrez l'historique selon une plage de temps avec les contrôles de temps situés sous la barre de recherche.</dd>
         <dt><v-icon icon="mdi-account-circle" /> Tout / Mon</dt>
-        <dd>Les administrateurs peuvent basculer entre l'historique de tout le monde et le leur uniquement.</dd>
+        <dd>Les administrateurs peuvent basculer entre l'historique de tout le monde et le leur uniquement. Une recherche avec <code>user ==</code> ou <code>user !=</code> choisit elle-même les utilisateurs, le bouton est donc désactivé pendant ce temps.</dd>
         <dt><v-icon icon="mdi-sort" /> Trier</dt>
         <dd>Triez l'historique en cliquant sur n'importe quel en-tête de colonne.</dd>
-        <dt><v-icon icon="mdi-checkbox-marked" /> Existe</dt>
-        <dd>Les cases à cocher des en-têtes des colonnes Expression et Vue n'affichent que les éléments de l'historique qui ont une valeur pour ce champ.</dd>
         <dt><v-icon icon="mdi-plus" /> Développer</dt>
         <dd>Affiche plus d'informations sur un élément de l'historique.</dd>
         <dt><v-icon icon="mdi-folder-open" /> Ouvrir</dt>

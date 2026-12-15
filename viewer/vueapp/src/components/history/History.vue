@@ -28,15 +28,28 @@ SPDX-License-Identifier: Apache-2.0
                     <div v-html="$t('history.searchHistoryTipHtml')" />
                   </v-tooltip>
                 </span>
-                <input
-                  type="text"
+                <ExpressionAutocompleteInput
+                  ref="searchInput"
                   v-model="searchTerm"
-                  class="arkime-input-control"
+                  :field-list="expressionFields"
+                  :fetch-values="fetchValues"
                   :placeholder="$t('history.searchHistoryPlaceholder')"
-                  v-focus="focusInput"
-                  @keyup.enter="loadData"
-                  @input="debounceSearch"
-                  @blur="onOffFocus">
+                  @update:model-value="debounceSearch"
+                  @apply="loadData" />
+                <v-btn
+                  id="historyBigSearchBtn"
+                  variant="text"
+                  size="x-small"
+                  density="comfortable"
+                  icon
+                  class="arkime-input-append-btn"
+                  :aria-label="$t('search.bigTypeaheadBtnTip')"
+                  @click="bigSearch = true">
+                  <v-icon icon="mdi-arrow-expand" />
+                  <v-tooltip activator="#historyBigSearchBtn">
+                    {{ $t('search.bigTypeaheadBtnTip') }}
+                  </v-tooltip>
+                </v-btn>
                 <v-btn
                   v-if="searchTerm"
                   variant="text"
@@ -74,23 +87,32 @@ SPDX-License-Identifier: Apache-2.0
                   <div class="enter-arm" />
                 </span>
               </v-btn>
-              <v-btn
+              <!-- the span shows the tooltip while the button is disabled -->
+              <span
                 id="seeAllHistoryBtn"
-                class="ms-1"
-                variant="flat"
-                size="small"
-                density="comfortable"
-                color="primary"
-                v-has-role="{user:user,roles:'arkimeAdmin'}"
-                @click="toggleSeeAll">
-                <v-icon
-                  class="me-1"
-                  icon="mdi-account-circle" />
-                {{ seeAll ? $t('history.seeMyHistoryBtn') : $t('history.seeAllHistoryBtn') }}
+                class="ms-1 see-all-history"
+                v-has-role="{user:user,roles:'arkimeAdmin'}">
+                <v-btn
+                  variant="flat"
+                  size="small"
+                  density="comfortable"
+                  color="primary"
+                  :disabled="searchSetsUser"
+                  @click="toggleSeeAll">
+                  <v-icon
+                    class="me-1"
+                    icon="mdi-account-circle" />
+                  {{ seeAll || searchSetsUser ? $t('history.seeMyHistoryBtn') : $t('history.seeAllHistoryBtn') }}
+                </v-btn>
                 <v-tooltip activator="#seeAllHistoryBtn">
-                  {{ seeAll ? $t('history.seeMyHistoryTip') : $t('history.seeAllHistoryTip') }}
+                  <template v-if="searchSetsUser">
+                    {{ $t('history.searchSetsUserTip') }}
+                  </template>
+                  <template v-else>
+                    {{ seeAll ? $t('history.seeMyHistoryTip') : $t('history.seeAllHistoryTip') }}
+                  </template>
                 </v-tooltip>
-              </v-btn>
+              </span>
             </div> <!-- /search row -->
           </div> <!-- /search navbar -->
 
@@ -114,7 +136,8 @@ SPDX-License-Identifier: Apache-2.0
 
     <table
       v-if="!error"
-      class="history-table small">
+      class="history-table small"
+      :style="tableStyle">
       <thead>
         <tr>
           <th width="100px;">
@@ -124,24 +147,10 @@ SPDX-License-Identifier: Apache-2.0
             :key="column.name"
             v-for="column of columns"
             v-has-permission="column.permission"
-            :style="{'width': `${column.width}%`}"
+            :style="{ width: colWidths[column.sort] ? `${colWidths[column.sort]}px` : `${column.width}%` }"
             v-has-role="{user:user,roles:column.role}"
-            :class="`cursor-pointer ${column.classes}`">
-            <div
-              v-if="column.exists !== undefined"
-              :id="`exists-${column.name}`"
-              class="me-1 header-div">
-              <input
-                type="checkbox"
-                class="checkbox"
-                @change="loadData"
-                v-model="column.exists">
-              <v-tooltip
-                location="bottom"
-                :activator="`[id='exists-${column.name}']`">
-                {{ $t('history.existsTip', { name: column.name }) }}
-              </v-tooltip>
-            </div>
+            :data-col="column.sort"
+            :class="`resizable cursor-pointer ${column.classes}`">
             <div
               class="header-div break-word"
               :id="`column-${column.name}`"
@@ -162,6 +171,12 @@ SPDX-License-Identifier: Apache-2.0
                 {{ column.help }}
               </v-tooltip>
             </div>
+            <div
+              class="grip"
+              :title="$t('common.resizeColumnTip')"
+              @click.stop
+              @dblclick.stop="resetColWidth(column.sort)"
+              @pointerdown="startColResize($event, column.sort)" />
           </th>
         </tr>
       </thead>
@@ -395,6 +410,15 @@ SPDX-License-Identifier: Apache-2.0
       v-if="error"
       :message="error" /> <!-- /error -->
 
+    <BigExpressionModal
+      v-model="bigSearch"
+      v-model:expression="searchTerm"
+      :field-list="expressionFields"
+      :fetch-values="fetchValues"
+      :placeholder="$t('history.searchHistoryPlaceholder')"
+      :apply-label="$t('common.search')"
+      @apply="loadData" />
+
     <!-- hack to make vue watch expanded logs -->
     <div style="display:none;">
       {{ expandedLogs }}
@@ -412,14 +436,21 @@ import ArkimeError from '../utils/Error.vue';
 import ArkimeLoading from '../utils/Loading.vue';
 import ArkimePaging from '@common/Pagination.vue';
 import HistoryService from './HistoryService';
-import Focus from '@common/Focus.vue';
+import ExpressionAutocompleteInput from '../search/ExpressionAutocompleteInput.vue';
+import BigExpressionModal from '../search/BigExpressionModal.vue';
 import ArkimeCollapsible from '../utils/CollapsibleWrapper.vue';
 import PageLayout from '../utils/PageLayout.vue';
 import ToggleBtn from '@common/ToggleBtn.vue';
 import { timezoneDateString, readableTime } from '@common/vueFilters.js';
+import { useColumnResize } from '@common/composables/useColumnResize.js';
+import UserService from '../users/UserService';
 import { resolveMessage } from '@common/resolveI18nMessage';
 
 let searchInputTimeout; // timeout to debounce the search input
+
+// Column widths the user dragged, kept in their saved table states
+const COL_WIDTHS_STATE = 'historyColWidths';
+const BUTTONS_COL_WIDTH = 100; // the first column, with the row buttons
 
 export default {
   name: 'ArkimeHistory',
@@ -432,11 +463,18 @@ export default {
     ArkimeToast,
     ArkimeCollapsible,
     PageLayout,
-    Clusters
+    Clusters,
+    ExpressionAutocompleteInput,
+    BigExpressionModal
   },
-  directives: { Focus },
+  setup () {
+    const { startResize } = useColumnResize({ minWidth: 50 });
+    return { startResize };
+  },
   data: function () {
     return {
+      colWidths: {},
+      resizedAt: 0,
       error: '',
       loading: false,
       history: undefined, // undefined until loaded; [] once loaded and empty
@@ -447,6 +485,8 @@ export default {
       filters: {},
       sortField: 'timestamp',
       searchTerm: '',
+      searchedTerm: '', // the search the table shows
+      bigSearch: false,
       desc: true,
       msg: '',
       msgType: undefined,
@@ -480,9 +520,45 @@ export default {
         intl({ sort: 'queryTime', width: 8, classes: 'text-end' }),
         intl({ sort: 'method', width: 8 }),
         intl({ sort: 'api', width: 15 }),
-        intl({ sort: 'expression', width: 20, exists: false }),
-        intl({ sort: 'view.name', width: 15, exists: false, nosort: true })
+        intl({ sort: 'expression', width: 20 }),
+        intl({ sort: 'view.name', width: 15, nosort: true })
       ];
+    },
+    // the fields the api's apiHistory.js knows, the admin only ones last
+    expressionFields: function () {
+      const fields = [
+        ['user', 'str', 'history.userIdName'],
+        ['api', 'str', 'history.apiName'],
+        ['method', 'str', 'history.methodName'],
+        ['page', 'str', 'history.fieldPage'],
+        ['expression', 'text', 'history.expressionName'],
+        ['view', 'text', 'history.viewnameName'],
+        ['view.expression', 'text', 'history.fieldViewExpression'],
+        ['query', 'text', 'history.queryParameters'],
+        ['range', 'integer', 'history.rangeName'],
+        ['query.time', 'integer', 'history.queryTimeName'],
+        ['records.returned', 'integer', 'history.recordsReturned'],
+        ['records.filtered', 'integer', 'history.recordsFiltered'],
+        ['records.total', 'integer', 'history.recordsTotal']
+      ];
+      if (this.user.roles.includes('arkimeAdmin')) {
+        fields.push(['forced.expression', 'text', 'users.forcedExpression']);
+      }
+      return fields.map(([exp, type, label]) => ({ exp, type, friendlyName: this.$t(label) }));
+    },
+    // the table's search picks the users, so My/All doesn't apply to it
+    searchSetsUser: function () {
+      return this.setsUser(this.searchedTerm);
+    },
+    // the columns this user sees, the admin only ones aren't in the table for everyone else
+    visibleColumns: function () {
+      return this.columns.filter(c => !c.role || this.user.roles.includes(c.role));
+    },
+    // Once a column has a width they all get one, then the table is as wide as they are
+    tableStyle: function () {
+      if (!this.visibleColumns.every(c => this.colWidths[c.sort])) { return undefined; }
+      const total = this.visibleColumns.reduce((sum, c) => sum + this.colWidths[c.sort], BUTTONS_COL_WIDTH);
+      return { width: `${total}px`, minWidth: '100%' };
     },
     query: function () {
       return { // query defaults
@@ -513,6 +589,12 @@ export default {
     }
   },
   watch: {
+    focusInput: function (newVal) {
+      if (newVal) {
+        this.$refs.searchInput?.focus();
+        this.focusInput = false;
+      }
+    },
     issueSearch: function (newVal, oldVal) {
       if (newVal) { this.loadData(); }
     },
@@ -535,6 +617,12 @@ export default {
       // wait query to be computed
       this.loadData();
     });
+
+    UserService.getState(COL_WIDTHS_STATE).then((state) => {
+      if (state && typeof state === 'object') {
+        this.colWidths = Object.fromEntries(Object.entries(state).filter(([, w]) => Number.isFinite(w) && w > 0));
+      }
+    }).catch(() => {});
   },
   methods: {
     readableTime,
@@ -552,25 +640,74 @@ export default {
       this.filters.userId = this.seeAll ? '' : this.user.userId;
       this.loadData();
     },
+    // an admin's search with a user term picks the users, so My/All doesn't apply,
+    // quoted values are dropped so expression == "user == x" isn't one
+    setsUser (search) {
+      if (!this.user.roles.includes('arkimeAdmin')) { return false; }
+      const expression = (search ?? '').replace(/"(?:\\.|[^"\\])*"/g, '""');
+      return /(^|[\s(!&|])user\s*(==|!=)/i.test(expression);
+    },
+    // the userId the api filters on, none when the search picks the users
+    userIdFor (search) {
+      return this.setsUser(search) ? undefined : (this.filters.userId || undefined);
+    },
     debounceSearch: function () {
       if (searchInputTimeout) { clearTimeout(searchInputTimeout); }
+      // only plain text searches as you type, an expression waits for enter or search,
+      // so does one being typed: it has an operator or starts with a field name
+      const text = (this.searchTerm ?? '').trim();
+      const first = text.replace(/^[!(\s]+/, '').split(/[\s=!<>]/)[0].toLowerCase();
+      if (/[=!<>]/.test(text) || this.expressionFields.some(f => f.exp === first)) { return; }
       // debounce the input so it only issues a request after keyups cease for 400ms
       searchInputTimeout = setTimeout(() => {
         searchInputTimeout = null;
         this.loadData();
       }, 400);
     },
+    async fetchValues (field, text) {
+      const params = {
+        field: field.exp,
+        autocomplete: text,
+        startTime: this.query.startTime,
+        stopTime: this.query.stopTime,
+        cluster: this.query.cluster
+      };
+      const userId = this.userIdFor(this.searchTerm);
+      if (userId) { params.userId = userId; }
+      return (await HistoryService.getValues(params)).data;
+    },
     clear () {
-      this.searchTerm = undefined;
+      this.searchTerm = '';
       this.loadData();
     },
-    onOffFocus: function () {
-      this.focusInput = false;
-    },
     columnClick: function (colName) {
+      // the click that ends a column resize isn't a sort
+      if (Date.now() - this.resizedAt < 300) { return; }
       this.sortField = colName;
       this.desc = !this.desc;
       this.loadData();
+    },
+    startColResize (e, id) {
+      const th = e.target.closest('th');
+      const widths = {};
+      // a column only admins see is still in the row, hidden with no width
+      th.parentElement.querySelectorAll('th.resizable').forEach((el) => { if (el.offsetWidth) { widths[el.dataset.col] = el.offsetWidth; } });
+      // the default widths are percents, the drag starts from the width it has on screen
+      th.style.width = `${th.offsetWidth}px`;
+      this.startResize(e, th, e.target, (width) => {
+        this.colWidths = { ...widths, ...this.colWidths, [id]: width };
+        this.resizedAt = Date.now();
+        this.saveColWidths();
+      });
+    },
+    resetColWidth (id) {
+      const rest = { ...this.colWidths };
+      delete rest[id];
+      this.colWidths = rest;
+      this.saveColWidths();
+    },
+    saveColWidths () {
+      UserService.saveState(this.colWidths, COL_WIDTHS_STATE).catch(() => {});
     },
     toggleLogDetail: function (log) {
       log.expanded = !log.expanded;
@@ -641,26 +778,12 @@ export default {
 
       this.loading = true;
 
-      const exists = [];
-      for (let i = 0, len = this.columns.length; i < len; ++i) {
-        const col = this.columns[i];
-        if (col.exists) { exists.push(col.sort); }
-      }
-      if (exists.length) {
-        this.query.exists = exists.join();
-      } else {
-        this.query.exists = undefined;
-      }
-
-      if (this.filters && Object.keys(this.filters).length) {
-        for (const key in this.filters) {
-          this.query[key] = this.filters[key];
-        }
-      }
+      this.searchedTerm = this.searchTerm;
+      this.query.userId = this.userIdFor(this.searchTerm);
 
       this.query.desc = this.desc;
       this.query.sortField = this.sortField;
-      this.query.searchTerm = this.searchTerm;
+      this.query.expression = this.searchTerm || undefined;
 
       HistoryService.get(this.query)
         .then((response) => {
@@ -706,7 +829,8 @@ export default {
 
 /* match the main Search.vue search row: pin the search/see-all buttons to
    the 32px input-group height so they don't tower over the inputs */
-.history-page .search-row > :deep(.v-btn) {
+.history-page .search-row > :deep(.v-btn),
+.history-page .search-row > .see-all-history > :deep(.v-btn) {
   height: 32px;
 }
 
@@ -725,6 +849,7 @@ export default {
   color: rgb(var(--v-theme-foreground));
 }
 .history-page .history-table thead tr th {
+  position: relative;
   vertical-align: bottom;
   padding: 4px 4px 4px 4px;
   border-bottom: 2px solid rgb(var(--v-theme-neutral));
@@ -756,9 +881,6 @@ export default {
 }
 .history-page table thead tr th div.header-div {
   display: inline-block;
-}
-.history-page table thead tr th div.header-div input.checkbox {
-  margin-bottom: -2px;
 }
 /* shrink the toggle button */
 .history-page table tbody tr td a.btn-toggle {

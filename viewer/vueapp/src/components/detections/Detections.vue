@@ -312,7 +312,7 @@ SPDX-License-Identifier: Apache-2.0
                 :icon="desc ? 'mdi-chevron-down' : 'mdi-chevron-up'" />
               <div
                 class="grip"
-                :title="$t('detections.resizeColumnTip')"
+                :title="$t('common.resizeColumnTip')"
                 @click.stop
                 @dblclick.stop="resetColWidth(c.id)"
                 @pointerdown="startColResize($event, c.id)" />

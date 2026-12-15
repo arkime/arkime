@@ -1544,17 +1544,25 @@ SPDX-License-Identifier: Apache-2.0
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-magnify" /> Suchen</dt>
         <dd>
-          Suchen Sie nach bestimmten Verlaufseinträgen
-          (die Platzhalter <code>*</code> und <code>?</code> werden unterstützt).
+          Einfacher Text ohne <code>==</code>, <code>!=</code>, <code>&lt;</code> oder <code>&gt;</code>
+          findet die Verlaufseinträge, deren Ausdruck, Benutzer, API oder Ansicht ihn enthält.
+          Alles andere ist ein Ausdruck über die Verlaufsfelder, zum Beispiel
+          <code>api == /api/sessions &amp;&amp; query.time &gt; 1000</code> oder <code>records.filtered == 0</code>.
+          Die Felder sind <code>user</code>, <code>api</code>, <code>method</code>, <code>page</code>,
+          <code>expression</code>, <code>view</code>, <code>view.expression</code>, <code>query</code>,
+          <code>range</code> (Sekunden), <code>query.time</code> (Millisekunden), <code>records.returned</code>,
+          <code>records.filtered</code> und <code>records.total</code>; Admins können auch <code>forced.expression</code> durchsuchen.
+          Kombinieren Sie sie mit <code>&amp;&amp;</code>, <code>||</code>, <code>!</code> und Klammern, und vergleichen Sie mit
+          den Platzhaltern <code>*</code> und <code>?</code>, Listen wie <code>[GET,POST]</code>, <code>/regex/</code> und <code>EXISTS!</code>;
+          in den Feldern für Ausdruck, Ansicht und Abfrage ignoriert <code>*text*</code> die Groß-/Kleinschreibung.
+          Felder und Werte werden bei der Eingabe automatisch vervollständigt, und <v-icon icon="mdi-arrow-expand" /> öffnet einen größeren Editor.
         </dd>
         <dt><v-icon icon="mdi-clock-outline" /> Zeitbereich</dt>
         <dd>Filtern Sie den Verlauf über die Zeitsteuerung unter der Suchleiste nach einem Zeitbereich.</dd>
         <dt><v-icon icon="mdi-account-circle" /> Alle / Meine</dt>
-        <dd>Administratoren können zwischen dem Verlauf aller Benutzer und nur ihrem eigenen umschalten.</dd>
+        <dd>Administratoren können zwischen dem Verlauf aller Benutzer und nur ihrem eigenen umschalten. Eine Suche mit <code>user ==</code> oder <code>user !=</code> wählt die Benutzer selbst aus, daher ist die Schaltfläche dann deaktiviert.</dd>
         <dt><v-icon icon="mdi-sort" /> Sortieren</dt>
         <dd>Sortieren Sie den Verlauf durch Klicken auf eine beliebige Spaltenüberschrift.</dd>
-        <dt><v-icon icon="mdi-checkbox-marked" /> Vorhanden</dt>
-        <dd>Die Kontrollkästchen in den Spaltenüberschriften „Ausdruck“ und „Ansicht“ zeigen nur Verlaufseinträge an, die für dieses Feld einen Wert haben.</dd>
         <dt><v-icon icon="mdi-plus" /> Erweitern</dt>
         <dd>Zeigt weitere Informationen zu einem Verlaufseintrag an.</dd>
         <dt><v-icon icon="mdi-folder-open" /> Öffnen</dt>
