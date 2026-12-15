@@ -198,15 +198,15 @@ SPDX-License-Identifier: Apache-2.0
         <br>
         Uus või muudetud URL, host või failitee peab olema usaldusfailis
         <code>/opt/arkime/etc/wise.webconfig.yml</code> või failis, mille annab <code>--webconfig-trust</code>.
-        Ilma selle failita usaldatakse ainult localhost'i ja kataloogi <code>/opt/arkime/etc/wise</code>.
+        Ilma selle failita usaldatakse ainult localhost'i, 127.0.0.1, ::1 ja kataloogi <code>/opt/arkime/etc/wise</code>.
       </p>
 
       <h6 id="configWiseService">
         WISE teenuse seadistamine
       </h6>
       <p>
-        Vahekaart wiseService näitab teie WISE teenuse seadeid.
-        Neid saab muuta ainult WISE konfiguratsioonifailis, mitte sellel lehel.
+        Vahekaardil wiseService saate seadistada oma WISE teenust.
+        Autentimise, kasutajate andmebaasi ja sourcePath seadetel on lukk, neid saab muuta ainult WISE konfiguratsioonifailis, mitte sellel lehel.
       </p>
 
       <h6 id="configCache">

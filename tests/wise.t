@@ -1,5 +1,5 @@
 # WISE tests
-use Test::More tests => 244;
+use Test::More tests => 253;
 use ArkimeTest;
 use Cwd;
 use URI::Escape;
@@ -648,15 +648,24 @@ sub wiseSave {
 }
 my $wouldSave = {success => JSON::true, text => "Would save, but regressionTests"};
 
-# Only the config file can change wiseService and cache
-eq_or_diff(wiseSave(sub { $_[0]->{wiseService}->{authMode} = "anonymous"; }), {success => JSON::false, text => "Section wiseService can only be changed in the config file, not from the web page: authMode", i18n => "wise.config.trust.lockedSection", i18nParams => {section => "wiseService", keys => "authMode"}}, "authMode is locked");
+# Only the config file can change the auth, users db and sourcePath settings
+eq_or_diff(wiseSave(sub { $_[0]->{wiseService}->{authMode} = "anonymous"; }), {success => JSON::false, text => "Section wiseService authMode can only be changed in the config file, not from the web page", i18n => "wise.config.trust.lockedSection", i18nParams => {section => "wiseService", keys => "authMode"}}, "authMode is locked");
 is(wiseSave(sub { $_[0]->{wiseService}->{sourcePath} = "$trustDir/"; })->{i18n}, "wise.config.trust.lockedSection", "sourcePath is locked");
+is(wiseSave(sub { delete $_[0]->{wiseService}->{usersElasticsearch}; })->{i18n}, "wise.config.trust.lockedSection", "users db can't be removed");
+is(wiseSave(sub { $_[0]->{wiseService}->{esClientKey} = "$trustDir/x.key"; })->{i18n}, "wise.config.trust.lockedSection", "users db client key is locked");
 eq_or_diff(wiseSave(sub { delete $_[0]->{wiseService}; }), $wouldSave, "wiseService can't be removed, it is kept");
+
+# The other wiseService settings can change, with their paths checked
+eq_or_diff(wiseSave(sub { $_[0]->{wiseService}->{port} = "8082"; }), $wouldSave, "wiseService port can change");
+is(wiseSave(sub { $_[0]->{wiseService}->{keyFile} = "/etc/ssl/x.key"; })->{i18n}, "wise.config.trust.untrustedDir", "wiseService keyFile");
+eq_or_diff(wiseSave(sub { $_[0]->{wiseService}->{certFile} = "$trustDir/x.crt"; }), $wouldSave, "wiseService certFile in trusted dir");
 
 # cache can change, with its hosts and paths checked
 eq_or_diff(wiseSave(sub { $_[0]->{cache}->{type} = "redis"; }), $wouldSave, "cache type can change");
 is(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis://evil.example:6379/0"; })->{i18n}, "wise.config.trust.untrustedHost", "cache redis host");
 eq_or_diff(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis://cache.trusted.example:6379/0"; }), $wouldSave, "cache trusted redis host");
+is(wiseSave(sub { $_[0]->{cache}->{memcachedURL} = "memcached://u:p\@evil.example:11211,u:p\@localhost"; })->{i18nParams}->{value}, "evil.example", "cache memcached each server checked");
+eq_or_diff(wiseSave(sub { $_[0]->{cache}->{memcachedURL} = "memcached://localhost:11211"; }), $wouldSave, "new host, the hidden redisURL keeps its own host");
 is(wiseSave(sub { $_[0]->{cache}->{type} = "lmdb"; $_[0]->{cache}->{lmdbDir} = "/var/tmp/lmdb"; })->{i18n}, "wise.config.trust.untrustedDir", "cache lmdbDir");
 is(wiseSave(sub { $_[0]->{cache}->{type} = "sqlite"; $_[0]->{cache}->{sqliteFile} = "$trustDir/../cache.db"; })->{i18n}, "wise.config.trust.dotDot", "cache sqliteFile");
 
@@ -667,6 +676,7 @@ unlink("$trustDir/new.csv");
 eq_or_diff(wiseSave(sub { $_[0]->{"file:new"} = {file => "/etc/passwd", type => "ip"}; }), {success => JSON::false, text => "Section file:new file: /etc/passwd is not in a directory listed in the WISE trust file", i18n => "wise.config.trust.untrustedDir", i18nParams => {section => "file:new", key => "file", value => "/etc/passwd"}}, "file outside trusted dirs");
 is(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/../arkime-wise-trust/x.csv", type => "ip"}; })->{i18n}, "wise.config.trust.dotDot", "file with ..");
 is(wiseSave(sub { $_[0]->{"file:new"} = {file => "../tests/ip.wise", type => "ip"}; })->{i18n}, "wise.config.trust.notAbsolute", "relative file");
+is(wiseSave(sub { $_[0]->{"file:new"} = {file => " $trustDir/x.csv", type => "ip"}; })->{i18n}, "wise.config.trust.badValue", "file with a leading space");
 is(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/linkcommon/auth.js", type => "ip"}; })->{i18n}, "wise.config.trust.deniedPath", "file linked into common");
 eq_or_diff(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/linkdata/ip.wise", type => "ip"}; }), $wouldSave, "file linked into trusted dir");
 is(wiseSave(sub { $_[0]->{"file:ip"}->{file} = "/etc/hosts"; })->{i18n}, "wise.config.trust.untrustedDir", "changed file of existing source");
@@ -684,6 +694,9 @@ eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://other.trusted.e
 eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://other.trusted.example"; $_[0]->{"misp:test"}->{key} = "newkey"; }), $wouldSave, "new host with the key typed");
 eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{insecure} = "false"; }), $wouldSave, "insecure change on a trusted host");
 
+# A new CA or client cert needs every host of the source trusted
+is(wiseSave(sub { $_[0]->{"url:aws-ips"}->{clientCert} = "$trustDir/x.crt"; $_[0]->{"url:aws-ips"}->{clientKey} = "$trustDir/x.key"; })->{i18n}, "wise.config.trust.untrustedHost", "client cert for an untrusted host");
+
 # The page can't view or save a source file in an Arkime code directory
 is(from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/source/file:code/get")->content)->{i18n}, "wise.config.trust.deniedPath", "view source file in code dir");
 is(from_json($ArkimeTest::userAgent->put("http://$ArkimeTest::host:8081/source/file:code/put", Content => to_json({raw => "x", configCode => "thecode"}), "Content-Type" => "application/json;charset=UTF-8")->content)->{i18n}, "wise.config.trust.deniedPath", "save source file in code dir");
@@ -697,9 +710,8 @@ eq_or_diff($ArkimeTest::userAgent->put("http://$ArkimeTest::host:8081/source/fil
 my $defs = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/config/defs")->content);
 my @noKind;
 foreach my $def (sort keys %{$defs}) {
-    next if $defs->{$def}->{webLocked};
     foreach my $field (@{$defs->{$def}->{fields}}) {
-        next if $field->{name} =~ /^(keyPath|arrayPath|path)$/;
+        next if $field->{webLocked} || $field->{name} =~ /^(keyPath|arrayPath|path|webBasePath)$/;
         push(@noKind, "$def.$field->{name}") if ($field->{name} =~ /(url|host|file|dir|servers|endpoint|path)$/i && !$field->{kind});
     }
 }

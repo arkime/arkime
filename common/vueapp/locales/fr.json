@@ -2939,9 +2939,9 @@
       "saveFileErr": "Erreur lors de l'enregistrement du fichier source WISE pour {source}.",
       "fetchDisplayErr": "Erreur lors de la récupération de l'affichage de la source de WISE.",
       "display": "Afficher",
-      "lockedSection": "Ces paramètres ne peuvent être modifiés que dans le fichier de configuration du serveur WISE.",
+      "lockedSection": "Les paramètres avec un cadenas ne peuvent être modifiés que dans le fichier de configuration du serveur WISE.",
       "trust": {
-        "lockedSection": "La section {section} ne peut être modifiée que dans le fichier de configuration, pas depuis la page web : {keys}",
+        "lockedSection": "Section {section} {keys} ne peut être modifié que dans le fichier de configuration, pas depuis la page web",
         "retypeSecret": "La section {section} a un nouvel hôte, saisissez donc à nouveau {keys}",
         "notAbsolute": "Section {section} {key} : {value} doit être un chemin absolu",
         "dotDot": "Section {section} {key} : {value} ne doit pas contenir de ..",

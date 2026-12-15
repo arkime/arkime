@@ -486,7 +486,8 @@ SPDX-License-Identifier: Apache-2.0
                 :placeholder="field.help"
                 :title="field.help"
                 :required="field.required"
-                :readonly="sectionLocked"
+                :readonly="field.webLocked === true"
+                :append-inner-icon="field.webLocked ? 'mdi-lock' : undefined"
                 density="compact"
                 class="mb-3"
                 @update:model-value="(val) => inputChanged(val, field)" />
@@ -497,7 +498,8 @@ SPDX-License-Identifier: Apache-2.0
                 :placeholder="field.help"
                 :title="field.help"
                 :required="field.required"
-                :readonly="sectionLocked"
+                :readonly="field.webLocked === true"
+                :append-inner-icon="field.webLocked ? 'mdi-lock' : undefined"
                 density="compact"
                 rows="3"
                 class="mb-3"
@@ -755,9 +757,9 @@ export default {
     fileSaveDisabled: function () {
       return this.currFile === this.currFileBefore || !this.configCode;
     },
-    // Only the config file on the WISE server can change these sections
+    // Only the config file on the WISE server can change some settings, like authMode
     sectionLocked: function () {
-      return this.configDefs?.[this.selectedSourceSplit]?.webLocked === true;
+      return this.activeFields?.some(field => field.webLocked === true) === true;
     },
     configViews: function () {
       const views = [{ text: this.$t('navigation.config'), value: 'config' }];

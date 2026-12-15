@@ -491,10 +491,10 @@ class WISESource {
    */
   static tlsConfigFields = [
     { name: 'insecure', kind: 'tls', required: false, regex: '^(true|false)$', help: 'Set to true to disable TLS certificate verification' },
-    { name: 'caTrustFile', kind: 'path', required: false, help: 'Path to a PEM file with the CA certificates to trust for this url, replaces the system ones' },
-    { name: 'clientKey', kind: 'path', required: false, help: 'Path to a PEM private key presented to the server (mTLS), requires clientCert' },
-    { name: 'clientCert', kind: 'path', required: false, help: 'Path to a PEM certificate presented to the server (mTLS), requires clientKey' },
-    { name: 'clientKeyPass', required: false, password: true, help: 'Passphrase for clientKey' }
+    { name: 'caTrustFile', kind: 'path', tlsCredential: true, required: false, help: 'Path to a PEM file with the CA certificates to trust for this url, replaces the system ones' },
+    { name: 'clientKey', kind: 'path', tlsCredential: true, required: false, help: 'Path to a PEM private key presented to the server (mTLS), requires clientCert' },
+    { name: 'clientCert', kind: 'path', tlsCredential: true, required: false, help: 'Path to a PEM certificate presented to the server (mTLS), requires clientKey' },
+    { name: 'clientKeyPass', tlsCredential: true, required: false, password: true, help: 'Passphrase for clientKey' }
   ];
 
   // ----------------------------------------------------------------------------

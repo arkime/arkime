@@ -2939,9 +2939,9 @@
       "saveFileErr": "{source} の WISE ソースファイルの保存エラー。",
       "fetchDisplayErr": "WISE からのソース表示の取得エラー。",
       "display": "表示",
-      "lockedSection": "これらの設定は WISE サーバーの設定ファイルでのみ変更できます。",
+      "lockedSection": "鍵の付いた設定は WISE サーバーの設定ファイルでのみ変更できます。",
       "trust": {
-        "lockedSection": "セクション {section} は設定ファイルでのみ変更でき、Web ページからは変更できません: {keys}",
+        "lockedSection": "セクション {section} の {keys} は設定ファイルでのみ変更でき、Web ページからは変更できません",
         "retypeSecret": "セクション {section} のホストが変わったため、{keys} をもう一度入力してください",
         "notAbsolute": "セクション {section} {key}: {value} は絶対パスである必要があります",
         "dotDot": "セクション {section} {key}: {value} に .. を含めることはできません",

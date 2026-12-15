@@ -2939,9 +2939,9 @@
       "saveFileErr": "Error al guardar el archivo de fuente de WISE para {source}.",
       "fetchDisplayErr": "Error al obtener la visualización de la fuente de WISE.",
       "display": "Mostrar",
-      "lockedSection": "Estos ajustes solo se pueden cambiar en el archivo de configuración del servidor WISE.",
+      "lockedSection": "Los ajustes con un candado solo se pueden cambiar en el archivo de configuración del servidor WISE.",
       "trust": {
-        "lockedSection": "La sección {section} solo se puede cambiar en el archivo de configuración, no desde la página web: {keys}",
+        "lockedSection": "Sección {section} {keys} solo se puede cambiar en el archivo de configuración, no desde la página web",
         "retypeSecret": "La sección {section} tiene un host nuevo, así que escriba {keys} de nuevo",
         "notAbsolute": "Sección {section} {key}: {value} debe ser una ruta absoluta",
         "dotDot": "Sección {section} {key}: {value} no puede contener ..",

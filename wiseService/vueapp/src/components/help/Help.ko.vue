@@ -198,15 +198,15 @@ SPDX-License-Identifier: Apache-2.0
         <br>
         새로 추가하거나 바꾼 URL, 호스트, 파일 경로는 신뢰 파일
         <code>/opt/arkime/etc/wise.webconfig.yml</code> 또는 <code>--webconfig-trust</code>로 지정한 파일에 있어야 합니다.
-        이 파일이 없으면 localhost와 <code>/opt/arkime/etc/wise</code>만 신뢰합니다.
+        이 파일이 없으면 localhost, 127.0.0.1, ::1과 <code>/opt/arkime/etc/wise</code>만 신뢰합니다.
       </p>
 
       <h6 id="configWiseService">
         WISE 서비스 구성
       </h6>
       <p>
-        wiseService 탭에는 WISE 서비스의 설정이 표시됩니다.
-        이 설정은 이 페이지가 아닌 WISE 설정 파일에서만 변경할 수 있습니다.
+        wiseService 탭에서 WISE 서비스를 설정할 수 있습니다.
+        인증, 사용자 데이터베이스, sourcePath 설정에는 자물쇠가 있으며, 이 페이지가 아닌 WISE 설정 파일에서만 변경할 수 있습니다.
       </p>
 
       <h6 id="configCache">

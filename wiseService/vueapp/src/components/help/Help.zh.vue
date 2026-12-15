@@ -198,15 +198,15 @@ SPDX-License-Identifier: Apache-2.0
         <br>
         新增或更改的 URL、主机或文件路径必须列在信任文件
         <code>/opt/arkime/etc/wise.webconfig.yml</code> 或用 <code>--webconfig-trust</code> 指定的文件中。
-        没有该文件时，只信任 localhost 和 <code>/opt/arkime/etc/wise</code>。
+        没有该文件时，只信任 localhost、127.0.0.1、::1 和 <code>/opt/arkime/etc/wise</code>。
       </p>
 
       <h6 id="configWiseService">
         配置 WISE 服务
       </h6>
       <p>
-        wiseService 选项卡显示 WISE 服务的设置。
-        这些设置只能在 WISE 配置文件中更改，不能在此页面上更改。
+        在 wiseService 选项卡中可以配置 WISE 服务。
+        认证、用户数据库和 sourcePath 设置带有锁，只能在 WISE 配置文件中更改，不能在此页面上更改。
       </p>
 
       <h6 id="configCache">

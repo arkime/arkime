@@ -138,8 +138,10 @@ class WebConfigTrust {
       }
     }
     denyDirs.add(WebConfigTrust.#realPath(__dirname));
+    // WISE loads sourcePath + 'source.*.js' from the current directory, so
+    // sourcePath can end in part of a file name, like /opt/arkime/etc/wise/my
     if (options.sourcePath) {
-      denyDirs.add(WebConfigTrust.#realPath(path.resolve(__dirname, options.sourcePath)));
+      denyDirs.add(WebConfigTrust.#realPath(path.dirname(path.resolve(process.cwd(), options.sourcePath + 'source.x.js'))));
     }
     denyDirs.delete(undefined);
     WebConfigTrust.#denyDirs = [...denyDirs];
@@ -180,9 +182,10 @@ class WebConfigTrust {
     if (typeof value !== 'string' && typeof value !== 'number') {
       return { code: 'badValue', value: String(value) };
     }
-    value = String(value).trim();
-    if (value === '') { return; }
-    if (value.includes('\0')) {
+    value = String(value);
+    if (value.trim() === '') { return; }
+    // What is checked must be what is used, so no spaces around it
+    if (value !== value.trim() || value.includes('\0')) {
       return { code: 'badValue', value };
     }
 
@@ -316,15 +319,16 @@ class WebConfigTrust {
 
   // ----------------------------------------------------------------------------
   // The hosts of a url after the scheme://, without user:password@ and port.
-  // A comma list of hosts, like memcached and redis-sentinel use, gives each.
+  // A comma list of hosts, like memcached and redis-sentinel use, gives each,
+  // and each may have its own user:password@, like memcached.
   static #authorityHosts (rest) {
     // WHATWG urls treat a backslash like / for http, so it ends the host too
     let end = rest.search(/[/\\?#]/);
     if (end === -1) { end = rest.length; }
-    let authority = rest.slice(0, end);
-    const at = authority.lastIndexOf('@');
-    if (at !== -1) { authority = authority.slice(at + 1); }
-    return authority.split(',').map(h => h.trim());
+    return rest.slice(0, end).split(',').map((hostPort) => {
+      const at = hostPort.lastIndexOf('@');
+      return (at === -1 ? hostPort : hostPort.slice(at + 1)).trim();
+    });
   }
 
   // ----------------------------------------------------------------------------

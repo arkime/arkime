@@ -44,7 +44,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4573 A second function registered for the same classifier name, offset and match is called too instead of being dropped, and a number isn't a Lua classifier match
   - #4569 Lua callback directions, HTTP constants and session ports are integers instead of floats, 80 not 80.0
   - #4587 WISE --webconfig only allows a new or changed url, host or file path that the trust file lists, /opt/arkime/etc/wise.webconfig.yml or --webconfig-trust <file>, without it localhost and /opt/arkime/etc/wise, see wise.webconfig.yml.sample
-  - #4587 WISE --webconfig can't change the wiseService section, edit the config file instead
+  - #4587 WISE --webconfig can't change the auth, users db and sourcePath settings, edit the config file instead
   - #4587 WISE saving a source file from the web page needs the config code
 ## Capture/Viewer
   - #4580 New detections: rules files, Sigma rules, Lua and Python scripts, C code and Suricata alerts (unless suricataDetections=false) raise detections, saved to a new weekly detections index, linked to their sessions and searchable with detection.rule and detection.severity, needs db.pl upgrade
@@ -96,9 +96,9 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4586 New detections indices use best_compression, needs db.pl upgrade
 ## WISE
   - #4587 The WISE web page can't view or save a source file in the Arkime code directories or the sourcePath directory, or the config file
-  - #4587 A source's hidden password or key isn't kept when its host changes on the WISE web page, type it again
+  - #4587 Saving a new host on the WISE web page is refused until the section's hidden password or key is typed again
   - #4587 After 10 wrong WISE config codes (--webcode PIN or TOTP) a user waits up to 15 minutes before the next try
-  - #4587 Fix the WISE web page dropping wiseService settings it doesn't show, like wiseHost, when saving
+  - #4587 Fix the WISE web page dropping settings it doesn't show, like wiseHost or a source's i18n, when saving
 
 7.0.0-rc2 2026/12/10
 ## Breaking

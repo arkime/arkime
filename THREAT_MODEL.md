@@ -259,8 +259,8 @@ Applies to detections, capture rules and the system shortcuts they use.
   - A new or changed url or host must be a host the trust file lists. Without the file that is localhost.
   - A new or changed file path must be absolute, have no `..`, and be in a directory the trust file lists. Without the file that is `/opt/arkime/etc/wise`. Files linked into that directory work.
   - The page can never view or save a file that really is in the Arkime code directories or the `sourcePath` directory, or is the WISE config file or the trust file, even one the config file names.
-  - The `wiseService` section, which holds the auth settings, the users db and `sourcePath`, can only change in the config file. The `cache` hosts and paths are checked like a source's.
-  - A source's hidden secret is never refilled for a new host, it has to be typed again.
+  - The auth settings, the users db and its TLS settings, and `sourcePath` can only change in the config file. The other `wiseService` paths, like `keyFile`, and the `cache` hosts and paths are checked like a source's.
+  - A source's hidden secret is never refilled for a new host, it has to be typed again. A new CA or client cert, or turning off certificate checks, needs every host of the source trusted.
   - Values already in the config file are trusted, someone with access to the server wrote them. So is anything the operator puts in the trust file, including `*` or `/`.
   - Reading or writing a file, reaching a host, running code or changing auth through the web config past these limits is in scope.
 - **Source data is untrusted.** Threat feeds, URL sources, Redis and Elasticsearch sources are outside data. Their values end up in session fields and on the viewer's screen, so they must render safely and must not inject into queries. An admin pointing a source at a bad feed is not a vulnerability.

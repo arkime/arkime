@@ -6,8 +6,8 @@
 #
 # With --webconfig a wiseAdmin can change the WISE config from the web page.
 # Any url, host or file path the page adds or changes must be listed here.
-# Settings already in the WISE config file keep working. The wiseService
-# section can only be changed in the config file.
+# Settings already in the WISE config file keep working. The auth, users db
+# and sourcePath settings can only be changed in the config file.
 #
 # Without this file WISE trusts localhost, 127.0.0.1, ::1 and /opt/arkime/etc/wise.
 # A list left out of this file keeps that default, an empty list trusts nothing.

@@ -198,15 +198,15 @@ SPDX-License-Identifier: Apache-2.0
         <br>
         A new or changed url, host or file path must be listed in the trust file,
         <code>/opt/arkime/etc/wise.webconfig.yml</code>, or the file given with <code>--webconfig-trust</code>.
-        Without the file only localhost and <code>/opt/arkime/etc/wise</code> are trusted.
+        Without the file only localhost, 127.0.0.1, ::1 and <code>/opt/arkime/etc/wise</code> are trusted.
       </p>
 
       <h6 id="configWiseService">
         Configuring WISE Service
       </h6>
       <p>
-        The wiseService tab shows the settings of your WISE service.
-        They can only be changed in the WISE config file, not from this page.
+        The wiseService tab allows you to configure your WISE service.
+        The auth, users database and sourcePath settings have a lock, they can only be changed in the WISE config file, not from this page.
       </p>
 
       <h6 id="configCache">

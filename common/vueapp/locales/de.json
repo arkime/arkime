@@ -2939,9 +2939,9 @@
       "saveFileErr": "Fehler beim Speichern der WISE-Quelldatei für {source}.",
       "fetchDisplayErr": "Fehler beim Abrufen der Quellenanzeige von WISE.",
       "display": "Anzeigen",
-      "lockedSection": "Diese Einstellungen können nur in der Konfigurationsdatei auf dem WISE-Server geändert werden.",
+      "lockedSection": "Die Einstellungen mit einem Schloss können nur in der Konfigurationsdatei auf dem WISE-Server geändert werden.",
       "trust": {
-        "lockedSection": "Abschnitt {section} kann nur in der Konfigurationsdatei geändert werden, nicht über die Webseite: {keys}",
+        "lockedSection": "Abschnitt {section} {keys} kann nur in der Konfigurationsdatei geändert werden, nicht über die Webseite",
         "retypeSecret": "Abschnitt {section} hat einen neuen Host, geben Sie {keys} daher erneut ein",
         "notAbsolute": "Abschnitt {section} {key}: {value} muss ein absoluter Pfad sein",
         "dotDot": "Abschnitt {section} {key}: {value} darf kein .. enthalten",

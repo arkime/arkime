@@ -2939,9 +2939,9 @@
       "saveFileErr": "{source}의 WISE 소스 파일을 저장하는 중 오류.",
       "fetchDisplayErr": "WISE에서 소스 표시를 가져오는 중 오류.",
       "display": "표시",
-      "lockedSection": "이 설정은 WISE 서버의 설정 파일에서만 변경할 수 있습니다.",
+      "lockedSection": "자물쇠가 있는 설정은 WISE 서버의 설정 파일에서만 변경할 수 있습니다.",
       "trust": {
-        "lockedSection": "{section} 섹션은 웹 페이지가 아닌 설정 파일에서만 변경할 수 있습니다: {keys}",
+        "lockedSection": "{section} 섹션의 {keys}은(는) 웹 페이지가 아닌 설정 파일에서만 변경할 수 있습니다",
         "retypeSecret": "{section} 섹션의 호스트가 바뀌었으므로 {keys}을(를) 다시 입력하세요",
         "notAbsolute": "{section} 섹션 {key}: {value}은(는) 절대 경로여야 합니다",
         "dotDot": "{section} 섹션 {key}: {value}에는 ..을 넣을 수 없습니다",

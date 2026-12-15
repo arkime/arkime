@@ -198,15 +198,15 @@ SPDX-License-Identifier: Apache-2.0
         <br>
         Une URL, un hôte ou un chemin de fichier nouveau ou modifié doit figurer dans le fichier de confiance,
         <code>/opt/arkime/etc/wise.webconfig.yml</code>, ou dans le fichier indiqué avec <code>--webconfig-trust</code>.
-        Sans ce fichier, seuls localhost et <code>/opt/arkime/etc/wise</code> sont de confiance.
+        Sans ce fichier, seuls localhost, 127.0.0.1, ::1 et <code>/opt/arkime/etc/wise</code> sont de confiance.
       </p>
 
       <h6 id="configWiseService">
         Configurer le service WISE
       </h6>
       <p>
-        L'onglet wiseService affiche les paramètres de votre service WISE.
-        Ils ne peuvent être modifiés que dans le fichier de configuration WISE, pas depuis cette page.
+        L'onglet wiseService vous permet de configurer votre service WISE.
+        Les paramètres d'authentification, de base des utilisateurs et sourcePath ont un cadenas, ils ne peuvent être modifiés que dans le fichier de configuration WISE, pas depuis cette page.
       </p>
 
       <h6 id="configCache">

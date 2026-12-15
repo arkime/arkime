@@ -2939,9 +2939,9 @@
       "saveFileErr": "保存 {source} 的 WISE 源文件时出错。",
       "fetchDisplayErr": "从 WISE 获取源显示时出错。",
       "display": "显示",
-      "lockedSection": "这些设置只能在 WISE 服务器上的配置文件中更改。",
+      "lockedSection": "带锁的设置只能在 WISE 服务器上的配置文件中更改。",
       "trust": {
-        "lockedSection": "部分 {section} 只能在配置文件中更改，不能在网页上更改：{keys}",
+        "lockedSection": "部分 {section} 的 {keys} 只能在配置文件中更改，不能在网页上更改",
         "retypeSecret": "部分 {section} 的主机已更改，请重新输入 {keys}",
         "notAbsolute": "部分 {section} {key}：{value} 必须是绝对路径",
         "dotDot": "部分 {section} {key}：{value} 中不能包含 ..",

@@ -2940,9 +2940,9 @@
       "saveFileErr": "Errorway avingsay iseway ourcesay ilefay orfay {source}.",
       "fetchDisplayErr": "Errorway etchingfay ourcesay isplayday omfray iseway.",
       "display": "Isplayday",
-      "lockedSection": "Esethay ettingssay ancay onlyway ebay angedchay inway ethay onfigcay ilefay onway ethay WISE erversay.",
+      "lockedSection": "Ethay ettingssay ithway away ocklay ancay onlyway ebay angedchay inway ethay onfigcay ilefay onway ethay WISE erversay.",
       "trust": {
-        "lockedSection": "Ectionsay {section} ancay onlyway ebay angedchay inway ethay onfigcay ilefay, otnay omfray ethay ebway agepay: {keys}",
+        "lockedSection": "Ectionsay {section} {keys} ancay onlyway ebay angedchay inway ethay onfigcay ilefay, otnay omfray ethay ebway agepay",
         "retypeSecret": "Ectionsay {section} ashay away ewnay osthay, osay ypetay {keys} againway",
         "notAbsolute": "Ectionsay {section} {key}: {value} ustmay ebay anway absoluteway athpay",
         "dotDot": "Ectionsay {section} {key}: {value} aymay otnay avehay away .. inway itway",

@@ -198,15 +198,15 @@ SPDX-License-Identifier: Apache-2.0
         <br>
         Eine neue oder geänderte URL, ein Host oder ein Dateipfad muss in der Vertrauensdatei stehen,
         <code>/opt/arkime/etc/wise.webconfig.yml</code> oder der mit <code>--webconfig-trust</code> angegebenen Datei.
-        Ohne diese Datei gelten nur localhost und <code>/opt/arkime/etc/wise</code> als vertrauenswürdig.
+        Ohne diese Datei gelten nur localhost, 127.0.0.1, ::1 und <code>/opt/arkime/etc/wise</code> als vertrauenswürdig.
       </p>
 
       <h6 id="configWiseService">
         WISE-Dienst konfigurieren
       </h6>
       <p>
-        Die Registerkarte wiseService zeigt die Einstellungen Ihres WISE-Dienstes.
-        Sie können nur in der WISE-Konfigurationsdatei geändert werden, nicht auf dieser Seite.
+        Auf der Registerkarte wiseService konfigurieren Sie Ihren WISE-Dienst.
+        Die Einstellungen für Authentifizierung, Benutzerdatenbank und sourcePath haben ein Schloss, sie können nur in der WISE-Konfigurationsdatei geändert werden, nicht auf dieser Seite.
       </p>
 
       <h6 id="configCache">

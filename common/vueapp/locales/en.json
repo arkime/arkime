@@ -2939,9 +2939,9 @@
       "saveFileErr": "Error saving wise source file for {source}.",
       "fetchDisplayErr": "Error fetching source display from wise.",
       "display": "Display",
-      "lockedSection": "These settings can only be changed in the config file on the WISE server.",
+      "lockedSection": "The settings with a lock can only be changed in the config file on the WISE server.",
       "trust": {
-        "lockedSection": "Section {section} can only be changed in the config file, not from the web page: {keys}",
+        "lockedSection": "Section {section} {keys} can only be changed in the config file, not from the web page",
         "retypeSecret": "Section {section} has a new host, so type {keys} again",
         "notAbsolute": "Section {section} {key}: {value} must be an absolute path",
         "dotDot": "Section {section} {key}: {value} may not have a .. in it",

@@ -49,27 +49,26 @@ const internals = {
       description: 'General settings that apply to WISE and all wise sources',
       singleton: true,
       service: true,
-      webLocked: true, // only the config file can change these
       fields: [
         { name: 'port', required: false, regex: '^[0-9]+$', help: 'Port that the wiseService runs on. Defaults to 8081' },
-        { name: 'keyFile', required: false, help: 'Path to PEM encoded key file' },
-        { name: 'certFile', required: false, help: 'Path to PEM encoded cert file' },
-        { name: 'caTrustFile', required: false, help: 'Path to PEM encoded CA file' },
-        { name: 'esClientKey', required: false, help: 'Path to PEM encoded private key presented to OpenSearch/Elasticsearch (mTLS), requires esClientCert' },
-        { name: 'esClientCert', required: false, help: 'Path to PEM encoded certificate presented to OpenSearch/Elasticsearch (mTLS), requires esClientKey' },
-        { name: 'esClientKeyPass', required: false, password: true, help: 'Passphrase for esClientKey' },
-        { name: 'authMode', required: true, help: 'How should auth be done: anonymous - no auth, basic - basic auth, digest - digest auth, header - http header auth, oidc - oidc auth, form - form auth', regex: '(anonymous|basic|digest|header|oidc|form|basic\\+oidc|basic\\+form|header\\+basic|header\\+digest|headerOnly|)' },
-        { name: 'userNameHeader', required: true, help: 'the http header to use for username', ifField: 'authMode', ifValue: 'header' },
+        { name: 'keyFile', kind: 'path', required: false, help: 'Path to PEM encoded key file' },
+        { name: 'certFile', kind: 'path', required: false, help: 'Path to PEM encoded cert file' },
+        { name: 'caTrustFile', kind: 'path', webLocked: true, required: false, help: 'Path to PEM encoded CA file' },
+        { name: 'esClientKey', kind: 'path', webLocked: true, required: false, help: 'Path to PEM encoded private key presented to OpenSearch/Elasticsearch (mTLS), requires esClientCert' },
+        { name: 'esClientCert', kind: 'path', webLocked: true, required: false, help: 'Path to PEM encoded certificate presented to OpenSearch/Elasticsearch (mTLS), requires esClientKey' },
+        { name: 'esClientKeyPass', webLocked: true, required: false, password: true, help: 'Passphrase for esClientKey' },
+        { name: 'authMode', webLocked: true, required: true, help: 'How should auth be done: anonymous - no auth, basic - basic auth, digest - digest auth, header - http header auth, oidc - oidc auth, form - form auth', regex: '(anonymous|basic|digest|header|oidc|form|basic\\+oidc|basic\\+form|header\\+basic|header\\+digest|headerOnly|)' },
+        { name: 'userNameHeader', webLocked: true, required: true, help: 'the http header to use for username', ifField: 'authMode', ifValue: 'header' },
         { name: 'httpRealm', ifField: 'authMode', ifValue: 'digest', required: false, help: 'The realm to use for digest requests. Must be the same as viewer is using. Default Moloch' },
-        { name: 'passwordSecret', ifField: 'authMode', ifValue: 'digest', required: false, password: true, help: 'The secret used to encrypt password hashes. Must be the same as viewer is using. Default password' },
-        { name: 'usersDbUrl', required: false, help: 'The users db: an OpenSearch/Elasticsearch url, sqlite:// or postgres://. Falls back to usersUrl, usersElasticsearch, dbUrl, then elasticsearch' },
-        { name: 'usersElasticsearch', required: false, help: 'Older name for usersDbUrl' },
-        { name: 'usersElasticsearchAPIKey', required: false, help: 'OpenSearch/Elasticsearch API key for users DB access', password: true },
-        { name: 'usersElasticsearchBasicAuth', required: false, help: 'OpenSearch/Elasticsearch Basic Auth', password: true },
-        { name: 'userAuthIps', required: false, help: 'Comma separated list of CIDRs to allow authed requests from' },
-        { name: 'usersDbPrefix', required: false, help: 'The prefix used with db.pl --prefix for the users db. Falls back to usersPrefix, then prefix with a users url or dbPrefix without one, then arkime_' },
-        { name: 'usersPrefix', required: false, help: 'Older name for usersDbPrefix' },
-        { name: 'sourcePath', required: false, help: 'Where to look for the source files. Defaults to "./"' },
+        { name: 'passwordSecret', webLocked: true, ifField: 'authMode', ifValue: 'digest', required: false, password: true, help: 'The secret used to encrypt password hashes. Must be the same as viewer is using. Default password' },
+        { name: 'usersDbUrl', kind: 'url', webLocked: true, required: false, help: 'The users db: an OpenSearch/Elasticsearch url, sqlite:// or postgres://. Falls back to usersUrl, usersElasticsearch, dbUrl, then elasticsearch' },
+        { name: 'usersElasticsearch', kind: 'url', webLocked: true, required: false, help: 'Older name for usersDbUrl' },
+        { name: 'usersElasticsearchAPIKey', webLocked: true, required: false, help: 'OpenSearch/Elasticsearch API key for users DB access', password: true },
+        { name: 'usersElasticsearchBasicAuth', webLocked: true, required: false, help: 'OpenSearch/Elasticsearch Basic Auth', password: true },
+        { name: 'userAuthIps', webLocked: true, required: false, help: 'Comma separated list of CIDRs to allow authed requests from' },
+        { name: 'usersDbPrefix', webLocked: true, required: false, help: 'The prefix used with db.pl --prefix for the users db. Falls back to usersPrefix, then prefix with a users url or dbPrefix without one, then arkime_' },
+        { name: 'usersPrefix', webLocked: true, required: false, help: 'Older name for usersDbPrefix' },
+        { name: 'sourcePath', webLocked: true, required: false, help: 'Where to look for the source files. Defaults to "./"' },
         { name: 'webBasePath', required: false, help: 'The base URL to wise requests, must end with slash. Defaults to "/"' }
       ]
     },
@@ -308,7 +307,8 @@ function pinMatches (code) {
 // Check authorization for config changes - supports both PIN code and TOTP
 function checkConfigCode (req, res, next) {
   const code = req.body?.configCode;
-  const failureKey = req.user?.userId ?? req.ip;
+  // Everyone is the same user in anonymous mode, so count by IP there
+  const failureKey = req.user?.userId && !Auth.isAnonymousMode() ? `user:${req.user.userId}` : `ip:${req.ip}`;
   const now = Date.now();
 
   const failures = codeFailures.get(failureKey);
@@ -657,7 +657,8 @@ class WISESourceAPI {
       if (configDef.singleton === false && types.length > 0) {
         configDef.fields = configDef.fields.concat([
           { name: 'fields', required: false, multiline: '\\n', help: 'Create a list of fields in Arkime, this may also be defined in the input file. See the Tagger Format docs for more information. In general they look like field:[EXPRESSION];db:[ES FIELD NAME];kind:[FIELD TYPE];friendly:[UI NAME];help:[HELP TEXT];shortcut:[JSON FIELD PATH or CSV column number]' },
-          { name: 'view', required: false, multiline: '\\n', help: 'The view to show in session detail when opening up a session with unique fields, this also may be done in the input file. The value for view can either be written in simplified format or in more powerful pug format. For the pug format see Tagger Format in the docs for more information. Simple format looks like require:[toplevel db name];title:[title string];fields:[field1],[field2],[fieldN]' }
+          { name: 'view', required: false, multiline: '\\n', help: 'The view to show in session detail when opening up a session with unique fields, this also may be done in the input file. The value for view can either be written in simplified format or in more powerful pug format. For the pug format see Tagger Format in the docs for more information. Simple format looks like require:[toplevel db name];title:[title string];fields:[field1],[field2],[fieldN]' },
+          { name: 'i18n', kind: 'path', required: false, help: 'A *.i18n.json file with the names of the fields in other languages' }
         ]);
       }
 
@@ -1893,7 +1894,8 @@ if (internals.webconfig) {
       for (const key in config[section]) {
         const field = fieldDef(key);
         if (field === undefined) {
-          console.log(`Section ${section} field ${key} unknown, deleting`);
+          // A setting the page doesn't know is put back from the config file below
+          if (!Object.hasOwn(stored, key)) { console.log(`Section ${section} field ${key} unknown, deleting`); }
           delete config[section][key];
           continue;
         }
@@ -1924,38 +1926,44 @@ if (internals.webconfig) {
         }
       }
 
-      // Only the config file can change these, keep what it has including settings the page doesn't know
-      if (configDef.webLocked) {
-        if (changed.size > 0) {
-          const keys = [...changed].join(', ');
-          return res.send({
-            success: false,
-            text: `Section ${section} can only be changed in the config file, not from the web page: ${keys}`,
-            i18n: 'wise.config.trust.lockedSection',
-            i18nParams: { section, keys }
-          });
-        }
-        config[section] = structuredClone(stored);
-        continue;
+      // Only the config file can change the auth, users db and sourcePath settings
+      const locked = [...changed].filter(key => fieldDef(key)?.webLocked);
+      if (locked.length > 0) {
+        const keys = locked.join(', ');
+        return res.send({
+          success: false,
+          text: `Section ${section} ${keys} can only be changed in the config file, not from the web page`,
+          i18n: 'wise.config.trust.lockedSection',
+          i18nParams: { section, keys }
+        });
+      }
+
+      // Settings the page doesn't know stay what the config file has
+      for (const key in stored) {
+        if (fieldDef(key) === undefined) { config[section][key] = structuredClone(stored[key]); }
       }
 
       // A new url, host or path must be one the trust file lists. Turning off
-      // certificate checks needs every host of the section trusted.
-      const tlsChanged = [...changed].some(key => fieldDef(key)?.kind === 'tls');
+      // certificate checks, or a new CA or client cert, needs every host of
+      // the section trusted.
+      const isHostKind = (field) => field?.kind === 'url' || field?.kind === 'host';
+      const tlsChanged = [...changed].some(key => fieldDef(key)?.kind === 'tls' || fieldDef(key)?.tlsCredential);
       let hostChanged = false;
       for (const field of configDef.fields) {
-        if (field.kind !== 'url' && field.kind !== 'host' && field.kind !== 'path') { continue; }
-        if (!changed.has(field.name) && !(tlsChanged && field.kind !== 'path')) { continue; }
-        if (changed.has(field.name) && field.kind !== 'path') { hostChanged = true; }
+        if (!isHostKind(field) && field.kind !== 'path') { continue; }
+        if (!changed.has(field.name) && !(tlsChanged && isHostKind(field))) { continue; }
+        if (changed.has(field.name) && isHostKind(field)) { hostChanged = true; }
         const err = WebConfigTrust.check(field.kind, config[section][field.name]);
         if (err) {
           return res.send(WebConfigTrust.message(err, section, field.name));
         }
       }
 
-      // A secret the page kept hidden never goes to a new host, it has to be typed again
-      if (hostChanged && kept.size > 0) {
-        const keys = [...kept].join(', ');
+      // A secret the page kept hidden never goes to a new host, it has to be
+      // typed again. A url that still has its old host keeps its own secret.
+      const atRisk = [...kept].filter(key => !isHostKind(fieldDef(key)) || changed.has(key));
+      if (hostChanged && atRisk.length > 0) {
+        const keys = atRisk.join(', ');
         return res.send({
           success: false,
           text: `Section ${section} has a new host, so type ${keys} again`,
@@ -1974,9 +1982,9 @@ if (internals.webconfig) {
       }
     }
 
-    // The locked sections can't be removed from the web page either
+    // A section with locked settings can't be removed from the web page either
     for (const [section, configDef] of Object.entries(internals.configDefs)) {
-      if (configDef.webLocked && config[section] === undefined && ArkimeConfig.getSection(section) !== undefined) {
+      if (configDef.fields.some(f => f.webLocked) && config[section] === undefined && ArkimeConfig.getSection(section) !== undefined) {
         config[section] = structuredClone(ArkimeConfig.getSection(section));
       }
     }
