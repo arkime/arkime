@@ -1,7 +1,7 @@
 # Test python
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 52;
+use Test::More tests => 53;
 use Test::Differences;
 use Data::Dumper;
 use JSON;
@@ -113,6 +113,7 @@ foreach my $name (sort keys %{$expected}) {
 my $http = $bodies{$expected->{http}->{port}};
 ok((grep { $_ eq "apitest" } @{$http->{tags}}), "api: add_tag");
 ok((grep { $_ eq "apitest" } @{$http->{protocol}}), "api: add_protocol");
+eq_or_diff([grep { $_ eq "apiconfirm" } @{$http->{protocol}}, @{$http->{protocolConfirmed}}], ["apiconfirm", "apiconfirm"], "api: confirm_protocol");
 eq_or_diff($http->{network}->{vlan}->{id}, [77], "api: packet set reaches the session");
 
 ### Events - handlers get the event's arguments in order, a filter is checked before python is

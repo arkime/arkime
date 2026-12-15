@@ -152,6 +152,8 @@ usageChecks = [
     (arkime_session.add_tag, 0, "bad"),
     (arkime_session.add_protocol,),
     (arkime_session.add_protocol, 0, "bad"),
+    (arkime_session.confirm_protocol,),
+    (arkime_session.confirm_protocol, 0, "bad"),
     (arkime_session.has_protocol,),
     (arkime_session.has_protocol, 0, "bad"),
     (arkime_session.add_int,),
@@ -310,6 +312,7 @@ def tcp_classify(session, data, length, which):
     record(session, "has_protocol.before", arkime_session.has_protocol(session, "apitest"))
     arkime_session.add_protocol(session, "apitest")
     record(session, "has_protocol.after", arkime_session.has_protocol(session, "apitest"))
+    arkime_session.confirm_protocol(session, "apiconfirm")
 
     record(session, "add_string.new", arkime_session.add_string(session, "test.api", "dup"))
     record(session, "add_string.dup", arkime_session.add_string(session, apiPos, "dup"))

@@ -159,6 +159,10 @@
      "tls"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "http2",
+     "tls"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 2810

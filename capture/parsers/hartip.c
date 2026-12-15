@@ -174,6 +174,10 @@ LOCAL void hartip_parse_msg(ArkimeSession_t *session, const uint8_t *data, int m
     if (typeName)
         arkime_field_string_add(msgTypeNameField, session, typeName, -1, TRUE);
 
+    /* Response, publish, error and NAK only come from the device */
+    if (msgType == 1 || msgType == 2 || msgType == 3 || msgType == 15)
+        arkime_session_confirm_protocol(session, "hartip");
+
     arkime_field_int_add(msgIdField, session, msgId);
     const char *idName = hartip_msg_id_name(msgId);
 

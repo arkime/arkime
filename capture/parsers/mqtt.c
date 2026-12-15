@@ -380,11 +380,14 @@ LOCAL int mqtt_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
             break;
         case 2: // CONNACK
             if (BSB_REMAINING(packetBsb) >= 2) {
-                BSB_IMPORT_skip(packetBsb, 1); // ack flags
+                uint8_t ackFlags = 0;
+                BSB_IMPORT_u08(packetBsb, ackFlags);
                 uint8_t code = 0;
                 BSB_IMPORT_u08(packetBsb, code);
                 if (BSB_NOT_ERROR(packetBsb)) {
                     arkime_field_int_add(connackCodeField, session, code);
+                    if (flags == 0 && ackFlags <= 1)
+                        arkime_session_confirm_protocol(session, "mqtt");
                 }
             }
             break;

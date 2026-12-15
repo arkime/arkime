@@ -407,6 +407,10 @@ LOCAL gboolean mms_parse_pdu(ArkimeSession_t *session, const uint8_t *data, int 
 
     arkime_field_string_add(pduTypeField, session, pduName, -1, TRUE);
 
+    // Confirmed and initiate responses and errors come from the responder
+    if (pdu.tagNum == 1 || pdu.tagNum == 2 || pdu.tagNum == 9 || pdu.tagNum == 10)
+        arkime_session_confirm_protocol(session, "mms");
+
     gboolean tase2 = FALSE;
     int      found = 0;
 
@@ -488,6 +492,9 @@ LOCAL gboolean mms_parse_pdu(ArkimeSession_t *session, const uint8_t *data, int 
      * since IEC 61850 MMS and S7comm share it */
     if (tase2 && !arkime_session_has_protocol(session, "iccp"))
         arkime_session_add_protocol(session, "iccp");
+
+    if (pdu.tagNum == 1 && arkime_session_has_protocol(session, "iccp"))
+        arkime_session_confirm_protocol(session, "iccp");
 
     return TRUE;
 }

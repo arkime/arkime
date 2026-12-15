@@ -47,6 +47,10 @@ LOCAL int selectedProtocolField;
 #define PROTOCOL_RDSTLS    0x04
 #define PROTOCOL_HYBRID_EX 0x08
 
+// MS-RDPEUDP uFlags
+#define RDPUDP_FLAG_SYN    0x0001
+#define RDPUDP_FLAG_ACK    0x0004
+
 // Common keyboard layouts
 LOCAL const char *keyboardLayouts[] = {
     [0x0401] = "ar-SA",
@@ -303,6 +307,7 @@ LOCAL int rdp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         }
         // Connection Confirm (0xD0)
         else if (x224Code == 0xD0) {
+            arkime_session_confirm_protocol(session, "rdp");
             BSB_IMPORT_skip(frameBsb, 5);  // dst-ref, src-ref, class
 
             // RDP Negotiation Response at end
@@ -367,11 +372,43 @@ LOCAL int rdp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
 }
 
 /******************************************************************************/
+// The server answers the SYN with a SYN+ACK whose snSourceAck is the client's
+// snInitialSequenceNumber, uw holds that
+LOCAL int rdp_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int len, int UNUSED(which))
+{
+    BSB bsb;
+    BSB_INIT(bsb, data, len);
+
+    uint32_t ack = 0;
+    uint16_t flags = 0;
+    BSB_IMPORT_u32(bsb, ack);
+    BSB_IMPORT_skip(bsb, 2);  // uReceiveWindowSize
+    BSB_IMPORT_u16(bsb, flags);
+
+    // A resent SYN still has snSourceAck -1, the next packet is the answer or nothing is
+    if (BSB_IS_ERROR(bsb) || ack == 0xffffffff)
+        return 0;
+
+    if ((flags & (RDPUDP_FLAG_SYN | RDPUDP_FLAG_ACK)) == (RDPUDP_FLAG_SYN | RDPUDP_FLAG_ACK) && ack == GPOINTER_TO_UINT(uw))
+        arkime_session_confirm_protocol(session, "rdpudp");
+    return ARKIME_PARSER_UNREGISTER;
+}
+
+/******************************************************************************/
 LOCAL void rdp_udp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
+    if (arkime_session_has_protocol(session, "rdpudp"))
+        return;
+
     // MS-RDPEUDP SYN: snSourceAck(4) == 0xffffffff
     if (len >= 8 && memcmp(data, "\xff\xff\xff\xff", 4) == 0) {
         arkime_session_add_protocol(session, "rdpudp");
+
+        // snInitialSequenceNumber follows the 8 byte FEC header
+        if (len >= 12) {
+            const uint32_t isn = ((uint32_t)data[8] << 24) | ((uint32_t)data[9] << 16) | ((uint32_t)data[10] << 8) | data[11];
+            arkime_parsers_register(session, rdp_udp_parser, GUINT_TO_POINTER(isn), NULL);
+        }
     }
 }
 

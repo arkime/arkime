@@ -298,6 +298,12 @@ LOCAL int ssh_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         arkime_field_string_add_lower(verField, session, (char *)data, len);
         arkime_field_string_add_lower(which == 0 ? verSrcField : verDstField, session, (char *)data, len);
 
+        // Both sides send a version line, without a handshake to say which is the server wait for both
+        if (len > 4 && data[3] == '-')
+            ssh->versionSeen |= 1 << which;
+        if (ssh->versionSeen == 3 || ((ssh->versionSeen & 0x2) && ARKIME_SESSION_IS_SERVER(session, 1)))
+            arkime_session_confirm_protocol(session, "ssh");
+
         // The KEXINIT can follow the version line in the same segment
         remaining -= nl + 1 - data;
         data = nl + 1;

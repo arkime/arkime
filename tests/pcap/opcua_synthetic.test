@@ -81,6 +81,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "opcua"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 28
@@ -239,6 +242,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "opcua"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 28
@@ -372,6 +378,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "opcua"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 28
@@ -530,6 +539,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "opcua"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 28
@@ -663,6 +675,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "opcua"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 28

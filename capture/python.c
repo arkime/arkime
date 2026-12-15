@@ -1961,6 +1961,19 @@ LOCAL PyObject *arkime_python_session_add_protocol(PyObject UNUSED(*self), PyObj
     Py_RETURN_NONE;
 }
 /******************************************************************************/
+LOCAL PyObject *arkime_python_session_confirm_protocol(PyObject UNUSED(*self), PyObject *args)
+{
+    const char *protocol_str;
+    PyObject *py_session_obj;
+
+    if (!PyArg_ParseTuple(args, "Os", &py_session_obj, &protocol_str)) {
+        return NULL;
+    }
+    ARKIME_PY_HANDLE(session, ArkimeSession_t, py_session_obj);
+    arkime_session_confirm_protocol(session, protocol_str);
+    Py_RETURN_NONE;
+}
+/******************************************************************************/
 LOCAL PyObject *arkime_python_session_has_protocol(PyObject UNUSED(*self), PyObject *args)
 {
     const char *protocol_str;
@@ -2413,6 +2426,7 @@ LOCAL PyMethodDef arkime_session_methods[] = {
     { "parser_buf_skip", arkime_python_parser_buf_skip, METH_VARARGS, NULL },
     { "add_tag", arkime_python_session_add_tag, METH_VARARGS, NULL },
     { "add_protocol", arkime_python_session_add_protocol, METH_VARARGS, NULL },
+    { "confirm_protocol", arkime_python_session_confirm_protocol, METH_VARARGS, NULL },
     { "has_protocol", arkime_python_session_has_protocol, METH_VARARGS, NULL },
     { "add_int", arkime_python_session_add_int, METH_VARARGS, NULL },
     { "add_string", arkime_python_session_add_string, METH_VARARGS, NULL },

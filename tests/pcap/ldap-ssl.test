@@ -167,6 +167,10 @@
      "tls"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "ldap",
+     "tls"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 2050

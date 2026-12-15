@@ -152,6 +152,10 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "ntlm",
+     "smb"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 879

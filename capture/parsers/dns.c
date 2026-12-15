@@ -798,17 +798,8 @@ LOCAL void dns_parser(ArkimeSession_t *session, int kind, const uint8_t *data, i
     LOG("DNSDEBUG: [Query/Zone Count: %d], [Answer or Prerequisite Count: %d], [Authoritative or Update Record Count: %d], [Additional Record Count: %d]", qd_count, an_prereqs_count, ns_update_count, ar_count);
 #endif
 
-    switch (kind) {
-    case 0:
-        arkime_session_add_protocol(session, "dns");
-        break;
-    case 1:
-        arkime_session_add_protocol(session, "llmnr");
-        break;
-    case 2:
-        arkime_session_add_protocol(session, "mdns");
-        break;
-    }
+    static const char *kindProtocols[] = {"dns", "llmnr", "mdns"};
+    arkime_session_add_protocol(session, kindProtocols[kind]);
 
     const int mdns = (kind == 2);
 
@@ -997,6 +988,7 @@ LOCAL void dns_parser(ArkimeSession_t *session, int kind, const uint8_t *data, i
             session->midSave = 1;
         return;
     }
+    arkime_session_confirm_protocol(session, kindProtocols[kind]);
     jsonLen += questionsLen;
 
     if (!dns->ips) {

@@ -541,7 +541,7 @@ LOCAL uint32_t tls_process_server_hello(ArkimeSession_t *session, const uint8_t 
                 if (alen > 0 && astr && !BSB_IS_ERROR(abs)) {
                     arkime_field_string_add(alpnField, session, (char *)astr, alen, TRUE);
                     if (alen == 2 && memcmp(astr, "h2", 2) == 0)
-                        arkime_session_add_protocol(session, "http2");
+                        arkime_session_confirm_protocol(session, "http2");
                 }
                 continue; // Already processed ebsb above
             }
@@ -613,6 +613,9 @@ LOCAL int tls_process_server_handshake_record(ArkimeSession_t *session, const ui
 
         switch (hdata[0]) {
         case 2:
+            // version(2) random(32)
+            if (hlen >= 4 + 34)
+                arkime_session_confirm_protocol(session, "tls");
             arkime_parsers_call_named_func(tls_process_server_hello_func, session, hdata + 4, hlen - 4, NULL);
             break;
         case 11:
@@ -1194,7 +1197,7 @@ LOCAL void tls_sslv2_record(ArkimeSession_t *session, const uint8_t *msg, int le
             tls_sslv2_add_cipher(session, msg + 1);
         break;
     case 4:
-        arkime_session_add_protocol(session, "tls");
+        arkime_session_confirm_protocol(session, "tls");
         if (len >= 11) {
             tls_session_version(session, msg[3] << 8 | msg[4]);
 
@@ -1316,8 +1319,11 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
             // Alerts before ChangeCipherSpec are in the clear
             if (tls->buf[which][0] == 0x15 && tls->len[which] >= 7 && tls->buf[which][3] == 0 && tls->buf[which][4] == 2) {
                 const char *name = tls_alert_name(tls->buf[which][6]);
-                if (name)
+                if (name) {
                     arkime_field_string_add(alertField, session, name, -1, TRUE);
+                    if (which == tls->serverWhich)
+                        arkime_session_confirm_protocol(session, "tls");
+                }
             } else if (tls->buf[which][0] == 0x14 || tls->buf[which][0] == 0x17) {
                 tls_side_encrypted(session, tls, which);
             }

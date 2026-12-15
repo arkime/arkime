@@ -877,6 +877,18 @@ LOCAL int MS_add_protocol(lua_State *L)
     return 0;
 }
 /******************************************************************************/
+LOCAL int MS_confirm_protocol(lua_State *L)
+{
+    if (lua_gettop(L) != 2 || !lua_isuserdata(L, 1) || !lua_isstring(L, 2)) {
+        return luaL_error(L, "usage: <session> <protocol>");
+    }
+
+    ArkimeSession_t *session = checkArkimeSession(L, 1);
+    arkime_session_confirm_protocol(session, lua_tostring(L, 2));
+
+    return 0;
+}
+/******************************************************************************/
 LOCAL int MS_has_protocol(lua_State *L)
 {
     if (lua_gettop(L) != 2 || !lua_isuserdata(L, 1) || !lua_isstring(L, 2)) {
@@ -1431,6 +1443,7 @@ LOCAL int MSP__index(lua_State *L)
         {"register_parser_buf", MS_register_parser_buf},
         {"add_tag",          MS_add_tag},
         {"add_protocol",     MS_add_protocol},
+        {"confirm_protocol", MS_confirm_protocol},
         {"has_protocol",     MS_has_protocol},
         {"add_int",          MS_add_int},
         {"add_string",       MS_add_string},

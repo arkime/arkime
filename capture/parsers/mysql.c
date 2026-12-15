@@ -102,7 +102,7 @@ LOCAL void mysql_classify(ArkimeSession_t *session, const uint8_t *data, int len
     }
 
     // A server handshake is enough to call it MySQL, the client may never log in
-    arkime_session_add_protocol(session, "mysql");
+    arkime_session_confirm_protocol(session, "mysql");
     arkime_field_string_add(versionField, session, (const char *)data + 5, ptr - (data + 5), TRUE);
 
     Info_t *info = ARKIME_TYPE_ALLOC0(Info_t);
@@ -116,7 +116,7 @@ LOCAL void mysql_error_classify(ArkimeSession_t *session, const uint8_t *data, i
     if (which != 1 || len < 13 || 4 + data[0] > len)
         return;
 
-    arkime_session_add_protocol(session, "mysql");
+    arkime_session_confirm_protocol(session, "mysql");
 }
 /******************************************************************************/
 void arkime_parser_init()

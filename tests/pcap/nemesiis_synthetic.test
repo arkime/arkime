@@ -138,6 +138,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 141
@@ -321,6 +324,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 137
@@ -541,6 +547,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 368
@@ -779,6 +788,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 486
@@ -963,6 +975,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 137

@@ -110,6 +110,12 @@ LOCAL int openvpn_process_record(OpenVPN_t *ov, ArkimeSession_t *session,
     /* Data frames mean the tunnel is up; no more TLS handshake to extract. */
     if (opcode == OPENVPN_OPCODE_P_DATA_V1 || opcode == OPENVPN_OPCODE_P_DATA_V2)
         return ARKIME_PARSER_UNREGISTER;
+    if (opcode == OPENVPN_OPCODE_P_CONTROL_HARD_RESET_SERVER_V2) {
+        /* session_id(8), hmac block, packet_id_array_len(1), packet_id(4) at least */
+        if (len >= 1 + 8 + (ov->hmacSize ? ov->hmacSize + 8 : 0) + 1 + 4)
+            arkime_session_confirm_protocol(session, "openvpn");
+        return 0;
+    }
     if (opcode != OPENVPN_OPCODE_P_CONTROL_V1)
         return 0;
 

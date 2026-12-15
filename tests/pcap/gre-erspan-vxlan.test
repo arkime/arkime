@@ -112,6 +112,9 @@
      "vxlan-gpe"
     ],
     "protocolCnt" : 5,
+    "protocolConfirmed" : [
+     "http"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 27

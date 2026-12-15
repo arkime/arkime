@@ -350,6 +350,11 @@ LOCAL void iec104_parse_asdu(ArkimeSession_t *session, BSB *bsb)
     if (cname)
         arkime_field_string_add(cotNameField, session, cname, -1, TRUE);
 
+    /* Monitor direction types, end of init and act con/term only come from the controlled station */
+    const uint8_t cause = cot & 0x3f;
+    if ((tname && typeId < 45) || typeId == 70 || cause == 7 || cause == 9 || cause == 10)
+        arkime_session_confirm_protocol(session, "iec104");
+
     if (cot & 0x40)
         arkime_session_add_tag(session, "iec104:negative-confirm");
 
@@ -415,6 +420,10 @@ LOCAL void iec104_parse_apdu(ArkimeSession_t *session, const uint8_t *data, int 
         const char *uname = iec104_u_name(cf1);
         if (uname)
             arkime_field_string_add(funcField, session, uname, -1, TRUE);
+
+        /* STARTDT con and STOPDT con */
+        if (cf1 == 0x0b || cf1 == 0x23)
+            arkime_session_confirm_protocol(session, "iec104");
     }
 }
 /******************************************************************************/

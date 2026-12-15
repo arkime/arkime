@@ -256,6 +256,10 @@ LOCAL int profinet_pre_process(ArkimeSession_t *session, ArkimePacket_t *const p
     if (sname)
         arkime_field_string_add(serviceField, session, sname, -1, TRUE);
 
+    /* A Get/Set/Identify response, success or unsupported, only a device sends */
+    if (sname && serviceId != PN_DCP_HELLO && (serviceType == 0x01 || serviceType == 0x05))
+        arkime_session_confirm_protocol(session, "profinet");
+
     /* A Set writes device configuration, worth finding later */
     if (serviceId == PN_DCP_SET && serviceType == PN_DCP_REQUEST)
         arkime_session_add_tag(session, "profinet:dcp-set");
@@ -381,6 +385,10 @@ LOCAL int profinet_cm_parser(ArkimeSession_t *session, void *UNUSED(uw), const u
         return 0;
 
     arkime_field_string_add(cmInterfaceField, session, iname, -1, TRUE);
+
+    /* RPC response or fault from the side that was called */
+    if (data[1] == 0x02 || data[1] == 0x03)
+        arkime_session_confirm_protocol(session, "profinet-cm");
 
     /* opnum is drep dependent, same as the interface UUID above */
     const uint16_t opnum = (data[4] >> 4) == 1 ? (data[68] | (data[69] << 8))

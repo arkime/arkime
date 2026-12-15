@@ -66,6 +66,22 @@ LOCAL int radius_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const ui
             arkime_field_string_add(msgTypeField, session, name, -1, TRUE);
     }
 
+    // Accept, Reject, Accounting-Response, Challenge and the Disconnect/CoA ACK/NAK replies
+    if (len >= 20) {
+        switch (data[0]) {
+        case 2:
+        case 3:
+        case 5:
+        case 11:
+        case 41:
+        case 42:
+        case 44:
+        case 45:
+            arkime_session_confirm_protocol(session, "radius");
+            break;
+        }
+    }
+
     BSB_IMPORT_skip(bsb, 20);
 
     uint8_t type = 0, length = 0;

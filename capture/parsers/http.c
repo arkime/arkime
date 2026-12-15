@@ -1183,10 +1183,16 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
     if (truncated)
         arkime_session_add_tag(session, "http:url-truncated");
 
-    arkime_session_add_protocol(session, "http");
+    if (parser->status_code != 0) {
+        arkime_session_confirm_protocol(session, "http");
+        if (arkime_session_has_protocol(session, "winrm"))
+            arkime_session_confirm_protocol(session, "winrm");
+    } else {
+        arkime_session_add_protocol(session, "http");
+    }
 
     if (http->websocketUpgrade && parser->status_code == 101) {
-        arkime_session_add_protocol(session, "websocket");
+        arkime_session_confirm_protocol(session, "websocket");
         http->websocketUpgrade = 2; // signal http_parse to hand off to websocket parser
     }
 

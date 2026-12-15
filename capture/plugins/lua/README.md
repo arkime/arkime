@@ -340,6 +340,10 @@ Short cut to session:add_string("protocols", protocol)
 * session = ArkimeSession object
 * protocol = the protocol string
 
+### session:confirm_protocol(protocol)
+Add a protocol the server was seen speaking, to both protocols and protocols.confirmed. Call it from a message only the server sends, like a response.
+* protocol = the protocol string
+
 ### session:has_protocol(protocol)
 Check to see if protocol has already been added session
 * protocol = the protocol string

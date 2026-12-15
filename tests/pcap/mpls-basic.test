@@ -745,6 +745,9 @@
      "telnet"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "telnet"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 49

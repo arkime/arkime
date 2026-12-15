@@ -100,6 +100,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "bacnet"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 0
@@ -259,6 +262,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "bacnet"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 0
@@ -511,6 +517,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "bacnet"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 0
@@ -660,6 +669,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "bacnet"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 216
@@ -827,6 +839,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "bacnet"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 17
@@ -1029,6 +1044,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "bacnet"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 197
@@ -1390,6 +1408,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "bacnet"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 1739

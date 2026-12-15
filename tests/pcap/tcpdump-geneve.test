@@ -297,6 +297,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "ssh"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 2567

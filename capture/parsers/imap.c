@@ -290,7 +290,8 @@ LOCAL void imap_classify(ArkimeSession_t *session, const uint8_t *data, int len,
     if (!arkime_memcasestr((const char *)data + 5, len - 5, "imap", 4))
         return;
 
-    arkime_session_add_protocol(session, "imap");
+    // Only the server sends the greeting
+    arkime_session_confirm_protocol(session, "imap");
 
     IMAPInfo_t *imap = ARKIME_TYPE_ALLOC0(IMAPInfo_t);
     imap->line[0] = g_string_sized_new(256);

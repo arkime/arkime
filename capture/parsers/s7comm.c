@@ -115,6 +115,9 @@ LOCAL void s7comm_cotp_parse(ArkimeSession_t *session, ArkimeParserBuf_t *buf, u
     if (hdrLen < 5)
         return;
 
+    if (pduType == 0x0d)
+        arkime_session_confirm_protocol(session, "cotp");
+
     arkime_field_int_add(cotpClassField, session, hdr[4] >> 4);
 
     int offset = 5;
@@ -226,6 +229,7 @@ LOCAL int s7comm_cotp_sub(ArkimeSession_t *session, void *UNUSED(uw), const uint
 
     // Ack (0x02) and Ack_Data (0x03) have error class and error code
     if (rosctr == 0x02 || rosctr == 0x03) {
+        arkime_session_confirm_protocol(session, "s7comm");
         uint8_t errorClass = 0, errorCode = 0;
         BSB_IMPORT_u08(bsb, errorClass);
         BSB_IMPORT_u08(bsb, errorCode);
@@ -298,6 +302,9 @@ LOCAL int s7plus_cotp_sub(ArkimeSession_t *session, void *UNUSED(uw), const uint
         uint8_t opcode = 0;
         BSB_IMPORT_u08(bsb, opcode);
         arkime_field_int_add(s7plusOpcodeField, session, opcode);
+        // Response and Notification
+        if (opcode == 0x32 || opcode == 0x33)
+            arkime_session_confirm_protocol(session, "s7comm-plus");
     }
 
     return 0;

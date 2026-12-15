@@ -158,6 +158,8 @@ LOCAL void dhcpv6_message(ArkimeSession_t *session, const uint8_t *data, int len
 
     const int relay = (data[0] == 12 || data[0] == 13);
     const int fromServer = (data[0] == 2 || data[0] == 7); // ADVERTISE, REPLY
+    if (fromServer)
+        arkime_session_confirm_protocol(session, "dhcpv6");
 
     int optionsOffset;
     if (relay) {
@@ -327,6 +329,8 @@ LOCAL int dhcp_process(ArkimeSession_t *session, ArkimePacket_t *const packet)
                 BSB_IMPORT_u08(bsb, value);
                 if (value > 0 && value < ARRAY_LEN(namesv4))
                     arkime_field_string_add(typeField, session, namesv4[value], -1, TRUE);
+                if (value == 2 || value == 5 || value == 6) // OFFER, ACK, NAK
+                    arkime_session_confirm_protocol(session, "dhcp");
             } else {
                 BSB_IMPORT_skip(bsb, l);
             }

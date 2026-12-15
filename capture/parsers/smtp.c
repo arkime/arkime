@@ -480,6 +480,17 @@ LOCAL void smtp_parse_email_received(ArkimeSession_t *session, char *data, int l
     }
 }
 /******************************************************************************/
+// A reply line, which only the server sends. Not while ftp.c is still deciding
+// whether the session is FTP, an FTP server answers a HELO too
+LOCAL void smtp_confirm_reply(ArkimeSession_t *session, const GString *line)
+{
+    if (line->len >= 3 && line->str[0] >= '2' && line->str[0] <= '5' &&
+        isdigit((uint8_t)line->str[1]) && isdigit((uint8_t)line->str[2]) &&
+        (line->len == 3 || line->str[3] == ' ' || line->str[3] == '-') &&
+        !arkime_session_has_protocol(session, "ftp"))
+        arkime_session_confirm_protocol(session, "smtp");
+}
+/******************************************************************************/
 LOCAL int smtp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int remaining, int which)
 {
     SMTPInfo_t           *email        = uw;
@@ -517,6 +528,8 @@ LOCAL int smtp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
             const uint8_t pending = email->pending[which];
             if (email->pending[which] < 255)
                 email->pending[which]++;
+
+            smtp_confirm_reply(session, line);
 
             if (email->inNtlmAuth) {
                 /* Server "334 TlRMTVN..." or bare client base64 line */
@@ -883,6 +896,7 @@ LOCAL int smtp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
             // their command, so the replies owed for commands pipelined before
             // the STARTTLS go by first, whatever they say. Any other line
             // isn't the answer either, so keep waiting
+            smtp_confirm_reply(session, line);
             const gboolean final = line->len >= 3 && (line->len == 3 || line->str[3] != '-');
             if (final && email->tlsSkip > 0) {
                 email->tlsSkip--;

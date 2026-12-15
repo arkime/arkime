@@ -460,6 +460,11 @@ LOCAL void enip_parse_send_data(ArkimeSession_t *session, BSB *bsb)
 
             if (svc & 0x80) {
                 /* response: service + reserved + status + size */
+                BSB_IMPORT_skip(ibsb, 3);
+                if (!BSB_IS_ERROR(ibsb)) {
+                    arkime_session_confirm_protocol(session, "enip");
+                    arkime_session_confirm_protocol(session, "cip");
+                }
                 arkime_field_string_add(serviceField, session,
                                         cip_service_name(svc) ? cip_service_name(svc) : "Reply",
                                         -1, TRUE);
@@ -530,6 +535,8 @@ LOCAL void enip_parse_list_identity(ArkimeSession_t *session, BSB *bsb)
             return;
         }
 
+        arkime_session_confirm_protocol(session, "enip");
+
         const char *vname = enip_vendor_name(vendorId);
         if (vname) {
             arkime_field_string_add(vendorField, session, vname, -1, TRUE);
@@ -556,10 +563,10 @@ LOCAL void enip_parse_message(ArkimeSession_t *session, const uint8_t *data, int
     BSB_INIT(bsb, data, len);
 
     uint16_t command = 0, length = 0;
-    uint32_t status = 0;
+    uint32_t status = 0, sessionHandle = 0;
     BSB_LIMPORT_u16(bsb, command);
     BSB_LIMPORT_u16(bsb, length);
-    BSB_IMPORT_skip(bsb, 4);          // session handle
+    BSB_LIMPORT_u32(bsb, sessionHandle);
     BSB_LIMPORT_u32(bsb, status);
     BSB_IMPORT_skip(bsb, 8);          // sender context
     BSB_IMPORT_skip(bsb, 4);          // options
@@ -586,6 +593,12 @@ LOCAL void enip_parse_message(ArkimeSession_t *session, const uint8_t *data, int
     case 0x0063:   // ListIdentity
         if (status == 0 && length > 0) {
             enip_parse_list_identity(session, &body);
+        }
+        break;
+    case 0x0065:   // RegisterSession
+        // Only the target's reply fills in the session handle
+        if (sessionHandle != 0 && status == 0 && length == 4) {
+            arkime_session_confirm_protocol(session, "enip");
         }
         break;
     case 0x006F:   // SendRRData

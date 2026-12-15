@@ -15,6 +15,7 @@ typedef struct {
     uint8_t   startTls;     // 1 initiator sent <starttls/>, 2 receiver sent <proceed/>
     uint8_t   startTlsWhich; // the direction that asked
     uint8_t   packets;
+    uint8_t   confirmed;
 } XMPPInfo_t;
 
 /******************************************************************************/
@@ -26,6 +27,12 @@ LOCAL int xmpp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
     // the TLS parser takes over
     if (xmpp->startTls == 2 && arkime_parsers_classify_starttls(session, data, remaining, which))
         return ARKIME_PARSER_UNREGISTER;
+
+    // Only the receiving entity, the server, sends stream features
+    if (!xmpp->confirmed && arkime_memstr((const char *)data, remaining, "<stream:features", 16)) {
+        xmpp->confirmed = 1;
+        arkime_session_confirm_protocol(session, "jabber");
+    }
 
     // The initiating entity, client or server, asks with a <starttls/> of its
     // own. The receiving one lists <starttls> too, but inside the stream
@@ -52,6 +59,9 @@ LOCAL int xmpp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
             xmpp->startTls = 2;
         else if (arkime_memstr((const char *)data, remaining, "<failure", 8))
             xmpp->startTls = 0;
+        else
+            return 0;
+        arkime_session_confirm_protocol(session, "jabber");
         return 0;
     }
 

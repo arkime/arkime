@@ -222,6 +222,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "smtp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 937
@@ -488,6 +491,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "smtp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 782
@@ -751,6 +757,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "smtp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 782
@@ -982,6 +991,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "smtp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 935

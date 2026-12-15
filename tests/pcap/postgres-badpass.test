@@ -93,6 +93,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "postgresql"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 14

@@ -91,6 +91,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "isakmp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 0
@@ -332,6 +335,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "isakmp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 0
@@ -561,6 +567,9 @@
      "udp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "isakmp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 32

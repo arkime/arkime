@@ -21,6 +21,7 @@ extern ArkimeProtocol_t      mProtocols[ARKIME_MPROTOCOL_MAX];
 /******************************************************************************/
 
 LOCAL int                   protocolField;
+LOCAL int                   confirmedField;
 LOCAL int                   encryptedField;
 LOCAL int                   kexField;
 LOCAL int                   kexOfferField;
@@ -342,6 +343,20 @@ void arkime_session_add_protocol(ArkimeSession_t *session, const char *protocol)
     arkime_field_string_add(protocolField, session, protocol, -1, TRUE);
 }
 /******************************************************************************/
+// A parser calls this when it sees a reply only a server of the protocol sends,
+// so a client probing a port that doesn't speak it isn't confirmed
+void arkime_session_confirm_protocol(ArkimeSession_t *session, const char *protocol)
+{
+    if (session->fields[confirmedField]) {
+        ArkimeString_t *hstring;
+        HASH_FIND(s_, *(session->fields[confirmedField]->shash), protocol, hstring);
+        if (hstring)
+            return;
+    }
+    arkime_field_string_add(protocolField, session, protocol, -1, TRUE);
+    arkime_field_string_add(confirmedField, session, protocol, -1, TRUE);
+}
+/******************************************************************************/
 // A parser calls this once both directions have finished the cleartext part of a
 // handshake and switched to encrypted traffic, protocol is tls, quic, ssh, ...
 void arkime_session_add_encrypted(ArkimeSession_t *session, const char *protocol)
@@ -385,12 +400,12 @@ gboolean arkime_session_has_protocol(ArkimeSession_t *session, const char *proto
     return hstring != 0;
 }
 /******************************************************************************/
-gboolean arkime_session_rm_protocol(ArkimeSession_t *session, const char *protocol)
+LOCAL gboolean arkime_session_rm_string(ArkimeSession_t *session, int pos, const char *protocol)
 {
-    if (!session->fields[protocolField])
+    if (!session->fields[pos])
         return FALSE;
 
-    ArkimeStringHashStd_t   *shash = session->fields[protocolField]->shash;
+    ArkimeStringHashStd_t   *shash = session->fields[pos]->shash;
     ArkimeString_t          *hstring;
     HASH_FIND(s_, *shash, protocol, hstring);
     if (!hstring)
@@ -399,7 +414,15 @@ gboolean arkime_session_rm_protocol(ArkimeSession_t *session, const char *protoc
     HASH_REMOVE(s_, *shash, hstring);
     g_free(hstring->str);
     ARKIME_TYPE_FREE(ArkimeString_t, hstring);
+    if (pos == confirmedField && HASH_COUNT(s_, *shash) == 0)
+        arkime_field_free_one(session, pos);
     return TRUE;
+}
+/******************************************************************************/
+gboolean arkime_session_rm_protocol(ArkimeSession_t *session, const char *protocol)
+{
+    arkime_session_rm_string(session, confirmedField, protocol);
+    return arkime_session_rm_string(session, protocolField, protocol);
 }
 /******************************************************************************/
 void arkime_session_add_tag(ArkimeSession_t *session, const char *tag)
@@ -1540,6 +1563,12 @@ void arkime_session_init()
                                         "Protocols set for session",
                                         ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT | ARKIME_FIELD_FLAG_LINKED_SESSIONS,
                                         (char *)NULL);
+
+    confirmedField = arkime_field_define("general", "termfield",
+                                         "protocols.confirmed", "Confirmed Protocols", "protocolConfirmed",
+                                         "Protocols the server was seen speaking, only those whose parser checks the server's reply are listed",
+                                         ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_LINKED_SESSIONS,
+                                         (char *)NULL);
 
     encryptedField = arkime_field_define("general", "termfield",
                                          "encrypted", "Encrypted", "encrypted",

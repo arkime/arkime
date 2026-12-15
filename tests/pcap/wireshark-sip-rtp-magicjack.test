@@ -443,6 +443,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "sip"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 3320
@@ -3911,6 +3914,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "nbns"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 0
@@ -4094,6 +4100,10 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "ntlm",
+     "smb"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 1401

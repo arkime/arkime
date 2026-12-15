@@ -88,6 +88,10 @@ typedef struct {
 #define SMB2_SESSION_SETUP     23
 #define SMB2_WRITE             24
 #define SMB2_IOCTL             25
+#define SMB2_READ_RSP          26
+#define SMB2_IOCTL_RSP         27
+#define SMB1_READ_ANDX_RSP     28
+#define SMB1_TRANSACTION_RSP   29
 
 #define SMB2_FSCTL_PIPE_TRANSCEIVE 0x0011c017
 #define SMB1_TRANS_NMPIPE          0x0026
@@ -461,6 +465,32 @@ LOCAL void smb_pipe_data(ArkimeSession_t *session, SMBInfo_t *smb, uint64_t fid,
     arkime_parsers_call_named_func(dcerpcPipeFunc, session, data, len, smb_pipe_dcerpc(smb, fid));
 }
 /******************************************************************************/
+// Data the server read from a named pipe, a DCE/RPC reply confirms dcerpc
+LOCAL void smb_pipe_reply(ArkimeSession_t *session, const BSB *msg, uint32_t offset, uint32_t len)
+{
+    if (offset > BSB_SIZE(*msg) || len > BSB_SIZE(*msg) - offset || len < 16)
+        return;
+
+    const uint8_t *data = msg->buf + offset;
+
+    // SMB1 raw mode pipe reads start with a 2 byte length
+    if (data[0] != 5 && len >= 18 && data[2] == 5) {
+        data += 2;
+        len -= 2;
+    }
+
+    if (data[0] != 5 || data[1] != 0 || data[4] & 0xee || data[5] > 3)
+        return;
+
+    const uint16_t fragLen = (data[4] & 0x10) ? (data[9] << 8 | data[8]) : (data[8] << 8 | data[9]);
+    if (fragLen < 16 || fragLen > len)
+        return;
+
+    // response, fault, bind_ack, bind_nak and alter_context_resp
+    if (data[2] == 2 || data[2] == 3 || data[2] == 12 || data[2] == 13 || data[2] == 15)
+        arkime_session_confirm_protocol(session, "dcerpc");
+}
+/******************************************************************************/
 LOCAL int smb1_parse(ArkimeSession_t *session, SMBInfo_t *smb, BSB *bsb, char *state, uint32_t *remlen, int which)
 {
     const uint8_t *start = BSB_WORK_PTR(*bsb);
@@ -491,6 +521,9 @@ LOCAL int smb1_parse(ArkimeSession_t *session, SMBInfo_t *smb, BSB *bsb, char *s
         if ((flags & SMB1_FLAGS_REPLY) == 0) {
             *state = smb1_request_state(smb, cmd, which);
         } else {
+            if (memcmp(start, "\xffSMB", 4) == 0)
+                arkime_session_confirm_protocol(session, "smb");
+
             // A tree connect can be chained after a session setup
             if (cmd == 0x73 || cmd == 0x75)
                 smb_tree_connected(smb, mid, status, uid, tid);
@@ -501,6 +534,12 @@ LOCAL int smb1_parse(ArkimeSession_t *session, SMBInfo_t *smb, BSB *bsb, char *s
                 break;
             case 0x73:
                 *state = SMB1_SETUP_ANDX;
+                break;
+            case 0x25: // pipe replies, file reads are stepped over
+                *state = (status == 0 || status == 0x80000005) && smb_tree_writes(smb, which) ? SMB1_TRANSACTION_RSP : SMB_SKIP;
+                break;
+            case 0x2e:
+                *state = (status == 0 || status == 0x80000005) && smb_tree_writes(smb, which) ? SMB1_READ_ANDX_RSP : SMB_SKIP;
                 break;
             default:
                 *state = SMB_SKIP;
@@ -719,6 +758,35 @@ LOCAL int smb1_parse(ArkimeSession_t *session, SMBInfo_t *smb, BSB *bsb, char *s
 
         break;
     }
+    case SMB1_READ_ANDX_RSP:
+    case SMB1_TRANSACTION_RSP: {
+        // READ_ANDX: WordCount(1) AndX(4) Available(2) DataCompactionMode(2) Reserved(2) DataLength(2) DataOffset(2)
+        // TRANSACTION: WordCount(1) TotalParameterCount(2) TotalDataCount(2) Reserved(2) ParameterCount(2)
+        //              ParameterOffset(2) ParameterDisplacement(2) DataCount(2) DataOffset(2)
+        if (BSB_REMAINING(*bsb) < *remlen) {
+            return 1;
+        }
+        const uint16_t blockOffset = smb->andxOffset[which];
+        const int isRead = *state == SMB1_READ_ANDX_RSP;
+        if (isRead)
+            smb1_andx_next(smb, bsb, remlen, which);
+        BSB mbsb;
+        BSB_IMPORT_bsb(*bsb, mbsb, *remlen);
+        *remlen = 0;
+        *state = SMB_NETBIOS;
+
+        uint8_t wordcount = 0;
+        uint16_t dataLen = 0, dataOffset = 0;
+        BSB_IMPORT_u08(mbsb, wordcount);
+        BSB_IMPORT_skip(mbsb, isRead ? 10 : 12);
+        BSB_LIMPORT_u16(mbsb, dataLen);
+        BSB_LIMPORT_u16(mbsb, dataOffset);
+        if (BSB_IS_ERROR(mbsb) || wordcount < (isRead ? 12 : 10) || dataOffset < blockOffset)
+            break;
+
+        smb_pipe_reply(session, &mbsb, dataOffset - blockOffset, dataLen);
+        break;
+    }
     case SMB1_NEGOTIATE_RSP: {
         if (BSB_REMAINING(*bsb) < *remlen) {
             return 1;
@@ -813,6 +881,9 @@ LOCAL int smb2_parse(ArkimeSession_t *session, SMBInfo_t *smb, BSB *bsb, char *s
                 *state = SMB_SKIP;
             }
         } else {
+            if (memcmp(start, "\xfeSMB", 4) == 0)
+                arkime_session_confirm_protocol(session, "smb");
+
             switch (cmd) {
             case 0x00:
                 *state = SMB2_NEGOTIATE;
@@ -823,6 +894,12 @@ LOCAL int smb2_parse(ArkimeSession_t *session, SMBInfo_t *smb, BSB *bsb, char *s
             case 0x03:
                 smb_tree_connected(smb, mid, status, sid, tid);
                 *state = SMB_SKIP;
+                break;
+            case 0x08: // pipe replies, file reads are stepped over
+                *state = (status == 0 || status == 0x80000005) && smb_tree_writes(smb, which) ? SMB2_READ_RSP : SMB_SKIP;
+                break;
+            case 0x0b:
+                *state = (status == 0 || status == 0x80000005) ? SMB2_IOCTL_RSP : SMB_SKIP;
                 break;
             default:
                 *state = SMB_SKIP;
@@ -946,6 +1023,41 @@ LOCAL int smb2_parse(ArkimeSession_t *session, SMBInfo_t *smb, BSB *bsb, char *s
         smb_pipe_data(session, smb, persistent ^ volatileId, &mbsb, dataOffset - 64, dataLen);
         break;
     }
+    case SMB2_READ_RSP:
+    case SMB2_IOCTL_RSP: {
+        // READ: StructureSize(2)=17 DataOffset(1) Reserved(1) DataLength(4)
+        // IOCTL: StructureSize(2)=49 Reserved(2) CtlCode(4) FileId(16) InputOffset(4) InputCount(4) OutputOffset(4) OutputCount(4)
+        if (BSB_REMAINING(*bsb) < *remlen) {
+            return 1;
+        }
+        const int isRead = *state == SMB2_READ_RSP;
+        BSB mbsb;
+        BSB_IMPORT_bsb(*bsb, mbsb, *remlen);
+        *remlen = 0;
+        *state = SMB_NETBIOS;
+
+        uint16_t structSize = 0;
+        uint32_t ctlCode = 0, dataOffset = 0, dataLen = 0;
+        BSB_LIMPORT_u16(mbsb, structSize);
+        if (isRead) {
+            uint8_t offset8 = 0;
+            BSB_IMPORT_u08(mbsb, offset8);
+            BSB_IMPORT_skip(mbsb, 1);
+            BSB_LIMPORT_u32(mbsb, dataLen);
+            dataOffset = offset8;
+        } else {
+            BSB_IMPORT_skip(mbsb, 2);
+            BSB_LIMPORT_u32(mbsb, ctlCode);
+            BSB_IMPORT_skip(mbsb, 24);
+            BSB_LIMPORT_u32(mbsb, dataOffset);
+            BSB_LIMPORT_u32(mbsb, dataLen);
+        }
+        if (BSB_IS_ERROR(mbsb) || structSize != (isRead ? 17 : 49) || (!isRead && ctlCode != SMB2_FSCTL_PIPE_TRANSCEIVE) || dataOffset < 64)
+            break;
+
+        smb_pipe_reply(session, &mbsb, dataOffset - 64, dataLen);
+        break;
+    }
     case SMB2_IOCTL: {
         // StructureSize(2)=57 Reserved(2) CtlCode(4) FileId(16) InputOffset(4) InputCount(4)
         if (BSB_REMAINING(*bsb) < *remlen) {
@@ -1049,6 +1161,10 @@ LOCAL int smb_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
 #endif
             switch (*state) {
             case SMB_NETBIOS:
+                // NetBIOS positive session response, the server's answer to a session request
+                if (BSB_REMAINING(bsb) >= 4 && memcmp(BSB_WORK_PTR(bsb), "\x82\x00\x00\x00", 4) == 0)
+                    arkime_session_confirm_protocol(session, "smb");
+
                 if (BSB_REMAINING(bsb) < 5) {
                     done = 1;
                     break;
@@ -1091,7 +1207,8 @@ LOCAL int smb_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                     if (*state == SMB1_WRITE_ANDX) {
                         *state = SMB1_ANDX_SKIP;
                     } else {
-                        if (*state != SMB2_WRITE && *state != SMB2_IOCTL && *state != SMB1_TRANSACTION)
+                        if (*state != SMB2_WRITE && *state != SMB2_IOCTL && *state != SMB1_TRANSACTION &&
+                            *state != SMB2_READ_RSP && *state != SMB2_IOCTL_RSP && *state != SMB1_READ_ANDX_RSP && *state != SMB1_TRANSACTION_RSP)
                             arkime_session_add_tag(session, "smb:message-too-long");
                         *state = SMB_SKIP;
                         break;

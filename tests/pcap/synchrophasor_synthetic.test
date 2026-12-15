@@ -80,6 +80,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "synchrophasor"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 790
@@ -281,6 +284,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "synchrophasor"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 234
@@ -419,6 +425,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "synchrophasor"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 210
@@ -538,6 +547,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "synchrophasor"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 555
@@ -659,6 +671,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "synchrophasor"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 244

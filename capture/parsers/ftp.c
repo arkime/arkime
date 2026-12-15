@@ -122,6 +122,9 @@ LOCAL int ftp_process_server_line(FTPInfo_t *ftp, ArkimeSession_t *session, cons
     }
     arkime_field_int_add(responseCodeField, session, code);
 
+    if (ftp->sawHelo != 1 && line[0] >= '1' && line[0] <= '5' && (line[3] == ' ' || line[3] == '-'))
+        arkime_session_confirm_protocol(session, "ftp");
+
     // Only AUTH is answered with 234, so the reply to an earlier pipelined
     // command, or a banner that turns up late, doesn't decide it
     if (ftp->startTls == 1 && line[3] == ' ' && code == 234)

@@ -354,6 +354,10 @@
      "tlsrulestest"
     ],
     "protocolCnt" : 4,
+    "protocolConfirmed" : [
+     "socks",
+     "tls"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 8279
@@ -848,6 +852,10 @@
      "tlsrulestest"
     ],
     "protocolCnt" : 4,
+    "protocolConfirmed" : [
+     "socks",
+     "tls"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 8254
@@ -1353,6 +1361,10 @@
      "tlsrulestest"
     ],
     "protocolCnt" : 4,
+    "protocolConfirmed" : [
+     "socks",
+     "tls"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 8283

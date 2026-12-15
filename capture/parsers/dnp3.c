@@ -117,10 +117,14 @@ LOCAL int dnp3_crc_ok(const uint8_t *data, int len)
     return data[len] == (crc & 0xff) && data[len + 1] == (crc >> 8);
 }
 /******************************************************************************/
-LOCAL void dnp3_parse_frame(ArkimeSession_t *session, BSB *bsb, int userDataLen)
+LOCAL void dnp3_parse_frame(ArkimeSession_t *session, const uint8_t *frame, BSB *bsb, int userDataLen)
 {
     uint8_t ctrl = 0;
     BSB_IMPORT_u08(*bsb, ctrl);
+
+    // DIR and PRM clear is a secondary frame from an outstation, like a link status reply
+    if (!(ctrl & 0xc0) && dnp3_crc_ok(frame, 8))
+        arkime_session_confirm_protocol(session, "dnp3");
 
     uint16_t dst = 0, src = 0;
     BSB_LIMPORT_u16(*bsb, dst);
@@ -159,6 +163,8 @@ LOCAL void dnp3_parse_frame(ArkimeSession_t *session, BSB *bsb, int userDataLen)
             return;
 
         arkime_field_int_add(funcField, session, funcCode);
+        if (funcCode >= 129 && funcCode <= 131)
+            arkime_session_confirm_protocol(session, "dnp3");
         const char *fname = dnp3_func_name(funcCode);
         if (fname) {
             arkime_field_string_add(funcNameField, session, fname, -1, TRUE);
@@ -224,7 +230,7 @@ LOCAL int dnp3_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
         BSB fbsb;
         BSB_INIT(fbsb, dnp3->buf[which], totalLen);
         BSB_IMPORT_skip(fbsb, 3);
-        dnp3_parse_frame(session, &fbsb, userDataLen);
+        dnp3_parse_frame(session, dnp3->buf[which], &fbsb, userDataLen);
 
         arkime_parser_buf_del(dnp3, which, totalLen);
     }
@@ -266,7 +272,7 @@ LOCAL int dnp3_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint
     BSB fbsb;
     BSB_INIT(fbsb, data, totalLen);
     BSB_IMPORT_skip(fbsb, 3);
-    dnp3_parse_frame(session, &fbsb, userDataLen);
+    dnp3_parse_frame(session, data, &fbsb, userDataLen);
 
     return 0;
 }

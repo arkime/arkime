@@ -162,6 +162,10 @@
      "websocket"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "http",
+     "websocket"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 336

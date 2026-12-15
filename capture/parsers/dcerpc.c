@@ -269,6 +269,14 @@ LOCAL void dcerpc_process_pdu(ArkimeSession_t *session, const uint8_t *data, int
     case DCERPC_REQUEST:
         dcerpc_parse_request(session, &bsb, le, *ctxp);
         break;
+    case DCERPC_RESPONSE:
+    case DCERPC_FAULT:
+    case DCERPC_BIND_ACK:
+    case DCERPC_BIND_NAK:
+    case DCERPC_ALTER_CTX_RSP:
+        if (data[0] == 5 && data[1] == 0)
+            arkime_session_confirm_protocol(session, "dcerpc");
+        break;
     }
 
     // Auth trailer (sec_trailer): present when auth_length > 0 in header.

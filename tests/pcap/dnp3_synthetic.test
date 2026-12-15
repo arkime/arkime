@@ -84,6 +84,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "dnp3"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 34
@@ -275,6 +278,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "dnp3"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 37
@@ -415,6 +421,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "dnp3"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 0
@@ -577,6 +586,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "dnp3"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 57
@@ -859,6 +871,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "dnp3"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 34

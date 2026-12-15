@@ -88,6 +88,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 476

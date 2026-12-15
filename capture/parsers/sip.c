@@ -455,6 +455,7 @@ LOCAL int sip_parse_response(ArkimeSession_t *session, const uint8_t *line, int 
     int statusCode = arkime_atoin((char *)line + 8, lineLen - 8);
     if (statusCode >= 100 && statusCode < 700) {
         arkime_field_int_add(statusCodeField, session, statusCode);
+        arkime_session_confirm_protocol(session, "sip");
     }
 
     return 0;

@@ -230,6 +230,8 @@ LOCAL uint32_t diameter_decode_message(ArkimeSession_t *session, const uint8_t *
 
     // R flag (bit 7) indicates request vs answer
     const char *reqAns = (cmdFlags & 0x80) ? "Request" : "Answer";
+    if (!(cmdFlags & 0x80))
+        arkime_session_confirm_protocol(session, "diameter");
 
     // Add command code with name if known
     const char *cmdName = diameter_cmd_name(cmdCode);

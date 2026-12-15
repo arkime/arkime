@@ -69,6 +69,9 @@
      "tls"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 355
@@ -210,6 +213,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 26
@@ -332,6 +338,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 26
@@ -453,6 +462,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 26
@@ -893,6 +905,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 70
@@ -1018,6 +1033,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 15
@@ -1143,6 +1161,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 15
@@ -1268,6 +1289,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 15
@@ -1393,6 +1417,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 15
@@ -1514,6 +1541,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 15
@@ -1635,6 +1665,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 15
@@ -1756,6 +1789,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 15
@@ -1878,6 +1914,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 15
@@ -2104,6 +2143,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 164
@@ -2223,6 +2265,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 40
@@ -2353,6 +2398,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 26
@@ -2487,6 +2535,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 26
@@ -2720,6 +2771,9 @@
      "tls"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 171
@@ -2845,6 +2899,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 15
@@ -3204,6 +3261,9 @@
      "tds"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tds"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 15

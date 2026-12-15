@@ -11,7 +11,7 @@ use strict;
 if (! -f "../capture/plugins/lua.so") {
     plan skip_all => "lua plugin isn't built";
 }
-plan tests => 43;
+plan tests => 44;
 
 sub runCapture {
     my ($plugins, $pcap, $extra) = @_;
@@ -82,6 +82,7 @@ foreach my $name (sort keys %{$expected}) {
 my $http = $bodies{$expected->{http}->{port}};
 ok((grep { $_ eq "apitest" } @{$http->{tags}}), "api: add_tag");
 ok((grep { $_ eq "apitest" } @{$http->{protocol}}), "api: add_protocol");
+eq_or_diff([grep { $_ eq "apiconfirm" } @{$http->{protocol}}, @{$http->{protocolConfirmed}}], ["apiconfirm", "apiconfirm"], "api: confirm_protocol");
 eq_or_diff($http->{network}->{vlan}->{id}, [77], "api: packet set reaches the session");
 
 ### The luaFiles setting loads the same script

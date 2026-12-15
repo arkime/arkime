@@ -234,6 +234,9 @@ LOCAL int stun_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t 
         char typeStr[64];
         snprintf(typeStr, sizeof(typeStr), "%s %s", methodName, stunClasses[msgClass]);
         arkime_field_string_add(messageTypeField, session, typeStr, -1, TRUE);
+
+        if (msgClass >= 2) // Success or error response
+            arkime_session_confirm_protocol(session, "stun");
     }
 
     // Parse attributes

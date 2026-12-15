@@ -305,6 +305,9 @@
      "udp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "ntp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 48
@@ -488,6 +491,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "ssh"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 1671
@@ -903,6 +909,9 @@
      "udp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "ntp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 48
@@ -1117,6 +1126,9 @@
      "udp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "ntp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 48

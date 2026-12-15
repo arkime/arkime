@@ -120,6 +120,9 @@
      "tls"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tls"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 3867

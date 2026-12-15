@@ -91,6 +91,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "smb"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 47
@@ -262,6 +265,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "ntlm"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 216
@@ -441,6 +447,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "ntlm"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 214
@@ -710,6 +719,10 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "http",
+     "ntlm"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 264
@@ -957,6 +970,10 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "http",
+     "ntlm"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 273
@@ -1139,6 +1156,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "ldap"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 50
@@ -1315,6 +1335,10 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "ldap",
+     "ntlm"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 104
@@ -1472,6 +1496,10 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "ldap",
+     "ntlm"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 105
@@ -1635,6 +1663,10 @@
      "tcp"
     ],
     "protocolCnt" : 4,
+    "protocolConfirmed" : [
+     "dcerpc",
+     "ntlm"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 138
@@ -1983,6 +2015,10 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "ntlm",
+     "smtp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 225
@@ -2163,6 +2199,10 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "imap",
+     "ntlm"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 202
@@ -2339,6 +2379,10 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "ntlm",
+     "pop3"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 155
@@ -2498,6 +2542,9 @@
      "tds"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "ntlm"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 80
@@ -2665,6 +2712,10 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "imap",
+     "ntlm"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 227
@@ -2834,6 +2885,10 @@
      "tcp"
     ],
     "protocolCnt" : 4,
+    "protocolConfirmed" : [
+     "dcerpc",
+     "ntlm"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 154

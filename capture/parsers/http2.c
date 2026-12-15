@@ -309,6 +309,7 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
                 } else if (nv.namelen == 7 && memcmp(nv.name, ":status", 7) == 0) {
                     const int status = arkime_atoin((const char *)nv.value, nv.valuelen);
                     arkime_field_int_add(statuscodeField, session, status);
+                    arkime_session_confirm_protocol(session, "http2");
                     isRes = 1;
                     if (stream) {
                         stream->blockSide = 2;
@@ -568,6 +569,11 @@ LOCAL int http2_parse_frame(ArkimeSession_t *session, HTTP2Info_t *http2, int wh
         break;
     case NGHTTP2_RST_STREAM:
         http2_spos_free(http2, streamId);
+        break;
+    case NGHTTP2_SETTINGS:
+        // The side that didn't send the preface is the server
+        if (streamId == 0 && http2->which != -1 && which != http2->which)
+            arkime_session_confirm_protocol(session, "http2");
         break;
     default:
         break;

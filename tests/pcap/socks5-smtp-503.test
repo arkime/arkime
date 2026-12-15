@@ -110,6 +110,10 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "smtp",
+     "socks"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 280

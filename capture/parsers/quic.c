@@ -236,7 +236,7 @@ LOCAL int quic_5x_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *
     info->which |= (1 << which);
 
     if (info->which == 0x3) {
-        arkime_session_add_protocol(session, "quic");
+        arkime_session_confirm_protocol(session, "quic");
         return ARKIME_PARSER_UNREGISTER;
     }
     info->packets++;
@@ -817,6 +817,7 @@ LOCAL int quic_ietf_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t
             }
             if (!quic_crypto_have(info->map[which], info->crypto->len[which], info->spos + hsLen))
                 break;
+            arkime_session_confirm_protocol(session, "quic");
             arkime_parsers_call_named_func(tls_process_server_hello_func, session, hs + 4, hsLen - 4, NULL);
 
             // A HelloRetryRequest is a ServerHello with a fixed random (the SHA-256 of

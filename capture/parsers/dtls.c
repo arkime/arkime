@@ -348,7 +348,14 @@ LOCAL void dtls_handshake(ArkimeSession_t *session, uint8_t handshakeType, const
         arkime_parsers_call_named_func(dtls_process_client_hello_func, session, data, len, NULL);
         break;
     case 2: // server hello
+        // version(2) random(32)
+        if (len >= 34)
+            arkime_session_confirm_protocol(session, "dtls");
         arkime_parsers_call_named_func(dtls_process_server_hello_func, session, data, len, NULL);
+        break;
+    case 3: // hello verify request, version(2) cookie length(1)
+        if (len >= 3 && 3 + data[2] <= len)
+            arkime_session_confirm_protocol(session, "dtls");
         break;
     case 11: // Certificate
         arkime_parsers_call_named_func(tls_process_server_certificate_func, session, data, len, NULL);

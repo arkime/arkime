@@ -32,7 +32,7 @@
    "get.port.dst=80",
    "get.port.src=62341",
    "get.position=42",
-   "get.protocols=apitest,http,tcp",
+   "get.protocols=apiconfirm,apitest,http,tcp",
    "get.tcpflags.syn=1",
    "get.tcpflags.urg=0",
    "get.vlan=77",

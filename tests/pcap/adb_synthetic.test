@@ -136,6 +136,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "adb"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 209
@@ -410,6 +413,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "adb"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 260
@@ -654,6 +660,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "adb"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 194
@@ -907,6 +916,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "adb"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 111
@@ -1143,6 +1155,10 @@
      "tls"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "adb",
+     "tls"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 150
@@ -1597,6 +1613,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "adb"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 173

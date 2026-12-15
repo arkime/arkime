@@ -316,6 +316,10 @@ LOCAL void iscsi_parse_pdu(ArkimeSession_t *session, const uint8_t *data, int le
     if (name)
         arkime_field_string_add(opcodeNameField, session, name, -1, TRUE);
 
+    // Opcodes 0x20 and up are target responses, which never set the top two bits
+    if (name && opcode >= 0x20 && (data[0] & 0xc0) == 0)
+        arkime_session_confirm_protocol(session, "iscsi");
+
     if (iscsi_has_lun(data, opcode)) {
         /* Single level LUN addressing, the only form worth reading here: the
          * top two bits of byte 8 pick the method and 0 means the LUN is the

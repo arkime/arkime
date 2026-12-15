@@ -112,6 +112,9 @@
      "tlsrulestest"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "tls"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 459

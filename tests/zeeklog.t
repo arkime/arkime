@@ -1,6 +1,6 @@
 # Test the zeeklog plugin writes Zeek style logs, runs capture in --tests mode
 # so no Elasticsearch is needed
-use Test::More tests => 42;
+use Test::More tests => 44;
 use Cwd qw(getcwd);
 use File::Path qw(make_path remove_tree);
 use strict;
@@ -103,6 +103,24 @@ sub colValues {
     my ($log, $name) = @_;
     return map { col($log, $_, $name) } @{$log->{rows}};
 }
+
+remove_tree($dir); make_path($dir);
+runCapture("arkime_detections_synthetic.pcap");
+$conn = readLog("conn.log");
+my %services = map { (col($conn, $_, "id.orig_h") . ":" . col($conn, $_, "id.resp_p") => col($conn, $_, "service")) } @{$conn->{rows}};
+is_deeply([@services{qw(198.51.100.7:445 198.51.100.8:3389 198.51.100.9:443)}], ["smb", "rdp", "-"], "conn service only has protocols the server answered in, not a probe it reset");
+
+remove_tree($dir); make_path($dir);
+open($cfg, ">", "$dir/config.ini");
+open($base, "<", "config.test.ini");
+print $cfg $_ while (<$base>);
+close($base);
+print $cfg "\n[zeeklog-conn]\nservice=\@service.all\n";
+close($cfg);
+system("../capture/capture --tests -c $dir/config.ini -n test -r pcap/arkime_detections_synthetic.pcap -o plugins=zeeklog.so -o zeekLogDir=$dir > /dev/null 2>&1");
+$conn = readLog("conn.log");
+%services = map { (col($conn, $_, "id.orig_h") . ":" . col($conn, $_, "id.orig_p") => col($conn, $_, "service")) } @{$conn->{rows}};
+is_deeply([map { join(",", sort split(/,/, $_)) } @services{qw(198.51.100.7:40001 198.51.100.9:40003 198.51.100.9:40004 10.20.0.21:40018)}], ["smb", "smb", "rdp", "dce_rpc,smb,svcctl"], "\@service.all has every protocol with Zeek names, answered or not");
 
 remove_tree($dir); make_path($dir);
 runCapture("SNMPv2c_get_requests.pcap");
