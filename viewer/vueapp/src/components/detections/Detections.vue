@@ -603,7 +603,7 @@ const columns = computed(() => [
   { id: 'node', label: t('detections.colNode') }
 ]);
 
-// By Rule has every rule loaded, so it sorts here
+// By Rule has up to 1000 rules, those with the most records, and sorts them here
 const ruleColumns = computed(() => [
   { id: 'severity', label: t('detections.colSeverity') },
   { id: 'rule', label: t('detections.colRule') },
