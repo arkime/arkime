@@ -30,7 +30,8 @@ const SECONDS = 'epoch_second';
 // What expiry, the files and stats pages and capture look up, arkime_db_cluster_tables in capture/db.c is the same layout
 const COLLECTION_OPTIONS = {
   stats: { typed: true, fields: STATS_FIELDS, es: { dateFormats: { currentTime: SECONDS } } },
-  history: { es: { dateFormats: { timestamp: SECONDS } } },
+  // ES maps the view object dynamically, text with a .keyword copy that has the whole value
+  history: { es: { dateFormats: { timestamp: SECONDS }, keywordFields: { 'view.name': 'view.name.keyword', 'view.expression': 'view.expression.keyword' } } },
   files: {
     fields: {
       node: { type: 'keyword', indexed: true },
@@ -311,6 +312,10 @@ class DbClusterImpl {
 
   async countHistory (cluster) {
     return this.#history.count(null, { cluster: this.#cluster(cluster) });
+  }
+
+  async aggregateHistory (params, cluster) {
+    return this.#history.aggregate({ ...params, cluster: this.#cluster(cluster) });
   }
 
   async deleteHistory (id, cluster) {

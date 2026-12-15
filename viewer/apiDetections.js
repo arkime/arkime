@@ -271,7 +271,7 @@ class DetectionAPIs {
   static async apiGetDetectionValues (req, res) {
     try {
       const info = Object.hasOwn(DetectionExpression.FIELDS, req.query.field) ? DetectionExpression.FIELDS[req.query.field] : undefined;
-      if (!info || info.type !== 'str' || info.db[0] === 'id') {
+      if (!info || info.type !== 'str' || info.exact) {
         return res.serverError(400, 'No values for that field');
       }
       if (info.values) { return res.send({ success: true, data: info.values }); }

@@ -1544,17 +1544,25 @@ SPDX-License-Identifier: Apache-2.0
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-magnify" /> Otsi</dt>
         <dd>
-          Otsi konkreetseid ajalookirjeid
-          (toetatud on metamärgid <code>*</code> ja <code>?</code>).
+          Lihttekst, milles pole <code>==</code>, <code>!=</code>, <code>&lt;</code> ega <code>&gt;</code>,
+          leiab ajalookirjed, mille avaldis, kasutaja, API või vaade seda sisaldab.
+          Kõik muu on ajaloo väljade avaldis, näiteks
+          <code>api == /api/sessions &amp;&amp; query.time &gt; 1000</code> või <code>records.filtered == 0</code>.
+          Väljad on <code>user</code>, <code>api</code>, <code>method</code>, <code>page</code>,
+          <code>expression</code>, <code>view</code>, <code>view.expression</code>, <code>query</code>,
+          <code>range</code> (sekundites), <code>query.time</code> (millisekundites), <code>records.returned</code>,
+          <code>records.filtered</code> ja <code>records.total</code>; administraatorid saavad otsida ka välja <code>forced.expression</code> järgi.
+          Ühenda neid operaatoritega <code>&amp;&amp;</code>, <code>||</code>, <code>!</code> ja sulgudega ning võrdle
+          metamärkide <code>*</code> ja <code>?</code>, loendite nagu <code>[GET,POST]</code>, <code>/regex/</code> ja <code>EXISTS!</code> abil;
+          avaldise, vaate ja päringu väljadel ei arvesta <code>*text*</code> suur- ja väiketähti.
+          Väljad ja väärtused täienevad kirjutamise ajal automaatselt ning <v-icon icon="mdi-arrow-expand" /> avab suurema redaktori.
         </dd>
         <dt><v-icon icon="mdi-clock-outline" /> Ajavahemik</dt>
         <dd>Filtreeri ajalugu ajavahemiku järgi, kasutades otsinguriba all olevaid ajajuhtelemente.</dd>
         <dt><v-icon icon="mdi-account-circle" /> Kogu / Minu</dt>
-        <dd>Administraatorid saavad valida, kas näha kõigi ajalugu või ainult enda oma.</dd>
+        <dd>Administraatorid saavad valida, kas näha kõigi ajalugu või ainult enda oma. Otsing, milles on <code>user ==</code> või <code>user !=</code>, valib kasutajad ise, seega on nupp sel ajal välja lülitatud.</dd>
         <dt><v-icon icon="mdi-sort" /> Sortimine</dt>
         <dd>Sordi ajalugu, klõpsates mis tahes veerupäisel.</dd>
-        <dt><v-icon icon="mdi-checkbox-marked" /> Olemasolu</dt>
-        <dd>Veergude Avaldis ja Vaade päistes olevad märkeruudud näitavad ainult neid ajalookirjeid, millel on selle välja väärtus.</dd>
         <dt><v-icon icon="mdi-plus" /> Laienda</dt>
         <dd>Kuvab ajalookirje kohta rohkem teavet.</dd>
         <dt><v-icon icon="mdi-folder-open" /> Ava</dt>

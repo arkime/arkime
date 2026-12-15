@@ -574,7 +574,8 @@ async function changeExpression () {
 }
 
 async function customValues (field, lastToken, operatorToken) {
-  if (/^[[/"]/.test(lastToken)) { return; }
+  // a / may start a regex or a value like /api/sessions, a regex just matches no values
+  if (/^[["]/.test(lastToken)) { return; }
   if (field.values) {
     results.value = findMatch(lastToken, field.values);
     if (results.value) { addExistsItem(lastToken, operatorToken); }

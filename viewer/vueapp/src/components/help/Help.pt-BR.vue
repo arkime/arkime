@@ -1544,17 +1544,25 @@ SPDX-License-Identifier: Apache-2.0
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-magnify" /> Pesquisar</dt>
         <dd>
-          Pesquise itens específicos do histórico
-          (os curingas <code>*</code> e <code>?</code> são aceitos).
+          Texto simples, sem <code>==</code>, <code>!=</code>, <code>&lt;</code> ou <code>&gt;</code>,
+          encontra os itens do histórico cuja expressão, usuário, API ou visualização o contém.
+          Qualquer outra coisa é uma expressão sobre os campos do histórico, por exemplo
+          <code>api == /api/sessions &amp;&amp; query.time &gt; 1000</code> ou <code>records.filtered == 0</code>.
+          Os campos são <code>user</code>, <code>api</code>, <code>method</code>, <code>page</code>,
+          <code>expression</code>, <code>view</code>, <code>view.expression</code>, <code>query</code>,
+          <code>range</code> (segundos), <code>query.time</code> (milissegundos), <code>records.returned</code>,
+          <code>records.filtered</code> e <code>records.total</code>; administradores também podem pesquisar <code>forced.expression</code>.
+          Combine-os com <code>&amp;&amp;</code>, <code>||</code>, <code>!</code> e parênteses, e compare com
+          os curingas <code>*</code> e <code>?</code>, listas como <code>[GET,POST]</code>, <code>/regex/</code> e <code>EXISTS!</code>;
+          nos campos de expressão, visualização e consulta, <code>*text*</code> ignora maiúsculas e minúsculas.
+          Campos e valores são preenchidos automaticamente enquanto você digita, e <v-icon icon="mdi-arrow-expand" /> abre um editor maior.
         </dd>
         <dt><v-icon icon="mdi-clock-outline" /> Intervalo de tempo</dt>
         <dd>Filtre o histórico por um intervalo de tempo usando os controles de tempo abaixo da barra de busca.</dd>
         <dt><v-icon icon="mdi-account-circle" /> Todo / Meu</dt>
-        <dd>Os administradores podem alternar entre ver o histórico de todos e apenas o seu próprio.</dd>
+        <dd>Os administradores podem alternar entre ver o histórico de todos e apenas o seu próprio. Uma pesquisa com <code>user ==</code> ou <code>user !=</code> escolhe os usuários por conta própria, então o botão fica desativado enquanto isso.</dd>
         <dt><v-icon icon="mdi-sort" /> Ordenar</dt>
         <dd>Ordene o histórico clicando em qualquer cabeçalho de coluna.</dd>
-        <dt><v-icon icon="mdi-checkbox-marked" /> Existe</dt>
-        <dd>As caixas de seleção nos cabeçalhos das colunas Expressão e Visualização mostram apenas os itens do histórico que têm um valor para aquele campo.</dd>
         <dt><v-icon icon="mdi-plus" /> Expandir</dt>
         <dd>Exibe mais informações sobre um item do histórico.</dd>
         <dt><v-icon icon="mdi-folder-open" /> Abrir</dt>

@@ -1544,17 +1544,25 @@ SPDX-License-Identifier: Apache-2.0
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-magnify" /> Search</dt>
         <dd>
-          Search for specific history items
-          (<code>*</code> and <code>?</code> wildcards are supported).
+          Plain text, with no <code>==</code>, <code>!=</code>, <code>&lt;</code> or <code>&gt;</code>,
+          finds the history items whose expression, user, API or view contains it.
+          Anything else is an expression of the history fields, for example
+          <code>api == /api/sessions &amp;&amp; query.time &gt; 1000</code> or <code>records.filtered == 0</code>.
+          The fields are <code>user</code>, <code>api</code>, <code>method</code>, <code>page</code>,
+          <code>expression</code>, <code>view</code>, <code>view.expression</code>, <code>query</code>,
+          <code>range</code> (seconds), <code>query.time</code> (milliseconds), <code>records.returned</code>,
+          <code>records.filtered</code> and <code>records.total</code>; admins can also search <code>forced.expression</code>.
+          Combine them with <code>&amp;&amp;</code>, <code>||</code>, <code>!</code> and parentheses, and match with
+          <code>*</code> and <code>?</code> wildcards, lists like <code>[GET,POST]</code>, <code>/regex/</code> and <code>EXISTS!</code>;
+          on the expression, view and query fields <code>*text*</code> ignores case.
+          Fields and values autocomplete as you type, and <v-icon icon="mdi-arrow-expand" /> opens a bigger editor.
         </dd>
         <dt><v-icon icon="mdi-clock-outline" /> Time range</dt>
         <dd>Filter history by a time range using the time controls under the search bar.</dd>
         <dt><v-icon icon="mdi-account-circle" /> All / My</dt>
-        <dd>Admins can switch between seeing everyone's history and only their own.</dd>
+        <dd>Admins can switch between seeing everyone's history and only their own. A search with <code>user ==</code> or <code>user !=</code> picks the users itself, so the button is off while it does.</dd>
         <dt><v-icon icon="mdi-sort" /> Sort</dt>
         <dd>Sort history by clicking any column header.</dd>
-        <dt><v-icon icon="mdi-checkbox-marked" /> Exists</dt>
-        <dd>The checkboxes in the Expression and View column headers only show history items that have a value for that field.</dd>
         <dt><v-icon icon="mdi-plus" /> Expand</dt>
         <dd>Displays more information about a history item.</dd>
         <dt><v-icon icon="mdi-folder-open" /> Open</dt>

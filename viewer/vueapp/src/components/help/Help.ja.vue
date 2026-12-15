@@ -1544,17 +1544,25 @@ SPDX-License-Identifier: Apache-2.0
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-magnify" /> 検索</dt>
         <dd>
-          特定の履歴項目を検索します
-          (<code>*</code> と <code>?</code> のワイルドカードを使用できます)。
+          <code>==</code>、<code>!=</code>、<code>&lt;</code>、<code>&gt;</code> を含まないプレーンテキストは、
+          式、ユーザー、API、またはビューにそのテキストを含む履歴項目を検索します。
+          それ以外は履歴フィールドの式です。例:
+          <code>api == /api/sessions &amp;&amp; query.time &gt; 1000</code> または <code>records.filtered == 0</code>。
+          フィールドは <code>user</code>, <code>api</code>, <code>method</code>, <code>page</code>,
+          <code>expression</code>, <code>view</code>, <code>view.expression</code>, <code>query</code>,
+          <code>range</code> (秒)、<code>query.time</code> (ミリ秒)、<code>records.returned</code>、
+          <code>records.filtered</code>、<code>records.total</code> です。管理者は <code>forced.expression</code> も検索できます。
+          <code>&amp;&amp;</code>、<code>||</code>、<code>!</code> と括弧で組み合わせ、
+          <code>*</code> と <code>?</code> のワイルドカード、<code>[GET,POST]</code> のようなリスト、<code>/regex/</code>、<code>EXISTS!</code> で照合します。
+          式、ビュー、クエリのフィールドでは <code>*text*</code> は大文字と小文字を区別しません。
+          入力中にフィールドと値が自動補完され、<v-icon icon="mdi-arrow-expand" /> で大きなエディターが開きます。
         </dd>
         <dt><v-icon icon="mdi-clock-outline" /> 時間範囲</dt>
         <dd>検索バーの下にある時間のコントロールを使って、履歴を時間範囲で絞り込みます。</dd>
         <dt><v-icon icon="mdi-account-circle" /> すべて / 自分</dt>
-        <dd>管理者は、全員の履歴を表示するか、自分の履歴だけを表示するかを切り替えられます。</dd>
+        <dd>管理者は、全員の履歴を表示するか、自分の履歴だけを表示するかを切り替えられます。<code>user ==</code> または <code>user !=</code> を含む検索ではユーザーを検索自体が選ぶため、その間はボタンが無効になります。</dd>
         <dt><v-icon icon="mdi-sort" /> ソート</dt>
         <dd>任意の列ヘッダーをクリックして、履歴をソートします。</dd>
-        <dt><v-icon icon="mdi-checkbox-marked" /> 存在</dt>
-        <dd>式とビューの列ヘッダーにあるチェックボックスをオンにすると、そのフィールドに値がある履歴項目だけが表示されます。</dd>
         <dt><v-icon icon="mdi-plus" /> 展開</dt>
         <dd>履歴項目の詳しい情報を表示します。</dd>
         <dt><v-icon icon="mdi-folder-open" /> 開く</dt>

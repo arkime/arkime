@@ -1544,17 +1544,25 @@ SPDX-License-Identifier: Apache-2.0
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-magnify" /> 搜索</dt>
         <dd>
-          搜索特定的历史记录项
-          （支持 <code>*</code> 和 <code>?</code> 通配符）。
+          不含 <code>==</code>、<code>!=</code>、<code>&lt;</code> 或 <code>&gt;</code> 的纯文本，
+          会查找表达式、用户、API 或视图中包含该文本的历史记录项。
+          其他输入都是历史字段的表达式，例如
+          <code>api == /api/sessions &amp;&amp; query.time &gt; 1000</code> 或 <code>records.filtered == 0</code>。
+          字段有 <code>user</code>, <code>api</code>, <code>method</code>, <code>page</code>,
+          <code>expression</code>, <code>view</code>, <code>view.expression</code>, <code>query</code>,
+          <code>range</code>（秒）、<code>query.time</code>（毫秒）、<code>records.returned</code>、
+          <code>records.filtered</code> 和 <code>records.total</code>；管理员还可以搜索 <code>forced.expression</code>。
+          可以用 <code>&amp;&amp;</code>、<code>||</code>、<code>!</code> 和括号组合，
+          并使用 <code>*</code> 和 <code>?</code> 通配符、<code>[GET,POST]</code> 这样的列表、<code>/regex/</code> 和 <code>EXISTS!</code> 进行匹配；
+          在表达式、视图和查询字段上，<code>*text*</code> 不区分大小写。
+          输入时会自动补全字段和值，<v-icon icon="mdi-arrow-expand" /> 会打开更大的编辑器。
         </dd>
         <dt><v-icon icon="mdi-clock-outline" /> 时间范围</dt>
         <dd>使用搜索栏下方的时间控件，按时间范围筛选历史记录。</dd>
         <dt><v-icon icon="mdi-account-circle" /> 全部 / 我的</dt>
-        <dd>管理员可以在查看所有人的历史记录和仅查看自己的历史记录之间切换。</dd>
+        <dd>管理员可以在查看所有人的历史记录和仅查看自己的历史记录之间切换。包含 <code>user ==</code> 或 <code>user !=</code> 的搜索会自行选择用户，因此此时该按钮不可用。</dd>
         <dt><v-icon icon="mdi-sort" /> 排序</dt>
         <dd>点击任意列标题可对历史记录排序。</dd>
-        <dt><v-icon icon="mdi-checkbox-marked" /> 存在</dt>
-        <dd>“表达式”和“视图”列标题中的复选框用于只显示该字段有值的历史记录项。</dd>
         <dt><v-icon icon="mdi-plus" /> 展开</dt>
         <dd>显示有关某个历史记录项的更多信息。</dd>
         <dt><v-icon icon="mdi-folder-open" /> 打开</dt>

@@ -1544,17 +1544,25 @@ SPDX-License-Identifier: Apache-2.0
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-magnify" /> 검색</dt>
         <dd>
-          특정 기록 항목을 검색합니다
-          (<code>*</code> 및 <code>?</code> 와일드카드가 지원됩니다).
+          <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&gt;</code>가 없는 일반 텍스트는
+          표현식, 사용자, API 또는 뷰에 해당 텍스트가 포함된 기록 항목을 찾습니다.
+          그 외에는 기록 필드에 대한 표현식입니다. 예:
+          <code>api == /api/sessions &amp;&amp; query.time &gt; 1000</code> 또는 <code>records.filtered == 0</code>.
+          필드는 <code>user</code>, <code>api</code>, <code>method</code>, <code>page</code>,
+          <code>expression</code>, <code>view</code>, <code>view.expression</code>, <code>query</code>,
+          <code>range</code> (초), <code>query.time</code> (밀리초), <code>records.returned</code>,
+          <code>records.filtered</code>, <code>records.total</code>이며, 관리자는 <code>forced.expression</code>도 검색할 수 있습니다.
+          <code>&amp;&amp;</code>, <code>||</code>, <code>!</code> 및 괄호로 조합하고,
+          <code>*</code> 및 <code>?</code> 와일드카드, <code>[GET,POST]</code> 같은 목록, <code>/regex/</code>, <code>EXISTS!</code>로 일치시킵니다.
+          표현식, 뷰, 쿼리 필드에서 <code>*text*</code>는 대소문자를 구분하지 않습니다.
+          입력하는 동안 필드와 값이 자동 완성되며, <v-icon icon="mdi-arrow-expand" />은 더 큰 편집기를 엽니다.
         </dd>
         <dt><v-icon icon="mdi-clock-outline" /> 시간 범위</dt>
         <dd>검색창 아래의 시간 컨트롤을 사용하여 시간 범위로 기록을 필터링합니다.</dd>
         <dt><v-icon icon="mdi-account-circle" /> 모든 기록 / 내 기록</dt>
-        <dd>관리자는 모든 사용자의 기록 보기와 자신의 기록만 보기 사이를 전환할 수 있습니다.</dd>
+        <dd>관리자는 모든 사용자의 기록 보기와 자신의 기록만 보기 사이를 전환할 수 있습니다. <code>user ==</code> 또는 <code>user !=</code>가 있는 검색은 사용자를 직접 선택하므로 그동안 버튼이 비활성화됩니다.</dd>
         <dt><v-icon icon="mdi-sort" /> 정렬</dt>
         <dd>열 헤더를 클릭하여 기록을 정렬합니다.</dd>
-        <dt><v-icon icon="mdi-checkbox-marked" /> 존재 여부</dt>
-        <dd>표현식 및 뷰 열 헤더의 체크박스는 해당 필드에 값이 있는 기록 항목만 표시합니다.</dd>
         <dt><v-icon icon="mdi-plus" /> 펼치기</dt>
         <dd>기록 항목에 대한 자세한 정보를 표시합니다.</dd>
         <dt><v-icon icon="mdi-folder-open" /> 열기</dt>

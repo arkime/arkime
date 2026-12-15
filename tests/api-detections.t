@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # The detections APIs, on the records tests/detections raised while tests.pl loaded the test pcaps
-use Test::More tests => 64;
+use Test::More tests => 77;
 use ArkimeTest;
 use JSON;
 use URI::Escape;
@@ -44,6 +44,23 @@ is(search($loaded, "scope == src")->{recordsFiltered}, 10 + ($lua ? 8 : 0), "sea
 is(search($loaded, "ip.dst == 10.180.156.249 && rule == test.py-old-tls")->{data}->[0]->{seen}->{count}, 3, "search: repeats are counted, not new records");
 is(search("$loaded&status=new")->{recordsFiltered}, $total, "search: all start new");
 like(search($loaded, "constructor == 1")->{text}, qr/Unknown field constructor/, "search: an Object property name isn't a field");
+
+# Each kind of expression on whatever db the records are in, a field == and != split the records
+sub count { return search($loaded, $_[0])->{recordsFiltered}; }
+my $testRules = $records{"test.snmp-public"} + $records{"test.telnet"} + $records{"test.py-old-tls"} + ($lua ? 8 : 0);
+is(count("rule == /test\\..*/"), $testRules, "search: regex");
+is(count("rule == test.*"), $testRules, "search: wildcard");
+is(count("rule.name == *TELNET*"), 1, "search: text contains, case ignored");
+is(count("rule == [test.telnet,test.snmp-public]"), 11, "search: list");
+is(count("rule == test.telnet || rule == test.snmp-public"), 11, "search: or");
+is(count("ruleset == test && !(rule == test.py-old-tls)"), $testRules - 13, "search: not");
+is(count("rule != [test.telnet,test.snmp-public]"), $total - 11, "search: not a list");
+is(count("ip == 10.0.0.0/8") + count("ip != 10.0.0.0/8"), $total, "search: cidr == and != split the records");
+cmp_ok(count("ip == 10.0.0.0/8"), '>', 0, "search: cidr matches");
+is(count("port == 53") + count("port != 53"), $total, "search: two field port == and != split the records");
+is(count("vulnerability == EXISTS!") + count("vulnerability != EXISTS!"), $total, "search: exists and not exists split the records");
+cmp_ok(count("vulnerability == EXISTS!"), '>=', 7, "search: exists");
+is(count("count > 1") + count("count <= 1"), $total, "search: > and <= split the records");
 
 ### By rule
 $json = viewerGet("/api/detections/rules?$loaded");

@@ -194,7 +194,7 @@ class ESCollection extends ArkimeDb.Collection {
 
   async deleteWhere (where, { cluster } = {}) {
     const { body } = await this.#client.deleteByQuery({
-      index: this.#index, body: { query: compile(where, this.options.es?.dateFormats) }, refresh: true, conflicts: 'proceed', cluster
+      index: this.#index, body: { query: compile(where, this.options.es) }, refresh: true, conflicts: 'proceed', cluster
     });
     return body.deleted;
   }
@@ -202,14 +202,14 @@ class ESCollection extends ArkimeDb.Collection {
   // The search body find sends, so validators like esProxy's can be tested against it
   searchBody ({ where, sort, from = 0, size, fields } = {}) {
     const body = {
-      query: compile(where, this.options.es?.dateFormats),
+      query: compile(where, this.options.es),
       from,
       size: size ?? 1000,
       track_total_hits: true
     };
     const sortList = ArkimeDb.sortList(sort);
     // One field goes as an object like the rest of viewer sends, multies only re-sorts arrays
-    const sorts = sortList.map(([field, order]) => ({ [field === 'id' ? '_id' : field]: { order, missing: '_last' } }));
+    const sorts = sortList.map(([field, order]) => ({ [field === 'id' ? '_id' : keywordField(this.options.es, field)]: { order, missing: '_last' } }));
     if (sorts.length === 1) {
       body.sort = sorts[0];
     } else if (sorts.length > 1) {
@@ -263,7 +263,7 @@ class ESCollection extends ArkimeDb.Collection {
 
   async count (where, { cluster } = {}) {
     try {
-      const { body } = await this.#client.count({ index: this.#index, body: { query: compile(where, this.options.es?.dateFormats) }, ignore_unavailable: true, cluster });
+      const { body } = await this.#client.count({ index: this.#index, body: { query: compile(where, this.options.es) }, ignore_unavailable: true, cluster });
       return body.count;
     } catch (err) {
       if (err.meta?.statusCode === 404) { return 0; }
@@ -305,9 +305,9 @@ class ESCollection extends ArkimeDb.Collection {
     const { body } = await this.#client.search({
       index: this.#index,
       body: {
-        query: compile(where, this.options.es?.dateFormats),
+        query: compile(where, this.options.es),
         size: 0,
-        aggregations: { groups: { terms: { field: groupBy === 'id' ? '_id' : ArkimeDb.checkField(groupBy), size }, aggregations: aggs } }
+        aggregations: { groups: { terms: { field: groupBy === 'id' ? '_id' : keywordField(this.options.es, ArkimeDb.checkField(groupBy)), size }, aggregations: aggs } }
       },
       rest_total_hits_as_int: true,
       cluster
@@ -418,48 +418,62 @@ function wildcardEscape (str) {
   return String(str).replace(/[\\*?]/g, '\\$&');
 }
 
-// dateFormats: { field: format }, ES reads a number in a date range as epoch millis unless told the format
-function compileOp (field, op, c, dateFormats) {
+// es is the collection's es options:
+//   dateFormats: { field: format }, ES reads a number in a date range as epoch millis unless told the format
+//   keywordFields: { field: keywordField }, a text field (like one ES mapped dynamically) is matched,
+//     sorted and grouped on its keyword copy, so == and wildcards see the whole value and not its words
+function keywordField (es, field) {
+  return Object.hasOwn(es?.keywordFields ?? {}, field) ? es.keywordFields[field] : field;
+}
+
+function compileOp (field, op, c, es) {
   const f = esField(field);
+  const k = keywordField(es, f);
   switch (op) {
-  case '$eq': return field === 'id' ? { ids: { values: [c] } } : { term: { [f]: c } };
-  case '$ne': return { bool: { must_not: [compileOp(field, '$eq', c)] } };
-  case '$in': return field === 'id' ? { ids: { values: c } } : { terms: { [f]: c } };
-  case '$nin': return { bool: { must_not: [compileOp(field, '$in', c)] } };
+  case '$eq': return field === 'id' ? { ids: { values: [c] } } : { term: { [k]: c } };
+  case '$ne': return { bool: { must_not: [compileOp(field, '$eq', c, es)] } };
+  case '$in': return field === 'id' ? { ids: { values: c } } : { terms: { [k]: c } };
+  case '$nin': return { bool: { must_not: [compileOp(field, '$in', c, es)] } };
   case '$exists': return c ? { exists: { field: f } } : { bool: { must_not: [{ exists: { field: f } }] } };
   case '$gt': case '$gte': case '$lt': case '$lte': {
     const range = { [op.slice(1)]: c };
-    if (dateFormats?.[field]) { range.format = dateFormats[field]; }
+    if (es?.dateFormats?.[field]) { range.format = es.dateFormats[field]; }
     return { range: { [f]: range } };
   }
-  case '$contains': return { wildcard: { [f]: { value: `*${wildcardEscape(c)}*` } } };
-  case '$icontains': return { wildcard: { [f]: { value: `*${wildcardEscape(c)}*`, case_insensitive: true } } };
-  case '$prefix': return { prefix: { [f]: c } };
+  case '$contains': case '$icontains': {
+    const wildcard = { value: `*${wildcardEscape(c)}*` };
+    if (op === '$icontains') { wildcard.case_insensitive = true; }
+    if (k === f) { return { wildcard: { [f]: wildcard } }; }
+    // The keyword copy has no value past its ignore_above (256), so a long one is found
+    // by a word of its text, which ES keeps lower case
+    return { bool: { should: [{ wildcard: { [k]: wildcard } }, { wildcard: { [f]: { ...wildcard } } }], minimum_should_match: 1 } };
+  }
+  case '$prefix': return { prefix: { [k]: c } };
   case '$wildcard':
     if (field === 'id') { throw new Error('$wildcard is not supported on id'); }
-    return { wildcard: { [f]: { value: String(c) } } };
+    return { wildcard: { [k]: { value: String(c) } } };
   case '$regex':
     if (field === 'id') { throw new Error('$regex is not supported on id'); }
-    return { regexp: { [f]: { value: String(c) } } };
+    return { regexp: { [k]: { value: String(c) } } };
   // The field must be mapped as ip, which takes a cidr in a term
   case '$cidr': return { term: { [f]: String(c) } };
   }
 }
 
-function compile (where, dateFormats) {
+function compile (where, es) {
   if (!where) { return { match_all: {} }; }
   const filter = [];
   for (const [key, cond] of Object.entries(where)) {
     if (key === '$or') {
-      filter.push(cond.length ? { bool: { should: cond.map(w => compile(w, dateFormats)), minimum_should_match: 1 } } : { match_none: {} });
+      filter.push(cond.length ? { bool: { should: cond.map(w => compile(w, es)), minimum_should_match: 1 } } : { match_none: {} });
     } else if (key === '$and') {
-      filter.push(...cond.map(w => compile(w, dateFormats)));
+      filter.push(...cond.map(w => compile(w, es)));
     } else if (key === '$not') {
-      filter.push({ bool: { must_not: [compile(cond, dateFormats)] } });
+      filter.push({ bool: { must_not: [compile(cond, es)] } });
     } else {
       ArkimeDb.checkField(key);
       for (const [op, c] of ArkimeDb.condOps(cond)) {
-        filter.push(compileOp(key, op, c, dateFormats));
+        filter.push(compileOp(key, op, c, es));
       }
     }
   }
@@ -471,7 +485,8 @@ function decompileOne (type, clause) {
   const entries = Object.entries(clause ?? {});
   if (entries.length !== 1) { throw new Error(`Unsupported ${type} query`); }
   const [f, spec] = entries[0];
-  const field = f === '_id' ? 'id' : f;
+  // a keywordFields copy is the field itself in the other backends, no collection stores a .keyword field
+  const field = f === '_id' ? 'id' : f.replace(/\.keyword$/, '');
   const value = (spec !== null && typeof spec === 'object' && !Array.isArray(spec)) ? spec.value : spec;
 
   switch (type) {
