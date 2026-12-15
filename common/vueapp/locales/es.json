@@ -2934,7 +2934,19 @@
       "noConfigErr": "La configuración de WISE no existe. ¡Guarde la configuración antes que el archivo!",
       "saveFileErr": "Error al guardar el archivo de fuente de WISE para {source}.",
       "fetchDisplayErr": "Error al obtener la visualización de la fuente de WISE.",
-      "display": "Mostrar"
+      "display": "Mostrar",
+      "lockedSection": "Estos ajustes solo se pueden cambiar en el archivo de configuración del servidor WISE.",
+      "trust": {
+        "lockedSection": "La sección {section} solo se puede cambiar en el archivo de configuración, no desde la página web: {keys}",
+        "retypeSecret": "La sección {section} tiene un host nuevo, así que escriba {keys} de nuevo",
+        "notAbsolute": "Sección {section} {key}: {value} debe ser una ruta absoluta",
+        "dotDot": "Sección {section} {key}: {value} no puede contener ..",
+        "untrustedDir": "Sección {section} {key}: {value} no está en un directorio del archivo de confianza de WISE",
+        "deniedPath": "Sección {section} {key}: {value} es un directorio de código de Arkime, el archivo de configuración o el archivo de confianza",
+        "noHost": "Sección {section} {key}: {value} no tiene host",
+        "untrustedHost": "Sección {section} {key}: {value} no es un host del archivo de confianza de WISE",
+        "badValue": "Sección {section} {key}: {value} no es un valor válido"
+      }
     },
     "query": {
       "source": "Fuente",

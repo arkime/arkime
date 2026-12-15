@@ -211,7 +211,7 @@ exports.initSource = function (api) {
     displayable: true,
     fields: [
       { name: 'key', password: true, required: true, help: 'The API key' },
-      { name: 'host', required: true, help: 'Server hostname location' }
+      { name: 'host', kind: 'host', required: true, help: 'Server hostname location' }
     ]
   });
 

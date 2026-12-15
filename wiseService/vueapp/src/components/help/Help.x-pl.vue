@@ -195,14 +195,18 @@ SPDX-License-Identifier: Apache-2.0
         orfay angeschay otay ebay avedsay omfray isthay agepay, andway ouyay ustmay enterway ethay onfigcay inpay odecay
         everyway imetay ouyay akemay a angechay. Isthay ancay ebay oundfay inway ethay ogslay eatedcray
         enwhay unningray WISE. Ooklay orfay <code>IMPORTANT - Config pin code is</code>
+        <br>
+        A ewnay orway angedchay urlway, osthay orway ilefay athpay ustmay ebay istedlay inway ethay usttray ilefay,
+        <code>/opt/arkime/etc/wise.webconfig.yml</code>, orway ethay ilefay ivengay ithway <code>--webconfig-trust</code>.
+        Ithoutway ethay ilefay onlyway ocalhostlay andway <code>/opt/arkime/etc/wise</code> areway ustedtray.
       </p>
 
       <h6 id="configWiseService">
         Onfiguringcay WISE Ervicesay
       </h6>
       <p>
-        Ethay wiseService abtay allowsway ouyay otay onfigurecay ouryay WISE ervicesay.
-        Ouyay ancay useway isthay ooltay insteadway ofway editingway ethay WISE onfigcay ilefay byay andhay.
+        Ethay wiseService abtay owsshay ethay ettingssay ofway ouryay WISE ervicesay.
+        Eythay ancay onlyway ebay angedchay inway ethay WISE onfigcay ilefay, otnay omfray isthay agepay.
       </p>
 
       <h6 id="configCache">

@@ -2934,7 +2934,19 @@
       "noConfigErr": "WISE 配置不存在。请先保存配置再保存文件！",
       "saveFileErr": "保存 {source} 的 WISE 源文件时出错。",
       "fetchDisplayErr": "从 WISE 获取源显示时出错。",
-      "display": "显示"
+      "display": "显示",
+      "lockedSection": "这些设置只能在 WISE 服务器上的配置文件中更改。",
+      "trust": {
+        "lockedSection": "部分 {section} 只能在配置文件中更改，不能在网页上更改：{keys}",
+        "retypeSecret": "部分 {section} 的主机已更改，请重新输入 {keys}",
+        "notAbsolute": "部分 {section} {key}：{value} 必须是绝对路径",
+        "dotDot": "部分 {section} {key}：{value} 中不能包含 ..",
+        "untrustedDir": "部分 {section} {key}：{value} 不在 WISE 信任文件列出的目录中",
+        "deniedPath": "部分 {section} {key}：{value} 是 Arkime 代码目录、配置文件或信任文件",
+        "noHost": "部分 {section} {key}：{value} 没有主机",
+        "untrustedHost": "部分 {section} {key}：{value} 不是 WISE 信任文件列出的主机",
+        "badValue": "部分 {section} {key}：{value} 不是有效值"
+      }
     },
     "query": {
       "source": "源",

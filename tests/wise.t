@@ -1,5 +1,5 @@
 # WISE tests
-use Test::More tests => 213;
+use Test::More tests => 244;
 use ArkimeTest;
 use Cwd;
 use URI::Escape;
@@ -453,7 +453,7 @@ eq_or_diff($wise, '[]', "sourceip doesn't send private IPs");
 
 # Sources
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/sources")->content;
-eq_or_diff($wise, '["databricks:test","fieldactions:test","file:domain","file:email","file:ip","file:ipcsv","file:ipjson","file:ipjsonl","file:ipjsonnested","file:ja3","file:mac","file:md5","file:sha256","file:url","misp:api","misp:test","reversedns","sourceip","splunk:test","url:aws-ips","url:gcloud-ips4","url:gcloud-ips6","urlapi:mtls","urlapi:test","valueactions:test"]',"/sources");
+eq_or_diff($wise, '["databricks:test","fieldactions:test","file:code","file:domain","file:email","file:ip","file:ipcsv","file:ipjson","file:ipjsonl","file:ipjsonnested","file:ja3","file:mac","file:md5","file:sha256","file:url","misp:api","misp:test","reversedns","sourceip","splunk:test","url:aws-ips","url:gcloud-ips4","url:gcloud-ips6","urlapi:mtls","urlapi:test","valueactions:test"]',"/sources");
 
 # Types
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/types")->content;
@@ -633,6 +633,79 @@ eq_or_diff($wise, '{"success":false,"text":"Unknown section type __proto__"}');
 $wise = $ArkimeTest::userAgent->put("http://$ArkimeTest::host:8081/config/save", Content => to_json({config => {"constructor:test" => {"type" => "ip"}}, configCode => "thecode"}), "Content-Type" => "application/json;charset=UTF-8")->content;
 eq_or_diff($wise, '{"success":false,"text":"Unknown section type constructor"}');
 
+#### Web config trust, tests/wise.webconfig.yml trusts /tmp/arkime-wise-trust
+my $trustDir = "/tmp/arkime-wise-trust";
+system("rm -rf $trustDir; mkdir -p $trustDir");
+symlink(getcwd() . "/../common", "$trustDir/linkcommon");
+symlink(getcwd(), "$trustDir/linkdata");
+
+# Save $config with a change made by $change
+sub wiseSave {
+    my ($change) = @_;
+    my $c = from_json(to_json($config));
+    $change->($c);
+    return from_json($ArkimeTest::userAgent->put("http://$ArkimeTest::host:8081/config/save", Content => to_json({config => $c, configCode => "thecode"}), "Content-Type" => "application/json;charset=UTF-8")->content);
+}
+my $wouldSave = {success => JSON::true, text => "Would save, but regressionTests"};
+
+# Only the config file can change wiseService and cache
+eq_or_diff(wiseSave(sub { $_[0]->{wiseService}->{authMode} = "anonymous"; }), {success => JSON::false, text => "Section wiseService can only be changed in the config file, not from the web page: authMode", i18n => "wise.config.trust.lockedSection", i18nParams => {section => "wiseService", keys => "authMode"}}, "authMode is locked");
+is(wiseSave(sub { $_[0]->{wiseService}->{sourcePath} = "$trustDir/"; })->{i18n}, "wise.config.trust.lockedSection", "sourcePath is locked");
+eq_or_diff(wiseSave(sub { delete $_[0]->{wiseService}; }), $wouldSave, "wiseService can't be removed, it is kept");
+
+# cache can change, with its hosts and paths checked
+eq_or_diff(wiseSave(sub { $_[0]->{cache}->{type} = "redis"; }), $wouldSave, "cache type can change");
+is(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis://evil.example:6379/0"; })->{i18n}, "wise.config.trust.untrustedHost", "cache redis host");
+eq_or_diff(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis://cache.trusted.example:6379/0"; }), $wouldSave, "cache trusted redis host");
+is(wiseSave(sub { $_[0]->{cache}->{type} = "lmdb"; $_[0]->{cache}->{lmdbDir} = "/var/tmp/lmdb"; })->{i18n}, "wise.config.trust.untrustedDir", "cache lmdbDir");
+is(wiseSave(sub { $_[0]->{cache}->{type} = "sqlite"; $_[0]->{cache}->{sqliteFile} = "$trustDir/../cache.db"; })->{i18n}, "wise.config.trust.dotDot", "cache sqliteFile");
+
+# Paths must be absolute, without .., in a trusted directory and not lead into Arkime code
+eq_or_diff(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/new.csv", type => "ip"}; }), $wouldSave, "new file in trusted dir");
+ok(-f "$trustDir/new.csv", "new file created");
+unlink("$trustDir/new.csv");
+eq_or_diff(wiseSave(sub { $_[0]->{"file:new"} = {file => "/etc/passwd", type => "ip"}; }), {success => JSON::false, text => "Section file:new file: /etc/passwd is not in a directory listed in the WISE trust file", i18n => "wise.config.trust.untrustedDir", i18nParams => {section => "file:new", key => "file", value => "/etc/passwd"}}, "file outside trusted dirs");
+is(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/../arkime-wise-trust/x.csv", type => "ip"}; })->{i18n}, "wise.config.trust.dotDot", "file with ..");
+is(wiseSave(sub { $_[0]->{"file:new"} = {file => "../tests/ip.wise", type => "ip"}; })->{i18n}, "wise.config.trust.notAbsolute", "relative file");
+is(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/linkcommon/auth.js", type => "ip"}; })->{i18n}, "wise.config.trust.deniedPath", "file linked into common");
+eq_or_diff(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/linkdata/ip.wise", type => "ip"}; }), $wouldSave, "file linked into trusted dir");
+is(wiseSave(sub { $_[0]->{"file:ip"}->{file} = "/etc/hosts"; })->{i18n}, "wise.config.trust.untrustedDir", "changed file of existing source");
+
+# Hosts must be listed, the unchanged url:aws-ips host isn't and still saves above
+eq_or_diff(wiseSave(sub { $_[0]->{"url:new"} = {url => "https://localhost.evil.com/x", type => "ip"}; }), {success => JSON::false, text => "Section url:new url: localhost.evil.com is not a host listed in the WISE trust file", i18n => "wise.config.trust.untrustedHost", i18nParams => {section => "url:new", key => "url", value => "localhost.evil.com"}}, "localhost prefix isn't localhost");
+is(wiseSave(sub { $_[0]->{"url:new"} = {url => "http://evil.example\\\@localhost/", type => "ip"}; })->{i18nParams}->{value}, "evil.example", "backslash ends the host");
+eq_or_diff(wiseSave(sub { $_[0]->{"url:new"} = {url => "https://feed.trusted.example/x.json", type => "ip"}; }), $wouldSave, "trusted domain");
+eq_or_diff(wiseSave(sub { $_[0]->{"url:new"} = {url => "http://10.10.3.4/x.json", type => "ip"}; }), $wouldSave, "trusted CIDR");
+is(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://evil.example"; })->{i18n}, "wise.config.trust.untrustedHost", "changed url of existing source");
+is(wiseSave(sub { $_[0]->{"splunk:test"}->{host} = "evil.example"; })->{i18n}, "wise.config.trust.untrustedHost", "changed host of existing source");
+
+# A hidden secret is never sent to a new host
+eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://other.trusted.example"; }), {success => JSON::false, text => "Section misp:test has a new host, so type key again", i18n => "wise.config.trust.retypeSecret", i18nParams => {section => "misp:test", keys => "key"}}, "new host needs the key again");
+eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://other.trusted.example"; $_[0]->{"misp:test"}->{key} = "newkey"; }), $wouldSave, "new host with the key typed");
+eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{insecure} = "false"; }), $wouldSave, "insecure change on a trusted host");
+
+# The page can't view or save a source file in an Arkime code directory
+is(from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/source/file:code/get")->content)->{i18n}, "wise.config.trust.deniedPath", "view source file in code dir");
+is(from_json($ArkimeTest::userAgent->put("http://$ArkimeTest::host:8081/source/file:code/put", Content => to_json({raw => "x", configCode => "thecode"}), "Content-Type" => "application/json;charset=UTF-8")->content)->{i18n}, "wise.config.trust.deniedPath", "save source file in code dir");
+
+# Saving a source file needs the config code
+my $ipRaw = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/source/file:ip/get")->content)->{raw};
+eq_or_diff($ArkimeTest::userAgent->put("http://$ArkimeTest::host:8081/source/file:ip/put", Content => to_json({raw => $ipRaw}), "Content-Type" => "application/json;charset=UTF-8")->content, '{"success":false,"text":"Not authorized, check log file"}', "source file save without code");
+eq_or_diff($ArkimeTest::userAgent->put("http://$ArkimeTest::host:8081/source/file:ip/put", Content => to_json({raw => $ipRaw, configCode => "thecode"}), "Content-Type" => "application/json;charset=UTF-8")->content, '{"success":true,"text":"Saved"}', "source file save with code");
+
+# Every url, host or file setting a source has must say which it is, so it is checked
+my $defs = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/config/defs")->content);
+my @noKind;
+foreach my $def (sort keys %{$defs}) {
+    next if $defs->{$def}->{webLocked};
+    foreach my $field (@{$defs->{$def}->{fields}}) {
+        next if $field->{name} =~ /^(keyPath|arrayPath|path)$/;
+        push(@noKind, "$def.$field->{name}") if ($field->{name} =~ /(url|host|file|dir|servers|endpoint|path)$/i && !$field->{kind});
+    }
+}
+eq_or_diff(\@noKind, [], "url, host and file settings have a kind");
+system("rm -rf $trustDir");
+
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/source/file:ip/get")->content;
 is($wise, '{"success":true,"raw":"10.0.0.3;tags=wisebyip1;irc.channel=wisebyip1channel;email.x-priority=999;asset=wtest1\\n192.168.177.160;tags=wisebyip2;mysql.ver=wisebyip2mysqlversion;test.ip=21.21.21.21;asset=wtest2\\n128.128.128.0/24;tags=wisebyip2;mysql.ver=wisebyip2mysqlversion;test.ip=21.21.21.21;asset=wtest3\\nfe80::211:25ff:fe82:95b5;tags=wisebyip3;mysql.ver=wisebyip3mysqlversion;test.ip=22.22.22.22;asset=wtest4\\n"}');
 
@@ -658,3 +731,10 @@ eq_or_diff($wise, from_json('[{"field":"cloud.service","len":3,"value":"ec2"}, {
 
 #$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/url:azure-ips/ip/4.232.106.88")->content);
 #eq_or_diff($wise, from_json('[{"value":"actiongroup.italynorth","field":"cloud.service","len":22},{"field":"cloud.region","value":"italynorth","len":10}]'));
+
+# The config code has an attempt limit, after 10 wrong codes even the right one is refused for a while
+for (my $i = 0; $i < 10; $i++) {
+    $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/regressionTests/checkCode", Content => '{"configCode": "wrong"}', "Content-Type" => "application/json;charset=UTF-8");
+}
+$wise = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/regressionTests/checkCode", Content => '{"configCode": "thecode"}', "Content-Type" => "application/json;charset=UTF-8")->content;
+eq_or_diff($wise, '{"success":false,"text":"Too many attempts, try again later"}', "config code attempt limit");

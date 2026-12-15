@@ -20,6 +20,7 @@ const Locales = require('../common/locales');
 const Banner = require('../common/banner');
 const ViewConfig = require('../common/viewConfig');
 const WISESource = require('./wiseSource.js');
+const WebConfigTrust = require('./webconfigTrust.js');
 const cluster = require('cluster');
 const cryptoLib = require('crypto');
 const favicon = require('serve-favicon');
@@ -48,6 +49,7 @@ const internals = {
       description: 'General settings that apply to WISE and all wise sources',
       singleton: true,
       service: true,
+      webLocked: true, // only the config file can change these
       fields: [
         { name: 'port', required: false, regex: '^[0-9]+$', help: 'Port that the wiseService runs on. Defaults to 8081' },
         { name: 'keyFile', required: false, help: 'Path to PEM encoded key file' },
@@ -78,10 +80,11 @@ const internals = {
       fields: [
         { name: 'type', required: false, regex: '^(memory|redis|memcached|lmdb|sqlite)$', help: 'Where to cache results: memory (default), redis, memcached, lmdb, sqlite' },
         { name: 'cacheSize', required: false, help: 'How many elements to cache in memory. Defaults to 100000' },
-        { name: 'redisURL', password: true, required: false, ifField: 'type', ifValue: 'redis', help: 'Format is redis://[:password@]host:port/db-number, redis-sentinel://[[sentinelPassword]:[password]@]host[:port]/redis-name/db-number, or redis-cluster://[:password@]host:port/db-number' },
+        { name: 'redisURL', kind: 'url', password: true, required: false, ifField: 'type', ifValue: 'redis', help: 'Format is redis://[:password@]host:port/db-number, redis-sentinel://[[sentinelPassword]:[password]@]host[:port]/redis-name/db-number, or redis-cluster://[:password@]host:port/db-number' },
         { name: 'redisFormat', required: false, ifField: 'type', ifValue: 'redis', help: 'Use 2 (default) if WISE 2.x & WISE 3.x in use or 3 if just WISE 3.x', regex: '[23]' },
-        { name: 'memcachedURL', password: true, required: false, ifField: 'type', ifValue: 'memcached', help: 'Format is memcached://[user:pass@]server1[:11211],[user:pass@]server2[:11211],...' },
-        { name: 'lmdbDir', password: false, required: false, ifField: 'type', ifValue: 'lmdb', help: 'Directory for lmdb cache' }
+        { name: 'memcachedURL', kind: 'url', password: true, required: false, ifField: 'type', ifValue: 'memcached', help: 'Format is memcached://[user:pass@]server1[:11211],[user:pass@]server2[:11211],...' },
+        { name: 'lmdbDir', kind: 'path', password: false, required: false, ifField: 'type', ifValue: 'lmdb', help: 'Directory for lmdb cache' },
+        { name: 'sqliteFile', kind: 'path', required: false, ifField: 'type', ifValue: 'sqlite', help: 'File for the sqlite cache' }
       ]
     }
   },
@@ -93,6 +96,7 @@ const internals = {
   valueActions: new Map(),
   workers: 1,
   webconfig: false,
+  webconfigTrust: undefined, // --webconfig-trust file, else INSTALLDIR/etc/wise.webconfig.yml
   configCode: undefined, // only set by --webcode, otherwise TOTP is the only way in
   startTime: Date.now()
 };
@@ -124,6 +128,9 @@ function processArgs (argv) {
       internals.configCode = argv[i];
     } else if (argv[i] === '--webconfig') {
       internals.webconfig = true;
+    } else if (argv[i] === '--webconfig-trust') {
+      i++;
+      internals.webconfigTrust = argv[i];
     } else if (argv[i] === '--workers') {
       i++;
       internals.workers = +argv[i];
@@ -135,6 +142,7 @@ function processArgs (argv) {
       console.log('  -o <section>.<key>=<value>  Override the config file');
       console.log('  --debug                     Increase debug level, multiple are supported');
       console.log('  --webconfig                 Allow the config to be edited from web page');
+      console.log('  --webconfig-trust <file>    Hosts and directories the web page may use, default INSTALLDIR/etc/wise.webconfig.yml');
       console.log('  --webcode <code>            Shared pin code for config changes, otherwise each user needs TOTP');
       console.log('  --workers <num>             Number of worker processes to create');
       console.log('  --insecure                  Disable certificate verification for https calls');
@@ -274,12 +282,45 @@ async function setupAuth () {
 }
 
 // ----------------------------------------------------------------------------
+// Is a config value the same as the config file has, '' and missing are the same
+function sameConfigValue (a, b) {
+  const norm = (v) => {
+    if (v === undefined || v === null || v === '') { return ''; }
+    return typeof v === 'object' ? JSON.stringify(v) : String(v);
+  };
+  return norm(a) === norm(b);
+}
+
+// ----------------------------------------------------------------------------
+// Wrong config codes per user, or per IP without one, so the PIN can't be guessed
+const CODE_FAILURE_WINDOW = 15 * 60 * 1000;
+const CODE_FAILURE_MAX = 10;
+const codeFailures = new Map();
+
+function pinMatches (code) {
+  if (!internals.configCode || typeof code !== 'string') { return false; }
+  const a = cryptoLib.createHash('sha256').update(code).digest();
+  const b = cryptoLib.createHash('sha256').update(internals.configCode).digest();
+  return cryptoLib.timingSafeEqual(a, b);
+}
+
+// ----------------------------------------------------------------------------
 // Check authorization for config changes - supports both PIN code and TOTP
 function checkConfigCode (req, res, next) {
   const code = req.body?.configCode;
+  const failureKey = req.user?.userId ?? req.ip;
+  const now = Date.now();
+
+  const failures = codeFailures.get(failureKey);
+  if (failures && now - failures.first > CODE_FAILURE_WINDOW) {
+    codeFailures.delete(failureKey);
+  } else if (failures && failures.count >= CODE_FAILURE_MAX) {
+    return res.send(JSON.stringify({ success: false, text: 'Too many attempts, try again later' }));
+  }
 
   // Check PIN code, only available when --webcode was given
-  if (internals.configCode && code === internals.configCode) {
+  if (pinMatches(code)) {
+    codeFailures.delete(failureKey);
     return next();
   }
 
@@ -290,8 +331,21 @@ function checkConfigCode (req, res, next) {
       return res.send(JSON.stringify({ success: false, text: 'Too many attempts, try again later' }));
     }
     if (result) {
+      codeFailures.delete(failureKey);
       return next();
     }
+  }
+
+  // A missing code doesn't use up an attempt
+  if (code) {
+    if (codeFailures.size > 10000) {
+      for (const [key, value] of codeFailures) {
+        if (now - value.first > CODE_FAILURE_WINDOW) { codeFailures.delete(key); }
+      }
+    }
+    const entry = codeFailures.get(failureKey) ?? { count: 0, first: now };
+    entry.count++;
+    codeFailures.set(failureKey, entry);
   }
 
   console.log('Incorrect pin/TOTP code used for config change');
@@ -1708,6 +1762,10 @@ if (internals.webconfig) {
       return res.send({ success: false, text: 'Source does not support viewing' });
     }
 
+    if (source.rawFile !== undefined && WebConfigTrust.isDenied(source.rawFile)) {
+      return res.send(WebConfigTrust.message({ code: 'deniedPath', value: source.rawFile }, req.params.source, 'file'));
+    }
+
     source.getSourceRaw((err, raw) => {
       if (err) {
         return res.send({ success: false, text: String(err.message ?? err) });
@@ -1718,13 +1776,13 @@ if (internals.webconfig) {
   // ----------------------------------------------------------------------------
   /**
    * PUT - Used by wise UI to save the raw file being used by the source.
-   *       This is an authenticated API and requires wiseService to be started with --webconfig.
+   *       This is an authenticated API, requires the pin code, and requires wiseService to be started with --webconfig.
    *
    * @name "/source/:source/put"
    * @param {string} :source - The source to put the raw data for
    * @returns {object} {success, text} - The result of saving the raw source data
    */
-  app.put('/source/:source/put', [isWiseAdmin, ArkimeUtil.noCacheJson, jsonParser], (req, res) => {
+  app.put('/source/:source/put', [isWiseAdmin, ArkimeUtil.noCacheJson, jsonParser, checkConfigCode], (req, res) => {
     const source = internals.sources.get(req.params.source);
     if (!source) {
       return res.send({ success: false, text: `Source ${req.params.source} not found` });
@@ -1732,6 +1790,10 @@ if (internals.webconfig) {
 
     if (!source.putSourceRaw) {
       return res.send({ success: false, text: 'Source does not support editing' });
+    }
+
+    if (source.rawFile !== undefined && WebConfigTrust.isDenied(source.rawFile)) {
+      return res.send(WebConfigTrust.message({ code: 'deniedPath', value: source.rawFile }, req.params.source, 'file'));
     }
 
     const raw = req.body.raw;
@@ -1792,15 +1854,20 @@ if (internals.webconfig) {
    * @name "/config/save"
    */
   app.put('/config/save', [isWiseAdmin, ArkimeUtil.noCacheJson, jsonParser, checkConfigCode], (req, res) => {
-    if (req.body.config === undefined) {
+    const config = req.body.config;
+    if (config === undefined) {
       return res.send({ success: false, text: 'Missing config' });
     }
-
-    const config = req.body.config;
-    if (ArkimeConfig.debug > 0) {
-      console.log(config);
+    if (typeof config !== 'object' || config === null || Array.isArray(config)) {
+      return res.send({ success: false, text: 'Config must be an object' });
     }
 
+    if (ArkimeConfig.debug > 0) {
+      // Not the values, they hold the sources' secrets
+      console.log('Saving config sections', Object.keys(config).join(', '));
+    }
+
+    const newFiles = [];
     for (const section in config) {
       const sectionType = section.split(':')[0];
       // hasOwn so a section named __proto__ doesn't find Object.prototype
@@ -1814,33 +1881,111 @@ if (internals.webconfig) {
       if (configDef.singleton === true && sectionType !== section) {
         return res.send({ success: false, text: `Section ${section} must not have a :uniquename` });
       }
-
-      // Create new source files
-      if (configDef.editable && config[section].file && !fs.existsSync(config[section].file)) {
-        try {
-          fs.writeFileSync(config[section].file, '');
-        } catch (e) {
-          return res.send({ success: false, text: 'New file could not be written to system' });
-        }
+      if (typeof config[section] !== 'object' || config[section] === null || Array.isArray(config[section])) {
+        return res.send({ success: false, text: `Section ${section} must be an object` });
       }
 
+      const stored = ArkimeConfig.getSection(section) ?? {};
+      const fieldDef = (key) => configDef.fields.find(element => element.name === key);
+      const changed = new Set(); // keys that aren't what the config file has
+      const kept = new Set(); // keys whose hidden secret was filled back in from the config file
+
       for (const key in config[section]) {
-        const field = configDef.fields.find(element => element.name === key);
+        const field = fieldDef(key);
         if (field === undefined) {
           console.log(`Section ${section} field ${key} unknown, deleting`);
           delete config[section][key];
-        } else if (field.password === true) {
-          if (config[section][key] === '********') {
-            config[section][key] = ArkimeConfig.getFull(section, key);
+          continue;
+        }
+
+        const value = config[section][key];
+        if (field.password === true) {
+          if (value === '********') {
+            config[section][key] = stored[key];
+            kept.add(key);
           }
         } else {
           // A value comes back the way /config/get redacted it
           try {
-            config[section][key] = ViewConfig.unredactValue(key, config[section][key], ArkimeConfig.getSection(section)?.[key]);
+            config[section][key] = ViewConfig.unredactValue(key, value, stored[key]);
           } catch (err) {
             return res.send({ success: false, text: `Section ${section} ${err.message}` });
           }
+          if (config[section][key] !== value) { kept.add(key); }
         }
+
+        if (!sameConfigValue(config[section][key], stored[key])) { changed.add(key); }
+      }
+
+      // A setting the page removed is a change too
+      for (const key in stored) {
+        if (!Object.hasOwn(config[section], key) && fieldDef(key) !== undefined && !sameConfigValue(undefined, stored[key])) {
+          changed.add(key);
+        }
+      }
+
+      // Only the config file can change these, keep what it has including settings the page doesn't know
+      if (configDef.webLocked) {
+        if (changed.size > 0) {
+          const keys = [...changed].join(', ');
+          return res.send({
+            success: false,
+            text: `Section ${section} can only be changed in the config file, not from the web page: ${keys}`,
+            i18n: 'wise.config.trust.lockedSection',
+            i18nParams: { section, keys }
+          });
+        }
+        config[section] = structuredClone(stored);
+        continue;
+      }
+
+      // A new url, host or path must be one the trust file lists. Turning off
+      // certificate checks needs every host of the section trusted.
+      const tlsChanged = [...changed].some(key => fieldDef(key)?.kind === 'tls');
+      let hostChanged = false;
+      for (const field of configDef.fields) {
+        if (field.kind !== 'url' && field.kind !== 'host' && field.kind !== 'path') { continue; }
+        if (!changed.has(field.name) && !(tlsChanged && field.kind !== 'path')) { continue; }
+        if (changed.has(field.name) && field.kind !== 'path') { hostChanged = true; }
+        const err = WebConfigTrust.check(field.kind, config[section][field.name]);
+        if (err) {
+          return res.send(WebConfigTrust.message(err, section, field.name));
+        }
+      }
+
+      // A secret the page kept hidden never goes to a new host, it has to be typed again
+      if (hostChanged && kept.size > 0) {
+        const keys = [...kept].join(', ');
+        return res.send({
+          success: false,
+          text: `Section ${section} has a new host, so type ${keys} again`,
+          i18n: 'wise.config.trust.retypeSecret',
+          i18nParams: { section, keys }
+        });
+      }
+
+      // Create new source files
+      const file = config[section].file;
+      if (configDef.editable && typeof file === 'string' && file !== '' && !fs.existsSync(file)) {
+        if (WebConfigTrust.isDenied(file)) {
+          return res.send(WebConfigTrust.message({ code: 'deniedPath', value: file }, section, 'file'));
+        }
+        newFiles.push(file);
+      }
+    }
+
+    // The locked sections can't be removed from the web page either
+    for (const [section, configDef] of Object.entries(internals.configDefs)) {
+      if (configDef.webLocked && config[section] === undefined && ArkimeConfig.getSection(section) !== undefined) {
+        config[section] = structuredClone(ArkimeConfig.getSection(section));
+      }
+    }
+
+    for (const file of newFiles) {
+      try {
+        fs.writeFileSync(file, '', { flag: 'wx' });
+      } catch (e) {
+        return res.send({ success: false, text: 'New file could not be written to system' });
       }
     }
 
@@ -1850,6 +1995,7 @@ if (internals.webconfig) {
 
     // Make sure updateTime has increased in case of clock skew
     // updateTime may be a string from the config file, force numeric so + 1 doesn't concatenate
+    config.wiseService ??= {};
     config.wiseService.updateTime = Math.max(Date.now(), +internals.updateTime + 1);
 
     ArkimeConfig.replace(config);
@@ -1976,6 +2122,26 @@ async function buildConfigAndStart () {
   }, ((3000 * 60) + (Math.random() * 3000 * 60))); // Check 3min + 0-3min
 
   if (internals.webconfig) {
+    try {
+      WebConfigTrust.initialize({
+        file: internals.webconfigTrust,
+        installDir: version.config_prefix,
+        sourcePath: ArkimeConfig.get('sourcePath'),
+        configFile: ArkimeConfig.localConfigFile
+      });
+    } catch (err) {
+      console.log('ERROR - --webconfig-trust', err.message);
+      process.exit(1);
+    }
+    if (!cluster.isWorker) {
+      const trust = WebConfigTrust.describe();
+      console.log(`Web config ${trust.fromFile ? `trust file ${trust.file}` : `defaults, no ${trust.file}`} - hosts: ${trust.hosts.join(', ') || 'none'} - dirs: ${trust.dirs.join(', ') || 'none'}`);
+      if (trust.anything) {
+        console.log(styleText('yellow',
+          `${styleText(['bgYellow', 'black'], 'WARNING')} - The web config trusts any host or directory, a wiseAdmin with the config code can read and write files and reach any host as WISE`
+        ));
+      }
+    }
     await setupAuth();
   }
   if (internals.workers <= 1 || cluster.isWorker) {

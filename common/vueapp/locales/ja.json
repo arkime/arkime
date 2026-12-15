@@ -2934,7 +2934,19 @@
       "noConfigErr": "WISE の設定が存在しません。ファイルより先に設定を保存してください！",
       "saveFileErr": "{source} の WISE ソースファイルの保存エラー。",
       "fetchDisplayErr": "WISE からのソース表示の取得エラー。",
-      "display": "表示"
+      "display": "表示",
+      "lockedSection": "これらの設定は WISE サーバーの設定ファイルでのみ変更できます。",
+      "trust": {
+        "lockedSection": "セクション {section} は設定ファイルでのみ変更でき、Web ページからは変更できません: {keys}",
+        "retypeSecret": "セクション {section} のホストが変わったため、{keys} をもう一度入力してください",
+        "notAbsolute": "セクション {section} {key}: {value} は絶対パスである必要があります",
+        "dotDot": "セクション {section} {key}: {value} に .. を含めることはできません",
+        "untrustedDir": "セクション {section} {key}: {value} は WISE の信頼ファイルにあるディレクトリ内にありません",
+        "deniedPath": "セクション {section} {key}: {value} は Arkime のコードディレクトリ、設定ファイル、または信頼ファイルです",
+        "noHost": "セクション {section} {key}: {value} にホストがありません",
+        "untrustedHost": "セクション {section} {key}: {value} は WISE の信頼ファイルにあるホストではありません",
+        "badValue": "セクション {section} {key}: {value} は有効な値ではありません"
+      }
     },
     "query": {
       "source": "ソース",

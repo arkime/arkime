@@ -109,6 +109,19 @@ SPDX-License-Identifier: Apache-2.0
           <div
             v-if="configViewSelected === 'edit'"
             class="d-flex align-center float-right ms-5 ga-2">
+            <template v-if="isWiseAdmin">
+              <v-text-field
+                id="config-pin-code-file"
+                v-model="configCode"
+                :placeholder="$t('wise.config.configCodePlaceholder')"
+                density="compact"
+                style="min-width: 420px;" />
+              <v-tooltip
+                activator="#config-pin-code-file"
+                location="left">
+                {{ $t('wise.config.configCodeTip') }}
+              </v-tooltip>
+            </template>
             <v-btn
               color="warning"
               variant="flat"
@@ -454,6 +467,14 @@ SPDX-License-Identifier: Apache-2.0
         </div> <!-- /display -->
 
         <div v-else>
+          <p
+            v-if="sectionLocked"
+            class="text-info mb-3">
+            <v-icon
+              icon="mdi-lock"
+              class="me-1" />
+            {{ $t('wise.config.lockedSection') }}
+          </p>
           <template v-if="!rawConfig">
             <template
               v-for="field in activeFields"
@@ -465,6 +486,7 @@ SPDX-License-Identifier: Apache-2.0
                 :placeholder="field.help"
                 :title="field.help"
                 :required="field.required"
+                :readonly="sectionLocked"
                 density="compact"
                 class="mb-3"
                 @update:model-value="(val) => inputChanged(val, field)" />
@@ -475,6 +497,7 @@ SPDX-License-Identifier: Apache-2.0
                 :placeholder="field.help"
                 :title="field.help"
                 :required="field.required"
+                :readonly="sectionLocked"
                 density="compact"
                 rows="3"
                 class="mb-3"
@@ -730,7 +753,11 @@ export default {
       return this.currFile === this.currFileBefore;
     },
     fileSaveDisabled: function () {
-      return this.currFile === this.currFileBefore;
+      return this.currFile === this.currFileBefore || !this.configCode;
+    },
+    // Only the config file on the WISE server can change these sections
+    sectionLocked: function () {
+      return this.configDefs?.[this.selectedSourceSplit]?.webLocked === true;
     },
     configViews: function () {
       const views = [{ text: this.$t('navigation.config'), value: 'config' }];

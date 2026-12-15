@@ -383,7 +383,7 @@ exports.initSource = function (api) {
     types: WISE_TYPES,
     displayable: true,
     fields: [
-      { name: 'url', required: true, help: 'The MISP server url' },
+      { name: 'url', kind: 'url', required: true, help: 'The MISP server url' },
       { name: 'key', password: true, required: true, help: 'The MISP auth key' },
       { name: 'mode', required: false, help: 'bulk (default) periodically loads matching attributes into memory, api queries MISP for each item not in the wise cache and should be used with onlyIPs or excludeIPs. api mode only matches MISP urls without a query string and ignores ip CIDR attributes' },
       { name: 'name', required: false, help: 'Name stored in misp.server, defaults to the section name after misp:' },

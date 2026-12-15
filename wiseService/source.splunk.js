@@ -212,7 +212,7 @@ exports.initSource = function (api) {
       { name: 'tags', required: false, help: 'Comma separated list of tags to set for matches', regex: '^[-a-z0-9,]+' },
       { name: 'username', required: true, help: 'The Splunk username' },
       { name: 'password', required: true, password: true, help: 'The Splunk password' },
-      { name: 'host', required: true, help: 'The Splunk hostname' },
+      { name: 'host', kind: 'host', required: true, help: 'The Splunk hostname' },
       // { name: 'arrayPath', required: false, help: "The path of where to find the array, if the json result isn't an array", ifField: 'format', ifValue: 'json' },
       { name: 'keyPath', required: true, help: 'The path to use from the returned data to use as the key' },
       { name: 'periodic', required: false, help: 'If set, the number of seconds between periodic full queries. If not set, an individual query is done per key.' },

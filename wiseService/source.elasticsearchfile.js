@@ -86,7 +86,7 @@ exports.initSource = function (api) {
     editable: true,
     displayable: true,
     fields: [
-      { name: 'url', password: true, required: false, help: 'Format is http[s]://[user:password@]host:port/<index>/_doc/<document>' },
+      { name: 'url', kind: 'url', password: true, required: false, help: 'Format is http[s]://[user:password@]host:port/<index>/_doc/<document>' },
       { name: 'type', required: true, help: 'The wise query type this source supports' },
       { name: 'tags', required: false, help: 'Comma separated list of tags to set for matches', regex: '^[-a-z0-9,]+' },
       { name: 'arrayPath', required: true, help: 'The path of where to find the array' },

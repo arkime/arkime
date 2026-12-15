@@ -149,6 +149,15 @@ class ArkimeConfig {
 
   // ----------------------------------------------------------------------------
   /**
+   * The config file path when the config is a local file, else undefined
+   */
+  static get localConfigFile () {
+    if (ArkimeConfig.#uri === undefined || ArkimeConfig.#uri.includes('://')) { return undefined; }
+    return ArkimeConfig.#uri;
+  }
+
+  // ----------------------------------------------------------------------------
+  /**
    * Should certificate verification be skipped for these urls: --insecure, or
    * every url that uses TLS is to a loopback host, see ArkimeDb.tlsHost. The urls share one TLS
    * setting, so pass only the urls of the one connection it is for.
