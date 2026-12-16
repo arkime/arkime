@@ -30,6 +30,16 @@ LOCAL uint32_t tls_process_client_hello_func;
 LOCAL uint32_t tls_process_server_hello_func;
 LOCAL uint32_t tls_process_server_certificate_func;
 
+// ArkimeParserBuf_t flags, bits 0 and 1 are the done flag of each direction
+#define TLS_FLAG_CLIENT_HELLO 0x04
+#define TLS_FLAG_HRR          0x08
+
+// A HelloRetryRequest is a Server Hello with this random (RFC 8446 4.1.3)
+LOCAL const uint8_t tls_hrr_random[32] = {
+    0xcf, 0x21, 0xad, 0x74, 0xe5, 0x9a, 0x61, 0x11, 0xbe, 0x1d, 0x8c, 0x02, 0x1e, 0x65, 0xb8, 0x91,
+    0xc2, 0xa2, 0x11, 0x16, 0x7a, 0xbb, 0x8c, 0x5e, 0x07, 0x9e, 0x09, 0xe2, 0xc8, 0xa8, 0x33, 0x9c
+};
+
 /******************************************************************************/
 // https://tools.ietf.org/html/draft-davidben-tls-grease-00
 LOCAL int tls_is_grease_value(uint32_t val)
@@ -239,7 +249,7 @@ LOCAL uint32_t tls_process_server_hello(ArkimeSession_t *session, const uint8_t 
 /* @data the data inside the record layer
  * @len  the length of data inside record layer
  */
-LOCAL int tls_process_server_handshake_record(ArkimeSession_t *session, const uint8_t *data, int len)
+LOCAL int tls_process_server_handshake_record(ArkimeSession_t *session, ArkimeParserBuf_t *tls, const uint8_t *data, int len)
 {
     BSB rbsb;
 
@@ -251,6 +261,9 @@ LOCAL int tls_process_server_handshake_record(ArkimeSession_t *session, const ui
 
         switch (hdata[0]) {
         case 2:
+            // Version (2) then random (32)
+            if (hlen >= 4 + 2 + 32 && memcmp(hdata + 6, tls_hrr_random, 32) == 0)
+                tls->flags |= TLS_FLAG_HRR;
             arkime_parsers_call_named_func(tls_process_server_hello_func, session, hdata + 4, hlen - 4, NULL);
             break;
         case 11:
@@ -719,6 +732,16 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
     }
 
     while (tls->len[which] >= 5) {
+        // TLS 1.3 middlebox compatibility Change Cipher Spec (RFC 8446 D.4), after a
+        // HelloRetryRequest the second hellos still follow in clear
+        if (tls->buf[which][0] == 0x14 && (tls->flags & TLS_FLAG_HRR) &&
+            tls->buf[which][3] == 0 && tls->buf[which][4] == 1) {
+            if (tls->len[which] < 6)
+                return 0;
+            arkime_parser_buf_del(tls, which, 6);
+            continue;
+        }
+
         // Not handshake protocol, stop looking on this direction
         if (tls->buf[which][0] != 0x16) {
             tls->len[which] = 0;
@@ -747,7 +770,7 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
 
         // Now actually process server or client records
         if (which == tls->serverWhich) {
-            if (tls_process_server_handshake_record(session, tls->buf[which] + 5, need - 5)) {
+            if (tls_process_server_handshake_record(session, tls, tls->buf[which] + 5, need - 5)) {
                 tls->len[which] = 0;
                 tls->flags |= (1 << which);
                 if ((tls->flags & 3) == 3)
@@ -760,7 +783,18 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                 need = tls_merge_records(session, tls, which, need);
                 if (need == 0)
                     return 0;
+
+                // After a HelloRetryRequest the second Client Hello must have the same
+                // SNI as the first one (RFC 8446 4.1.2), some servers accept another one
+                int hosts = -1;
+                if ((tls->flags & (TLS_FLAG_CLIENT_HELLO | TLS_FLAG_HRR)) == (TLS_FLAG_CLIENT_HELLO | TLS_FLAG_HRR))
+                    hosts = arkime_field_count(hostField, session);
+
                 tls_process_client(session, tls->buf[which], need);
+                tls->flags |= TLS_FLAG_CLIENT_HELLO;
+
+                if (hosts >= 0 && arkime_field_count(hostField, session) != hosts)
+                    arkime_session_add_tag(session, "tls:hrr-sni-mismatch");
             }
         }
 
@@ -780,7 +814,7 @@ LOCAL void tls_save(ArkimeSession_t *session, void *uw, int final)
 
     int which = tls->serverWhich;
     if (tls->len[which] > 5 && tls->buf[which][0] == 0x16) {
-        tls_process_server_handshake_record(session, tls->buf[which] + 5, tls->len[which] - 5);
+        tls_process_server_handshake_record(session, tls, tls->buf[which] + 5, tls->len[which] - 5);
         tls->len[which] = 0;
     }
 
