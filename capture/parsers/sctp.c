@@ -252,12 +252,21 @@ LOCAL void sctp_maybe_send(ArkimeSession_t *const session, int which)
     }
 }
 /******************************************************************************/
-// A packet must carry the tag the other side chose once it is known. INIT carries 0, and
-// ABORT and SHUTDOWN COMPLETE with the T bit carry the sender's own tag.
+// A packet must carry the tag the other side chose once it is known. INIT carries 0,
+// ABORT and SHUTDOWN COMPLETE with the T bit carry the sender's own tag. During a restart
+// the INIT ACK carries the tag from the restart INIT, and the COOKIE ECHO the INIT ACK's.
 LOCAL gboolean sctp_vtag_ok(const ArkimeSession_t *session, int dir, uint32_t vtag, const uint8_t *chunk, int chunkLen)
 {
+    const ArkimeSCTP_t *sctp = &session->sctpData;
+
     if (chunkLen >= 4 && chunk[0] == 1)
         return vtag == 0;
+
+    if (chunkLen >= 4 && chunk[0] == 2 && sctp->pendingInitTag != 0 && dir != sctp->pendingDir && vtag == sctp->pendingInitTag)
+        return TRUE;
+
+    if (chunkLen >= 4 && chunk[0] == 10 && sctp->pendingPeerTag != 0 && dir == sctp->pendingDir && vtag == sctp->pendingPeerTag)
+        return TRUE;
 
     const uint32_t expected = session->sctpData.initTag[dir ^ 1];
     if (expected == 0 || vtag == expected)
@@ -284,7 +293,8 @@ LOCAL int sctp_packet_process(ArkimeSession_t *const session, ArkimePacket_t *co
     const uint8_t *chunks = packet->pkt + packet->payloadOffset + sizeof(struct sctphdr);
     const int chunksLen = packet->payloadLen - sizeof(struct sctphdr);
 
-    if (!sctp_vtag_ok(session, packet->direction, ntohl(sctphdr->sctp_verification_tag), chunks, chunksLen)) {
+    const uint32_t vtag = ntohl(sctphdr->sctp_verification_tag);
+    if (!sctp_vtag_ok(session, packet->direction, vtag, chunks, chunksLen)) {
         arkime_session_add_tag(session, "sctp:bad-vtag");
         return 1;
     }
@@ -375,12 +385,27 @@ LOCAL int sctp_packet_process(ArkimeSession_t *const session, ArkimePacket_t *co
             BSB_IMPORT_u32(cbsb, tsn);
 
             if (BSB_IS_ERROR(cbsb))
-                break;
+                return 1;
+
+            // Anyone can send an INIT, it carries no tag. Once both tags are known a new one is
+            // a restart. The other side answers any INIT with an INIT ACK, even a spoofed one,
+            // so the new tags are only used once the restarting side sends a COOKIE ECHO with
+            // the INIT ACK's tag, which an off path spoofer never sees.
+            if (session->sctpData.initTag[0] != 0 && session->sctpData.initTag[1] != 0 &&
+                initTag != session->sctpData.initTag[packet->direction]) {
+                session->sctpData.pendingInitTag = initTag;
+                session->sctpData.pendingPeerTag = 0;
+                session->sctpData.pendingTsn[packet->direction] = tsn;
+                session->sctpData.pendingDir = packet->direction;
+                return 1;
+            }
 
             session->sctpData.tsn[packet->direction] = tsn;
             session->synSet |= (1 << packet->direction);
             session->sctpData.initTag[packet->direction] = initTag;
-            break;
+
+            // INIT is never bundled with other chunks, so don't use any after it
+            return 1;
         }
         case 2: { // INIT ACK
             uint32_t initTag = 0;
@@ -397,6 +422,14 @@ LOCAL int sctp_packet_process(ArkimeSession_t *const session, ArkimePacket_t *co
                 LOG("INIT ACK: initTag mismatch: %u != %u", session->sctpData.initTag, initTag);
                 break;
             } */
+
+            // The answer to a restart INIT, only remembered until the COOKIE ECHO
+            if (session->sctpData.pendingInitTag != 0 && packet->direction != session->sctpData.pendingDir &&
+                vtag == session->sctpData.pendingInitTag) {
+                session->sctpData.pendingPeerTag = initTag;
+                session->sctpData.pendingTsn[packet->direction] = tsn;
+                break;
+            }
 
             session->sctpData.initTag[packet->direction] = initTag;
             session->sctpData.tsn[packet->direction] = tsn;
@@ -418,6 +451,19 @@ LOCAL int sctp_packet_process(ArkimeSession_t *const session, ArkimePacket_t *co
             break;
         }
         case 10: { // COOKIE ECHO
+            // The restarting side used the tag from the INIT ACK, so the restart is real.
+            // Switch now, DATA can be bundled after it.
+            ArkimeSCTP_t *sctp = &session->sctpData;
+            if (sctp->pendingPeerTag != 0 && packet->direction == sctp->pendingDir && vtag == sctp->pendingPeerTag) {
+                const int dir = sctp->pendingDir;
+                sctp->initTag[dir] = sctp->pendingInitTag;
+                sctp->initTag[dir ^ 1] = sctp->pendingPeerTag;
+                sctp->tsn[0] = sctp->pendingTsn[0];
+                sctp->tsn[1] = sctp->pendingTsn[1];
+                session->synSet |= 3;
+                sctp->pendingInitTag = 0;
+                sctp->pendingPeerTag = 0;
+            }
             break;
         }
         case 11: { // COOKIE ACK

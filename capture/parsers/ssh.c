@@ -164,12 +164,14 @@ LOCAL int ssh_kex_offer(const char *client)
     return kexs;
 }
 /******************************************************************************/
+#define SSH_MAX_NAMES 128
 // RFC 4253 7.1: the chosen algorithm is the first on the client's list that the server also lists
 // Returns the chosen algorithm, which the caller frees, or NULL
 LOCAL char *ssh_negotiate_one(ArkimeSession_t *session, int field, const char *client, const char *server)
 {
-    char **cnames = g_strsplit(client, ",", 0);
-    char **snames = g_strsplit(server, ",", 0);
+    // Real lists have a few dozen names, past SSH_MAX_NAMES the rest is one name that won't match
+    char **cnames = g_strsplit(client, ",", SSH_MAX_NAMES);
+    char **snames = g_strsplit(server, ",", SSH_MAX_NAMES);
 
     for (int c = 0; cnames[c]; c++) {
         if (!*cnames[c] || strncmp(cnames[c], "ext-info-", 9) == 0 || strncmp(cnames[c], "kex-strict-", 11) == 0)
@@ -335,9 +337,14 @@ LOCAL int ssh_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         BSB_IMPORT_u08(bsb, sshCode);
 
         if (sshCode == 20) {
-            // Only this record's content, not everything buffered
-            ssh_parse_keyinit(session, BSB_WORK_PTR(bsb), sshLen - 2, which);
-            ssh_negotiate(session, ssh, BSB_WORK_PTR(bsb), sshLen - 2, which);
+            // Each side sends one KEXINIT in the clear, a later one is a rekey that should be
+            // encrypted, so only the first is used and repeats can't make us negotiate again
+            if ((ssh->kexinitSeen & (1 << which)) == 0) {
+                ssh->kexinitSeen |= 1 << which;
+                // Only this record's content, not everything buffered
+                ssh_parse_keyinit(session, BSB_WORK_PTR(bsb), sshLen - 2, which);
+                ssh_negotiate(session, ssh, BSB_WORK_PTR(bsb), sshLen - 2, which);
+            }
         } else if (sshCode == 21) {
             // NEWKEYS, everything after it from this side is encrypted
             ssh->newKeys |= 1 << which;

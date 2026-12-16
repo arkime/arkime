@@ -39,6 +39,7 @@ There are five kinds of translations, see INTERNATIONALIZATION.md for the detail
    - For x-pl.json, convert to Pig Latin style
    - Never translate or alter the name Arkime, in any language and in x-pl too (no `Arkimeway`); role names like `arkimeAdmin` stay as they are. Where a language needs a case ending, add it after an apostrophe (Estonian `Arkime't`)
 4. After fixing, verify all files have the correct line count and all keys match
+5. To find keys no code uses, run `node tests/localeKeys.mjs unused` from the repo root. Never search for each key on its own: many keys are built, like `$t(`search.last${p.unit}s`)` or `v-i18n-value="'search.timeBounding-'"`, and the script follows those. Check each key it reports before removing it from every locale
 
 ## Quick check script
 

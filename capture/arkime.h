@@ -55,7 +55,7 @@
 #endif
 #define ARKIME_CACHE_ALIGN __attribute__((aligned(ARKIME_CACHE_LINE_SIZE)))
 
-#define ARKIME_API_VERSION 703
+#define ARKIME_API_VERSION 704
 
 #define ARKIME_SESSIONID_LEN  40
 #define ARKIME_SESSIONID6_LEN 40
@@ -785,10 +785,14 @@ typedef struct arkime_sctp_data {
 /******************************************************************************/
 typedef struct arkime_sctp {
     struct arkime_sctp_data *sd_next, *sd_prev;
-    int                      sd_count;
     GPtrArray               *streams;
+    int                      sd_count;
     uint32_t                 tsn[2];
     uint32_t                 initTag[2];
+    uint32_t                 pendingTsn[2];
+    uint32_t                 pendingInitTag; // tag in a restart INIT, used once the restart is seen to finish
+    uint32_t                 pendingPeerTag; // tag the other side answered the restart INIT with in its INIT ACK
+    uint8_t                  pendingDir;     // side that sent the restart INIT
 } ArkimeSCTP_t;
 /******************************************************************************/
 /*
@@ -1292,8 +1296,10 @@ void     arkime_db_install_override_ip();
 void     arkime_db_add_field(const char *group, const char *kind, const char *expression, const char *friendlyName, const char *dbField, const char *help, int haveap, va_list ap);
 void     arkime_db_delete_field(const char *expression);
 void     arkime_db_update_field(const char *expression, const char *name, const char *value);
+void     arkime_db_delete_file(uint32_t fileid);
 void     arkime_db_update_file(uint32_t fileid, uint64_t filesize, uint64_t packetsSize, uint32_t packets, const struct timeval *lastPacket, uint32_t sessionsStarted, uint32_t sessionsPresent);
 gboolean arkime_db_file_exists(const char *filename, uint32_t *outputId);
+gboolean arkime_db_valid_rir(const char *rir);
 void     arkime_db_exit();
 void     arkime_db_oui_lookup(int field, ArkimeSession_t *session, const uint8_t *mac);
 void     arkime_db_geo_lookup6(ArkimeSession_t *session, struct in6_addr addr, ArkimeGeoInfo_t *geo);
@@ -1995,6 +2001,7 @@ void arkime_field_ops_add(ArkimeFieldOps_t *ops, int fieldPos, char *value, int 
 void arkime_field_ops_add_match(ArkimeFieldOps_t *ops, int fieldPos, char *value, int valuelen, int matchPos);
 void arkime_field_ops_run(ArkimeSession_t *session, ArkimeFieldOps_t *ops);
 void arkime_field_ops_run_match(ArkimeSession_t *session, ArkimeFieldOps_t *ops, int matchPos);
+void arkime_field_ops_run_match_claimed(ArkimeSession_t *session, ArkimeFieldOps_t *ops, int matchPos);
 
 void *arkime_field_parse_ip(const char *str);
 gboolean arkime_field_ip_equal(gconstpointer v1, gconstpointer v2);

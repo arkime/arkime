@@ -300,6 +300,7 @@
     "status": {
       "running": "Running",
       "runningTip": "Running (just started)",
+      "paused": "Paused",
       "pausedTip": "Paused",
       "queued": "Queued",
       "queuedTip": "Queued (#{count} in the queue)",
@@ -1184,7 +1185,10 @@
     "timeLimitExceeded": "Your query cannot exceed {hours} hours",
     "lastMinutes": "Last 0 minutes | Last minute | Last {count} minutes",
     "lastHours": "Last 0 hours | Last hour | Last {count} hours",
-    "lastDays": "Last 0 days | Last day | Last {count} days"
+    "lastDays": "Last 0 days | Last day | Last {count} days",
+    "lastWeeks": "Last 0 weeks | Last week | Last {count} weeks",
+    "lastMonths": "Last 0 months | Last month | Last {count} months",
+    "lastYears": "Last 0 years | Last year | Last {count} years"
   },
   "stats": {
     "noResults": "No results match your search.",

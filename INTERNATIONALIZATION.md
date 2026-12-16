@@ -267,6 +267,10 @@ Vue I18n will automatically fall back to English if a translation is missing.
 
 Arkime stays Arkime in every language, including the x-pl test locale, and so do role names like `arkimeAdmin`. Where a language needs a case ending, add it after an apostrophe (Estonian `Arkime't`).
 
+### 6. Removing Unused Keys
+
+`node tests/localeKeys.mjs unused` lists the `en.json` keys no code uses. A search for each key misses the ones the code builds, like `` $t(`search.last${p.unit}s`) ``, so use the script, and check each key it lists before removing it from every locale.
+
 ## 🔍 Advanced Usage
 
 ### 1. Pluralization (when needed)
@@ -520,6 +524,7 @@ arkime/
 ├── common/vueapp/HelpPage.vue           # Loads an app's Help page in the page's language
 ├── */vueapp/src/components/**/help/Help.<lang>.vue # Each app's Help page, one file per language
 ├── tests/helpI18n.mjs                   # Checks the Help pages against Help.en.vue, writes the x-pl ones
+├── tests/localeKeys.mjs                 # Lists the en.json keys no code uses, built keys included
 ├── release/dashboards/*.dashboard.json  # System dashboards, each with an i18n block
 ├── viewer/fieldI18n.js                  # Reads the *.i18n.json files, /api/fields/i18n
 └── viewer/vueapp/src/

@@ -29,6 +29,12 @@
 # Plus a record of which access key and session token signed each request:
 #   GET /_auth_seen      -- {"keys":{AccessKeyId:{token:count}},"sts":{RoleSessionName:count},"imdsToken":count}
 #   DELETE /_auth_seen   -- reset it
+# Plus faults for multipart uploads, which stay until reset:
+#   PUT /_s3_fault?etag=VALUE     -- UploadPart answers with this ETag header (url encoded)
+#   PUT /_s3_fault?complete=CODE  -- CompleteMultipartUpload answers CODE with an error and makes no
+#                                    object, 200 puts the error in the body the way S3 can
+#   GET /_s3_fault                -- {"etag":VALUE,"complete":CODE,"completed":count,"aborted":count}
+#   DELETE /_s3_fault             -- reset it
 
 use strict;
 use warnings;
@@ -55,6 +61,9 @@ my $DISK_DIR = "/tmp/mini-aws";
 
 # Storage: $objects{$bucket}{$key} = { data => ..., content_type => ..., etag => ..., size => ..., last_modified => ... }
 my %objects;
+
+# Faults for multipart uploads and counts of how uploads ended, see /_s3_fault
+my %s3_fault = (completed => 0, aborted => 0);
 
 # Multipart: $uploads{$uploadId} = { bucket => ..., key => ..., parts => { $partNum => { data => ..., etag => ... } } }
 my %uploads;
@@ -293,6 +302,15 @@ sub handle_request {
         return sqs_enqueue_resp($1, $2, $query, $body);
     }
 
+    if ($uri eq '/_s3_fault') {
+        %s3_fault = (completed => 0, aborted => 0) if ($method eq 'DELETE');
+        if ($method eq 'PUT') {
+            $s3_fault{etag} = url_decode($1) if ($query =~ /(?:^|&)etag=([^&]*)/);
+            $s3_fault{complete} = $1 + 0 if ($query =~ /(?:^|&)complete=(\d+)/);
+        }
+        return build_response(200, 'OK', { 'Content-Type' => 'application/json' }, encode_json(\%s3_fault));
+    }
+
     if ($uri eq '/_auth_seen') {
         %auth_seen = (keys => {}, sts => {}) if ($method eq 'DELETE');
         return build_response(200, 'OK', { 'Content-Type' => 'application/json' }, encode_json(\%auth_seen));
@@ -358,6 +376,8 @@ sub handle_request {
         return upload_part($uploadId, $partNum, $body);
     } elsif ($method eq 'POST' && $query =~ /uploadId=([^&]+)/) {
         return complete_multipart_upload($1, $body);
+    } elsif ($method eq 'DELETE' && $query =~ /uploadId=([^&]+)/) {
+        return abort_multipart_upload($1);
     } elsif ($method eq 'GET' && !defined $bucket) {
         return list_buckets_resp();
     } elsif ($method eq 'GET' && !defined $key && defined $bucket) {
@@ -503,7 +523,18 @@ sub upload_part {
     }
     my $etag = '"' . md5_hex($body) . '"';
     $upload->{parts}{$partNum} = { data => $body, etag => $etag };
+    $etag = $s3_fault{etag} if (defined $s3_fault{etag});
     return build_response(200, 'OK', { 'ETag' => $etag }, '');
+}
+
+sub abort_multipart_upload {
+    my ($uploadId) = @_;
+    unless ($uploads{$uploadId}) {
+        return send_s3_error_resp(404, "NoSuchUpload", "Upload $uploadId not found");
+    }
+    delete $uploads{$uploadId};
+    $s3_fault{aborted}++;
+    return build_response(204, 'No Content', {}, '');
 }
 
 sub complete_multipart_upload {
@@ -512,6 +543,11 @@ sub complete_multipart_upload {
     unless ($upload) {
         return send_s3_error_resp(404, "NoSuchUpload", "Upload $uploadId not found");
     }
+    if ($s3_fault{complete}) {
+        my $code = $s3_fault{complete} == 200 ? "InternalError" : "InvalidPart";
+        return send_s3_error_resp($s3_fault{complete}, $code, "Fault for upload $uploadId");
+    }
+    $s3_fault{completed}++;
     my $data = '';
     for my $partNum (sort { $a <=> $b } keys %{$upload->{parts}}) {
         $data .= $upload->{parts}{$partNum}{data};
@@ -970,7 +1006,7 @@ sub fire_bucket_notification {
 
 sub send_s3_error_resp {
     my ($status, $code, $message) = @_;
-    my %status_text = (404 => 'Not Found', 409 => 'Conflict', 500 => 'Internal Server Error', 501 => 'Not Implemented', 416 => 'Range Not Satisfiable');
+    my %status_text = (200 => 'OK', 400 => 'Bad Request', 404 => 'Not Found', 409 => 'Conflict', 500 => 'Internal Server Error', 501 => 'Not Implemented', 416 => 'Range Not Satisfiable');
     my $xml = qq{<?xml version="1.0" encoding="UTF-8"?>
 <Error>
   <Code>$code</Code>

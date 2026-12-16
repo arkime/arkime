@@ -38,6 +38,7 @@
 
 const WISESource = require('./wiseSource.js');
 const axios = require('axios');
+const net = require('net');
 const iptrie = require('arkime-iptrie');
 const ArkimeUtil = require('../common/arkimeUtil');
 
@@ -217,6 +218,11 @@ class PHPIPAMSource extends WISESource {
   // -------------------------------------------------------------------------
 
   async apiGet (path) {
+    // A . or .. segment would move the request to another api path
+    if (path.split('/').some(seg => /^(\.|%2e){1,2}$/i.test(seg))) {
+      throw new Error(`Refusing dot segment in ${path}`);
+    }
+
     // Ensure we have a session token if needed
     if (this.useSessionAuth && !this.sessionToken) {
       const ok = await this.authenticate();
@@ -431,6 +437,11 @@ class PHPIPAMSource extends WISESource {
   // -------------------------------------------------------------------------
 
   async getIp (ip, cb) {
+    // Only single ips, anything else could change the live lookup's api path
+    if (!net.isIP(ip)) {
+      return cb(null, undefined);
+    }
+
     try {
       if (this.preloadAddresses) {
         // -----------------------------------------------------------------

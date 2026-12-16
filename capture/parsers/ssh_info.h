@@ -20,6 +20,7 @@ typedef struct {
     uint8_t    done;
     uint8_t    newKeys;      // bit per direction that has sent SSH_MSG_NEWKEYS
     uint8_t    versionSeen;  // bit per direction that has sent its version line
+    uint8_t    kexinitSeen;  // bit per direction that has sent its KEXINIT, only the first is used
     uint8_t    kex;          // negotiated kex, SSH_KEX_*
     uint8_t    doneRS;
     int8_t     listsWhich;   // side whose KEXINIT name-lists are held in lists, -1 none

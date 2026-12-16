@@ -114,7 +114,7 @@ exports.initSource = function (api) {
       { name: 'urlScrapePrefix', kind: 'urlPart', required: false, help: 'If set, prefix the results of urlScrapeRedirect with this value' },
       { name: 'urlScrapeSuffix', kind: 'urlPart', required: false, help: 'If set, add this value as the suffix to the results of urlScrapeRedirect' },
       { name: 'reload', required: false, help: 'How often in minutes to refresh the file, or -1 (default) to never refresh it' },
-      { name: 'headers', required: false, multiline: ';', help: 'List of headers to send in the URL request' },
+      { name: 'headers', required: false, multiline: ';', password: true, help: 'List of headers to send in the URL request, hidden on the config page since they often hold API keys' },
       ...WISESource.tlsConfigFields
     ]
   });

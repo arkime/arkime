@@ -300,6 +300,7 @@
     "status": {
       "running": "실행 중",
       "runningTip": "실행 중 (방금 시작됨)",
+      "paused": "일시중지됨",
       "pausedTip": "일시중지됨",
       "queued": "대기 중",
       "queuedTip": "대기 중 (대기열 내 #{count}번)",
@@ -1184,7 +1185,10 @@
     "timeLimitExceeded": "쿼리는 {hours}시간을 초과할 수 없습니다",
     "lastMinutes": "최근 0분 | 최근 1분 | 최근 {count}분",
     "lastHours": "최근 0시간 | 최근 1시간 | 최근 {count}시간",
-    "lastDays": "최근 0일 | 최근 1일 | 최근 {count}일"
+    "lastDays": "최근 0일 | 최근 1일 | 최근 {count}일",
+    "lastWeeks": "최근 0주 | 최근 1주 | 최근 {count}주",
+    "lastMonths": "최근 0개월 | 최근 1개월 | 최근 {count}개월",
+    "lastYears": "최근 0년 | 최근 1년 | 최근 {count}년"
   },
   "stats": {
     "noResults": "검색과 일치하는 결과가 없습니다.",

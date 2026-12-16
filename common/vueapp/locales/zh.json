@@ -300,6 +300,7 @@
     "status": {
       "running": "正在运行",
       "runningTip": "正在运行（刚启动）",
+      "paused": "已暂停",
       "pausedTip": "已暂停",
       "queued": "排队中",
       "queuedTip": "排队中 (队列中有 {count} 个)",
@@ -1184,7 +1185,10 @@
     "timeLimitExceeded": "您的查询不能超过 {hours} 小时",
     "lastMinutes": "最近 0 分钟 | 最近 1 分钟 | 最近 {count} 分钟",
     "lastHours": "最近 0 小时 | 最近 1 小时 | 最近 {count} 小时",
-    "lastDays": "最近 0 天 | 最近 1 天 | 最近 {count} 天"
+    "lastDays": "最近 0 天 | 最近 1 天 | 最近 {count} 天",
+    "lastWeeks": "最近 0 周 | 最近 1 周 | 最近 {count} 周",
+    "lastMonths": "最近 0 个月 | 最近 1 个月 | 最近 {count} 个月",
+    "lastYears": "最近 0 年 | 最近 1 年 | 最近 {count} 年"
   },
   "stats": {
     "noResults": "没有与您的搜索匹配的结果。",

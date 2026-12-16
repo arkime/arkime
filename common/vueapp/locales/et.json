@@ -300,6 +300,7 @@
     "status": {
       "running": "Töötav",
       "runningTip": "Töötav (just alustatud)",
+      "paused": "Peatatud",
       "pausedTip": "Peatatud",
       "queued": "Järjekorras",
       "queuedTip": "Järjekorras ({count} järjekorras)",
@@ -1184,7 +1185,10 @@
     "timeLimitExceeded": "Teie päring ei tohi ületada {hours} tundi",
     "lastMinutes": "Viimased 0 minutit | Viimane minut | Viimased {count} minutit",
     "lastHours": "Viimased 0 tundi | Viimane tund | Viimased {count} tundi",
-    "lastDays": "Viimased 0 päeva | Viimane päev | Viimased {count} päeva"
+    "lastDays": "Viimased 0 päeva | Viimane päev | Viimased {count} päeva",
+    "lastWeeks": "Viimased 0 nädalat | Viimane nädal | Viimased {count} nädalat",
+    "lastMonths": "Viimased 0 kuud | Viimane kuu | Viimased {count} kuud",
+    "lastYears": "Viimased 0 aastat | Viimane aasta | Viimased {count} aastat"
   },
   "stats": {
     "noResults": "Teie otsingule ei vasta tulemusi.",
