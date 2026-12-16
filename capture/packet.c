@@ -714,7 +714,10 @@ LOCAL void *arkime_packet_thread(void *threadp)
             ArkimeFileInfo_t *oi = &fileInfo[packet->readerPos];
             ARKIME_THREAD_DECR(oi->finishWaiting);
             if (oi->finishWaiting == 0) {
-                arkime_db_update_file(oi->outputId, oi->lastBytes, oi->lastBytes, oi->lastPackets, &oi->lastPacketTime, oi->sessionsStarted, oi->sessionsPresent);
+                // Only the inplace writer has a files entry for the file read, --copy
+                // writes its own files and their entries
+                if (oi->outputId)
+                    arkime_db_update_file(oi->outputId, oi->lastBytes, oi->lastBytes, oi->lastPackets, &oi->lastPacketTime, oi->sessionsStarted, oi->sessionsPresent);
                 if (oi->notifyClientRef) {
                     arkime_command_notify_file_done(oi->notifyClientRef, oi->notifyFilename, oi->notifyBytes, oi->notifyPackets);
                     arkime_command_client_decref(oi->notifyClientRef);

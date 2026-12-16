@@ -84,6 +84,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4589 arkime_update_geo.sh verifies the TLS certificate when it downloads the RIR file, and capture ignores RIR names in the rirFile that aren't up to 32 letters, numbers, spaces, - and _, an override-ips rir: like that is a config error
   - #4589 A spoofed SCTP INIT can't reset the tags and TSN of an association that is up, even when the other side answers it with an INIT ACK, a restart only takes effect once the restarting side sends the COOKIE ECHO
   - #4589 SSH only uses the first KEXINIT from each side, repeated ones made capture use a lot of CPU
+  - #4589 capture --copy no longer sends a files update for the file it reads, which failed with a 404 on every run
 ## Viewer
   - #4580 New System checkbox on shortcuts, only an admin can change a system shortcut, capture and the dashboards only use system shortcuts, needs db.pl upgrade, which makes the existing unowned and locked shortcuts system shortcuts
   - #4580 New Detections page to search, group by rule and triage detections, and a Detections dashboard on the Arkime page, detectionsTriageRoles picks who can triage, disableDetectionsUI=true hides them
