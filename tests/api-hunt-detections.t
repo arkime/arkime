@@ -251,6 +251,7 @@ my $lostHunt = $json->{hunt}->{id};
 $json = viewerPostToken("/api/cron?arkimeRegressionUser=sac-raiser", qq({"name":"lost role","since":-1,"query":"$file","action":"tag","tags":"","detection":{"enabled":true}}), $rToken);
 is($json->{success}, 1, "lost role: the query is made");
 my $lostKey = $json->{query}->{key};
+my ($lostQuery) = map { $_->{_source} } grep { $_->{_id} eq $lostKey } @{clusterSearch(8123, "queries", {size => 1000})->{hits}->{hits}};
 viewerPostToken("/api/user/sac-raiser?arkimeRegressionUser=superAdmin", '{"userName":"Raiser", "enabled":true, "webEnabled":true, "packetSearch":true, "roles":["arkimeUser"]}', $superToken);
 viewerPost("/regressionTests/flushCache");
 viewerGet("/regressionTests/processHuntJobs"); # it may have already run once, then waits
@@ -265,8 +266,11 @@ $doc = storedHunt($lostHunt);
 is($doc->{status}, "paused", "lost role: the hunt pauses");
 like($doc->{errors}->[-1]->{value}, qr/can no longer raise detections/, "lost role: says why");
 is(detections("hunt.$lostHunt")->{recordsFiltered}, $lostBefore, "lost role: the hunt raised nothing more");
+# The viewer's timed run may have run the query while the role was still there, start it over
+my $lostQBefore = detections("query.$lostKey")->{recordsFiltered};
+clusterPut(8123, "queries", $lostKey, $lostQuery);
 viewerGet("/regressionTests/processCronQueries");
-is(detections("query.$lostKey")->{recordsFiltered}, 0, "lost role: the query raises nothing");
+is(detections("query.$lostKey")->{recordsFiltered}, $lostQBefore, "lost role: the query raises nothing");
 viewerDeleteToken("/api/hunt/$lostHunt?arkimeRegressionUser=anonymous", $token);
 viewerDeleteToken("/api/cron/$lostKey", $token);
 viewerDeleteToken("/api/user/sac-raiser?arkimeRegressionUser=superAdmin", $superToken);
