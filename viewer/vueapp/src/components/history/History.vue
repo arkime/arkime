@@ -241,18 +241,31 @@ SPDX-License-Identifier: Apache-2.0
             <td
               v-has-role="{user:user,roles:'arkimeAdmin'}"
               class="no-wrap">
-              {{ item.userId }}
+              <ExpressionValue
+                v-if="item.userId"
+                v-model="searchTerm"
+                field="user"
+                :value="item.userId"
+                @add="loadData" />
             </td>
             <td class="no-wrap text-end">
               {{ item.queryTime }}ms
             </td>
             <td class="no-wrap">
-              {{ item.method }}
+              <ExpressionValue
+                v-if="item.method"
+                v-model="searchTerm"
+                field="method"
+                :value="item.method"
+                @add="loadData" />
             </td>
-            <td
-              class="no-wrap"
-              :title="item.api">
-              {{ item.api }}
+            <td class="no-wrap">
+              <ExpressionValue
+                v-if="item.api"
+                v-model="searchTerm"
+                field="api"
+                :value="item.api"
+                @add="loadData" />
             </td>
             <td class="no-wrap">
               {{ item.expression }}
@@ -260,7 +273,12 @@ SPDX-License-Identifier: Apache-2.0
             <td class="no-wrap">
               <template v-if="item.view">
                 <strong>
-                  {{ item.view.name }}
+                  <ExpressionValue
+                    v-if="item.view.name"
+                    v-model="searchTerm"
+                    field="view"
+                    :value="item.view.name"
+                    @add="loadData" />
                 </strong>
                 {{ item.view.expression }}
               </template>
@@ -438,6 +456,7 @@ import ArkimePaging from '@common/Pagination.vue';
 import HistoryService from './HistoryService';
 import ExpressionAutocompleteInput from '../search/ExpressionAutocompleteInput.vue';
 import BigExpressionModal from '../search/BigExpressionModal.vue';
+import ExpressionValue from '../utils/ExpressionValue.vue';
 import ArkimeCollapsible from '../utils/CollapsibleWrapper.vue';
 import PageLayout from '../utils/PageLayout.vue';
 import ToggleBtn from '@common/ToggleBtn.vue';
@@ -465,7 +484,8 @@ export default {
     PageLayout,
     Clusters,
     ExpressionAutocompleteInput,
-    BigExpressionModal
+    BigExpressionModal,
+    ExpressionValue
   },
   setup () {
     const { startResize } = useColumnResize({ minWidth: 50 });

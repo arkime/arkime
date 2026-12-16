@@ -374,12 +374,26 @@ SPDX-License-Identifier: Apache-2.0
                 {{ fmtTs(d.seen?.last) }}
               </td>
               <td>
-                {{ d.rule?.name || d.rule?.id }}
-                <div
-                  v-if="d.rule?.name"
-                  class="text-muted-more">
-                  {{ d.rule.id }}
-                </div>
+                <template v-if="d.rule?.name">
+                  <ExpressionValue
+                    v-model="filters.expression"
+                    field="rule.name"
+                    :value="d.rule.name"
+                    @add="applyFilters" />
+                  <div class="text-muted-more">
+                    <ExpressionValue
+                      v-model="filters.expression"
+                      field="rule"
+                      :value="d.rule.id"
+                      @add="applyFilters" />
+                  </div>
+                </template>
+                <ExpressionValue
+                  v-else-if="d.rule?.id"
+                  v-model="filters.expression"
+                  field="rule"
+                  :value="d.rule.id"
+                  @add="applyFilters" />
               </td>
               <td class="msg">
                 {{ d.message }}
@@ -392,8 +406,27 @@ SPDX-License-Identifier: Apache-2.0
               <td class="text-end">
                 {{ (d.seen?.count || 0).toLocaleString() }}
               </td>
-              <td>{{ statusLabel(d.triage?.status || 'new') }}</td>
-              <td>{{ d.arkime?.node || d.observer?.name }}</td>
+              <td>
+                <ExpressionValue
+                  v-model="filters.expression"
+                  field="status"
+                  :value="d.triage?.status || 'new'"
+                  :label="statusLabel(d.triage?.status || 'new')"
+                  @add="applyFilters" />
+              </td>
+              <td>
+                <!-- node searches observer.name, arkime.node is only shown -->
+                <ExpressionValue
+                  v-if="d.observer?.name"
+                  v-model="filters.expression"
+                  field="node"
+                  :value="d.observer.name"
+                  :label="d.arkime?.node || d.observer.name"
+                  @add="applyFilters" />
+                <template v-else>
+                  {{ d.arkime?.node }}
+                </template>
+              </td>
             </tr>
             <tr v-if="expanded[d.id]">
               <td />
@@ -541,6 +574,7 @@ import ArkimeToast from '../utils/Toast.vue';
 import ArkimeLoading from '../utils/Loading.vue';
 import ArkimePaging from '@common/Pagination.vue';
 import ToggleBtn from '@common/ToggleBtn.vue';
+import ExpressionValue from '../utils/ExpressionValue.vue';
 import { timezoneDateString } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 import DetectionsService from './DetectionsService.js';
