@@ -701,6 +701,10 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
 6.9.4 2027/01/xx
 ## Capture
   - #4574 Fix capture reading a field's type2 as its type, which logged a kind mismatch warning for dbTimestamp
+  - #4590 TLS HelloRetryRequest hardening
+## WISE
+  - #4590 Fix WISE lookups with more than 255 values putting tags and fields on the wrong sessions, the values past 255 are dropped
+  - #4590 Fix WISE stopping when /get is sent a hashes parameter that isn't a string or list
 
 6.9.3 2026/12/10
 ## Release

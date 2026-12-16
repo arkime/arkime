@@ -98,6 +98,7 @@ Layout:
   - claimed_ip (3 sessions, X-Forwarded-For and Host ips listed in tests/ip.wise, for claimed-ip.t)
   - sctp_restart (3 sessions, a spoofed INIT, a real restart and a spoofed INIT the server answers)
   - ssh_kexinit_repeat (1 session, each side sends a second KEXINIT)
+  - tls_hrr (2 sessions, 46 packets)
 
 Run from the tests directory:  python3 gen/gen_arkime_synthetic.py
 main() shifts every section after the legacy() blob so file timestamps never run backwards
@@ -6123,6 +6124,145 @@ def sec_tls_hello_reassembly(small_records=False):
     return out
 
 
+def sec_tls_hrr():
+    # Append TLS 1.3 HelloRetryRequest sessions to arkime_synthetic.pcap, shaped like an
+    # OpenSSL handshake. The Client Hello offers an X25519MLKEM768 key share, so it takes
+    # two TCP segments with the SNI in the second. The server retries for secp384r1, then
+    # each side sends its compatibility ChangeCipherSpec before the second Client Hello
+    # and the real Server Hello.
+    #
+    # Session 10.9.78.1:49821 -> 10.9.78.2:443 (Ethernet linktype):
+    #   Both Client Hellos have SNI hrr-same.example, expect that one host and no
+    #   tls:hrr-sni-mismatch tag.
+    #
+    # Session 10.9.79.1:49822 -> 10.9.79.2:443 (Ethernet linktype):
+    #   First Client Hello has SNI hrr-first.example, the second hrr-other.example,
+    #   expect both hosts and the tls:hrr-sni-mismatch tag.
+
+    TS_START = 1700024800.0
+
+    CLI_MAC = bytes.fromhex('02aa00002801')
+    SRV_MAC = bytes.fromhex('02aa00002802')
+
+    X25519MLKEM768 = 0x11ec
+    SECP384R1 = 0x0018
+    HRR_RANDOM = bytes.fromhex('cf21ad74e59a6111be1d8c021e65b891c2a211167abb8c5e079e09e2c8a8339c')
+
+    def csum(data):
+        if len(data) & 1:
+            data += b'\0'
+        s = sum(struct.unpack('>%dH' % (len(data) // 2), data))
+        while s >> 16:
+            s = (s & 0xffff) + (s >> 16)
+        return (~s) & 0xffff
+
+    def eth_ip_tcp(src, dst, smac, dmac, sport, dport, seq, ack, flags, payload=b''):
+        iplen = 20 + 20 + len(payload)
+        ip = struct.pack('>BBHHHBBH4s4s', 0x45, 0, iplen, 1, 0, 64, 6, 0,
+                         bytes(map(int, src.split('.'))), bytes(map(int, dst.split('.'))))
+        ip = ip[:10] + struct.pack('>H', csum(ip)) + ip[12:]
+        tcp = struct.pack('>HHIIBBHHH', sport, dport, seq, ack, 0x50, flags, 8192, 0, 0)
+        pseudo = ip[12:20] + struct.pack('>BBH', 0, 6, 20 + len(payload))
+        tcp = tcp[:16] + struct.pack('>H', csum(pseudo + tcp + payload)) + tcp[18:]
+        return dmac + smac + b'\x08\x00' + ip + tcp + payload
+
+    def fill(n, seed):
+        return bytes((seed * 29 + i * 11) & 0xff for i in range(n))
+
+    def ext(etype, data):
+        return struct.pack('>HH', etype, len(data)) + data
+
+    def u16s(vals):
+        return b''.join(struct.pack('>H', v) for v in vals)
+
+    def handshake(hstype, body):
+        return bytes([hstype]) + struct.pack('>I', len(body))[1:] + body
+
+    def record(rtype, body, ver=b'\x03\x03'):
+        return bytes([rtype]) + ver + struct.pack('>H', len(body)) + body
+
+    def client_hello(sni, seed, group, share):
+        ciphers = u16s([0x1302, 0x1303, 0x1301, 0xc02c, 0xc030, 0xc02b, 0xc02f, 0xcca9, 0xcca8,
+                        0xc024, 0xc028, 0xc023, 0xc027, 0x009f, 0x009e, 0x006b, 0x0067])
+        groups = u16s([X25519MLKEM768, 0x11eb, 0x11ee, 0x001d, 0x0017, 0x001e, SECP384R1, 0x0019, 0x0100, 0x0101])
+        algos = u16s([0x0905, 0x0906, 0x0904, 0x0403, 0x0503, 0x0603, 0x0807, 0x0808, 0x0809, 0x080a,
+                      0x080b, 0x0804, 0x0805, 0x0806, 0x0401, 0x0501, 0x0601])
+        name = sni.encode()
+        exts = ext(0xff01, b'\x00')
+        exts += ext(0x000b, b'\x01\x00')
+        exts += ext(0x000a, struct.pack('>H', len(groups)) + groups)
+        exts += ext(0x0023, b'') + ext(0x0016, b'') + ext(0x0017, b'')
+        exts += ext(0x000d, struct.pack('>H', len(algos)) + algos)
+        exts += ext(0x002b, b'\x04\x03\x04\x03\x03')
+        exts += ext(0x002d, b'\x01\x01')
+        exts += ext(0x0033, struct.pack('>HHH', len(share) + 4, group, len(share)) + share)
+        exts += ext(0x0000, struct.pack('>HBH', len(name) + 3, 0, len(name)) + name)
+        exts += ext(0x0010, b'\x00\x09\x08http/1.1')
+        body = b'\x03\x03' + fill(32, seed) + b'\x20' + fill(32, seed + 1)
+        body += struct.pack('>H', len(ciphers)) + ciphers + b'\x01\x00'
+        body += struct.pack('>H', len(exts)) + exts
+        return handshake(1, body)
+
+    def server_hello(random, sid, exts):
+        return handshake(2, b'\x03\x03' + random + b'\x20' + sid + b'\x13\x02' + b'\x00' + struct.pack('>H', len(exts)) + exts)
+
+    def session(cli_ip, srv_ip, cli_port, ts, sni1, sni2, seed):
+        ccs = record(0x14, b'\x01')
+        sid = fill(32, seed + 1)
+        # The second Client Hello only changes its key share, and here maybe its SNI
+        ch1 = client_hello(sni1, seed, X25519MLKEM768, fill(1216, seed + 2))
+        ch2 = client_hello(sni2, seed, SECP384R1, b'\x04' + fill(96, seed + 3))
+        hrr = server_hello(HRR_RANDOM, sid, ext(0x002b, b'\x03\x04') + ext(0x0033, struct.pack('>H', SECP384R1)))
+        sh = server_hello(fill(32, seed + 4), sid, ext(0x002b, b'\x03\x04') +
+                          ext(0x0033, struct.pack('>HH', SECP384R1, 97) + b'\x04' + fill(96, seed + 5)))
+        flights = [
+            ('c', record(0x16, ch1, b'\x03\x01')),
+            ('s', record(0x16, hrr) + ccs),                                      # HelloRetryRequest, CCS
+            ('c', ccs + record(0x16, ch2)),                                      # CCS, second Client Hello
+            ('s', record(0x16, sh) + record(0x17, fill(23, seed + 6)) + record(0x17, fill(457, seed + 7)) +
+                  record(0x17, fill(121, seed + 8)) + record(0x17, fill(69, seed + 9))),  # Server Hello, encrypted
+            ('c', record(0x17, fill(69, seed + 10))),                            # Finished
+            ('s', record(0x17, fill(250, seed + 11)) + record(0x17, fill(250, seed + 12))),
+            ('c', record(0x17, fill(60, seed + 13))),
+            ('s', record(0x17, fill(55, seed + 14))),
+        ]
+
+        pkts = []
+        seq = {'c': 0x5000, 's': 0x6000}
+
+        def send(side, flags, payload=b''):
+            other = 's' if side == 'c' else 'c'
+            if side == 'c':
+                where = (cli_ip, srv_ip, CLI_MAC, SRV_MAC, cli_port, 443)
+            else:
+                where = (srv_ip, cli_ip, SRV_MAC, CLI_MAC, 443, cli_port)
+            pkts.append(eth_ip_tcp(*where, seq[side], 0 if flags == 0x02 else seq[other], flags, payload))
+            seq[side] += len(payload) + (1 if flags & 0x03 else 0)
+
+        send('c', 0x02)
+        send('s', 0x12)
+        send('c', 0x10)
+        for side, data in flights:
+            for i in range(0, len(data), 1400):
+                send(side, 0x18, data[i:i + 1400])
+            send('s' if side == 'c' else 'c', 0x10)
+        send('c', 0x11)
+        send('s', 0x11)
+        send('c', 0x10)
+
+        out = b''
+        for p in pkts:
+            sec = int(ts)
+            usec = int(round((ts - sec) * 1e6))
+            out += struct.pack('<IIII', sec, usec, len(p), len(p)) + p
+            ts += 0.05
+        return out
+
+    out = session('10.9.78.1', '10.9.78.2', 49821, TS_START, 'hrr-same.example', 'hrr-same.example', 1)
+    out += session('10.9.79.1', '10.9.79.2', 49822, TS_START + 100, 'hrr-first.example', 'hrr-other.example', 40)
+    return out
+
+
 def _quic_initial(dcid, pn, frames, bad_tag=False, v2=False, version=None, salt=None):
     # QUIC v1 (or v2) client Initial with a 1 byte packet number, padded to a 1200 byte datagram.
     # version and salt make one for another version that uses the v1 labels
@@ -9906,6 +10046,7 @@ def main():
         sec_claimed_ip(),
         sec_sctp_restart(),
         sec_ssh_kexinit_repeat(),
+        sec_tls_hrr(),
     ]:
         if isinstance(blob, float):
             # A section moved to another pcap, keep the time it took so the sections after it don't move

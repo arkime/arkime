@@ -1044,6 +1044,66 @@ LOCAL void tls_process_client(ArkimeSession_t *session, const uint8_t *data, int
 }
 
 /******************************************************************************/
+// The SNI of a ClientHello record, for the second ClientHello after a HelloRetryRequest,
+// where nothing else is decoded so JA3 and JA4 stay those of the first one
+LOCAL void tls_process_client_sni(ArkimeSession_t *session, const uint8_t *data, int len)
+{
+    BSB bsb;
+    BSB_INIT(bsb, data, len);
+
+    // record header(5), handshake type(1) length(3), version(2), random(32)
+    BSB_IMPORT_skip(bsb, 5 + 4 + 2 + 32);
+
+    int skiplen = 0;
+    BSB_IMPORT_u08(bsb, skiplen);   // Session Id
+    BSB_IMPORT_skip(bsb, skiplen);
+    BSB_IMPORT_u16(bsb, skiplen);   // Cipher Suites
+    BSB_IMPORT_skip(bsb, skiplen);
+    BSB_IMPORT_u08(bsb, skiplen);   // Compressions
+    BSB_IMPORT_skip(bsb, skiplen);
+
+    int etotlen = 0;
+    BSB_IMPORT_u16(bsb, etotlen);   // Extensions
+    if (BSB_IS_ERROR(bsb))
+        return;
+
+    BSB ebsb;
+    BSB_IMPORT_bsb(bsb, ebsb, MIN(etotlen, BSB_REMAINING(bsb)));
+
+    while (BSB_REMAINING(ebsb) >= 4) {
+        uint16_t etype = 0, elen = 0;
+        BSB_IMPORT_u16(ebsb, etype);
+        BSB_IMPORT_u16(ebsb, elen);
+        if (elen > BSB_REMAINING(ebsb))
+            return;
+
+        if (etype != 0) {
+            BSB_IMPORT_skip(ebsb, elen);
+            continue;
+        }
+
+        BSB nbsb;
+        BSB_IMPORT_bsb(ebsb, nbsb, elen);
+
+        int sni = 0;
+        BSB_IMPORT_u16(nbsb, sni); // list len
+        if (sni != BSB_REMAINING(nbsb))
+            return;
+
+        BSB_IMPORT_u08(nbsb, sni); // type
+        if (sni != 0)
+            return;
+
+        BSB_IMPORT_u16(nbsb, sni); // len
+        if (sni != BSB_REMAINING(nbsb))
+            return;
+
+        arkime_field_string_add(hostField, session, (char *)BSB_WORK_PTR(nbsb), sni, TRUE);
+        return;
+    }
+}
+
+/******************************************************************************/
 // Most records joined into one Client Hello
 #define TLS_MAX_MERGE 2048
 // A Client Hello longer than its record continues in the following records. Once they
@@ -1309,9 +1369,9 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         const int isHandshake = tls->buf[which][0] == 0x16;
 
         // After a HelloRetryRequest each side's compatibility ChangeCipherSpec comes before the
-        // second ClientHello and the real ServerHello, so that side isn't encrypted yet. Stop
-        // decoding the client like always, but keep watching for its first application data record.
-        // The server still has the ServerHello that names the group it selected to decode.
+        // second ClientHello and the real ServerHello, so that side isn't encrypted yet. Only
+        // the SNI of the second ClientHello is decoded, the server still has the ServerHello
+        // that names the group it selected to decode.
         const int isHrrCCS = tls->buf[which][0] == 0x14 && (tls->flags & TLS_FLAG_HRR);
 
         // Not handshake protocol, stop looking on this direction
@@ -1344,7 +1404,7 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
             return 0;
 
         if (isHrrCCS) {
-            if (which == tls->serverWhich && !(tls->flags & TLS_FLAG_HRR_HELLO)) {
+            if (which != tls->serverWhich || !(tls->flags & TLS_FLAG_HRR_HELLO)) {
                 arkime_parser_buf_del(tls, which, need);
                 continue;
             }
@@ -1385,7 +1445,17 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                 need = tls_merge_records(session, tls, which, need);
                 if (need == 0)
                     return 0;
-                tls_process_client(session, tls->buf[which], need);
+
+                // A ClientHello after a HelloRetryRequest is the second one, it must have the
+                // same SNI as the first one (RFC 8446 4.1.2), some servers accept another one
+                if (tls->flags & TLS_FLAG_HRR) {
+                    const int hosts = arkime_field_count(hostField, session);
+                    tls_process_client_sni(session, tls->buf[which], need);
+                    if (arkime_field_count(hostField, session) != hosts)
+                        arkime_session_add_tag(session, "tls:hrr-sni-mismatch");
+                } else {
+                    tls_process_client(session, tls->buf[which], need);
+                }
             }
         }
 

@@ -498,6 +498,10 @@ class WISESource {
   ];
 
   // ----------------------------------------------------------------------------
+  // The op count is one byte, any ops past this are dropped
+  static #maxOps = 255;
+
+  // ----------------------------------------------------------------------------
   /** A simple constant that should be used when needing to represent an empty result */
   static emptyResult = Buffer.alloc(1);
 
@@ -517,8 +521,9 @@ class WISESource {
     const vals = [];
     const lens = [];
     let len = 0;
+    const end = Math.min(arguments.length, WISESource.#maxOps * 2);
 
-    for (let a = 1; a < arguments.length; a += 2) {
+    for (let a = 1; a < end; a += 2) {
       let val = arguments[a];
       if (typeof (val) === 'number') {
         val = val.toString();
@@ -542,7 +547,7 @@ class WISESource {
     const buf = Buffer.allocUnsafe(len + 1);
     let offset = 1;
     let idx = 0;
-    for (let a = 1; a < arguments.length; a += 2) {
+    for (let a = 1; a < end; a += 2) {
       buf.writeUInt8(arguments[a - 1], offset);
       const l = lens[idx];
       const val = vals[idx];
@@ -552,7 +557,7 @@ class WISESource {
       offset += 3 + l;
       idx++;
     }
-    buf[0] = arguments.length / 2;
+    buf[0] = end / 2;
     return buf;
   }
 
@@ -570,27 +575,26 @@ class WISESource {
     }
 
     let num = 0;
-    let len = 0;
-    for (let a = 0; a < results.length; a++) {
-      if (!results[a]) {
-        continue;
+    const parts = [Buffer.alloc(1)];
+    for (const result of results) {
+      if (!result || result[0] === 0) { continue; }
+      if (num === WISESource.#maxOps) { break; }
+
+      let cnt = result[0];
+      let end = result.length;
+      if (num + cnt > WISESource.#maxOps) {
+        // Only room for some of the ops, each is field, len, value
+        cnt = WISESource.#maxOps - num;
+        end = 1;
+        for (let i = 0; i < cnt; i++) { end += 2 + result[end + 1]; }
       }
-      num += results[a][0];
-      len += results[a].length - 1;
+      parts.push(result.subarray(1, end));
+      num += cnt;
     }
 
-    if (len === 0) { return WISESource.emptyResult; }
+    if (num === 0) { return WISESource.emptyResult; }
 
-    const buf = Buffer.allocUnsafe(len + 1);
-    let offset = 1;
-    for (let a = 0; a < results.length; a++) {
-      if (!results[a]) {
-        continue;
-      }
-
-      results[a].copy(buf, offset, 1);
-      offset += results[a].length - 1;
-    }
+    const buf = Buffer.concat(parts);
     buf[0] = num;
     return buf;
   }

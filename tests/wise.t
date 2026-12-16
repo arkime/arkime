@@ -1,5 +1,5 @@
 # WISE tests
-use Test::More tests => 287;
+use Test::More tests => 292;
 use ArkimeTest;
 use Cwd;
 use URI::Escape;
@@ -536,6 +536,33 @@ $wise = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/get?ver=2", 
 is ($wise->code, 413, "get 2049 queries refused");
 $wise = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/get?ver=2", Content => "\0" x (1024 * 1024 + 1));
 is ($wise->code, 413, "get body over 1M refused");
+
+# The op count is one byte, a lookup with 300 values is cut to 255 ops so the
+# next item in the same /get still decodes as its own
+$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/ip/10.20.30.77")->content);
+is (scalar @{$wise}, 255, "300 values cut to 255 ops");
+
+my $fieldsMd5 = substr($ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/get?ver=2", Content => $getQuery)->content, 8, 32);
+$wise = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/get?ver=2&hashes=$fieldsMd5", Content => pack("Cn/a*", 0, "10.20.30.77") . pack("Cn/a*", 0, "10.0.0.3"))->content;
+my $offset = 42;
+my @items;
+for (1..2) {
+    my $cnt = ord(substr($wise, $offset++, 1));
+    my @vals;
+    for (1..$cnt) {
+        my $len = ord(substr($wise, $offset + 1, 1));
+        push(@vals, substr($wise, $offset + 2, $len - 1));
+        $offset += 2 + $len;
+    }
+    push(@items, \@vals);
+}
+is (scalar @{$items[0]}, 255, "get 300 values cut to 255 ops");
+is ($offset, length($wise), "get decodes every byte");
+eq_or_diff([sort @{$items[1]}], [sort qw(999 ipwise ipwise2 ipwisecsv wisebyip1 wisebyip1channel wtest1)], "get item after 255 ops decodes as its own");
+
+# Only the strings in a hashes array are used, the fields md5 beside an object still skips the fields
+$wise = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/get?ver=2&hashes[0]=$fieldsMd5&hashes[1][a]=b", Content => $getQuery)->content;
+is (length($wise), 43, "get hashes array with an object still matches the fields md5");
 
 # A full capture request to a source that takes 1.5 seconds per lookup still
 # finishes within the 5 second request timeout, so all 512 run at once
