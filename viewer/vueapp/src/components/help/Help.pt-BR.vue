@@ -1057,14 +1057,70 @@ SPDX-License-Identifier: Apache-2.0
         Caça
       </h3>
       <p>
-        A página de Caça tem duas abas, Caças de pacotes e Consultas Periódicas. Os usuários veem as que podem usar:
-        Caças de pacotes requer a permissão de Caça (<code>packetSearch</code>), e Consultas Periódicas ficam ocultas por <code>disableCron</code>.
-        A aba Caças de pacotes permite que os usuários pesquisem texto dentro dos pacotes das sessões, para encontrar o que a indexação deixou passar.
-        Para fazer uma caça, os usuários devem começar restringindo a busca na página de Sessões.
-        Em seguida, passe para a aba Caça, onde qualquer nova caça pesquisará apenas dentro das sessões buscadas anteriormente.
-        Abaixo da barra de busca, a página de Caça exibe o número de sessões que serão pesquisadas.
-        Para iniciar a sua caça, clique no botão "Criar um trabalho de busca de pacotes" no canto superior direito da página (abaixo da barra de busca).
-        O formulário apresentado é descrito abaixo:
+        A página de Caça tem duas abas, divididas pelo momento em que olham as sessões:
+        <strong>Pesquisar uma vez</strong> ( <v-icon icon="mdi-eye" /> ) pesquisa os pacotes das sessões que você já tem,
+        e <strong>Continuar vigiando</strong> ( <v-icon icon="mdi-autorenew" /> ) continua verificando novas sessões à medida que chegam.
+        Pesquisar uma vez e as caças recorrentes requerem a permissão de Caça (<code>packetSearch</code>), e as consultas periódicas ficam ocultas por <code>disableCron</code>.
+      </p>
+      <table class="arkime-table mb-3">
+        <thead>
+          <tr>
+            <th>&nbsp;</th>
+            <th>O que examina</th>
+            <th>Quando</th>
+            <th>Custo</th>
+            <th>O que faz com uma correspondência</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th><v-icon icon="mdi-eye" />&nbsp;Caça (Pesquisar uma vez)</th>
+            <td>Conteúdo dos pacotes: texto, hex ou regex</td>
+            <td>Uma vez, no intervalo de tempo da barra de busca</td>
+            <td>Pesado, lê o pcap, uma caça de cada vez</td>
+            <td>Adiciona huntName e huntId, notifica, pode gerar uma detecção</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-eye-refresh" />&nbsp;Caça recorrente (Continuar vigiando)</th>
+            <td>Conteúdo dos pacotes das sessões que correspondem a uma expressão</td>
+            <td>A cada poucos minutos, nas novas sessões</td>
+            <td>Pesado, reveza com as outras caças</td>
+            <td>O mesmo que uma caça</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-database-refresh" />&nbsp;Consulta periódica (Continuar vigiando)</th>
+            <td>Campos de sessão que o Arkime indexou, qualquer expressão</td>
+            <td>A cada minuto, nas novas sessões com 90 segundos de atraso</td>
+            <td>Leve</td>
+            <td>Marca com tags, exporta para outro cluster, notifica, pode gerar uma detecção</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-file-code" />&nbsp;Regras de detecção, scripts e plugins</th>
+            <td>A sessão como a captura a vê</td>
+            <td>À medida que os pacotes chegam</td>
+            <td>O mais leve</td>
+            <td>Gera uma detecção</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-shield-alert" />&nbsp;Página Detecções</th>
+            <td colspan="4">
+              Não é uma busca: é a lista para triagem de tudo o que os itens acima geraram.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        Uma consulta periódica que gera detecções e uma regra em um arquivo de regras podem parecer semelhantes.
+        Use uma regra quando os campos de que ela precisa são conhecidos no momento da captura e a regra pode ficar em um arquivo;
+        use uma consulta periódica para campos adicionados depois, como campos do WISE ou tags, ou quando usuários sem acesso aos arquivos de regras precisarem criá-la.
+      </p>
+      <p>
+        A aba Pesquisar uma vez permite que os usuários pesquisem texto dentro dos pacotes das sessões, para encontrar o que a indexação deixou passar.
+        Para iniciar uma caça, clique no botão "Criar um trabalho de busca de pacotes" à direita das abas.
+        O formulário começa com quais sessões pesquisar: uma expressão e um intervalo de tempo.
+        Eles começam com a sua busca na página de Sessões, então restringir as sessões lá antes também funciona.
+        Abaixo deles, o formulário mostra quantas sessões a caça pesquisará, e esse número é atualizado conforme você os altera.
+        O restante do formulário é descrito abaixo:
       </p>
       <dl class="dl-horizontal dl-horizontal-wide">
         <dt>Nome</dt>
@@ -1085,11 +1141,9 @@ SPDX-License-Identifier: Apache-2.0
         <dd>As funções que podem ver os resultados.</dd>
         <dt>Usuários</dt>
         <dd>Uma lista de usuários separados por vírgulas a adicionar à caça para que possam ver os resultados.</dd>
-        <dt>Ao vivo</dt>
+        <dt>Recorrente</dt>
         <dd>
-          Continua procurando, indefinidamente, a cada poucos minutos, novas sessões que correspondam à busca.
-          Uma caça ao vivo começa no início do intervalo de tempo e é executada alguns minutos atrás do momento atual.
-          Entre uma verificação e outra ela aguarda ( <v-icon icon="mdi-timer-sand" /> ), e permanece na fila até ser pausada ou cancelada.
+          Para continuar pesquisando novas sessões em vez de pesquisar uma vez, crie uma caça recorrente na aba Continuar vigiando.
         </dd>
         <dt>Gerar detecções</dt>
         <dd>
@@ -1101,7 +1155,7 @@ SPDX-License-Identifier: Apache-2.0
         Depois de criada, a caça é adicionada à <strong>fila de trabalhos de caça</strong>. As caças são executadas uma de cada vez e
         podem ser pausadas para que outra caça possa ser executada. Depois de concluída, a caça é adicionada ao
         <strong>histórico de trabalhos de caça</strong>. Ali você pode abrir as sessões que corresponderam à caça,
-        executá-la novamente sobre a busca atual ( <v-icon icon="mdi-refresh" /> ) ou repeti-la no intervalo de tempo original dela ( <v-icon icon="mdi-repeat" /> ),
+        executá-la novamente em um intervalo de tempo que você escolher ( <v-icon icon="mdi-refresh" /> ) ou repeti-la no intervalo de tempo original dela ( <v-icon icon="mdi-repeat" /> ),
         alterar a descrição e com quem ela é compartilhada, ou excluí-la do histórico.
         Você também pode cancelar uma caça. Isso simplesmente interrompe a busca nos pacotes e move a caça para o histórico de caças.
       </p>
@@ -1118,12 +1172,17 @@ SPDX-License-Identifier: Apache-2.0
         de sessões, e administradores não podem pesquisar mais de 10.000.000 de sessões (esses valores podem ser substituídos na configuração).
       </p>
       <h6 id="periodicQueries">
-        <v-icon icon="mdi-magnify" />&nbsp;
-        Consultas Periódicas
+        <v-icon icon="mdi-autorenew" />&nbsp;
+        Continuar vigiando
       </h6>
       <p>
-        Na aba Consultas Periódicas, um usuário pode gerenciar as suas consultas, atualizando-as, copiando-as, transferindo-as ou excluindo-as.
-        Ele também pode criar uma nova consulta.
+        A aba Continuar vigiando lista as vigilâncias: consultas periódicas ( <v-icon icon="mdi-database-refresh" /> ), que verificam campos de sessão,
+        e caças recorrentes ( <v-icon icon="mdi-eye-refresh" /> ), que também pesquisam o conteúdo dos pacotes.
+        "Nova vigilância" pergunta qual delas criar. Expanda uma vigilância para alterá-la.
+        <br>
+        Uma caça recorrente continua pesquisando, a cada poucos minutos, novas sessões que correspondam à sua expressão, a partir do horário de início escolhido para ela.
+        Ela é executada alguns minutos atrás do momento atual. Entre uma verificação e outra ela aguarda ( <v-icon icon="mdi-timer-sand" /> ),
+        e continua até ser pausada ou interrompida. Uma caça recorrente interrompida vai para o histórico de caças na aba Pesquisar uma vez.
         <br>
         As Consultas Periódicas podem marcar com tags as sessões correspondentes, ou marcá-las e enviá-las para outro cluster,
         gerar uma detecção para cada sessão correspondente (requer um dos <code>detectionsCreateRoles</code>, padrão arkimeAdmin),
@@ -1140,7 +1199,7 @@ SPDX-License-Identifier: Apache-2.0
           Detecções
         </h3>
         <p>
-          A página Detecções lista os registros de detecção gerados por arquivos de regras, scripts, Suricata, caças e consultas periódicas.
+          A página Detecções lista os registros de detecção gerados por arquivos de regras, scripts, plugins, caças e consultas periódicas.
           Um registro é uma detecção de uma regra; repetições enquanto ele ainda está aberto somam à sua contagem em vez de criar novos registros.
           A página busca no intervalo de tempo escolhido na barra de busca.
           Para ativar as detecções, usar as regras de exemplo ou escrever as suas, consulte <a href="https://arkime.com/detections">arkime.com/detections</a>.

@@ -1057,14 +1057,70 @@ SPDX-License-Identifier: Apache-2.0
         Búsqueda
       </h3>
       <p>
-        La página Búsqueda tiene dos pestañas, Búsquedas de paquetes y Consultas periódicas. Los usuarios ven las que pueden usar:
-        Búsquedas de paquetes requiere el permiso de Búsqueda (<code>packetSearch</code>), y <code>disableCron</code> oculta Consultas periódicas.
-        La pestaña Búsquedas de paquetes permite a los usuarios buscar texto dentro de los paquetes de las sesiones, para encontrar lo que la indexación no detectó.
-        Para hacer una búsqueda de paquetes, los usuarios deben empezar por acotar su búsqueda en la página Sesiones.
-        Después, cambia a la pestaña Búsqueda, donde cualquier búsqueda de paquetes nueva solo buscará dentro de las sesiones buscadas antes.
-        Debajo de la barra de búsqueda, la página Búsqueda muestra el número de sesiones en las que se buscará.
-        Para empezar tu búsqueda de paquetes, haz clic en el botón "Crear un trabajo de búsqueda de paquetes" en la parte superior derecha de la página (debajo de la barra de búsqueda).
-        El formulario que se presenta se describe a continuación:
+        La página Búsqueda tiene dos pestañas, separadas según cuándo miran las sesiones:
+        <strong>Buscar una vez</strong> ( <v-icon icon="mdi-eye" /> ) busca en los paquetes de las sesiones que ya tienes,
+        y <strong>Seguir vigilando</strong> ( <v-icon icon="mdi-autorenew" /> ) sigue revisando las sesiones nuevas a medida que llegan.
+        Buscar una vez y las búsquedas de paquetes recurrentes requieren el permiso de Búsqueda (<code>packetSearch</code>), y <code>disableCron</code> oculta las consultas periódicas.
+      </p>
+      <table class="arkime-table mb-3">
+        <thead>
+          <tr>
+            <th>&nbsp;</th>
+            <th>Examina</th>
+            <th>Cuándo</th>
+            <th>Costo</th>
+            <th>Qué hace con una coincidencia</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th><v-icon icon="mdi-eye" />&nbsp;Búsqueda de paquetes (Buscar una vez)</th>
+            <td>Contenido de los paquetes: texto, hex o regex</td>
+            <td>Una vez, sobre el rango de tiempo de la barra de búsqueda</td>
+            <td>Alto, lee el pcap, una búsqueda a la vez</td>
+            <td>Agrega huntName y huntId, notifica, puede generar una detección</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-eye-refresh" />&nbsp;Búsqueda de paquetes recurrente (Seguir vigilando)</th>
+            <td>Contenido de los paquetes de las sesiones que coinciden con una expresión</td>
+            <td>Cada pocos minutos, sobre las sesiones nuevas</td>
+            <td>Alto, se turna con las demás búsquedas</td>
+            <td>Lo mismo que una búsqueda de paquetes</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-database-refresh" />&nbsp;Consulta periódica (Seguir vigilando)</th>
+            <td>Campos de sesión que Arkime indexó, cualquier expresión</td>
+            <td>Cada minuto, sobre las sesiones nuevas con 90 segundos de retraso</td>
+            <td>Bajo</td>
+            <td>Etiqueta, exporta a otro clúster, notifica, puede generar una detección</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-file-code" />&nbsp;Reglas de detección, scripts y complementos</th>
+            <td>La sesión tal como la ve la captura</td>
+            <td>A medida que llegan los paquetes</td>
+            <td>El más bajo</td>
+            <td>Genera una detección</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-shield-alert" />&nbsp;Página Detecciones</th>
+            <td colspan="4">
+              No es una búsqueda: la lista para clasificar de lo que generó todo lo anterior.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        Una consulta periódica que genera detecciones y una regla en un archivo de reglas pueden parecerse.
+        Usa una regla cuando los campos que necesita se conocen en el momento de la captura y la regla puede estar en un archivo;
+        usa una consulta periódica para campos que se agregan después, como los campos de WISE o las etiquetas, o cuando necesitan crearla usuarios sin acceso a los archivos de reglas.
+      </p>
+      <p>
+        La pestaña Buscar una vez permite a los usuarios buscar texto dentro de los paquetes de las sesiones, para encontrar lo que la indexación no detectó.
+        Para empezar una búsqueda de paquetes, haz clic en el botón "Crear un trabajo de búsqueda de paquetes" a la derecha de las pestañas.
+        El formulario empieza por las sesiones en las que buscar: una expresión y un rango de tiempo.
+        Al principio son tu búsqueda de la página Sesiones, así que también sirve acotar primero las sesiones allí.
+        Debajo, el formulario muestra en cuántas sesiones buscará la búsqueda de paquetes, y se actualiza a medida que los cambias.
+        El resto del formulario se describe a continuación:
       </p>
       <dl class="dl-horizontal dl-horizontal-wide">
         <dt>Nombre</dt>
@@ -1085,11 +1141,9 @@ SPDX-License-Identifier: Apache-2.0
         <dd>Los roles que pueden ver los resultados.</dd>
         <dt>Usuarios</dt>
         <dd>Una lista de usuarios separados por comas que se agregan a la búsqueda para que puedan ver los resultados.</dd>
-        <dt>En vivo</dt>
+        <dt>Recurrente</dt>
         <dd>
-          Sigue buscando sin fin, cada ciertos minutos, sesiones nuevas que coincidan con la búsqueda.
-          Una búsqueda en vivo empieza al inicio del rango de tiempo y se ejecuta unos minutos por detrás del momento actual.
-          Entre una revisión y otra espera ( <v-icon icon="mdi-timer-sand" /> ), y permanece en la cola hasta que se pausa o se cancela.
+          Para seguir buscando en las sesiones nuevas en lugar de buscar una sola vez, crea una búsqueda de paquetes recurrente en la pestaña Seguir vigilando.
         </dd>
         <dt>Generar detecciones</dt>
         <dd>
@@ -1101,7 +1155,7 @@ SPDX-License-Identifier: Apache-2.0
         Una vez creada, la búsqueda de paquetes se agrega a la <strong>cola de trabajos de búsqueda</strong>. Las búsquedas se ejecutan una a la vez y
         se pueden pausar para que otra búsqueda pueda ejecutarse. Cuando una búsqueda termina, se agrega al
         <strong>historial de trabajos de búsqueda</strong>. Ahí puedes abrir las sesiones que coincidieron con la búsqueda,
-        volver a ejecutarla con la búsqueda de sesiones actual ( <v-icon icon="mdi-refresh" /> ) o repetirla sobre su rango de tiempo original ( <v-icon icon="mdi-repeat" /> ),
+        volver a ejecutarla sobre un rango de tiempo que elijas ( <v-icon icon="mdi-refresh" /> ) o repetirla sobre su rango de tiempo original ( <v-icon icon="mdi-repeat" /> ),
         cambiar su descripción y con quién se comparte, o eliminarla del historial.
         También puedes cancelar una búsqueda de paquetes. Esto simplemente detiene la búsqueda en los paquetes y la mueve al historial de búsquedas.
       </p>
@@ -1118,12 +1172,17 @@ SPDX-License-Identifier: Apache-2.0
         de sesiones, y los administradores no pueden buscar en más de 10,000,000 de sesiones (estos valores se pueden cambiar en la configuración).
       </p>
       <h6 id="periodicQueries">
-        <v-icon icon="mdi-magnify" />&nbsp;
-        Consultas periódicas
+        <v-icon icon="mdi-autorenew" />&nbsp;
+        Seguir vigilando
       </h6>
       <p>
-        En la pestaña Consultas periódicas, un usuario puede administrar sus consultas: actualizarlas, copiarlas, transferirlas o eliminarlas.
-        También puede crear una consulta nueva.
+        La pestaña Seguir vigilando lista las vigilancias: consultas periódicas ( <v-icon icon="mdi-database-refresh" /> ), que revisan los campos de sesión,
+        y búsquedas de paquetes recurrentes ( <v-icon icon="mdi-eye-refresh" /> ), que además buscan en el contenido de los paquetes.
+        "Nueva vigilancia" pregunta cuál crear. Expande una vigilancia para cambiarla.
+        <br>
+        Una búsqueda de paquetes recurrente sigue buscando, cada ciertos minutos, en las sesiones nuevas que coinciden con su expresión, a partir de la hora de inicio elegida para ella.
+        Se ejecuta unos minutos por detrás del momento actual. Entre una revisión y otra espera ( <v-icon icon="mdi-timer-sand" /> ),
+        y continúa hasta que se pausa o se detiene. Una búsqueda de paquetes recurrente detenida pasa al historial de búsquedas de la pestaña Buscar una vez.
         <br>
         Las consultas periódicas pueden etiquetar las sesiones que coinciden, o etiquetarlas y enviarlas a otro clúster,
         generar una detección por cada sesión que coincide (requiere uno de los <code>detectionsCreateRoles</code>, por defecto arkimeAdmin),
@@ -1140,7 +1199,7 @@ SPDX-License-Identifier: Apache-2.0
           Detecciones
         </h3>
         <p>
-          La página Detecciones lista los registros de detección generados por archivos de reglas, scripts, Suricata, búsquedas de paquetes y consultas periódicas.
+          La página Detecciones lista los registros de detección generados por archivos de reglas, scripts, complementos, búsquedas de paquetes y consultas periódicas.
           Un registro es una detección de una regla; sus repeticiones mientras sigue abierto suman a su contador en lugar de crear registros nuevos.
           La página busca en el rango de tiempo elegido en la barra de búsqueda.
           Para activar las detecciones, usar las reglas de ejemplo o escribir las suyas, consulte <a href="https://arkime.com/detections">arkime.com/detections</a>.

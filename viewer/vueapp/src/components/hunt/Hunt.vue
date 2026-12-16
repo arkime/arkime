@@ -7,122 +7,77 @@ SPDX-License-Identifier: Apache-2.0
     <template #chrome>
       <ArkimeCollapsible>
         <div class="page-toolbar">
-          <!-- search navbar -->
-          <arkime-search
-            v-if="user.settings && activeTab === 'hunts'"
-            :start="sessionsQuery.start"
-            :hide-actions="true"
-            :hide-interval="true"
-            @change-search="activeTab === 'hunts' && cancelAndLoad(true)" /> <!-- /search navbar -->
-
-          <v-tabs
-            v-if="canHunt && canCron"
-            :model-value="activeTab"
-            density="compact"
-            class="ps-2"
-            @update:model-value="setTab">
-            <v-tab value="hunts">
+          <!-- tabs, with the create button for the tab on the right -->
+          <div class="d-flex align-center flex-wrap ga-2 pe-2 hunt-tabs-row">
+            <v-tabs
+              v-if="canHunt && canWatch"
+              :model-value="activeTab"
+              density="compact"
+              class="ps-2"
+              @update:model-value="setTab">
+              <v-tab value="hunts">
+                <v-icon
+                  :icon="KIND_ICONS.hunt"
+                  class="me-1" />
+                {{ $t('hunts.tabSearchOnce') }}
+              </v-tab>
+              <v-tab value="queries">
+                <v-icon
+                  :icon="KIND_ICONS.watch"
+                  class="me-1" />
+                {{ $t('hunts.tabKeepWatching') }}
+              </v-tab>
+            </v-tabs>
+            <v-btn
+              v-if="!showGuide && canHunt && canWatch"
+              id="showHuntGuide"
+              variant="text"
+              size="small"
+              density="comfortable"
+              icon
+              class="ms-1"
+              :aria-label="$t('hunts.guide.show')"
+              @click="setGuide(true)">
+              <v-icon icon="mdi-help-circle-outline" />
+              <v-tooltip activator="#showHuntGuide">
+                {{ $t('hunts.guide.show') }}
+              </v-tooltip>
+            </v-btn>
+            <v-spacer />
+            <!-- a hunt searches one cluster -->
+            <Clusters
+              v-if="multiviewer && activeTab === 'hunts'"
+              :select-one="true" />
+            <v-btn
+              v-if="activeTab === 'hunts' && canHunt && !createFormOpened"
+              variant="flat"
+              size="small"
+              density="comfortable"
+              :style="tertiaryBtnStyle"
+              @click="createFormOpened = true">
               <v-icon
-                icon="mdi-eye"
+                icon="mdi-plus"
                 class="me-1" />
-              {{ $t('hunts.tabPacketHunts') }}
-            </v-tab>
-            <v-tab value="queries">
+              {{ $t('hunts.createJob') }}
+            </v-btn>
+            <v-btn
+              v-if="activeTab === 'queries' && !cronCreateOpened && canMakeWatch"
+              variant="flat"
+              size="small"
+              density="comfortable"
+              :style="tertiaryBtnStyle"
+              @click="cronCreateOpened = true">
               <v-icon
-                icon="mdi-magnify"
+                icon="mdi-plus"
                 class="me-1" />
-              {{ $t('settings.nav.cron') }}
-            </v-tab>
-          </v-tabs>
-
-          <!-- hunt create navbar -->
-          <v-row
-            v-if="activeTab === 'hunts'"
-            class="g-1 hunt-create-navbar ps-2 pe-2 justify-space-between align-center page-subnav">
-            <v-col cols="auto">
-              <span v-if="loadingSessions">
-                <div
-                  class="mt-1"
-                  style="display:inline-block;">
-                  <v-icon
-                    icon="mdi-loading"
-                    class="mdi-spin" />
-                  {{ $t('common.loading') }}
-                </div>
-                <v-btn
-                  color="warning"
-                  variant="flat"
-                  size="small"
-                  density="comfortable"
-                  class="ms-3"
-                  @click="cancelAndLoad">
-                  <v-icon icon="mdi-cancel" />&nbsp;
-                  {{ $t('common.cancel') }}
-                </v-btn>
-              </span>
-              <span v-else-if="loadingSessionsError">
-                <div
-                  class="mt-1"
-                  style="display:inline-block;">
-                  <v-icon
-                    icon="mdi-alert"
-                    class="text-danger" />
-                  {{ loadingSessionsError }}
-                </div>
-              </span>
-              <span v-else-if="!loadingSessions && !loadingSessionsError">
-                <div
-                  class="mt-1"
-                  style="display:inline-block;">
-                  <span v-html="$t('hunts.createMsgHtml', { count: commaString(sessions.recordsFiltered) })" />
-                </div>
-              </span>
-            </v-col>
-            <v-col cols="auto">
-              <v-btn
-                variant="flat"
-                size="small"
-                density="comfortable"
-                :style="tertiaryBtnStyle"
-                :disabled="loadingSessions"
-                v-if="!createFormOpened"
-                @click="createFormOpened = true">
-                {{ $t('hunts.createJob') }}
-              </v-btn>
-              <v-btn
-                color="warning"
-                variant="flat"
-                size="small"
-                density="comfortable"
-                v-if="createFormOpened && loadingSessionsDetailError"
-                @click="createFormOpened = false">
-                <v-icon icon="mdi-cancel" />&nbsp;
-                {{ $t('common.cancel') }}
-              </v-btn>
-            </v-col>
-          </v-row> <!-- /hunt create navbar -->
-
-          <!-- periodic query create navbar -->
-          <v-row
-            v-else
-            class="g-1 hunt-create-navbar ps-2 pe-2 justify-space-between align-center page-subnav">
-            <v-col>
-              <div class="mt-1">
-                {{ $t('settings.cron.description') }}
-              </div>
-            </v-col>
-            <v-col cols="auto">
-              <v-btn
-                variant="flat"
-                size="small"
-                density="comfortable"
-                :style="tertiaryBtnStyle"
-                v-if="!cronCreateOpened"
-                @click="cronCreateOpened = true">
-                {{ $t('settings.cron.newPeriodicQuery') }}
-              </v-btn>
-            </v-col>
-          </v-row> <!-- /periodic query create navbar -->
+              {{ $t('hunts.newWatch') }}
+              <v-tooltip
+                activator="parent"
+                location="bottom">
+                {{ $t('hunts.watchDescription') }}
+              </v-tooltip>
+            </v-btn>
+          </div>
         </div>
       </ArkimeCollapsible>
     </template>
@@ -130,15 +85,16 @@ SPDX-License-Identifier: Apache-2.0
     <div
       v-if="activeTab === 'hunts'"
       class="ms-2 me-2">
+      <HuntGuide
+        v-if="showGuide && canHunt && canWatch"
+        :active-tab="activeTab"
+        @set-tab="setTab"
+        @dismiss="setGuide(false)" />
       <!-- loading overlay -->
       <arkime-loading
         v-if="loading" /> <!-- /loading overlay -->
 
       <!-- page error -->
-      <arkime-error
-        v-if="loadingSessionsDetailError && createFormOpened"
-        :message="loadingSessionsDetailError"
-        class="mt-2 mb-2" /> <!-- /page error -->
 
       <!-- configuration error -->
       <v-alert
@@ -188,45 +144,86 @@ SPDX-License-Identifier: Apache-2.0
         <div class="mb-3">
           <transition name="slide">
             <v-card
-              v-if="createFormOpened && !loadingSessionsDetailError"
+              v-if="createFormOpened"
               variant="outlined">
               <form
                 class="pa-3"
                 @keyup.enter="createJob">
-                <v-row>
-                  <v-col cols="12">
-                    <v-alert
-                      :type="sessions.recordsFiltered >= huntWarn ? 'error' : 'info'"
-                      :icon="false"
-                      variant="tonal"
-                      density="compact">
-                      <em v-if="sessions.recordsFiltered > huntWarn && !loadingSessions">
-                        <span v-html="$t('hunts.lotOfSessionsHtml')" />
-                        <br>
-                      </em>
-                      <em v-if="loadingSessions">
-                        <v-icon
-                          icon="mdi-loading"
-                          class="mdi-spin me-1" />
-                        {{ $t('hunts.waitForCalculation') }}
-                        <br>
-                      </em>
-                      <span v-if="!loadingSessions">
-                        <v-icon
-                          icon="mdi-alert"
-                          class="me-1" />
-                        {{ $t('hunts.doubleCheckSessions') }}
-                      </span>
-                      <span v-if="multiviewer">
-                        <br>
-                        <v-icon
-                          icon="mdi-information"
-                          class="me-2" />
-                        <span v-html="$t('hunts.multiViewerHtml', { cluster: escapeHtml(selectedCluster[0]) })" />
-                      </span>
-                    </v-alert>
-                  </v-col>
-                </v-row>
+                <!-- which sessions to search -->
+                <div class="d-flex align-center flex-wrap ga-2 mb-1">
+                  <div
+                    class="arkime-input-group arkime-input-group--fluid flex-grow-1"
+                    @keyup.enter.stop>
+                    <span
+                      id="jobExpression"
+                      class="arkime-input-label cursor-help">
+                      {{ $t('hunts.jobSessions') }}
+                      <v-tooltip activator="#jobExpression">
+                        {{ $t('hunts.jobSessionsTip') }}
+                      </v-tooltip>
+                    </span>
+                    <ExpressionAutocompleteInput
+                      v-model="jobExpression"
+                      :placeholder="$t('hunts.jobExpressionPlaceholder')" />
+                  </div>
+                  <RangePicker v-model="jobTime" />
+                  <v-chip
+                    v-if="viewName"
+                    size="small"
+                    variant="outlined"
+                    closable
+                    :close-label="$t('hunts.clearView')"
+                    @click:close="clearView">
+                    <v-icon
+                      icon="mdi-eye-settings"
+                      start />
+                    {{ $t('hunts.viewChip', { view: viewName }) }}
+                    <v-tooltip
+                      activator="parent"
+                      location="bottom">
+                      {{ $t('hunts.viewChipTip') }}
+                    </v-tooltip>
+                  </v-chip>
+                </div>
+                <div class="mb-3 hunt-session-count">
+                  <template v-if="loadingSessions">
+                    <v-icon
+                      icon="mdi-loading"
+                      class="mdi-spin me-1" />
+                    {{ $t('hunts.waitForCalculation') }}
+                    <a
+                      href="javascript:void(0)"
+                      class="ms-1"
+                      @click="cancelAndLoad(false)">
+                      {{ $t('common.cancel') }}
+                    </a>
+                  </template>
+                  <span
+                    v-else-if="loadingSessionsError"
+                    class="text-error">
+                    <v-icon
+                      icon="mdi-alert"
+                      class="me-1" />
+                    {{ loadingSessionsDetailError || loadingSessionsError }}
+                  </span>
+                  <template v-else>
+                    <span
+                      :class="{ 'text-error': sessions.recordsFiltered > huntWarn }"
+                      v-html="$t('hunts.createMsgHtml', { count: commaString(sessions.recordsFiltered || 0) })" />
+                    <em
+                      v-if="sessions.recordsFiltered > huntWarn"
+                      class="ms-1 text-error"
+                      v-html="$t('hunts.lotOfSessionsHtml')" />
+                  </template>
+                  <div
+                    v-if="multiviewer"
+                    class="text-muted">
+                    <v-icon
+                      icon="mdi-information"
+                      class="me-1" />
+                    <span v-html="$t('hunts.multiViewerHtml', { cluster: escapeHtml(selectedCluster[0]) })" />
+                  </div>
+                </div> <!-- /which sessions to search -->
                 <v-row class="g-1">
                   <v-col
                     cols="auto"
@@ -278,7 +275,7 @@ SPDX-License-Identifier: Apache-2.0
                   </v-col> <!-- /notifier -->
                 </v-row>
                 <v-row class="g-1 mb-2">
-                  <v-col cols="auto">
+                  <v-col cols="12">
                     <div class="arkime-input-group arkime-input-group--fluid">
                       <span
                         id="jobDescription"
@@ -296,38 +293,21 @@ SPDX-License-Identifier: Apache-2.0
                     </div>
                   </v-col>
                 </v-row>
-                <v-row
+                <!-- recurring hunts moved to the Keep watching tab -->
+                <div
                   v-if="liveSupported"
-                  class="g-1 mb-2 align-center">
-                  <v-col cols="auto">
-                    <v-checkbox
-                      id="jobLive"
-                      :model-value="jobLive"
-                      @update:model-value="jobLive = $event"
-                      :label="$t('hunts.jobLive')"
-                      density="compact"
-                      hide-details
-                      color="primary" />
-                    <v-tooltip activator="#jobLive">
-                      {{ $t('hunts.jobLiveTip') }}
-                    </v-tooltip>
-                  </v-col>
-                  <v-col
-                    v-if="jobLive"
-                    cols="auto">
-                    <div class="arkime-input-group arkime-input-group--fluid">
-                      <span class="arkime-input-label">
-                        {{ $t('hunts.jobInterval') }}
-                      </span>
-                      <input
-                        type="number"
-                        min="1"
-                        max="1440"
-                        class="arkime-input-control"
-                        v-model.number="jobInterval">
-                    </div>
-                  </v-col>
-                </v-row>
+                  class="mb-2 text-muted">
+                  <v-icon
+                    :icon="KIND_ICONS.recurring"
+                    class="me-1" />
+                  {{ $t('hunts.recurringMoved') }}
+                  <a
+                    href="javascript:void(0)"
+                    class="ms-1"
+                    @click="makeRecurring">
+                    {{ $t('hunts.recurringMovedLink') }}
+                  </a>
+                </div>
                 <RaiseDetectionSettings
                   class="mb-2"
                   kind="hunt"
@@ -335,7 +315,7 @@ SPDX-License-Identifier: Apache-2.0
                   :name-placeholder="jobName"
                   v-model="jobDetection" />
                 <v-row>
-                  <v-col cols="auto">
+                  <v-col cols="12">
                     <div class="arkime-input-group arkime-input-group--fluid">
                       <span
                         id="jobSearch"
@@ -499,7 +479,7 @@ SPDX-License-Identifier: Apache-2.0
                       density="comfortable"
                       :style="tertiaryBtnStyle"
                       @click="createJob"
-                      :disabled="loadingSessions || !!loadingSessionsError"
+                      :disabled="countPending || !!loadingSessionsError"
                       :title="$t('hunts.createTip')">
                       <v-icon icon="mdi-plus" />&nbsp;
                       {{ $t('common.create') }}
@@ -514,7 +494,7 @@ SPDX-License-Identifier: Apache-2.0
         <!-- running job -->
         <transition name="slide">
           <v-card
-            v-if="runningJob"
+            v-if="runningJob && !(runningJob.live && liveOnWatchTab)"
             variant="outlined"
             class="mb-3">
             <div class="pa-3">
@@ -675,7 +655,7 @@ SPDX-License-Identifier: Apache-2.0
           </v-card>
         </transition> <!-- /running job -->
 
-        <h4 v-if="results.length">
+        <h4 v-if="onceResults.length">
           <v-icon icon="mdi-format-list-numbered" />&nbsp;
           {{ $t('hunts.huntJobQueue') }}:
         </h4>
@@ -698,7 +678,7 @@ SPDX-License-Identifier: Apache-2.0
         </v-alert> <!-- /hunt job queue errors -->
 
         <table
-          v-if="results.length"
+          v-if="onceResults.length"
           class="arkime-table mb-4">
           <thead>
             <tr>
@@ -736,7 +716,7 @@ SPDX-License-Identifier: Apache-2.0
             tag="tbody">
             <!-- packet search jobs -->
             <template
-              v-for="job in results"
+              v-for="job in onceResults"
               :key="`${job.id}-row`">
               <hunt-row
                 :job="job"
@@ -800,7 +780,9 @@ SPDX-License-Identifier: Apache-2.0
             {{ $t('hunts.title') }}
           </h4>
           <v-row class="g-1 justify-start">
-            <v-col cols="auto">
+            <v-col
+              cols="auto"
+              class="list-search-col">
               <!-- search packet search jobs -->
               <div class="arkime-input-group arkime-input-group--fluid">
                 <span class="arkime-input-label arkime-input-label-fw">
@@ -973,16 +955,44 @@ SPDX-License-Identifier: Apache-2.0
     <div
       v-else
       class="ms-2 me-2">
+      <HuntGuide
+        v-if="showGuide && canHunt && canWatch"
+        :active-tab="activeTab"
+        @set-tab="setTab"
+        @dismiss="setGuide(false)" />
       <div class="ms-2 me-2">
         <h5
           v-if="settingUserId"
           class="mt-2 mb-0">
           {{ $t('hunts.queriesFor', { user: settingUserId }) }}
         </h5>
+        <!-- recurring hunt errors -->
+        <v-alert
+          v-if="queuedListError"
+          type="error"
+          variant="tonal"
+          density="compact"
+          class="mt-2">
+          {{ queuedListError }}
+        </v-alert> <!-- /recurring hunt errors -->
         <PeriodicQueries
+          ref="periodicQueries"
           :key="settingUserId"
           :user-id="settingUserId"
+          :can-cron="canCron"
+          :can-hunt="canHunt && liveSupported && !settingUserId"
+          :recurring-hunts="settingUserId ? [] : recurringHunts"
+          :hunt-cluster="query.cluster"
           v-model:create-opened="cronCreateOpened"
+          @hunt-created="loadData"
+          @pause-job="pauseJob"
+          @play-job="playJob"
+          @cancel-job="cancelJob"
+          @remove-job="removeJob($event, 'results')"
+          @open-sessions="openSessions"
+          @update-hunt="updateHunt"
+          @add-users="addUsers"
+          @remove-user="removeUser"
           @display-message="showQueryMessage" />
       </div>
     </div>
@@ -1026,8 +1036,10 @@ import ConfigService from '../utils/ConfigService';
 import HuntService from './HuntService';
 // import components
 import ToggleBtn from '@common/ToggleBtn.vue';
-import ArkimeSearch from '../search/Search.vue';
-import ArkimeError from '../utils/Error.vue';
+import ExpressionAutocompleteInput from '../search/ExpressionAutocompleteInput.vue';
+import Clusters from '../utils/Clusters.vue';
+import RangePicker from './RangePicker.vue';
+import { rangeTimes } from './range.js';
 import ArkimeLoading from '../utils/Loading.vue';
 import ArkimePaging from '@common/Pagination.vue';
 import ArkimeCollapsible from '../utils/CollapsibleWrapper.vue';
@@ -1040,6 +1052,8 @@ import NotifierDropdown from '@common/NotifierDropdown.vue';
 import RaiseDetectionSettings from '../detections/RaiseDetectionSettings.vue';
 import DetectionsService from '../detections/DetectionsService.js';
 import PeriodicQueries from '../settings/PeriodicQueries.vue';
+import HuntGuide from './HuntGuide.vue';
+import { KIND_ICONS } from './kinds.js';
 import { commaString, round, escapeHtml } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 // import utils
@@ -1050,12 +1064,28 @@ let interval;
 let respondedAt;
 let pendingPromise; // save a pending promise to be able to cancel it
 
+// the time from the URL, or else the search on the other pages, as a box's range
+function initialJobTime (state, query) {
+  if (query.date !== undefined && String(query.date) !== '0' && !isNaN(parseFloat(query.date))) {
+    return { range: String(query.date), ...rangeTimes({ range: String(query.date) }) };
+  }
+  if (/^\d+$/.test(query.startTime ?? '') && /^\d+$/.test(query.stopTime ?? '')) {
+    return { range: 'custom', startTime: +query.startTime, stopTime: +query.stopTime };
+  }
+  const range = String(state.timeRange ?? '1');
+  if (range === '0') {
+    return { range: 'custom', startTime: +state.time.startTime, stopTime: +state.time.stopTime };
+  }
+  return { range, ...rangeTimes({ range }) };
+}
+
 export default {
   name: 'PacketSearch',
   components: {
     ToggleBtn,
-    ArkimeError,
-    ArkimeSearch,
+    ExpressionAutocompleteInput,
+    Clusters,
+    RangePicker,
     ArkimeLoading,
     ArkimeCollapsible,
     PageLayout,
@@ -1065,7 +1095,8 @@ export default {
     RoleDropdown,
     NotifierDropdown,
     RaiseDetectionSettings,
-    PeriodicQueries
+    PeriodicQueries,
+    HuntGuide
   },
   directives: { Focus },
   data: function () {
@@ -1106,9 +1137,12 @@ export default {
       jobUsers: '',
       jobDescription: '',
       jobRoles: [],
-      jobLive: false,
-      jobInterval: 5,
       jobDetection: { enabled: false },
+      // which sessions a new hunt searches, starts as the search from the other pages
+      jobExpression: this.$store.state.expression || '',
+      jobTime: initialJobTime(this.$store.state, this.$route.query),
+      sessionsTimer: undefined,
+      countedKey: undefined, // the expression and time the count is for
       liveSupported: false,
       // hunt limits
       huntWarn: this.$constants.HUNTWARN,
@@ -1118,6 +1152,9 @@ export default {
       nodeInfo: undefined,
       // multiviewer enabled?
       multiviewer: this.$constants.MULTIVIEWER,
+      KIND_ICONS,
+      // the "which one do I want?" guide, until it's dismissed
+      showGuide: localStorage.getItem('huntGuideDismissed') !== 'true',
       // Arkime theme-color v-btn styles. Vuetify :color can't take CSS vars.
       primaryBtnStyle: {
         backgroundColor: 'rgb(var(--v-theme-primary))',
@@ -1145,12 +1182,12 @@ export default {
         length: this.$route.query.length || 50, // page length
         start: 0, // first item index
         facets: 0,
-        date: this.$store.state.timeRange,
-        startTime: this.$store.state.time.startTime,
-        stopTime: this.$store.state.time.stopTime,
+        // a preset moves with the clock, a custom range doesn't
+        date: this.jobTime.range === 'custom' ? undefined : this.jobTime.range,
+        ...rangeTimes(this.jobTime),
         bounding: this.$route.query.bounding || 'last',
         interval: this.$route.query.interval || 'auto',
-        expression: this.$store.state.expression || undefined,
+        expression: this.jobExpression || undefined,
         view: this.$route.query.view || undefined,
         cluster: this.$route.query.cluster || undefined
       };
@@ -1160,6 +1197,14 @@ export default {
     },
     canHunt () {
       return !!this.user?.packetSearch;
+    },
+    // the Keep watching tab: periodic queries, recurring hunts, or both
+    canWatch () {
+      return this.canCron || (this.canHunt && this.liveSupported);
+    },
+    // a new watch made while managing another user's watches has to be theirs, and only periodic queries can be
+    canMakeWatch () {
+      return this.canCron || (this.canHunt && this.liveSupported && !this.settingUserId);
     },
     canCron () {
       return !!this.user && !this.user.disableCron && !this.$constants.MULTIVIEWER;
@@ -1173,7 +1218,7 @@ export default {
     // the tab asked for, or the one tab the user can use
     activeTab () {
       const want = this.$route.query.tab === 'queries' ? 'queries' : 'hunts';
-      if (want === 'queries' && this.canCron) { return 'queries'; }
+      if (want === 'queries' && this.canWatch) { return 'queries'; }
       if (!this.canHunt && this.canCron) { return 'queries'; }
       return 'hunts';
     },
@@ -1191,19 +1236,68 @@ export default {
     },
     selectedCluster () {
       return this.$store.state.esCluster.selectedCluster || [];
+    },
+    // queued, paused and running hunts that search once, recurring hunts live on the Keep watching tab
+    sessionsKey () {
+      return JSON.stringify([this.jobExpression, this.jobTime]);
+    },
+    // the session count is loading, or about to after an edit
+    countPending () {
+      return this.loadingSessions || !!this.sessionsTimer;
+    },
+    // the view from another page that narrows the sessions too
+    viewName () {
+      const id = this.$route.query.view;
+      if (!id) { return ''; }
+      const view = (this.$store.state.views || []).find(v => v.id === id || v.name === id);
+      return view?.name || id;
+    },
+    // recurring hunts are listed on Keep watching, unless they can't be seen there
+    liveOnWatchTab () {
+      return this.canWatch && this.canHunt && this.liveSupported;
+    },
+    onceResults () {
+      // without the Keep watching tab, recurring hunts stay here where they can be stopped
+      if (!this.liveOnWatchTab) { return this.results; }
+      return this.results.filter(job => !job.live);
+    },
+    // recurring hunts that are still watching, including one taking its turn right now
+    recurringHunts () {
+      const hunts = this.results.filter(job => job.live);
+      if (this.runningJob?.live && !hunts.some(job => job.id === this.runningJob.id)) {
+        hunts.unshift(this.runningJob);
+      }
+      return hunts;
     }
   },
   watch: {
+    '$route.query.view' () {
+      if (this.createFormOpened) { this.cancelAndLoad(true); }
+    },
     '$route.query.cluster' () {
       if (!this.canHunt) { return; }
       this.loadData();
-      this.cancelAndLoad(true);
+      if (this.createFormOpened) { this.cancelAndLoad(true); }
+    },
+    // count the sessions once the box is open, and again as its expression or time changes
+    createFormOpened (isOpen) {
+      if (isOpen) { this.cancelAndLoad(true); }
+    },
+    sessionsKey (key) {
+      clearTimeout(this.sessionsTimer);
+      this.sessionsTimer = undefined;
+      // opening the box with new values (rerun, repeat) already counted them
+      if (!this.createFormOpened || key === this.countedKey) { return; }
+      this.sessionsTimer = setTimeout(() => {
+        this.sessionsTimer = undefined;
+        this.cancelAndLoad(true);
+      }, 600);
     },
     canHunt (can) {
       if (can) { this.loadHunts(); }
     },
     activeTab (tab) {
-      if (tab === 'hunts' && this.canHunt) { this.cancelAndLoad(true); }
+      if (tab === 'hunts' && this.canHunt && this.createFormOpened) { this.cancelAndLoad(true); }
     }
   },
   mounted () {
@@ -1219,7 +1313,8 @@ export default {
 
     // interval to load jobs every 5 seconds
     interval = setInterval(() => {
-      if (this.activeTab === 'hunts' && respondedAt && Date.now() - respondedAt >= 5000) {
+      // both tabs show hunts, Keep watching has the recurring ones
+      if (this.canHunt && respondedAt && Date.now() - respondedAt >= 5000) {
         this.loadData();
       }
     }, 500);
@@ -1230,10 +1325,16 @@ export default {
     escapeHtml,
     loadHunts () {
       this.loadData();
-      if (this.activeTab === 'hunts') { this.cancelAndLoad(true); }
+    },
+    setGuide (show) {
+      this.showGuide = show;
+      localStorage.setItem('huntGuideDismissed', show ? 'false' : 'true');
+    },
+    clearView () {
+      this.$router.replace({ query: { ...this.$route.query, view: undefined } });
     },
     setTab (tab) {
-      this.$router.replace({ query: { ...this.$route.query, tab: tab === 'queries' ? 'queries' : undefined } });
+      return this.$router.replace({ query: { ...this.$route.query, tab: tab === 'queries' ? 'queries' : undefined } });
     },
     showQueryMessage ({ msg, type }) {
       this.floatingError = '';
@@ -1289,6 +1390,27 @@ export default {
       this.jobDescription = '';
       this.createFormError = '';
       this.createFormOpened = false;
+      clearTimeout(this.sessionsTimer);
+      this.sessionsTimer = undefined;
+      if (pendingPromise) { this.cancelAndLoad(false); }
+    },
+    // carry what's in the Search once box over to a new recurring hunt on Keep watching
+    async makeRecurring () {
+      const job = {
+        name: this.jobName,
+        expression: this.jobExpression,
+        description: this.jobDescription,
+        search: this.jobSearch,
+        searchType: this.jobSearchType,
+        type: this.jobType,
+        src: this.jobSrc,
+        dst: this.jobDst,
+        size: this.jobSize
+      };
+      this.cancelCreateForm();
+      await this.setTab('queries');
+      await this.$nextTick();
+      this.$refs.periodicQueries?.startRecurringHunt(job);
     },
     updateNewJobRoles (roles) {
       this.jobRoles = roles;
@@ -1299,12 +1421,14 @@ export default {
     createJob: function () {
       this.createFormError = '';
 
-      if (!this.jobLive && !this.sessions.recordsFiltered) {
-        this.createFormError = this.$t('hunts.noSessions');
+      // the count has to be for what's in the box now
+      if (this.countPending) {
+        this.createFormError = this.$t('hunts.waitForCalculation');
         return;
       }
-      if (this.jobLive && !this.sessionsQuery.expression) {
-        this.createFormError = this.$t('api.hunts.liveNeedsExpression');
+
+      if (!this.sessions.recordsFiltered) {
+        this.createFormError = this.$t('hunts.noSessions');
         return;
       }
       if (this.sessions.recordsFiltered > this.huntLimit) {
@@ -1333,16 +1457,12 @@ export default {
         src: this.jobSrc,
         dst: this.jobDst,
         totalSessions: this.sessions.recordsFiltered,
-        query: this.sessionsQuery,
+        query: { ...this.sessionsQuery, ...rangeTimes(this.jobTime) },
         notifier: this.jobNotifier,
         users: this.jobUsers,
         description: this.jobDescription,
         roles: this.jobRoles
       };
-      if (this.jobLive) {
-        newJob.live = true;
-        newJob.interval = this.jobInterval;
-      }
       if (this.jobDetection?.enabled) {
         newJob.detection = this.jobDetection;
       }
@@ -1356,7 +1476,6 @@ export default {
         this.jobDescription = '';
         this.createFormError = '';
         this.jobNotifier = [];
-        this.jobLive = false;
         this.jobDetection = { enabled: false };
         this.loadData();
       }).catch((error) => {
@@ -1448,7 +1567,9 @@ export default {
       });
     },
     openSessions: function (job) {
-      const url = `sessions?expression=huntId == ${job.id}&stopTime=${job.query.stopTime}&startTime=${job.query.startTime}`;
+      // a recurring hunt keeps going past the time range it was created with
+      const stopTime = job.live ? Math.floor(Date.now() / 1000) : job.query.stopTime;
+      const url = `sessions?expression=huntId == ${job.id}&stopTime=${stopTime}&startTime=${job.query.startTime}`;
       window.open(url, '_blank');
     },
     setJobType: function (val) {
@@ -1483,7 +1604,9 @@ export default {
       this.query.length = args.length;
       this.loadData();
     },
+    // a new hunt like this one, on the sessions its expression matches in the box's time range
     rerunJob: function (job) {
+      this.jobExpression = job.query?.expression || '';
       this.jobSrc = job.src;
       this.jobDst = job.dst;
       this.jobSize = job.size;
@@ -1498,14 +1621,8 @@ export default {
       this.createFormOpened = true;
     },
     repeatJob: function (job) {
-      this.$store.commit('setExpression', job.query.expression);
-      this.$store.commit('setTimeRange', '0');
-      this.$store.commit('setTime', {
-        stopTime: job.query.stopTime,
-        startTime: job.query.startTime
-      });
-      this.$store.commit('setIssueSearch', true);
       this.rerunJob(job);
+      this.jobTime = { range: 'custom', startTime: job.query.startTime, stopTime: job.query.stopTime };
     },
     removeUser: function (user, job) {
       this.floatingError = '';
@@ -1676,15 +1793,23 @@ export default {
       this.loadingSessionsError = '';
       this.loadingSessionsDetailError = '';
 
+      clearTimeout(this.sessionsTimer);
+      this.sessionsTimer = undefined;
+      this.countedKey = this.sessionsKey;
+
       // create unique cancel id to make cancel req for corresponding es task
       const cancelId = Utils.createRandomString();
       this.sessionsQuery.cancelId = cancelId;
 
+      // a newer count replaces this one, so an older answer or its abort is ignored
+      let mine;
       try {
         const { controller, fetcher } = SessionsService.get(this.sessionsQuery, false);
-        pendingPromise = { controller, cancelId };
+        mine = { controller, cancelId };
+        pendingPromise = mine;
 
         const response = await fetcher; // do the fetch
+        if (pendingPromise !== mine) { return; }
         if (response.error) {
           throw new Error(response.error);
         }
@@ -1692,7 +1817,9 @@ export default {
         pendingPromise = null;
         this.sessions = response;
         this.loadingSessions = false;
+        this.loadingSessionsError = '';
       } catch (error) {
+        if (mine && pendingPromise !== mine) { return; }
         pendingPromise = null;
         this.sessions = {};
         this.loadingSessions = false;
@@ -1709,6 +1836,7 @@ export default {
 
     if (interval) { clearInterval(interval); }
     clearTimeout(this.queryMessageTimer);
+    clearTimeout(this.sessionsTimer);
 
     // like Settings, the next page is the admin's own, and doesn't carry the Hunt tab
     if (this.$route.query.userId || this.$route.query.tab) {
@@ -1812,5 +1940,10 @@ export default {
 .slide-fade-enter-from, .slide-fade-leave-to {
   transform: translateX(-365px);
   opacity: 0;
+}
+/* room to read the placeholder and what's typed */
+.list-search-col {
+  width: 380px;
+  max-width: 100%;
 }
 </style>

@@ -104,7 +104,11 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4591 New Live hunts keep searching new sessions every few minutes until paused or canceled, huntLiveMax (default 20), huntLiveMaxPerUser (default 5) and huntLiveMinInterval (default 1 minute) limit them, needs db.pl upgrade
   - #4591 Periodic queries that raise detections don't need tags
   - #4591 Periodic queries moved from Settings to a Periodic Queries tab on the Hunt page, which users see with either the Hunt permission (packetSearch) or periodic queries (not disableCron)
-  - #4593 The Periodic Queries tab looks like the Packet Hunts tab, a sortable and searchable table with expandable rows to edit each query, pause and enable buttons, and a create form that opens on the page
+  - #4593 The Hunt page's tabs are Search once (packet hunts over a time range) and Keep watching (periodic queries and recurring hunts in one table, like the hunt list), with a short guide to which one to use
+  - #4593 Live hunts are now called recurring hunts and are made and listed on Keep watching
+  - #4593 A new hunt or watch picks its own expression and time range in its create form, starting from the Sessions search, instead of the search bar
+  - #4593 A periodic query can start from a picked time, the cron API takes startTime (seconds) as well as since
+  - #4593 Detections can be filtered by where they came from, rules and plugins, hunts or periodic queries
 ## db.pl
   - #4580 db.pl expire deletes detections older than --detections weeks, default 13
   - #4586 New detections indices use best_compression, needs db.pl upgrade

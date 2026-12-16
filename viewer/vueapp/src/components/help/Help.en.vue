@@ -1057,14 +1057,70 @@ SPDX-License-Identifier: Apache-2.0
         Hunt
       </h3>
       <p>
-        The Hunt page has two tabs, Packet Hunts and Periodic Queries. Users see the ones they can use:
-        Packet Hunts needs the Hunt permission (<code>packetSearch</code>), and Periodic Queries are hidden by <code>disableCron</code>.
-        The Packet Hunts tab allows users to search within session packets for text, to find what indexing missed.
-        To perform a hunt, users should start by narrowing down their search on the Sessions page.
-        Then, switch to the Hunt tab where any new hunt will only search within the sessions searched for earlier.
-        Underneath the search bar, the Hunt page will display the number of sessions that will be searched.
-        To begin your hunt, click on the "Create a packet search job" button on the top right of the page (under the search bar).
-        The form that is presented is described below:
+        The Hunt page has two tabs, split by when they look at sessions:
+        <strong>Search once</strong> ( <v-icon icon="mdi-eye" /> ) searches the packets of sessions you already have,
+        and <strong>Keep watching</strong> ( <v-icon icon="mdi-autorenew" /> ) keeps checking new sessions as they arrive.
+        Search once and recurring hunts need the Hunt permission (<code>packetSearch</code>), and periodic queries are hidden by <code>disableCron</code>.
+      </p>
+      <table class="arkime-table mb-3">
+        <thead>
+          <tr>
+            <th>&nbsp;</th>
+            <th>Looks at</th>
+            <th>When</th>
+            <th>Cost</th>
+            <th>What it does with a match</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th><v-icon icon="mdi-eye" />&nbsp;Hunt (Search once)</th>
+            <td>Packet contents: text, hex or regex</td>
+            <td>Once, over the time range in the search bar</td>
+            <td>Heavy, reads the pcap, one hunt at a time</td>
+            <td>Adds huntName and huntId, notifies, can raise a detection</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-eye-refresh" />&nbsp;Recurring hunt (Keep watching)</th>
+            <td>Packet contents of sessions that match an expression</td>
+            <td>Every few minutes, on new sessions</td>
+            <td>Heavy, takes turns with the other hunts</td>
+            <td>Same as a hunt</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-database-refresh" />&nbsp;Periodic query (Keep watching)</th>
+            <td>Session fields Arkime indexed, any expression</td>
+            <td>Every minute, on new sessions 90 seconds behind</td>
+            <td>Cheap</td>
+            <td>Tags, exports to another cluster, notifies, can raise a detection</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-file-code" />&nbsp;Detection rules, scripts and plugins</th>
+            <td>The session as capture sees it</td>
+            <td>As the packets arrive</td>
+            <td>Cheapest</td>
+            <td>Raises a detection</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-shield-alert" />&nbsp;Detections page</th>
+            <td colspan="4">
+              Not a search: the list to triage of what all of the above raised.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        A periodic query that raises detections and a rule in a rules file can look alike.
+        Use a rule when the fields it needs are known at capture time and the rule can live in a file;
+        use a periodic query for fields added later, like WISE fields or tags, or when users without access to the rules files need to make one.
+      </p>
+      <p>
+        The Search once tab allows users to search within session packets for text, to find what indexing missed.
+        To begin a hunt, click the "Create a packet search job" button to the right of the tabs.
+        The form starts with which sessions to search: an expression and a time range.
+        They start as your search on the Sessions page, so narrowing down the sessions there first works too.
+        Under them, the form shows how many sessions the hunt will search, and updates as you change them.
+        The rest of the form is described below:
       </p>
       <dl class="dl-horizontal dl-horizontal-wide">
         <dt>Name</dt>
@@ -1085,11 +1141,9 @@ SPDX-License-Identifier: Apache-2.0
         <dd>The roles that can view the results.</dd>
         <dt>Users</dt>
         <dd>A comma separated list of users to be added to the hunt so they can view the results.</dd>
-        <dt>Live</dt>
+        <dt>Recurring</dt>
         <dd>
-          Keep looking at new sessions that match the search, forever, every so many minutes.
-          A live hunt starts at the beginning of the time range and runs a few minutes behind now.
-          Between looks it waits ( <v-icon icon="mdi-timer-sand" /> ), and it stays in the queue until paused or canceled.
+          To keep searching new sessions instead of searching once, create a recurring hunt on the Keep watching tab.
         </dd>
         <dt>Raise detections</dt>
         <dd>
@@ -1101,7 +1155,7 @@ SPDX-License-Identifier: Apache-2.0
         Once the hunt has been created, it will be added to the <strong>hunt job queue</strong>. Hunts run one at a time and
         can be paused so that another hunt can run. After a hunt has completed, it will be added to
         the <strong>hunt job history</strong>. Here, you can open the sessions that matched the hunt,
-        rerun it on the current search ( <v-icon icon="mdi-refresh" /> ) or repeat it over its original time range ( <v-icon icon="mdi-repeat" /> ),
+        rerun it on a time range you pick ( <v-icon icon="mdi-refresh" /> ) or repeat it over its original time range ( <v-icon icon="mdi-repeat" /> ),
         change its description and who it is shared with, or delete it from the history.
         You can also cancel a hunt. This simply stops the packet searching and moves the hunt to the hunt history.
       </p>
@@ -1118,12 +1172,17 @@ SPDX-License-Identifier: Apache-2.0
         sessions, and admins cannot search more than 10,000,000 sessions (these values can be overwritten in the config).
       </p>
       <h6 id="periodicQueries">
-        <v-icon icon="mdi-magnify" />&nbsp;
-        Periodic Queries
+        <v-icon icon="mdi-autorenew" />&nbsp;
+        Keep watching
       </h6>
       <p>
-        On the Periodic Queries tab, a user can manage their queries by updating, copying, transferring, or deleting them.
-        They can also create a new query.
+        The Keep watching tab lists the watches: periodic queries ( <v-icon icon="mdi-database-refresh" /> ), which check session fields,
+        and recurring hunts ( <v-icon icon="mdi-eye-refresh" /> ), which also search packet contents.
+        "New watch" asks which one to make. Expand a watch to change it.
+        <br>
+        A recurring hunt keeps searching new sessions that match its expression, every so many minutes, starting from the start time picked for it.
+        It runs a few minutes behind now. Between looks it waits ( <v-icon icon="mdi-timer-sand" /> ),
+        and it keeps going until paused or stopped. A stopped recurring hunt moves to the hunt history on the Search once tab.
         <br>
         Periodic Queries can tag the sessions that match, or tag them and send them to another cluster,
         raise a detection for each session that matches (needs one of the <code>detectionsCreateRoles</code>, default arkimeAdmin),
@@ -1140,7 +1199,7 @@ SPDX-License-Identifier: Apache-2.0
           Detections
         </h3>
         <p>
-          The Detections page lists the detection records raised by rules files, scripts, Suricata, hunts, and periodic queries.
+          The Detections page lists the detection records raised by rules files, scripts, plugins, hunts, and periodic queries.
           A record is one detection of a rule; repeats of it while it is still open add to its count instead of making new records.
           The page searches the time range picked in the search bar.
           To turn detections on, use the sample rules, or write your own, see <a href="https://arkime.com/detections">arkime.com/detections</a>.

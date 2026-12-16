@@ -1057,14 +1057,70 @@ SPDX-License-Identifier: Apache-2.0
         Jaht
       </h3>
       <p>
-        Lehel Jaht on kaks vahelehte, Paketijahid ja Perioodilised päringud. Kasutajad näevad neid, mida nad kasutada saavad:
-        Paketijahid vajab jahiõigust (<code>packetSearch</code>) ja Perioodilised päringud peidab <code>disableCron</code>.
-        Vaheleht Paketijahid võimaldab kasutajatel otsida seansside pakettidest teksti, et leida seda, mis indekseerimisel märkamata jäi.
-        Jahi tegemiseks peaks kasutaja esmalt kitsendama oma otsingut lehel Seansid.
-        Seejärel tuleb minna vahekaardile Jaht, kus iga uus jaht otsib ainult varem otsitud seansside seest.
-        Otsinguriba all kuvab leht Jaht nende seansside arvu, millest otsitakse.
-        Jahi alustamiseks klõpsa lehe paremas ülanurgas (otsinguriba all) nuppu „Loo paketiotsingu töö“.
-        Kuvatavat vormi kirjeldatakse allpool:
+        Lehel Jaht on kaks vahelehte, mis erinevad selle poolest, millal nad seansse vaatavad:
+        <strong>Otsi üks kord</strong> ( <v-icon icon="mdi-eye" /> ) otsib juba olemasolevate seansside pakettidest
+        ja <strong>Jälgi pidevalt</strong> ( <v-icon icon="mdi-autorenew" /> ) kontrollib pidevalt uusi seansse nende saabumisel.
+        Otsi üks kord ja korduvad jahid vajavad jahiõigust (<code>packetSearch</code>) ja perioodilised päringud peidab <code>disableCron</code>.
+      </p>
+      <table class="arkime-table mb-3">
+        <thead>
+          <tr>
+            <th>&nbsp;</th>
+            <th>Mida vaatab</th>
+            <th>Millal</th>
+            <th>Kulu</th>
+            <th>Mida teeb vastega</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th><v-icon icon="mdi-eye" />&nbsp;Jaht (Otsi üks kord)</th>
+            <td>Pakettide sisu: tekst, hex või regex</td>
+            <td>Üks kord, otsinguribal valitud ajavahemiku kohta</td>
+            <td>Suur, loeb pcap-faile, üks jaht korraga</td>
+            <td>Lisab huntName ja huntId, teavitab, võib tekitada tuvastuse</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-eye-refresh" />&nbsp;Korduv jaht (Jälgi pidevalt)</th>
+            <td>Avaldisele vastavate seansside pakettide sisu</td>
+            <td>Iga mõne minuti järel, uute seansside kohta</td>
+            <td>Suur, vaheldub teiste jahtidega</td>
+            <td>Sama mis jahil</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-database-refresh" />&nbsp;Perioodiline päring (Jälgi pidevalt)</th>
+            <td>Arkime indekseeritud seansiväljad, mis tahes avaldis</td>
+            <td>Iga minuti järel, uute seansside kohta 90 sekundit tagapool</td>
+            <td>Väike</td>
+            <td>Sildistab, ekspordib teise klastrisse, teavitab, võib tekitada tuvastuse</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-file-code" />&nbsp;Tuvastusreeglid, skriptid ja pluginad</th>
+            <td>Seanss sellisena, nagu püügiprotsess seda näeb</td>
+            <td>Pakettide saabumisel</td>
+            <td>Kõige väiksem</td>
+            <td>Tekitab tuvastuse</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-shield-alert" />&nbsp;Tuvastuste leht</th>
+            <td colspan="4">
+              See pole otsing: läbivaatamiseks mõeldud loend kõigest, mida ülaltoodu on tekitanud.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        Tuvastusi tekitav perioodiline päring ja reeglifailis olev reegel võivad sarnaneda.
+        Kasuta reeglit, kui vajalikud väljad on teada juba püügi ajal ja reegel võib olla failis;
+        kasuta perioodilist päringut hiljem lisatud väljade jaoks, nagu WISE väljad või sildid, või kui seda peavad looma kasutajad, kellel pole reeglifailidele ligipääsu.
+      </p>
+      <p>
+        Vaheleht Otsi üks kord võimaldab kasutajatel otsida seansside pakettidest teksti, et leida seda, mis indekseerimisel märkamata jäi.
+        Jahi alustamiseks klõpsa vahelehtedest paremal nuppu „Loo paketiotsingu töö“.
+        Vorm algab sellest, milliseid seansse otsida: avaldis ja ajavahemik.
+        Need on alguses sinu otsing lehel Seansid, nii et seansside kitsendamine kõigepealt seal töötab samuti.
+        Nende all näitab vorm, mitmest seansist jaht otsib, ja uuendab seda, kui sa neid muudad.
+        Ülejäänud vormi kirjeldatakse allpool:
       </p>
       <dl class="dl-horizontal dl-horizontal-wide">
         <dt>Nimi</dt>
@@ -1085,11 +1141,9 @@ SPDX-License-Identifier: Apache-2.0
         <dd>Rollid, mis saavad tulemusi vaadata.</dd>
         <dt>Kasutajad</dt>
         <dd>Komaga eraldatud loend kasutajatest, kes lisatakse jahile, et nad saaksid tulemusi vaadata.</dd>
-        <dt>Reaalajas</dt>
+        <dt>Korduv</dt>
         <dd>
-          Otsib lõputult iga mõne minuti järel uusi seansse, mis vastavad otsingule.
-          Reaalajas jaht algab ajavahemiku algusest ja töötab praegusest hetkest mõne minuti võrra tagapool.
-          Kontrollide vahel see ootab ( <v-icon icon="mdi-timer-sand" /> ) ja jääb järjekorda, kuni see peatatakse või tühistatakse.
+          Kui soovid ühekordse otsingu asemel uusi seansse pidevalt otsida, loo vahelehel Jälgi pidevalt korduv jaht.
         </dd>
         <dt>Tekita tuvastusi</dt>
         <dd>
@@ -1101,7 +1155,7 @@ SPDX-License-Identifier: Apache-2.0
         Kui jaht on loodud, lisatakse see <strong>jahi tööde järjekorda</strong>. Jahid töötavad ükshaaval ja
         neid saab peatada, et mõni teine jaht saaks töötada. Kui jaht on lõppenud, lisatakse see
         <strong>jahi tööde ajalukku</strong>. Seal saad avada jahile vastanud seansid,
-        käivitada selle uuesti praeguse otsinguga ( <v-icon icon="mdi-refresh" /> ) või korrata seda algse ajavahemiku kohta ( <v-icon icon="mdi-repeat" /> ),
+        käivitada selle uuesti sinu valitud ajavahemiku kohta ( <v-icon icon="mdi-refresh" /> ) või korrata seda algse ajavahemiku kohta ( <v-icon icon="mdi-repeat" /> ),
         muuta selle kirjeldust ja seda, kellega seda jagatakse, või kustutada selle ajaloost.
         Jahi saab ka tühistada. See lihtsalt peatab pakettide otsimise ja teisaldab jahi jahi ajalukku.
       </p>
@@ -1118,12 +1172,17 @@ SPDX-License-Identifier: Apache-2.0
         seansist ja administraatorid rohkem kui 10 000 000 seansist (neid väärtusi saab seadistuses muuta).
       </p>
       <h6 id="periodicQueries">
-        <v-icon icon="mdi-magnify" />&nbsp;
-        Perioodilised päringud
+        <v-icon icon="mdi-autorenew" />&nbsp;
+        Jälgi pidevalt
       </h6>
       <p>
-        Vahelehel Perioodilised päringud saab kasutaja hallata oma päringuid: neid uuendada, kopeerida, üle anda või kustutada.
-        Samuti saab ta luua uue päringu.
+        Vaheleht Jälgi pidevalt loetleb jälgimised: perioodilised päringud ( <v-icon icon="mdi-database-refresh" /> ), mis kontrollivad seansivälju,
+        ja korduvad jahid ( <v-icon icon="mdi-eye-refresh" /> ), mis otsivad ka pakettide sisust.
+        „Uus jälgimine“ küsib, kumba luua. Jälgimise muutmiseks laienda see.
+        <br>
+        Korduv jaht otsib iga mõne minuti järel pidevalt uusi seansse, mis vastavad selle avaldisele, alates sellele valitud algusajast.
+        See töötab praegusest hetkest mõne minuti võrra tagapool. Kontrollide vahel see ootab ( <v-icon icon="mdi-timer-sand" /> )
+        ja jätkab, kuni see peatatakse või lõpetatakse. Lõpetatud korduv jaht liigub vahelehe Otsi üks kord jahi ajalukku.
         <br>
         Perioodilised päringud saavad vastavaid seansse sildistada või sildistada ja saata teise klastrisse,
         tekitada iga vastava seansi kohta tuvastuse (vaja on ühte rollidest <code>detectionsCreateRoles</code>, vaikimisi arkimeAdmin)
@@ -1140,7 +1199,7 @@ SPDX-License-Identifier: Apache-2.0
           Tuvastused
         </h3>
         <p>
-          Tuvastuste leht loetleb tuvastuskirjed, mille on tekitanud reeglifailid, skriptid, Suricata, jahid ja perioodilised päringud.
+          Tuvastuste leht loetleb tuvastuskirjed, mille on tekitanud reeglifailid, skriptid, pluginad, jahid ja perioodilised päringud.
           Kirje on ühe reegli üks tuvastus; selle kordused, kuni kirje on veel avatud, suurendavad selle loendurit uute kirjete loomise asemel.
           Leht otsib otsinguribal valitud ajavahemikust.
           Tuvastuste sisselülitamise, näidisreeglite kasutamise või oma reeglite kirjutamise kohta vaata <a href="https://arkime.com/detections">arkime.com/detections</a>.

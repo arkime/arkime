@@ -94,6 +94,29 @@ SPDX-License-Identifier: Apache-2.0
     </td>
     <td class="word-break">
       {{ job.name }}
+      <v-chip
+        v-if="job.live"
+        size="x-small"
+        variant="outlined"
+        class="ms-1">
+        <v-icon
+          :icon="KIND_ICONS.recurring"
+          start />
+        {{ $t('hunts.recurring') }}
+      </v-chip>
+      <v-chip
+        v-if="job.detection?.enabled && job.id"
+        size="x-small"
+        variant="outlined"
+        color="error"
+        class="ms-1"
+        :to="detectionsLink('hunt', job.id)"
+        :title="$t('hunts.detectionsChipTip')">
+        <v-icon
+          :icon="KIND_ICONS.detection"
+          start />
+        {{ $t('detections.title') }}
+      </v-chip>
     </td>
     <td>
       {{ job.userId }}
@@ -296,6 +319,7 @@ import ToggleBtn from '@common/ToggleBtn.vue';
 import HuntStatus from './HuntStatus.vue';
 import HuntService from './HuntService';
 import { round, commaString, timezoneDateString } from '@common/vueFilters.js';
+import { KIND_ICONS, detectionsLink } from './kinds.js';
 
 export default {
   name: 'HuntRow',
@@ -328,6 +352,7 @@ export default {
   },
   data () {
     return {
+      KIND_ICONS,
       // Arkime theme-color v-btn styles. Vuetify :color can't take CSS vars.
       primaryBtnStyle: {
         backgroundColor: 'rgb(var(--v-theme-primary))',
@@ -352,6 +377,7 @@ export default {
     }
   },
   methods: {
+    detectionsLink,
     round,
     commaString,
     timezoneDateString

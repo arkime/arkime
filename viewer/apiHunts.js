@@ -812,7 +812,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
     if (newMatches > 0 && Date.now() - last.time >= 10 * 60 * 1000) {
       HuntAPIs.#liveNotified.set(huntId, { time: Date.now(), matched: hunt.matchedSessions });
       const message = `
-*${ArkimeUtil.safeStr(hunt.name)}* live hunt:
+*${ArkimeUtil.safeStr(hunt.name)}* recurring hunt:
 *${newMatches} new* matches, *${hunt.matchedSessions}* matched sessions out of *${hunt.searchedSessions}* searched sessions.
 ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&startTime=${hunt.query.startTime}&stopTime=${hunt.caughtUp}
       `;
@@ -875,7 +875,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&startTime=${hunt.q
 
     if (hunt.live && hunt.caughtUp && hunt.lastPacketTime &&
         HuntAPIs.#liveEnd() * 1000 - hunt.lastPacketTime > liveConfig().maxBehindHours * 3600000) {
-      HuntAPIs.#pauseHuntJobWithError(hunt.id, hunt, { value: `Live hunt fell more than ${liveConfig().maxBehindHours} hours behind, narrow its search or play it to catch up` });
+      HuntAPIs.#pauseHuntJobWithError(hunt.id, hunt, { value: `Recurring hunt fell more than ${liveConfig().maxBehindHours} hours behind, narrow its search or play it to catch up` });
       return;
     }
 
@@ -1123,19 +1123,19 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&startTime=${hunt.q
     if (live) {
       const cfg = liveConfig();
       if (!ArkimeUtil.isString(req.body.query.expression) || !req.body.query.expression.trim()) {
-        return res.serverError(403, 'A live hunt needs a search expression', 'api.hunts.liveNeedsExpression');
+        return res.serverError(403, 'A recurring hunt needs a search expression', 'api.hunts.liveNeedsExpression');
       }
       interval = req.body.interval === undefined || req.body.interval === '' ? 5 : Number(req.body.interval);
       if (!Number.isInteger(interval) || interval < cfg.minInterval || interval > 1440) {
-        return res.serverError(403, `A live hunt's interval must be ${cfg.minInterval} to 1440 minutes`, 'api.hunts.liveBadInterval', { min: cfg.minInterval });
+        return res.serverError(403, `A recurring hunt's interval must be ${cfg.minInterval} to 1440 minutes`, 'api.hunts.liveBadInterval', { min: cfg.minInterval });
       }
       try {
         const { data } = await Db.searchHunts({ where: { $and: [{ live: true }, { status: { $in: HuntAPIs.#statuses } }] }, size: 10000 }, req.query.cluster);
         if (data.length >= cfg.max) {
-          return res.serverError(403, `There can only be ${cfg.max} live hunts`, 'api.hunts.liveTooMany', { max: cfg.max });
+          return res.serverError(403, `There can only be ${cfg.max} recurring hunts`, 'api.hunts.liveTooMany', { max: cfg.max });
         }
         if (data.filter(h => h.doc.userId === req.user.userId).length >= cfg.maxPerUser) {
-          return res.serverError(403, `You can only have ${cfg.maxPerUser} live hunts`, 'api.hunts.liveTooManyForUser', { max: cfg.maxPerUser });
+          return res.serverError(403, `You can only have ${cfg.maxPerUser} recurring hunts`, 'api.hunts.liveTooManyForUser', { max: cfg.maxPerUser });
         }
       } catch (err) {
         console.log(`ERROR - ${req.method} /api/hunt live count`, util.inspect(err, false, 50));
@@ -1146,7 +1146,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&startTime=${hunt.q
     const detection = await DetectionAPIs.raiseSettings(req, res);
     if (detection === false) { return; }
     if (live && !(await DetectionAPIs.liveSupported())) {
-      return res.serverError(503, `Live hunts need database version ${DetectionWriter.DB_VERSION}, run 'db/db.pl <host:port> upgrade'`, 'api.hunts.liveNeedsUpgrade', { version: DetectionWriter.DB_VERSION });
+      return res.serverError(503, `Recurring hunts need database version ${DetectionWriter.DB_VERSION}, run 'db/db.pl <host:port> upgrade'`, 'api.hunts.liveNeedsUpgrade', { version: DetectionWriter.DB_VERSION });
     }
 
     const now = Math.floor(Date.now() / 1000);
@@ -1528,7 +1528,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&startTime=${hunt.q
         const interval = Number(req.body.interval);
         const min = liveConfig().minInterval;
         if (!Number.isInteger(interval) || interval < min || interval > 1440) {
-          return res.serverError(403, `A live hunt's interval must be ${min} to 1440 minutes`, 'api.hunts.liveBadInterval', { min });
+          return res.serverError(403, `A recurring hunt's interval must be ${min} to 1440 minutes`, 'api.hunts.liveBadInterval', { min });
         }
         fields.interval = interval;
       }

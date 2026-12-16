@@ -1057,14 +1057,70 @@ SPDX-License-Identifier: Apache-2.0
         Jagd
       </h3>
       <p>
-        Die Seite „Jagd“ hat zwei Registerkarten, „Paket-Jagden“ und „Periodische Abfragen“. Benutzer sehen die, die sie nutzen können:
-        „Paket-Jagden“ erfordert die Jagd-Berechtigung (<code>packetSearch</code>), und „Periodische Abfragen“ werden durch <code>disableCron</code> ausgeblendet.
-        Auf der Registerkarte „Paket-Jagden“ können Benutzer in den Paketen von Sitzungen nach Text suchen, um zu finden, was der Indizierung entgangen ist.
-        Für eine Jagd sollten Benutzer zunächst ihre Suche auf der Seite „Sitzungen“ eingrenzen.
-        Wechseln Sie dann zur Registerkarte „Jagd“; jede neue Jagd durchsucht nur die Sitzungen, nach denen zuvor gesucht wurde.
-        Unterhalb der Suchleiste zeigt die Seite „Jagd“ die Anzahl der Sitzungen an, die durchsucht werden.
-        Um Ihre Jagd zu beginnen, klicken Sie oben rechts auf der Seite (unter der Suchleiste) auf die Schaltfläche „Paket-Suchauftrag erstellen“.
-        Das angezeigte Formular wird im Folgenden beschrieben:
+        Die Seite „Jagd“ hat zwei Registerkarten, getrennt danach, wann sie sich Sitzungen ansehen:
+        <strong>Einmal suchen</strong> ( <v-icon icon="mdi-eye" /> ) durchsucht die Pakete von Sitzungen, die Sie bereits haben,
+        und <strong>Weiter beobachten</strong> ( <v-icon icon="mdi-autorenew" /> ) prüft fortlaufend neue Sitzungen, sobald sie eintreffen.
+        „Einmal suchen“ und wiederkehrende Jagden erfordern die Jagd-Berechtigung (<code>packetSearch</code>), und periodische Abfragen werden durch <code>disableCron</code> ausgeblendet.
+      </p>
+      <table class="arkime-table mb-3">
+        <thead>
+          <tr>
+            <th>&nbsp;</th>
+            <th>Untersucht</th>
+            <th>Wann</th>
+            <th>Aufwand</th>
+            <th>Was bei einem Treffer passiert</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th><v-icon icon="mdi-eye" />&nbsp;Jagd (Einmal suchen)</th>
+            <td>Paketinhalte: Text, Hex oder Regex</td>
+            <td>Einmal, über den Zeitraum in der Suchleiste</td>
+            <td>Hoch, liest die PCAP-Dateien, eine Jagd nach der anderen</td>
+            <td>Fügt huntName und huntId hinzu, benachrichtigt, kann eine Erkennung auslösen</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-eye-refresh" />&nbsp;Wiederkehrende Jagd (Weiter beobachten)</th>
+            <td>Paketinhalte von Sitzungen, die zu einem Ausdruck passen</td>
+            <td>Alle paar Minuten, für neue Sitzungen</td>
+            <td>Hoch, wechselt sich mit den anderen Jagden ab</td>
+            <td>Wie bei einer Jagd</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-database-refresh" />&nbsp;Periodische Abfrage (Weiter beobachten)</th>
+            <td>Von Arkime indizierte Sitzungsfelder, beliebiger Ausdruck</td>
+            <td>Jede Minute, für neue Sitzungen mit 90 Sekunden Verzögerung</td>
+            <td>Gering</td>
+            <td>Taggt, exportiert in einen anderen Cluster, benachrichtigt, kann eine Erkennung auslösen</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-file-code" />&nbsp;Erkennungsregeln, Skripte und Plugins</th>
+            <td>Die Sitzung, wie die Erfassung sie sieht</td>
+            <td>Während die Pakete eintreffen</td>
+            <td>Am geringsten</td>
+            <td>Löst eine Erkennung aus</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-shield-alert" />&nbsp;Seite Erkennungen</th>
+            <td colspan="4">
+              Keine Suche: die zu sichtende Liste dessen, was all das oben Genannte ausgelöst hat.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        Eine periodische Abfrage, die Erkennungen auslöst, und eine Regel in einer Regeldatei können sich ähneln.
+        Verwenden Sie eine Regel, wenn die benötigten Felder zum Zeitpunkt der Erfassung bekannt sind und die Regel in einer Datei liegen kann;
+        verwenden Sie eine periodische Abfrage für später hinzugefügte Felder, etwa WISE-Felder oder Tags, oder wenn Benutzer ohne Zugriff auf die Regeldateien eine anlegen müssen.
+      </p>
+      <p>
+        Auf der Registerkarte „Einmal suchen“ können Benutzer in den Paketen von Sitzungen nach Text suchen, um zu finden, was der Indizierung entgangen ist.
+        Um eine Jagd zu beginnen, klicken Sie rechts neben den Registerkarten auf die Schaltfläche „Paket-Suchauftrag erstellen“.
+        Das Formular beginnt mit den zu durchsuchenden Sitzungen: einem Ausdruck und einem Zeitraum.
+        Beide übernehmen zunächst Ihre Suche auf der Seite „Sitzungen“, daher funktioniert es auch, die Sitzungen zuerst dort einzugrenzen.
+        Darunter zeigt das Formular an, wie viele Sitzungen die Jagd durchsucht, und aktualisiert die Zahl, wenn Sie diese ändern.
+        Der Rest des Formulars wird im Folgenden beschrieben:
       </p>
       <dl class="dl-horizontal dl-horizontal-wide">
         <dt>Name</dt>
@@ -1085,11 +1141,9 @@ SPDX-License-Identifier: Apache-2.0
         <dd>Die Rollen, die die Ergebnisse ansehen können.</dd>
         <dt>Benutzer</dt>
         <dd>Eine kommagetrennte Liste von Benutzern, die der Jagd hinzugefügt werden, damit sie die Ergebnisse ansehen können.</dd>
-        <dt>Live</dt>
+        <dt>Wiederkehrend</dt>
         <dd>
-          Sucht fortlaufend alle paar Minuten nach neuen Sitzungen, die zur Suche passen.
-          Eine Live-Jagd beginnt am Anfang des Zeitraums und läuft einige Minuten hinter der aktuellen Zeit her.
-          Zwischen den Durchläufen wartet sie ( <v-icon icon="mdi-timer-sand" /> ) und bleibt in der Warteschlange, bis sie pausiert oder abgebrochen wird.
+          Um neue Sitzungen fortlaufend statt nur einmal zu durchsuchen, erstellen Sie auf der Registerkarte „Weiter beobachten“ eine wiederkehrende Jagd.
         </dd>
         <dt>Erkennungen auslösen</dt>
         <dd>
@@ -1101,7 +1155,7 @@ SPDX-License-Identifier: Apache-2.0
         Sobald die Jagd erstellt wurde, wird sie in die <strong>Jagdauftragswarteschlange</strong> eingereiht. Jagden laufen nacheinander und
         können pausiert werden, damit eine andere Jagd laufen kann. Nachdem eine Jagd abgeschlossen ist, wird sie in den
         <strong>Jagdauftragsverlauf</strong> aufgenommen. Dort können Sie die Sitzungen öffnen, die zur Jagd passten,
-        sie mit der aktuellen Suche erneut ausführen ( <v-icon icon="mdi-refresh" /> ) oder über ihren ursprünglichen Zeitbereich wiederholen ( <v-icon icon="mdi-repeat" /> ),
+        sie über einen von Ihnen gewählten Zeitraum erneut ausführen ( <v-icon icon="mdi-refresh" /> ) oder über ihren ursprünglichen Zeitbereich wiederholen ( <v-icon icon="mdi-repeat" /> ),
         ihre Beschreibung und die Freigaben ändern oder sie aus dem Verlauf löschen.
         Sie können eine Jagd auch abbrechen. Das stoppt lediglich die Paketsuche und verschiebt die Jagd in den Jagdverlauf.
       </p>
@@ -1118,12 +1172,17 @@ SPDX-License-Identifier: Apache-2.0
         Sitzungen durchsuchen, Administratoren nicht mehr als 10.000.000 Sitzungen (diese Werte können in der Konfiguration überschrieben werden).
       </p>
       <h6 id="periodicQueries">
-        <v-icon icon="mdi-magnify" />&nbsp;
-        Periodische Abfragen
+        <v-icon icon="mdi-autorenew" />&nbsp;
+        Weiter beobachten
       </h6>
       <p>
-        Auf der Registerkarte „Periodische Abfragen“ kann ein Benutzer seine Abfragen verwalten: sie aktualisieren, kopieren, übertragen oder löschen.
-        Er kann auch eine neue Abfrage erstellen.
+        Die Registerkarte „Weiter beobachten“ listet die Beobachtungen auf: periodische Abfragen ( <v-icon icon="mdi-database-refresh" /> ), die Sitzungsfelder prüfen,
+        und wiederkehrende Jagden ( <v-icon icon="mdi-eye-refresh" /> ), die zusätzlich Paketinhalte durchsuchen.
+        „Neue Beobachtung“ fragt, welche davon angelegt werden soll. Klappen Sie eine Beobachtung auf, um sie zu ändern.
+        <br>
+        Eine wiederkehrende Jagd durchsucht alle paar Minuten fortlaufend neue Sitzungen, die zu ihrem Ausdruck passen, beginnend mit der für sie gewählten Startzeit.
+        Sie läuft einige Minuten hinter der aktuellen Zeit her. Zwischen den Durchläufen wartet sie ( <v-icon icon="mdi-timer-sand" /> ),
+        und sie läuft weiter, bis sie pausiert oder gestoppt wird. Eine gestoppte wiederkehrende Jagd wandert in den Jagdverlauf auf der Registerkarte „Einmal suchen“.
         <br>
         Periodische Abfragen können die passenden Sitzungen taggen oder sie taggen und an einen anderen Cluster senden,
         für jede passende Sitzung eine Erkennung auslösen (erfordert eine der <code>detectionsCreateRoles</code>, Standard arkimeAdmin)
@@ -1140,7 +1199,7 @@ SPDX-License-Identifier: Apache-2.0
           Erkennungen
         </h3>
         <p>
-          Die Seite Erkennungen listet die Erkennungsdatensätze auf, die von Regeldateien, Skripten, Suricata, Jagden und periodischen Abfragen ausgelöst wurden.
+          Die Seite Erkennungen listet die Erkennungsdatensätze auf, die von Regeldateien, Skripten, Plugins, Jagden und periodischen Abfragen ausgelöst wurden.
           Ein Datensatz ist eine Erkennung einer Regel; Wiederholungen, solange er noch offen ist, erhöhen seinen Zähler, statt neue Datensätze anzulegen.
           Die Seite durchsucht den in der Suchleiste gewählten Zeitraum.
           Wie man Erkennungen einschaltet, die Beispielregeln nutzt oder eigene schreibt, steht unter <a href="https://arkime.com/detections">arkime.com/detections</a>.

@@ -1057,14 +1057,70 @@ SPDX-License-Identifier: Apache-2.0
         Chasse
       </h3>
       <p>
-        La page Chasse comporte deux onglets, Chasses de paquets et Requêtes périodiques. Les utilisateurs voient ceux qu'ils peuvent utiliser :
-        Chasses de paquets nécessite la permission Chasse (<code>packetSearch</code>), et Requêtes périodiques est masqué par <code>disableCron</code>.
-        L'onglet Chasses de paquets permet aux utilisateurs de rechercher du texte dans les paquets des sessions, pour trouver ce que l'indexation a manqué.
-        Pour effectuer une chasse, commencez par affiner votre recherche sur la page Sessions.
-        Passez ensuite à l'onglet Chasse, où toute nouvelle chasse ne portera que sur les sessions recherchées précédemment.
-        Sous la barre de recherche, la page Chasse affiche le nombre de sessions qui seront parcourues.
-        Pour lancer votre chasse, cliquez sur le bouton « Créer une tâche de recherche de paquets » en haut à droite de la page (sous la barre de recherche).
-        Le formulaire qui s'affiche est décrit ci-dessous :
+        La page Chasse comporte deux onglets, selon le moment où ils examinent les sessions :
+        <strong>Rechercher une fois</strong> ( <v-icon icon="mdi-eye" /> ) recherche dans les paquets des sessions dont vous disposez déjà,
+        et <strong>Surveiller en continu</strong> ( <v-icon icon="mdi-autorenew" /> ) continue de vérifier les nouvelles sessions à mesure qu'elles arrivent.
+        Rechercher une fois et les chasses récurrentes nécessitent la permission Chasse (<code>packetSearch</code>), et les requêtes périodiques sont masquées par <code>disableCron</code>.
+      </p>
+      <table class="arkime-table mb-3">
+        <thead>
+          <tr>
+            <th>&nbsp;</th>
+            <th>Examine</th>
+            <th>Quand</th>
+            <th>Coût</th>
+            <th>Ce qu'elle fait d'une correspondance</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th><v-icon icon="mdi-eye" />&nbsp;Chasse (Rechercher une fois)</th>
+            <td>Contenu des paquets : texte, hex ou regex</td>
+            <td>Une fois, sur la plage de temps de la barre de recherche</td>
+            <td>Élevé, lit le pcap, une chasse à la fois</td>
+            <td>Ajoute huntName et huntId, notifie, peut générer une détection</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-eye-refresh" />&nbsp;Chasse récurrente (Surveiller en continu)</th>
+            <td>Contenu des paquets des sessions qui correspondent à une expression</td>
+            <td>Toutes les quelques minutes, sur les nouvelles sessions</td>
+            <td>Élevé, alterne avec les autres chasses</td>
+            <td>Comme une chasse</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-database-refresh" />&nbsp;Requête périodique (Surveiller en continu)</th>
+            <td>Champs de session indexés par Arkime, n'importe quelle expression</td>
+            <td>Chaque minute, sur les nouvelles sessions avec 90 secondes de retard</td>
+            <td>Faible</td>
+            <td>Tague, exporte vers un autre cluster, notifie, peut générer une détection</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-file-code" />&nbsp;Règles de détection, scripts et plugins</th>
+            <td>La session telle que la capture la voit</td>
+            <td>À l'arrivée des paquets</td>
+            <td>Le plus faible</td>
+            <td>Génère une détection</td>
+          </tr>
+          <tr>
+            <th><v-icon icon="mdi-shield-alert" />&nbsp;Page Détections</th>
+            <td colspan="4">
+              Ce n'est pas une recherche : la liste à trier de tout ce que les éléments ci-dessus ont généré.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        Une requête périodique qui génère des détections et une règle d'un fichier de règles peuvent se ressembler.
+        Utilisez une règle lorsque les champs dont elle a besoin sont connus au moment de la capture et que la règle peut résider dans un fichier ;
+        utilisez une requête périodique pour les champs ajoutés plus tard, comme les champs WISE ou les tags, ou lorsque des utilisateurs sans accès aux fichiers de règles doivent en créer une.
+      </p>
+      <p>
+        L'onglet Rechercher une fois permet aux utilisateurs de rechercher du texte dans les paquets des sessions, pour trouver ce que l'indexation a manqué.
+        Pour lancer une chasse, cliquez sur le bouton « Créer une tâche de recherche de paquets » à droite des onglets.
+        Le formulaire commence par les sessions à parcourir : une expression et une plage de temps.
+        Elles reprennent au départ votre recherche de la page Sessions ; affiner d'abord les sessions là-bas fonctionne donc aussi.
+        En dessous, le formulaire indique le nombre de sessions que la chasse parcourra, et se met à jour lorsque vous les modifiez.
+        Le reste du formulaire est décrit ci-dessous :
       </p>
       <dl class="dl-horizontal dl-horizontal-wide">
         <dt>Nom</dt>
@@ -1085,11 +1141,9 @@ SPDX-License-Identifier: Apache-2.0
         <dd>Les rôles qui peuvent voir les résultats.</dd>
         <dt>Utilisateurs</dt>
         <dd>Une liste, séparée par des virgules, d'utilisateurs à ajouter à la chasse pour qu'ils puissent voir les résultats.</dd>
-        <dt>En direct</dt>
+        <dt>Récurrente</dt>
         <dd>
-          Continue indéfiniment, toutes les quelques minutes, à chercher les nouvelles sessions qui correspondent à la recherche.
-          Une chasse en direct commence au début de la plage de temps et s'exécute quelques minutes derrière l'heure actuelle.
-          Entre deux passages, elle attend ( <v-icon icon="mdi-timer-sand" /> ), et elle reste dans la file d'attente jusqu'à ce qu'elle soit mise en pause ou annulée.
+          Pour continuer à rechercher dans les nouvelles sessions au lieu de rechercher une seule fois, créez une chasse récurrente dans l'onglet Surveiller en continu.
         </dd>
         <dt>Générer des détections</dt>
         <dd>
@@ -1101,7 +1155,7 @@ SPDX-License-Identifier: Apache-2.0
         Une fois créée, la chasse est ajoutée à la <strong>file d'attente des tâches de chasse</strong>. Les chasses s'exécutent une à la fois et
         peuvent être mises en pause pour qu'une autre chasse puisse s'exécuter. Une fois terminée, une chasse est ajoutée à
         l'<strong>historique des tâches de chasse</strong>. Vous pouvez alors ouvrir les sessions qui correspondent à la chasse,
-        la relancer sur la recherche en cours ( <v-icon icon="mdi-refresh" /> ) ou la répéter sur sa plage de temps d'origine ( <v-icon icon="mdi-repeat" /> ),
+        la relancer sur une plage de temps de votre choix ( <v-icon icon="mdi-refresh" /> ) ou la répéter sur sa plage de temps d'origine ( <v-icon icon="mdi-repeat" /> ),
         modifier sa description et les personnes avec qui elle est partagée, ou la supprimer de l'historique.
         Vous pouvez aussi annuler une chasse. Cela arrête simplement la recherche dans les paquets et déplace la chasse dans l'historique des chasses.
       </p>
@@ -1118,12 +1172,17 @@ SPDX-License-Identifier: Apache-2.0
         de sessions, et les administrateurs dans plus de 10 000 000 de sessions (ces valeurs peuvent être modifiées dans la configuration).
       </p>
       <h6 id="periodicQueries">
-        <v-icon icon="mdi-magnify" />&nbsp;
-        Requêtes périodiques
+        <v-icon icon="mdi-autorenew" />&nbsp;
+        Surveiller en continu
       </h6>
       <p>
-        Dans l'onglet Requêtes périodiques, un utilisateur peut gérer ses requêtes : les mettre à jour, les copier, les transférer ou les supprimer.
-        Il peut aussi créer une nouvelle requête.
+        L'onglet Surveiller en continu liste les surveillances : les requêtes périodiques ( <v-icon icon="mdi-database-refresh" /> ), qui vérifient les champs de session,
+        et les chasses récurrentes ( <v-icon icon="mdi-eye-refresh" /> ), qui recherchent aussi dans le contenu des paquets.
+        « Nouvelle surveillance » demande laquelle créer. Dépliez une surveillance pour la modifier.
+        <br>
+        Une chasse récurrente continue, toutes les quelques minutes, de rechercher les nouvelles sessions qui correspondent à son expression, à partir de l'heure de début choisie pour elle.
+        Elle s'exécute quelques minutes derrière l'heure actuelle. Entre deux passages, elle attend ( <v-icon icon="mdi-timer-sand" /> ),
+        et elle continue jusqu'à ce qu'elle soit mise en pause ou arrêtée. Une chasse récurrente arrêtée passe dans l'historique des chasses de l'onglet Rechercher une fois.
         <br>
         Les requêtes périodiques peuvent taguer les sessions correspondantes, ou les taguer et les envoyer à un autre cluster,
         générer une détection pour chaque session correspondante (nécessite l'un des <code>detectionsCreateRoles</code>, arkimeAdmin par défaut),
@@ -1140,7 +1199,7 @@ SPDX-License-Identifier: Apache-2.0
           Détections
         </h3>
         <p>
-          La page Détections liste les enregistrements de détection levés par les fichiers de règles, les scripts, Suricata, les chasses et les requêtes périodiques.
+          La page Détections liste les enregistrements de détection levés par les fichiers de règles, les scripts, les plugins, les chasses et les requêtes périodiques.
           Un enregistrement est une détection d’une règle ; ses répétitions tant qu’il est encore ouvert s’ajoutent à son compteur au lieu de créer de nouveaux enregistrements.
           La page recherche dans la plage de temps choisie dans la barre de recherche.
           Pour activer les détections, utiliser les règles d’exemple ou écrire les vôtres, consultez <a href="https://arkime.com/detections">arkime.com/detections</a>.

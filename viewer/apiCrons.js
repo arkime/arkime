@@ -197,6 +197,8 @@ class CronAPIs {
    *
    * Create a new periodic query.
    * @name /cron
+   * @param {number} since - Where the query starts: hours back from now, or -1 for the oldest session.
+   * @param {number} startTime - Where the query starts, in seconds since Unix EPOCH. Used instead of since when given.
    * @returns {boolean} success - Whether the create operation was successful.
    * @returns {string} text - The success/error message to (optionally) display to the user.
    * @returns {ArkimeQuery} query - The new query
@@ -277,7 +279,13 @@ class CronAPIs {
       minTimestamp = Math.floor(Date.now() / 1000);
     }
 
-    if (+req.body.since === -1) {
+    // startTime (seconds) is an exact start, since is whole hours back, -1 for all
+    // only a number or a string of digits, so a blank or true isn't taken as 0 or 1
+    const st = req.body.startTime;
+    const startTime = (typeof st === 'number' || (typeof st === 'string' && /^\d+$/.test(st))) ? Number(st) : NaN;
+    if (Number.isInteger(startTime) && startTime >= 0) {
+      doc.doc.lpValue = doc.doc.lastRun = Math.min(Math.floor(Date.now() / 1000), Math.max(minTimestamp, startTime));
+    } else if (+req.body.since === -1) {
       doc.doc.lpValue = doc.doc.lastRun = minTimestamp;
     } else {
       doc.doc.lpValue = doc.doc.lastRun =
