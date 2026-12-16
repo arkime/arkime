@@ -218,6 +218,7 @@ my ($check) = @_;
     $json = viewerDeleteToken("/api/history/$item->{id}?index=evil_nothistory", $token);
     is($json->{success}, 1, "Test Delete success");
     is($json->{i18n}, "api.history.deletedSuccessfully", "Test Delete i18n");
+    waitForHistory("/api/histories?userId=anonymous&api=/api/history/", sub { $_[0]->{recordsFiltered} >= 1 });
     esGet("/_refresh");
 
 # Make sure gone
