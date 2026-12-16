@@ -1903,12 +1903,15 @@
       "transferTip": "このクエリを別のユーザーに転送",
       "transferDisabledWarning": "転送するとこのクエリは無効になり、編集ロールが削除されます。新しい所有者に再度有効にする必要があることを伝えてください。",
       "queryNotTagged": "このクエリでタグ付けされたセッションはありません",
-      "createTitle": "新しい定期クエリを作成",
       "enabled": "有効",
       "disabled": "無効",
       "enabledAt": "有効化日時",
       "disabledAt": "無効化日時",
-      "notChanged": "このクエリは変更されていません"
+      "notChanged": "このクエリは変更されていません",
+      "searchPlaceholder": "定期クエリを検索",
+      "noMatch": "検索に一致する定期クエリはありません。",
+      "enableTip": "このクエリを有効にする",
+      "disableTip": "このクエリを無効にする"
     },
     "password": {
       "title": "パスワードを変更",

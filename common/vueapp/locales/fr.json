@@ -1903,12 +1903,15 @@
       "transferTip": "Transférer cette requête à un autre utilisateur",
       "transferDisabledWarning": "Le transfert désactive cette requête et supprime ses rôles d'édition. Prévenez le nouveau propriétaire qu'il doit la réactiver.",
       "queryNotTagged": "Cette requête n'a marqué aucune session",
-      "createTitle": "Créer une nouvelle requête périodique",
       "enabled": "Activée",
       "disabled": "Désactivée",
       "enabledAt": "Activée le",
       "disabledAt": "Désactivée le",
-      "notChanged": "Cette requête n'a pas été modifiée"
+      "notChanged": "Cette requête n'a pas été modifiée",
+      "searchPlaceholder": "Rechercher dans vos requêtes périodiques",
+      "noMatch": "Aucune requête périodique ne correspond à votre recherche.",
+      "enableTip": "Activer cette requête",
+      "disableTip": "Désactiver cette requête"
     },
     "password": {
       "title": "Changer le mot de passe",

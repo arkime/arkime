@@ -1903,12 +1903,15 @@
       "transferTip": "이 쿼리를 다른 사용자에게 이전",
       "transferDisabledWarning": "이전하면 이 쿼리가 비활성화되고 편집 역할이 제거됩니다. 새 소유자에게 다시 활성화해야 한다고 알려주세요.",
       "queryNotTagged": "이 쿼리는 어떤 세션에도 태그를 지정하지 않았습니다",
-      "createTitle": "새 주기적 쿼리 생성",
       "enabled": "활성화됨",
       "disabled": "비활성화됨",
       "enabledAt": "활성화 시간",
       "disabledAt": "비활성화 시간",
-      "notChanged": "이 쿼리는 변경되지 않았습니다"
+      "notChanged": "이 쿼리는 변경되지 않았습니다",
+      "searchPlaceholder": "정기 쿼리 검색",
+      "noMatch": "검색과 일치하는 정기 쿼리가 없습니다.",
+      "enableTip": "이 쿼리 활성화",
+      "disableTip": "이 쿼리 비활성화"
     },
     "password": {
       "title": "비밀번호 변경",

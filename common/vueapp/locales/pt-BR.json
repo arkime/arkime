@@ -1903,12 +1903,15 @@
       "transferTip": "Transferir esta consulta para outro usuário",
       "transferDisabledWarning": "A transferência desativa esta consulta e remove seus papéis de edição. Avise o novo proprietário que ele precisa reativá-la.",
       "queryNotTagged": "Esta consulta não adicionou tags a nenhuma sessão",
-      "createTitle": "Criar Nova Consulta Periódica",
       "enabled": "Habilitada",
       "disabled": "Desabilitada",
       "enabledAt": "Habilitada em",
       "disabledAt": "Desabilitada em",
-      "notChanged": "Esta consulta não foi alterada"
+      "notChanged": "Esta consulta não foi alterada",
+      "searchPlaceholder": "Pesquisar suas consultas periódicas",
+      "noMatch": "Nenhuma consulta periódica corresponde à sua pesquisa.",
+      "enableTip": "Ativar esta consulta",
+      "disableTip": "Desativar esta consulta"
     },
     "password": {
       "title": "Alterar Senha",

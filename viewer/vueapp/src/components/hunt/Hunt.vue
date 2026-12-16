@@ -101,6 +101,28 @@ SPDX-License-Identifier: Apache-2.0
               </v-btn>
             </v-col>
           </v-row> <!-- /hunt create navbar -->
+
+          <!-- periodic query create navbar -->
+          <v-row
+            v-else
+            class="g-1 hunt-create-navbar ps-2 pe-2 justify-space-between align-center page-subnav">
+            <v-col>
+              <div class="mt-1">
+                {{ $t('settings.cron.description') }}
+              </div>
+            </v-col>
+            <v-col cols="auto">
+              <v-btn
+                variant="flat"
+                size="small"
+                density="comfortable"
+                :style="tertiaryBtnStyle"
+                v-if="!cronCreateOpened"
+                @click="cronCreateOpened = true">
+                {{ $t('settings.cron.newPeriodicQuery') }}
+              </v-btn>
+            </v-col>
+          </v-row> <!-- /periodic query create navbar -->
         </div>
       </ArkimeCollapsible>
     </template>
@@ -950,16 +972,19 @@ SPDX-License-Identifier: Apache-2.0
 
     <div
       v-else
-      class="ms-3 me-3 mt-3">
-      <h5
-        v-if="settingUserId"
-        class="mb-3">
-        {{ $t('hunts.queriesFor', { user: settingUserId }) }}
-      </h5>
-      <PeriodicQueries
-        :key="settingUserId"
-        :user-id="settingUserId"
-        @display-message="showQueryMessage" />
+      class="ms-2 me-2">
+      <div class="ms-2 me-2">
+        <h5
+          v-if="settingUserId"
+          class="mt-2 mb-0">
+          {{ $t('hunts.queriesFor', { user: settingUserId }) }}
+        </h5>
+        <PeriodicQueries
+          :key="settingUserId"
+          :user-id="settingUserId"
+          v-model:create-opened="cronCreateOpened"
+          @display-message="showQueryMessage" />
+      </div>
     </div>
 
     <!-- floating error -->
@@ -1068,6 +1093,7 @@ export default {
       // new job search form
       createFormError: '',
       createFormOpened: false,
+      cronCreateOpened: false, // periodic query create form
       // new job search default values
       jobName: '',
       jobSize: 50,

@@ -1904,12 +1904,15 @@
       "transferTip": "AnsferTray isthay ueryqay otay anotherway userway",
       "transferDisabledWarning": "AnsferringTray isablesday isthay ueryqay andway emovesray itsway editway olesray. Etlay ethay ewnay ownerway owknay eythay eednay otay ereay-enableway itway.",
       "queryNotTagged": "Isthay ueryqay ashay otnay aggedtay anyway essionssay",
-      "createTitle": "Eatecray Ewnay Eriodicpay Ueryqay",
       "enabled": "Enabledway",
       "disabled": "Isabledday",
       "enabledAt": "Enabledway atway",
       "disabledAt": "Isabledday atway",
-      "notChanged": "Isthay ueryqay ashay otnay angedchay"
+      "notChanged": "Isthay ueryqay ashay otnay angedchay",
+      "searchPlaceholder": "Earchsay ouryay eriodicpay eriesquay",
+      "noMatch": "Erethay areway onay eriodicpay eriesquay atthay atchmay ouryay earchsay.",
+      "enableTip": "Enableway isthay ueryqay",
+      "disableTip": "Isableday isthay ueryqay"
     },
     "password": {
       "title": "AngeChay Asswordpay",

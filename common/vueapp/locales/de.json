@@ -1903,12 +1903,15 @@
       "transferTip": "Diese Abfrage an einen anderen Benutzer übertragen",
       "transferDisabledWarning": "Durch die Übertragung wird diese Abfrage deaktiviert und ihre Bearbeitungsrollen werden entfernt. Teilen Sie dem neuen Eigentümer mit, dass er sie wieder aktivieren muss.",
       "queryNotTagged": "Diese Abfrage hat keine Sitzungen markiert",
-      "createTitle": "Neue periodische Abfrage erstellen",
       "enabled": "Aktiviert",
       "disabled": "Deaktiviert",
       "enabledAt": "Aktiviert am",
       "disabledAt": "Deaktiviert am",
-      "notChanged": "Diese Abfrage wurde nicht geändert"
+      "notChanged": "Diese Abfrage wurde nicht geändert",
+      "searchPlaceholder": "Ihre periodischen Abfragen durchsuchen",
+      "noMatch": "Keine periodischen Abfragen entsprechen Ihrer Suche.",
+      "enableTip": "Diese Abfrage aktivieren",
+      "disableTip": "Diese Abfrage deaktivieren"
     },
     "password": {
       "title": "Passwort ändern",

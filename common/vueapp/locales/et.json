@@ -1903,12 +1903,15 @@
       "transferTip": "Edasta see päring teisele kasutajale",
       "transferDisabledWarning": "Edastamine keelab selle päringu ja eemaldab selle muutmisrollid. Teavita uut omanikku, et ta peab selle uuesti lubama.",
       "queryNotTagged": "See päring pole ühtegi seanssi märgistanud",
-      "createTitle": "Loo uus perioodiline päring",
       "enabled": "Lubatud",
       "disabled": "Keelatud",
       "enabledAt": "Lubatud",
       "disabledAt": "Keelatud",
-      "notChanged": "Seda päringut pole muudetud"
+      "notChanged": "Seda päringut pole muudetud",
+      "searchPlaceholder": "Otsi oma perioodilisi päringuid",
+      "noMatch": "Teie otsingule ei vasta ükski perioodiline päring.",
+      "enableTip": "Luba see päring",
+      "disableTip": "Keela see päring"
     },
     "password": {
       "title": "Muuda parooli",

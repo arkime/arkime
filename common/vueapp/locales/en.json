@@ -1903,12 +1903,15 @@
       "transferTip": "Transfer this query to another user",
       "transferDisabledWarning": "Transferring disables this query and removes its edit roles. Let the new owner know they need to re-enable it.",
       "queryNotTagged": "This query has not tagged any sessions",
-      "createTitle": "Create New Periodic Query",
       "enabled": "Enabled",
       "disabled": "Disabled",
       "enabledAt": "Enabled at",
       "disabledAt": "Disabled at",
-      "notChanged": "This query has not changed"
+      "notChanged": "This query has not changed",
+      "searchPlaceholder": "Search your periodic queries",
+      "noMatch": "There are no periodic queries that match your search.",
+      "enableTip": "Enable this query",
+      "disableTip": "Disable this query"
     },
     "password": {
       "title": "Change Password",

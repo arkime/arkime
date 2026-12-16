@@ -1903,12 +1903,15 @@
       "transferTip": "将此查询转让给其他用户",
       "transferDisabledWarning": "转让后此查询将被禁用，其编辑角色也会被移除。请告知新所有者需要重新启用它。",
       "queryNotTagged": "此查询尚未标记任何会话",
-      "createTitle": "创建新的周期性查询",
       "enabled": "已启用",
       "disabled": "已禁用",
       "enabledAt": "启用时间",
       "disabledAt": "禁用时间",
-      "notChanged": "此查询未更改"
+      "notChanged": "此查询未更改",
+      "searchPlaceholder": "搜索您的定期查询",
+      "noMatch": "没有与您的搜索匹配的定期查询。",
+      "enableTip": "启用此查询",
+      "disableTip": "禁用此查询"
     },
     "password": {
       "title": "更改密码",
