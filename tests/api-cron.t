@@ -1,4 +1,4 @@
-use Test::More tests => 88;
+use Test::More tests => 95;
 use Cwd;
 use ArkimeTest;
 use JSON;
@@ -263,6 +263,40 @@ $json = viewerDeleteToken("/api/cron/$key4?arkimeRegressionUser=sac-nocron", $no
 $json = viewerDeleteToken("/api/user/sac-nocron", $token);
 $json = viewerDeleteToken("/api/user/sac-nocronrole", $token);
 $json = viewerDeleteToken("/api/user/role:sac-nocron", $token);
+
+# where a new query starts: an exact startTime, or since in hours back
+my $now = time();
+$json = viewerPostToken("/api/cron", qq({"name":"startall","since":-1,"query":"protocols == tls && $files","action":"tag","tags":"start$suffix"}), $token);
+ok($json->{success}, "start: since -1 query created");
+my $oldest = $json->{query}->{lpValue};
+my @startKeys = ($json->{query}->{key});
+ok($oldest > 0 && $oldest <= $now, "start: since -1 starts at the oldest session");
+# sessions are indexed only minutes before the tests, so exact starts are picked between the oldest and now
+my $mid = int(($oldest + $now) / 2);
+
+$json = viewerPostToken("/api/cron", qq({"name":"startexact","startTime":$mid,"query":"protocols == tls && $files","action":"tag","tags":"start$suffix"}), $token);
+push @startKeys, $json->{query}->{key};
+is($json->{query}->{lpValue}, $mid, "start: startTime is used as is");
+
+$json = viewerPostToken("/api/cron", qq({"name":"startold","startTime":1,"since":0,"query":"protocols == tls && $files","action":"tag","tags":"start$suffix"}), $token);
+push @startKeys, $json->{query}->{key};
+is($json->{query}->{lpValue}, $oldest, "start: startTime before the oldest session starts there, and wins over since");
+
+$json = viewerPostToken("/api/cron", qq({"name":"startfuture","startTime":@{[$now + 86400]},"query":"protocols == tls && $files","action":"tag","tags":"start$suffix"}), $token);
+push @startKeys, $json->{query}->{key};
+ok($json->{query}->{lpValue} >= $now && $json->{query}->{lpValue} <= time() + 1, "start: startTime in the future starts now");
+
+$json = viewerPostToken("/api/cron", qq({"name":"startbad","startTime":"soon","since":0,"query":"protocols == tls && $files","action":"tag","tags":"start$suffix"}), $token);
+push @startKeys, $json->{query}->{key};
+ok($json->{query}->{lpValue} >= $now && $json->{query}->{lpValue} <= time() + 1, "start: a startTime that isn't seconds falls back to since");
+
+$json = viewerPostToken("/api/cron", qq({"name":"startblank","startTime":"","since":0,"query":"protocols == tls && $files","action":"tag","tags":"start$suffix"}), $token);
+push @startKeys, $json->{query}->{key};
+ok($json->{query}->{lpValue} >= $now && $json->{query}->{lpValue} <= time() + 1, "start: a blank startTime falls back to since, not the oldest session");
+
+foreach my $startKey (@startKeys) {
+  viewerDeleteToken("/api/cron/$startKey", $token);
+}
 
 # cleanup
 $json = viewerDeleteToken("/api/cron/$key2?arkimeRegressionUser=sac-test1", $test1Token);

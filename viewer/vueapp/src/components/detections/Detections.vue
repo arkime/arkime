@@ -107,6 +107,24 @@ SPDX-License-Identifier: Apache-2.0
                 {{ severityLabel(s) }}: {{ (severities[severityNum(s)] || 0).toLocaleString() }}
               </v-chip>
             </button>
+            <!-- where detections came from -->
+            <span class="text-muted ms-2">{{ $t('detections.sourceLabel') }}:</span>
+            <button
+              v-for="src in DETECTION_SOURCES"
+              :key="src.id"
+              type="button"
+              class="severity-count"
+              :title="$t('detections.addToSearchTip', { clause: src.clause })"
+              @click="addSource(src)">
+              <v-chip
+                size="small"
+                variant="outlined">
+                <v-icon
+                  :icon="src.icon"
+                  start />
+                {{ $t(src.label) }}
+              </v-chip>
+            </button> <!-- /where detections came from -->
             <template v-if="view === 'records'">
               <div class="arkime-input-group comment-input">
                 <input
@@ -578,6 +596,7 @@ import ExpressionValue from '../utils/ExpressionValue.vue';
 import { timezoneDateString } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 import DetectionsService from './DetectionsService.js';
+import { DETECTION_SOURCES, withoutSourceClauses } from './sources.js';
 import UserService from '../users/UserService.js';
 import { useColumnResize } from '@common/composables/useColumnResize.js';
 
@@ -918,6 +937,13 @@ function setClause (field, clause) {
   } else {
     filters.expression = `${expr.includes('||') ? `(${expr})` : expr} && ${clause}`;
   }
+}
+
+function addSource (src) {
+  // drop another source's clause first, setClause can't replace one with a list in it
+  filters.expression = withoutSourceClauses(filters.expression);
+  setClause('rule', src.clause);
+  applyFilters();
 }
 
 function addSeverity (sev) {

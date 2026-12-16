@@ -18,6 +18,26 @@ SPDX-License-Identifier: Apache-2.0
     <v-tooltip :activator="`#${idPrefix}RaiseEnabled`">
       {{ $t('detections.raise.enabledTip') }}
     </v-tooltip>
+    <div
+      v-if="modelValue?.enabled"
+      class="text-muted ms-2">
+      <v-icon
+        :icon="KIND_ICONS.detection"
+        size="small"
+        class="me-1" />
+      <i18n-t
+        keypath="detections.raise.whereTheyGo"
+        tag="span"
+        scope="global">
+        <template #link>
+          <router-link
+            to="/detections"
+            target="_blank">
+            {{ $t('detections.title') }}
+          </router-link>
+        </template>
+      </i18n-t>
+    </div>
     <v-row
       v-if="modelValue?.enabled"
       class="g-1 mt-1">
@@ -193,6 +213,7 @@ SPDX-License-Identifier: Apache-2.0
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import DetectionsService from './DetectionsService.js';
+import { KIND_ICONS } from '../hunt/kinds.js';
 
 const SEVERITIES = ['high', 'medium', 'low', 'info'];
 const SCOPES = ['session', 'src', 'dst', 'pair'];
