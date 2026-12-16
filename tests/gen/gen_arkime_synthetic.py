@@ -99,6 +99,9 @@ Layout:
   - sctp_restart (3 sessions, a spoofed INIT, a real restart and a spoofed INIT the server answers)
   - ssh_kexinit_repeat (1 session, each side sends a second KEXINIT)
   - tls_hrr (2 sessions, 46 packets)
+  - ntp_odd (1 session, a short payload then odd NTP headers, each 48+ byte one gets a JA4N)
+  - ntp_ms_sntp (1 session, a Windows MS-SNTP request and response with ExtendedAuthenticators)
+  - ntp_v5 (1 session, a draft NTPv5 request and response with Server Information)
 
 Run from the tests directory:  python3 gen/gen_arkime_synthetic.py
 main() shifts every section after the legacy() blob so file timestamps never run backwards
@@ -9618,6 +9621,108 @@ def sec_ntp_ja4n_edges():
     ], TS_START)
 
 
+def _ntp_header(flags, stratum, poll, precision, delay, disp, refId, ref, org, rec, xmt):
+    """A 48 byte NTP header, the timestamps are 64 bit NTP times"""
+    return (struct.pack('>BBbb', flags, stratum, poll, precision) + struct.pack('>II', delay, disp) +
+            refId + struct.pack('>QQQQ', ref, org, rec, xmt))
+
+
+def sec_ntp_odd():
+    # Append odd NTP on port 123 (Ethernet linktype, 10.9.203.1:40123 -> 10.9.203.2:123). JA4N
+    # fingerprints every 48+ byte payload whatever the version, mode or stratum, and the first
+    # client payload is a 12 byte control message, so it must not decide whether the session
+    # gets one. TS_START is after the end of the earlier sections so _after doesn't move it,
+    # which keeps the NTP timestamps within 30 days of the capture time. Expect ntp.ja4n:
+    #   1. client mode 6 read status request, 12 bytes, too short, no fingerprint
+    #   2. client leap 3, version 0, mode 0, stratum 200, poll 17, precision 0, a root delay of
+    #      2s and dispersion of 1s, an old reference time, expect 00-3-1-17-256-21_2001_addr_131072
+    #   3. server version 7, stratum 1, poll -1, a reference id that isn't text,
+    #      expect s7-0-1--1-10-00_1111_data_05
+    #   4. server kiss-o'-death RATE, stratum 0, expect s4-3-0-4-23-00_0111_RATE_16
+    TS_START = 1766400000.0
+    CLI_MAC = bytes.fromhex('02aa00020301')
+    SRV_MAC = bytes.fromhex('02aa00020302')
+    now = (int(TS_START) + 2208988800) << 32
+
+    short = bytes([0x16, 0x01]) + struct.pack('>HHHHH', 1, 0, 0, 0, 0)
+    odd = _ntp_header(0xc0, 200, 17, 0, 0x00020000, 0x00010000, socket.inet_aton('10.9.203.9'),
+                      now - (400 * 86400 << 32), 0, 0, now)
+    v7 = _ntp_header(0x3c, 1, -1, -10, 0, 0, b'G\xe9S\x00',
+                     now - (10 << 32), now, now + 1000, now + 2000)
+    kod = _ntp_header(0xe4, 0, 4, -23, 0, 0, b'RATE', 0, now, now + 3000, now + 4000)
+    return _records([
+        _udp4('10.9.203.1', '10.9.203.2', CLI_MAC, SRV_MAC, 40123, 123, short),
+        _udp4('10.9.203.1', '10.9.203.2', CLI_MAC, SRV_MAC, 40123, 123, odd),
+        _udp4('10.9.203.2', '10.9.203.1', SRV_MAC, CLI_MAC, 123, 40123, v7),
+        _udp4('10.9.203.2', '10.9.203.1', SRV_MAC, CLI_MAC, 123, 40123, kod),
+    ], TS_START)
+
+
+def sec_ntp_ms_sntp():
+    # Append a Windows time sync with MS-SNTP authentication (Ethernet linktype,
+    # 10.9.204.1:123 -> 10.9.204.2:123). Each message is a 48 byte NTP header and a 72 byte
+    # ExtendedAuthenticator ([MS-SNTP] Client ExtendedAuthenticator NTP Request and Server
+    # ExtendedAuthenticator NTP Response): the little endian key identifier (the computer
+    # account RID), a reserved byte, flags, ClientHashIDHints, SignatureHashID and a 64 byte
+    # crypto-checksum, so 120 bytes. TS_START is after the end of the earlier sections like
+    # sec_ntp_odd. Expect no ntp.extensions and ntp.ja4n:
+    #   1. request leap 3, NTPv3, poll 17, only the transmit time,
+    #      expect c3-3-0-17-23-02_0001_0000_131072
+    #   2. response from a stratum 3 domain controller, signed with NTLM_PWD_HASH,
+    #      expect s3-0-1-17-23-22_1111_addr_131072
+    TS_START = 1766400100.0
+    CLI_MAC = bytes.fromhex('02aa00020401')
+    SRV_MAC = bytes.fromhex('02aa00020402')
+    now = (int(TS_START) + 2208988800) << 32
+    rid = struct.pack('<I', 1109)
+
+    request = (_ntp_header(0xdb, 0, 17, -23, 0, 0x0001e0a6, bytes(4), 0, 0, 0, now) +
+               rid + bytes([0, 0, 0x01, 0]) + bytes(64))
+    checksum = bytes((i * 37 + 11) & 0xff for i in range(64))
+    response = (_ntp_header(0x1c, 3, 17, -23, 0x00000a3d, 0x00000b1c, socket.inet_aton('10.9.204.9'),
+                            now - (300 << 32), now, now + 1000, now + 2000) +
+                rid + bytes([0, 0, 0, 0x01]) + checksum)
+    return _records([
+        _udp4('10.9.204.1', '10.9.204.2', CLI_MAC, SRV_MAC, 123, 123, request),
+        _udp4('10.9.204.2', '10.9.204.1', SRV_MAC, CLI_MAC, 123, 123, response),
+    ], TS_START)
+
+
+def sec_ntp_v5():
+    # Append an NTPv5 exchange (draft-ietf-ntp-ntpv5-10, Ethernet linktype,
+    # 10.9.205.1:40125 -> 10.9.205.2:123). The v5 header is 48 bytes like v4 but has no leap
+    # indicator, and Timescale, Era and Flags sit where v4 has the reference id, the Server and
+    # Client Cookies where v4 has the reference and origin timestamps. Root delay and
+    # dispersion are 4.28 fixed point. Each message carries a Server Information extension
+    # field (draft type 0xF505). The ntp parser only knows versions 1 to 4, JA4N reads the
+    # header with the v4 offsets. TS_START is after the end of the earlier sections like
+    # sec_ntp_odd. Expect ntp.ja4n:
+    #   1. request, only the version, mode and client cookie set,
+    #      expect c5-0-0-0-256-00_0200_0000_1
+    #   2. response, stratum 2, poll 6, UTC era 0, the cookies, receive and transmit times,
+    #      expect s5-0-1-6-24-22_2211_0000_64
+    TS_START = 1766400200.0
+    CLI_MAC = bytes.fromhex('02aa00020501')
+    SRV_MAC = bytes.fromhex('02aa00020502')
+    now = (int(TS_START) + 2208988800) << 32
+    clientCookie = 0x5a17c3e1d2b4f609
+    serverCookie = 0x93e0b1c47a2d5f68
+
+    def v5(mode, stratum, poll, precision, delay, disp, timescale, era, flags, sCookie, cCookie,
+           rec, xmt, versions, supported):
+        return (struct.pack('>BBbbIIBBHQQQQ', (5 << 3) | mode, stratum, poll, precision, delay, disp,
+                            timescale, era, flags, sCookie, cCookie, rec, xmt) +
+                struct.pack('>HHHH', 0xf505, 8, versions, supported))
+
+    request = v5(3, 0, 0, 0, 0, 0, 0, 0, 0, 0, clientCookie, 0, 0, 0, 0)
+    response = v5(4, 2, 6, -24, 0x00a00000, 0x00100000, 0, 0, 0, serverCookie, clientCookie,
+                  now + 1000, now + 2000, 0x0018, 0x0007)
+    return _records([
+        _udp4('10.9.205.1', '10.9.205.2', CLI_MAC, SRV_MAC, 40125, 123, request),
+        _udp4('10.9.205.2', '10.9.205.1', SRV_MAC, CLI_MAC, 123, 40125, response),
+    ], TS_START)
+
+
 def sec_tls_client_server_hello():
     # Append a client whose first record is a ServerHello picking TLS_RSA_WITH_RC4_128_SHA
     # (Ethernet linktype, 10.9.201.1:51010 -> 10.9.201.2:443), the server answers with an
@@ -10047,6 +10152,9 @@ def main():
         sec_sctp_restart(),
         sec_ssh_kexinit_repeat(),
         sec_tls_hrr(),
+        sec_ntp_odd(),
+        sec_ntp_ms_sntp(),
+        sec_ntp_v5(),
     ]:
         if isinstance(blob, float):
             # A section moved to another pcap, keep the time it took so the sections after it don't move
