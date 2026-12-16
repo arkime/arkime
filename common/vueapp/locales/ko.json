@@ -234,6 +234,8 @@
     "jobSearchTip": "패킷에서 이 텍스트를 검색합니다.",
     "jobSearchMissing": "사냥 검색 텍스트가 필요합니다",
     "createJob": "패킷 검색 작업 생성",
+    "tabPacketHunts": "패킷 사냥",
+    "queriesFor": "{user}의 주기적 쿼리",
     "createMsgHtml": "새 패킷 검색 작업을 생성하면 <strong>{count}</strong>개의 세션 패킷을 검색합니다.",
     "notConfiguredHtml": "사냥이 올바르게 구성되지 않았습니다. 자세한 내용은 <a class=\"no-decoration\" href=\"https://arkime.com/faq#hunts-not-working\">Arkime FAQ</a>를 참조하세요.",
     "selfEnable": "사용자 페이지에서 사용자를 확장하고 \"Disable Arkime Hunting\"의 선택을 취소한 다음 저장을 클릭하여 이 기능을 활성화하세요.",
@@ -245,6 +247,9 @@
     "safeRegexHelpTip": "안전한 정규식 구문 도움말",
     "jobSrc": "출발지 패킷 검색",
     "jobDst": "목적지 패킷 검색",
+    "jobLive": "실시간",
+    "jobLiveTip": "검색과 일치하는 새 세션을 계속해서 검사합니다. 실시간 사냥은 몇 분 늦게 실행됩니다.",
+    "jobInterval": "간격(분)",
     "jobType-raw": "원시 패킷 검색",
     "jobType-reassembled": "재조합된 패킷 검색",
     "jobUsersTip": "이 사용자들이 이 사냥 결과를 볼 수 있도록 허용합니다.",
@@ -304,6 +309,8 @@
       "pausedTip": "일시중지됨",
       "queued": "대기 중",
       "queuedTip": "대기 중 (대기열 내 #{count}번)",
+      "waiting": "새 세션 대기",
+      "waitingTip": "실시간 사냥, 따라잡았으며 새 세션 검사를 기다리는 중",
       "finished": "완료됨",
       "finishedTip": "완료되었습니다!"
     },
@@ -316,7 +323,12 @@
     "createTip": "이 헌트 생성",
     "notifying": "알림 대상: {notifiers}",
     "and": "및",
-    "errorNode": "({node} 노드)"
+    "errorNode": "({node} 노드)",
+    "liveEvery": "실시간, {interval}분마다 새 세션을 검사합니다.",
+    "liveCaughtUp": "{time}에 따라잡음, 다음 검사: {next}.",
+    "liveNow": "지금",
+    "raisesDetections": "탐지를 생성합니다(심각도: {severity}).",
+    "viewDetections": "탐지 보기"
   },
   "featherprint": {
     "trackedIps": "추적 중인 IP",
@@ -473,7 +485,21 @@
     "errorLoad": "탐지를 불러올 수 없습니다: {reason}",
     "expand": "세부 정보 표시",
     "collapse": "세부 정보 숨기기",
-    "filterByRule": "이 규칙의 레코드 표시"
+    "filterByRule": "이 규칙의 레코드 표시",
+    "raise": {
+      "enabled": "탐지 생성",
+      "enabledTip": "일치하는 각 세션에 대해 탐지를 생성합니다. 탐지를 볼 수 있는 모든 사용자가 이 검색 내용과 함께 볼 수 있습니다.",
+      "name": "규칙 이름",
+      "message": "메시지",
+      "messagePlaceholder": "기본값은 규칙 이름",
+      "scopeTip": "탐지 페이지에서 레코드를 그룹화하는 기준이며, 일치하는 각 세션은 여전히 자체 레코드를 가집니다",
+      "scope-session": "각 세션",
+      "scope-src": "출발지 IP",
+      "scope-dst": "목적지 IP",
+      "scope-pair": "출발지 및 목적지 IP",
+      "window": "그룹 기간(분)",
+      "noPermission": "이 탐지를 끌 수는 있지만 변경할 수는 없습니다"
+    }
   },
   "sessions": {
     "startTime": "시작 시간",
@@ -3266,7 +3292,12 @@
       "userNoAccess": "해당 사용자는 이 헌트에 대한 접근 권한이 없습니다",
       "unableToRemoveUser": "사용자를 제거할 수 없습니다",
       "viewMustBeString": "뷰는 문자열이어야 합니다",
-      "descriptionMustBeString": "설명은 문자열이어야 합니다"
+      "descriptionMustBeString": "설명은 문자열이어야 합니다",
+      "liveNeedsExpression": "실시간 사냥에는 검색 표현식이 필요합니다",
+      "liveBadInterval": "실시간 사냥의 간격은 {min}~1440분이어야 합니다",
+      "liveTooMany": "실시간 사냥은 최대 {max}개만 가능합니다",
+      "liveTooManyForUser": "실시간 사냥은 사용자당 최대 {max}개만 가질 수 있습니다",
+      "liveNeedsUpgrade": "실시간 사냥에는 데이터베이스 버전 {version}이(가) 필요합니다. 'db/db.pl <host:port> upgrade'를 실행하세요"
     },
     "sessions": {
       "invalidDecodeParam": "잘못된 디코드 매개변수",
@@ -3376,6 +3407,10 @@
       "tooManyIds": "ID가 너무 많습니다. 최대 {max}개입니다",
       "ipRequired": "IP가 필요합니다",
       "requestFailed": "Featherprint 요청이 실패했습니다: {error}"
+    },
+    "detections": {
+      "raiseNeedsUpgrade": "탐지 생성에는 데이터베이스 버전 {version}이(가) 필요합니다. 'db/db.pl <host:port> upgrade'를 실행하세요",
+      "raiseNotAllowed": "탐지를 생성할 권한이 필요합니다"
     },
     "notifiers": {
       "retrieveFailed": "알림기 조회 오류",

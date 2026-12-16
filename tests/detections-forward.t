@@ -56,7 +56,18 @@ sub notified {
     return [grep { /fwdtest/ } @msgs];
 }
 
+# The viewer's own timed run can land while a record is written, and its cursor would pass a
+# record written with a time before it. Records get a time just ahead, a run only sees one after it
+my $pending = 0;
+sub soon {
+    my $t = now() + 300;
+    $pending = $t if ($t > $pending);
+    return $t;
+}
+
 sub forward {
+    my $wait = $pending + 20 - now();
+    sleep($wait / 1000) if ($wait > 0);
     viewerPost("/regressionTests/detectionsForward", "");
 }
 
@@ -96,13 +107,14 @@ hook("notify");
 sleep(0.1);
 
 ### A new high record is forwarded and notified, its repeat is only forwarded
-put("fwdtest-new", 1, now() - 50, now() - 50);
+my $new = soon();
+put("fwdtest-new", 1, $new, $new);
 forward();
 my $recs = forwarded();
 is_deeply([map { $_->{event}->{id} } @{$recs}], ["fwdtest-new"], "new: forwarded");
 is(scalar @{notified(1)}, 1, "new: notified once");
 
-put("fwdtest-new", 1, now() - 1000, now(), 2);
+put("fwdtest-new", 1, $new, soon(), 2);
 sleep(0.05);
 forward();
 $recs = forwarded();
@@ -110,14 +122,14 @@ is(scalar @{$recs}, 1, "repeat: forwarded again");
 is($recs->[0]->{seen}->{count}, 2, "repeat: with its count");
 is(scalar @{notified(0)}, 0, "repeat: not notified again");
 
-my $posts = do { put("fwdtest-auth", 3, now(), now()); sleep(0.05); forward(); hook("forward") };
+my $posts = do { my $auth = soon(); put("fwdtest-auth", 3, $auth, $auth); sleep(0.05); forward(); hook("forward") };
 is($posts->[0]->{headers}->{authorization}, "Bearer fwdtest", "webhook: sends the authorization");
 is($posts->[0]->{headers}->{"content-type"}, "application/json", "webhook: json");
 
 ### A record updated again before the forwarder first sees it is still notified, once
 # Created after the last run's notifier cursor
 sleep(0.1);
-put("fwdtest-repeat", 1, now() - 50, now() + 2000, 3);
+put("fwdtest-repeat", 1, soon(), now() + 2000, 3);
 forward();
 is(scalar @{forwarded()}, 0, "lag: not forwarded until its update is in the window");
 my $msgs = notified(1);
@@ -131,7 +143,8 @@ is(scalar @{notified(0)}, 0, "lag: not notified again");
 ### A failing webhook doesn't hold up the file or the notifier, and only it gets the record again
 $ua->put("$hooks/forward?status=500");
 truncate($file, 0);
-put("fwdtest-down", 1, now() - 50, now() - 50);
+my $down = soon();
+put("fwdtest-down", 1, $down, $down);
 forward();
 is_deeply(filed(), ["fwdtest-down"], "webhook down: the file still gets it");
 is(scalar @{notified(1)}, 1, "webhook down: still notified");
@@ -145,7 +158,7 @@ is_deeply(filed(), ["fwdtest-down"], "webhook back: the file still has it once")
 truncate($file, 0);
 
 ### More records than a page with the same time are all forwarded once
-my $same = now() + 100;
+my $same = soon();
 my $bulk = "";
 for (my $i = 0; $i < 1005; $i++) {
     my $id = sprintf("fwdtest-same%04d", $i);
@@ -161,7 +174,12 @@ is(scalar keys %ids, 1005, "same time: each once");
 is(scalar @{notified(0)}, 0, "same time: info isn't notified");
 
 ### Past detectionsNotifierMaxPerRun, 3 in config.test.ini, the rest of a run's alerts are one summary by rule
-for (my $i = 0; $i < 5; $i++) { put("fwdtest-burst$i", 1, now() - 50, now() - 50); }
+my $burst = soon();
+$bulk = "";
+for (my $i = 0; $i < 5; $i++) {
+    $bulk .= to_json({index => {_index => $index, _id => "fwdtest-burst$i"}}) . "\n" . to_json(record("fwdtest-burst$i", 1, $burst, $burst)) . "\n";
+}
+esPost("/_bulk?refresh=true", $bulk);
 forward();
 $msgs = notified(4);
 hook("forward");
@@ -171,7 +189,7 @@ is(scalar @more, 1, "burst: then one summary");
 like($more[0], qr/^Arkime 2 more detections.*: fwdtest \(2\)$/, "burst: with how many more by rule");
 
 ### A record whose event.created Date.parse can't read, last in a page, doesn't lose the notifier's place
-my $t = now() - 50;
+my $t = soon();
 $bulk = "";
 for (my $i = 0; $i < 999; $i++) {
     my $id = sprintf("fwdtest-page%04d", $i);
@@ -185,7 +203,8 @@ sleep(0.1);
 forward();
 notified(4);
 hook("forward");
-put("fwdtest-after", 1, now() - 50, now() - 50);
+my $after = soon();
+put("fwdtest-after", 1, $after, $after);
 forward();
 ok((grep { /forward test fwdtest-after/ } @{notified(1)}), "bad created: a later record is still notified");
 

@@ -239,7 +239,7 @@ SPDX-License-Identifier: Apache-2.0
           </v-tooltip>
         </v-btn>
       </template>
-      <template v-if="(job.status === 'running' || job.status === 'queued') && canEdit">
+      <template v-if="(job.status === 'running' || job.status === 'queued' || job.status === 'waiting') && canEdit">
         <v-btn
           :id="`pause${job.id}`"
           :disabled="job.loading"

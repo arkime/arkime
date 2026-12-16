@@ -114,7 +114,8 @@ class ESCollection extends ArkimeDb.Collection {
   }
 
   async put (id, doc, { createOnly, refresh = true, cluster } = {}) {
-    const params = { index: this.#writeIndex ? this.#writeIndex() : this.#index, body: doc, refresh, cluster };
+    const index = this.#writeIndex ? (this.#indexForId && id !== null && id !== undefined ? this.#indexForId(id) : this.#writeIndex()) : this.#index;
+    const params = { index, body: doc, refresh, cluster };
     if (id !== null && id !== undefined) { params.id = id; }
     if (createOnly) { params.op_type = 'create'; }
     try {

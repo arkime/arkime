@@ -48,6 +48,15 @@ const SESSION_SCRIPTS = {
           ctx._source.huntName = [ params.huntName ];
         }
       `,
+  addDetectionToSession: `
+        if (ctx._source.detection == null) {
+          ctx._source.detection = [];
+        } else if (!(ctx._source.detection instanceof List)) {
+          ctx._source.detection = [ ctx._source.detection ];
+        }
+        ctx._source.detection.add(params.entry);
+        ctx._source.detectionCnt = ctx._source.detection.size();
+      `,
   removeHuntFromSession: `
         if (ctx._source.huntId != null) {
           int idx = ctx._source.huntId.indexOf(params.huntId);
@@ -401,6 +410,13 @@ class DbESImpl {
     if (cluster) { body.cluster = cluster; }
 
     return this.updateSession(index, id, body);
+  }
+
+  // --------------------------------------------------------------------------
+  async addDetectionToSession (index, id, entry) {
+    return this.updateSession(index, id, {
+      script: { source: SESSION_SCRIPTS.addDetectionToSession, lang: 'painless', params: { entry } }
+    });
   }
 
   // --------------------------------------------------------------------------

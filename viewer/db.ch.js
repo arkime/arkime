@@ -1879,6 +1879,14 @@ class DbCHImpl {
     return `fields = CAST(JSONMergePatch(toJSONString(fields), concat('{"huntId":', toJSONString(${newIds}), ',"huntName":', toJSONString(${newNames}), '}')) AS JSON)`;
   }
 
+  // Appended as json text, fields.detection is an Array(JSON) whose element types vary
+  detectionAddAssignment (entry) {
+    const old = "JSONExtractRaw(toJSONString(fields), 'detection')";
+    const item = sqlLiteral(JSON.stringify(entry));
+    const arr = `if(${old} IN ('', 'null', '[]'), concat('[', ${item}, ']'), concat(substring(${old}, 1, length(${old}) - 1), ',', ${item}, ']'))`;
+    return `fields = CAST(JSONMergePatch(toJSONString(fields), concat('{"detection":', ${arr}, ',"detectionCnt":', toString(JSONLength(${arr})), '}')) AS JSON)`;
+  }
+
   huntRemoveAssignment (huntId, huntName) {
     const ids = 'CAST(fields.huntId AS Array(String))';
     const names = 'CAST(fields.huntName AS Array(String))';
@@ -1941,6 +1949,10 @@ class DbCHImpl {
 
   async addHuntToSession (index, id, huntId, huntName, nodes) {
     return this.applyAssignments(id, [this.huntAddAssignment(huntId, huntName)], index, nodes);
+  }
+
+  async addDetectionToSession (index, id, entry) {
+    return this.applyAssignments(id, [this.detectionAddAssignment(entry)], index);
   }
 
   async removeHuntFromSession (index, id, huntId, huntName) {

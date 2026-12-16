@@ -672,7 +672,7 @@ SPDX-License-Identifier: Apache-2.0
             <li>Remover Dados, que limpa os pacotes e/ou exclui os dados SPI (se você tiver privilégios de remoção de dados).</li>
             <li>Enviar as sessões para outro cluster do Arkime para análise adicional (um item por cluster configurado).</li>
             <li>Exportar Interseção, que conta as combinações únicas de vários campos e abre os resultados em uma nova aba.</li>
-            <li>Criar Consulta Periódica, que abre a seção de consultas periódicas da página de Configurações em uma nova aba.</li>
+            <li>Criar Consulta Periódica, que abre a aba Consultas Periódicas da página de Caça em uma nova aba.</li>
           </ol>
           As ações de exportar, marcar com tags, remover e enviar podem ser aplicadas às sessões que foram abertas,
           às sessões visíveis na página atual ou a todas as sessões que correspondem à busca.
@@ -1057,7 +1057,9 @@ SPDX-License-Identifier: Apache-2.0
         Caça
       </h3>
       <p>
-        A página de Caça permite que os usuários pesquisem texto dentro dos pacotes das sessões, para encontrar o que a indexação deixou passar.
+        A página de Caça tem duas abas, Caças de pacotes e Consultas Periódicas. Os usuários veem as que podem usar:
+        Caças de pacotes requer a permissão de Caça (<code>packetSearch</code>), e Consultas Periódicas ficam ocultas por <code>disableCron</code>.
+        A aba Caças de pacotes permite que os usuários pesquisem texto dentro dos pacotes das sessões, para encontrar o que a indexação deixou passar.
         Para fazer uma caça, os usuários devem começar restringindo a busca na página de Sessões.
         Em seguida, passe para a aba Caça, onde qualquer nova caça pesquisará apenas dentro das sessões buscadas anteriormente.
         Abaixo da barra de busca, a página de Caça exibe o número de sessões que serão pesquisadas.
@@ -1083,6 +1085,17 @@ SPDX-License-Identifier: Apache-2.0
         <dd>As funções que podem ver os resultados.</dd>
         <dt>Usuários</dt>
         <dd>Uma lista de usuários separados por vírgulas a adicionar à caça para que possam ver os resultados.</dd>
+        <dt>Ao vivo</dt>
+        <dd>
+          Continua procurando, indefinidamente, a cada poucos minutos, novas sessões que correspondam à busca.
+          Uma caça ao vivo começa no início do intervalo de tempo e é executada alguns minutos atrás do momento atual.
+          Entre uma verificação e outra ela aguarda ( <v-icon icon="mdi-timer-sand" /> ), e permanece na fila até ser pausada ou cancelada.
+        </dd>
+        <dt>Gerar detecções</dt>
+        <dd>
+          Gera uma detecção para cada sessão correspondente, com o nome, a severidade e as demais configurações informadas.
+          Exibido quando o banco de dados foi atualizado, e requer um dos <code>detectionsCreateRoles</code> (padrão arkimeAdmin) para ativar ou alterar.
+        </dd>
       </dl>
       <p>
         Depois de criada, a caça é adicionada à <strong>fila de trabalhos de caça</strong>. As caças são executadas uma de cada vez e
@@ -1104,6 +1117,19 @@ SPDX-License-Identifier: Apache-2.0
         Os usuários são alertados se tentarem pesquisar mais de 100.000 sessões. Usuários comuns não podem pesquisar mais de 1.000.000
         de sessões, e administradores não podem pesquisar mais de 10.000.000 de sessões (esses valores podem ser substituídos na configuração).
       </p>
+      <h6 id="periodicQueries">
+        <v-icon icon="mdi-magnify" />&nbsp;
+        Consultas Periódicas
+      </h6>
+      <p>
+        Na aba Consultas Periódicas, um usuário pode gerenciar as suas consultas, atualizando-as, copiando-as, transferindo-as ou excluindo-as.
+        Ele também pode criar uma nova consulta.
+        <br>
+        As Consultas Periódicas podem marcar com tags as sessões correspondentes, ou marcá-las e enviá-las para outro cluster,
+        gerar uma detecção para cada sessão correspondente (requer um dos <code>detectionsCreateRoles</code>, padrão arkimeAdmin),
+        e acionar notificadores. A consulta é executada sobre as sessões com um atraso de 90 segundos, para garantir que todas
+        as atualizações daquela sessão tenham sido concluídas.
+      </p>
 
       <template v-if="!$constants.DISABLE_DETECTIONS_UI">
         <hr>
@@ -1114,7 +1140,7 @@ SPDX-License-Identifier: Apache-2.0
           Detecções
         </h3>
         <p>
-          A página Detecções lista os registros de detecção gerados por arquivos de regras, scripts e Suricata.
+          A página Detecções lista os registros de detecção gerados por arquivos de regras, scripts, Suricata, caças e consultas periódicas.
           Um registro é uma detecção de uma regra; repetições enquanto ele ainda está aberto somam à sua contagem em vez de criar novos registros.
           A página busca no intervalo de tempo escolhido na barra de busca.
           Para ativar as detecções, usar as regras de exemplo ou escrever as suas, consulte <a href="https://arkime.com/detections">arkime.com/detections</a>.
@@ -1147,6 +1173,10 @@ SPDX-License-Identifier: Apache-2.0
             A triagem é compartilhada por todos e requer um dos <code>detectionsTriageRoles</code> (padrão arkimeAdmin).
           </dd>
         </dl>
+        <p>
+          Caças e Consultas Periódicas também podem gerar detecções, com a regra <code>hunt.&lt;id&gt;</code> ou <code>query.&lt;id&gt;</code>.
+          Elas recebem a data em que a sessão ocorreu, e são mantidas ao excluir a caça ou a consulta.
+        </p>
         <p>
           Sessões com uma detecção têm os campos <code>detection.id</code>, <code>detection.rule</code> e
           <code>detection.severity</code>, e o painel Detecções da página Arkime os mostra em gráficos.
@@ -1710,18 +1740,6 @@ SPDX-License-Identifier: Apache-2.0
             Veja as configurações para mais informações.
           </a>
           Os atalhos podem levar até um minuto para serem sincronizados com todos os clusters.
-        </p>
-        <h6>
-          <v-icon icon="mdi-magnify" />&nbsp;
-          Consultas Periódicas
-        </h6>
-        <p>
-          Aqui, um usuário pode gerenciar as suas consultas, atualizando-as, copiando-as, transferindo-as ou excluindo-as.
-          Ele também pode criar uma nova consulta.
-          <br>
-          As Consultas Periódicas podem marcar com tags as sessões correspondentes, ou marcá-las e enviá-las para outro cluster,
-          e acionar notificadores. A consulta é executada sobre as sessões com um atraso de 90 segundos, para garantir que todas
-          as atualizações daquela sessão tenham sido concluídas.
         </p>
         <h6>
           <v-icon icon="mdi-bell" />&nbsp;

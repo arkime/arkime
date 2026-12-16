@@ -9,14 +9,36 @@ SPDX-License-Identifier: Apache-2.0
         <div class="page-toolbar">
           <!-- search navbar -->
           <arkime-search
-            v-if="user.settings"
+            v-if="user.settings && activeTab === 'hunts'"
             :start="sessionsQuery.start"
             :hide-actions="true"
             :hide-interval="true"
-            @change-search="cancelAndLoad(true)" /> <!-- /search navbar -->
+            @change-search="activeTab === 'hunts' && cancelAndLoad(true)" /> <!-- /search navbar -->
+
+          <v-tabs
+            v-if="canHunt && canCron"
+            :model-value="activeTab"
+            density="compact"
+            class="ps-2"
+            @update:model-value="setTab">
+            <v-tab value="hunts">
+              <v-icon
+                icon="mdi-eye"
+                class="me-1" />
+              {{ $t('hunts.tabPacketHunts') }}
+            </v-tab>
+            <v-tab value="queries">
+              <v-icon
+                icon="mdi-magnify"
+                class="me-1" />
+              {{ $t('settings.nav.cron') }}
+            </v-tab>
+          </v-tabs>
 
           <!-- hunt create navbar -->
-          <v-row class="g-1 hunt-create-navbar ps-2 pe-2 justify-space-between align-center page-subnav">
+          <v-row
+            v-if="activeTab === 'hunts'"
+            class="g-1 hunt-create-navbar ps-2 pe-2 justify-space-between align-center page-subnav">
             <v-col cols="auto">
               <span v-if="loadingSessions">
                 <div
@@ -83,7 +105,9 @@ SPDX-License-Identifier: Apache-2.0
       </ArkimeCollapsible>
     </template>
 
-    <div class="ms-2 me-2">
+    <div
+      v-if="activeTab === 'hunts'"
+      class="ms-2 me-2">
       <!-- loading overlay -->
       <arkime-loading
         v-if="loading" /> <!-- /loading overlay -->
@@ -250,6 +274,44 @@ SPDX-License-Identifier: Apache-2.0
                     </div>
                   </v-col>
                 </v-row>
+                <v-row
+                  v-if="liveSupported"
+                  class="g-1 mb-2 align-center">
+                  <v-col cols="auto">
+                    <v-checkbox
+                      id="jobLive"
+                      :model-value="jobLive"
+                      @update:model-value="jobLive = $event"
+                      :label="$t('hunts.jobLive')"
+                      density="compact"
+                      hide-details
+                      color="primary" />
+                    <v-tooltip activator="#jobLive">
+                      {{ $t('hunts.jobLiveTip') }}
+                    </v-tooltip>
+                  </v-col>
+                  <v-col
+                    v-if="jobLive"
+                    cols="auto">
+                    <div class="arkime-input-group arkime-input-group--fluid">
+                      <span class="arkime-input-label">
+                        {{ $t('hunts.jobInterval') }}
+                      </span>
+                      <input
+                        type="number"
+                        min="1"
+                        max="1440"
+                        class="arkime-input-control"
+                        v-model.number="jobInterval">
+                    </div>
+                  </v-col>
+                </v-row>
+                <RaiseDetectionSettings
+                  class="mb-2"
+                  kind="hunt"
+                  id-prefix="newHunt"
+                  :name-placeholder="jobName"
+                  v-model="jobDetection" />
                 <v-row>
                   <v-col cols="auto">
                     <div class="arkime-input-group arkime-input-group--fluid">
@@ -884,36 +946,50 @@ SPDX-License-Identifier: Apache-2.0
           </div> <!-- /no results -->
         </template>
       </div> <!-- /packet search jobs content -->
-
-      <!-- floating error -->
-      <transition name="slide-fade">
-        <v-card
-          v-if="floatingError || floatingSuccess"
-          variant="outlined"
-          class="floating-msg">
-          <div class="pa-3">
-            <a
-              @click="floatingError = false; floatingSuccess = false"
-              id="dismissError"
-              class="no-decoration cursor-pointer float-right">
-              <v-icon icon="mdi-close" />
-              <v-tooltip activator="#dismissError">{{ $t('common.dismiss') }}</v-tooltip>
-            </a>
-            <span :class="floatingError ? 'text-danger' : 'text-success'">
-              <v-icon
-                icon="mdi-alert"
-                class="me-2"
-                v-if="floatingError" />
-              <v-icon
-                icon="mdi-check"
-                class="me-2"
-                v-else />
-              {{ floatingError || floatingSuccess }}
-            </span>
-          </div>
-        </v-card>
-      </transition> <!-- /floating error -->
     </div>
+
+    <div
+      v-else
+      class="ms-3 me-3 mt-3">
+      <h5
+        v-if="settingUserId"
+        class="mb-3">
+        {{ $t('hunts.queriesFor', { user: settingUserId }) }}
+      </h5>
+      <PeriodicQueries
+        :key="settingUserId"
+        :user-id="settingUserId"
+        @display-message="showQueryMessage" />
+    </div>
+
+    <!-- floating error -->
+    <transition name="slide-fade">
+      <v-card
+        v-if="floatingError || floatingSuccess"
+        variant="outlined"
+        class="floating-msg">
+        <div class="pa-3">
+          <a
+            @click="floatingError = false; floatingSuccess = false"
+            id="dismissError"
+            class="no-decoration cursor-pointer float-right">
+            <v-icon icon="mdi-close" />
+            <v-tooltip activator="#dismissError">{{ $t('common.dismiss') }}</v-tooltip>
+          </a>
+          <span :class="floatingError ? 'text-danger' : 'text-success'">
+            <v-icon
+              icon="mdi-alert"
+              class="me-2"
+              v-if="floatingError" />
+            <v-icon
+              icon="mdi-check"
+              class="me-2"
+              v-else />
+            {{ floatingError || floatingSuccess }}
+          </span>
+        </div>
+      </v-card>
+    </transition> <!-- /floating error -->
   </page-layout>
 </template>
 
@@ -936,6 +1012,9 @@ import HuntData from './HuntData.vue';
 import HuntRow from './HuntRow.vue';
 import RoleDropdown from '@common/RoleDropdown.vue';
 import NotifierDropdown from '@common/NotifierDropdown.vue';
+import RaiseDetectionSettings from '../detections/RaiseDetectionSettings.vue';
+import DetectionsService from '../detections/DetectionsService.js';
+import PeriodicQueries from '../settings/PeriodicQueries.vue';
 import { commaString, round, escapeHtml } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 // import utils
@@ -959,7 +1038,9 @@ export default {
     HuntData,
     HuntRow,
     RoleDropdown,
-    NotifierDropdown
+    NotifierDropdown,
+    RaiseDetectionSettings,
+    PeriodicQueries
   },
   directives: { Focus },
   data: function () {
@@ -971,6 +1052,7 @@ export default {
       permissionDenied: false,
       floatingError: '',
       floatingSuccess: '',
+      queryMessageTimer: undefined,
       loading: true,
       results: [], // running/queued/paused hunt jobs
       historyResults: { // finished hunt jobs
@@ -998,6 +1080,10 @@ export default {
       jobUsers: '',
       jobDescription: '',
       jobRoles: [],
+      jobLive: false,
+      jobInterval: 5,
+      jobDetection: { enabled: false },
+      liveSupported: false,
       // hunt limits
       huntWarn: this.$constants.HUNTWARN,
       huntLimit: this.$constants.HUNTLIMIT,
@@ -1046,6 +1132,25 @@ export default {
     user: function () {
       return this.$store.state.user;
     },
+    canHunt () {
+      return !!this.user?.packetSearch;
+    },
+    canCron () {
+      return !!this.user && !this.user.disableCron && !this.$constants.MULTIVIEWER;
+    },
+    // an admin managing another user's periodic queries, like Settings
+    settingUserId () {
+      const id = this.$route.query.userId;
+      if (!id || !this.user?.roles?.includes('arkimeAdmin') || id === this.user.userId) { return ''; }
+      return id;
+    },
+    // the tab asked for, or the one tab the user can use
+    activeTab () {
+      const want = this.$route.query.tab === 'queries' ? 'queries' : 'hunts';
+      if (want === 'queries' && this.canCron) { return 'queries'; }
+      if (!this.canHunt && this.canCron) { return 'queries'; }
+      return 'hunts';
+    },
     roles () {
       return this.$store.state.roles;
     },
@@ -1064,21 +1169,31 @@ export default {
   },
   watch: {
     '$route.query.cluster' () {
+      if (!this.canHunt) { return; }
       this.loadData();
       this.cancelAndLoad(true);
+    },
+    canHunt (can) {
+      if (can) { this.loadHunts(); }
+    },
+    activeTab (tab) {
+      if (tab === 'hunts' && this.canHunt) { this.cancelAndLoad(true); }
     }
   },
   mounted () {
     this.$nextTick(() => {
       // wait for computed queries
-      this.loadData();
-      this.cancelAndLoad(true);
+      if (this.canHunt) { this.loadHunts(); }
       SettingsService.getNotifiers(); // sets notifiers in store
     });
 
+    DetectionsService.getRaiseInfo().then((info) => {
+      this.liveSupported = !!info.live;
+    }).catch(() => {});
+
     // interval to load jobs every 5 seconds
     interval = setInterval(() => {
-      if (respondedAt && Date.now() - respondedAt >= 5000) {
+      if (this.activeTab === 'hunts' && respondedAt && Date.now() - respondedAt >= 5000) {
         this.loadData();
       }
     }, 500);
@@ -1087,6 +1202,24 @@ export default {
     round,
     commaString,
     escapeHtml,
+    loadHunts () {
+      this.loadData();
+      if (this.activeTab === 'hunts') { this.cancelAndLoad(true); }
+    },
+    setTab (tab) {
+      this.$router.replace({ query: { ...this.$route.query, tab: tab === 'queries' ? 'queries' : undefined } });
+    },
+    showQueryMessage ({ msg, type }) {
+      this.floatingError = '';
+      this.floatingSuccess = '';
+      if (type === 'danger' || type === 'warning') {
+        this.floatingError = msg;
+      } else {
+        this.floatingSuccess = msg;
+        clearTimeout(this.queryMessageTimer);
+        this.queryMessageTimer = setTimeout(() => { this.floatingSuccess = ''; }, 5000);
+      }
+    },
     /**
      * Cancels the pending session query (if it's still pending) and runs a new
      * query if requested
@@ -1140,8 +1273,12 @@ export default {
     createJob: function () {
       this.createFormError = '';
 
-      if (!this.sessions.recordsFiltered) {
+      if (!this.jobLive && !this.sessions.recordsFiltered) {
         this.createFormError = this.$t('hunts.noSessions');
+        return;
+      }
+      if (this.jobLive && !this.sessionsQuery.expression) {
+        this.createFormError = this.$t('api.hunts.liveNeedsExpression');
         return;
       }
       if (this.sessions.recordsFiltered > this.huntLimit) {
@@ -1176,6 +1313,13 @@ export default {
         description: this.jobDescription,
         roles: this.jobRoles
       };
+      if (this.jobLive) {
+        newJob.live = true;
+        newJob.interval = this.jobInterval;
+      }
+      if (this.jobDetection?.enabled) {
+        newJob.detection = this.jobDetection;
+      }
 
       HuntService.create(newJob, this.query.cluster).then((response) => {
         this.createFormOpened = false;
@@ -1186,6 +1330,8 @@ export default {
         this.jobDescription = '';
         this.createFormError = '';
         this.jobNotifier = [];
+        this.jobLive = false;
+        this.jobDetection = { enabled: false };
         this.loadData();
       }).catch((error) => {
         this.createFormError = resolveMessage(error, this.$t);
@@ -1536,6 +1682,12 @@ export default {
     }
 
     if (interval) { clearInterval(interval); }
+    clearTimeout(this.queryMessageTimer);
+
+    // like Settings, the next page is the admin's own, and doesn't carry the Hunt tab
+    if (this.$route.query.userId || this.$route.query.tab) {
+      this.$router.replace({ query: { ...this.$route.query, userId: undefined, tab: undefined } });
+    }
   }
 };
 </script>

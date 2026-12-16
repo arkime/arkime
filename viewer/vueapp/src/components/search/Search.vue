@@ -818,7 +818,8 @@ export default {
         params.append('process', this.$store.state.timeRange);
       }
 
-      window.open(`settings?${params.toString()}#cron`, '_blank');
+      params.append('tab', 'queries');
+      window.open(`hunt?${params.toString()}`, '_blank');
     },
     actionFormDone: function (message, success) {
       // If a view was being edited, remove selection name

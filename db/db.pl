@@ -88,6 +88,7 @@
 # 89 - added featherprint, featherprint_history, featherprint_alerts indices
 # 90 - added disableCron field to users
 # 91 - added detections_v1 weekly indices, system shortcuts, hideDetections and hideFeatherprint fields to users
+# 92 - hunts and periodic queries can raise detections, live hunts
 
 use HTTP::Request::Common;
 use LWP::UserAgent;
@@ -101,7 +102,7 @@ use URI;
 use strict;
 use warnings;
 
-my $VERSION = 91;
+my $VERSION = 92;
 my $verbose = 0;
 my $PREFIX = $ENV{ARKIME_default__prefix} || $ENV{ARKIME__prefix};
 my $OLDPREFIX = "";
@@ -1146,6 +1147,21 @@ sub queriesUpdate
     },
     "users": {
       "type": "keyword"
+    },
+    "detection": {
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "name": {"type": "keyword"},
+        "severity": {"type": "keyword"},
+        "category": {"type": "keyword"},
+        "ruleset": {"type": "keyword"},
+        "message": {"type": "keyword"},
+        "reference": {"type": "keyword"},
+        "cve": {"type": "keyword"},
+        "mitre": {"type": "keyword"},
+        "scope": {"type": "keyword"},
+        "window": {"type": "integer"}
+      }
     }
   }
 }';
@@ -7971,7 +7987,7 @@ sub detectionsUpdate
         "severity": {"type": "keyword"},
         "node": {"type": "keyword"},
         "identifier": {"type": "keyword", "ignore_above": 1024},
-        "session": {"properties": {"firstPacket": {"type": "date"}, "ipProtocol": {"type": "short"}, "flowId": {"type": "long"}}},
+        "session": {"properties": {"id": {"type": "keyword"}, "firstPacket": {"type": "date"}, "ipProtocol": {"type": "short"}, "flowId": {"type": "long"}}},
         "evidence": {"type": "object", "enabled": false}
       }
     },
@@ -8132,6 +8148,30 @@ sub huntsUpdate
     },
     "roles": {
       "type": "keyword"
+    },
+    "live": {
+      "type": "boolean"
+    },
+    "interval": {
+      "type": "integer"
+    },
+    "caughtUp": {
+      "type": "date"
+    },
+    "detection": {
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "name": {"type": "keyword"},
+        "severity": {"type": "keyword"},
+        "category": {"type": "keyword"},
+        "ruleset": {"type": "keyword"},
+        "message": {"type": "keyword"},
+        "reference": {"type": "keyword"},
+        "cve": {"type": "keyword"},
+        "mitre": {"type": "keyword"},
+        "scope": {"type": "keyword"},
+        "window": {"type": "integer"}
+      }
     }
   }
 }';
@@ -12123,6 +12163,11 @@ if ($ARGV[1] =~ /^(init|wipe|clean)/) {
     if ($main::versionNumber <= 91) {
         lookupsUpdate();
         usersUpdate();
+    }
+
+    if ($main::versionNumber < 92) {
+        huntsUpdate();
+        queriesUpdate();
     }
 
     # Sharables import one time version bump

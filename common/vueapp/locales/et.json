@@ -234,6 +234,8 @@
     "jobSearchTip": "Otsi seda teksti pakettidest.",
     "jobSearchMissing": "Jahi otsingutekst on nõutud",
     "createJob": "Loo paketiotsingu töö",
+    "tabPacketHunts": "Paketijahid",
+    "queriesFor": "Perioodilised päringud kasutajale {user}",
     "createMsgHtml": "Uue paketiotsingu töö loomine otsib pakette <strong>{count}</strong> seansist.",
     "notConfiguredHtml": "Jahid ei ole korrektselt konfigureeritud. Vaata lisateavet <a class=\"no-decoration\" href=\"https://arkime.com/faq#hunts-not-working\">Arkime KKK-st</a>.",
     "selfEnable": "Luba see funktsioon kasutajate lehel, laiendades oma kasutajat, eemaldades linnukese kastist \"Keela Arkime jaht\" ja seejärel klõpsates salvesta.",
@@ -245,6 +247,9 @@
     "safeRegexHelpTip": "Abi ohutu regulaaravaldise süntaksi kohta.",
     "jobSrc": "otsi allika pakette",
     "jobDst": "otsi sihtkoha pakette",
+    "jobLive": "Reaalajas",
+    "jobLiveTip": "Otsi lõputult edasi uutest seanssidest, mis vastavad otsingule. Reaalajas jaht jääb mõne minuti võrra maha.",
+    "jobInterval": "Iga (minutit)",
     "jobType-raw": "otsi tooreid pakette",
     "jobType-reassembled": "otsi uuesti kokku pandud pakette",
     "jobUsersTip": "Luba neil kasutajatel vaadata selle jahi tulemusi.",
@@ -304,6 +309,8 @@
       "pausedTip": "Peatatud",
       "queued": "Järjekorras",
       "queuedTip": "Järjekorras ({count} järjekorras)",
+      "waiting": "Ootel",
+      "waitingTip": "Reaalajas jaht, järele jõudnud ja ootab uute seansside läbivaatamist",
       "finished": "Lõpetatud",
       "finishedTip": "Lõpetatud!"
     },
@@ -316,7 +323,12 @@
     "createTip": "Loo see otsing",
     "notifying": "Teavitab: {notifiers}",
     "and": "ja",
-    "errorNode": "(sõlm {node})"
+    "errorNode": "(sõlm {node})",
+    "liveEvery": "Reaalajas, vaatab uusi seansse iga {interval} minuti järel.",
+    "liveCaughtUp": "Järele jõudnud kell {time}, järgmine kord: {next}.",
+    "liveNow": "kohe",
+    "raisesDetections": "Tekitab tuvastusi (tõsidus: {severity}).",
+    "viewDetections": "Kuva tuvastused"
   },
   "featherprint": {
     "trackedIps": "Jälgitavad IP-d",
@@ -473,7 +485,21 @@
     "errorLoad": "Tuvastusi ei õnnestunud laadida: {reason}",
     "expand": "Näita üksikasju",
     "collapse": "Peida üksikasjad",
-    "filterByRule": "Näita selle reegli kirjeid"
+    "filterByRule": "Näita selle reegli kirjeid",
+    "raise": {
+      "enabled": "Tekita tuvastusi",
+      "enabledTip": "Tekita iga sobiva seansi kohta tuvastus. Kõik, kes näevad tuvastusi, näevad neid koos sellega, mida see otsib.",
+      "name": "Reegli nimi",
+      "message": "Teade",
+      "messagePlaceholder": "Vaikimisi reegli nimi",
+      "scopeTip": "Mille järgi tuvastuste leht kirjeid rühmitab, iga sobiv seanss saab ikkagi oma kirje",
+      "scope-session": "Iga seanss",
+      "scope-src": "Lähte-IP",
+      "scope-dst": "Siht-IP",
+      "scope-pair": "Lähte- ja siht-IP",
+      "window": "Rühmitamise aken (minutit)",
+      "noPermission": "Saate need tuvastused välja lülitada, kuid mitte muuta"
+    }
   },
   "sessions": {
     "startTime": "Algusaeg",
@@ -3266,7 +3292,12 @@
       "userNoAccess": "Sellel kasutajal puudub juurdepääs sellele otsingule",
       "unableToRemoveUser": "Kasutaja eemaldamine ebaõnnestus",
       "viewMustBeString": "Vaade peab olema sõne",
-      "descriptionMustBeString": "Kirjeldus peab olema sõne"
+      "descriptionMustBeString": "Kirjeldus peab olema sõne",
+      "liveNeedsExpression": "Reaalajas jaht vajab otsinguavaldist",
+      "liveBadInterval": "Reaalajas jahi intervall peab olema {min} kuni 1440 minutit",
+      "liveTooMany": "Reaalajas jahte saab olla ainult {max}",
+      "liveTooManyForUser": "Teil saab olla ainult {max} reaalajas jahti",
+      "liveNeedsUpgrade": "Reaalajas jahid vajavad andmebaasi versiooni {version}, käivitage 'db/db.pl <host:port> upgrade'"
     },
     "sessions": {
       "invalidDecodeParam": "Vigane dekodeerimise parameeter",
@@ -3376,6 +3407,10 @@
       "tooManyIds": "Liiga palju id-sid, maksimum on {max}",
       "ipRequired": "IP on nõutav",
       "requestFailed": "Featherprinti päring ebaõnnestus: {error}"
+    },
+    "detections": {
+      "raiseNeedsUpgrade": "Tuvastuste tekitamine vajab andmebaasi versiooni {version}, käivitage 'db/db.pl <host:port> upgrade'",
+      "raiseNotAllowed": "Tuvastuste tekitamiseks on vaja õigust"
     },
     "notifiers": {
       "retrieveFailed": "Viga teavitajate laadimisel",

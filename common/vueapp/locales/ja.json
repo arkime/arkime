@@ -234,6 +234,8 @@
     "jobSearchTip": "パケット内のこのテキストを検索します。",
     "jobSearchMissing": "ハント検索テキストが必要です",
     "createJob": "パケット検索ジョブを作成",
+    "tabPacketHunts": "パケットハント",
+    "queriesFor": "{user} の定期クエリ",
     "createMsgHtml": "新しいパケット検索ジョブを作成すると、<strong>{count}</strong> セッションのパケットを検索します。",
     "notConfiguredHtml": "ハントが正しく設定されていません。詳細は <a class=\"no-decoration\" href=\"https://arkime.com/faq#hunts-not-working\">Arkime FAQ</a> を参照してください。",
     "selfEnable": "ユーザーページで自身のユーザーを展開し、「Arkimeハントを無効化」のチェックを外して保存することで、この機能を有効にできます。",
@@ -245,6 +247,9 @@
     "safeRegexHelpTip": "安全な正規表現構文のヘルプ。",
     "jobSrc": "送信元パケットを検索",
     "jobDst": "送信先パケットを検索",
+    "jobLive": "ライブ",
+    "jobLiveTip": "検索に一致する新しいセッションを継続的に調べ続けます。ライブハントは数分遅れで実行されます。",
+    "jobInterval": "間隔（分）",
     "jobType-raw": "Rawパケットを検索",
     "jobType-reassembled": "再構成されたパケットを検索",
     "jobUsersTip": "これらのユーザーにこのハントの結果閲覧を許可します。",
@@ -304,6 +309,8 @@
       "pausedTip": "一時停止中",
       "queued": "待機中",
       "queuedTip": "待機中（キュー内 #{count} 番目）",
+      "waiting": "新規待ち",
+      "waitingTip": "ライブハント。追いついており、新しいセッションを調べるのを待っています",
       "finished": "完了",
       "finishedTip": "完了！"
     },
@@ -316,7 +323,12 @@
     "createTip": "このハントを作成",
     "notifying": "通知先: {notifiers}",
     "and": "と",
-    "errorNode": "({node} ノード)"
+    "errorNode": "({node} ノード)",
+    "liveEvery": "ライブ。{interval} 分ごとに新しいセッションを調べます。",
+    "liveCaughtUp": "{time} に追いつきました。次回: {next}。",
+    "liveNow": "今すぐ",
+    "raisesDetections": "検知を発生させます（重大度: {severity}）。",
+    "viewDetections": "検知を表示"
   },
   "featherprint": {
     "trackedIps": "追跡中の IP",
@@ -473,7 +485,21 @@
     "errorLoad": "検知を読み込めませんでした: {reason}",
     "expand": "詳細を表示",
     "collapse": "詳細を非表示",
-    "filterByRule": "このルールのレコードを表示"
+    "filterByRule": "このルールのレコードを表示",
+    "raise": {
+      "enabled": "検知を発生させる",
+      "enabledTip": "一致したセッションごとに検知を発生させます。検知を閲覧できるすべてのユーザーが、この検索内容とともにそれらを閲覧できます。",
+      "name": "ルール名",
+      "message": "メッセージ",
+      "messagePlaceholder": "既定値はルール名",
+      "scopeTip": "検知ページでレコードをグループ化する基準。一致した各セッションにはそれぞれ独自のレコードが作成されます",
+      "scope-session": "セッションごと",
+      "scope-src": "送信元 IP",
+      "scope-dst": "宛先 IP",
+      "scope-pair": "送信元と宛先 IP",
+      "window": "グループ化ウィンドウ（分）",
+      "noPermission": "これらの検知をオフにすることはできますが、変更はできません"
+    }
   },
   "sessions": {
     "startTime": "開始時刻",
@@ -3266,7 +3292,12 @@
       "userNoAccess": "そのユーザーはこのハントへのアクセス権がありません",
       "unableToRemoveUser": "ユーザーを削除できません",
       "viewMustBeString": "ビューは文字列である必要があります",
-      "descriptionMustBeString": "説明は文字列である必要があります"
+      "descriptionMustBeString": "説明は文字列である必要があります",
+      "liveNeedsExpression": "ライブハントには検索式が必要です",
+      "liveBadInterval": "ライブハントの間隔は {min} 〜 1440 分である必要があります",
+      "liveTooMany": "ライブハントは {max} 件までです",
+      "liveTooManyForUser": "ライブハントは 1 人 {max} 件までです",
+      "liveNeedsUpgrade": "ライブハントにはデータベースバージョン {version} が必要です。'db/db.pl <host:port> upgrade' を実行してください"
     },
     "sessions": {
       "invalidDecodeParam": "無効なデコードパラメータ",
@@ -3376,6 +3407,10 @@
       "tooManyIds": "ID が多すぎます。最大 {max} 件です",
       "ipRequired": "IP が必要です",
       "requestFailed": "Featherprint のリクエストに失敗しました: {error}"
+    },
+    "detections": {
+      "raiseNeedsUpgrade": "検知の発生にはデータベースバージョン {version} が必要です。'db/db.pl <host:port> upgrade' を実行してください",
+      "raiseNotAllowed": "検知を発生させる権限が必要です"
     },
     "notifiers": {
       "retrieveFailed": "通知設定の取得エラー",

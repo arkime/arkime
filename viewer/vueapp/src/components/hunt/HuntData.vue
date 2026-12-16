@@ -138,6 +138,38 @@ SPDX-License-Identifier: Apache-2.0
         </span>
       </div>
       <div
+        v-if="localJob.live"
+        class="hunt-info-row">
+        <v-icon
+          icon="mdi-broadcast"
+          class="hunt-info-icon" />
+        <span>
+          {{ $t('hunts.liveEvery', { interval: localJob.interval || 5 }) }}
+          <template v-if="localJob.caughtUp">
+            {{ $t('hunts.liveCaughtUp', {
+              time: timezoneDateString(localJob.caughtUp * 1000, user.settings.timezone, false),
+              next: timezoneDateString((localJob.caughtUp + (localJob.interval || 5) * 60) * 1000, user.settings.timezone, false)
+            }) }}
+          </template>
+        </span>
+      </div>
+      <div
+        v-if="localJob.detection?.enabled"
+        class="hunt-info-row">
+        <v-icon
+          icon="mdi-shield-alert"
+          class="hunt-info-icon" />
+        <span>
+          {{ $t('hunts.raisesDetections', { severity: $t('detections.severity' + (localJob.detection.severity || 'medium').replace(/^./, c => c.toUpperCase())) }) }}
+          <a
+            v-if="localJob.id"
+            :href="`detections?detExpression=${encodeURIComponent('rule == hunt.' + localJob.id)}`"
+            class="ms-1">
+            {{ $t('hunts.viewDetections') }}
+          </a>
+        </span>
+      </div>
+      <div
         v-if="localJob.notifier"
         class="hunt-info-row">
         <v-icon
@@ -187,7 +219,7 @@ SPDX-License-Identifier: Apache-2.0
         <span
           v-html="$t('hunts.results-timeRangeHtml', {
             start: timezoneDateString(localJob.query.startTime * 1000, user.settings.timezone, false),
-            stop: timezoneDateString(localJob.query.stopTime * 1000, user.settings.timezone, false)
+            stop: localJob.live ? $t('hunts.liveNow') : timezoneDateString(localJob.query.stopTime * 1000, user.settings.timezone, false)
           })" />
       </div>
       <template v-if="canEdit">

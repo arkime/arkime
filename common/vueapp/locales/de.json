@@ -234,6 +234,8 @@
     "jobSearchTip": "Nach diesem Text in Paketen suchen.",
     "jobSearchMissing": "Suchtext für die Jagd erforderlich",
     "createJob": "Paket-Suchauftrag erstellen",
+    "tabPacketHunts": "Paket-Jagden",
+    "queriesFor": "Periodische Abfragen für {user}",
     "createMsgHtml": "Das Erstellen eines neuen Paket-Suchauftrags durchsucht die Pakete von <strong>{count}</strong> Sitzungen.",
     "notConfiguredHtml": "Jagden sind nicht korrekt konfiguriert. Weitere Informationen finden Sie in den <a class=\"no-decoration\" href=\"https://arkime.com/faq#hunts-not-working\">Arkime FAQ</a>.",
     "selfEnable": "Aktivieren Sie diese Funktion auf der Benutzerseite, indem Sie Ihren Benutzer erweitern, das Kontrollkästchen „Arkime-Jagd deaktivieren“ deaktivieren und dann auf Speichern klicken.",
@@ -245,6 +247,9 @@
     "safeRegexHelpTip": "Hilfe zur Syntax sicherer regulärer Ausdrücke.",
     "jobSrc": "Quellpakete durchsuchen",
     "jobDst": "Zielpakete durchsuchen",
+    "jobLive": "Live",
+    "jobLiveTip": "Neue Sitzungen, die zur Suche passen, dauerhaft weiter durchsuchen. Eine Live-Jagd läuft einige Minuten hinterher.",
+    "jobInterval": "Alle (Minuten)",
     "jobType-raw": "Rohe Pakete durchsuchen",
     "jobType-reassembled": "Zusammengesetzte Pakete durchsuchen",
     "jobUsersTip": "Lassen Sie diese Benutzer die Ergebnisse dieser Jagd anzeigen.",
@@ -304,6 +309,8 @@
       "pausedTip": "Pausiert",
       "queued": "In Warteschlange",
       "queuedTip": "In Warteschlange ({count} in der Warteschlange)",
+      "waiting": "Wartend",
+      "waitingTip": "Live-Jagd, auf dem aktuellen Stand und wartet darauf, neue Sitzungen zu durchsuchen",
       "finished": "Abgeschlossen",
       "finishedTip": "Abgeschlossen!"
     },
@@ -316,7 +323,12 @@
     "createTip": "Diese Suche erstellen",
     "notifying": "Benachrichtigt: {notifiers}",
     "and": "und",
-    "errorNode": "(Knoten {node})"
+    "errorNode": "(Knoten {node})",
+    "liveEvery": "Live, durchsucht alle {interval} Minuten neue Sitzungen.",
+    "liveCaughtUp": "Aufgeholt um {time}, nächste Suche: {next}.",
+    "liveNow": "jetzt",
+    "raisesDetections": "Löst Erkennungen aus (Schweregrad: {severity}).",
+    "viewDetections": "Erkennungen anzeigen"
   },
   "featherprint": {
     "trackedIps": "Verfolgte IPs",
@@ -473,7 +485,21 @@
     "errorLoad": "Erkennungen konnten nicht geladen werden: {reason}",
     "expand": "Details anzeigen",
     "collapse": "Details ausblenden",
-    "filterByRule": "Datensätze dieser Regel anzeigen"
+    "filterByRule": "Datensätze dieser Regel anzeigen",
+    "raise": {
+      "enabled": "Erkennungen auslösen",
+      "enabledTip": "Für jede passende Sitzung eine Erkennung auslösen. Alle, die Erkennungen sehen können, sehen sie, zusammen mit dem, wonach hier gesucht wird.",
+      "name": "Regelname",
+      "message": "Meldung",
+      "messagePlaceholder": "Standardmäßig der Regelname",
+      "scopeTip": "Wonach die Erkennungsseite Datensätze gruppiert, jede passende Sitzung erhält trotzdem einen eigenen Datensatz",
+      "scope-session": "Jede Sitzung",
+      "scope-src": "Quell-IP",
+      "scope-dst": "Ziel-IP",
+      "scope-pair": "Quell- und Ziel-IP",
+      "window": "Gruppierungsfenster (Minuten)",
+      "noPermission": "Sie können diese Erkennungen ausschalten, aber nicht ändern"
+    }
   },
   "sessions": {
     "startTime": "Startzeit",
@@ -3266,7 +3292,12 @@
       "userNoAccess": "Dieser Benutzer hat keinen Zugriff auf diese Suche",
       "unableToRemoveUser": "Benutzer konnte nicht entfernt werden",
       "viewMustBeString": "Ansicht muss eine Zeichenkette sein",
-      "descriptionMustBeString": "Beschreibung muss eine Zeichenkette sein"
+      "descriptionMustBeString": "Beschreibung muss eine Zeichenkette sein",
+      "liveNeedsExpression": "Eine Live-Jagd benötigt einen Suchausdruck",
+      "liveBadInterval": "Das Intervall einer Live-Jagd muss {min} bis 1440 Minuten betragen",
+      "liveTooMany": "Es kann nur {max} Live-Jagden geben",
+      "liveTooManyForUser": "Sie können nur {max} Live-Jagden haben",
+      "liveNeedsUpgrade": "Live-Jagden erfordern Datenbankversion {version}, führen Sie 'db/db.pl <host:port> upgrade' aus"
     },
     "sessions": {
       "invalidDecodeParam": "Ungültiger Dekodierungsparameter",
@@ -3376,6 +3407,10 @@
       "tooManyIds": "Zu viele IDs, höchstens {max}",
       "ipRequired": "IP erforderlich",
       "requestFailed": "Featherprint-Anfrage fehlgeschlagen: {error}"
+    },
+    "detections": {
+      "raiseNeedsUpgrade": "Das Auslösen von Erkennungen erfordert Datenbankversion {version}, führen Sie 'db/db.pl <host:port> upgrade' aus",
+      "raiseNotAllowed": "Berechtigung zum Auslösen von Erkennungen erforderlich"
     },
     "notifiers": {
       "retrieveFailed": "Fehler beim Abrufen der Benachrichtiger",

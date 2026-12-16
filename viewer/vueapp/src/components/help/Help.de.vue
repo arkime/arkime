@@ -672,7 +672,7 @@ SPDX-License-Identifier: Apache-2.0
             <li>„Daten entfernen“, was die Pakete bereinigt und/oder die SPI-Daten löscht (sofern Sie die Berechtigung zur Datenentfernung haben).</li>
             <li>Senden der Sitzungen an einen anderen Arkime-Cluster zur weiteren Analyse (ein Eintrag pro konfiguriertem Cluster).</li>
             <li>„Schnittmenge exportieren“, was die eindeutigen Kombinationen mehrerer Felder zählt und die Ergebnisse in einer neuen Registerkarte öffnet.</li>
-            <li>„Periodische Abfrage erstellen“, was den Abschnitt für periodische Abfragen der Seite „Einstellungen“ in einer neuen Registerkarte öffnet.</li>
+            <li>„Periodische Abfrage erstellen“, was die Registerkarte „Periodische Abfragen“ der Seite „Jagd“ in einer neuen Registerkarte öffnet.</li>
           </ol>
           Die Aktionen zum Exportieren, Taggen, Entfernen und Senden können auf die geöffneten Sitzungen,
           die auf der aktuellen Seite sichtbaren Sitzungen oder alle zur Suche passenden Sitzungen angewendet werden.
@@ -1057,7 +1057,9 @@ SPDX-License-Identifier: Apache-2.0
         Jagd
       </h3>
       <p>
-        Auf der Seite „Jagd“ können Benutzer in den Paketen von Sitzungen nach Text suchen, um zu finden, was der Indizierung entgangen ist.
+        Die Seite „Jagd“ hat zwei Registerkarten, „Paket-Jagden“ und „Periodische Abfragen“. Benutzer sehen die, die sie nutzen können:
+        „Paket-Jagden“ erfordert die Jagd-Berechtigung (<code>packetSearch</code>), und „Periodische Abfragen“ werden durch <code>disableCron</code> ausgeblendet.
+        Auf der Registerkarte „Paket-Jagden“ können Benutzer in den Paketen von Sitzungen nach Text suchen, um zu finden, was der Indizierung entgangen ist.
         Für eine Jagd sollten Benutzer zunächst ihre Suche auf der Seite „Sitzungen“ eingrenzen.
         Wechseln Sie dann zur Registerkarte „Jagd“; jede neue Jagd durchsucht nur die Sitzungen, nach denen zuvor gesucht wurde.
         Unterhalb der Suchleiste zeigt die Seite „Jagd“ die Anzahl der Sitzungen an, die durchsucht werden.
@@ -1083,6 +1085,17 @@ SPDX-License-Identifier: Apache-2.0
         <dd>Die Rollen, die die Ergebnisse ansehen können.</dd>
         <dt>Benutzer</dt>
         <dd>Eine kommagetrennte Liste von Benutzern, die der Jagd hinzugefügt werden, damit sie die Ergebnisse ansehen können.</dd>
+        <dt>Live</dt>
+        <dd>
+          Sucht fortlaufend alle paar Minuten nach neuen Sitzungen, die zur Suche passen.
+          Eine Live-Jagd beginnt am Anfang des Zeitraums und läuft einige Minuten hinter der aktuellen Zeit her.
+          Zwischen den Durchläufen wartet sie ( <v-icon icon="mdi-timer-sand" /> ) und bleibt in der Warteschlange, bis sie pausiert oder abgebrochen wird.
+        </dd>
+        <dt>Erkennungen auslösen</dt>
+        <dd>
+          Löst für jede passende Sitzung eine Erkennung aus, mit dem angegebenen Namen, Schweregrad und den weiteren Einstellungen.
+          Wird angezeigt, wenn die Datenbank aktualisiert wurde, und erfordert zum Einschalten oder Ändern eine der <code>detectionsCreateRoles</code> (Standard arkimeAdmin).
+        </dd>
       </dl>
       <p>
         Sobald die Jagd erstellt wurde, wird sie in die <strong>Jagdauftragswarteschlange</strong> eingereiht. Jagden laufen nacheinander und
@@ -1104,6 +1117,19 @@ SPDX-License-Identifier: Apache-2.0
         Benutzer werden gewarnt, wenn sie versuchen, mehr als 100.000 Sitzungen zu durchsuchen. Normale Benutzer können nicht mehr als 1.000.000
         Sitzungen durchsuchen, Administratoren nicht mehr als 10.000.000 Sitzungen (diese Werte können in der Konfiguration überschrieben werden).
       </p>
+      <h6 id="periodicQueries">
+        <v-icon icon="mdi-magnify" />&nbsp;
+        Periodische Abfragen
+      </h6>
+      <p>
+        Auf der Registerkarte „Periodische Abfragen“ kann ein Benutzer seine Abfragen verwalten: sie aktualisieren, kopieren, übertragen oder löschen.
+        Er kann auch eine neue Abfrage erstellen.
+        <br>
+        Periodische Abfragen können die passenden Sitzungen taggen oder sie taggen und an einen anderen Cluster senden,
+        für jede passende Sitzung eine Erkennung auslösen (erfordert eine der <code>detectionsCreateRoles</code>, Standard arkimeAdmin)
+        sowie Benachrichtiger auslösen. Die Abfrage läuft mit 90 Sekunden Verzögerung über die Sitzungen, damit sichergestellt ist, dass alle
+        Aktualisierungen für die jeweilige Sitzung abgeschlossen sind.
+      </p>
 
       <template v-if="!$constants.DISABLE_DETECTIONS_UI">
         <hr>
@@ -1114,7 +1140,7 @@ SPDX-License-Identifier: Apache-2.0
           Erkennungen
         </h3>
         <p>
-          Die Seite Erkennungen listet die Erkennungsdatensätze auf, die von Regeldateien, Skripten und Suricata ausgelöst wurden.
+          Die Seite Erkennungen listet die Erkennungsdatensätze auf, die von Regeldateien, Skripten, Suricata, Jagden und periodischen Abfragen ausgelöst wurden.
           Ein Datensatz ist eine Erkennung einer Regel; Wiederholungen, solange er noch offen ist, erhöhen seinen Zähler, statt neue Datensätze anzulegen.
           Die Seite durchsucht den in der Suchleiste gewählten Zeitraum.
           Wie man Erkennungen einschaltet, die Beispielregeln nutzt oder eigene schreibt, steht unter <a href="https://arkime.com/detections">arkime.com/detections</a>.
@@ -1147,6 +1173,10 @@ SPDX-License-Identifier: Apache-2.0
             Die Triage ist für alle gemeinsam und erfordert eine der <code>detectionsTriageRoles</code> (Standard arkimeAdmin).
           </dd>
         </dl>
+        <p>
+          Jagden und periodische Abfragen können ebenfalls Erkennungen auslösen, mit der Regel <code>hunt.&lt;id&gt;</code> oder <code>query.&lt;id&gt;</code>.
+          Sie sind auf den Zeitpunkt der Sitzung datiert und bleiben erhalten, wenn die Jagd oder Abfrage gelöscht wird.
+        </p>
         <p>
           Sitzungen mit einer Erkennung haben die Felder <code>detection.id</code>, <code>detection.rule</code> und
           <code>detection.severity</code>, und das Dashboard Erkennungen auf der Seite Arkime stellt sie grafisch dar.
@@ -1710,18 +1740,6 @@ SPDX-License-Identifier: Apache-2.0
             Weitere Informationen finden Sie in den Einstellungen.
           </a>
           Es kann bis zu einer Minute dauern, bis die Verknüpfungen auf alle Cluster synchronisiert sind.
-        </p>
-        <h6>
-          <v-icon icon="mdi-magnify" />&nbsp;
-          Periodische Abfragen
-        </h6>
-        <p>
-          Hier kann ein Benutzer seine Abfragen verwalten: sie aktualisieren, kopieren, übertragen oder löschen.
-          Er kann auch eine neue Abfrage erstellen.
-          <br>
-          Periodische Abfragen können die passenden Sitzungen taggen oder sie taggen und an einen anderen Cluster senden
-          sowie Benachrichtiger auslösen. Die Abfrage läuft mit 90 Sekunden Verzögerung über die Sitzungen, damit sichergestellt ist, dass alle
-          Aktualisierungen für die jeweilige Sitzung abgeschlossen sind.
         </p>
         <h6>
           <v-icon icon="mdi-bell" />&nbsp;

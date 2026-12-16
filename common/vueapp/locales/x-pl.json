@@ -235,6 +235,8 @@
     "jobSearchTip": "Earchsay orfay isthay exttay inway acketspay.",
     "jobSearchMissing": "Unthay earchsay exttay equiredray",
     "createJob": "Eatecray away acketpay earchsay objay",
+    "tabPacketHunts": "Acketpay Untshay",
+    "queriesFor": "Eriodicpay Ueriesqay orfay {user}",
     "createMsgHtml": "Eatingcray away ewnay acketpay earchsay objay illway earchsay ethay acketspay ofway <strong>{count}</strong> essionssay.",
     "notConfiguredHtml": "Untshay areway otnay onfiguredcay orrectlycay. Eesay ethay <a class=\"no-decoration\" href=\"https://arkime.com/faq#hunts-not-working\">Arkime AQFay</a> orfay oremay informationway.",
     "selfEnable": "Enableway isthay eaturefay onway ethay Usersway agepay ybay expandingway ouryay userway, uncheckingway \"Isableday Arkime UntingHay,\" enhtay ickingclay avesay.",
@@ -246,6 +248,9 @@
     "safeRegexHelpTip": "Elphay ithway afesay egrexray yntaxsay.",
     "jobSrc": "earchsay rcsay acketspay",
     "jobDst": "earchsay st-dway acketspay",
+    "jobLive": "Ivelay",
+    "jobLiveTip": "Eepkay ookinglay atway ewnay essionssay hattay atchmay ethay earchsay, oreverfay. Away ivelay unthay unsray away ewfay inutesmay ehindbay.",
+    "jobInterval": "Everyway (inutesmay)",
     "jobType-raw": "earchsay awray acketspay",
     "jobType-reassembled": "earchsay eassembledray acketspay",
     "jobUsersTip": "Etray esethay usersway iewvay ethay esultsray ofway isthay unthay.",
@@ -305,6 +310,8 @@
       "pausedTip": "Ausedpay",
       "queued": "Ueuedqay",
       "queuedTip": "Ueuedqay (#{count} inway ethay ueueqay)",
+      "waiting": "Aitingway",
+      "waitingTip": "Ivelay unthay, aughtcay upway andway aitingway otay ooklay atway ewnay essionssay",
       "finished": "Inishedfay",
       "finishedTip": "Inishedfay!"
     },
@@ -317,7 +324,12 @@
     "createTip": "Eatecray isthay unthay",
     "notifying": "Otifyingnay: {notifiers}",
     "and": "andway",
-    "errorNode": "({node} odenay)"
+    "errorNode": "({node} odenay)",
+    "liveEvery": "Ivelay, ookslay atway ewnay essionssay everyway {interval} inutesmay.",
+    "liveCaughtUp": "Aughtcay upway atway {time}, extnay ooklay atway {next}.",
+    "liveNow": "ownay",
+    "raisesDetections": "Aisesray {severity} etectionsday.",
+    "viewDetections": "Iewvay etectionsday"
   },
   "featherprint": {
     "trackedIps": "Ackedtray IPsway",
@@ -474,7 +486,21 @@
     "errorLoad": "Ouldcay otnay oadlay etectionsday: {reason}",
     "expand": "Owshay etailsday",
     "collapse": "Idehay etailsday",
-    "filterByRule": "Owshay ethay ecordsray orfay isthay uleray"
+    "filterByRule": "Owshay ethay ecordsray orfay isthay uleray",
+    "raise": {
+      "enabled": "Aiseray etectionsday",
+      "enabledTip": "Aiseray away etectionday orfay eachway atchedmay essionsay. Everyoneway howay ancay eesay etectionsday eessay emthay, ithway hatway isthay earchessay orfay.",
+      "name": "Uleray Amenay",
+      "message": "Essagemay",
+      "messagePlaceholder": "Efaultsday otay ethay uleray amenay",
+      "scopeTip": "Hatway ethay Etectionsday agepay oupsgray ecordsray ybay, eachway atchedmay essionsay illstay etsgay itsway ownway ecordray",
+      "scope-session": "Eachway essionsay",
+      "scope-src": "Ourcesay IP",
+      "scope-dst": "Estinationday IP",
+      "scope-pair": "Ourcesay andway estinationday IP",
+      "window": "Oupgray indowway (inutesmay)",
+      "noPermission": "Ouyay ancay urntay esethay etectionsday offway utbay otnay angechay emthay"
+    }
   },
   "sessions": {
     "startTime": "Artingway Imetay",
@@ -3267,7 +3293,12 @@
       "userNoAccess": "Atthay userway oesday otnay avehay accessway otay isthay unthay",
       "unableToRemoveUser": "Unableway otay emoveray userway",
       "viewMustBeString": "Iewvay ustmay ebay away ingstray",
-      "descriptionMustBeString": "Escriptionday ustmay ebay away ingstray"
+      "descriptionMustBeString": "Escriptionday ustmay ebay away ingstray",
+      "liveNeedsExpression": "Away ivelay unthay eedsnay away earchsay expressionway",
+      "liveBadInterval": "Away ivelay unthay'say intervalway ustmay ebay {min} otay 1440 inutesmay",
+      "liveTooMany": "Heretay ancay onlyway ebay {max} ivelay untshay",
+      "liveTooManyForUser": "Ouyay ancay onlyway avehay {max} ivelay untshay",
+      "liveNeedsUpgrade": "Ivelay untshay eednay atabaseday ersionvay {version}, unray 'db/db.pl <host:port> upgrade'"
     },
     "sessions": {
       "invalidDecodeParam": "Invalidway ecodeday arameterpay",
@@ -3377,6 +3408,10 @@
       "tooManyIds": "Ootay anymay idsway, axmay isway {max}",
       "ipRequired": "ipway equiredray",
       "requestFailed": "Eatherprintfay equestray ailedfay: {error}"
+    },
+    "detections": {
+      "raiseNeedsUpgrade": "Aisingray etectionsday eedsnay atabaseday ersionvay {version}, unray 'db/db.pl <host:port> upgrade'",
+      "raiseNotAllowed": "Eednay ermissionpay otay aiseray etectionsday"
     },
     "notifiers": {
       "retrieveFailed": "Errorway etrievingray otifiersnay",

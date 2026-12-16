@@ -47,7 +47,7 @@ const COLLECTION_OPTIONS = {
   featherprint_alerts: { fields: { acked: { type: 'boolean', indexed: true }, ts: { type: 'long', indexed: 'sort' } } },
   // The system ip shortcuts capture reads by name, a copy of the users db ones
   lookups: { fields: { name: { type: 'keyword', indexed: true }, system: { type: 'boolean', indexed: true } } },
-  // What capture's detections raise, deduplicated by arkime.key, the viewer only writes triage
+  // What capture's detections, hunts and periodic queries raise, grouped by arkime.key
   detections: {
     fields: {
       'arkime.key': { type: 'keyword', indexed: true },
@@ -140,7 +140,7 @@ class DbClusterImpl {
     // Weekly like history, the id starts with its week so capture and the viewer find the index without a search
     this.detections = conn.collection('detections', options('detections', {
       index: fixIndex('detections_v1-*'),
-      writeIndex: () => { throw new Error('Only capture writes detections'); },
+      writeIndex: () => { throw new Error('A detection is written with its id'); },
       indexForId: (id) => prefix + 'detections_v1-' + String(id).split('-')[0]
     }));
 
@@ -214,7 +214,7 @@ class DbClusterImpl {
 
   // The regression tests clear these wherever the cluster db is
   testCollection (collName) {
-    return { hunts: this.#hunts, queries: this.#queries }[collName];
+    return { hunts: this.#hunts, queries: this.#queries, detections: this.detections }[collName];
   }
 
   // --------------------------------------------------------------------------

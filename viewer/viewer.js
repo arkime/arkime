@@ -1858,6 +1858,12 @@ app.get( // detection record endpoint
   DetectionAPIs.apiGetDetection
 );
 
+app.get( // can hunts and periodic queries raise detections endpoint
+  ['/api/detections/raise'],
+  [ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['webEnabled'])],
+  DetectionAPIs.apiRaiseInfo
+);
+
 app.post( // detections triage endpoint
   ['/api/detections/triage'],
   [checkDetections, ArkimeUtil.noCacheJson, checkCookieToken, logAction(), User.checkPermissions(['webEnabled', 'hideDetections'])],

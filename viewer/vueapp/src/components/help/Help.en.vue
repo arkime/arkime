@@ -672,7 +672,7 @@ SPDX-License-Identifier: Apache-2.0
             <li>Remove Data, which scrubs the packets and/or deletes the SPI data (if you have data removal privileges).</li>
             <li>Send the sessions to another Arkime cluster for further analysis (one item per configured cluster).</li>
             <li>Export Intersection, which counts the unique combinations of several fields and opens the results in a new tab.</li>
-            <li>Create Periodic Query, which opens the periodic query section of the Settings page in a new tab.</li>
+            <li>Create Periodic Query, which opens the Periodic Queries tab of the Hunt page in a new tab.</li>
           </ol>
           The export, tag, remove, and send actions can be applied to the sessions which have been opened,
           the sessions visible on the current page, or all the sessions matching the search.
@@ -1057,7 +1057,9 @@ SPDX-License-Identifier: Apache-2.0
         Hunt
       </h3>
       <p>
-        The Hunt page allows users to search within session packets for text, to find what indexing missed.
+        The Hunt page has two tabs, Packet Hunts and Periodic Queries. Users see the ones they can use:
+        Packet Hunts needs the Hunt permission (<code>packetSearch</code>), and Periodic Queries are hidden by <code>disableCron</code>.
+        The Packet Hunts tab allows users to search within session packets for text, to find what indexing missed.
         To perform a hunt, users should start by narrowing down their search on the Sessions page.
         Then, switch to the Hunt tab where any new hunt will only search within the sessions searched for earlier.
         Underneath the search bar, the Hunt page will display the number of sessions that will be searched.
@@ -1083,6 +1085,17 @@ SPDX-License-Identifier: Apache-2.0
         <dd>The roles that can view the results.</dd>
         <dt>Users</dt>
         <dd>A comma separated list of users to be added to the hunt so they can view the results.</dd>
+        <dt>Live</dt>
+        <dd>
+          Keep looking at new sessions that match the search, forever, every so many minutes.
+          A live hunt starts at the beginning of the time range and runs a few minutes behind now.
+          Between looks it waits ( <v-icon icon="mdi-timer-sand" /> ), and it stays in the queue until paused or canceled.
+        </dd>
+        <dt>Raise detections</dt>
+        <dd>
+          Raise a detection for each matched session, with the name, severity and other settings given.
+          Shown when the database has been upgraded, and needs one of the <code>detectionsCreateRoles</code> (default arkimeAdmin) to turn on or change.
+        </dd>
       </dl>
       <p>
         Once the hunt has been created, it will be added to the <strong>hunt job queue</strong>. Hunts run one at a time and
@@ -1104,6 +1117,19 @@ SPDX-License-Identifier: Apache-2.0
         Users will be alerted if they are trying to search for more than 100,000 sessions. Normal users cannot search more than 1,000,000
         sessions, and admins cannot search more than 10,000,000 sessions (these values can be overwritten in the config).
       </p>
+      <h6 id="periodicQueries">
+        <v-icon icon="mdi-magnify" />&nbsp;
+        Periodic Queries
+      </h6>
+      <p>
+        On the Periodic Queries tab, a user can manage their queries by updating, copying, transferring, or deleting them.
+        They can also create a new query.
+        <br>
+        Periodic Queries can tag the sessions that match, or tag them and send them to another cluster,
+        raise a detection for each session that matches (needs one of the <code>detectionsCreateRoles</code>, default arkimeAdmin),
+        and notify notifiers. The query runs against sessions delayed by 90 seconds to make sure all
+        updates have been completed for that session.
+      </p>
 
       <template v-if="!$constants.DISABLE_DETECTIONS_UI">
         <hr>
@@ -1114,7 +1140,7 @@ SPDX-License-Identifier: Apache-2.0
           Detections
         </h3>
         <p>
-          The Detections page lists the detection records raised by rules files, scripts, and Suricata.
+          The Detections page lists the detection records raised by rules files, scripts, Suricata, hunts, and periodic queries.
           A record is one detection of a rule; repeats of it while it is still open add to its count instead of making new records.
           The page searches the time range picked in the search bar.
           To turn detections on, use the sample rules, or write your own, see <a href="https://arkime.com/detections">arkime.com/detections</a>.
@@ -1147,6 +1173,10 @@ SPDX-License-Identifier: Apache-2.0
             Triage is shared by everyone and needs one of the <code>detectionsTriageRoles</code> (default arkimeAdmin).
           </dd>
         </dl>
+        <p>
+          Hunts and Periodic Queries can raise detections too, with the rule <code>hunt.&lt;id&gt;</code> or <code>query.&lt;id&gt;</code>.
+          They are dated when the session happened, and deleting the hunt or query keeps them.
+        </p>
         <p>
           Sessions with a detection have the <code>detection.id</code>, <code>detection.rule</code>, and
           <code>detection.severity</code> fields, and the Detections dashboard on the Arkime page charts them.
@@ -1710,18 +1740,6 @@ SPDX-License-Identifier: Apache-2.0
             See settings for more information.
           </a>
           The shortcuts can take up to one minute to sync to all clusters.
-        </p>
-        <h6>
-          <v-icon icon="mdi-magnify" />&nbsp;
-          Periodic Queries
-        </h6>
-        <p>
-          Here, a user can manage their queries by updating, copying, transferring, or deleting them.
-          They can also create a new query.
-          <br>
-          Periodic Queries can tag the sessions that match, or tag them and send them to another cluster,
-          and notify notifiers. The query runs against sessions delayed by 90 seconds to make sure all
-          updates have been completed for that session.
         </p>
         <h6>
           <v-icon icon="mdi-bell" />&nbsp;

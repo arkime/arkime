@@ -672,7 +672,7 @@ SPDX-License-Identifier: Apache-2.0
             <li>Eliminar Datos, que limpia los paquetes y/o elimina los datos SPI (si tienes privilegios de eliminación de datos).</li>
             <li>Enviar las sesiones a otro clúster de Arkime para un análisis más profundo (un elemento por cada clúster configurado).</li>
             <li>Exportar Intersección, que cuenta las combinaciones únicas de varios campos y abre los resultados en una pestaña nueva.</li>
-            <li>Crear Consulta Periódica, que abre la sección de consultas periódicas de la página Configuración en una pestaña nueva.</li>
+            <li>Crear Consulta Periódica, que abre la pestaña Consultas periódicas de la página Búsqueda en una pestaña nueva.</li>
           </ol>
           Las acciones de exportar, etiquetar, eliminar y enviar se pueden aplicar a las sesiones que se han abierto,
           a las sesiones visibles en la página actual o a todas las sesiones que coinciden con la búsqueda.
@@ -1057,7 +1057,9 @@ SPDX-License-Identifier: Apache-2.0
         Búsqueda
       </h3>
       <p>
-        La página Búsqueda permite a los usuarios buscar texto dentro de los paquetes de las sesiones, para encontrar lo que la indexación no detectó.
+        La página Búsqueda tiene dos pestañas, Búsquedas de paquetes y Consultas periódicas. Los usuarios ven las que pueden usar:
+        Búsquedas de paquetes requiere el permiso de Búsqueda (<code>packetSearch</code>), y <code>disableCron</code> oculta Consultas periódicas.
+        La pestaña Búsquedas de paquetes permite a los usuarios buscar texto dentro de los paquetes de las sesiones, para encontrar lo que la indexación no detectó.
         Para hacer una búsqueda de paquetes, los usuarios deben empezar por acotar su búsqueda en la página Sesiones.
         Después, cambia a la pestaña Búsqueda, donde cualquier búsqueda de paquetes nueva solo buscará dentro de las sesiones buscadas antes.
         Debajo de la barra de búsqueda, la página Búsqueda muestra el número de sesiones en las que se buscará.
@@ -1083,6 +1085,17 @@ SPDX-License-Identifier: Apache-2.0
         <dd>Los roles que pueden ver los resultados.</dd>
         <dt>Usuarios</dt>
         <dd>Una lista de usuarios separados por comas que se agregan a la búsqueda para que puedan ver los resultados.</dd>
+        <dt>En vivo</dt>
+        <dd>
+          Sigue buscando sin fin, cada ciertos minutos, sesiones nuevas que coincidan con la búsqueda.
+          Una búsqueda en vivo empieza al inicio del rango de tiempo y se ejecuta unos minutos por detrás del momento actual.
+          Entre una revisión y otra espera ( <v-icon icon="mdi-timer-sand" /> ), y permanece en la cola hasta que se pausa o se cancela.
+        </dd>
+        <dt>Generar detecciones</dt>
+        <dd>
+          Genera una detección por cada sesión que coincide, con el nombre, la gravedad y los demás ajustes indicados.
+          Se muestra cuando la base de datos se ha actualizado, y requiere uno de los <code>detectionsCreateRoles</code> (por defecto arkimeAdmin) para activarla o cambiarla.
+        </dd>
       </dl>
       <p>
         Una vez creada, la búsqueda de paquetes se agrega a la <strong>cola de trabajos de búsqueda</strong>. Las búsquedas se ejecutan una a la vez y
@@ -1104,6 +1117,19 @@ SPDX-License-Identifier: Apache-2.0
         Se alertará a los usuarios si intentan buscar en más de 100,000 sesiones. Los usuarios normales no pueden buscar en más de 1,000,000
         de sesiones, y los administradores no pueden buscar en más de 10,000,000 de sesiones (estos valores se pueden cambiar en la configuración).
       </p>
+      <h6 id="periodicQueries">
+        <v-icon icon="mdi-magnify" />&nbsp;
+        Consultas periódicas
+      </h6>
+      <p>
+        En la pestaña Consultas periódicas, un usuario puede administrar sus consultas: actualizarlas, copiarlas, transferirlas o eliminarlas.
+        También puede crear una consulta nueva.
+        <br>
+        Las consultas periódicas pueden etiquetar las sesiones que coinciden, o etiquetarlas y enviarlas a otro clúster,
+        generar una detección por cada sesión que coincide (requiere uno de los <code>detectionsCreateRoles</code>, por defecto arkimeAdmin),
+        y avisar a los notificadores. La consulta se ejecuta sobre las sesiones con un retraso de 90 segundos para asegurar que todas
+        las actualizaciones de esa sesión se hayan completado.
+      </p>
 
       <template v-if="!$constants.DISABLE_DETECTIONS_UI">
         <hr>
@@ -1114,7 +1140,7 @@ SPDX-License-Identifier: Apache-2.0
           Detecciones
         </h3>
         <p>
-          La página Detecciones lista los registros de detección generados por archivos de reglas, scripts y Suricata.
+          La página Detecciones lista los registros de detección generados por archivos de reglas, scripts, Suricata, búsquedas de paquetes y consultas periódicas.
           Un registro es una detección de una regla; sus repeticiones mientras sigue abierto suman a su contador en lugar de crear registros nuevos.
           La página busca en el rango de tiempo elegido en la barra de búsqueda.
           Para activar las detecciones, usar las reglas de ejemplo o escribir las suyas, consulte <a href="https://arkime.com/detections">arkime.com/detections</a>.
@@ -1147,6 +1173,10 @@ SPDX-License-Identifier: Apache-2.0
             El triaje es compartido por todos y requiere uno de los <code>detectionsTriageRoles</code> (por defecto arkimeAdmin).
           </dd>
         </dl>
+        <p>
+          Las búsquedas de paquetes y las consultas periódicas también pueden generar detecciones, con la regla <code>hunt.&lt;id&gt;</code> o <code>query.&lt;id&gt;</code>.
+          Llevan la fecha en que ocurrió la sesión, y se conservan al eliminar la búsqueda o la consulta.
+        </p>
         <p>
           Las sesiones con una detección tienen los campos <code>detection.id</code>, <code>detection.rule</code> y
           <code>detection.severity</code>, y el panel Detecciones de la página Arkime los representa en gráficos.
@@ -1710,18 +1740,6 @@ SPDX-License-Identifier: Apache-2.0
             Consulta la configuración para más información.
           </a>
           Los accesos directos pueden tardar hasta un minuto en sincronizarse con todos los clústeres.
-        </p>
-        <h6>
-          <v-icon icon="mdi-magnify" />&nbsp;
-          Consultas periódicas
-        </h6>
-        <p>
-          Aquí, un usuario puede administrar sus consultas: actualizarlas, copiarlas, transferirlas o eliminarlas.
-          También puede crear una consulta nueva.
-          <br>
-          Las consultas periódicas pueden etiquetar las sesiones que coinciden, o etiquetarlas y enviarlas a otro clúster,
-          y avisar a los notificadores. La consulta se ejecuta sobre las sesiones con un retraso de 90 segundos para asegurar que todas
-          las actualizaciones de esa sesión se hayan completado.
         </p>
         <h6>
           <v-icon icon="mdi-bell" />&nbsp;

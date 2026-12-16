@@ -672,7 +672,7 @@ SPDX-License-Identifier: Apache-2.0
             <li>Supprimer les données, qui efface les paquets et/ou supprime les données SPI (si vous disposez des privilèges de suppression de données).</li>
             <li>Envoyer les sessions à un autre cluster Arkime pour une analyse plus poussée (un élément par cluster configuré).</li>
             <li>Exporter l'intersection, qui compte les combinaisons uniques de plusieurs champs et ouvre les résultats dans un nouvel onglet.</li>
-            <li>Créer une requête périodique, qui ouvre dans un nouvel onglet la section des requêtes périodiques de la page Paramètres.</li>
+            <li>Créer une requête périodique, qui ouvre dans un nouvel onglet l'onglet Requêtes périodiques de la page Chasse.</li>
           </ol>
           Les actions d'export, de tag, de suppression et d'envoi peuvent s'appliquer aux sessions qui ont été ouvertes,
           aux sessions visibles sur la page en cours ou à toutes les sessions correspondant à la recherche.
@@ -1057,7 +1057,9 @@ SPDX-License-Identifier: Apache-2.0
         Chasse
       </h3>
       <p>
-        La page Chasse permet aux utilisateurs de rechercher du texte dans les paquets des sessions, pour trouver ce que l'indexation a manqué.
+        La page Chasse comporte deux onglets, Chasses de paquets et Requêtes périodiques. Les utilisateurs voient ceux qu'ils peuvent utiliser :
+        Chasses de paquets nécessite la permission Chasse (<code>packetSearch</code>), et Requêtes périodiques est masqué par <code>disableCron</code>.
+        L'onglet Chasses de paquets permet aux utilisateurs de rechercher du texte dans les paquets des sessions, pour trouver ce que l'indexation a manqué.
         Pour effectuer une chasse, commencez par affiner votre recherche sur la page Sessions.
         Passez ensuite à l'onglet Chasse, où toute nouvelle chasse ne portera que sur les sessions recherchées précédemment.
         Sous la barre de recherche, la page Chasse affiche le nombre de sessions qui seront parcourues.
@@ -1083,6 +1085,17 @@ SPDX-License-Identifier: Apache-2.0
         <dd>Les rôles qui peuvent voir les résultats.</dd>
         <dt>Utilisateurs</dt>
         <dd>Une liste, séparée par des virgules, d'utilisateurs à ajouter à la chasse pour qu'ils puissent voir les résultats.</dd>
+        <dt>En direct</dt>
+        <dd>
+          Continue indéfiniment, toutes les quelques minutes, à chercher les nouvelles sessions qui correspondent à la recherche.
+          Une chasse en direct commence au début de la plage de temps et s'exécute quelques minutes derrière l'heure actuelle.
+          Entre deux passages, elle attend ( <v-icon icon="mdi-timer-sand" /> ), et elle reste dans la file d'attente jusqu'à ce qu'elle soit mise en pause ou annulée.
+        </dd>
+        <dt>Générer des détections</dt>
+        <dd>
+          Génère une détection pour chaque session correspondante, avec le nom, la gravité et les autres paramètres indiqués.
+          Affiché lorsque la base de données a été mise à niveau ; l'activer ou le modifier nécessite l'un des <code>detectionsCreateRoles</code> (arkimeAdmin par défaut).
+        </dd>
       </dl>
       <p>
         Une fois créée, la chasse est ajoutée à la <strong>file d'attente des tâches de chasse</strong>. Les chasses s'exécutent une à la fois et
@@ -1104,6 +1117,19 @@ SPDX-License-Identifier: Apache-2.0
         Les utilisateurs sont avertis s'ils tentent de rechercher dans plus de 100 000 sessions. Les utilisateurs normaux ne peuvent pas rechercher dans plus de 1 000 000
         de sessions, et les administrateurs dans plus de 10 000 000 de sessions (ces valeurs peuvent être modifiées dans la configuration).
       </p>
+      <h6 id="periodicQueries">
+        <v-icon icon="mdi-magnify" />&nbsp;
+        Requêtes périodiques
+      </h6>
+      <p>
+        Dans l'onglet Requêtes périodiques, un utilisateur peut gérer ses requêtes : les mettre à jour, les copier, les transférer ou les supprimer.
+        Il peut aussi créer une nouvelle requête.
+        <br>
+        Les requêtes périodiques peuvent taguer les sessions correspondantes, ou les taguer et les envoyer à un autre cluster,
+        générer une détection pour chaque session correspondante (nécessite l'un des <code>detectionsCreateRoles</code>, arkimeAdmin par défaut),
+        et déclencher des notificateurs. La requête porte sur les sessions avec un retard de 90 secondes, afin de s'assurer que toutes
+        les mises à jour de la session sont terminées.
+      </p>
 
       <template v-if="!$constants.DISABLE_DETECTIONS_UI">
         <hr>
@@ -1114,7 +1140,7 @@ SPDX-License-Identifier: Apache-2.0
           Détections
         </h3>
         <p>
-          La page Détections liste les enregistrements de détection levés par les fichiers de règles, les scripts et Suricata.
+          La page Détections liste les enregistrements de détection levés par les fichiers de règles, les scripts, Suricata, les chasses et les requêtes périodiques.
           Un enregistrement est une détection d’une règle ; ses répétitions tant qu’il est encore ouvert s’ajoutent à son compteur au lieu de créer de nouveaux enregistrements.
           La page recherche dans la plage de temps choisie dans la barre de recherche.
           Pour activer les détections, utiliser les règles d’exemple ou écrire les vôtres, consultez <a href="https://arkime.com/detections">arkime.com/detections</a>.
@@ -1147,6 +1173,10 @@ SPDX-License-Identifier: Apache-2.0
             Le triage est partagé par tous et nécessite l’un des <code>detectionsTriageRoles</code> (arkimeAdmin par défaut).
           </dd>
         </dl>
+        <p>
+          Les chasses et les requêtes périodiques peuvent aussi générer des détections, avec la règle <code>hunt.&lt;id&gt;</code> ou <code>query.&lt;id&gt;</code>.
+          Elles sont datées du moment de la session, et sont conservées lorsque la chasse ou la requête est supprimée.
+        </p>
         <p>
           Les sessions avec une détection ont les champs <code>detection.id</code>, <code>detection.rule</code> et
           <code>detection.severity</code>, et le tableau de bord Détections de la page Arkime les représente en graphiques.
@@ -1710,18 +1740,6 @@ SPDX-License-Identifier: Apache-2.0
             Voir les paramètres pour plus d'informations.
           </a>
           La synchronisation des raccourcis vers tous les clusters peut prendre jusqu'à une minute.
-        </p>
-        <h6>
-          <v-icon icon="mdi-magnify" />&nbsp;
-          Requêtes périodiques
-        </h6>
-        <p>
-          Ici, un utilisateur peut gérer ses requêtes : les mettre à jour, les copier, les transférer ou les supprimer.
-          Il peut aussi créer une nouvelle requête.
-          <br>
-          Les requêtes périodiques peuvent taguer les sessions correspondantes, ou les taguer et les envoyer à un autre cluster,
-          et déclencher des notificateurs. La requête porte sur les sessions avec un retard de 90 secondes, afin de s'assurer que toutes
-          les mises à jour de la session sont terminées.
         </p>
         <h6>
           <v-icon icon="mdi-bell" />&nbsp;

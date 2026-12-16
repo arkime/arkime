@@ -34,6 +34,16 @@ SPDX-License-Identifier: Apache-2.0
         </v-tooltip>
       </v-icon>
     </template>
+    <template v-else-if="status === 'waiting'">
+      <v-icon
+        :id="`hunt-status-waiting-${id}`"
+        icon="mdi-timer-sand"
+        class="cursor-help">
+        <v-tooltip :activator="`[id='hunt-status-waiting-${id}']`">
+          {{ $t('hunts.status.waitingTip') }}
+        </v-tooltip>
+      </v-icon>
+    </template>
     <template v-else-if="status === 'finished'">
       <v-icon
         :id="`hunt-status-finished-${id}`"

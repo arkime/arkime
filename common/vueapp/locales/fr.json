@@ -234,6 +234,8 @@
     "jobSearchTip": "Rechercher ce texte dans les paquets.",
     "jobSearchMissing": "Texte de recherche de chasse requis",
     "createJob": "Créer une tâche de recherche de paquets",
+    "tabPacketHunts": "Chasses de paquets",
+    "queriesFor": "Requêtes périodiques de {user}",
     "createMsgHtml": "La création d'une nouvelle tâche de recherche de paquets recherchera les paquets de <strong>{count}</strong> sessions.",
     "notConfiguredHtml": "Les chasses ne sont pas correctement configurées. Consultez la <a class=\"no-decoration\" href=\"https://arkime.com/faq#hunts-not-working\">FAQ Arkime</a> pour plus d'informations.",
     "selfEnable": "Activez cette fonctionnalité sur la page Utilisateurs en développant votre utilisateur, en décochant la case \"Désactiver la chasse Arkime\", puis en cliquant sur Enregistrer.",
@@ -245,6 +247,9 @@
     "safeRegexHelpTip": "Aide sur la syntaxe d'expression régulière sécurisée.",
     "jobSrc": "rechercher les paquets source",
     "jobDst": "rechercher les paquets destination",
+    "jobLive": "En direct",
+    "jobLiveTip": "Continuer à examiner indéfiniment les nouvelles sessions qui correspondent à la recherche. Une chasse en direct a quelques minutes de retard.",
+    "jobInterval": "Toutes les (minutes)",
     "jobType-raw": "rechercher les paquets bruts",
     "jobType-reassembled": "rechercher les paquets réassemblés",
     "jobUsersTip": "Permettre à ces utilisateurs de visualiser les résultats de cette chasse.",
@@ -304,6 +309,8 @@
       "pausedTip": "En pause",
       "queued": "En file d'attente",
       "queuedTip": "En file d'attente ({count} en file d'attente)",
+      "waiting": "En attente",
+      "waitingTip": "Chasse en direct, à jour et en attente de nouvelles sessions à examiner",
       "finished": "Terminé",
       "finishedTip": "Terminé !"
     },
@@ -316,7 +323,12 @@
     "createTip": "Créer cette recherche",
     "notifying": "Notifie : {notifiers}",
     "and": "et",
-    "errorNode": "(nœud {node})"
+    "errorNode": "(nœud {node})",
+    "liveEvery": "En direct, examine les nouvelles sessions toutes les {interval} minutes.",
+    "liveCaughtUp": "À jour à {time}, prochain examen : {next}.",
+    "liveNow": "maintenant",
+    "raisesDetections": "Génère des détections (gravité : {severity}).",
+    "viewDetections": "Voir les détections"
   },
   "featherprint": {
     "trackedIps": "IP suivies",
@@ -473,7 +485,21 @@
     "errorLoad": "Impossible de charger les détections : {reason}",
     "expand": "Afficher les détails",
     "collapse": "Masquer les détails",
-    "filterByRule": "Afficher les enregistrements de cette règle"
+    "filterByRule": "Afficher les enregistrements de cette règle",
+    "raise": {
+      "enabled": "Générer des détections",
+      "enabledTip": "Générer une détection pour chaque session correspondante. Toute personne pouvant voir les détections les voit, avec ce que cette recherche cible.",
+      "name": "Nom de la règle",
+      "message": "Message",
+      "messagePlaceholder": "Par défaut, le nom de la règle",
+      "scopeTip": "Ce par quoi la page Détections regroupe les enregistrements, chaque session correspondante a toujours son propre enregistrement",
+      "scope-session": "Chaque session",
+      "scope-src": "IP source",
+      "scope-dst": "IP de destination",
+      "scope-pair": "IP source et de destination",
+      "window": "Fenêtre de regroupement (minutes)",
+      "noPermission": "Vous pouvez désactiver ces détections mais pas les modifier"
+    }
   },
   "sessions": {
     "startTime": "Heure de début",
@@ -3266,7 +3292,12 @@
       "userNoAccess": "Cet utilisateur n'a pas accès à cette recherche",
       "unableToRemoveUser": "Impossible de supprimer l'utilisateur",
       "viewMustBeString": "La vue doit être une chaîne",
-      "descriptionMustBeString": "La description doit être une chaîne de caractères"
+      "descriptionMustBeString": "La description doit être une chaîne de caractères",
+      "liveNeedsExpression": "Une chasse en direct nécessite une expression de recherche",
+      "liveBadInterval": "L'intervalle d'une chasse en direct doit être de {min} à 1440 minutes",
+      "liveTooMany": "Il ne peut y avoir que {max} chasses en direct",
+      "liveTooManyForUser": "Vous ne pouvez avoir que {max} chasses en direct",
+      "liveNeedsUpgrade": "Les chasses en direct nécessitent la version {version} de la base de données, exécutez 'db/db.pl <host:port> upgrade'"
     },
     "sessions": {
       "invalidDecodeParam": "Paramètre de décodage invalide",
@@ -3376,6 +3407,10 @@
       "tooManyIds": "Trop d'ids, le maximum est {max}",
       "ipRequired": "IP requise",
       "requestFailed": "Échec de la requête Featherprint : {error}"
+    },
+    "detections": {
+      "raiseNeedsUpgrade": "Générer des détections nécessite la version {version} de la base de données, exécutez 'db/db.pl <host:port> upgrade'",
+      "raiseNotAllowed": "Permission requise pour générer des détections"
     },
     "notifiers": {
       "retrieveFailed": "Erreur lors de la récupération des notificateurs",
