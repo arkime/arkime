@@ -1,4 +1,4 @@
-use Test::More tests => 106;
+use Test::More tests => 108;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -282,12 +282,17 @@ my ($check) = @_;
 
     nextSecond();
     $json = viewerDeleteToken("/api/user/sac-historytest3", $token);
-    waitForHistory("/api/histories?arkimeRegressionUser=anonymous", sub { $_[0]->{recordsFiltered} >= 2 });
+    waitForHistory("/api/histories?arkimeRegressionUser=anonymous&api=/api/user/", sub { $_[0]->{recordsFiltered} >= 2 });
     esGet("/_refresh");
     esGet("/_flush");
 
-# Check history for delete
-    $json = viewerGet("/api/histories?arkimeRegressionUser=anonymous&sortField=timestamp&desc=true");
+# Deleting a history item is itself history
+    $json = viewerGet("/api/histories?arkimeRegressionUser=anonymous&api=/api/history/");
+    cmp_ok ($json->{recordsFiltered}, '>=', 1, "History delete: logged");
+    is ($json->{data}->[0]->{method}, "DELETE", "History delete: method");
+
+# Check history for delete, the history deletes above are anonymous too
+    $json = viewerGet("/api/histories?arkimeRegressionUser=anonymous&api=/api/user/&sortField=timestamp&desc=true");
     is ($json->{recordsFiltered}, 2, "Delete: recordsFiltered");
     $item = $json->{data}->[0];
     is ($item->{api}, "/api/user/sac-historytest3", "Delete: api");

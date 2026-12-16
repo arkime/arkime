@@ -212,6 +212,7 @@ class DetectionAPIs {
         coll.aggregate({ where: DetectionAPIs.buildWhere(req.query, { noSeverity: true }), groupBy: 'event.severity', size: 10, cluster })
       ]);
 
+      res.logCounts?.(found.data.length, found.total, total);
       return res.send({
         success: true,
         recordsTotal: total,

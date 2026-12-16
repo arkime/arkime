@@ -756,6 +756,21 @@ export default {
         query = splitQuery.join('');
       }
 
+      // the detections page keeps its own expression in detExpression, the navbar
+      // carries expression to the session pages where detection fields don't exist
+      if (item.uiPage === 'detections') {
+        const detQuery = { ...qs.parse(query), detExpression: item.expression };
+        delete detQuery.expression;
+        delete detQuery.start;
+        if (item.api?.endsWith('/rules')) { detQuery.detView = 'rules'; }
+        // the page sends the severity sort inverted, severity 1 is the highest
+        if (detQuery.sortField === 'event.severity' && detQuery.desc !== undefined) {
+          detQuery.desc = String(detQuery.desc !== 'true');
+        }
+        this.$router.push({ path: '/detections', query: detQuery });
+        return;
+      }
+
       this.$router.push({
         query: {
           ...qs.parse(query),

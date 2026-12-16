@@ -878,7 +878,8 @@ function historyKeyword (value) {
 }
 
 // esProxy's validateHistoryDoc requires userId, api, method and a numeric timestamp
-function logAction (uiPage) {
+// avoid: more body and query keys to leave out of the history row, like a notifier's secret fields
+function logAction (uiPage, avoid) {
   return (req, res, next) => {
     const log = {
       timestamp: Math.floor(Date.now() / 1000),
@@ -890,8 +891,9 @@ function logAction (uiPage) {
     };
 
     const avoidProps = {
-      password: true, newPassword: true, currentPassword: true, cancelId: true, dashboardPage: true
+      password: true, newPassword: true, currentPassword: true, code: true, cancelId: true, dashboardPage: true
     };
+    for (const key of avoid ?? []) { avoidProps[key] = true; }
 
     // parse query from req.query because query params might only be in body
     // and put into req.query by fillQueryFromBody, so you might not find them
@@ -1662,19 +1664,19 @@ app.get( // get TOTP status endpoint
 
 app.post( // setup TOTP endpoint - generates secret and QR URI
   ['/api/user/totp/setup'],
-  [ArkimeUtil.noCacheJson, checkCookieToken, Auth.getSettingUserDb, User.checkSettingUserAnyRole(['arkimeAdmin', 'cont3xtAdmin', 'wiseAdmin'])],
+  [ArkimeUtil.noCacheJson, checkCookieToken, logAction(), Auth.getSettingUserDb, User.checkSettingUserAnyRole(['arkimeAdmin', 'cont3xtAdmin', 'wiseAdmin'])],
   User.apiSetupTotp
 );
 
 app.post( // confirm TOTP endpoint - verifies code and saves secret
   ['/api/user/totp/confirm'],
-  [ArkimeUtil.noCacheJson, checkCookieToken, Auth.getSettingUserDb, User.checkSettingUserAnyRole(['arkimeAdmin', 'cont3xtAdmin', 'wiseAdmin'])],
+  [ArkimeUtil.noCacheJson, checkCookieToken, logAction(), Auth.getSettingUserDb, User.checkSettingUserAnyRole(['arkimeAdmin', 'cont3xtAdmin', 'wiseAdmin'])],
   User.apiConfirmTotp
 );
 
 app.post( // disable TOTP endpoint
   ['/api/user/totp/disable'],
-  [ArkimeUtil.noCacheJson, checkCookieToken, Auth.getSettingUserDb, User.checkSettingUserAnyRole(['arkimeAdmin', 'cont3xtAdmin', 'wiseAdmin'])],
+  [ArkimeUtil.noCacheJson, checkCookieToken, logAction(), Auth.getSettingUserDb, User.checkSettingUserAnyRole(['arkimeAdmin', 'cont3xtAdmin', 'wiseAdmin'])],
   User.apiDisableTotp
 );
 
@@ -1704,7 +1706,7 @@ app.post( // update user endpoint
 
 app.post( // assign or un-assign role from a user
   '/api/user/:id/assignment',
-  [ArkimeUtil.noCacheJson, checkCookieToken, User.checkAssignableRole],
+  [ArkimeUtil.noCacheJson, checkCookieToken, logAction(), User.checkAssignableRole],
   User.apiUpdateUserRole
 );
 
@@ -1834,13 +1836,13 @@ async function checkDetections (req, res, next) {
 
 app.get( // detections search endpoint
   ['/api/detections'],
-  [checkDetections, ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['webEnabled', 'hideDetections'])],
+  [checkDetections, ArkimeUtil.noCacheJson, recordResponseTime, logAction('detections'), User.checkPermissions(['webEnabled', 'hideDetections'])],
   DetectionAPIs.apiGetDetections
 );
 
 app.get( // detections by rule endpoint
   ['/api/detections/rules'],
-  [checkDetections, ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['webEnabled', 'hideDetections'])],
+  [checkDetections, ArkimeUtil.noCacheJson, recordResponseTime, logAction('detections'), User.checkPermissions(['webEnabled', 'hideDetections'])],
   DetectionAPIs.apiGetDetectionRules
 );
 
@@ -1852,7 +1854,7 @@ app.get( // detections expression values endpoint
 
 app.get( // detection record endpoint
   ['/api/detection/:id'],
-  [checkDetections, ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['webEnabled', 'hideDetections'])],
+  [checkDetections, ArkimeUtil.noCacheJson, recordResponseTime, logAction(), User.checkPermissions(['webEnabled', 'hideDetections'])],
   DetectionAPIs.apiGetDetection
 );
 
@@ -1865,25 +1867,25 @@ app.post( // detections triage endpoint
 // featherprint apis ----------------------------------------------------------
 app.get( // featherprint device record endpoint
   ['/api/featherprint/ip/:ip'],
-  [ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['hideFeatherprint'])],
+  [ArkimeUtil.noCacheJson, recordResponseTime, logAction(), User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiGetIp
 );
 
 app.get( // featherprint device search endpoint
   ['/api/featherprint/search'],
-  [ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['hideFeatherprint'])],
+  [ArkimeUtil.noCacheJson, recordResponseTime, logAction('featherprint'), User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiSearch
 );
 
 app.get( // featherprint device history endpoint
   ['/api/featherprint/history/:ip'],
-  [ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['hideFeatherprint'])],
+  [ArkimeUtil.noCacheJson, recordResponseTime, logAction(), User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiGetHistory
 );
 
 app.get( // featherprint alerts endpoint
   ['/api/featherprint/alerts'],
-  [ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['hideFeatherprint'])],
+  [ArkimeUtil.noCacheJson, recordResponseTime, logAction('featherprint/alerts'), User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiGetAlerts
 );
 
@@ -1901,7 +1903,7 @@ app.post( // featherprint ack many alerts endpoint
 
 app.get( // featherprint on-demand lookup endpoint
   ['/api/featherprint/lookup'],
-  [ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['hideFeatherprint'])],
+  [ArkimeUtil.noCacheJson, recordResponseTime, logAction('featherprint/lookup'), User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiLookup
 );
 
@@ -1938,25 +1940,25 @@ app.get( // notifiers endpoint
 
 app.post( // create notifier endpoint
   ['/api/notifier'],
-  [ArkimeUtil.noCacheJson, Auth.getSettingUserDb, User.checkRole('arkimeAdmin'), checkCookieToken],
+  [ArkimeUtil.noCacheJson, logAction(undefined, ['fields']), Auth.getSettingUserDb, User.checkRole('arkimeAdmin'), checkCookieToken],
   Notifier.apiCreateNotifier
 );
 
 app.put( // update notifier endpoint
   ['/api/notifier/:id'],
-  [ArkimeUtil.noCacheJson, Auth.getSettingUserDb, User.checkRole('arkimeAdmin'), checkCookieToken],
+  [ArkimeUtil.noCacheJson, logAction(undefined, ['fields']), Auth.getSettingUserDb, User.checkRole('arkimeAdmin'), checkCookieToken],
   Notifier.apiUpdateNotifier
 );
 
 app.delete( // delete notifier endpoint
   ['/api/notifier/:id'],
-  [ArkimeUtil.noCacheJson, Auth.getSettingUserDb, User.checkRole('arkimeAdmin'), checkCookieToken],
+  [ArkimeUtil.noCacheJson, logAction(), Auth.getSettingUserDb, User.checkRole('arkimeAdmin'), checkCookieToken],
   Notifier.apiDeleteNotifier
 );
 
 app.post( // test notifier endpoint
   ['/api/notifier/:id/test'],
-  [ArkimeUtil.noCacheJson, getSettingUserCache, User.checkRole('arkimeAdmin'), checkCookieToken],
+  [ArkimeUtil.noCacheJson, logAction(), getSettingUserCache, User.checkRole('arkimeAdmin'), checkCookieToken],
   Notifier.apiTestNotifier
 );
 
@@ -1969,13 +1971,13 @@ app.get( // get banner endpoint
 
 app.put( // update banner endpoint (admin only)
   ['/api/banner'],
-  [ArkimeUtil.noCacheJson, User.checkRole('arkimeAdmin'), checkCookieToken],
+  [ArkimeUtil.noCacheJson, logAction(), User.checkRole('arkimeAdmin'), checkCookieToken],
   Banner.apiUpdateBanner
 );
 
 app.post( // sync banner to all apps endpoint (admin only)
   ['/api/banner/sync'],
-  [ArkimeUtil.noCacheJson, User.checkRole('arkimeAdmin'), checkCookieToken],
+  [ArkimeUtil.noCacheJson, logAction(), User.checkRole('arkimeAdmin'), checkCookieToken],
   Banner.apiSyncBanner
 );
 
@@ -2050,7 +2052,7 @@ app.get( // history expression values endpoint
 
 app.delete( // delete history endpoint
   ['/api/history/:id'],
-  [ArkimeUtil.noCacheJson, checkCookieToken, User.checkRole('arkimeAdmin'), User.checkPermissions(['removeEnabled'])],
+  [ArkimeUtil.noCacheJson, checkCookieToken, User.checkRole('arkimeAdmin'), User.checkPermissions(['removeEnabled']), logAction()],
   HistoryAPIs.deleteHistory
 );
 
@@ -2173,31 +2175,31 @@ app.get( // OpenSearch/Elasticsearch admin settings endpoint
 
 app.post( // set OpenSearch/Elasticsearch admin setting endpoint
   ['/api/esadmin/set'],
-  [ArkimeUtil.noCacheJson, recordResponseTime, checkDbAdmin, checkCookieToken],
+  [ArkimeUtil.noCacheJson, recordResponseTime, logAction(), checkDbAdmin, checkCookieToken],
   StatsAPIs.setESAdminSettings
 );
 
 app.post( // reroute OpenSearch/Elasticsearch admin endpoint
   ['/api/esadmin/reroute'],
-  [ArkimeUtil.noCacheJson, recordResponseTime, checkDbAdmin, checkCookieToken],
+  [ArkimeUtil.noCacheJson, recordResponseTime, logAction(), checkDbAdmin, checkCookieToken],
   StatsAPIs.rerouteES
 );
 
 app.post( // flush OpenSearch/Elasticsearch admin endpoint
   ['/api/esadmin/flush'],
-  [ArkimeUtil.noCacheJson, recordResponseTime, checkDbAdmin, checkCookieToken],
+  [ArkimeUtil.noCacheJson, recordResponseTime, logAction(), checkDbAdmin, checkCookieToken],
   StatsAPIs.flushES
 );
 
 app.post( // unflood OpenSearch/Elasticsearch admin endpoint
   ['/api/esadmin/unflood'],
-  [ArkimeUtil.noCacheJson, recordResponseTime, checkDbAdmin, checkCookieToken],
+  [ArkimeUtil.noCacheJson, recordResponseTime, logAction(), checkDbAdmin, checkCookieToken],
   StatsAPIs.unfloodES
 );
 
 app.post( // clear cache OpenSearch/Elasticsearch admin endpoint
   ['/api/esadmin/clearcache'],
-  [ArkimeUtil.noCacheJson, recordResponseTime, checkDbAdmin, checkCookieToken],
+  [ArkimeUtil.noCacheJson, recordResponseTime, logAction(), checkDbAdmin, checkCookieToken],
   StatsAPIs.clearCacheES
 );
 
