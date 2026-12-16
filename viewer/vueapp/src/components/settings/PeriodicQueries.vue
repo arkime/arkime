@@ -135,7 +135,7 @@ SPDX-License-Identifier: Apache-2.0
                   <span
                     id="newCronQueryTags"
                     class="arkime-input-label cursor-help">
-                    {{ $t('settings.cron.tags') }}<sup>*</sup>
+                    {{ $t('settings.cron.tags') }}<sup v-if="!newCronQueryDetection?.enabled">*</sup>
                     <v-tooltip activator="#newCronQueryTags">
                       {{ $t('settings.cron.tagsTip') }}
                     </v-tooltip>
@@ -235,6 +235,12 @@ SPDX-License-Identifier: Apache-2.0
                 </div>
               </v-col>
             </v-row>
+            <RaiseDetectionSettings
+              class="mb-3"
+              kind="query"
+              id-prefix="newCron"
+              :name-placeholder="newCronQueryName"
+              v-model="newCronQueryDetection" />
             <div class="d-flex">
               <div class="me-3 flex-grow-1 no-wrap">
                 <RoleDropdown
@@ -403,7 +409,7 @@ SPDX-License-Identifier: Apache-2.0
             <span
               class="arkime-input-label cursor-help"
               :id="`queryTags${index}`">
-              {{ $t('settings.cron.tags') }}<sup>*</sup>
+              {{ $t('settings.cron.tags') }}<sup v-if="!query.detection?.enabled">*</sup>
               <v-tooltip :activator="`#queryTags${index}`">
                 {{ $t('settings.cron.tagsTip') }}
               </v-tooltip>
@@ -443,6 +449,14 @@ SPDX-License-Identifier: Apache-2.0
               </v-tooltip>
             </v-btn>
           </div>
+          <RaiseDetectionSettings
+            class="mb-2"
+            kind="query"
+            :id-prefix="`cron${index}`"
+            :name-placeholder="query.name"
+            :disabled="!canEditCronQuery(query)"
+            :model-value="query.detection"
+            @update:model-value="query.detection = $event; cronQueryChanged(query)" />
           <div
             class="arkime-input-group arkime-input-group--fluid mb-2"
             v-if="canEditCronQuery(query)">
@@ -652,6 +666,7 @@ import NotifierDropdown from '@common/NotifierDropdown.vue';
 import TransferResource from '@common/TransferResource.vue';
 import ExpressionAutocompleteInput from '../search/ExpressionAutocompleteInput.vue';
 import BigExpressionModal from '../search/BigExpressionModal.vue';
+import RaiseDetectionSettings from '../detections/RaiseDetectionSettings.vue';
 // utils
 import { timezoneDateString } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
@@ -664,7 +679,8 @@ export default {
     NotifierDropdown,
     TransferResource,
     ExpressionAutocompleteInput,
-    BigExpressionModal
+    BigExpressionModal,
+    RaiseDetectionSettings
   },
   props: {
     userId: {
@@ -688,6 +704,7 @@ export default {
       newCronQueryUsers: '',
       newCronQueryRoles: [],
       newCronQueryEditRoles: [],
+      newCronQueryDetection: { enabled: false },
       seeAll: false,
       transferQuery: undefined,
       showCronModal: false,
@@ -754,6 +771,11 @@ export default {
       }
     }
   },
+  watch: {
+    '$route.query.expression' (expression) {
+      if (expression) { this.newCronQueryExpression = expression; }
+    }
+  },
   mounted () {
     this.getCronQueries();
 
@@ -809,7 +831,7 @@ export default {
         return;
       }
 
-      if (!this.newCronQueryTags || this.newCronQueryTags === '') {
+      if (!this.newCronQueryTags && !this.newCronQueryDetection?.enabled) {
         this.cronQueryFormError = this.$t('settings.cron.tagsEmpty');
         return;
       }
@@ -828,6 +850,10 @@ export default {
         editRoles: this.newCronQueryEditRoles,
         description: this.newCronQueryDescription
       };
+
+      if (this.newCronQueryDetection?.enabled) {
+        data.detection = this.newCronQueryDetection;
+      }
 
       if (this.newCronQueryNotifier && this.newCronQueryNotifier.length > 0) {
         data.notifier = this.newCronQueryNotifier;
@@ -867,6 +893,8 @@ export default {
           if (t !== tlen - 1) { url += '%20%26%26%20'; } // encoded ' && '
         }
         window.open(url, '_blank'); // open in new tab
+      } else if (query.detection?.enabled) {
+        window.open(`sessions?expression=${encodeURIComponent(`detection.rule == query.${query.key}`)}`, '_blank');
       } else {
         this.$emit('display-message', { msg: this.$t('settings.cron.queryNotTagged'), type: 'danger' });
       }
@@ -977,7 +1005,7 @@ export default {
         return;
       }
 
-      if (!query.tags) {
+      if (!query.tags && !query.detection?.enabled) {
         this.$emit('display-message', { msg: this.$t('api.crons.missingTags'), type: 'warning' });
         return;
       }
@@ -1024,6 +1052,7 @@ export default {
       this.newCronQueryExpression = '';
       this.newCronQueryDescription = '';
       this.newCronQueryNotifier = [];
+      this.newCronQueryDetection = { enabled: false };
     }
   }
 };

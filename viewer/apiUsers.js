@@ -21,6 +21,7 @@ class UserAPIs {
     clone.canViewConfig = ViewConfig.allowed(user);
     clone.canAckFeatherprint = user.hasRole(internals.featherprintAckRoles);
     clone.canTriageDetections = user.hasRole(internals.detectionsTriageRoles);
+    clone.canCreateDetections = user.hasRole(internals.detectionsCreateRoles);
 
     // If no settings, use defaults
     if (clone.settings === undefined) { clone.settings = internals.settingDefaults; }

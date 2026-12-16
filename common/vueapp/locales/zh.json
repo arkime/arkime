@@ -234,6 +234,8 @@
     "jobSearchTip": "在数据包中搜索此文本。",
     "jobSearchMissing": "数据包搜索任务搜索文本是必需的",
     "createJob": "创建数据包搜索任务",
+    "tabPacketHunts": "数据包搜索任务",
+    "queriesFor": "{user} 的定期查询",
     "createMsgHtml": "创建一个新的数据包搜索任务将在 <strong>{count}</strong> 个会话中搜索数据包。",
     "notConfiguredHtml": "数据包搜索任务未正确配置。有关详细信息，请参阅 <a class=\"no-decoration\" href=\"https://arkime.com/faq#hunts-not-working\">Arkime 常见问题解答</a>。",
     "selfEnable": "通过在“用户”页面展开您的用户，取消选中“禁用 Arkime 数据包搜索任务”复选框，然后点击“保存”来启用此功能。",
@@ -245,6 +247,9 @@
     "safeRegexHelpTip": "安全正则表达式语法的帮助。",
     "jobSrc": "搜索源数据包",
     "jobDst": "搜索目标数据包",
+    "jobLive": "实时",
+    "jobLiveTip": "持续查看与搜索匹配的新会话，永不停止。实时搜寻会落后几分钟运行。",
+    "jobInterval": "间隔（分钟）",
     "jobType-raw": "搜索原始数据包",
     "jobType-reassembled": "搜索重新组装的数据包",
     "jobUsersTip": "允许这些用户查看此数据包搜索任务的结果。",
@@ -304,6 +309,8 @@
       "pausedTip": "已暂停",
       "queued": "排队中",
       "queuedTip": "排队中 (队列中有 {count} 个)",
+      "waiting": "等待中",
+      "waitingTip": "实时搜寻，已赶上进度，正在等待查看新会话",
       "finished": "已完成",
       "finishedTip": "已完成！"
     },
@@ -316,7 +323,12 @@
     "createTip": "创建此搜寻",
     "notifying": "通知：{notifiers}",
     "and": "和",
-    "errorNode": "（{node} 节点）"
+    "errorNode": "（{node} 节点）",
+    "liveEvery": "实时，每 {interval} 分钟查看一次新会话。",
+    "liveCaughtUp": "已于 {time} 赶上进度，下次查看：{next}。",
+    "liveNow": "现在",
+    "raisesDetections": "产生检测（严重性：{severity}）。",
+    "viewDetections": "查看检测"
   },
   "featherprint": {
     "trackedIps": "跟踪的 IP",
@@ -473,7 +485,21 @@
     "errorLoad": "无法加载检测：{reason}",
     "expand": "显示详情",
     "collapse": "隐藏详情",
-    "filterByRule": "显示此规则的记录"
+    "filterByRule": "显示此规则的记录",
+    "raise": {
+      "enabled": "产生检测",
+      "enabledTip": "为每个匹配的会话产生一条检测。所有能查看检测的人都能看到它们，以及此项搜索的内容。",
+      "name": "规则名称",
+      "message": "消息",
+      "messagePlaceholder": "默认为规则名称",
+      "scopeTip": "检测页面对记录分组的依据，每个匹配的会话仍有自己的记录",
+      "scope-session": "每个会话",
+      "scope-src": "源 IP",
+      "scope-dst": "目标 IP",
+      "scope-pair": "源和目标 IP",
+      "window": "分组窗口（分钟）",
+      "noPermission": "您可以关闭这些检测，但不能更改它们"
+    }
   },
   "sessions": {
     "startTime": "开始时间",
@@ -3266,7 +3292,12 @@
       "userNoAccess": "该用户无权访问此搜寻",
       "unableToRemoveUser": "无法移除用户",
       "viewMustBeString": "视图必须是字符串",
-      "descriptionMustBeString": "描述必须是字符串"
+      "descriptionMustBeString": "描述必须是字符串",
+      "liveNeedsExpression": "实时搜寻需要搜索表达式",
+      "liveBadInterval": "实时搜寻的间隔必须为 {min} 到 1440 分钟",
+      "liveTooMany": "最多只能有 {max} 个实时搜寻",
+      "liveTooManyForUser": "您最多只能有 {max} 个实时搜寻",
+      "liveNeedsUpgrade": "实时搜寻需要数据库版本 {version}，请运行 'db/db.pl <host:port> upgrade'"
     },
     "sessions": {
       "invalidDecodeParam": "无效的解码参数",
@@ -3376,6 +3407,10 @@
       "tooManyIds": "ID 过多，最多 {max} 个",
       "ipRequired": "需要 IP",
       "requestFailed": "Featherprint 请求失败：{error}"
+    },
+    "detections": {
+      "raiseNeedsUpgrade": "产生检测需要数据库版本 {version}，请运行 'db/db.pl <host:port> upgrade'",
+      "raiseNotAllowed": "需要产生检测的权限"
     },
     "notifiers": {
       "retrieveFailed": "获取通知器出错",

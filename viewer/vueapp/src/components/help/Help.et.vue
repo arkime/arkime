@@ -672,7 +672,7 @@ SPDX-License-Identifier: Apache-2.0
             <li>Eemalda andmed, mis puhastab paketid ja/või kustutab SPI andmed (kui sul on andmete eemaldamise õigus).</li>
             <li>Seansside saatmine teise Arkime klastrisse edasiseks analüüsiks (üks üksus iga seadistatud klastri kohta).</li>
             <li>Ekspordi lõikepunkt, mis loendab mitme välja unikaalsed kombinatsioonid ja avab tulemused uuel vahelehel.</li>
-            <li>Loo perioodiline päring, mis avab uuel vahelehel lehe Seaded perioodiliste päringute jaotise.</li>
+            <li>Loo perioodiline päring, mis avab uuel vahelehel lehe Jaht vahelehe Perioodilised päringud.</li>
           </ol>
           Eksportimise, sildistamise, eemaldamise ja saatmise tegevusi saab rakendada avatud seanssidele,
           praegusel lehel nähtavatele seanssidele või kõigile otsingule vastavatele seanssidele.
@@ -1057,7 +1057,9 @@ SPDX-License-Identifier: Apache-2.0
         Jaht
       </h3>
       <p>
-        Leht Jaht võimaldab kasutajatel otsida seansside pakettidest teksti, et leida seda, mis indekseerimisel märkamata jäi.
+        Lehel Jaht on kaks vahelehte, Paketijahid ja Perioodilised päringud. Kasutajad näevad neid, mida nad kasutada saavad:
+        Paketijahid vajab jahiõigust (<code>packetSearch</code>) ja Perioodilised päringud peidab <code>disableCron</code>.
+        Vaheleht Paketijahid võimaldab kasutajatel otsida seansside pakettidest teksti, et leida seda, mis indekseerimisel märkamata jäi.
         Jahi tegemiseks peaks kasutaja esmalt kitsendama oma otsingut lehel Seansid.
         Seejärel tuleb minna vahekaardile Jaht, kus iga uus jaht otsib ainult varem otsitud seansside seest.
         Otsinguriba all kuvab leht Jaht nende seansside arvu, millest otsitakse.
@@ -1083,6 +1085,17 @@ SPDX-License-Identifier: Apache-2.0
         <dd>Rollid, mis saavad tulemusi vaadata.</dd>
         <dt>Kasutajad</dt>
         <dd>Komaga eraldatud loend kasutajatest, kes lisatakse jahile, et nad saaksid tulemusi vaadata.</dd>
+        <dt>Reaalajas</dt>
+        <dd>
+          Otsib lõputult iga mõne minuti järel uusi seansse, mis vastavad otsingule.
+          Reaalajas jaht algab ajavahemiku algusest ja töötab praegusest hetkest mõne minuti võrra tagapool.
+          Kontrollide vahel see ootab ( <v-icon icon="mdi-timer-sand" /> ) ja jääb järjekorda, kuni see peatatakse või tühistatakse.
+        </dd>
+        <dt>Tekita tuvastusi</dt>
+        <dd>
+          Tekitab iga vastanud seansi kohta tuvastuse, kasutades antud nime, tõsidust ja muid seadeid.
+          Kuvatakse, kui andmebaas on uuendatud, ning sisselülitamiseks või muutmiseks on vaja ühte rollidest <code>detectionsCreateRoles</code> (vaikimisi arkimeAdmin).
+        </dd>
       </dl>
       <p>
         Kui jaht on loodud, lisatakse see <strong>jahi tööde järjekorda</strong>. Jahid töötavad ükshaaval ja
@@ -1104,6 +1117,19 @@ SPDX-License-Identifier: Apache-2.0
         Kasutajaid hoiatatakse, kui nad üritavad otsida rohkem kui 100 000 seansist. Tavakasutajad ei saa otsida rohkem kui 1 000 000
         seansist ja administraatorid rohkem kui 10 000 000 seansist (neid väärtusi saab seadistuses muuta).
       </p>
+      <h6 id="periodicQueries">
+        <v-icon icon="mdi-magnify" />&nbsp;
+        Perioodilised päringud
+      </h6>
+      <p>
+        Vahelehel Perioodilised päringud saab kasutaja hallata oma päringuid: neid uuendada, kopeerida, üle anda või kustutada.
+        Samuti saab ta luua uue päringu.
+        <br>
+        Perioodilised päringud saavad vastavaid seansse sildistada või sildistada ja saata teise klastrisse,
+        tekitada iga vastava seansi kohta tuvastuse (vaja on ühte rollidest <code>detectionsCreateRoles</code>, vaikimisi arkimeAdmin)
+        ning teavitada teavitajaid. Päring käivitatakse seansside peal 90-sekundilise viivitusega, et kõik
+        selle seansi uuendused oleksid kindlasti lõpule viidud.
+      </p>
 
       <template v-if="!$constants.DISABLE_DETECTIONS_UI">
         <hr>
@@ -1114,7 +1140,7 @@ SPDX-License-Identifier: Apache-2.0
           Tuvastused
         </h3>
         <p>
-          Tuvastuste leht loetleb tuvastuskirjed, mille on tekitanud reeglifailid, skriptid ja Suricata.
+          Tuvastuste leht loetleb tuvastuskirjed, mille on tekitanud reeglifailid, skriptid, Suricata, jahid ja perioodilised päringud.
           Kirje on ühe reegli üks tuvastus; selle kordused, kuni kirje on veel avatud, suurendavad selle loendurit uute kirjete loomise asemel.
           Leht otsib otsinguribal valitud ajavahemikust.
           Tuvastuste sisselülitamise, näidisreeglite kasutamise või oma reeglite kirjutamise kohta vaata <a href="https://arkime.com/detections">arkime.com/detections</a>.
@@ -1147,6 +1173,10 @@ SPDX-License-Identifier: Apache-2.0
             Triaaž on kõigile ühine ja nõuab ühte rollidest <code>detectionsTriageRoles</code> (vaikimisi arkimeAdmin).
           </dd>
         </dl>
+        <p>
+          Ka jahid ja perioodilised päringud saavad tekitada tuvastusi, reegliga <code>hunt.&lt;id&gt;</code> või <code>query.&lt;id&gt;</code>.
+          Need dateeritakse seansi toimumise ajaga ning jahi või päringu kustutamisel jäävad need alles.
+        </p>
         <p>
           Tuvastusega seanssidel on väljad <code>detection.id</code>, <code>detection.rule</code> ja
           <code>detection.severity</code> ning Arkime lehe armatuurlaud Tuvastused kuvab neid graafikutena.
@@ -1710,18 +1740,6 @@ SPDX-License-Identifier: Apache-2.0
             Lisateavet leiad seadete lehelt.
           </a>
           Otseteede sünkroonimine kõigisse klastritesse võib võtta kuni ühe minuti.
-        </p>
-        <h6>
-          <v-icon icon="mdi-magnify" />&nbsp;
-          Perioodilised päringud
-        </h6>
-        <p>
-          Siin saab kasutaja hallata oma päringuid: neid uuendada, kopeerida, üle anda või kustutada.
-          Samuti saab ta luua uue päringu.
-          <br>
-          Perioodilised päringud saavad vastavaid seansse sildistada või sildistada ja saata teise klastrisse
-          ning teavitada teavitajaid. Päring käivitatakse seansside peal 90-sekundilise viivitusega, et kõik
-          selle seansi uuendused oleksid kindlasti lõpule viidud.
         </p>
         <h6>
           <v-icon icon="mdi-bell" />&nbsp;

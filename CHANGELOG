@@ -100,6 +100,10 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4588 Session fields, the timeline, bar, pie, waffle, tag cloud and icicle charts and the SPI Graph pie, treemap and sankey show a detection.rule's name instead of its id, the id shows on hover and is still what a click searches
   - #4588 Fix the SPI Graph csv export splitting a value with a comma into two columns, and losing its rows after a chart type change or a resize
   - #4589 Featherprint clamps DNS TTLs of 2^31 or more, before they failed the save and stopped the monitor from advancing
+  - #4591 Hunts and periodic queries can raise a detection for each session they match, with their own name, severity, category, message, references, CVEs, MITRE ids and grouping, detectionsCreateRoles (default arkimeAdmin) picks who can turn it on, needs db.pl upgrade
+  - #4591 New Live hunts keep searching new sessions every few minutes until paused or canceled, huntLiveMax (default 20), huntLiveMaxPerUser (default 5) and huntLiveMinInterval (default 1 minute) limit them, needs db.pl upgrade
+  - #4591 Periodic queries that raise detections don't need tags
+  - #4591 Periodic queries moved from Settings to a Periodic Queries tab on the Hunt page, which users see with either the Hunt permission (packetSearch) or periodic queries (not disableCron)
 ## db.pl
   - #4580 db.pl expire deletes detections older than --detections weeks, default 13
   - #4586 New detections indices use best_compression, needs db.pl upgrade

@@ -143,12 +143,16 @@ SPDX-License-Identifier: Apache-2.0
             {{ $t('settings.nav.shortcuts') }}
           </v-tab>
           <v-tab
-            v-if="!multiviewer && !cronDisabled"
+            v-if="!multiviewer && !user?.disableCron"
             value="cron">
             <v-icon
               icon="mdi-magnify"
               class="me-1" />
             {{ $t('settings.nav.cron') }}
+            <v-icon
+              icon="mdi-arrow-right"
+              size="small"
+              class="ms-1" />
           </v-tab>
           <v-tab
             v-has-role="{user:user,roles:'arkimeAdmin'}"
@@ -1435,13 +1439,6 @@ SPDX-License-Identifier: Apache-2.0
           id="graphs"
           v-if="visibleTab === 'graphs'"
           @display-message="displayMessage" />
-
-        <!-- cron query settings -->
-        <PeriodicQueries
-          id="cron"
-          :user-id="userId"
-          @display-message="displayMessage"
-          v-if="visibleTab === 'cron' && !multiviewer && !cronDisabled" />
       </v-col>
     </v-row> <!-- /content -->
   </div> <!-- /settings content -->
@@ -1462,7 +1459,6 @@ import ThemePicker from '@common/ThemePicker.vue';
 import { THEMES, getTheme } from '@common/themes/manifest.js';
 import { registerVuetifyTheme } from '@common/themes/registerVuetifyTheme.js';
 import Utils from '../utils/utils';
-import PeriodicQueries from './PeriodicQueries.vue';
 import Dashboards from './Dashboards.vue';
 import Graphs from './Graphs.vue';
 import { createLayoutService } from '../users/ShareableService';
@@ -1493,7 +1489,6 @@ export default {
     ArkimeFieldTypeahead,
     ThemePicker,
     LayoutEditor,
-    PeriodicQueries,
     Dashboards,
     Graphs,
     Shortcuts,
@@ -1597,9 +1592,6 @@ export default {
     user: function () {
       return this.$store.state.user;
     },
-    cronDisabled: function () {
-      return !!this.user?.disableCron;
-    },
     // Vuetify v-alert accepts: success | info | warning | error.
     // Map Bootstrap-flavored"danger" → Vuetify"error".
     vuetifyMsgType: function () {
@@ -1646,16 +1638,21 @@ export default {
     let tab = window.location.hash;
     if (tab) { // if there is a tab specified and it's a valid tab
       tab = tab.replace(/^#/, '');
-      if (tab === 'general' || tab === 'views' || tab === 'cron' ||
+      if (tab === 'cron') { // periodic queries moved to the Hunt page
+        const { expression, process, userId } = this.$route.query;
+        this.$router.replace({ path: '/hunt', query: { expression, process, userId, tab: 'queries' } });
+        return;
+      }
+      if (tab === 'general' || tab === 'views' ||
         tab === 'col' || tab === 'info' || tab === 'theme' || tab === 'password' ||
         tab === 'spiview' || tab === 'notifiers' || tab === 'shortcuts' ||
         tab === 'dashboards' || tab === 'graphs' || tab === 'totp') {
         this.visibleTab = tab;
       }
 
-      if ((tab === 'password' && this.multiviewer) || (tab === 'cron' && (this.multiviewer || this.cronDisabled)) ||
+      if ((tab === 'password' && this.multiviewer) ||
         (tab === 'totp' && this.multiviewer && !this.hasUsersES)) {
-        // multiviewer user can't change password or configure periodic queries, nor can a disableCron user
+        // multiviewer user can't change password
         this.openView('general');
       }
     }
@@ -1714,6 +1711,10 @@ export default {
     /* exposed page functions ---------------------------------------------- */
     /* opens a specific settings tab */
     openView: function (tabName) {
+      if (tabName === 'cron') { // periodic queries are on the Hunt page
+        this.$router.push({ path: '/hunt', query: { userId: this.userId, tab: 'queries' } });
+        return;
+      }
       this.visibleTab = tabName;
       this.$router.push({
         hash: `#${tabName}`,
@@ -2283,6 +2284,7 @@ export default {
     // remove userId route query parameter so that when a user
     // comes back to this page, they are on their own settings
     if (!this.$route.query.userId) { return; }
+    if (this.$route.path === '/hunt' && this.$route.query.tab === 'queries') { return; } // still that user's periodic queries
     this.$router.replace({
       query: {
         ...this.$route.query,

@@ -182,6 +182,10 @@ export default {
           item.hasPermission = !item.permission ||
             (this.user[item.permission] !== undefined && this.user[item.permission] && !item.reverse) ||
             (this.user[item.permission] === undefined || (!this.user[item.permission] && item.reverse));
+          // the Hunt page also has the periodic queries
+          if (item.link === 'hunt' && !item.hasPermission) {
+            item.hasPermission = !this.user.disableCron && !this.$constants.MULTIVIEWER;
+          }
           item.hasRole = (!item.role || this.user.roles?.includes(item.role)) &&
             (!item.userFlag || !!this.user[item.userFlag]);
         }

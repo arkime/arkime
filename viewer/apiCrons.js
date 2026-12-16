@@ -24,6 +24,7 @@ const Notifier = require('../common/notifier');
 const BuildQuery = require('./buildQuery');
 const ShortcutAPIs = require('./apiShortcuts');
 const DetectionAPIs = require('./apiDetections');
+const DetectionWriter = require('./detectionWriter');
 
 class CronAPIs {
 
@@ -31,6 +32,14 @@ class CronAPIs {
   static #cronRunning = false;
   static isCronRunning () {
     return CronAPIs.#cronRunning;
+  }
+
+  // --------------------------------------------------------------------------
+  static #warned = new Set();
+  static #warnOnce (key, msg) {
+    if (CronAPIs.#warned.has(key)) { return; }
+    CronAPIs.#warned.add(key);
+    console.log(msg);
   }
 
   // --------------------------------------------------------------------------
@@ -202,7 +211,7 @@ class CronAPIs {
     if (!ArkimeUtil.isString(req.body.action)) {
       return res.serverError(403, 'Missing query action', 'api.crons.missingAction');
     }
-    if (!ArkimeUtil.isString(req.body.tags)) {
+    if (!ArkimeUtil.isString(req.body.tags, CronAPIs.#raises(req) ? 0 : 1)) {
       return res.serverError(403, 'Missing query tag(s)', 'api.crons.missingTags');
     }
 
@@ -226,6 +235,9 @@ class CronAPIs {
       return res.serverError(403, 'Users field must be a string', 'api.crons.usersMustBeString');
     }
 
+    const detection = await DetectionAPIs.raiseSettings(req, res);
+    if (detection === false) { return; }
+
     // comma/newline separated value -> array of values
     let users = ArkimeUtil.commaOrNewlineStringToArray(req.body.users || '');
     users = await User.validateUserIds(users);
@@ -244,6 +256,7 @@ class CronAPIs {
         created: Math.floor(Date.now() / 1000)
       }
     };
+    if (detection) { doc.doc.detection = detection; }
 
     // Convert notifier array to comma-separated string for storage
     if (req.body.notifier && req.body.notifier.length > 0) {
@@ -329,7 +342,8 @@ class CronAPIs {
     if (!ArkimeUtil.isString(req.body.action)) {
       return res.serverError(403, 'Missing query action', 'api.crons.missingAction');
     }
-    if (!ArkimeUtil.isString(req.body.tags)) {
+    // Empty tags are checked against the query's detection setting once it's read
+    if (!ArkimeUtil.isString(req.body.tags, 0)) {
       return res.serverError(403, 'Missing query tag(s)', 'api.crons.missingTags');
     }
 
@@ -384,12 +398,19 @@ class CronAPIs {
       if (!cron) {
         return res.serverError(404, 'Unknown resource', 'api.crons.unknownResource');
       }
+      if (!req.body.tags && !CronAPIs.#raises(req, cron)) {
+        return res.serverError(403, 'Missing query tag(s)', 'api.crons.missingTags');
+      }
 
       // the owner or editRoles may have changed since checkResourceAccess read it
       const settingUser = req.settingUser || req.user;
       if (!req.user.hasRole(Auth.appAdminRole) && !(cron.creator && cron.creator === settingUser.userId) && !settingUser.hasRole(cron.editRoles)) {
         return res.serverError(403, 'Permission denied', 'api.users.permissionDenied');
       }
+
+      const detection = await DetectionAPIs.raiseSettings(req, res, cron.detection);
+      if (detection === false) { return; }
+      if (detection) { doc.doc.detection = detection; }
 
       // Only notifiers being added, an editor resaving a cron keeps the ones already on it
       const current = Array.isArray(cron.notifier) ? cron.notifier : ArkimeUtil.isString(cron.notifier) ? cron.notifier.split(',') : [];
@@ -481,6 +502,12 @@ class CronAPIs {
       console.log(`ERROR - ${req.method} /api/cron/%s`, ArkimeUtil.sanitizeStr(key), util.inspect(err, false, 50));
       return res.serverError(500, 'Delete periodic query failed', 'api.crons.deleteFailed');
     }
+  }
+
+  // --------------------------------------------------------------------------
+  static #raises (req, cron) {
+    const d = req.body?.detection ?? cron?.detection;
+    return d?.enabled === true || d?.enabled === 'true';
   }
 
   // --------------------------------------------------------------------------
@@ -610,7 +637,7 @@ class CronAPIs {
           }
 
           await CronAPIs.#sendSessionsListQL(options, ids);
-        } else if (cq.action.indexOf('tag') === 0) {
+        } else if (cq.action.indexOf('tag') === 0 && options.tags) {
           for (i = 0, ilen = hits.length; i < ilen; i++) {
             ids.push(Db.session2Sid(hits[i]));
           }
@@ -625,8 +652,18 @@ class CronAPIs {
               SessionAPIs.addTagsList(tags, list, resolve);
             });
           });
-        } else {
+        } else if (cq.action.indexOf('tag') !== 0) {
           console.log('CRON - Unknown action', cq);
+        }
+
+        if (options.detection) {
+          await DetectionAPIs.raise({
+            kind: 'query',
+            sourceId: options.qid,
+            source: cq,
+            definition: { expression: cq.query },
+            hits: hits.map(hit => ({ sessionId: Db.session2Sid(hit), session: hit._source }))
+          });
         }
 
         if (hits.length > 0) {
@@ -712,9 +749,21 @@ class CronAPIs {
             user,
             cluster,
             saveId: Config.nodeName() + '-' + new Date().getTime().toString(36),
-            tags: cq.tags.replace(/[^-a-zA-Z0-9_:,]/g, ''),
+            tags: (cq.tags ?? '').replace(/[^-a-zA-Z0-9_:,]/g, '').split(',').filter(t => t).join(','),
             qid
           };
+
+          if (cq.detection?.enabled) {
+            const instead = options.tags ? 'it only tags' : 'it does nothing';
+            if (!await DetectionAPIs.raiseSupported()) {
+              CronAPIs.#warnOnce(`raise-${qid}`, `CRON - '${cq.name}' raises detections, which needs database version 92, run 'db/db.pl <host:port> upgrade', ${instead}`);
+            } else if (!DetectionAPIs.canRaise(user)) {
+              CronAPIs.#warnOnce(`raise-${qid}`, `CRON - '${cq.name}' raises detections but its creator '${cq.creator}' isn't in detectionsCreateRoles, ${instead}`);
+            } else {
+              CronAPIs.#warned.delete(`raise-${qid}`);
+              options.detection = true;
+            }
+          }
 
           let shortcuts;
           try { // try to fetch shortcuts
@@ -739,7 +788,7 @@ class CronAPIs {
             from: 0,
             size: 10000000, // >10000 forces searchSessionsIterator to scroll ALL hits in the window (2000/chunk)
             query: { bool: { filter: [{}] } },
-            _source: ['_id', 'node']
+            _source: options.detection ? ['_id', ...DetectionWriter.SESSION_FIELDS] : ['_id', 'node']
           };
 
           try {
@@ -793,12 +842,13 @@ class CronAPIs {
             doc.doc.lastNotified = Math.floor(Date.now() / 1000);
 
             let urlPath = 'sessions?expression=';
-            const tags = options.tags.split(','); // sanitized, cq.tags is raw user input
+            const tags = options.tags ? options.tags.split(',') : []; // sanitized, cq.tags is raw user input
             for (let t = 0, tlen = tags.length; t < tlen; t++) {
               const tag = tags[t];
               urlPath += `tags%20%3D%3D%20${tag}`; // encoded ' == '
               if (t !== tlen - 1) { urlPath += '%20%26%26%20'; } // encoded ' && '
             }
+            if (!tags.length) { urlPath += `detection.rule%20%3D%3D%20query.${encodeURIComponent(qid)}`; }
 
             const message = `
 *${ArkimeUtil.safeStr(cq.name)}* periodic query match alert:

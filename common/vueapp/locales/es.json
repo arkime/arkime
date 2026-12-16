@@ -234,6 +234,8 @@
     "jobSearchTip": "Buscar este texto en paquetes.",
     "jobSearchMissing": "Se requiere el texto de búsqueda de la búsqueda",
     "createJob": "Crear un trabajo de búsqueda de paquetes",
+    "tabPacketHunts": "Búsquedas de paquetes",
+    "queriesFor": "Consultas periódicas de {user}",
     "createMsgHtml": "Al crear un nuevo trabajo de búsqueda de paquetes, se buscarán los paquetes de <strong>{count}</strong> sesiones.",
     "notConfiguredHtml": "Las búsquedas no están configuradas correctamente. Consulta las <a class=\"no-decoration\" href=\"https://arkime.com/faq#hunts-not-working\">Preguntas frecuentes de Arkime</a> para obtener más información.",
     "selfEnable": "Habilita esta función en la página de Usuarios expandiendo tu usuario, desmarcando \"Desactivar búsqueda de Arkime\" y luego haciendo clic en guardar.",
@@ -245,6 +247,9 @@
     "safeRegexHelpTip": "Ayuda con la sintaxis de expresiones regulares seguras.",
     "jobSrc": "buscar paquetes de origen",
     "jobDst": "buscar paquetes de destino",
+    "jobLive": "En vivo",
+    "jobLiveTip": "Seguir revisando las sesiones nuevas que coincidan con la búsqueda, para siempre. Una búsqueda en vivo va unos minutos por detrás.",
+    "jobInterval": "Cada (minutos)",
     "jobType-raw": "buscar paquetes raw",
     "jobType-reassembled": "buscar paquetes reensamblados",
     "jobUsersTip": "Permitir que estos usuarios vean los resultados de esta búsqueda.",
@@ -304,6 +309,8 @@
       "pausedTip": "Pausado",
       "queued": "En cola",
       "queuedTip": "En cola ({count} en la cola)",
+      "waiting": "En espera",
+      "waitingTip": "Búsqueda en vivo, al día y esperando para revisar sesiones nuevas",
       "finished": "Finalizado",
       "finishedTip": "¡Finalizado!"
     },
@@ -316,7 +323,12 @@
     "createTip": "Crear esta búsqueda",
     "notifying": "Notifica a: {notifiers}",
     "and": "y",
-    "errorNode": "(nodo {node})"
+    "errorNode": "(nodo {node})",
+    "liveEvery": "En vivo, revisa las sesiones nuevas cada {interval} minutos.",
+    "liveCaughtUp": "Al día a las {time}, próxima revisión: {next}.",
+    "liveNow": "ahora",
+    "raisesDetections": "Genera detecciones (gravedad: {severity}).",
+    "viewDetections": "Ver detecciones"
   },
   "featherprint": {
     "trackedIps": "IPs rastreadas",
@@ -473,7 +485,21 @@
     "errorLoad": "No se pudieron cargar las detecciones: {reason}",
     "expand": "Mostrar detalles",
     "collapse": "Ocultar detalles",
-    "filterByRule": "Mostrar los registros de esta regla"
+    "filterByRule": "Mostrar los registros de esta regla",
+    "raise": {
+      "enabled": "Generar detecciones",
+      "enabledTip": "Generar una detección por cada sesión coincidente. Todos los que pueden ver las detecciones las ven, junto con lo que esto busca.",
+      "name": "Nombre de la regla",
+      "message": "Mensaje",
+      "messagePlaceholder": "Por defecto, el nombre de la regla",
+      "scopeTip": "Por qué agrupa los registros la página de Detecciones, cada sesión coincidente sigue teniendo su propio registro",
+      "scope-session": "Cada sesión",
+      "scope-src": "IP de origen",
+      "scope-dst": "IP de destino",
+      "scope-pair": "IP de origen y destino",
+      "window": "Ventana de agrupación (minutos)",
+      "noPermission": "Puede desactivar estas detecciones pero no modificarlas"
+    }
   },
   "sessions": {
     "startTime": "Hora de inicio",
@@ -3266,7 +3292,12 @@
       "userNoAccess": "Ese usuario no tiene acceso a esta búsqueda",
       "unableToRemoveUser": "No se puede eliminar al usuario",
       "viewMustBeString": "La vista debe ser una cadena de texto",
-      "descriptionMustBeString": "La descripción debe ser una cadena de texto"
+      "descriptionMustBeString": "La descripción debe ser una cadena de texto",
+      "liveNeedsExpression": "Una búsqueda en vivo necesita una expresión de búsqueda",
+      "liveBadInterval": "El intervalo de una búsqueda en vivo debe ser de {min} a 1440 minutos",
+      "liveTooMany": "Solo puede haber {max} búsquedas en vivo",
+      "liveTooManyForUser": "Solo puede tener {max} búsquedas en vivo",
+      "liveNeedsUpgrade": "Las búsquedas en vivo requieren la versión {version} de la base de datos, ejecute 'db/db.pl <host:port> upgrade'"
     },
     "sessions": {
       "invalidDecodeParam": "Parámetro de decodificación inválido",
@@ -3376,6 +3407,10 @@
       "tooManyIds": "Demasiados ids, el máximo es {max}",
       "ipRequired": "Se requiere una IP",
       "requestFailed": "Falló la solicitud de Featherprint: {error}"
+    },
+    "detections": {
+      "raiseNeedsUpgrade": "Generar detecciones requiere la versión {version} de la base de datos, ejecute 'db/db.pl <host:port> upgrade'",
+      "raiseNotAllowed": "Se necesita permiso para generar detecciones"
     },
     "notifiers": {
       "retrieveFailed": "Error al obtener los notificadores",

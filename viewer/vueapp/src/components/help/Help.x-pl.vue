@@ -672,7 +672,7 @@ SPDX-License-Identifier: Apache-2.0
             <li>Emoveray Ataday, ichwhay ubsscray ethay acketspay andway/orway eletesday ethay SPI ataday (ifway ouyay avehay ataday emovalray ivilegespray).</li>
             <li>Endsay ethay essionssay otay anotherway Arkime usterclay orfay urtherfay analysisway (oneway itemway erpay onfiguredcay usterclay).</li>
             <li>Exportway Intersectionway, ichwhay ountscay ethay uniqueway ombinationscay ofway everalsay ieldsfay andway opensway ethay esultsray inway a ewnay abtay.</li>
-            <li>Eatecray Eriodicpay Ueryqay, ichwhay opensway ethay eriodicpay ueryqay ectionsay ofway ethay Ettingssay agepay inway a ewnay abtay.</li>
+            <li>Eatecray Eriodicpay Ueryqay, ichwhay opensway ethay Eriodicpay Ueriesqay abtay ofway ethay Unthay agepay inway a ewnay abtay.</li>
           </ol>
           Ethay exportway, agtay, emoveray, andway endsay actionsway ancay ebay appliedway otay ethay essionssay ichwhay avehay eenbay openedway,
           ethay essionssay isiblevay onway ethay urrentcay agepay, orway allway ethay essionssay atchingmay ethay earchsay.
@@ -1057,7 +1057,9 @@ SPDX-License-Identifier: Apache-2.0
         Unthay
       </h3>
       <p>
-        Ethay Unthay agepay allowsway usersway otay earchsay ithinway essionsay acketspay orfay exttay, otay indfay atwhay indexingway issedmay.
+        Ethay Unthay agepay ashay otway abstay, Acketpay Untshay andway Eriodicpay Ueriesqay. Usersway eesay ethay onesway eythay ancay useway:
+        Acketpay Untshay eedsnay ethay Unthay ermissionpay (<code>packetSearch</code>), andway Eriodicpay Ueriesqay areway iddenhay byay <code>disableCron</code>.
+        Ethay Acketpay Untshay abtay allowsway usersway otay earchsay ithinway essionsay acketspay orfay exttay, otay indfay atwhay indexingway issedmay.
         Otay erformpay a unthay, usersway ouldshay artstay byay arrowingnay ownday eirthay earchsay onway ethay Essionssay agepay.
         Enthay, itchsway otay ethay Unthay abtay erewhay anyway ewnay unthay illway onlyway earchsay ithinway ethay essionssay earchedsay orfay earlierway.
         Underneathway ethay earchsay arbay, ethay Unthay agepay illway isplayday ethay umbernay ofway essionssay atthay illway ebay earchedsay.
@@ -1083,6 +1085,17 @@ SPDX-License-Identifier: Apache-2.0
         <dd>Ethay olesray atthay ancay iewvay ethay esultsray.</dd>
         <dt>Usersway</dt>
         <dd>A ommacay eparatedsay istlay ofway usersway otay ebay addedway otay ethay unthay osay eythay ancay iewvay ethay esultsray.</dd>
+        <dt>Ivelay</dt>
+        <dd>
+          Eepkay ookinglay atway ewnay essionssay atthay atchmay ethay earchsay, oreverfay, everyway osay anymay inutesmay.
+          A ivelay unthay artsstay atway ethay eginningbay ofway ethay imetay angeray andway unsray a ewfay inutesmay ehindbay ownay.
+          Etweenbay ookslay itway aitsway ( <v-icon icon="mdi-timer-sand" /> ), andway itway aysstay inway ethay ueueqay untilway ausedpay orway anceledcay.
+        </dd>
+        <dt>Aiseray etectionsday</dt>
+        <dd>
+          Aiseray a etectionday orfay eachway atchedmay essionsay, ithway ethay amenay, everitysay andway otherway ettingssay ivengay.
+          Ownshay enwhay ethay atabaseday ashay eenbay upgradedway, andway eedsnay oneway ofway ethay <code>detectionsCreateRoles</code> (efaultday arkimeAdmin) otay urntay onway orway angechay.
+        </dd>
       </dl>
       <p>
         Onceway ethay unthay ashay eenbay eatedcray, itway illway ebay addedway otay ethay <strong>unthay objay ueueqay</strong>. Untshay unray oneway atway a imetay andway
@@ -1104,6 +1117,19 @@ SPDX-License-Identifier: Apache-2.0
         Usersway illway ebay alertedway ifway eythay areway ingtryay otay earchsay orfay oremay anthay 100,000 essionssay. Ormalnay usersway annotcay earchsay oremay anthay 1,000,000
         essionssay, andway adminsway annotcay earchsay oremay anthay 10,000,000 essionssay (esethay aluesvay ancay ebay overwrittenway inway ethay onfigcay).
       </p>
+      <h6 id="periodicQueries">
+        <v-icon icon="mdi-magnify" />&nbsp;
+        Eriodicpay Ueriesqay
+      </h6>
+      <p>
+        Onway ethay Eriodicpay Ueriesqay abtay, a userway ancay anagemay eirthay ueriesqay byay updatingway, opyingcay, ansferringtray, orway eletingday emthay.
+        Eythay ancay alsoway eatecray a ewnay ueryqay.
+        <br>
+        Eriodicpay Ueriesqay ancay agtay ethay essionssay atthay atchmay, orway agtay emthay andway endsay emthay otay anotherway usterclay,
+        aiseray a etectionday orfay eachway essionsay atthay atchesmay (eedsnay oneway ofway ethay <code>detectionsCreateRoles</code>, efaultday arkimeAdmin),
+        andway otifynay otifiersnay. Ethay ueryqay unsray againstway essionssay elayedday byay 90 econdssay otay akemay uresay allway
+        updatesway avehay eenbay ompletedcay orfay atthay essionsay.
+      </p>
 
       <template v-if="!$constants.DISABLE_DETECTIONS_UI">
         <hr>
@@ -1114,7 +1140,7 @@ SPDX-License-Identifier: Apache-2.0
           Etectionsday
         </h3>
         <p>
-          Ethay Etectionsday agepay istslay ethay etectionday ecordsray aisedray byay ulesray ilesfay, iptsscray, andway Uricatasay.
+          Ethay Etectionsday agepay istslay ethay etectionday ecordsray aisedray byay ulesray ilesfay, iptsscray, Uricatasay, untshay, andway eriodicpay ueriesqay.
           A ecordray isway oneway etectionday ofway a uleray; epeatsray ofway itway ilewhay itway isway illstay openway addway otay itsway ountcay insteadway ofway akingmay ewnay ecordsray.
           Ethay agepay earchessay ethay imetay angeray ickedpay inway ethay earchsay arbay.
           Otay urntay etectionsday onway, useway ethay amplesay ulesray, orway itewray ouryay ownway, eesay <a href="https://arkime.com/detections">arkimeway.omcay/etectionsday</a>.
@@ -1147,6 +1173,10 @@ SPDX-License-Identifier: Apache-2.0
             Iagetray isway aredshay byay everyoneway andway eedsnay oneway ofway ethay <code>detectionsTriageRoles</code> (efaultday arkimeAdmin).
           </dd>
         </dl>
+        <p>
+          Untshay andway Eriodicpay Ueriesqay ancay aiseray etectionsday ootay, ithway ethay uleray <code>hunt.&lt;id&gt;</code> orway <code>query.&lt;id&gt;</code>.
+          Eythay areway atedday enwhay ethay essionsay appenedhay, andway eletingday ethay unthay orway ueryqay eepskay emthay.
+        </p>
         <p>
           Essionssay ithway a etectionday avehay ethay <code>detection.id</code>, <code>detection.rule</code>, andway
           <code>detection.severity</code> ieldsfay, andway ethay Etectionsday ashboardday onway ethay Arkime agepay artschay emthay.
@@ -1710,18 +1740,6 @@ SPDX-License-Identifier: Apache-2.0
             Eesay ettingssay orfay oremay informationway.
           </a>
           Ethay ortcutsshay ancay aketay upway otay oneway inutemay otay syncay otay allway ustersclay.
-        </p>
-        <h6>
-          <v-icon icon="mdi-magnify" />&nbsp;
-          Eriodicpay Ueriesqay
-        </h6>
-        <p>
-          Erehay, a userway ancay anagemay eirthay ueriesqay byay updatingway, opyingcay, ansferringtray, orway eletingday emthay.
-          Eythay ancay alsoway eatecray a ewnay ueryqay.
-          <br>
-          Eriodicpay Ueriesqay ancay agtay ethay essionssay atthay atchmay, orway agtay emthay andway endsay emthay otay anotherway usterclay,
-          andway otifynay otifiersnay. Ethay ueryqay unsray againstway essionssay elayedday byay 90 econdssay otay akemay uresay allway
-          updatesway avehay eenbay ompletedcay orfay atthay essionsay.
         </p>
         <h6>
           <v-icon icon="mdi-bell" />&nbsp;

@@ -4,7 +4,21 @@ SPDX-License-Identifier: Apache-2.0
 */
 import { fetchWrapper } from '@common/fetchWrapper.js';
 
+let raiseInfo;
+
 export default {
+  /**
+   * Whether hunts and periodic queries can raise detections, asked once per page load
+   * @returns {Promise<Object>} supported (the database is new enough), allowed (the user can turn it on), severities and scopes
+   */
+  async getRaiseInfo () {
+    raiseInfo ??= fetchWrapper({ url: 'api/detections/raise' }).catch((err) => {
+      raiseInfo = undefined;
+      throw err;
+    });
+    return await raiseInfo;
+  },
+
   /**
    * Gets a page of detection records
    * @param {Object} params The filters, sort and paging of api/detections

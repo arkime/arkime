@@ -140,7 +140,9 @@ ArkimeConfig.loaded(() => {
   internals.uploadRoles = Config.getArray('uploadRoles', 'arkimeUser');
   internals.featherprintAckRoles = Config.getArray('featherprintAckRoles', 'arkimeAdmin');
   internals.detectionsTriageRoles = Config.getArray('detectionsTriageRoles', 'arkimeAdmin');
-  internals.disableDetectionsUI = Config.getBool('disableDetectionsUI', !Config.getBool('detectionsDb', true));
+  internals.detectionsCreateRoles = Config.getArray('detectionsCreateRoles', 'arkimeAdmin');
+  internals.detectionsDb = Config.getBool('detectionsDb', true);
+  internals.disableDetectionsUI = Config.getBool('disableDetectionsUI', !internals.detectionsDb);
   internals.cronTimeout = +Config.get('dbFlushTimeout', 5) + // How long capture holds items
                            60 + // How long before ES reindexes
                            20; // Transmit and extra time

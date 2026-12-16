@@ -306,6 +306,7 @@ class ArkimeDb {
    *     searchScroll(index, query, options, cb), getSession(id, options), updateSession(index, id, doc),
    *     addTagsToSession(index, id, tags), removeTagsFromSession(index, id, tags),
    *     addHuntToSession(index, id, huntId, huntName), removeHuntFromSession(index, id, huntId, huntName),
+   *     addDetectionToSession(index, id, { rule, id, severity }) (optional, for hunts and periodic queries that raise detections),
    *     deleteDocument(index, id, options), numberOfDocuments(index, options), getMinValue(index, field),
    *     getIndices(startTime, stopTime, bounding, rotateIndex, extraIndices), getSessionIndices(),
    *     refreshForNotFoundRetry(index), syncShortcuts(shortcuts), close()
@@ -619,7 +620,7 @@ class ArkimeDb {
   }
 
   // The db.pl schema version a backend that makes its own tables matches
-  static SCHEMA_VERSION = 91;
+  static SCHEMA_VERSION = 92;
 
   // An update field set to this is removed, an undefined one is left alone
   static UNSET = Symbol('ArkimeDb.UNSET');

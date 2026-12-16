@@ -1251,6 +1251,12 @@ Db.removeHuntFromSession = async (index, id, huntId, huntName) => {
   return internals.sessionsImpl.removeHuntFromSession(index, id, huntId, huntName);
 };
 
+// entry is { rule, id, severity } like capture's detection field
+Db.addDetectionToSession = async (index, id, entry) => {
+  if (!internals.sessionsImpl.addDetectionToSession) { throw new Error('This sessions db can\'t add detections to sessions'); }
+  return internals.sessionsImpl.addDetectionToSession(index, id, entry);
+};
+
 /// ///////////////////////////////////////////////////////////////////////////////
 /// / High level functions
 /// ///////////////////////////////////////////////////////////////////////////////

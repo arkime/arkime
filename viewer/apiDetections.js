@@ -19,6 +19,7 @@ const ArkimeUtil = require('../common/arkimeUtil');
 const ArkimeDb = require('../common/arkimeDb');
 const internals = require('./internals');
 const DetectionExpression = require('./detectionExpression');
+const DetectionWriter = require('./detectionWriter');
 
 const SEVERITIES = ['high', 'medium', 'low', 'info'];
 const STATUSES = ['new', 'escalated', 'tuning', 'archived'];
@@ -404,6 +405,134 @@ class DetectionAPIs {
   }
 
   // --------------------------------------------------------------------------
+  // HUNTS AND PERIODIC QUERIES
+  // --------------------------------------------------------------------------
+  static #oldest = { at: 0 };
+  static #warnedOld = new Set();
+
+  /**
+   * Hunts and periodic queries can raise detections, the db is new enough and detectionsDb isn't off
+   * @ignore
+   */
+  static async raiseSupported () {
+    if (!internals.detectionsDb) { return false; }
+    return DetectionAPIs.liveSupported();
+  }
+
+  /**
+   * Live hunts only need the db to be new enough, not detections
+   * @ignore
+   */
+  static async liveSupported () {
+    return (await DetectionAPIs.dbVersion()) >= DetectionWriter.DB_VERSION;
+  }
+
+  /**
+   * A user can turn on detections for a hunt or periodic query, which shows its search and matches to everyone
+   * @ignore
+   */
+  static canRaise (user) {
+    return !!user?.hasRole(internals.detectionsCreateRoles);
+  }
+
+  /**
+   * The detection settings from a hunt or periodic query request, undefined when there are none.
+   * Answers the request with an error and returns false when they aren't allowed.
+   * @ignore
+   */
+  static async raiseSettings (req, res, current) {
+    let settings;
+    try {
+      settings = DetectionWriter.parseSettings(req.body.detection);
+    } catch (err) {
+      res.serverError(403, err.message);
+      return false;
+    }
+    if (settings === undefined) { return undefined; }
+    const supported = await DetectionAPIs.raiseSupported();
+    // Turning them off needs no permission, and a db before 92 can't store the settings
+    if (!settings.enabled) { return supported ? settings : undefined; }
+    if (current?.enabled && canonical(settings) === canonical(current)) { return current; }
+    if (!supported) {
+      res.serverError(503, `Raising detections needs database version ${DetectionWriter.DB_VERSION}, run 'db/db.pl <host:port> upgrade'`, 'api.detections.raiseNeedsUpgrade', { version: DetectionWriter.DB_VERSION });
+      return false;
+    }
+    if (!DetectionAPIs.canRaise(req.user)) {
+      req.user?.logRoleFailure(internals.detectionsCreateRoles);
+      res.serverError(403, 'Need permission to raise detections', 'api.detections.raiseNotAllowed');
+      return false;
+    }
+    return settings;
+  }
+
+  /**
+   * GET - /api/detections/raise
+   *
+   * Whether hunts and periodic queries can raise detections, for their forms.
+   * @name /detections/raise
+   * @returns {boolean} supported - The database is new enough.
+   * @returns {boolean} live - The database is new enough for live hunts, which don't need detections.
+   * @returns {boolean} allowed - The user has one of the detectionsCreateRoles.
+   * @ignore
+   */
+  static async apiRaiseInfo (req, res) {
+    return res.send({ success: true, supported: await DetectionAPIs.raiseSupported(), live: await DetectionAPIs.liveSupported(), allowed: DetectionAPIs.canRaise(req.user), severities: DetectionWriter.SEVERITIES, scopes: DetectionWriter.SCOPES });
+  }
+
+  // The week of the oldest detections index, a record older than it would remake an expired index
+  static async #oldestWeek () {
+    if (Date.now() - DetectionAPIs.#oldest.at < 10 * 60 * 1000) { return DetectionAPIs.#oldest.week; }
+    let week;
+    try {
+      const found = await Db.detections().find({ sort: { 'seen.last': 'asc' }, size: 1, fields: ['seen.last'] });
+      week = found.data[0]?.id?.split('-')[0];
+    } catch (err) {
+      console.log('ERROR - finding the oldest detection', util(err));
+    }
+    DetectionAPIs.#oldest = { at: Date.now(), week };
+    DetectionAPIs.#warnedOld.clear();
+    return week;
+  }
+
+  /**
+   * Raise a detection for each session a hunt or periodic query matched
+   * @param {string} kind - hunt or query
+   * @param {string} sourceId - The hunt's or query's id
+   * @param {object} source - The hunt or query
+   * @param {object} definition - What it searched
+   * @param {object} evidence - What it found
+   * @param {Array} hits - [{ sessionId, session }], session has DetectionWriter.SESSION_FIELDS
+   * @returns {number} how many were raised
+   * @ignore
+   */
+  static async raise ({ kind, sourceId, source, definition, evidence, hits }) {
+    if (!source.detection?.enabled || !hits.length) { return 0; }
+    const oldest = await DetectionAPIs.#oldestWeek();
+    let raised = 0;
+    for (let i = 0; i < hits.length; i += 20) {
+      await Promise.all(hits.slice(i, i + 20).map(async ({ sessionId, session }) => {
+        const record = DetectionWriter.buildRecord({ kind, sourceId, source, definition, evidence, sessionId, session });
+        if (!record) { return; }
+        if (oldest && record.id.split('-')[0] < oldest) {
+          if (!DetectionAPIs.#warnedOld.has(sourceId)) {
+            DetectionAPIs.#warnedOld.add(sourceId);
+            console.log(`DETECTIONS - ${kind} ${sourceId} matched sessions older than the oldest detections index (${oldest}), it raises no detections for them`);
+          }
+          return;
+        }
+        try {
+          await Db.detections().put(record.id, record.doc, { createOnly: true, refresh: false });
+          await Db.addDetectionToSession(Db.sid2Index(sessionId), Db.sid2Id(sessionId), record.entry);
+          raised++;
+        } catch (err) {
+          console.log(`ERROR - raising a ${kind} detection for`, sourceId, util(err));
+        }
+      }));
+    }
+    return raised;
+  }
+
+  // --------------------------------------------------------------------------
   // CENTRAL FORWARDER
   // --------------------------------------------------------------------------
   /**
@@ -683,6 +812,14 @@ class DetectionAPIs {
       DetectionAPIs.#forwarding = false;
     }
   }
+}
+
+function canonical (value) {
+  if (Array.isArray(value)) { return `[${value.map(canonical).join(',')}]`; }
+  if (value !== null && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
 }
 
 function util (err) {

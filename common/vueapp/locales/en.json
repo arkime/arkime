@@ -234,6 +234,8 @@
     "jobSearchTip": "Search for this text in packets.",
     "jobSearchMissing": "Hunt search text required",
     "createJob": "Create a packet search job",
+    "tabPacketHunts": "Packet Hunts",
+    "queriesFor": "Periodic Queries for {user}",
     "createMsgHtml": "Creating a new packet search job will search the packets of <strong>{count}</strong> sessions.",
     "notConfiguredHtml": "Hunts are not configured correctly.  See the <a class=\"no-decoration\" href=\"https://arkime.com/faq#hunts-not-working\">Arkime FAQ</a> for more information.",
     "selfEnable": "Enable this feature on the Users page by expanding your user, unchecking \"Disable Arkime Hunting,\" then clicking save.",
@@ -245,6 +247,9 @@
     "safeRegexHelpTip": "Help with safe regex syntax.",
     "jobSrc": "search src packets",
     "jobDst": "search dst packets",
+    "jobLive": "Live",
+    "jobLiveTip": "Keep looking at new sessions that match the search, forever. A live hunt runs a few minutes behind.",
+    "jobInterval": "Every (minutes)",
     "jobType-raw": "search raw packets",
     "jobType-reassembled": "search reassembled packets",
     "jobUsersTip": "Let these users view the results of this hunt.",
@@ -304,6 +309,8 @@
       "pausedTip": "Paused",
       "queued": "Queued",
       "queuedTip": "Queued (#{count} in the queue)",
+      "waiting": "Waiting",
+      "waitingTip": "Live hunt, caught up and waiting to look at new sessions",
       "finished": "Finished",
       "finishedTip": "Finished!"
     },
@@ -316,7 +323,12 @@
     "createTip": "Create this hunt",
     "notifying": "Notifying: {notifiers}",
     "and": "and",
-    "errorNode": "({node} node)"
+    "errorNode": "({node} node)",
+    "liveEvery": "Live, looks at new sessions every {interval} minutes.",
+    "liveCaughtUp": "Caught up at {time}, next look at {next}.",
+    "liveNow": "now",
+    "raisesDetections": "Raises {severity} detections.",
+    "viewDetections": "View detections"
   },
   "featherprint": {
     "trackedIps": "Tracked IPs",
@@ -473,7 +485,21 @@
     "errorLoad": "Could not load detections: {reason}",
     "expand": "Show details",
     "collapse": "Hide details",
-    "filterByRule": "Show the records for this rule"
+    "filterByRule": "Show the records for this rule",
+    "raise": {
+      "enabled": "Raise detections",
+      "enabledTip": "Raise a detection for each matched session. Everyone who can see detections sees them, with what this searches for.",
+      "name": "Rule Name",
+      "message": "Message",
+      "messagePlaceholder": "Defaults to the rule name",
+      "scopeTip": "What the Detections page groups records by, each matched session still gets its own record",
+      "scope-session": "Each session",
+      "scope-src": "Source IP",
+      "scope-dst": "Destination IP",
+      "scope-pair": "Source and destination IP",
+      "window": "Group window (minutes)",
+      "noPermission": "You can turn these detections off but not change them"
+    }
   },
   "sessions": {
     "startTime": "Start Time",
@@ -3266,7 +3292,12 @@
       "userNoAccess": "That user does not have access to this hunt",
       "unableToRemoveUser": "Unable to remove user",
       "viewMustBeString": "View must be a string",
-      "descriptionMustBeString": "Description must be a string"
+      "descriptionMustBeString": "Description must be a string",
+      "liveNeedsExpression": "A live hunt needs a search expression",
+      "liveBadInterval": "A live hunt's interval must be {min} to 1440 minutes",
+      "liveTooMany": "There can only be {max} live hunts",
+      "liveTooManyForUser": "You can only have {max} live hunts",
+      "liveNeedsUpgrade": "Live hunts need database version {version}, run 'db/db.pl <host:port> upgrade'"
     },
     "sessions": {
       "invalidDecodeParam": "Invalid decode parameter",
@@ -3376,6 +3407,10 @@
       "tooManyIds": "Too many ids, max is {max}",
       "ipRequired": "ip required",
       "requestFailed": "Featherprint request failed: {error}"
+    },
+    "detections": {
+      "raiseNeedsUpgrade": "Raising detections needs database version {version}, run 'db/db.pl <host:port> upgrade'",
+      "raiseNotAllowed": "Need permission to raise detections"
     },
     "notifiers": {
       "retrieveFailed": "Error retrieving notifiers",

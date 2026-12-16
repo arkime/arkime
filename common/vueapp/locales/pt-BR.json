@@ -234,6 +234,8 @@
     "jobSearchTip": "Pesquisar este texto nos pacotes.",
     "jobSearchMissing": "Texto de busca da caça obrigatório",
     "createJob": "Criar um trabalho de busca de pacotes",
+    "tabPacketHunts": "Caças de pacotes",
+    "queriesFor": "Consultas periódicas de {user}",
     "createMsgHtml": "Criar um novo trabalho de busca de pacotes pesquisará os pacotes de <strong>{count}</strong> sessões.",
     "notConfiguredHtml": "As caças não estão configuradas corretamente. Consulte o <a class=\"no-decoration\" href=\"https://arkime.com/faq#hunts-not-working\">FAQ do Arkime</a> para mais informações.",
     "selfEnable": "Habilite este recurso na página de Usuários expandindo seu usuário, desmarcando \"Desabilitar Caça do Arkime\" e clicando em salvar.",
@@ -245,6 +247,9 @@
     "safeRegexHelpTip": "Ajuda com sintaxe de regex segura.",
     "jobSrc": "pesquisar pacotes de origem",
     "jobDst": "pesquisar pacotes de destino",
+    "jobLive": "Ao vivo",
+    "jobLiveTip": "Continuar examinando, indefinidamente, as novas sessões que correspondem à pesquisa. Uma caça ao vivo fica alguns minutos atrás.",
+    "jobInterval": "A cada (minutos)",
     "jobType-raw": "pesquisar pacotes brutos",
     "jobType-reassembled": "pesquisar pacotes remontados",
     "jobUsersTip": "Permitir que estes usuários vejam os resultados desta caça.",
@@ -304,6 +309,8 @@
       "pausedTip": "Pausado",
       "queued": "Na fila",
       "queuedTip": "Na fila (#{count} na fila)",
+      "waiting": "Aguardando",
+      "waitingTip": "Caça ao vivo, em dia e aguardando para examinar novas sessões",
       "finished": "Concluído",
       "finishedTip": "Concluído!"
     },
@@ -316,7 +323,12 @@
     "createTip": "Criar esta caça",
     "notifying": "Notificando: {notifiers}",
     "and": "e",
-    "errorNode": "(nó {node})"
+    "errorNode": "(nó {node})",
+    "liveEvery": "Ao vivo, examina novas sessões a cada {interval} minutos.",
+    "liveCaughtUp": "Em dia às {time}, próximo exame: {next}.",
+    "liveNow": "agora",
+    "raisesDetections": "Gera detecções (severidade: {severity}).",
+    "viewDetections": "Ver detecções"
   },
   "featherprint": {
     "trackedIps": "IPs rastreados",
@@ -473,7 +485,21 @@
     "errorLoad": "Não foi possível carregar as detecções: {reason}",
     "expand": "Mostrar detalhes",
     "collapse": "Ocultar detalhes",
-    "filterByRule": "Mostrar os registros desta regra"
+    "filterByRule": "Mostrar os registros desta regra",
+    "raise": {
+      "enabled": "Gerar detecções",
+      "enabledTip": "Gerar uma detecção para cada sessão correspondente. Todos que podem ver detecções as veem, junto com o que isto pesquisa.",
+      "name": "Nome da regra",
+      "message": "Mensagem",
+      "messagePlaceholder": "Por padrão, o nome da regra",
+      "scopeTip": "Pelo que a página Detecções agrupa os registros, cada sessão correspondente ainda recebe seu próprio registro",
+      "scope-session": "Cada sessão",
+      "scope-src": "IP de origem",
+      "scope-dst": "IP de destino",
+      "scope-pair": "IP de origem e destino",
+      "window": "Janela de agrupamento (minutos)",
+      "noPermission": "Você pode desativar estas detecções, mas não alterá-las"
+    }
   },
   "sessions": {
     "startTime": "Hora de Início",
@@ -3266,7 +3292,12 @@
       "userNoAccess": "Esse usuário não tem acesso a esta caça",
       "unableToRemoveUser": "Não foi possível remover usuário",
       "viewMustBeString": "A visualização deve ser uma string",
-      "descriptionMustBeString": "A descrição deve ser uma string"
+      "descriptionMustBeString": "A descrição deve ser uma string",
+      "liveNeedsExpression": "Uma caça ao vivo precisa de uma expressão de pesquisa",
+      "liveBadInterval": "O intervalo de uma caça ao vivo deve ser de {min} a 1440 minutos",
+      "liveTooMany": "Só pode haver {max} caças ao vivo",
+      "liveTooManyForUser": "Você só pode ter {max} caças ao vivo",
+      "liveNeedsUpgrade": "Caças ao vivo exigem a versão {version} do banco de dados, execute 'db/db.pl <host:port> upgrade'"
     },
     "sessions": {
       "invalidDecodeParam": "Parâmetro de decodificação inválido",
@@ -3376,6 +3407,10 @@
       "tooManyIds": "Ids demais, o máximo é {max}",
       "ipRequired": "IP obrigatório",
       "requestFailed": "A solicitação do Featherprint falhou: {error}"
+    },
+    "detections": {
+      "raiseNeedsUpgrade": "Gerar detecções exige a versão {version} do banco de dados, execute 'db/db.pl <host:port> upgrade'",
+      "raiseNotAllowed": "É necessária permissão para gerar detecções"
     },
     "notifiers": {
       "retrieveFailed": "Erro ao obter os notificadores",
