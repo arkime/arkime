@@ -300,6 +300,7 @@
     "status": {
       "running": "En cours",
       "runningTip": "En cours (vient de démarrer)",
+      "paused": "En pause",
       "pausedTip": "En pause",
       "queued": "En file d'attente",
       "queuedTip": "En file d'attente ({count} en file d'attente)",
@@ -1184,7 +1185,10 @@
     "timeLimitExceeded": "Votre requête ne peut pas dépasser {hours} heures",
     "lastMinutes": "0 dernière minute | Dernière minute | {count} dernières minutes",
     "lastHours": "0 dernière heure | Dernière heure | {count} dernières heures",
-    "lastDays": "0 dernier jour | Dernier jour | {count} derniers jours"
+    "lastDays": "0 dernier jour | Dernier jour | {count} derniers jours",
+    "lastWeeks": "0 dernière semaine | Dernière semaine | {count} dernières semaines",
+    "lastMonths": "0 dernier mois | Dernier mois | {count} derniers mois",
+    "lastYears": "0 dernière année | Dernière année | {count} dernières années"
   },
   "stats": {
     "noResults": "Aucun résultat ne correspond à votre recherche.",

@@ -94,7 +94,9 @@ HASH_VAR(s_, allFiles, TaggerFileHead_t, 101);
 LOCAL  patricia_tree_t *allIps;
 
 /******************************************************************************/
-LOCAL void tagger_process_match(ArkimeSession_t *session, GPtrArray *infos, int matchPos)
+// claimed is a value the traffic names, like an X-Forwarded-For ip, which
+// only gets the tags and fields, not the special ops
+LOCAL void tagger_process_match_claimed(ArkimeSession_t *session, GPtrArray *infos, int matchPos, gboolean claimed)
 {
     uint32_t f, t;
     for (f = 0; f < infos->len; f++) {
@@ -105,8 +107,16 @@ LOCAL void tagger_process_match(ArkimeSession_t *session, GPtrArray *infos, int 
                 arkime_session_add_tag(session, file->tags[t]);
             }
         }
-        arkime_field_ops_run_match(session, &info->ops, matchPos);
+        if (claimed)
+            arkime_field_ops_run_match_claimed(session, &info->ops, matchPos);
+        else
+            arkime_field_ops_run_match(session, &info->ops, matchPos);
     }
+}
+/******************************************************************************/
+LOCAL void tagger_process_match(ArkimeSession_t *session, GPtrArray *infos, int matchPos)
+{
+    tagger_process_match_claimed(session, infos, matchPos, FALSE);
 }
 /******************************************************************************/
 /*
@@ -184,7 +194,7 @@ LOCAL void tagger_plugin_save(ArkimeSession_t *session, int UNUSED(final))
             memcpy(&prefix.add.sin6.s6_addr, ikey, 16);
             cnt = patricia_search_all(allIps, &prefix, 1, nodes);
             for (i = 0; i < cnt; i++) {
-                tagger_process_match(session, ((TaggerIP_t *)(nodes[i]->data))->infos, httpXffField);
+                tagger_process_match_claimed(session, ((TaggerIP_t *)(nodes[i]->data))->infos, httpXffField, TRUE);
             }
         }
     }

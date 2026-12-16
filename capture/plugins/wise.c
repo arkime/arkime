@@ -221,13 +221,23 @@ LOCAL void wise_load_fields()
     free(data);
 }
 /******************************************************************************/
+// An ip that isn't the session's own, like an X-Forwarded-For ip or an ip used
+// as a Host, is claimed by the traffic so doesn't get the special ops
+LOCAL void wise_run_ops(ArkimeSession_t *session, WiseItem_t *wi, int16_t matchPos)
+{
+    if (wi->type == INTEL_TYPE_IP && matchPos != srcIpField && matchPos != dstIpField)
+        arkime_field_ops_run_match_claimed(session, &wi->ops, matchPos);
+    else
+        arkime_field_ops_run_match(session, &wi->ops, matchPos);
+}
+/******************************************************************************/
 LOCAL void wise_session_cmd_cb(ArkimeSession_t *session, gpointer uw1, gpointer uw2)
 {
     WiseItem_t    *wi = uw1;
     int16_t        matchPos = (long)uw2;
 
     if (wi) {
-        arkime_field_ops_run_match(session, &wi->ops, matchPos);
+        wise_run_ops(session, wi, matchPos);
     }
     arkime_session_decr_outstanding(session);
 }
@@ -505,7 +515,7 @@ LOCAL void wise_lookup(ArkimeSession_t *session, char *value, int type, uint16_t
         }
 
         if (wi->loadTime + cacheSecs > currentTime.tv_sec) {
-            arkime_field_ops_run_match(session, &wi->ops, matchPos);
+            wise_run_ops(session, wi, matchPos);
             stats[type][INTEL_STAT_CACHE]++;
             goto cleanup;
         }

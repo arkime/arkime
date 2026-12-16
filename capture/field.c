@@ -1774,7 +1774,7 @@ LOCAL int arkime_field_ops_should_run_int_op(const ArkimeFieldOp_t *op, int valu
     return 0;
 }
 /******************************************************************************/
-void arkime_field_ops_run_match(ArkimeSession_t *session, ArkimeFieldOps_t *ops, int matchPos)
+LOCAL void arkime_field_ops_run_match_special(ArkimeSession_t *session, ArkimeFieldOps_t *ops, int matchPos, gboolean special)
 {
     for (int i = 0; i < ops->num; i++) {
         const ArkimeFieldOp_t *op = &(ops->ops[i]);
@@ -1782,6 +1782,8 @@ void arkime_field_ops_run_match(ArkimeSession_t *session, ArkimeFieldOps_t *ops,
 
         // Special field pos that really are setting a field in sessions
         if (fieldPos < 0) {
+            if (!special)
+                continue;
             switch (fieldPos) {
             case ARKIME_FIELD_SPECIAL_STOP_SPI:
                 if (arkime_field_ops_should_run_int_op(op, session->stopSPI))
@@ -1878,6 +1880,21 @@ void arkime_field_ops_run_match(ArkimeSession_t *session, ArkimeFieldOps_t *ops,
             break;
         }
     }
+}
+/******************************************************************************/
+void arkime_field_ops_run_match(ArkimeSession_t *session, ArkimeFieldOps_t *ops, int matchPos)
+{
+    arkime_field_ops_run_match_special(session, ops, matchPos, TRUE);
+}
+/******************************************************************************/
+/* The match was on a value the traffic claims, like an X-Forwarded-For ip or
+ * an ip used as a Host, so only the tags and fields are added. The special
+ * ops, like _dontSaveSPI or _dropByDst, would let anyone who names a listed
+ * value change how their own session, or others, are saved.
+ */
+void arkime_field_ops_run_match_claimed(ArkimeSession_t *session, ArkimeFieldOps_t *ops, int matchPos)
+{
+    arkime_field_ops_run_match_special(session, ops, matchPos, FALSE);
 }
 /******************************************************************************/
 void arkime_field_ops_run(ArkimeSession_t *session, ArkimeFieldOps_t *ops)

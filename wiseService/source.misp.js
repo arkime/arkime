@@ -7,6 +7,7 @@
 'use strict';
 
 const axios = require('axios');
+const net = require('net');
 const iptrie = require('arkime-iptrie');
 const WISESource = require('./wiseSource.js');
 const ArkimeUtil = require('../common/arkimeUtil');
@@ -224,8 +225,17 @@ class MISPSource extends WISESource {
   // ----------------------------------------------------------------------------
   async #apiLookup (wtype, value, cb) {
     // only do exact matches, urls may have %XX escapes in the path which are
-    // wildcards to MISP so those results are filtered below
+    // wildcards to MISP so those results are filtered below. MISP searches a
+    // CIDR ip value as a range, so only single ips are looked up.
     if (hasMispOperator(value) || (wtype === 'url' ? !/^[^%/]+(\/([^%]|%[0-9a-fA-F]{2})*)?$/.test(value) : value.includes('%'))) {
+      return cb(null, WISESource.emptyResult);
+    }
+    if (wtype === 'ip' && !net.isIP(value)) {
+      return cb(null, WISESource.emptyResult);
+    }
+    // MISP may still return attributes that only partly match, keep the exact ones
+    const wanted = this.#normalize(wtype, value);
+    if (wanted === undefined) {
       return cb(null, WISESource.emptyResult);
     }
 
@@ -242,7 +252,6 @@ class MISPSource extends WISESource {
         values.push(`http://${noSlash}`, `https://${noSlash}`);
       }
     }
-    const wanted = wtype === 'url' ? this.#normalize('url', value) : undefined;
     const body = this.#searchBody(TYPES_BY_WISE[wtype]);
     body.value = values;
     body.limit = this.maxResults;
@@ -255,7 +264,7 @@ class MISPSource extends WISESource {
       let found = false;
       attrs.forEach((a) => {
         if (!a || typeof a !== 'object') { return; }
-        if (wanted !== undefined && !this.#attrMatches(a, 'url', wanted)) { return; }
+        if (!this.#attrMatches(a, wtype, wanted)) { return; }
         MISPSource.#addInfo(info, a);
         found = true;
       });

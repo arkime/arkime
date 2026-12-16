@@ -1,4 +1,4 @@
-use Test::More tests => 75;
+use Test::More tests => 95;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -230,8 +230,48 @@ isnt (timedSystem("$eksBase $podEnv=/tmp/arkime.eks.bad ../capture/capture $Arki
 is (timedSystem("grep -q 'Container credentials request failed 401' $badlog"), 0, "Pod Identity error logged");
 unlink("/tmp/arkime.eks.$_") foreach (keys %eksTokens);
 
-# --- s3Expire (issue #4099): force expire via regressionTests endpoint ---
+# --- A multipart upload S3 doesn't finish is aborted and leaves no files row ---
 my $filesQuery = {where => {name => {'$prefix' => "s3://"}, locked => {'$ne' => 1}}};
+
+sub s3Fault {
+my ($set) = @_;
+    my $url = "http://localhost:4566/_s3_fault";
+    $ArkimeTest::userAgent->delete($url);
+    return from_json($ArkimeTest::userAgent->get($url)->content) if (!defined $set);
+    return from_json($ArkimeTest::userAgent->put("$url?$set")->content);
+}
+
+sub failedUpload {
+my ($name, $fault, $logged) = @_;
+    my $tag = "$name-$value";
+    my $log = "/tmp/arkime.capture.$name.log";
+
+    esGet("/tests2_files/_refresh");
+    my $count = clusterSearch(8124, "files", $filesQuery)->{hits}->{total};
+
+    s3Fault($fault);
+    timedSystem("../capture/capture $ArkimeTest::es -o disablePython=true -c config.test.ini -n s3-test --copy -r pcap/socks-http-pass.pcap --tag $tag --flush > $log 2>&1");
+    my $seen = from_json($ArkimeTest::userAgent->get("http://localhost:4566/_s3_fault")->content);
+    s3Fault();
+
+    is ($seen->{completed}, 0, "$name: no object made");
+    is ($seen->{aborted}, 1, "$name: upload aborted");
+    is (timedSystem("grep -q '$logged' $log"), 0, "$name: logged");
+    esGet("/tests2_files/_refresh");
+    is (clusterSearch(8124, "files", $filesQuery)->{hits}->{total}, $count, "$name: no files row left");
+    my $json = viewerGet2("/sessions.json?date=-1&expression=" . uri_escape("tags=$tag"));
+    cmp_ok ($json->{recordsFiltered}, '>', 0, "$name: sessions still saved");
+}
+
+# A part ETag that would add to the signed complete request is not used
+failedUpload("etagxml", "etag=" . uri_escape('abc</ETag></Part><Part><PartNumber>9</PartNumber><ETag>x'), "Ignoring invalid ETag");
+failedUpload("etaglong", "etag=" . ("a" x 200), "Ignoring invalid ETag");
+
+# S3 refusing the complete request, with an error status or a 200 that carries an error
+failedUpload("complete400", "complete=400", "the complete request was refused");
+failedUpload("complete200", "complete=200", "the complete request was refused");
+
+# --- s3Expire (issue #4099): force expire via regressionTests endpoint ---
 
 esGet("/tests2_files/_refresh");
 my $esjson = clusterSearch(8124, "files", $filesQuery);

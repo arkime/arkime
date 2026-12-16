@@ -1523,6 +1523,9 @@ LOCAL void arkime_config_parse_override_ips(GKeyFile *keyFile)
                 ii->asn = g_strdup(sp + 1);
                 ii->asnLen = strlen(sp + 1);
             } else if (strncmp(values[v], "rir:", 4) == 0) {
+                if (!arkime_db_valid_rir(values[v] + 4)) {
+                    CONFIGEXIT("Value for override-ips rir can only have up to 32 letters, numbers, spaces, - and _ '%s'", values[v] + 4);
+                }
                 ii->rir = g_strdup(values[v] + 4);
             } else if (strncmp(values[v], "tag:", 4) == 0) {
                 if (ii->numtags < 10) {

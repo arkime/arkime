@@ -283,6 +283,14 @@ function toArray (v) {
   return Array.isArray(v) ? v : [v];
 }
 
+// DNS TTLs are 32 bit unsigned but names.ttl is an integer field, a bigger one
+// would fail the write and stop the monitor from advancing
+const MAX_TTL = 2147483647;
+function clampTtl (ttl) {
+  if (typeof ttl !== 'number' || !Number.isFinite(ttl)) { return undefined; }
+  return Math.min(Math.max(Math.trunc(ttl), 0), MAX_TTL);
+}
+
 function firstOf (v) {
   return toArray(v)[0];
 }
@@ -417,7 +425,7 @@ class FeatherprintClassify {
     // answer.ip regardless of who asked.
     for (const a of answers) {
       if (a?.ip === ip && a?.name) {
-        signals.names.push({ name: a.name, source: 'dns', ts, ttl: a.ttl });
+        signals.names.push({ name: a.name, source: 'dns', ts, ttl: clampTtl(a.ttl) });
       }
     }
 
@@ -439,7 +447,7 @@ class FeatherprintClassify {
             signals.services.push({ type, proto: serviceProto(type), port: a.port, ts });
           }
           if (a.srv) { // SRV target is the device's hostname
-            signals.names.push({ name: a.srv, source: 'mdns', ts, ttl: a.ttl });
+            signals.names.push({ name: a.srv, source: 'mdns', ts, ttl: clampTtl(a.ttl) });
           }
         }
       }

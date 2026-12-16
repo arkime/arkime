@@ -17,7 +17,8 @@
  *           and a oneshot search POST to .../search/jobs.
  * URLApi  - GET /urlapi/<value>/<valueBase64>/<valueBase64Url> echoes each
  *           decoded path segment back as JSON so source.urlapi.js placeholder
- *           encoding can be checked. A first segment of "miss" returns 404.
+ *           encoding can be checked. A first segment of "miss" returns 404,
+ *           one starting "slow-" answers after 1.5 seconds.
  * Cont3xt - GET /cont3xt/echo/<value>/<valueBase64>/<valueBase64Url> for the
  *           cont3xt urlapi integration. Same as URLApi plus the X-API-Key
  *           header it was sent and how many times this value was fetched, so
@@ -126,7 +127,10 @@ function handleSplunk (req, res, body) {
     // The source has already substituted %%SEARCHTERM%% into the search, so
     // match any known key that appears in the query string.
     const search = decodeURIComponent((body.match(/(?:^|&)search=([^&]*)/) || [])[1] || '');
-    const rows = SPLUNK_ROWS.filter((r) => search.includes(r.ip));
+    // SPL treats * as a wildcard even inside a quoted value
+    const wildcards = [...search.matchAll(/ip="((?:[^"\\]|\\.)*)"/g)]
+      .map((m) => new RegExp('^' + m[1].replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$'));
+    const rows = SPLUNK_ROWS.filter((r) => search.includes(r.ip) || wildcards.some((w) => w.test(r.ip)));
     log(`SPLUNK oneshot search=${search} -> ${rows.length} row(s)`);
     return send(res, 200, 'application/json', splunkResults(rows));
   }
@@ -159,7 +163,12 @@ function handleURLApi (req, res) {
     res.writeHead(302, { Location: `https://127.0.0.1:${port}/urlapi/redirected-cross` });
     return res.end();
   }
-  return sendJSON(res, { value: segs[0], b64: segs[1], b64url: segs[2], clientCN: clientCN(req) });
+  const body = { value: segs[0], b64: segs[1], b64url: segs[2], clientCN: clientCN(req) };
+  // for the WISE /get concurrency test, a source that takes a while to answer
+  if (segs[0].startsWith('slow-')) {
+    return setTimeout(() => sendJSON(res, body), 1500);
+  }
+  return sendJSON(res, body);
 }
 
 const cont3xtHits = new Map();

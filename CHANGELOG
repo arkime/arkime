@@ -46,6 +46,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4587 WISE --webconfig only allows a new or changed url, host or file path that the trust file lists, /opt/arkime/etc/wise.webconfig.yml or --webconfig-trust <file>, without it localhost and /opt/arkime/etc/wise, see wise.webconfig.yml.sample
   - #4587 WISE --webconfig can't change the auth, users db and sourcePath settings, edit the config file instead
   - #4587 WISE saving a source file from the web page needs the config code
+  - #4589 WISE and tagger ip matches on an X-Forwarded-For ip, and WISE ones on an ip used as an HTTP Host or DNS name, add their tags and fields but no longer run special ops like _dontSaveSPI or _dropByDst, those only run for the session's own ips
 ## Capture/Viewer
   - #4580 New detections: rules files, Sigma rules, Lua and Python scripts, C code and Suricata alerts (unless suricataDetections=false) raise detections, saved to a new weekly detections index, linked to their sessions and searchable with detection.rule and detection.severity, needs db.pl upgrade
   - #4580 Detections can also be written to a local file in Suricata eve or ECS form with detectionsFile, forwarded by the primary viewer to a file, syslog, a webhook or a notifier with the detectionsForward settings (records the db gets more than detectionsForwardLag seconds late, default 60, aren't forwarded, so raise it to ride out longer db outages), and searched across clusters with a multiviewer
@@ -79,6 +80,11 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4583 PsExec, atexec, PetitPotam and other DCE/RPC calls inside SMB now show in the dcerpc fields
   - #4583 New dcerpc.call field with the interface and opnum of each call, like svcctl:12, search it to find that exact call rather than any session with both
   - #4583 Rules can match more certificate fields, like cert.sha256, cert.issuer.cn, cert.subject.cn and cert.remainingDays
+  - #4589 S3 uploads that S3 refuses to complete are now aborted and their files entry removed, before they were listed as if the pcap was saved; part replies with an invalid ETag are refused too
+  - #4589 arkime_update_geo.sh verifies the TLS certificate when it downloads the RIR file, and capture ignores RIR names in the rirFile that aren't up to 32 letters, numbers, spaces, - and _, an override-ips rir: like that is a config error
+  - #4589 A spoofed SCTP INIT can't reset the tags and TSN of an association that is up, even when the other side answers it with an INIT ACK, a restart only takes effect once the restarting side sends the COOKIE ECHO
+  - #4589 SSH only uses the first KEXINIT from each side, repeated ones made capture use a lot of CPU
+  - #4589 capture --copy no longer sends a files update for the file it reads, which failed with a 404 on every run
 ## Viewer
   - #4580 New System checkbox on shortcuts, only an admin can change a system shortcut, capture and the dashboards only use system shortcuts, needs db.pl upgrade, which makes the existing unowned and locked shortcuts system shortcuts
   - #4580 New Detections page to search, group by rule and triage detections, and a Detections dashboard on the Arkime page, detectionsTriageRoles picks who can triage, disableDetectionsUI=true hides them
@@ -93,6 +99,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4586 An expanded detection shows the definition of the rule that raised it, the expression, fields or bpf from its rules file
   - #4588 Session fields, the timeline, bar, pie, waffle, tag cloud and icicle charts and the SPI Graph pie, treemap and sankey show a detection.rule's name instead of its id, the id shows on hover and is still what a click searches
   - #4588 Fix the SPI Graph csv export splitting a value with a comma into two columns, and losing its rows after a chart type change or a resize
+  - #4589 Featherprint clamps DNS TTLs of 2^31 or more, before they failed the save and stopped the monitor from advancing
 ## db.pl
   - #4580 db.pl expire deletes detections older than --detections weeks, default 13
   - #4586 New detections indices use best_compression, needs db.pl upgrade
@@ -103,6 +110,10 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4587 Fix the WISE web page dropping settings and sections it doesn't show, like wiseHost, a source's i18n or [right-click], when saving
   - #4587 A WISE url source sends its headers only to its own url's host, not a urlScrapeRedirect url on another host
   - #4587 make install creates /opt/arkime/etc/wise, the directory the WISE web config trusts by default
+  - #4589 WISE lookups can't reach other data in a source's backend: Splunk skips values with a * wildcard, MISP api mode only looks up single ips and only uses attributes that match the value, urlapi and phpIPAM skip values that would change the request path
+  - #4589 Fix WISE stopping when /get is sent a hashes parameter that isn't a string or list
+  - #4589 WISE /get refuses a body over 1MB or more than 2048 items, and looks up at most 512 items of a request at a time
+  - #4589 The WISE url and urlapi headers settings are hidden on the config page like a password, since they often hold API keys
 
 7.0.0-rc2 2026/12/10
 ## Breaking

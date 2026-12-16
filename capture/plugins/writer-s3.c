@@ -93,6 +93,9 @@ LOCAL  int                    s3CompressionLevel;
 
 LOCAL  int                    inprogress;
 
+// Longest part ETag accepted, S3 uses 32 hex characters
+#define S3_MAX_ETAG_LEN 128
+
 
 LOCAL void writer_s3_flush(SavepcapS3File_t *s3file, gboolean all);
 
@@ -110,6 +113,7 @@ LOCAL uint32_t s3CompressionBlockSize;
 
 
 LOCAL void writer_s3_request(const char *method, const char *path, const char *qs, const uint8_t *data, int len, gboolean specifyStorageClass, ArkimeHttpResponse_cb cb, gpointer uw);
+LOCAL void writer_s3_abort_cb(int code, uint8_t *data, int len, gpointer uw);
 /******************************************************************************/
 LOCAL uint32_t writer_s3_queue_length()
 {
@@ -148,6 +152,18 @@ LOCAL void writer_s3_complete_cb(int code, uint8_t *data, int len, gpointer uw)
     if (config.debug)
         LOG("Complete-Response: %s %d %.*s", file->outputFileName, len, len, data);
 
+    // S3 refused the complete, a 200 can also carry an error, so there is no object.
+    // A failed request or a 5xx is not known either way and is still recorded. So is a 404,
+    // the upload is gone, which is also the answer when a retry follows a complete that worked.
+    if ((code >= 400 && code < 500 && code != 404) || (code == 200 && data && arkime_memstr((const char *)data, len, "<Error>", 7))) {
+        LOG("ERROR - aborting s3 upload of %s, the complete request was refused", file->outputFileName);
+        char qs[1000];
+        snprintf(qs, sizeof(qs), "uploadId=%s", file->uploadId);
+        writer_s3_request("DELETE", file->outputPath, qs, 0, 0, FALSE, writer_s3_abort_cb, file);
+        ARKIME_UNLOCK(fileQ);
+        return;
+    }
+
     uint64_t size = 0;
     switch (compressionMode) {
     case ARKIME_COMPRESSION_NONE:
@@ -182,7 +198,7 @@ LOCAL void writer_s3_complete_cb(int code, uint8_t *data, int len, gpointer uw)
     ARKIME_UNLOCK(fileQ);
 }
 /******************************************************************************/
-// AbortMultipartUpload response - free the file without recording it in the
+// AbortMultipartUpload response - free the file and remove it from the
 // files index since the object doesn't exist in S3
 LOCAL void writer_s3_abort_cb(int code, uint8_t *data, int len, gpointer uw)
 {
@@ -194,6 +210,9 @@ LOCAL void writer_s3_abort_cb(int code, uint8_t *data, int len, gpointer uw)
     if (code < 200 || code >= 300) {
         LOG("Bad Abort Response: %d %s %.*s", code, file->outputFileName, len, data);
     }
+
+    // The files row was made when the file was opened
+    arkime_db_delete_file(file->outputId);
 
     DLL_REMOVE(fs3_, &fileQ, file);
     if (file->uploadId)
@@ -251,13 +270,18 @@ LOCAL void writer_s3_part_cb(int code, uint8_t *data, int len, gpointer uw)
             }
             writer_s3_request("DELETE", file->outputPath, qs, 0, 0, FALSE, writer_s3_abort_cb, file);
         } else {
-            char *buf = arkime_http_get_buffer(1000000);
+            // Room for every part with the longest etag, so this can't run out
+            const int size = 100 + ARRAY_LEN(file->partNumbers) * (70 + S3_MAX_ETAG_LEN);
+            char *buf = arkime_http_get_buffer(size);
             BSB bsb;
 
-            BSB_INIT(bsb, buf, 1000000);
+            BSB_INIT(bsb, buf, size);
             BSB_EXPORT_cstr(bsb, "<CompleteMultipartUpload>\n");
             for (i = 1; i < last; i++) {
-                BSB_EXPORT_sprintf(bsb, "<Part><PartNumber>%d</PartNumber><ETag>%s</ETag></Part>\n", i, file->partNumbers[i]);
+                // The etag was checked when received, escape it anyway since this body is signed
+                char *etag = g_markup_escape_text(file->partNumbers[i], -1);
+                BSB_EXPORT_sprintf(bsb, "<Part><PartNumber>%d</PartNumber><ETag>%s</ETag></Part>\n", i, etag);
+                g_free(etag);
                 g_free(file->partNumbers[i]);
                 file->partNumbers[i] = NULL;
             }
@@ -362,10 +386,29 @@ LOCAL void writer_s3_header_cb(char *url, const char *field, const char *value, 
         return;
 
     g_free(file->partNumbers[pn]); // a response can repeat the etag header
-    if (*value == '"' && valueLen >= 2)
-        file->partNumbers[pn] = g_strndup(value + 1, valueLen - 2);
-    else
-        file->partNumbers[pn] = g_strndup(value, valueLen);
+    file->partNumbers[pn] = NULL;
+
+    while (valueLen > 0 && isspace((unsigned char)value[valueLen - 1]))
+        valueLen--;
+
+    if (valueLen >= 2 && *value == '"' && value[valueLen - 1] == '"') {
+        value++;
+        valueLen -= 2;
+    }
+
+    // The etag goes into the signed complete request, so refuse anything that could change its xml.
+    // Without an etag the part counts as failed and the upload is aborted.
+    gboolean ok = valueLen > 0 && valueLen <= S3_MAX_ETAG_LEN;
+    for (int i = 0; ok && i < valueLen; i++) {
+        if (!g_ascii_isgraph(value[i]) || strchr("<>&\"'", value[i]))
+            ok = FALSE;
+    }
+    if (!ok) {
+        LOG("WARNING - Ignoring invalid ETag for part %d of %s", pn, file->outputFileName);
+        return;
+    }
+
+    file->partNumbers[pn] = g_strndup(value, valueLen);
 
     if (config.debug)
         LOG("Part-Etag: %s %d", file->outputFileName, pn);

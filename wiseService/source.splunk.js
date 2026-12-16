@@ -169,8 +169,9 @@ class SplunkSource extends WISESource {
   async sendResult (key, cb) {
     // Keys are ips/domains/hashes/emails/urls, whitespace or control characters
     // can only be an attempt to add search terms when the query doesn't quote
-    // %%SEARCHTERM%%, so never search for them
-    if (key === '' || /[\s\u0000-\u001f\u007f]/.test(key)) {
+    // %%SEARCHTERM%%, so never search for them. SPL has no escape for the *
+    // wildcard, even inside quotes, so a key with one could match other rows
+    if (key === '' || /[\s\u0000-\u001f\u007f*]/.test(key)) {
       return cb(null, undefined);
     }
 

@@ -54,6 +54,15 @@ class URLApiSource extends WISESource {
       .replace(/{valueBase64}/g, () => encodeURIComponent(b64))
       .replace(/{valueBase64Url}/g, () => b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
 
+    // encodeURIComponent leaves . alone, so a value of . or .. (or one that
+    // completes a dot segment with text next to {value}) would make the url
+    // parser drop path segments and send the keyed request to another path.
+    // %2e is a dot to the parser too.
+    const urlPath = url.replace(/^[^:/?#]+:\/\/[^/?#]*/, '').replace(/[?#].*$/, '');
+    if (urlPath.split('/').some(seg => /^(\.|%2e){1,2}$/i.test(seg))) {
+      return cb(null, undefined);
+    }
+
     axios.get(url, { headers: this.headers, ...this.axiosTls })
       .then((response) => {
         const json = (typeof response.data === 'string') ? JSON.parse(response.data) : response.data;
@@ -88,7 +97,7 @@ exports.initSource = function (api) {
       { name: 'tags', required: false, help: 'Comma separated list of tags to set for matches', regex: '^[-a-z0-9,]+' },
       { name: 'url', kind: 'url', required: true, help: 'The URL to load, {value} is replaced with the url encoded value, {valueBase64} with the base64 (url encoded) value, {valueBase64Url} with the base64url value' },
       { name: 'resultField', required: true, help: 'Field that is required to be in the result' },
-      { name: 'headers', required: false, multiline: ';', help: 'List of headers to send in the URL request' },
+      { name: 'headers', required: false, multiline: ';', password: true, help: 'List of headers to send in the URL request, hidden on the config page since they often hold API keys' },
       ...WISESource.tlsConfigFields
     ]
   });

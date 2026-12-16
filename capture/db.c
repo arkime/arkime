@@ -2304,10 +2304,22 @@ LOCAL void arkime_db_load_geo_asn(const char *name)
     geoASN = asn;
 }
 /******************************************************************************/
+// RIR names are saved without escaping, so only allow up to 32 letters, numbers, spaces, - and _
+gboolean arkime_db_valid_rir(const char *rir)
+{
+    int len = 0;
+    for (; rir[len]; len++) {
+        if (len >= 32 || (!g_ascii_isalnum(rir[len]) && rir[len] != '-' && rir[len] != '_' && rir[len] != ' '))
+            return FALSE;
+    }
+    return len > 0;
+}
+/******************************************************************************/
 LOCAL void arkime_db_load_rir(const char *name)
 {
     FILE *fp;
     char line[1000];
+    int bad = 0;
     if (!(fp = fopen(name, "r"))) {
         CONFIGEXIT("Couldn't open RIR from %s", name);
     }
@@ -2335,9 +2347,13 @@ LOCAL void arkime_db_load_rir(const char *name)
             } else if (*start && cnt == 3) {
                 gchar **parts = g_strsplit(start, ".", 0);
                 if (parts[0] && parts[1] && *parts[1]) {
-                    if (rirs[num])
-                        arkime_free_later(rirs[num], g_free);
-                    rirs[num] = g_ascii_strup(parts[1], -1);
+                    if (arkime_db_valid_rir(parts[1])) {
+                        if (rirs[num])
+                            arkime_free_later(rirs[num], g_free);
+                        rirs[num] = g_ascii_strup(parts[1], -1);
+                    } else {
+                        bad++;
+                    }
                 }
                 g_strfreev(parts);
 
@@ -2349,6 +2365,9 @@ LOCAL void arkime_db_load_rir(const char *name)
         }
     }
     fclose(fp);
+
+    if (bad)
+        LOG("WARNING - Ignored %d lines with an invalid RIR name in %s", bad, name);
 }
 /******************************************************************************/
 LOCAL void arkime_db_free_oui(patricia_tree_t *oui)
@@ -2662,6 +2681,13 @@ void arkime_db_update_file(uint32_t fileid, uint64_t filesize, uint64_t packetsS
     snprintf(fid, sizeof(fid), "%s-%u", config.nodeName, fileid);
     clusterDb->update("files", fid, json, BSB_LENGTH(jbsb), ARKIME_HTTP_PRIORITY_DROPPABLE);
     arkime_http_free_buffer(json);
+}
+/******************************************************************************/
+void arkime_db_delete_file(uint32_t fileid)
+{
+    char fid[200];
+    snprintf(fid, sizeof(fid), "%s-%u", config.nodeName, fileid);
+    clusterDb->del("files", fid);
 }
 /******************************************************************************/
 gboolean arkime_db_file_exists(const char *filename, uint32_t *outputId)

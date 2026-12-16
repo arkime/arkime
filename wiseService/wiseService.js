@@ -1210,7 +1210,13 @@ function processQueryResponse0 (req, res, queries, results) {
 // 40  2   count of fields if md5 unknown
 // 42  L   fields info
 function processQueryResponse2 (req, res, queries, results) {
-  const hashes = Array.isArray(req.query.hashes) ? req.query.hashes : (req.query.hashes || '').split(',');
+  // hashes[a]=b parses as an object, only a string or an array is used
+  let hashes = req.query.hashes;
+  if (ArkimeUtil.isString(hashes)) {
+    hashes = hashes.split(',');
+  } else if (!Array.isArray(hashes)) {
+    hashes = [];
+  }
 
   const sendFields = !hashes.includes(internals.fieldsMd5);
 
@@ -1248,16 +1254,37 @@ function processQueryResponse2 (req, res, queries, results) {
  *                                If one of the hashes matches the current field array, then we don't send the field array.
  * @returns {binary} The encoded results
  */
+// Capture sends at most 512 items in a 64k buffer, these leave plenty of room
+// while keeping one request from using all the memory. All 512 items of a capture
+// request are looked up at once, since a slow source has to finish within the
+// 5 second request timeout.
+const GET_MAX_BYTES = 1024 * 1024;
+const GET_MAX_QUERIES = 2048;
+const GET_CONCURRENCY = 512;
 app.post('/get', function (req, res) {
   let offset = 0;
 
   const buffers = [];
+  let size = 0;
+  let tooLarge = false;
   req.on('data', (chunk) => {
+    if (tooLarge) { return; }
+    size += chunk.length;
+    if (size > GET_MAX_BYTES) {
+      tooLarge = true;
+      buffers.length = 0;
+      res.status(413).set('Connection', 'close').end('Request too large');
+      return;
+    }
     buffers.push(chunk);
   }).once('end', (err) => {
+    if (tooLarge) { return; }
     const queries = [];
     try {
       for (const buf = Buffer.concat(buffers); offset < buf.length;) {
+        if (queries.length >= GET_MAX_QUERIES) {
+          return res.status(413).end('Too many queries');
+        }
         const type = buf[offset];
         offset++;
 
@@ -1290,7 +1317,7 @@ app.post('/get', function (req, res) {
       return res.end('Received malformed packet');
     }
 
-    async.map(queries, (query, cb) => {
+    async.mapLimit(queries, GET_CONCURRENCY, (query, cb) => {
       processQuery(req, query, cb);
     }, (err, results) => {
       if (err || req.timedout) {
