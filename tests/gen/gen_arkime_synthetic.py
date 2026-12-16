@@ -95,6 +95,9 @@ Layout:
   - ntp_ja4n_edges (1 session, a negative poll and one second root delay for JA4N)
   - krb5_rc4_ticket (1 session, a Kerberoasting style TGS exchange whose ticket is rc4-hmac)
   - tls_client_server_hello (1 session, a client whose first record is a ServerHello)
+  - claimed_ip (3 sessions, X-Forwarded-For and Host ips listed in tests/ip.wise, for claimed-ip.t)
+  - sctp_restart (3 sessions, a spoofed INIT, a real restart and a spoofed INIT the server answers)
+  - ssh_kexinit_repeat (1 session, each side sends a second KEXINIT)
 
 Run from the tests directory:  python3 gen/gen_arkime_synthetic.py
 main() shifts every section after the legacy() blob so file timestamps never run backwards
@@ -9584,6 +9587,206 @@ def _max_ts(blob):
     return best
 
 
+def _csum16(data):
+    if len(data) % 2:
+        data += b'\0'
+    s = sum(struct.unpack('>%dH' % (len(data) // 2), data))
+    while s >> 16:
+        s = (s & 0xffff) + (s >> 16)
+    return ~s & 0xffff
+
+
+def _tcp_frame(src, dst, smac, dmac, sport, dport, seq, ack, flags, payload=b'', window=8192):
+    """Ethernet, IPv4 and TCP with checksums, and an MSS option on a SYN like a real stack"""
+    opts = struct.pack('>BBH', 2, 4, 1460) if flags & 0x02 else b''
+    tcp = struct.pack('>HHIIBBHHH', sport, dport, seq, ack, (5 + len(opts) // 4) << 4, flags, window, 0, 0) + opts + payload
+    pseudo = socket.inet_aton(src) + socket.inet_aton(dst) + struct.pack('>BBH', 0, 6, len(tcp))
+    tcp = tcp[:16] + struct.pack('>H', _csum16(pseudo + tcp)) + tcp[18:]
+    ip = struct.pack('>BBHHHBBH4s4s', 0x45, 0, 20 + len(tcp), 1, 0, 64, 6, 0,
+                     socket.inet_aton(src), socket.inet_aton(dst))
+    ip = ip[:10] + struct.pack('>H', _csum16(ip)) + ip[12:]
+    return dmac + smac + struct.pack('>H', 0x0800) + ip + tcp
+
+
+def _records_step(pkts, ts, step):
+    out = b''
+    for p in pkts:
+        sec = int(ts)
+        out += struct.pack('<IIII', sec, int(round((ts - sec) * 1e6)), len(p), len(p)) + p
+        ts += step
+    return out
+
+
+def sec_claimed_ip():
+    # Special ops from a WISE ip list only apply to the session's own ips, for tests/claimed-ip.t.
+    # tests/ip.wise lists 203.0.113.99 and 203.0.113.88 with _dontSaveSPI=1 and tags=claimedwise.
+    #   1. 10.79.0.1:40001 -> 10.79.0.2:80, X-Forwarded-For: 203.0.113.99. The claimed ip gets
+    #      the tag, but not the _dontSaveSPI, so the session is saved
+    #   2. 10.79.0.1:40002 -> 10.79.0.2:80, Host: 203.0.113.99. An ip used as a Host is looked
+    #      up as an ip, the same as above
+    #   3. 203.0.113.88:40003 -> 10.79.0.2:80, the session's own ip is listed, so _dontSaveSPI
+    #      still applies and it isn't saved
+    server = '10.79.0.2'
+    cmac, smac = bytes.fromhex('020000000001'), bytes.fromhex('020000000002')
+
+    def frame(src, dst, sport, dport, seq, ack, flags, payload=b''):
+        if src == server:
+            return _tcp_frame(src, dst, smac, cmac, sport, dport, seq, ack, flags, payload)
+        return _tcp_frame(src, dst, cmac, smac, sport, dport, seq, ack, flags, payload)
+
+    def connection(client, sport, headers, c=1000, s=5000):
+        req = b'GET / HTTP/1.1\r\n' + headers + b'\r\n'
+        rsp = b'HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok'
+        return [frame(client, server, sport, 80, c, 0, 0x02),
+                frame(server, client, 80, sport, s, c + 1, 0x12),
+                frame(client, server, sport, 80, c + 1, s + 1, 0x10),
+                frame(client, server, sport, 80, c + 1, s + 1, 0x18, req),
+                frame(server, client, 80, sport, s + 1, c + 1 + len(req), 0x18, rsp),
+                frame(client, server, sport, 80, c + 1 + len(req), s + 1 + len(rsp), 0x11),
+                frame(server, client, 80, sport, s + 1 + len(rsp), c + 2 + len(req), 0x11),
+                frame(client, server, sport, 80, c + 2 + len(req), s + 2 + len(rsp), 0x10)]
+
+    return _records_step(connection('10.79.0.1', 40001, b'Host: claimed.example\r\nX-Forwarded-For: 203.0.113.99\r\n') +
+                         connection('10.79.0.1', 40002, b'Host: 203.0.113.99\r\n') +
+                         connection('203.0.113.88', 40003, b'Host: real.example\r\n'),
+                         1766100000.0, 0.01)
+
+
+def sec_sctp_restart():
+    # SCTP INIT on an association that is already up, 10.80.0.1 <-> 10.80.0.2:80
+    #   1. :5000, tags 0x11111111/0x22222222, GET /legit. Then a spoofed packet with vtag 0, an
+    #      INIT with a new tag and tsn and a DATA with GET /injected bundled after it. Nobody
+    #      answers it, so it's ignored and GET /legit2 that follows is kept
+    #   2. :5001, GET /before, then a restart: an INIT with tag 0x33333333, an INIT ACK carrying
+    #      that tag, then a COOKIE ECHO with the INIT ACK's tag and GET /after bundled, and a
+    #      COOKIE ACK. GET /after and the reply with the new tags are kept
+    #   3. :5002, GET /legit, then a spoofed INIT the server answers with an INIT ACK, as it does
+    #      for any INIT. No COOKIE ECHO follows, so GET /legit2 and its reply with the original
+    #      tags are still kept
+    A, B = '10.80.0.1', '10.80.0.2'
+    amac, bmac = bytes.fromhex('020000000001'), bytes.fromhex('020000000002')
+
+    table = []
+    for i in range(256):
+        c = i
+        for _ in range(8):
+            c = (c >> 1) ^ 0x82F63B78 if c & 1 else c >> 1
+        table.append(c)
+
+    def crc32c(data):
+        c = 0xFFFFFFFF
+        for b in data:
+            c = table[(c ^ b) & 0xFF] ^ (c >> 8)
+        return c ^ 0xFFFFFFFF
+
+    def chunk(ctype, flags, body):
+        pad = (4 - (len(body) & 3)) & 3
+        return struct.pack('>BBH', ctype, flags, 4 + len(body)) + body + b'\0' * pad
+
+    def init(ctype, itag, tsn):
+        return chunk(ctype, 0, struct.pack('>IIHHI', itag, 65535, 10, 10, tsn))
+
+    def data(tsn, payload):
+        return chunk(0, 0x03, struct.pack('>IHHI', tsn, 0, 0, 0) + payload)
+
+    def cookie_echo(cookie):
+        return chunk(10, 0, cookie)
+
+    def cookie_ack():
+        return chunk(11, 0, b'')
+
+    def sctp(src, dst, sport, dport, vtag, chunks):
+        pkt = struct.pack('>HHII', sport, dport, vtag, 0) + b''.join(chunks)
+        pkt = pkt[:8] + struct.pack('<I', crc32c(pkt)) + pkt[12:]
+        smac, dmac = (amac, bmac) if src == A else (bmac, amac)
+        return _eth_ip(src, dst, smac, dmac, 132, pkt)
+
+    def get(host, path):
+        return b'GET ' + path + b' HTTP/1.1\r\nHost: ' + host + b'\r\n\r\n'
+
+    def ok(code):
+        return b'HTTP/1.1 ' + code + b'\r\nContent-Length: 0\r\n\r\n'
+
+    pa, ta, tb = 5000, 0x11111111, 0x22222222
+    spoofed = [sctp(A, B, pa, 80, 0, [init(1, ta, 100)]),
+               sctp(B, A, 80, pa, ta, [init(2, tb, 500)]),
+               sctp(A, B, pa, 80, tb, [data(100, get(b'legit.example', b'/legit'))]),
+               sctp(B, A, 80, pa, ta, [data(500, ok(b'200 OK'))]),
+               sctp(A, B, pa, 80, 0, [init(1, 0xdeadbeef, 9000), data(9000, get(b'injected.example', b'/injected'))]),
+               sctp(A, B, pa, 80, tb, [data(101, get(b'legit2.example', b'/legit2'))]),
+               sctp(B, A, 80, pa, ta, [data(501, ok(b'404 Nope'))])]
+
+    pa, ta, tb, ta2, tb2 = 5001, 0x11111112, 0x22222223, 0x33333333, 0x44444444
+    restart = [sctp(A, B, pa, 80, 0, [init(1, ta, 100)]),
+               sctp(B, A, 80, pa, ta, [init(2, tb, 500)]),
+               sctp(A, B, pa, 80, tb, [data(100, get(b'before.example', b'/before'))]),
+               sctp(B, A, 80, pa, ta, [data(500, ok(b'200 OK'))]),
+               sctp(A, B, pa, 80, 0, [init(1, ta2, 700)]),
+               sctp(B, A, 80, pa, ta2, [init(2, tb2, 900)]),
+               sctp(A, B, pa, 80, tb2, [cookie_echo(b'cookie-restart!!'), data(700, get(b'after.example', b'/after'))]),
+               sctp(B, A, 80, pa, ta2, [cookie_ack()]),
+               sctp(B, A, 80, pa, ta2, [data(900, ok(b'201 Created'))])]
+
+    pa, ta, tb = 5002, 0x11111113, 0x22222224
+    answered = [sctp(A, B, pa, 80, 0, [init(1, ta, 100)]),
+                sctp(B, A, 80, pa, ta, [init(2, tb, 500)]),
+                sctp(A, B, pa, 80, tb, [data(100, get(b'legit.example', b'/legit'))]),
+                sctp(B, A, 80, pa, ta, [data(500, ok(b'200 OK'))]),
+                sctp(A, B, pa, 80, 0, [init(1, 0xdeadbeef, 9000)]),
+                sctp(B, A, 80, pa, 0xdeadbeef, [init(2, 0x55555555, 7000)]),
+                sctp(A, B, pa, 80, tb, [data(101, get(b'legit2.example', b'/legit2'))]),
+                sctp(B, A, 80, pa, ta, [data(501, ok(b'404 Nope'))])]
+
+    return _records_step(spoofed + restart + answered, 1766200000.0, 0.01)
+
+
+def sec_ssh_kexinit_repeat():
+    # SSH sides that send more than one KEXINIT, 10.81.0.1:40001 -> 10.81.0.2:22. Each side sends
+    # its version line and a KEXINIT, then a second KEXINIT with other names. Only the first
+    # KEXINIT of each side is used, so the negotiated names are curve25519-sha256, ssh-ed25519,
+    # chacha20-poly1305@openssh.com, hmac-sha2-256 and none
+    client, server = '10.81.0.1', '10.81.0.2'
+    cmac, smac = bytes.fromhex('020000000001'), bytes.fromhex('020000000002')
+
+    def frame(src, dst, sport, dport, seq, ack, flags, payload=b''):
+        if src == client:
+            return _tcp_frame(src, dst, cmac, smac, sport, dport, seq, ack, flags, payload, window=65535)
+        return _tcp_frame(src, dst, smac, cmac, sport, dport, seq, ack, flags, payload, window=65535)
+
+    def namelist(names):
+        return struct.pack('>I', len(names)) + names
+
+    def kexinit(kex, hostkey, cipher, mac):
+        body = (bytes([20]) + b'\x11' * 16 + namelist(kex) + namelist(hostkey) + namelist(cipher) + namelist(cipher) +
+                namelist(mac) + namelist(mac) + namelist(b'none') + namelist(b'none') + namelist(b'') + namelist(b'') +
+                b'\0' + struct.pack('>I', 0))
+        pad = 8 - ((5 + len(body)) % 8)
+        if pad < 4:
+            pad += 8
+        return struct.pack('>IB', 1 + len(body) + pad, pad) + body + b'\0' * pad
+
+    first = kexinit(b'curve25519-sha256,diffie-hellman-group14-sha256', b'ssh-ed25519,rsa-sha2-512',
+                    b'chacha20-poly1305@openssh.com,aes256-gcm@openssh.com', b'hmac-sha2-256,hmac-sha2-512')
+    again = kexinit(b'diffie-hellman-group14-sha256', b'rsa-sha2-512', b'aes256-gcm@openssh.com', b'hmac-sha2-512')
+    data = [b'SSH-2.0-OpenSSH_9.6\r\n', first, again]
+
+    sp, c, s = 40001, 1000, 5000
+    pkts = [frame(client, server, sp, 22, c, 0, 0x02),
+            frame(server, client, 22, sp, s, c + 1, 0x12),
+            frame(client, server, sp, 22, c + 1, s + 1, 0x10)]
+    c += 1
+    s += 1
+    for d in data:
+        pkts.append(frame(server, client, 22, sp, s, c, 0x18, d))
+        s += len(d)
+        pkts.append(frame(client, server, sp, 22, c, s, 0x18, d))
+        c += len(d)
+    pkts += [frame(client, server, sp, 22, c, s, 0x11),
+             frame(server, client, 22, sp, s, c + 1, 0x11),
+             frame(client, server, sp, 22, c + 1, s + 1, 0x10)]
+    return _records_step(pkts, 1766300000.0, 0.01)
+
+
 def _after(blob, tmax):
     # Shift a section's records so they start after tmax, keeping their relative spacing.
     # Sections were written with independent clocks; without this the file runs backwards in
@@ -9700,6 +9903,9 @@ def main():
         sec_ntp_ja4n_edges(),
         sec_krb5_rc4_ticket(),
         sec_tls_client_server_hello(),
+        sec_claimed_ip(),
+        sec_sctp_restart(),
+        sec_ssh_kexinit_repeat(),
     ]:
         if isinstance(blob, float):
             # A section moved to another pcap, keep the time it took so the sections after it don't move
