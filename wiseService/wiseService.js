@@ -1022,7 +1022,14 @@ function processQueryResponse0 (req, res, queries, results) {
 // 40  2   count of fields if md5 unknown
 // 42  L   fields info
 function processQueryResponse2 (req, res, queries, results) {
-  const hashes = Array.isArray(req.query.hashes) ? req.query.hashes : (req.query.hashes || '').split(',');
+  // hashes[a]=b parses as an object, only a string or the strings in an array are used
+  const hashesParam = req.query.hashes;
+  let hashes = [];
+  if (typeof hashesParam === 'string') {
+    hashes = hashesParam.split(',');
+  } else if (Array.isArray(hashesParam)) {
+    hashes = hashesParam.filter(h => typeof h === 'string');
+  }
 
   const sendFields = !hashes.includes(internals.fieldsMd5);
 
