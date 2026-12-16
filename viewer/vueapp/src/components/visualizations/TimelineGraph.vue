@@ -9,6 +9,11 @@ SPDX-License-Identifier: Apache-2.0
     <div
       ref="host"
       class="timeline-host" />
+    <!-- the point of the one line under the cursor -->
+    <div
+      v-if="tooltip && tooltip.dot"
+      class="timeline-dot"
+      :style="{left: tooltip.dot.x + 'px', top: tooltip.dot.y + 'px', borderColor: tooltip.dot.color}" />
     <div
       v-if="tooltip"
       class="timeline-tooltip"
@@ -39,6 +44,8 @@ const CAP_START_MERGE_PX = 4;
 // the most capture starts one tooltip lists, a whole cluster restarted at
 // once is a marker for every node in the same few pixels
 const CAP_START_TIP_MAX = 5;
+// the cursor this many css pixels from a line or less is over that line
+const LINE_HIT_PX = 6;
 
 // a color with an alpha, for '#rrggbb' and d3's 'rgb(r, g, b)' (anything
 // else is drawn as is)
@@ -568,6 +575,8 @@ export default {
         data = [data[0], ...cumulative.slice().reverse()];
         drawDefs = defs.slice().reverse();
       }
+      // a stacked plot draws the series in reverse, back to front
+      this.drawnReversed = drawDefs !== defs;
 
       const isBars = this.seriesType === 'bars';
       const isArea = this.seriesType === 'area';
@@ -669,7 +678,9 @@ export default {
           setCursor: [(u) => {
             if (u.cursor.left == null || u.cursor.left < 0) {
               this.tooltip = null;
+              return;
             }
+            this.updateTooltip(u, u.cursor.idx);
           }]
         },
         cursor: {
@@ -682,11 +693,7 @@ export default {
           // The default cursor dot defaults to the series color, which
           // disappears against the bar of the same color. Hide it — the
           // tooltip carries the same info plus more context.
-          points: { show: false },
-          dataIdx: (u, seriesIdx, hoveredIdx) => {
-            this.updateTooltip(u, seriesIdx, hoveredIdx);
-            return hoveredIdx;
-          }
+          points: { show: false }
         },
         select: { show: true }
       };
@@ -694,12 +701,12 @@ export default {
       this.plot = new uPlot(opts, data, host);
     },
     /**
-     * Replicate Flot's hover tooltip. For multi-series stacked types, label
-     * Src/Dst by seriesIdx. Show "<value> <type> out of <total> filtered
-     * <type> on <date>". A capture-restart marker under the cursor adds
-     * its restart message.
+     * The hover tooltip: every series' value at that time, then the date,
+     * and the capture restarts and annotations under the cursor. Over a line
+     * (or a bar, or a stacked band) that series' row is highlighted and a
+     * line gets a dot on its point.
      */
-    updateTooltip (u, seriesIdx, dataIdx) {
+    updateTooltip (u, dataIdx) {
       const overEl = u.over;
       const rect = overEl.getBoundingClientRect();
       const hostRect = this.$refs.host.getBoundingClientRect();
@@ -710,50 +717,73 @@ export default {
         return;
       }
 
-      const xRel = rect.left - hostRect.left + cursorX;
+      // the tooltip and dot are placed in the graph's padding box, which the
+      // host sits inside of
+      const graphRect = this.$el.getBoundingClientRect();
+      const offX = rect.left - graphRect.left;
+      const offY = rect.top - graphRect.top;
+      const xRel = offX + cursorX;
       const flipX = xRel + 12 > hostRect.width * 0.6;
       // the capture starts and annotations here, shown alone or under the values
       const annLines = [...this.capStartLines(cursorX), ...this.annotationLines(u, cursorX)];
-      const show = (lines) => {
+      const show = (lines, dot = null) => {
         this.tooltip = {
           x: flipX ? xRel - 12 : xRel + 12,
-          y: rect.top - hostRect.top + cursorY - 28,
+          y: offY + cursorY - 28,
           flipX,
+          dot,
           html: `<div class="graph-tooltip-inner">${lines.join('<br>')}</div>`
         };
       };
 
-      if (dataIdx == null || seriesIdx == null || seriesIdx === 0) {
+      if (dataIdx == null) {
         if (annLines.length) { show(annLines); return; }
         this.tooltip = null;
         return;
       }
 
       const defs = this.seriesDefsFor(this.graphType);
-      const ts = u.data[0][dataIdx] * 1000;
-      const dateStr = timezoneDateString(ts, this.timezone, false);
+      const dateOf = (idx) => this.escapeHtml(timezoneDateString(u.data[0][idx] * 1000, this.timezone, false));
 
-      // Compact format: per-series value chips on one row, date on the
-      // next. For multi-series (src/dst, client/server) each chip is
-      // colored to match its bar.
-      const chips = [];
-      defs.forEach((def, i) => {
+      // a series' value here, null when it has none (or, split, an empty
+      // bucket that would only crowd the tooltip)
+      const valueText = (i, idx = dataIdx) => {
         // a stacked plot holds running totals; the raw values are kept aside
         // (a percent plot keeps the shares in ys and the values in raw)
-        const v = this.stack ? (this.stack.raw || this.stack.ys)[i]?.[dataIdx] : u.data[i + 1]?.[dataIdx];
-        if (v == null) return;
-        // an empty bucket of a split series would only crowd the tooltip
-        if (this.seriesDefs && v === 0) return;
+        const v = this.stack ? (this.stack.raw || this.stack.ys)[i]?.[idx] : u.data[i + 1]?.[idx];
+        if (v == null || (this.seriesDefs && v === 0)) { return null; }
         let valStr = commaString(Math.round(v * 100) / 100);
-        if (this.stack?.raw) { valStr += ` (${Math.round(this.stack.ys[i][dataIdx] * 10) / 10}%)`; }
-        if (defs.length > 1) {
-          // the composite src/dst labels shorten to their short name; a split
-          // value is shown whole
-          const label = this.seriesDefs ? def.label : (def.short || def.label);
-          chips.push(`<span style="color:${def.color}">${this.escapeHtml(label)}</span> <strong>${valStr}</strong>`);
-        } else {
-          chips.push(`<strong>${valStr}</strong>`);
-        }
+        if (this.stack?.raw) { valStr += ` (${Math.round(this.stack.ys[i][idx] * 10) / 10}%)`; }
+        return valStr;
+      };
+      // a series' value with a swatch of its color and its label; the
+      // composite src/dst labels shorten to their short name, a split value
+      // is shown whole; the series under the cursor is highlighted
+      const chip = (i, valStr, hot) => {
+        const cls = hot ? ' class="tt-hit"' : '';
+        if (defs.length === 1) { return `<strong${cls}>${valStr}</strong>`; }
+        const def = defs[i];
+        const label = this.seriesDefs ? def.label : (def.short || def.label);
+        return `<span${cls}><span class="tt-swatch" style="background:${def.color}"></span>${this.escapeHtml(label)} <strong>${valStr}</strong></span>`;
+      };
+
+      // the series under the cursor gets a dot on its point and its row
+      // highlighted; a line hit is of its own bucket, the one its dot is on,
+      // so the whole list is of that bucket
+      const hit = this.hitSeries(u, dataIdx);
+      let hitDef = null;
+      let hitDot = null;
+      let at = dataIdx;
+      if (hit) {
+        hitDef = this.drawnReversed ? defs.length - hit.drawn : hit.drawn - 1;
+        at = hit.idx ?? dataIdx;
+        if (hit.dot) { hitDot = { x: offX + hit.dot.x, y: offY + hit.dot.y, color: defs[hitDef].color }; }
+      }
+
+      const chips = [];
+      defs.forEach((def, i) => {
+        const valStr = valueText(i, at);
+        if (valStr != null) { chips.push(chip(i, valStr, i === hitDef)); }
       });
       if (!chips.length) {
         if (annLines.length) { show(annLines); return; }
@@ -762,7 +792,87 @@ export default {
       }
       // a split timeline lists one series per line; the composite pair fits
       // on one; the annotations here follow
-      show([chips.join(this.seriesDefs ? '<br>' : ' · '), this.escapeHtml(dateStr), ...annLines]);
+      show([chips.join(this.seriesDefs ? '<br>' : ' · '), dateOf(at), ...annLines], hitDot);
+    },
+    /**
+     * The drawn series (1-based) under the cursor, { drawn, idx, dot } with
+     * idx the bucket (dataIdx when absent) and dot the css px of its point
+     * for a line, or null over the space
+     * between them. A bar, or a band of a stacked area, is under the cursor
+     * when it covers it (the frontmost one: drawn last); a line when it
+     * passes within LINE_HIT_PX of it (the nearest one). An empty bucket of
+     * several series is never hit: they all lie along the bottom.
+     */
+    hitSeries (u, dataIdx) {
+      const n = u.data.length - 1;
+      const xs = u.data[0];
+      const { left, top: cy } = u.cursor;
+      const base = u.valToPos(0, 'y');
+      const usable = (i) => u.data[i][dataIdx] != null && (n === 1 || u.data[i][dataIdx] !== 0);
+
+      if (this.seriesType === 'bars') {
+        // the bar spans 60% of the gap to its nearest neighbor (uPlot's
+        // default bar size), centered on its time
+        const x = u.valToPos(xs[dataIdx], 'x');
+        const gaps = [xs[dataIdx - 1], xs[dataIdx + 1]].filter(v => v != null).map(v => Math.abs(u.valToPos(v, 'x') - x));
+        const half = (gaps.length ? Math.min(...gaps) : u.over.clientWidth) * 0.3;
+        if (Math.abs(left - x) > Math.max(half, 1)) { return null; }
+        for (let i = n; i >= 1; i--) {
+          if (usable(i) && cy >= u.valToPos(u.data[i][dataIdx], 'y') && cy <= base) { return { drawn: i }; }
+        }
+        return null;
+      }
+
+      // where each line crosses the cursor's x, along the straight segment
+      // between the buckets on either side of it (in pixels, so a log axis
+      // follows the drawn line too)
+      let j = dataIdx;
+      if (j > 0 && u.valToPos(xs[j], 'x') > left) { j--; }
+      const k = Math.min(j + 1, xs.length - 1);
+      const xj = u.valToPos(xs[j], 'x');
+      const xk = u.valToPos(xs[k], 'x');
+      const t = xk === xj ? 0 : Math.min(1, Math.max(0, (left - xj) / (xk - xj)));
+      const yAt = (i) => {
+        const a = u.data[i][j];
+        const b = u.data[i][k];
+        if (a == null || b == null) { return null; }
+        const ya = u.valToPos(a, 'y');
+        return ya + (u.valToPos(b, 'y') - ya) * t;
+      };
+      const dotOf = (i) => ({ x: u.valToPos(xs[dataIdx], 'x'), y: u.valToPos(u.data[i][dataIdx], 'y') });
+
+      if (this.seriesType === 'area' && this.drawnReversed) {
+        for (let i = n; i >= 1; i--) {
+          const y = yAt(i);
+          if (y != null && usable(i) && cy >= y && cy <= base) { return { drawn: i, dot: dotOf(i) }; }
+        }
+        return null;
+      }
+
+      // the nearest line within LINE_HIT_PX, measured to the segments drawn
+      // between the buckets around the cursor (so the steep side of a spike
+      // counts too); its point is the end of that segment nearer the cursor
+      const px = (i, m) => (u.data[i][m] == null ? null : { x: u.valToPos(xs[m], 'x'), y: u.valToPos(u.data[i][m], 'y') });
+      let best = null;
+      let bestDist = LINE_HIT_PX;
+      for (let i = 1; i <= n; i++) {
+        for (let m = Math.max(0, dataIdx - 2); m <= Math.min(xs.length - 2, dataIdx + 1); m++) {
+          const p = px(i, m);
+          const q = px(i, m + 1);
+          if (!p || !q) { continue; }
+          const dx = q.x - p.x;
+          const dy = q.y - p.y;
+          const len2 = dx * dx + dy * dy;
+          const f = len2 ? Math.min(1, Math.max(0, ((left - p.x) * dx + (cy - p.y) * dy) / len2)) : 0;
+          const dist = Math.hypot(left - (p.x + f * dx), cy - (p.y + f * dy));
+          if (dist > bestDist) { continue; }
+          const idx = f < 0.5 ? m : m + 1;
+          if (n > 1 && u.data[i][idx] === 0) { continue; }
+          best = { drawn: i, idx, dot: f < 0.5 ? p : q };
+          bestDist = dist;
+        }
+      }
+      return best;
     },
     escapeHtml (s) {
       return String(s).replace(/[&<>"']/g, (c) => ({
@@ -897,13 +1007,49 @@ export default {
   position: absolute;
   pointer-events: none;
   z-index: 5;
-  background: rgba(0, 0, 0, 0.88);
-  color: #fff;
+  /* the theme's surface and text, so it reads in light and dark; each series
+     is named in the text color beside a swatch of its own */
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-on-surface));
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.2);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   padding: 3px 6px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.35;
   border-radius: 3px;
   white-space: nowrap;
+}
+.timeline-tooltip :deep(.tt-swatch) {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 2px;
+  vertical-align: baseline;
+}
+/* the row of the series under the cursor */
+.timeline-tooltip :deep(.tt-hit) {
+  display: inline-block;
+  margin: 0 -3px;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: rgba(var(--v-theme-on-surface), 0.14);
+  font-weight: 600;
+}
+/* the point of the line under the cursor */
+.timeline-dot {
+  position: absolute;
+  pointer-events: none;
+  z-index: 4;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  box-sizing: border-box;
+  border: 2px solid;
+  border-radius: 50%;
+  background: rgb(var(--v-theme-surface));
+  /* an outline, so the ring shows on a filled band of its own color */
+  box-shadow: 0 0 0 1px rgba(var(--v-theme-on-surface), 0.7);
 }
 /* When the cursor is past the chart's mid-right, flip the tooltip so it
    grows to the LEFT of the cursor instead of to the right. */
