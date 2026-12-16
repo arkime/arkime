@@ -59,3 +59,34 @@ rules:
     ops:
       tags: "fuzz-rule"
 
+
+  # Full rules v2 programs, so the interpreter in rv2_exec runs
+  - name: "fuzz rv2 arith"
+    when: "beforeFinalSave"
+    expression: "databytes.src > 2 * databytes.dst + 1 && packets.src * packets.dst != 7"
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz rv2 funcs"
+    when: "beforeFinalSave"
+    expression: "lower(host.http) == *.example.com || len(http.user-agent) > 40 || icontains(http.user-agent, CHROME)"
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz rv2 any all"
+    when: "beforeFinalSave"
+    expression: "any(host.dns, endsWith(_, .ru)) || all(http.method, _ == [GET, HEAD]) && any(http.hasheader.src, startsWith(_, x-))"
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz rv2 count"
+    when: "beforeFinalSave"
+    expression: "count(cert.alt) >= 3 && any(cert.alt, contains(_, test)) || count(tls.cipher) > 1"
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz rv2 fieldSet"
+    when: "fieldSet"
+    expression: "any(http.hasheader.src, _ == host && lower(http.user-agent) == *safari*) || lower(dns.host) == *.example.com"
+    ops:
+      tags: "fuzz-rule"
