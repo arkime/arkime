@@ -90,3 +90,54 @@ rules:
     expression: "any(http.hasheader.src, _ == host && lower(http.user-agent) == *safari*) || lower(dns.host) == *.example.com"
     ops:
       tags: "fuzz-rule"
+
+  # Certificate fields rules can read
+  - name: "fuzz cert fieldSet"
+    when: "fieldSet"
+    expression: "cert.issuer.cn == *example* || cert.curve == secp256r1 || cert.keyLength < 2048 || cert.remainingDays < 30"
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz cert save"
+    when: "beforeFinalSave"
+    expression: "cert.validfor > 365 && cert.publicAlgorithm == rsaEncryption || cert.alt.email == *@* || cert.version != 3"
+    ops:
+      tags: "fuzz-rule"
+
+  # More fieldSet rules on one value than ARKIME_RULES_DEFER_MIN, so they are deferred by another field, ip or port
+  - {name: "fuzz defer ua 1", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *curl*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 2", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *Mozilla*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 3", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *Wget*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 4", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *python*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 5", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *Go-http*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 6", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *Java*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 7", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *okhttp*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 8", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *bot*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 9", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == curl/7.64.1", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 10", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == Mozilla/5.0", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 11", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *MSIE*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 12", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *Chrome*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 13", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *Safari*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 14", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *Firefox*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 15", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *Edge*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 16", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *iPhone*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 17", when: fieldSet, expression: "host.http == www.example.com && ip.dst == 10.0.0.0/8", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 18", when: fieldSet, expression: "host.http == www.example.com && ip.src == 10.0.0.0/8", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 19", when: fieldSet, expression: "host.http == www.example.com && ip.dst == 192.168.0.0/16", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 20", when: fieldSet, expression: "host.http == www.example.com && ip.src == 192.168.0.0/16", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 21", when: fieldSet, expression: "host.http == www.example.com && ip.dst == 172.16.0.0/12", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 22", when: fieldSet, expression: "host.http == www.example.com && ip.src == 172.16.0.0/12", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 23", when: fieldSet, expression: "host.http == www.example.com && ip.dst == 127.0.0.1", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 24", when: fieldSet, expression: "host.http == www.example.com && ip.src == 127.0.0.1", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 25", when: fieldSet, expression: "host.http == www.example.com && ip.dst == 192.168.43.135", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 26", when: fieldSet, expression: "host.http == www.example.com && ip.src == 192.168.43.135", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 27", when: fieldSet, expression: "host.http == www.example.com && ip.dst == 192.168.57.14", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 28", when: fieldSet, expression: "host.http == www.example.com && ip.src == 192.168.57.14", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer port 29", when: fieldSet, expression: "host.http == www.example.com && port.dst == 80", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer port 30", when: fieldSet, expression: "host.http == www.example.com && port.dst == 443", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer port 31", when: fieldSet, expression: "host.http == www.example.com && port.dst == 8080", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer port 32", when: fieldSet, expression: "host.http == www.example.com && port.dst == 8000", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer port 33", when: fieldSet, expression: "host.http == www.example.com && port.dst == 3128", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer port 34", when: fieldSet, expression: "host.http == www.example.com && port.dst == 8443", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer none 35", when: fieldSet, expression: "host.http == www.example.com && databytes.src > 100", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer none 36", when: fieldSet, expression: "host.http == www.example.com && http.method == POST", ops: {tags: fuzz-rule}}
