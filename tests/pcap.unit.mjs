@@ -846,3 +846,40 @@ describe('Pcap decoding', () => {
     assert.match(result.stdout, /^done 0$/m, result.stdout + result.stderr.slice(0, 2000));
   });
 });
+
+describe('Pcap.reassemble_tcp gaps', () => {
+  // Client data packets from 10.0.0.1:1000 to 10.0.0.2:80, each [seq, data]
+  function clientPackets (list) {
+    return list.map(([seq, data], n) => ({
+      ip: { addr1: '10.0.0.1', addr2: '10.0.0.2' },
+      tcp: { sport: 1000, dport: 80, seq, ack: 5000, data: Buffer.from(data), synflag: 0, rstflag: 0 },
+      pcap: { ts_sec: 1700000000, ts_usec: n }
+    }));
+  }
+
+  test('a small gap is zero filled', async () => {
+    const { err, results } = await Pcap.reassemble_tcp(clientPackets([[1000, 'abc'], [1013, 'def']]), 200, '10.0.0.1:1000');
+    assert.equal(err, undefined);
+    assert.equal(results.length, 1);
+    assert.deepEqual(results[0].data, Buffer.concat([Buffer.from('abc'), Buffer.alloc(10), Buffer.from('def')]));
+  });
+
+  test('gaps under the fill limit stay in one result', async () => {
+    const list = Array.from({ length: 100 }, (_, i) => [1000 + i * 65000, 'A']);
+    const { err, results } = await Pcap.reassemble_tcp(clientPackets(list), 200, '10.0.0.1:1000');
+    assert.equal(err, undefined);
+    assert.equal(results.length, 1);
+    assert.equal(results[0].data.length, 99 * 65000 + 1);
+  });
+
+  test('gaps past the fill limit start a new result and keep every byte', async () => {
+    const list = Array.from({ length: 2000 }, (_, i) => [1000 + i * 65000, 'A']);
+    const { err, results } = await Pcap.reassemble_tcp(clientPackets(list), 2000, '10.0.0.1:1000');
+    assert.equal(err, undefined);
+    const total = results.reduce((sum, r) => sum + r.data.length, 0);
+    assert.ok(total <= 16 * 1024 * 1024 + 2000, `${total} bytes`);
+    assert.ok(results.some(r => r.key === ''), 'has a missing data marker');
+    const bytes = results.reduce((sum, r) => sum + r.data.filter(b => b === 0x41).length, 0);
+    assert.equal(bytes, 2000);
+  });
+});

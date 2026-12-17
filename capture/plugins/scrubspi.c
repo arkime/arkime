@@ -67,6 +67,7 @@ LOCAL void scrubspi_plugin_save(ArkimeSession_t *session, int UNUSED(final))
                 if (newstr) {
                     g_free(hstring->str);
                     hstring->str = newstr;
+                    hstring->len = MIN(strlen(newstr), 0x7fff);
                 }
             }
 
