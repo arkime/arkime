@@ -827,6 +827,12 @@ class PGConnection {
     return ArkimeDb.SCHEMA_VERSION;
   }
 
+  // A collection a newer version no longer uses
+  async dropCollection (collName) {
+    this.#collections.delete(collName);
+    await this.pool.query(`DROP TABLE IF EXISTS ${ArkimeDb.checkField(`${this.prefix}${collName}`)}`);
+  }
+
   collection (collName, options = {}) {
     let coll = this.#collections.get(collName);
     if (!coll) {

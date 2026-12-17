@@ -125,17 +125,19 @@ SPDX-License-Identifier: Apache-2.0
       </h3>
       <p>
         Iga lehe ülaosas asuv navigeerimisriba viib lehtedele Arkime, Seansid, SPI Vaade, SPI Graafik,
-        Jaht, Featherprint, Failid, Statistika, Ajalugu, Laadi üles ja Seaded.
+        Jaht, Tuvastused ja Featherprint.
+        Ülejäänud lehed on riba paremas servas menüüs Süsteem ja kasutajamenüüs.
         Mõned üksused kuvatakse ainult siis, kui sul on neile juurdepääs:
-        Jaht nõuab paketiotsingu õigust, Failid ja Statistika saab kasutajate kaupa peita
+        Jaht nõuab paketiotsingu õigust, Tuvastused, Featherprint, Failid ja Statistika saab kasutajate kaupa peita
         ning Laadi üles kuvatakse ainult siis, kui administraator on seadistanud üleslaadimiskäsu ja sul on üleslaadimise roll.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-help-circle" /> Abi</dt>
         <dd>Öökulli logo ja abinupp avavad selle abilehe jaotisest, mis käsitleb lehte, millel parajasti oled.</dd>
-        <dt><v-icon icon="mdi-shield-crown-outline" /> Haldus</dt>
+        <dt>Süsteem</dt>
         <dd>
-          Menüü Haldus sisaldab lehti Kasutajad, Rollid, Bänner, Andmebaas, Featherprint ja Vaata seadistust.
+          Menüü Süsteem sisaldab lehti Failid, Statistika ja Laadi üles
+          ning jaotises Haldus lehti Kasutajad, Rollid, Bänner, Andmebaas, Featherprint ja Vaata seadistust.
           See kuvatakse ainult siis, kui saad neist vähemalt üht kasutada.
           Vt <a
             href="help#admin"
@@ -143,8 +145,8 @@ SPDX-License-Identifier: Apache-2.0
         </dd>
         <dt>Versioon</dt>
         <dd>Hõljuta kursorit selle kohal, et näha järguteavet ja kontrollida, kas saadaval on uuem Arkime väljalase.</dd>
-        <dt>Keel</dt>
-        <dd>Lipumenüü muudab kasutajaliidese keelt. Valik salvestatakse selles brauseris.</dd>
+        <dt><v-icon icon="mdi-account-circle" /> Kasutajamenüü</dt>
+        <dd>Sisaldab lehti Seaded ja Ajalugu ning keelevalijat, mis muudab kasutajaliidese keelt. Keelevalik salvestatakse selles brauseris.</dd>
         <dt><v-icon icon="mdi-information" /> Rakenduse info</dt>
         <dd>Värv näitab andmebaasi tervist. Hõljuta kursorit selle kohal, et näha oma kasutajat ning andmebaasi versiooni ja olekut.</dd>
         <dt><v-icon icon="mdi-chevron-up-circle" /> Tööriistaribad</dt>
@@ -1254,7 +1256,7 @@ SPDX-License-Identifier: Apache-2.0
         metaandmetest, mida Arkime juba kogub: seadme MAC-aadress (ja varasemad MAC-id), hostinimed, kuulutatud teenused,
         DHCP ja SSDP atribuudid, esmakordse ja viimase nägemise ajad ning klassifikatsioon (printer, chromecast, windows_pc jne).
         Vaataja hoiab kirjed ajakohasena administraatori seadistatud alamvõrkude kohta, salvestab muudatuste ajaloo
-        ja annab hoiatusi uute või muutunud seadmete kohta.
+        ja tekitab uute või muutunud seadmete kohta <a href="help#detections">tuvastuse</a>.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-format-list-bulleted" /> Jälgitavad IP-d</dt>
@@ -1274,18 +1276,17 @@ SPDX-License-Identifier: Apache-2.0
           Päringut ei salvestata ja see ei tekita hoiatusi.
           Iga IP <a href="help#valueMenu">väärtuse menüüs</a> on üksus „Featherprint Lookup“, mis selle avab.
         </dd>
-        <dt><v-icon icon="mdi-alert-circle-outline" /> Hoiatused</dt>
+        <dt><v-icon icon="mdi-shield-alert-outline" /> Tuvastused</dt>
         <dd>
-          Uued või muutunud seadmed, näiteks uus IP või MAC, muutunud MAC, nimi või teenus.
-          Kuva avatud, kinnitatud või kõik hoiatused ja klõpsa hoiatuse IP-l, et näha seadet.
-          Kui sul on selleks luba, vali hoiatuse puhul Kinnita ( <v-icon icon="mdi-check" /> ) või Tühista kinnitus ( <v-icon icon="mdi-undo-variant" /> )
-          või tee seda kõigi loetletud hoiatustega korraga. Kinnitus on kõigile ühine.
-          Loetletakse ainult 10 000 uusimat hoiatust, kuid avatud hoiatuste arv hõlmab neid kõiki.
+          Avab Tuvastuste lehe Featherprinti avatud tuvastustega.
+          Uus või muutunud seade, näiteks uus IP või MAC, muutunud MAC, nimi või teenus, tekitab tuvastuse
+          uusimal seansil, mis muudatust näitab, iga muudatuse liigi jaoks oma reegliga, näiteks <code>featherprint.changeMac</code>.
+          Tee nende triaaž seal nagu iga teise tuvastuse puhul; kiip Allikas „Featherprint“ leiab need kõik.
         </dd>
       </dl>
       <p>
         „Värskenda iga“ laadib lehe taimeri alusel uuesti ning kursori hõljutamine ikooni <v-icon icon="mdi-progress-clock" /> kohal näitab, kui kaugele
-        taustaskannimine on jõudnud. Jälgitavad IP-d ja Hoiatused eeldavad, et andmebaas on uuendatud versioonile 89; Päring töötab ka ilma selleta.
+        taustaskannimine on jõudnud. Jälgitavad IP-d eeldavad, et andmebaas on uuendatud versioonile 89, ja selle tuvastused versioonile 92; Päring töötab ka ilma nendeta.
         Seadistamise kohta vt <a href="help#featherprintadmin">Featherprinti haldus</a>.
       </p>
 
@@ -1822,8 +1823,8 @@ SPDX-License-Identifier: Apache-2.0
         Haldus
       </h3>
       <p>
-        Navigeerimisriba paremas servas asuv menüü <v-icon icon="mdi-shield-crown-outline" /> Haldus sisaldab halduslehti.
-        Iga leht on loetletud ainult neile kasutajatele, kes saavad seda kasutada, ja menüü on peidetud, kui sa ei saa neist ühtegi kasutada.
+        Navigeerimisriba paremas servas asuva menüü Süsteem jaotis Haldus sisaldab halduslehti.
+        Iga leht on loetletud ainult neile kasutajatele, kes saavad seda kasutada, ja jaotis on peidetud, kui sa ei saa neist ühtegi kasutada.
       </p>
       <div>
         <h6 id="users">
@@ -1951,7 +1952,7 @@ SPDX-License-Identifier: Apache-2.0
           jaotistest <code>[featherprint-defaults]</code> ja <code>[featherprint-subnet]</code>,
           mis loetlevad jälgitavad alamvõrgud ja selle, millised muudatused tekitavad hoiatusi.
           Skannimine töötab ainult vaatajas, mis käitab perioodilisi päringuid (<code>cronQueries</code>).
-          <code>featherprintAckRoles</code> (vaikimisi arkimeAdmin) määrab, kes saab hoiatusi kinnitada.
+          Selle hoiatused on tuvastused ja <code>detectionsTriageRoles</code> määrab, kes saab nende triaaži teha.
         </p>
 
         <h6 id="viewconfig">
@@ -1981,7 +1982,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         <code>'shift + Q'</code> - viib fookuse päringuribale (või filtrikasti lehtedel Featherprint, Failid, Ajalugu ja Statistika)
         <br>
-        <code>'shift + T'</code> - viib fookuse ajavahemiku valijale
+        <code>'shift + T'</code> - avab ajavahemiku valija
         <br>
         <code>'shift + A'</code> - hüppab lehele Arkime
         <br>
@@ -1994,6 +1995,8 @@ SPDX-License-Identifier: Apache-2.0
         <code>'shift + C'</code> - hüppab SPI Graafiku graafikule Ühendused
         <br>
         <code>'shift + U'</code> - hüppab lehele Jaht
+        <br>
+        <code>'shift + I'</code> - hüppab lehele Statistika
         <br>
         <code>'shift + H'</code> - hüppab sellele abilehele
         <br>

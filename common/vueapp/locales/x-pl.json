@@ -132,6 +132,8 @@
     "upload": "Uploadway",
     "roles": "Olesray",
     "admin": "Adminway",
+    "system": "Ystemsay",
+    "account": "Accountway",
     "esadmin": "Atabaseday",
     "banner": "Annerbay",
     "viewConfig": "Iewvay Onfigcay",
@@ -371,7 +373,7 @@
   "featherprint": {
     "trackedIps": "Ackedtray IPsway",
     "lookup": "Ookuplay",
-    "alerts": "Alertsway",
+    "detections": "Etectionsday",
     "cursorInfo": "ursorcay: {cursor} (irstfay: {first}, astlay: {last})",
     "refreshEvery": "Efreshray Everyway",
     "ipPlaceholder": "IPWAY addressway (e.g. 10.1.2.3)",
@@ -387,22 +389,6 @@
     "colFlags": "Agsflay",
     "noSubnetsConfigured": "Onay ubnetssay onfiguredcay.",
     "settingsLabel": "Ettingssay",
-    "filterOpenCount": "Openway ({count})",
-    "filterAcked": "Ackedway",
-    "alertFilterPlaceholder": "Ilterfay indkay / ipway / etailsday / ackedByway",
-    "unknownUser": "unknownway",
-    "me": "emay",
-    "ack": "Ackway",
-    "ackAll": "Ackway Allway",
-    "ackAllTip": "Acknowledgeway ethay {count} openway alertsway urrentlycay istedlay",
-    "ackAllConfirm": "Acknowledgeway {count} alertsway?",
-    "unack": "Unackway",
-    "unackAll": "Unackway Allway",
-    "unackAllTip": "Unway-acknowledgeway ethay {count} ackedway alertsway urrentlycay istedlay",
-    "unackAllConfirm": "Unway-acknowledgeway {count} alertsway? Eythay eturnray otay ethay openway euequay.",
-    "noOpenAlerts": "Onay openway alertsway.",
-    "noAckedAlerts": "Onay ackedway alertsway.",
-    "noAlerts": "Onay alertsway.",
     "classificationLabel": "Assificationclay",
     "firstSeenLabel": "Irstfay eensay",
     "lastSeenLabel": "Astlay eensay",
@@ -421,7 +407,6 @@
     "enterIpPrompt": "Enterway anway IPWAY aboveway andway ickclay Ookuplay.",
     "trackedFilterPlaceholder": "Ilterfay ipway / acmay / amenay / endorvay",
     "trackedTruncated": "Owingshay ethay {shown} ostmay ecentlyray eensay ofway {total} ackedtray IPsway",
-    "alertsTruncated": "Owingshay ethay ewestnay {shown} ofway {total} alertsway",
     "noMatches": "Onay atchesmay.",
     "noTrackedIps": "Onay ackedtray IPsway etyay.",
     "colIp": "IPWAY",
@@ -432,11 +417,8 @@
     "colTime": "Imetay",
     "colKind": "Indkay",
     "colDetails": "Etailsday",
-    "colAcked": "Ackedway",
     "errorListIps": "Ailedfay otay istlay IPsway: {reason}",
-    "errorLoadAlerts": "Ailedfay otay oadlay alertsway: {reason}",
     "errorLoadHistory": "Ailedfay otay oadlay istoryhay orfay {ip}: {reason}",
-    "errorAckFailed": "Ackway ailedfay: {reason}",
     "errorNoSignals": "Onay ignalssay observedway orfay {ip} inway electedsay angeray.",
     "errorLookupFailed": "Ookuplay ailedfay orfay {ip}: {reason}",
     "errorLoadAdminConfig": "Ailedfay otay oadlay adminway onfigcay: {reason}",
@@ -469,6 +451,7 @@
     "sourceCapture": "Ulesray & uginsplay",
     "sourceHunts": "Untshay",
     "sourceQueries": "Eriodicpay ueriesqay",
+    "sourceFeatherprint": "Eatherprintfay",
     "status": "Atusstay",
     "severityHigh": "Ighhay",
     "severityMedium": "Ediummay",
@@ -2198,7 +2181,10 @@
     "v7Item3": "Oremay internationalizationway",
     "v7Item4": "Oremay isualizationsvay",
     "v7Item5": "Onnectionscay ovedmay intoway PIsay Raphgray",
-    "v7Item6": "Andway anymay oremay"
+    "v7Item6": "Andway anymay oremay",
+    "menuTitle": "Away immerslay enumay",
+    "menuUser": "Ettingssay, Istoryhay andway Anguagelay areway underway ethay ersonpay iconway atway ethay optay ightray",
+    "menuSystem": "Ilesfay, Atssay, Uploadway andway ethay Adminway agespay areway underway Ystemsay"
   },
   "helpNotes": {
     "learnMore": "Earnlay oremay",
@@ -2222,13 +2208,13 @@
       "text": "Ethay Ilesfay agepay istslay ethay ACAPpay ilesfay Arkime ashay ittenwray andway etherwhay eirthay essionssay areway illstay earchablesay."
     },
     "stats": {
-      "text": "Ethay Atsstay agepay ackstray apturecay odenay andway Elasticsearchway ealthhay — aphsgray, erpay-odenay etricsmay, andway indexway etailsday. ESway adminway ownay ashay itsway ownway agepay underway ethay Adminway enumay."
+      "text": "Ethay Atsstay agepay ackstray apturecay odenay andway Elasticsearchway ealthhay — aphsgray, erpay-odenay etricsmay, andway indexway etailsday. ESway adminway ownay ashay itsway ownway agepay inway ethay Ystemsay enumay, underway Adminway."
     },
     "history": {
       "text": "Ethay Istoryhay agepay ecordsray astpay ueriesqay omfray ouyay (orway everyoneway, orfay adminsway) osay ouyay ancay eviewray andway eplayray emthay."
     },
     "settings": {
-      "text": "Akemay Arkime oursyay — emesthay, imetay oneszay, ustomcay olumncay andway ieldfay ayoutslay, iewsvay, ortcutsshay, andway otifiersnay allway ivelay erehay. Annerbay ettingssay ownay avehay eirthay ownway agepay underway ethay Adminway enumay."
+      "text": "Akemay Arkime oursyay — emesthay, imetay oneszay, ustomcay olumncay andway ieldfay ayoutslay, iewsvay, ortcutsshay, andway otifiersnay allway ivelay erehay. Annerbay ettingssay ownay avehay eirthay ownway agepay inway ethay Ystemsay enumay, underway Adminway."
     }
   },
   "spigraph": {
@@ -2333,7 +2319,7 @@
     "arkimeEmptyView": "On'tday orgetfay! Ouyay avehay away iewvay appliedway otay ouryay earchsay",
     "unknownView": "unknownway orway eletedday iewvay",
     "keysQuery": "etsay ocusfay otay ueryqay arbay",
-    "keysTime": "etsay ocusfay otay imetay angeray electorsay",
+    "keysTime": "openway ethay imetay angeray ickerpay",
     "keysSessions": "umpjay otay ethay Essionssay agepay",
     "keysArkime": "umpjay otay ethay Arkime agepay",
     "keysSpiview": "umpjay otay ethay SPIay Iewvay agepay",
@@ -2341,6 +2327,7 @@
     "keysConnections": "umpjay otay ethay Onnectionscay aphgray (SPIay Aphgray)",
     "keysHelp": "umpjay otay ethay Arkime Elphay agepay",
     "keysHunt": "umpjay otay ethay Arkime Unthay agepay",
+    "keysStats": "umpjay otay ethay Arkime Atssay agepay",
     "keysSearch": "issueway earchsay/efreshray",
     "keysEsc": "emoveray ocusfay omfray anyway inputway andway oseclay isthay ialogday",
     "keysDialog": "owsshay ouyay isthay ialogday, utbay Iway uessgay ouyay alreadyway ewknay atthay",
@@ -3440,14 +3427,10 @@
       "missingTableId": "Issingmay abletay idway"
     },
     "featherprint": {
-      "needAckPermission": "Eednay ermissionpay otay ackway featherprint alertsway",
       "dbVersionRequired": "featherprint equiresray atabaseday ersionvay {version}, unray 'db/db.pl <host:port> upgrade'",
       "invalidIp": "Invalidway ip",
       "ipOrCidr": "ip ustmay ebay anway exactway IP orway CIDR",
       "notFound": "Otnay oundfay",
-      "invalidId": "Invalidway idway",
-      "idsRequired": "Ustmay ovidepray away onnay-emptyway idsway arrayway",
-      "tooManyIds": "Ootay anymay idsway, axmay isway {max}",
       "ipRequired": "ipway equiredray",
       "requestFailed": "Eatherprintfay equestray ailedfay: {error}"
     },

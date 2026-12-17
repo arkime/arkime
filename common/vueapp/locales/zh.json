@@ -131,6 +131,8 @@
     "upload": "上传",
     "roles": "角色",
     "admin": "管理",
+    "system": "系统",
+    "account": "账户",
     "esadmin": "数据库",
     "banner": "横幅",
     "viewConfig": "查看配置",
@@ -370,7 +372,7 @@
   "featherprint": {
     "trackedIps": "跟踪的 IP",
     "lookup": "查询",
-    "alerts": "告警",
+    "detections": "检测",
     "cursorInfo": "游标：{cursor}（第一个：{first}，最后一个：{last}）",
     "refreshEvery": "刷新间隔",
     "ipPlaceholder": "IP 地址（例如 10.1.2.3）",
@@ -386,22 +388,6 @@
     "colFlags": "标志",
     "noSubnetsConfigured": "未配置子网。",
     "settingsLabel": "设置",
-    "filterOpenCount": "未处理（{count}）",
-    "filterAcked": "已确认",
-    "alertFilterPlaceholder": "按种类 / IP / 详情 / 确认人过滤",
-    "unknownUser": "未知",
-    "me": "我",
-    "ack": "确认",
-    "ackAll": "全部确认",
-    "ackAllTip": "确认当前列出的 {count} 条未确认告警",
-    "ackAllConfirm": "确认 {count} 条告警？",
-    "unack": "取消确认",
-    "unackAll": "全部取消确认",
-    "unackAllTip": "取消当前列出的 {count} 条已确认告警",
-    "unackAllConfirm": "取消确认 {count} 条告警？它们将回到未确认列表。",
-    "noOpenAlerts": "没有未处理的告警。",
-    "noAckedAlerts": "没有已确认的告警。",
-    "noAlerts": "没有告警。",
     "classificationLabel": "分类",
     "firstSeenLabel": "首次发现",
     "lastSeenLabel": "最后发现",
@@ -420,7 +406,6 @@
     "enterIpPrompt": "在上方输入 IP 并点击查询。",
     "trackedFilterPlaceholder": "按 IP / MAC / 名称 / 厂商过滤",
     "trackedTruncated": "显示 {total} 个跟踪的 IP 中最近出现的 {shown} 个",
-    "alertsTruncated": "显示 {total} 条告警中最新的 {shown} 条",
     "noMatches": "没有匹配项。",
     "noTrackedIps": "尚无跟踪的 IP。",
     "colIp": "IP",
@@ -431,11 +416,8 @@
     "colTime": "时间",
     "colKind": "种类",
     "colDetails": "详情",
-    "colAcked": "已确认",
     "errorListIps": "列出 IP 失败：{reason}",
-    "errorLoadAlerts": "加载告警失败：{reason}",
     "errorLoadHistory": "加载 {ip} 的历史失败：{reason}",
-    "errorAckFailed": "确认失败：{reason}",
     "errorNoSignals": "在所选范围内未观察到 {ip} 的信号。",
     "errorLookupFailed": "查询 {ip} 失败：{reason}",
     "errorLoadAdminConfig": "加载管理配置失败：{reason}",
@@ -468,6 +450,7 @@
     "sourceCapture": "规则和插件",
     "sourceHunts": "数据包搜索",
     "sourceQueries": "定期查询",
+    "sourceFeatherprint": "Featherprint",
     "status": "状态",
     "severityHigh": "高",
     "severityMedium": "中",
@@ -2197,7 +2180,10 @@
     "v7Item3": "更完善的国际化支持",
     "v7Item4": "更多可视化功能",
     "v7Item5": "连接已移至 SPI 图",
-    "v7Item6": "以及更多改进"
+    "v7Item6": "以及更多改进",
+    "menuTitle": "更简洁的菜单",
+    "menuUser": "设置、历史记录和语言位于右上角的人物图标下",
+    "menuSystem": "文件、统计、上传和管理页面位于“系统”下"
   },
   "helpNotes": {
     "learnMore": "了解更多",
@@ -2221,13 +2207,13 @@
       "text": "文件页面列出 Arkime 已写入的 PCAP 文件，以及其会话是否仍可搜索。"
     },
     "stats": {
-      "text": "统计页面跟踪捕获节点和 Elasticsearch 的健康状况——图表、每节点指标和索引详情。 ES 管理现在位于“管理”菜单下的独立页面。"
+      "text": "统计页面跟踪捕获节点和 Elasticsearch 的健康状况——图表、每节点指标和索引详情。 ES 管理现在位于“系统”菜单中“管理”下的独立页面。"
     },
     "history": {
       "text": "历史记录页面记录您（管理员可查看所有人）过去的查询，方便您回顾和重放。"
     },
     "settings": {
-      "text": "让 Arkime 成为您的专属工具——主题、时区、自定义列和字段布局、视图、快捷方式和通知器都在这里。 横幅设置现在位于“管理”菜单下的独立页面。"
+      "text": "让 Arkime 成为您的专属工具——主题、时区、自定义列和字段布局、视图、快捷方式和通知器都在这里。 横幅设置现在位于“系统”菜单中“管理”下的独立页面。"
     }
   },
   "spigraph": {
@@ -2332,7 +2318,7 @@
     "arkimeEmptyView": "别忘了！您已对搜索应用了视图",
     "unknownView": "未知或已删除的视图",
     "keysQuery": "将焦点置于查询栏",
-    "keysTime": "将焦点置于时间范围选择器",
+    "keysTime": "打开时间范围选择器",
     "keysSessions": "跳转到会话页面",
     "keysArkime": "跳转到 Arkime 页面",
     "keysSpiview": "跳转到 SPI 视图页面",
@@ -2340,6 +2326,7 @@
     "keysConnections": "跳转到连接图（SPI 图）",
     "keysHelp": "跳转到 Arkime 帮助页面",
     "keysHunt": "跳转到 Arkime 数据包搜索页面",
+    "keysStats": "跳转到 Arkime 统计页面",
     "keysSearch": "执行搜索/刷新",
     "keysEsc": "移除任何输入框的焦点并关闭此对话框",
     "keysDialog": "显示此对话框，不过我想您已经知道了",
@@ -3439,14 +3426,10 @@
       "missingTableId": "缺少表ID"
     },
     "featherprint": {
-      "needAckPermission": "需要权限才能确认 featherprint 告警",
       "dbVersionRequired": "featherprint 需要数据库版本 {version}，请运行 'db/db.pl <host:port> upgrade'",
       "invalidIp": "无效的 IP",
       "ipOrCidr": "ip 必须是确切的 IP 或 CIDR",
       "notFound": "未找到",
-      "invalidId": "无效的 ID",
-      "idsRequired": "必须提供非空的 ids 数组",
-      "tooManyIds": "ID 过多，最多 {max} 个",
       "ipRequired": "需要 IP",
       "requestFailed": "Featherprint 请求失败：{error}"
     },

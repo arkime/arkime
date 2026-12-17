@@ -2,8 +2,8 @@
 
 Lets MongoDB hold everything Arkime keeps in a database: the sessions, the users db, cont3xt's db,
 parliament, the notifiers and the cluster db. The cluster db (`dbUrl`) is the stats, dstats, files,
-fields, sequence, hunts, queries and history collections, and featherprint's devices, history and
-alerts (featherprint, featherprint_history and featherprint_alerts).
+fields, sequence, hunts, queries and history collections, and featherprint's devices and history
+(featherprint and featherprint_history).
 
 It has two halves:
 

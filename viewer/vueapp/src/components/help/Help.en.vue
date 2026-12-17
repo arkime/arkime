@@ -125,17 +125,19 @@ SPDX-License-Identifier: Apache-2.0
       </h3>
       <p>
         The navigation bar at the top of every page links to the Arkime, Sessions, SPI View, SPI Graph,
-        Hunt, Featherprint, Files, Stats, History, Upload, and Settings pages.
+        Hunt, Detections, and Featherprint pages.
+        The other pages are in the System and user menus on the right side of the bar.
         Some items only appear when you have access to them:
-        Hunt needs packet search permission, Files and Stats can be hidden per user,
+        Hunt needs packet search permission, Detections, Featherprint, Files, and Stats can be hidden per user,
         and Upload only appears when the administrator has configured an upload command and you have an upload role.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-help-circle" /> Help</dt>
         <dd>The owl logo and the help button open this help page at the section for the page you are on.</dd>
-        <dt><v-icon icon="mdi-shield-crown-outline" /> Admin</dt>
+        <dt>System</dt>
         <dd>
-          The Admin menu holds the Users, Roles, Banner, Database, Featherprint, and View Config pages.
+          The System menu holds the Files, Stats, and Upload pages,
+          and under Admin the Users, Roles, Banner, Database, Featherprint, and View Config pages.
           It only appears if you can use at least one of them.
           See the <a
             href="help#admin"
@@ -143,8 +145,8 @@ SPDX-License-Identifier: Apache-2.0
         </dd>
         <dt>Version</dt>
         <dd>Hover to see build information and to check whether a newer Arkime release is available.</dd>
-        <dt>Language</dt>
-        <dd>The flag menu changes the language of the user interface. The choice is saved in this browser.</dd>
+        <dt><v-icon icon="mdi-account-circle" /> User Menu</dt>
+        <dd>Holds the Settings and History pages and the language picker, which changes the language of the user interface. The language choice is saved in this browser.</dd>
         <dt><v-icon icon="mdi-information" /> App Info</dt>
         <dd>Colored by the health of the database. Hover to see your user and the database version and status.</dd>
         <dt><v-icon icon="mdi-chevron-up-circle" /> Toolbars</dt>
@@ -1254,7 +1256,7 @@ SPDX-License-Identifier: Apache-2.0
         metadata Arkime already captures: the device's MAC address (and previous MACs), host names, advertised services,
         DHCP and SSDP attributes, first and last seen times, and a classification (printer, chromecast, windows_pc, and so on).
         The viewer keeps the records up to date for the subnets your administrator configured, records a history of changes,
-        and raises alerts on new or changed devices.
+        and raises a <a href="help#detections">detection</a> for new or changed devices.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-format-list-bulleted" /> Tracked IPs</dt>
@@ -1274,18 +1276,17 @@ SPDX-License-Identifier: Apache-2.0
           A lookup is not saved and doesn't raise alerts.
           Every IP's <a href="help#valueMenu">value menu</a> has a "Featherprint Lookup" item that opens this.
         </dd>
-        <dt><v-icon icon="mdi-alert-circle-outline" /> Alerts</dt>
+        <dt><v-icon icon="mdi-shield-alert-outline" /> Detections</dt>
         <dd>
-          New or changed devices, such as a new IP or MAC, a changed MAC, name, or service.
-          Show open, acknowledged, or all alerts, and click an alert's IP to see the device.
-          If you are allowed to, Ack ( <v-icon icon="mdi-check" /> ) or Unack ( <v-icon icon="mdi-undo-variant" /> )
-          an alert, or all the listed alerts at once. The acknowledgement is shared by everyone.
-          Only the newest 10,000 alerts are listed, but the open count includes them all.
+          Opens the Detections page on Featherprint's open detections.
+          A new or changed device, such as a new IP or MAC, or a changed MAC, name, or service, raises a detection
+          on the newest session that shows the change, with a rule for each kind of change, like <code>featherprint.changeMac</code>.
+          Triage them there like any other detection; the From "Featherprint" chip finds them all.
         </dd>
       </dl>
       <p>
         "Refresh Every" reloads the page on a timer, and hovering <v-icon icon="mdi-progress-clock" /> shows how far the
-        background scan has gotten. Tracked IPs and Alerts need the database upgraded to version 89; Lookup works without it.
+        background scan has gotten. Tracked IPs need the database upgraded to version 89, and its detections need version 92; Lookup works without either.
         See <a href="help#featherprintadmin">Featherprint admin</a> for how it is configured.
       </p>
 
@@ -1822,8 +1823,8 @@ SPDX-License-Identifier: Apache-2.0
         Admin
       </h3>
       <p>
-        The <v-icon icon="mdi-shield-crown-outline" /> Admin menu on the right side of the navigation bar holds the admin pages.
-        Each page is only listed for the users that can use it, and the menu is hidden if you can't use any of them.
+        The Admin section of the System menu on the right side of the navigation bar holds the admin pages.
+        Each page is only listed for the users that can use it, and the section is hidden if you can't use any of them.
       </p>
       <div>
         <h6 id="users">
@@ -1951,7 +1952,7 @@ SPDX-License-Identifier: Apache-2.0
           <code>[featherprint-defaults]</code> and <code>[featherprint-subnet]</code> sections of the config file,
           which list the subnets to watch and which changes raise alerts.
           The scan only runs on the viewer that runs periodic queries (<code>cronQueries</code>).
-          <code>featherprintAckRoles</code> (arkimeAdmin by default) controls who can acknowledge alerts.
+          Its alerts are detections, and <code>detectionsTriageRoles</code> controls who can triage them.
         </p>
 
         <h6 id="viewconfig">
@@ -1981,7 +1982,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         <code>'shift + Q'</code> - set focus to the query bar (or the filter box on the Featherprint, Files, History, and Stats pages)
         <br>
-        <code>'shift + T'</code> - set focus to time range selector
+        <code>'shift + T'</code> - open the time range picker
         <br>
         <code>'shift + A'</code> - jump to the Arkime page
         <br>
@@ -1994,6 +1995,8 @@ SPDX-License-Identifier: Apache-2.0
         <code>'shift + C'</code> - jump to the Connections graph in SPI Graph
         <br>
         <code>'shift + U'</code> - jump to the Hunt page
+        <br>
+        <code>'shift + I'</code> - jump to the Stats page
         <br>
         <code>'shift + H'</code> - jump to this Help page
         <br>

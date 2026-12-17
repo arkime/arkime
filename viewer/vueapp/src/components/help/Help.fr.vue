@@ -125,17 +125,19 @@ SPDX-License-Identifier: Apache-2.0
       </h3>
       <p>
         La barre de navigation, en haut de chaque page, mène aux pages Arkime, Sessions, Vue SPI, Graphique SPI,
-        Chasse, Featherprint, Fichiers, Statistiques, Historique, Télécharger et Paramètres.
+        Chasse, Détections et Featherprint.
+        Les autres pages se trouvent dans le menu Système et dans le menu utilisateur, à droite de la barre.
         Certains éléments n'apparaissent que si vous y avez accès :
-        Chasse nécessite l'autorisation de recherche dans les paquets, Fichiers et Statistiques peuvent être masqués par utilisateur,
+        Chasse nécessite l'autorisation de recherche dans les paquets, Détections, Featherprint, Fichiers et Statistiques peuvent être masqués par utilisateur,
         et Télécharger n'apparaît que si l'administrateur a configuré une commande d'envoi et que vous avez un rôle d'envoi.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-help-circle" /> Aide</dt>
         <dd>Le logo du hibou et le bouton d'aide ouvrent cette page d'aide à la section correspondant à la page où vous vous trouvez.</dd>
-        <dt><v-icon icon="mdi-shield-crown-outline" /> Administration</dt>
+        <dt>Système</dt>
         <dd>
-          Le menu Administration regroupe les pages Utilisateurs, Rôles, Bannière, Base de données, Featherprint et Voir la configuration.
+          Le menu Système regroupe les pages Fichiers, Statistiques et Télécharger,
+          et, sous Administration, les pages Utilisateurs, Rôles, Bannière, Base de données, Featherprint et Voir la configuration.
           Il n'apparaît que si vous pouvez utiliser au moins l'une d'elles.
           Voir la <a
             href="help#admin"
@@ -143,8 +145,8 @@ SPDX-License-Identifier: Apache-2.0
         </dd>
         <dt>Version</dt>
         <dd>Survolez-la pour voir les informations de build et vérifier si une version plus récente d'Arkime est disponible.</dd>
-        <dt>Langue</dt>
-        <dd>Le menu au drapeau change la langue de l'interface utilisateur. Ce choix est enregistré dans ce navigateur.</dd>
+        <dt><v-icon icon="mdi-account-circle" /> Menu utilisateur</dt>
+        <dd>Regroupe les pages Paramètres et Historique ainsi que le sélecteur de langue, qui change la langue de l'interface utilisateur. Le choix de la langue est enregistré dans ce navigateur.</dd>
         <dt><v-icon icon="mdi-information" /> Infos App</dt>
         <dd>Sa couleur reflète la santé de la base de données. Survolez-le pour voir votre utilisateur ainsi que la version et le statut de la base de données.</dd>
         <dt><v-icon icon="mdi-chevron-up-circle" /> Barres d'outils</dt>
@@ -1254,7 +1256,7 @@ SPDX-License-Identifier: Apache-2.0
         qu'Arkime capture déjà : l'adresse MAC de l'équipement (et ses MAC précédentes), ses noms d'hôte, les services annoncés,
         les attributs DHCP et SSDP, les dates de première et de dernière observation, et une classification (printer, chromecast, windows_pc, etc.).
         Le viewer tient les fiches à jour pour les sous-réseaux configurés par votre administrateur, conserve un historique des changements
-        et déclenche des alertes pour les équipements nouveaux ou modifiés.
+        et lève une <a href="help#detections">détection</a> pour les équipements nouveaux ou modifiés.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-format-list-bulleted" /> IP suivies</dt>
@@ -1274,18 +1276,17 @@ SPDX-License-Identifier: Apache-2.0
           Une recherche n'est pas enregistrée et ne déclenche pas d'alertes.
           Le <a href="help#valueMenu">menu de valeur</a> de chaque IP comporte un élément « Featherprint Lookup » qui ouvre cet onglet.
         </dd>
-        <dt><v-icon icon="mdi-alert-circle-outline" /> Alertes</dt>
+        <dt><v-icon icon="mdi-shield-alert-outline" /> Détections</dt>
         <dd>
-          Les équipements nouveaux ou modifiés : une nouvelle IP ou MAC, ou un changement de MAC, de nom ou de service, par exemple.
-          Affichez les alertes ouvertes, acquittées ou toutes les alertes, et cliquez sur l'IP d'une alerte pour voir l'équipement.
-          Si vous y êtes autorisé, utilisez Acquitter ( <v-icon icon="mdi-check" /> ) ou Désacquitter ( <v-icon icon="mdi-undo-variant" /> )
-          sur une alerte, ou sur toutes les alertes listées à la fois. L'acquittement est commun à tous les utilisateurs.
-          Seules les 10 000 alertes les plus récentes sont listées, mais le nombre d'alertes ouvertes les inclut toutes.
+          Ouvre la page Détections sur les détections ouvertes de Featherprint.
+          Un équipement nouveau ou modifié, par exemple une nouvelle IP ou MAC, ou un changement de MAC, de nom ou de service, lève une détection
+          sur la session la plus récente qui montre le changement, avec une règle pour chaque type de changement, comme <code>featherprint.changeMac</code>.
+          Faites-en le triage là-bas comme pour toute autre détection ; la pastille Source « Featherprint » les trouve toutes.
         </dd>
       </dl>
       <p>
         « Actualiser toutes les » recharge la page à intervalle régulier, et survoler <v-icon icon="mdi-progress-clock" /> indique où en est
-        l'analyse en arrière-plan. IP suivies et Alertes nécessitent une base de données mise à niveau en version 89 ; Recherche fonctionne sans cela.
+        l'analyse en arrière-plan. IP suivies nécessite une base de données mise à niveau en version 89, et ses détections la version 92 ; Recherche fonctionne sans l'une ni l'autre.
         Voir l'<a href="help#featherprintadmin">administration de Featherprint</a> pour savoir comment il se configure.
       </p>
 
@@ -1822,8 +1823,8 @@ SPDX-License-Identifier: Apache-2.0
         Administration
       </h3>
       <p>
-        Le menu <v-icon icon="mdi-shield-crown-outline" /> Administration, à droite de la barre de navigation, regroupe les pages d'administration.
-        Chaque page n'est listée que pour les utilisateurs qui peuvent l'utiliser, et le menu est masqué si vous ne pouvez en utiliser aucune.
+        La section Administration du menu Système, à droite de la barre de navigation, regroupe les pages d'administration.
+        Chaque page n'est listée que pour les utilisateurs qui peuvent l'utiliser, et la section est masquée si vous ne pouvez en utiliser aucune.
       </p>
       <div>
         <h6 id="users">
@@ -1951,7 +1952,7 @@ SPDX-License-Identifier: Apache-2.0
           <code>[featherprint-defaults]</code> et <code>[featherprint-subnet]</code> du fichier de configuration,
           qui listent les sous-réseaux à surveiller et les changements qui déclenchent des alertes.
           L'analyse ne s'exécute que sur le viewer qui exécute les requêtes périodiques (<code>cronQueries</code>).
-          <code>featherprintAckRoles</code> (arkimeAdmin par défaut) détermine qui peut acquitter les alertes.
+          Ses alertes sont des détections, et <code>detectionsTriageRoles</code> détermine qui peut en faire le triage.
         </p>
 
         <h6 id="viewconfig">
@@ -1981,7 +1982,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         <code>'shift + Q'</code> - placer le focus sur la barre de requête (ou sur la zone de filtre des pages Featherprint, Fichiers, Historique et Statistiques)
         <br>
-        <code>'shift + T'</code> - placer le focus sur le sélecteur de plage de temps
+        <code>'shift + T'</code> - ouvrir le sélecteur de plage de temps
         <br>
         <code>'shift + A'</code> - aller à la page Arkime
         <br>
@@ -1994,6 +1995,8 @@ SPDX-License-Identifier: Apache-2.0
         <code>'shift + C'</code> - aller au graphique Connexions dans Graphique SPI
         <br>
         <code>'shift + U'</code> - aller à la page Chasse
+        <br>
+        <code>'shift + I'</code> - aller à la page Statistiques
         <br>
         <code>'shift + H'</code> - aller à cette page d'aide
         <br>

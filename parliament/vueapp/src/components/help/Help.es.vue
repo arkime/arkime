@@ -187,7 +187,7 @@ SPDX-License-Identifier: Apache-2.0
             Configuración
           </h2>
           <p class="lead">
-            La página de configuración te permite configurar tu Parliament según tus necesidades.
+            La página de configuración, en Administración dentro del menú Sistema, te permite configurar tu Parliament según tus necesidades.
           </p>
           <p>
             <em>
@@ -346,7 +346,7 @@ SPDX-License-Identifier: Apache-2.0
             Administración
           </h2>
           <p class="lead">
-            El menú Administración de la barra de navegación contiene las páginas que se usan para administrar el Parliament.
+            La sección Administración del menú Sistema de la barra de navegación contiene las páginas que se usan para administrar el Parliament.
           </p>
           <ul>
             <li>

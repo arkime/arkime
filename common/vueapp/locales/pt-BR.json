@@ -131,6 +131,8 @@
     "upload": "Enviar",
     "roles": "Funções",
     "admin": "Administração",
+    "system": "Sistema",
+    "account": "Conta",
     "esadmin": "Banco de dados",
     "banner": "Banner",
     "viewConfig": "Ver configuração",
@@ -370,7 +372,7 @@
   "featherprint": {
     "trackedIps": "IPs rastreados",
     "lookup": "Consultar",
-    "alerts": "Alertas",
+    "detections": "Detecções",
     "cursorInfo": "cursor: {cursor} (primeiro: {first}, último: {last})",
     "refreshEvery": "Atualizar a cada",
     "ipPlaceholder": "Endereço IP (ex. 10.1.2.3)",
@@ -386,22 +388,6 @@
     "colFlags": "Flags",
     "noSubnetsConfigured": "Nenhuma sub-rede configurada.",
     "settingsLabel": "Configurações",
-    "filterOpenCount": "Abertos ({count})",
-    "filterAcked": "Reconhecidos",
-    "alertFilterPlaceholder": "Filtrar por tipo / IP / detalhes / reconhecido por",
-    "unknownUser": "desconhecido",
-    "me": "eu",
-    "ack": "Reconhecer",
-    "ackAll": "Reconhecer tudo",
-    "ackAllTip": "Reconhecer os {count} alertas abertos listados atualmente",
-    "ackAllConfirm": "Reconhecer {count} alertas?",
-    "unack": "Desfazer",
-    "unackAll": "Desfazer tudo",
-    "unackAllTip": "Remover o reconhecimento dos {count} alertas reconhecidos listados atualmente",
-    "unackAllConfirm": "Remover o reconhecimento de {count} alertas? Eles voltam para a fila de abertos.",
-    "noOpenAlerts": "Nenhum alerta aberto.",
-    "noAckedAlerts": "Nenhum alerta reconhecido.",
-    "noAlerts": "Nenhum alerta.",
     "classificationLabel": "Classificação",
     "firstSeenLabel": "Visto pela primeira vez",
     "lastSeenLabel": "Visto pela última vez",
@@ -420,7 +406,6 @@
     "enterIpPrompt": "Digite um IP acima e clique em Consultar.",
     "trackedFilterPlaceholder": "Filtrar por IP / MAC / nome / fabricante",
     "trackedTruncated": "Mostrando os {shown} IPs vistos mais recentemente de {total} IPs rastreados",
-    "alertsTruncated": "Mostrando os {shown} alertas mais recentes de {total}",
     "noMatches": "Nenhuma correspondência.",
     "noTrackedIps": "Ainda não há IPs rastreados.",
     "colIp": "IP",
@@ -431,11 +416,8 @@
     "colTime": "Hora",
     "colKind": "Tipo",
     "colDetails": "Detalhes",
-    "colAcked": "Reconhecido",
     "errorListIps": "Falha ao listar IPs: {reason}",
-    "errorLoadAlerts": "Falha ao carregar alertas: {reason}",
     "errorLoadHistory": "Falha ao carregar histórico de {ip}: {reason}",
-    "errorAckFailed": "Falha ao reconhecer: {reason}",
     "errorNoSignals": "Nenhum sinal observado para {ip} no intervalo selecionado.",
     "errorLookupFailed": "Falha na consulta de {ip}: {reason}",
     "errorLoadAdminConfig": "Falha ao carregar configuração de administração: {reason}",
@@ -468,6 +450,7 @@
     "sourceCapture": "Regras e plugins",
     "sourceHunts": "Caças",
     "sourceQueries": "Consultas periódicas",
+    "sourceFeatherprint": "Featherprint",
     "status": "Status",
     "severityHigh": "Alta",
     "severityMedium": "Média",
@@ -2197,7 +2180,10 @@
     "v7Item3": "Mais internacionalização",
     "v7Item4": "Mais visualizações",
     "v7Item5": "Conexões foi movido para o Gráfico SPI",
-    "v7Item6": "E muito mais"
+    "v7Item6": "E muito mais",
+    "menuTitle": "Um menu mais enxuto",
+    "menuUser": "Configurações, Histórico e Idioma ficam no ícone de pessoa no canto superior direito",
+    "menuSystem": "Arquivos, Estatísticas, Enviar e as páginas de Administração ficam em Sistema"
   },
   "helpNotes": {
     "learnMore": "Saiba mais",
@@ -2221,13 +2207,13 @@
       "text": "A página de Arquivos lista os arquivos PCAP gravados pelo Arkime e se suas sessões ainda podem ser pesquisadas."
     },
     "stats": {
-      "text": "A página de Estatísticas acompanha a saúde dos nós de captura e do Elasticsearch — gráficos, métricas por nó e detalhes dos índices. A administração do ES agora tem sua própria página no menu Administração."
+      "text": "A página de Estatísticas acompanha a saúde dos nós de captura e do Elasticsearch — gráficos, métricas por nó e detalhes dos índices. A administração do ES agora tem sua própria página no menu Sistema, em Administração."
     },
     "history": {
       "text": "A página de Histórico registra suas consultas anteriores (ou de todos, para administradores) para você revisar e repetir."
     },
     "settings": {
-      "text": "Deixe o Arkime com a sua cara — temas, fusos horários, layouts personalizados de colunas e campos, visualizações, atalhos e notificadores estão todos aqui. As configurações de banner agora têm sua própria página no menu Administração."
+      "text": "Deixe o Arkime com a sua cara — temas, fusos horários, layouts personalizados de colunas e campos, visualizações, atalhos e notificadores estão todos aqui. As configurações de banner agora têm sua própria página no menu Sistema, em Administração."
     }
   },
   "spigraph": {
@@ -2332,7 +2318,7 @@
     "arkimeEmptyView": "Não se esqueça! Você tem uma visualização aplicada à sua pesquisa",
     "unknownView": "visualização desconhecida ou excluída",
     "keysQuery": "coloca o foco na barra de consulta",
-    "keysTime": "coloca o foco no seletor de intervalo de tempo",
+    "keysTime": "abrir o seletor de intervalo de tempo",
     "keysSessions": "ir para a página Sessões",
     "keysArkime": "ir para a página Arkime",
     "keysSpiview": "ir para a página Visualização SPI",
@@ -2340,6 +2326,7 @@
     "keysConnections": "ir para o gráfico de conexões (Gráfico SPI)",
     "keysHelp": "ir para a página de ajuda do Arkime",
     "keysHunt": "ir para a página Caça do Arkime",
+    "keysStats": "ir para a página Estatísticas do Arkime",
     "keysSearch": "executa a pesquisa/atualiza",
     "keysEsc": "remove o foco de qualquer campo e fecha este diálogo",
     "keysDialog": "mostra este diálogo, mas acho que você já sabia disso",
@@ -3439,14 +3426,10 @@
       "missingTableId": "Id da tabela ausente"
     },
     "featherprint": {
-      "needAckPermission": "É necessária permissão para reconhecer alertas do featherprint",
       "dbVersionRequired": "featherprint requer a versão {version} do banco de dados, execute 'db/db.pl <host:port> upgrade'",
       "invalidIp": "IP inválido",
       "ipOrCidr": "ip deve ser um IP exato ou um CIDR",
       "notFound": "Não encontrado",
-      "invalidId": "Id inválido",
-      "idsRequired": "É necessário fornecer um array ids não vazio",
-      "tooManyIds": "Ids demais, o máximo é {max}",
       "ipRequired": "IP obrigatório",
       "requestFailed": "A solicitação do Featherprint falhou: {error}"
     },

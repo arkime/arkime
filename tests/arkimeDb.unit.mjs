@@ -398,6 +398,23 @@ for (const backend of backends) {
       });
     }
 
+    if (backend.name !== 'es') {
+      test('dropCollection drops a collection, and does nothing when it is gone', async () => {
+        const table = `dropped${run}`;
+        const dropped = conn.collection(table);
+        await dropped.init();
+        await dropped.put('a', { name: 'gone' });
+        assert.equal(await dropped.count(), 1);
+        await conn.dropCollection(table);
+        await conn.dropCollection(table);
+        const again = conn.collection(table);
+        assert.notEqual(again, dropped);
+        await again.init();
+        assert.equal(await again.count(), 0);
+        await conn.dropCollection(table);
+      });
+    }
+
     if (backend.name === 'pg') {
       test('a NUL or lone surrogate is stored as U+FFFD', async () => {
         await coll.put('nul', { name: 'a\u0000b', s: '\ud800', ok: '\\u0000 \ud83d\ude00' });

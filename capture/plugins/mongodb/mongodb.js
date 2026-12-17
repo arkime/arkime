@@ -633,6 +633,15 @@ class MongoConnection {
     return ArkimeDb.SCHEMA_VERSION;
   }
 
+  // A collection a newer version no longer uses
+  async dropCollection (collName) {
+    this.#collections.delete(collName);
+    const table = ArkimeDb.checkField(`${this.prefix}${collName}`);
+    if (await this.db.listCollections({ name: table }, { nameOnly: true }).hasNext()) {
+      await this.db.dropCollection(table);
+    }
+  }
+
   collection (collName, options = {}) {
     let coll = this.#collections.get(collName);
     if (!coll) {

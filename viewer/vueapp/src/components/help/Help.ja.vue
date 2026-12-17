@@ -125,17 +125,19 @@ SPDX-License-Identifier: Apache-2.0
       </h3>
       <p>
         すべてのページの上部にあるナビゲーションバーから、Arkime、セッション、SPI View、SPI Graph、
-        ハント、Featherprint、ファイル、統計、履歴、アップロード、設定の各ページに移動できます。
+        ハント、検知、Featherprint の各ページに移動できます。
+        その他のページは、バーの右側にあるシステムメニューとユーザーメニューにあります。
         一部の項目は、アクセス権がある場合にのみ表示されます。
-        ハントにはパケット検索の権限が必要です。ファイルと統計はユーザーごとに非表示にできます。
+        ハントにはパケット検索の権限が必要です。検知、Featherprint、ファイル、統計はユーザーごとに非表示にできます。
         アップロードは、管理者がアップロードコマンドを設定しており、かつアップロード用のロールを持っている場合にのみ表示されます。
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-help-circle" /> ヘルプ</dt>
         <dd>フクロウのロゴとヘルプボタンを押すと、このヘルプページが、現在表示しているページに対応するセクションで開きます。</dd>
-        <dt><v-icon icon="mdi-shield-crown-outline" /> 管理</dt>
+        <dt>システム</dt>
         <dd>
-          管理メニューには、ユーザー、ロール、バナー、データベース、Featherprint、設定を表示の各ページがあります。
+          システムメニューには、ファイル、統計、アップロードの各ページと、
+          管理の下にユーザー、ロール、バナー、データベース、Featherprint、設定を表示の各ページがあります。
           このメニューは、少なくとも 1 つのページを使用できる場合にのみ表示されます。
           <a
             href="help#admin"
@@ -143,8 +145,8 @@ SPDX-License-Identifier: Apache-2.0
         </dd>
         <dt>バージョン</dt>
         <dd>カーソルを合わせると、ビルド情報を確認でき、新しい Arkime リリースがあるかどうかもチェックできます。</dd>
-        <dt>言語</dt>
-        <dd>旗のメニューで、ユーザーインターフェースの言語を変更します。選択内容はこのブラウザに保存されます。</dd>
+        <dt><v-icon icon="mdi-account-circle" /> ユーザーメニュー</dt>
+        <dd>設定ページと履歴ページ、およびユーザーインターフェースの言語を変更する言語選択があります。選択した言語はこのブラウザに保存されます。</dd>
         <dt><v-icon icon="mdi-information" /> アプリ情報</dt>
         <dd>データベースのヘルス状態に応じて色が変わります。カーソルを合わせると、自分のユーザーと、データベースのバージョンおよびステータスが表示されます。</dd>
         <dt><v-icon icon="mdi-chevron-up-circle" /> ツールバー</dt>
@@ -1254,7 +1256,7 @@ SPDX-License-Identifier: Apache-2.0
         メタデータから、IP ごとのレコードを作成します。レコードには、デバイスの MAC アドレス (と以前の MAC)、ホスト名、公開しているサービス、
         DHCP と SSDP の属性、初回検出と最終検出の時刻、分類 (printer、chromecast、windows_pc など) が含まれます。
         viewer は、管理者が設定したサブネットについてレコードを最新の状態に保ち、変更の履歴を記録し、
-        新しいデバイスや変更のあったデバイスについてアラートを発生させます。
+        新しいデバイスや変更のあったデバイスについて<a href="help#detections">検知</a>を発生させます。
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-format-list-bulleted" /> 追跡中の IP</dt>
@@ -1274,18 +1276,17 @@ SPDX-License-Identifier: Apache-2.0
           ルックアップの結果は保存されず、アラートも発生しません。
           すべての IP の<a href="help#valueMenu">値メニュー</a>に、これを開く「Featherprint Lookup」という項目があります。
         </dd>
-        <dt><v-icon icon="mdi-alert-circle-outline" /> アラート</dt>
+        <dt><v-icon icon="mdi-shield-alert-outline" /> 検知</dt>
         <dd>
-          新しい IP や MAC、MAC・名前・サービスの変更など、新しいデバイスや変更のあったデバイスが表示されます。
-          未対応、承認済み、またはすべてのアラートを表示でき、アラートの IP をクリックするとそのデバイスを確認できます。
-          権限がある場合は、アラートを 1 件ずつ、または一覧表示されているすべてのアラートをまとめて、
-          承認 ( <v-icon icon="mdi-check" /> ) または承認取消 ( <v-icon icon="mdi-undo-variant" /> ) できます。承認の状態は全員で共有されます。
-          一覧に表示されるのは最新の 10,000 件のアラートだけですが、未対応の件数にはすべてのアラートが含まれます。
+          Featherprint のオープンな検知を表示した状態で検知ページを開きます。
+          新しい IP や MAC、MAC・名前・サービスの変更など、新しいデバイスや変更のあったデバイスは、その変更が現れた最新のセッションで検知を発生させます。
+          ルールは <code>featherprint.changeMac</code> のように変更の種類ごとに用意されています。
+          ほかの検知と同じように、そこでトリアージしてください。発生元「Featherprint」チップですべて見つかります。
         </dd>
       </dl>
       <p>
         「更新間隔」を設定すると、タイマーでページが読み込み直されます。<v-icon icon="mdi-progress-clock" /> にカーソルを合わせると、
-        バックグラウンドスキャンの進み具合が表示されます。追跡中の IP とアラートを使うには、データベースをバージョン 89 にアップグレードする必要があります。ルックアップはアップグレードしなくても動作します。
+        バックグラウンドスキャンの進み具合が表示されます。追跡中の IP を使うにはデータベースをバージョン 89 に、その検知を使うにはバージョン 92 にアップグレードする必要があります。ルックアップはどちらのアップグレードがなくても動作します。
         設定方法については、<a href="help#featherprintadmin">Featherprint の管理</a>を参照してください。
       </p>
 
@@ -1822,8 +1823,8 @@ SPDX-License-Identifier: Apache-2.0
         管理
       </h3>
       <p>
-        ナビゲーションバーの右側にある <v-icon icon="mdi-shield-crown-outline" /> 管理メニューには、管理用のページがまとめられています。
-        各ページは、それを使用できるユーザーにだけ表示されます。使用できるページが 1 つもない場合、メニューは表示されません。
+        ナビゲーションバーの右側にあるシステムメニューの管理セクションには、管理用のページがまとめられています。
+        各ページは、それを使用できるユーザーにだけ表示されます。使用できるページが 1 つもない場合、このセクションは表示されません。
       </p>
       <div>
         <h6 id="users">
@@ -1951,7 +1952,7 @@ SPDX-License-Identifier: Apache-2.0
           <code>[featherprint-defaults]</code> セクションおよび <code>[featherprint-subnet]</code> セクションから読み込まれます。
           これらのセクションには、監視するサブネットと、どの変更でアラートを発生させるかを記述します。
           スキャンは、定期クエリを実行する viewer (<code>cronQueries</code>) でのみ実行されます。
-          <code>featherprintAckRoles</code> (デフォルトは arkimeAdmin) で、アラートを承認できるユーザーを制御します。
+          アラートは検知として発生し、<code>detectionsTriageRoles</code> で、それらをトリアージできるユーザーを制御します。
         </p>
 
         <h6 id="viewconfig">
@@ -1981,7 +1982,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         <code>'shift + Q'</code> - クエリバー (Featherprint、ファイル、履歴、統計の各ページではフィルターボックス) にフォーカスを移動します
         <br>
-        <code>'shift + T'</code> - 時間範囲セレクターにフォーカスを移動します
+        <code>'shift + T'</code> - 時間範囲セレクターを開きます
         <br>
         <code>'shift + A'</code> - Arkime ページに移動します
         <br>
@@ -1994,6 +1995,8 @@ SPDX-License-Identifier: Apache-2.0
         <code>'shift + C'</code> - SPI Graph のコネクショングラフに移動します
         <br>
         <code>'shift + U'</code> - ハントページに移動します
+        <br>
+        <code>'shift + I'</code> - 統計ページに移動します
         <br>
         <code>'shift + H'</code> - このヘルプページに移動します
         <br>

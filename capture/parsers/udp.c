@@ -85,7 +85,7 @@ LOCAL int udp_process(ArkimeSession_t *session, ArkimePacket_t *const packet)
         arkime_parsers_classify_udp(session, data, len, packet->direction);
 
         if (config.yara && config.yaraEveryPacket && !session->stopYara) {
-            arkime_yara_execute(session, data, len, 0);
+            arkime_yara_execute(session, data, len, packet->direction);
         }
     }
 

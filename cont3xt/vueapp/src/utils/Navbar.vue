@@ -56,9 +56,6 @@ SPDX-License-Identifier: Apache-2.0
         <!-- version (rainbow gradient via shared Version.vue) -->
         <Version :timezone="timezone" />
 
-        <!-- language switcher -->
-        <LanguageSwitcher additional-classes="ms-2" />
-
         <!-- help button -->
         <v-btn
           to="/help"
@@ -73,12 +70,28 @@ SPDX-License-Identifier: Apache-2.0
           </v-tooltip>
         </v-btn>
 
-        <!-- admin menu (users/roles/banner) -->
-        <AdminMenu
+        <!-- system menu: the admin pages -->
+        <NavMenu
           v-if="adminItems.length"
-          :items="adminItems"
+          :more-items="adminItems"
+          :more-label="$t('navigation.admin')"
+          :label="$t('navigation.system')"
           :active-pill-style="activePillStyle"
-          additional-classes="ms-2" />
+          additional-classes="ms-1" />
+
+        <!-- user menu: Settings, History and Language -->
+        <NavMenu
+          :items="accountItems"
+          :label="$t('navigation.account')"
+          icon-only
+          eager
+          icon="mdi-account-circle"
+          :active-pill-style="activePillStyle">
+          <v-divider
+            v-if="accountItems.length"
+            class="my-1" />
+          <LanguageSwitcher in-menu />
+        </NavMenu>
 
         <Logout
           :base-path="path"
@@ -119,7 +132,7 @@ import { mapGetters, useStore } from 'vuex';
 
 import Logout from '@common/Logout.vue';
 import Version from '@common/Version.vue';
-import AdminMenu from '@common/AdminMenu.vue';
+import NavMenu from '@common/NavMenu.vue';
 import LanguageSwitcher from '@common/LanguageSwitcher.vue';
 import { useTheme } from 'vuetify';
 import { watchEffect } from 'vue';
@@ -144,7 +157,7 @@ export default {
   components: {
     Logout,
     Version,
-    AdminMenu,
+    NavMenu,
     LanguageSwitcher
   },
   setup () {
@@ -188,10 +201,16 @@ export default {
       // keys match the shifted shortcuts wired up in App.vue
       return [
         { to: '/', title: this.$t('navigation.cont3xt'), key: 'C', exact: true },
-        { to: '/stats', title: this.$t('navigation.stats'), key: 'A', exact: true },
-        { to: '/settings', title: this.$t('navigation.settings'), key: 'S' },
-        { to: '/history', title: this.$t('navigation.history'), key: 'Y', requiresUser: true }
+        { to: '/stats', title: this.$t('navigation.stats'), key: 'A', exact: true }
       ].map(item => ({ ...item, parts: shortcutParts(item.title, item.key) }));
+    },
+    accountItems () {
+      return [
+        { title: this.$t('navigation.settings'), link: '/settings', name: 'Settings', show: true },
+        { title: this.$t('navigation.history'), link: '/history', name: 'History', show: !!this.getUser }
+      ].filter(item => item.show).map(item => ({
+        ...item, isActive: this.$route.path === item.link
+      }));
     },
     adminItems () {
       return [

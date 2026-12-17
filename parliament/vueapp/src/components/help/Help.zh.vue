@@ -187,7 +187,7 @@ SPDX-License-Identifier: Apache-2.0
             设置
           </h2>
           <p class="lead">
-            设置页面让您可以根据自己的需要配置 Parliament。
+            设置页面位于“系统”菜单的“管理”下，让您可以根据自己的需要配置 Parliament。
           </p>
           <p>
             <em>
@@ -346,7 +346,7 @@ SPDX-License-Identifier: Apache-2.0
             管理
           </h2>
           <p class="lead">
-            导航栏中的“管理”菜单包含用于管理 Parliament 的页面。
+            导航栏中“系统”菜单的“管理”部分包含用于管理 Parliament 的页面。
           </p>
           <ul>
             <li>

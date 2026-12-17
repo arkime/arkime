@@ -138,7 +138,6 @@ ArkimeConfig.loaded(() => {
   internals.isLocalViewRegExp = Config.get('isLocalViewRegExp') ? new RE2(Config.get('isLocalViewRegExp')) : undefined;
   internals.allowUploads = !!Config.get('uploadCommand');
   internals.uploadRoles = Config.getArray('uploadRoles', 'arkimeUser');
-  internals.featherprintAckRoles = Config.getArray('featherprintAckRoles', 'arkimeAdmin');
   internals.detectionsTriageRoles = Config.getArray('detectionsTriageRoles', 'arkimeAdmin');
   internals.detectionsCreateRoles = Config.getArray('detectionsCreateRoles', 'arkimeAdmin');
   internals.detectionsDb = Config.getBool('detectionsDb', true);

@@ -1,6 +1,7 @@
-use Test::More tests => 102;
+use Test::More tests => 103;
 use ArkimeTest;
 use JSON;
+use URI::Escape;
 use Data::Dumper;
 use Test::Differences;
 use strict;
@@ -71,16 +72,27 @@ my $h10 = viewerGet("/api/featherprint/history/10.177.0.10?limit=50");
 ok((grep { $_->{kind} eq 'newIp' } @{$h10->{history}}),  "newIp history recorded");
 ok((grep { $_->{kind} eq 'newMac' } @{$h10->{history}}), "newMac history recorded");
 
-my $al = viewerGet("/api/featherprint/alerts?limit=10000");
-ok($al->{success} && ref($al->{alerts}) eq 'ARRAY',      "alerts list returns array");
-ok((grep { $_->{kind} eq 'changeIp' } @{$al->{alerts}}), "changeIp alert fired for moved mac");
-ok((grep { $_->{kind} eq 'newIp' } @{$al->{alerts}}),    "newIp alerts fired");
-is($al->{total}, scalar(@{$al->{alerts}}),               "alerts total matches the full list");
-is($al->{openCount}, scalar(grep { !$_->{acked} } @{$al->{alerts}}),
-   "alerts openCount counts the open alerts");
-my $al1 = viewerGet("/api/featherprint/alerts?limit=1");
-is($al1->{total}, $al->{total},                          "alerts total counts past the limit");
-is($al1->{openCount}, $al->{openCount},                  "alerts openCount ignores the limit");
+# Alerts are detections, raised on the newest session that shows the change.
+sub fpDetections {
+    my ($rule) = @_;
+    return viewerGet("/api/detections?date=-1&length=1000&rule=" . uri_escape($rule));
+}
+ok(fpDetections("featherprint.newIp")->{recordsFiltered} > 0, "newIp detections raised");
+my ($moved) = grep { $_->{arkime}->{evidence}->{after}->{mac} eq 'aa:bb:cc:00:00:01' }
+   @{fpDetections("featherprint.changeIp")->{data}};
+ok($moved,                                               "changeIp detection raised for the moved mac");
+is($moved->{rule}->{ruleset}, "featherprint",            "the ruleset is featherprint");
+is($moved->{rule}->{name}, "Featherprint: MAC moved to another IP", "the rule is named for the change");
+is($moved->{event}->{dataset}, "arkime.featherprint",    "the dataset is arkime.featherprint");
+is($moved->{event}->{severity}, 3,                       "changeIp is low");
+like($moved->{message}, qr/^MAC aa:bb:cc:00:00:01 moved from 10\.177\.\S+ to 10\.177\.\S+$/,
+                                                         "the message says where the mac moved");
+is($moved->{triage}->{status}, "new",                    "it starts new");
+ok(!exists $moved->{arkime}->{evidence}->{after}->{history}, "the evidence leaves out the mac history");
+countTest(1, "date=-1&expression=" . uri_escape("detection.id == $moved->{id}"));
+
+# A plain arkimeUser, for the hideFeatherprint checks below.
+addUser("-n testuser featherprintuser featherprintuser featherprintuser --roles arkimeUser");
 
 SKIP: {
     skip "a non-ES cluster db keeps the mac doc out of ES", 1 if $ArkimeTest::clusterDbNonES;
@@ -88,61 +100,6 @@ SKIP: {
     my $macDoc = esGet("/$fpIndex/_doc/mac:aa:bb:cc:00:00:01");
     is(scalar(@{$macDoc->{_source}->{ipHistory}}), 2,    "moved mac doc saved with both ips");
 }
-
-# Ack flow: ack one open alert, then find it via the server-side acked filter.
-my ($openAlert) = grep { !$_->{acked} } @{$al->{alerts}};
-my $ack = viewerPostToken("/api/featherprint/ack/$openAlert->{_id}", "", $token);
-ok($ack->{success},                                      "alert ack succeeded");
-my $ackedList = viewerGet("/api/featherprint/alerts?acked=true&limit=10000");
-ok((grep { $_->{_id} eq $openAlert->{_id} } @{$ackedList->{alerts}}),
-   "acked alert visible via acked=true filter");
-
-# Ack state is shared, so changing it needs a featherprintAckRoles role
-# (default arkimeAdmin). A plain arkimeUser must be refused.
-addUser("-n testuser featherprintuser featherprintuser featherprintuser --roles arkimeUser");
-my $userToken = getTokenCookie('featherprintuser');
-my $denied = viewerPostToken(
-   "/api/featherprint/ack/$openAlert->{_id}?arkimeRegressionUser=featherprintuser", "", $userToken);
-ok(!$denied->{success} && $denied->{text} =~ /permission to ack/,
-                                                         "plain arkimeUser cannot ack");
-my $deniedAll = viewerPostToken(
-   "/api/featherprint/ackall?arkimeRegressionUser=featherprintuser",
-   to_json({ ids => [$openAlert->{_id}] }), $userToken);
-ok(!$deniedAll->{success} && $deniedAll->{text} =~ /permission to ack/,
-                                                         "plain arkimeUser cannot ack all");
-
-# Un-ack puts it back in the open queue and clears the attribution.
-my $unack = viewerPostToken("/api/featherprint/ack/$openAlert->{_id}",
-   to_json({ acked => JSON::false }), $token);
-ok($unack->{success} && !$unack->{acked},                "alert un-ack succeeded");
-my $reopened = viewerGet("/api/featherprint/alerts?acked=false&limit=10000");
-my ($back) = grep { $_->{_id} eq $openAlert->{_id} } @{$reopened->{alerts}};
-ok($back,                                                "un-acked alert back in the open queue");
-ok(!$back->{ackedBy},                                    "un-ack cleared ackedBy");
-
-# Ack all: hand back the remaining open ids and confirm none are left open.
-my $stillOpen = viewerGet("/api/featherprint/alerts?acked=false&limit=10000");
-my @openIds = map { $_->{_id} } @{$stillOpen->{alerts}};
-ok(scalar(@openIds) > 0,                                 "open alerts remain before ack all");
-my $ackAll = viewerPostToken("/api/featherprint/ackall",
-   to_json({ ids => \@openIds }), $token);
-ok($ackAll->{success},                                   "ack all succeeded");
-is($ackAll->{acked}, scalar(@openIds),                   "ack all acked every id");
-is($ackAll->{failed}, 0,                                 "ack all reported no failures");
-my $afterAll = viewerGet("/api/featherprint/alerts?acked=false&limit=10000");
-is(scalar(@{$afterAll->{alerts}}), 0,                    "no open alerts left after ack all");
-
-# ...and the same endpoint reverses it, so Ack All is not a one-way door.
-my $unackAll = viewerPostToken("/api/featherprint/ackall",
-   to_json({ ids => \@openIds, acked => JSON::false }), $token);
-ok($unackAll->{success},                                 "un-ack all succeeded");
-is(scalar(@{viewerGet("/api/featherprint/alerts?acked=false&limit=10000")->{alerts}}),
-   scalar(@openIds),                                     "un-ack all reopened every alert");
-
-my $ackNone = viewerPostToken("/api/featherprint/ackall", to_json({ ids => [] }), $token);
-ok(!$ackNone->{success},                                 "ack all rejects an empty ids array");
-my $ackBad = viewerPostToken("/api/featherprint/ackall", to_json({ ids => "nope" }), $token);
-ok(!$ackBad->{success},                                  "ack all rejects a non-array ids");
 
 # ---------------------------------------------------------------------------
 # Search + validation.
@@ -173,31 +130,31 @@ ok($st->{success} && $st->{state}->{lpValue} > 0,        "monitor state has a cu
 my $now = time() * 1000;
 my $idx = "tests_sessions3-26m04";
 
-sessionsPost($idx, "feathertestchangemac000000", qq({
+sessionsPost($idx, "26m04-feathertestchangemac000000", qq({
   "\@timestamp": $now, "firstPacket": $now, "lastPacket": $now, "node": "test",
   "source": {"ip": "10.177.0.10"}, "destination": {"ip": "10.177.0.1"},
   "arp": {"ip": ["10.177.0.10"], "mac": ["ff:ee:dd:00:00:0a"]},
   "protocol": ["arp"], "protocolCnt": 1
 }));
-sessionsPost($idx, "feathertestchangename00000", qq({
+sessionsPost($idx, "26m04-feathertestchangename00000", qq({
   "\@timestamp": $now, "firstPacket": $now, "lastPacket": $now, "node": "test",
   "source": {"ip": "0.0.0.0"}, "destination": {"ip": "255.255.255.255"},
   "dhcp": {"host": ["bobs-third-laptop"], "mac": ["aa:bb:cc:00:00:01"], "requestIp": ["10.177.0.11"]},
   "protocol": ["udp", "dhcp"], "protocolCnt": 2
 }));
-sessionsPost($idx, "feathertestnewservice00000", qq({
+sessionsPost($idx, "26m04-feathertestnewservice00000", qq({
   "\@timestamp": $now, "firstPacket": $now, "lastPacket": $now, "node": "test",
   "source": {"ip": "10.177.1.50"}, "destination": {"ip": "224.0.0.251"},
   "dns": [{"answersCnt": 1, "answers": [{"type": "PTR", "name": "_touch-able._tcp.local", "ptr": "appletv._touch-able._tcp.local", "class": "IN", "ttl": 4500}]}],
   "protocol": ["udp", "mdns"], "protocolCnt": 2
 }));
-sessionsPost($idx, "feathertestchangedevice000", qq({
+sessionsPost($idx, "26m04-feathertestchangedevice000", qq({
   "\@timestamp": $now, "firstPacket": $now, "lastPacket": $now, "node": "test",
   "source": {"ip": "10.177.1.52"}, "destination": {"ip": "224.0.0.251"},
   "dns": [{"answersCnt": 1, "answers": [{"type": "PTR", "name": "_googlecast._tcp.local", "ptr": "hpprinter._googlecast._tcp.local", "class": "IN", "ttl": 4500}]}],
   "protocol": ["udp", "mdns"], "protocolCnt": 2
 }));
-sessionsPost($idx, "featherteststickyname00000", qq({
+sessionsPost($idx, "26m04-featherteststickyname00000", qq({
   "\@timestamp": $now, "firstPacket": $now, "lastPacket": $now, "node": "test",
   "source": {"ip": "0.0.0.0"}, "destination": {"ip": "255.255.255.255"},
   "dhcp": {"host": ["android-13"], "classId": ["MSFT 5.0"], "mac": ["aa:bb:cc:00:00:03"], "requestIp": ["10.177.0.13"]},
@@ -212,6 +169,13 @@ $h10 = viewerGet("/api/featherprint/history/10.177.0.10?limit=50");
 ok((grep { $_->{kind} eq 'changeMac' } @{$h10->{history}}), "changeMac recorded across windows");
 is(viewerGet("/api/featherprint/ip/10.177.0.10")->{device}->{mac}->{value},
    "ff:ee:dd:00:00:0a",                                  "device record follows the new mac");
+my ($cm) = grep { $_->{arkime}->{evidence}->{ip} eq '10.177.0.10' } @{fpDetections("featherprint.changeMac")->{data}};
+ok($cm,                                                  "changeMac detection raised");
+is($cm->{event}->{severity}, 2,                          "changeMac is medium");
+is($cm->{arkime}->{session}->{id}, "26m04-feathertestchangemac000000", "it is on the session that shows the new mac");
+is($cm->{arkime}->{evidence}->{before}->{value}, "ee:ee:ee:00:00:0a", "the evidence has the old mac");
+is($cm->{message}, "10.177.0.10 moved from MAC ee:ee:ee:00:00:0a to ff:ee:dd:00:00:0a (via arp)", "the message names both macs");
+countTest(1, "date=-1&expression=" . uri_escape("detection.rule == featherprint.changeMac && ip == 10.177.0.10"));
 
 # A lookup reads newest first and stops where the IP was on another MAC.
 my $lk10 = viewerGet("/api/featherprint/lookup?ip=10.177.0.10&start=1")->{device};
@@ -226,19 +190,19 @@ ok(!exists viewerGet("/api/featherprint/lookup?ip=10.177.0.12&start=1")->{device
 # names. A merged arp session holding the old and new MACs, the old one first,
 # names the newcomer as the owner.
 my $now2 = time() * 1000;
-sessionsPost($idx, "feathertestreturning000000", qq({
+sessionsPost($idx, "26m04-feathertestreturning000000", qq({
   "\@timestamp": $now2, "firstPacket": $now2, "lastPacket": $now2, "node": "test",
   "source": {"ip": "0.0.0.0"}, "destination": {"ip": "255.255.255.255"},
   "dhcp": {"host": ["returning-laptop"], "mac": ["12:00:00:00:00:01"], "requestIp": ["10.177.0.10"]},
   "protocol": ["udp", "dhcp"], "protocolCnt": 2
 }));
-sessionsPost($idx, "feathertestuntakenoffer000", qq({
+sessionsPost($idx, "26m04-feathertestuntakenoffer000", qq({
   "\@timestamp": $now2, "firstPacket": $now2, "lastPacket": $now2, "node": "test",
   "source": {"ip": "10.177.0.2"}, "destination": {"ip": "255.255.255.255"},
   "dhcp": {"host": ["untaken-offer"], "mac": ["12:00:00:00:00:02"], "yiaddrIp": ["10.177.0.10", "10.177.9.9"]},
   "protocol": ["udp", "dhcp"], "protocolCnt": 2
 }));
-sessionsPost($idx, "feathertestmergedarp000000", qq({
+sessionsPost($idx, "26m04-feathertestmergedarp000000", qq({
   "\@timestamp": $now2, "firstPacket": $now2, "lastPacket": $now2, "node": "test",
   "source": {"ip": "10.177.0.15"}, "destination": {"ip": "10.177.0.1"},
   "arp": {"ip": ["10.177.0.15"], "mac": ["aa:bb:cc:00:00:05", "12:00:00:00:00:15"]},
@@ -262,31 +226,31 @@ ok(!exists $lk15->{conflictOwner},                       "a clash that became a 
 # 10.177.0.18: the new device's ARP is newest, then the old device's DHCP, then
 # its ARP: the old DHCP session is the earlier device's and is left out.
 my $earlier = $now2 - 5000;
-sessionsPost($idx, "feathertestnatdhcp00000000", qq({
+sessionsPost($idx, "26m04-feathertestnatdhcp00000000", qq({
   "\@timestamp": $now2, "firstPacket": $now2, "lastPacket": $now2, "node": "test",
   "source": {"ip": "10.177.0.2"}, "destination": {"ip": "255.255.255.255"},
   "dhcp": {"host": ["behind-extender"], "mac": ["12:00:00:00:00:16"], "yiaddrIp": ["10.177.0.16"]},
   "protocol": ["udp", "dhcp"], "protocolCnt": 2
 }));
-sessionsPost($idx, "feathertestclashnew0000000", qq({
+sessionsPost($idx, "26m04-feathertestclashnew0000000", qq({
   "\@timestamp": $now2, "firstPacket": $now2, "lastPacket": $now2, "node": "test",
   "source": {"ip": "10.177.0.17"}, "destination": {"ip": "10.177.0.1"},
   "arp": {"ip": ["10.177.0.17"], "mac": ["aa:bb:cc:00:00:07"]},
   "protocol": ["arp"], "protocolCnt": 1
 }));
-sessionsPost($idx, "feathertestclashold0000000", qq({
+sessionsPost($idx, "26m04-feathertestclashold0000000", qq({
   "\@timestamp": $earlier, "firstPacket": $earlier, "lastPacket": $earlier, "node": "test",
   "source": {"ip": "10.177.0.17"}, "destination": {"ip": "10.177.0.1"},
   "arp": {"ip": ["10.177.0.17"], "mac": ["66:66:66:00:00:17", "aa:bb:cc:00:00:07"]},
   "protocol": ["arp"], "protocolCnt": 1
 }));
-sessionsPost($idx, "feathertestcrossnew0000000", qq({
+sessionsPost($idx, "26m04-feathertestcrossnew0000000", qq({
   "\@timestamp": $now2, "firstPacket": $now2, "lastPacket": $now2, "node": "test",
   "source": {"ip": "10.177.0.18"}, "destination": {"ip": "10.177.0.1"},
   "arp": {"ip": ["10.177.0.18"], "mac": ["77:77:77:00:00:18"]},
   "protocol": ["arp"], "protocolCnt": 1
 }));
-sessionsPost($idx, "feathertestcrossold0000000", qq({
+sessionsPost($idx, "26m04-feathertestcrossold0000000", qq({
   "\@timestamp": $earlier, "firstPacket": $earlier, "lastPacket": $earlier, "node": "test",
   "source": {"ip": "10.177.0.2"}, "destination": {"ip": "255.255.255.255"},
   "dhcp": {"host": ["old-device-18"], "mac": ["aa:bb:cc:00:00:08"], "yiaddrIp": ["10.177.0.18"]},
@@ -332,13 +296,10 @@ sub fpCodes {
     my ($userId, $tok) = @_;
     my @codes = map { $ArkimeTest::userAgent->get("$base$_" . ($_ =~ /\?/ ? "&" : "?") . "arkimeRegressionUser=$userId", "x-arkime-cookie" => $tok)->code }
         ("/api/featherprint/ip/10.177.1.50", "/api/featherprint/search?limit=1", "/api/featherprint/history/10.177.1.50?limit=1",
-         "/api/featherprint/alerts?limit=1", "/api/featherprint/lookup?ip=10.177.1.51&start=1", "/api/featherprint/state");
-    push @codes, map { $ArkimeTest::userAgent->post("$base$_?arkimeRegressionUser=$userId", Content => to_json({ ids => [$openAlert->{_id}] }),
-        "Content-Type" => "application/json", "x-arkime-cookie" => $tok)->code }
-        ("/api/featherprint/ack/$openAlert->{_id}", "/api/featherprint/ackall");
+         "/api/featherprint/lookup?ip=10.177.1.51&start=1", "/api/featherprint/state");
     return \@codes;
 }
-my @all403 = (403) x 8;
+my @all403 = (403) x 5;
 
 my $json = viewerPostToken("/api/user", '{"userId": "sac-nofp", "userName": "No Featherprint", "enabled":true, "webEnabled":true, "password":"password", "roles":["arkimeUser"], "hideFeatherprint":true}', $token);
 ok($json->{success}, "hideFeatherprint: user created");
@@ -370,3 +331,26 @@ my $recent = time() - 1800;
 is($ArkimeTest::userAgent->get("$base/api/featherprint/lookup?ip=10.177.1.51&start=$recent&arkimeRegressionUser=sac-fptl")->code, 200, "lookup inside the role time limit works");
 
 viewerDeleteToken("/api/user/$_", $token) foreach ("sac-nofp", "sac-nofprole", "sac-nofpadd", "role:sac-nofp", "sac-fptl", "role:sac-fptl");
+
+# ---------------------------------------------------------------------------
+# A re-run of a window, like after a lost saveState, raises nothing twice.
+# The roku is forgotten so the re-run sees it as new again, with the same
+# events, history and detection ids as the first drain.
+SKIP: {
+    skip "a non-ES cluster db keeps the device doc out of ES", 6 if $ArkimeTest::clusterDbNonES;
+    my $fpIndex = $ENV{ARKIME_TEST_SPLIT} ? "testscl_featherprint" : "tests_featherprint";
+    my $rokuDetections = sub {
+        return scalar(grep { $_->{arkime}->{evidence}->{ip} eq '10.177.1.71' } @{fpDetections("featherprint.newIp")->{data}});
+    };
+    is($rokuDetections->(), 1,                           "the roku has one newIp detection");
+    my $rokuHistory = scalar(@{viewerGet("/api/featherprint/history/10.177.1.71?limit=50")->{history}});
+    my $from = int(viewerGet("/api/featherprint/state")->{state}->{firstProcessedTs} / 1000);
+    esDelete("/$fpIndex/_doc/10.177.1.71?refresh=true");
+    ok(!viewerGet("/api/featherprint/ip/10.177.1.71")->{device}, "the roku is forgotten");
+    my $replay = viewerGet("/regressionTests/processFeatherprints?replayFrom=$from");
+    ok(defined $replay->{lpValue},                       "the window re-ran");
+    is(viewerGet("/api/featherprint/ip/10.177.1.71")->{device}->{classification}, "roku", "the re-run found the roku again");
+    is($rokuDetections->(), 1,                           "the re-run raised no second newIp detection");
+    is(scalar(@{viewerGet("/api/featherprint/history/10.177.1.71?limit=50")->{history}}), $rokuHistory,
+                                                         "the re-run wrote no new history");
+}

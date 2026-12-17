@@ -100,3 +100,6 @@ export const TERTIARY_BTN_STYLE = Object.freeze({
   backgroundColor: 'rgb(var(--v-theme-tertiary))',
   color: 'rgb(var(--v-theme-button-fg))'
 });
+
+/* Featherprint's alerts are detections; this Detections search finds the open ones. */
+export const FEATHERPRINT_DETECTIONS = 'rule == featherprint.* && status != archived';

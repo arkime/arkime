@@ -125,17 +125,19 @@ SPDX-License-Identifier: Apache-2.0
       </h3>
       <p>
         每个页面顶部的导航栏都链接到 Arkime、会话、SPI 视图、SPI 图、
-        数据包搜索、Featherprint、文件、统计、历史记录、上传和设置页面。
+        数据包搜索、检测和 Featherprint 页面。
+        其他页面位于导航栏右侧的“系统”菜单和用户菜单中。
         有些项目只有在您有权访问时才会显示：
-        “数据包搜索”需要数据包搜索权限，“文件”和“统计”可以按用户隐藏，
+        “数据包搜索”需要数据包搜索权限，“检测”、“Featherprint”、“文件”和“统计”可以按用户隐藏，
         而“上传”只有在管理员配置了上传命令且您拥有上传角色时才会显示。
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-help-circle" /> 帮助</dt>
         <dd>猫头鹰徽标和帮助按钮会打开此帮助页面，并定位到与您当前所在页面对应的章节。</dd>
-        <dt><v-icon icon="mdi-shield-crown-outline" /> 管理</dt>
+        <dt>系统</dt>
         <dd>
-          “管理”菜单包含用户、角色、横幅、数据库、Featherprint 和查看配置页面。
+          “系统”菜单包含文件、统计和上传页面，
+          并在“管理”下包含用户、角色、横幅、数据库、Featherprint 和查看配置页面。
           只有当您至少可以使用其中一个页面时，它才会显示。
           请参阅<a
             href="help#admin"
@@ -143,8 +145,8 @@ SPDX-License-Identifier: Apache-2.0
         </dd>
         <dt>版本</dt>
         <dd>将鼠标悬停在其上可查看构建信息，并检查是否有更新的 Arkime 版本可用。</dd>
-        <dt>语言</dt>
-        <dd>旗帜菜单用于更改用户界面的语言。所选语言保存在此浏览器中。</dd>
+        <dt><v-icon icon="mdi-account-circle" /> 用户菜单</dt>
+        <dd>包含设置和历史记录页面以及语言选择器，语言选择器用于更改用户界面的语言。所选语言保存在此浏览器中。</dd>
         <dt><v-icon icon="mdi-information" /> 应用信息</dt>
         <dd>其颜色反映数据库的健康状况。将鼠标悬停在其上可查看您的用户以及数据库的版本和状态。</dd>
         <dt><v-icon icon="mdi-chevron-up-circle" /> 工具栏</dt>
@@ -1254,7 +1256,7 @@ SPDX-License-Identifier: Apache-2.0
         元数据，为每个 IP 建立一条记录：设备的 MAC 地址（以及先前的 MAC）、主机名、通告的服务、
         DHCP 和 SSDP 属性、首次和最后发现时间，以及分类（printer、chromecast、windows_pc 等）。
         查看器会为您的管理员配置的子网持续更新这些记录，记录变更历史，
-        并针对新设备或发生变化的设备发出告警。
+        并针对新设备或发生变化的设备产生<a href="help#detections">检测</a>。
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-format-list-bulleted" /> 跟踪的 IP</dt>
@@ -1274,18 +1276,17 @@ SPDX-License-Identifier: Apache-2.0
           查询不会被保存，也不会发出告警。
           每个 IP 的<a href="help#valueMenu">值菜单</a>中都有一个“Featherprint 查询”项，可打开此功能。
         </dd>
-        <dt><v-icon icon="mdi-alert-circle-outline" /> 告警</dt>
+        <dt><v-icon icon="mdi-shield-alert-outline" /> 检测</dt>
         <dd>
-          新设备或发生变化的设备，例如新的 IP 或 MAC，或者 MAC、名称或服务发生了变化。
-          可显示未处理、已确认或全部告警，点击告警的 IP 可查看该设备。
-          如果您有权限，可以确认（<v-icon icon="mdi-check" />）或取消确认（<v-icon icon="mdi-undo-variant" />）
-          某条告警，或一次性处理所有列出的告警。确认状态对所有人共享。
-          只列出最新的 10,000 条告警，但未处理计数包含全部告警。
+          打开检测页面，显示 Featherprint 的未处理检测。
+          新设备或发生变化的设备，例如新的 IP 或 MAC，或者 MAC、名称或服务发生了变化，会在显示该变化的最新会话上产生一条检测，
+          每种变化都有对应的规则，例如 <code>featherprint.changeMac</code>。
+          像其他检测一样在那里进行分诊即可；“来源”为“Featherprint”的小标签可找到所有这些检测。
         </dd>
       </dl>
       <p>
         “刷新间隔”会按定时器重新加载页面，
-        将鼠标悬停在 <v-icon icon="mdi-progress-clock" /> 上可查看后台扫描的进度。“跟踪的 IP”和“告警”需要将数据库升级到版本 89；“查询”无需升级即可使用。
+        将鼠标悬停在 <v-icon icon="mdi-progress-clock" /> 上可查看后台扫描的进度。“跟踪的 IP”需要将数据库升级到版本 89，其检测需要版本 92；“查询”无需任何一项升级即可使用。
         有关其配置方式，请参阅 <a href="help#featherprintadmin">Featherprint 管理</a>。
       </p>
 
@@ -1822,8 +1823,8 @@ SPDX-License-Identifier: Apache-2.0
         管理
       </h3>
       <p>
-        导航栏右侧的 <v-icon icon="mdi-shield-crown-outline" />“管理”菜单包含各个管理页面。
-        每个页面只对可以使用它的用户列出；如果您一个页面都无法使用，该菜单会隐藏。
+        导航栏右侧“系统”菜单中的“管理”部分包含各个管理页面。
+        每个页面只对可以使用它的用户列出；如果您一个页面都无法使用，该部分会隐藏。
       </p>
       <div>
         <h6 id="users">
@@ -1951,7 +1952,7 @@ SPDX-License-Identifier: Apache-2.0
           <code>[featherprint-defaults]</code> 和 <code>[featherprint-subnet]</code> 部分，
           其中列出了要监视的子网以及哪些变化会发出告警。
           扫描只在运行周期性查询 (<code>cronQueries</code>) 的查看器上运行。
-          <code>featherprintAckRoles</code>（默认是 arkimeAdmin）控制谁可以确认告警。
+          其告警以检测形式产生，<code>detectionsTriageRoles</code> 控制谁可以对其进行分诊。
         </p>
 
         <h6 id="viewconfig">
@@ -1981,7 +1982,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         <code>'shift + Q'</code> - 将焦点移到查询栏（或 Featherprint、文件、历史记录和统计页面上的筛选框）
         <br>
-        <code>'shift + T'</code> - 将焦点移到时间范围选择器
+        <code>'shift + T'</code> - 打开时间范围选择器
         <br>
         <code>'shift + A'</code> - 跳转到 Arkime 页面
         <br>
@@ -1994,6 +1995,8 @@ SPDX-License-Identifier: Apache-2.0
         <code>'shift + C'</code> - 跳转到“SPI 图”中的“连接”图表
         <br>
         <code>'shift + U'</code> - 跳转到“数据包搜索”页面
+        <br>
+        <code>'shift + I'</code> - 跳转到“统计”页面
         <br>
         <code>'shift + H'</code> - 跳转到此帮助页面
         <br>

@@ -187,7 +187,7 @@ SPDX-License-Identifier: Apache-2.0
             Seaded
           </h2>
           <p class="lead">
-            Seadete lehel saate Parliamenti oma vajaduste järgi seadistada.
+            Seadete lehel, mis asub menüü Süsteem jaotises Haldus, saate Parliamenti oma vajaduste järgi seadistada.
           </p>
           <p>
             <em>
@@ -346,7 +346,7 @@ SPDX-License-Identifier: Apache-2.0
             Haldus
           </h2>
           <p class="lead">
-            Navigeerimisriba menüü Haldus sisaldab lehti, mida kasutatakse Parliamenti haldamiseks.
+            Navigeerimisriba menüü Süsteem jaotis Haldus sisaldab lehti, mida kasutatakse Parliamenti haldamiseks.
           </p>
           <ul>
             <li>

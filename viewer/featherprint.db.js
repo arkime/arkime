@@ -1,8 +1,8 @@
 /******************************************************************************/
 /* featherprint.db.js -- cluster db persistence for featherprint device records,
- *                       history, alerts and MAC-keyed tracking. On ES these are
- *                       the `featherprint`, `featherprint_history` and
- *                       `featherprint_alerts` aliases db.pl creates. The devices
+ *                       history and MAC-keyed tracking. On ES these are the
+ *                       `featherprint` and `featherprint_history` aliases db.pl
+ *                       creates; its alerts are detections. The devices
  *                       collection holds several doc kinds keyed by id: the device
  *                       record (id = ip), monitor state (`__state__`) and MAC
  *                       tracking (`mac:<addr>`), leaving room for more kinds later.
@@ -23,7 +23,6 @@ class FeatherprintDb {
 
   static #devices () { return Db.featherprint().devices; }
   static #history () { return Db.featherprint().history; }
-  static #alerts () { return Db.featherprint().alerts; }
 
   // --------------------------------------------------------------------------
   // Persisted monitor state (single doc, well-known id). Tracks the
@@ -73,28 +72,11 @@ class FeatherprintDb {
     // only ratchets up, and @timestamp-based chunking lags lastPacket, so a
     // later batch's events can carry an earlier batch's lastSeen). Hashing
     // {kind, before, after} keeps genuine re-runs collapsing onto one doc
-    // while letting distinct events coexist.
+    // while letting distinct events coexist. created is false for a re-run,
+    // which tells the caller its notifier already heard about the event.
     const id = `${entry.ip}|${entry.kind}|${entry.ts}|${FeatherprintDb.#digest(entry)}`;
-    await FeatherprintDb.#history().put(id, entry, { refresh: false });
-    return id;
-  }
-
-  static async listHistory (ip, limit = 50) {
-    const { data } = await FeatherprintDb.#history().find({ where: { ip: { $cidr: ip } }, sort: { ts: 'desc' }, size: limit });
-    return data.map(h => ({ _id: h.id, ...h.doc }));
-  }
-
-  // --------------------------------------------------------------------------
-  // Alerts: insert, list with optional ack filter, ack.
-  // Deterministic id from {ip, kind, ts, content} -- same scheme as history --
-  // so re-processing a window (failed saveState, restart, cron-leader change)
-  // collapses onto one alert instead of re-firing. Create-only: if the id
-  // already exists we leave it untouched, so a replay never resurrects an
-  // already-acked alert.
-  static async insertAlert (alertDoc) {
-    const id = `${alertDoc.ip}|${alertDoc.kind}|${alertDoc.ts}|${FeatherprintDb.#digest(alertDoc)}`;
     try {
-      await FeatherprintDb.#alerts().put(id, alertDoc, { createOnly: true });
+      await FeatherprintDb.#history().put(id, entry, { createOnly: true, refresh: false });
     } catch (e) {
       if (e instanceof ArkimeDb.ConflictError) return { id, created: false };
       throw e;
@@ -102,51 +84,9 @@ class FeatherprintDb {
     return { id, created: true };
   }
 
-  static async listAlerts ({ acked, limit = 500 } = {}) {
-    const where = acked === undefined ? null : { acked };
-    const { data, total } = await FeatherprintDb.#alerts().find({ where, sort: { ts: 'desc' }, size: limit });
-    return { alerts: data.map(h => ({ _id: h.id, ...h.doc })), total };
-  }
-
-  static async countOpenAlerts () {
-    return FeatherprintDb.#alerts().count({ acked: false });
-  }
-
-  // Ack state is shared across the team, not per user -- ackedBy/ackedAt are
-  // the audit trail of who triaged it. Un-acking clears both so a mistaken ack
-  // leaves no misleading attribution behind.
-  static #ackFields (acked, user, ackedAt) {
-    return acked
-      ? { acked: true, ackedBy: user, ackedAt }
-      : { acked: false, ackedBy: null, ackedAt: null };
-  }
-
-  static async #ack (id, fields, refresh) {
-    if (!await FeatherprintDb.#alerts().update(id, fields, { refresh })) {
-      throw new Error(`Alert ${id} not found`);
-    }
-  }
-
-  static async ackAlert (id, user, ackedAt = Date.now(), acked = true) {
-    await FeatherprintDb.#ack(id, FeatherprintDb.#ackFields(acked, user, ackedAt), true);
-  }
-
-  // Bulk ack/un-ack. Refreshes once at the end instead of per doc -- a few
-  // hundred refresh:true updates stall the index. Runs in small batches so a
-  // big ack doesn't open hundreds of concurrent requests.
-  static async ackAlerts (ids, user, ackedAt = Date.now(), acked = true) {
-    const fields = FeatherprintDb.#ackFields(acked, user, ackedAt);
-    let changed = 0;
-    let lastError;
-    for (let i = 0; i < ids.length; i += 10) {
-      const batch = await Promise.allSettled(ids.slice(i, i + 10).map(id => FeatherprintDb.#ack(id, fields, false)));
-      for (const r of batch) {
-        if (r.status === 'fulfilled') { changed++; } else { lastError = r.reason; }
-      }
-    }
-    await FeatherprintDb.#alerts().refresh();
-    if (changed === 0 && lastError) { throw lastError; }
-    return { acked: changed, failed: ids.length - changed };
+  static async listHistory (ip, limit = 50) {
+    const { data } = await FeatherprintDb.#history().find({ where: { ip: { $cidr: ip } }, sort: { ts: 'desc' }, size: limit });
+    return data.map(h => ({ _id: h.id, ...h.doc }));
   }
 
   // --------------------------------------------------------------------------

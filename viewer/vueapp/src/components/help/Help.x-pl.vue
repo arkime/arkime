@@ -125,17 +125,19 @@ SPDX-License-Identifier: Apache-2.0
       </h3>
       <p>
         Ethay avigationnay arbay atway ethay optay ofway everyway agepay inkslay otay ethay Arkime, Essionssay, SPI Iewvay, SPI Aphgray,
-        Unthay, Featherprint, Ilesfay, Atsstay, Istoryhay, Uploadway, andway Ettingssay agespay.
+        Unthay, Etectionsday, andway Featherprint agespay.
+        Ethay otherway agespay areway inway ethay Emsystay andway userway enusmay onway ethay ightray idesay ofway ethay arbay.
         Omesay itemsway onlyway appearway enwhay ouyay avehay accessway otay emthay:
-        Unthay eedsnay acketpay earchsay ermissionpay, Ilesfay andway Atsstay ancay ebay iddenhay erpay userway,
+        Unthay eedsnay acketpay earchsay ermissionpay, Etectionsday, Featherprint, Ilesfay, andway Atsstay ancay ebay iddenhay erpay userway,
         andway Uploadway onlyway appearsway enwhay ethay administratorway ashay onfiguredcay anway uploadway ommandcay andway ouyay avehay anway uploadway oleray.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-help-circle" /> Elphay</dt>
         <dd>Ethay owlway ogolay andway ethay elphay uttonbay openway isthay elphay agepay atway ethay ectionsay orfay ethay agepay ouyay areway onway.</dd>
-        <dt><v-icon icon="mdi-shield-crown-outline" /> Adminway</dt>
+        <dt>Emsystay</dt>
         <dd>
-          Ethay Adminway enumay oldshay ethay Usersway, Olesray, Annerbay, Atabaseday, Featherprint, andway Iewvay Onfigcay agespay.
+          Ethay Emsystay enumay oldshay ethay Ilesfay, Atsstay, andway Uploadway agespay,
+          andway underway Adminway ethay Usersway, Olesray, Annerbay, Atabaseday, Featherprint, andway Iewvay Onfigcay agespay.
           Itway onlyway appearsway ifway ouyay ancay useway atway eastlay oneway ofway emthay.
           Eesay ethay <a
             href="help#admin"
@@ -143,8 +145,8 @@ SPDX-License-Identifier: Apache-2.0
         </dd>
         <dt>Ersionvay</dt>
         <dd>Overhay otay eesay uildbay informationway andway otay eckchay etherwhay a ewernay Arkime eleaseray isway availableway.</dd>
-        <dt>Anguagelay</dt>
-        <dd>Ethay agflay enumay angeschay ethay anguagelay ofway ethay userway interfaceway. Ethay oicechay isway avedsay inway isthay owserbray.</dd>
+        <dt><v-icon icon="mdi-account-circle" /> Userway Enumay</dt>
+        <dd>Oldshay ethay Ettingssay andway Istoryhay agespay andway ethay anguagelay ickerpay, ichwhay angeschay ethay anguagelay ofway ethay userway interfaceway. Ethay anguagelay oicechay isway avedsay inway isthay owserbray.</dd>
         <dt><v-icon icon="mdi-information" /> Appway Infoway</dt>
         <dd>Oloredcay byay ethay ealthhay ofway ethay atabaseday. Overhay otay eesay ouryay userway andway ethay atabaseday ersionvay andway atusstay.</dd>
         <dt><v-icon icon="mdi-chevron-up-circle" /> Oolbarstay</dt>
@@ -1254,7 +1256,7 @@ SPDX-License-Identifier: Apache-2.0
         etadatamay Arkime alreadyway apturescay: ethay eviceday's MAC addressway (andway eviouspray Acsmay), osthay amesnay, advertisedway ervicessay,
         DHCP andway SSDP attributesway, irstfay andway astlay eensay imestay, andway a assificationclay (interpray, omecastchray, indowsway_pcay, andway osay onway).
         Ethay iewervay eepskay ethay ecordsray upway otay ateday orfay ethay ubnetssay ouryay administratorway onfiguredcay, ecordsray a istoryhay ofway angeschay,
-        andway aisesray alertsway onway ewnay orway angedchay evicesday.
+        andway aisesray a <a href="help#detections">etectionday</a> orfay ewnay orway angedchay evicesday.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-format-list-bulleted" /> Ackedtray Ipsway</dt>
@@ -1274,18 +1276,17 @@ SPDX-License-Identifier: Apache-2.0
           A ookuplay isway otnay avedsay andway oesnday't aiseray alertsway.
           Everyway IP's <a href="help#valueMenu">aluevay enumay</a> ashay a "Featherprint Ookuplay" itemway atthay opensway isthay.
         </dd>
-        <dt><v-icon icon="mdi-alert-circle-outline" /> Alertsway</dt>
+        <dt><v-icon icon="mdi-shield-alert-outline" /> Etectionsday</dt>
         <dd>
-          Ewnay orway angedchay evicesday, uchsay asway a ewnay IP orway MAC, a angedchay MAC, amenay, orway ervicesay.
-          Owshay openway, acknowledgedway, orway allway alertsway, andway ickclay anway alertway's IP otay eesay ethay eviceday.
-          Ifway ouyay areway allowedway otay, Ackway ( <v-icon icon="mdi-check" /> ) orway Unackway ( <v-icon icon="mdi-undo-variant" /> )
-          anway alertway, orway allway ethay istedlay alertsway atway onceway. Ethay acknowledgementway isway aredshay byay everyoneway.
-          Onlyway ethay ewestnay 10,000 alertsway areway istedlay, utbay ethay openway ountcay includesway emthay allway.
+          Opensway ethay Etectionsday agepay onway Featherprint's openway etectionsday.
+          A ewnay orway angedchay eviceday, uchsay asway a ewnay IP orway MAC, orway a angedchay MAC, amenay, orway ervicesay, aisesray a etectionday
+          onway ethay ewestnay essionsay atthay owsshay ethay angechay, ithway a uleray orfay eachway indkay ofway angechay, ikelay <code>featherprint.changeMac</code>.
+          Iagetray emthay erethay ikelay anyway otherway etectionday; ethay Omfray "Featherprint" ipchay indsfay emthay allway.
         </dd>
       </dl>
       <p>
         "Efreshray Everyway" eloadsray ethay agepay onway a imertay, andway overinghay <v-icon icon="mdi-progress-clock" /> owsshay owhay arfay ethay
-        ackgroundbay anscay ashay ottengay. Ackedtray Ipsway andway Alertsway eednay ethay atabaseday upgradedway otay ersionvay 89; Ookuplay orksway ithoutway itway.
+        ackgroundbay anscay ashay ottengay. Ackedtray Ipsway eednay ethay atabaseday upgradedway otay ersionvay 89, andway itsway etectionsday eednay ersionvay 92; Ookuplay orksway ithoutway eitherway.
         Eesay <a href="help#featherprintadmin">Featherprint adminway</a> orfay owhay itway isway onfiguredcay.
       </p>
 
@@ -1822,8 +1823,8 @@ SPDX-License-Identifier: Apache-2.0
         Adminway
       </h3>
       <p>
-        Ethay <v-icon icon="mdi-shield-crown-outline" /> Adminway enumay onway ethay ightray idesay ofway ethay avigationnay arbay oldshay ethay adminway agespay.
-        Eachway agepay isway onlyway istedlay orfay ethay usersway atthay ancay useway itway, andway ethay enumay isway iddenhay ifway ouyay ancay't useway anyway ofway emthay.
+        Ethay Adminway ectionsay ofway ethay Emsystay enumay onway ethay ightray idesay ofway ethay avigationnay arbay oldshay ethay adminway agespay.
+        Eachway agepay isway onlyway istedlay orfay ethay usersway atthay ancay useway itway, andway ethay ectionsay isway iddenhay ifway ouyay ancay't useway anyway ofway emthay.
       </p>
       <div>
         <h6 id="users">
@@ -1951,7 +1952,7 @@ SPDX-License-Identifier: Apache-2.0
           <code>[featherprint-defaults]</code> andway <code>[featherprint-subnet]</code> ectionssay ofway ethay onfigcay ilefay,
           ichwhay istlay ethay ubnetssay otay atchway andway ichwhay angeschay aiseray alertsway.
           Ethay anscay onlyway unsray onway ethay iewervay atthay unsray eriodicpay ueriesqay (<code>cronQueries</code>).
-          <code>featherprintAckRoles</code> (arkimeAdmin byay efaultday) ontrolscay owhay ancay acknowledgeway alertsway.
+          Itsway alertsway areway etectionsday, andway <code>detectionsTriageRoles</code> ontrolscay owhay ancay iagetray emthay.
         </p>
 
         <h6 id="viewconfig">
@@ -1981,7 +1982,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         <code>'shift + Q'</code> - etsay ocusfay otay ethay ueryqay arbay (orway ethay ilterfay oxbay onway ethay Featherprint, Ilesfay, Istoryhay, andway Atsstay agespay)
         <br>
-        <code>'shift + T'</code> - etsay ocusfay otay imetay angeray electorsay
+        <code>'shift + T'</code> - openway ethay imetay angeray ickerpay
         <br>
         <code>'shift + A'</code> - umpjay otay ethay Arkime agepay
         <br>
@@ -1994,6 +1995,8 @@ SPDX-License-Identifier: Apache-2.0
         <code>'shift + C'</code> - umpjay otay ethay Onnectionscay aphgray inway SPI Aphgray
         <br>
         <code>'shift + U'</code> - umpjay otay ethay Unthay agepay
+        <br>
+        <code>'shift + I'</code> - umpjay otay ethay Atsstay agepay
         <br>
         <code>'shift + H'</code> - umpjay otay isthay Elphay agepay
         <br>

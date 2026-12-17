@@ -131,6 +131,8 @@
     "upload": "Upload",
     "roles": "Roles",
     "admin": "Admin",
+    "system": "System",
+    "account": "Account",
     "esadmin": "Database",
     "banner": "Banner",
     "viewConfig": "View Config",
@@ -370,7 +372,7 @@
   "featherprint": {
     "trackedIps": "Tracked IPs",
     "lookup": "Lookup",
-    "alerts": "Alerts",
+    "detections": "Detections",
     "cursorInfo": "cursor: {cursor} (first: {first}, last: {last})",
     "refreshEvery": "Refresh Every",
     "ipPlaceholder": "IP address (e.g. 10.1.2.3)",
@@ -386,22 +388,6 @@
     "colFlags": "Flags",
     "noSubnetsConfigured": "No subnets configured.",
     "settingsLabel": "Settings",
-    "filterOpenCount": "Open ({count})",
-    "filterAcked": "Acked",
-    "alertFilterPlaceholder": "Filter kind / ip / details / ackedBy",
-    "unknownUser": "unknown",
-    "me": "me",
-    "ack": "Ack",
-    "ackAll": "Ack All",
-    "ackAllTip": "Acknowledge the {count} open alerts currently listed",
-    "ackAllConfirm": "Acknowledge {count} alerts?",
-    "unack": "Unack",
-    "unackAll": "Unack All",
-    "unackAllTip": "Un-acknowledge the {count} acked alerts currently listed",
-    "unackAllConfirm": "Un-acknowledge {count} alerts? They return to the open queue.",
-    "noOpenAlerts": "No open alerts.",
-    "noAckedAlerts": "No acked alerts.",
-    "noAlerts": "No alerts.",
     "classificationLabel": "Classification",
     "firstSeenLabel": "First seen",
     "lastSeenLabel": "Last seen",
@@ -420,7 +406,6 @@
     "enterIpPrompt": "Enter an IP above and click Lookup.",
     "trackedFilterPlaceholder": "Filter ip / mac / name / vendor",
     "trackedTruncated": "Showing the {shown} most recently seen of {total} tracked IPs",
-    "alertsTruncated": "Showing the newest {shown} of {total} alerts",
     "noMatches": "No matches.",
     "noTrackedIps": "No tracked IPs yet.",
     "colIp": "IP",
@@ -431,11 +416,8 @@
     "colTime": "Time",
     "colKind": "Kind",
     "colDetails": "Details",
-    "colAcked": "Acked",
     "errorListIps": "Failed to list IPs: {reason}",
-    "errorLoadAlerts": "Failed to load alerts: {reason}",
     "errorLoadHistory": "Failed to load history for {ip}: {reason}",
-    "errorAckFailed": "Ack failed: {reason}",
     "errorNoSignals": "No signals observed for {ip} in selected range.",
     "errorLookupFailed": "Lookup failed for {ip}: {reason}",
     "errorLoadAdminConfig": "Failed to load admin config: {reason}",
@@ -468,6 +450,7 @@
     "sourceCapture": "Rules & plugins",
     "sourceHunts": "Hunts",
     "sourceQueries": "Periodic queries",
+    "sourceFeatherprint": "Featherprint",
     "status": "Status",
     "severityHigh": "High",
     "severityMedium": "Medium",
@@ -2197,7 +2180,10 @@
     "v7Item3": "More internationalization",
     "v7Item4": "More visualizations",
     "v7Item5": "Connections moved into SPI Graph",
-    "v7Item6": "And many more"
+    "v7Item6": "And many more",
+    "menuTitle": "A slimmer menu",
+    "menuUser": "Settings, History and Language are under the person icon at the top right",
+    "menuSystem": "Files, Stats, Upload and the Admin pages are under System"
   },
   "helpNotes": {
     "learnMore": "Learn more",
@@ -2221,13 +2207,13 @@
       "text": "The Files page lists the PCAP files Arkime has written and whether their sessions are still searchable."
     },
     "stats": {
-      "text": "The Stats page tracks capture node and Elasticsearch health — graphs, per-node metrics, and index details. ES admin now has its own page under the Admin menu."
+      "text": "The Stats page tracks capture node and Elasticsearch health — graphs, per-node metrics, and index details. ES admin now has its own page in the System menu, under Admin."
     },
     "history": {
       "text": "The History page records past queries from you (or everyone, for admins) so you can review and replay them."
     },
     "settings": {
-      "text": "Make Arkime yours — themes, time zones, custom column and field layouts, views, shortcuts, and notifiers all live here. Banner settings now have their own page under the Admin menu."
+      "text": "Make Arkime yours — themes, time zones, custom column and field layouts, views, shortcuts, and notifiers all live here. Banner settings now have their own page in the System menu, under Admin."
     }
   },
   "spigraph": {
@@ -2332,7 +2318,7 @@
     "arkimeEmptyView": "Don't forget! You have a view applied to your search",
     "unknownView": "unknown or deleted view",
     "keysQuery": "set focus to query bar",
-    "keysTime": "set focus to time range selector",
+    "keysTime": "open the time range picker",
     "keysSessions": "jump to the Sessions page",
     "keysArkime": "jump to the Arkime page",
     "keysSpiview": "jump to the SPI View page",
@@ -2340,6 +2326,7 @@
     "keysConnections": "jump to the Connections graph (SPI Graph)",
     "keysHelp": "jump to the Arkime Help page",
     "keysHunt": "jump to the Arkime Hunt page",
+    "keysStats": "jump to the Arkime Stats page",
     "keysSearch": "issue search/refresh",
     "keysEsc": "remove focus from any input and close this dialog",
     "keysDialog": "shows you this dialog, but I guess you already knew that",
@@ -3439,14 +3426,10 @@
       "missingTableId": "Missing table id"
     },
     "featherprint": {
-      "needAckPermission": "Need permission to ack featherprint alerts",
       "dbVersionRequired": "featherprint requires database version {version}, run 'db/db.pl <host:port> upgrade'",
       "invalidIp": "Invalid ip",
       "ipOrCidr": "ip must be an exact IP or CIDR",
       "notFound": "Not found",
-      "invalidId": "Invalid id",
-      "idsRequired": "Must provide a non-empty ids array",
-      "tooManyIds": "Too many ids, max is {max}",
       "ipRequired": "ip required",
       "requestFailed": "Featherprint request failed: {error}"
     },

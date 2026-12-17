@@ -131,6 +131,8 @@
     "upload": "Hochladen",
     "roles": "Rollen",
     "admin": "Verwaltung",
+    "system": "System",
+    "account": "Konto",
     "esadmin": "Datenbank",
     "banner": "Banner",
     "viewConfig": "Konfiguration anzeigen",
@@ -370,7 +372,7 @@
   "featherprint": {
     "trackedIps": "Verfolgte IPs",
     "lookup": "Nachschlagen",
-    "alerts": "Alarme",
+    "detections": "Erkennungen",
     "cursorInfo": "Cursor: {cursor} (erster: {first}, letzter: {last})",
     "refreshEvery": "Aktualisieren alle",
     "ipPlaceholder": "IP-Adresse (z. B. 10.1.2.3)",
@@ -386,22 +388,6 @@
     "colFlags": "Flags",
     "noSubnetsConfigured": "Keine Subnetze konfiguriert.",
     "settingsLabel": "Einstellungen",
-    "filterOpenCount": "Offen ({count})",
-    "filterAcked": "Bestätigt",
-    "alertFilterPlaceholder": "Nach Art / IP / Details / Bestätiger filtern",
-    "unknownUser": "unbekannt",
-    "me": "ich",
-    "ack": "Bestätigen",
-    "ackAll": "Alle bestätigen",
-    "ackAllTip": "Die {count} aktuell aufgelisteten offenen Alarme bestätigen",
-    "ackAllConfirm": "{count} Alarme bestätigen?",
-    "unack": "Zurücknehmen",
-    "unackAll": "Alle zurücknehmen",
-    "unackAllTip": "Die {count} aktuell aufgelisteten bestätigten Alarme zurücknehmen",
-    "unackAllConfirm": "Bestätigung für {count} Alarme zurücknehmen? Sie kehren in die offene Liste zurück.",
-    "noOpenAlerts": "Keine offenen Alarme.",
-    "noAckedAlerts": "Keine bestätigten Alarme.",
-    "noAlerts": "Keine Alarme.",
     "classificationLabel": "Klassifizierung",
     "firstSeenLabel": "Zuerst gesehen",
     "lastSeenLabel": "Zuletzt gesehen",
@@ -420,7 +406,6 @@
     "enterIpPrompt": "Geben Sie oben eine IP ein und klicken Sie auf Nachschlagen.",
     "trackedFilterPlaceholder": "Nach IP / MAC / Name / Hersteller filtern",
     "trackedTruncated": "Es werden die {shown} zuletzt gesehenen von {total} verfolgten IPs angezeigt",
-    "alertsTruncated": "Es werden die neuesten {shown} von {total} Alarmen angezeigt",
     "noMatches": "Keine Treffer.",
     "noTrackedIps": "Noch keine verfolgten IPs.",
     "colIp": "IP",
@@ -431,11 +416,8 @@
     "colTime": "Zeit",
     "colKind": "Art",
     "colDetails": "Details",
-    "colAcked": "Bestätigt",
     "errorListIps": "Auflisten der IPs fehlgeschlagen: {reason}",
-    "errorLoadAlerts": "Laden der Alarme fehlgeschlagen: {reason}",
     "errorLoadHistory": "Laden des Verlaufs für {ip} fehlgeschlagen: {reason}",
-    "errorAckFailed": "Bestätigung fehlgeschlagen: {reason}",
     "errorNoSignals": "Keine Signale für {ip} im ausgewählten Zeitraum beobachtet.",
     "errorLookupFailed": "Nachschlagen von {ip} fehlgeschlagen: {reason}",
     "errorLoadAdminConfig": "Laden der Admin-Konfiguration fehlgeschlagen: {reason}",
@@ -468,6 +450,7 @@
     "sourceCapture": "Regeln & Plugins",
     "sourceHunts": "Jagden",
     "sourceQueries": "Periodische Abfragen",
+    "sourceFeatherprint": "Featherprint",
     "status": "Status",
     "severityHigh": "Hoch",
     "severityMedium": "Mittel",
@@ -2197,7 +2180,10 @@
     "v7Item3": "Mehr Internationalisierung",
     "v7Item4": "Mehr Visualisierungen",
     "v7Item5": "Verbindungen wurden in die SPI-Grafik verschoben",
-    "v7Item6": "Und vieles mehr"
+    "v7Item6": "Und vieles mehr",
+    "menuTitle": "Ein schlankeres Menü",
+    "menuUser": "Einstellungen, Verlauf und Sprache finden Sie unter dem Personensymbol oben rechts",
+    "menuSystem": "Dateien, Statistik, Hochladen und die Verwaltungsseiten finden Sie unter System"
   },
   "helpNotes": {
     "learnMore": "Mehr erfahren",
@@ -2221,13 +2207,13 @@
       "text": "Die Seite Dateien listet die von Arkime geschriebenen PCAP-Dateien auf und zeigt, ob ihre Sitzungen noch durchsuchbar sind."
     },
     "stats": {
-      "text": "Die Seite Statistik überwacht den Zustand der Capture-Knoten und von Elasticsearch — Diagramme, Metriken pro Knoten und Indexdetails. Die ES-Administration hat jetzt eine eigene Seite im Menü Verwaltung."
+      "text": "Die Seite Statistik überwacht den Zustand der Capture-Knoten und von Elasticsearch — Diagramme, Metriken pro Knoten und Indexdetails. Die ES-Administration hat jetzt eine eigene Seite im Menü System unter Verwaltung."
     },
     "history": {
       "text": "Die Seite Verlauf zeichnet Ihre früheren Abfragen auf (oder die aller Benutzer, für Admins), damit Sie sie überprüfen und erneut ausführen können."
     },
     "settings": {
-      "text": "Machen Sie Arkime zu Ihrem Arkime — Themes, Zeitzonen, eigene Spalten- und Feldlayouts, Ansichten, Tastenkürzel und Benachrichtigungen finden Sie alle hier. Die Banner-Einstellungen haben jetzt eine eigene Seite im Menü Verwaltung."
+      "text": "Machen Sie Arkime zu Ihrem Arkime — Themes, Zeitzonen, eigene Spalten- und Feldlayouts, Ansichten, Tastenkürzel und Benachrichtigungen finden Sie alle hier. Die Banner-Einstellungen haben jetzt eine eigene Seite im Menü System unter Verwaltung."
     }
   },
   "spigraph": {
@@ -2332,7 +2318,7 @@
     "arkimeEmptyView": "Vergessen Sie nicht! Sie haben eine Ansicht auf Ihre Suche angewendet",
     "unknownView": "Unbekannte oder gelöschte Ansicht",
     "keysQuery": "Fokus auf die Abfrageleiste setzen",
-    "keysTime": "Fokus auf die Zeitbereichsauswahl setzen",
+    "keysTime": "Zeitbereichsauswahl öffnen",
     "keysSessions": "zur Seite Sitzungen springen",
     "keysArkime": "zur Seite Arkime springen",
     "keysSpiview": "zur Seite SPI-Ansicht springen",
@@ -2340,6 +2326,7 @@
     "keysConnections": "zum Verbindungsgraphen springen (SPI-Grafik)",
     "keysHelp": "zur Arkime-Hilfeseite springen",
     "keysHunt": "zur Arkime-Seite Jagd springen",
+    "keysStats": "zur Arkime-Seite Statistik springen",
     "keysSearch": "Suche ausführen/aktualisieren",
     "keysEsc": "Fokus von jeder Eingabe entfernen und diesen Dialog schließen",
     "keysDialog": "zeigt Ihnen diesen Dialog, aber das wussten Sie wohl schon",
@@ -3439,14 +3426,10 @@
       "missingTableId": "Tabellen-ID fehlt"
     },
     "featherprint": {
-      "needAckPermission": "Zum Bestätigen von Featherprint-Warnungen fehlt die Berechtigung",
       "dbVersionRequired": "featherprint benötigt Datenbankversion {version}, führen Sie 'db/db.pl <host:port> upgrade' aus",
       "invalidIp": "Ungültige IP",
       "ipOrCidr": "ip muss eine genaue IP oder ein CIDR sein",
       "notFound": "Nicht gefunden",
-      "invalidId": "Ungültige ID",
-      "idsRequired": "Es muss ein nicht leeres ids-Array angegeben werden",
-      "tooManyIds": "Zu viele IDs, höchstens {max}",
       "ipRequired": "IP erforderlich",
       "requestFailed": "Featherprint-Anfrage fehlgeschlagen: {error}"
     },

@@ -41,10 +41,9 @@ const COLLECTION_OPTIONS = {
       locked: { type: 'long', indexed: true }
     }
   },
-  // Devices (with the mac and state docs), their history and alerts, 100k+ devices on big networks
+  // Devices (with the mac and state docs) and their history, 100k+ devices on big networks
   featherprint: { fields: { ip: { type: 'ip', indexed: true }, lastSeen: { type: 'long', indexed: 'sort' } } },
   featherprint_history: { fields: { ip: { type: 'ip', indexed: true }, ts: { type: 'long', indexed: 'sort' } } },
-  featherprint_alerts: { fields: { acked: { type: 'boolean', indexed: true }, ts: { type: 'long', indexed: 'sort' } } },
   // The system ip shortcuts capture reads by name, a copy of the users db ones
   lookups: { fields: { name: { type: 'keyword', indexed: true }, system: { type: 'boolean', indexed: true } } },
   // What capture's detections, hunts and periodic queries raise, grouped by arkime.key
@@ -91,6 +90,7 @@ class DbClusterImpl {
   featherprint = {};
   #sharedES;
   #multiES;
+  #conn;
 
   // capture reads the system shortcuts from it
   lookups;
@@ -113,6 +113,7 @@ class DbClusterImpl {
    */
   constructor ({ conn, esConn, prefix, fixIndex, multiES }) {
     this.#multiES = !!multiES;
+    this.#conn = conn;
     // Only the sessions ES client knows the multi cluster routing
     this.#sharedES = conn === esConn;
     const options = (collName, es = {}) => {
@@ -144,7 +145,7 @@ class DbClusterImpl {
       indexForId: (id) => prefix + 'detections_v1-' + String(id).split('-')[0]
     }));
 
-    for (const [key, collName] of [['devices', 'featherprint'], ['history', 'featherprint_history'], ['alerts', 'featherprint_alerts']]) {
+    for (const [key, collName] of [['devices', 'featherprint'], ['history', 'featherprint_history']]) {
       this.featherprint[key] = conn.collection(collName, options(collName));
     }
   }
@@ -158,6 +159,12 @@ class DbClusterImpl {
 
   async init () {
     await Promise.all([this.lookups.init(), this.#hunts.init(), this.#queries.init(), this.#history.init(), this.detections.init(), ...Object.values(this.featherprint).map(c => c.init())]);
+    // Gone in 93, featherprint raises detections, db.pl's upgrade deletes the ES one
+    try {
+      await this.#conn.dropCollection?.('featherprint_alerts');
+    } catch (err) {
+      console.log('WARNING - could not drop the old featherprint_alerts table:', err.message);
+    }
   }
 
   /**

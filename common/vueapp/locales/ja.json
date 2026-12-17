@@ -131,6 +131,8 @@
     "upload": "アップロード",
     "roles": "ロール",
     "admin": "管理",
+    "system": "システム",
+    "account": "アカウント",
     "esadmin": "データベース",
     "banner": "バナー",
     "viewConfig": "設定を表示",
@@ -370,7 +372,7 @@
   "featherprint": {
     "trackedIps": "追跡中の IP",
     "lookup": "ルックアップ",
-    "alerts": "アラート",
+    "detections": "検知",
     "cursorInfo": "カーソル：{cursor}（最初：{first}、最後：{last}）",
     "refreshEvery": "更新間隔",
     "ipPlaceholder": "IP アドレス（例：10.1.2.3）",
@@ -386,22 +388,6 @@
     "colFlags": "フラグ",
     "noSubnetsConfigured": "サブネットが設定されていません。",
     "settingsLabel": "設定",
-    "filterOpenCount": "未対応（{count}）",
-    "filterAcked": "承認済み",
-    "alertFilterPlaceholder": "種類 / IP / 詳細 / 承認者でフィルター",
-    "unknownUser": "不明",
-    "me": "自分",
-    "ack": "承認",
-    "ackAll": "すべて承認",
-    "ackAllTip": "現在表示されている未承認のアラート {count} 件を承認します",
-    "ackAllConfirm": "{count} 件のアラートを承認しますか？",
-    "unack": "承認取消",
-    "unackAll": "すべて承認取消",
-    "unackAllTip": "現在表示されている承認済みのアラート {count} 件の承認を取り消します",
-    "unackAllConfirm": "{count} 件のアラートの承認を取り消しますか？未承認の一覧に戻ります。",
-    "noOpenAlerts": "未対応のアラートはありません。",
-    "noAckedAlerts": "承認済みのアラートはありません。",
-    "noAlerts": "アラートはありません。",
     "classificationLabel": "分類",
     "firstSeenLabel": "初回検出",
     "lastSeenLabel": "最終検出",
@@ -420,7 +406,6 @@
     "enterIpPrompt": "上に IP を入力してルックアップをクリックしてください。",
     "trackedFilterPlaceholder": "IP / MAC / 名前 / ベンダーでフィルター",
     "trackedTruncated": "追跡中の IP {total} 個のうち、最近確認された {shown} 個を表示しています",
-    "alertsTruncated": "アラート {total} 件のうち、最新の {shown} 件を表示しています",
     "noMatches": "一致するものはありません。",
     "noTrackedIps": "追跡中の IP はまだありません。",
     "colIp": "IP",
@@ -431,11 +416,8 @@
     "colTime": "時刻",
     "colKind": "種類",
     "colDetails": "詳細",
-    "colAcked": "承認済み",
     "errorListIps": "IP の一覧取得に失敗しました：{reason}",
-    "errorLoadAlerts": "アラートの読み込みに失敗しました：{reason}",
     "errorLoadHistory": "{ip} の履歴の読み込みに失敗しました：{reason}",
-    "errorAckFailed": "承認に失敗しました：{reason}",
     "errorNoSignals": "選択した範囲で {ip} のシグナルは観測されませんでした。",
     "errorLookupFailed": "{ip} のルックアップに失敗しました：{reason}",
     "errorLoadAdminConfig": "管理設定の読み込みに失敗しました：{reason}",
@@ -468,6 +450,7 @@
     "sourceCapture": "ルールとプラグイン",
     "sourceHunts": "ハント",
     "sourceQueries": "定期クエリ",
+    "sourceFeatherprint": "Featherprint",
     "status": "ステータス",
     "severityHigh": "高",
     "severityMedium": "中",
@@ -2197,7 +2180,10 @@
     "v7Item3": "国際化対応の強化",
     "v7Item4": "ビジュアライゼーションの追加",
     "v7Item5": "コネクションは SPI Graph に移動しました",
-    "v7Item6": "その他多数の改善"
+    "v7Item6": "その他多数の改善",
+    "menuTitle": "メニューがすっきりしました",
+    "menuUser": "設定、履歴、言語は右上の人物アイコンにあります",
+    "menuSystem": "ファイル、統計、アップロード、管理ページは「システム」にあります"
   },
   "helpNotes": {
     "learnMore": "詳細を見る",
@@ -2221,13 +2207,13 @@
       "text": "ファイルページには Arkime が書き込んだ PCAP ファイルと、そのセッションがまだ検索可能かどうかが一覧表示されます。"
     },
     "stats": {
-      "text": "統計ページはキャプチャノードと Elasticsearch の状態を追跡します。グラフ、ノードごとのメトリクス、インデックスの詳細を確認できます。 ES 管理は「管理」メニューの独自のページに移動しました。"
+      "text": "統計ページはキャプチャノードと Elasticsearch の状態を追跡します。グラフ、ノードごとのメトリクス、インデックスの詳細を確認できます。 ES 管理は「システム」メニューの「管理」にある独自のページに移動しました。"
     },
     "history": {
       "text": "履歴ページには自分の過去のクエリ（管理者は全員分）が記録され、確認や再実行ができます。"
     },
     "settings": {
-      "text": "Arkime を自分仕様に。テーマ、タイムゾーン、カスタム列・フィールドレイアウト、ビュー、ショートカット、通知設定はすべてここにあります。 バナー設定は「管理」メニューの独自のページに移動しました。"
+      "text": "Arkime を自分仕様に。テーマ、タイムゾーン、カスタム列・フィールドレイアウト、ビュー、ショートカット、通知設定はすべてここにあります。 バナー設定は「システム」メニューの「管理」にある独自のページに移動しました。"
     }
   },
   "spigraph": {
@@ -2332,7 +2318,7 @@
     "arkimeEmptyView": "注意！ 検索にビューが適用されています",
     "unknownView": "不明または削除されたビュー",
     "keysQuery": "クエリバーにフォーカス",
-    "keysTime": "時間範囲セレクターにフォーカス",
+    "keysTime": "時間範囲ピッカーを開く",
     "keysSessions": "セッションページへ移動",
     "keysArkime": "Arkime ページへ移動",
     "keysSpiview": "SPI View ページへ移動",
@@ -2340,6 +2326,7 @@
     "keysConnections": "接続グラフ (SPI Graph) へ移動",
     "keysHelp": "Arkime ヘルプページへ移動",
     "keysHunt": "Arkime ハントページへ移動",
+    "keysStats": "Arkime 統計ページへ移動",
     "keysSearch": "検索/更新を実行",
     "keysEsc": "入力からフォーカスを外し、このダイアログを閉じる",
     "keysDialog": "このダイアログを表示します。もうご存じですよね",
@@ -3439,14 +3426,10 @@
       "missingTableId": "テーブルIDが未入力です"
     },
     "featherprint": {
-      "needAckPermission": "Featherprint アラートを承認する権限が必要です",
       "dbVersionRequired": "featherprint にはデータベースバージョン {version} が必要です。'db/db.pl <host:port> upgrade' を実行してください",
       "invalidIp": "無効な IP",
       "ipOrCidr": "ip は正確な IP または CIDR である必要があります",
       "notFound": "見つかりません",
-      "invalidId": "無効な ID",
-      "idsRequired": "空でない ids 配列を指定してください",
-      "tooManyIds": "ID が多すぎます。最大 {max} 件です",
       "ipRequired": "IP が必要です",
       "requestFailed": "Featherprint のリクエストに失敗しました: {error}"
     },

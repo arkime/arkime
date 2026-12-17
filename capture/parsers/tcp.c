@@ -170,7 +170,7 @@ LOCAL void tcp_packet_finish(ArkimeSession_t *session)
             session->totalDatabytes[which] += len;
 
             if (config.yara && config.yaraEveryPacket && !session->stopYara) {
-                arkime_yara_execute(session, data, len, 0);
+                arkime_yara_execute(session, data, len, which);
             }
 
             if (pluginsCbs & ARKIME_PLUGIN_TCP)
