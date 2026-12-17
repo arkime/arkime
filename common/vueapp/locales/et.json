@@ -3372,6 +3372,7 @@
       "spiIndicesReduced": "OpenSearch/Elasticsearchi ülekoormamise vältimiseks otsib Arkime selles päringus {from} SPI-andmete indeksi asemel ainult {to}. Arkime administraator saab tulevaste päringute jaoks seda suurendada, kui seab konfiguratsioonifailis spiDataMaxIndices suuremaks. Otsitavad indeksid: {indices}",
       "packetsLoadFailed": "Seansi {id} pakettide laadimine ebaõnnestus. Viga: {error}",
       "packetsDecodeFailed": "Seansi {id} pakettide dekodeerimine ebaõnnestus",
+      "bodiesTruncated": "Mõned lahtipakitud sisud olid täielikuks kuvamiseks liiga suured ja neid kärbiti",
       "nodeUnreachable": "Viga sõlmega '{node}' suhtlemisel hosti '{host}' kaudu, vaata vieweri logisid masinas '{viewer}'",
       "portalNotConnected": "Paketiportaal sõlmeni '{node}' pole ühendatud, proovi hiljem uuesti",
       "noViewUrl": "Sõlme '{node}' vieweri URL-i ei leitud, vaata vieweri logisid masinas '{viewer}'",

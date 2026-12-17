@@ -93,6 +93,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4589 capture --copy no longer sends a files update for the file it reads, which failed with a 404 on every run
   - #4594 scrubspi rules that shorten a value of a field like host.http no longer make zeeklog write bytes past the end of it
   - #4600 YARA matches raise detections unless yaraDetections=false, each YARA rule is a detection rule named by its meta description, with meta severity (or a 0-100 score, default low), category (or its first tag), reference, cve, mitre, sid and rev, and the matched strings as evidence
+  - #4604 Drop rules (_dropBySrc, _dropByDst, _dropBySession) keep their drops in keyed tables that grow, many dropped addresses on one port made capture slow, and expired drops are removed every 10 seconds and saved when capture exits, before they stayed until the same key was seen again
 ## Viewer
   - #4580 New System checkbox on shortcuts, only an admin can change a system shortcut, capture and the dashboards only use system shortcuts, needs db.pl upgrade, which makes the existing unowned and locked shortcuts system shortcuts
   - #4580 New Detections page to search, group by rule and triage detections, and a Detections dashboard on the Arkime page, detectionsTriageRoles picks who can triage, disableDetectionsUI=true hides them

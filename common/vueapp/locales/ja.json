@@ -3372,6 +3372,7 @@
       "spiIndicesReduced": "OpenSearch/Elasticsearch の負荷を抑えるため、このクエリで検索する SPI データのインデックスを {from} から {to} に減らしています。Arkime 管理者は設定ファイルの spiDataMaxIndices を大きくすると、今後のクエリで検索するインデックスを増やせます。検索するインデックス: {indices}",
       "packetsLoadFailed": "{id} のパケットの読み込みに失敗しました。エラー: {error}",
       "packetsDecodeFailed": "{id} のパケットのデコードに失敗しました",
+      "bodiesTruncated": "展開した本文の一部は大きすぎて全体を表示できないため、途中で切り詰めました",
       "nodeUnreachable": "ノード '{node}' (ホスト '{host}') との通信でエラーが発生しました。'{viewer}' の viewer のログを確認してください",
       "portalNotConnected": "ノード '{node}' へのパケットポータルが接続されていません。後でもう一度お試しください",
       "noViewUrl": "'{node}' の viewer の URL が見つかりません。'{viewer}' の viewer のログを確認してください",

@@ -3372,6 +3372,7 @@
       "spiIndicesReduced": "Um OpenSearch/Elasticsearch nicht zu überlasten, durchsucht Arkime für diese Abfrage nur {to} statt {from} SPI-Daten-Indizes. Der Arkime-Administrator kann die Anzahl für künftige Abfragen erhöhen, indem er spiDataMaxIndices in der Konfigurationsdatei größer setzt. Durchsuchte Indizes: {indices}",
       "packetsLoadFailed": "Fehler beim Laden der Pakete für {id}: {error}",
       "packetsDecodeFailed": "Fehler beim Dekodieren der Pakete für {id}",
+      "bodiesTruncated": "Einige entpackte Inhalte waren zu groß, um vollständig angezeigt zu werden, und wurden gekürzt",
       "nodeUnreachable": "Fehler bei der Verbindung zum Knoten '{node}' über den Host '{host}', prüfen Sie die Viewer-Logs auf '{viewer}'",
       "portalNotConnected": "Das Paketportal zum Knoten '{node}' ist nicht verbunden, versuchen Sie es später erneut",
       "noViewUrl": "Keine Viewer-URL für '{node}' gefunden, prüfen Sie die Viewer-Logs auf '{viewer}'",

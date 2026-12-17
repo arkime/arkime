@@ -8,8 +8,8 @@ else
       | &nbsp; Only showing first #{reqPackets} packets
   if (bodiesTruncated)
     h5.text-theme-quaternary
-      span.fa.fa-info-circle.fa-lg
-      | &nbsp; Some uncompressed bodies were too large to show in full and were cut short
+      i.mdi.mdi-information.mdi-24px
+      | &nbsp; #{bodiesTruncated}
 
   div.packet-row#textpacket
     div.packet-cell.packet-cell--src

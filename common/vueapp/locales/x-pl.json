@@ -3373,6 +3373,7 @@
       "spiIndicesReduced": "Otay avesay OpenSearchway/Elasticsearchway omfray owingblay upway, Arkime isway educingray ethay umbernay ofway ispay ataday indicesway earchedsay omfray {from} otay {to} orfay isthay ueryqay.  Ethay Arkime adminway ancay increaseway ethay umbernay ofway earchedsay indicesway orfay uturefay ueriesqay byay ettingsay iDataMaxIndicesspay otay away argerlay aluevay inway ethay onfigcay ilefay.  Indicesway eingbay earchedsay: {indices}",
       "packetsLoadFailed": "Oblempray oadinglay acketspay orfay {id} Errorway: {error}",
       "packetsDecodeFailed": "Oblempray ecodingday acketspay orfay {id}",
+      "bodiesTruncated": "Omesay uncompressedway odiesbay ereway ootay argelay otay owshay inway ullfay andway ereway utcay ortshay",
       "nodeUnreachable": "Errorway alkingtay otay odenay '{node}' usingway osthay '{host}' eckchay iewervay ogslay onway '{viewer}'",
       "portalNotConnected": "Acketpay ortalpay otay odenay '{node}' isway otnay onnectedcay, tryay againway aterlay",
       "noViewUrl": "Ancay'tay indfay iewvay urlway orfay '{node}' eckchay iewervay ogslay onway '{viewer}'",

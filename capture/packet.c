@@ -2381,6 +2381,18 @@ LOCAL int arkime_packet_frag_cmp(const void *keyv, const ArkimeFrags_t *element)
 /******************************************************************************/
 LOCAL gboolean arkime_packet_save_drophash(gpointer UNUSED(user_data))
 {
+    // Drops expire by packet time like arkime_drophash_should_drop does, so reading old pcaps
+    // expires them by the pcap's times
+    uint32_t current = 0;
+    for (int t = 0; t < config.packetThreads; t++) {
+        if ((uint32_t)arkimeThreadData[t].lastPacketSecs > current)
+            current = arkimeThreadData[t].lastPacketSecs;
+    }
+    arkime_drophash_expire(&packetDrop4, current);
+    arkime_drophash_expire(&packetDrop6, current);
+    arkime_drophash_expire(&packetDrop4S, current);
+    arkime_drophash_expire(&packetDrop6S, current);
+
     if (packetDrop4.changed)
         arkime_drophash_save(&packetDrop4);
 
@@ -3292,6 +3304,9 @@ void arkime_packet_exit()
             packetThreadData[t].thread = NULL;
         }
     }
+
+    // Save the drops added since the last 10 second save, so a restart keeps them
+    arkime_packet_save_drophash(NULL);
 
     if (ipTree4) {
         Destroy_Patricia(ipTree4, NULL);

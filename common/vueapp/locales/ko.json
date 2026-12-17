@@ -3372,6 +3372,7 @@
       "spiIndicesReduced": "OpenSearch/Elasticsearch에 과부하가 걸리지 않도록 Arkime가 이 쿼리에서 검색하는 SPI 데이터 인덱스를 {from}개에서 {to}개로 줄입니다. Arkime 관리자는 설정 파일의 spiDataMaxIndices를 더 큰 값으로 지정해 이후 쿼리의 인덱스 수를 늘릴 수 있습니다. 검색하는 인덱스: {indices}",
       "packetsLoadFailed": "{id}의 패킷을 불러오지 못했습니다. 오류: {error}",
       "packetsDecodeFailed": "{id}의 패킷을 디코딩하지 못했습니다",
+      "bodiesTruncated": "압축을 푼 일부 본문이 너무 커서 전체를 표시하지 못하고 잘라냈습니다",
       "nodeUnreachable": "호스트 '{host}'를 통해 노드 '{node}'와 통신하는 중 오류가 발생했습니다. '{viewer}'의 viewer 로그를 확인하세요",
       "portalNotConnected": "노드 '{node}'로의 패킷 포털이 연결되어 있지 않습니다. 나중에 다시 시도하세요",
       "noViewUrl": "'{node}'의 viewer URL을 찾을 수 없습니다. '{viewer}'의 viewer 로그를 확인하세요",
