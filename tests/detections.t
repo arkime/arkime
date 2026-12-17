@@ -1,7 +1,7 @@
 # Test detections raised by rules and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 145;
+use Test::More tests => 147;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -241,7 +241,7 @@ eq_or_diff([sort map { "$_->{body}->{source}->{ip} $_->{body}->{rule}->{id}" } g
 
 ### Sigma rules for network log sources become detections
 # The rules in tests/detections and the ones in tests/sigma that are skipped or never fire
-my $sigma = "-o plugins= -o rulesFiles= -o 'detectionsDir=detections;sigma' -o 'disableDetections=test.rules.yml;test.py;test.lua'";
+my $sigma = "-o plugins= -o rulesFiles= -o 'detectionsDir=detections;sigma' -o 'disableDetections=test.rules.yml;test.py;test.lua;allevents.so'";
 my $sigmaId = "sigma.5f1c0a52-7d0b-4b2e-9c39-1d6a0f0b1a0";
 
 $out = runCapture("test", $sigma, "pcap/http-301-get.pcap");
@@ -260,6 +260,14 @@ is($out->{detections}->[0]->{body}->{event}->{severity}, 4, "sigma: informationa
 $out = runCapture("test", $sigma, "pcap/openssl-tls1.pcap");
 eq_or_diff([map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["${sigmaId}4"], "sigma: all of on zeek ssl");
 eq_or_diff($out->{detections}->[0]->{body}->{vulnerability}->{id}, ["CVE-2015-2808"], "sigma: cve tag");
+
+### detections/allevents.so subscribes to every event the capture source defines, each event raises its own detection
+my %defined = map { /arkime_event_define\("([^"]+)"/ ? ($1 => 1) : () } `cat ../capture/*.c ../capture/parsers/*.c ../capture/plugins/*.c 2>/dev/null`;
+$out = runCapture("test", "-o plugins= -o rulesFiles= -o detectionsDir=detections -o 'disableDetections=test.rules.yml;test.py;test.lua;net.sigma.yml'", "pcap/arkime_synthetic.pcap -r pcap/iis2bleed-h2c_synthetic.pcap -r pcap/http-post-upload.pcap");
+my %fired = map { $_->{body}->{rule}->{id} =~ /^test\.event\.(.+)/ ? ($1 => 1) : () } @{$out->{detections}};
+eq_or_diff([sort keys %fired], [sort keys %defined], "allevents: every event fires");
+my ($syn) = grep { $_->{body}->{rule}->{id} eq "test.event.tcp.syn" } @{$out->{detections}};
+eq_or_diff([sort keys %{$syn->{body}->{arkime}->{evidence}}], ["ip_options", "options", "synack", "window"], "allevents: arguments are evidence by name");
 
 ### Detection tuning changes rules without editing the files they came from
 sub writeTuning {
@@ -321,7 +329,7 @@ eq_or_diff([map { [$_->{body}->{rule}->{id}, $_->{body}->{event}->{severity}] } 
 SKIP: {
     skip "lua plugin isn't built", 1 if (! -f "../capture/plugins/lua.so");
     $tune = writeTuning("lua.yml", "modify:\n  - file: '*/test.lua'\n    set:\n      severity: high\n      category: tuned-lua\n");
-    $out = runCapture("test", "-o plugins=lua.so -o rulesFiles= -o detectionsDir=detections -o 'disableDetections=test.rules.yml;test.py;net.sigma.yml' $tune", "pcap/dns-error.pcap");
+    $out = runCapture("test", "-o plugins=lua.so -o rulesFiles= -o detectionsDir=detections -o 'disableDetections=test.rules.yml;test.py;net.sigma.yml;allevents.so' $tune", "pcap/dns-error.pcap");
     eq_or_diff([map { [$_->{body}->{rule}->{id}, $_->{body}->{event}->{severity}, $_->{body}->{rule}->{category}] } @{$out->{detections}}], [["test.lua-nxdomain", 1, "tuned-lua"]], "tuning: file matches lua scripts");
 }
 
