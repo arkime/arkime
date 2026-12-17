@@ -187,7 +187,7 @@ SPDX-License-Identifier: Apache-2.0
             설정
           </h2>
           <p class="lead">
-            설정 페이지에서는 필요에 맞게 Parliament를 구성할 수 있습니다.
+            시스템 메뉴의 관리 아래에 있는 설정 페이지에서는 필요에 맞게 Parliament를 구성할 수 있습니다.
           </p>
           <p>
             <em>
@@ -346,7 +346,7 @@ SPDX-License-Identifier: Apache-2.0
             관리
           </h2>
           <p class="lead">
-            네비게이션 바의 관리 메뉴에는 Parliament를 관리하는 데 사용되는 페이지가 있습니다.
+            네비게이션 바의 시스템 메뉴에 있는 관리 섹션에는 Parliament를 관리하는 데 사용되는 페이지가 있습니다.
           </p>
           <ul>
             <li>

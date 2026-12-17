@@ -187,7 +187,7 @@ SPDX-License-Identifier: Apache-2.0
             Settings
           </h2>
           <p class="lead">
-            The settings page allows you to configure your Parliament for your needs.
+            The settings page, under Admin in the System menu, allows you to configure your Parliament for your needs.
           </p>
           <p>
             <em>
@@ -346,7 +346,7 @@ SPDX-License-Identifier: Apache-2.0
             Admin
           </h2>
           <p class="lead">
-            The Admin menu in the navbar holds the pages used to administer the Parliament.
+            The Admin section of the System menu in the navbar holds the pages used to administer the Parliament.
           </p>
           <ul>
             <li>

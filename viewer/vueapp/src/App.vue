@@ -37,6 +37,8 @@ SPDX-License-Identifier: Apache-2.0
         <br>
         <code>'U'</code> - {{ $t('utils.keysHunt') }}
         <br>
+        <code>'I'</code> - {{ $t('utils.keysStats') }}
+        <br>
         <code>'shift + enter'</code> - {{ $t('utils.keysSearch') }}
         <br>
         <code>'esc'</code> - {{ $t('utils.keysEsc') }}
@@ -163,7 +165,7 @@ export default {
         this.$store.commit('setFocusSearch', true);
         break;
       case 't': // t
-        // focus on time range selector
+        // open the time range picker
         this.$store.commit('setFocusTimeRange', true);
         break;
       case 's': // s
@@ -208,6 +210,12 @@ export default {
         // open help page if not on help page
         if (this.$route.name !== 'Help') {
           this.routeTo('/help');
+        }
+        break;
+      case 'i': // i
+        // open stats page if not on stats page (and the user can see it)
+        if (this.$route.name !== 'Stats' && !this.$store.state.user?.hideStats) {
+          this.routeTo('/stats');
         }
         break;
       case 'u': // u

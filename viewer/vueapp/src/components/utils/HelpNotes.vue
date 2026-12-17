@@ -58,6 +58,34 @@ SPDX-License-Identifier: Apache-2.0
           </ul>
         </div>
         <div
+          v-else-if="message.id === 'menu'"
+          class="pe-6">
+          <div class="text-center">
+            <v-icon
+              icon="mdi-menu"
+              class="text-theme-accent me-1" />
+            <strong class="text-theme-accent">
+              {{ $t('welcome.menuTitle') }}
+            </strong>
+          </div>
+          <ul class="v7-list ms-4 mt-1">
+            <li>
+              <v-icon
+                icon="mdi-account-circle"
+                size="small"
+                class="me-1" />
+              {{ $t('welcome.menuUser') }}
+            </li>
+            <li>
+              <v-icon
+                icon="mdi-information"
+                size="small"
+                class="me-1" />
+              {{ $t('welcome.menuSystem') }}
+            </li>
+          </ul>
+        </div>
+        <div
           v-else
           class="text-center pe-6">
           <v-icon

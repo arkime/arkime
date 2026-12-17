@@ -125,17 +125,19 @@ SPDX-License-Identifier: Apache-2.0
       </h3>
       <p>
         A barra de navegação no topo de cada página tem links para as páginas Arkime, Sessões, Visualização SPI, Gráfico SPI,
-        Caça, Featherprint, Arquivos, Estatísticas, Histórico, Enviar e Configurações.
+        Caça, Detecções e Featherprint.
+        As demais páginas ficam no menu Sistema e no menu do usuário, no lado direito da barra.
         Alguns itens só aparecem quando você tem acesso a eles:
-        Caça exige permissão de busca de pacotes, Arquivos e Estatísticas podem ser ocultados por usuário,
+        Caça exige permissão de busca de pacotes, Detecções, Featherprint, Arquivos e Estatísticas podem ser ocultados por usuário,
         e Enviar só aparece quando o administrador configurou um comando de upload e você tem uma função de upload.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-help-circle" /> Ajuda</dt>
         <dd>O logotipo da coruja e o botão de ajuda abrem esta página de ajuda na seção correspondente à página em que você está.</dd>
-        <dt><v-icon icon="mdi-shield-crown-outline" /> Administração</dt>
+        <dt>Sistema</dt>
         <dd>
-          O menu Administração reúne as páginas Usuários, Funções, Banner, Banco de dados, Featherprint e Ver configuração.
+          O menu Sistema reúne as páginas Arquivos, Estatísticas e Enviar,
+          e, em Administração, as páginas Usuários, Funções, Banner, Banco de dados, Featherprint e Ver configuração.
           Ele só aparece se você puder usar pelo menos uma delas.
           Veja a <a
             href="help#admin"
@@ -143,8 +145,8 @@ SPDX-License-Identifier: Apache-2.0
         </dd>
         <dt>Versão</dt>
         <dd>Passe o mouse para ver informações de build e verificar se há uma versão mais nova do Arkime disponível.</dd>
-        <dt>Idioma</dt>
-        <dd>O menu da bandeira muda o idioma da interface do usuário. A escolha é salva neste navegador.</dd>
+        <dt><v-icon icon="mdi-account-circle" /> Menu do usuário</dt>
+        <dd>Reúne as páginas Configurações e Histórico e o seletor de idioma, que muda o idioma da interface do usuário. A escolha de idioma é salva neste navegador.</dd>
         <dt><v-icon icon="mdi-information" /> Info do App</dt>
         <dd>Colorido de acordo com a saúde do banco de dados. Passe o mouse para ver o seu usuário e a versão e o status do banco de dados.</dd>
         <dt><v-icon icon="mdi-chevron-up-circle" /> Barras de ferramentas</dt>
@@ -1822,8 +1824,8 @@ SPDX-License-Identifier: Apache-2.0
         Administração
       </h3>
       <p>
-        O menu <v-icon icon="mdi-shield-crown-outline" /> Administração, no lado direito da barra de navegação, reúne as páginas de administração.
-        Cada página só é listada para os usuários que podem usá-la, e o menu fica oculto se você não puder usar nenhuma delas.
+        A seção Administração do menu Sistema, no lado direito da barra de navegação, reúne as páginas de administração.
+        Cada página só é listada para os usuários que podem usá-la, e a seção fica oculta se você não puder usar nenhuma delas.
       </p>
       <div>
         <h6 id="users">
@@ -1981,7 +1983,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         <code>'shift + Q'</code> - coloca o foco na barra de consulta (ou na caixa de filtro nas páginas Featherprint, Arquivos, Histórico e Estatísticas)
         <br>
-        <code>'shift + T'</code> - coloca o foco no seletor de intervalo de tempo
+        <code>'shift + T'</code> - abre o seletor de intervalo de tempo
         <br>
         <code>'shift + A'</code> - vai para a página Arkime
         <br>
@@ -1994,6 +1996,8 @@ SPDX-License-Identifier: Apache-2.0
         <code>'shift + C'</code> - vai para o gráfico Conexões no Gráfico SPI
         <br>
         <code>'shift + U'</code> - vai para a página de Caça
+        <br>
+        <code>'shift + I'</code> - vai para a página de Estatísticas
         <br>
         <code>'shift + H'</code> - vai para esta página de Ajuda
         <br>

@@ -36,22 +36,6 @@ SPDX-License-Identifier: Apache-2.0
           class="arkime-nav-btn">
           {{ $t('navigation.query') }}
         </v-btn>
-        <v-btn
-          to="/config"
-          :variant="$route.path === '/config' ? 'flat' : 'text'"
-          :style="$route.path === '/config' ? activePillStyle : null"
-          size="small"
-          class="arkime-nav-btn">
-          {{ $t('navigation.config') }}
-        </v-btn>
-        <v-btn
-          to="/settings"
-          :variant="$route.path === '/settings' ? 'flat' : 'text'"
-          :style="$route.path === '/settings' ? activePillStyle : null"
-          size="small"
-          class="arkime-nav-btn">
-          {{ $t('navigation.settings') }}
-        </v-btn>
       </div>
 
       <v-spacer />
@@ -59,9 +43,6 @@ SPDX-License-Identifier: Apache-2.0
       <div class="arkime-navbar-actions d-flex align-center">
         <!-- version (rainbow gradient via shared Version.vue) -->
         <Version timezone="local" />
-
-        <!-- language switcher -->
-        <LanguageSwitcher additional-classes="ms-2" />
 
         <!-- help button -->
         <v-btn
@@ -90,12 +71,26 @@ SPDX-License-Identifier: Apache-2.0
           class="stats-interval-select ms-2"
           prepend-inner-icon="mdi-refresh" />
 
-        <!-- admin menu (banner) -->
-        <AdminMenu
-          v-if="adminItems.length"
-          :items="adminItems"
+        <!-- system menu: Config, then the admin pages -->
+        <NavMenu
+          :items="systemItems"
+          :more-items="adminItems"
+          :more-label="$t('navigation.admin')"
+          :label="$t('navigation.system')"
           :active-pill-style="activePillStyle"
-          additional-classes="ms-2" />
+          additional-classes="ms-1" />
+
+        <!-- user menu: Settings (themes) and Language -->
+        <NavMenu
+          :items="accountItems"
+          :label="$t('navigation.account')"
+          icon-only
+          eager
+          icon="mdi-account-circle"
+          :active-pill-style="activePillStyle">
+          <v-divider class="my-1" />
+          <LanguageSwitcher in-menu />
+        </NavMenu>
 
         <Logout
           class="ms-2"
@@ -110,7 +105,7 @@ SPDX-License-Identifier: Apache-2.0
 <script>
 import Logout from '@common/Logout.vue';
 import Version from '@common/Version.vue';
-import AdminMenu from '@common/AdminMenu.vue';
+import NavMenu from '@common/NavMenu.vue';
 import WiseService from './wise.service';
 import LanguageSwitcher from '@common/LanguageSwitcher.vue';
 import { registerVuetifyTheme } from '@common/themes/registerVuetifyTheme.js';
@@ -121,7 +116,7 @@ export default {
   components: {
     Logout,
     Version,
-    AdminMenu,
+    NavMenu,
     LanguageSwitcher
   },
   data () {
@@ -137,6 +132,22 @@ export default {
     };
   },
   computed: {
+    systemItems () {
+      return [{
+        title: this.$t('navigation.config'),
+        link: '/config',
+        name: 'Config',
+        isActive: this.$route.path === '/config'
+      }];
+    },
+    accountItems () {
+      return [{
+        title: this.$t('navigation.settings'),
+        link: '/settings',
+        name: 'Settings',
+        isActive: this.$route.path === '/settings'
+      }];
+    },
     adminItems () {
       if (!this.$store.getters.getIsAdmin) { return []; }
       return [{

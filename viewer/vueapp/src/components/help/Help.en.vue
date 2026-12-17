@@ -125,17 +125,19 @@ SPDX-License-Identifier: Apache-2.0
       </h3>
       <p>
         The navigation bar at the top of every page links to the Arkime, Sessions, SPI View, SPI Graph,
-        Hunt, Featherprint, Files, Stats, History, Upload, and Settings pages.
+        Hunt, Detections, and Featherprint pages.
+        The other pages are in the System and user menus on the right side of the bar.
         Some items only appear when you have access to them:
-        Hunt needs packet search permission, Files and Stats can be hidden per user,
+        Hunt needs packet search permission, Detections, Featherprint, Files, and Stats can be hidden per user,
         and Upload only appears when the administrator has configured an upload command and you have an upload role.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-help-circle" /> Help</dt>
         <dd>The owl logo and the help button open this help page at the section for the page you are on.</dd>
-        <dt><v-icon icon="mdi-shield-crown-outline" /> Admin</dt>
+        <dt>System</dt>
         <dd>
-          The Admin menu holds the Users, Roles, Banner, Database, Featherprint, and View Config pages.
+          The System menu holds the Files, Stats, and Upload pages,
+          and under Admin the Users, Roles, Banner, Database, Featherprint, and View Config pages.
           It only appears if you can use at least one of them.
           See the <a
             href="help#admin"
@@ -143,8 +145,8 @@ SPDX-License-Identifier: Apache-2.0
         </dd>
         <dt>Version</dt>
         <dd>Hover to see build information and to check whether a newer Arkime release is available.</dd>
-        <dt>Language</dt>
-        <dd>The flag menu changes the language of the user interface. The choice is saved in this browser.</dd>
+        <dt><v-icon icon="mdi-account-circle" /> User Menu</dt>
+        <dd>Holds the Settings and History pages and the language picker, which changes the language of the user interface. The language choice is saved in this browser.</dd>
         <dt><v-icon icon="mdi-information" /> App Info</dt>
         <dd>Colored by the health of the database. Hover to see your user and the database version and status.</dd>
         <dt><v-icon icon="mdi-chevron-up-circle" /> Toolbars</dt>
@@ -1822,8 +1824,8 @@ SPDX-License-Identifier: Apache-2.0
         Admin
       </h3>
       <p>
-        The <v-icon icon="mdi-shield-crown-outline" /> Admin menu on the right side of the navigation bar holds the admin pages.
-        Each page is only listed for the users that can use it, and the menu is hidden if you can't use any of them.
+        The Admin section of the System menu on the right side of the navigation bar holds the admin pages.
+        Each page is only listed for the users that can use it, and the section is hidden if you can't use any of them.
       </p>
       <div>
         <h6 id="users">
@@ -1981,7 +1983,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         <code>'shift + Q'</code> - set focus to the query bar (or the filter box on the Featherprint, Files, History, and Stats pages)
         <br>
-        <code>'shift + T'</code> - set focus to time range selector
+        <code>'shift + T'</code> - open the time range picker
         <br>
         <code>'shift + A'</code> - jump to the Arkime page
         <br>
@@ -1994,6 +1996,8 @@ SPDX-License-Identifier: Apache-2.0
         <code>'shift + C'</code> - jump to the Connections graph in SPI Graph
         <br>
         <code>'shift + U'</code> - jump to the Hunt page
+        <br>
+        <code>'shift + I'</code> - jump to the Stats page
         <br>
         <code>'shift + H'</code> - jump to this Help page
         <br>

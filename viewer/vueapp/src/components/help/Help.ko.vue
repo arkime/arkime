@@ -125,17 +125,19 @@ SPDX-License-Identifier: Apache-2.0
       </h3>
       <p>
         모든 페이지 상단의 네비게이션 바에는 Arkime, 세션, SPI 뷰, SPI 그래프,
-        사냥(Hunt), Featherprint, 파일, 통계, 기록, 업로드, 설정 페이지로 가는 링크가 있습니다.
+        사냥(Hunt), 탐지, Featherprint 페이지로 가는 링크가 있습니다.
+        나머지 페이지는 바 오른쪽의 시스템 메뉴와 사용자 메뉴에 있습니다.
         일부 항목은 접근 권한이 있을 때만 표시됩니다.
-        사냥(Hunt)은 패킷 검색 권한이 필요하고, 파일과 통계는 사용자별로 숨길 수 있으며,
+        사냥(Hunt)은 패킷 검색 권한이 필요하고, 탐지, Featherprint, 파일, 통계는 사용자별로 숨길 수 있으며,
         업로드는 관리자가 업로드 명령을 구성했고 사용자에게 업로드 역할이 있을 때만 표시됩니다.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-help-circle" /> 도움말</dt>
         <dd>올빼미 로고와 도움말 버튼은 이 도움말 페이지를 현재 보고 있는 페이지에 해당하는 섹션으로 엽니다.</dd>
-        <dt><v-icon icon="mdi-shield-crown-outline" /> 관리</dt>
+        <dt>시스템</dt>
         <dd>
-          관리 메뉴에는 사용자, 역할, 배너, 데이터베이스, Featherprint, 설정 보기 페이지가 있습니다.
+          시스템 메뉴에는 파일, 통계, 업로드 페이지가 있고,
+          관리 아래에 사용자, 역할, 배너, 데이터베이스, Featherprint, 설정 보기 페이지가 있습니다.
           이 중 하나 이상을 사용할 수 있을 때만 표시됩니다.
           <a
             href="help#admin"
@@ -143,8 +145,8 @@ SPDX-License-Identifier: Apache-2.0
         </dd>
         <dt>버전</dt>
         <dd>마우스를 올리면 빌드 정보를 보고 더 새로운 Arkime 릴리스가 있는지 확인할 수 있습니다.</dd>
-        <dt>언어</dt>
-        <dd>국기 메뉴는 사용자 인터페이스의 언어를 변경합니다. 선택한 언어는 이 브라우저에 저장됩니다.</dd>
+        <dt><v-icon icon="mdi-account-circle" /> 사용자 메뉴</dt>
+        <dd>설정 및 기록 페이지와 사용자 인터페이스의 언어를 변경하는 언어 선택기가 있습니다. 선택한 언어는 이 브라우저에 저장됩니다.</dd>
         <dt><v-icon icon="mdi-information" /> 앱 정보</dt>
         <dd>데이터베이스 상태에 따라 색이 바뀝니다. 마우스를 올리면 사용자 정보와 데이터베이스 버전 및 상태를 볼 수 있습니다.</dd>
         <dt><v-icon icon="mdi-chevron-up-circle" /> 툴바</dt>
@@ -1822,8 +1824,8 @@ SPDX-License-Identifier: Apache-2.0
         관리
       </h3>
       <p>
-        네비게이션 바 오른쪽의 <v-icon icon="mdi-shield-crown-outline" /> 관리 메뉴에는 관리 페이지가 있습니다.
-        각 페이지는 사용할 수 있는 사용자에게만 나열되며, 사용할 수 있는 페이지가 하나도 없으면 메뉴가 숨겨집니다.
+        네비게이션 바 오른쪽의 시스템 메뉴에 있는 관리 섹션에는 관리 페이지가 있습니다.
+        각 페이지는 사용할 수 있는 사용자에게만 나열되며, 사용할 수 있는 페이지가 하나도 없으면 이 섹션이 숨겨집니다.
       </p>
       <div>
         <h6 id="users">
@@ -1981,7 +1983,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         <code>'shift + Q'</code> - 쿼리 입력란(또는 Featherprint, 파일, 기록, 통계 페이지의 필터 상자)으로 포커스 이동
         <br>
-        <code>'shift + T'</code> - 시간 범위 선택기로 포커스 이동
+        <code>'shift + T'</code> - 시간 범위 선택기 열기
         <br>
         <code>'shift + A'</code> - Arkime 페이지로 이동
         <br>
@@ -1994,6 +1996,8 @@ SPDX-License-Identifier: Apache-2.0
         <code>'shift + C'</code> - SPI 그래프의 연결 그래프로 이동
         <br>
         <code>'shift + U'</code> - 사냥(Hunt) 페이지로 이동
+        <br>
+        <code>'shift + I'</code> - 통계 페이지로 이동
         <br>
         <code>'shift + H'</code> - 이 도움말 페이지로 이동
         <br>
