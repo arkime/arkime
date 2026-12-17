@@ -41,7 +41,6 @@ SPDX-License-Identifier: Apache-2.0
 
       <div class="arkime-navbar-actions d-flex align-center">
         <Version :timezone="timezone" />
-        <LanguageSwitcher additional-classes="ms-2" />
 
         <v-btn
           :to="{ path: helpLink.href, query: helpLink.query, name: 'Help' }"
@@ -56,8 +55,6 @@ SPDX-License-Identifier: Apache-2.0
           <v-tooltip activator="parent">{{ $t('navigation.helpTip') }}</v-tooltip>
         </v-btn>
 
-        <e-s-health class="ms-2" />
-
         <v-btn
           v-if="isAToolBarPage"
           variant="text"
@@ -70,11 +67,30 @@ SPDX-License-Identifier: Apache-2.0
           <v-tooltip activator="parent">{{ $t('navigation.toggleTopStuffTip') }}</v-tooltip>
         </v-btn>
 
-        <AdminMenu
-          v-if="adminItems.length"
-          :items="adminItems"
+        <!-- the database health (i) doubles as the System menu's icon -->
+        <e-s-health class="ms-2" />
+
+        <NavMenu
+          v-if="systemItems.length || adminItems.length"
+          :items="systemItems"
+          :more-items="adminItems"
+          :more-label="$t('navigation.admin')"
+          :label="$t('navigation.system')"
           :active-pill-style="activePillStyle"
-          additional-classes="ms-2" />
+          additional-classes="ms-1" />
+
+        <NavMenu
+          :items="accountItems"
+          :label="$t('navigation.account')"
+          icon-only
+          eager
+          icon="mdi-account-circle"
+          :active-pill-style="activePillStyle">
+          <v-divider
+            v-if="accountItems.length"
+            class="my-1" />
+          <LanguageSwitcher in-menu />
+        </NavMenu>
 
         <Logout
           size="sm"
@@ -92,7 +108,7 @@ import qs from 'qs';
 import { mapMutations } from 'vuex';
 
 import ESHealth from './ESHealth.vue';
-import AdminMenu from '@common/AdminMenu.vue';
+import NavMenu from '@common/NavMenu.vue';
 import Logout from '@common/Logout.vue';
 import Version from '@common/Version.vue';
 import LanguageSwitcher from '@common/LanguageSwitcher.vue';
@@ -103,16 +119,15 @@ export default {
     Logout,
     Version,
     ESHealth,
-    AdminMenu,
+    NavMenu,
     LanguageSwitcher
   },
   data: function () {
     return {
       path: this.$constants.PATH,
-      menuOrder: [
-        'arkime', 'sessions', 'spiview', 'spigraph', 'hunt', 'detections', 'featherprint',
-        'files', 'stats', 'history', 'upload', 'settings'
-      ],
+      menuOrder: ['arkime', 'sessions', 'spiview', 'spigraph', 'hunt', 'detections', 'featherprint'],
+      systemOrder: ['files', 'stats', 'upload'],
+      accountOrder: ['settings', 'history'],
       adminOrder: ['users', 'roles', 'banner', 'esadmin', 'featherprintadmin', 'viewconfig'],
       // active-pill colors -- use Arkime CSS vars so the pill flips
       // between themes (white-on-dark in light theme, dark-on-light in
@@ -197,9 +212,13 @@ export default {
       return menu;
     },
     adminItems: function () {
-      return this.adminOrder
-        .map(item => this.menu[item])
-        .filter(item => item && item.hasPermission && item.hasRole);
+      return this.menuItems(this.adminOrder);
+    },
+    systemItems: function () {
+      return this.menuItems(this.systemOrder);
+    },
+    accountItems: function () {
+      return this.menuItems(this.accountOrder);
     },
     helpLink: function () {
       const helpLink = {
@@ -249,6 +268,13 @@ export default {
     }
   },
   methods: {
+    // the visible items of a dropdown, in order
+    menuItems: function (order) {
+      if (!this.user) { return []; }
+      return order
+        .map(item => this.menu[item])
+        .filter(item => item && item.hasPermission && item.hasRole);
+    },
     isActive: function (link) {
       return link === this.$route.path.split('/')[1];
     },

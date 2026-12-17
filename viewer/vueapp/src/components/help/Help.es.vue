@@ -125,17 +125,19 @@ SPDX-License-Identifier: Apache-2.0
       </h3>
       <p>
         La barra de navegación en la parte superior de cada página enlaza a las páginas Arkime, Sesiones, Vista SPI, Gráfico SPI,
-        Búsqueda, Featherprint, Archivos, Estadísticas, Historial, Subir y Configuración.
+        Búsqueda, Detecciones y Featherprint.
+        Las demás páginas están en el menú Sistema y en el menú de usuario, en el lado derecho de la barra.
         Algunos elementos solo aparecen cuando tienes acceso a ellos:
-        Búsqueda requiere el permiso de búsqueda en paquetes, Archivos y Estadísticas se pueden ocultar por usuario,
+        Búsqueda requiere el permiso de búsqueda en paquetes, Detecciones, Featherprint, Archivos y Estadísticas se pueden ocultar por usuario,
         y Subir solo aparece cuando el administrador configuró un comando de carga y tienes un rol de carga.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-help-circle" /> Ayuda</dt>
         <dd>El logotipo del búho y el botón de ayuda abren esta página de ayuda en la sección correspondiente a la página en la que estás.</dd>
-        <dt><v-icon icon="mdi-shield-crown-outline" /> Administración</dt>
+        <dt>Sistema</dt>
         <dd>
-          El menú Administración contiene las páginas Usuarios, Roles, Banner, Base de datos, Featherprint y Ver configuración.
+          El menú Sistema contiene las páginas Archivos, Estadísticas y Subir,
+          y, bajo Administración, las páginas Usuarios, Roles, Banner, Base de datos, Featherprint y Ver configuración.
           Solo aparece si puedes usar al menos una de ellas.
           Consulta la <a
             href="help#admin"
@@ -143,8 +145,8 @@ SPDX-License-Identifier: Apache-2.0
         </dd>
         <dt>Versión</dt>
         <dd>Pasa el cursor para ver la información de compilación y comprobar si hay una versión más reciente de Arkime disponible.</dd>
-        <dt>Idioma</dt>
-        <dd>El menú de la bandera cambia el idioma de la interfaz de usuario. La elección se guarda en este navegador.</dd>
+        <dt><v-icon icon="mdi-account-circle" /> Menú de usuario</dt>
+        <dd>Contiene las páginas Configuración e Historial y el selector de idioma, que cambia el idioma de la interfaz de usuario. La elección de idioma se guarda en este navegador.</dd>
         <dt><v-icon icon="mdi-information" /> Información de la aplicación</dt>
         <dd>Su color indica la salud de la base de datos. Pasa el cursor para ver tu usuario y la versión y el estado de la base de datos.</dd>
         <dt><v-icon icon="mdi-chevron-up-circle" /> Barras de herramientas</dt>
@@ -1820,8 +1822,8 @@ SPDX-License-Identifier: Apache-2.0
         Administración
       </h3>
       <p>
-        El menú <v-icon icon="mdi-shield-crown-outline" /> Administración en el lado derecho de la barra de navegación contiene las páginas de administración.
-        Cada página solo se lista para los usuarios que pueden usarla, y el menú se oculta si no puedes usar ninguna de ellas.
+        La sección Administración del menú Sistema, en el lado derecho de la barra de navegación, contiene las páginas de administración.
+        Cada página solo se lista para los usuarios que pueden usarla, y la sección se oculta si no puedes usar ninguna de ellas.
       </p>
       <div>
         <h6 id="users">
@@ -1979,7 +1981,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         <code>'shift + Q'</code> - pone el foco en la barra de consulta (o en el cuadro de filtro en las páginas Featherprint, Archivos, Historial y Estadísticas)
         <br>
-        <code>'shift + T'</code> - pone el foco en el selector de rango de tiempo
+        <code>'shift + T'</code> - abre el selector de rango de tiempo
         <br>
         <code>'shift + A'</code> - va a la página Arkime
         <br>
@@ -1992,6 +1994,8 @@ SPDX-License-Identifier: Apache-2.0
         <code>'shift + C'</code> - va al gráfico Conexiones en Gráfico SPI
         <br>
         <code>'shift + U'</code> - va a la página Búsqueda
+        <br>
+        <code>'shift + I'</code> - va a la página Estadísticas
         <br>
         <code>'shift + H'</code> - va a esta página de Ayuda
         <br>

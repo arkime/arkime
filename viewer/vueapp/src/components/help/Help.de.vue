@@ -125,17 +125,19 @@ SPDX-License-Identifier: Apache-2.0
       </h3>
       <p>
         Die Navigationsleiste oben auf jeder Seite verlinkt die Seiten Arkime, Sitzungen, SPI-Ansicht, SPI-Grafik,
-        Jagd, Featherprint, Dateien, Statistik, Verlauf, Hochladen und Einstellungen.
+        Jagd, Erkennungen und Featherprint.
+        Die übrigen Seiten befinden sich im Menü „System“ und im Benutzermenü auf der rechten Seite der Leiste.
         Einige Einträge erscheinen nur, wenn Sie Zugriff darauf haben:
-        Jagd erfordert die Berechtigung zur Paketsuche, Dateien und Statistik können pro Benutzer ausgeblendet werden,
+        Jagd erfordert die Berechtigung zur Paketsuche, Erkennungen, Featherprint, Dateien und Statistik können pro Benutzer ausgeblendet werden,
         und Hochladen erscheint nur, wenn der Administrator einen Upload-Befehl konfiguriert hat und Sie eine Upload-Rolle besitzen.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-help-circle" /> Hilfe</dt>
         <dd>Das Eulen-Logo und die Hilfe-Schaltfläche öffnen diese Hilfeseite im Abschnitt zu der Seite, auf der Sie sich gerade befinden.</dd>
-        <dt><v-icon icon="mdi-shield-crown-outline" /> Verwaltung</dt>
+        <dt>System</dt>
         <dd>
-          Das Menü „Verwaltung“ enthält die Seiten Benutzer, Rollen, Banner, Datenbank, Featherprint und Konfiguration anzeigen.
+          Das Menü „System“ enthält die Seiten Dateien, Statistik und Hochladen
+          sowie unter „Verwaltung“ die Seiten Benutzer, Rollen, Banner, Datenbank, Featherprint und Konfiguration anzeigen.
           Es erscheint nur, wenn Sie mindestens eine davon verwenden dürfen.
           Siehe den <a
             href="help#admin"
@@ -143,8 +145,8 @@ SPDX-License-Identifier: Apache-2.0
         </dd>
         <dt>Version</dt>
         <dd>Bewegen Sie den Mauszeiger darüber, um Build-Informationen zu sehen und zu prüfen, ob eine neuere Arkime-Version verfügbar ist.</dd>
-        <dt>Sprache</dt>
-        <dd>Das Flaggenmenü ändert die Sprache der Benutzeroberfläche. Die Auswahl wird in diesem Browser gespeichert.</dd>
+        <dt><v-icon icon="mdi-account-circle" /> Benutzermenü</dt>
+        <dd>Enthält die Seiten Einstellungen und Verlauf sowie die Sprachauswahl, mit der Sie die Sprache der Benutzeroberfläche ändern. Die gewählte Sprache wird in diesem Browser gespeichert.</dd>
         <dt><v-icon icon="mdi-information" /> App-Info</dt>
         <dd>Eingefärbt nach dem Zustand der Datenbank. Bewegen Sie den Mauszeiger darüber, um Ihren Benutzer sowie Version und Status der Datenbank zu sehen.</dd>
         <dt><v-icon icon="mdi-chevron-up-circle" /> Symbolleisten</dt>
@@ -1820,8 +1822,8 @@ SPDX-License-Identifier: Apache-2.0
         Verwaltung
       </h3>
       <p>
-        Das Menü <v-icon icon="mdi-shield-crown-outline" /> „Verwaltung“ auf der rechten Seite der Navigationsleiste enthält die Verwaltungsseiten.
-        Jede Seite wird nur den Benutzern angezeigt, die sie verwenden dürfen, und das Menü ist ausgeblendet, wenn Sie keine davon verwenden dürfen.
+        Der Bereich „Verwaltung“ des Menüs „System“ auf der rechten Seite der Navigationsleiste enthält die Verwaltungsseiten.
+        Jede Seite wird nur den Benutzern angezeigt, die sie verwenden dürfen, und der Bereich ist ausgeblendet, wenn Sie keine davon verwenden dürfen.
       </p>
       <div>
         <h6 id="users">
@@ -1979,7 +1981,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         <code>'shift + Q'</code> - setzt den Fokus auf die Abfrageleiste (oder auf das Filterfeld der Seiten Featherprint, Dateien, Verlauf und Statistik)
         <br>
-        <code>'shift + T'</code> - setzt den Fokus auf die Zeitbereichsauswahl
+        <code>'shift + T'</code> - öffnet die Zeitbereichsauswahl
         <br>
         <code>'shift + A'</code> - springt zur Seite „Arkime“
         <br>
@@ -1992,6 +1994,8 @@ SPDX-License-Identifier: Apache-2.0
         <code>'shift + C'</code> - springt zum Graphen „Verbindungen“ in der SPI-Grafik
         <br>
         <code>'shift + U'</code> - springt zur Seite „Jagd“
+        <br>
+        <code>'shift + I'</code> - springt zur Seite „Statistik“
         <br>
         <code>'shift + H'</code> - springt zu dieser Hilfeseite
         <br>

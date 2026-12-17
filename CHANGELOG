@@ -47,6 +47,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4587 WISE --webconfig can't change the auth, users db and sourcePath settings, edit the config file instead
   - #4587 WISE saving a source file from the web page needs the config code
   - #4589 WISE and tagger ip matches on an X-Forwarded-For ip, and WISE ones on an ip used as an HTTP Host or DNS name, add their tags and fields but no longer run special ops like _dontSaveSPI or _dropByDst, those only run for the session's own ips
+## All
+  - #4596 Shorter menu bar in every app, a new System menu holds the admin pages and the viewer's Files, Stats and Upload, WISE's Config and Parliament's Settings, and a new person menu at the top right holds Settings, History and the language picker
 ## Capture/Viewer
   - #4580 New detections: rules files, Sigma rules, Lua and Python scripts, C code and Suricata alerts (unless suricataDetections=false) raise detections, saved to a new weekly detections index, linked to their sessions and searchable with detection.rule and detection.severity, needs db.pl upgrade
   - #4580 Detections can also be written to a local file in Suricata eve or ECS form with detectionsFile, forwarded by the primary viewer to a file, syslog, a webhook or a notifier with the detectionsForward settings (records the db gets more than detectionsForwardLag seconds late, default 60, aren't forwarded, so raise it to ride out longer db outages), and searched across clusters with a multiviewer
@@ -112,6 +114,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4593 Detections can be filtered by where they came from, rules and plugins, hunts or periodic queries
   - #4594 A list repeating a $shortcut wildcard, like [$name*,$name*], adds each matching shortcut once, a long one made a huge, slow query
   - #4594 Session TCP reassembly zero fills at most 16MB of missing data, a crafted session with many small gaps used gigabytes of viewer memory
+  - #4596 New shift + I hot key opens the Stats page, shift + T opens the time range picker instead of only focusing it, and a new help note shows where the moved pages are
 ## db.pl
   - #4580 db.pl expire deletes detections older than --detections weeks, default 13
   - #4586 New detections indices use best_compression, needs db.pl upgrade

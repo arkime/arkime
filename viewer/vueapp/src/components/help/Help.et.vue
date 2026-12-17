@@ -125,17 +125,19 @@ SPDX-License-Identifier: Apache-2.0
       </h3>
       <p>
         Iga lehe ülaosas asuv navigeerimisriba viib lehtedele Arkime, Seansid, SPI Vaade, SPI Graafik,
-        Jaht, Featherprint, Failid, Statistika, Ajalugu, Laadi üles ja Seaded.
+        Jaht, Tuvastused ja Featherprint.
+        Ülejäänud lehed on riba paremas servas menüüs Süsteem ja kasutajamenüüs.
         Mõned üksused kuvatakse ainult siis, kui sul on neile juurdepääs:
-        Jaht nõuab paketiotsingu õigust, Failid ja Statistika saab kasutajate kaupa peita
+        Jaht nõuab paketiotsingu õigust, Tuvastused, Featherprint, Failid ja Statistika saab kasutajate kaupa peita
         ning Laadi üles kuvatakse ainult siis, kui administraator on seadistanud üleslaadimiskäsu ja sul on üleslaadimise roll.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-help-circle" /> Abi</dt>
         <dd>Öökulli logo ja abinupp avavad selle abilehe jaotisest, mis käsitleb lehte, millel parajasti oled.</dd>
-        <dt><v-icon icon="mdi-shield-crown-outline" /> Haldus</dt>
+        <dt>Süsteem</dt>
         <dd>
-          Menüü Haldus sisaldab lehti Kasutajad, Rollid, Bänner, Andmebaas, Featherprint ja Vaata seadistust.
+          Menüü Süsteem sisaldab lehti Failid, Statistika ja Laadi üles
+          ning jaotises Haldus lehti Kasutajad, Rollid, Bänner, Andmebaas, Featherprint ja Vaata seadistust.
           See kuvatakse ainult siis, kui saad neist vähemalt üht kasutada.
           Vt <a
             href="help#admin"
@@ -143,8 +145,8 @@ SPDX-License-Identifier: Apache-2.0
         </dd>
         <dt>Versioon</dt>
         <dd>Hõljuta kursorit selle kohal, et näha järguteavet ja kontrollida, kas saadaval on uuem Arkime väljalase.</dd>
-        <dt>Keel</dt>
-        <dd>Lipumenüü muudab kasutajaliidese keelt. Valik salvestatakse selles brauseris.</dd>
+        <dt><v-icon icon="mdi-account-circle" /> Kasutajamenüü</dt>
+        <dd>Sisaldab lehti Seaded ja Ajalugu ning keelevalijat, mis muudab kasutajaliidese keelt. Keelevalik salvestatakse selles brauseris.</dd>
         <dt><v-icon icon="mdi-information" /> Rakenduse info</dt>
         <dd>Värv näitab andmebaasi tervist. Hõljuta kursorit selle kohal, et näha oma kasutajat ning andmebaasi versiooni ja olekut.</dd>
         <dt><v-icon icon="mdi-chevron-up-circle" /> Tööriistaribad</dt>
@@ -1820,8 +1822,8 @@ SPDX-License-Identifier: Apache-2.0
         Haldus
       </h3>
       <p>
-        Navigeerimisriba paremas servas asuv menüü <v-icon icon="mdi-shield-crown-outline" /> Haldus sisaldab halduslehti.
-        Iga leht on loetletud ainult neile kasutajatele, kes saavad seda kasutada, ja menüü on peidetud, kui sa ei saa neist ühtegi kasutada.
+        Navigeerimisriba paremas servas asuva menüü Süsteem jaotis Haldus sisaldab halduslehti.
+        Iga leht on loetletud ainult neile kasutajatele, kes saavad seda kasutada, ja jaotis on peidetud, kui sa ei saa neist ühtegi kasutada.
       </p>
       <div>
         <h6 id="users">
@@ -1979,7 +1981,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         <code>'shift + Q'</code> - viib fookuse päringuribale (või filtrikasti lehtedel Featherprint, Failid, Ajalugu ja Statistika)
         <br>
-        <code>'shift + T'</code> - viib fookuse ajavahemiku valijale
+        <code>'shift + T'</code> - avab ajavahemiku valija
         <br>
         <code>'shift + A'</code> - hüppab lehele Arkime
         <br>
@@ -1992,6 +1994,8 @@ SPDX-License-Identifier: Apache-2.0
         <code>'shift + C'</code> - hüppab SPI Graafiku graafikule Ühendused
         <br>
         <code>'shift + U'</code> - hüppab lehele Jaht
+        <br>
+        <code>'shift + I'</code> - hüppab lehele Statistika
         <br>
         <code>'shift + H'</code> - hüppab sellele abilehele
         <br>

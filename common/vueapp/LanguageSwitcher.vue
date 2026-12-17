@@ -3,9 +3,18 @@ Copyright Yahoo Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 <template>
-  <v-menu location="bottom end">
+  <v-menu :location="inMenu ? 'start' : 'bottom end'">
     <template #activator="{ props: activatorProps }">
+      <!-- inside another menu: a list item that opens the languages as a submenu -->
+      <v-list-item
+        v-if="inMenu"
+        v-bind="activatorProps"
+        append-icon="mdi-chevron-right">
+        <span class="flag-icon me-1">{{ currentLanguageFlag }}</span>
+        {{ currentLanguageLabel }}
+      </v-list-item>
       <v-btn
+        v-else
         v-bind="activatorProps"
         size="small"
         variant="text"
@@ -38,6 +47,11 @@ import { useI18n } from 'vue-i18n';
 import { countryCodeEmoji } from 'country-code-emoji';
 
 defineProps({
+  // render as a list item for use inside another menu
+  inMenu: {
+    type: Boolean,
+    default: false
+  },
   additionalClasses: {
     type: [String, Array, Object],
     default: ''

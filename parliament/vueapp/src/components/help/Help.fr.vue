@@ -187,7 +187,7 @@ SPDX-License-Identifier: Apache-2.0
             Paramètres
           </h2>
           <p class="lead">
-            La page des paramètres vous permet de configurer votre Parliament selon vos besoins.
+            La page des paramètres, sous Administration dans le menu Système, vous permet de configurer votre Parliament selon vos besoins.
           </p>
           <p>
             <em>
@@ -346,7 +346,7 @@ SPDX-License-Identifier: Apache-2.0
             Administration
           </h2>
           <p class="lead">
-            Le menu Administration de la barre de navigation regroupe les pages servant à administrer le Parliament.
+            La section Administration du menu Système de la barre de navigation regroupe les pages servant à administrer le Parliament.
           </p>
           <ul>
             <li>

@@ -125,17 +125,19 @@ SPDX-License-Identifier: Apache-2.0
       </h3>
       <p>
         每个页面顶部的导航栏都链接到 Arkime、会话、SPI 视图、SPI 图、
-        数据包搜索、Featherprint、文件、统计、历史记录、上传和设置页面。
+        数据包搜索、检测和 Featherprint 页面。
+        其他页面位于导航栏右侧的“系统”菜单和用户菜单中。
         有些项目只有在您有权访问时才会显示：
-        “数据包搜索”需要数据包搜索权限，“文件”和“统计”可以按用户隐藏，
+        “数据包搜索”需要数据包搜索权限，“检测”、“Featherprint”、“文件”和“统计”可以按用户隐藏，
         而“上传”只有在管理员配置了上传命令且您拥有上传角色时才会显示。
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-help-circle" /> 帮助</dt>
         <dd>猫头鹰徽标和帮助按钮会打开此帮助页面，并定位到与您当前所在页面对应的章节。</dd>
-        <dt><v-icon icon="mdi-shield-crown-outline" /> 管理</dt>
+        <dt>系统</dt>
         <dd>
-          “管理”菜单包含用户、角色、横幅、数据库、Featherprint 和查看配置页面。
+          “系统”菜单包含文件、统计和上传页面，
+          并在“管理”下包含用户、角色、横幅、数据库、Featherprint 和查看配置页面。
           只有当您至少可以使用其中一个页面时，它才会显示。
           请参阅<a
             href="help#admin"
@@ -143,8 +145,8 @@ SPDX-License-Identifier: Apache-2.0
         </dd>
         <dt>版本</dt>
         <dd>将鼠标悬停在其上可查看构建信息，并检查是否有更新的 Arkime 版本可用。</dd>
-        <dt>语言</dt>
-        <dd>旗帜菜单用于更改用户界面的语言。所选语言保存在此浏览器中。</dd>
+        <dt><v-icon icon="mdi-account-circle" /> 用户菜单</dt>
+        <dd>包含设置和历史记录页面以及语言选择器，语言选择器用于更改用户界面的语言。所选语言保存在此浏览器中。</dd>
         <dt><v-icon icon="mdi-information" /> 应用信息</dt>
         <dd>其颜色反映数据库的健康状况。将鼠标悬停在其上可查看您的用户以及数据库的版本和状态。</dd>
         <dt><v-icon icon="mdi-chevron-up-circle" /> 工具栏</dt>
@@ -1820,8 +1822,8 @@ SPDX-License-Identifier: Apache-2.0
         管理
       </h3>
       <p>
-        导航栏右侧的 <v-icon icon="mdi-shield-crown-outline" />“管理”菜单包含各个管理页面。
-        每个页面只对可以使用它的用户列出；如果您一个页面都无法使用，该菜单会隐藏。
+        导航栏右侧“系统”菜单中的“管理”部分包含各个管理页面。
+        每个页面只对可以使用它的用户列出；如果您一个页面都无法使用，该部分会隐藏。
       </p>
       <div>
         <h6 id="users">
@@ -1979,7 +1981,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         <code>'shift + Q'</code> - 将焦点移到查询栏（或 Featherprint、文件、历史记录和统计页面上的筛选框）
         <br>
-        <code>'shift + T'</code> - 将焦点移到时间范围选择器
+        <code>'shift + T'</code> - 打开时间范围选择器
         <br>
         <code>'shift + A'</code> - 跳转到 Arkime 页面
         <br>
@@ -1992,6 +1994,8 @@ SPDX-License-Identifier: Apache-2.0
         <code>'shift + C'</code> - 跳转到“SPI 图”中的“连接”图表
         <br>
         <code>'shift + U'</code> - 跳转到“数据包搜索”页面
+        <br>
+        <code>'shift + I'</code> - 跳转到“统计”页面
         <br>
         <code>'shift + H'</code> - 跳转到此帮助页面
         <br>

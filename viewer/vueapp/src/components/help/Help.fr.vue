@@ -125,17 +125,19 @@ SPDX-License-Identifier: Apache-2.0
       </h3>
       <p>
         La barre de navigation, en haut de chaque page, mène aux pages Arkime, Sessions, Vue SPI, Graphique SPI,
-        Chasse, Featherprint, Fichiers, Statistiques, Historique, Télécharger et Paramètres.
+        Chasse, Détections et Featherprint.
+        Les autres pages se trouvent dans le menu Système et dans le menu utilisateur, à droite de la barre.
         Certains éléments n'apparaissent que si vous y avez accès :
-        Chasse nécessite l'autorisation de recherche dans les paquets, Fichiers et Statistiques peuvent être masqués par utilisateur,
+        Chasse nécessite l'autorisation de recherche dans les paquets, Détections, Featherprint, Fichiers et Statistiques peuvent être masqués par utilisateur,
         et Télécharger n'apparaît que si l'administrateur a configuré une commande d'envoi et que vous avez un rôle d'envoi.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-help-circle" /> Aide</dt>
         <dd>Le logo du hibou et le bouton d'aide ouvrent cette page d'aide à la section correspondant à la page où vous vous trouvez.</dd>
-        <dt><v-icon icon="mdi-shield-crown-outline" /> Administration</dt>
+        <dt>Système</dt>
         <dd>
-          Le menu Administration regroupe les pages Utilisateurs, Rôles, Bannière, Base de données, Featherprint et Voir la configuration.
+          Le menu Système regroupe les pages Fichiers, Statistiques et Télécharger,
+          et, sous Administration, les pages Utilisateurs, Rôles, Bannière, Base de données, Featherprint et Voir la configuration.
           Il n'apparaît que si vous pouvez utiliser au moins l'une d'elles.
           Voir la <a
             href="help#admin"
@@ -143,8 +145,8 @@ SPDX-License-Identifier: Apache-2.0
         </dd>
         <dt>Version</dt>
         <dd>Survolez-la pour voir les informations de build et vérifier si une version plus récente d'Arkime est disponible.</dd>
-        <dt>Langue</dt>
-        <dd>Le menu au drapeau change la langue de l'interface utilisateur. Ce choix est enregistré dans ce navigateur.</dd>
+        <dt><v-icon icon="mdi-account-circle" /> Menu utilisateur</dt>
+        <dd>Regroupe les pages Paramètres et Historique ainsi que le sélecteur de langue, qui change la langue de l'interface utilisateur. Le choix de la langue est enregistré dans ce navigateur.</dd>
         <dt><v-icon icon="mdi-information" /> Infos App</dt>
         <dd>Sa couleur reflète la santé de la base de données. Survolez-le pour voir votre utilisateur ainsi que la version et le statut de la base de données.</dd>
         <dt><v-icon icon="mdi-chevron-up-circle" /> Barres d'outils</dt>
@@ -1820,8 +1822,8 @@ SPDX-License-Identifier: Apache-2.0
         Administration
       </h3>
       <p>
-        Le menu <v-icon icon="mdi-shield-crown-outline" /> Administration, à droite de la barre de navigation, regroupe les pages d'administration.
-        Chaque page n'est listée que pour les utilisateurs qui peuvent l'utiliser, et le menu est masqué si vous ne pouvez en utiliser aucune.
+        La section Administration du menu Système, à droite de la barre de navigation, regroupe les pages d'administration.
+        Chaque page n'est listée que pour les utilisateurs qui peuvent l'utiliser, et la section est masquée si vous ne pouvez en utiliser aucune.
       </p>
       <div>
         <h6 id="users">
@@ -1979,7 +1981,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         <code>'shift + Q'</code> - placer le focus sur la barre de requête (ou sur la zone de filtre des pages Featherprint, Fichiers, Historique et Statistiques)
         <br>
-        <code>'shift + T'</code> - placer le focus sur le sélecteur de plage de temps
+        <code>'shift + T'</code> - ouvrir le sélecteur de plage de temps
         <br>
         <code>'shift + A'</code> - aller à la page Arkime
         <br>
@@ -1992,6 +1994,8 @@ SPDX-License-Identifier: Apache-2.0
         <code>'shift + C'</code> - aller au graphique Connexions dans Graphique SPI
         <br>
         <code>'shift + U'</code> - aller à la page Chasse
+        <br>
+        <code>'shift + I'</code> - aller à la page Statistiques
         <br>
         <code>'shift + H'</code> - aller à cette page d'aide
         <br>
