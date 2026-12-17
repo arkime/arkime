@@ -596,7 +596,7 @@ import ExpressionValue from '../utils/ExpressionValue.vue';
 import { timezoneDateString } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 import DetectionsService from './DetectionsService.js';
-import { DETECTION_SOURCES, withoutSourceClauses } from './sources.js';
+import { DETECTION_SOURCES, setClause } from './sources.js';
 import UserService from '../users/UserService.js';
 import { useColumnResize } from '@common/composables/useColumnResize.js';
 
@@ -927,32 +927,22 @@ function sortBy (field) {
 }
 
 // Add clause to the search, replacing a clause on the same field when the search is a plain && list
-function setClause (field, clause) {
-  const expr = filters.expression.trim();
-  if (!expr) {
-    filters.expression = clause;
-  } else if (!/[|()"/\[]/.test(expr)) {
-    const same = new RegExp(`^${field}\\s*(==|!=|<=|>=|<|>)`);
-    filters.expression = [...expr.split('&&').map(p => p.trim()).filter(p => p && !same.test(p)), clause].join(' && ');
-  } else {
-    filters.expression = `${expr.includes('||') ? `(${expr})` : expr} && ${clause}`;
-  }
+function addClause (field, clause) {
+  filters.expression = setClause(filters.expression, field, clause);
 }
 
 function addSource (src) {
-  // drop another source's clause first, setClause can't replace one with a list in it
-  filters.expression = withoutSourceClauses(filters.expression);
-  setClause('rule', src.clause);
+  addClause('rule', src.clause);
   applyFilters();
 }
 
 function addSeverity (sev) {
-  setClause('severity', `severity == ${sev}`);
+  addClause('severity', `severity == ${sev}`);
   applyFilters();
 }
 
 function filterRule (rule) {
-  setClause('rule', `rule == ${quoteValue(rule)}`);
+  addClause('rule', `rule == ${quoteValue(rule)}`);
   view.value = 'records';
   applyFilters();
 }
