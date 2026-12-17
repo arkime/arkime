@@ -492,9 +492,17 @@ void arkime_session_flip_src_dst(ArkimeSession_t *session)
         DLL_FOREACH(td_, &session->tcpData, ftd) {
             ftd->packet->direction ^= 1;
         }
-    } else if (session->ipProtocol == IPPROTO_SCTP) {
+    } else if (session->ipProtocol == IPPROTO_SCTP && session->mProtocol == mProtocolSctp) {
         FLIP_SWAP2(uint32_t, session->sctpData.tsn);
         FLIP_SWAP2(uint32_t, session->sctpData.initTag);
+        FLIP_SWAP2(uint32_t, session->sctpData.pendingTsn);
+        session->sctpData.pendingDir ^= 1;
+
+        // Queued data chunks keep their direction in the low bit of which
+        ArkimeSctpData_t *fsd;
+        DLL_FOREACH(sd_, &session->sctpData, fsd) {
+            fsd->which ^= 1;
+        }
     }
 
     arkime_packet_flip_src_dst(session);

@@ -2247,6 +2247,9 @@ class Pcap {
   // If multiple tcp sessions in one arkime session display can be wacky/wrong.
 
   // --------------------------------------------------------------------------
+  // Most zero fill for missing tcp data in one reassembly, a lossy real capture needed under 7MB
+  static #maxTcpGapFill = 16 * 1024 * 1024;
+
   static async reassemble_tcp (packets, numPackets, skey) {
     try {
     // Remove rst and 0 length packets and figure out min/max seq number.
@@ -2342,6 +2345,7 @@ class Pcap {
       let serverSeq = 0;
       let start = 0;
       let previous = 0;
+      let gapFill = 0;
 
       // Organize packets, yielding every 50 packets to avoid blocking
       const results = [];
@@ -2371,9 +2375,11 @@ class Pcap {
             length: packet.tcp.data.length,
             ts: packet.pcap.ts_sec * 1000 + Math.round(packet.pcap.ts_usec / 1000)
           });
-        } else if (packet.tcp.seq - previous > 0xffff) {
+        } else if (packet.tcp.seq - previous > 0xffff ||
+                   gapFill + (packet.tcp.seq - start - results[results.length - 1].length) > Pcap.#maxTcpGapFill) {
           results.push({ key: '', buffers: [], length: 0, ts: packet.pcap.ts_sec * 1000 + Math.round(packet.pcap.ts_usec / 1000) });
-          // Larger than max window size packets missing
+          // Larger than max window size packets missing, or so many missing that zero filling
+          // them all would use too much memory
           previous = start = packet.tcp.seq;
           results.push({
             key: pkey,
@@ -2389,6 +2395,7 @@ class Pcap {
             // Missing data, zero fill
             lastResult.buffers.push(Buffer.alloc(gapSize));
             lastResult.length += gapSize;
+            gapFill += gapSize;
           } else if (gapSize < 0) {
             // Retransmitted data, trim off front
             if (-gapSize >= packet.tcp.data.length) {

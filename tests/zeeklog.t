@@ -1,6 +1,6 @@
 # Test the zeeklog plugin writes Zeek style logs, runs capture in --tests mode
 # so no Elasticsearch is needed
-use Test::More tests => 44;
+use Test::More tests => 45;
 use Cwd qw(getcwd);
 use File::Path qw(make_path remove_tree);
 use strict;
@@ -162,5 +162,18 @@ runCapture("openssl-tls1_2.pcap");
 my $x509 = readLog("x509.log");
 ok((grep { $_ eq "CN=*.google.com,O=Google Inc,L=Mountain View,ST=California,C=US" } colValues($x509, "certificate.subject")), "x509 subject is the full RFC 2253 name");
 ok((grep { $_ eq "OU=Equifax Secure Certificate Authority,O=Equifax,C=US" } colValues($x509, "certificate.issuer")), "x509 issuer is the full RFC 2253 name");
+
+# scrubspi shortening a value zeeklog writes, zeeklog writes the string's length
+remove_tree($dir); make_path($dir);
+open($cfg, ">", "$dir/config.ini");
+open($base, "<", "config.test.ini");
+while (my $line = <$base>) {
+    $line = "host.http=/x+[.]xxx/h/\n" if ($line =~ /^http\.uri=\/sheepskin/);
+    print $cfg $line;
+}
+close($base);
+close($cfg);
+system("../capture/capture --tests -c $dir/config.ini -n test -r pcap/http-simple-get.pcap -o 'plugins=scrubspi.so;zeeklog.so' -o zeekLogDir=$dir > /dev/null 2>&1");
+is((colValues(readLog("http.log"), "host"))[0], "h.com", "scrubspi shortened host written at its new length");
 
 remove_tree($dir);

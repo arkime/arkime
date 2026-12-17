@@ -85,6 +85,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4589 A spoofed SCTP INIT can't reset the tags and TSN of an association that is up, even when the other side answers it with an INIT ACK, a restart only takes effect once the restarting side sends the COOKIE ECHO
   - #4589 SSH only uses the first KEXINIT from each side, repeated ones made capture use a lot of CPU
   - #4589 capture --copy no longer sends a files update for the file it reads, which failed with a 404 on every run
+  - #4594 scrubspi rules that shorten a value of a field like host.http no longer make zeeklog write bytes past the end of it
 ## Viewer
   - #4580 New System checkbox on shortcuts, only an admin can change a system shortcut, capture and the dashboards only use system shortcuts, needs db.pl upgrade, which makes the existing unowned and locked shortcuts system shortcuts
   - #4580 New Detections page to search, group by rule and triage detections, and a Detections dashboard on the Arkime page, detectionsTriageRoles picks who can triage, disableDetectionsUI=true hides them
@@ -109,6 +110,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4593 A new hunt or watch picks its own expression and time range in its create form, starting from the Sessions search, instead of the search bar
   - #4593 A periodic query can start from a picked time, the cron API takes startTime (seconds) as well as since
   - #4593 Detections can be filtered by where they came from, rules and plugins, hunts or periodic queries
+  - #4594 A list repeating a $shortcut wildcard, like [$name*,$name*], adds each matching shortcut once, a long one made a huge, slow query
+  - #4594 Session TCP reassembly zero fills at most 16MB of missing data, a crafted session with many small gaps used gigabytes of viewer memory
 ## db.pl
   - #4580 db.pl expire deletes detections older than --detections weeks, default 13
   - #4586 New detections indices use best_compression, needs db.pl upgrade

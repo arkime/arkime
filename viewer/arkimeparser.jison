@@ -1179,8 +1179,8 @@ function ListToArrayShortcuts (yy, text, fieldType) {
     text = text.substring(1, text.length - 1);
   }
 
-  const strs = splitListItems(text).filter(part => part.trim()[0] === '$');
-  const nstrs = [];
+  const strs = [...new Set(splitListItems(text).filter(part => part.trim()[0] === '$'))];
+  const nstrs = new Set();
   for (let i = 0; i < strs.length; i++) {
     const str = strs[i];
 
@@ -1189,14 +1189,14 @@ function ListToArrayShortcuts (yy, text, fieldType) {
       const defaults = Object.keys(yy.defaultShortcuts || {}).filter(name => yy.defaultShortcuts[name][fieldType]);
       const names = new Set([...Object.keys(yy.shortcuts || {}), ...defaults]);
       for (const s of names) {
-        if (s.match(re)) { nstrs.push('$' + s); }
+        if (s.match(re)) { nstrs.add('$' + s); }
       }
     } else {
-      nstrs.push(str);
+      nstrs.add(str);
     }
   }
 
-  return nstrs;
+  return [...nstrs];
 }
 
 // Integer fields with a transform (ethertype) can be searched by name
