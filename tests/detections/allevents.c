@@ -45,6 +45,8 @@ LOCAL AllEvent_t allEvents[] = {
 
 #define ALL_EVIDENCE_MAX 200
 
+LOCAL volatile uint32_t allSum;
+
 /******************************************************************************/
 LOCAL void allevents_cb(ArkimeSession_t *session, int UNUSED(event), const ArkimeEventArg_t *args, int nargs, void *uw)
 {
@@ -71,9 +73,8 @@ LOCAL void allevents_cb(ArkimeSession_t *session, int UNUSED(event), const Arkim
         }
 
         // Read every byte, so a length past the data is an ASan error
-        volatile uint32_t sum = 0;
         for (int i = 0; i < arg->len; i++)
-            sum += (uint8_t)arg->str[i];
+            allSum += (uint8_t)arg->str[i];
 
         if (arg->type == 's') {
             arkime_detection_evidence_str(&ev, e->argName[a], arg->str, MIN(arg->len, ALL_EVIDENCE_MAX));
