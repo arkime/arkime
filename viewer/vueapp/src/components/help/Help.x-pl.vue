@@ -1256,7 +1256,7 @@ SPDX-License-Identifier: Apache-2.0
         etadatamay Arkime alreadyway apturescay: ethay eviceday's MAC addressway (andway eviouspray Acsmay), osthay amesnay, advertisedway ervicessay,
         DHCP andway SSDP attributesway, irstfay andway astlay eensay imestay, andway a assificationclay (interpray, omecastchray, indowsway_pcay, andway osay onway).
         Ethay iewervay eepskay ethay ecordsray upway otay ateday orfay ethay ubnetssay ouryay administratorway onfiguredcay, ecordsray a istoryhay ofway angeschay,
-        andway aisesray alertsway onway ewnay orway angedchay evicesday.
+        andway aisesray a <a href="help#detections">etectionday</a> orfay ewnay orway angedchay evicesday.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-format-list-bulleted" /> Ackedtray Ipsway</dt>
@@ -1276,18 +1276,17 @@ SPDX-License-Identifier: Apache-2.0
           A ookuplay isway otnay avedsay andway oesnday't aiseray alertsway.
           Everyway IP's <a href="help#valueMenu">aluevay enumay</a> ashay a "Featherprint Ookuplay" itemway atthay opensway isthay.
         </dd>
-        <dt><v-icon icon="mdi-alert-circle-outline" /> Alertsway</dt>
+        <dt><v-icon icon="mdi-shield-alert-outline" /> Etectionsday</dt>
         <dd>
-          Ewnay orway angedchay evicesday, uchsay asway a ewnay IP orway MAC, a angedchay MAC, amenay, orway ervicesay.
-          Owshay openway, acknowledgedway, orway allway alertsway, andway ickclay anway alertway's IP otay eesay ethay eviceday.
-          Ifway ouyay areway allowedway otay, Ackway ( <v-icon icon="mdi-check" /> ) orway Unackway ( <v-icon icon="mdi-undo-variant" /> )
-          anway alertway, orway allway ethay istedlay alertsway atway onceway. Ethay acknowledgementway isway aredshay byay everyoneway.
-          Onlyway ethay ewestnay 10,000 alertsway areway istedlay, utbay ethay openway ountcay includesway emthay allway.
+          Opensway ethay Etectionsday agepay onway Featherprint's openway etectionsday.
+          A ewnay orway angedchay eviceday, uchsay asway a ewnay IP orway MAC, orway a angedchay MAC, amenay, orway ervicesay, aisesray a etectionday
+          onway ethay ewestnay essionsay atthay owsshay ethay angechay, ithway a uleray orfay eachway indkay ofway angechay, ikelay <code>featherprint.changeMac</code>.
+          Iagetray emthay erethay ikelay anyway otherway etectionday; ethay Omfray "Featherprint" ipchay indsfay emthay allway.
         </dd>
       </dl>
       <p>
         "Efreshray Everyway" eloadsray ethay agepay onway a imertay, andway overinghay <v-icon icon="mdi-progress-clock" /> owsshay owhay arfay ethay
-        ackgroundbay anscay ashay ottengay. Ackedtray Ipsway andway Alertsway eednay ethay atabaseday upgradedway otay ersionvay 89; Ookuplay orksway ithoutway itway.
+        ackgroundbay anscay ashay ottengay. Ackedtray Ipsway eednay ethay atabaseday upgradedway otay ersionvay 89, andway itsway etectionsday eednay ersionvay 92; Ookuplay orksway ithoutway eitherway.
         Eesay <a href="help#featherprintadmin">Featherprint adminway</a> orfay owhay itway isway onfiguredcay.
       </p>
 
@@ -1953,7 +1952,7 @@ SPDX-License-Identifier: Apache-2.0
           <code>[featherprint-defaults]</code> andway <code>[featherprint-subnet]</code> ectionssay ofway ethay onfigcay ilefay,
           ichwhay istlay ethay ubnetssay otay atchway andway ichwhay angeschay aiseray alertsway.
           Ethay anscay onlyway unsray onway ethay iewervay atthay unsray eriodicpay ueriesqay (<code>cronQueries</code>).
-          <code>featherprintAckRoles</code> (arkimeAdmin byay efaultday) ontrolscay owhay ancay acknowledgeway alertsway.
+          Itsway alertsway areway etectionsday, andway <code>detectionsTriageRoles</code> ontrolscay owhay ancay iagetray emthay.
         </p>
 
         <h6 id="viewconfig">

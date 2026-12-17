@@ -2,8 +2,7 @@
 
 Lets MySQL hold the Arkime users db, cont3xt's db, parliament, the notifiers and the cluster db.
 The cluster db (`dbUrl`) is the stats, dstats, files, fields, sequence, hunts, queries and history
-tables, and featherprint's devices, history and alerts (featherprint, featherprint_history and
-featherprint_alerts). Sessions stay in OpenSearch/Elasticsearch or ClickHouse through `sessionsDbUrl`.
+tables, and featherprint's devices and history (featherprint and featherprint_history). Sessions stay in OpenSearch/Elasticsearch or ClickHouse through `sessionsDbUrl`.
 
 It has two halves, both needed for a cluster db:
 

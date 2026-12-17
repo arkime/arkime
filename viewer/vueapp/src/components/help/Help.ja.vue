@@ -1256,7 +1256,7 @@ SPDX-License-Identifier: Apache-2.0
         メタデータから、IP ごとのレコードを作成します。レコードには、デバイスの MAC アドレス (と以前の MAC)、ホスト名、公開しているサービス、
         DHCP と SSDP の属性、初回検出と最終検出の時刻、分類 (printer、chromecast、windows_pc など) が含まれます。
         viewer は、管理者が設定したサブネットについてレコードを最新の状態に保ち、変更の履歴を記録し、
-        新しいデバイスや変更のあったデバイスについてアラートを発生させます。
+        新しいデバイスや変更のあったデバイスについて<a href="help#detections">検知</a>を発生させます。
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-format-list-bulleted" /> 追跡中の IP</dt>
@@ -1276,18 +1276,17 @@ SPDX-License-Identifier: Apache-2.0
           ルックアップの結果は保存されず、アラートも発生しません。
           すべての IP の<a href="help#valueMenu">値メニュー</a>に、これを開く「Featherprint Lookup」という項目があります。
         </dd>
-        <dt><v-icon icon="mdi-alert-circle-outline" /> アラート</dt>
+        <dt><v-icon icon="mdi-shield-alert-outline" /> 検知</dt>
         <dd>
-          新しい IP や MAC、MAC・名前・サービスの変更など、新しいデバイスや変更のあったデバイスが表示されます。
-          未対応、承認済み、またはすべてのアラートを表示でき、アラートの IP をクリックするとそのデバイスを確認できます。
-          権限がある場合は、アラートを 1 件ずつ、または一覧表示されているすべてのアラートをまとめて、
-          承認 ( <v-icon icon="mdi-check" /> ) または承認取消 ( <v-icon icon="mdi-undo-variant" /> ) できます。承認の状態は全員で共有されます。
-          一覧に表示されるのは最新の 10,000 件のアラートだけですが、未対応の件数にはすべてのアラートが含まれます。
+          Featherprint のオープンな検知を表示した状態で検知ページを開きます。
+          新しい IP や MAC、MAC・名前・サービスの変更など、新しいデバイスや変更のあったデバイスは、その変更が現れた最新のセッションで検知を発生させます。
+          ルールは <code>featherprint.changeMac</code> のように変更の種類ごとに用意されています。
+          ほかの検知と同じように、そこでトリアージしてください。発生元「Featherprint」チップですべて見つかります。
         </dd>
       </dl>
       <p>
         「更新間隔」を設定すると、タイマーでページが読み込み直されます。<v-icon icon="mdi-progress-clock" /> にカーソルを合わせると、
-        バックグラウンドスキャンの進み具合が表示されます。追跡中の IP とアラートを使うには、データベースをバージョン 89 にアップグレードする必要があります。ルックアップはアップグレードしなくても動作します。
+        バックグラウンドスキャンの進み具合が表示されます。追跡中の IP を使うにはデータベースをバージョン 89 に、その検知を使うにはバージョン 92 にアップグレードする必要があります。ルックアップはどちらのアップグレードがなくても動作します。
         設定方法については、<a href="help#featherprintadmin">Featherprint の管理</a>を参照してください。
       </p>
 
@@ -1953,7 +1952,7 @@ SPDX-License-Identifier: Apache-2.0
           <code>[featherprint-defaults]</code> セクションおよび <code>[featherprint-subnet]</code> セクションから読み込まれます。
           これらのセクションには、監視するサブネットと、どの変更でアラートを発生させるかを記述します。
           スキャンは、定期クエリを実行する viewer (<code>cronQueries</code>) でのみ実行されます。
-          <code>featherprintAckRoles</code> (デフォルトは arkimeAdmin) で、アラートを承認できるユーザーを制御します。
+          アラートは検知として発生し、<code>detectionsTriageRoles</code> で、それらをトリアージできるユーザーを制御します。
         </p>
 
         <h6 id="viewconfig">

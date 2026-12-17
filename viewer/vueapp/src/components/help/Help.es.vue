@@ -1256,7 +1256,7 @@ SPDX-License-Identifier: Apache-2.0
         que Arkime ya captura: la dirección MAC del dispositivo (y sus MAC anteriores), los nombres de host, los servicios anunciados,
         los atributos de DHCP y SSDP, las horas en que se vio por primera y por última vez, y una clasificación (printer, chromecast, windows_pc, etc.).
         El visor mantiene los registros actualizados para las subredes que tu administrador configuró, registra un historial de cambios
-        y genera alertas sobre los dispositivos nuevos o modificados.
+        y genera una <a href="help#detections">detección</a> para los dispositivos nuevos o modificados.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-format-list-bulleted" /> IPs rastreadas</dt>
@@ -1276,18 +1276,17 @@ SPDX-License-Identifier: Apache-2.0
           Una consulta no se guarda y no genera alertas.
           El <a href="help#valueMenu">menú de valor</a> de cada IP tiene un elemento "Featherprint Lookup" que abre esta pestaña.
         </dd>
-        <dt><v-icon icon="mdi-alert-circle-outline" /> Alertas</dt>
+        <dt><v-icon icon="mdi-shield-alert-outline" /> Detecciones</dt>
         <dd>
-          Dispositivos nuevos o modificados, como una IP o una MAC nueva, o un cambio de MAC, de nombre o de servicio.
-          Muestra las alertas abiertas, las reconocidas o todas, y haz clic en la IP de una alerta para ver el dispositivo.
-          Si tienes permiso, usa Reconocer ( <v-icon icon="mdi-check" /> ) o Desreconocer ( <v-icon icon="mdi-undo-variant" /> )
-          en una alerta, o en todas las alertas listadas a la vez. El reconocimiento es compartido por todos.
-          Solo se listan las 10,000 alertas más recientes, pero el recuento de abiertas las incluye todas.
+          Abre la página Detecciones con las detecciones abiertas de Featherprint.
+          Un dispositivo nuevo o modificado, como una IP o una MAC nueva, o un cambio de MAC, de nombre o de servicio, genera una detección
+          en la sesión más reciente que muestra el cambio, con una regla para cada tipo de cambio, como <code>featherprint.changeMac</code>.
+          Haz allí el triaje como con cualquier otra detección; el chip Origen "Featherprint" las encuentra todas.
         </dd>
       </dl>
       <p>
         "Actualizar cada" recarga la página con un temporizador, y al pasar el cursor sobre <v-icon icon="mdi-progress-clock" /> se muestra hasta dónde ha llegado el
-        análisis en segundo plano. IPs rastreadas y Alertas requieren que la base de datos esté actualizada a la versión 89; Consultar funciona sin ello.
+        análisis en segundo plano. IPs rastreadas requiere que la base de datos esté actualizada a la versión 89, y sus detecciones, a la versión 92; Consultar funciona sin ninguna de las dos.
         Consulta <a href="help#featherprintadmin">Administración de Featherprint</a> para ver cómo se configura.
       </p>
 
@@ -1953,7 +1952,7 @@ SPDX-License-Identifier: Apache-2.0
           <code>[featherprint-defaults]</code> y <code>[featherprint-subnet]</code> del archivo de configuración,
           que listan las subredes que se vigilan y qué cambios generan alertas.
           El análisis solo se ejecuta en el visor que ejecuta las consultas periódicas (<code>cronQueries</code>).
-          <code>featherprintAckRoles</code> (arkimeAdmin de forma predeterminada) controla quién puede reconocer alertas.
+          Sus alertas son detecciones, y <code>detectionsTriageRoles</code> controla quién puede hacerles el triaje.
         </p>
 
         <h6 id="viewconfig">

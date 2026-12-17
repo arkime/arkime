@@ -339,6 +339,12 @@ class SQLiteConnection {
     return coll;
   }
 
+  // A collection a newer version no longer uses
+  async dropCollection (collName) {
+    this.#collections.delete(collName);
+    this.db.exec(`DROP TABLE IF EXISTS ${ArkimeDb.checkField(collName)}`);
+  }
+
   // Does the collection's table exist, without creating it
   async hasCollection (collName, options = {}) {
     const table = options.sqlite?.table ?? options.table ?? collName;
