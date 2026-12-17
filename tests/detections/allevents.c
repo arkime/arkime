@@ -43,6 +43,19 @@ LOCAL AllEvent_t allEvents[] = {
     {.name = "dns.response", .spec = "query_host:s,query_type:s,status:s,answers:i"},
 };
 
+// Subscribed before the events are defined and ahead of the unfiltered
+// subscriptions, so the filter code runs too
+LOCAL struct {
+    const char *event;
+    const char *arg;
+    const char *value;
+} allFilters[] = {
+    {"http.request.header", "name", "host"},
+    {"http.response.header", "name", "content-type"},
+    {"http.response", "statuscode", "200"},
+    {"dns.response", "answers", "0"},
+};
+
 #define ALL_EVIDENCE_MAX 200
 
 LOCAL volatile uint32_t allSum;
@@ -97,6 +110,13 @@ LOCAL void allevents_cb(ArkimeSession_t *session, int UNUSED(event), const Arkim
 /******************************************************************************/
 void arkime_detection_init()
 {
+    for (guint f = 0; f < G_N_ELEMENTS(allFilters); f++) {
+        for (guint i = 0; i < G_N_ELEMENTS(allEvents); i++) {
+            if (strcmp(allEvents[i].name, allFilters[f].event) == 0)
+                arkime_event_subscribe(allFilters[f].event, 1, &allFilters[f].arg, &allFilters[f].value, allevents_cb, &allEvents[i]);
+        }
+    }
+
     for (guint i = 0; i < G_N_ELEMENTS(allEvents); i++) {
         AllEvent_t *e = &allEvents[i];
 
