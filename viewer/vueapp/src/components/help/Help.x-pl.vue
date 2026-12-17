@@ -1269,6 +1269,8 @@ SPDX-License-Identifier: Apache-2.0
         <dt><v-icon icon="mdi-magnify" /> Ookuplay</dt>
         <dd>
           Ingerprintsfay anyway IP onway emandday omfray ethay essionssay inway ethay imetay angeray ouyay ickpay (15 inutesmay otay 30 aysday).
+          IPs etgay eassignedray, osay itway eadsray ethay ewestnay essionssay irstfay andway opsstay erewhay ethay IP asway astlay onway anotherway eviceday's ACMAY; atthay eviceday isway ownshay asway Earlieray Eviceday.
+          A ACMAY atthay answeredway orfay ethay IP alongsideway ethay urrentcay oneway, uchsay asway anway ARP oofspay, isway ownshay asway Onflictingcay Eviceday andway oesnday't opstay itway; ARP andway DHCP ACMAYs areway onlyway omparedcay ithway eirthay ownway indkay, incesay a idgebray orway oxypray ARP ancay owshay oneway eviceday ithway otway.
           A ookuplay isway otnay avedsay andway oesnday't aiseray alertsway.
           Everyway IP's <a href="help#valueMenu">aluevay enumay</a> ashay a "Featherprint Ookuplay" itemway atthay opensway isthay.
         </dd>

@@ -1269,6 +1269,8 @@ SPDX-License-Identifier: Apache-2.0
         <dt><v-icon icon="mdi-magnify" /> Consultar</dt>
         <dd>
           Obtiene la huella de cualquier IP bajo demanda a partir de las sesiones del rango de tiempo que elijas (de 15 minutos a 30 días).
+          Las IP se reasignan, así que lee primero las sesiones más recientes y se detiene donde la IP estuvo por última vez en la MAC de otro dispositivo; ese dispositivo se muestra como Dispositivo anterior.
+          Una MAC que respondió por la IP junto con la actual, como en un ARP spoofing, se muestra como Dispositivo en conflicto y no la detiene; las MAC de ARP y DHCP solo se comparan con las de su mismo tipo, ya que un puente o un proxy ARP pueden mostrar un dispositivo con dos.
           Una consulta no se guarda y no genera alertas.
           El <a href="help#valueMenu">menú de valor</a> de cada IP tiene un elemento "Featherprint Lookup" que abre esta pestaña.
         </dd>

@@ -1269,6 +1269,8 @@ SPDX-License-Identifier: Apache-2.0
         <dt><v-icon icon="mdi-magnify" /> Päring</dt>
         <dd>
           Tuvastab nõudmisel mis tahes IP sõrmejälje sinu valitud ajavahemiku (15 minutit kuni 30 päeva) seansside põhjal.
+          IP-sid jagatakse ümber, seega loetakse kõigepealt uusimad seansid ja peatutakse seal, kus IP kuulus viimati teise seadme MAC-ile; see seade kuvatakse kui Varasem seade.
+          MAC, mis vastas IP eest koos praegusega, näiteks ARP-võltsingu korral, kuvatakse kui Konfliktne seade ega peata lugemist; ARP ja DHCP MAC-e võrreldakse ainult sama liigiga, sest sild või puhverserveri ARP võib näidata ühte seadet kahe MAC-iga.
           Päringut ei salvestata ja see ei tekita hoiatusi.
           Iga IP <a href="help#valueMenu">väärtuse menüüs</a> on üksus „Featherprint Lookup“, mis selle avab.
         </dd>

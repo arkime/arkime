@@ -1269,6 +1269,8 @@ SPDX-License-Identifier: Apache-2.0
         <dt><v-icon icon="mdi-magnify" /> 조회</dt>
         <dd>
           선택한 시간 범위(15분에서 30일)의 세션으로부터 임의의 IP를 필요할 때 핑거프린팅합니다.
+          IP는 재할당되므로 최신 세션부터 읽고, IP가 마지막으로 다른 장치의 MAC에 있었던 지점에서 멈춥니다. 그 장치는 이전 장치로 표시됩니다.
+          ARP 스푸핑처럼 현재 MAC과 함께 IP에 응답한 MAC은 충돌하는 장치로 표시되며 읽기를 멈추지 않습니다. 브리지나 프록시 ARP는 한 장치를 두 MAC으로 보여줄 수 있으므로 ARP와 DHCP MAC은 같은 종류끼리만 비교합니다.
           조회 결과는 저장되지 않으며 경보를 발생시키지 않습니다.
           모든 IP의 <a href="help#valueMenu">값 메뉴</a>에는 이 기능을 여는 "Featherprint Lookup" 항목이 있습니다.
         </dd>

@@ -371,6 +371,57 @@ class FeatherprintClassify {
   }
 
   // --------------------------------------------------------------------------
+  // Whether a session's DHCP traffic is about this IP: null when not, else
+  // { weak } -- weak when it can't show the client holds the IP. Broadcast
+  // DISCOVER/REQUESTs come from 0.0.0.0 and OFFER/ACKs from the server, so bind
+  // by the server-assigned yiaddr or the requested IP. Only when the session
+  // carries neither (a unicast renewal from the leased address) do we fall back
+  // to source.ip -- otherwise an ACK *sent by* the DHCP server would absorb the
+  // client's mac/host/classId onto the server's own IP. The `dhcp` policy flag
+  // (default true) can turn this off per subnet.
+  //
+  // DHCP sessions are keyed by client MAC, so one session holds every exchange
+  // that client had in it. Weak: only the client asked for this IP (a returning
+  // client re-requesting its old lease is NAKed once the IP moved on), or
+  // servers offered it several IPs and it may have turned this one down.
+  static #dhcpBinding (ip, src, flags) {
+    if (!src?.dhcp || flags?.dhcp === false) return null;
+    const yiaddr = toArray(src.dhcp.yiaddrIp);
+    const requestIp = toArray(src.dhcp.requestIp);
+    if (yiaddr.includes(ip)) return { weak: yiaddr.length > 1 };
+    if (requestIp.includes(ip)) return { weak: true };
+    if (yiaddr.length === 0 && requestIp.length === 0 && src?.source?.ip === ip) return { weak: false };
+    return null;
+  }
+
+  // --------------------------------------------------------------------------
+  // The MACs a session ties to this IP, for working out who owns it: strong
+  // ones (arp, a firm dhcp binding) ranked above srcMac, which on routed
+  // traffic is the gateway's, and weak dhcp ones, see #dhcpBinding.
+  static #ownerEvidence (ip, src, flags) {
+    const srcMacRank = RULES.macSourceRank.srcMac ?? 0;
+    const strong = [];
+    const weak = [];
+    const add = (list, value, source) => {
+      if (!value) return;
+      const v = String(value).toLowerCase();
+      if (!list.some(m => m.value === v)) list.push({ value: v, source });
+    };
+    const arpIps = toArray(src?.arp?.ip);
+    if (arpIps.length === 1 && arpIps[0] === ip) {
+      for (const m of toArray(src.arp.mac)) add(strong, m, 'arp');
+    }
+    const binding = FeatherprintClassify.#dhcpBinding(ip, src, flags);
+    if (binding) {
+      for (const m of toArray(src.dhcp.mac)) add(binding.weak ? weak : strong, m, 'dhcp');
+    }
+    return {
+      strong: strong.filter(m => (RULES.macSourceRank[m.source] ?? 0) > srcMacRank),
+      weak
+    };
+  }
+
+  // --------------------------------------------------------------------------
   // Walk a session _source extracting per-protocol signals for one IP.
   // `flags` is the resolved policy flag bag for this IP.
   static #extractFromSession (ip, src, signals, flags) {
@@ -389,33 +440,19 @@ class FeatherprintClassify {
       }
     }
 
-    // DHCP: broadcast DISCOVER/REQUESTs come from 0.0.0.0 and OFFER/ACKs from
-    // the server, so bind by the server-assigned yiaddr or the requested IP.
-    // Only when the session carries neither (a unicast renewal from the leased
-    // address) do we fall back to source.ip -- otherwise an ACK *sent by* the
-    // DHCP server would absorb the client's mac/host/classId onto the server's
-    // own IP. The `dhcp` policy flag (default true) can turn this off per subnet.
-    if (src?.dhcp && flags?.dhcp !== false) {
-      const yiaddr = toArray(src.dhcp.yiaddrIp);
-      const requestIp = toArray(src.dhcp.requestIp);
-      const hasAssignment = yiaddr.length > 0 || requestIp.length > 0;
-      const dhcpBound =
-        yiaddr.includes(ip) ||
-        requestIp.includes(ip) ||
-        (!hasAssignment && src?.source?.ip === ip);
-      if (dhcpBound) {
-        for (const h of toArray(src.dhcp.host)) {
-          signals.names.push({ name: h, source: 'dhcp', ts });
-        }
-        for (const m of toArray(src.dhcp.mac)) {
-          signals.macs.push({ value: m, source: 'dhcp', ts });
-        }
-        if (src.dhcp.classId) {
-          signals.dhcp.vendorClass = firstOf(src.dhcp.classId);
-        }
-        if (src.dhcp.paramReqList) {
-          signals.dhcp.paramReqList = firstOf(src.dhcp.paramReqList);
-        }
+    // DHCP: #dhcpBinding says when a session's DHCP traffic is about this IP.
+    if (FeatherprintClassify.#dhcpBinding(ip, src, flags)) {
+      for (const h of toArray(src.dhcp.host)) {
+        signals.names.push({ name: h, source: 'dhcp', ts });
+      }
+      for (const m of toArray(src.dhcp.mac)) {
+        signals.macs.push({ value: m, source: 'dhcp', ts });
+      }
+      if (src.dhcp.classId) {
+        signals.dhcp.vendorClass = firstOf(src.dhcp.classId);
+      }
+      if (src.dhcp.paramReqList) {
+        signals.dhcp.paramReqList = firstOf(src.dhcp.paramReqList);
       }
     }
 
@@ -545,7 +582,99 @@ class FeatherprintClassify {
   }
 
   // --------------------------------------------------------------------------
-  static classifyIp (ip, sessions, previous, flags) {
+  // IPs get reassigned, so a window can hold traffic from more than one device.
+  // Walk the sessions newest first. Per source (see #ownerEvidence), the newest
+  // MAC is the owner's: ARP and DHCP can disagree for one device (a bridge
+  // doing MAC NAT, proxy ARP), so a MAC is only compared with the owner's MAC
+  // from the same source. The first older session showing only another MAC
+  // from a source is where the IP last belonged to another device: it and
+  // everything older are dropped. If that MAC was taken as the owner's from
+  // another source, it was the earlier device's there too, so the cut moves up
+  // to where it was first seen.
+  //
+  // ARP sessions are keyed by IP, so one session can hold the MACs of two
+  // devices that answered close together, in no particular order. A session
+  // also holding the owner's MAC is a clash (an ARP spoof, an IP conflict),
+  // not a handover: the other MAC is reported and the walk goes on. When such
+  // a session is the newest from its source, the owner is the MAC the next
+  // older session from that source doesn't show.
+  //
+  // Sessions whose only tie to the IP is a weak dhcp binding from a MAC that
+  // isn't an owner's are dropped too, their hostname and vendor class aren't
+  // the owner's. Only the MACs are read, classifyIp does the rest.
+  //
+  // Returns { sessions, owners, previousOwner, conflictOwner }: owners a Set of
+  // the owner's MACs (null if no session identifies one); previousOwner the
+  // earlier device's { mac, source, lastSeen } (lastSeen: the latest it was
+  // surely still answering), null when the whole window belongs to one device;
+  // conflictOwner a MAC that answered alongside the owner's, { mac, source,
+  // firstSeen, lastSeen } of the session they shared, or null.
+  static newestOwner (ip, sessions, flags) {
+    const firstTs = (s) => { const src = s._source ?? s; return src.firstPacket || src.lastPacket || 0; };
+    const lastTs = (s) => { const src = s._source ?? s; return src.lastPacket || src.firstPacket || 0; };
+    const sorted = [...sessions].sort((a, b) => lastTs(b) - lastTs(a));
+    const evidence = sorted.map(s => FeatherprintClassify.#ownerEvidence(ip, s._source ?? s, flags));
+
+    const owners = new Map(); // source -> { value, at }
+    let conflict = null;
+    let handover = null;
+    let cut = sorted.length;
+    for (let n = 0; n < sorted.length && !handover; n++) {
+      const bySource = new Map();
+      for (const m of evidence[n].strong) {
+        if (!bySource.has(m.source)) bySource.set(m.source, []);
+        bySource.get(m.source).push(m.value);
+      }
+      for (const [source, macs] of bySource) {
+        const own = owners.get(source);
+        if (!own) {
+          let value = macs[0];
+          if (macs.length > 1) {
+            const older = evidence.slice(n + 1).find(e => e.strong.some(m => m.source === source));
+            value = macs.find(v => !older?.strong.some(o => o.source === source && o.value === v)) ?? macs[macs.length - 1];
+          }
+          owners.set(source, { value, at: n });
+          const clash = macs.find(v => v !== value);
+          if (clash && !conflict) conflict = { mac: clash, source, firstSeen: firstTs(sorted[n]), lastSeen: lastTs(sorted[n]), at: n };
+          continue;
+        }
+        const other = macs.find(v => v !== own.value);
+        if (!other) continue;
+        if (macs.includes(own.value)) {
+          if (!conflict) conflict = { mac: other, source, firstSeen: firstTs(sorted[n]), lastSeen: lastTs(sorted[n]), at: n };
+          continue;
+        }
+        cut = n;
+        for (const [s2, o2] of owners) {
+          if (s2 !== source && o2.value === other) {
+            cut = Math.min(cut, o2.at);
+            owners.delete(s2);
+          }
+        }
+        // A newer clash with the same MAC shows it was still answering then
+        let lastSeen = lastTs(sorted[n]);
+        if (conflict?.mac === other) lastSeen = Math.max(lastSeen, conflict.firstSeen);
+        handover = { mac: other, source, lastSeen };
+        break;
+      }
+    }
+
+    const ownerMacs = new Set([...owners.values()].map(o => o.value));
+    const kept = sorted.slice(0, cut).filter((s, n) => {
+      const { strong, weak } = evidence[n];
+      return ownerMacs.size === 0 || strong.length > 0 || weak.length === 0 || weak.some(m => ownerMacs.has(m.value));
+    });
+    let conflictOwner = null;
+    if (conflict && conflict.at < cut && conflict.mac !== handover?.mac && !ownerMacs.has(conflict.mac)) {
+      conflictOwner = { mac: conflict.mac, source: conflict.source, firstSeen: conflict.firstSeen, lastSeen: conflict.lastSeen };
+    }
+    return { sessions: kept, owners: ownerMacs.size ? ownerMacs : null, previousOwner: handover, conflictOwner };
+  }
+
+  // --------------------------------------------------------------------------
+  // ownerMacs (lookup): the owner's MACs newestOwner found, so a session
+  // holding another device's MAC too can't make that the device's MAC.
+  static classifyIp (ip, sessions, previous, flags, ownerMacs = null) {
     const signals = {
       macs: [],
       names: [],
@@ -568,10 +697,12 @@ class FeatherprintClassify {
     if (lastSeen === 0) lastSeen = firstSeen;
 
     // Best MAC by source rank, then recency.
+    const srcMacRank = RULES.macSourceRank.srcMac ?? 0;
     let bestMac = null;
     for (const m of signals.macs) {
       if (!m.value) continue;
       const candidate = { value: m.value.toLowerCase(), source: m.source, ts: m.ts };
+      if (ownerMacs && !ownerMacs.has(candidate.value) && (RULES.macSourceRank[candidate.source] ?? 0) > srcMacRank) continue;
       bestMac = FeatherprintClassify.#pickBetterMac(bestMac, candidate);
     }
     // Cross-window guard: a lower-ranked source (e.g. srcMac picking up the
@@ -1043,18 +1174,24 @@ class FeatherprintAPIs {
   //     { devices:[record...], devicesTouched, alerts, sessionsScanned, elapsedMs }
   //
   //   mode: 'persist' | 'transient'
+  //   newestOwner: (on-demand lookup) fetch the newest sessions first and keep
+  //         only those since the IP last belonged to another device, see
+  //         FeatherprintClassify.newestOwner. The record gets previousOwner
+  //         and conflictOwner.
   //   user: when set (on-demand lookup), the caller's forced expression is
   //         ANDed into the session query so a user restricted by an admin
   //         `user.expression` cannot read session data outside their scope.
   //         The background monitor passes no user (it is scoped by the admin's
   //         [featherprint-subnet] config instead).
-  static async aggregate ({ timeRange, ipFilter, policy, mode = 'transient', notify = false, timeField = '@timestamp', user } = {}) {
+  static async aggregate ({ timeRange, ipFilter, policy, mode = 'transient', notify = false, timeField = '@timestamp', newestOwner = false, user } = {}) {
     const i = FeatherprintAPIs.#internals;
     if (!i) throw new Error('featherprint not initialized');
     const t0 = Date.now();
     const effectivePolicy = policy ?? i.policy;
 
     const query = FeatherprintAPIs.#buildEsQuery({ timeRange, ipFilter, policy: effectivePolicy, timeField });
+    // The lookup limit then drops the oldest sessions, not arbitrary ones
+    if (query && newestOwner) query.sort = [{ lastPacket: { order: 'desc' } }];
     if (!query) {
       return { devices: [], devicesTouched: 0, alerts: 0, sessionsScanned: 0, elapsedMs: Date.now() - t0 };
     }
@@ -1076,10 +1213,19 @@ class FeatherprintAPIs {
 
     const out = [];
     let alerts = 0;
-    for (const [ip, ipSessions] of byIp.entries()) {
+    for (const [ip, allSessions] of byIp.entries()) {
       const previous = mode === 'persist' ? await FeatherprintDb.getIp(ip) : null;
       const { flags } = effectivePolicy.lookup(ip);
-      const record = FeatherprintClassify.classifyIp(ip, ipSessions, previous, flags);
+      let ipSessions = allSessions;
+      let owners = null;
+      let previousOwner = null;
+      let conflictOwner = null;
+      if (newestOwner) {
+        ({ sessions: ipSessions, owners, previousOwner, conflictOwner } = FeatherprintClassify.newestOwner(ip, allSessions, flags));
+      }
+      const record = FeatherprintClassify.classifyIp(ip, ipSessions, previous, flags, owners);
+      if (previousOwner) record.previousOwner = previousOwner;
+      if (conflictOwner) record.conflictOwner = conflictOwner;
 
       if (mode === 'persist') {
         const events = FeatherprintAPIs.#diffEvents(previous, record);
@@ -1141,6 +1287,7 @@ class FeatherprintAPIs {
       policy: lookupPolicy,
       mode: 'transient',
       timeField: 'lastPacket',
+      newestOwner: true,
       user
     });
     return r.devices[0] || { ip, notFound: true };
@@ -1743,13 +1890,17 @@ class FeatherprintAPIs {
    * Transient on-demand fingerprint for an IP. Reads sessions ES directly,
    * never persists, never fires notifiers, and works on any viewer node
    * (no cron-leader requirement). Subnet policy is bypassed -- the operator
-   * typed the IP explicitly.
+   * typed the IP explicitly. Sessions are read newest first, and only those
+   * since the IP last belonged to a different MAC (from the same source, ARP
+   * or DHCP) are fingerprinted, IPs get reassigned.
    * @name /featherprint/lookup
    * @param {string} ip - The IP to fingerprint (also accepted as :ip route param).
    * @param {number} start - Window start (seconds since epoch). Default: now - 24h.
    * @param {number} stop - Window end (seconds since epoch). Default: now.
    * @returns {boolean} success - Whether the lookup succeeded.
    * @returns {object} device - The transient device record (or {ip, notFound:true}).
+   * @returns {object} device.previousOwner - When older sessions in the window show the IP on another device, that device's {mac, source, lastSeen}; those sessions are left out.
+   * @returns {object} device.conflictOwner - When another MAC answered for the IP in a session alongside the owner's, such as an ARP spoof, its {mac, source, firstSeen, lastSeen} of that session.
    */
   static async apiLookup (req, res) {
     try {

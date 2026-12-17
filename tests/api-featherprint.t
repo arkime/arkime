@@ -1,4 +1,4 @@
-use Test::More tests => 80;
+use Test::More tests => 102;
 use ArkimeTest;
 use JSON;
 use Data::Dumper;
@@ -212,6 +212,100 @@ $h10 = viewerGet("/api/featherprint/history/10.177.0.10?limit=50");
 ok((grep { $_->{kind} eq 'changeMac' } @{$h10->{history}}), "changeMac recorded across windows");
 is(viewerGet("/api/featherprint/ip/10.177.0.10")->{device}->{mac}->{value},
    "ff:ee:dd:00:00:0a",                                  "device record follows the new mac");
+
+# A lookup reads newest first and stops where the IP was on another MAC.
+my $lk10 = viewerGet("/api/featherprint/lookup?ip=10.177.0.10&start=1")->{device};
+is($lk10->{mac}->{value}, "ff:ee:dd:00:00:0a",           "lookup reports the newest owner's mac");
+is($lk10->{previousOwner}->{mac}, "ee:ee:ee:00:00:0a",   "lookup names the device the ip had before");
+ok($lk10->{firstSeen} >= $now,                           "lookup leaves out the earlier device's sessions");
+ok(!exists viewerGet("/api/featherprint/lookup?ip=10.177.0.12&start=1")->{device}->{previousOwner},
+   "lookup of an ip that kept its mac has no previous owner");
+
+# Newer weak dhcp ties from other MACs (a returning client asking for its old
+# lease, an offer turned down for another) neither take the ip over nor add
+# names. A merged arp session holding the old and new MACs, the old one first,
+# names the newcomer as the owner.
+my $now2 = time() * 1000;
+sessionsPost($idx, "feathertestreturning000000", qq({
+  "\@timestamp": $now2, "firstPacket": $now2, "lastPacket": $now2, "node": "test",
+  "source": {"ip": "0.0.0.0"}, "destination": {"ip": "255.255.255.255"},
+  "dhcp": {"host": ["returning-laptop"], "mac": ["12:00:00:00:00:01"], "requestIp": ["10.177.0.10"]},
+  "protocol": ["udp", "dhcp"], "protocolCnt": 2
+}));
+sessionsPost($idx, "feathertestuntakenoffer000", qq({
+  "\@timestamp": $now2, "firstPacket": $now2, "lastPacket": $now2, "node": "test",
+  "source": {"ip": "10.177.0.2"}, "destination": {"ip": "255.255.255.255"},
+  "dhcp": {"host": ["untaken-offer"], "mac": ["12:00:00:00:00:02"], "yiaddrIp": ["10.177.0.10", "10.177.9.9"]},
+  "protocol": ["udp", "dhcp"], "protocolCnt": 2
+}));
+sessionsPost($idx, "feathertestmergedarp000000", qq({
+  "\@timestamp": $now2, "firstPacket": $now2, "lastPacket": $now2, "node": "test",
+  "source": {"ip": "10.177.0.15"}, "destination": {"ip": "10.177.0.1"},
+  "arp": {"ip": ["10.177.0.15"], "mac": ["aa:bb:cc:00:00:05", "12:00:00:00:00:15"]},
+  "protocol": ["arp"], "protocolCnt": 1
+}));
+$lk10 = viewerGet("/api/featherprint/lookup?ip=10.177.0.10&start=1")->{device};
+is($lk10->{mac}->{value}, "ff:ee:dd:00:00:0a",           "weak dhcp ties don't take over the ip");
+ok(!(grep { $_->{name} eq 'returning-laptop' || $_->{name} eq 'untaken-offer' } @{$lk10->{names}}),
+   "weak dhcp ties from other macs add no names");
+is($lk10->{previousOwner}->{mac}, "ee:ee:ee:00:00:0a",   "weak dhcp ties don't become the earlier device");
+my $lk15 = viewerGet("/api/featherprint/lookup?ip=10.177.0.15&start=1")->{device};
+is($lk15->{mac}->{value}, "12:00:00:00:00:15",           "merged arp session: the newcomer owns the ip");
+is($lk15->{previousOwner}->{mac}, "aa:bb:cc:00:00:05",   "merged arp session: the older mac is the earlier device");
+is($lk15->{previousOwner}->{lastSeen}, $now2,           "merged arp session: the earlier device answered at least into it");
+ok(!exists $lk15->{conflictOwner},                       "a clash that became a handover isn't also a conflict");
+
+# 10.177.0.16: behind a MAC-NAT bridge ARP and DHCP show different MACs for one
+# device, which is no change of device.
+# 10.177.0.17: a short ARP clash days ago is reported but doesn't cut off the
+# owner's older traffic.
+# 10.177.0.18: the new device's ARP is newest, then the old device's DHCP, then
+# its ARP: the old DHCP session is the earlier device's and is left out.
+my $earlier = $now2 - 5000;
+sessionsPost($idx, "feathertestnatdhcp00000000", qq({
+  "\@timestamp": $now2, "firstPacket": $now2, "lastPacket": $now2, "node": "test",
+  "source": {"ip": "10.177.0.2"}, "destination": {"ip": "255.255.255.255"},
+  "dhcp": {"host": ["behind-extender"], "mac": ["12:00:00:00:00:16"], "yiaddrIp": ["10.177.0.16"]},
+  "protocol": ["udp", "dhcp"], "protocolCnt": 2
+}));
+sessionsPost($idx, "feathertestclashnew0000000", qq({
+  "\@timestamp": $now2, "firstPacket": $now2, "lastPacket": $now2, "node": "test",
+  "source": {"ip": "10.177.0.17"}, "destination": {"ip": "10.177.0.1"},
+  "arp": {"ip": ["10.177.0.17"], "mac": ["aa:bb:cc:00:00:07"]},
+  "protocol": ["arp"], "protocolCnt": 1
+}));
+sessionsPost($idx, "feathertestclashold0000000", qq({
+  "\@timestamp": $earlier, "firstPacket": $earlier, "lastPacket": $earlier, "node": "test",
+  "source": {"ip": "10.177.0.17"}, "destination": {"ip": "10.177.0.1"},
+  "arp": {"ip": ["10.177.0.17"], "mac": ["66:66:66:00:00:17", "aa:bb:cc:00:00:07"]},
+  "protocol": ["arp"], "protocolCnt": 1
+}));
+sessionsPost($idx, "feathertestcrossnew0000000", qq({
+  "\@timestamp": $now2, "firstPacket": $now2, "lastPacket": $now2, "node": "test",
+  "source": {"ip": "10.177.0.18"}, "destination": {"ip": "10.177.0.1"},
+  "arp": {"ip": ["10.177.0.18"], "mac": ["77:77:77:00:00:18"]},
+  "protocol": ["arp"], "protocolCnt": 1
+}));
+sessionsPost($idx, "feathertestcrossold0000000", qq({
+  "\@timestamp": $earlier, "firstPacket": $earlier, "lastPacket": $earlier, "node": "test",
+  "source": {"ip": "10.177.0.2"}, "destination": {"ip": "255.255.255.255"},
+  "dhcp": {"host": ["old-device-18"], "mac": ["aa:bb:cc:00:00:08"], "yiaddrIp": ["10.177.0.18"]},
+  "protocol": ["udp", "dhcp"], "protocolCnt": 2
+}));
+my $lk16 = viewerGet("/api/featherprint/lookup?ip=10.177.0.16&start=1")->{device};
+ok(!exists $lk16->{previousOwner},                       "arp and dhcp macs that differ aren't a change of device");
+ok((grep { $_->{name} eq 'behind-extender' } @{$lk16->{names}}), "the dhcp name behind a mac-nat bridge is kept");
+is($lk16->{mac}->{value}, "aa:bb:cc:00:00:06",           "the higher ranked arp mac is the device's mac");
+my $lk17 = viewerGet("/api/featherprint/lookup?ip=10.177.0.17&start=1")->{device};
+is($lk17->{mac}->{value}, "aa:bb:cc:00:00:07",           "a clash leaves the owner's mac");
+ok(!exists $lk17->{previousOwner},                       "a clash isn't an earlier device");
+is($lk17->{conflictOwner}->{mac}, "66:66:66:00:00:17",   "a clash names the conflicting mac");
+is($lk17->{conflictOwner}->{firstSeen}, $earlier,        "a clash gives when it was seen");
+ok($lk17->{firstSeen} < $earlier,                        "a clash keeps the owner's older sessions");
+my $lk18 = viewerGet("/api/featherprint/lookup?ip=10.177.0.18&start=1")->{device};
+is($lk18->{mac}->{value}, "77:77:77:00:00:18",           "the newest arp mac owns the ip");
+is($lk18->{previousOwner}->{mac}, "aa:bb:cc:00:00:08",   "the old arp mac is the earlier device");
+ok(!(grep { $_->{name} eq 'old-device-18' } @{$lk18->{names}}), "the earlier device's dhcp session is left out");
 
 my $h11 = viewerGet("/api/featherprint/history/10.177.0.11?limit=50");
 ok((grep { $_->{kind} eq 'changeName' } @{$h11->{history}}), "changeName recorded for dhcp rename");

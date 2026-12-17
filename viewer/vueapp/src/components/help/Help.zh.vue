@@ -1269,6 +1269,8 @@ SPDX-License-Identifier: Apache-2.0
         <dt><v-icon icon="mdi-magnify" /> 查询</dt>
         <dd>
           根据您所选时间范围（15 分钟到 30 天）内的会话，按需对任意 IP 进行指纹识别。
+          IP 会被重新分配，因此它先读取最新的会话，并在该 IP 最后一次属于另一台设备的 MAC 处停止；那台设备显示为“先前的设备”。
+          与当前 MAC 同时响应该 IP 的 MAC（例如 ARP 欺骗）显示为“冲突的设备”，且不会使读取停止；ARP 和 DHCP 的 MAC 只与同类比较，因为网桥或代理 ARP 可能让一台设备显示两个 MAC。
           查询不会被保存，也不会发出告警。
           每个 IP 的<a href="help#valueMenu">值菜单</a>中都有一个“Featherprint 查询”项，可打开此功能。
         </dd>

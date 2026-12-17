@@ -1269,6 +1269,8 @@ SPDX-License-Identifier: Apache-2.0
         <dt><v-icon icon="mdi-magnify" /> Recherche</dt>
         <dd>
           Prend à la demande l'empreinte de n'importe quelle IP à partir des sessions de la plage de temps que vous choisissez (de 15 minutes à 30 jours).
+          Les IP sont réattribuées : elle lit donc d'abord les sessions les plus récentes et s'arrête là où l'IP appartenait pour la dernière fois à la MAC d'un autre appareil ; cet appareil est affiché comme Appareil précédent.
+          Une MAC qui a répondu pour l'IP en même temps que l'actuelle, comme lors d'un ARP spoofing, est affichée comme Appareil en conflit et ne l'arrête pas ; les MAC ARP et DHCP ne sont comparées qu'à celles de leur type, car un pont ou un proxy ARP peut montrer un appareil avec deux.
           Une recherche n'est pas enregistrée et ne déclenche pas d'alertes.
           Le <a href="help#valueMenu">menu de valeur</a> de chaque IP comporte un élément « Featherprint Lookup » qui ouvre cet onglet.
         </dd>

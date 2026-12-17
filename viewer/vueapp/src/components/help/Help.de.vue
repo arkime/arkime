@@ -1269,6 +1269,8 @@ SPDX-License-Identifier: Apache-2.0
         <dt><v-icon icon="mdi-magnify" /> Nachschlagen</dt>
         <dd>
           Erstellt bei Bedarf den Fingerabdruck einer beliebigen IP aus den Sitzungen im gewählten Zeitbereich (15 Minuten bis 30 Tage).
+          IPs werden neu vergeben, daher liest es die neuesten Sitzungen zuerst und hört dort auf, wo die IP zuletzt zur MAC eines anderen Geräts gehörte; dieses Gerät wird als „Früheres Gerät“ angezeigt.
+          Eine MAC, die neben der aktuellen für die IP antwortete, etwa bei ARP-Spoofing, wird als „Konkurrierendes Gerät“ angezeigt und beendet das Lesen nicht; ARP- und DHCP-MACs werden nur mit ihresgleichen verglichen, da eine Bridge oder Proxy-ARP ein Gerät mit zwei MACs zeigen kann.
           Eine solche Abfrage wird nicht gespeichert und löst keine Alarme aus.
           Das <a href="help#valueMenu">Wertmenü</a> jeder IP enthält den Eintrag „Featherprint Lookup“, der dies öffnet.
         </dd>

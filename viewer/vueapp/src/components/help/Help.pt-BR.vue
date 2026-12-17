@@ -1269,6 +1269,8 @@ SPDX-License-Identifier: Apache-2.0
         <dt><v-icon icon="mdi-magnify" /> Consultar</dt>
         <dd>
           Identifica qualquer IP sob demanda a partir das sessões do intervalo de tempo que você escolher (de 15 minutos a 30 dias).
+          IPs são reatribuídos, então ela lê primeiro as sessões mais recentes e para onde o IP esteve pela última vez no MAC de outro dispositivo; esse dispositivo é mostrado como Dispositivo anterior.
+          Um MAC que respondeu pelo IP junto com o atual, como em um ARP spoofing, é mostrado como Dispositivo em conflito e não a interrompe; MACs de ARP e DHCP só são comparados com os do mesmo tipo, já que uma ponte ou um proxy ARP pode mostrar um dispositivo com dois.
           Uma consulta não é salva e não gera alertas.
           O <a href="help#valueMenu">menu de valor</a> de todo IP tem um item "Featherprint Lookup" que abre esta consulta.
         </dd>

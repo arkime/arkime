@@ -1269,6 +1269,8 @@ SPDX-License-Identifier: Apache-2.0
         <dt><v-icon icon="mdi-magnify" /> Lookup</dt>
         <dd>
           Fingerprints any IP on demand from the sessions in the time range you pick (15 minutes to 30 days).
+          IPs get reassigned, so it reads the newest sessions first and stops where the IP was last on another device's MAC; that device is shown as Earlier Device.
+          A MAC that answered for the IP alongside the current one, such as an ARP spoof, is shown as Conflicting Device and doesn't stop it; ARP and DHCP MACs are only compared with their own kind, since a bridge or proxy ARP can show one device with two.
           A lookup is not saved and doesn't raise alerts.
           Every IP's <a href="help#valueMenu">value menu</a> has a "Featherprint Lookup" item that opens this.
         </dd>

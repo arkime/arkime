@@ -34,6 +34,29 @@ SPDX-License-Identifier: Apache-2.0
         <dt>{{ $t('featherprint.previousMacsLabel') }}</dt>
         <dd>{{ previousMacs.join(', ') }}</dd>
       </template>
+      <!-- lookup only: older traffic in the window came from another device -->
+      <template v-if="device.previousOwner">
+        <dt>{{ $t('featherprint.previousOwnerLabel') }}</dt>
+        <dd>
+          {{ $t('featherprint.previousOwnerValue', {
+            mac: device.previousOwner.mac,
+            via: $t('featherprint.viaSource', { source: device.previousOwner.source }),
+            ts: ts(device.previousOwner.lastSeen)
+          }) }}
+        </dd>
+      </template>
+      <!-- lookup only: another MAC answered for the ip alongside the owner's -->
+      <template v-if="device.conflictOwner">
+        <dt>{{ $t('featherprint.conflictOwnerLabel') }}</dt>
+        <dd>
+          {{ $t('featherprint.conflictOwnerValue', {
+            mac: device.conflictOwner.mac,
+            via: $t('featherprint.viaSource', { source: device.conflictOwner.source }),
+            first: ts(device.conflictOwner.firstSeen),
+            last: ts(device.conflictOwner.lastSeen)
+          }) }}
+        </dd>
+      </template>
       <dt>{{ $t('featherprint.namesLabel') }}</dt>
       <dd class="names-list">
         <span v-if="uniqueNames.length">
