@@ -49,6 +49,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4587 WISE saving a source file from the web page needs the config code
   - #4589 WISE and tagger ip matches on an X-Forwarded-For ip, and WISE ones on an ip used as an HTTP Host or DNS name, add their tags and fields but no longer run special ops like _dontSaveSPI or _dropByDst, those only run for the session's own ips
   - #4601 Featherprint raises a detection for each new or changed device its alertOn* settings pick, on the newest session that shows the change, with rules named featherprint.<change>, instead of keeping its own alerts, the Featherprint page's Detections tab opens them, triage them there with detectionsTriageRoles. The featherprint alert and ack APIs and featherprintAckRoles are gone, and db.pl upgrade (version 93) deletes the featherprint_alerts index, a Postgres, SQLite, MySQL or MongoDB cluster db drops its featherprint_alerts table on start, so upgrade every viewer together, an older one can't save or send featherprint alerts after that. Raising the detections needs detectionsDb and db version 92, without them only the featherprintNotifier hears about changes. The featherprintNotifier's message is now a sentence, like "featherprint: 10.0.0.5 moved from MAC aa:bb:cc:00:00:01 to aa:bb:cc:00:00:02 (via arp)", instead of the event kind and its JSON
+## Release
+  - #4603 Node 26.15.1
 ## All
   - #4596 Shorter menu bar in every app, a new System menu holds the admin pages and the viewer's Files, Stats and Upload, WISE's Config and Parliament's Settings, and a new person menu at the top right holds Settings, History and the language picker
 ## Capture/Viewer
