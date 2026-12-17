@@ -298,6 +298,12 @@ function firstOf (v) {
   return toArray(v)[0];
 }
 
+// Epoch ms, ClickHouse returns session dates as ISO strings
+function toMs (v) {
+  if (typeof v === 'string') return Date.parse(v) || 0;
+  return v || 0;
+}
+
 // "_airplay._tcp.local" -> "_airplay._tcp" (lowercase, .local stripped).
 function normalizeServiceType (svcName) {
   return String(svcName).toLowerCase().replace(/\.local\.?$/, '');
@@ -428,7 +434,7 @@ class FeatherprintClassify {
   // Walk a session _source extracting per-protocol signals for one IP.
   // `flags` is the resolved policy flag bag for this IP.
   static #extractFromSession (ip, src, signals, flags) {
-    const ts = src.lastPacket || src.firstPacket;
+    const ts = toMs(src.lastPacket) || toMs(src.firstPacket);
     const protocols = toArray(src.protocol);
 
     // ARP: source.ip == arp.ip (we populated both for replies in capture/parsers/arp.c).
@@ -613,8 +619,8 @@ class FeatherprintClassify {
   // conflictOwner a MAC that answered alongside the owner's, { mac, source,
   // firstSeen, lastSeen } of the session they shared, or null.
   static newestOwner (ip, sessions, flags) {
-    const firstTs = (s) => { const src = s._source ?? s; return src.firstPacket || src.lastPacket || 0; };
-    const lastTs = (s) => { const src = s._source ?? s; return src.lastPacket || src.firstPacket || 0; };
+    const firstTs = (s) => { const src = s._source ?? s; return toMs(src.firstPacket) || toMs(src.lastPacket); };
+    const lastTs = (s) => { const src = s._source ?? s; return toMs(src.lastPacket) || toMs(src.firstPacket); };
     const sorted = [...sessions].sort((a, b) => lastTs(b) - lastTs(a));
     const evidence = sorted.map(s => FeatherprintClassify.#ownerEvidence(ip, s._source ?? s, flags));
 
@@ -733,8 +739,10 @@ class FeatherprintClassify {
 
     for (const sess of sessions) {
       const src = sess._source ?? sess;
-      if (src.firstPacket && src.firstPacket < firstSeen) firstSeen = src.firstPacket;
-      if (src.lastPacket && src.lastPacket > lastSeen) lastSeen = src.lastPacket;
+      const first = toMs(src.firstPacket);
+      const last = toMs(src.lastPacket);
+      if (first && first < firstSeen) firstSeen = first;
+      if (last && last > lastSeen) lastSeen = last;
       FeatherprintClassify.#extractFromSession(ip, src, signals, flags);
     }
 

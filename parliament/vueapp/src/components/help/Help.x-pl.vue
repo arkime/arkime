@@ -187,7 +187,7 @@ SPDX-License-Identifier: Apache-2.0
             Ettingssay
           </h2>
           <p class="lead">
-            Ethay ettingssay agepay allowsway ouyay otay onfigurecay ouryay Parliament orfay ouryay eedsnay.
+            Ethay ettingssay agepay, underway Adminway inway ethay Emsystay enumay, allowsway ouyay otay onfigurecay ouryay Parliament orfay ouryay eedsnay.
           </p>
           <p>
             <em>
@@ -346,7 +346,7 @@ SPDX-License-Identifier: Apache-2.0
             Adminway
           </h2>
           <p class="lead">
-            Ethay Adminway enumay inway ethay avbarnay oldshay ethay agespay usedway otay administerway ethay Parliament.
+            Ethay Adminway ectionsay ofway ethay Emsystay enumay inway ethay avbarnay oldshay ethay agespay usedway otay administerway ethay Parliament.
           </p>
           <ul>
             <li>

@@ -131,6 +131,8 @@
     "upload": "Laadi üles",
     "roles": "Rollid",
     "admin": "Haldus",
+    "system": "Süsteem",
+    "account": "Konto",
     "esadmin": "Andmebaas",
     "banner": "Bänner",
     "viewConfig": "Vaata seadistust",
@@ -2178,7 +2180,10 @@
     "v7Item3": "Rohkem rahvusvahelistamist",
     "v7Item4": "Rohkem visualiseeringuid",
     "v7Item5": "Ühendused on nüüd SPI Graafikus",
-    "v7Item6": "Ja palju muud"
+    "v7Item6": "Ja palju muud",
+    "menuTitle": "Kompaktsem menüü",
+    "menuUser": "Seaded, Ajalugu ja Keel on paremal üleval inimese ikooni all",
+    "menuSystem": "Failid, Statistika, Laadi üles ja Halduse lehed on menüüs Süsteem"
   },
   "helpNotes": {
     "learnMore": "Loe lähemalt",
@@ -2202,13 +2207,13 @@
       "text": "Failide leht loetleb Arkime'i kirjutatud PCAP-failid ja näitab, kas nende seansid on veel otsitavad."
     },
     "stats": {
-      "text": "Statistika leht jälgib püügisõlmede ja Elasticsearchi seisundit — graafikud, sõlmede mõõdikud ja indeksite üksikasjad. ES-i haldusel on nüüd omaette leht menüüs Haldus."
+      "text": "Statistika leht jälgib püügisõlmede ja Elasticsearchi seisundit — graafikud, sõlmede mõõdikud ja indeksite üksikasjad. ES-i haldusel on nüüd omaette leht menüüs Süsteem, jaotises Haldus."
     },
     "history": {
       "text": "Ajaloo leht salvestab sinu varasemad päringud (adminite puhul kõigi omad), et saaksid neid üle vaadata ja uuesti käivitada."
     },
     "settings": {
-      "text": "Tee Arkime enda omaks — teemad, ajavööndid, kohandatud veergude ja väljade paigutused, vaated, otseteed ja teavitajad on kõik siin. Bänneri seadetel on nüüd omaette leht menüüs Haldus."
+      "text": "Tee Arkime enda omaks — teemad, ajavööndid, kohandatud veergude ja väljade paigutused, vaated, otseteed ja teavitajad on kõik siin. Bänneri seadetel on nüüd omaette leht menüüs Süsteem, jaotises Haldus."
     }
   },
   "spigraph": {
@@ -2313,7 +2318,7 @@
     "arkimeEmptyView": "Ärge unustage! Teie otsingule on rakendatud vaade",
     "unknownView": "tundmatu või kustutatud vaade",
     "keysQuery": "vii fookus päringuribale",
-    "keysTime": "vii fookus ajavahemiku valijale",
+    "keysTime": "ava ajavahemiku valija",
     "keysSessions": "hüppa lehele Seansid",
     "keysArkime": "hüppa lehele Arkime",
     "keysSpiview": "hüppa lehele SPI Vaade",
@@ -2321,6 +2326,7 @@
     "keysConnections": "hüppa ühenduste graafikule (SPI Graafik)",
     "keysHelp": "hüppa Arkime abilehele",
     "keysHunt": "hüppa Arkime lehele Jaht",
+    "keysStats": "hüppa Arkime lehele Statistika",
     "keysSearch": "käivita otsing/värskenda",
     "keysEsc": "eemalda fookus mis tahes sisendilt ja sulge see dialoog",
     "keysDialog": "näitab sulle seda dialoogi, aga küllap sa seda juba teadsid",

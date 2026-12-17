@@ -98,7 +98,7 @@ SPDX-License-Identifier: Apache-2.0
 }
 
 /* right-side action group: fill the navbar height and force every
-   child (text, FA-icon spans, v-btns, Logout, LanguageSwitcher) to
+   child (text, FA-icon spans, v-btns, Logout, nav menus) to
    center its content vertically. Without this each item aligns by
    its own baseline / box height and they drift visually. */
 .arkime-navbar-actions {
@@ -123,21 +123,8 @@ SPDX-License-Identifier: Apache-2.0
   transform: translateY(-2px);
 }
 
-/* Compact language picker and admin menu that fit the navbar height. */
-.arkime-navbar-actions .btn-language,
-.arkime-navbar-actions .btn-admin {
-  padding: 2px 6px;
-  font-size: 0.8rem;
-  min-height: 0;
-  height: 22px;
-  line-height: 1;
-}
-
 /* viewer and cont3xt set vuetify's $button-height to 32px, parliament and
    wise don't, so give their small buttons the same size here */
-.arkime-navbar-actions .btn-language {
-  min-width: 42px;
-}
 .arkime-navbar-actions .arkime-help-btn {
   --v-btn-height: 24px;
 }

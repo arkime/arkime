@@ -591,7 +591,7 @@ my ($cmd) = @_;
         step("Loading PCAP");
 
         # tests/detections raise detections on the test pcaps, see detections.t and api-detections.t
-        my $detections = "-o detectionsDir=detections -o disablePython=false";
+        my $detections = "-o detectionsDir=detections -o disableDetections=allevents.so -o disablePython=false";
         $detections .= " -o 'plugins=" . testPlugins() . ";lua.so'" if (-f "../capture/plugins/lua.so");
 
         my $mcmd = "../capture/capture $es $INSECURE $SCHEME $main::copy $detections -c config.test.ini -n test -R pcap --flush";

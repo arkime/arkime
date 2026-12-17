@@ -529,6 +529,10 @@ export default {
     // watch for the date, startTime, stopTime, interval, and bounding
     // route parameters to change, then update the view
     '$route.query': 'updateParams',
+    // the shift + T hot key opens the time range picker
+    focusTimeRange (val) {
+      if (val) { this.menuOpen = true; }
+    },
     // watch for other components to update the start and stop time
     time: {
       deep: true,

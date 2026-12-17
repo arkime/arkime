@@ -131,6 +131,8 @@
     "upload": "上传",
     "roles": "角色",
     "admin": "管理",
+    "system": "系统",
+    "account": "账户",
     "esadmin": "数据库",
     "banner": "横幅",
     "viewConfig": "查看配置",
@@ -2178,7 +2180,10 @@
     "v7Item3": "更完善的国际化支持",
     "v7Item4": "更多可视化功能",
     "v7Item5": "连接已移至 SPI 图",
-    "v7Item6": "以及更多改进"
+    "v7Item6": "以及更多改进",
+    "menuTitle": "更简洁的菜单",
+    "menuUser": "设置、历史记录和语言位于右上角的人物图标下",
+    "menuSystem": "文件、统计、上传和管理页面位于“系统”下"
   },
   "helpNotes": {
     "learnMore": "了解更多",
@@ -2202,13 +2207,13 @@
       "text": "文件页面列出 Arkime 已写入的 PCAP 文件，以及其会话是否仍可搜索。"
     },
     "stats": {
-      "text": "统计页面跟踪捕获节点和 Elasticsearch 的健康状况——图表、每节点指标和索引详情。 ES 管理现在位于“管理”菜单下的独立页面。"
+      "text": "统计页面跟踪捕获节点和 Elasticsearch 的健康状况——图表、每节点指标和索引详情。 ES 管理现在位于“系统”菜单中“管理”下的独立页面。"
     },
     "history": {
       "text": "历史记录页面记录您（管理员可查看所有人）过去的查询，方便您回顾和重放。"
     },
     "settings": {
-      "text": "让 Arkime 成为您的专属工具——主题、时区、自定义列和字段布局、视图、快捷方式和通知器都在这里。 横幅设置现在位于“管理”菜单下的独立页面。"
+      "text": "让 Arkime 成为您的专属工具——主题、时区、自定义列和字段布局、视图、快捷方式和通知器都在这里。 横幅设置现在位于“系统”菜单中“管理”下的独立页面。"
     }
   },
   "spigraph": {
@@ -2313,7 +2318,7 @@
     "arkimeEmptyView": "别忘了！您已对搜索应用了视图",
     "unknownView": "未知或已删除的视图",
     "keysQuery": "将焦点置于查询栏",
-    "keysTime": "将焦点置于时间范围选择器",
+    "keysTime": "打开时间范围选择器",
     "keysSessions": "跳转到会话页面",
     "keysArkime": "跳转到 Arkime 页面",
     "keysSpiview": "跳转到 SPI 视图页面",
@@ -2321,6 +2326,7 @@
     "keysConnections": "跳转到连接图（SPI 图）",
     "keysHelp": "跳转到 Arkime 帮助页面",
     "keysHunt": "跳转到 Arkime 数据包搜索页面",
+    "keysStats": "跳转到 Arkime 统计页面",
     "keysSearch": "执行搜索/刷新",
     "keysEsc": "移除任何输入框的焦点并关闭此对话框",
     "keysDialog": "显示此对话框，不过我想您已经知道了",

@@ -131,6 +131,8 @@
     "upload": "Subir",
     "roles": "Roles",
     "admin": "Administración",
+    "system": "Sistema",
+    "account": "Cuenta",
     "esadmin": "Base de datos",
     "banner": "Banner",
     "viewConfig": "Ver configuración",
@@ -2178,7 +2180,10 @@
     "v7Item3": "Más internacionalización",
     "v7Item4": "Más visualizaciones",
     "v7Item5": "Conexiones se movió a Gráfico SPI",
-    "v7Item6": "Y mucho más"
+    "v7Item6": "Y mucho más",
+    "menuTitle": "Un menú más compacto",
+    "menuUser": "Configuración, Historial e Idioma están en el ícono de persona arriba a la derecha",
+    "menuSystem": "Archivos, Estadísticas, Subir y las páginas de Administración están en Sistema"
   },
   "helpNotes": {
     "learnMore": "Más información",
@@ -2202,13 +2207,13 @@
       "text": "La página de Archivos muestra los archivos PCAP que Arkime ha escrito y si sus sesiones todavía se pueden buscar."
     },
     "stats": {
-      "text": "La página de Estadísticas supervisa la salud de los nodos de captura y de Elasticsearch — gráficos, métricas por nodo y detalles de los índices. La administración de ES ahora tiene su propia página en el menú Administración."
+      "text": "La página de Estadísticas supervisa la salud de los nodos de captura y de Elasticsearch — gráficos, métricas por nodo y detalles de los índices. La administración de ES ahora tiene su propia página en el menú Sistema, en Administración."
     },
     "history": {
       "text": "La página de Historial registra tus consultas anteriores (o las de todos, para los administradores) para que puedas revisarlas y repetirlas."
     },
     "settings": {
-      "text": "Haz que Arkime sea tuyo — temas, zonas horarias, diseños personalizados de columnas y campos, vistas, atajos y notificadores, todo está aquí. La configuración del banner ahora tiene su propia página en el menú Administración."
+      "text": "Haz que Arkime sea tuyo — temas, zonas horarias, diseños personalizados de columnas y campos, vistas, atajos y notificadores, todo está aquí. La configuración del banner ahora tiene su propia página en el menú Sistema, en Administración."
     }
   },
   "spigraph": {
@@ -2313,7 +2318,7 @@
     "arkimeEmptyView": "¡No olvides! Tienes una vista aplicada a tu búsqueda",
     "unknownView": "vista desconocida o eliminada",
     "keysQuery": "pone el foco en la barra de consulta",
-    "keysTime": "pone el foco en el selector de intervalo de tiempo",
+    "keysTime": "abrir el selector de rango de tiempo",
     "keysSessions": "ir a la página Sesiones",
     "keysArkime": "ir a la página Arkime",
     "keysSpiview": "ir a la página Vista SPI",
@@ -2321,6 +2326,7 @@
     "keysConnections": "ir al gráfico de conexiones (Gráfico SPI)",
     "keysHelp": "ir a la página de ayuda de Arkime",
     "keysHunt": "ir a la página Búsqueda de Arkime",
+    "keysStats": "ir a la página Estadísticas de Arkime",
     "keysSearch": "ejecuta la búsqueda/actualiza",
     "keysEsc": "quita el foco de cualquier entrada y cierra este diálogo",
     "keysDialog": "te muestra este diálogo, pero supongo que ya lo sabías",

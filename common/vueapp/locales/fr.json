@@ -131,6 +131,8 @@
     "upload": "Télécharger",
     "roles": "Rôles",
     "admin": "Administration",
+    "system": "Système",
+    "account": "Compte",
     "esadmin": "Base de données",
     "banner": "Bannière",
     "viewConfig": "Voir la configuration",
@@ -2178,7 +2180,10 @@
     "v7Item3": "Plus d'internationalisation",
     "v7Item4": "Plus de visualisations",
     "v7Item5": "Connexions a été déplacé dans Graphique SPI",
-    "v7Item6": "Et bien plus encore"
+    "v7Item6": "Et bien plus encore",
+    "menuTitle": "Un menu allégé",
+    "menuUser": "Paramètres, Historique et Langue sont sous l'icône de personne en haut à droite",
+    "menuSystem": "Fichiers, Statistiques, Télécharger et les pages d'administration sont sous Système"
   },
   "helpNotes": {
     "learnMore": "En savoir plus",
@@ -2202,13 +2207,13 @@
       "text": "La page Fichiers liste les fichiers PCAP écrits par Arkime et indique si leurs sessions restent consultables."
     },
     "stats": {
-      "text": "La page Statistiques suit la santé des nœuds de capture et d'Elasticsearch — graphiques, métriques par nœud et détails des index. L'administration ES a maintenant sa propre page dans le menu Administration."
+      "text": "La page Statistiques suit la santé des nœuds de capture et d'Elasticsearch — graphiques, métriques par nœud et détails des index. L'administration ES a maintenant sa propre page dans le menu Système, sous Administration."
     },
     "history": {
       "text": "La page Historique enregistre vos requêtes passées (ou celles de tous, pour les admins) afin de les revoir et de les rejouer."
     },
     "settings": {
-      "text": "Faites d'Arkime le vôtre — thèmes, fuseaux horaires, dispositions personnalisées de colonnes et de champs, vues, raccourcis et notificateurs sont tous ici. Les paramètres de bannière ont maintenant leur propre page dans le menu Administration."
+      "text": "Faites d'Arkime le vôtre — thèmes, fuseaux horaires, dispositions personnalisées de colonnes et de champs, vues, raccourcis et notificateurs sont tous ici. Les paramètres de bannière ont maintenant leur propre page dans le menu Système, sous Administration."
     }
   },
   "spigraph": {
@@ -2313,7 +2318,7 @@
     "arkimeEmptyView": "N'oubliez pas ! Vous avez une vue appliquée à votre recherche",
     "unknownView": "vue inconnue ou supprimée",
     "keysQuery": "place le focus sur la barre de requête",
-    "keysTime": "place le focus sur le sélecteur de plage de temps",
+    "keysTime": "ouvrir le sélecteur de plage horaire",
     "keysSessions": "aller à la page Sessions",
     "keysArkime": "aller à la page Arkime",
     "keysSpiview": "aller à la page Vue SPI",
@@ -2321,6 +2326,7 @@
     "keysConnections": "aller au graphe des connexions (Graphique SPI)",
     "keysHelp": "aller à la page d'aide d'Arkime",
     "keysHunt": "aller à la page Chasse d'Arkime",
+    "keysStats": "aller à la page Statistiques d'Arkime",
     "keysSearch": "lancer la recherche/actualiser",
     "keysEsc": "retire le focus de tout champ de saisie et ferme cette boîte de dialogue",
     "keysDialog": "vous affiche cette boîte de dialogue, mais vous le saviez sans doute déjà",

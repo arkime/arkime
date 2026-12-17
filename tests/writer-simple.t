@@ -17,7 +17,7 @@ sub runCapture {
     my $pid = open(my $fh, "-|");
     if (!$pid) {
         open(STDERR, ">&STDOUT");
-        my @cmd = ("../capture/capture", "-o", "disablePython=true", "-c", "config.test.ini", "-n", "test", "--tag", $tag,
+        my @cmd = ("../capture/capture", @ArkimeTest::dbArgs, "-o", "disablePython=true", "-c", "config.test.ini", "-n", "test", "--tag", $tag,
                    "-o", "packetThreads=2", "-o", "pcapDir=$pcapDir", "--copy", "-r", "pcap/v6.pcap");
         if ($noWrites) {
             # No regular file is allowed to grow, so the first pcap write fails with EFBIG like a full disk

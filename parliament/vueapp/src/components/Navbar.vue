@@ -37,15 +37,6 @@ SPDX-License-Identifier: Apache-2.0
           exact>
           {{ $t('navigation.issues') }}
         </v-btn>
-        <v-btn
-          v-if="isAdmin"
-          to="/settings"
-          :variant="$route.path === '/settings' ? 'flat' : 'text'"
-          :style="$route.path === '/settings' ? activePillStyle : null"
-          size="small"
-          class="arkime-nav-btn">
-          {{ $t('navigation.settings') }}
-        </v-btn>
       </div>
 
       <v-spacer />
@@ -111,9 +102,6 @@ SPDX-License-Identifier: Apache-2.0
           <Version timezone="local" />
         </span>
 
-        <!-- language switcher -->
-        <LanguageSwitcher additional-classes="ms-2" />
-
         <!-- help button -->
         <v-btn
           to="/help"
@@ -128,12 +116,24 @@ SPDX-License-Identifier: Apache-2.0
           </v-tooltip>
         </v-btn>
 
-        <!-- admin menu (users/roles/banner) -->
-        <AdminMenu
+        <!-- system menu: parliament's settings and the admin pages -->
+        <NavMenu
           v-if="adminItems.length"
-          :items="adminItems"
+          :more-items="adminItems"
+          :more-label="$t('navigation.admin')"
+          :label="$t('navigation.system')"
           :active-pill-style="activePillStyle"
-          additional-classes="ms-2" />
+          additional-classes="ms-1" />
+
+        <!-- user menu: Language (parliament has no per-user pages) -->
+        <NavMenu
+          :label="$t('navigation.account')"
+          icon-only
+          eager
+          icon="mdi-account-circle"
+          :active-pill-style="activePillStyle">
+          <LanguageSwitcher in-menu />
+        </NavMenu>
 
         <Logout
           :base-path="path"
@@ -149,7 +149,7 @@ SPDX-License-Identifier: Apache-2.0
 <script>
 import Logout from '@common/Logout.vue';
 import Version from '@common/Version.vue';
-import AdminMenu from '@common/AdminMenu.vue';
+import NavMenu from '@common/NavMenu.vue';
 import LanguageSwitcher from '@common/LanguageSwitcher.vue';
 import { registerVuetifyTheme } from '@common/themes/registerVuetifyTheme.js';
 import { THEMES } from '@common/themes/manifest.js';
@@ -160,7 +160,7 @@ export default {
   components: {
     Logout,
     Version,
-    AdminMenu,
+    NavMenu,
     LanguageSwitcher
   },
   data () {
@@ -184,6 +184,7 @@ export default {
       // users/roles answer to the arkime-wide roles the apis check;
       // the banner is parliament's own admin
       return [
+        { title: this.$t('navigation.settings'), link: '/settings', name: 'Settings', show: this.isAdmin },
         { title: this.$t('navigation.users'), link: '/users', name: 'Users', show: !!this.user?.roles?.includes('usersAdmin') },
         { title: this.$t('navigation.roles'), link: '/roles', name: 'Roles', show: !!this.user?.canAssignRoles },
         { title: this.$t('navigation.banner'), link: '/banner', name: 'Banner', show: this.isAdmin },
