@@ -128,7 +128,7 @@
     "d3": "^7.9.2",
     "d3-sankey": "^0.12.3",
     "defang-refang": "0.0.5",
-    "eslint": "^10.14.0",
+    "eslint": "^10.17.0",
     "eslint-plugin-vue": "^10.12.1",
     "globals": "^17.14.0",
     "jquery": "^3.6.0",
@@ -163,6 +163,10 @@
   },
   "overrides": {
     "uuid": "$uuid",
+    "basic-ftp": "^6.2.6",
+    "nodemon": {
+      "minimatch": "^11.0.8"
+    },
     "d3-sankey": {
       "d3-array": "^3.2.4",
       "d3-shape": "^3.2.0"

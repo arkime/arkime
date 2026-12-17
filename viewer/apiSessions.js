@@ -467,6 +467,7 @@ class SessionAPIs {
         session,
         data: incoming,
         reqPackets: req.query.packets,
+        bodiesTruncated: incoming.some(item => item.truncated),
         query: req.query,
         basedir: '/',
         reqFields: Config.headers('headers-http-request'),
