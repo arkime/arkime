@@ -3,15 +3,16 @@ Copyright Andy Wick
 SPDX-License-Identifier: Apache-2.0
 
 Where a detection came from, for the Detections page's "From" chips. Hunts and
-periodic queries raise rules named hunt.<id> and query.<id>, everything else
-comes from rules files, scripts and plugins.
+periodic queries raise rules named hunt.<id> and query.<id>, Featherprint
+featherprint.<event>, everything else comes from rules files, scripts and plugins.
 */
 import { KIND_ICONS } from '../hunt/kinds.js';
 
 export const DETECTION_SOURCES = [
-  { id: 'capture', label: 'detections.sourceCapture', icon: 'mdi-file-code', clause: 'rule != [hunt.*,query.*]' },
+  { id: 'capture', label: 'detections.sourceCapture', icon: 'mdi-file-code', clause: 'rule != [hunt.*,query.*,featherprint.*]' },
   { id: 'hunt', label: 'detections.sourceHunts', icon: KIND_ICONS.hunt, clause: 'rule == hunt.*' },
-  { id: 'query', label: 'detections.sourceQueries', icon: KIND_ICONS.query, clause: 'rule == query.*' }
+  { id: 'query', label: 'detections.sourceQueries', icon: KIND_ICONS.query, clause: 'rule == query.*' },
+  { id: 'featherprint', label: 'detections.sourceFeatherprint', icon: 'mdi-fingerprint', clause: 'rule == featherprint.*' }
 ];
 
 /**

@@ -1254,7 +1254,7 @@ SPDX-License-Identifier: Apache-2.0
         metaandmetest, mida Arkime juba kogub: seadme MAC-aadress (ja varasemad MAC-id), hostinimed, kuulutatud teenused,
         DHCP ja SSDP atribuudid, esmakordse ja viimase nägemise ajad ning klassifikatsioon (printer, chromecast, windows_pc jne).
         Vaataja hoiab kirjed ajakohasena administraatori seadistatud alamvõrkude kohta, salvestab muudatuste ajaloo
-        ja annab hoiatusi uute või muutunud seadmete kohta.
+        ja tekitab uute või muutunud seadmete kohta <a href="help#detections">tuvastuse</a>.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-format-list-bulleted" /> Jälgitavad IP-d</dt>
@@ -1274,18 +1274,17 @@ SPDX-License-Identifier: Apache-2.0
           Päringut ei salvestata ja see ei tekita hoiatusi.
           Iga IP <a href="help#valueMenu">väärtuse menüüs</a> on üksus „Featherprint Lookup“, mis selle avab.
         </dd>
-        <dt><v-icon icon="mdi-alert-circle-outline" /> Hoiatused</dt>
+        <dt><v-icon icon="mdi-shield-alert-outline" /> Tuvastused</dt>
         <dd>
-          Uued või muutunud seadmed, näiteks uus IP või MAC, muutunud MAC, nimi või teenus.
-          Kuva avatud, kinnitatud või kõik hoiatused ja klõpsa hoiatuse IP-l, et näha seadet.
-          Kui sul on selleks luba, vali hoiatuse puhul Kinnita ( <v-icon icon="mdi-check" /> ) või Tühista kinnitus ( <v-icon icon="mdi-undo-variant" /> )
-          või tee seda kõigi loetletud hoiatustega korraga. Kinnitus on kõigile ühine.
-          Loetletakse ainult 10 000 uusimat hoiatust, kuid avatud hoiatuste arv hõlmab neid kõiki.
+          Avab Tuvastuste lehe Featherprinti avatud tuvastustega.
+          Uus või muutunud seade, näiteks uus IP või MAC, muutunud MAC, nimi või teenus, tekitab tuvastuse
+          uusimal seansil, mis muudatust näitab, iga muudatuse liigi jaoks oma reegliga, näiteks <code>featherprint.changeMac</code>.
+          Tee nende triaaž seal nagu iga teise tuvastuse puhul; kiip Allikas „Featherprint“ leiab need kõik.
         </dd>
       </dl>
       <p>
         „Värskenda iga“ laadib lehe taimeri alusel uuesti ning kursori hõljutamine ikooni <v-icon icon="mdi-progress-clock" /> kohal näitab, kui kaugele
-        taustaskannimine on jõudnud. Jälgitavad IP-d ja Hoiatused eeldavad, et andmebaas on uuendatud versioonile 89; Päring töötab ka ilma selleta.
+        taustaskannimine on jõudnud. Jälgitavad IP-d eeldavad, et andmebaas on uuendatud versioonile 89, ja selle tuvastused versioonile 92; Päring töötab ka ilma nendeta.
         Seadistamise kohta vt <a href="help#featherprintadmin">Featherprinti haldus</a>.
       </p>
 
@@ -1951,7 +1950,7 @@ SPDX-License-Identifier: Apache-2.0
           jaotistest <code>[featherprint-defaults]</code> ja <code>[featherprint-subnet]</code>,
           mis loetlevad jälgitavad alamvõrgud ja selle, millised muudatused tekitavad hoiatusi.
           Skannimine töötab ainult vaatajas, mis käitab perioodilisi päringuid (<code>cronQueries</code>).
-          <code>featherprintAckRoles</code> (vaikimisi arkimeAdmin) määrab, kes saab hoiatusi kinnitada.
+          Selle hoiatused on tuvastused ja <code>detectionsTriageRoles</code> määrab, kes saab nende triaaži teha.
         </p>
 
         <h6 id="viewconfig">

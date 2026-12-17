@@ -101,81 +101,6 @@ SPDX-License-Identifier: Apache-2.0
               </v-col>
             </template>
 
-            <!-- alerts: text filter + ack state -->
-            <template v-else-if="section === 'alerts'">
-              <v-col>
-                <div class="arkime-input-group arkime-input-group--fluid">
-                  <span class="arkime-input-label arkime-input-label-fw">
-                    <v-icon icon="mdi-magnify" />
-                  </span>
-                  <input
-                    type="text"
-                    class="arkime-input-control"
-                    v-model="alertSearch"
-                    v-focus="focusInput"
-                    @blur="onOffFocus"
-                    :placeholder="$t('featherprint.alertFilterPlaceholder')">
-                  <v-btn
-                    variant="text"
-                    size="small"
-                    density="comfortable"
-                    icon
-                    class="arkime-input-append-btn"
-                    :disabled="!alertSearch"
-                    :aria-label="$t('common.clear')"
-                    @click="alertSearch = ''">
-                    <v-icon icon="mdi-close" />
-                  </v-btn>
-                </div>
-              </v-col>
-              <v-col cols="auto">
-                <div class="arkime-input-group">
-                  <span class="arkime-input-label">
-                    {{ $t('featherprint.colAcked') }}
-                  </span>
-                  <select
-                    class="arkime-input-control"
-                    v-model="alertFilter">
-                    <option value="open">
-                      {{ $t('featherprint.filterOpenCount', { count: openAlertCount }) }}
-                    </option>
-                    <option value="acked">
-                      {{ $t('featherprint.filterAcked') }}
-                    </option>
-                    <option value="all">
-                      {{ $t('common.all') }}
-                    </option>
-                  </select>
-                </div>
-              </v-col>
-              <v-col
-                cols="auto"
-                v-if="canAck">
-                <v-tooltip location="bottom">
-                  <template #activator="{ props }">
-                    <span v-bind="props">
-                      <v-btn
-                        variant="flat"
-                        size="small"
-                        density="comfortable"
-                        color="primary"
-                        :disabled="!bulkAckIds.length"
-                        :loading="ackBusy === 'all'"
-                        @click="ackAll">
-                        <v-icon
-                          start
-                          :icon="bulkAckSets ? 'mdi-check-all' : 'mdi-undo-variant'" />
-                        {{ bulkAckSets ? $t('featherprint.ackAll') : $t('featherprint.unackAll') }}
-                      </v-btn>
-                    </span>
-                  </template>
-                  {{ bulkAckSets
-                    ? $t('featherprint.ackAllTip', { count: bulkAckIds.length })
-                    : $t('featherprint.unackAllTip', { count: bulkAckIds.length }) }}
-                </v-tooltip>
-              </v-col>
-            </template>
-
             <!-- auto refresh interval -->
             <v-col cols="auto">
               <div class="arkime-input-group">
@@ -274,18 +199,12 @@ SPDX-License-Identifier: Apache-2.0
             {{ $t('featherprint.lookup') }}
           </v-btn>
           <v-btn
-            value="alerts"
-            v-if="!dbUpgradeNeeded">
+            value="detections"
+            v-if="showDetections">
             <v-icon
               start
-              icon="mdi-alert-circle-outline" />
-            {{ $t('featherprint.alerts') }}
-            <v-chip
-              v-if="openAlertCount"
-              size="x-small"
-              class="ms-2">
-              {{ openAlertCount }}
-            </v-chip>
+              icon="mdi-shield-alert-outline" />
+            {{ $t('featherprint.detections') }}
           </v-btn>
         </v-btn-toggle>
       </div>
@@ -303,83 +222,10 @@ SPDX-License-Identifier: Apache-2.0
         {{ $t('featherprint.dbUpgradeNeeded', { version: requiredDbVersion }) }}
       </v-alert>
 
-      <!-- alerts -->
-      <div
-        v-if="section === 'alerts'"
-        class="ms-2 me-2">
-        <v-alert
-          v-if="alerts.length < alertsTotal"
-          type="info"
-          variant="tonal"
-          density="compact"
-          class="mb-2">
-          {{ $t('featherprint.alertsTruncated', { shown: alerts.length.toLocaleString(), total: alertsTotal.toLocaleString() }) }}
-        </v-alert>
-        <arkime-table
-          id="featherprintAlertsTable"
-          :data="sortedAlerts"
-          :load-data="loadAlertTable"
-          :columns="alertColumns"
-          :no-results="true"
-          :action-column="true"
-          :desc="alertSort.desc"
-          :sort-field="alertSort.field"
-          :no-results-msg="noAlertsMsg"
-          page="featherprintAlerts"
-          table-animation="list"
-          table-state-name="featherprintAlertsCols"
-          table-widths-state-name="featherprintAlertsColWidths">
-          <template #actions="{ item }">
-            <v-btn
-              v-if="canAck"
-              :color="item.acked ? undefined : 'primary'"
-              :variant="item.acked ? 'text' : 'flat'"
-              size="small"
-              density="comfortable"
-              icon
-              :loading="ackBusy === item._id"
-              :aria-label="item.acked ? $t('featherprint.unack') : $t('featherprint.ack')"
-              @click.stop="ack(item._id, !item.acked)">
-              <v-icon :icon="item.acked ? 'mdi-undo-variant' : 'mdi-check'" />
-            </v-btn>
-          </template>
-          <template #cell-ts="{ item }">
-            {{ fmtTs(item.ts) }}
-          </template>
-          <template #cell-kind="{ item }">
-            <code>{{ item.kind }}</code>
-          </template>
-          <template #cell-ip="{ item }">
-            <a
-              href="#"
-              @click.prevent="goToInfoForIp(item.ip)">{{ item.ip }}</a>
-          </template>
-          <template #cell-details="{ item }">
-            <small>{{ item.details }}</small>
-          </template>
-          <template #cell-acked="{ item }">
-            <span
-              v-if="item.acked"
-              class="text-theme-accent">
-              <v-icon
-                size="small"
-                icon="mdi-check-circle" />
-              {{ item.ackedBy || $t('featherprint.unknownUser') }}
-              <small
-                v-if="item.ackedAt"
-                class="ms-1">{{ fmtTs(item.ackedAt) }}</small>
-            </span>
-            <span
-              v-else
-              class="text-muted-more">&mdash;</span>
-          </template>
-        </arkime-table>
-      </div>
-
       <!-- lookup: a single transient result, so it owns its own layout rather
            than borrowing the tracked list's detail block -->
       <div
-        v-else-if="section === 'lookup'"
+        v-if="section === 'lookup'"
         class="ms-2 me-2">
         <div v-if="detail">
           <h4 class="mb-2">
@@ -554,21 +400,20 @@ SPDX-License-Identifier: Apache-2.0
 
 <script>
 import { fetchWrapper } from '@common/fetchWrapper';
-import { fmtTs, describeHistory, ipSortValue, IP_FIELD, MAC_FIELD, HOST_FIELD, TERTIARY_BTN_STYLE } from './featherprintUtils.js';
+import { fmtTs, describeHistory, ipSortValue, IP_FIELD, MAC_FIELD, HOST_FIELD, TERTIARY_BTN_STYLE, FEATHERPRINT_DETECTIONS } from './featherprintUtils.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 import Focus from '@common/Focus.vue';
-import ArkimeTable from '../utils/Table.vue';
 import PageLayout from '../utils/PageLayout.vue';
 import ArkimeCollapsible from '../utils/CollapsibleWrapper.vue';
 import ToggleBtn from '@common/ToggleBtn.vue';
 import ArkimePaging from '@common/Pagination.vue';
 import FeatherprintDevice from './FeatherprintDevice.vue';
 
-// the most devices or alerts the featherprint apis return in one request;
+// the most devices the featherprint apis return in one request;
 // filtering and sorting happen here, so ask for all of them
 const LIST_LIMIT = 10000;
 
-// pull a sortable scalar out of a device/alert record for the given column
+// pull a sortable scalar out of a device record for the given column
 function sortValue (item, field) {
   switch (field) {
   case 'ip': return ipSortValue(item.ip);
@@ -581,7 +426,6 @@ function sortValue (item, field) {
 export default {
   name: 'Featherprint',
   components: {
-    ArkimeTable,
     PageLayout,
     ArkimeCollapsible,
     ToggleBtn,
@@ -599,14 +443,8 @@ export default {
       lookupHistory: [],     // lookup: persisted history for that ip, if any
       expanded: {},          // tracked: ip -> row expanded
       detailHistory: {},     // tracked: ip -> history rows, fetched on expand
-      alerts: [],
-      alertsTotal: 0,        // every alert, more than alerts when LIST_LIMIT cut it short
-      unloadedOpenAlerts: 0, // open alerts beyond LIST_LIMIT, so the open count stays exact
-      alertFilter: 'open', // 'open' | 'acked' | 'all'
-      alertSearch: '',
       error: null,
       refreshInterval: '0', // ms between auto refreshes; '0' = never
-      ackBusy: null,
       timer: null,
       lookupIp: '',
       lookupRange: 3600,
@@ -618,7 +456,6 @@ export default {
       requiredDbVersion: null,
       trackedSort: { field: 'lastSeen', desc: true },
       trackedPaging: { start: 0, length: 50 },
-      alertSort: { field: 'ts', desc: true },
     };
   },
   computed: {
@@ -630,10 +467,10 @@ export default {
     shiftKeyHold () {
       return this.$store.state.shiftKeyHold;
     },
-    // ack state is shared, so it is gated on featherprintAckRoles server-side;
-    // hide the controls rather than let them 403 on click
-    canAck () {
-      return !!this.$store.state.user?.canAckFeatherprint;
+    // featherprint's alerts are detections, so its Detections tab is there when
+    // the Detections page is
+    showDetections () {
+      return !this.$constants.DISABLE_DETECTIONS_UI && !this.$store.state.user?.hideDetections;
     },
     // same store binding as files/history/stats -- without it v-focus is inert
     // and the shift-key "Q" badge advertises a shortcut that does nothing
@@ -643,7 +480,6 @@ export default {
     },
     section () {
       const n = this.$route?.name || '';
-      if (n === 'FeatherprintAlerts') return 'alerts';
       if (n === 'FeatherprintLookup') return 'lookup';
       return 'tracked';
     },
@@ -656,22 +492,6 @@ export default {
         { id: 'lastSeen', name: this.$t('featherprint.colLastSeen'), sort: 'lastSeen' }
       ];
     },
-    alertColumns () {
-      return [
-        {
-          id: 'ts',
-          name: this.$t('featherprint.colTime'),
-          classes: 'text-start',
-          sort: 'ts',
-          default: true,
-          width: 200
-        },
-        { id: 'kind', name: this.$t('featherprint.colKind'), classes: 'text-start', sort: 'kind', default: true, width: 170 },
-        { id: 'ip', name: this.$t('featherprint.colIp'), classes: 'text-start', sort: 'ip', default: true, width: 190 },
-        { id: 'details', name: this.$t('featherprint.colDetails'), classes: 'text-start', default: true, width: 420 },
-        { id: 'acked', name: this.$t('featherprint.colAcked'), classes: 'text-start', sort: 'acked', default: true, width: 250 }
-      ];
-    },
     rangeOptions () {
       return [
         { label: this.$t('search.lastMinutes', 15), seconds: 900 },
@@ -682,43 +502,8 @@ export default {
         { label: this.$t('search.lastDays', 30), seconds: 2592000 }
       ];
     },
-    filteredAlerts () {
-      let list = this.alerts;
-      if (this.alertFilter === 'acked') list = list.filter(a => a.acked);
-      else if (this.alertFilter === 'open') list = list.filter(a => !a.acked);
-      const q = (this.alertSearch || '').trim().toLowerCase();
-      if (!q) return list;
-      return list.filter(a => {
-        if (a.kind && String(a.kind).toLowerCase().includes(q)) return true;
-        if (a.ip && String(a.ip).toLowerCase().includes(q)) return true;
-        if (a.ackedBy && String(a.ackedBy).toLowerCase().includes(q)) return true;
-        if (a.details && a.details.toLowerCase().includes(q)) return true;
-        return false;
-      });
-    },
-    sortedAlerts () {
-      return this.sortList(this.filteredAlerts, this.alertSort);
-    },
-    noAlertsMsg () {
-      if (this.alertFilter === 'open') return this.$t('featherprint.noOpenAlerts');
-      if (this.alertFilter === 'acked') return this.$t('featherprint.noAckedAlerts');
-      return this.$t('featherprint.noAlerts');
-    },
     noTrackedMsg () {
       return this.ips.length ? this.$t('featherprint.noMatches') : this.$t('featherprint.noTrackedIps');
-    },
-    openAlertCount () {
-      return this.alerts.filter(a => !a.acked).length + this.unloadedOpenAlerts;
-    },
-    // the bulk button acts on what is listed: acking the open ones, except on
-    // the Acked filter where the only useful bulk action is undoing them
-    bulkAckSets () {
-      return this.alertFilter !== 'acked';
-    },
-    bulkAckIds () {
-      return this.filteredAlerts
-        .filter(a => !a.acked === this.bulkAckSets)
-        .map(a => a._id);
     },
     filteredIps () {
       const q = (this.filter || '').trim().toLowerCase();
@@ -800,9 +585,6 @@ export default {
       if (this.expanded[ip]) { delete this.expanded[ip]; return; }
       this.expandDevice(ip);
     },
-    loadAlertTable (sortField, desc) {
-      if (sortField) this.alertSort = { field: sortField, desc: !!desc };
-    },
     sortList (list, { field, desc }) {
       const dir = desc ? -1 : 1;
       return [...list].sort((a, b) => {
@@ -817,24 +599,19 @@ export default {
       return fmtTs(ts, this.$store?.state?.user?.settings);
     },
     // State first: it carries the schema gate, and on an old database the
-    // list/alert endpoints answer 503 rather than data.
+    // list endpoint answers 503 rather than data.
     async refreshAll () {
       await this.loadState();
       if (this.dbUpgradeNeeded) { return; }
       this.loadIps();
-      this.loadAlerts();
-    },
-    async goToInfoForIp (ip) {
-      await this.$router.push({ name: 'FeatherprintTracked' });
-      this.expandDevice(ip);
     },
     goToSection (section) {
       if (!section || section === this.section) return;
-      const routeName =
-        section === 'lookup' ? 'FeatherprintLookup' :
-          section === 'alerts' ? 'FeatherprintAlerts' :
-            'FeatherprintTracked';
-      this.$router.push({ name: routeName });
+      if (section === 'detections') {
+        this.$router.push({ name: 'Detections', query: { detExpression: FEATHERPRINT_DETECTIONS } });
+        return;
+      }
+      this.$router.push({ name: section === 'lookup' ? 'FeatherprintLookup' : 'FeatherprintTracked' });
     },
     async loadState () {
       try {
@@ -842,7 +619,7 @@ export default {
         this.monitorState = r?.state || null;
         this.dbUpgradeNeeded = !!r?.dbUpgradeNeeded;
         this.requiredDbVersion = r?.requiredDbVersion ?? null;
-        // tracked/alerts read indices this database doesn't have yet
+        // tracked reads indices this database doesn't have yet
         if (this.dbUpgradeNeeded && this.section !== 'lookup') {
           this.$router.replace({ name: 'FeatherprintLookup' });
         }
@@ -856,66 +633,6 @@ export default {
         this.error = null;
       } catch (err) {
         this.error = this.$t('featherprint.errorListIps', { reason: resolveMessage(err, this.$t) });
-      }
-    },
-    async loadAlerts () {
-      try {
-        const r = await fetchWrapper({ url: `api/featherprint/alerts?limit=${LIST_LIMIT}` });
-        // precompute the details string and an `id` here: the search filter and
-        // the cell both need details, and arkime-table keys on item.id (alerts
-        // carry _id, so without this every row falls back to an index key)
-        this.alerts = (r.alerts || []).map(a => ({ ...a, id: a._id, details: describeHistory(a) }));
-        this.alertsTotal = r.total ?? this.alerts.length;
-        const loadedOpen = this.alerts.filter(a => !a.acked).length;
-        this.unloadedOpenAlerts = Math.max(0, (r.openCount ?? loadedOpen) - loadedOpen);
-        this.error = null;
-      } catch (err) {
-        this.error = this.$t('featherprint.errorLoadAlerts', { reason: resolveMessage(err, this.$t) });
-      }
-    },
-    async ack (alertId, acked = true) {
-      this.ackBusy = alertId;
-      try {
-        const r = await fetchWrapper({
-          url: `api/featherprint/ack/${encodeURIComponent(alertId)}`,
-          method: 'POST',
-          data: { acked }
-        });
-        const idx = this.alerts.findIndex(a => a._id === alertId);
-        if (idx >= 0) {
-          this.alerts[idx] = {
-            ...this.alerts[idx],
-            acked,
-            ackedBy: acked ? (r?.ackedBy ?? this.$t('featherprint.me')) : undefined,
-            ackedAt: acked ? (r?.ackedAt ?? Date.now()) : undefined
-          };
-        }
-      } catch (err) {
-        this.error = this.$t('featherprint.errorAckFailed', { reason: resolveMessage(err, this.$t) });
-      } finally {
-        this.ackBusy = null;
-      }
-    },
-    async ackAll () {
-      const ids = this.bulkAckIds;
-      const acked = this.bulkAckSets;
-      if (!ids.length) { return; }
-      const msg = acked ? 'featherprint.ackAllConfirm' : 'featherprint.unackAllConfirm';
-      if (!window.confirm(this.$t(msg, { count: ids.length }))) { return; }
-      this.ackBusy = 'all';
-      try {
-        await fetchWrapper({
-          url: 'api/featherprint/ackall',
-          method: 'POST',
-          data: { ids, acked }
-        });
-        // reload rather than patch locally -- a partial failure would otherwise
-        // leave rows showing as acked when they aren't
-        await this.loadAlerts();
-      } catch (err) {
-        this.error = this.$t('featherprint.errorAckFailed', { reason: resolveMessage(err, this.$t) });
-      } finally {
-        this.ackBusy = null;
       }
     },
     async doLookup () {

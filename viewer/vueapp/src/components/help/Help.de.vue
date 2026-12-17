@@ -1254,7 +1254,7 @@ SPDX-License-Identifier: Apache-2.0
         die Arkime ohnehin erfasst: die MAC-Adresse des Geräts (und frühere MACs), Hostnamen, angekündigte Dienste,
         DHCP- und SSDP-Attribute, die Zeitpunkte, zu denen es zuerst und zuletzt gesehen wurde, und eine Klassifizierung (printer, chromecast, windows_pc und so weiter).
         Der Viewer hält die Einträge für die Subnetze, die Ihr Administrator konfiguriert hat, aktuell, zeichnet einen Verlauf der Änderungen auf
-        und löst bei neuen oder geänderten Geräten Alarme aus.
+        und löst bei neuen oder geänderten Geräten eine <a href="help#detections">Erkennung</a> aus.
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-format-list-bulleted" /> Verfolgte IPs</dt>
@@ -1274,18 +1274,17 @@ SPDX-License-Identifier: Apache-2.0
           Eine solche Abfrage wird nicht gespeichert und löst keine Alarme aus.
           Das <a href="help#valueMenu">Wertmenü</a> jeder IP enthält den Eintrag „Featherprint Lookup“, der dies öffnet.
         </dd>
-        <dt><v-icon icon="mdi-alert-circle-outline" /> Alarme</dt>
+        <dt><v-icon icon="mdi-shield-alert-outline" /> Erkennungen</dt>
         <dd>
-          Neue oder geänderte Geräte, etwa eine neue IP oder MAC oder eine geänderte MAC, ein geänderter Name oder Dienst.
-          Zeigen Sie offene, bestätigte oder alle Alarme an und klicken Sie auf die IP eines Alarms, um das Gerät zu sehen.
-          Sofern Sie dazu berechtigt sind, können Sie einen Alarm mit „Bestätigen“ ( <v-icon icon="mdi-check" /> ) bestätigen oder dies mit „Zurücknehmen“ ( <v-icon icon="mdi-undo-variant" /> ) rückgängig machen,
-          auch für alle aufgelisteten Alarme auf einmal. Die Bestätigung gilt für alle Benutzer gemeinsam.
-          Es werden nur die neuesten 10.000 Alarme aufgelistet, die Anzahl der offenen Alarme umfasst aber alle.
+          Öffnet die Seite Erkennungen mit den offenen Erkennungen von Featherprint.
+          Ein neues oder geändertes Gerät, etwa eine neue IP oder MAC oder eine geänderte MAC, ein geänderter Name oder Dienst, löst eine Erkennung
+          auf der neuesten Sitzung aus, die die Änderung zeigt, mit einer Regel für jede Art von Änderung, etwa <code>featherprint.changeMac</code>.
+          Führen Sie dort die Triage wie bei jeder anderen Erkennung durch; der Chip Quelle „Featherprint“ findet sie alle.
         </dd>
       </dl>
       <p>
         „Aktualisieren alle“ lädt die Seite zeitgesteuert neu, und wenn Sie den Mauszeiger über <v-icon icon="mdi-progress-clock" /> bewegen, sehen Sie, wie weit der
-        Hintergrundscan gekommen ist. Verfolgte IPs und Alarme setzen ein Upgrade der Datenbank auf Version 89 voraus; Nachschlagen funktioniert auch ohne.
+        Hintergrundscan gekommen ist. Verfolgte IPs setzen ein Upgrade der Datenbank auf Version 89 voraus und seine Erkennungen Version 92; Nachschlagen funktioniert auch ohne beides.
         Unter <a href="help#featherprintadmin">Featherprint-Verwaltung</a> ist beschrieben, wie es konfiguriert wird.
       </p>
 
@@ -1951,7 +1950,7 @@ SPDX-License-Identifier: Apache-2.0
           Abschnitten <code>[featherprint-defaults]</code> und <code>[featherprint-subnet]</code> der Konfigurationsdatei,
           die die zu überwachenden Subnetze auflisten und festlegen, welche Änderungen Alarme auslösen.
           Der Scan läuft nur auf dem Viewer, der die periodischen Abfragen ausführt (<code>cronQueries</code>).
-          <code>featherprintAckRoles</code> (standardmäßig arkimeAdmin) steuert, wer Alarme bestätigen kann.
+          Seine Alarme sind Erkennungen, und <code>detectionsTriageRoles</code> steuert, wer die Triage dafür durchführen kann.
         </p>
 
         <h6 id="viewconfig">

@@ -496,12 +496,14 @@ class DetectionAPIs {
 
   /**
    * Raise a detection for each session a hunt or periodic query matched
-   * @param {string} kind - hunt or query
-   * @param {string} sourceId - The hunt's or query's id
+   * @param {string} kind - hunt, query or featherprint
+   * @param {string} sourceId - The hunt's or query's id, or the featherprint event kind
    * @param {object} source - The hunt or query
    * @param {object} definition - What it searched
    * @param {object} evidence - What it found
-   * @param {Array} hits - [{ sessionId, session }], session has DetectionWriter.SESSION_FIELDS
+   * @param {Array} hits - [{ sessionId, session, index, idSeed }], session has DetectionWriter.SESSION_FIELDS,
+   *   index is the session's index when known (else it comes from sessionId),
+   *   a hit with an idSeed that was raised before isn't raised again, its session gets it if it missed it
    * @returns {number} how many were raised
    * @ignore
    */
@@ -510,8 +512,8 @@ class DetectionAPIs {
     const oldest = await DetectionAPIs.#oldestWeek();
     let raised = 0;
     for (let i = 0; i < hits.length; i += 20) {
-      await Promise.all(hits.slice(i, i + 20).map(async ({ sessionId, session }) => {
-        const record = DetectionWriter.buildRecord({ kind, sourceId, source, definition, evidence, sessionId, session });
+      await Promise.all(hits.slice(i, i + 20).map(async ({ sessionId, session, index, idSeed }) => {
+        const record = DetectionWriter.buildRecord({ kind, sourceId, source, definition, evidence, sessionId, session, idSeed });
         if (!record) { return; }
         if (oldest && record.id.split('-')[0] < oldest) {
           if (!DetectionAPIs.#warnedOld.has(sourceId)) {
@@ -520,16 +522,42 @@ class DetectionAPIs {
           }
           return;
         }
+        let sIndex, sId;
         try {
+          sIndex = index ?? Db.sid2Index(sessionId);
+          sId = index ? sessionId : Db.sid2Id(sessionId);
           await Db.detections().put(record.id, record.doc, { createOnly: true, refresh: false });
-          await Db.addDetectionToSession(Db.sid2Index(sessionId), Db.sid2Id(sessionId), record.entry);
+        } catch (err) {
+          if (!idSeed || !(err instanceof ArkimeDb.ConflictError)) {
+            console.log(`ERROR - raising a ${kind} detection for`, sourceId, util(err));
+            return;
+          }
+          // Raised before: finish it if adding it to the session failed then
+          try {
+            if (!await DetectionAPIs.#sessionHasDetection(sIndex, sId, record.id)) {
+              await Db.addDetectionToSession(sIndex, sId, record.entry);
+            }
+          } catch (err2) {
+            console.log(`ERROR - adding a ${kind} detection to its session for`, sourceId, util(err2));
+          }
+          return;
+        }
+        try {
+          await Db.addDetectionToSession(sIndex, sId, record.entry);
           raised++;
         } catch (err) {
-          console.log(`ERROR - raising a ${kind} detection for`, sourceId, util(err));
+          console.log(`ERROR - adding a ${kind} detection to its session for`, sourceId, util(err));
         }
       }));
     }
     return raised;
+  }
+
+  // Whether a session already lists a detection, which the update that adds one doesn't check
+  static async #sessionHasDetection (index, id, detectionId) {
+    const result = await Db.searchSessions(index, { query: { ids: { values: [id] } }, _source: ['detection'], size: 1 }, {});
+    const detection = result?.hits?.hits?.[0]?._source?.detection;
+    return [].concat(detection ?? []).some(e => e?.id === detectionId);
   }
 
   // --------------------------------------------------------------------------

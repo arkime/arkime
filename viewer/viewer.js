@@ -425,7 +425,8 @@ if (ArkimeConfig.regressionTests) {
     await Db.flush();
     await Db.refresh();
     try {
-      const result = await FeatherprintAPIs.processAll();
+      const replayFrom = req.query.replayFrom === undefined ? undefined : parseInt(req.query.replayFrom, 10);
+      const result = await FeatherprintAPIs.processAll({ replayFrom: Number.isNaN(replayFrom) ? undefined : replayFrom });
       await Db.refresh();
       res.send(result);
     } catch (e) {
@@ -1887,24 +1888,6 @@ app.get( // featherprint device history endpoint
   ['/api/featherprint/history/:ip'],
   [ArkimeUtil.noCacheJson, recordResponseTime, logAction(), User.checkPermissions(['hideFeatherprint'])],
   FeatherprintAPIs.apiGetHistory
-);
-
-app.get( // featherprint alerts endpoint
-  ['/api/featherprint/alerts'],
-  [ArkimeUtil.noCacheJson, recordResponseTime, logAction('featherprint/alerts'), User.checkPermissions(['hideFeatherprint'])],
-  FeatherprintAPIs.apiGetAlerts
-);
-
-app.post( // featherprint ack alert endpoint
-  ['/api/featherprint/ack/:id'],
-  [ArkimeUtil.noCacheJson, checkCookieToken, logAction(), User.checkPermissions(['hideFeatherprint'])],
-  FeatherprintAPIs.apiAckAlert
-);
-
-app.post( // featherprint ack many alerts endpoint
-  ['/api/featherprint/ackall'],
-  [ArkimeUtil.noCacheJson, checkCookieToken, logAction(), User.checkPermissions(['hideFeatherprint'])],
-  FeatherprintAPIs.apiAckAlerts
 );
 
 app.get( // featherprint on-demand lookup endpoint

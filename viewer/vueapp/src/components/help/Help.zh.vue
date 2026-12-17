@@ -1254,7 +1254,7 @@ SPDX-License-Identifier: Apache-2.0
         元数据，为每个 IP 建立一条记录：设备的 MAC 地址（以及先前的 MAC）、主机名、通告的服务、
         DHCP 和 SSDP 属性、首次和最后发现时间，以及分类（printer、chromecast、windows_pc 等）。
         查看器会为您的管理员配置的子网持续更新这些记录，记录变更历史，
-        并针对新设备或发生变化的设备发出告警。
+        并针对新设备或发生变化的设备产生<a href="help#detections">检测</a>。
       </p>
       <dl class="dl-horizontal has-icons">
         <dt><v-icon icon="mdi-format-list-bulleted" /> 跟踪的 IP</dt>
@@ -1274,18 +1274,17 @@ SPDX-License-Identifier: Apache-2.0
           查询不会被保存，也不会发出告警。
           每个 IP 的<a href="help#valueMenu">值菜单</a>中都有一个“Featherprint 查询”项，可打开此功能。
         </dd>
-        <dt><v-icon icon="mdi-alert-circle-outline" /> 告警</dt>
+        <dt><v-icon icon="mdi-shield-alert-outline" /> 检测</dt>
         <dd>
-          新设备或发生变化的设备，例如新的 IP 或 MAC，或者 MAC、名称或服务发生了变化。
-          可显示未处理、已确认或全部告警，点击告警的 IP 可查看该设备。
-          如果您有权限，可以确认（<v-icon icon="mdi-check" />）或取消确认（<v-icon icon="mdi-undo-variant" />）
-          某条告警，或一次性处理所有列出的告警。确认状态对所有人共享。
-          只列出最新的 10,000 条告警，但未处理计数包含全部告警。
+          打开检测页面，显示 Featherprint 的未处理检测。
+          新设备或发生变化的设备，例如新的 IP 或 MAC，或者 MAC、名称或服务发生了变化，会在显示该变化的最新会话上产生一条检测，
+          每种变化都有对应的规则，例如 <code>featherprint.changeMac</code>。
+          像其他检测一样在那里进行分诊即可；“来源”为“Featherprint”的小标签可找到所有这些检测。
         </dd>
       </dl>
       <p>
         “刷新间隔”会按定时器重新加载页面，
-        将鼠标悬停在 <v-icon icon="mdi-progress-clock" /> 上可查看后台扫描的进度。“跟踪的 IP”和“告警”需要将数据库升级到版本 89；“查询”无需升级即可使用。
+        将鼠标悬停在 <v-icon icon="mdi-progress-clock" /> 上可查看后台扫描的进度。“跟踪的 IP”需要将数据库升级到版本 89，其检测需要版本 92；“查询”无需任何一项升级即可使用。
         有关其配置方式，请参阅 <a href="help#featherprintadmin">Featherprint 管理</a>。
       </p>
 
@@ -1951,7 +1950,7 @@ SPDX-License-Identifier: Apache-2.0
           <code>[featherprint-defaults]</code> 和 <code>[featherprint-subnet]</code> 部分，
           其中列出了要监视的子网以及哪些变化会发出告警。
           扫描只在运行周期性查询 (<code>cronQueries</code>) 的查看器上运行。
-          <code>featherprintAckRoles</code>（默认是 arkimeAdmin）控制谁可以确认告警。
+          其告警以检测形式产生，<code>detectionsTriageRoles</code> 控制谁可以对其进行分诊。
         </p>
 
         <h6 id="viewconfig">

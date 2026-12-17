@@ -66,6 +66,14 @@ describe('DetectionWriter ids', () => {
     assert.notEqual(a, DetectionWriter.newId(Date.UTC(2026, 0, 9)));
   });
 
+  test('a seeded id is the same each time, a different seed or week changes it', () => {
+    const a = DetectionWriter.newId(Date.UTC(2026, 0, 9), 'featherprint|10.0.0.1|newIp|1');
+    assert.match(a, /^26w01-[A-Za-z0-9_-]{22}$/);
+    assert.equal(a, DetectionWriter.newId(Date.UTC(2026, 0, 10), 'featherprint|10.0.0.1|newIp|1'));
+    assert.notEqual(a, DetectionWriter.newId(Date.UTC(2026, 0, 9), 'featherprint|10.0.0.1|newIp|2'));
+    assert.notEqual(a, DetectionWriter.newId(Date.UTC(2026, 0, 16), 'featherprint|10.0.0.1|newIp|1'));
+  });
+
   test('the sid is stable and above public rulesets', () => {
     const sid = DetectionWriter.sid('hunt.H1');
     assert.equal(sid, DetectionWriter.sid('hunt.H1'));

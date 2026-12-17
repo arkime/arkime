@@ -206,6 +206,7 @@ class ArkimeDb {
   //       async close () { ... }
   //       withPrefix (prefix) { optional, this db with another prefix sharing the same client, else this one is used }
   //       async schemaVersion (minVersion) { optional, the db.pl schema version, exits when under minVersion }
+  //       async dropCollection (name) { optional, drops a collection a newer version no longer uses, if it's there }
   //       static tlsHost (url) { optional, the host its TLS goes to, for the loopback insecure rule }
   //     }
   //     api.registerDbScheme('mydb', MyConnection, { cluster: false });
@@ -620,7 +621,7 @@ class ArkimeDb {
   }
 
   // The db.pl schema version a backend that makes its own tables matches
-  static SCHEMA_VERSION = 92;
+  static SCHEMA_VERSION = 93;
 
   // An update field set to this is removed, an undefined one is left alone
   static UNSET = Symbol('ArkimeDb.UNSET');

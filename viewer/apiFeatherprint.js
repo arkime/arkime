@@ -4,7 +4,8 @@
  *
  * Architecture: poll Arkime sessions ES on a schedule (monitor mode) or on
  * demand (lookup mode), extract device records via the in-module classifier,
- * persist to featherprint.db.js and fire notifiers on changes. No capture
+ * persist to featherprint.db.js and raise detections (apiDetections.js) on
+ * changes, which also go to the featherprintNotifier. No capture
  * push, no spool, no wise dependency.
  *
  * Also home for [featherprint-defaults] + [featherprint-subnet] config
@@ -34,6 +35,8 @@ const BuildQuery = require('./buildQuery');
 const internals = require('./internals');
 
 const FeatherprintDb = require('./featherprint.db.js');
+const DetectionAPIs = require('./apiDetections');
+const DetectionWriter = require('./detectionWriter');
 
 // ============================================================================
 // Config / policy
@@ -674,14 +677,56 @@ class FeatherprintClassify {
   // --------------------------------------------------------------------------
   // ownerMacs (lookup): the owner's MACs newestOwner found, so a session
   // holding another device's MAC too can't make that the device's MAC.
-  static classifyIp (ip, sessions, previous, flags, ownerMacs = null) {
-    const signals = {
+  static #emptySignals () {
+    return {
       macs: [],
       names: [],
       services: [],
       dhcp: {},
       ssdp: { server: new Set(), usn: new Set(), nt: new Set(), st: new Set(), location: new Set() }
     };
+  }
+
+  // --------------------------------------------------------------------------
+  // The newest session that shows an event's new value, so the event's
+  // detection points at the traffic behind it. An event about the whole
+  // record (newIp, changeDevice), or one whose value no session shows, gets
+  // the newest session. undefined when there are no sessions.
+  static evidenceSession (ip, sessions, ev, flags) {
+    const lastTs = (s) => { const src = s._source ?? s; return src.lastPacket || src.firstPacket || 0; };
+    const sorted = [...sessions].sort((a, b) => lastTs(b) - lastTs(a));
+    const after = ev.after ?? {};
+    const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
+    let shows;
+    switch (ev.kind) {
+    case 'newMac':
+    case 'changeMac':
+      shows = (sig) => sig.macs.some(m => same(m.value, after.value));
+      break;
+    case 'changeIp':
+      shows = (sig) => sig.macs.some(m => same(m.value, after.mac));
+      break;
+    case 'newName':
+    case 'changeName':
+      shows = (sig) => sig.names.some(n => n.source === after.source && same(n.name, after.name));
+      break;
+    case 'newService':
+      shows = (sig) => sig.services.some(sv => (sv.type ?? '') === (after.type ?? '') && sv.proto === after.proto);
+      break;
+    }
+    if (shows) {
+      for (const sess of sorted) {
+        const signals = FeatherprintClassify.#emptySignals();
+        FeatherprintClassify.#extractFromSession(ip, sess._source ?? sess, signals, flags);
+        if (shows(signals)) return sess;
+      }
+    }
+    return sorted[0];
+  }
+
+  // --------------------------------------------------------------------------
+  static classifyIp (ip, sessions, previous, flags, ownerMacs = null) {
+    const signals = FeatherprintClassify.#emptySignals();
 
     let firstSeen = previous?.firstSeen ?? Number.MAX_SAFE_INTEGER;
     let lastSeen = previous?.lastSeen ?? 0;
@@ -1235,13 +1280,16 @@ class FeatherprintAPIs {
         await FeatherprintDb.upsertDevice(record);
         const macEvents = await FeatherprintAPIs.#trackMacForIp(ip, record, record.lastSeen);
         for (const ev of macEvents) events.push(ev);
+        // Each event alerts right after its history is written, a re-run of
+        // a window finds that history there and doesn't notify again
+        const alerting = notify ? await FeatherprintAPIs.#alerting(ip, events, effectivePolicy) : undefined;
         for (const ev of events) {
-          await FeatherprintDb.appendHistory({
+          const { created } = await FeatherprintDb.appendHistory({
             ip, kind: ev.kind, ts: record.lastSeen, before: ev.before, after: ev.after
           });
-        }
-        if (notify) {
-          alerts += await FeatherprintAPIs.#fireNotifiers(ip, events, effectivePolicy, record.lastSeen);
+          if (alerting) {
+            alerts += await FeatherprintAPIs.#alertEvent(alerting, ev, created, record.lastSeen, ipSessions);
+          }
         }
       }
       out.push(record);
@@ -1324,12 +1372,16 @@ class FeatherprintAPIs {
   // --------------------------------------------------------------------------
   // Regression tests: drain everything synchronously. Bypasses primary/lag
   // checks, runs ticks back-to-back with a large per-tick budget and no
-  // safety lag until lpValue catches up to now. Returns totals.
-  static async processAll () {
+  // safety lag until lpValue catches up to now. Returns totals. replayFrom
+  // (seconds) first moves the cursor back, the way a lost saveState would.
+  static async processAll ({ replayFrom } = {}) {
     const i = FeatherprintAPIs.#internals;
     if (!i) throw new Error('featherprint not initialized');
     while (i.running) {
       await new Promise(r => setTimeout(r, 50));
+    }
+    if (replayFrom !== undefined) {
+      (await FeatherprintAPIs.#ensureState()).lpValue = replayFrom;
     }
     const saved = {
       safetyLagSec: i.settings.safetyLagSec,
@@ -1404,6 +1456,8 @@ class FeatherprintAPIs {
       _source: [
         'source.ip', 'source.mac', 'destination.ip',
         'firstPacket', 'lastPacket', 'protocol',
+        // what a detection record keeps of its session
+        'node', 'ipProtocol', 'source.port', 'destination.port', 'communityId',
         'arp.ip', 'arp.mac',
         'dhcp.host', 'dhcp.mac', 'dhcp.classId', 'dhcp.yiaddrIp', 'dhcp.requestIp', 'dhcp.paramReqList',
         'dns.ip', 'dns.answers',
@@ -1616,46 +1670,107 @@ class FeatherprintAPIs {
   }
 
   // --------------------------------------------------------------------------
-  static async #fireNotifiers (ip, events, policy, eventTs) {
-    const i = FeatherprintAPIs.#internals;
-    let fired = 0;
+  // Each event kind is a detection rule, featherprint.<kind>, raised at this
+  // severity when the IP's [featherprint-subnet] alertOn* flag is set.
+  static DETECTION_RULES = {
+    newIp: { severity: 'info', name: 'Featherprint: new IP' },
+    newMac: { severity: 'info', name: 'Featherprint: new MAC' },
+    changeMac: { severity: 'medium', name: 'Featherprint: IP moved to another MAC' },
+    changeIp: { severity: 'low', name: 'Featherprint: MAC moved to another IP' },
+    newName: { severity: 'info', name: 'Featherprint: new name' },
+    changeName: { severity: 'low', name: 'Featherprint: name changed' },
+    newService: { severity: 'info', name: 'Featherprint: new service' },
+    changeDevice: { severity: 'medium', name: 'Featherprint: device type changed' }
+  };
+
+  // What a detection's message says about an event
+  static #eventMessage (ip, ev) {
+    const b = ev.before ?? {};
+    const a = ev.after ?? {};
+    switch (ev.kind) {
+    case 'newIp': return `${ip} seen for the first time, ${a.classification ?? 'unknown'}`;
+    case 'newMac': return `${ip} is on MAC ${a.value} (via ${a.source})`;
+    case 'changeMac': return `${ip} moved from MAC ${b.value} to ${a.value} (via ${a.source})`;
+    case 'changeIp': return `MAC ${a.mac} moved from ${b.ip} to ${ip}`;
+    case 'newName': return `${ip} is named ${a.name} (via ${a.source})`;
+    case 'changeName': return `${ip} changed its ${a.source} name from ${b.name} to ${a.name}`;
+    case 'newService': return `${ip} offers ${a.type || a.proto}${a.port ? ` on port ${a.port}` : ''}`;
+    case 'changeDevice': return `${ip} changed from ${b.classification} to ${a.classification}`;
+    }
+    return `${ip} ${ev.kind}`;
+  }
+
+  // A mac's history can be long, the detection only needs the mac
+  static #eventValue (v) {
+    if (!v || typeof v !== 'object' || !('history' in v)) return v;
+    const rest = { ...v };
+    delete rest.history;
+    return rest;
+  }
+
+  // --------------------------------------------------------------------------
+  // What alerting an IP's events needs, undefined when no alertOn* flag picks
+  // any of them. Without detections only the featherprintNotifier hears.
+  static async #alerting (ip, events, policy) {
     const { flags } = policy.lookup(ip);
-    const notifierId = i.settings.notifier;
-    for (const ev of events) {
-      const flagName = FeatherprintAPIs.EVENT_KIND_TO_FLAG[ev.kind];
-      if (!flagName || !flags[flagName]) continue;
-      const alertDoc = {
-        ip,
-        kind: ev.kind,
-        // The event's own time, not Date.now(), so a replayed window builds
-        // the same deterministic alert id and collapses instead of re-firing.
-        ts: eventTs ?? Date.now(),
-        before: ev.before,
-        after: ev.after,
-        acked: false,
-        message: `featherprint: ${ip} ${ev.kind}`
-      };
-      let created;
+    if (!events.some(ev => flags[FeatherprintAPIs.EVENT_KIND_TO_FLAG[ev.kind]])) return undefined;
+    const canRaise = await DetectionAPIs.raiseSupported();
+    if (!canRaise && !FeatherprintAPIs.#warnedNoDetections) {
+      FeatherprintAPIs.#warnedNoDetections = true;
+      console.log(`featherprint: raising detections needs detectionsDb and database version ${DetectionWriter.DB_VERSION}, only the featherprintNotifier hears about changes`);
+    }
+    return { ip, flags, canRaise, notifierId: FeatherprintAPIs.#internals.settings.notifier };
+  }
+
+  // --------------------------------------------------------------------------
+  // Alert one event if its alertOn* flag is set: tell the featherprintNotifier
+  // when the event is fresh (its history is new), then raise a detection on
+  // the newest session that shows it. The detection id comes from the event,
+  // like the history id, so re-processing a window (failed saveState,
+  // restart, cron-leader change) finds the detection it raised before instead
+  // of raising it again, and doesn't undo its triage. Returns 1 when it alerted.
+  static async #alertEvent ({ ip, flags, canRaise, notifierId }, ev, fresh, eventTs, sessions) {
+    if (!flags[FeatherprintAPIs.EVENT_KIND_TO_FLAG[ev.kind]]) return 0;
+    const message = FeatherprintAPIs.#eventMessage(ip, ev);
+    if (fresh && notifierId) {
       try {
-        ({ created } = await FeatherprintDb.insertAlert(alertDoc));
+        Notifier.issueAlert(notifierId, `featherprint: ${message}`, () => {});
       } catch (e) {
-        console.log('featherprint: alert insert failed:', e?.message);
-        continue;
-      }
-      if (!created) continue; // replay of an existing alert -- don't re-notify
-      fired++;
-      if (notifierId) {
-        try {
-          Notifier.issueAlert(notifierId,
-            `featherprint: ${ip} ${ev.kind}: ${JSON.stringify(ev.after)}`,
-            () => {});
-        } catch (e) {
-          console.log('featherprint: issueAlert failed:', e?.message);
-        }
+        console.log('featherprint: issueAlert failed:', e?.message);
       }
     }
-    return fired;
+    const raised = canRaise ? await FeatherprintAPIs.#raiseDetection(ip, ev, message, eventTs ?? Date.now(), sessions, flags) : 0;
+    return fresh ? 1 : raised;
   }
+
+  // One event's detection, 1 when it was raised, 0 when it was raised before or couldn't be
+  static async #raiseDetection (ip, ev, message, ts, sessions, flags) {
+    const sess = FeatherprintClassify.evidenceSession(ip, sessions, ev, flags);
+    if (!sess?._id) return 0;
+    const rule = FeatherprintAPIs.DETECTION_RULES[ev.kind] ?? { severity: 'info', name: `Featherprint: ${ev.kind}` };
+    const before = FeatherprintAPIs.#eventValue(ev.before);
+    const after = FeatherprintAPIs.#eventValue(ev.after);
+    try {
+      return await DetectionAPIs.raise({
+        kind: 'featherprint',
+        sourceId: ev.kind,
+        source: { name: rule.name, detection: { enabled: true, severity: rule.severity, category: 'featherprint', message } },
+        definition: `${FeatherprintAPIs.EVENT_KIND_TO_FLAG[ev.kind]} in [featherprint-subnet]`,
+        evidence: { ip, before, after, ts },
+        hits: [{
+          sessionId: sess._id,
+          session: sess._source ?? sess,
+          index: sess._index,
+          idSeed: `featherprint|${ip}|${ev.kind}|${ts}|${JSON.stringify(before)}|${JSON.stringify(after)}`
+        }]
+      });
+    } catch (e) {
+      console.log('featherprint: raising a detection failed:', e?.message);
+      return 0;
+    }
+  }
+
+  static #warnedNoDetections = false;
 
   // ==========================================================================
   // HTTP handlers
@@ -1689,15 +1804,6 @@ class FeatherprintAPIs {
     if ((await FeatherprintAPIs.dbVersion()) >= FeatherprintAPIs.DB_VERSION) return false;
     res.serverError(503, `featherprint requires database version ${FeatherprintAPIs.DB_VERSION}, ` +
       "run 'db/db.pl <host:port> upgrade'", 'api.featherprint.dbVersionRequired', { version: FeatherprintAPIs.DB_VERSION });
-    return true;
-  }
-
-  // Ack state is shared, so changing it is gated on featherprintAckRoles
-  // (default arkimeAdmin) rather than plain viewer access.
-  static #ackGate (req, res) {
-    if (req.user?.hasRole(internals.featherprintAckRoles)) return false;
-    req.user?.logRoleFailure(internals.featherprintAckRoles);
-    res.serverError(403, 'Need permission to ack featherprint alerts', 'api.featherprint.needAckPermission');
     return true;
   }
 
@@ -1781,105 +1887,6 @@ class FeatherprintAPIs {
       return res.send({ success: true, history: out });
     } catch (e) {
       return res.serverError(500, `featherprint history: ${e.message}`, 'api.featherprint.requestFailed', { error: e.message });
-    }
-  }
-
-  // --------------------------------------------------------------------------
-  /**
-   * GET - /api/featherprint/alerts
-   *
-   * Return featherprint alerts (one per event that matched an `alertOn*`
-   * policy flag), sorted by ts desc. Includes both open and acked alerts;
-   * callers filter client-side on `acked`.
-   * @name /featherprint/alerts
-   * @param {number} limit=500 - Max alerts to return.
-   * @param {string} acked - Optional server-side filter: "true" or "false".
-   * @returns {boolean} success - Whether the lookup succeeded.
-   * @returns {array} alerts - Alert documents, newest first.
-   * @returns {number} total - How many alerts match, which is more than alerts holds when limit cut it short.
-   * @returns {number} openCount - How many alerts are open (not acked), whatever the acked filter and limit.
-   */
-  static async apiGetAlerts (req, res) {
-    try {
-      if (await FeatherprintAPIs.#dbGate(res)) return;
-      let acked;
-      if (req.query.acked === 'true') acked = true;
-      else if (req.query.acked === 'false') acked = false;
-      const { alerts, total } = await FeatherprintDb.listAlerts({
-        acked,
-        limit: FeatherprintAPIs.#limitParam(req.query.limit, 500, 10000)
-      });
-      const openCount = await FeatherprintDb.countOpenAlerts();
-      return res.send({ success: true, alerts, total, openCount });
-    } catch (e) {
-      return res.serverError(500, `featherprint alerts: ${e.message}`, 'api.featherprint.requestFailed', { error: e.message });
-    }
-  }
-
-  // --------------------------------------------------------------------------
-  /**
-   * POST - /api/featherprint/ack/:id
-   *
-   * Acknowledge a single featherprint alert, or un-acknowledge it with
-   * acked=false. Ack state is shared by everyone, so this requires one of
-   * the featherprintAckRoles (default arkimeAdmin). The alert stays in the
-   * index either way; acking just stamps it with the user and timestamp.
-   * @name /featherprint/ack/:id
-   * @param {string} :id - The alert document id to ack.
-   * @param {boolean} acked=true - false to un-acknowledge instead.
-   * @returns {boolean} success - Whether the ack persisted.
-   * @returns {boolean} acked - The ack state now stored on the alert.
-   */
-  static async apiAckAlert (req, res) {
-    try {
-      if (await FeatherprintAPIs.#dbGate(res)) return;
-      if (FeatherprintAPIs.#ackGate(req, res)) return;
-      if (!ArkimeUtil.isString(req.params.id)) {
-        return res.serverError(400, 'Invalid id', 'api.featherprint.invalidId');
-      }
-      const acked = req.body?.acked !== false;
-      const user = req.user?.userId || 'unknown';
-      const ackedAt = Date.now();
-      await FeatherprintDb.ackAlert(req.params.id, user, ackedAt, acked);
-      return res.send({ success: true, acked, ackedBy: user, ackedAt });
-    } catch (e) {
-      return res.serverError(500, `featherprint ack: ${e.message}`, 'api.featherprint.requestFailed', { error: e.message });
-    }
-  }
-
-  // --------------------------------------------------------------------------
-  /**
-   * POST - /api/featherprint/ackall
-   *
-   * Acknowledge many featherprint alerts at once, or un-acknowledge them
-   * with acked=false. Takes the explicit id list the client is showing
-   * rather than acking by query, so what the operator sees on the page is
-   * exactly what changes. Requires one of the featherprintAckRoles.
-   * @name /featherprint/ackall
-   * @param {array} ids - The alert document ids to ack.
-   * @param {boolean} acked=true - false to un-acknowledge instead.
-   * @returns {boolean} success - Whether the acks persisted.
-   * @returns {number} acked - How many alerts were changed.
-   * @returns {number} failed - How many could not be changed.
-   */
-  static async apiAckAlerts (req, res) {
-    try {
-      if (await FeatherprintAPIs.#dbGate(res)) return;
-      if (FeatherprintAPIs.#ackGate(req, res)) return;
-      const ids = req.body?.ids;
-      if (!Array.isArray(ids) || ids.length === 0 || !ids.every(id => ArkimeUtil.isString(id))) {
-        return res.serverError(400, 'Must provide a non-empty ids array', 'api.featherprint.idsRequired');
-      }
-      if (ids.length > 10000) {
-        return res.serverError(400, 'Too many ids, max is 10000', 'api.featherprint.tooManyIds', { max: 10000 });
-      }
-      const setAcked = req.body?.acked !== false;
-      const user = req.user?.userId || 'unknown';
-      const ackedAt = Date.now();
-      const { acked, failed } = await FeatherprintDb.ackAlerts(ids, user, ackedAt, setAcked);
-      return res.send({ success: true, acked, failed, ackedBy: user, ackedAt });
-    } catch (e) {
-      return res.serverError(500, `featherprint ack all: ${e.message}`, 'api.featherprint.requestFailed', { error: e.message });
     }
   }
 

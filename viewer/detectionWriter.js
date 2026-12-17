@@ -108,11 +108,13 @@ class DetectionWriter {
   }
 
   /**
-   * A new record id, the week then a random base64url uuid like capture's
+   * A new record id, the week then a random base64url uuid like capture's.
+   * With a seed it is the same id each time, so writing it again with createOnly finds the first one
    * @ignore
    */
-  static newId (ms) {
-    return `${DetectionWriter.week(ms)}-${cryptoLib.randomBytes(16).toString('base64url')}`;
+  static newId (ms, seed) {
+    const bytes = seed === undefined ? cryptoLib.randomBytes(16) : cryptoLib.createHash('sha256').update(seed).digest().subarray(0, 16);
+    return `${DetectionWriter.week(ms)}-${bytes.toString('base64url')}`;
   }
 
   /**
@@ -148,11 +150,12 @@ class DetectionWriter {
    * @param {object} evidence - What it found, kept in arkime.evidence
    * @param {string} sessionId - The session's id
    * @param {object} session - The session's SESSION_FIELDS, nested like _source
+   * @param {string} idSeed - Makes the id the same each time this record is built, for sources that can raise it again
    * @param {number} now - ms
    * @returns {object} { id, doc, entry }, undefined when the session has no lastPacket
    * @ignore
    */
-  static buildRecord ({ kind, sourceId, source, definition, evidence, sessionId, session, now = Date.now() }) {
+  static buildRecord ({ kind, sourceId, source, definition, evidence, sessionId, session, idSeed, now = Date.now() }) {
     const settings = source.detection ?? {};
     const lastPacket = toMs(session.lastPacket);
     if (lastPacket === undefined) { return undefined; }
@@ -166,7 +169,7 @@ class DetectionWriter {
     const srcIp = session.source?.ip;
     const dstIp = session.destination?.ip;
     const sid = DetectionWriter.sid(ruleId);
-    const id = DetectionWriter.newId(lastPacket);
+    const id = DetectionWriter.newId(lastPacket, idSeed);
 
     let scopeValue;
     let windowStart = 0;

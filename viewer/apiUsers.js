@@ -19,7 +19,6 @@ class UserAPIs {
   static getCurrentUserCB (user, clone) {
     clone.canUpload = internals.allowUploads && user.hasRole(internals.uploadRoles);
     clone.canViewConfig = ViewConfig.allowed(user);
-    clone.canAckFeatherprint = user.hasRole(internals.featherprintAckRoles);
     clone.canTriageDetections = user.hasRole(internals.detectionsTriageRoles);
     clone.canCreateDetections = user.hasRole(internals.detectionsCreateRoles);
 

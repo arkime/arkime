@@ -89,6 +89,7 @@
 # 90 - added disableCron field to users
 # 91 - added detections_v1 weekly indices, system shortcuts, hideDetections and hideFeatherprint fields to users
 # 92 - hunts and periodic queries can raise detections, live hunts
+# 93 - removed featherprint_alerts, featherprint raises detections
 
 use HTTP::Request::Common;
 use LWP::UserAgent;
@@ -102,7 +103,7 @@ use URI;
 use strict;
 use warnings;
 
-my $VERSION = 92;
+my $VERSION = 93;
 my $verbose = 0;
 my $PREFIX = $ENV{ARKIME_default__prefix} || $ENV{ARKIME__prefix};
 my $OLDPREFIX = "";
@@ -8777,42 +8778,10 @@ sub featherprintHistoryUpdate
     esPut("/${PREFIX}featherprint_history_v70/_mapping?master_timeout=${ESTIMEOUT}s&pretty", $mapping);
 }
 ################################################################################
-sub featherprintAlertsCreate
-{
-    logmsg "Creating featherprint_alerts_v70 index\n" if ($verbose > 0);
-    esPut("/${PREFIX}featherprint_alerts_v70?master_timeout=${ESTIMEOUT}s", $FEATHERPRINT_SETTINGS);
-    esAlias("add", "featherprint_alerts_v70", "featherprint_alerts");
-    featherprintAlertsUpdate();
-}
-
-sub featherprintAlertsUpdate
-{
-    my $mapping = '
-{
-  "_source": {"enabled": "true"},
-  "dynamic": "false",
-  "properties": {
-    "ts": { "type": "date" },
-    "ip": { "type": "ip" },
-    "kind": { "type": "keyword" },
-    "message": { "type": "keyword" },
-    "acked": { "type": "boolean" },
-    "ackedBy": { "type": "keyword" },
-    "ackedAt": { "type": "date" },
-    "before": { "type": "object", "enabled": false },
-    "after": { "type": "object", "enabled": false }
-  }
-}';
-
-    logmsg "Setting featherprint_alerts_v70 mapping\n" if ($verbose > 0);
-    esPut("/${PREFIX}featherprint_alerts_v70/_mapping?master_timeout=${ESTIMEOUT}s&pretty", $mapping);
-}
-################################################################################
 sub featherprintCreateAll
 {
     featherprintCreate();
     featherprintHistoryCreate();
-    featherprintAlertsCreate();
 }
 ################################################################################
 # Copy the per-user layouts named in %SHAREABLE_IMPORTS into the shareables
@@ -9432,7 +9401,7 @@ sub progress {
 ################################################################################
 sub optimizeOther {
     logmsg "Optimizing Admin Indices\n";
-    esForceMerge("${PREFIX}stats_v30,${PREFIX}dstats_v30,${PREFIX}fields_v30,${PREFIX}files_v30,${PREFIX}sequence_v30,${PREFIX}users_v30,${PREFIX}queries_v30,${PREFIX}hunts_v30,${PREFIX}lookups_v30,${PREFIX}notifiers_v40,${PREFIX}parliament_v50,${PREFIX}parliament_issues_v70,${PREFIX}views_v40,${PREFIX}configs_v50,${PREFIX}shareables_v60,${PREFIX}featherprint_v70,${PREFIX}featherprint_history_v70,${PREFIX}featherprint_alerts_v70", 1, 0);
+    esForceMerge("${PREFIX}stats_v30,${PREFIX}dstats_v30,${PREFIX}fields_v30,${PREFIX}files_v30,${PREFIX}sequence_v30,${PREFIX}users_v30,${PREFIX}queries_v30,${PREFIX}hunts_v30,${PREFIX}lookups_v30,${PREFIX}notifiers_v40,${PREFIX}parliament_v50,${PREFIX}parliament_issues_v70,${PREFIX}views_v40,${PREFIX}configs_v50,${PREFIX}shareables_v60,${PREFIX}featherprint_v70,${PREFIX}featherprint_history_v70", 1, 0);
     logmsg "\n" if ($verbose > 0);
 }
 ################################################################################
@@ -9789,7 +9758,7 @@ if ($ARGV[1] =~ /^(users-?import|import)$/) {
     my %cont3xtIndices = map { $_->{index} => $_ } @{ esGet("/_cat/indices/cont3xt*?format=json", 1) };
 
     # Indices we want to backup, if there is an alias
-    my @indices = ("configs", "dstats", "fields", "files", "hunts", "lookups", "notifiers", "parliament", "parliament_issues", "queries", "shareables", "sequence", "stats", "users", "views", "featherprint", "featherprint_history", "featherprint_alerts", "cont3xt_links", "cont3xt_views", "cont3xt_overviews", "cont3xt_history");
+    my @indices = ("configs", "dstats", "fields", "files", "hunts", "lookups", "notifiers", "parliament", "parliament_issues", "queries", "shareables", "sequence", "stats", "users", "views", "featherprint", "featherprint_history", "cont3xt_links", "cont3xt_views", "cont3xt_overviews", "cont3xt_history");
 
     # find which we have aliases for or are in cont3xt
     @indices = grep { exists $allAliases{"${PREFIX}${_}"} || $cont3xtIndices{$_} } @indices;
@@ -10533,7 +10502,6 @@ if ($ARGV[1] =~ /^(users-?import|import)$/) {
 
     printIndex($status, "featherprint_v70");
     printIndex($status, "featherprint_history_v70");
-    printIndex($status, "featherprint_alerts_v70");
 
     printIndex($status, "sequence_v30");
     printIndex($status, "sequence_v3");
@@ -11346,12 +11314,6 @@ $policy = qq/{
             update => \&featherprintHistoryUpdate,
         },
         {
-            name => "featherprint_alerts_v70",
-            alias => "featherprint_alerts",
-            create => \&featherprintAlertsCreate,
-            update => \&featherprintAlertsUpdate,
-        },
-        {
             name => "stats_v30",
             alias => "stats",
             create => \&statsCreate,
@@ -11619,7 +11581,7 @@ $policy = qq/{
         }
     }
 
-    foreach my $i ("configs_v50", "dstats_v30", "fields_v30", "hunts_v30", "lookups_v30", "notifiers_v40", "parliament_v50", "queries_v30", "shareables_v60", "stats_v30", "users_v30", "views_v40", "featherprint_v70", "featherprint_history_v70", "featherprint_alerts_v70") {
+    foreach my $i ("configs_v50", "dstats_v30", "fields_v30", "hunts_v30", "lookups_v30", "notifiers_v40", "parliament_v50", "queries_v30", "shareables_v60", "stats_v30", "users_v30", "views_v40", "featherprint_v70", "featherprint_history_v70") {
         if (!defined $indices{"${PREFIX}$i"}) {
             print "--> Couldn't find index ${PREFIX}$i, repair might fail\n"
         }
@@ -11631,7 +11593,7 @@ $policy = qq/{
         }
     }
 
-    foreach my $i ("configs", "hunts", "lookups", "notifiers", "parliament", "queries", "shareables", "users", "views", "featherprint", "featherprint_history", "featherprint_alerts") {
+    foreach my $i ("configs", "hunts", "lookups", "notifiers", "parliament", "queries", "shareables", "users", "views", "featherprint", "featherprint_history") {
         if (defined $indices{"${PREFIX}$i"}) {
             print "--> Will delete the index ${PREFIX}$i and recreate as alias, this WILL cause data loss in those indices, maybe cancel and run backup first\n"
         }
@@ -11650,7 +11612,7 @@ $policy = qq/{
     $verbose = 3 if ($verbose < 3);
 
     print "Deleting any indices that should be aliases\n";
-    foreach my $i ("configs", "dstats", "fields", "hunts", "lookups", "notifiers", "parliament", "queries", "shareables", "stats", "users", "views", "featherprint", "featherprint_history", "featherprint_alerts") {
+    foreach my $i ("configs", "dstats", "fields", "hunts", "lookups", "notifiers", "parliament", "queries", "shareables", "stats", "users", "views", "featherprint", "featherprint_history") {
         esDelete("/${PREFIX}$i", 0) if (defined $indices{"${PREFIX}$i"});
     }
 
@@ -11671,7 +11633,6 @@ $policy = qq/{
     esAlias("add", "views_v40", "views");
     esAlias("add", "featherprint_v70", "featherprint");
     esAlias("add", "featherprint_history_v70", "featherprint_history");
-    esAlias("add", "featherprint_alerts_v70", "featherprint_alerts");
 
     if (defined $indices{"${PREFIX}users_v30"}) {
         usersUpdate();
@@ -11747,12 +11708,6 @@ $policy = qq/{
         featherprintHistoryCreate();
     } else {
         featherprintHistoryUpdate();
-    }
-
-    if (!defined $indices{"${PREFIX}featherprint_alerts_v70"}) {
-        featherprintAlertsCreate();
-    } else {
-        featherprintAlertsUpdate();
     }
 
     if (defined $indices{"${PREFIX}parliament_v50"}) {
@@ -11925,7 +11880,7 @@ if ($ARGV[1] =~ /^(init|wipe|clean)/) {
 
     # backup writes the prefix into the file names, and the cont3xt indices
     # aren't prefixed, so work with full index names here
-    my @indices = map { "${PREFIX}$_" } ("users", "sequence", "stats", "queries", "hunts", "files", "fields", "dstats", "lookups", "notifiers", "views", "configs", "parliament", "parliament_issues", "shareables", "featherprint", "featherprint_history", "featherprint_alerts");
+    my @indices = map { "${PREFIX}$_" } ("users", "sequence", "stats", "queries", "hunts", "files", "fields", "dstats", "lookups", "notifiers", "views", "configs", "parliament", "parliament_issues", "shareables", "featherprint", "featherprint_history");
     push(@indices, "cont3xt_links", "cont3xt_views", "cont3xt_overviews", "cont3xt_history");
 
     my @filelist = ();
@@ -11972,7 +11927,7 @@ if ($ARGV[1] =~ /^(init|wipe|clean)/) {
     esDelete("/${PREFIX}queries_v30,${OLDPREFIX}queries_v3,${OLDPREFIX}queries_v2,${OLDPREFIX}queries_v1,${OLDPREFIX}queries,${PREFIX}queries?ignore_unavailable=true", 1);
 
     # Only replace the newer indices the backup has, an empty index has settings but no docs file
-    foreach my $index ("featherprint", "featherprint_history", "featherprint_alerts", "parliament_issues") {
+    foreach my $index ("featherprint", "featherprint_history", "parliament_issues") {
         esDelete("/${PREFIX}${index}_v70,${PREFIX}${index}?ignore_unavailable=true", 1) if (-e "$ARGV[2].${PREFIX}${index}.settings.json");
     }
     foreach my $index ("cont3xt_links", "cont3xt_views", "cont3xt_overviews", "cont3xt_history") {
@@ -12170,6 +12125,11 @@ if ($ARGV[1] =~ /^(init|wipe|clean)/) {
         queriesUpdate();
     }
 
+    # Featherprint raises detections, its alerts index goes
+    if ($main::versionNumber < 93) {
+        esDelete("/${PREFIX}featherprint_alerts_v70?ignore_unavailable=true", 1);
+    }
+
     # Sharables import one time version bump
     if ($main::versionNumber < $VERSION) {
         # never a dryrun: upgrade takes --dryrun but honors it nowhere else
@@ -12184,9 +12144,9 @@ if ($ARGV[1] =~ /^(init|wipe|clean)/) {
 }
 
 if ($DOHOTWARM) {
-    esPut("/${PREFIX}stats_v30,${PREFIX}dstats_v30,${PREFIX}fields_v30,${PREFIX}files_v30,${PREFIX}sequence_v30,${PREFIX}users_v30,${PREFIX}queries_v30,${PREFIX}hunts_v30,${PREFIX}history*,${PREFIX}lookups_v30,${PREFIX}notifiers_v40,${PREFIX}parliament_v50,${PREFIX}parliament_issues_v70,${PREFIX}shareables_v60,${PREFIX}views_v40,${PREFIX}configs_v50,${PREFIX}featherprint_v70,${PREFIX}featherprint_history_v70,${PREFIX}featherprint_alerts_v70/_settings?master_timeout=${ESTIMEOUT}s&allow_no_indices=true&ignore_unavailable=true", "{\"index.routing.allocation.require.molochtype\": \"warm\"}");
+    esPut("/${PREFIX}stats_v30,${PREFIX}dstats_v30,${PREFIX}fields_v30,${PREFIX}files_v30,${PREFIX}sequence_v30,${PREFIX}users_v30,${PREFIX}queries_v30,${PREFIX}hunts_v30,${PREFIX}history*,${PREFIX}lookups_v30,${PREFIX}notifiers_v40,${PREFIX}parliament_v50,${PREFIX}parliament_issues_v70,${PREFIX}shareables_v60,${PREFIX}views_v40,${PREFIX}configs_v50,${PREFIX}featherprint_v70,${PREFIX}featherprint_history_v70/_settings?master_timeout=${ESTIMEOUT}s&allow_no_indices=true&ignore_unavailable=true", "{\"index.routing.allocation.require.molochtype\": \"warm\"}");
 } else {
-    esPut("/${PREFIX}stats_v30,${PREFIX}dstats_v30,${PREFIX}fields_v30,${PREFIX}files_v30,${PREFIX}sequence_v30,${PREFIX}users_v30,${PREFIX}queries_v30,${PREFIX}hunts_v30,${PREFIX}history*,${PREFIX}lookups_v30,${PREFIX}notifiers_v40,${PREFIX}parliament_v50,${PREFIX}parliament_issues_v70,${PREFIX}shareables_v60,${PREFIX}views_v40,${PREFIX}configs_v50,${PREFIX}featherprint_v70,${PREFIX}featherprint_history_v70,${PREFIX}featherprint_alerts_v70/_settings?master_timeout=${ESTIMEOUT}s&allow_no_indices=true&ignore_unavailable=true", "{\"index.routing.allocation.require.molochtype\": null}");
+    esPut("/${PREFIX}stats_v30,${PREFIX}dstats_v30,${PREFIX}fields_v30,${PREFIX}files_v30,${PREFIX}sequence_v30,${PREFIX}users_v30,${PREFIX}queries_v30,${PREFIX}hunts_v30,${PREFIX}history*,${PREFIX}lookups_v30,${PREFIX}notifiers_v40,${PREFIX}parliament_v50,${PREFIX}parliament_issues_v70,${PREFIX}shareables_v60,${PREFIX}views_v40,${PREFIX}configs_v50,${PREFIX}featherprint_v70,${PREFIX}featherprint_history_v70/_settings?master_timeout=${ESTIMEOUT}s&allow_no_indices=true&ignore_unavailable=true", "{\"index.routing.allocation.require.molochtype\": null}");
 }
 
 logmsg "Finished\n";

@@ -27,6 +27,7 @@ import Hunt from '@/components/hunt/Hunt.vue';
 import Detections from '@/components/detections/Detections.vue';
 import Featherprint from '@/components/featherprint/Featherprint.vue';
 import FeatherprintAdmin from '@/components/featherprint/FeatherprintAdmin.vue';
+import { FEATHERPRINT_DETECTIONS } from '@/components/featherprint/featherprintUtils.js';
 import Arkime404 from '@/components/utils/404.vue';
 import Arkime from '@/components/arkime/Arkime.vue';
 
@@ -249,11 +250,10 @@ const router = createRouter({
       beforeEnter: requireFeatherprint
     },
     {
+      // featherprint's alerts are detections now, old links land there
       path: '/featherprint/alerts',
       name: 'FeatherprintAlerts',
-      meta: { title: ['navigation.featherprint', 'featherprint.alerts'] },
-      component: Featherprint,
-      beforeEnter: requireFeatherprint
+      redirect: { name: 'Detections', query: { detExpression: FEATHERPRINT_DETECTIONS } }
     },
     {
       path: '/:pathMatch(.*)*', // see: https://router.vuejs.org/guide/migration/#removed-star-or-catch-all-routes
