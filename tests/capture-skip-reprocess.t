@@ -24,7 +24,7 @@ sub runCapture {
     my $pid = open(my $fh, "-|");
     if (!$pid) {
         open(STDERR, ">&STDOUT");
-        exec("../capture/capture", "-o", "disablePython=true", "-c", "config.test.ini", "-n", "test", "--tag", $tag, @args) or exit 1;
+        exec("../capture/capture", @ArkimeTest::dbArgs, "-o", "disablePython=true", "-c", "config.test.ini", "-n", "test", "--tag", $tag, @args) or exit 1;
     }
     my $out = do { local $/; <$fh> };
     close($fh);

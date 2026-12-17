@@ -67,11 +67,14 @@ rules:
 EOF
 close($fh);
 
+# Capture talks to the same database as the tests, which may not be config.test.ini's
+my $dbArgs = join(" ", map { "'$_'" } @ArkimeTest::dbArgs);
+
 # The tags capture adds to the one session, 10.0.0.1 to 10.0.0.2, reading the shortcuts from the real db
 sub captureTags {
     viewerGet("/api/syncshortcuts");
     esGet("/_refresh");
-    my $out = `../capture/capture --tests -c config.test.ini -n test -o rulesFiles=$dir/rules.yaml -o dryrunShortcuts=true -r pcap/http-content-zip.pcap 2>&1`;
+    my $out = `../capture/capture --tests $dbArgs -c config.test.ini -n test -o rulesFiles=$dir/rules.yaml -o dryrunShortcuts=true -r pcap/http-content-zip.pcap 2>&1`;
     my %tags;
     $tags{$_} = 1 for map { @{from_json("[$_]")} } ($out =~ /"tags":\[([^\]]*)\]/g);
     return wantarray ? (\%tags, $out) : \%tags;
@@ -115,7 +118,7 @@ ok($tags->{"capnets-system"}, "the system shortcut matches again");
 # A port the OS says is free, a fixed range can hit one an outbound connection holds
 my $port = do { my $s = IO::Socket::INET->new(Listen => 1, LocalAddr => '127.0.0.1', LocalPort => 0, Proto => 'tcp') or die "no free port: $!"; my $p = $s->sockport; close($s); $p };
 my $live = "$dir/live.out";
-my $pid = `../capture/capture --tests -c config.test.ini -n test -o rulesFiles=$dir/rules.yaml -o dryrunShortcuts=true -o pcapReadMethod=pcap-over-ip-server -o pcapOverIpPort=$port -o interface=shortcut-nets -o tcpClosingTimeout=1 > $live 2>&1 & echo \$!`;
+my $pid = `../capture/capture --tests $dbArgs -c config.test.ini -n test -o rulesFiles=$dir/rules.yaml -o dryrunShortcuts=true -o pcapReadMethod=pcap-over-ip-server -o pcapOverIpPort=$port -o interface=shortcut-nets -o tcpClosingTimeout=1 > $live 2>&1 & echo \$!`;
 chomp $pid;
 
 sub liveLog { local $/; open(my $lf, '<', $live) or return ''; return <$lf>; }
