@@ -1949,8 +1949,7 @@ void arkime_plugins_exit();
  * yara.c
  */
 void  arkime_yara_init();
-void  arkime_yara_execute(ArkimeSession_t *session, const uint8_t *data, int len, int first);
-void  arkime_yara_email_execute(ArkimeSession_t *session, const uint8_t *data, int len, int first);
+void  arkime_yara_execute(ArkimeSession_t *session, const uint8_t *data, int len, int which);
 void  arkime_yara_exit();
 char *arkime_yara_version();
 

@@ -1,7 +1,7 @@
-# Test detections raised by rules and the suricata plugin, and the detections file
+# Test detections raised by rules, yara and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 147;
+use Test::More tests => 156;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -73,6 +73,23 @@ is($rules{"suricata.1.2000001"}->{rule}->{uuid}, "2000001", "suricata: the signa
 is($rules{"suricata.1.2000001"}->{message}, "ET TEST one; two", "suricata: message is the signature");
 eq_or_diff([$rules{"suricata.1.2000001"}->{event}->{severity}, $rules{"suricata.1.2000002"}->{event}->{severity}], [1, 3], "suricata: severity");
 eq_or_diff([sort map { "$_->{rule} $_->{severity}" } @{$out->{sessions3}->[0]->{body}->{detection}}], ["suricata.1.2000001 1", "suricata.1.2000002 3"], "suricata: session has both, each with its severity");
+
+### yara matches become detections, the rule's meta gives the options and the matched strings the evidence
+$out = runCapture("test", "-o plugins= -o yara=detections.yara -o yaraDetections=true", "pcap/pop3-tag.pcap");
+my %yara = map { $_->{body}->{rule}->{id} => $_->{body} } @{$out->{detections}};
+eq_or_diff([sort keys %yara], ["yara.YaraMeta", "yara.YaraScore", "yara.YaraUsesPrivate"], "yara: a rule for each public rule");
+my $ym = $yara{"yara.YaraMeta"};
+eq_or_diff([$ym->{rule}->{name}, $ym->{rule}->{ruleset}, $ym->{rule}->{category}, $ym->{rule}->{reference}, $ym->{rule}->{uuid}, $ym->{rule}->{version}],
+           ["POP3 greeting, from the server", "yara", "net", "https://example.com/pop3", "9000001", "2"], "yara: meta description, first tag, reference, sid and rev");
+eq_or_diff($ym->{threat}->{technique}->{id}, ["T1071"], "yara: meta mitre");
+is($ym->{message}, "YARA rule YaraMeta matched", "yara: message");
+eq_or_diff($ym->{arkime}->{evidence}, {direction => "to_client", strings => ['$ok', '$pop'], offsets => [0, 4], data => ["+OK", "POP3"]}, "yara: evidence is the matched strings");
+eq_or_diff([map { $yara{$_}->{arkime}->{severity} } qw(yara.YaraMeta yara.YaraScore yara.YaraUsesPrivate)], ["high", "medium", "low"], "yara: meta severity, score, and low without either");
+eq_or_diff($yara{"yara.YaraUsesPrivate"}->{arkime}->{evidence}, {direction => "to_client"}, "yara: no strings, no string evidence");
+ok(grep({ $_ eq "yara:YaraMeta" } @{$out->{sessions3}->[0]->{body}->{tags}}), "yara: still tags the session");
+
+$out = runCapture("test", "-o plugins= -o yara=detections.yara -o yaraDetections=false", "pcap/pop3-tag.pcap");
+ok(!@{$out->{detections} || []} && grep({ $_ eq "yara:YaraMeta" } @{$out->{sessions3}->[0]->{body}->{tags}}), "yara: yaraDetections=false only tags");
 
 ### Rules on detection.rule that raise each other run once per rule, so they can't recurse
 open(my $loop, '>', "$dir/loop.yml") or die;

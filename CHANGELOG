@@ -43,6 +43,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4573 Python packet set can't change mProtocol, and run_ethernet_cb/run_ip_cb have to be given the callback's packetBytes or a slice of it
   - #4573 A second function registered for the same classifier name, offset and match is called too instead of being dropped, and a number isn't a Lua classifier match
   - #4569 Lua callback directions, HTTP constants and session ports are integers instead of floats, 80 not 80.0
+  - #4600 Building capture needs YARA 4.0 or later
   - #4587 WISE --webconfig only allows a new or changed url, host or file path that the trust file lists, /opt/arkime/etc/wise.webconfig.yml or --webconfig-trust <file>, without it localhost and /opt/arkime/etc/wise, see wise.webconfig.yml.sample
   - #4587 WISE --webconfig can't change the auth, users db and sourcePath settings, edit the config file instead
   - #4587 WISE saving a source file from the web page needs the config code
@@ -88,6 +89,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4589 SSH only uses the first KEXINIT from each side, repeated ones made capture use a lot of CPU
   - #4589 capture --copy no longer sends a files update for the file it reads, which failed with a 404 on every run
   - #4594 scrubspi rules that shorten a value of a field like host.http no longer make zeeklog write bytes past the end of it
+  - #4600 YARA matches raise detections unless yaraDetections=false, each YARA rule is a detection rule named by its meta description, with meta severity (or a 0-100 score, default low), category (or its first tag), reference, cve, mitre, sid and rev, and the matched strings as evidence
 ## Viewer
   - #4580 New System checkbox on shortcuts, only an admin can change a system shortcut, capture and the dashboards only use system shortcuts, needs db.pl upgrade, which makes the existing unowned and locked shortcuts system shortcuts
   - #4580 New Detections page to search, group by rule and triage detections, and a Detections dashboard on the Arkime page, detectionsTriageRoles picks who can triage, disableDetectionsUI=true hides them
