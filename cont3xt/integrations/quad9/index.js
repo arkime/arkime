@@ -8,6 +8,7 @@ const axios = require('axios');
 
 class Quad9 extends Integration {
   name = 'Quad9';
+  icon = 'integrations/quad9/icon.png';
   itypes = {
     ip: 'fetch',
     domain: 'fetch'
@@ -53,7 +54,7 @@ class Quad9 extends Integration {
       return result.data;
     } catch (err) {
       if (Integration.debug <= 1 && err?.response?.status === 404) { return null; }
-      console.log(this.name, query, err);
+      this.logError(query, err);
       return null;
     }
   }

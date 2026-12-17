@@ -1,5 +1,5 @@
 if (session.diameter)
-  div.sessionDetailMeta.bold DIAMETER
+  +sectionTitle("diameter.title", "DIAMETER")
   dl.sessionDetailMeta
     +arrayList(session.diameter, "app", "Application", "diameter.app")
     +arrayList(session.diameter, "cmd", "Command", "diameter.cmd")

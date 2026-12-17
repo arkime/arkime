@@ -17,7 +17,8 @@ LOCAL ArkimePacketRC vxlan_packet_enqueue(ArkimePacketBatch_t *batch, ArkimePack
     if ((data[0] & 0x77) != 0 || (data[1] & 0xb7) != 0)
         return ARKIME_PACKET_UNKNOWN_IP;
 
-    if ((data[0] & 0x08) == 0x08) {
+    // The outermost network id is the one kept, an inner one is chosen by whoever is in that network
+    if ((data[0] & 0x08) == 0x08 && !packet->vni) {
         packet->vni = (data[4] << 16) | (data[5] << 8) | data[6];
     }
 
@@ -34,7 +35,8 @@ LOCAL ArkimePacketRC vxlan_gpe_packet_enqueue(ArkimePacketBatch_t *batch, Arkime
     if ((data[0] & 0xf0) != 0 || (data[1] & 0xff) != 0)
         return ARKIME_PACKET_UNKNOWN_IP;
 
-    if ((data[0] & 0x08) == 0x08) {
+    // The outermost network id is the one kept, an inner one is chosen by whoever is in that network
+    if ((data[0] & 0x08) == 0x08 && !packet->vni) {
         packet->vni = (data[4] << 16) | (data[5] << 8) | data[6];
     }
 

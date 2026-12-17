@@ -1,0 +1,255 @@
+{
+  "en": {
+    "groups": {
+      "quic": "QUIC"
+    },
+    "fields": {
+      "host.quic": {
+        "name": "Hostname"
+      },
+      "host.quic.tokens": {
+        "name": "Hostname Tokens"
+      },
+      "quic.user-agent": {
+        "name": "User-Agent"
+      },
+      "quic.version": {
+        "name": "Version"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "quic": "QUIC"
+    },
+    "fields": {
+      "host.quic": {
+        "name": "Hostname",
+        "help": "QUIC-Host-Headerfeld"
+      },
+      "host.quic.tokens": {
+        "name": "Hostname-Tokens",
+        "help": "Tokens des QUIC-Host-Headerfelds"
+      },
+      "quic.user-agent": {
+        "name": "User-Agent",
+        "help": "User-Agent"
+      },
+      "quic.version": {
+        "name": "Version",
+        "help": "QUIC-Version"
+      }
+    },
+    "strings": {
+      "quic.title": "QUIC"
+    }
+  },
+  "es": {
+    "groups": {
+      "quic": "QUIC"
+    },
+    "fields": {
+      "host.quic": {
+        "name": "Nombre de host",
+        "help": "Campo de cabecera host de QUIC"
+      },
+      "host.quic.tokens": {
+        "name": "Tokens de nombre de host",
+        "help": "Campo de cabecera de tokens de host de QUIC"
+      },
+      "quic.user-agent": {
+        "name": "User-Agent",
+        "help": "User-Agent"
+      },
+      "quic.version": {
+        "name": "Versión",
+        "help": "Versión de QUIC"
+      }
+    },
+    "strings": {
+      "quic.title": "QUIC"
+    }
+  },
+  "et": {
+    "groups": {
+      "quic": "QUIC"
+    },
+    "fields": {
+      "host.quic": {
+        "name": "Hostinimi",
+        "help": "QUIC hosti päiseväli"
+      },
+      "host.quic.tokens": {
+        "name": "Hostinime tokenid",
+        "help": "QUIC hosti tokenite päiseväli"
+      },
+      "quic.user-agent": {
+        "name": "User-Agent",
+        "help": "User-Agent"
+      },
+      "quic.version": {
+        "name": "Versioon",
+        "help": "QUIC versioon"
+      }
+    },
+    "strings": {
+      "quic.title": "QUIC"
+    }
+  },
+  "fr": {
+    "groups": {
+      "quic": "QUIC"
+    },
+    "fields": {
+      "host.quic": {
+        "name": "Nom d'hôte",
+        "help": "Champ d'en-tête host QUIC"
+      },
+      "host.quic.tokens": {
+        "name": "Jetons de nom d'hôte",
+        "help": "Jetons du champ d'en-tête host QUIC"
+      },
+      "quic.user-agent": {
+        "name": "User-Agent",
+        "help": "User-Agent"
+      },
+      "quic.version": {
+        "name": "Version",
+        "help": "Version QUIC"
+      }
+    },
+    "strings": {
+      "quic.title": "QUIC"
+    }
+  },
+  "ja": {
+    "groups": {
+      "quic": "QUIC"
+    },
+    "fields": {
+      "host.quic": {
+        "name": "ホスト名",
+        "help": "QUIC Host ヘッダーフィールド"
+      },
+      "host.quic.tokens": {
+        "name": "ホスト名トークン",
+        "help": "QUIC Host ヘッダーフィールドのトークン"
+      },
+      "quic.user-agent": {
+        "name": "User-Agent",
+        "help": "User-Agent"
+      },
+      "quic.version": {
+        "name": "バージョン",
+        "help": "QUIC バージョン"
+      }
+    },
+    "strings": {
+      "quic.title": "QUIC"
+    }
+  },
+  "ko": {
+    "groups": {
+      "quic": "QUIC"
+    },
+    "fields": {
+      "host.quic": {
+        "name": "호스트 이름",
+        "help": "QUIC host 헤더 필드"
+      },
+      "host.quic.tokens": {
+        "name": "호스트 이름 토큰",
+        "help": "QUIC host 헤더 필드 토큰"
+      },
+      "quic.user-agent": {
+        "name": "User-Agent",
+        "help": "User-Agent"
+      },
+      "quic.version": {
+        "name": "버전",
+        "help": "QUIC 버전"
+      }
+    },
+    "strings": {
+      "quic.title": "QUIC"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "quic": "QUIC"
+    },
+    "fields": {
+      "host.quic": {
+        "name": "Hostname",
+        "help": "Campo de cabeçalho host do QUIC"
+      },
+      "host.quic.tokens": {
+        "name": "Tokens do hostname",
+        "help": "Tokens do campo de cabeçalho host do QUIC"
+      },
+      "quic.user-agent": {
+        "name": "User-Agent",
+        "help": "User-Agent"
+      },
+      "quic.version": {
+        "name": "Versão",
+        "help": "Versão QUIC"
+      }
+    },
+    "strings": {
+      "quic.title": "QUIC"
+    }
+  },
+  "zh": {
+    "groups": {
+      "quic": "QUIC"
+    },
+    "fields": {
+      "host.quic": {
+        "name": "主机名",
+        "help": "QUIC 主机标头字段"
+      },
+      "host.quic.tokens": {
+        "name": "主机名分词",
+        "help": "QUIC 主机标头字段分词"
+      },
+      "quic.user-agent": {
+        "name": "User-Agent",
+        "help": "User-Agent"
+      },
+      "quic.version": {
+        "name": "版本",
+        "help": "QUIC 版本"
+      }
+    },
+    "strings": {
+      "quic.title": "QUIC"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "quic": "UICqay"
+    },
+    "fields": {
+      "host.quic": {
+        "name": "Ostnamehay",
+        "help": "UICqay osthay eaderhay ieldfay"
+      },
+      "host.quic.tokens": {
+        "name": "Ostnamehay Okenstay",
+        "help": "UICqay osthay okenstay eaderhay ieldfay"
+      },
+      "quic.user-agent": {
+        "name": "Userway-Agentway",
+        "help": "Userway-Agentway"
+      },
+      "quic.version": {
+        "name": "Ersionvay",
+        "help": "UICqay Ersionvay"
+      }
+    },
+    "strings": {
+      "quic.title": "UICqay"
+    }
+  }
+}

@@ -1,0 +1,189 @@
+{
+  "en": {
+    "groups": {
+      "ospf": "OSPF"
+    },
+    "fields": {
+      "ospf.areaId": {
+        "name": "Area ID"
+      },
+      "ospf.msgType": {
+        "name": "Msg Type"
+      },
+      "ospf.routerId": {
+        "name": "Router ID"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "ospf": "OSPF"
+    },
+    "fields": {
+      "ospf.areaId": {
+        "name": "Area-ID",
+        "help": "OSPF-Area-ID"
+      },
+      "ospf.msgType": {
+        "name": "Nachrichtentyp",
+        "help": "OSPF-Pakettyp"
+      },
+      "ospf.routerId": {
+        "name": "Router-ID",
+        "help": "OSPF-Router-ID"
+      }
+    }
+  },
+  "es": {
+    "groups": {
+      "ospf": "OSPF"
+    },
+    "fields": {
+      "ospf.areaId": {
+        "name": "ID de área",
+        "help": "ID de área de OSPF"
+      },
+      "ospf.msgType": {
+        "name": "Tipo de mensaje",
+        "help": "Tipo de paquete OSPF"
+      },
+      "ospf.routerId": {
+        "name": "ID de router",
+        "help": "ID de router de OSPF"
+      }
+    }
+  },
+  "et": {
+    "groups": {
+      "ospf": "OSPF"
+    },
+    "fields": {
+      "ospf.areaId": {
+        "name": "Ala ID",
+        "help": "OSPF ala ID"
+      },
+      "ospf.msgType": {
+        "name": "Sõnumi tüüp",
+        "help": "OSPF paketi tüüp"
+      },
+      "ospf.routerId": {
+        "name": "Ruuteri ID",
+        "help": "OSPF ruuteri ID"
+      }
+    }
+  },
+  "fr": {
+    "groups": {
+      "ospf": "OSPF"
+    },
+    "fields": {
+      "ospf.areaId": {
+        "name": "ID de zone",
+        "help": "ID de zone OSPF"
+      },
+      "ospf.msgType": {
+        "name": "Type de msg",
+        "help": "Type de paquet OSPF"
+      },
+      "ospf.routerId": {
+        "name": "ID du routeur",
+        "help": "ID du routeur OSPF"
+      }
+    }
+  },
+  "ja": {
+    "groups": {
+      "ospf": "OSPF"
+    },
+    "fields": {
+      "ospf.areaId": {
+        "name": "エリア ID",
+        "help": "OSPF エリア ID"
+      },
+      "ospf.msgType": {
+        "name": "メッセージタイプ",
+        "help": "OSPF パケットタイプ"
+      },
+      "ospf.routerId": {
+        "name": "ルーター ID",
+        "help": "OSPF ルーター ID"
+      }
+    }
+  },
+  "ko": {
+    "groups": {
+      "ospf": "OSPF"
+    },
+    "fields": {
+      "ospf.areaId": {
+        "name": "영역 ID",
+        "help": "OSPF 영역 ID"
+      },
+      "ospf.msgType": {
+        "name": "메시지 유형",
+        "help": "OSPF 패킷 유형"
+      },
+      "ospf.routerId": {
+        "name": "라우터 ID",
+        "help": "OSPF 라우터 ID"
+      }
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "ospf": "OSPF"
+    },
+    "fields": {
+      "ospf.areaId": {
+        "name": "ID da área",
+        "help": "ID da área OSPF"
+      },
+      "ospf.msgType": {
+        "name": "Tipo de mensagem",
+        "help": "Tipo de pacote OSPF"
+      },
+      "ospf.routerId": {
+        "name": "ID do roteador",
+        "help": "ID do roteador OSPF"
+      }
+    }
+  },
+  "zh": {
+    "groups": {
+      "ospf": "OSPF"
+    },
+    "fields": {
+      "ospf.areaId": {
+        "name": "区域 ID",
+        "help": "OSPF 区域 ID"
+      },
+      "ospf.msgType": {
+        "name": "消息类型",
+        "help": "OSPF 数据包类型"
+      },
+      "ospf.routerId": {
+        "name": "路由器 ID",
+        "help": "OSPF 路由器 ID"
+      }
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "ospf": "OSPFway"
+    },
+    "fields": {
+      "ospf.areaId": {
+        "name": "Areaway IDway",
+        "help": "OSPFway Areaway IDway"
+      },
+      "ospf.msgType": {
+        "name": "Msgay Etypay",
+        "help": "OSPFway acketpay etypay"
+      },
+      "ospf.routerId": {
+        "name": "Outerray IDway",
+        "help": "OSPFway Outerray IDway"
+      }
+    }
+  }
+}

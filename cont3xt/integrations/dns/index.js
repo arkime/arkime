@@ -76,7 +76,7 @@ class DNSIntegration extends Integration {
       if (err?.response?.status === 400) {
         console.log(this.name, domain, err?.request?.path, err.toString());
       } else {
-        console.log(this.name, domain, err);
+        this.logError(domain, err);
       }
     };
 
@@ -143,7 +143,7 @@ class DNSIntegration extends Integration {
       return result;
     } catch (err) {
       if (Integration.debug <= 1 && err?.response?.status === 404) { return null; }
-      console.log(this.name, domain, err);
+      this.logError(domain, err);
       return null;
     }
   }

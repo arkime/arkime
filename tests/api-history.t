@@ -1,10 +1,11 @@
-use Test::More tests => 72;
+use Test::More tests => 108;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
 use JSON;
 use Test::Differences;
 use Data::Dumper;
+use Time::HiRes;
 use strict;
 
 my $pwd = "*/pcap";
@@ -21,18 +22,53 @@ my ($url) = @_;
     return $json
 }
 
+# History is written after the response is sent, so poll for it instead of sleeping
+# Waits well past the usual 10s, so a row that is only late still passes. When
+# it never shows, says what history has instead and what the viewer logged, to
+# tell a late row from one that was never written
+sub waitForHistory {
+my ($url, $check) = @_;
+
+    my $start = Time::HiRes::time();
+    return if (waitUntil(sub { $check->(viewerGet($url)) }, 30));
+
+    diag sprintf("history row not found after %.1fs, now %d, %s", Time::HiRes::time() - $start, time(), $url);
+    my $json = viewerGet($url);
+    my @rows = @{$json->{data} // []};
+    diag "  history has " . scalar(@rows) . " rows, the newest:";
+    foreach my $row (@rows[0 .. ($#rows < 2 ? $#rows : 2)]) {
+        diag sprintf("  ts %s api %s range %s uiPage %s expression %s query %s", map { substr($row->{$_} // '-', 0, 120) } qw(timestamp api range uiPage expression query));
+    }
+    diag "  viewer log:\n" . `grep -n 'log history' /tmp/arkime.test 2>/dev/null | tail -5; tail -15 /tmp/arkime.test 2>/dev/null | cut -c1-300`;
+}
+
+# History timestamps are in seconds and the tests check the newest item, so the
+# next request has to start in a later second than the last one
+sub nextSecond {
+    my $now = Time::HiRes::time();
+    Time::HiRes::sleep(int($now) + 1.01 - $now);
+}
+
+# Wait for the newest anonymous sessions history item to pass $check
+sub waitForNewestSessions {
+my ($check) = @_;
+
+    waitForHistory("/api/histories?userId=anonymous&api=sessions&sortField=timestamp&desc=true", sub { $_[0]->{data}->[0] && $check->($_[0]->{data}->[0]) });
+}
+
     my $token = getTokenCookie();
     my $otherToken = getTokenCookie('historytest1');
 
 # Clear all history
-    esDelete("/tests*_history_v1*");
+    viewerGet("/regressionTests/deleteAllHistory");
+    viewerGet2("/regressionTests/deleteAllHistory");
     sleep(1);
     esGet("/_flush");
     esGet("/_refresh");
 
 # Make a request
     countTest(4, "arkimeRegressionUser=historytest1&date=-1&expression=" . uri_escape("(file=$pwd/socks-https-example.pcap||file=$pwd/dns-mx.pcap)&&tags=domainwise"));
-    sleep(2);
+    waitForHistory("/api/histories?arkimeRegressionUser=historytest1", sub { $_[0]->{recordsFiltered} >= 1 });
     esGet("/_flush");
     esGet("/_refresh");
 
@@ -125,6 +161,50 @@ my ($url) = @_;
     $json = viewerGet("/api/histories?searchTerm=zzznomatch");
     is ($json->{recordsFiltered}, 0, "Test6: searchTerm no match");
 
+# Should be able to filter by a history expression
+    sub hexp {
+    my ($expression, $extra) = @_;
+        return viewerGet("/api/histories?" . ($extra // "userId=historytest1") . "&expression=" . uri_escape($expression));
+    }
+    is (hexp("api == /sessions.json")->{recordsFiltered}, 1, "Expression: api path");
+    is (hexp("api == /sessions.json && records.filtered == 4")->{recordsFiltered}, 1, "Expression: and");
+    is (multiGet("/api/histories?userId=historytest1&expression=" . uri_escape("api == /sessions.json && records.filtered == 4"))->{recordsFiltered}, 1, "Expression: and, multi");
+    is (hexp("records.filtered > 4")->{recordsFiltered}, 0, "Expression: greater than");
+    is (hexp("records.returned >= 4 && page == sessions && method == GET")->{recordsFiltered}, 1, "Expression: page and method");
+    is (hexp("expression == *DOMAINWISE*")->{recordsFiltered}, 1, "Expression: text contains, case ignored");
+    is (hexp("expression == *zzznomatch*")->{recordsFiltered}, 0, "Expression: text contains no match");
+    is (hexp("api == /.*sess.*/")->{recordsFiltered}, 1, "Expression: regex");
+    is (hexp("api == /sess.*/")->{recordsFiltered}, 0, "Expression: regex matches the whole value");
+    is (hexp("api == [/api/nothing,/sessions.json]")->{recordsFiltered}, 1, "Expression: list");
+    is (hexp("!(api == /sessions.json) || query.time < 0")->{recordsFiltered}, 0, "Expression: not and or");
+    is (hexp("view == EXISTS!")->{recordsFiltered}, 0, "Expression: exists");
+    is (hexp("api != /api/nothing && user == historytest1")->{recordsFiltered}, 1, "Expression: not equal and user");
+    is (hexp("domainwise")->{recordsFiltered}, 1, "Expression: plain text");
+    is (hexp("zzznomatch")->{recordsFiltered}, 0, "Expression: plain text no match");
+    like (hexp("nosuchfield == 1")->{text}, qr/Unknown field nosuchfield/, "Expression: unknown field");
+    like (hexp("query.time > abc")->{text}, qr/abc is not a number/, "Expression: bad number");
+    like (hexp("query.time > 3000000000")->{text}, qr/out of range/, "Expression: number past an integer");
+
+# A user that isn't an admin can't search or see the admin only fields
+    is (hexp("api == /sessions.json", "arkimeRegressionUser=historytest1")->{recordsFiltered}, 1, "Expression: own history");
+    like (hexp("forced.expression == EXISTS!", "arkimeRegressionUser=historytest1")->{text}, qr/Unknown field forced.expression/, "Expression: forced.expression is admin only");
+    is (viewerGet("/api/histories?arkimeRegressionUser=historytest1&exists=forcedExpression")->{recordsFiltered}, 1, "exists ignores admin only fields");
+    is (viewerGet("/api/histories?arkimeRegressionUser=historytest1&exists=nosuchfield")->{recordsFiltered}, 1, "exists ignores unknown fields");
+
+# Values for the expression autocomplete
+    $json = viewerGet("/api/histories/values?field=api&userId=historytest1");
+    eq_or_diff ($json->{data}, ["/sessions.json"], "Values: api");
+    $json = viewerGet("/api/histories/values?field=api&userId=historytest1&autocomplete=SESS");
+    eq_or_diff ($json->{data}, ["/sessions.json"], "Values: api autocomplete");
+    $json = viewerGet("/api/histories/values?field=api&userId=historytest1&autocomplete=zzz");
+    eq_or_diff ($json->{data}, [], "Values: api autocomplete no match");
+    $json = viewerGet("/api/histories/values?field=user&arkimeRegressionUser=historytest1");
+    eq_or_diff ($json->{data}, ["historytest1"], "Values: a user only sees their own");
+    $json = viewerGet("/api/histories/values?field=expression");
+    is ($json->{success}, 0, "Values: not for text fields");
+    $json = viewerGet("/api/histories/values?field=constructor");
+    is ($json->{success}, 0, "Values: not for Object properties");
+
 # isPP sortField should be rejected
     $json = viewerGet("/api/histories?sortField=__proto__");
     is ($json->{success}, 0, "isPP sortField rejected");
@@ -132,21 +212,13 @@ my ($url) = @_;
 
 # Can't delete items when not admin
     $json = viewerDeleteToken("/api/history/$item->{id}?arkimeRegressionUser=historytest1", $otherToken);
-    eq_or_diff($json, from_json('{"success": false, "text": "You do not have permission to access this resource"}', {relaxed => 1}), "Test Delete Not Admin", { context => 3 });
+    eq_or_diff($json, from_json('{"success": false, "text": "You do not have permission to access this resource", "i18n": "api.users.noPermission"}', {relaxed => 1}), "Test Delete Not Admin", { context => 3 });
 
-# Delete item no index
-    $json = viewerDeleteToken("/api/history/$item->{id}", $token);
-    is($json->{success}, 0, "Test Delete No Index");
-    is($json->{i18n}, "api.history.missingIndex", "Test Delete No Index i18n");
-
-# Delete item invalid index
+# Delete item, the index older clients send along is ignored
     $json = viewerDeleteToken("/api/history/$item->{id}?index=evil_nothistory", $token);
-    is($json->{success}, 0, "Test Delete Invalid Index");
-
-# Delete item
-    $json = viewerDeleteToken("/api/history/$item->{id}?index=$item->{index}", $token);
     is($json->{success}, 1, "Test Delete success");
     is($json->{i18n}, "api.history.deletedSuccessfully", "Test Delete i18n");
+    waitForHistory("/api/histories?userId=anonymous&api=/api/history/", sub { $_[0]->{recordsFiltered} >= 1 });
     esGet("/_refresh");
 
 # Make sure gone
@@ -162,7 +234,9 @@ my ($url) = @_;
 
     # issue a request as the user with the forced expression
     countTest(1, "arkimeRegressionUser=sac-historytest3&date=-1&expression=" . uri_escape("(file=$pwd/socks-https-example.pcap||file=$pwd/dns-mx.pcap)&&tags=domainwise"));
-    sleep(2);
+    # both the create user and the search items are needed below
+    waitForHistory("/api/histories?userId=anonymous", sub { $_[0]->{recordsFiltered} >= 1 });
+    waitForHistory("/api/histories?userId=sac-historytest3", sub { $_[0]->{recordsFiltered} >= 1 });
     esGet("/_refresh");
     esGet("/_flush");
 
@@ -194,23 +268,32 @@ my ($url) = @_;
   }
   is ($found3, 0, "Non admin should not see forcedExpression in history");
 
-  # delete the history item with the forced expression
+  # delete the history item with the forced expression through multi
   $item = $json->{data}->[0];
-  $json = viewerDeleteToken("/api/history/$item->{id}?index=$item->{index}", $token);
+  $json = multiDeleteToken("/api/history/$item->{id}?cluster=test", $token);
+  is($json->{i18n}, "api.history.deletedSuccessfully", "multi delete i18n");
+  esGet("/_refresh");
+  $json = viewerDeleteToken("/api/history/$item->{id}", $token);
+  is($json->{i18n}, "api.history.notFound", "deleted item is not found");
 
 # Delete Users
     $json = viewerDeleteToken("/api/user/historytest1", $token);
-    sleep(1);
     esGet("/_refresh");
     esGet("/_flush");
 
+    nextSecond();
     $json = viewerDeleteToken("/api/user/sac-historytest3", $token);
-    sleep(1);
+    waitForHistory("/api/histories?arkimeRegressionUser=anonymous&api=/api/user/", sub { $_[0]->{recordsFiltered} >= 2 });
     esGet("/_refresh");
     esGet("/_flush");
 
-# Check history for delete
-    $json = viewerGet("/api/histories?arkimeRegressionUser=anonymous&sortField=timestamp&desc=true");
+# Deleting a history item is itself history
+    $json = viewerGet("/api/histories?arkimeRegressionUser=anonymous&api=/api/history/");
+    cmp_ok ($json->{recordsFiltered}, '>=', 1, "History delete: logged");
+    is ($json->{data}->[0]->{method}, "DELETE", "History delete: method");
+
+# Check history for delete, the history deletes above are anonymous too
+    $json = viewerGet("/api/histories?arkimeRegressionUser=anonymous&api=/api/user/&sortField=timestamp&desc=true");
     is ($json->{recordsFiltered}, 2, "Delete: recordsFiltered");
     $item = $json->{data}->[0];
     is ($item->{api}, "/api/user/sac-historytest3", "Delete: api");
@@ -225,7 +308,7 @@ my ($url) = @_;
     my $viewId = $json->{view}->{id};
 
     viewerGet("/sessions.json?date=-1&view=historyview&expression=" . uri_escape("file=$pwd/socks-https-example.pcap||file=$pwd/dns-mx.pcap"));
-    sleep(2);
+    waitForNewestSessions(sub { $_[0]->{view}->{name} eq "historyview" });
     esGet("/_flush");
     esGet("/_refresh");
 
@@ -233,13 +316,16 @@ my ($url) = @_;
     $item = $json->{data}->[0];
     is ($item->{view}->{name}, "historyview", "View: history has view name");
     is ($item->{view}->{expression}, "tags == domainwise", "View: history has view expression");
+    is (hexp("view == historyview && view.expression == \"tags == domainwise\"", "userId=anonymous&api=sessions")->{recordsFiltered}, 1, "View: expression finds the view");
+    is (hexp("view == *VIEW*", "userId=anonymous&api=sessions")->{recordsFiltered}, 1, "View: expression contains the view name");
 
     $json = viewerDeleteToken("/api/view/$viewId", $token);
     is ($json->{success}, 1, "View: deleted");
 
 # A cluster in a POST body is still recorded in history
+    nextSecond();
     viewerPost("/api/sessions", '{"date":-1,"cluster":"nosuchcluster","expression":"file=' . $pwd . '/dns-mx.pcap"}');
-    sleep(2);
+    waitForNewestSessions(sub { $_[0]->{expression} eq "file=$pwd/dns-mx.pcap" });
     esGet("/_flush");
     esGet("/_refresh");
 
@@ -247,8 +333,9 @@ my ($url) = @_;
     is ($json->{data}->[0]->{expression}, "file=$pwd/dns-mx.pcap", "Cluster: body cluster is still recorded");
 
 # A time range wider than an integer is still recorded in history
+    nextSecond();
     viewerGet("/api/sessions?startTime=-2129218200&stopTime=2482597800&expression=" . uri_escape("file=$pwd/socks-https-example.pcap"));
-    sleep(2);
+    waitForNewestSessions(sub { $_[0]->{expression} eq "file=$pwd/socks-https-example.pcap" && $_[0]->{range} == 2147483647 });
     esGet("/_flush");
     esGet("/_refresh");
 
@@ -257,8 +344,9 @@ my ($url) = @_;
     is ($json->{data}->[0]->{range}, 2147483647, "Range: range is capped");
 
 # A reversed range below the integer minimum is still recorded in history
+    nextSecond();
     viewerGet("/api/sessions?startTime=2482597800&stopTime=-2129218200&expression=" . uri_escape("file=$pwd/dns-mx.pcap"));
-    sleep(2);
+    waitForNewestSessions(sub { $_[0]->{expression} eq "file=$pwd/dns-mx.pcap" && $_[0]->{range} == -2147483648 });
     esGet("/_flush");
     esGet("/_refresh");
 
@@ -267,8 +355,9 @@ my ($url) = @_;
     is ($json->{data}->[0]->{range}, -2147483648, "Range: reversed range is capped");
 
 # Date string times are resolved the same way the query resolves them
+    nextSecond();
     viewerGet("/api/sessions?startTime=2020-01-01&stopTime=2026-01-01&expression=" . uri_escape("file=$pwd/socks-https-example.pcap"));
-    sleep(2);
+    waitForNewestSessions(sub { $_[0]->{expression} eq "file=$pwd/socks-https-example.pcap" && $_[0]->{range} == 189388800 });
     esGet("/_flush");
     esGet("/_refresh");
 
@@ -277,8 +366,9 @@ my ($url) = @_;
     is ($json->{data}->[0]->{range}, 189388800, "Range: date string range is computed");
 
 # A numeric 0 startTime in a POST body is still a range
+    nextSecond();
     viewerPost("/api/sessions", '{"startTime":0,"stopTime":2482597800,"expression":"file=' . $pwd . '/dns-mx.pcap"}');
-    sleep(2);
+    waitForNewestSessions(sub { $_[0]->{expression} eq "file=$pwd/dns-mx.pcap" && $_[0]->{range} == 2147483647 });
     esGet("/_flush");
     esGet("/_refresh");
 
@@ -286,21 +376,38 @@ my ($url) = @_;
     is ($json->{data}->[0]->{expression}, "file=$pwd/dns-mx.pcap", "Range: body startTime 0 is still recorded");
     is ($json->{data}->[0]->{range}, 2147483647, "Range: body startTime 0 range is capped");
 
+# A dashboard's data call is the dashboard's row: uiPage arkime and the page's own
+# query, while the expression stays the one the call ran
+    nextSecond();
+    viewerPost("/api/spigraph", '{"date":-1,"exp":"node","size":1,"expression":"file=' . $pwd . '/dns-mx.pcap","dashboardPage":"dashboard=sys%3Aoverview&expression=port+%3D%3D+53&date=-1"}');
+    waitForHistory("/api/histories?userId=anonymous&api=spigraph&sortField=timestamp&desc=true", sub { $_[0]->{data}->[0] && $_[0]->{data}->[0]->{uiPage} eq "arkime" });
+    esGet("/_flush");
+    esGet("/_refresh");
+
+    $json = viewerGet("/api/histories?userId=anonymous&api=spigraph&sortField=timestamp&desc=true");
+    $item = $json->{data}->[0];
+    is ($item->{uiPage}, "arkime", "Dashboard: uiPage is the dashboard page");
+    is ($item->{query}, "dashboard=sys%3Aoverview&expression=port+%3D%3D+53&date=-1", "Dashboard: query is the page's");
+    is ($item->{expression}, "file=$pwd/dns-mx.pcap", "Dashboard: expression is the call's");
+    is ($item->{body}->{exp}, "node", "Dashboard: body has the call's params");
+    ok (!exists $item->{body}->{dashboardPage}, "Dashboard: body has no dashboardPage");
+
 # History rows can't be skipped by sending a value es would reject, a non-string
 # expression on a by-id route returns data without parsing it
     my $historyId = viewerGet("/api/sessions?date=-1&length=1")->{data}->[0]->{id};
     viewerGet("/api/session/$historyId?expression[a]=b");
-    sleep(2);
+    (my $historyIdPart = $historyId) =~ s/.*://;
+    waitForHistory("/api/histories?userId=anonymous&api=$historyIdPart", sub { $_[0]->{recordsFiltered} >= 1 });
     esGet("/_flush");
     esGet("/_refresh");
-    (my $historyIdPart = $historyId) =~ s/.*://;
     $json = viewerGet("/api/histories?userId=anonymous&api=$historyIdPart");
     is ($json->{data}->[0]->{api}, "/api/session/$historyId", "Reject: non-string expression is recorded");
     is ($json->{data}->[0]->{expression}, '{"a":"b"}', "Reject: non-string expression is stored as a string");
 
 # A value over the es keyword term limit, only possible in a POST body
+    nextSecond();
     viewerPost("/api/sessions", '{"date":-1,"length":1,"historylong":"' . ("x" x 40000) . '"}');
-    sleep(2);
+    waitForNewestSessions(sub { length($_[0]->{query}) == 8192 });
     esGet("/_flush");
     esGet("/_refresh");
     $json = viewerGet("/api/histories?userId=anonymous&api=sessions&sortField=timestamp&desc=true");

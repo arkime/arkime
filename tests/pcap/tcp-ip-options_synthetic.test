@@ -1,0 +1,1277 @@
+{
+ "sessions3" : [
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 0
+    },
+    "destination" : {
+     "bytes" : 94,
+     "ip" : "10.45.0.2",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 1,
+     "port" : 80
+    },
+    "dstOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "dstOuiCnt" : 1,
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1765100000000,
+    "ipProtocol" : 6,
+    "lastPacket" : 1765100000003,
+    "length" : 3,
+    "network" : {
+     "bytes" : 336,
+     "community_id" : "1:D4Y4URp6+CmIhHIdqHdwmEfmKfw=",
+     "packets" : 4
+    },
+    "node" : "test",
+    "packetLen" : [
+     110,
+     110,
+     110,
+     70
+    ],
+    "packetPos" : [
+     24,
+     134,
+     244,
+     354
+    ],
+    "packetRange" : {
+     "gte" : 1765100000000,
+     "lte" : 1765100000003
+    },
+    "protocol" : [
+     "tcp"
+    ],
+    "protocolCnt" : 1,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 242,
+     "ip" : "10.45.0.1",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 3,
+     "port" : 40001
+    },
+    "srcISNCnt" : 1,
+    "srcOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "srcOuiCnt" : 1,
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : false,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 0,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 0,
+     "psh" : 0,
+     "rst" : 1,
+     "srcZero" : 0,
+     "syn" : 2,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 1000
+    },
+    "totDataBytes" : 0
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 0
+    },
+    "destination" : {
+     "bytes" : 94,
+     "ip" : "10.45.0.2",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 1,
+     "port" : 80
+    },
+    "dstOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "dstOuiCnt" : 1,
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1765100001000,
+    "ipProtocol" : 6,
+    "lastPacket" : 1765100001002,
+    "length" : 2,
+    "network" : {
+     "bytes" : 242,
+     "community_id" : "1:C5x21PcCiJvy4QFdyWmECeMM9qQ=",
+     "packets" : 3
+    },
+    "node" : "test",
+    "packetLen" : [
+     110,
+     110,
+     70
+    ],
+    "packetPos" : [
+     424,
+     534,
+     644
+    ],
+    "packetRange" : {
+     "gte" : 1765100001000,
+     "lte" : 1765100001002
+    },
+    "protocol" : [
+     "tcp"
+    ],
+    "protocolCnt" : 1,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 148,
+     "ip" : "10.45.0.1",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 2,
+     "port" : 40002
+    },
+    "srcISNCnt" : 1,
+    "srcOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "srcOuiCnt" : 1,
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : false,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 0,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 0,
+     "psh" : 0,
+     "rst" : 1,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 2000
+    },
+    "totDataBytes" : 0
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 0
+    },
+    "destination" : {
+     "bytes" : 94,
+     "ip" : "10.45.0.2",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 1,
+     "port" : 80
+    },
+    "dstOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "dstOuiCnt" : 1,
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1765100002000,
+    "ipProtocol" : 6,
+    "lastPacket" : 1765100002002,
+    "length" : 2,
+    "network" : {
+     "bytes" : 242,
+     "community_id" : "1:BURLm0SYp/x4ZamOS1hY3lUZXPQ=",
+     "packets" : 3
+    },
+    "node" : "test",
+    "packetLen" : [
+     110,
+     110,
+     70
+    ],
+    "packetPos" : [
+     714,
+     824,
+     934
+    ],
+    "packetRange" : {
+     "gte" : 1765100002000,
+     "lte" : 1765100002002
+    },
+    "protocol" : [
+     "tcp"
+    ],
+    "protocolCnt" : 1,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 148,
+     "ip" : "10.45.0.1",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 2,
+     "port" : 40003
+    },
+    "srcISNCnt" : 1,
+    "srcOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "srcOuiCnt" : 1,
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : false,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 0,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 0,
+     "psh" : 0,
+     "rst" : 1,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 3000
+    },
+    "totDataBytes" : 0
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 0
+    },
+    "destination" : {
+     "bytes" : 54,
+     "ip" : "10.45.0.2",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 1,
+     "port" : 80
+    },
+    "dstOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "dstOuiCnt" : 1,
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1765100003000,
+    "ipProtocol" : 6,
+    "lastPacket" : 1765100003002,
+    "length" : 2,
+    "network" : {
+     "bytes" : 162,
+     "community_id" : "1:2a7lECPsENTL8xzW4UUaKsIfuXc=",
+     "packets" : 3
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     1004,
+     1074,
+     1144
+    ],
+    "packetRange" : {
+     "gte" : 1765100003000,
+     "lte" : 1765100003002
+    },
+    "protocol" : [
+     "tcp"
+    ],
+    "protocolCnt" : 1,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 108,
+     "ip" : "10.45.0.1",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 2,
+     "port" : 40004
+    },
+    "srcISNCnt" : 1,
+    "srcOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "srcOuiCnt" : 1,
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : false,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 0,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 0,
+     "psh" : 0,
+     "rst" : 1,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 4000
+    },
+    "totDataBytes" : 0
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 0
+    },
+    "destination" : {
+     "bytes" : 94,
+     "ip" : "10.45.0.2",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 1,
+     "port" : 80
+    },
+    "dstOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "dstOuiCnt" : 1,
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1765100004000,
+    "ipProtocol" : 6,
+    "lastPacket" : 1765100004002,
+    "length" : 2,
+    "network" : {
+     "bytes" : 242,
+     "community_id" : "1:oOvTi9+hhl2WUBolFKkedJ3sFK4=",
+     "packets" : 3
+    },
+    "node" : "test",
+    "packetLen" : [
+     110,
+     110,
+     70
+    ],
+    "packetPos" : [
+     1214,
+     1324,
+     1434
+    ],
+    "packetRange" : {
+     "gte" : 1765100004000,
+     "lte" : 1765100004002
+    },
+    "protocol" : [
+     "tcp"
+    ],
+    "protocolCnt" : 1,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 148,
+     "ip" : "10.45.0.1",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 2,
+     "port" : 40005
+    },
+    "srcISNCnt" : 1,
+    "srcOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "srcOuiCnt" : 1,
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : false,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 0,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 0,
+     "psh" : 0,
+     "rst" : 1,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 5000
+    },
+    "totDataBytes" : 0
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 0
+    },
+    "destination" : {
+     "bytes" : 94,
+     "ip" : "10.45.0.2",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 1,
+     "port" : 80
+    },
+    "dstOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "dstOuiCnt" : 1,
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1765100005000,
+    "ipProtocol" : 6,
+    "lastPacket" : 1765100005002,
+    "length" : 2,
+    "network" : {
+     "bytes" : 242,
+     "community_id" : "1:YC4MAVtGm90Fff7KSFEAIlI+KMY=",
+     "packets" : 3
+    },
+    "node" : "test",
+    "packetLen" : [
+     110,
+     110,
+     70
+    ],
+    "packetPos" : [
+     1504,
+     1614,
+     1724
+    ],
+    "packetRange" : {
+     "gte" : 1765100005000,
+     "lte" : 1765100005002
+    },
+    "protocol" : [
+     "tcp"
+    ],
+    "protocolCnt" : 1,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 148,
+     "ip" : "10.45.0.1",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 2,
+     "port" : 40006
+    },
+    "srcISNCnt" : 1,
+    "srcOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "srcOuiCnt" : 1,
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : false,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 0,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 0,
+     "psh" : 0,
+     "rst" : 1,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 6000
+    },
+    "totDataBytes" : 0
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 0
+    },
+    "destination" : {
+     "bytes" : 94,
+     "ip" : "10.45.0.2",
+     "mac" : [
+      "00:00:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 1,
+     "port" : 80
+    },
+    "dstOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "dstOuiCnt" : 1,
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1765100006001,
+    "ipProtocol" : 6,
+    "lastPacket" : 1765100006001,
+    "length" : 0,
+    "network" : {
+     "bytes" : 94,
+     "community_id" : "1:PF0kZkfz/Inoqqcuhb0K4Pf3Bnk=",
+     "packets" : 1
+    },
+    "node" : "test",
+    "packetLen" : [
+     110
+    ],
+    "packetPos" : [
+     1794
+    ],
+    "packetRange" : {
+     "gte" : 1765100006001,
+     "lte" : 1765100006001
+    },
+    "protocol" : [
+     "tcp"
+    ],
+    "protocolCnt" : 1,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 0,
+     "ip" : "10.45.0.1",
+     "mac" : [
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 0,
+     "port" : 40007
+    },
+    "srcOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "srcOuiCnt" : 1,
+    "tcpSynAckValidated" : false,
+    "tcpSynValidated" : false,
+    "tcpflags" : {
+     "ack" : 0,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 0,
+     "psh" : 0,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 0,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 11000
+    },
+    "totDataBytes" : 0
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 0
+    },
+    "destination" : {
+     "bytes" : 94,
+     "ip" : "10.45.0.3",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 1,
+     "port" : 80
+    },
+    "dstOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "dstOuiCnt" : 1,
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1765100007000,
+    "ipProtocol" : 6,
+    "lastPacket" : 1765100007002,
+    "length" : 2,
+    "network" : {
+     "bytes" : 202,
+     "community_id" : "1:j8cs0tI0iJb+yhVxB3OT8ksxYcc=",
+     "packets" : 3
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     110,
+     70
+    ],
+    "packetPos" : [
+     1904,
+     1974,
+     2084
+    ],
+    "packetRange" : {
+     "gte" : 1765100007000,
+     "lte" : 1765100007002
+    },
+    "protocol" : [
+     "tcp"
+    ],
+    "protocolCnt" : 1,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 108,
+     "ip" : "10.45.0.1",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 2,
+     "port" : 40008
+    },
+    "srcISNCnt" : 1,
+    "srcOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "srcOuiCnt" : 1,
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : false,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 0,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 0,
+     "psh" : 0,
+     "rst" : 1,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 8000
+    },
+    "totDataBytes" : 0
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 0
+    },
+    "destination" : {
+     "bytes" : 94,
+     "ip" : "10.45.0.4",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 1,
+     "port" : 80
+    },
+    "dstOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "dstOuiCnt" : 1,
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1765100008000,
+    "ipProtocol" : 6,
+    "lastPacket" : 1765100008002,
+    "length" : 2,
+    "network" : {
+     "bytes" : 242,
+     "community_id" : "1:s2rfPmYwk+cNq4vIbu1H2KNI9TM=",
+     "packets" : 3
+    },
+    "node" : "test",
+    "packetLen" : [
+     110,
+     110,
+     70
+    ],
+    "packetPos" : [
+     2154,
+     2264,
+     2374
+    ],
+    "packetRange" : {
+     "gte" : 1765100008000,
+     "lte" : 1765100008002
+    },
+    "protocol" : [
+     "tcp"
+    ],
+    "protocolCnt" : 1,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 148,
+     "ip" : "10.45.0.1",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 2,
+     "port" : 40009
+    },
+    "srcISNCnt" : 1,
+    "srcOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "srcOuiCnt" : 1,
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : false,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 0,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 0,
+     "psh" : 0,
+     "rst" : 1,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 9000
+    },
+    "totDataBytes" : 0
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 0
+    },
+    "destination" : {
+     "bytes" : 54,
+     "ip" : "10.45.0.5",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 1,
+     "port" : 80
+    },
+    "dstOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "dstOuiCnt" : 1,
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1765100009000,
+    "ipProtocol" : 6,
+    "lastPacket" : 1765100009003,
+    "length" : 3,
+    "network" : {
+     "bytes" : 296,
+     "community_id" : "1:3Wt0ERkM+QuP8jiK3l2a1l9/6I0=",
+     "packets" : 4
+    },
+    "node" : "test",
+    "packetLen" : [
+     110,
+     110,
+     70,
+     70
+    ],
+    "packetPos" : [
+     2444,
+     2554,
+     2664,
+     2734
+    ],
+    "packetRange" : {
+     "gte" : 1765100009000,
+     "lte" : 1765100009003
+    },
+    "protocol" : [
+     "tcp"
+    ],
+    "protocolCnt" : 1,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 242,
+     "ip" : "10.45.0.1",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 3,
+     "port" : 40010
+    },
+    "srcISNCnt" : 1,
+    "srcOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "srcOuiCnt" : 1,
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : false,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 0,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 0,
+     "psh" : 0,
+     "rst" : 1,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 2,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 10000
+    },
+    "totDataBytes" : 0
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 0
+    },
+    "destination" : {
+     "bytes" : 0,
+     "ip" : "10.45.0.5",
+     "mac" : [
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 0,
+     "port" : 80
+    },
+    "dstOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "dstOuiCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1765100010000,
+    "ipProtocol" : 6,
+    "lastPacket" : 1765100010002,
+    "length" : 2,
+    "network" : {
+     "bytes" : 242,
+     "community_id" : "1:wmTyUPK+Dx7oF1y+1v8L++UsrcM=",
+     "packets" : 3
+    },
+    "node" : "test",
+    "packetLen" : [
+     110,
+     110,
+     70
+    ],
+    "packetPos" : [
+     2804,
+     2914,
+     3024
+    ],
+    "packetRange" : {
+     "gte" : 1765100010000,
+     "lte" : 1765100010002
+    },
+    "protocol" : [
+     "tcp"
+    ],
+    "protocolCnt" : 1,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 242,
+     "ip" : "10.45.0.1",
+     "mac" : [
+      "00:00:00:00:00:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 40011
+    },
+    "srcISNCnt" : 1,
+    "srcOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "srcOuiCnt" : 1,
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : false,
+    "tcpSynValidated" : false,
+    "tcpflags" : {
+     "ack" : 0,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 0,
+     "psh" : 0,
+     "rst" : 1,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 11000
+    },
+    "totDataBytes" : 0
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 0
+    },
+    "destination" : {
+     "bytes" : 54,
+     "ip" : "10.45.0.6",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 1,
+     "port" : 80
+    },
+    "dstOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "dstOuiCnt" : 1,
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1765100011000,
+    "ipProtocol" : 6,
+    "lastPacket" : 1765100011003,
+    "length" : 3,
+    "network" : {
+     "bytes" : 216,
+     "community_id" : "1:beFZ2B65fRxCHa3HJeRmqJBchPk=",
+     "packets" : 4
+    },
+    "node" : "test",
+    "packetLen" : [
+     70,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     3094,
+     3164,
+     3234,
+     3304
+    ],
+    "packetRange" : {
+     "gte" : 1765100011000,
+     "lte" : 1765100011003
+    },
+    "protocol" : [
+     "tcp"
+    ],
+    "protocolCnt" : 1,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 162,
+     "ip" : "10.45.0.1",
+     "mac" : [
+      "00:00:00:00:00:01",
+      "00:00:00:00:00:02"
+     ],
+     "mac-cnt" : 2,
+     "packets" : 3,
+     "port" : 40012
+    },
+    "srcISNCnt" : 1,
+    "srcOui" : [
+     "Officially Xerox, but 0:0:0:0:0:0 is more common"
+    ],
+    "srcOuiCnt" : 1,
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : false,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 0,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 0,
+     "psh" : 0,
+     "rst" : 1,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 2,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 14999,
+     "src" : 12000
+    },
+    "totDataBytes" : 0
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  }
+ ]
+}
+

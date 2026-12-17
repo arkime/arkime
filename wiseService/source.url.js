@@ -7,6 +7,7 @@
  */
 'use strict';
 
+const WISESource = require('./wiseSource.js');
 const SimpleSource = require('./simpleSource.js');
 const axios = require('axios');
 const RE2 = require('re2');
@@ -14,7 +15,7 @@ const RE2 = require('re2');
 class URLSource extends SimpleSource {
 // ----------------------------------------------------------------------------
   constructor (api, section) {
-    super(api, section, { reload: true });
+    super(api, section, { reload: true, tlsSettings: true });
     this.url = api.getConfig(section, 'url');
     this.urlScrapeRedirect = api.getConfig(section, 'urlScrapeRedirect');
     if (this.urlScrapeRedirect) {
@@ -51,11 +52,11 @@ class URLSource extends SimpleSource {
 
   // ----------------------------------------------------------------------------
   simpleSourceLoad (cb) {
-    if (!this.url) {
+    if (!this.url || this.tlsOptions === undefined) { // no url or bad TLS settings, both logged at startup
       return;
     }
 
-    axios.get(this.url, { headers: this.headers, transformResponse: x => x })
+    axios.get(this.url, { headers: this.headers, ...this.axiosTls, transformResponse: x => x })
       .then((response) => {
         console.log(this.url, response.status);
         if (response.status !== 200) {
@@ -68,7 +69,16 @@ class URLSource extends SimpleSource {
           }
 
           const url = `${this.urlScrapePrefix}${match[0]}${this.urlScrapeSuffix}`;
-          axios.get(url, { headers: this.headers, transformResponse: x => x })
+          // the section's caTrustFile and client cert are for the configured url, a
+          // scraped url on another host gets the default agent and system CAs, and
+          // the headers, which can hold an Authorization, only go to the configured url
+          let sameOrigin;
+          try {
+            sameOrigin = new URL(url).origin === new URL(this.url).origin;
+          } catch (err) {
+            return cb(`URL Scrape found a bad url: ${err.message}`);
+          }
+          axios.get(url, { headers: sameOrigin ? this.headers : {}, ...(sameOrigin ? this.axiosTls : {}), transformResponse: x => x })
             .then((subResponse) => {
               return cb(null, subResponse.data);
             }).catch((subError) => {
@@ -99,12 +109,13 @@ exports.initSource = function (api) {
       { name: 'column', required: false, help: 'The numerical column number to use as the key', regex: '^[0-9]*$', ifField: 'format', ifValue: 'csv' },
       { name: 'arrayPath', required: false, help: "The path of where to find the array, if the json result isn't an array", ifField: 'format', ifValue: ['jsonl', 'json'] },
       { name: 'keyPath', required: true, help: 'The path of what field to use as the key', ifField: 'format', ifValue: ['jsonl', 'json'] },
-      { name: 'url', required: true, help: 'The URL to load' },
-      { name: 'urlScrapeRedirect', required: false, help: 'If set this is a regex to match against the results of URL to find the url with the real data' },
-      { name: 'urlScrapePrefix', required: false, help: 'If set, prefix the results of urlScrapeRedirect with this value' },
-      { name: 'urlScrapeSuffix', required: false, help: 'If set, add this value as the suffix to the results of urlScrapeRedirect' },
+      { name: 'url', kind: 'url', required: true, help: 'The URL to load' },
+      { name: 'urlScrapeRedirect', kind: 'urlPart', required: false, help: 'If set this is a regex to match against the results of URL to find the url with the real data' },
+      { name: 'urlScrapePrefix', kind: 'urlPart', required: false, help: 'If set, prefix the results of urlScrapeRedirect with this value' },
+      { name: 'urlScrapeSuffix', kind: 'urlPart', required: false, help: 'If set, add this value as the suffix to the results of urlScrapeRedirect' },
       { name: 'reload', required: false, help: 'How often in minutes to refresh the file, or -1 (default) to never refresh it' },
-      { name: 'headers', required: false, multiline: ';', help: 'List of headers to send in the URL request' }
+      { name: 'headers', required: false, multiline: ';', password: true, help: 'List of headers to send in the URL request, hidden on the config page since they often hold API keys' },
+      ...WISESource.tlsConfigFields
     ]
   });
 

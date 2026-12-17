@@ -1,0 +1,1031 @@
+{
+ "sessions3" : [
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 499
+    },
+    "destination" : {
+     "bytes" : 361,
+     "ip" : "10.9.91.2",
+     "mac" : [
+      "02:aa:00:00:5b:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 4,
+     "port" : 80
+    },
+    "dstPayload8" : "485454502f312e31",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1765100000000,
+    "http" : {
+     "clientVersion" : [
+      "1.1"
+     ],
+     "clientVersionCnt" : 1,
+     "host" : [
+      "iis.example"
+     ],
+     "hostCnt" : 1,
+     "method" : [
+      "GET"
+     ],
+     "method-GET" : 1,
+     "methodCnt" : 1,
+     "path" : [
+      "/(X(1)S(arkimetest))/%E2%80%9Cx%E2%80%A8ARKIME-TEST-NOT-CODE%E2%80%A8%23/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/.../.../Windows/WinSxS/x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15920.100_none_test1/default.aspx/b/.."
+     ],
+     "pathCnt" : 1,
+     "requestBodyLen" : [
+      0
+     ],
+     "requestBodyLenCnt" : 1,
+     "requestHeader" : [
+      "host",
+      "user-agent"
+     ],
+     "requestHeaderCnt" : 2,
+     "responseBodyLen" : [
+      0
+     ],
+     "responseBodyLenCnt" : 1,
+     "responseHeader" : [
+      "content-length",
+      "server",
+      "x-aspnet-version",
+      "x-marker",
+      "x-powered-by"
+     ],
+     "responseHeaderCnt" : 5,
+     "responseHeaderField" : [
+      "content-length",
+      "server",
+      "x-aspnet-version",
+      "x-marker",
+      "x-powered-by"
+     ],
+     "responseHeaderValue" : [
+      "0",
+      "4.0.30319",
+      "arkime-test",
+      "asp.net",
+      "microsoft-iis/10.0"
+     ],
+     "responseHeaderValueCnt" : 5,
+     "serverVersion" : [
+      "1.1"
+     ],
+     "serverVersionCnt" : 1,
+     "statuscode" : [
+      200
+     ],
+     "statuscodeCnt" : 1,
+     "uri" : [
+      "iis.example/(X(1)S(arkimetest))/%E2%80%9Cx%E2%80%A8ARKIME-TEST-NOT-CODE%E2%80%A8%23/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/.../.../Windows/WinSxS/x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15920.100_none_test1/default.aspx/b/..?%5C..%5C..%5Cc"
+     ],
+     "uriCnt" : 1,
+     "useragent" : [
+      "Mozilla/5.0"
+     ],
+     "useragentCnt" : 1
+    },
+    "initRTT" : 1,
+    "ipProtocol" : 6,
+    "lastPacket" : 1765100000008,
+    "length" : 8,
+    "network" : {
+     "bytes" : 1188,
+     "community_id" : "1:l98TJUrRTkHXudRn4HgFGJcJRck=",
+     "packets" : 10
+    },
+    "node" : "test",
+    "packetLen" : [
+     74,
+     74,
+     70,
+     569,
+     70,
+     211,
+     70,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     24,
+     98,
+     172,
+     242,
+     811,
+     881,
+     1092,
+     1162,
+     1232,
+     1302
+    ],
+    "packetRange" : {
+     "gte" : 1765100000000,
+     "lte" : 1765100000008
+    },
+    "protocol" : [
+     "http",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 141
+    },
+    "source" : {
+     "bytes" : 827,
+     "ip" : "10.9.91.1",
+     "mac" : [
+      "02:aa:00:00:5b:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 50200
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "474554202f285828",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 4,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 2,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 65536
+    },
+    "totDataBytes" : 640
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 129
+    },
+    "destination" : {
+     "bytes" : 357,
+     "ip" : "10.9.91.2",
+     "mac" : [
+      "02:aa:00:00:5b:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 4,
+     "port" : 80
+    },
+    "dstPayload8" : "485454502f312e31",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1765100001000,
+    "http" : {
+     "clientVersion" : [
+      "1.1"
+     ],
+     "clientVersionCnt" : 1,
+     "host" : [
+      "iis.example"
+     ],
+     "hostCnt" : 1,
+     "method" : [
+      "GET"
+     ],
+     "method-GET" : 1,
+     "methodCnt" : 1,
+     "path" : [
+      "/app/report.aspx/%25EF%25BC%2582x%25E2%2580%25A9ARKIME-TEST-NOT-CODE"
+     ],
+     "pathCnt" : 1,
+     "requestBodyLen" : [
+      0
+     ],
+     "requestBodyLenCnt" : 1,
+     "requestHeader" : [
+      "host",
+      "user-agent"
+     ],
+     "requestHeaderCnt" : 2,
+     "responseBodyLen" : [
+      0
+     ],
+     "responseBodyLenCnt" : 1,
+     "responseHeader" : [
+      "content-length",
+      "server",
+      "x-aspnet-version",
+      "x-powered-by"
+     ],
+     "responseHeaderCnt" : 4,
+     "responseHeaderField" : [
+      "content-length",
+      "server",
+      "x-aspnet-version",
+      "x-powered-by"
+     ],
+     "responseHeaderValue" : [
+      "0",
+      "4.0.30319",
+      "asp.net",
+      "microsoft-iis/10.0"
+     ],
+     "responseHeaderValueCnt" : 4,
+     "serverVersion" : [
+      "1.1"
+     ],
+     "serverVersionCnt" : 1,
+     "statuscode" : [
+      500
+     ],
+     "statuscodeCnt" : 1,
+     "uri" : [
+      "iis.example/app/report.aspx/%25EF%25BC%2582x%25E2%2580%25A9ARKIME-TEST-NOT-CODE"
+     ],
+     "uriCnt" : 1,
+     "useragent" : [
+      "Mozilla/5.0"
+     ],
+     "useragentCnt" : 1
+    },
+    "initRTT" : 1,
+    "ipProtocol" : 6,
+    "lastPacket" : 1765100001008,
+    "length" : 8,
+    "network" : {
+     "bytes" : 814,
+     "community_id" : "1:PkDDtIwKbV5AUVfeuuXhgo+q1Qo=",
+     "packets" : 10
+    },
+    "node" : "test",
+    "packetLen" : [
+     74,
+     74,
+     70,
+     199,
+     70,
+     207,
+     70,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     1372,
+     1446,
+     1520,
+     1590,
+     1789,
+     1859,
+     2066,
+     2136,
+     2206,
+     2276
+    ],
+    "packetRange" : {
+     "gte" : 1765100001000,
+     "lte" : 1765100001008
+    },
+    "protocol" : [
+     "http",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 137
+    },
+    "source" : {
+     "bytes" : 457,
+     "ip" : "10.9.91.1",
+     "mac" : [
+      "02:aa:00:00:5b:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 50201
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "474554202f617070",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 4,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 2,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 65536
+    },
+    "totDataBytes" : 266
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 1374
+    },
+    "destination" : {
+     "bytes" : 804,
+     "ip" : "10.9.91.2",
+     "mac" : [
+      "02:aa:00:00:5b:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 8,
+     "port" : 80
+    },
+    "dstPayload8" : "485454502f312e31",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1765100002000,
+    "http" : {
+     "clientVersion" : [
+      "1.1"
+     ],
+     "clientVersionCnt" : 1,
+     "host" : [
+      "iis.example"
+     ],
+     "hostCnt" : 1,
+     "method" : [
+      "GET"
+     ],
+     "method-GET" : 3,
+     "methodCnt" : 1,
+     "path" : [
+      "/(X(1)S(arkimetest))/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/.../.../Windows/WinSxS/x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15920.100_none_test2/default.aspx/b/..",
+      "/(X(1)S(arkimetest))/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/.../.../Windows/WinSxS/x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15920.100_none_test3/default.aspx/b/..",
+      "/(X(1)S(arkimetest))/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/.../.../Windows/WinSxS/x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15920.100_none_test4/default.aspx/b/.."
+     ],
+     "pathCnt" : 3,
+     "requestBodyLen" : [
+      0
+     ],
+     "requestBodyLenCnt" : 1,
+     "requestHeader" : [
+      "host",
+      "user-agent"
+     ],
+     "requestHeaderCnt" : 2,
+     "responseBodyLen" : [
+      0
+     ],
+     "responseBodyLenCnt" : 1,
+     "responseHeader" : [
+      "content-length",
+      "server",
+      "x-aspnet-version",
+      "x-powered-by"
+     ],
+     "responseHeaderCnt" : 4,
+     "responseHeaderField" : [
+      "content-length",
+      "content-length",
+      "content-length",
+      "server",
+      "server",
+      "server",
+      "x-aspnet-version",
+      "x-aspnet-version",
+      "x-aspnet-version",
+      "x-powered-by",
+      "x-powered-by",
+      "x-powered-by"
+     ],
+     "responseHeaderValue" : [
+      "0",
+      "0",
+      "0",
+      "4.0.30319",
+      "4.0.30319",
+      "4.0.30319",
+      "asp.net",
+      "asp.net",
+      "asp.net",
+      "microsoft-iis/10.0",
+      "microsoft-iis/10.0",
+      "microsoft-iis/10.0"
+     ],
+     "responseHeaderValueCnt" : 12,
+     "serverVersion" : [
+      "1.1"
+     ],
+     "serverVersionCnt" : 1,
+     "statuscode" : [
+      200,
+      404
+     ],
+     "statuscodeCnt" : 2,
+     "uri" : [
+      "iis.example/(X(1)S(arkimetest))/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/.../.../Windows/WinSxS/x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15920.100_none_test2/default.aspx/b/..?%5C..%5C..%5Cc",
+      "iis.example/(X(1)S(arkimetest))/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/.../.../Windows/WinSxS/x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15920.100_none_test3/default.aspx/b/..?%5C..%5C..%5Cc",
+      "iis.example/(X(1)S(arkimetest))/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/.../.../Windows/WinSxS/x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15920.100_none_test4/default.aspx/b/..?%5C..%5C..%5Cc"
+     ],
+     "uriCnt" : 3,
+     "useragent" : [
+      "Mozilla/5.0 (NemesIIS)"
+     ],
+     "useragentCnt" : 1
+    },
+    "initRTT" : 1,
+    "ipProtocol" : 6,
+    "lastPacket" : 1765100002016,
+    "length" : 16,
+    "network" : {
+     "bytes" : 2722,
+     "community_id" : "1:R73h92LZhJ2LXcD3OS+s2UK5c4k=",
+     "packets" : 18
+    },
+    "node" : "test",
+    "packetLen" : [
+     74,
+     74,
+     70,
+     528,
+     70,
+     195,
+     70,
+     528,
+     70,
+     195,
+     70,
+     528,
+     70,
+     188,
+     70,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     2346,
+     2420,
+     2494,
+     2564,
+     3092,
+     3162,
+     3357,
+     3427,
+     3955,
+     4025,
+     4220,
+     4290,
+     4818,
+     4888,
+     5076,
+     5146,
+     5216,
+     5286
+    ],
+    "packetRange" : {
+     "gte" : 1765100002000,
+     "lte" : 1765100002016
+    },
+    "protocol" : [
+     "http",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 368
+    },
+    "source" : {
+     "bytes" : 1918,
+     "ip" : "10.9.91.1",
+     "mac" : [
+      "02:aa:00:00:5b:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 10,
+     "port" : 50202
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "474554202f285828",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 8,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 6,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 65536
+    },
+    "totDataBytes" : 1742
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 388
+    },
+    "destination" : {
+     "bytes" : 1030,
+     "ip" : "10.9.91.2",
+     "mac" : [
+      "02:aa:00:00:5b:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 10,
+     "port" : 80
+    },
+    "dstPayload8" : "485454502f312e31",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1765100003000,
+    "http" : {
+     "clientVersion" : [
+      "1.1"
+     ],
+     "clientVersionCnt" : 1,
+     "host" : [
+      "iis.example"
+     ],
+     "hostCnt" : 1,
+     "method" : [
+      "GET"
+     ],
+     "method-GET" : 4,
+     "methodCnt" : 1,
+     "path" : [
+      "/(S(abc123xyz))/default.aspx",
+      "/blog/%E2%80%9Chello%E2%80%9D",
+      "/notes/a%E2%80%A8b%E2%80%9C",
+      "/scripts/...%5C.%5C...%5C.%5Cwinnt%5Csystem32%5Cipconfig.exe"
+     ],
+     "pathCnt" : 4,
+     "requestBodyLen" : [
+      0
+     ],
+     "requestBodyLenCnt" : 1,
+     "requestHeader" : [
+      "host",
+      "user-agent"
+     ],
+     "requestHeaderCnt" : 2,
+     "responseBodyLen" : [
+      0
+     ],
+     "responseBodyLenCnt" : 1,
+     "responseHeader" : [
+      "content-length",
+      "server",
+      "x-aspnet-version",
+      "x-powered-by"
+     ],
+     "responseHeaderCnt" : 4,
+     "responseHeaderField" : [
+      "content-length",
+      "content-length",
+      "content-length",
+      "content-length",
+      "server",
+      "server",
+      "server",
+      "server",
+      "x-aspnet-version",
+      "x-aspnet-version",
+      "x-aspnet-version",
+      "x-aspnet-version",
+      "x-powered-by",
+      "x-powered-by",
+      "x-powered-by",
+      "x-powered-by"
+     ],
+     "responseHeaderValue" : [
+      "0",
+      "0",
+      "0",
+      "0",
+      "4.0.30319",
+      "4.0.30319",
+      "4.0.30319",
+      "4.0.30319",
+      "asp.net",
+      "asp.net",
+      "asp.net",
+      "asp.net",
+      "microsoft-iis/10.0",
+      "microsoft-iis/10.0",
+      "microsoft-iis/10.0",
+      "microsoft-iis/10.0"
+     ],
+     "responseHeaderValueCnt" : 16,
+     "serverVersion" : [
+      "1.1"
+     ],
+     "serverVersionCnt" : 1,
+     "statuscode" : [
+      200,
+      404
+     ],
+     "statuscodeCnt" : 2,
+     "uri" : [
+      "iis.example/(S(abc123xyz))/default.aspx",
+      "iis.example/blog/%E2%80%9Chello%E2%80%9D",
+      "iis.example/notes/a%E2%80%A8b%E2%80%9C",
+      "iis.example/scripts/...%5C.%5C...%5C.%5Cwinnt%5Csystem32%5Cipconfig.exe"
+     ],
+     "uriCnt" : 4,
+     "useragent" : [
+      "Mozilla/5.0"
+     ],
+     "useragentCnt" : 1
+    },
+    "initRTT" : 1,
+    "ipProtocol" : 6,
+    "lastPacket" : 1765100003020,
+    "length" : 20,
+    "network" : {
+     "bytes" : 2070,
+     "community_id" : "1:O1LheuiGsbrM8CWeZ+nVMLbEs1E=",
+     "packets" : 22
+    },
+    "node" : "test",
+    "packetLen" : [
+     74,
+     74,
+     70,
+     160,
+     70,
+     188,
+     70,
+     159,
+     70,
+     188,
+     70,
+     158,
+     70,
+     195,
+     70,
+     191,
+     70,
+     195,
+     70,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     5356,
+     5430,
+     5504,
+     5574,
+     5734,
+     5804,
+     5992,
+     6062,
+     6221,
+     6291,
+     6479,
+     6549,
+     6707,
+     6777,
+     6972,
+     7042,
+     7233,
+     7303,
+     7498,
+     7568,
+     7638,
+     7708
+    ],
+    "packetRange" : {
+     "gte" : 1765100003000,
+     "lte" : 1765100003020
+    },
+    "protocol" : [
+     "http",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 486
+    },
+    "source" : {
+     "bytes" : 1040,
+     "ip" : "10.9.91.1",
+     "mac" : [
+      "02:aa:00:00:5b:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 12,
+     "port" : 50203
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "474554202f626c6f",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 10,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 8,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 65536
+    },
+    "totDataBytes" : 874
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 117
+    },
+    "destination" : {
+     "bytes" : 357,
+     "ip" : "192.0.2.80",
+     "mac" : [
+      "02:aa:00:00:5b:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 4,
+     "port" : 80
+    },
+    "dstPayload8" : "485454502f312e31",
+    "dstRIR" : "ARIN",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1765100004000,
+    "http" : {
+     "clientVersion" : [
+      "1.1"
+     ],
+     "clientVersionCnt" : 1,
+     "host" : [
+      "iis.example"
+     ],
+     "hostCnt" : 1,
+     "method" : [
+      "GET"
+     ],
+     "method-GET" : 1,
+     "methodCnt" : 1,
+     "path" : [
+      "/app/report.aspx/%E2%80%9Cx%E2%80%A8ARKIME-TEST-NOT-CODE"
+     ],
+     "pathCnt" : 1,
+     "requestBodyLen" : [
+      0
+     ],
+     "requestBodyLenCnt" : 1,
+     "requestHeader" : [
+      "host",
+      "user-agent"
+     ],
+     "requestHeaderCnt" : 2,
+     "responseBodyLen" : [
+      0
+     ],
+     "responseBodyLenCnt" : 1,
+     "responseHeader" : [
+      "content-length",
+      "server",
+      "x-aspnet-version",
+      "x-powered-by"
+     ],
+     "responseHeaderCnt" : 4,
+     "responseHeaderField" : [
+      "content-length",
+      "server",
+      "x-aspnet-version",
+      "x-powered-by"
+     ],
+     "responseHeaderValue" : [
+      "0",
+      "4.0.30319",
+      "asp.net",
+      "microsoft-iis/10.0"
+     ],
+     "responseHeaderValueCnt" : 4,
+     "serverVersion" : [
+      "1.1"
+     ],
+     "serverVersionCnt" : 1,
+     "statuscode" : [
+      500
+     ],
+     "statuscodeCnt" : 1,
+     "uri" : [
+      "iis.example/app/report.aspx/%E2%80%9Cx%E2%80%A8ARKIME-TEST-NOT-CODE"
+     ],
+     "uriCnt" : 1,
+     "useragent" : [
+      "Mozilla/5.0"
+     ],
+     "useragentCnt" : 1
+    },
+    "initRTT" : 1,
+    "ipProtocol" : 6,
+    "lastPacket" : 1765100004008,
+    "length" : 8,
+    "network" : {
+     "bytes" : 802,
+     "community_id" : "1:qj3lDRaCfYscNJSYTEfymcw/E6Q=",
+     "packets" : 10
+    },
+    "node" : "test",
+    "packetLen" : [
+     74,
+     74,
+     70,
+     187,
+     70,
+     207,
+     70,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     7778,
+     7852,
+     7926,
+     7996,
+     8183,
+     8253,
+     8460,
+     8530,
+     8600,
+     8670
+    ],
+    "packetRange" : {
+     "gte" : 1765100004000,
+     "lte" : 1765100004008
+    },
+    "protocol" : [
+     "http",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 137
+    },
+    "source" : {
+     "bytes" : 445,
+     "ip" : "10.9.91.1",
+     "mac" : [
+      "02:aa:00:00:5b:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 6,
+     "port" : 50204
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "474554202f617070",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 4,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 2,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 65536
+    },
+    "totDataBytes" : 254
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  }
+ ]
+}
+

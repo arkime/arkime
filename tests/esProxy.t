@@ -1,5 +1,5 @@
 # ESProxy
-use Test::More tests => 410;
+use Test::More tests => 461;
 use ArkimeTest;
 use Cwd;
 use URI::Escape;
@@ -441,10 +441,11 @@ my $session_params = "rest_total_hits_as_int=true";
 my $entire_params = "preference=primaries&ignore_unavailable=true&rest_total_hits_as_int=true";
 foreach my $test (
     ["tests_sessions3-2024/_search?$session_params", $search_ids, 200, "sessions search by id allowed"],
-    ["tests_sessions2-2024%2Ctests_sessions3-2024/_search?$session_params", $search_ids, 200, "sessions search by id in sessions2 and sessions3 allowed"],
+    ["tests_sessions2-2024%2Ctests_sessions3-2024/_search?$session_params", $search_ids, 200, "older sensor viewers sessions search by id in sessions2 and sessions3 allowed"],
     ["partial-tests_sessions3-2024/_search?$session_params", $search_ids, 200, "sessions search by id in partial index allowed"],
-    ["tests_sessions2-*%2Ctests_sessions3-*/_search?$entire_params", $search_entire, 200, "sessions search by rootId across all sessions allowed"],
-    ["tests_sessions2-*%2Ctests_sessions3-*/_search?$entire_params&max_concurrent_shard_requests=5", $search_entire, 200, "sessions search by rootId with max_concurrent_shard_requests allowed"],
+    ["tests_sessions3-*/_search?$entire_params", $search_entire, 200, "sessions search by rootId across all sessions allowed"],
+    ["tests_sessions3-*/_search?$entire_params&max_concurrent_shard_requests=5", $search_entire, 200, "sessions search by rootId with max_concurrent_shard_requests allowed"],
+    ["tests_sessions2-*%2Ctests_sessions3-*/_search?$entire_params", $search_entire, 200, "older sensor viewers sessions search by rootId allowed"],
     ["tests_sessions3-2024,tests_users/_search", $search_ids, 400, "sessions search with non sessions index rejected"],
     ["tests_sessions3-2024%2Ctests_users/_search", $search_ids, 400, "sessions search with encoded non sessions index rejected"],
     ["tests_sessions3-2024%252Ctests_users/_search", $search_ids, 400, "sessions search with double encoded comma rejected"],
@@ -454,7 +455,7 @@ foreach my $test (
     ["tests_sessions3-2024/_search", $search_ids_aggs, 400, "sessions search by id with aggs rejected"],
     ["tests_sessions3-2024/_search", $search_ids_two, 400, "sessions search by id with extra query clause rejected"],
     ["tests_sessions3-2024/_search", $search_ids_profile, 400, "sessions search by id with non boolean profile rejected"],
-    ["tests_sessions2-*%2Ctests_sessions3-*/_search?$entire_params", $search_entire_profile, 400, "sessions search by rootId with non boolean profile rejected"],
+    ["tests_sessions3-*/_search?$entire_params", $search_entire_profile, 400, "sessions search by rootId with non boolean profile rejected"],
 ) {
     my ($path, $body, $code, $name) = @$test;
     $req = HTTP::Request->new('POST', "http://test:test\@$ArkimeTest::host:7200/$path");
@@ -687,7 +688,10 @@ is (filesSearch("test", '{"size":1,"query":{"bool":{"filter":[{"terms":{"node":[
 is (filesSearch("esproxyhost", '{"size":1,"query":{"bool":{"filter":[{"terms":{"node":["esproxyhost","test"]}}]}}}'), 400, "files search for a node on another host rejected");
 is (filesSearch("esproxyhost", '{"size":1,"query":{"bool":{"filter":[{"terms":{"node":["esproxyhost"]}}]}}}'), 200, "files search for own node with host allowed");
 # The exact body the viewer's expiry sends
-is (filesSearch("test", to_json(viewerGet("/regressionTests/expireQuery?nodes=test&dirs=/x,/y/"))), 200, "files search real expiry query allowed");
+SKIP: {
+    skip "a non-ES cluster db has no ES expiry query", 1 if $ArkimeTest::clusterDbNonES;
+    is (filesSearch("test", to_json(viewerGet("/regressionTests/expireQuery?nodes=test&dirs=/x,/y/"))), 200, "files search real expiry query allowed");
+}
 # Older sensor viewers always send profile false
 is (filesSearch("test", '{"size":1,"query":{"bool":{"filter":[{"terms":{"node":["test"]}}]}},"profile":false}'), 200, "files search with profile false allowed");
 is (filesSearch("test", '{"size":1,"query":{"bool":{"filter":[{"terms":{"node":["test"]}}]}},"profile":true}'), 200, "files search with profile true allowed");
@@ -719,14 +723,17 @@ unlike ($response->content, qr/"hits"/, "GET fields _search with ; smuggled q no
 # POST - exact path compare; capture writes its stats doc with an external
 # version that it bumps from the current one, so do the same and re-post the
 # existing source to leave the doc unchanged
-$response = $ArkimeTest::userAgent->get("http://test:test\@$ArkimeTest::host:7200/tests_stats/_doc/test");
-is ($response->code, 200, "GET stats doc allowed");
-my $stats = from_json($response->content);
-$req = HTTP::Request->new('POST', "http://test:test\@$ArkimeTest::host:7200/tests_stats/_doc/test?version_type=external&version=" . ($stats->{_version} + 1));
-$req->header('Content-Type' => 'application/json');
-$req->content(to_json($stats->{_source}));
-$response = $ArkimeTest::userAgent->request($req);
-is ($response->code, 200, "POST stats doc with version query allowed");
+SKIP: {
+    skip "a non-ES cluster db keeps the stats doc out of ES", 2 if $ArkimeTest::clusterDbNonES;
+    $response = $ArkimeTest::userAgent->get("http://test:test\@$ArkimeTest::host:7200/tests_stats/_doc/test");
+    is ($response->code, 200, "GET stats doc allowed");
+    my $stats = from_json($response->content);
+    $req = HTTP::Request->new('POST', "http://test:test\@$ArkimeTest::host:7200/tests_stats/_doc/test?version_type=external&version=" . ($stats->{_version} + 1));
+    $req->header('Content-Type' => 'application/json');
+    $req->content(to_json($stats->{_source}));
+    $response = $ArkimeTest::userAgent->request($req);
+    is ($response->code, 200, "POST stats doc with version query allowed");
+}
 
 # A sensor with host set can only put that hostname in its stats doc, viewers
 # use it to decide which nodes are on their host
@@ -912,8 +919,8 @@ $response = $ArkimeTest::userAgent->request($req);
 is ($response->code, 400, "POST files update changing node rejected");
 is ($response->content, "Not authorized for API");
 
-# Viewers trust name, indexFilename and locked when reading and expiring the file
-foreach my $field ('"name": "/opt/arkime/raw/../../../tmp/esProxy-x"', '"indexFilename": "/tmp/esProxy-x"', '"locked": 0') {
+# Viewers trust name, indexFilename, locked, scheme and extra when reading and expiring the file
+foreach my $field ('"name": "/opt/arkime/raw/../../../tmp/esProxy-x"', '"indexFilename": "/tmp/esProxy-x"', '"locked": 0', '"scheme": "s3"', '"extra": {"bucket": "esProxy-x"}') {
   $req = HTTP::Request->new('POST', "http://test:test\@$ArkimeTest::host:7200/tests_files/_update/test-99999");
   $req->header('Content-Type' => 'application/json');
   $req->content(qq({"doc": {"filesize": 1234, $field}}));
@@ -1197,9 +1204,10 @@ is ($response->code, 400, "POST session update in multi-index expression rejecte
 # The sensor viewer's es client encodes the commas in index lists, these are its startup and not found retry calls
 foreach my $test (
     ["_nodes/stats/jvm%2Cprocess%2Cfs%2Cos%2Cindices%2Cthread_pool", 200, "GET nodes stats with encoded commas allowed"],
-    ["tests_sessions2-*%2Cpartial-tests_sessions3-*%2Ctests_sessions3-*/_alias", 200, "GET viewer sessions alias list allowed"],
+    ["partial-tests_sessions3-*%2Ctests_sessions3-*/_alias", 200, "GET viewer sessions alias list allowed"],
+    ["tests_sessions2-*%2Cpartial-tests_sessions3-*%2Ctests_sessions3-*/_alias", 200, "GET older sensor viewers sessions alias list allowed"],
     ["tests_sessions3-2024/_refresh", 200, "GET sessions index refresh allowed"],
-    ["tests_sessions2-2024%2Ctests_sessions3-2024/_refresh", 200, "GET sessions2 and sessions3 index refresh allowed"],
+    ["tests_sessions2-2024%2Ctests_sessions3-2024/_refresh", 200, "GET older sensor viewers sessions2 and sessions3 index refresh allowed"],
     ["tests_*/_refresh", 200, "GET capture exit refresh allowed"],
     ["tests_queries/_doc/primary-viewer", 200, "GET primary viewer doc allowed"],
     ["tests_queries/_doc/other", 400, "GET other queries doc rejected"],
@@ -1211,3 +1219,176 @@ foreach my $test (
     $response = $ArkimeTest::userAgent->get("http://test:test\@$ArkimeTest::host:7200/$path");
     is ($response->code, $code, $name);
 }
+
+# [tee] sessionsDbUrl, tests.pl points it at the teech_ prefix of the ClickHouse or dbPlugins sessions db
+SKIP: {
+    skip "sessions tee only with ClickHouse or dbPlugins sessions", 8 if (!$ArkimeTest::sessionsDbNonES);
+    # The teed docs whose _id is in ids, or with a tag, sorted by _id
+    my $teeDocs;
+    if ($ArkimeTest::sessionsDbCH) {
+        $ArkimeTest::sessionsDbUrl =~ m{^(clickhouses?|chttps?)://(.+)$};
+        my $chUrl = ($1 eq "clickhouses" || $1 eq "chttps" ? "https" : "http") . "://$2";
+        $teeDocs = sub {
+            my ($ids, $tag) = @_;
+            my $where = $ids ? "_id IN (" . join(",", map { "'$_'" } @$ids) . ")" : "has(fields.tags, '$tag')";
+            my $resp = $ArkimeTest::userAgent->post("$chUrl/?output_format_json_quote_64bit_integers=0", Content => "SELECT fields FROM arkime.teech_sessions3 WHERE $where ORDER BY _id FORMAT JSONEachRow", "Content-Type" => "text/plain;charset=UTF-8");
+            return [map { from_json($_)->{fields} } grep { $_ ne "" } split(/\n/, $resp->content)];
+        };
+    } else {
+        $teeDocs = sub {
+            my ($ids, $tag) = @_;
+            return ArkimeTest::sessionsHelperJson("find", "teech_sessions3-*", to_json($ids ? {_id => {'$in' => $ids}} : {tags => $tag})) // [];
+        };
+    }
+
+    my $own = {node => "test", lastPacket => 1704067200000, firstPacket => 1704067100000, protocol => ["http", "dns"],
+               http => {uri => ["Example.com/Login/Admin?x=1"], host => ["Www.Example.com"]}, dns => [{host => ["A.B-c.com"], opcode => "QUERY"}]};
+    my $other = {node => "esproxyhost", lastPacket => 1704067200000, protocol => ["tls"]};
+    my $noid = {node => "test", lastPacket => 1704067200000, protocol => ["tls"], tags => ["tee-noid"]};
+    my $r = HTTP::Request->new('POST', "http://test:test\@$ArkimeTest::host:7200/_bulk?refresh=true");
+    $r->header('Content-Type' => 'application/x-ndjson');
+    $r->content(join("\n", '{"index":{"_index":"tests_sessions3-240101","_id":"tee-own"}}', to_json($own),
+                           '{"index":{"_index":"tests_sessions3-240101"}}', to_json($noid)) . "\n");
+    is ($ArkimeTest::userAgent->request($r)->code, 200, "bulk sessions with the sessions tee");
+    # A sensor can only bulk its own node's sessions, so the other host's sensor writes its own
+    $r = HTTP::Request->new('POST', "http://esproxyhost:esproxyhost\@$ArkimeTest::host:7200/_bulk?refresh=true");
+    $r->header('Content-Type' => 'application/x-ndjson');
+    $r->content(join("\n", '{"index":{"_index":"tests_sessions3-240101","_id":"tee-other"}}', to_json($other)) . "\n");
+    is ($ArkimeTest::userAgent->request($r)->code, 200, "bulk session from the other host's sensor with the sessions tee");
+
+    my $docs;
+    waitUntil(sub { $docs = $teeDocs->(["tee-own"]); @$docs == 1; });
+    my $d = $docs->[0] // {};
+    is_deeply ([$d->{http}{uriTokens}, $d->{http}{hostTokens}, $d->{dns}[0]{hostTokens}, $d->{index}, $d->{node}],
+               [["example", "com", "login", "admin", "x", "1"], ["www", "example", "com"], ["a", "b", "c", "com"], "teech_sessions3-240101", "test"],
+               "tee doc has the doc, its index with the tee prefix and the wordSplit tokens");
+
+    $docs = $teeDocs->(undef, "tee-noid");
+    is (scalar @$docs, 1, "a session without an _id is teed");
+    like ($docs->[0]{_id} // "", qr/^240101-[A-Za-z0-9_-]{20}$/, "and gets an id from its index");
+
+    my $hunt = to_json({script => {source => $addHunt, lang => "painless", params => {huntId => "tee-hunt", huntName => "tee"}}});
+    foreach my $id ("tee-own", "tee-other") {
+        $r = HTTP::Request->new('POST', "http://test:test\@$ArkimeTest::host:7200/tests_sessions3-240101/_update/$id");
+        $r->header('Content-Type' => 'application/json');
+        $r->content($hunt);
+        $ArkimeTest::userAgent->request($r);
+    }
+    waitUntil(sub { $docs = $teeDocs->(["tee-other", "tee-own"]); ($docs->[1]{huntId} // [])->[0]; });
+    is_deeply ($docs->[1]{huntId}, ["tee-hunt"], "hunt update teed to the sensor's own session");
+    is_deeply ($docs->[0]{huntId} // [], [], "hunt update not teed to another host's session");
+
+    esPost("/tests_sessions3-240101/_delete_by_query?refresh=true", '{"query":{"bool":{"should":[{"ids":{"values":["tee-own","tee-other"]}},{"term":{"tags":"tee-noid"}}]}}}');
+    if ($ArkimeTest::sessionsDbCH) {
+        $ArkimeTest::sessionsDbUrl =~ m{^(clickhouses?|chttps?)://(.+)$};
+        $ArkimeTest::userAgent->post(($1 eq "clickhouses" || $1 eq "chttps" ? "https" : "http") . "://$2/", Content => "TRUNCATE TABLE arkime.teech_sessions3", "Content-Type" => "text/plain;charset=UTF-8");
+    } else {
+        ArkimeTest::sessionsHelper("wipe", "teech_");
+    }
+    is (scalar @{$teeDocs->(["tee-own", "tee-other"])} + scalar @{$teeDocs->(undef, "tee-noid")}, 0, "tee sessions cleaned up");
+}
+
+# Detections - capture creates its own records, create only, then only updates their seen
+sub detPost {
+    my ($path, $body) = @_;
+    my $r = HTTP::Request->new('POST', "http://test:test\@$ArkimeTest::host:7200$path");
+    $r->header('Content-Type' => 'application/json');
+    $r->content($body);
+    return $ArkimeTest::userAgent->request($r);
+}
+sub detDoc {
+    my ($id, $node, $status) = @_;
+    my ($extra) = $_[3] // "";
+    return qq({"\@timestamp":"2026-12-01T00:00:00.000Z","event":{"id":"$id","severity":2,"created":"2026-12-01T00:00:00.000Z"},"observer":{"name":"$node"},"arkime":{"node":"$node"$extra},"triage":{"status":"$status"},"message":"esProxy test","seen":{"first":1,"last":1,"count":1,"updated":1}});
+}
+my $detIndex = "/tests_detections_v1-26w49";
+my $detId = "26w49-AAAAAAAAAAAAAAAAAAAAAA";
+my $detOther = "26w49-BBBBBBBBBBBBBBBBBBBBBB";
+
+$response = detPost("$detIndex/_doc/$detId", detDoc($detId, "test", "new"));
+ok ($response->code == 200 || $response->code == 201, "POST own detection allowed") or diag($response->content);
+isnt ($response->content, "Not authorized for API");
+$response = detPost("$detIndex/_doc/$detId", detDoc($detId, "test", "new"));
+like ($response->content, qr/version_conflict|already exists/, "POST detection is create only");
+$response = detPost("$detIndex/_doc/26w49-CCCCCCCCCCCCCCCCCCCCCC", detDoc("26w49-CCCCCCCCCCCCCCCCCCCCCC", "test2", "new"));
+is ($response->code, 400, "POST detection for other node rejected");
+$response = detPost("$detIndex/_doc/26w49-DDDDDDDDDDDDDDDDDDDDDD", detDoc("26w49-DDDDDDDDDDDDDDDDDDDDDD", "test", "archived"));
+is ($response->code, 400, "POST detection already triaged rejected");
+$response = detPost("$detIndex/_doc/26w49-EEEEEEEEEEEEEEEEEEEEEE", detDoc("26w49-XXXXXXXXXXXXXXXXXXXXXX", "test", "new"));
+is ($response->code, 400, "POST detection with another event.id rejected");
+$response = detPost("/tests_detections_v1-26w48/_doc/26w49-FFFFFFFFFFFFFFFFFFFFFF", detDoc("26w49-FFFFFFFFFFFFFFFFFFFFFF", "test", "new"));
+is ($response->code, 400, "POST detection in another week's index rejected");
+$response = detPost("$detIndex/_doc/26w49-GGGGGGGGGGGGGGGGGGGGGG", detDoc("26w49-GGGGGGGGGGGGGGGGGGGGGG", "test", "new", ',"x.y":1'));
+is ($response->code, 400, "POST detection with a dotted key rejected");
+$response = detPost("$detIndex/_doc/26w49-HHHHHHHHHHHHHHHHHHHHHH", detDoc("26w49-HHHHHHHHHHHHHHHHHHHHHH", "test", "new", ',"evidence":{"a.b":1}'));
+ok ($response->code == 200 || $response->code == 201, "POST detection with a dotted evidence key allowed") or diag($response->content);
+$response = detPost("$detIndex/_doc/26w49-IIIIIIIIIIIIIIIIIIIIII", '{"other":1,' . substr(detDoc("26w49-IIIIIIIIIIIIIIIIIIIIII", "test", "new"), 1));
+is ($response->code, 400, "POST detection with an unknown top level key rejected");
+my $detBadTs = detDoc("26w49-JJJJJJJJJJJJJJJJJJJJJJ", "test", "new");
+$detBadTs =~ s/2026-12-01T00:00:00.000Z/x/;
+$response = detPost("$detIndex/_doc/26w49-JJJJJJJJJJJJJJJJJJJJJJ", $detBadTs);
+is ($response->code, 400, "POST detection with a bad \@timestamp rejected");
+# The notifier's cursor is from event.created, a time Date.parse reads differently would move it
+my $detBadCreated = detDoc("26w49-NNNNNNNNNNNNNNNNNNNNNN", "test", "new");
+$detBadCreated =~ s/"created":"[^"]*"/"created":1765613000000/;
+$response = detPost("$detIndex/_doc/26w49-NNNNNNNNNNNNNNNNNNNNNN", $detBadCreated);
+is ($response->code, 400, "POST detection with an epoch millis event.created rejected");
+$detBadCreated =~ s/"created":\d+/"created":"2026-12-01T00:00:00"/;
+$response = detPost("$detIndex/_doc/26w49-NNNNNNNNNNNNNNNNNNNNNN", $detBadCreated);
+is ($response->code, 400, "POST detection with an event.created without a zone rejected");
+# The viewer's db client refuses to read a record with a prototype key, anywhere in it
+$response = detPost("$detIndex/_doc/26w49-OOOOOOOOOOOOOOOOOOOOOO", detDoc("26w49-OOOOOOOOOOOOOOOOOOOOOO", "test", "new", ',"evidence":{"__proto__":{"x":1}}'));
+is ($response->code, 400, "POST detection with a __proto__ evidence key rejected");
+$response = detPost("$detIndex/_doc/26w49-OOOOOOOOOOOOOOOOOOOOOO", detDoc("26w49-OOOOOOOOOOOOOOOOOOOOOO", "test", "new", ',"session":{"a":[{"__proto__":"x"}]}'));
+is ($response->code, 400, "POST detection with a nested __proto__ key rejected");
+$response = detPost("$detIndex/_doc/26w49-OOOOOOOOOOOOOOOOOOOOOO", detDoc("26w49-OOOOOOOOOOOOOOOOOOOOOO", "test", "new", ',"evidence":{"constructor":{"prototype":{}}}'));
+is ($response->code, 400, "POST detection with a constructor.prototype key rejected");
+$response = detPost("$detIndex/_doc/26w49-OOOOOOOOOOOOOOOOOOOOOO", detDoc("26w49-OOOOOOOOOOOOOOOOOOOOOO", "test", "new", ',"evidence":{"constructor":"x"}'));
+ok ($response->code == 200 || $response->code == 201, "POST detection with a plain constructor evidence key allowed") or diag($response->content);
+
+$response = detPost("$detIndex/_update/$detId?retry_on_conflict=3", '{"doc":{"seen":{"first":1,"last":5,"count":3,"updated":9}}}');
+is ($response->code, 200, "POST own detection seen update allowed") or diag($response->content);
+$response = detPost("$detIndex/_update/$detId", '{"doc":{"seen":{"count":3},"triage":{"status":"archived"}}}');
+is ($response->code, 400, "POST detection triage update rejected");
+$response = detPost("$detIndex/_update/$detId", '{"doc":{"seen":{"count":-1}}}');
+is ($response->code, 400, "POST detection negative count rejected");
+$response = detPost("$detIndex/_update/$detId", '{"script":{"source":"ctx._source.x=1"}}');
+is ($response->code, 400, "POST detection script update rejected");
+esPut("$detIndex/_doc/$detOther?refresh=true", detDoc($detOther, "test2", "new"));
+$response = detPost("$detIndex/_update/$detOther", '{"doc":{"seen":{"count":7}}}');
+is ($response->code, 400, "POST detection update of other node's record rejected");
+
+$response = $ArkimeTest::userAgent->get("http://test:test\@$ArkimeTest::host:7200/tests_lookups/_search?size=3000");
+is ($response->code, 200, "GET lookups for capture's shortcuts allowed");
+$response = detPost("/tests_lookups/_search", '{"size":10000,"query":{"bool":{"should":[{"bool":{"must_not":{"exists":{"field":"userId"}}}},{"term":{"userId":""}},{"term":{"locked":true}}]}}}');
+is ($response->code, 200, "POST lookups search for capture's shortcuts allowed") or diag($response->content);
+
+# Capture sends its detections in bulk, the same checks per command
+my $detBulk = "26w49-KKKKKKKKKKKKKKKKKKKKKK";
+my $detMeta = sub { my ($op, $id, $extra) = @_; return '{"' . $op . '":{"_index":"tests_detections_v1-26w49","_id":"' . $id . '"' . ($extra // "") . "}}\n"; };
+my $seenBody = qq({"doc":{"seen":{"first":1,"last":9,"count":4,"updated":9}}}\n);
+$response = bulkPost("test", $detMeta->("index", $detBulk) . detDoc($detBulk, "test", "new") . "\n" . $detMeta->("update", $detBulk, ',"retry_on_conflict":3') . $seenBody);
+is ($response->code, 200, "bulk own detection create and update allowed") or diag($response->content);
+unlike ($response->content, qr/"errors":true/, "bulk own detection create and update have no errors") or diag($response->content);
+$response = bulkPost("test", $detMeta->("index", "26w49-LLLLLLLLLLLLLLLLLLLLLL") . detDoc("26w49-LLLLLLLLLLLLLLLLLLLLLL", "test2", "new") . "\n");
+is ($response->code, 400, "bulk detection for other node rejected");
+$response = bulkPost("test", $detMeta->("index", "26w48-MMMMMMMMMMMMMMMMMMMMMM") . detDoc("26w48-MMMMMMMMMMMMMMMMMMMMMM", "test", "new") . "\n");
+is ($response->code, 400, "bulk detection in another week's index rejected");
+$response = bulkPost("test", $detMeta->("index", "26w49-PPPPPPPPPPPPPPPPPPPPPP") . detDoc("26w49-PPPPPPPPPPPPPPPPPPPPPP", "test", "new", ',"evidence":{"__proto__":{"x":1}}') . "\n");
+is ($response->code, 400, "bulk detection with a __proto__ evidence key rejected");
+$response = bulkPost("test", $detMeta->("update", $detBulk) . qq({"doc":{"seen":{"count":3},"triage":{"status":"archived"}}}\n));
+is ($response->code, 400, "bulk detection triage update rejected");
+$response = bulkPost("test", $detMeta->("index", $detId) . detDoc($detId, "test", "new") . "\n");
+like ($response->content, qr/version_conflict|already exists/, "bulk detection is create only");
+$response = bulkPost("test", $detMeta->("update", $detOther) . $seenBody);
+is ($response->code, 200, "bulk update of other node's detection dropped, not failed") or diag($response->content);
+$response = bulkPost("test", $detMeta->("index", $detOther) . detDoc($detOther, "test", "new") . "\n" . $detMeta->("update", $detOther) . $seenBody);
+like ($response->content, qr/version_conflict|already exists/, "bulk create of other node's detection id fails");
+
+esGet("/tests_detections_v1-26w49/_refresh");
+is (esGet("$detIndex/_doc/$detBulk")->{_source}{seen}{count}, 4, "bulk own detection has the update");
+my $detSaved = esGet("$detIndex/_doc/$detId")->{_source};
+is_deeply ([$detSaved->{seen}{count}, $detSaved->{triage}{status}], [3, "new"], "own detection has the update");
+is (esGet("$detIndex/_doc/$detOther")->{_source}{seen}{count}, 1, "other node's detection unchanged");
+ok (!esGet("$detIndex/_doc/26w49-PPPPPPPPPPPPPPPPPPPPPP")->{found}, "bulk detection with a __proto__ key not stored");
+esDelete($detIndex);

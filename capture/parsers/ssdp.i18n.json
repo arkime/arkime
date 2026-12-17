@@ -1,0 +1,333 @@
+{
+  "en": {
+    "groups": {
+      "ssdp": "SSDP"
+    },
+    "fields": {
+      "ssdp.location": {
+        "name": "Location"
+      },
+      "ssdp.nt": {
+        "name": "Notification Type"
+      },
+      "ssdp.server": {
+        "name": "Server"
+      },
+      "ssdp.st": {
+        "name": "Search Target"
+      },
+      "ssdp.userAgent": {
+        "name": "User Agent"
+      },
+      "ssdp.usn": {
+        "name": "USN"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "ssdp": "SSDP"
+    },
+    "fields": {
+      "ssdp.location": {
+        "name": "Location",
+        "help": "SSDP/UPnP-Location-URL"
+      },
+      "ssdp.nt": {
+        "name": "Benachrichtigungstyp",
+        "help": "SSDP-NOTIFY-Benachrichtigungstyp (Notification Type)"
+      },
+      "ssdp.server": {
+        "name": "Server",
+        "help": "SSDP/UPnP-Server-Header"
+      },
+      "ssdp.st": {
+        "name": "Suchziel",
+        "help": "SSDP-M-SEARCH-Suchziel (Search Target)"
+      },
+      "ssdp.userAgent": {
+        "name": "User-Agent",
+        "help": "SSDP/UPnP-User-Agent-Header"
+      },
+      "ssdp.usn": {
+        "name": "USN",
+        "help": "SSDP Unique Service Name"
+      }
+    },
+    "strings": {
+      "ssdp.title": "SSDP"
+    }
+  },
+  "es": {
+    "groups": {
+      "ssdp": "SSDP"
+    },
+    "fields": {
+      "ssdp.location": {
+        "name": "Ubicación",
+        "help": "URL de Location de SSDP/UPnP"
+      },
+      "ssdp.nt": {
+        "name": "Tipo de notificación",
+        "help": "Tipo de notificación de SSDP NOTIFY"
+      },
+      "ssdp.server": {
+        "name": "Servidor",
+        "help": "Cabecera Server de SSDP/UPnP"
+      },
+      "ssdp.st": {
+        "name": "Destino de búsqueda",
+        "help": "Destino de búsqueda (Search Target) de SSDP M-SEARCH"
+      },
+      "ssdp.userAgent": {
+        "name": "User Agent",
+        "help": "Cabecera User-Agent de SSDP/UPnP"
+      },
+      "ssdp.usn": {
+        "name": "USN",
+        "help": "Nombre de servicio único (USN) de SSDP"
+      }
+    },
+    "strings": {
+      "ssdp.title": "SSDP"
+    }
+  },
+  "et": {
+    "groups": {
+      "ssdp": "SSDP"
+    },
+    "fields": {
+      "ssdp.location": {
+        "name": "Asukoht",
+        "help": "SSDP/UPnP Location URL"
+      },
+      "ssdp.nt": {
+        "name": "Teavituse tüüp",
+        "help": "SSDP NOTIFY teavituse tüüp (Notification Type)"
+      },
+      "ssdp.server": {
+        "name": "Server",
+        "help": "SSDP/UPnP Server päis"
+      },
+      "ssdp.st": {
+        "name": "Otsingu sihtmärk",
+        "help": "SSDP M-SEARCH otsingu sihtmärk (Search Target)"
+      },
+      "ssdp.userAgent": {
+        "name": "User Agent",
+        "help": "SSDP/UPnP User-Agent päis"
+      },
+      "ssdp.usn": {
+        "name": "USN",
+        "help": "SSDP unikaalne teenusenimi (Unique Service Name)"
+      }
+    },
+    "strings": {
+      "ssdp.title": "SSDP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "ssdp": "SSDP"
+    },
+    "fields": {
+      "ssdp.location": {
+        "name": "Emplacement",
+        "help": "URL Location SSDP/UPnP"
+      },
+      "ssdp.nt": {
+        "name": "Type de notification",
+        "help": "Type de notification SSDP NOTIFY"
+      },
+      "ssdp.server": {
+        "name": "Serveur",
+        "help": "En-tête Server SSDP/UPnP"
+      },
+      "ssdp.st": {
+        "name": "Cible de recherche",
+        "help": "Cible de recherche SSDP M-SEARCH"
+      },
+      "ssdp.userAgent": {
+        "name": "User-Agent",
+        "help": "En-tête User-Agent SSDP/UPnP"
+      },
+      "ssdp.usn": {
+        "name": "USN",
+        "help": "Nom de service unique (USN) SSDP"
+      }
+    },
+    "strings": {
+      "ssdp.title": "SSDP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "ssdp": "SSDP"
+    },
+    "fields": {
+      "ssdp.location": {
+        "name": "ロケーション",
+        "help": "SSDP/UPnP Location URL"
+      },
+      "ssdp.nt": {
+        "name": "通知タイプ",
+        "help": "SSDP NOTIFY 通知タイプ"
+      },
+      "ssdp.server": {
+        "name": "サーバー",
+        "help": "SSDP/UPnP Server ヘッダー"
+      },
+      "ssdp.st": {
+        "name": "検索ターゲット",
+        "help": "SSDP M-SEARCH 検索ターゲット"
+      },
+      "ssdp.userAgent": {
+        "name": "User-Agent",
+        "help": "SSDP/UPnP User-Agent ヘッダー"
+      },
+      "ssdp.usn": {
+        "name": "USN",
+        "help": "SSDP 一意サービス名（USN）"
+      }
+    },
+    "strings": {
+      "ssdp.title": "SSDP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "ssdp": "SSDP"
+    },
+    "fields": {
+      "ssdp.location": {
+        "name": "위치",
+        "help": "SSDP/UPnP Location URL"
+      },
+      "ssdp.nt": {
+        "name": "알림 유형",
+        "help": "SSDP NOTIFY 알림 유형"
+      },
+      "ssdp.server": {
+        "name": "서버",
+        "help": "SSDP/UPnP Server 헤더"
+      },
+      "ssdp.st": {
+        "name": "검색 대상",
+        "help": "SSDP M-SEARCH 검색 대상"
+      },
+      "ssdp.userAgent": {
+        "name": "User-Agent",
+        "help": "SSDP/UPnP User-Agent 헤더"
+      },
+      "ssdp.usn": {
+        "name": "USN",
+        "help": "SSDP 고유 서비스 이름(USN)"
+      }
+    },
+    "strings": {
+      "ssdp.title": "SSDP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "ssdp": "SSDP"
+    },
+    "fields": {
+      "ssdp.location": {
+        "name": "Location",
+        "help": "URL Location do SSDP/UPnP"
+      },
+      "ssdp.nt": {
+        "name": "Tipo de notificação",
+        "help": "Notification Type do NOTIFY SSDP"
+      },
+      "ssdp.server": {
+        "name": "Servidor",
+        "help": "Cabeçalho Server do SSDP/UPnP"
+      },
+      "ssdp.st": {
+        "name": "Alvo da busca",
+        "help": "Search Target do M-SEARCH SSDP"
+      },
+      "ssdp.userAgent": {
+        "name": "User Agent",
+        "help": "Cabeçalho User-Agent do SSDP/UPnP"
+      },
+      "ssdp.usn": {
+        "name": "USN",
+        "help": "Unique Service Name do SSDP"
+      }
+    },
+    "strings": {
+      "ssdp.title": "SSDP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "ssdp": "SSDP"
+    },
+    "fields": {
+      "ssdp.location": {
+        "name": "位置",
+        "help": "SSDP/UPnP Location URL"
+      },
+      "ssdp.nt": {
+        "name": "通知类型",
+        "help": "SSDP NOTIFY 通知类型"
+      },
+      "ssdp.server": {
+        "name": "服务器",
+        "help": "SSDP/UPnP Server 标头"
+      },
+      "ssdp.st": {
+        "name": "搜索目标",
+        "help": "SSDP M-SEARCH 搜索目标"
+      },
+      "ssdp.userAgent": {
+        "name": "User-Agent",
+        "help": "SSDP/UPnP User-Agent 标头"
+      },
+      "ssdp.usn": {
+        "name": "USN",
+        "help": "SSDP 唯一服务名称"
+      }
+    },
+    "strings": {
+      "ssdp.title": "SSDP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "ssdp": "SSDPay"
+    },
+    "fields": {
+      "ssdp.location": {
+        "name": "Ocationlay",
+        "help": "SSDPay/UPnPway Ocationlay URLway"
+      },
+      "ssdp.nt": {
+        "name": "Otificationnay Etypay",
+        "help": "SSDPay OTIFYnay Otificationnay Etypay"
+      },
+      "ssdp.server": {
+        "name": "Erversay",
+        "help": "SSDPay/UPnPway Erversay eaderhay"
+      },
+      "ssdp.st": {
+        "name": "Earchsay Argettay",
+        "help": "SSDPay May-EARCHsay Earchsay Argettay"
+      },
+      "ssdp.userAgent": {
+        "name": "Userway Agentway",
+        "help": "SSDPay/UPnPway Userway-Agentway eaderhay"
+      },
+      "ssdp.usn": {
+        "name": "USNway",
+        "help": "SSDPay Uniqueway Ervicesay Amenay"
+      }
+    },
+    "strings": {
+      "ssdp.title": "SSDPay"
+    }
+  }
+}

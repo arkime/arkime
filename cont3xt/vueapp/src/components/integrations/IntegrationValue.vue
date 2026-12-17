@@ -18,7 +18,7 @@ SPDX-License-Identifier: Apache-2.0
         tabindex="-1"
         v-if="!hideLabel"
         @click="toggleValue"
-        :class="(field.type === 'table' || field.type === 'array') ? 'flex-grow-1 cursor-pointer' : 'pr-2'">
+        :class="(field.type === 'table' || field.type === 'array') ? 'flex-grow-1 cursor-pointer' : 'pe-2'">
         <span class="text-warning">
           {{ field.label }}
           <v-icon
@@ -27,7 +27,7 @@ SPDX-License-Identifier: Apache-2.0
         </span>
         <span
           v-if="field.type === 'table'"
-          class="ml-1"
+          class="ms-1"
           :class="getTableLength() === 0 ? 'table-count-low' : 'text-default'">({{ getTableLength() }})
         </span>
       </label>
@@ -40,8 +40,8 @@ SPDX-License-Identifier: Apache-2.0
           @click="copy"
           variant="outlined"
           color="success"
-          v-tooltip="'Copy table as CSV string'"
-          title="Copy table as CSV string">
+          v-tooltip="$t('cont3xt.card.copyTableCsv')"
+          :title="$t('cont3xt.card.copyTableCsv')">
           <v-icon icon="mdi-content-copy mdi-fw" />
         </v-btn>
         <v-btn
@@ -50,8 +50,8 @@ SPDX-License-Identifier: Apache-2.0
           @click="download"
           variant="outlined"
           color="success"
-          v-tooltip="'Download table as CSV'"
-          title="Download table as CSV">
+          v-tooltip="$t('cont3xt.card.downloadTableCsv')"
+          :title="$t('cont3xt.card.downloadTableCsv')">
           <v-icon icon="mdi-download mdi-fw" />
         </v-btn>
       </div>
@@ -83,7 +83,7 @@ SPDX-License-Identifier: Apache-2.0
           target="_blank"
           :href="safeUrl(value.value)"
           size="x-small"
-          class="integration-external-link-button square-btn-xs"
+          class="integration-external-link-button"
           variant="outlined"
           color="primary"
           v-tooltip="field.altText != null ? field.altText : value.value">

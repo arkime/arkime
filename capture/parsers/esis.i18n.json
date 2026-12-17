@@ -1,0 +1,138 @@
+{
+  "en": {
+    "groups": {
+      "esis": "ES-IS"
+    },
+    "fields": {
+      "esis.type": {
+        "name": "Type"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "esis": "ES-IS"
+    },
+    "fields": {
+      "esis.type": {
+        "name": "Typ",
+        "help": "ES-IS-PDU-Typ"
+      }
+    },
+    "strings": {
+      "esis.title": "ES-IS"
+    }
+  },
+  "es": {
+    "groups": {
+      "esis": "ES-IS"
+    },
+    "fields": {
+      "esis.type": {
+        "name": "Tipo",
+        "help": "Tipo de PDU de ES-IS"
+      }
+    },
+    "strings": {
+      "esis.title": "ES-IS"
+    }
+  },
+  "et": {
+    "groups": {
+      "esis": "ES-IS"
+    },
+    "fields": {
+      "esis.type": {
+        "name": "Tüüp",
+        "help": "ES-IS PDU tüüp"
+      }
+    },
+    "strings": {
+      "esis.title": "ES-IS"
+    }
+  },
+  "fr": {
+    "groups": {
+      "esis": "ES-IS"
+    },
+    "fields": {
+      "esis.type": {
+        "name": "Type",
+        "help": "Type de PDU ES-IS"
+      }
+    },
+    "strings": {
+      "esis.title": "ES-IS"
+    }
+  },
+  "ja": {
+    "groups": {
+      "esis": "ES-IS"
+    },
+    "fields": {
+      "esis.type": {
+        "name": "タイプ",
+        "help": "ES-IS PDU タイプ"
+      }
+    },
+    "strings": {
+      "esis.title": "ES-IS"
+    }
+  },
+  "ko": {
+    "groups": {
+      "esis": "ES-IS"
+    },
+    "fields": {
+      "esis.type": {
+        "name": "유형",
+        "help": "ES-IS PDU 유형"
+      }
+    },
+    "strings": {
+      "esis.title": "ES-IS"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "esis": "ES-IS"
+    },
+    "fields": {
+      "esis.type": {
+        "name": "Tipo",
+        "help": "Tipo de PDU ES-IS"
+      }
+    },
+    "strings": {
+      "esis.title": "ES-IS"
+    }
+  },
+  "zh": {
+    "groups": {
+      "esis": "ES-IS"
+    },
+    "fields": {
+      "esis.type": {
+        "name": "类型",
+        "help": "ES-IS PDU 类型"
+      }
+    },
+    "strings": {
+      "esis.title": "ES-IS"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "esis": "ESway-ISway"
+    },
+    "fields": {
+      "esis.type": {
+        "name": "Etypay",
+        "help": "ESway-ISway Upday Etypay"
+      }
+    },
+    "strings": {
+      "esis.title": "ESway-ISway"
+    }
+  }
+}

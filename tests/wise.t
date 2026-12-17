@@ -1,5 +1,5 @@
 # WISE tests
-use Test::More tests => 183;
+use Test::More tests => 292;
 use ArkimeTest;
 use Cwd;
 use URI::Escape;
@@ -147,6 +147,18 @@ from_json('[
 {"field":"test.ip","len":11,"value":"21.21.21.21"},
 {"field":"asset","len":6,"value":"wtest2"}]
 },
+{"key":"203.0.113.88","ops":
+[{"field":"tags","len":6,"value":"ipwise"},
+{"field":"tags","len":7,"value":"ipwise2"},
+{"field":"tags","len":11,"value":"claimedwise"},
+{"field":"_dontSaveSPI","len":1,"value":"1"}]
+},
+{"key":"203.0.113.99","ops":
+[{"field":"tags","len":6,"value":"ipwise"},
+{"field":"tags","len":7,"value":"ipwise2"},
+{"field":"tags","len":11,"value":"claimedwise"},
+{"field":"_dontSaveSPI","len":1,"value":"1"}]
+},
 {"key":"fe80::211:25ff:fe82:95b5","ops":
 [{"field":"tags","len":6,"value":"ipwise"},
 {"field":"tags","len":7,"value":"ipwise2"},
@@ -186,7 +198,7 @@ eq_or_diff(from_json($wise), from_json('[{"field":"email.dst","len":10,"value":"
 '),"ALL 12345678\@aol.com");
 
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/rightClicks")->content;
-eq_or_diff(from_json($wise), from_json('{"ALLTESTWISE":{"url":"http://www.example.com","all":true,"name":"AllWiseTest"},"USERTEST":{"url": "https://example.com", "name": "usertest", "category": "url","users":{"sac-test1":1},"notUsers":{"test101":1}},"VTIP":{"url":"https://www.virustotal.com/en/ip-address/%TEXT%/information/","name":"Virus Total IP","category":"ip"},"VTHOST":{"url":"https://www.virustotal.com/en/domain/%HOST%/information/","name":"Virus Total Host","category":"host"},"VTURL":{"url":"https://www.virustotal.com/latest-scan/%URL%","name":"Virus Total URL","category":"url"}}'),"right clicks");
+eq_or_diff(from_json($wise), from_json('{"ALLTESTWISE":{"url":"http://www.example.com","all":true,"name":"AllWiseTest"},"misp-test":{"name":"MISP test Event","url":"https://localhost:9998/events/view/%TEXT%","fields":"misp.event-id"},"misp-api":{"name":"MISP api Event","url":"https://localhost:9998/events/view/%TEXT%","fields":"misp.event-id"},"sourceip":{"name":"SourceIP.io","url":"https://sourceip.io/lookup?ip=%TEXT%","category":"ip"},"USERTEST":{"url": "https://example.com", "name": "usertest", "category": "url","users":{"sac-test1":1},"notUsers":{"test101":1}},"VTIP":{"url":"https://www.virustotal.com/en/ip-address/%TEXT%/information/","name":"Virus Total IP","category":"ip"},"VTHOST":{"url":"https://www.virustotal.com/en/domain/%HOST%/information/","name":"Virus Total Host","category":"host"},"VTURL":{"url":"https://www.virustotal.com/latest-scan/%URL%","name":"Virus Total URL","category":"url"}}'),"right clicks");
 
 my $pwd = "*/pcap";
 
@@ -292,6 +304,11 @@ eq_or_diff($wise, '[]', "splunk key with space not searched");
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/splunktest/66.66.66.66%22%20OR%20ip%3D%2266.66.66.67")->content;
 eq_or_diff($wise, '[]', "splunk key with quote and spaces not searched");
 
+# SPL has no escape for the * wildcard, so a key with one is never searched for.
+# Without this 66.66.66.6* returns the 66.66.66.66 and 66.66.66.67 rows.
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/splunktest/66.66.66.6*")->content;
+eq_or_diff($wise, '[]', "splunk key with * not searched");
+
 # Databricks source (periodic full-table query, cached at startup, against mini-wise-source.js)
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/databrickstest/77.77.77.77")->content;
 $wise = [sort { $a->{value} cmp $b->{value}} @{from_json($wise)}];
@@ -319,6 +336,33 @@ eq_or_diff($wise, from_json('[{"field":"urlapi.value","len":28,"value":"http://e
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/urlapitest/miss")->content;
 eq_or_diff($wise, '[]', "urlapi miss");
 
+# A value of . or .. is a dot segment, the url parser would drop path segments
+# and send the request to another path. Without this . returns the echo of
+# /urlapi/Lg==/Lg, its base64 segments moved into the value
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/urlapitest/%2E")->content;
+eq_or_diff($wise, '[]', "urlapi . not looked up");
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/urlapitest/%2E%2E")->content;
+eq_or_diff($wise, '[]', "urlapi .. not looked up");
+
+# mTLS: the mock is verified with caTrustFile (no insecure) and sent the client cert, whose key has a passphrase
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/urlapimtls/mtls")->content;
+eq_or_diff(from_json($wise), from_json('[{"field":"urlapi.value","len":4,"value":"mtls"},
+{"field":"urlapi.clientcn","len":18,"value":"arkime-test-client"},
+{"field":"tags","len":10,"value":"urlapimtls"}]'), "urlapi mtls caTrustFile and clientKey/clientCert");
+
+# urlapi:badtls has clientKey without clientCert so it isn't loaded, the /sources and /types checks below show it is absent
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/urlapibad/x")->content;
+eq_or_diff($wise, '[]', "urlapi clientKey without clientCert not loaded");
+
+# the section agent only serves its origin: a same-origin redirect keeps the client cert, a redirect to
+# 127.0.0.1 (another origin than localhost) gets the system CAs, so the self-signed mock fails the lookup
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/urlapimtls/redirect-same")->content;
+eq_or_diff(from_json($wise), from_json('[{"field":"urlapi.value","len":15,"value":"redirected-same"},
+{"field":"urlapi.clientcn","len":18,"value":"arkime-test-client"},
+{"field":"tags","len":10,"value":"urlapimtls"}]'), "urlapi same-origin redirect keeps the client cert");
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/urlapimtls/redirect-cross")->content;
+eq_or_diff($wise, 'Not found', "urlapi cross-origin redirect does not get the section TLS settings");
+
 $wise = "[" . $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/dump/databricks:test")->content . "]";
 @wise = sort { $a->{key} cmp $b->{key}} @{from_json($wise, {relaxed=>1})};
 eq_or_diff(\@wise, from_json('[
@@ -326,13 +370,126 @@ eq_or_diff(\@wise, from_json('[
 {"key":"77.77.77.78","ops":[{"field":"tags","len":14,"value":"databrickswise"},{"field":"tags","len":16,"value":"databricks-phish"}]}
 ]', {relaxed=>1}), "databricks:test dump");
 
+# MISP source (periodic paged bulk load against mini-wise-source.js)
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:test/ip/10.66.0.1")->content;
+eq_or_diff(from_json($wise), from_json('[{"field":"misp.server","len":4,"value":"test"},
+{"field":"misp.event-id","len":2,"value":"42"},
+{"field":"misp.event-id","len":2,"value":"43"},
+{"field":"misp.event","len":15,"value":"Mini MISP Event"},
+{"field":"misp.event","len":17,"value":"Second Mini Event"},
+{"field":"misp.threat-level","len":4,"value":"high"},
+{"field":"misp.threat-level","len":3,"value":"low"},
+{"field":"misp.category","len":16,"value":"Network activity"},
+{"field":"misp.org","len":7,"value":"MiniOrg"},
+{"field":"misp.tag","len":9,"value":"tlp:green"},
+{"field":"misp.tag","len":31,"value":"misp-galaxy:threat-actor=\"Mini\""},
+{"field":"tags","len":8,"value":"mispwise"}]'), "misp ip merged across events");
+
+$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:test/ip/10.66.0.5")->content);
+is($wise->[1]->{value}, "42", "misp domain|ip loads the ip");
+
+$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:test/domain/mini-misp.example.com")->content);
+is($wise->[1]->{value}, "42", "misp domain|ip loads the lowercased domain");
+
+$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:test/md5/d41d8cd98f00b204e9800998ecf8427e")->content);
+is($wise->[4]->{value}, "Payload delivery", "misp filename|md5 loads the lowercased md5");
+
+$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:test/url/" . uri_escape("mini-misp.example.com/evil/path"))->content);
+is($wise->[1]->{value}, "42", "misp url loads without the scheme");
+
+$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:test/url/" . uri_escape("mini-misp.example.com/evil%20path"))->content);
+is($wise->[1]->{value}, "44", "misp url lowercases the host");
+
+$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:test/url/" . uri_escape("noslash.example.com/"))->content);
+is($wise->[1]->{value}, "44", "misp url without a path matches /");
+
+$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:test/ip/2001:db8::1")->content);
+is($wise->[1]->{value}, "44", "misp ipv6 is canonicalized");
+
+$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:test/ip/10.67.0.9")->content);
+is($wise->[1]->{value}, "44", "misp ip CIDR attribute matches");
+
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:test/ip/10.66.0.99")->content;
+eq_or_diff($wise, '[]', "misp miss");
+
+# MISP source in api mode, per item lookups cached by wise
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:api/ip/10.66.0.1")->content;
+eq_or_diff(from_json($wise), from_json('[{"field":"misp.server","len":3,"value":"api"},
+{"field":"misp.event-id","len":2,"value":"42"},
+{"field":"misp.event-id","len":2,"value":"43"},
+{"field":"misp.event","len":15,"value":"Mini MISP Event"},
+{"field":"misp.event","len":17,"value":"Second Mini Event"},
+{"field":"misp.threat-level","len":4,"value":"high"},
+{"field":"misp.threat-level","len":3,"value":"low"},
+{"field":"misp.category","len":16,"value":"Network activity"},
+{"field":"misp.org","len":7,"value":"MiniOrg"},
+{"field":"misp.tag","len":9,"value":"tlp:green"},
+{"field":"misp.tag","len":31,"value":"misp-galaxy:threat-actor=\"Mini\""},
+{"field":"tags","len":7,"value":"mispapi"}]'), "misp api ip merged across events");
+
+$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:api/domain/MINI-misp.example.com")->content);
+is($wise->[1]->{value}, "42", "misp api domain matches half of domain|ip");
+
+$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:api/md5/d41d8cd98f00b204e9800998ecf8427e")->content);
+is($wise->[4]->{value}, "Payload delivery", "misp api md5 matches half of filename|md5");
+
+$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:api/url/" . uri_escape("mini-misp.example.com/evil/path"))->content);
+is($wise->[1]->{value}, "42", "misp api url matches with a scheme added");
+
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:api/ip/10.0.0.1")->content;
+eq_or_diff($wise, '[]', "misp api onlyIPs skips lookup");
+
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:api/url/%25")->content;
+eq_or_diff($wise, '[]', "misp api never sends a wildcard");
+
+$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:api/url/" . uri_escape("mini-misp.example.com/evil%20path"))->content);
+is($wise->[1]->{value}, "44", "misp api url allows escapes in the path");
+
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:api/url/" . uri_escape("mini-misp.example.com/evil%2"))->content;
+eq_or_diff($wise, '[]', "misp api url rejects a bare %");
+
+$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:api/url/" . uri_escape("noslash.example.com/"))->content);
+is($wise->[1]->{value}, "44", "misp api url matches without the trailing /");
+
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:api/email/" . uri_escape("&&x\@example.com"))->content;
+eq_or_diff($wise, '[]', "misp api never sends &&");
+
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:api/email/" . uri_escape("a||x\@example.com"))->content;
+eq_or_diff($wise, '[]', "misp api never sends ||");
+
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:api/ip/10.66.0.99")->content;
+eq_or_diff($wise, '[]', "misp api miss");
+
+# MISP matches either half of a composite, only the half of the asked type counts
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:api/domain/10.66.0.5")->content;
+eq_or_diff($wise, '[]', "misp api domain does not match the ip half of domain|ip");
+
+$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/misp:api/ip/10.66.0.5")->content);
+is($wise->[1]->{value}, "42", "misp api ip matches the ip half of domain|ip");
+
+# SourceIP.io source, keyed batch lookups against mini-wise-source.js
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/sourceip/ip/3.5.140.1")->content;
+eq_or_diff(from_json($wise), from_json('[{"field":"sourceip.provider","len":10,"value":"Amazon EC2"}]'), "sourceip provider");
+
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/sourceip/ip/3.5.140.2")->content;
+eq_or_diff(from_json($wise), from_json('[{"field":"sourceip.provider","len":8,"value":"Mini CDN"},{"field":"sourceip.provider","len":10,"value":"Amazon EC2"}]'), "sourceip providers once each");
+
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/sourceip/ip/2600:1f18:7a00::1")->content;
+eq_or_diff(from_json($wise), from_json('[{"field":"sourceip.provider","len":10,"value":"Amazon EC2"}]'), "sourceip ipv6 provider");
+
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/sourceip/ip/3.5.140.3")->content;
+eq_or_diff($wise, '[]', "sourceip no provider");
+
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/sourceip/ip/192.168.77.1")->content;
+eq_or_diff($wise, '[]', "sourceip doesn't send private IPs");
+
 # Sources
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/sources")->content;
-eq_or_diff($wise, '["databricks:test","fieldactions:test","file:domain","file:email","file:ip","file:ipcsv","file:ipjson","file:ipjsonl","file:ipjsonnested","file:ja3","file:mac","file:md5","file:sha256","file:url","reversedns","splunk:test","url:aws-ips","url:gcloud-ips4","url:gcloud-ips6","urlapi:test","valueactions:test"]',"/sources");
+eq_or_diff($wise, '["databricks:test","fieldactions:test","file:code","file:domain","file:email","file:ip","file:ipcsv","file:ipjson","file:ipjsonl","file:ipjsonnested","file:ja3","file:mac","file:md5","file:sha256","file:url","misp:api","misp:test","reversedns","sourceip","splunk:test","url:aws-ips","url:gcloud-ips4","url:gcloud-ips6","urlapi:mtls","urlapi:test","valueactions:test"]',"/sources");
 
 # Types
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/types")->content;
-eq_or_diff($wise, '["databrickstest","domain","email","ip","ja3","mac","md5","sha256","splunktest","url","urlapitest"]',"types");
+eq_or_diff($wise, '["databrickstest","domain","email","ip","ja3","mac","md5","sha256","splunktest","url","urlapimtls","urlapitest"]',"types");
 
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/types/file:ip")->content;
 eq_or_diff($wise, '["ip"]',"types file:ip");
@@ -365,12 +522,26 @@ ok (exists $wise->{"types"}, "invalid regex returns types");
 $wise = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/get", Content => "XXX")->content;
 is ($wise, 'Received malformed packet');
 
+# hashes[a]=b parses as an object, it used to throw and stop wise
+my $getQuery = pack("Cn/a*", 0, "10.0.0.1");
+$wise = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/get?ver=2&hashes[a]=b", Content => $getQuery);
+is ($wise->code, 200, "get hashes object");
+$wise = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/get?ver=2&hashes=abc,def", Content => $getQuery);
+is ($wise->code, 200, "get still up after hashes object");
+
+# Capture sends at most 512 items, more than 2048 or a body over 1M is refused
+$wise = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/get?ver=2", Content => $getQuery x 2048);
+is ($wise->code, 200, "get 2048 queries");
+$wise = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/get?ver=2", Content => $getQuery x 2049);
+is ($wise->code, 413, "get 2049 queries refused");
+$wise = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/get?ver=2", Content => "\0" x (1024 * 1024 + 1));
+is ($wise->code, 413, "get body over 1M refused");
+
 # The op count is one byte, a lookup with 300 values is cut to 255 ops so the
 # next item in the same /get still decodes as its own
 $wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/ip/10.20.30.77")->content);
 is (scalar @{$wise}, 255, "300 values cut to 255 ops");
 
-my $getQuery = pack("Cn/a*", 0, "10.0.0.1");
 my $fieldsMd5 = substr($ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/get?ver=2", Content => $getQuery)->content, 8, 32);
 $wise = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/get?ver=2&hashes=$fieldsMd5", Content => pack("Cn/a*", 0, "10.20.30.77") . pack("Cn/a*", 0, "10.0.0.3"))->content;
 my $offset = 42;
@@ -389,23 +560,33 @@ is (scalar @{$items[0]}, 255, "get 300 values cut to 255 ops");
 is ($offset, length($wise), "get decodes every byte");
 eq_or_diff([sort @{$items[1]}], [sort qw(999 ipwise ipwise2 ipwisecsv wisebyip1 wisebyip1channel wtest1)], "get item after 255 ops decodes as its own");
 
-# hashes[a]=b parses as an object, it used to throw and stop wise
-$wise = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/get?ver=2&hashes[a]=b", Content => $getQuery);
-is ($wise->code, 200, "get hashes object");
-$wise = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/get?ver=2&hashes=abc,def", Content => $getQuery);
-is ($wise->code, 200, "get still up after hashes object");
-
 # Only the strings in a hashes array are used, the fields md5 beside an object still skips the fields
 $wise = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/get?ver=2&hashes[0]=$fieldsMd5&hashes[1][a]=b", Content => $getQuery)->content;
 is (length($wise), 43, "get hashes array with an object still matches the fields md5");
 
+# A full capture request to a source that takes 1.5 seconds per lookup still
+# finishes within the 5 second request timeout, so all 512 run at once
+my $slowRun = time() . "-$$";
+my $slowQuery = join("", map { pack("Ca*n/a*", 0x80 | length("urlapitest"), "urlapitest", "slow-$slowRun-$_") } (1..512));
+$wise = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/get?ver=2", Content => $slowQuery);
+is ($wise->code, 200, "get 512 slow lookups within the timeout");
+
 # Views
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/views")->content;
-eq_or_diff($wise, '{"cloud":"if (session.cloud)\\n  div.sessionDetailMeta.bold Public Cloud\\n  dl.sessionDetailMeta\\n    +arrayList(session.cloud, \'service\', \'Service\', \'cloud.service\')\\n    +arrayList(session.cloud, \'region\', \'Region\', \'cloud.region\')\\n","file:email":"if (session.wise)\\n  div.sessionDetailMeta.bold Wise\\n  dl.sessionDetailMeta\\n    +arrayList(session.wise, \'str\', \'Str\', \'wise.str\')\\n    +arrayList(session.wise, \'int\', \'Int\', \'wise.int\')\\n    +arrayList(session.wise, \'float\', \'Float\', \'wise.float\')\\n"}');
+eq_or_diff(from_json($wise), from_json('{"misp":"if (session.misp)\\n  div.sessionDetailMeta.bold MISP\\n  dl.sessionDetailMeta\\n    +arrayList(session.misp, \'server\', \'Server\', \'misp.server\')\\n    +arrayList(session.misp, \'eventId\', \'Event Id\', \'misp.event-id\')\\n    +arrayList(session.misp, \'event\', \'Event\', \'misp.event\')\\n    +arrayList(session.misp, \'threatLevel\', \'Threat Level\', \'misp.threat-level\')\\n    +arrayList(session.misp, \'category\', \'Category\', \'misp.category\')\\n    +arrayList(session.misp, \'org\', \'Org\', \'misp.org\')\\n    +arrayList(session.misp, \'tag\', \'Tag\', \'misp.tag\')\\n","sourceip":"if (session.sourceip)\\n  div.sessionDetailMeta.bold SourceIP.io\\n  dl.sessionDetailMeta\\n    +arrayList(session.sourceip, \'provider\', \'SourceIP.io Provider\', \'sourceip.provider\')\\n","cloud":"if (session.cloud)\\n  div.sessionDetailMeta.bold Public Cloud\\n  dl.sessionDetailMeta\\n    +arrayList(session.cloud, \'service\', \'Service\', \'cloud.service\')\\n    +arrayList(session.cloud, \'region\', \'Region\', \'cloud.region\')\\n","file:email":"if (session.wise)\\n  div.sessionDetailMeta.bold Wise\\n  dl.sessionDetailMeta\\n    +arrayList(session.wise, \'str\', \'Str\', \'wise.str\')\\n    +arrayList(session.wise, \'int\', \'Int\', \'wise.int\')\\n    +arrayList(session.wise, \'float\', \'Float\', \'wise.float\')\\n","file:mac":"if (session.nosuch.field)\\n  div.sessionDetailMeta.bold Throws\\n"}'), "views");
+
+# Field names in each language, source.misp.i18n.json beside source.misp.js and file:email's i18n setting
+$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/i18n")->content);
+is($wise->{en}->{fields}->{'misp.server'}->{name}, "Server", "i18n from source.misp.i18n.json");
+is($wise->{en}->{groups}->{misp}, "MISP", "i18n group from source.misp.i18n.json");
+is($wise->{en}->{fields}->{'wise.str'}->{name}, "String", "i18n from a section's i18n file");
+eq_or_diff($wise->{de}->{fields}->{'wise.str'}, {name => "Zeichenkette"}, "i18n de from a section's i18n file");
+is($wise->{de}->{strings}->{'file:email.title'}, "WISE-Test", "i18n de string");
+is($wise->{de}->{fields}->{'misp.event'}->{name}, "Ereignis", "i18n de from source.misp.i18n.json");
 
 # Fields
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/fields")->content;
-is(length($wise), 908);
+is(length($wise), 1914);
 
 my $info = viewerGet("/api/fields");
 eq_or_diff($info->{"wise.int.cnt"}, from_json('{"friendlyName":"Int Cnt","type":"integer","exp":"wise.int.cnt","help":"Unique number of Help Int","dbField":"wise.intCnt","group":"wise","dbField2":"wise.intCnt"}'));
@@ -416,7 +597,7 @@ eq_or_diff($wise, '{"ASDFWISE":{"url":"https://www.asdf.com?expression=%EXPRESSI
 
 # Value Actions
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/valueActions")->content;
-eq_or_diff($wise, '{"VTIP":{"url":"https://www.virustotal.com/en/ip-address/%TEXT%/information/","name":"Virus Total IP","category":"ip"},"VTHOST":{"url":"https://www.virustotal.com/en/domain/%HOST%/information/","name":"Virus Total Host","category":"host"},"VTURL":{"url":"https://www.virustotal.com/latest-scan/%URL%","name":"Virus Total URL","category":"url"},"USERTEST":{"url":"https://example.com","name":"usertest","category":"url","users":{"sac-test1":1},"notUsers":{"test101":1}},"ALLTESTWISE":{"url":"http://www.example.com","name":"AllWiseTest","all":true}}');
+eq_or_diff($wise, '{"misp-test":{"name":"MISP test Event","url":"https://localhost:9998/events/view/%TEXT%","fields":"misp.event-id"},"misp-api":{"name":"MISP api Event","url":"https://localhost:9998/events/view/%TEXT%","fields":"misp.event-id"},"sourceip":{"name":"SourceIP.io","url":"https://sourceip.io/lookup?ip=%TEXT%","category":"ip"},"VTIP":{"url":"https://www.virustotal.com/en/ip-address/%TEXT%/information/","name":"Virus Total IP","category":"ip"},"VTHOST":{"url":"https://www.virustotal.com/en/domain/%HOST%/information/","name":"Virus Total Host","category":"host"},"VTURL":{"url":"https://www.virustotal.com/latest-scan/%URL%","name":"Virus Total URL","category":"url"},"USERTEST":{"url":"https://example.com","name":"usertest","category":"url","users":{"sac-test1":1},"notUsers":{"test101":1}},"ALLTESTWISE":{"url":"http://www.example.com","name":"AllWiseTest","all":true}}');
 
 # __proto__
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/file:mac/__proto__/00:12:1e:f2:61:3d")->content;
@@ -493,6 +674,9 @@ ok ($wise->{success});
 ok (exists $wise->{config});
 my $config = $wise->{config};
 
+# headers often hold API keys, so they are hidden like a password
+is ($config->{"urlapi:test"}->{headers}, "********", "urlapi headers hidden");
+
 # /api/user as wiseUser - should succeed and not include wiseAdmin role
 $wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/api/user")->content);
 is ($wise->{userId}, 'wiseUser', "/api/user wiseUser userId");
@@ -533,8 +717,120 @@ eq_or_diff($wise, '{"success":false,"text":"Unknown section type __proto__"}');
 $wise = $ArkimeTest::userAgent->put("http://$ArkimeTest::host:8081/config/save", Content => to_json({config => {"constructor:test" => {"type" => "ip"}}, configCode => "thecode"}), "Content-Type" => "application/json;charset=UTF-8")->content;
 eq_or_diff($wise, '{"success":false,"text":"Unknown section type constructor"}');
 
+#### Web config trust, tests/wise.webconfig.yml trusts /tmp/arkime-wise-trust
+my $trustDir = "/tmp/arkime-wise-trust";
+system("rm -rf $trustDir; mkdir -p $trustDir");
+symlink(getcwd() . "/../common", "$trustDir/linkcommon");
+symlink(getcwd(), "$trustDir/linkdata");
+
+# Save $config with a change made by $change
+sub wiseSave {
+    my ($change) = @_;
+    my $c = from_json(to_json($config));
+    $change->($c);
+    return from_json($ArkimeTest::userAgent->put("http://$ArkimeTest::host:8081/config/save", Content => to_json({config => $c, configCode => "thecode"}), "Content-Type" => "application/json;charset=UTF-8")->content);
+}
+my $wouldSave = {success => JSON::true, text => "Would save, but regressionTests"};
+
+# Only the config file can change the auth, users db and sourcePath settings
+eq_or_diff(wiseSave(sub { $_[0]->{wiseService}->{authMode} = "anonymous"; }), {success => JSON::false, text => "Section wiseService authMode can only be changed in the config file, not from the web page", i18n => "wise.config.trust.lockedSection", i18nParams => {section => "wiseService", keys => "authMode"}}, "authMode is locked");
+is(wiseSave(sub { $_[0]->{wiseService}->{sourcePath} = "$trustDir/"; })->{i18n}, "wise.config.trust.lockedSection", "sourcePath is locked");
+is(wiseSave(sub { delete $_[0]->{wiseService}->{usersElasticsearch}; })->{i18n}, "wise.config.trust.lockedSection", "users db can't be removed");
+is(wiseSave(sub { $_[0]->{wiseService}->{esClientKey} = "$trustDir/x.key"; })->{i18n}, "wise.config.trust.lockedSection", "users db client key is locked");
+eq_or_diff(wiseSave(sub { delete $_[0]->{wiseService}; }), $wouldSave, "wiseService can't be removed, it is kept");
+
+# The other wiseService settings can change, with their paths checked
+eq_or_diff(wiseSave(sub { $_[0]->{wiseService}->{port} = "8082"; }), $wouldSave, "wiseService port can change");
+is(wiseSave(sub { $_[0]->{wiseService}->{keyFile} = "/etc/ssl/x.key"; })->{i18n}, "wise.config.trust.untrustedDir", "wiseService keyFile");
+eq_or_diff(wiseSave(sub { $_[0]->{wiseService}->{certFile} = "$trustDir/x.crt"; }), $wouldSave, "wiseService certFile in trusted dir");
+
+# cache can change, with its hosts and paths checked
+eq_or_diff(wiseSave(sub { $_[0]->{cache}->{type} = "redis"; }), $wouldSave, "cache type can change");
+is(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis://evil.example:6379/0"; })->{i18n}, "wise.config.trust.untrustedHost", "cache redis host");
+eq_or_diff(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis://cache.trusted.example:6379/0"; }), $wouldSave, "cache trusted redis host");
+is(wiseSave(sub { $_[0]->{cache}->{memcachedURL} = "memcached://u:p\@evil.example:11211,u:p\@localhost"; })->{i18nParams}->{value}, "evil.example", "cache memcached each server checked");
+eq_or_diff(wiseSave(sub { $_[0]->{cache}->{memcachedURL} = "memcached://localhost:11211"; }), $wouldSave, "new host, the hidden redisURL keeps its own host");
+is(wiseSave(sub { $_[0]->{cache}->{type} = "lmdb"; $_[0]->{cache}->{lmdbDir} = "/var/tmp/lmdb"; })->{i18n}, "wise.config.trust.untrustedDir", "cache lmdbDir");
+is(wiseSave(sub { $_[0]->{cache}->{type} = "sqlite"; $_[0]->{cache}->{sqliteFile} = "$trustDir/../cache.db"; })->{i18n}, "wise.config.trust.dotDot", "cache sqliteFile");
+
+# Paths must be absolute, without .., in a trusted directory and not lead into Arkime code
+eq_or_diff(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/new.csv", type => "ip"}; }), $wouldSave, "new file in trusted dir");
+ok(-f "$trustDir/new.csv", "new file created");
+unlink("$trustDir/new.csv");
+eq_or_diff(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/new.csv", type => "ip"}; $_[0]->{"file:new2"} = {file => "$trustDir/new.csv", type => "ip"}; }), $wouldSave, "two new sources with one new file");
+ok(-f "$trustDir/new.csv", "shared new file created");
+unlink("$trustDir/new.csv");
+eq_or_diff(wiseSave(sub { $_[0]->{"file:new"} = {file => "/etc/passwd", type => "ip"}; }), {success => JSON::false, text => "Section file:new file: /etc/passwd is not in a directory listed in the WISE trust file", i18n => "wise.config.trust.untrustedDir", i18nParams => {section => "file:new", key => "file", value => "/etc/passwd"}}, "file outside trusted dirs");
+is(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/../arkime-wise-trust/x.csv", type => "ip"}; })->{i18n}, "wise.config.trust.dotDot", "file with ..");
+is(wiseSave(sub { $_[0]->{"file:new"} = {file => "../tests/ip.wise", type => "ip"}; })->{i18n}, "wise.config.trust.notAbsolute", "relative file");
+is(wiseSave(sub { $_[0]->{"file:new"} = {file => " $trustDir/x.csv", type => "ip"}; })->{i18n}, "wise.config.trust.badValue", "file with a leading space");
+is(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/linkcommon/auth.js", type => "ip"}; })->{i18n}, "wise.config.trust.deniedPath", "file linked into common");
+eq_or_diff(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/linkdata/ip.wise", type => "ip"}; }), $wouldSave, "file linked into trusted dir");
+is(wiseSave(sub { $_[0]->{"file:ip"}->{file} = "/etc/hosts"; })->{i18n}, "wise.config.trust.untrustedDir", "changed file of existing source");
+
+# Hosts must be listed, the unchanged url:aws-ips host isn't and still saves above
+eq_or_diff(wiseSave(sub { $_[0]->{"url:new"} = {url => "https://localhost.evil.com/x", type => "ip"}; }), {success => JSON::false, text => "Section url:new url: localhost.evil.com is not a host listed in the WISE trust file", i18n => "wise.config.trust.untrustedHost", i18nParams => {section => "url:new", key => "url", value => "localhost.evil.com"}}, "localhost prefix isn't localhost");
+is(wiseSave(sub { $_[0]->{"url:new"} = {url => "http://evil.example\\\@localhost/", type => "ip"}; })->{i18n}, "wise.config.trust.badValue", "backslash in the host");
+eq_or_diff(wiseSave(sub { $_[0]->{"url:new"} = {url => "https://feed.trusted.example/x.json", type => "ip"}; }), $wouldSave, "trusted domain");
+eq_or_diff(wiseSave(sub { $_[0]->{"url:new"} = {url => "http://10.10.3.4/x.json", type => "ip"}; }), $wouldSave, "trusted CIDR");
+is(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://evil.example"; })->{i18n}, "wise.config.trust.untrustedHost", "changed url of existing source");
+is(wiseSave(sub { $_[0]->{"splunk:test"}->{host} = "evil.example"; })->{i18n}, "wise.config.trust.untrustedHost", "changed host of existing source");
+
+# Only plain urls, hosts and ports, the clients parse anything else their own way
+is(wiseSave(sub { $_[0]->{"splunk:test"}->{port} = "8089\@evil.example:443"; })->{i18n}, "wise.config.trust.badValue", "port is only digits");
+is(wiseSave(sub { $_[0]->{"splunk:test"}->{host} = "localhost:x\@evil.example"; })->{i18n}, "wise.config.trust.badValue", "host is only host:port");
+is(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis-cluster://evil.example:6379:\@localhost/0"; })->{i18n}, "wise.config.trust.badValue", "redis-cluster password must start with :");
+is(wiseSave(sub { $_[0]->{cache}->{memcachedURL} = "memcached://localhost/x\@evil.example:11211"; })->{i18n}, "wise.config.trust.badValue", "no @ after the servers");
+is(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://localhost/x://usersElasticsearch/arkime_users/_doc/admin"; })->{i18n}, "wise.config.trust.badValue", "no second ://");
+is(wiseSave(sub { $_[0]->{"file:ip"}->{format} = "bad"; })->{i18n}, "wise.config.trust.badValue", "the field regex is checked");
+is(wiseSave(sub { $_[0]->{cache}->{memcachedURL} = "memcached://localhost/,evil.example:11211"; })->{i18n}, "wise.config.trust.badValue", "nothing after the memcached servers");
+is(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis-sentinel://a:b\@localhost,evil.example:26379:\@localhost/name/0"; })->{i18n}, "wise.config.trust.badValue", "only the first sentinel has a password");
+is(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis-sentinel://localhost/a:b\@evil.example/name/0"; })->{i18n}, "wise.config.trust.badValue", "sentinel password after the servers");
+is(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis-sentinel://localhost//redis-sentinel://evil.example/name/0"; })->{i18n}, "wise.config.trust.badValue", "second redis-sentinel url in the path");
+is(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis-sentinel://localhost,http://localhost/redis-sentinel://evil.example/name/0"; })->{i18n}, "wise.config.trust.badValue", "redis-sentinel url in a url list");
+is(wiseSave(sub { $_[0]->{cache}->{redisURL} = "redis-cluster://localhost/x/redis-cluster://evil.example/0"; })->{i18n}, "wise.config.trust.badValue", "second redis-cluster url in the path");
+is(wiseSave(sub { $_[0]->{cache}->{memcachedURL} = "memcached://localhost,http://localhost/,evil.example:11211"; })->{i18n}, "wise.config.trust.badValue", "memcached server after a url list");
+eq_or_diff(wiseSave(sub { $_[0]->{"url:new"} = {url => "http://localhost/feed?user=me\@example.com&next=https://localhost/x", type => "ip"}; }), $wouldSave, "http query can have @ and ://");
+
+# A scraped url is checked as prefix + match + suffix
+is(wiseSave(sub { $_[0]->{"url:aws-ips"}->{urlScrapeRedirect} = ".*"; $_[0]->{"url:aws-ips"}->{urlScrapePrefix} = "http://"; $_[0]->{"url:aws-ips"}->{urlScrapeSuffix} = "evil.example/x"; })->{i18n}, "wise.config.trust.untrustedHost", "url scrape suffix can't pick the host");
+is(wiseSave(sub { $_[0]->{"url:aws-ips"}->{urlScrapeRedirect} = "http://"; $_[0]->{"url:aws-ips"}->{urlScrapeSuffix} = "evil.example/x"; })->{i18n}, "wise.config.trust.badValue", "url scrape suffix without a prefix can't pick the host");
+eq_or_diff(wiseSave(sub { $_[0]->{"url:aws-ips"}->{urlScrapeRedirect} = "https://[^\"]*"; $_[0]->{"url:aws-ips"}->{urlScrapeSuffix} = "?raw=1"; }), $wouldSave, "url scrape suffix without a prefix can add a query");
+
+# A hidden secret is never sent to a new host
+eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://other.trusted.example"; }), {success => JSON::false, text => "Section misp:test has a new host, so type key again", i18n => "wise.config.trust.retypeSecret", i18nParams => {section => "misp:test", keys => "key"}}, "new host needs the key again");
+eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://other.trusted.example"; $_[0]->{"misp:test"}->{key} = "newkey"; }), $wouldSave, "new host with the key typed");
+eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{insecure} = "false"; }), $wouldSave, "insecure change on a trusted host");
+eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://localhost:9998/other"; }), $wouldSave, "new path on the same host keeps the key");
+is(wiseSave(sub { $_[0]->{"urlapi:test"}->{url} = "https://other.trusted.example/{value}"; })->{i18nParams}->{keys}, "headers", "new host needs the headers again");
+eq_or_diff(wiseSave(sub { $_[0]->{"urlapi:test"}->{url} = "https://localhost:9998/other/{value}"; }), $wouldSave, "new path on the same host keeps the headers");
+
+# A new CA or client cert needs every host of the source trusted
+is(wiseSave(sub { $_[0]->{"url:aws-ips"}->{clientCert} = "$trustDir/x.crt"; $_[0]->{"url:aws-ips"}->{clientKey} = "$trustDir/x.key"; })->{i18n}, "wise.config.trust.untrustedHost", "client cert for an untrusted host");
+
+# The page can't view or save a source file in an Arkime code directory
+is(from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/source/file:code/get")->content)->{i18n}, "wise.config.trust.deniedPath", "view source file in code dir");
+is(from_json($ArkimeTest::userAgent->put("http://$ArkimeTest::host:8081/source/file:code/put", Content => to_json({raw => "x", configCode => "thecode"}), "Content-Type" => "application/json;charset=UTF-8")->content)->{i18n}, "wise.config.trust.deniedPath", "save source file in code dir");
+
+# Saving a source file needs the config code
+my $ipRaw = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/source/file:ip/get")->content)->{raw};
+eq_or_diff($ArkimeTest::userAgent->put("http://$ArkimeTest::host:8081/source/file:ip/put", Content => to_json({raw => $ipRaw}), "Content-Type" => "application/json;charset=UTF-8")->content, '{"success":false,"text":"Not authorized, check log file"}', "source file save without code");
+eq_or_diff($ArkimeTest::userAgent->put("http://$ArkimeTest::host:8081/source/file:ip/put", Content => to_json({raw => $ipRaw, configCode => "thecode"}), "Content-Type" => "application/json;charset=UTF-8")->content, '{"success":true,"text":"Saved"}', "source file save with code");
+
+# Every url, host or file setting a source has must say which it is, so it is checked
+my $defs = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/config/defs")->content);
+my @noKind;
+foreach my $def (sort keys %{$defs}) {
+    foreach my $field (@{$defs->{$def}->{fields}}) {
+        next if $field->{webLocked} || $field->{name} =~ /^(keyPath|arrayPath|path|webBasePath)$/;
+        push(@noKind, "$def.$field->{name}") if ($field->{name} =~ /(url|host|file|dir|servers|endpoint|path)$/i && !$field->{kind});
+    }
+}
+eq_or_diff(\@noKind, [], "url, host and file settings have a kind");
+system("rm -rf $trustDir");
+
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/source/file:ip/get")->content;
-is($wise, '{"success":true,"raw":"10.0.0.3;tags=wisebyip1;irc.channel=wisebyip1channel;email.x-priority=999;asset=wtest1\\n192.168.177.160;tags=wisebyip2;mysql.ver=wisebyip2mysqlversion;test.ip=21.21.21.21;asset=wtest2\\n128.128.128.0/24;tags=wisebyip2;mysql.ver=wisebyip2mysqlversion;test.ip=21.21.21.21;asset=wtest3\\nfe80::211:25ff:fe82:95b5;tags=wisebyip3;mysql.ver=wisebyip3mysqlversion;test.ip=22.22.22.22;asset=wtest4\\n"}');
+is($wise, '{"success":true,"raw":"10.0.0.3;tags=wisebyip1;irc.channel=wisebyip1channel;email.x-priority=999;asset=wtest1\\n192.168.177.160;tags=wisebyip2;mysql.ver=wisebyip2mysqlversion;test.ip=21.21.21.21;asset=wtest2\\n128.128.128.0/24;tags=wisebyip2;mysql.ver=wisebyip2mysqlversion;test.ip=21.21.21.21;asset=wtest3\\nfe80::211:25ff:fe82:95b5;tags=wisebyip3;mysql.ver=wisebyip3mysqlversion;test.ip=22.22.22.22;asset=wtest4\\n203.0.113.99;tags=claimedwise;_dontSaveSPI=1\\n203.0.113.88;tags=claimedwise;_dontSaveSPI=1\\n"}');
 
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/source/notfound/get")->content;
 is($wise, '{"success":false,"text":"Source notfound not found"}');
@@ -558,3 +854,10 @@ eq_or_diff($wise, from_json('[{"field":"cloud.service","len":3,"value":"ec2"}, {
 
 #$wise = from_json($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/url:azure-ips/ip/4.232.106.88")->content);
 #eq_or_diff($wise, from_json('[{"value":"actiongroup.italynorth","field":"cloud.service","len":22},{"field":"cloud.region","value":"italynorth","len":10}]'));
+
+# The config code has an attempt limit, after 10 wrong codes even the right one is refused for a while
+for (my $i = 0; $i < 10; $i++) {
+    $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/regressionTests/checkCode", Content => '{"configCode": "wrong"}', "Content-Type" => "application/json;charset=UTF-8");
+}
+$wise = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8081/regressionTests/checkCode", Content => '{"configCode": "thecode"}', "Content-Type" => "application/json;charset=UTF-8")->content;
+eq_or_diff($wise, '{"success":false,"text":"Too many attempts, try again later"}', "config code attempt limit");

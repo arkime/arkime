@@ -1,5 +1,5 @@
 if (session.isakmp)
-  div.sessionDetailMeta.bold ISAKMP
+  +sectionTitle("isakmp.title", "ISAKMP")
   dl.sessionDetailMeta
     +arrayList(session.isakmp, "version", "Version", "isakmp.version")
     +arrayList(session.isakmp, "exchangeType", "Exchange Type", "isakmp.exchange-type")

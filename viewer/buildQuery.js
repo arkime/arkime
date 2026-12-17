@@ -10,7 +10,10 @@
 const Config = require('./config.js');
 const Db = require('./db.js');
 const ArkimeUtil = require('../common/arkimeUtil');
+const User = require('../common/user');
+const ViewerUtils = require('./viewerUtils');
 const arkimeparser = require('./arkimeparser.js');
+const { QueryError } = arkimeparser;
 const util = require('util');
 const internals = require('./internals');
 
@@ -64,21 +67,27 @@ class BuildQuery {
         const field = parts[0];
         if (ArkimeUtil.isPP(field)) { continue; }
 
-        const obj = {};
-        obj[field] = { order: parts[1] };
-
-        let unmappedType = 'string';
+        // An index without the field sorts it as this type. It has to be a real type,
+        // 'string' isn't one and fails the search on every index missing the field
+        const sort = { order: parts[1], unmapped_type: 'keyword' };
         const fieldInfo = Config.getDBFieldsMap()[field];
         if (fieldInfo) {
           if (fieldInfo.type === 'ip') {
-            unmappedType = 'ip';
+            sort.unmapped_type = 'ip';
           } else if (fieldInfo.type === 'integer') {
-            unmappedType = 'long';
+            sort.unmapped_type = 'long';
+          } else if (fieldInfo.type === 'seconds' || fieldInfo.type === 'date') {
+            sort.unmapped_type = 'date';
+          } else if (fieldInfo.type === 'float') {
+            sort.unmapped_type = 'float';
           }
         }
-        obj[field].unmapped_type = unmappedType;
-        obj[field].missing = (parts[1] === 'asc' ? '_last' : '_first');
-        query.sort.push(obj);
+        // Every session has firstPacket and lastPacket so missing changes nothing for them,
+        // and a missing of _first stops the db from skipping shards that can't be in the top hits
+        if (field !== 'firstPacket' && field !== 'lastPacket') {
+          sort.missing = (parts[1] === 'asc' ? '_last' : '_first');
+        }
+        query.sort.push({ [field]: sort });
       }
 
       return;
@@ -128,7 +137,7 @@ class BuildQuery {
 
       if (!view) {
         console.log(`ERROR - User does not have permission to access this view or the view doesn't exist: ${reqQuery.view}`);
-        throw 'Can\'t find view';
+        throw new QueryError('Can\'t find view', 'cantFindView');
       }
 
       try {
@@ -215,6 +224,68 @@ class BuildQuery {
   }
 
   // ----------------------------------------------------------------------------
+  /**
+   * A dashboard's own expression (its filter, controls and widget filters)
+   * parsed with only the system shortcuts the user can see, so a user's
+   * shortcut of the same name can't change what a dashboard shows
+   * @ignore
+   */
+  static #parseDashboardExpression (expression) {
+    const yy = arkimeparser.parser.yy;
+    const all = yy.shortcuts;
+    // Until db.pl upgrade 91 marks them no shortcut is a system one, so dashboards use them all
+    const schemaVersion = User.getSchemaVersion();
+    if (schemaVersion === undefined || schemaVersion >= 91) {
+      yy.shortcuts = Object.fromEntries(Object.entries(all).filter(([, s]) => s._source?.system));
+    }
+    try {
+      return arkimeparser.parse(expression);
+    } catch (e) {
+      const shortcutName = e?.i18n === 'api.query.shortcutNotFound' ? e.i18nParams?.shortcut : undefined;
+      if (shortcutName && Object.hasOwn(all, shortcutName)) {
+        const shortcut = `$${shortcutName}`;
+        throw new QueryError(`${shortcut} is not a system shortcut, dashboards only use system shortcuts`, 'notSystemShortcut', { shortcut });
+      }
+      throw e;
+    } finally {
+      yy.shortcuts = all;
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  /**
+   * A dashboard's expression as a query filter, with the system shortcuts
+   * the user can see but none of their forced expressions, views or time
+   * limits, to AND onto a query build made: eg a system dashboard's filter,
+   * to see whether any session of a search matches it.
+   * @param {object} req - the request, for its user's shortcuts
+   * @param {string} expression - the dashboard's expression
+   * @returns {Promise<object>} the filter; throws when it doesn't parse
+   */
+  static async expressionFilter (req, expression) {
+    let shortcuts;
+    try {
+      shortcuts = await Db.getShortcutsCache(req.user);
+    } catch (err) {
+      console.log('ERROR - fetching shortcuts cache for an expression filter', util.inspect(err, false, 50));
+    }
+    arkimeparser.parser.yy = {
+      views: {},
+      fieldsMap: Config.getFieldsMap(),
+      dbFieldsMap: Config.getDBFieldsMap(),
+      prefix: internals.prefix,
+      emailSearch: true,
+      shortcuts: shortcuts || {},
+      defaultShortcuts: internals.defaultShortcuts,
+      shortcutTypeMap: internals.shortcutTypeMap
+    };
+    const filter = [BuildQuery.#parseDashboardExpression(expression)];
+    const err = await BuildQuery.lookupQueryItems(filter);
+    if (err) { throw err; }
+    return filter[0];
+  }
+
+  // ----------------------------------------------------------------------------
   /* This method fixes up parts of the query that jison builds to what ES actually
    * understands.  This includes using the collapse function and the filename mapping.
    */
@@ -233,12 +304,21 @@ class BuildQuery {
         delete obj.fileand;
         const files = await Db.fileNameToFiles(fileName);
         if (files === null || files.length === 0) {
-          err = "File '" + fileName + "' not found";
+          err = new QueryError("File '" + fileName + "' not found", 'fileNotFound', { file: fileName });
+        } else if (files.total > files.length) {
+          err = new QueryError(`File '${fileName}' matches ${files.total} files, only ${files.length} can be searched`, 'tooManyFiles', { file: fileName, total: files.total, count: files.length });
         } else if (files.length > 1) {
-          obj.bool = { should: [] };
+          // A node's files are one terms, a clause per file runs into the db's clause limit
+          const nodes = new Map();
           for (const file of files) {
-            obj.bool.should.push({ bool: { filter: [{ term: { node: file.node } }, { term: { fileId: file.num } }] } });
+            if (!nodes.has(file.node)) { nodes.set(file.node, []); }
+            nodes.get(file.node).push(file.num);
           }
+          const ors = [];
+          for (const [node, nums] of nodes) {
+            ors.push({ bool: { filter: [{ term: { node } }, nums.length === 1 ? { term: { fileId: nums[0] } } : { terms: { fileId: nums } }] } });
+          }
+          obj.bool = ors.length === 1 ? ors[0].bool : { should: ors };
         } else {
           obj.bool = { filter: [{ term: { node: files[0].node } }, { term: { fileId: files[0].num } }] };
         }
@@ -270,8 +350,8 @@ class BuildQuery {
    * @returns {Promise} - resolves with the ES query or undefined
    */
   static async userExpressionQuery (req) {
-    const expression = req.user.getExpression();
-    if (!expression) { return undefined; }
+    const expressions = req.user.getExpressions();
+    if (expressions.length === 0) { return undefined; }
 
     let shortcuts;
     try {
@@ -287,13 +367,14 @@ class BuildQuery {
       prefix: internals.prefix,
       emailSearch: true, // Expression was set by admin, so assume email search ok
       shortcuts: shortcuts || {},
+      defaultShortcuts: internals.defaultShortcuts,
       shortcutTypeMap: internals.shortcutTypeMap
     };
 
-    const query = arkimeparser.parse(expression);
-    const err = await BuildQuery.lookupQueryItems([query]);
+    const queries = expressions.map(e => arkimeparser.parse(e));
+    const err = await BuildQuery.lookupQueryItems(queries);
     if (err) { throw err; }
-    return query;
+    return queries.length === 1 ? queries[0] : { bool: { filter: queries } };
   }
 
   // --------------------------------------------------------------------------
@@ -377,7 +458,7 @@ class BuildQuery {
 
     if (timeLimitExceeded) {
       console.log(`${req.user.userName} trying to exceed time limit: ${timeLimit} hours`);
-      return buildCb(`User time limit (${timeLimit} hours) exceeded`, {});
+      return buildCb(new QueryError(`User time limit (${timeLimit} hours) exceeded`, 'timeLimit', { hours: timeLimit }), {});
     }
 
     const limit = Math.min(Config.getInt('maxSessionsQueried', 2000000), +reqQuery.length || 100);
@@ -458,7 +539,7 @@ class BuildQuery {
       if (reqQuery.facets === 'true' || parseInt(reqQuery.facets) === 1) {
         query.aggregations.dbHisto = { aggregations: {} };
 
-        const filters = req.user.settings.timelineDataFilters || internals.settingDefaults.timelineDataFilters;
+        const filters = ViewerUtils.timelineFilters(req, reqQuery);
         for (let i = 0; i < filters.length; i++) {
           const filter = filters[i];
 
@@ -483,20 +564,37 @@ class BuildQuery {
           }
         }
 
+        // a SPI Graph percentile of its metric, one per time bucket
+        if (req.metricPercentile) {
+          const pct = req.metricPercentile;
+          Object.assign(query.aggregations.dbHisto.aggregations, ViewerUtils.percentileAggs(pct.key, pct.field, pct.percent));
+        }
+
+        let histoField;
         switch (reqQuery.bounding) {
         case 'first':
-          query.aggregations.dbHisto.histogram = { field: 'firstPacket', interval: interval * 1000, min_doc_count: 1 };
+          histoField = 'firstPacket';
           break;
         case 'database':
-          query.aggregations.dbHisto.histogram = { field: '@timestamp', interval: interval * 1000, min_doc_count: 1 };
+          histoField = '@timestamp';
           break;
         default:
-          query.aggregations.dbHisto.histogram = { field: 'lastPacket', interval: interval * 1000, min_doc_count: 1 };
+          histoField = 'lastPacket';
           break;
         }
 
         if (reqQuery.spanning === 'true' || reqQuery.spanning === true) {
-          query.aggregations.dbHisto.histogram = { field: 'packetRange', interval: interval * 1000, min_doc_count: 1 };
+          histoField = 'packetRange';
+        }
+
+        query.aggregations.dbHisto.histogram = { field: histoField, interval: interval * 1000, min_doc_count: 1 };
+
+        // the hour of week fold places each bucket by its start, so start the
+        // buckets on the timezone's hours (Asia/Kolkata's are on the half hour)
+        if (reqQuery.interval === 'hourOfWeek') {
+          const tz = ViewerUtils.hourOfWeekTimezone(reqQuery.timezone);
+          const offset = ViewerUtils.hourOfWeekOffsetMs(tz, (reqQuery.startTime || Date.now() / 1000) * 1000);
+          if (offset) { query.aggregations.dbHisto.histogram.offset = offset; }
         }
       }
     }
@@ -520,12 +618,13 @@ class BuildQuery {
       prefix: internals.prefix,
       emailSearch: req.user.getPermission('emailSearch') === true,
       shortcuts: shortcuts || {},
+      defaultShortcuts: internals.defaultShortcuts,
       shortcutTypeMap: internals.shortcutTypeMap
     };
 
     if (reqQuery.expression) {
       if (!ArkimeUtil.isString(reqQuery.expression)) {
-        err = 'Expression needs to be a string';
+        err = new QueryError('Expression needs to be a string', 'expressionNotString');
       } else {
         // reqQuery.expression = reqQuery.expression.replace(/\\/g, "\\\\");
         try {
@@ -536,7 +635,19 @@ class BuildQuery {
       }
     }
 
-    if (!err && reqQuery.view) {
+    if (!err && reqQuery.dashboardExpression) {
+      if (!ArkimeUtil.isString(reqQuery.dashboardExpression)) {
+        err = 'Dashboard expression needs to be a string';
+      } else {
+        try {
+          query.query.bool.filter.push(BuildQuery.#parseDashboardExpression(reqQuery.dashboardExpression));
+        } catch (e) {
+          err = e;
+        }
+      }
+    }
+
+    if (!err && reqQuery.view !== undefined && reqQuery.view !== '') {
       try {
         await BuildQuery.#addViewToQuery(req, query, queryOverride);
       } catch (e) {
@@ -544,12 +655,13 @@ class BuildQuery {
       }
     }
 
-    if (!err && req.user.getExpression()) {
+    if (!err && req.user.getExpressions().length > 0) {
       try {
         // Expression was set by admin, so assume email search ok
         arkimeparser.parser.yy.emailSearch = true;
-        const userExpression = arkimeparser.parse(req.user.getExpression());
-        query.query.bool.filter.push(userExpression);
+        for (const expression of req.user.getExpressions()) {
+          query.query.bool.filter.push(arkimeparser.parse(expression));
+        }
       } catch (e) {
         console.log('ERROR - Forced expression (%s) doesn\'t compile -', req.user.getExpression(), e);
         err = e;
@@ -665,6 +777,10 @@ class BuildQuery {
       break;
     case 'week':
       interval = 60 * 60 * 24 * 7;
+      break;
+    case 'hourOfWeek':
+      // hour buckets, folded by weekday and hour into a week by graphMerge
+      interval = 60 * 60;
       break;
     }
 

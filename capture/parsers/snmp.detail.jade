@@ -1,5 +1,5 @@
 if (session.snmp)
-  div.sessionDetailMeta.bold SNMP
+  +sectionTitle("snmp.title", "SNMP")
   dl.sessionDetailMeta
     +arrayList(session.snmp, "version", "Version", "snmp.version")
     +arrayList(session.snmp, "community", "Community", "snmp.community")

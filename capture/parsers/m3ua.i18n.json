@@ -1,0 +1,138 @@
+{
+  "en": {
+    "groups": {
+      "m3ua": "M3UA"
+    },
+    "fields": {
+      "m3ua.si": {
+        "name": "Service Indicator"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "m3ua": "M3UA"
+    },
+    "fields": {
+      "m3ua.si": {
+        "name": "Dienstindikator",
+        "help": "MTP3-Dienstindikator (Service Indicator)"
+      }
+    },
+    "strings": {
+      "m3ua.title": "M3UA/M2UA"
+    }
+  },
+  "es": {
+    "groups": {
+      "m3ua": "M3UA"
+    },
+    "fields": {
+      "m3ua.si": {
+        "name": "Indicador de servicio",
+        "help": "Indicador de servicio de MTP3"
+      }
+    },
+    "strings": {
+      "m3ua.title": "M3UA/M2UA"
+    }
+  },
+  "et": {
+    "groups": {
+      "m3ua": "M3UA"
+    },
+    "fields": {
+      "m3ua.si": {
+        "name": "Teenuse indikaator",
+        "help": "MTP3 teenuse indikaator (Service Indicator)"
+      }
+    },
+    "strings": {
+      "m3ua.title": "M3UA/M2UA"
+    }
+  },
+  "fr": {
+    "groups": {
+      "m3ua": "M3UA"
+    },
+    "fields": {
+      "m3ua.si": {
+        "name": "Indicateur de service",
+        "help": "Indicateur de service MTP3"
+      }
+    },
+    "strings": {
+      "m3ua.title": "M3UA/M2UA"
+    }
+  },
+  "ja": {
+    "groups": {
+      "m3ua": "M3UA"
+    },
+    "fields": {
+      "m3ua.si": {
+        "name": "サービスインジケーター",
+        "help": "MTP3 サービスインジケーター"
+      }
+    },
+    "strings": {
+      "m3ua.title": "M3UA/M2UA"
+    }
+  },
+  "ko": {
+    "groups": {
+      "m3ua": "M3UA"
+    },
+    "fields": {
+      "m3ua.si": {
+        "name": "서비스 표시자",
+        "help": "MTP3 서비스 표시자"
+      }
+    },
+    "strings": {
+      "m3ua.title": "M3UA/M2UA"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "m3ua": "M3UA"
+    },
+    "fields": {
+      "m3ua.si": {
+        "name": "Indicador de serviço",
+        "help": "Indicador de serviço MTP3"
+      }
+    },
+    "strings": {
+      "m3ua.title": "M3UA/M2UA"
+    }
+  },
+  "zh": {
+    "groups": {
+      "m3ua": "M3UA"
+    },
+    "fields": {
+      "m3ua.si": {
+        "name": "业务指示语",
+        "help": "MTP3 业务指示语（Service Indicator）"
+      }
+    },
+    "strings": {
+      "m3ua.title": "M3UA/M2UA"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "m3ua": "May3UAway"
+    },
+    "fields": {
+      "m3ua.si": {
+        "name": "Ervicesay Indicatorway",
+        "help": "MTPay3 Ervicesay Indicatorway"
+      }
+    },
+    "strings": {
+      "m3ua.title": "May3UAway/May2UAway"
+    }
+  }
+}

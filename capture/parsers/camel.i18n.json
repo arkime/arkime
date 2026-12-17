@@ -1,0 +1,255 @@
+{
+  "en": {
+    "groups": {
+      "camel": "CAMEL"
+    },
+    "fields": {
+      "camel.called": {
+        "name": "Called"
+      },
+      "camel.calling": {
+        "name": "Calling"
+      },
+      "camel.imsi": {
+        "name": "IMSI"
+      },
+      "camel.op": {
+        "name": "Operation"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "camel": "CAMEL"
+    },
+    "fields": {
+      "camel.called": {
+        "name": "Angerufener",
+        "help": "CAP-Rufnummer des Angerufenen"
+      },
+      "camel.calling": {
+        "name": "Anrufer",
+        "help": "CAP-Rufnummer des Anrufers"
+      },
+      "camel.imsi": {
+        "name": "IMSI",
+        "help": "CAP-IMSI"
+      },
+      "camel.op": {
+        "name": "Operation",
+        "help": "CAP/CAMEL-Operationsname"
+      }
+    },
+    "strings": {
+      "camel.title": "CAMEL"
+    }
+  },
+  "es": {
+    "groups": {
+      "camel": "CAMEL"
+    },
+    "fields": {
+      "camel.called": {
+        "name": "Llamado",
+        "help": "Número de la parte llamada de CAP"
+      },
+      "camel.calling": {
+        "name": "Llamante",
+        "help": "Número de la parte llamante de CAP"
+      },
+      "camel.imsi": {
+        "name": "IMSI",
+        "help": "IMSI de CAP"
+      },
+      "camel.op": {
+        "name": "Operación",
+        "help": "Nombre de operación de CAP/CAMEL"
+      }
+    },
+    "strings": {
+      "camel.title": "CAMEL"
+    }
+  },
+  "et": {
+    "groups": {
+      "camel": "CAMEL"
+    },
+    "fields": {
+      "camel.called": {
+        "name": "Kutsutav",
+        "help": "CAP kutsutava osapoole number"
+      },
+      "camel.calling": {
+        "name": "Kutsuv",
+        "help": "CAP kutsuva osapoole number"
+      },
+      "camel.imsi": {
+        "name": "IMSI",
+        "help": "CAP IMSI"
+      },
+      "camel.op": {
+        "name": "Toiming",
+        "help": "CAP/CAMEL toimingu nimi"
+      }
+    },
+    "strings": {
+      "camel.title": "CAMEL"
+    }
+  },
+  "fr": {
+    "groups": {
+      "camel": "CAMEL"
+    },
+    "fields": {
+      "camel.called": {
+        "name": "Appelé",
+        "help": "Numéro de la partie appelée CAP"
+      },
+      "camel.calling": {
+        "name": "Appelant",
+        "help": "Numéro de la partie appelante CAP"
+      },
+      "camel.imsi": {
+        "name": "IMSI",
+        "help": "IMSI CAP"
+      },
+      "camel.op": {
+        "name": "Opération",
+        "help": "Nom d'opération CAP/CAMEL"
+      }
+    },
+    "strings": {
+      "camel.title": "CAMEL"
+    }
+  },
+  "ja": {
+    "groups": {
+      "camel": "CAMEL"
+    },
+    "fields": {
+      "camel.called": {
+        "name": "着信番号",
+        "help": "CAP 着信者番号"
+      },
+      "camel.calling": {
+        "name": "発信番号",
+        "help": "CAP 発信者番号"
+      },
+      "camel.imsi": {
+        "name": "IMSI",
+        "help": "CAP IMSI"
+      },
+      "camel.op": {
+        "name": "オペレーション",
+        "help": "CAP/CAMEL オペレーション名"
+      }
+    },
+    "strings": {
+      "camel.title": "CAMEL"
+    }
+  },
+  "ko": {
+    "groups": {
+      "camel": "CAMEL"
+    },
+    "fields": {
+      "camel.called": {
+        "name": "착신",
+        "help": "CAP 착신 번호"
+      },
+      "camel.calling": {
+        "name": "발신",
+        "help": "CAP 발신 번호"
+      },
+      "camel.imsi": {
+        "name": "IMSI",
+        "help": "CAP IMSI"
+      },
+      "camel.op": {
+        "name": "연산",
+        "help": "CAP/CAMEL 연산 이름"
+      }
+    },
+    "strings": {
+      "camel.title": "CAMEL"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "camel": "CAMEL"
+    },
+    "fields": {
+      "camel.called": {
+        "name": "Chamado",
+        "help": "Número da parte chamada CAP"
+      },
+      "camel.calling": {
+        "name": "Chamador",
+        "help": "Número da parte chamadora CAP"
+      },
+      "camel.imsi": {
+        "name": "IMSI",
+        "help": "IMSI CAP"
+      },
+      "camel.op": {
+        "name": "Operação",
+        "help": "Nome da operação CAP/CAMEL"
+      }
+    },
+    "strings": {
+      "camel.title": "CAMEL"
+    }
+  },
+  "zh": {
+    "groups": {
+      "camel": "CAMEL"
+    },
+    "fields": {
+      "camel.called": {
+        "name": "被叫",
+        "help": "CAP 被叫方号码"
+      },
+      "camel.calling": {
+        "name": "主叫",
+        "help": "CAP 主叫方号码"
+      },
+      "camel.imsi": {
+        "name": "IMSI",
+        "help": "CAP IMSI"
+      },
+      "camel.op": {
+        "name": "操作",
+        "help": "CAP/CAMEL 操作名称"
+      }
+    },
+    "strings": {
+      "camel.title": "CAMEL"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "camel": "AMELcay"
+    },
+    "fields": {
+      "camel.called": {
+        "name": "Alledcay",
+        "help": "APcay Alledcay Artypay Umbernay"
+      },
+      "camel.calling": {
+        "name": "Allingcay",
+        "help": "APcay Allingcay Artypay Umbernay"
+      },
+      "camel.imsi": {
+        "name": "IMSIway",
+        "help": "APcay IMSIway"
+      },
+      "camel.op": {
+        "name": "Operationway",
+        "help": "APcay/AMELcay Operationway Amenay"
+      }
+    },
+    "strings": {
+      "camel.title": "AMELcay"
+    }
+  }
+}

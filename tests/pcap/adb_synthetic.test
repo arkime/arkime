@@ -136,6 +136,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "adb"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 209
@@ -410,6 +413,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "adb"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 260
@@ -654,6 +660,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "adb"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 194
@@ -907,6 +916,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "adb"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 111
@@ -1050,6 +1062,14 @@
     "client" : {
      "bytes" : 187
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "as" : {
       "full" : "AS1 Cool Beans!",
@@ -1135,6 +1155,10 @@
      "tls"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "adb",
+     "tls"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 150
@@ -1222,6 +1246,11 @@
       "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"
      ],
      "cipherCnt" : 1,
+     "clientGroup" : [
+      "secp256r1",
+      "x25519"
+     ],
+     "clientGroupCnt" : 2,
      "dstSessionId" : [
       "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
      ],
@@ -1584,6 +1613,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "adb"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 173

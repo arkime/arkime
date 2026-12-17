@@ -460,6 +460,11 @@ LOCAL void enip_parse_send_data(ArkimeSession_t *session, BSB *bsb)
 
             if (svc & 0x80) {
                 /* response: service + reserved + status + size */
+                BSB_IMPORT_skip(ibsb, 3);
+                if (!BSB_IS_ERROR(ibsb)) {
+                    arkime_session_confirm_protocol(session, "enip");
+                    arkime_session_confirm_protocol(session, "cip");
+                }
                 arkime_field_string_add(serviceField, session,
                                         cip_service_name(svc) ? cip_service_name(svc) : "Reply",
                                         -1, TRUE);
@@ -530,6 +535,8 @@ LOCAL void enip_parse_list_identity(ArkimeSession_t *session, BSB *bsb)
             return;
         }
 
+        arkime_session_confirm_protocol(session, "enip");
+
         const char *vname = enip_vendor_name(vendorId);
         if (vname) {
             arkime_field_string_add(vendorField, session, vname, -1, TRUE);
@@ -556,10 +563,10 @@ LOCAL void enip_parse_message(ArkimeSession_t *session, const uint8_t *data, int
     BSB_INIT(bsb, data, len);
 
     uint16_t command = 0, length = 0;
-    uint32_t status = 0;
+    uint32_t status = 0, sessionHandle = 0;
     BSB_LIMPORT_u16(bsb, command);
     BSB_LIMPORT_u16(bsb, length);
-    BSB_IMPORT_skip(bsb, 4);          // session handle
+    BSB_LIMPORT_u32(bsb, sessionHandle);
     BSB_LIMPORT_u32(bsb, status);
     BSB_IMPORT_skip(bsb, 8);          // sender context
     BSB_IMPORT_skip(bsb, 4);          // options
@@ -588,6 +595,12 @@ LOCAL void enip_parse_message(ArkimeSession_t *session, const uint8_t *data, int
             enip_parse_list_identity(session, &body);
         }
         break;
+    case 0x0065:   // RegisterSession
+        // Only the target's reply fills in the session handle
+        if (sessionHandle != 0 && status == 0 && length == 4) {
+            arkime_session_confirm_protocol(session, "enip");
+        }
+        break;
     case 0x006F:   // SendRRData
     case 0x0070:   // SendUnitData
         enip_parse_send_data(session, &body);
@@ -611,14 +624,21 @@ LOCAL int enip_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
         uint16_t command = buf[0] | (buf[1] << 8);
         uint16_t length  = buf[2] | (buf[3] << 8);
 
+        uint32_t total = (uint32_t)ENIP_HEADER_LEN + length;
+
+        // Once messages have decoded an unknown command is skipped by its length
         if (!enip_command_known(command)) {
-            return ARKIME_PARSER_UNREGISTER;
+            if (!(enip->flags & ARKIME_PARSER_BUF_FLAG_DECODED))
+                return ARKIME_PARSER_UNREGISTER;
+            arkime_session_add_tag(session, "enip:unknown-command");
+            arkime_parser_buf_skip(enip, which, total);
+            continue;
         }
 
-        uint32_t total = (uint32_t)ENIP_HEADER_LEN + length;
         if (total > (uint32_t)enip->bufMax) {
             arkime_session_add_tag(session, "enip:message-too-long");
-            return ARKIME_PARSER_UNREGISTER;
+            arkime_parser_buf_skip(enip, which, total);
+            continue;
         }
         if (total > (uint32_t)enip->len[which]) {
             return 0;  // need more data
@@ -626,6 +646,7 @@ LOCAL int enip_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
 
         enip_parse_message(session, buf, total);
         arkime_parser_buf_del(enip, which, total);
+        enip->flags |= ARKIME_PARSER_BUF_FLAG_DECODED;
     }
 
     return 0;

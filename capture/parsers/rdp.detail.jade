@@ -1,5 +1,5 @@
 if (session.rdp)
-  div.sessionDetailMeta.bold RDP
+  +sectionTitle("rdp.title", "RDP")
   dl.sessionDetailMeta
     +arrayList(session.rdp, "clientName", "Client Name", "rdp.clientName")
     +arrayList(session.rdp, "keyboardLayout", "Keyboard Layout", "rdp.keyboardLayout")

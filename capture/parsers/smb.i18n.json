@@ -1,0 +1,450 @@
+{
+  "en": {
+    "groups": {
+      "smb": "SMB"
+    },
+    "fields": {
+      "host.smb": {
+        "name": "Host"
+      },
+      "host.smb.tokens": {
+        "name": "Hostname Tokens"
+      },
+      "smb.dialect": {
+        "name": "Dialect"
+      },
+      "smb.domain": {
+        "name": "Domain"
+      },
+      "smb.fn": {
+        "name": "Filename"
+      },
+      "smb.os": {
+        "name": "OS"
+      },
+      "smb.share": {
+        "name": "Share"
+      },
+      "smb.user": {
+        "name": "User"
+      },
+      "smb.ver": {
+        "name": "Version"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "smb": "SMB"
+    },
+    "fields": {
+      "host.smb": {
+        "name": "Host",
+        "help": "SMB-Hostname"
+      },
+      "host.smb.tokens": {
+        "name": "Hostname-Tokens",
+        "help": "SMB-Host-Tokens"
+      },
+      "smb.dialect": {
+        "name": "Dialekt",
+        "help": "SMB-Dialektinformationen"
+      },
+      "smb.domain": {
+        "name": "Domäne",
+        "help": "SMB-Domäne"
+      },
+      "smb.fn": {
+        "name": "Dateiname",
+        "help": "Geöffnete, erstellte, gelöschte SMB-Dateien"
+      },
+      "smb.os": {
+        "name": "Betriebssystem",
+        "help": "SMB-Betriebssysteminformationen"
+      },
+      "smb.share": {
+        "name": "Freigabe",
+        "help": "Verbundene SMB-Freigaben"
+      },
+      "smb.user": {
+        "name": "Benutzer",
+        "help": "SMB-Benutzer"
+      },
+      "smb.ver": {
+        "name": "Version",
+        "help": "SMB-Versionsinformationen"
+      }
+    },
+    "strings": {
+      "smb.title": "SMB"
+    }
+  },
+  "es": {
+    "groups": {
+      "smb": "SMB"
+    },
+    "fields": {
+      "host.smb": {
+        "name": "Host",
+        "help": "Nombre de host de SMB"
+      },
+      "host.smb.tokens": {
+        "name": "Tokens de nombre de host",
+        "help": "Tokens de host de SMB"
+      },
+      "smb.dialect": {
+        "name": "Dialecto",
+        "help": "Información del dialecto de SMB"
+      },
+      "smb.domain": {
+        "name": "Dominio",
+        "help": "Dominio de SMB"
+      },
+      "smb.fn": {
+        "name": "Nombre de archivo",
+        "help": "Archivos SMB abiertos, creados o eliminados"
+      },
+      "smb.os": {
+        "name": "SO",
+        "help": "Información del SO de SMB"
+      },
+      "smb.share": {
+        "name": "Recurso compartido",
+        "help": "Recursos compartidos SMB a los que se conectó"
+      },
+      "smb.user": {
+        "name": "Usuario",
+        "help": "Usuario de SMB"
+      },
+      "smb.ver": {
+        "name": "Versión",
+        "help": "Información de versión de SMB"
+      }
+    },
+    "strings": {
+      "smb.title": "SMB"
+    }
+  },
+  "et": {
+    "groups": {
+      "smb": "SMB"
+    },
+    "fields": {
+      "host.smb": {
+        "name": "Host",
+        "help": "SMB hostinimi"
+      },
+      "host.smb.tokens": {
+        "name": "Hostinime tokenid",
+        "help": "SMB hosti tokenid"
+      },
+      "smb.dialect": {
+        "name": "Dialekt",
+        "help": "SMB dialekti teave"
+      },
+      "smb.domain": {
+        "name": "Domeen",
+        "help": "SMB domeen"
+      },
+      "smb.fn": {
+        "name": "Failinimi",
+        "help": "SMB kaudu avatud, loodud või kustutatud failid"
+      },
+      "smb.os": {
+        "name": "OS",
+        "help": "SMB operatsioonisüsteemi teave"
+      },
+      "smb.share": {
+        "name": "Ühiskaust",
+        "help": "SMB ühiskaustad, millega ühenduti"
+      },
+      "smb.user": {
+        "name": "Kasutaja",
+        "help": "SMB kasutaja"
+      },
+      "smb.ver": {
+        "name": "Versioon",
+        "help": "SMB versiooniteave"
+      }
+    },
+    "strings": {
+      "smb.title": "SMB"
+    }
+  },
+  "fr": {
+    "groups": {
+      "smb": "SMB"
+    },
+    "fields": {
+      "host.smb": {
+        "name": "Hôte",
+        "help": "Nom d'hôte SMB"
+      },
+      "host.smb.tokens": {
+        "name": "Jetons de nom d'hôte",
+        "help": "Jetons d'hôte SMB"
+      },
+      "smb.dialect": {
+        "name": "Dialecte",
+        "help": "Informations sur le dialecte SMB"
+      },
+      "smb.domain": {
+        "name": "Domaine",
+        "help": "Domaine SMB"
+      },
+      "smb.fn": {
+        "name": "Nom de fichier",
+        "help": "Fichiers SMB ouverts, créés, supprimés"
+      },
+      "smb.os": {
+        "name": "OS",
+        "help": "Informations sur l'OS SMB"
+      },
+      "smb.share": {
+        "name": "Partage",
+        "help": "Partages SMB connectés"
+      },
+      "smb.user": {
+        "name": "Utilisateur",
+        "help": "Utilisateur SMB"
+      },
+      "smb.ver": {
+        "name": "Version",
+        "help": "Informations sur la version SMB"
+      }
+    },
+    "strings": {
+      "smb.title": "SMB"
+    }
+  },
+  "ja": {
+    "groups": {
+      "smb": "SMB"
+    },
+    "fields": {
+      "host.smb": {
+        "name": "ホスト",
+        "help": "SMB ホスト名"
+      },
+      "host.smb.tokens": {
+        "name": "ホスト名トークン",
+        "help": "SMB ホストトークン"
+      },
+      "smb.dialect": {
+        "name": "ダイアレクト",
+        "help": "SMB ダイアレクト情報"
+      },
+      "smb.domain": {
+        "name": "ドメイン",
+        "help": "SMB ドメイン"
+      },
+      "smb.fn": {
+        "name": "ファイル名",
+        "help": "オープン、作成、削除された SMB ファイル"
+      },
+      "smb.os": {
+        "name": "OS",
+        "help": "SMB OS 情報"
+      },
+      "smb.share": {
+        "name": "共有",
+        "help": "接続された SMB 共有"
+      },
+      "smb.user": {
+        "name": "ユーザー",
+        "help": "SMB ユーザー"
+      },
+      "smb.ver": {
+        "name": "バージョン",
+        "help": "SMB バージョン情報"
+      }
+    },
+    "strings": {
+      "smb.title": "SMB"
+    }
+  },
+  "ko": {
+    "groups": {
+      "smb": "SMB"
+    },
+    "fields": {
+      "host.smb": {
+        "name": "호스트",
+        "help": "SMB 호스트 이름"
+      },
+      "host.smb.tokens": {
+        "name": "호스트 이름 토큰",
+        "help": "SMB 호스트 토큰"
+      },
+      "smb.dialect": {
+        "name": "다이얼렉트",
+        "help": "SMB 다이얼렉트 정보"
+      },
+      "smb.domain": {
+        "name": "도메인",
+        "help": "SMB 도메인"
+      },
+      "smb.fn": {
+        "name": "파일명",
+        "help": "열리거나 생성되거나 삭제된 SMB 파일"
+      },
+      "smb.os": {
+        "name": "OS",
+        "help": "SMB OS 정보"
+      },
+      "smb.share": {
+        "name": "공유",
+        "help": "연결된 SMB 공유"
+      },
+      "smb.user": {
+        "name": "사용자",
+        "help": "SMB 사용자"
+      },
+      "smb.ver": {
+        "name": "버전",
+        "help": "SMB 버전 정보"
+      }
+    },
+    "strings": {
+      "smb.title": "SMB"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "smb": "SMB"
+    },
+    "fields": {
+      "host.smb": {
+        "name": "Host",
+        "help": "Nome do host SMB"
+      },
+      "host.smb.tokens": {
+        "name": "Tokens do hostname",
+        "help": "Tokens do host SMB"
+      },
+      "smb.dialect": {
+        "name": "Dialeto",
+        "help": "Informações do dialeto SMB"
+      },
+      "smb.domain": {
+        "name": "Domínio",
+        "help": "Domínio SMB"
+      },
+      "smb.fn": {
+        "name": "Nome do arquivo",
+        "help": "Arquivos SMB abertos, criados, excluídos"
+      },
+      "smb.os": {
+        "name": "SO",
+        "help": "Informações do SO SMB"
+      },
+      "smb.share": {
+        "name": "Compartilhamento",
+        "help": "Compartilhamentos SMB conectados"
+      },
+      "smb.user": {
+        "name": "Usuário",
+        "help": "Usuário SMB"
+      },
+      "smb.ver": {
+        "name": "Versão",
+        "help": "Informações da versão SMB"
+      }
+    },
+    "strings": {
+      "smb.title": "SMB"
+    }
+  },
+  "zh": {
+    "groups": {
+      "smb": "SMB"
+    },
+    "fields": {
+      "host.smb": {
+        "name": "主机",
+        "help": "SMB 主机名"
+      },
+      "host.smb.tokens": {
+        "name": "主机名分词",
+        "help": "SMB 主机分词"
+      },
+      "smb.dialect": {
+        "name": "方言",
+        "help": "SMB 方言信息"
+      },
+      "smb.domain": {
+        "name": "域",
+        "help": "SMB 域"
+      },
+      "smb.fn": {
+        "name": "文件名",
+        "help": "SMB 打开、创建、删除的文件"
+      },
+      "smb.os": {
+        "name": "操作系统",
+        "help": "SMB 操作系统信息"
+      },
+      "smb.share": {
+        "name": "共享",
+        "help": "连接的 SMB 共享"
+      },
+      "smb.user": {
+        "name": "用户",
+        "help": "SMB 用户"
+      },
+      "smb.ver": {
+        "name": "版本",
+        "help": "SMB 版本信息"
+      }
+    },
+    "strings": {
+      "smb.title": "SMB"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "smb": "SMBay"
+    },
+    "fields": {
+      "host.smb": {
+        "name": "Osthay",
+        "help": "SMBay Osthay amenay"
+      },
+      "host.smb.tokens": {
+        "name": "Ostnamehay Okenstay",
+        "help": "SMBay Osthay Okenstay"
+      },
+      "smb.dialect": {
+        "name": "Ialectday",
+        "help": "SMBay Ialectday informationway"
+      },
+      "smb.domain": {
+        "name": "Omainday",
+        "help": "SMBay omainday"
+      },
+      "smb.fn": {
+        "name": "Ilenamefay",
+        "help": "SMBay ilesfay openedway, eatedcray, eletedday"
+      },
+      "smb.os": {
+        "name": "OSway",
+        "help": "SMBay OSway informationway"
+      },
+      "smb.share": {
+        "name": "Areshay",
+        "help": "SMBay aresshay onnectedcay otay"
+      },
+      "smb.user": {
+        "name": "Userway",
+        "help": "SMBay Userway"
+      },
+      "smb.ver": {
+        "name": "Ersionvay",
+        "help": "SMBay Ersionvay informationway"
+      }
+    },
+    "strings": {
+      "smb.title": "SMBay"
+    }
+  }
+}

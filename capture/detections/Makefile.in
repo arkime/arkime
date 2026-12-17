@@ -1,0 +1,29 @@
+CC            = @CC@
+
+INCLUDE_PCAP  = @PCAP_CFLAGS@
+
+INCLUDE_OTHER = -I.. -I../thirdparty \
+	        @NGHTTP2_CFLAGS@ \
+                @GLIB2_CFLAGS@
+
+MKDIR_P = mkdir -p
+INSTALL = @INSTALL@
+DEFAULTDIR    = $(DESTDIR)@prefix@/share/detections
+DETECTIONSDIR = $(DEFAULTDIR)/samples
+
+SRCS=$(wildcard samples/*.c)
+SOS=$(SRCS:.c=.so)
+
+samples/%.so : samples/%.c ../arkime.h ../hash.h ../dll.h ../bsb.h
+	$(CC) -pthread @SHARED_FLAGS@ $(EXTRA_CFLAGS) -o $@ @CFLAGS@ -Wall -Wextra -D_GNU_SOURCE -std=gnu99 -fno-strict-aliasing -g -fPIC $(INCLUDE_PCAP) $(INCLUDE_OTHER) $<
+
+all:$(SOS)
+
+install:
+	$(MKDIR_P) "$(DETECTIONSDIR)"
+	$(INSTALL) -m 644 default/*.rules.yml $(DEFAULTDIR)
+	$(INSTALL) samples/*.so $(DETECTIONSDIR)
+	$(INSTALL) -m 644 samples/*.rules.yml samples/*.sigma.yml samples/*.lua samples/*.py $(DETECTIONSDIR)
+
+distclean realclean clean:
+	rm -f samples/*.o samples/*.so

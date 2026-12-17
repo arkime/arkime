@@ -16,7 +16,7 @@ extern ArkimeConfig_t        config;
 struct arkimedrophashitem_t {
     ArkimeDropHashItem_t *dhg_next, *dhg_prev;
     ArkimeDropHashItem_t *hnext;
-    uint8_t               key[ARKIME_SESSIONID_LEN - 1];
+    uint8_t               key[ARKIME_SESSIONID_LEN];
     uint32_t              last;
     uint32_t              goodFor;
     uint16_t              port;
@@ -244,7 +244,10 @@ void arkime_drophash_init(ArkimeDropHashGroup_t *group, const char *file, int ke
 
     if (fkeyLen != keyLen) {
         fclose(fp);
-        LOG("ERROR - keyLen mismatch %d != %d", fkeyLen, keyLen);
+        // The key has the vlan/vni when sessionIdTracking says so. Saved again at the next save,
+        // empty if need be, so this isn't said on every start.
+        LOG("WARNING - `%s` not loaded and will be replaced, keyLen mismatch %d != %d, sessionIdTracking changed or it is from an older version", group->file, fkeyLen, keyLen);
+        group->changed = 1;
         return;
     }
 

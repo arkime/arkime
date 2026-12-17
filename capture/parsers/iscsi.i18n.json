@@ -1,0 +1,489 @@
+{
+  "en": {
+    "groups": {
+      "iscsi": "iSCSI"
+    },
+    "fields": {
+      "iscsi.authMethod": {
+        "name": "Auth Method"
+      },
+      "iscsi.chapUser": {
+        "name": "CHAP User"
+      },
+      "iscsi.initiatorName": {
+        "name": "Initiator Name"
+      },
+      "iscsi.loginStatus": {
+        "name": "Login Status"
+      },
+      "iscsi.lun": {
+        "name": "LUN"
+      },
+      "iscsi.opcode": {
+        "name": "Opcode"
+      },
+      "iscsi.opcodeName": {
+        "name": "Opcode Name"
+      },
+      "iscsi.targetAddress": {
+        "name": "Target Address"
+      },
+      "iscsi.targetAlias": {
+        "name": "Target Alias"
+      },
+      "iscsi.targetName": {
+        "name": "Target Name"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "iscsi": "iSCSI"
+    },
+    "fields": {
+      "iscsi.authMethod": {
+        "name": "Auth-Methode",
+        "help": "Ausgehandelte iSCSI-Authentifizierungsmethoden, wobei None bedeutet, dass die Sitzung nicht authentifiziert ist"
+      },
+      "iscsi.chapUser": {
+        "name": "CHAP-Benutzer",
+        "help": "iSCSI-CHAP-Benutzernamen, das CHAP_N der Login-Aushandlung"
+      },
+      "iscsi.initiatorName": {
+        "name": "Initiatorname",
+        "help": "iSCSI-Initiatornamen (IQNs) aus der Login-Aushandlung"
+      },
+      "iscsi.loginStatus": {
+        "name": "Login-Status",
+        "help": "iSCSI-Login-Antwortstatus (success, authentication-failed, target-moved-temporarily usw.)"
+      },
+      "iscsi.lun": {
+        "name": "LUN",
+        "help": "iSCSI-Logical-Unit-Nummern aus den PDUs, deren Header eine enthält"
+      },
+      "iscsi.opcode": {
+        "name": "Opcode",
+        "help": "iSCSI-PDU-Opcodes; ein Opcode außerhalb der benannten wird als Zahl erfasst"
+      },
+      "iscsi.opcodeName": {
+        "name": "Opcode-Name",
+        "help": "iSCSI-Opcode-Namen (login-command, login-response, scsi-command, scsi-data-in usw.)"
+      },
+      "iscsi.targetAddress": {
+        "name": "Target-Adresse",
+        "help": "iSCSI-Target-Adressen, an die eine Login-Umleitung einen Initiator verweist"
+      },
+      "iscsi.targetAlias": {
+        "name": "Target-Alias",
+        "help": "iSCSI-Target-Aliasse, der lesbare Name, den ein Target anbietet"
+      },
+      "iscsi.targetName": {
+        "name": "Target-Name",
+        "help": "iSCSI-Target-Namen (IQNs) aus der Login-Aushandlung"
+      }
+    },
+    "strings": {
+      "iscsi.title": "iSCSI"
+    }
+  },
+  "es": {
+    "groups": {
+      "iscsi": "iSCSI"
+    },
+    "fields": {
+      "iscsi.authMethod": {
+        "name": "Método de autenticación",
+        "help": "Métodos de autenticación negociados de iSCSI, donde None significa que la sesión no está autenticada"
+      },
+      "iscsi.chapUser": {
+        "name": "Usuario CHAP",
+        "help": "Nombres de usuario CHAP de iSCSI, el CHAP_N de la negociación de inicio de sesión"
+      },
+      "iscsi.initiatorName": {
+        "name": "Nombre del iniciador",
+        "help": "Nombres de iniciador iSCSI (IQN) de la negociación de inicio de sesión"
+      },
+      "iscsi.loginStatus": {
+        "name": "Estado de inicio de sesión",
+        "help": "Estados de respuesta de inicio de sesión iSCSI (success, authentication-failed, target-moved-temporarily, etc.)"
+      },
+      "iscsi.lun": {
+        "name": "LUN",
+        "help": "Números de unidad lógica iSCSI, de las PDU cuya cabecera incluye uno"
+      },
+      "iscsi.opcode": {
+        "name": "Código de operación",
+        "help": "Códigos de operación de PDU iSCSI; un código fuera de los nombrados se registra como número"
+      },
+      "iscsi.opcodeName": {
+        "name": "Nombre de código de operación",
+        "help": "Nombres de códigos de operación iSCSI (login-command, login-response, scsi-command, scsi-data-in, etc.)"
+      },
+      "iscsi.targetAddress": {
+        "name": "Dirección del destino",
+        "help": "Direcciones de destino iSCSI, a las que una redirección de inicio de sesión envía a un iniciador"
+      },
+      "iscsi.targetAlias": {
+        "name": "Alias del destino",
+        "help": "Alias de destino iSCSI, el nombre legible que ofrece un destino"
+      },
+      "iscsi.targetName": {
+        "name": "Nombre del destino",
+        "help": "Nombres de destino iSCSI (IQN) de la negociación de inicio de sesión"
+      }
+    },
+    "strings": {
+      "iscsi.title": "iSCSI"
+    }
+  },
+  "et": {
+    "groups": {
+      "iscsi": "iSCSI"
+    },
+    "fields": {
+      "iscsi.authMethod": {
+        "name": "Autentimismeetod",
+        "help": "Läbiräägitud iSCSI autentimismeetodid, kus None tähendab, et seanss on autentimata"
+      },
+      "iscsi.chapUser": {
+        "name": "CHAP kasutaja",
+        "help": "iSCSI CHAP kasutajanimed, sisselogimise läbirääkimise CHAP_N"
+      },
+      "iscsi.initiatorName": {
+        "name": "Algataja nimi",
+        "help": "iSCSI algatajate nimed (IQN-id) sisselogimise läbirääkimisest"
+      },
+      "iscsi.loginStatus": {
+        "name": "Sisselogimise olek",
+        "help": "iSCSI sisselogimise vastuste olekud (success, authentication-failed, target-moved-temporarily jne)"
+      },
+      "iscsi.lun": {
+        "name": "LUN",
+        "help": "iSCSI loogiliste üksuste numbrid PDU-dest, mille päis seda sisaldab"
+      },
+      "iscsi.opcode": {
+        "name": "Opkood",
+        "help": "iSCSI PDU opkoodid; nimetatute hulka mittekuuluv opkood salvestatakse numbrina"
+      },
+      "iscsi.opcodeName": {
+        "name": "Opkoodi nimi",
+        "help": "iSCSI opkoodide nimed (login-command, login-response, scsi-command, scsi-data-in jne)"
+      },
+      "iscsi.targetAddress": {
+        "name": "Sihtmärgi aadress",
+        "help": "iSCSI sihtmärkide aadressid, kuhu sisselogimise ümbersuunamine algataja saadab"
+      },
+      "iscsi.targetAlias": {
+        "name": "Sihtmärgi alias",
+        "help": "iSCSI sihtmärkide aliased, inimloetav nimi, mida sihtmärk pakub"
+      },
+      "iscsi.targetName": {
+        "name": "Sihtmärgi nimi",
+        "help": "iSCSI sihtmärkide nimed (IQN-id) sisselogimise läbirääkimisest"
+      }
+    },
+    "strings": {
+      "iscsi.title": "iSCSI"
+    }
+  },
+  "fr": {
+    "groups": {
+      "iscsi": "iSCSI"
+    },
+    "fields": {
+      "iscsi.authMethod": {
+        "name": "Méthode d'auth",
+        "help": "Méthodes d'authentification iSCSI négociées, où None signifie que la session n'est pas authentifiée"
+      },
+      "iscsi.chapUser": {
+        "name": "Utilisateur CHAP",
+        "help": "Noms d'utilisateur CHAP iSCSI, le CHAP_N de la négociation de connexion"
+      },
+      "iscsi.initiatorName": {
+        "name": "Nom de l'initiateur",
+        "help": "Noms d'initiateur iSCSI (IQN) issus de la négociation de connexion"
+      },
+      "iscsi.loginStatus": {
+        "name": "Statut de connexion",
+        "help": "Statuts de réponse de connexion iSCSI (success, authentication-failed, target-moved-temporarily, etc.)"
+      },
+      "iscsi.lun": {
+        "name": "LUN",
+        "help": "Numéros d'unité logique iSCSI, issus des PDU dont l'en-tête en contient un"
+      },
+      "iscsi.opcode": {
+        "name": "Opcode",
+        "help": "Opcodes de PDU iSCSI ; un opcode hors de ceux nommés est enregistré sous forme de nombre"
+      },
+      "iscsi.opcodeName": {
+        "name": "Nom d'opcode",
+        "help": "Noms d'opcode iSCSI (login-command, login-response, scsi-command, scsi-data-in, etc.)"
+      },
+      "iscsi.targetAddress": {
+        "name": "Adresse de la cible",
+        "help": "Adresses de cible iSCSI, vers lesquelles une redirection de connexion envoie un initiateur"
+      },
+      "iscsi.targetAlias": {
+        "name": "Alias de la cible",
+        "help": "Alias de cible iSCSI, le nom lisible qu'une cible propose"
+      },
+      "iscsi.targetName": {
+        "name": "Nom de la cible",
+        "help": "Noms de cible iSCSI (IQN) issus de la négociation de connexion"
+      }
+    },
+    "strings": {
+      "iscsi.title": "iSCSI"
+    }
+  },
+  "ja": {
+    "groups": {
+      "iscsi": "iSCSI"
+    },
+    "fields": {
+      "iscsi.authMethod": {
+        "name": "認証方式",
+        "help": "ネゴシエートされた iSCSI 認証方式（None はセッションが未認証であることを意味します）"
+      },
+      "iscsi.chapUser": {
+        "name": "CHAP ユーザー",
+        "help": "iSCSI CHAP ユーザー名（ログインネゴシエーションの CHAP_N）"
+      },
+      "iscsi.initiatorName": {
+        "name": "イニシエーター名",
+        "help": "ログインネゴシエーションからの iSCSI イニシエーター名（IQN）"
+      },
+      "iscsi.loginStatus": {
+        "name": "ログインステータス",
+        "help": "iSCSI ログイン応答ステータス（success、authentication-failed、target-moved-temporarily など）"
+      },
+      "iscsi.lun": {
+        "name": "LUN",
+        "help": "iSCSI 論理ユニット番号（ヘッダーに LUN を持つ PDU から）"
+      },
+      "iscsi.opcode": {
+        "name": "オペコード",
+        "help": "iSCSI PDU オペコード。名前のないオペコードは数値として記録されます"
+      },
+      "iscsi.opcodeName": {
+        "name": "オペコード名",
+        "help": "iSCSI オペコード名（login-command、login-response、scsi-command、scsi-data-in など）"
+      },
+      "iscsi.targetAddress": {
+        "name": "ターゲットアドレス",
+        "help": "iSCSI ターゲットアドレス（ログインリダイレクトがイニシエーターを誘導する先）"
+      },
+      "iscsi.targetAlias": {
+        "name": "ターゲットエイリアス",
+        "help": "iSCSI ターゲットエイリアス（ターゲットが提示する人が読める名前）"
+      },
+      "iscsi.targetName": {
+        "name": "ターゲット名",
+        "help": "ログインネゴシエーションからの iSCSI ターゲット名（IQN）"
+      }
+    },
+    "strings": {
+      "iscsi.title": "iSCSI"
+    }
+  },
+  "ko": {
+    "groups": {
+      "iscsi": "iSCSI"
+    },
+    "fields": {
+      "iscsi.authMethod": {
+        "name": "인증 방식",
+        "help": "협상된 iSCSI 인증 방식. None은 세션이 인증되지 않았음을 의미"
+      },
+      "iscsi.chapUser": {
+        "name": "CHAP 사용자",
+        "help": "iSCSI CHAP 사용자 이름 (로그인 협상의 CHAP_N)"
+      },
+      "iscsi.initiatorName": {
+        "name": "개시자 이름",
+        "help": "로그인 협상에서 얻은 iSCSI 개시자 이름 (IQN)"
+      },
+      "iscsi.loginStatus": {
+        "name": "로그인 상태",
+        "help": "iSCSI 로그인 응답 상태 (success, authentication-failed, target-moved-temporarily 등)"
+      },
+      "iscsi.lun": {
+        "name": "LUN",
+        "help": "iSCSI 논리 단위 번호 (헤더에 LUN이 포함된 PDU에서 추출)"
+      },
+      "iscsi.opcode": {
+        "name": "연산 코드",
+        "help": "iSCSI PDU 연산 코드. 이름이 정의되지 않은 연산 코드는 숫자로 기록됨"
+      },
+      "iscsi.opcodeName": {
+        "name": "연산 코드 이름",
+        "help": "iSCSI 연산 코드 이름 (login-command, login-response, scsi-command, scsi-data-in 등)"
+      },
+      "iscsi.targetAddress": {
+        "name": "대상 주소",
+        "help": "로그인 리디렉션이 개시자를 보내는 iSCSI 대상 주소"
+      },
+      "iscsi.targetAlias": {
+        "name": "대상 별칭",
+        "help": "iSCSI 대상 별칭 (대상이 제공하는 사람이 읽을 수 있는 이름)"
+      },
+      "iscsi.targetName": {
+        "name": "대상 이름",
+        "help": "로그인 협상에서 얻은 iSCSI 대상 이름 (IQN)"
+      }
+    },
+    "strings": {
+      "iscsi.title": "iSCSI"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "iscsi": "iSCSI"
+    },
+    "fields": {
+      "iscsi.authMethod": {
+        "name": "Método de autenticação",
+        "help": "Métodos de autenticação iSCSI negociados, onde None significa que a sessão não está autenticada"
+      },
+      "iscsi.chapUser": {
+        "name": "Usuário CHAP",
+        "help": "Nomes de usuário CHAP iSCSI, o CHAP_N da negociação de login"
+      },
+      "iscsi.initiatorName": {
+        "name": "Nome do iniciador",
+        "help": "Nomes de iniciadores iSCSI (IQNs) da negociação de login"
+      },
+      "iscsi.loginStatus": {
+        "name": "Status do login",
+        "help": "Status das respostas de login iSCSI (success, authentication-failed, target-moved-temporarily, etc)"
+      },
+      "iscsi.lun": {
+        "name": "LUN",
+        "help": "Números de unidade lógica iSCSI, das PDUs cujo cabeçalho contém um"
+      },
+      "iscsi.opcode": {
+        "name": "Opcode",
+        "help": "Opcodes de PDU iSCSI; um opcode fora dos nomeados é registrado como número"
+      },
+      "iscsi.opcodeName": {
+        "name": "Nome do opcode",
+        "help": "Nomes de opcodes iSCSI (login-command, login-response, scsi-command, scsi-data-in, etc)"
+      },
+      "iscsi.targetAddress": {
+        "name": "Endereço do alvo",
+        "help": "Endereços de alvos iSCSI, para os quais um redirecionamento de login envia o iniciador"
+      },
+      "iscsi.targetAlias": {
+        "name": "Alias do alvo",
+        "help": "Aliases de alvos iSCSI, o nome legível que um alvo oferece"
+      },
+      "iscsi.targetName": {
+        "name": "Nome do alvo",
+        "help": "Nomes de alvos iSCSI (IQNs) da negociação de login"
+      }
+    },
+    "strings": {
+      "iscsi.title": "iSCSI"
+    }
+  },
+  "zh": {
+    "groups": {
+      "iscsi": "iSCSI"
+    },
+    "fields": {
+      "iscsi.authMethod": {
+        "name": "认证方法",
+        "help": "协商的 iSCSI 认证方法，None 表示会话未经认证"
+      },
+      "iscsi.chapUser": {
+        "name": "CHAP 用户",
+        "help": "iSCSI CHAP 用户名，即登录协商中的 CHAP_N"
+      },
+      "iscsi.initiatorName": {
+        "name": "发起方名称",
+        "help": "登录协商中的 iSCSI 发起方名称（IQN）"
+      },
+      "iscsi.loginStatus": {
+        "name": "登录状态",
+        "help": "iSCSI 登录响应状态（success、authentication-failed、target-moved-temporarily 等）"
+      },
+      "iscsi.lun": {
+        "name": "LUN",
+        "help": "iSCSI 逻辑单元号，来自标头中携带该值的 PDU"
+      },
+      "iscsi.opcode": {
+        "name": "操作码",
+        "help": "iSCSI PDU 操作码；未命名的操作码以数字记录"
+      },
+      "iscsi.opcodeName": {
+        "name": "操作码名称",
+        "help": "iSCSI 操作码名称（login-command、login-response、scsi-command、scsi-data-in 等）"
+      },
+      "iscsi.targetAddress": {
+        "name": "目标地址",
+        "help": "iSCSI 目标地址，即登录重定向将发起方引导到的地址"
+      },
+      "iscsi.targetAlias": {
+        "name": "目标别名",
+        "help": "iSCSI 目标别名，即目标提供的易读名称"
+      },
+      "iscsi.targetName": {
+        "name": "目标名称",
+        "help": "登录协商中的 iSCSI 目标名称（IQN）"
+      }
+    },
+    "strings": {
+      "iscsi.title": "iSCSI"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "iscsi": "iSCSIway"
+    },
+    "fields": {
+      "iscsi.authMethod": {
+        "name": "Authway Ethodmay",
+        "help": "iSCSIway authenticationway ethodsmay egotiatednay, erewhay Onenay eansmay ethay essionsay isway unauthenticatedway"
+      },
+      "iscsi.chapUser": {
+        "name": "APchay Userway",
+        "help": "iSCSIway APchay userway amesnay, ethay APchay_Nay ofway ethay oginlay egotiationnay"
+      },
+      "iscsi.initiatorName": {
+        "name": "Initiatorway Amenay",
+        "help": "iSCSIway initiatorway amesnay (IQNsway) omfray ethay oginlay egotiationnay"
+      },
+      "iscsi.loginStatus": {
+        "name": "Oginlay Atusstay",
+        "help": "iSCSIway oginlay esponseray atusesstay (uccesssay, authenticationway-ailedfay, argettay-ovedmay-emporarilytay, etcway)"
+      },
+      "iscsi.lun": {
+        "name": "UNlay",
+        "help": "iSCSIway ogicallay unitway umbersnay, omfray ethay Uspday osewhay eaderhay arriescay oneway"
+      },
+      "iscsi.opcode": {
+        "name": "Opcodeway",
+        "help": "iSCSIway Upday opcodesway; anway opcodeway outsideway ethay amednay onesway ecordsray asway away umbernay"
+      },
+      "iscsi.opcodeName": {
+        "name": "Opcodeway Amenay",
+        "help": "iSCSIway opcodeway amesnay (oginlay-ommandcay, oginlay-esponseray, iscsay-ommandcay, iscsay-ataday-inway, etcway)"
+      },
+      "iscsi.targetAddress": {
+        "name": "Argettay Addressway",
+        "help": "iSCSIway argettay addressesway, ichwhay away oginlay edirectray endssay anway initiatorway otay"
+      },
+      "iscsi.targetAlias": {
+        "name": "Argettay Aliasway",
+        "help": "iSCSIway argettay aliasesway, ethay umanhay eadableray amenay away argettay offersway"
+      },
+      "iscsi.targetName": {
+        "name": "Argettay Amenay",
+        "help": "iSCSIway argettay amesnay (IQNsway) omfray ethay oginlay egotiationnay"
+      }
+    },
+    "strings": {
+      "iscsi.title": "iSCSIway"
+    }
+  }
+}

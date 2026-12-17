@@ -1,0 +1,111 @@
+{
+  "en": {
+    "groups": {
+      "bgp": "BGP"
+    },
+    "fields": {
+      "bgp.type": {
+        "name": "Type"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "bgp": "BGP"
+    },
+    "fields": {
+      "bgp.type": {
+        "name": "Typ",
+        "help": "BGP-Typfeld"
+      }
+    }
+  },
+  "es": {
+    "groups": {
+      "bgp": "BGP"
+    },
+    "fields": {
+      "bgp.type": {
+        "name": "Tipo",
+        "help": "Campo Type de BGP"
+      }
+    }
+  },
+  "et": {
+    "groups": {
+      "bgp": "BGP"
+    },
+    "fields": {
+      "bgp.type": {
+        "name": "Tüüp",
+        "help": "BGP tüübiväli"
+      }
+    }
+  },
+  "fr": {
+    "groups": {
+      "bgp": "BGP"
+    },
+    "fields": {
+      "bgp.type": {
+        "name": "Type",
+        "help": "Champ Type BGP"
+      }
+    }
+  },
+  "ja": {
+    "groups": {
+      "bgp": "BGP"
+    },
+    "fields": {
+      "bgp.type": {
+        "name": "タイプ",
+        "help": "BGP タイプフィールド"
+      }
+    }
+  },
+  "ko": {
+    "groups": {
+      "bgp": "BGP"
+    },
+    "fields": {
+      "bgp.type": {
+        "name": "유형",
+        "help": "BGP 유형 필드"
+      }
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "bgp": "BGP"
+    },
+    "fields": {
+      "bgp.type": {
+        "name": "Tipo",
+        "help": "Campo Type do BGP"
+      }
+    }
+  },
+  "zh": {
+    "groups": {
+      "bgp": "BGP"
+    },
+    "fields": {
+      "bgp.type": {
+        "name": "类型",
+        "help": "BGP 类型字段"
+      }
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "bgp": "BGPay"
+    },
+    "fields": {
+      "bgp.type": {
+        "name": "Etypay",
+        "help": "BGPay Etypay ieldfay"
+      }
+    }
+  }
+}

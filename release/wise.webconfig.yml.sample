@@ -1,0 +1,31 @@
+# Copyright Andy Wick
+# SPDX-License-Identifier: Apache-2.0
+#
+# Sample WISE web config trust file. Copy it to /opt/arkime/etc/wise.webconfig.yml,
+# or start WISE with --webconfig-trust <file>, and change it to what you need.
+#
+# With --webconfig a wiseAdmin can change the WISE config from the web page.
+# Any url, host or file path the page adds or changes must be listed here.
+# Settings already in the WISE config file keep working. The auth, users db
+# and sourcePath settings can only be changed in the config file.
+#
+# Without this file WISE trusts localhost, 127.0.0.1, ::1 and /opt/arkime/etc/wise.
+# A list left out of this file keeps that default, an empty list trusts nothing.
+# WISE reads this file when it starts.
+
+# Hosts that sources may use: exact names, *.example.com for every name under
+# example.com, IPs and CIDRs. Names are matched exactly, localhost does not match
+# localhost.example.com. * trusts every host.
+hosts:
+  - localhost
+  - 127.0.0.1
+  - ::1
+  # - "*.intel.example.com"
+  # - 10.1.0.0/16
+
+# Directories that source files and certificates may be in, absolute paths.
+# Paths with .. are refused. Files and directories linked into one of these work,
+# but never a path that really leads into the Arkime code directories, the
+# sourcePath directory, the WISE config file or this file. / trusts every directory.
+dirs:
+  - /opt/arkime/etc/wise

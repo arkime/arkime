@@ -1,0 +1,255 @@
+{
+  "en": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "Auth Type"
+      },
+      "ldap.bindname": {
+        "name": "Bind Name"
+      },
+      "ldap.op": {
+        "name": "Operation"
+      },
+      "ldap.result": {
+        "name": "Bind Result"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "Auth-Typ",
+        "help": "Der Authentifizierungstyp des LDAP-Binds"
+      },
+      "ldap.bindname": {
+        "name": "Bind-Name",
+        "help": "Der Bind-Name des LDAP-Binds"
+      },
+      "ldap.op": {
+        "name": "Operation",
+        "help": "Beobachtete LDAP-Protokolloperationen"
+      },
+      "ldap.result": {
+        "name": "Bind-Ergebnis",
+        "help": "Ergebniscode der LDAP-Bind-Antwort"
+      }
+    },
+    "strings": {
+      "ldap.title": "LDAP"
+    }
+  },
+  "es": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "Tipo de autenticación",
+        "help": "El tipo de autenticación del bind LDAP"
+      },
+      "ldap.bindname": {
+        "name": "Nombre de bind",
+        "help": "El nombre de bind del bind LDAP"
+      },
+      "ldap.op": {
+        "name": "Operación",
+        "help": "Operaciones del protocolo LDAP observadas"
+      },
+      "ldap.result": {
+        "name": "Resultado de bind",
+        "help": "Código de resultado de la respuesta de bind LDAP"
+      }
+    },
+    "strings": {
+      "ldap.title": "LDAP"
+    }
+  },
+  "et": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "Autentimise tüüp",
+        "help": "LDAP bind-toimingu autentimise tüüp"
+      },
+      "ldap.bindname": {
+        "name": "Bind-nimi",
+        "help": "LDAP bind-toimingu nimi"
+      },
+      "ldap.op": {
+        "name": "Toiming",
+        "help": "Nähtud LDAP protokolli toimingud"
+      },
+      "ldap.result": {
+        "name": "Bind-tulemus",
+        "help": "LDAP bind-vastuse tulemuskood"
+      }
+    },
+    "strings": {
+      "ldap.title": "LDAP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "Type d'auth",
+        "help": "Type d'authentification du bind LDAP"
+      },
+      "ldap.bindname": {
+        "name": "Nom de bind",
+        "help": "Nom de bind du bind LDAP"
+      },
+      "ldap.op": {
+        "name": "Opération",
+        "help": "Opérations du protocole LDAP observées"
+      },
+      "ldap.result": {
+        "name": "Résultat du bind",
+        "help": "Code de résultat de la réponse au bind LDAP"
+      }
+    },
+    "strings": {
+      "ldap.title": "LDAP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "認証タイプ",
+        "help": "LDAP バインドの認証タイプ"
+      },
+      "ldap.bindname": {
+        "name": "バインド名",
+        "help": "LDAP バインドのバインド名"
+      },
+      "ldap.op": {
+        "name": "オペレーション",
+        "help": "検出された LDAP プロトコルオペレーション"
+      },
+      "ldap.result": {
+        "name": "バインド結果",
+        "help": "LDAP バインド応答の結果コード"
+      }
+    },
+    "strings": {
+      "ldap.title": "LDAP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "인증 유형",
+        "help": "LDAP 바인드의 인증 유형"
+      },
+      "ldap.bindname": {
+        "name": "바인드 이름",
+        "help": "LDAP 바인드의 바인드 이름"
+      },
+      "ldap.op": {
+        "name": "연산",
+        "help": "관찰된 LDAP 프로토콜 연산"
+      },
+      "ldap.result": {
+        "name": "바인드 결과",
+        "help": "LDAP 바인드 응답 결과 코드"
+      }
+    },
+    "strings": {
+      "ldap.title": "LDAP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "Tipo de autenticação",
+        "help": "O tipo de autenticação do bind LDAP"
+      },
+      "ldap.bindname": {
+        "name": "Nome do bind",
+        "help": "O nome do bind LDAP"
+      },
+      "ldap.op": {
+        "name": "Operação",
+        "help": "Operações do protocolo LDAP observadas"
+      },
+      "ldap.result": {
+        "name": "Resultado do bind",
+        "help": "Código de resultado da resposta do bind LDAP"
+      }
+    },
+    "strings": {
+      "ldap.title": "LDAP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "认证类型",
+        "help": "LDAP 绑定的认证类型"
+      },
+      "ldap.bindname": {
+        "name": "绑定名称",
+        "help": "LDAP 绑定的绑定名称"
+      },
+      "ldap.op": {
+        "name": "操作",
+        "help": "观察到的 LDAP 协议操作"
+      },
+      "ldap.result": {
+        "name": "绑定结果",
+        "help": "LDAP 绑定响应结果代码"
+      }
+    },
+    "strings": {
+      "ldap.title": "LDAP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "ldap": "APlday"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "Authway Etypay",
+        "help": "Ethay authway etypay ofway aplday indbay"
+      },
+      "ldap.bindname": {
+        "name": "Indbay Amenay",
+        "help": "Ethay indbay amenay ofway aplday indbay"
+      },
+      "ldap.op": {
+        "name": "Operationway",
+        "help": "APlday otocolpray operationsway eensay"
+      },
+      "ldap.result": {
+        "name": "Indbay Esultray",
+        "help": "APlday indbay esponseray esultray odecay"
+      }
+    },
+    "strings": {
+      "ldap.title": "APlday"
+    }
+  }
+}

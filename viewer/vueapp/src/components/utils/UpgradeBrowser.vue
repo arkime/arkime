@@ -7,9 +7,9 @@ SPDX-License-Identifier: Apache-2.0
     <div class="center-area">
       <img :src="watching">
 
-      <div class="well well-lg">
-        <h1>Incompatible Browser</h1>
-        <h4>Please upgrade!</h4>
+      <div class="well">
+        <h1>{{ $t('utils.upgradeBrowserTitle') }}</h1>
+        <h4>{{ $t('utils.upgradeBrowserSubtitle') }}</h4>
       </div>
 
       <br>
@@ -18,7 +18,7 @@ SPDX-License-Identifier: Apache-2.0
         <a
           href="https://arkime.com/faq#what-browsers-are-supported"
           class="no-decoration">
-          Which browsers are supported?
+          {{ $t('utils.upgradeBrowserSupported') }}
         </a>
       </div>
     </div>

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       wireshark_version:
-        description: "Wireshark source version (example: 4.6.6)"
+        description: "Wireshark source version (example: 5.0.0)"
         required: true
 
 permissions:
@@ -21,7 +21,7 @@ jobs:
           WIRESHARK_VERSION: ${{ github.event.inputs.wireshark_version }}
         run: |
           if ! echo "$WIRESHARK_VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
-            echo "ERROR - invalid wireshark_version '$WIRESHARK_VERSION', expected e.g. 4.6.6"
+            echo "ERROR - invalid wireshark_version '$WIRESHARK_VERSION', expected e.g. 5.0.0"
             exit 1
           fi
 
@@ -57,13 +57,32 @@ jobs:
 
     env:
       WIRESHARK_VERSION: ${{ github.event.inputs.wireshark_version }}
+      PACKAGE: ${{ matrix.package }}
+      PLATFORM: ${{ matrix.version }}
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set Arkime major version
+        run: |
+          export ARKIME_MAJOR_VERSION=`grep AC_INIT configure.ac | sed "s/.*\[\(.*\)\].*$/\1/" | cut -c 1-1`
+          echo "ARKIME_MAJOR_VERSION=$ARKIME_MAJOR_VERSION" >> $GITHUB_ENV
+
       - name: Build tshark from Wireshark source
+        # container steps default to sh, which is dash on Debian
+        shell: bash
         run: |
           set -euo pipefail
 
-          dnf install -y cmake glib2-devel libpcap-devel libgcrypt-devel libssh-devel c-ares-devel libxml2-devel speexdsp-devel
+          if [ "$PACKAGE" = "deb" ]; then
+            apt-get update
+            apt-get install -y --no-install-recommends cmake libglib2.0-dev libpcap-dev libgcrypt20-dev libc-ares-dev libxml2-dev libspeexdsp-dev libpcre2-dev flex bison
+          else
+            dnf install -y cmake glib2-devel libpcap-devel libgcrypt-devel c-ares-devel libxml2-devel speexdsp-devel
+          fi
 
           curl -fsSLO "https://2.na.dl.wireshark.org/src/wireshark-${WIRESHARK_VERSION}.tar.xz"
           tar -xf "wireshark-${WIRESHARK_VERSION}.tar.xz"
@@ -89,43 +108,102 @@ jobs:
             -DENABLE_APPLICATION_BUNDLE=OFF \
             -DBUILD_sharkd=OFF \
             -DBUILD_captype=OFF \
+            -DBUILD_rawshark=OFF \
+            -DBUILD_dcerpcidl2wrs=OFF \
+            -DBUILD_androiddump=OFF \
+            -DBUILD_sshdump=OFF \
+            -DBUILD_ciscodump=OFF \
+            -DBUILD_dpauxmon=OFF \
+            -DBUILD_randpktdump=OFF \
+            -DBUILD_wifidump=OFF \
+            -DBUILD_udpdump=OFF \
+            -DBUILD_sdjournal=OFF \
+            -DBUILD_etwdump=OFF \
+            -DENABLE_AMRWB=OFF \
+            -DENABLE_CPUINFO=OFF \
+            -DENABLE_PKCS11=OFF \
             ..
 
-          make -j"$(nproc)"
+          make -j
           rm -rf /opt/arkime
           make install
 
-          if ! command -v fpm >/dev/null 2>&1; then
-            gem install --no-document fpm
-          fi
+          # GPL-2.0-or-later: make install ships COPYING, add where the matching source is
+          test -f /opt/arkime/share/doc/wireshark/COPYING
+          {
+            echo "tshark from Wireshark ${WIRESHARK_VERSION}, https://www.wireshark.org, GPL-2.0-or-later, see COPYING."
+            echo "Built unmodified by https://github.com/arkime/arkime/blob/${GITHUB_SHA}/.github/workflows/tshark.yml"
+            echo "Source: https://github.com/arkime/arkime/releases/download/last-commit${ARKIME_MAJOR_VERSION}/wireshark-${WIRESHARK_VERSION}.tar.xz"
+          } > /opt/arkime/share/doc/wireshark/SOURCE
 
-          deps=""
-          while read -r pkg; do
-            deps="${deps} -d ${pkg}"
-          done < <(
+          # Undo cd wireshark-${WIRESHARK_VERSION}/build
+          cd ../..
+
+          ls -lR /opt/arkime
+
+          # The OS package that owns a library. Debian 13 merged /lib into /usr/lib,
+          # and dpkg only knows one of the two paths, so try both.
+          owner_pkg() {
+            if [ "$PACKAGE" = "deb" ]; then
+              for path in "$1" "$(readlink -f "$1")" "/usr$1"; do
+                if pkg=$(dpkg -S "$path" 2>/dev/null); then
+                  echo "${pkg%%:*}"
+                  return
+                fi
+              done
+            else
+              rpm -qf --qf '%{NAME}\n' "$1" 2>/dev/null || true
+            fi
+          }
+
+          mapfile -t dep_pkgs < <(
             ldd /opt/arkime/bin/tshark \
               | awk '/=>/ && $3 ~ /^\// {print $3}' \
-              | xargs -r rpm -q --qf '%{NAME}\n' -f \
+              | sort -u \
+              | while read -r lib; do
+                  pkg=$(owner_pkg "$lib")
+                  if echo "$pkg" | grep -qE '^[A-Za-z0-9._+-]+$'; then
+                    echo "$pkg"
+                  fi
+                done \
               | sort -u
           )
+          echo "Detected runtime $PACKAGE dependencies:"
+          if [ "${#dep_pkgs[@]}" -eq 0 ]; then
+            echo "  (none)"
+          else
+            printf '  %s\n' "${dep_pkgs[@]}"
+          fi
+          fpm_args=()
+          for pkg in "${dep_pkgs[@]}"; do
+            [ -n "$pkg" ] && fpm_args+=(-d "$pkg")
+          done
 
-          fpm -s dir -t rpm --rpm-digest sha256 \
+          # Same naming as the arkime packages: name-version-1.el9.x86_64.rpm, name_version-1.debian13_amd64.deb
+          if [ "$PACKAGE" = "deb" ]; then
+            pkgfile="tshark-arkime_${WIRESHARK_VERSION}-1.${PLATFORM}.deb"
+          else
+            pkgfile="tshark-arkime-${WIRESHARK_VERSION}-1.${PLATFORM}.rpm"
+            fpm_args+=(--rpm-digest sha256 --rpm-rpmbuild-define "_build_id_links none")
+          fi
+
+          fpm -s dir -t "$PACKAGE" \
             -n tshark-arkime \
             -v "${WIRESHARK_VERSION}" \
-            --iteration "${GITHUB_RUN_ID}" \
-            --rpm-rpmbuild-define "_build_id_links none" \
+            --iteration "1" \
             --url "https://arkime.com" \
+            --license "GPL-2.0-or-later" \
             --description "Arkime tshark build from Wireshark source" \
-            ${deps} \
-            -p "tshark-arkime-${WIRESHARK_VERSION}-${GITHUB_RUN_ID}.${{ matrix.version }}.rpm" \
+            "${fpm_args[@]}" \
+            -p "$pkgfile" \
             /opt/arkime
 
-          ls -l *.rpm
+          # Fixed name so https://github.com/arkime/arkime/releases/download/last-commitN/tshark-arkime-latest.<platform>.<rpm|deb>
+          # always fetches the most recent build. The package inside still carries the real version.
+          /bin/cp -f "$pkgfile" "tshark-arkime-latest.${PLATFORM}.${PACKAGE}"
 
-      - name: Set Arkime major version
-        run: |
-          export ARKIME_MAJOR_VERSION=`grep AC_INIT configure.ac | sed "s/.*\[\(.*\)\].*$/\1/" | cut -c 1-1`
-          echo "ARKIME_MAJOR_VERSION=$ARKIME_MAJOR_VERSION" >> $GITHUB_ENV
+          pwd
+          ls -l tshark-arkime*
 
       - name: upload github
         if: github.ref == 'refs/heads/dev7' || github.ref == 'refs/heads/arkime-tshark'
@@ -136,4 +214,38 @@ jobs:
           prerelease: true
           generate_release_notes: false
           files: |
-            *.rpm
+            tshark-arkime*.rpm
+            tshark-arkime*.deb
+
+  # The Wireshark source each tshark-arkime package was built from, uploaded once
+  # next to the packages to meet the GPL's source requirement
+  upload-source:
+    needs: build-tshark
+    # still upload when one platform fails, since the others uploaded packages
+    if: ${{ !cancelled() && needs.build-tshark.result != 'skipped' && (github.ref == 'refs/heads/dev7' || github.ref == 'refs/heads/arkime-tshark') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      WIRESHARK_VERSION: ${{ github.event.inputs.wireshark_version }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+
+      - name: Download Wireshark source
+        run: |
+          export ARKIME_MAJOR_VERSION=`grep AC_INIT configure.ac | sed "s/.*\[\(.*\)\].*$/\1/" | cut -c 1-1`
+          echo "ARKIME_MAJOR_VERSION=$ARKIME_MAJOR_VERSION" >> $GITHUB_ENV
+          curl -fsSLO "https://2.na.dl.wireshark.org/src/wireshark-${WIRESHARK_VERSION}.tar.xz"
+          ls -l wireshark-*.tar.xz
+
+      - name: upload github
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        with:
+          tag_name: last-commit${{ env.ARKIME_MAJOR_VERSION }}
+          draft: false
+          prerelease: true
+          generate_release_notes: false
+          files: |
+            wireshark-*.tar.xz

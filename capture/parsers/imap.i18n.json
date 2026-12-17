@@ -1,0 +1,267 @@
+{
+  "en": {
+    "groups": {
+      "email": "Email"
+    },
+    "fields": {
+      "email.dst": {
+        "name": "Receiver"
+      },
+      "email.folder": {
+        "name": "Folder"
+      },
+      "email.message-id": {
+        "name": "Id"
+      },
+      "email.src": {
+        "name": "Sender"
+      },
+      "email.subject": {
+        "name": "Subject"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "email": "E-Mail"
+    },
+    "fields": {
+      "email.dst": {
+        "name": "Empfänger",
+        "help": "E-Mail-Empfängeradresse"
+      },
+      "email.folder": {
+        "name": "Ordner",
+        "help": "E-Mail-Ordner/Postfachname"
+      },
+      "email.message-id": {
+        "name": "ID",
+        "help": "E-Mail-Message-Id-Header"
+      },
+      "email.src": {
+        "name": "Absender",
+        "help": "E-Mail-Absenderadresse"
+      },
+      "email.subject": {
+        "name": "Betreff",
+        "help": "E-Mail-Subject-Header"
+      }
+    }
+  },
+  "es": {
+    "groups": {
+      "email": "Email"
+    },
+    "fields": {
+      "email.dst": {
+        "name": "Destinatario",
+        "help": "Dirección de destino (To) del email"
+      },
+      "email.folder": {
+        "name": "Carpeta",
+        "help": "Nombre de carpeta/buzón del email"
+      },
+      "email.message-id": {
+        "name": "Id",
+        "help": "Cabecera Message-Id del email"
+      },
+      "email.src": {
+        "name": "Remitente",
+        "help": "Dirección de origen (From) del email"
+      },
+      "email.subject": {
+        "name": "Asunto",
+        "help": "Cabecera de asunto del email"
+      }
+    }
+  },
+  "et": {
+    "groups": {
+      "email": "E-post"
+    },
+    "fields": {
+      "email.dst": {
+        "name": "Saaja",
+        "help": "E-kirja saaja aadress"
+      },
+      "email.folder": {
+        "name": "Kaust",
+        "help": "E-posti kausta/postkasti nimi"
+      },
+      "email.message-id": {
+        "name": "ID",
+        "help": "E-kirja Message-Id päis"
+      },
+      "email.src": {
+        "name": "Saatja",
+        "help": "E-kirja saatja aadress"
+      },
+      "email.subject": {
+        "name": "Teema",
+        "help": "E-kirja Subject päis"
+      }
+    }
+  },
+  "fr": {
+    "groups": {
+      "email": "E-mail"
+    },
+    "fields": {
+      "email.dst": {
+        "name": "Destinataire",
+        "help": "Adresse du destinataire de l'e-mail"
+      },
+      "email.folder": {
+        "name": "Dossier",
+        "help": "Nom du dossier/de la boîte aux lettres e-mail"
+      },
+      "email.message-id": {
+        "name": "Id",
+        "help": "En-tête Message-Id de l'e-mail"
+      },
+      "email.src": {
+        "name": "Expéditeur",
+        "help": "Adresse de l'expéditeur de l'e-mail"
+      },
+      "email.subject": {
+        "name": "Objet",
+        "help": "En-tête d'objet de l'e-mail"
+      }
+    }
+  },
+  "ja": {
+    "groups": {
+      "email": "メール"
+    },
+    "fields": {
+      "email.dst": {
+        "name": "受信者",
+        "help": "メールの宛先アドレス"
+      },
+      "email.folder": {
+        "name": "フォルダー",
+        "help": "メールのフォルダー/メールボックス名"
+      },
+      "email.message-id": {
+        "name": "ID",
+        "help": "メールの Message-Id ヘッダー"
+      },
+      "email.src": {
+        "name": "送信者",
+        "help": "メールの送信元アドレス"
+      },
+      "email.subject": {
+        "name": "件名",
+        "help": "メールの件名ヘッダー"
+      }
+    }
+  },
+  "ko": {
+    "groups": {
+      "email": "이메일"
+    },
+    "fields": {
+      "email.dst": {
+        "name": "수신자",
+        "help": "이메일 수신(To) 주소"
+      },
+      "email.folder": {
+        "name": "폴더",
+        "help": "이메일 폴더/메일함 이름"
+      },
+      "email.message-id": {
+        "name": "ID",
+        "help": "이메일 Message-Id 헤더"
+      },
+      "email.src": {
+        "name": "발신자",
+        "help": "이메일 발신(From) 주소"
+      },
+      "email.subject": {
+        "name": "제목",
+        "help": "이메일 제목 헤더"
+      }
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "email": "E-mail"
+    },
+    "fields": {
+      "email.dst": {
+        "name": "Destinatário",
+        "help": "Endereço de destinatário do e-mail"
+      },
+      "email.folder": {
+        "name": "Pasta",
+        "help": "Nome da pasta/caixa de correio do e-mail"
+      },
+      "email.message-id": {
+        "name": "ID",
+        "help": "Cabeçalho Message-Id do e-mail"
+      },
+      "email.src": {
+        "name": "Remetente",
+        "help": "Endereço de remetente do e-mail"
+      },
+      "email.subject": {
+        "name": "Assunto",
+        "help": "Cabeçalho de assunto do e-mail"
+      }
+    }
+  },
+  "zh": {
+    "groups": {
+      "email": "邮件"
+    },
+    "fields": {
+      "email.dst": {
+        "name": "收件人",
+        "help": "邮件收件地址"
+      },
+      "email.folder": {
+        "name": "文件夹",
+        "help": "邮件文件夹/邮箱名称"
+      },
+      "email.message-id": {
+        "name": "ID",
+        "help": "邮件 Message-Id 标头"
+      },
+      "email.src": {
+        "name": "发件人",
+        "help": "邮件发件地址"
+      },
+      "email.subject": {
+        "name": "主题",
+        "help": "邮件主题标头"
+      }
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "email": "Emailway"
+    },
+    "fields": {
+      "email.dst": {
+        "name": "Eceiverray",
+        "help": "Emailway otay addressway"
+      },
+      "email.folder": {
+        "name": "Olderfay",
+        "help": "Emailway olderfay/ailboxmay amenay"
+      },
+      "email.message-id": {
+        "name": "Idway",
+        "help": "Emailway Essagemay-Idway eaderhay"
+      },
+      "email.src": {
+        "name": "Endersay",
+        "help": "Emailway omfray addressway"
+      },
+      "email.subject": {
+        "name": "Ubjectsay",
+        "help": "Emailway ubjectsay eaderhay"
+      }
+    }
+  }
+}

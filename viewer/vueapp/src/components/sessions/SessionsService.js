@@ -1,3 +1,7 @@
+/*
+Copyright Yahoo Inc.
+SPDX-License-Identifier: Apache-2.0
+*/
 import qs from 'qs';
 import store from '../../store';
 import Utils from '../utils/utils';
@@ -41,7 +45,10 @@ export default {
       cancelId: true,
       expression: true,
       cluster: true,
-      map: true
+      map: true,
+      // only the series the timeline's graph type draws, see graphTypeParams
+      metricOnly: true,
+      metric: true
     };
 
     if (includePagination) {
@@ -109,18 +116,41 @@ export default {
   },
 
   /**
+   * Gets just the timeline graph of a sessions search: no sessions, map or
+   * per value items, a much lighter search than get
+   * @param {object} query Parameters to query the server, as for get
+   * @returns {Object} Object with controller (AbortController) and fetcher (Promise).
+   */
+  getGraph: function (query) {
+    const params = this.buildSessionParams(query, {
+      includePagination: false,
+      includeSort: false,
+      includeFields: false,
+      flatten: false
+    });
+    // a sessions search (logged in History as one), with no sessions or map
+    params.graphOnly = true;
+
+    return cancelFetchWrapper({
+      url: 'api/sessions',
+      method: 'POST',
+      data: params
+    });
+  },
+
+  /**
    * Gets details about the session
    * @param {string} id         The unique id of the session
    * @param {string} node       The node that the session belongs to
    * @param {string} cluster  The Elasticsearch cluster that the session belongs to
-   * @returns {Promise} Promise A promise object that signals the completion
-   *                            or rejection of the request.
+   * @returns {Promise<{html: string, info: object}>} The detail html and the
+   *                            session fields (rootId, packets, etc.) the row omits.
    */
   getDetail: async function (id, node, cluster) {
     return await fetchWrapper({
       url: `api/session/${node}/${id}/detail`,
       params: { cluster },
-      headers: { 'Content-Type': 'text/html' }
+      headers: { 'Content-Type': 'application/json' }
     });
   },
 
@@ -139,6 +169,25 @@ export default {
       params: { ...params, cluster },
       url: `api/session/${node}/${id}/packets`,
       headers: { 'Content-Type': 'text/html' }
+    };
+
+    return cancelFetchWrapper(options);
+  },
+
+  /**
+   * Gets a tshark dissection of the session pcap as NDJSON
+   * (one JSON-encoded packet per line). Streamed by the viewer.
+   * @param {string} id       The unique id of the session
+   * @param {string} node     The node that the session belongs to
+   * @param {string} cluster  The Elasticsearch cluster the session belongs to
+   * @param {Object} params   Extra query params (length, payload, hidden)
+   * @returns {Object} { controller, fetcher } as for cancelFetchWrapper
+   */
+  getTshark (id, node, cluster, params) {
+    const options = {
+      params: { ...params, cluster },
+      url: `api/session/${node}/${id}/tshark`,
+      headers: { 'Content-Type': 'text/plain', Accept: 'application/x-ndjson' }
     };
 
     return cancelFetchWrapper(options);
@@ -182,7 +231,7 @@ export default {
 
     const { options, error } = this.getReqOptions(url, 'POST', params, routeParams);
 
-    if (error) { return { text: error }; }
+    if (error) { throw error; }
 
     // add sort to params
     options.params.order = store.state.sortsParam;
@@ -204,7 +253,7 @@ export default {
   remove: async function (params, routeParams) {
     const { options, error } = this.getReqOptions('api/delete', 'POST', params, routeParams);
 
-    if (error) { return { text: error }; }
+    if (error) { throw error; }
 
     // add sort to params
     options.params.order = store.state.sortsParam;
@@ -223,14 +272,14 @@ export default {
     const cluster = params.cluster;
     const { options, error } = this.getReqOptions('api/sessions/send', 'POST', params, routeParams);
 
-    if (error) { return { text: error }; }
+    if (error) { throw error; }
 
     // add sort to params
     options.params.order = store.state.sortsParam;
 
     // add tags and cluster to data instead of url params
     options.data.tags = params.tags;
-    options.data.remoteCluster = cluster; // use the cluster before routeParams replaces it
+    options.data.remoteCluster = cluster; // the destination cluster goes in the body, not the url params
     delete options.params.tags;
     delete options.params.cluster;
 
@@ -244,16 +293,18 @@ export default {
    */
   exportPcap: function (params, routeParams) {
     return new Promise((resolve, reject) => {
-      const filename = params.filename || 'sessions.pcap';
+      const format = params.format === 'pcapng' ? 'pcapng' : 'pcap';
+      delete params.format;
+      const filename = params.filename || `sessions.${format}`;
       delete params.filename; // don't need this anymore
 
-      const baseUrl = `api/sessions/pcap/${filename}`;
+      const baseUrl = `api/sessions/${format}/${filename}`;
       // save segments for later because getReqOptions deletes it
       const segments = params.segments;
 
       const { options, error } = this.getReqOptions(baseUrl, '', params, routeParams);
 
-      if (error) { return reject({ text: error }); }
+      if (error) { return reject(error); }
 
       // add missing params
       options.params.segments = segments;
@@ -264,16 +315,26 @@ export default {
       // add sort to params
       options.params.order = store.state.sortsParam;
 
-      const url = `${baseUrl}?${qs.stringify(options.params)}`;
+      const query = qs.stringify(options.params);
 
-      // use a link so any errors do not redirect to a broken page
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      link.click();
-      link.remove();
+      const download = () => {
+        // use a link so any errors do not redirect to a broken page
+        const link = document.createElement('a');
+        link.href = `${baseUrl}?${query}`;
+        link.download = filename;
+        link.click();
+        link.remove();
+        return resolve({ success: true });
+      };
 
-      return resolve({ success: true });
+      if (format !== 'pcap') { return download(); }
+
+      // a classic pcap can only hold one link type, so ask first and give the
+      // user a message instead of a failed download
+      fetchWrapper({ url: `${baseUrl}?${query}&check=true` }).then((check) => {
+        if (check.needsPcapng) { return reject({ ...check, needsPcapng: true }); }
+        download();
+      }).catch(() => download());
     });
   },
 
@@ -292,7 +353,7 @@ export default {
 
       const { options, error } = this.getReqOptions(baseUrl, '', params, routeParams);
 
-      if (error) { return reject({ text: error }); }
+      if (error) { return reject(error); }
 
       // add missing params
       options.params.segments = segments;
@@ -397,10 +458,11 @@ export default {
     // add segments to data instead of url parameters
     const data = { segments: params.segments };
 
-    // merge params and routeParams
+    // merge params and routeParams, the action's own params win so a crafted
+    // link can't change what the action applies to or does
     const combinedParams = { // last object property overwrites the previous one
-      ...params,
-      ...routeParams
+      ...routeParams,
+      ...params
     };
 
     // fallback to store time values if not in route query (can happen when navigating directly to /sessions)
@@ -423,7 +485,7 @@ export default {
         delete combinedParams.expression;
       }
       data.ids = data.ids.join(',');
-      if (!data.ids) { error = 'There are no matching sessions open.'; }
+      if (!data.ids) { error = { text: 'There are no matching sessions open.', i18n: 'sessions.noMatchingOpen' }; }
     } else if (combinedParams.applyTo === 'visible') {
       // all sessions visible on the sessions page
       combinedParams.start = params.start;

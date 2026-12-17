@@ -1,0 +1,285 @@
+{
+  "name": "Tunnels",
+  "description": "Encapsulated sessions: GRE, VXLAN, Geneve, ERSPAN, GTP, IPsec ESP/AH, OpenVPN, WireGuard, MPLS and PPP",
+  "data": {
+    "version": 1,
+    "folder": "Analysis",
+    "colorScheme": "rainbow",
+    "expression": "protocols == [gre, vxlan, vxlan-gpe, geneve, erspan, gtp, esp, ah, openvpn, wireguard, mpls, pppoe, ppp]",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "protocols",
+        "splitLength": 10,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "Tunnel sessions by protocol"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Tunnel sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Tunnel bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "protocols",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 12,
+        "other": true,
+        "title": "Tunnel types"
+      },
+      {
+        "id": "w5",
+        "field": "vni",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "VNIs"
+      },
+      {
+        "id": "w6",
+        "field": "outerip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Outer sources"
+      },
+      {
+        "id": "w7",
+        "field": "outerip.dst",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Outer destinations"
+      },
+      {
+        "id": "w8",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Inner sources"
+      },
+      {
+        "id": "w9",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Inner destinations"
+      },
+      {
+        "id": "w10",
+        "field": "outerip.src",
+        "fields": [
+          "outerip.src",
+          "outerip.dst"
+        ],
+        "viewMode": "tree",
+        "width": 4,
+        "height": 3,
+        "length": 500,
+        "treeDepth": 3,
+        "title": "Tunnel endpoint tree (outer IPs, click a host to re-root)"
+      },
+      {
+        "id": "w11",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "outerip.src",
+          "outerip.dst",
+          "ip.src",
+          "ip.dst",
+          "protocols",
+          "vni",
+          "bytes"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "Tunnels": "Tunnel",
+      "Encapsulated sessions: GRE, VXLAN, Geneve, ERSPAN, GTP, IPsec ESP/AH, OpenVPN, WireGuard, MPLS and PPP": "Gekapselte Sitzungen: GRE, VXLAN, Geneve, ERSPAN, GTP, IPsec ESP/AH, OpenVPN, WireGuard, MPLS und PPP",
+      "Analysis": "Analyse",
+      "Tunnel sessions by protocol": "Tunnel-Sitzungen nach Protokoll",
+      "Tunnel sessions": "Tunnel-Sitzungen",
+      "Tunnel bytes": "Tunnel-Bytes",
+      "Tunnel types": "Tunneltypen",
+      "VNIs": "VNIs",
+      "Outer sources": "Äußere Quellen",
+      "Outer destinations": "Äußere Ziele",
+      "Inner sources": "Innere Quellen",
+      "Inner destinations": "Innere Ziele",
+      "Tunnel endpoint tree (outer IPs, click a host to re-root)": "Tunnel-Endpunktbaum (äußere IPs, Host anklicken, um ihn zur Wurzel zu machen)"
+    },
+    "es": {
+      "Tunnels": "Túneles",
+      "Encapsulated sessions: GRE, VXLAN, Geneve, ERSPAN, GTP, IPsec ESP/AH, OpenVPN, WireGuard, MPLS and PPP": "Sesiones encapsuladas: GRE, VXLAN, Geneve, ERSPAN, GTP, IPsec ESP/AH, OpenVPN, WireGuard, MPLS y PPP",
+      "Analysis": "Análisis",
+      "Tunnel sessions by protocol": "Sesiones de túnel por protocolo",
+      "Tunnel sessions": "Sesiones de túnel",
+      "Tunnel bytes": "Bytes de túnel",
+      "Tunnel types": "Tipos de túnel",
+      "VNIs": "VNIs",
+      "Outer sources": "Orígenes externos",
+      "Outer destinations": "Destinos externos",
+      "Inner sources": "Orígenes internos",
+      "Inner destinations": "Destinos internos",
+      "Tunnel endpoint tree (outer IPs, click a host to re-root)": "Árbol de extremos de túnel (IPs externas, haz clic en un host para cambiar la raíz)"
+    },
+    "et": {
+      "Tunnels": "Tunnelid",
+      "Encapsulated sessions: GRE, VXLAN, Geneve, ERSPAN, GTP, IPsec ESP/AH, OpenVPN, WireGuard, MPLS and PPP": "Kapseldatud seansid: GRE, VXLAN, Geneve, ERSPAN, GTP, IPsec ESP/AH, OpenVPN, WireGuard, MPLS ja PPP",
+      "Analysis": "Analüüs",
+      "Tunnel sessions by protocol": "Tunneliseansid protokolli järgi",
+      "Tunnel sessions": "Tunneliseansid",
+      "Tunnel bytes": "Tunneli baidid",
+      "Tunnel types": "Tunnelitüübid",
+      "VNIs": "VNI-d",
+      "Outer sources": "Välised allikad",
+      "Outer destinations": "Välised sihtkohad",
+      "Inner sources": "Sisemised allikad",
+      "Inner destinations": "Sisemised sihtkohad",
+      "Tunnel endpoint tree (outer IPs, click a host to re-root)": "Tunneli otspunktide puu (välised IP-d, juure muutmiseks klõpsa hostil)"
+    },
+    "fr": {
+      "Tunnels": "Tunnels",
+      "Encapsulated sessions: GRE, VXLAN, Geneve, ERSPAN, GTP, IPsec ESP/AH, OpenVPN, WireGuard, MPLS and PPP": "Sessions encapsulées : GRE, VXLAN, Geneve, ERSPAN, GTP, IPsec ESP/AH, OpenVPN, WireGuard, MPLS et PPP",
+      "Analysis": "Analyse",
+      "Tunnel sessions by protocol": "Sessions tunnel par protocole",
+      "Tunnel sessions": "Sessions tunnel",
+      "Tunnel bytes": "Octets tunnel",
+      "Tunnel types": "Types de tunnel",
+      "VNIs": "VNI",
+      "Outer sources": "Sources externes",
+      "Outer destinations": "Destinations externes",
+      "Inner sources": "Sources internes",
+      "Inner destinations": "Destinations internes",
+      "Tunnel endpoint tree (outer IPs, click a host to re-root)": "Arbre des extrémités de tunnel (IP externes, cliquez sur un hôte pour en faire la racine)"
+    },
+    "ja": {
+      "Tunnels": "トンネル",
+      "Encapsulated sessions: GRE, VXLAN, Geneve, ERSPAN, GTP, IPsec ESP/AH, OpenVPN, WireGuard, MPLS and PPP": "カプセル化されたセッション: GRE、VXLAN、Geneve、ERSPAN、GTP、IPsec ESP/AH、OpenVPN、WireGuard、MPLS、PPP",
+      "Analysis": "分析",
+      "Tunnel sessions by protocol": "プロトコル別トンネルセッション",
+      "Tunnel sessions": "トンネルセッション",
+      "Tunnel bytes": "トンネルバイト",
+      "Tunnel types": "トンネルタイプ",
+      "VNIs": "VNI",
+      "Outer sources": "外側の送信元",
+      "Outer destinations": "外側の宛先",
+      "Inner sources": "内側の送信元",
+      "Inner destinations": "内側の宛先",
+      "Tunnel endpoint tree (outer IPs, click a host to re-root)": "トンネルエンドポイントツリー (外側 IP、ホストをクリックでルート変更)"
+    },
+    "ko": {
+      "Tunnels": "터널",
+      "Encapsulated sessions: GRE, VXLAN, Geneve, ERSPAN, GTP, IPsec ESP/AH, OpenVPN, WireGuard, MPLS and PPP": "캡슐화된 세션: GRE, VXLAN, Geneve, ERSPAN, GTP, IPsec ESP/AH, OpenVPN, WireGuard, MPLS 및 PPP",
+      "Analysis": "분석",
+      "Tunnel sessions by protocol": "프로토콜별 터널 세션",
+      "Tunnel sessions": "터널 세션",
+      "Tunnel bytes": "터널 바이트",
+      "Tunnel types": "터널 유형",
+      "VNIs": "VNI",
+      "Outer sources": "외부 출발지",
+      "Outer destinations": "외부 목적지",
+      "Inner sources": "내부 출발지",
+      "Inner destinations": "내부 목적지",
+      "Tunnel endpoint tree (outer IPs, click a host to re-root)": "터널 엔드포인트 트리 (외부 IP, 호스트를 클릭해 루트 변경)"
+    },
+    "pt-BR": {
+      "Tunnels": "Túneis",
+      "Encapsulated sessions: GRE, VXLAN, Geneve, ERSPAN, GTP, IPsec ESP/AH, OpenVPN, WireGuard, MPLS and PPP": "Sessões encapsuladas: GRE, VXLAN, Geneve, ERSPAN, GTP, IPsec ESP/AH, OpenVPN, WireGuard, MPLS e PPP",
+      "Analysis": "Análise",
+      "Tunnel sessions by protocol": "Sessões de túnel por protocolo",
+      "Tunnel sessions": "Sessões de túnel",
+      "Tunnel bytes": "Bytes de túnel",
+      "Tunnel types": "Tipos de túnel",
+      "VNIs": "VNIs",
+      "Outer sources": "Origens externas",
+      "Outer destinations": "Destinos externos",
+      "Inner sources": "Origens internas",
+      "Inner destinations": "Destinos internos",
+      "Tunnel endpoint tree (outer IPs, click a host to re-root)": "Árvore de endpoints de túnel (IPs externos, clique em um host para torná-lo a raiz)"
+    },
+    "zh": {
+      "Tunnels": "隧道",
+      "Encapsulated sessions: GRE, VXLAN, Geneve, ERSPAN, GTP, IPsec ESP/AH, OpenVPN, WireGuard, MPLS and PPP": "封装会话：GRE、VXLAN、Geneve、ERSPAN、GTP、IPsec ESP/AH、OpenVPN、WireGuard、MPLS 和 PPP",
+      "Analysis": "分析",
+      "Tunnel sessions by protocol": "按协议的隧道会话",
+      "Tunnel sessions": "隧道会话",
+      "Tunnel bytes": "隧道字节",
+      "Tunnel types": "隧道类型",
+      "VNIs": "VNI",
+      "Outer sources": "外层源",
+      "Outer destinations": "外层目标",
+      "Inner sources": "内层源",
+      "Inner destinations": "内层目标",
+      "Tunnel endpoint tree (outer IPs, click a host to re-root)": "隧道端点树（外层 IP，点击主机可重设根节点）"
+    },
+    "x-pl": {
+      "Tunnels": "Unnelstay",
+      "Encapsulated sessions: GRE, VXLAN, Geneve, ERSPAN, GTP, IPsec ESP/AH, OpenVPN, WireGuard, MPLS and PPP": "Encapsulatedway essionssay: Egray, ANvxlay, Enevegay, ERSPANway, GTPay, IPsecway ESPway/AHway, OpenVPNway, IreGuardway, MPLSay andway PPPay",
+      "Analysis": "Analysisway",
+      "Tunnel sessions by protocol": "Unneltay essionssay byay otocolpray",
+      "Tunnel sessions": "Unneltay essionssay",
+      "Tunnel bytes": "Unneltay esbytay",
+      "Tunnel types": "Unneltay estypay",
+      "VNIs": "Isvnay",
+      "Outer sources": "Outerway ourcessay",
+      "Outer destinations": "Outerway estinationsday",
+      "Inner sources": "Innerway ourcessay",
+      "Inner destinations": "Innerway estinationsday",
+      "Tunnel endpoint tree (outer IPs, click a host to re-root)": "Unneltay endpointway eetray (outerway IPsway, ickclay away osthay otay eray-ootray)"
+    }
+  }
+}

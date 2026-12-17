@@ -1,0 +1,372 @@
+{
+  "en": {
+    "groups": {
+      "enip": "ENIP"
+    },
+    "fields": {
+      "enip.class": {
+        "name": "CIP Class"
+      },
+      "enip.command": {
+        "name": "Command"
+      },
+      "enip.device-type": {
+        "name": "Device Type"
+      },
+      "enip.product": {
+        "name": "Product"
+      },
+      "enip.service": {
+        "name": "CIP Service"
+      },
+      "enip.status": {
+        "name": "Status"
+      },
+      "enip.vendor": {
+        "name": "Vendor"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "enip": "ENIP"
+    },
+    "fields": {
+      "enip.class": {
+        "name": "CIP-Klasse",
+        "help": "Name der CIP-Objektklasse (z. B. Identity, Message Router)"
+      },
+      "enip.command": {
+        "name": "Befehl",
+        "help": "ENIP-Kapselungsbefehl (z. B. ListIdentity, RegisterSession, SendRRData)"
+      },
+      "enip.device-type": {
+        "name": "Gerätetyp",
+        "help": "ENIP-Gerätetyp aus ListIdentity"
+      },
+      "enip.product": {
+        "name": "Produkt",
+        "help": "ENIP-Produktname aus einer ListIdentity-Antwort"
+      },
+      "enip.service": {
+        "name": "CIP-Dienst",
+        "help": "CIP-Dienstname (z. B. Get_Attribute_Single, Read_Tag, Forward_Open)"
+      },
+      "enip.status": {
+        "name": "Status",
+        "help": "ENIP-Kapselungsstatuscodes"
+      },
+      "enip.vendor": {
+        "name": "Hersteller",
+        "help": "ENIP-Herstellername (aus der Hersteller-ID ermittelt, oder Vendor-N, falls unbekannt)"
+      }
+    },
+    "strings": {
+      "enip.title": "ENIP/CIP"
+    }
+  },
+  "es": {
+    "groups": {
+      "enip": "ENIP"
+    },
+    "fields": {
+      "enip.class": {
+        "name": "Clase CIP",
+        "help": "Nombre de clase de objeto CIP (p. ej. Identity, Message Router)"
+      },
+      "enip.command": {
+        "name": "Comando",
+        "help": "Comando de encapsulación ENIP (p. ej. ListIdentity, RegisterSession, SendRRData)"
+      },
+      "enip.device-type": {
+        "name": "Tipo de dispositivo",
+        "help": "Tipo de dispositivo ENIP de ListIdentity"
+      },
+      "enip.product": {
+        "name": "Producto",
+        "help": "Cadena del nombre de producto ENIP de una respuesta ListIdentity"
+      },
+      "enip.service": {
+        "name": "Servicio CIP",
+        "help": "Nombre del servicio CIP (p. ej. Get_Attribute_Single, Read_Tag, Forward_Open)"
+      },
+      "enip.status": {
+        "name": "Estado",
+        "help": "Códigos de estado de encapsulación ENIP"
+      },
+      "enip.vendor": {
+        "name": "Proveedor",
+        "help": "Nombre del proveedor ENIP (obtenido a partir del id de proveedor, o Vendor-N si es desconocido)"
+      }
+    },
+    "strings": {
+      "enip.title": "ENIP/CIP"
+    }
+  },
+  "et": {
+    "groups": {
+      "enip": "ENIP"
+    },
+    "fields": {
+      "enip.class": {
+        "name": "CIP klass",
+        "help": "CIP objekti klassi nimi (nt Identity, Message Router)"
+      },
+      "enip.command": {
+        "name": "Käsk",
+        "help": "ENIP kapseldamise käsk (nt ListIdentity, RegisterSession, SendRRData)"
+      },
+      "enip.device-type": {
+        "name": "Seadme tüüp",
+        "help": "ENIP seadme tüüp ListIdentity vastusest"
+      },
+      "enip.product": {
+        "name": "Toode",
+        "help": "ENIP toote nimi ListIdentity vastusest"
+      },
+      "enip.service": {
+        "name": "CIP teenus",
+        "help": "CIP teenuse nimi (nt Get_Attribute_Single, Read_Tag, Forward_Open)"
+      },
+      "enip.status": {
+        "name": "Olek",
+        "help": "ENIP kapseldamise olekukoodid"
+      },
+      "enip.vendor": {
+        "name": "Tootja",
+        "help": "ENIP tootja nimi (leitud tootja ID järgi või Vendor-N, kui tundmatu)"
+      }
+    },
+    "strings": {
+      "enip.title": "ENIP/CIP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "enip": "ENIP"
+    },
+    "fields": {
+      "enip.class": {
+        "name": "Classe CIP",
+        "help": "Nom de classe d'objet CIP (ex. Identity, Message Router)"
+      },
+      "enip.command": {
+        "name": "Commande",
+        "help": "Commande d'encapsulation ENIP (ex. ListIdentity, RegisterSession, SendRRData)"
+      },
+      "enip.device-type": {
+        "name": "Type d'appareil",
+        "help": "Type d'appareil ENIP issu de ListIdentity"
+      },
+      "enip.product": {
+        "name": "Produit",
+        "help": "Chaîne du nom de produit ENIP issue d'une réponse ListIdentity"
+      },
+      "enip.service": {
+        "name": "Service CIP",
+        "help": "Nom de service CIP (ex. Get_Attribute_Single, Read_Tag, Forward_Open)"
+      },
+      "enip.status": {
+        "name": "Statut",
+        "help": "Codes de statut d'encapsulation ENIP"
+      },
+      "enip.vendor": {
+        "name": "Fournisseur",
+        "help": "Nom du fournisseur ENIP (déterminé à partir de l'ID fournisseur, ou Vendor-N s'il est inconnu)"
+      }
+    },
+    "strings": {
+      "enip.title": "ENIP/CIP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "enip": "ENIP"
+    },
+    "fields": {
+      "enip.class": {
+        "name": "CIP クラス",
+        "help": "CIP オブジェクトクラス名（例：Identity、Message Router）"
+      },
+      "enip.command": {
+        "name": "コマンド",
+        "help": "ENIP カプセル化コマンド（例：ListIdentity、RegisterSession、SendRRData）"
+      },
+      "enip.device-type": {
+        "name": "デバイスタイプ",
+        "help": "ListIdentity からの ENIP デバイスタイプ"
+      },
+      "enip.product": {
+        "name": "製品",
+        "help": "ListIdentity 応答からの ENIP 製品名文字列"
+      },
+      "enip.service": {
+        "name": "CIP サービス",
+        "help": "CIP サービス名（例：Get_Attribute_Single、Read_Tag、Forward_Open）"
+      },
+      "enip.status": {
+        "name": "ステータス",
+        "help": "ENIP カプセル化ステータスコード"
+      },
+      "enip.vendor": {
+        "name": "ベンダー",
+        "help": "ENIP ベンダー名（ベンダー ID から検索、不明な場合は Vendor-N）"
+      }
+    },
+    "strings": {
+      "enip.title": "ENIP/CIP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "enip": "ENIP"
+    },
+    "fields": {
+      "enip.class": {
+        "name": "CIP 클래스",
+        "help": "CIP 객체 클래스 이름 (예: Identity, Message Router)"
+      },
+      "enip.command": {
+        "name": "명령",
+        "help": "ENIP 캡슐화 명령 (예: ListIdentity, RegisterSession, SendRRData)"
+      },
+      "enip.device-type": {
+        "name": "장치 유형",
+        "help": "ListIdentity의 ENIP 장치 유형"
+      },
+      "enip.product": {
+        "name": "제품",
+        "help": "ListIdentity 응답의 ENIP 제품 이름 문자열"
+      },
+      "enip.service": {
+        "name": "CIP 서비스",
+        "help": "CIP 서비스 이름 (예: Get_Attribute_Single, Read_Tag, Forward_Open)"
+      },
+      "enip.status": {
+        "name": "상태",
+        "help": "ENIP 캡슐화 상태 코드"
+      },
+      "enip.vendor": {
+        "name": "벤더",
+        "help": "ENIP 벤더 이름 (벤더 ID로 조회하며, 알 수 없으면 Vendor-N)"
+      }
+    },
+    "strings": {
+      "enip.title": "ENIP/CIP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "enip": "ENIP"
+    },
+    "fields": {
+      "enip.class": {
+        "name": "Classe CIP",
+        "help": "Nome da classe de objeto CIP (ex.: Identity, Message Router)"
+      },
+      "enip.command": {
+        "name": "Comando",
+        "help": "Comando de encapsulamento ENIP (ex.: ListIdentity, RegisterSession, SendRRData)"
+      },
+      "enip.device-type": {
+        "name": "Tipo de dispositivo",
+        "help": "Tipo de dispositivo ENIP do ListIdentity"
+      },
+      "enip.product": {
+        "name": "Produto",
+        "help": "String do nome do produto ENIP de uma resposta ListIdentity"
+      },
+      "enip.service": {
+        "name": "Serviço CIP",
+        "help": "Nome do serviço CIP (ex.: Get_Attribute_Single, Read_Tag, Forward_Open)"
+      },
+      "enip.status": {
+        "name": "Status",
+        "help": "Códigos de status de encapsulamento ENIP"
+      },
+      "enip.vendor": {
+        "name": "Fornecedor",
+        "help": "Nome do fornecedor ENIP (obtido a partir do vendor id, ou Vendor-N se desconhecido)"
+      }
+    },
+    "strings": {
+      "enip.title": "ENIP/CIP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "enip": "ENIP"
+    },
+    "fields": {
+      "enip.class": {
+        "name": "CIP 类",
+        "help": "CIP 对象类名称（例如 Identity、Message Router）"
+      },
+      "enip.command": {
+        "name": "命令",
+        "help": "ENIP 封装命令（例如 ListIdentity、RegisterSession、SendRRData）"
+      },
+      "enip.device-type": {
+        "name": "设备类型",
+        "help": "ListIdentity 中的 ENIP 设备类型"
+      },
+      "enip.product": {
+        "name": "产品",
+        "help": "ListIdentity 响应中的 ENIP 产品名称字符串"
+      },
+      "enip.service": {
+        "name": "CIP 服务",
+        "help": "CIP 服务名称（例如 Get_Attribute_Single、Read_Tag、Forward_Open）"
+      },
+      "enip.status": {
+        "name": "状态",
+        "help": "ENIP 封装状态码"
+      },
+      "enip.vendor": {
+        "name": "厂商",
+        "help": "ENIP 厂商名称（根据厂商 ID 查得，未知时为 Vendor-N）"
+      }
+    },
+    "strings": {
+      "enip.title": "ENIP/CIP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "enip": "ENIPway"
+    },
+    "fields": {
+      "enip.class": {
+        "name": "IPcay Assclay",
+        "help": "IPcay objectway assclay amenay (eway.gay. Identityway, Essagemay Outerray)"
+      },
+      "enip.command": {
+        "name": "Ommandcay",
+        "help": "ENIPway encapsulationway ommandcay (eway.gay. IstIdentitylay, EgisterSessionray, EndRRDatasay)"
+      },
+      "enip.device-type": {
+        "name": "Eviceday Etypay",
+        "help": "ENIPway eviceday etypay omfray IstIdentitylay"
+      },
+      "enip.product": {
+        "name": "Oductpray",
+        "help": "ENIPway oductpray amenay ingstray omfray away IstIdentitylay esponseray"
+      },
+      "enip.service": {
+        "name": "IPcay Ervicesay",
+        "help": "IPcay ervicesay amenay (eway.gay. Etgay_Attributeway_Inglesay, Eadray_Agtay, Orwardfay_Openway)"
+      },
+      "enip.status": {
+        "name": "Atusstay",
+        "help": "ENIPway encapsulationway atusstay odescay"
+      },
+      "enip.vendor": {
+        "name": "Endorvay",
+        "help": "ENIPway endorvay amenay (ookedlay upway omfray endorvay idway, orway Endorvay-Nay ifway unknownway)"
+      }
+    },
+    "strings": {
+      "enip.title": "ENIPway/IPcay"
+    }
+  }
+}

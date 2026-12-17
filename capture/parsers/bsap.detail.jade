@@ -1,0 +1,10 @@
+if (session.bsap)
+  +sectionTitle("bsap.title", "BSAP")
+  dl.sessionDetailMeta
+    +arrayList(session.bsap, "msgFunc", "Message Functions", "bsap.msgFunc")
+    +arrayList(session.bsap, "appFunc", "Application Functions", "bsap.appFunc")
+    +arrayList(session.bsap, "func", "RDB Functions", "bsap.func")
+    +arrayList(session.bsap, "sequence", "Sequences", "bsap.sequence")
+    +arrayList(session.bsap, "nodeStatus", "Node Status", "bsap.nodeStatus")
+    +arrayList(session.bsap, "respStatus", "Response Status", "bsap.respStatus")
+    +arrayList(session.bsap, "variable", "Signal Names", "bsap.variable")

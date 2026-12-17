@@ -1,0 +1,13 @@
+if (session.iscsi)
+  +sectionTitle("iscsi.title", "iSCSI")
+  dl.sessionDetailMeta
+    +arrayList(session.iscsi, "opcode", "Opcodes", "iscsi.opcode")
+    +arrayList(session.iscsi, "opcodeName", "Opcode Names", "iscsi.opcodeName")
+    +arrayList(session.iscsi, "lun", "LUNs", "iscsi.lun")
+    +arrayList(session.iscsi, "initiatorName", "Initiator Names", "iscsi.initiatorName")
+    +arrayList(session.iscsi, "targetName", "Target Names", "iscsi.targetName")
+    +arrayList(session.iscsi, "targetAlias", "Target Aliases", "iscsi.targetAlias")
+    +arrayList(session.iscsi, "targetAddress", "Target Addresses", "iscsi.targetAddress")
+    +arrayList(session.iscsi, "authMethod", "Auth Methods", "iscsi.authMethod")
+    +arrayList(session.iscsi, "chapUser", "CHAP Users", "iscsi.chapUser")
+    +arrayList(session.iscsi, "loginStatus", "Login Statuses", "iscsi.loginStatus")

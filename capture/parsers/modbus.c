@@ -40,16 +40,16 @@ LOCAL int modbus_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *d
         uint16_t protocolId = 0;
         BSB_IMPORT_u16(bsb, protocolId);
 
-        if (protocolId != 0) {
-            // Protocol ID should always be 0
-            return ARKIME_PARSER_UNREGISTER;
-        }
-
         uint16_t modbusLen = 0;
         BSB_IMPORT_u16(bsb, modbusLen);
 
-        if (modbusLen < 2 || modbusLen > 255) {
-            return ARKIME_PARSER_UNREGISTER;
+        // Protocol ID should always be 0, once frames have decoded skip a bad one
+        if (protocolId != 0 || modbusLen < 2 || modbusLen > 255) {
+            if (!(modbus->flags & ARKIME_PARSER_BUF_FLAG_DECODED))
+                return ARKIME_PARSER_UNREGISTER;
+            arkime_session_add_tag(session, "modbus:bad-header");
+            arkime_parser_buf_skip(modbus, which, 6 + modbusLen);
+            continue;
         }
 
         if (modbusLen > BSB_REMAINING(bsb)) {
@@ -83,7 +83,15 @@ LOCAL int modbus_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *d
             arkime_field_int_add(protocolIdField, session, protocolId);
         }
 
+        // Requests and responses share a format, confirm once both sides sent a valid frame
+        if (!(modbus->flags & (1 << which))) {
+            modbus->flags |= (1 << which);
+            if ((modbus->flags & 0x03) == 0x03)
+                arkime_session_confirm_protocol(session, "modbus");
+        }
+
         arkime_parser_buf_del(modbus, which, 6 + modbusLen);
+        modbus->flags |= ARKIME_PARSER_BUF_FLAG_DECODED;
     }
 
     return 0;

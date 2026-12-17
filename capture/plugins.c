@@ -8,7 +8,6 @@
 #include "arkime.h"
 #include <inttypes.h>
 #include <errno.h>
-#include "gmodule.h"
 
 /******************************************************************************/
 extern ArkimeConfig_t        config;
@@ -49,12 +48,6 @@ typedef struct arkime_plugin {
 
 HASH_VAR(p_, plugins, ArkimePlugin_t, 11);
 
-typedef struct {
-    const char           *extension;
-    ArkimePluginLoadFunc  loadFunc;
-} ArkimeExtensions_t;
-LOCAL GPtrArray *extensionsArr;
-
 LOCAL uint32_t arkime_plugins_outstanding();
 /******************************************************************************/
 LOCAL void arkime_plugins_cmd_list(int UNUSED(argc), char UNUSED( * *argv), gpointer cc)
@@ -88,47 +81,24 @@ void arkime_plugins_load(char **pluginsList, gboolean loadParsers)
 
     for (int i = 0; pluginsList[i]; i++) {
         const char *name = pluginsList[i];
+        int         loaded = 0;
 
-        guint e;
-        for (e = 0; e < extensionsArr->len; e++) {
-            if (g_str_has_suffix(name, ((ArkimeExtensions_t *)g_ptr_array_index(extensionsArr, e))->extension)) {
-                break;
-            }
-        }
-
-        if (e == extensionsArr->len) {
-            LOG("WARNING - plugin '%s' has unknown extension", name);
-            continue;
-        }
-
-        gchar   *path;
-        int      loaded = 0;
         for (int d = 0; config.pluginsDir[d]; d++) {
-            path = g_build_filename(config.pluginsDir[d], name, NULL);
+            gchar *path = g_build_filename(config.pluginsDir[d], name, NULL);
 
-            if (!g_file_test(path, G_FILE_TEST_EXISTS)) {
-                g_free(path);
-                continue;
-            }
-
-            int rc = ((ArkimeExtensions_t *)g_ptr_array_index(extensionsArr, e))->loadFunc(path);
-
-            if (rc == 0) {
+            if (g_file_test(path, G_FILE_TEST_EXISTS) && arkime_load_file(path, "arkime_plugin_init") == 0) {
                 loaded = 1;
-                break;
+                if (config.debug)
+                    LOG("Loaded %s", path);
             }
             g_free(path);
+            if (loaded)
+                break;
         }
 
         if (!loaded) {
             LOG("WARNING - plugin '%s' not found", name);
-            continue;
         }
-
-        if (config.debug)
-            LOG("Loaded %s", path);
-
-        g_free(path);
     }
 
     // A plugin may register a new load extension (e.g. .lua), so reload parsers
@@ -137,42 +107,6 @@ void arkime_plugins_load(char **pluginsList, gboolean loadParsers)
         int arkime_parsers_load();
         arkime_parsers_load();
     }
-}
-/******************************************************************************/
-LOCAL int arkime_plugins_load_so(const char *path)
-{
-    GModule *plugin = g_module_open(path, 0); /*G_MODULE_BIND_LAZY | G_MODULE_BIND_LOCAL);*/
-
-    if (!plugin) {
-        LOG("ERROR - Couldn't load plugin from '%s'\n%s", path, g_module_error());
-        return 1;
-    }
-
-    ArkimePluginInitFunc plugin_init;
-
-    if (!g_module_symbol(plugin, "arkime_plugin_init", (gpointer *)(char *)&plugin_init) || plugin_init == NULL) {
-        LOG("ERROR - Module %s doesn't have an arkime_plugin_init", path);
-        g_module_close(plugin);
-        return 1;
-    }
-
-    plugin_init();
-    return 0;
-}
-/******************************************************************************/
-void arkime_plugins_register_load_extension(const char *extension, ArkimeParserLoadFunc loadFunc)
-{
-    if (extension[0] != '.') {
-        LOGEXIT("ERROR - Extension '%s' must start with a .", extension);
-    }
-
-    if (!extensionsArr) {
-        extensionsArr = g_ptr_array_new_full(4, NULL);
-    }
-    ArkimeExtensions_t *ext = ARKIME_TYPE_ALLOC0(ArkimeExtensions_t);
-    ext->extension = extension;
-    ext->loadFunc = loadFunc;
-    g_ptr_array_add(extensionsArr, ext);
 }
 /******************************************************************************/
 int arkime_plugins_register_internal(const char             *name,
@@ -555,5 +489,4 @@ void arkime_plugins_init()
 {
     HASH_INIT(p_, plugins, arkime_string_hash, arkime_string_cmp);
     arkime_command_register("plugins-list", arkime_plugins_cmd_list, "List loaded plugins");
-    arkime_plugins_register_load_extension(".so", arkime_plugins_load_so);
 }

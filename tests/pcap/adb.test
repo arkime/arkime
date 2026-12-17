@@ -101,6 +101,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "adb"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 264

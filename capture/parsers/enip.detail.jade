@@ -1,5 +1,5 @@
 if (session.enip)
-  div.sessionDetailMeta.bold ENIP/CIP
+  +sectionTitle("enip.title", "ENIP/CIP")
   dl.sessionDetailMeta
     +arrayList(session.enip, "command", "ENIP Command", "enip.command")
     +arrayList(session.enip, "status", "ENIP Status", "enip.status")

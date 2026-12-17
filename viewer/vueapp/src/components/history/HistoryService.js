@@ -1,3 +1,7 @@
+/*
+Copyright Yahoo Inc.
+SPDX-License-Identifier: Apache-2.0
+*/
 import { fetchWrapper } from '@common/fetchWrapper.js';
 
 export default {
@@ -9,6 +13,16 @@ export default {
    */
   async get (query) {
     return await fetchWrapper({ url: 'api/histories', params: query });
+  },
+
+  /**
+   * Gets the most common values of a history expression field
+   * @param {Object} params The field, autocomplete text and time range
+   * @returns {Promise} Promise A promise object that signals the completion
+   *                            or rejection of the request.
+   */
+  async getValues (params) {
+    return await fetchWrapper({ url: 'api/histories/values', params });
   },
 
   /**

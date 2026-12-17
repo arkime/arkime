@@ -8,6 +8,8 @@ extern ArkimeConfig_t        config;
 
 typedef struct {
     int       which;
+    uint8_t   ssl;          // 1 client sent SSLRequest, 2 server answered 'S'
+    uint8_t   startup;      // client sent a startup message, waiting for the server's answer
 } Info_t;
 
 LOCAL  int userField;
@@ -15,14 +17,68 @@ LOCAL  int dbField;
 LOCAL  int appField;
 
 /******************************************************************************/
+// The server answers a startup message with an Authentication request 'R', an
+// ErrorResponse 'E' or a NegotiateProtocolVersion 'v'
+LOCAL gboolean postgresql_server_reply(const uint8_t *data, int len)
+{
+    BSB bsb;
+    BSB_INIT(bsb, data, len);
+
+    uint8_t type = 0;
+    uint32_t mlen = 0;
+    BSB_IMPORT_u08(bsb, type);
+    BSB_IMPORT_u32(bsb, mlen);
+    if (BSB_IS_ERROR(bsb) || mlen < 4)
+        return FALSE;
+
+    switch (type) {
+    case 'R': {
+        uint32_t auth = 0xffffffff;
+        BSB_IMPORT_u32(bsb, auth);
+        return BSB_NOT_ERROR(bsb) && mlen >= 8 && auth <= 12;
+    }
+    case 'E':
+        return mlen > 5 && BSB_REMAINING(bsb) > 0 && isalpha(*BSB_WORK_PTR(bsb));
+    case 'v':
+        return mlen >= 12;
+    }
+    return FALSE;
+}
+/******************************************************************************/
 LOCAL int postgresql_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int len, int which)
 {
     Info_t *info = uw;
-    if (which != info->which)
+
+    // The server answers an SSLRequest with a single byte, 'S' to start TLS or
+    // 'N' to carry on in the clear with the startup message
+    if (which != info->which) {
+        if (info->ssl == 1 && len >= 1) {
+            info->ssl = (data[0] == 'S') ? 2 : 0;
+            if (len == 1 && (data[0] == 'S' || data[0] == 'N'))
+                arkime_session_confirm_protocol(session, "postgresql");
+        } else if (info->startup) {
+            if (postgresql_server_reply(data, len))
+                arkime_session_confirm_protocol(session, "postgresql");
+            return ARKIME_PARSER_UNREGISTER;
+        }
         return 0;
+    }
+
+    // The client only sends more after the server has answered the startup
+    if (info->startup)
+        return ARKIME_PARSER_UNREGISTER;
+
+    // After an accepted SSLRequest the next client bytes are the TLS handshake,
+    // hand them to the classifiers so the TLS parser takes over
+    if (info->ssl == 2) {
+        arkime_parsers_classify_tcp(session, data, len, which);
+        return ARKIME_PARSER_UNREGISTER;
+    }
 
     if (len == 8 && memcmp(data, "\x00\x00\x00\x08\x04\xd2\x16\x2f", 8) == 0) {
         arkime_session_add_protocol(session, "postgresql");
+        arkime_session_add_tag(session, "postgresql:starttls");
+        info->ssl = 1;
         return 0;
     }
 
@@ -67,6 +123,11 @@ LOCAL int postgresql_parser(ArkimeSession_t *session, void *uw, const uint8_t *d
             arkime_field_string_add(dbField, session, value, vlen, TRUE);
         else if (strcmp(key, "application_name") == 0)
             arkime_field_string_add(appField, session, value, vlen, TRUE);
+    }
+
+    if (BSB_NOT_ERROR(bsb)) {
+        info->startup = 1;
+        return 0;
     }
 
 cleanup:

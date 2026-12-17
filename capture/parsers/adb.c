@@ -498,6 +498,11 @@ LOCAL int adb_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         }
     }
 
+    /* The adb server answers a client's request with OKAY or FAIL */
+    if (adb->isClientServer[which ^ 1] && !adb->isClientServer[which] && adb->pb->len[which] == 0 &&
+        remaining >= 4 && (memcmp(data, "OKAY", 4) == 0 || memcmp(data, "FAIL", 4) == 0))
+        arkime_session_confirm_protocol(session, "adb");
+
     /* Handle client-server protocol differently */
     if (adb->isClientServer[which]) {
         adb_parse_client_server(session, data, remaining, which, adb);
@@ -549,6 +554,9 @@ LOCAL int adb_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         case A_CNXN:
             adb_parse_connect(session, adb->pb->buf[which], total_len, which);
             adb->connected[which] = 1;
+            /* Both the host and the device send CNXN */
+            if (adb->connected[0] && adb->connected[1])
+                arkime_session_confirm_protocol(session, "adb");
             break;
 
         case A_OPEN:
@@ -563,6 +571,8 @@ LOCAL int adb_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
             switch (arg0) {
             case ADB_AUTH_TOKEN:
                 auth_type_str = "token";
+                /* Only the device sends a token */
+                arkime_session_confirm_protocol(session, "adb");
                 break;
             case ADB_AUTH_SIGNATURE:
                 auth_type_str = "signature";

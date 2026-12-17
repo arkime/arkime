@@ -1,0 +1,1599 @@
+{
+  "en": {
+    "groups": {
+      "http": "HTTP"
+    },
+    "fields": {
+      "host.http": {
+        "name": "Host"
+      },
+      "host.http.tokens": {
+        "name": "Host Tokens"
+      },
+      "http.authtype": {
+        "name": "Auth Type"
+      },
+      "http.bodylen.dst": {
+        "name": "Response Body Length"
+      },
+      "http.bodylen.src": {
+        "name": "Request Body Length"
+      },
+      "http.bodymagic": {
+        "name": "Body Magic"
+      },
+      "http.cookie.key": {
+        "name": "Cookie Keys"
+      },
+      "http.cookie.value": {
+        "name": "Cookie Values"
+      },
+      "http.hasheader": {
+        "name": "Has Src or Dst Header"
+      },
+      "http.hasheader.dst": {
+        "name": "Dst Header"
+      },
+      "http.hasheader.dst.value": {
+        "name": "Response Header Values"
+      },
+      "http.hasheader.src": {
+        "name": "Src Header"
+      },
+      "http.hasheader.src.value": {
+        "name": "Request Header Values"
+      },
+      "http.hasheader.value": {
+        "name": "Has Value in Src or Dst Header"
+      },
+      "http.md5": {
+        "name": "Body MD5"
+      },
+      "http.method": {
+        "name": "Request Method"
+      },
+      "http.method.CONNECT": {
+        "name": "Method CONNECT Count"
+      },
+      "http.method.DELETE": {
+        "name": "Method DELETE Count"
+      },
+      "http.method.GET": {
+        "name": "Method GET Count"
+      },
+      "http.method.HEAD": {
+        "name": "Method HEAD Count"
+      },
+      "http.method.OPTIONS": {
+        "name": "Method OPTIONS Count"
+      },
+      "http.method.POST": {
+        "name": "Method POST Count"
+      },
+      "http.method.PUT": {
+        "name": "Method PUT Count"
+      },
+      "http.reqbody": {
+        "name": "Request Body"
+      },
+      "http.sha256": {
+        "name": "Body SHA256"
+      },
+      "http.statuscode": {
+        "name": "Status Code"
+      },
+      "http.uri": {
+        "name": "URI"
+      },
+      "http.uri.key": {
+        "name": "QS Keys"
+      },
+      "http.uri.path": {
+        "name": "URI Path"
+      },
+      "http.uri.tokens": {
+        "name": "URI Tokens"
+      },
+      "http.uri.value": {
+        "name": "QS Values"
+      },
+      "http.user": {
+        "name": "User"
+      },
+      "http.user-agent": {
+        "name": "Useragent"
+      },
+      "http.user-agent.tokens": {
+        "name": "Useragent Tokens"
+      },
+      "http.version": {
+        "name": "Version"
+      },
+      "http.version.dst": {
+        "name": "Dst Version"
+      },
+      "http.version.src": {
+        "name": "Src Version"
+      },
+      "ip.xff": {
+        "name": "XFF IP"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "http": "HTTP"
+    },
+    "fields": {
+      "host.http": {
+        "name": "Host",
+        "help": "HTTP-Host-Headerfeld"
+      },
+      "host.http.tokens": {
+        "name": "Host-Tokens",
+        "help": "Tokens des HTTP-Host-Headerfelds"
+      },
+      "http.authtype": {
+        "name": "Auth-Typ",
+        "help": "HTTP-Authentifizierungstyp"
+      },
+      "http.bodylen.dst": {
+        "name": "Länge Antworttext",
+        "help": "Länge des Antworttexts in Bytes"
+      },
+      "http.bodylen.src": {
+        "name": "Länge Anfragetext",
+        "help": "Länge des Anfragetexts in Bytes"
+      },
+      "http.bodymagic": {
+        "name": "Body-Magic",
+        "help": "Von libfile/magic ermittelter Inhaltstyp des Body"
+      },
+      "http.cookie.key": {
+        "name": "Cookie-Schlüssel",
+        "help": "Die Schlüssel der in Anfragen gesendeten Cookies"
+      },
+      "http.cookie.value": {
+        "name": "Cookie-Werte",
+        "help": "Die Werte der in Anfragen gesendeten Cookies"
+      },
+      "http.hasheader": {
+        "name": "Hat Quell- oder Ziel-Header",
+        "help": "Kurzform für http.hasheader.src oder http.hasheader.dst"
+      },
+      "http.hasheader.dst": {
+        "name": "Ziel-Header",
+        "help": "Header ist in der Antwort vorhanden"
+      },
+      "http.hasheader.dst.value": {
+        "name": "Antwort-Header-Werte",
+        "help": "Enthält Antwort-Header-Werte"
+      },
+      "http.hasheader.src": {
+        "name": "Quell-Header",
+        "help": "Header ist in der Anfrage vorhanden"
+      },
+      "http.hasheader.src.value": {
+        "name": "Anfrage-Header-Werte",
+        "help": "Enthält Anfrage-Header-Werte"
+      },
+      "http.hasheader.value": {
+        "name": "Hat Wert in Quell- oder Ziel-Header",
+        "help": "Kurzform für http.hasheader.src.value oder http.hasheader.dst.value"
+      },
+      "http.md5": {
+        "name": "Body-MD5",
+        "help": "MD5 des HTTP-Antwort-Body"
+      },
+      "http.method": {
+        "name": "Anfragemethode",
+        "help": "HTTP-Anfragemethode"
+      },
+      "http.method.CONNECT": {
+        "name": "Anzahl Methode CONNECT",
+        "help": "Anzahl der CONNECT-Methodenaufrufe in der Sitzung"
+      },
+      "http.method.DELETE": {
+        "name": "Anzahl Methode DELETE",
+        "help": "Anzahl der DELETE-Methodenaufrufe in der Sitzung"
+      },
+      "http.method.GET": {
+        "name": "Anzahl Methode GET",
+        "help": "Anzahl der GET-Methodenaufrufe in der Sitzung"
+      },
+      "http.method.HEAD": {
+        "name": "Anzahl Methode HEAD",
+        "help": "Anzahl der HEAD-Methodenaufrufe in der Sitzung"
+      },
+      "http.method.OPTIONS": {
+        "name": "Anzahl Methode OPTIONS",
+        "help": "Anzahl der OPTIONS-Methodenaufrufe in der Sitzung"
+      },
+      "http.method.POST": {
+        "name": "Anzahl Methode POST",
+        "help": "Anzahl der POST-Methodenaufrufe in der Sitzung"
+      },
+      "http.method.PUT": {
+        "name": "Anzahl Methode PUT",
+        "help": "Anzahl der PUT-Methodenaufrufe in der Sitzung"
+      },
+      "http.reqbody": {
+        "name": "Anfragetext",
+        "help": "HTTP-Anfragetext"
+      },
+      "http.sha256": {
+        "name": "Body-SHA256",
+        "help": "SHA256 des HTTP-Antwort-Body"
+      },
+      "http.statuscode": {
+        "name": "Statuscode",
+        "help": "Numerischer HTTP-Statuscode der Antwort"
+      },
+      "http.uri": {
+        "name": "URI",
+        "help": "URIs der Anfrage"
+      },
+      "http.uri.key": {
+        "name": "QS-Schlüssel",
+        "help": "Schlüssel aus dem Query-String der URI"
+      },
+      "http.uri.path": {
+        "name": "URI-Pfad",
+        "help": "Pfadanteil der URI"
+      },
+      "http.uri.tokens": {
+        "name": "URI-Tokens",
+        "help": "URI-Tokens der Anfrage"
+      },
+      "http.uri.value": {
+        "name": "QS-Werte",
+        "help": "Werte aus dem Query-String der URI"
+      },
+      "http.user": {
+        "name": "Benutzer",
+        "help": "HTTP-Auth-Benutzer"
+      },
+      "http.user-agent": {
+        "name": "User-Agent",
+        "help": "User-Agent-Header"
+      },
+      "http.user-agent.tokens": {
+        "name": "User-Agent-Tokens",
+        "help": "User-Agent-Header-Tokens"
+      },
+      "http.version": {
+        "name": "Version",
+        "help": "HTTP-Versionsnummer"
+      },
+      "http.version.dst": {
+        "name": "Ziel-Version",
+        "help": "HTTP-Versionsnummer der Antwort"
+      },
+      "http.version.src": {
+        "name": "Quell-Version",
+        "help": "HTTP-Versionsnummer der Anfrage"
+      },
+      "ip.xff": {
+        "name": "XFF-IP",
+        "help": "X-Forwarded-For-Header"
+      }
+    },
+    "strings": {
+      "http.httpRequestHeaderDetail": "HTTP-Anfrage-Header-Details",
+      "http.httpResponseHeaderDetail": "HTTP-Antwort-Header-Details",
+      "http.title": "HTTP"
+    }
+  },
+  "es": {
+    "groups": {
+      "http": "HTTP"
+    },
+    "fields": {
+      "host.http": {
+        "name": "Host",
+        "help": "Campo de cabecera host de HTTP"
+      },
+      "host.http.tokens": {
+        "name": "Tokens de host",
+        "help": "Tokens del campo de cabecera host de HTTP"
+      },
+      "http.authtype": {
+        "name": "Tipo de autenticación",
+        "help": "Tipo de autenticación HTTP"
+      },
+      "http.bodylen.dst": {
+        "name": "Longitud del cuerpo de respuesta",
+        "help": "Longitud del cuerpo de la respuesta en bytes"
+      },
+      "http.bodylen.src": {
+        "name": "Longitud del cuerpo de solicitud",
+        "help": "Longitud del cuerpo de la solicitud en bytes"
+      },
+      "http.bodymagic": {
+        "name": "Magic del cuerpo",
+        "help": "El tipo de contenido del cuerpo determinado por libfile/magic"
+      },
+      "http.cookie.key": {
+        "name": "Claves de cookie",
+        "help": "Las claves de las cookies enviadas en las solicitudes"
+      },
+      "http.cookie.value": {
+        "name": "Valores de cookie",
+        "help": "Los valores de las cookies enviadas en las solicitudes"
+      },
+      "http.hasheader": {
+        "name": "Tiene cabecera de origen o destino",
+        "help": "Abreviatura de http.hasheader.src o http.hasheader.dst"
+      },
+      "http.hasheader.dst": {
+        "name": "Cabecera destino",
+        "help": "La respuesta contiene la cabecera"
+      },
+      "http.hasheader.dst.value": {
+        "name": "Valores de cabecera de respuesta",
+        "help": "Contiene valores de cabecera de respuesta"
+      },
+      "http.hasheader.src": {
+        "name": "Cabecera origen",
+        "help": "La solicitud contiene la cabecera"
+      },
+      "http.hasheader.src.value": {
+        "name": "Valores de cabecera de solicitud",
+        "help": "Contiene valores de cabecera de solicitud"
+      },
+      "http.hasheader.value": {
+        "name": "Tiene valor en cabecera de origen o destino",
+        "help": "Abreviatura de http.hasheader.src.value o http.hasheader.dst.value"
+      },
+      "http.md5": {
+        "name": "MD5 del cuerpo",
+        "help": "MD5 del cuerpo de la respuesta HTTP"
+      },
+      "http.method": {
+        "name": "Método de solicitud",
+        "help": "Método de solicitud HTTP"
+      },
+      "http.method.CONNECT": {
+        "name": "Cantidad de método CONNECT",
+        "help": "Número de llamadas al método CONNECT en la sesión"
+      },
+      "http.method.DELETE": {
+        "name": "Cantidad de método DELETE",
+        "help": "Número de llamadas al método DELETE en la sesión"
+      },
+      "http.method.GET": {
+        "name": "Cantidad de método GET",
+        "help": "Número de llamadas al método GET en la sesión"
+      },
+      "http.method.HEAD": {
+        "name": "Cantidad de método HEAD",
+        "help": "Número de llamadas al método HEAD en la sesión"
+      },
+      "http.method.OPTIONS": {
+        "name": "Cantidad de método OPTIONS",
+        "help": "Número de llamadas al método OPTIONS en la sesión"
+      },
+      "http.method.POST": {
+        "name": "Cantidad de método POST",
+        "help": "Número de llamadas al método POST en la sesión"
+      },
+      "http.method.PUT": {
+        "name": "Cantidad de método PUT",
+        "help": "Número de llamadas al método PUT en la sesión"
+      },
+      "http.reqbody": {
+        "name": "Cuerpo de la solicitud",
+        "help": "Cuerpo de la solicitud HTTP"
+      },
+      "http.sha256": {
+        "name": "SHA256 del cuerpo",
+        "help": "SHA256 del cuerpo de la respuesta HTTP"
+      },
+      "http.statuscode": {
+        "name": "Código de estado",
+        "help": "Código de estado numérico HTTP de la respuesta"
+      },
+      "http.uri": {
+        "name": "URI",
+        "help": "URIs de la solicitud"
+      },
+      "http.uri.key": {
+        "name": "Claves de QS",
+        "help": "Claves de la cadena de consulta del URI"
+      },
+      "http.uri.path": {
+        "name": "Ruta del URI",
+        "help": "Parte de ruta del URI"
+      },
+      "http.uri.tokens": {
+        "name": "Tokens de URI",
+        "help": "Tokens de URI de la solicitud"
+      },
+      "http.uri.value": {
+        "name": "Valores de QS",
+        "help": "Valores de la cadena de consulta del URI"
+      },
+      "http.user": {
+        "name": "Usuario",
+        "help": "Usuario de autenticación HTTP"
+      },
+      "http.user-agent": {
+        "name": "Useragent",
+        "help": "Cabecera User-Agent"
+      },
+      "http.user-agent.tokens": {
+        "name": "Tokens de Useragent",
+        "help": "Tokens de la cabecera User-Agent"
+      },
+      "http.version": {
+        "name": "Versión",
+        "help": "Número de versión HTTP"
+      },
+      "http.version.dst": {
+        "name": "Versión destino",
+        "help": "Número de versión HTTP de la respuesta"
+      },
+      "http.version.src": {
+        "name": "Versión origen",
+        "help": "Número de versión HTTP de la solicitud"
+      },
+      "ip.xff": {
+        "name": "IP XFF",
+        "help": "Cabecera X-Forwarded-For"
+      }
+    },
+    "strings": {
+      "http.httpRequestHeaderDetail": "Detalle de cabeceras de solicitud HTTP",
+      "http.httpResponseHeaderDetail": "Detalle de cabeceras de respuesta HTTP",
+      "http.title": "HTTP"
+    }
+  },
+  "et": {
+    "groups": {
+      "http": "HTTP"
+    },
+    "fields": {
+      "host.http": {
+        "name": "Host",
+        "help": "HTTP Host päiseväli"
+      },
+      "host.http.tokens": {
+        "name": "Hosti tokenid",
+        "help": "HTTP Host päisevälja tokenid"
+      },
+      "http.authtype": {
+        "name": "Autentimise tüüp",
+        "help": "HTTP autentimise tüüp"
+      },
+      "http.bodylen.dst": {
+        "name": "Vastuse keha pikkus",
+        "help": "Vastuse keha pikkus baitides"
+      },
+      "http.bodylen.src": {
+        "name": "Päringu keha pikkus",
+        "help": "Päringu keha pikkus baitides"
+      },
+      "http.bodymagic": {
+        "name": "Keha magic",
+        "help": "Keha sisutüüp, mille määras libfile/magic"
+      },
+      "http.cookie.key": {
+        "name": "Küpsiste võtmed",
+        "help": "Päringutes saadetud küpsiste võtmed"
+      },
+      "http.cookie.value": {
+        "name": "Küpsiste väärtused",
+        "help": "Päringutes saadetud küpsiste väärtused"
+      },
+      "http.hasheader": {
+        "name": "Allika või sihtkoha päis",
+        "help": "Lühend avaldisele http.hasheader.src või http.hasheader.dst"
+      },
+      "http.hasheader.dst": {
+        "name": "Sihtkoha päis",
+        "help": "Vastuses on päis olemas"
+      },
+      "http.hasheader.dst.value": {
+        "name": "Vastuse päise väärtused",
+        "help": "Sisaldab vastuse päiste väärtusi"
+      },
+      "http.hasheader.src": {
+        "name": "Allika päis",
+        "help": "Päringus on päis olemas"
+      },
+      "http.hasheader.src.value": {
+        "name": "Päringu päise väärtused",
+        "help": "Sisaldab päringu päiste väärtusi"
+      },
+      "http.hasheader.value": {
+        "name": "Väärtus allika või sihtkoha päises",
+        "help": "Lühend avaldisele http.hasheader.src.value või http.hasheader.dst.value"
+      },
+      "http.md5": {
+        "name": "Keha MD5",
+        "help": "HTTP vastuse keha MD5"
+      },
+      "http.method": {
+        "name": "Päringu meetod",
+        "help": "HTTP päringu meetod"
+      },
+      "http.method.CONNECT": {
+        "name": "CONNECT meetodi arv",
+        "help": "CONNECT meetodi väljakutsete arv seansis"
+      },
+      "http.method.DELETE": {
+        "name": "DELETE meetodi arv",
+        "help": "DELETE meetodi väljakutsete arv seansis"
+      },
+      "http.method.GET": {
+        "name": "GET meetodi arv",
+        "help": "GET meetodi väljakutsete arv seansis"
+      },
+      "http.method.HEAD": {
+        "name": "HEAD meetodi arv",
+        "help": "HEAD meetodi väljakutsete arv seansis"
+      },
+      "http.method.OPTIONS": {
+        "name": "OPTIONS meetodi arv",
+        "help": "OPTIONS meetodi väljakutsete arv seansis"
+      },
+      "http.method.POST": {
+        "name": "POST meetodi arv",
+        "help": "POST meetodi väljakutsete arv seansis"
+      },
+      "http.method.PUT": {
+        "name": "PUT meetodi arv",
+        "help": "PUT meetodi väljakutsete arv seansis"
+      },
+      "http.reqbody": {
+        "name": "Päringu keha",
+        "help": "HTTP päringu keha"
+      },
+      "http.sha256": {
+        "name": "Keha SHA256",
+        "help": "HTTP vastuse keha SHA256"
+      },
+      "http.statuscode": {
+        "name": "Olekukood",
+        "help": "Vastuse HTTP numbriline olekukood"
+      },
+      "http.uri": {
+        "name": "URI",
+        "help": "Päringu URI-d"
+      },
+      "http.uri.key": {
+        "name": "QS võtmed",
+        "help": "URI päringustringi võtmed"
+      },
+      "http.uri.path": {
+        "name": "URI tee",
+        "help": "URI teeosa"
+      },
+      "http.uri.tokens": {
+        "name": "URI tokenid",
+        "help": "Päringu URI tokenid"
+      },
+      "http.uri.value": {
+        "name": "QS väärtused",
+        "help": "URI päringustringi väärtused"
+      },
+      "http.user": {
+        "name": "Kasutaja",
+        "help": "HTTP autentimise kasutaja"
+      },
+      "http.user-agent": {
+        "name": "Useragent",
+        "help": "User-Agent päis"
+      },
+      "http.user-agent.tokens": {
+        "name": "Useragenti tokenid",
+        "help": "User-Agent päise tokenid"
+      },
+      "http.version": {
+        "name": "Versioon",
+        "help": "HTTP versiooninumber"
+      },
+      "http.version.dst": {
+        "name": "Sihtkoha versioon",
+        "help": "Vastuse HTTP versiooninumber"
+      },
+      "http.version.src": {
+        "name": "Allika versioon",
+        "help": "Päringu HTTP versiooninumber"
+      },
+      "ip.xff": {
+        "name": "XFF IP",
+        "help": "X-Forwarded-For päis"
+      }
+    },
+    "strings": {
+      "http.httpRequestHeaderDetail": "HTTP päringu päise üksikasjad",
+      "http.httpResponseHeaderDetail": "HTTP vastuse päise üksikasjad",
+      "http.title": "HTTP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "http": "HTTP"
+    },
+    "fields": {
+      "host.http": {
+        "name": "Hôte",
+        "help": "Champ d'en-tête Host HTTP"
+      },
+      "host.http.tokens": {
+        "name": "Jetons d'hôte",
+        "help": "Jetons du champ d'en-tête Host HTTP"
+      },
+      "http.authtype": {
+        "name": "Type d'auth",
+        "help": "Type d'authentification HTTP"
+      },
+      "http.bodylen.dst": {
+        "name": "Longueur du corps de réponse",
+        "help": "Longueur du corps de la réponse en octets"
+      },
+      "http.bodylen.src": {
+        "name": "Longueur du corps de requête",
+        "help": "Longueur du corps de la requête en octets"
+      },
+      "http.bodymagic": {
+        "name": "Magic du corps",
+        "help": "Type de contenu du corps déterminé par libfile/magic"
+      },
+      "http.cookie.key": {
+        "name": "Clés de cookie",
+        "help": "Clés des cookies envoyés dans les requêtes"
+      },
+      "http.cookie.value": {
+        "name": "Valeurs de cookie",
+        "help": "Valeurs des cookies envoyés dans les requêtes"
+      },
+      "http.hasheader": {
+        "name": "A un en-tête source ou dest",
+        "help": "Raccourci pour http.hasheader.src ou http.hasheader.dst"
+      },
+      "http.hasheader.dst": {
+        "name": "En-tête dest",
+        "help": "La réponse contient l'en-tête"
+      },
+      "http.hasheader.dst.value": {
+        "name": "Valeurs d'en-tête de réponse",
+        "help": "Contient les valeurs d'en-tête de réponse"
+      },
+      "http.hasheader.src": {
+        "name": "En-tête source",
+        "help": "La requête contient l'en-tête"
+      },
+      "http.hasheader.src.value": {
+        "name": "Valeurs d'en-tête de requête",
+        "help": "Contient les valeurs d'en-tête de requête"
+      },
+      "http.hasheader.value": {
+        "name": "A une valeur dans l'en-tête source ou dest",
+        "help": "Raccourci pour http.hasheader.src.value ou http.hasheader.dst.value"
+      },
+      "http.md5": {
+        "name": "MD5 du corps",
+        "help": "MD5 du corps de la réponse HTTP"
+      },
+      "http.method": {
+        "name": "Méthode de requête",
+        "help": "Méthode de requête HTTP"
+      },
+      "http.method.CONNECT": {
+        "name": "Nombre de méthodes CONNECT",
+        "help": "Nombre d'appels de la méthode CONNECT dans la session"
+      },
+      "http.method.DELETE": {
+        "name": "Nombre de méthodes DELETE",
+        "help": "Nombre d'appels de la méthode DELETE dans la session"
+      },
+      "http.method.GET": {
+        "name": "Nombre de méthodes GET",
+        "help": "Nombre d'appels de la méthode GET dans la session"
+      },
+      "http.method.HEAD": {
+        "name": "Nombre de méthodes HEAD",
+        "help": "Nombre d'appels de la méthode HEAD dans la session"
+      },
+      "http.method.OPTIONS": {
+        "name": "Nombre de méthodes OPTIONS",
+        "help": "Nombre d'appels de la méthode OPTIONS dans la session"
+      },
+      "http.method.POST": {
+        "name": "Nombre de méthodes POST",
+        "help": "Nombre d'appels de la méthode POST dans la session"
+      },
+      "http.method.PUT": {
+        "name": "Nombre de méthodes PUT",
+        "help": "Nombre d'appels de la méthode PUT dans la session"
+      },
+      "http.reqbody": {
+        "name": "Corps de la requête",
+        "help": "Corps de la requête HTTP"
+      },
+      "http.sha256": {
+        "name": "SHA256 du corps",
+        "help": "SHA256 du corps de la réponse HTTP"
+      },
+      "http.statuscode": {
+        "name": "Code de statut",
+        "help": "Code de statut numérique HTTP de la réponse"
+      },
+      "http.uri": {
+        "name": "URI",
+        "help": "URI des requêtes"
+      },
+      "http.uri.key": {
+        "name": "Clés QS",
+        "help": "Clés de la chaîne de requête (query string) de l'URI"
+      },
+      "http.uri.path": {
+        "name": "Chemin de l'URI",
+        "help": "Partie chemin de l'URI"
+      },
+      "http.uri.tokens": {
+        "name": "Jetons d'URI",
+        "help": "Jetons d'URI des requêtes"
+      },
+      "http.uri.value": {
+        "name": "Valeurs QS",
+        "help": "Valeurs de la chaîne de requête (query string) de l'URI"
+      },
+      "http.user": {
+        "name": "Utilisateur",
+        "help": "Utilisateur d'authentification HTTP"
+      },
+      "http.user-agent": {
+        "name": "User-Agent",
+        "help": "En-tête User-Agent"
+      },
+      "http.user-agent.tokens": {
+        "name": "Jetons User-Agent",
+        "help": "Jetons de l'en-tête User-Agent"
+      },
+      "http.version": {
+        "name": "Version",
+        "help": "Numéro de version HTTP"
+      },
+      "http.version.dst": {
+        "name": "Version dest",
+        "help": "Numéro de version HTTP de la réponse"
+      },
+      "http.version.src": {
+        "name": "Version source",
+        "help": "Numéro de version HTTP de la requête"
+      },
+      "ip.xff": {
+        "name": "IP XFF",
+        "help": "En-tête X-Forwarded-For"
+      }
+    },
+    "strings": {
+      "http.httpRequestHeaderDetail": "Détail des en-têtes de requête HTTP",
+      "http.httpResponseHeaderDetail": "Détail des en-têtes de réponse HTTP",
+      "http.title": "HTTP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "http": "HTTP"
+    },
+    "fields": {
+      "host.http": {
+        "name": "ホスト",
+        "help": "HTTP Host ヘッダーフィールド"
+      },
+      "host.http.tokens": {
+        "name": "ホストトークン",
+        "help": "HTTP Host ヘッダーフィールドのトークン"
+      },
+      "http.authtype": {
+        "name": "認証タイプ",
+        "help": "HTTP 認証タイプ"
+      },
+      "http.bodylen.dst": {
+        "name": "レスポンスボディ長",
+        "help": "レスポンスボディの長さ（バイト）"
+      },
+      "http.bodylen.src": {
+        "name": "リクエストボディ長",
+        "help": "リクエストボディの長さ（バイト）"
+      },
+      "http.bodymagic": {
+        "name": "ボディ Magic",
+        "help": "libfile/magic により判定されたボディのコンテンツタイプ"
+      },
+      "http.cookie.key": {
+        "name": "Cookie キー",
+        "help": "リクエストで送信された Cookie のキー"
+      },
+      "http.cookie.value": {
+        "name": "Cookie 値",
+        "help": "リクエストで送信された Cookie の値"
+      },
+      "http.hasheader": {
+        "name": "送信元または送信先ヘッダーあり",
+        "help": "http.hasheader.src または http.hasheader.dst の省略形"
+      },
+      "http.hasheader.dst": {
+        "name": "送信先ヘッダー",
+        "help": "レスポンスに存在するヘッダー"
+      },
+      "http.hasheader.dst.value": {
+        "name": "レスポンスヘッダー値",
+        "help": "レスポンスヘッダーの値を含む"
+      },
+      "http.hasheader.src": {
+        "name": "送信元ヘッダー",
+        "help": "リクエストに存在するヘッダー"
+      },
+      "http.hasheader.src.value": {
+        "name": "リクエストヘッダー値",
+        "help": "リクエストヘッダーの値を含む"
+      },
+      "http.hasheader.value": {
+        "name": "送信元または送信先ヘッダーの値あり",
+        "help": "http.hasheader.src.value または http.hasheader.dst.value の省略形"
+      },
+      "http.md5": {
+        "name": "ボディ MD5",
+        "help": "HTTP レスポンスボディの MD5"
+      },
+      "http.method": {
+        "name": "リクエストメソッド",
+        "help": "HTTP リクエストメソッド"
+      },
+      "http.method.CONNECT": {
+        "name": "CONNECT メソッド数",
+        "help": "セッション内の CONNECT メソッド呼び出し数"
+      },
+      "http.method.DELETE": {
+        "name": "DELETE メソッド数",
+        "help": "セッション内の DELETE メソッド呼び出し数"
+      },
+      "http.method.GET": {
+        "name": "GET メソッド数",
+        "help": "セッション内の GET メソッド呼び出し数"
+      },
+      "http.method.HEAD": {
+        "name": "HEAD メソッド数",
+        "help": "セッション内の HEAD メソッド呼び出し数"
+      },
+      "http.method.OPTIONS": {
+        "name": "OPTIONS メソッド数",
+        "help": "セッション内の OPTIONS メソッド呼び出し数"
+      },
+      "http.method.POST": {
+        "name": "POST メソッド数",
+        "help": "セッション内の POST メソッド呼び出し数"
+      },
+      "http.method.PUT": {
+        "name": "PUT メソッド数",
+        "help": "セッション内の PUT メソッド呼び出し数"
+      },
+      "http.reqbody": {
+        "name": "リクエストボディ",
+        "help": "HTTP リクエストボディ"
+      },
+      "http.sha256": {
+        "name": "ボディ SHA256",
+        "help": "HTTP レスポンスボディの SHA256"
+      },
+      "http.statuscode": {
+        "name": "ステータスコード",
+        "help": "レスポンスの HTTP 数値ステータスコード"
+      },
+      "http.uri": {
+        "name": "URI",
+        "help": "リクエストの URI"
+      },
+      "http.uri.key": {
+        "name": "QS キー",
+        "help": "URI のクエリ文字列のキー"
+      },
+      "http.uri.path": {
+        "name": "URI パス",
+        "help": "URI のパス部分"
+      },
+      "http.uri.tokens": {
+        "name": "URI トークン",
+        "help": "リクエストの URI トークン"
+      },
+      "http.uri.value": {
+        "name": "QS 値",
+        "help": "URI のクエリ文字列の値"
+      },
+      "http.user": {
+        "name": "ユーザー",
+        "help": "HTTP 認証ユーザー"
+      },
+      "http.user-agent": {
+        "name": "User-Agent",
+        "help": "User-Agent ヘッダー"
+      },
+      "http.user-agent.tokens": {
+        "name": "User-Agent トークン",
+        "help": "User-Agent ヘッダーのトークン"
+      },
+      "http.version": {
+        "name": "バージョン",
+        "help": "HTTP バージョン番号"
+      },
+      "http.version.dst": {
+        "name": "送信先バージョン",
+        "help": "レスポンスの HTTP バージョン番号"
+      },
+      "http.version.src": {
+        "name": "送信元バージョン",
+        "help": "リクエストの HTTP バージョン番号"
+      },
+      "ip.xff": {
+        "name": "XFF IP",
+        "help": "X-Forwarded-For ヘッダー"
+      }
+    },
+    "strings": {
+      "http.httpRequestHeaderDetail": "HTTP リクエストヘッダー詳細",
+      "http.httpResponseHeaderDetail": "HTTP レスポンスヘッダー詳細",
+      "http.title": "HTTP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "http": "HTTP"
+    },
+    "fields": {
+      "host.http": {
+        "name": "호스트",
+        "help": "HTTP host 헤더 필드"
+      },
+      "host.http.tokens": {
+        "name": "호스트 토큰",
+        "help": "HTTP host 헤더 필드 토큰"
+      },
+      "http.authtype": {
+        "name": "인증 유형",
+        "help": "HTTP 인증 유형"
+      },
+      "http.bodylen.dst": {
+        "name": "응답 본문 길이",
+        "help": "응답 본문 길이(바이트)"
+      },
+      "http.bodylen.src": {
+        "name": "요청 본문 길이",
+        "help": "요청 본문 길이(바이트)"
+      },
+      "http.bodymagic": {
+        "name": "본문 매직",
+        "help": "libfile/magic으로 판별한 본문의 콘텐츠 유형"
+      },
+      "http.cookie.key": {
+        "name": "쿠키 키",
+        "help": "요청에서 전송된 쿠키의 키"
+      },
+      "http.cookie.value": {
+        "name": "쿠키 값",
+        "help": "요청에서 전송된 쿠키의 값"
+      },
+      "http.hasheader": {
+        "name": "출발지 또는 목적지 헤더 있음",
+        "help": "http.hasheader.src 또는 http.hasheader.dst의 축약형"
+      },
+      "http.hasheader.dst": {
+        "name": "목적지 헤더",
+        "help": "응답에 존재하는 헤더"
+      },
+      "http.hasheader.dst.value": {
+        "name": "응답 헤더 값",
+        "help": "응답 헤더 값 포함"
+      },
+      "http.hasheader.src": {
+        "name": "출발지 헤더",
+        "help": "요청에 존재하는 헤더"
+      },
+      "http.hasheader.src.value": {
+        "name": "요청 헤더 값",
+        "help": "요청 헤더 값 포함"
+      },
+      "http.hasheader.value": {
+        "name": "출발지 또는 목적지 헤더 값 있음",
+        "help": "http.hasheader.src.value 또는 http.hasheader.dst.value의 축약형"
+      },
+      "http.md5": {
+        "name": "본문 MD5",
+        "help": "HTTP 응답 본문의 MD5"
+      },
+      "http.method": {
+        "name": "요청 메서드",
+        "help": "HTTP 요청 메서드"
+      },
+      "http.method.CONNECT": {
+        "name": "CONNECT 메서드 개수",
+        "help": "세션 내 CONNECT 메서드 호출 수"
+      },
+      "http.method.DELETE": {
+        "name": "DELETE 메서드 개수",
+        "help": "세션 내 DELETE 메서드 호출 수"
+      },
+      "http.method.GET": {
+        "name": "GET 메서드 개수",
+        "help": "세션 내 GET 메서드 호출 수"
+      },
+      "http.method.HEAD": {
+        "name": "HEAD 메서드 개수",
+        "help": "세션 내 HEAD 메서드 호출 수"
+      },
+      "http.method.OPTIONS": {
+        "name": "OPTIONS 메서드 개수",
+        "help": "세션 내 OPTIONS 메서드 호출 수"
+      },
+      "http.method.POST": {
+        "name": "POST 메서드 개수",
+        "help": "세션 내 POST 메서드 호출 수"
+      },
+      "http.method.PUT": {
+        "name": "PUT 메서드 개수",
+        "help": "세션 내 PUT 메서드 호출 수"
+      },
+      "http.reqbody": {
+        "name": "요청 본문",
+        "help": "HTTP 요청 본문"
+      },
+      "http.sha256": {
+        "name": "본문 SHA256",
+        "help": "HTTP 응답 본문의 SHA256"
+      },
+      "http.statuscode": {
+        "name": "상태 코드",
+        "help": "응답 HTTP 숫자 상태 코드"
+      },
+      "http.uri": {
+        "name": "URI",
+        "help": "요청 URI"
+      },
+      "http.uri.key": {
+        "name": "QS 키",
+        "help": "URI 쿼리 문자열의 키"
+      },
+      "http.uri.path": {
+        "name": "URI 경로",
+        "help": "URI의 경로 부분"
+      },
+      "http.uri.tokens": {
+        "name": "URI 토큰",
+        "help": "요청 URI 토큰"
+      },
+      "http.uri.value": {
+        "name": "QS 값",
+        "help": "URI 쿼리 문자열의 값"
+      },
+      "http.user": {
+        "name": "사용자",
+        "help": "HTTP 인증 사용자"
+      },
+      "http.user-agent": {
+        "name": "User-Agent",
+        "help": "User-Agent 헤더"
+      },
+      "http.user-agent.tokens": {
+        "name": "User-Agent 토큰",
+        "help": "User-Agent 헤더 토큰"
+      },
+      "http.version": {
+        "name": "버전",
+        "help": "HTTP 버전 번호"
+      },
+      "http.version.dst": {
+        "name": "목적지 버전",
+        "help": "응답 HTTP 버전 번호"
+      },
+      "http.version.src": {
+        "name": "출발지 버전",
+        "help": "요청 HTTP 버전 번호"
+      },
+      "ip.xff": {
+        "name": "XFF IP",
+        "help": "X-Forwarded-For 헤더"
+      }
+    },
+    "strings": {
+      "http.httpRequestHeaderDetail": "HTTP 요청 헤더 상세 정보",
+      "http.httpResponseHeaderDetail": "HTTP 응답 헤더 상세 정보",
+      "http.title": "HTTP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "http": "HTTP"
+    },
+    "fields": {
+      "host.http": {
+        "name": "Host",
+        "help": "Campo de cabeçalho host do HTTP"
+      },
+      "host.http.tokens": {
+        "name": "Tokens do host",
+        "help": "Tokens do campo de cabeçalho host do HTTP"
+      },
+      "http.authtype": {
+        "name": "Tipo de autenticação",
+        "help": "Tipo de autenticação HTTP"
+      },
+      "http.bodylen.dst": {
+        "name": "Tamanho do corpo da resposta",
+        "help": "Tamanho do corpo da resposta em bytes"
+      },
+      "http.bodylen.src": {
+        "name": "Tamanho do corpo da solicitação",
+        "help": "Tamanho do corpo da solicitação em bytes"
+      },
+      "http.bodymagic": {
+        "name": "Magic do corpo",
+        "help": "O tipo de conteúdo do corpo determinado pelo libfile/magic"
+      },
+      "http.cookie.key": {
+        "name": "Chaves de cookie",
+        "help": "As chaves dos cookies enviados nas solicitações"
+      },
+      "http.cookie.value": {
+        "name": "Valores de cookie",
+        "help": "Os valores dos cookies enviados nas solicitações"
+      },
+      "http.hasheader": {
+        "name": "Tem cabeçalho de origem ou destino",
+        "help": "Atalho para http.hasheader.src ou http.hasheader.dst"
+      },
+      "http.hasheader.dst": {
+        "name": "Cabeçalho de destino",
+        "help": "A resposta tem o cabeçalho presente"
+      },
+      "http.hasheader.dst.value": {
+        "name": "Valores de cabeçalho da resposta",
+        "help": "Contém valores de cabeçalho da resposta"
+      },
+      "http.hasheader.src": {
+        "name": "Cabeçalho de origem",
+        "help": "A solicitação tem o cabeçalho presente"
+      },
+      "http.hasheader.src.value": {
+        "name": "Valores de cabeçalho da solicitação",
+        "help": "Contém valores de cabeçalho da solicitação"
+      },
+      "http.hasheader.value": {
+        "name": "Tem valor no cabeçalho de origem ou destino",
+        "help": "Atalho para http.hasheader.src.value ou http.hasheader.dst.value"
+      },
+      "http.md5": {
+        "name": "MD5 do corpo",
+        "help": "MD5 do corpo da resposta http"
+      },
+      "http.method": {
+        "name": "Método da solicitação",
+        "help": "Método da solicitação HTTP"
+      },
+      "http.method.CONNECT": {
+        "name": "Contagem do método CONNECT",
+        "help": "Número de chamadas do método CONNECT na sessão"
+      },
+      "http.method.DELETE": {
+        "name": "Contagem do método DELETE",
+        "help": "Número de chamadas do método DELETE na sessão"
+      },
+      "http.method.GET": {
+        "name": "Contagem do método GET",
+        "help": "Número de chamadas do método GET na sessão"
+      },
+      "http.method.HEAD": {
+        "name": "Contagem do método HEAD",
+        "help": "Número de chamadas do método HEAD na sessão"
+      },
+      "http.method.OPTIONS": {
+        "name": "Contagem do método OPTIONS",
+        "help": "Número de chamadas do método OPTIONS na sessão"
+      },
+      "http.method.POST": {
+        "name": "Contagem do método POST",
+        "help": "Número de chamadas do método POST na sessão"
+      },
+      "http.method.PUT": {
+        "name": "Contagem do método PUT",
+        "help": "Número de chamadas do método PUT na sessão"
+      },
+      "http.reqbody": {
+        "name": "Corpo da solicitação",
+        "help": "Corpo da solicitação HTTP"
+      },
+      "http.sha256": {
+        "name": "SHA256 do corpo",
+        "help": "SHA256 do corpo da resposta http"
+      },
+      "http.statuscode": {
+        "name": "Código de status",
+        "help": "Código de status numérico HTTP da resposta"
+      },
+      "http.uri": {
+        "name": "URI",
+        "help": "URIs da solicitação"
+      },
+      "http.uri.key": {
+        "name": "Chaves da QS",
+        "help": "Chaves da query string do URI"
+      },
+      "http.uri.path": {
+        "name": "Caminho do URI",
+        "help": "Parte do caminho do URI"
+      },
+      "http.uri.tokens": {
+        "name": "Tokens do URI",
+        "help": "Tokens do URI da solicitação"
+      },
+      "http.uri.value": {
+        "name": "Valores da QS",
+        "help": "Valores da query string do URI"
+      },
+      "http.user": {
+        "name": "Usuário",
+        "help": "Usuário de autenticação HTTP"
+      },
+      "http.user-agent": {
+        "name": "Useragent",
+        "help": "Cabeçalho User-Agent"
+      },
+      "http.user-agent.tokens": {
+        "name": "Tokens do useragent",
+        "help": "Tokens do cabeçalho User-Agent"
+      },
+      "http.version": {
+        "name": "Versão",
+        "help": "Número da versão HTTP"
+      },
+      "http.version.dst": {
+        "name": "Versão de destino",
+        "help": "Número da versão HTTP da resposta"
+      },
+      "http.version.src": {
+        "name": "Versão de origem",
+        "help": "Número da versão HTTP da solicitação"
+      },
+      "ip.xff": {
+        "name": "IP XFF",
+        "help": "Cabeçalho X-Forwarded-For"
+      }
+    },
+    "strings": {
+      "http.httpRequestHeaderDetail": "Detalhes do cabeçalho da solicitação HTTP",
+      "http.httpResponseHeaderDetail": "Detalhes do cabeçalho da resposta HTTP",
+      "http.title": "HTTP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "http": "HTTP"
+    },
+    "fields": {
+      "host.http": {
+        "name": "主机",
+        "help": "HTTP Host 标头字段"
+      },
+      "host.http.tokens": {
+        "name": "主机分词",
+        "help": "HTTP Host 标头字段分词"
+      },
+      "http.authtype": {
+        "name": "认证类型",
+        "help": "HTTP 认证类型"
+      },
+      "http.bodylen.dst": {
+        "name": "响应正文长度",
+        "help": "响应正文长度（字节）"
+      },
+      "http.bodylen.src": {
+        "name": "请求正文长度",
+        "help": "请求正文长度（字节）"
+      },
+      "http.bodymagic": {
+        "name": "正文 Magic",
+        "help": "由 libfile/magic 判定的正文内容类型"
+      },
+      "http.cookie.key": {
+        "name": "Cookie 键",
+        "help": "请求中发送的 Cookie 的键"
+      },
+      "http.cookie.value": {
+        "name": "Cookie 值",
+        "help": "请求中发送的 Cookie 的值"
+      },
+      "http.hasheader": {
+        "name": "源或目标包含标头",
+        "help": "http.hasheader.src 或 http.hasheader.dst 的简写"
+      },
+      "http.hasheader.dst": {
+        "name": "目标标头",
+        "help": "响应中存在的标头"
+      },
+      "http.hasheader.dst.value": {
+        "name": "响应标头值",
+        "help": "包含的响应标头值"
+      },
+      "http.hasheader.src": {
+        "name": "源标头",
+        "help": "请求中存在的标头"
+      },
+      "http.hasheader.src.value": {
+        "name": "请求标头值",
+        "help": "包含的请求标头值"
+      },
+      "http.hasheader.value": {
+        "name": "源或目标标头中包含值",
+        "help": "http.hasheader.src.value 或 http.hasheader.dst.value 的简写"
+      },
+      "http.md5": {
+        "name": "正文 MD5",
+        "help": "HTTP 响应正文的 MD5"
+      },
+      "http.method": {
+        "name": "请求方法",
+        "help": "HTTP 请求方法"
+      },
+      "http.method.CONNECT": {
+        "name": "CONNECT 方法计数",
+        "help": "会话中 CONNECT 方法调用的次数"
+      },
+      "http.method.DELETE": {
+        "name": "DELETE 方法计数",
+        "help": "会话中 DELETE 方法调用的次数"
+      },
+      "http.method.GET": {
+        "name": "GET 方法计数",
+        "help": "会话中 GET 方法调用的次数"
+      },
+      "http.method.HEAD": {
+        "name": "HEAD 方法计数",
+        "help": "会话中 HEAD 方法调用的次数"
+      },
+      "http.method.OPTIONS": {
+        "name": "OPTIONS 方法计数",
+        "help": "会话中 OPTIONS 方法调用的次数"
+      },
+      "http.method.POST": {
+        "name": "POST 方法计数",
+        "help": "会话中 POST 方法调用的次数"
+      },
+      "http.method.PUT": {
+        "name": "PUT 方法计数",
+        "help": "会话中 PUT 方法调用的次数"
+      },
+      "http.reqbody": {
+        "name": "请求正文",
+        "help": "HTTP 请求正文"
+      },
+      "http.sha256": {
+        "name": "正文 SHA256",
+        "help": "HTTP 响应正文的 SHA256"
+      },
+      "http.statuscode": {
+        "name": "状态码",
+        "help": "HTTP 响应数字状态码"
+      },
+      "http.uri": {
+        "name": "URI",
+        "help": "请求的 URI"
+      },
+      "http.uri.key": {
+        "name": "查询字符串键",
+        "help": "URI 查询字符串中的键"
+      },
+      "http.uri.path": {
+        "name": "URI 路径",
+        "help": "URI 的路径部分"
+      },
+      "http.uri.tokens": {
+        "name": "URI 分词",
+        "help": "请求的 URI 分词"
+      },
+      "http.uri.value": {
+        "name": "查询字符串值",
+        "help": "URI 查询字符串中的值"
+      },
+      "http.user": {
+        "name": "用户",
+        "help": "HTTP 认证用户"
+      },
+      "http.user-agent": {
+        "name": "User-Agent",
+        "help": "User-Agent 标头"
+      },
+      "http.user-agent.tokens": {
+        "name": "User-Agent 分词",
+        "help": "User-Agent 标头分词"
+      },
+      "http.version": {
+        "name": "版本",
+        "help": "HTTP 版本号"
+      },
+      "http.version.dst": {
+        "name": "目标版本",
+        "help": "响应 HTTP 版本号"
+      },
+      "http.version.src": {
+        "name": "源版本",
+        "help": "请求 HTTP 版本号"
+      },
+      "ip.xff": {
+        "name": "XFF IP",
+        "help": "X-Forwarded-For 标头"
+      }
+    },
+    "strings": {
+      "http.httpRequestHeaderDetail": "HTTP 请求标头详情",
+      "http.httpResponseHeaderDetail": "HTTP 响应标头详情",
+      "http.title": "HTTP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "http": "HTTPay"
+    },
+    "fields": {
+      "host.http": {
+        "name": "Osthay",
+        "help": "HTTPay osthay eaderhay ieldfay"
+      },
+      "host.http.tokens": {
+        "name": "Osthay Okenstay",
+        "help": "HTTPay osthay Okenstay eaderhay ieldfay"
+      },
+      "http.authtype": {
+        "name": "Authway Etypay",
+        "help": "HTTPay Authway Etypay"
+      },
+      "http.bodylen.dst": {
+        "name": "Esponseray Odybay Engthlay",
+        "help": "Engthlay ofway ethay esponseray odybay inway esbytay"
+      },
+      "http.bodylen.src": {
+        "name": "Equestray Odybay Engthlay",
+        "help": "Engthlay ofway ethay equestray odybay inway esbytay"
+      },
+      "http.bodymagic": {
+        "name": "Odybay Agicmay",
+        "help": "Ethay ontentcay etypay ofway odybay eterminedday byay ibfilelay/agicmay"
+      },
+      "http.cookie.key": {
+        "name": "Ookiecay Eyskay",
+        "help": "Ethay eyskay otay ookiescay entsay upway inway equestsray"
+      },
+      "http.cookie.value": {
+        "name": "Ookiecay Aluesvay",
+        "help": "Ethay aluesvay ofway ookiescay entsay inway equestsray"
+      },
+      "http.hasheader": {
+        "name": "Ashay Srcay orway Dstay Eaderhay",
+        "help": "Orthandshay orfay httpay.asheaderhay.srcay orway httpay.asheaderhay.dstay"
+      },
+      "http.hasheader.dst": {
+        "name": "Dstay Eaderhay",
+        "help": "Esponseray ashay eaderhay esentpray"
+      },
+      "http.hasheader.dst.value": {
+        "name": "Esponseray Eaderhay Aluesvay",
+        "help": "Ontainscay esponseray eaderhay aluesvay"
+      },
+      "http.hasheader.src": {
+        "name": "Srcay Eaderhay",
+        "help": "Equestray ashay eaderhay esentpray"
+      },
+      "http.hasheader.src.value": {
+        "name": "Equestray Eaderhay Aluesvay",
+        "help": "Ontainscay equestray eaderhay aluesvay"
+      },
+      "http.hasheader.value": {
+        "name": "Ashay Aluevay inway Srcay orway Dstay Eaderhay",
+        "help": "Orthandshay orfay httpay.asheaderhay.srcay.aluevay orway httpay.asheaderhay.dstay.aluevay"
+      },
+      "http.md5": {
+        "name": "Odybay MDay5",
+        "help": "MDay5 ofway httpay odybay esponseray"
+      },
+      "http.method": {
+        "name": "Equestray Ethodmay",
+        "help": "HTTPay Equestray Ethodmay"
+      },
+      "http.method.CONNECT": {
+        "name": "Ethodmay ONNECTcay Ountcay",
+        "help": "Umbernay ofway ONNECTcay ethodmay allscay inway essionsay"
+      },
+      "http.method.DELETE": {
+        "name": "Ethodmay ELETEday Ountcay",
+        "help": "Umbernay ofway ELETEday ethodmay allscay inway essionsay"
+      },
+      "http.method.GET": {
+        "name": "Ethodmay ETgay Ountcay",
+        "help": "Umbernay ofway ETgay ethodmay allscay inway essionsay"
+      },
+      "http.method.HEAD": {
+        "name": "Ethodmay EADhay Ountcay",
+        "help": "Umbernay ofway EADhay ethodmay allscay inway essionsay"
+      },
+      "http.method.OPTIONS": {
+        "name": "Ethodmay OPTIONSway Ountcay",
+        "help": "Umbernay ofway OPTIONSway ethodmay allscay inway essionsay"
+      },
+      "http.method.POST": {
+        "name": "Ethodmay OSTpay Ountcay",
+        "help": "Umbernay ofway OSTpay ethodmay allscay inway essionsay"
+      },
+      "http.method.PUT": {
+        "name": "Ethodmay UTpay Ountcay",
+        "help": "Umbernay ofway UTpay ethodmay allscay inway essionsay"
+      },
+      "http.reqbody": {
+        "name": "Equestray Odybay",
+        "help": "HTTPay Equestray Odybay"
+      },
+      "http.sha256": {
+        "name": "Odybay Ashay256",
+        "help": "Ashay256 ofway httpay odybay esponseray"
+      },
+      "http.statuscode": {
+        "name": "Atusstay Odecay",
+        "help": "Esponseray HTTPay umericnay atusstay odecay"
+      },
+      "http.uri": {
+        "name": "URIway",
+        "help": "URIsway orfay equestray"
+      },
+      "http.uri.key": {
+        "name": "QSay Eyskay",
+        "help": "Eyskay omfray ueryqay ingstray ofway URIway"
+      },
+      "http.uri.path": {
+        "name": "URIway Athpay",
+        "help": "Athpay ortionpay ofway URIway"
+      },
+      "http.uri.tokens": {
+        "name": "URIway Okenstay",
+        "help": "URIway okenstay orfay equestray"
+      },
+      "http.uri.value": {
+        "name": "QSay Aluesvay",
+        "help": "Aluesvay omfray ueryqay ingstray ofway URIway"
+      },
+      "http.user": {
+        "name": "Userway",
+        "help": "HTTPay Authway Userway"
+      },
+      "http.user-agent": {
+        "name": "Useragentway",
+        "help": "Userway-Agentway Eaderhay"
+      },
+      "http.user-agent.tokens": {
+        "name": "Useragentway Okenstay",
+        "help": "Userway-Agentway Eaderhay Okenstay"
+      },
+      "http.version": {
+        "name": "Ersionvay",
+        "help": "HTTPay ersionvay umbernay"
+      },
+      "http.version.dst": {
+        "name": "Dstay Ersionvay",
+        "help": "Esponseray HTTPay ersionvay umbernay"
+      },
+      "http.version.src": {
+        "name": "Srcay Ersionvay",
+        "help": "Equestray HTTPay ersionvay umbernay"
+      },
+      "ip.xff": {
+        "name": "XFFay IPway",
+        "help": "Xay-Orwardedfay-Orfay Eaderhay"
+      }
+    },
+    "strings": {
+      "http.httpRequestHeaderDetail": "HTTPay Equestray Eaderhay Etailday",
+      "http.httpResponseHeaderDetail": "HTTPay Esponseray Eaderhay Etailday",
+      "http.title": "HTTPay"
+    }
+  }
+}

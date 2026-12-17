@@ -33,6 +33,7 @@ LOCAL int selectedProtocolField;
 #define RDP_STATE_GOT_REQUEST   1
 #define RDP_STATE_GOT_CONFIRM   2
 #define RDP_STATE_GOT_MCS       3
+#define RDP_STATE_TLS           4   // server selected a TLS based protocol
 
 // RDP Negotiation types
 #define TYPE_RDP_NEG_REQ  0x01
@@ -45,6 +46,10 @@ LOCAL int selectedProtocolField;
 #define PROTOCOL_HYBRID    0x02  // CredSSP + TLS (NLA)
 #define PROTOCOL_RDSTLS    0x04
 #define PROTOCOL_HYBRID_EX 0x08
+
+// MS-RDPEUDP uFlags
+#define RDPUDP_FLAG_SYN    0x0001
+#define RDPUDP_FLAG_ACK    0x0004
 
 // Common keyboard layouts
 LOCAL const char *keyboardLayouts[] = {
@@ -191,9 +196,14 @@ LOCAL void rdp_parse_mcs_connect(ArkimeSession_t *session, BSB *bsb)
 
     for (int i = 0; i < remaining - 4; i++) {
         if (ptr[i] == 0x44 && ptr[i + 1] == 0x75 && ptr[i + 2] == 0x63 && ptr[i + 3] == 0x61) {
-            // Found "Duca" - user data starts after
+            // Found "Duca", then a PER length of 1 or 2 bytes before the user data blocks
+            int pos = i + 4;
+            if (pos < remaining)
+                pos += (ptr[pos] & 0x80) ? 2 : 1;
+            if (pos >= remaining)
+                break;
             BSB gccBsb;
-            BSB_INIT(gccBsb, ptr + i + 4, remaining - i - 4);
+            BSB_INIT(gccBsb, ptr + pos, remaining - pos);
             rdp_parse_gcc_user_data(session, &gccBsb);
             break;
         }
@@ -204,6 +214,14 @@ LOCAL void rdp_parse_mcs_connect(ArkimeSession_t *session, BSB *bsb)
 LOCAL int rdp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int len, int which)
 {
     ArkimeParserBuf_t *rdp = uw;
+
+    // After a Connection Confirm that selects SSL, NLA or RDSTLS the client's
+    // next bytes are the TLS handshake, hand them to the classifiers so the
+    // TLS parser takes over
+    if (rdp->state[(which + 1) % 2] == RDP_STATE_TLS) {
+        arkime_parsers_classify_tcp(session, data, len, which);
+        return ARKIME_PARSER_UNREGISTER;
+    }
 
     if (arkime_parser_buf_add(rdp, which, data, len) < 0) {
         arkime_session_add_tag(session, "rdp:frame-too-long");
@@ -289,6 +307,7 @@ LOCAL int rdp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         }
         // Connection Confirm (0xD0)
         else if (x224Code == 0xD0) {
+            arkime_session_confirm_protocol(session, "rdp");
             BSB_IMPORT_skip(frameBsb, 5);  // dst-ref, src-ref, class
 
             // RDP Negotiation Response at end
@@ -301,6 +320,11 @@ LOCAL int rdp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                     uint32_t selectedProtocol = 0;
                     BSB_LIMPORT_u32(frameBsb, selectedProtocol);
                     rdp_add_protocols(session, selectedProtocolField, selectedProtocol);
+                    if (selectedProtocol != PROTOCOL_RDP && BSB_NOT_ERROR(frameBsb)) {
+                        rdp->state[which] = RDP_STATE_TLS;
+                        arkime_parser_buf_del(rdp, which, frameOffset + tpktLen);
+                        return 0;
+                    }
                 }
             }
             rdp->state[which] = RDP_STATE_GOT_CONFIRM;
@@ -348,11 +372,43 @@ LOCAL int rdp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
 }
 
 /******************************************************************************/
+// The server answers the SYN with a SYN+ACK whose snSourceAck is the client's
+// snInitialSequenceNumber, uw holds that
+LOCAL int rdp_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int len, int UNUSED(which))
+{
+    BSB bsb;
+    BSB_INIT(bsb, data, len);
+
+    uint32_t ack = 0;
+    uint16_t flags = 0;
+    BSB_IMPORT_u32(bsb, ack);
+    BSB_IMPORT_skip(bsb, 2);  // uReceiveWindowSize
+    BSB_IMPORT_u16(bsb, flags);
+
+    // A resent SYN still has snSourceAck -1, the next packet is the answer or nothing is
+    if (BSB_IS_ERROR(bsb) || ack == 0xffffffff)
+        return 0;
+
+    if ((flags & (RDPUDP_FLAG_SYN | RDPUDP_FLAG_ACK)) == (RDPUDP_FLAG_SYN | RDPUDP_FLAG_ACK) && ack == GPOINTER_TO_UINT(uw))
+        arkime_session_confirm_protocol(session, "rdpudp");
+    return ARKIME_PARSER_UNREGISTER;
+}
+
+/******************************************************************************/
 LOCAL void rdp_udp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
+    if (arkime_session_has_protocol(session, "rdpudp"))
+        return;
+
     // MS-RDPEUDP SYN: snSourceAck(4) == 0xffffffff
     if (len >= 8 && memcmp(data, "\xff\xff\xff\xff", 4) == 0) {
         arkime_session_add_protocol(session, "rdpudp");
+
+        // snInitialSequenceNumber follows the 8 byte FEC header
+        if (len >= 12) {
+            const uint32_t isn = ((uint32_t)data[8] << 24) | ((uint32_t)data[9] << 16) | ((uint32_t)data[10] << 8) | data[11];
+            arkime_parsers_register(session, rdp_udp_parser, GUINT_TO_POINTER(isn), NULL);
+        }
     }
 }
 
@@ -379,13 +435,13 @@ LOCAL void rdp_classify(ArkimeSession_t *session, const uint8_t *data, int len, 
         return;
 
     // Positively identify RDP by looking for "Cookie:" or RDP Negotiation Request
-    if (len < 12)
-        return;
     // Variable data starts at offset 11 (after TPKT(4) + COTP len(1) + type(1) + dst_ref(2) + src_ref(2) + class(1))
     if (len >= 28 && memcmp(data + 11, "Cookie: mstshash=", 17) == 0) {
         // RDP cookie found
-    } else if (data[11] == TYPE_RDP_NEG_REQ || data[11] == TYPE_RDP_NEG_RSP || data[11] == TYPE_RDP_NEG_FAILURE) {
+    } else if (len >= 12 && (data[11] == TYPE_RDP_NEG_REQ || data[11] == TYPE_RDP_NEG_RSP || data[11] == TYPE_RDP_NEG_FAILURE)) {
         // RDP negotiation request/response
+    } else if ((session->port1 == 3389 || session->port2 == 3389) && data[4] >= 6 && data[4] + 5 <= tpktLen) {
+        // Older clients and servers send a bare connection request or confirm
     } else {
         return;
     }

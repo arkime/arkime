@@ -116,7 +116,7 @@ LOCAL void c1222_parse_message(ArkimeSession_t *session, const uint8_t *data, in
 }
 
 /******************************************************************************/
-LOCAL void c1222_parse(ArkimeSession_t *session, const uint8_t *data, int len)
+LOCAL gboolean c1222_parse(ArkimeSession_t *session, const uint8_t *data, int len)
 {
     BSB bsb;
     BSB_INIT(bsb, data, len);
@@ -124,13 +124,14 @@ LOCAL void c1222_parse(ArkimeSession_t *session, const uint8_t *data, int len)
     uint32_t opc, otag, olen;
     const uint8_t *ovalue = arkime_parsers_asn_get_tlv(&bsb, &opc, &otag, &olen);
     if (!opc || !ovalue)
-        return;
+        return FALSE;
 
     // Tag 0 = APPLICATION[0] CONSTRUCTED (0x60)
     if (otag != 0)
-        return;
+        return FALSE;
 
     c1222_parse_message(session, ovalue, olen);
+    return TRUE;
 }
 
 /******************************************************************************/
@@ -189,7 +190,12 @@ LOCAL int c1222_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *da
         if (total > c1222->len[which])
             break; // need more data
 
-        c1222_parse(session, c1222->buf[which], total);
+        // Both sides send the same ACSE messages, confirm once each side has sent one
+        if (c1222_parse(session, c1222->buf[which], total) && !(c1222->flags & (1 << which))) {
+            c1222->flags |= (1 << which);
+            if ((c1222->flags & 0x03) == 0x03)
+                arkime_session_confirm_protocol(session, "c1222");
+        }
         arkime_parser_buf_del(c1222, which, total);
     }
 

@@ -1,4 +1,10 @@
-import setReqHeaders from '@real_common/setReqHeaders';
+/*
+Copyright Yahoo Inc.
+SPDX-License-Identifier: Apache-2.0
+*/
+import setReqHeaders from '@common/setReqHeaders';
+import { resolveMessage } from '@common/resolveI18nMessage';
+import { globalT } from '@common/i18nSetup.js';
 import { paramStr } from '../../utils/paramStr';
 
 export default {
@@ -38,7 +44,7 @@ export default {
         if (response.success) {
           return resolve(response);
         } else {
-          return reject(response.text);
+          return reject(resolveMessage(response, globalT));
         }
       });
     });

@@ -7,6 +7,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "drsuapi:3"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "drsuapi"
      ],
@@ -97,6 +101,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 80
@@ -176,6 +183,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "samr:5"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "samr"
      ],
@@ -257,6 +268,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 84
@@ -387,6 +401,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 80
@@ -520,6 +537,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 112
@@ -576,6 +596,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "srvsvc:21"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "srvsvc"
      ],
@@ -657,6 +681,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 80
@@ -713,6 +740,10 @@
      "bytes" : 140
     },
     "dcerpc" : {
+     "call" : [
+      "atsvc:0"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "atsvc"
      ],
@@ -794,6 +825,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 56
@@ -850,6 +884,10 @@
      "bytes" : 140
     },
     "dcerpc" : {
+     "call" : [
+      "winreg:2"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "winreg"
      ],
@@ -931,6 +969,9 @@
      "winreg"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 56
@@ -987,6 +1028,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "efsrpc:7"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "efsrpc"
      ],
@@ -1068,6 +1113,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -1124,6 +1172,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "efsr:8"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "efsr"
      ],
@@ -1205,6 +1257,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -1261,6 +1316,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "lsarpc:9"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "lsarpc"
      ],
@@ -1342,6 +1401,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -1398,6 +1460,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "wkssvc:10"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "wkssvc"
      ],
@@ -1479,6 +1545,9 @@
      "wkssvc"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -1535,6 +1604,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "dssetup:11"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "dssetup"
      ],
@@ -1616,6 +1689,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -1672,6 +1748,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "epmapper:12"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "epmapper"
      ],
@@ -1753,6 +1833,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -1809,6 +1892,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "itaskscheduler:13"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "itaskscheduler"
      ],
@@ -1890,6 +1977,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -1946,6 +2036,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "iremunknown:14"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "iremunknown"
      ],
@@ -2027,6 +2121,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -2083,6 +2180,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "iremunknown2:15"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "iremunknown2"
      ],
@@ -2164,6 +2265,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -2220,6 +2324,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "isystemactivator:16"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "isystemactivator"
      ],
@@ -2301,6 +2409,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -2357,6 +2468,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "deadbeef-cafe-babe-1234-567890abcdef:99"
+     ],
+     "callCnt" : 1,
      "msgType" : [
       "bind",
       "bind-ack",
@@ -2433,6 +2548,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100

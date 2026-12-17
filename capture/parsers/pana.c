@@ -78,11 +78,11 @@ LOCAL int pana_parse_avps(ArkimeSession_t *session, BSB *bsb)
         BSB_IMPORT_skip(*bsb, 2);  // Reserved
 
         if (BSB_IS_ERROR(*bsb))
-            return ARKIME_PARSER_UNREGISTER;
+            return 0;
 
         // avpLen is the data length (not including 8-byte AVP header)
         if (avpLen > BSB_REMAINING(*bsb))
-            return ARKIME_PARSER_UNREGISTER;
+            return 0;
 
         const uint8_t *avpData = BSB_WORK_PTR(*bsb);
 
@@ -102,33 +102,39 @@ LOCAL int pana_parse_avps(ArkimeSession_t *session, BSB *bsb)
 /******************************************************************************/
 LOCAL int pana_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t *data, int len, int UNUSED(which))
 {
+    // A datagram that doesn't decode is skipped, the session keeps its parser
     if (len < 16)
-        return ARKIME_PARSER_UNREGISTER;
+        return 0;
 
     uint16_t msgLen = (data[2] << 8) | data[3];
     if (msgLen < 16 || msgLen > len)
-        return ARKIME_PARSER_UNREGISTER;
+        return 0;
 
     BSB bsb;
     BSB_INIT(bsb, data, msgLen);
 
+    uint16_t flags = 0;
     uint16_t msgType = 0;
     uint32_t sessionId = 0;
 
     BSB_IMPORT_skip(bsb, 2);  // Reserved
     BSB_IMPORT_skip(bsb, 2);  // Message length
-    BSB_IMPORT_skip(bsb, 2);  // Flags
+    BSB_IMPORT_u16(bsb, flags);
     BSB_IMPORT_u16(bsb, msgType);
     BSB_IMPORT_u32(bsb, sessionId);
     BSB_IMPORT_skip(bsb, 4);  // Sequence number
 
     if (BSB_IS_ERROR(bsb))
-        return ARKIME_PARSER_UNREGISTER;
+        return 0;
 
     // Add message type
     if (msgType > 0 && msgType < ARRAY_LEN(pana_msg_types)) {
         arkime_field_string_add(msgTypeField, session, pana_msg_types[msgType], -1, TRUE);
     }
+
+    // Only the PAA sends the first (S bit) and last (C bit) PANA-Auth-Request
+    if (msgType == 2 && (flags & 0x8000) && (flags & 0x6000))
+        arkime_session_confirm_protocol(session, "pana");
 
     // Add session ID if non-zero
     if (sessionId != 0) {

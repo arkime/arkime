@@ -1,0 +1,247 @@
+{
+  "name": "SIP",
+  "description": "SIP sessions: protocols == sip",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == sip",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "sip.method",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "SIP sessions by sip.method"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "SIP sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "SIP bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "sip.user-agent",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20
+      },
+      {
+        "id": "w5",
+        "field": "sip.statuscode",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true
+      },
+      {
+        "id": "w6",
+        "field": "sip.from",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20
+      },
+      {
+        "id": "w7",
+        "field": "sip.to",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20
+      },
+      {
+        "id": "w8",
+        "field": "sip.codec",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 3,
+        "length": 8,
+        "other": true,
+        "title": "Offered codecs (SDP)"
+      },
+      {
+        "id": "w9",
+        "field": "sip.media-ip",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Media addresses (SDP)"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w11",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w12",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "sip.method",
+          "sip.from",
+          "sip.to",
+          "sip.statuscode",
+          "sip.codec"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "SIP": "SIP",
+      "SIP sessions: protocols == sip": "SIP-Sitzungen: protocols == sip",
+      "Protocols": "Protokolle",
+      "SIP sessions by sip.method": "SIP-Sitzungen nach sip.method",
+      "SIP sessions": "SIP-Sitzungen",
+      "SIP bytes": "SIP-Bytes",
+      "Offered codecs (SDP)": "Angebotene Codecs (SDP)",
+      "Media addresses (SDP)": "Medienadressen (SDP)",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "SIP": "SIP",
+      "SIP sessions: protocols == sip": "Sesiones SIP: protocols == sip",
+      "Protocols": "Protocolos",
+      "SIP sessions by sip.method": "Sesiones SIP por sip.method",
+      "SIP sessions": "Sesiones SIP",
+      "SIP bytes": "Bytes SIP",
+      "Offered codecs (SDP)": "Códecs ofrecidos (SDP)",
+      "Media addresses (SDP)": "Direcciones de medios (SDP)",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "SIP": "SIP",
+      "SIP sessions: protocols == sip": "SIP-seansid: protocols == sip",
+      "Protocols": "Protokollid",
+      "SIP sessions by sip.method": "SIP-seansid sip.method järgi",
+      "SIP sessions": "SIP-seansid",
+      "SIP bytes": "SIP-baidid",
+      "Offered codecs (SDP)": "Pakutud koodekid (SDP)",
+      "Media addresses (SDP)": "Meediaaadressid (SDP)",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "SIP": "SIP",
+      "SIP sessions: protocols == sip": "Sessions SIP : protocols == sip",
+      "Protocols": "Protocoles",
+      "SIP sessions by sip.method": "Sessions SIP par sip.method",
+      "SIP sessions": "Sessions SIP",
+      "SIP bytes": "Octets SIP",
+      "Offered codecs (SDP)": "Codecs proposés (SDP)",
+      "Media addresses (SDP)": "Adresses média (SDP)",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "SIP": "SIP",
+      "SIP sessions: protocols == sip": "SIP セッション: protocols == sip",
+      "Protocols": "プロトコル",
+      "SIP sessions by sip.method": "sip.method 別 SIP セッション",
+      "SIP sessions": "SIP セッション",
+      "SIP bytes": "SIP バイト",
+      "Offered codecs (SDP)": "提示されたコーデック (SDP)",
+      "Media addresses (SDP)": "メディアアドレス (SDP)",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "SIP": "SIP",
+      "SIP sessions: protocols == sip": "SIP 세션: protocols == sip",
+      "Protocols": "프로토콜",
+      "SIP sessions by sip.method": "sip.method별 SIP 세션",
+      "SIP sessions": "SIP 세션",
+      "SIP bytes": "SIP 바이트",
+      "Offered codecs (SDP)": "제안된 코덱 (SDP)",
+      "Media addresses (SDP)": "미디어 주소 (SDP)",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "SIP": "SIP",
+      "SIP sessions: protocols == sip": "Sessões SIP: protocols == sip",
+      "Protocols": "Protocolos",
+      "SIP sessions by sip.method": "Sessões SIP por sip.method",
+      "SIP sessions": "Sessões SIP",
+      "SIP bytes": "Bytes SIP",
+      "Offered codecs (SDP)": "Codecs oferecidos (SDP)",
+      "Media addresses (SDP)": "Endereços de mídia (SDP)",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "SIP": "SIP",
+      "SIP sessions: protocols == sip": "SIP 会话：protocols == sip",
+      "Protocols": "协议",
+      "SIP sessions by sip.method": "按 sip.method 的 SIP 会话",
+      "SIP sessions": "SIP 会话",
+      "SIP bytes": "SIP 字节",
+      "Offered codecs (SDP)": "提供的编解码器（SDP）",
+      "Media addresses (SDP)": "媒体地址（SDP）",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "SIP": "IPsay",
+      "SIP sessions: protocols == sip": "IPsay essionssay: otocolspray == ipsay",
+      "Protocols": "Otocolspray",
+      "SIP sessions by sip.method": "IPsay essionssay byay ipsay.ethodmay",
+      "SIP sessions": "IPsay essionssay",
+      "SIP bytes": "IPsay esbytay",
+      "Offered codecs (SDP)": "Offeredway odecscay (SDPay)",
+      "Media addresses (SDP)": "Ediamay addressesway (SDPay)",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
+  }
+}

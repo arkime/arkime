@@ -1,5 +1,5 @@
 if (session.radius)
-  div.sessionDetailMeta.bold radius
+  +sectionTitle("radius.title", "RADIUS")
   dl.sessionDetailMeta
     +arrayList(session.radius, "user", "User", "radius.user")
     +arrayList(session.radius, "mac", "MAC", "radius.mac")

@@ -169,8 +169,9 @@ class SplunkSource extends WISESource {
   async sendResult (key, cb) {
     // Keys are ips/domains/hashes/emails/urls, whitespace or control characters
     // can only be an attempt to add search terms when the query doesn't quote
-    // %%SEARCHTERM%%, so never search for them
-    if (key === '' || /[\s\u0000-\u001f\u007f]/.test(key)) {
+    // %%SEARCHTERM%%, so never search for them. SPL has no escape for the *
+    // wildcard, even inside quotes, so a key with one could match other rows
+    if (key === '' || /[\s\u0000-\u001f\u007f*]/.test(key)) {
       return cb(null, undefined);
     }
 
@@ -212,11 +213,11 @@ exports.initSource = function (api) {
       { name: 'tags', required: false, help: 'Comma separated list of tags to set for matches', regex: '^[-a-z0-9,]+' },
       { name: 'username', required: true, help: 'The Splunk username' },
       { name: 'password', required: true, password: true, help: 'The Splunk password' },
-      { name: 'host', required: true, help: 'The Splunk hostname' },
+      { name: 'host', kind: 'host', required: true, help: 'The Splunk hostname' },
       // { name: 'arrayPath', required: false, help: "The path of where to find the array, if the json result isn't an array", ifField: 'format', ifValue: 'json' },
       { name: 'keyPath', required: true, help: 'The path to use from the returned data to use as the key' },
       { name: 'periodic', required: false, help: 'If set, the number of seconds between periodic full queries. If not set, an individual query is done per key.' },
-      { name: 'port', required: true, help: 'The Splunk port' },
+      { name: 'port', kind: 'port', required: true, help: 'The Splunk port' },
       { name: 'query', required: true, help: 'The query to run against Splunk. For non periodic queries the string %%SEARCHTERM%% will be replaced with the key' },
       { name: 'mergeQuery', help: 'When in periodic mode, use this query after startup and merge the keyPath value into previous table' },
       { name: 'version', required: false, help: 'The Splunk api version to use (defaults to 5)' }

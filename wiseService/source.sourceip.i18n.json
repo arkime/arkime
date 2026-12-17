@@ -1,0 +1,111 @@
+{
+  "en": {
+    "groups": {
+      "sourceip": "SourceIP.io"
+    },
+    "fields": {
+      "sourceip.provider": {
+        "name": "Provider"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "sourceip": "SourceIP.io"
+    },
+    "fields": {
+      "sourceip.provider": {
+        "name": "Anbieter",
+        "help": "Betreiber, die diese öffentliche IP veröffentlichen, laut sourceip.io"
+      }
+    }
+  },
+  "es": {
+    "groups": {
+      "sourceip": "SourceIP.io"
+    },
+    "fields": {
+      "sourceip.provider": {
+        "name": "Proveedor",
+        "help": "Operadores que publican esta IP pública, según sourceip.io"
+      }
+    }
+  },
+  "et": {
+    "groups": {
+      "sourceip": "SourceIP.io"
+    },
+    "fields": {
+      "sourceip.provider": {
+        "name": "Pakkuja",
+        "help": "Operaatorid, kes avaldavad selle avaliku IP, allikas sourceip.io"
+      }
+    }
+  },
+  "fr": {
+    "groups": {
+      "sourceip": "SourceIP.io"
+    },
+    "fields": {
+      "sourceip.provider": {
+        "name": "Fournisseur",
+        "help": "Opérateurs qui publient cette IP publique, d'après sourceip.io"
+      }
+    }
+  },
+  "ja": {
+    "groups": {
+      "sourceip": "SourceIP.io"
+    },
+    "fields": {
+      "sourceip.provider": {
+        "name": "プロバイダー",
+        "help": "このパブリック IP を公開しているオペレーター（sourceip.io より）"
+      }
+    }
+  },
+  "ko": {
+    "groups": {
+      "sourceip": "SourceIP.io"
+    },
+    "fields": {
+      "sourceip.provider": {
+        "name": "제공자",
+        "help": "이 공인 IP를 게시하는 운영자 (sourceip.io 기준)"
+      }
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "sourceip": "SourceIP.io"
+    },
+    "fields": {
+      "sourceip.provider": {
+        "name": "Provedor",
+        "help": "Operadores que publicam este IP público, segundo o sourceip.io"
+      }
+    }
+  },
+  "zh": {
+    "groups": {
+      "sourceip": "SourceIP.io"
+    },
+    "fields": {
+      "sourceip.provider": {
+        "name": "提供方",
+        "help": "发布此公网 IP 的运营方，来自 sourceip.io"
+      }
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "sourceip": "OurceIPsay.ioway"
+    },
+    "fields": {
+      "sourceip.provider": {
+        "name": "Oviderpray",
+        "help": "Operatorsway atthay ublishpay isthay ublicpay IPway, omfray ourceipsay.ioway"
+      }
+    }
+  }
+}

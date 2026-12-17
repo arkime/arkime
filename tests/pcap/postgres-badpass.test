@@ -93,6 +93,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "postgresql"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 14
@@ -131,10 +134,11 @@
     "srcTTLCnt" : 1,
     "tags" : [
      "dstip",
+     "postgresql:starttls",
      "srcip",
      "zeek:intel"
     ],
-    "tagsCnt" : 3,
+    "tagsCnt" : 4,
     "tcpSynAckValidated" : true,
     "tcpSynValidated" : true,
     "tcpflags" : {

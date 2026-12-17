@@ -1,0 +1,47 @@
+{
+  "en": {
+    "groups": {
+      "test": "Test"
+    },
+    "fields": {
+      "test.number": {
+        "name": "Number",
+        "help": "A test number"
+      },
+      "test.string": {
+        "name": "String"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "smb": "SMB"
+    },
+    "fields": {
+      "smb.fn": {
+        "name": "Dateiname",
+        "help": "SMB-Dateinamen"
+      },
+      "smb.share": {
+        "name": "Freigabe"
+      },
+      "smb.user": {
+        "name": "Benutzer"
+      },
+      "smb.domain": {
+        "name": "Domäne"
+      },
+      "smb.os": {
+        "name": "Betriebssystem"
+      },
+      "test.number": {
+        "name": "Zahl"
+      }
+    },
+    "strings": {
+      "test.title": "Testdaten",
+      "session.packets": "Pakete",
+      "smb.title": "SMB (Server Message Block)"
+    }
+  }
+}
