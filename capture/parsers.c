@@ -1655,7 +1655,7 @@ void arkime_parsers_classify_udp(ArkimeSession_t *session, const uint8_t *data, 
 after_byte_classifiers:
     arkime_rules_run_after_classify(session);
     if (config.yara && !config.yaraEveryPacket && !session->stopYara)
-        arkime_yara_execute(session, data, remaining, 0);
+        arkime_yara_execute(session, data, remaining, which);
 }
 /******************************************************************************/
 void arkime_parsers_classify_tcp(ArkimeSession_t *session, const uint8_t *data, int remaining, int which)
@@ -1696,7 +1696,7 @@ void arkime_parsers_classify_tcp(ArkimeSession_t *session, const uint8_t *data, 
 
     arkime_rules_run_after_classify(session);
     if (config.yara && !config.yaraEveryPacket && !session->stopYara)
-        arkime_yara_execute(session, data, remaining, 0);
+        arkime_yara_execute(session, data, remaining, which);
 }
 /******************************************************************************/
 void arkime_parsers_classify_sctp(ArkimeSession_t *session, uint32_t protocol, const uint8_t *data, int remaining, int which)
@@ -1743,7 +1743,7 @@ void arkime_parsers_classify_sctp(ArkimeSession_t *session, uint32_t protocol, c
 
     arkime_rules_run_after_classify(session);
     if (config.yara && !config.yaraEveryPacket && !session->stopYara)
-        arkime_yara_execute(session, data, remaining, 0);
+        arkime_yara_execute(session, data, remaining, which);
 }
 
 /******************************************************************************/
