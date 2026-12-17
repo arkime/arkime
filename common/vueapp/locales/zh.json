@@ -3372,6 +3372,7 @@
       "spiIndicesReduced": "为避免 OpenSearch/Elasticsearch 负载过高，Arkime 将此查询搜索的 SPI 数据索引从 {from} 个减少到 {to} 个。Arkime 管理员可以在配置文件中把 spiDataMaxIndices 设为更大的值，以增加之后查询搜索的索引数。正在搜索的索引：{indices}",
       "packetsLoadFailed": "加载 {id} 的数据包时出错。错误：{error}",
       "packetsDecodeFailed": "解码 {id} 的数据包时出错",
+      "bodiesTruncated": "部分解压后的正文太大，无法完整显示，已被截断",
       "nodeUnreachable": "通过主机 '{host}' 与节点 '{node}' 通信时出错，请查看 '{viewer}' 上的 viewer 日志",
       "portalNotConnected": "到节点 '{node}' 的数据包门户未连接，请稍后重试",
       "noViewUrl": "找不到 '{node}' 的 viewer URL，请查看 '{viewer}' 上的 viewer 日志",

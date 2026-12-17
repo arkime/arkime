@@ -3372,6 +3372,7 @@
       "spiIndicesReduced": "Para não sobrecarregar o OpenSearch/Elasticsearch, o Arkime está reduzindo os índices de dados SPI pesquisados de {from} para {to} nesta consulta. O administrador do Arkime pode aumentá-los para consultas futuras definindo spiDataMaxIndices com um valor maior no arquivo de configuração. Índices pesquisados: {indices}",
       "packetsLoadFailed": "Problema ao carregar os pacotes de {id}. Erro: {error}",
       "packetsDecodeFailed": "Problema ao decodificar os pacotes de {id}",
+      "bodiesTruncated": "Alguns corpos descomprimidos eram grandes demais para serem exibidos por inteiro e foram cortados",
       "nodeUnreachable": "Erro ao se comunicar com o nó '{node}' pelo host '{host}', verifique os logs do viewer em '{viewer}'",
       "portalNotConnected": "O portal de pacotes para o nó '{node}' não está conectado, tente novamente mais tarde",
       "noViewUrl": "URL do viewer de '{node}' não encontrada, verifique os logs do viewer em '{viewer}'",

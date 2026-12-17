@@ -21,6 +21,11 @@ const cryptoLib = require('crypto');
 const ArkimeUtil = require('../common/arkimeUtil');
 
 const MAX_BODY_SIZE = 32 * 1024 * 1024;
+// Most uncompressed body bytes one decode keeps across all its bodies, a few KB of gzip can
+// inflate to gigabytes. Hex output is many times larger than its input, so it gets less.
+const MAX_UNCOMPRESSED_TOTAL = 64 * 1024 * 1024;
+const MAX_UNCOMPRESSED_TOTAL_HEX = 8 * 1024 * 1024;
+const uncompressedLeft = Symbol('uncompressedLeft');
 
 const internals = {
   registry: {},
@@ -137,6 +142,8 @@ function createUncompressStream (options, context) {
       if (context.headersMap && context.headersMap['content-encoding'] === 'deflate') {
         context.headersMap['content-encoding'] = 'arkime-gzip';
       }
+      // The collector counts what an inflated body adds against the decode's total
+      context.uncompressed = true;
       const s = zlib.createGunzip();
       return swap(null, s);
     }
@@ -251,13 +258,15 @@ function createUnxorBruteGzip (options, context) {
 
 /// /////////////////////////////////////////////////////////////////////////////
 class CollectBodyStream extends Writable {
-  constructor (collector, item, headerInfo) {
+  // pipes are the body's decoders, pipes[0] is the stream the body is written to
+  constructor (collector, item, headerInfo, pipes) {
     super();
     mkname(this, 'CollectBodyStream');
 
     this.collector = collector;
     this.item = item;
     this.headerInfo = headerInfo;
+    this.pipes = pipes;
 
     this.buffers = [];
     this.length = 0;
@@ -265,16 +274,59 @@ class CollectBodyStream extends Writable {
     this.on('finish', function (err) {
       this.collector.bodyDone(item, Buffer.concat(this.buffers, this.length), this.headerInfo);
     });
+
+    // A decoder error, like a gzip body cut short by missing packets, never ends this stream,
+    // so the body ends with what was decoded, else the decode would never finish
+    for (let i = 1; i < pipes.length; i++) {
+      pipes[i].on('error', () => this.#stop());
+    }
+  }
+
+  // The uncompressed bytes the whole decode can still keep, shared by all its bodies
+  static #left (options) {
+    options[uncompressedLeft] ??= options.order?.includes('ITEM-HEX') ? MAX_UNCOMPRESSED_TOTAL_HEX : MAX_UNCOMPRESSED_TOTAL;
+    return options[uncompressedLeft];
+  }
+
+  // Stop the decoders, so a gunzip doesn't keep inflating, and end the body with what it has
+  #stop () {
+    if (this.stopped) { return; }
+    this.stopped = true;
+    this.pipes[this.pipes.length - 1].unpipe(this);
+    // pipes[0] is still written to by the item stream, the ones after it are only ours
+    for (let i = 1; i < this.pipes.length; i++) {
+      this.pipes[i].destroy();
+    }
+    if (!this.writableEnded) {
+      this.end();
+    }
   }
 
   _write (chunk, encoding, callback) {
-    if (this.length < MAX_BODY_SIZE) {
-      if (this.length + chunk.length > MAX_BODY_SIZE) {
-        chunk = chunk.subarray(0, MAX_BODY_SIZE - this.length);
-        console.log('WARNING - body truncated at', MAX_BODY_SIZE, 'bytes', this.headerInfo.bodyName ?? '');
-      }
-      this.buffers.push(chunk);
-      this.length += chunk.length;
+    if (this.stopped) {
+      return callback(null);
+    }
+
+    let max = MAX_BODY_SIZE - this.length;
+    const options = this.collector.options;
+    if (this.headerInfo.uncompressed && options) {
+      max = Math.min(max, CollectBodyStream.#left(options));
+    }
+
+    const cut = chunk.length > max;
+    if (cut) {
+      chunk = chunk.subarray(0, max);
+    }
+    this.buffers.push(chunk);
+    this.length += chunk.length;
+    if (this.headerInfo.uncompressed && options) {
+      options[uncompressedLeft] -= chunk.length;
+    }
+
+    if (cut) {
+      console.log('WARNING - body truncated at', this.length, 'bytes', ArkimeUtil.sanitizeStr(this.headerInfo.bodyName ?? ''));
+      this.headerInfo.truncated = true;
+      this.#stop();
     }
     callback(null);
   }
@@ -330,7 +382,7 @@ class ItemSMTPStream extends ItemTransform {
         const order = self.options['ITEM-SMTP'] ? self.options['ITEM-SMTP'].order || [] : [];
         const pipes = exports.createPipeline(self.options, order, bufferStream, headerInfo);
         self.runningStreams++;
-        const heb = new CollectBodyStream(self, item, headerInfo);
+        const heb = new CollectBodyStream(self, item, headerInfo, pipes);
         pipes[pipes.length - 1].pipe(heb);
         bufferStream.end(Buffer.from(self.buffers.join('\n') + '\n'));
       } else {
@@ -489,7 +541,7 @@ class ItemSMTPStream extends ItemTransform {
   }
 
   bodyDone (item, data, headerInfo) {
-    this.push({ client: item.client, ts: item.ts, data, bodyNum: headerInfo.bodyNum, bodyType: headerInfo.bodyType, bodyName: headerInfo.bodyName, itemPos: headerInfo.itemPos });
+    this.push({ client: item.client, ts: item.ts, data, bodyNum: headerInfo.bodyNum, bodyType: headerInfo.bodyType, bodyName: headerInfo.bodyName, itemPos: headerInfo.itemPos, truncated: headerInfo.truncated });
     this.runningStreams--;
     if (this.runningStreams === 0 && this.endCb) {
       this.endCb();
@@ -715,7 +767,7 @@ class ItemHTTPStream extends ItemTransform {
 
         item.bodyNum = info.bodyNum;
         item.bodyName = info.bodyName;
-        const heb = new CollectBodyStream(this, item, info);
+        const heb = new CollectBodyStream(this, item, info, pipes);
         pipes[pipes.length - 1].pipe(heb);
       }
 
@@ -756,7 +808,7 @@ class ItemHTTPStream extends ItemTransform {
   }
 
   bodyDone (item, data, headerInfo) {
-    this.push({ client: item.client, ts: item.ts, data, bodyNum: headerInfo.bodyNum, bodyType: headerInfo.bodyType, bodyName: headerInfo.bodyName, itemPos: headerInfo.itemPos });
+    this.push({ client: item.client, ts: item.ts, data, bodyNum: headerInfo.bodyNum, bodyType: headerInfo.bodyType, bodyName: headerInfo.bodyName, itemPos: headerInfo.itemPos, truncated: headerInfo.truncated });
     this.runningStreams--;
     if (this.runningStreams === 0 && this.endCb) {
       this.endCb();

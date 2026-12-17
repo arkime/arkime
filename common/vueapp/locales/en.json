@@ -3372,6 +3372,7 @@
       "spiIndicesReduced": "To save OpenSearch/Elasticsearch from blowing up, Arkime is reducing the number of spi data indices searched from {from} to {to} for this query.  The Arkime admin can increase the number of searched indices for future queries by setting spiDataMaxIndices to a larger value in the config file.  Indices being searched: {indices}",
       "packetsLoadFailed": "Problem loading packets for {id} Error: {error}",
       "packetsDecodeFailed": "Problem decoding packets for {id}",
+      "bodiesTruncated": "Some uncompressed bodies were too large to show in full and were cut short",
       "nodeUnreachable": "Error talking to node '{node}' using host '{host}' check viewer logs on '{viewer}'",
       "portalNotConnected": "Packet portal to node '{node}' is not connected, try again later",
       "noViewUrl": "Can't find view url for '{node}' check viewer logs on '{viewer}'",

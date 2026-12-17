@@ -6,6 +6,10 @@ else
     h5.text-theme-quaternary
       i.mdi.mdi-information.mdi-24px
       | &nbsp; Only showing first #{reqPackets} packets
+  if (bodiesTruncated)
+    h5.text-theme-quaternary
+      i.mdi.mdi-information.mdi-24px
+      | &nbsp; #{bodiesTruncated}
 
   div.packet-row#textpacket
     div.packet-cell.packet-cell--src
