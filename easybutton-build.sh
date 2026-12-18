@@ -323,7 +323,6 @@ if [ -f "/etc/alpine-release" ] ; then
     export KAFKA_LIBS="-lrdkafka"
     with_kafka=no
   fi
-  NODEHOST=unofficial-builds.nodejs.org
   NODEARCH="$NODEARCH-musl"
 elif [ -f "/etc/arch-release" ]; then
     sudo pacman -Syu --noconfirm gcc make python-pip git perl perl-test-differences sudo gawk lua geoip yara file libpcap libmaxminddb libnet libtool autoconf gettext automake perl-http-message perl-lwp-protocol-https perl-net-ssleay perl-io-socket-ssl perl-json perl-socket6 perl-clone perl-html-parser zstd librdkafka openssl pkg-config

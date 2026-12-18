@@ -44,18 +44,21 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4573 A second function registered for the same classifier name, offset and match is called too instead of being dropped, and a number isn't a Lua classifier match
   - #4569 Lua callback directions, HTTP constants and session ports are integers instead of floats, 80 not 80.0
   - #4600 Building capture needs YARA 4.0 or later
-  - #4587 WISE --webconfig only allows a new or changed url, host or file path that the trust file lists, /opt/arkime/etc/wise.webconfig.yml or --webconfig-trust <file>, without it localhost and /opt/arkime/etc/wise, see wise.webconfig.yml.sample
+  - #4587 WISE --webconfig only allows a url, host or file path that the trust file lists, /opt/arkime/etc/wise.webconfig.yml or --webconfig-trust <file>, without one only localhost and /opt/arkime/etc/wise
   - #4587 WISE --webconfig can't change the auth, users db and sourcePath settings, edit the config file instead
   - #4587 WISE saving a source file from the web page needs the config code
-  - #4589 WISE and tagger ip matches on an X-Forwarded-For ip, and WISE ones on an ip used as an HTTP Host or DNS name, add their tags and fields but no longer run special ops like _dontSaveSPI or _dropByDst, those only run for the session's own ips
-  - #4601 Featherprint raises a detection for each new or changed device its alertOn* settings pick, on the newest session that shows the change, with rules named featherprint.<change>, instead of keeping its own alerts, the Featherprint page's Detections tab opens them, triage them there with detectionsTriageRoles. The featherprint alert and ack APIs and featherprintAckRoles are gone, and db.pl upgrade (version 93) deletes the featherprint_alerts index, a Postgres, SQLite, MySQL or MongoDB cluster db drops its featherprint_alerts table on start, so upgrade every viewer together, an older one can't save or send featherprint alerts after that. Raising the detections needs detectionsDb and db version 92, without them only the featherprintNotifier hears about changes. The featherprintNotifier's message is now a sentence, like "featherprint: 10.0.0.5 moved from MAC aa:bb:cc:00:00:01 to aa:bb:cc:00:00:02 (via arp)", instead of the event kind and its JSON
+  - #4589 WISE and tagger matches on a forwarded ip, or one used as an HTTP Host or DNS name, still add their tags and fields, but special ops like _dontSaveSPI and _dropByDst only run for the session's own ips
+  - #4601 Featherprint raises a detection instead of keeping its own alerts, triaged on the Featherprint page's Detections tab. featherprintAckRoles and the alert and ack APIs are gone, db.pl upgrade deletes the featherprint_alerts index, so upgrade every viewer together
+  - #4601 Featherprint detections need detectionsDb, without it only the featherprintNotifier hears about changes, and its message is now a sentence instead of the event kind and its JSON
 ## Release
   - #4603 Node 26.15.1
 ## All
+  - #4572, #4575, #4576, #4577 Error and status messages are translated now, not just the pages
   - #4596 Shorter menu bar in every app, a new System menu holds the admin pages and the viewer's Files, Stats and Upload, WISE's Config and Parliament's Settings, and a new person menu at the top right holds Settings, History and the language picker
 ## Capture/Viewer
-  - #4580 New detections: rules files, Sigma rules, Lua and Python scripts, C code and Suricata alerts (unless suricataDetections=false) raise detections, saved to a new weekly detections index, linked to their sessions and searchable with detection.rule and detection.severity, needs db.pl upgrade
-  - #4580 Detections can also be written to a local file in Suricata eve or ECS form with detectionsFile, forwarded by the primary viewer to a file, syslog, a webhook or a notifier with the detectionsForward settings (records the db gets more than detectionsForwardLag seconds late, default 60, aren't forwarded, so raise it to ride out longer db outages), and searched across clusters with a multiviewer
+  - #4580 New detections: rules files, Sigma rules, Lua and Python scripts, C code and Suricata alerts (unless suricataDetections=false) raise detections, linked to their sessions and searchable with detection.rule and detection.severity, needs db.pl upgrade
+  - #4580 Detections can also be written to a local file in Suricata eve or ECS form with detectionsFile, forwarded by the primary viewer to a file, syslog, a webhook or a notifier with the detectionsForward settings, and searched across clusters with a multiviewer
+  - #4580 Detections that reach the db more than detectionsForwardLag seconds late, default 60, aren't forwarded, raise it to ride out longer db outages
   - #4584 New protocols.confirmed field with the protocols the server answered in, a probe the server doesn't answer, like a scanner sending SMB to port 443, has the protocol but not confirmed, the way Zeek's service field works
   - #4584 Sample detection for executables downloaded over plain HTTP from a bare internet IP, at info, it skips Windows Delivery Optimization downloads from a Microsoft Connected Cache
   - #4584 The zeeklog conn.log service column has protocols.confirmed like Zeek, set service=@service.all in [zeeklog-conn] for every protocol as before
@@ -74,7 +77,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4578 Fix an HTTP cookie without an = being merged into the next cookie name
   - #4580 Detection files in /opt/arkime/etc/detections (detectionsDir) load without being listed: .rules.yml, .sigma.yml, Lua and Python scripts and C detections built as .so files, disableDetections turns one off
   - #4580 Rules files raise a detection with detect:, scripts with detect, and scripts have new DNS, TLS, TCP SYN and session events, the http events include HTTP/2
-  - #4581 Detection tuning disables, enables again or changes the severity, category and other settings of detection rules without editing the rulesets they came from, matching on id, ruleset, file, name, category, severity and Sigma level, status and tags, in /opt/arkime/etc/detections.tuning.yml (detectionsTuning), reloaded when it changes and fine to be missing
+  - #4581 Turn a detection rule off, back on, or change its severity and category without editing the ruleset it came from, in /opt/arkime/etc/detections.tuning.yml (detectionsTuning), reloaded when it changes
   - #4580 Sigma rules can use the Zeek, dns, proxy, webserver and firewall log sources, [sigma-fields] maps more fields
   - #4580 Rules files and Sigma rules can use system ip shortcuts, like ip.dst == $internal or dst_ip|expand: '%internal%', a changed shortcut is used within 5 minutes without a restart
   - #4580 Rules on ip.src, ip.dst, port.src or port.dst only run for sessions that could match, so thousands of them stay fast
@@ -83,17 +86,18 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4583 New default detections, on unless tuned off: cleartext logins, SMBv1, internal hosts answering SMB, RDP, VNC, telnet or WinRM from the internet, SMB to the internet, remote service creation and PetitPotam or DFSCoerce calls over DCE/RPC, the default Cobalt Strike certificate, certificates from eMudhra's compromised intermediates, and remote access or tunnel services like AnyDesk or ngrok
   - #4583 detectionsDir now defaults to /opt/arkime/etc/detections;/opt/arkime/share/detections so the default detections load, /opt/arkime/etc/detections.tuning.yml.sample shows how to turn each one off
   - #4583 The default detections tell internal from internet with the $internal shortcut, set it to your organization's networks, like HOME_NET, so hosts on your public addresses count as internal
+  - #4582 Faster when a lot of rules are loaded
   - #4583 PsExec, atexec, PetitPotam and other DCE/RPC calls inside SMB now show in the dcerpc fields
   - #4583 New dcerpc.call field with the interface and opnum of each call, like svcctl:12, search it to find that exact call rather than any session with both
   - #4583 Rules can match more certificate fields, like cert.sha256, cert.issuer.cn, cert.subject.cn and cert.remainingDays
   - #4589 S3 uploads that S3 refuses to complete are now aborted and their files entry removed, before they were listed as if the pcap was saved; part replies with an invalid ETag are refused too
-  - #4589 arkime_update_geo.sh verifies the TLS certificate when it downloads the RIR file, and capture ignores RIR names in the rirFile that aren't up to 32 letters, numbers, spaces, - and _, an override-ips rir: like that is a config error
-  - #4589 A spoofed SCTP INIT can't reset the tags and TSN of an association that is up, even when the other side answers it with an INIT ACK, a restart only takes effect once the restarting side sends the COOKIE ECHO
+  - #4589 arkime_update_geo.sh verifies the TLS certificate when it downloads the RIR file, and capture ignores RIR names in the rirFile that look wrong
+  - #4589 A spoofed SCTP INIT can no longer reset an association that is up
   - #4589 SSH only uses the first KEXINIT from each side, repeated ones made capture use a lot of CPU
   - #4589 capture --copy no longer sends a files update for the file it reads, which failed with a 404 on every run
   - #4594 scrubspi rules that shorten a value of a field like host.http no longer make zeeklog write bytes past the end of it
-  - #4600 YARA matches raise detections unless yaraDetections=false, each YARA rule is a detection rule named by its meta description, with meta severity (or a 0-100 score, default low), category (or its first tag), reference, cve, mitre, sid and rev, and the matched strings as evidence
-  - #4604 Drop rules (_dropBySrc, _dropByDst, _dropBySession) keep their drops in keyed tables that grow, many dropped addresses on one port made capture slow, and expired drops are removed every 10 seconds and saved when capture exits, before they stayed until the same key was seen again
+  - #4600 YARA matches raise detections unless yaraDetections=false, each rule becomes a detection rule taking its name, severity and category from the rule's meta, with the matched strings as evidence
+  - #4604 Fix capture slowing down when a drop rule (_dropBySrc, _dropByDst, _dropBySession) dropped many addresses on one port, expired drops are now cleaned up as they expire and kept across a restart
 ## Viewer
   - #4580 New System checkbox on shortcuts, only an admin can change a system shortcut, capture and the dashboards only use system shortcuts, needs db.pl upgrade, which makes the existing unowned and locked shortcuts system shortcuts
   - #4580 New Detections page to search, group by rule and triage detections, and a Detections dashboard on the Arkime page, detectionsTriageRoles picks who can triage, disableDetectionsUI=true hides them
@@ -109,7 +113,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4588 Session fields, the timeline, bar, pie, waffle, tag cloud and icicle charts and the SPI Graph pie, treemap and sankey show a detection.rule's name instead of its id, the id shows on hover and is still what a click searches
   - #4588 Fix the SPI Graph csv export splitting a value with a comma into two columns, and losing its rows after a chart type change or a resize
   - #4589 Featherprint clamps DNS TTLs of 2^31 or more, before they failed the save and stopped the monitor from advancing
-  - #4591 Hunts and periodic queries can raise a detection for each session they match, with their own name, severity, category, message, references, CVEs, MITRE ids and grouping, detectionsCreateRoles (default arkimeAdmin) picks who can turn it on, needs db.pl upgrade
+  - #4591 Hunts and periodic queries can raise a detection for each session they match, with their own name, severity and category, detectionsCreateRoles (default arkimeAdmin) picks who can turn it on, needs db.pl upgrade
   - #4591 New Live hunts keep searching new sessions every few minutes until paused or canceled, huntLiveMax (default 20), huntLiveMaxPerUser (default 5) and huntLiveMinInterval (default 1 minute) limit them, needs db.pl upgrade
   - #4591 Periodic queries that raise detections don't need tags
   - #4591 Periodic queries moved from Settings to a Periodic Queries tab on the Hunt page, which users see with either the Hunt permission (packetSearch) or periodic queries (not disableCron)
