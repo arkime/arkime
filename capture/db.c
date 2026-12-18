@@ -2867,6 +2867,16 @@ LOCAL char *arkime_db_url()
     return g_strdup(config.testsDb ? "tests://" : "dryrun://");
 }
 /******************************************************************************/
+// The url's scheme, which picks the db, in the lower case form the db's init expects
+LOCAL char *arkime_db_url_canonical_scheme(char *url)
+{
+    char *scheme = arkime_db_url_scheme(url);
+    const char *colon = strstr(url, "://");
+    if (colon && colon - url == (long)strlen(scheme))
+        memcpy(url, scheme, colon - url);
+    return scheme;
+}
+/******************************************************************************/
 // sessionsDbUrl or else dbUrl, the first url's scheme picks it
 LOCAL void arkime_db_sessions_init()
 {
@@ -2875,7 +2885,7 @@ LOCAL void arkime_db_sessions_init()
     if (!url)
         url = arkime_db_url();
 
-    char *scheme = arkime_db_url_scheme(url);
+    char *scheme = arkime_db_url_canonical_scheme(url);
     ArkimeString_t *str;
     HASH_FIND(s_, sessionsDbSchemes, scheme, str);
     if (!str)
@@ -2916,11 +2926,7 @@ LOCAL gboolean arkime_db_health_check(gpointer UNUSED(user_data))
 LOCAL void arkime_db_cluster_init()
 {
     char *url = arkime_db_url();
-    char *scheme = arkime_db_url_scheme(url);
-
-    const char *colon = strstr(url, "://");
-    if (colon && colon - url == (long)strlen(scheme))
-        memcpy(url, scheme, colon - url);
+    char *scheme = arkime_db_url_canonical_scheme(url);
 
     ArkimeString_t *str;
     HASH_FIND(s_, clusterDbSchemes, scheme, str);
@@ -2933,7 +2939,7 @@ LOCAL void arkime_db_cluster_init()
     // A dry run that still reads the ip shortcuts from the real dbUrl, it writes nothing there
     if (config.dryRun && arkime_config_boolean(NULL, "dryrunShortcuts", FALSE)) {
         url = arkime_db_real_url();
-        scheme = arkime_db_url_scheme(url);
+        scheme = arkime_db_url_canonical_scheme(url);
         HASH_FIND(s_, clusterDbSchemes, scheme, str);
         if (!str)
             CONFIGEXIT("dbUrl scheme '%s' can't hold the cluster db", scheme);

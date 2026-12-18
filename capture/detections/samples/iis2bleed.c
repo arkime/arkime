@@ -42,7 +42,7 @@ LOCAL ArkimeNets_t *internalNets;
 #define IIS2BLEED_MAX_REQUESTS 16
 typedef struct {
     uint32_t num;
-    char     token[16];
+    char     token[17];   // the longest short name, 6 characters, ~, 6 digits and a 3 character extension
     char     range[96];
     uint8_t  tokenLen;
     uint8_t  rangeLen;
@@ -52,8 +52,9 @@ typedef struct {
 
 typedef struct {
     Iis2bleedRequest_t req[IIS2BLEED_MAX_REQUESTS];
-    char               range[96];      // the Range of the request whose headers are being read
+    char               range[96];      // the Range of the request whose headers are being read, cut short
     uint8_t            rangeLen;
+    int8_t             rangeOpen;      // its open ended ranges, counted over all of it
     uint8_t            multipart;      // the reply being read is multipart/byteranges
     uint8_t            cnt;
 } Iis2bleed_t;
@@ -120,7 +121,7 @@ LOCAL int iis2bleed_find_shortname(const char *path, int len, const char **token
         const char *e = s;
         while (e < end && *e != '/' && *e != '\\')
             e++;
-        if (e - s <= 16 && iis2bleed_is_shortname(s, e - s, isConfig)) {
+        if (e - s <= (int)sizeof(((Iis2bleedRequest_t *)0)->token) && iis2bleed_is_shortname(s, e - s, isConfig)) {
             *token = s;
             return e - s;
         }
@@ -178,6 +179,9 @@ LOCAL int iis2bleed_open_ranges(const char *value, int len)
 LOCAL void iis2bleed_range_header(ArkimeSession_t *session, int UNUSED(event), const ArkimeEventArg_t *args, int UNUSED(nargs), void UNUSED(*uw))
 {
     Iis2bleed_t *state = iis2bleed_state(session);
+    // Counted over the whole value, only the evidence is cut short
+    const int open = iis2bleed_open_ranges(args[HEADER_VALUE].str, args[HEADER_VALUE].len);
+    state->rangeOpen = CLAMP(open, -1, 127);
     state->rangeLen = MIN(args[HEADER_VALUE].len, (int)sizeof(state->range));
     if (state->rangeLen > 0)
         memcpy(state->range, args[HEADER_VALUE].str, state->rangeLen);
@@ -195,10 +199,10 @@ LOCAL void iis2bleed_request(ArkimeSession_t *session, int UNUSED(event), const 
     Iis2bleed_t *state = session->pluginData[pluginNum];
     const char  *range = state ? state->range : NULL;
     const int    rangeLen = state ? state->rangeLen : 0;
+    const int    open = rangeLen ? state->rangeOpen : 0;
     if (state)
         state->rangeLen = 0;
 
-    const int open = rangeLen ? iis2bleed_open_ranges(range, rangeLen) : 0;
     if (open >= 2) {
         ArkimeDetectionEvidence_t ev;
         arkime_detection_evidence_init(&ev);

@@ -58,6 +58,12 @@ LOCAL int MHS_new(lua_State *L)
         return luaL_error(L, "hosts:ports doesn't have an endpoint");
     }
 
+    // Scripts are also loaded into the reader interpreters, which can't make requests, so they get no server
+    if (molua_packet_thread(L) < 0) {
+        pushMHS(L, NULL);
+        return 1;
+    }
+
     void *server = arkime_http_create_server(lua_tostring(L, 1), lua_tointeger(L, 2), lua_tointeger(L, 3), 0);
     arkime_http_set_dont_free_response(server);
     pushMHS(L, server);
@@ -104,8 +110,6 @@ LOCAL int MHS_request(lua_State *L)
         return luaL_error(L, "usage: <server> <method> <path> <data> <function>");
     }
 
-    void *server = checkMHS(L, 1);
-
     // The response is delivered on the packet thread that owns this interpreter.
     // Scripts are also loaded into the reader interpreters, which have none.
     const int thread = molua_packet_thread(L);
@@ -113,6 +117,8 @@ LOCAL int MHS_request(lua_State *L)
         lua_pushboolean(L, FALSE);
         return 1;
     }
+
+    void *server = checkMHS(L, 1);
 
     // A number is only a string, with a length, once it has been converted
     size_t data_len, key_len;
@@ -166,9 +172,14 @@ LOCAL int MHS_gc(lua_State *L)
         return luaL_error(L, "usage: <server>");
     }
 
-    void *server = checkMHS(L, 1);
+    // A reader interpreter's service has no server
+    void **pmhs = (void **)luaL_checkudata(L, 1, "ArkimeHttpService");
+    if (!*pmhs)
+        return 0;
 
-    arkime_http_free_server(server);
+    // Collected on a packet thread, http frees it on the main thread, which may still be using it
+    arkime_http_free_server(*pmhs);
+    *pmhs = NULL;
     return 0;
 }
 /******************************************************************************/

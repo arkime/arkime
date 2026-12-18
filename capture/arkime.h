@@ -1112,6 +1112,9 @@ typedef int (* ArkimeLoadFunc)(const char *path);
 void arkime_register_load_extension(const char *extension, ArkimeLoadFunc loadFunc);
 #define arkime_plugins_register_load_extension arkime_register_load_extension
 #define arkime_parsers_register_load_extension arkime_register_load_extension
+// The 6.x names, so a plugin built against them still compiles
+typedef ArkimeLoadFunc ArkimePluginLoadFunc;
+typedef ArkimeLoadFunc ArkimeParserLoadFunc;
 int  arkime_load_file(const char *path, const char *soInit);
 int  arkime_load_dirs(char **dirs, const char *disableKey, const char *soInit, gboolean optional);
 void arkime_load_dirs_done();
@@ -1531,6 +1534,7 @@ typedef struct {
 
 int         arkime_detection_define(const char *id, const char *spec);
 int         arkime_detection_define_rules(const char *id, const char *spec, const ArkimeDetectionSource_t *src);
+gboolean    arkime_detection_rule_disabled(int ruleNum);
 void        arkime_detection_loading_file(const char *path);
 gboolean    arkime_detection_tuned_off(const char *id, const char *spec, const ArkimeDetectionSource_t *src);
 gboolean    arkime_detection_spec_ok(const char *what, const char *spec);
@@ -1654,6 +1658,13 @@ void     arkime_session_add_protocol(ArkimeSession_t *session, const char *proto
 void     arkime_session_confirm_protocol(ArkimeSession_t *session, const char *protocol);
 // TCP only, the side that sent the SYN-ACK, so data from it is the server's
 #define  ARKIME_SESSION_IS_SERVER(session, which) ((which) == 1 && ((session)->tcpData.synAckSeen & 0x2))
+// Can this side's reply confirm a protocol, requestSides is a bit for each side that sent a request.
+// Not a side that sent one itself. A side whose peer did is the server whatever the handshake says,
+// a reverse proxy turns them around. Else the handshake says, and without one it can, a capture can
+// start after the handshake.
+#define  ARKIME_SESSION_CAN_REPLY(session, which, requestSides) \
+    (!((requestSides) & (1 << (which))) && \
+     (((requestSides) & (1 << ((which) ^ 1))) || !((session)->tcpData.synAckSeen & 0x2) || (which) == 1))
 void     arkime_session_add_encrypted(ArkimeSession_t *session, const char *protocol);
 
 // Quantum resistance of a key exchange, a bit each so a parser can collect what a client offers
@@ -1757,6 +1768,7 @@ void     arkime_packet_set_ethernet_cb(uint16_t type, ArkimePacketEnqueue_cb enq
 void     arkime_packet_set_ethernet_cb2(uint16_t type, ArkimePacketEnqueue_cb2 enqueueCb, void *cbuw);
 
 ArkimePacketRC arkime_packet_run_ip_cb(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len, uint16_t type, const char *str);
+gboolean arkime_packet_offsets_valid(const ArkimePacket_t *packet);
 void     arkime_packet_set_ip_cb(uint16_t type, ArkimePacketEnqueue_cb enqueueCb);
 void     arkime_packet_set_ip_cb2(uint16_t type, ArkimePacketEnqueue_cb2 enqueueCb, void *cbuw);
 
@@ -2147,6 +2159,7 @@ ArkimeRulesV2Node_t *arkime_rulesv2_parse(const char *expression, int ruleType, 
 void arkime_rulesv2_print(const ArkimeRulesV2Node_t *node, GString *out);
 void arkime_rulesv2_free(ArkimeRulesV2Node_t *node);
 ArkimeRulesV2Prog_t *arkime_rulesv2_compile(const char *filename, const char *ruleName, int ruleType, const char *expression);
+gboolean arkime_rulesv2_compiles(int ruleType, const char *expression, char **error);
 gboolean arkime_rulesv2_eval(const ArkimeRulesV2Prog_t *prog, ArkimeSession_t *session, ArkimePacket_t *packet);
 gboolean arkime_rulesv2_eval_set(const ArkimeRulesV2Prog_t *prog, ArkimeSession_t *session, int field, const void *value);
 void arkime_rulesv2_explain(const ArkimeRulesV2Prog_t *prog, ArkimeSession_t *session, ArkimePacket_t *packet,

@@ -31,8 +31,13 @@ Arkime.on("tls.certificate", function(session, subject_cn, issuer_cn, notbefore,
     session:detect(cert, "Certificate " .. subject_cn, {issuer = issuer_cn, ca = ca == 1, subjects = n}, subject_cn)
 end)
 
+-- A table's __len can return anything, a negative one used to pop the stack out from under detect
+local negative = setmetatable({}, {__len = function() return -1 end})
+
 Arkime.on("session.close", function(session, state)
     local n = session:count(counts, "closes")
-    session:add_string(field, string.format("close %s %d", state, n))
-    session:detect(close, nil, {closes = n})
+    -- Counters and rules can only be made while the script loads
+    local late = pcall(Arkime.counter, "test.lua-late", 60) or pcall(Arkime.detection_define, "test.lua-late", "name:Late")
+    session:add_string(field, string.format("close %s %d late=%s", state, n, tostring(late)))
+    session:detect(close, nil, {closes = n, negative = negative})
 end)

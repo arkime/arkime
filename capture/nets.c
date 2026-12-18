@@ -403,8 +403,11 @@ LOCAL void arkime_nets_check_done(gboolean ok, gpointer uw)
 // Main thread timer
 LOCAL gboolean arkime_nets_check(gpointer UNUSED(user_data))
 {
-    if (config.quitting)
+    // Removed by returning, so exit mustn't remove it too
+    if (config.quitting) {
+        checkTimer = 0;
         return G_SOURCE_REMOVE;
+    }
 
     // A slow db isn't asked again until it answers
     ARKIME_LOCK(nets);
@@ -468,8 +471,8 @@ LOCAL void arkime_nets_read_first(const char *spec)
 // A change to it reloads the rules, which call this again.
 char *arkime_nets_rules_use(const char *name)
 {
-    char spec[200];
-    snprintf(spec, sizeof(spec), "$%s", name);
+    // The whole name, a cut short one would look up a different shortcut than the one marked below
+    char *spec = g_strconcat("$", name, NULL);
 
     ARKIME_LOCK(nets);
     arkime_nets_hashes();
@@ -479,6 +482,7 @@ char *arkime_nets_rules_use(const char *name)
         sc->rules = TRUE;
     char *ips = arkime_nets_resolve(spec);
     ARKIME_UNLOCK(nets);
+    g_free(spec);
     return ips;
 }
 /******************************************************************************/

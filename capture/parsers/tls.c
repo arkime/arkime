@@ -1245,7 +1245,7 @@ LOCAL void tls_sslv2_add_cipher(ArkimeSession_t *session, const uint8_t *kind)
  * A client that also speaks SSLv3 or TLS can send its ClientHello in this format,
  * then the rest of the handshake uses normal records.
  */
-LOCAL void tls_sslv2_record(ArkimeSession_t *session, const uint8_t *msg, int len, gboolean serverHello)
+LOCAL void tls_sslv2_record(ArkimeSession_t *session, const uint8_t *msg, int len, gboolean serverHello, gboolean isServer)
 {
     switch (msg[0]) {
     case 1:
@@ -1257,7 +1257,11 @@ LOCAL void tls_sslv2_record(ArkimeSession_t *session, const uint8_t *msg, int le
             tls_sslv2_add_cipher(session, msg + 1);
         break;
     case 4:
-        arkime_session_confirm_protocol(session, "tls");
+        // A client can send a ServerHello too, only the server's confirms
+        if (isServer)
+            arkime_session_confirm_protocol(session, "tls");
+        else
+            arkime_session_add_protocol(session, "tls");
         if (len >= 11) {
             tls_session_version(session, msg[3] << 8 | msg[4]);
 
@@ -1346,7 +1350,7 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                 if (tls->serverWhich == -1 && type != 2)
                     tls->serverWhich = TLS_SERVER_WHICH(type == 1, which);
 
-                tls_sslv2_record(session, record + 2, need - 2, (tls->flags & TLS_FLAG_ENCRYPTED((which + 1) % 2)) != 0);
+                tls_sslv2_record(session, record + 2, need - 2, (tls->flags & TLS_FLAG_ENCRYPTED((which + 1) % 2)) != 0, which == tls->serverWhich);
                 arkime_parser_buf_del(tls, which, need);
 
                 // After its ClientHello the client sends a ClientMasterKey or normal records

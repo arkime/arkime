@@ -1,7 +1,7 @@
 # Test detections raised by rules, yara and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 156;
+use Test::More tests => 161;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -77,7 +77,7 @@ eq_or_diff([sort map { "$_->{rule} $_->{severity}" } @{$out->{sessions3}->[0]->{
 ### yara matches become detections, the rule's meta gives the options and the matched strings the evidence
 $out = runCapture("test", "-o plugins= -o yara=detections.yara -o yaraDetections=true", "pcap/pop3-tag.pcap");
 my %yara = map { $_->{body}->{rule}->{id} => $_->{body} } @{$out->{detections}};
-eq_or_diff([sort keys %yara], ["yara.YaraMeta", "yara.YaraScore", "yara.YaraUsesPrivate"], "yara: a rule for each public rule");
+eq_or_diff([sort keys %yara], ["yara.YaraCritical", "yara.YaraMeta", "yara.YaraNumberSeverity", "yara.YaraScore", "yara.YaraUsesPrivate"], "yara: a rule for each public rule");
 my $ym = $yara{"yara.YaraMeta"};
 eq_or_diff([$ym->{rule}->{name}, $ym->{rule}->{ruleset}, $ym->{rule}->{category}, $ym->{rule}->{reference}, $ym->{rule}->{uuid}, $ym->{rule}->{version}],
            ["POP3 greeting, from the server", "yara", "net", "https://example.com/pop3", "9000001", "2"], "yara: meta description, first tag, reference, sid and rev");
@@ -85,6 +85,7 @@ eq_or_diff($ym->{threat}->{technique}->{id}, ["T1071"], "yara: meta mitre");
 is($ym->{message}, "YARA rule YaraMeta matched", "yara: message");
 eq_or_diff($ym->{arkime}->{evidence}, {direction => "to_client", strings => ['$ok', '$pop'], offsets => [0, 4], data => ["+OK", "POP3"]}, "yara: evidence is the matched strings");
 eq_or_diff([map { $yara{$_}->{arkime}->{severity} } qw(yara.YaraMeta yara.YaraScore yara.YaraUsesPrivate)], ["high", "medium", "low"], "yara: meta severity, score, and low without either");
+eq_or_diff([map { $yara{$_}->{arkime}->{severity} } qw(yara.YaraCritical yara.YaraNumberSeverity)], ["high", "high"], "yara: severity in any case, critical, and a number as a score");
 eq_or_diff($yara{"yara.YaraUsesPrivate"}->{arkime}->{evidence}, {direction => "to_client"}, "yara: no strings, no string evidence");
 ok(grep({ $_ eq "yara:YaraMeta" } @{$out->{sessions3}->[0]->{body}->{tags}}), "yara: still tags the session");
 
@@ -138,6 +139,13 @@ print $fh "version: 1\nrules:\n  - name: \"Listed\"\n    when: \"beforeFinalSave
 close $fh;
 my $listed = `../capture/capture -c config.test.ini -n test --regressionTests --tests -o plugins= -o rulesFiles=$dir/list.rules.yml -r pcap/http-301-get.pcap 2>&1`;
 like($listed, qr/detect a for rule 'Listed' must be a value/, "rule: a detect list is an error, not a crash");
+
+### A rule name that names the detection can't add options to it with a ;
+open $fh, '>', "$dir/semi.rules.yml" or die;
+print $fh "version: 1\nrules:\n  - name: \"Semi;severity:info\"\n    when: \"beforeFinalSave\"\n    fields:\n      protocols: tcp\n    detect:\n      id: test.semi\n";
+close $fh;
+$listed = `../capture/capture -c config.test.ini -n test --regressionTests --tests -o plugins= -o rulesFiles=$dir/semi.rules.yml -r pcap/http-301-get.pcap 2>&1`;
+like($listed, qr/rule 'Semi;severity:info' names its detection, so it can't have a ;/, "rule: a ; in the name of a detection is an error");
 
 ### fields: or ops: written as a list, or ops: without a value, stops capture with the rule's name
 foreach my $test (["a fields list naming nosuchfield", "fields:\n      - nosuchfield\n    detect:\n      id: test.flist", "fields", "values, nosuchfield"],
@@ -238,8 +246,10 @@ my %bleed;
 push @{$bleed{($_->{body}->{source}->{port} // 0) . " " . $_->{body}->{rule}->{id}}}, $_->{body} foreach (grep { $_->{body}->{destination}->{ip} eq "10.9.90.2" } @{$out->{detections}});
 eq_or_diff([sort keys %bleed],
     ["0 iis2bleed.config-shortname", "0 iis2bleed.probe-then-206", "50100 iis2bleed.inverted-range", "50100 iis2bleed.multipart-206", "50100 iis2bleed.open-ranges",
-     "50100 iis2bleed.shortname", "50101 iis2bleed.inverted-range", "50101 iis2bleed.open-ranges"],
-    "iis2bleed: every rule on h2c, only the ranges and the inverted part on HTTP/1.1");
+     "50100 iis2bleed.shortname", "50101 iis2bleed.inverted-range", "50101 iis2bleed.open-ranges", "50111 iis2bleed.shortname"],
+    "iis2bleed: every rule on h2c, only the ranges and the inverted part on HTTP/1.1, a Range closed past what's kept isn't open ended");
+is($bleed{"50111 iis2bleed.shortname"}->[0]->{arkime}->{evidence}->{shortname}, "ABCDEF~123456.CON", "iis2bleed: the longest short name");
+ok((grep { $_->{source}->{ip} eq "10.9.90.9" } @{$bleed{"0 iis2bleed.config-shortname"}}), "iis2bleed: the longest short name of a .CON file");
 my %seen = map { $_->{id} => $_->{doc}->{seen}->{count} } @{$out->{detectionUpdates} || []};
 my ($short) = grep { $_->{body}->{rule}->{id} eq "iis2bleed.shortname" && $_->{body}->{source}->{port} == 50100 } @{$out->{detections}};
 is($seen{$short->{id}}, 2, "iis2bleed: both short name requests are one record");
@@ -315,6 +325,11 @@ $tune = writeTuning("enable.yml", "disable:\n  - id: test.*\nenable:\n  - name: 
 $out = runCapture("test", "$rulesOpts $tune", "pcap/http-301-get.pcap");
 is(scalar @{$out->{detections}}, 1, "tuning: enable wins over disable");
 ok(!exists $out->{detections}->[0]->{body}->{arkime}->{severity_original}, "tuning: no original severity when it didn't change");
+
+$tune = writeTuning("yara.yml", "disable:\n  - id: yara.YaraScore\n");
+$out = runCapture("test", "-o plugins= -o yara=detections.yara -o yaraDetections=true $tune", "pcap/pop3-tag.pcap");
+%dets = map { $_->{body}->{rule}->{id} => 1 } @{$out->{detections}};
+ok(!$dets{"yara.YaraScore"} && $dets{"yara.YaraMeta"}, "tuning: disable a yara rule");
 
 $tune = writeTuning("unmatched.yml", "disable:\n  - id: [nothing.here, also.nothing]\n    severity: high\n");
 like(tuneLog("$rulesOpts $tune"), qr/WARNING - \S+unmatched.yml disable entry 1 doesn't match any rule yet/, "tuning: warns about entries that match nothing");

@@ -26,6 +26,10 @@
 #   10.9.90.7:50108 -> 10.9.90.8, h2c, the server sends the same request on stream 2
 #   198.51.100.9:50109 -> 10.9.90.8, HTTP/1.1, a SYN-ACK from the client before its SYN, then a
 #     short name request, it is still the client
+# Sessions from 10.9.90.9 -> 10.9.90.2, HTTP/1.1, at the limits of what is kept of a request:
+#   50110  a Range of 25 open ended ranges and a closed one past the first 96 characters, not
+#          only open ended ranges
+#   50111  GET /ABCDEF~123456.CON, the longest short name, 17 characters, a 404
 import struct
 import sys
 
@@ -230,12 +234,30 @@ def forged_sessions(start):
     return pkts
 
 
+def long_sessions(start):
+    pkts = []
+
+    f = Flow(50110, start, '10.9.90.9')
+    rng = 'bytes=' + ', '.join('%d-' % (100 + i) for i in range(25)) + ', 0-5'
+    f.c(('GET /assets/logo.png HTTP/1.1\r\nHost: iis.example\r\nRange: %s\r\n\r\n' % rng).encode())
+    f.s(b'HTTP/1.1 200 OK\r\nServer: Microsoft-IIS/10.0\r\nContent-Length: 0\r\n\r\n')
+    f.close()
+    pkts += f.pkts
+
+    f = Flow(50111, start + 1, '10.9.90.9')
+    f.c(b'GET /ABCDEF~123456.CON HTTP/1.1\r\nHost: iis.example\r\n\r\n')
+    f.s(b'HTTP/1.1 404 Not Found\r\nServer: Microsoft-IIS/10.0\r\nContent-Length: 0\r\n\r\n')
+    f.close()
+    pkts += f.pkts
+    return pkts
+
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'iis2bleed-h2c_synthetic.pcap'
     with open(out, 'wb') as fp:
         fp.write(struct.pack('<IHHiIII', 0xa1b2c3d4, 2, 4, 0, 0, 65535, 1))
         for ts, pkt in h2c_session() + http1_session() + h2c_later(50102, TS_START + 300) + h2c_later(50103, TS_START + 720) + \
-                h2c_later(50104, TS_START + 300, '10.9.90.3') + forged_sessions(TS_START + 800):
+                h2c_later(50104, TS_START + 300, '10.9.90.3') + forged_sessions(TS_START + 800) + long_sessions(TS_START + 900):
             fp.write(struct.pack('<IIII', int(ts), int(round((ts % 1) * 1e6)), len(pkt), len(pkt)) + pkt)
 
 

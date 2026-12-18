@@ -1,7 +1,7 @@
 # Test python
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 53;
+use Test::More tests => 62;
 use Test::Differences;
 use Data::Dumper;
 use JSON;
@@ -32,6 +32,14 @@ sub runCapture {
     return $out;
 }
 
+# The session from this source port
+sub portSession {
+    my ($out, $port) = @_;
+    # An empty session when it's missing or capture died, so one failure doesn't end the file
+    my @sessions = grep { ($_->{body}->{source}->{port} // 0) == $port } @{($out // {})->{sessions3} // []};
+    return $sessions[0] ? $sessions[0]->{body} : {};
+}
+
 ### Session callbacks
 my $out = runCapture("pythontest.py", "pcap/aerospike.pcap");
 
@@ -45,9 +53,17 @@ is($out->{sessions3}->[0]->{body}->{http}->{statuscode}->[0], 12345);
 ### bounds packetStats write.
 $out = runCapture("pythonpacketcb.py", "pcap/python-packet-cb_synthetic.pcap");
 
-is(scalar @{$out->{sessions3}}, 1, "one session");
-is($out->{sessions3}->[0]->{body}->{network}->{packets}, 4, "all 4 packets processed");
-is($out->{sessions3}->[0]->{body}->{source}->{packets}, 4, "all 4 src packets");
+is(scalar @{$out->{sessions3}}, 3, "three sessions");
+is(portSession($out, 12345)->{network}->{packets}, 4, "all 4 packets processed");
+is(portSession($out, 12345)->{source}->{packets}, 4, "all 4 src packets");
+
+### Packet callbacks - a fragment the IPv4 handler took belongs to capture, the script can't
+### read it or have it freed, and offsets set after the decode must stay inside the packet
+$out = runCapture("pythonpacketown.py", "pcap/python-packet-cb_synthetic.pcap");
+
+is(portSession($out, 12345)->{network}->{packets}, 4, "taken packet: get raised, later packets processed");
+is(portSession($out, 3333)->{client}->{bytes}, 40, "taken packet: the fragments still reassemble");
+ok(!%{portSession($out, 1111)} && @{$out->{sessions3} // []}, "v6 set on a short packet: marked corrupt, not read past its end");
 
 ### Session parser free - registering a per-session closure parser must not
 ### crash in Py_DECREF/func_dealloc when the session is freed without a
@@ -61,8 +77,28 @@ ok((grep { $_ eq "pygilrepro" } @{$out->{sessions3}->[0]->{body}->{protocol}}), 
 ### nested encapsulation, must not try to take the thread state it already has.
 $out = runCapture("pythonnestedcb.py", "pcap/python-packet-cb_synthetic.pcap");
 
-is(scalar @{$out->{sessions3}}, 1, "nested callback: one session, no abort");
-is($out->{sessions3}->[0]->{body}->{network}->{packets}, 4, "nested callback: all 4 packets processed");
+is(scalar @{$out->{sessions3}}, 3, "nested callback: three sessions, no abort");
+is(portSession($out, 12345)->{network}->{packets}, 4, "nested callback: all 4 packets processed");
+
+### The 33rd http callback of a kind stops the script in every interpreter, not just the first,
+### so no packet thread calls a callback its interpreter never registered
+my $httpMax = `../capture/capture -c config.test.ini -n test --regressionTests --tests -o disablePython=false -o plugins=pythonhttpmax.py -o packetThreads=4 -r pcap/arkime_synthetic.pcap 2>&1 1>/dev/null`;
+is($?, 0, "http callback limit: capture exits cleanly");
+unlike($httpMax, qr/"pyhttpmax"/, "http callback limit: no interpreter registered what comes after");
+
+### A server freed while a request waits fails the request instead of being freed under it,
+### and freeing it again is logged instead of freeing it twice. One server in each interpreter.
+{
+    my ($port, $pid) = ArkimeTest::startEchoServer();
+    local $ENV{ARKIME_TEST_HTTP_PORT} = $port;
+    my $freed = `../capture/capture -c config.test.ini -n test --regressionTests --tests -o disablePython=false -o plugins=pythonhttpfree.py -r pcap/http-301-get.pcap 2>&1`;
+    my $rc = $?;
+    kill('TERM', $pid);
+    waitpid($pid, 0);
+    is($rc, 0, "free_server: capture exits cleanly");
+    is(scalar(() = $freed =~ /pyhttpfree answered 0/g), 2, "free_server: a waiting request fails");
+    is(scalar(() = $freed =~ /Not freeing an http server that was already freed/g), 2, "free_server: a second free is logged");
+}
 
 ### A script that fails to load is logged and capture carries on, debug output doesn't get in the way
 $out = runCapture("pythonbad.py --debug", "pcap/python-packet-cb_synthetic.pcap");
@@ -153,6 +189,8 @@ is($ir{"50101 iis2bleed.inverted-range"}->[0]->{arkime}->{evidence}->{writeup_sh
 is($ir{"50100 iis2bleed.shortname"}->[0]->{arkime}->{identifier}, "WEB~1.CON", "iis2bleed.py: short name");
 eq_or_diff([map { $ports{$_}->{detection} ? [map { $_->{rule} } @{$ports{$_}->{detection}}] : undef } (50102, 50103, 50104)], [["iis2bleed.probe-then-206"], undef, undef],
     "iis2bleed.py: probes are remembered for 10 minutes, only for the client that probed");
+eq_or_diff([$ports{50110}->{detection}, [sort map { $_->{rule} } @{$ports{50111}->{detection}}]], [undef, ["iis2bleed.config-shortname", "iis2bleed.shortname"]],
+    "iis2bleed.py: a Range closed past the first 96 characters, and the longest short name, like iis2bleed.c");
 
 ### Detections - a rule raised with evidence and an identifier, a shared counter, and the
 ### tls, dns and session.close events
@@ -161,7 +199,7 @@ my $body = $out->{sessions3}->[0]->{body};
 eq_or_diff([sort @{$body->{test}->{pydetect}}],
     ["certificate digicert high assurance ev ca-1 digicert high assurance ev root ca ca=1 subjects=2",
      "certificate github.com digicert high assurance ev ca-1 ca=0 subjects=1",
-     "close reset 1", "server_hello TLSv1 TLS_RSA_WITH_RC4_128_SHA"],
+     "close reset 1 late=false", "server_hello TLSv1 TLS_RSA_WITH_RC4_128_SHA"],
     "detections: tls events, counters and close");
 eq_or_diff([sort map { "$_->{rule} $_->{severity}" } @{$body->{detection}}], ["test.py-cert 1", "test.py-cert 1", "test.py-close 3"], "detections: session rules, one per record, each with its severity");
 is($body->{detectionCnt}, 3, "detections: one entry per record");
@@ -176,7 +214,7 @@ ok((grep { $_->{rule} eq "test.py-close" && $_->{id} eq $det{close}->{event}->{i
 $out = runCapture("pythondetect.py", "pcap/dns-mx.pcap");
 eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{pydetect}}],
     ["answer mx.com MX cluster5.us.messagelabs.com 3600", "answer mx.com MX cluster5a.us.messagelabs.com 3600",
-     "close none 1", "query mx.com MX QUERY", "response mx.com NOERROR 2"],
+     "close none 1 late=false", "query mx.com MX QUERY", "response mx.com NOERROR 2"],
     "detections: dns events");
 
 ### A filter on an argument the event doesn't have stops capture at start up,

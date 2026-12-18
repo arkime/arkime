@@ -329,10 +329,13 @@ LOCAL void arkime_python_view_done(PyObject *view)
 /******************************************************************************/
 LOCAL void arkime_python_classify_cb(ArkimeSession_t *session, const uint8_t *data, int len, int which, void *uw)
 {
-    PyEval_RestoreThread(packetThreadState[arkimePacketThread]);
-
+    // Only registered in some interpreters, like one whose script stopped loading early
     ArkimePyCbMap_t *map = (ArkimePyCbMap_t *)uw;
     PyObject *py_callback_obj = map->cb[arkimePacketThread];
+    if (!py_callback_obj)
+        return;
+
+    PyEval_RestoreThread(packetThreadState[arkimePacketThread]);
     PyObject *py_packet_memview = PyMemoryView_FromMemory((char *)data, len, PyBUF_READ);
     PyObject *py_session_opaque_ptr = PyLong_FromVoidPtr(session);
 
@@ -659,14 +662,18 @@ LOCAL PyObject *arkime_python_register_port_classifier(PyObject UNUSED(*self), P
 // Both presave/save use same callback
 LOCAL uint32_t arkime_python_session_save_cb(ArkimeSession_t *session, const uint8_t UNUSED(*data), int len, void UNUSED(*uw), void *cbuw)
 {
+    // Only registered in some interpreters, like one whose script stopped loading early
+    ArkimePyCbMap_t *map = cbuw;
+    PyObject *py_callback_obj = map->cb[arkimePacketThread];
+    if (!py_callback_obj)
+        return 0;
+
     // A session is saved from inside a callback when arkime_session.decref
     // finishes the last outstanding request, which already has the thread state
     const gboolean nested = PyThreadState_GetUnchecked() != NULL;
     if (!nested)
         PyEval_RestoreThread(packetThreadState[arkimePacketThread]);
 
-    ArkimePyCbMap_t *map = cbuw;
-    PyObject *py_callback_obj = map->cb[arkimePacketThread];
     PyObject *py_session_opaque_ptr = PyLong_FromVoidPtr(session);
 
     // len is final. After the final save callbacks the session is freed, so incref is refused.
@@ -853,6 +860,7 @@ typedef struct {
 LOCAL int              pythonPluginIndex = -1;
 LOCAL ArkimePyCbMap_t *httpCbs[ARKIME_PY_HTTP_MAX][ARKIME_PY_HTTP_MAX_CBS];
 LOCAL int              httpCbsCnt[ARKIME_PY_HTTP_MAX];
+LOCAL int              httpCbsLoaded[ARKIME_MAX_PACKET_THREADS][ARKIME_PY_HTTP_MAX]; // registered by each interpreter
 
 /******************************************************************************/
 LOCAL ArkimePySession_t *arkime_python_session_data(ArkimeSession_t *session, gboolean create)
@@ -1070,14 +1078,18 @@ LOCAL PyObject *arkime_python_register_http_cb(PyObject UNUSED(*self), PyObject 
     char name[32];
     snprintf(name, sizeof(name), ":http_%d", type);
 
+    // Checked in every interpreter before the callback is saved, they all have to save the same callbacks
+    // in the same order, a callback saved by some and not others would be NULL on their threads
+    if (httpCbsLoaded[loadingThread][type] >= ARKIME_PY_HTTP_MAX_CBS) {
+        PyErr_Format(PyExc_RuntimeError, "Can't have more than %d http callbacks of the same type.", ARKIME_PY_HTTP_MAX_CBS);
+        return NULL;
+    }
+    httpCbsLoaded[loadingThread][type]++;
+
     Py_INCREF(py_callback_obj);
     ArkimePyCbMap_t *map = arkime_python_save_callback(name, py_callback_obj, TRUE);
 
     if (map) {
-        if (httpCbsCnt[type] >= ARKIME_PY_HTTP_MAX_CBS) {
-            PyErr_Format(PyExc_RuntimeError, "Can't have more than %d http callbacks of the same type.", ARKIME_PY_HTTP_MAX_CBS);
-            return NULL;
-        }
         arkime_python_http_register_all();
         httpCbs[type][httpCbsCnt[type]++] = map;
     }
@@ -1289,6 +1301,12 @@ LOCAL PyObject *arkime_python_counter(PyObject UNUSED(*self), PyObject *args)
         return NULL;
     }
 
+    // There are a fixed number of counters, a script making them as it runs would use them up
+    if (!arkime_python_loading()) {
+        PyErr_SetString(PyExc_RuntimeError, "arkime.counter() can only be called at start up.");
+        return NULL;
+    }
+
     return PyLong_FromLong(arkime_counter_define(name, window, maxKeys));
 }
 /******************************************************************************/
@@ -1298,6 +1316,11 @@ LOCAL PyObject *arkime_python_detection_define(PyObject UNUSED(*self), PyObject 
     const char *spec = "";
 
     if (!PyArg_ParseTuple(args, "s|s", &id, &spec)) {
+        return NULL;
+    }
+
+    if (!arkime_python_loading()) {
+        PyErr_SetString(PyExc_RuntimeError, "arkime.detection_define() can only be called at start up.");
         return NULL;
     }
 
@@ -2568,6 +2591,16 @@ LOCAL void arkime_python_reader_load_files(int thread)
     PyGILState_Release(gstate); // Release GIL acquired at the start of this thread
 }
 /******************************************************************************/
+// The packet a run_ethernet_cb or run_ip_cb in this reader thread's callback gave to capture,
+// like a fragment, it may already be freed or on another thread
+LOCAL __thread const ArkimePacket_t *pyTakenPacket;
+
+#define ARKIME_PY_NOT_TAKEN(packet) \
+    if ((const ArkimePacket_t *)(packet) == pyTakenPacket) { \
+        PyErr_SetString(PyExc_RuntimeError, "The packet was taken by capture, a run_ethernet_cb or run_ip_cb returned DONT_PROCESS_OR_FREE"); \
+        return NULL; \
+    }
+
 LOCAL PyObject *arkime_python_packet_get(PyObject UNUSED(*self), PyObject *args)
 {
     PyObject                    *py_packet_obj;
@@ -2578,6 +2611,7 @@ LOCAL PyObject *arkime_python_packet_get(PyObject UNUSED(*self), PyObject *args)
     }
 
     ARKIME_PY_HANDLE(packet, const ArkimePacket_t, py_packet_obj);
+    ARKIME_PY_NOT_TAKEN(packet);
 
     switch (field[0]) {
     case 'c':
@@ -2685,6 +2719,7 @@ LOCAL PyObject *arkime_python_packet_set(PyObject UNUSED(*self), PyObject *args)
     }
 
     ARKIME_PY_HANDLE(packet, ArkimePacket_t, py_packet_obj);
+    ARKIME_PY_NOT_TAKEN(packet);
 
     switch (field[0]) {
     case 'e':
@@ -2787,6 +2822,7 @@ LOCAL ArkimePacketRC arkime_python_packet_cb(ArkimePacketBatch_t *batch, ArkimeP
         PyEval_RestoreThread(readerThreadState[arkimeReaderThread]);
 
     PyObject *py_callback_obj = map->cb[arkimeReaderThread];
+    const ArkimePacket_t *prevTaken = pyTakenPacket;
 
     PyObject *py_batch_opaque_ptr = PyLong_FromVoidPtr(batch);
     PyObject *py_packet_opaque_ptr = PyLong_FromVoidPtr(packet);
@@ -2827,11 +2863,19 @@ LOCAL ArkimePacketRC arkime_python_packet_cb(ArkimePacketBatch_t *batch, ArkimeP
     if (!nested)
         PyEval_SaveThread();
 
-    // What the callback set is about to be used to read the packet
-    if (r == ARKIME_PACKET_DO_PROCESS && packet->payloadOffset + packet->payloadLen > packet->pktlen) {
-        LOG_RATE(60, "ERROR - Python packet callback left a payload of %u bytes at %u in a %u byte packet, marking corrupt", packet->payloadLen, packet->payloadOffset, packet->pktlen);
+    if (pyTakenPacket == packet) {
+        // A nested run gave the packet to capture, like a fragment, whatever the script returned
+        r = ARKIME_PACKET_DONT_PROCESS_OR_FREE;
+    } else if (r == ARKIME_PACKET_DONT_PROCESS_OR_FREE) {
+        // Nothing took the packet, so it still has to be freed
+        LOG_RATE(60, "ERROR - Python packet callback returned DONT_PROCESS_OR_FREE for a packet no run_ethernet_cb or run_ip_cb took, using DONT_PROCESS");
+        r = ARKIME_PACKET_DONT_PROCESS;
+    } else if (r == ARKIME_PACKET_DO_PROCESS && !arkime_packet_offsets_valid(packet)) {
+        // What the callback set is about to be used to read the packet
+        LOG_RATE(60, "ERROR - Python packet callback left the packet's offsets outside of its %u bytes, marking corrupt", packet->pktlen);
         r = ARKIME_PACKET_CORRUPT;
     }
+    pyTakenPacket = prevTaken;
     return r;
 }
 /******************************************************************************/
@@ -2937,6 +2981,7 @@ LOCAL PyObject *arkime_python_run_ethernet_cb(PyObject UNUSED(*self), PyObject *
 
     ARKIME_PY_HANDLE(batch, ArkimePacketBatch_t, py_batch_obj);
     ARKIME_PY_HANDLE(packet, ArkimePacket_t, py_packet_obj);
+    ARKIME_PY_NOT_TAKEN(packet);
 
     Py_buffer py_data_buf;
     if (PyObject_GetBuffer(py_packet_memview, &py_data_buf, PyBUF_SIMPLE) == -1) {
@@ -2953,6 +2998,8 @@ LOCAL PyObject *arkime_python_run_ethernet_cb(PyObject UNUSED(*self), PyObject *
     }
 
     ArkimePacketRC result = arkime_packet_run_ethernet_cb(batch, packet, py_data_buf.buf, py_data_buf.len, type, str);
+    if (result == ARKIME_PACKET_DONT_PROCESS_OR_FREE)
+        pyTakenPacket = packet;
 
     PyBuffer_Release(&py_data_buf);
     return PyLong_FromLong(result);
@@ -2974,6 +3021,7 @@ LOCAL PyObject *arkime_python_run_ip_cb(PyObject UNUSED(*self), PyObject *args)
 
     ARKIME_PY_HANDLE(batch, ArkimePacketBatch_t, py_batch_obj);
     ARKIME_PY_HANDLE(packet, ArkimePacket_t, py_packet_obj);
+    ARKIME_PY_NOT_TAKEN(packet);
 
     Py_buffer py_data_buf;
     if (PyObject_GetBuffer(py_packet_memview, &py_data_buf, PyBUF_SIMPLE) == -1) {
@@ -2990,6 +3038,8 @@ LOCAL PyObject *arkime_python_run_ip_cb(PyObject UNUSED(*self), PyObject *args)
     }
 
     ArkimePacketRC result = arkime_packet_run_ip_cb(batch, packet, py_data_buf.buf, py_data_buf.len, type, str);
+    if (result == ARKIME_PACKET_DONT_PROCESS_OR_FREE)
+        pyTakenPacket = packet;
 
     PyBuffer_Release(&py_data_buf);
     return PyLong_FromLong(result);
@@ -3054,6 +3104,10 @@ LOCAL PyObject *arkime_python_http_create_server(PyObject UNUSED(*self), PyObjec
         return NULL;
     }
 
+    // Scripts are also loaded into the reader interpreters, which can't make requests, so they get no server
+    if (arkimeReaderThread >= 0)
+        return PyLong_FromLong(0);
+
     void *server = arkime_http_create_server(hostports, maxConns, maxRequests, 0);
     arkime_http_set_dont_free_response(server);
     return PyLong_FromVoidPtr(server);
@@ -3067,6 +3121,11 @@ LOCAL PyObject *arkime_python_http_free_server(PyObject UNUSED(*self), PyObject 
         return NULL;
     }
 
+    // A reader interpreter's server is 0, there is nothing to free
+    if (arkimeReaderThread >= 0 && PyLong_Check(py_server_obj) && PyLong_AsLong(py_server_obj) == 0)
+        Py_RETURN_NONE;
+
+    // Frees on the main thread after the requests still using it finish, and a second free is logged
     ARKIME_PY_HANDLE(server, void, py_server_obj);
     arkime_http_free_server(server);
     Py_RETURN_NONE;
@@ -3128,6 +3187,14 @@ LOCAL PyObject *arkime_python_http_request(PyObject UNUSED(*self), PyObject *arg
         return NULL;
     }
 
+    // The response is delivered on the packet thread that owns this interpreter.
+    // Scripts are also loaded into the reader interpreters, which have none.
+    const int thread = arkimePacketThread >= 0 ? arkimePacketThread : loadingThread;
+    if (thread < 0) {
+        PyBuffer_Release(&py_data_buf);
+        Py_RETURN_FALSE;
+    }
+
     void *server = PyLong_AsVoidPtr(py_server_obj);
     if (server == NULL) {
         if (!PyErr_Occurred())
@@ -3140,14 +3207,6 @@ LOCAL PyObject *arkime_python_http_request(PyObject UNUSED(*self), PyObject *arg
         PyErr_SetString(PyExc_TypeError, "Callback must be a callable Python object.");
         PyBuffer_Release(&py_data_buf);
         return NULL;
-    }
-
-    // The response is delivered on the packet thread that owns this interpreter.
-    // Scripts are also loaded into the reader interpreters, which have none.
-    const int thread = arkimePacketThread >= 0 ? arkimePacketThread : loadingThread;
-    if (thread < 0) {
-        PyBuffer_Release(&py_data_buf);
-        Py_RETURN_FALSE;
     }
 
     char *data = NULL;

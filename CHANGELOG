@@ -98,6 +98,10 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4594 scrubspi rules that shorten a value of a field like host.http no longer make zeeklog write bytes past the end of it
   - #4600 YARA matches raise detections unless yaraDetections=false, each rule becomes a detection rule taking its name, severity and category from the rule's meta, with the matched strings as evidence
   - #4604 Fix capture slowing down when a drop rule (_dropBySrc, _dropByDst, _dropBySession) dropped many addresses on one port, expired drops are now cleaned up as they expire and kept across a restart
+  - #4606 protocols.confirmed only comes from the side answering, a client sending an SMTP banner, SMB, TDS, SSLv2, HTTP or HTTP/2 response no longer confirms it
+  - #4606 S3 tries completing an upload again when S3 answers with an error or 5xx, up to 5 times, and accepts weak W/ ETags
+  - #4606 YARA severity meta can be any case, critical is high and a number is the score, detections.tuning.yml can turn off YARA rules, a ; in a detection name is an error
+  - #4606 Fix crashes and wrong matches in rules files, Lua and Python packet callbacks and http servers, iis2bleed and the drop hash
 ## Viewer
   - #4580 New System checkbox on shortcuts, only an admin can change a system shortcut, capture and the dashboards only use system shortcuts, needs db.pl upgrade, which makes the existing unowned and locked shortcuts system shortcuts
   - #4580 New Detections page to search, group by rule and triage detections, and a Detections dashboard on the Arkime page, detectionsTriageRoles picks who can triage, disableDetectionsUI=true hides them

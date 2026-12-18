@@ -16,16 +16,19 @@
     },
     "ethertype" : 34997,
     "fileId" : [],
-    "firstPacket" : 1704067200000,
+    "firstPacket" : 1704067190000,
     "ipProtocol" : 0,
     "lastPacket" : 1704067200003,
-    "length" : 3,
+    "length" : 10003,
     "network" : {
-     "bytes" : 260,
-     "packets" : 4
+     "bytes" : 418,
+     "packets" : 7
     },
     "node" : "test",
     "packetLen" : [
+     74,
+     74,
+     58,
      81,
      81,
      81,
@@ -33,12 +36,15 @@
     ],
     "packetPos" : [
      24,
-     105,
-     186,
-     267
+     98,
+     172,
+     230,
+     311,
+     392,
+     473
     ],
     "packetRange" : {
-     "gte" : 1704067200000,
+     "gte" : 1704067190000,
      "lte" : 1704067200003
     },
     "protocol" : [
@@ -50,12 +56,12 @@
      "bytes" : 0
     },
     "source" : {
-     "bytes" : 260,
+     "bytes" : 418,
      "mac" : [
       "00:11:22:33:44:55"
      ],
      "mac-cnt" : 1,
-     "packets" : 4
+     "packets" : 7
     },
     "srcOui" : [
      "CIMSYS Inc"

@@ -141,12 +141,12 @@ def detect(session: ArkimeSession, rule: int, message: str | None = None, eviden
         identifier: What makes this detection different from others of the same rule, part of the key.
 
     Returns:
-        bool: True when it was saved or counted as a repeat, False when it was dropped, a bad
-            rule or over detectionsMaxPerSecond.
+        bool: True when it was saved or counted as a repeat, False when it was dropped or over
+            detectionsMaxPerSecond. A rule that isn't one arkime.detection() returned raises ValueError.
     """
     ...
 
-def count(session: ArkimeSession, counter: int, key: str | bytes, inc: int = 1) -> int:
+def count(session: ArkimeSession, counter: int, key: str | bytes, inc: int = 1, /) -> int:
     """
     Add to a key of a counter at the time of the session's last packet. Added in 7.0.
 

@@ -1,4 +1,4 @@
-use Test::More tests => 95;
+use Test::More tests => 101;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -267,9 +267,32 @@ my ($name, $fault, $logged) = @_;
 failedUpload("etagxml", "etag=" . uri_escape('abc</ETag></Part><Part><PartNumber>9</PartNumber><ETag>x'), "Ignoring invalid ETag");
 failedUpload("etaglong", "etag=" . ("a" x 200), "Ignoring invalid ETag");
 
-# S3 refusing the complete request, with an error status or a 200 that carries an error
+# S3 refusing the complete request, with an error status or a 200 that carries an error,
+# which is tried again first
 failedUpload("complete400", "complete=400", "the complete request was refused");
 failedUpload("complete200", "complete=200", "the complete request was refused");
+
+sub savedUpload {
+my ($name, $fault, $tries) = @_;
+    my $tag = "$name-$value";
+    my $log = "/tmp/arkime.capture.$name.log";
+
+    s3Fault($fault);
+    timedSystem("../capture/capture $ArkimeTest::es -o disablePython=true -c config.test.ini -n s3-test --copy -r pcap/socks-http-pass.pcap --tag $tag --flush > $log 2>&1");
+    my $seen = from_json($ArkimeTest::userAgent->get("http://localhost:4566/_s3_fault")->content);
+    s3Fault();
+
+    eq_or_diff ([$seen->{completed}, $seen->{aborted}, $seen->{completeTries}], [1, 0, $tries], "$name: object made");
+    my $json = viewerGet2("/sessions.json?date=-1&expression=" . uri_escape("tags=$tag"));
+    cmp_ok ($json->{recordsFiltered}, '>', 0, "$name: sessions saved");
+}
+
+# A 200 carrying an error, S3 says to try again, and the next try works
+savedUpload("complete200retry", "complete=200&completeFails=2", 3);
+savedUpload("complete500retry", "complete=500&completeFails=1", 2);
+
+# A weak ETag names the part by what's in its quotes
+savedUpload("etagweak", "weak=1", 1);
 
 # --- s3Expire (issue #4099): force expire via regressionTests endpoint ---
 

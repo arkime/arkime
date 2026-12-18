@@ -99,6 +99,8 @@ LOCAL void arkime_drophash_free_list(void *ptr)
 LOCAL void arkime_drophash_grow(ArkimeDropHashGroup_t *group, int port, ArkimeDropHash_t *hash)
 {
     ArkimeDropHash_t *bigger = arkime_drophash_alloc((hash->mask + 1) * 4);
+    ArkimeDropHashItem_t **pairs = g_new(ArkimeDropHashItem_t *, hash->cnt * 2);
+    uint32_t               npairs = 0;
 
     for (uint32_t h = 0; h <= hash->mask; h++) {
         for (ArkimeDropHashItem_t *item = hash->heads[h]; item; item = item->hnext) {
@@ -112,11 +114,27 @@ LOCAL void arkime_drophash_grow(ArkimeDropHashGroup_t *group, int port, ArkimeDr
             // Same place in the save order
             DLL_ADD_AFTER(dhg_, group, item, copy);
             DLL_REMOVE(dhg_, group, item);
+
+            if (npairs < hash->cnt * 2) {
+                pairs[npairs++] = item;
+                pairs[npairs++] = copy;
+            }
         }
     }
     bigger->cnt = hash->cnt;
 
     ARKIME_THREAD_ATOMIC_STORE(group->drops[port], bigger);
+
+    // A reader on the old table may have moved an item's last after it was copied. Either it
+    // sees the new table after its write and writes there too, or this sees its write.
+    __sync_synchronize();
+    for (uint32_t i = 0; i < npairs; i += 2) {
+        const uint32_t last = ARKIME_THREAD_ATOMIC_LOAD(pairs[i]->last);
+        if (last > pairs[i + 1]->last)
+            pairs[i + 1]->last = last;
+    }
+    g_free(pairs);
+
     arkime_free_later(hash, arkime_drophash_free_table);
 }
 
@@ -168,6 +186,7 @@ int arkime_drophash_add(ArkimeDropHashGroup_t *group, int port, const void *key,
 int arkime_drophash_should_drop(ArkimeDropHashGroup_t *group, int port, const void *key, uint32_t current)
 {
     const ArkimeDropHash_t *hash = ARKIME_THREAD_ATOMIC_LOAD(group->drops[port]);
+again:;
     const uint32_t          h = arkime_drophash_hash(group, key) & hash->mask;
 
     ArkimeDropHashItem_t *item;
@@ -181,6 +200,14 @@ int arkime_drophash_should_drop(ArkimeDropHashGroup_t *group, int port, const vo
             // Check if within the window, drop
             if (item->last + item->goodFor >= current) {
                 item->last = current;
+
+                // A grow may have copied the item before this write, write the copy too
+                __sync_synchronize();
+                const ArkimeDropHash_t *now = ARKIME_THREAD_ATOMIC_LOAD(group->drops[port]);
+                if (now != hash) {
+                    hash = now;
+                    goto again;
+                }
                 return 1;
             }
 

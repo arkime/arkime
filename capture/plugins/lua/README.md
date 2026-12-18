@@ -17,7 +17,7 @@ How it works:
 * Packets/Sessions are consistently load balanced, so a 5 tuple will hit the same thread/lua interpreter
 * All interpreters load the same lua files configured by ```luaFiles```
 * A lua file that fails to load is logged and skipped, capture keeps running
-* If any script registers a packet callback, each reader thread also gets its own lua interpreter that loads the same lua files, since packets haven't been assigned to a packet thread yet. In those interpreters only the packet callbacks are used, the other register functions do nothing.
+* If any script registers a packet callback, each reader thread also gets its own lua interpreter that loads the same lua files, since packets haven't been assigned to a packet thread yet. In those interpreters only the packet callbacks are used, the other register functions do nothing and ArkimeHttpService.new gives a service whose requests return false.
 * The register functions, ArkimeSession.http_on, ArkimePacket.set_ethernet_cb/set_ip_cb and Arkime.field_define can only be called while a script is loading. Since 7.0 calling them from a callback is an error.
 
 ## Upgrading scripts from 6.x:
@@ -169,13 +169,13 @@ The handler gets the arguments in this order, whatever it names its parameters, 
 HTTP/1 and HTTP/2 fire the same http events, the part_header events are only HTTP/1. Request events only come from the session's client, the source, and response events only from its server once the client sent a request, so neither side can make the other's events. For HTTP/2 version is "2" and :authority is a host request header. target is the request target as sent, path and query. num counts the requests of the session, a response has the num of its request. dns.answer fires once for each record of the answer section, value is the address, name or first text, and answers counts them. notbefore and notafter are ms like the fields. session.close fires before the session is saved, the last chance to raise a detection for it: state is attempt, rejected, established, closed, reset, partial or none (not tcp), and length is in ms. tcp.syn fires for each SYN from the client and SYN-ACK from the server, synack is 1 for a SYN-ACK and options is the raw TCP options and ip_options the raw IPv4 options, empty for IPv6, they can't be filtered on.
 
 ### Arkime.detection_define(id, attrs)
-Define a detection rule for session:detect. Can only be called while the script is being loaded, the same id returns the same rule. Added in 7.0.
+Define a detection rule for session:detect. Can only be called while the script is being loaded, calling it from a callback is an error. The same id returns the same rule. Added in 7.0.
 * id = the rule id, letters, digits and ._-: only
 * attrs = a table of name, severity ("high", "medium", "low", "info"), category, ruleset, reference, cve and mitre (a string or a list), scope ("session", "src", "dst", "pair", "global"), suppress (seconds a repeat with the same key only counts), sid, rev, session (false to not add the detection.* fields to the session) and tag. Can also be a "key:value;key:value" string.
 * returns = the rule
 
 ### Arkime.counter(name, window, maxKeys)
-Define a counter that every packet thread and script shares, a key counts what was added in the last window seconds of packet time, the window slides a tenth of it at a time. Can only be called while the script is being loaded, the same name returns the same counter. Added in 7.0.
+Define a counter that every packet thread and script shares, a key counts what was added in the last window seconds of packet time, the window slides a tenth of it at a time. Can only be called while the script is being loaded, calling it from a callback is an error. The same name returns the same counter. Added in 7.0.
 * name = the counter name
 * window = seconds counted back from the session's last packet
 * maxKeys = optional, most keys kept, default 100000
@@ -447,14 +447,14 @@ Continue processing the packet as if it had this ethertype
 * offset = how many bytes of the packetFunction's str to skip, the ethernet payload starts there
 * type = the ethertype of the data at offset, for example 0x0800 for IPv4
 * description = a short name used in logs
-* returns = the result to return from the packetFunction
+* returns = the result to return from the packetFunction. For ArkimePacket.DONT_PROCESS_OR_FREE capture has the packet now, like an IP fragment it is holding, so the packet can't be used after and the packetFunction returns that whatever it returns
 
 ### packet:run_ip_cb(offset, type, description)
 Continue processing the packet as if it had this ip protocol
 * offset = how many bytes of the packetFunction's str to skip, the ip payload starts there
 * type = the ip protocol number of the data at offset
 * description = a short name used in logs
-* returns = the result to return from the packetFunction
+* returns = the result to return from the packetFunction, the same as packet:run_ethernet_cb
 
 ### packet:get(field)
 Get a value from the packet
@@ -465,6 +465,7 @@ Get a value from the packet
 Change a value of the packet
 * field = one of etherOffset, outerEtherOffset, outerIpOffset, outerv6, payloadLen, payloadOffset, tunnel, v6, vlan, vni
 * value = the integer value
+* When the packetFunction returns ArkimePacket.DO_PROCESS the packet's offsets have to leave its ip header, and for tcp, udp and sctp its own header, inside the packet, otherwise it is marked corrupt
 
 ### Return values
 * ArkimePacket.DO_PROCESS = process the packet normally
@@ -472,7 +473,7 @@ Change a value of the packet
 * ArkimePacket.UNKNOWN_ETHER = unknown ethertype
 * ArkimePacket.UNKNOWN_IP = unknown ip protocol
 * ArkimePacket.DONT_PROCESS = don't process the packet, it can be freed
-* ArkimePacket.DONT_PROCESS_OR_FREE = don't process or free the packet
+* ArkimePacket.DONT_PROCESS_OR_FREE = don't process or free the packet, only for passing on what packet:run_ethernet_cb or packet:run_ip_cb returned. Returned for a packet they didn't take it is logged and treated as ArkimePacket.DONT_PROCESS
 
 
 ## ArkimeHttpService

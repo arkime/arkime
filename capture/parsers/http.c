@@ -74,6 +74,7 @@ typedef struct {
     uint16_t         evWant: 2;       // Sides whose current header has a header event listener
     uint16_t         evContentType: 2; // Sides whose current header is a content-type to check for multipart
     uint16_t         clientRequest: 1; // The client side sent a request
+    uint16_t         requestSides: 2;  // The sides that sent a request
 } HTTPInfo_t;
 
 extern ArkimeConfig_t        config;
@@ -602,6 +603,12 @@ void http_common_event_response(ArkimeSession_t *session, int status, const char
     ARKIME_EVENT_FIRE(responseEvent, session, ARKIME_EVENT_INT(status), ARKIME_EVENT_CSTR(version), ARKIME_EVENT_INT(num));
 }
 /******************************************************************************/
+// The number of the http/1 request that asked for an h2c upgrade, uw is the http parser's state
+uint32_t http_common_req_num(const void *uw)
+{
+    return ((const HTTPInfo_t *)uw)->reqNum;
+}
+/******************************************************************************/
 void http_common_event_header(ArkimeSession_t *session, int isRes, const char *name, int nameLen, const char *value, int valueLen)
 {
     if (ARKIME_EVENT_HAS_LISTENERS(headerEvents[isRes]) && arkime_event_wants_str(headerEvents[isRes], 0, name, nameLen))
@@ -1089,6 +1096,7 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
             http->reqNum++;
             http->clientRequest = 1;
         }
+        http->requestSides |= 1 << http->which;
         // Not the PRI preface of http2, which fires its own
         if (http->urlString && parser->http_major < 2 && http_event_side_ok(http, 0) && ARKIME_EVENT_HAS_LISTENERS(requestEvent))
             http_event_request(session, http, parser, version);
@@ -1183,7 +1191,9 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
     if (truncated)
         arkime_session_add_tag(session, "http:url-truncated");
 
-    if (parser->status_code != 0) {
+    // Only the server's response confirms, a client can send a response too
+    const gboolean serverResponse = parser->status_code != 0 && ARKIME_SESSION_CAN_REPLY(session, http->which, http->requestSides);
+    if (serverResponse) {
         arkime_session_confirm_protocol(session, "http");
         if (arkime_session_has_protocol(session, "winrm"))
             arkime_session_confirm_protocol(session, "winrm");
@@ -1192,7 +1202,8 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
     }
 
     if (http->websocketUpgrade && parser->status_code == 101) {
-        arkime_session_confirm_protocol(session, "websocket");
+        if (serverResponse)
+            arkime_session_confirm_protocol(session, "websocket");
         http->websocketUpgrade = 2; // signal http_parse to hand off to websocket parser
     }
 

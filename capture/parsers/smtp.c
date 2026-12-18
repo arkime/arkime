@@ -67,7 +67,12 @@ typedef struct {
     uint16_t           seenHeaders: 2;
     uint16_t           inBDAT: 2;
     uint16_t           inNtlmAuth: 1;
+    uint16_t           commandSides: 2; // the sides that have sent a command, the client
 } SMTPInfo_t;
+
+LOCAL const char *smtpCommands[] = {"HELO", "EHLO", "MAIL", "RCPT", "DATA", "RSET", "QUIT", "NOOP", "VRFY", "EXPN",
+                                    "AUTH", "BDAT", "ETRN", "STARTTLS", NULL
+                                   };
 
 /******************************************************************************/
 enum {
@@ -480,10 +485,29 @@ LOCAL void smtp_parse_email_received(ArkimeSession_t *session, char *data, int l
     }
 }
 /******************************************************************************/
-// A reply line, which only the server sends. Not while ftp.c is still deciding
-// whether the session is FTP, an FTP server answers a HELO too
-LOCAL void smtp_confirm_reply(ArkimeSession_t *session, const GString *line)
+// Does the line start with a command
+LOCAL gboolean smtp_is_command(const uint8_t *data, int len)
 {
+    for (int i = 0; smtpCommands[i]; i++) {
+        const int clen = strlen(smtpCommands[i]);
+        if (len >= clen && strncasecmp(smtpCommands[i], (const char *)data, clen) == 0 &&
+            (len == clen || data[clen] == ' ' || data[clen] == '\r' || data[clen] == '\n'))
+            return TRUE;
+    }
+    return FALSE;
+}
+/******************************************************************************/
+// A reply line, which only the server sends, not a side that sent commands, a client sending lines
+// that look like replies isn't one.
+// Not while ftp.c is still deciding whether the session is FTP, an FTP server answers a HELO too
+LOCAL void smtp_confirm_reply(ArkimeSession_t *session, SMTPInfo_t *email, const GString *line, int which)
+{
+    if (smtp_is_command((const uint8_t *)line->str, line->len))
+        email->commandSides |= 1 << which;
+
+    if (!ARKIME_SESSION_CAN_REPLY(session, which, email->commandSides))
+        return;
+
     if (line->len >= 3 && line->str[0] >= '2' && line->str[0] <= '5' &&
         isdigit((uint8_t)line->str[1]) && isdigit((uint8_t)line->str[2]) &&
         (line->len == 3 || line->str[3] == ' ' || line->str[3] == '-') &&
@@ -529,7 +553,7 @@ LOCAL int smtp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
             if (email->pending[which] < 255)
                 email->pending[which]++;
 
-            smtp_confirm_reply(session, line);
+            smtp_confirm_reply(session, email, line, which);
 
             if (email->inNtlmAuth) {
                 /* Server "334 TlRMTVN..." or bare client base64 line */
@@ -896,7 +920,7 @@ LOCAL int smtp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
             // their command, so the replies owed for commands pipelined before
             // the STARTTLS go by first, whatever they say. Any other line
             // isn't the answer either, so keep waiting
-            smtp_confirm_reply(session, line);
+            smtp_confirm_reply(session, email, line, which);
             const gboolean final = line->len >= 3 && (line->len == 3 || line->str[3] != '-');
             if (final && email->tlsSkip > 0) {
                 email->tlsSkip--;
@@ -1104,10 +1128,6 @@ LOCAL void smtp_classify(ArkimeSession_t *session, const uint8_t *data, int len,
 // that don't mention SMTP, and captures that missed the start of the session
 LOCAL void smtp_port_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
-    static const char *commands[] = {"HELO", "EHLO", "MAIL", "RCPT", "DATA", "RSET", "QUIT", "NOOP", "VRFY", "EXPN",
-                                     "AUTH", "BDAT", "ETRN", "STARTTLS", NULL
-                                    };
-
     if (len < 4 || arkime_session_has_protocol(session, "smtp"))
         return;
 
@@ -1116,14 +1136,8 @@ LOCAL void smtp_port_classify(ArkimeSession_t *session, const uint8_t *data, int
         return;
     }
 
-    for (int i = 0; commands[i]; i++) {
-        int clen = strlen(commands[i]);
-        if (len > clen && strncasecmp(commands[i], (const char *)data, clen) == 0 &&
-            (data[clen] == ' ' || data[clen] == '\r' || data[clen] == '\n')) {
-            smtp_register(session);
-            return;
-        }
-    }
+    if (smtp_is_command(data, len))
+        smtp_register(session);
 }
 /******************************************************************************/
 void arkime_parser_init()

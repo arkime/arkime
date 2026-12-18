@@ -39,6 +39,10 @@ typedef struct writer_s3_file {
     char                       doClose;
     char                       uploadFailed;
     char                      *partNumbers[10001];
+    // The complete request's body, kept to send again when S3 asks for a retry
+    char                      *completeBody;
+    int                        completeLen;
+    int                        completeTries;
 
     char                      *outputBuffer;
     uint32_t                   outputPos;
@@ -96,6 +100,9 @@ LOCAL  int                    inprogress;
 // Longest part ETag accepted, S3 uses 32 hex characters
 #define S3_MAX_ETAG_LEN 128
 
+// Times a complete request is sent when S3 says to try again
+#define S3_COMPLETE_TRIES 5
+
 
 LOCAL void writer_s3_flush(SavepcapS3File_t *s3file, gboolean all);
 
@@ -114,6 +121,46 @@ LOCAL uint32_t s3CompressionBlockSize;
 
 LOCAL void writer_s3_request(const char *method, const char *path, const char *qs, const uint8_t *data, int len, gboolean specifyStorageClass, ArkimeHttpResponse_cb cb, gpointer uw);
 LOCAL void writer_s3_abort_cb(int code, uint8_t *data, int len, gpointer uw);
+LOCAL void writer_s3_complete_cb(int code, uint8_t *data, int len, gpointer uw);
+/******************************************************************************/
+// Send the complete request, the http code frees what it sends so the file keeps the body
+LOCAL void writer_s3_complete_send(SavepcapS3File_t *file)
+{
+    char qs[1000];
+    snprintf(qs, sizeof(qs), "uploadId=%s", file->uploadId);
+    char *buf = arkime_http_get_buffer(file->completeLen);
+    memcpy(buf, file->completeBody, file->completeLen);
+    file->completeTries++;
+    writer_s3_request("POST", file->outputPath, qs, (uint8_t *)buf, file->completeLen, FALSE, writer_s3_complete_cb, file);
+    if (config.debug > 1)
+        LOG("Complete-Request: %s %.*s", file->outputFileName, file->completeLen, file->completeBody);
+}
+/******************************************************************************/
+// Main thread, only the complete callback uses the file now
+LOCAL gboolean writer_s3_complete_retry(gpointer uw)
+{
+    ARKIME_THREAD_DECR(inprogress);
+    writer_s3_complete_send(uw);
+    return G_SOURCE_REMOVE;
+}
+/******************************************************************************/
+// The file is done with, free it
+LOCAL void writer_s3_file_free(SavepcapS3File_t *file)
+{
+    DLL_REMOVE(fs3_, &fileQ, file);
+    if (file->uploadId)
+        g_free(file->uploadId);
+    g_free(file->outputFileName);
+    g_free(file->completeBody);
+#ifdef HAVE_ZSTD
+    if (file->zstd_strm)
+        ZSTD_freeCStream(file->zstd_strm);
+#endif
+    if (compressionMode == ARKIME_COMPRESSION_GZIP)
+        deflateEnd(&file->z_strm);
+
+    ARKIME_TYPE_FREE(SavepcapS3File_t, file);
+}
 /******************************************************************************/
 LOCAL uint32_t writer_s3_queue_length()
 {
@@ -152,10 +199,22 @@ LOCAL void writer_s3_complete_cb(int code, uint8_t *data, int len, gpointer uw)
     if (config.debug)
         LOG("Complete-Response: %s %d %.*s", file->outputFileName, len, len, data);
 
-    // S3 refused the complete, a 200 can also carry an error, so there is no object.
-    // A failed request or a 5xx is not known either way and is still recorded. So is a 404,
-    // the upload is gone, which is also the answer when a retry follows a complete that worked.
-    if ((code >= 400 && code < 500 && code != 404) || (code == 200 && data && arkime_memstr((const char *)data, len, "<Error>", 7))) {
+    const gboolean errorBody = code == 200 && data && arkime_memstr((const char *)data, len, "<Error>", 7);
+
+    // A 200 can carry an error, S3 says to retry those, also a timeout, throttling, a 5xx or no
+    // answer. A retry after a complete that worked gets a 404, the upload is gone.
+    if ((errorBody || code == 0 || code == 408 || code == 429 || code >= 500) && file->completeTries < S3_COMPLETE_TRIES) {
+        LOG("WARNING - completing s3 upload of %s failed, code %d, trying again", file->outputFileName, code);
+        // Still in progress while waiting, so exit waits for it
+        ARKIME_THREAD_INCR(inprogress);
+        g_timeout_add_seconds(file->completeTries, writer_s3_complete_retry, file);
+        ARKIME_UNLOCK(fileQ);
+        return;
+    }
+
+    // S3 refused the complete, so there is no object. A failed request or a 5xx is not known
+    // either way and is still recorded. So is a 404.
+    if ((code >= 400 && code < 500 && code != 404) || errorBody) {
         LOG("ERROR - aborting s3 upload of %s, the complete request was refused", file->outputFileName);
         char qs[1000];
         snprintf(qs, sizeof(qs), "uploadId=%s", file->uploadId);
@@ -181,19 +240,7 @@ LOCAL void writer_s3_complete_cb(int code, uint8_t *data, int len, gpointer uw)
 
     arkime_db_update_file(file->outputId, size, file->packetBytesWritten, file->packets, &file->lastPacketTime, file->sessionsStarted, file->sessionsPresent);
 
-
-    DLL_REMOVE(fs3_, &fileQ, file);
-    if (file->uploadId)
-        g_free(file->uploadId);
-    g_free(file->outputFileName);
-#ifdef HAVE_ZSTD
-    if (file->zstd_strm)
-        ZSTD_freeCStream(file->zstd_strm);
-#endif
-    if (compressionMode == ARKIME_COMPRESSION_GZIP)
-        deflateEnd(&file->z_strm);
-
-    ARKIME_TYPE_FREE(SavepcapS3File_t, file);
+    writer_s3_file_free(file);
 
     ARKIME_UNLOCK(fileQ);
 }
@@ -214,18 +261,7 @@ LOCAL void writer_s3_abort_cb(int code, uint8_t *data, int len, gpointer uw)
     // The files row was made when the file was opened
     arkime_db_delete_file(file->outputId);
 
-    DLL_REMOVE(fs3_, &fileQ, file);
-    if (file->uploadId)
-        g_free(file->uploadId);
-    g_free(file->outputFileName);
-#ifdef HAVE_ZSTD
-    if (file->zstd_strm)
-        ZSTD_freeCStream(file->zstd_strm);
-#endif
-    if (compressionMode == ARKIME_COMPRESSION_GZIP)
-        deflateEnd(&file->z_strm);
-
-    ARKIME_TYPE_FREE(SavepcapS3File_t, file);
+    writer_s3_file_free(file);
 
     ARKIME_UNLOCK(fileQ);
 }
@@ -272,7 +308,7 @@ LOCAL void writer_s3_part_cb(int code, uint8_t *data, int len, gpointer uw)
         } else {
             // Room for every part with the longest etag, so this can't run out
             const int size = 100 + ARRAY_LEN(file->partNumbers) * (70 + S3_MAX_ETAG_LEN);
-            char *buf = arkime_http_get_buffer(size);
+            char *buf = g_malloc(size);
             BSB bsb;
 
             BSB_INIT(bsb, buf, size);
@@ -287,9 +323,9 @@ LOCAL void writer_s3_part_cb(int code, uint8_t *data, int len, gpointer uw)
             }
             BSB_EXPORT_cstr(bsb, "</CompleteMultipartUpload>\n");
 
-            writer_s3_request("POST", file->outputPath, qs, (uint8_t *)buf, BSB_LENGTH(bsb), FALSE, writer_s3_complete_cb, file);
-            if (config.debug > 1)
-                LOG("Complete-Request: %s %.*s", file->outputFileName, (int)BSB_LENGTH(bsb), buf);
+            file->completeBody = buf;
+            file->completeLen = BSB_LENGTH(bsb);
+            writer_s3_complete_send(file);
         }
     }
     ARKIME_UNLOCK(uploadState);
@@ -390,6 +426,12 @@ LOCAL void writer_s3_header_cb(char *url, const char *field, const char *value, 
 
     while (valueLen > 0 && isspace((unsigned char)value[valueLen - 1]))
         valueLen--;
+
+    // A weak etag is W/"...", the part is still named by what's in the quotes
+    if (valueLen >= 4 && value[0] == 'W' && value[1] == '/') {
+        value += 2;
+        valueLen -= 2;
+    }
 
     if (valueLen >= 2 && *value == '"' && value[valueLen - 1] == '"') {
         value++;

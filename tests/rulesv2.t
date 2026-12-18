@@ -5,7 +5,7 @@
 # Capture starts slowly under the sanitizers, so most checks are queued and run by
 # runQueued() at the end: expressions that load share one capture run, each load
 # error needs a run of its own, and those runs go in parallel, one per cpu.
-use Test::More tests => 247;
+use Test::More tests => 253;
 use JSON;
 use POSIX ();
 use strict;
@@ -421,6 +421,14 @@ pcapTags("http-content-zip.pcap", [map { ["fieldSet", "ip.dst == [10.0.0.0/8, 10
     is(scalar(grep { $logs{$_} != 1 } keys %logs), 0, "each rule ran once though 3 index keys matched");
 });
 
+# 40 rules share both their http.method and host.http values, each value is found through the
+# other field's values, so neither may move the rule out of the values the other finds it by
+pcapTags("http-content-zip.pcap", [map { ["fieldSet", "http.method == GET && host.http == xxxxxxxxxxxxx.xxx.com && port.dst == " . ($_ ? 81 : 80)] } (0 .. 39)], sub {
+    my ($tags, $out) = @_;
+    ok($tags->{"rv2-r0"}, "deferred by two shared values: the rule still matches");
+    is(scalar(grep { $tags->{"rv2-r$_"} } (1 .. 39)), 0, "deferred by two shared values: no others match");
+});
+
 # bpf() accepts filters that compile for any supported link type, like bpf: rules
 queueShared("sessionSetup", 'bpf("wlan type mgt")', sub { is(ruleResult($_[0], "optimized"), '(bpf "wlan type mgt")', "bpf() 802.11 only filter loads"); });
 
@@ -473,6 +481,12 @@ triggers('!(http.method != GET)', 'http.method:str:GET');
 triggers('count(host.http) > 1 || !(count(http.uri) > 2)', 'host.http:any http.uri:any');
 triggers('packets.src > 1 && host.http == a', 'host.http:str:a');
 triggers('lower(host.http) == a && any(http.method, _ == GET)', 'http.method:any host.http:any');
+# An octal escape or backreference is all its digits, not a literal
+triggers('host.http == /\101dmin/', 'host.http:contains:dmin/i');
+triggers('host.http == /(ab)\10xyz/', 'host.http:contains:xyz/i');
+triggers('host.http == /(ab)\g1xyz/', 'host.http:any');
+# An int value before one that can't be indexed, its imax isn't a string to free
+triggers('http.statuscode == [1000, 5000000000-9000000000]', 'http.statuscode:any');
 
 # Match tests, http-content-zip.pcap is one session 10.0.0.1:52925 -> 10.0.0.2:80
 # GET xxxxxxxxxxxxx.xxx.com/a.zip, 7 src and 5 dst packets

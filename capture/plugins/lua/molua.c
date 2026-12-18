@@ -258,16 +258,29 @@ LOCAL void molua_spec_value(lua_State *L, int index, GString *spec)
     }
 }
 /******************************************************************************/
-// Arkime.detection_define("id", {name=, severity=, category=, cve=, mitre=, scope=, suppress=, ...})
-// or with the spec string, returns the rule for session:detect
+// Arkime.counter("name", windowSeconds, maxKeys), returns the counter for session:count
 LOCAL int M_counter(lua_State *L)
 {
+    // There are a fixed number of counters, a script making them as it runs would use them up
+    if (!molua_loading)
+        return luaL_error(L, "Arkime.counter can only be called while the script loads");
+
     lua_pushinteger(L, arkime_counter_define(luaL_checkstring(L, 1), luaL_checkinteger(L, 2), luaL_optinteger(L, 3, 0)));
     return 1;
 }
 /******************************************************************************/
+LOCAL gint molua_str_cmp(gconstpointer a, gconstpointer b)
+{
+    return strcmp(*(char *const *)a, *(char *const *)b);
+}
+/******************************************************************************/
+// Arkime.detection_define("id", {name=, severity=, category=, cve=, mitre=, scope=, suppress=, ...})
+// or with the spec string, returns the rule for session:detect
 LOCAL int M_detection_define(lua_State *L)
 {
+    if (!molua_loading)
+        return luaL_error(L, "Arkime.detection_define can only be called while the script loads");
+
     const char *id = luaL_checkstring(L, 1);
 
     if (lua_type(L, 2) != LUA_TTABLE) {
@@ -275,17 +288,28 @@ LOCAL int M_detection_define(lua_State *L)
         return 1;
     }
 
-    GString *spec = g_string_new(NULL);
+    // Each interpreter walks a table in its own order, sorted keys give them all the same spec
+    GPtrArray *keys = g_ptr_array_new_with_free_func(g_free);
     lua_pushnil(L);
     while (lua_next(L, 2)) {
-        if (lua_type(L, -2) == LUA_TSTRING) {
-            if (spec->len)
-                g_string_append_c(spec, ';');
-            g_string_append_printf(spec, "%s:", lua_tostring(L, -2));
-            molua_spec_value(L, lua_gettop(L), spec);
-        }
+        if (lua_type(L, -2) == LUA_TSTRING)
+            g_ptr_array_add(keys, g_strdup(lua_tostring(L, -2)));
         lua_pop(L, 1);
     }
+    g_ptr_array_sort(keys, molua_str_cmp);
+
+    GString *spec = g_string_new(NULL);
+    for (guint k = 0; k < keys->len; k++) {
+        const char *key = g_ptr_array_index(keys, k);
+        if (spec->len)
+            g_string_append_c(spec, ';');
+        g_string_append_printf(spec, "%s:", key);
+        lua_getfield(L, 2, key);
+        molua_spec_value(L, lua_gettop(L), spec);
+        lua_pop(L, 1);
+    }
+    g_ptr_array_free(keys, TRUE);
+
     const int rule = arkime_detection_define(id, spec->str);
     g_string_free(spec, TRUE);
     lua_pushinteger(L, rule);
