@@ -36,6 +36,8 @@ NOTICE: Restart wiseService before capture when upgrading
 NOTICE: Cross-cluster Shortcuts require you to not restart all your viewers at once after upgrading
 NOTICE: Create a parliament config file before upgrading (see https://arkime.com/settings#parliament and https://arkime.com/faq#how_do_i_upgrade_to_arkime_5)
 
+7.0.0-rc4 2027/01/xx
+
 7.0.0-rc3 2026/12/18
 ## Breaking
   - #4573 Python scripts each run as their own module, arkime_script_<file name>, they no longer share globals and __name__ is no longer "__main__", import the other script by that name

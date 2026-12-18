@@ -1,4 +1,4 @@
-AC_INIT([arkime],[7.0.0-rc3])
+AC_INIT([arkime],[7.0.0-rc4-GIT])
 AM_INIT_AUTOMAKE([-Wall -Werror foreign])
 AC_PROG_CC
 AC_PROG_CXX
