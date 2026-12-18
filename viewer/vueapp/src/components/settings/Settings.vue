@@ -1475,6 +1475,10 @@ const defaultInfoFields = JSON.parse(JSON.stringify(customCols.info.children));
 const secretMatch = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
 let secrets = [];
 
+// the tabs this page has, by the hash that opens each one
+const TABS = ['general', 'dashboards', 'col', 'info', 'spiview', 'graphs',
+  'theme', 'password', 'totp', 'views', 'shortcuts', 'notifiers'];
+
 const LayoutServices = {
   sessionstable: createLayoutService('sessionsTableLayout'),
   sessionsinfofields: createLayoutService('sessionsInfoLayout'),
@@ -1633,29 +1637,16 @@ export default {
       return !!this.$constants.DISABLE_USER_PASSWORD_UI && !!this.user.headerAuthEnabled;
     }
   },
-  created: function () {
-    // does the url specify a tab in hash
-    let tab = window.location.hash;
-    if (tab) { // if there is a tab specified and it's a valid tab
-      tab = tab.replace(/^#/, '');
-      if (tab === 'cron') { // periodic queries moved to the Hunt page
-        const { expression, process, userId } = this.$route.query;
-        this.$router.replace({ path: '/hunt', query: { expression, process, userId, tab: 'queries' } });
-        return;
-      }
-      if (tab === 'general' || tab === 'views' ||
-        tab === 'col' || tab === 'info' || tab === 'theme' || tab === 'password' ||
-        tab === 'spiview' || tab === 'notifiers' || tab === 'shortcuts' ||
-        tab === 'dashboards' || tab === 'graphs' || tab === 'totp') {
-        this.visibleTab = tab;
-      }
-
-      if ((tab === 'password' && this.multiviewer) ||
-        (tab === 'totp' && this.multiviewer && !this.hasUsersES)) {
-        // multiviewer user can't change password
-        this.openView('general');
-      }
+  watch: {
+    // the hash names the tab, so follow it whenever the url changes under
+    // us: back and forward between tabs, or a link to a tab on this page
+    '$route.hash': function (hash) {
+      this.showHashTab(hash);
     }
+  },
+  created: function () {
+    // the url hash can ask for a tab, and can send us to another page
+    if (this.showHashTab(window.location.hash)) { return; }
 
     UserService.getCurrent().then((response) => {
       this.displayName = response.userId;
@@ -1707,6 +1698,30 @@ export default {
         return;
       }
       navigator.clipboard.writeText(val);
+    },
+    /* shows the tab the url hash names, ignoring a hash that isn't a tab
+     * this user has. Returns true when it left the page instead */
+    showHashTab: function (hash) {
+      const tab = (hash || '').replace(/^#/, '');
+      if (!tab) { return false; }
+
+      if (tab === 'cron') { // periodic queries moved to the Hunt page
+        const { expression, process, userId } = this.$route.query;
+        this.$router.replace({ path: '/hunt', query: { expression, process, userId, tab: 'queries' } });
+        return true;
+      }
+
+      if (!TABS.includes(tab)) { return false; }
+
+      // a tab this user doesn't have shows nothing, so show general instead
+      if ((tab === 'password' && (this.multiviewer || this.disablePassword)) ||
+        (tab === 'totp' && this.multiviewer && !this.hasUsersES)) {
+        this.openView('general');
+        return false;
+      }
+
+      this.visibleTab = tab;
+      return false;
     },
     /* exposed page functions ---------------------------------------------- */
     /* opens a specific settings tab */
