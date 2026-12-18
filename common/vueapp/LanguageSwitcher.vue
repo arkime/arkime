@@ -10,7 +10,12 @@ SPDX-License-Identifier: Apache-2.0
         v-if="inMenu"
         v-bind="activatorProps"
         append-icon="mdi-chevron-right">
-        <span class="flag-icon me-1">{{ currentLanguageFlag }}</span>
+        <!-- the flag takes the icon column, so it lines up with the menu's icons -->
+        <template #prepend>
+          <span class="flag-prepend">
+            <span class="flag-icon">{{ currentLanguageFlag }}</span>
+          </span>
+        </template>
         {{ currentLanguageLabel }}
       </v-list-item>
       <v-btn
@@ -185,6 +190,13 @@ initializeLanguage();
 }
 .flag-icon {
   font-size: 1rem;
+}
+/* as wide as a default v-icon (Vuetify sizes them 1.5em of the row's
+   font), with the flag centered, to sit where the other rows' icons do */
+.flag-prepend {
+  display: inline-flex;
+  justify-content: center;
+  width: calc(var(--v-icon-size-multiplier, 1) * 1.5em);
 }
 .language-item {
   min-height: 28px;

@@ -91,12 +91,8 @@ SPDX-License-Identifier: Apache-2.0
             v-if="accountItems.length"
             class="my-1" />
           <LanguageSwitcher in-menu />
+          <Logout />
         </NavMenu>
-
-        <Logout
-          :base-path="path"
-          class="ms-2"
-          size="small" />
       </div>
     </nav>
 
@@ -181,7 +177,6 @@ export default {
   data: function () {
     return {
       healthError: '',
-      path: this.$constants.WEB_PATH,
       logo: 'assets/Arkime_Icon_White.png',
       // active-pill colors -- use button-fg + foreground so the pill
       // flips between themes (white-on-dark in light theme, dark-on-light
@@ -206,8 +201,8 @@ export default {
     },
     accountItems () {
       return [
-        { title: this.$t('navigation.settings'), link: '/settings', name: 'Settings', show: true },
-        { title: this.$t('navigation.history'), link: '/history', name: 'History', show: !!this.getUser }
+        { title: this.$t('navigation.settings'), link: '/settings', name: 'Settings', icon: 'mdi-cog', show: true },
+        { title: this.$t('navigation.history'), link: '/history', name: 'History', icon: 'mdi-history', show: !!this.getUser }
       ].filter(item => item.show).map(item => ({
         ...item, isActive: this.$route.path === item.link
       }));

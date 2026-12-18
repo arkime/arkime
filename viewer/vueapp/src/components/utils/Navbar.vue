@@ -90,12 +90,8 @@ SPDX-License-Identifier: Apache-2.0
             v-if="accountItems.length"
             class="my-1" />
           <LanguageSwitcher in-menu />
+          <Logout />
         </NavMenu>
-
-        <Logout
-          size="sm"
-          :base-path="path"
-          class="ms-2 me-2" />
       </div>
     </nav>
 
@@ -124,7 +120,6 @@ export default {
   },
   data: function () {
     return {
-      path: this.$constants.PATH,
       menuOrder: ['arkime', 'sessions', 'spiview', 'spigraph', 'hunt', 'detections', 'featherprint'],
       systemOrder: ['files', 'stats', 'upload'],
       accountOrder: ['settings', 'history'],
@@ -153,9 +148,9 @@ export default {
         spigraph: { title: this.$t('navigation.spigraph'), link: 'spigraph', hotkey: ['SPI ', 'Graph'], name: 'Spigraph' },
         files: { title: this.$t('navigation.files'), link: 'files', permission: 'hideFiles', reverse: true, name: 'Files' },
         stats: { title: this.$t('navigation.stats'), link: 'stats', permission: 'hideStats', reverse: true, name: 'Stats' },
-        history: { title: this.$t('navigation.history'), link: 'history', name: 'ArkimeHistory' },
+        history: { title: this.$t('navigation.history'), link: 'history', name: 'ArkimeHistory', icon: 'mdi-history' },
         upload: { title: this.$t('navigation.upload'), link: 'upload', permission: 'canUpload', name: 'Upload' },
-        settings: { title: this.$t('navigation.settings'), link: 'settings', name: 'Settings' },
+        settings: { title: this.$t('navigation.settings'), link: 'settings', name: 'Settings', icon: 'mdi-cog' },
         users: { title: this.$t('navigation.users'), link: 'users', role: 'usersAdmin', name: 'Users' },
         roles: { title: this.$t('navigation.roles'), link: 'roles', permission: 'canAssignRoles', name: 'Roles' },
         banner: { title: this.$t('navigation.banner'), link: 'banner', role: 'arkimeAdmin', name: 'Banner' },

@@ -90,11 +90,8 @@ SPDX-License-Identifier: Apache-2.0
           :active-pill-style="activePillStyle">
           <v-divider class="my-1" />
           <LanguageSwitcher in-menu />
+          <Logout />
         </NavMenu>
-
-        <Logout
-          class="ms-2"
-          size="sm" />
       </div>
     </nav>
 
@@ -145,6 +142,7 @@ export default {
         title: this.$t('navigation.settings'),
         link: '/settings',
         name: 'Settings',
+        icon: 'mdi-cog',
         isActive: this.$route.path === '/settings'
       }];
     },

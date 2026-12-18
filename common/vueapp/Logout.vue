@@ -3,48 +3,24 @@ Copyright Yahoo Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 <template>
-  <v-btn
-    :size="vuetifySize"
-    v-if="logoutUrl"
-    class="ms-2"
-    variant="flat"
-    color="warning"
-    @click="logout">
-    <v-icon icon="mdi-logout" />
-    <v-tooltip
-      activator="parent"
-      location="bottom">
+  <!-- the last row of the account menu, set off by a divider -->
+  <template v-if="logoutUrl">
+    <v-divider class="my-1" />
+    <v-list-item
+      prepend-icon="mdi-logout"
+      @click="logout">
       {{ $t('common.logout') }}
-    </v-tooltip>
-  </v-btn>
+    </v-list-item>
+  </template>
 </template>
 
 <script>
-// Map Bootstrap-style size names ('sm', 'md', 'lg') to Vuetify size names
-// so callers passing legacy BVN-era sizes still work during the migration.
-const SIZE_MAP = { sm: 'small', md: 'default', lg: 'large' };
-
 export default {
   name: 'Logout',
-  props: {
-    size: {
-      type: String,
-      default: 'default'
-    },
-    basePath: {
-      type: String,
-      default: '/'
-    }
-  },
   data () {
     return {
       logoutUrl: this.$constants.LOGOUT_URL
     };
-  },
-  computed: {
-    vuetifySize () {
-      return SIZE_MAP[this.size] || this.size;
-    }
   },
   methods: {
     logout () {

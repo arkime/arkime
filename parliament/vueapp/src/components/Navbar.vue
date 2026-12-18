@@ -133,12 +133,8 @@ SPDX-License-Identifier: Apache-2.0
           icon="mdi-account-circle"
           :active-pill-style="activePillStyle">
           <LanguageSwitcher in-menu />
+          <Logout />
         </NavMenu>
-
-        <Logout
-          :base-path="path"
-          class="ms-2"
-          size="sm" />
       </div>
     </nav>
 
@@ -165,7 +161,6 @@ export default {
   },
   data () {
     return {
-      path: this.$constants.PATH,
       logo: 'assets/Arkime_Icon_White.png',
       currentNonGreenIndex: 0,
       // active-pill colors -- use button-fg + foreground so the pill
