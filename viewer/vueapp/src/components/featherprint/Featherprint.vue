@@ -336,10 +336,10 @@ SPDX-License-Identifier: Apache-2.0
                 </td>
                 <td>
                   <arkime-session-field
-                    v-if="d.names && d.names.length"
+                    v-if="bestName(d.names)"
                     :field="hostFieldDef"
                     expr="host"
-                    :value="d.names[0].name"
+                    :value="bestName(d.names)"
                     :pull-left="true"
                     :session-btn="true" />
                   <span
@@ -400,7 +400,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script>
 import { fetchWrapper } from '@common/fetchWrapper';
-import { fmtTs, describeHistory, ipSortValue, IP_FIELD, MAC_FIELD, HOST_FIELD, TERTIARY_BTN_STYLE, FEATHERPRINT_DETECTIONS } from './featherprintUtils.js';
+import { fmtTs, describeHistory, ipSortValue, bestName, IP_FIELD, MAC_FIELD, HOST_FIELD, TERTIARY_BTN_STYLE, FEATHERPRINT_DETECTIONS } from './featherprintUtils.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 import Focus from '@common/Focus.vue';
 import PageLayout from '../utils/PageLayout.vue';
@@ -418,7 +418,7 @@ function sortValue (item, field) {
   switch (field) {
   case 'ip': return ipSortValue(item.ip);
   case 'mac': return item.mac?.value ?? '';
-  case 'name': return item.names?.[0]?.name ?? '';
+  case 'name': return bestName(item.names) ?? '';
   default: return item[field] ?? '';
   }
 }
@@ -551,6 +551,7 @@ export default {
     this.stopTimer();
   },
   methods: {
+    bestName,
     stopTimer () {
       if (this.timer) { clearInterval(this.timer); this.timer = null; }
     },

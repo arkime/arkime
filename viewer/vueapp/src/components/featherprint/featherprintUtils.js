@@ -103,3 +103,38 @@ export const TERTIARY_BTN_STYLE = Object.freeze({
 
 /* Featherprint's alerts are detections; this Detections search finds the open ones. */
 export const FEATHERPRINT_DETECTIONS = 'rule == featherprint.* && status != archived';
+
+// Names nobody gave the device: Apple's random UUID hostnames, SSDP USNs,
+// names built from its IP and the NetBIOS browser name
+const GENERATED_NAME = /^(uuid:|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.|$)|\d{1,3}-\d{1,3}-\d{1,3}-\d{1,3}\.|__msbrowse__$)/i;
+// Defaults that many devices share
+const GENERIC_NAME = /^(localhost|android(-\d+)?|amazon|espressif|iphone|ipad|mac|macbook(-pro|-air)?|workgroup|mshome)(\.|$)/i;
+// A name a device chose for itself (its DHCP hostname, then its mDNS and
+// NetBIOS names) before what DNS calls it, SSDP headers aren't names and
+// come last
+const NAME_SOURCE_RANK = { dhcp: 0, mdns: 1, nbns: 2, dns: 3 };
+
+/**
+ * A device's distinct names, the one that best says which device it is
+ * first: chosen names, then generic, generated and SSDP ones, each by
+ * source and then the newest.
+ */
+export function sortedNames (names) {
+  const tier = (n) => {
+    if (NAME_SOURCE_RANK[n.source] === undefined) { return 3; }
+    if (GENERATED_NAME.test(n.name)) { return 2; }
+    return GENERIC_NAME.test(n.name) ? 1 : 0;
+  };
+  const score = (n) => [tier(n), NAME_SOURCE_RANK[n.source] ?? 4, -(n.lastSeen ?? 0)];
+  const scored = (names ?? []).filter(n => n?.name).map(n => ({ name: n.name, score: score(n) }));
+  scored.sort((a, b) => a.score[0] - b.score[0] || a.score[1] - b.score[1] || a.score[2] - b.score[2]);
+  const seen = new Set();
+  return scored.map(n => n.name).filter(n => !seen.has(n) && seen.add(n));
+}
+
+/**
+ * The name to show for a device, undefined when it has none.
+ */
+export function bestName (names) {
+  return sortedNames(names)[0];
+}
