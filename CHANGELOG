@@ -125,6 +125,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4594 A list repeating a $shortcut wildcard, like [$name*,$name*], adds each matching shortcut once, a long one made a huge, slow query
   - #4594 Session TCP reassembly zero fills at most 16MB of missing data, a crafted session with many small gaps used gigabytes of viewer memory
   - #4596 New shift + I hot key opens the Stats page, shift + T opens the time range picker instead of only focusing it, and a new help note shows where the moved pages are
+  - #4605 Featherprint no longer gives a device the names and services of the devices it asks, like a Mac showing as a printer or Sonos, and lists each device by its own name, its DHCP hostname first
 ## db.pl
   - #4580 db.pl expire deletes detections older than --detections weeks, default 13
   - #4586 New detections indices use best_compression, needs db.pl upgrade

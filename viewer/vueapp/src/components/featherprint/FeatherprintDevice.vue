@@ -145,7 +145,7 @@ SPDX-License-Identifier: Apache-2.0
 </template>
 
 <script>
-import { fmtTs, describeHistory, MAC_FIELD, HOST_FIELD } from './featherprintUtils.js';
+import { fmtTs, describeHistory, sortedNames, MAC_FIELD, HOST_FIELD } from './featherprintUtils.js';
 
 export default {
   name: 'FeatherprintDevice',
@@ -163,7 +163,7 @@ export default {
     macFieldDef () { return Object.freeze({ ...MAC_FIELD, friendlyName: this.$t('featherprint.allMacFields') }); },
     hostFieldDef () { return Object.freeze({ ...HOST_FIELD, friendlyName: this.$t('featherprint.allHostFields') }); },
     uniqueNames () {
-      return [...new Set((this.device.names ?? []).map(n => n.name))];
+      return sortedNames(this.device.names);
     },
     previousMacs () {
       const current = this.device.mac?.value;

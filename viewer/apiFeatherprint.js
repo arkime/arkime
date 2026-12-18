@@ -222,9 +222,17 @@ let RULES = { macSourceRank: {}, classify: [] };
 
 // Caps so a noisy/hostile device can't grow a record unbounded (every SSDP
 // USN/SERVER header is a name, every DNS answer naming an IP is a name, one
-// UPnP device advertises a distinct USN per NT). Newest are kept.
+// UPnP device advertises a distinct USN per NT). Newest are kept, generated
+// names go first.
 const MAX_NAMES = 100;
 const MAX_SERVICES = 100;
+// The mDNS multicast groups, an answer sent to one is the sender's own
+const MDNS_GROUPS = new Set(['224.0.0.251', 'ff02::fb']);
+// Names nobody gave the device, Apple's random UUID hostnames and SSDP
+// USNs, are the first to go when a record has too many
+const GENERATED_NAME = /^(uuid:|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.|$))/i;
+// Bumped when the signals a record keeps change meaning, see upgradeRecord
+const SIGNALS_VERSION = 2;
 // Bound on mac.history / mac ipHistory, set from featherprintHistoryLimit in
 // initialize(). Module-level (single engine per process) so the classifier's
 // static methods can read it.
@@ -316,6 +324,11 @@ function serviceTypeFromInstance (instanceName) {
   const i = labels.findIndex(l => l.startsWith('_'));
   if (i === -1) return null;
   return normalizeServiceType(labels.slice(i).join('.'));
+}
+
+// How a service is told apart from another on one device
+function serviceKey (s) {
+  return `${s.type ?? ''}|${s.proto}`;
 }
 
 function serviceProto (type) {
@@ -431,6 +444,37 @@ class FeatherprintClassify {
   }
 
   // --------------------------------------------------------------------------
+  // Whose an mDNS answer is. An SRV's target host, or the host of the
+  // instance a PTR names, resolves through the A/AAAA answers beside it, and
+  // the answer is the IP's when the host resolves to it. Otherwise, as when
+  // the answers only give the host an address of the other family, only an
+  // answer sent to the mDNS group is the sender's own, one in a unicast
+  // session may have come from either side.
+  static #mdnsOwner (ip, src, answers) {
+    const v6 = ip.includes(':');
+    const hostIps = new Map();
+    const instanceHosts = new Map();
+    for (const a of answers) {
+      if (typeof a?.name !== 'string') continue;
+      const rrname = a.name.toLowerCase();
+      if (a.ip) {
+        if (String(a.ip).includes(':') !== v6) continue;
+        if (!hostIps.has(rrname)) hostIps.set(rrname, new Set());
+        hostIps.get(rrname).add(a.ip);
+      } else if (a.type === 'SRV' && typeof a.srv === 'string') {
+        instanceHosts.set(rrname, a.srv.toLowerCase());
+      }
+    }
+    const multicastSender = src?.source?.ip === ip &&
+      toArray(src?.destination?.ip).some(d => MDNS_GROUPS.has(String(d).toLowerCase()));
+    return ({ host, instance } = {}) => {
+      if (instance !== undefined) host = typeof instance === 'string' ? instanceHosts.get(instance.toLowerCase()) : undefined;
+      const ips = typeof host === 'string' ? hostIps.get(host.toLowerCase()) : undefined;
+      return ips ? ips.has(ip) : multicastSender;
+    };
+  }
+
+  // --------------------------------------------------------------------------
   // Walk a session _source extracting per-protocol signals for one IP.
   // `flags` is the resolved policy flag bag for this IP.
   static #extractFromSession (ip, src, signals, flags) {
@@ -475,19 +519,26 @@ class FeatherprintClassify {
       }
     }
 
-    // mDNS/DNS-SD service discovery: announcements come from the device
-    // itself. PTR answers on "_x._tcp" names and SRV answers on instance
-    // names describe the announcer's services.
-    if (src?.source?.ip === ip && protocols.includes('mdns')) {
+    // mDNS/DNS-SD service discovery: PTR answers on "_x._tcp" names and SRV
+    // answers on instance names describe the answering device's services.
+    // A unicast question and its answer are one session whose source is
+    // whoever spoke first, often the asker, so the answers themselves say
+    // whose they are, see #mdnsOwner.
+    if (protocols.includes('mdns')) {
+      const owner = FeatherprintClassify.#mdnsOwner(ip, src, answers);
       for (const a of answers) {
         if (typeof a?.name !== 'string') continue;
         if (a.type === 'PTR' && a.name[0] === '_') {
           // For "_services._dns-sd._udp" enumeration answers the rdata is the
-          // advertised service type; otherwise the rrname is the type itself.
-          const raw = (a.name.startsWith('_services._dns-sd._udp') && a.ptr) ? a.ptr : a.name;
+          // advertised service type; otherwise the rrname is the type itself
+          // and the rdata the instance offering it.
+          const enumeration = a.name.startsWith('_services._dns-sd._udp');
+          if (!owner(enumeration ? undefined : { instance: a.ptr })) continue;
+          const raw = (enumeration && a.ptr) ? a.ptr : a.name;
           const type = normalizeServiceType(raw);
           signals.services.push({ type, proto: serviceProto(type), ts });
         } else if (a.type === 'SRV') {
+          if (!owner({ host: a.srv })) continue;
           const type = serviceTypeFromInstance(a.name);
           if (type) {
             signals.services.push({ type, proto: serviceProto(type), port: a.port, ts });
@@ -499,11 +550,17 @@ class FeatherprintClassify {
       }
     }
 
-    // NBNS + SSDP are announced by source.ip.
-    if (src?.source?.ip === ip) {
+    // NBNS: a response or registration names the address its names belong
+    // to, a node status answer has none and comes from whoever was asked,
+    // which needn't be source.ip
+    if (toArray(src?.nbns?.ip).includes(ip)) {
       for (const n of toArray(src?.nbns?.host)) {
         signals.names.push({ name: n, source: 'nbns', ts });
       }
+    }
+
+    // SSDP is announced by source.ip.
+    if (src?.source?.ip === ip) {
       for (const u of toArray(src?.ssdp?.usn)) {
         signals.names.push({ name: u, source: 'ssdp', ts });
         signals.ssdp.usn.add(u);
@@ -553,8 +610,9 @@ class FeatherprintClassify {
         if (n.ttl !== undefined) cur.ttl = n.ttl;
       }
     }
+    const generated = (n) => GENERATED_NAME.test(n.name) ? 1 : 0;
     return Array.from(seen.values())
-      .sort((a, b) => b.lastSeen - a.lastSeen)
+      .sort((a, b) => generated(a) - generated(b) || b.lastSeen - a.lastSeen)
       .slice(0, MAX_NAMES);
   }
 
@@ -731,6 +789,52 @@ class FeatherprintClassify {
   }
 
   // --------------------------------------------------------------------------
+  // Records saved before version 2 credited the mDNS and NetBIOS answers in
+  // a session to its source, often the asker, not the device that answered.
+  // An mDNS name stays when the record's DNS answers resolve it to this IP,
+  // a NetBIOS one when it's the first label of a DHCP or DNS name, and only
+  // SSDP services stay. What goes is kept in retired, so relearning it isn't
+  // reported as new, nor is a return to the old classification.
+  static upgradeRecord (record) {
+    if (!record || (record.signalsVersion ?? 1) >= SIGNALS_VERSION) return record;
+    const lower = (s) => String(s).toLowerCase();
+    const names = record.names ?? [];
+    const services = record.services ?? [];
+    const dnsNames = new Set(names.filter(n => n.source === 'dns').map(n => lower(n.name)));
+    const hostLabels = new Set(names.filter(n => n.source === 'dns' || n.source === 'dhcp').map(n => lower(n.name).split('.')[0]));
+    const keep = (n) => {
+      if (n.source === 'mdns') return dnsNames.has(lower(n.name));
+      if (n.source === 'nbns') return hostLabels.has(lower(n.name));
+      return true;
+    };
+    const upgraded = {
+      ...record,
+      signalsVersion: SIGNALS_VERSION,
+      names: names.filter(keep),
+      services: services.filter(s => s.proto === 'ssdp'),
+      retired: {
+        names: [...new Set(names.filter(n => !keep(n)).map(n => n.name))],
+        services: [...new Set(services.filter(s => s.proto !== 'ssdp').map(serviceKey))],
+        classification: record.classification
+      }
+    };
+    upgraded.classification = FeatherprintClassify.classifyDevice(upgraded);
+    return upgraded;
+  }
+
+  // retired, less what the record has learned again
+  static #carryRetired (retired, record) {
+    if (!retired) return undefined;
+    const names = new Set(record.names.map(n => n.name));
+    const services = new Set(record.services.map(serviceKey));
+    return {
+      names: retired.names?.filter(n => !names.has(n)) ?? [],
+      services: retired.services?.filter(s => !services.has(s)) ?? [],
+      classification: retired.classification
+    };
+  }
+
+  // --------------------------------------------------------------------------
   static classifyIp (ip, sessions, previous, flags, ownerMacs = null) {
     const signals = FeatherprintClassify.#emptySignals();
 
@@ -799,8 +903,11 @@ class FeatherprintClassify {
       dhcp: Object.keys(signals.dhcp).length
         ? { ...previous?.dhcp, ...signals.dhcp }
         : previous?.dhcp,
-      ssdp: FeatherprintClassify.#mergeSsdp(previous?.ssdp, signals.ssdp)
+      ssdp: FeatherprintClassify.#mergeSsdp(previous?.ssdp, signals.ssdp),
+      signalsVersion: SIGNALS_VERSION
     };
+    const retired = FeatherprintClassify.#carryRetired(previous?.retired, record);
+    if (retired) record.retired = retired;
 
     record.classification = FeatherprintClassify.classifyDevice(record);
     return record;
@@ -1267,7 +1374,7 @@ class FeatherprintAPIs {
     const out = [];
     let alerts = 0;
     for (const [ip, allSessions] of byIp.entries()) {
-      const previous = mode === 'persist' ? await FeatherprintDb.getIp(ip) : null;
+      const previous = mode === 'persist' ? FeatherprintClassify.upgradeRecord(await FeatherprintDb.getIp(ip)) : null;
       const { flags } = effectivePolicy.lookup(ip);
       let ipSessions = allSessions;
       let owners = null;
@@ -1469,7 +1576,7 @@ class FeatherprintAPIs {
         'arp.ip', 'arp.mac',
         'dhcp.host', 'dhcp.mac', 'dhcp.classId', 'dhcp.yiaddrIp', 'dhcp.requestIp', 'dhcp.paramReqList',
         'dns.ip', 'dns.answers',
-        'nbns.host',
+        'nbns.host', 'nbns.ip',
         'ssdp.usn', 'ssdp.server', 'ssdp.nt', 'ssdp.st', 'ssdp.location'
       ]
     };
@@ -1584,16 +1691,16 @@ class FeatherprintAPIs {
     } else if (curr.mac && !prev.mac) {
       events.push({ kind: 'newMac', before: null, after: curr.mac });
     }
-    const prevNames = new Set((prev.names ?? []).map(n => n.name));
+    // What an older record held that upgradeRecord set aside isn't new
+    const prevNames = new Set([...(prev.names ?? []).map(n => n.name), ...(prev.retired?.names ?? [])]);
     for (const n of curr.names ?? []) {
       if (!prevNames.has(n.name)) {
         events.push({ kind: 'newName', before: null, after: { name: n.name, source: n.source } });
       }
     }
-    const prevSvcs = new Set((prev.services ?? []).map(s => `${s.type ?? ''}|${s.proto}`));
+    const prevSvcs = new Set([...(prev.services ?? []).map(serviceKey), ...(prev.retired?.services ?? [])]);
     for (const s of curr.services ?? []) {
-      const k = `${s.type ?? ''}|${s.proto}`;
-      if (!prevSvcs.has(k)) {
+      if (!prevSvcs.has(serviceKey(s))) {
         events.push({ kind: 'newService', before: null, after: s });
       }
     }
@@ -1615,7 +1722,8 @@ class FeatherprintAPIs {
     }
     // changeDevice: classification moved between two known classes.
     if (prev.classification && prev.classification !== 'unknown' &&
-        curr.classification !== prev.classification) {
+        curr.classification !== prev.classification &&
+        curr.classification !== prev.retired?.classification) {
       events.push({
         kind: 'changeDevice',
         before: { classification: prev.classification },
@@ -2012,5 +2120,8 @@ class FeatherprintAPIs {
     }
   }
 }
+
+// The classifier, for the unit tests
+FeatherprintAPIs.Classify = FeatherprintClassify;
 
 module.exports = FeatherprintAPIs;
