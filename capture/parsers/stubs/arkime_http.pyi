@@ -13,6 +13,7 @@ def create_server(hostports: str, maxConnections: int, maxRequests: int) -> Arki
     """
     Create a server object for the urls requests will be sent to. It is assumed the same server
     will be contacted repeatedly, so create it once at startup and reuse it for every request.
+    In the reader interpreters, which can't make requests, it returns 0.
 
     Args:
         hostports: Comma separated list of base urls (e.g., "http://localhost:8080").
@@ -26,7 +27,8 @@ def create_server(hostports: str, maxConnections: int, maxRequests: int) -> Arki
 
 def free_server(server: ArkimeHttpServer) -> None:
     """
-    Free a server object that is no longer needed. Don't use it afterwards.
+    Free a server object that is no longer needed. Don't use it afterwards. Requests still waiting
+    are finished first, and the server is freed on the main thread, which runs its requests.
 
     Args:
         server: The server object from create_server().

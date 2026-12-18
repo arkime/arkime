@@ -65,7 +65,7 @@ def field_get(fieldExpression: str) -> int:
         int: The field position, or -1 if the field does not exist.
     """
     ...
-def config(key: str, default: Any = None) -> Any:
+def config(key: str, default: Any = None, /) -> Any:
     """
     Read a setting from the Arkime config, the same way capture does: the node's section first, then [default]. Added in 7.0.
 
@@ -158,7 +158,7 @@ def on(event: str, **filters: Any) -> Callable[[EventCb], EventCb]:
             strings ignoring case. Example: @arkime.on("http.response.header", name="content-range")
     """
     ...
-def event_subscribe(event: str, eventCb: EventCb, filters: dict[str, Any] | None = None, numArgs: int = -1) -> None:
+def event_subscribe(event: str, eventCb: EventCb, filters: dict[str, Any] | None = None, numArgs: int = -1, /) -> None:
     """
     What arkime.on() calls. Must be called at startup, not from callbacks. Added in 7.0.
 
@@ -194,16 +194,18 @@ def detection(id: str, **attrs: Any) -> int:
             session (False to not add the detection.* fields to the session) and tag.
     """
     ...
-def detection_define(id: str, spec: str = "") -> int:
+def detection_define(id: str, spec: str = "", /) -> int:
     """
-    What arkime.detection() calls, spec is the attrs as "key:value;key:value". Added in 7.0.
+    What arkime.detection() calls, spec is the attrs as "key:value;key:value". Must be called at
+    startup, calling it from a callback raises RuntimeError. Added in 7.0.
     """
     ...
-def counter(name: str, window: int, max_keys: int = 0) -> int:
+def counter(name: str, window: int, max_keys: int = 0, /) -> int:
     """
     Define a counter that every packet thread and script shares, a key counts what was added
     in the last window seconds of packet time, the window slides a tenth of it at a time.
-    Must be called at startup, the same name returns the same counter.
+    Must be called at startup, calling it from a callback raises RuntimeError. The same name
+    returns the same counter.
     Added in 7.0.
 
     Args:

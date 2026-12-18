@@ -236,8 +236,11 @@ LOCAL gboolean arkime_detection_rule_build(ArkimeDetectionRule_t *rule, const ch
         } else if (strcmp(k, "reference") == 0) {
             reference = v;
         } else if (strcmp(k, "cve") == 0) {
+            // A tuning's set comes after the spec, the last one wins
+            g_strfreev(cves);
             cves = g_strsplit(v, ",", 0);
         } else if (strcmp(k, "mitre") == 0) {
+            g_strfreev(mitre);
             mitre = g_strsplit(v, ",", 0);
         } else if (strcmp(k, "scope") == 0) {
             rule->scope = 255;
@@ -515,6 +518,15 @@ int arkime_detection_define(const char *id, const char *spec)
 int arkime_detection_define_rules(const char *id, const char *spec, const ArkimeDetectionSource_t *src)
 {
     return arkime_detection_define_from(id, spec, src, TRUE);
+}
+/******************************************************************************/
+// Has tuning turned the rule off. A rules file's rule can share its detection, so raising it
+// doesn't check, a source like YARA whose rules each have their own checks before raising.
+gboolean arkime_detection_rule_disabled(int ruleNum)
+{
+    if (ruleNum < 0 || ruleNum >= ARKIME_THREAD_ATOMIC_LOAD(numRules))
+        return TRUE;
+    return ARKIME_THREAD_ATOMIC_LOAD(*arkime_detection_rule_slot(ruleNum))->disabled;
 }
 /******************************************************************************/
 // Main thread, around loading a file that may define detections
@@ -1623,7 +1635,9 @@ int arkime_counter_define(const char *name, int windowSeconds, int maxKeys)
     counter->maxValues = 10000;
     counter->keys = g_hash_table_new_full(arkime_counter_key_hash, arkime_counter_key_equal, g_free, arkime_counter_entry_free);
     ARKIME_LOCK_INIT(counter->lock);
-    const int id = numCounters++;
+    // Packet threads read numCounters without the lock, the counter is set up before it is counted
+    const int id = numCounters;
+    ARKIME_THREAD_ATOMIC_STORE(numCounters, id + 1);
     ARKIME_UNLOCK(counters);
     return id;
 }
@@ -1703,7 +1717,7 @@ LOCAL ArkimeCounterEntry_t *arkime_counter_entry(ArkimeCounter_t *counter, const
 // Add inc to key and return its count in the window
 uint32_t arkime_counter_add(int id, const ArkimeSession_t *session, const char *key, int keyLen, uint32_t inc)
 {
-    if (id < 0 || id >= numCounters)
+    if (id < 0 || id >= ARKIME_THREAD_ATOMIC_LOAD(numCounters))
         return 0;
     ArkimeCounter_t *counter = &counters[id];
     if (keyLen < 0)
@@ -1722,7 +1736,7 @@ uint32_t arkime_counter_add(int id, const ArkimeSession_t *session, const char *
 // counts in the bucket it was last added in.
 uint32_t arkime_counter_add_unique(int id, const ArkimeSession_t *session, const char *key, int keyLen, const char *value, int valueLen)
 {
-    if (id < 0 || id >= numCounters)
+    if (id < 0 || id >= ARKIME_THREAD_ATOMIC_LOAD(numCounters))
         return 0;
     ArkimeCounter_t *counter = &counters[id];
     if (keyLen < 0)

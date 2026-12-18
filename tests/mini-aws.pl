@@ -31,8 +31,11 @@
 #   DELETE /_auth_seen   -- reset it
 # Plus faults for multipart uploads, which stay until reset:
 #   PUT /_s3_fault?etag=VALUE     -- UploadPart answers with this ETag header (url encoded)
+#   PUT /_s3_fault?weak=1         -- UploadPart answers with a weak ETag, W/"md5"
 #   PUT /_s3_fault?complete=CODE  -- CompleteMultipartUpload answers CODE with an error and makes no
 #                                    object, 200 puts the error in the body the way S3 can
+#   PUT /_s3_fault?complete=CODE&completeFails=N -- only the first N complete requests fail
+# A complete whose part ETags aren't the parts' is refused with InvalidPart, as S3 does.
 #   GET /_s3_fault                -- {"etag":VALUE,"complete":CODE,"completed":count,"aborted":count}
 #   DELETE /_s3_fault             -- reset it
 
@@ -63,7 +66,7 @@ my $DISK_DIR = "/tmp/mini-aws";
 my %objects;
 
 # Faults for multipart uploads and counts of how uploads ended, see /_s3_fault
-my %s3_fault = (completed => 0, aborted => 0);
+my %s3_fault = (completed => 0, aborted => 0, completeTries => 0);
 
 # Multipart: $uploads{$uploadId} = { bucket => ..., key => ..., parts => { $partNum => { data => ..., etag => ... } } }
 my %uploads;
@@ -303,10 +306,12 @@ sub handle_request {
     }
 
     if ($uri eq '/_s3_fault') {
-        %s3_fault = (completed => 0, aborted => 0) if ($method eq 'DELETE');
+        %s3_fault = (completed => 0, aborted => 0, completeTries => 0) if ($method eq 'DELETE');
         if ($method eq 'PUT') {
             $s3_fault{etag} = url_decode($1) if ($query =~ /(?:^|&)etag=([^&]*)/);
             $s3_fault{complete} = $1 + 0 if ($query =~ /(?:^|&)complete=(\d+)/);
+            $s3_fault{completeFails} = $1 + 0 if ($query =~ /(?:^|&)completeFails=(\d+)/);
+            $s3_fault{weak} = 1 if ($query =~ /(?:^|&)weak=1/);
         }
         return build_response(200, 'OK', { 'Content-Type' => 'application/json' }, encode_json(\%s3_fault));
     }
@@ -524,6 +529,7 @@ sub upload_part {
     my $etag = '"' . md5_hex($body) . '"';
     $upload->{parts}{$partNum} = { data => $body, etag => $etag };
     $etag = $s3_fault{etag} if (defined $s3_fault{etag});
+    $etag = "W/$etag" if ($s3_fault{weak});
     return build_response(200, 'OK', { 'ETag' => $etag }, '');
 }
 
@@ -543,9 +549,18 @@ sub complete_multipart_upload {
     unless ($upload) {
         return send_s3_error_resp(404, "NoSuchUpload", "Upload $uploadId not found");
     }
-    if ($s3_fault{complete}) {
+    $s3_fault{completeTries}++;
+    if ($s3_fault{complete} && (!defined $s3_fault{completeFails} || $s3_fault{completeFails}-- > 0)) {
         my $code = $s3_fault{complete} == 200 ? "InternalError" : "InvalidPart";
         return send_s3_error_resp($s3_fault{complete}, $code, "Fault for upload $uploadId");
+    }
+    while ($body =~ m{<PartNumber>(\d+)</PartNumber><ETag>([^<]*)</ETag>}g) {
+        my ($partNum, $etag) = ($1, $2);
+        $etag =~ s/^"(.*)"$/$1/;
+        my $part = $upload->{parts}{$partNum};
+        if (!$part || $part->{etag} ne qq{"$etag"}) {
+            return send_s3_error_resp(400, "InvalidPart", "Part $partNum of upload $uploadId has a different ETag");
+        }
     }
     $s3_fault{completed}++;
     my $data = '';

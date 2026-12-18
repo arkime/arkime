@@ -37,3 +37,23 @@ rule YaraUsesPrivate
     condition:
         YaraPrivate
 }
+
+rule YaraCritical
+{
+    meta:
+        severity = "Critical"
+    strings:
+        $ok = "+OK"
+    condition:
+        $ok at 0
+}
+
+rule YaraNumberSeverity
+{
+    meta:
+        severity = 85
+    strings:
+        $ok = "+OK"
+    condition:
+        $ok at 0
+}

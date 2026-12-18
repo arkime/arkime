@@ -2382,11 +2382,13 @@ LOCAL int arkime_packet_frag_cmp(const void *keyv, const ArkimeFrags_t *element)
 LOCAL gboolean arkime_packet_save_drophash(gpointer UNUSED(user_data))
 {
     // Drops expire by packet time like arkime_drophash_should_drop does, so reading old pcaps
-    // expires them by the pcap's times
+    // expires them by the pcap's times. The thread furthest behind, one packet with a time far
+    // ahead mustn't expire every drop, keeping one longer only costs memory.
     uint32_t current = 0;
     for (int t = 0; t < config.packetThreads; t++) {
-        if ((uint32_t)arkimeThreadData[t].lastPacketSecs > current)
-            current = arkimeThreadData[t].lastPacketSecs;
+        const uint32_t secs = arkimeThreadData[t].lastPacketSecs;
+        if (secs && (current == 0 || secs < current))
+            current = secs;
     }
     arkime_drophash_expire(&packetDrop4, current);
     arkime_drophash_expire(&packetDrop6, current);
@@ -2481,6 +2483,45 @@ void arkime_packet_set_ethernet_cb(uint16_t type, ArkimePacketEnqueue_cb enqueue
         LOG("redefining existing callback type %u", type);
 
     ethernetCbs[type] = arkime_packet_set_enqueue_cb(enqueueCb);
+}
+/******************************************************************************/
+/* A script's packet callback can change the offsets after a decode set them, which
+ * the protocol's functions then use to read the packet. Check what they read is
+ * still inside it, like the decode did. */
+SUPPRESS_ALIGNMENT
+gboolean arkime_packet_offsets_valid(const ArkimePacket_t *packet)
+{
+    const uint32_t pktlen = packet->pktlen;
+    if ((uint32_t)packet->payloadOffset + packet->payloadLen > pktlen)
+        return FALSE;
+
+    if (packet->outerIpOffset && (uint32_t)packet->outerIpOffset + (packet->outerv6 ? 40 : 20) > pktlen)
+        return FALSE;
+
+    if (!packet->mProtocol)
+        return TRUE;
+
+    // The protocol reads the ip header and, for these, its own header at payloadOffset after it
+    const uint32_t ipEnd = (uint32_t)packet->ipOffset + (packet->v6 ? 40 : 20);
+    if (ipEnd > pktlen)
+        return FALSE;
+
+    uint32_t hdrLen = 0;
+    if (packet->mProtocol == mProtocolTcp) {
+        if (packet->payloadLen < 20)
+            return FALSE;
+        const struct tcphdr *tcphdr = (const struct tcphdr *)(packet->pkt + packet->payloadOffset);
+        hdrLen = 4 * tcphdr->th_off;
+        if (hdrLen < 20)
+            return FALSE;
+    } else if (packet->mProtocol == mProtocolUdp) {
+        hdrLen = 8;
+    } else if (packet->mProtocol == mProtocolSctp) {
+        hdrLen = 12;
+    } else {
+        return TRUE;
+    }
+    return packet->payloadOffset >= ipEnd && hdrLen <= packet->payloadLen;
 }
 /******************************************************************************/
 ArkimePacketRC arkime_packet_run_ip_cb(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len, uint16_t type, const char *str)

@@ -1087,16 +1087,62 @@ void arkime_http_set_header_cb(void *serverV, ArkimeHttpHeader_cb cb)
     server->headerCb                  = cb;
 }
 /******************************************************************************/
+LOCAL gboolean arkime_http_free_server_main(gpointer serverV)
+{
+    arkime_http_free_server(serverV);
+    return G_SOURCE_REMOVE;
+}
+/******************************************************************************/
 void arkime_http_free_server(void *serverV)
 {
     ArkimeHttpServer_t        *server = serverV;
 
+    // The main thread runs the server's transfers, so it is freed there, after what it is doing now
+    if (!arkime_is_main_thread()) {
+        g_idle_add(arkime_http_free_server_main, server);
+        return;
+    }
+
+    // A server already freed, like one a script freed twice
     ARKIME_LOCK(allServers);
-    g_ptr_array_remove_fast(allServers, server);
+    const gboolean found = allServers && g_ptr_array_remove_fast(allServers, server);
     ARKIME_UNLOCK(allServers);
+    if (!found) {
+        LOG("WARNING - Not freeing an http server that was already freed");
+        return;
+    }
 
     if (server->multiTimer) {
         g_source_remove(server->multiTimer);
+    }
+
+    // Requests still waiting to be sent use the server, they fail like one that couldn't connect
+    ArkimeHttpRequestHead_t waiting;
+    DLL_INIT(rqt_, &waiting);
+    ARKIME_LOCK(requests);
+    for (int r = 0; r <= PRIORITY_MAX; r++) {
+        ArkimeHttpRequest_t *request, *next;
+        DLL_FOREACH_REMOVABLE(rqt_, &requests[r], request, next) {
+            if (request->server != server)
+                continue;
+            DLL_REMOVE(rqt_, &requests[r], request);
+            DLL_PUSH_TAIL(rqt_, &waiting, request);
+            server->outstanding--;
+            server->outstandingPri[request->priority]--;
+        }
+    }
+    ARKIME_UNLOCK(requests);
+
+    ArkimeHttpRequest_t *request;
+    while (DLL_POP_HEAD(rqt_, &waiting, request)) {
+        if (request->func)
+            request->func(0, NULL, 0, request->uw);
+        if (request->dataOut)
+            ARKIME_SIZE_FREE("dataOut", request->dataOut);
+        if (request->headerList)
+            curl_slist_free_all(request->headerList);
+        curl_easy_cleanup(request->easy);
+        ARKIME_TYPE_FREE(ArkimeHttpRequest_t, request);
     }
 
     // Finish any still running requests

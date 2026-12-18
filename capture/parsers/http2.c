@@ -86,6 +86,7 @@ void http_common_event_request(ArkimeSession_t *session, const char *method, int
                                const char *host, int hostLen, const char *version, int num);
 void http_common_event_response(ArkimeSession_t *session, int status, const char *version, int num);
 void http_common_event_header(ArkimeSession_t *session, int isRes, const char *name, int nameLen, const char *value, int valueLen);
+uint32_t http_common_req_num(const void *uw);
 void http_common_event_done(ArkimeSession_t *session, int isRes, int status, int bodyLen, int num);
 void *http_common_multipart_start(int isRes, const char *contentType, int len);
 void http_common_multipart_feed(ArkimeSession_t *session, void *mp, int isRes, const char *data, int len);
@@ -309,7 +310,9 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
                 } else if (nv.namelen == 7 && memcmp(nv.name, ":status", 7) == 0) {
                     const int status = arkime_atoin((const char *)nv.value, nv.valuelen);
                     arkime_field_int_add(statuscodeField, session, status);
-                    arkime_session_confirm_protocol(session, "http2");
+                    // Only from the server, the side that didn't send the preface
+                    if (ARKIME_SESSION_CAN_REPLY(session, which, http2->which == -1 ? 0 : 1 << http2->which))
+                        arkime_session_confirm_protocol(session, "http2");
                     isRes = 1;
                     if (stream) {
                         stream->blockSide = 2;
@@ -694,12 +697,16 @@ LOCAL int http2_upgrade_sub(ArkimeSession_t *session, void *uw, const uint8_t *d
     HTTP2Info_t            *http2          = ARKIME_TYPE_ALLOC0(HTTP2Info_t);
     http2->which = -1;
 
+    // Read before the replace frees the http parser's state
+    const uint32_t reqNum = MAX(http_common_req_num(uw), 1);
+
     if (!arkime_parsers_replace(session, uw, http2_parse, http2, http2_free, http2_save))
         return 0;
 
     // Stream 1 answers the http/1 request that asked for the upgrade, which sent its events
+    // with its number among the session's requests, later streams count on from it
     const int spos = http2_spos_get(http2, 1, TRUE);
-    http2->streams[spos].num = http2->reqNum = 1;
+    http2->streams[spos].num = http2->reqNum = reqNum;
     http2->streams[spos].reqWhich = (which ^ 1) + 1;
     http2->streams[spos].ended = 1 << (which ^ 1);
 

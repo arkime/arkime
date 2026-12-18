@@ -41,8 +41,18 @@ def certificate(session, subject_cn, issuer_cn, notbefore, notafter, self_signed
     arkime_session.detect(session, CERT, "Certificate %s" % subject_cn, {"issuer": issuer_cn, "ca": bool(ca), "subjects": n}, subject_cn)
 
 
+def made_late(func, *args):
+    try:
+        func(*args)
+        return True
+    except RuntimeError:
+        return False
+
+
 @arkime.on("session.close")
 def close(session, state):
     n = arkime_session.count(session, COUNTS, "closes")
-    arkime_session.add_string(session, FIELD, "close %s %d" % (state, n))
+    # Counters and rules can only be made while the script loads
+    late = made_late(arkime.counter, "test.py-late", 60) or made_late(arkime.detection_define, "test.py-late", "name:Late")
+    arkime_session.add_string(session, FIELD, "close %s %d late=%s" % (state, n, "true" if late else "false"))
     arkime_session.detect(session, CLOSE, evidence={"closes": n})

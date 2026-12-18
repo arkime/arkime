@@ -1275,7 +1275,8 @@ LOCAL void molua_evidence_value(lua_State *L, ArkimeDetectionEvidence_t *ev, con
     }
     case LUA_TTABLE: {
         const int    t = lua_gettop(L);
-        const int    n = MIN(luaL_len(L, t), 64);
+        // A __len can return anything, a negative count would pop the caller's stack
+        const int    n = CLAMP(luaL_len(L, t), 0, 64);
         gboolean     ints = n > 0;
         for (int i = 1; i <= n; i++) {
             lua_geti(L, t, i);

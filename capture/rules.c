@@ -115,7 +115,14 @@ typedef struct {
 } ArkimeRulesDefer_t;
 
 #define ARKIME_RULES_DEFER_MIN 32
-LOCAL void arkime_rules_defer_build(int pos);
+
+// While building the deferred rules, the fields each rule was moved out of the values of,
+// and the fields whose values it must stay in because a deferral finds it by them
+typedef struct {
+    GHashTable *removed;    // rule -> GArray of int
+    GHashTable *relied;     // rule -> GArray of int
+} ArkimeRulesDeferState_t;
+LOCAL void arkime_rules_defer_build(int pos, ArkimeRulesDeferState_t *state);
 
 typedef struct {
     GHashTable            *fieldsHash[ARKIME_FIELDS_MAX];
@@ -808,8 +815,11 @@ LOCAL void arkime_rules_parser_load_rule(char *filename, YamlNode_t *parent, gbo
                 g_string_append_printf(spec, "%s%s:%s", spec->len ? ";" : "", node->key, node->value);
             }
         }
-        if (!named)
+        if (!named) {
+            if (strchr(name, ';'))
+                CONFIGEXIT("%s: rule '%s' names its detection, so it can't have a ;, give the detection a name with detect: name", filename, name);
             g_string_append_printf(spec, "%sname:%s", spec->len ? ";" : "", name);
+        }
         ruleId = g_strdup(id ? id : name);
         if (!id) {
             for (char *c = ruleId; *c; c++) {
@@ -1244,12 +1254,17 @@ LOCAL void arkime_rules_load_complete()
     for (int i = 0; i < 3; i++)
         loading.guards[guardTypes[i]] = arkime_rules_guards_build(loading.rules[guardTypes[i]]);
 
+    ArkimeRulesDeferState_t deferState;
+    deferState.removed = g_hash_table_new_full(NULL, NULL, NULL, (GDestroyNotify)g_array_unref);
+    deferState.relied = g_hash_table_new_full(NULL, NULL, NULL, (GDestroyNotify)g_array_unref);
     for (int pos = 0; pos < ARKIME_FIELDS_MAX; pos++) {
         if (loading.fieldsMatch[pos] && !ARKIME_FIELD_TYPE_IS_INT(config.fields[pos]->type))
             loading.fieldsLits[pos] = arkime_rules_lits_build(loading.fieldsMatch[pos]);
         if (loading.fieldsHash[pos] && ARKIME_FIELD_TYPE_IS_STR(config.fields[pos]->type))
-            arkime_rules_defer_build(pos);
+            arkime_rules_defer_build(pos, &deferState);
     }
+    g_hash_table_destroy(deferState.removed);
+    g_hash_table_destroy(deferState.relied);
 
     ArkimeRulesInfo_t *next = ARKIME_TYPE_ALLOC(ArkimeRulesInfo_t);
     memcpy(next, &loading, sizeof(loading));
@@ -1282,8 +1297,34 @@ LOCAL void arkime_rules_defer_free(ArkimeRulesDefer_t *defer)
     g_free(defer);
 }
 /******************************************************************************/
-// A string field the rule requires and only triggers on values of, other than pos, -1 for none
-LOCAL int arkime_rules_defer_field(const ArkimeRule_t *rule, int pos)
+/******************************************************************************/
+LOCAL gboolean arkime_rules_defer_has(GHashTable *hash, const ArkimeRule_t *rule, int f)
+{
+    const GArray *fields = g_hash_table_lookup(hash, rule);
+    if (!fields)
+        return FALSE;
+    for (guint i = 0; i < fields->len; i++) {
+        if (g_array_index(fields, int, i) == f)
+            return TRUE;
+    }
+    return FALSE;
+}
+/******************************************************************************/
+LOCAL void arkime_rules_defer_mark(GHashTable *hash, const ArkimeRule_t *rule, int f)
+{
+    if (arkime_rules_defer_has(hash, rule, f))
+        return;
+    GArray *fields = g_hash_table_lookup(hash, rule);
+    if (!fields) {
+        fields = g_array_new(FALSE, FALSE, sizeof(int));
+        g_hash_table_insert(hash, (gpointer)rule, fields);
+    }
+    g_array_append_val(fields, f);
+}
+/******************************************************************************/
+// A string field the rule requires and only triggers on values of, other than pos, -1 for none.
+// Not one the rule was already moved out of the values of, it wouldn't be found by them.
+LOCAL int arkime_rules_defer_field(const ArkimeRule_t *rule, int pos, const ArkimeRulesDeferState_t *state)
 {
     const ArkimeRulesV2Trigger_t *triggers;
     const int num = arkime_rulesv2_triggers(rule->prog, &triggers);
@@ -1291,7 +1332,8 @@ LOCAL int arkime_rules_defer_field(const ArkimeRule_t *rule, int pos)
     const int nrequired = arkime_rulesv2_required(rule->prog, &required);
     for (int q = 0; q < nrequired; q++) {
         const int f = required[q];
-        if (f == pos || !ARKIME_FIELD_TYPE_IS_STR(config.fields[f]->type) || (f >= config.minInternalField && !config.fields[f]->getCb))
+        if (f == pos || !ARKIME_FIELD_TYPE_IS_STR(config.fields[f]->type) || (f >= config.minInternalField && !config.fields[f]->getCb) ||
+            arkime_rules_defer_has(state->removed, rule, f))
             continue;
         gboolean ok = FALSE;
         for (int u = 0; u < num; u++) {
@@ -1354,7 +1396,7 @@ LOCAL gboolean arkime_rules_defer_early(ArkimeRulesDefer_t *defer, ArkimeRule_t 
 }
 /******************************************************************************/
 // Move the rules of values many rules share that can be found another way
-LOCAL void arkime_rules_defer_build(int pos)
+LOCAL void arkime_rules_defer_build(int pos, ArkimeRulesDeferState_t *state)
 {
     GHashTableIter iter;
     const char    *key;
@@ -1370,17 +1412,27 @@ LOCAL void arkime_rules_defer_build(int pos)
         guint o = 0;
         for (guint r = 0; r < rules->len; r++) {
             ArkimeRule_t *rule = g_ptr_array_index(rules, r);
-            const int f = rule->prog ? arkime_rules_defer_field(rule, pos) : -1;
+            // An earlier deferral finds this rule by the values of pos, so it stays
+            if (!rule->prog || arkime_rules_defer_has(state->relied, rule, pos)) {
+                g_ptr_array_index(rules, o++) = rule;
+                continue;
+            }
+            const int f = arkime_rules_defer_field(rule, pos, state);
             int i = 0;
             if (f >= 0) {
                 for (i = 0; i < defer->nfields && defer->fields[i] != f; i++);
                 if (i == defer->nfields && i < (int)G_N_ELEMENTS(defer->fields))
                     defer->fields[defer->nfields++] = f;
             }
-            if (f >= 0 && i < defer->nfields)
+            if (f >= 0 && i < defer->nfields) {
                 g_hash_table_add(defer->rules, rule);
-            else if (!rule->prog || !arkime_rules_defer_early(defer, rule, TRUE))
+                arkime_rules_defer_mark(state->removed, rule, pos);
+                arkime_rules_defer_mark(state->relied, rule, f);
+            } else if (arkime_rules_defer_early(defer, rule, TRUE)) {
+                arkime_rules_defer_mark(state->removed, rule, pos);
+            } else {
                 g_ptr_array_index(rules, o++) = rule;
+            }
         }
         g_ptr_array_set_size(rules, o);
 
@@ -2346,12 +2398,10 @@ LOCAL YamlNode_t *arkime_sigma_convert(const char *filename, YamlNode_t *doc, ch
     }
 
     if (!sigma.error) {
+        // Fully compiled, a rule too large or complex to compile is skipped like one that can't convert
         char *perror = NULL;
-        ArkimeRulesV2Node_t *root = arkime_rulesv2_parse(expression->str, ARKIME_RULE_TYPE_BEFORE_SAVE, &perror);
-        if (root)
-            arkime_rulesv2_free(root);
-        else {
-            arkime_sigma_fail(&sigma, "its expression '%s' doesn't parse: %s", expression->str, perror);
+        if (!arkime_rulesv2_compiles(ARKIME_RULE_TYPE_BEFORE_SAVE, expression->str, &perror)) {
+            arkime_sigma_fail(&sigma, "its expression '%s' doesn't compile: %s", expression->str, perror);
             g_free(perror);
         }
     }

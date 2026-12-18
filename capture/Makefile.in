@@ -113,7 +113,8 @@ check:
 	(cd plugins; $(MAKE) check)
 
 distclean realclean clean:
-	rm -f *.o arkime-capture capture */*.o */*.so ../tests/plugins/*.so
+	rm -f *.o arkime-capture capture */*.o */*.so */*/*.so ../tests/plugins/*.so ../tests/detections/*.so
+	rm -rf */*.so.dSYM */*/*.so.dSYM ../tests/plugins/*.so.dSYM ../tests/detections/*.so.dSYM
 
 cppcheck:
 	cppcheck --check-level=exhaustive --suppress=toomanyconfigs --suppress=normalCheckLevelMaxBranches --suppress=constParameterCallback --suppress=nullPointerOutOfMemory --suppress=nullPointerArithmeticOutOfMemory -q --enable=all --disable=missingInclude --std=c99 -I. -Ithirdparty $(INCLUDE_OTHER) *.c plugins/*.c plugins/*/*.c parsers/*.c detections/samples/*.c

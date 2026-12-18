@@ -5329,6 +5329,13 @@ LOCAL gboolean rv2_re_seq(RV2RegexLit_t *l, int s, int e)
                     if (!end)
                         return FALSE;
                     next = end - re + 1;
+                } else if (d == 'g' || d == 'k') {
+                    // \g1, \g-1, \k<name>, \k'name' and the like, a reference to a group
+                    return FALSE;
+                } else if (g_ascii_isdigit(d)) {
+                    // An octal escape or a backreference, all its digits are part of it
+                    while (next < e && g_ascii_isdigit(re[next]))
+                        next++;
                 } else if (d == 'x') {
                     for (int h = 0; h < 2 && next < e && g_ascii_isxdigit(re[next]); h++)
                         next++;
@@ -5479,7 +5486,8 @@ LOCAL void rv2_trigger_match(GArray *triggers, const ArkimeRulesV2Node_t *node, 
 any:
     for (guint t = 0; t < values->len; t++) {
         const ArkimeRulesV2Trigger_t *trigger = &g_array_index(values, ArkimeRulesV2Trigger_t, t);
-        if (trigger->kind == ARKIME_RULESV2_TRIGGER_CIDR || trigger->nocase)
+        // nocase shares the union with imax, only string kinds have it
+        if (trigger->kind >= ARKIME_RULESV2_TRIGGER_STR && (trigger->kind == ARKIME_RULESV2_TRIGGER_CIDR || trigger->nocase))
             g_free(trigger->str);
     }
     g_array_free(values, TRUE);
@@ -5858,11 +5866,12 @@ LOCAL void rv2_print_triggers(const char *label, const ArkimeRulesV2Trigger_t *t
 /******************************************************************************/
 /* Shared backend for expressions and fields: rules, takes ownership of
  * the checked tree. source is what the tree's spans point into. */
+// errorOut set returns NULL with the error instead of exiting, and logs nothing
 LOCAL ArkimeRulesV2Prog_t *rv2_compile_tree(const char *filename, const char *ruleName, int ruleType, const char *source,
-                                            ArkimeRulesV2Node_t *root, gboolean wantTriggers, const char *label)
+                                            ArkimeRulesV2Node_t *root, gboolean wantTriggers, const char *label, char **errorOut)
 {
     GString *ast = NULL;
-    if (config.debug > 1) {
+    if (config.debug > 1 && !errorOut) {
         ast = g_string_new(NULL);
         arkime_rulesv2_print(root, ast);
     }
@@ -5880,7 +5889,7 @@ LOCAL ArkimeRulesV2Prog_t *rv2_compile_tree(const char *filename, const char *ru
         g_string_append(ast, "\noptimized: ");
         arkime_rulesv2_print(root, ast);
     }
-    if (root->type == RV2_NODE_BOOL && ruleType != ARKIME_RULE_TYPE_FIELD_SET)
+    if (root->type == RV2_NODE_BOOL && ruleType != ARKIME_RULE_TYPE_FIELD_SET && !errorOut)
         LOG("WARNING - %s: rule '%s' %s is always %s", filename, ruleName, label, root->i ? "true" : "false");
 
     RV2Gen_t gen;
@@ -5932,10 +5941,22 @@ LOCAL ArkimeRulesV2Prog_t *rv2_compile_tree(const char *filename, const char *ru
     }
     arkime_rulesv2_free(root);
 
+    if (p.error && errorOut) {
+        *errorOut = rv2_format_error(&p);
+        g_free(p.error);
+        arkime_rulesv2_prog_free(prog);
+        return NULL;
+    }
     if (p.error)
         CONFIGEXIT("%s: rule '%s' %s error: %s", filename, ruleName, label, rv2_format_error(&p));
 
     char *error = rv2_verify(prog);
+    if (error && errorOut) {
+        *errorOut = g_strdup_printf("internal error, program failed verification: %s", error);
+        g_free(error);
+        arkime_rulesv2_prog_free(prog);
+        return NULL;
+    }
     if (error)
         CONFIGEXIT("%s: rule '%s' internal error, %s program failed verification: %s", filename, ruleName, label, error);
 
@@ -5997,7 +6018,22 @@ ArkimeRulesV2Prog_t *arkime_rulesv2_compile(const char *filename, const char *ru
     if (!root)
         CONFIGEXIT("%s: rule '%s' expression error: %s", filename, ruleName, error);
 
-    return rv2_compile_tree(filename, ruleName, ruleType, expression, root, ruleType == ARKIME_RULE_TYPE_FIELD_SET, "expression");
+    return rv2_compile_tree(filename, ruleName, ruleType, expression, root, ruleType == ARKIME_RULE_TYPE_FIELD_SET, "expression", NULL);
+}
+/******************************************************************************/
+// Whether the expression compiles, the error when it doesn't, which the caller frees
+gboolean arkime_rulesv2_compiles(int ruleType, const char *expression, char **error)
+{
+    *error = NULL;
+    ArkimeRulesV2Node_t *root = arkime_rulesv2_parse(expression, ruleType, error);
+    if (!root)
+        return FALSE;
+
+    ArkimeRulesV2Prog_t *prog = rv2_compile_tree("", "", ruleType, expression, root, ruleType == ARKIME_RULE_TYPE_FIELD_SET, "expression", error);
+    if (!prog)
+        return FALSE;
+    arkime_rulesv2_prog_free(prog);
+    return TRUE;
 }
 /******************************************************************************/
 /* fields: rules, built directly as a tree since their values are literal, foo*
@@ -6126,7 +6162,7 @@ ArkimeRulesV2Prog_t *arkime_rulesv2_fields_compile(ArkimeRulesV2Fields_t *builde
         match->end = source->len;
     }
 
-    ArkimeRulesV2Prog_t *prog = rv2_compile_tree(filename, ruleName, ruleType, source->str, root, FALSE, "fields");
+    ArkimeRulesV2Prog_t *prog = rv2_compile_tree(filename, ruleName, ruleType, source->str, root, FALSE, "fields", NULL);
     g_string_free(source, TRUE);
     return prog;
 }

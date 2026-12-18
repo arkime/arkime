@@ -113,6 +113,9 @@ LOCAL BSB       detBSB;
 LOCAL int       detOps;
 LOCAL GQueue    detQueue = G_QUEUE_INIT;
 LOCAL gboolean  detInFlight;
+// Detection bulks sent at best priority, which the best queue length leaves out. Counted after
+// http counts them and uncounted before it does, so it is never more than http has.
+LOCAL int       detBestOutstanding;
 LOCAL ARKIME_LOCK_DEFINE(det);
 
 LOCAL void arkime_db_es_det_next();
@@ -133,6 +136,7 @@ LOCAL void arkime_db_es_det_close()
 LOCAL void arkime_db_es_det_cb(int code, uint8_t *data, int data_len, gpointer uw)
 {
     ArkimeDbEsDetBulk_t *bulk = uw;
+    ARKIME_THREAD_DECR(detBestOutstanding);
 
     // No answer, too many requests or a server error is tried again on the next tick, first in line
     // so a create still gets there before its updates
@@ -177,8 +181,10 @@ LOCAL void arkime_db_es_det_next()
         char *send = arkime_http_get_buffer(bulk->len);
         memcpy(send, bulk->buf, bulk->len);
         const gboolean dropped = arkime_http_schedule(clusterServer, "POST", "/_bulk", 6, send, bulk->len, NULL, ARKIME_HTTP_PRIORITY_BEST, arkime_db_es_det_cb, bulk);
-        if (!dropped)
+        if (!dropped) {
+            ARKIME_THREAD_INCR(detBestOutstanding);
             return;
+        }
         arkime_http_free_buffer(bulk->buf);
         ARKIME_TYPE_FREE(ArkimeDbEsDetBulk_t, bulk);
         ARKIME_LOCK(det);
@@ -730,9 +736,10 @@ LOCAL gboolean arkime_db_es_file_exists(const char *node, const char *filename, 
     return TRUE;
 }
 /******************************************************************************/
+// What a file create waits on, detections aren't needed for it and would stall offline reading
 LOCAL int arkime_db_es_queue_length_best()
 {
-    return arkime_http_queue_length_best(clusterServer);
+    return MAX(arkime_http_queue_length_best(clusterServer) - ARKIME_THREAD_ATOMIC_LOAD(detBestOutstanding), 0);
 }
 /******************************************************************************/
 LOCAL int arkime_db_es_queue_length()

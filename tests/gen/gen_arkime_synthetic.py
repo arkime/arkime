@@ -10032,6 +10032,54 @@ def sec_ssh_kexinit_repeat():
     return _records_step(pkts, 1766300000.0, 0.01)
 
 
+def sec_confirm_wrong_side():
+    # Sessions where the client sends what only a server sends and the server says nothing, the
+    # handshake shows which side is which, so none confirms its protocol (Ethernet linktype,
+    # 10.9.206.x - 10.9.211.x):
+    #   1. 10.9.206.1:50600 -> :25 an SMTP banner and a 250 reply. Expect smtp, not confirmed
+    #   2. 10.9.207.1:50601 -> :445 an SMB2 NEGOTIATE response. Expect smb, not confirmed
+    #   3. 10.9.208.1:50602 -> :1433 a TDS tabular response. Expect tds, not confirmed
+    #   4. 10.9.209.1:50603 -> :443 an SSLv2 ServerHello. Expect tls, not confirmed
+    #   5. 10.9.210.1:50604 -> :80 the HTTP/2 preface, then HEADERS with :status 200. Expect http2,
+    #      not confirmed
+    # And a server's reply chain, which is read as replies:
+    #   6. 10.9.211.1:50605 -> :445 an SMB1 NEGOTIATE request, answered by a SESSION_SETUP_ANDX
+    #      reply chained to a TREE_CONNECT_ANDX reply. Expect smb confirmed and no share, the tree
+    #      connect reply names no share
+    TS_START = 1700090000.0
+
+    smb2_rsp = _smb2_header(0, 1) + struct.pack('<HHHH', 65, 1, 0x0311, 0) + bytes(56)
+    done = bytes([0xfd]) + struct.pack('<HHQ', 0, 0, 0)
+    tds_rsp = bytes([0x04, 0x01]) + struct.pack('>H', 8 + len(done)) + bytes([0, 0, 1, 0]) + done
+    hello = struct.pack('>BBBHHHH', 4, 1, 0, 0x0002, 0, 0, 16) + bytes(range(0x40, 0x50))
+    h2 = (b'PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n' + struct.pack('>I', 0)[1:] + b'\x04\x00' + struct.pack('>I', 0) +
+          struct.pack('>I', 1)[1:] + b'\x01\x05' + struct.pack('>I', 1) + b'\x88')
+
+    # SESSION_SETUP_ANDX reply, 3 words, chained at 32 + 9 + 2 + bytes to the TREE_CONNECT_ANDX reply
+    native = '\0'.encode('utf-16-le') + 'Unix\0'.encode('utf-16-le') + 'Samba\0'.encode('utf-16-le')
+    setup_len = 1 + 6 + 2 + len(native)
+    tree_offset = 32 + setup_len + (setup_len % 2)
+    setup = struct.pack('<BBBHH', 3, 0x75, 0, tree_offset, 0) + struct.pack('<H', len(native)) + native
+    setup += bytes(tree_offset - 32 - len(setup))
+    # A low ByteCount byte of 2 is a password length when read as a request
+    tree_bytes = b'IPC\x00' + 'REPLY-NOT-A-SHARE\0'.encode('utf-16-le')
+    tree_bytes += bytes(0x102 - len(tree_bytes))
+    tree = struct.pack('<BBBHH', 3, 0xff, 0, 0, 1) + struct.pack('<H', len(tree_bytes)) + tree_bytes
+    reply_hdr = b'\xffSMB' + struct.pack('<BIBHH8sHHHHH', 0x73, 0, 0x98, 0xc803, 0, bytes(8), 0, 0xffff, 1, 100, 1)
+    neg_req = _smb1_header(0x72) + struct.pack('<BH', 0, 12) + b'\x02NT LM 0.12\x00'
+
+    out = b''
+    for n, (port, segments) in enumerate([
+            (25, [('c', b'220 mail.example ESMTP ready\r\n250 ok\r\n')]),
+            (445, [('c', _nbss(smb2_rsp))]),
+            (1433, [('c', tds_rsp)]),
+            (443, [('c', struct.pack('>H', 0x8000 | len(hello)) + hello)]),
+            (80, [('c', h2)]),
+            (445, [('c', _nbss(neg_req)), ('s', _nbss(reply_hdr + setup + tree))])]):
+        out += _tcp_session('10.9.%d.1' % (206 + n), '10.9.%d.2' % (206 + n), 50600 + n, port, TS_START + n * 10, segments)
+    return out
+
+
 def _after(blob, tmax):
     # Shift a section's records so they start after tmax, keeping their relative spacing.
     # Sections were written with independent clocks; without this the file runs backwards in
@@ -10155,6 +10203,7 @@ def main():
         sec_ntp_odd(),
         sec_ntp_ms_sntp(),
         sec_ntp_v5(),
+        sec_confirm_wrong_side(),
     ]:
         if isinstance(blob, float):
             # A section moved to another pcap, keep the time it took so the sections after it don't move

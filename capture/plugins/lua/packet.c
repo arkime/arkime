@@ -12,12 +12,15 @@ typedef struct {
     ArkimePacket_t      *packet;
     const uint8_t       *data;
     int                  len;
+    gboolean             taken;     // A run_*_cb returned DONT_PROCESS_OR_FREE, capture owns the packet now
 } MP_t;
 
 /******************************************************************************/
 LOCAL MP_t *checkArkimePacket(lua_State *L, int index)
 {
     MP_t *mp = (MP_t *)luaL_checkudata(L, index, "ArkimePacket");
+    if (mp->taken)
+        luaL_error(L, "ArkimePacket was taken by capture, a run_ethernet_cb or run_ip_cb returned DONT_PROCESS_OR_FREE");
     if (!mp->packet)
         luaL_error(L, "ArkimePacket is only valid inside the packet callback");
     return mp;
@@ -50,6 +53,7 @@ LOCAL ArkimePacketRC molua_packet_cb(ArkimePacketBatch_t *batch, ArkimePacket_t 
     mp->packet = packet;
     mp->data = data;
     mp->len = len;
+    mp->taken = FALSE;
     luaL_getmetatable(L, "ArkimePacket");
     lua_setmetatable(L, -2);
 
@@ -68,9 +72,16 @@ LOCAL ArkimePacketRC molua_packet_cb(ArkimePacketBatch_t *batch, ArkimePacket_t 
             rc = ARKIME_PACKET_DO_PROCESS;
     }
 
-    // What the callback set is about to be used to read the packet
-    if (rc == ARKIME_PACKET_DO_PROCESS && packet->payloadOffset + packet->payloadLen > packet->pktlen) {
-        LOG_RATE(60, "ERROR - lua packet callback %s left a payload of %u bytes at %u in a %u byte packet, marking corrupt", (char *)cbuw, packet->payloadLen, packet->payloadOffset, packet->pktlen);
+    if (mp->taken) {
+        // A nested run gave the packet to capture, like a fragment, whatever the script returned
+        rc = ARKIME_PACKET_DONT_PROCESS_OR_FREE;
+    } else if (rc == ARKIME_PACKET_DONT_PROCESS_OR_FREE) {
+        // Nothing took the packet, so it still has to be freed
+        LOG_RATE(60, "ERROR - lua packet callback %s returned DONT_PROCESS_OR_FREE for a packet no run_ethernet_cb or run_ip_cb took, using DONT_PROCESS", (char *)cbuw);
+        rc = ARKIME_PACKET_DONT_PROCESS;
+    } else if (rc == ARKIME_PACKET_DO_PROCESS && !arkime_packet_offsets_valid(packet)) {
+        // What the callback set is about to be used to read the packet
+        LOG_RATE(60, "ERROR - lua packet callback %s left the packet's offsets outside of its %u bytes, marking corrupt", (char *)cbuw, packet->pktlen);
         rc = ARKIME_PACKET_CORRUPT;
     }
 
@@ -126,7 +137,7 @@ LOCAL int MP_run_cb(lua_State *L, gboolean ethernet)
         return luaL_error(L, "usage: <packet> <offset> <type> <description>");
     }
 
-    const MP_t *mp = checkArkimePacket(L, 1);
+    MP_t *mp = checkArkimePacket(L, 1);
     lua_Integer offset = lua_tointeger(L, 2);
     if (offset < 0 || offset > mp->len) {
         return luaL_error(L, "offset is outside of the packet data");
@@ -137,6 +148,10 @@ LOCAL int MP_run_cb(lua_State *L, gboolean ethernet)
         rc = arkime_packet_run_ethernet_cb(mp->batch, mp->packet, mp->data + offset, mp->len - offset, lua_tointeger(L, 3), lua_tostring(L, 4));
     else
         rc = arkime_packet_run_ip_cb(mp->batch, mp->packet, mp->data + offset, mp->len - offset, lua_tointeger(L, 3), lua_tostring(L, 4));
+
+    // Capture has the packet now, it may already be freed or on another thread
+    if (rc == ARKIME_PACKET_DONT_PROCESS_OR_FREE)
+        mp->taken = TRUE;
 
     lua_pushinteger(L, rc);
     return 1;

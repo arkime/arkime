@@ -123,7 +123,8 @@ LOCAL int arkime_yara_define(const YR_RULE *rule)
             else if (strcmp(k, "mitre") == 0)
                 mitre = meta->string;
         } else if (meta->type == META_TYPE_INTEGER) {
-            if (strcmp(k, "score") == 0)
+            // A number for severity is a score in public rule sets
+            if (strcmp(k, "score") == 0 || (strcmp(k, "severity") == 0 && score < 0))
                 score = meta->integer;
             else if (strcmp(k, "sid") == 0)
                 sid = meta->integer;
@@ -132,7 +133,18 @@ LOCAL int arkime_yara_define(const YR_RULE *rule)
         }
     }
 
-    if (!severity || (strcmp(severity, "high") && strcmp(severity, "medium") && strcmp(severity, "low") && strcmp(severity, "info"))) {
+    // Any case, critical is high, anything else uses the score
+    static const char *severities[] = {"high", "medium", "low", "info"};
+    const char *known = NULL;
+    for (int i = 0; severity && i < (int)ARRAY_LEN(severities); i++) {
+        if (g_ascii_strcasecmp(severity, severities[i]) == 0)
+            known = severities[i];
+    }
+    if (severity && g_ascii_strcasecmp(severity, "critical") == 0)
+        known = "high";
+    severity = known;
+
+    if (!severity) {
         if (score >= 80)
             severity = "high";
         else if (score >= 60)
@@ -219,6 +231,10 @@ void arkime_yara_init()
 // The matched strings are the evidence, each one's first match
 LOCAL void arkime_yara_detection(YR_SCAN_CONTEXT *context, YR_RULE *rule, const ArkimeYaraScan_t *scan, int r)
 {
+    // Tuning can turn a YARA rule's detection off, the match still tags the session
+    if (arkime_detection_rule_disabled(r))
+        return;
+
 #define ARKIME_YARA_MAX_EVIDENCE 10
     const char *names[ARKIME_YARA_MAX_EVIDENCE];
     int         nameLens[ARKIME_YARA_MAX_EVIDENCE];

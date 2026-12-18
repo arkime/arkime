@@ -65,6 +65,9 @@ typedef struct {
     uint16_t           andxOffset[2];
     char              *dialects[MAX_SMB1_DIALECTS];
     uint8_t            dialectsLen;
+    uint8_t            requestSides; // the sides that have sent a request, the client
+    uint8_t            replySides;   // the sides whose current SMB1 message is a reply
+    uint32_t           status[2];    // the current SMB1 reply's status
 } SMBInfo_t;
 
 // States
@@ -104,6 +107,23 @@ typedef struct {
 #define SMB2_FLAGS_SERVER_TO_REDIR 0x00000001
 #define SMB2_FLAGS_RELATED         0x00000004
 
+/******************************************************************************/
+// The sides that started with a NetBIOS session request
+LOCAL int smb_netbios_requests(const ArkimeSession_t *session)
+{
+    int sides = 0;
+    for (int w = 0; w < 2; w++) {
+        if (session->firstBytesLen[w] >= 1 && (uint8_t)session->firstBytes[w][0] == 0x81)
+            sides |= 1 << w;
+    }
+    return sides;
+}
+/******************************************************************************/
+// Is this side the server, a client can send what looks like a reply too
+LOCAL gboolean smb_is_server(const ArkimeSession_t *session, const SMBInfo_t *smb, int which)
+{
+    return ARKIME_SESSION_CAN_REPLY(session, which, smb->requestSides);
+}
 /******************************************************************************/
 // A tree connect waiting for its reply, and whether it named IPC$
 LOCAL void smb_tree_connect(SMBInfo_t *smb, uint64_t mid, gboolean ipc)
@@ -407,6 +427,34 @@ LOCAL char smb1_request_state(const SMBInfo_t *smb, uint8_t cmd, int which)
     }
 }
 /******************************************************************************/
+// The state for an SMB1 reply, pipe replies are read and file reads stepped over. A chained
+// AndX reply that isn't read is stepped over to the one after it.
+LOCAL char smb1_reply_state(const SMBInfo_t *smb, uint8_t cmd, uint32_t status, int which, gboolean chained)
+{
+    const gboolean ok = status == 0 || status == 0x80000005;
+    switch (cmd) {
+    case 0x72:
+        return SMB1_NEGOTIATE_RSP;
+    case 0x73:
+        return SMB1_SETUP_ANDX;
+    case 0x25:
+        return ok && smb_tree_writes(smb, which) ? SMB1_TRANSACTION_RSP : SMB_SKIP;
+    case 0x2e:
+        if (ok && smb_tree_writes(smb, which))
+            return SMB1_READ_ANDX_RSP;
+        return chained ? SMB1_ANDX_SKIP : SMB_SKIP;
+    case 0x24: // LOCKING_ANDX
+    case 0x2d: // OPEN_ANDX
+    case 0x2f: // WRITE_ANDX
+    case 0x74: // LOGOFF_ANDX
+    case 0x75: // TREE_CONNECT_ANDX
+    case 0xa2: // NT_CREATE_ANDX
+        return chained ? SMB1_ANDX_SKIP : SMB_SKIP;
+    default:
+        return SMB_SKIP;
+    }
+}
+/******************************************************************************/
 // An AndX block names the next command and its offset from the SMB header, limit this
 // block to the bytes before it and queue the next one
 LOCAL void smb1_andx_next(SMBInfo_t *smb, const BSB *bsb, uint32_t *remlen, int which)
@@ -422,19 +470,28 @@ LOCAL void smb1_andx_next(SMBInfo_t *smb, const BSB *bsb, uint32_t *remlen, int 
         return;
 
     smb->nextRemlen[which] = *remlen - (offset - smb->andxOffset[which]);
-    smb->nextState[which] = smb1_request_state(smb, cmd, which);
+    // A reply's chain holds replies, they aren't parsed as requests
+    if (smb->replySides & (1 << which))
+        smb->nextState[which] = smb1_reply_state(smb, cmd, smb->status[which], which, TRUE);
+    else
+        smb->nextState[which] = smb1_request_state(smb, cmd, which);
     *remlen = offset - smb->andxOffset[which];
     smb->andxOffset[which] = offset;
 }
 /******************************************************************************/
-// Each pipe keeps the DCE/RPC contexts it bound
-LOCAL void **smb_pipe_dcerpc(SMBInfo_t *smb, uint64_t fid)
+// Each pipe keeps the DCE/RPC contexts it bound. Only a pipe that carries DCE/RPC gets one,
+// other pipe writes would push out the pipes that do.
+LOCAL void **smb_pipe_dcerpc(SMBInfo_t *smb, uint64_t fid, const uint8_t *data)
 {
     int i;
     for (i = 0; i < smb->pipesNum; i++) {
         if (smb->pipes[i].fid == fid)
             return &smb->pipes[i].dcerpc;
     }
+
+    // request, bind and alter_context
+    if (data[0] != 5 || data[1] != 0 || (data[2] != 0 && data[2] != 11 && data[2] != 14))
+        return NULL;
 
     if (smb->pipesNum < MAX_SMB_PIPES) {
         i = smb->pipesNum++;
@@ -462,12 +519,17 @@ LOCAL void smb_pipe_data(ArkimeSession_t *session, SMBInfo_t *smb, uint64_t fid,
         len -= 2;
     }
 
-    arkime_parsers_call_named_func(dcerpcPipeFunc, session, data, len, smb_pipe_dcerpc(smb, fid));
+    void **dcerpc = smb_pipe_dcerpc(smb, fid, data);
+    if (dcerpc)
+        arkime_parsers_call_named_func(dcerpcPipeFunc, session, data, len, dcerpc);
 }
 /******************************************************************************/
 // Data the server read from a named pipe, a DCE/RPC reply confirms dcerpc
-LOCAL void smb_pipe_reply(ArkimeSession_t *session, const BSB *msg, uint32_t offset, uint32_t len)
+LOCAL void smb_pipe_reply(ArkimeSession_t *session, const SMBInfo_t *smb, int which, const BSB *msg, uint32_t offset, uint32_t len)
 {
+    if (!smb_is_server(session, smb, which))
+        return;
+
     if (offset > BSB_SIZE(*msg) || len > BSB_SIZE(*msg) - offset || len < 16)
         return;
 
@@ -519,31 +581,20 @@ LOCAL int smb1_parse(ArkimeSession_t *session, SMBInfo_t *smb, BSB *bsb, char *s
         smb->sid[which] = uid;
         smb->mid[which] = mid;
         if ((flags & SMB1_FLAGS_REPLY) == 0) {
+            smb->requestSides |= 1 << which;
+            smb->replySides &= ~(1 << which);
             *state = smb1_request_state(smb, cmd, which);
         } else {
-            if (memcmp(start, "\xffSMB", 4) == 0)
+            smb->replySides |= 1 << which;
+            smb->status[which] = status;
+            if (memcmp(start, "\xffSMB", 4) == 0 && smb_is_server(session, smb, which))
                 arkime_session_confirm_protocol(session, "smb");
 
             // A tree connect can be chained after a session setup
             if (cmd == 0x73 || cmd == 0x75)
                 smb_tree_connected(smb, mid, status, uid, tid);
 
-            switch (cmd) {
-            case 0x72:
-                *state = SMB1_NEGOTIATE_RSP;
-                break;
-            case 0x73:
-                *state = SMB1_SETUP_ANDX;
-                break;
-            case 0x25: // pipe replies, file reads are stepped over
-                *state = (status == 0 || status == 0x80000005) && smb_tree_writes(smb, which) ? SMB1_TRANSACTION_RSP : SMB_SKIP;
-                break;
-            case 0x2e:
-                *state = (status == 0 || status == 0x80000005) && smb_tree_writes(smb, which) ? SMB1_READ_ANDX_RSP : SMB_SKIP;
-                break;
-            default:
-                *state = SMB_SKIP;
-            }
+            *state = smb1_reply_state(smb, cmd, status, which, FALSE);
         }
 #ifdef SMBDEBUG
         LOG("%d cmd: %x flags2: %x newstate: %d remlen: %u", which, cmd, smb->flags2[which], *state, *remlen);
@@ -784,7 +835,7 @@ LOCAL int smb1_parse(ArkimeSession_t *session, SMBInfo_t *smb, BSB *bsb, char *s
         if (BSB_IS_ERROR(mbsb) || wordcount < (isRead ? 12 : 10) || dataOffset < blockOffset)
             break;
 
-        smb_pipe_reply(session, &mbsb, dataOffset - blockOffset, dataLen);
+        smb_pipe_reply(session, smb, which, &mbsb, dataOffset - blockOffset, dataLen);
         break;
     }
     case SMB1_NEGOTIATE_RSP: {
@@ -861,6 +912,7 @@ LOCAL int smb2_parse(ArkimeSession_t *session, SMBInfo_t *smb, BSB *bsb, char *s
         }
 
         if ((flags & SMB2_FLAGS_SERVER_TO_REDIR) == 0) {
+            smb->requestSides |= 1 << which;
             switch (cmd) {
             case 0x01:
                 *state = SMB2_SESSION_SETUP;
@@ -881,7 +933,7 @@ LOCAL int smb2_parse(ArkimeSession_t *session, SMBInfo_t *smb, BSB *bsb, char *s
                 *state = SMB_SKIP;
             }
         } else {
-            if (memcmp(start, "\xfeSMB", 4) == 0)
+            if (memcmp(start, "\xfeSMB", 4) == 0 && smb_is_server(session, smb, which))
                 arkime_session_confirm_protocol(session, "smb");
 
             switch (cmd) {
@@ -1055,7 +1107,7 @@ LOCAL int smb2_parse(ArkimeSession_t *session, SMBInfo_t *smb, BSB *bsb, char *s
         if (BSB_IS_ERROR(mbsb) || structSize != (isRead ? 17 : 49) || (!isRead && ctlCode != SMB2_FSCTL_PIPE_TRANSCEIVE) || dataOffset < 64)
             break;
 
-        smb_pipe_reply(session, &mbsb, dataOffset - 64, dataLen);
+        smb_pipe_reply(session, smb, which, &mbsb, dataOffset - 64, dataLen);
         break;
     }
     case SMB2_IOCTL: {
@@ -1162,7 +1214,9 @@ LOCAL int smb_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
             switch (*state) {
             case SMB_NETBIOS:
                 // NetBIOS positive session response, the server's answer to a session request
-                if (BSB_REMAINING(bsb) >= 4 && memcmp(BSB_WORK_PTR(bsb), "\x82\x00\x00\x00", 4) == 0)
+                // Only from the server, not the side that asked for the session
+                if (BSB_REMAINING(bsb) >= 4 && memcmp(BSB_WORK_PTR(bsb), "\x82\x00\x00\x00", 4) == 0 &&
+                    ARKIME_SESSION_CAN_REPLY(session, which, smb_netbios_requests(session)))
                     arkime_session_confirm_protocol(session, "smb");
 
                 if (BSB_REMAINING(bsb) < 5) {
