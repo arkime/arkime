@@ -141,7 +141,6 @@ LOCAL ArkimeRulesInfo_t   *current;   // Packet threads load it once per call, a
 LOCAL ArkimeRulesInfo_t    loading;
 LOCAL char               **rulesFiles;
 LOCAL char               **rulesLoaded;    // The files the last load read, a shortcut change loads them again
-LOCAL char               **disabledDetections;
 
 extern ArkimeFileInfo_t    fileInfo[256];
 
@@ -1495,35 +1494,6 @@ LOCAL void arkime_rules_free(ArkimeRulesInfo_t *freeing)
     ARKIME_TYPE_FREE(ArkimeRulesInfo_t, freeing);
 }
 /******************************************************************************/
-// A rules file in detectionsDir that disableDetections names, or that an earlier detectionsDir
-// has a file of the same name for, like the scripts the first one with a name wins
-LOCAL gboolean arkime_rules_detection_skip(const char *name, const char *base)
-{
-    char    *nameDir = g_path_get_dirname(name);
-    char    *dir = realpath(nameDir, NULL);
-    gboolean skip = FALSE;
-    g_free(nameDir);
-    if (!dir)
-        return FALSE;
-    for (int d = 0; config.detectionsDir && config.detectionsDir[d]; d++) {
-        char *entry = realpath(config.detectionsDir[d], NULL);
-        const gboolean here = entry && strcmp(dir, entry) == 0;
-        free(entry);
-        if (!here)
-            continue;
-
-        skip = g_strv_contains((const gchar * const *)disabledDetections, base + 1);
-        for (int e = 0; !skip && e < d; e++) {
-            char *earlier = g_build_filename(config.detectionsDir[e], base + 1, NULL);
-            skip = g_file_test(earlier, G_FILE_TEST_EXISTS);
-            g_free(earlier);
-        }
-        break;
-    }
-    free(dir);
-    return skip;
-}
-/******************************************************************************/
 /* Sigma rules, *.sigma.yml files. A rule for network traffic becomes an expression
  * rule with a detect: block, its Sigma fields mapped to Arkime fields, the rest are
  * skipped.
@@ -2857,11 +2827,11 @@ LOCAL void arkime_rules_tuning_report()
     }
 }
 /******************************************************************************/
-LOCAL void arkime_rules_load(char **names);
+LOCAL void arkime_rules_load(char **names, gpointer uw);
 
 /* The monitor's files are every file in the tuning files' dirs with one of their names, and
  * it calls back for any change in those dirs, so only go on when a tuning file changed */
-LOCAL void arkime_rules_tuning_load(char **names)
+LOCAL void arkime_rules_tuning_load(char **names, gpointer UNUSED(uw))
 {
     GString *snapshot = g_string_new(NULL);
     for (int f = 0; tuningPaths[f]; f++) {
@@ -2910,8 +2880,9 @@ LOCAL void arkime_rules_tuning_load(char **names)
     arkime_detection_tuning_use(t, t ? arkime_rules_tuning_free : NULL);
 
     // Rules that only raise a detection the tuning turns on or off are compiled or skipped
+    arkime_detections_dir_reload();
     if (rulesLoaded)
-        arkime_rules_load(rulesLoaded);
+        arkime_rules_load(rulesLoaded, NULL);
     else if (rulesStarted)
         arkime_rules_tuning_report();
 }
@@ -2952,12 +2923,12 @@ LOCAL void arkime_rules_tuning_init()
 
     if (dirs->len > 0) {
         g_ptr_array_add(dirs, NULL);
-        arkime_config_monitor_dir_files("detection tuning files", (char **)dirs->pdata, bases->str, arkime_rules_tuning_load);
+        arkime_config_monitor_dir_files("detection tuning files", (char **)dirs->pdata, bases->str, arkime_rules_tuning_load, NULL);
     }
     g_ptr_array_free(dirs, TRUE);
     g_string_free(bases, TRUE);
 }
-LOCAL void arkime_rules_load(char **names)
+LOCAL void arkime_rules_load(char **names, gpointer UNUSED(uw))
 {
     ArkimeRulesInfo_t *freeing = current;
 
@@ -2989,7 +2960,7 @@ LOCAL void arkime_rules_load(char **names)
             LOG("WARNING - Skipping %s, it isn't used anymore and should be deleted", names[i]);
             continue;
         }
-        if (base && arkime_rules_detection_skip(names[i], base)) {
+        if (arkime_detections_dir_skip(names[i])) {
             if (config.debug)
                 LOG("Skipping %s since disabled or overridden", names[i]);
             continue;
@@ -3086,7 +3057,7 @@ void arkime_rules_reload()
     if (!rulesLoaded)
         return;
     LOG("Reloading the rules files, a shortcut they use changed");
-    arkime_rules_load(rulesLoaded);
+    arkime_rules_load(rulesLoaded, NULL);
 }
 /******************************************************************************/
 /* Precompile a filter for every DLT Arkime supports, indexed by the supported-DLT
@@ -3674,7 +3645,6 @@ void arkime_rules_init()
     }
 
     // Rules files in detectionsDir load without being listed, like its scripts
-    disabledDetections = arkime_config_str_list(NULL, "disableDetections", "");
     GPtrArray *entries = g_ptr_array_new();
     for (int i = 0; rulesFiles && rulesFiles[i]; i++)
         g_ptr_array_add(entries, rulesFiles[i]);
@@ -3706,7 +3676,7 @@ void arkime_rules_init()
     arkime_rules_tuning_init();
 
     if (rulesFiles) {
-        arkime_config_monitor_dir_files("rules files", rulesFiles, ARKIME_RULES_SUFFIXES, arkime_rules_load);
+        arkime_config_monitor_dir_files("rules files", rulesFiles, ARKIME_RULES_SUFFIXES, arkime_rules_load, NULL);
     } else
         arkime_rules_load_complete();
     arkime_rules_tuning_report();
@@ -3720,7 +3690,6 @@ void arkime_rules_exit()
     g_free(tuningSnapshot);
     g_strfreev(rulesFiles);
     g_strfreev(rulesLoaded);
-    g_strfreev(disabledDetections);
     if (sigmaConfigFields)
         g_hash_table_destroy(sigmaConfigFields);
     for (int t = 0; t < ARKIME_RULE_TYPE_NUM; t++) {

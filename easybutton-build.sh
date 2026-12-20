@@ -403,7 +403,7 @@ if [ "$UNAME" = "Darwin" ]; then
       --prefix=$TDIR \
       --with-libpcap=/opt/homebrew/opt/libpcap \
       --with-maxminddb=/opt/homebrew \
-      --with-yara=/opt/homebrew CFLAGS="-I/opt/homebrew/include" LDFLAGS="-L/opt/homebrew/lib" \
+      --with-yara=/opt/homebrew CFLAGS="-g -O2 -I/opt/homebrew/include" LDFLAGS="-L/opt/homebrew/lib" \
       --with-glib2=no GLIB2_CFLAGS="-I/opt/homebrew/include/glib-2.0 -I/opt/homebrew/lib/glib-2.0/include -I/opt/homebrew/opt/openssl@1.1/include" GLIB2_LIBS="-L/opt/homebrew/lib -lglib-2.0 -lgmodule-2.0 -lgobject-2.0 -lgio-2.0 -L/opt/homebrew/opt/openssl@1.1/lib" \
       --with-pfring=no \
       --with-curl=yes \
@@ -416,7 +416,7 @@ if [ "$UNAME" = "Darwin" ]; then
       --prefix=$TDIR \
       --with-libpcap=/opt/homebrew/opt/libpcap \
       --with-maxminddb=/opt/homebrew \
-      --with-yara=/opt/homebrew CFLAGS="-I/opt/homebrew/include" LDFLAGS="-L/opt/homebrew/lib" \
+      --with-yara=/opt/homebrew CFLAGS="-g -O2 -I/opt/homebrew/include" LDFLAGS="-L/opt/homebrew/lib" \
       --with-glib2=no GLIB2_CFLAGS="-I/opt/homebrew/include/glib-2.0 -I/opt/homebrew/lib/glib-2.0/include -I/opt/homebrew/opt/openssl@1.1/include" GLIB2_LIBS="-L/opt/homebrew/lib -lglib-2.0 -lgmodule-2.0 -lgobject-2.0 -lgio-2.0 -L/opt/homebrew/opt/openssl@1.1/lib" \
       --with-pfring=no \
       --with-curl=yes \

@@ -162,6 +162,10 @@
       "1.0"
      ],
      "serverVersionCnt" : 1,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
      "statuscode" : [
       200
      ],

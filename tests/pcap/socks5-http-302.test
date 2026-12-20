@@ -158,6 +158,10 @@
       "892eea9b9c2f9ba779fe5c6deb3a5acf65ca3162aac8ad8d980608c669a47ad3"
      ],
      "sha256Cnt" : 1,
+     "statusMsg" : [
+      "Found"
+     ],
+     "statusMsgCnt" : 1,
      "statuscode" : [
       302
      ],

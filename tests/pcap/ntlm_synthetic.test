@@ -629,6 +629,11 @@
       "a12b7cb43c9d9134b5bb1b35e9096b66775d9e92e7611d1cc92b02edd6782a87"
      ],
      "sha256Cnt" : 1,
+     "statusMsg" : [
+      "OK",
+      "Unauthorized"
+     ],
+     "statusMsgCnt" : 2,
      "statuscode" : [
       200,
       401
@@ -879,6 +884,11 @@
       "98ea6e4f216f2fb4b69fff9b3a44842c38686ca685f3f55dc48c5d3fb1107be4"
      ],
      "sha256Cnt" : 1,
+     "statusMsg" : [
+      "OK",
+      "Unauthorized"
+     ],
+     "statusMsgCnt" : 2,
      "statuscode" : [
       200,
       401

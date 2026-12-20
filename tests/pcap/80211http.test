@@ -349,6 +349,12 @@
       "fd2e303330f2cf92a9a4b32425eb42b199ebf9b4604f69f467835a4a271b0fcd"
      ],
      "sha256Cnt" : 4,
+     "statusMsg" : [
+      "Not Allowed",
+      "Not Modified",
+      "OK"
+     ],
+     "statusMsgCnt" : 3,
      "statuscode" : [
       200,
       304,

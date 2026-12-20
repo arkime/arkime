@@ -931,7 +931,8 @@ LOCAL int certinfo_process_single_cert(ArkimeSession_t *session, const uint8_t *
                       ARKIME_EVENT_INT(certs->notAfter * 1000),
                       ARKIME_EVENT_INT(selfSigned),
                       ARKIME_EVENT_INT(certs->isCA ? 1 : 0),
-                      ARKIME_EVENT_CSTR((char *)certs->hash));
+                      ARKIME_EVENT_CSTR((char *)certs->hash),
+                      ARKIME_EVENT_BYTES(data, clen));
 
 
     // certinfo_save writes up to ~450 fixed bytes per cert plus escaped strings
@@ -1081,7 +1082,7 @@ LOCAL void *certs_getcb_int(const ArkimeSession_t *session, int pos)
 /******************************************************************************/
 void arkime_parser_init()
 {
-    certificateEvent = arkime_event_define("tls.certificate", "subject_cn:s,issuer_cn:s,notbefore:i,notafter:i,self_signed:i,ca:i,hash:s");
+    certificateEvent = arkime_event_define("tls.certificate", "subject_cn:s,issuer_cn:s,notbefore:i,notafter:i,self_signed:i,ca:i,hash:s,der:b");
 
     certsField = arkime_field_object_register("cert", "Certificates info", certinfo_save, certinfo_free, certinfo_hash, certinfo_cmp);
 

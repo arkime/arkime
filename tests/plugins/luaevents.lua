@@ -7,8 +7,8 @@ Arkime.on("http.request", function(session, method, target, uri_path, host_http,
     session:add_string(field, string.format("request %d %s %s %s %s", num, method, uri_path, host_http, version))
 end)
 
-Arkime.on("http.response", function(session, statuscode, version, num)
-    session:add_string(field, string.format("response %d %d", num, statuscode))
+Arkime.on("http.response", function(session, statuscode, version, num, statusmsg)
+    session:add_string(field, string.format("response %d %d %s", num, statuscode, statusmsg))
 end)
 
 -- The filter is checked before lua is called, so this only runs for the one header

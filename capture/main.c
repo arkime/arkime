@@ -1304,6 +1304,7 @@ typedef struct {
     ArkimeLoadFunc  loadFunc;
     int             loaded;   // already loaded from every directory
     int             so;
+    int             dirLoader; // a detectionsDir loader's suffix, see arkime_detections_dir_register
 } ArkimeLoadExtension_t;
 LOCAL GPtrArray  *loadExtensions;
 LOCAL GHashTable *loadSkipped;
@@ -1324,20 +1325,39 @@ LOCAL void arkime_load_extensions_init()
     g_ptr_array_add(loadExtensions, ext);
 }
 /******************************************************************************/
-void arkime_register_load_extension(const char *extension, ArkimeLoadFunc loadFunc)
+LOCAL void arkime_register_load_ext(const char *extension, ArkimeLoadFunc loadFunc, int dirLoader)
 {
     if (extension[0] != '.') {
         LOGEXIT("ERROR - Extension '%s' must start with a .", extension);
     }
     arkime_load_extensions_init();
     for (guint e = 0; e < loadExtensions->len; e++) {
-        if (strcmp(((ArkimeLoadExtension_t *)g_ptr_array_index(loadExtensions, e))->extension, extension) == 0)
+        const ArkimeLoadExtension_t *other = g_ptr_array_index(loadExtensions, e);
+        // detectionsDir loaders share suffixes through their claims, but a file one takes that
+        // is also a script, a .so or a rules file would load twice, whichever registers first
+        if (other->dirLoader != dirLoader && (g_str_has_suffix(other->extension, extension) || g_str_has_suffix(extension, other->extension))) {
+            LOGEXIT("ERROR - The detectionsDir loader suffix '%s' overlaps '%s', which capture already loads another way",
+                    dirLoader ? extension : other->extension, dirLoader ? other->extension : extension);
+        }
+        if (strcmp(other->extension, extension) == 0)
             return;
     }
     ArkimeLoadExtension_t *ext = ARKIME_TYPE_ALLOC0(ArkimeLoadExtension_t);
     ext->extension = extension;
     ext->loadFunc = loadFunc;
+    ext->dirLoader = dirLoader;
     g_ptr_array_add(loadExtensions, ext);
+}
+/******************************************************************************/
+void arkime_register_load_extension(const char *extension, ArkimeLoadFunc loadFunc)
+{
+    arkime_register_load_ext(extension, loadFunc, 0);
+}
+/******************************************************************************/
+// A detectionsDir loader's suffix, the script loader leaves its files alone
+void arkime_register_load_extension_dir(const char *extension)
+{
+    arkime_register_load_ext(extension, NULL, 1);
 }
 /******************************************************************************/
 LOCAL ArkimeLoadExtension_t *arkime_load_find_extension(const char *filename)
@@ -1628,6 +1648,7 @@ LLVMFuzzerInitialize(int *UNUSED(argc), char ***UNUSED(argv))
     arkime_mprotocol_config();
     arkime_session_config();
     arkime_rules_init();
+    arkime_detections_dir_start();
     arkime_reader_scheme_register("fuzz", NULL, NULL);
     return 0;
 }
@@ -1693,6 +1714,7 @@ LLVMFuzzerInitialize(int *UNUSED(argc), char ***UNUSED(argv))
     arkime_mprotocol_config();
     arkime_session_config();
     arkime_rules_init();
+    arkime_detections_dir_start();
     arkime_packet_batch_init(&batch);
     return 0;
 }
@@ -1814,6 +1836,7 @@ int main(int argc, char **argv)
     arkime_mprotocol_config();
     arkime_session_config();
     arkime_rules_init();
+    arkime_detections_dir_start();
     g_timeout_add(1, arkime_ready_gfunc, 0);
 
     g_main_loop_run(mainLoop);

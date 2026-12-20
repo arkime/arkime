@@ -63,6 +63,10 @@
       "37f481d025d06cada595431200f7406b368918401a14fb4d3b4b3777c5ff9a4e"
      ],
      "sha256Cnt" : 1,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
      "statuscode" : [
       200
      ],

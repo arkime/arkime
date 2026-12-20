@@ -664,7 +664,8 @@ LOCAL void *arkime_packet_thread(void *threadp)
 {
     int thread = (long)threadp;
     arkimePacketThread = thread;
-    const uint32_t maxPacketsInQueue75 = config.maxPacketsInQueue * 0.75;
+    // Reading files processes commands before every packet, so which sessions time out doesn't depend on the queue
+    const uint32_t maxPacketsInQueue75 = config.pcapReadOffline ? UINT32_MAX : config.maxPacketsInQueue * 0.75;
     uint32_t skipCount = 0;
 
     arkime_call_named_func(arkime_packet_thread_init_func, thread, NULL);

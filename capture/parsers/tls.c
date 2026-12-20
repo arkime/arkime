@@ -563,6 +563,28 @@ LOCAL uint32_t tls_process_server_hello(ArkimeSession_t *session, const uint8_t 
     if (add12Later)
         tls_session_version(session, 0x303);
 
+    // Only TLS 1.3 has post-quantum groups, every earlier key exchange (and the one a resumed
+    // session came from) is rsa, dhe or ecdhe. A TLS 1.3 server names its group in key_share
+    if (!is13)
+        arkime_session_add_kex(session, ARKIME_KEX_CLASSICAL);
+
+    BSB_EXPORT_sprintf(ja3bsb, "%d,%d,%.*s", ver, cipher, (int)BSB_LENGTH(eja3bsb), eja3);
+
+    if (BSB_NOT_ERROR(ja3bsb) && BSB_NOT_ERROR(eja3bsb)) {
+        if (config.ja3Strings) {
+            arkime_field_string_add(ja3sStrField, session, ja3, BSB_LENGTH(ja3bsb), TRUE);
+        }
+
+        gchar *md5 = g_compute_checksum_for_data(G_CHECKSUM_MD5, (guchar *)ja3, BSB_LENGTH(ja3bsb));
+        if (config.debug > 1) {
+            LOG("JA3s: %s => %s", ja3, md5);
+        }
+        if (!arkime_field_string_add(ja3sField, session, md5, 32, FALSE)) {
+            g_free(md5);
+        }
+    }
+
+    // After the JA3S is set, so a listener can read it
     if (ARKIME_EVENT_HAS_LISTENERS(serverHelloEvent)) {
         char vbuf[30], cbuf[10];
         const char *verStr = tls_version_name(finalVer, vbuf, sizeof(vbuf));
@@ -571,28 +593,6 @@ LOCAL uint32_t tls_process_server_hello(ArkimeSession_t *session, const uint8_t 
             cipherStr = cbuf;
         }
         ARKIME_EVENT_FIRE(serverHelloEvent, session, ARKIME_EVENT_CSTR(verStr), ARKIME_EVENT_CSTR(cipherStr));
-    }
-
-    // Only TLS 1.3 has post-quantum groups, every earlier key exchange (and the one a resumed
-    // session came from) is rsa, dhe or ecdhe. A TLS 1.3 server names its group in key_share
-    if (!is13)
-        arkime_session_add_kex(session, ARKIME_KEX_CLASSICAL);
-
-    BSB_EXPORT_sprintf(ja3bsb, "%d,%d,%.*s", ver, cipher, (int)BSB_LENGTH(eja3bsb), eja3);
-
-    if (BSB_IS_ERROR(ja3bsb) || BSB_IS_ERROR(eja3bsb))
-        return 0;
-
-    if (config.ja3Strings) {
-        arkime_field_string_add(ja3sStrField, session, ja3, BSB_LENGTH(ja3bsb), TRUE);
-    }
-
-    gchar *md5 = g_compute_checksum_for_data(G_CHECKSUM_MD5, (guchar *)ja3, BSB_LENGTH(ja3bsb));
-    if (config.debug > 1) {
-        LOG("JA3s: %s => %s", ja3, md5);
-    }
-    if (!arkime_field_string_add(ja3sField, session, md5, 32, FALSE)) {
-        g_free(md5);
     }
     return 0;
 }

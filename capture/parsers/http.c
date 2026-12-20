@@ -41,6 +41,7 @@ typedef struct {
     GString         *cookieString;
     GString         *authString;
     GString         *proxyAuthString;
+    GString         *statusMsgString[2]; // The reason phrase of the response each side is parsing
 
     GString         *valueString[2];
     GString         *evValue[2];      // Header value being collected for a header event
@@ -103,6 +104,7 @@ LOCAL  int keyField;
 LOCAL  int valueField;
 LOCAL  int magicField;
 LOCAL  int statuscodeField;
+LOCAL  int statusMsgField;
 LOCAL  int reqBodyLenField;
 LOCAL  int resBodyLenField;
 LOCAL  int methodField;
@@ -386,18 +388,13 @@ void http_common_parse_url(ArkimeSession_t *session, char *url, int len)
 }
 /*############################## EVENTS ##############################*/
 /******************************************************************************/
+// The name as it was sent, the events' name filters ignore case
 LOCAL void http_event_header(ArkimeSession_t *session, int event, const char *name, int nameLen, const char *value, int valueLen, int part)
 {
-    char lower[sizeof(((HTTPInfo_t *)0)->header[0])];
-
-    nameLen = MIN(nameLen, (int)sizeof(lower));
-    for (int i = 0; i < nameLen; i++)
-        lower[i] = g_ascii_tolower(name[i]);
-
     if (part < 0)
-        ARKIME_EVENT_FIRE(event, session, ARKIME_EVENT_STR(lower, nameLen), ARKIME_EVENT_STR(value, valueLen));
+        ARKIME_EVENT_FIRE(event, session, ARKIME_EVENT_STR(name, nameLen), ARKIME_EVENT_STR(value, valueLen));
     else
-        ARKIME_EVENT_FIRE(event, session, ARKIME_EVENT_STR(lower, nameLen), ARKIME_EVENT_STR(value, valueLen), ARKIME_EVENT_INT(part));
+        ARKIME_EVENT_FIRE(event, session, ARKIME_EVENT_STR(name, nameLen), ARKIME_EVENT_STR(value, valueLen), ARKIME_EVENT_INT(part));
 }
 /******************************************************************************/
 // A multipart content-type with a part header listener starts the body scan
@@ -598,15 +595,26 @@ void http_common_event_request(ArkimeSession_t *session, const char *method, int
     g_free(path);
 }
 /******************************************************************************/
-void http_common_event_response(ArkimeSession_t *session, int status, const char *version, int num)
+// msg is the reason phrase, NULL for http versions that have none, which scripts get as ""
+void http_common_event_response(ArkimeSession_t *session, int status, const char *msg, int msgLen, const char *version, int num)
 {
-    ARKIME_EVENT_FIRE(responseEvent, session, ARKIME_EVENT_INT(status), ARKIME_EVENT_CSTR(version), ARKIME_EVENT_INT(num));
+    ARKIME_EVENT_FIRE(responseEvent, session,
+                      ARKIME_EVENT_INT(status),
+                      ARKIME_EVENT_CSTR(version),
+                      ARKIME_EVENT_INT(num),
+                      msg ? (ArkimeEventArg_t)ARKIME_EVENT_STR(msg, msgLen) : ARKIME_EVENT_CSTR(NULL));
 }
 /******************************************************************************/
 // The number of the http/1 request that asked for an h2c upgrade, uw is the http parser's state
 uint32_t http_common_req_num(const void *uw)
 {
     return ((const HTTPInfo_t *)uw)->reqNum;
+}
+/******************************************************************************/
+// The side, 0 or 1, that sent the http/1 request that asked for an h2c upgrade
+int http_common_req_side(const void *uw)
+{
+    return ((const HTTPInfo_t *)uw)->urlWhich;
 }
 /******************************************************************************/
 void http_common_event_header(ArkimeSession_t *session, int isRes, const char *name, int nameLen, const char *value, int valueLen)
@@ -650,6 +658,8 @@ LOCAL int arkime_hp_cb_on_message_begin(http_parser *parser)
     http->evContentType &= ~(1 << http->which);
     if (http->evValue[http->which])
         g_string_truncate(http->evValue[http->which], 0);
+    if (http->statusMsgString[http->which])
+        g_string_truncate(http->statusMsgString[http->which], 0);
     if (http->multipart[http->which]) {
         ARKIME_TYPE_FREE(HTTPMultipart_t, http->multipart[http->which]);
         http->multipart[http->which] = NULL;
@@ -661,6 +671,20 @@ LOCAL int arkime_hp_cb_on_message_begin(http_parser *parser)
 
     if (pluginsCbs & ARKIME_PLUGIN_HP_OMB)
         arkime_plugins_cb_hp_omb(session, parser);
+
+    return 0;
+}
+/******************************************************************************/
+// The reason phrase of a status line, such as Not Found, can come in pieces
+LOCAL int arkime_hp_cb_on_status(http_parser *parser, const char *at, size_t length)
+{
+    HTTPInfo_t            *http = parser->data;
+    GString              **msg = &http->statusMsgString[http->which];
+
+    if (!*msg)
+        *msg = g_string_new_len(at, MIN(length, (size_t)parseHTTPHeaderValueMaxLen));
+    else if ((*msg)->len < (gsize)parseHTTPHeaderValueMaxLen)
+        g_string_append_len(*msg, at, MIN(length, parseHTTPHeaderValueMaxLen - (*msg)->len));
 
     return 0;
 }
@@ -739,7 +763,9 @@ LOCAL void arkime_http_parse_authorization(ArkimeSession_t *session, char *str, 
     if (!space)
         return;
 
-    arkime_field_string_add_lower(atField, session, str, space - str);
+    // The scheme a server offers in WWW-Authenticate isn't one the client used
+    if (!isResponse)
+        arkime_field_string_add_lower(atField, session, str, space - str);
 
     if (strncasecmp("ntlm", str, 4) == 0 || strncasecmp("negotiate", str, 9) == 0) {
         const char *scheme_end = space;
@@ -1047,6 +1073,13 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
     } else {
         arkime_field_int_add(statuscodeField, session, parser->status_code);
         arkime_field_string_add(verResField, session, version, len, TRUE);
+        GString **msg = &http->statusMsgString[http->which];
+        if (!*msg)
+            *msg = g_string_new("");
+        g_strstrip((*msg)->str);
+        g_string_set_size(*msg, strlen((*msg)->str));
+        if ((*msg)->len)
+            arkime_field_string_add(statusMsgField, session, (*msg)->str, (*msg)->len, TRUE);
     }
 
     if (http->inValue & (1 << http->which) && http->pos[http->which]) {
@@ -1106,7 +1139,7 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
         if (parser->status_code >= 200)
             http->resNum = num;
         if (http_event_side_ok(http, 1))
-            http_common_event_response(session, parser->status_code, version, num);
+            http_common_event_response(session, parser->status_code, http->statusMsgString[http->which]->str, http->statusMsgString[http->which]->len, version, num);
     }
 
     gboolean truncated = FALSE;
@@ -1380,6 +1413,10 @@ LOCAL void http_free(ArkimeSession_t UNUSED(*session), void *uw)
         g_string_free(http->authString, TRUE);
     if (http->proxyAuthString)
         g_string_free(http->proxyAuthString, TRUE);
+    for (int i = 0; i < 2; i++) {
+        if (http->statusMsgString[i])
+            g_string_free(http->statusMsgString[i], TRUE);
+    }
     if (http->valueString[0])
         g_string_free(http->valueString[0], TRUE);
     if (http->valueString[1])
@@ -1434,7 +1471,7 @@ void arkime_parser_init()
 
     // num is the request's number in the session, a response has the num of the request it answers
     requestEvent        = arkime_event_define("http.request", "method:s,target:s,uri_path:s,host_http:s,version:s,num:i");
-    responseEvent       = arkime_event_define("http.response", "statuscode:i,version:s,num:i");
+    responseEvent       = arkime_event_define("http.response", "statuscode:i,version:s,num:i,statusmsg:s");
     headerEvents[0]     = arkime_event_define("http.request.header", "name:s,value:s");
     headerEvents[1]     = arkime_event_define("http.response.header", "name:s,value:s");
     partHeaderEvents[0] = arkime_event_define("http.request.part_header", "name:s,value:s,part:i");
@@ -1654,6 +1691,12 @@ void arkime_parser_init()
                                           ARKIME_FIELD_TYPE_INT_GHASH,  ARKIME_FIELD_FLAG_CNT,
                                           (char *)NULL);
 
+    statusMsgField = arkime_field_define("http", "termfield",
+                                         "http.statusmsg", "HTTP Status Message", "http.statusMsg",
+                                         "Response HTTP status message, such as Not Found",
+                                         ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                         (char *)NULL);
+
     reqBodyField = arkime_field_define("http", "termfield",
                                        "http.reqbody", "HTTP Request Body", "http.requestBody",
                                        "HTTP Request Body",
@@ -1702,6 +1745,7 @@ void arkime_parser_init()
     memset(&parserSettings, 0, sizeof(parserSettings));
     parserSettings.on_message_begin = arkime_hp_cb_on_message_begin;
     parserSettings.on_url = arkime_hp_cb_on_url;
+    parserSettings.on_status = arkime_hp_cb_on_status;
     parserSettings.on_body = arkime_hp_cb_on_body;
     parserSettings.on_headers_complete = arkime_hp_cb_on_headers_complete;
     parserSettings.on_message_complete = arkime_hp_cb_on_message_complete;

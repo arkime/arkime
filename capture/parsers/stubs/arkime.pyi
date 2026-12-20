@@ -126,26 +126,30 @@ def on(event: str, **filters: Any) -> Callable[[EventCb], EventCb]:
         http.request.header, http.response.header: name, value
         http.request.part_header, http.response.part_header: name, value, part
         http.request.done: bodylen_src, num
-        http.response: statuscode, version, num
+        http.response: statuscode, version, num, statusmsg
         http.response.done: statuscode, bodylen_dst, num
         dns.query: query_host, query_type, query_class, opcode
         dns.answer: answer_name, answer_type, value, answer_ttl
         dns.response: query_host, query_type, status, answers
         tls.client_hello: host_http, ja4
         tls.server_hello: version, cipher
-        tls.certificate: subject_cn, issuer_cn, notbefore, notafter, self_signed, ca, hash
+        tls.certificate: subject_cn, issuer_cn, notbefore, notafter, self_signed, ca, hash, der
         session.new, session.established
         session.close: state, databytes_src, databytes_dst, length
         tcp.syn: synack, window, options, ip_options
 
-    HTTP/1 and HTTP/2 fire the same http events, the part_header events are only HTTP/1.
+    HTTP/1 and HTTP/2 fire the same http events, the part_header events are only HTTP/1,
+    and statusmsg is empty for HTTP/2, which has no status message.
     Request events only come from the session's client, the source, and response events only
     from its server once the client sent a request, so neither side can make the other's events.
-    For HTTP/2 version is "2" and :authority is a host request header. target is the request
-    target as sent, path and query. num counts the requests of the session, a response has
+    For HTTP/2 version is "2" and :authority is a host request header. A header name is as it
+    was sent, HTTP/2 sends them lowercase, and a filter on it ignores case. target is the
+    request target as sent, path and query. num counts the requests of the session, a response has
     the num of its request.
     dns.answer fires for each record of the answer section, value is the address, name or
     first text, and answers counts them. notbefore and notafter are ms like the fields.
+    tls.certificate fires for each certificate of the chain in order, hash is its sha1 and
+    der the certificate's bytes.
     session.close fires before the session is saved, state is attempt, rejected, established,
     closed, reset, partial or none (not tcp), and length is in ms. tcp.syn fires for each SYN
     from the client and SYN-ACK from the server, synack is 1 for a SYN-ACK, options is the raw

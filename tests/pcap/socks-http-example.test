@@ -127,6 +127,10 @@
       "3587cb776ce0e4e8237f215800b7dffba0f25865cb84550e87ea8bbac838c423"
      ],
      "sha256Cnt" : 1,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
      "statuscode" : [
       200
      ],
@@ -425,6 +429,10 @@
       "3587cb776ce0e4e8237f215800b7dffba0f25865cb84550e87ea8bbac838c423"
      ],
      "sha256Cnt" : 1,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
      "statuscode" : [
       200
      ],
@@ -730,6 +738,10 @@
       "3587cb776ce0e4e8237f215800b7dffba0f25865cb84550e87ea8bbac838c423"
      ],
      "sha256Cnt" : 1,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
      "statuscode" : [
       200
      ],

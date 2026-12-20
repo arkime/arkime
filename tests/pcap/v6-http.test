@@ -801,6 +801,10 @@
       "c1c2b153153e166250d632e461b5a33177678e89d2ab8bc900ecd49e197884cb"
      ],
      "sha256Cnt" : 1,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
      "statuscode" : [
       200
      ],

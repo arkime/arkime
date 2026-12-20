@@ -102,6 +102,10 @@
       "1.1"
      ],
      "serverVersionCnt" : 1,
+     "statusMsg" : [
+      "Moved Permanently"
+     ],
+     "statusMsgCnt" : 1,
      "statuscode" : [
       301
      ],
