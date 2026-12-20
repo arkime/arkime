@@ -29,6 +29,8 @@ class ArkimeConfig {
   static #schemes = {};
   static #configFile;
   static #configFileArg;
+  static #pointerFile;
+  static #includeFiles = [];
   static #uri;
   static #dumpConfig;
   static #defaultSections;
@@ -59,9 +61,11 @@ class ArkimeConfig {
     // The config is actually hidden, the first line of the file is the real location.
     // Prefix first like capture, so a urlinfile pointing at a .hiddenconfig works
     if (ArkimeConfig.#configFile.startsWith('urlinfile://')) {
-      ArkimeConfig.#configFile = fs.readFileSync(ArkimeConfig.#configFile.substring(12)).toString().split('\n')[0].trim();
+      ArkimeConfig.#pointerFile = ArkimeConfig.#configFile.substring(12);
+      ArkimeConfig.#configFile = fs.readFileSync(ArkimeConfig.#pointerFile).toString().split('\n')[0].trim();
     } else if (ArkimeConfig.#configFile.endsWith('.hiddenconfig')) {
-      ArkimeConfig.#configFile = fs.readFileSync(ArkimeConfig.#configFile).toString().split('\n')[0].trim();
+      ArkimeConfig.#pointerFile = ArkimeConfig.#configFile;
+      ArkimeConfig.#configFile = fs.readFileSync(ArkimeConfig.#pointerFile).toString().split('\n')[0].trim();
     }
 
     ArkimeConfig.#uri = ArkimeConfig.#configFile;
@@ -154,6 +158,16 @@ class ArkimeConfig {
   static get localConfigFile () {
     if (ArkimeConfig.#uri === undefined || ArkimeConfig.#uri.includes('://')) { return undefined; }
     return ArkimeConfig.#uri;
+  }
+
+  // ----------------------------------------------------------------------------
+  /**
+   * The other local files the config comes from: the urlinfile or .hiddenconfig
+   * file that names the config, and every includes file, even an optional one
+   * that doesn't exist yet
+   */
+  static get otherConfigFiles () {
+    return [ArkimeConfig.#pointerFile, ...ArkimeConfig.#includeFiles].filter(f => f !== undefined);
   }
 
   // ----------------------------------------------------------------------------
@@ -712,6 +726,7 @@ class ArkimeConfig {
       if (ignoreError) {
         file = file.substring(1);
       }
+      ArkimeConfig.#includeFiles.push(file);
 
       if (!fs.existsSync(file)) {
         if (ignoreError) {

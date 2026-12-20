@@ -213,6 +213,14 @@ $json = viewerPostToken("/api/cron/$sharedKey?arkimeRegressionUser=sac-raiseuser
 is($json->{success}, 1, "editor: can save other changes when the detection settings are the same");
 $json = viewerPostToken("/api/cron/$sharedKey?arkimeRegressionUser=sac-raiseuser", qq({"name":"shared raise","query":"$file","action":"tag","tags":""}), $uToken);
 is($json->{success}, 1, "editor: a raising query keeps empty tags when detection isn't sent");
+$json = viewerPostToken("/api/cron/$sharedKey?arkimeRegressionUser=sac-raiseuser", qq({"name":"shared raise","query":"$file || protocols == tls","action":"tag","tags":"","detection":{"enabled":true}}), $uToken);
+is($json->{i18n}, "api.detections.raiseNotAllowed", "editor: can't change what a raising query matches");
+$json = viewerPostToken("/api/cron/$sharedKey?arkimeRegressionUser=sac-raiseuser", qq({"name":"shared raise","query":"$file || protocols == tls","action":"tag","tags":""}), $uToken);
+is($json->{i18n}, "api.detections.raiseNotAllowed", "editor: nor when detection isn't sent");
+$json = viewerPostToken("/api/cron/$sharedKey?arkimeRegressionUser=sac-raiseuser", qq({"name":"shared raise 2","query":"$file","action":"tag","tags":""}), $uToken);
+is($json->{i18n}, "api.detections.raiseNotAllowed", "editor: can't rename a raising query");
+my ($shared) = grep { $_->{key} eq $sharedKey } @{viewerGetToken("/api/crons", $token)};
+eq_or_diff([$shared->{name}, $shared->{query}], ["shared raise", $file], "editor: the stored name and query are unchanged");
 $json = viewerPostToken("/api/cron/$sharedKey?arkimeRegressionUser=sac-raiseuser", qq({"name":"shared raise","query":"$file","action":"tag","tags":"","detection":{"enabled":true,"severity":"high"}}), $uToken);
 is($json->{i18n}, "api.detections.raiseNotAllowed", "editor: can't change the detection settings");
 $json = viewerPostToken("/api/cron/$sharedKey?arkimeRegressionUser=sac-raiseuser", qq({"name":"shared raise","query":"$file","action":"tag","tags":"sharedoff","detection":{"enabled":false}}), $uToken);

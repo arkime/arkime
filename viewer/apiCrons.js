@@ -420,6 +420,12 @@ class CronAPIs {
       if (detection === false) { return; }
       if (detection) { doc.doc.detection = detection; }
 
+      // What a query that raises detections matches is shown to everyone, changing it needs the same permission as turning them on
+      if ((detection ?? cron.detection)?.enabled && (req.body.query !== cron.query || req.body.name !== cron.name) && !DetectionAPIs.canRaise(req.user)) {
+        req.user?.logRoleFailure(internals.detectionsCreateRoles);
+        return res.serverError(403, 'Need permission to raise detections', 'api.detections.raiseNotAllowed');
+      }
+
       // Only notifiers being added, an editor resaving a cron keeps the ones already on it
       const current = Array.isArray(cron.notifier) ? cron.notifier : ArkimeUtil.isString(cron.notifier) ? cron.notifier.split(',') : [];
       if (!await Notifier.canUseNotifiers(req.user, req.body.notifier?.filter(id => !current.includes(id)))) {

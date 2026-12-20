@@ -1546,8 +1546,10 @@ class SessionAPIs {
         console.log('ERROR - writePcapNg', util.inspect(err, false, 50));
         return doneCb(err);
       }
-      res.write(b.slice(0, boffset));
-      doneCb(err);
+      // Wait til this buffer is written to call doneCb, so a slow client slows the export instead of it all being buffered
+      res.write(b.slice(0, boffset), () => {
+        doneCb(null);
+      });
     });
   }
 

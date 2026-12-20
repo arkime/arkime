@@ -248,7 +248,13 @@ class ViewConfig {
     if (parts.length - 1 !== secrets.length) {
       throw new Error(`${key} has a ${REDACTED} that can't be matched to a secret, type the secret in instead`);
     }
-    return parts.reduce((out, part, i) => out + secrets[i - 1] + part);
+    // Each secret has to land where it's still hidden, else a [redacted] moved out of a
+    // password or token= would show the secret to anyone who views the config
+    const refilled = parts.reduce((out, part, i) => out + secrets[i - 1] + part);
+    if (ViewConfig.#redactString(refilled).value !== value) {
+      throw new Error(`${key} has a ${REDACTED} that can't be matched to a secret, type the secret in instead`);
+    }
+    return refilled;
   }
 
   // --------------------------------------------------------------------------
