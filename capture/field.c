@@ -1687,10 +1687,9 @@ gboolean arkime_field_object_add(int pos, ArkimeSession_t *session, ArkimeFieldO
     switch (info->type) {
     case ARKIME_FIELD_TYPE_OBJECT:
         HASH_FIND(o_, *(field->ohash), object->object, ho);
-        if (ho) {
-            field->jsonSize += len;
+        // A duplicate isn't stored, so it adds nothing to the record, the caller frees it
+        if (ho)
             return FALSE;
-        }
         // 3 for braces and comma
         // len should be the length of contents of the object
         field->jsonSize += 3 + len;

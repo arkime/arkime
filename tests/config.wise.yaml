@@ -2,6 +2,8 @@ wiseService:
   usersPrefix: tests
   authMode: digest
   usersElasticsearch: http://localhost:9200
+  # wise.t checks a source can't use it, the - makes it optional
+  includes: -/tmp/arkime-wise-trust/wise-include.ini
 file:email:
   file: ../tests/email.wise
   i18n: ../tests/email.wise.i18n.json

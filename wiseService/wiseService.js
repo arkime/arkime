@@ -2207,7 +2207,8 @@ async function buildConfigAndStart () {
         file: internals.webconfigTrust,
         installDir: version.config_prefix,
         sourcePath: ArkimeConfig.get('sourcePath'),
-        configFile: ArkimeConfig.localConfigFile
+        configFile: ArkimeConfig.localConfigFile,
+        otherConfigFiles: ArkimeConfig.otherConfigFiles
       });
     } catch (err) {
       console.log('ERROR - --webconfig-trust', err.message);

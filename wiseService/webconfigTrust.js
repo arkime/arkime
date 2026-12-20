@@ -68,6 +68,7 @@ class WebConfigTrust {
    * @param {string} options.installDir - the install prefix, like /opt/arkime
    * @param {string} [options.sourcePath] - the sourcePath setting
    * @param {string} [options.configFile] - the config file when it is a local file
+   * @param {string[]} [options.otherConfigFiles] - the includes files and the file naming the config
    */
   static initialize (options) {
     WebConfigTrust.#hosts = new Set();
@@ -157,7 +158,8 @@ class WebConfigTrust {
     denyDirs.delete(undefined);
     WebConfigTrust.#denyDirs = [...denyDirs];
 
-    WebConfigTrust.#denyFiles = [WebConfigTrust.#file, options.configFile]
+    // The includes files and the file naming the config are config too, a source must not read or write them
+    WebConfigTrust.#denyFiles = [WebConfigTrust.#file, options.configFile, ...(options.otherConfigFiles ?? [])]
       .filter(f => f !== undefined)
       .map(f => WebConfigTrust.#realPath(path.resolve(f)))
       .filter(f => f !== undefined);
@@ -233,9 +235,10 @@ class WebConfigTrust {
     return urls.map((url) => {
       const match = url.trim().match(/^([a-z][a-z0-9+.-]*):\/\/(.*)$/is);
       if (!match || match[1].toLowerCase() === 'file' || match[1].toLowerCase() === 'sqlite') { return url.trim(); }
-      const authority = match[2].split('/')[0];
-      const hosts = authority.split(',').map(hp => hp.slice(hp.lastIndexOf('@') + 1).toLowerCase()).sort();
-      return `${match[1].toLowerCase()}://${hosts.join(',')}`;
+      // The same servers check() looks at, a url it refuses keeps its whole text so any change is a new host
+      const hosts = WebConfigTrust.#authorityHosts(match[2]);
+      if (hosts === undefined) { return url.trim(); }
+      return `${match[1].toLowerCase()}://${hosts.map(hp => hp.toLowerCase()).sort().join(',')}`;
     }).sort().join(' ');
   }
 

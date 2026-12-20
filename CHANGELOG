@@ -48,6 +48,12 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4608 Lua, Python and C detections get the response's status message as the new statusmsg argument of the http.response event, and each certificate's bytes as the new der argument of the tls.certificate event
   - #4608 The tls.server_hello event fires after the session's ja3s is set, so a detection can read it
   - #4608 Fix detections missing the http events of some h2c upgraded connections
+  - #4609 A detection raised again on the same session, like one per pipelined HTTP request, or a certificate sent again, no longer grows the session record's size estimate, many of them made capture flush the bulk early and could drop the session record
+## Viewer
+  - #4609 A pcapng export waits for a slow client like a pcap export does, instead of reading the next sessions into memory
+  - #4609 A periodic query editor needs detectionsCreateRoles to change the name or query of a periodic query that raises detections
+## WISE
+  - #4609 WISE --webconfig no longer sends or shows a kept secret when the url around it is edited, like a ? or # put before the @ or a [redacted] moved into the path, and its sources can't read or write the config includes files or the urlinfile/.hiddenconfig file
 
 7.0.0-rc3 2026/12/18
 ## Breaking

@@ -1131,6 +1131,15 @@ LOCAL void arkime_detection_session_fields(ArkimeSession_t *session, const Arkim
     if (!sessionFields || rule->noSession)
         return;
 
+    // A repeat of the same rule and record adds nothing, stop before arkime_field_object_add counts its size again
+    if (session->fields[detectionField]) {
+        const ArkimeDetectionObject_t key = {.rule = (char *)rule->id, .id = (char *)id};
+        const ArkimeFieldObject_t *found;
+        HASH_FIND(o_, *(session->fields[detectionField]->ohash), &key, found);
+        if (found)
+            return;
+    }
+
     // Rules on detection.rule run once per rule, so rules raising each other can't recurse
     gboolean seenRule = FALSE;
     if (session->fields[detectionField]) {

@@ -1,5 +1,5 @@
 # WISE tests
-use Test::More tests => 292;
+use Test::More tests => 296;
 use ArkimeTest;
 use Cwd;
 use URI::Escape;
@@ -765,6 +765,8 @@ is(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/../arkime-wise-trust
 is(wiseSave(sub { $_[0]->{"file:new"} = {file => "../tests/ip.wise", type => "ip"}; })->{i18n}, "wise.config.trust.notAbsolute", "relative file");
 is(wiseSave(sub { $_[0]->{"file:new"} = {file => " $trustDir/x.csv", type => "ip"}; })->{i18n}, "wise.config.trust.badValue", "file with a leading space");
 is(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/linkcommon/auth.js", type => "ip"}; })->{i18n}, "wise.config.trust.deniedPath", "file linked into common");
+is(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/wise-include.ini", type => "ip"}; })->{i18n}, "wise.config.trust.deniedPath", "an includes file, even one that doesn't exist yet");
+ok(! -e "$trustDir/wise-include.ini", "the includes file wasn't created");
 eq_or_diff(wiseSave(sub { $_[0]->{"file:new"} = {file => "$trustDir/linkdata/ip.wise", type => "ip"}; }), $wouldSave, "file linked into trusted dir");
 is(wiseSave(sub { $_[0]->{"file:ip"}->{file} = "/etc/hosts"; })->{i18n}, "wise.config.trust.untrustedDir", "changed file of existing source");
 
@@ -800,6 +802,8 @@ eq_or_diff(wiseSave(sub { $_[0]->{"url:aws-ips"}->{urlScrapeRedirect} = "https:/
 # A hidden secret is never sent to a new host
 eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://other.trusted.example"; }), {success => JSON::false, text => "Section misp:test has a new host, so type key again", i18n => "wise.config.trust.retypeSecret", i18nParams => {section => "misp:test", keys => "key"}}, "new host needs the key again");
 eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://other.trusted.example"; $_[0]->{"misp:test"}->{key} = "newkey"; }), $wouldSave, "new host with the key typed");
+is(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://other.trusted.example#\@localhost:9998"; })->{i18n}, "wise.config.trust.retypeSecret", "a # ends the host, the old host after it doesn't keep the key");
+is(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://other.trusted.example?\@localhost:9998"; })->{i18n}, "wise.config.trust.retypeSecret", "a ? ends the host, the old host after it doesn't keep the key");
 eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{insecure} = "false"; }), $wouldSave, "insecure change on a trusted host");
 eq_or_diff(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://localhost:9998/other"; }), $wouldSave, "new path on the same host keeps the key");
 is(wiseSave(sub { $_[0]->{"urlapi:test"}->{url} = "https://other.trusted.example/{value}"; })->{i18nParams}->{keys}, "headers", "new host needs the headers again");

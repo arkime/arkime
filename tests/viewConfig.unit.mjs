@@ -36,4 +36,13 @@ describe('ViewConfig unredactValue', () => {
     assert.throws(() => ViewConfig.unredactValue('usersDbUrl', 'postgres://u:[redacted]@a,postgres://u:[redacted]@b', url), /can't be matched/);
     assert.throws(() => ViewConfig.unredactValue('apiKey', '[redacted]x', 'abc'), /can't be matched/);
   });
+
+  test('a [redacted] moved to where it would show is refused', () => {
+    const es = 'https://user:pw@es:9200';
+    assert.throws(() => ViewConfig.unredactValue('elasticsearch', 'https://es:9200/[redacted]', es), /can't be matched/);
+    assert.throws(() => ViewConfig.unredactValue('elasticsearch', 'https://user@es:9200/?q=[redacted]', es), /can't be matched/);
+    const query = 'search index=x token=abc123';
+    assert.throws(() => ViewConfig.unredactValue('query', 'search index=x [redacted]', query), /can't be matched/);
+    assert.equal(ViewConfig.unredactValue('query', 'search index=y token=[redacted]', query), 'search index=y token=abc123');
+  });
 });
