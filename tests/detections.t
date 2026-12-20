@@ -1,7 +1,7 @@
 # Test detections raised by rules, yara and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 161;
+use Test::More tests => 173;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -295,6 +295,33 @@ my %fired = map { $_->{body}->{rule}->{id} =~ /^test\.event\.(.+)/ ? ($1 => 1) :
 eq_or_diff([sort keys %fired], [sort keys %defined], "allevents: every event fires");
 my ($syn) = grep { $_->{body}->{rule}->{id} eq "test.event.tcp.syn" } @{$out->{detections}};
 eq_or_diff([sort keys %{$syn->{body}->{arkime}->{evidence}}], ["ip_options", "options", "synack", "window"], "allevents: arguments are evidence by name");
+
+### detectionsDir loaders, the first one registered for a suffix whose claim takes a file gets it
+mkdir "$dir/loaders" or die;
+foreach my $f ("a.claim.testrules", "b.testrules", "c.claim.testdir", "d.testdir") {
+    open(my $fh, '>', "$dir/loaders/$f") or die;
+    print $fh "test\n";
+    close($fh);
+}
+my $loaders = `../capture/capture -c config.test.ini -n test --regressionTests --tests -o rulesFiles= -o detectionsDir=$dir/loaders -o plugins=test.so -r pcap/dns-udp.pcap 2>&1`;
+like($loaders, qr/test.so claim loaded a.claim.testrules\n/, "detectionsDir loaders: a claim takes its own files");
+like($loaders, qr/test.so other loaded b.testrules\n/, "detectionsDir loaders: a file a claim turns down goes to the next loader");
+like($loaders, qr/test.so claim loaded c.claim.testdir\n/, "detectionsDir loaders: a loader gets each of its suffixes");
+like($loaders, qr{WARNING - Not loading \S+/loaders/d.testdir, no detectionsDir loader took it}, "detectionsDir loaders: a file no claim takes warns");
+unlike($loaders, qr/test.so claim loaded (b.testrules|d.testdir)|test.so other loaded (a.claim.testrules|c.claim.testdir|d.testdir)/, "detectionsDir loaders: each file goes to one loader");
+$loaders = `../capture/capture -c config.test.ini -n test --regressionTests --tests -o rulesFiles= -o detectionsDir=$dir/loaders -o plugins=test.so -o testDirOtherFirst=true -r pcap/dns-udp.pcap 2>&1`;
+like($loaders, qr/test.so other loaded a.claim.testrules\n/, "detectionsDir loaders: registered first, a NULL claim takes every file of the suffix");
+unlike($loaders, qr/test.so claim loaded a.claim.testrules/, "detectionsDir loaders: a later loader gets what is left");
+$loaders = `../capture/capture -c config.test.ini -n test --regressionTests --tests -o rulesFiles= -o detectionsDir=$dir/loaders -o plugins=test.so -o disableDetections=b.testrules -r pcap/dns-udp.pcap 2>&1`;
+unlike($loaders, qr/b.testrules/, "detectionsDir loaders: disableDetections skips a loader's file");
+$loaders = `../capture/capture -c config.test.ini -n test --regressionTests --tests -o rulesFiles= -o detectionsDir=$dir/loaders -o plugins=test.so -o detectionsTuning=$dir/loaders/a.claim.testrules -r pcap/dns-udp.pcap 2>&1`;
+unlike($loaders, qr/test.so claim loaded a.claim.testrules/, "detectionsDir loaders: a detection tuning file isn't a loader's");
+like(`../capture/capture -c config.test.ini -n test --regressionTests --tests -o plugins= -o rulesFiles= -o detectionsDir=$dir/loaders -r pcap/dns-udp.pcap 2>&1`,
+     qr{WARNING - Not loading \S+/loaders/b.testrules, nothing loads .testrules files, is the plugin that does in plugins\?}, "detectionsDir loaders: a file with no plugin to load it warns");
+like(`../capture/capture -c config.test.ini -n test --regressionTests --tests -o rulesFiles= -o detectionsDir=$dir/loaders -o plugins=test.so -o testDirExtra=.yml -r pcap/dns-udp.pcap 2>&1`,
+     qr/ERROR - The detectionsDir loader suffix '.yml' overlaps '.rules.yml', which capture already loads another way/, "detectionsDir loaders: a suffix that overlaps the rules files exits");
+like(`../capture/capture -c config.test.ini -n test --regressionTests --tests -o rulesFiles= -o detectionsDir=$dir/loaders -o plugins=test.so -o testDirExtra=.py -r pcap/dns-udp.pcap 2>&1`,
+     qr/ERROR - The detectionsDir loader suffix '.py' overlaps '.py', which capture already loads another way/, "detectionsDir loaders: a script suffix registered later exits too");
 
 ### Detection tuning changes rules without editing the files they came from
 sub writeTuning {

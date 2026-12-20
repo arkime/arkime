@@ -82,6 +82,9 @@
       "http.statuscode": {
         "name": "Status Code"
       },
+      "http.statusmsg": {
+        "name": "Status Message"
+      },
       "http.uri": {
         "name": "URI"
       },
@@ -228,6 +231,10 @@
       "http.statuscode": {
         "name": "Statuscode",
         "help": "Numerischer HTTP-Statuscode der Antwort"
+      },
+      "http.statusmsg": {
+        "name": "Statusmeldung",
+        "help": "HTTP-Statusmeldung der Antwort, etwa Not Found"
       },
       "http.uri": {
         "name": "URI",
@@ -393,6 +400,10 @@
         "name": "Código de estado",
         "help": "Código de estado numérico HTTP de la respuesta"
       },
+      "http.statusmsg": {
+        "name": "Mensaje de estado",
+        "help": "Mensaje de estado HTTP de la respuesta, como Not Found"
+      },
       "http.uri": {
         "name": "URI",
         "help": "URIs de la solicitud"
@@ -556,6 +567,10 @@
       "http.statuscode": {
         "name": "Olekukood",
         "help": "Vastuse HTTP numbriline olekukood"
+      },
+      "http.statusmsg": {
+        "name": "Olekuteade",
+        "help": "Vastuse HTTP olekuteade, näiteks Not Found"
       },
       "http.uri": {
         "name": "URI",
@@ -721,6 +736,10 @@
         "name": "Code de statut",
         "help": "Code de statut numérique HTTP de la réponse"
       },
+      "http.statusmsg": {
+        "name": "Message de statut",
+        "help": "Message de statut HTTP de la réponse, comme Not Found"
+      },
       "http.uri": {
         "name": "URI",
         "help": "URI des requêtes"
@@ -884,6 +903,10 @@
       "http.statuscode": {
         "name": "ステータスコード",
         "help": "レスポンスの HTTP 数値ステータスコード"
+      },
+      "http.statusmsg": {
+        "name": "ステータスメッセージ",
+        "help": "レスポンスの HTTP ステータスメッセージ（Not Found など）"
       },
       "http.uri": {
         "name": "URI",
@@ -1049,6 +1072,10 @@
         "name": "상태 코드",
         "help": "응답 HTTP 숫자 상태 코드"
       },
+      "http.statusmsg": {
+        "name": "상태 메시지",
+        "help": "응답 HTTP 상태 메시지(예: Not Found)"
+      },
       "http.uri": {
         "name": "URI",
         "help": "요청 URI"
@@ -1212,6 +1239,10 @@
       "http.statuscode": {
         "name": "Código de status",
         "help": "Código de status numérico HTTP da resposta"
+      },
+      "http.statusmsg": {
+        "name": "Mensagem de status",
+        "help": "Mensagem de status HTTP da resposta, como Not Found"
       },
       "http.uri": {
         "name": "URI",
@@ -1377,6 +1408,10 @@
         "name": "状态码",
         "help": "HTTP 响应数字状态码"
       },
+      "http.statusmsg": {
+        "name": "状态消息",
+        "help": "HTTP 响应状态消息，例如 Not Found"
+      },
       "http.uri": {
         "name": "URI",
         "help": "请求的 URI"
@@ -1540,6 +1575,10 @@
       "http.statuscode": {
         "name": "Atusstay Odecay",
         "help": "Esponseray HTTPay umericnay atusstay odecay"
+      },
+      "http.statusmsg": {
+        "name": "Atusstay Essagemay",
+        "help": "Esponseray HTTPay atusstay essagemay, uchsay asay Otnay Oundfay"
       },
       "http.uri": {
         "name": "URIway",

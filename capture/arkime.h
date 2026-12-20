@@ -1110,6 +1110,7 @@ void arkime_call_named_func(uint32_t id, int thread, void *uw);
 
 typedef int (* ArkimeLoadFunc)(const char *path);
 void arkime_register_load_extension(const char *extension, ArkimeLoadFunc loadFunc);
+void arkime_register_load_extension_dir(const char *extension);
 #define arkime_plugins_register_load_extension arkime_register_load_extension
 #define arkime_parsers_register_load_extension arkime_register_load_extension
 // The 6.x names, so a plugin built against them still compiles
@@ -1155,10 +1156,11 @@ char arkime_config_boolean(GKeyFile *keyfile, const char *key, char d);
 
 typedef void (*ArkimeFileChange_cb)(const char *name);
 typedef void (*ArkimeFilesChange_cb)(char **names);
+typedef void (*ArkimeDirFilesChange_cb)(char **names, gpointer uw);
 void arkime_config_monitor_file_msg(const char *desc, char *name, ArkimeFileChange_cb cb, const char *msg);
 void arkime_config_monitor_file(const char *desc, char *name, ArkimeFileChange_cb cb);
 void arkime_config_monitor_files(const char *desc, char **names, ArkimeFilesChange_cb cb);
-void arkime_config_monitor_dir_files(const char *desc, char **entries, const char *suffixes, ArkimeFilesChange_cb cb);
+void arkime_config_monitor_dir_files(const char *desc, char **entries, const char *suffixes, ArkimeDirFilesChange_cb cb, gpointer uw);
 
 #define ARKIME_CONFIG_CMD_VAR_STR_PTR 16
 void arkime_config_register_cmd_var(const char *name, void *var, size_t typelen);
@@ -1444,7 +1446,7 @@ void arkime_parsers_call_named_func(uint32_t id, ArkimeSession_t *session, const
  * events.c
  */
 #define ARKIME_EVENT_MAX         256
-#define ARKIME_EVENT_MAX_ARGS    8
+#define ARKIME_EVENT_MAX_ARGS    12
 #define ARKIME_EVENT_MAX_FILTERS 4
 
 typedef struct {
@@ -1522,6 +1524,20 @@ typedef struct {
 
 void        arkime_detections_init();
 void        arkime_detections_exit();
+
+/* detectionsDir loaders, for a kind of file a plugin reads, such as a rules format. suffixes is ; separated.
+ * Each file goes to the first loader for its suffix whose claim returns TRUE, a NULL claim
+ * takes every file with the suffix. A suffix that overlaps one capture already loads, such as
+ * .lua, .py, .so or .rules.yml, exits, and the yara and detection tuning files go to none. load gets the files it won, NULL terminated, at start,
+ * when they change and when the detection tuning changes, so it runs many times: subscribe to
+ * an event at most once, there is no unsubscribe. Register from a plugin's init.
+ */
+typedef gboolean (*ArkimeDetectionsDirClaim_cb)(const char *path, gpointer uw);
+typedef void (*ArkimeDetectionsDirLoad_cb)(char **paths, gpointer uw);
+void        arkime_detections_dir_register(const char *desc, const char *suffixes, ArkimeDetectionsDirClaim_cb claim, ArkimeDetectionsDirLoad_cb load, gpointer uw);
+void        arkime_detections_dir_start();
+void        arkime_detections_dir_reload();
+gboolean    arkime_detections_dir_skip(const char *path);
 #define ARKIME_DETECTION_MAX_RULES (1024 * 1024)
 // Where a rule came from, for tuning to match on
 typedef struct {

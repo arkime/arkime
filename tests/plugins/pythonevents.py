@@ -13,8 +13,8 @@ def request(session, method, target, uri_path, host_http, version, num):
 
 
 @arkime.on("http.response")
-def response(session, statuscode, version, num):
-    arkime_session.add_string(session, PYEVENT, "response %d %d" % (num, statuscode))
+def response(session, statuscode, version, num, statusmsg):
+    arkime_session.add_string(session, PYEVENT, "response %d %d %s" % (num, statuscode, statusmsg))
 
 
 # The filter is checked before python is called, so this only runs for the one header
@@ -38,8 +38,8 @@ def syn(session, synack, window, options):
 
 
 # Without the decorator every argument is passed
-def everything(session, statuscode, version, num):
-    arkime_session.add_string(session, PYEVENT, "everything %d %s %d" % (statuscode, version, num))
+def everything(session, statuscode, version, num, statusmsg):
+    arkime_session.add_string(session, PYEVENT, "everything %d %s %s %d" % (statuscode, statusmsg, version, num))
 
 
 arkime.event_subscribe("http.response", everything)

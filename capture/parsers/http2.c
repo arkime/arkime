@@ -84,9 +84,10 @@ void http_common_add_header(ArkimeSession_t *session, int pos, int isReq, const 
 void http_common_parse_url(ArkimeSession_t *session, char *url, int len);
 void http_common_event_request(ArkimeSession_t *session, const char *method, int methodLen, const char *url, int urlLen,
                                const char *host, int hostLen, const char *version, int num);
-void http_common_event_response(ArkimeSession_t *session, int status, const char *version, int num);
+void http_common_event_response(ArkimeSession_t *session, int status, const char *msg, int msgLen, const char *version, int num);
 void http_common_event_header(ArkimeSession_t *session, int isRes, const char *name, int nameLen, const char *value, int valueLen);
 uint32_t http_common_req_num(const void *uw);
+int http_common_req_side(const void *uw);
 void http_common_event_done(ArkimeSession_t *session, int isRes, int status, int bodyLen, int num);
 void *http_common_multipart_start(int isRes, const char *contentType, int len);
 void http_common_multipart_feed(ArkimeSession_t *session, void *mp, int isRes, const char *data, int len);
@@ -197,7 +198,7 @@ LOCAL void http2_block_events(ArkimeSession_t *session, HTTP2Info_t *http2, HTTP
         if (stream->blockStatus >= 200)
             stream->status = stream->blockStatus;
         if (http2_event_side_ok(stream, which, 1))
-            http_common_event_response(session, stream->blockStatus, "2", stream->num);
+            http_common_event_response(session, stream->blockStatus, NULL, 0, "2", stream->num);
     } else if (stream->blockSide == 1 && stream->blockPath) {
         if (!stream->num) {
             stream->num = ++http2->reqNum;
@@ -330,6 +331,13 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
 
                 if (nv.namelen == 6 && memcmp(nv.name, "cookie", 6) == 0) {
                     http_common_parse_cookie(session, (char *)nv.value, nv.valuelen);
+                }
+
+                // A request with no :authority uses its host header, RFC 9113 8.3.1
+                if (stream && side == 0 && stream->authorityLen == 0 && nv.namelen == 4 && memcmp(nv.name, "host", 4) == 0) {
+                    stream->authorityLen = MIN(nv.valuelen, sizeof(stream->authority));
+                    for (int i = 0; i < stream->authorityLen; i++)
+                        stream->authority[i] = g_ascii_tolower(nv.value[i]);
                 }
             }
 #ifdef HTTPDEBUG
@@ -690,8 +698,9 @@ LOCAL void http2_classify(ArkimeSession_t *session, const uint8_t *UNUSED(data),
     arkime_parsers_register2(session, http2_parse, http2, http2_free, http2_save);
 }
 /******************************************************************************/
-// Called by the http parser on a 101 h2c upgrade, uw is the http parser's state which this
-// takes over from. The data may be the server's first frames, the client's preface sets which
+// Called by the http parser after a 101 h2c upgrade, uw is the http parser's state which this
+// takes over from. The data is from either side, the server's first frames or the client's
+// preface, so the request's side comes from the http parser, not which
 LOCAL int http2_upgrade_sub(ArkimeSession_t *session, void *uw, const uint8_t *data, int remaining, int which)
 {
     HTTP2Info_t            *http2          = ARKIME_TYPE_ALLOC0(HTTP2Info_t);
@@ -699,6 +708,7 @@ LOCAL int http2_upgrade_sub(ArkimeSession_t *session, void *uw, const uint8_t *d
 
     // Read before the replace frees the http parser's state
     const uint32_t reqNum = MAX(http_common_req_num(uw), 1);
+    const int reqSide = http_common_req_side(uw);
 
     if (!arkime_parsers_replace(session, uw, http2_parse, http2, http2_free, http2_save))
         return 0;
@@ -707,8 +717,8 @@ LOCAL int http2_upgrade_sub(ArkimeSession_t *session, void *uw, const uint8_t *d
     // with its number among the session's requests, later streams count on from it
     const int spos = http2_spos_get(http2, 1, TRUE);
     http2->streams[spos].num = http2->reqNum = reqNum;
-    http2->streams[spos].reqWhich = (which ^ 1) + 1;
-    http2->streams[spos].ended = 1 << (which ^ 1);
+    http2->streams[spos].reqWhich = reqSide + 1;
+    http2->streams[spos].ended = 1 << reqSide;
 
     arkime_session_add_protocol(session, "http2");
 

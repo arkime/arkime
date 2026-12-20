@@ -11,7 +11,7 @@ use strict;
 if (! -f "../capture/plugins/lua.so") {
     plan skip_all => "lua plugin isn't built";
 }
-plan tests => 49;
+plan tests => 50;
 
 sub runCapture {
     my ($plugins, $pcap, $extra) = @_;
@@ -114,8 +114,17 @@ $out = runCapture("lua.so;luaevents.lua", "pcap/http-301-get.pcap");
 
 is(scalar @{$out->{sessions3}}, 1, "events: one session");
 eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{luaevent}}],
-    ["done 1 301 headers=1 internal=true,true", "header location https://www.github.com/", "request 1 GET / www.github.com 1.1", "response 1 301", "syn 0 65535 24 2", "syn 1 14240 20 2"],
+    ["done 1 301 headers=1 internal=true,true", "header Location https://www.github.com/", "request 1 GET / www.github.com 1.1", "response 1 301 Moved Permanently", "syn 0 65535 24 2", "syn 1 14240 20 2"],
     "events: request, response, filtered header, done and syn options");
+
+### h2c, the upgraded request's response comes on stream 1 after the client's preface starts a
+### new packet, later streams count on, and a request with no :authority has its host header
+$out = runCapture("lua.so;luaevents.lua", "pcap/http-edge_synthetic.pcap");
+eq_or_diff([sort grep { !/^syn/ } @{portSession($out, 42000)->{test}->{luaevent}}],
+    ["done 1 101 headers=0 internal=true,true", "done 1 206 headers=0 internal=true,true", "done 2 404 headers=0 internal=true,true",
+     "done 3 200 headers=0 internal=true,true", "request 1 GET /h2c h2c.example 1.1", "request 2 GET /second h2c.example 2",
+     "request 3 GET /noauth noauth.example 2", "response 1 101 Switching Protocols", "response 1 206 ", "response 2 404 ", "response 3 200 "],
+    "events: h2c upgrade and an http2 request with no :authority");
 
 ### Detections - a rule raised with evidence and an identifier, a shared counter, and the
 ### tls, dns and session.close events
@@ -161,7 +170,7 @@ push @{$nd{($_->{body}->{source}->{port} // 0) . " " . $_->{body}->{rule}->{id}}
 eq_or_diff($nd{"50200 nemesiis.breakout"}->[0]->{arkime}->{evidence}->{markers}, ["cookieless", "multidot", "winsxs", "backslash-dots"], "nemesiis: chain markers");
 is($nd{"50201 nemesiis.breakout"}->[0]->{arkime}->{evidence}->{decode_passes}, 2, "nemesiis: double encoded");
 is($nd{"50201 nemesiis.breakout"}->[0]->{arkime}->{evidence}->{quote}, "U+FF02", "nemesiis: full-width quote");
-is($nd{"50200 nemesiis.answered"}->[0]->{arkime}->{evidence}->{header}, "x-marker: arkime-test", "nemesiis: answer with a marker header");
+is($nd{"50200 nemesiis.answered"}->[0]->{arkime}->{evidence}->{header}, "X-Marker: arkime-test", "nemesiis: answer with a marker header, its name as sent");
 is($nd{"0 nemesiis.winsxs-scan"}->[0]->{arkime}->{scope}, "pair", "nemesiis: scan is per client and server");
 $out = runCapture("lua.so;../detections/samples/nemesiis.lua", "pcap/nemesiis_synthetic.pcap", "-o nemesiisAllDirections=true");
 my ($ext) = grep { $_->{body}->{source}->{port} == 50204 } @{$out->{sessions3}};

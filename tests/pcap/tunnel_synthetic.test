@@ -2158,6 +2158,10 @@
       "1.1"
      ],
      "serverVersionCnt" : 1,
+     "statusMsg" : [
+      "No Content"
+     ],
+     "statusMsgCnt" : 1,
      "statuscode" : [
       204
      ],
@@ -2343,6 +2347,10 @@
       "1.1"
      ],
      "serverVersionCnt" : 1,
+     "statusMsg" : [
+      "No Content"
+     ],
+     "statusMsgCnt" : 1,
      "statuscode" : [
       204
      ],
@@ -2745,6 +2753,10 @@
       "0fa8c9d53bf4a92b91cac9e0668f3596895c0ec2c903bb2292f1c906c8986467"
      ],
      "sha256Cnt" : 1,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
      "statuscode" : [
       200
      ],

@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  */
+#include "arkimeconfig.h"
 #include "arkime.h"
 #include <inttypes.h>
 #include <math.h>
@@ -1868,8 +1869,243 @@ void arkime_detections_init()
     g_idle_add(arkime_detection_running, NULL);
 }
 /******************************************************************************/
+/* detectionsDir loaders. Code that loads a kind of detectionsDir file, like a plugin for
+ * another rules format, registers its suffixes. Each file goes to the first loader for its
+ * suffix whose claim takes it, a NULL claim takes them all, so loaders can share a suffix and
+ * a claim can say a file isn't its kind. A file disableDetections names, or that an earlier
+ * detectionsDir has a file of the same name for, goes to none. Each load gets the files it
+ * won, NULL terminated and maybe none, at start, when they change and when the detection
+ * tuning changes. A claim runs on every change, for every loader of the suffix, so keep it quick.
+ */
+typedef struct {
+    char                        *desc;
+    char                        *suffixes;
+    char                       **suffixList;
+    ArkimeDetectionsDirClaim_cb  claim;
+    ArkimeDetectionsDirLoad_cb   load;
+    gpointer                     uw;
+    char                       **files;      // the monitor's last list, before skips and claims
+} ArkimeDetectionsDirLoader_t;
+
+LOCAL GPtrArray                 *dirLoaders;
+LOCAL char                     **dirDisabled;
+LOCAL char                     **dirOthers;   // the yara and detection tuning files, loaded by their own code
+LOCAL gboolean                   dirStarted;
+
+/******************************************************************************/
+// A path with its directory resolved, so two names for one file compare the same
+LOCAL char *arkime_detections_dir_canon(const char *path)
+{
+    char *pathDir = g_path_get_dirname(path);
+    char *dir = realpath(pathDir, NULL);
+    g_free(pathDir);
+    if (!dir)
+        return g_strdup(path);
+    char *base = g_path_get_basename(path);
+    char *canon = g_build_filename(dir, base, NULL);
+    free(dir);
+    g_free(base);
+    return canon;
+}
+/******************************************************************************/
+// The yara file or a detection tuning file in a detectionsDir isn't a loader's, whatever its name
+LOCAL gboolean arkime_detections_dir_other(const char *path)
+{
+    if (!dirOthers) {
+        GPtrArray *others = g_ptr_array_new();
+        if (config.yara)
+            g_ptr_array_add(others, arkime_detections_dir_canon(config.yara));
+        char **tuning = arkime_config_str_list(NULL, "detectionsTuning", CONFIG_PREFIX "/etc/detections.tuning.yml");
+        for (int t = 0; tuning && tuning[t]; t++) {
+            if (*tuning[t])
+                g_ptr_array_add(others, arkime_detections_dir_canon(tuning[t]));
+        }
+        g_strfreev(tuning);
+        g_ptr_array_add(others, NULL);
+        dirOthers = (char **)g_ptr_array_free(others, FALSE);
+    }
+
+    char    *canon = arkime_detections_dir_canon(path);
+    gboolean other = g_strv_contains((const gchar * const *)dirOthers, canon);
+    g_free(canon);
+    return other;
+}
+
+/******************************************************************************/
+// A detectionsDir file that disableDetections names, or that an earlier detectionsDir has a
+// file of the same name for, like the scripts the first one with a name wins
+gboolean arkime_detections_dir_skip(const char *path)
+{
+    const char *base = strrchr(path, '/');
+    if (!base)
+        return FALSE;
+    if (!dirDisabled)
+        dirDisabled = arkime_config_str_list(NULL, "disableDetections", "");
+
+    char    *pathDir = g_path_get_dirname(path);
+    char    *dir = realpath(pathDir, NULL);
+    gboolean skip = FALSE;
+    g_free(pathDir);
+    if (!dir)
+        return FALSE;
+    for (int d = 0; config.detectionsDir && config.detectionsDir[d]; d++) {
+        char *entry = realpath(config.detectionsDir[d], NULL);
+        const gboolean here = entry && strcmp(dir, entry) == 0;
+        free(entry);
+        if (!here)
+            continue;
+
+        skip = g_strv_contains((const gchar * const *)dirDisabled, base + 1);
+        for (int e = 0; !skip && e < d; e++) {
+            char *earlier = g_build_filename(config.detectionsDir[e], base + 1, NULL);
+            skip = g_file_test(earlier, G_FILE_TEST_EXISTS);
+            g_free(earlier);
+        }
+        break;
+    }
+    free(dir);
+    return skip;
+}
+/******************************************************************************/
+LOCAL gboolean arkime_detections_dir_suffix(const ArkimeDetectionsDirLoader_t *loader, const char *path)
+{
+    for (int s = 0; loader->suffixList[s]; s++) {
+        if (loader->suffixList[s][0] && g_str_has_suffix(path, loader->suffixList[s]))
+            return TRUE;
+    }
+    return FALSE;
+}
+/******************************************************************************/
+// A loader's monitor changed or the tuning did, hand it the files it wins
+LOCAL void arkime_detections_dir_files(char **names, gpointer uw)
+{
+    ArkimeDetectionsDirLoader_t *loader = uw;
+    if (names != loader->files) {
+        char **old = loader->files;
+        loader->files = g_strdupv(names);
+        g_strfreev(old);
+    }
+
+    GPtrArray *mine = g_ptr_array_new();
+    for (int i = 0; loader->files && loader->files[i]; i++) {
+        const char *path = loader->files[i];
+        if (arkime_detections_dir_skip(path)) {
+            if (config.debug)
+                LOG("Skipping %s since disabled or overridden", path);
+            continue;
+        }
+        if (arkime_detections_dir_other(path)) {
+            if (config.debug)
+                LOG("Skipping %s since it is the yara or a detection tuning file", path);
+            continue;
+        }
+
+        const ArkimeDetectionsDirLoader_t *first = NULL, *owner = NULL;
+        for (guint l = 0; l < dirLoaders->len && !owner; l++) {
+            const ArkimeDetectionsDirLoader_t *other = g_ptr_array_index(dirLoaders, l);
+            if (!arkime_detections_dir_suffix(other, path))
+                continue;
+            if (!first)
+                first = other;
+            if (!other->claim || other->claim(path, other->uw))
+                owner = other;
+        }
+        if (owner == loader)
+            g_ptr_array_add(mine, (gpointer)path);
+        else if (!owner && first == loader)
+            LOG("WARNING - Not loading %s, no detectionsDir loader took it", path);
+    }
+    g_ptr_array_add(mine, NULL);
+    loader->load((char **)mine->pdata, loader->uw);
+    g_ptr_array_free(mine, TRUE);
+}
+/******************************************************************************/
+void arkime_detections_dir_register(const char *desc, const char *suffixes, ArkimeDetectionsDirClaim_cb claim, ArkimeDetectionsDirLoad_cb load, gpointer uw)
+{
+    if (dirStarted)
+        LOGEXIT("ERROR - '%s' registered after the detectionsDir files loaded, register from a plugin's init", desc);
+
+    ArkimeDetectionsDirLoader_t *loader = ARKIME_TYPE_ALLOC0(ArkimeDetectionsDirLoader_t);
+    loader->desc = g_strdup(desc);
+    loader->suffixes = g_strdup(suffixes);
+    loader->suffixList = g_strsplit(suffixes, ";", 0);
+    loader->claim = claim;
+    loader->load = load;
+    loader->uw = uw;
+
+    // The script loader leaves these files to us, a suffix it or the rules files use exits
+    for (int s = 0; loader->suffixList[s]; s++) {
+        if (loader->suffixList[s][0])
+            arkime_register_load_extension_dir(g_intern_string(loader->suffixList[s]));
+    }
+
+    if (!dirLoaders)
+        dirLoaders = g_ptr_array_new();
+    g_ptr_array_add(dirLoaders, loader);
+}
+/******************************************************************************/
+// After the tuning loads, so loaders see it
+void arkime_detections_dir_start()
+{
+    if (dirStarted)
+        return;
+    dirStarted = TRUE;
+    if (!dirLoaders)
+        return;
+
+    GPtrArray *dirs = g_ptr_array_new();
+    for (int d = 0; config.detectionsDir && config.detectionsDir[d]; d++) {
+        if (g_file_test(config.detectionsDir[d], G_FILE_TEST_IS_DIR))
+            g_ptr_array_add(dirs, config.detectionsDir[d]);
+    }
+    g_ptr_array_add(dirs, NULL);
+
+    for (guint l = 0; l < dirLoaders->len; l++) {
+        ArkimeDetectionsDirLoader_t *loader = g_ptr_array_index(dirLoaders, l);
+        if (dirs->len > 1) {
+            arkime_config_monitor_dir_files(loader->desc, (char **)dirs->pdata, loader->suffixes, arkime_detections_dir_files, loader);
+        } else {
+            char *none[] = {NULL};
+            arkime_detections_dir_files(none, loader);
+        }
+    }
+    g_ptr_array_free(dirs, TRUE);
+}
+/******************************************************************************/
+// The detection tuning changed, every loader loads its files again
+void arkime_detections_dir_reload()
+{
+    if (!dirStarted || !dirLoaders)
+        return;
+    for (guint l = 0; l < dirLoaders->len; l++) {
+        ArkimeDetectionsDirLoader_t *loader = g_ptr_array_index(dirLoaders, l);
+        if (loader->files)
+            arkime_detections_dir_files(loader->files, loader);
+    }
+}
+/******************************************************************************/
+LOCAL void arkime_detections_dir_exit()
+{
+    for (guint l = 0; dirLoaders && l < dirLoaders->len; l++) {
+        ArkimeDetectionsDirLoader_t *loader = g_ptr_array_index(dirLoaders, l);
+        g_free(loader->desc);
+        g_free(loader->suffixes);
+        g_strfreev(loader->suffixList);
+        g_strfreev(loader->files);
+        ARKIME_TYPE_FREE(ArkimeDetectionsDirLoader_t, loader);
+    }
+    if (dirLoaders)
+        g_ptr_array_free(dirLoaders, TRUE);
+    dirLoaders = NULL;
+    g_strfreev(dirDisabled);
+    dirDisabled = NULL;
+    g_strfreev(dirOthers);
+    dirOthers = NULL;
+}
+/******************************************************************************/
 void arkime_detections_exit()
 {
+    arkime_detections_dir_exit();
     if (tuning && tuningFree)
         tuningFree(tuning);
     tuning = NULL;

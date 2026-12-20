@@ -1434,6 +1434,10 @@ void arkime_session_perf_stats(GString *out, gboolean all)
 /******************************************************************************/
 void arkime_session_process_commands(int thread)
 {
+    // Reading files does all that is due, so an extra call while the queue is empty can't change the results
+    const int closeMax = config.pcapReadOffline ? INT_MAX : 10;
+    const int saveMax = config.pcapReadOffline ? INT_MAX : 50;
+
     // Commands
     for (int count = 0; count < 50; count++) {
         ArkimeSesCmd_t *cmd = 0;
@@ -1455,7 +1459,7 @@ void arkime_session_process_commands(int thread)
 
     // Closing Q
     for (int mProtocol = ARKIME_MPROTOCOL_MIN; mProtocol < mProtocolCnt; mProtocol++) {
-        for (int count = 0; count < 10; count++) {
+        for (int count = 0; count < closeMax; count++) {
             ArkimeSession_t *session = DLL_PEEK_HEAD(q_, &sessionThreadData[thread].closingQ[mProtocol]);
 
             if (session && session->saveTime < (uint64_t)arkimeThreadData[thread].lastPacketSecs) {
@@ -1468,7 +1472,7 @@ void arkime_session_process_commands(int thread)
 
     // Sessions Idle Long Time
     for (int mProtocol = ARKIME_MPROTOCOL_MIN; mProtocol < mProtocolCnt; mProtocol++) {
-        for (int count = 0; count < 10; count++) {
+        for (int count = 0; count < closeMax; count++) {
             ArkimeSession_t *session = DLL_PEEK_HEAD(q_, &sessionThreadData[thread].sessionsQ[mProtocol]);
 
             if (!session)
@@ -1487,7 +1491,7 @@ void arkime_session_process_commands(int thread)
 
     // Sessions Open Long Time
     for (int mProtocol = ARKIME_MPROTOCOL_MIN; mProtocol < mProtocolCnt; mProtocol++) {
-        for (int count = 0; count < 50; count++) {
+        for (int count = 0; count < saveMax; count++) {
             ArkimeSession_t *session = DLL_PEEK_HEAD(save_, &sessionThreadData[thread].saveQ[mProtocol]);
 
             if (session && (uint64_t)session->saveTime < (uint64_t)arkimeThreadData[thread].lastPacketSecs) {

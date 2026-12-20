@@ -120,6 +120,11 @@
       "f3d1071c18e51d0f9e3012d35225b808e322da45ecdf48e94d058a4caf301cc4"
      ],
      "sha256Cnt" : 2,
+     "statusMsg" : [
+      "Continue",
+      "Not Found"
+     ],
+     "statusMsgCnt" : 2,
      "statuscode" : [
       100,
       404

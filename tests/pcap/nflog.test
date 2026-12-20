@@ -139,6 +139,10 @@
       "2ddd74d069d1623fa32ba5dce66e7aaf18e1e8ed09bfab55fd8d96bef61a30f7"
      ],
      "sha256Cnt" : 1,
+     "statusMsg" : [
+      "Moved Permanently"
+     ],
+     "statusMsgCnt" : 1,
      "statuscode" : [
       301
      ],

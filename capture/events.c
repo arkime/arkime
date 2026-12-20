@@ -150,10 +150,11 @@ int arkime_event_subscribe(const char *name, int numFilters, const char **filter
         arkime_event_resolve(event, sub);
 
     // Keep subscription order, subscribers are called in the order they subscribed
+    // A rules reload can subscribe while packet threads walk the list
     ArkimeEventSub_t **tail = &event->subs;
     while (*tail)
         tail = &(*tail)->next;
-    *tail = sub;
+    ARKIME_THREAD_ATOMIC_STORE(*tail, sub);
 
     arkimeEventListeners[id]++;
     return id;

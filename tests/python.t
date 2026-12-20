@@ -159,7 +159,7 @@ $out = runCapture("'pythonevents.py;pythonevents2.py'", "pcap/http-301-get.pcap"
 
 is(scalar @{$out->{sessions3}}, 1, "events: one session");
 eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{pyevent}}],
-    ["bound GET", "done 1 301 headers=1 internal=True,True", "everything 301 1.1 1", "header location https://www.github.com/", "partial 6", "request 1 GET / www.github.com 1.1", "response 1 301", "second /", "syn 0 65535 bytes 24 2", "syn 1 14240 bytes 20 2"],
+    ["bound GET", "done 1 301 headers=1 internal=True,True", "everything 301 Moved Permanently 1.1 1", "header Location https://www.github.com/", "partial 6", "request 1 GET / www.github.com 1.1", "response 1 301 Moved Permanently", "second /", "syn 0 65535 bytes 24 2", "syn 1 14240 bytes 20 2"],
     "events: request, response, filtered header, done, syn options as bytes, a second script, a bound method and a partial");
 
 ### HTTP/2 fires the same http events as HTTP/1, a request and its response have the stream's num
@@ -168,10 +168,10 @@ my ($h2) = grep { $_->{body}->{source}->{port} == 50100 } @{$out->{sessions3}};
 eq_or_diff([sort grep { !/^syn/ } @{$h2->{body}->{test}->{pyevent}}],
     ["done 1 200 headers=0 internal=True,True", "done 2 200 headers=0 internal=True,True", "done 3 404 headers=0 internal=True,True",
      "done 4 404 headers=0 internal=True,True", "done 5 206 headers=0 internal=True,True", "done 6 206 headers=0 internal=True,True",
-     "everything 200 2 1", "everything 200 2 2", "everything 206 2 5", "everything 206 2 6", "everything 404 2 3", "everything 404 2 4",
+     "everything 200  2 1", "everything 200  2 2", "everything 206  2 5", "everything 206  2 6", "everything 404  2 3", "everything 404  2 4",
      "request 1 GET /assets/logo.png iis.example 2", "request 2 GET /assets/logo.png iis.example 2", "request 3 GET /WEB~1.CON iis.example 2",
      "request 4 GET /WEB~1.CON iis.example 2", "request 5 GET /assets/logo.png iis.example 2", "request 6 GET /assets/logo.png iis.example 2",
-     "response 1 200", "response 2 200", "response 3 404", "response 4 404", "response 5 206", "response 6 206"],
+     "response 1 200 ", "response 2 200 ", "response 3 404 ", "response 4 404 ", "response 5 206 ", "response 6 206 "],
     "events: http2 requests, responses and done");
 
 ### iis2bleed.py, the same rules as the shipped capture/detections/samples/iis2bleed.c

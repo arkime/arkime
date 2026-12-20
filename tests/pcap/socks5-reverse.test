@@ -209,6 +209,11 @@
       "6b4076081406f4529d876579ee60731ef737b1e99e42cf5e9058b19cbfa313b6"
      ],
      "sha256Cnt" : 2,
+     "statusMsg" : [
+      "Found",
+      "OK"
+     ],
+     "statusMsgCnt" : 2,
      "statuscode" : [
       200,
       302

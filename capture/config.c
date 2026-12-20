@@ -1774,18 +1774,20 @@ void arkime_config_load_header(const char *section, const char *group, const cha
 /******************************************************************************/
 #define ARKIME_CONFIG_FILES 100
 typedef struct {
-    char                 *desc;
-    int                   num;
-    char                 *name[ARKIME_CONFIG_FILES];
-    ArkimeFileChange_cb   cb;
-    ArkimeFilesChange_cb  cbs;
-    off_t                 size[ARKIME_CONFIG_FILES];
-    int64_t               modify[ARKIME_CONFIG_FILES];
-    char                **entries;                     // Original file/dir list for dir monitors, NULL otherwise
-    char                **suffixes;                    // File suffixes to load from a dir
-    char                **expanded;                    // The files handed to cbs for dir monitors
-    char                 *loaded;                      // Dir monitors: snapshot of what was last loaded
-    char                 *pending;                     // Dir monitors: changed snapshot waiting to settle
+    char                     *desc;
+    int                       num;
+    char                     *name[ARKIME_CONFIG_FILES];
+    ArkimeFileChange_cb       cb;
+    ArkimeFilesChange_cb      cbs;
+    ArkimeDirFilesChange_cb   dirCb;                     // Dir monitors, called with uw
+    gpointer                  uw;
+    off_t                     size[ARKIME_CONFIG_FILES];
+    int64_t                   modify[ARKIME_CONFIG_FILES];
+    char                    **entries;                   // Original file/dir list for dir monitors, NULL otherwise
+    char                    **suffixes;                  // File suffixes to load from a dir
+    char                    **expanded;                  // The files handed to dirCb for dir monitors
+    char                     *loaded;                    // Dir monitors: snapshot of what was last loaded
+    char                     *pending;                   // Dir monitors: changed snapshot waiting to settle
 } ArkimeFileChange_t;
 
 LOCAL GPtrArray          *files;
@@ -1941,12 +1943,13 @@ LOCAL char **arkime_config_expand_files(const char *desc, char **entries, char *
     return (char **)g_ptr_array_free(sorted, FALSE);
 }
 /******************************************************************************/
-void arkime_config_monitor_dir_files(const char *desc, char **entries, const char *suffixes, ArkimeFilesChange_cb cb)
+void arkime_config_monitor_dir_files(const char *desc, char **entries, const char *suffixes, ArkimeDirFilesChange_cb cb, gpointer uw)
 {
     ArkimeFileChange_t *file = ARKIME_TYPE_ALLOC0(ArkimeFileChange_t);
 
     file->desc = g_strdup(desc);
-    file->cbs = cb;
+    file->dirCb = cb;
+    file->uw = uw;
     file->entries = g_strdupv(entries);
     file->suffixes = g_strsplit(suffixes, ";", 0);
 
@@ -1955,7 +1958,7 @@ void arkime_config_monitor_dir_files(const char *desc, char **entries, const cha
     file->loaded = g_string_free(snapshot, FALSE);
 
     g_ptr_array_add(files, file);
-    cb(file->expanded);
+    file->dirCb(file->expanded, file->uw);
 }
 /******************************************************************************/
 /* Reload a dir monitor once a change has settled, the same snapshot on two checks in a
@@ -1992,7 +1995,7 @@ LOCAL void arkime_config_reload_dir(ArkimeFileChange_t *file)
     file->loaded = g_string_free(snapshot, FALSE);
     g_strfreev(file->expanded);
     file->expanded = expanded;
-    file->cbs(file->expanded);
+    file->dirCb(file->expanded, file->uw);
 }
 /******************************************************************************/
 LOCAL gboolean arkime_config_reload_files(gpointer UNUSED(user_data))

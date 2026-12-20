@@ -141,6 +141,10 @@
       "af205d1c0b8409f29764420aa9b74fc81216a509d4d242aab62699fbb204c127"
      ],
      "sha256Cnt" : 1,
+     "statusMsg" : [
+      "Forbidden"
+     ],
+     "statusMsgCnt" : 1,
      "statuscode" : [
       403
      ],
