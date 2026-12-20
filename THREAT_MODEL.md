@@ -101,7 +101,7 @@ Notes on the diagram:
 | `arkimeAdmin`, `usersAdmin`, `cont3xtAdmin`, `wiseAdmin`, `parliamentAdmin`, `dbAdmin` | Trusted for their area | They can change config, users, notifiers, sources and the database. Pointing these at bad or dangerous URLs is not a vulnerability. |
 | `superAdmin` | Trusted | Has every role. Restrictions that come **from roles** don't apply to it, but its **own** forced expression, time limit and hide settings still do. |
 | Config files, command-line options, environment variables | Fully trusted | Bad config that crashes or misbehaves at startup is out of scope. |
-| Rules files (rules, rulesv2, Sigma), and capture plugins and parsers in C (`.so`), Lua or Python | Fully trusted | Code and rules the operator installs. A rule or plugin that crashes capture or does something dangerous is not a vulnerability. Rule *matching* on hostile traffic must still be safe. |
+| Rules files (rules, rulesv2, Sigma, YARA), and capture plugins and parsers in C (`.so`), Lua or Python | Fully trusted | Code and rules the operator installs. A rule or plugin that crashes capture or does something dangerous is not a vulnerability. Rule *matching* on hostile traffic must still be safe. |
 | Elasticsearch / OpenSearch / ClickHouse | Fully trusted | Anyone with direct database access can read and change everything. Arkime does no per-user filtering in the database. |
 | Other Arkime nodes talking to each other with the S2S secret (`serverSecret`/`passwordSecret`) | Trusted | Holding the secret means full trust. |
 | A sensor writing through **esProxy** | Semi-trusted | See [esProxy sensors](#esproxy-sensors). Without esProxy, a sensor writes straight to the database and is fully trusted. |
@@ -149,11 +149,11 @@ They do **not** filter **derived stores**, which have their own data and are not
 | Store | What a user sees | Hide it with |
 |---|---|---|
 | Detections (`/api/detections*`, `/api/detection/:id`, triage) | Every detection: rule, severity, hosts, IPs | `hideDetections` |
-| Featherprint devices and alerts (`/api/featherprint/ip/:ip`, `/search`, `/history/:ip`, `/alerts`, `/ack/:id`, `/ackall`) | Every tracked device: IP, MAC, hostnames, device type, and the shared alert acks | `hideFeatherprint` |
+| Featherprint devices (`/api/featherprint/ip/:ip`, `/search`, `/history/:ip`, `/state`) | Every tracked device: IP, MAC, hostnames, device type | `hideFeatherprint` |
 | Stats | Capture node and database health | `hideStats` |
 | Files | Pcap file names and paths | `hideFiles` |
 
-Opening the sessions behind a detection or a device *is* a session search, so the user's restrictions apply there. A user with a forced expression usually needs `hideDetections` and `hideFeatherprint` set on the same role. Getting past a hide setting is in scope. A user without one seeing the whole store is by design.
+Opening the sessions behind a detection or a device *is* a session search, so the user's restrictions apply there. A user with a forced expression usually needs `hideDetections` and `hideFeatherprint` set on the same role. Featherprint's device changes are raised as detections, so `hideFeatherprint` alone does not hide them. Getting past a hide setting is in scope. A user without one seeing the whole store is by design.
 
 ### Email search (`emailSearch`)
 - **Purpose:** stop a user from *searching by* email fields. The usual case is finding mail to or from the CEO by sender or receiver.
@@ -201,7 +201,7 @@ For a metadata-only user, set **both**. Body-hash download and CyberChef are par
 | `hideStats` | The Stats pages | Hides capture node and ES health. Not a data boundary. |
 | `hideFiles` | The Files page | Hides pcap file names and paths. Not a data boundary. |
 | `hideDetections` | The Detections page and its APIs | A data boundary: detections are not filtered by the forced expression. Triage also needs one of `detectionsTriageRoles` (viewer config, default `arkimeAdmin`). |
-| `hideFeatherprint` | The Featherprint page and its device and alert APIs | A data boundary: devices are not filtered by the forced expression. `/config` and `/tick` are `arkimeAdmin` only either way. |
+| `hideFeatherprint` | The Featherprint page and its device APIs | A data boundary: devices are not filtered by the forced expression. `/config` and `/tick` are `arkimeAdmin` only either way. |
 | `disableCron` | Creating periodic queries | |
 | `webEnabled` | Using the web UI | API-only users can still use the API. |
 
@@ -225,7 +225,8 @@ Applies to detections, capture rules and the system shortcuts they use.
 
 - **Traffic that makes a detection fire is expected, not a vulnerability.** Either side of a connection can send traffic that matches a rule, or that fills a detection's fields (hosts, URLs, signature text from Suricata) with whatever it likes. Detections are evidence to triage, not proof. What is in scope: that crafted traffic crashing capture, breaking rule matching for *other* sessions, injecting into the viewer or the notifier text, or making a rule match something the rule does not say.
 - **Hiding from a rule is a detection quality issue, not a vulnerability.** For example, splitting a payload so a rule misses it. Report it as a bug.
-- **Rules and detector code are trusted.** Rules files, Sigma rules, and detectors in C, Lua or Python come from the operator.
+- **Rules and detector code are trusted.** Rules files, Sigma and YARA rules, and detectors in C, Lua or Python come from the operator. A YARA match's evidence is the matched bytes, so it is as hostile as the traffic.
+- **Featherprint's devices come from traffic.** It builds devices from ARP, DHCP, DNS, mDNS, NetBIOS and the like, and raises a detection when one changes. Any host on the wire can claim a name, a MAC or an IP, so a spoofed device or a detection for a fake change is expected. Crediting a name or service to the wrong device is a quality bug.
 - **Arkime's detections ship as opt-in samples.** The detections Arkime includes (IIS2Bleed, TCP IPv4 options, weak TLS ciphers, Kerberos RC4 tickets, and the Lua and Python samples) are installed in `share/detections/samples` but don't run until an operator turns them on, by linking one into `etc/detections` or adding that folder to `detectionsDir`. A sample that is noisy, misses attacks, or that either side of a connection can make fire is a detection quality bug, not a vulnerability. A sample that crashes capture or reads out of bounds on hostile traffic is in scope, even though it is opt-in.
 - **System shortcuts feed capture's rules.** Capture reads only shortcuts flagged `system`, and only an `arkimeAdmin` can set that flag. But users in a system shortcut's `editRoles` can change its values, and that changes what capture's rules match: they can add or remove IPs from a rule's list. An admin should only give edit rights on a system shortcut to roles trusted to change those rules.
 - **Who sees and triages detections.** Any user without `hideDetections` sees every detection. Triage is shared: any of those users who also has one of the `detectionsTriageRoles` (default `arkimeAdmin`) can change the triage status of any detection. Sensors can't.
@@ -265,6 +266,8 @@ Applies to detections, capture rules and the system shortcuts they use.
   - Values already in the config file are trusted, someone with access to the server wrote them. So is anything the operator puts in the trust file, including `*` or `/`.
   - Reading or writing a file, reaching a host, running code or changing auth through the web config past these limits is in scope.
 - **Source data is untrusted.** Threat feeds, URL sources, Redis and Elasticsearch sources are outside data. Their values end up in session fields and on the viewer's screen, so they must render safely and must not inject into queries. An admin pointing a source at a bad feed is not a vulnerability.
+- **Lookup values come from traffic.** A value capture looks up must not change what a source asks its backend, for example a `*` wildcard in a Splunk search or a `/` in a URL API's path. Reading other data from a source's backend that way is in scope.
+- **Special ops only act on the session's own IPs.** WISE and tagger matches on an IP that traffic chose, such as one in `X-Forwarded-For`, an HTTP Host or a DNS name, still add tags and fields. They don't run ops like `_dontSaveSPI` or `_dropByDst`. Traffic that gets one of those ops run on a host it named is in scope.
 - **Source credentials and client certs stay with their source.** A source's TLS client cert, CA and API key are for that source's own host. Sending them to another host, for example by following a redirect or a scraped link, is in scope.
 - **Value actions and views.** WISE serves these to the viewer. They come from config, so a value action URL going somewhere bad is an admin choice. Hostile data filling in one of those URL templates must still be escaped.
 
@@ -301,16 +304,17 @@ A route that parses JSON without `ArkimeUtil.jsonParser` is itself a finding.
 ## Things that are always in scope
 
 - Memory safety in capture (crashes, overflows, use-after-free) from captured traffic or remote pcap content.
+- Crafted traffic that makes capture or the viewer use unbounded memory or CPU, or hang. Examples are a gzip bomb in a session body, many small TCP gaps to zero fill, or a protocol message repeated to burn CPU.
 - Stored or reflected XSS in any UI. This includes data from captured traffic, field values, shareables, notifier names, Cont3xt results and WISE values.
 - Missing or wrong role or permission checks on an API route. This includes routes that skip the CSRF token check where other routes like them check it.
 - Search results that include sessions the forced expression should have removed.
 - Using a search with email fields while `emailSearch` is off.
-- A non-admin reading or changing another user's settings, views, notifiers, API keys or Cont3xt keys.
+- A non-admin reading or changing another user's settings, views, notifiers, API keys, Cont3xt keys or history. Each user sees only their own history. An `arkimeAdmin` sees everyone's, including their search expressions, by design.
 - Secrets (passwords, API keys, client key passphrases) that leak in logs, `/api/viewconfig`-style dumps or error messages.
 - Prototype pollution, or a lookup by key that finds something on the prototype, from any input (see above).
 - Injection into ES, OpenSearch or ClickHouse queries from user input or captured traffic.
 - SSRF or file read/write that a non-admin user or captured traffic can trigger.
-- Reaching a derived store (detections, Featherprint devices and alerts, stats, files) while its hide setting is on.
+- Reaching a derived store (detections, Featherprint devices, stats, files) while its hide setting is on.
 - A sensor behind esProxy doing anything on the "may not" list in [esProxy sensors](#esproxy-sensors).
 - Detection or Suricata eve text that injects into the viewer or the notifier.
 
