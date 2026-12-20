@@ -15,6 +15,7 @@ use URI::Escape;
 use TAP::Harness;
 use TAP::Formatter::Session;
 use File::Temp qw(tempdir);
+use File::Path ();
 use POSIX ();
 use Time::HiRes ();
 use ArkimeTest;
@@ -319,6 +320,7 @@ sub step {
 my ($msg) = @_;
     stepEnd();
     ($stepName, $stepStart) = ($msg, Time::HiRes::time());
+    lockProgress($msg);
     local $| = 1;
     print POSIX::strftime("[%H:%M:%S] ", localtime($stepStart)) . $msg . ($main::debug ? "\n" : "");
 }
@@ -473,7 +475,212 @@ sub testPlugins {
     }
     return "";
 }
+################################################################################
+# One viewer test run per host, every checkout shares the test db and ports.
+# The lock is a directory since mkdir is atomic. owner says who has it and
+# current is rewritten on every step and test, so a waiter can tell a stuck run.
+my $LOCK = "/tmp/arkime-viewer-tests.lock";
+my $LOCKSTUCK = 600;
+my ($lockPid, $lockServices) = (0, 0);
 
+sub lockSay {
+    print POSIX::strftime("[%H:%M:%S] ", localtime()), @_, "\n";
+}
+
+sub lockAge {
+my ($secs) = @_;
+    return $secs < 60 ? "${secs}s" : int($secs / 60) . "m" . ($secs % 60) . "s";
+}
+
+sub lockRead {
+my ($file) = @_;
+    open(my $fh, '<', "$LOCK/$file") or return "";
+    local $/;
+    return <$fh> // "";
+}
+
+sub lockProgress {
+my ($what) = @_;
+    return if ($lockPid != $$);
+    open(my $fh, '>', "$LOCK/current") or return;
+    print $fh "$what\n";
+    close($fh);
+}
+
+sub lockAlive {
+my ($pid) = @_;
+    return kill(0, $pid) || $!{EPERM};
+}
+
+# undef when the lock went away
+sub lockOwner {
+    my %owner = (text => lockRead("owner"));
+    $owner{$1} = $2 while ($owner{text} =~ /^(\w+):[ \t]*(.*?)[ \t]*$/mg);
+    # A lock taken by hand only has a pid somewhere in its text
+    ($owner{pid}) = $owner{text} =~ /\bpid\D{0,3}(\d+)/i if (($owner{pid} // "") !~ /^\d+$/);
+    my @lock = stat($LOCK) or return;
+    my @since = stat("$LOCK/owner");
+    my @progress = stat("$LOCK/current");
+    $owner{since} = @since ? $since[9] : $lock[9];
+    $owner{progress} = @progress ? $progress[9] : $owner{since};
+    $owner{current} = lockRead("current");
+    $owner{current} =~ s/\s+$//;
+    if ($owner{checkout}) {
+        $owner{desc} = "pid $owner{pid}, tests.pl $owner{cmd} in $owner{checkout}";
+    } else {
+        ($owner{desc} = $owner{text}) =~ s/\s*\n\s*/, /g;
+        $owner{desc} =~ s/, $//;
+        $owner{desc} ||= "an unknown owner";
+    }
+    return \%owner;
+}
+
+# Only removes the lock when it still belongs to $owner
+sub lockRemove {
+my ($owner) = @_;
+    return 1 if (! -d $LOCK);
+    return 0 if (lockRead("owner") ne $owner->{text});
+    File::Path::remove_tree($LOCK, {error => \my $err});
+    return 1 if (! -d $LOCK);
+    lockSay("Can't remove $LOCK, remove it by hand");
+    return 0;
+}
+
+sub lockBreak {
+my ($owner) = @_;
+    my $pid = $owner->{pid};
+    if ($pid && lockAlive($pid)) {
+        lockSay("Stopping pid $pid");
+        kill('TERM', $pid);
+        for (1 .. 100) {
+            last if (!lockAlive($pid));
+            Time::HiRes::sleep(0.1);
+        }
+        kill('KILL', $pid) if (lockAlive($pid));
+    }
+    doShutdown();
+    lockRemove($owner);
+}
+
+# The first test port something is listening on
+sub lockListening {
+    foreach my $port (8123, 7379) {
+        my $sock = IO::Socket::INET->new(PeerAddr => $ArkimeTest::host, PeerPort => $port, Proto => 'tcp') or next;
+        close($sock);
+        return $port;
+    }
+    return;
+}
+
+sub lockListener {
+my ($port) = @_;
+    my ($pid) = `lsof -nP -iTCP:$port -sTCP:LISTEN -t 2>/dev/null` =~ /(\d+)/;
+    ($pid) = `ss -ltnpH 'sport = :$port' 2>/dev/null` =~ /pid=(\d+)/ if (!$pid);
+    return "port $port" if (!$pid);
+    my $command = `ps -o command= -p $pid 2>/dev/null`;
+    $command =~ s/\s+$//;
+    return "port $port, pid $pid, " . substr($command, 0, 160);
+}
+
+# Asks on a terminal, otherwise $auto decides
+sub lockShouldFix {
+my ($question, $auto) = @_;
+    return $auto if (! -t STDIN || ! -t STDOUT);
+    local $| = 1;
+    print "$question [y/N] ";
+    return (<STDIN> // "") =~ /^\s*y/i;
+}
+
+sub lockAcquire {
+my ($cmd) = @_;
+    my %signo = (HUP => 1, INT => 2, TERM => 15);
+    # exit normally on ^C or kill so END releases the lock
+    $SIG{$_} = sub { exit(128 + $signo{$_[0]}) } foreach (keys %signo);
+
+    my ($start, $lastSay, $asked, $holder, $cleanup, $waited) = (time(), 0, 0, "", 0, 0);
+    until (mkdir($LOCK)) {
+        die "Can't create $LOCK: $!\n" if (!$!{EEXIST});
+        my $owner = lockOwner() or next;
+        my $now = time();
+        my $pid = $owner->{pid};
+
+        if ($pid && !lockAlive($pid)) {
+            lockSay("Removing the stale viewer test lock, pid $pid is gone ($owner->{desc})");
+            $cleanup = 1;
+            sleep(1) if (!lockRemove($owner));
+            next;
+        }
+
+        # Tests against a --viewerhang's viewers run beside it
+        return if ($cmd eq "--viewernostart" && ($owner->{cmd} // "") eq "--viewerhang");
+
+        ($holder, $lastSay, $asked) = ($owner->{text}, 0, 0) if ($owner->{text} ne $holder);
+        my $idle = $now - $owner->{progress};
+        if ($now - $lastSay >= 30) {
+            $lastSay = $waited = $now;
+            lockSay("Waiting " . lockAge($now - $start) . " for the viewer test lock $LOCK");
+            print "    held " . lockAge($now - $owner->{since}) . " by $owner->{desc}\n";
+            print "    at: $owner->{current}, " . lockAge($idle) . " ago\n" if ($owner->{current} ne "");
+        }
+
+        if ($idle > $LOCKSTUCK && $now - $asked > $LOCKSTUCK) {
+            $asked = $now;
+            # A --viewerhang is somebody's dev setup, only a person gets to stop it
+            my $hang = ($owner->{cmd} // "") eq "--viewerhang";
+            if (lockShouldFix("The lock holder has shown no progress in " . lockAge($idle) . ", stop it and take the lock?", !$hang)) {
+                lockSay("Taking the lock from $owner->{desc}, no progress in " . lockAge($idle));
+                lockBreak($owner);
+                $cleanup = 1;
+                next;
+            }
+            lockSay("Not stopping it, " . ($hang ? "it is a --viewerhang" : "asking again in " . lockAge($LOCKSTUCK)) . ($pid ? ". To stop it: kill $pid" : ""));
+        }
+        sleep(1);
+    }
+
+    $lockPid = $$;
+    open(my $fh, '>', "$LOCK/owner") or die "Can't write $LOCK/owner: $!\n";
+    print $fh "pid: $$\ncmd: $cmd\ncheckout: " . getcwd() . "\nuser: " . (getpwuid($<) // $<) . "\nstarted: " . POSIX::strftime("%Y-%m-%d %H:%M:%S", localtime()) . "\n";
+    close($fh);
+
+    # Something on the test ports now was started without the lock
+    my ($seen, $port) = (0);
+    while ($cmd ne "--viewernostart" && defined($port = lockListening())) {
+        my $now = time();
+        $seen ||= $now;
+        if ($cleanup) {
+            # What the run we took the lock from left behind
+            $cleanup = 0;
+            doShutdown();
+        } elsif ($now - $seen >= 3 && $now - $lastSay >= 30) {
+            $lastSay = $waited = $now;
+            lockSay("Waiting " . lockAge($now - $start) . " for test services running without the lock");
+            print "    " . lockListener($port) . "\n";
+            lockProgress("waiting for port $port to be free");
+        }
+
+        if ($now - $seen > $LOCKSTUCK && $now - $asked > $LOCKSTUCK) {
+            $asked = $now;
+            if (lockShouldFix("Port $port has been in use for " . lockAge($now - $seen) . ", shut the test services down?", 1)) {
+                lockSay("Shutting down the test services, port $port in use for " . lockAge($now - $seen));
+                doShutdown();
+            }
+        }
+        sleep(1);
+    }
+
+    $lockServices = 1 if ($cmd ne "--viewernostart");
+    lockSay("Have the viewer test lock after " . lockAge(time() - $start)) if ($waited);
+}
+
+END {
+    if ($lockPid && $lockPid == $$) {
+        local $?;
+        doShutdown() if ($lockServices);
+        File::Path::remove_tree($LOCK);
+    }
+}
+################################################################################
 sub doViewer {
 my ($cmd) = @_;
 
@@ -651,6 +858,7 @@ my ($cmd) = @_;
            system("cd ../cont3xt/vueapp ; npx vite &");
            system("cd ../wiseService/vueapp ; npx vite &");
            printf("Everything started, hanging\n");
+           lockProgress("everything started, hanging");
            sleep (10000);
         }
     }
@@ -697,12 +905,14 @@ my ($cmd) = @_;
     @tests = grep { !/^esProxy/ } @tests if ($ENV{ARKIME_TEST_SPLIT});
     # These only test OpenSearch/Elasticsearch, esProxy and db.pl
     @tests = grep { !/^(esProxy|dbpl|db-template|api-esadmin)/ } @tests if ($NOES);
+    $harness->callback(parser_args => sub { lockProgress($_[1]->[0]) });
     my $parser = $harness->runtests(@tests);
 
 # Cleanup
     if ($cmd ne "--viewernostart") {
         step("Shutting down");
         doShutdown();
+        $lockServices = 0;
     }
     stepEnd();
 
@@ -857,9 +1067,13 @@ if ($main::cmd eq "--fix") {
     print "  --fuzz2pcapAll <f> <g> Convert list of fuzzloch crash file into all.pcap file\n";
     print "  --shutdown             Send shutdown to all running test services (viewers, wise, parliament, cont3xt, multies, redis, s3)\n";
     print " [default] [pcap files]  Run each .pcap (default pcap/*.pcap) file thru ../capture/capture and compare to .test file\n";
+    print "\n";
+    print "The viewer commands share the test db and ports, so only one runs per host. The others wait for\n";
+    print "/tmp/arkime-viewer-tests.lock, and take it from a run that shows no progress for 10 minutes.\n";
 } elsif ($main::cmd =~ "^--viewer") {
     doGeo();
     setpgrp $$, 0;
+    lockAcquire($main::cmd);
     doViewer($main::cmd);
 } else {
     doGeo();
