@@ -42,6 +42,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
 ## Viewer
   - #4602 Uncompressing gzip bodies in session packets stops at 64MB in all, 8MB for hex, a few KB of crafted gzip could make the viewer run out of memory and exit, a body that was cut short says so
   - #4602 A gzip body missing its end, like from missing packets, no longer leaves the session packets request waiting forever
+  - #4614 Fix hunts pausing with version_conflict_engine_exception
 ## WISE
   - #4590 Fix WISE lookups with more than 255 values putting tags and fields on the wrong sessions, the values past 255 are dropped
   - #4590 Fix WISE stopping when /get is sent a hashes parameter that isn't a string or list
