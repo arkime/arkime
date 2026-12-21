@@ -335,14 +335,21 @@ class ArkimeDb {
     const scheme = ArkimeDb.#scheme(url);
     // arkstore:// is built in, its module and native library loaded only once a url uses it
     if (scheme === 'arkstore' && !ArkimeDb.#sessions.has(scheme)) {
-      const file = path.join(__dirname, '..', 'arkstore', 'arkstore.js');
-      if (!fs.existsSync(file)) {
-        console.log(`ERROR - arkstore:// needs arkstore, which isn't installed here (no ${file}). The default build and the packages leave it out, see arkstore/README.md to build it.`);
+      const file = ArkimeDb.arkstoreModule();
+      if (!file) {
+        console.log(`ERROR - arkstore:// needs arkstore, which isn't installed here (no ${path.join(__dirname, 'arkstore.js')}). It needs SQLite 3.22 or newer when Arkime is built, see arkstore/README.md.`);
         process.exit(1);
       }
       ArkimeDb.loadDbPlugin(file);
     }
     return ArkimeDb.#sessions.get(scheme);
+  }
+
+  /**
+   * arkstore.js, installed beside this file, or in a source checkout's arkstore directory. undefined when neither is there.
+   */
+  static arkstoreModule () {
+    return [path.join(__dirname, 'arkstore.js'), path.join(__dirname, '..', 'arkstore', 'arkstore.js')].find(file => fs.existsSync(file));
   }
 
   /**

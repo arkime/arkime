@@ -46,7 +46,7 @@ What we measured, on real traffic (one sensor, 30.2M sessions over 114 days) and
 ## Using it
 
 ```
-sessionsDbUrl=arkstore:///opt/arkime/arkstore-data
+sessionsDbUrl=arkstore:///opt/arkime/arkstore
 dbUrl=sqlite:///opt/arkime/db/arkime.sqlite
 usersDbUrl=sqlite:///opt/arkime/db/arkime.sqlite
 rootPlugins=arkstore.so
@@ -79,14 +79,18 @@ The viewer's settings, its memory is mostly these caches:
 | `arkstoreFilterCacheMB` | 128 | Each segment's matching rows for recent query terms |
 | `arkstoreOrdinalCacheMB` | 256 | Fields' dictionaries merged across segments, for terms |
 | `arkstoreRefreshInterval` | 60 | Seconds a search may lag capture's writes, like an index's `refresh_interval` |
+| `arkstoreExpireDays` | 365 | Each viewer deletes, once an hour, the sessions indices whose newest session is older than this, -1 keeps them all |
 
 ### Expiring old sessions
 
-Nothing removes old sessions by itself, as with `db.pl expire` for OpenSearch/Elasticsearch. Run `arkstoretool expire`
-from cron, it deletes the sessions indices whose newest session is older than the days given:
+Once an hour each viewer deletes the sessions indices whose newest session is older than `arkstoreExpireDays`,
+365 by default, which `db.pl expire` does for OpenSearch/Elasticsearch from cron. `arkstoreExpireDays=-1` keeps them all.
+It can be a fraction, `0.5` for 12 hours, which suits hourly indices (`rotateIndex=hourly`): a daily index is kept until
+its newest session is that old, so at least through its whole day.
+It doesn't need `cronQueries`, and viewers sharing a directory can all do it. Only the viewer's own `prefix` is expired. `arkstoretool expire` does the same by hand, for the days given:
 
 ```bash
-/opt/arkime/bin/arkstoretool /opt/arkime/arkstore-data expire 90
+/opt/arkime/bin/arkstoretool /opt/arkime/arkstore expire 90
 ```
 
 `--dry-run` after the days lists what it would delete. `arkstoretool <dir> delete <index>` deletes one.
@@ -97,14 +101,14 @@ There are none built in, and no replicas: a failed disk loses the sessions. Expo
 run, each index read as it was when its export started:
 
 ```bash
-/opt/arkime/bin/arkstoretool /opt/arkime/arkstore-data export --tokens > /backup/arkstore-sessions.ndjson
+/opt/arkime/bin/arkstoretool /opt/arkime/arkstore export --tokens > /backup/arkstore-sessions.ndjson
 ```
 
 `--tokens` keeps the `*Tokens` fields, which `load` needs back; name indices after `--tokens` to export only those.
 Restore into an empty directory, or one without those indices:
 
 ```bash
-/opt/arkime/bin/arkstoretool /opt/arkime/arkstore-data load --merge 1000000 /backup/arkstore-sessions.ndjson
+/opt/arkime/bin/arkstoretool /opt/arkime/arkstore load --merge 1000000 /backup/arkstore-sessions.ndjson
 ```
 
 The export includes the viewer's tags, hunts and deletes. Back up the SQLite cluster and users dbs too, with
@@ -139,8 +143,10 @@ segments' values without it:
   meeting the newer copy) it keeps the older one.
 
 Regexps match the whole value, like Lucene's. One made of only literals and `.*`, such as `.*admin.*login`, is matched
-without the regexp engine and costs one pass over the value. Others run with a backtracking limit, and a search where a
-value takes too much backtracking fails with "regexp is too costly" instead of running for minutes. A value that isn't
+without the regexp engine and costs one pass over the value. Others run with a backtracking limit, and a value past it
+is matched again by PCRE's DFA, which doesn't backtrack, so a regexp costs at most about its length times the value's,
+as a Lucene automaton does. Only a back reference, which Lucene doesn't have, can't go to the DFA: a search where a
+value takes too much backtracking for one fails with "regexp is too costly". A value that isn't
 valid UTF-8, which capture can write from the wire, is matched as bytes, so there `.` is one byte, not one character.
 
 A search or export of hits sorted by time, or not sorted, can page through any number of sessions. Sorted by any other
@@ -149,6 +155,27 @@ field it pages with from and size, which stop at 2,000,000 sessions: past that i
 Each compressed block carries a checksum. A damaged block is logged once and read as missing, and `arkstoretool <dir>
 verify` checks every block, exiting 2 when one is damaged. Files a crash leaves behind are removed when an index is
 next opened for writing.
+
+### Limits
+
+A sensor, or anyone who can send it traffic, decides much of what a session holds, so one doc, search or update is
+bounded, mostly at OpenSearch's own defaults:
+
+* A session with more than 10,000 fields, 262,144 values or an array of more than 65,536 isn't stored, the rest of its
+  bulk is. esProxy's tee drops a session over 16 MB, and a sensor can't define a field whose db name is `_id`, `node`,
+  `firstPacket`, `lastPacket`, `index` or starts with `_`.
+* A regexp, wildcard, or a prefix on a field that isn't a keyword, longer than 1,000 characters is refused, like
+  OpenSearch's `index.max_regex_length`; a run of `*` in a wildcard counts as one.
+* A match with more than 1,024 words, a list (`==` a list, or a shortcut) of more than 65,536 values, and a `_source`
+  with more than 1,024 patterns or one longer than 1,000 characters are refused.
+* An update adds or removes at most 1,000 values in one op, and 64 ops, and a field it adds to can't pass 10,000 values,
+  so tagging more than 1,000 tags at once, or a session that already has 10,000, fails.
+
+### Permissions
+
+Like capture's PCAP, directories are made 0770 and files 0660, less the umask: capture's group, which the viewer has to
+be in, reads and writes, other accounts can't. A store made by 7.0.0-rc3 or earlier keeps the modes it was made with,
+`chmod -R o-rwx /opt/arkime/arkstore` takes other accounts off it. A `catalog.sqlite` that is a symlink is refused.
 
 ## Building
 
@@ -163,8 +190,10 @@ make -C arkstore
 make -C arkstore install
 ```
 
-`install` puts `arkstore.so` in `<prefix>/plugins`, `arkstoretool` in `<prefix>/bin` and the rest in `<prefix>/arkstore`, next
-to `common`. The build needs glib, zstd and SQLite 3.22 or later as found by `./configure`, and node's headers for
+`install` puts `arkstore.so` in `<prefix>/plugins`, `arkstoretool` in `<prefix>/bin`, `arkstore.js`,
+`arkstore.sessions.js` and `arkstore.node` in `<prefix>/common` and `migrate.js` in `<prefix>/db`, leaving
+`<prefix>/arkstore` free for the sessions themselves. It removes the files earlier snapshots put in `<prefix>/arkstore`.
+The build needs glib, zstd and SQLite 3.22 or later as found by `./configure`, and node's headers for
 `arkstore.node` (`NODE=/path/to/node` picks the node). Each file is built under a temporary name and renamed, so a running
 capture or viewer keeps the one it loaded. `make -f Makefile.standalone` builds the library, `arkstoretool` and `arkstore.node` without configure.
 
@@ -172,21 +201,22 @@ capture or viewer keeps the one it loaded. `make -f Makefile.standalone` builds 
 
 `migrate.js` copies one kind of data at a time and only reads its source, a SQLite one is opened read only and must
 already be there. Run it with the node Arkime uses, from
-`<prefix>/arkstore` or this directory. A sessions index already in the target with as many sessions as the source is skipped,
+`<prefix>/db` or this directory. A sessions index already in the target with as many sessions as the source is skipped,
 except the two newest, which `--check-days n` sets: a session deleted in the source, or one in arkstore twice before a
 merge, can make the counts agree while one is missing. One whose count differs, and those newest, get only the sessions
 it's missing, found by id, so a stopped run picks up where it left off, running
 it again copies only the new sessions, and tags, hunts and deletes made in arkstore stay (a session deleted there isn't
 brought back). `--replace` deletes the index and copies it again instead. Changes made in OpenSearch/Elasticsearch to
 sessions already copied don't come across, only `--replace` picks them up. Index names lose the `-shrink` and `-reindex` that `db.pl` leaves on
-OpenSearch/Elasticsearch names, and going back a day already there under such a name counts as that day. A source it
+OpenSearch/Elasticsearch names; when a day and its copy are both there, as while `db.pl` shrinks it, the day is copied.
+Going back, a day already there under such a name counts as that day. arkstore doesn't take those names itself. A source it
 can't read, or without the `files` or `users` the prefix should give it, stops the run with an error instead of
 copying nothing.
 
 To arkstore and SQLite, with OpenSearch/Elasticsearch at `https://es:9200` and the default `arkime_` prefix:
 
 ```bash
-node migrate.js sessions https://es:9200 arkstore:///opt/arkime/arkstore-data
+node migrate.js sessions https://es:9200 arkstore:///opt/arkime/arkstore
 ```
 
 ```bash
@@ -200,7 +230,7 @@ node migrate.js users https://es:9200 sqlite:///opt/arkime/db/arkime.sqlite
 Back to OpenSearch/Elasticsearch, after `db.pl https://es:9200 init` there:
 
 ```bash
-node migrate.js sessions arkstore:///opt/arkime/arkstore-data https://es:9200
+node migrate.js sessions arkstore:///opt/arkime/arkstore https://es:9200
 ```
 
 ```bash
@@ -213,8 +243,10 @@ node migrate.js users sqlite:///opt/arkime/db/arkime.sqlite https://es:9200
 
 `--prefix` and `--to-prefix` set the prefixes, `--indices 'sessions3-2612*'` picks indices (a comma list, `*` only), `--parallel n` copies n
 indices at once, `--dry-run` lists what would be copied and writes nothing, not even a target that isn't there yet.
-OpenSearch/Elasticsearch auth is `--apikey`, `--basic
-user:pass` or `user:pass@` in the url, with `--insecure` or `--ca file` for TLS. `cluster` and `users` go between
+OpenSearch/Elasticsearch auth is `--apikey-file file` or `--basic-file file` (the file's first line), or
+`ARKIME_ES_APIKEY` or `ARKIME_ES_BASIC` (user:pass) in the environment. `--apikey`, `--basic user:pass` and `user:pass@`
+in the url work too, but other accounts on the host can see a command line. `--insecure` or `--ca file` are for
+OpenSearch/Elasticsearch's TLS; a `postgres://` url is verified whatever `--insecure` says, its `sslmode` sets that. `cluster` and `users` go between
 any two of OpenSearch/Elasticsearch, `sqlite://` and `postgres://`; `cluster` also moves each node's file number
 sequence forward, so capture doesn't reuse a file number, and copies the tagger plugin's files (the unprefixed
 `tagger` index in OpenSearch/Elasticsearch). `users` includes Parliament's settings and issues. Cont3xt's db, its
@@ -226,7 +258,7 @@ To move without a gap while capture keeps running, tee the new sessions while th
 1. Point capture at esProxy, if it isn't already, and give esProxy a `[tee]` section:
    ```
    [tee]
-   sessionsDbUrl=arkstore:///opt/arkime/arkstore-data
+   sessionsDbUrl=arkstore:///opt/arkime/arkstore
    ```
    Every session capture bulks to OpenSearch/Elasticsearch is also written to arkstore, and hunt updates follow it.
 2. Copy the days before the tee started with `migrate.js sessions`, using `--indices` to skip today's, which the tee
@@ -238,6 +270,12 @@ The tee runs in esProxy's node process and writes through `arkstore.node`. It ta
 `[tee]`: it buffers `arkstoreFlushSeconds` of sessions before writing a segment and merges like capture, so give esProxy
 the memory `arkstoreMergeRows` needs. A failed write is kept and tried again, and esProxy writes what it holds when it is
 stopped with SIGTERM or SIGINT. The tee takes the ip fields' types from OpenSearch/Elasticsearch's fields.
+
+`sessionsDbUrl` in `[tee]` can list several sessions dbs with `;` between them, such as
+`clickhouse://localhost:8123/arkime;arkstore:///opt/arkime/arkstore`, to keep another sessions db filled while
+trying arkstore. A comma is still several nodes of one db. The other `[tee]` settings are shared, each db using the
+ones for its kind. Each db has its own queue: one that is slow or down doesn't hold up the others, and its log lines
+name it. A db that can't be written when esProxy starts is logged and retried; one that can't be opened at all stops esProxy.
 
 ## arkstoretool
 

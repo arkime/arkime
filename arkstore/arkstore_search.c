@@ -43,6 +43,7 @@ typedef struct {
     int        staleOv;   // an older overlay will do, arkstore_update's check
     int        withDeleted; // the request's "deleted": true, deleted docs match too (a sync asking which ids it has)
     int        ovWasStale; // and one was used
+    GHashTable *srcWant;  // a name -> whether _source wants it, each name's patterns matched once per search
 } Ctx;
 
 typedef uint64_t *Bits;
@@ -470,8 +471,17 @@ LOCAL int eq_range(Seg *s, Col *c, const CJ *v, uint32_t *lo, uint32_t *hi)
 /******************************************************************************/
 LOCAL void set_range(uint64_t *set, uint32_t lo, uint32_t hi)
 {
-    for (uint32_t i = lo; i < hi; i++)
-        set[i >> 6] |= 1ULL << (i & 63);
+    if (lo >= hi) return;
+    uint32_t lw = lo >> 6, hw = (hi - 1) >> 6;
+    uint64_t lmask = ~0ULL << (lo & 63), hmask = ~0ULL >> (63 - ((hi - 1) & 63));
+    if (lw == hw) {
+        set[lw] |= lmask & hmask;
+        return;
+    }
+    set[lw] |= lmask;
+    for (uint32_t w = lw + 1; w < hw; w++)
+        set[w] = ~0ULL;
+    set[hw] |= hmask;
 }
 /******************************************************************************/
 // The codes from lo to hi whose text a test matches
@@ -497,12 +507,17 @@ LOCAL void set_by_text(Ctx *ctx, Seg *s, Col *c, Matcher *m, uint32_t lo, uint32
 /******************************************************************************/
 // A user's regexp for a whole value, as Lucene's: anchored, . matches any character a newline too, UTF-8. The
 // pattern is compiled alone first so it can't close the anchoring group, and a match limit stops runaway backtracking.
-#define RE_MATCH_LIMIT 1000000
+// A value past the backtracking limit is matched again by PCRE's DFA, which never backtracks: its cost is the value's
+// length times the pattern's, so a pattern like (.*)(.*)(.*)[0-9] can't take a second per thousand values. Lucene's
+// regexps are automata too, and ES refuses one longer than index.max_regex_length, 1,000
+#define RE_MATCH_LIMIT 10000
+#define PATTERN_MAX_LEN 1000
 typedef struct {
     GRegex    *re;          // for UTF-8 values
     GRegex    *raw;         // the same as bytes, for values that aren't UTF-8, which capture writes from the wire
     GPtrArray *lits;        // a pattern of only literals and .*: its literals in order, found without a regexp, so
     int        lead, trail; // .*a.*b.*c costs one pass and no backtracking; lead and trail: it starts, ends with .*
+    int        overLimit;   // values past the backtracking limit, after a few the rest go straight to the DFA
 } Re;
 LOCAL void re_lit_free(gpointer p)
 {
@@ -555,6 +570,10 @@ LOCAL Re *re_full(const char *p, size_t len, char **why)
         *why = g_strdup("regexp has a NUL");
         return NULL;
     }
+    if (len > PATTERN_MAX_LEN) {
+        *why = g_strdup_printf("longer than %d characters", PATTERN_MAX_LEN);
+        return NULL;
+    }
     Re *r = g_new0(Re, 1);
     if ((r->lits = re_literals(p, len, &r->lead, &r->trail))) return r;
     char *pat = g_strndup(p, len);
@@ -600,16 +619,25 @@ LOCAL int re_lits_match(const Re *r, const char *s, size_t len)
     return 1;
 }
 // 1 it matches, 0 it doesn't, -1 the match limit was hit
-LOCAL int re_test(const Re *r, const char *s, size_t len)
+LOCAL int re_test(Re *r, const char *s, size_t len)
 {
     if (r->lits) return re_lits_match(r, s, len);
     GRegex *re = g_utf8_validate(s, len, NULL) ? r->re : r->raw;
     if (!re) return 0;
     GError *e = NULL;
-    gboolean hit = g_regex_match_full(re, s, len, 0, 0, NULL, &e);
-    if (e) {
-        g_error_free(e);
-        return -1;
+    // a terms include pattern is shared by the bucket threads
+    int dfa = __atomic_load_n(&r->overLimit, __ATOMIC_RELAXED) >= 16;
+    gboolean hit = !dfa ? g_regex_match_full(re, s, len, 0, 0, NULL, &e) : FALSE;
+    if (e || dfa) {
+        if (e) __atomic_fetch_add(&r->overLimit, 1, __ATOMIC_RELAXED);
+        g_clear_error(&e);
+        // the whole value either way, the pattern is anchored at both ends
+        hit = g_regex_match_all_full(re, s, len, 0, 0, NULL, &e);
+        if (e) {
+            // a back reference, which the DFA can't run and Lucene doesn't have
+            g_error_free(e);
+            return -1;
+        }
     }
     return hit;
 }
@@ -629,9 +657,12 @@ LOCAL int test_regex(const char *s, size_t len, void *uw)
 // match and phrase on analyzed text: the wordSplit analyzer's tokens, runs of
 // ASCII letters, digits and _ (the pattern tokenizer's \W+), lowercased
 typedef struct {
-    GPtrArray *words;  // the query's tokens
-    int        phrase; // all of them in a row, else any one
+    GPtrArray  *words;  // the query's tokens
+    int         phrase; // all of them in a row, else any one
+    GHashTable *set;    // match: the tokens, lowercased
 } Words;
+// ES's indices.query.bool.max_clause_count, each word of a match is a clause
+#define MATCH_MAX_WORDS 1024
 #define WORD_CHAR(ch) (g_ascii_isalnum(ch) || (ch) == '_')
 LOCAL GPtrArray *text_tokens(const char *s, size_t len)
 {
@@ -643,6 +674,21 @@ LOCAL GPtrArray *text_tokens(const char *s, size_t len)
         if (i > st) g_ptr_array_add(a, g_ascii_strdown(s + st, i - st));
     }
     return a;
+}
+LOCAL Words words_new(const char *v, size_t len, int phrase)
+{
+    Words w = {text_tokens(v, len), phrase, NULL};
+    if (!phrase && w.words->len <= MATCH_MAX_WORDS) {
+        w.set = g_hash_table_new(ark_str_hash, g_str_equal);
+        for (guint k = 0; k < w.words->len; k++)
+            g_hash_table_add(w.set, g_ptr_array_index(w.words, k));
+    }
+    return w;
+}
+LOCAL void words_free(Words *w)
+{
+    if (w->set) g_hash_table_destroy(w->set);
+    g_ptr_array_free(w->words, TRUE);
 }
 LOCAL int test_words(const char *s, size_t len, void *uw)
 {
@@ -660,10 +706,13 @@ LOCAL int test_words(const char *s, size_t len, void *uw)
         if (i == st) break;
         size_t tl = i - st;
         if (!w->phrase) {
-            for (guint k = 0; k < nw && !hit; k++) {
-                const char *q = g_ptr_array_index(w->words, k);
-                hit = strlen(q) == tl && g_ascii_strncasecmp(s + st, q, tl) == 0;
-            }
+            char small[256];
+            char *low = tl < sizeof(small) ? small : g_malloc(tl + 1);
+            for (size_t k = 0; k < tl; k++)
+                low[k] = g_ascii_tolower(s[st + k]);
+            low[tl] = 0;
+            hit = g_hash_table_contains(w->set, low);
+            if (low != small) g_free(low);
             continue;
         }
         if (nw > 64) return 0;
@@ -700,6 +749,13 @@ LOCAL void prefix_range(Seg *s, Col *c, const char *p, size_t len, uint32_t *lo,
     free(next);
 }
 /******************************************************************************/
+// ES's index.max_terms_count
+#define IN_MAX_VALUES 65536
+LOCAL int range_cmp(const void *a, const void *b)
+{
+    const uint32_t *x = a, *y = b;
+    return x[0] < y[0] ? -1 : x[0] > y[0];
+}
 LOCAL int build_matcher(Ctx *ctx, Seg *s, Col *c, const char *op, const CJ *value, Matcher *m)
 {
     memset(m, 0, sizeof(*m));
@@ -786,12 +842,30 @@ LOCAL int build_matcher(Ctx *ctx, Seg *s, Col *c, const char *op, const CJ *valu
         return 1;
     }
     m->kind = M_SET;
+    if (strcmp(op, "in") == 0 && value && value->type == CJ_ARR && value->len > IN_MAX_VALUES) {
+        ctx_error(ctx, 400, "a list for %s has more than %d values", c->name, IN_MAX_VALUES);
+        return 0;
+    }
     m->set = calloc((c->ndict + 63) / 64 + 1, 8);
     if (strcmp(op, "in") == 0) {
+        // overlapping CIDRs or ranges are filled once
+        uint32_t (*r)[2] = malloc(sizeof(*r) * (value && value->type == CJ_ARR && value->len ? value->len : 1));
+        size_t nr = 0;
         for (CJ *v = value && value->type == CJ_ARR ? value->child : NULL; v; v = v->next) {
             uint32_t lo, hi;
-            if (eq_range(s, c, v, &lo, &hi)) set_range(m->set, lo, hi);
+            if (eq_range(s, c, v, &lo, &hi) && lo < hi) {
+                r[nr][0] = lo;
+                r[nr++][1] = hi;
+            }
         }
+        qsort(r, nr, sizeof(*r), range_cmp);
+        for (size_t i = 0; i < nr;) {
+            uint32_t lo = r[i][0], hi = r[i][1];
+            for (i++; i < nr && r[i][0] <= hi; i++)
+                if (r[i][1] > hi) hi = r[i][1];
+            set_range(m->set, lo, hi);
+        }
+        free(r);
         return 1;
     }
     if (strcmp(op, "range") == 0) {
@@ -837,12 +911,33 @@ LOCAL int build_matcher(Ctx *ctx, Seg *s, Col *c, const char *op, const CJ *valu
             prefix_range(s, c, v, t.len, &lo, &hi);
             set_range(m->set, lo, hi);
         } else {
+            if (t.len > PATTERN_MAX_LEN) {
+                ctx_error(ctx, 400, "prefix on %s is longer than %d characters", c->name, PATTERN_MAX_LEN);
+                free(t.p);
+                return 0;
+            }
             char *pat = g_strdup_printf("%s*", v);
             Pat p = {pat, strlen(pat)};
             set_by_text(ctx, s, c, m, 0, c->ndict, test_glob, &p);
             g_free(pat);
         }
     } else if (strcmp(op, "wildcard") == 0) {
+        // a run of * is one *, the glob walks the pattern again for each one
+        size_t n = 0;
+        for (size_t i = 0; i < t.len; i++) {
+            if (v[i] == '\\' && i + 1 < t.len) {
+                t.p[n++] = v[i++];
+                t.p[n++] = v[i];
+            } else if (v[i] != '*' || n == 0 || t.p[n - 1] != '*' || (n >= 2 && t.p[n - 2] == '\\')) {
+                t.p[n++] = v[i];
+            }
+        }
+        t.len = n;
+        if (t.len > PATTERN_MAX_LEN) {
+            ctx_error(ctx, 400, "wildcard on %s is longer than %d characters", c->name, PATTERN_MAX_LEN);
+            free(t.p);
+            return 0;
+        }
         // the literal part before the first wildcard narrows a keyword dictionary to a range
         size_t lit = 0;
         while (lit < t.len && v[lit] != '*' && v[lit] != '?' && v[lit] != '\\') lit++;
@@ -862,9 +957,15 @@ LOCAL int build_matcher(Ctx *ctx, Seg *s, Col *c, const char *op, const CJ *valu
         set_by_text(ctx, s, c, m, 0, c->ndict, test_regex, re);
         re_free(re);
     } else if (strcmp(op, "phrase") == 0 || strcmp(op, "match") == 0) {
-        Words w = {text_tokens(v, t.len), strcmp(op, "phrase") == 0};
+        Words w = words_new(v, t.len, strcmp(op, "phrase") == 0);
+        if (w.words->len > MATCH_MAX_WORDS) {
+            ctx_error(ctx, 400, "%s on %s has more than %d words", op, c->name, MATCH_MAX_WORDS);
+            words_free(&w);
+            free(t.p);
+            return 0;
+        }
         set_by_text(ctx, s, c, m, 0, c->ndict, test_words, &w);
-        g_ptr_array_free(w.words, TRUE);
+        words_free(&w);
     } else {
         ctx_error(ctx, 400, "unsupported query op %s", op);
         free(t.p);
@@ -1084,7 +1185,7 @@ LOCAL void doc_init(Doc *d, Ctx *ctx, SR *sr, uint32_t row)
     d->ctx = ctx;
     d->sr = sr;
     d->row = row;
-    d->t = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, doc_value_free);
+    d->t = g_hash_table_new_full(ark_str_hash, g_str_equal, NULL, doc_value_free);
 }
 // An index-only column holds the leaves of an array of objects, whose doc is the raw JSON of the array. A row
 // where that field was a plain object has no such array, its leaves are its doc: true when one covers the row
@@ -1141,13 +1242,27 @@ LOCAL void doc_remove_under(Doc *d, const char *field)
     while (g_hash_table_iter_next(&it, &k, &v))
         if (strncmp(k, field, fl) == 0 && ((const char *)k)[fl] == '.') g_hash_table_iter_replace(&it, &absent);
 }
+// The entry's values as a set, for adding or removing many: a scan of them for each would be quadratic
+LOCAL GHashTable *frag_set(GPtrArray *frags)
+{
+    GHashTable *h = g_hash_table_new(ark_str_hash, g_str_equal);
+    for (guint i = 0; i < frags->len; i++)
+        g_hash_table_add(h, g_ptr_array_index(frags, i));
+    return h;
+}
 LOCAL void entry_values(Entry *e, const OvOp *op, int dedupe, CBuf *b)
 {
-    for (CJ *v = op->value && op->value->type == CJ_ARR ? op->value->child : NULL; v; v = v->next) {
+    const CJ *vals = op->value && op->value->type == CJ_ARR ? op->value : NULL;
+    GHashTable *have = dedupe && vals && (uint64_t)vals->len * e->frags->len > 64 ? frag_set(e->frags) : NULL;
+    for (CJ *v = vals ? vals->child : NULL; v; v = v->next) {
         b->len = 0;
         cb_cj(b, v);
-        if (!dedupe || frag_index(e->frags, b->p) < 0) g_ptr_array_add(e->frags, g_strndup(b->p, b->len));
+        if (dedupe && (have ? g_hash_table_contains(have, b->p) : frag_index(e->frags, b->p) >= 0)) continue;
+        char *f = g_strndup(b->p, b->len);
+        g_ptr_array_add(e->frags, f);
+        if (have) g_hash_table_add(have, f);
     }
+    if (have) g_hash_table_destroy(have);
 }
 LOCAL void doc_apply(Doc *d, const OvOp *op)
 {
@@ -1169,12 +1284,21 @@ LOCAL void doc_apply(Doc *d, const OvOp *op)
         if (!e) break;
         entry_explode(e);
         e->isArray = 1;
+        // the values to remove as a set, then one pass that drops the first copy of each, as a remove of one did
+        GHashTable *gone = g_hash_table_new_full(ark_str_hash, g_str_equal, g_free, NULL);
         for (CJ *v = op->value && op->value->type == CJ_ARR ? op->value->child : NULL; v; v = v->next) {
             b.len = 0;
             cb_cj(&b, v);
-            int i = frag_index(e->frags, b.p);
-            if (i >= 0) g_ptr_array_remove_index(e->frags, i);
+            g_hash_table_add(gone, g_strndup(b.p, b.len));
         }
+        guint keep = 0;
+        for (guint i = 0; i < e->frags->len; i++) {
+            char *f = g_ptr_array_index(e->frags, i);
+            if (g_hash_table_remove(gone, f)) g_free(f);
+            else g_ptr_array_index(e->frags, keep++) = f;
+        }
+        e->frags->len = keep;
+        g_hash_table_destroy(gone);
         break;
     }
     case OV_SET: {
@@ -1377,9 +1501,9 @@ LOCAL int entry_matches(Ctx *ctx, Entry *e, const char *op, const CJ *value, int
             hit = r == 1;
         } else if (strcmp(op, "match") == 0 || strcmp(op, "phrase") == 0) {
             cj_text(value, &vt);
-            Words w = {text_tokens(vt.p ? vt.p : "", vt.len), strcmp(op, "phrase") == 0};
-            hit = test_words(t.p, t.len, &w);
-            g_ptr_array_free(w.words, TRUE);
+            Words w = words_new(vt.p ? vt.p : "", vt.len, strcmp(op, "phrase") == 0);
+            hit = w.words->len <= MATCH_MAX_WORDS && test_words(t.p, t.len, &w);
+            words_free(&w);
         } else if (strcmp(op, "range") == 0) {
             hit = 1;
             for (CJ *b = value && value->type == CJ_ARR ? value->child : NULL; b && hit; b = b->next) {
@@ -1506,7 +1630,7 @@ LOCAL void filt_put(char *key, Bits b, uint32_t rows)
         free(list);
         return;
     }
-    if (!filtHash) filtHash = g_hash_table_new(g_str_hash, g_str_equal);
+    if (!filtHash) filtHash = g_hash_table_new(ark_str_hash, g_str_equal);
     FiltEnt *e = calloc(1, sizeof(FiltEnt));
     e->key = key;
     e->bytes = bytes;
@@ -1551,7 +1675,7 @@ LOCAL Bits eval_cached(Ctx *ctx, SR *sr, const CJ *node, EvalFn fn)
         return hit;
     }
     pthread_mutex_lock(&flightLock);
-    if (!flights) flights = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    if (!flights) flights = g_hash_table_new_full(ark_str_hash, g_str_equal, g_free, NULL);
     FiltFlight *f = g_hash_table_lookup(flights, key);
     if (f) {
         f->waiters++;
@@ -1669,7 +1793,7 @@ LOCAL Bits eval_leaf_mask(Ctx *ctx, SR *sr, const CJ *node, Bits mask)
     // an in list's text once, a long list against many changed docs would otherwise be their product
     GHashTable *inSet = NULL;
     if ((idl[0] || idl[1]) && otype != T_IP && strcmp(op, "in") == 0 && value && value->type == CJ_ARR && value->len > 8) {
-        inSet = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+        inSet = g_hash_table_new_full(ark_str_hash, g_str_equal, g_free, NULL);
         CBuf vt = {0};
         for (const CJ *v = value->child; v; v = v->next) {
             if (v->type == CJ_OBJ || v->type == CJ_ARR || v->type == CJ_NULL) continue;
@@ -1941,7 +2065,7 @@ LOCAL void run_loads(GArray *tasks, pthread_mutex_t *lockp, pthread_cond_t *cond
 LOCAL void preload_cols(Ctx *ctx, const CJ *aggs, Bits *bits)
 {
     if (ctx->big) return;   // every segment's columns at once is what a big search can't hold
-    GHashTable *fields = g_hash_table_new(g_str_hash, g_str_equal);
+    GHashTable *fields = g_hash_table_new(ark_str_hash, g_str_equal);
     agg_fields(aggs, fields);
     GArray *tasks = g_array_new(FALSE, FALSE, sizeof(LoadTask));
     pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -2391,6 +2515,36 @@ LOCAL int source_wanted(const CJ *includes, const CJ *excludes, const char *name
         if (p->type == CJ_STR && pattern_matches(p->s, name)) return 0;
     return 1;
 }
+// source_wanted, remembered for the search: every hit has much the same names
+LOCAL int src_wanted(Ctx *ctx, const CJ *includes, const CJ *excludes, const char *name)
+{
+    if (!ctx->srcWant) ctx->srcWant = g_hash_table_new_full(ark_str_hash, g_str_equal, g_free, NULL);
+    gpointer v = g_hash_table_lookup(ctx->srcWant, name);
+    if (v) return GPOINTER_TO_INT(v) - 1;
+    int want = source_wanted(includes, excludes, name);
+    g_hash_table_insert(ctx->srcWant, g_strdup(name), GINT_TO_POINTER(want + 1));
+    return want;
+}
+// ES's own limits are far past what a viewer asks for, these keep one request's matching small
+#define SOURCE_MAX_PATTERNS 1024
+LOCAL const char *source_check(const CJ *spec)
+{
+    const CJ *lists[2] = {spec, NULL};
+    if (spec && spec->type == CJ_OBJ) {
+        lists[0] = cj_get(spec, "includes");
+        lists[1] = cj_get(spec, "excludes");
+    }
+    for (int i = 0; i < 2; i++) {
+        const CJ *l = lists[i];
+        if (!l) continue;
+        if (l->type == CJ_STR && l->len > PATTERN_MAX_LEN) return "a _source pattern is longer than 1,000 characters";
+        if (l->type != CJ_ARR) continue;
+        if (l->len > SOURCE_MAX_PATTERNS) return "_source has more than 1,024 patterns";
+        for (const CJ *p = l->child; p; p = p->next)
+            if (p->type == CJ_STR && p->len > PATTERN_MAX_LEN) return "a _source pattern is longer than 1,000 characters";
+    }
+    return NULL;
+}
 LOCAL gint entry_cmp(gconstpointer a, gconstpointer b)
 {
     return path_cmp((*(Entry *const *)a)->name, (*(Entry *const *)b)->name);
@@ -2460,7 +2614,7 @@ LOCAL GPtrArray *doc_entries(Ctx *ctx, SR *sr, uint32_t row, const char *id, con
     for (int ci = 0; ci < s->ncols; ci++) {
         Col *c = &s->cols[ci];
         if (ci == s->idCol) continue;
-        if ((inc || exc) && !source_wanted(inc, exc, c->name)) continue;
+        if ((inc || exc) && !src_wanted(ctx, inc, exc, c->name)) continue;
         if ((c->flags & CF_INDEXONLY) && raw_covers(ctx, s, c, row)) continue;
         Entry *e = col_entry(ctx, s, c, row);
         g_hash_table_insert(d.t, c->name, e ? e : &absent);
@@ -2537,7 +2691,7 @@ LOCAL void write_hit(Ctx *ctx, SR *sr, uint32_t row, const CJ *srcSpec, const Ca
         if (inc || exc) {
             for (guint i = 0; i < entries->len;) {
                 Entry *e = g_ptr_array_index(entries, i);
-                if (!source_wanted(inc, exc, e->name)) g_ptr_array_remove_index(entries, i);
+                if (!src_wanted(ctx, inc, exc, e->name)) g_ptr_array_remove_index(entries, i);
                 else i++;
             }
         }
@@ -3300,6 +3454,10 @@ LOCAL const char *order_metric_field(const Order *o, const CJ *subs)
 }
 /******************************************************************************/
 enum { SPECIAL_NONE, SPECIAL_IP_BOTH, SPECIAL_IP_PORT, SPECIAL_IP_PORT_U };
+LOCAL int ip16_cmp(const void *a, const void *b)
+{
+    return memcmp(a, b, 16);
+}
 
 /******************************************************************************/
 // ip:port terms: a segment's distinct (ip code, port code) pairs, so its text key is made once per pair, not per row
@@ -3537,7 +3695,7 @@ LOCAL void terms_rows_ex(Ctx *ctx, GPtrArray *list, const char *field, int speci
         if (special == SPECIAL_IP_PORT || special == SPECIAL_IP_PORT_U) {
             Col *ci = seg_col(s, "destination.ip"), *cp = seg_col(s, "destination.port");
             if (!ci || !cp || !seg_load_col(s, ci) || !seg_load_col(s, cp) || !seg_load_dict(s, ci) || !seg_load_dict(s, cp)) continue;
-            GHashTable *idx = g_hash_table_new(g_bytes_hash, g_bytes_equal);
+            GHashTable *idx = g_hash_table_new(ark_bytes_hash, g_bytes_equal);
             for (guint i = 0; i < list->len; i++) {
                 Bucket *b = g_ptr_array_index(list, i);
                 g_hash_table_insert(idx, b->key, b);
@@ -3845,7 +4003,7 @@ LOCAL void term_filter_side(const CJ *j, GHashTable **set, Re **re, Ctx *ctx)
         return;
     }
     if (j->type != CJ_ARR) return;
-    *set = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    *set = g_hash_table_new_full(ark_str_hash, g_str_equal, g_free, NULL);
     for (CJ *p = j->child; p; p = p->next) {
         if (p->type == CJ_STR) g_hash_table_add(*set, g_strndup(p->s, p->len));
         else if (p->type == CJ_NUM) g_hash_table_add(*set, p->isInt ? g_strdup_printf("%lld", (long long)p->i) : g_strdup_printf("%.17g", p->d));
@@ -3940,7 +4098,7 @@ LOCAL int terms_card(Ctx *ctx, GPtrArray *list, const char *field, int special, 
             } else {
                 // more buckets than values here, look each value up instead
                 if (!idx) {
-                    idx = g_hash_table_new(g_bytes_hash, g_bytes_equal);
+                    idx = g_hash_table_new(ark_bytes_hash, g_bytes_equal);
                     for (guint i = 0; i < list->len; i++)
                         g_hash_table_insert(idx, ((Bucket *)g_ptr_array_index(list, i))->key, GINT_TO_POINTER(i + 1));
                 }
@@ -4412,7 +4570,7 @@ LOCAL char **terms_simple_subs(Ctx *ctx, GPtrArray *list, const char *field, int
                 }
             } else {
                 if (!idx) {
-                    idx = g_hash_table_new(g_bytes_hash, g_bytes_equal);
+                    idx = g_hash_table_new(ark_bytes_hash, g_bytes_equal);
                     for (guint i = 0; i < list->len; i++)
                         g_hash_table_insert(idx, ((Bucket *)g_ptr_array_index(list, i))->key, GINT_TO_POINTER(i + 1));
                 }
@@ -4521,16 +4679,28 @@ LOCAL void gcur_sift(GCur *h, int n, int i)
 // The search's global ordinals for field, NULL when its segments' columns aren't all one type it can merge
 LOCAL GOrd *gord_get(Ctx *ctx, const char *field)
 {
+    // every part length prefixed, so no field or name can spell another key, and each segment by its full path and
+    // its column's dictionary size, so a same-named segment of another index isn't the same entry
     CBuf kb = {0};
+    cb_printf(&kb, "%zu:", strlen(field));
     cb_puts(&kb, field);
     for (int si = 0; si < ctx->nsr; si++) {
-        cb_putc(&kb, 1);
-        cb_puts(&kb, ctx->srs[si].s->name);
+        Seg *ks = ctx->srs[si].s;
+        Col *kc = seg_col(ks, field);
+        cb_printf(&kb, "|%zu:", strlen(ks->path));
+        cb_puts(&kb, ks->path);
+        cb_printf(&kb, "#%u", kc ? kc->ndict : 0);
     }
     cb_putc(&kb, 0);
     pthread_mutex_lock(&gordLock);
-    if (!gordTable) gordTable = g_hash_table_new(g_str_hash, g_str_equal);
+    if (!gordTable) gordTable = g_hash_table_new(ark_str_hash, g_str_equal);
     GOrd *g = g_hash_table_lookup(gordTable, kb.p);
+    // the key names every segment, so a hit has as many; checked anyway, ord[] is indexed by the search's segments
+    if (g && g->nseg != ctx->nsr) {
+        pthread_mutex_unlock(&gordLock);
+        free(kb.p);
+        return NULL;
+    }
     if (g) {
         g->refs++;
         g_queue_unlink(&gordLru, g->link);
@@ -4872,7 +5042,7 @@ LOCAL void nest_task(gpointer data, gpointer user)
             }
         } else {
             if (!idx) {
-                idx = g_hash_table_new(g_bytes_hash, g_bytes_equal);
+                idx = g_hash_table_new(ark_bytes_hash, g_bytes_equal);
                 for (guint i = 0; i < list->len; i++)
                     g_hash_table_insert(idx, ((Bucket *)g_ptr_array_index(list, i))->key, GINT_TO_POINTER(i + 1));
             }
@@ -5404,7 +5574,7 @@ LOCAL void run_terms(Ctx *ctx, const CJ *agg, Bits *parent, CBuf *out)
     int mop = !o.metricOp ? -1 : strcmp(o.metricOp, "min") == 0 ? SM_MIN : strcmp(o.metricOp, "max") == 0 ? SM_MAX :
               strcmp(o.metricOp, "value_count") == 0 ? SM_COUNT : SM_SUM;
 
-    GHashTable *h = g_hash_table_new_full(g_bytes_hash, g_bytes_equal, NULL, bucket_free);
+    GHashTable *h = g_hash_table_new_full(ark_bytes_hash, g_bytes_equal, NULL, bucket_free);
     // ip:port by count or a kept metric, every segment's destination.ip an ip column: the binary table
     IppTab ipp = {0};
     // ordered by a cardinality: each pair's distinct values while it counts, a set of (pair, value) hashes
@@ -5638,11 +5808,22 @@ LOCAL void run_terms(Ctx *ctx, const CJ *agg, Bits *parent, CBuf *out)
                     // a destination that's also the source counts once
                     uint32_t no = col_row(other, r, ctx->codes2, MAX_ROW_VALUES, &ia, &pr);
                     uint32_t keep = 0;
-                    for (uint32_t k = 0; k < n; k++) {
-                        int dup = 0;
-                        for (uint32_t j = 0; j < no && !dup; j++)
-                            dup = memcmp(c->dip + (size_t)ctx->codes[k] * 16, other->dip + (size_t)ctx->codes2[j] * 16, 16) == 0;
-                        if (!dup) ctx->codes[keep++] = ctx->codes[k];
+                    if ((uint64_t)n * no <= 4096) {
+                        for (uint32_t k = 0; k < n; k++) {
+                            int dup = 0;
+                            for (uint32_t j = 0; j < no && !dup; j++)
+                                dup = memcmp(c->dip + (size_t)ctx->codes[k] * 16, other->dip + (size_t)ctx->codes2[j] * 16, 16) == 0;
+                            if (!dup) ctx->codes[keep++] = ctx->codes[k];
+                        }
+                    } else {
+                        // a sensor's row of thousands a side: the destinations sorted once, each source looked up
+                        uint8_t *ips = malloc((size_t)no * 16);
+                        for (uint32_t j = 0; j < no; j++)
+                            memcpy(ips + (size_t)j * 16, other->dip + (size_t)ctx->codes2[j] * 16, 16);
+                        qsort(ips, no, 16, ip16_cmp);
+                        for (uint32_t k = 0; k < n; k++)
+                            if (!bsearch(c->dip + (size_t)ctx->codes[k] * 16, ips, no, 16, ip16_cmp)) ctx->codes[keep++] = ctx->codes[k];
+                        free(ips);
                     }
                     n = keep;
                 }
@@ -5734,7 +5915,7 @@ LOCAL void run_terms(Ctx *ctx, const CJ *agg, Bits *parent, CBuf *out)
             if (cols[0]) {
                 int ia, pr;
                 uint32_t n = col_row(cols[0], row, ctx->codes, MAX_ROW_VALUES, &ia, &pr);
-                GHashTable *seen = g_hash_table_new_full(g_bytes_hash, g_bytes_equal, (GDestroyNotify)g_bytes_unref, NULL);
+                GHashTable *seen = g_hash_table_new_full(ark_bytes_hash, g_bytes_equal, (GDestroyNotify)g_bytes_unref, NULL);
                 for (uint32_t k = 0; k < n; k++) {
                     TVal v;
                     tval(s, cols[0], ctx->codes[k], &v);
@@ -5751,7 +5932,7 @@ LOCAL void run_terms(Ctx *ctx, const CJ *agg, Bits *parent, CBuf *out)
                 g_hash_table_destroy(seen);
             }
             Entry *e = doc_field(ctx, sr, row, id, field);
-            GHashTable *seen = g_hash_table_new(g_str_hash, g_str_equal);
+            GHashTable *seen = g_hash_table_new(ark_str_hash, g_str_equal);
             for (guint k = 0; e && k < e->frags->len; k++) {
                 const char *frag = g_ptr_array_index(e->frags, k);
                 if (!g_hash_table_add(seen, (gpointer)frag)) continue;
@@ -6004,7 +6185,7 @@ LOCAL void run_histogram(Ctx *ctx, const CJ *agg, int isDate, Bits *parent, CBuf
     // simple metric subs are kept while it counts
     SSubs ss;
     int ssOn = hasSubs && ssubs_parse(ctx, subs, parent, &ss);
-    GHashTable *h = g_hash_table_new_full(g_bytes_hash, g_bytes_equal, NULL, bucket_free);
+    GHashTable *h = g_hash_table_new_full(ark_bytes_hash, g_bytes_equal, NULL, bucket_free);
     for (int si = 0; si < ctx->nsr && ctx_live(ctx); seg_done(ctx, &ctx->srs[si]), si++) {
         SR *sr = &ctx->srs[si];
         Seg *s = sr->s;
@@ -6428,7 +6609,7 @@ LOCAL void cache_put(char *key, const char *out, size_t outLen)
 {
     size_t size = outLen + strlen(key);
     pthread_mutex_lock(&cacheLock);
-    if (!cacheTable) cacheTable = g_hash_table_new(g_str_hash, g_str_equal);
+    if (!cacheTable) cacheTable = g_hash_table_new(ark_str_hash, g_str_equal);
     // one answer may take at most an eighth of the cache
     if (size > cacheMax / 8 || g_hash_table_contains(cacheTable, key)) {
         pthread_mutex_unlock(&cacheLock);
@@ -6572,7 +6753,7 @@ LOCAL size_t ctx_estimate(Ctx *ctx, const CJ *query, const CJ *aggs, const SortK
     if (!budget) return 0;
     GPtrArray *leaves = g_ptr_array_new();
     query_leaves(query, leaves);
-    GHashTable *fields = g_hash_table_new(g_str_hash, g_str_equal);
+    GHashTable *fields = g_hash_table_new(ark_str_hash, g_str_equal);
     agg_fields(aggs, fields);
     for (int i = 0; i < nkeys; i++) g_hash_table_add(fields, (gpointer)keys[i].field);
     if (g_hash_table_remove(fields, "packetRange")) {
@@ -6689,6 +6870,7 @@ LOCAL void ctx_close(Ctx *ctx)
     if (ctx->db) arkstore_trim(ctx->db);
     free(ctx->codes);
     free(ctx->codes2);
+    if (ctx->srcWant) g_hash_table_destroy(ctx->srcWant);
     arena_free(&ctx->a);
     free(ctx->err);
 }
@@ -6894,6 +7076,8 @@ char *arkstore_search(ArkstoreDb *db, const char *req, size_t len, size_t *outLe
     if (from < 0) from = 0;
     if (size < 0) size = 0;
     const CJ *srcSpec = cj_get(r, "_source");
+    const char *srcBad = source_check(srcSpec);
+    if (srcBad && ctx_live(&ctx)) ctx_error(&ctx, 400, "%s", srcBad);
 
     SortKey keys[MAX_SORT];
     int nkeys = 0;
@@ -7049,6 +7233,26 @@ heapDone:
 /******************************************************************************/
 // Updates
 /******************************************************************************/
+// How many values a doc's field has with the overlay as it is now, -1 when it can't be read
+LOCAL int64_t field_count_now(ArkstoreDb *db, CJ *indices, const char *id, const char *field)
+{
+    Ctx f = {0};
+    ctx_open(&f, db, indices);
+    int64_t n = -1;
+    for (int si = 0; si < f.nsr && !f.err && n < 0; si++) {
+        int64_t row = seg_find_id(f.srs[si].s, id, strlen(id));
+        if (row < 0 || (f.srs[si].ov && g_hash_table_contains(f.srs[si].ov->deleted, id))) continue;
+        Entry *e = doc_field(&f, &f.srs[si], row, id, field);
+        n = e ? e->frags->len : 0;
+        if (e) entry_free(e);
+    }
+    ctx_close(&f);
+    return n;
+}
+// One update's limits: tagging a list of sessions is an op of the tags each, a hunt or detection appends one value
+#define OV_MAX_OPS          64
+#define OV_MAX_OP_VALUES    1000
+#define OV_MAX_FIELD_VALUES 10000
 char *arkstore_update(ArkstoreDb *db, const char *req, size_t len, size_t *outLen)
 {
     if (db->readOnly) return arkstore_error_json(500, "exception", "read only", outLen);
@@ -7062,6 +7266,11 @@ char *arkstore_update(ArkstoreDb *db, const char *req, size_t len, size_t *outLe
     const char *index0 = cj_str(cj_get(r, "index"), NULL);
     const char *id0 = cj_str(cj_get(r, "id"), NULL);
     const CJ *ops = cj_get(r, "ops");
+    // read as C strings, a NUL would make the id another session's
+    if (cj_has_nul(cj_get(r, "index")) || cj_has_nul(cj_get(r, "id"))) {
+        arena_free(&ctx.a);
+        return arkstore_error_json(400, "illegal_argument_exception", "index and id can't have a NUL", outLen);
+    }
     if (!index0 || !id0 || !ops || ops->type != CJ_ARR) {
         arena_free(&ctx.a);
         return arkstore_error_json(400, "illegal_argument_exception", "update needs index, id and ops", outLen);
@@ -7082,12 +7291,14 @@ char *arkstore_update(ArkstoreDb *db, const char *req, size_t len, size_t *outLe
         if (!*field) bad = "op needs a field";
         else if (!strcmp(op, "add") || !strcmp(op, "append") || !strcmp(op, "remove")) {
             if (!vals || vals->type != CJ_ARR) bad = "add, append and remove need a values array";
+            else if (vals->len > OV_MAX_OP_VALUES) bad = "an op has more than 1,000 values";
         } else if (!strcmp(op, "set")) {
             if (!cj_get(o, "value")) bad = "set needs a value";
         } else if (!strcmp(op, "count")) {
             if (!*cj_str(cj_get(o, "of"), "")) bad = "count needs of";
         } else if (strcmp(op, "unset") != 0) bad = "unknown op";
     }
+    if (!bad && ops->len > OV_MAX_OPS) bad = "an update has more than 64 ops";
     if (bad) {
         arena_free(&ctx.a);
         return arkstore_error_json(400, "illegal_argument_exception", bad, outLen);
@@ -7157,6 +7368,24 @@ char *arkstore_update(ArkstoreDb *db, const char *req, size_t len, size_t *outLe
                 if (outLen) *outLen = strlen(noop);
                 return noop;
             }
+        }
+        // every search of the session replays its overlay, so a field's values are bounded however many requests;
+        // counted on the current overlay when the doc changed since the one this update read
+        for (const CJ *o = ops->child; o && !bad; o = o->next) {
+            const char *op = cj_str(cj_get(o, "op"), "");
+            if (strcmp(op, "add") != 0 && strcmp(op, "append") != 0) continue;
+            const char *field = cj_str(cj_get(o, "field"), "");
+            Entry *e = doc_field(&ctx, sr, row, id, field);
+            int64_t have = e ? e->frags->len : 0;
+            if (e) entry_free(e);
+            if (newer == 1) have = field_count_now(db, indices, id, field);
+            if (have < 0 || have + cj_get(o, "values")->len > OV_MAX_FIELD_VALUES) bad = "a field would have more than 10,000 values";
+        }
+        if (bad) {
+            ctx_close(&ctx);
+            arena_free(&ia);
+            arena_free(&ctx.a);
+            return arkstore_error_json(400, "illegal_argument_exception", bad, outLen);
         }
         // only adds of values the doc already has change nothing, tagging again: not stored, as ES's noop. A count
         // after them counts what didn't change. append is ES's hunt and detection add, which repeats a value.

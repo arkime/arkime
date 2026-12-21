@@ -1317,6 +1317,11 @@ Db.expireClusterRows = async (options) => {
   return internals.clusterImpl.expireOld(options);
 };
 
+// The sessions indices a sessions db that deletes its own old ones (arkstore) deleted, undefined for the others
+Db.expireSessions = async (options) => {
+  return internals.sessionsImpl?.expireSessions?.(options);
+};
+
 // Hunt DB interactions
 // { devices, history, alerts } collections
 Db.featherprint = () => internals.clusterImpl.featherprint;

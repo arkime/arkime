@@ -9,6 +9,7 @@
 #include <unistd.h>
 #include <dirent.h>
 #include <ftw.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/resource.h>
@@ -109,24 +110,38 @@ LOCAL int64_t now_ms()
 /******************************************************************************/
 // Open and close
 /******************************************************************************/
-LOCAL int rm_tree_entry(const char *path, const struct stat *sb, int flag, struct FTW *ftw)
+// Removes name under the directory dfd: a directory is opened with O_NOFOLLOW and emptied through its own fd, so a
+// link put in place of any part of the tree, before or during the walk, is removed as a link and never followed
+LOCAL void rm_tree_at(int dfd, const char *name, int depth)
 {
-    (void)sb;
-    (void)flag;
-    (void)ftw;
-    return remove(path);
+    if (unlinkat(dfd, name, 0) == 0 || depth > 64) return;
+    int fd = openat(dfd, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return;
+    DIR *d = fdopendir(fd);
+    if (!d) {
+        close(fd);
+        return;
+    }
+    struct dirent *de;
+    while ((de = readdir(d)))
+        if (strcmp(de->d_name, ".") != 0 && strcmp(de->d_name, "..") != 0) rm_tree_at(dirfd(d), de->d_name, depth + 1);
+    closedir(d);
+    unlinkat(dfd, name, AT_REMOVEDIR);
 }
 // Indices arkstore_delete_index renamed away but a crash kept it from finishing removing
 LOCAL void sweep_deleted(const char *dir)
 {
-    DIR *d = opendir(dir);
-    if (!d) return;
+    int dfd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (dfd < 0) return;
+    DIR *d = fdopendir(dfd);
+    if (!d) {
+        close(dfd);
+        return;
+    }
     struct dirent *de;
     while ((de = readdir(d))) {
         if (strncmp(de->d_name, ".deleted-", 9) != 0) continue;
-        char path[4096];
-        snprintf(path, sizeof(path), "%s/%s", dir, de->d_name);
-        nftw(path, rm_tree_entry, 16, FTW_DEPTH | FTW_PHYS);
+        rm_tree_at(dirfd(d), de->d_name, 0);
     }
     closedir(d);
 }
@@ -149,7 +164,8 @@ LOCAL void raise_nofile(void)
 ArkstoreDb *arkstore_open(const char *dir, int readOnly, char **err)
 {
     raise_nofile();
-    if (!readOnly && mkdir(dir, 0755) != 0 && errno != EEXIST) {
+    // capture's own modes for its PCAP: its group, the viewer's, reads and writes, other accounts can't
+    if (!readOnly && mkdir(dir, 0770) != 0 && errno != EEXIST) {
         *err = arkstore_strerr("mkdir %s: %s", dir, strerror(errno));
         return NULL;
     }
@@ -164,10 +180,10 @@ ArkstoreDb *arkstore_open(const char *dir, int readOnly, char **err)
     db->readOnly = readOnly;
     pthread_mutex_init(&db->lock, NULL);
     pthread_mutex_init(&db->typesLock, NULL);
-    db->types = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
-    db->bufs = g_hash_table_new(g_str_hash, g_str_equal);
-    db->indices = g_hash_table_new(g_str_hash, g_str_equal);
-    db->unmergeable = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    db->types = g_hash_table_new_full(ark_str_hash, g_str_equal, g_free, g_free);
+    db->bufs = g_hash_table_new(ark_str_hash, g_str_equal);
+    db->indices = g_hash_table_new(ark_str_hash, g_str_equal);
+    db->unmergeable = g_hash_table_new_full(ark_str_hash, g_str_equal, g_free, g_free);
     pthread_mutex_init(&db->unmergeableLock, NULL);
     return db;
 }
@@ -219,9 +235,15 @@ int arkstore_set_types(ArkstoreDb *db, const char *json, size_t len, char **err)
     // the whole list each time, a field no longer typed (es refused it, say) goes back to its name's guess
     pthread_mutex_lock(&db->typesLock);
     g_hash_table_remove_all(db->types);
-    for (CJ *c = o->child; c; c = c->next)
-        if (c->type == CJ_STR)
-            g_hash_table_insert(db->types, g_strndup(c->key, c->keyLen), g_strdup(c->s));
+    // the columns every read, merge and update depends on keep their own types, whatever a fields doc says
+    static const char *const reserved[] = {"_id", "index", "node", "lastPacket", "firstPacket", NULL};
+    for (CJ *c = o->child; c; c = c->next) {
+        if (c->type != CJ_STR || memchr(c->key, 0, c->keyLen)) continue;
+        int skip = 0;
+        for (int r = 0; reserved[r] && !skip; r++)
+            skip = c->keyLen == strlen(reserved[r]) && memcmp(c->key, reserved[r], c->keyLen) == 0;
+        if (!skip) g_hash_table_insert(db->types, g_strndup(c->key, c->keyLen), g_strdup(c->s));
+    }
     pthread_mutex_unlock(&db->typesLock);
     arena_free(&a);
     // a type decides how a column is read, so the answers cached with the old ones may differ
@@ -304,9 +326,21 @@ int cat_open(Index *ix, int create, int readOnly, char **err)
         *err = arkstore_strerr("no index %s", ix->name);
         return 0;
     }
-    if (create && mkdir(ix->dir, 0755) != 0 && errno != EEXIST) {
+    if (create && mkdir(ix->dir, 0770) != 0 && errno != EEXIST) {
         *err = arkstore_strerr("mkdir %s: %s", ix->dir, strerror(errno));
         return 0;
+    }
+    // a catalog that's a link would have SQLite change the file it points to. Not SQLITE_OPEN_NOFOLLOW, which refuses a
+    // link anywhere in the path, a store under a linked /opt/arkime too
+    struct stat lst;
+    if (lstat(path, &lst) == 0 && S_ISLNK(lst.st_mode)) {
+        *err = arkstore_strerr("%s is a symlink, a catalog has to be a file", path);
+        return 0;
+    }
+    // made here so it has the store's modes, SQLite gives its -wal and -shm the catalog's; an empty file is an empty db
+    if (create) {
+        int fd = open(path, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0660);
+        if (fd >= 0) close(fd);
     }
     int flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX | (create ? SQLITE_OPEN_CREATE : 0);
     // a WAL catalog's reader still wants its -shm writable, read-only is only for when it can't be
@@ -420,8 +454,11 @@ LOCAL void cat_cleanup(Index *ix)
     sqlite3_bind_int64(st, 1, cutoff);
     int rc;
     while ((rc = sqlite3_step(st)) == SQLITE_ROW) {
+        // only a file of this index's own directory, as merges name them: never a path out of it
+        const char *oname = (const char *)sqlite3_column_text(st, 0);
+        if (!oname || !*oname || oname[0] == '.' || strchr(oname, '/')) continue;
         char path[4096];
-        snprintf(path, sizeof(path), "%s/%s", ix->dir, sqlite3_column_text(st, 0));
+        snprintf(path, sizeof(path), "%s/%s", ix->dir, oname);
         unlink(path);
         strncat(path, ".sum", sizeof(path) - strlen(path) - 1);
         unlink(path);
@@ -441,7 +478,7 @@ LOCAL void cat_cleanup(Index *ix)
 #define ORPHAN_MS (10 * 60 * 1000)
 LOCAL void index_sweep_files(Index *ix)
 {
-    GHashTable *known = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    GHashTable *known = g_hash_table_new_full(ark_str_hash, g_str_equal, g_free, NULL);
     sqlite3_stmt *st;
     if (sqlite3_prepare_v2(ix->cat, "SELECT name FROM segs UNION SELECT name FROM obsolete", -1, &st, NULL) != SQLITE_OK) {
         g_hash_table_destroy(known);
@@ -682,11 +719,11 @@ LOCAL Ov *ov_load(Index *ix, char **err)
     Ov *ov = calloc(1, sizeof(Ov));
     ov->refs = 1;
     ov->gen = __atomic_add_fetch(&ovGen, 1, __ATOMIC_RELAXED);
-    ov->byId = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, ptr_array_free);
-    ov->fields = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, ptr_array_free);
-    ov->deleted = g_hash_table_new(g_str_hash, g_str_equal);
+    ov->byId = g_hash_table_new_full(ark_str_hash, g_str_equal, NULL, ptr_array_free);
+    ov->fields = g_hash_table_new_full(ark_str_hash, g_str_equal, NULL, ptr_array_free);
+    ov->deleted = g_hash_table_new(ark_str_hash, g_str_equal);
     // field -> the ids already in its list, so an id updated again later is listed once
-    GHashTable *listed = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, (GDestroyNotify)g_hash_table_destroy);
+    GHashTable *listed = g_hash_table_new_full(ark_str_hash, g_str_equal, NULL, (GDestroyNotify)g_hash_table_destroy);
     sqlite3_stmt *st;
     if (sqlite3_prepare_v2(ix->cat, "SELECT id, ops FROM ov ORDER BY seq", -1, &st, NULL) != SQLITE_OK) {
         *err = arkstore_strerr("%s: %s", ix->name, sqlite3_errmsg(ix->cat));
@@ -789,7 +826,7 @@ int index_refresh(ArkstoreDb *db, Index *ix, int needOv, char **err)
         *err = e;
         return 0;
     }
-    GHashTable *have = g_hash_table_new(g_str_hash, g_str_equal);
+    GHashTable *have = g_hash_table_new(ark_str_hash, g_str_equal);
     for (guint i = 0; i < ix->segs->len; i++) {
         Seg *s = g_ptr_array_index(ix->segs, i);
         g_hash_table_insert(have, s->name, s);
@@ -1090,7 +1127,7 @@ LOCAL int colrep_cmp(const void *a, const void *b)
 // The decompressed columns held, by field, biggest first: what a search's memory went to
 void arkstore_col_report(ArkstoreDb *db, FILE *f, int top)
 {
-    GHashTable *by = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, free);
+    GHashTable *by = g_hash_table_new_full(ark_str_hash, g_str_equal, NULL, free);
     pthread_mutex_lock(&db->lock);
     GHashTableIter it;
     gpointer k, v;
@@ -1163,7 +1200,7 @@ int arkstore_ingest(ArkstoreDb *db, const char *data, size_t len, char **err)
     pthread_mutex_lock(&db->lock);
     const char *p = data, *end = data + len;
     char *hdrIndex = NULL, *hdrId = NULL;
-    int ok = 1, lineNo = 0, skipped = 0, badAction = 0;
+    int ok = 1, lineNo = 0, skipped = 0, badAction = 0, dropNext = 0;
     while (p < end) {
         const char *nl = memchr(p, '\n', end - p);
         const char *le = nl ? nl : end;
@@ -1172,9 +1209,14 @@ int arkstore_ingest(ArkstoreDb *db, const char *data, size_t len, char **err)
         p = nl ? nl + 1 : end;
         while (s < le && (*s == ' ' || *s == '\r' || *s == '\t')) s++;
         if (s == le) continue;
+        // the doc after an action line that was refused, already counted with it
+        if (dropNext) {
+            dropNext = 0;
+            continue;
+        }
         Arena a = {0};
         const char *perr = NULL;
-        CJ *doc = cj_parse(&a, s, le - s, &perr);
+        CJ *doc = cj_parse_max(&a, s, le - s, &perr, INGEST_MAX_NODES);
         // a bad line costs its own doc, not the rest of the bulk; the first error is kept and they are counted as dropped
         if (!doc || doc->type != CJ_OBJ) {
             if (ok) *err = arkstore_strerr("line %d: %s", lineNo, doc ? "not an object" : perr);
@@ -1193,6 +1235,16 @@ int arkstore_ingest(ArkstoreDb *db, const char *data, size_t len, char **err)
         if (act && act->type == CJ_OBJ) {
             free(hdrIndex);
             free(hdrId);
+            hdrIndex = hdrId = NULL;
+            // an _id or _index read as a C string stops at a NUL, it would name another session or partition
+            if (cj_has_nul(cj_get(act, "_id")) || cj_has_nul(cj_get(act, "_index"))) {
+                if (ok) *err = arkstore_strerr("line %d: an _id or _index with a NUL", lineNo);
+                arena_free(&a);
+                ok = 0;
+                skipped++;
+                dropNext = 1;
+                continue;
+            }
             hdrIndex = strdup(cj_str(cj_get(act, "_index"), ""));
             const char *id = cj_str(cj_get(act, "_id"), NULL);
             hdrId = id ? strdup(id) : NULL;
@@ -1295,7 +1347,7 @@ int arkstore_flush(ArkstoreDb *db, char **err)
 {
     pthread_mutex_lock(&db->lock);
     GHashTable *bufs = db->bufs;
-    db->bufs = g_hash_table_new(g_str_hash, g_str_equal);
+    db->bufs = g_hash_table_new(ark_str_hash, g_str_equal);
     db->buffered = 0;
     pthread_mutex_unlock(&db->lock);
 
@@ -1770,13 +1822,6 @@ char *arkstore_indices(ArkstoreDb *db, size_t *outLen)
     return b.p;
 }
 /******************************************************************************/
-LOCAL int rm_entry(const char *path, const struct stat *sb, int flag, struct FTW *ftw)
-{
-    (void)sb;
-    (void)flag;
-    (void)ftw;
-    return remove(path);
-}
 /******************************************************************************/
 int arkstore_delete_index(ArkstoreDb *db, const char *index, char **err)
 {
@@ -1800,6 +1845,6 @@ int arkstore_delete_index(ArkstoreDb *db, const char *index, char **err)
     if (ix) g_hash_table_remove(db->indices, index);
     pthread_mutex_unlock(&db->lock);
     index_unref(ix);
-    nftw(gone, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
+    rm_tree_at(AT_FDCWD, gone, 0);
     return 1;
 }

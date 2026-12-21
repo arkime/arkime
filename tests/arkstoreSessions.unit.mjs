@@ -66,6 +66,34 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
     assert.equal(await count(lk, other), 1);
   });
 
+  test('expireSessions deletes only this prefix\'s indices whose newest session is older than days', async () => {
+    const s = make('expire');
+    const old = Date.UTC(2025, 0, 1);
+    const other = new S({ sessionsDbUrl: `arkstore://${tmp}/expire`, prefix: 'v_', fieldsMap: () => fieldsMap, EsQuery: cjsRequire('../viewer/esQuery.js') });
+    opened.push(other);
+    await s.writeSessions([
+      { index: 'u_sessions3-250101', _id: 'old', firstPacket: old, lastPacket: old, node: 'test' },
+      { index: 'u_sessions3-261220', _id: 'new', firstPacket: T - 86400000, lastPacket: T - 86400000, node: 'test' }
+    ], { refresh: true });
+    await other.writeSessions([{ index: 'v_sessions3-250101', _id: 'otherold', firstPacket: old, lastPacket: old, node: 'test' }], { refresh: true });
+    assert.deepEqual(await s.expireSessions({ days: -1, now: T }), []);
+    assert.deepEqual(await s.expireSessions({ days: 0, now: T }), []);
+    assert.deepEqual(await s.expireSessions({ days: NaN, now: T }), []);
+    assert.deepEqual(await s.expireSessions({ days: 365, now: T }), ['u_sessions3-250101']);
+    assert.equal((await s.searchSessions(IDX, { query: { match_all: {} }, size: 0 })).hits.total, 1);
+    assert.equal((await other.searchSessions('v_sessions3-*', { query: { match_all: {} }, size: 0 })).hits.total, 1);
+    assert.deepEqual(await s.expireSessions({ days: 365, now: T }), []);
+  });
+
+  test('two viewers on one directory expiring at once delete each index once, without an error', async () => {
+    const a = make('race');
+    const b = make('race');
+    const old = Date.UTC(2025, 0, 1);
+    await a.writeSessions([1, 2, 3, 4].map(d => ({ index: `u_sessions3-25010${d}`, _id: `r${d}`, firstPacket: old, lastPacket: old, node: 'test' })), { refresh: true });
+    const [x, y] = await Promise.all([a.expireSessions({ days: 365, now: T }), b.expireSessions({ days: 365, now: T })]);
+    assert.deepEqual([...x, ...y].sort(), ['u_sessions3-250101', 'u_sessions3-250102', 'u_sessions3-250103', 'u_sessions3-250104']);
+  });
+
   test('a doc with an index the library can\'t make is skipped and later writes still work', async () => {
     const s = make('badidx');
     const long = `u_sessions3-${'a'.repeat(200)}`;
@@ -432,5 +460,47 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
     assert.equal(await count({ range: { lastPacket: { from: T + 3600000, to: T + 2 * 3600000 } } }), 2);
     assert.equal(await count({ range: { lastPacket: { from: T + 3600000, to: T + 2 * 3600000, include_upper: false } } }), 1);
     assert.equal(await count({ range: { lastPacket: { gte: '2026-12-21T01:00:00', lte: '2026-12-21T02:00:00' } } }), 2);
+  });
+
+  test('a doc past the field and value limits, or with a NUL in its id or node, isn\'t stored', async () => {
+    const s = make('limits');
+    const many = Object.fromEntries(Array.from({ length: 10001 }, (_, i) => [`f${i}`, i]));
+    const bad = [doc(1, many), doc(2, { big: Array.from({ length: 70000 }, (_, i) => i) }), doc(3, { _id: 'id3\u0000x' }), doc(4, { node: 'a\u0000b' })];
+    for (const d of bad) { await assert.rejects(s.writeSessions([d], { refresh: true })); }
+    await s.writeSessions([doc(5, Object.fromEntries(Array.from({ length: 9000 }, (_, i) => [`f${i}`, i])))], { refresh: true });
+    assert.equal(await count({ match_all: {} }, s), 1);
+    // db.pl's names for its own copies of a day
+    await assert.rejects(s.writeSessions([{ ...doc(6), index: `${DAY}-shrink` }]), err => err.statusCode === 400);
+  });
+
+  test('a search past the pattern, word and list limits is refused, not run', async () => {
+    await assert.rejects(count({ regexp: { 'http.host': 'a'.repeat(1001) } }), /longer than 1000/);
+    await assert.rejects(count({ wildcard: { 'http.host': 'a'.repeat(1001) + '*' } }), /longer than 1000/);
+    // a run of * is one
+    assert.equal(await count({ wildcard: { 'http.host': 'a' + '*'.repeat(5000) + 'com' } }), 1);
+    await assert.rejects(count({ match: { 'http.hostTokens': Array.from({ length: 1025 }, (_, i) => `w${i}`).join(' ') } }), /more than 1024 words/);
+    assert.equal(await count({ match: { 'http.hostTokens': Array.from({ length: 1000 }, (_, i) => `w${i}`).join(' ') + ' example' } }), 1);
+    await assert.rejects(count({ terms: { 'source.ip': Array.from({ length: 65537 }, () => '10.0.0.0/8') } }), /more than 65536 values/);
+    assert.equal(await count({ terms: { 'source.ip': Array.from({ length: 5000 }, () => '10.9.0.0/24').concat(['10.9.0.1/32']) } }), 5);
+    // a backtracking regexp is still answered, by the DFA
+    assert.equal(await count({ regexp: { 'http.host': '(.*)(.*)(.*)(.*)[0-9]' } }), 0);
+    assert.equal(await count({ regexp: { 'http.host': '(.*)(.*)(.*)(.*)m' } }), 1);
+    await assert.rejects(all.searchSessions(IDX, { query: { match_all: {} }, size: 1, _source: Array.from({ length: 1025 }, (_, i) => `f${i}`) }), /more than 1,024 patterns/);
+  });
+
+  test('tags: a request or field past the limits is refused, many adds and removes replay as one', async () => {
+    const s = make('tags');
+    await s.writeSessions([doc(1, { tags: ['orig'] })], { refresh: true });
+    const tags = (n, p = 't') => Array.from({ length: n }, (_, i) => `${p}${i}`);
+    await assert.rejects(s.addTagsToSession(DAY, 'id1', tags(1001)), /more than 1,000 values/);
+    for (let i = 0; i < 9; i++) { await s.addTagsToSession(DAY, 'id1', tags(1000, `p${i}-`)); }
+    await assert.rejects(s.addTagsToSession(DAY, 'id1', tags(1000, 'last-')), /more than 10,000 values/);
+    await s.removeTagsFromSession(DAY, 'id1', [...tags(998, 'p0-'), 'orig', 'never']);
+    await s.addTagsToSession(DAY, 'id1', ['p1-0', 'new']);
+    await s.refresh?.();
+    const hit = (await s.searchSessions(IDX, { query: { match_all: {} }, size: 1, _source: ['tags'] })).hits.hits[0];
+    assert.equal(hit._source.tags.length, 8003);
+    assert.equal(hit._source.tags.at(-1), 'new');
+    assert.ok(!hit._source.tags.includes('orig') && !hit._source.tags.includes('p0-5'));
   });
 });

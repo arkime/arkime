@@ -9,5 +9,7 @@ cd "$(dirname "$0")" || exit 1
 export ARKIME_test__sessionsDbUrl="clickhouse://localhost:9100"
 export ARKIME_testuser__sessionsDbUrl="clickhouse://localhost:9100"
 export ARKIME_all__multiESNodes="127.0.0.1:9200,prefix:tests,name:test,sessionsDbUrl:clickhouse://localhost:9100;127.0.0.1:9200,prefix:tests2_,name:test2"
+# esProxy's [tee] sessionsDbUrl lists an arkstore after ClickHouse, esProxy.t checks both get the sessions
+export ARKIME_TEST_TEE2="${ARKIME_TEST_TEE2-arkstore:///tmp/arkime-tests-tee2}"
 
 exec ./tests.pl "$@"

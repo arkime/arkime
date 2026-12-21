@@ -1,0 +1,234 @@
+name: "Docker Release"
+
+# Builds the docker images of an existing release from the packages already on
+# its GitHub release, nothing is compiled. release.yml calls this after it
+# uploads the packages. Run it by hand to rebuild a release's images, for
+# example after a new tshark-arkime build (tshark.yml) or Debian security fixes:
+# the Dockerfile installs the newest tshark-arkime from last-commitN and runs
+# apt-get upgrade, so a rebuild picks up both with the same Arkime packages.
+#
+# The images are pushed under the release's tags (v7.0.0, v7.0.0-ja4), moving
+# them to the new build, and under a dated tag (v7.0.0-20261221) that nothing
+# moves. The -latest tags only move when this is the newest stable release of
+# its major version (v7-latest) or of all (latest), so rebuilding an older
+# release never moves them back.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'The release tag without leading v (e.g., 1.0.0)'
+        required: true
+
+      iteration:
+        description: 'The iteration of the release packages'
+        required: true
+        default: '1'
+
+  workflow_call:
+    inputs:
+      release_tag:
+        type: string
+        required: true
+
+      iteration:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: docker-release-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  generate-matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - name: Validate inputs
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          ITERATION: ${{ inputs.iteration }}
+        run: |
+          if ! echo "$RELEASE_TAG" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "ERROR - invalid release_tag '$RELEASE_TAG', expected e.g. 1.0.0 or 6.0.0-rc1"
+            exit 1
+          fi
+          if ! echo "$ITERATION" | grep -qE '^[0-9]+$'; then
+            echo "ERROR - invalid iteration '$ITERATION', expected a number"
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          ref: "refs/tags/v${{ inputs.release_tag }}"
+
+      - name: Generate Matrix JSON with yq
+        id: set-matrix
+        run: |
+          MATRIX=$(yq -o json eval '{"include": [.include[] | select(.docker == true)]}' .github/workflows/versions | jq -c)
+          echo "matrix=$MATRIX" >> $GITHUB_OUTPUT
+
+  build:
+    needs: generate-matrix
+    permissions:
+      contents: read
+      packages: write
+
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.generate-matrix.outputs.matrix) }}
+
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
+
+    runs-on: ${{ matrix.runson || 'ubuntu-latest' }}
+    timeout-minutes: 30
+
+    steps:
+      # The release's own Dockerfiles, so a rebuild makes the same image the
+      # release did, only with newer tshark and Debian packages
+      - name: Checkout repository
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          ref: "refs/tags/v${{ inputs.release_tag }}"
+
+      - name: Arkime ENV Variables
+        run: |
+          arch=$(arch | sed s/aarch64/arm64/ | sed s/x86_64/amd64/)
+          echo "ARKIME_ARCH=$arch" >> $GITHUB_ENV
+
+      # Releases before 7.0.0-rc2 only have the .so, their Dockerfile.ja4 only copies that
+      - name: Download ja4plus
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          url="https://github.com/${REPO}/releases/download/v${RELEASE_TAG}"
+          if curl -sSfLO "${url}/ja4plus.${ARKIME_ARCH}.tgz"; then
+            tar xzf "ja4plus.${ARKIME_ARCH}.tgz"
+          else
+            curl -sSfLO "${url}/ja4plus.${ARKIME_ARCH}.so"
+          fi
+          ls -l ja4plus.*
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4.0.0
+
+      - name: Log in to registry
+        uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 # v4.0.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294 # v7.0.0
+        with:
+          context: .
+          file: ./release/Dockerfile
+          push: true
+          provenance: false
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/arkime/arkime:v${{ inputs.release_tag }}-${{ env.ARKIME_ARCH }}
+          build-args: |
+            ARKIME_TAG=v${{ inputs.release_tag }}
+            ARKIME_BUILD=${{ inputs.release_tag }}-${{ inputs.iteration }}
+
+      - name: Build and push ja4
+        uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294 # v7.0.0
+        with:
+          context: .
+          file: ./release/Dockerfile.ja4
+          push: true
+          provenance: false
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/arkime/arkime:v${{ inputs.release_tag }}-${{ env.ARKIME_ARCH }}-ja4
+          build-args: |
+            ARKIME_BASE=ghcr.io/${{ github.repository_owner }}/arkime/arkime:v${{ inputs.release_tag }}-${{ env.ARKIME_ARCH }}
+
+  create-manifest:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
+    steps:
+      # All the tags, to tell whether this is the newest stable release
+      - name: Checkout repository
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          fetch-depth: 0
+          ref: "refs/tags/v${{ inputs.release_tag }}"
+
+      - name: Log in to registry
+        uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 # v4.0.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create and push manifest
+        run: |
+          package="ghcr.io/${{ github.repository_owner }}/arkime/arkime"
+          ARKIME_MAJOR_VERSION="${RELEASE_TAG%%.*}"
+          DATE=$(date -u +%Y%m%d)
+
+          # A manifest points at the images by digest, so the dated tags keep
+          # this build even after a later rebuild moves the per arch tags
+          create_and_push() {
+            local tag=$1
+            local extra=$2
+
+            docker manifest create ${package}:${tag} \
+              ${package}:v${RELEASE_TAG}-amd64${extra} \
+              ${package}:v${RELEASE_TAG}-arm64${extra}
+            docker manifest annotate ${package}:${tag} \
+              ${package}:v${RELEASE_TAG}-amd64${extra} --arch amd64
+            docker manifest annotate ${package}:${tag} \
+              ${package}:v${RELEASE_TAG}-arm64${extra} --arch arm64
+            docker manifest push ${package}:${tag}
+          }
+
+          ### Normal ###
+          create_and_push "v${RELEASE_TAG}" ""
+          create_and_push "v${RELEASE_TAG}-${DATE}" ""
+
+          ### JA4+ ###
+          create_and_push "v${RELEASE_TAG}-ja4" "-ja4"
+          create_and_push "v${RELEASE_TAG}-ja4-${DATE}" "-ja4"
+
+          # Prereleases (7.0.0-rc1) only get their exact version tags, so the
+          # -latest tags keep pointing at the newest stable release
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            echo "Prerelease $RELEASE_TAG, not moving the -latest tags"
+            exit 0
+          fi
+
+          newest_stable() {
+            git tag -l "$1" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed 's/^v//' | sort -V | tail -1
+          }
+
+          newest_major=$(newest_stable "v${ARKIME_MAJOR_VERSION}.*")
+          if [ "$RELEASE_TAG" = "$newest_major" ]; then
+            create_and_push "v${ARKIME_MAJOR_VERSION}-latest" ""
+            create_and_push "v${ARKIME_MAJOR_VERSION}-ja4-latest" "-ja4"
+          else
+            echo "$RELEASE_TAG is older than $newest_major, not moving the v${ARKIME_MAJOR_VERSION}-latest tags"
+          fi
+
+          newest=$(newest_stable "v*")
+          if [ "$RELEASE_TAG" = "$newest" ]; then
+            create_and_push "latest" ""
+            create_and_push "ja4-latest" "-ja4"
+          else
+            echo "$RELEASE_TAG is older than $newest, not moving the latest tags"
+          fi

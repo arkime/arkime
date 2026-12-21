@@ -7,8 +7,12 @@
  * Usage: tzsp_forwarder <interface> <hostname>[:<port>][,<hostname>[:<port>]...] [bpf_filter]
  *    Each packet is sent to every hostname in the comma separated list.
  *    Each hostname can have an optional :<port>, otherwise port 37008 is used.
- *    bpf_filter defaults to "not ((port <port> and host <hostname>) or ...)" if not provided,
- *    which prevents forwarding packets that are already being sent to any destination.
+ *    bpf_filter defaults to
+ *      "not ((host <hostname> and udp and (port <port> or ip[6:2] & 0x1fff != 0)) or ...)"
+ *    if not provided, which prevents forwarding packets that are already being sent to any destination.
+ *    A full size packet sent out the interface being read is fragmented, and only its first fragment
+ *    has the port, so the other fragments to a destination are left out too.
+ *    Only Ethernet interfaces are supported, TZSP's header says the frames are Ethernet.
  *
  * Compile: cc tzsp_forwarder.c -o tzsp_forwarder -lpcap
  *
@@ -141,9 +145,9 @@ int main(int argc, char *argv[]) {
     if (argc == 4) {
         filter_exp = argv[3]; // Use provided filter
     } else {
-        // "not ((port 37008 and host a) or (port 1234 and host b) ...)"
-        // Each destination adds at most " or (port 65535 and host )" (26 bytes) plus its hostname
-        size_t len = strlen(hostnames) + num_dests * 32 + 16;
+        // "not ((host a and udp and (port 37008 or ip[6:2] & 0x1fff != 0)) or (host b and udp and (port 1234 or ...)) ...)"
+        // Each destination adds at most " or (host  and udp and (port 65535 or ip[6:2] & 0x1fff != 0))" (60 bytes) plus its hostname
+        size_t len = strlen(hostnames) + num_dests * 64 + 16;
         default_filter_exp = malloc(len);
         if (!default_filter_exp) {
             perror("malloc");
@@ -152,7 +156,7 @@ int main(int argc, char *argv[]) {
 
         int pos = snprintf(default_filter_exp, len, "not (");
         for (int i = 0; i < num_dests; i++) {
-            int n = snprintf(default_filter_exp + pos, len - pos, "%s(port %d and host %s)", i > 0 ? " or " : "", dest_ports[i], dest_names[i]);
+            int n = snprintf(default_filter_exp + pos, len - pos, "%s(host %s and udp and (port %d or ip[6:2] & 0x1fff != 0))", i > 0 ? " or " : "", dest_names[i], dest_ports[i]);
             if (n < 0 || (size_t)n >= len - pos) {
                 fprintf(stderr, "Hostnames too long\n");
                 return 1;
@@ -180,6 +184,16 @@ int main(int argc, char *argv[]) {
     handle = pcap_open_live(interface, SNAP_LEN, 1, 1000, errbuf);
     if (handle == NULL) {
         fprintf(stderr, "pcap_open_live failed: %s\n", errbuf);
+        close(sock_fd);
+        return 1;
+    }
+
+    // TZSP's header says Ethernet, other link types would be misparsed by whatever reads them
+    int datalink = pcap_datalink(handle);
+    if (datalink != DLT_EN10MB) {
+        const char *name = pcap_datalink_val_to_name(datalink);
+        fprintf(stderr, "%s has link type %s (%d), only Ethernet interfaces are supported\n", interface, name ? name : "unknown", datalink);
+        pcap_close(handle);
         close(sock_fd);
         return 1;
     }

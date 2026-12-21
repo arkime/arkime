@@ -25,8 +25,11 @@
  *   --replace           sessions: delete an index already in <to> and copy it again, instead of adding the
  *                       sessions it's missing (arkstore <to>) or skipping it
  *   --merge rows        arkstore: the rows a merged segment grows to, 1000000 by default
- *   --apikey key        OpenSearch/Elasticsearch api key, --basic user:pass for basic auth, or user:pass@ in the url
- *   --insecure          don't verify OpenSearch/Elasticsearch TLS certificates, --ca file to trust another CA
+ *   --apikey-file f     OpenSearch/Elasticsearch api key read from a file, --basic-file f for user:pass. ARKIME_ES_APIKEY and
+ *                       ARKIME_ES_BASIC in the environment work too. --apikey key and --basic user:pass, or user:pass@ in
+ *                       the url, also do, but other accounts on the host can see a command line
+ *   --insecure          don't verify OpenSearch/Elasticsearch TLS certificates, --ca file to trust another CA; Postgres
+ *                       is still verified, its url's sslmode says otherwise
  *   --check-days n      arkstore <to>: the n newest sessions indices are checked by id for sessions arkstore is missing,
  *                       even when the counts agree (a delete in the source or an unmerged duplicate can hide one), 2 by
  *                       default; older ones only when the counts differ
@@ -42,6 +45,7 @@ const { spawn } = require('child_process');
 
 const ARKIME = path.join(__dirname, '..');
 const ArkimeDb = require(path.join(ARKIME, 'common/arkimeDb.js'));
+const ArkimeConfig = require(path.join(ARKIME, 'common/arkimeConfig.js'));
 const { tokenFields, addAllTokens } = require(path.join(ARKIME, 'viewer/sessionTokens.js'));
 
 // ----------------------------------------------------------------------------
@@ -50,6 +54,15 @@ function usage (msg) {
   const lines = fs.readFileSync(__filename, 'utf8').split('\n');
   console.error(lines.slice(1, lines.indexOf(' */')).filter(l => l.startsWith(' *')).map(l => l.slice(3)).join('\n'));
   process.exit(1);
+}
+
+// A credential file's first line
+function readSecret (file) {
+  try {
+    return fs.readFileSync(file, 'utf8').split(/\r?\n/)[0].trim();
+  } catch (err) {
+    usage(`can't read ${file}: ${err.message}`);
+  }
 }
 
 const args = process.argv.slice(2);
@@ -64,8 +77,10 @@ for (let i = 0; i < args.length; i++) {
   case '--indices': opts.indices = val(); break;
   case '--parallel': opts.parallel = Math.max(1, parseInt(val(), 10) || 1); break;
   case '--merge': opts.merge = Math.max(10000, parseInt(val(), 10) || 1000000); break;
-  case '--apikey': opts.apiKey = val(); break;
-  case '--basic': opts.basicAuth = val(); break;
+  case '--apikey': opts.apiKey = val(); opts.argvSecret = true; break;
+  case '--basic': opts.basicAuth = val(); opts.argvSecret = true; break;
+  case '--apikey-file': opts.apiKey = readSecret(val()); break;
+  case '--basic-file': opts.basicAuth = readSecret(val()); break;
   case '--ca': opts.caTrustFile = val(); break;
   case '--insecure': opts.insecure = true; break;
   case '--replace': opts.replace = true; break;
@@ -77,10 +92,27 @@ for (let i = 0; i < args.length; i++) {
     pos.push(a);
   }
 }
+// arkimeConfig takes --insecure out of the arguments when it loads; it's for OpenSearch/Elasticsearch here, Postgres
+// connections are verified whatever it says
+opts.insecure = ArkimeConfig.insecure;
+ArkimeConfig.insecure = false;
+opts.apiKey ??= process.env.ARKIME_ES_APIKEY;
+opts.basicAuth ??= process.env.ARKIME_ES_BASIC;
+if (opts.argvSecret) { console.error('WARNING - a credential on the command line can be seen by other accounts on this host, --apikey-file, --basic-file or ARKIME_ES_APIKEY/ARKIME_ES_BASIC keep it out'); }
 const [cmd, fromUrl, toUrl] = pos;
 if (!cmd || !fromUrl || !toUrl || pos.length > 3) { usage(); }
-// the urls as printed, without a user:password
-const shown = (u) => String(u).replace(/\/\/[^/@]*@/, '//***@');
+// the urls as printed, without a user:password: each node of a comma list, and a password with an @ in it whole
+const shown = (u) => String(u).split(',').map((one) => {
+  try {
+    const url = new URL(one);
+    if (!url.username && !url.password) { return one; }
+    url.username = '***';
+    url.password = '';
+    return url.toString().replace(/\/$/, one.endsWith('/') ? '/' : '');
+  } catch {
+    return one.replace(/\/\/[^/]*@/, '//***@');
+  }
+}).join(',');
 const fromShown = shown(fromUrl), toShown = shown(toUrl);
 const fixPrefix = (p) => (p && !p.endsWith('_') ? p + '_' : p ?? '');
 opts.prefix = fixPrefix(opts.prefix);
@@ -130,7 +162,7 @@ async function eachLimit (items, n, fn) {
 // ----------------------------------------------------------------------------
 let arkstoreLib;
 function arkstoreOpen (url, readOnly) {
-  const { openDir, arkstore } = require('./arkstore.js');
+  const { openDir, arkstore } = require(ArkimeDb.arkstoreModule() ?? path.join(__dirname, 'arkstore.js'));
   arkstoreLib = arkstore();
   return openDir(url, readOnly);
 }
@@ -165,7 +197,8 @@ async function arkstoreIndices (h) {
 // The target's name for an index: the other prefix, and without the -shrink or -reindex that db.pl's shrink and
 // upgrade leave on ES index names behind an alias, which arkstore doesn't have
 function toIndexName (index) {
-  return opts.toPrefix + index.slice(opts.prefix.length).replace(/-(shrink|reindex)$/, '');
+  const to = opts.toPrefix + index.slice(opts.prefix.length);
+  return isES(fromUrl) ? to.replace(/-(shrink|reindex)$/, '') : to;
 }
 
 // Every doc of an ES index through sliced scrolls, handed to onBatch(hits) a scroll page at a time
@@ -254,8 +287,11 @@ async function sessionsEsToArkstore () {
     if (i.status === 'close' || i['docs.count'] == null) { console.log(`${i.index}: closed, skipped, open it to copy it`); continue; }
     const to = toIndexName(i.index);
     const prev = byTarget.get(to);
-    if (prev) { console.log(`${i.index} and ${prev.index} both go to ${to}, copying the one with more docs`); }
-    if (!prev || +i['docs.count'] > +prev['docs.count']) { byTarget.set(to, i); }
+    // db.pl copies a day into -shrink or -reindex and only then deletes it: while both are there the day itself is
+    // whole, and the copy is used only when the day is gone, an alias to it
+    const isCopy = (x) => /-(shrink|reindex)$/.test(x.index);
+    if (prev) { console.log(`${i.index} and ${prev.index} both go to ${to}, copying ${isCopy(prev) ? i.index : prev.index}`); }
+    if (!prev || (isCopy(prev) && !isCopy(i))) { byTarget.set(to, i); }
   }
   const todo = [];
   // the days already whole, said as a count, a year of them would be a line each on every run
@@ -347,7 +383,7 @@ function arkstoretoolPath () {
   for (const p of [path.join(__dirname, 'arkstoretool'), path.join(__dirname, '..', 'bin', 'arkstoretool')]) {
     if (fs.existsSync(p)) { return p; }
   }
-  throw new Error(`arkstoretool isn't built, make -C ${__dirname} builds it`);
+  throw new Error('arkstoretool isn\'t built or installed, make -C arkstore in the source builds it');
 }
 
 // Returns how many docs failed, a 429 is tried again, every other error counted and the first printed
@@ -401,6 +437,8 @@ async function sessionsArkstoreToEs () {
   const todo = [];
   for (const { index, docs } of await arkstoreIndices(h)) {
     if (!re.test(index)) { continue; }
+    // arkstore never makes these, a name db.pl uses for its own copies would take over the day's index
+    if (/-(shrink|reindex)$/.test(index)) { console.log(`${index}: skipped, db.pl's -shrink and -reindex names aren't copied to ${toShown}`); continue; }
     const to = toIndexName(index);
     if (have.has(to) && !opts.replace) {
       // fewer than arkstore has is a run that stopped partway, copied again
@@ -446,6 +484,18 @@ async function sessionsArkstoreToEs () {
       bytes = 0;
     };
     for await (const line of ndjsonLines(child.stdout)) {
+      // each action is an index of this day and each doc an object, nothing in a doc can add an action of its own
+      if (body.length % 2 === 0) {
+        let action;
+        try { action = JSON.parse(line); } catch { action = undefined; }
+        if (!action || Object.keys(action).length !== 1 || action.index?._index !== to) {
+          child.kill();
+          throw new Error(`arkstoretool export ${index} wrote a line that isn't an index action for ${to}: ${line.slice(0, 200)}`);
+        }
+      } else if (line[0] !== '{') {
+        child.kill();
+        throw new Error(`arkstoretool export ${index} wrote a doc that isn't an object: ${line.slice(0, 200)}`);
+      }
       body.push(line);
       bytes += line.length + 1;
       if (body.length % 2 === 0 && (bytes >= 8 * 1024 * 1024 || body.length >= 20000)) { await send(); }

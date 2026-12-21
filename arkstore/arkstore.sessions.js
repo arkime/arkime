@@ -297,7 +297,9 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
       this.#loadLookups();
       for (const d of docs) { this.#lookups.set(d._id, d); }
       const tmp = `${this.#lookupsFile()}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify([...this.#lookups.values()]));
+      // a new file only (O_EXCL never follows a link put there), not readable by other accounts
+      fs.rmSync(tmp, { force: true });
+      fs.writeFileSync(tmp, JSON.stringify([...this.#lookups.values()]), { flag: 'wx', mode: 0o640 });
       fs.renameSync(tmp, this.#lookupsFile());
       const st = fs.statSync(this.#lookupsFile());
       this.#lookupsSig = `${st.ino}:${st.size}:${st.mtimeMs}`;
@@ -593,6 +595,31 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
       if (!all.length) { return undefined; }
       const out = await this.#call(arkstore().search, { indices: [all[0].index], query: { none: true }, size: 0, aggs });
       return out.aggregations;
+    }
+
+    /**
+     * Deletes this prefix's sessions indices whose newest session is older than days, like
+     * arkstoretool expire. days of 0 or less, or not a number, deletes nothing. Returns the indices deleted.
+     */
+    async expireSessions ({ days, now = Date.now() }) {
+      if (!(days > 0) || !Number.isFinite(days)) { return []; }
+      const before = now - days * 24 * 60 * 60 * 1000;
+      const all = JSON.parse(await arkstore().indices(this.#db)).indices ?? [];
+      const deleted = [];
+      for (const i of all) {
+        // an index with no segments yet is one being written
+        if (i.error || !i.index.startsWith(`${this.#prefix}sessions3-`) || !(i.segments > 0) || !(i.maxLastPacket < before)) { continue; }
+        try {
+          await arkstore().deleteIndex(this.#db, i.index);
+        } catch (err) {
+          // another viewer on the same directory deleted it first
+          if (/No such file or directory/.test(err?.message ?? '')) { continue; }
+          throw err;
+        }
+        deleted.push(i.index);
+      }
+      if (deleted.length) { await this.#listIndices(true); }
+      return deleted;
     }
 
     async getSession (id, options = {}) {
@@ -927,8 +954,9 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
     #writable (index) {
       const start = `${this.#prefix}sessions3-`;
       // only what an index pattern can name, a *, comma or space would make a partition no search can ask for
+      // and not db.pl's -shrink or -reindex, migrate.js folds those into the day's own name going to OpenSearch
       return typeof index === 'string' && index.length <= 200 && index.startsWith(start) && !index.startsWith('.') &&
-        /^[A-Za-z0-9_-]+$/.test(index.slice(start.length));
+        /^[A-Za-z0-9_-]+$/.test(index.slice(start.length)) && !/-(shrink|reindex)$/.test(index);
     }
 
     // The sessions writeSessions took but that were never written: bad docs skipped from a batch it didn't throw for,
@@ -966,7 +994,8 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
       await arkstore().indices(this.#db);
       const probe = path.join(this.#h.dir, `.arkstore-write-check.${process.pid}`);
       try {
-        fs.writeFileSync(probe, '');
+        fs.rmSync(probe, { force: true });
+        fs.writeFileSync(probe, '', { flag: 'wx', mode: 0o600 });
       } catch (err) {
         throw Object.assign(new Error(`arkstore sessions: can't write in ${this.#h.dir}: ${err.message}`), { statusCode: 500 });
       } finally {

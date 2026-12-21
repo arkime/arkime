@@ -63,7 +63,7 @@ jobs:
   build-release:
     permissions:
       contents: write
-      packages: write
+      packages: read
 
     concurrency:
       group: ${{ github.workflow }}-${{ matrix.version }}-${{ github.event.inputs.release_tag }}
@@ -178,46 +178,6 @@ jobs:
 
             ### :arrow_down: Download Info :arrow_down:
             We offer downloads for different Linux distributions and versions because of library differences. For example, use the el9 download for RHEL 9 not RHEL 10. A libssl version error means that most likely the wrong download was used for your Linux distribution and version, please double check.
-
-############# DOCKER DOCKER DOCKER #############
-      - name: Set up Docker Buildx
-        if: matrix.docker
-        uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4.0.0
-
-      - name: Log in to registry
-        if: matrix.docker
-        uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 # v4.0.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push
-        if: matrix.docker
-        uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294 # v7.0.0
-        with:
-          context: .
-          file: ./release/Dockerfile
-          push: true
-          provenance: false
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/arkime/arkime:v${{ github.event.inputs.release_tag }}-${{ env.ARKIME_ARCH }}
-          build-args: |
-            ARKIME_TAG=v${{ github.event.inputs.release_tag }}
-            ARKIME_BUILD=${{ github.event.inputs.release_tag }}-${{ github.event.inputs.iteration }}
-
-      - name: Build and push ja4
-        if: matrix.docker
-        uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294 # v7.0.0
-        with:
-          context: .
-          file: ./release/Dockerfile.ja4
-          push: true
-          provenance: false
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/arkime/arkime:v${{ github.event.inputs.release_tag }}-${{ env.ARKIME_ARCH }}-ja4
-          build-args: |
-            ARKIME_BASE=ghcr.io/${{ github.repository_owner }}/arkime/arkime:v${{ github.event.inputs.release_tag }}-${{ env.ARKIME_ARCH }}
 
 ############# FreeBSD Build #############
   freebsd-build:
@@ -376,60 +336,17 @@ jobs:
             ### :arrow_down: Download Info :arrow_down:
             We offer downloads for different Linux distributions and versions because of library differences. For example, use the el9 download for RHEL 9 not RHEL 10. A libssl version error means that most likely the wrong download was used for your Linux distribution and version, please double check.
 
-############# Docker Manifest #############
-  create-manifest:
+############# Docker #############
+  # Built from the packages build-release uploaded, see docker-release.yml
+  docker:
     needs: build-release
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
       packages: write
-    env:
-      RELEASE_TAG: ${{ github.event.inputs.release_tag }}
-    steps:
-      - name: Log in to registry
-        uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 # v4.0.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Create and push manifest
-        run: |
-          package="ghcr.io/${{ github.repository_owner }}/arkime/arkime"
-          export ARKIME_MAJOR_VERSION=`echo "$RELEASE_TAG" | cut -c 1-1`
-
-          create_and_push() {
-            local tag=$1
-            local extra=$2
-
-            docker manifest create ${package}:${tag} \
-              ${package}:v${RELEASE_TAG}-amd64${extra} \
-              ${package}:v${RELEASE_TAG}-arm64${extra}
-            docker manifest annotate ${package}:${tag} \
-              ${package}:v${RELEASE_TAG}-amd64${extra} --arch amd64
-            docker manifest annotate ${package}:${tag} \
-              ${package}:v${RELEASE_TAG}-arm64${extra} --arch arm64
-            docker manifest push ${package}:${tag}
-          }
-
-          ### Normal ###
-          create_and_push "v${RELEASE_TAG}" ""
-
-          ### JA4+ ###
-          create_and_push "v${RELEASE_TAG}-ja4" "-ja4"
-
-          # Prereleases (7.0.0-rc1) only get their exact version tags, so the
-          # -latest tags keep pointing at the newest stable release
-          if [[ "$RELEASE_TAG" == *-* ]]; then
-            echo "Prerelease $RELEASE_TAG, not moving the -latest tags"
-            exit 0
-          fi
-
-          create_and_push "v${ARKIME_MAJOR_VERSION}-latest" ""
-          create_and_push "latest" ""
-          create_and_push "v${ARKIME_MAJOR_VERSION}-ja4-latest" "-ja4"
-          create_and_push "ja4-latest" "-ja4"
+    uses: ./.github/workflows/docker-release.yml
+    with:
+      release_tag: ${{ github.event.inputs.release_tag }}
+      iteration: ${{ github.event.inputs.iteration }}
 
 ############# Slack Message#############
   slack:
