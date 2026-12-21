@@ -37,7 +37,7 @@ What we measured, on real traffic (one sensor, 30.2M sessions over 114 days) and
   dictionary codes under zstd, with no `_source` copy and no separate postings and doc values.
 * **Ingest**: loading runs at about 30,000 sessions a second on one process with merges, and the migration from
   Elasticsearch at about 21,000. We think one capture writing up to about 5,000 sessions a second is fine, but haven't
-  run that rate for days; at that rate set `arkstoreMergeRows` for your memory (see below).
+  run that rate for days; at that rate check `arkstoreMergeRows` against your memory (see below).
 * **Size against memory**: memory follows the caches below, not the size of the store. A year of the sensor above (120M
   sessions, 15 GB of arkstore) ran every system dashboard twice with the viewer held to 4 GB, peaking at 2.7 GB, which
   leaves an 8 GB machine room for capture and the page cache: a store about twice the machine's memory. Bigger stores should work the same way but are untested, and
@@ -62,11 +62,16 @@ Capture's settings:
 | `arkstoreFlushSeconds` | 2 | Seconds capture buffers sessions before writing a segment |
 | `arkstoreFlushDocs` | 100000 | Sessions that write a segment before the time is up |
 | `arkstoreMergeSeconds` | 30 | Seconds between merges of an index's small segments |
-| `arkstoreMergeRows` | 1000000 | Merged segments stop growing at this many sessions |
+| `arkstoreMergeRows` | a quarter of memory | Merged segments stop growing at this many sessions |
 
-A merge builds its segment in memory, about 4.5 KB a session, so the default peaks near 4.5 GB, reached only once an
-index has a million sessions (about 12 a second for a daily index). On an 8 GB host taking thousands of sessions a
-second, set `arkstoreMergeRows=250000`, about 1.1 GB.
+A merge builds its segment in memory, roughly 4.5 KB a session, so by default it takes a quarter of the memory the
+process may use, a cgroup limit where there is one and the machine's memory otherwise, and stops between 100,000 and
+2,000,000 sessions. That is about 2 GB at its peak on an 8 GB machine and 4 GB on 16 GB, and only once an
+index holds that many sessions. The line logged when the store opens gives the number it picked.
+
+The quarter is per process, so a machine running more than one arkstore writer, a capture and esProxy's tee for
+instance, gives a quarter to each. Set `arkstoreMergeRows` yourself where that matters, or where you want more than the
+2,000,000 the automatic figure stops at; set by hand it takes 10,000 to 100,000,000.
 
 The viewer's settings, its memory is mostly these caches:
 
