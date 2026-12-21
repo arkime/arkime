@@ -1675,6 +1675,49 @@ LOCAL uint64_t arkime_db_memory_size()
 #endif
 
 /******************************************************************************/
+/* The memory this process may use: a cgroup limit when there is one, since in a
+ * container that is what we actually get and the machine's total is the host's,
+ * which can be far larger. 0 when it can't be worked out.
+ */
+uint64_t arkime_memory_total()
+{
+    static uint64_t total;
+
+    if (total)
+        return total;
+
+#ifdef __linux__
+    LOCAL const char *limitFiles[] = {
+        "/sys/fs/cgroup/memory.max",                  // cgroup v2
+        "/sys/fs/cgroup/memory/memory.limit_in_bytes" // cgroup v1
+    };
+
+    for (unsigned int i = 0; i < sizeof(limitFiles) / sizeof(limitFiles[0]) && total == 0; i++) {
+        FILE *fp = fopen(limitFiles[i], "r");
+        if (!fp)
+            continue;
+
+        char buf[64];
+        if (fgets(buf, sizeof(buf), fp)) {
+            uint64_t limit;
+            // v2 says "max" and v1 a huge sentinel when there is no limit
+            if (sscanf(buf, "%" SCNu64, &limit) == 1 && limit > 0 && limit < (1ULL << 62))
+                total = limit;
+        }
+        fclose(fp);
+    }
+#endif
+
+    if (total == 0) {
+        const long pages = sysconf(_SC_PHYS_PAGES);
+        const long pageSize = sysconf(_SC_PAGESIZE);
+        if (pages > 0 && pageSize > 0)
+            total = (uint64_t)pages * (uint64_t)pageSize;
+    }
+
+    return total;
+}
+/******************************************************************************/
 void arkime_db_memory_info(int refresh, uint64_t *memBytes, float *memPercent)
 {
     static uint64_t mem;
@@ -1682,8 +1725,8 @@ void arkime_db_memory_info(int refresh, uint64_t *memBytes, float *memPercent)
         mem = arkime_db_memory_size();
     }
     if (memPercent) {
-        double memMax = (uint64_t)sysconf(_SC_PHYS_PAGES) * (uint64_t)sysconf(_SC_PAGESIZE);
-        *memPercent = mem / memMax * 100.0;
+        const uint64_t memMax = arkime_memory_total();
+        *memPercent = memMax ? mem / (double)memMax * 100.0 : 0.0;
     }
     if (memBytes)
         *memBytes = mem;

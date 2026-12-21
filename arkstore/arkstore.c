@@ -167,6 +167,30 @@ LOCAL const ArkimeSessionsDb_t arkstoreSessionsDb = {
     .exit         = arkstore_capture_exit
 };
 /******************************************************************************/
+/* A merge builds its segment in memory, about ARKSTORE_MERGE_ROW_BYTES a session,
+ * so the default is a quarter of the memory we may use. Capture's packets and,
+ * on a single host, the viewer's caches come out of the same memory, and the
+ * bounds keep a small machine from merging in dribs and a large one from taking
+ * tens of GB because it can. Set arkstoreMergeRows to go outside them.
+ */
+#define ARKSTORE_MERGE_ROW_BYTES  4500
+#define ARKSTORE_MERGE_ROWS_MIN   100000
+#define ARKSTORE_MERGE_ROWS_MAX   2000000
+#define ARKSTORE_MERGE_NO_MEMORY  (2ULL * 1024 * 1024 * 1024)
+
+LOCAL uint32_t arkstore_default_merge_rows()
+{
+    const uint64_t total = arkime_memory_total();
+    const uint64_t budget = total ? total / 4 : ARKSTORE_MERGE_NO_MEMORY;
+    const uint64_t rows = budget / ARKSTORE_MERGE_ROW_BYTES;
+
+    if (rows < ARKSTORE_MERGE_ROWS_MIN)
+        return ARKSTORE_MERGE_ROWS_MIN;
+    if (rows > ARKSTORE_MERGE_ROWS_MAX)
+        return ARKSTORE_MERGE_ROWS_MAX;
+    return rows;
+}
+/******************************************************************************/
 // arkstore:///path/to/dir
 LOCAL const ArkimeSessionsDb_t *arkstore_capture_sessions_init(const char *url)
 {
@@ -179,8 +203,7 @@ LOCAL const ArkimeSessionsDb_t *arkstore_capture_sessions_init(const char *url)
     flushSeconds = arkime_config_int(NULL, "arkstoreFlushSeconds", 2, 1, 3600);
     flushDocs = arkime_config_int(NULL, "arkstoreFlushDocs", 100000, 1000, 10000000);
     mergeSeconds = arkime_config_int(NULL, "arkstoreMergeSeconds", 30, 1, 86400);
-    // a merge builds its segment in memory, about 4.5 KB a session, so 1M is about 4.5 GB at its peak
-    mergeRows = arkime_config_int(NULL, "arkstoreMergeRows", 1000000, 10000, 100000000);
+    mergeRows = arkime_config_int(NULL, "arkstoreMergeRows", arkstore_default_merge_rows(), 10000, 100000000);
 
     bulkQ = g_async_queue_new();
     writerThread = g_thread_new("arkime-arkstore-writer", arkstore_capture_writer, NULL);
@@ -189,7 +212,7 @@ LOCAL const ArkimeSessionsDb_t *arkstore_capture_sessions_init(const char *url)
     // One doc per line with its index and _id. The *Tokens fields stay out, arkstore matches text on the fields themselves.
     arkime_db_set_send_bulk2(arkstore_capture_send_bulk, FALSE, TRUE, 0xffff);
 
-    LOG("arkstore sessions enabled: %s", dir);
+    LOG("arkstore sessions enabled: %s, merge rows %" PRIu64, dir, mergeRows);
     return &arkstoreSessionsDb;
 }
 /******************************************************************************/
