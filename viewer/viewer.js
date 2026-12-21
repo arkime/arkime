@@ -91,8 +91,9 @@ app.use(compression());
 
 // Explicit sigint handler for running under docker
 // See https://github.com/nodejs/node/issues/4182
+// A sessions db that buffers writes (arkstore) gets up to 5 seconds to write them
 process.on('SIGINT', function () {
-  process.exit(0);
+  Promise.race([Db.close(), new Promise(resolve => setTimeout(resolve, 5000))]).catch(() => {}).finally(() => process.exit(0));
 });
 
 // set once config is loaded; drives both the CSP connect-src and the
@@ -179,6 +180,9 @@ app.use((req, res, next) => {
   req.url = req.url.replace(Config.basePath(), '/');
   return next();
 });
+
+// A sessions db that can stop a search does when the client goes away
+app.use(Db.abortOnClose);
 
 // Don't allow cluster if not multiviewer except for the /api/session.*/send calls
 app.use((req, res, next) => {
@@ -279,8 +283,8 @@ if (ArkimeConfig.regressionTests) {
     res.send(Db.filesSearchBody(buildExpireQuery(`${req.query.nodes}`.split(','), `${req.query.dirs}`.split(','))));
   });
 
-  app.post('/regressionTests/shutdown', function (req, res) {
-    Db.close();
+  app.post('/regressionTests/shutdown', async function (req, res) {
+    await Db.close().catch(() => {});
     process.exit(0);
   });
   app.post('/regressionTests/detectionsForward', async function (req, res) {
@@ -2785,13 +2789,12 @@ async function main () {
 
   Db.checkVersion(MIN_DB_VERSION);
 
-  if (internals.hasEs) {
-    try {
-      const health = await Db.healthCache();
-      internals.clusterName = health.cluster_name;
-    } catch (err) {
-      console.log('ERROR - fetching OpenSearch/Elasticsearch health', err);
-    }
+  // OpenSearch/Elasticsearch's cluster name, or without one the name from the prefix
+  try {
+    const health = await Db.healthCache();
+    internals.clusterName = health.cluster_name;
+  } catch (err) {
+    console.log('ERROR - fetching the db health', err);
   }
 
   await StatsAPIs.initialize();

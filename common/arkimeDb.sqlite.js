@@ -8,26 +8,38 @@
 
 const ArkimeDb = require('./arkimeDb');
 
+// deleteWhere deletes this many rows a statement, so a big expiry neither holds the write lock that
+// capture and the other viewers wait on nor blocks the event loop for long
+const DELETE_BATCH = 5000;
+// The prepared statements a collection keeps
+const STMT_CACHE = 200;
+
 // Each collection is a table of (id, json[, version]), sqlite.idColumn renames the id column
-// for older tables and sqlite.legacyMeta { key: oldMetaKey } moves their meta.
+// for older tables and sqlite.legacyMeta { key: oldMetaKey } moves their meta. Only a cluster db
+// connection puts the prefix in front of its table names, capture's db.sqlite.c writes the same tables,
+// the users and cont3xt tables never had one.
 // json fields are matched through json_each so arrays and scalars behave the same,
 // indexed fields are virtual generated columns with an index and compare directly.
 class SQLiteCollection extends ArkimeDb.Collection {
   #db;
+  #stmts = new Map();
   #table;
   #idCol;
   #indexed;
   #version;
 
-  constructor (db, collName, options) {
+  // readOnly makes and changes nothing, for reading a db another process owns: an older table keeps its layout,
+  // so only finds by id are sure to work
+  constructor (db, prefix, collName, options, readOnly) {
     super(collName, options);
     this.#db = db;
-    this.#table = ArkimeDb.checkField(options.sqlite?.table ?? options.table ?? collName);
+    this.#table = ArkimeDb.checkField(options.sqlite?.table ?? `${prefix}${options.table ?? collName}`);
     this.#idCol = ArkimeDb.checkField(options.sqlite?.idColumn ?? 'id');
     this.#indexed = new Map(ArkimeDb.indexedFields(options).map(f => [f, ArkimeDb.fieldColumn(f)]));
     this.#version = !!options.version;
+    if (readOnly) { return; }
 
-    const cols = [`${this.#idCol} TEXT PRIMARY KEY`, 'json TEXT NOT NULL'];
+    const cols = [`${this.#idCol} TEXT PRIMARY KEY NOT NULL`, 'json TEXT NOT NULL'];
     if (this.#version) { cols.push('version INTEGER DEFAULT 1'); }
     db.exec(`CREATE TABLE IF NOT EXISTS ${this.#table} (${cols.join(', ')})`);
     db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
@@ -55,7 +67,7 @@ class SQLiteCollection extends ArkimeDb.Collection {
   }
 
   async get (id) {
-    const row = this.#db.prepare(`SELECT json FROM ${this.#table} WHERE ${this.#idCol} = ?`).get(id);
+    const row = this.#prepare(`SELECT json FROM ${this.#table} WHERE ${this.#idCol} = ?`).get(id);
     return row ? JSON.parse(row.json) : null;
   }
 
@@ -65,7 +77,7 @@ class SQLiteCollection extends ArkimeDb.Collection {
     if (this.#version) { updates.push('version = version + 1'); }
     const upsert = createOnly ? '' : ` ON CONFLICT(${this.#idCol}) DO UPDATE SET ${updates.join(', ')}`;
     try {
-      this.#db.prepare(`INSERT INTO ${this.#table} (${this.#idCol}, json) VALUES (?, ?)${upsert}`)
+      this.#prepare(`INSERT INTO ${this.#table} (${this.#idCol}, json) VALUES (?, ?)${upsert}`)
         .run(id, JSON.stringify(doc));
     } catch (err) {
       if (createOnly && err.code === 'SQLITE_CONSTRAINT_PRIMARYKEY') { throw new ArkimeDb.ConflictError(id); }
@@ -96,7 +108,7 @@ class SQLiteCollection extends ArkimeDb.Collection {
       const agg = op === 'any' ? `MIN(CASE WHEN typeof(${e}) = 'text' THEN ${e} END)` : `${op.toUpperCase()}(${e})`;
       return `${op === 'sum' ? `COALESCE(${agg}, 0)` : agg} AS m_${ArkimeDb.checkField(metricName)}`;
     });
-    const rows = this.#db.prepare(`SELECT ${key} AS key, COUNT(*) AS count${cols.map(c => ', ' + c).join('')}
+    const rows = this.#prepare(`SELECT ${key} AS key, COUNT(*) AS count${cols.map(c => ', ' + c).join('')}
       FROM ${from} ${w.sql ? w.sql + ' AND' : 'WHERE'} ${key} IS NOT NULL
       GROUP BY ${key} ORDER BY count DESC, key LIMIT ?`).all(...w.params, size);
     return rows.map(r => {
@@ -108,21 +120,21 @@ class SQLiteCollection extends ArkimeDb.Collection {
 
   // The stored json is the version
   async getVersioned (id) {
-    const row = this.#db.prepare(`SELECT json FROM ${this.#table} WHERE ${this.#idCol} = ?`).get(id);
+    const row = this.#prepare(`SELECT json FROM ${this.#table} WHERE ${this.#idCol} = ?`).get(id);
     return row ? { doc: JSON.parse(row.json), version: row.json } : null;
   }
 
   async putIfVersion (id, doc, version) {
     const sets = ['json = ?'];
     if (this.#version) { sets.push('version = version + 1'); }
-    const { changes } = this.#db.prepare(`UPDATE ${this.#table} SET ${sets.join(', ')} WHERE ${this.#idCol} = ? AND json = ?`)
+    const { changes } = this.#prepare(`UPDATE ${this.#table} SET ${sets.join(', ')} WHERE ${this.#idCol} = ? AND json = ?`)
       .run(JSON.stringify(doc), id, version);
     if (changes !== 1) { throw new ArkimeDb.ConflictError(id, `Document '${id}' was changed or deleted`); }
   }
 
   async nextSequence (id) {
     const t = this.#table;
-    return this.#db.prepare(`INSERT INTO ${t} (${this.#idCol}, json) VALUES (?, '{"seq":1}')
+    return this.#prepare(`INSERT INTO ${t} (${this.#idCol}, json) VALUES (?, '{"seq":1}')
       ON CONFLICT(${this.#idCol}) DO UPDATE SET json = json_set(${t}.json, '$.seq', COALESCE(json_extract(${t}.json, '$.seq'), 0) + 1)
       RETURNING json_extract(json, '$.seq') AS seq`).get(id).seq;
   }
@@ -130,49 +142,65 @@ class SQLiteCollection extends ArkimeDb.Collection {
   async lease (id, owner, ttlMs) {
     const now = Date.now();
     const t = this.#table;
-    return this.#db.prepare(`INSERT INTO ${t} (${this.#idCol}, json) VALUES (?, ?)
+    return this.#prepare(`INSERT INTO ${t} (${this.#idCol}, json) VALUES (?, ?)
       ON CONFLICT(${this.#idCol}) DO UPDATE SET json = json_set(${t}.json, '$.name', ?, '$.lastRun', ?)
       WHERE json_extract(${t}.json, '$.name') = ? OR ? - json_extract(${t}.json, '$.lastRun') >= ?`)
       .run(id, JSON.stringify({ name: owner, lastRun: now, enabled: false }), owner, now, owner, now, ttlMs).changes > 0;
   }
 
-  // Top level fields replace, json_patch would drop nulls and merge nested objects
+  // Top level fields replace, json_patch would drop nulls and merge nested objects. immediate takes the
+  // write lock before the SELECT, a deferred transaction fails busy at once when another process writes between
   async update (id, fields) {
     const sets = ['json = ?'];
     if (this.#version) { sets.push('version = version + 1'); }
     return this.#db.transaction(() => {
-      const row = this.#db.prepare(`SELECT json FROM ${this.#table} WHERE ${this.#idCol} = ?`).get(id);
+      const row = this.#prepare(`SELECT json FROM ${this.#table} WHERE ${this.#idCol} = ?`).get(id);
       if (!row) { return false; }
       const { set, unset } = ArkimeDb.updateParts(fields);
       const doc = Object.assign(JSON.parse(row.json), set);
       for (const k of unset) { delete doc[k]; }
-      this.#db.prepare(`UPDATE ${this.#table} SET ${sets.join(', ')} WHERE ${this.#idCol} = ?`)
+      this.#prepare(`UPDATE ${this.#table} SET ${sets.join(', ')} WHERE ${this.#idCol} = ?`)
         .run(JSON.stringify(doc), id);
       return true;
-    })();
+    }).immediate();
   }
 
   async delete (id) {
-    return this.#db.prepare(`DELETE FROM ${this.#table} WHERE ${this.#idCol} = ?`).run(id).changes > 0;
+    return this.#prepare(`DELETE FROM ${this.#table} WHERE ${this.#idCol} = ?`).run(id).changes > 0;
+  }
+
+  // One statement, SQLite empties a table without visiting its rows
+  async deleteAll () {
+    return this.#prepare(`DELETE FROM ${this.#table}`).run().changes;
   }
 
   async deleteWhere (where) {
     const w = this.#where(where);
-    return this.#db.prepare(`DELETE FROM ${this.#table} ${w.sql}`).run(...w.params).changes;
+    const t = this.#table;
+    const stmt = this.#prepare(`DELETE FROM ${t} WHERE rowid IN (SELECT rowid FROM ${t} ${w.sql} LIMIT ${DELETE_BATCH})`);
+    let deleted = 0;
+    for (;;) {
+      const { changes } = stmt.run(...w.params);
+      deleted += changes;
+      if (changes < DELETE_BATCH) { return deleted; }
+      await new Promise(resolve => setImmediate(resolve));
+    }
   }
 
   async find ({ where, sort, from = 0, size, version } = {}) {
     const w = this.#where(where);
-    const total = this.#db.prepare(`SELECT COUNT(*) AS total FROM ${this.#table} ${w.sql}`).get(...w.params).total;
+    const total = this.#prepare(`SELECT COUNT(*) AS total FROM ${this.#table} ${w.sql}`).get(...w.params).total;
     if ((size ?? 1) <= 0) { return { total, data: [] }; }
 
+    // Missing values sort last like ES. SQLite's NULLs sort first, so a descending sort has them last
+    // already and an ascending one says NULLS LAST, either way an indexed column's index gives the order
     const order = ArkimeDb.sortList(sort).map(([field, dir]) => {
       const expr = this.#expr(field);
-      return `(${expr} IS NULL), ${expr} ${dir.toUpperCase()}`;
+      return dir === 'desc' ? `${expr} DESC` : `${expr} ASC NULLS LAST`;
     });
     const sql = `SELECT ${this.#idCol} AS id, json${this.#version ? ', version' : ''} FROM ${this.#table} ${w.sql}` +
       (order.length ? ` ORDER BY ${order.join(', ')}` : '') + ' LIMIT ? OFFSET ?';
-    const rows = this.#db.prepare(sql).all(...w.params, size ?? -1, from);
+    const rows = this.#prepare(sql).all(...w.params, size ?? -1, from);
 
     return {
       total,
@@ -186,22 +214,34 @@ class SQLiteCollection extends ArkimeDb.Collection {
 
   async count (where) {
     const w = this.#where(where);
-    return this.#db.prepare(`SELECT COUNT(*) AS total FROM ${this.#table} ${w.sql}`).get(...w.params).total;
+    return this.#prepare(`SELECT COUNT(*) AS total FROM ${this.#table} ${w.sql}`).get(...w.params).total;
   }
 
   async getMeta (key) {
-    const row = this.#db.prepare('SELECT value FROM meta WHERE key = ?').get(`${this.#table}:${key}`);
+    const row = this.#prepare('SELECT value FROM meta WHERE key = ?').get(`${this.#table}:${key}`);
     return row ? JSON.parse(row.value) : undefined;
   }
 
   async setMeta (obj) {
-    const stmt = this.#db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)');
+    const stmt = this.#prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)');
     for (const [key, value] of Object.entries(obj)) {
       stmt.run(`${this.#table}:${key}`, JSON.stringify(value));
     }
   }
 
   // --------------------------------------------------------------------------
+  // A statement is prepared once and kept, preparing one per call costs native memory until GC frees it.
+  // Finds with different wheres make different statements, so the cache starts over past STMT_CACHE.
+  #prepare (sql) {
+    let stmt = this.#stmts.get(sql);
+    if (!stmt) {
+      if (this.#stmts.size >= STMT_CACHE) { this.#stmts.clear(); }
+      stmt = this.#db.prepare(sql);
+      this.#stmts.set(sql, stmt);
+    }
+    return stmt;
+  }
+
   #expr (field) {
     if (field === 'id') { return `${this.#table}.${this.#idCol}`; }
     if (this.#indexed.has(field)) { return `${this.#table}.${this.#indexed.get(field)}`; }
@@ -316,13 +356,34 @@ function sqlValue (v) {
 
 class SQLiteConnection {
   db;
+  #prefix;
+  #cluster;
+  #shared;
   #collections = new Map();
+  #readOnly;
 
+  /**
+   * @param {string} url - sqlite:///path/to/file
+   * @param {object} options - db reuses an open better-sqlite3 handle, cluster prefixes the tables with prefix,
+   *   readOnly opens a file that must exist and makes no tables, columns or changes in it
+   */
   constructor (url, options) {
-    this.db = options.db ?? ArkimeDb.createSQLiteDB(url);
+    this.#readOnly = !!options.readOnly;
+    this.#cluster = !!options.cluster;
+    this.#prefix = this.#cluster ? SQLiteConnection.#checkPrefix(options.prefix ?? '') : '';
+    this.#shared = !!options.db;
+    this.db = options.db ?? ArkimeDb.createSQLiteDB(url, { readOnly: this.#readOnly });
     this.db.function('arkime_regexp', { deterministic: true }, (pattern, value) => ArkimeDb.regex(pattern).test(value) ? 1 : 0);
     this.db.function('arkime_cidr', { deterministic: true }, (value, cidr) => ArkimeDb.ipInCidr(value, cidr) ? 1 : 0);
     this.db.function('arkime_values', { deterministic: true }, (json, field) => JSON.stringify(ArkimeDb.pathValues(JSON.parse(json), field)));
+  }
+
+  // The prefix starts every table name, which SQL doesn't let start with a digit
+  static #checkPrefix (prefix) {
+    if (!/^([A-Za-z_][A-Za-z0-9_]*)?$/.test(prefix)) {
+      throw new Error(`dbPrefix '${prefix}' can only have letters, digits and _, and can't start with a digit, with a SQLite dbUrl`);
+    }
+    return prefix;
   }
 
   // Collections make their own tables, so SQLite has everything the db.pl schema version it matches has
@@ -330,10 +391,17 @@ class SQLiteConnection {
     return ArkimeDb.SCHEMA_VERSION;
   }
 
+  // A cluster db with another prefix sharing the handle
+  withPrefix (prefix) {
+    if (!this.#cluster || prefix === this.#prefix) { return this; }
+    SQLiteConnection.#checkPrefix(prefix);
+    return new SQLiteConnection(undefined, { db: this.db, cluster: true, prefix, readOnly: this.#readOnly });
+  }
+
   collection (collName, options = {}) {
     let coll = this.#collections.get(collName);
     if (!coll) {
-      coll = new SQLiteCollection(this.db, collName, options);
+      coll = new SQLiteCollection(this.db, this.#prefix, collName, options, this.#readOnly);
       this.#collections.set(collName, coll);
     }
     return coll;
@@ -342,12 +410,12 @@ class SQLiteConnection {
   // A collection a newer version no longer uses
   async dropCollection (collName) {
     this.#collections.delete(collName);
-    this.db.exec(`DROP TABLE IF EXISTS ${ArkimeDb.checkField(collName)}`);
+    this.db.exec(`DROP TABLE IF EXISTS ${ArkimeDb.checkField(this.#prefix + collName)}`);
   }
 
   // Does the collection's table exist, without creating it
   async hasCollection (collName, options = {}) {
-    const table = options.sqlite?.table ?? options.table ?? collName;
+    const table = options.sqlite?.table ?? `${this.#prefix}${options.table ?? collName}`;
     return !!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
   }
 
@@ -356,8 +424,9 @@ class SQLiteConnection {
     return this.db.prepare('SELECT sqlite_version() AS v').get().v;
   }
 
+  // A withPrefix copy leaves the handle to the connection that opened it
   async close () {
-    if (this.db.open) { this.db.close(); }
+    if (!this.#shared && this.db.open) { this.db.close(); }
   }
 }
 

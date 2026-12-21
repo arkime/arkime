@@ -91,7 +91,7 @@ describe('dbPlugins', () => {
     const r = run([], `
       const urls = ['http://es:9200', 'es:9200', 'elasticsearchs://es', 'opensearch://es', 'postgres://pg/a', 'sqlite://a.db', 'clickhouse://ch'];
       return urls.map(u => [ArkimeUtil.dbIsES(u), ArkimeUtil.dbHoldsCluster(u)]);`);
-    assert.deepEqual(r, [[true, true], [true, true], [true, true], [true, true], [false, true], [false, false], [false, false]]);
+    assert.deepEqual(r, [[true, true], [true, true], [true, true], [true, true], [false, true], [false, true], [false, false]]);
   });
 
   test('an unknown scheme says to check dbPlugins', () => {

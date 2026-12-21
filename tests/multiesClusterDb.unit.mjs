@@ -19,7 +19,7 @@ const MultiesClusterDb = cjsRequire('../viewer/multiesClusterDb.js');
 const ESConnection = cjsRequire('../common/arkimeDb.es.js');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'multies-clusterdb-'));
-const conn = ArkimeDb.connect(`sqlite://${tmp}/cluster.db`, { prefix: 'tests_' });
+const conn = ArkimeDb.connect(`sqlite://${tmp}/cluster.db`, { prefix: 'tests_', cluster: true });
 // Only builds the request bodies the multi viewer would send, never connects
 const es = ArkimeDb.connect('http://127.0.0.1:1', { prefix: 'MULTIPREFIX_' });
 

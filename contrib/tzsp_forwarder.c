@@ -4,9 +4,10 @@
  *
  * Simple TZSP forwarder that reads from the interface and sends to one or more hostnames
  *
- * Usage: tzsp_forwarder <interface> <hostname>[,<hostname>...] [bpf_filter]
+ * Usage: tzsp_forwarder <interface> <hostname>[:<port>][,<hostname>[:<port>]...] [bpf_filter]
  *    Each packet is sent to every hostname in the comma separated list.
- *    bpf_filter defaults to "not (port 37008 and (host <hostname> or ...))" if not provided,
+ *    Each hostname can have an optional :<port>, otherwise port 37008 is used.
+ *    bpf_filter defaults to "not ((port <port> and host <hostname>) or ...)" if not provided,
  *    which prevents forwarding packets that are already being sent to any destination.
  *
  * Compile: cc tzsp_forwarder.c -o tzsp_forwarder -lpcap
@@ -33,6 +34,7 @@
 int sock_fd;
 struct sockaddr_in dest_addrs[MAX_DESTS];
 char *dest_names[MAX_DESTS];
+int dest_ports[MAX_DESTS];
 int num_dests;
 
 void packet_handler(u_char *user_data, const struct pcap_pkthdr *pkthdr, const u_char *packet) {
@@ -66,7 +68,7 @@ void packet_handler(u_char *user_data, const struct pcap_pkthdr *pkthdr, const u
 
 int main(int argc, char *argv[]) {
     if (argc < 3 || argc > 4) {
-        fprintf(stderr, "Usage: %s <interface> <hostname>[,<hostname>...] [bpf_filter]\n", argv[0]);
+        fprintf(stderr, "Usage: %s <interface> <hostname>[:<port>][,<hostname>[:<port>]...] [bpf_filter]\n", argv[0]);
         return 1;
     }
 
@@ -80,7 +82,7 @@ int main(int argc, char *argv[]) {
     char *filter_exp = NULL;
     struct bpf_program fp;
 
-    // Split the comma separated hostnames and resolve each (needed for socket setup)
+    // Split the comma separated hostname[:port] list and resolve each (needed for socket setup)
     char *hostlist = strdup(hostnames);
     if (!hostlist) {
         perror("strdup");
@@ -98,14 +100,34 @@ int main(int argc, char *argv[]) {
             return 1;
         }
 
+        // Optional :port after the hostname, otherwise the default port
+        int port = TZSP_PORT;
+        char *colon = strrchr(hostname, ':');
+        if (colon) {
+            char *end;
+            long value = strtol(colon + 1, &end, 10);
+            if (end == colon + 1 || *end != 0 || value < 1 || value > 65535) {
+                fprintf(stderr, "Invalid port: %s\n", hostname);
+                return 1;
+            }
+            port = (int)value;
+            *colon = 0;
+        }
+
+        if (*hostname == 0) {
+            fprintf(stderr, "Missing hostname before port %d\n", port);
+            return 1;
+        }
+
         if (getaddrinfo(hostname, NULL, &hints, &res) != 0) {
             fprintf(stderr, "Failed to resolve hostname: %s\n", hostname);
             return 1;
         }
 
         memcpy(&dest_addrs[num_dests], res->ai_addr, sizeof(struct sockaddr_in));
-        dest_addrs[num_dests].sin_port = htons(TZSP_PORT);
+        dest_addrs[num_dests].sin_port = htons(port);
         dest_names[num_dests] = hostname;
+        dest_ports[num_dests] = port;
         num_dests++;
         freeaddrinfo(res);
     }
@@ -119,24 +141,25 @@ int main(int argc, char *argv[]) {
     if (argc == 4) {
         filter_exp = argv[3]; // Use provided filter
     } else {
-        // "not (port 37008 and (host a or host b ...))"
-        size_t len = strlen(hostnames) + num_dests * 10 + 64;
+        // "not ((port 37008 and host a) or (port 1234 and host b) ...)"
+        // Each destination adds at most " or (port 65535 and host )" (26 bytes) plus its hostname
+        size_t len = strlen(hostnames) + num_dests * 32 + 16;
         default_filter_exp = malloc(len);
         if (!default_filter_exp) {
             perror("malloc");
             return 1;
         }
 
-        int pos = snprintf(default_filter_exp, len, "not (port %d and (", TZSP_PORT);
+        int pos = snprintf(default_filter_exp, len, "not (");
         for (int i = 0; i < num_dests; i++) {
-            int n = snprintf(default_filter_exp + pos, len - pos, "%shost %s", i > 0 ? " or " : "", dest_names[i]);
+            int n = snprintf(default_filter_exp + pos, len - pos, "%s(port %d and host %s)", i > 0 ? " or " : "", dest_ports[i], dest_names[i]);
             if (n < 0 || (size_t)n >= len - pos) {
                 fprintf(stderr, "Hostnames too long\n");
                 return 1;
             }
             pos += n;
         }
-        snprintf(default_filter_exp + pos, len - pos, "))");
+        snprintf(default_filter_exp + pos, len - pos, ")");
         filter_exp = default_filter_exp;
     }
 
@@ -149,7 +172,7 @@ int main(int argc, char *argv[]) {
 
     printf("Forwarding packets from %s to", interface);
     for (int i = 0; i < num_dests; i++) {
-        printf("%s %s:%d", i > 0 ? "," : "", dest_names[i], TZSP_PORT);
+        printf("%s %s:%d", i > 0 ? "," : "", dest_names[i], dest_ports[i]);
     }
     printf(" with bpf '%s'\n", filter_exp);
 

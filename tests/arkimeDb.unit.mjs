@@ -30,7 +30,9 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'arkimedb-unit-'));
 const run = Date.now().toString(36);
 
 const backends = [
-  { name: 'sqlite', url: `sqlite://${tmp}/unit.db` }
+  { name: 'sqlite', url: `sqlite://${tmp}/unit.db` },
+  // A cluster db connection, the only kind SQLite puts the prefix on
+  { name: 'sqlite cluster', url: `sqlite://${tmp}/unit.db`, prefix: `arkimedb_unit_${run}_`, cluster: true }
 ];
 if (process.env.ARKIME_TEST_ES_URL) { backends.push({ name: 'es', url: process.env.ARKIME_TEST_ES_URL, prefix: `arkimedb_unit_${run}_` }); }
 if (process.env.ARKIME_TEST_PG_URL) { backends.push({ name: 'pg', url: process.env.ARKIME_TEST_PG_URL, prefix: `arkimedb_unit_${run}_` }); }
@@ -122,7 +124,7 @@ for (const backend of backends) {
     let conn, coll, vcoll, icoll;
 
     before(async () => {
-      conn = ArkimeUtil.dbConnect(backend.url, { prefix: backend.prefix });
+      conn = ArkimeUtil.dbConnect(backend.url, { prefix: backend.prefix, cluster: backend.cluster });
       const keyword = { dynamic_templates: [{ string_template: { match_mapping_type: 'string', mapping: { type: 'keyword' } } }], properties: { ip: { type: 'ip' } } };
       coll = conn.collection(`items${run}`, { es: { create: { mappings: keyword } } });
       vcoll = conn.collection(`versioned${run}`, { version: true, es: { create: { mappings: keyword } } });
@@ -138,15 +140,33 @@ for (const backend of backends) {
 
     after(async () => {
       if (backend.name === 'es') {
-        await conn.client.indices.delete({ index: `${backend.prefix}items${run},${backend.prefix}versioned${run},${backend.prefix}indexed${run}` });
+        await conn.client.indices.delete({ index: `${backend.prefix}items${run},${backend.prefix}versioned${run},${backend.prefix}indexed${run},${backend.prefix}typedscan${run}`, ignore_unavailable: true });
       } else if (backend.name === 'pg') {
-        await conn.pool.query(`DROP TABLE IF EXISTS ${backend.prefix}items${run}, ${backend.prefix}versioned${run}, ${backend.prefix}indexed${run}, ${backend.prefix}typedre${run}, ${backend.prefix}arkime_meta`);
+        await conn.pool.query(`DROP TABLE IF EXISTS ${backend.prefix}items${run}, ${backend.prefix}versioned${run}, ${backend.prefix}indexed${run}, ${backend.prefix}typedre${run}, ${backend.prefix}typedscan${run}, ${backend.prefix}arkime_meta`);
         await conn.pool.query(`DROP FUNCTION IF EXISTS ${backend.prefix}arkime_inet(text)`);
       } else {
         await coll.deleteAll();
         await vcoll.deleteAll();
         await icoll.deleteAll();
       }
+    });
+
+    test('scan reads every doc a page at a time, and one stopped early frees what it holds', async () => {
+      const pages = [];
+      for await (const page of coll.scan(3)) { pages.push(page); }
+      assert.deepEqual(pages.map(p => p.length), [3, 1]);
+      assert.deepEqual(Object.fromEntries(pages.flat().map(h => [h.id, h.doc])), docs);
+      for (let i = 0; i < 20; i++) {
+        for await (const page of coll.scan(1)) { assert.equal(page.length, 1); break; }
+      }
+      assert.deepEqual(await coll.get('a'), docs.a);
+      const typed = conn.collection(`typedscan${run}`, { typed: true, fields: { nodeName: 'keyword', n: 'long' } });
+      for (let i = 0; i < 5; i++) { await typed.put(`t${i}`, { nodeName: `n${i}`, n: i }); }
+      await typed.refresh?.();
+      const got = [];
+      for await (const page of typed.scan(2)) { got.push(...page); }
+      assert.deepEqual(got.sort((x, y) => x.id < y.id ? -1 : 1), [0, 1, 2, 3, 4].map(i => ({ id: `t${i}`, doc: { nodeName: `n${i}`, n: i } })));
+      await typed.deleteAll();
     });
 
     test('get, missing get and delete', async () => {
@@ -652,6 +672,80 @@ describe('viewer cluster db', () => {
     // only the fields named, and not an Object property
     assert.deepEqual(ESConnection.compile({ api: 'a', constructor: 'b' }, es), { bool: { filter: [{ term: { api: 'a' } }, { term: { constructor: 'b' } }] } });
   });
+
+  test('sqlite expires old history by timestamp and detections by when last raised, es is left to db.pl', async () => {
+    const DbClusterImpl = cjsRequire('../viewer/db.cluster.js');
+    const conn = ArkimeUtil.dbConnect(`sqlite://${tmp}/expire.db`, { prefix: 'exp_', cluster: true });
+    const cluster = new DbClusterImpl({ conn, esConn: {}, prefix: 'exp_', fixIndex: (n) => 'exp_' + n });
+    await cluster.init();
+    const now = Date.UTC(2026, 11, 20);
+    const day = 24 * 60 * 60 * 1000;
+    const hist = conn.collection('history', DbClusterImpl.collectionOptions('history'));
+    await hist.put('old', { timestamp: (now - 100 * day) / 1000, api: '/a' });
+    await hist.put('new', { timestamp: (now - 10 * day) / 1000, api: '/b' });
+    // an old pcap's detection raised yesterday is kept, a recent pcap's last raised 100 days ago goes
+    await cluster.detections.put('2601-x', { seen: { last: now - 400 * day, updated: now - day } });
+    await cluster.detections.put('2647-y', { seen: { last: now - 5 * day, updated: now - 100 * day } });
+    assert.deepEqual(await cluster.expireOld({ historyWeeks: 13, detectionsWeeks: 13, now }), { history: 1, detections: 1 });
+    assert.deepEqual((await hist.find()).data.map(h => h.id), ['new']);
+    assert.deepEqual((await cluster.detections.find()).data.map(h => h.id), ['2601-x']);
+    // 0 keeps them all
+    assert.deepEqual(await cluster.expireOld({ historyWeeks: 0, detectionsWeeks: 0, now: now + 1000 * day }), { history: 0, detections: 0 });
+    assert.equal((await hist.find()).data.length, 1);
+    // multies and OpenSearch/Elasticsearch are db.pl's
+    const multi = new DbClusterImpl({ conn, esConn: {}, prefix: 'exp_', fixIndex: (n) => 'exp_' + n, multiES: true });
+    assert.equal(await multi.expireOld({ historyWeeks: 1, detectionsWeeks: 1, now: now + 1000 * day }), undefined);
+    const es = new DbClusterImpl({ conn: { collection: () => ({}) }, esConn: {}, prefix: 'exp_', fixIndex: (n) => 'exp_' + n });
+    assert.equal(await es.expireOld({ historyWeeks: 1, detectionsWeeks: 1 }), undefined);
+    await conn.close?.();
+  });
+
+  test('sqlite deletes in batches, sorts missing values last, and names a bad dbPrefix', async () => {
+    const DbClusterImpl = cjsRequire('../viewer/db.cluster.js');
+    const conn = ArkimeUtil.dbConnect(`sqlite://${tmp}/batch.db`, { prefix: 'bat_', cluster: true });
+    const hist = conn.collection('history', DbClusterImpl.collectionOptions('history'));
+    // more than one DELETE_BATCH, each statement lets the event loop run
+    const ins = conn.db.prepare('INSERT INTO bat_history (id, json) VALUES (?, ?)');
+    conn.db.transaction(() => { for (let i = 0; i < 12345; i++) { ins.run('h' + i, JSON.stringify({ timestamp: i, userId: 'u' + (i % 3) })); } })();
+    let ticks = 0;
+    const tick = setInterval(() => { ticks++; }, 0);
+    assert.equal(await hist.deleteWhere({ timestamp: { $lt: 12000 } }), 12000);
+    clearInterval(tick);
+    assert.ok(ticks > 0, 'the event loop ran between batches');
+    assert.equal(await hist.count(), 345);
+    // timestamp and userId are indexed, a descending sort keeps a doc without one last
+    await hist.put('none', { userId: 'u1' });
+    const newest = await hist.find({ where: { userId: 'u1' }, sort: { timestamp: 'desc' }, size: 200 });
+    assert.equal(newest.data[0].doc.timestamp, 12343);
+    assert.equal(newest.data.at(-1).id, 'none');
+    assert.equal((await hist.find({ sort: { timestamp: 'asc' }, size: 1 })).data[0].doc.timestamp, 12000);
+    assert.ok(conn.db.prepare('EXPLAIN QUERY PLAN SELECT id FROM bat_history ORDER BY f_timestamp DESC LIMIT 1').all().some(r => /f_timestamp/.test(r.detail)));
+    // a table can't start with a digit, the error says it is dbPrefix
+    assert.throws(() => ArkimeUtil.dbConnect(`sqlite://${tmp}/batch.db`, { prefix: '2024_', cluster: true }), /dbPrefix '2024_'/);
+    assert.throws(() => conn.withPrefix('my-arkime_'), /dbPrefix 'my-arkime_'/);
+    await conn.close?.();
+  });
+
+  test('sqlite readOnly reads a db without changing it and refuses one that is not there', async () => {
+    const DbClusterImpl = cjsRequire('../viewer/db.cluster.js');
+    const file = `${tmp}/ro.db`;
+    const rw = ArkimeUtil.dbConnect(`sqlite://${file}`, { prefix: 'ro_', cluster: true });
+    await rw.collection('files', DbClusterImpl.collectionOptions('files')).put('n1-1', { node: 'n1', num: 1 });
+    rw.db.pragma('wal_checkpoint(TRUNCATE)');
+    const bytes = fs.readFileSync(file);
+    const ro = ArkimeUtil.dbConnect(`sqlite://${file}`, { prefix: 'ro_', cluster: true, readOnly: true });
+    assert.notEqual(ro, rw);
+    assert.deepEqual((await ro.collection('files', DbClusterImpl.collectionOptions('files')).find({})).data.map(h => h.id), ['n1-1']);
+    // a collection that isn't there isn't made
+    assert.equal(await ro.hasCollection('hunts'), false);
+    ro.collection('hunts', DbClusterImpl.collectionOptions('hunts'));
+    assert.equal(await ro.hasCollection('hunts'), false);
+    assert.ok(fs.readFileSync(file).equals(bytes));
+    assert.throws(() => ArkimeUtil.dbConnect(`sqlite://${tmp}/ro-missing.db`, { readOnly: true }), /unable to open|does not exist|directory does not exist/i);
+    assert.equal(fs.existsSync(`${tmp}/ro-missing.db`), false);
+    await ro.close?.();
+    await rw.close?.();
+  });
 });
 
 // es keywordFields: a field ES maps dynamically is text with a .keyword copy, == and wildcards
@@ -664,7 +758,7 @@ for (const backend of backends) {
     const kwDocs = { a: { v: { name: 'My View' } }, b: { v: { name: 'my test' } }, c: { v: { name: 'test' } }, d: { other: 1 }, e: { v: { name: 'x'.repeat(300) + ' needle' } } };
 
     before(async () => {
-      conn = ArkimeUtil.dbConnect(backend.url, { prefix: backend.prefix });
+      conn = ArkimeUtil.dbConnect(backend.url, { prefix: backend.prefix, cluster: backend.cluster });
       coll = conn.collection(kwName, { es: { keywordFields: { 'v.name': 'v.name.keyword' } } });
       await coll.init();
       for (const [id, doc] of Object.entries(kwDocs)) { await coll.put(id, doc); }
@@ -801,6 +895,30 @@ describe('ArkimeDb', () => {
     await conn.collection('own', { table: 'shared_table2', sqlite: { table: 'own_table' } }).put('y', { b: 2 });
     const tables = conn.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map(r => r.name);
     assert.deepEqual(tables, ['meta', 'own_table', 'shared_table']);
+  });
+
+  test('sqlite prefixes only a cluster db connection, its other prefixes share the handle', async () => {
+    const url = `sqlite://${tmp}/clusterprefix.db`;
+    const plain = ArkimeUtil.dbConnect(url, { prefix: 'p_' });
+    const cluster = ArkimeUtil.dbConnect(url, { prefix: 'c_', cluster: true });
+    assert.notEqual(plain, cluster);
+    const other = cluster.withPrefix('d_');
+    assert.equal(other.db, cluster.db);
+    assert.equal(plain.withPrefix('x_'), plain);
+    await plain.collection('users').put('u', { a: 1 });
+    await cluster.collection('files').put('f', { b: 2 });
+    await other.collection('files').put('g', { c: 3 });
+    assert.equal((await cluster.collection('files').get('f')).b, 2);
+    assert.equal(await other.collection('files').get('f'), null);
+    assert.equal(await cluster.hasCollection('files'), true);
+    assert.equal(await cluster.hasCollection('users'), false);
+    const tables = plain.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map(r => r.name);
+    assert.deepEqual(tables, ['c_files', 'd_files', 'meta', 'users']);
+    await other.dropCollection('files');
+    await other.close();
+    assert.equal(cluster.db.open, true);
+    assert.equal(await other.hasCollection('files'), false);
+    assert.equal(await cluster.hasCollection('files'), true);
   });
 
   test('sqlite aggregate groups by the id and indexed fields', async () => {

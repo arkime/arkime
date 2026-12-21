@@ -156,7 +156,8 @@ class ArkimeDb {
   }
 
   // ----------------------------------------------------------------------------
-  static createSQLiteDB (url) {
+  // readOnly opens a db that must already be there and changes nothing in it, not even the journal mode
+  static createSQLiteDB (url, { readOnly } = {}) {
     const Database = require('better-sqlite3');
     let dbPath;
     if (url.startsWith('sqlite3://')) {
@@ -167,6 +168,9 @@ class ArkimeDb {
       dbPath = url;
     }
 
+    if (readOnly) {
+      return new Database(dbPath, { timeout: 5000, readonly: true, fileMustExist: true });
+    }
     const db = new Database(dbPath, { timeout: 5000 });
     // Processes opening a new db together can deadlock switching it to WAL, sqlite says busy without waiting
     for (let i = 0; ; i++) {
@@ -191,8 +195,9 @@ class ArkimeDb {
   // Every app and tool opens its dbs through connect, the url's scheme picks the backend. Built in:
   //   http(s), elasticsearch(s), opensearch(s)   OpenSearch/Elasticsearch, can hold anything
   //   postgres(ql)                                 can hold the users, cont3xt and cluster dbs
-  //   sqlite(3)                                    can hold the users and cont3xt dbs
+  //   sqlite(3)                                    can hold the users, cont3xt and cluster dbs, the cluster db on one host
   //   clickhouse(s), chttp(s)                    can hold the sessions, registered by the viewer
+  //   arkstore                                        can hold the sessions, arkstore:///dir, see arkstore/README.md
   // The sessions db is separate, a sessions scheme is registered with registerSessions.
   //
   // dbPlugins adds more, a list of modules found in pluginsDir, set in each app's section:
@@ -220,15 +225,15 @@ class ArkimeDb {
   // url scheme -> { backend: module path or Connection class, es, cluster }, see register
   static #backends = new Map([
     ...['http', 'https', 'elasticsearch', 'elasticsearchs', 'opensearch', 'opensearchs'].map(s => [s, { backend: './arkimeDb.es', es: true, cluster: true }]),
-    ['sqlite', { backend: './arkimeDb.sqlite' }],
-    ['sqlite3', { backend: './arkimeDb.sqlite' }],
+    ['sqlite', { backend: './arkimeDb.sqlite', cluster: true }],
+    ['sqlite3', { backend: './arkimeDb.sqlite', cluster: true }],
     ['postgres', { backend: './arkimeDb.pg', cluster: true }],
     ['postgresql', { backend: './arkimeDb.pg', cluster: true }]
   ]);
 
   static #connections = new Map();
   // The options that change what a connection talks to, so callers only share one when these match
-  static #connOptions = ['prefix', 'node', 'apiKey', 'basicAuth', 'insecure', 'caTrustFile', 'clientKey', 'clientCert', 'clientKeyPass', 'requestTimeout'];
+  static #connOptions = ['prefix', 'cluster', 'readOnly', 'node', 'apiKey', 'basicAuth', 'insecure', 'caTrustFile', 'clientKey', 'clientCert', 'clientKeyPass', 'requestTimeout'];
 
   /**
    * Register a db url scheme. Any registered scheme can hold the users db, cont3xt's db, parliament and the
@@ -327,7 +332,17 @@ class ArkimeDb {
    */
   static sessionsImpl (url) {
     ArkimeDb.#loadPlugins();
-    return ArkimeDb.#sessions.get(ArkimeDb.#scheme(url));
+    const scheme = ArkimeDb.#scheme(url);
+    // arkstore:// is built in, its module and native library loaded only once a url uses it
+    if (scheme === 'arkstore' && !ArkimeDb.#sessions.has(scheme)) {
+      const file = path.join(__dirname, '..', 'arkstore', 'arkstore.js');
+      if (!fs.existsSync(file)) {
+        console.log(`ERROR - arkstore:// needs arkstore, which isn't installed here (no ${file}). The default build and the packages leave it out, see arkstore/README.md to build it.`);
+        process.exit(1);
+      }
+      ArkimeDb.loadDbPlugin(file);
+    }
+    return ArkimeDb.#sessions.get(scheme);
   }
 
   /**
@@ -710,6 +725,20 @@ class ArkimeDbCollection {
 
   async count (where) {
     return (await this.find({ where, size: 0 })).total;
+  }
+
+  /**
+   * Every doc, a page of { id, doc } hits at a time, in no particular order, for copying a whole collection
+   * @param {number} size - hits per page
+   */
+  async * scan (size = 10000) {
+    let last;
+    for (;;) {
+      const { data } = await this.find({ where: last === undefined ? undefined : { id: { $gt: last } }, sort: { id: 'asc' }, size });
+      if (data.length) { yield data; }
+      if (data.length < size) { return; }
+      last = data.at(-1).id;
+    }
   }
 
   newId () {

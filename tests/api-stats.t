@@ -81,9 +81,12 @@ my $test1Token = getTokenCookie("test1");
 SKIP: {
     skip "eshealth reports OpenSearch/Elasticsearch", 5 if !$ArkimeTest::noEs;
     my $health = viewerGet("/eshealth.json");
+    # The sessions db is named first, ClickHouse or a dbPlugins scheme
+    my ($scheme) = $ArkimeTest::sessionsDbUrl =~ m{^(\w+)://};
+    my $sessionsDb = $scheme =~ /^(clickhouses?|chttps?)$/ ? "ClickHouse" : $scheme;
     is ($health->{status}, "green", "db health status");
-    like ($health->{version}, qr/^ClickHouse \d/, "db health has the ClickHouse version");
-    like ($health->{db}, qr/^ClickHouse/, "db health names the dbs");
+    like ($health->{version}, qr/^\Q$sessionsDb\E .*\d/i, "db health has the sessions db version");
+    like ($health->{db}, qr/^\Q$sessionsDb\E/i, "db health names the dbs");
     is ($health->{number_of_data_nodes}, 1, "db health data nodes");
     is (viewerGet("/api/esstats")->{success}, 0, "esstats still needs OpenSearch/Elasticsearch");
 }

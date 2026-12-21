@@ -85,7 +85,11 @@ $ArkimeTest::noEs = $ENV{ARKIME_TEST_NOES};
     ? ('-o', "elasticsearch=", '-o', "dbUrl=$ENV{ARKIME_default__dbUrl}", '-o', "sessionsDbUrl=$ENV{ARKIME_default__sessionsDbUrl}")
     : ('-o', "elasticsearch=$ArkimeTest::elasticsearch");
 push @ArkimeTest::dbArgs, '-o', "dbPlugins=$ENV{ARKIME_default__dbPlugins}" if ($ENV{ARKIME_default__dbPlugins});
-$ENV{ARKIME_default__sessionsDbUrl} //= $ArkimeTest::elasticsearch if ($ArkimeTest::clusterDbNonES);
+# tests.pl moves it along with --elasticsearch, it loads this before reading its arguments
+if ($ArkimeTest::clusterDbNonES && !defined $ENV{ARKIME_default__sessionsDbUrl}) {
+    $ENV{ARKIME_default__sessionsDbUrl} = $ArkimeTest::elasticsearch;
+    $ArkimeTest::sessionsDbDefaulted = 1;
+}
 
 ################################################################################
 sub my_from_json
@@ -386,6 +390,7 @@ my ($index, @nodes) = @_;
     if (!$ArkimeTest::noEs) {
         return esPost("/$index/_delete_by_query?conflicts=proceed&refresh", to_json({ query => { terms => { node => \@nodes } } }));
     }
+    return sessionsHelper("deleteByNode", $index, @nodes) if ($ENV{ARKIME_TEST_SESSIONS_HELPER} && $ENV{ARKIME_default__sessionsDbUrl} !~ m{^(clickhouses?|chttps?)://});
     $ENV{ARKIME_default__sessionsDbUrl} =~ m{^(clickhouses?|chttps?)://(.+)$} or die "sessionsDeleteByNode only knows ClickHouse with no ES\n";
     my $chUrl = ($1 eq "clickhouses" || $1 eq "chttps" ? "https" : "http") . "://$2";
     (my $table = $index) =~ s/-[^-]*$//;

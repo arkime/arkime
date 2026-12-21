@@ -945,6 +945,8 @@ while (scalar (@ARGV) > 0) {
     } elsif ($ARGV[0] eq "--elasticsearch") {
         shift @ARGV;
         $ArkimeTest::elasticsearch = $ELASTICSEARCH = $ENV{ELASTICSEARCH} = $ARGV[0];
+        # A dbUrl that isn't ES keeps the sessions in this one
+        $ENV{ARKIME_default__sessionsDbUrl} = $ARGV[0] if ($ArkimeTest::sessionsDbDefaulted);
         shift @ARGV;
     } elsif ($ARGV[0] eq "--c8") {
         $main::c8 = 1;

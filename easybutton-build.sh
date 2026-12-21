@@ -221,6 +221,7 @@ if [ -f "/etc/redhat-release" ] || [ -f "/etc/system-release" ]; then
   sudo yum -y install libxdp-devel || echo "ARKIME: libxdp-devel not installed, the xdp reader will not be built. On EL it needs the CRB repo, 'dnf config-manager --set-enabled crb'"
   # libpq is optional and lets capture write to a Postgres dbUrl
   sudo yum -y install libpq-devel || echo "ARKIME: libpq-devel not installed, capture won't support a Postgres dbUrl"
+  sudo yum -y install sqlite-devel || echo "ARKIME: sqlite-devel not installed, arkstore won't build"
 
   if [ $DOJEMALLOC -eq 1 ]; then
     sudo yum -y install jemalloc-devel
@@ -250,6 +251,8 @@ if [ -f "/etc/debian_version" ]; then
   sudo apt-get -qq install libxdp-dev || echo "ARKIME: libxdp-dev not available, the xdp reader will not be built"
   # libpq is optional and lets capture write to a Postgres dbUrl
   sudo apt-get -qq install libpq-dev || echo "ARKIME: libpq-dev not available, capture won't support a Postgres dbUrl"
+  # the build containers ship without package lists, so a package their image doesn't have needs an update first
+  sudo apt-get -qq install libsqlite3-dev || (sudo apt-get -qq update && sudo apt-get -qq install libsqlite3-dev) || echo "ARKIME: libsqlite3-dev not available, arkstore won't build"
 
   if [ $DOJEMALLOC -eq 1 ]; then
     sudo apt-get -qq install curl libjemalloc-dev
@@ -279,9 +282,9 @@ if [ "$UNAME" = "Darwin" ]; then
   DONODE=0
   DOINSTALL=0
   if [ -x "/opt/local/bin/port" ]; then
-    sudo port install curl libpcap yara glib2 jansson ossp-uuid libmaxminddb libmagic lua libyaml nghttp2 librdkafka zstd
+    sudo port install curl libpcap yara glib2 jansson ossp-uuid libmaxminddb libmagic lua libyaml nghttp2 librdkafka zstd sqlite3
   elif [ -x "/usr/local/bin/brew" ] || [ -x "/opt/homebrew/bin/brew" ]; then
-    brew install curl libpcap yara glib jansson ossp-uuid libmaxminddb libmagic lua libyaml openssl autoconf automake pkg-config nghttp2 zstd librdkafka
+    brew install curl libpcap yara glib jansson ossp-uuid libmaxminddb libmagic lua libyaml openssl autoconf automake pkg-config nghttp2 zstd librdkafka sqlite
   else
     echo "ARKIME: Please install MacPorts or Homebrew"
     exit 1
@@ -289,7 +292,7 @@ if [ "$UNAME" = "Darwin" ]; then
 fi
 
 if [ "$UNAME" = "FreeBSD" ]; then
-  sudo pkg install -y gcc curl flex bison gettext glib gmake yara lua53 librdkafka pkgconf node26 npm-node26 libyaml autotools libmaxminddb libuuid python312 libinotify
+  sudo pkg install -y gcc curl flex bison gettext glib gmake yara lua53 librdkafka pkgconf node26 npm-node26 libyaml autotools libmaxminddb libuuid python312 libinotify sqlite3 zstd
   MAKE=gmake
   DOTHIRDPARTY=0
   DOKAFKA=1
@@ -311,7 +314,7 @@ if [ -f "/etc/alpine-release" ] ; then
     echo "ARKIME: apk failed"
     exit 1
   fi
-  sudo apk add --no-cache libnl3-dev libxdp-dev jemalloc-dev libpq-dev || echo "ARKIME: optional apk packages not installed"
+  sudo apk add --no-cache libnl3-dev libxdp-dev jemalloc-dev libpq-dev sqlite-dev || echo "ARKIME: optional apk packages not installed"
 
   if [ $DOTHIRDPARTY -eq 0 ]; then
     LUA_CFLAGS="$(pkg-config --cflags lua5.4)"
@@ -331,6 +334,7 @@ if [ -f "/etc/alpine-release" ] ; then
 elif [ -f "/etc/arch-release" ]; then
     sudo pacman -Syu --noconfirm gcc make python-pip git perl perl-test-differences sudo gawk lua geoip yara file libpcap libmaxminddb libnet libtool autoconf gettext automake perl-http-message perl-lwp-protocol-https perl-net-ssleay perl-io-socket-ssl perl-json perl-socket6 perl-clone perl-html-parser zstd librdkafka openssl pkg-config
     sudo pacman -S --noconfirm --needed postgresql-libs || sudo pacman -S --noconfirm --needed libpq || echo "ARKIME: libpq not installed, capture won't support a Postgres dbUrl"
+    sudo pacman -S --noconfirm --needed sqlite || echo "ARKIME: sqlite not installed, arkstore won't build"
 fi
 
 if [ $DOJEMALLOC -eq 1 ] && [ $DOTCMALLOC -eq 1 ]; then
@@ -572,6 +576,13 @@ if [ $DONODE -eq 1 ] && [ ! -f "$TDIR/bin/node" ]; then
     fi
     sudo tar xf node-v$NODE-linux-$NODEARCH.tar.xz -C $TDIR
     (cd $TDIR/bin ; sudo ln -sf ../node-v$NODE-linux-$NODEARCH/bin/* .)
+fi
+
+# arkstore needs node's headers, so it's built once node is there
+(cd arkstore; env "PATH=$TDIR/bin:$PATH" $MAKE)
+if [ $? -ne 0 ]; then
+  echo "ARKIME: arkstore failed, it needs SQLite 3.22 or newer and node"
+  exit 1
 fi
 
 echo

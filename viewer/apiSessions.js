@@ -3804,7 +3804,8 @@ class SessionAPIs {
         });
       });
     } else {
-      SessionAPIs.#sessionsListFromQueryChunky(req, res, ['tags', 'node'], null,
+      // runs to the end like on ES, a client that goes away doesn't leave it part done
+      Db.outsideRequest(() => SessionAPIs.#sessionsListFromQueryChunky(req, res, ['tags', 'node'], null,
         async (err, list) => {
           await SessionAPIs.addTagsList(tags, list);
         }, async (err, total) => {
@@ -3827,7 +3828,7 @@ class SessionAPIs {
             text: 'Tags added successfully',
             i18n: 'api.sessions.tagsAdded'
           });
-        });
+        }));
     }
   }
 
@@ -3874,7 +3875,8 @@ class SessionAPIs {
         });
       });
     } else {
-      SessionAPIs.#sessionsListFromQueryChunky(req, res, ['tags', 'node'], null,
+      // runs to the end like on ES, a client that goes away doesn't leave it part done
+      Db.outsideRequest(() => SessionAPIs.#sessionsListFromQueryChunky(req, res, ['tags', 'node'], null,
         async (err, list) => {
           await SessionAPIs.#removeTagsList(tags, list);
         }, async (err, total) => {
@@ -3896,7 +3898,7 @@ class SessionAPIs {
             text: 'Tags removed successfully',
             i18n: 'api.sessions.tagsRemoved'
           });
-        });
+        }));
     }
   }
 
@@ -5272,12 +5274,13 @@ class SessionAPIs {
         sendResult(list ? list.length : 0);
       });
     } else if (req.query.expression) {
-      SessionAPIs.#sessionsListFromQueryChunky(req, res, ['node'], null,
+      // runs to the end like on ES, a client that goes away doesn't leave it part done
+      Db.outsideRequest(() => SessionAPIs.#sessionsListFromQueryChunky(req, res, ['node'], null,
         async (err, list) => {
           await SessionAPIs.#scrubList(req, res, whatToRemove, list);
         }, (err, count) => {
           sendResult(count);
-        });
+        }));
     }
   }
 
@@ -5420,12 +5423,13 @@ class SessionAPIs {
         sendResult(list ? list.length : 0);
       });
     } else {
-      SessionAPIs.#sessionsListFromQueryChunky(req, res, ['node'], null,
+      // runs to the end like on ES, a client that goes away doesn't leave it part done
+      Db.outsideRequest(() => SessionAPIs.#sessionsListFromQueryChunky(req, res, ['node'], null,
         async (err, list) => {
           await SessionAPIs.#sendSessionsList(req, res, list);
         }, (err, count) => {
           sendResult(count);
-        });
+        }));
     }
   }
 

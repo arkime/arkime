@@ -22,11 +22,14 @@ class PGCollection extends ArkimeDb.Collection {
   #meta;
   #inet;
   #ready;
+  #readOnly;
   #op = (field, o, c, params) => compileOp(field, o, c, params, this.#indexed, this.#inet);
 
-  constructor (pool, prefix, collName, options) {
+  // readOnly makes and changes nothing, for reading a db another process owns
+  constructor (pool, prefix, collName, options, readOnly) {
     super(collName, options);
     this.#pool = pool;
+    this.#readOnly = !!readOnly;
     this.#table = ArkimeDb.checkField(options.pg?.table ?? `${prefix}${options.table ?? collName}`);
     // Per prefix so clusters sharing a database never run or write each other's
     this.#meta = ArkimeDb.checkField(`${prefix}arkime_meta`);
@@ -39,6 +42,7 @@ class PGCollection extends ArkimeDb.Collection {
   // IF NOT EXISTS still races when several processes create the same table at
   // once, so the loser's duplicate errors mean it exists now
   init () {
+    if (this.#readOnly) { return Promise.resolve(); }
     this.#ready ??= (async () => {
       const t = this.#table;
       const sqls = [
@@ -89,6 +93,13 @@ class PGCollection extends ArkimeDb.Collection {
   async #query (sql, params) {
     await this.init();
     return params?.[PATTERNS] ? patternQuery(this.#pool, sql, params) : this.#pool.query(sql, params);
+  }
+
+  // id COLLATE "C" can't use the primary key unless the database is C collated, so paging by it sorts
+  // the rest of the table for every page, a cursor reads it once
+  async * scan (size = 10000) {
+    await this.init();
+    yield * scanCursor(this.#pool, `SELECT id, doc FROM ${this.#table}`, size);
   }
 
   async get (id) {
@@ -416,11 +427,14 @@ class PGTypedCollection extends ArkimeDb.Collection {
   #meta;
   #inet;
   #ready;
+  #readOnly;
   #op = (field, o, c, params) => compileTypedOp(field, o, c, params, this.#columns, this.#inet);
 
-  constructor (pool, prefix, collName, options) {
+  // readOnly only reads the table's columns, it makes and changes nothing
+  constructor (pool, prefix, collName, options, readOnly) {
     super(collName, options);
     this.#pool = pool;
+    this.#readOnly = !!readOnly;
     this.#table = ArkimeDb.checkField(options.pg?.table ?? `${prefix}${options.table ?? collName}`);
     this.#meta = ArkimeDb.checkField(`${prefix}arkime_meta`);
     this.#inet = ArkimeDb.checkField(`${prefix}arkime_inet`);
@@ -430,6 +444,10 @@ class PGTypedCollection extends ArkimeDb.Collection {
   init () {
     this.#ready ??= (async () => {
       const t = this.#table;
+      if (this.#readOnly) {
+        this.#columns = await this.#tableColumns();
+        return;
+      }
       await this.#create(`CREATE TABLE IF NOT EXISTS ${t} (id TEXT PRIMARY KEY, version INTEGER NOT NULL DEFAULT 1)`);
       await this.#create(metaTable(this.#meta));
       await this.#create(inetFunction(this.#inet));
@@ -492,6 +510,11 @@ class PGTypedCollection extends ArkimeDb.Collection {
 
   #cols (fields) {
     return fields.map(f => `"${f}"`).join(', ');
+  }
+
+  async * scan (size = 10000) {
+    await this.init();
+    yield * scanCursor(this.#pool, `SELECT id, ${this.#doc()} AS doc FROM ${this.#table} r`, size);
   }
 
   // The doc from a row aliased r, only the asked for fields when there are some
@@ -746,6 +769,29 @@ function sslOptions (url, options) {
 // Set on a query's params when its where has a user's $regex or $wildcard pattern
 const PATTERNS = Symbol('patterns');
 const PATTERN_SLOTS = 2;
+// A whole table a page at a time through a cursor, in one read only transaction so the pages are one snapshot
+async function * scanCursor (pool, sql, size) {
+  // the rows fetched and the end test use the same size, a size that isn't one would never end
+  const n = Math.max(1, parseInt(size, 10) || 10000);
+  const client = await pool.connect();
+  let failed = true;
+  try {
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    await client.query(`DECLARE arkime_scan NO SCROLL CURSOR FOR ${sql}`);
+    for (;;) {
+      const { rows } = await client.query(`FETCH ${n} FROM arkime_scan`);
+      if (rows.length) { yield rows.map(r => ({ id: r.id, doc: r.doc })); }
+      if (rows.length < n) { break; }
+    }
+    await client.query('COMMIT');
+    failed = false;
+  } finally {
+    if (failed) { await client.query('ROLLBACK').catch(() => {}); }
+    // a client left mid transaction by an error or an abandoned scan isn't reused
+    client.release(failed);
+  }
+}
+
 const PATTERN_QUEUE = 100;
 const patternSlots = new WeakMap(); // pool -> { free, waiting }
 
@@ -799,10 +845,16 @@ class PGConnection {
   #vacuuming = new Set();
   #closed = false;
   #collections = new Map();
+  #readOnly;
 
+  /**
+   * @param {object} options - prefix, readOnly makes no tables and its sessions refuse any write, so a role that can
+   *   only SELECT or a hot standby can be read
+   */
   constructor (url, options) {
     const { Pool } = require('pg');
     this.prefix = options.prefix ?? '';
+    this.#readOnly = !!options.readOnly;
     if (options.pool) {
       this.pool = options.pool;
       this.#dbKey = options.dbKey;
@@ -810,7 +862,12 @@ class PGConnection {
     }
     const connectionString = url.replace(/^postgres(ql)?:/, 'postgres:');
     this.#dbKey = connectionString;
-    this.pool = new Pool({ connectionString, ssl: sslOptions(connectionString, options), application_name: 'arkime' });
+    this.pool = new Pool({
+      connectionString,
+      ssl: sslOptions(connectionString, options),
+      application_name: 'arkime',
+      ...(this.#readOnly ? { options: '-c default_transaction_read_only=on' } : {})
+    });
     // An idle client losing its connection, like a Postgres restart, is an error event that would
     // otherwise end the process. The pool drops that client and the next query connects again.
     this.pool.on('error', (err) => {
@@ -819,7 +876,7 @@ class PGConnection {
   }
 
   withPrefix (prefix) {
-    return prefix === this.prefix ? this : new PGConnection(undefined, { pool: this.pool, prefix, dbKey: this.#dbKey });
+    return prefix === this.prefix ? this : new PGConnection(undefined, { pool: this.pool, prefix, dbKey: this.#dbKey, readOnly: this.#readOnly });
   }
 
   // Collections make their own tables, so Postgres has everything the db.pl schema version it matches has
@@ -836,10 +893,17 @@ class PGConnection {
   collection (collName, options = {}) {
     let coll = this.#collections.get(collName);
     if (!coll) {
-      coll = new (options.typed ? PGTypedCollection : PGCollection)(this.pool, this.prefix, collName, options);
+      coll = new (options.typed ? PGTypedCollection : PGCollection)(this.pool, this.prefix, collName, options, this.#readOnly);
       this.#collections.set(collName, coll);
     }
     return coll;
+  }
+
+  // Does the collection's table exist, without creating it
+  async hasCollection (collName, options = {}) {
+    const table = ArkimeDb.checkField(options.pg?.table ?? `${this.prefix}${options.table ?? collName}`);
+    const { rows } = await this.pool.query('SELECT to_regclass($1) IS NOT NULL AS has', [table]);
+    return rows[0].has;
   }
 
   // --------------------------------------------------------------------------

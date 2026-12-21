@@ -254,12 +254,30 @@ class ESCollection extends ArkimeDb.Collection {
     while (resp.hits.hits.length > 0) {
       data.push(...resp.hits.hits.map(toHit));
       if (data.length >= want) { break; }
-      ({ body: resp } = await this.#client.scroll({ scroll_id: resp._scroll_id, scroll: '1m', rest_total_hits_as_int: true, cluster }));
+      ({ body: resp } = await this.#client.scroll({ body: { scroll_id: resp._scroll_id }, scroll: '1m', rest_total_hits_as_int: true, cluster }));
     }
     if (resp._scroll_id) {
       try { await this.#client.clearScroll({ body: { scroll_id: [resp._scroll_id] }, cluster }); } catch (err) { }
     }
     return { total, data: data.slice(from, want) };
+  }
+
+  // ES 8+ can't sort on _id, so every doc is read with one scroll in index order
+  async * scan (size = 10000, { cluster } = {}) {
+    let { body: resp } = await this.#client.search({
+      index: this.#index, scroll: '5m', cluster, body: { query: { match_all: {} }, sort: ['_doc'], size: Math.min(size, 10000) }
+    });
+    try {
+      while (resp.hits.hits.length > 0) {
+        yield resp.hits.hits.map(h => ({ id: h._id, doc: h._source }));
+        // in the body, an id for many shards is longer than the url line es takes
+        ({ body: resp } = await this.#client.scroll({ body: { scroll_id: resp._scroll_id }, scroll: '5m', cluster }));
+      }
+    } finally {
+      if (resp._scroll_id) {
+        try { await this.#client.clearScroll({ body: { scroll_id: [resp._scroll_id] }, cluster }); } catch (err) { }
+      }
+    }
   }
 
   async count (where, { cluster } = {}) {

@@ -107,3 +107,9 @@ docs/superpowers/
 # supacode
 supacode.json
 capture/plugins/zeeklog/compare-report.md
+
+# arkstore build outputs
+arkstore/arkstore.node
+arkstore/arkstoretool
+arkstore/libarkstore.a
+arkstore/compile_flags.txt

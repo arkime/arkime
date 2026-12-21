@@ -1,0 +1,36 @@
+# Builds the arkstore library and arkstoretool outside the Arkime build, make -f Makefile.standalone
+PKGS    = glib-2.0 libzstd sqlite3
+CFLAGS ?= -O2 -g
+CFLAGS += -Wall -Wextra -std=gnu11 -fPIC -D_GNU_SOURCE $(shell pkg-config --cflags $(PKGS))
+LIBS    = $(shell pkg-config --libs $(PKGS)) -lpthread -lm
+
+OBJS = arkstore_json.o arkstore_write.o arkstore_seg.o arkstore_db.o arkstore_search.o
+
+NODE    ?= $(shell which node)
+NODE_INC = $(dir $(NODE))../include/node
+UNAME   := $(shell uname)
+ifeq ($(UNAME),Darwin)
+ADDON_LD = -bundle -undefined dynamic_lookup
+else
+ADDON_LD = -shared
+endif
+
+all: libarkstore.a arkstoretool arkstore.node
+
+%.o: %.c arkstore_int.h arkstore.h
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+libarkstore.a: $(OBJS)
+	rm -f $@
+	ar rcs $@ $(OBJS)
+
+arkstoretool: arkstoretool.o libarkstore.a
+	$(CC) $(CFLAGS) -o $@.tmp arkstoretool.o libarkstore.a $(LIBS)
+	mv -f $@.tmp $@
+
+arkstore.node: arkstore_napi.c libarkstore.a arkstore.h
+	$(CC) $(CFLAGS) -I$(NODE_INC) $(ADDON_LD) -o $@.tmp arkstore_napi.c libarkstore.a $(LIBS)
+	mv -f $@.tmp $@
+
+clean:
+	rm -f *.o libarkstore.a arkstoretool arkstore.node

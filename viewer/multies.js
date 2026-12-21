@@ -1646,7 +1646,7 @@ async function premain () {
     const sessionsUrl = node2SessionsDbUrl(node);
     const SessionsImpl = ArkimeDb.sessionsImpl(sessionsUrl);
     if (!SessionsImpl && !ArkimeConfig.isEsUrl(sessionsUrl)) {
-      console.log(`ERROR - multiESNodes sessions db for cluster '${nodeName}' can't be '${sessionsUrl.split(':')[0]}', set sessionsDbUrl to OpenSearch/Elasticsearch, ClickHouse or a dbPlugins sessions scheme`);
+      console.log(`ERROR - multiESNodes sessions db for cluster '${nodeName}' can't be '${sessionsUrl.split(':')[0]}', set sessionsDbUrl to OpenSearch/Elasticsearch, arkstore, ClickHouse or a dbPlugins sessions scheme`);
       process.exit(1);
     }
     if (SessionsImpl) {
@@ -1670,10 +1670,10 @@ async function premain () {
         const esUrl = ArkimeUtil.removeTrailingSlashes(ArkimeConfig.esUrl(clusterDbUrl));
         clusterDbs[node] = { esUrl, client: new Client({ ...esClientOptions, node: esUrl }) };
       } else if (ArkimeUtil.dbHoldsCluster(clusterDbUrl)) {
-        clusterDbs[node] = { conn: ArkimeUtil.dbConnect(clusterDbUrl, { prefix: node2ClusterPrefix(node) }) };
+        clusterDbs[node] = { conn: ArkimeUtil.dbConnect(clusterDbUrl, { prefix: node2ClusterPrefix(node), cluster: true }) };
         await DbClusterImpl.loadBaseFields(clusterDbs[node].conn.collection('fields'));
       } else {
-        console.log(`ERROR - multiESNodes dbUrl for cluster '${nodeName}' must be OpenSearch/Elasticsearch, postgres:// or a dbPlugins cluster scheme, set sessionsDbUrl too for a sessions only db like ClickHouse`);
+        console.log(`ERROR - multiESNodes dbUrl for cluster '${nodeName}' must be OpenSearch/Elasticsearch, postgres://, sqlite:// or a dbPlugins cluster scheme, set sessionsDbUrl too for a sessions only db like ClickHouse`);
         process.exit(1);
       }
       console.log(`multies: ${clusterDbUrl.split(':')[0]} cluster db for cluster '${nodeName}'`);
