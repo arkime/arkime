@@ -1,4 +1,4 @@
-use Test::More tests => 82;
+use Test::More tests => 86;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -115,3 +115,13 @@ my $json;
     $json = from_json($resp->content);
     like ($json->{text}, qr/Could not build query/, "removetags bad view error text");
     is ($json->{i18n}, "api.query.cantFindView", "removetags bad view i18n");
+
+# more than 1,000 tags at once is refused before any session is touched
+    my $many = join(",", map { "MANY$_" } (1..1001));
+    $json = viewerPost("/api/sessions/addtags?date=-1&expression=file=$pwd/socks-http-example.pcap", "tags=$many");
+    is ($json->{i18n}, "api.sessions.tooManyTags", "addtags over 1,000 tags i18n");
+    $json = viewerPost("/api/sessions/removetags?date=-1&expression=file=$pwd/socks-http-example.pcap", "tags=$many");
+    is ($json->{i18n}, "api.sessions.tooManyTags", "removetags over 1,000 tags i18n");
+    esGet("/_flush");
+    esGet("/_refresh");
+    countTest(0, "date=-1&expression=" . uri_escape("tags==MANY1"));

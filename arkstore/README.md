@@ -174,7 +174,7 @@ bounded, mostly at OpenSearch's own defaults:
 ### Permissions
 
 Like capture's PCAP, directories are made 0770 and files 0660, less the umask: capture's group, which the viewer has to
-be in, reads and writes, other accounts can't. A store made by 7.0.0-rc3 or earlier keeps the modes it was made with,
+be in, reads and writes, other accounts can't. A store made by an Arkime build from before #4611 keeps the modes it was made with,
 `chmod -R o-rwx /opt/arkime/arkstore` takes other accounts off it. A `catalog.sqlite` that is a symlink is refused.
 
 ## Building

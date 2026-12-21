@@ -3340,6 +3340,7 @@
       "missingExpParam": "exp 매개변수가 없습니다",
       "sessionNotFound": "세션을 찾을 수 없습니다",
       "noTagsSpecified": "태그가 지정되지 않았습니다",
+      "tooManyTags": "한 번에 최대 1,000개의 태그만 추가하거나 제거할 수 있습니다",
       "noSessionsToAddTags": "태그를 추가할 세션이 없습니다",
       "tagsAdded": "태그가 성공적으로 추가되었습니다",
       "noSessionsToRemoveTags": "태그를 제거할 세션이 없습니다",

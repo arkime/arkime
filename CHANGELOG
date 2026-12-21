@@ -53,6 +53,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4609 A pcapng export waits for a slow client like a pcap export does, instead of reading the next sessions into memory
   - #4609 A periodic query editor needs detectionsCreateRoles to change the name or query of a periodic query that raises detections
   - #4611 esProxy's [tee] sessionsDbUrl can list several sessions dbs with ; between them, each written with its own queue
+  - #4611 Adding or removing more than 1,000 tags at once is refused with a message saying so
 ## WISE
   - #4609 WISE --webconfig no longer sends or shows a kept secret when the url around it is edited, like a ? or # put before the @ or a [redacted] moved into the path, and its sources can't read or write the config includes files or the urlinfile/.hiddenconfig file
 ## Capture/Viewer

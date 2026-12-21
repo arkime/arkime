@@ -3340,6 +3340,7 @@
       "missingExpParam": "expパラメータが未入力です",
       "sessionNotFound": "セッションが見つかりません",
       "noTagsSpecified": "タグが指定されていません",
+      "tooManyTags": "一度に追加または削除できるタグは最大1,000個です",
       "noSessionsToAddTags": "タグを追加するセッションがありません",
       "tagsAdded": "タグを正常に追加しました",
       "noSessionsToRemoveTags": "タグを削除するセッションがありません",

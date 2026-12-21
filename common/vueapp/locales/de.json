@@ -3340,6 +3340,7 @@
       "missingExpParam": "exp-Parameter fehlt",
       "sessionNotFound": "Sitzung nicht gefunden",
       "noTagsSpecified": "Keine Tags angegeben",
+      "tooManyTags": "Höchstens 1.000 Tags können auf einmal hinzugefügt oder entfernt werden",
       "noSessionsToAddTags": "Keine Sitzungen zum Hinzufügen von Tags",
       "tagsAdded": "Tags erfolgreich hinzugefügt",
       "noSessionsToRemoveTags": "Keine Sitzungen zum Entfernen von Tags",

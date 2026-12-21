@@ -3340,6 +3340,7 @@
       "missingExpParam": "缺少 exp 参数",
       "sessionNotFound": "未找到会话",
       "noTagsSpecified": "未指定标签",
+      "tooManyTags": "一次最多只能添加或删除 1,000 个标签",
       "noSessionsToAddTags": "没有可添加标签的会话",
       "tagsAdded": "标签添加成功",
       "noSessionsToRemoveTags": "没有可移除标签的会话",
