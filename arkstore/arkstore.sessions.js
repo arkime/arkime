@@ -11,6 +11,32 @@ const path = require('path');
 const cryptoLib = require('crypto');
 const os = require('os');
 
+// A merge builds its segment in memory, about MERGE_ROW_BYTES a session, so the
+// default is a quarter of the memory we may use -- a cgroup limit when there is
+// one, since os.totalmem() is the host's and a container gets far less. The
+// bounds match arkstore.c so capture and the viewer pick the same number.
+const MERGE_ROW_BYTES = 4500;
+const MERGE_ROWS_MIN = 100000;
+const MERGE_ROWS_MAX = 2000000;
+const MERGE_NO_MEMORY = 2 * 1024 * 1024 * 1024;
+
+function memoryTotal () {
+  for (const file of ['/sys/fs/cgroup/memory.max', '/sys/fs/cgroup/memory/memory.limit_in_bytes']) {
+    try {
+      // v2 says "max" and v1 a huge sentinel when there is no limit
+      const limit = Number(fs.readFileSync(file, 'utf8').trim());
+      if (Number.isFinite(limit) && limit > 0 && limit < 2 ** 62) { return limit; }
+    } catch (err) { /* no cgroup, or not Linux */ }
+  }
+  return os.totalmem() || 0;
+}
+
+function defaultMergeRows () {
+  const total = memoryTotal();
+  const rows = Math.floor((total ? total / 4 : MERGE_NO_MEMORY) / MERGE_ROW_BYTES);
+  return Math.min(MERGE_ROWS_MAX, Math.max(MERGE_ROWS_MIN, rows));
+}
+
 // arkstore/arkstore.c writes each session into a partition named after the ES index it would be in,
 // <prefix>sessions3-<period>. viewer/esQuery.js parses the viewer's ES queries into a tree, which the C library
 // runs once the shortcuts, dates and partial ips here are resolved. Its answers are already ES shaped.
@@ -119,7 +145,7 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
         flushMs: setting('arkstoreFlushSeconds', 2, 1) * 1000,
         flushDocs: setting('arkstoreFlushDocs', 100000, 1000),
         mergeMs: setting('arkstoreMergeSeconds', 30, 1) * 1000,
-        mergeRows: setting('arkstoreMergeRows', 1000000, 10000)
+        mergeRows: setting('arkstoreMergeRows', defaultMergeRows(), 10000)
       });
     }
 
