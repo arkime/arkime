@@ -1,4 +1,4 @@
-# Not part of the default build, build it with make -C arkstore, install with make -C arkstore install
+# Built and installed by the top-level make install (node is on the PATH there), or by hand with make -C arkstore [install]
 # Each target is linked to a .tmp and renamed, so a viewer or capture running with the old one keeps it mapped
 CC            = @CC@
 MKDIR_P       = mkdir -p

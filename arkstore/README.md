@@ -152,7 +152,8 @@ next opened for writing.
 
 ## Building
 
-It isn't part of the default `make`. After `./configure`, build and install it from the top of the tree:
+`easybutton-build.sh` builds it, and the top-level `make install` builds and installs it with the rest of Arkime, so
+the packages have it. By hand, after `./configure`, from the top of the tree:
 
 ```bash
 make -C arkstore

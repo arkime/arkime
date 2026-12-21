@@ -56,7 +56,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4609 WISE --webconfig no longer sends or shows a kept secret when the url around it is edited, like a ? or # put before the @ or a [redacted] moved into the path, and its sources can't read or write the config includes files or the urlinfile/.hiddenconfig file
 ## Capture/Viewer
   - #4610 dbUrl can be a sqlite:// file, the cluster db for a single machine with no OpenSearch/Elasticsearch or Postgres, capture needs SQLite 3.35 or later at build time
-  - #4610 arkstore, a sessions database for a single host: sessionsDbUrl=arkstore:///dir with rootPlugins=arkstore.so, about a sixth of OpenSearch's disk, built with make -C arkstore, see arkstore/README.md
+  - #4610 arkstore, a sessions database for a single host: sessionsDbUrl=arkstore:///dir with rootPlugins=arkstore.so, about a sixth of OpenSearch's disk, built and installed with the rest of Arkime, see arkstore/README.md
   - #4610 arkstore/migrate.js moves sessions between OpenSearch/Elasticsearch and arkstore, and the cluster and users dbs between OpenSearch/Elasticsearch, SQLite and Postgres
   - #4610 With a SQLite or Postgres dbUrl the primary viewer deletes history and detections older than historyWeeks and detectionsWeeks, default 13, once a day, as db.pl expire does for OpenSearch/Elasticsearch
 ## Contrib

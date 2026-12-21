@@ -2816,7 +2816,7 @@ LOCAL int metric_percentiles(Ctx *ctx, const char *field, const CJ *spec, Bits *
         int any = rows ? si < nr && rows[si] && rows[si]->len : parent[si] != NULL;
         if (c && any && c->type != T_INT && c->type != T_DBL) return 0;
     }
-    VRun *runs = calloc(ctx->nsr ? ctx->nsr : 1, sizeof(VRun));
+    VRun *runs = calloc(ctx->nsr > 0 ? (size_t)ctx->nsr : 1, sizeof(VRun));
     uint64_t total = 0;
     for (int si = 0; field && si < ctx->nsr; si++) {
         Seg *sg = ctx->srs[si].s;
@@ -3273,8 +3273,10 @@ LOCAL void parse_order(const CJ *order, Order *o, const CJ *subs)
                 char *end = NULL;
                 double pct = strtod(dot + 1, &end);
                 const CJ *psub = cj_get(subs, name);
-                if (psub && *end == 0 && end != dot + 1 && metric_op(psub) && strcmp(metric_op(psub), "percentiles") == 0) {
-                    snprintf(o->keyBuf, sizeof(o->keyBuf), "%s[%.1f]", name, pct);
+                // a key too long for keyBuf names nothing, left as a bad key
+                int kn = psub && *end == 0 && end != dot + 1 && metric_op(psub) && strcmp(metric_op(psub), "percentiles") == 0 ?
+                         snprintf(o->keyBuf, sizeof(o->keyBuf), "%s[%.1f]", name, pct) : -1;
+                if (kn > 0 && (size_t)kn < sizeof(o->keyBuf)) {
                     o->orderKey = o->keyBuf;
                     sub = psub;
                 }
