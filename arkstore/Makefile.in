@@ -1,0 +1,66 @@
+# Not part of the default build, build it with make -C arkstore, install with make -C arkstore install
+# Each target is linked to a .tmp and renamed, so a viewer or capture running with the old one keeps it mapped
+CC            = @CC@
+MKDIR_P       = mkdir -p
+INSTALL       = @INSTALL@
+PLUGINDIR     = $(DESTDIR)@prefix@/plugins
+ARKSTOREDIR      = $(DESTDIR)@prefix@/arkstore
+BINDIR        = $(DESTDIR)@prefix@/bin
+NODE         ?= node
+
+INCLUDE_OTHER = -I../capture -I../capture/thirdparty \
+                @GLIB2_CFLAGS@
+
+# what configure found, arkstore needs both
+DB_CFLAGS     = $(shell pkg-config --cflags libzstd sqlite3 2>/dev/null) @ZSTD_CFLAGS@ @SQLITE_CFLAGS@
+# configure's zstd may have no -L of its own, capture gets one from glib
+DB_LIBS       = $(shell pkg-config --libs-only-L libzstd sqlite3 2>/dev/null) @ZSTD_LIBS@ @SQLITE_LIBS@
+CFLAGS_ARKSTORE  = -O2 -g -Wall -Wextra -D_GNU_SOURCE -fno-strict-aliasing -fPIC $(INCLUDE_OTHER) $(DB_CFLAGS)
+
+OBJS          = arkstore_json.o arkstore_write.o arkstore_seg.o arkstore_db.o arkstore_search.o
+
+NODE_INC      = $(shell $(NODE) -p "require('path').join(process.execPath, '../../include/node')")
+UNAME        := $(shell uname)
+ifeq ($(UNAME),Darwin)
+ADDON_LD      = -bundle -undefined dynamic_lookup
+else
+ADDON_LD      = -shared
+endif
+
+all: check arkstore.so arkstore.node arkstoretool
+
+check:
+	@if test -z "@SQLITE_LIBS@"; then echo "arkstore needs SQLite 3.35 or newer, install libsqlite3-dev or sqlite-devel and rerun configure"; exit 1; fi
+	@if test ! -f "$(NODE_INC)/node_api.h"; then echo "arkstore needs node's headers, none at '$(NODE_INC)', set NODE=/path/to/node"; exit 1; fi
+
+.PHONY: all check install clean
+
+%.o: %.c arkstore_int.h arkstore.h
+	$(CC) $(CFLAGS_ARKSTORE) -c -o $@ $<
+
+libarkstore.a: $(OBJS)
+	rm -f $@
+	ar rcs $@ $(OBJS)
+
+arkstore.so : arkstore.c libarkstore.a arkstore.h ../capture/arkime.h
+	$(CC) -pthread @SHARED_FLAGS@ $(EXTRA_CFLAGS) -o $@.tmp @CFLAGS@ $(CFLAGS_ARKSTORE) arkstore.c libarkstore.a $(DB_LIBS)
+	mv -f $@.tmp $@
+
+arkstore.node: arkstore_napi.c libarkstore.a arkstore.h
+	$(CC) $(CFLAGS_ARKSTORE) -I$(NODE_INC) $(ADDON_LD) -o $@.tmp arkstore_napi.c libarkstore.a $(DB_LIBS) @GLIB2_LIBS@
+	mv -f $@.tmp $@
+
+arkstoretool: arkstoretool.c libarkstore.a
+	$(CC) $(CFLAGS_ARKSTORE) -o $@.tmp arkstoretool.c libarkstore.a $(DB_LIBS) @GLIB2_LIBS@ -lpthread -lm
+	mv -f $@.tmp $@
+
+# capture's plugin with the others, the viewer's side and the migrate tool next to common, arkstoretool with the binaries
+install: all
+	$(MKDIR_P) "$(PLUGINDIR)" "$(ARKSTOREDIR)" "$(BINDIR)"
+	$(INSTALL) arkstore.so $(PLUGINDIR)
+	$(INSTALL) -m 644 arkstore.js arkstore.sessions.js README.md $(ARKSTOREDIR)
+	$(INSTALL) arkstore.node migrate.js $(ARKSTOREDIR)
+	$(INSTALL) arkstoretool $(BINDIR)
+
+distclean realclean clean:
+	rm -f *.o libarkstore.a arkstore.so arkstore.node arkstoretool

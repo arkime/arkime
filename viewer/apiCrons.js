@@ -55,6 +55,30 @@ class CronAPIs {
     HuntAPIs.processHuntJobs();
     Db.updateLocalShortcuts();
     DetectionAPIs.forward();
+    CronAPIs.#expireClusterRows();
+  }
+
+  // --------------------------------------------------------------------------
+  // Once a day the primary viewer deletes old history and detections from a SQLite or Postgres cluster db, which
+  // db.pl expire doesn't reach. historyWeeks and detectionsWeeks default to db.pl's 13, 0 keeps them all.
+  static #lastExpire = 0;
+  static async #expireClusterRows () {
+    // set before the await so a run that is slow isn't started twice, one that fails is tried again in an hour
+    if (Date.now() - CronAPIs.#lastExpire < 24 * 60 * 60 * 1000) { return; }
+    CronAPIs.#lastExpire = Date.now();
+    const weeks = (key) => {
+      const n = parseInt(Config.get(key, 13));
+      return Number.isFinite(n) ? Math.max(0, n) : 13;
+    };
+    try {
+      const out = await Db.expireClusterRows({ historyWeeks: weeks('historyWeeks'), detectionsWeeks: weeks('detectionsWeeks') });
+      if (out && (out.history || out.detections)) {
+        console.log(`Expired ${out.history} history and ${out.detections} detections rows`);
+      }
+    } catch (err) {
+      CronAPIs.#lastExpire = Date.now() - 23 * 60 * 60 * 1000;
+      console.log('ERROR - expiring old history and detections', util.inspect(err));
+    }
   }
 
   // --------------------------------------------------------------------------
@@ -702,7 +726,12 @@ class CronAPIs {
   }
 
   // --------------------------------------------------------------------------
+  // Runs outside any request that started it, so a client going away can't stop it
   static processCronQueries () {
+    return Db.outsideRequest(() => CronAPIs.#processCronQueries());
+  }
+
+  static #processCronQueries () {
     if (CronAPIs.#cronRunning) {
       console.log('CRON - processQueries already running', CronAPIs.#qlworking);
       return;

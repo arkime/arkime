@@ -5,6 +5,8 @@ use strict;
 # at startup. Sensors without host read their pinned hostname from es first.
 
 my $ini = "/tmp/arkime-esproxy-config-$$.ini";
+# The OpenSearch/Elasticsearch tests.pl --elasticsearch gives
+my $esUrl = $ENV{ELASTICSEARCH} || "http://127.0.0.1:9200";
 END { unlink $ini if $ini; }
 
 # tests.pl's [tee] sessionsDbUrl and dbPlugins aren't for these configs
@@ -12,7 +14,7 @@ delete $ENV{$_} for grep { /^ARKIME_(tee__|default__dbPlugins$)/ } keys %ENV;
 
 sub writeIni {
     my ($sensor, $es) = @_;
-    $es //= "http://127.0.0.1:9200";
+    $es //= $esUrl;
     open(my $f, '>', $ini) or die "can't write $ini";
     print $f "[default]\nelasticsearch=$es\nprefix=tests\nesProxyPort=17299\n\n[esproxy-sensors]\n$sensor\n";
     close($f);
@@ -91,7 +93,7 @@ sub runUntil {
 # won't change exits instead of never listening
 foreach my $test (
     ["notaurl", qr/invalid elasticsearch url/, "bad elasticsearch url"],
-    ["http://127.0.0.1:9200/esproxy-no-such-path", qr/status 400/, "es 4xx response"],
+    ["$esUrl/esproxy-no-such-path", qr/status 400/, "es 4xx response"],
 ) {
     my ($es, $re, $name) = @$test;
     writeIni("good=pass:x", $es);

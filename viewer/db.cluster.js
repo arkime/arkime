@@ -31,7 +31,11 @@ const SECONDS = 'epoch_second';
 const COLLECTION_OPTIONS = {
   stats: { typed: true, fields: STATS_FIELDS, es: { dateFormats: { currentTime: SECONDS } } },
   // ES maps the view object dynamically, text with a .keyword copy that has the whole value
-  history: { es: { dateFormats: { timestamp: SECONDS }, keywordFields: { 'view.name': 'view.name.keyword', 'view.expression': 'view.expression.keyword' } } },
+  // The SQL dbs index when and whose, which the history page sorts and filters by and expiry deletes by
+  history: {
+    fields: { timestamp: { type: 'long', indexed: 'sort' }, userId: { type: 'keyword', indexed: true } },
+    es: { dateFormats: { timestamp: SECONDS }, keywordFields: { 'view.name': 'view.name.keyword', 'view.expression': 'view.expression.keyword' } }
+  },
   files: {
     fields: {
       node: { type: 'keyword', indexed: true },
@@ -149,6 +153,28 @@ class DbClusterImpl {
       this.featherprint[key] = conn.collection(collName, options(collName));
     }
   }
+
+  /**
+   * Deletes the history and detections older than the weeks given, 0 keeps them all. Only SQLite and Postgres, which
+   * keep each in one table that nothing else expires; db.pl expire and ILM/ISM drop the weekly OpenSearch/Elasticsearch
+   * indices. A detection goes by when it was last raised, seen.updated, not its packets' time, so one raised from an old
+   * pcap is kept as long as a new one.
+   * @returns {object|undefined} history and detections, the rows deleted, undefined when the db isn't one of those
+   */
+  async expireOld ({ historyWeeks, detectionsWeeks, now = Date.now() }) {
+    if (this.#multiES || !DbClusterImpl.EXPIRE_DBS.has(this.#conn.dbName)) { return undefined; }
+    const week = 7 * 24 * 60 * 60 * 1000;
+    const out = { history: 0, detections: 0 };
+    if (historyWeeks > 0) {
+      out.history = await this.#history.deleteWhere({ timestamp: { $lt: Math.floor((now - historyWeeks * week) / 1000) } });
+    }
+    if (detectionsWeeks > 0) {
+      out.detections = await this.detections.deleteWhere({ 'seen.updated': { $lt: now - detectionsWeeks * week } });
+    }
+    return out;
+  }
+
+  static EXPIRE_DBS = new Set(['SQLite', 'Postgres']);
 
   // The index names the cluster db holds, every other index is a sessions or users one
   static INDEX_NAMES = ['files', 'stats', 'dstats', 'fields', 'sequence', 'hunts', 'queries', 'history', 'featherprint', 'detections'];

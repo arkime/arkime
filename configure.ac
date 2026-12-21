@@ -19,6 +19,7 @@ AC_CONFIG_FILES([
   capture/plugins/zeeklog/Makefile
   capture/plugins/mongodb/Makefile
   capture/plugins/mysqldb/Makefile
+  arkstore/Makefile
   capture/parsers/Makefile
   capture/detections/Makefile
   db/Makefile
@@ -700,6 +701,29 @@ AS_IF([test "x$with_libpq" != "xno"], [
 
 AC_SUBST([LIBPQ_CFLAGS])
 AC_SUBST([LIBPQ_LIBS])
+
+dnl Checks for SQLite, lets capture write its cluster db metadata to a SQLite dbUrl. Optional.
+AC_ARG_WITH([sqlite],
+  AS_HELP_STRING([--with-sqlite], [Write capture metadata to a SQLite dbUrl (requires SQLite 3.35 or newer)]))
+
+have_sqlite=no
+AS_IF([test "x$with_sqlite" != "xno"], [
+    PKG_CHECK_MODULES([SQLITE], [sqlite3 >= 3.35], [
+        AC_DEFINE([HAVE_SQLITE], [1], [Define to 1 if SQLite is available for a SQLite dbUrl.])
+        have_sqlite=yes
+        SQLITE_VERSION=`$PKG_CONFIG --modversion sqlite3`
+        AC_MSG_NOTICE([Found SQLite $SQLITE_VERSION, SQLite dbUrl enabled.])
+    ], [
+        AS_IF([test "x$with_sqlite" = "xyes"], [
+            AC_MSG_ERROR([SQLite 3.35 or newer was requested but not found via pkg-config. Install libsqlite3-dev or sqlite-devel.])
+        ], [
+            AC_MSG_WARN([SQLite 3.35 or newer not found via pkg-config, SQLite dbUrl disabled.])
+        ])
+    ])
+])
+
+AC_SUBST([SQLITE_CFLAGS])
+AC_SUBST([SQLITE_LIBS])
 
 dnl jemalloc
 AC_ARG_WITH(jemalloc,

@@ -63,6 +63,7 @@ LOCAL ArkimeStringHashStd_t    clusterDbSchemes;
 LOCAL const ArkimeClusterDb_t *clusterDb;
 void arkime_db_es_init(void);
 void arkime_db_pg_init(void);
+void arkime_db_sqlite_init(void);
 void arkime_db_tests_init(void); // db.tests.c, what a dryRun uses
 
 LOCAL patricia_tree_t  *ipTree4 = 0;
@@ -2931,7 +2932,7 @@ LOCAL void arkime_db_cluster_init()
     ArkimeString_t *str;
     HASH_FIND(s_, clusterDbSchemes, scheme, str);
     if (!str)
-        CONFIGEXIT("dbUrl scheme '%s' can't hold the cluster db, use Elasticsearch/OpenSearch, postgres:// or a rootPlugins scheme, or set sessionsDbUrl and dbUrl", scheme);
+        CONFIGEXIT("dbUrl scheme '%s' can't hold the cluster db, use Elasticsearch/OpenSearch, postgres://, sqlite:// or a rootPlugins scheme, or set sessionsDbUrl and dbUrl", scheme);
     clusterDb = ((ArkimeClusterDbInit)str->uw)(url);
     g_free(scheme);
     g_free(url);
@@ -2960,6 +2961,7 @@ void arkime_db_init()
     // A rootPlugins plugin may have registered schemes already
     arkime_db_es_init();
     arkime_db_pg_init();
+    arkime_db_sqlite_init();
     arkime_db_ch_init();
     arkime_db_tests_init();
 

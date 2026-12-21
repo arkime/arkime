@@ -294,6 +294,15 @@ jobs:
           if curl -fsS http://localhost:9200/ > /dev/null 2>&1; then echo "something answers on 9200, the run must have no OpenSearch/Elasticsearch"; exit 1; fi
           (cd tests ; CH=clickhouse://localhost:9100 PG=postgres://arkime@127.0.0.1:5433/arkimenoes G_SLICE=always-malloc ./tests_noes.sh --viewer)
 
+      - name: viewer test arkstore
+        if: ${{ matrix.viewertest == 'arkstore' }}
+        run: |
+          export PATH=/opt/arkime/bin:$PATH
+          make -C arkstore NODE=/opt/arkime/bin/node
+          npm run test:unit
+          if curl -fsS http://localhost:9200/ > /dev/null 2>&1; then echo "something answers on 9200, the run must have no OpenSearch/Elasticsearch"; exit 1; fi
+          (cd tests ; G_SLICE=always-malloc ./tests_arkstore.sh --viewer)
+
       - name: otherdb viewer test
         if: ${{ matrix.otherdbtest == 'true' }}
         run: |

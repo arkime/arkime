@@ -11,6 +11,7 @@
 const os = require('os');
 const fs = require('fs');
 const util = require('util');
+const { AsyncLocalStorage } = require('async_hooks');
 const async = require('async');
 const { Client } = require('@elastic/elasticsearch');
 const User = require('../common/user');
@@ -188,12 +189,12 @@ Db.initialize = async (info) => {
   const sessionsDbUrl = info.sessionsDbUrl || ArkimeConfig.sessionsDbUrls().join(',');
   const SessionsImpl = internals.multiES ? undefined : ArkimeDb.sessionsImpl(sessionsDbUrl);
   if (!internals.multiES && !SessionsImpl && !ArkimeConfig.isEsUrl(sessionsDbUrl)) {
-    console.log(`ERROR - the sessions db can't be '${sessionsDbUrl.split(':')[0]}', set sessionsDbUrl to OpenSearch/Elasticsearch, ClickHouse or a dbPlugins sessions scheme`);
+    console.log(`ERROR - the sessions db can't be '${sessionsDbUrl.split(':')[0]}', set sessionsDbUrl to OpenSearch/Elasticsearch, arkstore, ClickHouse or a dbPlugins sessions scheme`);
     process.exit(1);
   }
   if (SessionsImpl) {
     internals.sessionsImpl = new SessionsImpl({
-      ...info, sessionsDbUrl, prefix: internals.prefix, caTrustFile: internals.info.caTrustFile, insecure: insecure(sessionsDbUrl), fieldsMap: () => Config.getDBFieldsMap(), EsQuery
+      ...info, sessionsDbUrl, prefix: internals.prefix, caTrustFile: internals.info.caTrustFile, insecure: insecure(sessionsDbUrl), fieldsMap: () => Config.getDBFieldsMap(), EsQuery, requestSignal: Db.requestSignal
     });
   } else {
     internals.sessionsImpl = internals.esImpl;
@@ -253,7 +254,7 @@ Db.initialize = async (info) => {
   }
   // capture has to write to it too, from every sensor
   if (clusterDbUrl && !ArkimeUtil.dbHoldsCluster(clusterDbUrl)) {
-    console.log(`ERROR - dbUrl '${clusterDbUrl.split(':')[0]}' can't hold the cluster db, use Elasticsearch/OpenSearch, postgres:// or a dbPlugins cluster scheme, or set sessionsDbUrl and dbUrl`);
+    console.log(`ERROR - dbUrl '${clusterDbUrl.split(':')[0]}' can't hold the cluster db, use Elasticsearch/OpenSearch, postgres://, sqlite:// or a dbPlugins cluster scheme, or set sessionsDbUrl and dbUrl`);
     process.exit(1);
   }
   const esConn = ArkimeUtil.dbConnect(undefined, { client: internals.client7, multiES: internals.multiES });
@@ -262,6 +263,7 @@ Db.initialize = async (info) => {
     ? esConn
     : ArkimeUtil.dbConnect(clusterDbUrl, {
       prefix: internals.clusterPrefix,
+      cluster: true,
       insecure: insecure(clusterDbUrl),
       caTrustFile: info.caTrustFile,
       requestTimeout: info.requestTimeout,
@@ -736,7 +738,8 @@ Db.indexNow = async (index, id, doc) => {
   if (internals.sessionsImpl.writeSessions && /sessions[23]-/.test(index)) {
     const session = { ...doc, index: fixIndex(index), _id: id };
     addAllTokens(session, tokenFields(Object.keys(Config.getDBFieldsMap() ?? {})));
-    return internals.sessionsImpl.writeSessions([session]);
+    // searchable when it returns, like the refresh below
+    return internals.sessionsImpl.writeSessions([session], { refresh: true });
   }
   return internals.client7.index({
     index: fixIndex(index), body: doc, id, refresh: true
@@ -873,6 +876,22 @@ Db.searchScrollIterator = async function* (index, query, options) {
   const impl = isSessionsIndex(index) ? internals.sessionsImpl : internals.esImpl;
   yield * impl.searchScrollIterator(index, query, options);
 };
+
+// The AbortSignal of the viewer request being served, aborted when its client goes away before the response is
+// done. A sessions db that can stop a search reads it with Db.requestSignal(), see Db.abortOnClose.
+const requestSignals = new AsyncLocalStorage();
+Db.requestSignal = () => requestSignals.getStore();
+
+// Middleware giving each request its AbortSignal
+Db.abortOnClose = (req, res, next) => {
+  const ac = new AbortController();
+  res.once('close', () => { if (!res.writableFinished) { ac.abort(); } });
+  requestSignals.run(ac.signal, next);
+};
+
+// Runs fn, and everything it starts, outside the request being served, so background work a handler kicks off
+// (hunts, periodic queries) isn't stopped when that request's client goes away
+Db.outsideRequest = (fn) => requestSignals.exit(fn);
 
 Db.searchSessions = function (index, query, options, cb) {
   if (cb === undefined) {
@@ -1163,7 +1182,8 @@ Db.updateSession = async (index, id, doc) => {
 
 Db.close = async () => {
   User.close();
-  internals.sessionsImpl.close();
+  // a sessions db that buffers writes (arkstore) writes them here
+  await internals.sessionsImpl?.close?.();
   await ArkimeUtil.dbCloseAll();
   return internals.client7.close();
 };
@@ -1291,6 +1311,10 @@ Db.deleteHistory = async (id, cluster) => {
 };
 Db.deleteAllHistory = async () => {
   return internals.clusterImpl.deleteAllHistory();
+};
+// Old history and detections on a SQLite or Postgres cluster db, undefined on the others
+Db.expireClusterRows = async (options) => {
+  return internals.clusterImpl.expireOld(options);
 };
 
 // Hunt DB interactions
@@ -1667,7 +1691,10 @@ async function dbHealth () {
       return `${impl.dbName} down`;
     }
   }));
+  // no ES cluster to be named after, so a prefix of its own names it, otherwise the host, these dbs are on one
+  const prefixName = internals.prefix.replace(/_$/, '');
   return {
+    cluster_name: !prefixName || prefixName === 'arkime' ? os.hostname().split('.')[0] : prefixName,
     status: up ? 'green' : 'red',
     db: [...new Set(list.map(e => e.impl.dbName))].join('+'),
     version: versions.join(' / '),

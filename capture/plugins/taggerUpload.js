@@ -80,7 +80,7 @@ function clusterCollection (urls, prefix) {
   if (!ArkimeUtil.dbHoldsCluster(urls[0])) {
     help(`ERROR - '${urls[0].split(':')[0]}' can't hold the tagger table, a dbPlugins scheme needs -c <config> or --dbPlugins <module>`);
   }
-  const conn = ArkimeDb.connect(urls.join(','), { prefix: ArkimeUtil.formatPrefix(prefix), insecure: ArkimeConfig.isInsecure([urls]) });
+  const conn = ArkimeDb.connect(urls.join(','), { prefix: ArkimeUtil.formatPrefix(prefix), cluster: true, insecure: ArkimeConfig.isInsecure([urls]) });
   return conn.collection('tagger');
 }
 

@@ -18,13 +18,24 @@ describe('EsQuery', () => {
     assert.deepEqual(EsQuery.parse({ terms: { 'source.ip': { index: 'lookups', id: 'x', path: 'ip' } } }),
       { field: 'source.ip', op: 'lookup', value: { index: 'lookups', id: 'x', path: 'ip' } });
     assert.deepEqual(EsQuery.parse({ range: { lastPacket: { gte: 1, lt: 5 } } }), { field: 'lastPacket', op: 'range', value: [['gte', 1], ['lt', 5]] });
-    assert.deepEqual(EsQuery.parse({ range: { lastPacket: {} } }), { all: true });
+    // with no ends ES matches the docs that have the field
+    assert.deepEqual(EsQuery.parse({ range: { lastPacket: {} } }), { field: 'lastPacket', op: 'exists' });
+    assert.deepEqual(EsQuery.parse({ range: { lastPacket: { from: 1, to: 5, include_upper: false } } }), { field: 'lastPacket', op: 'range', value: [['gte', 1], ['lt', 5]] });
+    assert.throws(() => EsQuery.parse({ range: { lastPacket: { gte: 1, lteq: 5 } } }), /range lteq/);
+    assert.throws(() => EsQuery.parse({ range: { lastPacket: { gte: 1, time_zone: '+01:00' } } }), /time_zone/);
     assert.deepEqual(EsQuery.parse({ exists: { field: 'tags' } }), { field: 'tags', op: 'exists' });
     assert.deepEqual(EsQuery.parse({ wildcard: { 'host.http': { value: 'a*' } } }), { field: 'host.http', op: 'wildcard', value: 'a*' });
     assert.deepEqual(EsQuery.parse({ match_phrase: { 'http.uriTokens': { query: 'a b' } } }), { field: 'http.uriTokens', op: 'phrase', value: 'a b' });
     assert.deepEqual(EsQuery.parse({ ids: { values: ['x'] } }), { field: 'id', op: 'in', value: ['x'] });
     assert.deepEqual(EsQuery.parse(undefined), { all: true });
     assert.deepEqual(EsQuery.parse({ match_all: {} }), { all: true });
+  });
+
+  test('a date with no zone is UTC, like ES', () => {
+    assert.equal(EsQuery.parseDate('2026-01-01T00:00:00'), Date.UTC(2026, 0, 1));
+    assert.equal(EsQuery.parseDate('2026-01-01 00:00'), Date.UTC(2026, 0, 1));
+    assert.equal(EsQuery.parseDate('2026-01-01T00:00:00+01:00'), Date.UTC(2025, 11, 31, 23));
+    assert.equal(EsQuery.dateBound('gte', '2026-01-01T00:00:00'), Date.UTC(2026, 0, 1));
   });
 
   test('bool', () => {
@@ -40,6 +51,11 @@ describe('EsQuery', () => {
     assert.deepEqual(EsQuery.parse({ bool: { filter: a, should: [b], minimum_should_match: 1 } }), { and: [A, { or: [B] }] });
     assert.deepEqual(EsQuery.parse({ bool: {} }), { all: true });
     assert.throws(() => EsQuery.parse({ bool: { should: [a, b], minimum_should_match: 2 } }), /minimum_should_match/);
+    // a percent or a negative count of the should clauses, anything else refused rather than dropping them
+    assert.deepEqual(EsQuery.parse({ bool: { filter: a, should: [b, b], minimum_should_match: '50%' } }), { and: [A, { or: [B, B] }] });
+    assert.deepEqual(EsQuery.parse({ bool: { filter: a, should: [b, b], minimum_should_match: '-1' } }), { and: [A, { or: [B, B] }] });
+    assert.deepEqual(EsQuery.parse({ bool: { filter: a, should: [b], minimum_should_match: '0%' } }), A);
+    assert.throws(() => EsQuery.parse({ bool: { should: [a, b], minimum_should_match: '3<90%' } }), /minimum_should_match/);
     assert.throws(() => EsQuery.parse({ nested: {} }, { unsupported: (f) => new Error(`no ${f}`) }), /no nested queries/);
   });
 
