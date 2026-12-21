@@ -261,13 +261,15 @@ ${Config.arkimeWebURL()}hunt
     const now = Math.floor(Date.now() / 1000);
 
     if ((now - hunt.lastUpdated) >= 2) { // only update every 2 seconds
+      // Claim the slot before awaiting: every node's sessions run at once and
+      // would all pass the check above, then collide updating the hunt doc
+      hunt.lastUpdated = now;
       try {
         const huntDoc = await Db.getHunt(huntId);
 
         if (!huntDoc) { return 'undefined'; }
 
         hunt.status = huntDoc.status;
-        hunt.lastUpdated = now;
         hunt.searchedSessions = searchedSessions || hunt.searchedSessions;
         // Retried sessions are older than where the hunt got to
         if (!hunt.retrying) { hunt.lastPacketTime = lastPacketTime; }
