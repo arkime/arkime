@@ -3340,6 +3340,7 @@
       "missingExpParam": "exp parameeter puudub",
       "sessionNotFound": "Seanssi ei leitud",
       "noTagsSpecified": "Silte pole määratud",
+      "tooManyTags": "Korraga saab lisada või eemaldada kuni 1000 silti",
       "noSessionsToAddTags": "Pole seansside, millele silte lisada",
       "tagsAdded": "Sildid edukalt lisatud",
       "noSessionsToRemoveTags": "Pole seansside, millelt silte eemaldada",

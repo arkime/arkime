@@ -691,7 +691,8 @@ my ($cmd) = @_;
 
     # With ClickHouse or dbPlugins sessions esProxy also tees the bulked sessions to their teech_ prefix
     if ($ArkimeTest::sessionsDbNonES) {
-        $ENV{ARKIME_tee__sessionsDbUrl} = $ArkimeTest::sessionsDbUrl;
+        # ARKIME_TEST_TEE2 is a second sessions db the tee also writes, [tee] sessionsDbUrl as a list
+        $ENV{ARKIME_tee__sessionsDbUrl} = $ArkimeTest::sessionsDbUrl . ($ENV{ARKIME_TEST_TEE2} ? ";$ENV{ARKIME_TEST_TEE2}" : "");
         $ENV{ARKIME_tee__prefix} = "teech";
     }
 
@@ -732,6 +733,9 @@ my ($cmd) = @_;
             step("Wiping the $sessionsDbUrl sessions");
             ArkimeTest::sessionsHelper("wipe", "tests_") or die "Couldn't wipe the sessions at $sessionsDbUrl\n";
             ArkimeTest::sessionsHelper("wipe", "teech_") or die "Couldn't wipe the tee sessions at $sessionsDbUrl\n";
+        }
+        if ($ArkimeTest::sessionsDbNonES && $ENV{ARKIME_TEST_TEE2}) {
+            ArkimeTest::tee2Helper("wipe", "teech_") or die "Couldn't wipe the tee sessions at $ENV{ARKIME_TEST_TEE2}\n";
         }
 
         step("Loading tagger");

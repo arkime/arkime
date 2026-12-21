@@ -55,8 +55,19 @@ typedef struct CJ {
 } CJ;
 
 CJ         *cj_parse(Arena *a, const char *s, size_t len, const char **err);
+// at most maxNodes values, objects and arrays included, so one line can't use memory far past its own size
+CJ         *cj_parse_max(Arena *a, const char *s, size_t len, const char **err, uint64_t maxNodes);
+// what an ingested doc may hold, buf_add_doc's limits (262,144 values, 10,000 fields) with room for objects and arrays
+#define INGEST_MAX_NODES 600000
 CJ         *cj_get(const CJ *o, const char *key);
 const char *cj_str(const CJ *v, const char *def);
+// Keyed SipHash-1-3, seeded at load, for every hash table keyed by stored values or field names: those come from
+// monitored traffic and sensors, which could otherwise pick keys that all collide
+uint64_t    ark_hash(const void *p, size_t len);
+guint       ark_str_hash(gconstpointer s);
+guint       ark_bytes_hash(gconstpointer bytes);
+// a string with a NUL inside, which every C string use would cut short
+static inline int cj_has_nul(const CJ *v) { return v && v->type == CJ_STR && v->len && memchr(v->s, 0, v->len) != NULL; }
 int64_t     cj_int(const CJ *v, int64_t def);
 double      cj_num(const CJ *v, double def);
 

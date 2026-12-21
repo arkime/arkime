@@ -1,5 +1,5 @@
 # ESProxy
-use Test::More tests => 461;
+use Test::More tests => 463;
 use ArkimeTest;
 use Cwd;
 use URI::Escape;
@@ -1222,7 +1222,7 @@ foreach my $test (
 
 # [tee] sessionsDbUrl, tests.pl points it at the teech_ prefix of the ClickHouse or dbPlugins sessions db
 SKIP: {
-    skip "sessions tee only with ClickHouse or dbPlugins sessions", 8 if (!$ArkimeTest::sessionsDbNonES);
+    skip "sessions tee only with ClickHouse or dbPlugins sessions", 10 if (!$ArkimeTest::sessionsDbNonES);
     # The teed docs whose _id is in ids, or with a tag, sorted by _id
     my $teeDocs;
     if ($ArkimeTest::sessionsDbCH) {
@@ -1277,6 +1277,17 @@ SKIP: {
     waitUntil(sub { $docs = $teeDocs->(["tee-other", "tee-own"]); ($docs->[1]{huntId} // [])->[0]; });
     is_deeply ($docs->[1]{huntId}, ["tee-hunt"], "hunt update teed to the sensor's own session");
     is_deeply ($docs->[0]{huntId} // [], [], "hunt update not teed to another host's session");
+
+    # A second [tee] sessionsDbUrl, tests.pl lists ARKIME_TEST_TEE2 after the first, gets the same sessions and hunts
+    SKIP: {
+        skip "no second sessions tee", 2 if (!$ENV{ARKIME_TEST_TEE2});
+        my $tee2Docs;
+        waitUntil(sub { $tee2Docs = ArkimeTest::tee2HelperJson("find", "teech_sessions3-*", to_json({_id => {'$in' => ["tee-own", "tee-other"]}})) // []; @$tee2Docs == 2 && ($tee2Docs->[1]{huntId} // [])->[0]; });
+        is_deeply ([map { [$_->{_id}, $_->{index}, $_->{node}] } @$tee2Docs], [["tee-other", "teech_sessions3-240101", "esproxyhost"], ["tee-own", "teech_sessions3-240101", "test"]],
+                   "second sessions tee has both sensors' sessions");
+        is_deeply ([map { $_->{huntId} // [] } @$tee2Docs], [[], ["tee-hunt"]], "second sessions tee has the hunt update");
+        ArkimeTest::tee2Helper("wipe", "teech_");
+    }
 
     esPost("/tests_sessions3-240101/_delete_by_query?refresh=true", '{"query":{"bool":{"should":[{"ids":{"values":["tee-own","tee-other"]}},{"term":{"tags":"tee-noid"}}]}}}');
     if ($ArkimeTest::sessionsDbCH) {

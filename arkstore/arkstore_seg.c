@@ -262,6 +262,14 @@ Seg *seg_open(const char *dir, const char *name, int *notSeg, char **err)
         return NULL;
     }
 
+    // rows is a uint32 everywhere it's used, and rows + 1 / rows + 63 must not wrap: a footer past that is damaged
+    int64_t footRows = cj_int(cj_get(foot, "rows"), 0);
+    if (footRows < 0 || footRows > INT32_MAX) {
+        munmap(map, size);
+        arena_free(&a);
+        *err = arkstore_strerr("%s footer: rows %lld is out of range", path, (long long)footRows);
+        return NULL;
+    }
     Seg *s = calloc(1, sizeof(Seg));
     s->name = strdup(name);
     s->path = strdup(path);
@@ -276,7 +284,7 @@ Seg *seg_open(const char *dir, const char *name, int *notSeg, char **err)
     CJ *cols = cj_get(foot, "cols");
     s->ncols = cols ? cols->len : 0;
     s->cols = calloc(s->ncols ? s->ncols : 1, sizeof(Col));
-    s->colByName = g_hash_table_new(g_str_hash, g_str_equal);
+    s->colByName = g_hash_table_new(ark_str_hash, g_str_equal);
     int i = 0;
     const char *bad = NULL;
     for (CJ *c = cols ? cols->child : NULL; c && !bad; c = c->next, i++) {
@@ -346,8 +354,9 @@ void seg_save_sum(Seg *s, Col *c, double sum)
         __atomic_store_n(&c->hasSum, 1, __ATOMIC_RELEASE);
         char path[4200];
         snprintf(path, sizeof(path), "%s.sum", s->path);
-        // appended as one write, another process appending the same line twice does no harm
-        int fd = open(path, O_WRONLY | O_CREAT | O_APPEND, 0644);
+        // appended as one write, another process appending the same line twice does no harm. Never through a link,
+        // and a name that would split a line isn't saved (seg_read_sums reads name<TAB>sum lines)
+        int fd = strpbrk(c->name, "\t\n") ? -1 : open(path, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0660);
         if (fd >= 0) {
             char line[1024];
             int n = snprintf(line, sizeof(line), "%s\t%.17g\n", c->name, sum);
@@ -570,7 +579,8 @@ int seg_load_dict(Seg *s, Col *c)
                 uint8_t *p = dir, *end = dir + c->dRaw;
                 memcpy(&c->nblocks, p, 4);
                 p += 4;
-                if (c->nblocks > (c->dRaw - 4) / 20 || c->nblocks != (c->ndict + KBLOCK - 1) / KBLOCK) c->nblocks = 0, ok = 0;
+                // in 64 bits: an ndict near 2^32 would wrap the expected count to 0 and pass with no blocks
+                if (c->nblocks > (c->dRaw - 4) / 20 || (uint64_t)c->nblocks != ((uint64_t)c->ndict + KBLOCK - 1) / KBLOCK) c->nblocks = 0, ok = 0;
                 c->blocks = calloc(c->nblocks ? c->nblocks : 1, sizeof(KBlock));
                 for (uint32_t b = 0; b < c->nblocks; b++) {
                     KBlock *kb = &c->blocks[b];
@@ -805,9 +815,15 @@ void col_write_value(Seg *s, Col *c, uint32_t code, CBuf *b)
         break;
     }
     case T_RAW: {
+        // written again from its parse, not copied: a fragment from a damaged or planted segment that isn't one JSON
+        // value would otherwise become part of the answer's JSON, or a line of its own in an export's bulk
         uint32_t len;
         const char *k = col_kw(s, c, code, &len);
-        cb_putn(b, k, len);
+        Arena a = {0};
+        CJ *v = k ? cj_parse(&a, k, len, NULL) : NULL;
+        if (v) cb_cj(b, v);
+        else cb_puts(b, "null");
+        arena_free(&a);
         break;
     }
     case T_INT:

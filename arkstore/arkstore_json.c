@@ -6,6 +6,74 @@
  */
 #include "arkstore_int.h"
 #include <math.h>
+#include <unistd.h>
+#include <time.h>
+#ifdef __APPLE__
+#include <sys/random.h>
+#endif
+
+/******************************************************************************/
+// Keyed hashing
+/******************************************************************************/
+LOCAL uint64_t hashKey[2];
+
+__attribute__((constructor)) LOCAL void hash_seed(void)
+{
+    if (getentropy(hashKey, sizeof(hashKey)) != 0) {
+        // no entropy source: still differs per process, which is what keeps precomputed collisions out
+        struct timespec ts;
+        clock_gettime(CLOCK_REALTIME, &ts);
+        hashKey[0] = ((uint64_t)ts.tv_sec << 32) ^ (uint64_t)ts.tv_nsec ^ ((uint64_t)getpid() << 16);
+        hashKey[1] = (uint64_t)(uintptr_t)&ts ^ (uint64_t)(uintptr_t)hashKey ^ 0x9e3779b97f4a7c15ULL;
+    }
+}
+
+#define ROTL64(x, b) (uint64_t)(((x) << (b)) | ((x) >> (64 - (b))))
+#define SIPROUND                                                                        \
+    do {                                                                                \
+        v0 += v1; v1 = ROTL64(v1, 13); v1 ^= v0; v0 = ROTL64(v0, 32);                    \
+        v2 += v3; v3 = ROTL64(v3, 16); v3 ^= v2;                                        \
+        v0 += v3; v3 = ROTL64(v3, 21); v3 ^= v0;                                        \
+        v2 += v1; v1 = ROTL64(v1, 17); v1 ^= v2; v2 = ROTL64(v2, 32);                    \
+    } while (0)
+
+uint64_t ark_hash(const void *in, size_t len)
+{
+    uint64_t v0 = 0x736f6d6570736575ULL ^ hashKey[0], v1 = 0x646f72616e646f6dULL ^ hashKey[1];
+    uint64_t v2 = 0x6c7967656e657261ULL ^ hashKey[0], v3 = 0x7465646279746573ULL ^ hashKey[1];
+    const uint8_t *p = in;
+    const uint8_t *end = p + (len & ~(size_t)7);
+    for (; p != end; p += 8) {
+        uint64_t m;
+        memcpy(&m, p, 8);
+        v3 ^= m;
+        SIPROUND;
+        v0 ^= m;
+    }
+    uint64_t b = (uint64_t)len << 56;
+    for (size_t i = 0; i < (len & 7); i++)
+        b |= (uint64_t)p[i] << (8 * i);
+    v3 ^= b;
+    SIPROUND;
+    v0 ^= b;
+    v2 ^= 0xff;
+    SIPROUND;
+    SIPROUND;
+    SIPROUND;
+    return v0 ^ v1 ^ v2 ^ v3;
+}
+
+guint ark_str_hash(gconstpointer s)
+{
+    return (guint)ark_hash(s, strlen(s));
+}
+
+guint ark_bytes_hash(gconstpointer bytes)
+{
+    gsize n;
+    const void *d = g_bytes_get_data((GBytes *)bytes, &n);
+    return (guint)ark_hash(d, n);
+}
 
 /******************************************************************************/
 // Arena
@@ -58,6 +126,8 @@ typedef struct {
     Arena      *a;
     const char *err;
     int         depth;
+    uint64_t    nodes;
+    uint64_t    maxNodes;   // 0 for no limit
 } JP;
 
 // a double as int64, held to its range, NaN as 0
@@ -163,6 +233,7 @@ LOCAL CJ *jp_value(JP *jp)
 {
     jp_ws(jp);
     if (jp->p >= jp->end) { jp->err = "unexpected end"; return NULL; }
+    if (jp->maxNodes && ++jp->nodes > jp->maxNodes) { jp->err = "too many values"; return NULL; }
     CJ *v = arena_alloc(jp->a, sizeof(CJ));
     memset(v, 0, sizeof(*v));
     char c = *jp->p;
@@ -255,7 +326,12 @@ LOCAL CJ *jp_value(JP *jp)
 /******************************************************************************/
 CJ *cj_parse(Arena *a, const char *s, size_t len, const char **err)
 {
-    JP jp = {s, s + len, a, NULL, 0};
+    return cj_parse_max(a, s, len, err, 0);
+}
+
+CJ *cj_parse_max(Arena *a, const char *s, size_t len, const char **err, uint64_t maxNodes)
+{
+    JP jp = {s, s + len, a, NULL, 0, 0, maxNodes};
     CJ *v = jp_value(&jp);
     if (v) {
         jp_ws(&jp);

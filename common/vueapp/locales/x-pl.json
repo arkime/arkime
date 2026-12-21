@@ -3341,6 +3341,7 @@
       "missingExpParam": "Issingmay expway arameterpay",
       "sessionNotFound": "Essionsay otnay oundfay",
       "noTagsSpecified": "Onay agstay ecifiedspay",
+      "tooManyTags": "Atway ostmay 1,000 agstay ancay ebay addedway orway emovedray atway onceway",
       "noSessionsToAddTags": "Onay essionssay otay addway agstay otay",
       "tagsAdded": "Agstay addedway uccessfullysay",
       "noSessionsToRemoveTags": "Onay essionssay otay emoveray agstay omfray",

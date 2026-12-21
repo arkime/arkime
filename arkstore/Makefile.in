@@ -4,8 +4,11 @@ CC            = @CC@
 MKDIR_P       = mkdir -p
 INSTALL       = @INSTALL@
 PLUGINDIR     = $(DESTDIR)@prefix@/plugins
-ARKSTOREDIR      = $(DESTDIR)@prefix@/arkstore
+COMMONDIR     = $(DESTDIR)@prefix@/common
+DBDIR         = $(DESTDIR)@prefix@/db
 BINDIR        = $(DESTDIR)@prefix@/bin
+# Where 7.0.0-rc3 and earlier snapshots installed the node files, left free for a data directory
+OLDDIR        = $(DESTDIR)@prefix@/arkstore
 NODE         ?= node
 
 INCLUDE_OTHER = -I../capture -I../capture/thirdparty \
@@ -56,11 +59,14 @@ arkstoretool: arkstoretool.c libarkstore.a
 
 # capture's plugin with the others, the viewer's side and the migrate tool next to common, arkstoretool with the binaries
 install: all
-	$(MKDIR_P) "$(PLUGINDIR)" "$(ARKSTOREDIR)" "$(BINDIR)"
+	$(MKDIR_P) "$(PLUGINDIR)" "$(COMMONDIR)" "$(DBDIR)" "$(BINDIR)"
 	$(INSTALL) arkstore.so $(PLUGINDIR)
-	$(INSTALL) -m 644 arkstore.js arkstore.sessions.js README.md $(ARKSTOREDIR)
-	$(INSTALL) arkstore.node migrate.js $(ARKSTOREDIR)
+	$(INSTALL) -m 644 arkstore.js arkstore.sessions.js $(COMMONDIR)
+	$(INSTALL) arkstore.node $(COMMONDIR)
+	$(INSTALL) migrate.js $(DBDIR)
 	$(INSTALL) arkstoretool $(BINDIR)
+	rm -f $(OLDDIR)/arkstore.js $(OLDDIR)/arkstore.sessions.js $(OLDDIR)/arkstore.node $(OLDDIR)/migrate.js $(OLDDIR)/README.md
+	rmdir $(OLDDIR) 2>/dev/null || true
 
 distclean realclean clean:
 	rm -f *.o libarkstore.a arkstore.so arkstore.node arkstoretool

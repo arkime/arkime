@@ -66,18 +66,43 @@ class CronAPIs {
     // set before the await so a run that is slow isn't started twice, one that fails is tried again in an hour
     if (Date.now() - CronAPIs.#lastExpire < 24 * 60 * 60 * 1000) { return; }
     CronAPIs.#lastExpire = Date.now();
-    const weeks = (key) => {
-      const n = parseInt(Config.get(key, 13));
+    const weeks = (value) => {
+      const n = parseInt(value);
       return Number.isFinite(n) ? Math.max(0, n) : 13;
     };
     try {
-      const out = await Db.expireClusterRows({ historyWeeks: weeks('historyWeeks'), detectionsWeeks: weeks('detectionsWeeks') });
+      // one setting a line, release/checkSettingsPage.pl finds them
+      const historyWeeks = weeks(Config.get('historyWeeks', 13));
+      const detectionsWeeks = weeks(Config.get('detectionsWeeks', 13));
+      const out = await Db.expireClusterRows({ historyWeeks, detectionsWeeks });
       if (out && (out.history || out.detections)) {
         console.log(`Expired ${out.history} history and ${out.detections} detections rows`);
       }
     } catch (err) {
       CronAPIs.#lastExpire = Date.now() - 23 * 60 * 60 * 1000;
       console.log('ERROR - expiring old history and detections', util.inspect(err));
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // Once an hour every viewer with an arkstore sessionsDbUrl deletes its sessions indices whose newest session is older
+  // than arkstoreExpireDays, 365 by default, a fraction for hourly indices, -1 keeps them all. It doesn't wait for
+  // cronQueries: a single host often has no primary viewer, and viewers sharing a store that race for an index are fine.
+  // OpenSearch/Elasticsearch has db.pl expire for that.
+  static #expiringSessions = false;
+  static async #expireSessions () {
+    const days = parseFloat(Config.get('arkstoreExpireDays', 365));
+    if (!(days > 0) || CronAPIs.#expiringSessions) { return; }
+    CronAPIs.#expiringSessions = true;
+    try {
+      const deleted = await Db.expireSessions({ days });
+      if (deleted?.length) {
+        console.log(`Expired ${deleted.length} sessions indices older than ${days} days: ${deleted.join(', ')}`);
+      }
+    } catch (err) {
+      console.log('ERROR - expiring old sessions', util.inspect(err));
+    } finally {
+      CronAPIs.#expiringSessions = false;
     }
   }
 
@@ -98,6 +123,9 @@ class CronAPIs {
 
   // --------------------------------------------------------------------------
   static async initialize (options) {
+    setTimeout(CronAPIs.#expireSessions, 60 * 1000);
+    setInterval(CronAPIs.#expireSessions, 60 * 60 * 1000);
+
     if (Config.get('cronQueries') === 'auto') {
       setTimeout(CronAPIs.#updatePrimaryViewer, 1000, false);
       setInterval(CronAPIs.#updatePrimaryViewer, 45 * 1000, false);

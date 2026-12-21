@@ -298,7 +298,7 @@ jobs:
         if: ${{ matrix.viewertest == 'arkstore' }}
         run: |
           export PATH=/opt/arkime/bin:$PATH
-          ls -l /opt/arkime/plugins/arkstore.so /opt/arkime/arkstore/arkstore.node /opt/arkime/bin/arkstoretool
+          ls -l /opt/arkime/plugins/arkstore.so /opt/arkime/common/arkstore.js /opt/arkime/common/arkstore.node /opt/arkime/db/migrate.js /opt/arkime/bin/arkstoretool
           npm run test:unit
           if curl -fsS http://localhost:9200/ > /dev/null 2>&1; then echo "something answers on 9200, the run must have no OpenSearch/Elasticsearch"; exit 1; fi
           (cd tests ; G_SLICE=always-malloc ./tests_arkstore.sh --viewer)

@@ -50,7 +50,21 @@ $ArkimeTest::sessionsDbCH = $ArkimeTest::sessionsDbUrl =~ m{^(clickhouses?|chttp
 sub sessionsHelper {
     my (@args) = @_;
     die "ARKIME_TEST_SESSIONS_HELPER isn't set for sessionsDbUrl $ArkimeTest::sessionsDbUrl\n" if (!$ENV{ARKIME_TEST_SESSIONS_HELPER});
-    open(my $fh, '-|', 'node', $ENV{ARKIME_TEST_SESSIONS_HELPER}, $ArkimeTest::sessionsDbUrl, @args) or return 0;
+    return sessionsHelperAt($ENV{ARKIME_TEST_SESSIONS_HELPER}, $ArkimeTest::sessionsDbUrl, @args);
+}
+
+# ARKIME_TEST_TEE2, the arkstore esProxy's [tee] sessionsDbUrl lists second
+sub tee2Helper {
+    return sessionsHelperAt("../arkstore/testSessions.mjs", $ENV{ARKIME_TEST_TEE2}, @_);
+}
+
+sub tee2HelperJson {
+    return sessionsHelperJsonAt("../arkstore/testSessions.mjs", $ENV{ARKIME_TEST_TEE2}, @_);
+}
+
+sub sessionsHelperAt {
+    my ($helper, $url, @args) = @_;
+    open(my $fh, '-|', 'node', $helper, $url, @args) or return 0;
     my $out = do { local $/; <$fh> };
     close($fh);
     diag $out if ($? != 0);
@@ -60,7 +74,12 @@ sub sessionsHelper {
 # The sessions helper's json output, undef when it fails
 sub sessionsHelperJson {
     my (@args) = @_;
-    open(my $fh, '-|', 'node', $ENV{ARKIME_TEST_SESSIONS_HELPER}, $ArkimeTest::sessionsDbUrl, @args) or return undef;
+    return sessionsHelperJsonAt($ENV{ARKIME_TEST_SESSIONS_HELPER}, $ArkimeTest::sessionsDbUrl, @args);
+}
+
+sub sessionsHelperJsonAt {
+    my ($helper, $url, @args) = @_;
+    open(my $fh, '-|', 'node', $helper, $url, @args) or return undef;
     my $out = do { local $/; <$fh> };
     close($fh);
     if ($? != 0) { diag $out; return undef; }

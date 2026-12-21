@@ -3785,6 +3785,10 @@ class SessionAPIs {
     if (tags.length === 0) {
       return res.serverError(200, 'No tags specified', 'api.sessions.noTagsSpecified');
     }
+    // arkstore refuses an update of more, and a session's own update failing is only logged
+    if (tags.length > 1000) {
+      return res.serverError(400, 'At most 1,000 tags can be added or removed at once', 'api.sessions.tooManyTags');
+    }
 
     if (req.body.ids) {
       const ids = ViewerUtils.queryValueToArray(req.body.ids);
@@ -3856,6 +3860,10 @@ class SessionAPIs {
 
     if (tags.length === 0) {
       return res.serverError(200, 'No tags specified', 'api.sessions.noTagsSpecified');
+    }
+    // arkstore refuses an update of more, and a session's own update failing is only logged
+    if (tags.length > 1000) {
+      return res.serverError(400, 'At most 1,000 tags can be added or removed at once', 'api.sessions.tooManyTags');
     }
 
     if (req.body.ids) {

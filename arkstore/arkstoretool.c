@@ -203,7 +203,7 @@ LOCAL void cmd_info(ArkstoreDb *db, const char *index)
         exit(1);
     }
     // bytes per column name over all segments
-    GHashTable *bytes = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    GHashTable *bytes = g_hash_table_new_full(ark_str_hash, g_str_equal, g_free, g_free);
     uint64_t rows = 0, total = 0;
     for (guint i = 0; i < segs->len; i++) {
         Seg *s = g_ptr_array_index(segs, i);

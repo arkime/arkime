@@ -20,7 +20,7 @@ Buf *buf_new(const char *index)
 {
     Buf *b = calloc(1, sizeof(Buf));
     b->index = strdup(index);
-    b->cols = g_hash_table_new(g_str_hash, g_str_equal);
+    b->cols = g_hash_table_new(ark_str_hash, g_str_equal);
     b->colList = g_ptr_array_new();
     return b;
 }
@@ -63,11 +63,7 @@ LOCAL guint lstr_hash(gconstpointer p)
 {
     uint32_t len;
     memcpy(&len, p, 4);
-    const unsigned char *s = (const unsigned char *)p + 4;
-    guint h = 5381;
-    for (uint32_t i = 0; i < len; i++)
-        h = h * 33 + s[i];
-    return h;
+    return (guint)ark_hash((const char *)p + 4, len);
 }
 LOCAL gboolean lstr_equal(gconstpointer a, gconstpointer b)
 {
@@ -179,8 +175,9 @@ LOCAL int scalar_val(Buf *b, ColB *cb, const CJ *v, BVal *out)
 LOCAL char *path_join(char *buf, size_t size, const char *prefix, const char *key, uint32_t keyLen)
 {
     size_t pl = prefix ? strlen(prefix) : 0;
-    // ES refuses an empty field name too
-    if (keyLen == 0 || pl + keyLen + 2 > size) return NULL;
+    // ES refuses an empty field name too. A NUL in a key would make the C string path another key's column
+    // (_id, node, lastPacket ...), buf_col looks columns up by C string
+    if (keyLen == 0 || pl + keyLen + 2 > size || memchr(key, 0, keyLen)) return NULL;
     if (pl) {
         memcpy(buf, prefix, pl);
         buf[pl++] = '.';
@@ -223,6 +220,83 @@ LOCAL void leaves_add(Buf *b, Leaves *lv, const char *path, const CJ *v)
     g_array_append_val(a, bv);
 }
 /******************************************************************************/
+// What one doc may make, checked before any of it is written: every reader of a segment pays for its columns, and a
+// row's values past MAX_ROW_VALUES can't be read back. OpenSearch's total_fields.limit is 10,000 too
+#define DOC_MAX_COLUMNS  10000
+#define DOC_MAX_ARRAY    65536
+#define DOC_MAX_VALUES   262144
+typedef struct {
+    GHashTable *paths;    // the distinct paths, only made when the count says it's needed
+    uint64_t    values;
+    uint64_t    leaves;   // every column made, counted again for each time it appears: at least the distinct ones
+    const char *err;
+} DocCheck;
+
+LOCAL void doc_check_path(DocCheck *dc, const char *path)
+{
+    dc->leaves++;
+    if (!dc->paths || g_hash_table_contains(dc->paths, path)) return;
+    if (g_hash_table_size(dc->paths) >= DOC_MAX_COLUMNS) {
+        dc->err = "more than 10,000 fields";
+        return;
+    }
+    g_hash_table_add(dc->paths, g_strdup(path));
+}
+
+LOCAL void doc_check_value(DocCheck *dc, const char *path, const CJ *v)
+{
+    if (dc->err) return;
+    if (v->type == CJ_OBJ) {
+        char tmp[1024];
+        for (CJ *c = v->child; c; c = c->next)
+            if (path_join(tmp, sizeof(tmp), path, c->key, c->keyLen)) doc_check_value(dc, tmp, c);
+        return;
+    }
+    if (v->type == CJ_ARR) {
+        if (v->len > DOC_MAX_ARRAY) {
+            dc->err = "an array longer than 65,536";
+            return;
+        }
+        // an array holding objects or arrays is one more column, its JSON, besides its leaves
+        for (CJ *c = v->child; c; c = c->next)
+            if (c->type == CJ_OBJ || c->type == CJ_ARR) {
+                doc_check_path(dc, path);
+                break;
+            }
+        for (CJ *c = v->child; c && !dc->err; c = c->next)
+            doc_check_value(dc, path, c);
+        return;
+    }
+    if (v->type == CJ_NULL) return;
+    if (++dc->values > DOC_MAX_VALUES) {
+        dc->err = "more than 262,144 values";
+        return;
+    }
+    doc_check_path(dc, path);
+}
+
+// NULL when the doc is within the limits, else what it is over
+LOCAL const char *doc_walk(const CJ *doc, DocCheck *dc)
+{
+    char path[1024];
+    for (CJ *m = doc->child; m && !dc->err; m = m->next) {
+        if (m->keyLen == 5 && memcmp(m->key, "index", 5) == 0) continue;
+        if (path_join(path, sizeof(path), NULL, m->key, m->keyLen)) doc_check_value(dc, path, m);
+    }
+    return dc->err;
+}
+
+LOCAL const char *doc_check(const CJ *doc)
+{
+    // counting is enough when even the count is within the limit, the usual doc
+    DocCheck dc = {0};
+    if (doc_walk(doc, &dc) || dc.leaves <= DOC_MAX_COLUMNS) return dc.err;
+    DocCheck exact = {g_hash_table_new_full(ark_str_hash, g_str_equal, g_free, NULL), 0, 0, NULL};
+    const char *err = doc_walk(doc, &exact);
+    g_hash_table_destroy(exact.paths);
+    return err;
+}
+/******************************************************************************/
 LOCAL void flatten(Buf *b, uint32_t row, const char *prefix, const CJ *obj, int top)
 {
     char path[1024];
@@ -249,7 +323,7 @@ LOCAL void flatten(Buf *b, uint32_t row, const char *prefix, const CJ *obj, int 
                 free(jb.p);
                 colb_add(b, cb, row, CNT_SCALAR, &bv, 1);
 
-                Leaves lv = {g_hash_table_new(g_str_hash, g_str_equal), g_ptr_array_new()};
+                Leaves lv = {g_hash_table_new(ark_str_hash, g_str_equal), g_ptr_array_new()};
                 leaves_add(b, &lv, path, m);
                 for (guint i = 0; i < lv.order->len; i++) {
                     ColB *lc = g_ptr_array_index(lv.order, i);
@@ -379,6 +453,16 @@ int buf_add_doc(ArkstoreDb *db, Buf *b, const CJ *doc, const char *id, char **er
     const CJ *did = cj_get(doc, "_id");
     if (did && did->type != CJ_STR) {
         if (err) *err = arkstore_strerr("_id isn't a string");
+        return 0;
+    }
+    // ids are compared and looked up as C strings, "<another id>\u0000..." would be that other session's
+    if (cj_has_nul(did) || cj_has_nul(cj_get(doc, "index")) || cj_has_nul(cj_get(doc, "node"))) {
+        if (err) *err = arkstore_strerr("_id, index or node with a NUL");
+        return 0;
+    }
+    const char *over = doc_check(doc);
+    if (over) {
+        if (err) *err = arkstore_strerr("doc has %s", over);
         return 0;
     }
     if (did && id && strcmp(did->s, id) != 0) {
@@ -984,7 +1068,7 @@ char *buf_write(ArkstoreDb *db, Buf *b, const char *dir, uint32_t *rowsOut, int6
     char tmp[4096], final[4096];
     snprintf(tmp, sizeof(tmp), "%s/%s.tmp", dir, name);
     snprintf(final, sizeof(final), "%s/%s", dir, name);
-    SegW w = {open(tmp, O_CREAT | O_EXCL | O_WRONLY, 0644), 0, NULL};
+    SegW w = {open(tmp, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0660), 0, NULL};
     if (w.fd < 0) {
         *err = arkstore_strerr("open %s: %s", tmp, strerror(errno));
         free(inv);

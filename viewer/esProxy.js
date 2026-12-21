@@ -154,7 +154,7 @@ ArkimeConfig.loaded(() => {
 // Optional tee stuff
 let elasticsearchTee;
 let authHeaderTee;
-let sessionsTee;
+let sessionsTees = [];
 let shuttingDown = false;
 
 ArkimeConfig.loaded(() => {
@@ -192,30 +192,51 @@ ArkimeConfig.loaded(() => {
     console.log('SigV4 signing enabled for tee, region:', teeRegion);
   }
 
-  // The sessions also go to a sessions db, everything else only es has a place for
-  const teeSessionsDbUrl = Config.sectionGet('tee', 'sessionsDbUrl');
-  if (teeSessionsDbUrl) {
+  // The sessions also go to sessions dbs, ; between them (a comma is already several nodes of one db), everything else
+  // only es has a place for. Each has its own queue, one that is slow or down doesn't hold up the others; the other
+  // [tee] settings are shared, each db takes the ones for its scheme
+  const teeSessionsDbUrls = [...new Set((Config.sectionGet('tee', 'sessionsDbUrl') ?? '').split(';').map(url => url.trim()).filter(Boolean))];
+  const teeSettings = Object.fromEntries(Config.keys('tee').map(key => [key, Config.sectionGet('tee', key)]));
+  const teePrefix = ArkimeUtil.formatPrefix(Config.sectionGet('tee', 'prefix', prefix));
+  for (const teeSessionsDbUrl of teeSessionsDbUrls) {
     const SessionsImpl = ArkimeDb.sessionsImpl(teeSessionsDbUrl);
     if (typeof SessionsImpl?.prototype.writeSessions !== 'function') {
       console.log(`ERROR - [tee] sessionsDbUrl '${teeSessionsDbUrl.split(':')[0]}' can't be written to, use arkstore, ClickHouse or a dbPlugins sessions scheme`);
       process.exit(1);
     }
-    const teeSettings = Object.fromEntries(Config.keys('tee').map(key => [key, Config.sectionGet('tee', key)]));
-    const teePrefix = ArkimeUtil.formatPrefix(Config.sectionGet('tee', 'prefix', prefix));
-    sessionsTee = new SessionsTee(new SessionsImpl({
-      ...teeSettings,
+    let db;
+    try {
+      db = new SessionsImpl({
+        ...teeSettings,
+        sessionsDbUrl: teeSessionsDbUrl,
+        prefix: teePrefix,
+        insecure: ArkimeConfig.insecure,
+        caTrustFile: Config.getFull(Config.nodeName(), 'caTrustFile'),
+        // the ip fields, so a db that keeps them as ips does for fields whose name doesn't say so
+        fieldsMap: () => teeFieldsMap,
+        EsQuery
+      });
+    } catch (err) {
+      console.log(`ERROR - [tee] sessionsDbUrl ${teeName(teeSessionsDbUrl)} can't be opened`, err.message);
+      process.exit(1);
+    }
+    sessionsTees.push(new SessionsTee(db, {
       prefix: teePrefix,
-      insecure: ArkimeConfig.insecure,
-      caTrustFile: Config.getFull(Config.nodeName(), 'caTrustFile'),
-      // the ip fields, so a db that keeps them as ips does for fields whose name doesn't say so
-      fieldsMap: () => teeFieldsMap,
-      EsQuery
-    }), {
-      prefix: teePrefix,
-      maxBatchBytes: parseInt(Config.sectionGet('tee', 'maxBatchBytes'), 10) || undefined
-    });
+      maxBatchBytes: parseInt(Config.sectionGet('tee', 'maxBatchBytes'), 10) || undefined,
+      label: teeSessionsDbUrls.length > 1 ? teeName(teeSessionsDbUrl) : undefined
+    }));
   }
 });
+
+// A tee's db for its log lines, without the user and password a url can hold
+function teeName (url) {
+  try {
+    const u = new URL(url);
+    return `${u.protocol}//${u.host}${u.pathname}`;
+  } catch {
+    return url.split(':')[0];
+  }
+}
 
 // ============================================================================
 // [tee] sessionsDbUrl, the bulked sessions written to another sessions db as capture would write them
@@ -245,9 +266,13 @@ class SessionsTee {
   // and would otherwise hold every slot while the updates for sessions it has are dropped
   static MAX_HUNT_RETRIES = 4096;
   static MAX_DEPTH = 64;
+  // a teed session past this is dropped and counted
+  static MAX_LINE_BYTES = 16 * 1024 * 1024;
   static FIELDS_WAIT_MS = 30000;
 
   #db;
+  #name;
+  #log;
   #prefix;
   #maxBytes;
   #queue = [];
@@ -274,11 +299,21 @@ class SessionsTee {
   #counts = { rows: 0, sent: 0, failed: 0, dropped: 0 };
   #lastLog = 0;
 
-  constructor (db, { prefix: teePrefix, maxBatchBytes }) {
+  constructor (db, { prefix: teePrefix, maxBatchBytes, label }) {
     this.#db = db;
+    // what its log lines start with, naming the db when there are several
+    this.#name = label ? `Sessions tee ${ArkimeUtil.sanitizeStr(label)}` : 'Sessions tee';
+    this.#log = `${this.#name}:`;
     this.#prefix = teePrefix;
     this.#maxBytes = maxBatchBytes || 4 * 1024 * 1024;
     this.#tokens = tokenFields();
+  }
+
+  get name () { return this.#name; }
+
+  // An id for a session sent without one, its index's date then random like capture's
+  static newId (index) {
+    return `${index.slice(index.lastIndexOf('sessions3-') + 'sessions3-'.length)}-${cryptoLib.randomBytes(15).toString('base64url')}`;
   }
 
   // Once es can be asked for the fields, throws when the sessions db can't be written
@@ -349,7 +384,7 @@ class SessionsTee {
       this.#applyFields();
       return true;
     } catch (err) {
-      console.log('Sessions tee: loading the *Tokens fields failed, using the defaults', ArkimeUtil.sanitizeLine(err.message));
+      console.log(`${this.#log} loading the *Tokens fields failed, using the defaults`, ArkimeUtil.sanitizeLine(err.message));
       return false;
     }
   }
@@ -366,6 +401,12 @@ class SessionsTee {
   addSession (op, line, sensor) {
     const index = this.#index(op._index);
     if (!index) { return; }
+    // far past any session capture writes, a db parses each into many times its size
+    if (line.length > SessionsTee.MAX_LINE_BYTES) {
+      this.#counts.dropped++;
+      this.#logCounts();
+      return;
+    }
     let doc;
     try {
       doc = JSON.parse(line);
@@ -381,9 +422,9 @@ class SessionsTee {
     try {
       addAllTokens(doc, this.#tokens);
       doc.index = index;
-      doc._id = String(op._id ?? `${index.slice(index.lastIndexOf('sessions3-') + 'sessions3-'.length)}-${cryptoLib.randomBytes(15).toString('base64url')}`);
+      doc._id = String(op._id ?? SessionsTee.newId(index));
     } catch (err) {
-      console.log('Sessions tee: dropping a bad session', ArkimeUtil.sanitizeStr(err?.message ?? String(err)));
+      console.log(`${this.#log} dropping a bad session`, ArkimeUtil.sanitizeStr(err?.message ?? String(err)));
       return;
     }
 
@@ -420,7 +461,7 @@ class SessionsTee {
       await this.#db.addHuntToSession(...args);
     } catch (err) {
       if (err.statusCode !== 404) {
-        console.log('Sessions tee: hunt update failed', ArkimeUtil.sanitizeLine(err.message));
+        console.log(`${this.#log} hunt update failed`, ArkimeUtil.sanitizeLine(err.message));
         return;
       }
       if (step >= SessionsTee.HUNT_RETRY_MS.length || this.#huntRetries.length >= SessionsTee.MAX_HUNT_RETRIES) {
@@ -466,14 +507,14 @@ class SessionsTee {
       if (dropped > this.#dropped) {
         this.#counts.sent -= dropped - this.#dropped;
         this.#counts.failed += dropped - this.#dropped;
-        console.log(`Sessions tee: ${dropped - this.#dropped} sessions weren't written, bad or their writes kept failing`);
+        console.log(`${this.#log} ${dropped - this.#dropped} sessions weren't written, bad or their writes kept failing`);
         this.#dropped = dropped;
       }
     } catch (err) {
       const bySensor = Map.groupBy(items, item => item.sensor);
       if (bySensor.size === 1) {
         this.#counts.failed += items.length;
-        console.log(`Sessions tee: writing ${items.length} sessions from ${ArkimeUtil.sanitizeStr(String(items[0].sensor))} failed`, ArkimeUtil.sanitizeLine(err.message.slice(0, 500)));
+        console.log(`${this.#log} writing ${items.length} sessions from ${ArkimeUtil.sanitizeStr(String(items[0].sensor))} failed`, ArkimeUtil.sanitizeLine(err.message.slice(0, 500)));
         return;
       }
       // One sensor's bad session fails the whole insert, retry each sensor's alone
@@ -526,7 +567,7 @@ class SessionsTee {
     clearTimeout(this.#timer);
     if (this.#huntRetries.length) {
       // a db that buffers (arkstore) has the sessions they wait for only once it writes them
-      await this.#db.flushSessions?.().catch(err => console.log('Sessions tee: final write failed', ArkimeUtil.sanitizeLine(err.message)));
+      await this.#db.flushSessions?.().catch(err => console.log(`${this.#log} final write failed`, ArkimeUtil.sanitizeLine(err.message)));
       const waiting = this.#huntRetries;
       this.#huntRetries = [];
       for (const { args } of waiting) {
@@ -544,7 +585,7 @@ class SessionsTee {
     if (Date.now() - this.#lastLog < 60000) { return; }
     this.#lastLog = Date.now();
     const c = this.#counts;
-    console.log(`Sessions tee: queue full, dropping sessions and hunt updates. rows: ${c.rows} sent: ${c.sent} failed: ${c.failed} dropped: ${c.dropped}`);
+    console.log(`${this.#log} queue full, dropping sessions and hunt updates. rows: ${c.rows} sent: ${c.sent} failed: ${c.failed} dropped: ${c.dropped}`);
   }
 }
 
@@ -853,12 +894,16 @@ async function doProxyFull (config, req, res) {
 async function doProxy (req, res) {
   res.pipeable = true;
   await doProxyFull({ elasticsearch, authHeader, sigV4Signer, sigV4Credentials }, req, res);
-  if (sessionsTee && (req.teeSessions?.length || req.teeHunt || req.teeFieldsCreated)) {
+  if (sessionsTees.length && (req.teeSessions?.length || req.teeHunt || req.teeFieldsCreated)) {
     const tee = () => {
       if (res.statusCode >= 300) { return; }
-      if (req.teeFieldsCreated) { sessionsTee.fieldsCreated(req.teeFieldsCreated); }
-      for (const [op, line] of req.teeSessions ?? []) { sessionsTee.addSession(op, line, req.sensor.node); }
-      if (req.teeHunt) { sessionsTee.addHunt(...req.teeHunt); }
+      // a session sent without an id gets the same one in every sessions db
+      const teeSessions = (req.teeSessions ?? []).map(([op, line]) => [op?._id === undefined && typeof op?._index === 'string' ? { ...op, _id: SessionsTee.newId(op._index) } : op, line]);
+      for (const sessionsTee of sessionsTees) {
+        if (req.teeFieldsCreated) { sessionsTee.fieldsCreated(req.teeFieldsCreated); }
+        for (const [op, line] of teeSessions) { sessionsTee.addSession(op, line, req.sensor.node); }
+        if (req.teeHunt) { sessionsTee.addHunt(...req.teeHunt); }
+      }
     };
     // Only once the sensor has es's answer: a bulk it gets none for it sends again, and both copies would be stored
     if (res.writableFinished || typeof res.once !== 'function') { tee(); } else { res.once('finish', tee); }
@@ -974,6 +1019,9 @@ function fieldNames (source) {
 }
 
 // Drop the creates whose db names an existing field with another id already has
+// What every session has and every sessions db reads and orders by, defined by db.pl and never by a sensor
+const sessionsReservedFields = new Set(['_id', 'index', 'node', 'lastPacket', 'firstPacket']);
+
 async function dropFieldCollisions (creates) {
   const names = [...new Set(creates.flatMap(create => create.names))];
   if (names.length === 0) { return; }
@@ -1069,6 +1117,12 @@ async function validateBulk (req) {
             console.log(`Bulk dropping invalid field definition node: ${req.sensor.node}`, ArkimeUtil.sanitizeStr(lines[i - 1]));
             continue;
           }
+          // The columns that name, place and time a session are db.pl's fields, a sensor's new field typing one of
+          // them (as an ip, say) would change how every session is written to a sessions db that keeps types
+          if ([source.dbField, source.dbField2].some(db => db !== undefined && (sessionsReservedFields.has(db) || db.startsWith('_')))) {
+            console.log(`Bulk dropping field definition for a reserved session field node: ${req.sensor.node}`, ArkimeUtil.sanitizeStr(lines[i - 1]));
+            continue;
+          }
           // A delete then create of the same id would redefine it
           if (deletedFields.has(id)) { continue; }
           const create = { id, source, names: fieldNames(source), lines: [JSON.stringify({ create: json.index }), lines[i]] };
@@ -1159,7 +1213,7 @@ async function validateBulk (req) {
     if (json.delete) {
       out.push(lines[i]);
     } else {
-      if (sessionsTee && lines[i + 1] !== undefined) { sessions.push([json.index ?? json.create, lines[i + 1]]); }
+      if (sessionsTees.length && lines[i + 1] !== undefined) { sessions.push([json.index ?? json.create, lines[i + 1]]); }
       out.push(lines[i], lines[i + 1]);
       i++;
     }
@@ -1768,12 +1822,12 @@ async function main () {
   if (sigV4CredentialsTee) {
     await sigV4CredentialsTee.initialize();
   }
-  if (sessionsTee) {
-    try {
-      await sessionsTee.check();
-    } catch (err) {
-      console.log('ERROR - [tee] sessionsDbUrl can\'t be written, for ClickHouse run db/ch.pl init for it', err.message);
-    }
+  if (sessionsTees.length) {
+    // each on its own, one that can't be written yet doesn't stop the others; one that couldn't be opened at all
+    // already stopped esProxy
+    await Promise.all(sessionsTees.map(sessionsTee => sessionsTee.check().catch((err) => {
+      console.log(`ERROR - ${sessionsTee.name}: its [tee] sessionsDbUrl can't be written, for ClickHouse run db/ch.pl init for it`, err.message);
+    })));
     // the tee's queue and its db's buffer are written before exiting
     let closing = false;
     for (const signal of ['SIGTERM', 'SIGINT']) {
@@ -1782,7 +1836,7 @@ async function main () {
         closing = true;
         shuttingDown = true;
         console.log(`${signal}, writing the tee's sessions before exiting`);
-        await sessionsTee.close().catch(err => console.log('Sessions tee: closing failed', ArkimeUtil.sanitizeLine(err.message)));
+        await Promise.all(sessionsTees.map(sessionsTee => sessionsTee.close().catch(err => console.log(`${sessionsTee.name}: closing failed`, ArkimeUtil.sanitizeLine(err.message)))));
         process.exit(0);
       });
     }

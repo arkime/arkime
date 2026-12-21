@@ -3340,6 +3340,7 @@
       "missingExpParam": "Falta el parámetro exp",
       "sessionNotFound": "Sesión no encontrada",
       "noTagsSpecified": "No se especificaron etiquetas",
+      "tooManyTags": "Se pueden añadir o quitar como máximo 1000 etiquetas a la vez",
       "noSessionsToAddTags": "No hay sesiones a las que agregar etiquetas",
       "tagsAdded": "Etiquetas agregadas exitosamente",
       "noSessionsToRemoveTags": "No hay sesiones de las que eliminar etiquetas",
