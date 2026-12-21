@@ -706,7 +706,7 @@ const char *col_kw(Seg *s, Col *c, uint32_t code, uint32_t *len)
     return raw + 4 + 4 * (n + 1) + offs[i];
 }
 /******************************************************************************/
-LOCAL int kcmp(const char *a, uint32_t al, const char *b, uint32_t bl)
+LOCAL int key_cmp(const char *a, uint32_t al, const char *b, uint32_t bl)
 {
     uint32_t n = al < bl ? al : bl;
     int c = memcmp(a, b, n);
@@ -721,7 +721,7 @@ uint32_t col_kw_lower(Seg *s, Col *c, const char *key, uint32_t len)
     uint32_t lo = 0, hi = c->nblocks;
     while (lo < hi) {
         uint32_t mid = (lo + hi) / 2;
-        if (kcmp(c->blocks[mid].first, c->blocks[mid].firstLen, key, len) <= 0) lo = mid + 1;
+        if (key_cmp(c->blocks[mid].first, c->blocks[mid].firstLen, key, len) <= 0) lo = mid + 1;
         else hi = mid;
     }
     if (lo == 0) return 0;
@@ -736,7 +736,7 @@ uint32_t col_kw_lower(Seg *s, Col *c, const char *key, uint32_t len)
     hi = n;
     while (lo < hi) {
         uint32_t mid = (lo + hi) / 2;
-        if (kcmp(data + offs[mid], offs[mid + 1] - offs[mid], key, len) < 0) lo = mid + 1;
+        if (key_cmp(data + offs[mid], offs[mid + 1] - offs[mid], key, len) < 0) lo = mid + 1;
         else hi = mid;
     }
     return b * KBLOCK + lo;

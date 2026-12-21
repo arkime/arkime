@@ -702,22 +702,31 @@ AS_IF([test "x$with_libpq" != "xno"], [
 AC_SUBST([LIBPQ_CFLAGS])
 AC_SUBST([LIBPQ_LIBS])
 
-dnl Checks for SQLite, lets capture write its cluster db metadata to a SQLite dbUrl. Optional.
+dnl Checks for SQLite. arkstore needs 3.22 or newer; capture writing its cluster db metadata to a SQLite dbUrl needs
+dnl 3.35 or newer (RETURNING), EL9 has 3.34.
 AC_ARG_WITH([sqlite],
   AS_HELP_STRING([--with-sqlite], [Write capture metadata to a SQLite dbUrl (requires SQLite 3.35 or newer)]))
 
 have_sqlite=no
 AS_IF([test "x$with_sqlite" != "xno"], [
-    PKG_CHECK_MODULES([SQLITE], [sqlite3 >= 3.35], [
-        AC_DEFINE([HAVE_SQLITE], [1], [Define to 1 if SQLite is available for a SQLite dbUrl.])
-        have_sqlite=yes
+    PKG_CHECK_MODULES([SQLITE], [sqlite3 >= 3.22], [
         SQLITE_VERSION=`$PKG_CONFIG --modversion sqlite3`
-        AC_MSG_NOTICE([Found SQLite $SQLITE_VERSION, SQLite dbUrl enabled.])
+        AS_IF([$PKG_CONFIG --atleast-version=3.35 sqlite3], [
+            AC_DEFINE([HAVE_SQLITE], [1], [Define to 1 if SQLite is available for a SQLite dbUrl.])
+            have_sqlite=yes
+            AC_MSG_NOTICE([Found SQLite $SQLITE_VERSION, SQLite dbUrl enabled.])
+        ], [
+            AS_IF([test "x$with_sqlite" = "xyes"], [
+                AC_MSG_ERROR([SQLite 3.35 or newer was requested, found $SQLITE_VERSION.])
+            ], [
+                AC_MSG_WARN([SQLite $SQLITE_VERSION is older than 3.35, capture's SQLite dbUrl disabled, arkstore still builds.])
+            ])
+        ])
     ], [
         AS_IF([test "x$with_sqlite" = "xyes"], [
             AC_MSG_ERROR([SQLite 3.35 or newer was requested but not found via pkg-config. Install libsqlite3-dev or sqlite-devel.])
         ], [
-            AC_MSG_WARN([SQLite 3.35 or newer not found via pkg-config, SQLite dbUrl disabled.])
+            AC_MSG_WARN([SQLite 3.22 or newer not found via pkg-config, SQLite dbUrl disabled and arkstore won't build.])
         ])
     ])
 ])

@@ -164,7 +164,7 @@ make -C arkstore install
 ```
 
 `install` puts `arkstore.so` in `<prefix>/plugins`, `arkstoretool` in `<prefix>/bin` and the rest in `<prefix>/arkstore`, next
-to `common`. The build needs glib, zstd and SQLite 3.35 or later as found by `./configure`, and node's headers for
+to `common`. The build needs glib, zstd and SQLite 3.22 or later as found by `./configure`, and node's headers for
 `arkstore.node` (`NODE=/path/to/node` picks the node). Each file is built under a temporary name and renamed, so a running
 capture or viewer keeps the one it loaded. `make -f Makefile.standalone` builds the library, `arkstoretool` and `arkstore.node` without configure.
 

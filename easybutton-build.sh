@@ -251,7 +251,8 @@ if [ -f "/etc/debian_version" ]; then
   sudo apt-get -qq install libxdp-dev || echo "ARKIME: libxdp-dev not available, the xdp reader will not be built"
   # libpq is optional and lets capture write to a Postgres dbUrl
   sudo apt-get -qq install libpq-dev || echo "ARKIME: libpq-dev not available, capture won't support a Postgres dbUrl"
-  sudo apt-get -qq install libsqlite3-dev || echo "ARKIME: libsqlite3-dev not available, arkstore won't build"
+  # the build containers ship without package lists, so a package their image doesn't have needs an update first
+  sudo apt-get -qq install libsqlite3-dev || (sudo apt-get -qq update && sudo apt-get -qq install libsqlite3-dev) || echo "ARKIME: libsqlite3-dev not available, arkstore won't build"
 
   if [ $DOJEMALLOC -eq 1 ]; then
     sudo apt-get -qq install curl libjemalloc-dev
@@ -580,7 +581,7 @@ fi
 # arkstore needs node's headers, so it's built once node is there
 (cd arkstore; env "PATH=$TDIR/bin:$PATH" $MAKE)
 if [ $? -ne 0 ]; then
-  echo "ARKIME: arkstore failed, it needs SQLite 3.35 or newer and node"
+  echo "ARKIME: arkstore failed, it needs SQLite 3.22 or newer and node"
   exit 1
 fi
 

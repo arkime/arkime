@@ -30,7 +30,7 @@ endif
 all: check arkstore.so arkstore.node arkstoretool
 
 check:
-	@if test -z "@SQLITE_LIBS@"; then echo "arkstore needs SQLite 3.35 or newer, install libsqlite3-dev or sqlite-devel and rerun configure"; exit 1; fi
+	@if test -z "@SQLITE_LIBS@"; then echo "arkstore needs SQLite 3.22 or newer, install libsqlite3-dev or sqlite-devel and rerun configure"; exit 1; fi
 	@if test ! -f "$(NODE_INC)/node_api.h"; then echo "arkstore needs node's headers, none at '$(NODE_INC)', set NODE=/path/to/node"; exit 1; fi
 
 .PHONY: all check install clean

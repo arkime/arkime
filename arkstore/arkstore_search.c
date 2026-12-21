@@ -122,11 +122,11 @@ static inline void rows_add(GArray **ra, uint32_t r)
     else if ((*ra)->len && g_array_index(*ra, uint32_t, (*ra)->len - 1) == r) return;
     g_array_append_val(*ra, r);
 }
-static inline void bit_set(Bits b, uint32_t i)
+static inline void bits_set(Bits b, uint32_t i)
 {
     b[i >> 6] |= 1ULL << (i & 63);
 }
-static inline void bit_clear(Bits b, uint32_t i)
+static inline void bits_clear(Bits b, uint32_t i)
 {
     b[i >> 6] &= ~(1ULL << (i & 63));
 }
@@ -916,19 +916,19 @@ LOCAL void scan_col(Seg *s, Col *c, const Matcher *m, Bits out, Bits mask)
         if (!(c->flags & CF_MULTI)) {
             FOR_BITS(mask, rows, r) {
                 uint64_t v = bp_get(c->codes, c->w, r);
-                if (v && m_test(m, v - 1)) bit_set(out, r);
+                if (v && m_test(m, v - 1)) bits_set(out, r);
             }
             return;
         }
         FOR_BITS(mask, rows, r) {
             uint32_t a = c->offs[r], e = c->offs[r + 1];
             if (m->kind == M_EXISTS) {
-                if (e > a) bit_set(out, r);
+                if (e > a) bits_set(out, r);
                 continue;
             }
             for (uint32_t i = a; i < e; i++)
                 if (m_test(m, bp_get(c->vals, c->w, i))) {
-                    bit_set(out, r);
+                    bits_set(out, r);
                     break;
                 }
         }
@@ -938,13 +938,13 @@ LOCAL void scan_col(Seg *s, Col *c, const Matcher *m, Bits out, Bits mask)
         if (m->kind == M_RANGE && m->lo >= m->hi) return;
         for (uint32_t r = 0; r < rows; r++) {
             uint64_t v = bp_get(c->codes, c->w, r);
-            if (v && m_test(m, v - 1)) bit_set(out, r);
+            if (v && m_test(m, v - 1)) bits_set(out, r);
         }
         return;
     }
     if (m->kind == M_EXISTS) {
         for (uint32_t r = 0; r < rows; r++)
-            if (c->offs[r + 1] > c->offs[r]) bit_set(out, r);
+            if (c->offs[r + 1] > c->offs[r]) bits_set(out, r);
         return;
     }
     if (m->kind == M_RANGE && m->lo >= m->hi) return;
@@ -953,7 +953,7 @@ LOCAL void scan_col(Seg *s, Col *c, const Matcher *m, Bits out, Bits mask)
         for (uint32_t r = 0; r < rows; r++)
             for (uint32_t i = c->offs[r], e = c->offs[r + 1]; i < e; i++)
                 if (m_test(m, bp_get(c->vals, c->w, i))) {
-                    bit_set(out, r);
+                    bits_set(out, r);
                     break;
                 }
         return;
@@ -974,7 +974,7 @@ LOCAL void scan_col(Seg *s, Col *c, const Matcher *m, Bits out, Bits mask)
             if (c->offs[mid] <= i) lo = mid;
             else hi = mid;
         }
-        bit_set(out, lo);
+        bits_set(out, lo);
         // the row's other values can't add anything
         i = c->offs[lo + 1] - 1;
         r = lo + 1;
@@ -1478,7 +1478,7 @@ LOCAL Bits filt_get(const char *key, uint32_t rows)
             memcpy(out, e->bits, e->bytes);
         } else {
             out = bits_new(rows, 0);
-            for (uint32_t i = 0; i < e->nrows; i++) bit_set(out, e->rows[i]);
+            for (uint32_t i = 0; i < e->nrows; i++) bits_set(out, e->rows[i]);
         }
         g_queue_unlink(&filtLru, e->node);
         g_queue_push_head_link(&filtLru, e->node);
@@ -1685,8 +1685,8 @@ LOCAL Bits eval_leaf_mask(Ctx *ctx, SR *sr, const CJ *node, Bits mask)
             int64_t row = seg_find_id(s, id, strlen(id));
             if (row < 0 || (mask && !bit_in(mask, s->rows, row))) continue;
             Entry *e = doc_field(ctx, sr, row, id, col);
-            if (entry_matches(ctx, e, op, value, otype, inSet)) bit_set(out, row);
-            else bit_clear(out, row);
+            if (entry_matches(ctx, e, op, value, otype, inSet)) bits_set(out, row);
+            else bits_clear(out, row);
             if (e) entry_free(e);
         }
     }
@@ -2051,7 +2051,7 @@ LOCAL Bits eval_top(Ctx *ctx, SR *sr, const CJ *query)
         g_hash_table_iter_init(&it, sr->ov->deleted);
         while (g_hash_table_iter_next(&it, &k, &v)) {
             int64_t row = seg_find_id(sr->s, k, strlen(k));
-            if (row >= 0) bit_clear(b, row);
+            if (row >= 0) bits_clear(b, row);
         }
     }
     bits_narrow(b, sr->s->rows);
@@ -2689,7 +2689,7 @@ LOCAL Bits *ov_metric_split(Ctx *ctx, const char *field, Bits *parent, MetricAcc
                 use[si] = malloc(8 * n);
                 memcpy(use[si], parent[si], 8 * n);
             }
-            bit_clear(use[si], row);
+            bits_clear(use[si], row);
             Entry *e = doc_field(ctx, sr, row, id, field);
             for (guint k = 0; e && k < e->frags->len; k++) {
                 Arena a = {0};
@@ -3409,8 +3409,8 @@ LOCAL void bucket_overlay(Ctx *ctx, SR *sr, Bits parent, const char *field, int 
         for (guint k = 0; e && k < e->frags->len && !hit; k++)
             hit = strcmp(g_ptr_array_index(e->frags, k), kb.p) == 0;
         free(kb.p);
-        if (hit) bit_set(out, row);
-        else bit_clear(out, row);
+        if (hit) bits_set(out, row);
+        else bits_clear(out, row);
         if (e) entry_free(e);
     }
 }
