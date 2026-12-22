@@ -44,7 +44,7 @@ function help (msg) {
   console.log('  --no-packetSearch         Cannot create a packet search job (hunt)');
   console.log('  --remove                  Can remove data (scrub, delete tags)');
   console.log('  --no-remove               Cannot remove data (scrub, delete tags)');
-  console.log('  --roles <roles>           Comma separated list of roles');
+  console.log('  --roles <roles>           Comma separated list of roles, "" for none');
   console.log('  --timeLimit <hours>       Max time limit for searches in hours');
   console.log('  --webauth                 Can auth using the web auth header or password');
   console.log('  --webauthonly             Can auth using the web auth header only, password ignored');
@@ -91,6 +91,7 @@ function mainWithPassword (password) {
   };
 
   const roles = new Set();
+  let rolesSet = false;
   for (let i = 5; i < process.argv.length; i++) {
     switch (process.argv[i]) {
     case '--admin':
@@ -148,7 +149,8 @@ function mainWithPassword (password) {
 
     case '--roles':
       if (i + 1 >= process.argv.length) { help('Missing value for --roles'); }
-      process.argv[i + 1].split(',').forEach(r => roles.add(r));
+      rolesSet = true;
+      process.argv[i + 1].split(',').map(r => r.trim()).filter(r => r).forEach(r => roles.add(r));
       i++;
       break;
 
@@ -198,7 +200,8 @@ function mainWithPassword (password) {
     }
   }
 
-  if (roles.size === 0) {
+  // --roles '' means no roles, only use the defaults when it wasn't given
+  if (roles.size === 0 && !rolesSet) {
     roles.add('arkimeUser');
     roles.add('cont3xtUser');
     roles.add('parliamentUser');
