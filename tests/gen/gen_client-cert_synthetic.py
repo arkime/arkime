@@ -84,10 +84,25 @@ def u24(n):
     return struct.pack('>I', n)[1:]
 
 
-def fixture_cert(prefix, pcap='ssl-selfsign'):
-    """The first certificate of the Certificate message starting with prefix"""
+def tcp_payloads(pcap):
+    """The TCP payloads of a pcap joined, so a message over several packets is in one piece"""
     with open('pcap/' + pcap + '.pcap', 'rb') as f:
         data = f.read()
+    link = {0: 4, 1: 14}[struct.unpack('<I', data[20:24])[0]]
+    out, pos = b'', 24
+    while pos < len(data):
+        caplen = struct.unpack('<I', data[pos + 8:pos + 12])[0]
+        ip = data[pos + 16 + link:pos + 16 + caplen]
+        ip = ip[:struct.unpack('>H', ip[2:4])[0]]
+        tcp = ip[(ip[0] & 0xf) * 4:]
+        out += tcp[(tcp[12] >> 4) * 4:]
+        pos += 16 + caplen
+    return out
+
+
+def fixture_cert(prefix, pcap='ssl-selfsign'):
+    """The first certificate of the Certificate message starting with prefix"""
+    data = tcp_payloads(pcap)
     pos = data.index(bytes.fromhex(prefix))
     clen = int.from_bytes(data[pos + 7:pos + 10], 'big')
     return data[pos + 10:pos + 10 + clen]
