@@ -14,11 +14,17 @@ BINDIR = $(DESTDIR)@prefix@/bin
 SRCS=$(wildcard *.c)
 SOS=$(SRCS:.c=.so)
 
+# yes when configure found lua
+BUILD_LUA = @BUILD_LUA@
+
 %.so : %.c ../arkime.h ../hash.h ../dll.h ../bsb.h
 	$(CC) -pthread @SHARED_FLAGS@ $(EXTRA_CFLAGS) -o $@ @CFLAGS@ -Wall -Wextra -D_GNU_SOURCE -std=gnu99 -fno-strict-aliasing -g -fPIC $(INCLUDE_PCAP) $(INCLUDE_OTHER) $<
 
 all:$(SOS)
 	(cd zeeklog; $(MAKE) EXTRA_CFLAGS="$(EXTRA_CFLAGS)")
+ifeq ($(BUILD_LUA),yes)
+	(cd lua; $(MAKE) EXTRA_CFLAGS="$(EXTRA_CFLAGS)")
+endif
 
 check:
 
@@ -34,3 +40,4 @@ install:
 distclean realclean clean:
 	rm -f *.o *.so
 	(cd zeeklog; $(MAKE) clean)
+	(cd lua; $(MAKE) clean)

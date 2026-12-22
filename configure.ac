@@ -480,11 +480,35 @@ AC_ARG_WITH(lua,
     fi
     ;;
 esac ], [
-  LUA_CFLAGS=
-  LUA_LIBS=-llua
+  if test -z "$LUA_LIBS"; then
+    for lua_pc in lua lua5.4 lua-5.4 lua5.3 lua-5.3; do
+      if pkg-config --exists "$lua_pc >= 5.3" 2>/dev/null; then
+        LUA_CFLAGS=`pkg-config $lua_pc --cflags`
+        LUA_LIBS=`pkg-config $lua_pc --libs`
+        break
+      fi
+    done
+    test -z "$LUA_LIBS" && LUA_LIBS=-llua
+  fi
 AC_MSG_RESULT(yes) ])
 AC_SUBST(LUA_CFLAGS)
 AC_SUBST(LUA_LIBS)
+
+dnl easybutton uses --with-lua=no with LUA_CFLAGS/LUA_LIBS set, so what links decides if the lua plugin is built
+AC_MSG_CHECKING(whether to build the lua plugin)
+save_CFLAGS="$CFLAGS"
+save_LIBS="$LIBS"
+CFLAGS="$CFLAGS $LUA_CFLAGS"
+LIBS="$LUA_LIBS $LIBS $DL_LIB -lm"
+AC_LINK_IFELSE([AC_LANG_PROGRAM([[
+#include <lua.h>
+#include <lauxlib.h>
+]], [[lua_State *L = luaL_newstate(); return lua_isinteger(L, 1);]])],
+  [BUILD_LUA=yes], [BUILD_LUA=no])
+CFLAGS="$save_CFLAGS"
+LIBS="$save_LIBS"
+AC_MSG_RESULT($BUILD_LUA)
+AC_SUBST(BUILD_LUA)
 
 dnl Checks for libfile/magic
 AC_MSG_CHECKING(for magic)
