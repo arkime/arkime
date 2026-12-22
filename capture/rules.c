@@ -1659,6 +1659,7 @@ typedef struct {
     GHashTable *selections;
     char       *error;
     int         pos;
+    gboolean    clientCert;  // converting zeek:x509 for the client's certs
     char        logsource[64];
 } ArkimeSigma_t;
 
@@ -1712,6 +1713,14 @@ LOCAL int arkime_sigma_field(ArkimeSigma_t *sigma, const char *name)
     if (!exp) {
         arkime_sigma_fail(sigma, "field %s has no Arkime field, add it to [sigma-fields]", name);
         return -1;
+    }
+
+    if (sigma->clientCert && strncmp(exp, "cert.", 5) == 0) {
+        char clientExp[200];
+        snprintf(clientExp, sizeof(clientExp), "client%s", exp);
+        const int clientPos = arkime_field_by_exp_ignore_error(clientExp);
+        if (clientPos >= 0)
+            return clientPos;
     }
 
     const int pos = arkime_field_by_exp_ignore_error(exp);
@@ -1985,9 +1994,24 @@ LOCAL gboolean arkime_sigma_mods(ArkimeSigma_t *sigma, char **parts, ArkimeSigma
     return TRUE;
 }
 /******************************************************************************/
+// zeek:x509 client_cert is which side's certs are being converted, both sides are
+// checked to exist so != EXISTS! is never true
+LOCAL gboolean arkime_sigma_client_cert(ArkimeSigma_t *sigma, const YamlNode_t *node, GString *out)
+{
+    const char *value = node->value;
+    if (!value || (g_ascii_strcasecmp(value, "true") != 0 && g_ascii_strcasecmp(value, "false") != 0))
+        return arkime_sigma_fail(sigma, "client_cert needs true or false");
+    g_string_append_printf(out, "%s %s EXISTS!", sigma->clientCert ? "clientcert.hash" : "cert.hash",
+                           (g_ascii_strcasecmp(value, "true") == 0) == sigma->clientCert ? "==" : "!=");
+    return TRUE;
+}
+/******************************************************************************/
 // One field: value entry of a selection
 LOCAL gboolean arkime_sigma_entry(ArkimeSigma_t *sigma, const YamlNode_t *node, GString *out)
 {
+    if (strcmp(node->key, "client_cert") == 0 && strcmp(sigma->logsource, "zeek:x509") == 0)
+        return arkime_sigma_client_cert(sigma, node, out);
+
     char             **parts = g_strsplit(node->key, "|", 0);
     ArkimeSigmaMods_t  mods;
     GPtrArray         *values = NULL;
@@ -2260,6 +2284,25 @@ LOCAL gboolean arkime_sigma_condition(ArkimeSigma_t *sigma, const char *conditio
     return ok;
 }
 /******************************************************************************/
+// The condition, or each of a list of them
+LOCAL void arkime_sigma_conditions(ArkimeSigma_t *sigma, const YamlNode_t *condition, GString *expression)
+{
+    if (condition->value) {
+        arkime_sigma_condition(sigma, condition->value, expression);
+        return;
+    }
+    for (guint i = 0; !sigma->error && i < condition->values->len; i++) {
+        const YamlNode_t *kid = g_ptr_array_index(condition->values, i);
+        if (kid->value != YAML_NODE_SEQUENCE_VALUE) {
+            arkime_sigma_fail(sigma, "condition isn't a string or a list of strings");
+            break;
+        }
+        g_string_append(expression, i ? " || (" : "(");
+        arkime_sigma_condition(sigma, kid->key, expression);
+        g_string_append_c(expression, ')');
+    }
+}
+/******************************************************************************/
 // A copy without the ; a detect: value can't have or line breaks, at most max bytes
 LOCAL char *arkime_sigma_clean(const char *str, int max)
 {
@@ -2340,19 +2383,17 @@ LOCAL YamlNode_t *arkime_sigma_convert(const char *filename, YamlNode_t *doc, ch
         const YamlNode_t *condition = arkime_rules_parser_get(sigma.detection, "condition");
         if (!condition) {
             arkime_sigma_fail(&sigma, "it has no condition");
-        } else if (condition->value) {
-            arkime_sigma_condition(&sigma, condition->value, expression);
+        } else if (strcmp(sigma.logsource, "zeek:x509") == 0) {
+            // Zeek logs each cert by itself, so a rule matches one side's certs or the other's
+            g_string_append(expression, "(cert.hash == EXISTS! && (");
+            arkime_sigma_conditions(&sigma, condition, expression);
+            g_hash_table_remove_all(sigma.selections);
+            sigma.clientCert = TRUE;
+            g_string_append(expression, ")) || (clientcert.hash == EXISTS! && (");
+            arkime_sigma_conditions(&sigma, condition, expression);
+            g_string_append(expression, "))");
         } else {
-            for (guint i = 0; !sigma.error && i < condition->values->len; i++) {
-                const YamlNode_t *kid = g_ptr_array_index(condition->values, i);
-                if (kid->value != YAML_NODE_SEQUENCE_VALUE) {
-                    arkime_sigma_fail(&sigma, "condition isn't a string or a list of strings");
-                    break;
-                }
-                g_string_append(expression, i ? " || (" : "(");
-                arkime_sigma_condition(&sigma, kid->key, expression);
-                g_string_append_c(expression, ')');
-            }
+            arkime_sigma_conditions(&sigma, condition, expression);
         }
     }
     g_hash_table_destroy(sigma.selections);

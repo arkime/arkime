@@ -59,7 +59,7 @@ const MAX_RESPONSE_BYTES = require('buffer').constants.MAX_STRING_LENGTH;
 const DEFAULT_MAX_QUERY_SIZE = 262144;
 
 const ARRAY_FIELDS = new Set(['protocol', 'tags', 'fileId', 'packetPos', 'packetLen', 'huntId', 'huntName']);
-const DATE_FIELDS = new Set(['timestamp', '@timestamp', 'firstPacket', 'lastPacket', 'cert.notBefore', 'cert.notAfter']);
+const DATE_FIELDS = new Set(['timestamp', '@timestamp', 'firstPacket', 'lastPacket', 'cert.notBefore', 'cert.notAfter', 'clientCert.notBefore', 'clientCert.notAfter']);
 const NUMERIC_HINTS = new Set([
   'length', 'ipProtocol', 'source.port', 'source.bytes', 'source.packets', 'srcDataBytes',
   'destination.port', 'destination.bytes', 'destination.packets', 'dstDataBytes', 'totDataBytes',
@@ -78,7 +78,7 @@ const DEFAULT_FIELDS = [
 // `cert.notAfter` cannot be addressed directly via `fields.cert.notAfter` and
 // are read as `fields.<parent>[].<sub>` subcolumns.
 // Seeds each instance's set, refreshSchema adds the rest per cluster.
-const NESTED_OBJECT_ARRAY_PARENTS = ['cert', 'dns', 'detection'];
+const NESTED_OBJECT_ARRAY_PARENTS = ['cert', 'clientCert', 'dns', 'detection'];
 
 // Array-of-objects children inside a nested parent, e.g. each element of
 // fields.dns[] carries an answers[] array of objects (dnsOutputAnswers)

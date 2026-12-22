@@ -52,6 +52,7 @@ LOCAL GHashTable        *namedFuncsHash;
 LOCAL uint32_t          tlsClientHelloFunc;
 LOCAL uint32_t          tlsServerHelloFunc;
 LOCAL uint32_t          tlsServerCertificateFunc;
+LOCAL uint32_t          tlsClientCertificateFunc;
 LOCAL GHashTable        *subParserHash;
 /******************************************************************************/
 #define MAGIC_MATCH(offset, needle) memcmp(data+offset, needle, sizeof(needle)-1) == 0
@@ -1066,6 +1067,7 @@ void arkime_parsers_init()
     tlsClientHelloFunc       = arkime_parsers_get_named_func("tls_process_client_hello");
     tlsServerHelloFunc       = arkime_parsers_get_named_func("tls_process_server_hello");
     tlsServerCertificateFunc = arkime_parsers_get_named_func("tls_process_server_certificate");
+    tlsClientCertificateFunc = arkime_parsers_get_named_func("tls_process_client_certificate");
 
     subParserHash = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
 
@@ -1958,6 +1960,17 @@ int arkime_parser_buf_del(ArkimeParserBuf_t *pb, int which, int len)
     return 0;
 }
 /******************************************************************************/
+// The first ClientHello says which side is the client, until one is seen a ServerHello does
+void arkime_parsers_tls_set_client(ArkimeParserBuf_t *pb, int which, uint8_t handshakeType)
+{
+    const uint8_t clients = ARKIME_PARSERS_TLS_CLIENT(0) | ARKIME_PARSERS_TLS_CLIENT(1);
+
+    if (handshakeType == 1 && !(pb->flags & ARKIME_PARSERS_TLS_CLIENT_HELLO))
+        pb->flags = (pb->flags & ~clients) | ARKIME_PARSERS_TLS_CLIENT(which) | ARKIME_PARSERS_TLS_CLIENT_HELLO;
+    else if (handshakeType == 2 && !(pb->flags & clients))
+        pb->flags |= ARKIME_PARSERS_TLS_CLIENT((which + 1) % 2);
+}
+/******************************************************************************/
 // A TLS handshake carried inside another protocol (OpenVPN control packets, TDS
 // PRELOGIN packets) can't go to the TLS parser as a byte stream. The caller
 // appends the inner TLS bytes for a direction to pb, this walks the complete
@@ -1986,6 +1999,8 @@ int arkime_parsers_tls_handshake(ArkimeSession_t *session, ArkimeParserBuf_t *pb
             if (hlen > reclen - pos - 4)
                 break;
 
+            arkime_parsers_tls_set_client(pb, which, hs[0]);
+
             switch (hs[0]) {
             case 1: // ClientHello, with its 4 byte handshake header
                 arkime_parsers_call_named_func(tlsClientHelloFunc, session, hs, hlen + 4, NULL);
@@ -1997,7 +2012,8 @@ int arkime_parsers_tls_handshake(ArkimeSession_t *session, ArkimeParserBuf_t *pb
                 arkime_parsers_call_named_func(tlsServerHelloFunc, session, hs + 4, hlen, NULL);
                 break;
             case 11: // Certificate, body only
-                arkime_parsers_call_named_func(tlsServerCertificateFunc, session, hs + 4, hlen, NULL);
+                arkime_parsers_call_named_func(ARKIME_PARSERS_TLS_IS_CLIENT(pb, which) ? tlsClientCertificateFunc : tlsServerCertificateFunc,
+                                               session, hs + 4, hlen, NULL);
                 break;
             }
             pos += 4 + hlen;

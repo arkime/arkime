@@ -5,7 +5,7 @@
 # Capture starts slowly under the sanitizers, so most checks are queued and run by
 # runQueued() at the end: expressions that load share one capture run, each load
 # error needs a run of its own, and those runs go in parallel, one per cpu.
-use Test::More tests => 253;
+use Test::More tests => 261;
 use JSON;
 use POSIX ();
 use strict;
@@ -317,6 +317,27 @@ pcapTags("https-generalizedtime.pcap", [
     ok(!$tags->{"rv2-r8"}, "cert.hash doesn't match another hash");
     ok(!$tags->{"rv2-r9"}, "cert.remainingDays doesn't match a cert with more days left");
     ok($tags->{"rv2-r10"}, "a cert without a curve");
+});
+
+# Each side's certs have their own fields, both are read in one rule
+pcapTags("ssl-selfsign.pcap", [
+    ["fieldSet", "clientcert.subject.cn == mo"],
+    ["fieldSet", "cert.subject.cn == mo"],
+    ["fieldSet", "clientcert.subject.cn == molochftw"],
+    ["fieldSet", "cert.subject.cn == molochftw && clientcert.subject.cn == mo && count(cert.subject.cn) == 1"],
+    ["fieldSet", "clientcert.serial == 00d075a8a00d0454a8 && clientcert.keyLength == 1024"],
+    ["fieldSet", "clientcert.hash == \"ae:cd:2f:b0:30:0e:e6:08:8e:d6:47:b0:27:b4:68:41:95:01:4d:3f\""],
+    ["beforeFinalSave", "clientcert.remainingDays < 30"],
+    ["beforeFinalSave", "tags == clientcert:self-signed"]], sub {
+    my ($tags) = @_;
+    ok($tags->{"rv2-r0"}, "clientcert.subject.cn");
+    ok(!$tags->{"rv2-r1"}, "cert.subject.cn doesn't have the client's");
+    ok(!$tags->{"rv2-r2"}, "clientcert.subject.cn doesn't have the server's");
+    ok($tags->{"rv2-r3"}, "cert and clientcert in one rule");
+    ok($tags->{"rv2-r4"}, "clientcert.serial and clientcert.keyLength");
+    ok($tags->{"rv2-r5"}, "clientcert.hash");
+    ok($tags->{"rv2-r6"}, "clientcert.remainingDays");
+    ok($tags->{"rv2-r7"}, "clientcert:self-signed tag");
 });
 
 pcapTags("dns-udp.pcap", [

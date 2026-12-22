@@ -47,6 +47,10 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4608 (since rc3) Lua, Python and C detections get http header names as sent, such as User-Agent, a name filter still ignores case but a script that compares the name itself needs to ignore case
   - #4608 Lua, Python and C detections get the response's status message as the new statusmsg argument of the http.response event, and each certificate's bytes as the new der argument of the tls.certificate event
   - #4608 The tls.server_hello event fires after the session's ja3s is set, so a detection can read it
+  - #4615 New clientcert.* fields with the certificate a TLS or DTLS client sends, searchable apart from the server's in cert.*, such as clientcert.remainingDays < 30; TLS 1.3 encrypts it so there is nothing to see, needs db.pl upgrade. DTLS, OpenVPN and TDS sessions no longer put the client's certificate in cert.*
+  - #4615 Lua, Python and C detections get a new tls.client_certificate event
+  - #4615 zeeklog writes the client's certificates, client_cert_chain_fps in ssl.log and a row with client_cert T in x509.log
+  - #4615 Sigma zeek x509 rules match the client's certificates too, and can use client_cert, they no longer match sessions without a certificate
   - #4608 Fix detections missing the http events of some h2c upgraded connections
   - #4609 A detection raised again on the same session, like one per pipelined HTTP request, or a certificate sent again, no longer grows the session record's size estimate, many of them made capture flush the bulk early and could drop the session record
 ## Viewer

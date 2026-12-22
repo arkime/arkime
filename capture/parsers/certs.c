@@ -13,32 +13,49 @@
 
 extern ArkimeConfig_t        config;
 
-LOCAL int certsField;
-LOCAL int certAltField;
-LOCAL int certSerialField;
-LOCAL int certificateEvent;
-
-// The cert fields rules can read, the field positions are filled in at init
-LOCAL const char *certStrExps[] = {"cert.hash", "cert.sha256", "cert.issuer.cn", "cert.issuer.on", "cert.issuer.ou",
-                                   "cert.subject.cn", "cert.subject.on", "cert.subject.ou", "cert.publicAlgorithm",
-                                   "cert.signatureAlgorithm", "cert.curve", "cert.alt.email", "cert.alt.uri"
+// The cert fields rules can read, the expressions are these after cert. or clientcert.
+LOCAL const char *certStrExps[] = {"hash", "sha256", "issuer.cn", "issuer.on", "issuer.ou",
+                                   "subject.cn", "subject.on", "subject.ou", "publicAlgorithm",
+                                   "signatureAlgorithm", "curve", "alt.email", "alt.uri"
                                   };
-LOCAL const char *certIntExps[] = {"cert.version", "cert.keyLength", "cert.exponent", "cert.pathLen", "cert.validfor",
-                                   "cert.validforSeconds", "cert.remainingDays", "cert.remainingSeconds"
+LOCAL const char *certIntExps[] = {"version", "keyLength", "exponent", "pathLen", "validfor",
+                                   "validforSeconds", "remainingDays", "remainingSeconds"
                                   };
-LOCAL int certStrFields[G_N_ELEMENTS(certStrExps)];
-LOCAL int certIntFields[G_N_ELEMENTS(certIntExps)];
 
-// Each getter has a slot, the field position maps straight to it
+// The server's and client's certs are separate objects with the same fields
+typedef struct {
+    const char *exp;            // expression group
+    const char *db;             // db object
+    const char *selfSignedTag;
+    const char *caTag;
+    const char *maxTag;
+    int         field;
+    int         event;
+    int         altField;
+    int         serialField;
+    int         strFields[G_N_ELEMENTS(certStrExps)];
+    int         intFields[G_N_ELEMENTS(certIntExps)];
+} CertPeer_t;
+
+#define CERT_SERVER 0
+#define CERT_CLIENT 1
+#define CERT_PEERS  2
+LOCAL CertPeer_t certPeers[CERT_PEERS] = {
+    {.exp = "cert", .db = "cert", .selfSignedTag = "cert:self-signed", .caTag = "cert:certificate-authority", .maxTag = "cert:max-certs"},
+    {.exp = "clientcert", .db = "clientCert", .selfSignedTag = "clientcert:self-signed", .caTag = "clientcert:certificate-authority", .maxTag = "clientcert:max-certs"}
+};
+
+// Each getter has a slot, the field position maps straight to it and the peer
 #define CERT_ALT_SLOT    G_N_ELEMENTS(certStrExps)
 #define CERT_SERIAL_SLOT (CERT_ALT_SLOT + 1)
 #define CERT_INT_SLOT    (CERT_SERIAL_SLOT + 1)
 #define CERT_SLOTS       (CERT_INT_SLOT + G_N_ELEMENTS(certIntExps))
 LOCAL uint8_t certSlot[ARKIME_FIELDS_MAX];
+LOCAL uint8_t certPeer[ARKIME_FIELDS_MAX];
 
 // Getters run on the session's packet thread and reuse its array for the slot,
 // the values point into the certs so a refill for the same session is identical
-LOCAL void *certCache[ARKIME_MAX_PACKET_THREADS][CERT_SLOTS];
+LOCAL void *certCache[ARKIME_MAX_PACKET_THREADS][CERT_PEERS][CERT_SLOTS];
 
 #define MAX_CERTS 100
 
@@ -709,47 +726,47 @@ LOCAL void certs_serial_values(ArkimeCertsInfo_t *ci, GPtrArray *array)
 }
 /******************************************************************************/
 // Once a cert is in the session rules can read all of its fields
-LOCAL void certs_run_field_set(ArkimeSession_t *session, ArkimeCertsInfo_t *ci)
+LOCAL void certs_run_field_set(ArkimeSession_t *session, const CertPeer_t *peer, ArkimeCertsInfo_t *ci)
 {
     const ArkimeString_t *string;
     DLL_FOREACH(s_, &ci->alt, string) {
-        ARKIME_RULES_RUN_FIELD_SET(session, certAltField, string->str);
+        ARKIME_RULES_RUN_FIELD_SET(session, peer->altField, string->str);
     }
 
-    for (guint i = 0; i < G_N_ELEMENTS(certStrFields); i++) {
-        if (!config.fields[certStrFields[i]]->ruleEnabled)
+    for (guint i = 0; i < G_N_ELEMENTS(peer->strFields); i++) {
+        if (!config.fields[peer->strFields[i]]->ruleEnabled)
             continue;
         GPtrArray *array = g_ptr_array_new();
         certs_str_values(ci, i, array);
         for (guint v = 0; v < array->len; v++)
-            arkime_rules_run_field_set(session, certStrFields[i], g_ptr_array_index(array, v));
+            arkime_rules_run_field_set(session, peer->strFields[i], g_ptr_array_index(array, v));
         g_ptr_array_free(array, TRUE);
     }
 
-    for (guint i = 0; i < G_N_ELEMENTS(certIntFields); i++) {
+    for (guint i = 0; i < G_N_ELEMENTS(peer->intFields); i++) {
         uint32_t value;
-        if (config.fields[certIntFields[i]]->ruleEnabled && certs_int_value(session, ci, i, &value))
-            arkime_rules_run_field_set(session, certIntFields[i], (gpointer)(long)value);
+        if (config.fields[peer->intFields[i]]->ruleEnabled && certs_int_value(session, ci, i, &value))
+            arkime_rules_run_field_set(session, peer->intFields[i], (gpointer)(long)value);
     }
 
-    if (config.fields[certSerialField]->ruleEnabled) {
+    if (config.fields[peer->serialField]->ruleEnabled) {
         GPtrArray *array = g_ptr_array_new();
         certs_serial_values(ci, array);
         for (guint v = 0; v < array->len; v++)
-            arkime_rules_run_field_set(session, certSerialField, g_ptr_array_index(array, v));
+            arkime_rules_run_field_set(session, peer->serialField, g_ptr_array_index(array, v));
         g_ptr_array_free(array, TRUE);
     }
 }
 /******************************************************************************/
 // Process a single raw DER-encoded X.509 certificate
 // Returns 0 on success, -1 on failure
-LOCAL int certinfo_process_single_cert(ArkimeSession_t *session, const uint8_t *data, int clen)
+LOCAL int certinfo_process_single_cert(ArkimeSession_t *session, const CertPeer_t *peer, const uint8_t *data, int clen)
 {
     int            badreason;
 
     // Real chains are short, don't let a peer grow the session record without bound
-    if (session->fields[certsField] && HASH_COUNT(o_, *(session->fields[certsField]->ohash)) >= MAX_CERTS) {
-        arkime_session_add_tag(session, "cert:max-certs");
+    if (session->fields[peer->field] && HASH_COUNT(o_, *(session->fields[peer->field]->ohash)) >= MAX_CERTS) {
+        arkime_session_add_tag(session, peer->maxTag);
         return 0;
     }
 
@@ -908,7 +925,7 @@ LOCAL int certinfo_process_single_cert(ArkimeSession_t *session, const uint8_t *
 
     int selfSigned = 0;
     // no previous certs AND not a CA AND either no orgName or the same orgName AND the same 1 commonName
-    if (!session->fields[certsField] &&
+    if (!session->fields[peer->field] &&
         !certs->isCA &&
         ((certs->subject.orgName.s_count == 1 && certs->issuer.orgName.s_count == 1 && strcmp(certs->subject.orgName.s_next->str, certs->issuer.orgName.s_next->str) == 0) ||
          (certs->subject.orgName.s_count == 0 && certs->issuer.orgName.s_count == 0)) &&
@@ -916,15 +933,15 @@ LOCAL int certinfo_process_single_cert(ArkimeSession_t *session, const uint8_t *
         certs->issuer.commonName.s_count == 1 &&
         strcmp(certs->subject.commonName.s_next->str, certs->issuer.commonName.s_next->str) == 0) {
 
-        arkime_session_add_tag(session, "cert:self-signed");
+        arkime_session_add_tag(session, peer->selfSignedTag);
         selfSigned = 1;
     }
 
     if (certs->isCA) {
-        arkime_session_add_tag(session, "cert:certificate-authority");
+        arkime_session_add_tag(session, peer->caTag);
     }
 
-    ARKIME_EVENT_FIRE(certificateEvent, session,
+    ARKIME_EVENT_FIRE(peer->event, session,
                       ARKIME_EVENT_CSTR(certs->subject.commonName.s_count ? certs->subject.commonName.s_next->str : NULL),
                       ARKIME_EVENT_CSTR(certs->issuer.commonName.s_count ? certs->issuer.commonName.s_next->str : NULL),
                       ARKIME_EVENT_INT(certs->notBefore * 1000),
@@ -936,13 +953,13 @@ LOCAL int certinfo_process_single_cert(ArkimeSession_t *session, const uint8_t *
 
 
     // certinfo_save writes up to ~450 fixed bytes per cert plus escaped strings
-    if (!arkime_field_object_add(certsField, session, fobject, clen * 3 + 600)) {
+    if (!arkime_field_object_add(peer->field, session, fobject, clen * 3 + 600)) {
         certinfo_free(fobject);
         certs = 0;
     }
 
     if (certs)
-        certs_run_field_set(session, certs);
+        certs_run_field_set(session, peer, certs);
 
     if (certs)
         arkime_parsers_call_named_func(tls_process_certificate_wInfo_func, session, data, clen, certs);
@@ -956,7 +973,7 @@ bad_cert:
     return -1;
 }
 /******************************************************************************/
-LOCAL uint32_t certinfo_process_server_certificate(ArkimeSession_t *session, const uint8_t *data, int len, void UNUSED(*uw))
+LOCAL void certinfo_process_chain(ArkimeSession_t *session, const CertPeer_t *peer, const uint8_t *data, int len)
 {
     BSB cbsb;
 
@@ -968,11 +985,22 @@ LOCAL uint32_t certinfo_process_server_certificate(ArkimeSession_t *session, con
         const uint8_t *cdata = BSB_WORK_PTR(cbsb);
         int clen = MIN(BSB_REMAINING(cbsb) - 3, (cdata[0] << 16 | cdata[1] << 8 | cdata[2]));
 
-        if (certinfo_process_single_cert(session, cdata + 3, clen) < 0)
+        if (certinfo_process_single_cert(session, peer, cdata + 3, clen) < 0)
             break;
 
         BSB_IMPORT_skip(cbsb, clen + 3);
     }
+}
+/******************************************************************************/
+LOCAL uint32_t certinfo_process_server_certificate(ArkimeSession_t *session, const uint8_t *data, int len, void UNUSED(*uw))
+{
+    certinfo_process_chain(session, &certPeers[CERT_SERVER], data, len);
+    return 0;
+}
+/******************************************************************************/
+LOCAL uint32_t certinfo_process_client_certificate(ArkimeSession_t *session, const uint8_t *data, int len, void UNUSED(*uw))
+{
+    certinfo_process_chain(session, &certPeers[CERT_CLIENT], data, len);
     return 0;
 }
 /******************************************************************************/
@@ -982,7 +1010,7 @@ LOCAL uint32_t tls_process_single_certificate(ArkimeSession_t *session, const ui
     if (len < 10)
         return 0;
 
-    certinfo_process_single_cert(session, data, len);
+    certinfo_process_single_cert(session, &certPeers[CERT_SERVER], data, len);
     return 0;
 }
 /******************************************************************************/
@@ -1002,7 +1030,7 @@ void arkime_field_certsinfo_update_extra(void *cert, char *key, char *value)
     g_hash_table_replace(certs->extra, key, value);
 }
 /******************************************************************************/
-GPtrArray *arkime_field_certsinfo_get_extra(const ArkimeSession_t *session, const char *key)
+LOCAL GPtrArray *certs_get_extra(const ArkimeSession_t *session, int certsField, const char *key)
 {
     if (!session->fields[certsField])
         return NULL;
@@ -1028,9 +1056,19 @@ GPtrArray *arkime_field_certsinfo_get_extra(const ArkimeSession_t *session, cons
     return array;
 }
 /******************************************************************************/
-LOCAL GPtrArray *certs_cache_ptr(const ArkimeSession_t *session, int slot)
+GPtrArray *arkime_field_certsinfo_get_extra(const ArkimeSession_t *session, const char *key)
 {
-    GPtrArray **array = (GPtrArray **)&certCache[session->thread][slot];
+    return certs_get_extra(session, certPeers[CERT_SERVER].field, key);
+}
+/******************************************************************************/
+GPtrArray *arkime_field_certsinfo_get_extra_client(const ArkimeSession_t *session, const char *key)
+{
+    return certs_get_extra(session, certPeers[CERT_CLIENT].field, key);
+}
+/******************************************************************************/
+LOCAL GPtrArray *certs_cache_ptr(const ArkimeSession_t *session, int peer, int slot)
+{
+    GPtrArray **array = (GPtrArray **)&certCache[session->thread][peer][slot];
     if (*array)
         g_ptr_array_set_size(*array, 0);
     else
@@ -1040,11 +1078,13 @@ LOCAL GPtrArray *certs_cache_ptr(const ArkimeSession_t *session, int slot)
 /******************************************************************************/
 LOCAL void *certs_getcb_str(const ArkimeSession_t *session, int pos)
 {
+    const int peer = certPeer[pos];
+    const int certsField = certPeers[peer].field;
     if (!session->fields[certsField])
         return NULL;
 
     const int slot = certSlot[pos];
-    GPtrArray *array = certs_cache_ptr(session, slot);
+    GPtrArray *array = certs_cache_ptr(session, peer, slot);
     const ArkimeFieldObjectHashStd_t *ohash = session->fields[certsField]->ohash;
     ArkimeFieldObject_t *object;
     HASH_FORALL2(o_, *ohash, object) {
@@ -1059,11 +1099,13 @@ LOCAL void *certs_getcb_str(const ArkimeSession_t *session, int pos)
 /******************************************************************************/
 LOCAL void *certs_getcb_int(const ArkimeSession_t *session, int pos)
 {
+    const int peer = certPeer[pos];
+    const int certsField = certPeers[peer].field;
     if (!session->fields[certsField])
         return NULL;
 
     const int slot = certSlot[pos];
-    GArray **array = (GArray **)&certCache[session->thread][slot];
+    GArray **array = (GArray **)&certCache[session->thread][peer][slot];
     if (*array)
         g_array_set_size(*array, 0);
     else
@@ -1080,11 +1122,89 @@ LOCAL void *certs_getcb_int(const ArkimeSession_t *session, int pos)
     return (*array)->len ? *array : NULL;
 }
 /******************************************************************************/
+typedef struct {
+    const char *kind;
+    const char *exp;
+    const char *friendly;
+    const char *db;
+    int         flags;
+    const char *help;
+    const char *clientHelp;
+} CertFieldDef_t;
+
+LOCAL const CertFieldDef_t certFieldDefs[] = {
+    {"lotermfield", "alt", "Alt Name", "alt", ARKIME_FIELD_FLAG_CNT, "Certificate alternative names", "Client certificate alternative names"},
+    {"lotermfield", "alt.email", "Alt Email", "altEmail", 0, "Certificate rfc822Name alternative names", "Client certificate rfc822Name alternative names"},
+    {"termfield", "alt.uri", "Alt URI", "altUri", 0, "Certificate URI alternative names", "Client certificate URI alternative names"},
+    {"ip", "alt.ip", "Alt IP", "altIp", 0, "Certificate IP alternative names", "Client certificate IP alternative names"},
+    {"lotermfield", "sha256", "SHA256", "sha256", 0, "SHA256 fingerprint of the certificate", "SHA256 fingerprint of the client certificate"},
+    {"termfield", "signatureAlgorithm", "Signature Algorithm", "signatureAlgorithm", 0, "Certificate signature algorithm", "Client certificate signature algorithm"},
+    {"integer", "version", "Version", "version", 0, "X.509 version", "Client certificate X.509 version"},
+    {"integer", "keyLength", "Key Length", "keyLength", 0, "Public key length in bits", "Client certificate public key length in bits"},
+    {"integer", "exponent", "Exponent", "exponent", 0, "RSA public exponent", "Client certificate RSA public exponent"},
+    {"integer", "pathLen", "Path Length", "pathLen", 0, "Basic constraints path length", "Client certificate basic constraints path length"},
+    {"lotermfield", "serial", "Serial Number", "serial", 0, "Serial Number", "Client certificate serial number"},
+    {"lotermfield", "issuer.cn", "Issuer CN", "issuerCN", 0, "Issuer's common name", "Client certificate issuer's common name"},
+    {"lotermfield", "subject.cn", "Subject CN", "subjectCN", 0, "Subject's common name", "Client certificate subject's common name"},
+    {"termfield", "issuer.on", "Issuer ON", "issuerON", 0, "Issuer's organization name", "Client certificate issuer's organization name"},
+    {"termfield", "subject.on", "Subject ON", "subjectON", 0, "Subject's organization name", "Client certificate subject's organization name"},
+    {"termfield", "issuer.ou", "Issuer Org Unit", "issuerOU", 0, "Issuer's organizational unit", "Client certificate issuer's organizational unit"},
+    {"termfield", "subject.ou", "Subject Org Unit", "subjectOU", 0, "Subject's organizational unit", "Client certificate subject's organizational unit"},
+    {"lotermfield", "hash", "Hash", "hash", 0, "SHA1 hash of entire certificate", "SHA1 hash of entire client certificate"},
+    {"date", "notbefore", "Not Before", "notBefore", 0, "Certificate is not valid before this date", "Client certificate is not valid before this date"},
+    {"date", "notafter", "Not After", "notAfter", 0, "Certificate is not valid after this date", "Client certificate is not valid after this date"},
+    {"integer", "validfor", "Days Valid For", "validDays", 0, "Certificate is valid for this many days total", "Client certificate is valid for this many days total"},
+    {"integer", "remainingDays", "Days remaining", "remainingDays", 0, "Certificate is still valid for this many days", "Client certificate is still valid for this many days"},
+    {"integer", "validforSeconds", "Seconds Valid For", "validSeconds", 0, "Certificate is valid for this many seconds total", "Client certificate is valid for this many seconds total"},
+    {"integer", "remainingSeconds", "Seconds remaining", "remainingSeconds", 0, "Certificate is still valid for this many seconds", "Client certificate is still valid for this many seconds"},
+    {"termfield", "curve", "Curve", "curve", 0, "Curve Algorithm", "Client certificate curve algorithm"},
+    {"termfield", "publicAlgorithm", "Public Algorithm", "publicAlgorithm", 0, "Public Key Algorithm", "Client certificate public key algorithm"},
+};
+/******************************************************************************/
+LOCAL int certs_add_rule_field(int peer, const char *name, int slot, ArkimeFieldType type, ArkimeFieldGetFunc getCb)
+{
+    char exp[100];
+    snprintf(exp, sizeof(exp), "%s.%s", certPeers[peer].exp, name);
+    const int pos = arkime_field_by_exp_add_internal(exp, type, getCb, NULL);
+    certSlot[pos] = slot;
+    certPeer[pos] = peer;
+    arkime_field_internal_sets_rules(pos);
+    return pos;
+}
+/******************************************************************************/
+LOCAL void certs_define_fields(int which)
+{
+    CertPeer_t *peer = &certPeers[which];
+    const char *prefix = which == CERT_CLIENT ? "Client " : "";
+
+    for (guint i = 0; i < G_N_ELEMENTS(certFieldDefs); i++) {
+        const CertFieldDef_t *def = &certFieldDefs[i];
+        char exp[100], friendly[100], db[100];
+        snprintf(exp, sizeof(exp), "%s.%s", peer->exp, def->exp);
+        snprintf(friendly, sizeof(friendly), "%s%s", prefix, def->friendly);
+        snprintf(db, sizeof(db), "%s.%s", peer->db, def->db);
+        arkime_field_define(peer->exp, def->kind, exp, friendly, db, which == CERT_CLIENT ? def->clientHelp : def->help,
+                            0, def->flags | ARKIME_FIELD_FLAG_FAKE, (char *)NULL);
+    }
+
+    peer->altField = certs_add_rule_field(which, "alt", CERT_ALT_SLOT, ARKIME_FIELD_TYPE_STR_ARRAY, certs_getcb_str);
+    peer->serialField = certs_add_rule_field(which, "serial", CERT_SERIAL_SLOT, ARKIME_FIELD_TYPE_STR_ARRAY, certs_getcb_str);
+    for (guint i = 0; i < G_N_ELEMENTS(certStrExps); i++)
+        peer->strFields[i] = certs_add_rule_field(which, certStrExps[i], i, ARKIME_FIELD_TYPE_STR_ARRAY, certs_getcb_str);
+    for (guint i = 0; i < G_N_ELEMENTS(certIntExps); i++)
+        peer->intFields[i] = certs_add_rule_field(which, certIntExps[i], CERT_INT_SLOT + i, ARKIME_FIELD_TYPE_INT_ARRAY, certs_getcb_int);
+}
+/******************************************************************************/
 void arkime_parser_init()
 {
-    certificateEvent = arkime_event_define("tls.certificate", "subject_cn:s,issuer_cn:s,notbefore:i,notafter:i,self_signed:i,ca:i,hash:s,der:b");
+    CertPeer_t *server = &certPeers[CERT_SERVER];
+    CertPeer_t *client = &certPeers[CERT_CLIENT];
 
-    certsField = arkime_field_object_register("cert", "Certificates info", certinfo_save, certinfo_free, certinfo_hash, certinfo_cmp);
+    server->event = arkime_event_define("tls.certificate", "subject_cn:s,issuer_cn:s,notbefore:i,notafter:i,self_signed:i,ca:i,hash:s,der:b");
+    client->event = arkime_event_define("tls.client_certificate", "subject_cn:s,issuer_cn:s,notbefore:i,notafter:i,self_signed:i,ca:i,hash:s,der:b");
+
+    server->field = arkime_field_object_register("cert", "Certificates info", certinfo_save, certinfo_free, certinfo_hash, certinfo_cmp);
+    client->field = arkime_field_object_register("clientCert", "Client certificates info", certinfo_save, certinfo_free, certinfo_hash, certinfo_cmp);
 
     arkime_field_define("cert", "integer",
                         "cert.cnt", "Cert Cnt", "certCnt",
@@ -1092,181 +1212,17 @@ void arkime_parser_init()
                         0, ARKIME_FIELD_FLAG_FAKE,
                         (char *)NULL);
 
-    arkime_field_define("cert", "lotermfield",
-                        "cert.alt", "Alt Name", "cert.alt",
-                        "Certificate alternative names",
-                        0,  ARKIME_FIELD_FLAG_CNT | ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    certAltField = arkime_field_by_exp_add_internal("cert.alt", ARKIME_FIELD_TYPE_STR_ARRAY, certs_getcb_str, NULL);
-    certSlot[certAltField] = CERT_ALT_SLOT;
-    arkime_field_internal_sets_rules(certAltField);
-
-    arkime_field_define("cert", "lotermfield",
-                        "cert.alt.email", "Alt Email", "cert.altEmail",
-                        "Certificate rfc822Name alternative names",
+    arkime_field_define("clientcert", "integer",
+                        "clientcert.cnt", "Client Cert Cnt", "clientCertCnt",
+                        "Count of client certificates",
                         0, ARKIME_FIELD_FLAG_FAKE,
                         (char *)NULL);
 
-    arkime_field_define("cert", "termfield",
-                        "cert.alt.uri", "Alt URI", "cert.altUri",
-                        "Certificate URI alternative names",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "ip",
-                        "cert.alt.ip", "Alt IP", "cert.altIp",
-                        "Certificate IP alternative names",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "lotermfield",
-                        "cert.sha256", "SHA256", "cert.sha256",
-                        "SHA256 fingerprint of the certificate",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "termfield",
-                        "cert.signatureAlgorithm", "Signature Algorithm", "cert.signatureAlgorithm",
-                        "Certificate signature algorithm",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "integer",
-                        "cert.version", "Version", "cert.version",
-                        "X.509 version",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "integer",
-                        "cert.keyLength", "Key Length", "cert.keyLength",
-                        "Public key length in bits",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "integer",
-                        "cert.exponent", "Exponent", "cert.exponent",
-                        "RSA public exponent",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "integer",
-                        "cert.pathLen", "Path Length", "cert.pathLen",
-                        "Basic constraints path length",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "lotermfield",
-                        "cert.serial", "Serial Number", "cert.serial",
-                        "Serial Number",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-    certSerialField = arkime_field_by_exp_add_internal("cert.serial", ARKIME_FIELD_TYPE_STR_ARRAY, certs_getcb_str, NULL);
-    certSlot[certSerialField] = CERT_SERIAL_SLOT;
-    arkime_field_internal_sets_rules(certSerialField);
-
-    arkime_field_define("cert", "lotermfield",
-                        "cert.issuer.cn", "Issuer CN", "cert.issuerCN",
-                        "Issuer's common name",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "lotermfield",
-                        "cert.subject.cn", "Subject CN", "cert.subjectCN",
-                        "Subject's common name",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "termfield",
-                        "cert.issuer.on", "Issuer ON", "cert.issuerON",
-                        "Issuer's organization name",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "termfield",
-                        "cert.subject.on", "Subject ON", "cert.subjectON",
-                        "Subject's organization name",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "termfield",
-                        "cert.issuer.ou", "Issuer Org Unit", "cert.issuerOU",
-                        "Issuer's organizational unit",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "termfield",
-                        "cert.subject.ou", "Subject Org Unit", "cert.subjectOU",
-                        "Subject's organizational unit",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "lotermfield",
-                        "cert.hash", "Hash", "cert.hash",
-                        "SHA1 hash of entire certificate",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "date",
-                        "cert.notbefore", "Not Before", "cert.notBefore",
-                        "Certificate is not valid before this date",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "date",
-                        "cert.notafter", "Not After", "cert.notAfter",
-                        "Certificate is not valid after this date",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "integer",
-                        "cert.validfor", "Days Valid For", "cert.validDays",
-                        "Certificate is valid for this many days total",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "integer",
-                        "cert.remainingDays", "Days remaining", "cert.remainingDays",
-                        "Certificate is still valid for this many days",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "integer",
-                        "cert.validforSeconds", "Seconds Valid For", "cert.validSeconds",
-                        "Certificate is valid for this many seconds total",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "integer",
-                        "cert.remainingSeconds", "Seconds remaining", "cert.remainingSeconds",
-                        "Certificate is still valid for this many seconds",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "termfield",
-                        "cert.curve", "Curve", "cert.curve",
-                        "Curve Algorithm",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    arkime_field_define("cert", "termfield",
-                        "cert.publicAlgorithm", "Public Algorithm", "cert.publicAlgorithm",
-                        "Public Key Algorithm",
-                        0, ARKIME_FIELD_FLAG_FAKE,
-                        (char *)NULL);
-
-    for (guint i = 0; i < G_N_ELEMENTS(certStrExps); i++) {
-        certStrFields[i] = arkime_field_by_exp_add_internal(certStrExps[i], ARKIME_FIELD_TYPE_STR_ARRAY, certs_getcb_str, NULL);
-        certSlot[certStrFields[i]] = i;
-        arkime_field_internal_sets_rules(certStrFields[i]);
-    }
-    for (guint i = 0; i < G_N_ELEMENTS(certIntExps); i++) {
-        certIntFields[i] = arkime_field_by_exp_add_internal(certIntExps[i], ARKIME_FIELD_TYPE_INT_ARRAY, certs_getcb_int, NULL);
-        certSlot[certIntFields[i]] = CERT_INT_SLOT + i;
-        arkime_field_internal_sets_rules(certIntFields[i]);
-    }
+    certs_define_fields(CERT_SERVER);
+    certs_define_fields(CERT_CLIENT);
 
     arkime_parsers_add_named_func("tls_process_server_certificate", certinfo_process_server_certificate);
+    arkime_parsers_add_named_func("tls_process_client_certificate", certinfo_process_client_certificate);
     arkime_parsers_add_named_func("tls_process_single_certificate", tls_process_single_certificate);
     tls_process_certificate_wInfo_func = arkime_parsers_get_named_func("tls_process_certificate_wInfo");
 }

@@ -37,6 +37,7 @@ LOCAL int clientGroupField;
 #define TLS_MAX_CLIENT_GROUPS 64
 LOCAL int alertField;
 LOCAL uint32_t tls_process_server_certificate_func;
+LOCAL uint32_t tls_process_client_certificate_func;
 LOCAL uint32_t tls_process_single_certificate_func;
 
 /******************************************************************************/
@@ -1173,9 +1174,10 @@ LOCAL int tls_merge_records(ArkimeSession_t *session, ArkimeParserBuf_t *tls, in
 #define TLS_FLAG_WATCH(which)     (0x20 << (which)) // done decoding this side, only watching for encrypted
 #define TLS_FLAG_HRR_HELLO        0x80              // server sent the ServerHello that follows its HelloRetryRequest
 
-// The server is the other side of a ClientHello, any other first message only makes the session's
-// server side the server, so a client can't pose as one
-#define TLS_SERVER_WHICH(clientHello, which) ((clientHello) ? ((which) + 1) % 2 : 1)
+// The server is the other side of a ClientHello, or the side that sent a ServerHello unless the TCP
+// handshake says it is the client. Without a hello it is the session's server side.
+#define TLS_SERVER_WHICH(session, clientHello, serverHello, which) \
+    ((clientHello) ? ((which) + 1) % 2 : ((serverHello) && ARKIME_SESSION_CAN_REPLY(session, which, 0)) ? (which) : 1)
 
 // SHA-256 of "HelloRetryRequest", the ServerHello random that marks a HelloRetryRequest
 LOCAL const uint8_t tlsHrrRandom[32] = {
@@ -1267,7 +1269,7 @@ LOCAL void tls_sslv2_record(ArkimeSession_t *session, const uint8_t *msg, int le
 
             // Certificate type 1 is a single X.509 certificate
             const int certLen = msg[5] << 8 | msg[6];
-            if (msg[2] == 1 && certLen > 0 && 11 + certLen <= len)
+            if (isServer && msg[2] == 1 && certLen > 0 && 11 + certLen <= len)
                 arkime_parsers_call_named_func(tls_process_single_certificate_func, session, msg + 11, certLen, NULL);
         }
         break;
@@ -1308,6 +1310,41 @@ LOCAL gboolean tls_sslv2_hello_ok(const uint8_t *data, int len)
 #define TLS_STATE_START   0 // nothing read yet, a side can start with an SSLv2 hello
 #define TLS_STATE_SSLV2   1 // sent an SSLv2 ClientHello, a ClientMasterKey can follow
 #define TLS_STATE_RECORDS 2 // reading TLS records
+#define TLS_STATE_CLIENT  3 // reading TLS records, sent a ClientHello
+#define TLS_STATE_SERVER  4 // reading TLS records, sent a ServerHello as the server
+
+/******************************************************************************/
+// This side sent a ClientHello. The first one decides, whatever a ServerHello before it said.
+LOCAL void tls_set_client(ArkimeParserBuf_t *tls, int which, int state)
+{
+    const int other = (which + 1) % 2;
+    if (tls->state[other] == TLS_STATE_SSLV2 || tls->state[other] == TLS_STATE_CLIENT)
+        return;
+
+    if (tls->serverWhich == which)
+        tls->flags &= ~(TLS_FLAG_WATCH(which) | TLS_FLAG_HRR | TLS_FLAG_HRR_HELLO);
+    tls->serverWhich = other;
+    tls->state[which] = state;
+}
+/******************************************************************************/
+// Whether a handshake record starts with a ClientHello. The rest of a server message that
+// carries on from the record before can start with a 1 too, so check the length and version.
+LOCAL gboolean tls_is_client_hello(const ArkimeParserBuf_t *tls, int which, int need)
+{
+    const uint8_t *buf = tls->buf[which];
+
+    if (need < 6 || buf[5] != 1)
+        return FALSE;
+
+    // Too short to check, after a ServerHello it isn't one
+    if (need < 11)
+        return tls->state[which] != TLS_STATE_SERVER;
+
+    // version(2) random(32) session id length(1) ciphers length(2) cipher(2) compression(2)
+    const int hsLen = (buf[6] << 16) | (buf[7] << 8) | buf[8];
+    return hsLen >= 41 && hsLen + 9 <= tls->bufMax && buf[9] == 3 && buf[10] <= 4;
+}
+/******************************************************************************/
 
 LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int remaining, int which)
 {
@@ -1327,7 +1364,7 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         // No TLS content type has the high bit set, this is an SSLv2 record. A side can only
         // start with a hello, and only a client that sent an SSLv2 ClientHello follows it with
         // a ClientMasterKey. Anything else with the high bit set isn't TLS, so that side is done
-        if ((tls->buf[which][0] & 0x80) && tls->state[which] != TLS_STATE_RECORDS) {
+        if ((tls->buf[which][0] & 0x80) && tls->state[which] < TLS_STATE_RECORDS) {
             const uint8_t *record = tls->buf[which];
             uint8_t        type = 0;
 
@@ -1347,8 +1384,10 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                 if (need > tls->len[which])
                     return 0;
 
-                if (tls->serverWhich == -1 && type != 2)
-                    tls->serverWhich = TLS_SERVER_WHICH(type == 1, which);
+                if (type == 1)
+                    tls_set_client(tls, which, TLS_STATE_SSLV2);
+                else if (tls->serverWhich == -1 && type != 2)
+                    tls->serverWhich = TLS_SERVER_WHICH(session, FALSE, TRUE, which);
 
                 tls_sslv2_record(session, record + 2, need - 2, (tls->flags & TLS_FLAG_ENCRYPTED((which + 1) % 2)) != 0, which == tls->serverWhich);
                 arkime_parser_buf_del(tls, which, need);
@@ -1368,7 +1407,8 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                 return ARKIME_PARSER_UNREGISTER;
             return 0;
         }
-        tls->state[which] = TLS_STATE_RECORDS;
+        if (tls->state[which] < TLS_STATE_RECORDS)
+            tls->state[which] = tls->state[which] == TLS_STATE_SSLV2 ? TLS_STATE_CLIENT : TLS_STATE_RECORDS;
 
         const int isHandshake = tls->buf[which][0] == 0x16;
 
@@ -1415,6 +1455,9 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
             tls->flags |= TLS_FLAG_WATCH(which);
         }
 
+        if (isHandshake && tls_is_client_hello(tls, which, need))
+            tls_set_client(tls, which, TLS_STATE_CLIENT);
+
         // Only watching this side for when it switches to encrypted
         if (tls->flags & TLS_FLAG_WATCH(which)) {
             arkime_parser_buf_del(tls, which, need);
@@ -1425,14 +1468,16 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         if (need >= 6 && (tls->buf[which][5] == 1 || tls->buf[which][5] == 2))
             arkime_session_add_protocol(session, "tls");
 
-        // Direction wasn't known at classify time, only a Client Hello starts the client side
+        // Direction wasn't known at classify time, a Client Hello has set it above
         if (tls->serverWhich == -1 && need >= 6)
-            tls->serverWhich = TLS_SERVER_WHICH(tls->buf[which][5] == 1, which);
+            tls->serverWhich = TLS_SERVER_WHICH(session, FALSE, tls->buf[which][5] == 2, which);
 
         // Now actually process server or client records
         if (which == tls->serverWhich) {
             // ServerHello: type(1) length(3) version(2) random(32)
             if (need >= 5 + 38 && tls->buf[which][5] == 2) {
+                if (tls->state[which] == TLS_STATE_RECORDS)
+                    tls->state[which] = TLS_STATE_SERVER;
                 if (memcmp(tls->buf[which] + 11, tlsHrrRandom, sizeof(tlsHrrRandom)) == 0)
                     tls->flags |= TLS_FLAG_HRR;
                 else if (tls->flags & TLS_FLAG_HRR)
@@ -1460,6 +1505,17 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                 } else {
                     tls_process_client(session, tls->buf[which], need);
                 }
+            } else if (need >= 9 && tls->buf[which][5] == 11 &&
+                       (tls->state[which] == TLS_STATE_CLIENT || tls->state[tls->serverWhich] == TLS_STATE_SERVER)) {
+                // The client's Certificate starts its second flight, a hello has to say this is the client
+                need = tls_merge_records(session, tls, which, need);
+                if (need == 0)
+                    return 0;
+
+                const uint8_t *msg = tls->buf[which] + 5;
+                const int msgLen = msg[1] << 16 | msg[2] << 8 | msg[3];
+                if (msgLen <= need - 9)
+                    arkime_parsers_call_named_func(tls_process_client_certificate_func, session, msg + 4, msgLen, NULL);
             }
         }
 
@@ -1526,7 +1582,7 @@ LOCAL void tls_classify(ArkimeSession_t *session, const uint8_t *data, int len, 
     if (len < 6) {
         tls_register(session, -1);
     } else {
-        tls_register(session, TLS_SERVER_WHICH(data[5] == 1, which));
+        tls_register(session, TLS_SERVER_WHICH(session, data[5] == 1, data[5] == 2, which));
     }
 }
 /******************************************************************************/
@@ -1541,7 +1597,7 @@ LOCAL void tls_sslv2_classify(ArkimeSession_t *session, const uint8_t *data, int
         return;
 
     arkime_session_add_protocol(session, "tls");
-    tls_register(session, TLS_SERVER_WHICH(data[2] == 1, which));
+    tls_register(session, TLS_SERVER_WHICH(session, data[2] == 1, data[2] == 4, which));
 }
 /******************************************************************************/
 void arkime_parser_init()
@@ -1664,5 +1720,6 @@ void arkime_parser_init()
     tls_process_client_hello_func = arkime_parsers_add_named_func("tls_process_client_hello", tls_process_client_hello_data);
     tls_process_server_hello_func = arkime_parsers_add_named_func("tls_process_server_hello", tls_process_server_hello);
     tls_process_server_certificate_func = arkime_parsers_get_named_func("tls_process_server_certificate");
+    tls_process_client_certificate_func = arkime_parsers_get_named_func("tls_process_client_certificate");
     tls_process_single_certificate_func = arkime_parsers_get_named_func("tls_process_single_certificate");
 }

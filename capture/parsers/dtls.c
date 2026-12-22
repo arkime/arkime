@@ -12,6 +12,7 @@ extern ArkimeConfig_t        config;
 extern uint8_t               arkime_char_to_hexstr[256][3];
 
 LOCAL uint32_t tls_process_server_certificate_func;
+LOCAL uint32_t tls_process_client_certificate_func;
 LOCAL uint32_t dtls_process_server_hello_func;
 LOCAL uint32_t dtls_process_client_hello_func;
 
@@ -341,7 +342,7 @@ LOCAL uint32_t dtls_process_client_hello(ArkimeSession_t *session, const uint8_t
 }
 
 /******************************************************************************/
-LOCAL void dtls_handshake(ArkimeSession_t *session, uint8_t handshakeType, const uint8_t *data, int len)
+LOCAL void dtls_handshake(ArkimeSession_t *session, ArkimeParserBuf_t *pb, int which, uint8_t handshakeType, const uint8_t *data, int len)
 {
     switch (handshakeType) {
     case 1: // client hello
@@ -358,7 +359,8 @@ LOCAL void dtls_handshake(ArkimeSession_t *session, uint8_t handshakeType, const
             arkime_session_confirm_protocol(session, "dtls");
         break;
     case 11: // Certificate
-        arkime_parsers_call_named_func(tls_process_server_certificate_func, session, data, len, NULL);
+        arkime_parsers_call_named_func(ARKIME_PARSERS_TLS_IS_CLIENT(pb, which) ? tls_process_client_certificate_func : tls_process_server_certificate_func,
+                                       session, data, len, NULL);
         break;
     }
 }
@@ -442,10 +444,13 @@ LOCAL int dtls_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
             if (BSB_IS_ERROR(msgBuf) || fragmentLength > BSB_REMAINING(msgBuf))
                 break;
 
+            // Any fragment of a hello says which side sent it, even one that can't be reassembled
+            arkime_parsers_tls_set_client(pb, which, handshakeType);
+
             if (frameOffset == 0 && fragmentLength >= handshakeLen) {
-                dtls_handshake(session, handshakeType, BSB_WORK_PTR(msgBuf), fragmentLength);
+                dtls_handshake(session, pb, which, handshakeType, BSB_WORK_PTR(msgBuf), fragmentLength);
             } else if (dtls_fragment(pb, which, handshakeType, msgSeq, handshakeLen, frameOffset, BSB_WORK_PTR(msgBuf), fragmentLength)) {
-                dtls_handshake(session, handshakeType, pb->buf[which], handshakeLen);
+                dtls_handshake(session, pb, which, handshakeType, pb->buf[which], handshakeLen);
                 arkime_parser_buf_del(pb, which, pb->len[which]);
                 pb->state[which] = 0;
             }
@@ -485,6 +490,7 @@ void arkime_parser_init()
     arkime_parsers_classifier_register_udp("dtls", NULL, 0, (const uint8_t *)"\x16\xfe\xfd", 3, dtls_udp_classify);
 
     tls_process_server_certificate_func = arkime_parsers_get_named_func("tls_process_server_certificate");
+    tls_process_client_certificate_func = arkime_parsers_get_named_func("tls_process_client_certificate");
 
     ja4Raw = arkime_config_boolean(NULL, "ja4Raw", FALSE);
 

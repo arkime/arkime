@@ -55,7 +55,7 @@
 #endif
 #define ARKIME_CACHE_ALIGN __attribute__((aligned(ARKIME_CACHE_LINE_SIZE)))
 
-#define ARKIME_API_VERSION 704
+#define ARKIME_API_VERSION 705
 
 #define ARKIME_SESSIONID_LEN  40
 #define ARKIME_SESSIONID6_LEN 40
@@ -1583,6 +1583,11 @@ int arkime_parser_buf_add(ArkimeParserBuf_t *pb, int which, const uint8_t *data,
 int arkime_parser_buf_put(ArkimeParserBuf_t *pb, int which, int offset, const uint8_t *data, int len);
 int arkime_parser_buf_del(ArkimeParserBuf_t *pb, int which, int len);
 void arkime_parser_buf_skip(ArkimeParserBuf_t *pb, int which, int skip);
+// Bits in flags of a buffer holding a TLS or DTLS handshake
+#define ARKIME_PARSERS_TLS_CLIENT(which)        (0x01 << (which))
+#define ARKIME_PARSERS_TLS_CLIENT_HELLO         0x04 // a ClientHello said which side
+#define ARKIME_PARSERS_TLS_IS_CLIENT(pb, which) ((pb)->flags & ARKIME_PARSERS_TLS_CLIENT(which))
+void arkime_parsers_tls_set_client(ArkimeParserBuf_t *pb, int which, uint8_t handshakeType);
 int arkime_parsers_tls_handshake(ArkimeSession_t *session, ArkimeParserBuf_t *pb, int which);
 gboolean arkime_parsers_classify_starttls(ArkimeSession_t *session, const uint8_t *data, int remaining, int which);
 void arkime_parser_buf_compact(ArkimeParserBuf_t *pb, int which);
@@ -2016,6 +2021,7 @@ int  arkime_field_count(int pos, ArkimeSession_t *session);
 void arkime_field_swap(int pos1, int pos2, ArkimeSession_t *session);
 void arkime_field_certsinfo_update_extra(void *cert, char *key, char *value);
 GPtrArray *arkime_field_certsinfo_get_extra(const ArkimeSession_t *session, const char *key);
+GPtrArray *arkime_field_certsinfo_get_extra_client(const ArkimeSession_t *session, const char *key);
 void arkime_field_free(ArkimeSession_t *session);
 void arkime_field_free_one(ArkimeSession_t *session, int pos);
 void arkime_field_exit();

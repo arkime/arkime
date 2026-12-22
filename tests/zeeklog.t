@@ -1,6 +1,6 @@
 # Test the zeeklog plugin writes Zeek style logs, runs capture in --tests mode
 # so no Elasticsearch is needed
-use Test::More tests => 45;
+use Test::More tests => 53;
 use Cwd qw(getcwd);
 use File::Path qw(make_path remove_tree);
 use strict;
@@ -162,6 +162,23 @@ runCapture("openssl-tls1_2.pcap");
 my $x509 = readLog("x509.log");
 ok((grep { $_ eq "CN=*.google.com,O=Google Inc,L=Mountain View,ST=California,C=US" } colValues($x509, "certificate.subject")), "x509 subject is the full RFC 2253 name");
 ok((grep { $_ eq "OU=Equifax Secure Certificate Authority,O=Equifax,C=US" } colValues($x509, "certificate.issuer")), "x509 issuer is the full RFC 2253 name");
+is(join(",", colValues($x509, "client_cert")), "F,F,F", "x509 server certs aren't client certs");
+is((colValues(readLog("ssl.log"), "client_cert_chain_fps"))[0], "(empty)", "ssl client chain is empty when the client sent none");
+
+remove_tree($dir); make_path($dir);
+runCapture("ssl-selfsign.pcap");
+my $ssl = readLog("ssl.log");
+my ($serverFp, $clientFp) = ("a8364f9035b2931c1b14697b7ede7f897e6dcd06553716bebd8b9953e937cb4a", "28ab6f96a4eb1bba1c72fb980c07fc83d5816a6629ee1ebd9613b9e62d4a6805");
+is((colValues($ssl, "cert_chain_fps"))[0], $serverFp, "ssl server chain only has the server's");
+is((colValues($ssl, "client_cert_chain_fps"))[0], $clientFp, "ssl client chain has the client's");
+$x509 = readLog("x509.log");
+is(join(",", colValues($x509, "fingerprint")), "$serverFp,$clientFp", "x509 has a row for each side's cert");
+is(join(",", colValues($x509, "client_cert")), "F,T", "x509 client_cert is the client's");
+is((colValues($x509, "certificate.subject"))[1], "C=CH,O=LO,CN=MO", "x509 client subject is the full RFC 2253 name");
+
+remove_tree($dir); make_path($dir);
+runCapture("client-cert_synthetic.pcap");
+is(scalar(grep { $_ eq "T" } colValues(readLog("x509.log"), "client_cert")), 12, "x509 has the client certs of tls, dtls and tds sessions");
 
 # scrubspi shortening a value zeeklog writes, zeeklog writes the string's length
 remove_tree($dir); make_path($dir);
