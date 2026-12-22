@@ -7,7 +7,7 @@ Simple lua integration, currently experimental.  It supports (with more coming a
 
 To use:
 * install the lua package for your OS, requires at least 5.3
-* build the plugin by using ```make``` in the ```capture/plugins/lua``` directory
+* build the plugin, a normal ```make``` builds it when ```configure``` finds lua, or use ```make``` in the ```capture/plugins/lua``` directory
 * load the lua plugin by changing the configuration file so it has lua.so as a plugin ```plugins=lua.so```
 * set ```luaFiles``` to a list of lua files to load
 
