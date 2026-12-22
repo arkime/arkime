@@ -344,8 +344,6 @@ LOCAL uint32_t dtls_process_client_hello(ArkimeSession_t *session, const uint8_t
 /******************************************************************************/
 LOCAL void dtls_handshake(ArkimeSession_t *session, ArkimeParserBuf_t *pb, int which, uint8_t handshakeType, const uint8_t *data, int len)
 {
-    arkime_parsers_tls_set_client(pb, which, handshakeType);
-
     switch (handshakeType) {
     case 1: // client hello
         arkime_parsers_call_named_func(dtls_process_client_hello_func, session, data, len, NULL);
@@ -445,6 +443,9 @@ LOCAL int dtls_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
             // Not enough data left
             if (BSB_IS_ERROR(msgBuf) || fragmentLength > BSB_REMAINING(msgBuf))
                 break;
+
+            // Any fragment of a hello says which side sent it, even one that can't be reassembled
+            arkime_parsers_tls_set_client(pb, which, handshakeType);
 
             if (frameOffset == 0 && fragmentLength >= handshakeLen) {
                 dtls_handshake(session, pb, which, handshakeType, BSB_WORK_PTR(msgBuf), fragmentLength);

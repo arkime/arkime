@@ -12225,8 +12225,8 @@ if ($ARGV[1] =~ /^(init|wipe|clean)/) {
         esDelete("/${PREFIX}featherprint_alerts_v70?ignore_unavailable=true", 1);
     }
 
-    # Sharables import one time version bump
-    if ($main::versionNumber < $VERSION) {
+    # Sharables import once, on later upgrades users may have changed or deleted the copies
+    if ($main::versionNumber < 89) {
         # never a dryrun: upgrade takes --dryrun but honors it nowhere else
         my ($copied, $skipped) = eval { shareablesImport("all", 0, 1) };
         if ($@) {

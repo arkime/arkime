@@ -18,6 +18,7 @@ from pcap/ssl-selfsign.pcap. The server's CN is molochftw and the client's mo.
   52009 TLS 1.2, the client sends a ServerHello before its ClientHello
   52010 TLS 1.2, the same without the TCP handshake
   52011 DTLS 1.2, client Certificate with alternative names
+  52012 DTLS 1.2, 52007 with the ClientHello in 2 fragments sent out of order
 
 Run from the tests directory:  python3 gen/gen_client-cert_synthetic.py
 """
@@ -130,11 +131,14 @@ def dhs(mtype, mseq, body, off=0, end=None):
 
 
 ###############################################################################
-def dtls(port, fragments=1, hello=True, pose=False, cert=CLIENT_CERT):
+def dtls(port, fragments=1, hello=True, pose=False, split=False, cert=CLIENT_CERT):
     f = Udp(port, 4433)
     if pose:
         f.send(True, drec(0, dhs(2, 0, server_hello(0xfefd))))
-    if hello:
+    if split:
+        f.send(True, drec(1, dhs(1, 0, client_hello(0xfefd, b'\0'), 20)))
+        f.send(True, drec(2, dhs(1, 0, client_hello(0xfefd, b'\0'), 0, 20)))
+    elif hello:
         f.send(True, drec(0, dhs(1, 0, client_hello(0xfefd, b'\0'))))
     f.send(False, drec(0, dhs(2, 0, server_hello(0xfefd))) + drec(1, dhs(11, 1, certificate(SERVER_CERT))) +
            drec(2, dhs(13, 2, CERT_REQUEST)) + drec(3, dhs(14, 3, b'')))
@@ -199,7 +203,8 @@ def main():
     out = struct.pack('<IHHiIII', 0xa1b2c3d4, 2, 4, 0, 0, 65535, 1)
     flows = [dtls(52001), dtls(52002, fragments=3), dtls(52003, hello=False), tls_split(), tls_empty(), tds(),
              dtls(52007, pose=True), tls(52008, CLIENT_FLIGHT, syn=False, hello=False), tls(52009, CLIENT_FLIGHT, pose=True),
-             tls(52010, CLIENT_FLIGHT, syn=False, pose=True), dtls(52011, cert=ALT_CERT)]
+             tls(52010, CLIENT_FLIGHT, syn=False, pose=True), dtls(52011, cert=ALT_CERT),
+             dtls(52012, pose=True, split=True)]
     for i, pkts in enumerate(flows):
         for j, p in enumerate(pkts):
             out += struct.pack('<IIII', TS_START + i, j * 1000, len(p), len(p)) + p

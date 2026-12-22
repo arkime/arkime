@@ -15,33 +15,33 @@ sub count {
 }
 
 # Every session has the server's, all but the one with an empty client Certificate the client's
-count(12, "cert.cnt==1");
-count(11, "clientcert.cnt==1");
+count(13, "cert.cnt==1");
+count(12, "clientcert.cnt==1");
 count(1, "clientcert.cnt!=EXISTS!");
 
 # Neither side's certificate is in the other's fields
-count(10, "clientcert.subject.cn==mo");
+count(11, "clientcert.subject.cn==mo");
 count(0, "cert.subject.cn==mo");
-count(12, "cert.subject.cn==molochftw");
+count(13, "cert.subject.cn==molochftw");
 count(0, "clientcert.subject.cn==molochftw");
 
-count(10, "clientcert.issuer.cn==mo");
-count(10, "clientcert.issuer.on==LO");
-count(10, "clientcert.subject.on==LO");
-count(10, "clientcert.serial==00d075a8a00d0454a8");
+count(11, "clientcert.issuer.cn==mo");
+count(11, "clientcert.issuer.on==LO");
+count(11, "clientcert.subject.on==LO");
+count(11, "clientcert.serial==00d075a8a00d0454a8");
 count(0, "cert.serial==00d075a8a00d0454a8");
-count(10, "clientcert.hash==ae:cd:2f:b0:30:0e:e6:08:8e:d6:47:b0:27:b4:68:41:95:01:4d:3f");
-count(10, "clientcert.sha256==28ab6f96a4eb1bba1c72fb980c07fc83d5816a6629ee1ebd9613b9e62d4a6805");
-count(11, "clientcert.publicAlgorithm==rsaEncryption&&clientcert.signatureAlgorithm==sha1WithRSAEncryption");
-count(10, "clientcert.keyLength==1024&&clientcert.exponent==65537&&clientcert.version==3");
-count(10, "clientcert.validfor==30&&clientcert.validforSeconds==2592000");
+count(11, "clientcert.hash==ae:cd:2f:b0:30:0e:e6:08:8e:d6:47:b0:27:b4:68:41:95:01:4d:3f");
+count(11, "clientcert.sha256==28ab6f96a4eb1bba1c72fb980c07fc83d5816a6629ee1ebd9613b9e62d4a6805");
+count(12, "clientcert.publicAlgorithm==rsaEncryption&&clientcert.signatureAlgorithm==sha1WithRSAEncryption");
+count(11, "clientcert.keyLength==1024&&clientcert.exponent==65537&&clientcert.version==3");
+count(11, "clientcert.validfor==30&&clientcert.validforSeconds==2592000");
 count(1, "clientcert.remainingDays==29&&clientcert.remainingSeconds==2591375");
-count(10, "clientcert.notbefore==\"2018/02/23 10:25:00\"");
-count(10, "clientcert.notafter==\"2018/03/25 11:25:00\"");
-count(10, "tags==clientcert:self-signed");
+count(11, "clientcert.notbefore==\"2018/02/23 10:25:00\"");
+count(11, "clientcert.notafter==\"2018/03/25 11:25:00\"");
+count(11, "tags==clientcert:self-signed");
 
 # By protocol, TLS inside TDS has both protocols
-count(4, "protocols==dtls&&clientcert.subject.cn==mo");
+count(5, "protocols==dtls&&clientcert.subject.cn==mo");
 count(1, "protocols==tds&&clientcert.subject.cn==mo");
 
 # The session has each side's certificate as its own object, the dates as ms
