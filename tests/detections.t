@@ -1,7 +1,7 @@
 # Test detections raised by rules, yara and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 173;
+use Test::More tests => 178;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -290,7 +290,7 @@ eq_or_diff($out->{detections}->[0]->{body}->{vulnerability}->{id}, ["CVE-2015-28
 
 ### detections/allevents.so subscribes to every event the capture source defines, each event raises its own detection
 my %defined = map { /arkime_event_define\("([^"]+)"/ ? ($1 => 1) : () } `cat ../capture/*.c ../capture/parsers/*.c ../capture/plugins/*.c 2>/dev/null`;
-$out = runCapture("test", "-o plugins= -o rulesFiles= -o detectionsDir=detections -o 'disableDetections=test.rules.yml;test.py;test.lua;net.sigma.yml'", "pcap/arkime_synthetic.pcap -r pcap/iis2bleed-h2c_synthetic.pcap -r pcap/http-post-upload.pcap");
+$out = runCapture("test", "-o plugins= -o rulesFiles= -o detectionsDir=detections -o 'disableDetections=test.rules.yml;test.py;test.lua;net.sigma.yml'", "pcap/arkime_synthetic.pcap -r pcap/iis2bleed-h2c_synthetic.pcap -r pcap/http-post-upload.pcap -r pcap/ssl-selfsign.pcap");
 my %fired = map { $_->{body}->{rule}->{id} =~ /^test\.event\.(.+)/ ? ($1 => 1) : () } @{$out->{detections}};
 eq_or_diff([sort keys %fired], [sort keys %defined], "allevents: every event fires");
 my ($syn) = grep { $_->{body}->{rule}->{id} eq "test.event.tcp.syn" } @{$out->{detections}};
@@ -604,6 +604,34 @@ $out = runCapture("test", $scopedOpts, "pcap/http-301-get.pcap");
 eq_or_diff([sort map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["sigma.scoped-2", "sigma.scoped-4"], "sigma: http and proxy rules fire on http");
 $out = runCapture("test", $scopedOpts, "pcap/openssl-tls1.pcap");
 eq_or_diff([sort map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["sigma.scoped-5", "sigma.scoped-6", "sigma.scoped-7"], "sigma: certificate serial and key length, and the zeek ssl service");
+
+# A zeek x509 rule matches the server's certs or the client's, not some of each
+mkdir("$dir/x509") or die;
+open my $x509, '>', "$dir/x509/x509.sigma.yml" or die;
+my $n = 0;
+print $x509 join("---\n", map { "title: x509 " . ++$n . "\nid: x509-$n\nlogsource: {product: zeek, service: x509}\ndetection: {$_}\n" } (
+    'selection: {certificate.serial: D075A8A00D0454A8}, condition: selection',
+    'selection: {certificate.serial: D075A8A00D0454A8, client_cert: true}, condition: selection',
+    'selection: {certificate.serial: D075A8A00D0454A8, client_cert: false}, condition: selection',
+    'selection: {certificate.serial: B27E45D092B4DDDF, client_cert: true}, condition: selection',
+    'selection: {certificate.key_length: 1024}, filter: {certificate.serial: B27E45D092B4DDDF}, condition: selection and not filter',
+    'selection: {certificate.serial: [B27E45D092B4DDDF, D075A8A00D0454A8]}, condition: not selection',
+    'selection: {client_cert: true}, condition: selection',
+    'selection: {client_cert: false}, condition: selection',
+    'selection: {client_cert: maybe}, condition: selection'));
+close $x509;
+my $x509Opts = "-o plugins= -o rulesFiles= -o detectionsDir=$dir/x509";
+sub x509Ids {
+    my ($pcap) = @_;
+    my %ids = map { $_->{body}->{rule}->{id} => 1 } @{runCapture("test", $x509Opts, "pcap/$pcap")->{detections} // []};
+    return join(",", map { s/^sigma.x509-//r } sort keys %ids);
+}
+$log = `../capture/capture -c config.test.ini -n test --regressionTests --tests $x509Opts --debug -r pcap/ssl-selfsign.pcap 2>/dev/null`;
+like($log, qr/Sigma rule 'x509 1' is protocols == tls && \(\(cert.hash == EXISTS! && \(.*cert.serial.*\)\) \|\| \(clientcert.hash == EXISTS! && \(.*clientcert.serial.*\)\)\)\n/, "sigma: x509 checks each side's certs");
+like($log, qr/Skipping Sigma rule 'x509 9', client_cert needs true or false/, "sigma: x509 bad client_cert");
+is(x509Ids("ssl-selfsign.pcap"), "1,2,5,7,8", "sigma: x509 rules with a client cert");
+is(x509Ids("openssl-tls1.pcap"), "6,8", "sigma: x509 rules without a client cert");
+is(x509Ids("curl-enabled-tls13.pcap"), "", "sigma: x509 not rules need a cert");
 
 ### tests.pl loads the test pcaps with tests/detections, each rule's sessions are the traffic it matches.
 ### Other tests capture more copies without tests/detections, so the traffic is only the loaded files.

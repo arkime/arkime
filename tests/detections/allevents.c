@@ -30,6 +30,7 @@ LOCAL AllEvent_t allEvents[] = {
     {.name = "tls.client_hello", .spec = "host_http:s,ja4:s"},
     {.name = "tls.server_hello", .spec = "version:s,cipher:s"},
     {.name = "tls.certificate", .spec = "subject_cn:s,issuer_cn:s,notbefore:i,notafter:i,self_signed:i,ca:i,hash:s,der:b"},
+    {.name = "tls.client_certificate", .spec = "subject_cn:s,issuer_cn:s,notbefore:i,notafter:i,self_signed:i,ca:i,hash:s,der:b"},
     {.name = "http.request", .spec = "method:s,target:s,uri_path:s,host_http:s,version:s,num:i"},
     {.name = "http.response", .spec = "statuscode:i,version:s,num:i,statusmsg:s"},
     {.name = "http.request.header", .spec = "name:s,value:s"},

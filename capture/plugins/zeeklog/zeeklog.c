@@ -87,6 +87,7 @@ typedef struct {
     ArkimeSession_t   *session;
     DNS_t             *dns;
     ArkimeCertsInfo_t *cert;
+    gboolean           clientCert;
     ZeekFile_t         file;
     char               uid[ZEEKLOG_UID_LEN + 1];
 } ZeekRow_t;
@@ -139,13 +140,14 @@ enum {
     ZS_CONN_STATE, ZS_HISTORY, ZS_MISSED_BYTES, ZS_IP_PROTO, ZS_TRANS_DEPTH, ZS_NODE, ZS_SESSION_ID,
     ZS_TRUE, ZS_FALSE, ZS_ZERO, ZS_EMPTY,
     ZS_TLS_RESUMED, ZS_TLS_ESTABLISHED, ZS_TLS_VERSION, ZS_TLS_SNI_MATCHES_CERT, ZS_SSL_CERT_CHAIN_FPS, ZS_SSL_SUBJECT, ZS_SSL_ISSUER,
+    ZS_SSL_CLIENT_CERT_CHAIN_FPS, ZS_SSL_CLIENT_SUBJECT, ZS_SSL_CLIENT_ISSUER,
     ZS_SSH_VERSION, ZS_SSH_HOST_KEY_FINGERPRINT,
     ZS_TUNNEL_TYPE, ZS_TUNNEL_ACTION, ZS_KRB_CLIENT,
     ZS_DNS_TRANS_ID, ZS_DNS_RTT, ZS_DNS_QUERY, ZS_DNS_QCLASS, ZS_DNS_QCLASS_NAME, ZS_DNS_QTYPE, ZS_DNS_QTYPE_NAME,
     ZS_DNS_RCODE, ZS_DNS_RCODE_NAME, ZS_DNS_AA, ZS_DNS_TC, ZS_DNS_RD, ZS_DNS_RA, ZS_DNS_Z,
     ZS_DNS_ANSWERS, ZS_DNS_TTLS, ZS_DNS_REJECTED, ZS_DNS_OPCODE, ZS_DNS_OPCODE_NAME,
     ZS_X509_FINGERPRINT, ZS_X509_SERIAL, ZS_X509_SUBJECT, ZS_X509_ISSUER, ZS_X509_NOT_VALID_BEFORE, ZS_X509_NOT_VALID_AFTER,
-    ZS_X509_KEY_ALG, ZS_X509_KEY_TYPE, ZS_X509_CURVE, ZS_X509_SAN_DNS, ZS_X509_CA, ZS_X509_HOST_CERT,
+    ZS_X509_KEY_ALG, ZS_X509_KEY_TYPE, ZS_X509_CURVE, ZS_X509_SAN_DNS, ZS_X509_CA, ZS_X509_HOST_CERT, ZS_X509_CLIENT_CERT,
     ZS_X509_VERSION, ZS_X509_SIG_ALG, ZS_X509_KEY_LENGTH, ZS_X509_EXPONENT, ZS_X509_PATH_LEN, ZS_X509_SAN_EMAIL, ZS_X509_SAN_URI, ZS_X509_SAN_IP,
     ZS_KRB_REQUEST_TYPE, ZS_HTTP_STATUS_CODE, ZS_HTTP_INFO_CODE, ZS_NTP_MODE, ZS_NTP_POLL, ZS_NTP_PRECISION, ZS_NTP_ROOT_DELAY, ZS_NTP_ROOT_DISP,
     ZS_SOCKS_STATUS, ZS_LDAP_RESULT, ZS_LDAP_OPCODE, ZS_SNMP_VERSION, ZS_MODBUS_FUNC, ZS_MODBUS_EXCEPTION,
@@ -186,6 +188,9 @@ LOCAL const ZeekSpecialDef_t zeekSpecials[ZS_MAX] = {
     [ZS_TLS_VERSION]              = {"tls.version", ZB_STRING, ZC_SCALAR},
     [ZS_TLS_SNI_MATCHES_CERT]     = {"tls.sni_matches_cert", ZB_BOOL, ZC_SCALAR},
     [ZS_SSL_CERT_CHAIN_FPS]       = {"ssl.cert_chain_fps", ZB_STRING, ZC_VECTOR},
+    [ZS_SSL_CLIENT_CERT_CHAIN_FPS] = {"ssl.client_cert_chain_fps", ZB_STRING, ZC_VECTOR},
+    [ZS_SSL_CLIENT_SUBJECT]       = {"ssl.client_subject", ZB_STRING, ZC_SCALAR},
+    [ZS_SSL_CLIENT_ISSUER]        = {"ssl.client_issuer", ZB_STRING, ZC_SCALAR},
     [ZS_SSL_SUBJECT]              = {"ssl.subject", ZB_STRING, ZC_SCALAR},
     [ZS_SSL_ISSUER]               = {"ssl.issuer", ZB_STRING, ZC_SCALAR},
     [ZS_SSH_VERSION]              = {"ssh.version", ZB_COUNT, ZC_SCALAR},
@@ -224,6 +229,7 @@ LOCAL const ZeekSpecialDef_t zeekSpecials[ZS_MAX] = {
     [ZS_X509_SAN_DNS]             = {"x509.san_dns", ZB_STRING, ZC_VECTOR},
     [ZS_X509_CA]                  = {"x509.ca", ZB_BOOL, ZC_SCALAR},
     [ZS_X509_HOST_CERT]           = {"x509.host_cert", ZB_BOOL, ZC_SCALAR},
+    [ZS_X509_CLIENT_CERT]         = {"x509.client_cert", ZB_BOOL, ZC_SCALAR},
     [ZS_X509_VERSION]             = {"x509.version", ZB_COUNT, ZC_SCALAR},
     [ZS_X509_SIG_ALG]             = {"x509.sig_alg", ZB_STRING, ZC_SCALAR},
     [ZS_X509_KEY_LENGTH]          = {"x509.key_length", ZB_COUNT, ZC_SCALAR},
@@ -286,7 +292,7 @@ LOCAL const ZeekBuiltin_t zeekBuiltins[] = {
         "ssl", "tls,dtls", ZITER_SESSION,
         CONN_ID "version=@tls.version cipher=tls.cipher:string curve=tls.group:string server_name=host.http:string resumed=@tls.resumed "
                 "last_alert=tls.alert:string next_protocol=tls.alpn:string established=@tls.established ssl_history=@none:string "
-                "cert_chain_fps=@ssl.cert_chain_fps client_cert_chain_fps=@empty:vector[string] sni_matches_cert=@tls.sni_matches_cert"
+                "cert_chain_fps=@ssl.cert_chain_fps client_cert_chain_fps=@ssl.client_cert_chain_fps sni_matches_cert=@tls.sni_matches_cert"
     },
     {
         "x509", "tls,dtls", ZITER_CERT,
@@ -295,7 +301,7 @@ LOCAL const ZeekBuiltin_t zeekBuiltins[] = {
         "certificate.not_valid_after=@x509.not_valid_after certificate.key_alg=@x509.key_alg certificate.sig_alg=@x509.sig_alg "
         "certificate.key_type=@x509.key_type certificate.key_length=@x509.key_length certificate.exponent=@x509.exponent "
         "certificate.curve=@x509.curve san.dns=@x509.san_dns san.uri=@x509.san_uri san.email=@x509.san_email "
-        "san.ip=@x509.san_ip basic_constraints.ca=@x509.ca basic_constraints.path_len=@x509.path_len host_cert=@x509.host_cert client_cert=@false"
+        "san.ip=@x509.san_ip basic_constraints.ca=@x509.ca basic_constraints.path_len=@x509.path_len host_cert=@x509.host_cert client_cert=@x509.client_cert"
     },
     {
         "files", "http,smtp", ZITER_FILE,
@@ -460,6 +466,7 @@ LOCAL ZeekThread_t  *zeekThreads[ARKIME_MAX_PACKET_THREADS];
 LOCAL int confirmedField;
 LOCAL int protocolField;
 LOCAL int certsField;
+LOCAL int clientCertsField;
 LOCAL int dnsField;
 LOCAL int tlsSrcSessionIdField;
 LOCAL int tlsDstSessionIdField;
@@ -944,9 +951,9 @@ LOCAL void zeeklog_ldap_opcode(ZeekItems_t *items, const ArkimeSession_t *sessio
         zeeklog_items_add_str(items, "bind");
 }
 /******************************************************************************/
-LOCAL ArkimeCertsInfo_t *zeeklog_leaf_cert(const ArkimeSession_t *session)
+LOCAL ArkimeCertsInfo_t *zeeklog_leaf_cert(const ArkimeSession_t *session, int pos)
 {
-    const ArkimeField_t *field = zeeklog_session_field(session, certsField);
+    const ArkimeField_t *field = zeeklog_session_field(session, pos);
     if (!field)
         return NULL;
 
@@ -1338,7 +1345,7 @@ LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_
         zeeklog_tls_version(items, session, scratch);
         break;
     case ZS_TLS_SNI_MATCHES_CERT: {
-        cert = zeeklog_leaf_cert(session);
+        cert = zeeklog_leaf_cert(session, certsField);
         zeeklog_items_reset(scratch);
         zeeklog_field_items(scratch, session, httpHostField, ZB_STRING);
         if (!cert || scratch->num == 0)
@@ -1359,7 +1366,11 @@ LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_
         break;
     }
     case ZS_SSL_CERT_CHAIN_FPS:
-        field = zeeklog_session_field(session, certsField);
+    case ZS_SSL_CLIENT_CERT_CHAIN_FPS:
+        // Zeek's client chain is empty, not unset, when the client sent none
+        if (special == ZS_SSL_CLIENT_CERT_CHAIN_FPS)
+            items->present = TRUE;
+        field = zeeklog_session_field(session, special == ZS_SSL_CERT_CHAIN_FPS ? certsField : clientCertsField);
         if (field) {
             ArkimeFieldObject_t *object;
             items->present = TRUE;
@@ -1370,12 +1381,14 @@ LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_
         }
         break;
     case ZS_SSL_SUBJECT:
-        cert = zeeklog_leaf_cert(session);
+    case ZS_SSL_CLIENT_SUBJECT:
+        cert = zeeklog_leaf_cert(session, special == ZS_SSL_SUBJECT ? certsField : clientCertsField);
         if (cert)
             zeeklog_dn(items, cert->subjectDN, &cert->subject);
         break;
     case ZS_SSL_ISSUER:
-        cert = zeeklog_leaf_cert(session);
+    case ZS_SSL_CLIENT_ISSUER:
+        cert = zeeklog_leaf_cert(session, special == ZS_SSL_ISSUER ? certsField : clientCertsField);
         if (cert)
             zeeklog_dn(items, cert->issuerDN, &cert->issuer);
         break;
@@ -1549,6 +1562,10 @@ LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_
     case ZS_X509_HOST_CERT:
         if (cert)
             zeeklog_items_add_bool(items, !cert->basicConstraintsCA);
+        break;
+    case ZS_X509_CLIENT_CERT:
+        if (cert)
+            zeeklog_items_add_bool(items, row->clientCert);
         break;
     case ZS_X509_VERSION:
         if (cert)
@@ -2101,16 +2118,21 @@ LOCAL uint32_t zeeklog_session_save(ArkimeSession_t *session, const uint8_t *UNU
             break;
         }
         case ZITER_CERT: {
-            const ArkimeField_t *field = zeeklog_session_field(session, certsField);
-            if (!field)
-                break;
-            ArkimeFieldObject_t *object;
-            HASH_FORALL2(o_, *field->ohash, object) {
-                row.cert = object->object;
-                if (row.cert)
-                    zeeklog_write_row(log, &row);
+            const int positions[] = {certsField, clientCertsField};
+            for (int p = 0; p < ARRAY_LEN(positions); p++) {
+                const ArkimeField_t *field = zeeklog_session_field(session, positions[p]);
+                if (!field)
+                    continue;
+                ArkimeFieldObject_t *object;
+                row.clientCert = p == 1;
+                HASH_FORALL2(o_, *field->ohash, object) {
+                    row.cert = object->object;
+                    if (row.cert)
+                        zeeklog_write_row(log, &row);
+                }
             }
             row.cert = NULL;
+            row.clientCert = FALSE;
             break;
         }
         case ZITER_FILE: {
@@ -2597,6 +2619,7 @@ void arkime_plugin_init()
     confirmedField       = arkime_field_by_exp("protocols.confirmed");
     protocolField        = arkime_field_by_exp("protocols");
     certsField           = arkime_field_by_exp_ignore_error("cert");
+    clientCertsField     = arkime_field_by_exp_ignore_error("clientCert");
     dnsField             = arkime_field_by_exp_ignore_error("dns");
     tlsSrcSessionIdField = arkime_field_by_exp_ignore_error("tls.sessionid.src");
     tlsDstSessionIdField = arkime_field_by_exp_ignore_error("tls.sessionid.dst");
@@ -2680,7 +2703,8 @@ void arkime_plugin_init()
             for (int s = 0; s < col->numSources; s++) {
                 int sp = col->sources[s].special;
                 if (col->sources[s].kind == ZSRC_SPECIAL &&
-                    (sp == ZS_SSL_SUBJECT || sp == ZS_SSL_ISSUER || sp == ZS_X509_SUBJECT || sp == ZS_X509_ISSUER))
+                    (sp == ZS_SSL_SUBJECT || sp == ZS_SSL_ISSUER || sp == ZS_SSL_CLIENT_SUBJECT || sp == ZS_SSL_CLIENT_ISSUER ||
+                     sp == ZS_X509_SUBJECT || sp == ZS_X509_ISSUER))
                     wantCertDN = TRUE;
             }
         }

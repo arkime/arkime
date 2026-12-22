@@ -134,6 +134,7 @@ def on(event: str, **filters: Any) -> Callable[[EventCb], EventCb]:
         tls.client_hello: host_http, ja4
         tls.server_hello: version, cipher
         tls.certificate: subject_cn, issuer_cn, notbefore, notafter, self_signed, ca, hash, der
+        tls.client_certificate: subject_cn, issuer_cn, notbefore, notafter, self_signed, ca, hash, der
         session.new, session.established
         session.close: state, databytes_src, databytes_dst, length
         tcp.syn: synack, window, options, ip_options
@@ -148,8 +149,9 @@ def on(event: str, **filters: Any) -> Callable[[EventCb], EventCb]:
     the num of its request.
     dns.answer fires for each record of the answer section, value is the address, name or
     first text, and answers counts them. notbefore and notafter are ms like the fields.
-    tls.certificate fires for each certificate of the chain in order, hash is its sha1 and
-    der the certificate's bytes.
+    tls.certificate fires for each certificate of the server's chain in order, hash is its
+    sha1 and der the certificate's bytes. tls.client_certificate is the same for the client's
+    chain.
     session.close fires before the session is saved, state is attempt, rejected, established,
     closed, reset, partial or none (not tcp), and length is in ms. tcp.syn fires for each SYN
     from the client and SYN-ACK from the server, synack is 1 for a SYN-ACK, options is the raw

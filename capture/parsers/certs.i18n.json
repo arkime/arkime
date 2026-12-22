@@ -1,7 +1,8 @@
 {
   "en": {
     "groups": {
-      "cert": "Cert"
+      "cert": "Cert",
+      "clientcert": "Client Cert"
     },
     "fields": {
       "cert.alt": {
@@ -84,12 +85,94 @@
       },
       "cert.version": {
         "name": "Version"
+      },
+      "clientcert.alt": {
+        "name": "Alt Name"
+      },
+      "clientcert.alt.email": {
+        "name": "Alt Email"
+      },
+      "clientcert.alt.ip": {
+        "name": "Alt IP"
+      },
+      "clientcert.alt.uri": {
+        "name": "Alt URI"
+      },
+      "clientcert.cnt": {
+        "name": "Cnt"
+      },
+      "clientcert.curve": {
+        "name": "Curve"
+      },
+      "clientcert.exponent": {
+        "name": "Exponent"
+      },
+      "clientcert.hash": {
+        "name": "Hash"
+      },
+      "clientcert.issuer.cn": {
+        "name": "Issuer CN"
+      },
+      "clientcert.issuer.on": {
+        "name": "Issuer ON"
+      },
+      "clientcert.issuer.ou": {
+        "name": "Issuer Org Unit"
+      },
+      "clientcert.keyLength": {
+        "name": "Key Length"
+      },
+      "clientcert.notafter": {
+        "name": "Not After"
+      },
+      "clientcert.notbefore": {
+        "name": "Not Before"
+      },
+      "clientcert.pathLen": {
+        "name": "Path Length"
+      },
+      "clientcert.publicAlgorithm": {
+        "name": "Public Algorithm"
+      },
+      "clientcert.remainingDays": {
+        "name": "Days remaining"
+      },
+      "clientcert.remainingSeconds": {
+        "name": "Seconds remaining"
+      },
+      "clientcert.serial": {
+        "name": "Serial Number"
+      },
+      "clientcert.sha256": {
+        "name": "SHA256"
+      },
+      "clientcert.signatureAlgorithm": {
+        "name": "Signature Algorithm"
+      },
+      "clientcert.subject.cn": {
+        "name": "Subject CN"
+      },
+      "clientcert.subject.on": {
+        "name": "Subject ON"
+      },
+      "clientcert.subject.ou": {
+        "name": "Subject Org Unit"
+      },
+      "clientcert.validfor": {
+        "name": "Days Valid For"
+      },
+      "clientcert.validforSeconds": {
+        "name": "Seconds Valid For"
+      },
+      "clientcert.version": {
+        "name": "Version"
       }
     }
   },
   "de": {
     "groups": {
-      "cert": "Zertifikat"
+      "cert": "Zertifikat",
+      "clientcert": "Client-Zertifikat"
     },
     "fields": {
       "cert.alt": {
@@ -199,12 +282,121 @@
       "cert.version": {
         "name": "Version",
         "help": "X.509-Version"
+      },
+      "clientcert.alt": {
+        "name": "Alt-Name",
+        "help": "Alternative Namen des Client-Zertifikats"
+      },
+      "clientcert.alt.email": {
+        "name": "Alt-E-Mail",
+        "help": "Alternative rfc822Name-Namen des Client-Zertifikats"
+      },
+      "clientcert.alt.ip": {
+        "name": "Alt-IP",
+        "help": "Alternative IP-Namen des Client-Zertifikats"
+      },
+      "clientcert.alt.uri": {
+        "name": "Alt-URI",
+        "help": "Alternative URI-Namen des Client-Zertifikats"
+      },
+      "clientcert.cnt": {
+        "name": "Anzahl",
+        "help": "Anzahl der Client-Zertifikate"
+      },
+      "clientcert.curve": {
+        "name": "Kurve",
+        "help": "Kurvenalgorithmus (Client-Zertifikat)"
+      },
+      "clientcert.exponent": {
+        "name": "Exponent",
+        "help": "Öffentlicher RSA-Exponent (Client-Zertifikat)"
+      },
+      "clientcert.hash": {
+        "name": "Hash",
+        "help": "SHA1-Hash des gesamten Client-Zertifikats"
+      },
+      "clientcert.issuer.cn": {
+        "name": "Aussteller-CN",
+        "help": "Allgemeiner Name (CN) des Ausstellers (Client-Zertifikat)"
+      },
+      "clientcert.issuer.on": {
+        "name": "Aussteller-ON",
+        "help": "Organisationsname des Ausstellers (Client-Zertifikat)"
+      },
+      "clientcert.issuer.ou": {
+        "name": "Aussteller-Org.-Einheit",
+        "help": "Organisationseinheit des Ausstellers (Client-Zertifikat)"
+      },
+      "clientcert.keyLength": {
+        "name": "Schlüssellänge",
+        "help": "Länge des öffentlichen Schlüssels in Bit (Client-Zertifikat)"
+      },
+      "clientcert.notafter": {
+        "name": "Nicht nach",
+        "help": "Client-Zertifikat ist nach diesem Datum nicht gültig"
+      },
+      "clientcert.notbefore": {
+        "name": "Nicht vor",
+        "help": "Client-Zertifikat ist vor diesem Datum nicht gültig"
+      },
+      "clientcert.pathLen": {
+        "name": "Pfadlänge",
+        "help": "Pfadlänge der Basiseinschränkungen (Client-Zertifikat)"
+      },
+      "clientcert.publicAlgorithm": {
+        "name": "Public-Key-Algorithmus",
+        "help": "Algorithmus des öffentlichen Schlüssels (Client-Zertifikat)"
+      },
+      "clientcert.remainingDays": {
+        "name": "Verbleibende Tage",
+        "help": "Client-Zertifikat ist noch so viele Tage gültig"
+      },
+      "clientcert.remainingSeconds": {
+        "name": "Verbleibende Sekunden",
+        "help": "Client-Zertifikat ist noch so viele Sekunden gültig"
+      },
+      "clientcert.serial": {
+        "name": "Seriennummer",
+        "help": "Seriennummer (Client-Zertifikat)"
+      },
+      "clientcert.sha256": {
+        "name": "SHA256",
+        "help": "SHA256-Fingerabdruck des Client-Zertifikats"
+      },
+      "clientcert.signatureAlgorithm": {
+        "name": "Signaturalgorithmus",
+        "help": "Signaturalgorithmus des Client-Zertifikats"
+      },
+      "clientcert.subject.cn": {
+        "name": "Antragsteller-CN",
+        "help": "Allgemeiner Name (CN) des Antragstellers (Client-Zertifikat)"
+      },
+      "clientcert.subject.on": {
+        "name": "Antragsteller-ON",
+        "help": "Organisationsname des Antragstellers (Client-Zertifikat)"
+      },
+      "clientcert.subject.ou": {
+        "name": "Antragsteller-Org.-Einheit",
+        "help": "Organisationseinheit des Antragstellers (Client-Zertifikat)"
+      },
+      "clientcert.validfor": {
+        "name": "Gültige Tage",
+        "help": "Client-Zertifikat ist insgesamt so viele Tage gültig"
+      },
+      "clientcert.validforSeconds": {
+        "name": "Gültige Sekunden",
+        "help": "Client-Zertifikat ist insgesamt so viele Sekunden gültig"
+      },
+      "clientcert.version": {
+        "name": "Version",
+        "help": "X.509-Version (Client-Zertifikat)"
       }
     }
   },
   "es": {
     "groups": {
-      "cert": "Certificado"
+      "cert": "Certificado",
+      "clientcert": "Certificado del cliente"
     },
     "fields": {
       "cert.alt": {
@@ -315,12 +507,122 @@
       "cert.version": {
         "name": "Versión",
         "help": "Versión de X.509"
+      },
+      "clientcert.alt": {
+        "name": "Nombre alternativo",
+        "help": "Nombres alternativos del certificado del cliente"
+      },
+      "clientcert.alt.email": {
+        "name": "Email alternativo",
+        "help": "Nombres alternativos rfc822Name del certificado del cliente"
+      },
+      "clientcert.alt.ip": {
+        "name": "IP alternativa",
+        "help": "Nombres alternativos IP del certificado del cliente"
+      },
+      "clientcert.alt.uri": {
+        "name": "URI alternativo",
+        "help": "Nombres alternativos URI del certificado del cliente"
+      },
+      "clientcert.cnt": {
+        "name": "Recuento",
+        "selector": "Recuento de certificados del cliente",
+        "help": "Número de certificados de cliente"
+      },
+      "clientcert.curve": {
+        "name": "Curva",
+        "help": "Algoritmo de curva (certificado del cliente)"
+      },
+      "clientcert.exponent": {
+        "name": "Exponente",
+        "help": "Exponente público RSA (certificado del cliente)"
+      },
+      "clientcert.hash": {
+        "name": "Hash",
+        "help": "Hash SHA1 del certificado del cliente completo"
+      },
+      "clientcert.issuer.cn": {
+        "name": "CN del emisor",
+        "help": "Nombre común (CN) del emisor (certificado del cliente)"
+      },
+      "clientcert.issuer.on": {
+        "name": "ON del emisor",
+        "help": "Nombre de la organización del emisor (certificado del cliente)"
+      },
+      "clientcert.issuer.ou": {
+        "name": "Unidad org. del emisor",
+        "help": "Unidad organizativa del emisor (certificado del cliente)"
+      },
+      "clientcert.keyLength": {
+        "name": "Longitud de clave",
+        "help": "Longitud de la clave pública en bits (certificado del cliente)"
+      },
+      "clientcert.notafter": {
+        "name": "No válido después de",
+        "help": "El certificado del cliente no es válido después de esta fecha"
+      },
+      "clientcert.notbefore": {
+        "name": "No válido antes de",
+        "help": "El certificado del cliente no es válido antes de esta fecha"
+      },
+      "clientcert.pathLen": {
+        "name": "Longitud de ruta",
+        "help": "Longitud de ruta de las restricciones básicas (certificado del cliente)"
+      },
+      "clientcert.publicAlgorithm": {
+        "name": "Algoritmo público",
+        "help": "Algoritmo de clave pública (certificado del cliente)"
+      },
+      "clientcert.remainingDays": {
+        "name": "Días restantes",
+        "help": "Número de días que el certificado del cliente sigue siendo válido"
+      },
+      "clientcert.remainingSeconds": {
+        "name": "Segundos restantes",
+        "help": "Número de segundos que el certificado del cliente sigue siendo válido"
+      },
+      "clientcert.serial": {
+        "name": "Número de serie",
+        "help": "Número de serie (certificado del cliente)"
+      },
+      "clientcert.sha256": {
+        "name": "SHA256",
+        "help": "Huella digital SHA256 del certificado del cliente"
+      },
+      "clientcert.signatureAlgorithm": {
+        "name": "Algoritmo de firma",
+        "help": "Algoritmo de firma del certificado del cliente"
+      },
+      "clientcert.subject.cn": {
+        "name": "CN del sujeto",
+        "help": "Nombre común (CN) del sujeto (certificado del cliente)"
+      },
+      "clientcert.subject.on": {
+        "name": "ON del sujeto",
+        "help": "Nombre de la organización del sujeto (certificado del cliente)"
+      },
+      "clientcert.subject.ou": {
+        "name": "Unidad org. del sujeto",
+        "help": "Unidad organizativa del sujeto (certificado del cliente)"
+      },
+      "clientcert.validfor": {
+        "name": "Días de validez",
+        "help": "Número total de días de validez del certificado del cliente"
+      },
+      "clientcert.validforSeconds": {
+        "name": "Segundos de validez",
+        "help": "Número total de segundos de validez del certificado del cliente"
+      },
+      "clientcert.version": {
+        "name": "Versión",
+        "help": "Versión de X.509 (certificado del cliente)"
       }
     }
   },
   "et": {
     "groups": {
-      "cert": "Cert"
+      "cert": "Cert",
+      "clientcert": "Kliendi cert"
     },
     "fields": {
       "cert.alt": {
@@ -430,12 +732,121 @@
       "cert.version": {
         "name": "Versioon",
         "help": "X.509 versioon"
+      },
+      "clientcert.alt": {
+        "name": "Alternatiivne nimi",
+        "help": "Kliendi sertifikaadi alternatiivsed nimed"
+      },
+      "clientcert.alt.email": {
+        "name": "Alternatiivne e-post",
+        "help": "Kliendi sertifikaadi rfc822Name alternatiivsed nimed"
+      },
+      "clientcert.alt.ip": {
+        "name": "Alternatiivne IP",
+        "help": "Kliendi sertifikaadi IP alternatiivsed nimed"
+      },
+      "clientcert.alt.uri": {
+        "name": "Alternatiivne URI",
+        "help": "Kliendi sertifikaadi URI alternatiivsed nimed"
+      },
+      "clientcert.cnt": {
+        "name": "arv",
+        "help": "Kliendi sertifikaatide arv"
+      },
+      "clientcert.curve": {
+        "name": "Kõver",
+        "help": "Kõvera algoritm (kliendi sertifikaat)"
+      },
+      "clientcert.exponent": {
+        "name": "Eksponent",
+        "help": "RSA avalik eksponent (kliendi sertifikaat)"
+      },
+      "clientcert.hash": {
+        "name": "Räsi",
+        "help": "Kogu kliendi sertifikaadi SHA1 räsi"
+      },
+      "clientcert.issuer.cn": {
+        "name": "Väljaandja CN",
+        "help": "Väljaandja üldnimi (common name) (kliendi sertifikaat)"
+      },
+      "clientcert.issuer.on": {
+        "name": "Väljaandja ON",
+        "help": "Väljaandja organisatsiooni nimi (kliendi sertifikaat)"
+      },
+      "clientcert.issuer.ou": {
+        "name": "Väljaandja org. üksus",
+        "help": "Väljaandja organisatsiooniüksus (kliendi sertifikaat)"
+      },
+      "clientcert.keyLength": {
+        "name": "Võtme pikkus",
+        "help": "Avaliku võtme pikkus bittides (kliendi sertifikaat)"
+      },
+      "clientcert.notafter": {
+        "name": "Ei kehti pärast",
+        "help": "Kliendi sertifikaat ei kehti pärast seda kuupäeva"
+      },
+      "clientcert.notbefore": {
+        "name": "Ei kehti enne",
+        "help": "Kliendi sertifikaat ei kehti enne seda kuupäeva"
+      },
+      "clientcert.pathLen": {
+        "name": "Tee pikkus",
+        "help": "Põhipiirangute (basic constraints) tee pikkus (kliendi sertifikaat)"
+      },
+      "clientcert.publicAlgorithm": {
+        "name": "Avaliku võtme algoritm",
+        "help": "Avaliku võtme algoritm (kliendi sertifikaat)"
+      },
+      "clientcert.remainingDays": {
+        "name": "Järelejäänud päevad",
+        "help": "Kliendi sertifikaat kehtib veel nii mitu päeva"
+      },
+      "clientcert.remainingSeconds": {
+        "name": "Järelejäänud sekundid",
+        "help": "Kliendi sertifikaat kehtib veel nii mitu sekundit"
+      },
+      "clientcert.serial": {
+        "name": "Seerianumber",
+        "help": "Seerianumber (kliendi sertifikaat)"
+      },
+      "clientcert.sha256": {
+        "name": "SHA256",
+        "help": "Kliendi sertifikaadi SHA256 sõrmejälg"
+      },
+      "clientcert.signatureAlgorithm": {
+        "name": "Allkirja algoritm",
+        "help": "Kliendi sertifikaadi allkirja algoritm"
+      },
+      "clientcert.subject.cn": {
+        "name": "Subjekti CN",
+        "help": "Subjekti üldnimi (common name) (kliendi sertifikaat)"
+      },
+      "clientcert.subject.on": {
+        "name": "Subjekti ON",
+        "help": "Subjekti organisatsiooni nimi (kliendi sertifikaat)"
+      },
+      "clientcert.subject.ou": {
+        "name": "Subjekti org. üksus",
+        "help": "Subjekti organisatsiooniüksus (kliendi sertifikaat)"
+      },
+      "clientcert.validfor": {
+        "name": "Kehtivus päevades",
+        "help": "Kliendi sertifikaat kehtib kokku nii mitu päeva"
+      },
+      "clientcert.validforSeconds": {
+        "name": "Kehtivus sekundites",
+        "help": "Kliendi sertifikaat kehtib kokku nii mitu sekundit"
+      },
+      "clientcert.version": {
+        "name": "Versioon",
+        "help": "X.509 versioon (kliendi sertifikaat)"
       }
     }
   },
   "fr": {
     "groups": {
-      "cert": "Cert"
+      "cert": "Cert",
+      "clientcert": "Cert client"
     },
     "fields": {
       "cert.alt": {
@@ -546,12 +957,122 @@
       "cert.version": {
         "name": "Version",
         "help": "Version X.509"
+      },
+      "clientcert.alt": {
+        "name": "Nom alternatif",
+        "help": "Noms alternatifs du certificat client"
+      },
+      "clientcert.alt.email": {
+        "name": "E-mail alternatif",
+        "help": "Noms alternatifs rfc822Name du certificat client"
+      },
+      "clientcert.alt.ip": {
+        "name": "IP alternative",
+        "help": "Noms alternatifs IP du certificat client"
+      },
+      "clientcert.alt.uri": {
+        "name": "URI alternatif",
+        "help": "Noms alternatifs URI du certificat client"
+      },
+      "clientcert.cnt": {
+        "name": "Nombre",
+        "selector": "Nombre de certificats client",
+        "help": "Nombre de certificats client"
+      },
+      "clientcert.curve": {
+        "name": "Courbe",
+        "help": "Algorithme de courbe (certificat client)"
+      },
+      "clientcert.exponent": {
+        "name": "Exposant",
+        "help": "Exposant public RSA (certificat client)"
+      },
+      "clientcert.hash": {
+        "name": "Hachage",
+        "help": "Hachage SHA1 du certificat client entier"
+      },
+      "clientcert.issuer.cn": {
+        "name": "CN de l'émetteur",
+        "help": "Nom commun de l'émetteur (certificat client)"
+      },
+      "clientcert.issuer.on": {
+        "name": "ON de l'émetteur",
+        "help": "Nom d'organisation de l'émetteur (certificat client)"
+      },
+      "clientcert.issuer.ou": {
+        "name": "Unité org. de l'émetteur",
+        "help": "Unité organisationnelle de l'émetteur (certificat client)"
+      },
+      "clientcert.keyLength": {
+        "name": "Longueur de clé",
+        "help": "Longueur de la clé publique en bits (certificat client)"
+      },
+      "clientcert.notafter": {
+        "name": "Pas après",
+        "help": "Le certificat client n'est pas valide après cette date"
+      },
+      "clientcert.notbefore": {
+        "name": "Pas avant",
+        "help": "Le certificat client n'est pas valide avant cette date"
+      },
+      "clientcert.pathLen": {
+        "name": "Longueur de chemin",
+        "help": "Longueur de chemin des contraintes de base (certificat client)"
+      },
+      "clientcert.publicAlgorithm": {
+        "name": "Algorithme public",
+        "help": "Algorithme de clé publique (certificat client)"
+      },
+      "clientcert.remainingDays": {
+        "name": "Jours restants",
+        "help": "Le certificat client est encore valide pendant ce nombre de jours"
+      },
+      "clientcert.remainingSeconds": {
+        "name": "Secondes restantes",
+        "help": "Le certificat client est encore valide pendant ce nombre de secondes"
+      },
+      "clientcert.serial": {
+        "name": "Numéro de série",
+        "help": "Numéro de série (certificat client)"
+      },
+      "clientcert.sha256": {
+        "name": "SHA256",
+        "help": "Empreinte SHA256 du certificat client"
+      },
+      "clientcert.signatureAlgorithm": {
+        "name": "Algorithme de signature",
+        "help": "Algorithme de signature du certificat client"
+      },
+      "clientcert.subject.cn": {
+        "name": "CN du sujet",
+        "help": "Nom commun du sujet (certificat client)"
+      },
+      "clientcert.subject.on": {
+        "name": "ON du sujet",
+        "help": "Nom d'organisation du sujet (certificat client)"
+      },
+      "clientcert.subject.ou": {
+        "name": "Unité org. du sujet",
+        "help": "Unité organisationnelle du sujet (certificat client)"
+      },
+      "clientcert.validfor": {
+        "name": "Jours de validité",
+        "help": "Le certificat client est valide pendant ce nombre total de jours"
+      },
+      "clientcert.validforSeconds": {
+        "name": "Secondes de validité",
+        "help": "Le certificat client est valide pendant ce nombre total de secondes"
+      },
+      "clientcert.version": {
+        "name": "Version",
+        "help": "Version X.509 (certificat client)"
       }
     }
   },
   "ja": {
     "groups": {
-      "cert": "証明書"
+      "cert": "証明書",
+      "clientcert": "クライアント証明書"
     },
     "fields": {
       "cert.alt": {
@@ -661,12 +1182,121 @@
       "cert.version": {
         "name": "バージョン",
         "help": "X.509 バージョン"
+      },
+      "clientcert.alt": {
+        "name": "代替名",
+        "help": "クライアント証明書の代替名"
+      },
+      "clientcert.alt.email": {
+        "name": "代替メール",
+        "help": "クライアント証明書の rfc822Name 代替名"
+      },
+      "clientcert.alt.ip": {
+        "name": "代替 IP",
+        "help": "クライアント証明書の IP 代替名"
+      },
+      "clientcert.alt.uri": {
+        "name": "代替 URI",
+        "help": "クライアント証明書の URI 代替名"
+      },
+      "clientcert.cnt": {
+        "name": "数",
+        "help": "クライアント証明書の数"
+      },
+      "clientcert.curve": {
+        "name": "曲線",
+        "help": "曲線アルゴリズム（クライアント証明書）"
+      },
+      "clientcert.exponent": {
+        "name": "指数",
+        "help": "RSA 公開指数（クライアント証明書）"
+      },
+      "clientcert.hash": {
+        "name": "ハッシュ",
+        "help": "クライアント証明書全体の SHA1 ハッシュ"
+      },
+      "clientcert.issuer.cn": {
+        "name": "発行者 CN",
+        "help": "発行者のコモンネーム（クライアント証明書）"
+      },
+      "clientcert.issuer.on": {
+        "name": "発行者 ON",
+        "help": "発行者の組織名（クライアント証明書）"
+      },
+      "clientcert.issuer.ou": {
+        "name": "発行者組織単位",
+        "help": "発行者の組織単位（クライアント証明書）"
+      },
+      "clientcert.keyLength": {
+        "name": "鍵長",
+        "help": "公開鍵の長さ（ビット）（クライアント証明書）"
+      },
+      "clientcert.notafter": {
+        "name": "有効期限終了",
+        "help": "この日付以降、クライアント証明書は無効です"
+      },
+      "clientcert.notbefore": {
+        "name": "有効期間開始",
+        "help": "この日付より前はクライアント証明書は無効です"
+      },
+      "clientcert.pathLen": {
+        "name": "パス長",
+        "help": "基本制約のパス長（クライアント証明書）"
+      },
+      "clientcert.publicAlgorithm": {
+        "name": "公開鍵アルゴリズム",
+        "help": "公開鍵アルゴリズム（クライアント証明書）"
+      },
+      "clientcert.remainingDays": {
+        "name": "残り日数",
+        "help": "クライアント証明書があと何日有効か"
+      },
+      "clientcert.remainingSeconds": {
+        "name": "残り秒数",
+        "help": "クライアント証明書があと何秒有効か"
+      },
+      "clientcert.serial": {
+        "name": "シリアル番号",
+        "help": "シリアル番号（クライアント証明書）"
+      },
+      "clientcert.sha256": {
+        "name": "SHA256",
+        "help": "クライアント証明書の SHA256 フィンガープリント"
+      },
+      "clientcert.signatureAlgorithm": {
+        "name": "署名アルゴリズム",
+        "help": "クライアント証明書の署名アルゴリズム"
+      },
+      "clientcert.subject.cn": {
+        "name": "サブジェクト CN",
+        "help": "サブジェクトのコモンネーム（クライアント証明書）"
+      },
+      "clientcert.subject.on": {
+        "name": "サブジェクト ON",
+        "help": "サブジェクトの組織名（クライアント証明書）"
+      },
+      "clientcert.subject.ou": {
+        "name": "サブジェクト組織単位",
+        "help": "サブジェクトの組織単位（クライアント証明書）"
+      },
+      "clientcert.validfor": {
+        "name": "有効日数",
+        "help": "クライアント証明書の有効期間の合計日数"
+      },
+      "clientcert.validforSeconds": {
+        "name": "有効秒数",
+        "help": "クライアント証明書の有効期間の合計秒数"
+      },
+      "clientcert.version": {
+        "name": "バージョン",
+        "help": "X.509 バージョン（クライアント証明書）"
       }
     }
   },
   "ko": {
     "groups": {
-      "cert": "인증서"
+      "cert": "인증서",
+      "clientcert": "클라이언트 인증서"
     },
     "fields": {
       "cert.alt": {
@@ -776,12 +1406,121 @@
       "cert.version": {
         "name": "버전",
         "help": "X.509 버전"
+      },
+      "clientcert.alt": {
+        "name": "대체 이름",
+        "help": "클라이언트 인증서 대체 이름"
+      },
+      "clientcert.alt.email": {
+        "name": "대체 이메일",
+        "help": "클라이언트 인증서 rfc822Name 대체 이름"
+      },
+      "clientcert.alt.ip": {
+        "name": "대체 IP",
+        "help": "클라이언트 인증서 IP 대체 이름"
+      },
+      "clientcert.alt.uri": {
+        "name": "대체 URI",
+        "help": "클라이언트 인증서 URI 대체 이름"
+      },
+      "clientcert.cnt": {
+        "name": "수",
+        "help": "클라이언트 인증서 수"
+      },
+      "clientcert.curve": {
+        "name": "곡선",
+        "help": "곡선 알고리즘(클라이언트 인증서)"
+      },
+      "clientcert.exponent": {
+        "name": "지수",
+        "help": "RSA 공개 지수(클라이언트 인증서)"
+      },
+      "clientcert.hash": {
+        "name": "해시",
+        "help": "클라이언트 인증서 전체의 SHA1 해시"
+      },
+      "clientcert.issuer.cn": {
+        "name": "발급자 CN",
+        "help": "발급자의 일반 이름(클라이언트 인증서)"
+      },
+      "clientcert.issuer.on": {
+        "name": "발급자 ON",
+        "help": "발급자의 조직 이름(클라이언트 인증서)"
+      },
+      "clientcert.issuer.ou": {
+        "name": "발급자 조직 단위",
+        "help": "발급자의 조직 단위(클라이언트 인증서)"
+      },
+      "clientcert.keyLength": {
+        "name": "키 길이",
+        "help": "공개 키 길이(비트)(클라이언트 인증서)"
+      },
+      "clientcert.notafter": {
+        "name": "유효 종료",
+        "help": "이 날짜 이후에는 클라이언트 인증서가 유효하지 않음"
+      },
+      "clientcert.notbefore": {
+        "name": "유효 시작",
+        "help": "이 날짜 이전에는 클라이언트 인증서가 유효하지 않음"
+      },
+      "clientcert.pathLen": {
+        "name": "경로 길이",
+        "help": "기본 제약 조건 경로 길이(클라이언트 인증서)"
+      },
+      "clientcert.publicAlgorithm": {
+        "name": "공개 알고리즘",
+        "help": "공개 키 알고리즘(클라이언트 인증서)"
+      },
+      "clientcert.remainingDays": {
+        "name": "남은 일수",
+        "help": "클라이언트 인증서가 앞으로 유효한 일수"
+      },
+      "clientcert.remainingSeconds": {
+        "name": "남은 초",
+        "help": "클라이언트 인증서가 앞으로 유효한 초"
+      },
+      "clientcert.serial": {
+        "name": "일련번호",
+        "help": "일련번호(클라이언트 인증서)"
+      },
+      "clientcert.sha256": {
+        "name": "SHA256",
+        "help": "클라이언트 인증서의 SHA256 지문"
+      },
+      "clientcert.signatureAlgorithm": {
+        "name": "서명 알고리즘",
+        "help": "클라이언트 인증서 서명 알고리즘"
+      },
+      "clientcert.subject.cn": {
+        "name": "주체 CN",
+        "help": "주체의 일반 이름(클라이언트 인증서)"
+      },
+      "clientcert.subject.on": {
+        "name": "주체 ON",
+        "help": "주체의 조직 이름(클라이언트 인증서)"
+      },
+      "clientcert.subject.ou": {
+        "name": "주체 조직 단위",
+        "help": "주체의 조직 단위(클라이언트 인증서)"
+      },
+      "clientcert.validfor": {
+        "name": "유효 기간(일)",
+        "help": "클라이언트 인증서의 전체 유효 기간(일)"
+      },
+      "clientcert.validforSeconds": {
+        "name": "유효 기간(초)",
+        "help": "클라이언트 인증서의 전체 유효 기간(초)"
+      },
+      "clientcert.version": {
+        "name": "버전",
+        "help": "X.509 버전(클라이언트 인증서)"
       }
     }
   },
   "pt-BR": {
     "groups": {
-      "cert": "Cert"
+      "cert": "Cert",
+      "clientcert": "Cert do cliente"
     },
     "fields": {
       "cert.alt": {
@@ -892,12 +1631,122 @@
       "cert.version": {
         "name": "Versão",
         "help": "Versão X.509"
+      },
+      "clientcert.alt": {
+        "name": "Nome alternativo",
+        "help": "Nomes alternativos do certificado do cliente"
+      },
+      "clientcert.alt.email": {
+        "name": "E-mail alternativo",
+        "help": "Nomes alternativos rfc822Name do certificado do cliente"
+      },
+      "clientcert.alt.ip": {
+        "name": "IP alternativo",
+        "help": "Nomes alternativos IP do certificado do cliente"
+      },
+      "clientcert.alt.uri": {
+        "name": "URI alternativo",
+        "help": "Nomes alternativos URI do certificado do cliente"
+      },
+      "clientcert.cnt": {
+        "name": "Contagem",
+        "selector": "Contagem de certificados do cliente",
+        "help": "Quantidade de certificados de cliente"
+      },
+      "clientcert.curve": {
+        "name": "Curva",
+        "help": "Algoritmo da curva (certificado do cliente)"
+      },
+      "clientcert.exponent": {
+        "name": "Expoente",
+        "help": "Expoente público RSA (certificado do cliente)"
+      },
+      "clientcert.hash": {
+        "name": "Hash",
+        "help": "Hash SHA1 do certificado do cliente inteiro"
+      },
+      "clientcert.issuer.cn": {
+        "name": "CN do emissor",
+        "help": "Nome comum do emissor (certificado do cliente)"
+      },
+      "clientcert.issuer.on": {
+        "name": "ON do emissor",
+        "help": "Nome da organização do emissor (certificado do cliente)"
+      },
+      "clientcert.issuer.ou": {
+        "name": "Unidade org. do emissor",
+        "help": "Unidade organizacional do emissor (certificado do cliente)"
+      },
+      "clientcert.keyLength": {
+        "name": "Tamanho da chave",
+        "help": "Tamanho da chave pública em bits (certificado do cliente)"
+      },
+      "clientcert.notafter": {
+        "name": "Não após",
+        "help": "O certificado do cliente não é válido após esta data"
+      },
+      "clientcert.notbefore": {
+        "name": "Não antes",
+        "help": "O certificado do cliente não é válido antes desta data"
+      },
+      "clientcert.pathLen": {
+        "name": "Comprimento do caminho",
+        "help": "Comprimento do caminho das restrições básicas (certificado do cliente)"
+      },
+      "clientcert.publicAlgorithm": {
+        "name": "Algoritmo público",
+        "help": "Algoritmo da chave pública (certificado do cliente)"
+      },
+      "clientcert.remainingDays": {
+        "name": "Dias restantes",
+        "help": "O certificado do cliente ainda é válido por esta quantidade de dias"
+      },
+      "clientcert.remainingSeconds": {
+        "name": "Segundos restantes",
+        "help": "O certificado do cliente ainda é válido por esta quantidade de segundos"
+      },
+      "clientcert.serial": {
+        "name": "Número de série",
+        "help": "Número de série (certificado do cliente)"
+      },
+      "clientcert.sha256": {
+        "name": "SHA256",
+        "help": "Impressão digital SHA256 do certificado do cliente"
+      },
+      "clientcert.signatureAlgorithm": {
+        "name": "Algoritmo de assinatura",
+        "help": "Algoritmo de assinatura do certificado do cliente"
+      },
+      "clientcert.subject.cn": {
+        "name": "CN do titular",
+        "help": "Nome comum do titular (certificado do cliente)"
+      },
+      "clientcert.subject.on": {
+        "name": "ON do titular",
+        "help": "Nome da organização do titular (certificado do cliente)"
+      },
+      "clientcert.subject.ou": {
+        "name": "Unidade org. do titular",
+        "help": "Unidade organizacional do titular (certificado do cliente)"
+      },
+      "clientcert.validfor": {
+        "name": "Dias de validade",
+        "help": "O certificado do cliente é válido por esta quantidade total de dias"
+      },
+      "clientcert.validforSeconds": {
+        "name": "Segundos de validade",
+        "help": "O certificado do cliente é válido por esta quantidade total de segundos"
+      },
+      "clientcert.version": {
+        "name": "Versão",
+        "help": "Versão X.509 (certificado do cliente)"
       }
     }
   },
   "zh": {
     "groups": {
-      "cert": "证书"
+      "cert": "证书",
+      "clientcert": "客户端证书"
     },
     "fields": {
       "cert.alt": {
@@ -1007,12 +1856,121 @@
       "cert.version": {
         "name": "版本",
         "help": "X.509 版本"
+      },
+      "clientcert.alt": {
+        "name": "备用名称",
+        "help": "客户端证书备用名称"
+      },
+      "clientcert.alt.email": {
+        "name": "备用邮箱",
+        "help": "客户端证书 rfc822Name 备用名称"
+      },
+      "clientcert.alt.ip": {
+        "name": "备用 IP",
+        "help": "客户端证书 IP 备用名称"
+      },
+      "clientcert.alt.uri": {
+        "name": "备用 URI",
+        "help": "客户端证书 URI 备用名称"
+      },
+      "clientcert.cnt": {
+        "name": "计数",
+        "help": "客户端证书数量"
+      },
+      "clientcert.curve": {
+        "name": "曲线",
+        "help": "曲线算法（客户端证书）"
+      },
+      "clientcert.exponent": {
+        "name": "指数",
+        "help": "RSA 公钥指数（客户端证书）"
+      },
+      "clientcert.hash": {
+        "name": "哈希",
+        "help": "整个客户端证书的 SHA1 哈希"
+      },
+      "clientcert.issuer.cn": {
+        "name": "颁发者 CN",
+        "help": "颁发者的通用名称（客户端证书）"
+      },
+      "clientcert.issuer.on": {
+        "name": "颁发者 ON",
+        "help": "颁发者的组织名称（客户端证书）"
+      },
+      "clientcert.issuer.ou": {
+        "name": "颁发者组织单位",
+        "help": "颁发者的组织单位（客户端证书）"
+      },
+      "clientcert.keyLength": {
+        "name": "密钥长度",
+        "help": "公钥长度（位）（客户端证书）"
+      },
+      "clientcert.notafter": {
+        "name": "失效日期",
+        "help": "客户端证书在此日期之后无效"
+      },
+      "clientcert.notbefore": {
+        "name": "生效日期",
+        "help": "客户端证书在此日期之前无效"
+      },
+      "clientcert.pathLen": {
+        "name": "路径长度",
+        "help": "基本约束路径长度（客户端证书）"
+      },
+      "clientcert.publicAlgorithm": {
+        "name": "公钥算法",
+        "help": "公钥算法（客户端证书）"
+      },
+      "clientcert.remainingDays": {
+        "name": "剩余天数",
+        "help": "客户端证书仍有效的天数"
+      },
+      "clientcert.remainingSeconds": {
+        "name": "剩余秒数",
+        "help": "客户端证书仍有效的秒数"
+      },
+      "clientcert.serial": {
+        "name": "序列号",
+        "help": "序列号（客户端证书）"
+      },
+      "clientcert.sha256": {
+        "name": "SHA256",
+        "help": "客户端证书的 SHA256 指纹"
+      },
+      "clientcert.signatureAlgorithm": {
+        "name": "签名算法",
+        "help": "客户端证书签名算法"
+      },
+      "clientcert.subject.cn": {
+        "name": "主体 CN",
+        "help": "主体的通用名称（客户端证书）"
+      },
+      "clientcert.subject.on": {
+        "name": "主体 ON",
+        "help": "主体的组织名称（客户端证书）"
+      },
+      "clientcert.subject.ou": {
+        "name": "主体组织单位",
+        "help": "主体的组织单位（客户端证书）"
+      },
+      "clientcert.validfor": {
+        "name": "有效天数",
+        "help": "客户端证书总有效天数"
+      },
+      "clientcert.validforSeconds": {
+        "name": "有效秒数",
+        "help": "客户端证书总有效秒数"
+      },
+      "clientcert.version": {
+        "name": "版本",
+        "help": "X.509 版本（客户端证书）"
       }
     }
   },
   "x-pl": {
     "groups": {
-      "cert": "Ertcay"
+      "cert": "Ertcay",
+      "clientcert": "Ientclay Ertcay"
     },
     "fields": {
       "cert.alt": {
@@ -1122,6 +2080,114 @@
       "cert.version": {
         "name": "Ersionvay",
         "help": "Xay.509 ersionvay"
+      },
+      "clientcert.alt": {
+        "name": "Altway Amenay",
+        "help": "Ientclay ertificatecay alternativeway amesnay"
+      },
+      "clientcert.alt.email": {
+        "name": "Altway Emailway",
+        "help": "Ientclay ertificatecay rfcay822Amenay alternativeway amesnay"
+      },
+      "clientcert.alt.ip": {
+        "name": "Altway IPway",
+        "help": "Ientclay ertificatecay IPway alternativeway amesnay"
+      },
+      "clientcert.alt.uri": {
+        "name": "Altway URIway",
+        "help": "Ientclay ertificatecay URIway alternativeway amesnay"
+      },
+      "clientcert.cnt": {
+        "name": "Ntcay",
+        "help": "Ountcay ofway ientclay ertificatescay"
+      },
+      "clientcert.curve": {
+        "name": "Urvecay",
+        "help": "Urvecay Algorithmway (ientclay ertificatecay)"
+      },
+      "clientcert.exponent": {
+        "name": "Exponentway",
+        "help": "Arsay ublicpay exponentway (ientclay ertificatecay)"
+      },
+      "clientcert.hash": {
+        "name": "Ashhay",
+        "help": "Ashay1 ashhay ofway entireway ientclay ertificatecay"
+      },
+      "clientcert.issuer.cn": {
+        "name": "Issuerway CNay",
+        "help": "Issuerway'say ommoncay amenay (ientclay ertificatecay)"
+      },
+      "clientcert.issuer.on": {
+        "name": "Issuerway ONway",
+        "help": "Issuerway'say organizationway amenay (ientclay ertificatecay)"
+      },
+      "clientcert.issuer.ou": {
+        "name": "Issuerway Orgway Unitway",
+        "help": "Issuerway'say organizationalway unitway (ientclay ertificatecay)"
+      },
+      "clientcert.keyLength": {
+        "name": "Eykay Engthlay",
+        "help": "Ublicpay eykay engthlay inway itsbay (ientclay ertificatecay)"
+      },
+      "clientcert.notafter": {
+        "name": "Otnay Afterway",
+        "help": "Ientclay ertificatecay isway otnay alidvay afterway isthay ateday"
+      },
+      "clientcert.notbefore": {
+        "name": "Otnay Eforebay",
+        "help": "Ientclay ertificatecay isway otnay alidvay eforebay isthay ateday"
+      },
+      "clientcert.pathLen": {
+        "name": "Athpay Engthlay",
+        "help": "Asicbay onstraintscay athpay engthlay (ientclay ertificatecay)"
+      },
+      "clientcert.publicAlgorithm": {
+        "name": "Ublicpay Algorithmway",
+        "help": "Ublicpay Eykay Algorithmway (ientclay ertificatecay)"
+      },
+      "clientcert.remainingDays": {
+        "name": "Aysday emainingray",
+        "help": "Ientclay ertificatecay isway illstay alidvay orfay isthay anymay aysday"
+      },
+      "clientcert.remainingSeconds": {
+        "name": "Econdssay emainingray",
+        "help": "Ientclay ertificatecay isway illstay alidvay orfay isthay anymay econdssay"
+      },
+      "clientcert.serial": {
+        "name": "Erialsay Umbernay",
+        "help": "Erialsay Umbernay (ientclay ertificatecay)"
+      },
+      "clientcert.sha256": {
+        "name": "Ashay256",
+        "help": "Ashay256 ingerprintfay ofway ethay ientclay ertificatecay"
+      },
+      "clientcert.signatureAlgorithm": {
+        "name": "Ignaturesay Algorithmway",
+        "help": "Ientclay ertificatecay ignaturesay algorithmway"
+      },
+      "clientcert.subject.cn": {
+        "name": "Ubjectsay CNay",
+        "help": "Ubjectsay'say ommoncay amenay (ientclay ertificatecay)"
+      },
+      "clientcert.subject.on": {
+        "name": "Ubjectsay ONway",
+        "help": "Ubjectsay'say organizationway amenay (ientclay ertificatecay)"
+      },
+      "clientcert.subject.ou": {
+        "name": "Ubjectsay Orgway Unitway",
+        "help": "Ubjectsay'say organizationalway unitway (ientclay ertificatecay)"
+      },
+      "clientcert.validfor": {
+        "name": "Aysday Alidvay Orfay",
+        "help": "Ientclay ertificatecay isway alidvay orfay isthay anymay aysday otaltay"
+      },
+      "clientcert.validforSeconds": {
+        "name": "Econdssay Alidvay Orfay",
+        "help": "Ientclay ertificatecay isway alidvay orfay isthay anymay econdssay otaltay"
+      },
+      "clientcert.version": {
+        "name": "Ersionvay",
+        "help": "Xay.509 ersionvay (ientclay ertificatecay)"
       }
     }
   }

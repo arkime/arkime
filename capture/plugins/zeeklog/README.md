@@ -115,8 +115,8 @@ Run capture with `--debug` to print the final schema of every log at startup.
 | `@tls.established` | bool | a server cipher was seen |
 | `@tls.version` | string | Arkime tls.version spelled the Zeek way (TLSv1.2 → TLSv12) |
 | `@tls.sni_matches_cert` | bool | SNI matches the leaf certificate CN or alt names |
-| `@ssl.cert_chain_fps` | vector[string] | SHA256 certificate fingerprints |
-| `@ssl.subject` `@ssl.issuer` | string | RFC 2253 name of the first non-CA certificate, printed by OpenSSL like Zeek (only `CN`/`OU`/`O` if OpenSSL can't parse the cert) |
+| `@ssl.cert_chain_fps` `@ssl.client_cert_chain_fps` | vector[string] | SHA256 fingerprints of the certificates the server or client sent |
+| `@ssl.subject` `@ssl.issuer` `@ssl.client_subject` `@ssl.client_issuer` | string | RFC 2253 name of the first non-CA certificate, printed by OpenSSL like Zeek (only `CN`/`OU`/`O` if OpenSSL can't parse the cert) |
 | `@ssh.version` | count | 1 or 2 from the banners |
 | `@ssh.host_key_fingerprint` | string | `SHA256:` fingerprint of the host key in `ssh-keygen -l` format |
 | `@krb.client` | string | `cname/REALM` |
@@ -131,7 +131,7 @@ Run capture with `--debug` to print the final schema of every log at startup.
 | `@modbus.func` `@modbus.exception` | string | Zeek's function and exception code names, `unknown-N` for the rest |
 | `@tunnel.type` `@tunnel.action` | enum | Tunnel::GRE/VXLAN/GTPv1/GENEVE and Tunnel::DISCOVER |
 | `@dns.*` | | `trans_id rtt query qclass qclass_name qtype qtype_name rcode rcode_name AA TC RD RA Z answers TTLs rejected opcode opcode_name`, need `iterate=dns` |
-| `@x509.*` | | `fingerprint serial subject issuer not_valid_before not_valid_after key_alg key_type curve san_dns san_email san_uri san_ip ca host_cert version sig_alg key_length exponent path_len`, need `iterate=cert` |
+| `@x509.*` | | `fingerprint serial subject issuer not_valid_before not_valid_after key_alg key_type curve san_dns san_email san_uri san_ip ca host_cert client_cert version sig_alg key_length exponent path_len`, need `iterate=cert` |
 | `@file.*` | | `fuid source mime_type md5 sha256 filename is_orig`, need `iterate=file` |
 
 ## Differences from Zeek
@@ -165,7 +165,7 @@ them by the parser work that would close the gap.
 | conn | `history` letters `T` `c` `g` `w` `i` `q` `^` | retransmit, bad checksum, gap, zero window and flip tracking per packet |
 | http | `status_msg` `origin` `proxied` | the bundled http_parser does not deliver the reason phrase; Origin and proxy headers are not captured |
 | http | `orig_fuids` `resp_fuids` `orig_filenames` `resp_filenames` `orig_mime_types` | per direction body hashes and magic (today `http.md5`/`http.bodymagic` mix both directions) |
-| ssl | `ssl_history` `client_cert_chain_fps` `established` (approximate) | handshake state tracking and client certificates |
+| ssl | `ssl_history` `established` (approximate) | handshake state tracking |
 | ssh | `auth_success` `auth_attempts` `direction` | Zeek's packet size heuristics after the key exchange |
 | smtp | `first_received` `second_received` `path` | the Received hops; `from`/`to`/`subject` are stored decoded, Zeek keeps the raw header text |
 | ftp | `password` `data_channel.*` | the password is intentionally not stored, PORT/PASV channels are not tracked |
@@ -328,7 +328,7 @@ Trigger: `tls,dtls`, one row per session.
 | established | `@tls.established` |
 | ssl_history | `@none:string` |
 | cert_chain_fps | `@ssl.cert_chain_fps` |
-| client_cert_chain_fps | `@empty:vector[string]` |
+| client_cert_chain_fps | `@ssl.client_cert_chain_fps` |
 | sni_matches_cert | `@tls.sni_matches_cert` |
 
 Always unset: `ssl_history`
@@ -360,7 +360,7 @@ Trigger: `tls,dtls`, one row per certificate.
 | basic_constraints.ca | `@x509.ca` |
 | basic_constraints.path_len | `@x509.path_len` |
 | host_cert | `@x509.host_cert` |
-| client_cert | `@false` |
+| client_cert | `@x509.client_cert` |
 
 Always unset: none
 

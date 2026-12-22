@@ -90,6 +90,7 @@
 # 91 - added detections_v1 weekly indices, system shortcuts, hideDetections and hideFeatherprint fields to users
 # 92 - hunts and periodic queries can raise detections, live hunts
 # 93 - removed featherprint_alerts, featherprint raises detections
+# 94 - added clientCert to sessions
 
 use HTTP::Request::Common;
 use LWP::UserAgent;
@@ -103,7 +104,7 @@ use URI;
 use strict;
 use warnings;
 
-my $VERSION = 93;
+my $VERSION = 94;
 my $verbose = 0;
 my $PREFIX = $ENV{ARKIME_default__prefix} || $ENV{ARKIME__prefix};
 my $OLDPREFIX = "";
@@ -4498,6 +4499,97 @@ sub sessions3Update
         }
       }
     },
+    "clientCert" : {
+      "properties" : {
+        "alt" : {
+          "type" : "keyword"
+        },
+        "altCnt" : {
+          "type" : "long"
+        },
+        "altEmail" : {
+          "type" : "keyword"
+        },
+        "altIp" : {
+          "type" : "ip"
+        },
+        "altUri" : {
+          "type" : "keyword"
+        },
+        "curve" : {
+          "type" : "keyword"
+        },
+        "exponent" : {
+          "type" : "long"
+        },
+        "hash" : {
+          "type" : "keyword"
+        },
+        "issuerCN" : {
+          "type" : "keyword"
+        },
+        "issuerON" : {
+          "type" : "keyword"
+        },
+        "issuerOU" : {
+          "type" : "keyword"
+        },
+        "ja4x" : {
+          "type" : "keyword"
+        },
+        "ja4x_r" : {
+          "type" : "keyword"
+        },
+        "keyLength" : {
+          "type" : "long"
+        },
+        "notAfter" : {
+          "type" : "date"
+        },
+        "notBefore" : {
+          "type" : "date"
+        },
+        "pathLen" : {
+          "type" : "long"
+        },
+        "publicAlgorithm" : {
+          "type" : "keyword"
+        },
+        "remainingDays" : {
+          "type" : "long"
+        },
+        "remainingSeconds" : {
+          "type" : "long"
+        },
+        "serial" : {
+          "type" : "keyword"
+        },
+        "sha256" : {
+          "type" : "keyword"
+        },
+        "signatureAlgorithm" : {
+          "type" : "keyword"
+        },
+        "subjectCN" : {
+          "type" : "keyword"
+        },
+        "subjectON" : {
+          "type" : "keyword"
+        },
+        "subjectOU" : {
+          "type" : "keyword"
+        },
+        "validDays" : {
+          "type" : "long"
+        },
+        "validSeconds" : {
+          "type" : "long"
+        },
+        "version" : {
+          "type" : "long"
+        }
+      }
+    },
     "c1222" : {
       "properties" : {
         "calledApInvocationId" : {
@@ -4539,6 +4631,9 @@ sub sessions3Update
       }
     },
     "certCnt" : {
+      "type" : "long"
+    },
+    "clientCertCnt" : {
       "type" : "long"
     },
     "camel" : {

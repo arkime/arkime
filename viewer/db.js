@@ -450,7 +450,9 @@ const dateFields = {
   lastPacket: true,
   '@timestamp': true,
   'cert.notBefore': true,
-  'cert.notAfter': true
+  'cert.notAfter': true,
+  'clientCert.notBefore': true,
+  'clientCert.notAfter': true
 };
 
 // A date OpenSearch/Elasticsearch returns as a string, already ms when it came from _source
@@ -670,7 +672,7 @@ function addFlattenedFields (fields, field, value) {
 
 // Get a session from OpenSearch/Elasticsearch and decode packetPos if requested.
 // The object arrays a session keeps in _source, the fields api only gives their flattened leaves
-Db.SESSION_OBJECT_FIELDS = Object.freeze(['cert', 'dns', 'zeekintel', 'detection']);
+Db.SESSION_OBJECT_FIELDS = Object.freeze(['cert', 'clientCert', 'dns', 'zeekintel', 'detection']);
 
 // esProxy's searchIdsFilter only passes this exact query shape from sensor viewers.
 Db.getSession = async (id, options, cb) => {
