@@ -1475,7 +1475,8 @@ class User {
     let allTimeLimit = user.timeLimit;
 
     // The roles we need to process to see if any subroles
-    const rolesQ = [...user.roles ?? []];
+    // Skip empty roles, older addUser.js --roles '' saved them
+    const rolesQ = [...user.roles ?? []].filter(r => r);
 
     // First do settings, skipped when only the roles are wanted
     const needSettings = [];
@@ -1563,7 +1564,7 @@ class User {
       // schedule any sub roles
       if (!role.roles) { continue; }
       role.roles.forEach(r2 => {
-        if (allRoles.has(r2)) { return; } // Already processed
+        if (!r2 || allRoles.has(r2)) { return; } // Empty or already processed
         rolesQ.push(r2);
       });
     }
