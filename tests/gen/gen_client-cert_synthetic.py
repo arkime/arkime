@@ -19,6 +19,8 @@ from pcap/ssl-selfsign.pcap. The server's CN is molochftw and the client's mo.
   52010 TLS 1.2, the same without the TCP handshake
   52011 DTLS 1.2, client Certificate with alternative names
   52012 DTLS 1.2, 52007 with the ClientHello in 2 fragments sent out of order
+  52013 TLS 1.2, 52008 with a server Certificate split over 2 records, the second starts with 0x01 like a ClientHello
+  52014 SSLv2, the client sends a ServerHello with a certificate
 
 Run from the tests directory:  python3 gen/gen_client-cert_synthetic.py
 """
@@ -155,13 +157,14 @@ SERVER_FLIGHT = rec(hs(2, server_hello(0x0303)) + hs(11, certificate(SERVER_CERT
 FINISH = rec(b'\x01', 0x14) + rec(b'\xee' * 40)
 
 
-def tls(port, client_records, syn=True, hello=True, pose=False):
+def tls(port, client_records, syn=True, hello=True, pose=False, server_records=(SERVER_FLIGHT,)):
     f = Tcp(port, 443, syn)
     if pose:
         f.send(True, rec(hs(2, server_hello(0x0303)) + hs(14, b'')))
     if hello:
         f.send(True, rec(hs(1, client_hello(0x0303))))
-    f.send(False, SERVER_FLIGHT)
+    for r in server_records:
+        f.send(False, r)
     for r in client_records:
         f.send(True, r)
     f.send(True, FINISH)
@@ -179,6 +182,21 @@ CLIENT_FLIGHT = [rec(hs(11, certificate(CLIENT_CERT)) + hs(16, KEY_EXCHANGE))]
 
 def tls_empty():
     return tls(52005, [rec(hs(11, certificate()) + hs(16, KEY_EXCHANGE))])
+
+
+def tls_server_split():
+    cert = hs(11, certificate(SERVER_CERT, ALT_CERT))
+    pos = cert.index(b'\x01', len(SERVER_CERT) + 200)
+    return tls(52013, CLIENT_FLIGHT, syn=False, hello=False,
+               server_records=[rec(hs(2, server_hello(0x0303))), rec(cert[:pos]), rec(cert[pos:]),
+                               rec(hs(13, CERT_REQUEST) + hs(14, b''))])
+
+
+def sslv2_server_hello():
+    f = Tcp(52014, 443)
+    body = struct.pack('>BBBHHHH', 4, 0, 1, 2, len(CLIENT_CERT), 3, 16) + CLIENT_CERT + b'\x01\0\x80' + bytes(range(16))
+    f.send(True, struct.pack('>H', 0x8000 | len(body)) + body)
+    return f.pkts
 
 
 def tds_pkt(ptype, payload):
@@ -204,7 +222,7 @@ def main():
     flows = [dtls(52001), dtls(52002, fragments=3), dtls(52003, hello=False), tls_split(), tls_empty(), tds(),
              dtls(52007, pose=True), tls(52008, CLIENT_FLIGHT, syn=False, hello=False), tls(52009, CLIENT_FLIGHT, pose=True),
              tls(52010, CLIENT_FLIGHT, syn=False, pose=True), dtls(52011, cert=ALT_CERT),
-             dtls(52012, pose=True, split=True)]
+             dtls(52012, pose=True, split=True), tls_server_split(), sslv2_server_hello()]
     for i, pkts in enumerate(flows):
         for j, p in enumerate(pkts):
             out += struct.pack('<IIII', TS_START + i, j * 1000, len(p), len(p)) + p

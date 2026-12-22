@@ -178,7 +178,7 @@ is((colValues($x509, "certificate.subject"))[1], "C=CH,O=LO,CN=MO", "x509 client
 
 remove_tree($dir); make_path($dir);
 runCapture("client-cert_synthetic.pcap");
-is(scalar(grep { $_ eq "T" } colValues(readLog("x509.log"), "client_cert")), 11, "x509 has the client certs of tls, dtls and tds sessions");
+is(scalar(grep { $_ eq "T" } colValues(readLog("x509.log"), "client_cert")), 12, "x509 has the client certs of tls, dtls and tds sessions");
 
 # scrubspi shortening a value zeeklog writes, zeeklog writes the string's length
 remove_tree($dir); make_path($dir);

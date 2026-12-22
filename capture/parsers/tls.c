@@ -1269,7 +1269,7 @@ LOCAL void tls_sslv2_record(ArkimeSession_t *session, const uint8_t *msg, int le
 
             // Certificate type 1 is a single X.509 certificate
             const int certLen = msg[5] << 8 | msg[6];
-            if (msg[2] == 1 && certLen > 0 && 11 + certLen <= len)
+            if (isServer && msg[2] == 1 && certLen > 0 && 11 + certLen <= len)
                 arkime_parsers_call_named_func(tls_process_single_certificate_func, session, msg + 11, certLen, NULL);
         }
         break;
@@ -1325,6 +1325,24 @@ LOCAL void tls_set_client(ArkimeParserBuf_t *tls, int which, int state)
         tls->flags &= ~(TLS_FLAG_WATCH(which) | TLS_FLAG_HRR | TLS_FLAG_HRR_HELLO);
     tls->serverWhich = other;
     tls->state[which] = state;
+}
+/******************************************************************************/
+// Whether a handshake record starts with a ClientHello. The rest of a server message that
+// carries on from the record before can start with a 1 too, so check the length and version.
+LOCAL gboolean tls_is_client_hello(const ArkimeParserBuf_t *tls, int which, int need)
+{
+    const uint8_t *buf = tls->buf[which];
+
+    if (need < 6 || buf[5] != 1)
+        return FALSE;
+
+    // Too short to check, after a ServerHello it isn't one
+    if (need < 11)
+        return tls->state[which] != TLS_STATE_SERVER;
+
+    // version(2) random(32) session id length(1) ciphers length(2) cipher(2) compression(2)
+    const int hsLen = (buf[6] << 16) | (buf[7] << 8) | buf[8];
+    return hsLen >= 41 && hsLen + 9 <= tls->bufMax && buf[9] == 3 && buf[10] <= 4;
 }
 /******************************************************************************/
 
@@ -1437,7 +1455,7 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
             tls->flags |= TLS_FLAG_WATCH(which);
         }
 
-        if (isHandshake && need >= 6 && tls->buf[which][5] == 1)
+        if (isHandshake && tls_is_client_hello(tls, which, need))
             tls_set_client(tls, which, TLS_STATE_CLIENT);
 
         // Only watching this side for when it switches to encrypted
