@@ -29,9 +29,14 @@ What we measured, on real traffic (one sensor, 30.2M sessions over 114 days) and
 | Disk, 30.2M real sessions | 23.2 GB | 3.7 GB, about 1/6 |
 | Disk, 11M synthetic sessions | 9.2 GB | 1.6 GB, about 1/6 |
 | Bytes a session | 770-830 | 120-155 |
-| 69 system dashboards, warm | 30.9 s | 1.2 s |
-| 69 system dashboards, cold | 40.7 s | 19.7 s |
-| Memory while searching | ES 12.7 GB | viewer 2.9-4.0 GB |
+| 69 system dashboards, first load | 29 s | 34 s |
+| 69 system dashboards, loaded again | 30 s | 14 s |
+| The same, with `arkstoreCacheMB=4096` | | 11 s |
+| Memory after searching | 9.8 GB | 2.2 GB |
+
+The dashboard times are the total for all 69, one after another, over every session of a 16 core, 28 GB machine that was
+capturing: 31.2M over 117 days, the range's end moving and new sessions arriving between loads. The first load is right
+after the viewer started, with Elasticsearch already running. Memory is anonymous memory, so not the page cache.
 
 * **Disk**: about a sixth of what OpenSearch/Elasticsearch uses for the same sessions. Each field is kept once, as
   dictionary codes under zstd, with no `_source` copy and no separate postings and doc values.
@@ -98,8 +103,10 @@ The viewer's settings:
 | Dictionaries | 1/8 | Fields' dictionaries merged across segments, for terms |
 | Filters | 1/16 | Each segment's matching rows for recent query terms |
 
-It isn't a limit on the viewer's memory. Searches use more while they run, and the system can hold on to what they free, so
-a viewer that has run big searches can take several times this. Each viewer, multies included, has its own caches.
+It isn't a limit on the viewer's memory, searches use more while they run. Each viewer, multies included, has its own
+caches. With glibc, arkstore sets malloc's `MALLOC_ARENA_MAX` to 2 and `MALLOC_MMAP_THRESHOLD_` and
+`MALLOC_TRIM_THRESHOLD_` to 262144, so the memory of big searches goes back to the system. One set in the viewer's
+environment is used instead.
 
 ### Expiring old sessions
 

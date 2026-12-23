@@ -83,6 +83,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4612 arkstoreMergeRows defaults to a quarter of the memory the process may use, between 100,000 and 2,000,000 rows, instead of a fixed 1,000,000, so an 8GB machine doesn't have to set it; a cgroup limit is used ahead of the machine's memory, which also fixes the mem percentage capture logs in a container
   - #4623 arkstore keeps what each segment adds to a dashboard's aggregations, so a long time range loaded again only works out the new sessions
   - #4623 arkstoreCacheMB, 2048 by default, is the viewer's memory for all of arkstore's caches
+  - #4625 A viewer using arkstore gives the memory of big searches back to the system on Linux, it could grow to several times arkstoreCacheMB
   - #4623 capture won't start with arkstore and an hourly rotateIndex, set it to daily, weekly or monthly; hourly indices already in the store are still searched
 ## Contrib
   - #4610 tzsp_forwarder destinations can each have their own port, hostname:port, 37008 when left off

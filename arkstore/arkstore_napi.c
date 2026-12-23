@@ -12,6 +12,9 @@
 #include <glib.h>
 #include <time.h>
 #include <stdio.h>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 #include "arkstore.h"
 
 enum { W_SEARCH, W_UPDATE, W_INGEST, W_FLUSH, W_MERGE, W_INDICES, W_DELETE };
@@ -450,8 +453,30 @@ static napi_value js_merge(napi_env env, napi_callback_info info) { return start
 static napi_value js_indices(napi_env env, napi_callback_info info) { return start(env, info, W_INDICES, 0); }
 static napi_value js_delete(napi_env env, napi_callback_info info) { return start(env, info, W_DELETE, 1); }
 /******************************************************************************/
+// glibc raises its mmap threshold to the biggest buffer freed, up to 32MB, so the columns a search loads and drops end up
+// in the heaps of many arenas, which keep them: a viewer with 2GB of caches grew past 6GB. A fixed threshold gives each
+// big buffer back as it is freed. One set in the environment is left alone.
+static void malloc_setup(void)
+{
+#ifdef __GLIBC__
+    static const struct {
+        const char *name;
+        int         param;
+        int         value;
+    } opts[] = {
+        {"MALLOC_ARENA_MAX", M_ARENA_MAX, 2},
+        {"MALLOC_MMAP_THRESHOLD_", M_MMAP_THRESHOLD, 262144},
+        {"MALLOC_TRIM_THRESHOLD_", M_TRIM_THRESHOLD, 262144},
+    };
+    for (size_t i = 0; i < sizeof(opts) / sizeof(opts[0]); i++) {
+        if (!getenv(opts[i].name)) mallopt(opts[i].param, opts[i].value);
+    }
+#endif
+}
+/******************************************************************************/
 static napi_value init(napi_env env, napi_value exports)
 {
+    malloc_setup();
     napi_property_descriptor props[] = {
         {"open", NULL, js_open, NULL, NULL, NULL, napi_default, NULL},
         {"close", NULL, js_close, NULL, NULL, NULL, napi_default, NULL},
