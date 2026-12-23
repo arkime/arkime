@@ -67,6 +67,9 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4611 Adding or removing more than 1,000 tags at once is refused with a message saying so
   - #4624 With a SQLite or Postgres dbUrl, one user's slow search no longer holds up everyone else. History, detections and text, wildcard or regex searches run one at a time for each user and stop after 60 seconds, change it with sqlitePatternTimeout or postgresPatternTimeout
   - #4624 History keeps the first 8,192 characters of a long view expression, as it does for a search expression
+## Multies
+  - #4627 Fix a request multies doesn't support never being answered, which held the viewer's connection open and kept it from shutting down for 20 seconds, it gets a 404 now
+  - #4627 Fix the names of a cluster's OpenSearch/Elasticsearch nodes not being saved through multies, and the viewer logging an unhandled rejection when they can't be
 ## WISE
   - #4609 WISE --webconfig no longer sends or shows a kept secret when the url around it is edited, like a ? or # put before the @ or a [redacted] moved into the path, and its sources can't read or write the config includes files or the urlinfile/.hiddenconfig file
   - #4624 Changing the WISE banner needs the cookie token, like WISE's other changes, so another web site can't change it through an admin's browser
