@@ -41,6 +41,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
 ## Capture
   - #4574 Fix capture reading a field's type2 as its type, which logged a kind mismatch warning for dbTimestamp
   - #4590 TLS HelloRetryRequest hardening
+  - #4628 Fix capture exiting with "Not a field object" or mixing up fields when WISE sends a new count:true field with many replies, and exit with a message saying so when there are too many fields
 ## Viewer
   - #4602 Uncompressing gzip bodies in session packets stops at 64MB in all, 8MB for hex, a few KB of crafted gzip could make the viewer run out of memory and exit, a body that was cut short says so
   - #4602 A gzip body missing its end, like from missing packets, no longer leaves the session packets request waiting forever
