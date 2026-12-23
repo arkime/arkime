@@ -246,9 +246,10 @@ class ArkimeDb {
   //   http(s), elasticsearch(s), opensearch(s)   OpenSearch/Elasticsearch, can hold anything
   //   postgres(ql)                                 can hold the users, cont3xt and cluster dbs
   //   sqlite(3)                                    can hold the users, cont3xt and cluster dbs, the cluster db on one host
-  //   clickhouse(s), chttp(s)                    can hold the sessions, registered by the viewer
+  //   clickhouse(s), chttp(s)                    can hold the sessions, see arkimeDb.ch.js
   //   arkstore                                        can hold the sessions, arkstore:///dir, see arkstore/README.md
-  // The sessions db is separate, a sessions scheme is registered with registerSessions.
+  // The sessions db is separate, a sessions scheme is registered with registerSessions. Cont3xt and WISE search one
+  // with openSessions.
   //
   // dbPlugins adds more, a list of modules found in pluginsDir, set in each app's section:
   //   dbPlugins=mydb.js
@@ -346,15 +347,18 @@ class ArkimeDb {
     return u?.protocol === 'https:' ? u.hostname : undefined;
   }
 
-  static #sessions = new Map();
+  // url scheme -> a module path or SessionsImpl, arkstore is added the first time a url uses it, see sessionsImpl
+  static #sessions = new Map(['clickhouse', 'clickhouses', 'chttp', 'chttps'].map(s => [s, './arkimeDb.ch']));
   /**
    * Register a sessions db (sessionsDbUrl) url scheme for the viewer and multies. capture writes the sessions
    * too, so the scheme also needs a capture rootPlugins writer, see arkime_db_sessions_register.
    * @param {string} scheme - The url scheme, without the ://
    * @param {function} SessionsImpl - Constructed with (info): info.sessionsDbUrl, info.prefix (the sessions
    *   prefix, formatted), info.insecure (whether to skip TLS verification for this url), info.caTrustFile,
-   *   info.fieldsMap() (the viewer's db fields by name, their type says ip, date, number or *Tokens), info.EsQuery
-   *   (viewer/esQuery.js, which parses the ES queries into a tree to compile) and the
+   *   info.readOnly (it is only searched, by Cont3xt or WISE, so nothing may be created or written) and info.tlsOptions
+   *   (ArkimeUtil.tlsOptions to use instead of insecure and caTrustFile), both optional,
+   *   info.fieldsMap() (the viewer's db fields by name, their type says ip, date, number or *Tokens, empty for Cont3xt and WISE), info.EsQuery
+   *   (common/esQuery.js, which parses the ES queries into a tree to compile) and the
    *   rest of the viewer's db settings. A scroll that answered everything returns _scroll_id 'arkime:done', one that pages
    *   gets read on with scroll(scrollId) and clearScroll(scrollId) for the ids its ownsScroll(scrollId) is true for. Its methods take and return what OpenSearch/Elasticsearch would,
    *   index is a sessions index pattern, which can leave off the prefix like the ES client adds it, and queries are ES query DSL:
@@ -370,7 +374,7 @@ class ArkimeDb {
    *   esProxy's [tee] sessionsDbUrl needs writeSessions(docs), session docs with index, _id and the *Tokens fields
    *   like capture writes them, addHuntToSession's 5th arg nodes, the only nodes it may change, and can call
    *   checkWriteSessions(), which throws when the sessions can't be written.
-   *   viewer/db.ch.js and capture/plugins/mongodb/mongodb.js are complete ones. A static tlsHost(url) answers
+   *   common/arkimeDb.ch.js and capture/plugins/mongodb/mongodb.js are complete ones. A static tlsHost(url) answers
    *   for the scheme like a collection backend's.
    */
   static registerSessions (scheme, SessionsImpl) {
@@ -392,7 +396,40 @@ class ArkimeDb {
       }
       ArkimeDb.loadDbPlugin(file);
     }
-    return ArkimeDb.#sessions.get(scheme);
+    const impl = ArkimeDb.#sessions.get(scheme);
+    return typeof impl === 'string' ? require(impl) : impl;
+  }
+
+  /**
+   * Open a sessions db to only search it, what Cont3xt's and WISE's sources do. The scheme's own settings, like
+   * clickhouseUser, are read from the source's section.
+   * @param {string} url - The sessionsDbUrl
+   * @param {object} options
+   * @param {string} options.section - The source's config section
+   * @param {string} options.prefix - The sessions prefix, formatted
+   * @param {object} [options.tlsOptions] - from ArkimeUtil.sectionTlsOptions
+   * @returns {object|undefined} A SessionsImpl, see registerSessions. undefined for OpenSearch/Elasticsearch, which
+   *   the source searches with its own client.
+   * @throws {Error} when the scheme can't hold sessions or the db can't be opened
+   */
+  static openSessions (url, { section, prefix, tlsOptions }) {
+    if (ArkimeDb.isES(url)) { return undefined; }
+    const SessionsImpl = ArkimeDb.sessionsImpl(url);
+    if (!SessionsImpl) {
+      throw new Error(`sessionsDbUrl can't be '${ArkimeDb.#scheme(url)}', use OpenSearch/Elasticsearch, arkstore, ClickHouse or a dbPlugins sessions scheme`);
+    }
+    const Config = require('./arkimeConfig');
+    const settings = Object.fromEntries(Object.keys(Config.getSection(section) ?? {}).map(key => [key, Config.getFull(section, key)]));
+    return new SessionsImpl({
+      ...settings,
+      sessionsDbUrl: url,
+      prefix,
+      readOnly: true,
+      tlsOptions,
+      insecure: tlsOptions?.rejectUnauthorized === false,
+      fieldsMap: () => ({}),
+      EsQuery: require('./esQuery')
+    });
   }
 
   /**

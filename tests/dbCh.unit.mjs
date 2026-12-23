@@ -12,8 +12,8 @@ import { createRequire } from 'node:module';
 import { EventEmitter } from 'node:events';
 
 const cjsRequire = createRequire(import.meta.url);
-const DbCHImpl = cjsRequire('../viewer/db.ch.js');
-const EsQuery = cjsRequire('../viewer/esQuery.js');
+const DbCHImpl = cjsRequire('../common/arkimeDb.ch.js');
+const EsQuery = cjsRequire('../common/esQuery.js');
 
 // lastPacket repeats so the _id tiebreak matters, port is a permutation so a port sort differs from both
 const makeRows = (n) => Array.from({ length: n }, (_, i) => ({ id: `id${String(i).padStart(5, '0')}`, lastPacketMs: 1000 + Math.floor(i / 3), port: (i * 3) % n }));

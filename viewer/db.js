@@ -22,11 +22,9 @@ const DbESImpl = require('./db.es');
 const DbUsersImpl = require('./db.users');
 const DbClusterImpl = require('./db.cluster');
 const ArkimeDb = require('../common/arkimeDb');
-const DbCHImpl = require('./db.ch');
-const EsQuery = require('./esQuery');
+const EsQuery = require('../common/esQuery');
 const { tokenFields, addAllTokens } = require('./sessionTokens');
 const Config = require('./config.js');
-DbCHImpl.register();
 
 const cache10 = new LRUCache({ max: 1000, ttl: 1000 * 10 });
 const cache60 = new LRUCache({ max: 1000, ttl: 1000 * 60 });

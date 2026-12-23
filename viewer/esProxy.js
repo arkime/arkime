@@ -21,12 +21,9 @@ const ArkimeConfig = require('../common/arkimeConfig');
 const aws4 = require('aws4');
 const EsProxyCredentials = require('./esProxyCredentials');
 const DbESImpl = require('./db.es.js');
-const DbCHImpl = require('./db.ch.js');
 const ArkimeDb = require('../common/arkimeDb');
-const EsQuery = require('./esQuery');
+const EsQuery = require('../common/esQuery');
 const { tokenFields, addAllTokens } = require('./sessionTokens');
-
-DbCHImpl.register();
 
 // express app
 const app = express();

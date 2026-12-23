@@ -185,3 +185,12 @@ valueactions:test:
   url: ../tests/valueactions.ini
 fieldactions:test:
   url: ../tests/fieldactions.ini
+# tests.pl sets sessionsDbUrl to where the sessions are. Its own type, so capture doesn't look anything up in it
+elasticsearch:sessions:
+  type: sessionstest
+  tags: sessionswise
+  prefix: tests
+  esMaxTimeMS: 1000000000000
+  esQueryField: source.ip
+  esResultField: http.host
+  fields: field:host.http;shortcut:http.host\nfield:asset;shortcut:destination.ip

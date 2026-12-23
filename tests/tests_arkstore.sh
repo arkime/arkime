@@ -41,6 +41,8 @@ export ARKIME_default__rootPlugins=arkstore.so
 export ARKIME_default__pluginsDir="plugins;../tests/plugins;../capture/plugins;../arkstore"
 # the tests check right after capture writes, a search may not lag it
 export ARKIME_default__arkstoreRefreshInterval=0
+export ARKIME_cont3xt__arkstoreRefreshInterval=0
+export ARKIME_wiseService__arkstoreRefreshInterval=0
 export ARKIME_TEST_SESSIONS_HELPER=../arkstore/testSessions.mjs
 export USERSELASTICSEARCH="$SQL/users.sqlite"
 # The multi viewer reads everything through multies, which sends each cluster to these

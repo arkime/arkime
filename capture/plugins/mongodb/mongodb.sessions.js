@@ -11,7 +11,7 @@ const { AsyncLocalStorage } = require('async_hooks');
 
 // capture/plugins/mongodb/mongodb.c writes each session into a collection named after the ES index it would
 // be in, <prefix>sessions3-<period>, with the session's fields at the top level and _ip holding its ips.
-// The viewer's ES queries are parsed by viewer/esQuery.js and compiled here into MongoDB filters and pipelines.
+// The viewer's ES queries are parsed by common/esQuery.js and compiled here into MongoDB filters and pipelines.
 
 const NON_NULL = ['double', 'string', 'object', 'binData', 'objectId', 'bool', 'date', 'int', 'long', 'decimal', 'timestamp', 'regex'];
 const FALSE = { _id: { $exists: false } };
@@ -151,7 +151,7 @@ function defineSessions ({ ArkimeDb, ArkimeConfig, MongoConnection, helpers }) {
       // Shares the client when the cluster db is the same url
       this.#conn = ArkimeDb.connect(info.sessionsDbUrl, { insecure: info.insecure, caTrustFile: info.caTrustFile });
       this.#fieldsMap = info.fieldsMap ?? (() => ({}));
-      if (!info.EsQuery) { throw new Error('MongoDB sessions need info.EsQuery, viewer/esQuery.js'); }
+      if (!info.EsQuery) { throw new Error('MongoDB sessions need info.EsQuery, common/esQuery.js'); }
       this.#EsQuery = info.EsQuery;
     }
 

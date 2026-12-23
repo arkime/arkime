@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 const cjsRequire = createRequire(import.meta.url);
@@ -28,7 +29,7 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
 
   before(async () => {
     const { arkstore, openDir, closeDir } = cjsRequire('../arkstore/arkstore.js');
-    const EsQuery = cjsRequire('../viewer/esQuery.js');
+    const EsQuery = cjsRequire('../common/esQuery.js');
     const { defineSessions } = cjsRequire('../arkstore/arkstore.sessions.js');
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'arkstore-sessions-unit-'));
     S = defineSessions({ arkstore, openDir, closeDir, ArkimeConfig: { get: (k, d) => k === 'arkstoreRefreshInterval' ? 0 : d } });
@@ -69,7 +70,7 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
   test('expireSessions deletes only this prefix\'s indices whose newest session is older than days', async () => {
     const s = make('expire');
     const old = Date.UTC(2025, 0, 1);
-    const other = new S({ sessionsDbUrl: `arkstore://${tmp}/expire`, prefix: 'v_', fieldsMap: () => fieldsMap, EsQuery: cjsRequire('../viewer/esQuery.js') });
+    const other = new S({ sessionsDbUrl: `arkstore://${tmp}/expire`, prefix: 'v_', fieldsMap: () => fieldsMap, EsQuery: cjsRequire('../common/esQuery.js') });
     opened.push(other);
     await s.writeSessions([
       { index: 'u_sessions3-250101', _id: 'old', firstPacket: old, lastPacket: old, node: 'test' },
@@ -280,7 +281,7 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
 
   test('a field no longer typed ip is written as text again', async () => {
     const map = { 'weird.addr': { type: 'ip', dbField: 'weird.addr' } };
-    const s = new S({ sessionsDbUrl: `arkstore://${tmp}/retype`, prefix: 'u_', fieldsMap: () => map, EsQuery: cjsRequire('../viewer/esQuery.js') });
+    const s = new S({ sessionsDbUrl: `arkstore://${tmp}/retype`, prefix: 'u_', fieldsMap: () => map, EsQuery: cjsRequire('../common/esQuery.js') });
     opened.push(s);
     await s.writeSessions([{ ...doc(1), weird: { addr: ['10.1.0.1'] } }], { refresh: true });
     delete map['weird.addr'];
@@ -506,10 +507,11 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
 
   test('arkstoreCacheMB is split between the caches', () => {
     const { defineSessions } = cjsRequire('../arkstore/arkstore.sessions.js');
-    const split = (value) => {
+    const split = (value, readOnly) => {
       const mb = {};
       const lib = new Proxy({}, { get: (_, set) => (n) => { if (set.endsWith('Cache')) { mb[set] = n / 1024 / 1024; } } });
-      defineSessions({ arkstore: () => lib, ArkimeConfig: { get: (k, d) => k === 'arkstoreCacheMB' ? value ?? d : d } });
+      const Sessions = defineSessions({ arkstore: () => lib, openDir: () => ({}), ArkimeConfig: { get: (k, d) => k === 'arkstoreCacheMB' ? value ?? d : d } });
+      assert.ok(new Sessions({ readOnly, EsQuery: {} }));
       return mb;
     };
     const byDefault = { setColumnCache: 1024, setSegmentCache: 384, setSearchCache: 256, setOrdinalCache: 256, setFilterCache: 128 };
@@ -518,6 +520,32 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
     assert.deepEqual(split('4096'), Object.fromEntries(Object.entries(byDefault).map(([k, v]) => [k, v * 2])));
     // a column cache of 0 would be one without a limit
     for (const small of ['0', '-1', '10']) { assert.equal(split(small).setColumnCache, 32); }
+    // Cont3xt and WISE start smaller, the setting is the same
+    assert.equal(split(undefined, true).setColumnCache, 128);
+    assert.deepEqual(split('4096', true), split('4096'));
+  });
+
+  test('openSessions searches a store without making or writing one, and finds one made later', async () => {
+    const ArkimeDb = cjsRequire('../common/arkimeDb.js');
+    cjsRequire('../common/arkimeConfig.js').replace({ x: {} });
+    const dir = `${tmp}/reader`;
+    const reader = ArkimeDb.openSessions(`arkstore://${dir}`, { section: 'x', prefix: 'u_' });
+    const query = { query: { term: { 'source.ip': '10.9.0.1' } }, _source: true };
+    await assert.rejects(reader.searchSessions(IDX, query), /doesn't exist/);
+    assert.equal(fs.existsSync(dir), false);
+
+    // what capture does, in another process
+    execFileSync(process.execPath, ['../arkstore/testSessions.mjs', `arkstore://${dir}`, 'wipe', 'u_'], { cwd: import.meta.dirname });
+    assert.ok(fs.existsSync(dir));
+    execFileSync(process.execPath, ['../arkstore/testSessions.mjs', `arkstore://${dir}`, 'post', DAY, 'id1', JSON.stringify(doc(1))], { cwd: import.meta.dirname });
+    const hits = (await reader.searchSessions(IDX, query)).hits;
+    assert.equal(hits.total, 1);
+    assert.equal(hits.hits[0]._id, 'id1');
+    await assert.rejects(reader.addTagsToSession(DAY, 'id1', ['no']));
+    await reader.close();
+
+    assert.equal(ArkimeDb.openSessions('http://localhost:9200', { section: 'x', prefix: 'u_' }), undefined);
+    assert.throws(() => ArkimeDb.openSessions('sqlite:///tmp/x', { section: 'x', prefix: 'u_' }), /sessionsDbUrl can't be 'sqlite'/);
   });
 
   test('hourly indices from before are still searched once rotateIndex is daily', async () => {
