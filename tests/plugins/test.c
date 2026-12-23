@@ -125,6 +125,11 @@ void arkime_plugin_init()
     if (extra)
         arkime_detections_dir_register("test extra files", extra, NULL, test_dir_load, "extra");
 
+    // Like WISE sending its fields with many replies, capture exits if each one uses up a position for asset.cnt
+    for (int i = 0; i < ARKIME_FIELDS_MAX; i++) {
+        arkime_field_define_text("field:asset;db:asset;kind:lotermfield;group:general;friendly:Asset;count:true", NULL);
+    }
+
     arkime_plugins_register("string", FALSE);
     arkime_plugins_set_cb("string",
                           NULL,

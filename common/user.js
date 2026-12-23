@@ -1789,7 +1789,7 @@ class User {
     const queue = roles.map(r => [r, cols]);
     while (queue.length) {
       const [r, want] = queue.shift();
-      if (systemRolesMapping.has(r)) { continue; }
+      if (!r || systemRolesMapping.has(r)) { continue; }
 
       const seen = colsSeen.get(r) ?? new Set();
       colsSeen.set(r, seen);
@@ -1834,7 +1834,8 @@ class User {
     let allTimeLimit = user.timeLimit;
 
     // The roles we need to process to see if any subroles
-    const rolesQ = [...user.roles ?? []];
+    // Skip empty roles, older addUser.js --roles '' saved them
+    const rolesQ = [...user.roles ?? []].filter(r => r);
 
     // A usersAdmin can edit any role, so roles never grant or restrict a superAdmin,
     // only its own record does, with DEFAULT_PERMISSIONS for anything left unset
@@ -1904,7 +1905,7 @@ class User {
       // schedule any sub roles
       if (!role.roles) { continue; }
       role.roles.forEach(r2 => {
-        if (allRoles.has(r2)) { return; } // Already processed
+        if (!r2 || allRoles.has(r2)) { return; } // Empty or already processed
         rolesQ.push(r2);
       });
     }

@@ -1,5 +1,5 @@
 # Test addUser.js and general authentication
-use Test::More tests => 167;
+use Test::More tests => 169;
 use Test::Differences;
 use Data::Dumper;
 use ArkimeTest;
@@ -558,4 +558,13 @@ viewerGet("/regressionTests/deleteAllUsers");
 $users = viewerPost("/api/users", "");
 diag Dumper($users) if (@{$users->{data}} != 1);;
 is (@{$users->{data}}, 1, "Empty users table");
+
+# --roles '' means no roles, not the default ones or an empty role
+addUser("-n testuser role:noroles noroles noroles --roles ''");
+addUser("-n testuser emptyroles emptyroles emptyroles --roles 'arkimeUser, ,wiseUser,'");
+esGet("/_refresh");
+$users = viewerPost("/api/users", "");
+my %rolesById = map { $_->{userId} => $_->{roles} } @{$users->{data}};
+eq_or_diff($rolesById{'role:noroles'}, [], "--roles '' saves no roles");
+eq_or_diff($rolesById{'emptyroles'}, ["arkimeUser", "wiseUser"], "empty roles in the list are skipped");
 viewerGet("/regressionTests/deleteAllUsers");
