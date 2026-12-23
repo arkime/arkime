@@ -12,7 +12,9 @@ SPDX-License-Identifier: Apache-2.0
             <v-col
               cols="auto"
               class="flex-grow-1">
-              <div class="arkime-input-group arkime-input-group--fluid">
+              <div
+                v-if="!dbStatsTab"
+                class="arkime-input-group arkime-input-group--fluid">
                 <span class="arkime-input-label arkime-input-label-fw">
                   <v-icon
                     icon="mdi-loading"
@@ -599,6 +601,14 @@ SPDX-License-Identifier: Apache-2.0
                 v-for="dbAdmin in dbAdmins"
                 :key="dbAdmin.tab">
                 <v-btn
+                  v-if="dbAdmin.statsTab"
+                  :value="dbAdmin.statsTab">
+                  <v-icon
+                    start
+                    icon="mdi-gauge" />
+                  {{ $t('stats.nav.dbStats', { name: dbAdmin.name }) }}
+                </v-btn>
+                <v-btn
                   v-if="dbAdmin.tablesTab"
                   :value="dbAdmin.tablesTab">
                   <v-icon
@@ -685,6 +695,13 @@ SPDX-License-Identifier: Apache-2.0
           :search-term="searchTerm"
           :user="user"
           :cluster="cluster" />
+        <db-stats
+          v-else-if="dbStatsTab"
+          :key="dbStatsTab.statsTab"
+          :db="dbStatsTab.db"
+          :data-interval="dataInterval"
+          :refresh-data="refreshData"
+          :user="user" />
         <db-tables
           v-else-if="dbTablesTab"
           :key="dbTablesTab.tablesTab"
@@ -722,6 +739,7 @@ import EsNodes from './EsNodes.vue';
 import EsTasks from './EsTasks.vue';
 import EsRecovery from './EsRecovery.vue';
 import DbQueries from './DbQueries.vue';
+import DbStats from './DbStats.vue';
 import DbTables from './DbTables.vue';
 import EsIndices from './EsIndices.vue';
 import CaptureGraphs from './CaptureGraphs.vue';
@@ -742,7 +760,7 @@ const ES_TABS = new Set(NUMBERED_TABS.slice(2));
 // a tab that isn't shown selects the first one, an old statsTab=7 ES Admin bookmark is one
 function validTab (value) {
   const tab = /^\d+$/.test(value ?? '') ? NUMBERED_TABS[value] : value;
-  if (tab === 'captureStats' || (ES_TABS.has(tab) && HASES) || DB_ADMIN.some(d => d.tab === tab || d.tablesTab === tab)) { return tab; }
+  if (tab === 'captureStats' || (ES_TABS.has(tab) && HASES) || DB_ADMIN.some(d => [d.tab, d.tablesTab, d.statsTab].includes(tab))) { return tab; }
   return 'captureGraphs';
 }
 
@@ -757,6 +775,7 @@ export default {
     EsTasks,
     EsRecovery,
     DbQueries,
+    DbStats,
     DbTables,
     ArkimeCollapsible,
     PageLayout,
@@ -810,6 +829,10 @@ export default {
     // the non OpenSearch/Elasticsearch db whose queries tab is shown
     dbTab: function () {
       return this.dbAdmins.find(d => d.tab === this.statsTab);
+    },
+    // the non OpenSearch/Elasticsearch db whose stats tab is shown
+    dbStatsTab: function () {
+      return this.dbAdmins.find(d => d.statsTab && d.statsTab === this.statsTab);
     },
     // the non OpenSearch/Elasticsearch db whose tables tab is shown
     dbTablesTab: function () {

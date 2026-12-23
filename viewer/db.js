@@ -192,7 +192,7 @@ Db.initialize = async (info) => {
   }
   if (SessionsImpl) {
     internals.sessionsImpl = new SessionsImpl({
-      ...info, sessionsDbUrl, prefix: internals.prefix, caTrustFile: internals.info.caTrustFile, insecure: insecure(sessionsDbUrl), fieldsMap: () => Config.getDBFieldsMap(), EsQuery, requestSignal: Db.requestSignal
+      ...info, sessionsDbUrl, prefix: internals.prefix, caTrustFile: internals.info.caTrustFile, insecure: insecure(sessionsDbUrl), fieldsMap: () => Config.getDBFieldsMap(), EsQuery, requestSignal: Db.requestSignal, requestUser: ArkimeDb.currentUser
     });
   } else {
     internals.sessionsImpl = internals.esImpl;
@@ -859,6 +859,7 @@ Db.adminDbs = () => {
       name: label,
       tab,
       fields: impl.adminFields,
+      statsTab: typeof impl.adminStats === 'function' ? tab.replace(/Queries$/, 'Stats') : undefined,
       tablesTab: tablesName ? tab.replace(/Queries$/, tablesName) : undefined,
       tablesName,
       tableFields: impl.adminTableFields,

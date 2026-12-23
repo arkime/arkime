@@ -1610,8 +1610,14 @@ SPDX-License-Identifier: Apache-2.0
         </dl>
         <h6>
           <v-icon icon="mdi-database" />&nbsp;
-          ClickHouse &amp; PostgreSQL
+          Arkstore, ClickHouse &amp; PostgreSQL
         </h6>
+        <p>
+          当会话存储在 arkstore 中时，“AS 统计”选项卡会显示其磁盘占用、查看器的内存和搜索，
+          以及每个缓存的使用量和命中率。每个查看器都有自己的内存、搜索和缓存。
+          “AS 索引”选项卡会显示每个索引的会话数、大小和时间范围，“AS 查询”选项卡会显示正在运行和排队的搜索。
+          <code>dbAdmin</code> 可以终止搜索，以及删除（需要数据移除权限）索引。
+        </p>
         <p>
           当会话存储在 ClickHouse 中时，“CH 查询”和“CH 分区”选项卡会显示正在运行的查询，
           以及每个分区的大小、行数和内存。

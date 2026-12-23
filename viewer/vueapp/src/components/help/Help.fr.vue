@@ -1610,8 +1610,14 @@ SPDX-License-Identifier: Apache-2.0
         </dl>
         <h6>
           <v-icon icon="mdi-database" />&nbsp;
-          ClickHouse et PostgreSQL
+          Arkstore, ClickHouse et PostgreSQL
         </h6>
+        <p>
+          Lorsque les sessions sont stockées dans arkstore, l'onglet Statistiques AS affiche sa taille sur le disque, la mémoire et les recherches du viewer, ainsi que
+          le remplissage de chaque cache et la fréquence à laquelle il contient la réponse. Chaque viewer a sa propre mémoire, ses recherches et ses caches.
+          L'onglet Index AS affiche les sessions, la taille et la plage de temps de chaque index, et l'onglet Requêtes AS les recherches en cours et en attente.
+          Un <code>dbAdmin</code> peut arrêter une recherche et supprimer (avec les privilèges de suppression de données) un index.
+        </p>
         <p>
           Lorsque les sessions sont stockées dans ClickHouse, les onglets Requêtes CH et Partitions CH affichent les requêtes en cours ainsi que
           la taille, le nombre de lignes et la mémoire de chaque partition. Lorsque la base de données du cluster ou des utilisateurs est PostgreSQL, les onglets Requêtes PG et Tables PG

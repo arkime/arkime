@@ -1,4 +1,4 @@
-use Test::More tests => 177;
+use Test::More tests => 205;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -409,7 +409,55 @@ SKIP: {
     is (ref viewerGetToken("/api/user/config/chPartitions", $token)->{tableState}, "HASH", "ch partitions table state");
     is (viewerGetToken("/api/user/config/dbTables", $token)->{i18n}, "api.users.unsupportedPage", "no table state shared by the db tabs");
 }
+# the same apis with sessions in arkstore, and its stats
+SKIP: {
+    skip "the arkstore admin apis need arkstore sessions", 27 if $ArkimeTest::sessionsDbUrl !~ m{^arkstore://};
+    my $dbq = viewerGet("/api/db/sessions/queries");
+    is (ref $dbq->{data}, "ARRAY", "arkstore queries data");
+    is (viewerPostToken("/api/db/sessions/queries/nosuchquery/kill", "", $token)->{i18n}, "api.stats.queryNotFound", "arkstore queries kill unknown query");
+    is (viewerPostToken("/api/db/sessions/queries/1/kill?arkimeRegressionUser=test1", "", $test1Token)->{i18n}, "api.viewer.noPermission", "arkstore queries kill needs dbAdmin");
+    my $cancel = viewerPostToken("/api/estasks/nosuchcancel/cancelwith", "", $token);
+    unlike ($cancel->{text} // "", qr/No OpenSearch/, "cancel reaches arkstore");
+
+    my $indices = viewerGet("/api/db/sessions/tables?sortField=bytes&desc=true");
+    my @data = @{$indices->{data}};
+    cmp_ok (scalar @data, ">", 20, "arkstore indices");
+    ok (!grep({ $_->{index} !~ /^tests\w*_sessions3-/ || $_->{error} || $_->{bytes} <= 0 } @data), "arkstore indices are all readable");
+    cmp_ok ($data[0]->{bytes}, ">=", $data[-1]->{bytes}, "arkstore indices sorted by size");
+    $indices = viewerGet("/api/db/sessions/tables?filter=" . uri_escape("^$data[0]->{index}\$"));
+    is (scalar @{$indices->{data}}, 1, "arkstore indices filter");
+    is ($indices->{recordsTotal}, scalar @data, "arkstore indices filter recordsTotal");
+
+    is (viewerDeleteToken("/api/db/sessions/tables/tests_sessions3-nosuch", $token)->{i18n}, "api.stats.tableNotFound", "arkstore drop unknown index");
+    is (viewerDeleteToken("/api/db/sessions/tables/$data[0]->{index}?arkimeRegressionUser=test1", $test1Token)->{i18n}, "api.viewer.noPermission", "arkstore drop needs dbAdmin");
+    # dbAdmin isn't enough without the user's removeEnabled, an unknown index so a failure here can't drop a real one
+    my $superAdminToken = getTokenCookie("superAdmin");
+    my $made = viewerPostToken("/api/user?arkimeRegressionUser=superAdmin", '{"userId": "sac-asdrop", "userName": "asdrop", "enabled":true, "removeEnabled":false, "password":"password", "roles":["arkimeUser","dbAdmin"]}', $superAdminToken);
+    is ($made->{success}, 1, "created a dbAdmin without removeEnabled");
+    my $dropToken = getTokenCookie("sac-asdrop");
+    is (viewerDeleteToken("/api/db/sessions/tables/tests_sessions3-nosuch?arkimeRegressionUser=sac-asdrop", $dropToken)->{i18n}, "api.users.noPermission", "arkstore drop needs removeEnabled too");
+    is (viewerDeleteToken("/api/user/sac-asdrop?arkimeRegressionUser=superAdmin", $superAdminToken)->{success}, 1, "deleted the dbAdmin");
+    is (viewerPostToken("/api/db/sessions/tables/$data[0]->{index}/drop", "", $token)->{text}, "Unknown db or action", "arkstore only drops with DELETE");
+    is (viewerPostToken("/api/db/sessions/tables/$data[0]->{index}/optimize", "", $token)->{success}, 0, "arkstore has no optimize");
+
+    my $dbStats = viewerGet("/api/db/sessions/stats");
+    is ($dbStats->{storage}->{indices}, scalar @data, "arkstore stats counts the same indices");
+    is ($dbStats->{storage}->{badIndices}, 0, "arkstore stats no unreadable indices");
+    cmp_ok ($dbStats->{storage}->{diskTotal}, ">", $dbStats->{storage}->{bytes}, "arkstore stats disk");
+    ok ($dbStats->{storage}->{dir}, "arkstore stats dir for a dbAdmin");
+    cmp_ok ($dbStats->{searches}->{threads}, ">", 0, "arkstore stats search threads");
+    is (join(",", map { $_->{name} } @{$dbStats->{caches}}), "columns,segments,answers,dictionaries,filters", "arkstore stats caches");
+    cmp_ok ($dbStats->{memory}->{cachesMax}, ">=", $dbStats->{memory}->{caches}, "arkstore stats cache memory");
+
+    $dbStats = viewerGet("/api/db/sessions/stats?arkimeRegressionUser=test1");
+    cmp_ok ($dbStats->{storage}->{sessions}, ">", 0, "arkstore stats without dbAdmin");
+    ok (!exists $dbStats->{storage}->{dir}, "arkstore stats dir only for a dbAdmin");
+
+    is (ref viewerGetToken("/api/user/config/asIndices", $token)->{tableState}, "HASH", "arkstore indices table state");
+    is (viewerGet("/api/db/cluster/stats")->{i18n}, "api.stats.unknownDb", "only the arkstore db has stats");
+}
     is (viewerGet("/api/db/nosuchdb/queries")->{success}, 0, "db queries unknown db");
+    is (viewerGet("/api/db/nosuchdb/stats")->{success}, 0, "db stats unknown db");
 
 SKIP: {
     skip "the cluster db queries apis need Postgres", 9 if ($ArkimeTest::dbUrl // "") !~ /^postgres/;

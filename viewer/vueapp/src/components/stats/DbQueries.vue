@@ -136,6 +136,7 @@ export default {
         intl({ id: 'rowsRead', sort: 'rowsRead', default: true, width: 120, dataFunction: (item) => roundCommaString(item.rowsRead) }),
         intl({ id: 'bytesRead', sort: 'bytesRead', default: true, width: 110, dataFunction: (item) => humanReadableBytes(item.bytesRead) }),
         intl({ id: 'memory', sort: 'memory', default: true, width: 110, dataFunction: (item) => humanReadableBytes(item.memory) }),
+        intl({ id: 'indices', sort: 'indices', default: true, width: 90, dataFunction: (item) => roundCommaString(item.indices) }),
         intl({ id: 'state', classes: 'text-start', sort: 'state', default: true, width: 140 }),
         intl({ id: 'query', classes: 'text-start break-all', default: true, width: 500 }),
         intl({ id: 'dbUser', classes: 'text-start', sort: 'dbUser', width: 120 }),

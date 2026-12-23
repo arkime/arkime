@@ -356,6 +356,12 @@ int     arkstore_is_ip_field(ArkstoreDb *db, const char *field);
 int     path_cmp(const char *a, const char *b);
 // Decompressed column memory: every segment's total, and dropping one segment's (no search may be using it)
 size_t  arkstore_col_bytes(void);
+// A cache's counts since the process started, kept under the cache's lock
+typedef struct {
+    uint64_t hits, misses, evictions;
+} CacheCounts;
+// The columns decompressed and dropped again since the process started
+void    arkstore_col_counts(CacheCounts *out);
 size_t  arkstore_col_budget(void);
 void    seg_evict(Seg *s);
 // Drops one column's decompressed data, the caller makes sure no search has the segment
