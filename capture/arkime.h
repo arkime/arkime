@@ -377,7 +377,7 @@ enum ArkimeRotate {
  */
 
 #define ARKIME_FIELD_NOT_FOUND  -1
-#define ARKIME_FIELDS_MAX 1024
+#define ARKIME_FIELDS_MAX 1536
 
 typedef struct arkime_config {
     gboolean  quitting;
