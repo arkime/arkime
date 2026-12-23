@@ -822,7 +822,12 @@ my ($cmd) = @_;
         }
 
         print "$mcmd\n" if ($main::debug);
-        system($mcmd);
+        # Every test needs the pcaps. leaks exits with 1 when it finds any, not when capture fails
+        if (system($mcmd) != 0 && !$main::macleaks) {
+            my $status = $? & 127 ? "signal " . ($? & 127) : "status " . ($? >> 8);
+            system("tail -50 /tmp/arkime.capture") if ($main::debug);
+            die "capture failed to load the pcaps, $status\n";
+        }
 
         die "Loaded" if ($cmd eq "--viewerload");
     }
