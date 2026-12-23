@@ -274,7 +274,9 @@ int main(int argc, char **argv)
     if (getenv("ARKSTORE_NOCACHE")) arkstore_search_cache(0);
     // ARKSTORE_NOFILTER=1 also evaluates every filter each time
     if (getenv("ARKSTORE_NOFILTER")) arkstore_filter_cache(0);
-    // ARKSTORE_COLMB=n the decompressed column budget in MB, the viewer's arkstoreColumnCacheMB
+    // ARKSTORE_NOSEGCACHE=1 also works out every segment's part of an aggregation each time
+    if (getenv("ARKSTORE_NOSEGCACHE")) arkstore_segment_cache(0);
+    // ARKSTORE_COLMB=n the decompressed column budget in MB, half of the viewer's arkstoreCacheMB
     if (getenv("ARKSTORE_COLMB")) arkstore_column_cache((size_t)atol(getenv("ARKSTORE_COLMB")) << 20);
     if (strcmp(cmd, "load") == 0) {
         uint64_t flushDocs = 200000, mergeRows = 0;

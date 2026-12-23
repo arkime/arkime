@@ -301,6 +301,20 @@ static napi_value js_set_ordinal_cache(napi_env env, napi_callback_info info)
     arkstore_gord_cache((size_t)bytes);
     return NULL;
 }
+// setSegmentCache(bytes), the most bytes kept of what each segment adds to an aggregation, 0 for none
+static napi_value js_set_segment_cache(napi_env env, napi_callback_info info)
+{
+    size_t argc = 1;
+    napi_value argv[1];
+    CHECK(napi_get_cb_info(env, info, &argc, argv, NULL, NULL));
+    double bytes = 0;
+    if (argc < 1 || napi_get_value_double(env, argv[0], &bytes) != napi_ok || bytes < 0) {
+        napi_throw_type_error(env, NULL, "setSegmentCache(bytes)");
+        return NULL;
+    }
+    arkstore_segment_cache((size_t)bytes);
+    return NULL;
+}
 // setLoadThreads(n), how many threads one search spreads its segments' work over
 static napi_value js_set_load_threads(napi_env env, napi_callback_info info)
 {
@@ -455,6 +469,7 @@ static napi_value init(napi_env env, napi_value exports)
         {"setColumnCache", NULL, js_set_column_cache, NULL, NULL, NULL, napi_default, NULL},
         {"setFilterCache", NULL, js_set_filter_cache, NULL, NULL, NULL, napi_default, NULL},
         {"setOrdinalCache", NULL, js_set_ordinal_cache, NULL, NULL, NULL, napi_default, NULL},
+        {"setSegmentCache", NULL, js_set_segment_cache, NULL, NULL, NULL, napi_default, NULL},
         {"setLoadThreads", NULL, js_set_load_threads, NULL, NULL, NULL, napi_default, NULL},
         {"refresh", NULL, js_refresh, NULL, NULL, NULL, napi_default, NULL},
         {"dropped", NULL, js_dropped, NULL, NULL, NULL, napi_default, NULL},

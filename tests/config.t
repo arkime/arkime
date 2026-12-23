@@ -1,10 +1,11 @@
 # Test config
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 114;
+use Test::More tests => 117;
 use Test::Differences;
 use Data::Dumper;
 use JSON;
+use File::Temp qw(tempdir);
 use strict;
 
 # This test curates its own ARKIME_ environment variables; scrub any inherited
@@ -161,6 +162,19 @@ eq_or_diff(\%got, {
     gapPacketPos => "false",       # node file entry over default -o
     dontSaveBPFs => "port 54321"   # node -o over node file entry
 });
+
+#### arkstore doesn't take hourly indices
+SKIP: {
+skip "arkstore isn't built", 3 if (! -f "../arkstore/arkstore.so");
+my $dir = tempdir(CLEANUP => 1);
+my $run = "../capture/capture -c config.test.ini -n test -r pcap/empty.pcap -o elasticsearch= -o dbUrl=sqlite://$dir/c.sqlite -o sessionsDbUrl=arkstore://$dir/s -o test.sessionsDbUrl=arkstore://$dir/s -o rootPlugins=arkstore.so -o 'pluginsDir=../arkstore;../capture/plugins;plugins' -o plugins=";
+foreach my $rotate ("hourly", "hourly12") {
+    $out = `$run -o rotateIndex=$rotate 2>&1`;
+    like($out, qr/FATAL CONFIG ERROR - rotateIndex=$rotate can't be used with arkstore/, "arkstore refuses $rotate");
+}
+$out = `$run -o rotateIndex=daily 2>&1`;
+like($out, qr/arkstore sessions enabled/, "arkstore takes daily");
+}
 
 #### No config, don't set anything in default
 $testenv='ARKIME_foo__bar=foobar';

@@ -69,7 +69,10 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4611 arkstore hardening: a session with a NUL in its id, index or node, or past 10,000 fields, isn't stored; searches past OpenSearch's pattern, word and list limits are refused and a backtracking regexp goes to a DFA; tag updates are capped; its hash tables are seeded; store files are 0660 and directories 0770; a damaged or planted segment, catalog or link can't read, write or delete outside the store
   - #4611 arkstore/migrate.js takes credentials from --apikey-file, --basic-file or ARKIME_ES_APIKEY/ARKIME_ES_BASIC, hides every node's password, uses --insecure only for OpenSearch/Elasticsearch, and copies a day rather than its -shrink copy
   - #4610 With a SQLite or Postgres dbUrl the primary viewer deletes history and detections older than historyWeeks and detectionsWeeks, default 13, once a day, as db.pl expire does for OpenSearch/Elasticsearch
-  - arkstoreMergeRows defaults to a quarter of the memory the process may use, between 100,000 and 2,000,000 rows, instead of a fixed 1,000,000, so an 8GB machine doesn't have to set it; a cgroup limit is used ahead of the machine's memory, which also fixes the mem percentage capture logs in a container
+  - #4612 arkstoreMergeRows defaults to a quarter of the memory the process may use, between 100,000 and 2,000,000 rows, instead of a fixed 1,000,000, so an 8GB machine doesn't have to set it; a cgroup limit is used ahead of the machine's memory, which also fixes the mem percentage capture logs in a container
+  - #4623 arkstore keeps what each segment adds to a dashboard's aggregations, so a long time range loaded again only works out the new sessions
+  - #4623 arkstoreCacheMB, 2048 by default, is the viewer's memory for all of arkstore's caches
+  - #4623 capture won't start with arkstore and an hourly rotateIndex, set it to daily, weekly or monthly; hourly indices already in the store are still searched
 ## Contrib
   - #4610 tzsp_forwarder destinations can each have their own port, hostname:port, 37008 when left off
   - #4611 tzsp_forwarder's default filter also leaves out the fragments it sends, and it refuses interfaces that aren't Ethernet

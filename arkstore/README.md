@@ -73,25 +73,40 @@ The quarter is per process, so a machine running more than one arkstore writer, 
 instance, gives a quarter to each. Set `arkstoreMergeRows` yourself where that matters, or where you want more than the
 2,000,000 the automatic figure stops at; set by hand it takes 10,000 to 100,000,000.
 
-The viewer's settings, its memory is mostly these caches:
+`rotateIndex` can be `daily`, `weekly` or `monthly`, capture won't start with an hourly one: merges already keep segments
+small, so hourly indices would only be more for each search to open. Hourly indices already in the store, or copied to
+it from OpenSearch/Elasticsearch, are still searched and expired. `daily` is the best choice for most: each merge rewrites
+the current index's newest segment, which the viewer then counts again, and a day's is smaller than a month's.
+
+The viewer's settings:
 
 | Setting | Default | |
 |---|---|---|
 | `arkstoreSearchThreads` | cores - 2 | Searches run at once |
 | `arkstoreLoadThreads` | cores - 2, at most 8 | Threads one search spreads its segments over |
-| `arkstoreSearchCacheMB` | 256 | Answers kept, by request and the segments read |
-| `arkstoreColumnCacheMB` | 1024 | Decompressed columns kept, the least recently used dropped past it |
-| `arkstoreFilterCacheMB` | 128 | Each segment's matching rows for recent query terms |
-| `arkstoreOrdinalCacheMB` | 256 | Fields' dictionaries merged across segments, for terms |
+| `arkstoreCacheMB` | 2048 | Memory for all of the caches below together, at least 64 |
 | `arkstoreRefreshInterval` | 60 | Seconds a search may lag capture's writes, like an index's `refresh_interval` |
 | `arkstoreExpireDays` | 365 | Each viewer deletes, once an hour, the sessions indices whose newest session is older than this, -1 keeps them all |
+
+`arkstoreCacheMB` is split between:
+
+| Cache | Share | |
+|---|---|---|
+| Columns | 1/2 | Decompressed columns, the least recently used dropped past it |
+| Segments | 3/16 | What each segment adds to a dashboard's aggregations, so a long time range loaded again only works out the new sessions |
+| Answers | 1/8 | Whole answers, by request and the segments read |
+| Dictionaries | 1/8 | Fields' dictionaries merged across segments, for terms |
+| Filters | 1/16 | Each segment's matching rows for recent query terms |
+
+It isn't a limit on the viewer's memory. Searches use more while they run, and the system can hold on to what they free, so
+a viewer that has run big searches can take several times this. Each viewer, multies included, has its own caches.
 
 ### Expiring old sessions
 
 Once an hour each viewer deletes the sessions indices whose newest session is older than `arkstoreExpireDays`,
 365 by default, which `db.pl expire` does for OpenSearch/Elasticsearch from cron. `arkstoreExpireDays=-1` keeps them all.
-It can be a fraction, `0.5` for 12 hours, which suits hourly indices (`rotateIndex=hourly`): a daily index is kept until
-its newest session is that old, so at least through its whole day.
+An index is kept until its newest session is that old, so a daily index is kept at least through its whole day, and a
+monthly one through its month.
 It doesn't need `cronQueries`, and viewers sharing a directory can all do it. Only the viewer's own `prefix` is expired. `arkstoretool expire` does the same by hand, for the days given:
 
 ```bash
@@ -302,8 +317,8 @@ arkstoretool <dir> expire <days> [--dry-run]
 segment is damaged.
 
 `search` takes the request `arkstore.sessions.js` sends: `indices`, a `query` tree from `viewer/esQuery.js`, `sort`, `from`,
-`size`, `_source` and ES `aggs`. For timing, `ARKSTORE_NOCACHE=1` turns off the answer cache and `ARKSTORE_NOFILTER=1` the
-filter cache.
+`size`, `_source` and ES `aggs`. For timing, `ARKSTORE_NOCACHE=1` turns off the answer cache, `ARKSTORE_NOFILTER=1` the
+filter cache and `ARKSTORE_NOSEGCACHE=1` the segment cache.
 
 ## Testing
 

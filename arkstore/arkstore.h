@@ -52,6 +52,8 @@ void     arkstore_column_cache(size_t maxBytes);
 void     arkstore_filter_cache(size_t maxBytes);
 /* The most bytes of global ordinals kept (each field's merged dictionary across a search's segments, for terms), 0 none */
 void     arkstore_gord_cache(size_t maxBytes);
+/* The most bytes of the segment cache (what each segment adds to an aggregation, so only new ones are worked out), 0 none */
+void     arkstore_segment_cache(size_t maxBytes);
 /* How many threads decompress columns, count ip:port pairs and evaluate the query across segments for a search */
 void     arkstore_load_threads(int n);
 // What the searches hold, for ARKSTORE_TRACE: columns, cached answers, filters, ordinals and the admitted estimates, in MB

@@ -196,6 +196,14 @@ LOCAL const ArkimeSessionsDb_t *arkstore_capture_sessions_init(const char *url)
 {
     const char *dir = url + strlen("arkstore://");
     char *err = NULL;
+
+    // Merges already keep segments small, which is what hourly indices do for OpenSearch/Elasticsearch, here they'd only
+    // be more indices for every search to open. Ones already in the store, or copied to it, are still searched.
+    if (config.rotate < ARKIME_ROTATE_DAILY) {
+        char *rotateIndex = arkime_config_str(NULL, "rotateIndex", "daily");
+        CONFIGEXIT("rotateIndex=%s can't be used with arkstore, set it to daily, weekly or monthly. Indices already in %s are still searched.", rotateIndex, dir);
+    }
+
     store = arkstore_open(dir, FALSE, &err);
     if (!store)
         LOGEXIT("ERROR - arkstore %s: %s", dir, err);
