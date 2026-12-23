@@ -16,7 +16,7 @@ const cjsRequire = createRequire(import.meta.url);
 const ArkimeDb = cjsRequire('../../../common/arkimeDb.js');
 ArkimeDb.loadDbPlugin(path.resolve(import.meta.dirname, 'mongodb.js'));
 const { MongoConnection, sessionDoc } = cjsRequire('./mongodb.js');
-const EsQuery = cjsRequire('../../../viewer/esQuery.js');
+const EsQuery = cjsRequire('../../../common/esQuery.js');
 
 const url = process.env.ARKIME_TEST_DB_URL?.startsWith('mongodb') ? process.env.ARKIME_TEST_DB_URL : undefined;
 const run = Date.now().toString(36);

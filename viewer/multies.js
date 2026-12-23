@@ -26,7 +26,6 @@ const DbClusterImpl = require('./db.cluster.js');
 const DbESImpl = require('./db.es.js');
 const ESConnection = require('../common/arkimeDb.es.js');
 const ArkimeDb = require('../common/arkimeDb');
-require('./db.ch.js').register();
 
 process.on('unhandledRejection', (reason, promise) => {
   console.error('=== UNHANDLED REJECTION ===');
@@ -640,7 +639,7 @@ function simpleGatherFirst (req, res) {
   });
 }
 
-// Count for sessions indices on CH-backed clusters: dispatch to db.ch.js
+// Count for sessions indices on CH-backed clusters: dispatch to arkimeDb.ch.js
 // numberOfDocuments per node and let simpleGatherAdd sum the counts.
 function sessionsCount (req, res) {
   const indexParam = req.params.index;
@@ -1648,7 +1647,7 @@ async function premain () {
     }
     if (SessionsImpl) {
       try {
-        sessionsImpls[node] = new SessionsImpl({ sessionsDbUrl: sessionsUrl, prefix: ArkimeUtil.formatPrefix(node2SessionsPrefix(node)), insecure: ArkimeConfig.isInsecure([sessionsUrl]), caTrustFile: ArkimeConfig.get('caTrustFile'), fieldsMap: () => sessionsFieldsMap, EsQuery: require('./esQuery') });
+        sessionsImpls[node] = new SessionsImpl({ sessionsDbUrl: sessionsUrl, prefix: ArkimeUtil.formatPrefix(node2SessionsPrefix(node)), insecure: ArkimeConfig.isInsecure([sessionsUrl]), caTrustFile: ArkimeConfig.get('caTrustFile'), fieldsMap: () => sessionsFieldsMap, EsQuery: require('../common/esQuery') });
         console.log(`multies: ${sessionsUrl.split(':')[0]} sessions backend for cluster '${nodeName}'`);
       } catch (err) {
         console.log(`multies: failed to create the sessions backend for cluster '${nodeName}':`, ArkimeUtil.sanitizeLine(err.message));

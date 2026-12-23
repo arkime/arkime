@@ -1,5 +1,5 @@
 /******************************************************************************/
-/* db.ch.js -- ClickHouse sessions implementation of the viewer DB backend
+/* arkimeDb.ch.js -- ClickHouse sessions db, common/arkimeDb.js loads it the first time a ClickHouse url is used
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -13,12 +13,9 @@ const http = require('http');
 const https = require('https');
 const NodeURL = require('url').URL;
 const async = require('async');
-const ArkimeUtil = require('../common/arkimeUtil');
-const ArkimeConfig = require('../common/arkimeConfig');
-const ArkimeDb = require('../common/arkimeDb');
+const ArkimeUtil = require('./arkimeUtil');
+const ArkimeConfig = require('./arkimeConfig');
 const EsQuery = require('./esQuery');
-
-let Config;
 
 // Materialized typed columns (vs. JSON path subcolumns of `fields`).
 // Map field name -> { col: <SQL identifier>, type: 'String'|'DateTime64' }.
@@ -52,6 +49,8 @@ const QUERY_ID_PREFIX = 'arkime::';
 const queryTag = new AsyncLocalStorage();
 // OPTIMIZE ... FINAL rewrites a whole partition, only a couple run at once
 const MAX_OPTIMIZES = 2;
+// How often a search looks at the schema again while no sessions have been seen
+const SCHEMA_RETRY_MS = 10000;
 
 // A longer body can't become a string
 const MAX_RESPONSE_BYTES = require('buffer').constants.MAX_STRING_LENGTH;
@@ -425,15 +424,6 @@ function parseTypedPaths (typeStr) {
   return map;
 }
 
-function dbFieldsMap () {
-  try {
-    Config ??= require('./config.js');
-    return Config.getDBFieldsMap?.() || {};
-  } catch (err) {
-    return {};
-  }
-}
-
 // A LIMIT one past what's left of the budget, so an over budget agg isn't buffered whole before addBuckets fails it
 function bucketLimit (budget) {
   return Math.max(1, MAX_BUCKETS - budget.buckets + 1);
@@ -455,13 +445,6 @@ function histogramBucket (row, subNames) {
 }
 
 class DbCHImpl {
-  static SCHEMES = ['clickhouse', 'clickhouses', 'chttp', 'chttps'];
-
-  // The built in sessions schemes, the viewer and multies register them at startup
-  static register () {
-    for (const scheme of DbCHImpl.SCHEMES) { ArkimeDb.registerSessions(scheme, DbCHImpl); }
-  }
-
   static tlsHost (url) {
     return /^(clickhouses|chttps):\/\//i.test(url) ? ArkimeUtil.parseUrl(url.replace(/^[^:]+:/, 'https:'))?.hostname : undefined;
   }
@@ -469,9 +452,7 @@ class DbCHImpl {
   constructor (info) {
     const dbUrl = info.sessionsDbUrl;
     if (!dbUrl) { throw new Error('CH backend: sessionsDbUrl is required'); }
-    // The multi viewer passes its own field map, the single viewer's comes from the config
-    const fieldsMap = info.fieldsMap ?? dbFieldsMap;
-    this.fieldsMap = () => fieldsMap() || {};
+    this.fieldsMap = () => info.fieldsMap?.() || {};
     // capture reads the same clickhouse settings from the config
     info = { ...info };
     for (const opt of ['clickhouseUser', 'clickhousePassword', 'clickhouseDatabase', 'clickhouseSessionsTable']) {
@@ -496,6 +477,8 @@ class DbCHImpl {
     // TLS trust follows the global insecure/caTrustFile settings, same as ES
     const agentOpts = { keepAlive: true, rejectUnauthorized: !info.insecure };
     if (info.caTrustFile) { agentOpts.ca = fs.readFileSync(info.caTrustFile); }
+    // Cont3xt's and WISE's sections have their own, which can include a client certificate
+    Object.assign(agentOpts, info.tlsOptions);
     this.httpModule = url.protocol === 'https:' ? https : http;
     this.agent = url.protocol === 'https:' ? new https.Agent(agentOpts) : new http.Agent({ keepAlive: true });
 
@@ -519,8 +502,9 @@ class DbCHImpl {
     // periodically so newly-seen JSON paths (e.g. from new parsers) become
     // addressable as nested object arrays without code changes.
     // searches wait for it, until then typed paths would be read as Dynamic and fail
+    this.schemaAt = Date.now();
     this.schemaReady = this.checkVersion().then(() => this.refreshSchema()).catch((err) => {
-      if (Config?.debug >= 1) { console.log('CH backend: initial schema refresh failed:', err.message); }
+      if (ArkimeConfig.debug >= 1) { console.log('CH backend: initial schema refresh failed:', err.message); }
     });
     this.schemaRefreshTimer = setInterval(() => {
       this.refreshSchema().catch(() => {});
@@ -540,6 +524,15 @@ class DbCHImpl {
     }
   }
 
+  // There is nothing to learn from until the first sessions are written, WISE starts before capture
+  async waitForSchema () {
+    await this.schemaReady;
+    if (this.arrayPaths.size || Date.now() - this.schemaAt < SCHEMA_RETRY_MS) { return; }
+    this.schemaAt = Date.now();
+    this.schemaReady = this.refreshSchema().catch(() => {});
+    await this.schemaReady;
+  }
+
   async refreshSchema () {
     // Typed paths from the DDL are real typed subcolumns; learn them so
     // columnForField can read them directly instead of via Dynamic dispatch.
@@ -548,7 +541,7 @@ class DbCHImpl {
       const typed = parseTypedPaths(colRes?.data?.[0]?.type);
       if (typed.size) { this.typedPaths = typed; }
     } catch (err) {
-      if (Config?.debug >= 1) { console.log('CH backend: typed path discovery failed:', err.message); }
+      if (ArkimeConfig.debug >= 1) { console.log('CH backend: typed path discovery failed:', err.message); }
     }
 
     // Only the newest sessions, a whole table scan is far too slow on a big cluster. The sets
@@ -574,7 +567,7 @@ class DbCHImpl {
   }
 
   async query (sql, opts = {}) {
-    if (Config?.debug >= 1) { console.log('CH SQL:', sql); }
+    if (ArkimeConfig.debug >= 1) { console.log('CH SQL:', sql); }
     // Opt-in per-query timing: ARKIME_CH_TIMING=<file> appends "<ms>\t<sql prefix>"
     if (process.env.ARKIME_CH_TIMING) {
       const t0 = process.hrtime.bigint();
@@ -1624,7 +1617,7 @@ class DbCHImpl {
   }
 
   async #searchSessions (index, query, options) {
-    await this.schemaReady;
+    await this.waitForSchema();
     const translated = this.translateQuery(query, { ...options, timeClause: this.timeClauseFromIndex(index) });
     const [rowsResult, countResult, aggregations] = await Promise.all([
       translated.size === 0 ? { data: [] } : this.query(translated.sql),
@@ -1671,7 +1664,7 @@ class DbCHImpl {
   // The rows the ES scroll iterator yields, honoring the caller's from, size and sort: a lastPacket sort pages
   // by keyset with the offset on the first page, any other sort pages by LIMIT/OFFSET
   async * searchSessionsIterator (index, query, options = {}) {
-    await this.schemaReady;
+    await this.waitForSchema();
     let remaining = Number(query.size ?? 10000);
     const from = Math.max(0, Number(query.from ?? 0) || 0);
     const sorts = (Array.isArray(query.sort) ? query.sort : (query.sort ? [query.sort] : [])).filter(s => s !== '_doc' && Object.keys(s)[0] !== '_doc');
@@ -1820,7 +1813,7 @@ class DbCHImpl {
   // Each value's search answered from one scan: a row joins every value whose term it matches,
   // as it would in that value's own search, and the counts, metrics and histograms group by it
   async #batchedSearch (index, query, { field, values }) {
-    await this.schemaReady;
+    await this.waitForSchema();
     const filter = query.query.bool.filter.slice(0, -1);
     const common = { ...query, query: { ...query.query, bool: { ...query.query.bool, filter } } };
     const { where } = this.translateQuery(common, { timeClause: this.timeClauseFromIndex(index) });
@@ -2017,7 +2010,7 @@ class DbCHImpl {
 
   // Pages follow lastPacket, ascending only when the first sort asks for it
   async startScroll (index, query, keepAlive, cancelId) {
-    await this.schemaReady;
+    await this.waitForSchema();
     if (this.scrolls.size >= MAX_SCROLLS) {
       throw Object.assign(new Error(`CH backend: more than ${MAX_SCROLLS} open scrolls`), { statusCode: 400 });
     }

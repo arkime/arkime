@@ -1,10 +1,11 @@
 # Test cont3xt.js
-use Test::More tests => 363;
+use Test::More tests => 374;
 use Test::Differences;
 use Data::Dumper;
 use ArkimeTest;
 use JSON;
 use MIME::Base64;
+use URI::Escape;
 use LWP::UserAgent;
 use POSIX ();
 use strict;
@@ -1922,3 +1923,25 @@ cmp_ok(time() - $leaveStart, "<", 5, "search the client left was saved before se
 $json = cont3xtGet("/api/audits?searchTerm=$longVal");
 is(scalar @{$json->{audits}}, 1, "long bulk search is in the history");
 cmp_ok(length($json->{audits}->[0]->{indicator}), "<=", 2000, "long bulk search indicator is truncated");
+
+################################################################################
+### The arkime integration, on whatever sessions db this run uses
+$json = cont3xtPost('/api/integration/ip/arkime:test/search', to_json({query => "10.0.0.32"}));
+is($json->{data}->{_cont3xt}->{count}, 2, "arkime: sessions for an ip");
+is($json->{data}->{hits}->[0]->{source}->{ip}, "10.0.0.32", "arkime: session source");
+is($json->{data}->{hits}->[0]->{destination}->{port}, 102, "arkime: newest session first");
+eq_or_diff($json->{data}->{hits}->[1]->{http}->{host}, ["js.navigator.io"], "arkime: the whole session is returned");
+my $arkimeSession = viewerGet("/api/sessions?date=-1&fields=destination.port&flatten=1&expression=" . uri_escape("id == $json->{data}->{hits}->[0]->{id}"));
+is($arkimeSession->{data}->[0]->{"destination.port"}, 102, "arkime: the id finds the session in the viewer");
+eq_or_diff([sort map { "$_->{key} $_->{doc_count}" } @{$json->{data}->{protocols}}], ["cotp 1", "http 1", "mms 1", "tcp 2"], "arkime: protocols");
+
+$json = cont3xtPost('/api/integration/ip/arkime:test/search', to_json({query => "10.0.0.2"}));
+is(scalar @{$json->{data}->{hits}}, 5, "arkime: maxResults");
+cmp_ok($json->{data}->{_cont3xt}->{count}, ">", 5, "arkime: the count is of every session");
+
+$json = cont3xtPost('/api/integration/domain/arkime:test/search', to_json({query => "js.navigator.io"}));
+cmp_ok($json->{data}->{_cont3xt}->{count}, ">", 0, "arkime: sessions for a domain");
+$json = cont3xtPost('/api/integration/domain/arkime:test/search', to_json({query => "navigator.io"}));
+eq_or_diff([sort keys %{$json->{data} // {}}], ["_cont3xt"], "arkime: a domain doesn't match its subdomains");
+$json = cont3xtPost('/api/integration/ip/arkime:test/search', to_json({query => "192.0.2.250"}));
+eq_or_diff([sort keys %{$json->{data} // {}}], ["_cont3xt"], "arkime: no sessions");

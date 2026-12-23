@@ -752,6 +752,9 @@ my ($cmd) = @_;
         }
     }
 
+    # Cont3xt's [arkime:test] and WISE's [elasticsearch:sessions] search the sessions wherever this run has them
+    my $sessionsUrl = $ArkimeTest::sessionsDbUrl || $ELASTICSEARCH;
+
     if ($cmd ne "--viewernostart") {
         step("Starting mock servers");
         if ($main::debug) {
@@ -769,7 +772,7 @@ my ($cmd) = @_;
         waitFor($ArkimeTest::host, 9998, 1);
         waitFor($ArkimeTest::host, 9997, 1);
 
-        my $wes = "-o 'wiseService.usersElasticsearch=$USERSELASTICSEARCH'";
+        my $wes = "-o 'wiseService.usersElasticsearch=$USERSELASTICSEARCH' -o 'elasticsearch:sessions.sessionsDbUrl=$sessionsUrl'";
         step("Starting WISE");
         if ($main::debug) {
             system("cd ../wiseService ; $node wiseService.js $wes $INSECURE --webcode thecode --webconfig --webconfig-trust ../tests/wise.webconfig.yml --regressionTests -c ../tests/config.wise.yaml > /tmp/arkime.wise &");
@@ -783,6 +786,7 @@ my ($cmd) = @_;
 
     my $es = $NOES ? "-o 'elasticsearch='" : "-o 'elasticsearch=$ELASTICSEARCH'";
     my $ces = $NOES ? "-o 'cont3xt.elasticsearch='" : "-o 'cont3xt.elasticsearch=$ELASTICSEARCH'";
+    $ces .= " -o 'arkime:test.sessionsDbUrl=$sessionsUrl'";
     my $ues = "-o 'usersElasticsearch=$USERSELASTICSEARCH'";
     my $cues = "-o 'cont3xt.usersElasticsearch=$USERSELASTICSEARCH'";
     my $pues = "-o 'parliament.usersElasticsearch=$USERSELASTICSEARCH'";

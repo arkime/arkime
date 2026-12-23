@@ -5,8 +5,8 @@ instead of OpenSearch/Elasticsearch. The cluster db (files, stats, fields, hunts
 With `sqlite://` there too, Arkime runs on one machine with no OpenSearch/Elasticsearch at all.
 
 * `arkstore.so`: a capture `rootPlugins` writer for `arkstore://` sessions
-* `arkstore.js` and `arkstore.sessions.js`: the viewer's, multies' and esProxy's `arkstore://` sessions, loaded the first time
-  an `arkstore://` url is used, no `dbPlugins` needed
+* `arkstore.js` and `arkstore.sessions.js`: the viewer's, multies', esProxy's, Cont3xt's and WISE's `arkstore://`
+  sessions, loaded the first time an `arkstore://` url is used, no `dbPlugins` needed
 * `arkstore.node`: the library for node, `arkstoretool`: the library from the command line
 * `migrate.js`: moves sessions between OpenSearch/Elasticsearch and arkstore, and the cluster and users dbs between any
   two dbs, see [Moving to and from OpenSearch/Elasticsearch](#moving-to-and-from-opensearchelasticsearch)
@@ -18,8 +18,8 @@ send to. It has no replicas, no shards across machines and no snapshots: one dis
 the sessions. Run OpenSearch/Elasticsearch when you need more than one host, high availability, or more than one
 capture writing the same sessions.
 
-* Capture, the viewer and arkstoretool must be on the same host, using a local disk. Not NFS or other network storage,
-  which doesn't give SQLite's locking or mmap what they need.
+* Capture, the viewer, arkstoretool, and a Cont3xt or WISE that searches the sessions must be on the same host, using a
+  local disk. Not NFS or other network storage, which doesn't give SQLite's locking or mmap what they need.
 * Several viewers, multies and arkstoretool can read while capture writes: SQLite's locking keeps them in step.
 
 What we measured, on real traffic (one sensor, 30.2M sessions over 114 days) and on synthetic data:
@@ -108,6 +108,32 @@ It isn't a limit on the viewer's memory, searches use more while they run. Each 
 caches. With glibc, arkstore sets malloc's `MALLOC_ARENA_MAX` to 2 and `MALLOC_MMAP_THRESHOLD_` and
 `MALLOC_TRIM_THRESHOLD_` to 262144, so the memory of big searches goes back to the system. One set in the viewer's
 environment is used instead.
+
+### Cont3xt and WISE
+
+Cont3xt's `arkime` integration and WISE's `elasticsearch` source search the sessions when their section has the viewer's
+`sessionsDbUrl`:
+
+```
+[arkime:arkime]
+sessionsDbUrl=arkstore:///opt/arkime/arkstore
+arkimeUrl=https://arkime.example.com
+```
+
+```
+[elasticsearch:hosts]
+type=ip
+tags=seen
+sessionsDbUrl=arkstore:///opt/arkime/arkstore
+esQueryField=source.ip
+esResultField=http.host
+fields=field:host.http;shortcut:http.host
+```
+
+Add `prefix` when it isn't `arkime_`. They only read the store and never make the directory, one started before capture
+first runs finds it once it's there. They have to run as a user in capture's group, see [Permissions](#permissions). They
+take the viewer's cache and thread settings in `[cont3xt]` and `[wiseService]`, with an `arkstoreCacheMB` of 256 by
+default.
 
 ### Expiring old sessions
 
@@ -324,7 +350,7 @@ arkstoretool <dir> expire <days> [--dry-run]
 `*Tokens` fields unless `--tokens`, and fails for an index that isn't there. `verify` reads every compressed block and checks its checksum, exiting 2 when a
 segment is damaged.
 
-`search` takes the request `arkstore.sessions.js` sends: `indices`, a `query` tree from `viewer/esQuery.js`, `sort`, `from`,
+`search` takes the request `arkstore.sessions.js` sends: `indices`, a `query` tree from `common/esQuery.js`, `sort`, `from`,
 `size`, `_source` and ES `aggs`. For timing, `ARKSTORE_NOCACHE=1` turns off the answer cache, `ARKSTORE_NOFILTER=1` the
 filter cache and `ARKSTORE_NOSEGCACHE=1` the segment cache.
 

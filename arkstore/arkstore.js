@@ -7,6 +7,7 @@
  */
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 
 let addon;
@@ -31,6 +32,7 @@ function openDir (url, readOnly = false) {
   if (!dir.startsWith('/')) { throw new Error(`arkstore: ${url} must name an absolute directory, arkstore:///path`); }
   let h = handles.get(dir);
   if (!h) {
+    if (readOnly && !fs.existsSync(dir)) { throw Object.assign(new Error(`arkstore: ${dir} doesn't exist`), { code: 'ENOENT' }); }
     h = { db: arkstore().open(dir, readOnly), dir, refs: 0, typesSet: undefined };
     handles.set(dir, h);
   }

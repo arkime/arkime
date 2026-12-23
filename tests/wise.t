@@ -1,5 +1,5 @@
 # WISE tests
-use Test::More tests => 302;
+use Test::More tests => 309;
 use ArkimeTest;
 use Cwd;
 use URI::Escape;
@@ -485,11 +485,11 @@ eq_or_diff($wise, '[]', "sourceip doesn't send private IPs");
 
 # Sources
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/sources")->content;
-eq_or_diff($wise, '["databricks:test","fieldactions:test","file:code","file:domain","file:email","file:ip","file:ipcsv","file:ipjson","file:ipjsonl","file:ipjsonnested","file:ja3","file:mac","file:md5","file:sha256","file:url","misp:api","misp:test","reversedns","sourceip","splunk:test","url:aws-ips","url:gcloud-ips4","url:gcloud-ips6","urlapi:mtls","urlapi:test","valueactions:test"]',"/sources");
+eq_or_diff($wise, '["databricks:test","elasticsearch:sessions","fieldactions:test","file:code","file:domain","file:email","file:ip","file:ipcsv","file:ipjson","file:ipjsonl","file:ipjsonnested","file:ja3","file:mac","file:md5","file:sha256","file:url","misp:api","misp:test","reversedns","sourceip","splunk:test","url:aws-ips","url:gcloud-ips4","url:gcloud-ips6","urlapi:mtls","urlapi:test","valueactions:test"]',"/sources");
 
 # Types
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/types")->content;
-eq_or_diff($wise, '["databrickstest","domain","email","ip","ja3","mac","md5","sha256","splunktest","url","urlapimtls","urlapitest"]',"types");
+eq_or_diff($wise, '["databrickstest","domain","email","ip","ja3","mac","md5","sessionstest","sha256","splunktest","url","urlapimtls","urlapitest"]',"types");
 
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/types/file:ip")->content;
 eq_or_diff($wise, '["ip"]',"types file:ip");
@@ -586,7 +586,7 @@ is($wise->{de}->{fields}->{'misp.event'}->{name}, "Ereignis", "i18n de from sour
 
 # Fields
 $wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/fields")->content;
-is(length($wise), 1914);
+is(length($wise), 1975);
 
 my $info = viewerGet("/api/fields");
 eq_or_diff($info->{"wise.int.cnt"}, from_json('{"friendlyName":"Int Cnt","type":"integer","exp":"wise.int.cnt","help":"Unique number of Help Int","dbField":"wise.intCnt","group":"wise","dbField2":"wise.intCnt"}'));
@@ -726,6 +726,16 @@ $wise = from_json($ArkimeTest::userAgent->put("http://$ArkimeTest::host:8081/api
 is ($wise->{success}, 0, "bad banner with a token is refused");
 isnt ($wise->{text}, "Missing token", "banner token accepted");
 
+#### The elasticsearch source on Arkime sessions, on whatever sessions db this run uses
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/elasticsearch:sessions/sessionstest/10.0.0.32")->content;
+eq_or_diff([sort { $a->{value} cmp $b->{value} } @{from_json($wise)}], from_json('[
+{"field":"asset","len":9,"value":"10.0.0.33"},
+{"field":"host.http","len":15,"value":"js.navigator.io"},
+{"field":"tags","len":12,"value":"sessionswise"}
+]'), "fields of the newest session with the ip");
+$wise = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/elasticsearch:sessions/sessionstest/192.0.2.250")->content;
+is($wise, '[]', "no session with the ip");
+
 #### Web config trust, tests/wise.webconfig.yml trusts /tmp/arkime-wise-trust
 my $trustDir = "/tmp/arkime-wise-trust";
 system("rm -rf $trustDir; mkdir -p $trustDir");
@@ -790,6 +800,13 @@ eq_or_diff(wiseSave(sub { $_[0]->{"url:new"} = {url => "https://feed.trusted.exa
 eq_or_diff(wiseSave(sub { $_[0]->{"url:new"} = {url => "http://10.10.3.4/x.json", type => "ip"}; }), $wouldSave, "trusted CIDR");
 is(wiseSave(sub { $_[0]->{"misp:test"}->{url} = "https://evil.example"; })->{i18n}, "wise.config.trust.untrustedHost", "changed url of existing source");
 is(wiseSave(sub { $_[0]->{"splunk:test"}->{host} = "evil.example"; })->{i18n}, "wise.config.trust.untrustedHost", "changed host of existing source");
+
+# A sessions db is a directory for arkstore and a host for the others
+is(wiseSave(sub { $_[0]->{"elasticsearch:sessions"}->{sessionsDbUrl} = "arkstore:///opt/arkime/arkstore"; })->{i18n}, "wise.config.trust.untrustedDir", "arkstore outside trusted dirs");
+is(wiseSave(sub { $_[0]->{"elasticsearch:sessions"}->{sessionsDbUrl} = "arkstore://$trustDir/../x"; })->{i18n}, "wise.config.trust.dotDot", "arkstore with ..");
+eq_or_diff(wiseSave(sub { $_[0]->{"elasticsearch:sessions"}->{sessionsDbUrl} = "arkstore://$trustDir/store"; }), $wouldSave, "arkstore in trusted dir");
+is(wiseSave(sub { $_[0]->{"elasticsearch:sessions"}->{sessionsDbUrl} = "clickhouse://evil.example:8123"; })->{i18n}, "wise.config.trust.untrustedHost", "ClickHouse host");
+eq_or_diff(wiseSave(sub { $_[0]->{"elasticsearch:sessions"}->{sessionsDbUrl} = "clickhouse://localhost:8123"; }), $wouldSave, "ClickHouse trusted host");
 
 # Only plain urls, hosts and ports, the clients parse anything else their own way
 is(wiseSave(sub { $_[0]->{"splunk:test"}->{port} = "8089\@evil.example:443"; })->{i18n}, "wise.config.trust.badValue", "port is only digits");

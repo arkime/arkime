@@ -71,6 +71,10 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4609 WISE --webconfig no longer sends or shows a kept secret when the url around it is edited, like a ? or # put before the @ or a [redacted] moved into the path, and its sources can't read or write the config includes files or the urlinfile/.hiddenconfig file
   - #4624 Changing the WISE banner needs the cookie token, like WISE's other changes, so another web site can't change it through an admin's browser
   - #4624 WISE --webconfig refuses a section name that starts or ends with a space, it could be used to get around the trust file and send a kept secret to another host
+  - #4626 The elasticsearch source can look at Arkime sessions in arkstore or ClickHouse too, set sessionsDbUrl to the viewer's value instead of elasticsearch, esIndex and esTimestampField
+  - #4626 Fix the elasticsearch source never matching when esResultField is inside an object, such as source.ip
+## Cont3xt
+  - #4626 The arkime integration can search sessions in arkstore or ClickHouse too, set sessionsDbUrl in its section to the viewer's value
 ## Capture/Viewer
   - #4610 dbUrl can be a sqlite:// file, the cluster db for a single machine with no OpenSearch/Elasticsearch or Postgres, capture needs SQLite 3.35 or later at build time
   - #4610 arkstore, a sessions database for a single host: sessionsDbUrl=arkstore:///dir with rootPlugins=arkstore.so, about a sixth of OpenSearch's disk, built and installed with the rest of Arkime, see arkstore/README.md

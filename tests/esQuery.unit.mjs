@@ -8,7 +8,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
-const EsQuery = createRequire(import.meta.url)('../viewer/esQuery.js');
+const EsQuery = createRequire(import.meta.url)('../common/esQuery.js');
 
 describe('EsQuery', () => {
   test('leaf clauses', () => {

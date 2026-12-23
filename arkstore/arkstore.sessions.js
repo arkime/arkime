@@ -38,7 +38,7 @@ function defaultMergeRows () {
 }
 
 // arkstore/arkstore.c writes each session into a partition named after the ES index it would be in,
-// <prefix>sessions3-<period>. viewer/esQuery.js parses the viewer's ES queries into a tree, which the C library
+// <prefix>sessions3-<period>. common/esQuery.js parses the viewer's ES queries into a tree, which the C library
 // runs once the shortcuts, dates and partial ips here are resolved. Its answers are already ES shaped.
 
 const DATE_FIELDS = new Set(['timestamp', '@timestamp', 'firstPacket', 'lastPacket']);
@@ -55,6 +55,7 @@ const percentileValue = (values, p) => {
 const MAX_FILL_BUCKETS = 65536; // ES's default search.max_buckets
 const FLUSH_TRIES = 10; // arkstore/arkstore_db.c's, then a partition's buffered sessions are dropped
 const CACHE_MB = 2048;
+const READER_CACHE_MB = 256; // the default for Cont3xt and WISE, a few small searches and not the viewer's dashboards
 const CACHE_MIN_MB = 64; // a column cache of 0 is one without a limit
 const CACHE_SHARES = {
   setColumnCache: 1 / 2, // decompressed columns, the least recently used dropped and loaded again when needed
@@ -69,10 +70,16 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
   // cancelled one still queued stops as soon as it starts.
   const searchThreads = Math.max(1, parseInt(ArkimeConfig?.get('arkstoreSearchThreads', 0)) || Math.max(2, os.cpus().length - 2));
   arkstore().setSearchThreads(searchThreads);
-  // arkstoreCacheMB is every cache together, CACHE_SHARES of it each
-  const cacheMB = parseFloat(ArkimeConfig?.get('arkstoreCacheMB', CACHE_MB));
-  const cacheBytes = (Number.isFinite(cacheMB) ? Math.max(CACHE_MIN_MB, cacheMB) : CACHE_MB) * 1024 * 1024;
-  for (const [set, share] of Object.entries(CACHE_SHARES)) { arkstore()[set](Math.floor(cacheBytes * share)); }
+  // arkstoreCacheMB is every cache together, CACHE_SHARES of it each. The library has one set of caches however many
+  // stores are open, sized when the first one is
+  let cachesSized = false;
+  function sizeCaches (defaultMB) {
+    if (cachesSized) { return; }
+    cachesSized = true;
+    const cacheMB = parseFloat(ArkimeConfig?.get('arkstoreCacheMB', defaultMB));
+    const cacheBytes = (Number.isFinite(cacheMB) ? Math.max(CACHE_MIN_MB, cacheMB) : defaultMB) * 1024 * 1024;
+    for (const [set, share] of Object.entries(CACHE_SHARES)) { arkstore()[set](Math.floor(cacheBytes * share)); }
+  }
   // Threads one search spreads its segments over: decompressing columns, the query, ip:port counts
   const loadThreads = parseInt(ArkimeConfig?.get('arkstoreLoadThreads', 0)) || Math.min(8, Math.max(2, os.cpus().length - 2));
   arkstore().setLoadThreads(Math.max(1, loadThreads));
@@ -111,7 +118,8 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
   }
 
   class ArkstoreSessions {
-    #h;
+    #handle;
+    #open;
     #prefix;
     #fieldsMap;
     #EsQuery;
@@ -133,10 +141,21 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
 
     constructor (info) {
       this.#prefix = info.prefix ?? '';
-      this.#h = openDir(info.sessionsDbUrl);
-      arkstore().setRefresh(this.#h.db, refreshMs);
+      sizeCaches(info.readOnly ? READER_CACHE_MB : CACHE_MB);
+      this.#open = () => {
+        const h = openDir(info.sessionsDbUrl, info.readOnly);
+        arkstore().setRefresh(h.db, refreshMs);
+        return h;
+      };
+      try {
+        this.#handle = this.#open();
+      } catch (err) {
+        // WISE starts before capture, which makes the directory the first time it runs
+        if (!info.readOnly || err.code !== 'ENOENT') { throw err; }
+        console.log(`WARNING - ${err.message} yet, each search looks for it again`);
+      }
       this.#fieldsMap = info.fieldsMap ?? (() => ({}));
-      if (!info.EsQuery) { throw new Error('arkstore sessions need info.EsQuery, viewer/esQuery.js'); }
+      if (!info.EsQuery) { throw new Error('arkstore sessions need info.EsQuery, common/esQuery.js'); }
       this.#EsQuery = info.EsQuery;
       // The viewer request's AbortSignal, aborted when its client goes away
       this.#requestSignal = typeof info.requestSignal === 'function' ? info.requestSignal : () => undefined;
@@ -150,6 +169,7 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
       });
     }
 
+    get #h () { return this.#handle ??= this.#open(); }
     get #db () { return this.#h.db; }
 
     #type (field) { return this.#fieldsMap()?.[field]?.type; }
@@ -1040,6 +1060,7 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
     async close () {
       if (this.#closed) { return; }
       this.#closed = true;
+      if (!this.#handle) { return; }
       clearInterval(this.#write.mergeTimer);
       // the ingests already started finish first, then everything buffered is written; searches still out hold the
       // library's handle open until they finish

@@ -26,6 +26,9 @@ const yaml = require('js-yaml');
 // The top level directories of an Arkime install or checkout that hold code
 const CODE_DIRS = ['bin', 'capture', 'common', 'cont3xt', 'db', 'include', 'lib', 'node_modules', 'parliament', 'share', 'viewer', 'wiseService'];
 
+// Db urls that name a local file or directory
+const LOCAL_SCHEMES = ['sqlite', 'arkstore'];
+
 const MESSAGES = {
   notAbsolute: 'Section {section} {key}: {value} must be an absolute path',
   dotDot: 'Section {section} {key}: {value} may not have a .. in it',
@@ -234,7 +237,7 @@ class WebConfigTrust {
     const urls = value.split(/,(?=\s*[a-z][a-z0-9+.-]*:\/\/)/i);
     return urls.map((url) => {
       const match = url.trim().match(/^([a-z][a-z0-9+.-]*):\/\/(.*)$/is);
-      if (!match || match[1].toLowerCase() === 'file' || match[1].toLowerCase() === 'sqlite') { return url.trim(); }
+      if (!match || match[1].toLowerCase() === 'file' || LOCAL_SCHEMES.includes(match[1].toLowerCase())) { return url.trim(); }
       // The same servers check() looks at, a url it refuses keeps its whole text so any change is a new host
       const hosts = WebConfigTrust.#authorityHosts(match[2]);
       if (hosts === undefined) { return url.trim(); }
@@ -343,7 +346,7 @@ class WebConfigTrust {
       return servers === undefined ? { code: 'badValue', value } : WebConfigTrust.#checkHosts(value, servers);
     }
 
-    if (match[1].toLowerCase() === 'sqlite') {
+    if (LOCAL_SCHEMES.includes(match[1].toLowerCase())) {
       return WebConfigTrust.#checkPath(match[2]);
     }
 
