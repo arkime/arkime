@@ -1,0 +1,76 @@
+name: "build tzsp_forwarder"
+
+# Builds contrib/tzsp_forwarder.c for Debian 13, which UniFi gateways such as the
+# Dream Router 7 (arm64) run, and uploads it to last-commitN. It needs libpcap0.8t64
+# installed. Run by hand after changing tzsp_forwarder.c.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tzsp-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-tzsp:
+    permissions:
+      contents: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: debian13-amd64
+            runson: ubuntu-24.04
+          - version: debian13-arm64
+            runson: ubuntu-24.04-arm
+
+    runs-on: ${{ matrix.runson }}
+    timeout-minutes: 15
+
+    container:
+      image: debian:13-slim
+
+    env:
+      TZSP_FILE: tzsp_forwarder.${{ matrix.version }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+
+      - name: Set Arkime major version
+        run: |
+          ARKIME_MAJOR_VERSION=$(grep AC_INIT configure.ac | sed "s/.*\[\(.*\)\].*$/\1/" | cut -c 1-1)
+          echo "ARKIME_MAJOR_VERSION=$ARKIME_MAJOR_VERSION" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates gcc libc6-dev libpcap-dev
+          cc -O2 -Wall -Werror -s contrib/tzsp_forwarder.c -o "$TZSP_FILE" -lpcap
+          ls -l "$TZSP_FILE"
+          ldd "$TZSP_FILE"
+
+      # It has to start, resolve the name and still be forwarding when timeout stops it
+      - name: Test
+        run: |
+          rc=0
+          timeout 3 "./$TZSP_FILE" eth0 localhost || rc=$?
+          if [ $rc -ne 124 ]; then
+            echo "ERROR - $TZSP_FILE exited with $rc"
+            exit 1
+          fi
+
+      - name: upload github
+        if: github.ref == 'refs/heads/dev7'
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        with:
+          tag_name: last-commit${{ env.ARKIME_MAJOR_VERSION }}
+          draft: false
+          prerelease: true
+          generate_release_notes: false
+          files: |
+            tzsp_forwarder.debian13-*
