@@ -55,11 +55,21 @@ void arkime_field_by_exp_add_special(const char *exp, int pos)
     HASH_ADD(e_, fieldsByExp, info->expression, info);
 }
 /******************************************************************************/
+// Internal fields grow down towards the normal fields, which grow up
+LOCAL int arkime_field_internal_pos()
+{
+    const int pos = ARKIME_THREAD_DECRNEW(config.minInternalField);
+    if (pos <= config.maxDbField) {
+        LOGEXIT("ERROR - Too many fields, %d normal and %d internal, the most is %d", config.maxDbField, ARKIME_FIELDS_MAX - pos, ARKIME_FIELDS_MAX);
+    }
+    return pos;
+}
+/******************************************************************************/
 int arkime_field_by_exp_add_internal(const char *exp, ArkimeFieldType type, ArkimeFieldGetFunc getCb, ArkimeFieldSetFunc setCb)
 {
     ArkimeFieldInfo_t *info = ARKIME_TYPE_ALLOC0(ArkimeFieldInfo_t);
     info->expression   = g_strdup(exp);
-    info->pos          = ARKIME_THREAD_DECRNEW(config.minInternalField);
+    info->pos          = arkime_field_internal_pos();
     info->type         = type;
     info->getCb        = getCb;
     info->setCb        = setCb;
@@ -76,9 +86,16 @@ LOCAL void arkime_field_by_exp_add_count(const char *exp, int cntForPos)
         return;
     }
 
-    ArkimeFieldInfo_t *info = ARKIME_TYPE_ALLOC0(ArkimeFieldInfo_t);
+    // WISE can define the same field many times, each would use up another position
+    ArkimeFieldInfo_t *info = 0;
+    HASH_FIND(e_, fieldsByExp, exp, info);
+    if (info) {
+        return;
+    }
+
+    info = ARKIME_TYPE_ALLOC0(ArkimeFieldInfo_t);
     info->expression   = g_strdup(exp);
-    info->pos          = ARKIME_THREAD_DECRNEW(config.minInternalField);
+    info->pos          = arkime_field_internal_pos();
     info->cntForPos    = cntForPos;
     info->type         = ARKIME_FIELD_TYPE_INT;
     config.fields[info->pos] = info;
