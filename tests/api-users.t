@@ -1,7 +1,7 @@
 # Many of these test user/roles start with sac- (skip auto create) because
 # otherwise viewer in regression mode would auto create the user.
 # Some day should remove all autocreate code.
-use Test::More tests => 349;
+use Test::More tests => 353;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -756,6 +756,14 @@ SKIP: {
     $json = viewerPostToken("/api/user/role:sac-test1/assignment?arkimeRegressionUser=sac-test1", '{"roleId": "role:sac-test1", "newRoleState": true}', $test1Token);
     eq_or_diff($json, from_json('{"text": "Can\'t have circular role dependencies","success":false, "i18n": "api.users.circularRoles"}'));
 
+# circular through a role that did not exist when it was used
+    $json = viewerPostToken("/api/user", '{"userId": "role:sac-circle1", "userName": "UserName", "enabled":true, "roles":["role:sac-circle2"]}', $token);
+    is ($json->{success}, 1, "role with a role that does not exist yet");
+    $json = viewerPostToken("/api/user", '{"userId": "role:sac-circle2", "userName": "UserName", "enabled":true, "roles":["role:sac-circle1"]}', $token);
+    eq_or_diff($json, from_json('{"text": "Can\'t have circular role dependencies", "success": false, "i18n": "api.users.circularRoles"}'));
+    $json = viewerDeleteToken("/api/user/role:sac-circle1", $token);
+    is ($json->{success}, 1, "role deleted");
+
 # circular through a disabled role
     $json = viewerPostToken("/api/user", '{"userId": "role:sac-test3", "userName": "UserName", "enabled":false, "roles":["role:sac-test1"], "roleAssigners": ["sac-test1"]}', $token);
     eq_or_diff($json, from_json('{"text": "Role created successfully", "success": true, "i18n": "api.users.roleCreated"}'));
@@ -1062,8 +1070,12 @@ my $uaToken = getTokenCookie('testusersadmin');
     $json = viewerPostToken("/api/user/totp/disable?arkimeRegressionUser=sac-totpuser", '{"code": "000000"}', $totpToken);
     is($json->{success}, 0, "TOTP disable fails with invalid code");
 
+    # The code that confirmed it was used
+    $json = viewerPostToken("/api/user/totp/disable?arkimeRegressionUser=sac-totpuser", '{"code": "' . $validCode . '"}', $totpToken);
+    is($json->{success}, 0, "TOTP code only works once");
+
     # Disable TOTP with valid code
-    $validCode = generate_totp($totpSecret);
+    $validCode = generate_totp($totpSecret, 1);
     $json = viewerPostToken("/api/user/totp/disable?arkimeRegressionUser=sac-totpuser", '{"code": "' . $validCode . '"}', $totpToken);
     ok($json->{success}, "TOTP disable succeeds with valid code");
 
@@ -1118,7 +1130,7 @@ my $uaToken = getTokenCookie('testusersadmin');
     is($json->{enabled}, 0, "Other user TOTP disabled by admin");
 
     # Clean up - disable admin TOTP with valid code
-    $adminValidCode = generate_totp($adminTotpSecret);
+    $adminValidCode = generate_totp($adminTotpSecret, 1);
     $json = viewerPostToken("/api/user/totp/disable", '{"code": "' . $adminValidCode . '"}', $token);
     ok($json->{success}, "Admin disable own TOTP with valid code");
 

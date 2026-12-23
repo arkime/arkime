@@ -149,7 +149,9 @@ class DetectionAPIs {
       if (where) { and.push(where); }
     }
 
-    return and.length ? { $and: and } : undefined;
+    if (!and.length) { return undefined; }
+    // Long lists take a while too
+    return ids.length || keys.length || rules.length || rulesets.length || nodes.length ? ArkimeDb.userWhere({ $and: and }) : { $and: and };
   }
 
   // --------------------------------------------------------------------------

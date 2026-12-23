@@ -16,6 +16,7 @@
 const express = require('express');
 const { EventEmitter } = require('events');
 const ArkimeConfig = require('./arkimeConfig');
+const ArkimeDb = require('./arkimeDb');
 const ArkimeUtil = require('./arkimeUtil');
 
 ArkimeConfig.registerSettings({
@@ -168,7 +169,7 @@ class MCPServer {
 
       let message;
       try {
-        message = { jsonrpc: '2.0', id: body.id, result: await MCPServer.#dispatch(req, body, tools, options) };
+        message = { jsonrpc: '2.0', id: body.id, result: await ArkimeDb.asUser(user.userId, () => MCPServer.#dispatch(req, body, tools, options)) };
       } catch (err) {
         if (!(err instanceof MCPRPCError)) {
           console.log('MCP ERROR -', ArkimeUtil.sanitizeStr(body.method), err);

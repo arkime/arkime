@@ -335,8 +335,9 @@ function node2DbUrl (node, key) {
 // A multiESNodes entry with url credentials and the ES api key or basic auth hidden, safe to log
 function node2Safe (node) {
   return node.split(',').map((part, p) => {
-    if (/^\s*(elasticsearchAPIKey|elasticsearchBasicAuth):/.test(part)) { return part.replace(/:.*/, ':***'); }
-    return part.replace(p === 0 ? /^([a-z][a-z0-9+.-]*:\/\/)?[^/@]*@/i : /([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, '$1***@');
+    if (/^\s*(elasticsearchAPIKey|elasticsearchBasicAuth):/i.test(part)) { return part.replace(/:.*/, ':***'); }
+    // A password can have an @ too, the last one ends it
+    return part.replace(p === 0 ? /^([a-z][a-z0-9+.-]*:\/\/)?[^/?#]*@/i : /([a-z][a-z0-9+.-]*:\/\/)[^/?#]*@/i, '$1***@');
   }).join(',');
 }
 
@@ -1568,11 +1569,7 @@ function enumerateActiveNodes () {
       if (values[i].isActive) { // true -> node is active
         activeNodes.push(values[i].node);
       } else { // false -> node is down
-        // remove credential from the url
-        let host = values[i].node.split('://');
-        host = host[host.length > 1 ? 1 : 0].split('@'); // user:pass@elastic.com:9200
-        host = host[host.length > 1 ? host.length - 1 : 0];
-        console.log('OpenSearch/Elasticsearch is down at ', host);
+        console.log('OpenSearch/Elasticsearch is down at ', node2Safe(values[i].node));
       }
     }
     activeESNodes = activeNodes.slice();

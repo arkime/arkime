@@ -495,7 +495,7 @@ is($vc->{needTotp}, 1, "view config asks for a totp code");
 $vc = viewerPostToken("/api/viewconfig/totp?arkimeRegressionUser=viewconfig-totp", '{"code": "000000"}', $totpToken);
 is($vc->{success}, 0, "view config totp fails with a bad code");
 
-$vc = viewerPostToken("/api/viewconfig/totp?arkimeRegressionUser=viewconfig-totp", '{"code": "' . generate_totp($setup->{secret}) . '"}', $totpToken);
+$vc = viewerPostToken("/api/viewconfig/totp?arkimeRegressionUser=viewconfig-totp", '{"code": "' . generate_totp($setup->{secret}, 1) . '"}', $totpToken);
 is($vc->{success}, 1, "view config totp succeeds with a good code");
 my $grant = $vc->{grant};
 ok(defined $grant && length($grant) == 64, "view config totp hands back a grant for this browser");

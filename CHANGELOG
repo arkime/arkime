@@ -39,6 +39,13 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
 7.0.0-rc4 2027/01/xx
 ## Breaking
   - #4608 http.authtype is only the scheme the client used, a server offering one in WWW-Authenticate or Proxy-Authenticate no longer sets it, so arkime.cleartext-credentials no longer fires on a Basic offer alone
+## All
+  - #4624 With form or oidc authMode, a request from another Arkime node is only authenticated for that request, it no longer gets a login session
+  - #4624 A two-factor code can't be used a second time in the same app
+  - #4624 Fix users not being able to log in when their roles include each other in a circle, and a circle can no longer be made by using a role that doesn't exist yet
+  - #4624 Fix passwords, api keys and request headers showing up in logs, startup errors and the config pages, such as a url password with an @ in it, or the api key when a WISE or Cont3xt lookup fails. A single --debug hides them too, use --debug --debug to see the config values
+  - #4624 Fix some notifiers being refused with Invalid value when added to a hunt or periodic query
+  - #4624 Fix the process exiting when Postgres restarts during a search, or when something that isn't SNMP is sent to the SNMP notifier
 ## Capture
   - #4608 New http.statusmsg field with the HTTP/1 response's status message, such as Not Found
   - #4608 An HTTP/2 request with no :authority gets its host from the Host header in http.uri, like HTTP/1
@@ -58,8 +65,12 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4609 A periodic query editor needs detectionsCreateRoles to change the name or query of a periodic query that raises detections
   - #4611 esProxy's [tee] sessionsDbUrl can list several sessions dbs with ; between them, each written with its own queue
   - #4611 Adding or removing more than 1,000 tags at once is refused with a message saying so
+  - #4624 With a SQLite or Postgres dbUrl, one user's slow search no longer holds up everyone else. History, detections and text, wildcard or regex searches run one at a time for each user and stop after 60 seconds, change it with sqlitePatternTimeout or postgresPatternTimeout
+  - #4624 History keeps the first 8,192 characters of a long view expression, as it does for a search expression
 ## WISE
   - #4609 WISE --webconfig no longer sends or shows a kept secret when the url around it is edited, like a ? or # put before the @ or a [redacted] moved into the path, and its sources can't read or write the config includes files or the urlinfile/.hiddenconfig file
+  - #4624 Changing the WISE banner needs the cookie token, like WISE's other changes, so another web site can't change it through an admin's browser
+  - #4624 WISE --webconfig refuses a section name that starts or ends with a space, it could be used to get around the trust file and send a kept secret to another host
 ## Capture/Viewer
   - #4610 dbUrl can be a sqlite:// file, the cluster db for a single machine with no OpenSearch/Elasticsearch or Postgres, capture needs SQLite 3.35 or later at build time
   - #4610 arkstore, a sessions database for a single host: sessionsDbUrl=arkstore:///dir with rootPlugins=arkstore.so, about a sixth of OpenSearch's disk, built and installed with the rest of Arkime, see arkstore/README.md

@@ -93,7 +93,7 @@ class VirusTotalSource extends WISESource {
       .then((response) => {
         let results = response.data;
         if (response.status !== 200) {
-          console.log(this.section, 'Error for request:\n', options, '\n', '\nresults:\n', results);
+          console.log(this.section, 'Error for request:\n', options.url, response.status, '\nresults:\n', results);
           finishBatch();
           return;
         }
@@ -134,7 +134,7 @@ class VirusTotalSource extends WISESource {
         // Anything virustotal didn't return a result for
         finishBatch();
       }).catch((err) => {
-        console.log(this.section, err);
+        console.log(this.section, err?.message ?? err); // err itself has the request with the api key
         finishBatch();
       });
   };

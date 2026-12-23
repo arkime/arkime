@@ -10,6 +10,7 @@
 const Db = require('./db.js');
 const util = require('util');
 const ArkimeUtil = require('../common/arkimeUtil');
+const ArkimeDb = require('../common/arkimeDb');
 const WhereExpression = require('../common/whereExpression');
 
 // The history search expression fields, the types are in common/whereExpression.js
@@ -178,7 +179,7 @@ class HistoryAPIs {
         // each one is a subquery over every history row, the page has a handful of columns
         for (const field of [...new Set(req.query.exists.split(','))].slice(0, 20)) {
           if (okField(field, isAdmin)) {
-            and.push({ [field]: { $exists: true } });
+            and.push(ArkimeDb.userWhere({ [field]: { $exists: true } }));
           }
         }
       }

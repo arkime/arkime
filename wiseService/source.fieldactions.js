@@ -62,7 +62,7 @@ class FieldActionsSource extends WISESource {
       this.key = redisParts.pop();
       this.client = ArkimeUtil.createRedisClient(redisParts.join('/'), section);
     } else {
-      console.log(this.section, `- ERROR not loading ${this.section} don't know how to open`, this.url);
+      console.log(this.section, `- ERROR not loading ${this.section} don't know how to open`, ArkimeUtil.redactUrls(this.url));
       return;
     }
 
@@ -222,7 +222,7 @@ class FieldActionsSource extends WISESource {
         if (error.response && error.response.status === 404) {
           return this.process({});
         }
-        console.log(this.section, '- ERROR', error);
+        console.log(this.section, '- ERROR', error?.message ?? error); // error itself has the url's password
       });
   }
 

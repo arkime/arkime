@@ -1,5 +1,5 @@
 # WISE tests
-use Test::More tests => 296;
+use Test::More tests => 302;
 use ArkimeTest;
 use Cwd;
 use URI::Escape;
@@ -717,6 +717,15 @@ eq_or_diff($wise, '{"success":false,"text":"Unknown section type __proto__"}');
 $wise = $ArkimeTest::userAgent->put("http://$ArkimeTest::host:8081/config/save", Content => to_json({config => {"constructor:test" => {"type" => "ip"}}, configCode => "thecode"}), "Content-Type" => "application/json;charset=UTF-8")->content;
 eq_or_diff($wise, '{"success":false,"text":"Unknown section type constructor"}');
 
+# Changing the banner needs the cookie token, like the other apis the web page calls
+$wise = $ArkimeTest::userAgent->put("http://$ArkimeTest::host:8081/api/banner", Content => '{"type":"bogus"}', "Content-Type" => "application/json;charset=UTF-8");
+is ($wise->code, 500, "banner without a token");
+eq_or_diff(from_json($wise->content), {success => JSON::false, text => "Missing token"}, "banner without a token text");
+my ($wiseToken) = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8081/api/user")->header("Set-Cookie") =~ /WISE-COOKIE=([^;]*)/;
+$wise = from_json($ArkimeTest::userAgent->put("http://$ArkimeTest::host:8081/api/banner", Content => '{"type":"bogus"}', "Content-Type" => "application/json;charset=UTF-8", "x-wise-cookie" => uri_unescape($wiseToken))->content);
+is ($wise->{success}, 0, "bad banner with a token is refused");
+isnt ($wise->{text}, "Missing token", "banner token accepted");
+
 #### Web config trust, tests/wise.webconfig.yml trusts /tmp/arkime-wise-trust
 my $trustDir = "/tmp/arkime-wise-trust";
 system("rm -rf $trustDir; mkdir -p $trustDir");
@@ -731,6 +740,10 @@ sub wiseSave {
     return from_json($ArkimeTest::userAgent->put("http://$ArkimeTest::host:8081/config/save", Content => to_json({config => $c, configCode => "thecode"}), "Content-Type" => "application/json;charset=UTF-8")->content);
 }
 my $wouldSave = {success => JSON::true, text => "Would save, but regressionTests"};
+
+# An ini file loads a section name without its spaces, so it would change a section it wasn't checked against
+eq_or_diff(wiseSave(sub { $_[0]->{"file:new "} = {file => "$trustDir/new.csv", type => "ip"}; }), {success => JSON::false, text => 'Section "file:new " can\'t start or end with a space'}, "section name ends with a space");
+eq_or_diff(wiseSave(sub { $_[0]->{" cache"} = {type => "memory"}; }), {success => JSON::false, text => 'Section " cache" can\'t start or end with a space'}, "section name starts with a space");
 
 # Only the config file can change the auth, users db and sourcePath settings
 eq_or_diff(wiseSave(sub { $_[0]->{wiseService}->{authMode} = "anonymous"; }), {success => JSON::false, text => "Section wiseService authMode can only be changed in the config file, not from the web page", i18n => "wise.config.trust.lockedSection", i18nParams => {section => "wiseService", keys => "authMode"}}, "authMode is locked");

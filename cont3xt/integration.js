@@ -635,8 +635,9 @@ class Integration {
           checkWriteDone();
         })
         .catch(err => {
+          // Never err itself, one from axios has the request with the api key
           if (ArkimeConfig.debug > 0) {
-            console.log('failure in %s - itype: %s query: %s error:', integration.name ?? integration.section, itype, query, err);
+            console.log('failure in %s - itype: %s query: %s error:', integration.name ?? integration.section, itype, query, err?.stack ?? err);
           } else {
             console.log('failure in %s - itype: %s error:', integration.name ?? integration.section, itype, err.message ?? err);
           }
@@ -987,7 +988,7 @@ class Integration {
         }
       })
       .catch(err => {
-        console.log(integration.name, itype, query, err);
+        integration.logError(query, err);
         if (res.headersSent) { return; }
         if (!audit(0)) { return; }
         stats.directError++;

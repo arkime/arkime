@@ -1541,7 +1541,7 @@ $json = cont3xtPostToken("/api/user/totp/disable?arkimeRegressionUser=sac-totpus
 is($json->{success}, 0, "TOTP disable fails with invalid code");
 
 # Disable TOTP with valid code
-$validCode = generate_totp($totpSecret);
+$validCode = generate_totp($totpSecret, 1);
 $json = cont3xtPostToken("/api/user/totp/disable?arkimeRegressionUser=sac-totpuser", '{"code": "' . $validCode . '"}', $totpToken);
 ok($json->{success}, "TOTP disable succeeds with valid code");
 
@@ -1588,7 +1588,7 @@ $json = cont3xtGetToken("/api/user/totp/status?arkimeRegressionUser=sac-totpuser
 is($json->{enabled}, 0, "Other user TOTP disabled by admin");
 
 # Clean up - disable admin TOTP with valid code
-$adminValidCode = generate_totp($adminTotpSecret);
+$adminValidCode = generate_totp($adminTotpSecret, 1);
 $json = cont3xtPostToken("/api/user/totp/disable?arkimeRegressionUser=sac-cont3xtadmin", '{"code": "' . $adminValidCode . '"}', $adminToken);
 ok($json->{success}, "Admin disable own TOTP with valid code");
 

@@ -56,11 +56,8 @@ class ClickHouseIntegration extends Integration {
     try {
       this.#client = createClient({ url: this.#url });
     } catch (err) {
-      if (ArkimeConfig.debug) {
-        console.log(section, 'ERROR - creating ClickHouse client', err, this.#url);
-      } else {
-        console.log(section, 'ERROR - creating ClickHouse client', err.message);
-      }
+      // Not err or the url, they have the password
+      console.log(section, 'ERROR - creating ClickHouse client', err.message);
       return;
     }
 

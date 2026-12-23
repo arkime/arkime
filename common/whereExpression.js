@@ -9,6 +9,7 @@
 'use strict';
 
 const net = require('net');
+const ArkimeDb = require('./arkimeDb');
 
 /*
  * fields: { name: { db: [dbField, ...], type, values, exact, value, reverse, max } }
@@ -227,7 +228,7 @@ function parse (expression, fields) {
     const t = tokens[pos];
     throw bad(`Unexpected ${t.op ?? t.str ?? '['}`);
   }
-  return where;
+  return ArkimeDb.userWhere(where);
 }
 
 module.exports = { parse };

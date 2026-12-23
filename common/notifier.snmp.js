@@ -8,6 +8,8 @@
 'use strict';
 
 const snmp = require('net-snmp');
+const ArkimeConfig = require('./arkimeConfig');
+const ArkimeUtil = require('./arkimeUtil');
 
 // Use maps for security
 const VERSIONS = new Map([
@@ -199,6 +201,12 @@ exports.sendSnmpAlert = function (config, message, links, cb) {
       trapPort: port
     });
   }
+
+  // Anything sent to our port that isn't SNMP is an error event, which without a listener ends the process.
+  // Whether the trap went out is what its own callback says.
+  session.on('error', (err) => {
+    if (ArkimeConfig.debug > 0) { console.log('SNMP notifier session error:', ArkimeUtil.sanitizeStr(err?.message)); }
+  });
 
   const varbinds = [{
     oid: ALERT_MESSAGE_OID,

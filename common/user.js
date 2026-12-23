@@ -67,6 +67,7 @@ class User {
 
   static #userCacheTimeout = 5 * 1000;
   static #usersCache = new Map();
+  static #unexpandedCache = new Map(); // roles as stored, for expanding the users and roles that have them
   static #rolesCache = { _timeStamp: 0 };
   static #implementation;
   static #dbUrl;
@@ -74,6 +75,7 @@ class User {
   static #totpPendingSecrets = new LRUCache({ max: 1000, ttl: 5 * 60 * 1000 });
   static #totpAttempts = new LRUCache({ max: 1000, ttl: 60 * 1000 });
   static #totpMaxAttempts = 5;
+  static #totpLastSteps = new LRUCache({ max: 10000, ttl: 5 * 60 * 1000 }); // userId => time step of the last code used
   static #totpOptions = {
     algorithm: 'sha1',
     digits: 6,
@@ -153,6 +155,7 @@ class User {
    */
   static flushCache () {
     User.#usersCache.clear();
+    User.#unexpandedCache.clear();
     User.#rolesCache = { _timeStamp: 0 };
   }
 
@@ -162,6 +165,7 @@ class User {
    */
   static deleteCache (userId) {
     User.#usersCache.delete(userId);
+    User.#unexpandedCache.delete(userId);
   }
 
   // Users db schema version, undefined when unknown (non-ES implementations)
@@ -266,6 +270,21 @@ class User {
     });
   }
 
+  // A role without its own roles expanded, so expanding a circular one ends
+  static async #getUnexpandedRole (roleId) {
+    const entry = User.#unexpandedCache.get(roleId);
+    if (entry && entry._timeStamp > Date.now() - User.#userCacheTimeout) { return entry.role; }
+
+    const role = await new Promise((resolve, reject) => {
+      User.#loadUser(roleId, (err, user) => err ? reject(err) : resolve(user));
+    });
+    if (role) {
+      cleanUser(role);
+      User.#unexpandedCache.set(roleId, { _timeStamp: Date.now(), role });
+    }
+    return role;
+  }
+
   /******************************************************************************/
   // Static methods the Implementation must have
   /******************************************************************************/
@@ -368,6 +387,14 @@ class User {
    * Return a user from DB, callback only
    */
   static getUser (userId, cb) {
+    User.#loadUser(userId, async (err, user) => {
+      if (err || !user) { return cb(err, undefined); }
+      return cb(null, await User.#finishUser(user));
+    });
+  }
+
+  // The stored user, nothing expanded
+  static #loadUser (userId, cb) {
     User.#implementation.getUser(userId, async (err, data) => {
       let user;
       if (err || !data) {
@@ -384,7 +411,7 @@ class User {
         user = Object.assign(new User(), data);
       }
 
-      return cb(null, await User.#finishUser(user));
+      return cb(null, user);
     });
   }
 
@@ -409,7 +436,7 @@ class User {
    * Delete user
    */
   static deleteUser (userId) {
-    User.#usersCache.delete(userId);
+    User.deleteCache(userId);
     return User.#implementation.deleteUser(userId);
   }
 
@@ -436,7 +463,7 @@ class User {
     delete user.views;
     delete user.notifiers;
 
-    User.#usersCache.delete(userId);
+    User.deleteCache(userId);
     const tooOld = User.#dropNewFields(user);
     if (tooOld) { return cb ? cb(tooOld) : Promise.reject(tooOld); }
     if (cb) {
@@ -470,7 +497,7 @@ class User {
     fields = { ...fields };
     const tooOld = User.#dropNewFields(fields);
     if (tooOld) { throw tooOld; }
-    User.#usersCache.delete(userId);
+    User.deleteCache(userId);
     return User.#implementation.updateUser(userId, fields);
   }
 
@@ -1510,7 +1537,10 @@ class User {
     try {
       // verifySync throws on malformed tokens (non-digits, wrong length, etc)
       const result = otplib.verifySync({ secret, token, ...User.#totpOptions });
-      return result.valid;
+      // Each code works once, one that was seen being typed is no use to anyone else
+      if (!result.valid || result.timeStep <= (User.#totpLastSteps.get(userId) ?? -1)) { return false; }
+      User.#totpLastSteps.set(userId, result.timeStep);
+      return true;
     } catch (err) {
       return false;
     }
@@ -1599,6 +1629,8 @@ class User {
 
     // Store encrypted pending secret server-side; overwrites any previous setup
     User.#totpPendingSecrets.set(req.settingUser.userId, Auth.totp2store(secret));
+    // Codes of the old secret say nothing about this one's
+    User.#totpLastSteps.delete(req.settingUser.userId);
 
     try {
       const qrCodeDataUrl = await QRCode.toDataURL(qrCodeUri);
@@ -1748,6 +1780,47 @@ class User {
   }
 
   /**
+   * Set the cols in allSettings that an enabled role gives. A role's own value wins over what its own
+   * roles have, and each role is only looked at once so a circular one ends.
+   * @ignore
+   */
+  static async #roleSettings (roles, cols, allSettings) {
+    const colsSeen = new Map(); // role => cols already looked for in it
+    const queue = roles.map(r => [r, cols]);
+    while (queue.length) {
+      const [r, want] = queue.shift();
+      if (systemRolesMapping.has(r)) { continue; }
+
+      const seen = colsSeen.get(r) ?? new Set();
+      colsSeen.set(r, seen);
+      const need = want.filter(col => !seen.has(col));
+      if (need.length === 0) { continue; }
+      need.forEach(seen.add, seen);
+
+      const role = await User.#getUnexpandedRole(r);
+      if (!role || !role.enabled) { continue; }
+
+      const unset = [];
+      for (const col of need) {
+        if (role[col] === undefined || role[col] === null) {
+          unset.push(col);
+        } else if (role[col]) {
+          allSettings[col] ||= role[col]; // not |=, checkPermissions needs booleans
+        }
+      }
+      if (unset.length === 0) { continue; }
+
+      if (role.roles?.includes('superAdmin')) {
+        for (const col of unset) {
+          if (DEFAULT_PERMISSIONS[col]) { allSettings[col] ||= true; }
+        }
+      } else {
+        queue.push(...(role.roles ?? []).map(r2 => [r2, unset]));
+      }
+    }
+  }
+
+  /**
    * Compute the expanded roles, settings, expression and timeLimit for a user
    * from itself and the enabled roles it uses. Doesn't modify user, so callers
    * can swap the results in with no await in between.
@@ -1780,28 +1853,8 @@ class User {
       }
     }
 
-    // We only look at our direct roles for settings, since those should already be expanded
-    for (const r of withSettings && !isSuperAdmin ? rolesQ : []) {
-      if (systemRolesMapping.has(r)) {
-        continue;
-      }
-
-      const role = await User.getUserCache(r);
-      if (!role || !role.enabled) { continue; }
-
-      for (const col of needSettings) {
-        if (!role.#allSettings[col]) {
-          continue;
-        }
-
-        if (allSettings[col] !== undefined) {
-          // Keep booleans boolean - bitwise |= would yield 1, breaking the
-          // strict === true checks in checkPermissions
-          allSettings[col] = allSettings[col] || role.#allSettings[col];
-        } else {
-          allSettings[col] = role.#allSettings[col];
-        }
-      }
+    if (needSettings.length > 0 && !isSuperAdmin) {
+      await User.#roleSettings(rolesQ, needSettings, allSettings);
     }
 
     for (const col of needSettings) {
@@ -1830,7 +1883,8 @@ class User {
 
       // See if role actually exists. A disabled role still counts for cycle
       // detection, since it can be enabled later
-      const role = await User.getUserCache(r);
+      const role = await User.#getUnexpandedRole(r);
+      if (!role && includeDisabled) { allRoles.add(r); } // so does a missing one, it can be created later
       if (!role || (!role.enabled && !includeDisabled)) { continue; }
       allRoles.add(r);
 

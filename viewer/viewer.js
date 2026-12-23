@@ -951,7 +951,7 @@ function logAction (uiPage, avoid) {
           if (view) {
             log.view = {
               name: view.name,
-              expression: view.expression
+              expression: historyKeyword(view.expression)
             };
           }
         } catch (err) {

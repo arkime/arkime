@@ -11,6 +11,7 @@ const WISESource = require('./wiseSource.js');
 const SimpleSource = require('./simpleSource.js');
 const axios = require('axios');
 const RE2 = require('re2');
+const ArkimeUtil = require('../common/arkimeUtil');
 
 class URLSource extends SimpleSource {
 // ----------------------------------------------------------------------------
@@ -58,7 +59,8 @@ class URLSource extends SimpleSource {
 
     axios.get(this.url, { headers: this.headers, ...this.axiosTls, transformResponse: x => x })
       .then((response) => {
-        console.log(this.url, response.status);
+        // The query can have an api key
+        console.log(ArkimeUtil.redactUrls(this.url).replace(/\?.*/, '?' + ArkimeUtil.REDACTED), response.status);
         if (response.status !== 200) {
           return cb(response.status);
         }

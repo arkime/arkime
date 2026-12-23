@@ -874,9 +874,10 @@ sub _decode_base32 {
     return $bytes;
 }
 
+# Each code works once, so using another right away takes the next one, $steps 1
 sub generate_totp {
-    my ($secret) = @_;
-    my $time = int(time() / 30);
+    my ($secret, $steps) = @_;
+    my $time = int(time() / 30) + ($steps // 0);
     my $key = _decode_base32($secret);
     my $msg = pack('N*', 0, $time);
     my $hash = hmac_sha1($msg, $key);

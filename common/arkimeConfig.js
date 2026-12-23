@@ -285,9 +285,11 @@ class ArkimeConfig {
 
     let value;
     let key;
+    let from;
 
     for (const section of sections) {
       if (section === undefined) { continue; }
+      from = section;
       key = `${section}.${sectionKey}`;
       value = ArkimeConfig.#override.get(key) ?? ArkimeConfig.#config?.[section]?.[sectionKey];
       if (value === null) { value = undefined; } // yaml `key:` gave no value, so not set
@@ -307,7 +309,12 @@ class ArkimeConfig {
     }
 
     if (ArkimeConfig.debug > 0 && !ArkimeConfig.#debugged.has(key)) {
-      console.log(`CONFIG - ${key} is ${value}`);
+      // Credentials take a second --debug
+      let shown = String(value);
+      if (ArkimeConfig.debug === 1 && value !== undefined && value !== '') {
+        shown = require('./viewConfig').redactSetting(from, sectionKey, value).value;
+      }
+      console.log(`CONFIG - ${key} is ${shown}`);
       ArkimeConfig.#debugged.set(key, true);
     }
 
@@ -688,8 +695,14 @@ class ArkimeConfig {
   }
 
   // ----------------------------------------------------------------------------
+  /**
+   * Use a different config
+   * @returns {object} - The config it replaced
+   */
   static replace (config) {
+    const previous = ArkimeConfig.#config;
     ArkimeConfig.#config = config;
+    return previous;
   }
 
   // ----------------------------------------------------------------------------
@@ -708,7 +721,7 @@ class ArkimeConfig {
     if (ArkimeConfig.#configImpl.save) {
       ArkimeConfig.#configImpl.save(ArkimeConfig.#uri, ArkimeConfig.#config, cb);
     } else {
-      console.log('WARNING - Saving config is not supported by', ArkimeConfig.debug ? ArkimeConfig.configFile : 'this config type');
+      console.log('WARNING - Saving config is not supported by', ArkimeConfig.debug ? ArkimeUtil.redactUrls(String(ArkimeConfig.configFile)) : 'this config type');
     }
   }
 
@@ -871,6 +884,25 @@ class ConfigIni {
           return cb(`Invalid key name ${JSON.stringify(key)} in section ${JSON.stringify(section)}`);
         }
         output += `${key}=${encode(config[section][key])}\n`;
+      }
+    }
+
+    // The loader trims names, so one with a space at the end would load as part of another section,
+    // which isn't what was checked. Only save what loads back with the same names.
+    let loaded;
+    try {
+      loaded = ArkimeUtil.parseIniString(output);
+    } catch (e) {
+      return cb(`The config wouldn't load again: ${e.message}`);
+    }
+    for (const section of Object.keys(config)) {
+      if (!Object.hasOwn(loaded, section)) {
+        return cb(`Invalid section name ${JSON.stringify(section)}`);
+      }
+      for (const key of Object.keys(config[section])) {
+        if (!Object.hasOwn(loaded[section], key)) {
+          return cb(`Invalid key name ${JSON.stringify(key)} in section ${JSON.stringify(section)}`);
+        }
       }
     }
 
@@ -1100,7 +1132,8 @@ ArkimeConfig.registerSettings({
   usersDbUrl: { type: 'urls' },
   sessionsDbUrl: { type: 'urls' },
   dbUrl: { type: 'urls' },
-  postgresPatternTimeout: { type: 'int', min: 0 }
+  postgresPatternTimeout: { type: 'int', min: 0 },
+  sqlitePatternTimeout: { type: 'int', min: 0 }
 });
 
 module.exports = ArkimeConfig;

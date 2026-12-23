@@ -892,8 +892,11 @@ Db.abortOnClose = (req, res, next) => {
 };
 
 // Runs fn, and everything it starts, outside the request being served, so background work a handler kicks off
-// (hunts, periodic queries) isn't stopped when that request's client goes away
+// isn't stopped when that request's client goes away. It is still that user's work, so their search limits apply.
 Db.outsideRequest = (fn) => requestSignals.exit(fn);
+
+// The same for the app's own work (hunts, periodic queries), which isn't the user's whose request started it
+Db.asApp = (fn) => Db.outsideRequest(() => ArkimeDb.asUser(undefined, fn));
 
 Db.searchSessions = function (index, query, options, cb) {
   if (cb === undefined) {
