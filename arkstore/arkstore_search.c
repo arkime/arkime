@@ -1571,6 +1571,7 @@ static pthread_mutex_t filtLock = PTHREAD_MUTEX_INITIALIZER;
 static GHashTable     *filtHash;
 static GQueue          filtLru = G_QUEUE_INIT;
 static size_t          filtBytes, filtMax = 128 * 1024 * 1024;
+static CacheCounts     filtCounts;
 LOCAL void filt_drop(FiltEnt *e)
 {
     g_hash_table_remove(filtHash, e->key);
@@ -1612,6 +1613,9 @@ LOCAL Bits filt_get(const char *key, uint32_t rows)
         }
         g_queue_unlink(&filtLru, e->node);
         g_queue_push_head_link(&filtLru, e->node);
+        filtCounts.hits++;
+    } else {
+        filtCounts.misses++;
     }
     pthread_mutex_unlock(&filtLock);
     return out;
@@ -1652,7 +1656,10 @@ LOCAL void filt_put(char *key, Bits b, uint32_t rows)
     e->node = filtLru.head;
     g_hash_table_insert(filtHash, e->key, e);
     filtBytes += cost;
-    while (filtBytes > filtMax && filtLru.tail) filt_drop(filtLru.tail->data);
+    while (filtBytes > filtMax && filtLru.tail) {
+        filt_drop(filtLru.tail->data);
+        filtCounts.evictions++;
+    }
     pthread_mutex_unlock(&filtLock);
 }
 LOCAL Bits eval(Ctx *ctx, SR *sr, const CJ *node);
@@ -4663,6 +4670,7 @@ typedef struct {
 } GOrd;
 static pthread_mutex_t gordLock = PTHREAD_MUTEX_INITIALIZER;
 static GHashTable     *gordTable;
+static CacheCounts     gordCounts;
 static GQueue          gordLru = G_QUEUE_INIT;    // newest first
 static size_t          gordBytes;
 static size_t          gordMax = 256 * 1024 * 1024;
@@ -4730,10 +4738,12 @@ LOCAL GOrd *gord_get(Ctx *ctx, const char *field)
         g->refs++;
         g_queue_unlink(&gordLru, g->link);
         g_queue_push_head_link(&gordLru, g->link);
+        gordCounts.hits++;
         pthread_mutex_unlock(&gordLock);
         free(kb.p);
         return g;
     }
+    gordCounts.misses++;
     pthread_mutex_unlock(&gordLock);
 
     int type = 0;
@@ -4809,6 +4819,7 @@ LOCAL GOrd *gord_get(Ctx *ctx, const char *field)
     GSList *drop = NULL;
     while (gordBytes > gordMax && gordLru.tail && gordLru.tail->data != g) {
         GOrd *e = g_queue_pop_tail(&gordLru);
+        gordCounts.evictions++;
         g_hash_table_remove(gordTable, e->key);
         gordBytes -= e->bytes;
         if (--e->refs == 0) drop = g_slist_prepend(drop, e);
@@ -6608,6 +6619,7 @@ static GHashTable     *cacheTable;
 static GQueue          cacheLru = G_QUEUE_INIT;    // newest first
 static size_t          cacheBytes;
 static size_t          cacheMax = 256 * 1024 * 1024;
+static CacheCounts     cacheCounts;
 
 LOCAL void cache_drop(CacheEnt *e)
 {
@@ -6620,7 +6632,10 @@ LOCAL void cache_drop(CacheEnt *e)
 }
 LOCAL void cache_trim()
 {
-    while (cacheBytes > cacheMax && cacheLru.tail) cache_drop(cacheLru.tail->data);
+    while (cacheBytes > cacheMax && cacheLru.tail) {
+        cache_drop(cacheLru.tail->data);
+        cacheCounts.evictions++;
+    }
 }
 // A copy of the cached answer or NULL
 LOCAL char *cache_get(const char *key, size_t *outLen)
@@ -6634,6 +6649,9 @@ LOCAL char *cache_get(const char *key, size_t *outLen)
         ret = malloc(e->outLen + 1);
         memcpy(ret, e->out, e->outLen + 1);
         *outLen = e->outLen;
+        cacheCounts.hits++;
+    } else {
+        cacheCounts.misses++;
     }
     pthread_mutex_unlock(&cacheLock);
     return ret;
@@ -6934,6 +6952,7 @@ static GHashTable     *partTable;
 static GQueue          partLru = G_QUEUE_INIT;    // newest first
 static size_t          partBytes;
 static size_t          partMax = 256 * 1024 * 1024;
+static CacheCounts     partCounts;
 
 LOCAL Part *part_new()
 {
@@ -6975,6 +6994,9 @@ LOCAL Part *part_get(const char *key)
         p->refs++;
         g_queue_unlink(&partLru, p->link);
         g_queue_push_head_link(&partLru, p->link);
+        partCounts.hits++;
+    } else {
+        partCounts.misses++;
     }
     pthread_mutex_unlock(&partLock);
     return p;
@@ -6998,7 +7020,10 @@ LOCAL void part_put(Part *p, char *key)
     p->link = partLru.head;
     g_hash_table_insert(partTable, p->key, p);
     partBytes += p->bytes;
-    while (partBytes > partMax && partLru.tail) part_drop(partLru.tail->data);
+    while (partBytes > partMax && partLru.tail) {
+        part_drop(partLru.tail->data);
+        partCounts.evictions++;
+    }
     pthread_mutex_unlock(&partLock);
 }
 LOCAL void part_clear()
@@ -8971,12 +8996,38 @@ char *arkstore_update(ArkstoreDb *db, const char *req, size_t len, size_t *outLe
     return ret;
 }
 /******************************************************************************/
-// What the searches hold, in MB: decompressed columns, cached answers, cached filters, global ordinals, and the
-// estimates of the searches admitted now
-void arkstore_mem_stats(char *buf, size_t len)
+// This process's caches, see arkstore.h
+LOCAL void stats_cache(CBuf *b, const char *name, size_t bytes, size_t max, int entries, const CacheCounts *n)
 {
-    snprintf(buf, len, "columns %zu answers %zu filters %zu ordinals %zu segments %zu admitted %zu MB in %d", arkstore_col_bytes() >> 20,
-             __atomic_load_n(&cacheBytes, __ATOMIC_RELAXED) >> 20, __atomic_load_n(&filtBytes, __ATOMIC_RELAXED) >> 20,
-             __atomic_load_n(&gordBytes, __ATOMIC_RELAXED) >> 20, __atomic_load_n(&partBytes, __ATOMIC_RELAXED) >> 20, __atomic_load_n(&admitBytes, __ATOMIC_RELAXED) >> 20,
-             __atomic_load_n(&admitRunning, __ATOMIC_RELAXED));
+    cb_printf(b, "%s{\"name\":\"%s\",\"bytes\":%zu,\"max\":%zu,", b->p[b->len - 1] == '[' ? "" : ",", name, bytes, max);
+    if (entries >= 0) cb_printf(b, "\"entries\":%d,\"hits\":%llu,", entries, (unsigned long long)n->hits);
+    cb_printf(b, "\"misses\":%llu,\"evictions\":%llu}", (unsigned long long)n->misses, (unsigned long long)n->evictions);
+}
+// A cache's numbers read together under its lock
+LOCAL void stats_lru(CBuf *b, const char *name, pthread_mutex_t *lock, const size_t *bytes, const size_t *max, const GQueue *lru, const CacheCounts *counts)
+{
+    pthread_mutex_lock(lock);
+    size_t nbytes = *bytes, nmax = __atomic_load_n(max, __ATOMIC_RELAXED);
+    int entries = lru->length;
+    CacheCounts n = *counts;
+    pthread_mutex_unlock(lock);
+    stats_cache(b, name, nbytes, nmax, entries, &n);
+}
+char *arkstore_stats(size_t *outLen)
+{
+    CBuf b = {0};
+    CacheCounts n;
+    cb_puts(&b, "{\"caches\":[");
+    arkstore_col_counts(&n);
+    stats_cache(&b, "columns", arkstore_col_bytes(), arkstore_col_budget(), -1, &n);
+    stats_lru(&b, "segments", &partLock, &partBytes, &partMax, &partLru, &partCounts);
+    stats_lru(&b, "answers", &cacheLock, &cacheBytes, &cacheMax, &cacheLru, &cacheCounts);
+    stats_lru(&b, "dictionaries", &gordLock, &gordBytes, &gordMax, &gordLru, &gordCounts);
+    stats_lru(&b, "filters", &filtLock, &filtBytes, &filtMax, &filtLru, &filtCounts);
+    pthread_mutex_lock(&admitLock);
+    cb_printf(&b, "],\"searches\":{\"admitted\":%d,\"waiting\":%llu,\"reserved\":%zu}}", admitRunning,
+              (unsigned long long)(admitNext - admitServing), admitBytes);
+    pthread_mutex_unlock(&admitLock);
+    if (outLen) *outLen = b.len;
+    return b.p;
 }

@@ -1610,8 +1610,14 @@ SPDX-License-Identifier: Apache-2.0
         </dl>
         <h6>
           <v-icon icon="mdi-database" />&nbsp;
-          ClickHouse &amp; PostgreSQL
+          Arkstore, ClickHouse &amp; PostgreSQL
         </h6>
+        <p>
+          Cuando las sesiones se almacenan en arkstore, la pestaña Estadísticas de AS muestra su tamaño en disco, la memoria y las búsquedas del visor, y
+          lo llena que está cada caché y con qué frecuencia tiene la respuesta. Cada visor tiene su propia memoria, búsquedas y cachés.
+          La pestaña Índices de AS muestra las sesiones, el tamaño y el intervalo de tiempo de cada índice, y la pestaña Consultas de AS las búsquedas en ejecución y en cola.
+          Un <code>dbAdmin</code> puede detener una búsqueda y eliminar (con privilegios de eliminación de datos) un índice.
+        </p>
         <p>
           Cuando las sesiones se almacenan en ClickHouse, las pestañas Consultas de CH y Particiones de CH muestran las consultas en ejecución y el
           tamaño, las filas y la memoria de cada partición. Cuando la base de datos del clúster o la de usuarios es PostgreSQL, las pestañas Consultas de PG y Tablas de PG

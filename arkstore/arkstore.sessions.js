@@ -131,7 +131,10 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
     #scrolls = new Map();
     #closed = false;
     #requestSignal;
-    #cancels = new Map();    // cancelId -> the cancel functions of its searches
+    #requestUser;
+    #searches = new Map();   // id -> the searches running or waiting for a thread, for cancelling and the Stats page
+    #searchId = 0;
+    #searchTotals = { since: Date.now(), finished: 0, failed: 0, cancelled: 0, totalMs: 0, maxMs: 0 };
     // esProxy's tee writes: buffered by the library like capture's arkstore.so, a segment every flushMs or flushDocs
     // sessions, the small segments merged every mergeMs, the library calls one at a time
     #write = { chain: Promise.resolve(), pending: 0 };
@@ -159,6 +162,8 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
       this.#EsQuery = info.EsQuery;
       // The viewer request's AbortSignal, aborted when its client goes away
       this.#requestSignal = typeof info.requestSignal === 'function' ? info.requestSignal : () => undefined;
+      // The userId being served, undefined for the app's own searches
+      this.#requestUser = typeof info.requestUser === 'function' ? info.requestUser : () => undefined;
       // esProxy's tee passes its own, the viewer's come from its config like capture's
       const setting = (key, def, min) => Math.max(min, Number(info[key] ?? ArkimeConfig?.get(key, def)) || def);
       Object.assign(this.#write, {
@@ -193,42 +198,168 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
 
     // A search that stops when the viewer's client goes away or its cancelId is cancelled, and waits for a slot
     async #search (req, options) {
-      const flag = new Int32Array(1);
+      // the library stops when the first is set, and sets the second when the search gets a thread
+      const flag = new Int32Array(2);
       const cancel = () => { flag[0] = 1; };
       const signal = this.#requestSignal();
       if (signal?.aborted) { throw cancelledError(); }
       signal?.addEventListener('abort', cancel, { once: true });
-      const cancelId = options?.cancelId;
-      if (cancelId) {
-        if (!this.#cancels.has(cancelId)) { this.#cancels.set(cancelId, new Set()); }
-        this.#cancels.get(cancelId).add(cancel);
-      }
-      const t0 = process.env.ARKSTORE_TRACE ? performance.now() : 0;
+      const id = String(++this.#searchId);
+      const t0 = performance.now();
+      this.#searches.set(id, { cancelId: options?.cancelId, user: this.#requestUser(), flag, req, t0 });
+      const totals = this.#searchTotals;
       try {
-        return await this.#call(arkstore().search, req, flag);
+        const result = await this.#call(arkstore().search, req, flag);
+        const ms = performance.now() - t0;
+        totals.finished++;
+        totals.totalMs += ms;
+        totals.maxMs = Math.max(totals.maxMs, ms);
+        return result;
+      } catch (err) {
+        totals[flag[0] ? 'cancelled' : 'failed']++;
+        throw err;
       } finally {
-        if (t0) { console.log('ARKSTORE_TRACE', Math.round(performance.now() - t0), 'ms', JSON.stringify({ ...req, indices: req.indices?.length })); }
+        if (process.env.ARKSTORE_TRACE) { console.log('ARKSTORE_TRACE', Math.round(performance.now() - t0), 'ms', JSON.stringify({ ...req, indices: req.indices?.length })); }
         signal?.removeEventListener('abort', cancel);
-        const set = cancelId && this.#cancels.get(cancelId);
-        if (set) {
-          set.delete(cancel);
-          if (!set.size) { this.#cancels.delete(cancelId); }
-        }
+        this.#searches.delete(id);
       }
     }
 
     // The Queries tab and the UI's own cancel, every running or waiting search of <userId>::<cancelId>
     async cancelByOpaqueId (cancelId) {
-      const set = this.#cancels.get(cancelId);
-      if (!set) { return false; }
-      for (const cancel of [...set]) { cancel(); }
+      let found = false;
+      for (const search of this.#searches.values()) {
+        if (search.cancelId !== cancelId) { continue; }
+        search.flag[0] = 1;
+        found = true;
+      }
+      return found;
+    }
+
+    // --------------------------------------------------------------------------
+    // Admin: the viewer's Stats page. The searches and caches are this viewer's own, the indices everyone's
+    // --------------------------------------------------------------------------
+    get adminName () { return 'AS'; }
+    get adminFields () { return ['user', 'state', 'elapsed', 'indices', 'query', 'cancelled', 'id']; }
+
+    async adminQueries () {
+      const now = performance.now();
+      return [...this.#searches].map(([id, s]) => ({
+        id,
+        // a cancelId is <userId>::<id>, all there is to go by without auth
+        user: s.user ?? s.cancelId?.split('::')[0] ?? '',
+        state: s.flag[1] ? 'running' : 'queued',
+        elapsed: (now - s.t0) / 1000,
+        indices: s.req.indices.length,
+        cancelled: !!s.flag[0],
+        query: JSON.stringify({ ...s.req, indices: undefined }).slice(0, 2000)
+      }));
+    }
+
+    async adminKillQuery (id) {
+      const search = this.#searches.get(id);
+      if (!search) { return false; }
+      search.flag[0] = 1;
       return true;
+    }
+
+    // Every index in the directory, whatever its prefix, like ES Indices. Capture merges segments as it writes, so
+    // there is no optimize: merging a whole index at once would need about MERGE_ROW_BYTES of memory a session.
+    get adminTablesName () { return 'Indices'; }
+    get adminTableFields () { return ['index', 'sessions', 'deleted', 'segments', 'bytes', 'bytesPerSession', 'memory', 'first', 'last', 'error']; }
+    get adminTableActions () { return ['drop']; }
+
+    async #allIndices () { return JSON.parse(await arkstore().indices(this.#db)).indices ?? []; }
+
+    async adminTables () {
+      // the api sorts and filters by table, the tab's column is index
+      return (await this.#allIndices()).map(i => i.error
+        ? { id: i.index, table: i.index, index: i.index, error: i.error }
+        : {
+          id: i.index,
+          table: i.index,
+          index: i.index,
+          sessions: i.docs,
+          deleted: i.rows - i.docs,
+          segments: i.segments,
+          bytes: i.bytes,
+          bytesPerSession: i.rows ? i.bytes / i.rows : undefined,
+          memory: i.memory,
+          first: i.minLastPacket || null,
+          last: i.maxLastPacket || null
+        });
+    }
+
+    async adminTableAction (id, action) {
+      if (action !== 'drop' || !(await this.#allIndices()).some(i => i.index === id)) { return false; }
+      const deleted = await this.#deleteIndex(id);
+      await this.#listIndices(true);
+      return deleted;
+    }
+
+    // Whether this deleted it, false when another viewer on the same directory did first
+    async #deleteIndex (index) {
+      try {
+        await arkstore().deleteIndex(this.#db, index);
+        return true;
+      } catch (err) {
+        if (/No such file or directory/.test(err?.message ?? '')) { return false; }
+        throw err;
+      }
+    }
+
+    async adminStats () {
+      const [indices, disk] = await Promise.all([this.#allIndices(), fs.promises.statfs(this.#h.dir)]);
+      const lib = JSON.parse(arkstore().stats());
+      const good = indices.filter(i => !i.error);
+      const sum = (field) => good.reduce((total, i) => total + i[field], 0);
+      // a search that has just finished is still in the map until its answer is picked up
+      const started = [...this.#searches.values()].filter(s => s.flag[1]).length;
+      const running = Math.min(started, searchThreads);
+      const { since, finished, failed, cancelled, totalMs, maxMs } = this.#searchTotals;
+      const { rss, heapUsed } = process.memoryUsage();
+      return {
+        since,
+        storage: {
+          dir: this.#h.dir,
+          bytes: sum('bytes'),
+          diskFree: disk.bavail * disk.bsize,
+          diskTotal: disk.blocks * disk.bsize,
+          indices: indices.length,
+          badIndices: indices.length - good.length,
+          segments: sum('segments'),
+          sessions: sum('docs'),
+          // 0 is an index with no segments yet, or a session with no time
+          first: good.reduce((min, i) => i.minLastPacket && (min === null || i.minLastPacket < min) ? i.minLastPacket : min, null),
+          last: good.reduce((max, i) => Math.max(max, i.maxLastPacket), 0) || null
+        },
+        memory: {
+          rss,
+          limit: memoryTotal(),
+          heapUsed,
+          caches: lib.caches.reduce((total, c) => total + c.bytes, 0),
+          cachesMax: lib.caches.reduce((total, c) => total + c.max, 0),
+          reserved: lib.searches.reserved
+        },
+        searches: {
+          running,
+          queued: this.#searches.size - started,
+          waiting: lib.searches.waiting,
+          threads: searchThreads,
+          finished,
+          failed,
+          cancelled,
+          avgMs: finished ? totalMs / finished : null,
+          maxMs: finished ? maxMs : null
+        },
+        caches: lib.caches
+      };
     }
 
     // --------------------------------------------------------------------------
     async #listIndices (force) {
       if (force || !this.#indices || Date.now() - this.#indicesAt > Math.max(INDICES_CACHE_MS, refreshMs)) {
-        const all = JSON.parse(await arkstore().indices(this.#db)).indices ?? [];
+        const all = await this.#allIndices();
         this.#indices = all.filter(i => i.index.startsWith(`${this.#prefix}sessions3-`)).sort((a, b) => a.index < b.index ? 1 : -1);
         this.#indicesAt = Date.now();
       }
@@ -637,7 +768,7 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
 
     // An empty search still answers its aggs
     async #emptyAggs (aggs) {
-      const all = (JSON.parse(await arkstore().indices(this.#db)).indices ?? []).filter(i => !i.error);
+      const all = (await this.#allIndices()).filter(i => !i.error);
       // no aggregations at all, as the viewer's empty-result checks expect, rather than an empty object
       if (!all.length) { return undefined; }
       const out = await this.#call(arkstore().search, { indices: [all[0].index], query: { none: true }, size: 0, aggs });
@@ -651,19 +782,12 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
     async expireSessions ({ days, now = Date.now() }) {
       if (!(days > 0) || !Number.isFinite(days)) { return []; }
       const before = now - days * 24 * 60 * 60 * 1000;
-      const all = JSON.parse(await arkstore().indices(this.#db)).indices ?? [];
+      const all = await this.#allIndices();
       const deleted = [];
       for (const i of all) {
         // an index with no segments yet is one being written
         if (i.error || !i.index.startsWith(`${this.#prefix}sessions3-`) || !(i.segments > 0) || !(i.maxLastPacket < before)) { continue; }
-        try {
-          await arkstore().deleteIndex(this.#db, i.index);
-        } catch (err) {
-          // another viewer on the same directory deleted it first
-          if (/No such file or directory/.test(err?.message ?? '')) { continue; }
-          throw err;
-        }
-        deleted.push(i.index);
+        if (await this.#deleteIndex(i.index)) { deleted.push(i.index); }
       }
       if (deleted.length) { await this.#listIndices(true); }
       return deleted;

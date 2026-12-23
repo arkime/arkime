@@ -1610,8 +1610,14 @@ SPDX-License-Identifier: Apache-2.0
         </dl>
         <h6>
           <v-icon icon="mdi-database" />&nbsp;
-          ClickHouse &amp; PostgreSQL
+          Arkstore, ClickHouse &amp; PostgreSQL
         </h6>
+        <p>
+          Wenn Sitzungen in arkstore gespeichert werden, zeigt die Registerkarte „AS-Statistiken“ dessen Größe auf der Festplatte, Speicher und Suchen des Viewers sowie,
+          wie voll jeder Cache ist und wie oft er die Antwort enthält. Jeder Viewer hat seinen eigenen Speicher, eigene Suchen und eigene Caches.
+          Die Registerkarte „AS-Indizes“ zeigt Sitzungen, Größe und Zeitraum jedes Index, die Registerkarte „AS-Abfragen“ die laufenden und wartenden Suchen.
+          Ein <code>dbAdmin</code> kann eine Suche abbrechen und einen Index löschen (mit der Berechtigung zur Datenentfernung).
+        </p>
         <p>
           Wenn Sitzungen in ClickHouse gespeichert werden, zeigen die Registerkarten „CH-Abfragen“ und „CH-Partitionen“ die laufenden Abfragen sowie
           Größe, Zeilen und Speicher jeder Partition. Wenn die Cluster- oder Benutzerdatenbank PostgreSQL ist, zeigen die Registerkarten „PG-Abfragen“ und „PG-Tabellen“

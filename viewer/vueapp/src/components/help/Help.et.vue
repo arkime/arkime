@@ -1610,8 +1610,14 @@ SPDX-License-Identifier: Apache-2.0
         </dl>
         <h6>
           <v-icon icon="mdi-database" />&nbsp;
-          ClickHouse &amp; PostgreSQL
+          Arkstore, ClickHouse &amp; PostgreSQL
         </h6>
+        <p>
+          Kui seansse hoitakse arkstore'is, näitab vahekaart „AS statistika“ selle suurust kettal, vaaturi mälu ja otsinguid ning
+          seda, kui täis iga vahemälu on ja kui sageli vastus sealt leitakse. Igal vaaturil on oma mälu, otsingud ja vahemälud.
+          Vahekaart „AS indeksid“ näitab iga indeksi seansse, suurust ja ajavahemikku ning vahekaart „AS päringud“ töötavaid ja järjekorras olevaid otsinguid.
+          <code>dbAdmin</code> saab otsingu katkestada ja indeksi kustutada (andmete eemaldamise õigusega).
+        </p>
         <p>
           Kui seansse hoitakse ClickHouse'is, näitavad vahekaardid „CH päringud“ ja „CH partitsioonid“ töötavaid päringuid ning
           iga partitsiooni suurust, ridu ja mälu. Kui klastri või kasutajate andmebaas on PostgreSQL, näitavad vahekaardid „PG päringud“ ja „PG tabelid“

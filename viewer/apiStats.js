@@ -980,14 +980,15 @@ class StatsAPIs {
   /**
    * GET - /api/db/:db/queries
    *
-   * Lists the queries running on a non OpenSearch/Elasticsearch db, like ClickHouse for the sessions.
+   * Lists the queries running on a non OpenSearch/Elasticsearch db, like ClickHouse for the sessions. For arkstore they are
+   * this viewer's searches.
    * The query text is only returned to dbAdmin users.
    * @name /db/:db/queries
    * @param {string} db - The db, sessions, cluster or users.
    * @param {string} filter - A regex to filter the user, db user or query by.
    * @param {string} sortField=elapsed - The field to sort by.
    * @param {boolean} desc=true - Sort descending.
-   * @returns {Array} data - The queries: id, user, dbUser, app, state, elapsed, rowsRead, bytesRead, memory, cancelled, query, each backend fills what it can.
+   * @returns {Array} data - The queries: id, user, dbUser, app, state, elapsed, rowsRead, bytesRead, memory, indices, cancelled, query, each backend fills what it can.
    * @returns {number} recordsTotal - The number of running queries.
    * @returns {number} recordsFiltered - The number of queries returned.
    */
@@ -1055,7 +1056,7 @@ class StatsAPIs {
   /**
    * GET - /api/db/:db/tables
    *
-   * Lists the tables, or for ClickHouse the table partitions, of a non OpenSearch/Elasticsearch db.
+   * Lists the tables, or for ClickHouse the table partitions and for arkstore the indices, of a non OpenSearch/Elasticsearch db.
    * @name /db/:db/tables
    * @param {string} db - The db, sessions, cluster or users.
    * @param {string} filter - A regex to filter the table or partition by.
@@ -1063,7 +1064,7 @@ class StatsAPIs {
    * @param {boolean} desc=false - Sort descending.
    * @returns {Array} data - The tables, each backend fills the fields it has: id, table, partition, rows, parts,
    *   patchParts, dead, bytes, compressed, uncompressed, tableBytes, indexBytes, memory, cached, first, last, modified,
-   *   lastVacuum, lastAnalyze.
+   *   lastVacuum, lastAnalyze, sessions, deleted, segments, bytesPerSession, error.
    * @returns {number} recordsTotal - The number of tables.
    * @returns {number} recordsFiltered - The number of tables returned.
    */
@@ -1102,11 +1103,40 @@ class StatsAPIs {
 
   // --------------------------------------------------------------------------
   /**
+   * GET - /api/db/:db/stats
+   *
+   * How a non OpenSearch/Elasticsearch db is doing, only arkstore for the sessions has this. Everything but the storage is
+   * for the viewer answering, each one has its own caches and searches.
+   * @name /db/:db/stats
+   * @param {string} db - The db, sessions.
+   * @returns {number} since - When the counts started, in ms.
+   * @returns {object} storage - bytes, diskFree, diskTotal, indices, badIndices, segments, sessions, first, last, and dir for dbAdmin users.
+   * @returns {object} memory - rss, limit, heapUsed, caches, cachesMax, reserved, in bytes.
+   * @returns {object} searches - running, queued, waiting, threads, finished, failed, cancelled, avgMs, maxMs.
+   * @returns {Array} caches - Each cache's name, bytes, max, entries, hits, misses, evictions.
+   */
+  static async getDbStats (req, res) {
+    const impl = Db.adminDb(req.params.db);
+    if (typeof impl?.adminStats !== 'function') { return res.serverError(404, 'Unknown db', 'api.stats.unknownDb'); }
+
+    try {
+      const stats = await impl.adminStats();
+      if (!req.user.hasRole('dbAdmin')) { delete stats.storage.dir; }
+      return res.send(stats);
+    } catch (err) {
+      console.log(`ERROR - ${req.method} /api/db/%s/stats`, ArkimeUtil.sanitizeStr(req.params.db), util.inspect(err, false, 50));
+      return ViewerUtils.sendDbError(res, 500, err);
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  /**
    * POST - /api/db/:db/tables/:id/:action
    * DELETE - /api/db/:db/tables/:id
    *
    * Runs an action on a table or partition of a non OpenSearch/Elasticsearch db (dbAdmin only), the DELETE drops it
-   * and also needs removeEnabled. ClickHouse can optimize and drop partitions, Postgres can vacuum tables.
+   * and also needs removeEnabled. ClickHouse can optimize and drop partitions, arkstore can drop indices, Postgres
+   * can vacuum tables.
    * @name /db/:db/tables/:id/:action
    * @param {string} db - The db, sessions, cluster or users.
    * @param {string} id - The table id from /api/db/:db/tables.

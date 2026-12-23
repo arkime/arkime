@@ -28,7 +28,7 @@ SPDX-License-Identifier: Apache-2.0
         :action-column="true"
         :desc="query.desc"
         :sort-field="query.sortField"
-        :no-results-msg="$t('stats.dbTables.noResults')"
+        :no-results-msg="$t('stats.noResults')"
         :page="tab"
         :table-state-name="tab + 'Cols'"
         :table-widths-state-name="tab + 'ColWidths'"
@@ -157,19 +157,25 @@ export default {
 
       return [
         intl({ id: 'table', classes: 'text-start', sort: 'table', default: true, width: 220 }),
+        intl({ id: 'index', classes: 'text-start', sort: 'table', default: true, width: 200 }),
         intl({ id: 'partition', classes: 'text-start', sort: 'partition', default: true, width: 110 }),
         intl({ id: 'rows', sort: 'rows', default: true, width: 110, doStats: true, dataFunction: count('rows') }),
+        intl({ id: 'sessions', sort: 'sessions', default: true, width: 100, doStats: true, dataFunction: count('sessions') }),
+        intl({ id: 'deleted', sort: 'deleted', default: true, width: 90, doStats: true, dataFunction: count('deleted') }),
+        intl({ id: 'segments', sort: 'segments', default: true, width: 100, doStats: true, dataFunction: count('segments') }),
         intl({ id: 'dead', sort: 'dead', default: true, width: 100, doStats: true, dataFunction: count('dead') }),
         intl({ id: 'parts', sort: 'parts', default: true, width: 80, doStats: true, dataFunction: count('parts') }),
         intl({ id: 'patchParts', sort: 'patchParts', default: true, width: 100, doStats: true, dataFunction: count('patchParts') }),
         intl({ id: 'bytes', sort: 'bytes', default: true, width: 100, doStats: true, dataFunction: bytes('bytes') }),
+        intl({ id: 'bytesPerSession', sort: 'bytesPerSession', default: true, width: 110, dataFunction: bytes('bytesPerSession') }),
         intl({ id: 'tableBytes', sort: 'tableBytes', default: true, width: 110, doStats: true, dataFunction: bytes('tableBytes') }),
         intl({ id: 'indexBytes', sort: 'indexBytes', default: true, width: 110, doStats: true, dataFunction: bytes('indexBytes') }),
         intl({ id: 'memory', sort: 'memory', default: true, width: 100, doStats: true, dataFunction: bytes('memory') }),
         intl({ id: 'cached', sort: 'cached', default: true, width: 100, doStats: true, dataFunction: bytes('cached') }),
         intl({ id: 'ratio', default: true, width: 90, dataFunction: (item) => item.compressed ? roundCommaString(item.uncompressed / item.compressed, 1) + 'x' : '' }),
-        intl({ id: 'first', classes: 'text-start', sort: 'first', default: true, width: 170, dataFunction: date('first') }),
-        intl({ id: 'last', classes: 'text-start', sort: 'last', default: true, width: 170, dataFunction: date('last') }),
+        intl({ id: 'first', classes: 'text-start text-no-wrap', sort: 'first', default: true, width: 200, dataFunction: date('first') }),
+        intl({ id: 'last', classes: 'text-start text-no-wrap', sort: 'last', default: true, width: 200, dataFunction: date('last') }),
+        intl({ id: 'error', classes: 'text-start break-all', sort: 'error', default: true, width: 120 }),
         intl({ id: 'lastVacuum', classes: 'text-start', sort: 'lastVacuum', default: true, width: 170, dataFunction: date('lastVacuum') }),
         intl({ id: 'lastAnalyze', classes: 'text-start', sort: 'lastAnalyze', default: true, width: 170, dataFunction: date('lastAnalyze') }),
         intl({ id: 'compressed', sort: 'compressed', width: 110, doStats: true, dataFunction: bytes('compressed') }),

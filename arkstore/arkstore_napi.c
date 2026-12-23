@@ -38,7 +38,8 @@ typedef struct {
     char           *out;
     size_t          outLen;
     char           *err;
-    int            *cancel;     // a search's Int32Array flag, held by cancelRef until it completes
+    int            *cancel;     // a search's Int32Array flags, held by cancelRef until it completes
+    int            *started;    // the second one, set when a search thread takes it
     napi_ref        cancelRef;
 } Work;
 
@@ -231,13 +232,16 @@ static void search_thread(gpointer data, gpointer user)
     if (trace == -1) trace = getenv("ARKSTORE_TRACE") != NULL;
     struct timespec t0, t1;
     if (trace) clock_gettime(CLOCK_MONOTONIC, &t0);
+    int *started = ((Work *)data)->started;
+    if (started) __atomic_store_n(started, 1, __ATOMIC_RELAXED);
     work_execute(NULL, data);
     if (trace) {
         clock_gettime(CLOCK_MONOTONIC, &t1);
         Work *w = data;
-        char mem[256];
-        arkstore_mem_stats(mem, sizeof(mem));
-        fprintf(stderr, "ARKSTORE_MEM %s\n", mem);
+        size_t statsLen;
+        char *stats = arkstore_stats(&statsLen);
+        fprintf(stderr, "ARKSTORE_STATS %.*s\n", (int)statsLen, stats);
+        arkstore_free(stats);
         fprintf(stderr, "ARKSTORE_EXEC %.1f ms %.*s\n", (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6, (int)(w->inLen > 20000 ? 20000 : w->inLen), w->in ? w->in : "");
     }
     napi_call_threadsafe_function(searchDone, data, napi_tsfn_blocking);
@@ -382,6 +386,18 @@ static napi_value js_dropped(napi_env env, napi_callback_info info)
     CHECK(napi_create_double(env, db ? (double)arkstore_dropped(db) : 0, &out));
     return out;
 }
+// stats() -> JSON, the whole library's: every open store shares its caches
+static napi_value js_stats(napi_env env, napi_callback_info info)
+{
+    (void)info;
+    size_t len;
+    char *json = arkstore_stats(&len);
+    napi_value out;
+    napi_status status = napi_create_string_utf8(env, json, len, &out);
+    arkstore_free(json);
+    CHECK(status);
+    return out;
+}
 // setSearchCache(bytes), the most bytes of search answers kept, 0 for none
 static napi_value js_set_search_cache(napi_env env, napi_callback_info info)
 {
@@ -415,12 +431,14 @@ static napi_value start(napi_env env, napi_callback_info info, int kind, int nee
     }
     bool isTyped = false;
     if (argc > 2 && kind == W_SEARCH && napi_is_typedarray(env, argv[2], &isTyped) == napi_ok && isTyped) {
-        // search(db, json, Int32Array), setting element 0 non zero cancels it
+        // search(db, json, Int32Array), setting element 0 non zero cancels it, element 1 when there is one is set to 1
+        // once it is running
         napi_typedarray_type tt;
         size_t tlen = 0;
         void *data = NULL;
         if (napi_get_typedarray_info(env, argv[2], &tt, &tlen, &data, NULL, NULL) == napi_ok && tt == napi_int32_array && tlen >= 1) {
             w->cancel = data;
+            if (tlen >= 2) w->started = w->cancel + 1;
             napi_create_reference(env, argv[2], 1, &w->cancelRef);
         }
     } else if (argc > 2) {
@@ -498,6 +516,7 @@ static napi_value init(napi_env env, napi_value exports)
         {"setLoadThreads", NULL, js_set_load_threads, NULL, NULL, NULL, napi_default, NULL},
         {"refresh", NULL, js_refresh, NULL, NULL, NULL, napi_default, NULL},
         {"dropped", NULL, js_dropped, NULL, NULL, NULL, napi_default, NULL},
+        {"stats", NULL, js_stats, NULL, NULL, NULL, napi_default, NULL},
     };
     napi_define_properties(env, exports, sizeof(props) / sizeof(props[0]), props);
     return exports;

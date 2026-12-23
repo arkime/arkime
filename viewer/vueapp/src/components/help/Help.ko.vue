@@ -1610,8 +1610,14 @@ SPDX-License-Identifier: Apache-2.0
         </dl>
         <h6>
           <v-icon icon="mdi-database" />&nbsp;
-          ClickHouse &amp; PostgreSQL
+          Arkstore, ClickHouse &amp; PostgreSQL
         </h6>
+        <p>
+          세션이 arkstore에 저장되는 경우 AS 통계 탭은 디스크에서 차지하는 크기, 뷰어의 메모리와 검색,
+          각 캐시의 사용량과 적중률을 보여줍니다. 메모리, 검색, 캐시는 뷰어마다 따로 있습니다.
+          AS 인덱스 탭은 각 인덱스의 세션 수, 크기, 시간 범위를 보여주고, AS 쿼리 탭은 실행 중이거나 대기 중인 검색을 보여줍니다.
+          <code>dbAdmin</code>은 검색을 종료하고 인덱스를 삭제(데이터 제거 권한 필요)할 수 있습니다.
+        </p>
         <p>
           세션이 ClickHouse에 저장되는 경우 CH 쿼리 및 CH 파티션 탭은 실행 중인 쿼리와
           각 파티션의 크기, 행 수, 메모리를 보여줍니다. 클러스터 또는 사용자 데이터베이스가 PostgreSQL인 경우 PG 쿼리 및 PG 테이블

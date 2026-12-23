@@ -16,6 +16,7 @@
 static size_t colBytes;      // every segment's memBytes
 static size_t colBudget;     // 0 no limit
 static uint64_t useTick;
+static uint64_t colLoads, colEvictions;
 uint64_t arkstore_col_tick(int advance)
 {
     if (advance) return __atomic_add_fetch(&useTick, 1, __ATOMIC_RELAXED);
@@ -28,6 +29,12 @@ size_t arkstore_col_bytes(void)
 size_t arkstore_col_budget(void)
 {
     return __atomic_load_n(&colBudget, __ATOMIC_RELAXED);
+}
+void arkstore_col_counts(CacheCounts *out)
+{
+    out->hits = 0;
+    out->misses = __atomic_load_n(&colLoads, __ATOMIC_RELAXED);
+    out->evictions = __atomic_load_n(&colEvictions, __ATOMIC_RELAXED);
 }
 void arkstore_column_cache(size_t maxBytes)
 {
@@ -467,6 +474,7 @@ void col_evict(Seg *s, Col *c)
     pthread_mutex_lock(&s->lock);
     col_drop(c);
     size_t had = __atomic_exchange_n(&c->memBytes, 0, __ATOMIC_RELAXED);
+    if (had) __atomic_add_fetch(&colEvictions, 1, __ATOMIC_RELAXED);
     __atomic_sub_fetch(&s->memBytes, had, __ATOMIC_RELAXED);
     __atomic_sub_fetch(&colBytes, had, __ATOMIC_RELAXED);
     pthread_mutex_unlock(&s->lock);
@@ -477,7 +485,7 @@ void seg_evict(Seg *s)
     pthread_mutex_lock(&s->lock);
     for (int i = 0; i < s->ncols; i++) {
         col_drop(&s->cols[i]);
-        __atomic_store_n(&s->cols[i].memBytes, 0, __ATOMIC_RELAXED);
+        if (__atomic_exchange_n(&s->cols[i].memBytes, 0, __ATOMIC_RELAXED)) __atomic_add_fetch(&colEvictions, 1, __ATOMIC_RELAXED);
     }
     free(s->idRow);
     __atomic_store_n(&s->idRow, NULL, __ATOMIC_RELEASE);
@@ -517,6 +525,7 @@ int seg_load_col(Seg *s, Col *c)
     if (!c->loaded) {
         // a damaged column isn't tried again, it reads as missing
         if (!c->corrupt) c->codes = seg_inflate(s, c, c->cOff, c->cLen, c->cRaw);
+        if (c->codes) __atomic_add_fetch(&colLoads, 1, __ATOMIC_RELAXED);
         if (c->codes && (c->flags & CF_MULTI)) {
             c->vals = seg_inflate(s, c, c->vOff, c->vLen, c->vRaw);
             if (c->vals) {

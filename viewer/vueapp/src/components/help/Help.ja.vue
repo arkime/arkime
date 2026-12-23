@@ -1610,8 +1610,14 @@ SPDX-License-Identifier: Apache-2.0
         </dl>
         <h6>
           <v-icon icon="mdi-database" />&nbsp;
-          ClickHouse &amp; PostgreSQL
+          Arkstore, ClickHouse &amp; PostgreSQL
         </h6>
+        <p>
+          セッションが arkstore に保存されている場合、AS 統計タブに、ディスク上のサイズ、ビューアーのメモリと検索、
+          各キャッシュの使用量とヒット率が表示されます。メモリ、検索、キャッシュはビューアーごとに別々です。
+          AS インデックスタブには各インデックスのセッション数、サイズ、時間範囲が、AS クエリタブには実行中と待機中の検索が表示されます。
+          <code>dbAdmin</code> は、検索の停止とインデックスの削除 (データ削除の権限が必要) ができます。
+        </p>
         <p>
           セッションが ClickHouse に保存されている場合、CH クエリタブと CH パーティションタブに、実行中のクエリと、
           各パーティションのサイズ、行数、メモリが表示されます。クラスターまたはユーザーのデータベースが PostgreSQL の場合は、PG クエリタブと PG テーブル

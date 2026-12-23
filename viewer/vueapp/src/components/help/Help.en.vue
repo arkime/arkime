@@ -1610,8 +1610,14 @@ SPDX-License-Identifier: Apache-2.0
         </dl>
         <h6>
           <v-icon icon="mdi-database" />&nbsp;
-          ClickHouse &amp; PostgreSQL
+          Arkstore, ClickHouse &amp; PostgreSQL
         </h6>
+        <p>
+          When sessions are stored in arkstore, the AS Stats tab shows its size on disk, the viewer's memory and searches, and
+          how full each cache is and how often it has the answer. Each viewer has its own memory, searches, and caches.
+          The AS Indices tab shows the sessions, size, and time range of each index, and the AS Queries tab the running and queued searches.
+          A <code>dbAdmin</code> can kill a search and drop (with data removal privileges) an index.
+        </p>
         <p>
           When sessions are stored in ClickHouse, the CH Queries and CH Partitions tabs show the running queries and the
           size, rows, and memory of each partition. When the cluster or users database is PostgreSQL, the PG Queries and PG Tables

@@ -333,6 +333,15 @@ export default {
   },
 
   /**
+   * Gets how a non OpenSearch/Elasticsearch db is doing: its disk, memory, searches and caches
+   * @param {string} db The db, like sessions
+   * @returns {Promise<Object>} The response data parsed as JSON.
+   */
+  async getDbStats (db) {
+    return fetchWrapper({ url: `api/db/${encodeURIComponent(db)}/stats` });
+  },
+
+  /**
    * Gets the tables, or partitions, of a non OpenSearch/Elasticsearch db
    * @param {string} db The db, like sessions
    * @param {Object} params The parameters for the request

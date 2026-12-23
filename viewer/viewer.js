@@ -2136,6 +2136,12 @@ app.post( // kill a non OpenSearch/Elasticsearch db query endpoint
   StatsAPIs.killDbQuery
 );
 
+app.get( // non OpenSearch/Elasticsearch db stats endpoint
+  ['/api/db/:db/stats'],
+  [ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['hideStats']), setCookie],
+  StatsAPIs.getDbStats
+);
+
 app.get( // non OpenSearch/Elasticsearch db tables endpoint
   ['/api/db/:db/tables'],
   [ArkimeUtil.noCacheJson, recordResponseTime, User.checkPermissions(['hideStats']), setCookie],

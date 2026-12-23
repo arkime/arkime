@@ -56,8 +56,12 @@ void     arkstore_gord_cache(size_t maxBytes);
 void     arkstore_segment_cache(size_t maxBytes);
 /* How many threads decompress columns, count ip:port pairs and evaluate the query across segments for a search */
 void     arkstore_load_threads(int n);
-// What the searches hold, for ARKSTORE_TRACE: columns, cached answers, filters, ordinals and the admitted estimates, in MB
-void     arkstore_mem_stats(char *buf, size_t len);
+/* What this process's caches hold and how well they do, for the viewer's Stats page and ARKSTORE_TRACE:
+ *   {"caches":[{"name":"columns|segments|answers|dictionaries|filters","bytes","max","entries","hits","misses","evictions"}],
+ *    "searches":{"admitted","waiting","reserved"}}
+ * The counts are since the process started. columns has no entries or hits, its misses are the columns decompressed.
+ * admitted searches have reserved bytes of the column cache, waiting ones are held until there is room for theirs. */
+char    *arkstore_stats(size_t *outLen);
 // Decompresses every segment whole, printing the damaged blobs: how many, -1 when an index can't be opened
 int      arkstore_verify(ArkstoreDb *db, FILE *out);
 // An index's docs as OpenSearch/Elasticsearch bulk lines for esIndex, *Tokens only with tokens, the docs written or -1
@@ -75,7 +79,8 @@ void     arkstore_search_cache(size_t maxBytes);
  * Returns {"result":"updated|deleted|noop"} or an error */
 char    *arkstore_update(ArkstoreDb *db, const char *req, size_t len, size_t *outLen);
 
-/* The indices with their docs, segments and bytes, {"indices":[{"index","docs","segments","bytes","minLastPacket","maxLastPacket"}]} */
+/* The indices with their docs, segments and bytes, {"indices":[{"index","docs","rows","segments","bytes","memory","updates",
+ * "minLastPacket","maxLastPacket"}]}, memory is the decompressed columns this process holds; {"index","error"} for one that can't be read */
 char    *arkstore_indices(ArkstoreDb *db, size_t *outLen);
 /* Removes an index's directory */
 int      arkstore_delete_index(ArkstoreDb *db, const char *index, char **err);

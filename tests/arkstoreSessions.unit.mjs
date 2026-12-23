@@ -505,6 +505,118 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
     assert.ok(!hit._source.tags.includes('orig') && !hit._source.tags.includes('p0-5'));
   });
 
+  // The Stats page's tabs. Searches are held in the library until release() so there is one to look at
+  const heldStore = (dir, users = []) => {
+    const { arkstore, openDir, closeDir } = cjsRequire('../arkstore/arkstore.js');
+    const { defineSessions } = cjsRequire('../arkstore/arkstore.sessions.js');
+    const EsQuery = cjsRequire('../common/esQuery.js');
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    let started = 0;
+    const search = async (...args) => {
+      if (started++ === 0) { args.find(arg => arg instanceof Int32Array)[1] = 1; } // the first gets a thread
+      await gate;
+      return arkstore().search(...args);
+    };
+    const lib = new Proxy({}, { get: (_, fn) => fn === 'search' ? search : arkstore()[fn] });
+    const Held = defineSessions({ arkstore: () => lib, openDir, closeDir, ArkimeConfig: { get: (k, d) => k === 'arkstoreRefreshInterval' ? 0 : d } });
+    const s = new Held({ sessionsDbUrl: `arkstore://${tmp}/${dir}`, prefix: 'u_', fieldsMap: () => fieldsMap, EsQuery, requestUser: () => users.shift() });
+    opened.push(s);
+    return { s, release };
+  };
+
+  test('adminQueries lists the searches, which can be killed or cancelled', async () => {
+    const { s, release } = heldStore('db', ['amy']);
+    const search = (n, options) => s.searchSessions(IDX, { query: { term: { 'network.bytes': n } }, size: 0 }, options).then(r => r.hits.total, err => err.statusCode);
+    const results = [];
+    let queries = [];
+    for (const args of [[100, { cancelId: 'amy::1' }], [600, { cancelId: 'bob::2' }], [2600], [600, { cancelId: 'cat::3' }]]) {
+      results.push(search(...args));
+      while (queries.length < results.length) {
+        await new Promise(setImmediate);
+        queries = await s.adminQueries();
+      }
+    }
+    assert.deepEqual(queries.map(q => [q.user, q.state, q.indices, q.cancelled]), [['amy', 'running', 1, false], ['bob', 'queued', 1, false], ['', 'queued', 1, false], ['cat', 'queued', 1, false]]);
+    assert.match(queries[1].query, /network\.bytes.*600/);
+    assert.ok(queries[0].elapsed >= 0 && queries[0].elapsed < 60);
+    for (const q of queries) { assert.deepEqual(Object.keys(q).sort(), [...s.adminFields].sort()); }
+
+    let { searches } = await s.adminStats();
+    assert.deepEqual([searches.running, searches.queued, searches.finished, searches.avgMs], [1, 3, 0, null]);
+
+    assert.equal(await s.adminKillQuery('nosuch'), false);
+    assert.equal(await s.adminKillQuery(queries[1].id), true);
+    assert.equal(await s.cancelByOpaqueId('cat::4'), false);
+    assert.equal(await s.cancelByOpaqueId('cat::3'), true);
+    assert.deepEqual((await s.adminQueries()).map(q => q.cancelled), [false, true, false, true]);
+    release();
+    assert.deepEqual(await Promise.all(results), [2, 499, 1, 499]);
+    assert.deepEqual(await s.adminQueries(), []);
+    ({ searches } = await s.adminStats());
+    assert.deepEqual([searches.running, searches.queued, searches.finished, searches.failed, searches.cancelled], [0, 0, 2, 0, 2]);
+    assert.ok(searches.maxMs >= searches.avgMs && searches.avgMs > 0);
+  });
+
+  test('adminTables lists every index, an unreadable one with its error, and drops one', async () => {
+    const w = make('admin');
+    await w.writeSessions([doc(1), doc(2), { ...doc(3), index: 'u_sessions3-261222' }, { ...doc(4), index: 'u_sessions3-261223' }], { refresh: true });
+    await w.deleteDocument(DAY, 'id1');
+    await w.close();
+    fs.writeFileSync(`${tmp}/admin/u_sessions3-261223/catalog.sqlite`, 'not a catalog');
+
+    const s = make('admin');
+    const tables = Object.fromEntries((await s.adminTables()).map(t => [t.id, t]));
+    assert.deepEqual(Object.keys(tables).sort(), [DAY, 'u_sessions3-261222', 'u_sessions3-261223']);
+    const day = tables[DAY];
+    assert.deepEqual([day.index, day.sessions, day.deleted, day.segments, day.error], [DAY, 1, 1, 1, undefined]);
+    assert.ok(day.bytes > 0 && day.bytesPerSession === day.bytes / 2);
+    assert.equal(day.last, T + 2 * 3600000);
+    assert.ok(tables['u_sessions3-261223'].error);
+    for (const field of Object.keys(day)) { assert.ok(field === 'id' || field === 'table' || s.adminTableFields.includes(field), field); }
+
+    let { storage } = await s.adminStats();
+    assert.deepEqual([storage.indices, storage.badIndices, storage.sessions, storage.segments], [3, 1, 2, 2]);
+    assert.equal(storage.last, T + 3 * 3600000);
+    assert.ok(storage.diskTotal > storage.diskFree && storage.diskFree > 0);
+
+    assert.equal(await s.adminTableAction(DAY, 'optimize'), false);
+    assert.equal(await s.adminTableAction('../db', 'drop'), false);
+    assert.equal(await s.adminTableAction('u_sessions3-261299', 'drop'), false);
+    assert.equal(await s.adminTableAction(DAY, 'drop'), true);
+    assert.equal(fs.existsSync(`${tmp}/admin/${DAY}`), false);
+    // one that can't be read can still be dropped
+    assert.equal(await s.adminTableAction('u_sessions3-261223', 'drop'), true);
+    ({ storage } = await s.adminStats());
+    assert.deepEqual([storage.indices, storage.badIndices, storage.sessions], [1, 0, 1]);
+  });
+
+  test('adminStats of a store with nothing in it', async () => {
+    const { storage, searches } = await make('nothing').adminStats();
+    assert.deepEqual([storage.indices, storage.bytes, storage.sessions, storage.first, storage.last], [0, 0, 0, null, null]);
+    assert.deepEqual([searches.finished, searches.avgMs, searches.maxMs], [0, null, null]);
+  });
+
+  test('adminStats counts what each cache answers', async () => {
+    const s = make('caches');
+    await s.writeSessions([doc(1), doc(2)], { refresh: true });
+    const answers = async () => (await s.adminStats()).caches.find(c => c.name === 'answers');
+    const ask = () => s.searchSessions(IDX, { query: { term: { node: 'test' } }, size: 0, aggs: { a: { terms: { field: 'n' } } } });
+    const start = await answers();
+    await ask();
+    const missed = await answers();
+    assert.deepEqual([missed.hits - start.hits, missed.misses - start.misses], [0, 1]);
+    await ask();
+    const hit = await answers();
+    assert.deepEqual([hit.hits - start.hits, hit.misses - start.misses], [1, 1]);
+    assert.ok(hit.bytes > 0 && hit.bytes <= hit.max);
+
+    const { caches: all5, memory } = await s.adminStats();
+    assert.deepEqual(all5.map(c => c.name), ['columns', 'segments', 'answers', 'dictionaries', 'filters']);
+    assert.equal(memory.cachesMax, all5.reduce((total, c) => total + c.max, 0));
+    assert.ok(memory.rss > 0 && memory.limit > 0);
+  });
+
   test('arkstoreCacheMB is split between the caches', () => {
     const { defineSessions } = cjsRequire('../arkstore/arkstore.sessions.js');
     const split = (value, readOnly) => {

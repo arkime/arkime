@@ -1802,10 +1802,13 @@ char *arkstore_indices(ArkstoreDb *db, size_t *outLen)
                 cb_str(&b, ix->name, strlen(ix->name));
                 // updates is the last overlay's seq, with the segments it says whether a cached search is still good;
                 // rows counts the deleted docs too, what was written
-                cb_printf(&b, ",\"segments\":%lld,\"docs\":%lld,\"bytes\":%lld,\"minLastPacket\":%lld,\"maxLastPacket\":%lld,\"updates\":%lld,\"rows\":%lld}",
+                size_t memory = 0;
+                for (guint si = 0; ix->segs && si < ix->segs->len; si++)
+                    memory += __atomic_load_n(&((Seg *)g_ptr_array_index(ix->segs, si))->memBytes, __ATOMIC_RELAXED);
+                cb_printf(&b, ",\"segments\":%lld,\"docs\":%lld,\"bytes\":%lld,\"minLastPacket\":%lld,\"maxLastPacket\":%lld,\"updates\":%lld,\"rows\":%lld,\"memory\":%zu}",
                           sqlite3_column_int64(st, 0), sqlite3_column_int64(st, 1), sqlite3_column_int64(st, 2),
                           sqlite3_column_int64(st, 3), sqlite3_column_int64(st, 4), sqlite3_column_int64(st, 5),
-                          sqlite3_column_int64(st, 6));
+                          sqlite3_column_int64(st, 6), memory);
             } else {
                 index_list_error(&b, &first, ix->name, sqlite3_errmsg(ix->cat));
             }

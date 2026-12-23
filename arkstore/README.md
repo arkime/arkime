@@ -109,6 +109,21 @@ caches. With glibc, arkstore sets malloc's `MALLOC_ARENA_MAX` to 2 and `MALLOC_M
 `MALLOC_TRIM_THRESHOLD_` to 262144, so the memory of big searches goes back to the system. One set in the viewer's
 environment is used instead.
 
+### Stats page
+
+The viewer's Stats page gets three tabs for the sessions db:
+
+* AS Stats has the size on disk and the free space, the viewer's memory, the searches running, queued and waiting
+  for memory, and for each cache how full it is, its hit rate and evictions. A cache that is full and evicting with a
+  poor hit rate is the sign that a bigger `arkstoreCacheMB` may help.
+* AS Indices has the sessions, segments, size, cached memory and time range of each index. A dbAdmin with data
+  removal privileges can drop one. An index that can't be read is listed with its error.
+* AS Queries has the running and queued searches, which a dbAdmin can kill.
+
+The memory, searches and caches are those of the viewer you are using. Capture's writes and merges are in its own process
+and not in the queries, an index whose segments keep growing in number is one merges aren't keeping up with. The tabs
+aren't available through multies.
+
 ### Cont3xt and WISE
 
 Cont3xt's `arkime` integration and WISE's `elasticsearch` source search the sessions when their section has the viewer's
