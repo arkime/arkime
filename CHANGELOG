@@ -60,6 +60,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4615 Sigma zeek x509 rules match the client's certificates too, and can use client_cert, they no longer match sessions without a certificate
   - #4608 Fix detections missing the http events of some h2c upgraded connections
   - #4609 A detection raised again on the same session, like one per pipelined HTTP request, or a certificate sent again, no longer grows the session record's size estimate, many of them made capture flush the bulk early and could drop the session record
+  - #4629 Capture has room for 1536 fields instead of 1024, including the ones it uses internally, so custom parsers/plugins must be rebuilt
 ## Viewer
   - #4609 A pcapng export waits for a slow client like a pcap export does, instead of reading the next sessions into memory
   - #4609 A periodic query editor needs detectionsCreateRoles to change the name or query of a periodic query that raises detections
