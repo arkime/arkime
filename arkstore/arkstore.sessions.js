@@ -54,24 +54,25 @@ const percentileValue = (values, p) => {
 };
 const MAX_FILL_BUCKETS = 65536; // ES's default search.max_buckets
 const FLUSH_TRIES = 10; // arkstore/arkstore_db.c's, then a partition's buffered sessions are dropped
+const CACHE_MB = 2048;
+const CACHE_MIN_MB = 64; // a column cache of 0 is one without a limit
+const CACHE_SHARES = {
+  setColumnCache: 1 / 2, // decompressed columns, the least recently used dropped and loaded again when needed
+  setSegmentCache: 3 / 16, // what each segment adds to an aggregation, so a year asked again only works out the new sessions
+  setSearchCache: 1 / 8, // answers, by request and the exact segments read
+  setOrdinalCache: 1 / 8, // each field's dictionary merged across a search's segments, so terms count by one number per value
+  setFilterCache: 1 / 16 // each segment's matching rows for a recent query, a dashboard's widgets share its filter
+};
 
 function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
   // Searches run on arkstore's own threads, as many at once as arkstoreSearchThreads (default all but two cores). A
-  // cancelled one still queued stops as soon as it starts. arkstoreSearchCacheMB (default 256) of answers are kept, by
-  // request and the exact segments read, so a dashboard asked again answers from memory.
+  // cancelled one still queued stops as soon as it starts.
   const searchThreads = Math.max(1, parseInt(ArkimeConfig?.get('arkstoreSearchThreads', 0)) || Math.max(2, os.cpus().length - 2));
-  const cacheMB = Math.max(0, parseFloat(ArkimeConfig?.get('arkstoreSearchCacheMB', 256)));
   arkstore().setSearchThreads(searchThreads);
-  arkstore().setSearchCache(Math.round((Number.isFinite(cacheMB) ? cacheMB : 256) * 1024 * 1024));
-  // Decompressed columns kept in memory, the least recently used segments' are dropped past it and load again when needed
-  const colMB = parseFloat(ArkimeConfig?.get('arkstoreColumnCacheMB', 1024));
-  arkstore().setColumnCache(Math.round((Number.isFinite(colMB) && colMB >= 0 ? colMB : 1024) * 1024 * 1024));
-  // Each segment's matching rows for a recent query, a dashboard's widgets share its filter
-  const filtMB = parseFloat(ArkimeConfig?.get('arkstoreFilterCacheMB', 128));
-  arkstore().setFilterCache(Math.round((Number.isFinite(filtMB) && filtMB >= 0 ? filtMB : 128) * 1024 * 1024));
-  // Each field's dictionary merged across a search's segments, so terms count by one number per value
-  const ordMB = parseFloat(ArkimeConfig?.get('arkstoreOrdinalCacheMB', 256));
-  arkstore().setOrdinalCache(Math.round((Number.isFinite(ordMB) && ordMB >= 0 ? ordMB : 256) * 1024 * 1024));
+  // arkstoreCacheMB is every cache together, CACHE_SHARES of it each
+  const cacheMB = parseFloat(ArkimeConfig?.get('arkstoreCacheMB', CACHE_MB));
+  const cacheBytes = (Number.isFinite(cacheMB) ? Math.max(CACHE_MIN_MB, cacheMB) : CACHE_MB) * 1024 * 1024;
+  for (const [set, share] of Object.entries(CACHE_SHARES)) { arkstore()[set](Math.floor(cacheBytes * share)); }
   // Threads one search spreads its segments over: decompressing columns, the query, ip:port counts
   const loadThreads = parseInt(ArkimeConfig?.get('arkstoreLoadThreads', 0)) || Math.min(8, Math.max(2, os.cpus().length - 2));
   arkstore().setLoadThreads(Math.max(1, loadThreads));

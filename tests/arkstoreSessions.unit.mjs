@@ -503,4 +503,128 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
     assert.equal(hit._source.tags.at(-1), 'new');
     assert.ok(!hit._source.tags.includes('orig') && !hit._source.tags.includes('p0-5'));
   });
+
+  test('arkstoreCacheMB is split between the caches', () => {
+    const { defineSessions } = cjsRequire('../arkstore/arkstore.sessions.js');
+    const split = (value) => {
+      const mb = {};
+      const lib = new Proxy({}, { get: (_, set) => (n) => { if (set.endsWith('Cache')) { mb[set] = n / 1024 / 1024; } } });
+      defineSessions({ arkstore: () => lib, ArkimeConfig: { get: (k, d) => k === 'arkstoreCacheMB' ? value ?? d : d } });
+      return mb;
+    };
+    const byDefault = { setColumnCache: 1024, setSegmentCache: 384, setSearchCache: 256, setOrdinalCache: 256, setFilterCache: 128 };
+    assert.deepEqual(split(), byDefault);
+    assert.deepEqual(split('lots'), byDefault);
+    assert.deepEqual(split('4096'), Object.fromEntries(Object.entries(byDefault).map(([k, v]) => [k, v * 2])));
+    // a column cache of 0 would be one without a limit
+    for (const small of ['0', '-1', '10']) { assert.equal(split(small).setColumnCache, 32); }
+  });
+
+  test('hourly indices from before are still searched once rotateIndex is daily', async () => {
+    const s = make('hourly');
+    const t = Date.UTC(2026, 11, 1, 5, 30);
+    const sess = (index, _id, lastPacket) => ({ index, _id, firstPacket: lastPacket, lastPacket, node: 'n1' });
+    await s.writeSessions([
+      sess('u_sessions3-261201h05', 'h', t), sess('u_sessions3-261202', 'd', t + 86400000), sess('u_sessions3-261120h05', 'old', t - 11 * 86400000)
+    ], { refresh: true });
+    const names = await s.getIndices(t / 1000 - 600, t / 1000 + 2 * 86400, 'last', 'daily');
+    assert.equal(names, 'u_sessions3-261201h05,u_sessions3-261202');
+    assert.equal((await s.searchSessions(names, { query: { match_all: {} }, size: 0 })).hits.total, 2);
+  });
+
+  // monthly and weekly indices hold old and new segments together
+  for (const rotate of ['daily', 'weekly', 'monthly']) {
+    test(`the segment cache: answers from kept parts are the same as working every segment out, ${rotate} indices`, async () => {
+      const { arkstore } = cjsRequire('../arkstore/arkstore.js');
+      const lib = arkstore();
+      const s = make(`segments-${rotate}`);
+      const dayMs = 86400000;
+      const today = Math.floor(Date.now() / dayMs) * dayMs;
+      const start = today - 5 * dayMs;
+      const index = (t) => {
+        const [y, m, d] = new Date(t).toISOString().slice(2, 10).split('-');
+        if (rotate === 'monthly') { return `u_sessions3-${y}m${m}`; }
+        const yday = Math.floor((t - Date.UTC(2000 + +y, 0, 1)) / dayMs);
+        if (rotate === 'weekly') { return `u_sessions3-${y}w${String(Math.floor(yday / 7)).padStart(2, '0')}`; }
+        return `u_sessions3-${y}${m}${d}`;
+      };
+      const sess = (d, n) => {
+        const t = start + d * dayMs + n * 600000;
+        return {
+          index: index(t),
+          _id: `d${d}-${n}`,
+          firstPacket: t,
+          lastPacket: t + n * 100000,
+          node: `n${n % 2}`,
+          'source.ip': `10.${d % 2}.0.${n % 7}`,
+          'destination.ip': n % 5 ? `10.0.0.${n % 11}` : `2001:db8::${n % 3}`,
+          'destination.port': n % 3 ? 443 : 53,
+          ...(n % 4 ? { 'network.bytes': n * 1000 + d } : {}),
+          'network.packets': n + 1,
+          ...(n % 6 ? {} : { tags: ['a', `t${d}`] })
+        };
+      };
+      const add = (d, from, to) => s.writeSessions(Array.from({ length: to - from }, (_, i) => sess(d, from + i)), { refresh: true });
+      for (let d = 0; d <= 5; d++) { await add(d, 0, 40); }
+
+      const sums = { b: { sum: { field: 'network.bytes' } }, lo: { min: { field: 'network.bytes' } }, hi: { max: { field: 'network.bytes' } }, av: { avg: { field: 'network.bytes' } }, vc: { value_count: { field: 'network.bytes' } } };
+      const shapes = {
+        node: { terms: { field: 'node' }, aggs: sums },
+        tags: { terms: { field: 'tags', size: 3 }, aggs: { p: { sum: { field: 'network.packets' } } } },
+        byBytes: { terms: { field: 'source.ip', size: 4, order: { b: 'desc' } }, aggs: sums },
+        byAvg: { terms: { field: 'source.ip', size: 4, order: { av: 'asc' } }, aggs: sums },
+        byKey: { terms: { field: 'destination.port', order: { _key: 'asc' } } },
+        hours: { histogram: { field: 'lastPacket', interval: 3600000 }, aggs: { b: sums.b, lo: sums.lo } },
+        bytes: sums.b,
+        first: { min: { field: 'firstPacket' } },
+        ips: { cardinality: { field: 'destination.ip' } },
+        nested: { terms: { field: 'node' }, aggs: { t: { terms: { field: 'tags' } } } }
+      };
+      const queries = [
+        () => ({ match_all: {} }),
+        // the start and end move from one search to the next, as the last week's do
+        (i) => ({ range: { lastPacket: { gte: start + dayMs + 7200000 + i, lte: today + 2 * dayMs + i } } }),
+        () => ({ bool: { filter: [{ range: { firstPacket: { gte: start } } }, { term: { node: 'n1' } }] } }),
+        () => ({ range: { lastPacket: { gte: today + 9 * dayMs } } }),
+        () => ({ term: { tags: 'late' } })
+      ];
+      let shift = 0;
+      const same = async (what) => {
+        for (const q of queries) {
+          const body = { query: q(shift++), size: 0, aggs: shapes };
+          const kept = await s.searchSessions(IDX, body);
+          const each = {};
+          for (const [key, a] of Object.entries(shapes)) {
+            each[key] = (await s.searchSessions(IDX, { ...body, aggs: { [key]: a } })).aggregations[key];
+          }
+          const total = (await s.searchSessions(IDX, { query: body.query, size: 0 })).hits.total;
+          lib.setSegmentCache(0);
+          const fresh = await s.searchSessions(IDX, body);
+          lib.setSegmentCache(256 * 1024 * 1024);
+          assert.deepEqual(kept.aggregations, fresh.aggregations, what);
+          assert.deepEqual(each, fresh.aggregations, what);
+          assert.equal(kept.hits.total, fresh.hits.total, what);
+          assert.equal(total, fresh.hits.total, what);
+          // kept again for the next change
+          await s.searchSessions(IDX, body);
+        }
+      };
+      lib.setSearchCache(0);
+      try {
+        await same('first');
+        await add(5, 40, 60);
+        await same('new sessions today');
+        await add(1, 40, 45);
+        await same('new sessions on an old day');
+        await s.addTagsToSession(index(start), 'd0-1', ['late']);
+        await s.removeTagsFromSession(index(today), 'd5-0', ['a']);
+        await same('tags changed');
+        const tags = (await s.searchSessions(IDX, { query: { match_all: {} }, size: 0, aggs: { a: { terms: { field: 'tags', size: 50 } } } })).aggregations.a.buckets;
+        assert.equal(tags.find(b => b.key === 'late').doc_count, 1);
+        await assert.rejects(s.searchSessions(IDX, { query: { match_all: {} }, size: 0, aggs: { a: { histogram: { field: 'lastPacket', interval: 1 } }, b: { histogram: { field: 'packetRange', interval: 1 } } } }), /too many buckets/);
+      } finally {
+        lib.setSearchCache(256 * 1024 * 1024);
+      }
+    });
+  }
 });
