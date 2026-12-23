@@ -1517,6 +1517,7 @@ app.get('/MULTIPREFIX_*/_refresh', clusterDbsToo('refresh'), clusterDbOp('refres
 
 app.post('/MULTIPREFIX_hunts/_doc', clusterDbOp('index'), simpleGather1Cluster);
 app.put('/MULTIPREFIX_hunts/_doc/:id', clusterDbOp('index'), simpleGather1Cluster);
+app.put('/MULTIPREFIX_dstats/_doc/:id', clusterDbOp('index'), simpleGather1Cluster);
 
 if (ArkimeConfig.regressionTests) {
   app.post('/regressionTests/shutdown', function (req, res) {
@@ -1524,18 +1525,10 @@ if (ArkimeConfig.regressionTests) {
   });
 }
 
-app.get(/./, function (req, res) {
-  simpleGather(req, res, null, (err, results) => {
-    console.log('UNKNOWN', req.method, req.url, results);
-  });
-});
-
-app.post(/./, function (req, res) {
-  console.log('UNKNOWN', req.method, req.url, req.body);
-});
-
-app.put(/./, function (req, res) {
-  console.log('UNKNOWN', req.method, req.url, req.body);
+// Always answer, a viewer waits minutes for a request that isn't and can't close its connection until then
+app.use((req, res) => {
+  console.log('UNKNOWN', req.method, ArkimeUtil.sanitizeStr(req.url));
+  res.status(404).send({ error: 'Not supported by multies' });
 });
 
 // Replace the default express error handler

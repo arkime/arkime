@@ -1793,7 +1793,7 @@ Db.updateESId2Info = async (id, nodeName, hostname, cluster) => {
   }
 
   esId2Info.set(key, { nodeName, hostname });
-  await internals.clusterImpl.dstats.put(`es:${id}`, { nodeName: `es:${nodeName}`, hostname: `es:${hostname}` }, { refresh: false });
+  await internals.clusterImpl.dstats.put(`es:${id}`, { nodeName: `es:${nodeName}`, hostname: `es:${hostname}` }, { refresh: false, cluster });
 };
 
 Db.nodesStatsCache = async (cluster) => {
@@ -1813,7 +1813,8 @@ Db.nodesStatsCache = async (cluster) => {
 
   for (let n = 0, nlen = nodeKeys.length; n < nlen; n++) {
     const node = data.nodes[nodeKeys[n]];
-    Db.updateESId2Info(nodeKeys[n], node.name, node.host, cluster);
+    Db.updateESId2Info(nodeKeys[n], node.name, node.host, cluster)
+      .catch(err => console.log('ERROR - Saving the name of ES node %s', nodeKeys[n], err.message));
   }
   cache10.set(key, data);
   return data;

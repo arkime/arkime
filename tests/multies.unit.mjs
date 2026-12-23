@@ -21,6 +21,8 @@ const VIEWER = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'vi
 
 // what every fake cluster answers to a search's aggregations
 let answerAggs = () => ({});
+// the PUTs the fake clusters got
+const puts = [];
 
 function startFakeCluster () {
   const server = http.createServer((req, res) => {
@@ -28,6 +30,7 @@ function startFakeCluster () {
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
       res.setHeader('content-type', 'application/json');
+      if (req.method === 'PUT') { puts.push({ url: req.url, body }); }
       if (req.url === '/' || req.url.startsWith('/?')) {
         return res.end(JSON.stringify({ version: { distribution: 'opensearch', number: '2.19.0' } }));
       }
@@ -153,6 +156,28 @@ describe('multies', () => {
     // and multies still answers
     answerAggs = () => ({ bytes: { value: 10 } });
     assert.equal((await search()).status, 200);
+  });
+
+  test('a request multies doesn\'t support gets a 404 instead of being left open', async () => {
+    for (const method of ['GET', 'POST', 'PUT', 'DELETE']) {
+      const res = await fetch(`${m.url}/a/b/c/d/e`, { method, signal: AbortSignal.timeout(5000) });
+      assert.equal(res.status, 404, method);
+      assert.match((await res.json()).error, /Not supported/, method);
+    }
+  });
+
+  test('an ES node\'s name is saved in the cluster it is in', async () => {
+    const doc = JSON.stringify({ nodeName: 'es:node1', hostname: 'es:127.0.0.1' });
+    const res = await fetch(`${m.url}/MULTIPREFIX_dstats/_doc/es%3Aid1?refresh=false&cluster=siteB`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: doc,
+      signal: AbortSignal.timeout(5000)
+    });
+    assert.equal(res.status, 200);
+    assert.equal(puts.length, 1);
+    assert.match(puts[0].url, /^\/b_dstats\/_doc\/es%3Aid1\?/);
+    assert.deepEqual(JSON.parse(puts[0].body), JSON.parse(doc));
   });
 });
 
