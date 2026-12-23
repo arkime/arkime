@@ -18,7 +18,7 @@ const ArkimeConfig = require('./arkimeConfig');
 const ArkimeUtil = require('./arkimeUtil');
 const User = require('./user');
 
-const REDACTED = '[redacted]';
+const REDACTED = ArkimeUtil.REDACTED;
 
 // A key holding a credential, matched anywhere in the name, case insensitive
 const SECRET_KEY_RE = /(secret|password|token|apikey|basicauth)/i;
@@ -43,14 +43,6 @@ const WORD_RE = /[A-Z]+(?![a-z])|[A-Za-z][a-z0-9]*/g;
 // are named - [keks] is `<kekId>=<key encryption key>`
 const SECRET_SECTIONS = new Set(['keks']);
 
-// scheme://userinfo@host. The userinfo can't span a path, query or fragment,
-// which both keeps a `?x=a@b` query from looking like one and lets a `,` or `;`
-// joined list of urls redact element by element
-const URL_USERINFO_RE = /([a-z][a-z0-9+.-]*:\/\/)([^/@\s?#]+)@/gi;
-
-// The user half is a password too here, so there is nothing safe to keep
-const WHOLE_USERINFO_SCHEMES = new Set(['redis-sentinel://']);
-
 // Some settings pack their own key:value pairs into one value, and those pairs
 // hold credentials too, eg a remote cluster's
 // `url:http://host:8124;passwordSecret:secret;name:Test`
@@ -58,7 +50,7 @@ const WHOLE_USERINFO_SCHEMES = new Set(['redis-sentinel://']);
 const HOLE_RE = /\u0000(\d+)\u0000/g;
 
 // Also the credential headers a wise source's `headers=Authorization:Bearer x;X-API-Key:y` sends
-const INNER_SECRET_RE = /([\w.-]*(?:secret|password|token|api[-_]?key|basicauth|authorization|cookie)[\w.-]*|(?<!\/\/)\b(?:pass|passwd|pwd|auth))(\s*[:=]\s*)([^;]*)/gi;
+const INNER_SECRET_RE = /((?<![\w.-])[\w.-]*(?:secret|password|token|api[-_]?key|basicauth|authorization|cookie)[\w.-]*|(?<!\/\/)\b(?:pass|passwd|pwd|auth))(\s*[:=]\s*)([^;]*)/gi;
 
 // what the browser must send back after verifying a totp code
 const GRANT_HEADER = 'x-arkime-viewconfig';
@@ -135,31 +127,13 @@ class ViewConfig {
   // --------------------------------------------------------------------------
   /**
    * @ignore
-   * Redact the password out of every url in a value.
-   * `redis://user:pass@host` becomes `redis://user:[redacted]@host`, and a
-   * userinfo with no `:` is a bare credential, so all of it goes.
-   */
-  static redactUrls (str, hide = () => REDACTED) {
-    return str.replace(URL_USERINFO_RE, (match, scheme, userinfo) => {
-      if (WHOLE_USERINFO_SCHEMES.has(scheme.toLowerCase())) {
-        return `${scheme}${hide(userinfo)}@`;
-      }
-      const colon = userinfo.indexOf(':');
-      if (colon === -1) { return `${scheme}${hide(userinfo)}@`; }
-      return `${scheme}${userinfo.slice(0, colon)}:${hide(userinfo.slice(colon + 1))}@`;
-    });
-  }
-
-  // --------------------------------------------------------------------------
-  /**
-   * @ignore
    * A string setting with each secret redacted, and the secrets in the order they appear
    */
   static #redactString (value) {
     const secrets = [];
     const hide = (secret) => { secrets.push(secret); return `\u0000${secrets.length - 1}\u0000`; };
     const unhide = (str) => str.replace(HOLE_RE, (m, i) => secrets[i]);
-    const holed = ViewConfig.redactUrls(value, hide)
+    const holed = ArkimeUtil.redactUrls(value, hide)
       .replace(INNER_SECRET_RE, (match, innerKey, sep, innerValue) => {
         return innerValue === '' ? match : `${innerKey}${sep}${hide(unhide(innerValue))}`;
       });
@@ -232,6 +206,15 @@ class ViewConfig {
   // --------------------------------------------------------------------------
   /**
    * @ignore
+   * redactValue for a setting of this section
+   */
+  static redactSetting (section, key, value) {
+    return ViewConfig.redactValue(key, value, SECRET_SECTIONS.has(String(section).toLowerCase()));
+  }
+
+  // --------------------------------------------------------------------------
+  /**
+   * @ignore
    * The value to save for a setting the UI sent back after redactValue: the stored value when
    * unchanged, else each [redacted] refilled with the secret it hid. Throws when they don't line up.
    */
@@ -269,10 +252,9 @@ class ViewConfig {
     for (const sectionName of ArkimeConfig.getSections().sort()) {
       const section = ArkimeConfig.getSection(sectionName);
       if (section === null || typeof section !== 'object') { continue; }
-      const secretSection = SECRET_SECTIONS.has(sectionName.toLowerCase());
       sections[sectionName] = {};
       for (const key of Object.keys(section).sort()) {
-        const result = ViewConfig.redactValue(key, section[key], secretSection);
+        const result = ViewConfig.redactSetting(sectionName, key, section[key]);
         sections[sectionName][key] = result.value;
         if (result.redacted) { redacted.push(`${sectionName}.${key}`); }
       }
@@ -282,8 +264,7 @@ class ViewConfig {
     for (const [key, value] of Object.entries(ArkimeConfig.getOverrides())) {
       // an override key is already section.key, redact on the key half
       const dot = key.indexOf('.');
-      const secretSection = SECRET_SECTIONS.has(key.slice(0, dot).toLowerCase());
-      const result = ViewConfig.redactValue(key.slice(dot + 1), value, secretSection);
+      const result = ViewConfig.redactSetting(key.slice(0, dot), key.slice(dot + 1), value);
       overrides[key] = result.value;
       if (result.redacted) { redacted.push(`override.${key}`); }
     }
@@ -294,7 +275,7 @@ class ViewConfig {
       redacted,
       envKeys: ArkimeConfig.getEnvKeys(),
       defaultSections: ArkimeConfig.getDefaultSections(),
-      configFile: ViewConfig.redactUrls(ArkimeConfig.configFile ?? '')
+      configFile: ArkimeUtil.redactUrls(ArkimeConfig.configFile ?? '')
     };
   }
 

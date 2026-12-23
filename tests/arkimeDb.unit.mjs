@@ -20,6 +20,7 @@ import path from 'node:path';
 const cjsRequire = createRequire(import.meta.url);
 const ArkimeUtil = cjsRequire('../common/arkimeUtil.js');
 const ArkimeDb = cjsRequire('../common/arkimeDb.js');
+const ArkimeConfig = cjsRequire('../common/arkimeConfig.js');
 const ESConnection = cjsRequire('../common/arkimeDb.es.js');
 
 // New $regex patterns get so many ms of compile time a second, measured by the clock. On a busy
@@ -488,6 +489,20 @@ for (const backend of backends) {
       assert.equal(await vcoll.update('missing', { keep: ArkimeDb.UNSET }), false);
     });
 
+    test('a where a user typed matches the same', async () => {
+      for (const [plain, expected] of whereCases) {
+        if (!plain) { continue; }
+        const user = { $and: [ArkimeDb.userWhere({ ...plain })] };
+        assert.equal(ids(await coll.find({ where: user })), expected, JSON.stringify(plain));
+        assert.equal(ids(await icoll.find({ where: user })), expected, JSON.stringify(plain));
+      }
+      const where = ArkimeDb.userWhere({ creator: 'bob' });
+      assert.equal(order(await coll.find({ where, sort: { n: 'desc' }, size: 1, from: 1 })), 'c');
+      assert.equal((await coll.find({ where, size: 0 })).total, 2);
+      assert.equal(await coll.count(where), 2);
+      assert.deepEqual(await coll.aggregate({ where, groupBy: 'creator' }), [{ key: 'bob', count: 2 }]);
+    });
+
     test('a hostile $wildcard runs in linear time', async () => {
       await vcoll.put('redos', { u: 'a'.repeat(200) }, { refresh: false });
       await vcoll.refresh();
@@ -565,6 +580,68 @@ for (const backend of backends) {
         }
       });
 
+      test('pg limits every search a user typed and leaves the rest of the pool alone', async () => {
+        const PGConnection = cjsRequire('../common/arkimeDb.pg.js');
+        const own = new PGConnection(backend.url, { prefix: backend.prefix });
+        const { get } = ArkimeConfig;
+        const rows = own.collection(`slow${run}`);
+        const typed = own.collection(`slowtyped${run}`, { typed: true, fields: { t: 'keyword' } });
+        try {
+          await typed.init();
+          for (let i = 0; i < 8; i++) { await rows.put(`${i}`, { v: { t: 'a'.repeat(900000) } }); }
+          await own.pool.query(`INSERT INTO ${backend.prefix}slowtyped${run} (id, t) SELECT i::text, repeat('a', 900000) FROM generate_series(1, 8) i`);
+          ArkimeConfig.get = (key, d) => key === 'postgresPatternTimeout' ? 1 : get.call(ArkimeConfig, key, d);
+          const text = `b${'a'.repeat(8000)}`; // Postgres compares from the end
+          const terms = ArkimeDb.userWhere({ $or: Array.from({ length: 199 }, (v, i) => ({ 'v.t': `q${i}` })) });
+          const stopped = /statement timeout/;
+          const searches = [
+            assert.rejects(rows.count({ 'v.t': { $contains: text } }), stopped),
+            assert.rejects(rows.count({ 'v.t': { $icontains: text } }), stopped),
+            assert.rejects(typed.count({ t: { $contains: text } }), stopped),
+            assert.rejects(rows.count(terms), stopped),
+            assert.rejects(rows.count(terms), stopped)
+          ];
+          await new Promise(resolve => setTimeout(resolve, 300));
+          assert.ok(own.pool.totalCount - own.pool.idleCount <= 2, `${own.pool.totalCount - own.pool.idleCount} connections in use`);
+          await Promise.all(searches);
+        } finally {
+          ArkimeConfig.get = get;
+          await own.pool.query(`DROP TABLE IF EXISTS ${backend.prefix}slow${run}, ${backend.prefix}slowtyped${run}`);
+          await own.close();
+        }
+      });
+
+      test('pg survives a search and a scan losing their connection', async () => {
+        const PGConnection = cjsRequire('../common/arkimeDb.pg.js');
+        const own = new PGConnection(backend.url, { prefix: backend.prefix });
+        const kill = async () => {
+          await new Promise(resolve => setTimeout(resolve, 100));
+          await conn.pool.query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE state <> 'idle' AND query ~ 'pg_sleep|arkime_scan' AND pid <> pg_backend_pid()");
+        };
+        try {
+          const items = own.collection(`items${run}`);
+          await items.init();
+          const { query } = own.pool.Client.prototype;
+          own.pool.Client.prototype.query = function (sql, ...args) {
+            return query.call(this, typeof sql === 'string' && /COUNT/.test(sql) ? 'SELECT pg_sleep(5)' : sql, ...(typeof sql === 'string' && /COUNT/.test(sql) ? [] : args));
+          };
+          try {
+            await Promise.all([assert.rejects(items.count({ name: { $contains: 'a' } })), kill()]);
+          } finally {
+            own.pool.Client.prototype.query = query;
+          }
+
+          const scan = items.scan(1);
+          await scan.next();
+          await kill();
+          await new Promise(resolve => setTimeout(resolve, 200));
+          await assert.rejects((async () => { while (!(await scan.next()).done); })());
+          assert.equal(await items.count({ name: { $contains: 'alpha' } }), 1);
+        } finally {
+          await own.close();
+        }
+      });
+
       test('pg meta table and inet helper are per prefix', async () => {
         const PGConnection = cjsRequire('../common/arkimeDb.pg.js');
         const other = new PGConnection(backend.url, { prefix: `${backend.prefix}other_` });
@@ -621,6 +698,140 @@ for (const backend of backends) {
     });
   });
 }
+
+describe('search slots', () => {
+  const take = (slots, userId, ran = []) => ArkimeDb.asUser(userId, async () => {
+    const done = await slots.take();
+    ran.push(userId);
+    return done;
+  });
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+
+  test('a user runs one at a time and others go past their queue', async () => {
+    const slots = new ArkimeDb.SearchSlots();
+    const ran = [];
+    const m1 = await take(slots, 'mallory', ran);
+    const m2 = take(slots, 'mallory', ran);
+    const b1 = await take(slots, 'bob', ran);
+    const c1 = take(slots, 'carol', ran);
+    await settle();
+    assert.deepEqual(ran, ['mallory', 'bob']);
+    b1();
+    (await c1)();
+    await settle();
+    assert.deepEqual(ran, ['mallory', 'bob', 'carol'], 'mallory still waits for her own');
+    m1();
+    (await m2)();
+    assert.deepEqual(ran, ['mallory', 'bob', 'carol', 'mallory']);
+  });
+
+  test('a user can only have 20 waiting', async () => {
+    const slots = new ArkimeDb.SearchSlots();
+    const first = await take(slots, 'mallory');
+    const waiting = Array.from({ length: 20 }, () => take(slots, 'mallory').then(done => done()));
+    await assert.rejects(take(slots, 'mallory'), /Too many searches/);
+    (await take(slots, 'bob'))();
+    first();
+    await Promise.all(waiting);
+    (await take(slots, 'mallory'))();
+  });
+
+  test('without a user both slots are used, 100 can wait and anonymous is no user', async () => {
+    const slots = new ArkimeDb.SearchSlots();
+    const running = [await take(slots, undefined), await take(slots, 'anonymous')];
+    const waiting = Array.from({ length: 100 }, () => take(slots, 'anonymous').then(done => done()));
+    await assert.rejects(take(slots, 'bob'), /Too many searches/);
+    running.forEach(done => done());
+    await Promise.all(waiting);
+  });
+});
+
+describe('who a search is for', () => {
+  test('work that outlives its request stays the user\'s, hunts and periodic queries are the app\'s', async () => {
+    const Db = cjsRequire('../viewer/db.js');
+    const later = async () => { await new Promise(resolve => setImmediate(resolve)); return ArkimeDb.currentUser(); };
+    assert.equal(await ArkimeDb.asUser('bob', () => Db.outsideRequest(later)), 'bob');
+    assert.equal(await ArkimeDb.asUser('bob', () => Db.asApp(later)), undefined);
+  });
+});
+
+describe('detections searches', () => {
+  test('a list a user typed gets the limits, times and severities do not need them', () => {
+    const DetectionAPIs = cjsRequire('../viewer/apiDetections.js');
+    for (const key of ['id', 'key', 'rule', 'ruleset', 'node']) {
+      assert.equal(ArkimeDb.isUserWhere(DetectionAPIs.buildWhere({ date: '-1', [key]: 'a,b' })), true, key);
+    }
+    assert.equal(ArkimeDb.isUserWhere(DetectionAPIs.buildWhere({ date: '24', severity: 'high', status: 'new' })), false);
+  });
+});
+
+describe('slow sqlite searches', () => {
+  const file = `${tmp}/slow.db`;
+  const slow = { t: { $wildcard: `*${'a'.repeat(4000)}b*c` } };
+  const { get } = ArkimeConfig;
+  let conn, coll;
+
+  before(async () => {
+    ArkimeConfig.get = (key, d) => key === 'sqlitePatternTimeout' ? 1 : get.call(ArkimeConfig, key, d);
+    conn = ArkimeDb.connect(`sqlite://${file}`, { cluster: true, prefix: 'slow_' });
+    coll = conn.collection('rows');
+    for (let i = 0; i < 40; i++) { await coll.put(`${i}`, { t: 'a'.repeat(100000), n: i }); }
+  });
+
+  after(async () => {
+    ArkimeConfig.get = get;
+    await conn.close();
+  });
+
+  test('stop at the time limit and hold up nothing else', async () => {
+    let longest = 0;
+    let last = performance.now();
+    const timer = setInterval(() => {
+      longest = Math.max(longest, performance.now() - last);
+      last = performance.now();
+    }, 5);
+    try {
+      const start = Date.now();
+      const searches = [slow, slow].map(where => assert.rejects(coll.find({ where }), /took too long/));
+      assert.equal((await coll.find({ where: { n: 5 } })).total, 1);
+      assert.ok(Date.now() - start < 900, 'a plain search does not wait for them');
+      await Promise.all(searches);
+      assert.ok(longest < 500, `the event loop stopped for ${longest} ms`);
+      assert.equal((await coll.find({ where: { t: { $prefix: 'aaa' } }, size: 0 })).total, 40);
+      assert.equal(await coll.count({ t: { $contains: 'b' } }), 0, 'the workers still answer');
+    } finally {
+      clearInterval(timer);
+    }
+  });
+
+  test('one user does not hold up the others', async () => {
+    const as = (userId, where) => ArkimeDb.asUser(userId, () => coll.count(where));
+    const mallory = [slow, slow, slow].map(where => assert.rejects(as('mallory', where), /took too long/));
+    const start = Date.now();
+    assert.equal(await as('bob', { t: { $contains: 'b' } }), 0);
+    assert.ok(Date.now() - start < 900, `bob waited ${Date.now() - start} ms`);
+    await Promise.all(mallory);
+    assert.ok(Date.now() - start > 2500, 'mallory runs one at a time');
+  });
+
+  test('one stuck in a single match is dropped', async () => {
+    await coll.put('big', { t: 'a'.repeat(900000), n: 99 });
+    const start = Date.now();
+    await assert.rejects(coll.count({ $and: [{ n: 99 }, slow] }), /took too long/);
+    assert.ok(Date.now() - start < 3000, `took ${Date.now() - start} ms`);
+    await coll.delete('big');
+    assert.equal(await coll.count({ t: { $contains: 'b' } }), 0);
+  });
+
+  test('an in memory db has the time limit too', async () => {
+    const mem = ArkimeDb.connect('sqlite://:memory:', { cluster: true, prefix: 'mem_' });
+    const rows = mem.collection('rows');
+    for (let i = 0; i < 40; i++) { await rows.put(`${i}`, { t: 'a'.repeat(100000) }); }
+    await assert.rejects(rows.count(slow), /took too long/);
+    assert.equal(await rows.count({ t: { $contains: 'a' } }), 40);
+    await mem.close();
+  });
+});
 
 describe('viewer cluster db', () => {
   test('capture has the same cluster table layout as the viewer', () => {

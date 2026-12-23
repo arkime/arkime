@@ -139,3 +139,54 @@ describe('ArkimeConfig db prefixes', () => {
     assert.equal(resolve(['usersDbUrl=http://users:9200', 'usersPrefix=u']).usersPrefix, 'u');
   });
 });
+
+describe('ArkimeConfig', () => {
+  // ArkimeConfig loads once per process, so each run gets its own node
+  function run (body, ini, args = []) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arkimeConfig-'));
+    const file = path.join(dir, 'config.ini');
+    fs.writeFileSync(file, ini);
+    const script = `
+      const C = require(${JSON.stringify(configJs)});
+      (async () => {
+        C.registerSettings({ mySecret: { secret: true } });
+        await C.initialize({ defaultConfigFile: ${JSON.stringify(file)}, defaultSections: 'default' });
+        ${body}
+      })();`;
+    try {
+      const out = execFileSync(process.execPath, ['-e', script, '--', '-c', file, ...args], { encoding: 'utf8' });
+      return { out, saved: fs.readFileSync(file, 'utf8') };
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  test('an ini save refuses names that would load as something else', () => {
+    const ini = '[default]\na=1\n';
+    for (const config of [{ 'splunk:x ': { a: 1 } }, { ' default': { a: 1 } }, { 'x\u00a0': { a: 1 } }, { x: { 'a ': 1 } }, { 'x\u2028': { a: 1 } }]) {
+      const refused = run(`C.replace(${JSON.stringify(config)}); C.save((err) => console.log('ERR', err));`, ini);
+      assert.match(refused.out, /ERR (Invalid|The config wouldn't load)/, JSON.stringify(config));
+      assert.equal(refused.saved, ini);
+    }
+    const { out, saved } = run("C.replace({ default: { b: 'x=y ; z', c: '' }, 'splunk:x y': { d: 2 }, empty: {} }); C.save((err) => console.log('ERR', err));", ini);
+    assert.match(out, /ERR null/);
+    assert.equal(saved, '[default]\nb=x=y ; z\nc=\n[splunk:x y]\nd=2\n[empty]\n');
+  });
+
+  test('secrets need a second --debug', () => {
+    const ini = '[default]\nmySecret=MARK1\ndbUrl=https://u:MA@RK2@h:9200\nplain=shown\nsmtpPass=MARK3\n' +
+      'multiESNodes=http://a:9200,name:x,elasticsearchAPIKey:MARK4;http://b:9200,name:y,elasticsearchBasicAuth:u:MARK5\n[keks]\nk1=MARK6\n';
+    const body = "C.get('mySecret'); C.get('dbUrl'); C.get('plain'); C.get('unset'); C.get('smtpPass'); C.get('multiESNodes'); C.getFull('keks', 'k1');";
+    assert.doesNotMatch(run(body, ini).out, /CONFIG/);
+    const one = run(body, ini, ['--debug']).out;
+    assert.doesNotMatch(one, /MARK|MA@|RK2/);
+    assert.match(one, /keks.k1 is \[redacted\]/);
+    assert.match(one, /multiESNodes is http:\/\/a:9200,name:x,/);
+    assert.match(one, /mySecret is \[redacted\]/);
+    assert.match(one, /plain is shown/);
+    assert.match(one, /unset is undefined/);
+    const two = run(body, ini, ['--debug', '--debug']).out;
+    assert.match(two, /mySecret is MARK1/);
+    assert.match(two, /MA@RK2/);
+  });
+});

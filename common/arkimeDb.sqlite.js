@@ -6,7 +6,10 @@
  */
 'use strict';
 
+const path = require('path');
+const workerThreads = require('worker_threads');
 const ArkimeDb = require('./arkimeDb');
+const ArkimeConfig = require('./arkimeConfig');
 
 // deleteWhere deletes this many rows a statement, so a big expiry neither holds the write lock that
 // capture and the other viewers wait on nor blocks the event loop for long
@@ -22,6 +25,7 @@ const STMT_CACHE = 200;
 // indexed fields are virtual generated columns with an index and compare directly.
 class SQLiteCollection extends ArkimeDb.Collection {
   #db;
+  #searcher;
   #stmts = new Map();
   #table;
   #idCol;
@@ -30,9 +34,10 @@ class SQLiteCollection extends ArkimeDb.Collection {
 
   // readOnly makes and changes nothing, for reading a db another process owns: an older table keeps its layout,
   // so only finds by id are sure to work
-  constructor (db, prefix, collName, options, readOnly) {
+  constructor (db, searcher, prefix, collName, options, readOnly) {
     super(collName, options);
     this.#db = db;
+    this.#searcher = searcher;
     this.#table = ArkimeDb.checkField(options.sqlite?.table ?? `${prefix}${options.table ?? collName}`);
     this.#idCol = ArkimeDb.checkField(options.sqlite?.idColumn ?? 'id');
     this.#indexed = new Map(ArkimeDb.indexedFields(options).map(f => [f, ArkimeDb.fieldColumn(f)]));
@@ -108,9 +113,12 @@ class SQLiteCollection extends ArkimeDb.Collection {
       const agg = op === 'any' ? `MIN(CASE WHEN typeof(${e}) = 'text' THEN ${e} END)` : `${op.toUpperCase()}(${e})`;
       return `${op === 'sum' ? `COALESCE(${agg}, 0)` : agg} AS m_${ArkimeDb.checkField(metricName)}`;
     });
-    const rows = this.#prepare(`SELECT ${key} AS key, COUNT(*) AS count${cols.map(c => ', ' + c).join('')}
+    const [rows] = await this.#read(w, [{
+      sql: `SELECT ${key} AS key, COUNT(*) AS count${cols.map(c => ', ' + c).join('')}
       FROM ${from} ${w.sql ? w.sql + ' AND' : 'WHERE'} ${key} IS NOT NULL
-      GROUP BY ${key} ORDER BY count DESC, key LIMIT ?`).all(...w.params, size);
+      GROUP BY ${key} ORDER BY count DESC, key LIMIT ?`,
+      params: [...w.params, size]
+    }]);
     return rows.map(r => {
       const bucket = { key: r.key, count: r.count };
       for (const metricName of Object.keys(metrics)) { bucket[metricName] = r[`m_${metricName}`]; }
@@ -189,8 +197,8 @@ class SQLiteCollection extends ArkimeDb.Collection {
 
   async find ({ where, sort, from = 0, size, version } = {}) {
     const w = this.#where(where);
-    const total = this.#prepare(`SELECT COUNT(*) AS total FROM ${this.#table} ${w.sql}`).get(...w.params).total;
-    if ((size ?? 1) <= 0) { return { total, data: [] }; }
+    const queries = [{ sql: `SELECT COUNT(*) AS total FROM ${this.#table} ${w.sql}`, params: w.params }];
+    if ((size ?? 1) <= 0) { return { total: (await this.#read(w, queries))[0][0].total, data: [] }; }
 
     // Missing values sort last like ES. SQLite's NULLs sort first, so a descending sort has them last
     // already and an ascending one says NULLS LAST, either way an indexed column's index gives the order
@@ -200,7 +208,8 @@ class SQLiteCollection extends ArkimeDb.Collection {
     });
     const sql = `SELECT ${this.#idCol} AS id, json${this.#version ? ', version' : ''} FROM ${this.#table} ${w.sql}` +
       (order.length ? ` ORDER BY ${order.join(', ')}` : '') + ' LIMIT ? OFFSET ?';
-    const rows = this.#prepare(sql).all(...w.params, size ?? -1, from);
+    queries.push({ sql, params: [...w.params, size ?? -1, from] });
+    const [[{ total }], rows] = await this.#read(w, queries);
 
     return {
       total,
@@ -214,7 +223,8 @@ class SQLiteCollection extends ArkimeDb.Collection {
 
   async count (where) {
     const w = this.#where(where);
-    return this.#prepare(`SELECT COUNT(*) AS total FROM ${this.#table} ${w.sql}`).get(...w.params).total;
+    const [[{ total }]] = await this.#read(w, [{ sql: `SELECT COUNT(*) AS total FROM ${this.#table} ${w.sql}`, params: w.params }]);
+    return total;
   }
 
   async getMeta (key) {
@@ -242,6 +252,13 @@ class SQLiteCollection extends ArkimeDb.Collection {
     return stmt;
   }
 
+  // The rows of each query. better-sqlite3 runs a query on the thread that asks, so one that can take long
+  // because of what a user typed runs in a worker with a time limit.
+  #read (w, queries) {
+    if (w.limited) { return this.#searcher.run(queries); }
+    return queries.map(({ sql, params }) => this.#prepare(sql).all(...params));
+  }
+
   #expr (field) {
     if (field === 'id') { return `${this.#table}.${this.#idCol}`; }
     if (this.#indexed.has(field)) { return `${this.#table}.${this.#indexed.get(field)}`; }
@@ -251,11 +268,12 @@ class SQLiteCollection extends ArkimeDb.Collection {
   #where (where) {
     const params = [];
     const sql = this.#compile(where, params);
-    return { sql: sql === '1' ? '' : `WHERE ${sql}`, params };
+    return { sql: sql === '1' ? '' : `WHERE ${sql}`, params, limited: !!params.limited };
   }
 
   #compile (where, params) {
     if (!where) { return '1'; }
+    if (ArkimeDb.isUserWhere(where)) { params.limited = true; }
     const parts = [];
     for (const [key, cond] of Object.entries(where)) {
       if (key === '$or') {
@@ -284,6 +302,8 @@ class SQLiteCollection extends ArkimeDb.Collection {
     const col = field === 'id' ? this.#idCol : this.#indexed.get(field);
     const value = col ? `${this.#table}.${col}` : 'value';
     const type = col ? `typeof(${value})` : 'type';
+
+    if (ArkimeDb.isSlowOp(op)) { params.limited = true; }
 
     let test;
     switch (op) {
@@ -337,6 +357,8 @@ class SQLiteCollection extends ArkimeDb.Collection {
       break;
     }
 
+    if (params.limited) { test = `arkime_in_time() AND ${test}`; }
+
     if (col) {
       const direct = `(${value} IS NOT NULL AND ${test})`;
       return negate ? `NOT COALESCE(${direct}, 0)` : direct;
@@ -354,8 +376,95 @@ function sqlValue (v) {
   return v ?? null;
 }
 
+const TOO_LONG = 'The search took too long';
+
+// Runs searches in worker threads that each open the db themselves. A search stops itself at its time
+// limit, one stuck in a single slow match is dropped with its worker. Nothing else waits for a search but
+// other searches.
+class SQLiteSearcher {
+  #db;
+  #limit;
+  #idle = [];
+  #slots = new ArkimeDb.SearchSlots(); // each running search has its own worker
+  #closed = false;
+
+  constructor (db, limit) {
+    this.#db = db;
+    this.#limit = limit;
+  }
+
+  /**
+   * @param {object[]} queries - { sql, params } that share one time limit
+   * @returns {Promise<object[][]>} each query's rows
+   */
+  async run (queries) {
+    const timeout = (parseInt(ArkimeConfig.get('sqlitePatternTimeout', 60), 10) || 0) * 1000;
+    if (this.#db.memory) { // no other thread can open it
+      this.#limit.end = timeout ? Date.now() + timeout : Infinity;
+      try {
+        return queries.map(({ sql, params }) => this.#db.prepare(sql).all(...params));
+      } finally {
+        this.#limit.end = Infinity;
+      }
+    }
+
+    const done = await this.#slots.take();
+    let worker;
+    let answer;
+    try {
+      worker = this.#idle.pop() ?? this.#start();
+      answer = await SQLiteSearcher.#ask(worker, queries, timeout);
+    } catch (err) {
+      // The thread runs until the match it is in ends, its place isn't free before that
+      Promise.resolve(worker?.terminate()).catch(() => {}).then(done);
+      throw err;
+    }
+
+    if (this.#closed) {
+      worker.terminate();
+    } else {
+      worker.unref(); // an idle one doesn't keep the process running
+      this.#idle.push(worker);
+    }
+    done();
+    if (answer.error !== undefined) { throw new Error(answer.error); }
+    return answer.results;
+  }
+
+  #start () {
+    const worker = new workerThreads.Worker(path.join(__dirname, 'arkimeDb.sqliteWorker.js'), { workerData: { path: this.#db.name } });
+    worker.on('error', () => {}); // #ask reports it, one that is idle is just not used again
+    worker.on('exit', () => { this.#idle = this.#idle.filter(w => w !== worker); });
+    return worker;
+  }
+
+  static #ask (worker, queries, timeout) {
+    return new Promise((resolve, reject) => {
+      const onExit = () => finish(reject, new Error('The search stopped'));
+      const onError = (err) => finish(reject, err);
+      const onMessage = (answer) => finish(resolve, answer);
+      // The worker checks the time between matches, this is for when one match takes longer than that
+      const timer = timeout ? setTimeout(() => finish(reject, new Error(TOO_LONG)), timeout + 1000) : undefined;
+      function finish (settle, value) {
+        clearTimeout(timer);
+        worker.off('exit', onExit).off('error', onError).off('message', onMessage);
+        settle(value);
+      }
+      worker.on('exit', onExit).on('error', onError).on('message', onMessage);
+      worker.ref();
+      worker.postMessage({ queries, end: timeout ? Date.now() + timeout : Infinity });
+    });
+  }
+
+  async close () {
+    this.#closed = true;
+    await Promise.all(this.#idle.map(worker => worker.terminate()));
+  }
+}
+
 class SQLiteConnection {
   db;
+  #searcher;
   #prefix;
   #cluster;
   #shared;
@@ -373,9 +482,32 @@ class SQLiteConnection {
     this.#prefix = this.#cluster ? SQLiteConnection.#checkPrefix(options.prefix ?? '') : '';
     this.#shared = !!options.db;
     this.db = options.db ?? ArkimeDb.createSQLiteDB(url, { readOnly: this.#readOnly });
-    this.db.function('arkime_regexp', { deterministic: true }, (pattern, value) => ArkimeDb.regex(pattern).test(value) ? 1 : 0);
-    this.db.function('arkime_cidr', { deterministic: true }, (value, cidr) => ArkimeDb.ipInCidr(value, cidr) ? 1 : 0);
-    this.db.function('arkime_values', { deterministic: true }, (json, field) => JSON.stringify(ArkimeDb.pathValues(JSON.parse(json), field)));
+    this.#searcher = options.searcher ?? new SQLiteSearcher(this.db, SQLiteConnection.addFunctions(this.db));
+  }
+
+  /**
+   * Add the functions the collections' SQL uses to an open db
+   * @returns {object} { end } - the ms since epoch arkime_in_time fails a query after
+   */
+  static addFunctions (db) {
+    const limit = { end: Infinity };
+    let lastJson;
+    let lastDoc;
+    db.function('arkime_regexp', { deterministic: true }, (pattern, value) => ArkimeDb.regex(pattern).test(value) ? 1 : 0);
+    db.function('arkime_cidr', { deterministic: true }, (value, cidr) => ArkimeDb.ipInCidr(value, cidr) ? 1 : 0);
+    db.function('arkime_values', { deterministic: true }, (json, field) => {
+      // Every term of a where asks about the same row, which can be big
+      if (json !== lastJson) {
+        lastDoc = JSON.parse(json);
+        lastJson = json;
+      }
+      return JSON.stringify(ArkimeDb.pathValues(lastDoc, field));
+    });
+    db.function('arkime_in_time', () => {
+      if (Date.now() > limit.end) { throw new Error(TOO_LONG); }
+      return 1;
+    });
+    return limit;
   }
 
   // The prefix starts every table name, which SQL doesn't let start with a digit
@@ -395,13 +527,13 @@ class SQLiteConnection {
   withPrefix (prefix) {
     if (!this.#cluster || prefix === this.#prefix) { return this; }
     SQLiteConnection.#checkPrefix(prefix);
-    return new SQLiteConnection(undefined, { db: this.db, cluster: true, prefix, readOnly: this.#readOnly });
+    return new SQLiteConnection(undefined, { db: this.db, searcher: this.#searcher, cluster: true, prefix, readOnly: this.#readOnly });
   }
 
   collection (collName, options = {}) {
     let coll = this.#collections.get(collName);
     if (!coll) {
-      coll = new SQLiteCollection(this.db, this.#prefix, collName, options, this.#readOnly);
+      coll = new SQLiteCollection(this.db, this.#searcher, this.#prefix, collName, options, this.#readOnly);
       this.#collections.set(collName, coll);
     }
     return coll;
@@ -426,7 +558,9 @@ class SQLiteConnection {
 
   // A withPrefix copy leaves the handle to the connection that opened it
   async close () {
-    if (!this.#shared && this.db.open) { this.db.close(); }
+    if (this.#shared) { return; }
+    await this.#searcher.close();
+    if (this.db.open) { this.db.close(); }
   }
 }
 

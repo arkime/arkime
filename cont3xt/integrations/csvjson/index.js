@@ -121,7 +121,7 @@ class CsvJsonIntegration extends Integration {
       this.#redisKey = redisParts.pop();
       this.#redisClient = ArkimeUtil.createRedisClient(redisParts.join('/'), section);
     } else {
-      console.log(this.section, "- ERROR not loading, don't know how to open", this.#url);
+      console.log(this.section, "- ERROR not loading, don't know how to open", ArkimeUtil.redactUrls(this.#url));
       return;
     }
 

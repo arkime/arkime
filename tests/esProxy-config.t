@@ -1,4 +1,4 @@
-use Test::More tests => 24;
+use Test::More tests => 26;
 use strict;
 
 # esproxy-sensors entries that would leave esProxy auth fail open must stop it
@@ -45,6 +45,11 @@ foreach my $test (
     is ($? >> 8, 1, "$name exits");
     like ($out, qr/ERROR - esproxy-sensors 'bad' must set a non empty 'host' when set/, "$name error");
 }
+
+# one --debug doesn't print the sensor passwords, an unusable sensor makes it exit after that
+writeIni("s1=pass:SECRETMARK\nbad=pass:");
+unlike (scalar(`node ../viewer/esProxy.js -c $ini -n bad --debug 2>&1`), qr/SECRETMARK/, "one --debug has no sensor password");
+like (scalar(`node ../viewer/esProxy.js -c $ini -n bad --debug --debug 2>&1`), qr/SECRETMARK/, "two --debug have it");
 
 foreach my $test (
     ["good=pass:x", "pass only"],

@@ -207,14 +207,18 @@ class ArkimeUtil {
   }
 
   // ----------------------------------------------------------------------------
+  // Everything on Object.prototype that starts with __
+  static #PP_RE = /^__(?:proto|(?:define|lookup)[GS]etter)__/;
+
   /**
-   * Does this string try and do some prototype pollution
+   * Does this string try and do some prototype pollution. Only the names that can, an id the database
+   * made can start with __ too.
    */
   static isPP (str) {
     if (Array.isArray(str)) {
-      return str.some(s => typeof s === 'string' && (s.startsWith('__') || ArkimeUtil.#DANGEROUS_PROPS.has(s)));
+      return str.some(s => typeof s === 'string' && ArkimeUtil.isPP(s));
     }
-    return typeof str === 'string' && (str.startsWith('__') || ArkimeUtil.#DANGEROUS_PROPS.has(str));
+    return typeof str === 'string' && (ArkimeUtil.#PP_RE.test(str) || ArkimeUtil.#DANGEROUS_PROPS.has(str));
   }
 
   // ----------------------------------------------------------------------------
@@ -912,6 +916,90 @@ class ArkimeUtil {
     }
   }
 
+  static REDACTED = '[redacted]';
+
+  static #REDIS_SCHEMES = new Set(['redis', 'rediss', 'redis-sentinel', 'redis-cluster']);
+  static #SECRET_PAIR_RE = /^\s*[\w.-]*(?:secret|token|api[-_]?key|auth|cookie|pass|pwd)/i;
+
+  /**
+   * Redact the password out of every url in a string.
+   * `redis://user:pass@host` becomes `redis://user:[redacted]@host`, and a userinfo with no `:` is a
+   * bare credential, so all of it goes.
+   * @param {string} str - The string
+   * @param {function} hide - What to put in a secret's place
+   */
+  static redactUrls (str, hide = () => ArkimeUtil.REDACTED) {
+    const userinfo = (info, whole) => {
+      const colon = whole ? -1 : info.indexOf(':');
+      return colon === -1 ? hide(info) : `${info.slice(0, colon)}:${hide(info.slice(colon + 1))}`;
+    };
+    const indexOf = (re, start) => {
+      re.lastIndex = start;
+      return re.exec(str)?.index ?? str.length;
+    };
+
+    let out = '';
+    let pos = 0; // what of str is in out already
+    let from = 0;
+    for (;;) {
+      const colon = str.indexOf('://', from);
+      if (colon === -1) { return out + str.slice(pos); }
+      const start = colon + 3;
+      let s = colon;
+      while (s > from && /[a-z0-9+.-]/i.test(str[s - 1])) { s--; }
+      const scheme = str.slice(s, colon).toLowerCase().replace(/^[^a-z]+/, '');
+      from = start;
+      if (scheme === '') { continue; }
+
+      // The userinfo can't span a path, query or fragment, which keeps a `?x=a@b` query from looking like
+      // one and lets a , or ; joined list of urls redact one by one. What reads the redis urls and the
+      // memcached server list does take / ? and # in a password.
+      let end;
+      if (ArkimeUtil.#REDIS_SCHEMES.has(scheme)) {
+        end = indexOf(/redis(?:s|-sentinel|-cluster)?:\/\/|[\t\r\n]/gi, start);
+      } else if (scheme === 'memcached') {
+        end = indexOf(/memcached:\/\/|[\t\r\n]/gi, start);
+      } else {
+        end = indexOf(/[/?#\t\r\n]/g, start);
+        // What looks like a port but isn't a number is the start of a password with one of those in it, which
+        // no url parser takes, but an error saying so shows the url
+        if (/^[^@:[\],;]*:(?!\d*$)[^@,;]*$/.test(str.slice(start, end))) {
+          const [rest] = str.slice(end, end + 1024).split(/[,;\s]/, 1); // only so far, this runs for every url
+          if (rest.includes('@')) { end += rest.length; }
+        }
+      }
+
+      // In a packed setting like http://u:p@host:80;passwordSecret:x the url ends before its other secrets, whose
+      // @ isn't the url's. Until its host is reached a ; or , is part of a password. A redis or memcached url is
+      // never in one.
+      if (!ArkimeUtil.#REDIS_SCHEMES.has(scheme) && scheme !== 'memcached') {
+        const parts = str.slice(start, end).split(/[;,]/);
+        let sawHost = /^(?:[^:@]*|\[[^\]@]*\])(?::\d+)?$/.test(parts[0]) || parts[0].includes('@');
+        for (let i = 1, len = parts[0].length; i < parts.length; len += parts[i].length + 1, i++) {
+          if (sawHost && /[:=]/.test(parts[i]) && ArkimeUtil.#SECRET_PAIR_RE.test(parts[i].split(/[:=]/, 1)[0])) { end = start + len; break; }
+          sawHost ||= parts[i].includes('@');
+        }
+      }
+
+      const region = str.slice(start, end);
+      const at = region.lastIndexOf('@'); // a password can have an @ too, the last one ends it
+      if (at === -1) { continue; }
+
+      out += str.slice(pos, start);
+      if (scheme === 'memcached') { // every server has its own user:pass@
+        out += region.split(',').map(server => {
+          const serverAt = server.lastIndexOf('@');
+          return serverAt === -1 ? server : userinfo(server.slice(0, serverAt)) + server.slice(serverAt);
+        }).join(',');
+        pos = from = end;
+      } else {
+        // The user half of redis-sentinel is a password too, so there is nothing safe to keep
+        out += userinfo(region.slice(0, at), scheme === 'redis-sentinel');
+        pos = from = start + at;
+      }
+    }
+  }
+
   // ----------------------------------------------------------------------------
   static searchErrorMsg (err, host, msg) {
     console.log('ERROR - OpenSearch/Elasticsearch', util.inspect(err?.meta?.body?.error ?? err, false, 10));
@@ -920,7 +1008,8 @@ class ArkimeUtil {
     console.log('  * Is OpenSearch/Elasticsearch running and NOT RED?');
     console.log(`  * Have you run 'db/db.pl <host:port> init'?`);
     // The setting can hold a username and password, which don't belong in the log
-    const safeHost = String(host).replace(/([a-z][a-z0-9+.-]*:\/\/)[^/@\s?#]+@/gi, '$1***@');
+    // A password can have an @ too, the last one ends it
+    const safeHost = String(host).replace(/([a-z][a-z0-9+.-]*:\/\/)[^/\t\r\n?#]+@/gi, '$1***@');
     console.log(`  * Is the 'elasticsearch' setting (${safeHost}) correct in config file (${ArkimeConfig.configFile}) with a username and password if needed? (https://arkime.com/settings#elasticsearch)? These should be the same as used with db.pl init.`);
     if (!ArkimeConfig.insecure) {
       console.log('  * Do you need the --insecure option? (See https://arkime.com/faq#insecure)');

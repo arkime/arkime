@@ -6,11 +6,61 @@
  */
 'use strict';
 
+const { AsyncLocalStorage } = require('async_hooks');
 const cryptoLib = require('crypto');
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
 const { LRUCache } = require('lru-cache');
+
+const SEARCH_SLOTS = 2;
+const SEARCH_QUEUE = 100; // from everyone
+const USER_SEARCH_QUEUE = 20; // from one user
+
+// Whose turn it is to run a search that can take long. One user only runs one at a time, so theirs can't
+// hold every slot, and only has so many waiting, so they can't fill the queue either.
+class SearchSlots {
+  #running = 0;
+  #busy = new Set(); // users with a search running
+  #waiting = []; // { user, start }
+
+  /**
+   * Wait for a turn
+   * @returns {Promise<function>} call once when the search is done
+   */
+  async take () {
+    const user = ArkimeDb.currentUser(); // undefined for the app's own searches, which share what is free
+    if (!this.#canRun(user)) {
+      if (this.#waiting.length >= SEARCH_QUEUE ||
+        (user !== undefined && this.#waiting.filter(w => w.user === user).length >= USER_SEARCH_QUEUE)) {
+        throw new Error('Too many searches running, try again');
+      }
+      await new Promise(resolve => this.#waiting.push({ user, start: resolve }));
+    } else {
+      this.#start(user);
+    }
+
+    return () => {
+      this.#running--;
+      this.#busy.delete(user);
+      for (let i = 0; i < this.#waiting.length;) {
+        if (!this.#canRun(this.#waiting[i].user)) { i++; continue; }
+        const [next] = this.#waiting.splice(i, 1);
+        this.#start(next.user);
+        next.start();
+      }
+    };
+  }
+
+  #canRun (user) {
+    return this.#running < SEARCH_SLOTS && !this.#busy.has(user);
+  }
+
+  #start (user) {
+    this.#running++;
+    if (user !== undefined) { this.#busy.add(user); }
+  }
+}
 
 class ArkimeDb {
   // ----------------------------------------------------------------------------
@@ -25,7 +75,7 @@ class ArkimeDb {
     if (url.startsWith('redis://') || url.startsWith('rediss://')) {
       const match = url.match(/(rediss?):\/\/(:[^@]+@)?([^:/]+)(:[0-9]+)?\/([0-9]+)/);
       if (!match) {
-        console.log(`${section} - ERROR - can't parse redis url '%s' should be of form //[:pass@]redishost[:redisport]/redisDbNum`, url);
+        console.log(`${section} - ERROR - can't parse redis url '%s' should be of form //[:pass@]redishost[:redisport]/redisDbNum`, ArkimeUtil.redactUrls(url));
         process.exit(1);
       }
 
@@ -40,7 +90,7 @@ class ArkimeDb {
     if (url.startsWith('redis-sentinel://')) {
       const match = url.match(/(redis-sentinel):\/\/(([^:]+)?:([^@]+)?@)?([^/]+)\/([^/]+)\/([0-9]+)(\/.+)?/);
       if (!match) {
-        console.log(`${section} - ERROR - can't parse redis-sentinel url '%s' should be of form //[sentinelPassword:redisPassword@]sentinelHost[:sentinelPort][,sentinelHostN[:sentinelPortN]]/redisName/redisDbNum`, url);
+        console.log(`${section} - ERROR - can't parse redis-sentinel url '%s' should be of form //[sentinelPassword:redisPassword@]sentinelHost[:sentinelPort][,sentinelHostN[:sentinelPortN]]/redisName/redisDbNum`, ArkimeUtil.redactUrls(url));
         process.exit(1);
       }
 
@@ -68,7 +118,7 @@ class ArkimeDb {
     if (url.startsWith('redis-cluster://')) {
       const match = url.match(/(redis-cluster):\/\/(:([^@]+)@)?([^/]+)\/([0-9]+)(\/.+)?/);
       if (!match) {
-        console.log(`${section} - ERROR - can't parse redis-cluster url '%s' should be of form //[:redisPassword@]redisHost[:redisPort][,redisHostN[:redisPortN]]/redisDbNum`, url);
+        console.log(`${section} - ERROR - can't parse redis-cluster url '%s' should be of form //[:redisPassword@]redisHost[:redisPort][,redisHostN[:redisPortN]]/redisDbNum`, ArkimeUtil.redactUrls(url));
         process.exit(1);
       }
 
@@ -90,7 +140,7 @@ class ArkimeDb {
       return new Redis.Cluster(hosts, { redisOptions: options });
     }
 
-    console.log(`${section} - Unknown redis url '%s'`, url);
+    console.log(`${section} - Unknown redis url '%s'`, ArkimeUtil.redactUrls(url));
     process.exit(1);
   }
 
@@ -112,7 +162,7 @@ class ArkimeDb {
       }
 
       if (!es) {
-        console.log(`ERROR - No OpenSearch/Elasticsearch usersDbUrl defined but used in ${url}`);
+        console.log(`ERROR - No OpenSearch/Elasticsearch usersDbUrl defined but used in ${ArkimeUtil.redactUrls(url)}`);
         process.exit(1);
       }
 
@@ -144,14 +194,14 @@ class ArkimeDb {
     url = ArkimeUtil.sanitizeStr(url);
     // memcached://[user:pass@]server1[:11211],[user:pass@]server2[:11211],...
     if (url.startsWith('memcached://')) {
-      if (ArkimeConfig.debug > 0) {
+      if (ArkimeConfig.debug > 1) {
         console.log('MEMCACHED:', section, url);
       }
       const memjs = require('memjs');
       return memjs.Client.create(url.substring(12));
     }
 
-    console.log(`${section} - Unknown memcached url '%s'`, url);
+    console.log(`${section} - Unknown memcached url '%s'`, ArkimeUtil.redactUrls(url));
     process.exit(1);
   }
 
@@ -444,6 +494,9 @@ class ArkimeDb {
   // ----------------------------------------------------------------------------
   static #FIELD_RE = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/;
   static #OPS = new Set(['$in', '$nin', '$ne', '$exists', '$gt', '$gte', '$lt', '$lte', '$contains', '$icontains', '$prefix', '$wildcard', '$regex', '$cidr']);
+  // Matching text can take a long time for one value, a big value and a long pattern is seconds
+  static #SLOW_OPS = new Set(['$contains', '$icontains', '$wildcard', '$regex']);
+  static #USER_WHERE = Symbol('arkime user where');
   // SQLite matches every row with the same few patterns, a compiled pattern can be MBs
   static MAX_WHERE_REGEXES = 50;
   // A compiled pattern's memory grows with its compile time, so the cache is sized in compile ms
@@ -597,6 +650,42 @@ class ArkimeDb {
       props[last] = { ...props[last], ...mapping };
     }
     return properties;
+  }
+
+  /**
+   * Mark a where that was built from what a user typed, so how long it takes is up to them. The SQL backends
+   * give a search with one a time limit and only run a few at once, like they do one that matches text.
+   * It can go anywhere in a bigger where.
+   */
+  static userWhere (where) {
+    if (where) { Object.defineProperty(where, ArkimeDb.#USER_WHERE, { value: true, configurable: true }); }
+    return where;
+  }
+
+  static isUserWhere (where) {
+    return where?.[ArkimeDb.#USER_WHERE] === true;
+  }
+
+  static SearchSlots = SearchSlots;
+  static #users = new AsyncLocalStorage();
+
+  /**
+   * Run fn, and everything it starts, for a user, undefined for the app itself. Slow searches take turns by
+   * user, without auth everyone is anonymous so there is nobody to tell apart.
+   */
+  static asUser (userId, fn) {
+    return ArkimeDb.#users.run(userId === 'anonymous' ? undefined : userId, fn);
+  }
+
+  static currentUser () {
+    return ArkimeDb.#users.getStore();
+  }
+
+  /**
+   * Does this where operator match text, which needs the same limits as a userWhere
+   */
+  static isSlowOp (op) {
+    return ArkimeDb.#SLOW_OPS.has(op);
   }
 
   /**

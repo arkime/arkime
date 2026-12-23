@@ -1,4 +1,4 @@
-use Test::More tests => 148;
+use Test::More tests => 154;
 use Cwd;
 use IO::Socket::INET;
 use IO::Select;
@@ -356,6 +356,21 @@ viewerGet("/regressionTests/deleteAllNotifiers");
   my ($aclCron) = grep { $_->{key} eq $cronKey } @{viewerGetToken("/api/crons?arkimeRegressionUser=sac-notadmin", $notAdminToken)};
   is_deeply($aclCron->{notifier}, [$id3], "cron update stores a repeated notifier once");
   viewerDeleteToken("/api/cron/$cronKey?arkimeRegressionUser=sac-notadmin", $notAdminToken);
+
+# an id the database made can start with __, that isn't prototype pollution but __proto__ is
+  my $underId = "__v7fQAAAAAAAAAAAAAA";
+  $json = viewerPostToken("/api/hunt", "{$hunt,\"notifier\":[\"$underId\"],\"users\":1}", $token);
+  is($json->{i18n}, "api.hunts.usersMustBeString", "hunt notifier id starting with __ passes notifier check");
+  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=sac-notadmin", "{$hunt,\"notifier\":[\"$underId\"],\"users\":1}", $notAdminToken);
+  is($json->{i18n}, "api.hunts.notifierNotAllowed", "and still has to be one the user can see");
+  $json = viewerPostToken("/api/cron", "{$cron,\"notifier\":[\"$underId\"]}", $token);
+  ok($json->{success}, "cron with notifier id starting with __ created");
+  is_deeply($json->{query}->{notifier}, [$underId], "cron stores it");
+  viewerDeleteToken("/api/cron/$json->{query}->{key}", $token);
+  $json = viewerPostToken("/api/hunt", "{$hunt,\"notifier\":[\"__proto__\"],\"users\":1}", $token);
+  is($json->{text}, "Invalid value for notifier", "hunt notifier __proto__ rejected");
+  $json = viewerPostToken("/api/cron", "{$cron,\"notifier\":[\"$id3\",\"__proto__\"]}", $token);
+  is($json->{text}, "Invalid value for notifier", "cron notifier __proto__ rejected");
 
 # hunt list doesn't show notifier ids of hunts the user can't see the secrets of
   $json = viewerPostToken("/api/hunt", "{$hunt,\"notifier\":[\"$id1\",\"$id1\",\"$id1\"]}", $token);

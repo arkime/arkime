@@ -1,4 +1,4 @@
-use Test::More tests => 108;
+use Test::More tests => 109;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -412,3 +412,14 @@ my ($check) = @_;
     esGet("/_refresh");
     $json = viewerGet("/api/histories?userId=anonymous&api=sessions&sortField=timestamp&desc=true");
     is (length($json->{data}->[0]->{query}), 8192, "Reject: long query is recorded truncated");
+
+# A view's expression has no limit of its own
+    my $view = viewerPostToken("/api/view", to_json({name => "historylong", expression => "port == [" . ("53," x 5000) . "53]"}), $token);
+    nextSecond();
+    viewerGet("/api/sessions?date=-1&length=1&view=$view->{view}->{id}");
+    waitForNewestSessions(sub { defined $_[0]->{view} });
+    esGet("/_flush");
+    esGet("/_refresh");
+    $json = viewerGet("/api/histories?userId=anonymous&api=sessions&sortField=timestamp&desc=true");
+    is (length($json->{data}->[0]->{view}->{expression}), 8192, "Long view expression is recorded truncated");
+    viewerDeleteToken("/api/view/$view->{view}->{id}", $token);

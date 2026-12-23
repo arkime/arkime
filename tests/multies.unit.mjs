@@ -51,7 +51,7 @@ function freePort () {
 
 // Starts multies in front of two fake clusters, extra holds more [multi] settings.
 // Everything is on the returned object as it is made, so stopMulties can clean up a failed start
-async function startMulties (m, extra = []) {
+async function startMulties (m, extra = [], nodes = ports => `127.0.0.1:${ports[0]},prefix:a_,name:siteA;127.0.0.1:${ports[1]},prefix:b_,name:siteB`, nodeArgs = []) {
   m.out = ''; // multies' stdout + stderr
   m.clusters = await Promise.all([startFakeCluster(), startFakeCluster()]);
   const [a, b] = m.clusters.map(s => s.address().port);
@@ -66,12 +66,12 @@ async function startMulties (m, extra = []) {
     'multiES=true',
     'multiESHost=127.0.0.1',
     `multiESPort=${port}`,
-    `multiESNodes=127.0.0.1:${a},prefix:a_,name:siteA;127.0.0.1:${b},prefix:b_,name:siteB`,
+    `multiESNodes=${nodes([a, b])}`,
     ...extra,
     ''
   ].join('\n'));
 
-  m.multies = spawn(process.execPath, [path.join(VIEWER, 'multies.js'), '-c', ini, '-n', 'multi'], { cwd: VIEWER, stdio: ['ignore', 'pipe', 'pipe'] });
+  m.multies = spawn(process.execPath, [...nodeArgs, path.join(VIEWER, 'multies.js'), '-c', ini, '-n', 'multi'], { cwd: VIEWER, stdio: ['ignore', 'pipe', 'pipe'] });
   m.multies.stdout.on('data', (d) => { m.out += d; });
   m.multies.stderr.on('data', (d) => { m.out += d; });
   const started = Date.now();
@@ -179,5 +179,34 @@ describe('multies with multiESBasicAuth', () => {
     assert.equal((await post({}, TOO_LARGE)).status, 401);
     assert.equal((await post({ authorization: 'Basic ' + Buffer.from('user:wrong').toString('base64') }, TOO_LARGE)).status, 401);
     assert.equal((await post({ authorization }, TOO_LARGE)).status, 413);
+  });
+});
+
+describe('multies logs', () => {
+  const m = {};
+  let down, fast;
+
+  before(async () => {
+    down = await freePort();
+    // It looks for down nodes once a minute, make that twice a second
+    fast = fs.mkdtempSync(path.join(os.tmpdir(), 'multies-unit-'));
+    fs.writeFileSync(path.join(fast, 'fast.cjs'), 'const { setInterval: real } = global; global.setInterval = (fn, ms, ...args) => real(fn, Math.min(ms, 500), ...args);');
+    await startMulties(m, [], ([a, b]) => [
+      `http://bob:SECRET@MARK1@127.0.0.1:${a},prefix:a_,name:siteA`,
+      `bob:SECRET@MARK2@127.0.0.1:${b},prefix:b_,name:siteB,elasticsearchApiKey:SECRETMARK3`,
+      `127.0.0.1:${down},prefix:c_,name:siteC,elasticsearchBasicAuth:bob:SECRETMARK4`
+    ].join(';'), ['-r', path.join(fast, 'fast.cjs')]);
+  });
+  after(async () => {
+    await stopMulties(m);
+    fs.rmSync(fast, { recursive: true, force: true });
+  });
+
+  test('the nodes, one that is down too, without their passwords and api keys', async () => {
+    const started = Date.now();
+    while (!m.out.includes('is down at') && Date.now() - started < 10000) { await new Promise((resolve) => setTimeout(resolve, 50)); }
+    assert.match(m.out, new RegExp(`is down at +127.0.0.1:${down},prefix:c_,name:siteC`));
+    assert.match(m.out, /http:\/\/\*\*\*@127.0.0.1/);
+    assert.doesNotMatch(m.out, /MARK/);
   });
 });

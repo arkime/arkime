@@ -14,6 +14,7 @@ import { test, describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import nodeCrypto from 'node:crypto';
+import { inspect } from 'node:util';
 import zlib from 'node:zlib';
 
 const cjsRequire = createRequire(import.meta.url);
@@ -407,5 +408,53 @@ https://arkime.example/sessions?expression=huntId==1&stopTime=2&startTime=1`);
       assert.deepEqual(response, { errors: { pushover: 'Priority must be -2, -1, 0, 1, or 2' } });
       assert.equal(stub.requests.length, 0);
     });
+  });
+});
+
+describe('notifier.snmp', () => {
+  test('a datagram that is not snmp does not end the process', async () => {
+    const snmp = createRequire(cjsRequire.resolve('../common/notifier.snmp.js'))('net-snmp');
+    const { createSession } = snmp;
+    let session;
+    snmp.createSession = (...args) => { session = createSession.apply(snmp, args); return session; };
+    try {
+      const done = send(cjsRequire('../common/notifier.snmp.js').sendSnmpAlert, { host: '127.0.0.1', port: 9, community: 'public', version: '2c' }, 'message', undefined);
+      session.onMsg(Buffer.from('x')); // throws when nothing listens for the error
+      await done;
+    } finally {
+      snmp.createSession = createSession;
+    }
+  });
+});
+
+describe('saving a notifier', () => {
+  test('a failure is logged without its secrets', async () => {
+    const Notifier = cjsRequire('../common/notifier.js');
+    const User = cjsRequire('../common/user.js');
+    const { createNotifier, notifierTypes } = Notifier;
+    const { validateUserIds } = User;
+    User.validateUserIds = async () => ({ validUsers: [], invalidUsers: [] });
+    Notifier.notifierTypes = {};
+    notifme.init({ register: (type, info) => { Notifier.notifierTypes[type] = info; } });
+    const { log } = console;
+    // What the OpenSearch/Elasticsearch client throws, the request it sent and a message quoting it
+    Notifier.createNotifier = async () => {
+      throw Object.assign(new Error('mapper_parsing_exception: Preview of field\'s value: SECRETMARK'), {
+        statusCode: 400, meta: { body: { error: { type: 'mapper_parsing_exception' } }, meta: { request: { params: { body: 'SECRETMARK' } } } }
+      });
+    };
+    let out = '';
+    console.log = (...args) => { out += args.map(a => inspect(a, false, 50)).join(' '); };
+    try {
+      const body = { name: 'n', type: 'slack', fields: [{ name: 'slackWebhookUrl', value: 'https://hooks.invalid/SECRETMARK' }] };
+      const answer = await new Promise((resolve) => Notifier.apiCreateNotifier({ method: 'POST', body, user: { userId: 'u' } }, { json: resolve, serverError: (code, text) => resolve({ code, text }) }));
+      assert.deepEqual(answer, { code: 500, text: 'Error creating notifier' });
+    } finally {
+      console.log = log;
+      Object.assign(Notifier, { createNotifier, notifierTypes });
+      User.validateUserIds = validateUserIds;
+    }
+    assert.match(out, /createNotifier.*400 mapper_parsing_exception/);
+    assert.doesNotMatch(out, /SECRETMARK/);
   });
 });

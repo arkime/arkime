@@ -305,6 +305,16 @@ class Notifier {
   }
 
   /**
+   * @ignore
+   * What to log when saving fails. The db client's error has the request with the notifier's secrets in it,
+   * and OpenSearch/Elasticsearch's message can quote a field's value.
+   */
+  static #saveError (err) {
+    const esError = err?.meta?.body?.error;
+    return ArkimeUtil.sanitizeStr([err?.statusCode ?? err?.code, esError ? esError.type : err?.message].filter(v => v !== undefined).join(' '));
+  }
+
+  /**
    * @private
    *
    * Sends what validateNotifier refused. A shared check names its message in the
@@ -502,7 +512,7 @@ class Notifier {
         invalidUsers: users.invalidUsers
       });
     } catch (err) {
-      console.log(`ERROR - ${req.method} /api/notifier (createNotifier)`, util.inspect(err, false, 50));
+      console.log(`ERROR - ${req.method} /api/notifier (createNotifier)`, Notifier.#saveError(err));
       return res.serverError(500, 'Error creating notifier', 'api.notifiers.createFailed');
     }
   }
@@ -557,7 +567,7 @@ class Notifier {
         i18n: 'settings.notifiers.successUpdate'
       });
     } catch (err) {
-      console.log(`ERROR - ${req.method} /api/notifier/%s (updateNotifier)`, ArkimeUtil.sanitizeStr(req.params.id), util.inspect(err, false, 50));
+      console.log(`ERROR - ${req.method} /api/notifier/%s (updateNotifier)`, ArkimeUtil.sanitizeStr(req.params.id), Notifier.#saveError(err));
       return res.serverError(500, 'Error updating notifier', 'api.notifiers.updateFailed');
     }
   }

@@ -1322,7 +1322,8 @@ app.post('/get', function (req, res) {
       processQuery(req, query, cb);
     }, (err, results) => {
       if (err || req.timedout) {
-        console.log('Error', err || 'Timed out');
+        // Not err itself, a source's can have its request with the api key
+        console.log('Error', err ? err.message ?? err : 'Timed out');
         // Respond immediately so the capture client isn't left hanging until
         // the connect-timeout middleware kills the whole batch. If the timeout
         // already sent a response, headersSent guards against a double-send.
@@ -1773,7 +1774,7 @@ if (internals.webconfig) {
   app.get('/api/viewconfig', [ArkimeUtil.noCacheJson, ViewConfig.checkAccess, ViewConfig.checkTotp], ViewConfig.apiGetConfig);
 
   app.get('/api/banner', [ArkimeUtil.noCacheJson, isWiseUser], Banner.apiGetBanner);
-  app.put('/api/banner', [ArkimeUtil.noCacheJson, jsonParser, isWiseAdmin], Banner.apiUpdateBanner);
+  app.put('/api/banner', [ArkimeUtil.noCacheJson, jsonParser, isWiseAdmin, checkCookieToken], Banner.apiUpdateBanner);
   app.post('/api/banner/sync', [ArkimeUtil.noCacheJson, jsonParser, isWiseAdmin, checkCookieToken], Banner.apiSyncBanner);
 
   // ----------------------------------------------------------------------------
@@ -1902,6 +1903,10 @@ if (internals.webconfig) {
 
     const newFiles = new Set(); // two new sources may share a new file
     for (const section in config) {
+      // An ini file loads "splunk:x " as "splunk:x", so it would change a section it wasn't checked against
+      if (section !== section.trim()) {
+        return res.send({ success: false, text: `Section ${JSON.stringify(section)} can't start or end with a space` });
+      }
       const sectionType = section.split(':')[0];
       // hasOwn so a section named __proto__ doesn't find Object.prototype
       const configDef = Object.hasOwn(internals.configDefs, sectionType) ? internals.configDefs[sectionType] : undefined;
@@ -2078,9 +2083,10 @@ if (internals.webconfig) {
     config.wiseService ??= {};
     config.wiseService.updateTime = Math.max(Date.now(), +internals.updateTime + 1);
 
-    ArkimeConfig.replace(config);
+    const previous = ArkimeConfig.replace(config);
     ArkimeConfig.save((err) => {
       if (err) {
+        ArkimeConfig.replace(previous); // keep running with what is still in the file
         return res.send({ success: false, text: String(err.message ?? err) });
       } else {
         res.send({ success: true, text: 'Saved & Restarting' });

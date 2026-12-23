@@ -82,7 +82,7 @@ ArkimeConfig.loaded(() => {
   detectionsDocRe = new RegExp(`^/${esc(prefix)}detections_v1-(\\d\\dw\\d\\d)/(_doc|_update)/(\\1-[A-Za-z0-9_-]{22})$`);
   detectionsIndexRe = new RegExp(`^${esc(prefix)}detections_v1-(\\d\\dw\\d\\d)$`);
   // has the sensor passwords
-  if (Config.debug) {
+  if (Config.debug > 1) {
     console.log('sensors', sensors);
   }
 

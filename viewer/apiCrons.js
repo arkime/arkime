@@ -756,7 +756,7 @@ class CronAPIs {
   // --------------------------------------------------------------------------
   // Runs outside any request that started it, so a client going away can't stop it
   static processCronQueries () {
-    return Db.outsideRequest(() => CronAPIs.#processCronQueries());
+    return Db.asApp(() => CronAPIs.#processCronQueries());
   }
 
   static #processCronQueries () {

@@ -38,8 +38,15 @@ function sortList (sort) {
   });
 }
 
-async function search (coll, index, query, body) {
+// The where of a request. The other viewer's history and detections searches are what a user typed, which a
+// request can't say.
+function requestWhere (coll, body) {
   const where = ESConnection.decompile(body.query);
+  return coll.name === 'history' || coll.name === 'detections' ? ArkimeDb.userWhere(where) : where;
+}
+
+async function search (coll, index, query, body) {
+  const where = requestWhere(coll, body);
   const total = (count) => query.rest_total_hits_as_int === 'true' ? count : { value: count, relation: 'eq' };
 
   const aggs = body.aggregations ?? body.aggs;
@@ -122,7 +129,7 @@ async function answer (coll, op, id, query, bodyStr) {
   case 'search':
     return search(coll, index, query, body);
   case 'count':
-    return { count: await coll.count(ESConnection.decompile(body.query)) };
+    return { count: await coll.count(requestWhere(coll, body)) };
   case 'refresh':
     return {};
   case 'get': {

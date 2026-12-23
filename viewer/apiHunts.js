@@ -904,7 +904,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&startTime=${hunt.q
   // Kick off the process of running a hunt job. It runs outside any request that started it, and so does every
   // job it chains to, so a client going away can't stop it.
   static processHuntJobs () {
-    return Db.outsideRequest(() => HuntAPIs.#processHuntJobs());
+    return Db.asApp(() => HuntAPIs.#processHuntJobs());
   }
 
   static async #processHuntJobs () {

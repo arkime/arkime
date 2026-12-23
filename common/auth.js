@@ -71,6 +71,7 @@ class Auth {
 
     app.post('/api/login', bodyParser.urlencoded({ extended: true }));
     app.use(Auth.doAuth);
+    app.use((req, res, next) => ArkimeDb.asUser(req.user?.userId, next));
 
     if (Auth.#app && Auth.#authConfig?.trustProxy !== undefined) {
       Auth.#doTrustProxy();
@@ -577,7 +578,8 @@ class Auth {
 
     if (req.headers[Auth.#userNameHeader] === undefined) {
       if (ArkimeConfig.debug > 0) {
-        console.log(`AUTH: didn't find ${Auth.#userNameHeader} in the headers`, req.headers);
+        // Only the names, the values have cookies and with header+basic the password
+        console.log(`AUTH: didn't find ${Auth.#userNameHeader} in the headers`, Object.keys(req.headers).join(', '));
       }
       return done(null, false);
     }
@@ -1445,8 +1447,9 @@ class Auth {
       passportAuthOptionsExtra.session = false;
     }
 
-    // A portal request must never mint or attach a session either
-    if (portal) { passportAuthOptionsExtra.session = false; }
+    // A portal request must never mint or attach a session either. Nor does an s2s token, it is good
+    // for one path for a couple of minutes and a session is good for every path for a day.
+    if (portal || req.headers['x-arkime-auth'] !== undefined) { passportAuthOptionsExtra.session = false; }
 
     const strategies = portal ? ['s2s'] : Auth.#strategies;
 
@@ -2173,6 +2176,7 @@ module.exports = Auth;
 
 const User = require('../common/user');
 const ArkimeUtil = require('../common/arkimeUtil');
+const ArkimeDb = require('../common/arkimeDb');
 const ArkimeConfig = require('../common/arkimeConfig');
 
 ArkimeConfig.registerSettings({

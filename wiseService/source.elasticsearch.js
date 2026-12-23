@@ -48,7 +48,7 @@ class ElasticsearchSource extends WISESource {
         ssl: this.tlsOptions
       });
     } catch (err) {
-      console.log(this.section, 'ERROR - creating Elasticsearch client for new Elasticsearch source', err);
+      console.log(this.section, 'ERROR - creating Elasticsearch client for new Elasticsearch source', err.message);
       return;
     }
 

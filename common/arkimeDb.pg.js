@@ -92,7 +92,7 @@ class PGCollection extends ArkimeDb.Collection {
 
   async #query (sql, params) {
     await this.init();
-    return params?.[PATTERNS] ? patternQuery(this.#pool, sql, params) : this.#pool.query(sql, params);
+    return params?.[LIMITED] ? limitedQuery(this.#pool, sql, params) : this.#pool.query(sql, params);
   }
 
   // id COLLATE "C" can't use the primary key unless the database is C collated, so paging by it sorts
@@ -264,22 +264,20 @@ function jsonParam (value) {
 }
 
 // * and ? to a LIKE pattern, LIKE's own % _ and \ are literal
-function likePattern (c, params) {
-  params[PATTERNS] = true;
+function likePattern (c) {
   return String(c).replace(/[\\%_]/g, '\\$&').replace(/\*/g, '%').replace(/\?/g, '_');
 }
 
 // Postgres's regex engine only backtracks for a backreference, \digit. Lookarounds, (?flags), ***
 // directors and \m \M \y \Y \Z are Postgres only. Refusing them all keeps a where matching
-// what it does on the other dbs, and patternQuery bounds the rest.
+// what it does on the other dbs, and limitedQuery bounds the rest.
 const PG_ONLY_REGEX_RE = /^\*\*\*|(?<!\\)(?:\\\\)*(?:\\[\dmMyYZ]|\(\?(?!:))/;
-function regexPattern (c, params) {
+function regexPattern (c) {
   const pattern = String(c);
   if (PG_ONLY_REGEX_RE.test(pattern)) {
     throw new Error(`Invalid db where $regex '${pattern}', backreferences, lookarounds, (?flags) and Postgres only escapes aren't supported`);
   }
   ArkimeDb.regex(pattern);
-  params[PATTERNS] = true;
   return pattern;
 }
 
@@ -330,8 +328,8 @@ function compileOp (field, op, c, params, indexed, inet) {
     case '$contains': return `strpos(id, ${p(String(c))}) > 0`;
     case '$icontains': return `strpos(lower(id), lower(${p(String(c))})) > 0`;
     case '$prefix': return `left(id, length(${p(String(c))})) = $${params.length}`;
-    case '$wildcard': return `id LIKE ${p(likePattern(c, params))} ESCAPE '\\'`;
-    case '$regex': return `id ~ ('^(?:' || ${p(regexPattern(c, params))} || ')$')`;
+    case '$wildcard': return `id LIKE ${p(likePattern(c))} ESCAPE '\\'`;
+    case '$regex': return `id ~ ('^(?:' || ${p(regexPattern(c))} || ')$')`;
     }
   }
 
@@ -372,10 +370,10 @@ function compileOp (field, op, c, params, indexed, inet) {
     test = `jsonb_typeof(${value}) = 'string' AND left(${text}, length(${p(String(c))})) = $${params.length}`;
     break;
   case '$wildcard':
-    test = `jsonb_typeof(${value}) = 'string' AND ${text} LIKE ${p(likePattern(c, params))} ESCAPE '\\'`;
+    test = `jsonb_typeof(${value}) = 'string' AND ${text} LIKE ${p(likePattern(c))} ESCAPE '\\'`;
     break;
   case '$regex':
-    test = `jsonb_typeof(${value}) = 'string' AND ${text} ~ ('^(?:' || ${p(regexPattern(c, params))} || ')$')`;
+    test = `jsonb_typeof(${value}) = 'string' AND ${text} ~ ('^(?:' || ${p(regexPattern(c))} || ')$')`;
     break;
   case '$cidr':
     test = `jsonb_typeof(${value}) = 'string' AND ${inet}(${text}) <<= ${p(String(c))}::inet`;
@@ -393,6 +391,7 @@ function compileOp (field, op, c, params, indexed, inet) {
 // op compiles one field condition, so json and typed collections share the boolean structure
 function compile (where, params, op) {
   if (!where) { return 'TRUE'; }
+  if (ArkimeDb.isUserWhere(where)) { params[LIMITED] = true; }
   const parts = [];
   for (const [key, cond] of Object.entries(where)) {
     if (key === '$or') {
@@ -404,6 +403,7 @@ function compile (where, params, op) {
     } else {
       ArkimeDb.checkField(key);
       for (const [o, c] of ArkimeDb.condOps(cond)) {
+        if (ArkimeDb.isSlowOp(o)) { params[LIMITED] = true; }
         parts.push(op(key, o, c, params));
       }
     }
@@ -460,7 +460,7 @@ class PGTypedCollection extends ArkimeDb.Collection {
       const have = await this.#tableColumns();
       const missing = want.filter(([field]) => !have.has(field));
       if (missing.length) {
-        const client = await this.#pool.connect();
+        const client = await checkout(this.#pool);
         try {
           await client.query('BEGIN');
           await client.query("SET LOCAL lock_timeout = '10s'");
@@ -470,7 +470,7 @@ class PGTypedCollection extends ArkimeDb.Collection {
           await client.query('ROLLBACK');
           if (err.code !== '42701') { throw err; }
         } finally {
-          client.release();
+          giveBack(client);
         }
       }
       this.#columns = await this.#tableColumns();
@@ -505,7 +505,7 @@ class PGTypedCollection extends ArkimeDb.Collection {
 
   async #query (sql, params) {
     await this.init();
-    return params?.[PATTERNS] ? patternQuery(this.#pool, sql, params) : this.#pool.query(sql, params);
+    return params?.[LIMITED] ? limitedQuery(this.#pool, sql, params) : this.#pool.query(sql, params);
   }
 
   #cols (fields) {
@@ -736,10 +736,10 @@ function compileTypedOp (field, op, c, params, columns, inet) {
       if (isText) { test = `left(${col}, length(${p(String(c))})) = $${params.length}`; }
       break;
     case '$wildcard':
-      if (isText) { test = `${col} LIKE ${p(likePattern(c, params))} ESCAPE '\\'`; }
+      if (isText) { test = `${col} LIKE ${p(likePattern(c))} ESCAPE '\\'`; }
       break;
     case '$regex':
-      if (isText) { test = `${col} ~ ('^(?:' || ${p(regexPattern(c, params))} || ')$')`; }
+      if (isText) { test = `${col} ~ ('^(?:' || ${p(regexPattern(c))} || ')$')`; }
       break;
     case '$cidr':
       if (isText) { test = `${inet}(${col}) <<= ${p(String(c))}::inet`; }
@@ -766,14 +766,29 @@ function sslOptions (url, options) {
   }, 'Postgres');
 }
 
-// Set on a query's params when its where has a user's $regex or $wildcard pattern
-const PATTERNS = Symbol('patterns');
-const PATTERN_SLOTS = 2;
+// Set on a query's params when its where came from what a user typed or matches text
+const LIMITED = Symbol('limited');
+
+// The pool only listens for errors on idle clients, a server restart is an error event on a client that is
+// checked out too, and without a listener that ends the process. The query it was running fails either way.
+function ignoreError () {}
+
+async function checkout (pool) {
+  const client = await pool.connect();
+  client.on('error', ignoreError);
+  return client;
+}
+
+function giveBack (client, broken) {
+  client.off('error', ignoreError);
+  client.release(broken);
+}
+
 // A whole table a page at a time through a cursor, in one read only transaction so the pages are one snapshot
 async function * scanCursor (pool, sql, size) {
   // the rows fetched and the end test use the same size, a size that isn't one would never end
   const n = Math.max(1, parseInt(size, 10) || 10000);
-  const client = await pool.connect();
+  const client = await checkout(pool);
   let failed = true;
   try {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -788,31 +803,25 @@ async function * scanCursor (pool, sql, size) {
   } finally {
     if (failed) { await client.query('ROLLBACK').catch(() => {}); }
     // a client left mid transaction by an error or an abandoned scan isn't reused
-    client.release(failed);
+    giveBack(client, failed);
   }
 }
 
-const PATTERN_QUEUE = 100;
-const patternSlots = new WeakMap(); // pool -> { free, waiting }
+const limitedSlots = new WeakMap(); // pool -> SearchSlots
 
-// A user's pattern can run long, so each runs with postgresPatternTimeout and only a couple at a
+// A user's search can run long, so each runs with postgresPatternTimeout and only a couple at a
 // time per pool, the rest of the pool stays free for everything else
-async function patternQuery (pool, sql, params) {
-  let slots = patternSlots.get(pool);
+async function limitedQuery (pool, sql, params) {
+  let slots = limitedSlots.get(pool);
   if (!slots) {
-    slots = { free: PATTERN_SLOTS, waiting: [] };
-    patternSlots.set(pool, slots);
+    slots = new ArkimeDb.SearchSlots();
+    limitedSlots.set(pool, slots);
   }
-  if (slots.free > 0) {
-    slots.free--;
-  } else {
-    if (slots.waiting.length >= PATTERN_QUEUE) { throw new Error('Too many $regex/$wildcard searches running, try again'); }
-    await new Promise(resolve => slots.waiting.push(resolve));
-  }
+  const done = await slots.take();
 
   try {
     const timeout = parseInt(ArkimeConfig.get('postgresPatternTimeout', 60), 10) || 0;
-    const client = await pool.connect();
+    const client = await checkout(pool);
     let broken;
     try {
       await client.query('BEGIN');
@@ -824,11 +833,10 @@ async function patternQuery (pool, sql, params) {
       await client.query('ROLLBACK').catch((e) => { broken = e; });
       throw err;
     } finally {
-      client.release(broken);
+      giveBack(client, broken);
     }
   } finally {
-    const next = slots.waiting.shift();
-    if (next) { next(); } else { slots.free++; }
+    done();
   }
 }
 

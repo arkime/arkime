@@ -1317,7 +1317,7 @@ function remoteError (value) {
 
 // cluster urls can hold credentials, only logged in full at debug > 1
 function logUrl (url) {
-  return ArkimeConfig.debug > 1 ? url : ViewConfig.redactUrls(url);
+  return ArkimeConfig.debug > 1 ? url : ArkimeUtil.redactUrls(url);
 }
 
 // key of an issue within its cluster
