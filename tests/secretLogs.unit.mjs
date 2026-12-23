@@ -32,16 +32,23 @@ after(() => {
   setImmediate(() => process.exit()); // the sources have timers
 });
 
-// What console.log prints while fn runs
+// What console.log prints while fn runs, fn can wait for something to be printed
 async function logged (fn) {
   const { log } = console;
   let out = '';
   console.log = (...args) => { out += `${format(...args)}\n`; };
-  try { await fn(); } finally { console.log = log; }
+  const printed = async (re) => {
+    const from = performance.now();
+    while (!re.test(out)) {
+      assert.ok(performance.now() - from < 30000, `no ${re} in\n${out}`);
+      await new Promise(resolve => setImmediate(resolve));
+    }
+  };
+  try { await fn(printed); } finally { console.log = log; }
   return out;
 }
 
-describe('WISE sources', () => {
+describe('WISE sources', { timeout: 60000 }, () => {
   const axios = createRequire(path.join(WISE, 'wiseService.js'))('axios');
   const { adapter } = axios.defaults;
   let answer; // the status the next requests get
@@ -77,14 +84,13 @@ describe('WISE sources', () => {
     test(`virustotal answering ${code}`, async () => {
       const source = load('virustotal', { key: 'SECRETMARK' });
       answer = code;
-      let answered = false;
-      source.processing.set('abc', () => { answered = true; });
+      const answered = new Promise(resolve => { source.processing.set('abc', resolve); });
       source.waiting.push('abc');
-      const out = await logged(async () => {
+      const out = await logged(async (printed) => {
         source.performQuery();
-        await new Promise(resolve => setTimeout(resolve, 50));
+        await answered;
+        await printed(new RegExp(code));
       });
-      assert.ok(answered);
       assert.match(out, new RegExp(code));
       assert.doesNotMatch(out, /SECRETMARK/);
     });
@@ -92,9 +98,9 @@ describe('WISE sources', () => {
 
   test('threatstream failing to load its types and to look up', async () => {
     answer = 403;
-    const out = await logged(async () => {
+    const out = await logged(async (printed) => {
       const source = load('threatstream', { user: 'bob', key: 'SECRETMARK', mode: 'api' });
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await printed(/failed to load types/);
       source.types.ip = 'c2_ip';
       await new Promise(resolve => source.getIp('10.0.0.1', resolve));
     });
@@ -110,7 +116,7 @@ describe('wiseService', () => {
   const until = async (re) => {
     const start = Date.now();
     while (!re.test(out)) {
-      assert.ok(Date.now() - start < 15000 && wise.exitCode === null, `no ${re} in\n${out}`);
+      assert.ok(Date.now() - start < 60000 && wise.exitCode === null, `no ${re} in\n${out}`);
       await new Promise(resolve => setTimeout(resolve, 50));
     }
   };

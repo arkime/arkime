@@ -10,8 +10,9 @@ SQLite always runs. Set these to also run the other backends:
 A dbPlugins backend runs with its module and a url for it:
   ARKIME_TEST_DB_PLUGIN=capture/plugins/mysqldb/mysqldb.js ARKIME_TEST_DB_URL=mysql://user:pass@localhost/arkime
 */
-import { test, describe, before, after } from 'node:test';
+import { test, describe, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -29,6 +30,15 @@ ArkimeDb.REGEX_COMPILE_MS = Infinity;
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'arkimedb-unit-'));
 const run = Date.now().toString(36);
+
+// Waits for something that has to happen, gives up so a broken one can't hang the run
+async function until (check) {
+  const from = performance.now();
+  while (!await check()) {
+    assert.ok(performance.now() - from < 30000, `never happened: ${check}`);
+    await new Promise(resolve => setImmediate(resolve));
+  }
+}
 
 const backends = [
   { name: 'sqlite', url: `sqlite://${tmp}/unit.db` },
@@ -586,44 +596,56 @@ for (const backend of backends) {
         const { get } = ArkimeConfig;
         const rows = own.collection(`slow${run}`);
         const typed = own.collection(`slowtyped${run}`, { typed: true, fields: { t: 'keyword' } });
+        const { query } = own.pool.Client.prototype;
+        let running = 0;
+        let most = 0;
         try {
+          await rows.init();
           await typed.init();
-          for (let i = 0; i < 8; i++) { await rows.put(`${i}`, { v: { t: 'a'.repeat(900000) } }); }
-          await own.pool.query(`INSERT INTO ${backend.prefix}slowtyped${run} (id, t) SELECT i::text, repeat('a', 900000) FROM generate_series(1, 8) i`);
           ArkimeConfig.get = (key, d) => key === 'postgresPatternTimeout' ? 1 : get.call(ArkimeConfig, key, d);
-          const text = `b${'a'.repeat(8000)}`; // Postgres compares from the end
-          const terms = ArkimeDb.userWhere({ $or: Array.from({ length: 199 }, (v, i) => ({ 'v.t': `q${i}` })) });
+          // Every search takes longer than the limit however fast the machine is
+          own.pool.Client.prototype.query = function (sql, ...args) {
+            if (typeof sql !== 'string' || !/COUNT/.test(sql)) { return query.call(this, sql, ...args); }
+            most = Math.max(most, ++running);
+            return query.call(this, 'SELECT pg_sleep(30)').finally(() => { running--; });
+          };
+          const terms = ArkimeDb.userWhere({ $or: [{ 'v.t': 'a' }, { 'v.t': 'b' }] });
           const stopped = /statement timeout/;
-          const searches = [
-            assert.rejects(rows.count({ 'v.t': { $contains: text } }), stopped),
-            assert.rejects(rows.count({ 'v.t': { $icontains: text } }), stopped),
-            assert.rejects(typed.count({ t: { $contains: text } }), stopped),
+          await Promise.all([
+            assert.rejects(rows.count({ 'v.t': { $contains: 'a' } }), stopped),
+            assert.rejects(rows.count({ 'v.t': { $icontains: 'a' } }), stopped),
+            assert.rejects(typed.count({ t: { $contains: 'a' } }), stopped),
             assert.rejects(rows.count(terms), stopped),
             assert.rejects(rows.count(terms), stopped)
-          ];
-          await new Promise(resolve => setTimeout(resolve, 300));
-          assert.ok(own.pool.totalCount - own.pool.idleCount <= 2, `${own.pool.totalCount - own.pool.idleCount} connections in use`);
-          await Promise.all(searches);
+          ]);
+          assert.equal(most, 2, 'two at once');
         } finally {
+          own.pool.Client.prototype.query = query;
           ArkimeConfig.get = get;
           await own.pool.query(`DROP TABLE IF EXISTS ${backend.prefix}slow${run}, ${backend.prefix}slowtyped${run}`);
           await own.close();
         }
       });
 
-      test('pg survives a search and a scan losing their connection', async () => {
+      test('pg survives a search and a scan losing their connection', { timeout: 60000 }, async () => {
         const PGConnection = cjsRequire('../common/arkimeDb.pg.js');
         const own = new PGConnection(backend.url, { prefix: backend.prefix });
+        // Waits for the query to be there and for its connection to be gone
         const kill = async () => {
-          await new Promise(resolve => setTimeout(resolve, 100));
-          await conn.pool.query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE state <> 'idle' AND query ~ 'pg_sleep|arkime_scan' AND pid <> pg_backend_pid()");
+          const mine = "state <> 'idle' AND query ~ 'pg_sleep|arkime_scan' AND pid <> pg_backend_pid()";
+          let pids = [];
+          await until(async () => {
+            pids = (await conn.pool.query(`SELECT pid, pg_terminate_backend(pid) FROM pg_stat_activity WHERE ${mine}`)).rows.map(r => r.pid);
+            return pids.length;
+          });
+          await until(async () => !(await conn.pool.query('SELECT 1 FROM pg_stat_activity WHERE pid = ANY($1)', [pids])).rows.length);
         };
         try {
           const items = own.collection(`items${run}`);
           await items.init();
           const { query } = own.pool.Client.prototype;
           own.pool.Client.prototype.query = function (sql, ...args) {
-            return query.call(this, typeof sql === 'string' && /COUNT/.test(sql) ? 'SELECT pg_sleep(5)' : sql, ...(typeof sql === 'string' && /COUNT/.test(sql) ? [] : args));
+            return query.call(this, typeof sql === 'string' && /COUNT/.test(sql) ? 'SELECT pg_sleep(30)' : sql, ...(typeof sql === 'string' && /COUNT/.test(sql) ? [] : args));
           };
           try {
             await Promise.all([assert.rejects(items.count({ name: { $contains: 'a' } })), kill()]);
@@ -634,7 +656,6 @@ for (const backend of backends) {
           const scan = items.scan(1);
           await scan.next();
           await kill();
-          await new Promise(resolve => setTimeout(resolve, 200));
           await assert.rejects((async () => { while (!(await scan.next()).done); })());
           assert.equal(await items.count({ name: { $contains: 'alpha' } }), 1);
         } finally {
@@ -765,71 +786,118 @@ describe('detections searches', () => {
   });
 });
 
-describe('slow sqlite searches', () => {
-  const file = `${tmp}/slow.db`;
-  const slow = { t: { $wildcard: `*${'a'.repeat(4000)}b*c` } };
+// Nothing here depends on how fast a search or the machine is
+describe('sqlite search limits', { timeout: 60000 }, () => {
+  const workerThreads = cjsRequire('worker_threads');
+  const RealWorker = workerThreads.Worker;
   const { get } = ArkimeConfig;
-  let conn, coll;
+  const { now } = Date;
+  const typed = { t: { $wildcard: '*b*' } };
+  let conn, coll, workers;
+  let files = 0;
 
-  before(async () => {
-    ArkimeConfig.get = (key, d) => key === 'sqlitePatternTimeout' ? 1 : get.call(ArkimeConfig, key, d);
-    conn = ArkimeDb.connect(`sqlite://${file}`, { cluster: true, prefix: 'slow_' });
+  // Answers when the test says so
+  class FakeWorker extends EventEmitter {
+    asked = 0;
+    terminated = false;
+    constructor () { super(); workers.push(this); }
+    ref () {}
+    unref () {}
+    postMessage () { this.asked++; }
+    answer () { this.emit('message', { error: 'answered' }); }
+    terminate () {
+      this.terminated = true;
+      return new Promise(resolve => { this.ended = resolve; });
+    }
+  }
+
+  const as = (userId) => ArkimeDb.asUser(userId, () => coll.count(typed));
+
+  before(() => { ArkimeConfig.get = (key, d) => key === 'sqlitePatternTimeout' ? 1 : get.call(ArkimeConfig, key, d); });
+  after(() => { ArkimeConfig.get = get; });
+
+  beforeEach(async () => {
+    workers = [];
+    conn = ArkimeDb.connect(`sqlite://${tmp}/limits${files++}.db`, { cluster: true, prefix: 'limits_' });
     coll = conn.collection('rows');
-    for (let i = 0; i < 40; i++) { await coll.put(`${i}`, { t: 'a'.repeat(100000), n: i }); }
+    for (let i = 0; i < 5; i++) { await coll.put(`${i}`, { t: 'abc', n: i }); }
   });
 
-  after(async () => {
-    ArkimeConfig.get = get;
+  afterEach(async () => {
+    workerThreads.Worker = RealWorker;
+    Date.now = now;
+    workers.forEach(w => { w.terminate = async () => {}; });
     await conn.close();
   });
 
-  test('stop at the time limit and hold up nothing else', async () => {
-    let longest = 0;
-    let last = performance.now();
-    const timer = setInterval(() => {
-      longest = Math.max(longest, performance.now() - last);
-      last = performance.now();
-    }, 5);
-    try {
-      const start = Date.now();
-      const searches = [slow, slow].map(where => assert.rejects(coll.find({ where }), /took too long/));
-      assert.equal((await coll.find({ where: { n: 5 } })).total, 1);
-      assert.ok(Date.now() - start < 900, 'a plain search does not wait for them');
-      await Promise.all(searches);
-      assert.ok(longest < 500, `the event loop stopped for ${longest} ms`);
-      assert.equal((await coll.find({ where: { t: { $prefix: 'aaa' } }, size: 0 })).total, 40);
-      assert.equal(await coll.count({ t: { $contains: 'b' } }), 0, 'the workers still answer');
-    } finally {
-      clearInterval(timer);
-    }
-  });
-
-  test('one user does not hold up the others', async () => {
-    const as = (userId, where) => ArkimeDb.asUser(userId, () => coll.count(where));
-    const mallory = [slow, slow, slow].map(where => assert.rejects(as('mallory', where), /took too long/));
-    const start = Date.now();
-    assert.equal(await as('bob', { t: { $contains: 'b' } }), 0);
-    assert.ok(Date.now() - start < 900, `bob waited ${Date.now() - start} ms`);
-    await Promise.all(mallory);
-    assert.ok(Date.now() - start > 2500, 'mallory runs one at a time');
-  });
-
-  test('one stuck in a single match is dropped', async () => {
-    await coll.put('big', { t: 'a'.repeat(900000), n: 99 });
-    const start = Date.now();
-    await assert.rejects(coll.count({ $and: [{ n: 99 }, slow] }), /took too long/);
-    assert.ok(Date.now() - start < 3000, `took ${Date.now() - start} ms`);
-    await coll.delete('big');
-    assert.equal(await coll.count({ t: { $contains: 'b' } }), 0);
+  test('a search past its time limit is stopped by its worker, which still answers the next', async () => {
+    Date.now = () => now() - 60000; // the worker has its own clock, so its limit is already over
+    await assert.rejects(coll.count(typed), /took too long/);
+    Date.now = now;
+    assert.equal(await coll.count(typed), 5);
+    assert.equal((await coll.find({ where: { t: { $prefix: 'ab' } }, size: 0 })).total, 5);
   });
 
   test('an in memory db has the time limit too', async () => {
     const mem = ArkimeDb.connect('sqlite://:memory:', { cluster: true, prefix: 'mem_' });
     const rows = mem.collection('rows');
-    for (let i = 0; i < 40; i++) { await rows.put(`${i}`, { t: 'a'.repeat(100000) }); }
-    await assert.rejects(rows.count(slow), /took too long/);
-    assert.equal(await rows.count({ t: { $contains: 'a' } }), 40);
+    await rows.put('a', { t: 'abc' });
+    let clock = now();
+    Date.now = () => { clock += 60000; return clock; }; // a minute goes by between any two looks
+    await assert.rejects(rows.count(typed), /took too long/);
+    Date.now = now;
+    assert.equal(await rows.count(typed), 1);
     await mem.close();
+  });
+
+  test('typed searches run in workers and a plain one does not wait for them', async () => {
+    workerThreads.Worker = FakeWorker;
+    const searches = [1, 2, 3].map(() => assert.rejects(coll.count(typed), /answered/));
+    await until(() => workers.length === 2 && workers.every(w => w.asked === 1));
+    assert.equal((await coll.find({ where: { n: 3 } })).total, 1);
+    assert.equal(workers.length, 2, 'only two at once');
+    workers[0].answer();
+    await until(() => workers[0].asked === 2);
+    workers.forEach(w => w.answer());
+    await Promise.all(searches);
+  });
+
+  test('one user does not hold up the others', async () => {
+    workerThreads.Worker = FakeWorker;
+    const mallory = [1, 2].map(() => assert.rejects(as('mallory'), /answered/));
+    const bob = assert.rejects(as('bob'), /answered/);
+    await until(() => workers.length === 2 && workers.every(w => w.asked === 1));
+    workers[1].answer();
+    await bob;
+    assert.deepEqual(workers.map(w => w.asked), [1, 1], 'mallory runs one at a time');
+    workers[0].answer();
+    await until(() => workers[0].asked + workers[1].asked === 3);
+    workers.forEach(w => w.answer());
+    await Promise.all(mallory);
+  });
+
+  test('one stuck in a single match is dropped, its place is free once its worker ends', async (t) => {
+    workerThreads.Worker = FakeWorker;
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const stuck = assert.rejects(as('mallory'), /took too long/);
+    await until(() => workers[0]?.asked === 1);
+    t.mock.timers.tick(1999);
+    assert.equal(workers[0].terminated, false);
+    t.mock.timers.tick(1);
+    await stuck;
+    assert.equal(workers[0].terminated, true);
+
+    const next = assert.rejects(as('mallory'), /answered/);
+    const bob = assert.rejects(as('bob'), /answered/);
+    await until(() => workers[1]?.asked === 1);
+    workers[1].answer();
+    await bob;
+    assert.equal(workers[1].asked, 1, 'mallory waits for the stuck one');
+    workers[0].ended();
+    await until(() => workers[1].asked === 2);
+    workers[1].answer();
+    await next;
+    assert.equal(workers[0].asked, 1, 'the dropped worker is not used again');
   });
 });
 

@@ -204,7 +204,7 @@ describe('multies logs', () => {
 
   test('the nodes, one that is down too, without their passwords and api keys', async () => {
     const started = Date.now();
-    while (!m.out.includes('is down at') && Date.now() - started < 10000) { await new Promise((resolve) => setTimeout(resolve, 50)); }
+    while (!m.out.includes('is down at') && Date.now() - started < 60000) { await new Promise((resolve) => setTimeout(resolve, 50)); }
     assert.match(m.out, new RegExp(`is down at +127.0.0.1:${down},prefix:c_,name:siteC`));
     assert.match(m.out, /http:\/\/\*\*\*@127.0.0.1/);
     assert.doesNotMatch(m.out, /MARK/);

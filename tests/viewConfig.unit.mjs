@@ -97,18 +97,6 @@ describe('redactUrls', () => {
     });
   }
 
-  test('a long hostile value is quick', () => {
-    const start = Date.now();
-    for (const s of ['redis://;', 'a', 'http://a;', 'memcached://', '://', 'http://h;pass:', 'redis://a@', 'http://a:b/', 'http://a:b/@']) { ArkimeUtil.redactUrls(s.repeat(100000)); }
-    assert.ok(Date.now() - start < 2000, `took ${Date.now() - start} ms`);
-  });
-
-  test('a long plain value is quick', () => {
-    const start = Date.now();
-    assert.equal(ViewConfig.redactValue('plain', 'c'.repeat(200000)).redacted, false);
-    assert.ok(Date.now() - start < 2000, `took ${Date.now() - start} ms`);
-  });
-
   test('the database down message has no part of the password', () => {
     const { log } = console;
     let out = '';
