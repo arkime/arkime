@@ -29,14 +29,15 @@ What we measured, on real traffic (one sensor, 30.2M sessions over 114 days) and
 | Disk, 30.2M real sessions | 23.2 GB | 3.7 GB, about 1/6 |
 | Disk, 11M synthetic sessions | 9.2 GB | 1.6 GB, about 1/6 |
 | Bytes a session | 770-830 | 120-155 |
-| 69 system dashboards, first load | 29 s | 34 s |
-| 69 system dashboards, loaded again | 30 s | 14 s |
-| The same, with `arkstoreCacheMB=4096` | | 11 s |
+| 69 system dashboards, first load | 28 s | 33 s |
+| 69 system dashboards, each reloaded right away | 8 s | 12 s |
+| 69 system dashboards, reloaded after all the others | 30 s | 14 s |
 | Memory after searching | 9.8 GB | 2.2 GB |
 
-The dashboard times are the total for all 69, one after another, over every session of a 16 core, 28 GB machine that was
-capturing: 31.2M over 117 days, the range's end moving and new sessions arriving between loads. The first load is right
-after the viewer started, with Elasticsearch already running. Memory is anonymous memory, so not the page cache.
+The dashboard times are the total for all 69, over every session of a 16 core, 28 GB machine that was capturing: 31.2M over
+117 days, the range's end moving and new sessions arriving between loads. Elasticsearch had an 8 GB heap and its default
+request cache, 1% of the heap, which can't hold all 69 dashboards at once. It had been running for hours, so its first load
+isn't a cold start. arkstore had the default 2 GB of caches. Memory is anonymous memory, so not the page cache.
 
 * **Disk**: about a sixth of what OpenSearch/Elasticsearch uses for the same sessions. Each field is kept once, as
   dictionary codes under zstd, with no `_source` copy and no separate postings and doc values.
