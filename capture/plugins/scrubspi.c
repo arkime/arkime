@@ -29,6 +29,30 @@ LOCAL SS_t               ss[MAX_SS];
 
 
 /******************************************************************************/
+// The new value, or NULL if there is nothing to change. Packet strings can be invalid UTF-8, which
+// must never be given to a UTF-8 regex. If matching fails the whole value is replaced, not kept.
+LOCAL gchar *scrubspi_replace(const SS_t *s, const char *str)
+{
+    GError *error = NULL;
+    gchar  *valid = g_utf8_validate(str, -1, NULL) ? NULL : g_utf8_make_valid(str, -1);
+    gchar  *newstr = NULL;
+
+    if (valid)
+        str = valid;
+
+    if (g_regex_match_full(s->search, str, -1, 0, 0, NULL, &error))
+        newstr = g_regex_replace(s->search, str, -1, 0, s->replace, 0, &error);
+
+    if (error) {
+        LOG_RATE(60, "ERROR - scrubspi match failed, replacing the whole value: %s", error->message);
+        g_error_free(error);
+        g_free(newstr);
+        newstr = g_strdup(s->replace);
+    }
+    g_free(valid);
+    return newstr;
+}
+/******************************************************************************/
 LOCAL void scrubspi_plugin_save(ArkimeSession_t *session, int UNUSED(final))
 {
     int                          s;
@@ -45,7 +69,7 @@ LOCAL void scrubspi_plugin_save(ArkimeSession_t *session, int UNUSED(final))
         const ArkimeFieldInfo_t *field = config.fields[pos];
         switch (field->type) {
         case ARKIME_FIELD_TYPE_STR:
-            newstr = g_regex_replace(ss[s].search, session->fields[pos]->str, -1, 0, ss[s].replace, 0, NULL);
+            newstr = scrubspi_replace(&ss[s], session->fields[pos]->str);
             if (newstr) {
                 g_free(session->fields[pos]->str);
                 session->fields[pos]->str = newstr;
@@ -53,7 +77,7 @@ LOCAL void scrubspi_plugin_save(ArkimeSession_t *session, int UNUSED(final))
             break;
         case ARKIME_FIELD_TYPE_STR_ARRAY:
             for (i = 0; i < session->fields[pos]->sarray->len; i++) {
-                newstr = g_regex_replace(ss[s].search, g_ptr_array_index(session->fields[pos]->sarray, i), -1, 0, ss[s].replace, 0, NULL);
+                newstr = scrubspi_replace(&ss[s], g_ptr_array_index(session->fields[pos]->sarray, i));
                 if (newstr) {
                     g_free(g_ptr_array_index(session->fields[pos]->sarray, i));
                     g_ptr_array_index(session->fields[pos]->sarray, i) = newstr;
@@ -63,7 +87,7 @@ LOCAL void scrubspi_plugin_save(ArkimeSession_t *session, int UNUSED(final))
         case ARKIME_FIELD_TYPE_STR_HASH:
             shash = session->fields[pos]->shash;
             HASH_FORALL2(s_, *shash, hstring) {
-                newstr = g_regex_replace(ss[s].search, hstring->str, -1, 0, ss[s].replace, 0, NULL);
+                newstr = scrubspi_replace(&ss[s], hstring->str);
                 if (newstr) {
                     g_free(hstring->str);
                     hstring->str = newstr;
@@ -79,7 +103,7 @@ LOCAL void scrubspi_plugin_save(ArkimeSession_t *session, int UNUSED(final))
 
             g_hash_table_iter_init(&iter, session->fields[pos]->ghash);
             while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
-                newstr = g_regex_replace(ss[s].search, ikey, -1, 0, ss[s].replace, 0, NULL);
+                newstr = scrubspi_replace(&ss[s], ikey);
                 if (!newstr)
                     newstr = g_strdup(ikey);
                 g_hash_table_add(ghash, newstr);

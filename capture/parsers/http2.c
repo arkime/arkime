@@ -17,6 +17,9 @@
 #define MAX_URL_LENGTH 4096
 #define MAX_HTTP2_SIZE 20000
 #define MAX_STREAMS 16
+// Limits on the decompressed headers recorded from one packet
+#define MAX_PACKET_HEADERS      1024
+#define MAX_PACKET_HEADER_BYTES 0x40000
 
 typedef struct {
     uint32_t                 id;
@@ -58,6 +61,14 @@ typedef struct {
     uint32_t                 dataStreamId[2];
     int                      which;
     uint32_t                 reqNum;
+
+    // Headers seen in the current packet, HPACK lets a few bytes stand for a large header
+    uint32_t                 headerCount;
+    uint32_t                 headerBytes;
+    // The last :path parsed for each side, parsing the same one again adds nothing
+    char                    *lastPath[2];
+    uint32_t                 lastPathLen[2];
+    uint16_t                 lastPathSegments[2];
 
     int                      numStreams;
     HTTP2Stream_t            streams[MAX_STREAMS];
@@ -210,6 +221,22 @@ LOCAL void http2_block_events(ArkimeSession_t *session, HTTP2Info_t *http2, HTTP
     }
 }
 /******************************************************************************/
+LOCAL void http2_parse_path(ArkimeSession_t *session, HTTP2Info_t *http2, int which, char *path, uint32_t len)
+{
+    // A mid save clears the fields, so segments has to match too
+    if (http2->lastPath[which] && http2->lastPathLen[which] == len &&
+        http2->lastPathSegments[which] == session->segments &&
+        memcmp(http2->lastPath[which], path, len) == 0) {
+        return;
+    }
+
+    g_free(http2->lastPath[which]);
+    http2->lastPath[which] = g_memdup(path, len);
+    http2->lastPathLen[which] = len;
+    http2->lastPathSegments[which] = session->segments;
+    http_common_parse_url(session, path, len);
+}
+/******************************************************************************/
 LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2, int which, uint8_t flags, uint32_t streamId, uint8_t *in, int inlen, gboolean events)
 {
     int spos = http2_spos_get(http2, streamId, TRUE);
@@ -228,8 +255,6 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
         nghttp2_hd_inflate_new(&http2->hd_inflater[which]);
 
     int final = flags & NGHTTP2_FLAG_END_HEADERS;
-    int headerCount = 0;
-    size_t headerBytes = 0;
 
     // :authority and :path can arrive in either order, buffer the path and
     // combine once the fragment is done
@@ -260,9 +285,9 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
         inlen -= rv;
 
         if ((inflate_flags & NGHTTP2_HD_INFLATE_EMIT) && !overBudget) {
-            headerCount++;
-            headerBytes += nv.namelen + nv.valuelen;
-            if (headerCount > 256 || headerBytes > 65536) {
+            http2->headerCount++;
+            http2->headerBytes += nv.namelen + nv.valuelen;
+            if (http2->headerCount > MAX_PACKET_HEADERS || http2->headerBytes > MAX_PACKET_HEADER_BYTES) {
                 // Stop recording, but keep inflating
                 arkime_session_add_tag(session, "http2:hpack-budget-exceeded");
                 overBudget = TRUE;
@@ -296,7 +321,7 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
                             stream->authority[i] = g_ascii_tolower(nv.value[i]);
                     }
                 } else if (nv.namelen == 5 && memcmp(nv.name, ":path", 5) == 0) {
-                    http_common_parse_url(session, (char *)nv.value, nv.valuelen);
+                    http2_parse_path(session, http2, which, (char *)nv.value, nv.valuelen);
                     isRes = 0;
                     if (stream && events && !stream->blockPath) {
                         stream->blockSide = 1;
@@ -610,6 +635,9 @@ LOCAL int http2_parse(ArkimeSession_t *session, void *uw, const uint8_t *data, i
 {
     HTTP2Info_t            *http2          = uw;
 
+    http2->headerCount = 0;
+    http2->headerBytes = 0;
+
 #ifdef HTTPDEBUG
     LOG("HTTPDEBUG which: %d used: %d len: %d", which, http2->used[which], len);
 #endif
@@ -674,6 +702,8 @@ LOCAL void http2_free(ArkimeSession_t UNUSED(*session), void *uw)
     if (http2->hd_inflater[1]) {
         nghttp2_hd_inflate_del(http2->hd_inflater[1]);
     }
+    g_free(http2->lastPath[0]);
+    g_free(http2->lastPath[1]);
     for (int i = 0; i < http2->numStreams; i++) {
         g_free(http2->streams[i].blockPath);
         http_common_multipart_free(http2->streams[i].multipart[0]);

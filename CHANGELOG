@@ -801,6 +801,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4574 Fix capture reading a field's type2 as its type, which logged a kind mismatch warning for dbTimestamp
   - #4590 TLS HelloRetryRequest hardening
   - #4628 Fix capture exiting with "Not a field object" or mixing up fields when WISE sends a new count:true field with many replies, and exit with a message saying so when there are too many fields
+  - #4640 IP fragment, HTTP/2, DNS and scrubspi hardening
+  - #4640 Sessions with a very large number of values in a field, like users or tags, no longer repeat all of them in each later part of the session
 ## ESProxy
   - #4636 esProxy request checking hardening
 ## Viewer

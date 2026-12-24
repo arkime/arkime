@@ -122,6 +122,7 @@ typedef struct arkimefrags_t {
     uint32_t               held;        // packets from the wire held in packets and dups, this datagram's share of fragsPackets
     uint16_t               dupCount;
     char                   haveNoFlags;
+    char                   tooMany;     // hit ARKIME_FRAG_MAX_PER_DATAGRAM, only waiting for the start
 } ArkimeFrags_t;
 
 typedef struct {
@@ -742,11 +743,12 @@ LOCAL void *arkime_packet_thread(void *threadp)
 }
 #endif
 /******************************************************************************/
-LOCAL void arkime_packet_frags_free(ArkimeFrags_t *const frags)
+LOCAL void arkime_packet_frags_free_packets(ArkimeFrags_t *const frags)
 {
     ArkimePacket_t *packet;
 
     fragsPackets -= frags->held;
+    frags->held = 0;
     while (DLL_POP_HEAD(packet_, &frags->packets, packet)) {
         arkime_packet_free(packet);
     }
@@ -754,6 +756,12 @@ LOCAL void arkime_packet_frags_free(ArkimeFrags_t *const frags)
         frags->dups = packet->packet_next;
         arkime_packet_free(packet);
     }
+    frags->dupCount = 0;
+}
+/******************************************************************************/
+LOCAL void arkime_packet_frags_free(ArkimeFrags_t *const frags)
+{
+    arkime_packet_frags_free_packets(frags);
     HASH_REMOVE(fragh_, fragsHash, frags);
     DLL_REMOVE(fragl_, &fragsList, frags);
     ARKIME_TYPE_FREE(ArkimeFrags_t, frags);
@@ -966,6 +974,11 @@ LOCAL gboolean arkime_packet_frags_process(ArkimePacket_t *const packet, int v6,
         DLL_MOVE_TAIL(fragl_, &fragsList, frags);
     }
 
+    if (frags->tooMany && ip_off != 0) {
+        arkime_packet_free(packet);
+        return FALSE;
+    }
+
     uint16_t fip_off;
     int      fmore;
 
@@ -1019,18 +1032,22 @@ LOCAL gboolean arkime_packet_frags_process(ArkimePacket_t *const packet, int v6,
     frags->held += held;
     fragsPackets += held;
 
-    if (DLL_COUNT(packet_, &frags->packets) > ARKIME_FRAG_MAX_PER_DATAGRAM) {
+    // Once there are too many fragments stop waiting. Something is around an inner datagram, so
+    // give up on it and keep that, for an outermost one process what there is from the start.
+    const gboolean outermost = (frags->key[0] >> 4) <= 1;
+    const gboolean tooMany = frags->tooMany || DLL_COUNT(packet_, &frags->packets) > ARKIME_FRAG_MAX_PER_DATAGRAM;
+    if (tooMany && !outermost) {
         arkime_packet_frags_give_up(frags, giveUp);
         return FALSE;
     }
 
     // Don't bother checking until we get a packet with no flags
-    if (!frags->haveNoFlags) {
+    if (!frags->haveNoFlags && !tooMany) {
         return FALSE;
     }
 
     // The list is in offset order, look for a hole before where the datagram ends
-    const int payloadLen = frags->dataEnd;
+    int payloadLen = frags->haveNoFlags ? (int)frags->dataEnd : INT_MAX;
     int covered = 0;
     DLL_FOREACH(packet_, &frags->packets, fpacket) {
         arkime_packet_frag_info(fpacket, v6, &fip_off, &fmore);
@@ -1041,8 +1058,22 @@ LOCAL gboolean arkime_packet_frags_process(ArkimePacket_t *const packet, int v6,
             break;
     }
     // We have a hole
+    gboolean partial = FALSE;
     if (covered < payloadLen) {
-        return FALSE;
+        if (!tooMany) {
+            return FALSE;
+        }
+
+        // Don't have the start of the datagram yet, keep waiting for it but not holding the rest
+        if (covered == 0) {
+            arkime_packet_frags_free_packets(frags);
+            frags->tooMany = 1;
+            return FALSE;
+        }
+
+        droppedFrags++;
+        payloadLen = covered;
+        partial = TRUE;
     }
 
     // Like hosts the ip header, for ip6 everything before the fragment header, comes from the
@@ -1052,10 +1083,16 @@ LOCAL gboolean arkime_packet_frags_process(ArkimePacket_t *const packet, int v6,
     const int ipHdrLen = (v6 ? first->payloadOffset - 8 : first->payloadOffset) - first->ipOffset;
     const int hdrLen = packet->ipOffset + ipHdrLen;
 
-    // Packet is too large, hacker
     if (payloadLen + hdrLen > ARKIME_PACKET_MAX_LEN) {
-        arkime_packet_frags_give_up(frags, giveUp);
-        return FALSE;
+        // The ip datagram itself is too large, hacker. The ip6 length doesn't include the ip6 header.
+        if (payloadLen + ipHdrLen - (v6 ? (int)sizeof(struct ip6_hdr) : 0) > IP_MAXPACKET) {
+            arkime_packet_frags_give_up(frags, giveUp);
+            return FALSE;
+        }
+
+        // A valid ip datagram can be too large once the headers before it are included, leave off the end
+        payloadLen = ARKIME_PACKET_MAX_LEN - hdrLen;
+        partial = TRUE;
     }
 
     // Now alloc the full packet. packet->pktlen is left alone until packet is copied below,
@@ -1093,6 +1130,14 @@ LOCAL gboolean arkime_packet_frags_process(ArkimePacket_t *const packet, int v6,
         const int from = MAX(fstart, covered);
         memcpy(pkt + hdrLen + from, fpacket->pkt + fpacket->payloadOffset + (from - fstart), fend - from);
         covered = fend;
+    }
+
+    // The udp length has to match what we have or it will be treated as corrupt
+    const uint8_t upper = v6 ? first->pkt[first->payloadOffset - 8] : ((struct ip *)(first->pkt + first->ipOffset))->ip_p;
+    if (partial && upper == IPPROTO_UDP && payloadLen >= (int)sizeof(struct udphdr)) {
+        struct udphdr *const udphdr = (struct udphdr *)(pkt + hdrLen);
+        if (ntohs(udphdr->uh_ulen) > payloadLen)
+            udphdr->uh_ulen = htons(payloadLen);
     }
 
     // The reassembled packet is what gets parsed, the packets it was made from are what

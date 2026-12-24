@@ -1264,7 +1264,8 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
         if (flags & (ARKIME_FIELD_FLAG_DISABLED | ARKIME_FIELD_FLAG_NOSAVE))
             continue;
 
-        const int freeField = final || ((flags & ARKIME_FIELD_FLAG_LINKED_SESSIONS) == 0);
+        // A linked field over the limit would cause another mid save with every new value, so don't keep it
+        const int freeField = final || ((flags & ARKIME_FIELD_FLAG_LINKED_SESSIONS) == 0) || session->fields[pos]->jsonSize > ARKIME_FIELD_MAX_JSON_SIZE;
 
         if (inGroupNum != fieldInfo->dbGroupNum) {
             if (inGroupNum != 0) {

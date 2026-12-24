@@ -378,6 +378,8 @@ enum ArkimeRotate {
 
 #define ARKIME_FIELD_NOT_FOUND  -1
 #define ARKIME_FIELDS_MAX 1536
+// A field with more json than this causes a mid save
+#define ARKIME_FIELD_MAX_JSON_SIZE 20000
 
 typedef struct arkime_config {
     gboolean  quitting;

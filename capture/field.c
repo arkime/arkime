@@ -37,13 +37,11 @@ GHashTable *groupName2Num;
 
 int16_t fieldOpsRemap[ARKIME_FIELDS_MAX][ARKIME_FIELDS_MAX];
 
-#define FIELD_MAX_JSON_SIZE 20000
-
 /******************************************************************************/
 #define JSON_SIZE_INCR(incr) \
     do { \
         field->jsonSize += (incr); \
-        if (field->jsonSize > FIELD_MAX_JSON_SIZE) \
+        if (field->jsonSize > ARKIME_FIELD_MAX_JSON_SIZE) \
             session->midSave = 1; \
     } while (0)
 
