@@ -141,6 +141,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4580 Rules files raise a detection with detect:, scripts with detect, and scripts have new DNS, TLS, TCP SYN and session events, the http events include HTTP/2
   - #4581 Turn a detection rule off, back on, or change its severity and category without editing the ruleset it came from, in /opt/arkime/etc/detections.tuning.yml (detectionsTuning), reloaded when it changes
   - #4580 Sigma rules can use the Zeek, dns, proxy, webserver and firewall log sources, [sigma-fields] maps more fields
+  - #4632 Detections from Sigma rules have the rule's author at the end of the message, as the SigmaHQ rules' license requires
   - #4580 Rules files and Sigma rules can use system ip shortcuts, like ip.dst == $internal or dst_ip|expand: '%internal%', a changed shortcut is used within 5 minutes without a restart
   - #4580 Rules on ip.src, ip.dst, port.src or port.dst only run for sessions that could match, so thousands of them stay fast
   - #4580 Rules that use the same shortcut or ip list share one copy, using less memory

@@ -276,8 +276,8 @@ my %dets = map { $_->{body}->{rule}->{id} => $_->{body} } @{$out->{detections}};
 eq_or_diff([sort keys %dets], ["${sigmaId}1", "${sigmaId}2"], "sigma: zeek http and proxy rules");
 $det = $dets{"${sigmaId}1"};
 eq_or_diff([$det->{rule}->{name}, $det->{event}->{severity}, $det->{rule}->{ruleset}, $det->{message}, $det->{threat}->{technique}->{id}, $det->{rule}->{reference}],
-           ["Curl web request", 1, "sigma", "A web request made with curl, a common download tool", ["T1105"], "https://example.com/curl"],
-           "sigma: title, level, description, tags and references");
+           ["Curl web request", 1, "sigma", "A web request made with curl, a common download tool (author: Test Author (Example), Second, Author)", ["T1105"], "https://example.com/curl"],
+           "sigma: title, level, description, author, tags and references");
 is($dets{"${sigmaId}2"}->{event}->{severity}, 3, "sigma: 1 of and not");
 
 $out = runCapture("test", $sigma, "pcap/dns-udp.pcap");

@@ -6,6 +6,7 @@ title: Curl web request
 id: 5f1c0a52-7d0b-4b2e-9c39-1d6a0f0b1a01
 status: test
 description: A web request made with curl; a common download tool
+author: Test Author (Example), Second; Author
 references:
     - https://example.com/curl
 tags:

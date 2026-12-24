@@ -2470,7 +2470,19 @@ LOCAL YamlNode_t *arkime_sigma_convert(const char *filename, YamlNode_t *doc, ch
     }
 
     const char *description = arkime_rules_parser_get_value(doc, "description");
-    arkime_sigma_node(detect, "message", arkime_sigma_clean(description ? description : title, 1000));
+    char *message = arkime_sigma_clean(description ? description : title, 1000);
+    // The Detection Rule License wants the author kept in messages about a match
+    const char *author = arkime_rules_parser_get_value(doc, "author");
+    if (author) {
+        char *cleanAuthor = arkime_sigma_clean(author, 300);
+        if (*cleanAuthor) {
+            char *withAuthor = g_strdup_printf("%s (author: %s)", message, cleanAuthor);
+            g_free(message);
+            message = withAuthor;
+        }
+        g_free(cleanAuthor);
+    }
+    arkime_sigma_node(detect, "message", message);
 
     // For tuning to match on
     if (level)
