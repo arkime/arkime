@@ -136,7 +136,7 @@ ArkimeConfig.loaded(() => {
   }
   internals.httpsAgent = new https.Agent({ keepAlive: true, keepAliveMsecs: 20000, maxSockets: 50, maxFreeSockets: 25, rejectUnauthorized: !ArkimeConfig.insecure });
   internals.isLocalViewRegExp = Config.get('isLocalViewRegExp') ? new RE2(Config.get('isLocalViewRegExp')) : undefined;
-  internals.allowUploads = !!Config.get('uploadCommand');
+  internals.allowUploads = !!Config.uploadCommand();
   internals.uploadRoles = Config.getArray('uploadRoles', 'arkimeUser');
   internals.detectionsTriageRoles = Config.getArray('detectionsTriageRoles', 'arkimeAdmin');
   internals.detectionsCreateRoles = Config.getArray('detectionsCreateRoles', 'arkimeAdmin');

@@ -108,6 +108,18 @@ class Config {
   static getBool = ArkimeConfig.getBool;
 
   // ----------------------------------------------------------------------------
+  // The command to run for an upload, undefined when uploads are disabled.
+  // false or not set disables, true uses the default, anything else is the command
+  static uploadCommand () {
+    const command = Config.get('uploadCommand');
+    if (command === true) {
+      // {CONFIG} is quoted since it can be a url with an & in it
+      return `${version.config_prefix}/bin/capture --copy -n {NODE} -r {TMPFILE} -c '{CONFIG}' {TAGS}`;
+    }
+    return command || undefined;
+  }
+
+  // ----------------------------------------------------------------------------
   // Return an array split on separator, remove leading/trailing spaces, remove empty elements
   static getArray = ArkimeConfig.getArray;
 
