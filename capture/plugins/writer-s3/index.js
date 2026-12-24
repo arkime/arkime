@@ -437,10 +437,19 @@ async function s3Expire (expireDays) {
         }
       }
 
-      // A full page of files that are never expired would hide the ones after it
+      // A full page of files that are never expired would hide the ones after it. This is
+      // search_after as a query, since not every database we support has search_after.
       if (onlySkipped) {
-        delete query.from;
-        query.search_after = hits[hits.length - 1].sort;
+        const last = hits[hits.length - 1]._source;
+        query.query.bool.filter = {
+          bool: {
+            should: [
+              { range: { first: { gt: last.first } } },
+              { bool: { must: [{ term: { first: last.first } }, { range: { name: { gt: last.name } } }] } }
+            ],
+            minimum_should_match: 1
+          }
+        };
       }
     } while (onlySkipped);
   } catch (err) {
