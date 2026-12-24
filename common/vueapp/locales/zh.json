@@ -1533,7 +1533,21 @@
       "cache-dictionaries": "字典",
       "cacheHelp-dictionaries": "跨段合并的每个字段的值，用于统计排名靠前的值。",
       "cache-filters": "过滤器",
-      "cacheHelp-filters": "最近查询的每个部分所匹配的会话。"
+      "cacheHelp-filters": "最近查询的每个部分所匹配的会话。",
+      "wal": "预写日志 (WAL)",
+      "unused": "未使用空间",
+      "file": "文件",
+      "database": "数据库",
+      "version": "SQLite 版本",
+      "journalMode": "日志模式",
+      "pageSize": "页大小",
+      "pages": "页数",
+      "modified": "最后写入",
+      "tables": "表",
+      "noTables": "无法统计表，请查看查看器的日志。",
+      "tablesAt": "表的统计时间为 {date}。",
+      "db-cluster": "集群",
+      "db-users": "用户"
     },
     "dbQueries": {
       "noResults": "没有正在运行的查询",

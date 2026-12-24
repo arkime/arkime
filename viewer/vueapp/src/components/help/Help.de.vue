@@ -1610,7 +1610,7 @@ SPDX-License-Identifier: Apache-2.0
         </dl>
         <h6>
           <v-icon icon="mdi-database" />&nbsp;
-          Arkstore, ClickHouse &amp; PostgreSQL
+          Arkstore, ClickHouse, PostgreSQL &amp; SQLite
         </h6>
         <p>
           Wenn Sitzungen in arkstore gespeichert werden, zeigt die Registerkarte „AS-Statistiken“ dessen Größe auf der Festplatte, Speicher und Suchen des Viewers sowie,
@@ -1623,6 +1623,10 @@ SPDX-License-Identifier: Apache-2.0
           Größe, Zeilen und Speicher jeder Partition. Wenn die Cluster- oder Benutzerdatenbank PostgreSQL ist, zeigen die Registerkarten „PG-Abfragen“ und „PG-Tabellen“
           dasselbe für deren Abfragen und Tabellen.
           Ein <code>dbAdmin</code> kann eine Abfrage abbrechen, eine Partition optimieren oder löschen (mit der Berechtigung zur Datenentfernung) und für eine Tabelle ein Vacuum ausführen.
+        </p>
+        <p>
+          Wenn die Cluster- oder Benutzerdatenbank SQLite ist, zeigt die Registerkarte „SQLite“ die Größe jeder Datei, den freien Platz auf ihrer Festplatte sowie
+          Zeilen und Größe jeder Tabelle. Die Tabellen werden höchstens einmal pro Minute gezählt, bei einer großen Datenbank seltener.
         </p>
       </div>
 

@@ -6,6 +6,7 @@
  */
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 const workerThreads = require('worker_threads');
 const ArkimeDb = require('./arkimeDb');
@@ -14,6 +15,10 @@ const ArkimeConfig = require('./arkimeConfig');
 // deleteWhere deletes this many rows a statement, so a big expiry neither holds the write lock that
 // capture and the other viewers wait on nor blocks the event loop for long
 const DELETE_BATCH = 5000;
+// Counting the tables' rows and bytes reads the whole file, so the Stats page reuses a count for this long, or
+// for this many times what it took to make when that is longer
+const TABLES_MS = 60 * 1000;
+const TABLES_TIMES = 20;
 // The prepared statements a collection keeps
 const STMT_CACHE = 200;
 
@@ -470,6 +475,9 @@ class SQLiteConnection {
   #shared;
   #collections = new Map();
   #readOnly;
+  #adminKey;
+  #tables = { until: 0 }; // the last count of the tables, or the running one
+  #tablesSearcher;
 
   /**
    * @param {string} url - sqlite:///path/to/file
@@ -556,8 +564,79 @@ class SQLiteConnection {
     return this.db.prepare('SELECT sqlite_version() AS v').get().v;
   }
 
+  // --------------------------------------------------------------------------
+  // Admin: the Stats page's SQLite tab. There are no other clients whose queries it could list, and one tab
+  // shows every SQLite file the viewer uses
+  // --------------------------------------------------------------------------
+  get adminName () { return 'SQLite'; }
+  get adminOneTab () { return true; }
+
+  // Connections to the same file are one db
+  get adminKey () {
+    this.#adminKey ??= this.db.memory ? this.db : `sqlite:${fs.realpathSync(this.db.name)}`;
+    return this.#adminKey;
+  }
+
+  async adminStats () {
+    const pragma = (key) => this.db.pragma(key, { simple: true });
+    const pageSize = pragma('page_size');
+    const pages = pragma('page_count');
+    const storage = { bytes: pages * pageSize, unused: pragma('freelist_count') * pageSize };
+    const database = { version: await this.serverVersion(), journalMode: pragma('journal_mode'), pageSize, pages };
+
+    if (!this.db.memory) {
+      const file = path.resolve(this.db.name);
+      const [disk, main, wal] = await Promise.all([
+        fs.promises.statfs(path.dirname(file)),
+        fs.promises.stat(file),
+        fs.promises.stat(`${file}-wal`).catch(() => undefined) // only there while the db is open in WAL mode
+      ]);
+      storage.file = file;
+      storage.wal = wal?.size ?? 0;
+      storage.diskFree = disk.bavail * disk.bsize;
+      storage.diskTotal = disk.blocks * disk.bsize;
+      // an empty WAL's time is when it was made or checkpointed
+      database.modified = Math.round(Math.max(main.mtimeMs, wal?.size ? wal.mtimeMs : 0));
+    }
+    return { storage, database, ...await this.#countTables() };
+  }
+
+  // { tables, tablesAt }, tables is null when they couldn't be counted, like a db too big for sqlitePatternTimeout
+  #countTables () {
+    if (Date.now() >= this.#tables.until) {
+      const at = Date.now();
+      const counting = { until: Infinity };
+      counting.result = this.#readTables().catch((err) => {
+        console.log('ERROR - counting the SQLite tables', err.message);
+        return null;
+      }).then((tables) => {
+        counting.until = Date.now() + Math.max(TABLES_MS, (Date.now() - at) * TABLES_TIMES);
+        return { tables, tablesAt: at };
+      });
+      this.#tables = counting;
+    }
+    return this.#tables.result;
+  }
+
+  // Its own searcher, so it neither waits for users' searches nor holds one of their places. A table's leaf
+  // pages have a cell for each row, which gives the rows and bytes in one read of the file
+  async #readTables () {
+    this.#tablesSearcher ??= new SQLiteSearcher(this.db, SQLiteConnection.addFunctions(this.db));
+    const [rows] = await this.#tablesSearcher.run([{
+      sql: `SELECT m.tbl_name AS name, SUM(CASE WHEN m.type = 'table' THEN s.rows ELSE 0 END) AS rows,
+          SUM(CASE WHEN m.type = 'table' THEN s.bytes ELSE 0 END) AS tableBytes,
+          SUM(CASE WHEN m.type = 'index' THEN s.bytes ELSE 0 END) AS indexBytes
+        FROM (SELECT name, SUM(pgsize) AS bytes, SUM(CASE WHEN pagetype = 'leaf' THEN ncell ELSE 0 END) AS rows
+          FROM dbstat WHERE arkime_in_time() GROUP BY name) s JOIN sqlite_master m ON m.name = s.name
+        GROUP BY m.tbl_name ORDER BY SUM(s.bytes) DESC, m.tbl_name`,
+      params: []
+    }]);
+    return rows;
+  }
+
   // A withPrefix copy leaves the handle to the connection that opened it
   async close () {
+    await this.#tablesSearcher?.close();
     if (this.#shared) { return; }
     await this.#searcher.close();
     if (this.db.open) { this.db.close(); }

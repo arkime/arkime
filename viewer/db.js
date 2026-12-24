@@ -832,16 +832,16 @@ Db.cancelByOpaqueId = async (cancelId, cluster) => {
   return 'OpenSearch/Elasticsearch task cancelled successfully';
 };
 
-// The dbs whose running queries the Stats page can show and kill, not through the multi viewer
+// The dbs the Stats page has tabs for, their running queries or how they are doing, not through the multi viewer
 const ADMIN_DBS = ['sessions', 'cluster', 'users'];
 Db.adminDb = (db) => {
   if (internals.multiES) { return undefined; }
   const impl = db === 'sessions' ? internals.sessionsImpl : db === 'cluster' ? internals.clusterConn : db === 'users' ? User.dbConnect() : undefined;
-  return typeof impl?.adminQueries === 'function' ? impl : undefined;
+  return typeof impl?.adminQueries === 'function' || typeof impl?.adminStats === 'function' ? impl : undefined;
 };
 
 // One entry per db server, a cluster and users db on the same one is just the cluster. The tab is the
-// name camel cased, PG Users -> pgUsersQueries
+// name camel cased, PG Users -> pgUsersQueries. The servers of an adminOneTab db share one entry, dbs has them all
 Db.adminDbs = () => {
   const list = [];
   for (const db of ADMIN_DBS) {
@@ -849,15 +849,17 @@ Db.adminDbs = () => {
     if (!impl || list.some(e => (e.impl.adminKey ?? e.impl) === (impl.adminKey ?? impl))) { continue; }
     list.push({ db, impl });
   }
-  return list.map(({ db, impl }) => {
+  const tabs = list.filter(({ impl }, i) => !impl.adminOneTab || list.findIndex(e => e.impl.adminName === impl.adminName) === i);
+  return tabs.map(({ db, impl }) => {
     const first = list.find(e => e.impl.adminName === impl.adminName).db === db;
     const label = first ? impl.adminName : `${impl.adminName} ${db[0].toUpperCase()}${db.slice(1)}`;
     const tab = label.split(' ').map((w, i) => i === 0 ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1).toLowerCase()).join('') + 'Queries';
     const tablesName = impl.adminTablesName;
     return {
       db,
+      dbs: impl.adminOneTab ? list.filter(e => e.impl.adminName === impl.adminName).map(e => e.db) : [db],
       name: label,
-      tab,
+      tab: typeof impl.adminQueries === 'function' ? tab : undefined,
       fields: impl.adminFields,
       statsTab: typeof impl.adminStats === 'function' ? tab.replace(/Queries$/, 'Stats') : undefined,
       tablesTab: tablesName ? tab.replace(/Queries$/, tablesName) : undefined,

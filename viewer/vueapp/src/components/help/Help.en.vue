@@ -1610,7 +1610,7 @@ SPDX-License-Identifier: Apache-2.0
         </dl>
         <h6>
           <v-icon icon="mdi-database" />&nbsp;
-          Arkstore, ClickHouse &amp; PostgreSQL
+          Arkstore, ClickHouse, PostgreSQL &amp; SQLite
         </h6>
         <p>
           When sessions are stored in arkstore, the AS Stats tab shows its size on disk, the viewer's memory and searches, and
@@ -1623,6 +1623,10 @@ SPDX-License-Identifier: Apache-2.0
           size, rows, and memory of each partition. When the cluster or users database is PostgreSQL, the PG Queries and PG Tables
           tabs show the same for its queries and tables.
           A <code>dbAdmin</code> can kill a query, optimize or drop (with data removal privileges) a partition, and vacuum a table.
+        </p>
+        <p>
+          When the cluster or users database is SQLite, the SQLite tab shows the size of each file, the space left on its disk, and the
+          rows and size of each table. The tables are counted at most once a minute, less often for a big database.
         </p>
       </div>
 

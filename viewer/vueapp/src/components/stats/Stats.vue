@@ -599,14 +599,14 @@ SPDX-License-Identifier: Apache-2.0
               <span class="page-tab-divider" />
               <template
                 v-for="dbAdmin in dbAdmins"
-                :key="dbAdmin.tab">
+                :key="dbAdmin.db">
                 <v-btn
                   v-if="dbAdmin.statsTab"
                   :value="dbAdmin.statsTab">
                   <v-icon
                     start
                     icon="mdi-gauge" />
-                  {{ $t('stats.nav.dbStats', { name: dbAdmin.name }) }}
+                  {{ dbAdmin.tab ? $t('stats.nav.dbStats', { name: dbAdmin.name }) : dbAdmin.name }}
                 </v-btn>
                 <v-btn
                   v-if="dbAdmin.tablesTab"
@@ -616,7 +616,9 @@ SPDX-License-Identifier: Apache-2.0
                     icon="mdi-database" />
                   {{ $t('stats.nav.db' + dbAdmin.tablesName, { name: dbAdmin.name }) }}
                 </v-btn>
-                <v-btn :value="dbAdmin.tab">
+                <v-btn
+                  v-if="dbAdmin.tab"
+                  :value="dbAdmin.tab">
                   <v-icon
                     start
                     icon="mdi-format-list-checks" />
@@ -695,13 +697,16 @@ SPDX-License-Identifier: Apache-2.0
           :search-term="searchTerm"
           :user="user"
           :cluster="cluster" />
-        <db-stats
-          v-else-if="dbStatsTab"
-          :key="dbStatsTab.statsTab"
-          :db="dbStatsTab.db"
-          :data-interval="dataInterval"
-          :refresh-data="refreshData"
-          :user="user" />
+        <template v-else-if="dbStatsTab">
+          <db-stats
+            v-for="db in dbStatsTab.dbs"
+            :key="dbStatsTab.statsTab + db"
+            :db="db"
+            :show-db="dbStatsTab.dbs.length > 1"
+            :data-interval="dataInterval"
+            :refresh-data="refreshData"
+            :user="user" />
+        </template>
         <db-tables
           v-else-if="dbTablesTab"
           :key="dbTablesTab.tablesTab"
@@ -760,6 +765,7 @@ const ES_TABS = new Set(NUMBERED_TABS.slice(2));
 // a tab that isn't shown selects the first one, an old statsTab=7 ES Admin bookmark is one
 function validTab (value) {
   const tab = /^\d+$/.test(value ?? '') ? NUMBERED_TABS[value] : value;
+  if (!tab) { return 'captureGraphs'; } // a db without one of its tabs has it undefined
   if (tab === 'captureStats' || (ES_TABS.has(tab) && HASES) || DB_ADMIN.some(d => [d.tab, d.tablesTab, d.statsTab].includes(tab))) { return tab; }
   return 'captureGraphs';
 }

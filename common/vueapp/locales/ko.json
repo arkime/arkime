@@ -1533,7 +1533,21 @@
       "cache-dictionaries": "사전",
       "cacheHelp-dictionaries": "상위 값을 세기 위해 세그먼트 간에 병합한 각 필드의 값입니다.",
       "cache-filters": "필터",
-      "cacheHelp-filters": "최근 쿼리의 각 부분과 일치한 세션입니다."
+      "cacheHelp-filters": "최근 쿼리의 각 부분과 일치한 세션입니다.",
+      "wal": "미리 쓰기 로그 (WAL)",
+      "unused": "미사용 공간",
+      "file": "파일",
+      "database": "데이터베이스",
+      "version": "SQLite 버전",
+      "journalMode": "저널 모드",
+      "pageSize": "페이지 크기",
+      "pages": "페이지 수",
+      "modified": "마지막 쓰기",
+      "tables": "테이블",
+      "noTables": "테이블을 집계할 수 없습니다. 뷰어의 로그를 확인하세요.",
+      "tablesAt": "테이블은 {date}에 집계되었습니다.",
+      "db-cluster": "클러스터",
+      "db-users": "사용자"
     },
     "dbQueries": {
       "noResults": "실행 중인 쿼리가 없습니다",

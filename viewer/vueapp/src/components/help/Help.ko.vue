@@ -1610,7 +1610,7 @@ SPDX-License-Identifier: Apache-2.0
         </dl>
         <h6>
           <v-icon icon="mdi-database" />&nbsp;
-          Arkstore, ClickHouse &amp; PostgreSQL
+          Arkstore, ClickHouse, PostgreSQL &amp; SQLite
         </h6>
         <p>
           세션이 arkstore에 저장되는 경우 AS 통계 탭은 디스크에서 차지하는 크기, 뷰어의 메모리와 검색,
@@ -1623,6 +1623,10 @@ SPDX-License-Identifier: Apache-2.0
           각 파티션의 크기, 행 수, 메모리를 보여줍니다. 클러스터 또는 사용자 데이터베이스가 PostgreSQL인 경우 PG 쿼리 및 PG 테이블
           탭은 해당 쿼리와 테이블에 대해 같은 정보를 보여줍니다.
           <code>dbAdmin</code>은 쿼리를 종료하고, 파티션을 최적화하거나 삭제(데이터 제거 권한 필요)하고, 테이블을 vacuum할 수 있습니다.
+        </p>
+        <p>
+          클러스터 또는 사용자 데이터베이스가 SQLite인 경우 SQLite 탭은 각 파일의 크기, 디스크의 남은 공간,
+          각 테이블의 행 수와 크기를 보여줍니다. 테이블은 최대 1분에 한 번 집계되며, 큰 데이터베이스는 더 드물게 집계됩니다.
         </p>
       </div>
 

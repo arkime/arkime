@@ -1391,6 +1391,45 @@ describe('ArkimeDb', () => {
     assert.match(await pg.serverVersion(), /^\d+(\.\d+)?$/);
   });
 
+  test('sqlite adminStats counts the rows and bytes of each table', async () => {
+    const url = `sqlite://${tmp}/adminstats.db`;
+    const conn = ArkimeUtil.dbConnect(url, { prefix: 'st_', cluster: true });
+    const users = ArkimeUtil.dbConnect(url);
+    const mem = ArkimeUtil.dbConnect('sqlite://:memory:');
+    try {
+      const big = conn.collection('big', { fields: { n: { type: 'integer', indexed: true } } });
+      for (let i = 0; i < 300; i++) { await big.put(`id${i}`, { n: i, text: 'x'.repeat(i * 40) }); }
+      conn.collection('empty');
+
+      const { storage, database, tables, tablesAt } = await conn.adminStats();
+      const byName = Object.fromEntries(tables.map(t => [t.name, t]));
+      assert.equal(tables[0].name, 'st_big', 'biggest first');
+      assert.equal(byName.st_big.rows, 300, 'rows with overflow pages are counted once');
+      assert.ok(byName.st_big.tableBytes > 300 * 150 * 40 * 0.9 && byName.st_big.indexBytes > 0);
+      assert.equal(byName.st_empty.rows, 0);
+      assert.equal(storage.bytes, database.pages * database.pageSize);
+      assert.ok(storage.wal > 0 && storage.diskTotal > storage.diskFree && storage.unused === 0);
+      assert.equal(storage.file, path.join(tmp, 'adminstats.db'));
+      assert.equal(database.journalMode, 'wal');
+      assert.ok(Math.abs(database.modified - Date.now()) < 60000);
+
+      // a count is reused, the file's size isn't
+      await big.put('more', { n: 1 });
+      const again = await conn.adminStats();
+      assert.equal(again.tablesAt, tablesAt);
+      assert.equal(again.tables, tables);
+
+      assert.equal(users.adminKey, conn.adminKey, 'the same file is one db');
+      assert.notEqual(mem.adminKey, conn.adminKey);
+      await mem.collection('m').put('a', { b: 1 });
+      const memStats = await mem.adminStats();
+      assert.equal(memStats.tables.find(t => t.name === 'm').rows, 1);
+      assert.equal(memStats.storage.file, undefined);
+    } finally {
+      await Promise.all([conn.close(), users.close(), mem.close()]);
+    }
+  });
+
   test('unknown schemes throw', () => {
     assert.throws(() => ArkimeUtil.dbConnect('nope://x'), /Unknown db url scheme 'nope'/);
     assert.throws(() => ArkimeUtil.dbConnect('lmdb:///tmp/x'), /no longer supported/);

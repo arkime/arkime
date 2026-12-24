@@ -1533,7 +1533,21 @@
       "cache-dictionaries": "辞書",
       "cacheHelp-dictionaries": "各フィールドの値をセグメント間で統合したもの。上位の値を数えるために使います。",
       "cache-filters": "フィルター",
-      "cacheHelp-filters": "最近のクエリの各部分に一致したセッション。"
+      "cacheHelp-filters": "最近のクエリの各部分に一致したセッション。",
+      "wal": "先行書き込みログ (WAL)",
+      "unused": "未使用領域",
+      "file": "ファイル",
+      "database": "データベース",
+      "version": "SQLite バージョン",
+      "journalMode": "ジャーナルモード",
+      "pageSize": "ページサイズ",
+      "pages": "ページ数",
+      "modified": "最終書き込み",
+      "tables": "テーブル",
+      "noTables": "テーブルを集計できませんでした。ビューアーのログを確認してください。",
+      "tablesAt": "テーブルは {date} に集計されました。",
+      "db-cluster": "クラスター",
+      "db-users": "ユーザー"
     },
     "dbQueries": {
       "noResults": "実行中のクエリはありません",

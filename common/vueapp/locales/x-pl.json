@@ -1534,7 +1534,21 @@
       "cache-dictionaries": "Ictionariesday",
       "cacheHelp-dictionaries": "Eachway ieldfay'say aluesvay ergedmay acrossway egmentssay, orfay ountingcay ethay optay aluesvay.",
       "cache-filters": "Iltersfay",
-      "cacheHelp-filters": "Ethay essionssay eachway artpay ofway away ecentray eryquay atchedmay."
+      "cacheHelp-filters": "Ethay essionssay eachway artpay ofway away ecentray eryquay atchedmay.",
+      "wal": "Iteway-Aheadway Oglay",
+      "unused": "Unusedway Acespay",
+      "file": "Ilefay",
+      "database": "Atabaseday",
+      "version": "SQLite Ersionvay",
+      "journalMode": "Ournaljay Odemay",
+      "pageSize": "Agepay Izesay",
+      "pages": "Agespay",
+      "modified": "Astlay Ittenwray",
+      "tables": "Ablestay",
+      "noTables": "Ethay ablestay ouldn'tcay ebay ountedcay, eesay ethay iewervay's oglay.",
+      "tablesAt": "Ethay ablestay ereway ountedcay atway {date}.",
+      "db-cluster": "Usterclay",
+      "db-users": "Usersway"
     },
     "dbQueries": {
       "noResults": "Onay ueriesqay areway unningray",

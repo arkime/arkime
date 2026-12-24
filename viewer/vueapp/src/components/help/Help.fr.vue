@@ -1610,7 +1610,7 @@ SPDX-License-Identifier: Apache-2.0
         </dl>
         <h6>
           <v-icon icon="mdi-database" />&nbsp;
-          Arkstore, ClickHouse et PostgreSQL
+          Arkstore, ClickHouse, PostgreSQL et SQLite
         </h6>
         <p>
           Lorsque les sessions sont stockées dans arkstore, l'onglet Statistiques AS affiche sa taille sur le disque, la mémoire et les recherches du viewer, ainsi que
@@ -1623,6 +1623,10 @@ SPDX-License-Identifier: Apache-2.0
           la taille, le nombre de lignes et la mémoire de chaque partition. Lorsque la base de données du cluster ou des utilisateurs est PostgreSQL, les onglets Requêtes PG et Tables PG
           affichent les mêmes informations pour ses requêtes et ses tables.
           Un <code>dbAdmin</code> peut arrêter une requête, optimiser ou supprimer (avec les privilèges de suppression de données) une partition, et lancer un vacuum sur une table.
+        </p>
+        <p>
+          Lorsque la base de données du cluster ou des utilisateurs est SQLite, l'onglet SQLite affiche la taille de chaque fichier, l'espace restant sur son disque ainsi que
+          le nombre de lignes et la taille de chaque table. Les tables sont comptées au plus une fois par minute, moins souvent pour une grande base de données.
         </p>
       </div>
 
