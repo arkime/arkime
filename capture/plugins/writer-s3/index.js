@@ -368,11 +368,19 @@ async function processSessionIdS3 (session, headerCb, packetCb, endCb, limit) {
   }
 }
 /// ///////////////////////////////////////////////////////////////////////////////
+// writer-s3 always names its objects <node>/..., the record can come from a sensor so
+// never delete anything else in the bucket
+function isOwnKey (node, key) {
+  return typeof node === 'string' && node !== '' && typeof key === 'string' &&
+    key.startsWith(node + '/') && !key.split('/').includes('..');
+}
+/// ///////////////////////////////////////////////////////////////////////////////
+const S3_EXPIRE_SIZE = 1000;
 async function s3Expire (expireDays) {
   const query = {
-    _source: ['num', 'name', 'first', 'size', 'node'],
+    _source: ['num', 'name', 'first', 'size', 'node', 'scheme'],
     from: '0',
-    size: 1000,
+    size: S3_EXPIRE_SIZE,
     query: {
       bool: {
         must: [
@@ -382,39 +390,68 @@ async function s3Expire (expireDays) {
         must_not: { term: { locked: 1 } }
       }
     },
-    sort: { first: { order: 'asc' } }
+    sort: [{ first: { order: 'asc' } }, { name: { order: 'asc' } }]
   };
 
   try {
-    const data = await Db.search('files', query);
-    if (!data.hits || !data.hits.hits) {
-      return;
-    }
+    let onlySkipped;
+    do {
+      const data = await Db.search('files', query);
+      if (!data.hits || !data.hits.hits) {
+        return;
+      }
 
-    for (const item of data.hits.hits) {
-      const parts = splitRemain(item._source.name, '/', 4);
-      const s3 = makeS3(item._source.node, parts[2], parts[3]);
+      const hits = data.hits.hits;
+      onlySkipped = hits.length === S3_EXPIRE_SIZE;
+      for (const item of hits) {
+        // Read in place with -r s3://bucket/key --nolockpcap, not written by writer-s3 so
+        // the object isn't ours to delete and sessions still need the record
+        if (item._source.scheme !== undefined) { continue; }
 
-      try {
-        await new Promise((resolve, reject) => {
-          s3.deleteObject({ Bucket: parts[3], Key: parts[4] }, (err) => {
-            if (err) {
-              reject(err);
-            } else {
-              resolve();
-            }
-          });
-        });
+        onlySkipped = false;
+        const parts = splitRemain(item._source.name, '/', 4);
 
         try {
-          await Db.deleteDocument('files', item._id);
-        } catch (delErr) {
-          console.log("Couldn't delete from ES", item._id, item._source, delErr);
+          if (isOwnKey(item._source.node, parts[4])) {
+            const s3 = makeS3(item._source.node, parts[2], parts[3]);
+            await new Promise((resolve, reject) => {
+              s3.deleteObject({ Bucket: parts[3], Key: parts[4] }, (err) => {
+                if (err) {
+                  reject(err);
+                } else {
+                  resolve();
+                }
+              });
+            });
+          } else {
+            console.log('WARNING - s3Expire not deleting S3 object outside of the node\'s folder, only its files record', item._id, item._source);
+          }
+
+          try {
+            await Db.deleteDocument('files', item._id);
+          } catch (delErr) {
+            console.log("Couldn't delete from ES", item._id, item._source, delErr);
+          }
+        } catch (s3Err) {
+          console.log('Couldn\'t delete from S3', item._id, item._source, s3Err);
         }
-      } catch (s3Err) {
-        console.log('Couldn\'t delete from S3', item._id, item._source, s3Err);
       }
-    }
+
+      // A full page of files that are never expired would hide the ones after it. This is
+      // search_after as a query, since not every database we support has search_after.
+      if (onlySkipped) {
+        const last = hits[hits.length - 1]._source;
+        query.query.bool.filter = {
+          bool: {
+            should: [
+              { range: { first: { gt: last.first } } },
+              { bool: { must: [{ term: { first: last.first } }, { range: { name: { gt: last.name } } }] } }
+            ],
+            minimum_should_match: 1
+          }
+        };
+      }
+    } while (onlySkipped);
   } catch (err) {
     console.log('ERROR - s3Expire search failed:', err);
   }

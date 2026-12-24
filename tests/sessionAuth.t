@@ -1,6 +1,7 @@
 # Session-authenticated s2s bypass regression tests (#4108)
-use Test::More tests => 28;
+use Test::More tests => 38;
 use HTTP::Date;
+use IO::Socket::INET;
 use ArkimeTest;
 use JSON;
 use strict;
@@ -50,6 +51,30 @@ $response = $ArkimeTest::userAgent->post("http://$host:$port/receiveSession", ':
 $rjson = from_json($response->content);
 is ($rjson->{success}, 0, "no-session s2s call reaches receiveSession handler");
 is ($response->code, 200, "no-session s2s call reaches receiveSession handler code");
+
+# The sending user doesn't have to exist on the receiving cluster
+$response = $ArkimeTest::userAgent->post("http://$host:$port/receiveSession", ':x-arkime-auth' => '{"path": "/receiveSession", "user": "nosuchuseronthiscluster", "date": ' . time() * 1000 . '}');
+$rjson = eval { from_json($response->content) } // {};
+is ($rjson->{i18n}, "api.sessions.missingSaveId", "s2s call for a user not on this cluster reaches receiveSession handler");
+is ($response->code, 200, "s2s call for a user not on this cluster code");
+
+# Express routes these to receiveSession too, raw socket since LWP would normalize them.
+# Without the # the backslashes stay backslashes and it is just an unknown url.
+sub rawPost {
+    my ($target, $headers) = @_;
+    my $sock = IO::Socket::INET->new(PeerAddr => $host, PeerPort => $port, Proto => 'tcp', Timeout => 10) or return "";
+    print $sock "POST $target HTTP/1.1\r\nHost: $host:$port\r\nConnection: close\r\nContent-Length: 0\r\n$headers\r\n";
+    local $/;
+    my $resp = <$sock> // '';
+    close $sock;
+    return $resp;
+}
+foreach my $target ("http://$host:$port/api/sessions/receive?saveId=raw", "http://x/receiveSession?saveId=raw", '/api\\sessions\\receive?saveId=raw#', '/api/sessions/receive/?saveId=raw') {
+    my $resp = rawPost($target, "Cookie: $cookie\r\n");
+    like ($resp, qr{^HTTP/\S+ 401}, "session without a token can't reach receiveSession with $target");
+    $resp = rawPost($target, "Cookie: $cookie\r\nx-arkime-auth: garbage\r\n");
+    like ($resp, qr{^HTTP/\S+ 401}, "session with a junk token can't reach receiveSession with $target");
+}
 
 # remoteHunt is s2s only too, and had the same hole: it only checked that an
 # x-arkime-auth header was present, never that it was valid. A session

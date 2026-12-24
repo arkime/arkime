@@ -16,6 +16,7 @@ const https = require('https');
 const fs = require('fs');
 const basicAuth = require('basic-auth');
 const zlib = require('zlib');
+const { isUtf8 } = require('buffer');
 const ArkimeUtil = require('../common/arkimeUtil');
 const ArkimeConfig = require('../common/arkimeConfig');
 const aws4 = require('aws4');
@@ -296,6 +297,12 @@ const allowedQueryParams = new Set([
 // Forward the re-serialized params, not the raw search, so es can't split the
 // raw string differently (e.g. on ;) and see a param that wasn't checked.
 app.use((req, res, next) => {
+  // An absolute-form target is parsed with its own scheme here but as http when forwarded,
+  // and only http treats a backslash as a slash, so the two would see different paths
+  if (!req.url.startsWith('/') || req.url.includes('\\')) {
+    console.log(`Bad request target node: ${req.sensor.node} url:>%s<:`, ArkimeUtil.sanitizeStr(req.url));
+    return res.status(400).send('Not authorized for API');
+  }
   const url = new URL(req.url, 'http://0.0.0.0/');
   req.esPath = url.pathname.replace(/%2C/gi, ',');
   for (const [key, value] of url.searchParams) {
@@ -572,9 +579,12 @@ function isSessionsDocPath (path, action) {
 const fieldsUpdateKeys = ['category', 'friendlyName', 'help', 'aliases'];
 
 // Capture's session action lines only have _index and _id, others like version,
-// version_type, pipeline or routing could pin a session or change it in es
+// version_type, pipeline or routing could pin a session or change it in es.
+// The _id ends up in viewer urls, so nothing that could change which url it is.
+// Not just capture's base64 characters, autoGenerateId=consistent has the node name in it.
 function isSessionMeta (meta) {
-  return Object.keys(meta).every(key => key === '_index' || key === '_id');
+  return Object.keys(meta).every(key => key === '_index' || key === '_id') &&
+    (meta._id === undefined || (ArkimeUtil.isString(meta._id) && !/[/\\?#%\p{Cc}]/u.test(meta._id)));
 }
 
 // Viewers look fields up by these too, a new field can't claim an existing field's
@@ -606,6 +616,17 @@ async function dropFieldCollisions (creates) {
   }
 }
 
+// Decode a body to check. Invalid UTF-8 decodes to replacement characters here but es
+// may read it as something else, like an overlong "index", so forward what was checked.
+function decodeBody (req, body) {
+  const text = body.toString('utf8');
+  if (!isUtf8(body)) {
+    req.body = Buffer.from(text);
+    delete req.headers['content-encoding'];
+  }
+  return text;
+}
+
 async function validateBulk (req) {
   if (!req._body) {
     return true;
@@ -626,7 +647,7 @@ async function validateBulk (req) {
     return false;
   }
 
-  const lines = body.toString('utf8').split('\n');
+  const lines = decodeBody(req, body).split('\n');
   // Strings, or a field create object that may still be dropped
   const out = [];
   const fieldCreates = [];
@@ -903,12 +924,12 @@ function parseDocBody (req) {
   } else if (req.headers['content-encoding'] !== undefined) {
     throw new Error('Bad content-encoding');
   }
-  return JSON.parse(body.toString('utf8'));
+  return JSON.parse(decodeBody(req, body));
 }
 
 // Stats, fields and lookups searches from viewers are plain queries. A script runs
-// with es's credential, and naming another index's doc (index or _index next to id
-// or _id: terms lookup, more_like_this, percolate, geo_shape) reads it. A wrapper
+// with es's credential, and naming another index's doc (index or _index next to id,
+// _id, path or query: terms lookup, more_like_this, percolate, geo_shape) reads it. A wrapper
 // query (base64) or a suggester collate (string template) hides any of those from
 // this check. Exact keys, so fields named description or index are fine.
 const forbiddenSearchKeys = new Set([
@@ -916,10 +937,11 @@ const forbiddenSearchKeys = new Set([
   'bucket_selector', 'moving_fn', 'minimum_should_match_script', 'init_script', 'map_script', 'combine_script',
   'reduce_script', 'runtime_mappings', 'wrapper', 'collate'
 ]);
+const docLookupKeys = ['id', '_id', 'path', 'query'];
 function hasForbiddenSearchKey (value) {
   if (Array.isArray(value)) { return value.some(hasForbiddenSearchKey); }
   if (typeof value !== 'object' || value === null) { return false; }
-  if ((Object.hasOwn(value, 'index') || Object.hasOwn(value, '_index')) && (Object.hasOwn(value, 'id') || Object.hasOwn(value, '_id'))) {
+  if ((Object.hasOwn(value, 'index') || Object.hasOwn(value, '_index')) && docLookupKeys.some(key => Object.hasOwn(value, key))) {
     // Except a $shortcut in a forced expression, a terms lookup in the lookups
     // index, which sensors can search anyway. Its other keys are still checked.
     if (value.index !== `${prefix}lookups` || Object.hasOwn(value, '_index')) { return true; }
@@ -1062,12 +1084,14 @@ async function loadPinnedHosts () {
 }
 
 // The doc body has to describe the file in the path, the viewer expiring files
-// trusts node to decide which host's disk the file is on
+// trusts node to decide which host's disk the file is on. Capture only sends a kekId,
+// the kek itself has to come from the viewer's config.
 function validateFilesDoc (req) {
   try {
     const json = parseDocBody(req);
     const num = req.esPath.slice(`/${prefix}files/_doc/${req.sensor.node}-`.length);
-    return typeof json === 'object' && json !== null && json.node === req.sensor.node && json.num === parseInt(num, 10);
+    return typeof json === 'object' && json !== null && json.node === req.sensor.node && json.num === parseInt(num, 10) &&
+      !Object.hasOwn(json, 'kek');
   } catch (e) {
     return false;
   }
@@ -1084,13 +1108,14 @@ function validateDstatsDoc (req) {
 }
 
 // Partial doc update only, and it can't move the file to another node or change
-// the path or lock that viewers trust when reading and expiring the file
+// the path or lock that viewers trust when reading and expiring the file, or set a kek
 function validateFilesUpdate (req) {
   try {
     const json = parseDocBody(req);
     return Object.keys(json).length === 1 && typeof json.doc === 'object' && json.doc !== null &&
       (json.doc.node === undefined || json.doc.node === req.sensor.node) &&
-      !Object.hasOwn(json.doc, 'name') && !Object.hasOwn(json.doc, 'indexFilename') && !Object.hasOwn(json.doc, 'locked');
+      !Object.hasOwn(json.doc, 'name') && !Object.hasOwn(json.doc, 'indexFilename') && !Object.hasOwn(json.doc, 'locked') &&
+      !Object.hasOwn(json.doc, 'kek');
   } catch (e) {
     return false;
   }
