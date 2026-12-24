@@ -27,6 +27,7 @@ typedef struct {
     char     *id;
     char     *spec;        // as defined, before tuning
     char     *set;         // the tuning's changes to the spec, NULL for none
+    GPtrArray *excepts;    // the tuning's except entries for the rule, NULL for none, the tuning owns the entries
     char     *file;        // where it was defined, for tuning to match on
     char     *sigmaLevel;
     char     *sigmaStatus;
@@ -120,6 +121,7 @@ LOCAL uint32_t               rateCount;
 LOCAL ARKIME_LOCK_DEFINE(rate);
 LOCAL uint64_t               statCreated;
 LOCAL uint64_t               statSuppressed;
+LOCAL uint64_t               statExcepted; // not raised, a tuning except entry matched
 LOCAL uint64_t               statDropped;
 
 LOCAL const char            *severityNames[] = {"", "high", "medium", "low", "info"};
@@ -373,6 +375,8 @@ LOCAL void arkime_detection_rule_free(gpointer data)
     ArkimeDetectionRule_t *old = data;
     g_free(old->spec);
     g_free(old->set);
+    if (old->excepts)
+        g_ptr_array_free(old->excepts, TRUE);
     g_free(old->file);
     g_free(old->sigmaLevel);
     g_free(old->sigmaStatus);
@@ -397,13 +401,15 @@ LOCAL void arkime_detection_rule_free(gpointer data)
     return -1; \
 } while (0)
 
-// Called with the rules lock, the tuning's changes for a rule, NULL for none
-LOCAL char *arkime_detection_tune(const char *id, const char *spec, const ArkimeDetectionSource_t *src, gboolean *disabled, gboolean *reenabled)
+// Called with the rules lock, the tuning's changes for a rule, NULL for none. excepts can be NULL when not wanted
+LOCAL char *arkime_detection_tune(const char *id, const char *spec, const ArkimeDetectionSource_t *src, gboolean *disabled, gboolean *reenabled, GPtrArray **excepts)
 {
     *disabled = *reenabled = FALSE;
+    if (excepts)
+        *excepts = NULL;
     if (!tuning)
         return NULL;
-    return arkime_rules_tuning_apply(tuning, id, spec, src, disabled, reenabled);
+    return arkime_rules_tuning_apply(tuning, id, spec, src, disabled, reenabled, excepts);
 }
 /******************************************************************************/
 LOCAL void arkime_detection_rule_source(ArkimeDetectionRule_t *rule, const ArkimeDetectionSource_t *src, gboolean disabled, gboolean reenabled)
@@ -457,9 +463,11 @@ LOCAL int arkime_detection_define_from(const char *id, const char *spec, const A
         }
         if (fromRules && rule->fromRules) {
             gboolean disabled, reenabled;
-            char *set = arkime_detection_tune(id, spec, src, &disabled, &reenabled);
+            GPtrArray *excepts;
+            char *set = arkime_detection_tune(id, spec, src, &disabled, &reenabled, &excepts);
             ArkimeDetectionRule_t *next = g_new(ArkimeDetectionRule_t, 1);
             const gboolean built = arkime_detection_rule_build(next, id, spec, set, src->definition);
+            next->excepts = excepts;
             g_free(set);
             if (!built) {
                 arkime_detection_rule_free(next);
@@ -489,9 +497,11 @@ LOCAL int arkime_detection_define_from(const char *id, const char *spec, const A
     }
 
     gboolean disabled, reenabled;
-    char *set = arkime_detection_tune(id, spec, src, &disabled, &reenabled);
+    GPtrArray *excepts;
+    char *set = arkime_detection_tune(id, spec, src, &disabled, &reenabled, &excepts);
     ArkimeDetectionRule_t *rule = g_new(ArkimeDetectionRule_t, 1);
     const gboolean built = arkime_detection_rule_build(rule, id, spec, set, src->definition);
+    rule->excepts = excepts;
     g_free(set);
     if (!built) {
         arkime_detection_rule_free(rule);
@@ -544,7 +554,7 @@ gboolean arkime_detection_tuned_off(const char *id, const char *spec, const Arki
 {
     gboolean disabled, reenabled;
     ARKIME_LOCK(rules);
-    g_free(arkime_detection_tune(id, spec, src, &disabled, &reenabled));
+    g_free(arkime_detection_tune(id, spec, src, &disabled, &reenabled, NULL));
     ARKIME_UNLOCK(rules);
     return disabled;
 }
@@ -579,13 +589,16 @@ void arkime_detection_tuning_use(void *newTuning, GDestroyNotify freeFunc)
         ArkimeDetectionRule_t *rule = *slot;
         const ArkimeDetectionSource_t src = {rule->file, rule->sigmaLevel, rule->sigmaStatus, rule->sigmaTags, rule->definition};
         gboolean disabled, reenabled;
-        char *set = arkime_detection_tune(rule->id, rule->spec, &src, &disabled, &reenabled);
-        if (disabled == rule->disabled && reenabled == rule->reenabled && g_strcmp0(set, rule->set) == 0) {
+        GPtrArray *excepts;
+        char *set = arkime_detection_tune(rule->id, rule->spec, &src, &disabled, &reenabled, &excepts);
+        // The old tuning's except entries are freed, so a rule with any always changes
+        if (!excepts && !rule->excepts && disabled == rule->disabled && reenabled == rule->reenabled && g_strcmp0(set, rule->set) == 0) {
             g_free(set);
             continue;
         }
         ArkimeDetectionRule_t *next = g_new(ArkimeDetectionRule_t, 1);
         const gboolean built = arkime_detection_rule_build(next, rule->id, rule->spec, set, rule->definition);
+        next->excepts = excepts;
         g_free(set);
         if (!built) {
             arkime_detection_rule_free(next);
@@ -600,20 +613,21 @@ void arkime_detection_tuning_use(void *newTuning, GDestroyNotify freeFunc)
     }
     ARKIME_UNLOCK(rules);
 
-    // Only used under the lock, nothing else has it now
+    // Packet threads may be checking its except entries
     if (old && oldFree)
-        oldFree(old);
+        arkime_free_later(old, oldFree);
 }
 /******************************************************************************/
-void arkime_detection_tuning_counts(int *disabled, int *reenabled, int *modified)
+void arkime_detection_tuning_counts(int *disabled, int *reenabled, int *modified, int *excepted)
 {
-    *disabled = *reenabled = *modified = 0;
+    *disabled = *reenabled = *modified = *excepted = 0;
     ARKIME_LOCK(rules);
     for (int r = 0; r < numRules; r++) {
         const ArkimeDetectionRule_t *rule = *arkime_detection_rule_slot(r);
         *disabled += rule->disabled;
         *reenabled += rule->reenabled;
         *modified += !rule->disabled && rule->set != NULL;
+        *excepted += !rule->disabled && rule->excepts != NULL;
     }
     ARKIME_UNLOCK(rules);
 }
@@ -1312,6 +1326,15 @@ gboolean arkime_detection_add(ArkimeSession_t *session, int ruleNum, const char 
     // Rules files turn off each of their rules instead, a detection can be raised by several
     if (info.rule->disabled && !info.rule->fromRules)
         return FALSE;
+    if (info.rule->excepts) {
+        const char *where = arkime_rules_tuning_excepted(info.rule->excepts, session);
+        if (where) {
+            ARKIME_THREAD_INCR(statExcepted);
+            if (config.debug)
+                LOG("Detection %s not raised, %s matches", info.rule->id, where);
+            return FALSE;
+        }
+    }
     info.msg = msg ? msg : "";
     info.msgLen = msg ? (msgLen < 0 ? (int)strlen(msg) : msgLen) : 0;
     info.msgLen = MIN(info.msgLen, 4096);
@@ -2138,5 +2161,5 @@ void arkime_detections_exit()
     }
 
     if (config.debug || statDropped)
-        LOG("Detections %" PRIu64 " created, %" PRIu64 " suppressed, %" PRIu64 " dropped", statCreated, statSuppressed, statDropped);
+        LOG("Detections %" PRIu64 " created, %" PRIu64 " suppressed, %" PRIu64 " excepted, %" PRIu64 " dropped", statCreated, statSuppressed, statExcepted, statDropped);
 }

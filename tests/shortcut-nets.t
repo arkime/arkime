@@ -5,7 +5,7 @@
 # cluster tables: Elasticsearch, or Postgres with tests_noes.sh or ARKIME_default__dbUrl
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 28;
+use Test::More tests => 31;
 use JSON;
 use IO::Socket::INET;
 use File::Temp qw(tempdir);
@@ -16,6 +16,7 @@ my $token = getTokenCookie();
 my $system = "capnets_$$";
 my $user = "capnetsuser_$$";
 my $string = "capnetsstring_$$";
+my $except = "capnetsexcept_$$";
 
 open(my $fh, '>', "$dir/rules.yaml") or die "can't write $dir/rules.yaml";
 print $fh <<"EOF";
@@ -64,7 +65,17 @@ rules:
     expression: 'ip.dst == \$capnetsmissing_$$'
     ops:
       tags: "capnets-fieldset-missing"
+  - name: "detection"
+    when: "beforeFinalSave"
+    expression: 'port.dst == EXISTS!'
+    detect:
+      id: test.capnets
 EOF
+close($fh);
+
+# No rule uses this shortcut, only the detection tuning
+open($fh, '>', "$dir/tuning.yml") or die "can't write $dir/tuning.yml";
+print $fh "except:\n  - id: test.capnets\n    expression: 'ip.dst == \$$except'\n";
 close($fh);
 
 # Capture talks to the same database as the tests, which may not be config.test.ini's
@@ -89,6 +100,9 @@ my $userId = $json->{shortcut}->{id};
 $json = viewerPostToken("/api/shortcut", qq({"name":"$string","type":"string","value":"10.0.0.2","system":true}), $token);
 ok($json->{success}, "create a system string shortcut");
 my $stringId = $json->{shortcut}->{id};
+$json = viewerPostToken("/api/shortcut", qq({"name":"$except","type":"ip","value":"10.0.0.0/24","system":true}), $token);
+ok($json->{success}, "create a system shortcut for the detection tuning");
+my $exceptId = $json->{shortcut}->{id};
 
 my ($tags, $out) = captureTags();
 ok($tags->{"capnets-system"}, "a system shortcut matches");
@@ -118,7 +132,7 @@ ok($tags->{"capnets-system"}, "the system shortcut matches again");
 # A port the OS says is free, a fixed range can hit one an outbound connection holds
 my $port = do { my $s = IO::Socket::INET->new(Listen => 1, LocalAddr => '127.0.0.1', LocalPort => 0, Proto => 'tcp') or die "no free port: $!"; my $p = $s->sockport; close($s); $p };
 my $live = "$dir/live.out";
-my $pid = `../capture/capture --tests $dbArgs -c config.test.ini -n test -o rulesFiles=$dir/rules.yaml -o dryrunShortcuts=true -o pcapReadMethod=pcap-over-ip-server -o pcapOverIpPort=$port -o interface=shortcut-nets -o tcpClosingTimeout=1 > $live 2>&1 & echo \$!`;
+my $pid = `../capture/capture --tests $dbArgs -c config.test.ini -n test -o rulesFiles=$dir/rules.yaml -o detectionsTuning=$dir/tuning.yml -o dryrunShortcuts=true -o pcapReadMethod=pcap-over-ip-server -o pcapOverIpPort=$port -o interface=shortcut-nets -o tcpClosingTimeout=1 > $live 2>&1 & echo \$!`;
 chomp $pid;
 
 sub liveLog { local $/; open(my $lf, '<', $live) or return ''; return <$lf>; }
@@ -148,10 +162,12 @@ sub liveWait {
 }
 
 ok(liveSend(), "send to the running capture") or diag(liveLog());
+viewerPutToken("/api/shortcut/$exceptId", qq({"name":"$except","type":"ip","value":"192.0.2.0/24"}), $token);
 $json = viewerPutToken("/api/shortcut/$systemId", qq({"name":"$system","type":"ip","value":"192.0.2.0/24"}), $token);
 viewerGet("/api/syncshortcuts");
 ok(liveWait(qr/Shortcut \$$system changed to '192.0.2.0\/24'.*\n(?:.*\n)*?.*Reloading the rules files/), "the running capture sees the change");
 liveSend();
+viewerPutToken("/api/shortcut/$exceptId", qq({"name":"$except","type":"ip","value":"10.0.0.0/24"}), $token);
 $json = viewerPutToken("/api/shortcut/$systemId", qq({"name":"$system","type":"ip","value":"10.0.0.0/24"}), $token);
 viewerGet("/api/syncshortcuts");
 ok(liveWait(qr/Shortcut \$$system changed to '10.0.0.0\/24'.*\n(?:.*\n)*?.*Reloading the rules files/), "the running capture sees the change back");
@@ -161,6 +177,8 @@ for (1 .. 50) { last if !kill(0, $pid); select(undef, undef, undef, 0.2); }
 
 my @live = map { my %t = map { $_ => 1 } @{from_json("[$_]")}; $t{"capnets-system"} ? 1 : 0 } (liveLog() =~ /"tags":\[([^\]]*)\]/g);
 is(join(",", @live), "1,0,1", "matches before the change, not after it, then again after the change back");
+my @raised = map { /"rule":"test.capnets"/ ? 1 : 0 } grep { /"tags":\[/ } split(/\n/, liveLog());
+is(join(",", @raised), "0,1,0", "a detection tuning except entry uses the changed shortcut");
 
 $json = viewerDeleteToken("/api/shortcut/$systemId", $token);
 ok($json->{success}, "delete the system shortcut");
@@ -168,6 +186,8 @@ $json = viewerDeleteToken("/api/shortcut/$userId", $token);
 ok($json->{success}, "delete the other shortcut");
 $json = viewerDeleteToken("/api/shortcut/$stringId", $token);
 ok($json->{success}, "delete the string shortcut");
+$json = viewerDeleteToken("/api/shortcut/$exceptId", $token);
+ok($json->{success}, "delete the detection tuning's shortcut");
 $tags = captureTags();
 ok(!$tags->{"capnets-system"}, "a deleted system shortcut matches nothing");
 ok($tags->{"capnets-notsystem"}, "!= a deleted system shortcut matches");
