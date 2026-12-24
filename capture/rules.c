@@ -1596,13 +1596,15 @@ LOCAL const ArkimeSigmaField_t sigmaFields[] = {
 };
 
 // The later saves of a long session keep its protocols but not its request, so a web rule needs one or "no user agent" matches them.
-// Not protocols.confirmed, the part with the request can be saved before the response, and a parsed request isn't a port probe
+// Not protocols.confirmed, malware calling a C2 that no longer answers should still match
 #define SIGMA_HTTP "protocols == [http,http2] && http.method == EXISTS!"
 // The server has to answer, or scans of a port match
 #define SIGMA_CONFIRMED(protocol) "protocols.confirmed == " protocol
+// These rules are for a server's own log, which doesn't have a scanner's request to something that never answers
+#define SIGMA_WEBSERVER SIGMA_CONFIRMED("[http,http2]") " && http.method == EXISTS!"
 LOCAL const char *sigmaProtocols[][2] = {
     {"proxy",            SIGMA_HTTP},
-    {"webserver",        SIGMA_HTTP},
+    {"webserver",        SIGMA_WEBSERVER},
     {"dns",              SIGMA_CONFIRMED("dns")},
     {"zeek:http",        SIGMA_HTTP},
     {"zeek:dns",         SIGMA_CONFIRMED("dns")},
