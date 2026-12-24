@@ -494,8 +494,9 @@ Auth.app(app);
 // check for arkimeUser
 app.use(async (req, res, next) => {
   // For receiveSession there is no user (so no role check can be done) AND must be s2s,
-  // in anonymous mode too or anyone could push sessions and pcap
-  if (req.url.match(/^\/receiveSession/i) || req.url.match(/^\/api\/sessions\/receive/i)) {
+  // in anonymous mode too or anyone could push sessions and pcap.
+  // req.path is what express routes on, req.url may be absolute-form or have backslashes
+  if (req.path.match(/^\/receiveSession/i) || req.path.match(/^\/api\/sessions\/receive/i)) {
     if (req.headers['x-arkime-auth'] === undefined) {
       return res.status(401).send('receive session only allowed s2s');
     }
@@ -2457,7 +2458,8 @@ app.post( // sessions send endpoint - used by vueapp
 
 app.post( // sessions receive endpoint
   ['/api/sessions/receive', '/receiveSession'],
-  [ArkimeUtil.noCacheJson],
+  // only the token, the sending user may not exist on this cluster so is never looked up
+  [ArkimeUtil.noCacheJson, checkS2SToken],
   SessionAPIs.receiveSession
 );
 

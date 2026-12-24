@@ -778,10 +778,10 @@ const params = ref({
   showDst: true
 });
 const cyberChefSrcUrl = computed(() => {
-  return `cyberchef.html?nodeId=${props.session.node}&sessionId=${props.session.id}&type=src`;
+  return `cyberchef.html?nodeId=${encodeURIComponent(props.session.node)}&sessionId=${encodeURIComponent(props.session.id)}&type=src`;
 });
 const cyberChefDstUrl = computed(() => {
-  return `cyberchef.html?nodeId=${props.session.node}&sessionId=${props.session.id}&type=dst`;
+  return `cyberchef.html?nodeId=${encodeURIComponent(props.session.node)}&sessionId=${encodeURIComponent(props.session.id)}&type=dst`;
 });
 
 // props

@@ -18,7 +18,7 @@
     "arkime-notifme-sdk": "^1.11.14",
     "async": "^3.2.6",
     "aws4": "^1.13.2",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "basic-auth": "^2.0.1",
     "better-sqlite3": "^13.2.0",
     "body-parser": "^1.20.9",

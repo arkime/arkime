@@ -148,7 +148,7 @@ export default {
    */
   getDetail: async function (id, node, cluster) {
     return await fetchWrapper({
-      url: `api/session/${node}/${id}/detail`,
+      url: `api/session/${encodeURIComponent(node)}/${encodeURIComponent(id)}/detail`,
       params: { cluster },
       headers: { 'Content-Type': 'application/json' }
     });
@@ -167,7 +167,7 @@ export default {
   getPackets (id, node, cluster, params) {
     const options = {
       params: { ...params, cluster },
-      url: `api/session/${node}/${id}/packets`,
+      url: `api/session/${encodeURIComponent(node)}/${encodeURIComponent(id)}/packets`,
       headers: { 'Content-Type': 'text/html' }
     };
 
@@ -186,7 +186,7 @@ export default {
   getTshark (id, node, cluster, params) {
     const options = {
       params: { ...params, cluster },
-      url: `api/session/${node}/${id}/tshark`,
+      url: `api/session/${encodeURIComponent(node)}/${encodeURIComponent(id)}/tshark`,
       headers: { 'Content-Type': 'text/plain', Accept: 'application/x-ndjson' }
     };
 

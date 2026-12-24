@@ -370,42 +370,74 @@ async function processSessionIdS3 (session, headerCb, packetCb, endCb, limit) {
   }
 }
 /// ///////////////////////////////////////////////////////////////////////////////
+// writer-s3 always names its objects <node>/..., the record can come from a sensor so
+// never delete anything else in the bucket
+function isOwnKey (node, key) {
+  return typeof node === 'string' && node !== '' && typeof key === 'string' &&
+    key.startsWith(node + '/') && !key.split('/').includes('..');
+}
+/// ///////////////////////////////////////////////////////////////////////////////
+const S3_EXPIRE_SIZE = 1000;
 async function s3Expire (expireDays) {
+  const query = {
+    where: {
+      first: { $lte: Math.floor(Date.now() / 1000 - expireDays * 60 * 60 * 24) },
+      name: { $prefix: 's3://' },
+      locked: { $ne: 1 }
+    },
+    sort: [['first', 'asc'], ['name', 'asc']],
+    size: S3_EXPIRE_SIZE
+  };
+
   try {
-    const { data } = await Db.searchFiles({
-      where: {
-        first: { $lte: Math.floor(Date.now() / 1000 - expireDays * 60 * 60 * 24) },
-        name: { $prefix: 's3://' },
-        locked: { $ne: 1 }
-      },
-      sort: { first: 'asc' },
-      size: 1000
-    });
+    let onlySkipped;
+    do {
+      const { data } = await Db.searchFiles(query);
 
-    for (const item of data) {
-      const parts = splitRemain(item.doc.name, '/', 4);
-      const s3 = makeS3(item.doc.node, parts[2], parts[3]);
+      onlySkipped = data.length === S3_EXPIRE_SIZE;
+      for (const item of data) {
+        // Read in place with -r s3://bucket/key --nolockpcap, not written by writer-s3 so
+        // the object isn't ours to delete and sessions still need the record
+        if (item.doc.scheme !== undefined) { continue; }
 
-      try {
-        await new Promise((resolve, reject) => {
-          s3.deleteObject({ Bucket: parts[3], Key: parts[4] }, (err) => {
-            if (err) {
-              reject(err);
-            } else {
-              resolve();
-            }
-          });
-        });
+        onlySkipped = false;
+        const parts = splitRemain(item.doc.name, '/', 4);
 
         try {
-          await Db.deleteFileDoc(item.id);
-        } catch (delErr) {
-          console.log("Couldn't delete the files doc", item.id, item.doc, delErr);
+          if (isOwnKey(item.doc.node, parts[4])) {
+            const s3 = makeS3(item.doc.node, parts[2], parts[3]);
+            await new Promise((resolve, reject) => {
+              s3.deleteObject({ Bucket: parts[3], Key: parts[4] }, (err) => {
+                if (err) {
+                  reject(err);
+                } else {
+                  resolve();
+                }
+              });
+            });
+          } else {
+            console.log('WARNING - s3Expire not deleting S3 object outside of the node\'s folder, only its files record', item.id, item.doc);
+          }
+
+          try {
+            await Db.deleteFileDoc(item.id);
+          } catch (delErr) {
+            console.log("Couldn't delete the files doc", item.id, item.doc, delErr);
+          }
+        } catch (s3Err) {
+          console.log('Couldn\'t delete from S3', item.id, item.doc, s3Err);
         }
-      } catch (s3Err) {
-        console.log('Couldn\'t delete from S3', item.id, item.doc, s3Err);
       }
-    }
+
+      // A full page of files that are never expired would hide the ones after it
+      if (onlySkipped) {
+        const last = data[data.length - 1].doc;
+        query.where.$or = [
+          { first: { $gt: last.first } },
+          { first: last.first, name: { $gt: last.name } }
+        ];
+      }
+    } while (onlySkipped);
   } catch (err) {
     console.log('ERROR - s3Expire search failed:', err);
   }

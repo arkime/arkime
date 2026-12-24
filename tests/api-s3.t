@@ -1,4 +1,4 @@
-use Test::More tests => 101;
+use Test::More tests => 107;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -295,6 +295,16 @@ savedUpload("complete500retry", "complete=500&completeFails=1", 2);
 savedUpload("etagweak", "weak=1", 1);
 
 # --- s3Expire (issue #4099): force expire via regressionTests endpoint ---
+# Only what writer-s3 stored under the node's own folder may be deleted from S3
+my $keep = "keep-$sqsvalue";
+timedSystem("AWS_ACCESS_KEY_ID=foo AWS_SECRET_ACCESS_KEY=foo $aws s3 cp pcap/bt-tcp.pcap s3://testbucket/$keep/$_.pcap > /dev/null 2>&1") foreach ("other", "dots", "scheme");
+clusterPut(8124, "files", "s3-test-900001", {num => 900001, name => "s3://us-east-1/testbucket/$keep/other.pcap", first => 1, node => "s3-test", filesize => 1, locked => 0});
+clusterPut(8124, "files", "s3-test-900002", {num => 900002, name => "s3://us-east-1/testbucket/s3-test/../$keep/dots.pcap", first => 1, node => "s3-test", filesize => 1, locked => 0});
+# What capture -r s3://bucket/key --nolockpcap saves, more than one search returns and older than the rest
+my @scheme = map { {id => "s3-test-" . (910000 + $_), doc => {num => 910000 + $_, name => "s3://testbucket/$keep/scheme.pcap?$_", first => 0, node => "s3-test", filesize => 1, locked => 0, scheme => "s3"}} } (0..1000);
+while (my @some = splice(@scheme, 0, 200)) {
+    ArkimeTest::clusterPost(8124, "files/put", \@some);
+}
 
 esGet("/tests2_files/_refresh");
 my $esjson = clusterSearch(8124, "files", $filesQuery);
@@ -310,8 +320,13 @@ is($esjson->{hits}->{total}, $before, "no s3 files expired with large expire day
 # Test pcaps have old packet times for first, so everything should expire
 viewerPost2("/plugin/regressionTests/s3Expire?days=1", "");
 esGet("/tests2_files/_refresh");
-$esjson = clusterSearch(8124, "files", $filesQuery);
-is($esjson->{hits}->{total}, 0, "all s3 files expired");
+$esjson = clusterSearch(8124, "files", {%$filesQuery, size => 2000});
+is($esjson->{hits}->{total}, 1001, "all s3 files expired except the ones read in place");
+is(scalar(grep { ($_->{_source}->{scheme} // '') ne 's3' } @{$esjson->{hits}->{hits}}), 0, "only files read in place are left");
+is(clusterSearch(8124, "files", {where => {num => $_, node => "s3-test"}})->{hits}->{total}, 0, "files record $_ outside of the node's folder removed") foreach (900001, 900002);
+is(timedSystem("AWS_ACCESS_KEY_ID='foo' AWS_SECRET_ACCESS_KEY='foo' $aws s3 cp s3://testbucket/$keep/$_.pcap /tmp/arkime.file.keep > /dev/null 2>&1"), 0, "s3 object $_ outside of the node's folder not deleted") foreach ("other", "dots", "scheme");
+unlink("/tmp/arkime.file.keep");
+clusterDeleteWhere(8124, "files", {node => "s3-test", num => {'$gte' => 900000}});
 
 # The S3 object itself should be gone
 isnt(timedSystem("AWS_ACCESS_KEY_ID='foo' AWS_SECRET_ACCESS_KEY='foo' $aws s3 cp $s3url /tmp/arkime.file.expired > /dev/null 2>&1"), 0, "s3 object deleted");
