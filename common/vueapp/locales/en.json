@@ -1533,7 +1533,21 @@
       "cache-dictionaries": "Dictionaries",
       "cacheHelp-dictionaries": "Each field's values merged across segments, for counting the top values.",
       "cache-filters": "Filters",
-      "cacheHelp-filters": "The sessions each part of a recent query matched."
+      "cacheHelp-filters": "The sessions each part of a recent query matched.",
+      "wal": "Write-Ahead Log",
+      "unused": "Unused Space",
+      "file": "File",
+      "database": "Database",
+      "version": "SQLite Version",
+      "journalMode": "Journal Mode",
+      "pageSize": "Page Size",
+      "pages": "Pages",
+      "modified": "Last Written",
+      "tables": "Tables",
+      "noTables": "The tables couldn't be counted, see the viewer's log.",
+      "tablesAt": "The tables were counted at {date}.",
+      "db-cluster": "Cluster",
+      "db-users": "Users"
     },
     "dbQueries": {
       "noResults": "No queries are running",

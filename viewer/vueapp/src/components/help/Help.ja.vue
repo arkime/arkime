@@ -1610,7 +1610,7 @@ SPDX-License-Identifier: Apache-2.0
         </dl>
         <h6>
           <v-icon icon="mdi-database" />&nbsp;
-          Arkstore, ClickHouse &amp; PostgreSQL
+          Arkstore, ClickHouse, PostgreSQL &amp; SQLite
         </h6>
         <p>
           セッションが arkstore に保存されている場合、AS 統計タブに、ディスク上のサイズ、ビューアーのメモリと検索、
@@ -1623,6 +1623,10 @@ SPDX-License-Identifier: Apache-2.0
           各パーティションのサイズ、行数、メモリが表示されます。クラスターまたはユーザーのデータベースが PostgreSQL の場合は、PG クエリタブと PG テーブル
           タブに、そのクエリとテーブルについて同じ情報が表示されます。
           <code>dbAdmin</code> は、クエリの停止、パーティションの最適化または削除 (データ削除の権限が必要)、テーブルの vacuum ができます。
+        </p>
+        <p>
+          クラスターまたはユーザーのデータベースが SQLite の場合、SQLite タブに、各ファイルのサイズ、ディスクの空き容量、
+          各テーブルの行数とサイズが表示されます。テーブルの集計は最大でも 1 分に 1 回で、大きなデータベースではさらに間隔が長くなります。
         </p>
       </div>
 

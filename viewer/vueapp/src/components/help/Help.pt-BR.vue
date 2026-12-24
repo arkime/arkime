@@ -1610,7 +1610,7 @@ SPDX-License-Identifier: Apache-2.0
         </dl>
         <h6>
           <v-icon icon="mdi-database" />&nbsp;
-          Arkstore, ClickHouse &amp; PostgreSQL
+          Arkstore, ClickHouse, PostgreSQL &amp; SQLite
         </h6>
         <p>
           Quando as sessões são armazenadas no arkstore, a aba Estatísticas AS mostra o tamanho dele em disco, a memória e as buscas do viewer, e
@@ -1623,6 +1623,10 @@ SPDX-License-Identifier: Apache-2.0
           tamanho, as linhas e a memória de cada partição. Quando o banco de dados do cluster ou o de usuários é PostgreSQL, as abas Consultas PG e Tabelas PG
           mostram o mesmo para as consultas e tabelas dele.
           Um <code>dbAdmin</code> pode encerrar uma consulta, otimizar ou excluir (com privilégios de remoção de dados) uma partição e executar vacuum em uma tabela.
+        </p>
+        <p>
+          Quando o banco de dados do cluster ou o de usuários é SQLite, a aba SQLite mostra o tamanho de cada arquivo, o espaço livre no disco dele e
+          as linhas e o tamanho de cada tabela. As tabelas são contadas no máximo uma vez por minuto, com menos frequência em um banco de dados grande.
         </p>
       </div>
 

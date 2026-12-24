@@ -1610,7 +1610,7 @@ SPDX-License-Identifier: Apache-2.0
         </dl>
         <h6>
           <v-icon icon="mdi-database" />&nbsp;
-          Arkstore, ClickHouse &amp; PostgreSQL
+          Arkstore, ClickHouse, PostgreSQL &amp; SQLite
         </h6>
         <p>
           当会话存储在 arkstore 中时，“AS 统计”选项卡会显示其磁盘占用、查看器的内存和搜索，
@@ -1623,6 +1623,10 @@ SPDX-License-Identifier: Apache-2.0
           以及每个分区的大小、行数和内存。
           当集群数据库或用户数据库是 PostgreSQL 时，“PG 查询”和“PG 表”选项卡会针对其查询和表显示同样的信息。
           <code>dbAdmin</code> 可以终止查询、优化或删除（需要数据移除权限）分区，以及对表执行 vacuum。
+        </p>
+        <p>
+          当集群数据库或用户数据库是 SQLite 时，“SQLite”选项卡会显示每个文件的大小、其磁盘的剩余空间，
+          以及每个表的行数和大小。表最多每分钟统计一次，大型数据库的统计间隔更长。
         </p>
       </div>
 

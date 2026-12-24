@@ -994,7 +994,7 @@ class StatsAPIs {
    */
   static async getDbQueries (req, res) {
     const impl = Db.adminDb(req.params.db);
-    if (!impl) { return res.serverError(404, 'Unknown db', 'api.stats.unknownDb'); }
+    if (typeof impl?.adminQueries !== 'function') { return res.serverError(404, 'Unknown db', 'api.stats.unknownDb'); }
 
     let regex;
     if (ArkimeUtil.isString(req.query.filter) && req.query.filter !== '') {
@@ -1036,7 +1036,7 @@ class StatsAPIs {
    */
   static async killDbQuery (req, res) {
     const impl = Db.adminDb(req.params.db);
-    if (!impl) { return res.serverError(404, 'Unknown db', 'api.stats.unknownDb'); }
+    if (typeof impl?.adminKillQuery !== 'function') { return res.serverError(404, 'Unknown db', 'api.stats.unknownDb'); }
     if (!ArkimeUtil.isString(req.params.id) || req.params.id.length > 1000) {
       return res.serverError(400, 'Missing ID of query to kill', 'api.stats.missingQueryId');
     }
@@ -1105,15 +1105,19 @@ class StatsAPIs {
   /**
    * GET - /api/db/:db/stats
    *
-   * How a non OpenSearch/Elasticsearch db is doing, only arkstore for the sessions has this. Everything but the storage is
-   * for the viewer answering, each one has its own caches and searches.
+   * How a non OpenSearch/Elasticsearch db is doing, arkstore for the sessions and SQLite for the cluster and users have
+   * this. arkstore's memory, searches and caches are for the viewer answering, each one has its own.
    * @name /db/:db/stats
-   * @param {string} db - The db, sessions.
-   * @returns {number} since - When the counts started, in ms.
-   * @returns {object} storage - bytes, diskFree, diskTotal, indices, badIndices, segments, sessions, first, last, and dir for dbAdmin users.
-   * @returns {object} memory - rss, limit, heapUsed, caches, cachesMax, reserved, in bytes.
-   * @returns {object} searches - running, queued, waiting, threads, finished, failed, cancelled, avgMs, maxMs.
-   * @returns {Array} caches - Each cache's name, bytes, max, entries, hits, misses, evictions.
+   * @param {string} db - The db, sessions, cluster or users.
+   * @returns {number} since - arkstore: when the counts started, in ms.
+   * @returns {object} storage - bytes, diskFree, diskTotal. arkstore adds indices, badIndices, segments, sessions, first, last, and dir for dbAdmin users.
+   *   SQLite adds unused, wal, and file for dbAdmin users.
+   * @returns {object} memory - arkstore: rss, limit, heapUsed, caches, cachesMax, reserved, in bytes.
+   * @returns {object} searches - arkstore: running, queued, waiting, threads, finished, failed, cancelled, avgMs, maxMs.
+   * @returns {Array} caches - arkstore: each cache's name, bytes, max, entries, hits, misses, evictions.
+   * @returns {object} database - SQLite: version, journalMode, pageSize, pages, modified.
+   * @returns {Array} tables - SQLite: each table's name, rows, tableBytes, indexBytes, biggest first, null if they couldn't be counted.
+   * @returns {number} tablesAt - SQLite: when the tables were counted, in ms, a count is reused for a minute or more.
    */
   static async getDbStats (req, res) {
     const impl = Db.adminDb(req.params.db);
@@ -1121,7 +1125,10 @@ class StatsAPIs {
 
     try {
       const stats = await impl.adminStats();
-      if (!req.user.hasRole('dbAdmin')) { delete stats.storage.dir; }
+      if (!req.user.hasRole('dbAdmin')) {
+        delete stats.storage.dir;
+        delete stats.storage.file;
+      }
       return res.send(stats);
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/db/%s/stats`, ArkimeUtil.sanitizeStr(req.params.db), util.inspect(err, false, 50));

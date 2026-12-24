@@ -1533,7 +1533,21 @@
       "cache-dictionaries": "Sõnastikud",
       "cacheHelp-dictionaries": "Iga välja väärtused segmentide üleselt ühendatuna, et loendada sagedasemaid väärtusi.",
       "cache-filters": "Filtrid",
-      "cacheHelp-filters": "Seansid, mis vastasid hiljutise päringu igale osale."
+      "cacheHelp-filters": "Seansid, mis vastasid hiljutise päringu igale osale.",
+      "wal": "Ettekirjutuslogi (WAL)",
+      "unused": "Kasutamata ruum",
+      "file": "Fail",
+      "database": "Andmebaas",
+      "version": "SQLite'i versioon",
+      "journalMode": "Žurnaalirežiim",
+      "pageSize": "Lehe suurus",
+      "pages": "Lehed",
+      "modified": "Viimati kirjutatud",
+      "tables": "Tabelid",
+      "noTables": "Tabeleid ei õnnestunud loendada, vaata vaaturi logi.",
+      "tablesAt": "Tabelid loendati {date}.",
+      "db-cluster": "Klaster",
+      "db-users": "Kasutajad"
     },
     "dbQueries": {
       "noResults": "Ühtegi päringut ei käi",

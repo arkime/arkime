@@ -1533,7 +1533,21 @@
       "cache-dictionaries": "Diccionarios",
       "cacheHelp-dictionaries": "Los valores de cada campo combinados entre segmentos, para contar los valores principales.",
       "cache-filters": "Filtros",
-      "cacheHelp-filters": "Las sesiones que coincidieron con cada parte de una consulta reciente."
+      "cacheHelp-filters": "Las sesiones que coincidieron con cada parte de una consulta reciente.",
+      "wal": "Registro de escritura anticipada",
+      "unused": "Espacio sin usar",
+      "file": "Archivo",
+      "database": "Base de datos",
+      "version": "Versión de SQLite",
+      "journalMode": "Modo de journal",
+      "pageSize": "Tamaño de página",
+      "pages": "Páginas",
+      "modified": "Última escritura",
+      "tables": "Tablas",
+      "noTables": "No se pudieron contar las tablas, consulta el registro del visor.",
+      "tablesAt": "Las tablas se contaron el {date}.",
+      "db-cluster": "Clúster",
+      "db-users": "Usuarios"
     },
     "dbQueries": {
       "noResults": "No hay consultas en ejecución",

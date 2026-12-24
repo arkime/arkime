@@ -2,8 +2,8 @@
 Copyright Andy Wick
 SPDX-License-Identifier: Apache-2.0
 
-  How a sessions db the viewer runs itself is doing, arkstore for now: its disk, this viewer's memory and searches, and
-  how full and useful each of its caches is.
+  How a db the viewer runs itself is doing. arkstore: its disk, this viewer's memory and searches, and how full and
+  useful each of its caches is. SQLite: its disk, settings and tables. A part the db doesn't send isn't shown.
 -->
 <template>
   <div class="arkime-container-fluid mt-2">
@@ -13,12 +13,16 @@ SPDX-License-Identifier: Apache-2.0
       v-if="error"
       :message="error" />
 
+    <h5 v-if="showDb">
+      {{ $t('stats.dbStats.db-' + db) }}
+    </h5>
+
     <template v-if="stats && !error">
       <div class="db-stats-grid">
         <section
           v-for="card in cards"
           :key="card.id"
-          :id="'dbStats-' + card.id"
+          :id="`dbStats-${db}-${card.id}`"
           class="db-stats-card">
           <h6 class="db-stats-title">
             <v-icon
@@ -53,7 +57,8 @@ SPDX-License-Identifier: Apache-2.0
       </div>
 
       <section
-        id="dbStats-caches"
+        v-if="stats.caches"
+        :id="`dbStats-${db}-caches`"
         class="db-stats-card mt-3">
         <h6 class="db-stats-title">
           <v-icon
@@ -106,8 +111,51 @@ SPDX-License-Identifier: Apache-2.0
         </table>
       </section>
 
+      <section
+        v-if="stats.tables !== undefined"
+        :id="`dbStats-${db}-tables`"
+        class="db-stats-card mt-3">
+        <h6 class="db-stats-title">
+          <v-icon
+            icon="mdi-table"
+            size="small"
+            class="me-1" />{{ $t('stats.dbStats.tables') }}
+        </h6>
+        <span v-if="!stats.tables">{{ $t('stats.dbStats.noTables') }}</span>
+        <table
+          v-else
+          class="db-stats-caches">
+          <thead>
+            <tr>
+              <th class="text-start">
+                {{ $t('stats.dbTables.table') }}
+              </th>
+              <th
+                v-for="id in TABLE_COUNTS"
+                :key="id"
+                class="text-end">
+                {{ $t('stats.dbTables.' + id) }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="table in stats.tables"
+              :key="table.name">
+              <td>{{ table.name }}</td>
+              <td
+                v-for="id in TABLE_COUNTS"
+                :key="id"
+                class="text-end">
+                {{ id === 'rows' ? count(table.rows) : humanReadableBytes(table[id]) }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
       <p class="db-stats-help mt-2">
-        {{ $t('stats.dbStats.since', { date: date(stats.since) }) }}
+        {{ stats.since ? $t('stats.dbStats.since', { date: date(stats.since) }) : $t('stats.dbStats.tablesAt', { date: date(stats.tablesAt) }) }}
       </p>
     </template>
   </div>
@@ -125,9 +173,12 @@ import { roundCommaString, humanReadableBytes, timezoneDateString } from '@commo
 import { resolveMessage } from '@common/resolveI18nMessage';
 
 const CACHE_COUNTS = ['hitRate', 'entries', 'hits', 'misses', 'evictions'];
+const TABLE_COUNTS = ['rows', 'tableBytes', 'indexBytes'];
 
 const props = defineProps({
   db: { type: String, required: true },
+  // name the db, for a tab with more than one
+  showDb: { type: Boolean, default: false },
   user: { type: Object, default: () => ({}) },
   // ms between loads, 0 for never
   dataInterval: { type: [Number, String], default: 5000 },
@@ -149,27 +200,46 @@ const ofTotal = (used, total) => total
 const hitRate = ({ hits, misses }) => known(hits) && hits + misses ? `${roundCommaString(hits * 100 / (hits + misses))}%` : '';
 
 const cards = computed(() => {
-  const { storage, memory, searches } = stats.value;
+  const { storage, memory, searches, database } = stats.value;
   const diskUsed = storage.diskTotal - storage.diskFree;
   return [
     {
       id: 'storage',
       icon: 'mdi-harddisk',
       // capture keeps the disk nearly full of pcap, so no warning color
-      bars: [{ id: 'disk', value: diskUsed, max: storage.diskTotal, color: 'success', label: ofTotal(diskUsed, storage.diskTotal) }],
+      bars: storage.diskTotal ? [{ id: 'disk', value: diskUsed, max: storage.diskTotal, color: 'success', label: ofTotal(diskUsed, storage.diskTotal) }] : [],
       rows: [
         { id: 'bytes', text: humanReadableBytes(storage.bytes) },
-        { id: 'sessions', text: count(storage.sessions) },
-        { id: 'indices', text: count(storage.indices) },
-        { id: 'segments', text: count(storage.segments) },
-        { id: 'first', text: date(storage.first) },
-        { id: 'last', text: date(storage.last) },
+        ...(database
+          ? [
+            ...(known(storage.wal) ? [{ id: 'wal', text: humanReadableBytes(storage.wal) }] : []),
+            { id: 'unused', text: humanReadableBytes(storage.unused) }
+          ]
+          : [
+            { id: 'sessions', text: count(storage.sessions) },
+            { id: 'indices', text: count(storage.indices) },
+            { id: 'segments', text: count(storage.segments) },
+            { id: 'first', text: date(storage.first) },
+            { id: 'last', text: date(storage.last) }
+          ]),
         ...(storage.badIndices ? [{ id: 'badIndices', text: count(storage.badIndices), bad: true }] : []),
         // only sent to a dbAdmin
-        ...(storage.dir ? [{ id: 'dir', text: storage.dir }] : [])
+        ...(storage.dir ? [{ id: 'dir', text: storage.dir }] : []),
+        ...(storage.file ? [{ id: 'file', text: storage.file }] : [])
       ]
     },
-    {
+    database && {
+      id: 'database',
+      icon: 'mdi-database',
+      rows: [
+        { id: 'version', text: database.version },
+        { id: 'journalMode', text: database.journalMode.toUpperCase() },
+        { id: 'pageSize', text: humanReadableBytes(database.pageSize) },
+        { id: 'pages', text: count(database.pages) },
+        ...(database.modified ? [{ id: 'modified', text: date(database.modified) }] : [])
+      ]
+    },
+    memory && {
       id: 'memory',
       icon: 'mdi-memory',
       bars: [
@@ -182,7 +252,7 @@ const cards = computed(() => {
         { id: 'heapUsed', text: humanReadableBytes(memory.heapUsed) }
       ]
     },
-    {
+    searches && {
       id: 'searches',
       icon: 'mdi-magnify',
       bars: [{ id: 'running', value: searches.running, max: searches.threads, color: 'success', label: t('stats.dbStats.ofTotal', { used: count(searches.running), total: count(searches.threads) }) }],
@@ -196,7 +266,7 @@ const cards = computed(() => {
         { id: 'maxMs', text: millis(searches.maxMs) }
       ]
     }
-  ];
+  ].filter(Boolean);
 });
 
 let timer;

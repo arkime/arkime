@@ -1,4 +1,4 @@
-use Test::More tests => 205;
+use Test::More tests => 213;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -454,7 +454,7 @@ SKIP: {
     ok (!exists $dbStats->{storage}->{dir}, "arkstore stats dir only for a dbAdmin");
 
     is (ref viewerGetToken("/api/user/config/asIndices", $token)->{tableState}, "HASH", "arkstore indices table state");
-    is (viewerGet("/api/db/cluster/stats")->{i18n}, "api.stats.unknownDb", "only the arkstore db has stats");
+    is (viewerGet("/api/db/nosuch/stats")->{i18n}, "api.stats.unknownDb", "stats of an unknown db");
 }
     is (viewerGet("/api/db/nosuchdb/queries")->{success}, 0, "db queries unknown db");
     is (viewerGet("/api/db/nosuchdb/stats")->{success}, 0, "db stats unknown db");
@@ -478,6 +478,23 @@ SKIP: {
     is (viewerPostToken("/api/db/cluster/tables/" . uri_escape($stats->{id} // '[]') . "/vacuum?arkimeRegressionUser=test1", "", $test1Token)->{i18n}, "api.viewer.noPermission", "pg tables vacuum needs dbAdmin");
     is (viewerDeleteToken("/api/db/cluster/tables/" . uri_escape($stats->{id} // '[]'), $token)->{success}, 0, "pg tables can't be dropped");
     is (viewerPostToken("/api/db/cluster/tables/" . uri_escape('["public","nosuchtable"]') . "/vacuum", "", $token)->{success}, 0, "pg tables vacuum unknown table");
+}
+
+SKIP: {
+    skip "the cluster db stats need SQLite", 8 if ($ArkimeTest::dbUrl // "") !~ /^sqlite/;
+    my $sqlite = viewerGet("/api/db/cluster/stats");
+    my ($table) = grep { $_->{name} =~ /stats$/ } @{$sqlite->{tables}};
+    cmp_ok ($table->{rows}, ">", 0, "sqlite stats has the stats table's rows");
+    cmp_ok ($table->{tableBytes}, ">", 0, "sqlite stats has the stats table's size");
+    is ($sqlite->{storage}->{bytes}, $sqlite->{database}->{pages} * $sqlite->{database}->{pageSize}, "sqlite stats size");
+    ok ($sqlite->{storage}->{file}, "sqlite stats file for a dbAdmin");
+
+    $sqlite = viewerGet("/api/db/cluster/stats?arkimeRegressionUser=test1");
+    cmp_ok ($sqlite->{storage}->{bytes}, ">", 0, "sqlite stats without dbAdmin");
+    ok (!exists $sqlite->{storage}->{file}, "sqlite stats file only for a dbAdmin");
+
+    is (viewerGet("/api/db/cluster/queries")->{i18n}, "api.stats.unknownDb", "sqlite has no queries");
+    is (viewerPostToken("/api/db/cluster/queries/1/kill", "", $token)->{i18n}, "api.stats.unknownDb", "sqlite has no kill");
 }
 
 # parliament.json

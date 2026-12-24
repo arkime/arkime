@@ -1610,7 +1610,7 @@ SPDX-License-Identifier: Apache-2.0
         </dl>
         <h6>
           <v-icon icon="mdi-database" />&nbsp;
-          Arkstoreway, ClickHouse &amp; PostgreSQL
+          Arkstoreway, ClickHouse, PostgreSQL &amp; Itesqlay
         </h6>
         <p>
           Enwhay essionssay areway oredstay inway arkstoreway, ethay AS Atsstay abtay owsshay itsway izesay onway iskday, ethay iewervay's emorymay andway earchessay, andway
@@ -1623,6 +1623,10 @@ SPDX-License-Identifier: Apache-2.0
           izesay, owsray, andway emorymay ofway eachway artitionpay. Enwhay ethay usterclay orway usersway atabaseday isway PostgreSQL, ethay PG Ueriesqay andway PG Ablestay
           abstay owshay ethay amesay orfay itsway ueriesqay andway ablestay.
           A <code>dbAdmin</code> ancay illkay a ueryqay, optimizeway orway opdray (ithway ataday emovalray ivilegespray) a artitionpay, andway acuumvay a abletay.
+        </p>
+        <p>
+          Enwhay ethay usterclay orway usersway atabaseday isway Itesqlay, ethay Itesqlay abtay owsshay ethay izesay ofway eachway ilefay, ethay acespay eftlay onway itsway iskday, andway ethay
+          owsray andway izesay ofway eachway abletay. Ethay ablestay areway ountedcay atway ostmay onceway a inutemay, esslay oftenway orfay a igbay atabaseday.
         </p>
       </div>
 

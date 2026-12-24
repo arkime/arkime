@@ -1610,7 +1610,7 @@ SPDX-License-Identifier: Apache-2.0
         </dl>
         <h6>
           <v-icon icon="mdi-database" />&nbsp;
-          Arkstore, ClickHouse &amp; PostgreSQL
+          Arkstore, ClickHouse, PostgreSQL &amp; SQLite
         </h6>
         <p>
           Kui seansse hoitakse arkstore'is, näitab vahekaart „AS statistika“ selle suurust kettal, vaaturi mälu ja otsinguid ning
@@ -1623,6 +1623,10 @@ SPDX-License-Identifier: Apache-2.0
           iga partitsiooni suurust, ridu ja mälu. Kui klastri või kasutajate andmebaas on PostgreSQL, näitavad vahekaardid „PG päringud“ ja „PG tabelid“
           sama selle päringute ja tabelite kohta.
           <code>dbAdmin</code> saab päringu katkestada, partitsiooni optimeerida või kustutada (andmete eemaldamise õigusega) ning tabelit vaakumida.
+        </p>
+        <p>
+          Kui klastri või kasutajate andmebaas on SQLite, näitab vahekaart „SQLite“ iga faili suurust, selle ketta vaba ruumi ning
+          iga tabeli ridu ja suurust. Tabeleid loendatakse kõige rohkem kord minutis, suure andmebaasi puhul harvemini.
         </p>
       </div>
 

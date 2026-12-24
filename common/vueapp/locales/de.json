@@ -1533,7 +1533,21 @@
       "cache-dictionaries": "Wörterbücher",
       "cacheHelp-dictionaries": "Die über Segmente zusammengeführten Werte jedes Feldes, um die häufigsten Werte zu zählen.",
       "cache-filters": "Filter",
-      "cacheHelp-filters": "Die Sitzungen, auf die jeder Teil einer kürzlichen Abfrage zutraf."
+      "cacheHelp-filters": "Die Sitzungen, auf die jeder Teil einer kürzlichen Abfrage zutraf.",
+      "wal": "Write-Ahead-Log",
+      "unused": "Ungenutzter Platz",
+      "file": "Datei",
+      "database": "Datenbank",
+      "version": "SQLite-Version",
+      "journalMode": "Journal-Modus",
+      "pageSize": "Seitengröße",
+      "pages": "Seiten",
+      "modified": "Zuletzt geschrieben",
+      "tables": "Tabellen",
+      "noTables": "Die Tabellen konnten nicht gezählt werden, siehe Protokoll des Viewers.",
+      "tablesAt": "Die Tabellen wurden am {date} gezählt.",
+      "db-cluster": "Cluster",
+      "db-users": "Benutzer"
     },
     "dbQueries": {
       "noResults": "Es laufen keine Abfragen",
