@@ -260,7 +260,7 @@ class MiscAPIs {
    * writing the uploaded file, preventing a disk-fill DoS.
    */
   static checkUpload (req, res, next) {
-    if (!Config.get('uploadCommand')) {
+    if (!Config.uploadCommand()) {
       const msg = 'Need to set https://arkime.com/settings#uploadcommand in config file for uploads to work. However if you are trying to import pcap files from the command line, just use capture instead, https://arkime.com/faq#how-do-i-import-existing-pcaps';
       console.log('ERROR -', msg);
       return res.serverError(500, msg, 'api.upload.needUploadCommand');
@@ -285,7 +285,7 @@ class MiscAPIs {
    */
   static upload (req, res) {
     const exec = require('child_process').exec;
-    const uploadCommand = Config.get('uploadCommand');
+    const uploadCommand = Config.uploadCommand();
 
     if (req.file === undefined) {
       return res.serverError(403, 'Missing file', 'api.upload.missingFile');

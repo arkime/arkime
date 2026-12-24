@@ -297,7 +297,10 @@ spiDataMaxIndices=4
 #dashboardMaxQueryDays=7
 
 # Uncomment the following to allow direct uploads. This is experimental
-#uploadCommand=ARKIME_INSTALL_DIR/bin/capture --copy -n {NODE} -r {TMPFILE} -c {CONFIG} {TAGS}
+# true runs capture on the uploaded file, false disables uploads, anything else
+# is the command to run, such as
+# ARKIME_INSTALL_DIR/bin/capture --copy -n {NODE} -r {TMPFILE} -c {CONFIG} {TAGS}
+#uploadCommand=true
 
 # Title Template
 # _cluster_ = ES cluster name

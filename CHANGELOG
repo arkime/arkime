@@ -69,6 +69,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4624 With a SQLite or Postgres dbUrl, one user's slow search no longer holds up everyone else. History, detections and text, wildcard or regex searches run one at a time for each user and stop after 60 seconds, change it with sqlitePatternTimeout or postgresPatternTimeout
   - #4624 History keeps the first 8,192 characters of a long view expression, as it does for a search expression
   - #4631 With sessions in arkstore, the Stats page has AS Stats, AS Indices and AS Queries tabs: disk, memory and cache hit rates, each index's sessions and size, and the searches running now, a dbAdmin can kill a search or drop an index
+  - #4634 uploadCommand=true allows uploads using a default capture command and uploadCommand=false disables them, any other value is still the command to run
 ## Multies
   - #4627 Fix a request multies doesn't support never being answered, which held the viewer's connection open and kept it from shutting down for 20 seconds, it gets a 404 now
   - #4627 Fix the names of a cluster's OpenSearch/Elasticsearch nodes not being saved through multies, and the viewer logging an unhandled rejection when they can't be

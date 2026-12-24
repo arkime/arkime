@@ -1,7 +1,7 @@
 # Test config
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 117;
+use Test::More tests => 122;
 use Test::Differences;
 use Data::Dumper;
 use JSON;
@@ -34,6 +34,19 @@ system("curl -s -k ${ArkimeTest::elasticsearch}/testconfig/_doc/testconfig -d '\
 esGet("/_refresh");
 
 my ($out, $es, $url);
+
+#### uploadCommand - true is the default command, false/empty/not set disables, anything else is the command
+sub uploadCommand {
+    my ($args) = @_;
+    my $js = q{const C = require("./config"); const A = require("../common/arkimeConfig"); A.initialize({ defaultConfigFile: "x", defaultSections: ["test", "default"] }).then(() => console.log("CMD", C.uploadCommand()))};
+    my $result = `cd ../viewer && node -e '$js' -- -c ../tests/testconfig.ini -n test $args 2>&1`;
+    return $result =~ /^CMD (.*)$/m ? $1 : $result;
+}
+like(uploadCommand("-o uploadCommand=true"), qr{^/\S+/bin/capture --copy -n \{NODE\} -r \{TMPFILE\} -c '\{CONFIG\}' \{TAGS\}$}, "uploadCommand=true uses the default command");
+is(uploadCommand("-o uploadCommand=false"), "undefined", "uploadCommand=false disables");
+is(uploadCommand("-o uploadCommand="), "undefined", "empty uploadCommand disables");
+is(uploadCommand(""), "undefined", "uploadCommand not set disables");
+is(uploadCommand("-o 'uploadCommand=echo {TMPFILE}'"), "echo {TMPFILE}", "any other uploadCommand is the command");
 
 #### ENV
 my $testenv='ARKIME_ignore=ignore ARKIME__foo1=foo1 ARKIME_default__foo2=foo2 ARKIME_foo_fooDOTDASHCOLON__foo3=foo3 ARKIME_node__fooDASH4=4 ARKIME_overrideDASHips__10DOT1DOT0DOT0SLASH16="tag:ny-office;country:USA;asn:AS0000 This is neat"';
