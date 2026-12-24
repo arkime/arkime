@@ -1595,24 +1595,27 @@ LOCAL const ArkimeSigmaField_t sigmaFields[] = {
     {"webserver",        "c-ip",                   "ip.src"}
 };
 
-// The later saves of a long session keep its protocols but not its request, so a web rule needs one or "no user agent" matches them
-#define SIGMA_HTTP "[http,http2] && http.method == EXISTS!"
+// The later saves of a long session keep its protocols but not its request, so a web rule needs one or "no user agent" matches them.
+// Not protocols.confirmed, the part with the request can be saved before the response, and a parsed request isn't a port probe
+#define SIGMA_HTTP "protocols == [http,http2] && http.method == EXISTS!"
+// The server has to answer, or scans of a port match
+#define SIGMA_CONFIRMED(protocol) "protocols.confirmed == " protocol
 LOCAL const char *sigmaProtocols[][2] = {
     {"proxy",            SIGMA_HTTP},
     {"webserver",        SIGMA_HTTP},
-    {"dns",              "dns"},
+    {"dns",              SIGMA_CONFIRMED("dns")},
     {"zeek:http",        SIGMA_HTTP},
-    {"zeek:dns",         "dns"},
-    {"zeek:ssl",         "tls"},
-    {"zeek:x509",        "tls"},
-    {"zeek:kerberos",    "krb5"},
-    {"zeek:smb_files",   "smb"},
-    {"zeek:smb_mapping", "smb"},
-    {"zeek:dce_rpc",     "dcerpc"},
-    {"zeek:ftp",         "ftp"},
-    {"zeek:smtp",        "smtp"},
-    {"zeek:ssh",         "ssh"},
-    {"zeek:rdp",         "rdp"}
+    {"zeek:dns",         SIGMA_CONFIRMED("dns")},
+    {"zeek:ssl",         SIGMA_CONFIRMED("tls")},
+    {"zeek:x509",        SIGMA_CONFIRMED("tls")},
+    {"zeek:kerberos",    SIGMA_CONFIRMED("krb5")},
+    {"zeek:smb_files",   SIGMA_CONFIRMED("smb")},
+    {"zeek:smb_mapping", SIGMA_CONFIRMED("smb")},
+    {"zeek:dce_rpc",     SIGMA_CONFIRMED("dcerpc")},
+    {"zeek:ftp",         SIGMA_CONFIRMED("ftp")},
+    {"zeek:smtp",        SIGMA_CONFIRMED("smtp")},
+    {"zeek:ssh",         SIGMA_CONFIRMED("ssh")},
+    {"zeek:rdp",         SIGMA_CONFIRMED("rdp")}
 };
 
 // Zeek service names that Arkime calls something else, ipProtocol 0 is any
@@ -2402,7 +2405,7 @@ LOCAL YamlNode_t *arkime_sigma_convert(const char *filename, YamlNode_t *doc, ch
 
     for (guint i = 0; !sigma.error && i < G_N_ELEMENTS(sigmaProtocols); i++) {
         if (strcmp(sigmaProtocols[i][0], sigma.logsource) == 0) {
-            char *prefix = g_strdup_printf("protocols == %s && (", sigmaProtocols[i][1]);
+            char *prefix = g_strdup_printf("%s && (", sigmaProtocols[i][1]);
             g_string_prepend(expression, prefix);
             g_string_append_c(expression, ')');
             g_free(prefix);
