@@ -97,8 +97,9 @@ thirdparty/js0n.o:thirdparty/js0n.c
 thirdparty/patricia.o:thirdparty/patricia.c
 	$(CC) -fno-strict-aliasing -pthread -fPIC -O2 -c thirdparty/patricia.c -o thirdparty/patricia.o
 
-thirdparty/http_parser.o: thirdparty/http_parser.c
-	$(CC) -fno-strict-aliasing -pthread -fPIC -DNDEBUG -DHTTP_PARSER_STRICT=0 -DHTTP_PARSER_DEBUG=0 @CFLAGS@ -c thirdparty/http_parser.c -o thirdparty/http_parser.o
+# arkime.h so the sanitize and fuzzloch builds remake it with their flags
+thirdparty/http_parser.o: thirdparty/http_parser.c arkime.h
+	$(CC) -fno-strict-aliasing -pthread -fPIC -DNDEBUG -DHTTP_PARSER_STRICT=0 -DHTTP_PARSER_DEBUG=0 @CFLAGS@ $(EXTRA_CFLAGS) -c thirdparty/http_parser.c -o thirdparty/http_parser.o
 
 install: installdirs
 	$(INSTALL) *.h thirdparty/http_parser.h $(installinclude)
