@@ -1,7 +1,7 @@
 # Test detections raised by rules, yara and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 182;
+use Test::More tests => 184;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -186,7 +186,7 @@ eq_or_diff(sampleGroups($out), ["arkime.tcp-ip-options", "arkime.tls-weak-cipher
 $out = runCapture("test", "-o plugins= -o rulesFiles= -o 'detectionsDir=$dir/etc;../capture/detections/samples'", $samplePcaps, "$dir/default.ini");
 eq_or_diff(sampleGroups($out), ["arkime.krb5-weak-ticket", "arkime.tcp-ip-options", "arkime.tls-weak-cipher", "iis2bleed"], "samples: the samples directory in detectionsDir turns them all on");
 my $sampleLog = `../capture/capture -c $dir/default.ini -n test --regressionTests --tests --debug -o plugins= -o rulesFiles= -o 'detectionsDir=../capture/detections/samples' -r pcap/http-301-get.pcap 2>/dev/null`;
-like($sampleLog, qr/Sigma rule 'Log4Shell JNDI lookup in an HTTP request' is protocols == \[http,http2\] && .*http.user-agent == .*http.request.referer == /, "samples: the log4shell sigma rule loads");
+like($sampleLog, qr/Sigma rule 'Log4Shell JNDI lookup in an HTTP request' is protocols.confirmed == \[http,http2\] && .*http.user-agent == .*http.request.referer == /, "samples: the log4shell sigma rule loads");
 unlike($sampleLog, qr/Skipping Sigma rule/, "samples: no sigma rule is skipped");
 
 ### Each sample detection
@@ -559,7 +559,7 @@ like($log, qr/\QSigma rule 'Dollar brace' is protocols == [http,http2] && http.m
 like($log, qr/Sigma rule 'Expand' is \(ip.dst == \$capnetsnever\)/, "sigma: expand placeholder is an ip shortcut");
 like($log, qr/Skipping Sigma rule 'Expand string', host.http isn't an ip field, expand only works with ip shortcuts/, "sigma: expand only on ip fields");
 my ($conversions) = $log =~ /Sigma rule 'Conversions' is (.*)/;
-is($conversions, 'protocols == [http,http2] && http.method == EXISTS! && ((((http.uri == "*d2hvYW1p*" || http.uri == "*dob2Fta*" || http.uri == "*3aG9hbW*")) || (http.uri == /(?s:.*)(?i:\/etc\/passwd$)(?s:.*)/) || (http.user-agent == /(?is)Mozilla.5\.0.*/) || (http.method == "POST") || (http.request.referer != EXISTS!) || (ip.src == 10.0.0.0/8) || (http.statuscode >= 500) || (host.http == /(?s:.*)(?i:^www\.)(?s:.*)/) || ((http.uri.path == /(?is).*\*.*/ && http.uri.path == /(?is).*\"q\".*/))) && !(ip.src == EXISTS!))', "sigma: modifiers, wildcards and case");
+is($conversions, 'protocols.confirmed == [http,http2] && http.method == EXISTS! && ((((http.uri == "*d2hvYW1p*" || http.uri == "*dob2Fta*" || http.uri == "*3aG9hbW*")) || (http.uri == /(?s:.*)(?i:\/etc\/passwd$)(?s:.*)/) || (http.user-agent == /(?is)Mozilla.5\.0.*/) || (http.method == "POST") || (http.request.referer != EXISTS!) || (ip.src == 10.0.0.0/8) || (http.statuscode >= 500) || (host.http == /(?s:.*)(?i:^www\.)(?s:.*)/) || ((http.uri.path == /(?is).*\*.*/ && http.uri.path == /(?is).*\"q\".*/))) && !(ip.src == EXISTS!))', "sigma: modifiers, wildcards and case");
 
 # [sigma-fields] maps more fields
 system("/bin/cp", "config.test.ini", "$dir/sigma.ini") == 0 or die;
@@ -607,6 +607,11 @@ title: Zeek ssl service
 id: scoped-7
 logsource: {product: zeek, service: conn}
 detection: {selection: {service: [ssl, rfb, ldap_tcp]}, condition: selection}
+---
+title: Webserver get
+id: scoped-8
+logsource: {category: webserver}
+detection: {selection: {cs-method: GET}, condition: selection}
 YML
 close $scoped;
 my $scopedOpts = "-o plugins= -o rulesFiles= -o detectionsDir=$dir/scoped";
@@ -621,7 +626,19 @@ eq_or_diff($out->{detections} // [], [], "sigma: no rule fires on another protoc
 $out = runCapture("test", $scopedOpts, "pcap/arkime_detections_synthetic.pcap");
 eq_or_diff([map { $_->{body}->{source}->{ip} } grep { $_->{body}->{rule}->{id} eq "sigma.scoped-1" } @{$out->{detections}}], ["198.51.100.8"], "sigma: zeek rdp needs the server to answer");
 $out = runCapture("test", $scopedOpts, "pcap/http-301-get.pcap");
-eq_or_diff([sort map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["sigma.scoped-2", "sigma.scoped-4"], "sigma: http and proxy rules fire on http");
+eq_or_diff([sort map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["sigma.scoped-2", "sigma.scoped-4", "sigma.scoped-8"], "sigma: http, proxy and webserver rules fire on http");
+like($log, qr/Sigma rule 'Webserver get' is protocols.confirmed == \[http,http2\] && http.method == EXISTS! && \(/, "sigma: webserver needs the server to answer");
+# Only the first 4 packets, the handshake and the request, so the server never answers it
+open(my $fullFh, '<:raw', "pcap/http-301-get.pcap") or die;
+my $fullPcap = do { local $/; <$fullFh> };
+close($fullFh);
+my $pcapEnd = 24;
+$pcapEnd += 16 + unpack("V", substr($fullPcap, $pcapEnd + 8, 4)) for (1..4);
+open(my $noAnswerFh, '>:raw', "$dir/http-no-answer.pcap") or die;
+print $noAnswerFh substr($fullPcap, 0, $pcapEnd);
+close($noAnswerFh);
+$out = runCapture("test", $scopedOpts, "$dir/http-no-answer.pcap");
+eq_or_diff([sort map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["sigma.scoped-2", "sigma.scoped-4"], "sigma: a request nothing answers matches http and proxy rules but not webserver");
 $out = runCapture("test", $scopedOpts, "pcap/openssl-tls1.pcap");
 eq_or_diff([sort map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["sigma.scoped-5", "sigma.scoped-6", "sigma.scoped-7"], "sigma: certificate serial and key length, and the zeek ssl service");
 
