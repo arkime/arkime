@@ -2513,10 +2513,11 @@ LOCAL gboolean arkime_rules_is_sigma(const char *filename)
     return g_str_has_suffix(filename, ".sigma.yml") || g_str_has_suffix(filename, ".sigma.yaml");
 }
 /******************************************************************************/
-/* Detection tuning, detectionsTuning files with disable, enable and modify lists that
+/* Detection tuning, detectionsTuning files with disable, enable, modify and except lists that
  * change rules without editing the rulesets they came from. Each entry's keys must all
  * match, a key given more than once matches any of its values. Disable then enable then
- * modify, so enable wins over disable and later modify entries win over earlier ones. */
+ * modify, so enable wins over disable and later modify entries win over earlier ones.
+ * An except entry's rules aren't raised on sessions its expression matches. */
 typedef struct {
     char         *key;
     GPatternSpec *glob;  // lowercased, matched against the lowercased value
@@ -2526,6 +2527,8 @@ typedef struct {
 typedef struct {
     GPtrArray *matches;  // sorted by key
     char      *set;      // modify's spec changes
+    char      *expression;       // except's
+    ArkimeRulesV2Prog_t *prog;   // expression compiled, swapped when a shortcut changes
     char      *where;    // file and entry, for warnings
     uint32_t   hits;
 } ArkimeTuneEntry_t;
@@ -2533,10 +2536,12 @@ typedef struct {
 #define ARKIME_TUNE_DISABLE 0
 #define ARKIME_TUNE_ENABLE  1
 #define ARKIME_TUNE_MODIFY  2
-LOCAL const char *tuneLists[] = {"disable", "enable", "modify"};
+#define ARKIME_TUNE_EXCEPT  3
+#define ARKIME_TUNE_NUM     4
+LOCAL const char *tuneLists[ARKIME_TUNE_NUM] = {"disable", "enable", "modify", "except"};
 
 typedef struct {
-    GPtrArray *lists[3];
+    GPtrArray *lists[ARKIME_TUNE_NUM];
 } ArkimeTuning_t;
 
 LOCAL const char *tuneKeys[] = {"id", "ruleset", "file", "name", "category", "severity", "sigma-level", "sigma-status", "sigma-tags", NULL};
@@ -2565,6 +2570,9 @@ LOCAL void arkime_rules_tune_entry_free(gpointer data)
     ArkimeTuneEntry_t *e = data;
     g_ptr_array_free(e->matches, TRUE);
     g_free(e->set);
+    g_free(e->expression);
+    if (e->prog)
+        arkime_rulesv2_prog_free(e->prog);
     g_free(e->where);
     ARKIME_TYPE_FREE(ArkimeTuneEntry_t, e);
 }
@@ -2572,7 +2580,7 @@ LOCAL void arkime_rules_tune_entry_free(gpointer data)
 LOCAL void arkime_rules_tuning_free(gpointer data)
 {
     ArkimeTuning_t *t = data;
-    for (int l = 0; l < 3; l++)
+    for (int l = 0; l < ARKIME_TUNE_NUM; l++)
         g_ptr_array_free(t->lists[l], TRUE);
     ARKIME_TYPE_FREE(ArkimeTuning_t, t);
 }
@@ -2693,7 +2701,8 @@ LOCAL gboolean arkime_rules_tune_entry_match(ArkimeTuneEntry_t *e, const ArkimeT
 }
 /******************************************************************************/
 // Called with detections.c's rules lock. The spec changes to make, NULL for none.
-char *arkime_rules_tuning_apply(void *data, const char *id, const char *spec, const ArkimeDetectionSource_t *src, gboolean *disabled, gboolean *reenabled)
+// excepts gets the except entries for the rule, NULL for none, the caller frees the array.
+char *arkime_rules_tuning_apply(void *data, const char *id, const char *spec, const ArkimeDetectionSource_t *src, gboolean *disabled, gboolean *reenabled, GPtrArray **excepts)
 {
     ArkimeTuning_t *t = data;
     ArkimeTuneRule_t tr;
@@ -2720,9 +2729,43 @@ char *arkime_rules_tuning_apply(void *data, const char *id, const char *spec, co
             g_string_append_printf(set, ";%s", e->set);
     }
 
+    for (guint i = 0; excepts && i < t->lists[ARKIME_TUNE_EXCEPT]->len; i++) {
+        ArkimeTuneEntry_t *e = g_ptr_array_index(t->lists[ARKIME_TUNE_EXCEPT], i);
+        if (!arkime_rules_tune_entry_match(e, &tr))
+            continue;
+        if (!*excepts)
+            *excepts = g_ptr_array_new();
+        g_ptr_array_add(*excepts, e);
+    }
+
     for (int i = 0; i < 4; i++)
         g_free(tr.own[i]);
     return set ? g_string_free(set, FALSE) : NULL;
+}
+/******************************************************************************/
+// Packet threads, the except entry whose expression matches the session, NULL for none
+const char *arkime_rules_tuning_excepted(const GPtrArray *excepts, ArkimeSession_t *session)
+{
+    for (guint i = 0; i < excepts->len; i++) {
+        const ArkimeTuneEntry_t *e = g_ptr_array_index(excepts, i);
+        if (arkime_rulesv2_eval(ARKIME_THREAD_ATOMIC_LOAD(e->prog), session, NULL))
+            return e->where;
+    }
+    return NULL;
+}
+/******************************************************************************/
+// Main thread, compile the except entry again, which also marks the shortcuts it uses
+LOCAL void arkime_rules_tune_compile(ArkimeTuneEntry_t *e)
+{
+    ArkimeRulesV2Prog_t *old = e->prog;
+    ARKIME_THREAD_ATOMIC_STORE(e->prog, arkime_rulesv2_compile("detection tuning", e->where, ARKIME_RULE_TYPE_BEFORE_SAVE, e->expression));
+    arkime_free_later(old, (GDestroyNotify)arkime_rulesv2_prog_free);
+}
+/******************************************************************************/
+LOCAL void arkime_rules_tuning_compile()
+{
+    for (guint i = 0; tuningCurrent && i < tuningCurrent->lists[ARKIME_TUNE_EXCEPT]->len; i++)
+        arkime_rules_tune_compile(g_ptr_array_index(tuningCurrent->lists[ARKIME_TUNE_EXCEPT], i));
 }
 /******************************************************************************/
 #define TUNE_FAIL(...) do { LOG("ERROR - " __VA_ARGS__); return FALSE; } while (0)
@@ -2784,6 +2827,22 @@ LOCAL gboolean arkime_rules_tune_add_entry(ArkimeTuning_t *t, const char *filena
             continue;
         }
 
+        if (strcmp(kv->key, "expression") == 0) {
+            if (list != ARKIME_TUNE_EXCEPT)
+                TUNE_FAIL("%s has expression:, which only except entries can have", e->where);
+            if (!kv->value || kv->value == YAML_NODE_SEQUENCE_VALUE || e->expression)
+                TUNE_FAIL("%s expression: must be one expression", e->where);
+            char *error = NULL;
+            if (!arkime_rulesv2_compiles(ARKIME_RULE_TYPE_BEFORE_SAVE, kv->value, &error)) {
+                LOG("ERROR - %s expression error: %s", e->where, error);
+                g_free(error);
+                return FALSE;
+            }
+            e->expression = g_strdup(kv->value);
+            arkime_rules_tune_compile(e);
+            continue;
+        }
+
         if (!g_strv_contains(tuneKeys, kv->key))
             TUNE_FAIL("%s has unknown key %s, use id, ruleset, file, name, category, severity, sigma-level, sigma-status or sigma-tags", e->where, kv->key);
 
@@ -2808,6 +2867,8 @@ LOCAL gboolean arkime_rules_tune_add_entry(ArkimeTuning_t *t, const char *filena
         TUNE_FAIL("%s needs at least one of id, ruleset, file, name, category, severity, sigma-level, sigma-status or sigma-tags", e->where);
     if (list == ARKIME_TUNE_MODIFY && !e->set)
         TUNE_FAIL("%s needs a set: with what to change", e->where);
+    if (list == ARKIME_TUNE_EXCEPT && !e->expression)
+        TUNE_FAIL("%s needs an expression: for the sessions to leave out", e->where);
     g_ptr_array_sort(e->matches, arkime_rules_tune_match_cmp);
     return TRUE;
 }
@@ -2841,12 +2902,12 @@ LOCAL gboolean arkime_rules_tune_read_file(ArkimeTuning_t *t, const char *filena
     for (guint i = 0; ok && doc->values && i < doc->values->len; i++) {
         YamlNode_t *section = g_ptr_array_index(doc->values, i);
         int list = -1;
-        for (int l = 0; l < 3; l++) {
+        for (int l = 0; l < ARKIME_TUNE_NUM; l++) {
             if (strcmp(section->key, tuneLists[l]) == 0)
                 list = l;
         }
         if (list == -1) {
-            LOG("ERROR - %s: unknown section %s, use disable, enable and modify", filename, section->key);
+            LOG("ERROR - %s: unknown section %s, use disable, enable, modify and except", filename, section->key);
             ok = FALSE;
             break;
         }
@@ -2874,12 +2935,12 @@ LOCAL void arkime_rules_tuning_report()
     if (!tuningCurrent)
         return;
 
-    int disabled, reenabled, modified;
-    arkime_detection_tuning_counts(&disabled, &reenabled, &modified);
-    LOG("Detection tuning: %d rules disabled, %d enabled again, %d modified", disabled, reenabled, modified);
+    int disabled, reenabled, modified, excepted;
+    arkime_detection_tuning_counts(&disabled, &reenabled, &modified, &excepted);
+    LOG("Detection tuning: %d rules disabled, %d enabled again, %d modified, %d with exceptions", disabled, reenabled, modified, excepted);
 
     // Suricata's rules are defined when their first alert arrives, so those can't be checked yet
-    for (int l = 0; l < 3; l++) {
+    for (int l = 0; l < ARKIME_TUNE_NUM; l++) {
         for (guint i = 0; i < tuningCurrent->lists[l]->len; i++) {
             const ArkimeTuneEntry_t *e = g_ptr_array_index(tuningCurrent->lists[l], i);
             if (!e->hits)
@@ -2911,7 +2972,7 @@ LOCAL void arkime_rules_tuning_load(char **names, gpointer UNUSED(uw))
     tuningSnapshot = g_string_free(snapshot, FALSE);
 
     ArkimeTuning_t *t = ARKIME_TYPE_ALLOC0(ArkimeTuning_t);
-    for (int l = 0; l < 3; l++)
+    for (int l = 0; l < ARKIME_TUNE_NUM; l++)
         t->lists[l] = g_ptr_array_new_with_free_func(arkime_rules_tune_entry_free);
 
     int files = 0;
@@ -3000,6 +3061,7 @@ LOCAL void arkime_rules_load(char **names, gpointer UNUSED(uw))
     }
     arkime_nets_rules_unuse();
     arkime_rulesv2_share_start();
+    arkime_rules_tuning_compile();
 
     for (int t = 0; t < ARKIME_RULE_TYPE_NUM; t++) {
         if (!loading.rules[t])
@@ -3112,11 +3174,14 @@ LOCAL void arkime_rules_load(char **names, gpointer UNUSED(uw))
     arkime_rules_tuning_report();
 }
 /******************************************************************************/
-// Main thread, a shortcut the rules use changed
+// Main thread, a shortcut the rules or the tuning use changed
 void arkime_rules_reload()
 {
-    if (!rulesLoaded)
+    if (!rulesLoaded) {
+        arkime_nets_rules_unuse();
+        arkime_rules_tuning_compile();
         return;
+    }
     LOG("Reloading the rules files, a shortcut they use changed");
     arkime_rules_load(rulesLoaded, NULL);
 }

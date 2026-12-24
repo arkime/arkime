@@ -5,8 +5,9 @@
 # or wherever detectionsTuning points, and uncomment what you want. Capture reloads
 # it when it changes, and logs a warning for an entry that matches no rule.
 #
-# Tuning turns detections off, back on, or changes them, without editing the rules
-# files, so an upgrade or a new download of a ruleset keeps your changes.
+# Tuning turns detections off, back on, changes them, or leaves out some sessions,
+# without editing the rules files, so an upgrade or a new download of a ruleset
+# keeps your changes.
 #
 # Entries match on id, ruleset, file, name, category or severity, and for Sigma
 # rules sigma-level, sigma-status and sigma-tags. Values are case insensitive, can
@@ -54,3 +55,21 @@ modify:
   #   set:
   #     severity: low
   #     suppress: 604800
+
+except:
+  # Don't raise a rule's detections on the sessions that match an expression, the same
+  # expressions as rules files. ip fields can use system ip shortcuts like $internal, a
+  # changed shortcut is used within 5 minutes. When several entries match a rule, any of
+  # them leaves the session out. Tags and fields the rule sets are still set.
+  #
+  # Only what is known when the detection is raised can match. The ips and ports always
+  # are, and Sigma rules are checked when the session is saved so have every field.
+
+  # Smart speakers send no user agent. Check where they connect to as well, so one doing
+  # something else is still seen
+  # - id: sigma.21e44d78-95e7-421b-a464-ffd8395659c4
+  #   expression: "ip.src == $smart-speakers && host.http == *.example.com"
+
+  # The vulnerability scanner sets off everything
+  # - id: "*"
+  #   expression: "ip.src == 192.0.2.10"

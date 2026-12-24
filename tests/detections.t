@@ -1,7 +1,7 @@
 # Test detections raised by rules, yara and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 184;
+use Test::More tests => 201;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -409,6 +409,37 @@ SKIP: {
     eq_or_diff([map { [$_->{body}->{rule}->{id}, $_->{body}->{event}->{severity}, $_->{body}->{rule}->{category}] } @{$out->{detections}}], [["test.lua-nxdomain", 1, "tuned-lua"]], "tuning: file matches lua scripts");
 }
 
+# except leaves out the sessions its expression matches
+sub exceptIds {
+    my ($opts, $pcap, $entries) = @_;
+    my $o = runCapture("test", "$opts " . writeTuning("except.yml", "except:\n$entries"), $pcap);
+    return join(",", sort map { $_->{body}->{rule}->{id} } @{$o->{detections} || []});
+}
+my $http = "pcap/http-301-get.pcap";
+is(exceptIds($rulesOpts, $http, "  - id: test.redirect\n    expression: ip.dst == 192.30.252.0/24 && http.statuscode == 301\n"), "", "except: matching session");
+is(exceptIds($rulesOpts, $http, "  - id: test.redirect\n    expression: ip.dst == 192.0.2.1\n"), "test.redirect", "except: session that doesn't match");
+is(exceptIds($rulesOpts, $http, "  - id: other.*\n    expression: ip.dst == 192.30.252.130\n"), "test.redirect", "except: another rule's entry");
+is(exceptIds($rulesOpts, $http, "  - id: test.redirect\n    expression: port.dst == 81\n  - ruleset: test\n    expression: port.dst == 80\n"), "", "except: any entry can match");
+is(exceptIds($rulesOpts, $http, "  - id: test.redirect\n    expression: ip.dst == \$capnetsnever\n"), "test.redirect", "except: an ip shortcut that doesn't exist matches nothing");
+my $sigmaAll = exceptIds($sigma, $http, "  - ruleset: sigma\n    expression: port.dst == 81\n");
+my $sigmaSome = exceptIds($sigma, $http, "  - id: ${sigmaId}1\n    expression: host.http == EXISTS! && port.dst == 80\n");
+is($sigmaSome, join(",", grep { $_ ne "${sigmaId}1" } split(/,/, $sigmaAll)), "except: only the sigma rule named");
+isnt($sigmaSome, $sigmaAll, "except: the sigma rule was raised without it");
+my $yaraIds = exceptIds("-o plugins= -o yara=detections.yara -o yaraDetections=true", "pcap/pop3-tag.pcap", "  - id: yara.YaraScore\n    expression: port.dst == 110\n");
+ok($yaraIds !~ /YaraScore/ && $yaraIds =~ /YaraMeta/, "except: a yara rule");
+$tune = writeTuning("except-suricata.yml", "except:\n  - id: suricata.1.2000001\n    expression: ip.src == 10.180.156.141\n");
+$out = runCapture("suricata", "-o suricataAlertFile=$dir/eve.json -o suricataExpireMinutes=10000000 $tune", $http);
+eq_or_diff([map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["suricata.1.2000002"], "except: a suricata signature");
+eq_or_diff([map { $_->{rule} } @{$out->{sessions3}->[0]->{body}->{detection}}], ["suricata.1.2000002"], "except: not on the session either");
+
+my $exceptLog = tuneLog("$rulesOpts --debug " . writeTuning("except.yml", "except:\n  - id: test.redirect\n    expression: port.dst == 80\n  - id: nothing.here\n    expression: port.dst == 80\n"));
+like($exceptLog, qr/Detection tuning: 0 rules disabled, 0 enabled again, 0 modified, 1 with exceptions/, "except: count");
+like($exceptLog, qr/Detection test.redirect not raised, \S+except.yml except entry 1 matches/, "except: debug says which entry");
+like($exceptLog, qr/except entry 2 doesn't match any rule yet/, "except: warns about an entry that matches no rule");
+like(tuneLog("$rulesOpts " . writeTuning("bad.yml", "except:\n  - id: test.redirect\n    expression: nofield == 1\n")), qr/except entry 1 expression error: .*FATAL CONFIG ERROR - Fix the detection tuning file/s, "except: a bad expression is fatal at startup");
+like(tuneLog("$rulesOpts " . writeTuning("bad.yml", "except:\n  - id: test.redirect\n")), qr/except entry 1 needs an expression:/, "except: needs an expression");
+like(tuneLog("$rulesOpts " . writeTuning("bad.yml", "disable:\n  - id: test.redirect\n    expression: port.dst == 80\n")), qr/disable entry 1 has expression:, which only except entries can have/, "except: only except has expressions");
+
 # A detection raised by rules in two files, disabling one file's rules keeps the other's
 mkdir "$dir/shared" or die;
 foreach my $f ("a", "b") {
@@ -526,13 +557,13 @@ unlike(liveSince("== unrelated"), qr/Reloading the detection tuning/, "tuning li
 
 liveMark("== edited");
 open($fh, '>', $liveTuning) or die;
-print $fh "modify:\n  - id: test.redirect\n    set:\n      severity: low\n";
+print $fh "modify:\n  - id: test.redirect\n    set:\n      severity: low\nexcept:\n  - id: test.redirect\n    expression: port.dst == 81\n";
 close($fh);
 unlink("$live/etc/b.rules.yml") or die;
 waitLog(qr/== edited.*Detection tuning:/s, 15);
 my $since = liveSince("== edited");
 like($since, qr/Reloading the detection tuning/, "tuning live: an edited file reloads");
-like($since, qr/Detection tuning: 0 rules disabled, 0 enabled again, 1 modified/, "tuning live: the new tuning is used");
+like($since, qr/Detection tuning: 0 rules disabled, 0 enabled again, 1 modified, 1 with exceptions/, "tuning live: the new tuning is used");
 ok(kill(0, $capture) && $since !~ /FATAL/, "tuning live: a rules file deleted at the same time doesn't stop capture");
 
 liveMark("== bad");
@@ -544,6 +575,12 @@ $since = liveSince("== bad");
 like($since, qr/Parse error/, "tuning live: a parse error is logged");
 like($since, qr/Keeping the detection tuning from before/, "tuning live: a bad file keeps the tuning from before");
 ok(kill(0, $capture), "tuning live: capture is still running");
+
+liveMark("== badexpr");
+open($fh, '>', $liveTuning) or die;
+print $fh "except:\n  - id: test.redirect\n    expression: nofield == 1\n";
+close($fh);
+like(waitLog(qr/== badexpr.*Keeping the detection tuning/s, 15), qr/== badexpr.*except entry 1 expression error/s, "tuning live: a bad expression keeps the tuning from before");
 
 kill('TERM', $capture, $writer);
 waitpid($capture, 0);
