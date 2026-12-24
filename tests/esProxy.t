@@ -1,5 +1,5 @@
 # ESProxy
-use Test::More tests => 410;
+use Test::More tests => 449;
 use ArkimeTest;
 use Cwd;
 use URI::Escape;
@@ -286,6 +286,15 @@ foreach my $test (
     [qq({"index":{"_index":"tests_sessions3-2024","_id":"esproxy-node","version_type":"external","version":9999999999}}\n{"node":"test"}\n), "index with version_type"],
     [qq({"create":{"_index":"tests_sessions3-2024","_id":"esproxy-node","pipeline":"x"}}\n{"node":"test"}\n), "create with pipeline"],
     [qq({"index":{"_index":"tests_sessions3-2024","_id":"esproxy-node","routing":"x"}}\n{"node":"test"}\n), "index with routing"],
+    # The viewer ui puts the _id in urls
+    [qq({"index":{"_index":"tests_sessions3-2024","_id":"2024-x/../../../fields?a"}}\n{"node":"test"}\n), "index with a path in _id"],
+    [qq({"create":{"_index":"tests_sessions3-2024","_id":"2024-x/y"}}\n{"node":"test"}\n), "create with / in _id"],
+    [qq({"index":{"_index":"tests_sessions3-2024","_id":"2024-x\\\\y"}}\n{"node":"test"}\n), "index with \\ in _id"],
+    [qq({"index":{"_index":"tests_sessions3-2024","_id":"2024-x?y"}}\n{"node":"test"}\n), "index with ? in _id"],
+    [qq({"index":{"_index":"tests_sessions3-2024","_id":"2024-x#y"}}\n{"node":"test"}\n), "index with # in _id"],
+    [qq({"index":{"_index":"tests_sessions3-2024","_id":"2024-x%2fy"}}\n{"node":"test"}\n), "index with % in _id"],
+    [qq({"index":{"_index":"tests_sessions3-2024","_id":"2024-x\\ty"}}\n{"node":"test"}\n), "index with a control character in _id"],
+    [qq({"index":{"_index":"tests_sessions3-2024","_id":["esproxy-node"]}}\n{"node":"test"}\n), "index with _id array"],
 ) {
     is (bulkPost("test", $test->[0])->code, 400, "bulk session $test->[1] rejected");
 }
@@ -295,6 +304,18 @@ ok (!esGet("/tests_sessions3-2024/_doc/esproxy-node2")->{found}, "rejected sessi
 is (bulkPost("test2", qq({"index":{"_index":"tests_sessions3-2024","_id":"esproxy-node"}}\n{"node":"test2"}\n))->code, 200, "bulk session for own node allowed");
 is (esGet("/tests_sessions3-2024/_doc/esproxy-node")->{_source}->{node}, "test2", "own node session written");
 esDelete("/tests_sessions3-2024/_doc/esproxy-node?refresh=true");
+
+# autoGenerateId=consistent has the node name in the _id, which can be a hostname
+is (bulkPost("test", qq({"index":{"_index":"tests_sessions3-2024","_id":"2024-host1.example.com-12-3456"}}\n{"node":"test"}\n))->code, 200, "bulk session with a consistent _id allowed");
+is (esGet("/tests_sessions3-2024/_doc/2024-host1.example.com-12-3456")->{_source}->{node}, "test", "session with a consistent _id written");
+esDelete("/tests_sessions3-2024/_doc/2024-host1.example.com-12-3456?refresh=true");
+
+# Invalid UTF-8 is forwarded as what was checked, a session with some isn't lost
+foreach my $gzip (0, 1) {
+    is (bulkPost("test", qq({"index":{"_index":"tests_sessions3-2024","_id":"esproxy-utf8"}}\n{"node":"test","esproxyBad":"a\xffb"}\n), $gzip)->code, 200, "bulk session with invalid UTF-8 allowed, gzip $gzip");
+    is (esGet("/tests_sessions3-2024/_doc/esproxy-utf8")->{_source}->{esproxyBad}, "a\xef\xbf\xbdb", "invalid UTF-8 was replaced, gzip $gzip");
+    esDelete("/tests_sessions3-2024/_doc/esproxy-utf8?refresh=true");
+}
 
 # Bulk - a bad session after good ones rejects the whole bulk, nothing in it is written
 my $midField = qq({"index":{"_index":"tests_fields","_id":"esproxy.midfield"}}\n{"friendlyName":"x","group":"general","help":"x","type":"termfield","dbField2":"esproxymid"}\n);
@@ -504,6 +525,10 @@ foreach my $test (
     ["fields", '{"runtime_mappings":{"x":{"type":"keyword"}}}', 400, "runtime_mappings"],
     ["lookups", '{"aggs":{"a":{"scripted_metric":{"map_script":"1"}}}}', 400, "scripted_metric"],
     ["stats", '{"query":{"terms":{"hostname":{"index":"tests_users","id":"admin","path":"userId"}}}}', 400, "terms lookup"],
+    ["stats", '{"query":{"terms":{"hostname":{"index":"tests_users","path":"userId","query":{"match_all":{}}}}}}', 400, "terms lookup by query"],
+    ["stats", '{"query":{"terms":{"hostname":{"index":"tests_users","query":{"match_all":{}}}}}}', 400, "terms lookup by query without path"],
+    ["stats", '{"query":{"terms":{"hostname":{"_index":"tests_users","path":"userId"}}}}', 400, "_index next to path"],
+    ["lookups", '{"query":{"terms":{"name":{"index":"tests_lookups","id":"esproxy-nosuchid","path":"string"}}}}', 200, "shortcut terms lookup"],
     ["stats", '{"query":{"more_like_this":{"like":[{"_index":"tests_users","_id":"admin"}]}}}', 400, "more_like_this"],
     ["stats", '{"query":{"wrapper":{"query":"eyJzY3JpcHRfc2NvcmUiOnsicXVlcnkiOnsibWF0Y2hfYWxsIjp7fX0sInNjcmlwdCI6eyJzb3VyY2UiOiIxIn19fQ=="}}}', 400, "wrapper hiding script_score"],
     ["stats", '{"suggest":{"s":{"text":"x","phrase":{"field":"hostname","collate":{"query":{"source":"{\\"script\\":{\\"script\\":\\"1\\"}}"}}}}}}', 400, "suggest collate hiding a script"],
@@ -584,6 +609,12 @@ foreach my $param ("_source=passStore", "_source=passStore,totpSecret,cont3xt", 
     unlike ($response->content, qr/SECRET/, "users doc with $param has no secrets");
 }
 
+# \xc1\xa9 is an overlong i, some es versions read the key as index while the check saw something else
+$req = HTTP::Request->new('POST', "http://test:test\@$ArkimeTest::host:7200/tests_stats/_search");
+$req->header('Content-Type' => 'application/json');
+$req->content(qq({"profile":true,"query":{"terms":{"nodeName":{"\xc1\xa9ndex":"tests_users","id":"esproxysecrets","path":"userId"}}}}));
+unlike ($ArkimeTest::userAgent->request($req)->content, qr/nodeName:[^"]*esproxysecrets/, "overlong UTF-8 index key doesn't read another index");
+
 $response = $ArkimeTest::userAgent->get("http://test:test\@$ArkimeTest::host:7200/tests_users/_doc/esproxysecrets/_source");
 is ($response->code, 400, "GET users doc with extra segment rejected");
 esDelete("/tests_users/_doc/esproxysecrets?refresh=true");
@@ -600,6 +631,18 @@ sub rawStatus {
 }
 
 is (rawStatus("GET", "/tests_files/_doc/test-1"), 200, "raw socket own files doc allowed");
+
+# An absolute-form target was checked with its own scheme's rules but forwarded with http's,
+# where the backslashes are slashes, which reached any path in es
+foreach my $path (
+    'x://h/tests_hunts/_doc/x\\..\\..\\..\\tests_users\\_search',
+    'x://h/tests_files/_doc/test-1',
+    'http://h/tests_files/_doc/test-1',
+    '/tests_files\\_doc\\test-1',
+    '/tests_files/_doc/test-1?refresh=\\',
+) {
+    is (rawStatus($_, $path), 400, "$_ $path rejected") foreach ("GET", "POST", "PUT", "DELETE");
+}
 
 # History writes only to our own prefix's weekly history index
 foreach my $test (["tests_history_v1-26w41", 1], ["other_history_v1-26w41", 0], ["tests_history_v1-x", 0], ["tests_users", 0]) {

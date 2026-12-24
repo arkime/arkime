@@ -303,7 +303,7 @@ const updateDecodings = (newDecodings) => {
 };
 
 const showSrcBytesImg = () => {
-  const url = `api/session/raw/${props.session.node}/${props.session.id}.png?type=src`;
+  const url = `api/session/raw/${encodeURIComponent(props.session.node)}/${encodeURIComponent(props.session.id)}.png?type=src`;
   packetContainerRef.value.getElementsByClassName('src-col-tip')[0].innerHTML = `Source Bytes:
     <br>
     <img src="${url}">
@@ -316,7 +316,7 @@ const showSrcBytesImg = () => {
 };
 
 const showDstBytesImg = () => {
-  const url = `api/session/raw/${props.session.node}/${props.session.id}.png?type=dst`;
+  const url = `api/session/raw/${encodeURIComponent(props.session.node)}/${encodeURIComponent(props.session.id)}.png?type=dst`;
   packetContainerRef.value.getElementsByClassName('dst-col-tip')[0].innerHTML = `Destination Bytes:
     <br>
     <img src="${url}">

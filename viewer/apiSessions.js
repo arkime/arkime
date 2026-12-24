@@ -637,6 +637,9 @@ class SessionAPIs {
             console.log("ERROR - Couldn't find kek", file.kekId, 'in keks section');
             throw new Error("Couldn't find kek " + file.kekId + ' in keks section');
           }
+        } else {
+          // Only ever from our config, a sensor that picks the key can make any file decrypt to a pcap
+          delete file.kek;
         }
 
         const ipcap = Pcap.get(fields.node + ':' + file.num);

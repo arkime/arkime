@@ -378,7 +378,8 @@ app.use(async (req, res, next) => {
     return next();
   }
   // For receiveSession there is no user (so no role check can be done) AND must be s2s
-  if (req.url.match(/^\/receiveSession/i) || req.url.match(/^\/api\/sessions\/receive/i)) {
+  // req.path is what express routes on, req.url may be absolute-form or have backslashes
+  if (req.path.match(/^\/receiveSession/i) || req.path.match(/^\/api\/sessions\/receive/i)) {
     if (req.headers['x-arkime-auth'] === undefined) {
       return res.status(401).send('receive session only allowed s2s');
     }
@@ -661,6 +662,13 @@ function checkS2SToken (req, res, next) {
     return res.status(401).send('Only allowed s2s');
   }
   return next();
+}
+
+// receiveSession only needs a valid s2s token, the sending user may not exist on this
+// cluster so it is never looked up. Anonymous viewers accept sessions without a token.
+function checkReceiveToken (req, res, next) {
+  if (Auth.isAnonymousMode()) { return next(); }
+  return checkS2SToken(req, res, next);
 }
 
 // use for APIs that can be used from places other than just the UI
@@ -2096,7 +2104,7 @@ app.post( // sessions send endpoint - used by vueapp
 
 app.post( // sessions receive endpoint
   ['/api/sessions/receive', '/receiveSession'],
-  [ArkimeUtil.noCacheJson],
+  [ArkimeUtil.noCacheJson, checkReceiveToken],
   SessionAPIs.receiveSession
 );
 

@@ -230,3 +230,34 @@ describe('viewer value actions', () => {
     assert.deepEqual(vm.menuItems.vt, { name: text, value: text, url: `https://vt.example/?q=${text}&h=${text}&r=${text}` });
   });
 });
+
+describe('viewer session urls', () => {
+  // A sensor picks the session id, it must stay one path segment
+  const id = '3@261224-x/../../evil/x/body/file/0/a?b#c%2f"';
+  const dir = 'viewer/vueapp/src/components/sessions/';
+  const check = (url, prefix, suffix) => {
+    assert.ok(url.startsWith(prefix) && url.endsWith(suffix), url);
+    const { pathname } = new URL(url, 'http://viewer.example/');
+    assert.equal(pathname.split('/').length, `/${prefix}x${suffix}`.split('?')[0].split('/').length, url);
+    assert.equal(decodeURIComponent(url.slice(prefix.length, url.length - suffix.length)), id);
+  };
+
+  test('SessionsService encodes the node and id', async () => {
+    const source = read(dir + 'SessionsService.js').replace(/^import .*$/mg, '').replace('export default {', 'return {');
+    const urls = [];
+    const fetcher = (options) => { urls.push(options.url); return {}; };
+    const service = new Function('fetchWrapper', 'cancelFetchWrapper', source)(fetcher, fetcher);
+    await service.getDetail(id, 'no/de');
+    service.getPackets(id, 'no/de', undefined, {});
+    check(urls[0], 'api/session/no%2Fde/', '/detail');
+    check(urls[1], 'api/session/no%2Fde/', '/packets');
+  });
+
+  test('SessionDetail encodes the node and id of the byte images', () => {
+    const urls = [...read(dir + 'SessionDetail.vue').matchAll(/const url = (`api\/session\/raw[^`]*`)/g)]
+      .map(m => new Function('props', `return ${m[1]}`)({ session: { id, node: 'no/de' } }));
+    assert.equal(urls.length, 2);
+    check(urls[0], 'api/session/raw/no%2Fde/', '.png?type=src');
+    check(urls[1], 'api/session/raw/no%2Fde/', '.png?type=dst');
+  });
+});

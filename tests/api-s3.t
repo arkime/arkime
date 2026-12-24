@@ -1,4 +1,4 @@
-use Test::More tests => 42;
+use Test::More tests => 48;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -131,6 +131,19 @@ system(qq(../capture/capture -o disablePython=true -c config.test.ini -n s3-test
 is (system("grep -q 'Invalid S3 bucket' /tmp/arkime.capture.s3badbucket.log"), 0, "bad s3:// bucket rejected");
 
 # --- s3Expire (issue #4099): force expire via regressionTests endpoint ---
+# Only what writer-s3 stored under the node's own folder may be deleted from S3
+my $keep = "keep-$sqsvalue";
+system("AWS_ACCESS_KEY_ID=foo AWS_SECRET_ACCESS_KEY=foo aws --endpoint-url http://localhost:4566 s3 cp pcap/bt-tcp.pcap s3://testbucket/$keep/$_.pcap > /dev/null 2>&1") foreach ("other", "dots", "scheme");
+esPut("/tests2_files/_doc/s3-test-900001", qq({"num":900001,"name":"s3://us-east-1/testbucket/$keep/other.pcap","first":1,"node":"s3-test","filesize":1,"locked":0}));
+esPut("/tests2_files/_doc/s3-test-900002", qq({"num":900002,"name":"s3://us-east-1/testbucket/s3-test/../$keep/dots.pcap","first":1,"node":"s3-test","filesize":1,"locked":0}));
+# What capture -r s3://bucket/key --nolockpcap saves, more than one search returns and older than the rest
+my $schemeBulk = "";
+for (my $i = 0; $i < 1001; $i++) {
+    my $num = 910000 + $i;
+    $schemeBulk .= qq({"index":{"_index":"tests2_files","_id":"s3-test-$num"}}\n{"num":$num,"name":"s3://testbucket/$keep/scheme.pcap?$i","first":0,"node":"s3-test","filesize":1,"locked":0,"scheme":"s3"}\n);
+}
+esPost("/_bulk", $schemeBulk);
+
 my $filesQuery = '{"query":{"bool":{"must":[{"prefix":{"name":"s3://"}}],"must_not":{"term":{"locked":1}}}}}';
 
 esGet("/tests2_files/_refresh");
@@ -148,7 +161,12 @@ is($esjson->{hits}->{total}, $before, "no s3 files expired with large expire day
 viewerPost2("/plugin/regressionTests/s3Expire?days=1", "");
 esGet("/tests2_files/_refresh");
 $esjson = esPost("/tests2_files/_search?rest_total_hits_as_int=true", $filesQuery);
-is($esjson->{hits}->{total}, 0, "all s3 files expired");
+is($esjson->{hits}->{total}, 1001, "all s3 files expired except the ones read in place");
+is(scalar(grep { ($_->{_source}->{scheme} // '') ne 's3' } @{$esjson->{hits}->{hits}}), 0, "only files read in place are left");
+ok(!esGet("/tests2_files/_doc/s3-test-$_")->{found}, "files record $_ outside of the node's folder removed") foreach (900001, 900002);
+is(system("AWS_ACCESS_KEY_ID='foo' AWS_SECRET_ACCESS_KEY='foo' aws --endpoint-url http://localhost:4566 s3 cp s3://testbucket/$keep/$_.pcap /tmp/arkime.file.keep > /dev/null 2>&1"), 0, "s3 object $_ outside of the node's folder not deleted") foreach ("other", "dots", "scheme");
+unlink("/tmp/arkime.file.keep");
+esPost("/tests2_files/_delete_by_query?conflicts=proceed&refresh", '{"query":{"term":{"node":"s3-test"}}}');
 
 # The S3 object itself should be gone
 isnt(system("AWS_ACCESS_KEY_ID='foo' AWS_SECRET_ACCESS_KEY='foo' aws --endpoint-url http://localhost:4566 s3 cp $s3url /tmp/arkime.file.expired > /dev/null 2>&1"), 0, "s3 object deleted");
