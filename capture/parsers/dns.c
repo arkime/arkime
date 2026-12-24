@@ -525,6 +525,26 @@ LOCAL DNSSVCBRData_t *dns_parser_rr_svcb(ArkimeSession_t *session, const uint8_t
     return svcbData;
 }
 /******************************************************************************/
+// punyHosts is keyed on the lower case name
+LOCAL void dns_add_puny(ArkimeSession_t *session, DNS_t *dns, const char *name, int len, int *jsonLen)
+{
+    ArkimeString_t *hstring;
+    char           *lower = g_ascii_strdown(name, len);
+
+    HASH_FIND(s_, *(dns->punyHosts), lower, hstring);
+    if (hstring) {
+        g_free(lower);
+        return;
+    }
+
+    hstring = ARKIME_TYPE_ALLOC0(ArkimeString_t);
+    hstring->str = lower;
+    hstring->len = len;
+    HASH_ADD(s_, *(dns->punyHosts), hstring->str, hstring);
+    ARKIME_RULES_RUN_FIELD_SET(session, dnsPunyField, hstring->str);
+    *jsonLen += 2 * len + 3;
+}
+/******************************************************************************/
 LOCAL int dns_add_host(ArkimeSession_t *session, DNS_t *dns, ArkimeStringHashStd_t *hosts, int field, char **uniSet, int *jsonLen, char *string, int len)
 {
     if (len == -1)
@@ -585,14 +605,7 @@ LOCAL int dns_add_host(ArkimeSession_t *session, DNS_t *dns, ArkimeStringHashStd
     }
 
     if (arkime_memstr((const char *)string, len, "xn--", 4)) {
-        HASH_FIND(s_, *(dns->punyHosts), string, hstring);
-        if (!hstring) {
-            hstring = ARKIME_TYPE_ALLOC0(ArkimeString_t);
-            hstring->str = (char *)g_ascii_strdown((gchar *)string, len);
-            hstring->len = len;
-            HASH_ADD(s_, *(dns->punyHosts), hstring->str, hstring);
-            ARKIME_RULES_RUN_FIELD_SET(session, dnsPunyField, hstring->str);
-        }
+        dns_add_puny(session, dns, string, len, jsonLen);
     }
     return 0;
 }
@@ -907,15 +920,7 @@ LOCAL void dns_parser(ArkimeSession_t *session, int kind, const uint8_t *data, i
                 }
             }
             if (arkime_memstr((const char *)name, namelen, "xn--", 4)) {
-                ArkimeString_t *hstring;
-                HASH_FIND(s_, *(dns->punyHosts), name, hstring);
-                if (!hstring) {
-                    ArkimeString_t *string = ARKIME_TYPE_ALLOC0(ArkimeString_t);
-                    string->str = (char *)g_ascii_strdown(name, namelen);
-                    string->len = namelen;
-                    HASH_ADD(s_, *(dns->punyHosts), string->str, string);
-                    ARKIME_RULES_RUN_FIELD_SET(session, dnsPunyField, string->str);
-                }
+                dns_add_puny(session, dns, name, namelen, &jsonLen);
             }
             ARKIME_RULES_RUN_FIELD_SET(session, dnsQueryHostField, dns->query.hostname);
         }
@@ -989,15 +994,7 @@ LOCAL void dns_parser(ArkimeSession_t *session, int kind, const uint8_t *data, i
                 if (!answer->name)
                     answer->name = g_strndup(name, namelen);
                 if (arkime_memstr((const char *)name, namelen, "xn--", 4)) {
-                    ArkimeString_t *hstring;
-                    HASH_FIND(s_, *(dns->punyHosts), name, hstring);
-                    if (!hstring) {
-                        ArkimeString_t *string = ARKIME_TYPE_ALLOC0(ArkimeString_t);
-                        string->str = (char *)g_ascii_strdown(name, namelen);
-                        string->len = namelen;
-                        HASH_ADD(s_, *(dns->punyHosts), string->str, string);
-                        ARKIME_RULES_RUN_FIELD_SET(session, dnsPunyField, string->str);
-                    }
+                    dns_add_puny(session, dns, name, namelen, &jsonLen);
                 }
             }
 
