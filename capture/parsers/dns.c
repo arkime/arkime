@@ -975,8 +975,12 @@ LOCAL void dns_parser(ArkimeSession_t *session, int kind, const uint8_t *data, i
         namelen = sizeof(namebuf);
         name = dns_name(session, data, len, &bsb, namebuf, &namelen);
         BSB_IMPORT_skip(bsb, 4); // type + class
-        if (BSB_IS_ERROR(bsb) || !name)
+        if (BSB_IS_ERROR(bsb) || !name) {
+            session->fields[dnsField]->jsonSize += questionsLen;
+            if (session->fields[dnsField]->jsonSize > DNS_MAX_JSON_SIZE)
+                session->midSave = 1;
             return;
+        }
         if (namelen) {
             char *host = NULL;
             dns_add_host(session, dns, &dns->hosts, dnsHostField, &host, &questionsLen, name, namelen);
