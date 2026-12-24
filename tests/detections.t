@@ -1,7 +1,7 @@
 # Test detections raised by rules, yara and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 201;
+use Test::More tests => 203;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -291,7 +291,7 @@ eq_or_diff($out->{detections}->[0]->{body}->{vulnerability}->{id}, ["CVE-2015-28
 # A session saved in parts: each part is checked, only the part with the request can match a web rule
 mkdir("$dir/split") or die;
 open(my $splitFh, '>', "$dir/split/split.sigma.yml") or die;
-print $splitFh "title: No agent\nid: noagent\nlogsource:\n    category: proxy\ndetection:\n    sel:\n        c-useragent: ''\n    condition: sel\n";
+print $splitFh "title: No agent\nid: noagent\nlogsource:\n    product: zeek\n    service: http\ndetection:\n    sel:\n        user_agent: ''\n    condition: sel\n";
 print $splitFh "---\ntitle: Curl\nid: curl\nlogsource:\n    category: proxy\ndetection:\n    sel:\n        c-useragent|startswith: 'curl/'\n    condition: sel\n";
 print $splitFh "---\ntitle: Port\nid: port\nlogsource:\n    category: firewall\ndetection:\n    sel:\n        dst_port: 80\n    condition: sel\n";
 close($splitFh);
@@ -592,7 +592,7 @@ like($log, qr/Skipping Sigma rule 'Unmapped field', field cs-cookie has no Arkim
 like($log, qr/Skipping Sigma rule 'Aggregation', aggregations aren't supported/, "sigma: skips aggregations");
 like($log, qr/Skipping Sigma rule 'Keywords', selection keywords is a keyword search/, "sigma: skips keywords");
 like($log, qr/Loaded 7 Sigma rules, skipped 5\n/, "sigma: counts");
-like($log, qr/\QSigma rule 'Dollar brace' is protocols == [http,http2] && http.method == EXISTS! && ((http.user-agent == \/(?is)\$\{env\:path\}\/))\E/, "sigma: a \${name} value is literal, not a config value");
+like($log, qr/\QSigma rule 'Dollar brace' is ip.src == \E\$\Qinternal && protocols == [http,http2] && http.method == EXISTS! && ((http.user-agent == \/(?is)\$\{env\:path\}\/))\E/, "sigma: a \${name} value is literal, not a config value");
 like($log, qr/Sigma rule 'Expand' is \(ip.dst == \$capnetsnever\)/, "sigma: expand placeholder is an ip shortcut");
 like($log, qr/Skipping Sigma rule 'Expand string', host.http isn't an ip field, expand only works with ip shortcuts/, "sigma: expand only on ip fields");
 my ($conversions) = $log =~ /Sigma rule 'Conversions' is (.*)/;
@@ -604,7 +604,7 @@ open my $ini, '>>', "$dir/sigma.ini" or die;
 print $ini "\n[sigma-fields]\ncs-cookie=http.cookie.value\n";
 close $ini;
 $log = `../capture/capture -c $dir/sigma.ini -n test --regressionTests --tests $sigma --debug -r pcap/http-301-get.pcap 2>/dev/null`;
-like($log, qr/Sigma rule 'Unmapped field' is protocols == \[http,http2\] && http.method == EXISTS! && \(\(http.cookie.value == \/\(\?is\)\.\*session\.\*\/\)\)/, "sigma: sigma-fields adds a field");
+like($log, qr/Sigma rule 'Unmapped field' is ip.src == \$internal && protocols == \[http,http2\] && http.method == EXISTS! && \(\(http.cookie.value == \/\(\?is\)\.\*session\.\*\/\)\)/, "sigma: sigma-fields adds a field");
 
 # A rule only checks sessions of its log source's protocol
 mkdir("$dir/scoped") or die;
@@ -676,6 +676,15 @@ print $noAnswerFh substr($fullPcap, 0, $pcapEnd);
 close($noAnswerFh);
 $out = runCapture("test", $scopedOpts, "$dir/http-no-answer.pcap");
 eq_or_diff([sort map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["sigma.scoped-2", "sigma.scoped-4"], "sigma: a request nothing answers matches http and proxy rules but not webserver");
+# The same session from an outside client to an inside server
+(my $inbound = $fullPcap) =~ s/\x0a\xb4\x9c\x8d/\xcb\x00\x71\x05/g;
+$inbound =~ s/\xc0\x1e\xfc\x82/\x0a\x01\x01\x01/g;
+open(my $inboundFh, '>:raw', "$dir/http-inbound.pcap") or die;
+print $inboundFh $inbound;
+close($inboundFh);
+$out = runCapture("test", $scopedOpts, "$dir/http-inbound.pcap");
+eq_or_diff([map { "$_->{body}->{source}->{ip} $_->{body}->{destination}->{ip}" } @{$out->{sessions3}}], ["203.0.113.5 10.1.1.1"], "sigma: the inbound session");
+eq_or_diff([sort map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["sigma.scoped-2", "sigma.scoped-8"], "sigma: an outside client matches http and webserver rules but not proxy");
 $out = runCapture("test", $scopedOpts, "pcap/openssl-tls1.pcap");
 eq_or_diff([sort map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["sigma.scoped-5", "sigma.scoped-6", "sigma.scoped-7"], "sigma: certificate serial and key length, and the zeek ssl service");
 
