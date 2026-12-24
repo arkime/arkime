@@ -100,6 +100,9 @@ LOCAL ArkimePacketRC arkime_packet_ip6(ArkimePacketBatch_t *batch, ArkimePacket_
 LOCAL ArkimePacketRC arkime_packet_frame_relay(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len);
 LOCAL ArkimePacketRC arkime_packet_ether(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len);
 
+// Same as the BSD stacks, a smaller limit would let fragments hide from us but not the host
+#define ARKIME_FRAG_MAX_PER_DATAGRAM 128
+
 typedef struct arkimefrags_t {
     ArkimePacketHead_t     packets;
     struct arkimefrags_t  *fragh_next, *fragh_prev;
@@ -109,6 +112,7 @@ typedef struct arkimefrags_t {
     char                   key[10];
     uint32_t               secs;
     char                   haveNoFlags;
+    char                   tooMany;     // hit ARKIME_FRAG_MAX_PER_DATAGRAM, only waiting for the start
 } ArkimeFrags_t;
 
 typedef struct {
@@ -646,6 +650,11 @@ LOCAL gboolean arkime_packet_frags_process(ArkimePacket_t *const packet)
         DLL_MOVE_TAIL(fragl_, &fragsList, frags);
     }
 
+    if (frags->tooMany && ip_off != 0) {
+        arkime_packet_free(packet);
+        return FALSE;
+    }
+
     // Last fragment = MF clear; ignore DF/reserved bits
     if ((ip_flags & IP_MF) == 0) {
         frags->haveNoFlags = 1;
@@ -664,14 +673,11 @@ LOCAL gboolean arkime_packet_frags_process(ArkimePacket_t *const packet)
         DLL_PUSH_HEAD(packet_, &frags->packets, packet);
     }
 
-    if (DLL_COUNT(packet_, &frags->packets) > 50) {
-        droppedFrags++;
-        arkime_packet_frags_free(frags);
-        return FALSE;
-    }
+    // Once there are too many fragments stop waiting, and process what there is from the start of the datagram
+    const gboolean tooMany = frags->tooMany || DLL_COUNT(packet_, &frags->packets) > ARKIME_FRAG_MAX_PER_DATAGRAM;
 
     // Don't bother checking until we get a packet with no flags
-    if (!frags->haveNoFlags) {
+    if (!frags->haveNoFlags && !tooMany) {
         return FALSE;
     }
 
@@ -688,15 +694,36 @@ LOCAL gboolean arkime_packet_frags_process(ArkimePacket_t *const packet)
         payloadLen = MAX(payloadLen, fip_off * 8 + fpacket->payloadLen);
     }
     // We have a hole
-    if ((void *)fpacket != (void *)&frags->packets) {
+    const ArkimePacket_t *const hole = (void *)fpacket != (void *)&frags->packets ? fpacket : NULL;
+    if (hole && !tooMany) {
         return FALSE;
     }
 
-    // Packet is too large, hacker
-    if (payloadLen + packet->payloadOffset > ARKIME_PACKET_MAX_LEN) {
+    // Don't have the start of the datagram yet, keep waiting for it but not holding the rest
+    if (tooMany && payloadLen == 0) {
+        ArkimePacket_t *dpacket;
+        while (DLL_POP_HEAD(packet_, &frags->packets, dpacket)) {
+            arkime_packet_free(dpacket);
+        }
+        frags->tooMany = 1;
+        return FALSE;
+    }
+
+    // Nothing in the datagram, or the ip datagram is too large, hacker
+    if (payloadLen == 0 || payloadLen + 4 * ip4->ip_hl > IP_MAXPACKET) {
         droppedFrags++;
         arkime_packet_frags_free(frags);
         return FALSE;
+    }
+
+    gboolean partial = hole || !frags->haveNoFlags || frags->tooMany;
+    if (partial)
+        droppedFrags++;
+
+    // A valid ip datagram can be too large once the headers before it are included, leave off the end
+    if (payloadLen + packet->payloadOffset > ARKIME_PACKET_MAX_LEN) {
+        payloadLen = ARKIME_PACKET_MAX_LEN - packet->payloadOffset;
+        partial = TRUE;
     }
 
     // Now alloc the full packet
@@ -713,13 +740,21 @@ LOCAL gboolean arkime_packet_frags_process(ArkimePacket_t *const packet)
 
     // Copy payload
     DLL_FOREACH(packet_, &frags->packets, fpacket) {
-        fip4 = (struct ip *)(fpacket->pkt + fpacket->ipOffset);
-        uint16_t fip_off = ntohs(fip4->ip_off) & IP_OFFMASK;
+        if (fpacket == hole)
+            break;
 
-        if (packet->payloadOffset + (fip_off * 8) + fpacket->payloadLen <= packet->pktlen)
-            memcpy(pkt + packet->payloadOffset + (fip_off * 8), fpacket->pkt + fpacket->payloadOffset, fpacket->payloadLen);
-        else
-            LOG("WARNING - Not enough room for frag %d > %d", packet->payloadOffset + (fip_off * 8) + fpacket->payloadLen, packet->pktlen);
+        const struct ip *const cip4 = (struct ip *)(fpacket->pkt + fpacket->ipOffset);
+        const int start = (ntohs(cip4->ip_off) & IP_OFFMASK) * 8;
+
+        if (start < payloadLen)
+            memcpy(pkt + packet->payloadOffset + start, fpacket->pkt + fpacket->payloadOffset, MIN(fpacket->payloadLen, payloadLen - start));
+    }
+
+    // The udp length has to match what we have or it will be treated as corrupt
+    if (partial && fip4->ip_p == IPPROTO_UDP && payloadLen >= (int)sizeof(struct udphdr)) {
+        struct udphdr *const udphdr = (struct udphdr *)(pkt + packet->payloadOffset);
+        if (ntohs(udphdr->uh_ulen) > payloadLen)
+            udphdr->uh_ulen = htons(payloadLen);
     }
 
     // Set all the vars in the current packet to new defragged packet
