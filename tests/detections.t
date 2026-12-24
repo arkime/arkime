@@ -1,7 +1,7 @@
 # Test detections raised by rules, yara and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 178;
+use Test::More tests => 181;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -288,6 +288,23 @@ $out = runCapture("test", $sigma, "pcap/openssl-tls1.pcap");
 eq_or_diff([map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["${sigmaId}4"], "sigma: all of on zeek ssl");
 eq_or_diff($out->{detections}->[0]->{body}->{vulnerability}->{id}, ["CVE-2015-2808"], "sigma: cve tag");
 
+# A session saved in parts: each part is checked, only the part with the request can match a web rule
+mkdir("$dir/split") or die;
+open(my $splitFh, '>', "$dir/split/split.sigma.yml") or die;
+print $splitFh "title: No agent\nid: noagent\nlogsource:\n    category: proxy\ndetection:\n    sel:\n        c-useragent: ''\n    condition: sel\n";
+print $splitFh "---\ntitle: Curl\nid: curl\nlogsource:\n    category: proxy\ndetection:\n    sel:\n        c-useragent|startswith: 'curl/'\n    condition: sel\n";
+print $splitFh "---\ntitle: Port\nid: port\nlogsource:\n    category: firewall\ndetection:\n    sel:\n        dst_port: 80\n    condition: sel\n";
+close($splitFh);
+open($splitFh, '>', "$dir/split.rules.yml") or die;
+print $splitFh "version: 1\nrules:\n  - name: \"Split\"\n    when: \"sessionSetup\"\n    fields:\n      port.dst: 80\n    ops:\n      _maxPackets: 5\n";
+close($splitFh);
+$out = runCapture("test", "-o plugins= -o rulesFiles=$dir/split.rules.yml -o detectionsDir=$dir/split", "pcap/http-301-get.pcap");
+eq_or_diff([map { my $b = $_->{body}; [$b->{network}->{packets}, [sort map { $_->{rule} } @{$b->{detection} || []}]] } @{$out->{sessions3}}],
+           [[5, ["sigma.curl", "sigma.port"]], [3, ["sigma.port"]]], "sigma split: the request's part matches, the last part has no request");
+eq_or_diff([sort map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["sigma.curl", "sigma.port"], "sigma split: one detection for all the parts");
+$out = runCapture("test", "-o plugins= -o rulesFiles= -o detectionsDir=$dir/split", "pcap/http-100-continue.pcap");
+ok((grep { $_->{body}->{rule}->{id} eq "sigma.noagent" } @{$out->{detections}}), "sigma split: a request without a user agent still matches");
+
 ### detections/allevents.so subscribes to every event the capture source defines, each event raises its own detection
 my %defined = map { /arkime_event_define\("([^"]+)"/ ? ($1 => 1) : () } `cat ../capture/*.c ../capture/parsers/*.c ../capture/plugins/*.c 2>/dev/null`;
 $out = runCapture("test", "-o plugins= -o rulesFiles= -o detectionsDir=detections -o 'disableDetections=test.rules.yml;test.py;test.lua;net.sigma.yml'", "pcap/arkime_synthetic.pcap -r pcap/iis2bleed-h2c_synthetic.pcap -r pcap/http-post-upload.pcap -r pcap/ssl-selfsign.pcap");
@@ -538,11 +555,11 @@ like($log, qr/Skipping Sigma rule 'Unmapped field', field cs-cookie has no Arkim
 like($log, qr/Skipping Sigma rule 'Aggregation', aggregations aren't supported/, "sigma: skips aggregations");
 like($log, qr/Skipping Sigma rule 'Keywords', selection keywords is a keyword search/, "sigma: skips keywords");
 like($log, qr/Loaded 7 Sigma rules, skipped 5\n/, "sigma: counts");
-like($log, qr/\QSigma rule 'Dollar brace' is protocols == [http,http2] && ((http.user-agent == \/(?is)\$\{env\:path\}\/))\E/, "sigma: a \${name} value is literal, not a config value");
+like($log, qr/\QSigma rule 'Dollar brace' is protocols == [http,http2] && http.method == EXISTS! && ((http.user-agent == \/(?is)\$\{env\:path\}\/))\E/, "sigma: a \${name} value is literal, not a config value");
 like($log, qr/Sigma rule 'Expand' is \(ip.dst == \$capnetsnever\)/, "sigma: expand placeholder is an ip shortcut");
 like($log, qr/Skipping Sigma rule 'Expand string', host.http isn't an ip field, expand only works with ip shortcuts/, "sigma: expand only on ip fields");
 my ($conversions) = $log =~ /Sigma rule 'Conversions' is (.*)/;
-is($conversions, 'protocols == [http,http2] && ((((http.uri == "*d2hvYW1p*" || http.uri == "*dob2Fta*" || http.uri == "*3aG9hbW*")) || (http.uri == /(?s:.*)(?i:\/etc\/passwd$)(?s:.*)/) || (http.user-agent == /(?is)Mozilla.5\.0.*/) || (http.method == "POST") || (http.request.referer != EXISTS!) || (ip.src == 10.0.0.0/8) || (http.statuscode >= 500) || (host.http == /(?s:.*)(?i:^www\.)(?s:.*)/) || ((http.uri.path == /(?is).*\*.*/ && http.uri.path == /(?is).*\"q\".*/))) && !(ip.src == EXISTS!))', "sigma: modifiers, wildcards and case");
+is($conversions, 'protocols == [http,http2] && http.method == EXISTS! && ((((http.uri == "*d2hvYW1p*" || http.uri == "*dob2Fta*" || http.uri == "*3aG9hbW*")) || (http.uri == /(?s:.*)(?i:\/etc\/passwd$)(?s:.*)/) || (http.user-agent == /(?is)Mozilla.5\.0.*/) || (http.method == "POST") || (http.request.referer != EXISTS!) || (ip.src == 10.0.0.0/8) || (http.statuscode >= 500) || (host.http == /(?s:.*)(?i:^www\.)(?s:.*)/) || ((http.uri.path == /(?is).*\*.*/ && http.uri.path == /(?is).*\"q\".*/))) && !(ip.src == EXISTS!))', "sigma: modifiers, wildcards and case");
 
 # [sigma-fields] maps more fields
 system("/bin/cp", "config.test.ini", "$dir/sigma.ini") == 0 or die;
@@ -550,7 +567,7 @@ open my $ini, '>>', "$dir/sigma.ini" or die;
 print $ini "\n[sigma-fields]\ncs-cookie=http.cookie.value\n";
 close $ini;
 $log = `../capture/capture -c $dir/sigma.ini -n test --regressionTests --tests $sigma --debug -r pcap/http-301-get.pcap 2>/dev/null`;
-like($log, qr/Sigma rule 'Unmapped field' is protocols == \[http,http2\] && \(\(http.cookie.value == \/\(\?is\)\.\*session\.\*\/\)\)/, "sigma: sigma-fields adds a field");
+like($log, qr/Sigma rule 'Unmapped field' is protocols == \[http,http2\] && http.method == EXISTS! && \(\(http.cookie.value == \/\(\?is\)\.\*session\.\*\/\)\)/, "sigma: sigma-fields adds a field");
 
 # A rule only checks sessions of its log source's protocol
 mkdir("$dir/scoped") or die;
