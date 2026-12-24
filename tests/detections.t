@@ -1,7 +1,7 @@
 # Test detections raised by rules, yara and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 181;
+use Test::More tests => 182;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -611,12 +611,15 @@ YML
 close $scoped;
 my $scopedOpts = "-o plugins= -o rulesFiles= -o detectionsDir=$dir/scoped";
 $log = `../capture/capture -c config.test.ini -n test --regressionTests --tests $scopedOpts --debug -r pcap/http-301-get.pcap 2>/dev/null`;
-like($log, qr/Sigma rule 'Outside rdp' is protocols == rdp && \(!\(ip.src == 192.0.2.0\/24\)\)\n/, "sigma: zeek rdp checks the protocol");
+like($log, qr/Sigma rule 'Outside rdp' is protocols.confirmed == rdp && \(!\(ip.src == 192.0.2.0\/24\)\)\n/, "sigma: zeek rdp checks the protocol");
 unlike($log, qr/Skipping Sigma rule/, "sigma: cs-uri, certificate.serial and certificate.key_length load");
 like($log, qr/Sigma rule 'Zeek ssl service' is \(\(protocols.confirmed == \/\(\?is\)tls\/ \|\| protocols.confirmed == \/\(\?is\)vnc\/ \|\| protocols.confirmed == \/\(\?is\)ldap\/\)\)/,
      "sigma: zeek conn services ssl, rfb and ldap_tcp are the tls, vnc and ldap protocols the server answered in");
 $out = runCapture("test", $scopedOpts, "pcap/dns-udp.pcap");
 eq_or_diff($out->{detections} // [], [], "sigma: no rule fires on another protocol's sessions");
+# 198.51.100.8 gets an answer, 198.51.100.9 only sends the RDP request
+$out = runCapture("test", $scopedOpts, "pcap/arkime_detections_synthetic.pcap");
+eq_or_diff([map { $_->{body}->{source}->{ip} } grep { $_->{body}->{rule}->{id} eq "sigma.scoped-1" } @{$out->{detections}}], ["198.51.100.8"], "sigma: zeek rdp needs the server to answer");
 $out = runCapture("test", $scopedOpts, "pcap/http-301-get.pcap");
 eq_or_diff([sort map { $_->{body}->{rule}->{id} } @{$out->{detections}}], ["sigma.scoped-2", "sigma.scoped-4"], "sigma: http and proxy rules fire on http");
 $out = runCapture("test", $scopedOpts, "pcap/openssl-tls1.pcap");
@@ -644,7 +647,7 @@ sub x509Ids {
     return join(",", map { s/^sigma.x509-//r } sort keys %ids);
 }
 $log = `../capture/capture -c config.test.ini -n test --regressionTests --tests $x509Opts --debug -r pcap/ssl-selfsign.pcap 2>/dev/null`;
-like($log, qr/Sigma rule 'x509 1' is protocols == tls && \(\(cert.hash == EXISTS! && \(.*cert.serial.*\)\) \|\| \(clientcert.hash == EXISTS! && \(.*clientcert.serial.*\)\)\)\n/, "sigma: x509 checks each side's certs");
+like($log, qr/Sigma rule 'x509 1' is protocols.confirmed == tls && \(\(cert.hash == EXISTS! && \(.*cert.serial.*\)\) \|\| \(clientcert.hash == EXISTS! && \(.*clientcert.serial.*\)\)\)\n/, "sigma: x509 checks each side's certs");
 like($log, qr/Skipping Sigma rule 'x509 9', client_cert needs true or false/, "sigma: x509 bad client_cert");
 is(x509Ids("ssl-selfsign.pcap"), "1,2,5,7,8", "sigma: x509 rules with a client cert");
 is(x509Ids("openssl-tls1.pcap"), "6,8", "sigma: x509 rules without a client cert");
