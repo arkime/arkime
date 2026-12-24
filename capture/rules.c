@@ -1595,11 +1595,13 @@ LOCAL const ArkimeSigmaField_t sigmaFields[] = {
     {"webserver",        "c-ip",                   "ip.src"}
 };
 
+// The later saves of a long session keep its protocols but not its request, so a web rule needs one or "no user agent" matches them
+#define SIGMA_HTTP "[http,http2] && http.method == EXISTS!"
 LOCAL const char *sigmaProtocols[][2] = {
-    {"proxy",            "[http,http2]"},
-    {"webserver",        "[http,http2]"},
+    {"proxy",            SIGMA_HTTP},
+    {"webserver",        SIGMA_HTTP},
     {"dns",              "dns"},
-    {"zeek:http",        "[http,http2]"},
+    {"zeek:http",        SIGMA_HTTP},
     {"zeek:dns",         "dns"},
     {"zeek:ssl",         "tls"},
     {"zeek:x509",        "tls"},
@@ -2429,7 +2431,8 @@ LOCAL YamlNode_t *arkime_sigma_convert(const char *filename, YamlNode_t *doc, ch
     YamlNode_t *rule = arkime_sigma_node(NULL, "sigma", NULL);
     char *name = arkime_sigma_clean(title, 200);
     arkime_sigma_node(rule, "name", g_strdup(name));
-    arkime_sigma_node(rule, "when", g_strdup("beforeFinalSave"));
+    // Both, each save only has the fields seen since the last one. A session's matches are one detection
+    arkime_sigma_node(rule, "when", g_strdup("beforeBothSave"));
     arkime_sigma_node(rule, "expression", g_string_free(expression, FALSE));
 
     YamlNode_t *detect = arkime_sigma_node(rule, "detect", NULL);
