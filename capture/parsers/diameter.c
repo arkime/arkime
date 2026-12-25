@@ -406,7 +406,7 @@ LOCAL void diameter_tcp_classify(ArkimeSession_t *session, const uint8_t *data, 
 /******************************************************************************/
 LOCAL void diameter_sctp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
-    if (!diameter_validate(data, len) || arkime_session_has_protocol(session, "diameter"))
+    if (!diameter_validate(data, len))
         return;
 
     arkime_session_add_protocol(session, "diameter");
