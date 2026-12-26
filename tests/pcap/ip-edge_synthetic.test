@@ -7870,7 +7870,7 @@
    "body" : {
     "@timestamp" : "SET",
     "client" : {
-     "bytes" : 0
+     "bytes" : 88
     },
     "destination" : {
      "bytes" : 0,
@@ -7880,8 +7880,21 @@
      ],
      "mac-cnt" : 1,
      "packets" : 0,
-     "port" : 0
+     "port" : 53
     },
+    "dns" : [
+     {
+      "host" : [
+       "v6-plen0.ipedge.test"
+      ],
+      "hostCnt" : 1,
+      "opcode" : "QUERY",
+      "qc" : "IN",
+      "qt" : "A",
+      "queryHost" : "v6-plen0.ipedge.test"
+     }
+    ],
+    "dnsCnt" : 1,
     "ethertype" : 34525,
     "fileId" : [],
     "firstPacket" : 1700000001140,
@@ -7890,6 +7903,7 @@
     "length" : 0,
     "network" : {
      "bytes" : 150,
+     "community_id" : "1:CAi2aywGITqNJ+Xmp2RG3hQQ9qc=",
      "packets" : 1
     },
     "node" : "test",
@@ -7904,9 +7918,10 @@
      "lte" : 1700000001140
     },
     "protocol" : [
-     "corrupt-ip"
+     "dns",
+     "udp"
     ],
-    "protocolCnt" : 1,
+    "protocolCnt" : 2,
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 0
@@ -7919,13 +7934,14 @@
      ],
      "mac-cnt" : 1,
      "packets" : 1,
-     "port" : 0
+     "port" : 40000
     },
+    "srcPayload8" : "1234010000010000",
     "srcTTL" : [
      64
     ],
     "srcTTLCnt" : 1,
-    "totDataBytes" : 0
+    "totDataBytes" : 88
    },
    "header" : {
     "index" : {

@@ -193,6 +193,10 @@
       "SCV"
      ],
      "nbDomainNameCnt" : 1,
+     "result" : [
+      "success"
+     ],
+     "resultCnt" : 1,
      "targetName" : [
       "SCV"
      ],
@@ -403,6 +407,10 @@
       "DESKTOP-V1FA0UQ"
      ],
      "nbDomainNameCnt" : 1,
+     "result" : [
+      "failure"
+     ],
+     "resultCnt" : 1,
      "targetName" : [
       "DESKTOP-V1FA0UQ"
      ],
@@ -474,6 +482,10 @@
       "DESKTOP-2AEFM7G"
      ],
      "hostCnt" : 1,
+     "status" : [
+      "STATUS_LOGON_FAILURE"
+     ],
+     "statusCnt" : 1,
      "user" : [
       "user"
      ],
@@ -596,6 +608,10 @@
       "DESKTOP-V1FA0UQ"
      ],
      "nbDomainNameCnt" : 1,
+     "result" : [
+      "failure"
+     ],
+     "resultCnt" : 1,
      "targetName" : [
       "DESKTOP-V1FA0UQ"
      ],
@@ -663,6 +679,10 @@
       "DESKTOP-2AEFM7G"
      ],
      "hostCnt" : 1,
+     "status" : [
+      "STATUS_LOGON_FAILURE"
+     ],
+     "statusCnt" : 1,
      "user" : [
       "user"
      ],
@@ -785,6 +805,10 @@
       "DESKTOP-V1FA0UQ"
      ],
      "nbDomainNameCnt" : 1,
+     "result" : [
+      "failure"
+     ],
+     "resultCnt" : 1,
      "targetName" : [
       "DESKTOP-V1FA0UQ"
      ],
@@ -852,6 +876,10 @@
       "DESKTOP-2AEFM7G"
      ],
      "hostCnt" : 1,
+     "status" : [
+      "STATUS_LOGON_FAILURE"
+     ],
+     "statusCnt" : 1,
      "user" : [
       "user"
      ],
@@ -974,6 +1002,10 @@
       "DESKTOP-V1FA0UQ"
      ],
      "nbDomainNameCnt" : 1,
+     "result" : [
+      "failure"
+     ],
+     "resultCnt" : 1,
      "targetName" : [
       "DESKTOP-V1FA0UQ"
      ],
@@ -1041,6 +1073,10 @@
       "DESKTOP-2AEFM7G"
      ],
      "hostCnt" : 1,
+     "status" : [
+      "STATUS_LOGON_FAILURE"
+     ],
+     "statusCnt" : 1,
      "user" : [
       "user"
      ],
@@ -1163,6 +1199,10 @@
       "DESKTOP-V1FA0UQ"
      ],
      "nbDomainNameCnt" : 1,
+     "result" : [
+      "failure"
+     ],
+     "resultCnt" : 1,
      "targetName" : [
       "DESKTOP-V1FA0UQ"
      ],
@@ -1234,6 +1274,10 @@
       "DESKTOP-2AEFM7G"
      ],
      "hostCnt" : 1,
+     "status" : [
+      "STATUS_LOGON_FAILURE"
+     ],
+     "statusCnt" : 1,
      "user" : [
       "Tim Tester"
      ],
@@ -1312,6 +1356,10 @@
       "request"
      ],
      "msgTypeCnt" : 2,
+     "operation" : [
+      "NetrShareEnum"
+     ],
+     "operationCnt" : 1,
      "opnum" : [
       15
      ],
@@ -1383,6 +1431,10 @@
       "DESKTOP-V1FA0UQ"
      ],
      "nbDomainNameCnt" : 1,
+     "result" : [
+      "success"
+     ],
+     "resultCnt" : 1,
      "targetName" : [
       "DESKTOP-V1FA0UQ"
      ],

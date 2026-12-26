@@ -269,6 +269,35 @@ LOCAL int dhcp_pre_process(ArkimeSession_t *session, ArkimePacket_t *const packe
     return 0;
 }
 /******************************************************************************/
+// The name of a Client FQDN option (RFC 4702), dns labels if the E flag is set or else ascii. A
+// client that doesn't know its domain sends only its host name, without the empty label at the end.
+LOCAL void dhcp_process_fqdn(ArkimeSession_t *session, const uint8_t *data, int len, gboolean labels)
+{
+    char name[256];
+    int  nameLen = 0;
+
+    if (!labels) {
+        if (len > 0)
+            arkime_field_string_add_lower(hostField, session, (const char *)data, len);
+        return;
+    }
+
+    int pos = 0;
+    while (pos < len && data[pos] != 0) {
+        const int l = data[pos++];
+        // Compression isn't allowed here
+        if (l > 63 || l > len - pos || nameLen + l + 1 > (int)sizeof(name))
+            return;
+        if (nameLen > 0)
+            name[nameLen++] = '.';
+        memcpy(name + nameLen, data + pos, l);
+        nameLen += l;
+        pos += l;
+    }
+    if (nameLen > 0)
+        arkime_field_string_add_lower(hostField, session, name, nameLen);
+}
+/******************************************************************************/
 LOCAL int dhcp_process(ArkimeSession_t *session, ArkimePacket_t *const packet)
 {
     const uint8_t *data = packet->pkt + packet->payloadOffset;
@@ -412,13 +441,9 @@ LOCAL int dhcp_process(ArkimeSession_t *session, ArkimePacket_t *const packet)
             }
             BSB_IMPORT_u08(bsb, value);
             BSB_IMPORT_skip(bsb, 2);
-            if (value != 0) // Don't support any encodings right now
-                BSB_IMPORT_skip(bsb, l - 3);
-            else {
-                BSB_IMPORT_ptr(bsb, valueStr, l - 3);
-                if (valueStr)
-                    arkime_field_string_add_lower(hostField, session, (char *)valueStr, l - 3);
-            }
+            BSB_IMPORT_ptr(bsb, valueStr, l - 3);
+            if (valueStr)
+                dhcp_process_fqdn(session, valueStr, l - 3, value & 0x04);
             break;
 
         default:

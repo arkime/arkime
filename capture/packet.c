@@ -1489,6 +1489,10 @@ LOCAL ArkimePacketRC arkime_packet_ip4(ArkimePacketBatch_t *batch, ArkimePacket_
     }
 
     int ip_len = ntohs(ip4->ip_len);
+    // Segmentation offload on the capturing host leaves the length 0 for the card to fill in,
+    // what was captured is all of it
+    if (ip_len == 0)
+        ip_len = len;
     // Around a reassembled datagram the length is the one of the fragment that finished it,
     // which with padding can even be more than the datagram, what is left is all of it
     if (ARKIME_PACKET_OUTER_LEN_STALE(packet))
@@ -1676,6 +1680,9 @@ LOCAL ArkimePacketRC arkime_packet_ip6(ArkimePacketBatch_t *batch, ArkimePacket_
         return ARKIME_PACKET_CORRUPT;
 
     int ip_len = ntohs(ip6->ip6_plen);
+    // 0 is a jumbogram or, as in arkime_packet_ip4, segmentation offload
+    if (ip_len == 0 && ip6->ip6_nxt != IPPROTO_NONE)
+        ip_len = len - (int)sizeof(struct ip6_hdr);
     // See arkime_packet_ip4, what is left is all of it
     if (ARKIME_PACKET_OUTER_LEN_STALE(packet))
         ip_len = len - (int)sizeof(struct ip6_hdr);
@@ -2166,24 +2173,60 @@ LOCAL ArkimePacketRC arkime_packet_mpacket(ArkimePacketBatch_t *batch, ArkimePac
     return arkime_packet_ether(batch, packet, data + offset, elen);
 }
 /******************************************************************************/
+// If the radiotap flags field says the 802.11 header is padded to 4 bytes, len is the whole radiotap header
+LOCAL gboolean arkime_packet_radiotap_padded(const uint8_t *data, int len)
+{
+    // The flags are the second field, after an 8 byte aligned time. Bit 31 says another word of present bits follows.
+    const uint8_t present = data[4];
+    int offset = 4;
+    while (offset + 4 <= len && (data[offset + 3] & 0x80))
+        offset += 4;
+    offset += 4;
+
+    if (!(present & 0x02))
+        return FALSE;
+    if (present & 0x01)
+        offset = ((offset + 7) & ~7) + 8;
+    return offset < len && (data[offset] & 0x20);
+}
+/******************************************************************************/
 LOCAL ArkimePacketRC arkime_packet_radiotap(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len)
 {
     if (data[0] != 0 || len < 36)
         return ARKIME_PACKET_UNKNOWN_ETHER;
 
     int hl = data[2] | (data[3] << 8); // it_len is a little-endian uint16 at bytes 2-3
-    if (hl + 24 + 8 >= len)
+    if (hl < 8 || hl + 24 + 8 >= len)
         return ARKIME_PACKET_UNKNOWN_ETHER;
 
-    if (data[hl] != 8)
+    // Data frames that carry data, the subtype's 0x40 is the ones that don't and 0x80 is QoS
+    const uint8_t type = data[hl];
+    const uint8_t flags = data[hl + 1];
+    if ((type & 0x4f) != 0x08)
         return ARKIME_PACKET_UNKNOWN_ETHER;
 
-    hl += 24 + 3;
+    int macLen = 24;
+    if ((flags & 0x03) == 0x03) // between access points, has a 4th address
+        macLen += 6;
+    if (type & 0x80) {
+        if (data[hl + macLen] & 0x80) // A-MSDU, several packets in one frame
+            return ARKIME_PACKET_UNKNOWN_ETHER;
+        macLen += 2;
+        if (flags & 0x80) // HT control
+            macLen += 4;
+    }
+    if (macLen % 4 != 0 && arkime_packet_radiotap_padded(data, hl))
+        macLen += 2;
 
-    if (data[hl] != 0 || data[hl + 1] != 0 || data[hl + 2] != 0)
+    hl += macLen;
+    if (hl + 8 >= len)
         return ARKIME_PACKET_UNKNOWN_ETHER;
 
-    hl += 3;
+    // LLC/SNAP header, encrypted frames don't have one
+    if (memcmp(data + hl, "\xaa\xaa\x03\x00\x00\x00", 6) != 0)
+        return ARKIME_PACKET_UNKNOWN_ETHER;
+
+    hl += 6;
 
     uint16_t ethertype = (data[hl] << 8) | data[hl + 1];
     hl += 2;

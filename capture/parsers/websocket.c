@@ -51,6 +51,7 @@ typedef struct {
     uint32_t           maskedFrames;
     uint16_t           textSampleCnt;
     uint8_t            curOpcode[2];   // last non-continuation opcode per direction
+    uint8_t            compressed[2];  // that message is compressed, per direction
     uint8_t            sawAny;
 } WebSocketInfo_t;
 
@@ -171,8 +172,11 @@ LOCAL int websocket_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t
         if (opcode != 0) {
             // Control frames may interleave a fragmented message (RFC 6455
             // 5.4); only data opcodes carry over to continuation frames
-            if (opcode == 1 || opcode == 2)
+            if (opcode == 1 || opcode == 2) {
                 ws->curOpcode[which & 1] = opcode;
+                // permessage-deflate sets RSV1 on the first frame of a compressed message (RFC 7692)
+                ws->compressed[which & 1] = (hdr[0] & 0x40) != 0;
+            }
             if (opcode < (int)ARRAY_LEN(opcodeNames))
                 arkime_field_string_add(opcodeField, session, opcodeNames[opcode], -1, TRUE);
         }
@@ -189,7 +193,7 @@ LOCAL int websocket_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t
         if (needFull && complete) {
             const uint8_t *pay = buf->buf[which] + hdrLen;
 
-            if (effOpcode == 1 && ws->textSampleCnt < websocketTextSampleCnt && payLen > 0) {
+            if (effOpcode == 1 && !ws->compressed[which & 1] && ws->textSampleCnt < websocketTextSampleCnt && payLen > 0) {
                 int sampleLen = (payLen > WEBSOCKET_TEXT_SAMPLE_MAX) ?
                                 WEBSOCKET_TEXT_SAMPLE_MAX : (int)payLen;
                 char sample[WEBSOCKET_TEXT_SAMPLE_MAX];

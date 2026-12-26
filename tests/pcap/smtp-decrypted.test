@@ -58,6 +58,10 @@
       "aponcelet@shewa.intradef.gouv.fr"
      ],
      "dstCnt" : 1,
+     "fileContentType" : [
+      "image/jpeg"
+     ],
+     "fileContentTypeCnt" : 1,
      "filename" : [
       "IMG_20201225_085941.jpeg"
      ],
@@ -409,7 +413,12 @@
      "subject" : [
       "test sans pi7ce joint"
      ],
-     "subjectCnt" : 1
+     "subjectCnt" : 1,
+     "url" : [
+      "http://schemas.microsoft.com/office/2004/12/omml",
+      "http://www.w3.org/TR/REC-html40"
+     ],
+     "urlCnt" : 2
     },
     "ethertype" : 2048,
     "fileId" : [],
@@ -604,6 +613,10 @@
       "naruto@shewa.intradef.gouv.fr"
      ],
      "dstCnt" : 1,
+     "fileContentType" : [
+      "text/plain"
+     ],
+     "fileContentTypeCnt" : 1,
      "filename" : [
       "test.txt"
      ],
@@ -679,7 +692,12 @@
      "subject" : [
       "test avec pj"
      ],
-     "subjectCnt" : 1
+     "subjectCnt" : 1,
+     "url" : [
+      "http://schemas.microsoft.com/office/2004/12/omml",
+      "http://www.w3.org/TR/REC-html40"
+     ],
+     "urlCnt" : 2
     },
     "ethertype" : 2048,
     "fileId" : [],

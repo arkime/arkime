@@ -45,6 +45,10 @@
       "969AC5FBD069EE6218EB10513726B244"
      ],
      "cookieValueCnt" : 2,
+     "filename" : [
+      "123.doc(5).exe"
+     ],
+     "filenameCnt" : 1,
      "host" : [
       "192.168.57.14",
       "192.168.57.14:8080"

@@ -77,10 +77,11 @@
      ],
      "keyCnt" : 8,
      "md5" : [
+      "0864566afa75da02c3b2e42789a13ef9",
       "2069181ae704855f29caf964ca52ec49",
       "b0cecae354b9eab1f04f70e46a612cb1"
      ],
-     "md5Cnt" : 2,
+     "md5Cnt" : 3,
      "method" : [
       "GET"
      ],
@@ -206,9 +207,10 @@
      "serverVersionCnt" : 1,
      "sha256" : [
       "3de069d74ca3feb4d7a2fc381045e6d2f422d7b5de307cebbc61889d2724bc2d",
-      "6b4076081406f4529d876579ee60731ef737b1e99e42cf5e9058b19cbfa313b6"
+      "6b4076081406f4529d876579ee60731ef737b1e99e42cf5e9058b19cbfa313b6",
+      "b70ecde8392ee1e30a20c1b01f047e3cd27af811b8ad62b57435738bae20ac43"
      ],
-     "sha256Cnt" : 2,
+     "sha256Cnt" : 3,
      "statusMsg" : [
       "Found",
       "OK"

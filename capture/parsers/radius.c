@@ -14,6 +14,49 @@ LOCAL  int msgTypeField;
 LOCAL  int nasIpField;
 LOCAL  int nasPortField;
 
+/******************************************************************************/
+// Calling-Station-Id for a MAC is 12 hex digits, usually with a separator, 00-11-22-33-44-55 (RFC 3580),
+// 00:11:22:33:44:55, 0011.2233.4455 or 001122-334455. The separators have to be evenly spaced, since a
+// phone number can have 12 digits too. Returns FALSE when it isn't a MAC.
+LOCAL gboolean radius_parse_mac(const uint8_t *value, int length, char *mac)
+{
+    int group;
+
+    switch (length) {
+    case 12:
+        group = 12;
+        break;
+    case 13:
+        group = 6;
+        break;
+    case 14:
+        group = 4;
+        break;
+    case 17:
+        group = 2;
+        break;
+    default:
+        return FALSE;
+    }
+
+    int out = 0;
+    for (int i = 0, digits = 0; i < length; i++) {
+        if ((i + 1) % (group + 1) == 0) {
+            if (value[i] != value[group] || (value[i] != '-' && value[i] != ':' && value[i] != '.' && value[i] != ' '))
+                return FALSE;
+            continue;
+        }
+        if (!isxdigit(value[i]))
+            return FALSE;
+        if (digits > 0 && digits % 2 == 0)
+            mac[out++] = ':';
+        mac[out++] = tolower(value[i]);
+        digits++;
+    }
+    mac[out] = 0;
+    return TRUE;
+}
+/******************************************************************************/
 LOCAL const char *radius_code_name(uint8_t code)
 {
     switch (code) {
@@ -88,7 +131,6 @@ LOCAL int radius_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const ui
     uint8_t *value;
     char str[256];
     struct in_addr in;
-    int i;
 
     while (BSB_REMAINING(bsb) > 2) {
         BSB_IMPORT_u08(bsb, type);
@@ -124,20 +166,8 @@ LOCAL int radius_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const ui
             }
             break;
         case 31:
-            if (length == 12) {
-                snprintf(str, sizeof(str), "%c%c:%c%c:%c%c:%c%c:%c%c:%c%c",
-                         value[0], value[1],
-                         value[2], value[3],
-                         value[4], value[5],
-                         value[6], value[7],
-                         value[8], value[9],
-                         value[10], value[11]);
-                for (i = 0; i < 17; i++) {
-                    if (isupper((unsigned char)str[i]))
-                        str[i] = tolower((unsigned char)str[i]);
-                }
+            if (radius_parse_mac(value, length, str))
                 arkime_field_string_add(macField, session, str, 17, TRUE);
-            }
             break;
         case 66:
             memcpy(str, value, length);

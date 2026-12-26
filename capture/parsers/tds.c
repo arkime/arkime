@@ -25,6 +25,8 @@ LOCAL  int instanceField;
 typedef struct {
     ArkimeParserBuf_t *pb;          // TDS packets per direction
     ArkimeParserBuf_t *tls;         // the TLS records unwrapped from them
+    uint8_t            ntlmChallenge; // the server sent its NTLM challenge
+    uint8_t            ntlmAuth;    // the client sent its NTLM answer, the next response says if it worked
 } TDSInfo_t;
 
 /* PRELOGIN option tokens */
@@ -325,6 +327,10 @@ LOCAL int tds_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                 break;
             }
 
+            // An SSPI token first is the challenge
+            if (pktType == TDS_PKT_RESPONSE && pktLen > 8 && ptr[pos + 8] == 0xed && tds_is_server(session, tds, which))
+                info->ntlmChallenge = 1;
+
             if (pktType == 0x10) {
                 // LOGIN7
                 if (pktLen >= 8 + 86) {
@@ -349,8 +355,15 @@ LOCAL int tds_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                 }
             } else if (pktType == 0x11) {
                 // SSPI message - raw NTLMSSP payload
-                if (pktLen > 8) {
-                    arkime_parsers_ntlm_decode(session, ptr + pos + 8, pktLen - 8);
+                if (pktLen > 8 && arkime_parsers_ntlm_decode(session, ptr + pos + 8, pktLen - 8) == 3 && info->ntlmChallenge) {
+                    info->ntlmAuth = 1;
+                    info->ntlmChallenge = 0;
+                }
+            } else if (pktType == TDS_PKT_RESPONSE && info->ntlmAuth) {
+                // An ERROR token comes first when the login is refused, an SSPI one is still the challenge
+                if (pktLen > 8 && ptr[pos + 8] != 0xed && tds_is_server(session, tds, which)) {
+                    arkime_parsers_ntlm_result(session, ptr[pos + 8] != 0xaa);
+                    info->ntlmAuth = 0;
                 }
             } else if (pktType == TDS_PKT_PRELOGIN && !(tds->flags & TDS_FLAG_PRELOGIN_CLI)) {
                 // Always from the client, and only the first one is an option

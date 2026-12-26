@@ -116,7 +116,7 @@ eq_or_diff(recordRules(runCapture($default, "pcap/dcerpc_synthetic.pcap")), [qw(
 $out = runCapture($default, "pcap/arkime_synthetic.pcap");
 my %users = map { ($_->{body}->{source}->{ip} => $_->{body}->{user}) } grep { grep { $_->{rule} eq "arkime.cleartext-credentials" } @{$_->{body}->{detection} // []} } @{$out->{sessions3}};
 ok(!grep({ grep { $_ eq "anonymous" } @{$_ // []} } values %users), "cleartext: not anonymous ftp in arkime_synthetic");
-is(scalar(grep { $_ eq "arkime.cleartext-credentials" } @{recordRules($out)}), 12, "cleartext: http basic, ldap and ftp logins in arkime_synthetic");
+is(scalar(grep { $_ eq "arkime.cleartext-credentials" } @{recordRules($out)}), 15, "cleartext: http basic, ldap, ftp and pop3 logins in arkime_synthetic");
 
 ### The Cobalt Strike certificate hash, with the certificate of a test pcap since none has Cobalt Strike
 open(my $in, '<', "$defaultDir/arkime.rules.yml") or die;
@@ -174,7 +174,7 @@ while (my $line = <$in>) {
 close($in);
 my %expected = (
     "arkime.auth-coercion" => 2,
-    "arkime.cleartext-credentials" => 15,
+    "arkime.cleartext-credentials" => 18,
     "arkime.remote-execution" => 1,
     "arkime.smb1" => 4,
 );

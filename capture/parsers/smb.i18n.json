@@ -19,11 +19,20 @@
       "smb.fn": {
         "name": "Filename"
       },
+      "smb.fn.deleted": {
+        "name": "Deleted Filename"
+      },
+      "smb.fn.renamed": {
+        "name": "Renamed Filename"
+      },
       "smb.os": {
         "name": "OS"
       },
       "smb.share": {
         "name": "Share"
+      },
+      "smb.status": {
+        "name": "Error Status"
       },
       "smb.user": {
         "name": "User"
@@ -58,6 +67,14 @@
         "name": "Dateiname",
         "help": "Geöffnete, erstellte, gelöschte SMB-Dateien"
       },
+      "smb.fn.deleted": {
+        "name": "Gelöschter Dateiname",
+        "help": "Gelöschte SMB-Dateien, wenn der Server den Erfolg bestätigt hat"
+      },
+      "smb.fn.renamed": {
+        "name": "Umbenannter Dateiname",
+        "help": "Die neuen Namen umbenannter SMB-Dateien, wenn der Server den Erfolg bestätigt hat"
+      },
       "smb.os": {
         "name": "Betriebssystem",
         "help": "SMB-Betriebssysteminformationen"
@@ -65,6 +82,10 @@
       "smb.share": {
         "name": "Freigabe",
         "help": "Verbundene SMB-Freigaben"
+      },
+      "smb.status": {
+        "name": "Fehlerstatus",
+        "help": "Die Fehler, mit denen ein SMB-Server geantwortet hat, z. B. STATUS_ACCESS_DENIED"
       },
       "smb.user": {
         "name": "Benutzer",
@@ -104,6 +125,14 @@
         "name": "Nombre de archivo",
         "help": "Archivos SMB abiertos, creados o eliminados"
       },
+      "smb.fn.deleted": {
+        "name": "Nombre de archivo eliminado",
+        "help": "Archivos SMB eliminados, cuando el servidor confirmó que funcionó"
+      },
+      "smb.fn.renamed": {
+        "name": "Nombre de archivo renombrado",
+        "help": "Los nuevos nombres de los archivos SMB renombrados, cuando el servidor confirmó que funcionó"
+      },
       "smb.os": {
         "name": "SO",
         "help": "Información del SO de SMB"
@@ -111,6 +140,10 @@
       "smb.share": {
         "name": "Recurso compartido",
         "help": "Recursos compartidos SMB a los que se conectó"
+      },
+      "smb.status": {
+        "name": "Estado de error",
+        "help": "Los errores con los que respondió un servidor SMB, como STATUS_ACCESS_DENIED"
       },
       "smb.user": {
         "name": "Usuario",
@@ -150,6 +183,14 @@
         "name": "Failinimi",
         "help": "SMB kaudu avatud, loodud või kustutatud failid"
       },
+      "smb.fn.deleted": {
+        "name": "Kustutatud failinimi",
+        "help": "SMB kaudu kustutatud failid, kui server kinnitas õnnestumist"
+      },
+      "smb.fn.renamed": {
+        "name": "Ümbernimetatud failinimi",
+        "help": "Ümbernimetatud SMB failide uued nimed, kui server kinnitas õnnestumist"
+      },
       "smb.os": {
         "name": "OS",
         "help": "SMB operatsioonisüsteemi teave"
@@ -157,6 +198,10 @@
       "smb.share": {
         "name": "Ühiskaust",
         "help": "SMB ühiskaustad, millega ühenduti"
+      },
+      "smb.status": {
+        "name": "Veaolek",
+        "help": "Vead, millega SMB server vastas, näiteks STATUS_ACCESS_DENIED"
       },
       "smb.user": {
         "name": "Kasutaja",
@@ -196,6 +241,14 @@
         "name": "Nom de fichier",
         "help": "Fichiers SMB ouverts, créés, supprimés"
       },
+      "smb.fn.deleted": {
+        "name": "Nom de fichier supprimé",
+        "help": "Fichiers SMB supprimés, quand le serveur a confirmé la réussite"
+      },
+      "smb.fn.renamed": {
+        "name": "Nom de fichier renommé",
+        "help": "Les nouveaux noms des fichiers SMB renommés, quand le serveur a confirmé la réussite"
+      },
       "smb.os": {
         "name": "OS",
         "help": "Informations sur l'OS SMB"
@@ -203,6 +256,10 @@
       "smb.share": {
         "name": "Partage",
         "help": "Partages SMB connectés"
+      },
+      "smb.status": {
+        "name": "Statut d'erreur",
+        "help": "Les erreurs renvoyées par un serveur SMB, comme STATUS_ACCESS_DENIED"
       },
       "smb.user": {
         "name": "Utilisateur",
@@ -242,6 +299,14 @@
         "name": "ファイル名",
         "help": "オープン、作成、削除された SMB ファイル"
       },
+      "smb.fn.deleted": {
+        "name": "削除されたファイル名",
+        "help": "サーバーが成功と応答した、削除された SMB ファイル"
+      },
+      "smb.fn.renamed": {
+        "name": "変更後のファイル名",
+        "help": "サーバーが成功と応答した、名前変更された SMB ファイルの新しい名前"
+      },
       "smb.os": {
         "name": "OS",
         "help": "SMB OS 情報"
@@ -249,6 +314,10 @@
       "smb.share": {
         "name": "共有",
         "help": "接続された SMB 共有"
+      },
+      "smb.status": {
+        "name": "エラーステータス",
+        "help": "SMB サーバーが応答したエラー（STATUS_ACCESS_DENIED など）"
       },
       "smb.user": {
         "name": "ユーザー",
@@ -288,6 +357,14 @@
         "name": "파일명",
         "help": "열리거나 생성되거나 삭제된 SMB 파일"
       },
+      "smb.fn.deleted": {
+        "name": "삭제된 파일명",
+        "help": "서버가 성공했다고 응답한 삭제된 SMB 파일"
+      },
+      "smb.fn.renamed": {
+        "name": "변경된 파일명",
+        "help": "서버가 성공했다고 응답한 이름이 변경된 SMB 파일의 새 이름"
+      },
       "smb.os": {
         "name": "OS",
         "help": "SMB OS 정보"
@@ -295,6 +372,10 @@
       "smb.share": {
         "name": "공유",
         "help": "연결된 SMB 공유"
+      },
+      "smb.status": {
+        "name": "오류 상태",
+        "help": "SMB 서버가 응답한 오류(예: STATUS_ACCESS_DENIED)"
       },
       "smb.user": {
         "name": "사용자",
@@ -334,6 +415,14 @@
         "name": "Nome do arquivo",
         "help": "Arquivos SMB abertos, criados, excluídos"
       },
+      "smb.fn.deleted": {
+        "name": "Nome do arquivo excluído",
+        "help": "Arquivos SMB excluídos, quando o servidor confirmou o sucesso"
+      },
+      "smb.fn.renamed": {
+        "name": "Nome do arquivo renomeado",
+        "help": "Os novos nomes dos arquivos SMB renomeados, quando o servidor confirmou o sucesso"
+      },
       "smb.os": {
         "name": "SO",
         "help": "Informações do SO SMB"
@@ -341,6 +430,10 @@
       "smb.share": {
         "name": "Compartilhamento",
         "help": "Compartilhamentos SMB conectados"
+      },
+      "smb.status": {
+        "name": "Status de erro",
+        "help": "Os erros com que um servidor SMB respondeu, como STATUS_ACCESS_DENIED"
       },
       "smb.user": {
         "name": "Usuário",
@@ -380,6 +473,14 @@
         "name": "文件名",
         "help": "SMB 打开、创建、删除的文件"
       },
+      "smb.fn.deleted": {
+        "name": "已删除的文件名",
+        "help": "服务器确认成功删除的 SMB 文件"
+      },
+      "smb.fn.renamed": {
+        "name": "重命名后的文件名",
+        "help": "服务器确认成功重命名的 SMB 文件的新名称"
+      },
       "smb.os": {
         "name": "操作系统",
         "help": "SMB 操作系统信息"
@@ -387,6 +488,10 @@
       "smb.share": {
         "name": "共享",
         "help": "连接的 SMB 共享"
+      },
+      "smb.status": {
+        "name": "错误状态",
+        "help": "SMB 服务器返回的错误，例如 STATUS_ACCESS_DENIED"
       },
       "smb.user": {
         "name": "用户",
@@ -426,6 +531,14 @@
         "name": "Ilenamefay",
         "help": "SMBay ilesfay openedway, eatedcray, eletedday"
       },
+      "smb.fn.deleted": {
+        "name": "Eletedday Ilenamefay",
+        "help": "SMBay ilesfay eletedday, enwhay ethay erversay aidsay itway orkedway"
+      },
+      "smb.fn.renamed": {
+        "name": "Enamedray Ilenamefay",
+        "help": "Ethay ewnay amesnay ofway SMBay ilesfay enamedray, enwhay ethay erversay aidsay itway orkedway"
+      },
       "smb.os": {
         "name": "OSway",
         "help": "SMBay OSway informationway"
@@ -433,6 +546,10 @@
       "smb.share": {
         "name": "Areshay",
         "help": "SMBay aresshay onnectedcay otay"
+      },
+      "smb.status": {
+        "name": "Errorway Atusstay",
+        "help": "Ethay errorsway anway SMBay erversay epliedray ithway, ikelay STATUS_ACCESS_DENIED"
       },
       "smb.user": {
         "name": "Userway",

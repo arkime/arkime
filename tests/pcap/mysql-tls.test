@@ -10,6 +10,7 @@
       "issuerCN" : [
        "mysql_server_5.7.12_auto_generated_ca_certificate"
       ],
+      "issuerDN" : "CN=MySQL_Server_5.7.12_Auto_Generated_CA_Certificate",
       "keyLength" : 2048,
       "notAfter" : 1779463436000,
       "notBefore" : 1464103436000,
@@ -22,6 +23,7 @@
       "subjectCN" : [
        "mysql_server_5.7.12_auto_generated_server_certificate"
       ],
+      "subjectDN" : "CN=MySQL_Server_5.7.12_Auto_Generated_Server_Certificate",
       "validDays" : 3650,
       "validSeconds" : 315360000,
       "version" : 1

@@ -57,7 +57,8 @@ Column values are `source[+source...][:type]`:
 * `@none` always unset, use with an explicit `:type` to keep a Zeek column in the header
 * `ip.src`, `host.http`, `dns.query.type`... any Arkime field expression, multi valued
   fields become Zeek sets/vectors or, for a scalar Zeek column, a `,` joined value
-* `expr?VALUE` a bool that is `T` when the field contains VALUE, e.g. `tls=protocols?tls`
+* `expr?VALUE` a bool that is `T` when the field contains VALUE, `F` when it only has others and
+  unset when the session doesn't have the field, e.g. `tls=protocols?tls`
 * `a+b` concatenates several sources into one column
 * `:type` forces the Zeek type in the `#types` header (`string`, `count`, `int`, `double`,
   `time`, `interval`, `bool`, `addr`, `port`, `enum`, `vector[x]`, `set[x]`), otherwise it is
@@ -111,16 +112,18 @@ Run capture with `--debug` to print the final schema of every log at startup.
 | `@session_id` | string | Arkime session id |
 | `@true` `@false` `@zero` | bool/count | constants |
 | `@empty` | set | present but empty, prints `(empty)` instead of `-` |
-| `@tls.resumed` | bool | client and server TLS session ids match |
-| `@tls.established` | bool | a server cipher was seen |
+| `@tls.resumed` | bool | `tls.handshake` is `resumed` |
+| `@tls.established` | bool | both sides switched to encryption, for DTLS a server cipher was seen |
 | `@tls.version` | string | Arkime tls.version spelled the Zeek way (TLSv1.2 → TLSv12) |
 | `@tls.sni_matches_cert` | bool | SNI matches the leaf certificate CN or alt names |
 | `@ssl.cert_chain_fps` `@ssl.client_cert_chain_fps` | vector[string] | SHA256 fingerprints of the certificates the server or client sent |
-| `@ssl.subject` `@ssl.issuer` `@ssl.client_subject` `@ssl.client_issuer` | string | RFC 2253 name of the first non-CA certificate, printed by OpenSSL like Zeek (only `CN`/`OU`/`O` if OpenSSL can't parse the cert) |
+| `@ssl.subject` `@ssl.issuer` `@ssl.client_subject` `@ssl.client_issuer` | string | RFC 2253 name of the first non-CA certificate, printed by OpenSSL like Zeek (only `CN`/`OU`/`O` if OpenSSL can't read the name) |
 | `@ssh.version` | count | 1 or 2 from the banners |
 | `@ssh.host_key_fingerprint` | string | `SHA256:` fingerprint of the host key in `ssh-keygen -l` format |
 | `@krb.client` | string | `cname/REALM` |
 | `@krb.request_type` | string | AS or TGS from the Kerberos message types |
+| `@krb.success` | bool | T when the KDC sent a ticket, F when it only sent errors other than needing preauth |
+| `@smb.action` | enum | SMB::FILE_DELETE and SMB::FILE_RENAME, when the server said they worked |
 | `@http.status_code` `@http.info_code` | count | final (2xx+) and informational (1xx) HTTP status codes |
 | `@ntp.mode` | count | NTP mode name turned back into its number |
 | `@ntp.poll` `@ntp.precision` `@ntp.root_delay` `@ntp.root_disp` | interval | Arkime's seconds, nanoseconds and microseconds as Zeek seconds |
@@ -165,18 +168,17 @@ them by the parser work that would close the gap.
 | conn | `history` letters `T` `c` `g` `w` `i` `q` `^` | retransmit, bad checksum, gap, zero window and flip tracking per packet |
 | http | `status_msg` `origin` `proxied` | the bundled http_parser does not deliver the reason phrase; Origin and proxy headers are not captured |
 | http | `orig_fuids` `resp_fuids` `orig_filenames` `resp_filenames` `orig_mime_types` | per direction body hashes and magic (today `http.md5`/`http.bodymagic` mix both directions) |
-| ssl | `ssl_history` `established` (approximate) | handshake state tracking |
-| ssh | `auth_success` `auth_attempts` `direction` | Zeek's packet size heuristics after the key exchange |
+| ssl | `ssl_history` | handshake state tracking |
+| ssh | `auth_attempts` `direction` | the number of logins tried, and `Site::local_nets` |
 | smtp | `first_received` `second_received` `path` | the Received hops; `from`/`to`/`subject` are stored decoded, Zeek keeps the raw header text |
 | ftp | `password` `data_channel.*` | the password is intentionally not stored, PORT/PASV channels are not tracked |
-| kerberos | `till` `success` `client_cert_*` `server_cert_*` | the request till time and PKINIT certificates |
-| ntlm | `success` | the final SMB/HTTP status after the authenticate message |
+| kerberos | `till` `client_cert_*` `server_cert_*` | the request till time and PKINIT certificates |
 | dhcp | `client_fqdn` `client_message` `server_message` | options 81 (partially), 56 |
 | dns | `answers` for NSEC/CAA/HTTPS records | Zeek's text form of those rdata |
-| smb | `smb_cmd.log`, `smb_files` `action` `size` `times.*`, `smb_mapping` `service` `share_type` `native_file_system` | per command tracking in the smb parser |
-| dce_rpc | `operation` `rtt` `named_pipe` | an opnum to operation name table and request/response timing |
+| smb | `smb_cmd.log`, `smb_files` `size` `prev_name` `times.*`, and an `action` for opens, `smb_mapping` `service` `share_type` `native_file_system` | per command tracking in the smb parser |
+| dce_rpc | `rtt` `named_pipe` | request/response timing and the pipe of each bind |
 | snmp | `get_requests` `get_bulk_requests` `get_responses` `set_requests` `up_since` `display_string` | PDU counters |
-| ldap | `message_id` `version` `diagnostic_message` `argument` and all of `ldap_search.log` | per message parsing beyond the operation and bind result |
+| ldap | `message_id` `version` `diagnostic_message` and all of `ldap_search.log` | per message parsing beyond the operation, object, filter and result |
 | rdp sip quic radius mqtt postgresql modbus irc mysql | see the schema tables | per message fields these parsers do not extract |
 | weird analyzer notice software known_* syslog ocsp pe | whole logs | no Arkime equivalent |
 
@@ -413,7 +415,7 @@ Trigger: `ssh`, one row per session.
 | id.resp_h | `@resp_h` |
 | id.resp_p | `@resp_p` |
 | version | `@ssh.version` |
-| auth_success | `@none:bool` |
+| auth_success | `ssh.auth?success` |
 | auth_attempts | `@none:count` |
 | direction | `@none:enum` |
 | client | `ssh.ver.src:string` |
@@ -425,7 +427,7 @@ Trigger: `ssh`, one row per session.
 | host_key_alg | `ssh.hostKeyAlg:string` |
 | host_key_fingerprint | `@ssh.host_key_fingerprint` |
 
-Always unset: `auth_success`, `auth_attempts`, `direction`
+Always unset: `auth_attempts`, `direction`
 
 ### smtp.log
 
@@ -529,7 +531,7 @@ Trigger: `krb5`, one row per session.
 | request_type | `@krb.request_type` |
 | client | `@krb.client` |
 | service | `krb5.sname:string` |
-| success | `@none:bool` |
+| success | `@krb.success` |
 | error_msg | `krb5.error:string` |
 | from | `@none:time` |
 | till | `@none:time` |
@@ -541,7 +543,7 @@ Trigger: `krb5`, one row per session.
 | server_cert_subject | `@none:string` |
 | server_cert_fuid | `@none:string` |
 
-Always unset: `success`, `from`, `till`, `client_cert_subject`, `client_cert_fuid`, `server_cert_subject`, `server_cert_fuid`
+Always unset: `from`, `till`, `client_cert_subject`, `client_cert_fuid`, `server_cert_subject`, `server_cert_fuid`
 
 ### ntlm.log
 
@@ -561,9 +563,7 @@ Trigger: `ntlm`, one row per session.
 | server_nb_computer_name | `ntlm.nbComputerName:string` |
 | server_dns_computer_name | `ntlm.dnsComputerName:string` |
 | server_tree_name | `ntlm.dnsTreeName:string` |
-| success | `@none:bool` |
-
-Always unset: `success`
+| success | `ntlm.result?success` |
 
 ### smb_mapping.log
 
@@ -597,7 +597,7 @@ Trigger: `smb`, one row per session.
 | id.resp_h | `@resp_h` |
 | id.resp_p | `@resp_p` |
 | fuid | `@none:string` |
-| action | `@none:enum` |
+| action | `@smb.action` |
 | path | `smb.share:string` |
 | name | `smb.fn:string` |
 | size | `@none:count` |
@@ -607,7 +607,7 @@ Trigger: `smb`, one row per session.
 | times.created | `@none:time` |
 | times.changed | `@none:time` |
 
-Always unset: `fuid`, `action`, `size`, `prev_name`, `times.modified`, `times.accessed`, `times.created`, `times.changed`
+Always unset: `fuid`, `size`, `prev_name`, `times.modified`, `times.accessed`, `times.created`, `times.changed`
 
 ### dce_rpc.log
 
@@ -624,9 +624,9 @@ Trigger: `dcerpc`, one row per session.
 | rtt | `@none:interval` |
 | named_pipe | `@none:string` |
 | endpoint | `dcerpc.interface:string` |
-| operation | `@none:string` |
+| operation | `dcerpc.operation:string` |
 
-Always unset: `rtt`, `named_pipe`, `operation`
+Always unset: `rtt`, `named_pipe`
 
 ### rdp.log
 
@@ -916,10 +916,10 @@ Trigger: `ldap`, one row per session.
 | opcode | `@ldap.opcode` |
 | result | `@ldap.result` |
 | diagnostic_message | `@none:string` |
-| object | `ldap.bindname:string` |
-| argument | `@none:string` |
+| object | `ldap.object:string` |
+| argument | `ldap.filter:string` |
 
-Always unset: `message_id`, `version`, `diagnostic_message`, `argument`
+Always unset: `message_id`, `version`, `diagnostic_message`
 
 ### mqtt_connect.log
 

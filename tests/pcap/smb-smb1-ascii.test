@@ -79,6 +79,10 @@
       "LAB"
      ],
      "nbDomainNameCnt" : 1,
+     "result" : [
+      "success"
+     ],
+     "resultCnt" : 1,
      "targetName" : [
       "LAB"
      ],
@@ -167,7 +171,7 @@
      ],
      "domainCnt" : 1,
      "filename" : [
-      "XXXXXXXX.exe"
+      "\\XXXXXXXX.exe"
      ],
      "filenameCnt" : 1,
      "host" : [

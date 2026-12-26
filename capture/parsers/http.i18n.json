@@ -28,6 +28,9 @@
       "http.cookie.value": {
         "name": "Cookie Values"
       },
+      "http.filename": {
+        "name": "Filename"
+      },
       "http.hasheader": {
         "name": "Has Src or Dst Header"
       },
@@ -159,6 +162,10 @@
       "http.cookie.value": {
         "name": "Cookie-Werte",
         "help": "Die Werte der in Anfragen gesendeten Cookies"
+      },
+      "http.filename": {
+        "name": "Dateiname",
+        "help": "Dateinamen von HTTP-Downloads und -Uploads aus dem Content-Disposition-Header"
       },
       "http.hasheader": {
         "name": "Hat Quell- oder Ziel-Header",
@@ -328,6 +335,10 @@
         "name": "Valores de cookie",
         "help": "Los valores de las cookies enviadas en las solicitudes"
       },
+      "http.filename": {
+        "name": "Nombre de archivo",
+        "help": "Nombres de archivo de las descargas y subidas HTTP, de la cabecera Content-Disposition"
+      },
       "http.hasheader": {
         "name": "Tiene cabecera de origen o destino",
         "help": "Abreviatura de http.hasheader.src o http.hasheader.dst"
@@ -495,6 +506,10 @@
       "http.cookie.value": {
         "name": "Küpsiste väärtused",
         "help": "Päringutes saadetud küpsiste väärtused"
+      },
+      "http.filename": {
+        "name": "Failinimi",
+        "help": "HTTP kaudu alla- ja üleslaaditud failide nimed Content-Disposition päisest"
       },
       "http.hasheader": {
         "name": "Allika või sihtkoha päis",
@@ -664,6 +679,10 @@
         "name": "Valeurs de cookie",
         "help": "Valeurs des cookies envoyés dans les requêtes"
       },
+      "http.filename": {
+        "name": "Nom de fichier",
+        "help": "Noms des fichiers téléchargés et envoyés par HTTP, d'après l'en-tête Content-Disposition"
+      },
       "http.hasheader": {
         "name": "A un en-tête source ou dest",
         "help": "Raccourci pour http.hasheader.src ou http.hasheader.dst"
@@ -831,6 +850,10 @@
       "http.cookie.value": {
         "name": "Cookie 値",
         "help": "リクエストで送信された Cookie の値"
+      },
+      "http.filename": {
+        "name": "ファイル名",
+        "help": "Content-Disposition ヘッダーから取得した HTTP ダウンロードおよびアップロードのファイル名"
       },
       "http.hasheader": {
         "name": "送信元または送信先ヘッダーあり",
@@ -1000,6 +1023,10 @@
         "name": "쿠키 값",
         "help": "요청에서 전송된 쿠키의 값"
       },
+      "http.filename": {
+        "name": "파일명",
+        "help": "Content-Disposition 헤더에서 가져온 HTTP 다운로드 및 업로드 파일명"
+      },
       "http.hasheader": {
         "name": "출발지 또는 목적지 헤더 있음",
         "help": "http.hasheader.src 또는 http.hasheader.dst의 축약형"
@@ -1167,6 +1194,10 @@
       "http.cookie.value": {
         "name": "Valores de cookie",
         "help": "Os valores dos cookies enviados nas solicitações"
+      },
+      "http.filename": {
+        "name": "Nome do arquivo",
+        "help": "Nomes dos arquivos de downloads e uploads HTTP, do cabeçalho Content-Disposition"
       },
       "http.hasheader": {
         "name": "Tem cabeçalho de origem ou destino",
@@ -1336,6 +1367,10 @@
         "name": "Cookie 值",
         "help": "请求中发送的 Cookie 的值"
       },
+      "http.filename": {
+        "name": "文件名",
+        "help": "HTTP 下载和上传的文件名，来自 Content-Disposition 头"
+      },
       "http.hasheader": {
         "name": "源或目标包含标头",
         "help": "http.hasheader.src 或 http.hasheader.dst 的简写"
@@ -1503,6 +1538,10 @@
       "http.cookie.value": {
         "name": "Ookiecay Aluesvay",
         "help": "Ethay aluesvay ofway ookiescay entsay inway equestsray"
+      },
+      "http.filename": {
+        "name": "Ilenamefay",
+        "help": "Ilefay amesnay ofway HTTPay ownloadsday andway uploadsway, omfray ethay Content-Disposition eaderhay"
       },
       "http.hasheader": {
         "name": "Ashay Srcay orway Dstay Eaderhay",

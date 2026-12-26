@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include "arkime.h"
+#include "dcerpc_info.h"
 
 /*
  * DCE/RPC - Distributed Computing Environment / Remote Procedure Call
@@ -32,8 +33,10 @@ LOCAL int interfaceField;
 LOCAL int opnumField;
 LOCAL int versionField;
 LOCAL int callField;
+LOCAL int operationField;
 
 LOCAL GHashTable *subParsers;
+LOCAL GHashTable *interfaceOps; // interface name to DcerpcOps_t
 
 LOCAL int msgTypeField;
 
@@ -231,6 +234,10 @@ LOCAL void dcerpc_parse_request(ArkimeSession_t *session, BSB *bsb, gboolean le,
             char call[48];
             snprintf(call, sizeof(call), "%s:%u", ctx->names[i], opnum);
             arkime_field_string_add(callField, session, call, -1, TRUE);
+
+            const DcerpcOps_t *ops = g_hash_table_lookup(interfaceOps, ctx->names[i]);
+            if (ops && opnum < ops->num && ops->names[opnum])
+                arkime_field_string_add(operationField, session, ops->names[opnum], -1, TRUE);
             break;
         }
     }
@@ -429,9 +436,11 @@ void arkime_parser_init()
     arkime_parsers_register_sub("dcerpc", "4fc742e0-4a10-11cf-8273-00aa004ae673", NULL, "dfsnm");        // DFS namespace, DfsCoerce
     arkime_parsers_register_sub("dcerpc", "a8e0653c-2744-4389-a61d-7373df8b2292", NULL, "fsrvp");        // FS VSS, ShadowCoerce
     arkime_parsers_register_sub("dcerpc", "9556dc99-828c-11cf-a37e-00aa003240c7", NULL, "wmi");          // WMI IWbemServices, wmiexec
-    arkime_parsers_register_sub("dcerpc", "91ae6020-9e3c-11cf-8d7c-00aa00c091be", NULL, "icertpassage"); // AD CS ICertPassage (MS-WCCE)
-    arkime_parsers_register_sub("dcerpc", "d99e6e71-fc88-11d0-b498-00a0c90312f3", NULL, "icertrequestd"); // AD CS ICertRequestD (MS-ICPR), ESC1-ESC15
-    arkime_parsers_register_sub("dcerpc", "7f1343fe-50a9-4927-a778-0c5859517bac", NULL, "icertrequestd2"); // AD CS ICertRequestD2 (MS-ICPR)
+    arkime_parsers_register_sub("dcerpc", "91ae6020-9e3c-11cf-8d7c-00aa00c091be", NULL, "icertpassage"); // AD CS ICertPassage (MS-ICPR)
+    arkime_parsers_register_sub("dcerpc", "d99e6e70-fc88-11d0-b498-00a0c90312f3", NULL, "icertrequestd"); // AD CS ICertRequestD (MS-WCCE), ESC1-ESC15
+    arkime_parsers_register_sub("dcerpc", "5422fd3a-d4b8-4cef-a12e-e87d4ca22e90", NULL, "icertrequestd2"); // AD CS ICertRequestD2 (MS-WCCE)
+    arkime_parsers_register_sub("dcerpc", "d99e6e71-fc88-11d0-b498-00a0c90312f3", NULL, "icertadmind");  // AD CS ICertAdminD (MS-CSRA), ESC7
+    arkime_parsers_register_sub("dcerpc", "7fe0d935-dda6-443f-85d0-1cfb58fe41dd", NULL, "icertadmind2"); // AD CS ICertAdminD2 (MS-CSRA)
     arkime_parsers_register_sub("dcerpc", "3dde7c30-165d-11d1-ab8f-00805f14db40", NULL, "bkrp");         // Backup Key Remote Protocol, DPAPI/Mimikatz
     arkime_parsers_register_sub("dcerpc", "f6beaff7-1e19-4fbb-9f8f-b89e2018337c", NULL, "even6");        // Modern EventLog (MS-EVEN6)
     arkime_parsers_register_sub("dcerpc", "897e2e5f-93f3-4376-9c9c-fd2277495c27", NULL, "frs2");         // DFS Replication (MS-FRS2)
@@ -442,7 +451,7 @@ void arkime_parser_init()
     arkime_parsers_register_sub("dcerpc", "e1af8308-5d1f-11c9-91a4-08002b14a0fa", NULL, "epmapper");     // Endpoint mapper
     arkime_parsers_register_sub("dcerpc", "86d35949-83c9-4044-b424-db363231fd0c", NULL, "itaskscheduler"); // Task scheduler v2
     arkime_parsers_register_sub("dcerpc", "00000131-0000-0000-c000-000000000046", NULL, "iremunknown");     // DCOM IRemUnknown (MS-DCOM)
-    arkime_parsers_register_sub("dcerpc", "00000134-0000-0000-c000-000000000046", NULL, "iremunknown2");    // DCOM IRemUnknown2 (MS-DCOM)
+    arkime_parsers_register_sub("dcerpc", "00000143-0000-0000-c000-000000000046", NULL, "iremunknown2");    // DCOM IRemUnknown2 (MS-DCOM)
     arkime_parsers_register_sub("dcerpc", "000001a0-0000-0000-c000-000000000046", NULL, "isystemactivator"); // DCOM ISystemActivator (MS-DCOM), DCOMExec
     arkime_parsers_register_sub("dcerpc", "ccd8c074-d0e5-4a40-92b4-d074faa6ba28", NULL, "witness");       // SMB Witness Service
     arkime_parsers_register_sub("dcerpc", "afa8bd80-7d8a-11c9-bef4-08002b102989", NULL, "mgmt");          // RPC management
@@ -488,6 +497,16 @@ void arkime_parser_init()
                                     "DCE/RPC interface and opnum of each request, like svcctl:12",
                                     ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
                                     (char *)NULL);
+
+    operationField = arkime_field_define("dcerpc", "termfield",
+                                         "dcerpc.operation", "Operation", "dcerpc.operation",
+                                         "DCE/RPC operation name of each request on a known interface, like CreateServiceW",
+                                         ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                         (char *)NULL);
+
+    interfaceOps = g_hash_table_new(g_str_hash, g_str_equal);
+    for (int i = 0; i < (int)ARRAY_LEN(dcerpcOps); i++)
+        g_hash_table_insert(interfaceOps, (gpointer)dcerpcOps[i].interface, (gpointer)&dcerpcOps[i]);
 
     arkime_parsers_add_named_func("dcerpc_smb_pipe", dcerpc_smb_pipe);
 

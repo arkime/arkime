@@ -7,6 +7,7 @@
      {
       "exponent" : 65537,
       "hash" : "df:59:fa:ee:21:8a:ee:0b:99:b4:25:40:4a:78:e1:f9:16:20:9e:5c",
+      "issuerDN" : "O=Internet Widgits Pty Ltd,ST=Some-State,C=XX",
       "issuerON" : [
        "Internet Widgits Pty Ltd"
       ],
@@ -19,6 +20,7 @@
       "serial" : "00f1965d11e3ff07ee",
       "sha256" : "d7d439c9781fd4f0455d5f702d193517e3b512ffe6aef6b57c58a50111657d5b",
       "signatureAlgorithm" : "sha1WithRSAEncryption",
+      "subjectDN" : "O=Internet Widgits Pty Ltd,ST=Some-State,C=XX",
       "subjectON" : [
        "Internet Widgits Pty Ltd"
       ],

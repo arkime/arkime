@@ -27,7 +27,8 @@ LOCAL int mysql_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, 
         return 0;
     }
 
-    if ((len < 35 && len != 8) || data[1] != 0 || data[2] != 0 || data[3] > 2) {
+    // Connection attributes can make a login longer than 255 bytes, but not 64K
+    if ((len < 35 && len != 8) || data[2] != 0 || data[3] > 2) {
         arkime_parsers_unregister(session, info);
         return 0;
     }

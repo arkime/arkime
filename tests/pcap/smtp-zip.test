@@ -56,6 +56,10 @@
       "xxxxxxxxx@xxxxxxx.com"
      ],
      "dstCnt" : 1,
+     "fileContentType" : [
+      "application/zip"
+     ],
+     "fileContentTypeCnt" : 1,
      "filename" : [
       "a.zip"
      ],

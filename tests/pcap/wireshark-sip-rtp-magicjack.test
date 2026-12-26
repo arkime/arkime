@@ -4009,6 +4009,10 @@
       "P900"
      ],
      "nbDomainNameCnt" : 1,
+     "result" : [
+      "success"
+     ],
+     "resultCnt" : 1,
      "targetName" : [
       "P900"
      ],

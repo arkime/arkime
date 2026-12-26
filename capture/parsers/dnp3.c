@@ -16,6 +16,7 @@ LOCAL  int srcField;
 LOCAL  int dstField;
 LOCAL  int funcField;
 LOCAL  int funcNameField;
+LOCAL  int objectField;
 
 #define DNP3_START_BYTES    0x0564
 #define DNP3_MIN_LEN        10      // Start(2) + Len(1) + Ctrl(1) + Dst(2) + Src(2) + CRC(2)
@@ -113,11 +114,235 @@ LOCAL int dnp3_crc_ok(const uint8_t *data, int len)
         for (int b = 0; b < 8; b++)
             crc = (crc & 1) ? (crc >> 1) ^ 0xA6BC : crc >> 1;
     }
-    crc = ~crc;
+    crc ^= 0xffff;
     return data[len] == (crc & 0xff) && data[len + 1] == (crc >> 8);
 }
 /******************************************************************************/
-LOCAL void dnp3_parse_frame(ArkimeSession_t *session, const uint8_t *frame, BSB *bsb, int userDataLen)
+// Bits each object of a group and variation takes, 0 for the ones not known. From the object library
+// of IEEE 1815-2012 (DNP3), which isn't free, Wireshark's packet-dnp.c has the same objects.
+#define DNP3_MAX_VARIATION 12
+LOCAL const uint8_t dnp3ObjectBits[][DNP3_MAX_VARIATION] = {
+    [1] = {1, 8},
+    [2] = {8, 56, 24},
+    [3] = {2, 8},
+    [4] = {8, 56, 24},
+    [10] = {1, 8},
+    [11] = {8, 56},
+    [12] = {88, 88, 1},
+    [13] = {8, 56},
+    [20] = {40, 24, 40, 24, 32, 16, 32, 16},
+    [21] = {40, 24, 40, 24, 88, 72, 88, 72, 32, 16, 32, 16},
+    [22] = {40, 24, 40, 24, 88, 72, 88, 72},
+    [23] = {40, 24, 40, 24, 88, 72, 88, 72},
+    [30] = {40, 24, 32, 16, 40, 72},
+    [31] = {40, 24, 88, 72, 32, 16, 40, 72},
+    [32] = {40, 24, 88, 72, 40, 72, 88, 120},
+    [33] = {40, 24, 88, 72, 40, 72, 88, 120},
+    [34] = {16, 32, 32},
+    [40] = {40, 24, 40, 72},
+    [41] = {40, 24, 40, 72},
+    [42] = {40, 24, 88, 72, 40, 72, 88, 120},
+    [43] = {40, 24, 88, 72, 40, 72, 88, 120},
+    [50] = {48, 80, 48, 88},
+    [51] = {48, 48},
+    [52] = {16, 16},
+    [80] = {1},
+    [101] = {16, 32, 64},
+};
+LOCAL int dnp3_object_bits(uint8_t group, uint8_t variation)
+{
+    // Octet strings and virtual terminal data, the variation is the length
+    if (group >= 110 && group <= 113)
+        return variation * 8;
+    if (group >= ARRAY_LEN(dnp3ObjectBits) || variation == 0 || variation > DNP3_MAX_VARIATION)
+        return 0;
+    return dnp3ObjectBits[group][variation - 1];
+}
+/******************************************************************************/
+// The object headers of a whole application fragment, data starts with the application control
+LOCAL void dnp3_objects(ArkimeSession_t *session, const uint8_t *data, int len)
+{
+    BSB bsb;
+    BSB_INIT(bsb, data, len);
+
+    uint8_t func = 0;
+    BSB_IMPORT_skip(bsb, 1);
+    BSB_IMPORT_u08(bsb, func);
+    if (func >= 129)
+        BSB_IMPORT_skip(bsb, 2);  // internal indications
+
+    // A read, freeze or assign class only names objects, a write, control or response has their data
+    const gboolean hasData = (func >= 2 && func <= 6) || func >= 25;
+
+    while (BSB_NOT_ERROR(bsb) && BSB_REMAINING(bsb) >= 3) {
+        uint8_t group = 0, variation = 0, qualifier = 0;
+        BSB_IMPORT_u08(bsb, group);
+        BSB_IMPORT_u08(bsb, variation);
+        BSB_IMPORT_u08(bsb, qualifier);
+
+        const uint8_t prefix = (qualifier >> 4) & 0x07;
+        const uint8_t range = qualifier & 0x0f;
+        uint32_t      start = 0, stop = 0;
+        uint64_t      count = 0;
+
+        switch (range) {
+        case 0: // start and stop
+        case 3:
+            BSB_IMPORT_u08(bsb, start);
+            BSB_IMPORT_u08(bsb, stop);
+            break;
+        case 1:
+        case 4:
+            BSB_LIMPORT_u16(bsb, start);
+            BSB_LIMPORT_u16(bsb, stop);
+            break;
+        case 2:
+        case 5:
+            BSB_LIMPORT_u32(bsb, start);
+            BSB_LIMPORT_u32(bsb, stop);
+            break;
+        case 6: // every object
+            break;
+        case 7: // count
+        case 0x0b:
+            BSB_IMPORT_u08(bsb, count);
+            break;
+        case 8:
+            BSB_LIMPORT_u16(bsb, count);
+            break;
+        case 9:
+            BSB_LIMPORT_u32(bsb, count);
+            break;
+        default:
+            return;
+        }
+        if (range < 6) {
+            if (stop < start)
+                return;
+            count = (uint64_t)stop - start + 1;
+        }
+
+        if (BSB_IS_ERROR(bsb) || prefix == 7)
+            return;
+
+        char object[20];
+        snprintf(object, sizeof(object), "g%uv%u", group, variation);
+        arkime_field_string_add(objectField, session, object, -1, TRUE);
+
+        // Each object has its size in front
+        if (prefix >= 4) {
+            for (uint64_t i = 0; i < count && BSB_NOT_ERROR(bsb) && BSB_REMAINING(bsb) > 0; i++) {
+                uint32_t size = 0;
+                if (prefix == 4)
+                    BSB_IMPORT_u08(bsb, size);
+                else if (prefix == 5)
+                    BSB_LIMPORT_u16(bsb, size);
+                else
+                    BSB_LIMPORT_u32(bsb, size);
+                if (size > BSB_REMAINING(bsb))
+                    return;
+                BSB_IMPORT_skip(bsb, size);
+            }
+            continue;
+        }
+
+        // The time of a freeze at time is data, the counters to freeze aren't
+        int bits = 0;
+        if ((hasData || (group == 50 && (func == 11 || func == 12))) && count > 0) {
+            bits = dnp3_object_bits(group, variation);
+            if (bits == 0)
+                return;
+        }
+
+        const int indexLen = prefix == 3 ? 4 : prefix;
+        uint64_t  size;
+        if (indexLen)
+            size = count * (indexLen + (bits + 7) / 8);
+        else
+            size = (count * bits + 7) / 8;
+        if (size > (uint64_t)BSB_REMAINING(bsb))
+            return;
+        BSB_IMPORT_skip(bsb, size);
+    }
+}
+/******************************************************************************/
+// An application fragment is at most 2048 bytes by default, larger ones only have what fits decoded
+#define DNP3_MAX_FRAGMENT 4096
+typedef struct {
+    ArkimeParserBuf_t *pb;           // TCP only
+    GByteArray        *fragment[2];  // application fragment being put back together
+    uint8_t            seq[2];       // transport sequence number the next segment has
+} DNP3Info_t;
+/******************************************************************************/
+LOCAL void dnp3_free(ArkimeSession_t UNUSED(*session), void *uw)
+{
+    DNP3Info_t *info = uw;
+
+    if (info->pb)
+        arkime_parser_buf_free(info->pb);
+    for (int i = 0; i < 2; i++) {
+        if (info->fragment[i])
+            g_byte_array_free(info->fragment[i], TRUE);
+    }
+    ARKIME_TYPE_FREE(DNP3Info_t, info);
+}
+/******************************************************************************/
+// Put the segments of an application fragment back together, user is the transport header,
+// the segment and a CRC after every 16 bytes
+LOCAL void dnp3_segment(ArkimeSession_t *session, DNP3Info_t *info, int which, const uint8_t *user, int userDataLen)
+{
+    uint8_t segment[256];
+    int     len = 0;
+
+    while (len < userDataLen) {
+        const int blockLen = MIN(userDataLen - len, 16);
+        // Without a block the rest of the fragment can't be decoded
+        if (!dnp3_crc_ok(user, blockLen))
+            break;
+        memcpy(segment + len, user, blockLen);
+        user += blockLen + 2;
+        len += blockLen;
+    }
+    if (len == 0)
+        return;
+
+    const gboolean first = (segment[0] & 0x40) != 0;
+    // A bad one in the middle is sent again
+    if (!first && len < userDataLen)
+        return;
+    const gboolean final = (segment[0] & 0x80) != 0 || len < userDataLen;
+    const uint8_t  seq = segment[0] & 0x3f;
+    GByteArray    *fragment = info->fragment[which];
+
+    if (first) {
+        if (final) {
+            dnp3_objects(session, segment + 1, len - 1);
+            return;
+        }
+        if (!fragment)
+            fragment = info->fragment[which] = g_byte_array_new();
+        g_byte_array_set_size(fragment, 0);
+    } else if (!fragment || fragment->len == 0) {
+        return;
+    } else if (seq != info->seq[which]) {
+        // A repeated segment is ignored, a missing one ends what can be decoded
+        if (seq == ((info->seq[which] - 1) & 0x3f))
+            return;
+        dnp3_objects(session, fragment->data, fragment->len);
+        g_byte_array_set_size(fragment, 0);
+        return;
+    }
+
+    g_byte_array_append(fragment, segment + 1, len - 1);
+    info->seq[which] = (seq + 1) & 0x3f;
+
+    if (final || fragment->len >= DNP3_MAX_FRAGMENT) {
+        dnp3_objects(session, fragment->data, fragment->len);
+        g_byte_array_set_size(fragment, 0);
+    }
+}
+/******************************************************************************/
+LOCAL void dnp3_parse_frame(ArkimeSession_t *session, DNP3Info_t *info, int which, const uint8_t *frame, BSB *bsb, int userDataLen)
 {
     uint8_t ctrl = 0;
     BSB_IMPORT_u08(*bsb, ctrl);
@@ -140,12 +365,16 @@ LOCAL void dnp3_parse_frame(ArkimeSession_t *session, const uint8_t *frame, BSB 
     // unconfirmed) carry a transport segment. The transport header, app control
     // and function code all fall in the first 16 byte block, ahead of its CRC.
     const uint8_t linkFunc = ctrl & 0x0f;
-    if (!(ctrl & 0x40) || (linkFunc != 3 && linkFunc != 4) || userDataLen < 3)
+    if (!(ctrl & 0x40) || (linkFunc != 3 && linkFunc != 4) || userDataLen < 2)
         return;
 
     // A first block that fails its CRC is dropped, as Wireshark and Zeek do
     const int blockLen = MIN(userDataLen, 16);
     if (BSB_REMAINING(*bsb) < blockLen + 2 || !dnp3_crc_ok(BSB_WORK_PTR(*bsb), blockLen))
+        return;
+
+    dnp3_segment(session, info, which, BSB_WORK_PTR(*bsb), userDataLen);
+    if (userDataLen < 3)
         return;
 
     uint8_t transport = 0;
@@ -174,7 +403,8 @@ LOCAL void dnp3_parse_frame(ArkimeSession_t *session, const uint8_t *frame, BSB 
 /******************************************************************************/
 LOCAL int dnp3_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int len, int which)
 {
-    ArkimeParserBuf_t *dnp3 = uw;
+    DNP3Info_t        *info = uw;
+    ArkimeParserBuf_t *dnp3 = info->pb;
 
     if (arkime_parser_buf_add(dnp3, which, data, len) < 0) {
         arkime_session_add_tag(session, "dnp3:frame-too-long");
@@ -230,7 +460,7 @@ LOCAL int dnp3_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
         BSB fbsb;
         BSB_INIT(fbsb, dnp3->buf[which], totalLen);
         BSB_IMPORT_skip(fbsb, 3);
-        dnp3_parse_frame(session, dnp3->buf[which], &fbsb, userDataLen);
+        dnp3_parse_frame(session, info, which, dnp3->buf[which], &fbsb, userDataLen);
 
         arkime_parser_buf_del(dnp3, which, totalLen);
     }
@@ -238,7 +468,7 @@ LOCAL int dnp3_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
     return 0;
 }
 /******************************************************************************/
-LOCAL int dnp3_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t *data, int len, int UNUSED(which))
+LOCAL int dnp3_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int len, int which)
 {
     if (len < DNP3_MIN_LEN) {
         return 0;
@@ -272,7 +502,7 @@ LOCAL int dnp3_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint
     BSB fbsb;
     BSB_INIT(fbsb, data, totalLen);
     BSB_IMPORT_skip(fbsb, 3);
-    dnp3_parse_frame(session, data, &fbsb, userDataLen);
+    dnp3_parse_frame(session, uw, which, data, &fbsb, userDataLen);
 
     return 0;
 }
@@ -298,8 +528,9 @@ LOCAL void dnp3_tcp_classify(ArkimeSession_t *session, const uint8_t *data, int 
     }
     arkime_session_add_protocol(session, "dnp3");
 
-    ArkimeParserBuf_t *info = arkime_parser_buf_create();
-    arkime_parsers_register(session, dnp3_tcp_parser, info, arkime_parser_buf_session_free);
+    DNP3Info_t *info = ARKIME_TYPE_ALLOC0(DNP3Info_t);
+    info->pb = arkime_parser_buf_create();
+    arkime_parsers_register(session, dnp3_tcp_parser, info, dnp3_free);
 }
 /******************************************************************************/
 LOCAL void dnp3_udp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void UNUSED(*uw))
@@ -323,7 +554,7 @@ LOCAL void dnp3_udp_classify(ArkimeSession_t *session, const uint8_t *data, int 
     }
     arkime_session_add_protocol(session, "dnp3");
 
-    arkime_parsers_register(session, dnp3_udp_parser, NULL, NULL);
+    arkime_parsers_register(session, dnp3_udp_parser, ARKIME_TYPE_ALLOC0(DNP3Info_t), dnp3_free);
 }
 /******************************************************************************/
 void arkime_parser_init()
@@ -355,4 +586,10 @@ void arkime_parser_init()
                                         "DNP3 Function Code Names (Read, Write, DirectOperate, Response, etc)",
                                         ARKIME_FIELD_TYPE_STR_GHASH, ARKIME_FIELD_FLAG_CNT,
                                         (char *)NULL);
+
+    objectField = arkime_field_define("dnp3", "termfield",
+                                      "dnp3.object", "DNP3 Object", "dnp3.object",
+                                      "DNP3 objects by group and variation, g12v1 is a control relay output block",
+                                      ARKIME_FIELD_TYPE_STR_GHASH, ARKIME_FIELD_FLAG_CNT,
+                                      (char *)NULL);
 }
