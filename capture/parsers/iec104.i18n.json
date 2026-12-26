@@ -1,0 +1,411 @@
+{
+  "en": {
+    "groups": {
+      "iec104": "IEC104"
+    },
+    "fields": {
+      "iec104.apdu": {
+        "name": "APDU Format"
+      },
+      "iec104.asduAddr": {
+        "name": "ASDU Address"
+      },
+      "iec104.cot": {
+        "name": "Cause of Transmission"
+      },
+      "iec104.cotName": {
+        "name": "Cause Name"
+      },
+      "iec104.func": {
+        "name": "U Function"
+      },
+      "iec104.ioa": {
+        "name": "Information Object Address"
+      },
+      "iec104.typeName": {
+        "name": "Type Name"
+      },
+      "iec104.typeid": {
+        "name": "Type ID"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "iec104": "IEC104"
+    },
+    "fields": {
+      "iec104.apdu": {
+        "name": "APDU-Format",
+        "help": "IEC 60870-5-104-APDU-Formate (I=Information, S=Überwachung, U=nicht nummeriert)"
+      },
+      "iec104.asduAddr": {
+        "name": "ASDU-Adresse",
+        "help": "IEC 60870-5-104 gemeinsame ASDU-Adresse, die Stationsadresse"
+      },
+      "iec104.cot": {
+        "name": "Übertragungsursache",
+        "help": "IEC 60870-5-104-Übertragungsursachen"
+      },
+      "iec104.cotName": {
+        "name": "Ursachenname",
+        "help": "IEC 60870-5-104-Namen der Übertragungsursachen"
+      },
+      "iec104.func": {
+        "name": "U-Funktion",
+        "help": "IEC 60870-5-104-U-Format-Funktionen (STARTDT, STOPDT, TESTFR)"
+      },
+      "iec104.ioa": {
+        "name": "Informationsobjektadresse",
+        "help": "IEC 60870-5-104-Informationsobjektadressen"
+      },
+      "iec104.typeName": {
+        "name": "Typname",
+        "help": "IEC 60870-5-104-ASDU-Typnamen (M_SP_NA_1, C_SC_NA_1, C_IC_NA_1 usw.)"
+      },
+      "iec104.typeid": {
+        "name": "Typ-ID",
+        "help": "IEC 60870-5-104-ASDU-Typkennungen"
+      }
+    },
+    "strings": {
+      "iec104.title": "IEC 60870-5-104"
+    }
+  },
+  "es": {
+    "groups": {
+      "iec104": "IEC104"
+    },
+    "fields": {
+      "iec104.apdu": {
+        "name": "Formato de APDU",
+        "help": "Formatos de APDU de IEC 60870-5-104 (I=información, S=supervisión, U=sin numerar)"
+      },
+      "iec104.asduAddr": {
+        "name": "Dirección ASDU",
+        "help": "Dirección común del ASDU de IEC 60870-5-104, la dirección de la estación"
+      },
+      "iec104.cot": {
+        "name": "Causa de transmisión",
+        "help": "Causas de transmisión de IEC 60870-5-104"
+      },
+      "iec104.cotName": {
+        "name": "Nombre de causa",
+        "help": "Nombres de causa de transmisión de IEC 60870-5-104"
+      },
+      "iec104.func": {
+        "name": "Función U",
+        "help": "Funciones de formato U de IEC 60870-5-104 (STARTDT, STOPDT, TESTFR)"
+      },
+      "iec104.ioa": {
+        "name": "Dirección de objeto de información",
+        "help": "Direcciones de objeto de información de IEC 60870-5-104"
+      },
+      "iec104.typeName": {
+        "name": "Nombre de tipo",
+        "help": "Nombres de tipo ASDU de IEC 60870-5-104 (M_SP_NA_1, C_SC_NA_1, C_IC_NA_1, etc.)"
+      },
+      "iec104.typeid": {
+        "name": "ID de tipo",
+        "help": "Identificaciones de tipo ASDU de IEC 60870-5-104"
+      }
+    },
+    "strings": {
+      "iec104.title": "IEC 60870-5-104"
+    }
+  },
+  "et": {
+    "groups": {
+      "iec104": "IEC104"
+    },
+    "fields": {
+      "iec104.apdu": {
+        "name": "APDU vorming",
+        "help": "IEC 60870-5-104 APDU vormingud (I=teabe-, S=järelevalve-, U=nummerdamata)"
+      },
+      "iec104.asduAddr": {
+        "name": "ASDU aadress",
+        "help": "IEC 60870-5-104 ASDU ühisaadress ehk jaama aadress"
+      },
+      "iec104.cot": {
+        "name": "Edastuse põhjus",
+        "help": "IEC 60870-5-104 edastuse põhjused"
+      },
+      "iec104.cotName": {
+        "name": "Põhjuse nimi",
+        "help": "IEC 60870-5-104 edastuse põhjuste nimed"
+      },
+      "iec104.func": {
+        "name": "U-funktsioon",
+        "help": "IEC 60870-5-104 U-vormingu funktsioonid (STARTDT, STOPDT, TESTFR)"
+      },
+      "iec104.ioa": {
+        "name": "Infoobjekti aadress",
+        "help": "IEC 60870-5-104 infoobjektide aadressid"
+      },
+      "iec104.typeName": {
+        "name": "Tüübi nimi",
+        "help": "IEC 60870-5-104 ASDU tüüpide nimed (M_SP_NA_1, C_SC_NA_1, C_IC_NA_1 jne)"
+      },
+      "iec104.typeid": {
+        "name": "Tüübi ID",
+        "help": "IEC 60870-5-104 ASDU tüübiidentifikaatorid"
+      }
+    },
+    "strings": {
+      "iec104.title": "IEC 60870-5-104"
+    }
+  },
+  "fr": {
+    "groups": {
+      "iec104": "IEC104"
+    },
+    "fields": {
+      "iec104.apdu": {
+        "name": "Format d'APDU",
+        "help": "Formats d'APDU IEC 60870-5-104 (I=information, S=supervision, U=non numéroté)"
+      },
+      "iec104.asduAddr": {
+        "name": "Adresse ASDU",
+        "help": "Adresse commune de l'ASDU IEC 60870-5-104, l'adresse de la station"
+      },
+      "iec104.cot": {
+        "name": "Cause de transmission",
+        "help": "Causes de transmission IEC 60870-5-104"
+      },
+      "iec104.cotName": {
+        "name": "Nom de cause",
+        "help": "Noms des causes de transmission IEC 60870-5-104"
+      },
+      "iec104.func": {
+        "name": "Fonction U",
+        "help": "Fonctions au format U IEC 60870-5-104 (STARTDT, STOPDT, TESTFR)"
+      },
+      "iec104.ioa": {
+        "name": "Adresse d'objet d'information",
+        "help": "Adresses d'objets d'information IEC 60870-5-104"
+      },
+      "iec104.typeName": {
+        "name": "Nom de type",
+        "help": "Noms de type ASDU IEC 60870-5-104 (M_SP_NA_1, C_SC_NA_1, C_IC_NA_1, etc.)"
+      },
+      "iec104.typeid": {
+        "name": "ID de type",
+        "help": "Identifications de type ASDU IEC 60870-5-104"
+      }
+    },
+    "strings": {
+      "iec104.title": "IEC 60870-5-104"
+    }
+  },
+  "ja": {
+    "groups": {
+      "iec104": "IEC104"
+    },
+    "fields": {
+      "iec104.apdu": {
+        "name": "APDU フォーマット",
+        "help": "IEC 60870-5-104 APDU フォーマット（I=情報、S=監視、U=番号なし）"
+      },
+      "iec104.asduAddr": {
+        "name": "ASDU アドレス",
+        "help": "IEC 60870-5-104 ASDU 共通アドレス（局アドレス）"
+      },
+      "iec104.cot": {
+        "name": "伝送原因",
+        "help": "IEC 60870-5-104 伝送原因"
+      },
+      "iec104.cotName": {
+        "name": "原因名",
+        "help": "IEC 60870-5-104 伝送原因名"
+      },
+      "iec104.func": {
+        "name": "U ファンクション",
+        "help": "IEC 60870-5-104 U フォーマットファンクション（STARTDT、STOPDT、TESTFR）"
+      },
+      "iec104.ioa": {
+        "name": "情報オブジェクトアドレス",
+        "help": "IEC 60870-5-104 情報オブジェクトアドレス"
+      },
+      "iec104.typeName": {
+        "name": "タイプ名",
+        "help": "IEC 60870-5-104 ASDU タイプ名（M_SP_NA_1、C_SC_NA_1、C_IC_NA_1 など）"
+      },
+      "iec104.typeid": {
+        "name": "タイプ ID",
+        "help": "IEC 60870-5-104 ASDU タイプ識別子"
+      }
+    },
+    "strings": {
+      "iec104.title": "IEC 60870-5-104"
+    }
+  },
+  "ko": {
+    "groups": {
+      "iec104": "IEC104"
+    },
+    "fields": {
+      "iec104.apdu": {
+        "name": "APDU 형식",
+        "help": "IEC 60870-5-104 APDU 형식 (I=정보, S=감시, U=번호 없음)"
+      },
+      "iec104.asduAddr": {
+        "name": "ASDU 주소",
+        "help": "IEC 60870-5-104 ASDU 공통 주소(스테이션 주소)"
+      },
+      "iec104.cot": {
+        "name": "전송 원인",
+        "help": "IEC 60870-5-104 전송 원인"
+      },
+      "iec104.cotName": {
+        "name": "원인 이름",
+        "help": "IEC 60870-5-104 전송 원인 이름"
+      },
+      "iec104.func": {
+        "name": "U 기능",
+        "help": "IEC 60870-5-104 U 형식 기능 (STARTDT, STOPDT, TESTFR)"
+      },
+      "iec104.ioa": {
+        "name": "정보 객체 주소",
+        "help": "IEC 60870-5-104 정보 객체 주소"
+      },
+      "iec104.typeName": {
+        "name": "유형 이름",
+        "help": "IEC 60870-5-104 ASDU 유형 이름 (M_SP_NA_1, C_SC_NA_1, C_IC_NA_1 등)"
+      },
+      "iec104.typeid": {
+        "name": "유형 ID",
+        "help": "IEC 60870-5-104 ASDU 유형 식별자"
+      }
+    },
+    "strings": {
+      "iec104.title": "IEC 60870-5-104"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "iec104": "IEC104"
+    },
+    "fields": {
+      "iec104.apdu": {
+        "name": "Formato de APDU",
+        "help": "Formatos de APDU IEC 60870-5-104 (I=information, S=supervisory, U=unnumbered)"
+      },
+      "iec104.asduAddr": {
+        "name": "Endereço ASDU",
+        "help": "Endereço comum de ASDU IEC 60870-5-104, o endereço da estação"
+      },
+      "iec104.cot": {
+        "name": "Causa da transmissão",
+        "help": "Causas de transmissão IEC 60870-5-104"
+      },
+      "iec104.cotName": {
+        "name": "Nome da causa",
+        "help": "Nomes das causas de transmissão IEC 60870-5-104"
+      },
+      "iec104.func": {
+        "name": "Função U",
+        "help": "Funções de formato U IEC 60870-5-104 (STARTDT, STOPDT, TESTFR)"
+      },
+      "iec104.ioa": {
+        "name": "Endereço do objeto de informação",
+        "help": "Endereços de objetos de informação IEC 60870-5-104"
+      },
+      "iec104.typeName": {
+        "name": "Nome do tipo",
+        "help": "Nomes dos tipos de ASDU IEC 60870-5-104 (M_SP_NA_1, C_SC_NA_1, C_IC_NA_1, etc)"
+      },
+      "iec104.typeid": {
+        "name": "ID do tipo",
+        "help": "Identificações de tipo de ASDU IEC 60870-5-104"
+      }
+    },
+    "strings": {
+      "iec104.title": "IEC 60870-5-104"
+    }
+  },
+  "zh": {
+    "groups": {
+      "iec104": "IEC104"
+    },
+    "fields": {
+      "iec104.apdu": {
+        "name": "APDU 格式",
+        "help": "IEC 60870-5-104 APDU 格式（I=信息，S=监视，U=无编号）"
+      },
+      "iec104.asduAddr": {
+        "name": "ASDU 地址",
+        "help": "IEC 60870-5-104 ASDU 公共地址，即站地址"
+      },
+      "iec104.cot": {
+        "name": "传送原因",
+        "help": "IEC 60870-5-104 传送原因"
+      },
+      "iec104.cotName": {
+        "name": "原因名称",
+        "help": "IEC 60870-5-104 传送原因名称"
+      },
+      "iec104.func": {
+        "name": "U 功能",
+        "help": "IEC 60870-5-104 U 格式功能（STARTDT、STOPDT、TESTFR）"
+      },
+      "iec104.ioa": {
+        "name": "信息对象地址",
+        "help": "IEC 60870-5-104 信息对象地址"
+      },
+      "iec104.typeName": {
+        "name": "类型名称",
+        "help": "IEC 60870-5-104 ASDU 类型名称（M_SP_NA_1、C_SC_NA_1、C_IC_NA_1 等）"
+      },
+      "iec104.typeid": {
+        "name": "类型 ID",
+        "help": "IEC 60870-5-104 ASDU 类型标识"
+      }
+    },
+    "strings": {
+      "iec104.title": "IEC 60870-5-104"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "iec104": "IECway104"
+    },
+    "fields": {
+      "iec104.apdu": {
+        "name": "APDUway Ormatfay",
+        "help": "IECway 60870-5-104 APDUway ormatsfay (Iway=informationway, Say=upervisorysay, Uway=unnumberedway)"
+      },
+      "iec104.asduAddr": {
+        "name": "ASDUway Addressway",
+        "help": "IECway 60870-5-104 ommoncay addressway ofway ASDUway, ethay ationstay addressway"
+      },
+      "iec104.cot": {
+        "name": "Ausecay ofway Ansmissiontray",
+        "help": "IECway 60870-5-104 ausescay ofway ansmissiontray"
+      },
+      "iec104.cotName": {
+        "name": "Ausecay Amenay",
+        "help": "IECway 60870-5-104 ausecay ofway ansmissiontray amesnay"
+      },
+      "iec104.func": {
+        "name": "Uway Unctionfay",
+        "help": "IECway 60870-5-104 Uway-ormatfay unctionsfay (ARTDTstay, OPDTstay, ESTFRtay)"
+      },
+      "iec104.ioa": {
+        "name": "Informationway Objectway Addressway",
+        "help": "IECway 60870-5-104 informationway objectway addressesway"
+      },
+      "iec104.typeName": {
+        "name": "Etypay Amenay",
+        "help": "IECway 60870-5-104 ASDUway etypay amesnay (May_SPay_Anay_1, Cay_SCay_Anay_1, Cay_ICway_Anay_1, etcway)"
+      },
+      "iec104.typeid": {
+        "name": "Etypay IDway",
+        "help": "IECway 60870-5-104 ASDUway etypay identificationsway"
+      }
+    },
+    "strings": {
+      "iec104.title": "IECway 60870-5-104"
+    }
+  }
+}

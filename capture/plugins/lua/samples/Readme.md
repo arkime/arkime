@@ -4,6 +4,8 @@
 
 **smb.lua** - Adds the OpCode and Command used in SMB
 
+The NemesIIS (CVE-2026-142748) detection sample, nemesiis.lua, is in capture/detections/samples and installs in /opt/arkime/share/detections/samples
+
 **Config.ini**
 
 The below code is added to the bottom of the config.ini to enable the fields

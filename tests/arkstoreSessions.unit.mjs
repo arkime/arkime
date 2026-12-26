@@ -1,0 +1,780 @@
+/*
+Copyright Andy Wick
+SPDX-License-Identifier: Apache-2.0
+
+arkstore/arkstore.sessions.js, the viewer's arkstore sessions db, on a scratch directory. Skipped when arkstore.node isn't built.
+*/
+import { test, describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+const cjsRequire = createRequire(import.meta.url);
+const built = fs.existsSync(new URL('../arkstore/arkstore.node', import.meta.url));
+
+describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () => {
+  let tmp, S, make, all;
+  const opened = [];
+  const fieldsMap = {
+    'source.ip': { type: 'ip', dbField: 'source.ip' },
+    'cert.notAfter': { type: 'date', dbField: 'cert.notAfter' }
+  };
+  const IDX = 'u_sessions3-*';
+  const DAY = 'u_sessions3-261221';
+  const T = Date.UTC(2026, 11, 21);
+  const doc = (n, extra = {}) => ({ index: DAY, _id: `id${n}`, firstPacket: T + n * 3600000, lastPacket: T + n * 3600000, node: 'test', n, 'source.ip': `10.9.0.${n}`, ...extra });
+
+  before(async () => {
+    const { arkstore, openDir, closeDir } = cjsRequire('../arkstore/arkstore.js');
+    const EsQuery = cjsRequire('../common/esQuery.js');
+    const { defineSessions } = cjsRequire('../arkstore/arkstore.sessions.js');
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'arkstore-sessions-unit-'));
+    S = defineSessions({ arkstore, openDir, closeDir, QueryLog: cjsRequire('../common/queryLog.js'), ArkimeConfig: { get: (k, d) => k === 'arkstoreRefreshInterval' ? 0 : d } });
+    make = (dir = 'db') => {
+      const s = new S({ sessionsDbUrl: `arkstore://${tmp}/${dir}`, prefix: 'u_', fieldsMap: () => fieldsMap, EsQuery });
+      opened.push(s);
+      return s;
+    };
+    all = make();
+    await all.writeSessions([
+      doc(1, { http: { host: ['a.example.com'], hostTokens: ['a', 'example', 'com'] }, 'network.bytes': 100 }),
+      doc(2, { 'network.bytes': 100, cert: { notAfter: 9e15 } }),
+      doc(3, { 'network.bytes': 600 }),
+      doc(4, { 'network.bytes': 600 }),
+      doc(5, { 'network.bytes': 2600 })
+    ], { refresh: true });
+  });
+
+  after(async () => {
+    for (const s of opened) { await s.close(); }
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  const count = async (query, s = all) => (await s.searchSessions(IDX, { query, size: 0 })).hits.total;
+  const aggs = async (a) => (await all.searchSessions(IDX, { query: { match_all: {} }, size: 0, aggs: { a } })).aggregations.a;
+
+  test('a shortcut changed by another instance reaches one that never synced', async () => {
+    const lk = { terms: { 'source.ip': { index: 'u_lookups', id: 'sc1', path: 'ip' } } };
+    const other = make();
+    await all.syncShortcuts([{ _id: 'sc1', _source: { ip: ['10.9.0.1', '10.9.0.2'] } }]);
+    assert.equal(await count(lk, other), 2);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    await all.syncShortcuts([{ _id: 'sc1', _source: { ip: ['10.9.0.3'] } }]);
+    assert.equal(await count(lk, all), 1);
+    assert.equal(await count(lk, other), 1);
+  });
+
+  test('expireSessions deletes only this prefix\'s indices whose newest session is older than days', async () => {
+    const s = make('expire');
+    const old = Date.UTC(2025, 0, 1);
+    const other = new S({ sessionsDbUrl: `arkstore://${tmp}/expire`, prefix: 'v_', fieldsMap: () => fieldsMap, EsQuery: cjsRequire('../common/esQuery.js') });
+    opened.push(other);
+    await s.writeSessions([
+      { index: 'u_sessions3-250101', _id: 'old', firstPacket: old, lastPacket: old, node: 'test' },
+      { index: 'u_sessions3-261220', _id: 'new', firstPacket: T - 86400000, lastPacket: T - 86400000, node: 'test' }
+    ], { refresh: true });
+    await other.writeSessions([{ index: 'v_sessions3-250101', _id: 'otherold', firstPacket: old, lastPacket: old, node: 'test' }], { refresh: true });
+    assert.deepEqual(await s.expireSessions({ days: -1, now: T }), []);
+    assert.deepEqual(await s.expireSessions({ days: 0, now: T }), []);
+    assert.deepEqual(await s.expireSessions({ days: NaN, now: T }), []);
+    assert.deepEqual(await s.expireSessions({ days: 365, now: T }), ['u_sessions3-250101']);
+    assert.equal((await s.searchSessions(IDX, { query: { match_all: {} }, size: 0 })).hits.total, 1);
+    assert.equal((await other.searchSessions('v_sessions3-*', { query: { match_all: {} }, size: 0 })).hits.total, 1);
+    assert.deepEqual(await s.expireSessions({ days: 365, now: T }), []);
+  });
+
+  test('two viewers on one directory expiring at once delete each index once, without an error', async () => {
+    const a = make('race');
+    const b = make('race');
+    const old = Date.UTC(2025, 0, 1);
+    await a.writeSessions([1, 2, 3, 4].map(d => ({ index: `u_sessions3-25010${d}`, _id: `r${d}`, firstPacket: old, lastPacket: old, node: 'test' })), { refresh: true });
+    const [x, y] = await Promise.all([a.expireSessions({ days: 365, now: T }), b.expireSessions({ days: 365, now: T })]);
+    assert.deepEqual([...x, ...y].sort(), ['u_sessions3-250101', 'u_sessions3-250102', 'u_sessions3-250103', 'u_sessions3-250104']);
+  });
+
+  test('a doc with an index the library can\'t make is skipped and later writes still work', async () => {
+    const s = make('badidx');
+    const long = `u_sessions3-${'a'.repeat(200)}`;
+    const start = s.droppedSessions();
+    await s.writeSessions([doc(1), { ...doc(2), index: long }, { ...doc(3), index: 'other_sessions3-261221' }, doc(4)], { refresh: true });
+    assert.equal(s.droppedSessions() - start, 2);
+    await s.writeSessions([doc(5)], { refresh: true });
+    assert.equal(await count({ match_all: {} }, s), 3);
+    // a batch of only bad docs is thrown back, so they aren't counted as dropped too
+    await assert.rejects(s.writeSessions([{ ...doc(6), index: long }]), err => err.statusCode === 400);
+    assert.equal(s.droppedSessions() - start, 2);
+    // the library refuses one at ingest as well, for capture's writes
+    const { arkstore, openDir, closeDir } = cjsRequire('../arkstore/arkstore.js');
+    const h = openDir(`arkstore://${tmp}/badidx`);
+    await assert.rejects(arkstore().ingest(h.db, JSON.stringify({ ...doc(7), index: long }) + '\n'), /bad index name/);
+    await arkstore().flush(h.db);
+    closeDir(h);
+  });
+
+  test('a date field that no date can hold stays a number', async () => {
+    const hit = (await all.searchSessions(IDX, { query: { term: { n: 2 } }, size: 1 })).hits.hits[0];
+    assert.deepEqual(hit.fields['cert.notAfter'], [9e15]);
+  });
+
+  test('hits leave out the *Tokens fields like ES', async () => {
+    const hit = (await all.searchSessions(IDX, { query: { term: { n: 1 } }, size: 1 })).hits.hits[0];
+    assert.deepEqual(hit._source.http, { host: ['a.example.com'] });
+    assert.equal(hit.fields['http.hostTokens'], undefined);
+    // still searchable
+    assert.equal(await count({ match: { 'http.hostTokens': 'example' } }), 1);
+  });
+
+  test('a histogram orders by every key of its order', async () => {
+    const a = await aggs({ histogram: { field: 'network.bytes', interval: 500, min_doc_count: 1, order: [{ s: 'desc' }, { _count: 'desc' }] }, aggs: { s: { min: { field: 'n' } } } });
+    assert.deepEqual(a.buckets.map(b => b.key), [2500, 500, 0]);
+    const byCount = await aggs({ histogram: { field: 'network.bytes', interval: 500, min_doc_count: 1, order: [{ u: 'desc' }, { _count: 'desc' }] }, aggs: { u: { cardinality: { field: 'node' } } } });
+    assert.deepEqual(byCount.buckets.map(x => [x.key, x.doc_count]), [[0, 2], [500, 2], [2500, 1]]);
+  });
+
+  test('checkWriteSessions fails on a directory that can\'t be written', { skip: process.getuid?.() === 0 && 'root writes anywhere' }, async () => {
+    const s = make('ro');
+    await s.checkWriteSessions();
+    fs.chmodSync(`${tmp}/ro`, 0o555);
+    try {
+      await assert.rejects(s.checkWriteSessions(), /can't write/);
+    } finally {
+      fs.chmodSync(`${tmp}/ro`, 0o755);
+    }
+  });
+
+  test('histograms answer ES options like ES or refuse them', async () => {
+    // min_doc_count defaults to 0, empty buckets have null metrics like ES
+    const filled = await aggs({ histogram: { field: 'network.bytes', interval: 500 }, aggs: { mn: { min: { field: 'n' } }, sm: { sum: { field: 'n' } } } });
+    assert.deepEqual(filled.buckets.map(b => b.key), [0, 500, 1000, 1500, 2000, 2500]);
+    assert.deepEqual(filled.buckets[2], { key: 1000, doc_count: 0, mn: { value: null }, sm: { value: 0 } });
+    const hard = await aggs({ histogram: { field: 'network.bytes', interval: 500, hard_bounds: { min: 500, max: 1000 } } });
+    assert.deepEqual(hard.buckets.map(b => b.key), [500, 1000]);
+    const off = await aggs({ date_histogram: { field: 'firstPacket', fixed_interval: '1d', offset: '6h', min_doc_count: 1 } });
+    assert.deepEqual(off.buckets.map(b => b.key), [T - 18 * 3600000]);
+    // ES weeks start on Monday, Dec 21 2026 is one
+    const week = await aggs({ date_histogram: { field: 'firstPacket', calendar_interval: 'week', min_doc_count: 1 } });
+    assert.deepEqual(week.buckets.map(b => b.key), [T]);
+    await assert.rejects(aggs({ date_histogram: { field: 'firstPacket', fixed_interval: '1d', time_zone: 'America/New_York' } }), /time_zone/);
+    await assert.rejects(aggs({ terms: { field: 'node', missing: 'none' } }), /terms missing/);
+    await assert.rejects(all.searchScroll(IDX, { query: { match_all: {} }, aggs: { a: { terms: { field: 'node' } } } }, { scroll: '1m' }), /aggregations in a scroll/);
+    // the old interval: 'week' is a calendar week too
+    const oldWeek = await aggs({ date_histogram: { field: 'firstPacket', interval: 'week', min_doc_count: 1 } });
+    assert.deepEqual(oldWeek.buckets.map(b => b.key), [T]);
+    // a date offset is a duration, a numeric string is refused like ES
+    await assert.rejects(aggs({ date_histogram: { field: 'firstPacket', fixed_interval: '1d', offset: '3600000' } }), /offset/);
+    // too many empty buckets to fill is refused rather than answered without them
+    await assert.rejects(aggs({ histogram: { field: 'network.bytes', interval: 0.01 } }), /too many buckets/);
+  });
+
+  test('hard_bounds keeps the buckets ES does', async () => {
+    const hour = 3600000;
+    const keys = async (h) => (await aggs(h)).buckets.map(b => b.key);
+    // a numeric histogram keeps min <= key <= max
+    assert.deepEqual(await keys({ histogram: { field: 'network.bytes', interval: 500, min_doc_count: 1, hard_bounds: { min: 250, max: 2600 } } }), [500, 2500]);
+    assert.deepEqual(await keys({ histogram: { field: 'network.bytes', interval: 500, hard_bounds: { min: 500, max: 1000 } } }), [500, 1000]);
+    // a date one rounds the bounds down to their buckets and keeps min <= key < max
+    for (const max of [T + 3 * hour, T + 3.5 * hour]) {
+      assert.deepEqual(await keys({ date_histogram: { field: 'firstPacket', fixed_interval: '1h', min_doc_count: 1, hard_bounds: { min: T + 1.5 * hour, max } } }), [T + hour, T + 2 * hour]);
+    }
+    await assert.rejects(aggs({ histogram: { field: 'network.bytes', interval: 500, hard_bounds: { min: 500, max: 1000 }, extended_bounds: { min: 0, max: 1000 } } }), /inside hard bounds/);
+  });
+
+  test('an empty bucket has ES\'s empty sub aggs and percentile keys print like ES', async () => {
+    const a = await aggs({
+      histogram: { field: 'network.bytes', interval: 500 },
+      aggs: {
+        t: { terms: { field: 'node' } },
+        f: { filter: { term: { node: 'test' } }, aggs: { c: { value_count: { field: 'n' } } } },
+        p: { percentiles: { field: 'n', percents: [50, 99.9, 99.99] } }
+      }
+    });
+    const empty = a.buckets.find(b => b.key === 1000);
+    assert.deepEqual(empty.t, { doc_count_error_upper_bound: 0, sum_other_doc_count: 0, buckets: [] });
+    assert.deepEqual(empty.f, { doc_count: 0, c: { value: 0 } });
+    assert.deepEqual(empty.p, { values: { '50.0': null, 99.9: null, 99.99: null } });
+    assert.deepEqual(Object.keys(a.buckets[0].p.values), ['50.0', '99.9', '99.99']);
+  });
+
+  test('a _source of only *Tokens fields leaves nothing behind', async () => {
+    const hit = (await all.searchSessions(IDX, { query: { term: { n: 1 } }, size: 1, _source: ['http.hostTokens', 'n'] })).hits.hits[0];
+    assert.deepEqual(hit._source, { n: 1 });
+  });
+
+  test('a deeply nested session answers at once', async () => {
+    const s = make('deep');
+    const x = {};
+    let at = x;
+    for (let i = 0; i < 60; i++) { at.a = {}; at = at.a; }
+    at.v = 1;
+    at.vTokens = ['1'];
+    await s.writeSessions([doc(1, { x })], { refresh: true });
+    const t = Date.now();
+    const hit = (await s.searchSessions(IDX, { query: { match_all: {} }, size: 1 })).hits.hits[0];
+    assert.ok(Date.now() - t < 2000, `${Date.now() - t} ms`);
+    let got = hit._source.x;
+    for (let i = 0; i < 60; i++) { got = got.a; }
+    assert.deepEqual(got, { v: 1 });
+  });
+
+  test('names a search can\'t ask for are refused, and a thrown batch isn\'t counted as dropped', async () => {
+    const s = make('names');
+    const start = s.droppedSessions();
+    for (const index of ['u_sessions3-*', 'u_sessions3-261221,u_sessions3-261222', 'u_sessions3-26 1221', 'u_sessions3-é']) {
+      await s.writeSessions([doc(1), { ...doc(2), index }], { refresh: true });
+    }
+    assert.deepEqual(await s.listIndices('u_sessions3-*'), [DAY]);
+    assert.equal(s.droppedSessions() - start, 4);
+    // a refused name and a doc the library refuses, nothing good: thrown, so neither counts
+    const deep = {};
+    let at = deep;
+    for (let i = 0; i < 2000; i++) { at.x = {}; at = at.x; }
+    await assert.rejects(s.writeSessions([{ ...doc(3), index: '../x' }, { ...doc(4), deep }]));
+    assert.equal(s.droppedSessions() - start, 4);
+  });
+
+  test('a sort given as an object or a string keeps hit.sort', async () => {
+    for (const sort of [{ n: { order: 'desc' } }, 'n', [{ n: 'desc' }]]) {
+      const hits = (await all.searchSessions(IDX, { query: { match_all: {} }, size: 1, sort })).hits.hits;
+      assert.ok(Array.isArray(hits[0].sort), JSON.stringify(sort));
+    }
+  });
+
+  test('a segment file in another format fails the search instead of leaving its sessions out', async () => {
+    const w = make('oldseg');
+    await w.writeSessions([doc(1), doc(2)], { refresh: true });
+    await w.close();
+    const segs = fs.readdirSync(`${tmp}/oldseg`, { recursive: true }).filter(f => f.endsWith('.seg')).map(f => `${tmp}/oldseg/${f}`);
+    assert.ok(segs.length > 0);
+    const mark = (marker) => {
+      for (const f of segs) {
+        const fd = fs.openSync(f, 'r+');
+        const size = fs.fstatSync(fd).size;
+        fs.writeSync(fd, Buffer.from(marker), 0, 8, 0);
+        fs.writeSync(fd, Buffer.from(marker), 0, 8, size - 8);
+        fs.closeSync(fd);
+      }
+    };
+    mark('CDBSEG01');
+    const r = make('oldseg');
+    await assert.rejects(count({ match_all: {} }, r), /aren't arkstore format 01 segments/);
+    // put right, the next search reads them
+    mark('ARKSEG01');
+    assert.equal(await count({ match_all: {} }, r), 2);
+  });
+
+  test('a damaged segment is a failed shard, the search still answers', async () => {
+    const w = make('cutseg');
+    await w.writeSessions([doc(1), { ...doc(2), index: 'u_sessions3-261222' }], { refresh: true });
+    await w.close();
+    const segs = fs.readdirSync(`${tmp}/cutseg`, { recursive: true }).filter(f => f.endsWith('.seg') && f.includes('261222'));
+    assert.equal(segs.length, 1);
+    const file = `${tmp}/cutseg/${segs[0]}`;
+    fs.truncateSync(file, fs.statSync(file).size - 10);
+    const r = make('cutseg');
+    const out = await r.searchSessions(IDX, { query: { match_all: {} }, size: 0 });
+    assert.equal(out.hits.total, 1);
+    assert.equal(out._shards?.failed, 1);
+  });
+
+  test('a field no longer typed ip is written as text again', async () => {
+    const map = { 'weird.addr': { type: 'ip', dbField: 'weird.addr' } };
+    const s = new S({ sessionsDbUrl: `arkstore://${tmp}/retype`, prefix: 'u_', fieldsMap: () => map, EsQuery: cjsRequire('../common/esQuery.js') });
+    opened.push(s);
+    await s.writeSessions([{ ...doc(1), weird: { addr: ['10.1.0.1'] } }], { refresh: true });
+    delete map['weird.addr'];
+    await s.writeSessions([{ ...doc(2), index: 'u_sessions3-261222', weird: { addr: ['10.1.0.2'] } }], { refresh: true });
+    // only the column written as addresses matches a cidr
+    const hits = (await s.searchSessions(IDX, { query: { term: { 'weird.addr': '10.1.0.0/16' } }, size: 5 })).hits.hits;
+    assert.deepEqual(hits.map(h => h._id), ['id1']);
+  });
+
+  test('an empty query clause is a 400', async () => {
+    await assert.rejects(all.searchSessions(IDX, { query: { bool: { must: [{}] } } }), err => err.statusCode === 400);
+  });
+
+  test('a changed byte in a segment footer is a failed shard', async () => {
+    const w = make('footsum');
+    await w.writeSessions([doc(1), { ...doc(2), index: 'u_sessions3-261222' }], { refresh: true });
+    await w.close();
+    const segs = fs.readdirSync(`${tmp}/footsum`, { recursive: true }).filter(f => f.endsWith('.seg') && f.includes('261222'));
+    const file = `${tmp}/footsum/${segs[0]}`;
+    const b = fs.readFileSync(file);
+    const flen = Number(b.readBigUInt64LE(b.length - 16));
+    const at = b.indexOf('"rows":1', b.length - 16 - flen) + 7;
+    b[at] = '2'.charCodeAt(0);
+    fs.writeFileSync(file, b);
+    const out = await make('footsum').searchSessions(IDX, { query: { match_all: {} }, size: 0 });
+    assert.equal(out.hits.total, 1);
+    assert.equal(out._shards?.failed, 1);
+  });
+
+  test('a value of an ip field that isn\'t an ip is left out, the column stays ips', async () => {
+    const s = make('badip');
+    await s.writeSessions([doc(1, { 'source.ip': '' }), doc(2, { 'source.ip': '2001:DB8::1' }), doc(3)], { refresh: true });
+    assert.equal(await count({ term: { 'source.ip': '10.9.0.0/16' } }, s), 1);
+    assert.equal(await count({ term: { 'source.ip': '2001:db8::1' } }, s), 1);
+  });
+
+  test('a non-string _id and a lastPacket that isn\'t a time are refused', async () => {
+    const s = make('baddocs');
+    await s.writeSessions([doc(1, { _id: 5 }), doc(2, { lastPacket: 'abc' }), doc(3, { lastPacket: true }), doc(4)], { refresh: true }).catch(() => {});
+    const hits = (await s.searchSessions(IDX, { query: { match_all: {} }, size: 5 })).hits.hits;
+    assert.deepEqual(hits.map(h => h._id), ['id4']);
+  });
+
+  test('two numbers summing past a double still make a readable segment', async () => {
+    const s = make('bigsum');
+    await s.writeSessions([doc(1, { score: 1.7e308 }), doc(2, { score: 1.7e308 })], { refresh: true });
+    const out = await s.searchSessions(IDX, { query: { match_all: {} }, size: 0, aggs: { m: { max: { field: 'score' } } } });
+    assert.equal(out.hits.total, 2);
+    assert.equal(out._shards?.failed ?? 0, 0);
+    assert.equal(out.aggregations.m.value, 1.7e308);
+  });
+
+  test('a plain object keeps its fields in _source beside an array of objects', async () => {
+    const s = make('mixobj');
+    await s.writeSessions([doc(1, { x: [{ y: 1, z: 'q' }] }), doc(2, { x: { y: 2, z: 'r' } })], { refresh: true });
+    const hits = (await s.searchSessions(IDX, { query: { match_all: {} }, size: 5, sort: [{ lastPacket: 'asc' }] })).hits.hits;
+    assert.deepEqual(hits.map(h => h._source.x), [[{ y: 1, z: 'q' }], { y: 2, z: 'r' }]);
+  });
+
+  test('buckets with no value for the order metric sort like ES', async () => {
+    const s = make('emptyorder');
+    await s.writeSessions([doc(1, { p: 'arp' }), doc(2, { p: 'icmp', m: 0 }), doc(3, { p: 'mdns', m: 5353 })], { refresh: true });
+    const keys = async (op, dir) => (await s.searchSessions(IDX, { query: { match_all: {} }, size: 0, aggs: { t: { terms: { field: 'p', order: { m: dir } }, aggs: { m: { [op]: { field: 'm' } } } } } })).aggregations.t.buckets.map(b => b.key);
+    assert.deepEqual(await keys('avg', 'asc'), ['icmp', 'mdns', 'arp']);
+    assert.deepEqual(await keys('avg', 'desc'), ['mdns', 'icmp', 'arp']);
+    assert.deepEqual(await keys('min', 'asc'), ['icmp', 'mdns', 'arp']);
+    assert.deepEqual(await keys('max', 'asc'), ['arp', 'icmp', 'mdns']);
+  });
+
+  test('a histogram orders by a percentile', async () => {
+    const order = async (dir) => (await aggs({ histogram: { field: 'network.bytes', interval: 500, min_doc_count: 1, order: { 'p[50.0]': dir } }, aggs: { p: { percentiles: { field: 'n', percents: [50] } } } })).buckets.map(b => b.key);
+    assert.deepEqual(await order('asc'), [0, 500, 2500]);
+    assert.deepEqual(await order('desc'), [2500, 500, 0]);
+  });
+
+  test('a scroll pages on into the sessions without a lastPacket', async () => {
+    const s = make('nolast');
+    const docs = [];
+    for (let i = 0; i < 2010; i++) { docs.push(i % 201 === 0 ? { index: DAY, _id: `x${i}`, node: 'test' } : doc(i)); }
+    await s.writeSessions(docs, { refresh: true });
+    const ids = new Set();
+    for await (const page of s.searchScrollIterator(IDX, { query: { match_all: {} }, size: 5000 })) {
+      for (const h of page.hits.hits) { ids.add(h._id); }
+    }
+    assert.equal(ids.size, 2010);
+    assert.ok(ids.has('x0') && ids.has('x2010') === false && ids.has('x201'));
+  });
+
+  test('a merge keeps one copy of an id written twice, so a delete holds', async () => {
+    const s = make('dupids');
+    await s.writeSessions([doc(1), doc(2)], { refresh: true });
+    await s.writeSessions([doc(1), doc(2)], { refresh: true });
+    await s.deleteDocument(DAY, 'id2');
+    await s.close();
+    const { arkstore, openDir, closeDir } = cjsRequire('../arkstore/arkstore.js');
+    const h = openDir(`arkstore://${tmp}/dupids`);
+    await arkstore().merge(h.db, null, 1000000);
+    closeDir(h);
+    const r = make('dupids');
+    const hits = (await r.searchSessions(IDX, { query: { match_all: {} }, size: 10 })).hits.hits;
+    assert.deepEqual(hits.map(x => x._id), ['id1']);
+  });
+
+  test('a merge keeps the latest write of an id, even from a segment of earlier sessions', async () => {
+    const s = make('latest');
+    await s.writeSessions([doc(1, { v: 'old' }), doc(9)], { refresh: true });
+    await s.writeSessions([doc(1, { v: 'new', tags: ['fromES'] }), doc(5)], { refresh: true });
+    await s.close();
+    const { arkstore, openDir, closeDir } = cjsRequire('../arkstore/arkstore.js');
+    const h = openDir(`arkstore://${tmp}/latest`);
+    await arkstore().merge(h.db, null, 1000000);
+    closeDir(h);
+    const hits = (await make('latest').searchSessions(IDX, { query: { term: { _id: 'id1' } }, size: 10 })).hits.hits;
+    assert.deepEqual(hits.map(x => [x._source.v, x._source.tags]), [['new', ['fromES']]]);
+  });
+
+  test('an id twice in one write keeps only the last, nothing of the first left', async () => {
+    const s = make('dupone');
+    await s.writeSessions([doc(1), doc(2, { v: 'old', n: 99, tags: ['gone'] }), doc(2, { v: 'new' }), doc(3)], { refresh: true });
+    const out = await s.searchSessions(IDX, { query: { match_all: {} }, size: 10, aggs: { t: { terms: { field: 'tags' } }, m: { max: { field: 'n' } } } });
+    assert.equal(out.hits.total, 3);
+    assert.deepEqual(out.hits.hits.filter(x => x._id === 'id2').map(x => x._source.v), ['new']);
+    assert.deepEqual(out.aggregations.t.buckets, []);
+    assert.equal(out.aggregations.m.value, 3);
+    await s.deleteDocument(DAY, 'id2');
+    assert.equal(await count({ match_all: {} }, s), 2);
+  });
+
+  test('a cleanly closed store on read-only files still searches', { skip: process.getuid?.() === 0 && 'root writes anywhere' }, async () => {
+    const s = make('rofiles');
+    await s.writeSessions([doc(1), doc(2)], { refresh: true });
+    await s.close();
+    const dir = `${tmp}/rofiles`;
+    const files = fs.readdirSync(dir, { recursive: true }).map(f => `${dir}/${f}`);
+    // a clean close leaves the -wal empty, some SQLite builds leave it and the -shm behind
+    for (const f of files.filter(x => x.endsWith('-wal'))) { assert.equal(fs.statSync(f).size, 0); }
+    for (const f of files) { fs.chmodSync(f, fs.statSync(f).isDirectory() ? 0o555 : 0o444); }
+    try {
+      const { arkstore, openDir, closeDir } = cjsRequire('../arkstore/arkstore.js');
+      const h = openDir(`arkstore://${dir}`, true);
+      const out = JSON.parse(await arkstore().search(h.db, JSON.stringify({ indices: [DAY], query: { all: true }, size: 0 }), new Int32Array(1)));
+      closeDir(h);
+      assert.equal(out.hits.total, 2);
+    } finally {
+      for (const f of files) { fs.chmodSync(f, fs.statSync(f).isDirectory() ? 0o755 : 0o644); }
+    }
+  });
+
+  test('a search with deleted: true counts deleted sessions as there, for migrate\'s fill', async () => {
+    const s = make('withdel');
+    await s.writeSessions([doc(1), doc(2), doc(3)], { refresh: true });
+    await s.deleteDocument(DAY, 'id2');
+    await s.close();
+    const { arkstore, openDir, closeDir } = cjsRequire('../arkstore/arkstore.js');
+    const h = openDir(`arkstore://${tmp}/withdel`);
+    const ids = async (deleted) => JSON.parse(await arkstore().search(h.db, JSON.stringify({ indices: [DAY], query: { field: 'id', op: 'in', value: ['id1', 'id2', 'id9'] }, size: 10, _source: false, deleted }), new Int32Array(1))).hits.hits.map(x => x._id).sort();
+    assert.deepEqual(await ids(false), ['id1']);
+    assert.deepEqual(await ids(true), ['id1', 'id2']);
+    closeDir(h);
+  });
+
+  test('time values OpenSearch\'s date mapping takes are stored as ms', async () => {
+    const s = make('times');
+    await s.writeSessions([
+      doc(1, { lastPacket: String(T + 1) }),
+      doc(2, { lastPacket: T + 2.7 }),
+      doc(3, { lastPacket: '2026-12-21T00:00:03Z' }),
+      doc(4, { lastPacket: '2026-12-21T01:00:04+01:00' }),
+      doc(5, { lastPacket: '2026-12-21' }),
+      doc(6, { lastPacket: '2026-02-29' })
+    ], { refresh: true }).catch(() => {});
+    const hits = (await s.searchSessions(IDX, { query: { match_all: {} }, size: 10, sort: [{ _id: 'asc' }], _source: ['lastPacket'] })).hits.hits;
+    assert.deepEqual(hits.map(x => x._source.lastPacket), [T + 1, T + 2, T + 3000, T + 4000, T]);
+  });
+
+  test('a ranges\'s from and to, and a date with no zone, read like ES', async () => {
+    assert.equal(await count({ range: { lastPacket: { from: T + 3600000, to: T + 2 * 3600000 } } }), 2);
+    assert.equal(await count({ range: { lastPacket: { from: T + 3600000, to: T + 2 * 3600000, include_upper: false } } }), 1);
+    assert.equal(await count({ range: { lastPacket: { gte: '2026-12-21T01:00:00', lte: '2026-12-21T02:00:00' } } }), 2);
+  });
+
+  test('a doc past the field and value limits, or with a NUL in its id or node, isn\'t stored', async () => {
+    const s = make('limits');
+    const many = Object.fromEntries(Array.from({ length: 10001 }, (_, i) => [`f${i}`, i]));
+    const bad = [doc(1, many), doc(2, { big: Array.from({ length: 70000 }, (_, i) => i) }), doc(3, { _id: 'id3\u0000x' }), doc(4, { node: 'a\u0000b' })];
+    for (const d of bad) { await assert.rejects(s.writeSessions([d], { refresh: true })); }
+    await s.writeSessions([doc(5, Object.fromEntries(Array.from({ length: 9000 }, (_, i) => [`f${i}`, i])))], { refresh: true });
+    assert.equal(await count({ match_all: {} }, s), 1);
+    // db.pl's names for its own copies of a day
+    await assert.rejects(s.writeSessions([{ ...doc(6), index: `${DAY}-shrink` }]), err => err.statusCode === 400);
+  });
+
+  test('a search past the pattern, word and list limits is refused, not run', async () => {
+    await assert.rejects(count({ regexp: { 'http.host': 'a'.repeat(1001) } }), /longer than 1000/);
+    await assert.rejects(count({ wildcard: { 'http.host': 'a'.repeat(1001) + '*' } }), /longer than 1000/);
+    // a run of * is one
+    assert.equal(await count({ wildcard: { 'http.host': 'a' + '*'.repeat(5000) + 'com' } }), 1);
+    await assert.rejects(count({ match: { 'http.hostTokens': Array.from({ length: 1025 }, (_, i) => `w${i}`).join(' ') } }), /more than 1024 words/);
+    assert.equal(await count({ match: { 'http.hostTokens': Array.from({ length: 1000 }, (_, i) => `w${i}`).join(' ') + ' example' } }), 1);
+    await assert.rejects(count({ terms: { 'source.ip': Array.from({ length: 65537 }, () => '10.0.0.0/8') } }), /more than 65536 values/);
+    assert.equal(await count({ terms: { 'source.ip': Array.from({ length: 5000 }, () => '10.9.0.0/24').concat(['10.9.0.1/32']) } }), 5);
+    // a backtracking regexp is still answered, by the DFA
+    assert.equal(await count({ regexp: { 'http.host': '(.*)(.*)(.*)(.*)[0-9]' } }), 0);
+    assert.equal(await count({ regexp: { 'http.host': '(.*)(.*)(.*)(.*)m' } }), 1);
+    await assert.rejects(all.searchSessions(IDX, { query: { match_all: {} }, size: 1, _source: Array.from({ length: 1025 }, (_, i) => `f${i}`) }), /more than 1,024 patterns/);
+  });
+
+  test('tags: a request or field past the limits is refused, many adds and removes replay as one', async () => {
+    const s = make('tags');
+    await s.writeSessions([doc(1, { tags: ['orig'] })], { refresh: true });
+    const tags = (n, p = 't') => Array.from({ length: n }, (_, i) => `${p}${i}`);
+    await assert.rejects(s.addTagsToSession(DAY, 'id1', tags(1001)), /more than 1,000 values/);
+    for (let i = 0; i < 9; i++) { await s.addTagsToSession(DAY, 'id1', tags(1000, `p${i}-`)); }
+    await assert.rejects(s.addTagsToSession(DAY, 'id1', tags(1000, 'last-')), /more than 10,000 values/);
+    await s.removeTagsFromSession(DAY, 'id1', [...tags(998, 'p0-'), 'orig', 'never']);
+    await s.addTagsToSession(DAY, 'id1', ['p1-0', 'new']);
+    await s.refresh?.();
+    const hit = (await s.searchSessions(IDX, { query: { match_all: {} }, size: 1, _source: ['tags'] })).hits.hits[0];
+    assert.equal(hit._source.tags.length, 8003);
+    assert.equal(hit._source.tags.at(-1), 'new');
+    assert.ok(!hit._source.tags.includes('orig') && !hit._source.tags.includes('p0-5'));
+  });
+
+  // The Stats page's tabs. Searches are held in the library until release() so there is one to look at
+  const heldStore = (dir, users = []) => {
+    const { arkstore, openDir, closeDir } = cjsRequire('../arkstore/arkstore.js');
+    const { defineSessions } = cjsRequire('../arkstore/arkstore.sessions.js');
+    const EsQuery = cjsRequire('../common/esQuery.js');
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    let started = 0;
+    const search = async (...args) => {
+      if (started++ === 0) { args.find(arg => arg instanceof Int32Array)[1] = 1; } // the first gets a thread
+      await gate;
+      return arkstore().search(...args);
+    };
+    const lib = new Proxy({}, { get: (_, fn) => fn === 'search' ? search : arkstore()[fn] });
+    const Held = defineSessions({ arkstore: () => lib, openDir, closeDir, QueryLog: cjsRequire('../common/queryLog.js'), ArkimeConfig: { get: (k, d) => k === 'arkstoreRefreshInterval' ? 0 : d } });
+    const s = new Held({ sessionsDbUrl: `arkstore://${tmp}/${dir}`, prefix: 'u_', fieldsMap: () => fieldsMap, EsQuery, requestUser: () => users.shift() });
+    opened.push(s);
+    return { s, release };
+  };
+
+  test('adminQueries lists the searches, which can be killed or cancelled', async () => {
+    const { s, release } = heldStore('db', ['amy']);
+    const search = (n, options) => s.searchSessions(IDX, { query: { term: { 'network.bytes': n } }, size: 0 }, options).then(r => r.hits.total, err => err.statusCode);
+    const results = [];
+    let queries = [];
+    for (const args of [[100, { cancelId: 'amy::1' }], [600, { cancelId: 'bob::2' }], [2600], [600, { cancelId: 'cat::3' }]]) {
+      results.push(search(...args));
+      while (queries.length < results.length) {
+        await new Promise(setImmediate);
+        queries = await s.adminQueries();
+      }
+    }
+    assert.deepEqual(queries.map(q => [q.user, q.state, q.indices, q.cancelled]), [['amy', 'running', 1, false], ['bob', 'queued', 1, false], ['', 'queued', 1, false], ['cat', 'queued', 1, false]]);
+    assert.match(queries[1].query, /network\.bytes.*600/);
+    assert.ok(queries[0].elapsed >= 0 && queries[0].elapsed < 60);
+    for (const q of queries) { assert.deepEqual(Object.keys(q).sort(), [...s.adminFields].sort()); }
+
+    let { searches } = await s.adminStats();
+    assert.deepEqual([searches.running, searches.queued, searches.finished, searches.avgMs], [1, 3, 0, null]);
+
+    assert.equal(await s.adminKillQuery('nosuch'), false);
+    assert.equal(await s.adminKillQuery(queries[1].id), true);
+    assert.equal(await s.cancelByOpaqueId('cat::4'), false);
+    assert.equal(await s.cancelByOpaqueId('cat::3'), true);
+    assert.deepEqual((await s.adminQueries()).map(q => q.cancelled), [false, true, false, true]);
+    release();
+    assert.deepEqual(await Promise.all(results), [2, 499, 1, 499]);
+    assert.deepEqual(await s.adminQueries(), []);
+    ({ searches } = await s.adminStats());
+    assert.deepEqual([searches.running, searches.queued, searches.finished, searches.failed, searches.cancelled], [0, 0, 2, 0, 2]);
+    assert.ok(searches.maxMs >= searches.avgMs && searches.avgMs > 0);
+
+    const log = s.adminQueryLog('recent');
+    assert.deepEqual(log.map(q => [q.user, q.state]).sort(), [['', 'finished'], ['amy', 'finished'], ['bob', 'cancelled'], ['cat', 'cancelled']]);
+    const amy = log.find(q => q.user === 'amy');
+    assert.match(amy.query, /network\.bytes.*100/);
+    assert.ok(amy.responseBytes > 0 && amy.time <= Date.now() && amy.elapsed > 0);
+    for (const q of log) {
+      assert.equal(q.error !== '', q.state !== 'finished');
+      for (const field of Object.keys(q)) { assert.ok(s.adminLogFields.includes(field), field); }
+    }
+  });
+
+  test('adminTables lists every index, an unreadable one with its error, and drops one', async () => {
+    const w = make('admin');
+    await w.writeSessions([doc(1), doc(2), { ...doc(3), index: 'u_sessions3-261222' }, { ...doc(4), index: 'u_sessions3-261223' }], { refresh: true });
+    await w.deleteDocument(DAY, 'id1');
+    await w.close();
+    fs.writeFileSync(`${tmp}/admin/u_sessions3-261223/catalog.sqlite`, 'not a catalog');
+
+    const s = make('admin');
+    const tables = Object.fromEntries((await s.adminTables()).map(t => [t.id, t]));
+    assert.deepEqual(Object.keys(tables).sort(), [DAY, 'u_sessions3-261222', 'u_sessions3-261223']);
+    const day = tables[DAY];
+    assert.deepEqual([day.index, day.sessions, day.deleted, day.segments, day.error], [DAY, 1, 1, 1, undefined]);
+    assert.ok(day.bytes > 0 && day.bytesPerSession === day.bytes / 2);
+    assert.equal(day.last, T + 2 * 3600000);
+    assert.ok(tables['u_sessions3-261223'].error);
+    for (const field of Object.keys(day)) { assert.ok(field === 'id' || field === 'table' || s.adminTableFields.includes(field), field); }
+
+    let { storage } = await s.adminStats();
+    assert.deepEqual([storage.indices, storage.badIndices, storage.sessions, storage.segments], [3, 1, 2, 2]);
+    assert.equal(storage.last, T + 3 * 3600000);
+    assert.ok(storage.diskTotal > storage.diskFree && storage.diskFree > 0);
+
+    assert.equal(await s.adminTableAction(DAY, 'optimize'), false);
+    assert.equal(await s.adminTableAction('../db', 'drop'), false);
+    assert.equal(await s.adminTableAction('u_sessions3-261299', 'drop'), false);
+    assert.equal(await s.adminTableAction(DAY, 'drop'), true);
+    assert.equal(fs.existsSync(`${tmp}/admin/${DAY}`), false);
+    // one that can't be read can still be dropped
+    assert.equal(await s.adminTableAction('u_sessions3-261223', 'drop'), true);
+    ({ storage } = await s.adminStats());
+    assert.deepEqual([storage.indices, storage.badIndices, storage.sessions], [1, 0, 1]);
+  });
+
+  test('adminStats of a store with nothing in it', async () => {
+    const { storage, searches } = await make('nothing').adminStats();
+    assert.deepEqual([storage.indices, storage.bytes, storage.sessions, storage.first, storage.last], [0, 0, 0, null, null]);
+    assert.deepEqual([searches.finished, searches.avgMs, searches.maxMs], [0, null, null]);
+  });
+
+  test('adminStats counts what each cache answers', async () => {
+    const s = make('caches');
+    await s.writeSessions([doc(1), doc(2)], { refresh: true });
+    const answers = async () => (await s.adminStats()).caches.find(c => c.name === 'answers');
+    const ask = () => s.searchSessions(IDX, { query: { term: { node: 'test' } }, size: 0, aggs: { a: { terms: { field: 'n' } } } });
+    const start = await answers();
+    await ask();
+    const missed = await answers();
+    assert.deepEqual([missed.hits - start.hits, missed.misses - start.misses], [0, 1]);
+    await ask();
+    const hit = await answers();
+    assert.deepEqual([hit.hits - start.hits, hit.misses - start.misses], [1, 1]);
+    assert.ok(hit.bytes > 0 && hit.bytes <= hit.max);
+
+    const { caches: all5, memory } = await s.adminStats();
+    assert.deepEqual(all5.map(c => c.name), ['columns', 'segments', 'answers', 'dictionaries', 'filters']);
+    assert.equal(memory.cachesMax, all5.reduce((total, c) => total + c.max, 0));
+    assert.ok(memory.rss > 0 && memory.limit > 0);
+  });
+
+  test('arkstoreCacheMB is split between the caches', () => {
+    const { defineSessions } = cjsRequire('../arkstore/arkstore.sessions.js');
+    const split = (value, readOnly) => {
+      const mb = {};
+      const lib = new Proxy({}, { get: (_, set) => (n) => { if (set.endsWith('Cache')) { mb[set] = n / 1024 / 1024; } } });
+      const Sessions = defineSessions({ arkstore: () => lib, openDir: () => ({}), ArkimeConfig: { get: (k, d) => k === 'arkstoreCacheMB' ? value ?? d : d } });
+      assert.ok(new Sessions({ readOnly, EsQuery: {} }));
+      return mb;
+    };
+    const byDefault = { setColumnCache: 1024, setSegmentCache: 384, setSearchCache: 256, setOrdinalCache: 256, setFilterCache: 128 };
+    assert.deepEqual(split(), byDefault);
+    assert.deepEqual(split('lots'), byDefault);
+    assert.deepEqual(split('4096'), Object.fromEntries(Object.entries(byDefault).map(([k, v]) => [k, v * 2])));
+    // a column cache of 0 would be one without a limit
+    for (const small of ['0', '-1', '10']) { assert.equal(split(small).setColumnCache, 32); }
+    // Cont3xt and WISE start smaller, the setting is the same
+    assert.equal(split(undefined, true).setColumnCache, 128);
+    assert.deepEqual(split('4096', true), split('4096'));
+  });
+
+  test('openSessions searches a store without making or writing one, and finds one made later', async () => {
+    const ArkimeDb = cjsRequire('../common/arkimeDb.js');
+    cjsRequire('../common/arkimeConfig.js').replace({ x: {} });
+    const dir = `${tmp}/reader`;
+    const reader = ArkimeDb.openSessions(`arkstore://${dir}`, { section: 'x', prefix: 'u_' });
+    const query = { query: { term: { 'source.ip': '10.9.0.1' } }, _source: true };
+    await assert.rejects(reader.searchSessions(IDX, query), /doesn't exist/);
+    assert.equal(fs.existsSync(dir), false);
+
+    // what capture does, in another process
+    execFileSync(process.execPath, ['../arkstore/testSessions.mjs', `arkstore://${dir}`, 'wipe', 'u_'], { cwd: import.meta.dirname });
+    assert.ok(fs.existsSync(dir));
+    execFileSync(process.execPath, ['../arkstore/testSessions.mjs', `arkstore://${dir}`, 'post', DAY, 'id1', JSON.stringify(doc(1))], { cwd: import.meta.dirname });
+    const hits = (await reader.searchSessions(IDX, query)).hits;
+    assert.equal(hits.total, 1);
+    assert.equal(hits.hits[0]._id, 'id1');
+    await assert.rejects(reader.addTagsToSession(DAY, 'id1', ['no']));
+    await reader.close();
+
+    assert.equal(ArkimeDb.openSessions('http://localhost:9200', { section: 'x', prefix: 'u_' }), undefined);
+    assert.throws(() => ArkimeDb.openSessions('sqlite:///tmp/x', { section: 'x', prefix: 'u_' }), /sessionsDbUrl can't be 'sqlite'/);
+  });
+
+  test('hourly indices from before are still searched once rotateIndex is daily', async () => {
+    const s = make('hourly');
+    const t = Date.UTC(2026, 11, 1, 5, 30);
+    const sess = (index, _id, lastPacket) => ({ index, _id, firstPacket: lastPacket, lastPacket, node: 'n1' });
+    await s.writeSessions([
+      sess('u_sessions3-261201h05', 'h', t), sess('u_sessions3-261202', 'd', t + 86400000), sess('u_sessions3-261120h05', 'old', t - 11 * 86400000)
+    ], { refresh: true });
+    const names = await s.getIndices(t / 1000 - 600, t / 1000 + 2 * 86400, 'last', 'daily');
+    assert.equal(names, 'u_sessions3-261201h05,u_sessions3-261202');
+    assert.equal((await s.searchSessions(names, { query: { match_all: {} }, size: 0 })).hits.total, 2);
+  });
+
+  // monthly and weekly indices hold old and new segments together
+  for (const rotate of ['daily', 'weekly', 'monthly']) {
+    test(`the segment cache: answers from kept parts are the same as working every segment out, ${rotate} indices`, async () => {
+      const { arkstore } = cjsRequire('../arkstore/arkstore.js');
+      const lib = arkstore();
+      const s = make(`segments-${rotate}`);
+      const dayMs = 86400000;
+      const today = Math.floor(Date.now() / dayMs) * dayMs;
+      const start = today - 5 * dayMs;
+      const index = (t) => {
+        const [y, m, d] = new Date(t).toISOString().slice(2, 10).split('-');
+        if (rotate === 'monthly') { return `u_sessions3-${y}m${m}`; }
+        const yday = Math.floor((t - Date.UTC(2000 + +y, 0, 1)) / dayMs);
+        if (rotate === 'weekly') { return `u_sessions3-${y}w${String(Math.floor(yday / 7)).padStart(2, '0')}`; }
+        return `u_sessions3-${y}${m}${d}`;
+      };
+      const sess = (d, n) => {
+        const t = start + d * dayMs + n * 600000;
+        return {
+          index: index(t),
+          _id: `d${d}-${n}`,
+          firstPacket: t,
+          lastPacket: t + n * 100000,
+          node: `n${n % 2}`,
+          'source.ip': `10.${d % 2}.0.${n % 7}`,
+          'destination.ip': n % 5 ? `10.0.0.${n % 11}` : `2001:db8::${n % 3}`,
+          'destination.port': n % 3 ? 443 : 53,
+          ...(n % 4 ? { 'network.bytes': n * 1000 + d } : {}),
+          'network.packets': n + 1,
+          ...(n % 6 ? {} : { tags: ['a', `t${d}`] })
+        };
+      };
+      const add = (d, from, to) => s.writeSessions(Array.from({ length: to - from }, (_, i) => sess(d, from + i)), { refresh: true });
+      for (let d = 0; d <= 5; d++) { await add(d, 0, 40); }
+
+      const sums = { b: { sum: { field: 'network.bytes' } }, lo: { min: { field: 'network.bytes' } }, hi: { max: { field: 'network.bytes' } }, av: { avg: { field: 'network.bytes' } }, vc: { value_count: { field: 'network.bytes' } } };
+      const shapes = {
+        node: { terms: { field: 'node' }, aggs: sums },
+        tags: { terms: { field: 'tags', size: 3 }, aggs: { p: { sum: { field: 'network.packets' } } } },
+        byBytes: { terms: { field: 'source.ip', size: 4, order: { b: 'desc' } }, aggs: sums },
+        byAvg: { terms: { field: 'source.ip', size: 4, order: { av: 'asc' } }, aggs: sums },
+        byKey: { terms: { field: 'destination.port', order: { _key: 'asc' } } },
+        hours: { histogram: { field: 'lastPacket', interval: 3600000 }, aggs: { b: sums.b, lo: sums.lo } },
+        bytes: sums.b,
+        first: { min: { field: 'firstPacket' } },
+        ips: { cardinality: { field: 'destination.ip' } },
+        nested: { terms: { field: 'node' }, aggs: { t: { terms: { field: 'tags' } } } }
+      };
+      const queries = [
+        () => ({ match_all: {} }),
+        // the start and end move from one search to the next, as the last week's do
+        (i) => ({ range: { lastPacket: { gte: start + dayMs + 7200000 + i, lte: today + 2 * dayMs + i } } }),
+        () => ({ bool: { filter: [{ range: { firstPacket: { gte: start } } }, { term: { node: 'n1' } }] } }),
+        () => ({ range: { lastPacket: { gte: today + 9 * dayMs } } }),
+        () => ({ term: { tags: 'late' } })
+      ];
+      let shift = 0;
+      const same = async (what) => {
+        for (const q of queries) {
+          const body = { query: q(shift++), size: 0, aggs: shapes };
+          const kept = await s.searchSessions(IDX, body);
+          const each = {};
+          for (const [key, a] of Object.entries(shapes)) {
+            each[key] = (await s.searchSessions(IDX, { ...body, aggs: { [key]: a } })).aggregations[key];
+          }
+          const total = (await s.searchSessions(IDX, { query: body.query, size: 0 })).hits.total;
+          lib.setSegmentCache(0);
+          const fresh = await s.searchSessions(IDX, body);
+          lib.setSegmentCache(256 * 1024 * 1024);
+          assert.deepEqual(kept.aggregations, fresh.aggregations, what);
+          assert.deepEqual(each, fresh.aggregations, what);
+          assert.equal(kept.hits.total, fresh.hits.total, what);
+          assert.equal(total, fresh.hits.total, what);
+          // kept again for the next change
+          await s.searchSessions(IDX, body);
+        }
+      };
+      lib.setSearchCache(0);
+      try {
+        await same('first');
+        await add(5, 40, 60);
+        await same('new sessions today');
+        await add(1, 40, 45);
+        await same('new sessions on an old day');
+        await s.addTagsToSession(index(start), 'd0-1', ['late']);
+        await s.removeTagsFromSession(index(today), 'd5-0', ['a']);
+        await same('tags changed');
+        const tags = (await s.searchSessions(IDX, { query: { match_all: {} }, size: 0, aggs: { a: { terms: { field: 'tags', size: 50 } } } })).aggregations.a.buckets;
+        assert.equal(tags.find(b => b.key === 'late').doc_count, 1);
+        await assert.rejects(s.searchSessions(IDX, { query: { match_all: {} }, size: 0, aggs: { a: { histogram: { field: 'lastPacket', interval: 1 } }, b: { histogram: { field: 'packetRange', interval: 1 } } } }), /too many buckets/);
+      } finally {
+        lib.setSearchCache(256 * 1024 * 1024);
+      }
+    });
+  }
+});

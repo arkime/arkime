@@ -106,7 +106,7 @@ class AbuseIPDBIntegration extends Integration {
       return response.data.data;
     } catch (err) {
       if (Integration.debug <= 1 && err?.response?.status === 404) { return null; }
-      console.log(this.name, ip, err);
+      this.logError(ip, err);
       return null;
     }
   }

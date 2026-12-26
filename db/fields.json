@@ -1,0 +1,540 @@
+{
+  "ip": {
+    "friendlyName": "All IP fields",
+    "group": "general",
+    "help": "Search all ip fields",
+    "type": "ip",
+    "dbField2": "ipall",
+    "portField": "portall",
+    "noFacet": "true"
+  },
+  "port": {
+    "friendlyName": "All port fields",
+    "group": "general",
+    "help": "Search all port fields",
+    "type": "integer",
+    "dbField2": "portall",
+    "regex": "(^port\\.(?:(?!\\.cnt$).)*$|\\.port$|Port$)"
+  },
+  "rir": {
+    "friendlyName": "All rir fields",
+    "group": "general",
+    "help": "Search all rir fields",
+    "type": "uptermfield",
+    "dbField2": "rirall",
+    "regex": "(^rir\\.(?:(?!\\.cnt$).)*$|\\.rir$)"
+  },
+  "country": {
+    "friendlyName": "All country fields",
+    "group": "general",
+    "help": "Search all country fields",
+    "type": "uptermfield",
+    "dbField2": "geoall",
+    "regex": "(^country\\.(?:(?!\\.cnt$).)*$|\\.country$)"
+  },
+  "asn": {
+    "friendlyName": "All ASN fields",
+    "group": "general",
+    "help": "Search all ASN fields",
+    "type": "termfield",
+    "dbField2": "asnall",
+    "regex": "(^asn\\.(?:(?!\\.cnt$).)*$|\\.asn$)"
+  },
+  "host": {
+    "friendlyName": "All Host fields",
+    "group": "general",
+    "help": "Search all Host fields",
+    "type": "lotermfield",
+    "dbField2": "hostall",
+    "regex": "(^host\\.(?:(?!\\.(cnt|tokens)$).)*$|\\.host$)"
+  },
+  "ip.src": {
+    "friendlyName": "Src IP",
+    "group": "general",
+    "help": "Source IP",
+    "type": "ip",
+    "dbField2": "srcIp",
+    "portField": "p1",
+    "portField2": "srcPort",
+    "portFieldECS": "source.port",
+    "category": "ip",
+    "fieldECS": "source.ip"
+  },
+  "port.src": {
+    "friendlyName": "Src Port",
+    "group": "general",
+    "help": "Source Port",
+    "type": "integer",
+    "dbField2": "srcPort",
+    "category": "port",
+    "fieldECS": "source.port"
+  },
+  "asn.src": {
+    "friendlyName": "Src ASN",
+    "group": "general",
+    "help": "GeoIP ASN string calculated from the source IP",
+    "type": "termfield",
+    "dbField2": "srcASN",
+    "category": "asn",
+    "fieldECS": "source.as.full"
+  },
+  "source.as.number": {
+    "friendlyName": "Src ASN Number",
+    "group": "general",
+    "help": "GeoIP ASN Number calculated from the source IP",
+    "type": "integer",
+    "fieldECS": "source.as.number"
+  },
+  "source.as.organization.name": {
+    "friendlyName": "Src ASN Name",
+    "group": "general",
+    "help": "GeoIP ASN Name calculated from the source IP",
+    "type": "termfield",
+    "fieldECS": "source.as.organization.name"
+  },
+  "country.src": {
+    "friendlyName": "Src Country",
+    "group": "general",
+    "help": "Source Country",
+    "type": "uptermfield",
+    "dbField2": "srcGEO",
+    "category": "country",
+    "fieldECS": "source.geo.country_iso_code"
+  },
+  "rir.src": {
+    "friendlyName": "Src RIR",
+    "group": "general",
+    "help": "Source RIR",
+    "type": "uptermfield",
+    "dbField2": "srcRIR",
+    "category": "rir"
+  },
+  "ip.dst": {
+    "friendlyName": "Dst IP",
+    "group": "general",
+    "help": "Destination IP",
+    "type": "ip",
+    "dbField2": "dstIp",
+    "portField": "p2",
+    "portField2": "dstPort",
+    "portFieldECS": "destination.port",
+    "category": "ip",
+    "aliases": [
+      "ip.dst:port"
+    ],
+    "fieldECS": "destination.ip"
+  },
+  "ip.srcdst": {
+    "friendlyName": "Src or Dst IP",
+    "group": "general",
+    "help": "Shorthand for ip.src or ip.dst, a session's two endpoints (ip searches every IP field)",
+    "type": "ip",
+    "dbField2": "srcdstipall",
+    "regex": "^ip\\.(src|dst)$",
+    "noFacet": "true"
+  },
+  "port.dst": {
+    "friendlyName": "Dst Port",
+    "group": "general",
+    "help": "Destination Port",
+    "type": "integer",
+    "dbField2": "dstPort",
+    "category": "port",
+    "fieldECS": "destination.port"
+  },
+  "asn.dst": {
+    "friendlyName": "Dst ASN",
+    "group": "general",
+    "help": "GeoIP ASN string calculated from the destination IP",
+    "type": "termfield",
+    "dbField2": "dstASN",
+    "category": "asn",
+    "fieldECS": "destination.as.full"
+  },
+  "destination.as.number": {
+    "friendlyName": "Dst ASN Number",
+    "group": "general",
+    "help": "GeoIP ASN Number calculated from the destination IP",
+    "type": "integer",
+    "fieldECS": "destination.as.number"
+  },
+  "destination.as.organization.name": {
+    "friendlyName": "Dst ASN Name",
+    "group": "general",
+    "help": "GeoIP ASN Name calculated from the destination IP",
+    "type": "termfield",
+    "fieldECS": "destination.as.organization.name"
+  },
+  "country.dst": {
+    "friendlyName": "Dst Country",
+    "group": "general",
+    "help": "Destination Country",
+    "type": "uptermfield",
+    "dbField2": "dstGEO",
+    "category": "country",
+    "fieldECS": "destination.geo.country_iso_code"
+  },
+  "rir.dst": {
+    "friendlyName": "Dst RIR",
+    "group": "general",
+    "help": "Destination RIR",
+    "type": "uptermfield",
+    "dbField2": "dstRIR",
+    "category": "rir"
+  },
+  "bytes": {
+    "friendlyName": "Bytes",
+    "group": "general",
+    "help": "Total number of raw bytes sent AND received in a session",
+    "type": "integer",
+    "dbField2": "totBytes",
+    "fieldECS": "network.bytes"
+  },
+  "bytes.src": {
+    "friendlyName": "Src Bytes",
+    "group": "general",
+    "help": "Total number of raw bytes sent by source in a session",
+    "type": "integer",
+    "dbField2": "srcBytes",
+    "fieldECS": "source.bytes"
+  },
+  "bytes.dst": {
+    "friendlyName": "Dst Bytes",
+    "group": "general",
+    "help": "Total number of raw bytes sent by destination in a session",
+    "type": "integer",
+    "dbField2": "dstBytes",
+    "fieldECS": "destination.bytes"
+  },
+  "databytes": {
+    "friendlyName": "Data bytes",
+    "group": "general",
+    "help": "Total number of data bytes sent AND received in a session",
+    "type": "integer",
+    "dbField2": "totDataBytes"
+  },
+  "databytes.src": {
+    "friendlyName": "Src data bytes",
+    "group": "general",
+    "help": "Total number of data bytes sent by source in a session",
+    "type": "integer",
+    "dbField2": "srcDataBytes",
+    "fieldECS": "client.bytes"
+  },
+  "databytes.dst": {
+    "friendlyName": "Dst data bytes",
+    "group": "general",
+    "help": "Total number of data bytes sent by destination in a session",
+    "type": "integer",
+    "dbField2": "dstDataBytes",
+    "fieldECS": "server.bytes"
+  },
+  "packets": {
+    "friendlyName": "Packets",
+    "group": "general",
+    "help": "Total number of packets sent AND received in a session",
+    "type": "integer",
+    "dbField2": "totPackets",
+    "fieldECS": "network.packets"
+  },
+  "packets.src": {
+    "friendlyName": "Src Packets",
+    "group": "general",
+    "help": "Total number of packets sent by source in a session",
+    "type": "integer",
+    "dbField2": "srcPackets",
+    "fieldECS": "source.packets"
+  },
+  "packets.dst": {
+    "friendlyName": "Dst Packets",
+    "group": "general",
+    "help": "Total number of packets sent by destination in a session",
+    "type": "integer",
+    "dbField2": "dstPackets",
+    "fieldECS": "destination.packets"
+  },
+  "ip.protocol": {
+    "friendlyName": "IP Protocol",
+    "group": "general",
+    "help": "IP protocol number or friendly name",
+    "type": "lotermfield",
+    "dbField2": "ipProtocol",
+    "transform": "ipProtocolLookup"
+  },
+  "id": {
+    "friendlyName": "Arkime ID",
+    "group": "general",
+    "help": "Arkime ID for the session",
+    "type": "termfield",
+    "dbField2": "_id",
+    "noFacet": "true"
+  },
+  "rootId": {
+    "friendlyName": "Arkime Root ID",
+    "group": "general",
+    "help": "Arkime ID of the first session in a multi session stream",
+    "type": "termfield",
+    "dbField2": "rootId"
+  },
+  "node": {
+    "friendlyName": "Arkime Node",
+    "group": "general",
+    "help": "Arkime node name the session was recorded on",
+    "type": "termfield",
+    "dbField2": "node"
+  },
+  "srcNode": {
+    "friendlyName": "Arkime Source Node",
+    "group": "general",
+    "help": "Source Arkime node name the session was recorded on when using send to cluster",
+    "type": "termfield",
+    "dbField2": "srcNode"
+  },
+  "file": {
+    "friendlyName": "Filename",
+    "group": "general",
+    "help": "Arkime offline pcap filename",
+    "type": "fileand",
+    "dbField2": "fileand"
+  },
+  "payload8.src.hex": {
+    "friendlyName": "Payload Src Hex",
+    "group": "general",
+    "help": "First 8 bytes of source payload in hex",
+    "type": "lotermfield",
+    "dbField2": "srcPayload8",
+    "aliases": [
+      "payload.src"
+    ]
+  },
+  "payload8.src.utf8": {
+    "friendlyName": "Payload Src UTF8",
+    "group": "general",
+    "help": "First 8 bytes of source payload in utf8",
+    "type": "termfield",
+    "dbField2": "srcPayload8",
+    "transform": "utf8ToHex",
+    "noFacet": "true"
+  },
+  "payload8.dst.hex": {
+    "friendlyName": "Payload Dst Hex",
+    "group": "general",
+    "help": "First 8 bytes of destination payload in hex",
+    "type": "lotermfield",
+    "dbField2": "dstPayload8",
+    "aliases": [
+      "payload.dst"
+    ]
+  },
+  "payload8.dst.utf8": {
+    "friendlyName": "Payload Dst UTF8",
+    "group": "general",
+    "help": "First 8 bytes of destination payload in utf8",
+    "type": "termfield",
+    "dbField2": "dstPayload8",
+    "transform": "utf8ToHex",
+    "noFacet": "true"
+  },
+  "payload8.hex": {
+    "friendlyName": "Payload Hex",
+    "group": "general",
+    "help": "First 8 bytes of payload in hex",
+    "type": "lotermfield",
+    "dbField2": "fballhex",
+    "regex": "^payload8\\.(src|dst)\\.hex$"
+  },
+  "payload8.utf8": {
+    "friendlyName": "Payload UTF8",
+    "group": "general",
+    "help": "First 8 bytes of payload in utf8",
+    "type": "lotermfield",
+    "dbField2": "fballutf8",
+    "regex": "^payload8\\.(src|dst)\\.utf8$"
+  },
+  "scrubbed.by": {
+    "friendlyName": "Scrubbed By",
+    "group": "general",
+    "help": "SPI data was scrubbed by",
+    "type": "lotermfield",
+    "dbField2": "scrubby"
+  },
+  "view": {
+    "friendlyName": "View Name",
+    "group": "general",
+    "help": "Arkime view name",
+    "type": "viewand",
+    "dbField2": "viewand",
+    "noFacet": "true"
+  },
+  "starttime": {
+    "friendlyName": "Start Time",
+    "group": "general",
+    "help": "Session Start Time",
+    "type": "seconds",
+    "type2": "date",
+    "dbField2": "firstPacket"
+  },
+  "stoptime": {
+    "friendlyName": "Stop Time",
+    "group": "general",
+    "help": "Session Stop Time",
+    "type": "seconds",
+    "type2": "date",
+    "dbField2": "lastPacket"
+  },
+  "huntId": {
+    "friendlyName": "Hunt ID",
+    "group": "general",
+    "help": "The ID of the packet search job that matched this session",
+    "type": "termfield",
+    "dbField2": "huntId"
+  },
+  "huntName": {
+    "friendlyName": "Hunt Name",
+    "group": "general",
+    "help": "The name of the packet search job that matched this session",
+    "type": "termfield",
+    "dbField2": "huntName"
+  },
+  "krb5.replyEtype": {
+    "friendlyName": "Reply Encryption Type",
+    "group": "krb5",
+    "help": "Encryption type of the part of the KDC reply that is for the client, rc4-hmac in an AS-REP can be AS-REP roasting",
+    "type": "termfield",
+    "dbField2": "krb5.replyEtype"
+  },
+  "dcerpc.operation": {
+    "friendlyName": "Operation",
+    "group": "dcerpc",
+    "help": "DCE/RPC operation name of each request on a known interface, like CreateServiceW",
+    "type": "termfield",
+    "dbField2": "dcerpc.operation"
+  },
+  "ntlm.result": {
+    "friendlyName": "NTLM Result",
+    "group": "ntlm",
+    "help": "If the NTLM login worked, success or failure, from the reply of the protocol that carried it",
+    "type": "termfield",
+    "dbField2": "ntlm.result"
+  },
+  "ldap.filter": {
+    "friendlyName": "Search Filter",
+    "group": "ldap",
+    "help": "LDAP search filters, like (&(objectClass=user)(cn=a*))",
+    "type": "termfield",
+    "dbField2": "ldap.filter"
+  },
+  "ldap.object": {
+    "friendlyName": "Object",
+    "group": "ldap",
+    "help": "The entries LDAP requests are about, the base of a search or what is added, modified, renamed, compared or deleted",
+    "type": "termfield",
+    "dbField2": "ldap.object"
+  },
+  "smb.fn.deleted": {
+    "friendlyName": "Deleted Filename",
+    "group": "smb",
+    "help": "SMB files deleted, when the server said it worked",
+    "type": "termfield",
+    "dbField2": "smb.filenameDeleted"
+  },
+  "smb.fn.renamed": {
+    "friendlyName": "Renamed Filename",
+    "group": "smb",
+    "help": "The new names of SMB files renamed, when the server said it worked",
+    "type": "termfield",
+    "dbField2": "smb.filenameRenamed"
+  },
+  "smb.status": {
+    "friendlyName": "Error Status",
+    "group": "smb",
+    "help": "The errors an SMB server replied with, like STATUS_ACCESS_DENIED",
+    "type": "termfield",
+    "dbField2": "smb.status"
+  },
+  "http.filename": {
+    "friendlyName": "HTTP Filename",
+    "group": "http",
+    "help": "File names of HTTP downloads and uploads, from the Content-Disposition header",
+    "type": "termfield",
+    "dbField2": "http.filename"
+  },
+  "email.url": {
+    "friendlyName": "URL",
+    "group": "email",
+    "help": "URLs in the text and HTML of emails",
+    "type": "termfield",
+    "dbField2": "email.url",
+    "requiredRight": "emailSearch"
+  },
+  "tls.handshake": {
+    "friendlyName": "Handshake",
+    "group": "tls",
+    "help": "SSL/TLS handshake, full or resumed, set once both sides have switched to encryption",
+    "type": "termfield",
+    "dbField2": "tls.handshake"
+  },
+  "cert.issuer.dn": {
+    "friendlyName": "Issuer DN",
+    "group": "cert",
+    "help": "Issuer's full distinguished name (RFC 2253)",
+    "type": "termfield",
+    "dbField2": "cert.issuerDN"
+  },
+  "cert.subject.dn": {
+    "friendlyName": "Subject DN",
+    "group": "cert",
+    "help": "Subject's full distinguished name (RFC 2253)",
+    "type": "termfield",
+    "dbField2": "cert.subjectDN"
+  },
+  "clientcert.issuer.dn": {
+    "friendlyName": "Client Issuer DN",
+    "group": "clientcert",
+    "help": "Client certificate issuer's full distinguished name (RFC 2253)",
+    "type": "termfield",
+    "dbField2": "clientCert.issuerDN"
+  },
+  "clientcert.subject.dn": {
+    "friendlyName": "Client Subject DN",
+    "group": "clientcert",
+    "help": "Client certificate subject's full distinguished name (RFC 2253)",
+    "type": "termfield",
+    "dbField2": "clientCert.subjectDN"
+  },
+  "ssh.auth": {
+    "friendlyName": "Login Result",
+    "group": "ssh",
+    "help": "SSH login results, success or failure, worked out from the sizes of the encrypted messages",
+    "type": "termfield",
+    "dbField2": "ssh.auth"
+  },
+  "modbus.address": {
+    "friendlyName": "Modbus Address",
+    "group": "modbus",
+    "help": "First coil or register address of each Modbus read and write request",
+    "type": "integer",
+    "dbField2": "modbus.address"
+  },
+  "modbus.value": {
+    "friendlyName": "Modbus Value",
+    "group": "modbus",
+    "help": "Values written to Modbus coils and registers",
+    "type": "integer",
+    "dbField2": "modbus.value"
+  },
+  "dnp3.object": {
+    "friendlyName": "DNP3 Object",
+    "group": "dnp3",
+    "help": "DNP3 objects by group and variation, g12v1 is a control relay output block",
+    "type": "termfield",
+    "dbField2": "dnp3.object"
+  },
+  "enip.cipStatus": {
+    "friendlyName": "CIP Status",
+    "group": "enip",
+    "help": "CIP general status of the responses (e.g. Success, Path segment error)",
+    "type": "termfield",
+    "dbField2": "enip.cipStatus"
+  }
+}

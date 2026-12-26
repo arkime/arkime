@@ -75,6 +75,10 @@
       "/"
      ],
      "pathCnt" : 1,
+     "requestBodyLen" : [
+      0
+     ],
+     "requestBodyLenCnt" : 1,
      "requestHeader" : [
       "accept",
       "accept-encoding",
@@ -103,6 +107,10 @@
      "response-location" : [
       "http://www.google.de/?gws_rd=cr&ei=xxxxxxxxxxxxxxxxxxxxxx"
      ],
+     "responseBodyLen" : [
+      258
+     ],
+     "responseBodyLenCnt" : 1,
      "responseHeader" : [
       "alternate-protocol",
       "cache-control",
@@ -150,6 +158,10 @@
       "892eea9b9c2f9ba779fe5c6deb3a5acf65ca3162aac8ad8d980608c669a47ad3"
      ],
      "sha256Cnt" : 1,
+     "statusMsg" : [
+      "Found"
+     ],
+     "statusMsgCnt" : 1,
      "statuscode" : [
       302
      ],
@@ -215,13 +227,42 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "http",
+     "socks"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 942
     },
     "socks" : {
+     "boundASN" : [
+      "AS1 Cool Beans!"
+     ],
+     "boundGEO" : [
+      "CA"
+     ],
+     "boundIp" : [
+      "10.0.0.2"
+     ],
+     "boundIpCnt" : 1,
+     "boundPort" : [
+      80
+     ],
+     "boundPortCnt" : 1,
+     "boundRIR" : [
+      "TEST"
+     ],
      "host" : "www.google.com",
-     "port" : 80
+     "port" : 80,
+     "status" : [
+      "succeeded"
+     ],
+     "statusCnt" : 1,
+     "version" : [
+      5
+     ],
+     "versionCnt" : 1
     },
     "source" : {
      "as" : {
@@ -320,10 +361,17 @@
       "indicator" : "10.0.0.0/24",
       "indicator_type" : "subnet",
       "source" : "arkime-test",
+      "where" : "socks.bound.ip"
+     },
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
       "where" : "test.ip"
      }
     ],
-    "zeekintelCnt" : 3
+    "zeekintelCnt" : 4
    },
    "header" : {
     "index" : {

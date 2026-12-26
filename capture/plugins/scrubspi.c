@@ -91,6 +91,7 @@ LOCAL void scrubspi_plugin_save(ArkimeSession_t *session, int UNUSED(final))
                 if (newstr) {
                     g_free(hstring->str);
                     hstring->str = newstr;
+                    hstring->len = MIN(strlen(newstr), 0x7fff);
                 }
             }
 
@@ -100,8 +101,8 @@ LOCAL void scrubspi_plugin_save(ArkimeSession_t *session, int UNUSED(final))
             GHashTable    *ghash = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
             gpointer       ikey;
 
-            g_hash_table_iter_init (&iter, session->fields[pos]->ghash);
-            while (g_hash_table_iter_next (&iter, &ikey, NULL)) {
+            g_hash_table_iter_init(&iter, session->fields[pos]->ghash);
+            while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
                 newstr = scrubspi_replace(&ss[s], ikey);
                 if (!newstr)
                     newstr = g_strdup(ikey);
@@ -145,7 +146,7 @@ LOCAL void scrubspi_add_entry(const char *key, const char *value)
     GError *error = NULL;
     GRegex *search = g_regex_new(values[0], G_REGEX_OPTIMIZE, 0, &error);
     if (!search || error)
-        CONFIGEXIT("Couldn't compile %s %s", values[0], error ? error->message : "unknown error");
+        CONFIGEXIT("Couldn't compile %s %s", values[0], arkime_gerror_message(error));
 
     char **keys = g_strsplit(key, ",", 0);
 

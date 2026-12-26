@@ -1,0 +1,1710 @@
+{
+  "en": {
+    "groups": {
+      "dns": "DNS"
+    },
+    "fields": {
+      "dns.answer.caa": {
+        "name": "Answer CAA"
+      },
+      "dns.answer.class": {
+        "name": "Answer Class"
+      },
+      "dns.answer.cname": {
+        "name": "Answer CNAME"
+      },
+      "dns.answer.cnt": {
+        "name": "Answers Cnt"
+      },
+      "dns.answer.ds": {
+        "name": "Answer DS"
+      },
+      "dns.answer.https": {
+        "name": "Answer HTTPS"
+      },
+      "dns.answer.ip": {
+        "name": "Answer IP"
+      },
+      "dns.answer.mx": {
+        "name": "Answer MX"
+      },
+      "dns.answer.name": {
+        "name": "Name"
+      },
+      "dns.answer.ns": {
+        "name": "Answer NS"
+      },
+      "dns.answer.nsec": {
+        "name": "Answer NSEC"
+      },
+      "dns.answer.port": {
+        "name": "Answer Port"
+      },
+      "dns.answer.priority": {
+        "name": "Answer Priority"
+      },
+      "dns.answer.ptr": {
+        "name": "Answer PTR"
+      },
+      "dns.answer.rrsig": {
+        "name": "Answer RRSIG"
+      },
+      "dns.answer.srv": {
+        "name": "Answer SRV"
+      },
+      "dns.answer.ttl": {
+        "name": "Answer TTL"
+      },
+      "dns.answer.txt": {
+        "name": "Answer TXT"
+      },
+      "dns.answer.type": {
+        "name": "Answer Type"
+      },
+      "dns.answer.weight": {
+        "name": "Answer Weight"
+      },
+      "dns.header_flags": {
+        "name": "Header Flags"
+      },
+      "dns.opcode": {
+        "name": "Op Code"
+      },
+      "dns.puny": {
+        "name": "Puny"
+      },
+      "dns.query.class": {
+        "name": "Query Class"
+      },
+      "dns.query.host": {
+        "name": "Query Host"
+      },
+      "dns.query.type": {
+        "name": "Query Type"
+      },
+      "dns.status": {
+        "name": "Status Code"
+      },
+      "host.dns": {
+        "name": "Host"
+      },
+      "host.dns.all": {
+        "name": "All Host"
+      },
+      "host.dns.mailserver": {
+        "name": "MX Host"
+      },
+      "host.dns.nameserver": {
+        "name": "NS Host"
+      },
+      "host.dns.tokens": {
+        "name": "Hostname Tokens"
+      },
+      "ip.dns": {
+        "name": "IP"
+      },
+      "ip.dns.all": {
+        "name": "All IP"
+      },
+      "ip.dns.mailserver": {
+        "name": "MX IP"
+      },
+      "ip.dns.nameserver": {
+        "name": "NS IP"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "dns": "DNS"
+    },
+    "fields": {
+      "dns.answer.caa": {
+        "name": "Antwort CAA",
+        "help": "DNS-Antwort CAA"
+      },
+      "dns.answer.class": {
+        "name": "Antwortklasse",
+        "help": "DNS-Antwortklasse"
+      },
+      "dns.answer.cname": {
+        "name": "Antwort CNAME",
+        "help": "DNS-Antwort CNAME"
+      },
+      "dns.answer.cnt": {
+        "name": "Antworten Anzahl",
+        "help": "Anzahl der DNS-Antworten"
+      },
+      "dns.answer.ds": {
+        "name": "Antwort DS",
+        "help": "DNS-Antwort DS"
+      },
+      "dns.answer.https": {
+        "name": "Antwort HTTPS",
+        "help": "DNS-Antwort HTTPS"
+      },
+      "dns.answer.ip": {
+        "name": "Antwort IP",
+        "help": "DNS-Antwort IP"
+      },
+      "dns.answer.mx": {
+        "name": "Antwort MX",
+        "help": "DNS-Antwort MX"
+      },
+      "dns.answer.name": {
+        "name": "Name",
+        "help": "DNS-Antwortname"
+      },
+      "dns.answer.ns": {
+        "name": "Antwort NS",
+        "help": "DNS-Antwort NS"
+      },
+      "dns.answer.nsec": {
+        "name": "Antwort NSEC",
+        "help": "DNS-Antwort NSEC"
+      },
+      "dns.answer.port": {
+        "name": "Antwort-Port",
+        "help": "DNS-Antwort SRV-Port"
+      },
+      "dns.answer.priority": {
+        "name": "Antwortpriorität",
+        "help": "DNS-Antwortpriorität"
+      },
+      "dns.answer.ptr": {
+        "name": "Antwort PTR",
+        "help": "DNS-Antwort PTR"
+      },
+      "dns.answer.rrsig": {
+        "name": "Antwort RRSIG",
+        "help": "DNS-Antwort RRSIG"
+      },
+      "dns.answer.srv": {
+        "name": "Antwort SRV",
+        "help": "DNS-Antwort SRV-Ziel"
+      },
+      "dns.answer.ttl": {
+        "name": "Antwort TTL",
+        "help": "DNS-Antwort TTL"
+      },
+      "dns.answer.txt": {
+        "name": "Antwort TXT",
+        "help": "DNS-Antwort TXT"
+      },
+      "dns.answer.type": {
+        "name": "Antworttyp",
+        "help": "DNS-Antworttyp"
+      },
+      "dns.answer.weight": {
+        "name": "Antwortgewichtung",
+        "help": "DNS-Antwort SRV-Gewichtung"
+      },
+      "dns.header_flags": {
+        "name": "Header-Flags",
+        "help": "DNS-Header-Flags"
+      },
+      "dns.opcode": {
+        "name": "Opcode",
+        "help": "Opcode der DNS-Abfrage"
+      },
+      "dns.puny": {
+        "name": "Puny",
+        "help": "Punycode der DNS-Abfrage"
+      },
+      "dns.query.class": {
+        "name": "Abfrageklasse",
+        "help": "Abfrageklasse der DNS-Abfrage"
+      },
+      "dns.query.host": {
+        "name": "Abfrage-Host",
+        "help": "DNS-Abfragename"
+      },
+      "dns.query.type": {
+        "name": "Abfragetyp",
+        "help": "Abfragetyp der DNS-Abfrage"
+      },
+      "dns.status": {
+        "name": "Statuscode",
+        "help": "Rückgabecode der DNS-Abfrage"
+      },
+      "host.dns": {
+        "name": "Host",
+        "help": "Hostname der DNS-Abfrage"
+      },
+      "host.dns.all": {
+        "name": "Alle Hosts",
+        "help": "Kurzform für host.dns oder host.dns.nameserver"
+      },
+      "host.dns.mailserver": {
+        "name": "MX-Host",
+        "help": "Hostnamen von Mail-Exchange-Servern"
+      },
+      "host.dns.nameserver": {
+        "name": "NS-Host",
+        "help": "Hostnamen von Nameservern"
+      },
+      "host.dns.tokens": {
+        "name": "Hostname-Tokens",
+        "help": "Hostname-Tokens der DNS-Abfrage"
+      },
+      "ip.dns": {
+        "name": "IP",
+        "help": "IP aus dem DNS-Ergebnis"
+      },
+      "ip.dns.all": {
+        "name": "Alle IPs",
+        "help": "Kurzform für ip.dns oder ip.dns.nameserver"
+      },
+      "ip.dns.mailserver": {
+        "name": "MX-IP",
+        "help": "IPs von Mailservern"
+      },
+      "ip.dns.nameserver": {
+        "name": "NS-IP",
+        "help": "IPs von Nameservern"
+      }
+    },
+    "strings": {
+      "dns.answer": "Antwort:",
+      "dns.caa": "CAA",
+      "dns.class": "Klasse",
+      "dns.cname": "CNAME",
+      "dns.ds": "DS",
+      "dns.flags": "Flags",
+      "dns.https": "HTTPS",
+      "dns.ip": "IP",
+      "dns.mx": "MX",
+      "dns.name": "Name",
+      "dns.ns": "NS",
+      "dns.nsec": "NSEC",
+      "dns.port": "Port",
+      "dns.priority": "Priorität",
+      "dns.ptr": "PTR",
+      "dns.query": "Abfrage:",
+      "dns.queryTitle": "Abfrage",
+      "dns.rrsig": "RRSIG",
+      "dns.srv": "SRV",
+      "dns.title": "DNS",
+      "dns.ttl": "TTL",
+      "dns.txt": "TXT",
+      "dns.type": "Typ",
+      "dns.weight": "Gewicht"
+    }
+  },
+  "es": {
+    "groups": {
+      "dns": "DNS"
+    },
+    "fields": {
+      "dns.answer.caa": {
+        "name": "CAA de respuesta",
+        "help": "CAA de la respuesta DNS"
+      },
+      "dns.answer.class": {
+        "name": "Clase de respuesta",
+        "help": "Clase de la respuesta DNS"
+      },
+      "dns.answer.cname": {
+        "name": "CNAME de respuesta",
+        "help": "CNAME de la respuesta DNS"
+      },
+      "dns.answer.cnt": {
+        "name": "Recuento de respuestas",
+        "help": "Número de respuestas DNS"
+      },
+      "dns.answer.ds": {
+        "name": "DS de respuesta",
+        "help": "DS de la respuesta DNS"
+      },
+      "dns.answer.https": {
+        "name": "HTTPS de respuesta",
+        "help": "HTTPS de la respuesta DNS"
+      },
+      "dns.answer.ip": {
+        "name": "IP de respuesta",
+        "help": "IP de la respuesta DNS"
+      },
+      "dns.answer.mx": {
+        "name": "MX de respuesta",
+        "help": "MX de la respuesta DNS"
+      },
+      "dns.answer.name": {
+        "name": "Nombre",
+        "help": "Nombre de la respuesta DNS"
+      },
+      "dns.answer.ns": {
+        "name": "NS de respuesta",
+        "help": "NS de la respuesta DNS"
+      },
+      "dns.answer.nsec": {
+        "name": "NSEC de respuesta",
+        "help": "NSEC de la respuesta DNS"
+      },
+      "dns.answer.port": {
+        "name": "Puerto de respuesta",
+        "help": "Puerto SRV de la respuesta DNS"
+      },
+      "dns.answer.priority": {
+        "name": "Prioridad de respuesta",
+        "help": "Prioridad de la respuesta DNS"
+      },
+      "dns.answer.ptr": {
+        "name": "PTR de respuesta",
+        "help": "PTR de la respuesta DNS"
+      },
+      "dns.answer.rrsig": {
+        "name": "RRSIG de respuesta",
+        "help": "RRSIG de la respuesta DNS"
+      },
+      "dns.answer.srv": {
+        "name": "SRV de respuesta",
+        "help": "Destino SRV de la respuesta DNS"
+      },
+      "dns.answer.ttl": {
+        "name": "TTL de respuesta",
+        "help": "TTL de la respuesta DNS"
+      },
+      "dns.answer.txt": {
+        "name": "TXT de respuesta",
+        "help": "TXT de la respuesta DNS"
+      },
+      "dns.answer.type": {
+        "name": "Tipo de respuesta",
+        "help": "Tipo de la respuesta DNS"
+      },
+      "dns.answer.weight": {
+        "name": "Peso de respuesta",
+        "help": "Peso SRV de la respuesta DNS"
+      },
+      "dns.header_flags": {
+        "name": "Flags de cabecera",
+        "help": "Flags de la cabecera DNS"
+      },
+      "dns.opcode": {
+        "name": "Código de operación",
+        "help": "Código de operación de la consulta DNS"
+      },
+      "dns.puny": {
+        "name": "Puny",
+        "help": "Punycode de la consulta DNS"
+      },
+      "dns.query.class": {
+        "name": "Clase de consulta",
+        "help": "Clase de la consulta DNS"
+      },
+      "dns.query.host": {
+        "name": "Host de consulta",
+        "help": "Nombre de la consulta DNS"
+      },
+      "dns.query.type": {
+        "name": "Tipo de consulta",
+        "help": "Tipo de la consulta DNS"
+      },
+      "dns.status": {
+        "name": "Código de estado",
+        "help": "Código de retorno de la consulta DNS"
+      },
+      "host.dns": {
+        "name": "Host",
+        "help": "Nombre de host de la consulta DNS"
+      },
+      "host.dns.all": {
+        "name": "Todos los hosts",
+        "help": "Abreviatura de host.dns o host.dns.nameserver"
+      },
+      "host.dns.mailserver": {
+        "name": "Host MX",
+        "help": "Nombres de host de servidores de intercambio de correo"
+      },
+      "host.dns.nameserver": {
+        "name": "Host NS",
+        "help": "Nombres de host de servidores de nombres"
+      },
+      "host.dns.tokens": {
+        "name": "Tokens de nombre de host",
+        "help": "Tokens del nombre de host de la consulta DNS"
+      },
+      "ip.dns": {
+        "name": "IP",
+        "help": "IP del resultado DNS"
+      },
+      "ip.dns.all": {
+        "name": "Todas las IP",
+        "help": "Abreviatura de ip.dns o ip.dns.nameserver"
+      },
+      "ip.dns.mailserver": {
+        "name": "IP MX",
+        "help": "IP de servidores de correo"
+      },
+      "ip.dns.nameserver": {
+        "name": "IP NS",
+        "help": "IP de servidores de nombres"
+      }
+    },
+    "strings": {
+      "dns.answer": "Respuesta:",
+      "dns.caa": "CAA",
+      "dns.class": "Clase",
+      "dns.cname": "CNAME",
+      "dns.ds": "DS",
+      "dns.flags": "Indicadores",
+      "dns.https": "HTTPS",
+      "dns.ip": "IP",
+      "dns.mx": "MX",
+      "dns.name": "Nombre",
+      "dns.ns": "NS",
+      "dns.nsec": "NSEC",
+      "dns.port": "Puerto",
+      "dns.priority": "Prioridad",
+      "dns.ptr": "PTR",
+      "dns.query": "Consulta:",
+      "dns.queryTitle": "Consulta",
+      "dns.rrsig": "RRSIG",
+      "dns.srv": "SRV",
+      "dns.title": "DNS",
+      "dns.ttl": "TTL",
+      "dns.txt": "TXT",
+      "dns.type": "Tipo",
+      "dns.weight": "Peso"
+    }
+  },
+  "et": {
+    "groups": {
+      "dns": "DNS"
+    },
+    "fields": {
+      "dns.answer.caa": {
+        "name": "Vastuse CAA",
+        "help": "DNS vastuse CAA"
+      },
+      "dns.answer.class": {
+        "name": "Vastuse klass",
+        "help": "DNS vastuse klass"
+      },
+      "dns.answer.cname": {
+        "name": "Vastuse CNAME",
+        "help": "DNS vastuse CNAME"
+      },
+      "dns.answer.cnt": {
+        "name": "Vastuste arv",
+        "help": "DNS vastuste arv"
+      },
+      "dns.answer.ds": {
+        "name": "Vastuse DS",
+        "help": "DNS vastuse DS"
+      },
+      "dns.answer.https": {
+        "name": "Vastuse HTTPS",
+        "help": "DNS vastuse HTTPS"
+      },
+      "dns.answer.ip": {
+        "name": "Vastuse IP",
+        "help": "DNS vastuse IP"
+      },
+      "dns.answer.mx": {
+        "name": "Vastuse MX",
+        "help": "DNS vastuse MX"
+      },
+      "dns.answer.name": {
+        "name": "Nimi",
+        "help": "DNS vastuse nimi"
+      },
+      "dns.answer.ns": {
+        "name": "Vastuse NS",
+        "help": "DNS vastuse NS"
+      },
+      "dns.answer.nsec": {
+        "name": "Vastuse NSEC",
+        "help": "DNS vastuse NSEC"
+      },
+      "dns.answer.port": {
+        "name": "Vastuse port",
+        "help": "DNS vastuse SRV port"
+      },
+      "dns.answer.priority": {
+        "name": "Vastuse prioriteet",
+        "help": "DNS vastuse prioriteet"
+      },
+      "dns.answer.ptr": {
+        "name": "Vastuse PTR",
+        "help": "DNS vastuse PTR"
+      },
+      "dns.answer.rrsig": {
+        "name": "Vastuse RRSIG",
+        "help": "DNS vastuse RRSIG"
+      },
+      "dns.answer.srv": {
+        "name": "Vastuse SRV",
+        "help": "DNS vastuse SRV sihtmärk"
+      },
+      "dns.answer.ttl": {
+        "name": "Vastuse TTL",
+        "help": "DNS vastuse TTL"
+      },
+      "dns.answer.txt": {
+        "name": "Vastuse TXT",
+        "help": "DNS vastuse TXT"
+      },
+      "dns.answer.type": {
+        "name": "Vastuse tüüp",
+        "help": "DNS vastuse tüüp"
+      },
+      "dns.answer.weight": {
+        "name": "Vastuse kaal",
+        "help": "DNS vastuse SRV kaal"
+      },
+      "dns.header_flags": {
+        "name": "Päise lipud",
+        "help": "DNS päise lipud"
+      },
+      "dns.opcode": {
+        "name": "Opkood",
+        "help": "DNS päringu opkood"
+      },
+      "dns.puny": {
+        "name": "Puny",
+        "help": "DNS päringu punycode"
+      },
+      "dns.query.class": {
+        "name": "Päringu klass",
+        "help": "DNS päringu klass"
+      },
+      "dns.query.host": {
+        "name": "Päringu host",
+        "help": "DNS päringu nimi"
+      },
+      "dns.query.type": {
+        "name": "Päringu tüüp",
+        "help": "DNS päringu tüüp"
+      },
+      "dns.status": {
+        "name": "Olekukood",
+        "help": "DNS päringu tagastuskood"
+      },
+      "host.dns": {
+        "name": "Host",
+        "help": "DNS päringu hostinimi"
+      },
+      "host.dns.all": {
+        "name": "Kõik hostid",
+        "help": "Lühend avaldisele host.dns või host.dns.nameserver"
+      },
+      "host.dns.mailserver": {
+        "name": "MX host",
+        "help": "Meilivahetusserveri (Mail Exchange) hostinimed"
+      },
+      "host.dns.nameserver": {
+        "name": "NS host",
+        "help": "Nimeserveri hostinimed"
+      },
+      "host.dns.tokens": {
+        "name": "Hostinime tokenid",
+        "help": "DNS päringu hostinime tokenid"
+      },
+      "ip.dns": {
+        "name": "IP",
+        "help": "IP DNS-i tulemusest"
+      },
+      "ip.dns.all": {
+        "name": "Kõik IP-d",
+        "help": "Lühend avaldisele ip.dns või ip.dns.nameserver"
+      },
+      "ip.dns.mailserver": {
+        "name": "MX IP",
+        "help": "Meiliserverite IP-d"
+      },
+      "ip.dns.nameserver": {
+        "name": "NS IP",
+        "help": "Nimeserverite IP-d"
+      }
+    },
+    "strings": {
+      "dns.answer": "Vastus:",
+      "dns.caa": "CAA",
+      "dns.class": "Klass",
+      "dns.cname": "CNAME",
+      "dns.ds": "DS",
+      "dns.flags": "Lipud",
+      "dns.https": "HTTPS",
+      "dns.ip": "IP",
+      "dns.mx": "MX",
+      "dns.name": "Nimi",
+      "dns.ns": "NS",
+      "dns.nsec": "NSEC",
+      "dns.port": "Port",
+      "dns.priority": "Prioriteet",
+      "dns.ptr": "PTR",
+      "dns.query": "Päring:",
+      "dns.queryTitle": "Päring",
+      "dns.rrsig": "RRSIG",
+      "dns.srv": "SRV",
+      "dns.title": "DNS",
+      "dns.ttl": "TTL",
+      "dns.txt": "TXT",
+      "dns.type": "Tüüp",
+      "dns.weight": "Kaal"
+    }
+  },
+  "fr": {
+    "groups": {
+      "dns": "DNS"
+    },
+    "fields": {
+      "dns.answer.caa": {
+        "name": "CAA de réponse",
+        "help": "CAA de réponse DNS"
+      },
+      "dns.answer.class": {
+        "name": "Classe de réponse",
+        "help": "Classe de réponse DNS"
+      },
+      "dns.answer.cname": {
+        "name": "CNAME de réponse",
+        "help": "CNAME de réponse DNS"
+      },
+      "dns.answer.cnt": {
+        "name": "Nombre de réponses",
+        "help": "Nombre de réponses DNS"
+      },
+      "dns.answer.ds": {
+        "name": "DS de réponse",
+        "help": "DS de réponse DNS"
+      },
+      "dns.answer.https": {
+        "name": "HTTPS de réponse",
+        "help": "HTTPS de réponse DNS"
+      },
+      "dns.answer.ip": {
+        "name": "IP de réponse",
+        "help": "IP de réponse DNS"
+      },
+      "dns.answer.mx": {
+        "name": "MX de réponse",
+        "help": "MX de réponse DNS"
+      },
+      "dns.answer.name": {
+        "name": "Nom",
+        "help": "Nom de réponse DNS"
+      },
+      "dns.answer.ns": {
+        "name": "NS de réponse",
+        "help": "NS de réponse DNS"
+      },
+      "dns.answer.nsec": {
+        "name": "NSEC de réponse",
+        "help": "NSEC de réponse DNS"
+      },
+      "dns.answer.port": {
+        "name": "Port de réponse",
+        "help": "Port SRV de réponse DNS"
+      },
+      "dns.answer.priority": {
+        "name": "Priorité de réponse",
+        "help": "Priorité de réponse DNS"
+      },
+      "dns.answer.ptr": {
+        "name": "PTR de réponse",
+        "help": "PTR de réponse DNS"
+      },
+      "dns.answer.rrsig": {
+        "name": "RRSIG de réponse",
+        "help": "RRSIG de réponse DNS"
+      },
+      "dns.answer.srv": {
+        "name": "SRV de réponse",
+        "help": "Cible SRV de réponse DNS"
+      },
+      "dns.answer.ttl": {
+        "name": "TTL de réponse",
+        "help": "TTL de réponse DNS"
+      },
+      "dns.answer.txt": {
+        "name": "TXT de réponse",
+        "help": "TXT de réponse DNS"
+      },
+      "dns.answer.type": {
+        "name": "Type de réponse",
+        "help": "Type de réponse DNS"
+      },
+      "dns.answer.weight": {
+        "name": "Poids de réponse",
+        "help": "Poids SRV de réponse DNS"
+      },
+      "dns.header_flags": {
+        "name": "Drapeaux d'en-tête",
+        "help": "Drapeaux d'en-tête DNS"
+      },
+      "dns.opcode": {
+        "name": "Opcode",
+        "help": "Opcode de la résolution DNS"
+      },
+      "dns.puny": {
+        "name": "Puny",
+        "help": "Punycode de la résolution DNS"
+      },
+      "dns.query.class": {
+        "name": "Classe de requête",
+        "help": "Classe de requête de la résolution DNS"
+      },
+      "dns.query.host": {
+        "name": "Hôte de requête",
+        "help": "Nom de la requête DNS"
+      },
+      "dns.query.type": {
+        "name": "Type de requête",
+        "help": "Type de requête de la résolution DNS"
+      },
+      "dns.status": {
+        "name": "Code de statut",
+        "help": "Code de retour de la résolution DNS"
+      },
+      "host.dns": {
+        "name": "Hôte",
+        "help": "Nom d'hôte de la résolution DNS"
+      },
+      "host.dns.all": {
+        "name": "Tous les hôtes",
+        "help": "Raccourci pour host.dns ou host.dns.nameserver"
+      },
+      "host.dns.mailserver": {
+        "name": "Hôte MX",
+        "help": "Noms d'hôte des serveurs de messagerie (MX)"
+      },
+      "host.dns.nameserver": {
+        "name": "Hôte NS",
+        "help": "Noms d'hôte des serveurs de noms"
+      },
+      "host.dns.tokens": {
+        "name": "Jetons de nom d'hôte",
+        "help": "Jetons de nom d'hôte de la résolution DNS"
+      },
+      "ip.dns": {
+        "name": "IP",
+        "help": "IP issue du résultat DNS"
+      },
+      "ip.dns.all": {
+        "name": "Toutes les IP",
+        "help": "Raccourci pour ip.dns ou ip.dns.nameserver"
+      },
+      "ip.dns.mailserver": {
+        "name": "IP MX",
+        "help": "IP des serveurs de messagerie"
+      },
+      "ip.dns.nameserver": {
+        "name": "IP NS",
+        "help": "IP des serveurs de noms"
+      }
+    },
+    "strings": {
+      "dns.answer": "Réponse :",
+      "dns.caa": "CAA",
+      "dns.class": "Classe",
+      "dns.cname": "CNAME",
+      "dns.ds": "DS",
+      "dns.flags": "Drapeaux",
+      "dns.https": "HTTPS",
+      "dns.ip": "IP",
+      "dns.mx": "MX",
+      "dns.name": "Nom",
+      "dns.ns": "NS",
+      "dns.nsec": "NSEC",
+      "dns.port": "Port",
+      "dns.priority": "Priorité",
+      "dns.ptr": "PTR",
+      "dns.query": "Requête :",
+      "dns.queryTitle": "Requête",
+      "dns.rrsig": "RRSIG",
+      "dns.srv": "SRV",
+      "dns.title": "DNS",
+      "dns.ttl": "TTL",
+      "dns.txt": "TXT",
+      "dns.type": "Type",
+      "dns.weight": "Poids"
+    }
+  },
+  "ja": {
+    "groups": {
+      "dns": "DNS"
+    },
+    "fields": {
+      "dns.answer.caa": {
+        "name": "応答 CAA",
+        "help": "DNS 応答 CAA"
+      },
+      "dns.answer.class": {
+        "name": "応答クラス",
+        "help": "DNS 応答クラス"
+      },
+      "dns.answer.cname": {
+        "name": "応答 CNAME",
+        "help": "DNS 応答 CNAME"
+      },
+      "dns.answer.cnt": {
+        "name": "応答数",
+        "help": "DNS 応答の数"
+      },
+      "dns.answer.ds": {
+        "name": "応答 DS",
+        "help": "DNS 応答 DS"
+      },
+      "dns.answer.https": {
+        "name": "応答 HTTPS",
+        "help": "DNS 応答 HTTPS"
+      },
+      "dns.answer.ip": {
+        "name": "応答 IP",
+        "help": "DNS 応答 IP"
+      },
+      "dns.answer.mx": {
+        "name": "応答 MX",
+        "help": "DNS 応答 MX"
+      },
+      "dns.answer.name": {
+        "name": "名前",
+        "help": "DNS 応答名"
+      },
+      "dns.answer.ns": {
+        "name": "応答 NS",
+        "help": "DNS 応答 NS"
+      },
+      "dns.answer.nsec": {
+        "name": "応答 NSEC",
+        "help": "DNS 応答 NSEC"
+      },
+      "dns.answer.port": {
+        "name": "応答ポート",
+        "help": "DNS 応答 SRV ポート"
+      },
+      "dns.answer.priority": {
+        "name": "応答優先度",
+        "help": "DNS 応答優先度"
+      },
+      "dns.answer.ptr": {
+        "name": "応答 PTR",
+        "help": "DNS 応答 PTR"
+      },
+      "dns.answer.rrsig": {
+        "name": "応答 RRSIG",
+        "help": "DNS 応答 RRSIG"
+      },
+      "dns.answer.srv": {
+        "name": "応答 SRV",
+        "help": "DNS 応答 SRV ターゲット"
+      },
+      "dns.answer.ttl": {
+        "name": "応答 TTL",
+        "help": "DNS 応答 TTL"
+      },
+      "dns.answer.txt": {
+        "name": "応答 TXT",
+        "help": "DNS 応答 TXT"
+      },
+      "dns.answer.type": {
+        "name": "応答タイプ",
+        "help": "DNS 応答タイプ"
+      },
+      "dns.answer.weight": {
+        "name": "応答ウェイト",
+        "help": "DNS 応答 SRV ウェイト"
+      },
+      "dns.header_flags": {
+        "name": "ヘッダーフラグ",
+        "help": "DNS ヘッダーフラグ"
+      },
+      "dns.opcode": {
+        "name": "オペコード",
+        "help": "DNS ルックアップのオペコード"
+      },
+      "dns.puny": {
+        "name": "Punycode",
+        "help": "DNS ルックアップの Punycode"
+      },
+      "dns.query.class": {
+        "name": "クエリクラス",
+        "help": "DNS ルックアップのクエリクラス"
+      },
+      "dns.query.host": {
+        "name": "クエリホスト",
+        "help": "DNS クエリ名"
+      },
+      "dns.query.type": {
+        "name": "クエリタイプ",
+        "help": "DNS ルックアップのクエリタイプ"
+      },
+      "dns.status": {
+        "name": "ステータスコード",
+        "help": "DNS ルックアップのリターンコード"
+      },
+      "host.dns": {
+        "name": "ホスト",
+        "help": "DNS ルックアップのホスト名"
+      },
+      "host.dns.all": {
+        "name": "全ホスト",
+        "help": "host.dns または host.dns.nameserver の省略形"
+      },
+      "host.dns.mailserver": {
+        "name": "MX ホスト",
+        "help": "メール交換サーバーのホスト名"
+      },
+      "host.dns.nameserver": {
+        "name": "NS ホスト",
+        "help": "ネームサーバーのホスト名"
+      },
+      "host.dns.tokens": {
+        "name": "ホスト名トークン",
+        "help": "DNS ルックアップのホスト名トークン"
+      },
+      "ip.dns": {
+        "name": "IP",
+        "help": "DNS 結果の IP"
+      },
+      "ip.dns.all": {
+        "name": "全 IP",
+        "help": "ip.dns または ip.dns.nameserver の省略形"
+      },
+      "ip.dns.mailserver": {
+        "name": "MX IP",
+        "help": "メールサーバーの IP"
+      },
+      "ip.dns.nameserver": {
+        "name": "NS IP",
+        "help": "ネームサーバーの IP"
+      }
+    },
+    "strings": {
+      "dns.answer": "応答:",
+      "dns.caa": "CAA",
+      "dns.class": "クラス",
+      "dns.cname": "CNAME",
+      "dns.ds": "DS",
+      "dns.flags": "フラグ",
+      "dns.https": "HTTPS",
+      "dns.ip": "IP",
+      "dns.mx": "MX",
+      "dns.name": "名前",
+      "dns.ns": "NS",
+      "dns.nsec": "NSEC",
+      "dns.port": "ポート",
+      "dns.priority": "優先度",
+      "dns.ptr": "PTR",
+      "dns.query": "クエリ:",
+      "dns.queryTitle": "クエリ",
+      "dns.rrsig": "RRSIG",
+      "dns.srv": "SRV",
+      "dns.title": "DNS",
+      "dns.ttl": "TTL",
+      "dns.txt": "TXT",
+      "dns.type": "タイプ",
+      "dns.weight": "重み"
+    }
+  },
+  "ko": {
+    "groups": {
+      "dns": "DNS"
+    },
+    "fields": {
+      "dns.answer.caa": {
+        "name": "응답 CAA",
+        "help": "DNS 응답 CAA"
+      },
+      "dns.answer.class": {
+        "name": "응답 클래스",
+        "help": "DNS 응답 클래스"
+      },
+      "dns.answer.cname": {
+        "name": "응답 CNAME",
+        "help": "DNS 응답 CNAME"
+      },
+      "dns.answer.cnt": {
+        "name": "응답 수",
+        "help": "DNS 응답 수"
+      },
+      "dns.answer.ds": {
+        "name": "응답 DS",
+        "help": "DNS 응답 DS"
+      },
+      "dns.answer.https": {
+        "name": "응답 HTTPS",
+        "help": "DNS 응답 HTTPS"
+      },
+      "dns.answer.ip": {
+        "name": "응답 IP",
+        "help": "DNS 응답 IP"
+      },
+      "dns.answer.mx": {
+        "name": "응답 MX",
+        "help": "DNS 응답 MX"
+      },
+      "dns.answer.name": {
+        "name": "이름",
+        "help": "DNS 응답 이름"
+      },
+      "dns.answer.ns": {
+        "name": "응답 NS",
+        "help": "DNS 응답 NS"
+      },
+      "dns.answer.nsec": {
+        "name": "응답 NSEC",
+        "help": "DNS 응답 NSEC"
+      },
+      "dns.answer.port": {
+        "name": "응답 포트",
+        "help": "DNS 응답 SRV 포트"
+      },
+      "dns.answer.priority": {
+        "name": "응답 우선순위",
+        "help": "DNS 응답 우선순위"
+      },
+      "dns.answer.ptr": {
+        "name": "응답 PTR",
+        "help": "DNS 응답 PTR"
+      },
+      "dns.answer.rrsig": {
+        "name": "응답 RRSIG",
+        "help": "DNS 응답 RRSIG"
+      },
+      "dns.answer.srv": {
+        "name": "응답 SRV",
+        "help": "DNS 응답 SRV 대상"
+      },
+      "dns.answer.ttl": {
+        "name": "응답 TTL",
+        "help": "DNS 응답 TTL"
+      },
+      "dns.answer.txt": {
+        "name": "응답 TXT",
+        "help": "DNS 응답 TXT"
+      },
+      "dns.answer.type": {
+        "name": "응답 유형",
+        "help": "DNS 응답 유형"
+      },
+      "dns.answer.weight": {
+        "name": "응답 가중치",
+        "help": "DNS 응답 SRV 가중치"
+      },
+      "dns.header_flags": {
+        "name": "헤더 플래그",
+        "help": "DNS 헤더 플래그"
+      },
+      "dns.opcode": {
+        "name": "연산 코드",
+        "help": "DNS 조회 연산 코드"
+      },
+      "dns.puny": {
+        "name": "퓨니코드",
+        "help": "DNS 조회 퓨니코드(punycode)"
+      },
+      "dns.query.class": {
+        "name": "쿼리 클래스",
+        "help": "DNS 조회 쿼리 클래스"
+      },
+      "dns.query.host": {
+        "name": "쿼리 호스트",
+        "help": "DNS 쿼리 이름"
+      },
+      "dns.query.type": {
+        "name": "쿼리 유형",
+        "help": "DNS 조회 쿼리 유형"
+      },
+      "dns.status": {
+        "name": "상태 코드",
+        "help": "DNS 조회 반환 코드"
+      },
+      "host.dns": {
+        "name": "호스트",
+        "help": "DNS 조회 호스트 이름"
+      },
+      "host.dns.all": {
+        "name": "모든 호스트",
+        "help": "host.dns 또는 host.dns.nameserver의 축약형"
+      },
+      "host.dns.mailserver": {
+        "name": "MX 호스트",
+        "help": "메일 교환 서버의 호스트 이름"
+      },
+      "host.dns.nameserver": {
+        "name": "NS 호스트",
+        "help": "네임 서버의 호스트 이름"
+      },
+      "host.dns.tokens": {
+        "name": "호스트 이름 토큰",
+        "help": "DNS 조회 호스트 이름 토큰"
+      },
+      "ip.dns": {
+        "name": "IP",
+        "help": "DNS 결과의 IP"
+      },
+      "ip.dns.all": {
+        "name": "모든 IP",
+        "help": "ip.dns 또는 ip.dns.nameserver의 축약형"
+      },
+      "ip.dns.mailserver": {
+        "name": "MX IP",
+        "help": "메일 서버의 IP"
+      },
+      "ip.dns.nameserver": {
+        "name": "NS IP",
+        "help": "네임 서버의 IP"
+      }
+    },
+    "strings": {
+      "dns.answer": "응답:",
+      "dns.caa": "CAA",
+      "dns.class": "클래스",
+      "dns.cname": "CNAME",
+      "dns.ds": "DS",
+      "dns.flags": "플래그",
+      "dns.https": "HTTPS",
+      "dns.ip": "IP",
+      "dns.mx": "MX",
+      "dns.name": "이름",
+      "dns.ns": "NS",
+      "dns.nsec": "NSEC",
+      "dns.port": "포트",
+      "dns.priority": "우선순위",
+      "dns.ptr": "PTR",
+      "dns.query": "쿼리:",
+      "dns.queryTitle": "쿼리",
+      "dns.rrsig": "RRSIG",
+      "dns.srv": "SRV",
+      "dns.title": "DNS",
+      "dns.ttl": "TTL",
+      "dns.txt": "TXT",
+      "dns.type": "유형",
+      "dns.weight": "가중치"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "dns": "DNS"
+    },
+    "fields": {
+      "dns.answer.caa": {
+        "name": "CAA da resposta",
+        "help": "CAA da resposta DNS"
+      },
+      "dns.answer.class": {
+        "name": "Classe da resposta",
+        "help": "Classe da resposta DNS"
+      },
+      "dns.answer.cname": {
+        "name": "CNAME da resposta",
+        "help": "CNAME da resposta DNS"
+      },
+      "dns.answer.cnt": {
+        "name": "Contagem de respostas",
+        "help": "Quantidade de respostas DNS"
+      },
+      "dns.answer.ds": {
+        "name": "DS da resposta",
+        "help": "DS da resposta DNS"
+      },
+      "dns.answer.https": {
+        "name": "HTTPS da resposta",
+        "help": "HTTPS da resposta DNS"
+      },
+      "dns.answer.ip": {
+        "name": "IP da resposta",
+        "help": "IP da resposta DNS"
+      },
+      "dns.answer.mx": {
+        "name": "MX da resposta",
+        "help": "MX da resposta DNS"
+      },
+      "dns.answer.name": {
+        "name": "Nome",
+        "help": "Nome da resposta DNS"
+      },
+      "dns.answer.ns": {
+        "name": "NS da resposta",
+        "help": "NS da resposta DNS"
+      },
+      "dns.answer.nsec": {
+        "name": "NSEC da resposta",
+        "help": "NSEC da resposta DNS"
+      },
+      "dns.answer.port": {
+        "name": "Porta da resposta",
+        "help": "Porta SRV da resposta DNS"
+      },
+      "dns.answer.priority": {
+        "name": "Prioridade da resposta",
+        "help": "Prioridade da resposta DNS"
+      },
+      "dns.answer.ptr": {
+        "name": "PTR da resposta",
+        "help": "PTR da resposta DNS"
+      },
+      "dns.answer.rrsig": {
+        "name": "RRSIG da resposta",
+        "help": "RRSIG da resposta DNS"
+      },
+      "dns.answer.srv": {
+        "name": "SRV da resposta",
+        "help": "Alvo SRV da resposta DNS"
+      },
+      "dns.answer.ttl": {
+        "name": "TTL da resposta",
+        "help": "TTL da resposta DNS"
+      },
+      "dns.answer.txt": {
+        "name": "TXT da resposta",
+        "help": "TXT da resposta DNS"
+      },
+      "dns.answer.type": {
+        "name": "Tipo da resposta",
+        "help": "Tipo da resposta DNS"
+      },
+      "dns.answer.weight": {
+        "name": "Peso da resposta",
+        "help": "Peso SRV da resposta DNS"
+      },
+      "dns.header_flags": {
+        "name": "Flags do cabeçalho",
+        "help": "Flags do cabeçalho DNS"
+      },
+      "dns.opcode": {
+        "name": "Opcode",
+        "help": "Opcode da consulta DNS"
+      },
+      "dns.puny": {
+        "name": "Puny",
+        "help": "Punycode da consulta DNS"
+      },
+      "dns.query.class": {
+        "name": "Classe da consulta",
+        "help": "Classe da consulta DNS"
+      },
+      "dns.query.host": {
+        "name": "Host da consulta",
+        "help": "Nome da consulta DNS"
+      },
+      "dns.query.type": {
+        "name": "Tipo da consulta",
+        "help": "Tipo da consulta DNS"
+      },
+      "dns.status": {
+        "name": "Código de status",
+        "help": "Código de retorno da consulta DNS"
+      },
+      "host.dns": {
+        "name": "Host",
+        "help": "Hostname da consulta DNS"
+      },
+      "host.dns.all": {
+        "name": "Todos os hosts",
+        "help": "Atalho para host.dns ou host.dns.nameserver"
+      },
+      "host.dns.mailserver": {
+        "name": "Host MX",
+        "help": "Hostnames dos servidores de troca de e-mail (Mail Exchange)"
+      },
+      "host.dns.nameserver": {
+        "name": "Host NS",
+        "help": "Hostnames dos servidores de nomes"
+      },
+      "host.dns.tokens": {
+        "name": "Tokens do hostname",
+        "help": "Tokens do hostname da consulta DNS"
+      },
+      "ip.dns": {
+        "name": "IP",
+        "help": "IP do resultado DNS"
+      },
+      "ip.dns.all": {
+        "name": "Todos os IPs",
+        "help": "Atalho para ip.dns ou ip.dns.nameserver"
+      },
+      "ip.dns.mailserver": {
+        "name": "IP MX",
+        "help": "IPs dos servidores de e-mail"
+      },
+      "ip.dns.nameserver": {
+        "name": "IP NS",
+        "help": "IPs dos servidores de nomes"
+      }
+    },
+    "strings": {
+      "dns.answer": "Resposta:",
+      "dns.caa": "CAA",
+      "dns.class": "Classe",
+      "dns.cname": "CNAME",
+      "dns.ds": "DS",
+      "dns.flags": "Flags",
+      "dns.https": "HTTPS",
+      "dns.ip": "IP",
+      "dns.mx": "MX",
+      "dns.name": "Nome",
+      "dns.ns": "NS",
+      "dns.nsec": "NSEC",
+      "dns.port": "Porta",
+      "dns.priority": "Prioridade",
+      "dns.ptr": "PTR",
+      "dns.query": "Consulta:",
+      "dns.queryTitle": "Consulta",
+      "dns.rrsig": "RRSIG",
+      "dns.srv": "SRV",
+      "dns.title": "DNS",
+      "dns.ttl": "TTL",
+      "dns.txt": "TXT",
+      "dns.type": "Tipo",
+      "dns.weight": "Peso"
+    }
+  },
+  "zh": {
+    "groups": {
+      "dns": "DNS"
+    },
+    "fields": {
+      "dns.answer.caa": {
+        "name": "应答 CAA",
+        "help": "DNS 应答 CAA"
+      },
+      "dns.answer.class": {
+        "name": "应答类别",
+        "help": "DNS 应答类别"
+      },
+      "dns.answer.cname": {
+        "name": "应答 CNAME",
+        "help": "DNS 应答 CNAME"
+      },
+      "dns.answer.cnt": {
+        "name": "应答计数",
+        "help": "DNS 应答数量"
+      },
+      "dns.answer.ds": {
+        "name": "应答 DS",
+        "help": "DNS 应答 DS"
+      },
+      "dns.answer.https": {
+        "name": "应答 HTTPS",
+        "help": "DNS 应答 HTTPS"
+      },
+      "dns.answer.ip": {
+        "name": "应答 IP",
+        "help": "DNS 应答 IP"
+      },
+      "dns.answer.mx": {
+        "name": "应答 MX",
+        "help": "DNS 应答 MX"
+      },
+      "dns.answer.name": {
+        "name": "名称",
+        "help": "DNS 应答名称"
+      },
+      "dns.answer.ns": {
+        "name": "应答 NS",
+        "help": "DNS 应答 NS"
+      },
+      "dns.answer.nsec": {
+        "name": "应答 NSEC",
+        "help": "DNS 应答 NSEC"
+      },
+      "dns.answer.port": {
+        "name": "应答端口",
+        "help": "DNS 应答 SRV 端口"
+      },
+      "dns.answer.priority": {
+        "name": "应答优先级",
+        "help": "DNS 应答优先级"
+      },
+      "dns.answer.ptr": {
+        "name": "应答 PTR",
+        "help": "DNS 应答 PTR"
+      },
+      "dns.answer.rrsig": {
+        "name": "应答 RRSIG",
+        "help": "DNS 应答 RRSIG"
+      },
+      "dns.answer.srv": {
+        "name": "应答 SRV",
+        "help": "DNS 应答 SRV 目标"
+      },
+      "dns.answer.ttl": {
+        "name": "应答 TTL",
+        "help": "DNS 应答 TTL"
+      },
+      "dns.answer.txt": {
+        "name": "应答 TXT",
+        "help": "DNS 应答 TXT"
+      },
+      "dns.answer.type": {
+        "name": "应答类型",
+        "help": "DNS 应答类型"
+      },
+      "dns.answer.weight": {
+        "name": "应答权重",
+        "help": "DNS 应答 SRV 权重"
+      },
+      "dns.header_flags": {
+        "name": "标头标志",
+        "help": "DNS 标头标志"
+      },
+      "dns.opcode": {
+        "name": "操作码",
+        "help": "DNS 查询操作码"
+      },
+      "dns.puny": {
+        "name": "Punycode",
+        "help": "DNS 查询 punycode"
+      },
+      "dns.query.class": {
+        "name": "查询类别",
+        "help": "DNS 查询类别"
+      },
+      "dns.query.host": {
+        "name": "查询主机",
+        "help": "DNS 查询名称"
+      },
+      "dns.query.type": {
+        "name": "查询类型",
+        "help": "DNS 查询类型"
+      },
+      "dns.status": {
+        "name": "状态码",
+        "help": "DNS 查询返回码"
+      },
+      "host.dns": {
+        "name": "主机",
+        "help": "DNS 查询主机名"
+      },
+      "host.dns.all": {
+        "name": "所有主机",
+        "help": "host.dns 或 host.dns.nameserver 的简写"
+      },
+      "host.dns.mailserver": {
+        "name": "MX 主机",
+        "help": "邮件交换服务器的主机名"
+      },
+      "host.dns.nameserver": {
+        "name": "NS 主机",
+        "help": "域名服务器的主机名"
+      },
+      "host.dns.tokens": {
+        "name": "主机名分词",
+        "help": "DNS 查询主机名分词"
+      },
+      "ip.dns": {
+        "name": "IP",
+        "help": "DNS 结果中的 IP"
+      },
+      "ip.dns.all": {
+        "name": "所有 IP",
+        "help": "ip.dns 或 ip.dns.nameserver 的简写"
+      },
+      "ip.dns.mailserver": {
+        "name": "MX IP",
+        "help": "邮件服务器的 IP"
+      },
+      "ip.dns.nameserver": {
+        "name": "NS IP",
+        "help": "域名服务器的 IP"
+      }
+    },
+    "strings": {
+      "dns.answer": "应答：",
+      "dns.caa": "CAA",
+      "dns.class": "类",
+      "dns.cname": "CNAME",
+      "dns.ds": "DS",
+      "dns.flags": "标志",
+      "dns.https": "HTTPS",
+      "dns.ip": "IP",
+      "dns.mx": "MX",
+      "dns.name": "名称",
+      "dns.ns": "NS",
+      "dns.nsec": "NSEC",
+      "dns.port": "端口",
+      "dns.priority": "优先级",
+      "dns.ptr": "PTR",
+      "dns.query": "查询：",
+      "dns.queryTitle": "查询",
+      "dns.rrsig": "RRSIG",
+      "dns.srv": "SRV",
+      "dns.title": "DNS",
+      "dns.ttl": "TTL",
+      "dns.txt": "TXT",
+      "dns.type": "类型",
+      "dns.weight": "权重"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "dns": "DNSay"
+    },
+    "fields": {
+      "dns.answer.caa": {
+        "name": "Answerway AAcay",
+        "help": "DNSay Answerway AAcay"
+      },
+      "dns.answer.class": {
+        "name": "Answerway Assclay",
+        "help": "DNSay Answerway Assclay"
+      },
+      "dns.answer.cname": {
+        "name": "Answerway AMEcnay",
+        "help": "DNSay Answerway AMEcnay"
+      },
+      "dns.answer.cnt": {
+        "name": "Answersway Ntcay",
+        "help": "Ountcay ofway DNSay Answersway"
+      },
+      "dns.answer.ds": {
+        "name": "Answerway DSay",
+        "help": "DNSay Answerway DSay"
+      },
+      "dns.answer.https": {
+        "name": "Answerway HTTPSay",
+        "help": "DNSay Answerway HTTPSay"
+      },
+      "dns.answer.ip": {
+        "name": "Answerway IPway",
+        "help": "DNSay Answerway IPway"
+      },
+      "dns.answer.mx": {
+        "name": "Answerway MXay",
+        "help": "DNSay Answerway MXay"
+      },
+      "dns.answer.name": {
+        "name": "Amenay",
+        "help": "DNSay Answerway Amenay"
+      },
+      "dns.answer.ns": {
+        "name": "Answerway NSay",
+        "help": "DNSay Answerway NSay"
+      },
+      "dns.answer.nsec": {
+        "name": "Answerway ECnsay",
+        "help": "DNSay Answerway ECnsay"
+      },
+      "dns.answer.port": {
+        "name": "Answerway Ortpay",
+        "help": "DNSay Answerway SRVay Ortpay"
+      },
+      "dns.answer.priority": {
+        "name": "Answerway Ioritypray",
+        "help": "DNSay Answerway Ioritypray"
+      },
+      "dns.answer.ptr": {
+        "name": "Answerway PTRay",
+        "help": "DNSay Answerway PTRay"
+      },
+      "dns.answer.rrsig": {
+        "name": "Answerway IGrrsay",
+        "help": "DNSay Answerway IGrrsay"
+      },
+      "dns.answer.srv": {
+        "name": "Answerway SRVay",
+        "help": "DNSay Answerway SRVay Argettay"
+      },
+      "dns.answer.ttl": {
+        "name": "Answerway TTLay",
+        "help": "DNSay Answerway TTLay"
+      },
+      "dns.answer.txt": {
+        "name": "Answerway TXTay",
+        "help": "DNSay Answerway TXTay"
+      },
+      "dns.answer.type": {
+        "name": "Answerway Etypay",
+        "help": "DNSay Answerway Etypay"
+      },
+      "dns.answer.weight": {
+        "name": "Answerway Eightway",
+        "help": "DNSay Answerway SRVay Eightway"
+      },
+      "dns.header_flags": {
+        "name": "Eaderhay Agsflay",
+        "help": "DNSay Eaderhay Agsflay"
+      },
+      "dns.opcode": {
+        "name": "Opway Odecay",
+        "help": "DNSay ookuplay opway odecay"
+      },
+      "dns.puny": {
+        "name": "Unypay",
+        "help": "DNSay ookuplay unycodepay"
+      },
+      "dns.query.class": {
+        "name": "Ueryqay Assclay",
+        "help": "DNSay ookuplay ueryqay assclay"
+      },
+      "dns.query.host": {
+        "name": "Ueryqay Osthay",
+        "help": "DNSay Ueryqay Amenay"
+      },
+      "dns.query.type": {
+        "name": "Ueryqay Etypay",
+        "help": "DNSay ookuplay ueryqay etypay"
+      },
+      "dns.status": {
+        "name": "Atusstay Odecay",
+        "help": "DNSay ookuplay eturnray odecay"
+      },
+      "host.dns": {
+        "name": "Osthay",
+        "help": "DNSay ookuplay ostnamehay"
+      },
+      "host.dns.all": {
+        "name": "Allway Osthay",
+        "help": "Orthandshay orfay osthay.dnsay orway osthay.dnsay.ameservernay"
+      },
+      "host.dns.mailserver": {
+        "name": "MXay Osthay",
+        "help": "Ostnameshay orfay Ailmay Exchangeway Erversay"
+      },
+      "host.dns.nameserver": {
+        "name": "NSay Osthay",
+        "help": "Ostnameshay orfay Amenay Erversay"
+      },
+      "host.dns.tokens": {
+        "name": "Ostnamehay Okenstay",
+        "help": "DNSay ookuplay ostnamehay okenstay"
+      },
+      "ip.dns": {
+        "name": "IPway",
+        "help": "IPway omfray DNSay esultray"
+      },
+      "ip.dns.all": {
+        "name": "Allway IPway",
+        "help": "Orthandshay orfay ipway.dnsay orway ipway.dnsay.ameservernay"
+      },
+      "ip.dns.mailserver": {
+        "name": "MXay IPway",
+        "help": "IPsway orfay ailserversmay"
+      },
+      "ip.dns.nameserver": {
+        "name": "NSay IPway",
+        "help": "IPsway orfay ameserversnay"
+      }
+    },
+    "strings": {
+      "dns.answer": "Answerway:",
+      "dns.caa": "CAAway",
+      "dns.class": "Assclay",
+      "dns.cname": "CNAMEway",
+      "dns.ds": "DSway",
+      "dns.flags": "Agsflay",
+      "dns.https": "HTTPSway",
+      "dns.ip": "IPway",
+      "dns.mx": "MXway",
+      "dns.name": "Amenay",
+      "dns.ns": "NSway",
+      "dns.nsec": "NSECway",
+      "dns.port": "Ortpay",
+      "dns.priority": "Ioritypray",
+      "dns.ptr": "PTRway",
+      "dns.query": "Ueryqay:",
+      "dns.queryTitle": "Ueryqay",
+      "dns.rrsig": "RRSIGway",
+      "dns.srv": "SRVway",
+      "dns.title": "DNSay",
+      "dns.ttl": "TTLway",
+      "dns.txt": "TXTway",
+      "dns.type": "Ypetay",
+      "dns.weight": "Eightway"
+    }
+  }
+}

@@ -1,0 +1,294 @@
+{
+  "en": {
+    "groups": {
+      "mms": "MMS"
+    },
+    "fields": {
+      "mms.domain": {
+        "name": "Domain"
+      },
+      "mms.invokeId": {
+        "name": "Invoke ID"
+      },
+      "mms.item": {
+        "name": "Item"
+      },
+      "mms.pduType": {
+        "name": "PDU Type"
+      },
+      "mms.service": {
+        "name": "Service"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "mms": "MMS"
+    },
+    "fields": {
+      "mms.domain": {
+        "name": "Domäne",
+        "help": "MMS-Domänen-IDs domänenspezifischer Objektnamen, das logische Gerät in IEC 61850"
+      },
+      "mms.invokeId": {
+        "name": "Invoke-ID",
+        "help": "Invoke-IDs bestätigter MMS-Dienste, die eine Anfrage ihrer Antwort zuordnen"
+      },
+      "mms.item": {
+        "name": "Element",
+        "help": "MMS-Objekt- und Variablennamen, einschließlich des TASE2_Version-Objekts, das ICCP kennzeichnet"
+      },
+      "mms.pduType": {
+        "name": "PDU-Typ",
+        "help": "MMS-PDU-Typen (confirmed-request, confirmed-response, unconfirmed, initiate-request usw.)"
+      },
+      "mms.service": {
+        "name": "Dienst",
+        "help": "MMS-Dienste (read, write, getNameList, informationReport usw.)"
+      }
+    },
+    "strings": {
+      "mms.title": "MMS"
+    }
+  },
+  "es": {
+    "groups": {
+      "mms": "MMS"
+    },
+    "fields": {
+      "mms.domain": {
+        "name": "Dominio",
+        "help": "IDs de dominio MMS de los nombres de objetos específicos de dominio, el dispositivo lógico en IEC 61850"
+      },
+      "mms.invokeId": {
+        "name": "ID de invocación",
+        "help": "IDs de invocación de servicios confirmados de MMS, que emparejan una solicitud con su respuesta"
+      },
+      "mms.item": {
+        "name": "Elemento",
+        "help": "Nombres de objetos y variables MMS, incluido el objeto TASE2_Version que identifica ICCP"
+      },
+      "mms.pduType": {
+        "name": "Tipo de PDU",
+        "help": "Tipos de PDU de MMS (confirmed-request, confirmed-response, unconfirmed, initiate-request, etc.)"
+      },
+      "mms.service": {
+        "name": "Servicio",
+        "help": "Servicios MMS (read, write, getNameList, informationReport, etc.)"
+      }
+    },
+    "strings": {
+      "mms.title": "MMS"
+    }
+  },
+  "et": {
+    "groups": {
+      "mms": "MMS"
+    },
+    "fields": {
+      "mms.domain": {
+        "name": "Domeen",
+        "help": "Domeenipõhiste objektinimede MMS domeeni ID-d, loogiline seade IEC 61850-s"
+      },
+      "mms.invokeId": {
+        "name": "Väljakutse ID",
+        "help": "MMS kinnitatud teenuste väljakutse ID-d, mis seovad päringu selle vastusega"
+      },
+      "mms.item": {
+        "name": "Element",
+        "help": "MMS objektide ja muutujate nimed, sh TASE2_Version objekt, mis tähistab ICCP-d"
+      },
+      "mms.pduType": {
+        "name": "PDU tüüp",
+        "help": "MMS PDU tüübid (confirmed-request, confirmed-response, unconfirmed, initiate-request jne)"
+      },
+      "mms.service": {
+        "name": "Teenus",
+        "help": "MMS teenused (read, write, getNameList, informationReport jne)"
+      }
+    },
+    "strings": {
+      "mms.title": "MMS"
+    }
+  },
+  "fr": {
+    "groups": {
+      "mms": "MMS"
+    },
+    "fields": {
+      "mms.domain": {
+        "name": "Domaine",
+        "help": "ID de domaine MMS des noms d'objets spécifiques à un domaine, le périphérique logique dans IEC 61850"
+      },
+      "mms.invokeId": {
+        "name": "ID d'invocation",
+        "help": "ID d'invocation de service confirmé MMS, qui associent une requête à sa réponse"
+      },
+      "mms.item": {
+        "name": "Élément",
+        "help": "Noms d'objets et de variables MMS, y compris l'objet TASE2_Version qui signale ICCP"
+      },
+      "mms.pduType": {
+        "name": "Type de PDU",
+        "help": "Types de PDU MMS (confirmed-request, confirmed-response, unconfirmed, initiate-request, etc.)"
+      },
+      "mms.service": {
+        "name": "Service",
+        "help": "Services MMS (read, write, getNameList, informationReport, etc.)"
+      }
+    },
+    "strings": {
+      "mms.title": "MMS"
+    }
+  },
+  "ja": {
+    "groups": {
+      "mms": "MMS"
+    },
+    "fields": {
+      "mms.domain": {
+        "name": "ドメイン",
+        "help": "ドメイン固有オブジェクト名の MMS ドメイン ID（IEC 61850 の論理デバイス）"
+      },
+      "mms.invokeId": {
+        "name": "Invoke ID",
+        "help": "MMS 確認型サービスの Invoke ID（リクエストとその応答を対応付ける）"
+      },
+      "mms.item": {
+        "name": "アイテム",
+        "help": "MMS オブジェクト名および変数名（ICCP を示す TASE2_Version オブジェクトを含む）"
+      },
+      "mms.pduType": {
+        "name": "PDU タイプ",
+        "help": "MMS PDU タイプ（confirmed-request、confirmed-response、unconfirmed、initiate-request など）"
+      },
+      "mms.service": {
+        "name": "サービス",
+        "help": "MMS サービス（read、write、getNameList、informationReport など）"
+      }
+    },
+    "strings": {
+      "mms.title": "MMS"
+    }
+  },
+  "ko": {
+    "groups": {
+      "mms": "MMS"
+    },
+    "fields": {
+      "mms.domain": {
+        "name": "도메인",
+        "help": "도메인별 객체 이름의 MMS 도메인 ID (IEC 61850의 논리 장치)"
+      },
+      "mms.invokeId": {
+        "name": "호출 ID",
+        "help": "요청과 응답을 짝짓는 MMS 확인형 서비스 호출 ID"
+      },
+      "mms.item": {
+        "name": "항목",
+        "help": "ICCP를 나타내는 TASE2_Version 객체를 포함한 MMS 객체 및 변수 이름"
+      },
+      "mms.pduType": {
+        "name": "PDU 유형",
+        "help": "MMS PDU 유형 (confirmed-request, confirmed-response, unconfirmed, initiate-request 등)"
+      },
+      "mms.service": {
+        "name": "서비스",
+        "help": "MMS 서비스 (read, write, getNameList, informationReport 등)"
+      }
+    },
+    "strings": {
+      "mms.title": "MMS"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "mms": "MMS"
+    },
+    "fields": {
+      "mms.domain": {
+        "name": "Domínio",
+        "help": "IDs de domínio MMS de nomes de objetos específicos de domínio, o dispositivo lógico no IEC 61850"
+      },
+      "mms.invokeId": {
+        "name": "ID de invocação",
+        "help": "IDs de invocação de serviços confirmados MMS, que associam uma solicitação à sua resposta"
+      },
+      "mms.item": {
+        "name": "Item",
+        "help": "Nomes de objetos e variáveis MMS, incluindo o objeto TASE2_Version que indica ICCP"
+      },
+      "mms.pduType": {
+        "name": "Tipo de PDU",
+        "help": "Tipos de PDU MMS (confirmed-request, confirmed-response, unconfirmed, initiate-request, etc)"
+      },
+      "mms.service": {
+        "name": "Serviço",
+        "help": "Serviços MMS (read, write, getNameList, informationReport, etc)"
+      }
+    },
+    "strings": {
+      "mms.title": "MMS"
+    }
+  },
+  "zh": {
+    "groups": {
+      "mms": "MMS"
+    },
+    "fields": {
+      "mms.domain": {
+        "name": "域",
+        "help": "域特定对象名称的 MMS 域 ID，即 IEC 61850 中的逻辑设备"
+      },
+      "mms.invokeId": {
+        "name": "调用 ID",
+        "help": "MMS 确认服务调用 ID，用于将请求与其响应配对"
+      },
+      "mms.item": {
+        "name": "项",
+        "help": "MMS 对象和变量名称，包括标识 ICCP 的 TASE2_Version 对象"
+      },
+      "mms.pduType": {
+        "name": "PDU 类型",
+        "help": "MMS PDU 类型（confirmed-request、confirmed-response、unconfirmed、initiate-request 等）"
+      },
+      "mms.service": {
+        "name": "服务",
+        "help": "MMS 服务（read、write、getNameList、informationReport 等）"
+      }
+    },
+    "strings": {
+      "mms.title": "MMS"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "mms": "MMSay"
+    },
+    "fields": {
+      "mms.domain": {
+        "name": "Omainday",
+        "help": "MMSay omainday idsway ofway omainday ecificspay objectway amesnay, ethay ogicallay eviceday inway IECway 61850"
+      },
+      "mms.invokeId": {
+        "name": "Invokeway IDway",
+        "help": "MMSay onfirmedcay ervicesay invokeway idsway, ichwhay airpay away equestray ithway itsway esponseray"
+      },
+      "mms.item": {
+        "name": "Itemway",
+        "help": "MMSay objectway andway ariablevay amesnay, includingway ethay ASEtay2_Ersionvay objectway atthay arksmay ICCPway"
+      },
+      "mms.pduType": {
+        "name": "Upday Etypay",
+        "help": "MMSay Upday estypay (onfirmedcay-equestray, onfirmedcay-esponseray, unconfirmedway, initiateway-equestray, etcway)"
+      },
+      "mms.service": {
+        "name": "Ervicesay",
+        "help": "MMSay ervicessay (eadray, itewray, etNameListgay, informationReportway, etcway)"
+      }
+    },
+    "strings": {
+      "mms.title": "MMSay"
+    }
+  }
+}

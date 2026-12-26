@@ -10,6 +10,7 @@ const ArkimeConfig = require('../../../common/arkimeConfig');
 
 class MaxmindIntegration extends Integration {
   name = 'Maxmind';
+  icon = 'integrations/maxmind/icon.png';
   cacheable = false;
   itypes = {
     ip: 'fetchIp'
@@ -85,7 +86,7 @@ class MaxmindIntegration extends Integration {
 
       return result;
     } catch (err) {
-      console.log(this.name, ip, err);
+      this.logError(ip, err);
       return undefined;
     }
   }

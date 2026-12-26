@@ -1,5 +1,5 @@
 if (session.bacnet)
-  div.sessionDetailMeta.bold BACnet
+  +sectionTitle("bacnet.title", "BACnet")
   dl.sessionDetailMeta
     +arrayList(session.bacnet, "function", "Function", "bacnet.function")
     +arrayList(session.bacnet, "apduType", "APDU Type", "bacnet.apdu-type")

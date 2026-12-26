@@ -57,6 +57,10 @@
       "/"
      ],
      "pathCnt" : 1,
+     "requestBodyLen" : [
+      0
+     ],
+     "requestBodyLenCnt" : 1,
      "requestHeader" : [
       "accept",
       "host",
@@ -70,6 +74,10 @@
       "*/*"
      ],
      "requestHeaderValueCnt" : 1,
+     "responseBodyLen" : [
+      5039
+     ],
+     "responseBodyLenCnt" : 1,
      "responseHeader" : [
       "accept-ranges",
       "connection",
@@ -104,6 +112,10 @@
       "a5bae43656eb0c0c5db924a1764dd4631f58d3f0d2145333589521ea1d514ba5"
      ],
      "sha256Cnt" : 1,
+     "statusMsg" : [
+      "Forbidden"
+     ],
+     "statusMsgCnt" : 1,
      "statuscode" : [
       403
      ],
@@ -172,6 +184,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 5237

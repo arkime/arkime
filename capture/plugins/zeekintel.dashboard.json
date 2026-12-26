@@ -1,0 +1,336 @@
+{
+  "name": "Zeek Intel",
+  "description": "Sessions that matched a Zeek Intel framework indicator (zeekintel plugin): indicators, types, sources and the hosts involved",
+  "requires": [
+    "zeekintel.indicator"
+  ],
+  "data": {
+    "version": 1,
+    "folder": "Analysis",
+    "colorScheme": "rainbow",
+    "expression": "zeekintel.indicator == EXISTS!",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "zeekintel.type",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "Intel hits by indicator type"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Sessions with intel hits"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Indicators",
+        "metricType": "zeekintel.indicator",
+        "metricAgg": "cardinality"
+      },
+      {
+        "id": "w4",
+        "field": "zeekintel.indicator",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Indicators"
+      },
+      {
+        "id": "w5",
+        "field": "zeekintel.type",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Indicator types"
+      },
+      {
+        "id": "w6",
+        "field": "zeekintel.source",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "orientation": "horizontal",
+        "title": "Intel sources"
+      },
+      {
+        "id": "w7",
+        "field": "zeekintel.indicator",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Top indicators"
+      },
+      {
+        "id": "w8",
+        "field": "zeekintel.where",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Where seen"
+      },
+      {
+        "id": "w9",
+        "field": "zeekintel.desc",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Descriptions"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Hosts with intel hits"
+      },
+      {
+        "id": "w11",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Intel destinations"
+      },
+      {
+        "id": "w12",
+        "field": "zeekintel.url",
+        "viewMode": "table",
+        "width": 4,
+        "height": 2,
+        "length": 20,
+        "title": "Intel URLs"
+      },
+      {
+        "id": "w13",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "ip.dst"
+        ],
+        "viewMode": "tree",
+        "width": 4,
+        "height": 3,
+        "length": 500,
+        "treeDepth": 3,
+        "title": "Intel tree: hosts to what they reached (click a host to re-root)"
+      },
+      {
+        "id": "w14",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "port.dst",
+          "zeekintel.indicator",
+          "zeekintel.type",
+          "zeekintel.source",
+          "zeekintel.desc"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "Zeek Intel": "Zeek Intel",
+      "Sessions that matched a Zeek Intel framework indicator (zeekintel plugin): indicators, types, sources and the hosts involved": "Sitzungen mit Treffer auf einen Indikator des Zeek-Intel-Frameworks (Plugin zeekintel): Indikatoren, Typen, Quellen und beteiligte Hosts",
+      "Analysis": "Analyse",
+      "Intel hits by indicator type": "Intel-Treffer nach Indikatortyp",
+      "Sessions with intel hits": "Sitzungen mit Intel-Treffern",
+      "Indicators": "Indikatoren",
+      "Indicator types": "Indikatortypen",
+      "Intel sources": "Intel-Quellen",
+      "Top indicators": "Top-Indikatoren",
+      "Where seen": "Wo gesehen",
+      "Descriptions": "Beschreibungen",
+      "Hosts with intel hits": "Hosts mit Intel-Treffern",
+      "Intel destinations": "Intel-Ziele",
+      "Intel URLs": "Intel-URLs",
+      "Intel tree: hosts to what they reached (click a host to re-root)": "Intel-Baum: Hosts zu dem, was sie erreicht haben (Host anklicken, um ihn zur Wurzel zu machen)"
+    },
+    "es": {
+      "Zeek Intel": "Zeek Intel",
+      "Sessions that matched a Zeek Intel framework indicator (zeekintel plugin): indicators, types, sources and the hosts involved": "Sesiones que coincidieron con un indicador del framework Intel de Zeek (plugin zeekintel): indicadores, tipos, fuentes y los hosts involucrados",
+      "Analysis": "Análisis",
+      "Intel hits by indicator type": "Coincidencias de Intel por tipo de indicador",
+      "Sessions with intel hits": "Sesiones con coincidencias de Intel",
+      "Indicators": "Indicadores",
+      "Indicator types": "Tipos de indicador",
+      "Intel sources": "Fuentes de Intel",
+      "Top indicators": "Principales indicadores",
+      "Where seen": "Dónde se vio",
+      "Descriptions": "Descripciones",
+      "Hosts with intel hits": "Hosts con coincidencias de Intel",
+      "Intel destinations": "Destinos de Intel",
+      "Intel URLs": "URLs de Intel",
+      "Intel tree: hosts to what they reached (click a host to re-root)": "Árbol de Intel: hosts y lo que alcanzaron (haz clic en un host para cambiar la raíz)"
+    },
+    "et": {
+      "Zeek Intel": "Zeek Intel",
+      "Sessions that matched a Zeek Intel framework indicator (zeekintel plugin): indicators, types, sources and the hosts involved": "Zeek Inteli raamistiku indikaatoriga sobinud seansid (zeekintel plugin): indikaatorid, tüübid, allikad ja seotud hostid",
+      "Analysis": "Analüüs",
+      "Intel hits by indicator type": "Luuretabamused indikaatori tüübi järgi",
+      "Sessions with intel hits": "Luuretabamustega seansid",
+      "Indicators": "Indikaatorid",
+      "Indicator types": "Indikaatorite tüübid",
+      "Intel sources": "Luureallikad",
+      "Top indicators": "Peamised indikaatorid",
+      "Where seen": "Kus nähtud",
+      "Descriptions": "Kirjeldused",
+      "Hosts with intel hits": "Luuretabamustega hostid",
+      "Intel destinations": "Luure sihtkohad",
+      "Intel URLs": "Luure URL-id",
+      "Intel tree: hosts to what they reached (click a host to re-root)": "Luurepuu: hostid ja kuhu nad jõudsid (juure muutmiseks klõpsa hostil)"
+    },
+    "fr": {
+      "Zeek Intel": "Zeek Intel",
+      "Sessions that matched a Zeek Intel framework indicator (zeekintel plugin): indicators, types, sources and the hosts involved": "Sessions correspondant à un indicateur du framework Zeek Intel (plugin zeekintel) : indicateurs, types, sources et hôtes impliqués",
+      "Analysis": "Analyse",
+      "Intel hits by indicator type": "Correspondances intel par type d'indicateur",
+      "Sessions with intel hits": "Sessions avec correspondances intel",
+      "Indicators": "Indicateurs",
+      "Indicator types": "Types d'indicateur",
+      "Intel sources": "Sources intel",
+      "Top indicators": "Principaux indicateurs",
+      "Where seen": "Où observé",
+      "Descriptions": "Descriptions",
+      "Hosts with intel hits": "Hôtes avec correspondances intel",
+      "Intel destinations": "Destinations intel",
+      "Intel URLs": "URL intel",
+      "Intel tree: hosts to what they reached (click a host to re-root)": "Arbre intel : des hôtes vers ce qu'ils ont atteint (cliquez sur un hôte pour en faire la racine)"
+    },
+    "ja": {
+      "Zeek Intel": "Zeek Intel",
+      "Sessions that matched a Zeek Intel framework indicator (zeekintel plugin): indicators, types, sources and the hosts involved": "Zeek Intel フレームワークのインジケーターに一致したセッション (zeekintel プラグイン): インジケーター、タイプ、ソース、関与したホスト",
+      "Analysis": "分析",
+      "Intel hits by indicator type": "インジケータータイプ別 Intel ヒット",
+      "Sessions with intel hits": "Intel ヒットのあるセッション",
+      "Indicators": "インジケーター",
+      "Indicator types": "インジケータータイプ",
+      "Intel sources": "Intel ソース",
+      "Top indicators": "上位インジケーター",
+      "Where seen": "検出場所",
+      "Descriptions": "説明",
+      "Hosts with intel hits": "Intel ヒットのあるホスト",
+      "Intel destinations": "Intel 宛先",
+      "Intel URLs": "Intel URL",
+      "Intel tree: hosts to what they reached (click a host to re-root)": "Intel ツリー: ホストから接続先へ (ホストをクリックでルート変更)"
+    },
+    "ko": {
+      "Zeek Intel": "Zeek Intel",
+      "Sessions that matched a Zeek Intel framework indicator (zeekintel plugin): indicators, types, sources and the hosts involved": "Zeek Intel 프레임워크 지표와 일치한 세션 (zeekintel 플러그인): 지표, 유형, 소스 및 관련 호스트",
+      "Analysis": "분석",
+      "Intel hits by indicator type": "지표 유형별 Intel 일치",
+      "Sessions with intel hits": "Intel 일치 세션",
+      "Indicators": "지표",
+      "Indicator types": "지표 유형",
+      "Intel sources": "Intel 소스",
+      "Top indicators": "상위 지표",
+      "Where seen": "관찰 위치",
+      "Descriptions": "설명",
+      "Hosts with intel hits": "Intel 일치 호스트",
+      "Intel destinations": "Intel 목적지",
+      "Intel URLs": "Intel URL",
+      "Intel tree: hosts to what they reached (click a host to re-root)": "Intel 트리: 호스트와 접속 대상 (호스트를 클릭해 루트 변경)"
+    },
+    "pt-BR": {
+      "Zeek Intel": "Zeek Intel",
+      "Sessions that matched a Zeek Intel framework indicator (zeekintel plugin): indicators, types, sources and the hosts involved": "Sessões que corresponderam a um indicador do framework Zeek Intel (plugin zeekintel): indicadores, tipos, fontes e os hosts envolvidos",
+      "Analysis": "Análise",
+      "Intel hits by indicator type": "Ocorrências de intel por tipo de indicador",
+      "Sessions with intel hits": "Sessões com ocorrências de intel",
+      "Indicators": "Indicadores",
+      "Indicator types": "Tipos de indicador",
+      "Intel sources": "Fontes de intel",
+      "Top indicators": "Principais indicadores",
+      "Where seen": "Onde foi visto",
+      "Descriptions": "Descrições",
+      "Hosts with intel hits": "Hosts com ocorrências de intel",
+      "Intel destinations": "Destinos de intel",
+      "Intel URLs": "URLs de intel",
+      "Intel tree: hosts to what they reached (click a host to re-root)": "Árvore de intel: hosts e o que acessaram (clique em um host para torná-lo a raiz)"
+    },
+    "zh": {
+      "Zeek Intel": "Zeek Intel",
+      "Sessions that matched a Zeek Intel framework indicator (zeekintel plugin): indicators, types, sources and the hosts involved": "匹配 Zeek Intel 框架指标的会话（zeekintel 插件）：指标、类型、来源和相关主机",
+      "Analysis": "分析",
+      "Intel hits by indicator type": "按指标类型的情报命中",
+      "Sessions with intel hits": "含情报命中的会话",
+      "Indicators": "指标",
+      "Indicator types": "指标类型",
+      "Intel sources": "情报来源",
+      "Top indicators": "热门指标",
+      "Where seen": "发现位置",
+      "Descriptions": "描述",
+      "Hosts with intel hits": "含情报命中的主机",
+      "Intel destinations": "情报目标",
+      "Intel URLs": "情报 URL",
+      "Intel tree: hosts to what they reached (click a host to re-root)": "情报树：主机到其访问的目标（点击主机可重设根节点）"
+    },
+    "x-pl": {
+      "Zeek Intel": "Eekzay Intelway",
+      "Sessions that matched a Zeek Intel framework indicator (zeekintel plugin): indicators, types, sources and the hosts involved": "Essionssay atthay atchedmay away Eekzay Intelway ameworkfray indicatorway (eekintelzay uginplay): indicatorsway, estypay, ourcessay andway ethay ostshay involvedway",
+      "Analysis": "Analysisway",
+      "Intel hits by indicator type": "Intelway itshay byay indicatorway etypay",
+      "Sessions with intel hits": "Essionssay ithway intelway itshay",
+      "Indicators": "Indicatorsway",
+      "Indicator types": "Indicatorway estypay",
+      "Intel sources": "Intelway ourcessay",
+      "Top indicators": "Optay indicatorsway",
+      "Where seen": "Erewhay eensay",
+      "Descriptions": "Escriptionsday",
+      "Hosts with intel hits": "Ostshay ithway intelway itshay",
+      "Intel destinations": "Intelway estinationsday",
+      "Intel URLs": "Intelway URLsway",
+      "Intel tree: hosts to what they reached (click a host to re-root)": "Intelway eetray: ostshay otay atwhay eythay eachedray (ickclay away osthay otay eray-ootray)"
+    }
+  }
+}

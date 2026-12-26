@@ -12,6 +12,7 @@ const Db = require('./db.js');
 const async = require('async');
 const RE2 = require('re2');
 const util = require('util');
+const ipaddr = require('ipaddr.js');
 const Pcap = require('./pcap.js');
 const ArkimeUtil = require('../common/arkimeUtil');
 const Notifier = require('../common/notifier');
@@ -22,17 +23,40 @@ const SessionAPIs = require('./apiSessions');
 const CronAPIs = require('./apiCrons');
 const ArkimeConfig = require('../common/arkimeConfig');
 const BuildQuery = require('./buildQuery');
+const { QueryError } = require('./arkimeparser.js');
+const DetectionAPIs = require('./apiDetections');
+const DetectionWriter = require('./detectionWriter');
 
 let huntThrottleMs;
 ArkimeConfig.loaded(() => {
   huntThrottleMs = Config.get('huntThrottleMs', 0);
 });
 
+// The live hunt settings, read when used so a config reload takes effect
+function liveConfig () {
+  return {
+    max: Config.getInt('huntLiveMax', 20),
+    maxPerUser: Config.getInt('huntLiveMaxPerUser', 5),
+    minInterval: Config.getInt('huntLiveMinInterval', 1),
+    maxSessions: Config.getInt('huntLiveMaxSessions', 10000),
+    maxMinutes: Config.getInt('huntLiveMaxMinutes', 10),
+    maxBehindHours: Config.getInt('huntLiveMaxBehindHours', 24)
+  };
+}
+
 class HuntAPIs {
   static #processHuntJobsInitialized = false;
 
   // --------------------------------------------------------------------------
   static #runningHuntJob;
+  static #publicSortFields = new Set(['created', 'name', 'status', 'size', 'started', 'lastUpdated', 'lastPacketTime', 'totalSessions', 'searchedSessions', 'matchedSessions']);
+  // All a hunt shows someone who can't see it, an allow list so a field added later isn't shown by default
+  static #publicFields = [...HuntAPIs.#publicSortFields, 'removed', 'unrunnable', 'live', 'interval', 'caughtUp'];
+  static #statuses = ['queued', 'paused', 'running', 'waiting'];
+  // The live hunt that last gave up its turn, so another queued hunt goes next
+  static #yielded;
+  // Live hunt match notices, at most one every 10 minutes per hunt
+  static #liveNotified = new Map();
   static isHuntJobRunning () {
     return HuntAPIs.#runningHuntJob !== undefined;
   }
@@ -106,11 +130,11 @@ class HuntAPIs {
           packets.push(buffer.slice(16));
         } else {
           // A packet that can't be decoded is still searched, it just has no side
-          let packet = {};
+          const packet = {};
           try {
             pcap.decode(buffer, packet);
           } catch (e) {
-            packet = { undecoded: true };
+            delete packet.ip;
           }
           packet.data = buffer.slice(16);
           packets.push(packet);
@@ -130,16 +154,23 @@ class HuntAPIs {
         } else {
           // If searching src OR dst (not both) need to check key
           const skey = Pcap.keyFromSession(session);
+          const srcIp = session.source?.ip ? ipaddr.parse(session.source.ip).toString() : undefined;
+          const dstIp = session.destination?.ip ? ipaddr.parse(session.destination.ip).toString() : undefined;
           for (let i = 0; i < len; i++) {
-            if (packets[i].undecoded) {
-              if (HuntAPIs.#packetSearch(packets[i].data, options)) { return cb(null, true); }
-              continue;
+            let isSrc, isDst;
+            if (!packets[i].ip) {
+              isSrc = isDst = true;
+            } else if (packets[i].ip.frag) {
+              // An ip fragment has no ports, the raw search is still per packet so go by ip. The
+              // outer fragment of a tunnel has neither of the session's ips, it could be either side.
+              const addr = ipaddr.parse(packets[i].ip.addr1).toString();
+              isSrc = addr === srcIp || addr !== dstIp;
+              isDst = addr === dstIp || addr !== srcIp;
+            } else {
+              isSrc = Pcap.key(packets[i]) === skey;
+              isDst = !isSrc;
             }
-            const key = Pcap.key(packets[i]);
-            const isSrc = key === skey;
-            if (options.src && isSrc) {
-              if (HuntAPIs.#packetSearch(packets[i].data, options)) { return cb(null, true); }
-            } else if (options.dst && !isSrc) {
+            if ((options.src && isSrc) || (options.dst && isDst)) {
               if (HuntAPIs.#packetSearch(packets[i].data, options)) { return cb(null, true); }
             }
           }
@@ -161,7 +192,8 @@ class HuntAPIs {
       lastUpdated: hunt.lastUpdated,
       errors: hunt.errors,
       unrunnable: hunt.unrunnable,
-      failedSessionIds: hunt.failedSessionIds
+      failedSessionIds: hunt.failedSessionIds,
+      caughtUp: hunt.caughtUp
     });
   }
 
@@ -225,7 +257,7 @@ ${Config.arkimeWebURL()}hunt
 
     // update the hunt with number of matchedSessions and searchedSessions
     // and the date of the last packet of the last searched session
-    const lastPacketTime = session.lastPacket;
+    const lastPacketTime = DetectionWriter.toMs(session.lastPacket) ?? session.lastPacket;
     const now = Math.floor(Date.now() / 1000);
 
     if ((now - hunt.lastUpdated) >= 2) { // only update every 2 seconds
@@ -233,14 +265,15 @@ ${Config.arkimeWebURL()}hunt
       // would all pass the check above, then collide updating the hunt doc
       hunt.lastUpdated = now;
       try {
-        const { body: huntHit } = await Db.get('hunts', huntId);
+        const huntDoc = await Db.getHunt(huntId);
 
-        if (!huntHit) { return 'undefined'; }
+        if (!huntDoc) { return 'undefined'; }
 
-        hunt.status = huntHit._source.status;
+        hunt.status = huntDoc.status;
         hunt.searchedSessions = searchedSessions || hunt.searchedSessions;
-        hunt.lastPacketTime = lastPacketTime;
-        hunt.errors = huntHit._source.errors;
+        // Retried sessions are older than where the hunt got to
+        if (!hunt.retrying) { hunt.lastPacketTime = lastPacketTime; }
+        hunt.errors = huntDoc.errors;
 
         await HuntAPIs.#updateHuntInfo(huntId, hunt);
 
@@ -266,6 +299,19 @@ ${Config.arkimeWebURL()}hunt
     } catch (err) {
       console.log('ERROR - updateSessionWithHunt - could not add hunt info to session:', session, util.inspect(err, false, 50));
     }
+  }
+
+  // --------------------------------------------------------------------------
+  static async #raiseDetection (hunt, huntId, sessionId, session) {
+    if (!hunt.raising) { return; }
+    await DetectionAPIs.raise({
+      kind: 'hunt',
+      sourceId: huntId,
+      source: hunt,
+      definition: { expression: hunt.query?.expression ?? '', search: hunt.search, searchType: hunt.searchType, type: hunt.type, src: hunt.src, dst: hunt.dst },
+      evidence: { search: hunt.search, searchType: hunt.searchType, src: !!hunt.src, dst: !!hunt.dst },
+      hits: [{ sessionId, session }]
+    });
   }
 
   // --------------------------------------------------------------------------
@@ -319,7 +365,7 @@ ${Config.arkimeWebURL()}hunt
   // --------------------------------------------------------------------------
   static async #updateHuntStatus (req, res, huntStatus, successText, errorText, successI18n, errorI18n) {
     try {
-      const { body: { _source: hunt } } = await Db.getHunt(req.params.id, req.query.cluster);
+      const hunt = await Db.getHunt(req.params.id, req.query.cluster);
       // don't let a user play a hunt job if one is already running
       if (huntStatus === 'running' && HuntAPIs.#runningHuntJob) {
         return res.serverError(403, 'You cannot start a new hunt until the running job completes or is paused.', 'api.hunts.cannotStartWhileRunning');
@@ -336,7 +382,10 @@ ${Config.arkimeWebURL()}hunt
       }
 
       try {
-        await Db.updateHunt(req.params.id, { status: huntStatus }, req.query.cluster);
+        const fields = { status: huntStatus };
+        // A live hunt that fell behind gets to catch up before it is checked again
+        if (huntStatus === 'queued' && hunt.live) { fields.caughtUp = 0; }
+        await Db.updateHunt(req.params.id, fields, req.query.cluster);
         res.json({ success: true, text: successText, i18n: successI18n });
         HuntAPIs.processHuntJobs();
       } catch (err) {
@@ -360,12 +409,14 @@ ${Config.arkimeWebURL()}hunt
     let changesSearchingFailedSessions = false;
 
     options.searchingFailedSessions = true;
+    hunt.retrying = true;
     // copy the failed session ids so we can remove them from the hunt
     // but still loop through them iteratively
     const failedSessions = JSON.parse(JSON.stringify(hunt.failedSessionIds));
     // we don't need to search the db for session, we just need to search each session in failedSessionIds
     async.forEachLimit(failedSessions, 3, (sessionId, cb) => {
-      Db.getSession(sessionId, { arkime_unflatten: true, _source: false, fields: 'node,huntName,huntId,lastPacket,fileId'.split(',') }, async (err, session) => {
+      const fields = ['node', 'huntName', 'huntId', 'lastPacket', 'fileId', ...(hunt.raising ? DetectionWriter.SESSION_FIELDS : [])];
+      Db.getSession(sessionId, { arkime_unflatten: true, _source: false, fields }, async (err, session) => {
         if (err) {
           // session is undefined on error, pass a stub so #updateHuntStats doesn't throw
           const result = await HuntAPIs.#continueHuntSkipSession(hunt, huntId, {}, sessionId, searchedSessions);
@@ -408,12 +459,16 @@ ${Config.arkimeWebURL()}hunt
           // there were changes to this hunt; we're making progress
           changesSearchingFailedSessions = true;
 
-          if (json.matched) { hunt.matchedSessions++; }
+          if (json.matched) {
+            hunt.matchedSessions++;
+            await HuntAPIs.#raiseDetection(hunt, huntId, sessionId, session);
+          }
           const result = await HuntAPIs.#updateHuntStats(hunt, huntId, session, searchedSessions);
           return cb(result);
         });
       });
     }, (err) => { // done running a pass of the failed sessions
+      delete hunt.retrying;
       async function continueProcess () {
         try {
           await HuntAPIs.#updateHuntInfo(huntId, hunt);
@@ -427,7 +482,11 @@ ${Config.arkimeWebURL()}hunt
         }
       }
 
-      if (hunt.failedSessionIds && hunt.failedSessionIds.length === 0) {
+      if (hunt.live) {
+        // A live hunt tries what's left again after its next pass
+        options.searchingFailedSessions = false;
+        return HuntAPIs.#liveCaughtUp(hunt, huntId).then(continueProcess);
+      } else if (hunt.failedSessionIds && hunt.failedSessionIds.length === 0) {
         options.searchingFailedSessions = false; // no longer searching failed sessions
         // we had failed sessions but we're done searching through them
         // so we're completely done with this hunt (initial search and failed sessions)
@@ -467,8 +526,12 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
     const options = HuntAPIs.#buildHuntOptions(huntId, hunt);
     let searchedSessions;
 
+    const turnStart = Date.now();
+    let turnSessions = 0;
+    let searchedThrough; // the latest lastPacket this turn searched, ms
+
     // look for failed sessions if we're done searching sessions normally
-    if (!options.searchingFailedSessions && hunt.searchedSessions === hunt.totalSessions && hunt.failedSessionIds && hunt.failedSessionIds.length) {
+    if (!hunt.live && !options.searchingFailedSessions && hunt.searchedSessions === hunt.totalSessions && hunt.failedSessionIds && hunt.failedSessionIds.length) {
       options.searchingFailedSessions = true;
       return HuntAPIs.#huntFailedSessions(hunt, huntId, options, searchedSessions, user);
     }
@@ -489,6 +552,18 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
         }
       }
 
+      // A live hunt's turn is capped so other hunts get to run. It goes back in the queue starting at this batch,
+      // only when that's a clean time boundary: every searched session is before it, so none is searched twice
+      if (hunt.live && hits.length) {
+        const cfg = liveConfig();
+        const first = DetectionWriter.toMs(hits[0]._source?.lastPacket);
+        if ((turnSessions >= cfg.maxSessions || Date.now() - turnStart >= cfg.maxMinutes * 60000) &&
+            first !== undefined && (searchedThrough === undefined || first > searchedThrough)) {
+          return HuntAPIs.#liveYield(huntId, hunt, result, searchedSessions, first);
+        }
+        searchedThrough = DetectionWriter.toMs(hits.at(-1)._source?.lastPacket) ?? searchedThrough;
+      }
+
       // Gather all the hits by node, sensors write node
       const hitsByNode = Object.create(null);
       for (const hit of hits) {
@@ -499,6 +574,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
       async.forEach(hitsByNode, (nodehits, nodeCb) => {
         async.forEachLimit(nodehits, 2, (hit, cb) => {
           searchedSessions++;
+          turnSessions++;
           const session = hit._source;
           const sessionId = Db.session2Sid(hit);
           const node = session.node;
@@ -517,6 +593,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
               if (matched) {
                 hunt.matchedSessions++;
                 await HuntAPIs.#updateSessionWithHunt(session, sessionId, hunt, huntId);
+                await HuntAPIs.#raiseDetection(hunt, huntId, sessionId, session);
               }
 
               const statsResult = await HuntAPIs.#updateHuntStats(hunt, huntId, session, searchedSessions);
@@ -548,7 +625,10 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
                 console.log(`ERROR - runHuntJob - hunting on remote viewer: ${huntRemotePath}`, util.inspect(json.error, false, 50));
                 return HuntAPIs.#pauseHuntJobWithError(huntId, hunt, { value: `Error hunting on remote viewer: ${json.error}` }, node);
               }
-              if (json.matched) { hunt.matchedSessions++; }
+              if (json.matched) {
+                hunt.matchedSessions++;
+                await HuntAPIs.#raiseDetection(hunt, huntId, sessionId, session);
+              }
               const statsResult = await HuntAPIs.#updateHuntStats(hunt, huntId, session, searchedSessions);
               return cb(statsResult);
             });
@@ -583,6 +663,24 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
         Db.clearScroll({ body: { scroll_id: result._scroll_id } });
 
         hunt.searchedSessions = hunt.totalSessions;
+
+        // A live hunt has caught up, it retries the sessions it couldn't reach then waits for its interval
+        if (hunt.live) {
+          hunt.lastPacketTime = hunt.passEnd ?? hunt.lastPacketTime;
+          if (hunt.failedSessionIds?.length) {
+            return HuntAPIs.#huntFailedSessions(hunt, huntId, options, searchedSessions, user);
+          }
+          await HuntAPIs.#liveCaughtUp(hunt, huntId);
+          try {
+            await HuntAPIs.#updateHuntInfo(huntId, hunt);
+          } catch (err) {
+            console.log(`ERROR - runHuntJob - updating hunt (${huntId})`, util.inspect(err, false, 50));
+          }
+          HuntAPIs.#runningHuntJob = undefined;
+          await Db.refresh('sessions*');
+          HuntAPIs.processHuntJobs();
+          return;
+        }
 
         async function continueProcess () {
           try {
@@ -627,11 +725,20 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
   // --------------------------------------------------------------------------
   // Build the sessions query a hunt searches, as the hunt's user
   static async #buildHuntQuery (hunt, user) {
+    // A live hunt searches up to what's had time to be written, like periodic queries
+    let stopMs = hunt.live ? HuntAPIs.#liveEnd() * 1000 : hunt.query.stopTime * 1000;
+    const startMs = hunt.lastPacketTime || hunt.query.startTime * 1000;
+
     // buildPromise only checks the default window, the hunt's own window replaces it below
     const timeLimit = user.getTimeLimit();
-    if (timeLimit && (hunt.query.stopTime - hunt.query.startTime) / 3600 > timeLimit) {
-      throw new Error(`User time limit (${timeLimit} hours) exceeded`);
+    // A running live hunt further behind than its user's time limit catches up one time limit a pass
+    hunt.passShort = !!(hunt.live && hunt.id && timeLimit && stopMs - startMs > timeLimit * 3600000);
+    if (hunt.passShort) {
+      stopMs = startMs + timeLimit * 3600000;
+    } else if (timeLimit && ((hunt.live ? stopMs - startMs : (hunt.query.stopTime - hunt.query.startTime) * 1000) / 3600000) > timeLimit) {
+      throw new QueryError(`User time limit (${timeLimit} hours) exceeded`, 'timeLimit', { hours: timeLimit });
     }
+    hunt.passEnd = stopMs;
 
     const fakeReq = {
       user,
@@ -639,7 +746,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
         from: 0,
         size: 100, // only fetch 100 items at a time
         _source: ['_id', 'node'],
-        sort: 'lastPacket:asc'
+        order: 'lastPacket:asc'
       }
     };
 
@@ -657,13 +764,64 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
     query.query.bool.filter[0] = {
       range: {
         lastPacket: {
-          gte: hunt.lastPacketTime || hunt.query.startTime * 1000,
-          lt: hunt.query.stopTime * 1000
+          gte: startMs,
+          lt: stopMs
         }
       }
     };
 
     return query;
+  }
+
+  // --------------------------------------------------------------------------
+  static async #liveYield (huntId, hunt, result, searchedSessions, resumeAt) {
+    Db.clearScroll({ body: { scroll_id: result._scroll_id } });
+    hunt.status = 'queued';
+    hunt.lastUpdated = Math.floor(Date.now() / 1000);
+    hunt.searchedSessions = searchedSessions;
+    hunt.lastPacketTime = resumeAt;
+    try {
+      await HuntAPIs.#updateHuntInfo(huntId, hunt);
+    } catch (err) {
+      console.log(`ERROR - runHuntJob - updating hunt (${huntId})`, util.inspect(err, false, 50));
+    }
+    HuntAPIs.#yielded = huntId;
+    HuntAPIs.#runningHuntJob = undefined;
+    HuntAPIs.processHuntJobs();
+  }
+
+  // --------------------------------------------------------------------------
+  static #liveEnd () {
+    return Math.floor(Date.now() / 1000) - internals.cronTimeout;
+  }
+
+  // --------------------------------------------------------------------------
+  // A live hunt reached the end of what's been written, it waits for its interval
+  static async #liveCaughtUp (hunt, huntId) {
+    if (hunt.passShort) {
+      hunt.status = 'queued';
+      hunt.lastUpdated = Math.floor(Date.now() / 1000);
+      HuntAPIs.#yielded = huntId;
+      return;
+    }
+    hunt.status = 'waiting';
+    hunt.caughtUp = Math.floor(Date.now() / 1000);
+    hunt.lastUpdated = hunt.caughtUp;
+
+    if (!hunt.notifier) { return; }
+    const last = HuntAPIs.#liveNotified.get(huntId) ?? { time: 0, matched: hunt.matchedSessions };
+    const newMatches = hunt.matchedSessions - last.matched;
+    if (newMatches > 0 && Date.now() - last.time >= 10 * 60 * 1000) {
+      HuntAPIs.#liveNotified.set(huntId, { time: Date.now(), matched: hunt.matchedSessions });
+      const message = `
+*${ArkimeUtil.safeStr(hunt.name)}* recurring hunt:
+*${newMatches} new* matches, *${hunt.matchedSessions}* matched sessions out of *${hunt.searchedSessions}* searched sessions.
+${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&startTime=${hunt.query.startTime}&stopTime=${hunt.caughtUp}
+      `;
+      Notifier.issueAlerts(hunt.notifier, message);
+    } else if (!HuntAPIs.#liveNotified.has(huntId)) {
+      HuntAPIs.#liveNotified.set(huntId, last);
+    }
   }
 
   // --------------------------------------------------------------------------
@@ -704,10 +862,29 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
       return;
     }
 
+    delete hunt.raising;
+    if (hunt.detection?.enabled) {
+      if (!await DetectionAPIs.raiseSupported()) {
+        HuntAPIs.#pauseHuntJobWithError(hunt.id, hunt, { value: `Raising detections needs database version ${DetectionWriter.DB_VERSION}, run 'db/db.pl <host:port> upgrade'` });
+        return;
+      }
+      if (!DetectionAPIs.canRaise(user)) {
+        HuntAPIs.#pauseHuntJobWithError(hunt.id, hunt, { value: `User ${hunt.userId} can no longer raise detections (detectionsCreateRoles)` });
+        return;
+      }
+      hunt.raising = true;
+    }
+
+    if (hunt.live && hunt.caughtUp && hunt.lastPacketTime &&
+        HuntAPIs.#liveEnd() * 1000 - hunt.lastPacketTime > liveConfig().maxBehindHours * 3600000) {
+      HuntAPIs.#pauseHuntJobWithError(hunt.id, hunt, { value: `Recurring hunt fell more than ${liveConfig().maxBehindHours} hours behind, narrow its search or play it to catch up` });
+      return;
+    }
+
     try {
       const query = await HuntAPIs.#buildHuntQuery(hunt, user);
 
-      query._source = ['lastPacket', 'node', 'huntId', 'huntName', 'fileId'];
+      query._source = ['lastPacket', 'node', 'huntId', 'huntName', 'fileId', ...(hunt.raising ? DetectionWriter.SESSION_FIELDS : [])];
 
       if (Config.debug > 2) {
         console.log('HUNT -', hunt.name, hunt.userId, '- start:', new Date(hunt.lastPacketTime || hunt.query.startTime * 1000), 'stop:', new Date(hunt.query.stopTime * 1000));
@@ -724,8 +901,13 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
   }
 
   // --------------------------------------------------------------------------
-  // Kick off the process of running a hunt job
-  static async processHuntJobs () {
+  // Kick off the process of running a hunt job. It runs outside any request that started it, and so does every
+  // job it chains to, so a client going away can't stop it.
+  static processHuntJobs () {
+    return Db.asApp(() => HuntAPIs.#processHuntJobs());
+  }
+
+  static async #processHuntJobs () {
     if (!CronAPIs.isPrimaryViewer()) {
       return;
     }
@@ -742,17 +924,45 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
       console.log('HUNT - processing hunt jobs');
     }
 
-    const query = {
-      size: 10000,
-      sort: { created: { order: 'asc' } },
-      query: { terms: { status: ['queued', 'paused', 'running'] } }
-    };
-
     try {
-      const { body: { hits: hunts } } = await Db.searchHunt(query);
-      for (const hit of hunts.hits) {
-        const hunt = hit._source;
-        hunt.id = hit._id;
+      const { data: hunts } = await Db.searchHunts({
+        where: { status: { $in: HuntAPIs.#statuses } },
+        sort: { created: 'asc' },
+        size: 10000
+      });
+
+      const active = new Set(hunts.map(h => h.id));
+      for (const id of HuntAPIs.#liveNotified.keys()) {
+        if (!active.has(id)) { HuntAPIs.#liveNotified.delete(id); }
+      }
+
+      // A waiting live hunt goes back in the queue once its interval has passed
+      const now = Math.floor(Date.now() / 1000);
+      for (const hit of hunts) {
+        const hunt = hit.doc;
+        if (hunt.status !== 'waiting') { continue; }
+        const interval = Math.max(hunt.interval || 5, liveConfig().minInterval);
+        if (now - (hunt.caughtUp || 0) >= interval * 60) {
+          hunt.status = 'queued';
+          try {
+            await Db.updateHunt(hit.id, { status: 'queued' });
+          } catch (err) {
+            console.log('ERROR - processHuntJobs - queueing live hunt', hit.id, util.inspect(err, false, 50));
+          }
+        }
+      }
+
+      // The live hunt that just gave up its turn goes after the other queued hunts
+      const yielded = HuntAPIs.#yielded;
+      HuntAPIs.#yielded = undefined;
+      if (yielded && hunts.some(h => h.doc.status === 'queued' && h.id !== yielded)) {
+        const i = hunts.findIndex(h => h.id === yielded);
+        if (i >= 0) { hunts.push(...hunts.splice(i, 1)); }
+      }
+
+      for (const hit of hunts) {
+        const hunt = hit.doc;
+        hunt.id = hit.id;
 
         // there is a job already running
         if (hunt.status === 'running') {
@@ -848,8 +1058,9 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
    * @returns {array} invalidUsers - The list of users that could not be added to the hunt because they were invalid or nonexistent.
    */
   static async createHunt (req, res) {
+    const live = req.body.live === true || req.body.live === 'true';
     // make sure all the necessary data is included in the post body
-    if (!req.body.totalSessions) { return res.serverError(403, 'This hunt does not apply to any sessions', 'api.hunts.noSessions'); }
+    if (!live && !req.body.totalSessions) { return res.serverError(403, 'This hunt does not apply to any sessions', 'api.hunts.noSessions'); }
     if (!ArkimeUtil.isString(req.body.name)) { return res.serverError(403, 'Missing hunt name', 'api.hunts.missingName'); }
     // An array or non-integer size used to wedge the hunt worker in reassembly
     if (req.body.size === undefined || req.body.size === '') { return res.serverError(403, 'Missing max number of packets to examine per session', 'api.hunts.missingSize'); }
@@ -860,6 +1071,10 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
       return res.serverError(403, 'The hunt must search source or destination packets (or both)', 'api.hunts.missingSrcOrDst');
     }
     if (!req.body.query) { return res.serverError(403, 'Missing query', 'api.hunts.missingQuery'); }
+    // replayed into Db.getViewByIdOrName, which only looks up a string
+    if (req.body.query.view !== undefined && !ArkimeUtil.isString(req.body.query.view, 0)) {
+      return res.serverError(403, 'View must be a string', 'api.hunts.viewMustBeString');
+    }
     // Number() alone would accept "", null, false and [] as 0
     const toSeconds = (v) => (typeof v === 'number' || (typeof v === 'string' && /^-?\d+$/.test(v))) ? Number(v) : NaN;
     const startTime = toSeconds(req.body.query.startTime);
@@ -908,7 +1123,37 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
     }
 
     if (req.body.description !== undefined && !ArkimeUtil.isString(req.body.description, 0)) {
-      return res.serverError(403, 'Description must be a string');
+      return res.serverError(403, 'Description must be a string', 'api.hunts.descriptionMustBeString');
+    }
+
+    let interval;
+    if (live) {
+      const cfg = liveConfig();
+      if (!ArkimeUtil.isString(req.body.query.expression) || !req.body.query.expression.trim()) {
+        return res.serverError(403, 'A recurring hunt needs a search expression', 'api.hunts.liveNeedsExpression');
+      }
+      interval = req.body.interval === undefined || req.body.interval === '' ? 5 : Number(req.body.interval);
+      if (!Number.isInteger(interval) || interval < cfg.minInterval || interval > 1440) {
+        return res.serverError(403, `A recurring hunt's interval must be ${cfg.minInterval} to 1440 minutes`, 'api.hunts.liveBadInterval', { min: cfg.minInterval });
+      }
+      try {
+        const { data } = await Db.searchHunts({ where: { $and: [{ live: true }, { status: { $in: HuntAPIs.#statuses } }] }, size: 10000 }, req.query.cluster);
+        if (data.length >= cfg.max) {
+          return res.serverError(403, `There can only be ${cfg.max} recurring hunts`, 'api.hunts.liveTooMany', { max: cfg.max });
+        }
+        if (data.filter(h => h.doc.userId === req.user.userId).length >= cfg.maxPerUser) {
+          return res.serverError(403, `You can only have ${cfg.maxPerUser} recurring hunts`, 'api.hunts.liveTooManyForUser', { max: cfg.maxPerUser });
+        }
+      } catch (err) {
+        console.log(`ERROR - ${req.method} /api/hunt live count`, util.inspect(err, false, 50));
+        return res.serverError(500, 'Error creating hunt', 'api.hunts.errorCreating');
+      }
+    }
+
+    const detection = await DetectionAPIs.raiseSettings(req, res);
+    if (detection === false) { return; }
+    if (live && !(await DetectionAPIs.liveSupported())) {
+      return res.serverError(503, `Recurring hunts need database version ${DetectionWriter.DB_VERSION}, run 'db/db.pl <host:port> upgrade'`, 'api.hunts.liveNeedsUpgrade', { version: DetectionWriter.DB_VERSION });
     }
 
     const now = Math.floor(Date.now() / 1000);
@@ -938,6 +1183,11 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
       description: req.body.description,
       roles: req.body.roles
     };
+    if (live) {
+      hunt.live = true;
+      hunt.interval = interval;
+    }
+    if (detection) { hunt.detection = detection; }
 
     // Convert notifier array to comma-separated string for storage
     if (ArkimeUtil.isStringArray(req.body.notifier)) {
@@ -947,8 +1197,10 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
     let query;
     try {
       query = await HuntAPIs.#buildHuntQuery(hunt, req.user);
+      delete hunt.passEnd;
+      delete hunt.passShort;
     } catch (err) {
-      return res.serverError(400, err?.message ?? String(err));
+      return res.serverError(400, err?.message ?? String(err), err?.i18n, err?.i18nParams);
     }
 
     try {
@@ -977,13 +1229,12 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
         hunt.users = [...new Set(hunt.users)];
         response.invalidUsers = users.invalidUsers;
       } catch (err) {
-        return res.serverError(500, err);
+        return res.serverError(500, 'Unable to validate user IDs provided', 'api.hunts.unableToValidateUsers');
       }
     }
 
     try {
-      const { body: result } = await Db.createHunt(hunt, req.query.cluster);
-      hunt.id = result._id;
+      hunt.id = await Db.createHunt(hunt, req.query.cluster);
       await HuntAPIs.processHuntJobs();
       return res.json(response);
     } catch (err) {
@@ -1010,52 +1261,48 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
    * @returns {number} recordsFiltered - The number of hunts returned in this result.
    */
   static getHunts (req, res) {
-    const query = {
-      sort: {},
+    // Non-admins get some hunts with search and userId blanked, so they can't sort or search on those
+    const isAdmin = req.user.hasRole('arkimeAdmin');
+    const sortOk = isAdmin ? /^[A-Za-z_][A-Za-z0-9_.]*$/.test(req.query.sortField ?? '') : HuntAPIs.#publicSortFields.has(req.query.sortField);
+    const sortField = sortOk ? req.query.sortField : 'created';
+    const params = {
+      sort: { [sortField]: req.query.desc === 'true' ? 'desc' : 'asc' },
       from: parseInt(req.query.start) || 0,
-      size: parseInt(req.query.length) || 10000,
-      query: { bool: { filter: [] } }
+      size: Math.min(Math.max(parseInt(req.query.length) || 10000, 0), 10000)
     };
 
-    query.sort[req.query.sortField || 'created'] = { order: req.query.desc === 'true' ? 'desc' : 'asc' };
-
+    const and = [];
     if (req.query.history) { // only get finished jobs
-      query.query.bool.filter.push({ term: { status: 'finished' } });
-      if (req.query.searchTerm) { // apply search term across whitelisted fields only
-        query.query.bool.filter.push({
-          bool: {
-            should: ['name', 'userId'].map(field => ({
-              wildcard: { [field]: `*${req.query.searchTerm}*` }
-            })),
-            minimum_should_match: 1
-          }
-        });
+      and.push({ status: 'finished' });
+      if (ArkimeUtil.isString(req.query.searchTerm)) { // apply search term across whitelisted fields only
+        and.push({ $or: (isAdmin ? ['name', 'userId'] : ['name']).map(field => ({ [field]: { $contains: req.query.searchTerm } })) });
       }
     } else { // get queued, paused, running jobs
-      query.from = 0;
-      query.size = 1000;
+      params.from = 0;
+      params.size = 1000;
       if (req.query.all === undefined) {
-        query.query.bool.filter.push({ terms: { status: ['queued', 'paused', 'running'] } });
+        and.push({ status: { $in: HuntAPIs.#statuses } });
       }
     }
+    params.where = { $and: and };
 
     if (Config.debug) {
-      console.log('Hunt query:', JSON.stringify(query, null, 2));
+      console.log('Hunt query:', JSON.stringify(params, null, 2));
     }
 
     Promise.all([
-      Db.searchHunt(query, req.query.cluster),
-      Db.countHunts(req.query.cluster),
+      Db.searchHunts(params, req.query.cluster),
+      Db.countHunts(null, req.query.cluster),
       Db.getQueriesNode()
-    ]).then(([{ body: { hits: hunts } }, { body: { count: total } }, nodeInfo]) => {
+    ]).then(([hunts, total, nodeInfo]) => {
       let runningJob;
 
       const results = { total: hunts.total, results: [] };
-      for (let i = 0, ilen = hunts.hits.length; i < ilen; i++) {
-        const hit = hunts.hits[i];
-        const hunt = hit._source;
-        hunt.id = hit._id;
-        hunt.index = hit._index;
+      for (let i = 0, ilen = hunts.data.length; i < ilen; i++) {
+        const hit = hunts.data[i];
+        let hunt = hit.doc;
+        hunt.id = hit.id;
+        hunt.index = hit.index;
         hunt.users = hunt.users || [];
 
         // Convert comma-separated notifier string to array for client
@@ -1063,17 +1310,15 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
           hunt.notifier = hunt.notifier.split(',');
         }
 
-        // clear out secret fields for users who don't have access to that hunt
+        // only the public fields for users who don't have access to that hunt
         // if the user is not an admin and didn't create the hunt and isn't part of the user's list
-        if (!req.user.hasRole('arkimeAdmin') && req.user.userId !== hunt.userId && !hunt.users.includes(req.user.userId)) {
+        if (!isAdmin && req.user.userId !== hunt.userId && !hunt.users.includes(req.user.userId)) {
           if (!hunt.roles || !hunt.roles.length || !req.user.hasRole(hunt.roles)) {
-            // since hunt isn't cached we can just modify
-            hunt.id = '';
-            hunt.search = '';
-            hunt.userId = '';
-            hunt.searchType = '';
-            delete hunt.query;
-            delete hunt.notifier;
+            const shown = { id: '', userId: '', search: '', searchType: '', users: [] };
+            for (const field of HuntAPIs.#publicFields) {
+              if (hunt[field] !== undefined) { shown[field] = hunt[field]; }
+            }
+            hunt = shown;
           }
         }
 
@@ -1139,7 +1384,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
    */
   static async cancelHunt (req, res) {
     try {
-      const { body: { _source: hunt } } = await Db.getHunt(req.params.id, req.query.cluster);
+      const hunt = await Db.getHunt(req.params.id, req.query.cluster);
 
       const error = { // save that the user canceled the hunt
         time: Math.floor(Date.now() / 1000),
@@ -1203,7 +1448,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
    */
   static async removeFromSessions (req, res) {
     try {
-      const { body: { _source: hunt } } = await Db.getHunt(req.params.id);
+      const hunt = await Db.getHunt(req.params.id);
 
       if (!hunt.matchedSessions) {
         return res.serverError(202, 'Nothing to do: this hunt has not matched any sessions.', 'api.hunts.nothingToRemove');
@@ -1267,7 +1512,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
    */
   static async updateHunt (req, res) {
     try {
-      const { body: { _source: hunt } } = await Db.getHunt(req.params.id, req.query.cluster);
+      const hunt = await Db.getHunt(req.params.id, req.query.cluster);
 
       // update properties
       if (ArkimeUtil.isString(req.body.description)) {
@@ -1278,8 +1523,25 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
         hunt.roles = req.body.roles;
       }
 
+      const fields = { description: hunt.description, roles: hunt.roles };
+
+      if (req.body.detection !== undefined) {
+        const detection = await DetectionAPIs.raiseSettings(req, res, hunt.detection);
+        if (detection === false) { return; }
+        if (detection) { fields.detection = detection; }
+      }
+
+      if (hunt.live && req.body.interval !== undefined) {
+        const interval = Number(req.body.interval);
+        const min = liveConfig().minInterval;
+        if (!Number.isInteger(interval) || interval < min || interval > 1440) {
+          return res.serverError(403, `A recurring hunt's interval must be ${min} to 1440 minutes`, 'api.hunts.liveBadInterval', { min });
+        }
+        fields.interval = interval;
+      }
+
       try {
-        await Db.updateHunt(req.params.id, { description: hunt.description, roles: hunt.roles }, req.query.cluster);
+        await Db.updateHunt(req.params.id, fields, req.query.cluster);
         res.json({
           success: true,
           text: 'Updated Hunt Successfully!',
@@ -1312,7 +1574,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
     }
 
     try {
-      const { body: { _source: hunt } } = await Db.getHunt(req.params.id, req.query.cluster);
+      const hunt = await Db.getHunt(req.params.id, req.query.cluster);
 
       const reqUsers = ArkimeUtil.commaOrNewlineStringToArray(req.body.users);
 
@@ -1344,7 +1606,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
         }
       } catch (err) {
         console.log(`ERROR - ${req.method} /api/hunt/%s/users (validateUserIds)`, ArkimeUtil.sanitizeStr(req.params.id), util.inspect(err, false, 50));
-        return res.serverError(500, err);
+        return res.serverError(500, 'Unable to validate user IDs provided', 'api.hunts.unableToValidateUsers');
       }
     } catch (err) {
       console.log(`ERROR - ${req.method} /api/hunt/%s/users (getHunt)`, ArkimeUtil.sanitizeStr(req.params.id), util.inspect(err, false, 50));
@@ -1364,7 +1626,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
    */
   static async removeUsers (req, res) {
     try {
-      const { body: { _source: hunt } } = await Db.getHunt(req.params.id);
+      const hunt = await Db.getHunt(req.params.id);
 
       if (!hunt.users || !hunt.users.length) {
         return res.serverError(404, 'There are no users that have access to view this hunt', 'api.hunts.noUsersWithAccess');
@@ -1409,16 +1671,15 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
 
     // fetch hunt and session
     Promise.all([
-      Db.get('hunts', huntId),
+      Db.getHunt(huntId),
       Db.getSession(sessionId, { _source: false, fields: ['node'] })
-    ]).then(([{ body: hunt }, session]) => {
-      if (hunt.error || session.error) {
-        console.log('HUNT - remoteHunt error', hunt.error || session.error);
+    ]).then(([hunt, session]) => {
+      if (!hunt || session.error) {
+        console.log('HUNT - remoteHunt error', hunt ? session.error : 'hunt not found');
         if (!res.headersSent) { res.send({ matched: false }); }
         return;
       }
 
-      hunt = hunt._source;
       session = session.fields;
 
       const options = HuntAPIs.#buildHuntOptions(huntId, hunt);

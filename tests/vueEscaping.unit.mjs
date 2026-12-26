@@ -32,9 +32,7 @@ process.env.TZ = 'UTC';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
-const { escapeHtml, commaString } = await import('../common/vueapp/vueFilters.js');
-// cont3xt's @common is cont3xt/common/vueapp
-const { safeUrl, parseSeconds } = await import('../cont3xt/common/vueapp/vueFilters.js');
+const { escapeHtml, commaString, safeUrl, parseSeconds } = await import('../common/vueapp/vueFilters.js');
 const en = JSON.parse(read('common/vueapp/locales/en.json'));
 
 const XSS = '<img src=x onerror="alert(document.domain)">';
@@ -222,6 +220,7 @@ describe('viewer value actions', () => {
       getInfo: () => ({ field: 'host.http', category: ['host'], info: { dbField: 'http.host' } }),
       getSession: () => ({ id: 'id1', node: 'node1', nodehost: 'nodehost1' }),
       $route: { query: { date: '1' } },
+      $store: { state: { timeRange: 1, time: {} } },
       clearMenuItems () {},
       menuItems: {},
       asyncMenuItems: {}
@@ -249,8 +248,10 @@ describe('viewer session urls', () => {
     const service = new Function('fetchWrapper', 'cancelFetchWrapper', source)(fetcher, fetcher);
     await service.getDetail(id, 'no/de');
     service.getPackets(id, 'no/de', undefined, {});
+    service.getTshark(id, 'no/de', undefined, {});
     check(urls[0], 'api/session/no%2Fde/', '/detail');
     check(urls[1], 'api/session/no%2Fde/', '/packets');
+    check(urls[2], 'api/session/no%2Fde/', '/tshark');
   });
 
   test('SessionDetail encodes the node and id of the byte images', () => {
@@ -259,5 +260,15 @@ describe('viewer session urls', () => {
     assert.equal(urls.length, 2);
     check(urls[0], 'api/session/raw/no%2Fde/', '.png?type=src');
     check(urls[1], 'api/session/raw/no%2Fde/', '.png?type=dst');
+  });
+
+  test('SessionDetail encodes the node and id of the CyberChef links', () => {
+    const urls = [...read(dir + 'SessionDetail.vue').matchAll(/return (`cyberchef\.html[^`]*`)/g)]
+      .map(m => new Function('props', `return ${m[1]}`)({ session: { id, node: 'no&de' } }));
+    assert.equal(urls.length, 2);
+    for (const url of urls) {
+      const { searchParams, hash } = new URL(url, 'http://viewer.example/');
+      assert.deepEqual([searchParams.get('nodeId'), searchParams.get('sessionId'), hash], ['no&de', id, '']);
+    }
   });
 });

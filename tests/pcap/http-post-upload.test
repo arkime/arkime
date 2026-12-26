@@ -45,6 +45,10 @@
       "969AC5FBD069EE6218EB10513726B244"
      ],
      "cookieValueCnt" : 2,
+     "filename" : [
+      "123.doc(5).exe"
+     ],
+     "filenameCnt" : 1,
      "host" : [
       "192.168.57.14",
       "192.168.57.14:8080"
@@ -75,6 +79,11 @@
      "requestBody" : [
       "------WebKitFormBoundaryAe47vGj7ybAe6RwO\r\nContent-Disposition: form-data; name=\"username\"\r\n\r\n\r\n------WebKitFormBoundaryAe47vGj7ybAe6RwO\r\nContent-Disposition: form-data; name=\"file1\"; filename=\"123.doc(5).exe\"\r\nContent-Type: application/x-msdownload\r\n\r\n123456\r\n------WebKitFormBoundaryAe47vGj7ybAe6RwO\r\nContent-Disposition: form-data; name=\"file2\"; filename=\"\"\r\nContent-Type: application/octet-stream\r\n\r\n\r\n------WebKitFormBoundaryAe47vGj7ybAe6RwO--\r\n"
      ],
+     "requestBodyLen" : [
+      "0",
+      "449"
+     ],
+     "requestBodyLenCnt" : 2,
      "requestHeader" : [
       "accept",
       "accept-encoding",
@@ -133,6 +142,11 @@
       "zh-cn,zh;q=0.8"
      ],
      "requestHeaderValueCnt" : 19,
+     "responseBodyLen" : [
+      "144",
+      "468"
+     ],
+     "responseBodyLenCnt" : 2,
      "responseHeader" : [
       "content-length",
       "content-type",
@@ -179,6 +193,10 @@
       "f6f3ed08d2b46dbf2bd6664b213b8c227c667ade0a2301d55b1e2ec7224f767a"
      ],
      "sha256Cnt" : 3,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
      "statuscode" : [
       200
      ],
@@ -284,6 +302,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 1509

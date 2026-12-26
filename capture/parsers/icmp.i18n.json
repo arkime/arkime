@@ -1,0 +1,123 @@
+{
+  "en": {
+    "groups": {
+      "general": ""
+    },
+    "fields": {
+      "icmp.code": {
+        "name": "ICMP Code"
+      },
+      "icmp.type": {
+        "name": "ICMP Type"
+      }
+    }
+  },
+  "de": {
+    "fields": {
+      "icmp.code": {
+        "name": "ICMP-Code",
+        "help": "Werte des ICMP-Codefelds"
+      },
+      "icmp.type": {
+        "name": "ICMP-Typ",
+        "help": "Werte des ICMP-Typfelds"
+      }
+    }
+  },
+  "es": {
+    "fields": {
+      "icmp.code": {
+        "name": "Código ICMP",
+        "help": "Valores del campo code de ICMP"
+      },
+      "icmp.type": {
+        "name": "Tipo ICMP",
+        "help": "Valores del campo type de ICMP"
+      }
+    }
+  },
+  "et": {
+    "fields": {
+      "icmp.code": {
+        "name": "ICMP kood",
+        "help": "ICMP koodivälja väärtused"
+      },
+      "icmp.type": {
+        "name": "ICMP tüüp",
+        "help": "ICMP tüübivälja väärtused"
+      }
+    }
+  },
+  "fr": {
+    "fields": {
+      "icmp.code": {
+        "name": "Code ICMP",
+        "help": "Valeurs du champ code ICMP"
+      },
+      "icmp.type": {
+        "name": "Type ICMP",
+        "help": "Valeurs du champ type ICMP"
+      }
+    }
+  },
+  "ja": {
+    "fields": {
+      "icmp.code": {
+        "name": "ICMP コード",
+        "help": "ICMP コードフィールドの値"
+      },
+      "icmp.type": {
+        "name": "ICMP タイプ",
+        "help": "ICMP タイプフィールドの値"
+      }
+    }
+  },
+  "ko": {
+    "fields": {
+      "icmp.code": {
+        "name": "ICMP 코드",
+        "help": "ICMP 코드 필드 값"
+      },
+      "icmp.type": {
+        "name": "ICMP 유형",
+        "help": "ICMP 유형 필드 값"
+      }
+    }
+  },
+  "pt-BR": {
+    "fields": {
+      "icmp.code": {
+        "name": "Código ICMP",
+        "help": "Valores do campo code do ICMP"
+      },
+      "icmp.type": {
+        "name": "Tipo ICMP",
+        "help": "Valores do campo type do ICMP"
+      }
+    }
+  },
+  "zh": {
+    "fields": {
+      "icmp.code": {
+        "name": "ICMP 代码",
+        "help": "ICMP 代码字段值"
+      },
+      "icmp.type": {
+        "name": "ICMP 类型",
+        "help": "ICMP 类型字段值"
+      }
+    }
+  },
+  "x-pl": {
+    "fields": {
+      "icmp.code": {
+        "name": "ICMPway Odecay",
+        "help": "ICMPway odecay ieldfay aluesvay"
+      },
+      "icmp.type": {
+        "name": "ICMPway Etypay",
+        "help": "ICMPway etypay ieldfay aluesvay"
+      }
+    }
+  }
+}

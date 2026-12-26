@@ -129,7 +129,9 @@ async function processSessionIdS3 (session, headerCb, packetCb, endCb, limit) {
         if (params.Key.endsWith('.gz')) {
           header = zlib.gunzipSync(body, { finishFlush: zlib.constants.Z_SYNC_FLUSH });
         } else if (params.Key.endsWith('.zst')) {
-          header = zlib.zstdDecompressSync(body, { finishFlush: zlib.constants.Z_SYNC_FLUSH });
+          // ZSTD_e_flush, not Z_SYNC_FLUSH (= ZSTD_e_end): the body is a slice that
+          // ends mid-frame, which Node 24.22+ rejects in end mode (see pcap.js)
+          header = zlib.zstdDecompressSync(body, { finishFlush: zlib.constants.ZSTD_e_flush });
         } else {
           header = body;
         }
@@ -378,42 +380,32 @@ function isOwnKey (node, key) {
 const S3_EXPIRE_SIZE = 1000;
 async function s3Expire (expireDays) {
   const query = {
-    _source: ['num', 'name', 'first', 'size', 'node', 'scheme'],
-    from: '0',
-    size: S3_EXPIRE_SIZE,
-    query: {
-      bool: {
-        must: [
-          { range: { first: { lte: Math.floor(Date.now() / 1000 - expireDays * 60 * 60 * 24) } } },
-          { prefix: { name: 's3://' } }
-        ],
-        must_not: { term: { locked: 1 } }
-      }
+    where: {
+      first: { $lte: Math.floor(Date.now() / 1000 - expireDays * 60 * 60 * 24) },
+      name: { $prefix: 's3://' },
+      locked: { $ne: 1 }
     },
-    sort: [{ first: { order: 'asc' } }, { name: { order: 'asc' } }]
+    sort: [['first', 'asc'], ['name', 'asc']],
+    size: S3_EXPIRE_SIZE
   };
 
   try {
     let onlySkipped;
     do {
-      const data = await Db.search('files', query);
-      if (!data.hits || !data.hits.hits) {
-        return;
-      }
+      const { data } = await Db.searchFiles(query);
 
-      const hits = data.hits.hits;
-      onlySkipped = hits.length === S3_EXPIRE_SIZE;
-      for (const item of hits) {
+      onlySkipped = data.length === S3_EXPIRE_SIZE;
+      for (const item of data) {
         // Read in place with -r s3://bucket/key --nolockpcap, not written by writer-s3 so
         // the object isn't ours to delete and sessions still need the record
-        if (item._source.scheme !== undefined) { continue; }
+        if (item.doc.scheme !== undefined) { continue; }
 
         onlySkipped = false;
-        const parts = splitRemain(item._source.name, '/', 4);
+        const parts = splitRemain(item.doc.name, '/', 4);
 
         try {
-          if (isOwnKey(item._source.node, parts[4])) {
-            const s3 = makeS3(item._source.node, parts[2], parts[3]);
+          if (isOwnKey(item.doc.node, parts[4])) {
+            const s3 = makeS3(item.doc.node, parts[2], parts[3]);
             await new Promise((resolve, reject) => {
               s3.deleteObject({ Bucket: parts[3], Key: parts[4] }, (err) => {
                 if (err) {
@@ -424,32 +416,26 @@ async function s3Expire (expireDays) {
               });
             });
           } else {
-            console.log('WARNING - s3Expire not deleting S3 object outside of the node\'s folder, only its files record', item._id, item._source);
+            console.log('WARNING - s3Expire not deleting S3 object outside of the node\'s folder, only its files record', item.id, item.doc);
           }
 
           try {
-            await Db.deleteDocument('files', item._id);
+            await Db.deleteFileDoc(item.id);
           } catch (delErr) {
-            console.log("Couldn't delete from ES", item._id, item._source, delErr);
+            console.log("Couldn't delete the files doc", item.id, item.doc, delErr);
           }
         } catch (s3Err) {
-          console.log('Couldn\'t delete from S3', item._id, item._source, s3Err);
+          console.log('Couldn\'t delete from S3', item.id, item.doc, s3Err);
         }
       }
 
-      // A full page of files that are never expired would hide the ones after it. This is
-      // search_after as a query, since not every database we support has search_after.
+      // A full page of files that are never expired would hide the ones after it
       if (onlySkipped) {
-        const last = hits[hits.length - 1]._source;
-        query.query.bool.filter = {
-          bool: {
-            should: [
-              { range: { first: { gt: last.first } } },
-              { bool: { must: [{ term: { first: last.first } }, { range: { name: { gt: last.name } } }] } }
-            ],
-            minimum_should_match: 1
-          }
-        };
+        const last = data[data.length - 1].doc;
+        query.where.$or = [
+          { first: { $gt: last.first } },
+          { first: last.first, name: { $gt: last.name } }
+        ];
       }
     } while (onlySkipped);
   } catch (err) {

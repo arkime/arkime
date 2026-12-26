@@ -1,0 +1,18 @@
+# Copyright Andy Wick
+# SPDX-License-Identifier: Apache-2.0
+#
+# A server picked a TLS cipher RFC 9325 says never to use, like Zeek's SSL::Weak_Cipher.
+# Uses the cipher the server chose, not the ones the client offered.
+version: 1
+rules:
+  - name: "Weak TLS cipher"
+    when: "beforeFinalSave"
+    expression: "tls.cipher == [*_NULL_*, *EXPORT*, *_RC4_*, *_DES_*, *DES40*, *_ANON_*]"
+    detect:
+      id: arkime.tls-weak-cipher
+      severity: medium
+      category: policy-violation
+      scope: dst
+      suppress: 86400
+      reference: https://www.rfc-editor.org/rfc/rfc9325
+      message: "The server picked a NULL, export, RC4, DES or anonymous TLS cipher"

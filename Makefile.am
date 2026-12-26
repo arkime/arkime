@@ -18,8 +18,16 @@ endif
 
 SUBDIRS += tests
 
+# npm ci builds arkime-iptrie, re2 and other native modules in parallel, and each
+# node-gyp downloads the node headers into the same ~/.cache/node-gyp/<version>
+# if they are missing, so one can compile against half extracted headers.
+# Fetching the headers first (a no-op once they are cached) means none of them download.
+NODE_GYP_ENSURE = npx --yes node-gyp install --ensure
+
+# arkstore is built here, not in SUBDIRS: arkstore.node needs node's headers, and node is only on the PATH for install
 install-exec-local:
 	$(MKDIR_P) $(DESTDIR)@prefix@
+	$(NODE_GYP_ENSURE)
 	npm ci
 	cp -pr common $(DESTDIR)@prefix@
 	cp -pr assets $(DESTDIR)@prefix@
@@ -27,8 +35,13 @@ install-exec-local:
 	@INSTALL@ package-lock.json $(DESTDIR)@prefix@/package-lock.json
 	(cd $(DESTDIR)@prefix@ ; npm ci --production)
 	rm -f $(DESTDIR)@prefix@/package-lock.json
+	$(MAKE) -C arkstore install
+
+clean-local:
+	-$(MAKE) -C arkstore clean
 
 check-local:
+	$(NODE_GYP_ENSURE)
 	npm ci
 
 config:

@@ -1,5 +1,5 @@
 if (session.suricata)
-  div.sessionDetailMeta.bold Suricata
+  +sectionTitle("suricata.title", "Suricata")
   dl.sessionDetailMeta
     +arrayList(session.suricata, "signature", "Signature", "suricata.signature")
     +arrayList(session.suricata, "category", "Category", "suricata.category")

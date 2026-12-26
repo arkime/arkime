@@ -1,0 +1,248 @@
+{
+  "name": "S7comm",
+  "description": "S7comm sessions: protocols == s7comm",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == s7comm",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "s7comm.funcName",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "S7comm sessions by s7comm.funcName"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "S7comm sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "S7comm bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "s7comm.funcName",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Functions"
+      },
+      {
+        "id": "w5",
+        "field": "s7comm.rosctr",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "ROSCTR"
+      },
+      {
+        "id": "w6",
+        "field": "s7comm.opcode",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Opcodes"
+      },
+      {
+        "id": "w7",
+        "field": "s7comm.errorClass",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Error classes"
+      },
+      {
+        "id": "w8",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w9",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w10",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "s7comm.funcName",
+          "s7comm.rosctr",
+          "s7comm.errorCode"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "S7comm": "S7comm",
+      "S7comm sessions: protocols == s7comm": "S7comm-Sitzungen: protocols == s7comm",
+      "Protocols": "Protokolle",
+      "S7comm sessions by s7comm.funcName": "S7comm-Sitzungen nach s7comm.funcName",
+      "S7comm sessions": "S7comm-Sitzungen",
+      "S7comm bytes": "S7comm-Bytes",
+      "Functions": "Funktionen",
+      "ROSCTR": "ROSCTR",
+      "Opcodes": "Opcodes",
+      "Error classes": "Fehlerklassen",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "S7comm": "S7comm",
+      "S7comm sessions: protocols == s7comm": "Sesiones S7comm: protocols == s7comm",
+      "Protocols": "Protocolos",
+      "S7comm sessions by s7comm.funcName": "Sesiones S7comm por s7comm.funcName",
+      "S7comm sessions": "Sesiones S7comm",
+      "S7comm bytes": "Bytes S7comm",
+      "Functions": "Funciones",
+      "ROSCTR": "ROSCTR",
+      "Opcodes": "Códigos de operación",
+      "Error classes": "Clases de error",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "S7comm": "S7comm",
+      "S7comm sessions: protocols == s7comm": "S7commi seansid: protocols == s7comm",
+      "Protocols": "Protokollid",
+      "S7comm sessions by s7comm.funcName": "S7commi seansid s7comm.funcName järgi",
+      "S7comm sessions": "S7commi seansid",
+      "S7comm bytes": "S7commi baidid",
+      "Functions": "Funktsioonid",
+      "ROSCTR": "ROSCTR",
+      "Opcodes": "Opkoodid",
+      "Error classes": "Veaklassid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "S7comm": "S7comm",
+      "S7comm sessions: protocols == s7comm": "Sessions S7comm : protocols == s7comm",
+      "Protocols": "Protocoles",
+      "S7comm sessions by s7comm.funcName": "Sessions S7comm par s7comm.funcName",
+      "S7comm sessions": "Sessions S7comm",
+      "S7comm bytes": "Octets S7comm",
+      "Functions": "Fonctions",
+      "ROSCTR": "ROSCTR",
+      "Opcodes": "Codes d'opération",
+      "Error classes": "Classes d'erreur",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "S7comm": "S7comm",
+      "S7comm sessions: protocols == s7comm": "S7comm セッション: protocols == s7comm",
+      "Protocols": "プロトコル",
+      "S7comm sessions by s7comm.funcName": "s7comm.funcName 別 S7comm セッション",
+      "S7comm sessions": "S7comm セッション",
+      "S7comm bytes": "S7comm バイト",
+      "Functions": "ファンクション",
+      "ROSCTR": "ROSCTR",
+      "Opcodes": "オペコード",
+      "Error classes": "エラークラス",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "S7comm": "S7comm",
+      "S7comm sessions: protocols == s7comm": "S7comm 세션: protocols == s7comm",
+      "Protocols": "프로토콜",
+      "S7comm sessions by s7comm.funcName": "s7comm.funcName별 S7comm 세션",
+      "S7comm sessions": "S7comm 세션",
+      "S7comm bytes": "S7comm 바이트",
+      "Functions": "기능",
+      "ROSCTR": "ROSCTR",
+      "Opcodes": "옵코드",
+      "Error classes": "오류 클래스",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "S7comm": "S7comm",
+      "S7comm sessions: protocols == s7comm": "Sessões S7comm: protocols == s7comm",
+      "Protocols": "Protocolos",
+      "S7comm sessions by s7comm.funcName": "Sessões S7comm por s7comm.funcName",
+      "S7comm sessions": "Sessões S7comm",
+      "S7comm bytes": "Bytes S7comm",
+      "Functions": "Funções",
+      "ROSCTR": "ROSCTR",
+      "Opcodes": "Opcodes",
+      "Error classes": "Classes de erro",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "S7comm": "S7comm",
+      "S7comm sessions: protocols == s7comm": "S7comm 会话：protocols == s7comm",
+      "Protocols": "协议",
+      "S7comm sessions by s7comm.funcName": "按 s7comm.funcName 的 S7comm 会话",
+      "S7comm sessions": "S7comm 会话",
+      "S7comm bytes": "S7comm 字节",
+      "Functions": "功能",
+      "ROSCTR": "ROSCTR",
+      "Opcodes": "操作码",
+      "Error classes": "错误类别",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "S7comm": "Say7ommcay",
+      "S7comm sessions: protocols == s7comm": "Say7ommcay essionssay: otocolspray == say7ommcay",
+      "Protocols": "Otocolspray",
+      "S7comm sessions by s7comm.funcName": "Say7ommcay essionssay byay say7ommcay.uncNamefay",
+      "S7comm sessions": "Say7ommcay essionssay",
+      "S7comm bytes": "Say7ommcay esbytay",
+      "Functions": "Unctionsfay",
+      "ROSCTR": "OSCTRray",
+      "Opcodes": "Opcodesway",
+      "Error classes": "Errorway assesclay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
+  }
+}

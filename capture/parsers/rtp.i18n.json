@@ -1,0 +1,411 @@
+{
+  "en": {
+    "groups": {
+      "rtp": "RTP"
+    },
+    "fields": {
+      "rtp.jitter": {
+        "name": "Jitter"
+      },
+      "rtp.jitter-max": {
+        "name": "Max Jitter"
+      },
+      "rtp.loss": {
+        "name": "Loss %"
+      },
+      "rtp.lost": {
+        "name": "Lost"
+      },
+      "rtp.mos": {
+        "name": "MOS"
+      },
+      "rtp.packets": {
+        "name": "Packets"
+      },
+      "rtp.payload-type": {
+        "name": "Payload Type"
+      },
+      "rtp.ssrc": {
+        "name": "SSRC"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "rtp": "RTP"
+    },
+    "fields": {
+      "rtp.jitter": {
+        "name": "Jitter",
+        "help": "Mittlerer RTP-Interarrival-Jitter jedes Streams in Millisekunden (RFC 3550)"
+      },
+      "rtp.jitter-max": {
+        "name": "Max. Jitter",
+        "help": "Maximaler RTP-Interarrival-Jitter jedes Streams in Millisekunden (RFC 3550)"
+      },
+      "rtp.loss": {
+        "name": "Verlust %",
+        "help": "RTP-Paketverlust in Prozent (0-100) jedes Streams"
+      },
+      "rtp.lost": {
+        "name": "Verloren",
+        "help": "RTP-Pakete, die in den Sequenznummern jedes Streams fehlen"
+      },
+      "rtp.mos": {
+        "name": "MOS",
+        "help": "Geschätzter Mean Opinion Score (1.0-4.5) jedes Streams aus Verlust und Jitter (ITU-T G.107 E-Modell)"
+      },
+      "rtp.packets": {
+        "name": "Pakete",
+        "help": "Für jeden Stream beobachtete RTP-Pakete"
+      },
+      "rtp.payload-type": {
+        "name": "Nutzlasttyp",
+        "help": "RTP-Nutzlasttyp jedes Streams, der Name nach RFC 3551 oder die Nummer"
+      },
+      "rtp.ssrc": {
+        "name": "SSRC",
+        "help": "RTP-Synchronisationsquelle jedes Streams"
+      }
+    },
+    "strings": {
+      "rtp.title": "RTP"
+    }
+  },
+  "es": {
+    "groups": {
+      "rtp": "RTP"
+    },
+    "fields": {
+      "rtp.jitter": {
+        "name": "Jitter",
+        "help": "Jitter medio entre llegadas de RTP en milisegundos de cada flujo (RFC 3550)"
+      },
+      "rtp.jitter-max": {
+        "name": "Jitter máx.",
+        "help": "Jitter máximo entre llegadas de RTP en milisegundos de cada flujo (RFC 3550)"
+      },
+      "rtp.loss": {
+        "name": "Pérdida %",
+        "help": "Porcentaje de pérdida de paquetes RTP (0-100) de cada flujo"
+      },
+      "rtp.lost": {
+        "name": "Perdidos",
+        "help": "Paquetes RTP que faltan en los números de secuencia de cada flujo"
+      },
+      "rtp.mos": {
+        "name": "MOS",
+        "help": "Puntuación media de opinión estimada (1.0-4.5) de cada flujo a partir de su pérdida y jitter (modelo E de ITU-T G.107)"
+      },
+      "rtp.packets": {
+        "name": "Paquetes",
+        "help": "Paquetes RTP observados en cada flujo"
+      },
+      "rtp.payload-type": {
+        "name": "Tipo de carga útil",
+        "help": "Tipo de carga útil RTP de cada flujo, el nombre de RFC 3551 o el número"
+      },
+      "rtp.ssrc": {
+        "name": "SSRC",
+        "help": "Fuente de sincronización RTP de cada flujo"
+      }
+    },
+    "strings": {
+      "rtp.title": "RTP"
+    }
+  },
+  "et": {
+    "groups": {
+      "rtp": "RTP"
+    },
+    "fields": {
+      "rtp.jitter": {
+        "name": "Värin",
+        "help": "Iga voo RTP keskmine saabumisvahede värin millisekundites (RFC 3550)"
+      },
+      "rtp.jitter-max": {
+        "name": "Maks. värin",
+        "help": "Iga voo RTP maksimaalne saabumisvahede värin millisekundites (RFC 3550)"
+      },
+      "rtp.loss": {
+        "name": "Kadu %",
+        "help": "Iga voo RTP pakettide kao protsent (0-100)"
+      },
+      "rtp.lost": {
+        "name": "Kadunud",
+        "help": "RTP paketid, mis puuduvad iga voo järjenumbritest"
+      },
+      "rtp.mos": {
+        "name": "MOS",
+        "help": "Iga voo hinnanguline keskmine arvamushinne (1.0-4.5), arvutatud kao ja värina põhjal (ITU-T G.107 E-mudel)"
+      },
+      "rtp.packets": {
+        "name": "Paketid",
+        "help": "Iga voo kohta nähtud RTP paketid"
+      },
+      "rtp.payload-type": {
+        "name": "Kasuliku koormuse tüüp",
+        "help": "Iga voo RTP kasuliku koormuse tüüp, RFC 3551 nimi või number"
+      },
+      "rtp.ssrc": {
+        "name": "SSRC",
+        "help": "Iga voo RTP sünkroniseerimisallikas"
+      }
+    },
+    "strings": {
+      "rtp.title": "RTP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "rtp": "RTP"
+    },
+    "fields": {
+      "rtp.jitter": {
+        "name": "Gigue",
+        "help": "Gigue moyenne d'interarrivée RTP en millisecondes de chaque flux (RFC 3550)"
+      },
+      "rtp.jitter-max": {
+        "name": "Gigue max",
+        "help": "Gigue maximale d'interarrivée RTP en millisecondes de chaque flux (RFC 3550)"
+      },
+      "rtp.loss": {
+        "name": "Perte %",
+        "help": "Pourcentage de perte de paquets RTP (0-100) de chaque flux"
+      },
+      "rtp.lost": {
+        "name": "Perdus",
+        "help": "Paquets RTP manquants dans les numéros de séquence de chaque flux"
+      },
+      "rtp.mos": {
+        "name": "MOS",
+        "help": "Note moyenne d'opinion (MOS) estimée (1.0-4.5) de chaque flux à partir de sa perte et de sa gigue (modèle E ITU-T G.107)"
+      },
+      "rtp.packets": {
+        "name": "Paquets",
+        "help": "Paquets RTP observés pour chaque flux"
+      },
+      "rtp.payload-type": {
+        "name": "Type de charge utile",
+        "help": "Type de charge utile RTP de chaque flux, le nom RFC 3551 ou le numéro"
+      },
+      "rtp.ssrc": {
+        "name": "SSRC",
+        "help": "Source de synchronisation RTP de chaque flux"
+      }
+    },
+    "strings": {
+      "rtp.title": "RTP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "rtp": "RTP"
+    },
+    "fields": {
+      "rtp.jitter": {
+        "name": "ジッター",
+        "help": "各ストリームの RTP 平均到着間隔ジッター（ミリ秒、RFC 3550）"
+      },
+      "rtp.jitter-max": {
+        "name": "最大ジッター",
+        "help": "各ストリームの RTP 最大到着間隔ジッター（ミリ秒、RFC 3550）"
+      },
+      "rtp.loss": {
+        "name": "損失率 %",
+        "help": "各ストリームの RTP パケット損失率（0-100）"
+      },
+      "rtp.lost": {
+        "name": "損失",
+        "help": "各ストリームのシーケンス番号から欠落した RTP パケット"
+      },
+      "rtp.mos": {
+        "name": "MOS",
+        "help": "各ストリームの損失とジッターから推定した平均オピニオン評点（1.0-4.5）（ITU-T G.107 E-model）"
+      },
+      "rtp.packets": {
+        "name": "パケット",
+        "help": "各ストリームで検出された RTP パケット"
+      },
+      "rtp.payload-type": {
+        "name": "ペイロードタイプ",
+        "help": "各ストリームの RTP ペイロードタイプ（RFC 3551 の名前または番号）"
+      },
+      "rtp.ssrc": {
+        "name": "SSRC",
+        "help": "各ストリームの RTP 同期ソース"
+      }
+    },
+    "strings": {
+      "rtp.title": "RTP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "rtp": "RTP"
+    },
+    "fields": {
+      "rtp.jitter": {
+        "name": "지터",
+        "help": "각 스트림의 RTP 평균 도착 간격 지터(밀리초) (RFC 3550)"
+      },
+      "rtp.jitter-max": {
+        "name": "최대 지터",
+        "help": "각 스트림의 RTP 최대 도착 간격 지터(밀리초) (RFC 3550)"
+      },
+      "rtp.loss": {
+        "name": "손실 %",
+        "help": "각 스트림의 RTP 패킷 손실률 (0-100)"
+      },
+      "rtp.lost": {
+        "name": "손실",
+        "help": "각 스트림의 시퀀스 번호에서 누락된 RTP 패킷"
+      },
+      "rtp.mos": {
+        "name": "MOS",
+        "help": "손실과 지터로 추정한 각 스트림의 평균 의견 점수 (1.0-4.5) (ITU-T G.107 E-model)"
+      },
+      "rtp.packets": {
+        "name": "패킷",
+        "help": "각 스트림에서 관찰된 RTP 패킷"
+      },
+      "rtp.payload-type": {
+        "name": "페이로드 유형",
+        "help": "각 스트림의 RTP 페이로드 유형 (RFC 3551 이름 또는 번호)"
+      },
+      "rtp.ssrc": {
+        "name": "SSRC",
+        "help": "각 스트림의 RTP 동기화 소스"
+      }
+    },
+    "strings": {
+      "rtp.title": "RTP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "rtp": "RTP"
+    },
+    "fields": {
+      "rtp.jitter": {
+        "name": "Jitter",
+        "help": "Jitter médio entre chegadas RTP em milissegundos de cada stream (RFC 3550)"
+      },
+      "rtp.jitter-max": {
+        "name": "Jitter máximo",
+        "help": "Jitter máximo entre chegadas RTP em milissegundos de cada stream (RFC 3550)"
+      },
+      "rtp.loss": {
+        "name": "% de perda",
+        "help": "Percentual de perda de pacotes RTP (0-100) de cada stream"
+      },
+      "rtp.lost": {
+        "name": "Perdidos",
+        "help": "Pacotes RTP ausentes nos números de sequência de cada stream"
+      },
+      "rtp.mos": {
+        "name": "MOS",
+        "help": "Mean opinion score estimado (1.0-4.5) de cada stream a partir de sua perda e jitter (modelo E ITU-T G.107)"
+      },
+      "rtp.packets": {
+        "name": "Pacotes",
+        "help": "Pacotes RTP observados em cada stream"
+      },
+      "rtp.payload-type": {
+        "name": "Tipo de payload",
+        "help": "Tipo de payload RTP de cada stream, o nome RFC 3551 ou o número"
+      },
+      "rtp.ssrc": {
+        "name": "SSRC",
+        "help": "Fonte de sincronização RTP de cada stream"
+      }
+    },
+    "strings": {
+      "rtp.title": "RTP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "rtp": "RTP"
+    },
+    "fields": {
+      "rtp.jitter": {
+        "name": "抖动",
+        "help": "每个流的 RTP 平均到达间隔抖动（毫秒，RFC 3550）"
+      },
+      "rtp.jitter-max": {
+        "name": "最大抖动",
+        "help": "每个流的 RTP 最大到达间隔抖动（毫秒，RFC 3550）"
+      },
+      "rtp.loss": {
+        "name": "丢包率 %",
+        "help": "每个流的 RTP 丢包百分比（0-100）"
+      },
+      "rtp.lost": {
+        "name": "丢失",
+        "help": "每个流按序列号计算缺失的 RTP 数据包"
+      },
+      "rtp.mos": {
+        "name": "MOS",
+        "help": "根据丢包和抖动估算的每个流的平均意见得分（1.0-4.5，ITU-T G.107 E-model）"
+      },
+      "rtp.packets": {
+        "name": "数据包",
+        "help": "每个流观察到的 RTP 数据包"
+      },
+      "rtp.payload-type": {
+        "name": "负载类型",
+        "help": "每个流的 RTP 负载类型，RFC 3551 名称或数字"
+      },
+      "rtp.ssrc": {
+        "name": "SSRC",
+        "help": "每个流的 RTP 同步源"
+      }
+    },
+    "strings": {
+      "rtp.title": "RTP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "rtp": "RTPay"
+    },
+    "fields": {
+      "rtp.jitter": {
+        "name": "Itterjay",
+        "help": "RTPay eanmay interarrivalway itterjay inway illisecondsmay ofway eachway eamstray (RFCay 3550)"
+      },
+      "rtp.jitter-max": {
+        "name": "Axmay Itterjay",
+        "help": "RTPay aximummay interarrivalway itterjay inway illisecondsmay ofway eachway eamstray (RFCay 3550)"
+      },
+      "rtp.loss": {
+        "name": "Osslay %",
+        "help": "RTPay acketpay osslay ercentagepay (0-100) ofway eachway eamstray"
+      },
+      "rtp.lost": {
+        "name": "Ostlay",
+        "help": "RTPay acketspay issingmay omfray ethay equencesay umbersnay ofway eachway eamstray"
+      },
+      "rtp.mos": {
+        "name": "OSmay",
+        "help": "Estimatedway eanmay opinionway orescay (1.0-4.5) ofway eachway eamstray omfray itsway osslay andway itterjay (ITUway-Tay Gay.107 Eway-odelmay)"
+      },
+      "rtp.packets": {
+        "name": "Acketspay",
+        "help": "RTPay acketspay eensay orfay eachway eamstray"
+      },
+      "rtp.payload-type": {
+        "name": "Ayloadpay Etypay",
+        "help": "RTPay ayloadpay etypay ofway eachway eamstray, ethay RFCay 3551 amenay orway ethay umbernay"
+      },
+      "rtp.ssrc": {
+        "name": "SSRCay",
+        "help": "RTPay onizationsynchray ourcesay ofway eachway eamstray"
+      }
+    },
+    "strings": {
+      "rtp.title": "RTPay"
+    }
+  }
+}

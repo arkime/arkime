@@ -1,0 +1,333 @@
+{
+  "en": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "Auth Type"
+      },
+      "ldap.bindname": {
+        "name": "Bind Name"
+      },
+      "ldap.filter": {
+        "name": "Search Filter"
+      },
+      "ldap.object": {
+        "name": "Object"
+      },
+      "ldap.op": {
+        "name": "Operation"
+      },
+      "ldap.result": {
+        "name": "Bind Result"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "Auth-Typ",
+        "help": "Der Authentifizierungstyp des LDAP-Binds"
+      },
+      "ldap.bindname": {
+        "name": "Bind-Name",
+        "help": "Der Bind-Name des LDAP-Binds"
+      },
+      "ldap.filter": {
+        "name": "Suchfilter",
+        "help": "LDAP-Suchfilter, z. B. (&(objectClass=user)(cn=a*))"
+      },
+      "ldap.object": {
+        "name": "Objekt",
+        "help": "Die Einträge, um die es in LDAP-Anfragen geht, die Basis einer Suche oder was hinzugefügt, geändert, umbenannt, verglichen oder gelöscht wird"
+      },
+      "ldap.op": {
+        "name": "Operation",
+        "help": "Beobachtete LDAP-Protokolloperationen"
+      },
+      "ldap.result": {
+        "name": "Bind-Ergebnis",
+        "help": "Ergebniscode der LDAP-Bind-Antwort"
+      }
+    },
+    "strings": {
+      "ldap.title": "LDAP"
+    }
+  },
+  "es": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "Tipo de autenticación",
+        "help": "El tipo de autenticación del bind LDAP"
+      },
+      "ldap.bindname": {
+        "name": "Nombre de bind",
+        "help": "El nombre de bind del bind LDAP"
+      },
+      "ldap.filter": {
+        "name": "Filtro de búsqueda",
+        "help": "Filtros de búsqueda LDAP, como (&(objectClass=user)(cn=a*))"
+      },
+      "ldap.object": {
+        "name": "Objeto",
+        "help": "Las entradas a las que se refieren las solicitudes LDAP, la base de una búsqueda o lo que se añade, modifica, renombra, compara o elimina"
+      },
+      "ldap.op": {
+        "name": "Operación",
+        "help": "Operaciones del protocolo LDAP observadas"
+      },
+      "ldap.result": {
+        "name": "Resultado de bind",
+        "help": "Código de resultado de la respuesta de bind LDAP"
+      }
+    },
+    "strings": {
+      "ldap.title": "LDAP"
+    }
+  },
+  "et": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "Autentimise tüüp",
+        "help": "LDAP bind-toimingu autentimise tüüp"
+      },
+      "ldap.bindname": {
+        "name": "Bind-nimi",
+        "help": "LDAP bind-toimingu nimi"
+      },
+      "ldap.filter": {
+        "name": "Otsingufilter",
+        "help": "LDAP otsingufiltrid, näiteks (&(objectClass=user)(cn=a*))"
+      },
+      "ldap.object": {
+        "name": "Objekt",
+        "help": "Kirjed, mida LDAP päringud puudutavad, otsingu alus või see, mida lisatakse, muudetakse, ümber nimetatakse, võrreldakse või kustutatakse"
+      },
+      "ldap.op": {
+        "name": "Toiming",
+        "help": "Nähtud LDAP protokolli toimingud"
+      },
+      "ldap.result": {
+        "name": "Bind-tulemus",
+        "help": "LDAP bind-vastuse tulemuskood"
+      }
+    },
+    "strings": {
+      "ldap.title": "LDAP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "Type d'auth",
+        "help": "Type d'authentification du bind LDAP"
+      },
+      "ldap.bindname": {
+        "name": "Nom de bind",
+        "help": "Nom de bind du bind LDAP"
+      },
+      "ldap.filter": {
+        "name": "Filtre de recherche",
+        "help": "Filtres de recherche LDAP, comme (&(objectClass=user)(cn=a*))"
+      },
+      "ldap.object": {
+        "name": "Objet",
+        "help": "Les entrées visées par les requêtes LDAP, la base d'une recherche ou ce qui est ajouté, modifié, renommé, comparé ou supprimé"
+      },
+      "ldap.op": {
+        "name": "Opération",
+        "help": "Opérations du protocole LDAP observées"
+      },
+      "ldap.result": {
+        "name": "Résultat du bind",
+        "help": "Code de résultat de la réponse au bind LDAP"
+      }
+    },
+    "strings": {
+      "ldap.title": "LDAP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "認証タイプ",
+        "help": "LDAP バインドの認証タイプ"
+      },
+      "ldap.bindname": {
+        "name": "バインド名",
+        "help": "LDAP バインドのバインド名"
+      },
+      "ldap.filter": {
+        "name": "検索フィルター",
+        "help": "LDAP 検索フィルター（(&(objectClass=user)(cn=a*)) など）"
+      },
+      "ldap.object": {
+        "name": "オブジェクト",
+        "help": "LDAP リクエストの対象エントリ。検索のベース、または追加、変更、名前変更、比較、削除される対象"
+      },
+      "ldap.op": {
+        "name": "オペレーション",
+        "help": "検出された LDAP プロトコルオペレーション"
+      },
+      "ldap.result": {
+        "name": "バインド結果",
+        "help": "LDAP バインド応答の結果コード"
+      }
+    },
+    "strings": {
+      "ldap.title": "LDAP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "인증 유형",
+        "help": "LDAP 바인드의 인증 유형"
+      },
+      "ldap.bindname": {
+        "name": "바인드 이름",
+        "help": "LDAP 바인드의 바인드 이름"
+      },
+      "ldap.filter": {
+        "name": "검색 필터",
+        "help": "LDAP 검색 필터(예: (&(objectClass=user)(cn=a*)))"
+      },
+      "ldap.object": {
+        "name": "개체",
+        "help": "LDAP 요청의 대상 항목, 검색의 기준 또는 추가, 수정, 이름 변경, 비교, 삭제되는 대상"
+      },
+      "ldap.op": {
+        "name": "연산",
+        "help": "관찰된 LDAP 프로토콜 연산"
+      },
+      "ldap.result": {
+        "name": "바인드 결과",
+        "help": "LDAP 바인드 응답 결과 코드"
+      }
+    },
+    "strings": {
+      "ldap.title": "LDAP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "Tipo de autenticação",
+        "help": "O tipo de autenticação do bind LDAP"
+      },
+      "ldap.bindname": {
+        "name": "Nome do bind",
+        "help": "O nome do bind LDAP"
+      },
+      "ldap.filter": {
+        "name": "Filtro de pesquisa",
+        "help": "Filtros de pesquisa LDAP, como (&(objectClass=user)(cn=a*))"
+      },
+      "ldap.object": {
+        "name": "Objeto",
+        "help": "As entradas a que as solicitações LDAP se referem, a base de uma pesquisa ou o que é adicionado, modificado, renomeado, comparado ou excluído"
+      },
+      "ldap.op": {
+        "name": "Operação",
+        "help": "Operações do protocolo LDAP observadas"
+      },
+      "ldap.result": {
+        "name": "Resultado do bind",
+        "help": "Código de resultado da resposta do bind LDAP"
+      }
+    },
+    "strings": {
+      "ldap.title": "LDAP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "ldap": "LDAP"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "认证类型",
+        "help": "LDAP 绑定的认证类型"
+      },
+      "ldap.bindname": {
+        "name": "绑定名称",
+        "help": "LDAP 绑定的绑定名称"
+      },
+      "ldap.filter": {
+        "name": "搜索过滤器",
+        "help": "LDAP 搜索过滤器，例如 (&(objectClass=user)(cn=a*))"
+      },
+      "ldap.object": {
+        "name": "对象",
+        "help": "LDAP 请求涉及的条目，搜索的基准或被添加、修改、重命名、比较、删除的对象"
+      },
+      "ldap.op": {
+        "name": "操作",
+        "help": "观察到的 LDAP 协议操作"
+      },
+      "ldap.result": {
+        "name": "绑定结果",
+        "help": "LDAP 绑定响应结果代码"
+      }
+    },
+    "strings": {
+      "ldap.title": "LDAP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "ldap": "APlday"
+    },
+    "fields": {
+      "ldap.authtype": {
+        "name": "Authway Etypay",
+        "help": "Ethay authway etypay ofway aplday indbay"
+      },
+      "ldap.bindname": {
+        "name": "Indbay Amenay",
+        "help": "Ethay indbay amenay ofway aplday indbay"
+      },
+      "ldap.filter": {
+        "name": "Earchsay Ilterfay",
+        "help": "LDAPay earchsay iltersfay, ikelay (&(objectClass=user)(cn=a*))"
+      },
+      "ldap.object": {
+        "name": "Objectway",
+        "help": "Ethay entriesway LDAPay equestsray areway aboutway, ethay asebay ofway away earchsay orway atwhay isway addedway, odifiedmay, enamedray, omparedcay orway eletedday"
+      },
+      "ldap.op": {
+        "name": "Operationway",
+        "help": "APlday otocolpray operationsway eensay"
+      },
+      "ldap.result": {
+        "name": "Indbay Esultray",
+        "help": "APlday indbay esponseray esultray odecay"
+      }
+    },
+    "strings": {
+      "ldap.title": "APlday"
+    }
+  }
+}

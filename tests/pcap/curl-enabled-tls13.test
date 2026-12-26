@@ -156,6 +156,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "dns"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 158
@@ -190,6 +193,14 @@
     "client" : {
      "bytes" : 845
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "as" : {
       "full" : "AS13335 Cloudflare, Inc.",
@@ -216,6 +227,9 @@
      38
     ],
     "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
     "ethertype" : 2048,
     "fileId" : [],
     "firstPacket" : 1565212114677,
@@ -310,6 +324,9 @@
      "tls"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tls"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 4238
@@ -356,8 +373,28 @@
       "TLS_AES_256_GCM_SHA384"
      ],
      "cipherCnt" : 1,
+     "clientAlpn" : [
+      "h2",
+      "http/1.1"
+     ],
+     "clientAlpnCnt" : 2,
+     "clientGroup" : [
+      "secp256r1",
+      "secp384r1",
+      "secp521r1",
+      "x25519",
+      "x448"
+     ],
+     "clientGroupCnt" : 5,
      "dstSessionId" : [
       "002ec375729614262a240f08055b7ef2a11799c7f032a7f5838890823f079bfc"
+     ],
+     "group" : [
+      "x25519"
+     ],
+     "groupCnt" : 1,
+     "handshake" : [
+      "full"
      ],
      "ja3" : [
       "eeadfd2f446a45ded96f804720a0c75b"

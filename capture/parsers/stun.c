@@ -190,10 +190,16 @@ LOCAL void stun_parse_address(ArkimeSession_t *session, BSB *bsb, int attrLen,
 }
 
 /******************************************************************************/
-LOCAL int stun_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t *data, int len, int UNUSED(which))
+LOCAL int stun_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t *data, int len, int which)
 {
-    if (len < 20)
-        return ARKIME_PARSER_UNREGISTER;
+    // A UDP 5-tuple also carries TURN ChannelData, and with WebRTC DTLS and RTP
+    // (RFC 7983), so a datagram that isn't STUN is skipped and the parser kept.
+    // Only the first datagram of each side is classified, so hand over the DTLS handshake.
+    if (len < 20 || data[0] > 3) {
+        if (len >= 25 && data[0] == 0x16 && data[1] == 0xfe && data[2] >= 0xfd && session->ipProtocol == IPPROTO_UDP && !arkime_session_has_protocol(session, "dtls"))
+            arkime_parsers_classify_udp(session, data, len, which);
+        return 0;
+    }
 
     BSB bsb;
     BSB_INIT(bsb, data, len);
@@ -215,9 +221,9 @@ LOCAL int stun_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t 
     if (magicCookie != STUN_MAGIC_COOKIE) {
         // Could be classic STUN (RFC 3489) without magic cookie
         if (msgLen + 20 != len)
-            return ARKIME_PARSER_UNREGISTER;
+            return 0;
     } else if (msgLen + 20 > len) {
-        return ARKIME_PARSER_UNREGISTER;
+        return 0;
     }
 
     // Re-init BSB to bound attribute parsing to the declared msgLen
@@ -232,6 +238,9 @@ LOCAL int stun_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t 
         char typeStr[64];
         snprintf(typeStr, sizeof(typeStr), "%s %s", methodName, stunClasses[msgClass]);
         arkime_field_string_add(messageTypeField, session, typeStr, -1, TRUE);
+
+        if (msgClass >= 2) // Success or error response
+            arkime_session_confirm_protocol(session, "stun");
     }
 
     // Parse attributes
@@ -373,7 +382,8 @@ LOCAL int stun_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
 
         if (msgLen + 20 > pb->bufMax) {
             arkime_session_add_tag(session, "stun:message-too-long");
-            return ARKIME_PARSER_UNREGISTER;
+            arkime_parser_buf_skip(pb, which, msgLen + 20);
+            continue;
         }
 
         if (pb->len[which] < msgLen + 20)

@@ -1,0 +1,15 @@
+{
+  "name": "Test bad i18n",
+  "description": "A translation that drops its placeholder is refused (api-dashboards.t)",
+  "data": {
+    "version": 1,
+    "folder": "Test",
+    "colorScheme": "rainbow",
+    "widgets": [
+      { "id": "w0", "field": "ip.src", "viewMode": "table", "width": 4, "height": 3, "title": "Services (${host})" }
+    ]
+  },
+  "i18n": {
+    "de": { "Services (${host})": "Dienste" }
+  }
+}

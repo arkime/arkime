@@ -1,0 +1,309 @@
+{
+  "name": "Routing",
+  "description": "Routing protocol sessions: OSPF, BGP, IS-IS and RIP routers, areas and message types",
+  "data": {
+    "version": 1,
+    "folder": "Analysis",
+    "colorScheme": "rainbow",
+    "expression": "protocols == [ospf, bgp, isis, rip]",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "protocols",
+        "splitLength": 3,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "Routing sessions by protocol"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Routing sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Routers",
+        "metricType": "ip.src",
+        "metricAgg": "cardinality"
+      },
+      {
+        "id": "w4",
+        "field": "protocols",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 5,
+        "other": true,
+        "title": "Routing protocols"
+      },
+      {
+        "id": "w5",
+        "field": "ospf.msgType",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "OSPF message types"
+      },
+      {
+        "id": "w6",
+        "field": "ospf.routerId",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "OSPF router IDs"
+      },
+      {
+        "id": "w7",
+        "field": "ospf.areaId",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "OSPF areas"
+      },
+      {
+        "id": "w8",
+        "field": "bgp.type",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "BGP message types"
+      },
+      {
+        "id": "w9",
+        "field": "isis.msgType",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "IS-IS message types"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "packets"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Routers"
+      },
+      {
+        "id": "w11",
+        "field": "ip.dst",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "packets"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Peers and groups"
+      },
+      {
+        "id": "w12",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "ip.dst"
+        ],
+        "viewMode": "connections",
+        "width": 4,
+        "height": 3,
+        "length": 500,
+        "title": "Routing adjacencies"
+      },
+      {
+        "id": "w13",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "protocols",
+          "ospf.msgType",
+          "ospf.routerId",
+          "ospf.areaId",
+          "bgp.type"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "Routing": "Routing",
+      "Routing protocol sessions: OSPF, BGP, IS-IS and RIP routers, areas and message types": "Sitzungen von Routing-Protokollen: OSPF-, BGP-, IS-IS- und RIP-Router, Areas und Nachrichtentypen",
+      "Analysis": "Analyse",
+      "Routing sessions by protocol": "Routing-Sitzungen nach Protokoll",
+      "Routing sessions": "Routing-Sitzungen",
+      "Routers": "Router",
+      "Routing protocols": "Routing-Protokolle",
+      "OSPF message types": "OSPF-Nachrichtentypen",
+      "OSPF router IDs": "OSPF-Router-IDs",
+      "OSPF areas": "OSPF-Areas",
+      "BGP message types": "BGP-Nachrichtentypen",
+      "IS-IS message types": "IS-IS-Nachrichtentypen",
+      "Peers and groups": "Peers und Gruppen",
+      "Routing adjacencies": "Routing-Nachbarschaften"
+    },
+    "es": {
+      "Routing": "Enrutamiento",
+      "Routing protocol sessions: OSPF, BGP, IS-IS and RIP routers, areas and message types": "Sesiones de protocolos de enrutamiento: routers, áreas y tipos de mensaje de OSPF, BGP, IS-IS y RIP",
+      "Analysis": "Análisis",
+      "Routing sessions by protocol": "Sesiones de enrutamiento por protocolo",
+      "Routing sessions": "Sesiones de enrutamiento",
+      "Routers": "Routers",
+      "Routing protocols": "Protocolos de enrutamiento",
+      "OSPF message types": "Tipos de mensaje OSPF",
+      "OSPF router IDs": "IDs de router OSPF",
+      "OSPF areas": "Áreas OSPF",
+      "BGP message types": "Tipos de mensaje BGP",
+      "IS-IS message types": "Tipos de mensaje IS-IS",
+      "Peers and groups": "Pares y grupos",
+      "Routing adjacencies": "Adyacencias de enrutamiento"
+    },
+    "et": {
+      "Routing": "Marsruutimine",
+      "Routing protocol sessions: OSPF, BGP, IS-IS and RIP routers, areas and message types": "Marsruutimisprotokollide seansid: OSPF-, BGP-, IS-IS- ja RIP-ruuterid, alad ja sõnumitüübid",
+      "Analysis": "Analüüs",
+      "Routing sessions by protocol": "Marsruutimisseansid protokolli järgi",
+      "Routing sessions": "Marsruutimisseansid",
+      "Routers": "Ruuterid",
+      "Routing protocols": "Marsruutimisprotokollid",
+      "OSPF message types": "OSPF-sõnumitüübid",
+      "OSPF router IDs": "OSPF-ruuterite ID-d",
+      "OSPF areas": "OSPF-alad",
+      "BGP message types": "BGP-sõnumitüübid",
+      "IS-IS message types": "IS-IS-sõnumitüübid",
+      "Peers and groups": "Partnerid ja rühmad",
+      "Routing adjacencies": "Marsruutimise naabrussuhted"
+    },
+    "fr": {
+      "Routing": "Routage",
+      "Routing protocol sessions: OSPF, BGP, IS-IS and RIP routers, areas and message types": "Sessions de protocoles de routage : routeurs, zones et types de message OSPF, BGP, IS-IS et RIP",
+      "Analysis": "Analyse",
+      "Routing sessions by protocol": "Sessions de routage par protocole",
+      "Routing sessions": "Sessions de routage",
+      "Routers": "Routeurs",
+      "Routing protocols": "Protocoles de routage",
+      "OSPF message types": "Types de message OSPF",
+      "OSPF router IDs": "ID de routeur OSPF",
+      "OSPF areas": "Zones OSPF",
+      "BGP message types": "Types de message BGP",
+      "IS-IS message types": "Types de message IS-IS",
+      "Peers and groups": "Pairs et groupes",
+      "Routing adjacencies": "Adjacences de routage"
+    },
+    "ja": {
+      "Routing": "ルーティング",
+      "Routing protocol sessions: OSPF, BGP, IS-IS and RIP routers, areas and message types": "ルーティングプロトコルのセッション: OSPF、BGP、IS-IS、RIP のルーター、エリア、メッセージタイプ",
+      "Analysis": "分析",
+      "Routing sessions by protocol": "プロトコル別ルーティングセッション",
+      "Routing sessions": "ルーティングセッション",
+      "Routers": "ルーター",
+      "Routing protocols": "ルーティングプロトコル",
+      "OSPF message types": "OSPF メッセージタイプ",
+      "OSPF router IDs": "OSPF ルーター ID",
+      "OSPF areas": "OSPF エリア",
+      "BGP message types": "BGP メッセージタイプ",
+      "IS-IS message types": "IS-IS メッセージタイプ",
+      "Peers and groups": "ピアとグループ",
+      "Routing adjacencies": "ルーティング隣接関係"
+    },
+    "ko": {
+      "Routing": "라우팅",
+      "Routing protocol sessions: OSPF, BGP, IS-IS and RIP routers, areas and message types": "라우팅 프로토콜 세션: OSPF, BGP, IS-IS 및 RIP 라우터, 영역 및 메시지 유형",
+      "Analysis": "분석",
+      "Routing sessions by protocol": "프로토콜별 라우팅 세션",
+      "Routing sessions": "라우팅 세션",
+      "Routers": "라우터",
+      "Routing protocols": "라우팅 프로토콜",
+      "OSPF message types": "OSPF 메시지 유형",
+      "OSPF router IDs": "OSPF 라우터 ID",
+      "OSPF areas": "OSPF 영역",
+      "BGP message types": "BGP 메시지 유형",
+      "IS-IS message types": "IS-IS 메시지 유형",
+      "Peers and groups": "피어 및 그룹",
+      "Routing adjacencies": "라우팅 인접 관계"
+    },
+    "pt-BR": {
+      "Routing": "Roteamento",
+      "Routing protocol sessions: OSPF, BGP, IS-IS and RIP routers, areas and message types": "Sessões de protocolos de roteamento: roteadores, áreas e tipos de mensagem OSPF, BGP, IS-IS e RIP",
+      "Analysis": "Análise",
+      "Routing sessions by protocol": "Sessões de roteamento por protocolo",
+      "Routing sessions": "Sessões de roteamento",
+      "Routers": "Roteadores",
+      "Routing protocols": "Protocolos de roteamento",
+      "OSPF message types": "Tipos de mensagem OSPF",
+      "OSPF router IDs": "IDs de roteador OSPF",
+      "OSPF areas": "Áreas OSPF",
+      "BGP message types": "Tipos de mensagem BGP",
+      "IS-IS message types": "Tipos de mensagem IS-IS",
+      "Peers and groups": "Pares e grupos",
+      "Routing adjacencies": "Adjacências de roteamento"
+    },
+    "zh": {
+      "Routing": "路由",
+      "Routing protocol sessions: OSPF, BGP, IS-IS and RIP routers, areas and message types": "路由协议会话：OSPF、BGP、IS-IS 和 RIP 路由器、区域和消息类型",
+      "Analysis": "分析",
+      "Routing sessions by protocol": "按协议的路由会话",
+      "Routing sessions": "路由会话",
+      "Routers": "路由器",
+      "Routing protocols": "路由协议",
+      "OSPF message types": "OSPF 消息类型",
+      "OSPF router IDs": "OSPF 路由器 ID",
+      "OSPF areas": "OSPF 区域",
+      "BGP message types": "BGP 消息类型",
+      "IS-IS message types": "IS-IS 消息类型",
+      "Peers and groups": "对等体和组",
+      "Routing adjacencies": "路由邻接关系"
+    },
+    "x-pl": {
+      "Routing": "Outingray",
+      "Routing protocol sessions: OSPF, BGP, IS-IS and RIP routers, areas and message types": "Outingray otocolpray essionssay: OSPFway, BGPay, ISway-ISway andway IPray outersray, areasway andway essagemay estypay",
+      "Analysis": "Analysisway",
+      "Routing sessions by protocol": "Outingray essionssay byay otocolpray",
+      "Routing sessions": "Outingray essionssay",
+      "Routers": "Outersray",
+      "Routing protocols": "Outingray otocolspray",
+      "OSPF message types": "OSPFway essagemay estypay",
+      "OSPF router IDs": "OSPFway outerray IDsway",
+      "OSPF areas": "OSPFway areasway",
+      "BGP message types": "BGPay essagemay estypay",
+      "IS-IS message types": "ISway-ISway essagemay estypay",
+      "Peers and groups": "Eerspay andway oupsgray",
+      "Routing adjacencies": "Outingray adjacenciesway"
+    }
+  }
+}

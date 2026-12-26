@@ -200,7 +200,7 @@ class RIPEstatIntegration extends Integration {
         _cont3xt: { count: prefixes.length }
       };
     } catch (err) {
-      console.log(this.name, query, err);
+      this.logError(query, err);
       return null;
     }
   }

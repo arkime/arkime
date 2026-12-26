@@ -52,11 +52,13 @@ LOCAL int snmp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t 
     uint32_t apc, atag, alen;
     BSB bsb;
 
+    // A datagram that doesn't decode is skipped, one bad or spoofed datagram
+    // shouldn't end parsing for the rest of the session
     BSB_INIT(bsb, data, len);
     uint8_t *value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
 
     if (!value || atag != 16 || alen < 16)
-        return ARKIME_PARSER_UNREGISTER;
+        return 0;
 
     BSB_INIT(bsb, value, alen);
 
@@ -66,7 +68,7 @@ LOCAL int snmp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t 
     // Version: wire value 0=v1, 1=v2c, 3=v3 (2 is historic SNMPv2u/v2* and would
     // otherwise be mismapped to v3, so reject it).
     if (!value || atag != 2 || alen != 1 || value[0] > 3 || value[0] == 2)
-        return ARKIME_PARSER_UNREGISTER;
+        return 0;
 
     if (value[0] == 3) {
         version = 3;
@@ -147,6 +149,18 @@ LOCAL int snmp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t 
             arkime_field_string_add(userField, session, (char *)value, alen, TRUE);
         }
 
+        // Plaintext scopedPDU: contextEngineID, contextName, then a Response or Report PDU from the agent
+        value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
+        if (value && atag == 16) {
+            BSB pbsb;
+            BSB_INIT(pbsb, value, alen);
+            arkime_parsers_asn_get_tlv(&pbsb, &apc, &atag, &alen);
+            arkime_parsers_asn_get_tlv(&pbsb, &apc, &atag, &alen);
+            value = arkime_parsers_asn_get_tlv(&pbsb, &apc, &atag, &alen);
+            if (value && apc && (atag == 2 || atag == 8))
+                arkime_session_confirm_protocol(session, "snmp");
+        }
+
         return 0;  // Don't parse encrypted PDU
     }
 
@@ -154,15 +168,14 @@ LOCAL int snmp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t 
     value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen);
 
     if (!value || apc != 0 || atag != 4 || alen == 0)
-        return ARKIME_PARSER_UNREGISTER;
+        return 0;
 
     arkime_field_string_add(communityField, session, (char *)value, alen, TRUE);
 
     value = arkime_parsers_asn_get_tlv(&bsb, &apc, &dataType, &alen);
 
     if (!value || dataType >= ARRAY_LEN(types)) {
-        // This is probably not a SNMP stream after all
-        return ARKIME_PARSER_UNREGISTER;
+        return 0;
     }
 
     // A PDU is constructed/context-specific; don't record a type for
@@ -171,6 +184,9 @@ LOCAL int snmp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t 
         return 0;
 
     arkime_field_string_add(typeField, session, types[dataType], lens[dataType], TRUE);
+
+    if (dataType == 2) // GetResponse
+        arkime_session_confirm_protocol(session, "snmp");
 
     if (!alen)
         return 0;

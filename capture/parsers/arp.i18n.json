@@ -1,0 +1,255 @@
+{
+  "en": {
+    "groups": {
+      "arp": "ARP"
+    },
+    "fields": {
+      "arp.ip": {
+        "name": "Sender IP"
+      },
+      "arp.mac": {
+        "name": "Sender MAC"
+      },
+      "arp.opcode": {
+        "name": "Opcode"
+      },
+      "arp.oui": {
+        "name": "Sender OUI"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "arp": "ARP"
+    },
+    "fields": {
+      "arp.ip": {
+        "name": "Absender-IP",
+        "help": "Absender-Protokolladresse aus ARP-Antworten (die IP-Seite der vertrauenswürdigen IP↔MAC-Zuordnung)"
+      },
+      "arp.mac": {
+        "name": "Absender-MAC",
+        "help": "Ethernet-Absender-Hardwareadresse aus ARP-Antworten (die vertrauenswürdige IP↔MAC-Zuordnung für srcIp)"
+      },
+      "arp.opcode": {
+        "name": "Opcode",
+        "help": "ARP-Operation (1=Anfrage, 2=Antwort)"
+      },
+      "arp.oui": {
+        "name": "Absender-OUI",
+        "help": "Ethernet-Absender-OUI aus ARP-Antworten"
+      }
+    },
+    "strings": {
+      "arp.title": "ARP"
+    }
+  },
+  "es": {
+    "groups": {
+      "arp": "ARP"
+    },
+    "fields": {
+      "arp.ip": {
+        "name": "IP del emisor",
+        "help": "Dirección de protocolo del emisor en respuestas ARP (el lado IP de la asociación IP↔MAC fiable)"
+      },
+      "arp.mac": {
+        "name": "MAC del emisor",
+        "help": "Dirección de hardware Ethernet del emisor en respuestas ARP (la asociación IP↔MAC fiable para srcIp)"
+      },
+      "arp.opcode": {
+        "name": "Código de operación",
+        "help": "Operación ARP (1=solicitud, 2=respuesta)"
+      },
+      "arp.oui": {
+        "name": "OUI del emisor",
+        "help": "OUI Ethernet del emisor en respuestas ARP"
+      }
+    },
+    "strings": {
+      "arp.title": "ARP"
+    }
+  },
+  "et": {
+    "groups": {
+      "arp": "ARP"
+    },
+    "fields": {
+      "arp.ip": {
+        "name": "Saatja IP",
+        "help": "Saatja protokolliaadress ARP-vastustest (usaldusväärse IP↔MAC sidumise IP-pool)"
+      },
+      "arp.mac": {
+        "name": "Saatja MAC",
+        "help": "Etherneti saatja riistvara-aadress ARP-vastustest (usaldusväärne IP↔MAC sidumine srcIp jaoks)"
+      },
+      "arp.opcode": {
+        "name": "Opkood",
+        "help": "ARP toiming (1=päring, 2=vastus)"
+      },
+      "arp.oui": {
+        "name": "Saatja OUI",
+        "help": "Etherneti saatja OUI ARP-vastustest"
+      }
+    },
+    "strings": {
+      "arp.title": "ARP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "arp": "ARP"
+    },
+    "fields": {
+      "arp.ip": {
+        "name": "IP de l'émetteur",
+        "help": "Adresse de protocole de l'émetteur dans les réponses ARP (le côté IP de l'association IP↔MAC fiable)"
+      },
+      "arp.mac": {
+        "name": "MAC de l'émetteur",
+        "help": "Adresse matérielle Ethernet de l'émetteur dans les réponses ARP (l'association IP↔MAC fiable pour srcIp)"
+      },
+      "arp.opcode": {
+        "name": "Opcode",
+        "help": "Opération ARP (1=requête, 2=réponse)"
+      },
+      "arp.oui": {
+        "name": "OUI de l'émetteur",
+        "help": "OUI Ethernet de l'émetteur dans les réponses ARP"
+      }
+    },
+    "strings": {
+      "arp.title": "ARP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "arp": "ARP"
+    },
+    "fields": {
+      "arp.ip": {
+        "name": "送信者 IP",
+        "help": "ARP 応答の送信者プロトコルアドレス（信頼できる IP↔MAC バインディングの IP 側）"
+      },
+      "arp.mac": {
+        "name": "送信者 MAC",
+        "help": "ARP 応答のイーサネット送信者ハードウェアアドレス（srcIp の信頼できる IP↔MAC バインディング）"
+      },
+      "arp.opcode": {
+        "name": "オペコード",
+        "help": "ARP 操作（1=要求、2=応答）"
+      },
+      "arp.oui": {
+        "name": "送信者 OUI",
+        "help": "ARP 応答のイーサネット送信者 OUI"
+      }
+    },
+    "strings": {
+      "arp.title": "ARP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "arp": "ARP"
+    },
+    "fields": {
+      "arp.ip": {
+        "name": "발신자 IP",
+        "help": "ARP 응답의 발신자 프로토콜 주소 (신뢰할 수 있는 IP↔MAC 바인딩의 IP 측)"
+      },
+      "arp.mac": {
+        "name": "발신자 MAC",
+        "help": "ARP 응답의 이더넷 발신자 하드웨어 주소 (srcIp에 대한 신뢰할 수 있는 IP↔MAC 바인딩)"
+      },
+      "arp.opcode": {
+        "name": "연산 코드",
+        "help": "ARP 연산 (1=요청, 2=응답)"
+      },
+      "arp.oui": {
+        "name": "발신자 OUI",
+        "help": "ARP 응답의 이더넷 발신자 OUI"
+      }
+    },
+    "strings": {
+      "arp.title": "ARP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "arp": "ARP"
+    },
+    "fields": {
+      "arp.ip": {
+        "name": "IP do remetente",
+        "help": "Endereço de protocolo do remetente nas respostas ARP (o lado IP do vínculo confiável IP↔MAC)"
+      },
+      "arp.mac": {
+        "name": "MAC do remetente",
+        "help": "Endereço de hardware Ethernet do remetente nas respostas ARP (o vínculo confiável IP↔MAC para srcIp)"
+      },
+      "arp.opcode": {
+        "name": "Opcode",
+        "help": "Operação ARP (1=request, 2=reply)"
+      },
+      "arp.oui": {
+        "name": "OUI do remetente",
+        "help": "OUI Ethernet do remetente nas respostas ARP"
+      }
+    },
+    "strings": {
+      "arp.title": "ARP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "arp": "ARP"
+    },
+    "fields": {
+      "arp.ip": {
+        "name": "发送方 IP",
+        "help": "ARP 应答中的发送方协议地址（可信 IP↔MAC 绑定的 IP 一侧）"
+      },
+      "arp.mac": {
+        "name": "发送方 MAC",
+        "help": "ARP 应答中的以太网发送方硬件地址（srcIp 的可信 IP↔MAC 绑定）"
+      },
+      "arp.opcode": {
+        "name": "操作码",
+        "help": "ARP 操作（1=请求，2=应答）"
+      },
+      "arp.oui": {
+        "name": "发送方 OUI",
+        "help": "ARP 应答中的以太网发送方 OUI"
+      }
+    },
+    "strings": {
+      "arp.title": "ARP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "arp": "ARPway"
+    },
+    "fields": {
+      "arp.ip": {
+        "name": "Endersay IPway",
+        "help": "Endersay otocolpray addressway omfray ARPway epliesray (ethay IPway idesay ofway ethay ustworthytray IPway↔ACmay indingbay)"
+      },
+      "arp.mac": {
+        "name": "Endersay ACmay",
+        "help": "Ethernetway endersay ardwarehay addressway omfray ARPway epliesray (ethay ustworthytray IPway↔ACmay indingbay orfay Ipsrcay)"
+      },
+      "arp.opcode": {
+        "name": "Opcodeway",
+        "help": "ARPway operationway (1=equestray, 2=eplyray)"
+      },
+      "arp.oui": {
+        "name": "Endersay OUIway",
+        "help": "Ethernetway endersay OUIway omfray ARPway epliesray"
+      }
+    },
+    "strings": {
+      "arp.title": "ARPway"
+    }
+  }
+}

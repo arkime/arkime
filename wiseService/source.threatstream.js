@@ -356,7 +356,8 @@ class ThreatStreamSource extends WISESource {
         const result = WISESource.encodeResult.apply(null, args);
         return cb(null, result);
       }).catch((err) => {
-        console.log(this.section, 'problem fetching', options.url, type, err);
+        // Not err itself, it has the request with the api key
+        console.log(this.section, 'problem fetching', options.url, type, err?.message ?? err);
         return cb(null, WISESource.emptyResult);
       }).finally(() => {
         this.inProgress--;
@@ -492,7 +493,7 @@ class ThreatStreamSource extends WISESource {
           this.api.addSource('threatstream', this, ['domain', 'email', 'ip', 'md5']);
         }
       }).catch((err) => {
-        console.log(this.section, 'ERROR - failed to load types', err);
+        console.log(this.section, 'ERROR - failed to load types', err?.message ?? err);
         return;
       });
   }
@@ -631,7 +632,7 @@ exports.initSource = function (api) {
       { name: 'mode', required: true, help: 'Mode to work in zip, api, sqlite3, sqlite3-copy', regex: '^(zip|api|sqlite3|sqlite3-copy)$' },
       { name: 'user', required: true, help: 'Threatstream user' },
       { name: 'key', password: true, required: true, help: 'Threatstream key' },
-      { name: 'dbFile', required: false, help: 'Path to the ts.db file when using sqlite3 mode' }
+      { name: 'dbFile', kind: 'path', required: false, help: 'Path to the ts.db file when using sqlite3 mode' }
     ]
   });
 

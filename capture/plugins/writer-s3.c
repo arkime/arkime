@@ -39,6 +39,10 @@ typedef struct writer_s3_file {
     char                       doClose;
     char                       uploadFailed;
     char                      *partNumbers[10001];
+    // The complete request's body, kept to send again when S3 asks for a retry
+    char                      *completeBody;
+    int                        completeLen;
+    int                        completeTries;
 
     char                      *outputBuffer;
     uint32_t                   outputPos;
@@ -80,7 +84,6 @@ LOCAL  SavepcapS3File_t      fileQ;
 LOCAL  ARKIME_LOCK_DEFINE(uploadState);
 
 LOCAL  void                 *s3Server = 0;
-LOCAL  void                 *metadataServer = 0;
 LOCAL  char                  *s3Region;
 LOCAL  char                  *s3Host;
 LOCAL  char                  *s3Bucket;
@@ -90,12 +93,15 @@ LOCAL  char                  *s3StorageClass;
 LOCAL  uint32_t               s3MaxConns;
 LOCAL  uint32_t               s3MaxRequests;
 LOCAL  char                   s3UseHttp;
-LOCAL  char                   s3UseTokenForMetadata;
 LOCAL  int                    s3CompressionLevel;
 
-LOCAL  char                   credURL[1024];
-
 LOCAL  int                    inprogress;
+
+// Longest part ETag accepted, S3 uses 32 hex characters
+#define S3_MAX_ETAG_LEN 128
+
+// Times a complete request is sent when S3 says to try again
+#define S3_COMPLETE_TRIES 5
 
 
 LOCAL void writer_s3_flush(SavepcapS3File_t *s3file, gboolean all);
@@ -106,15 +112,6 @@ typedef enum {
     ARKIME_COMPRESSION_ZSTD
 } S3CompressionMode;
 
-typedef struct {
-    char                  *s3AccessKeyId;
-    char                  *s3SecretAccessKey;
-    char                  *s3Token;
-} S3Credentials;
-
-LOCAL S3Credentials *s3MetaCreds;   // Creds from meta service, use if non NULL
-LOCAL S3Credentials  s3ConfigCreds; // Creds from config file
-
 LOCAL S3CompressionMode compressionMode = ARKIME_COMPRESSION_NONE;
 LOCAL uint32_t s3CompressionBlockSize;
 
@@ -123,6 +120,47 @@ LOCAL uint32_t s3CompressionBlockSize;
 
 
 LOCAL void writer_s3_request(const char *method, const char *path, const char *qs, const uint8_t *data, int len, gboolean specifyStorageClass, ArkimeHttpResponse_cb cb, gpointer uw);
+LOCAL void writer_s3_abort_cb(int code, uint8_t *data, int len, gpointer uw);
+LOCAL void writer_s3_complete_cb(int code, uint8_t *data, int len, gpointer uw);
+/******************************************************************************/
+// Send the complete request, the http code frees what it sends so the file keeps the body
+LOCAL void writer_s3_complete_send(SavepcapS3File_t *file)
+{
+    char qs[1000];
+    snprintf(qs, sizeof(qs), "uploadId=%s", file->uploadId);
+    char *buf = arkime_http_get_buffer(file->completeLen);
+    memcpy(buf, file->completeBody, file->completeLen);
+    file->completeTries++;
+    writer_s3_request("POST", file->outputPath, qs, (uint8_t *)buf, file->completeLen, FALSE, writer_s3_complete_cb, file);
+    if (config.debug > 1)
+        LOG("Complete-Request: %s %.*s", file->outputFileName, file->completeLen, file->completeBody);
+}
+/******************************************************************************/
+// Main thread, only the complete callback uses the file now
+LOCAL gboolean writer_s3_complete_retry(gpointer uw)
+{
+    ARKIME_THREAD_DECR(inprogress);
+    writer_s3_complete_send(uw);
+    return G_SOURCE_REMOVE;
+}
+/******************************************************************************/
+// The file is done with, free it
+LOCAL void writer_s3_file_free(SavepcapS3File_t *file)
+{
+    DLL_REMOVE(fs3_, &fileQ, file);
+    if (file->uploadId)
+        g_free(file->uploadId);
+    g_free(file->outputFileName);
+    g_free(file->completeBody);
+#ifdef HAVE_ZSTD
+    if (file->zstd_strm)
+        ZSTD_freeCStream(file->zstd_strm);
+#endif
+    if (compressionMode == ARKIME_COMPRESSION_GZIP)
+        deflateEnd(&file->z_strm);
+
+    ARKIME_TYPE_FREE(SavepcapS3File_t, file);
+}
 /******************************************************************************/
 LOCAL uint32_t writer_s3_queue_length()
 {
@@ -147,7 +185,7 @@ LOCAL uint32_t writer_s3_queue_length()
     return q;
 }
 /******************************************************************************/
-LOCAL void writer_s3_complete_cb (int code, uint8_t *data, int len, gpointer uw)
+LOCAL void writer_s3_complete_cb(int code, uint8_t *data, int len, gpointer uw)
 {
     ARKIME_LOCK(fileQ);
 
@@ -160,6 +198,30 @@ LOCAL void writer_s3_complete_cb (int code, uint8_t *data, int len, gpointer uw)
 
     if (config.debug)
         LOG("Complete-Response: %s %d %.*s", file->outputFileName, len, len, data);
+
+    const gboolean errorBody = code == 200 && data && arkime_memstr((const char *)data, len, "<Error>", 7);
+
+    // A 200 can carry an error, S3 says to retry those, also a timeout, throttling, a 5xx or no
+    // answer. A retry after a complete that worked gets a 404, the upload is gone.
+    if ((errorBody || code == 0 || code == 408 || code == 429 || code >= 500) && file->completeTries < S3_COMPLETE_TRIES) {
+        LOG("WARNING - completing s3 upload of %s failed, code %d, trying again", file->outputFileName, code);
+        // Still in progress while waiting, so exit waits for it
+        ARKIME_THREAD_INCR(inprogress);
+        g_timeout_add_seconds(file->completeTries, writer_s3_complete_retry, file);
+        ARKIME_UNLOCK(fileQ);
+        return;
+    }
+
+    // S3 refused the complete, so there is no object. A failed request or a 5xx is not known
+    // either way and is still recorded. So is a 404.
+    if ((code >= 400 && code < 500 && code != 404) || errorBody) {
+        LOG("ERROR - aborting s3 upload of %s, the complete request was refused", file->outputFileName);
+        char qs[1000];
+        snprintf(qs, sizeof(qs), "uploadId=%s", file->uploadId);
+        writer_s3_request("DELETE", file->outputPath, qs, 0, 0, FALSE, writer_s3_abort_cb, file);
+        ARKIME_UNLOCK(fileQ);
+        return;
+    }
 
     uint64_t size = 0;
     switch (compressionMode) {
@@ -178,26 +240,14 @@ LOCAL void writer_s3_complete_cb (int code, uint8_t *data, int len, gpointer uw)
 
     arkime_db_update_file(file->outputId, size, file->packetBytesWritten, file->packets, &file->lastPacketTime, file->sessionsStarted, file->sessionsPresent);
 
-
-    DLL_REMOVE(fs3_, &fileQ, file);
-    if (file->uploadId)
-        g_free(file->uploadId);
-    g_free(file->outputFileName);
-#ifdef HAVE_ZSTD
-    if (file->zstd_strm)
-        ZSTD_freeCStream(file->zstd_strm);
-#endif
-    if (compressionMode == ARKIME_COMPRESSION_GZIP)
-        deflateEnd(&file->z_strm);
-
-    ARKIME_TYPE_FREE(SavepcapS3File_t, file);
+    writer_s3_file_free(file);
 
     ARKIME_UNLOCK(fileQ);
 }
 /******************************************************************************/
-// AbortMultipartUpload response - free the file without recording it in the
+// AbortMultipartUpload response - free the file and remove it from the
 // files index since the object doesn't exist in S3
-LOCAL void writer_s3_abort_cb (int code, uint8_t *data, int len, gpointer uw)
+LOCAL void writer_s3_abort_cb(int code, uint8_t *data, int len, gpointer uw)
 {
     ARKIME_LOCK(fileQ);
 
@@ -208,23 +258,15 @@ LOCAL void writer_s3_abort_cb (int code, uint8_t *data, int len, gpointer uw)
         LOG("Bad Abort Response: %d %s %.*s", code, file->outputFileName, len, data);
     }
 
-    DLL_REMOVE(fs3_, &fileQ, file);
-    if (file->uploadId)
-        g_free(file->uploadId);
-    g_free(file->outputFileName);
-#ifdef HAVE_ZSTD
-    if (file->zstd_strm)
-        ZSTD_freeCStream(file->zstd_strm);
-#endif
-    if (compressionMode == ARKIME_COMPRESSION_GZIP)
-        deflateEnd(&file->z_strm);
+    // The files row was made when the file was opened
+    arkime_db_delete_file(file->outputId);
 
-    ARKIME_TYPE_FREE(SavepcapS3File_t, file);
+    writer_s3_file_free(file);
 
     ARKIME_UNLOCK(fileQ);
 }
 /******************************************************************************/
-LOCAL void writer_s3_part_cb (int code, uint8_t *data, int len, gpointer uw)
+LOCAL void writer_s3_part_cb(int code, uint8_t *data, int len, gpointer uw)
 {
     SavepcapS3File_t  *file = uw;
 
@@ -264,96 +306,30 @@ LOCAL void writer_s3_part_cb (int code, uint8_t *data, int len, gpointer uw)
             }
             writer_s3_request("DELETE", file->outputPath, qs, 0, 0, FALSE, writer_s3_abort_cb, file);
         } else {
-            char *buf = arkime_http_get_buffer(1000000);
+            // Room for every part with the longest etag, so this can't run out
+            const int size = 100 + ARRAY_LEN(file->partNumbers) * (70 + S3_MAX_ETAG_LEN);
+            char *buf = g_malloc(size);
             BSB bsb;
 
-            BSB_INIT(bsb, buf, 1000000);
+            BSB_INIT(bsb, buf, size);
             BSB_EXPORT_cstr(bsb, "<CompleteMultipartUpload>\n");
             for (i = 1; i < last; i++) {
-                BSB_EXPORT_sprintf(bsb, "<Part><PartNumber>%d</PartNumber><ETag>%s</ETag></Part>\n", i, file->partNumbers[i]);
+                // The etag was checked when received, escape it anyway since this body is signed
+                char *etag = g_markup_escape_text(file->partNumbers[i], -1);
+                BSB_EXPORT_sprintf(bsb, "<Part><PartNumber>%d</PartNumber><ETag>%s</ETag></Part>\n", i, etag);
+                g_free(etag);
                 g_free(file->partNumbers[i]);
                 file->partNumbers[i] = NULL;
             }
             BSB_EXPORT_cstr(bsb, "</CompleteMultipartUpload>\n");
 
-            writer_s3_request("POST", file->outputPath, qs, (uint8_t *)buf, BSB_LENGTH(bsb), FALSE, writer_s3_complete_cb, file);
-            if (config.debug > 1)
-                LOG("Complete-Request: %s %.*s", file->outputFileName, (int)BSB_LENGTH(bsb), buf);
+            file->completeBody = buf;
+            file->completeLen = BSB_LENGTH(bsb);
+            writer_s3_complete_send(file);
         }
     }
     ARKIME_UNLOCK(uploadState);
 
-}
-/******************************************************************************/
-LOCAL uint8_t *arkime_get_instance_metadata(void *serverV, const char *key, int key_len, size_t *mlen)
-{
-    char *requestHeaders[2];
-    char  tokenHeader[200];
-    requestHeaders[1] = NULL;
-    if (s3UseTokenForMetadata) {
-        char *tokenRequestHeaders[2] = {"X-aws-ec2-metadata-token-ttl-seconds: 30", NULL};
-        if (config.debug)
-            LOG("Requesting IMDSv2 metadata token");
-        const uint8_t *token = arkime_http_send_sync(serverV, "PUT", "/latest/api/token", -1, NULL, 0, tokenRequestHeaders, mlen, NULL);
-        if (config.debug)
-            LOG("IMDSv2 metadata token received");
-        if (token) {
-            snprintf(tokenHeader, sizeof(tokenHeader), "X-aws-ec2-metadata-token: %s", token);
-            requestHeaders[0] = tokenHeader;
-            free((void *)token);
-        } else {
-            LOG("WARNING - Failed to get IMDSv2 metadata token");
-            requestHeaders[0] = NULL;
-        }
-    } else {
-        if (config.debug)
-            LOG("Using IMDSv1");
-        requestHeaders[0] = NULL;
-    }
-    return arkime_http_send_sync(serverV, "GET", key, key_len, NULL, 0, requestHeaders, mlen, NULL);
-}
-/******************************************************************************/
-LOCAL void writer_s3_free_creds(S3Credentials *creds)
-{
-    g_free(creds->s3AccessKeyId);
-    g_free(creds->s3SecretAccessKey);
-    g_free(creds->s3Token);
-    ARKIME_TYPE_FREE(S3Credentials, creds);
-}
-/******************************************************************************/
-/* Timer callback to refresh our creds. We fetch them into new structure
- * and free the old structure later in case a thread is using them.
- */
-LOCAL gboolean writer_s3_refresh_creds_gfunc (gpointer UNUSED(user_data))
-{
-    size_t clen;
-
-    S3Credentials *newCreds = ARKIME_TYPE_ALLOC0(S3Credentials);
-
-    uint8_t *credentials = arkime_get_instance_metadata(metadataServer, credURL, -1, &clen);
-
-    if (credentials && clen) {
-        // Now need to extract access key, secret key and token
-        newCreds->s3AccessKeyId = arkime_js0n_get_str(credentials, clen, "AccessKeyId");
-        newCreds->s3SecretAccessKey = arkime_js0n_get_str(credentials, clen, "SecretAccessKey");
-        newCreds->s3Token = arkime_js0n_get_str(credentials, clen, "Token");
-        if (config.debug)
-            LOG("Found AccessKeyId %s", newCreds->s3AccessKeyId);
-    }
-
-    if (newCreds->s3AccessKeyId && newCreds->s3SecretAccessKey && newCreds->s3Token) {
-        arkime_free_later(s3MetaCreds, (GDestroyNotify)writer_s3_free_creds);
-        s3MetaCreds = newCreds;
-    } else {
-        // Transient metadata-service failure; keep the current credentials
-        // and let the next refresh try again
-        LOG("WARNING - Cannot retrieve credentials from metadata service at %s, keeping current credentials", credURL);
-        writer_s3_free_creds(newCreds);
-    }
-
-    free(credentials);
-
-    return G_SOURCE_CONTINUE;
 }
 /******************************************************************************/
 // Must hold uploadState lock
@@ -367,7 +343,7 @@ LOCAL void writer_s3_init_failed_locked(SavepcapS3File_t *file)
     }
 }
 /******************************************************************************/
-LOCAL void writer_s3_init_cb (int code, uint8_t *data, int len, gpointer uw)
+LOCAL void writer_s3_init_cb(int code, uint8_t *data, int len, gpointer uw)
 {
     SavepcapS3File_t   *file = uw;
 
@@ -429,7 +405,7 @@ LOCAL void writer_s3_init_cb (int code, uint8_t *data, int len, gpointer uw)
     ARKIME_UNLOCK(uploadState);
 }
 /******************************************************************************/
-LOCAL void writer_s3_header_cb (char *url, const char *field, const char *value, int valueLen, gpointer uw)
+LOCAL void writer_s3_header_cb(char *url, const char *field, const char *value, int valueLen, gpointer uw)
 {
 
     if (strcasecmp("etag", field) != 0)
@@ -446,10 +422,35 @@ LOCAL void writer_s3_header_cb (char *url, const char *field, const char *value,
         return;
 
     g_free(file->partNumbers[pn]); // a response can repeat the etag header
-    if (*value == '"' && valueLen >= 2)
-        file->partNumbers[pn] = g_strndup(value + 1, valueLen - 2);
-    else
-        file->partNumbers[pn] = g_strndup(value, valueLen);
+    file->partNumbers[pn] = NULL;
+
+    while (valueLen > 0 && isspace((unsigned char)value[valueLen - 1]))
+        valueLen--;
+
+    // A weak etag is W/"...", the part is still named by what's in the quotes
+    if (valueLen >= 4 && value[0] == 'W' && value[1] == '/') {
+        value += 2;
+        valueLen -= 2;
+    }
+
+    if (valueLen >= 2 && *value == '"' && value[valueLen - 1] == '"') {
+        value++;
+        valueLen -= 2;
+    }
+
+    // The etag goes into the signed complete request, so refuse anything that could change its xml.
+    // Without an etag the part counts as failed and the upload is aborted.
+    gboolean ok = valueLen > 0 && valueLen <= S3_MAX_ETAG_LEN;
+    for (int i = 0; ok && i < valueLen; i++) {
+        if (!g_ascii_isgraph(value[i]) || strchr("<>&\"'", value[i]))
+            ok = FALSE;
+    }
+    if (!ok) {
+        LOG("WARNING - Ignoring invalid ETag for part %d of %s", pn, file->outputFileName);
+        return;
+    }
+
+    file->partNumbers[pn] = g_strndup(value, valueLen);
 
     if (config.debug)
         LOG("Part-Etag: %s %d", file->outputFileName, pn);
@@ -491,11 +492,12 @@ LOCAL void writer_s3_request(const char *method, const char *path, const char *q
              gm.tm_min,
              gm.tm_sec);
 
-    S3Credentials *creds = s3MetaCreds ? s3MetaCreds : &s3ConfigCreds;
+    // Fetched at init, cloud.c swaps in refreshed credentials and frees the old ones later
+    const ArkimeCredentials_t *creds = arkime_credentials_get("s3", "s3AccessKeyId", "s3SecretAccessKey");
 
     snprintf(storageClassHeader, sizeof(storageClassHeader), "x-amz-storage-class:%s\n", s3StorageClass);
-    if (creds->s3Token) {
-        snprintf(tokenHeader, sizeof(tokenHeader), "x-amz-security-token:%s\n", creds->s3Token);
+    if (creds->token) {
+        snprintf(tokenHeader, sizeof(tokenHeader), "x-amz-security-token:%s\n", creds->token);
     }
 
     GChecksum *checksum = g_checksum_new(G_CHECKSUM_SHA256);
@@ -528,9 +530,9 @@ LOCAL void writer_s3_request(const char *method, const char *path, const char *q
              s3Host,
              bodyHash,
              datetime,
-             (creds->s3Token ? tokenHeader : ""),
+             (creds->token ? tokenHeader : ""),
              (specifyStorageClass ? storageClassHeader : ""),
-             (creds->s3Token ? ";x-amz-security-token" : ""),
+             (creds->token ? ";x-amz-security-token" : ""),
              (specifyStorageClass ? ";x-amz-storage-class" : ""),
              bodyHash);
     //LOG("canonicalRequest: %s", canonicalRequest);
@@ -552,7 +554,7 @@ LOCAL void writer_s3_request(const char *method, const char *path, const char *q
     //LOG("stringToSign: %s", stringToSign);
 
     char kSecret[1000];
-    snprintf(kSecret, sizeof(kSecret), "AWS4%s", creds->s3SecretAccessKey);
+    snprintf(kSecret, sizeof(kSecret), "AWS4%s", creds->key);
 
     char  kDate[65];
     gsize kDateLen = sizeof(kDate);
@@ -606,8 +608,8 @@ LOCAL void writer_s3_request(const char *method, const char *path, const char *q
     snprintf(strs[0], sizeof(strs[0]),
              "Authorization: AWS4-HMAC-SHA256 Credential=%s/%8.8s/%s/s3/aws4_request,SignedHeaders=host;x-amz-content-sha256;x-amz-date%s%s,Signature=%s"
              ,
-             creds->s3AccessKeyId, datetime, s3Region,
-             (creds->s3Token ? ";x-amz-security-token" : ""),
+             creds->id, datetime, s3Region,
+             (creds->token ? ";x-amz-security-token" : ""),
              (specifyStorageClass ? ";x-amz-storage-class" : ""),
              signature
             );
@@ -615,8 +617,8 @@ LOCAL void writer_s3_request(const char *method, const char *path, const char *q
     snprintf(strs[1], sizeof(strs[1]), "x-amz-content-sha256: %s", bodyHash);
     snprintf(strs[2], sizeof(strs[2]), "x-amz-date: %s", datetime);
 
-    if (creds->s3Token) {
-        snprintf(tokenHeader, sizeof(tokenHeader), "x-amz-security-token: %s", creds->s3Token);
+    if (creds->token) {
+        snprintf(tokenHeader, sizeof(tokenHeader), "x-amz-security-token: %s", creds->token);
         headers[nextHeader++] = tokenHeader;
     }
 
@@ -925,7 +927,6 @@ LOCAL void writer_s3_exit()
     }
 }
 /******************************************************************************/
-extern ArkimePcapFileHdr_t pcapFileHeader;
 LOCAL SavepcapS3File_t *writer_s3_create(const ArkimePacket_t *packet)
 {
     char               filename[1000];
@@ -963,10 +964,18 @@ LOCAL SavepcapS3File_t *writer_s3_create(const ArkimePacket_t *packet)
 
     s3file->outputBuffer = arkime_http_get_buffer(config.pcapWriteSize + ARKIME_PACKET_MAX_LEN);
     s3file->outputPos = 0;
-    uint32_t linktype = arkime_packet_dlt_to_linktype(pcapFileHeader.dlt);
+    const ArkimeInterfaceInfo_t *iface = &fileInfo[packet->readerPos].interfaces[packet->interfaceIndex];
+    uint32_t linktype = arkime_packet_dlt_to_linktype(iface->dlt);
     uint32_t snaplen = 0xffff;
 
-    append_to_output(s3file, &pcapFileHeader, 16, FALSE, 0);
+    ArkimePcapFileHdr_t pcapHeader;
+    pcapHeader.magic = 0xa1b2c3d4;
+    pcapHeader.version_major = 2;
+    pcapHeader.version_minor = 4;
+    pcapHeader.thiszone = 0;
+    pcapHeader.sigfigs = 0;
+
+    append_to_output(s3file, &pcapHeader, 16, FALSE, 0);
     append_to_output(s3file, &snaplen, 4, FALSE, 0);
     append_to_output(s3file, &linktype, 4, FALSE, 0);
     make_new_block(s3file);                   // So we can read the header in a small amount of data fetched
@@ -998,7 +1007,7 @@ LOCAL void writer_s3_file_time_check(ArkimeSession_t *UNUSED(session), gpointer 
 /* This function is called every 30 second on the main thread. It
  * schedules writer_s3_check to be called on the packet thread
  */
-LOCAL gboolean writer_s3_file_time_gfunc (gpointer UNUSED(user_data))
+LOCAL gboolean writer_s3_file_time_gfunc(gpointer UNUSED(user_data))
 {
     for (int thread = 0; thread < config.packetThreads; thread++) {
         arkime_session_add_cmd_thread(thread, GINT_TO_POINTER(thread), NULL, writer_s3_file_time_check);
@@ -1079,11 +1088,6 @@ LOCAL void writer_s3_init(const char *UNUSED(name))
     s3MaxConns            = arkime_config_int(NULL, "s3MaxConns", 20, 5, 1000);
     s3MaxRequests         = arkime_config_int(NULL, "s3MaxRequests", 500, 10, 5000);
     s3UseHttp             = arkime_config_boolean(NULL, "s3UseHttp", FALSE);
-    s3UseTokenForMetadata = arkime_config_boolean(NULL, "s3UseTokenForMetadata", TRUE);
-    int s3UseECSEnv       = arkime_config_boolean(NULL, "s3UseECSEnv", FALSE);
-
-    s3ConfigCreds.s3AccessKeyId     = arkime_config_str(NULL, "s3AccessKeyId", NULL);
-    s3ConfigCreds.s3SecretAccessKey = arkime_config_str(NULL, "s3SecretAccessKey", NULL);
 
     config.gapPacketPos = arkime_config_boolean(NULL, "s3GapPacketPos", TRUE);
 
@@ -1109,58 +1113,21 @@ LOCAL void writer_s3_init(const char *UNUSED(name))
         s3Compress = FALSE;
     }
 
-    if (s3UseECSEnv) {
-        char *uri = getenv("ECS_CONTAINER_METADATA_URI_V4");
-        if (!uri)
-            LOGEXIT("ECS_CONTAINER_METADATA_URI_V4 not set");
-        uri = g_strdup(uri);
+    if (arkime_config_boolean(NULL, "s3UseECSEnv", FALSE))
+        LOG("WARNING - s3UseECSEnv is no longer needed, ECS container credentials are found automatically");
 
-        // Find slash after https://
-        char *slash = strchr(uri + 8, '/');
-
-        if (slash) {
-            *slash = 0;
-        }
-
-
-        const char *relativeURI = getenv("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI");
-        if (!relativeURI)
-            LOGEXIT("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI not set");
-
-        g_strlcpy(credURL, relativeURI, sizeof(credURL));
-
-        metadataServer = arkime_http_create_server(uri, 10, 10, 0);
-
-        if (config.debug) {
-            LOG("metadata base: %s cred uri: %s", uri, credURL);
-        }
-        g_free(uri);
-
-        g_timeout_add_seconds(280, writer_s3_refresh_creds_gfunc, 0);
-        writer_s3_refresh_creds_gfunc(NULL);
-    } else if (!s3ConfigCreds.s3AccessKeyId || !s3ConfigCreds.s3AccessKeyId[0]) {
-        // Fetch the data from the EC2 metadata service
-        size_t rlen;
-
-        metadataServer = arkime_http_create_server("http://169.254.169.254", 10, 10, 0);
-        arkime_http_set_print_errors(metadataServer);
-
-        s3ConfigCreds.s3AccessKeyId = NULL;
-
-        uint8_t *rolename = arkime_get_instance_metadata(metadataServer, "/latest/meta-data/iam/security-credentials/", -1, &rlen);
-
-        if (!rolename || !rlen || rolename[0] == '<') {
-            LOGEXIT("Cannot retrieve role name from metadata service\n");
-        }
-
-        snprintf(credURL, sizeof(credURL), "/latest/meta-data/iam/security-credentials/%.*s", (int)rlen, rolename);
-        free(rolename);
-
-        g_timeout_add_seconds(280, writer_s3_refresh_creds_gfunc, 0);
-        writer_s3_refresh_creds_gfunc(NULL);
-    } else if (!s3ConfigCreds.s3SecretAccessKey) {
+    // An access key without a secret is a mistake, don't quietly fall back to the aws credentials chain
+    char *s3AccessKeyId = arkime_config_str(NULL, "s3AccessKeyId", NULL);
+    char *s3SecretAccessKey = arkime_config_str(NULL, "s3SecretAccessKey", NULL);
+    if (s3AccessKeyId && s3AccessKeyId[0] && (!s3SecretAccessKey || !s3SecretAccessKey[0]))
         CONFIGEXIT("Must set s3SecretAccessKey to save to s3");
-    }
+    g_free(s3AccessKeyId);
+    g_free(s3SecretAccessKey);
+
+    // Same lookup as the s3 reader, s3AccessKeyId/s3SecretAccessKey or the aws credentials chain
+    // (env, ~/.aws, EKS, ECS, instance metadata), which keeps temporary credentials refreshed.
+    // Fetching now means packet threads only ever read the current ones.
+    arkime_credentials_get("s3", "s3AccessKeyId", "s3SecretAccessKey");
 
     if (config.pcapWriteSize < 5242880) {
         config.pcapWriteSize = 5242880;
@@ -1201,6 +1168,7 @@ LOCAL void writer_s3_init(const char *UNUSED(name))
         snprintf(host, sizeof(host), "https://%s", s3Host);
     }
     s3Server = arkime_http_create_server(host, s3MaxConns, s3MaxRequests, s3Compress);
+    arkime_http_set_stall_timeout(s3Server, 60);
     arkime_http_set_print_errors(s3Server);
     arkime_http_set_header_cb(s3Server, writer_s3_header_cb);
 

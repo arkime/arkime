@@ -8,8 +8,7 @@ my %wisemapping = (
     "opendns" => "opendns-umbrella",
     "valueactions" => "value-actions",
     "fieldactions" => "field-actions",
-    "emergingthreats" => "emerging-threats",
-    "wiseproxy" => "wiseproxy"
+    "emergingthreats" => "emerging-threats"
 );
 
 # WISE
@@ -18,7 +17,7 @@ foreach my $file (glob '../wiseService/source.*.js') {
     my $filename = substr(basename($file, '.js'), 7);
     my $wise = `egrep -h 'getConfig\\(' ../wiseService/source.$filename.js`;
 
-    next if ($filename eq "hodiredis" || $filename eq "wiseproxy");
+    next if ($filename eq "hodiredis");
 
     if ($wisemapping{$filename}) {
         $filename = $wisemapping{$filename};
@@ -41,16 +40,17 @@ foreach my $file (glob '../wiseService/source.*.js') {
 }
 
 my %settings;
-my $capture = `egrep -h 'arkime_config_(str|int|boolean|double).*"' ../capture/*.c ../capture/*/*.c ../capture/*/*/*.c`;
+my $capture = `egrep -h 'arkime_config_(str|int|boolean|double).*"' ../capture/*.c ../capture/*/*.c ../capture/*/*/*.c ../arkstore/*.c`;
 foreach my $line (split("\n", $capture)) {
     my ($match) = $line =~ /"([^"]*)"/;
-    next if ($match =~ /^(nodeClass)$/);
+    next if ($match =~ /^(nodeClass|dryrunShortcuts|iis2bleedAllDirections)$/);
     $settings{$match} = $line;
 }
 
-my $viewer = `egrep -h 'Config.get(\\(|Full|Array|ArrayFull)' ../viewer/*.js ../common/*.js ../parliament/*.js ../wiseService/*.js ../cont3xt/*.js ../cont3xt/integrations/*/*.js`;
+# arkstore's js reads its settings as ArkimeConfig?.get or through setting()
+my $viewer = `egrep -h "Config\\??\\.get(\\(|Full|Array|ArrayFull)|(^|[^_[:alnum:]])setting\\('" ../viewer/*.js ../common/*.js ../parliament/*.js ../wiseService/*.js ../cont3xt/*.js ../cont3xt/integrations/*/*.js ../arkstore/*.js`;
 foreach my $line (split("\n", $viewer)) {
-    my ($match) = $line =~ /get[^"']*["']([^"']*)["']/;
+    my ($match) = $line =~ /(?:get|(?<![\w])setting)[^"']*["']([^"']*)["']/;
     next if ($match =~ /^(default|s2sRegressionTests)$/);
     $settings{$match} = $line;
 

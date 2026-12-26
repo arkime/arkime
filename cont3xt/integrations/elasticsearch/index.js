@@ -9,6 +9,11 @@ const ArkimeConfig = require('../../../common/arkimeConfig');
 const ArkimeUtil = require('../../../common/arkimeUtil');
 const { Client } = require('@elastic/elasticsearch');
 
+ArkimeConfig.registerSettings({
+  apiKey: { secret: true },
+  basicAuth: { secret: true }
+});
+
 class ElasticsearchIntegration extends Integration {
   // Integration Items
   name;
@@ -82,9 +87,8 @@ class ElasticsearchIntegration extends Integration {
       auth: info.auth,
       requestTimeout: 300000,
       maxRetries: 2,
-      ssl: {
-        rejectUnauthorized: !ArkimeConfig.getFull(section, 'insecure', false)
-      }
+      // insecure, caTrustFile and the clientKey/clientCert (mTLS) settings
+      ssl: this.tlsOptions(info.url)
     };
 
     const apiKey = ArkimeConfig.getFull(section, 'apiKey');
@@ -107,11 +111,8 @@ class ElasticsearchIntegration extends Integration {
     try {
       this.#client = new Client(options);
     } catch (err) {
-      if (ArkimeConfig.debug) {
-        console.log(section, 'ERROR - creating Elasticsearch client for new Elasticsearch integration', err, options);
-      } else {
-        console.log(section, 'ERROR - creating Elasticsearch client for new Elasticsearch integration', err.message);
-      }
+      // Not err or the options, they have the credentials
+      console.log(section, 'ERROR - creating Elasticsearch client for new Elasticsearch integration', err.message);
       return;
     }
 

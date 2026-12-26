@@ -1,0 +1,567 @@
+{
+  "en": {
+    "groups": {
+      "sip": "SIP"
+    },
+    "fields": {
+      "sip.callid": {
+        "name": "Call ID"
+      },
+      "sip.codec": {
+        "name": "Codec"
+      },
+      "sip.contact": {
+        "name": "Contact"
+      },
+      "sip.from": {
+        "name": "From"
+      },
+      "sip.media-ip": {
+        "name": "Media IP"
+      },
+      "sip.media-port": {
+        "name": "Media Port"
+      },
+      "sip.method": {
+        "name": "Method"
+      },
+      "sip.statuscode": {
+        "name": "Status Code"
+      },
+      "sip.to": {
+        "name": "To"
+      },
+      "sip.user": {
+        "name": "User"
+      },
+      "sip.user-agent": {
+        "name": "User-Agent"
+      },
+      "sip.via": {
+        "name": "Via"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "sip": "SIP"
+    },
+    "fields": {
+      "sip.callid": {
+        "name": "Call-ID",
+        "help": "SIP-Call-ID-Header"
+      },
+      "sip.codec": {
+        "name": "Codec",
+        "help": "In SDP angebotene oder beantwortete RTP-Codecs"
+      },
+      "sip.contact": {
+        "name": "Contact",
+        "help": "SIP-Contact-Header"
+      },
+      "sip.from": {
+        "name": "From",
+        "help": "SIP-From-Header"
+      },
+      "sip.media-ip": {
+        "name": "Medien-IP",
+        "help": "In SDP angebotene oder beantwortete RTP-Medienadressen"
+      },
+      "sip.media-port": {
+        "name": "Medien-Port",
+        "help": "In SDP angebotene oder beantwortete RTP-Medienports"
+      },
+      "sip.method": {
+        "name": "Methode",
+        "help": "SIP-Methode (INVITE, BYE, REGISTER usw.)"
+      },
+      "sip.statuscode": {
+        "name": "Statuscode",
+        "help": "SIP-Antwortstatuscodes"
+      },
+      "sip.to": {
+        "name": "To",
+        "help": "SIP-To-Header"
+      },
+      "sip.user": {
+        "name": "Benutzer",
+        "help": "SIP-Benutzer aus URI oder Authentifizierung"
+      },
+      "sip.user-agent": {
+        "name": "User-Agent",
+        "help": "SIP-User-Agent-Header"
+      },
+      "sip.via": {
+        "name": "Via",
+        "help": "SIP-Via-Header"
+      }
+    },
+    "strings": {
+      "sip.title": "SIP"
+    }
+  },
+  "es": {
+    "groups": {
+      "sip": "SIP"
+    },
+    "fields": {
+      "sip.callid": {
+        "name": "Call ID",
+        "help": "Cabecera Call-ID de SIP"
+      },
+      "sip.codec": {
+        "name": "Códec",
+        "help": "Códecs RTP ofrecidos o respondidos en SDP"
+      },
+      "sip.contact": {
+        "name": "Contacto",
+        "help": "Cabecera Contact de SIP"
+      },
+      "sip.from": {
+        "name": "From",
+        "help": "Cabecera From de SIP"
+      },
+      "sip.media-ip": {
+        "name": "IP de medios",
+        "help": "Direcciones de medios RTP ofrecidas o respondidas en SDP"
+      },
+      "sip.media-port": {
+        "name": "Puerto de medios",
+        "help": "Puertos de medios RTP ofrecidos o respondidos en SDP"
+      },
+      "sip.method": {
+        "name": "Método",
+        "help": "Método SIP (INVITE, BYE, REGISTER, etc.)"
+      },
+      "sip.statuscode": {
+        "name": "Código de estado",
+        "help": "Códigos de estado de respuesta de SIP"
+      },
+      "sip.to": {
+        "name": "To",
+        "help": "Cabecera To de SIP"
+      },
+      "sip.user": {
+        "name": "Usuario",
+        "help": "Usuario SIP del URI o de la autenticación"
+      },
+      "sip.user-agent": {
+        "name": "User-Agent",
+        "help": "Cabecera User-Agent de SIP"
+      },
+      "sip.via": {
+        "name": "Via",
+        "help": "Cabeceras Via de SIP"
+      }
+    },
+    "strings": {
+      "sip.title": "SIP"
+    }
+  },
+  "et": {
+    "groups": {
+      "sip": "SIP"
+    },
+    "fields": {
+      "sip.callid": {
+        "name": "Kõne ID",
+        "help": "SIP Call-ID päis"
+      },
+      "sip.codec": {
+        "name": "Koodek",
+        "help": "SDP-s pakutud või vastatud RTP koodekid"
+      },
+      "sip.contact": {
+        "name": "Kontakt",
+        "help": "SIP Contact päis"
+      },
+      "sip.from": {
+        "name": "Saatja",
+        "help": "SIP From päis"
+      },
+      "sip.media-ip": {
+        "name": "Meedia IP",
+        "help": "SDP-s pakutud või vastatud RTP meediaaadressid"
+      },
+      "sip.media-port": {
+        "name": "Meedia port",
+        "help": "SDP-s pakutud või vastatud RTP meediapordid"
+      },
+      "sip.method": {
+        "name": "Meetod",
+        "help": "SIP meetod (INVITE, BYE, REGISTER jne)"
+      },
+      "sip.statuscode": {
+        "name": "Olekukood",
+        "help": "SIP vastuse olekukoodid"
+      },
+      "sip.to": {
+        "name": "Saaja",
+        "help": "SIP To päis"
+      },
+      "sip.user": {
+        "name": "Kasutaja",
+        "help": "SIP kasutaja URI-st või autentimisest"
+      },
+      "sip.user-agent": {
+        "name": "User-Agent",
+        "help": "SIP User-Agent päis"
+      },
+      "sip.via": {
+        "name": "Via",
+        "help": "SIP Via päised"
+      }
+    },
+    "strings": {
+      "sip.title": "SIP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "sip": "SIP"
+    },
+    "fields": {
+      "sip.callid": {
+        "name": "Call ID",
+        "help": "En-tête Call-ID SIP"
+      },
+      "sip.codec": {
+        "name": "Codec",
+        "help": "Codecs RTP proposés ou acceptés dans SDP"
+      },
+      "sip.contact": {
+        "name": "Contact",
+        "help": "En-tête Contact SIP"
+      },
+      "sip.from": {
+        "name": "From",
+        "help": "En-tête From SIP"
+      },
+      "sip.media-ip": {
+        "name": "IP média",
+        "help": "Adresses média RTP proposées ou acceptées dans SDP"
+      },
+      "sip.media-port": {
+        "name": "Port média",
+        "help": "Ports média RTP proposés ou acceptés dans SDP"
+      },
+      "sip.method": {
+        "name": "Méthode",
+        "help": "Méthode SIP (INVITE, BYE, REGISTER, etc.)"
+      },
+      "sip.statuscode": {
+        "name": "Code de statut",
+        "help": "Codes de statut de réponse SIP"
+      },
+      "sip.to": {
+        "name": "To",
+        "help": "En-tête To SIP"
+      },
+      "sip.user": {
+        "name": "Utilisateur",
+        "help": "Utilisateur SIP issu de l'URI ou de l'authentification"
+      },
+      "sip.user-agent": {
+        "name": "User-Agent",
+        "help": "En-tête User-Agent SIP"
+      },
+      "sip.via": {
+        "name": "Via",
+        "help": "En-têtes Via SIP"
+      }
+    },
+    "strings": {
+      "sip.title": "SIP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "sip": "SIP"
+    },
+    "fields": {
+      "sip.callid": {
+        "name": "Call ID",
+        "help": "SIP Call-ID ヘッダー"
+      },
+      "sip.codec": {
+        "name": "コーデック",
+        "help": "SDP で提示または応答された RTP コーデック"
+      },
+      "sip.contact": {
+        "name": "Contact",
+        "help": "SIP Contact ヘッダー"
+      },
+      "sip.from": {
+        "name": "From",
+        "help": "SIP From ヘッダー"
+      },
+      "sip.media-ip": {
+        "name": "メディア IP",
+        "help": "SDP で提示または応答された RTP メディアアドレス"
+      },
+      "sip.media-port": {
+        "name": "メディアポート",
+        "help": "SDP で提示または応答された RTP メディアポート"
+      },
+      "sip.method": {
+        "name": "メソッド",
+        "help": "SIP メソッド（INVITE、BYE、REGISTER など）"
+      },
+      "sip.statuscode": {
+        "name": "ステータスコード",
+        "help": "SIP 応答ステータスコード"
+      },
+      "sip.to": {
+        "name": "To",
+        "help": "SIP To ヘッダー"
+      },
+      "sip.user": {
+        "name": "ユーザー",
+        "help": "URI または認証からの SIP ユーザー"
+      },
+      "sip.user-agent": {
+        "name": "User-Agent",
+        "help": "SIP User-Agent ヘッダー"
+      },
+      "sip.via": {
+        "name": "Via",
+        "help": "SIP Via ヘッダー"
+      }
+    },
+    "strings": {
+      "sip.title": "SIP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "sip": "SIP"
+    },
+    "fields": {
+      "sip.callid": {
+        "name": "통화 ID",
+        "help": "SIP Call-ID 헤더"
+      },
+      "sip.codec": {
+        "name": "코덱",
+        "help": "SDP에서 제안되거나 응답된 RTP 코덱"
+      },
+      "sip.contact": {
+        "name": "Contact",
+        "help": "SIP Contact 헤더"
+      },
+      "sip.from": {
+        "name": "From",
+        "help": "SIP From 헤더"
+      },
+      "sip.media-ip": {
+        "name": "미디어 IP",
+        "help": "SDP에서 제안되거나 응답된 RTP 미디어 주소"
+      },
+      "sip.media-port": {
+        "name": "미디어 포트",
+        "help": "SDP에서 제안되거나 응답된 RTP 미디어 포트"
+      },
+      "sip.method": {
+        "name": "메서드",
+        "help": "SIP 메서드 (INVITE, BYE, REGISTER 등)"
+      },
+      "sip.statuscode": {
+        "name": "상태 코드",
+        "help": "SIP 응답 상태 코드"
+      },
+      "sip.to": {
+        "name": "To",
+        "help": "SIP To 헤더"
+      },
+      "sip.user": {
+        "name": "사용자",
+        "help": "URI 또는 인증의 SIP 사용자"
+      },
+      "sip.user-agent": {
+        "name": "User-Agent",
+        "help": "SIP User-Agent 헤더"
+      },
+      "sip.via": {
+        "name": "Via",
+        "help": "SIP Via 헤더"
+      }
+    },
+    "strings": {
+      "sip.title": "SIP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "sip": "SIP"
+    },
+    "fields": {
+      "sip.callid": {
+        "name": "Call ID",
+        "help": "Cabeçalho Call-ID do SIP"
+      },
+      "sip.codec": {
+        "name": "Codec",
+        "help": "Codecs RTP oferecidos ou respondidos no SDP"
+      },
+      "sip.contact": {
+        "name": "Contato",
+        "help": "Cabeçalho Contact do SIP"
+      },
+      "sip.from": {
+        "name": "De",
+        "help": "Cabeçalho From do SIP"
+      },
+      "sip.media-ip": {
+        "name": "IP de mídia",
+        "help": "Endereços de mídia RTP oferecidos ou respondidos no SDP"
+      },
+      "sip.media-port": {
+        "name": "Porta de mídia",
+        "help": "Portas de mídia RTP oferecidas ou respondidas no SDP"
+      },
+      "sip.method": {
+        "name": "Método",
+        "help": "Método SIP (INVITE, BYE, REGISTER, etc.)"
+      },
+      "sip.statuscode": {
+        "name": "Código de status",
+        "help": "Códigos de status de resposta SIP"
+      },
+      "sip.to": {
+        "name": "Para",
+        "help": "Cabeçalho To do SIP"
+      },
+      "sip.user": {
+        "name": "Usuário",
+        "help": "Usuário SIP do URI ou da autenticação"
+      },
+      "sip.user-agent": {
+        "name": "User-Agent",
+        "help": "Cabeçalho User-Agent do SIP"
+      },
+      "sip.via": {
+        "name": "Via",
+        "help": "Cabeçalhos Via do SIP"
+      }
+    },
+    "strings": {
+      "sip.title": "SIP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "sip": "SIP"
+    },
+    "fields": {
+      "sip.callid": {
+        "name": "Call ID",
+        "help": "SIP Call-ID 标头"
+      },
+      "sip.codec": {
+        "name": "编解码器",
+        "help": "SDP 中提供或应答的 RTP 编解码器"
+      },
+      "sip.contact": {
+        "name": "Contact",
+        "help": "SIP Contact 标头"
+      },
+      "sip.from": {
+        "name": "From",
+        "help": "SIP From 标头"
+      },
+      "sip.media-ip": {
+        "name": "媒体 IP",
+        "help": "SDP 中提供或应答的 RTP 媒体地址"
+      },
+      "sip.media-port": {
+        "name": "媒体端口",
+        "help": "SDP 中提供或应答的 RTP 媒体端口"
+      },
+      "sip.method": {
+        "name": "方法",
+        "help": "SIP 方法（INVITE、BYE、REGISTER 等）"
+      },
+      "sip.statuscode": {
+        "name": "状态码",
+        "help": "SIP 响应状态码"
+      },
+      "sip.to": {
+        "name": "To",
+        "help": "SIP To 标头"
+      },
+      "sip.user": {
+        "name": "用户",
+        "help": "来自 URI 或认证的 SIP 用户"
+      },
+      "sip.user-agent": {
+        "name": "User-Agent",
+        "help": "SIP User-Agent 标头"
+      },
+      "sip.via": {
+        "name": "Via",
+        "help": "SIP Via 标头"
+      }
+    },
+    "strings": {
+      "sip.title": "SIP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "sip": "IPsay"
+    },
+    "fields": {
+      "sip.callid": {
+        "name": "Allcay IDway",
+        "help": "IPsay Allcay-IDway eaderhay"
+      },
+      "sip.codec": {
+        "name": "Odeccay",
+        "help": "RTPay odecscay offeredway orway answeredway inway SDPay"
+      },
+      "sip.contact": {
+        "name": "Ontactcay",
+        "help": "IPsay Ontactcay eaderhay"
+      },
+      "sip.from": {
+        "name": "Omfray",
+        "help": "IPsay Omfray eaderhay"
+      },
+      "sip.media-ip": {
+        "name": "Ediamay IPway",
+        "help": "RTPay ediamay addressesway offeredway orway answeredway inway SDPay"
+      },
+      "sip.media-port": {
+        "name": "Ediamay Ortpay",
+        "help": "RTPay ediamay ortspay offeredway orway answeredway inway SDPay"
+      },
+      "sip.method": {
+        "name": "Ethodmay",
+        "help": "IPsay ethodmay (INVITEway, Ebyay, EGISTERray, etcway.)"
+      },
+      "sip.statuscode": {
+        "name": "Atusstay Odecay",
+        "help": "IPsay esponseray atusstay odescay"
+      },
+      "sip.to": {
+        "name": "Otay",
+        "help": "IPsay Otay eaderhay"
+      },
+      "sip.user": {
+        "name": "Userway",
+        "help": "IPsay userway omfray URIway orway authway"
+      },
+      "sip.user-agent": {
+        "name": "Userway-Agentway",
+        "help": "IPsay Userway-Agentway eaderhay"
+      },
+      "sip.via": {
+        "name": "Iavay",
+        "help": "IPsay Iavay eadershay"
+      }
+    },
+    "strings": {
+      "sip.title": "IPsay"
+    }
+  }
+}

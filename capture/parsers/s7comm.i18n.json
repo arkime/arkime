@@ -1,0 +1,548 @@
+{
+  "en": {
+    "groups": {
+      "cotp": "COTP",
+      "s7comm": "S7comm"
+    },
+    "fields": {
+      "cotp.class": {
+        "name": "Class"
+      },
+      "cotp.dstTsap": {
+        "name": "Destination TSAP"
+      },
+      "cotp.pdutype": {
+        "name": "PDU Type"
+      },
+      "cotp.srcTsap": {
+        "name": "Source TSAP"
+      },
+      "s7comm.errorClass": {
+        "name": "Error Class"
+      },
+      "s7comm.errorCode": {
+        "name": "Error Code"
+      },
+      "s7comm.func": {
+        "name": "Function Code"
+      },
+      "s7comm.funcName": {
+        "name": "Function Name"
+      },
+      "s7comm.opcode": {
+        "name": "S7comm-plus Opcode",
+        "selector": "S7comm-plus Opcode"
+      },
+      "s7comm.pduref": {
+        "name": "PDU Reference"
+      },
+      "s7comm.rosctr": {
+        "name": "ROSCTR"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "cotp": "COTP",
+      "s7comm": "S7comm"
+    },
+    "fields": {
+      "cotp.class": {
+        "name": "Klasse",
+        "help": "COTP-Transportklasse aus der Verbindungsanfrage/-bestätigung"
+      },
+      "cotp.dstTsap": {
+        "name": "Ziel-TSAP",
+        "help": "Angerufener COTP-TSAP in Hex, bei S7 Rack/Steckplatz der SPS"
+      },
+      "cotp.pdutype": {
+        "name": "PDU-Typ",
+        "help": "COTP/ISO 8073-TPDU-Typen (CR, CC, DT, DR, DC, ER, ...)"
+      },
+      "cotp.srcTsap": {
+        "name": "Quell-TSAP",
+        "help": "Anrufender COTP-TSAP in Hex, bei S7 Rack/Steckplatz des Anrufers"
+      },
+      "s7comm.errorClass": {
+        "name": "Fehlerklasse",
+        "help": "S7comm-Fehlerklassen"
+      },
+      "s7comm.errorCode": {
+        "name": "Fehlercode",
+        "help": "S7comm-Fehlercodes"
+      },
+      "s7comm.func": {
+        "name": "Funktionscode",
+        "help": "S7comm-Funktionscodes"
+      },
+      "s7comm.funcName": {
+        "name": "Funktionsname",
+        "help": "S7comm-Funktionsnamen (Read Var, Write Var, PLC Stop usw.)"
+      },
+      "s7comm.opcode": {
+        "name": "S7comm-plus-Opcode",
+        "selector": "S7comm-plus-Opcode",
+        "help": "S7comm-plus-Opcodes (0x31=Anfrage, 0x32=Antwort, 0x33=Benachrichtigung)"
+      },
+      "s7comm.pduref": {
+        "name": "PDU-Referenz",
+        "help": "S7comm-PDU-Referenz-IDs"
+      },
+      "s7comm.rosctr": {
+        "name": "ROSCTR",
+        "help": "S7comm Remote Operating Service Control (1=Job, 2=Ack, 3=Ack_Data, 7=Userdata)"
+      }
+    },
+    "strings": {
+      "s7comm.title": "S7comm"
+    }
+  },
+  "es": {
+    "groups": {
+      "cotp": "COTP",
+      "s7comm": "S7comm"
+    },
+    "fields": {
+      "cotp.class": {
+        "name": "Clase",
+        "help": "Clase de transporte COTP de la solicitud/confirmación de conexión"
+      },
+      "cotp.dstTsap": {
+        "name": "TSAP de destino",
+        "help": "TSAP llamado de COTP en hexadecimal, para S7 el rack/slot del PLC"
+      },
+      "cotp.pdutype": {
+        "name": "Tipo de PDU",
+        "help": "Tipos de TPDU de COTP/ISO 8073 (CR, CC, DT, DR, DC, ER, ...)"
+      },
+      "cotp.srcTsap": {
+        "name": "TSAP de origen",
+        "help": "TSAP llamante de COTP en hexadecimal, para S7 el rack/slot del llamante"
+      },
+      "s7comm.errorClass": {
+        "name": "Clase de error",
+        "help": "Clases de error de S7comm"
+      },
+      "s7comm.errorCode": {
+        "name": "Código de error",
+        "help": "Códigos de error de S7comm"
+      },
+      "s7comm.func": {
+        "name": "Código de función",
+        "help": "Códigos de función de S7comm"
+      },
+      "s7comm.funcName": {
+        "name": "Nombre de función",
+        "help": "Nombres de función de S7comm (Read Var, Write Var, PLC Stop, etc.)"
+      },
+      "s7comm.opcode": {
+        "name": "Código de operación de S7comm-plus",
+        "selector": "Código de operación de S7comm-plus",
+        "help": "Códigos de operación de S7comm-plus (0x31=Request, 0x32=Response, 0x33=Notification)"
+      },
+      "s7comm.pduref": {
+        "name": "Referencia de PDU",
+        "help": "IDs de referencia de PDU de S7comm"
+      },
+      "s7comm.rosctr": {
+        "name": "ROSCTR",
+        "help": "Control de servicio de operación remota de S7comm (1=Job, 2=Ack, 3=Ack_Data, 7=Userdata)"
+      }
+    },
+    "strings": {
+      "s7comm.title": "S7comm"
+    }
+  },
+  "et": {
+    "groups": {
+      "cotp": "COTP",
+      "s7comm": "S7comm"
+    },
+    "fields": {
+      "cotp.class": {
+        "name": "Klass",
+        "help": "COTP transpordiklass ühenduse päringust/kinnitusest"
+      },
+      "cotp.dstTsap": {
+        "name": "Sihtkoha TSAP",
+        "help": "COTP kutsutav TSAP kuueteistkümnendsüsteemis, S7 puhul PLC rack/slot"
+      },
+      "cotp.pdutype": {
+        "name": "PDU tüüp",
+        "help": "COTP/ISO 8073 TPDU tüübid (CR, CC, DT, DR, DC, ER, ...)"
+      },
+      "cotp.srcTsap": {
+        "name": "Allika TSAP",
+        "help": "COTP kutsuv TSAP kuueteistkümnendsüsteemis, S7 puhul kutsuja rack/slot"
+      },
+      "s7comm.errorClass": {
+        "name": "Veaklass",
+        "help": "S7comm veaklassid"
+      },
+      "s7comm.errorCode": {
+        "name": "Veakood",
+        "help": "S7comm veakoodid"
+      },
+      "s7comm.func": {
+        "name": "Funktsioonikood",
+        "help": "S7comm funktsioonikoodid"
+      },
+      "s7comm.funcName": {
+        "name": "Funktsiooni nimi",
+        "help": "S7comm funktsioonide nimed (Read Var, Write Var, PLC Stop jne)"
+      },
+      "s7comm.opcode": {
+        "name": "S7comm-plus opkood",
+        "selector": "S7comm-plus opkood",
+        "help": "S7comm-plus opkoodid (0x31=päring, 0x32=vastus, 0x33=teavitus)"
+      },
+      "s7comm.pduref": {
+        "name": "PDU viide",
+        "help": "S7comm PDU viite ID-d"
+      },
+      "s7comm.rosctr": {
+        "name": "ROSCTR",
+        "help": "S7comm kaugtoimingute teenuse juhtimine (1=Job, 2=Ack, 3=Ack_Data, 7=Userdata)"
+      }
+    },
+    "strings": {
+      "s7comm.title": "S7comm"
+    }
+  },
+  "fr": {
+    "groups": {
+      "cotp": "COTP",
+      "s7comm": "S7comm"
+    },
+    "fields": {
+      "cotp.class": {
+        "name": "Classe",
+        "help": "Classe de transport COTP issue de la demande/confirmation de connexion"
+      },
+      "cotp.dstTsap": {
+        "name": "TSAP de destination",
+        "help": "TSAP appelé COTP en hexadécimal, pour S7 le rack/slot de l'automate (PLC)"
+      },
+      "cotp.pdutype": {
+        "name": "Type de PDU",
+        "help": "Types de TPDU COTP/ISO 8073 (CR, CC, DT, DR, DC, ER, ...)"
+      },
+      "cotp.srcTsap": {
+        "name": "TSAP source",
+        "help": "TSAP appelant COTP en hexadécimal, pour S7 le rack/slot de l'appelant"
+      },
+      "s7comm.errorClass": {
+        "name": "Classe d'erreur",
+        "help": "Classes d'erreur S7comm"
+      },
+      "s7comm.errorCode": {
+        "name": "Code d'erreur",
+        "help": "Codes d'erreur S7comm"
+      },
+      "s7comm.func": {
+        "name": "Code de fonction",
+        "help": "Codes de fonction S7comm"
+      },
+      "s7comm.funcName": {
+        "name": "Nom de fonction",
+        "help": "Noms de fonction S7comm (Read Var, Write Var, PLC Stop, etc.)"
+      },
+      "s7comm.opcode": {
+        "name": "Opcode S7comm-plus",
+        "selector": "Opcode S7comm-plus",
+        "help": "Opcodes S7comm-plus (0x31=Request, 0x32=Response, 0x33=Notification)"
+      },
+      "s7comm.pduref": {
+        "name": "Référence PDU",
+        "help": "ID de référence PDU S7comm"
+      },
+      "s7comm.rosctr": {
+        "name": "ROSCTR",
+        "help": "Contrôle de service d'opération à distance S7comm (1=Job, 2=Ack, 3=Ack_Data, 7=Userdata)"
+      }
+    },
+    "strings": {
+      "s7comm.title": "S7comm"
+    }
+  },
+  "ja": {
+    "groups": {
+      "cotp": "COTP",
+      "s7comm": "S7comm"
+    },
+    "fields": {
+      "cotp.class": {
+        "name": "クラス",
+        "help": "接続要求/確認からの COTP トランスポートクラス"
+      },
+      "cotp.dstTsap": {
+        "name": "送信先 TSAP",
+        "help": "COTP 着信側 TSAP（16 進数）。S7 では PLC のラック/スロット"
+      },
+      "cotp.pdutype": {
+        "name": "PDU タイプ",
+        "help": "COTP/ISO 8073 TPDU タイプ（CR、CC、DT、DR、DC、ER、...）"
+      },
+      "cotp.srcTsap": {
+        "name": "送信元 TSAP",
+        "help": "COTP 発信側 TSAP（16 進数）。S7 では呼び出し元のラック/スロット"
+      },
+      "s7comm.errorClass": {
+        "name": "エラークラス",
+        "help": "S7comm エラークラス"
+      },
+      "s7comm.errorCode": {
+        "name": "エラーコード",
+        "help": "S7comm エラーコード"
+      },
+      "s7comm.func": {
+        "name": "ファンクションコード",
+        "help": "S7comm ファンクションコード"
+      },
+      "s7comm.funcName": {
+        "name": "ファンクション名",
+        "help": "S7comm ファンクション名（Read Var、Write Var、PLC Stop など）"
+      },
+      "s7comm.opcode": {
+        "name": "S7comm-plus オペコード",
+        "selector": "S7comm-plus オペコード",
+        "help": "S7comm-plus オペコード（0x31=Request、0x32=Response、0x33=Notification）"
+      },
+      "s7comm.pduref": {
+        "name": "PDU 参照",
+        "help": "S7comm PDU 参照 ID"
+      },
+      "s7comm.rosctr": {
+        "name": "ROSCTR",
+        "help": "S7comm リモート操作サービス制御（1=Job、2=Ack、3=Ack_Data、7=Userdata）"
+      }
+    },
+    "strings": {
+      "s7comm.title": "S7comm"
+    }
+  },
+  "ko": {
+    "groups": {
+      "cotp": "COTP",
+      "s7comm": "S7comm"
+    },
+    "fields": {
+      "cotp.class": {
+        "name": "클래스",
+        "help": "연결 요청/확인의 COTP 전송 클래스"
+      },
+      "cotp.dstTsap": {
+        "name": "목적지 TSAP",
+        "help": "16진수로 표시한 COTP 착신 TSAP, S7의 경우 PLC의 랙/슬롯"
+      },
+      "cotp.pdutype": {
+        "name": "PDU 유형",
+        "help": "COTP/ISO 8073 TPDU 유형 (CR, CC, DT, DR, DC, ER, ...)"
+      },
+      "cotp.srcTsap": {
+        "name": "출발지 TSAP",
+        "help": "16진수로 표시한 COTP 발신 TSAP, S7의 경우 호출자의 랙/슬롯"
+      },
+      "s7comm.errorClass": {
+        "name": "오류 클래스",
+        "help": "S7comm 오류 클래스"
+      },
+      "s7comm.errorCode": {
+        "name": "오류 코드",
+        "help": "S7comm 오류 코드"
+      },
+      "s7comm.func": {
+        "name": "기능 코드",
+        "help": "S7comm 기능 코드"
+      },
+      "s7comm.funcName": {
+        "name": "기능 이름",
+        "help": "S7comm 기능 이름 (Read Var, Write Var, PLC Stop 등)"
+      },
+      "s7comm.opcode": {
+        "name": "S7comm-plus 연산 코드",
+        "selector": "S7comm-plus 연산 코드",
+        "help": "S7comm-plus 연산 코드 (0x31=요청, 0x32=응답, 0x33=알림)"
+      },
+      "s7comm.pduref": {
+        "name": "PDU 참조",
+        "help": "S7comm PDU 참조 ID"
+      },
+      "s7comm.rosctr": {
+        "name": "ROSCTR",
+        "help": "S7comm 원격 운영 서비스 제어 (1=Job, 2=Ack, 3=Ack_Data, 7=Userdata)"
+      }
+    },
+    "strings": {
+      "s7comm.title": "S7comm"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "cotp": "COTP",
+      "s7comm": "S7comm"
+    },
+    "fields": {
+      "cotp.class": {
+        "name": "Classe",
+        "help": "Classe de transporte COTP da solicitação/confirmação de conexão"
+      },
+      "cotp.dstTsap": {
+        "name": "TSAP de destino",
+        "help": "TSAP chamado COTP em hex, para S7 o rack/slot do PLC"
+      },
+      "cotp.pdutype": {
+        "name": "Tipo de PDU",
+        "help": "Tipos de TPDU COTP/ISO 8073 (CR, CC, DT, DR, DC, ER, ...)"
+      },
+      "cotp.srcTsap": {
+        "name": "TSAP de origem",
+        "help": "TSAP chamador COTP em hex, para S7 o rack/slot do chamador"
+      },
+      "s7comm.errorClass": {
+        "name": "Classe de erro",
+        "help": "Classes de erro S7comm"
+      },
+      "s7comm.errorCode": {
+        "name": "Código de erro",
+        "help": "Códigos de erro S7comm"
+      },
+      "s7comm.func": {
+        "name": "Código de função",
+        "help": "Códigos de função S7comm"
+      },
+      "s7comm.funcName": {
+        "name": "Nome da função",
+        "help": "Nomes de funções S7comm (Read Var, Write Var, PLC Stop, etc)"
+      },
+      "s7comm.opcode": {
+        "name": "Opcode S7comm-plus",
+        "selector": "Opcode S7comm-plus",
+        "help": "Opcodes S7comm-plus (0x31=Request, 0x32=Response, 0x33=Notification)"
+      },
+      "s7comm.pduref": {
+        "name": "Referência de PDU",
+        "help": "IDs de referência de PDU S7comm"
+      },
+      "s7comm.rosctr": {
+        "name": "ROSCTR",
+        "help": "Controle de serviço de operação remota S7comm (1=Job, 2=Ack, 3=Ack_Data, 7=Userdata)"
+      }
+    },
+    "strings": {
+      "s7comm.title": "S7comm"
+    }
+  },
+  "zh": {
+    "groups": {
+      "cotp": "COTP",
+      "s7comm": "S7comm"
+    },
+    "fields": {
+      "cotp.class": {
+        "name": "类别",
+        "help": "连接请求/确认中的 COTP 传输类别"
+      },
+      "cotp.dstTsap": {
+        "name": "目标 TSAP",
+        "help": "COTP 被叫 TSAP（十六进制），对于 S7 即 PLC 的机架/插槽"
+      },
+      "cotp.pdutype": {
+        "name": "PDU 类型",
+        "help": "COTP/ISO 8073 TPDU 类型（CR、CC、DT、DR、DC、ER……）"
+      },
+      "cotp.srcTsap": {
+        "name": "源 TSAP",
+        "help": "COTP 主叫 TSAP（十六进制），对于 S7 即调用方的机架/插槽"
+      },
+      "s7comm.errorClass": {
+        "name": "错误类别",
+        "help": "S7comm 错误类别"
+      },
+      "s7comm.errorCode": {
+        "name": "错误代码",
+        "help": "S7comm 错误代码"
+      },
+      "s7comm.func": {
+        "name": "功能码",
+        "help": "S7comm 功能码"
+      },
+      "s7comm.funcName": {
+        "name": "功能名称",
+        "help": "S7comm 功能名称（Read Var、Write Var、PLC Stop 等）"
+      },
+      "s7comm.opcode": {
+        "name": "S7comm-plus 操作码",
+        "selector": "S7comm-plus 操作码",
+        "help": "S7comm-plus 操作码（0x31=请求，0x32=响应，0x33=通知）"
+      },
+      "s7comm.pduref": {
+        "name": "PDU 引用",
+        "help": "S7comm PDU 引用 ID"
+      },
+      "s7comm.rosctr": {
+        "name": "ROSCTR",
+        "help": "S7comm 远程操作服务控制（1=Job，2=Ack，3=Ack_Data，7=Userdata）"
+      }
+    },
+    "strings": {
+      "s7comm.title": "S7comm"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "cotp": "OTPcay",
+      "s7comm": "Say7ommcay"
+    },
+    "fields": {
+      "cotp.class": {
+        "name": "Assclay",
+        "help": "OTPcay ansporttray assclay omfray ethay onnectioncay equestray/onfirmcay"
+      },
+      "cotp.dstTsap": {
+        "name": "Estinationday APtsay",
+        "help": "OTPcay alledcay APtsay inway exhay, orfay Say7 ethay ackray/otslay ofway ethay PLCay"
+      },
+      "cotp.pdutype": {
+        "name": "Upday Etypay",
+        "help": "OTPcay/ISOway 8073 Utpday estypay (CRay, CCay, DTay, DRay, DCay, ERway, ...)"
+      },
+      "cotp.srcTsap": {
+        "name": "Ourcesay APtsay",
+        "help": "OTPcay allingcay APtsay inway exhay, orfay Say7 ethay ackray/otslay ofway ethay allercay"
+      },
+      "s7comm.errorClass": {
+        "name": "Errorway Assclay",
+        "help": "Say7ommcay Errorway Assesclay"
+      },
+      "s7comm.errorCode": {
+        "name": "Errorway Odecay",
+        "help": "Say7ommcay Errorway Odescay"
+      },
+      "s7comm.func": {
+        "name": "Unctionfay Odecay",
+        "help": "Say7ommcay Unctionfay Odescay"
+      },
+      "s7comm.funcName": {
+        "name": "Unctionfay Amenay",
+        "help": "Say7ommcay Unctionfay Amesnay (Eadray Arvay, Itewray Arvay, PLCay Opstay, etcway)"
+      },
+      "s7comm.opcode": {
+        "name": "Say7ommcay-usplay Opcodeway",
+        "selector": "Say7ommcay-usplay Opcodeway",
+        "help": "Say7ommcay-usplay Opcodesway (0xay31=Equestray, 0xay32=Esponseray, 0xay33=Otificationnay)"
+      },
+      "s7comm.pduref": {
+        "name": "Upday Eferenceray",
+        "help": "Say7ommcay Upday Eferenceray IDsway"
+      },
+      "s7comm.rosctr": {
+        "name": "OSCTRray",
+        "help": "Say7ommcay Emoteray Operatingway Ervicesay Ontrolcay (1=Objay, 2=Ackway, 3=Ackway_Ataday, 7=Userdataway)"
+      }
+    },
+    "strings": {
+      "s7comm.title": "Say7ommcay"
+    }
+  }
+}

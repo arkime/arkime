@@ -2,11 +2,17 @@
 /* tzsp_forwarder.c
  *
  *
- * Simple TZSP forwarder that reads from the interface and sends to the hostname
+ * Simple TZSP forwarder that reads from the interface and sends to one or more hostnames
  *
- * Usage: tzsp_forwarder <interface> <hostname> [bpf_filter]
- *    bpf_filter defaults to "not (host <hostname> and port 37008)" if not provided, 
- *    which prevents forwarding packets that are already being sent to the destination.
+ * Usage: tzsp_forwarder <interface> <hostname>[:<port>][,<hostname>[:<port>]...] [bpf_filter]
+ *    Each packet is sent to every hostname in the comma separated list.
+ *    Each hostname can have an optional :<port>, otherwise port 37008 is used.
+ *    bpf_filter defaults to
+ *      "not ((host <hostname> and udp and (port <port> or ip[6:2] & 0x1fff != 0)) or ...)"
+ *    if not provided, which prevents forwarding packets that are already being sent to any destination.
+ *    A full size packet sent out the interface being read is fragmented, and only its first fragment
+ *    has the port, so the other fragments to a destination are left out too.
+ *    Only Ethernet interfaces are supported, TZSP's header says the frames are Ethernet.
  *
  * Compile: cc tzsp_forwarder.c -o tzsp_forwarder -lpcap
  *
@@ -27,9 +33,13 @@
 #define TZSP_VERSION 1
 #define TZSP_TYPE_RX_PACKET 0
 #define SNAP_LEN 64000
+#define MAX_DESTS 16
 
 int sock_fd;
-struct sockaddr_in dest_addr;
+struct sockaddr_in dest_addrs[MAX_DESTS];
+char *dest_names[MAX_DESTS];
+int dest_ports[MAX_DESTS];
+int num_dests;
 
 void packet_handler(u_char *user_data, const struct pcap_pkthdr *pkthdr, const u_char *packet) {
     unsigned char tzsp_packet[SNAP_LEN + 6]; // 6 bytes for TZSP header
@@ -53,34 +63,81 @@ void packet_handler(u_char *user_data, const struct pcap_pkthdr *pkthdr, const u
     // Copy packet data
     memcpy(tzsp_packet + offset, packet, caplen);
 
-    // Send TZSP packet
-    sendto(sock_fd, tzsp_packet, caplen + offset, 0,
-           (struct sockaddr *)&dest_addr, sizeof(dest_addr));
+    // Send TZSP packet to each destination
+    for (int i = 0; i < num_dests; i++) {
+        sendto(sock_fd, tzsp_packet, caplen + offset, 0,
+               (struct sockaddr *)&dest_addrs[i], sizeof(dest_addrs[i]));
+    }
 }
 
 int main(int argc, char *argv[]) {
     if (argc < 3 || argc > 4) {
-        fprintf(stderr, "Usage: %s <interface> <hostname> [bpf_filter]\n", argv[0]);
+        fprintf(stderr, "Usage: %s <interface> <hostname>[:<port>][,<hostname>[:<port>]...] [bpf_filter]\n", argv[0]);
         return 1;
     }
 
     char *interface = argv[1];
-    char *hostname = argv[2];
+    char *hostnames = argv[2];
     char errbuf[PCAP_ERRBUF_SIZE];
     pcap_t *handle;
     struct addrinfo hints, *res;
 
-    char default_filter_exp[256];
+    char *default_filter_exp = NULL;
     char *filter_exp = NULL;
     struct bpf_program fp;
 
-    // Resolve hostname (needed for socket setup)
+    // Split the comma separated hostname[:port] list and resolve each (needed for socket setup)
+    char *hostlist = strdup(hostnames);
+    if (!hostlist) {
+        perror("strdup");
+        return 1;
+    }
+
     memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_DGRAM;
 
-    if (getaddrinfo(hostname, NULL, &hints, &res) != 0) {
-        fprintf(stderr, "Failed to resolve hostname: %s\n", hostname);
+    char *saveptr = NULL;
+    for (char *hostname = strtok_r(hostlist, ",", &saveptr); hostname; hostname = strtok_r(NULL, ",", &saveptr)) {
+        if (num_dests >= MAX_DESTS) {
+            fprintf(stderr, "Too many hostnames, max is %d\n", MAX_DESTS);
+            return 1;
+        }
+
+        // Optional :port after the hostname, otherwise the default port
+        int port = TZSP_PORT;
+        char *colon = strrchr(hostname, ':');
+        if (colon) {
+            char *end;
+            long value = strtol(colon + 1, &end, 10);
+            if (end == colon + 1 || *end != 0 || value < 1 || value > 65535) {
+                fprintf(stderr, "Invalid port: %s\n", hostname);
+                return 1;
+            }
+            port = (int)value;
+            *colon = 0;
+        }
+
+        if (*hostname == 0) {
+            fprintf(stderr, "Missing hostname before port %d\n", port);
+            return 1;
+        }
+
+        if (getaddrinfo(hostname, NULL, &hints, &res) != 0) {
+            fprintf(stderr, "Failed to resolve hostname: %s\n", hostname);
+            return 1;
+        }
+
+        memcpy(&dest_addrs[num_dests], res->ai_addr, sizeof(struct sockaddr_in));
+        dest_addrs[num_dests].sin_port = htons(port);
+        dest_names[num_dests] = hostname;
+        dest_ports[num_dests] = port;
+        num_dests++;
+        freeaddrinfo(res);
+    }
+
+    if (num_dests == 0) {
+        fprintf(stderr, "No hostnames provided\n");
         return 1;
     }
 
@@ -88,8 +145,25 @@ int main(int argc, char *argv[]) {
     if (argc == 4) {
         filter_exp = argv[3]; // Use provided filter
     } else {
-        snprintf(default_filter_exp, sizeof(default_filter_exp),
-                 "not (host %s and port %d)", hostname, TZSP_PORT);
+        // "not ((host a and udp and (port 37008 or ip[6:2] & 0x1fff != 0)) or (host b and udp and (port 1234 or ...)) ...)"
+        // Each destination adds at most " or (host  and udp and (port 65535 or ip[6:2] & 0x1fff != 0))" (60 bytes) plus its hostname
+        size_t len = strlen(hostnames) + num_dests * 64 + 16;
+        default_filter_exp = malloc(len);
+        if (!default_filter_exp) {
+            perror("malloc");
+            return 1;
+        }
+
+        int pos = snprintf(default_filter_exp, len, "not (");
+        for (int i = 0; i < num_dests; i++) {
+            int n = snprintf(default_filter_exp + pos, len - pos, "%s(host %s and udp and (port %d or ip[6:2] & 0x1fff != 0))", i > 0 ? " or " : "", dest_names[i], dest_ports[i]);
+            if (n < 0 || (size_t)n >= len - pos) {
+                fprintf(stderr, "Hostnames too long\n");
+                return 1;
+            }
+            pos += n;
+        }
+        snprintf(default_filter_exp + pos, len - pos, ")");
         filter_exp = default_filter_exp;
     }
 
@@ -97,21 +171,29 @@ int main(int argc, char *argv[]) {
     sock_fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (sock_fd < 0) {
         perror("socket");
-        freeaddrinfo(res);
         return 1;
     }
 
-    // Setup destination address
-    memcpy(&dest_addr, res->ai_addr, sizeof(struct sockaddr_in));
-    dest_addr.sin_port = htons(TZSP_PORT);
-    freeaddrinfo(res);
-
-    printf("Forwarding packets from %s to %s:%d with bpf '%s'\n", interface, hostname, TZSP_PORT, filter_exp);
+    printf("Forwarding packets from %s to", interface);
+    for (int i = 0; i < num_dests; i++) {
+        printf("%s %s:%d", i > 0 ? "," : "", dest_names[i], dest_ports[i]);
+    }
+    printf(" with bpf '%s'\n", filter_exp);
 
     // Open pcap handle
     handle = pcap_open_live(interface, SNAP_LEN, 1, 1000, errbuf);
     if (handle == NULL) {
         fprintf(stderr, "pcap_open_live failed: %s\n", errbuf);
+        close(sock_fd);
+        return 1;
+    }
+
+    // TZSP's header says Ethernet, other link types would be misparsed by whatever reads them
+    int datalink = pcap_datalink(handle);
+    if (datalink != DLT_EN10MB) {
+        const char *name = pcap_datalink_val_to_name(datalink);
+        fprintf(stderr, "%s has link type %s (%d), only Ethernet interfaces are supported\n", interface, name ? name : "unknown", datalink);
+        pcap_close(handle);
         close(sock_fd);
         return 1;
     }
@@ -140,6 +222,8 @@ int main(int argc, char *argv[]) {
     // Cleanup (never reached in normal operation)
     pcap_close(handle);
     close(sock_fd);
+    free(default_filter_exp);
+    free(hostlist);
 
     return 0;
 }

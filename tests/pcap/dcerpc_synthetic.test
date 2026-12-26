@@ -7,6 +7,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "drsuapi:3"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "drsuapi"
      ],
@@ -17,6 +21,10 @@
       "request"
      ],
      "msgTypeCnt" : 3,
+     "operation" : [
+      "DRSGetNCChanges"
+     ],
+     "operationCnt" : 1,
      "opnum" : [
       3
      ],
@@ -97,6 +105,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 80
@@ -176,6 +187,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "samr:5"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "samr"
      ],
@@ -187,6 +202,10 @@
       "request"
      ],
      "msgTypeCnt" : 4,
+     "operation" : [
+      "SamrLookupDomainInSamServer"
+     ],
+     "operationCnt" : 1,
      "opnum" : [
       5
      ],
@@ -257,6 +276,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 84
@@ -387,6 +409,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 80
@@ -520,6 +545,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 112
@@ -576,6 +604,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "srvsvc:21"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "srvsvc"
      ],
@@ -587,6 +619,10 @@
       "shutdown"
      ],
      "msgTypeCnt" : 4,
+     "operation" : [
+      "NetrServerGetInfo"
+     ],
+     "operationCnt" : 1,
      "opnum" : [
       21
      ],
@@ -657,6 +693,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 80
@@ -713,6 +752,10 @@
      "bytes" : 140
     },
     "dcerpc" : {
+     "call" : [
+      "atsvc:0"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "atsvc"
      ],
@@ -724,6 +767,10 @@
       "request"
      ],
      "msgTypeCnt" : 4,
+     "operation" : [
+      "NetrJobAdd"
+     ],
+     "operationCnt" : 1,
      "opnum" : [
       0
      ],
@@ -794,6 +841,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 56
@@ -850,6 +900,10 @@
      "bytes" : 140
     },
     "dcerpc" : {
+     "call" : [
+      "winreg:2"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "winreg"
      ],
@@ -861,6 +915,10 @@
       "request"
      ],
      "msgTypeCnt" : 4,
+     "operation" : [
+      "OpenLocalMachine"
+     ],
+     "operationCnt" : 1,
      "opnum" : [
       2
      ],
@@ -931,6 +989,9 @@
      "winreg"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 56
@@ -987,6 +1048,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "efsrpc:7"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "efsrpc"
      ],
@@ -998,6 +1063,10 @@
       "response"
      ],
      "msgTypeCnt" : 4,
+     "operation" : [
+      "EfsRpcQueryRecoveryAgents"
+     ],
+     "operationCnt" : 1,
      "opnum" : [
       7
      ],
@@ -1068,6 +1137,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -1124,6 +1196,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "efsr:8"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "efsr"
      ],
@@ -1135,6 +1211,10 @@
       "response"
      ],
      "msgTypeCnt" : 4,
+     "operation" : [
+      "EfsRpcRemoveUsersFromFile"
+     ],
+     "operationCnt" : 1,
      "opnum" : [
       8
      ],
@@ -1205,6 +1285,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -1261,6 +1344,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "lsarpc:9"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "lsarpc"
      ],
@@ -1272,6 +1359,10 @@
       "response"
      ],
      "msgTypeCnt" : 4,
+     "operation" : [
+      "LsarClearAuditLog"
+     ],
+     "operationCnt" : 1,
      "opnum" : [
       9
      ],
@@ -1342,6 +1433,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -1398,6 +1492,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "wkssvc:10"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "wkssvc"
      ],
@@ -1409,6 +1507,10 @@
       "response"
      ],
      "msgTypeCnt" : 4,
+     "operation" : [
+      "NetrUseDel"
+     ],
+     "operationCnt" : 1,
      "opnum" : [
       10
      ],
@@ -1479,6 +1581,9 @@
      "wkssvc"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -1535,6 +1640,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "dssetup:11"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "dssetup"
      ],
@@ -1616,6 +1725,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -1672,6 +1784,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "epmapper:12"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "epmapper"
      ],
@@ -1753,6 +1869,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -1809,6 +1928,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "itaskscheduler:13"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "itaskscheduler"
      ],
@@ -1820,6 +1943,10 @@
       "response"
      ],
      "msgTypeCnt" : 4,
+     "operation" : [
+      "SchRpcDelete"
+     ],
+     "operationCnt" : 1,
      "opnum" : [
       13
      ],
@@ -1890,6 +2017,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -1946,6 +2076,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "iremunknown:14"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "iremunknown"
      ],
@@ -2027,6 +2161,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -2083,6 +2220,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "iremunknown2:15"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "iremunknown2"
      ],
@@ -2099,7 +2240,7 @@
      ],
      "opnumCnt" : 1,
      "uuid" : [
-      "00000134-0000-0000-c000-000000000046"
+      "00000143-0000-0000-c000-000000000046"
      ],
      "uuidCnt" : 1,
      "version" : [
@@ -2164,6 +2305,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -2220,6 +2364,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "isystemactivator:16"
+     ],
+     "callCnt" : 1,
      "interface" : [
       "isystemactivator"
      ],
@@ -2301,6 +2449,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100
@@ -2357,6 +2508,10 @@
      "bytes" : 116
     },
     "dcerpc" : {
+     "call" : [
+      "deadbeef-cafe-babe-1234-567890abcdef:99"
+     ],
+     "callCnt" : 1,
      "msgType" : [
       "bind",
       "bind-ack",
@@ -2433,6 +2588,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "dcerpc"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 100

@@ -1,15 +1,20 @@
-use Test::More tests => 24;
+use Test::More tests => 26;
 use strict;
 
 # esproxy-sensors entries that would leave esProxy auth fail open must stop it
 # at startup. Sensors without host read their pinned hostname from es first.
 
 my $ini = "/tmp/arkime-esproxy-config-$$.ini";
+# The OpenSearch/Elasticsearch tests.pl --elasticsearch gives
+my $esUrl = $ENV{ELASTICSEARCH} || "http://127.0.0.1:9200";
 END { unlink $ini if $ini; }
+
+# tests.pl's [tee] sessionsDbUrl and dbPlugins aren't for these configs
+delete $ENV{$_} for grep { /^ARKIME_(tee__|default__dbPlugins$)/ } keys %ENV;
 
 sub writeIni {
     my ($sensor, $es) = @_;
-    $es //= "http://127.0.0.1:9200";
+    $es //= $esUrl;
     open(my $f, '>', $ini) or die "can't write $ini";
     print $f "[default]\nelasticsearch=$es\nprefix=tests\nesProxyPort=17299\n\n[esproxy-sensors]\n$sensor\n";
     close($f);
@@ -40,6 +45,11 @@ foreach my $test (
     is ($? >> 8, 1, "$name exits");
     like ($out, qr/ERROR - esproxy-sensors 'bad' must set a non empty 'host' when set/, "$name error");
 }
+
+# one --debug doesn't print the sensor passwords, an unusable sensor makes it exit after that
+writeIni("s1=pass:SECRETMARK\nbad=pass:");
+unlike (scalar(`node ../viewer/esProxy.js -c $ini -n bad --debug 2>&1`), qr/SECRETMARK/, "one --debug has no sensor password");
+like (scalar(`node ../viewer/esProxy.js -c $ini -n bad --debug --debug 2>&1`), qr/SECRETMARK/, "two --debug have it");
 
 foreach my $test (
     ["good=pass:x", "pass only"],
@@ -88,7 +98,7 @@ sub runUntil {
 # won't change exits instead of never listening
 foreach my $test (
     ["notaurl", qr/invalid elasticsearch url/, "bad elasticsearch url"],
-    ["http://127.0.0.1:9200/esproxy-no-such-path", qr/status 400/, "es 4xx response"],
+    ["$esUrl/esproxy-no-such-path", qr/status 400/, "es 4xx response"],
 ) {
     my ($es, $re, $name) = @$test;
     writeIni("good=pass:x", $es);

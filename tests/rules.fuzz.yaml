@@ -1,0 +1,200 @@
+---
+# Copyright Andy Wick
+# SPDX-License-Identifier: Apache-2.0
+#
+# fuzzloch rules, see [fuzz] in config.test.ini. Expressions on internal fields call their getCb.
+version: 1
+rules:
+  - name: "fuzz dns.host"
+    when: "beforeFinalSave"
+    expression: 'dns.host == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz host.dns.nameserver"
+    when: "beforeFinalSave"
+    expression: 'host.dns.nameserver == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz host.dns.mailserver"
+    when: "beforeFinalSave"
+    expression: 'host.dns.mailserver == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz dns.puny"
+    when: "beforeFinalSave"
+    expression: 'dns.puny == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz dns.status"
+    when: "beforeFinalSave"
+    expression: 'dns.status == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz dns.opcode"
+    when: "beforeFinalSave"
+    expression: 'dns.opcode == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz dns.query.type"
+    when: "beforeFinalSave"
+    expression: 'dns.query.type == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz dns.query.class"
+    when: "beforeFinalSave"
+    expression: 'dns.query.class == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz dns.query.host"
+    when: "beforeFinalSave"
+    expression: 'dns.query.host == "fuzz.example.com"'
+    ops:
+      tags: "fuzz-rule"
+
+
+  # Full rules v2 programs, so the interpreter in rv2_exec runs
+  - name: "fuzz rv2 arith"
+    when: "beforeFinalSave"
+    expression: "databytes.src > 2 * databytes.dst + 1 && packets.src * packets.dst != 7"
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz rv2 funcs"
+    when: "beforeFinalSave"
+    expression: "lower(host.http) == *.example.com || len(http.user-agent) > 40 || icontains(http.user-agent, CHROME)"
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz rv2 any all"
+    when: "beforeFinalSave"
+    expression: "any(host.dns, endsWith(_, .ru)) || all(http.method, _ == [GET, HEAD]) && any(http.hasheader.src, startsWith(_, x-))"
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz rv2 count"
+    when: "beforeFinalSave"
+    expression: "count(cert.alt) >= 3 && any(cert.alt, contains(_, test)) || count(tls.cipher) > 1"
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz rv2 fieldSet"
+    when: "fieldSet"
+    expression: "any(http.hasheader.src, _ == host && lower(http.user-agent) == *safari*) || lower(dns.host) == *.example.com"
+    ops:
+      tags: "fuzz-rule"
+
+  # Certificate fields rules can read
+  - name: "fuzz cert fieldSet"
+    when: "fieldSet"
+    expression: "cert.issuer.cn == *example* || cert.curve == secp256r1 || cert.keyLength < 2048 || cert.remainingDays < 30"
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz cert save"
+    when: "beforeFinalSave"
+    expression: "cert.validfor > 365 && cert.publicAlgorithm == rsaEncryption || cert.alt.email == *@* || cert.version != 3"
+    ops:
+      tags: "fuzz-rule"
+
+  # Every cert field for each side. fieldSet needs common values, it only runs a rule on a value it could match.
+  # The beforeFinalSave tests are mostly false so the || goes on to the next field
+  - name: "fuzz cert str fieldSet"
+    when: "fieldSet"
+    expression: "cert.issuer.cn == *e* || cert.issuer.on == *e* || cert.issuer.ou == *e* || cert.subject.cn == *e* || cert.subject.on == *e* || cert.subject.ou == *e* || cert.alt == *e* || cert.alt.email == *@* || cert.alt.uri == *:* || cert.hash == *00* || cert.sha256 == *00* || cert.serial == *00* || cert.publicAlgorithm == rsaEncryption || cert.signatureAlgorithm == *sha256* || cert.curve == *256*"
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz cert int fieldSet"
+    when: "fieldSet"
+    expression: "cert.version == 3 || cert.keyLength > 1024 || cert.exponent == 65537 || cert.pathLen < 3 || cert.validfor > 365 || cert.validforSeconds > 86400 || cert.remainingDays < 30 || cert.remainingSeconds < 86400"
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz cert str save"
+    when: "beforeFinalSave"
+    expression: "cert.issuer.cn == fuzz || cert.issuer.on == fuzz || cert.issuer.ou == fuzz || cert.subject.cn == fuzz || cert.subject.on == fuzz || cert.subject.ou == fuzz || cert.alt == fuzz || cert.alt.email == fuzz || cert.alt.uri == fuzz || cert.hash == fuzz || cert.sha256 == fuzz || cert.serial == fuzz || cert.publicAlgorithm == fuzz || cert.signatureAlgorithm == fuzz || cert.curve == fuzz"
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz cert int save"
+    when: "beforeFinalSave"
+    expression: "cert.version == 77 || cert.keyLength == 77 || cert.exponent == 77 || cert.pathLen == 77 || cert.validfor == 77 || cert.validforSeconds == 77 || cert.remainingDays == 77 || cert.remainingSeconds == 77"
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz clientcert str fieldSet"
+    when: "fieldSet"
+    expression: "clientcert.issuer.cn == *e* || clientcert.issuer.on == *e* || clientcert.issuer.ou == *e* || clientcert.subject.cn == *e* || clientcert.subject.on == *e* || clientcert.subject.ou == *e* || clientcert.alt == *e* || clientcert.alt.email == *@* || clientcert.alt.uri == *:* || clientcert.hash == *00* || clientcert.sha256 == *00* || clientcert.serial == *00* || clientcert.publicAlgorithm == rsaEncryption || clientcert.signatureAlgorithm == *sha256* || clientcert.curve == *256*"
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz clientcert int fieldSet"
+    when: "fieldSet"
+    expression: "clientcert.version == 3 || clientcert.keyLength > 1024 || clientcert.exponent == 65537 || clientcert.pathLen < 3 || clientcert.validfor > 365 || clientcert.validforSeconds > 86400 || clientcert.remainingDays < 30 || clientcert.remainingSeconds < 86400"
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz clientcert str save"
+    when: "beforeFinalSave"
+    expression: "clientcert.issuer.cn == fuzz || clientcert.issuer.on == fuzz || clientcert.issuer.ou == fuzz || clientcert.subject.cn == fuzz || clientcert.subject.on == fuzz || clientcert.subject.ou == fuzz || clientcert.alt == fuzz || clientcert.alt.email == fuzz || clientcert.alt.uri == fuzz || clientcert.hash == fuzz || clientcert.sha256 == fuzz || clientcert.serial == fuzz || clientcert.publicAlgorithm == fuzz || clientcert.signatureAlgorithm == fuzz || clientcert.curve == fuzz"
+    ops:
+      tags: "fuzz-rule"
+
+  - name: "fuzz clientcert int save"
+    when: "beforeFinalSave"
+    expression: "clientcert.version == 77 || clientcert.keyLength == 77 || clientcert.exponent == 77 || clientcert.pathLen == 77 || clientcert.validfor == 77 || clientcert.validforSeconds == 77 || clientcert.remainingDays == 77 || clientcert.remainingSeconds == 77"
+    ops:
+      tags: "fuzz-rule"
+
+  # Some sessions are dropped unsaved, so the code that frees fields without saving them runs
+  - name: "fuzz dont save"
+    when: "beforeFinalSave"
+    expression: "port.src > 40000"
+    ops:
+      _dontSaveSPI: 1
+
+  # More fieldSet rules on one value than ARKIME_RULES_DEFER_MIN, so they are deferred by another field, ip or port
+  - {name: "fuzz defer ua 1", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *curl*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 2", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *Mozilla*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 3", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *Wget*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 4", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *python*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 5", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *Go-http*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 6", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *Java*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 7", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *okhttp*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 8", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *bot*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 9", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == curl/7.64.1", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 10", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == Mozilla/5.0", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 11", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *MSIE*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 12", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *Chrome*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 13", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *Safari*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 14", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *Firefox*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 15", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *Edge*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ua 16", when: fieldSet, expression: "host.http == www.example.com && http.user-agent == *iPhone*", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 17", when: fieldSet, expression: "host.http == www.example.com && ip.dst == 10.0.0.0/8", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 18", when: fieldSet, expression: "host.http == www.example.com && ip.src == 10.0.0.0/8", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 19", when: fieldSet, expression: "host.http == www.example.com && ip.dst == 192.168.0.0/16", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 20", when: fieldSet, expression: "host.http == www.example.com && ip.src == 192.168.0.0/16", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 21", when: fieldSet, expression: "host.http == www.example.com && ip.dst == 172.16.0.0/12", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 22", when: fieldSet, expression: "host.http == www.example.com && ip.src == 172.16.0.0/12", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 23", when: fieldSet, expression: "host.http == www.example.com && ip.dst == 127.0.0.1", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 24", when: fieldSet, expression: "host.http == www.example.com && ip.src == 127.0.0.1", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 25", when: fieldSet, expression: "host.http == www.example.com && ip.dst == 192.168.43.135", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 26", when: fieldSet, expression: "host.http == www.example.com && ip.src == 192.168.43.135", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 27", when: fieldSet, expression: "host.http == www.example.com && ip.dst == 192.168.57.14", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer ip 28", when: fieldSet, expression: "host.http == www.example.com && ip.src == 192.168.57.14", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer port 29", when: fieldSet, expression: "host.http == www.example.com && port.dst == 80", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer port 30", when: fieldSet, expression: "host.http == www.example.com && port.dst == 443", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer port 31", when: fieldSet, expression: "host.http == www.example.com && port.dst == 8080", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer port 32", when: fieldSet, expression: "host.http == www.example.com && port.dst == 8000", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer port 33", when: fieldSet, expression: "host.http == www.example.com && port.dst == 3128", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer port 34", when: fieldSet, expression: "host.http == www.example.com && port.dst == 8443", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer none 35", when: fieldSet, expression: "host.http == www.example.com && databytes.src > 100", ops: {tags: fuzz-rule}}
+  - {name: "fuzz defer none 36", when: fieldSet, expression: "host.http == www.example.com && http.method == POST", ops: {tags: fuzz-rule}}

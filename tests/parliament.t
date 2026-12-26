@@ -1,4 +1,4 @@
-use Test::More tests => 133;
+use Test::More tests => 152;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -26,6 +26,9 @@ my $arkimeUserToken = getParliamentTokenCookie('arkimeUserP');
 $result = parliamentGet("/api/appversion");
 is($result->{app}, "parliament", "parliament appversion app field");
 
+# Parliament can't be framed
+is($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8008/parliament/api/parliament")->header('X-Frame-Options'), 'DENY', "parliament sends X-Frame-Options");
+
 # non parliament user can view parliament - empty
 $result = parliamentGetToken("/parliament/api/parliament", $arkimeUserToken);
 eq_or_diff($result, from_json('{"groups": [], "name": "parliamenttest", "settings": { "general": { "esQueryTimeout": 5, "lowDiskSpace": 4, "lowDiskSpaceES": 15, "lowDiskSpaceESType": "percentage", "lowDiskSpaceType": "percentage", "noPackets": 0, "noPacketsLength": 10, "outOfDate": 30, "removeAcknowledgedAfter": 15, "removeIssuesAfter": 60 } } }'));
@@ -36,43 +39,43 @@ ok(exists $result->{issues});
 
 # non parliament user cannot update issues
 $result = parliamentPutToken("/parliament/api/acknowledgeIssues?arkimeRegressionUser=arkimeUserP", '{}', $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament user"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament user", "i18n": "api.parliament.notUser"}'));
 $result = parliamentPutToken("/parliament/api/ignoreIssues?arkimeRegressionUser=arkimeUserP", '{}', $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament user"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament user", "i18n": "api.parliament.notUser"}'));
 $result = parliamentPutToken("/parliament/api/removeIgnoreIssues?arkimeRegressionUser=arkimeUserP", '{}', $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament user"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament user", "i18n": "api.parliament.notUser"}'));
 $result = parliamentPutToken("/parliament/api/groups/0/clusters/0/removeIssue?arkimeRegressionUser=arkimeUserP", '{}', $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament user"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament user", "i18n": "api.parliament.notUser"}'));
 $result = parliamentPutToken("/parliament/api/issues/removeAllAcknowledgedIssues?arkimeRegressionUser=arkimeUserP", '{}', $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament user"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament user", "i18n": "api.parliament.notUser"}'));
 $result = parliamentPutToken("/parliament/api/removeSelectedAcknowledgedIssues?arkimeRegressionUser=arkimeUserP", '{}', $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament user"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament user", "i18n": "api.parliament.notUser"}'));
 
 # non parliament user cannot access/update settings/parliament
 $result = parliamentGetToken("/parliament/api/notifierTypes?arkimeRegressionUser=arkimeUserP", $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPutToken("/parliament/api/notifier/test?arkimeRegressionUser=arkimeUserP", '{}', $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPostToken("/parliament/api/notifier?arkimeRegressionUser=arkimeUserP", '{}', $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentDeleteToken("/parliament/api/notifier/test?arkimeRegressionUser=arkimeUserP", $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPostToken("/parliament/api/notifier/id/test?arkimeRegressionUser=arkimeUserP", '{}', $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPutToken("/parliament/api/parliament/order?arkimeRegressionUser=arkimeUserP", '{}', $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPostToken("/parliament/api/groups?arkimeRegressionUser=arkimeUserP", '{}', $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentDeleteToken("/parliament/api/groups/0?arkimeRegressionUser=arkimeUserP", $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPutToken("/parliament/api/groups/0?arkimeRegressionUser=arkimeUserP", '{}', $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPostToken("/parliament/api/groups/0/clusters?arkimeRegressionUser=arkimeUserP", '{}', $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentDeleteToken("/parliament/api/groups/0/clusters/0?arkimeRegressionUser=arkimeUserP", $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPutToken("/parliament/api/groups/0/clusters/0?arkimeRegressionUser=arkimeUserP", '{}', $arkimeUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 
 # authenticate parliament user
 $ArkimeTest::userAgent->credentials( "$ArkimeTest::host:8008", 'Moloch', 'parliamentUserP', 'parliamentUserP' );
@@ -88,47 +91,49 @@ ok(exists $result->{issues});
 
 # parliament user can access update issues endpoints
 $result = parliamentPutToken("/parliament/api/acknowledgeIssues?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
-eq_or_diff($result, from_json('{"text": "Must specify the issue(s) to acknowledge.", "success": false}'));
+eq_or_diff($result, from_json('{"text": "Must specify the issue(s) to acknowledge.", "i18n": "api.parliament.ackMissing", "success": false}'));
+$result = parliamentPutToken("/parliament/api/acknowledgeIssues?arkimeRegressionUser=parliamentUserP", to_json({issues => [map { {clusterId => "x", type => "esRed"} } 1..10001]}), $parliamentUserToken);
+eq_or_diff($result, from_json(q({"text": "Can't change more than 10000 issues at once.", "i18n": "api.parliament.tooManyIssues", "i18nParams": {"max": 10000}, "success": false})));
 $result = parliamentPutToken("/parliament/api/ignoreIssues?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
-eq_or_diff($result, from_json('{"text": "Must specify the issue(s) to ignore.", "success": false}'));
+eq_or_diff($result, from_json('{"text": "Must specify the issue(s) to ignore.", "i18n": "api.parliament.ignoreMissing", "success": false}'));
 $result = parliamentPutToken("/parliament/api/removeIgnoreIssues?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
-eq_or_diff($result, from_json('{"text": "Must specify the issue(s) to unignore.", "success": false}'));
+eq_or_diff($result, from_json('{"text": "Must specify the issue(s) to unignore.", "i18n": "api.parliament.unignoreMissing", "success": false}'));
 $result = parliamentPutToken("/parliament/api/groups/0/clusters/0/removeIssue?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
-eq_or_diff($result, from_json('{"text": "Must specify the issue type to remove.", "success": false}'));
+eq_or_diff($result, from_json('{"text": "Must specify the issue type to remove.", "i18n": "api.parliament.removeTypeMissing", "success": false}'));
 $result = parliamentPutToken("/parliament/api/issues/removeAllAcknowledgedIssues?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
-eq_or_diff($result, from_json('{"text": "There are no acknowledged issues to remove.", "success": false}'));
+eq_or_diff($result, from_json('{"text": "There are no acknowledged issues to remove.", "i18n": "api.parliament.noAckIssues", "success": false}'));
 $result = parliamentPutToken("/parliament/api/removeSelectedAcknowledgedIssues?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
-eq_or_diff($result, from_json('{"text": "Must specify the acknowledged issue(s) to remove.", "success": false}'));
+eq_or_diff($result, from_json('{"text": "Must specify the acknowledged issue(s) to remove.", "i18n": "api.parliament.removeAckMissing", "success": false}'));
 
 # parliament user cannot update settings/parliament
 $result = parliamentPutToken("/parliament/api/settings?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPutToken("/parliament/api/settings/restoreDefaults?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentGetToken("/parliament/api/notifierTypes?arkimeRegressionUser=parliamentUserP", $parliamentUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPutToken("/parliament/api/notifier/test?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPostToken("/parliament/api/notifier?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentDeleteToken("/parliament/api/notifier/test?arkimeRegressionUser=parliamentUserP", $parliamentUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPostToken("/parliament/api/notifier/id/test?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPutToken("/parliament/api/parliament/order?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPostToken("/parliament/api/groups?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentDeleteToken("/parliament/api/groups/0?arkimeRegressionUser=parliamentUserP", $parliamentUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPutToken("/parliament/api/groups/0?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPostToken("/parliament/api/groups/0/clusters?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentDeleteToken("/parliament/api/groups/0/clusters/0?arkimeRegressionUser=parliamentUserP", $parliamentUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPutToken("/parliament/api/groups/0/clusters/0?arkimeRegressionUser=parliamentUserP", '{}', $parliamentUserToken);
-eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin"}'));
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 
 # authenticate parliament admin
 $ArkimeTest::userAgent->credentials( "$ArkimeTest::host:8008", 'Moloch', 'parliamentAdminP', 'parliamentAdminP' );
@@ -145,21 +150,26 @@ ok(exists $result->{issues});
 
 # parliament admin can access update issues endpoints
 $result = parliamentPutToken("/parliament/api/acknowledgeIssues?arkimeRegressionUser=parliamentAdminP", '{}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"text": "Must specify the issue(s) to acknowledge.", "success": false}'));
+eq_or_diff($result, from_json('{"text": "Must specify the issue(s) to acknowledge.", "i18n": "api.parliament.ackMissing", "success": false}'));
 $result = parliamentPutToken("/parliament/api/ignoreIssues?arkimeRegressionUser=parliamentAdminP", '{}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"text": "Must specify the issue(s) to ignore.", "success": false}'));
+eq_or_diff($result, from_json('{"text": "Must specify the issue(s) to ignore.", "i18n": "api.parliament.ignoreMissing", "success": false}'));
 $result = parliamentPutToken("/parliament/api/removeIgnoreIssues?arkimeRegressionUser=parliamentAdminP", '{}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"text": "Must specify the issue(s) to unignore.", "success": false}'));
+eq_or_diff($result, from_json('{"text": "Must specify the issue(s) to unignore.", "i18n": "api.parliament.unignoreMissing", "success": false}'));
 $result = parliamentPutToken("/parliament/api/groups/0/clusters/0/removeIssue?arkimeRegressionUser=parliamentAdminP", '{}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"text": "Must specify the issue type to remove.", "success": false}'));
+eq_or_diff($result, from_json('{"text": "Must specify the issue type to remove.", "i18n": "api.parliament.removeTypeMissing", "success": false}'));
 $result = parliamentPutToken("/parliament/api/issues/removeAllAcknowledgedIssues?arkimeRegressionUser=parliamentAdminP", '{}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"text": "There are no acknowledged issues to remove.", "success": false}'));
+eq_or_diff($result, from_json('{"text": "There are no acknowledged issues to remove.", "i18n": "api.parliament.noAckIssues", "success": false}'));
 $result = parliamentPutToken("/parliament/api/removeSelectedAcknowledgedIssues?arkimeRegressionUser=parliamentAdminP", '{}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"text": "Must specify the acknowledged issue(s) to remove.", "success": false}'));
+eq_or_diff($result, from_json('{"text": "Must specify the acknowledged issue(s) to remove.", "i18n": "api.parliament.removeAckMissing", "success": false}'));
 
-# ignoreIssues requires a finite numeric ms (rejects non-numeric ms before it corrupts ignoreUntil)
+# ignoreIssues requires -1 or a sane positive ms, anything else would be saved as an ignoreUntil the db rejects
+my $badMs = from_json('{"text": "ms must be -1 or a positive number of milliseconds up to 10 years.", "i18n": "api.parliament.ignoreMs", "success": false}');
 $result = parliamentPutToken("/parliament/api/ignoreIssues?arkimeRegressionUser=parliamentAdminP", '{"issues": [{"clusterId": "abc", "type": "esRed"}], "ms": "not-a-number"}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"text": "ms must be a finite number.", "success": false}'));
+eq_or_diff($result, $badMs);
+$result = parliamentPutToken("/parliament/api/ignoreIssues?arkimeRegressionUser=parliamentAdminP", '{"issues": [{"clusterId": "abc", "type": "esRed"}], "ms": 9e18}', $parliamentAdminToken);
+eq_or_diff($result, $badMs, "ignore ms past 10 years is rejected");
+$result = parliamentPutToken("/parliament/api/ignoreIssues?arkimeRegressionUser=parliamentAdminP", '{"issues": [{"clusterId": "abc", "type": "esRed"}], "ms": -5}', $parliamentAdminToken);
+eq_or_diff($result, $badMs, "negative ignore ms other than -1 is rejected");
 
 # parliament admin can access/update settings/parliament
 $result = parliamentGetToken("/parliament/api/parliament?arkimeRegressionUser=parliamentAdminP", $parliamentAdminToken);
@@ -195,6 +205,14 @@ $result = parliamentGetToken("/parliament/api/parliament?arkimeRegressionUser=pa
 eq_or_diff($result->{settings}->{general}->{noPacketsLength}, 100);
 ok(!exists $result->{settings}->{general}->{evilKey});
 
+# number settings are range checked, a negative timeout used to stop parliament
+$result = parliamentPutToken("/parliament/api/settings?arkimeRegressionUser=parliamentAdminP", '{"settings": { "general": { "esQueryTimeout": -1 } } }', $parliamentAdminToken);
+eq_or_diff($result, from_json('{"success": false, "text": "esQueryTimeout must be a number from 1 to 60.", "i18n": "api.parliament.fieldNumberRange", "i18nParams": {"field": "esQueryTimeout", "min": 1, "max": 60}}'));
+$result = parliamentPutToken("/parliament/api/settings?arkimeRegressionUser=parliamentAdminP", '{"settings": { "general": { "noPacketsLength": {"toString": 1, "valueOf": 1} } } }', $parliamentAdminToken);
+ok(!$result->{success});
+$result = parliamentGetToken("/parliament/api/parliament?arkimeRegressionUser=parliamentAdminP", $parliamentAdminToken);
+eq_or_diff($result->{settings}->{general}->{esQueryTimeout}, 5);
+
 # notifier types have been initiated
 $result = parliamentGetToken("/parliament/api/notifierTypes?arkimeRegressionUser=parliamentAdminP", $parliamentAdminToken);
 ok(exists $result->{slack});
@@ -214,33 +232,37 @@ eq_or_diff($result->{notifier}->{fields}->[0]->{value}, "https://hooks.slack.com
 
 # can issue notification
 $result = parliamentPostToken("/parliament/api/notifier/$id/test?arkimeRegressionUser=parliamentAdminP", '{}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"text": "Successfully issued alert using the Slack notifier.", "success": true}'));
+eq_or_diff($result, from_json('{"text": "Successfully issued alert using the Slack notifier.", "i18n": "settings.notifiers.successTest", "success": true}'));
 
 # can delete notifier
 $result = parliamentDeleteToken("/parliament/api/notifier/$id?arkimeRegressionUser=parliamentAdminP", $parliamentAdminToken);
-eq_or_diff($result, from_json('{"text": "Deleted notifier successfully", "success": true}'));
+eq_or_diff($result, from_json('{"text": "Deleted notifier successfully", "i18n": "settings.notifiers.successDelete", "success": true}'));
 
 # Create group no title
 $result = parliamentPostToken("/parliament/api/groups?arkimeRegressionUser=parliamentAdminP", '{}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"success":false,"text":"A group must have a title"}'));
+eq_or_diff($result, from_json('{"success":false,"text":"A group must have a title", "i18n": "api.parliament.groupNeedsTitle"}'));
 
 # Bad title
 $result = parliamentPostToken("/parliament/api/groups?arkimeRegressionUser=parliamentAdminP", '{"title": 1}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"success":false,"text":"A group must have a title"}'));
+eq_or_diff($result, from_json('{"success":false,"text":"A group must have a title", "i18n": "api.parliament.groupNeedsTitle"}'));
+
+# A title with invalid unicode would break alert links
+$result = parliamentPostToken("/parliament/api/groups?arkimeRegressionUser=parliamentAdminP", '{"title": "bad\\ud800"}', $parliamentAdminToken);
+eq_or_diff($result, from_json('{"success":false,"text":"A group title can\'t have invalid unicode.", "i18n": "api.parliament.groupTitleUnicode"}'));
 
 # Bad description
 $result = parliamentPostToken("/parliament/api/groups?arkimeRegressionUser=parliamentAdminP", '{"title": "title", "description": 1}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"success":false,"text":"A group must have a string description."}'));
+eq_or_diff($result, from_json('{"success":false,"text":"A group must have a string description.", "i18n": "api.parliament.groupDescriptionString"}'));
 
 # Create group
 $result = parliamentPostToken("/parliament/api/groups?arkimeRegressionUser=parliamentAdminP", '{"title": "the title"}', $parliamentAdminToken);
 my $firstGroupId = $result->{group}->{id};
-eq_or_diff($result, from_json(qq({"success":true,"text":"Successfully added new group.", "group": {"clusters": [], "id": "$firstGroupId", "title": "the title"}})));
+eq_or_diff($result, from_json(qq({"success":true,"text":"Successfully added new group.", "i18n": "api.parliament.groupAdded", "group": {"clusters": [], "id": "$firstGroupId", "title": "the title"}})));
 
 # Create second group
 $result = parliamentPostToken("/parliament/api/groups?arkimeRegressionUser=parliamentAdminP", '{"title": "the second title", "description": "description for 2"}', $parliamentAdminToken);
 my $secondGroupId = $result->{group}->{id};
-eq_or_diff($result, from_json(qq({"success":true,"text":"Successfully added new group.", "group": {"clusters": [], "title": "the second title", "id" : "$secondGroupId", "description": "description for 2"}})));
+eq_or_diff($result, from_json(qq({"success":true,"text":"Successfully added new group.", "i18n": "api.parliament.groupAdded", "group": {"clusters": [], "title": "the second title", "id" : "$secondGroupId", "description": "description for 2"}})));
 
 # Get parliament
 $result = parliamentGetToken("/parliament/api/parliament?arkimeRegressionUser=parliamentAdminP", $parliamentAdminToken);
@@ -249,20 +271,20 @@ eq_or_diff($result, from_json(qq({"groups": [{"clusters": [], "id": "$firstGroup
 
 # Update second group bad title
 $result = parliamentPutToken("/parliament/api/groups/$secondGroupId?arkimeRegressionUser=parliamentAdminP", '{"title": 1, "description": "UP description for 2"}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"success":false,"text":"A group must have a title."}'));
+eq_or_diff($result, from_json('{"success":false,"text":"A group must have a title.", "i18n": "api.parliament.groupNeedsTitle"}'));
 
 # Update second group bad description
 $result = parliamentPutToken("/parliament/api/groups/$secondGroupId?arkimeRegressionUser=parliamentAdminP", '{"title": "UP the second title", "description": 1}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"success":false,"text":"A group must have a string description."}'));
+eq_or_diff($result, from_json('{"success":false,"text":"A group must have a string description.", "i18n": "api.parliament.groupDescriptionString"}'));
 
 # Update second group
 $result = parliamentPutToken("/parliament/api/groups/$secondGroupId?arkimeRegressionUser=parliamentAdminP", '{"title": "UP the second title", "description": "UP description for 2"}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"success":true,"text":"Successfully updated the group."}'));
+eq_or_diff($result, from_json('{"success":true,"text":"Successfully updated the group.", "i18n": "api.parliament.groupUpdated"}'));
 
 # Restore defaults
 $result = parliamentPutToken("/parliament/api/settings/restoreDefaults?arkimeRegressionUser=parliamentAdminP", '{}', $parliamentAdminToken);
 delete $result->{settings};
-eq_or_diff($result, from_json('{"success":true, "text":"Successfully restored default settings."}'));
+eq_or_diff($result, from_json('{"success":true, "text":"Successfully restored default settings.", "i18n": "api.parliament.settingsRestored"}'));
 
 # Get parliament
 $result = parliamentGetToken("/parliament/api/parliament?arkimeRegressionUser=parliamentAdminP", $parliamentAdminToken);
@@ -271,7 +293,7 @@ eq_or_diff($result, from_json('{"groups": [{"clusters": [], "id": "' . $firstGro
 
 # Delete second group
 $result = parliamentDeleteToken("/parliament/api/groups/$secondGroupId?arkimeRegressionUser=parliamentAdminP", $parliamentAdminToken);
-eq_or_diff($result, from_json('{"success":true,"text":"Successfully removed group."}'));
+eq_or_diff($result, from_json('{"success":true,"text":"Successfully removed group.", "i18n": "api.parliament.groupRemoved"}'));
 
 # Get parliament after delete
 $result = parliamentGetToken("/parliament/api/parliament?arkimeRegressionUser=parliamentAdminP", $parliamentAdminToken);
@@ -280,19 +302,19 @@ eq_or_diff($result, from_json('{"groups": [{"clusters": [], "id": "' . $firstGro
 
 # Add cluster requires url
 $result = parliamentPostToken("/parliament/api/groups/$firstGroupId/clusters?arkimeRegressionUser=parliamentAdminP", '{"title": "cluster 1"}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"success":false,"text":"A cluster must have a url that starts with http or / (and not //)."}'));
+eq_or_diff($result, from_json('{"success":false,"text":"A cluster must have a url that starts with http or / (and not //).", "i18n": "api.parliament.clusterUrl"}'));
 
 # Add cluster url must start with http or /
 $result = parliamentPostToken("/parliament/api/groups/$firstGroupId/clusters?arkimeRegressionUser=parliamentAdminP", '{"title": "cluster 1", "url": "super/fancy/url"}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"success":false,"text":"A cluster must have a url that starts with http or / (and not //)."}'));
+eq_or_diff($result, from_json('{"success":false,"text":"A cluster must have a url that starts with http or / (and not //).", "i18n": "api.parliament.clusterUrl"}'));
 
 # Add cluster url must start with http or / - ftp
 $result = parliamentPostToken("/parliament/api/groups/$firstGroupId/clusters?arkimeRegressionUser=parliamentAdminP", '{"title": "cluster 1", "url": "ftp://example.com"}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"success":false,"text":"A cluster must have a url that starts with http or / (and not //)."}'));
+eq_or_diff($result, from_json('{"success":false,"text":"A cluster must have a url that starts with http or / (and not //).", "i18n": "api.parliament.clusterUrl"}'));
 
 # Add cluster url must not be protocol-relative (// would render as an off-site link)
 $result = parliamentPostToken("/parliament/api/groups/$firstGroupId/clusters?arkimeRegressionUser=parliamentAdminP", '{"title": "cluster 1", "url": "//evil.com"}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"success":false,"text":"A cluster must have a url that starts with http or / (and not //)."}'));
+eq_or_diff($result, from_json('{"success":false,"text":"A cluster must have a url that starts with http or / (and not //).", "i18n": "api.parliament.clusterUrl"}'));
 
 # Add cluster with valid http url
 $result = parliamentPostToken("/parliament/api/groups/$firstGroupId/clusters?arkimeRegressionUser=parliamentAdminP", '{"title": "cluster 1", "url": "http://super/fancy/url"}', $parliamentAdminToken);
@@ -301,19 +323,31 @@ ok ($result->{success});
 
 # Update cluster url must start with http or /
 $result = parliamentPutToken("/parliament/api/groups/$firstGroupId/clusters/$firstClusterId?arkimeRegressionUser=parliamentAdminP", '{"title": "cluster 1a", "url": "gopher://evil"}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"success":false,"text":"A cluster must have a url that starts with http or / (and not //)."}'));
+eq_or_diff($result, from_json('{"success":false,"text":"A cluster must have a url that starts with http or / (and not //).", "i18n": "api.parliament.clusterUrl"}'));
 
 # Update cluster localUrl must start with http or /
 $result = parliamentPutToken("/parliament/api/groups/$firstGroupId/clusters/$firstClusterId?arkimeRegressionUser=parliamentAdminP", '{"title": "cluster 1a", "url": "http://localhost:8123", "localUrl": "file:///etc/passwd"}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"success":false,"text":"A cluster localUrl must start with http or / (and not //)."}'));
+eq_or_diff($result, from_json('{"success":false,"text":"A cluster localUrl must start with http or / (and not //).", "i18n": "api.parliament.clusterLocalUrl"}'));
 
 # Update cluster localUrl must not be protocol-relative
 $result = parliamentPutToken("/parliament/api/groups/$firstGroupId/clusters/$firstClusterId?arkimeRegressionUser=parliamentAdminP", '{"title": "cluster 1a", "url": "http://localhost:8123", "localUrl": "//evil.com"}', $parliamentAdminToken);
-eq_or_diff($result, from_json('{"success":false,"text":"A cluster localUrl must start with http or / (and not //)."}'));
+eq_or_diff($result, from_json('{"success":false,"text":"A cluster localUrl must start with http or / (and not //).", "i18n": "api.parliament.clusterLocalUrl"}'));
 
 # Update cluster with valid url
-$result = parliamentPutToken("/parliament/api/groups/$firstGroupId/clusters/$firstClusterId?arkimeRegressionUser=parliamentAdminP", '{"title": "cluster 1a", "url": "http://localhost:8123"}', $parliamentAdminToken);
+$result = parliamentPutToken("/parliament/api/groups/$firstGroupId/clusters/$firstClusterId?arkimeRegressionUser=parliamentAdminP", '{"title": "cluster 1a", "url": "http://localhost:8123", "localUrl": "http://localhost:8123"}', $parliamentAdminToken);
 ok ($result->{success});
+
+# localUrl is only returned to parliamentAdmins
+sub firstCluster {
+    my ($parliament) = @_;
+    my ($group) = grep { $_->{id} eq $firstGroupId } @{$parliament->{groups}};
+    return $group->{clusters}->[0];
+}
+$result = parliamentGetToken("/parliament/api/parliament?arkimeRegressionUser=parliamentAdminP", $parliamentAdminToken);
+is (firstCluster($result)->{localUrl}, "http://localhost:8123", "admin sees localUrl");
+$result = parliamentGetToken("/parliament/api/parliament?arkimeRegressionUser=arkimeUserP", $arkimeUserToken);
+ok (!exists firstCluster($result)->{localUrl}, "non admin doesn't see localUrl");
+is (firstCluster($result)->{url}, "http://localhost:8123", "non admin sees url");
 
 # Stats
 parliamentGet("/regressionTests/updateParliament");
@@ -324,7 +358,11 @@ my $result = $result->{results}->{$k[0]};
 is ($result->{title}, "cluster 1a");
 is ($result->{id}, $k[0]);
 ok (exists $result->{deltaBPS});
+ok (!exists $result->{url} && !exists $result->{localUrl} && !exists $result->{type}, "stats has no cluster urls or type");
+SKIP: {
+    skip "no OpenSearch/Elasticsearch data nodes", 1 if $ArkimeTest::noEs;
 ok (exists $result->{dataNodes});
+}
 
 # Delete cluster
 $result = parliamentDeleteToken("/parliament/api/groups/$firstGroupId/clusters/$firstClusterId?arkimeRegressionUser=parliamentAdminP", $parliamentAdminToken);
@@ -332,7 +370,7 @@ ok ($result->{success});
 
 # Delete first group
 $result = parliamentDeleteToken("/parliament/api/groups/$firstGroupId?arkimeRegressionUser=parliamentAdminP", $parliamentAdminToken);
-eq_or_diff($result, from_json('{"text": "Successfully removed group.", "success": true}'));
+eq_or_diff($result, from_json('{"text": "Successfully removed group.", "i18n": "api.parliament.groupRemoved", "success": true}'));
 
 # ---- /api/issues query param type confusion guards ----
 # seed persistent issues with two unreachable clusters so the filter/sort
@@ -355,19 +393,60 @@ parliamentGet("/regressionTests/updateParliament");
 $result = parliamentGetToken("/parliament/api/issues?arkimeRegressionUser=parliamentAdminP", $parliamentAdminToken);
 ok(scalar @{$result->{issues}} >= 2);
 
-# the poll saves its issues to the issues file once per cycle (written async, so allow a moment)
-my $issuesOnDisk = [];
+# the poll saves its issues to the db once per cycle (saved async, so allow a moment)
+my $issuesSaved = [];
 for (my $i = 0; $i < 10; $i++) {
-    if (open(my $fh, '<', 'parliament.dev.issues.json')) {
-        local $/;
-        my $data = eval { from_json(<$fh>) };
-        close($fh);
-        $issuesOnDisk = $data if ref $data eq 'ARRAY';
-    }
-    last if grep { ($_->{clusterId} // '') eq $down1Id } @$issuesOnDisk;
+    my $data = parliamentGet("/regressionTests/savedIssues");
+    $issuesSaved = $data if ref $data eq 'ARRAY';
+    last if grep { ($_->{clusterId} // '') eq $down1Id } @$issuesSaved;
     sleep(1);
 }
-ok((grep { ($_->{clusterId} // '') eq $down1Id && $_->{type} eq 'esDown' } @$issuesOnDisk), "poll issues are written to the issues file");
+ok((grep { ($_->{clusterId} // '') eq $down1Id && $_->{type} eq 'esDown' } @$issuesSaved), "poll issues are saved to the db");
+my ($savedDown) = grep { ($_->{clusterId} // '') eq $down1Id && $_->{type} eq 'esDown' } @$issuesSaved;
+ok(!(grep { exists $savedDown->{$_} } qw(text title severity message)), "saved issues leave out the display strings");
+ok(defined $savedDown->{value}, "saved issues keep the value");
+
+# reloading from the db rebuilds the display strings
+parliamentGet("/regressionTests/loadIssues");
+$result = parliamentGetToken("/parliament/api/issues?arkimeRegressionUser=parliamentAdminP", $parliamentAdminToken);
+my ($reloadedDown) = grep { ($_->{clusterId} // '') eq $down1Id && $_->{type} eq 'esDown' } @{$result->{issues}};
+is($reloadedDown->{title}, "ES Down", "reloaded issue has its title");
+is($reloadedDown->{severity}, "red", "reloaded issue has its severity");
+is($reloadedDown->{message}, "ES is down: $savedDown->{value}", "reloaded issue message is rebuilt");
+
+# a doc saved with the display strings is rewritten without them after a reload
+esPost("/tests_parliament_issues/_update_by_query?refresh=true", '{"script": {"source": "ctx._source.title = \'old\'; ctx._source.message = \'old\'"}}');
+parliamentGet("/regressionTests/loadIssues");
+parliamentGet("/regressionTests/updateParliament");
+for (my $i = 0; $i < 10; $i++) {
+    $issuesSaved = parliamentGet("/regressionTests/savedIssues");
+    last if ref $issuesSaved eq 'ARRAY' && scalar @$issuesSaved && !grep { exists $_->{title} || exists $_->{message} } @$issuesSaved;
+    sleep(1);
+}
+ok(scalar @$issuesSaved && !(grep { exists $_->{title} || exists $_->{message} } @$issuesSaved), "old display strings are removed from saved issues");
+$result = parliamentGetToken("/parliament/api/issues?arkimeRegressionUser=parliamentAdminP", $parliamentAdminToken);
+($reloadedDown) = grep { ($_->{clusterId} // '') eq $down1Id && $_->{type} eq 'esDown' } @{$result->{issues}};
+is($reloadedDown->{title}, "ES Down", "an old saved title isn't used");
+
+# a cluster sending huge names and number strings still has its issues saved, with bounded values
+$result = parliamentPostToken("/parliament/api/groups/$issueGroupId/clusters?arkimeRegressionUser=parliamentAdminP", '{"title": "hostile", "url": "http://127.0.0.1:8123/regressionTests/hostileCluster"}', $parliamentAdminToken);
+ok($result->{success}, "hostile cluster created");
+my $hostileId = $result->{cluster}->{id};
+parliamentGet("/regressionTests/updateParliament");
+parliamentGet("/regressionTests/updateParliament");
+my @hostileIssues;
+for (my $i = 0; $i < 10; $i++) {
+    my $data = parliamentGet("/regressionTests/savedIssues");
+    @hostileIssues = grep { ($_->{clusterId} // '') eq $hostileId } @$data if ref $data eq 'ARRAY';
+    last if grep { $_->{type} eq 'lowDiskSpaceES' } @hostileIssues;
+    sleep(1);
+}
+my ($lowDisk) = grep { $_->{type} eq 'lowDiskSpace' } @hostileIssues;
+my ($lowDiskES) = grep { $_->{type} eq 'lowDiskSpaceES' } @hostileIssues;
+ok($lowDisk && $lowDiskES, "hostile cluster issues are saved");
+is(length($lowDisk->{node} // ''), 256, "remote node name is capped");
+is($lowDisk->{value}, 0, "remote number string is stored as a number");
+is(length($lowDiskES->{node} // ''), 256, "remote es node name is capped");
 
 # filter passed as an array is ignored instead of throwing (500) on .toLowerCase()
 $result = parliamentGetToken("/parliament/api/issues?filter=a&filter=b&arkimeRegressionUser=parliamentAdminP", $parliamentAdminToken);
@@ -405,8 +484,7 @@ const root = path.resolve(process.argv[2]);
 const require = createRequire(import.meta.url);
 const impls = {
   arkimeUtil: require(path.join(root, 'common/arkimeUtil')).commaString,
-  vueFilters: (await import(pathToFileURL(path.join(root, 'common/vueapp/vueFilters.js')))).commaString,
-  cont3xtVueFilters: (await import(pathToFileURL(path.join(root, 'cont3xt/common/vueapp/vueFilters.js')))).commaString
+  vueFilters: (await import(pathToFileURL(path.join(root, 'common/vueapp/vueFilters.js')))).commaString
 };
 
 function oldCommaString (input) {
@@ -445,7 +523,7 @@ is($? >> 8, 0, "runner exits cleanly") or diag($output);
 my ($json) = $output =~ /^RESULT (.*)$/m;
 my $commaResult = from_json($json // '{}');
 
-foreach my $name (qw(arkimeUtil vueFilters cont3xtVueFilters)) {
+foreach my $name (qw(arkimeUtil vueFilters)) {
     my $r = $commaResult->{$name};
     ok(defined $r, "$name loaded");
     is($r->{mismatch}, undef, "$name matches old regex output") or diag(to_json($r->{mismatch}));
@@ -455,4 +533,4 @@ foreach my $name (qw(arkimeUtil vueFilters cont3xtVueFilters)) {
 }
 
 ok($output !~ /Error/, "no errors") or diag($output);
-is(scalar(keys %$commaResult), 3, "all implementations tested");
+is(scalar(keys %$commaResult), 2, "all implementations tested");

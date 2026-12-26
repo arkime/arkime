@@ -91,6 +91,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "c1222"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 111
@@ -406,6 +409,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "c1222"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 155

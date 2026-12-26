@@ -19,8 +19,7 @@
 
 /******************************************************************************/
 extern ArkimeConfig_t        config;
-
-ArkimePcapFileHdr_t          pcapFileHeader;
+extern ArkimeFileInfo_t      fileInfo[256];
 
 ArkimeCounters_t             arkimeCounters;
 
@@ -28,7 +27,6 @@ LOCAL uint64_t               initialDropped = 0;
 LOCAL uint8_t                firstPacket = 0;
 struct timeval               initialPacket; // Don't make LOCAL for now because of netflow plugin
 
-extern void                 *esServer;
 extern uint32_t              pluginsCbs;
 
 int                          mac1Field;
@@ -49,7 +47,7 @@ LOCAL int                    dscpField[2];
 LOCAL int                    ttlField[2];
 
 LOCAL uint64_t               droppedFrags;
-LOCAL gboolean               disableIp4Defrag;
+LOCAL uint32_t               fragsPackets;  // packets from the wire held across all frags, under the frags lock
 LOCAL gboolean               trimEthernetPadding;
 
 LOCAL patricia_tree_t       *ipTree4 = 0;
@@ -67,24 +65,29 @@ typedef struct {
     };
     void *cbuw;
     int   isCb2;
+    int   udpType; // ARKIME_PARSERS_PORT_UDP_SRC and/or _DST, which udp ports it is tried on
 } ArkimePacketEnqueue_t;
 
 LOCAL ArkimePacketEnqueue_t *udpPortCbs[0x10000];
 LOCAL ArkimePacketEnqueue_t *ethernetCbs[0x10000];
 LOCAL ArkimePacketEnqueue_t *ipCbs[ARKIME_IPPROTO_MAX];
 
-int                          tcpMProtocol;
-int                          udpMProtocol;
+int                          mProtocolTcp;
+int                          mProtocolUdp;
+int                          mProtocolIcmp;
+int                          mProtocolIcmpv6;
+int                          mProtocolSctp;
+int                          mProtocolEsp;
 
 extern ArkimeProtocol_t      mProtocols[ARKIME_MPROTOCOL_MAX];
 
-extern ArkimeOfflineInfo_t   offlineInfo[256];
-ARKIME_LOCK_DEFINE(offlineInfoLock);
+ARKIME_LOCK_DEFINE(fileInfoLock);
 
 /******************************************************************************/
 
 typedef struct {
     ArkimePacketHead_t    packetQ;
+    GThread              *thread;
     uint64_t              overloadDrops;
     uint32_t              overloadDropTimes;
     uint64_t              writtenBytes;
@@ -99,8 +102,11 @@ LOCAL ArkimePacketRC arkime_packet_ip4(ArkimePacketBatch_t *batch, ArkimePacket_
 LOCAL ArkimePacketRC arkime_packet_ip6(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len);
 LOCAL ArkimePacketRC arkime_packet_frame_relay(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len);
 LOCAL ArkimePacketRC arkime_packet_ether(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len);
+LOCAL int arkime_packet_dlt(const ArkimePacket_t *const packet);
 
-// Same as the BSD stacks, a smaller limit would let fragments hide from us but not the host
+// ip version, src, dst, id (ip4 uses 4/4/2 bytes and 1 for the protocol, ip6 16/16/4), vlan
+#define ARKIME_FRAG_KEY_LEN 42
+// Same as the BSD stacks, a smaller cap would let fragments hide from us but not the host
 #define ARKIME_FRAG_MAX_PER_DATAGRAM 128
 
 typedef struct arkimefrags_t {
@@ -109,8 +115,12 @@ typedef struct arkimefrags_t {
     struct arkimefrags_t  *fragl_next, *fragl_prev;
     uint32_t               fragh_bucket;
     uint32_t               fragh_hash;
-    char                   key[10];
+    uint8_t                key[ARKIME_FRAG_KEY_LEN];
+    ArkimePacket_t        *dups;        // exact duplicate fragments, only kept so they can be saved
     uint32_t               secs;
+    uint32_t               dataEnd;     // where the last fragment says the datagram ends, if haveNoFlags
+    uint32_t               held;        // packets from the wire held in packets and dups, this datagram's share of fragsPackets
+    uint16_t               dupCount;
     char                   haveNoFlags;
     char                   tooMany;     // hit ARKIME_FRAG_MAX_PER_DATAGRAM, only waiting for the start
 } ArkimeFrags_t;
@@ -133,9 +143,17 @@ LOCAL ArkimeDropHashGroup_t      packetDrop4;
 LOCAL ArkimeDropHashGroup_t      packetDrop6;
 LOCAL ArkimeDropHashGroup_t      packetDrop4S;
 LOCAL ArkimeDropHashGroup_t      packetDrop6S;
+extern ArkimeSessionIdTracking   sessionIdTracking;
+// A session drop is the whole session id, or without its first 4 bytes, the length and the vlan/vni,
+// when sessions aren't told apart by the vlan/vni, which keeps the saved drops the same as before.
+// Either way the key is a multiple of 4 bytes, so the hash uses all of it.
+#define ARKIME_PACKET_DROP_SESSION_KEY(sessionId) ((sessionId) + (sessionIdTracking == ARKIME_TRACKING_NONE ? 4 : 0))
+// The 4 bytes an address drop key has after the address when sessions are told apart by vlan/vni
+#define ARKIME_PACKET_DROP_TRACK_LEN 4
 
 
 LOCAL int runThreads = 1;
+LOCAL int packetThreadsRunning;
 
 LOCAL int arkime_packet_thread_init_func;
 LOCAL int arkime_packet_thread_exit_func;
@@ -158,6 +176,15 @@ LOCAL void arkime_packet_freelist_init()
 /******************************************************************************/
 void arkime_packet_free(ArkimePacket_t *packet)
 {
+    // fragPackets shares space with readerFilePos, it is only a list when wasfrag is set
+    if (unlikely(packet->wasfrag)) {
+        ArkimePacket_t *fpacket;
+        while ((fpacket = packet->fragPackets)) {
+            packet->fragPackets = fpacket->packet_next;
+            arkime_packet_free(fpacket);
+        }
+    }
+
     if (packet->copied) {
         free(packet->pkt);
     }
@@ -233,100 +260,15 @@ void arkime_packet_flush()
     }
 }
 /******************************************************************************/
-SUPPRESS_ALIGNMENT
-LOCAL void arkime_packet_process(ArkimePacket_t *packet, int thread)
+// Count a packet as it was seen on the wire, and write it to disk if save is set
+LOCAL void arkime_packet_save(ArkimeSession_t *session, ArkimePacket_t *packet, int direction, int thread, gboolean save)
 {
-#ifdef DEBUG_PACKET
-    LOG("Processing %p %d", packet, packet->pktlen);
-#endif
-
-    arkimeThreadData[thread].lastPacketSecs = packet->ts.tv_sec;
-
-    arkime_pq_run(thread, 10);
-
-    ArkimeSession_t      *session;
-    struct ip            *ip4 = (struct ip *)(packet->pkt + packet->ipOffset);
-    const struct ip6_hdr *ip6 = (struct ip6_hdr *)(packet->pkt + packet->ipOffset);
-    uint8_t               sessionId[ARKIME_SESSIONID_LEN];
-
-
-    mProtocols[packet->mProtocol].createSessionId(sessionId, packet);
-
-    if ((sessionId[0] & 0x03) != 0 || sessionId[0] > ARKIME_SESSIONID_LEN) {
-        LOGEXIT("ERROR - Session ID must be aligned to 4 bytes and <= %d, protocol %s is not (%d)", ARKIME_SESSIONID_LEN, mProtocols[packet->mProtocol].name, sessionId[0]);
-    }
-
-    // Try at most 2 times
-    int isNew;
-
-    for (int i = 0; i < 2; i++) {
-        session = arkime_session_find_or_create(packet->mProtocol, packet->hash, sessionId, &isNew);
-
-        if (isNew) {
-            session->saveTime = packet->ts.tv_sec + config.tcpSaveTimeout;
-            session->firstPacket = packet->ts;
-            session->thread = thread;
-
-            if (packet->ipProtocol) {
-                session->ipProtocol = packet->ipProtocol;
-                if (ip4->ip_v == 4) {
-                    ((uint32_t *)session->addr1.s6_addr)[2] = htonl(0xffff);
-                    ((uint32_t *)session->addr1.s6_addr)[3] = ip4->ip_src.s_addr;
-                    ((uint32_t *)session->addr2.s6_addr)[2] = htonl(0xffff);
-                    ((uint32_t *)session->addr2.s6_addr)[3] = ip4->ip_dst.s_addr;
-                    session->ip_tos = ip4->ip_tos;
-                } else {
-                    session->addr1 = ip6->ip6_src;
-                    session->addr2 = ip6->ip6_dst;
-                    session->ip_tos = 0;
-                    session->v6 = 1;
-                }
-            }
-        }
-
-        int rc = mProtocols[packet->mProtocol].preProcess(session, packet, isNew);
-
-        // Close out the old session and create a new one
-        if (rc == 1) {
-            void arkime_session_save(ArkimeSession_t *session);
-            arkime_session_save(session);
-            continue;
-        }
-        break;
-    }
-
-    if (session->stopSPI) {
-        arkime_packet_free(packet);
-        return;
-    }
-    session->lastPacket = packet->ts;
-
-    if (isNew) {
-        arkime_parsers_initial_tag(session);
-        if (readerFieldOps[packet->readerPos].num)
-            arkime_field_ops_run(session, &readerFieldOps[packet->readerPos]);
-
-        if (schemeActions[packet->readerPos] && schemeActions[packet->readerPos]->ops.num) {
-            arkime_field_ops_run(session, &schemeActions[packet->readerPos]->ops);
-        }
-
-        if (pluginsCbs & ARKIME_PLUGIN_NEW)
-            arkime_plugins_cb_new(session);
-
-        arkime_rules_session_create(session);
-    }
-
-    /* Check if the stop saving bpf filters match */
-    if (session->packets[packet->direction] == 0 && session->stopSaving == 0xffff) {
-        arkime_rules_run_session_setup(session, packet);
-    }
-
-    session->packets[packet->direction]++;
-    session->bytes[packet->direction] += packet->pktlen;
+    session->packets[direction]++;
+    session->bytes[direction] += packet->pktlen;
 
     uint32_t packets = session->packets[0] + session->packets[1];
 
-    if (packets <= session->stopSaving) {
+    if (save) {
         arkime_writer_write(session, packet);
 
         // If writerFilePos is 0, then the writer couldn't save the packet
@@ -363,26 +305,222 @@ LOCAL void arkime_packet_process(ArkimePacket_t *packet, int thread)
                 g_array_append_val(session->fileLenArray, len);
             }
         }
-
-        if (packets >= session->maxPackets || session->midSave) {
-            arkime_session_mid_save(session, packet->ts.tv_sec);
-        }
     } else {
         // If we hit stopSaving for this session and try and save 1 more packet then
-        // add truncated-pcap tag to the session
-        if (session->stopSaving != 0 && packets - 1 == session->stopSaving) {
+        // add truncated-pcap tag to the session. A stopSaving of 0 is checked too, a mid save
+        // that lands right on the limit leaves 0 before any packet has been skipped
+        if (packets - 1 == session->stopSaving) {
             arkime_session_set_stop_saving(session);
-        }
-        if (packets >= session->maxPackets || session->midSave) {
-            arkime_session_mid_save(session, packet->ts.tv_sec);
-            session->stopSaving = 0;
         }
         packetThreadData[thread].unwrittenBytes += packet->pktlen;
     }
+}
+/******************************************************************************/
+// Save a tunneled packet's outer macs and ips. A tunnel that carries both directions sends the
+// reply back to where the request came from, so those are kept by the session's side like the
+// inner addresses. A mirror, such as ERSPAN or VXLAN traffic mirroring, sends both directions
+// from the mirror to the collector, so those are kept as they are on the wire. Until a packet
+// shows the tunnel carries both directions they are kept as on the wire.
+SUPPRESS_ALIGNMENT
+LOCAL void arkime_packet_outer_add(ArkimeSession_t *session, const ArkimePacket_t *packet, gboolean hasOuterMac, gboolean hasOuterIp)
+{
+    const uint8_t *dstMac = packet->pkt + packet->outerEtherOffset;
+    const uint8_t *srcMac = dstMac + 6;
+    struct in6_addr srcIp, dstIp;
+
+    if (hasOuterIp) {
+        if (packet->outerv6 == 0) {
+            const struct ip *ip4 = (struct ip *)(packet->pkt + packet->outerIpOffset);
+            memset(&srcIp, 0, sizeof(srcIp));
+            ((uint32_t *)srcIp.s6_addr)[2] = htonl(0xffff);
+            dstIp = srcIp;
+            ((uint32_t *)srcIp.s6_addr)[3] = ip4->ip_src.s_addr;
+            ((uint32_t *)dstIp.s6_addr)[3] = ip4->ip_dst.s_addr;
+        } else {
+            const struct ip6_hdr *ip6 = (struct ip6_hdr *)(packet->pkt + packet->outerIpOffset);
+            srcIp = ip6->ip6_src;
+            dstIp = ip6->ip6_dst;
+        }
+    }
+
+    // Decided by the first packet from the second side, a reply to a saved outer source, or a
+    // request from a saved outer destination. Sessions that never set a direction, like arp,
+    // only have the one side
+    const int seen = 1 << packet->direction;
+    if (!session->outerTwoWay && session->outerSeen && !(session->outerSeen & seen)) {
+        if (packet->direction == 1) {
+            session->outerTwoWay = hasOuterIp ? arkime_field_ip_has(outerip1Field, session, &dstIp)
+                                   : arkime_field_mac_has(outermac1Field, session, dstMac);
+        } else if (hasOuterIp ? arkime_field_ip_has(outerip2Field, session, &srcIp)
+                   : arkime_field_mac_has(outermac2Field, session, srcMac)) {
+            // What was saved came from replies, which are backwards by session side
+            session->outerTwoWay = 1;
+            arkime_field_swap(outermac1Field, outermac2Field, session);
+            arkime_field_swap(outeroui1Field, outeroui2Field, session);
+            arkime_field_swap(outerip1Field, outerip2Field, session);
+        }
+    }
+    session->outerSeen |= seen;
+
+    const gboolean swap = session->outerTwoWay && packet->direction == 1;
+
+    if (hasOuterMac) {
+        arkime_field_macoui_add(session, outermac1Field, outeroui1Field, swap ? dstMac : srcMac);
+        arkime_field_macoui_add(session, outermac2Field, outeroui2Field, swap ? srcMac : dstMac);
+    }
+
+    if (hasOuterIp) {
+        arkime_field_ip6_add(outerip1Field, session, (swap ? &dstIp : &srcIp)->s6_addr);
+        arkime_field_ip6_add(outerip2Field, session, (swap ? &srcIp : &dstIp)->s6_addr);
+    }
+}
+/******************************************************************************/
+SUPPRESS_ALIGNMENT
+LOCAL void arkime_packet_process(ArkimePacket_t *packet, int thread)
+{
+#ifdef DEBUG_PACKET
+    LOG("Processing %p %d", packet, packet->pktlen);
+#endif
+
+    // A packet of a datagram that was given up on is processed long after it was read, the
+    // packets around it are newer, so it doesn't turn the time back
+    if (likely(!packet->fragGiveUp) || packet->ts.tv_sec > arkimeThreadData[thread].lastPacketSecs)
+        arkimeThreadData[thread].lastPacketSecs = packet->ts.tv_sec;
+
+    arkime_pq_run(thread, 10);
+
+    ArkimeSession_t      *session;
+    struct ip            *ip4 = (struct ip *)(packet->pkt + packet->ipOffset);
+    const struct ip6_hdr *ip6 = (struct ip6_hdr *)(packet->pkt + packet->ipOffset);
+    uint8_t               sessionId[ARKIME_SESSIONID_LEN];
+
+
+    mProtocols[packet->mProtocol].createSessionId(sessionId, packet);
+
+    if ((sessionId[0] & 0x03) != 0 || sessionId[0] > ARKIME_SESSIONID_LEN) {
+        LOGEXIT("ERROR - Session ID must be aligned to 4 bytes and <= %d, protocol %s is not (%d)", ARKIME_SESSIONID_LEN, mProtocols[packet->mProtocol].name, sessionId[0]);
+    }
+
+    // Try at most 2 times
+    int isNew;
+
+    for (int i = 0; i < 2; i++) {
+        session = arkime_session_find_or_create(packet->mProtocol, packet->hash, sessionId, &isNew);
+
+        if (isNew) {
+            session->saveTime = packet->ts.tv_sec + mProtocols[packet->mProtocol].saveTimeout;
+            // The first packet on the wire of a reassembled packet is earlier than the reassembled one
+            session->firstPacket = packet->ts;
+            if (packet->wasfrag) {
+                for (const ArkimePacket_t *fpacket = packet->fragPackets; fpacket; fpacket = fpacket->packet_next) {
+                    if (timercmp(&fpacket->ts, &session->firstPacket, <))
+                        session->firstPacket = fpacket->ts;
+                }
+            }
+            session->thread = thread;
+
+            if (packet->ipProtocol) {
+                session->ipProtocol = packet->ipProtocol;
+                if (ip4->ip_v == 4) {
+                    ((uint32_t *)session->addr1.s6_addr)[2] = htonl(0xffff);
+                    ((uint32_t *)session->addr1.s6_addr)[3] = ip4->ip_src.s_addr;
+                    ((uint32_t *)session->addr2.s6_addr)[2] = htonl(0xffff);
+                    ((uint32_t *)session->addr2.s6_addr)[3] = ip4->ip_dst.s_addr;
+                    session->ip_tos = ip4->ip_tos;
+                } else {
+                    session->addr1 = ip6->ip6_src;
+                    session->addr2 = ip6->ip6_dst;
+                    session->ip_tos = 0;
+                    session->v6 = 1;
+                }
+            }
+        }
+
+        int rc = mProtocols[packet->mProtocol].preProcess(session, packet, isNew);
+
+        // Close out the old session and create a new one
+        if (rc == 1) {
+            void arkime_session_save(ArkimeSession_t *session);
+            arkime_session_save(session);
+            continue;
+        }
+        break;
+    }
+
+    if (session->stopSPI) {
+        arkime_packet_free(packet);
+        return;
+    }
+    if (unlikely(packet->fragGiveUp)) {
+        // See above, it can be from before the session's other packets
+        if (timercmp(&session->lastPacket, &packet->ts, <))
+            session->lastPacket = packet->ts;
+        if (timercmp(&packet->ts, &session->firstPacket, <))
+            session->firstPacket = packet->ts;
+    } else {
+        session->lastPacket = packet->ts;
+    }
+
+    if (isNew) {
+        arkime_parsers_initial_tag(session);
+        if (readerFieldOps[packet->readerPos].num)
+            arkime_field_ops_run(session, &readerFieldOps[packet->readerPos]);
+
+        if (schemeActions[packet->readerPos] && schemeActions[packet->readerPos]->ops.num) {
+            arkime_field_ops_run(session, &schemeActions[packet->readerPos]->ops);
+        }
+
+        if (pluginsCbs & ARKIME_PLUGIN_NEW)
+            arkime_plugins_cb_new(session);
+
+        if (ARKIME_EVENT_HAS_LISTENERS(arkimeSessionNewEvent))
+            arkime_event_fire(arkimeSessionNewEvent, session, NULL, 0);
+
+        arkime_rules_session_create(session);
+    }
+
+    /* Check if the stop saving bpf filters match */
+    if (session->packets[packet->direction] == 0 && session->stopSaving == 0xffff) {
+        arkime_rules_run_session_setup(session, packet);
+    }
+
+    // A reassembled packet counts every packet it was made from, so remember where we were
+    const uint32_t prevPackets = session->packets[packet->direction];
+
+    // Packets are saved until stopSaving of them have been
+    const gboolean save = session->packets[0] + session->packets[1] < session->stopSaving;
+
+    if (unlikely(packet->wasfrag)) {
+        // A reassembled packet never existed on the wire, count and save the packets it was made
+        // from. Part of a datagram can't be put back together, so they are all saved or none are.
+        ArkimePacket_t *fpacket;
+        while ((fpacket = packet->fragPackets)) {
+            packet->fragPackets = fpacket->packet_next;
+            arkime_packet_save(session, fpacket, packet->direction, thread, save);
+            packet->writerFileNum = fpacket->writerFileNum;
+            packet->writerFilePos = fpacket->writerFilePos;
+            arkime_packet_free(fpacket);
+        }
+
+        // Saving them all can go past the limit, move it to where we are so the next
+        // packet is still the first one not saved. 0xffff is no limit.
+        const uint32_t packets = session->packets[0] + session->packets[1];
+        if (save && session->stopSaving != 0xffff && packets > session->stopSaving) {
+            session->stopSaving = MIN(packets, 0xfffe);
+        }
+    } else {
+        arkime_packet_save(session, packet, packet->direction, thread, save);
+    }
+
+    // Done after all the packets of a reassembled packet are saved so they stay in the same session doc
+    if (session->packets[0] + session->packets[1] >= session->maxPackets || session->midSave) {
+        arkime_session_mid_save(session, packet->ts.tv_sec);
+    }
 
     // Check the first 10 packets for dscp, vlans, tunnels, and macs
-    if (session->packets[packet->direction] <= 10) {
+    if (prevPackets < 10) {
         const uint8_t *pcapData = packet->pkt;
+        const int dlt = arkime_packet_dlt(packet);
 
         if (packet->ipProtocol) {
             int tc = ip4->ip_v == 4 ? ip4->ip_tos >> 2 : (int)((ntohl(ip6->ip6_flow) >> 22) & 0x3f);
@@ -394,7 +532,7 @@ LOCAL void arkime_packet_process(ArkimePacket_t *packet, int thread)
             arkime_field_int_add(ttlField[packet->direction], session, ttl);
         }
 
-        if (pcapFileHeader.dlt == DLT_EN10MB) {
+        if (dlt == DLT_EN10MB) {
             if (packet->direction == 1) {
                 arkime_field_macoui_add(session, mac1Field, oui1Field, packet->pkt + packet->etherOffset);
                 arkime_field_macoui_add(session, mac2Field, oui2Field, packet->pkt + packet->etherOffset + 6);
@@ -419,7 +557,7 @@ LOCAL void arkime_packet_process(ArkimePacket_t *packet, int thread)
             if (session->ethertype == 0 && n + 1 < packet->pktlen) {
                 session->ethertype = (pcapData[n] << 8) | pcapData[n + 1];
             }
-        } else if (pcapFileHeader.dlt == DLT_ETHERNET_MPACKET) {
+        } else if (dlt == DLT_ETHERNET_MPACKET) {
             // mPacket inner Ethernet frame starts at etherOffset (past the preamble)
             const uint8_t *ed = packet->pkt + packet->etherOffset;
             int eavail = (int)packet->pktlen - (int)packet->etherOffset;
@@ -458,21 +596,10 @@ LOCAL void arkime_packet_process(ArkimePacket_t *packet, int thread)
         if (packet->vni)
             arkime_field_int_add(vniField, session, packet->vni);
 
-        if (packet->etherOffset != 0 && packet->outerEtherOffset != packet->etherOffset) {
-            arkime_field_macoui_add(session, outermac1Field, outeroui1Field, packet->pkt + packet->outerEtherOffset);
-            arkime_field_macoui_add(session, outermac2Field, outeroui2Field, packet->pkt + packet->outerEtherOffset + 6);
-        }
-        if (packet->outerIpOffset != 0 && packet->outerIpOffset != packet->ipOffset) {
-            if (packet->outerv6 == 0) {
-                ip4 = (struct ip *)(packet->pkt + packet->outerIpOffset);
-                arkime_field_ip4_add(outerip1Field, session, ip4->ip_src.s_addr);
-                arkime_field_ip4_add(outerip2Field, session, ip4->ip_dst.s_addr);
-            } else {
-                ip6 = (struct ip6_hdr *)(packet->pkt + packet->outerIpOffset);
-                arkime_field_ip6_add(outerip1Field, session, ip6->ip6_src.s6_addr);
-                arkime_field_ip6_add(outerip2Field, session, ip6->ip6_dst.s6_addr);
-            }
-        }
+        const gboolean hasOuterMac = packet->etherOffset != 0 && packet->outerEtherOffset != packet->etherOffset;
+        const gboolean hasOuterIp = packet->outerIpOffset != 0 && packet->outerIpOffset != packet->ipOffset;
+        if (hasOuterMac || hasOuterIp)
+            arkime_packet_outer_add(session, packet, hasOuterMac, hasOuterIp);
 
         if (packet->tunnel & ARKIME_PACKET_TUNNEL_GRE) {
             arkime_session_add_protocol(session, "gre");
@@ -505,6 +632,18 @@ LOCAL void arkime_packet_process(ArkimePacket_t *packet, int thread)
         if (packet->tunnel & ARKIME_PACKET_TUNNEL_GENEVE) {
             arkime_session_add_protocol(session, "geneve");
         }
+
+        if (packet->tunnel & ARKIME_PACKET_TUNNEL_AH) {
+            arkime_session_add_protocol(session, "ah");
+        }
+
+        if (packet->tunnel & ARKIME_PACKET_TUNNEL_ERSPAN) {
+            arkime_session_add_protocol(session, "erspan");
+        }
+
+        if (packet->tunnel & ARKIME_PACKET_TUNNEL_L2TP) {
+            arkime_session_add_protocol(session, "l2tp");
+        }
     }
 
     if (mProtocols[packet->mProtocol].process) {
@@ -526,18 +665,20 @@ LOCAL void *arkime_packet_thread(void *threadp)
 {
     int thread = (long)threadp;
     arkimePacketThread = thread;
-    const uint32_t maxPackets75 = config.maxPackets * 0.75;
+    // Reading files processes commands before every packet, so which sessions time out doesn't depend on the queue
+    const uint32_t maxPacketsInQueue75 = config.pcapReadOffline ? UINT32_MAX : config.maxPacketsInQueue * 0.75;
     uint32_t skipCount = 0;
 
     arkime_call_named_func(arkime_packet_thread_init_func, thread, NULL);
 
     // Continue while packet_exit hasn't been called and we still have outstanding packets
-    while (likely(runThreads || DLL_COUNT(packet_, &packetThreadData[thread].packetQ))) {
+    while (likely(ARKIME_THREAD_ATOMIC_LOAD_RELAXED(runThreads) || DLL_COUNT(packet_, &packetThreadData[thread].packetQ))) {
         ArkimePacket_t  *packet;
 
         ARKIME_LOCK(packetThreadData[thread].packetQ.lock);
         ARKIME_THREAD_ATOMIC_STORE_RELAXED(packetThreadData[thread].inProgress, 0);
-        if (DLL_COUNT(packet_, &packetThreadData[thread].packetQ) == 0) {
+        // Re-check runThreads under the lock so a wake from arkime_packet_exit can't be lost
+        if (DLL_COUNT(packet_, &packetThreadData[thread].packetQ) == 0 && ARKIME_THREAD_ATOMIC_LOAD_RELAXED(runThreads)) {
             struct timespec ts;
             clock_gettime(CLOCK_REALTIME_COARSE, &ts);
             arkimeThreadData[thread].currentTime = ts.tv_sec;
@@ -557,7 +698,7 @@ LOCAL void *arkime_packet_thread(void *threadp)
         ARKIME_UNLOCK(packetThreadData[thread].packetQ.lock);
 
         // Only process commands if the packetQ is less than 75% full or every 8 packets
-        if (likely(DLL_COUNT(packet_, &packetThreadData[thread].packetQ) < maxPackets75) || (++skipCount & 0x7) == 0) {
+        if (likely(DLL_COUNT(packet_, &packetThreadData[thread].packetQ) < maxPacketsInQueue75) || (++skipCount & 0x7) == 0) {
             arkime_session_process_commands(thread);
         }
 
@@ -566,25 +707,28 @@ LOCAL void *arkime_packet_thread(void *threadp)
 
         if (unlikely(packet->pktlen == ARKIME_PACKET_LEN_FILE_DONE)) {
             // Make sure no best http requests are in the queue, like the file create
-            while (arkime_http_queue_length_best(esServer) > 0) {
+            while (arkime_db_queue_length_best() > 0) {
                 usleep(5000);
             }
 
             // Could do a lock per file pos but this shouldn't happen too often
-            ARKIME_LOCK(offlineInfoLock);
-            ArkimeOfflineInfo_t *oi = &offlineInfo[packet->readerPos];
+            ARKIME_LOCK(fileInfoLock);
+            ArkimeFileInfo_t *oi = &fileInfo[packet->readerPos];
             ARKIME_THREAD_DECR(oi->finishWaiting);
             if (oi->finishWaiting == 0) {
-                arkime_db_update_file(oi->outputId, oi->lastBytes, oi->lastBytes, oi->lastPackets, &oi->lastPacketTime, oi->sessionsStarted, oi->sessionsPresent);
+                // Only the inplace writer has a files entry for the file read, --copy
+                // writes its own files and their entries
+                if (oi->outputId)
+                    arkime_db_update_file(oi->outputId, oi->lastBytes, oi->lastBytes, oi->lastPackets, &oi->lastPacketTime, oi->sessionsStarted, oi->sessionsPresent);
                 if (oi->notifyClientRef) {
-                    arkime_command_notify_file_done(oi->notifyClientRef, oi->notifyFilename, oi->lastBytes, oi->lastPackets);
+                    arkime_command_notify_file_done(oi->notifyClientRef, oi->notifyFilename, oi->notifyBytes, oi->notifyPackets);
                     arkime_command_client_decref(oi->notifyClientRef);
                     g_free(oi->notifyFilename);
                     oi->notifyClientRef = NULL;
                     oi->notifyFilename = NULL;
                 }
             }
-            ARKIME_UNLOCK(offlineInfoLock);
+            ARKIME_UNLOCK(fileInfoLock);
             arkime_packet_free(packet);
             continue;
         }
@@ -593,57 +737,237 @@ LOCAL void *arkime_packet_thread(void *threadp)
 
     arkime_call_named_func(arkime_packet_thread_exit_func, thread, NULL);
     ARKIME_THREAD_ATOMIC_STORE_RELAXED(packetThreadData[thread].inProgress, 0); // Clear after calling exit function delaying can quit
+    ARKIME_THREAD_DECR(packetThreadsRunning);
 
     return NULL;
 }
 #endif
 /******************************************************************************/
-LOCAL void arkime_packet_frags_free(ArkimeFrags_t *const frags)
+LOCAL void arkime_packet_frags_free_packets(ArkimeFrags_t *const frags)
 {
     ArkimePacket_t *packet;
 
+    fragsPackets -= frags->held;
+    frags->held = 0;
     while (DLL_POP_HEAD(packet_, &frags->packets, packet)) {
         arkime_packet_free(packet);
     }
+    while ((packet = frags->dups)) {
+        frags->dups = packet->packet_next;
+        arkime_packet_free(packet);
+    }
+    frags->dupCount = 0;
+}
+/******************************************************************************/
+LOCAL void arkime_packet_frags_free(ArkimeFrags_t *const frags)
+{
+    arkime_packet_frags_free_packets(frags);
     HASH_REMOVE(fragh_, fragsHash, frags);
     DLL_REMOVE(fragl_, &fragsList, frags);
     ARKIME_TYPE_FREE(ArkimeFrags_t, frags);
 }
 /******************************************************************************/
+// A datagram that will never be put back together. Inside a tunnel its packets go on giveUp,
+// in time order, to be parsed again with the tunnel left as it is, so a fragment that never
+// completes can't hide the tunnel's packets. An outermost datagram has nothing around it to
+// fall back to, its packets are freed.
+LOCAL void arkime_packet_frags_give_up(ArkimeFrags_t *const frags, ArkimePacketHead_t *const giveUp)
+{
+    droppedFrags++;
+
+    if ((frags->key[0] >> 4) > 1) {
+        // The duplicates go in the same list, then it is put in time order after the end of
+        // the datagrams given up before this one
+        ArkimePacket_t *packet;
+        while ((packet = frags->dups)) {
+            frags->dups = packet->packet_next;
+            DLL_PUSH_TAIL(packet_, &frags->packets, packet);
+        }
+
+        ArkimePacket_t *const before = giveUp->packet_prev;
+        while (DLL_POP_HEAD(packet_, &frags->packets, packet)) {
+            ArkimePacket_t *after = giveUp->packet_prev;
+            while (after != before && timercmp(&packet->ts, &after->ts, <))
+                after = after->packet_prev;
+            DLL_ADD_AFTER(packet_, giveUp, after, packet);
+        }
+    }
+
+    arkime_packet_frags_free(frags);
+}
+/******************************************************************************/
+// Parse again the packets of datagrams that were given up on, the tunnel the fragment was in
+// is then processed as if it couldn't be decapsulated
+LOCAL void arkime_packet_frags_give_up_process(ArkimePacketBatch_t *batch, ArkimePacketHead_t *const giveUp)
+{
+    ArkimePacket_t *packet;
+    while (DLL_POP_HEAD(packet_, giveUp, packet)) {
+        // Parsing sets these again from the start. A vlan the reader gave is kept, one copied
+        // while parsing could be from inside the tunnel left as it is, like the vni.
+        packet->fragGiveUp = 1;
+        if (packet->vlanCopy) {
+            packet->vlan = 0;
+            packet->vlanCopy = 0;
+        }
+        packet->tunnel = 0;
+        packet->vni = 0;
+        packet->tunnelDepth = 0;
+        packet->ipDepth = 0;
+        packet->ipOffset = 0;
+        packet->outerIpOffset = 0;
+        packet->etherOffset = 0;
+        packet->outerEtherOffset = 0;
+        packet->mProtocol = 0;
+
+        // It was counted as dontProcessOrFree when it was held, now it is counted as what it is.
+        // The count can go below 0 in this batch, it nets out once the batches are added up.
+        batch->packetStats[ARKIME_PACKET_DONT_PROCESS_OR_FREE]--;
+        arkime_packet_batch(batch, packet);
+    }
+}
+/******************************************************************************/
+// How many packets from the wire a held packet is. A packet reassembled at an outer layer
+// still has all the packets it was made from, so it is that many.
+LOCAL uint32_t arkime_packet_frags_held(const ArkimePacket_t *packet)
+{
+    if (!packet->wasfrag)
+        return 1;
+
+    uint32_t held = 0;
+    for (const ArkimePacket_t *fpacket = packet->fragPackets; fpacket; fpacket = fpacket->packet_next) {
+        held++;
+    }
+    return held;
+}
+/******************************************************************************/
+// A packet that was kept as the list of packets from the wire it is. A packet reassembled
+// at an outer layer is the list it was made from, which is already in order.
+LOCAL ArkimePacket_t *arkime_packet_frags_block(ArkimePacket_t *add)
+{
+    if (add->wasfrag) {
+        ArkimePacket_t *list = add->fragPackets;
+        add->fragPackets = NULL;
+        arkime_packet_free(add);
+        return list;
+    }
+
+    add->packet_next = NULL;
+    add->packet_prev = NULL;
+    add->isfrag = 1;
+    return add;
+}
+/******************************************************************************/
+// Merge two packet_next lists into time order without changing the order inside either
+// list, a goes first when packets have the same time.
+LOCAL ArkimePacket_t *arkime_packet_frags_merge(ArkimePacket_t *a, ArkimePacket_t *b)
+{
+    ArkimePacket_t *head = NULL;
+    ArkimePacket_t **tail = &head;
+    while (a && b) {
+        if (timercmp(&b->ts, &a->ts, <)) {
+            *tail = b;
+            b = b->packet_next;
+        } else {
+            *tail = a;
+            a = a->packet_next;
+        }
+        tail = &(*tail)->packet_next;
+    }
+    *tail = a ? a : b;
+    return head;
+}
+/******************************************************************************/
+// Fragment offset in 8 byte units and the more fragments flag, from the ip4 header or
+// from the ip6 fragment header, which is the 8 bytes right before the payload
 SUPPRESS_ALIGNMENT
-LOCAL gboolean arkime_packet_frags_process(ArkimePacket_t *const packet)
+LOCAL void arkime_packet_frag_info(const ArkimePacket_t *const packet, int v6, uint16_t *off, int *more)
+{
+    if (v6) {
+        const uint8_t *fh = packet->pkt + packet->payloadOffset - 8;
+        const uint16_t offFlags = (fh[2] << 8) | fh[3];
+        *off = offFlags >> 3;
+        *more = offFlags & 1;
+    } else {
+        const struct ip *ip4 = (struct ip *)(packet->pkt + packet->ipOffset);
+        const uint16_t ipOff = ntohs(ip4->ip_off);
+        *off = ipOff & IP_OFFMASK;
+        *more = (ipOff & IP_MF) != 0;
+    }
+}
+/******************************************************************************/
+// Offset in pkt of the ip6 next header byte that points at the fragment header, from
+// walking the extension headers before it, which arkime_packet_ip6 already checked
+LOCAL int arkime_packet_frag_ip6_nxtpos(const ArkimePacket_t *const packet)
+{
+    const int fragPos = packet->payloadOffset - 8;
+    int nxtPos = packet->ipOffset + offsetof(struct ip6_hdr, ip6_nxt);
+    int pos = packet->ipOffset + sizeof(struct ip6_hdr);
+    while (pos < fragPos) {
+        // pkt[nxtPos] is what the header at pos is. An atomic fragment header is always
+        // 8 bytes, its second byte is reserved and hosts ignore it, it isn't a length.
+        const int len = packet->pkt[nxtPos] == IPPROTO_FRAGMENT ? 8 : (packet->pkt[pos + 1] + 1) << 3;
+        nxtPos = pos;
+        pos += len;
+    }
+    return nxtPos;
+}
+/******************************************************************************/
+SUPPRESS_ALIGNMENT
+LOCAL gboolean arkime_packet_frags_process(ArkimePacket_t *const packet, int v6, ArkimePacketHead_t *const giveUp)
 {
     ArkimePacket_t  *fpacket;
     ArkimeFrags_t   *frags;
-    char             key[10];
+    uint8_t          key[ARKIME_FRAG_KEY_LEN];
 
+    memset(key, 0, sizeof(key));
     struct ip *const ip4 = (struct ip *)(packet->pkt + packet->ipOffset);
-    memcpy(key, &ip4->ip_src.s_addr, 4);
-    memcpy(key + 4, &ip4->ip_dst.s_addr, 4);
-    memcpy(key + 8, &ip4->ip_id, 2);
+    // Like hosts, which reassemble a tunnel's inner datagrams apart from the outer ones, only
+    // fragments at the same ip layer go together, an outer and inner header can have the same id
+    if (v6) {
+        const struct ip6_hdr *ip6 = (struct ip6_hdr *)(packet->pkt + packet->ipOffset);
+        key[0] = 6 | (packet->ipDepth << 4);
+        memcpy(key + 1, &ip6->ip6_src, 16);
+        memcpy(key + 17, &ip6->ip6_dst, 16);
+        memcpy(key + 33, packet->pkt + packet->payloadOffset - 4, 4); // identification
+    } else {
+        key[0] = 4 | (packet->ipDepth << 4);
+        memcpy(key + 1, &ip4->ip_src.s_addr, 4);
+        memcpy(key + 5, &ip4->ip_dst.s_addr, 4);
+        memcpy(key + 9, &ip4->ip_id, 2);
+        key[11] = ip4->ip_p; // RFC 791, the id is per protocol
+    }
+    // Networks behind different vlans or vxlan/geneve ids can use the same addresses
+    key[37] = packet->vlan >> 8;
+    key[38] = packet->vlan & 0xff;
+    key[39] = packet->vni >> 16;
+    key[40] = (packet->vni >> 8) & 0xff;
+    key[41] = packet->vni & 0xff;
 
-    uint16_t          ip_off = ntohs(ip4->ip_off);
-    uint16_t          ip_flags = ip_off & ~IP_OFFMASK;
-    ip_off &= IP_OFFMASK;
+    uint16_t ip_off;
+    int      more;
+    arkime_packet_frag_info(packet, v6, &ip_off, &more);
+    const uint32_t held = arkime_packet_frags_held(packet);
 
     HASH_FIND(fragh_, fragsHash, key, frags);
 
     if (!frags) {
         frags = ARKIME_TYPE_ALLOC0_ALIGNED(ArkimeFrags_t);
-        memcpy(frags->key, key, 10);
+        memcpy(frags->key, key, ARKIME_FRAG_KEY_LEN);
         frags->secs = packet->ts.tv_sec;
         // The last fragment (MF clear) may be the first one seen
-        if ((ip_flags & IP_MF) == 0) {
+        if (!more) {
             frags->haveNoFlags = 1;
+            frags->dataEnd = ip_off * 8 + packet->payloadLen;
         }
         HASH_ADD(fragh_, fragsHash, key, frags);
         DLL_PUSH_TAIL(fragl_, &fragsList, frags);
         DLL_INIT(packet_, &frags->packets);
         DLL_PUSH_TAIL(packet_, &frags->packets, packet);
+        frags->held = held;
+        fragsPackets += held;
 
         if (DLL_COUNT(fragl_, &fragsList) > config.maxFrags) {
-            droppedFrags++;
-            arkime_packet_frags_free(DLL_PEEK_HEAD(fragl_, &fragsList));
+            arkime_packet_frags_give_up(DLL_PEEK_HEAD(fragl_, &fragsList), giveUp);
         }
         return FALSE;
     } else {
@@ -655,15 +979,48 @@ LOCAL gboolean arkime_packet_frags_process(ArkimePacket_t *const packet)
         return FALSE;
     }
 
-    // Last fragment = MF clear; ignore DF/reserved bits
-    if ((ip_flags & IP_MF) == 0) {
+    uint16_t fip_off;
+    int      fmore;
+
+    const int start = ip_off * 8;
+    const int end = start + packet->payloadLen;
+    DLL_FOREACH(packet_, &frags->packets, fpacket) {
+        arkime_packet_frag_info(fpacket, v6, &fip_off, &fmore);
+        const int fstart = fip_off * 8;
+        if (start >= fstart + fpacket->payloadLen || fstart >= end)
+            continue;
+
+        // An exact duplicate, more fragments flag too, is a retransmit, don't let it count against the datagram.
+        // It isn't used for reassembly but was on the wire, so unless duplicate packets
+        // are being dropped hold on to it to be saved.
+        if (start == fstart && packet->payloadLen == fpacket->payloadLen && more == fmore &&
+            memcmp(packet->pkt + packet->payloadOffset, fpacket->pkt + fpacket->payloadOffset, packet->payloadLen) == 0) {
+            if (!config.enablePacketDedup && frags->dupCount < ARKIME_FRAG_MAX_PER_DATAGRAM) {
+                packet->packet_next = frags->dups;
+                frags->dups = packet;
+                frags->dupCount++;
+                frags->held += held;
+                fragsPackets += held;
+            } else {
+                arkime_packet_free(packet);
+            }
+            return FALSE;
+        }
+
+        // Any other overlap is kept. Hosts differ on overlaps, most now drop the datagram,
+        // we are permissive and still put it together, see the copy below for which bytes.
+    }
+
+    // Last fragment = MF clear; ignore DF/reserved bits. The first last fragment seen says
+    // where the datagram ends, another one that disagrees or data past the end is ignored.
+    if (!more && !frags->haveNoFlags) {
         frags->haveNoFlags = 1;
+        frags->dataEnd = end;
     }
 
     // Insert this packet in correct location sorted by offset
     DLL_FOREACH_REVERSE(packet_, &frags->packets, fpacket) {
-        struct ip *fip4 = (struct ip *)(fpacket->pkt + fpacket->ipOffset);
-        uint16_t fip_off = ntohs(fip4->ip_off) & IP_OFFMASK;
+        arkime_packet_frag_info(fpacket, v6, &fip_off, &fmore);
         if (ip_off >= fip_off) {
             DLL_ADD_AFTER(packet_, &frags->packets, fpacket, packet);
             break;
@@ -672,104 +1029,187 @@ LOCAL gboolean arkime_packet_frags_process(ArkimePacket_t *const packet)
     if ((void *)fpacket == (void *)&frags->packets) {
         DLL_PUSH_HEAD(packet_, &frags->packets, packet);
     }
+    frags->held += held;
+    fragsPackets += held;
 
-    // Once there are too many fragments stop waiting, and process what there is from the start of the datagram
+    // Once there are too many fragments stop waiting. Something is around an inner datagram, so
+    // give up on it and keep that, for an outermost one process what there is from the start.
+    const gboolean outermost = (frags->key[0] >> 4) <= 1;
     const gboolean tooMany = frags->tooMany || DLL_COUNT(packet_, &frags->packets) > ARKIME_FRAG_MAX_PER_DATAGRAM;
+    if (tooMany && !outermost) {
+        arkime_packet_frags_give_up(frags, giveUp);
+        return FALSE;
+    }
 
     // Don't bother checking until we get a packet with no flags
     if (!frags->haveNoFlags && !tooMany) {
         return FALSE;
     }
 
-    int off = 0;
-    struct ip *fip4;
-
-    int payloadLen = 0;
+    // The list is in offset order, look for a hole before where the datagram ends
+    int payloadLen = frags->haveNoFlags ? (int)frags->dataEnd : INT_MAX;
+    int covered = 0;
     DLL_FOREACH(packet_, &frags->packets, fpacket) {
-        fip4 = (struct ip *)(fpacket->pkt + fpacket->ipOffset);
-        uint16_t fip_off = ntohs(fip4->ip_off) & IP_OFFMASK;
-        if (fip_off != off)
+        arkime_packet_frag_info(fpacket, v6, &fip_off, &fmore);
+        if (fip_off * 8 > covered)
             break;
-        off += fpacket->payloadLen / 8;
-        payloadLen = MAX(payloadLen, fip_off * 8 + fpacket->payloadLen);
+        covered = MAX(covered, fip_off * 8 + fpacket->payloadLen);
+        if (covered >= payloadLen)
+            break;
     }
     // We have a hole
-    const ArkimePacket_t *const hole = (void *)fpacket != (void *)&frags->packets ? fpacket : NULL;
-    if (hole && !tooMany) {
-        return FALSE;
-    }
-
-    // Don't have the start of the datagram yet, keep waiting for it but not holding the rest
-    if (tooMany && payloadLen == 0) {
-        ArkimePacket_t *dpacket;
-        while (DLL_POP_HEAD(packet_, &frags->packets, dpacket)) {
-            arkime_packet_free(dpacket);
+    gboolean partial = FALSE;
+    if (covered < payloadLen) {
+        if (!tooMany) {
+            return FALSE;
         }
-        frags->tooMany = 1;
-        return FALSE;
-    }
 
-    // Nothing in the datagram, or the ip datagram is too large, hacker
-    if (payloadLen == 0 || payloadLen + 4 * ip4->ip_hl > IP_MAXPACKET) {
+        // Don't have the start of the datagram yet, keep waiting for it but not holding the rest
+        if (covered == 0) {
+            arkime_packet_frags_free_packets(frags);
+            frags->tooMany = 1;
+            return FALSE;
+        }
+
         droppedFrags++;
-        arkime_packet_frags_free(frags);
-        return FALSE;
-    }
-
-    gboolean partial = hole || !frags->haveNoFlags || frags->tooMany;
-    if (partial)
-        droppedFrags++;
-
-    // A valid ip datagram can be too large once the headers before it are included, leave off the end
-    if (payloadLen + packet->payloadOffset > ARKIME_PACKET_MAX_LEN) {
-        payloadLen = ARKIME_PACKET_MAX_LEN - packet->payloadOffset;
+        payloadLen = covered;
         partial = TRUE;
     }
 
-    // Now alloc the full packet
-    packet->pktlen = packet->payloadOffset + payloadLen;
-    uint8_t *pkt = malloc(packet->pktlen);
+    // Like hosts the ip header, for ip6 everything before the fragment header, comes from the
+    // first fragment (RFC 791, RFC 8200). The link layer is packet's, the viewer does the same
+    // when it puts the saved fragments back together.
+    const ArkimePacket_t *first = DLL_PEEK_HEAD(packet_, &frags->packets);
+    const int ipHdrLen = (v6 ? first->payloadOffset - 8 : first->payloadOffset) - first->ipOffset;
+    const int hdrLen = packet->ipOffset + ipHdrLen;
 
-    // Copy packet header
-    memcpy(pkt, packet->pkt, packet->payloadOffset);
+    if (payloadLen + hdrLen > ARKIME_PACKET_MAX_LEN) {
+        // The ip datagram itself is too large, hacker. The ip6 length doesn't include the ip6 header.
+        if (payloadLen + ipHdrLen - (v6 ? (int)sizeof(struct ip6_hdr) : 0) > IP_MAXPACKET) {
+            arkime_packet_frags_give_up(frags, giveUp);
+            return FALSE;
+        }
+
+        // A valid ip datagram can be too large once the headers before it are included, leave off the end
+        payloadLen = ARKIME_PACKET_MAX_LEN - hdrLen;
+        partial = TRUE;
+    }
+
+    // Now alloc the full packet. packet->pktlen is left alone until packet is copied below,
+    // that copy is what was on the wire and must be saved with the length it was read with
+    const int pktlen = hdrLen + payloadLen;
+    uint8_t *pkt = malloc(pktlen);
+
+    // Copy the link layer and ip header
+    memcpy(pkt, packet->pkt, packet->ipOffset);
+    memcpy(pkt + packet->ipOffset, first->pkt + first->ipOffset, ipHdrLen);
 
     // Fix header of new packet
-    fip4 = (struct ip *)(pkt + packet->ipOffset);
-    fip4->ip_len = htons(payloadLen + 4 * ip4->ip_hl);
-    fip4->ip_off = 0;
+    if (v6) {
+        struct ip6_hdr *fip6 = (struct ip6_hdr *)(pkt + packet->ipOffset);
+        fip6->ip6_plen = htons(ipHdrLen - sizeof(struct ip6_hdr) + payloadLen);
+        // The upper layer protocol comes from the first fragment's fragment header
+        pkt[packet->ipOffset + arkime_packet_frag_ip6_nxtpos(first) - first->ipOffset] = first->pkt[first->payloadOffset - 8];
+    } else {
+        struct ip *fip4 = (struct ip *)(pkt + packet->ipOffset);
+        fip4->ip_len = htons(ipHdrLen + payloadLen);
+        fip4->ip_off = 0;
+    }
 
-    // Copy payload
+    // Copy payload. Where fragments overlap the one with the lowest offset wins, the first
+    // seen when they start at the same place, which is what wireshark does. The viewer
+    // (Pcap.defrag) has to make the same choice.
+    covered = 0;
     DLL_FOREACH(packet_, &frags->packets, fpacket) {
-        if (fpacket == hole)
-            break;
+        arkime_packet_frag_info(fpacket, v6, &fip_off, &fmore);
 
-        const struct ip *const cip4 = (struct ip *)(fpacket->pkt + fpacket->ipOffset);
-        const int start = (ntohs(cip4->ip_off) & IP_OFFMASK) * 8;
-
-        if (start < payloadLen)
-            memcpy(pkt + packet->payloadOffset + start, fpacket->pkt + fpacket->payloadOffset, MIN(fpacket->payloadLen, payloadLen - start));
+        const int fstart = fip_off * 8;
+        const int fend = MIN(fstart + fpacket->payloadLen, payloadLen);
+        if (fend <= covered)
+            continue;
+        const int from = MAX(fstart, covered);
+        memcpy(pkt + hdrLen + from, fpacket->pkt + fpacket->payloadOffset + (from - fstart), fend - from);
+        covered = fend;
     }
 
     // The udp length has to match what we have or it will be treated as corrupt
-    if (partial && fip4->ip_p == IPPROTO_UDP && payloadLen >= (int)sizeof(struct udphdr)) {
-        struct udphdr *const udphdr = (struct udphdr *)(pkt + packet->payloadOffset);
+    const uint8_t upper = v6 ? first->pkt[first->payloadOffset - 8] : ((struct ip *)(first->pkt + first->ipOffset))->ip_p;
+    if (partial && upper == IPPROTO_UDP && payloadLen >= (int)sizeof(struct udphdr)) {
+        struct udphdr *const udphdr = (struct udphdr *)(pkt + hdrLen);
         if (ntohs(udphdr->uh_ulen) > payloadLen)
             udphdr->uh_ulen = htons(payloadLen);
     }
 
-    // Set all the vars in the current packet to new defragged packet
-    if (packet->copied)
+    // The reassembled packet is what gets parsed, the packets it was made from are what
+    // was on the wire and what gets saved, so move them all from frags to fragPackets.
+    // They go in time order, except a list reassembled at an outer layer keeps its order and
+    // the packet that completed the datagram goes last. The viewer puts the fragments back
+    // together where the last one is, so a duplicate with a later time, from time going
+    // backwards, can't end up after it. Both are at most ARKIME_FRAG_MAX_PER_DATAGRAM.
+    ArkimePacket_t *blocks[2 * ARKIME_FRAG_MAX_PER_DATAGRAM];
+    int             nblocks = 0;
+    fragsPackets -= frags->held;
+    frags->held = 0;
+    DLL_REMOVE(packet_, &frags->packets, packet); // packet is reused for the reassembled packet
+    while (DLL_POP_HEAD(packet_, &frags->packets, fpacket)) {
+        blocks[nblocks++] = arkime_packet_frags_block(fpacket);
+    }
+
+    // dups has the newest first, turn it around so they are in the order they were seen
+    ArkimePacket_t *dups = NULL;
+    while ((fpacket = frags->dups)) {
+        frags->dups = fpacket->packet_next;
+        fpacket->packet_next = dups;
+        dups = fpacket;
+    }
+    while ((fpacket = dups)) {
+        dups = fpacket->packet_next;
+        blocks[nblocks++] = arkime_packet_frags_block(fpacket);
+    }
+    frags->dupCount = 0;
+
+    // Merge neighbors until there is one list
+    while (nblocks > 1) {
+        int n = 0;
+        for (int i = 0; i < nblocks; i += 2) {
+            blocks[n++] = (i + 1 < nblocks) ? arkime_packet_frags_merge(blocks[i], blocks[i + 1]) : blocks[i];
+        }
+        nblocks = n;
+    }
+    ArkimePacket_t *origs = nblocks ? blocks[0] : NULL;
+    ArkimePacket_t **otail = &origs;
+    while (*otail) {
+        otail = &(*otail)->packet_next;
+    }
+
+    if (packet->wasfrag) {
+        // Was already reassembled at an outer layer, that list is what was on the wire
+        *otail = packet->fragPackets;
+        packet->fragPackets = NULL;
         free(packet->pkt);
+    } else {
+        // Takes over the pkt that packet had
+        fpacket = arkime_packet_alloc();
+        *fpacket = *packet;
+        *otail = arkime_packet_frags_block(fpacket);
+    }
+
+    // Set all the vars in the current packet to new defragged packet
     packet->pkt = pkt;
+    packet->pktlen = pktlen;
     packet->copied = 1;
+    packet->fragDepth = packet->wasfrag ? MAX(packet->fragDepth, packet->ipDepth) : packet->ipDepth;
     packet->wasfrag = 1;
+    packet->tunnelDepth = 0; // it is parsed again from the start
+    packet->ipDepth = 0;
+    packet->payloadOffset = hdrLen;
     packet->payloadLen = payloadLen;
-    DLL_REMOVE(packet_, &frags->packets, packet); // Remove from list so we don't get freed in frags_free
+    packet->fragPackets = origs;
     arkime_packet_frags_free(frags);
     return TRUE;
 }
 /******************************************************************************/
-LOCAL void arkime_packet_frags4(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet)
+LOCAL void arkime_packet_frags(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, int v6)
 {
     ArkimeFrags_t *frags;
 
@@ -781,18 +1221,56 @@ LOCAL void arkime_packet_frags4(ArkimePacketBatch_t *batch, ArkimePacket_t *cons
         packet->copied = 1;
     }
 
+    ArkimePacketHead_t giveUp;
+    DLL_INIT(packet_, &giveUp);
+
     ARKIME_LOCK(frags);
     // Remove expired entries
     while ((frags = DLL_PEEK_HEAD(fragl_, &fragsList)) && (frags->secs + config.fragsTimeout < packet->ts.tv_sec)) {
-        droppedFrags++;
-        arkime_packet_frags_free(frags);
+        arkime_packet_frags_give_up(frags, &giveUp);
     }
 
-    gboolean process = arkime_packet_frags_process(packet);
+    // Bound the memory many tiny fragments can hold, oldest datagrams go first
+    while (fragsPackets >= config.maxFrags * 5 && (frags = DLL_PEEK_HEAD(fragl_, &fragsList))) {
+        arkime_packet_frags_give_up(frags, &giveUp);
+    }
+
+    gboolean process = arkime_packet_frags_process(packet, v6, &giveUp);
     ARKIME_UNLOCK(frags);
+
+    // Not while holding the lock, parsing them again can come back here
+    arkime_packet_frags_give_up_process(batch, &giveUp);
 
     if (process)
         arkime_packet_batch(batch, packet);
+}
+/******************************************************************************/
+// At the end of an offline file, or when capture stops, nothing more comes for the datagrams
+// still waiting inside tunnels, so their packets go to the tunnel's own session now, while the
+// file's reader slot is still theirs. The outermost ones keep waiting, the next file can complete
+// them. Returns how many packets were queued.
+int arkime_packet_frags_flush()
+{
+    ArkimePacketHead_t giveUp;
+    DLL_INIT(packet_, &giveUp);
+
+    ArkimeFrags_t *frags, *next;
+    ARKIME_LOCK(frags);
+    DLL_FOREACH_REMOVABLE(fragl_, &fragsList, frags, next) {
+        if ((frags->key[0] >> 4) > 1)
+            arkime_packet_frags_give_up(frags, &giveUp);
+    }
+    ARKIME_UNLOCK(frags);
+
+    const int count = DLL_COUNT(packet_, &giveUp);
+    if (count == 0)
+        return 0;
+
+    ArkimePacketBatch_t batch;
+    arkime_packet_batch_init(&batch);
+    arkime_packet_frags_give_up_process(&batch, &giveUp);
+    arkime_packet_batch_flush(&batch);
+    return count;
 }
 /******************************************************************************/
 int arkime_packet_frags_size()
@@ -820,13 +1298,13 @@ LOCAL void arkime_packet_log(int mProtocol)
 
     LOG("packets: %" PRIu64 " current sessions: %u/%u oldest: %d - recv: %" PRIu64 " drop: %" PRIu64 " (%0.2f) queue: %d disk: %d packet: %d close: %d ns: %d frags: %d/%d pstats: %" PRIu64 "/%" PRIu64 "/%" PRIu64 "/%" PRIu64 "/%" PRIu64 "/%" PRIu64 "/%" PRIu64 " ver: %s mem: %.2f%%",
         arkimeCounters.totalPackets,
-        arkime_session_watch_count(mProtocols[mProtocol].ses),
+        arkime_session_watch_count(mProtocol),
         arkime_session_monitoring(),
         arkime_session_idle_seconds(mProtocol),
         stats.total,
         stats.dropped - initialDropped,
         (stats.total ? (stats.dropped - initialDropped) * (double)100.0 / stats.total : 0),
-        arkime_http_queue_length(esServer),
+        arkime_db_queue_length(),
         wql,
         arkime_packet_outstanding(),
         arkime_session_close_outstanding(),
@@ -901,15 +1379,17 @@ LOCAL void arkime_packet_cmd_stats(int UNUSED(argc), char **UNUSED(argv), gpoint
                        (stats.total ? (stats.dropped - initialDropped) * (double)100.0 / stats.total : 0),
 
                        arkime_session_monitoring(),
-                       arkime_session_watch_count(SESSION_TCP),
-                       arkime_session_watch_count(SESSION_UDP),
-                       arkime_session_watch_count(SESSION_ICMP),
+                       arkime_session_watch_count(mProtocolTcp),
+                       arkime_session_watch_count(mProtocolUdp),
+                       arkime_session_watch_count(mProtocolIcmp) +
+                       arkime_session_watch_count(mProtocolIcmpv6),
 
-                       arkime_session_idle_seconds(arkime_mprotocol_get("tcp")),
-                       arkime_session_idle_seconds(arkime_mprotocol_get("udp")),
-                       arkime_session_idle_seconds(arkime_mprotocol_get("icmp")),
+                       arkime_session_idle_seconds(mProtocolTcp),
+                       arkime_session_idle_seconds(mProtocolUdp),
+                       MAX(arkime_session_idle_seconds(mProtocolIcmp),
+                           arkime_session_idle_seconds(mProtocolIcmpv6)),
 
-                       arkime_http_queue_length(esServer),
+                       arkime_db_queue_length(),
                        wql,
                        arkime_packet_outstanding(),
                        arkime_session_close_outstanding(),
@@ -939,6 +1419,45 @@ LOCAL ArkimePacketRC arkime_packet_call_enqueue(const ArkimePacketEnqueue_t *cb,
         return cb->cb(batch, packet, data, len);
 }
 /******************************************************************************/
+// Decapsulate a tunnel found by its UDP destination port, or source port for the tunnels that
+// asked for it. If neither decapsulates the packet is left as it was, a plain UDP packet.
+SUPPRESS_ALIGNMENT
+LOCAL ArkimePacketRC arkime_packet_udp_tunnel(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const struct udphdr *udphdr, const uint8_t *data, int len)
+{
+    const ArkimePacketEnqueue_t *dst = udpPortCbs[udphdr->uh_dport];
+    const ArkimePacketEnqueue_t *src = udpPortCbs[udphdr->uh_sport];
+    const ArkimePacketEnqueue_t *cbs[2] = {
+        dst && (dst->udpType & ARKIME_PARSERS_PORT_UDP_DST) ? dst : NULL,
+        // When both ports are the tunnel's it was already tried
+        src && src != dst && (src->udpType & ARKIME_PARSERS_PORT_UDP_SRC) ? src : NULL
+    };
+
+    for (int i = 0; i < 2; i++) {
+        if (!cbs[i])
+            continue;
+
+        const ArkimePacket_t saved = *packet;
+        ArkimePacketRC rc = arkime_packet_call_enqueue(cbs[i], batch, packet, data, len);
+        if (!ARKIME_PACKET_DECAP_FAILED(rc))
+            return rc;
+        *packet = saved;
+    }
+    return ARKIME_PACKET_UNKNOWN_IP;
+}
+/******************************************************************************/
+// When sessions are told apart by vlan or vni so are the drops, the key is the address followed
+// by a 0 and the same 3 bytes the session id has, so it stays a multiple of 4 bytes
+LOCAL const void *arkime_packet_drop_key(uint8_t *key, const void *addr, int addrLen, const ArkimePacket_t *packet)
+{
+    if (sessionIdTracking == ARKIME_TRACKING_NONE)
+        return addr;
+
+    memcpy(key, addr, addrLen);
+    key[addrLen] = 0;
+    arkime_session_id_tracking(key + addrLen + 1, packet->vlan, packet->vni);
+    return key;
+}
+/******************************************************************************/
 SUPPRESS_ALIGNMENT
 LOCAL ArkimePacketRC arkime_packet_ip4(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len)
 {
@@ -953,6 +1472,7 @@ LOCAL ArkimePacketRC arkime_packet_ip4(ArkimePacketBatch_t *batch, ArkimePacket_
 
     if (++packet->tunnelDepth > ARKIME_PACKET_MAX_TUNNEL_DEPTH)
         return ARKIME_PACKET_CORRUPT;
+    packet->ipDepth++; // can't wrap, tunnelDepth stops it first
 
     if (len < (int)sizeof(struct ip)) {
 #ifdef DEBUG_PACKET
@@ -969,6 +1489,14 @@ LOCAL ArkimePacketRC arkime_packet_ip4(ArkimePacketBatch_t *batch, ArkimePacket_
     }
 
     int ip_len = ntohs(ip4->ip_len);
+    // Segmentation offload on the capturing host leaves the length 0 for the card to fill in,
+    // what was captured is all of it
+    if (ip_len == 0)
+        ip_len = len;
+    // Around a reassembled datagram the length is the one of the fragment that finished it,
+    // which with padding can even be more than the datagram, what is left is all of it
+    if (ARKIME_PACKET_OUTER_LEN_STALE(packet))
+        ip_len = len;
     if (len < ip_len) {
 #ifdef DEBUG_PACKET
         LOG("BAD PACKET: incomplete %p %d %d", packet, len, ip_len);
@@ -1022,8 +1550,12 @@ LOCAL ArkimePacketRC arkime_packet_ip4(ArkimePacketBatch_t *batch, ArkimePacket_
     ip_off &= IP_OFFMASK;
 
 
-    if (!disableIp4Defrag && ((ip_flags & IP_MF) || ip_off > 0)) {
-        arkime_packet_frags4(batch, packet);
+    if ((ip_flags & IP_MF) || ip_off > 0) {
+        // Its datagram was given up on, whatever it is inside is left as it is
+        if (packet->fragGiveUp)
+            return ARKIME_PACKET_UNKNOWN_IP;
+
+        arkime_packet_frags(batch, packet, 0);
         return ARKIME_PACKET_DONT_PROCESS_OR_FREE;
     }
 
@@ -1052,14 +1584,15 @@ LOCAL ArkimePacketRC arkime_packet_ip4(ArkimePacketBatch_t *batch, ArkimePacket_
             return ARKIME_PACKET_CORRUPT;
         }
 
+        uint32_t dropKey[(16 + ARKIME_PACKET_DROP_TRACK_LEN) / 4]; // aligned for the hash
         if (packetDrop4.drops[tcphdr->th_sport] &&
-            arkime_drophash_should_drop(&packetDrop4, tcphdr->th_sport, &ip4->ip_src.s_addr, packet->ts.tv_sec)) {
+            arkime_drophash_should_drop(&packetDrop4, tcphdr->th_sport, arkime_packet_drop_key((uint8_t *)dropKey, &ip4->ip_src.s_addr, 4, packet), packet->ts.tv_sec)) {
 
             return ARKIME_PACKET_IPPORT_DROPPED;
         }
 
         if (packetDrop4.drops[tcphdr->th_dport] &&
-            arkime_drophash_should_drop(&packetDrop4, tcphdr->th_dport, &ip4->ip_dst.s_addr, packet->ts.tv_sec)) {
+            arkime_drophash_should_drop(&packetDrop4, tcphdr->th_dport, arkime_packet_drop_key((uint8_t *)dropKey, &ip4->ip_dst.s_addr, 4, packet), packet->ts.tv_sec)) {
 
             return ARKIME_PACKET_IPPORT_DROPPED;
         }
@@ -1069,11 +1602,11 @@ LOCAL ArkimePacketRC arkime_packet_ip4(ArkimePacketBatch_t *batch, ArkimePacket_
 
         arkime_session_id(sessionId, ip4->ip_src.s_addr, tcphdr->th_sport,
                           ip4->ip_dst.s_addr, tcphdr->th_dport, packet->vlan, packet->vni);
-        packet->mProtocol = tcpMProtocol;
+        packet->mProtocol = mProtocolTcp;
 
         const int dropPort = ((uint32_t)tcphdr->th_dport * (uint32_t)tcphdr->th_sport) & 0xffff;
         if (packetDrop4S.drops[dropPort] &&
-            arkime_drophash_should_drop(&packetDrop4S, dropPort, sessionId + 4, packet->ts.tv_sec)) {
+            arkime_drophash_should_drop(&packetDrop4S, dropPort, ARKIME_PACKET_DROP_SESSION_KEY(sessionId), packet->ts.tv_sec)) {
 
             return ARKIME_PACKET_IPPORT_DROPPED;
         }
@@ -1090,20 +1623,16 @@ LOCAL ArkimePacketRC arkime_packet_ip4(ArkimePacketBatch_t *batch, ArkimePacket_
         udphdr = (struct udphdr *)((char *)ip4 + ip_hdr_len);
 
         const int udpUlen = ntohs(udphdr->uh_ulen);
-        if (udpUlen < (int)sizeof(struct udphdr) || udpUlen > ip_len - ip_hdr_len)
+        if (udpUlen < (int)sizeof(struct udphdr) || (udpUlen > ip_len - ip_hdr_len && !ARKIME_PACKET_OUTER_LEN_STALE(packet)))
             return ARKIME_PACKET_CORRUPT;
 
-        if (len > ip_hdr_len + (int)sizeof(struct udphdr) + 8 && udpPortCbs[udphdr->uh_dport]) {
+        if (len > ip_hdr_len + (int)sizeof(struct udphdr) + 8) {
             // Use the UDP datagram length, not the IP remainder, so trailing
             // padding is not fed to tunnel decapsulators as smuggled payload.
-            int cbLen = MIN(udpUlen, len - ip_hdr_len) - (int)sizeof(struct udphdr);
-            const ArkimePacket_t saved = *packet;
-            int rc = arkime_packet_call_enqueue(udpPortCbs[udphdr->uh_dport], batch, packet, (uint8_t *)ip4 + ip_hdr_len + sizeof(struct udphdr), cbLen);
+            int cbLen = (ARKIME_PACKET_OUTER_LEN_STALE(packet) ? len - ip_hdr_len : MIN(udpUlen, len - ip_hdr_len)) - (int)sizeof(struct udphdr);
+            ArkimePacketRC rc = arkime_packet_udp_tunnel(batch, packet, udphdr, (uint8_t *)udphdr + sizeof(struct udphdr), cbLen);
             if (!ARKIME_PACKET_DECAP_FAILED(rc))
                 return rc;
-
-            // Couldn't decapsulate, process as a plain UDP packet
-            *packet = saved;
         }
 
         if (config.enablePacketDedup) {
@@ -1115,7 +1644,7 @@ LOCAL ArkimePacketRC arkime_packet_ip4(ArkimePacketBatch_t *batch, ArkimePacket_
 
         arkime_session_id(sessionId, ip4->ip_src.s_addr, udphdr->uh_sport,
                           ip4->ip_dst.s_addr, udphdr->uh_dport, packet->vlan, packet->vni);
-        packet->mProtocol = udpMProtocol;
+        packet->mProtocol = mProtocolUdp;
         break;
     case IPPROTO_IPV6:
         return arkime_packet_ip6(batch, packet, data + ip_hdr_len, len - ip_hdr_len);
@@ -1140,6 +1669,7 @@ LOCAL ArkimePacketRC arkime_packet_ip6(ArkimePacketBatch_t *batch, ArkimePacket_
 
     if (++packet->tunnelDepth > ARKIME_PACKET_MAX_TUNNEL_DEPTH)
         return ARKIME_PACKET_CORRUPT;
+    packet->ipDepth++; // can't wrap, tunnelDepth stops it first
 
     if (len < (int)sizeof(struct ip6_hdr)) {
         return ARKIME_PACKET_CORRUPT;
@@ -1150,6 +1680,12 @@ LOCAL ArkimePacketRC arkime_packet_ip6(ArkimePacketBatch_t *batch, ArkimePacket_
         return ARKIME_PACKET_CORRUPT;
 
     int ip_len = ntohs(ip6->ip6_plen);
+    // 0 is a jumbogram or, as in arkime_packet_ip4, segmentation offload
+    if (ip_len == 0 && ip6->ip6_nxt != IPPROTO_NONE)
+        ip_len = len - (int)sizeof(struct ip6_hdr);
+    // See arkime_packet_ip4, what is left is all of it
+    if (ARKIME_PACKET_OUTER_LEN_STALE(packet))
+        ip_len = len - (int)sizeof(struct ip6_hdr);
     if (len < ip_len + (int)sizeof(struct ip6_hdr)) {
         return ARKIME_PACKET_CORRUPT;
     }
@@ -1261,11 +1797,36 @@ LOCAL ArkimePacketRC arkime_packet_ip6(ArkimePacketBatch_t *batch, ArkimePacket_
             }
 
             break;
-        case IPPROTO_FRAGMENT:
-#ifdef DEBUG_PACKET
-            LOG("ERROR - Don't support ip6 fragments yet!");
-#endif
-            return ARKIME_PACKET_UNKNOWN_IP;
+        case IPPROTO_FRAGMENT: {
+            if (++extHdrCount > 16 || len < ip_hdr_len + 8 ||
+                ip_hdr_len + 8 > ip_len + (int)sizeof(struct ip6_hdr)) {
+                return ARKIME_PACKET_CORRUPT;
+            }
+
+            const uint8_t *fh = data + ip_hdr_len;
+            const uint16_t offFlags = (fh[2] << 8) | fh[3];
+
+            nxt = fh[0];
+            ip_hdr_len += 8;
+            packet->payloadOffset = packet->ipOffset + ip_hdr_len;
+            packet->payloadLen = ip_len + sizeof(struct ip6_hdr) - ip_hdr_len;
+
+            if (packet->pktlen < packet->payloadOffset + packet->payloadLen) {
+                return ARKIME_PACKET_CORRUPT;
+            }
+
+            // Atomic fragment (offset 0, no more fragments, RFC 6946) is just the inner packet
+            if ((offFlags & 0xfff9) == 0) {
+                break;
+            }
+
+            // Its datagram was given up on, whatever it is inside is left as it is
+            if (packet->fragGiveUp)
+                return ARKIME_PACKET_UNKNOWN_IP;
+
+            arkime_packet_frags(batch, packet, 1);
+            return ARKIME_PACKET_DONT_PROCESS_OR_FREE;
+        }
 
         case IPPROTO_TCP:
             if (len < ip_hdr_len + (int)sizeof(struct tcphdr)) {
@@ -1284,14 +1845,15 @@ LOCAL ArkimePacketRC arkime_packet_ip6(ArkimePacketBatch_t *batch, ArkimePacket_
             }
 
 
+            uint32_t dropKey[(16 + ARKIME_PACKET_DROP_TRACK_LEN) / 4]; // aligned for the hash
             if (packetDrop6.drops[tcphdr->th_sport] &&
-                arkime_drophash_should_drop(&packetDrop6, tcphdr->th_sport, &ip6->ip6_src, packet->ts.tv_sec)) {
+                arkime_drophash_should_drop(&packetDrop6, tcphdr->th_sport, arkime_packet_drop_key((uint8_t *)dropKey, &ip6->ip6_src, 16, packet), packet->ts.tv_sec)) {
 
                 return ARKIME_PACKET_IPPORT_DROPPED;
             }
 
             if (packetDrop6.drops[tcphdr->th_dport] &&
-                arkime_drophash_should_drop(&packetDrop6, tcphdr->th_dport, &ip6->ip6_dst, packet->ts.tv_sec)) {
+                arkime_drophash_should_drop(&packetDrop6, tcphdr->th_dport, arkime_packet_drop_key((uint8_t *)dropKey, &ip6->ip6_dst, 16, packet), packet->ts.tv_sec)) {
 
                 return ARKIME_PACKET_IPPORT_DROPPED;
             }
@@ -1304,11 +1866,11 @@ LOCAL ArkimePacketRC arkime_packet_ip6(ArkimePacketBatch_t *batch, ArkimePacket_
 
             const int dropPort = ((uint32_t)tcphdr->th_dport * (uint32_t)tcphdr->th_sport) & 0xffff;
             if (packetDrop6S.drops[dropPort] &&
-                arkime_drophash_should_drop(&packetDrop6S, dropPort, sessionId + 4, packet->ts.tv_sec)) {
+                arkime_drophash_should_drop(&packetDrop6S, dropPort, ARKIME_PACKET_DROP_SESSION_KEY(sessionId), packet->ts.tv_sec)) {
 
                 return ARKIME_PACKET_IPPORT_DROPPED;
             }
-            packet->mProtocol = tcpMProtocol;
+            packet->mProtocol = mProtocolTcp;
             done = 1;
             break;
         case IPPROTO_UDP:
@@ -1319,23 +1881,19 @@ LOCAL ArkimePacketRC arkime_packet_ip6(ArkimePacketBatch_t *batch, ArkimePacket_
             udphdr = (struct udphdr *)(data + ip_hdr_len);
 
             const int udpUlen = ntohs(udphdr->uh_ulen);
-            if (udpUlen < (int)sizeof(struct udphdr) || udpUlen > ip_len + (int)sizeof(struct ip6_hdr) - ip_hdr_len)
+            if (udpUlen < (int)sizeof(struct udphdr) || (udpUlen > ip_len + (int)sizeof(struct ip6_hdr) - ip_hdr_len && !ARKIME_PACKET_OUTER_LEN_STALE(packet)))
                 return ARKIME_PACKET_CORRUPT;
 
             arkime_session_id6(sessionId, ip6->ip6_src.s6_addr, udphdr->uh_sport,
                                ip6->ip6_dst.s6_addr, udphdr->uh_dport, packet->vlan, packet->vni);
 
-            if (len > ip_hdr_len + (int)sizeof(struct udphdr) + 8 && udpPortCbs[udphdr->uh_dport]) {
+            if (len > ip_hdr_len + (int)sizeof(struct udphdr) + 8) {
                 // Use the UDP datagram length, not the IP remainder, so trailing
                 // padding is not fed to tunnel decapsulators as smuggled payload.
-                int cbLen = MIN(udpUlen, len - ip_hdr_len) - (int)sizeof(struct udphdr);
-                const ArkimePacket_t saved = *packet;
-                int rc = arkime_packet_call_enqueue(udpPortCbs[udphdr->uh_dport], batch, packet, (uint8_t *)udphdr + sizeof(struct udphdr), cbLen);
+                int cbLen = (ARKIME_PACKET_OUTER_LEN_STALE(packet) ? len - ip_hdr_len : MIN(udpUlen, len - ip_hdr_len)) - (int)sizeof(struct udphdr);
+                ArkimePacketRC rc = arkime_packet_udp_tunnel(batch, packet, udphdr, (uint8_t *)udphdr + sizeof(struct udphdr), cbLen);
                 if (!ARKIME_PACKET_DECAP_FAILED(rc))
                     return rc;
-
-                // Couldn't decapsulate, process as a plain UDP packet
-                *packet = saved;
             }
 
             if (config.enablePacketDedup) {
@@ -1345,7 +1903,7 @@ LOCAL ArkimePacketRC arkime_packet_ip6(ArkimePacketBatch_t *batch, ArkimePacket_
                     return ARKIME_PACKET_DUPLICATE_DROPPED;
             }
 
-            packet->mProtocol = udpMProtocol;
+            packet->mProtocol = mProtocolUdp;
             done = 1;
             break;
         case IPPROTO_IPV4:
@@ -1615,24 +2173,60 @@ LOCAL ArkimePacketRC arkime_packet_mpacket(ArkimePacketBatch_t *batch, ArkimePac
     return arkime_packet_ether(batch, packet, data + offset, elen);
 }
 /******************************************************************************/
+// If the radiotap flags field says the 802.11 header is padded to 4 bytes, len is the whole radiotap header
+LOCAL gboolean arkime_packet_radiotap_padded(const uint8_t *data, int len)
+{
+    // The flags are the second field, after an 8 byte aligned time. Bit 31 says another word of present bits follows.
+    const uint8_t present = data[4];
+    int offset = 4;
+    while (offset + 4 <= len && (data[offset + 3] & 0x80))
+        offset += 4;
+    offset += 4;
+
+    if (!(present & 0x02))
+        return FALSE;
+    if (present & 0x01)
+        offset = ((offset + 7) & ~7) + 8;
+    return offset < len && (data[offset] & 0x20);
+}
+/******************************************************************************/
 LOCAL ArkimePacketRC arkime_packet_radiotap(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len)
 {
     if (data[0] != 0 || len < 36)
         return ARKIME_PACKET_UNKNOWN_ETHER;
 
     int hl = data[2] | (data[3] << 8); // it_len is a little-endian uint16 at bytes 2-3
-    if (hl + 24 + 8 >= len)
+    if (hl < 8 || hl + 24 + 8 >= len)
         return ARKIME_PACKET_UNKNOWN_ETHER;
 
-    if (data[hl] != 8)
+    // Data frames that carry data, the subtype's 0x40 is the ones that don't and 0x80 is QoS
+    const uint8_t type = data[hl];
+    const uint8_t flags = data[hl + 1];
+    if ((type & 0x4f) != 0x08)
         return ARKIME_PACKET_UNKNOWN_ETHER;
 
-    hl += 24 + 3;
+    int macLen = 24;
+    if ((flags & 0x03) == 0x03) // between access points, has a 4th address
+        macLen += 6;
+    if (type & 0x80) {
+        if (data[hl + macLen] & 0x80) // A-MSDU, several packets in one frame
+            return ARKIME_PACKET_UNKNOWN_ETHER;
+        macLen += 2;
+        if (flags & 0x80) // HT control
+            macLen += 4;
+    }
+    if (macLen % 4 != 0 && arkime_packet_radiotap_padded(data, hl))
+        macLen += 2;
 
-    if (data[hl] != 0 || data[hl + 1] != 0 || data[hl + 2] != 0)
+    hl += macLen;
+    if (hl + 8 >= len)
         return ARKIME_PACKET_UNKNOWN_ETHER;
 
-    hl += 3;
+    // LLC/SNAP header, encrypted frames don't have one
+    if (memcmp(data + hl, "\xaa\xaa\x03\x00\x00\x00", 6) != 0)
+        return ARKIME_PACKET_UNKNOWN_ETHER;
+
+    hl += 6;
 
     uint16_t ethertype = (data[hl] << 8) | data[hl + 1];
     hl += 2;
@@ -1663,7 +2257,7 @@ void arkime_packet_batch_flush(ArkimePacketBatch_t *batch)
     }
     for (int i = 0; i < ARKIME_PACKET_MAX; i++) {
         if (batch->packetStats[i]) {
-            ARKIME_THREAD_INCR_NUM(arkimeCounters.packetStats[i], batch->packetStats[i]);
+            ARKIME_THREAD_INCR_NUM(arkimeCounters.packetStats[i], (uint64_t)(int64_t)batch->packetStats[i]);
             batch->packetStats[i] = 0;
         }
     }
@@ -1676,7 +2270,7 @@ void arkime_packet_batch_flush(ArkimePacketBatch_t *batch)
         batch->totalPackets = 0;
         if (unlikely(totalPackets >= ARKIME_THREAD_ATOMIC_LOAD(arkimeCounters.nextLogPackets))) {
             ARKIME_THREAD_ATOMIC_STORE(arkimeCounters.nextLogPackets, totalPackets + config.logEveryXPackets);
-            arkime_packet_log(tcpMProtocol);
+            arkime_packet_log(mProtocolTcp);
         }
     }
     batch->count = 0;
@@ -1685,9 +2279,10 @@ void arkime_packet_batch_flush(ArkimePacketBatch_t *batch)
 void arkime_packet_batch(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet)
 {
     ArkimePacketRC rc;
+    const int dlt = arkime_packet_dlt(packet);
 
 #ifdef DEBUG_PACKET
-    LOG("enter %p %u %d", packet, pcapFileHeader.dlt, packet->pktlen);
+    LOG("enter %p %u %d", packet, dlt, packet->pktlen);
     arkime_print_hex_string(packet->pkt, packet->pktlen);
 #endif
 
@@ -1699,7 +2294,7 @@ void arkime_packet_batch(ArkimePacketBatch_t *batch, ArkimePacket_t *const packe
         goto skip_switch;
     }
 
-    switch (pcapFileHeader.dlt) {
+    switch (dlt) {
     case DLT_NULL: // NULL
         if (packet->pkt[0] == 30)
             rc = arkime_packet_ip6(batch, packet, packet->pkt + 4, packet->pktlen - 4);
@@ -1747,9 +2342,9 @@ void arkime_packet_batch(ArkimePacketBatch_t *batch, ArkimePacket_t *const packe
         if (config.ignoreErrors)
             rc = ARKIME_PACKET_CORRUPT;
         else if (config.pcapReadOffline)
-            LOGEXIT("ERROR - Unsupported pcap link type %u in file %s", pcapFileHeader.dlt, offlineInfo[packet->readerPos].filename);
+            LOGEXIT("ERROR - Unsupported pcap link type %u in file %s", dlt, fileInfo[packet->readerPos].filename);
         else
-            LOGEXIT("ERROR - Unsupported pcap link type %u on interface %s", pcapFileHeader.dlt, config.interface ? config.interface[packet->readerPos] : NULL);
+            LOGEXIT("ERROR - Unsupported pcap link type %u on interface %s", dlt, config.interface ? config.interface[packet->readerPos] : NULL);
     }
 
     if (likely(rc == ARKIME_PACKET_DO_PROCESS) && unlikely(packet->mProtocol == 0)) {
@@ -1767,6 +2362,12 @@ skip_switch:
             if (config.corruptSavePcap && packet->pktlen >= packet->etherOffset + 14) {
                 packet->tunnelDepth = 0;
                 rc = arkime_packet_run_ethernet_cb(batch, packet, packet->pkt, packet->pktlen, ARKIME_ETHERTYPE_CORRUPT, "CORRUPT");
+                // A plugin or script can replace the corrupt handler and not claim the packet
+                if (rc != ARKIME_PACKET_DO_PROCESS || packet->mProtocol == 0) {
+                    if (rc != ARKIME_PACKET_DONT_PROCESS_OR_FREE)
+                        arkime_packet_free(packet);
+                    return;
+                }
                 goto process_packet;
             } else {
                 arkime_packet_free(packet);
@@ -1832,7 +2433,7 @@ process_packet:
  */
 void arkime_packet_batch_end_of_file(int readerPos)
 {
-    offlineInfo[readerPos].finishWaiting = config.packetThreads;
+    fileInfo[readerPos].finishWaiting = config.packetThreads;
     for (int t = 0; t < config.packetThreads; t++) {
         ArkimePacket_t *packet = arkime_packet_alloc();
         packet->pktlen = ARKIME_PACKET_LEN_FILE_DONE;
@@ -1856,23 +2457,33 @@ int arkime_packet_outstanding()
     return count;
 }
 /******************************************************************************/
-SUPPRESS_UNSIGNED_INTEGER_OVERFLOW
+// Keyed, since the fragment keys come straight off the wire
 LOCAL uint32_t arkime_packet_frag_hash(const void *key)
 {
-    uint32_t n = 0;
-    for (int i = 0; i < 10; i++) {
-        n = (n << 5) - n + ((uint8_t *)key)[i];
-    }
-    return n;
+    return arkime_string_hash_keyed_len(key, ARKIME_FRAG_KEY_LEN);
 }
 /******************************************************************************/
 LOCAL int arkime_packet_frag_cmp(const void *keyv, const ArkimeFrags_t *element)
 {
-    return memcmp(keyv, element->key, 10) == 0;
+    return memcmp(keyv, element->key, ARKIME_FRAG_KEY_LEN) == 0;
 }
 /******************************************************************************/
 LOCAL gboolean arkime_packet_save_drophash(gpointer UNUSED(user_data))
 {
+    // Drops expire by packet time like arkime_drophash_should_drop does, so reading old pcaps
+    // expires them by the pcap's times. The thread furthest behind, one packet with a time far
+    // ahead mustn't expire every drop, keeping one longer only costs memory.
+    uint32_t current = 0;
+    for (int t = 0; t < config.packetThreads; t++) {
+        const uint32_t secs = arkimeThreadData[t].lastPacketSecs;
+        if (secs && (current == 0 || secs < current))
+            current = secs;
+    }
+    arkime_drophash_expire(&packetDrop4, current);
+    arkime_drophash_expire(&packetDrop6, current);
+    arkime_drophash_expire(&packetDrop4S, current);
+    arkime_drophash_expire(&packetDrop6S, current);
+
     if (packetDrop4.changed)
         arkime_drophash_save(&packetDrop4);
 
@@ -1909,8 +2520,19 @@ ArkimePacketRC arkime_packet_run_ethernet_cb(ArkimePacketBatch_t *batch, ArkimeP
         return arkime_packet_call_enqueue(ethernetCbs[type], batch, packet, data, len);
     }
 
+    return arkime_packet_unknown_ether(batch, packet, data, len, type, str);
+}
+/******************************************************************************/
+/* What happens to an ethertype nothing claimed: log it if asked and save it as
+ * a session when saveUnknownPackets covers it. A parser registered for an
+ * ethertype takes that decision away from this function, since its return value
+ * is used as is, so one that only wants some of the frames for its ethertype
+ * calls this for the rest instead of returning ARKIME_PACKET_UNKNOWN_ETHER.
+ */
+ArkimePacketRC arkime_packet_unknown_ether(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len, uint16_t type, const char *str)
+{
     if (config.logUnknownProtocols)
-        LOG("Unknown %s ethernet protocol 0x%04x(%u)", str, type, type);
+        LOG("Unknown %s ethernet protocol 0x%04x(%u)", str ? str : "Ether", type, type);
 
     // Check if we should capture this unknown ethernet type as a session
     if (BIT_ISSET(type, config.etherSavePcap) && ethernetCbs[ARKIME_ETHERTYPE_UNKNOWN]) {
@@ -1950,6 +2572,45 @@ void arkime_packet_set_ethernet_cb(uint16_t type, ArkimePacketEnqueue_cb enqueue
         LOG("redefining existing callback type %u", type);
 
     ethernetCbs[type] = arkime_packet_set_enqueue_cb(enqueueCb);
+}
+/******************************************************************************/
+/* A script's packet callback can change the offsets after a decode set them, which
+ * the protocol's functions then use to read the packet. Check what they read is
+ * still inside it, like the decode did. */
+SUPPRESS_ALIGNMENT
+gboolean arkime_packet_offsets_valid(const ArkimePacket_t *packet)
+{
+    const uint32_t pktlen = packet->pktlen;
+    if ((uint32_t)packet->payloadOffset + packet->payloadLen > pktlen)
+        return FALSE;
+
+    if (packet->outerIpOffset && (uint32_t)packet->outerIpOffset + (packet->outerv6 ? 40 : 20) > pktlen)
+        return FALSE;
+
+    if (!packet->mProtocol)
+        return TRUE;
+
+    // The protocol reads the ip header and, for these, its own header at payloadOffset after it
+    const uint32_t ipEnd = (uint32_t)packet->ipOffset + (packet->v6 ? 40 : 20);
+    if (ipEnd > pktlen)
+        return FALSE;
+
+    uint32_t hdrLen = 0;
+    if (packet->mProtocol == mProtocolTcp) {
+        if (packet->payloadLen < 20)
+            return FALSE;
+        const struct tcphdr *tcphdr = (const struct tcphdr *)(packet->pkt + packet->payloadOffset);
+        hdrLen = 4 * tcphdr->th_off;
+        if (hdrLen < 20)
+            return FALSE;
+    } else if (packet->mProtocol == mProtocolUdp) {
+        hdrLen = 8;
+    } else if (packet->mProtocol == mProtocolSctp) {
+        hdrLen = 12;
+    } else {
+        return TRUE;
+    }
+    return packet->payloadOffset >= ipEnd && hdrLen <= packet->payloadLen;
 }
 /******************************************************************************/
 ArkimePacketRC arkime_packet_run_ip_cb(ArkimePacketBatch_t *batch, ArkimePacket_t *const packet, const uint8_t *data, int len, uint16_t type, const char *str)
@@ -2014,20 +2675,31 @@ void arkime_packet_set_ip_cb(uint16_t type, ArkimePacketEnqueue_cb enqueueCb)
     ipCbs[type] = arkime_packet_set_enqueue_cb(enqueueCb);
 }
 /******************************************************************************/
-void arkime_packet_set_udpport_enqueue_cb2(uint16_t port, ArkimePacketEnqueue_cb2 enqueueCb, void *cbuw)
+LOCAL void arkime_packet_set_udpport(uint16_t port, int type, ArkimePacketEnqueue_t *cb)
 {
     if (udpPortCbs[htons(port)])
         LOG("redefining existing callback type %u", port);
 
-    udpPortCbs[htons(port)] = arkime_packet_set_enqueue_cb2(enqueueCb, cbuw);
+    cb->udpType = type;
+    udpPortCbs[htons(port)] = cb;
+}
+/******************************************************************************/
+void arkime_packet_set_udpport_enqueue_cb2(uint16_t port, ArkimePacketEnqueue_cb2 enqueueCb, void *cbuw)
+{
+    arkime_packet_set_udpport(port, ARKIME_PARSERS_PORT_UDP_DST, arkime_packet_set_enqueue_cb2(enqueueCb, cbuw));
 }
 /******************************************************************************/
 void arkime_packet_set_udpport_enqueue_cb(uint16_t port, ArkimePacketEnqueue_cb enqueueCb)
 {
-    if (udpPortCbs[htons(port)])
-        LOG("redefining existing callback type %u", port);
-
-    udpPortCbs[htons(port)] = arkime_packet_set_enqueue_cb(enqueueCb);
+    arkime_packet_set_udpport(port, ARKIME_PARSERS_PORT_UDP_DST, arkime_packet_set_enqueue_cb(enqueueCb));
+}
+/******************************************************************************/
+// type is ARKIME_PARSERS_PORT_UDP_DST and/or _SRC. The source port is for tunnels where only
+// one side has to use the well known port. Not for tunnels that are found by port alone, any
+// flow that picks the port as its source would match.
+void arkime_packet_set_udpport_type_enqueue_cb(uint16_t port, int type, ArkimePacketEnqueue_cb enqueueCb)
+{
+    arkime_packet_set_udpport(port, type, arkime_packet_set_enqueue_cb(enqueueCb));
 }
 /******************************************************************************/
 void arkime_packet_init()
@@ -2036,31 +2708,28 @@ void arkime_packet_init()
 
     arkimeCounters.nextLogPackets = config.logEveryXPackets;
 
-    disableIp4Defrag = arkime_config_boolean(NULL, "disableIp4Defrag", FALSE);
     trimEthernetPadding = arkime_config_boolean(NULL, "trimEthernetPadding", FALSE);
-
-    pcapFileHeader.magic = 0xa1b2c3d4;
-    pcapFileHeader.version_major = 2;
-    pcapFileHeader.version_minor = 4;
-
-    pcapFileHeader.thiszone = 0;
-    pcapFileHeader.sigfigs = 0;
 
     arkime_packet_thread_init_func = arkime_get_named_func("arkime_packet_thread_init");
     arkime_packet_thread_exit_func = arkime_get_named_func("arkime_packet_thread_exit");
 
+    // The drop keys have the vlan/vni when the session ids do, a saved file made with the
+    // other setting has a different key length and isn't loaded
+    arkime_session_id_tracking_init();
+    const int track = sessionIdTracking == ARKIME_TRACKING_NONE ? 0 : 4;
+
     char filename[PATH_MAX];
     snprintf(filename, sizeof(filename), "%s.tcp.drops.4", config.nodeName);
-    arkime_drophash_init(&packetDrop4, filename, 4);
+    arkime_drophash_init(&packetDrop4, filename, 4 + track);
 
     snprintf(filename, sizeof(filename), "%s.tcp.drops.6", config.nodeName);
-    arkime_drophash_init(&packetDrop6, filename, 16);
+    arkime_drophash_init(&packetDrop6, filename, 16 + track);
 
     snprintf(filename, sizeof(filename), "%s.tcp.drops.4S", config.nodeName);
-    arkime_drophash_init(&packetDrop4S, filename, 12);
+    arkime_drophash_init(&packetDrop4S, filename, 12 + track);
 
     snprintf(filename, sizeof(filename), "%s.tcp.drops.6S", config.nodeName);
-    arkime_drophash_init(&packetDrop6S, filename, 36);
+    arkime_drophash_init(&packetDrop6S, filename, 36 + track);
 
     g_timeout_add_seconds(10, arkime_packet_save_drophash, 0);
 
@@ -2262,6 +2931,18 @@ void arkime_packet_init()
                         0,  ARKIME_FIELD_FLAG_FAKE,
                         (char *)NULL);
 
+    arkime_field_define("general", "integer",
+                        "tcpflags.srcZero", "TCP Src Zero Window", "tcpflags.srcZero",
+                        "Count of packets from the source advertising a zero receive window, not counting RSTs",
+                        0,  ARKIME_FIELD_FLAG_FAKE,
+                        (char *)NULL);
+
+    arkime_field_define("general", "integer",
+                        "tcpflags.dstZero", "TCP Dst Zero Window", "tcpflags.dstZero",
+                        "Count of packets from the destination advertising a zero receive window, not counting RSTs",
+                        0,  ARKIME_FIELD_FLAG_FAKE,
+                        (char *)NULL);
+
     arkime_field_define("general", "termfield",
                         "tcp.synValidated", "TCP SYN Validated", "tcpSynValidated",
                         "True if a syn-ack acknowledged the initial sequence number of a syn actually observed in this session",
@@ -2323,6 +3004,7 @@ void arkime_packet_init()
                         "ethertype", "Ethertype", "ethertype",
                         "The ethernet protocol type",
                         0,  ARKIME_FIELD_FLAG_FAKE,
+                        "transform", "ethertypeLookup",
                         (char *)NULL);
 
     arkime_field_define("general", "termfield",
@@ -2356,7 +3038,8 @@ void arkime_packet_init()
         ARKIME_COND_INIT(packetThreadData[t].packetQ.lock);
         snprintf(name, sizeof(name), "arkime-pkt%d", t);
 #ifndef FUZZLOCH
-        g_thread_unref(g_thread_new(name, &arkime_packet_thread, (gpointer)(long)t));
+        ARKIME_THREAD_INCR(packetThreadsRunning);
+        packetThreadData[t].thread = g_thread_new(name, &arkime_packet_thread, (gpointer)(long)t);
 #endif
     }
 
@@ -2402,6 +3085,67 @@ uint64_t arkime_packet_dropped_overload()
 uint64_t arkime_packet_total_bytes()
 {
     return arkimeCounters.totalBytes;
+}
+/******************************************************************************/
+void arkime_packet_perf_stats(GString *out, gboolean human)
+{
+    ArkimeReaderStats_t stats;
+    if (!arkime_reader_stats || arkime_reader_stats(&stats)) {
+        stats.dropped = 0;
+        stats.total = arkimeCounters.totalPackets;
+    } else {
+        // Same baseline as the packet log and stats
+        stats.dropped -= initialDropped;
+    }
+
+    g_string_append(out, "\n== packets ==\n");
+    g_string_append_printf(out, "%-18s %" PRIu64 "\n", "totalPackets:", arkimeCounters.totalPackets);
+    g_string_append_printf(out, "%-18s %" PRIu64 "\n", "totalBytes:", arkimeCounters.totalBytes);
+    g_string_append_printf(out, "%-18s %" PRIu64 "\n", "readerRecv:", stats.total);
+    g_string_append_printf(out, "%-18s %" PRIu64 "\n", "readerDrop:", stats.dropped);
+    g_string_append_printf(out, "%-18s %" PRIu64 "\n", "totalSessions:", arkimeCounters.totalSessions);
+    g_string_append_printf(out, "%-18s %" PRIu64 "\n", "totalSessionBytes:", arkimeCounters.totalSessionBytes);
+    g_string_append_printf(out, "%-18s %d/%u\n", "frags:", DLL_COUNT(fragl_, &fragsList), config.maxFrags);
+    g_string_append_printf(out, "%-18s %" PRIu64 "\n", "droppedFrags:", droppedFrags);
+    g_string_append_printf(out, "%-18s %u\n", "maxPacketsInQueue:", config.maxPacketsInQueue);
+    g_string_append_printf(out, "%-18s %d\n", "outstanding:", arkime_packet_outstanding());
+
+    static const char *pstatNames[ARKIME_PACKET_MAX] = {
+        [ARKIME_PACKET_DO_PROCESS]        = "process",
+        [ARKIME_PACKET_IP_DROPPED]        = "ipDropped",
+        [ARKIME_PACKET_OVERLOAD_DROPPED]  = "overloadDropped",
+        [ARKIME_PACKET_CORRUPT]           = "corrupt",
+        [ARKIME_PACKET_UNKNOWN_ETHER]     = "unknownEther",
+        [ARKIME_PACKET_UNKNOWN_IP]        = "unknownIp",
+        [ARKIME_PACKET_IPPORT_DROPPED]    = "ipPortDropped",
+        [ARKIME_PACKET_DUPLICATE_DROPPED] = "duplicateDropped",
+        [ARKIME_PACKET_DONT_PROCESS]      = "dontProcess",
+        [ARKIME_PACKET_DONT_PROCESS_OR_FREE] = "dontProcessOrFree",
+    };
+    g_string_append_printf(out, "\n%-18s %12s\n", "pstat", "count");
+    for (int i = 0; i < ARKIME_PACKET_MAX; i++) {
+        char fallback[16];
+        if (!pstatNames[i])
+            snprintf(fallback, sizeof(fallback), "pstat%d", i);
+        g_string_append_printf(out, "%-18s %12" PRIu64 "\n", pstatNames[i] ? pstatNames[i] : fallback, arkimeCounters.packetStats[i]);
+    }
+
+    const int tw = human ? ARKIME_PERF_TIME_LEN - 1 : 11;
+    char lastBuf[ARKIME_PERF_TIME_LEN];
+    char curBuf[ARKIME_PERF_TIME_LEN];
+    g_string_append_printf(out, "\n%-6s %9s %4s %13s %16s %16s %*s %*s\n",
+                           "thread", "queued", "busy", "overloadDrops", "writtenBytes", "unwrittenBytes", tw, "lastPacket", tw, "currentTime");
+    for (int t = 0; t < config.packetThreads; t++) {
+        g_string_append_printf(out, "pkt%-3d %9d %4s %13" PRIu64 " %16" PRIu64 " %16" PRIu64 " %*s %*s\n",
+                               t,
+                               DLL_COUNT(packet_, &packetThreadData[t].packetQ),
+                               ARKIME_THREAD_ATOMIC_LOAD_RELAXED(packetThreadData[t].inProgress) ? "yes" : "no",
+                               packetThreadData[t].overloadDrops,
+                               packetThreadData[t].writtenBytes,
+                               packetThreadData[t].unwrittenBytes,
+                               tw, arkime_perf_time(lastBuf, arkimeThreadData[t].lastPacketSecs, human),
+                               tw, arkime_perf_time(curBuf, arkimeThreadData[t].currentTime, human));
+    }
 }
 /******************************************************************************/
 uint64_t arkime_packet_written_bytes()
@@ -2455,13 +3199,104 @@ void arkime_packet_install_packet_ip()
     newipTree6 = 0;
 }
 /******************************************************************************/
-void arkime_packet_set_dltsnap(int dlt, int snaplen)
+// The set of data link types Arkime can dispatch (see the switch in
+// arkime_packet_batch). Each entry has a dense index used to select a
+// precompiled BPF program per DLT and cached in ArkimeInterfaceInfo_t.dltIndex.
+LOCAL const int arkimeSupportedDLTs[] = {
+    DLT_NULL,
+    DLT_EN10MB,
+    DLT_RAW,
+    DLT_FRELAY,
+    DLT_LINUX_SLL,
+    DLT_LINUX_SLL2,
+    DLT_IEEE802_11_RADIO,
+    DLT_IPV4,
+    DLT_IPV6,
+    DLT_NFLOG,
+    DLT_ETHERNET_MPACKET
+};
+
+/******************************************************************************/
+int arkime_packet_dlt_to_index(int dlt)
 {
-    pcapFileHeader.dlt = dlt;
-    // Turns out libpcap actually truncates packets to near snaplen if used to
-    // read back in the packets, so we need to make sure it's large enough.
-    pcapFileHeader.snaplen = MAX(snaplen, (int)config.snapLen);
-    arkime_rules_recompile();
+    // LINKTYPE_RAW (101) is stored in classic pcap headers for DLT_RAW
+    if (dlt == 101)
+        dlt = DLT_RAW;
+    for (int i = 0; i < ARRAY_LEN(arkimeSupportedDLTs); i++) {
+        if (arkimeSupportedDLTs[i] == dlt)
+            return i;
+    }
+    return -1;
+}
+/******************************************************************************/
+int arkime_packet_index_to_dlt(int dltIndex)
+{
+    if (dltIndex < 0 || dltIndex >= ARRAY_LEN(arkimeSupportedDLTs))
+        return -1;
+    return arkimeSupportedDLTs[dltIndex];
+}
+/******************************************************************************/
+int arkime_packet_dlt_index_count(void)
+{
+    return ARRAY_LEN(arkimeSupportedDLTs);
+}
+/******************************************************************************/
+// Record the link layer type/snaplen for one interface of a reader slot.
+// readerPos identifies the file/interface slot (fileInfo[readerPos]) and
+// interfaceIndex selects an interface within it (always 0 for classic pcap and
+// live interfaces, the pcapng EPB interface_id otherwise). Returns the
+// interfaceIndex on success, -1 on error.
+int arkime_packet_set_interface(int readerPos, int interfaceIndex, int dlt, int snaplen)
+{
+    if (interfaceIndex < 0 || interfaceIndex >= ARKIME_MAX_INTERFACES_PER_FILE)
+        return -1;
+
+    ArkimeFileInfo_t      *fi = &fileInfo[readerPos & 0xff];
+    ArkimeInterfaceInfo_t *iface = &fi->interfaces[interfaceIndex];
+
+    iface->dlt = dlt;
+    // libpcap truncates packets to near snaplen when reading back, so make sure
+    // the stored snaplen is large enough.
+    iface->snaplen = MAX(snaplen, (int)config.snapLen);
+    iface->dltIndex = arkime_packet_dlt_to_index(dlt);
+
+    if (interfaceIndex >= fi->numInterfaces)
+        fi->numInterfaces = interfaceIndex + 1;
+
+    return interfaceIndex;
+}
+/******************************************************************************/
+// Serialize the IDB file offsets of a file's interfaces as a JSON array,
+// indexed by pcapng interface_id, e.g. "[148,168,188]". Stored on the files
+// index doc so the viewer can locate each interface's IDB for read-back/export
+// without scanning the file. Returns the number of bytes written.
+int arkime_packet_interface_offsets_json(char *buf, int buflen, const ArkimeInterfaceInfo_t *interfaces, int count)
+{
+    BSB bsb;
+    BSB_INIT(bsb, buf, buflen);
+    BSB_EXPORT_u08(bsb, '[');
+    for (int i = 0; i < count; i++) {
+        if (i)
+            BSB_EXPORT_u08(bsb, ',');
+        BSB_EXPORT_sprintf(bsb, "%" PRIu64, interfaces[i].blockOffset);
+    }
+    BSB_EXPORT_u08(bsb, ']');
+    BSB_EXPORT_u08(bsb, 0);
+    return BSB_LENGTH(bsb) - 1;
+}
+/******************************************************************************/
+// Resolve the data link type for a packet from its reader slot/interface.
+LOCAL int arkime_packet_dlt(const ArkimePacket_t *const packet)
+{
+    const ArkimeFileInfo_t *const fi = &fileInfo[packet->readerPos];
+    return (int)fi->interfaces[packet->interfaceIndex].dlt;
+}
+/******************************************************************************/
+// Resolve the supported-DLT index for a packet (-1 if its DLT is unsupported).
+int arkime_packet_dlt_index(const ArkimePacket_t *const packet)
+{
+    const ArkimeFileInfo_t *const fi = &fileInfo[packet->readerPos];
+    return fi->interfaces[packet->interfaceIndex].dltIndex;
 }
 /******************************************************************************/
 // PCAP Header needs linktype when written
@@ -2534,39 +3369,75 @@ uint32_t arkime_packet_linktype_to_dlt(int linktype)
 /******************************************************************************/
 void arkime_packet_drophash_add(ArkimeSession_t *session, int which, int min)
 {
-    if (session->ses != SESSION_TCP)
+    if (session->mProtocol != mProtocolTcp)
         return;
 
     if (which == -1) {
         const int port = ((uint32_t)htons(session->port1) * (uint32_t)htons(session->port2)) & 0xffff;
         if (ARKIME_SESSION_IS_v6(session)) {
-            arkime_drophash_add(&packetDrop6S, port, session->sessionId + 4, session->lastPacket.tv_sec, min * 60);
+            arkime_drophash_add(&packetDrop6S, port, ARKIME_PACKET_DROP_SESSION_KEY(session->sessionId), session->lastPacket.tv_sec, min * 60);
         } else {
-            arkime_drophash_add(&packetDrop4S, port, session->sessionId + 4, session->lastPacket.tv_sec, min * 60);
+            arkime_drophash_add(&packetDrop4S, port, ARKIME_PACKET_DROP_SESSION_KEY(session->sessionId), session->lastPacket.tv_sec, min * 60);
         }
     } else {
         // packetDrop is kept in network byte order
         const int port = (which == 0) ? htons(session->port1) : htons(session->port2);
+        const struct in6_addr *addr = (which == 0) ? &session->addr1 : &session->addr2;
 
-        if (ARKIME_SESSION_IS_v6(session)) {
-            if (which == 0) {
-                arkime_drophash_add(&packetDrop6, port, (void *)&session->addr1, session->lastPacket.tv_sec, min * 60);
-            } else {
-                arkime_drophash_add(&packetDrop6, port, (void *)&session->addr2, session->lastPacket.tv_sec, min * 60);
-            }
-        } else {
-            if (which == 0) {
-                arkime_drophash_add(&packetDrop4, port, &((uint32_t *)session->addr1.s6_addr)[3], session->lastPacket.tv_sec, min * 60);
-            } else {
-                arkime_drophash_add(&packetDrop4, port, &((uint32_t *)session->addr2.s6_addr)[3], session->lastPacket.tv_sec, min * 60);
-            }
-        }
+        // The address, then a 0 and the vlan/vni bytes of the session id when they are part of the key
+        uint32_t  keyWords[(16 + ARKIME_PACKET_DROP_TRACK_LEN) / 4]; // aligned for the hash
+        uint8_t  *key = (uint8_t *)keyWords;
+        const int addrLen = ARKIME_SESSION_IS_v6(session) ? 16 : 4;
+        memcpy(key, ARKIME_SESSION_IS_v6(session) ? addr->s6_addr : addr->s6_addr + 12, addrLen);
+        key[addrLen] = 0;
+        memcpy(key + addrLen + 1, session->sessionId + 1, 3);
+
+        arkime_drophash_add(ARKIME_SESSION_IS_v6(session) ? &packetDrop6 : &packetDrop4, port, key, session->lastPacket.tv_sec, min * 60);
+    }
+}
+/******************************************************************************/
+void arkime_packet_flip_src_dst(ArkimeSession_t *session)
+{
+    arkime_field_swap(mac1Field, mac2Field, session);
+    arkime_field_swap(oui1Field, oui2Field, session);
+    arkime_field_swap(dscpField[0], dscpField[1], session);
+    arkime_field_swap(ttlField[0], ttlField[1], session);
+
+    // Outer addresses kept as they are on the wire don't depend on the session's sides
+    if (session->outerTwoWay) {
+        arkime_field_swap(outermac1Field, outermac2Field, session);
+        arkime_field_swap(outeroui1Field, outeroui2Field, session);
+        arkime_field_swap(outerip1Field, outerip2Field, session);
     }
 }
 /******************************************************************************/
 void arkime_packet_exit()
 {
-    runThreads = 0;
+    ARKIME_THREAD_ATOMIC_STORE_RELAXED(runThreads, 0);
+
+    // The wake takes each packetQ lock, and the threads re-check runThreads under that lock
+    // before waiting, so the wake can't be lost.
+    arkime_packet_thread_wake(-1);
+
+    // A reader that was still mid file when the can quits passed can still send packets and a
+    // FILE_DONE, and a packet thread processing FILE_DONE waits on the http queue, which is
+    // driven by the main loop. So keep the main loop running until the threads are done.
+    while (ARKIME_THREAD_ATOMIC_LOAD_RELAXED(packetThreadsRunning) > 0) {
+        g_main_context_iteration(NULL, FALSE);
+        usleep(1000);
+    }
+
+    // Join to also wait for their thread local destructors
+    for (int t = 0; t < config.packetThreads; t++) {
+        if (packetThreadData[t].thread) {
+            g_thread_join(packetThreadData[t].thread);
+            packetThreadData[t].thread = NULL;
+        }
+    }
+
+    // Save the drops added since the last 10 second save, so a restart keeps them
+    arkime_packet_save_drophash(NULL);
+
     if (ipTree4) {
         Destroy_Patricia(ipTree4, NULL);
         ipTree4 = 0;
@@ -2576,5 +3447,5 @@ void arkime_packet_exit()
         Destroy_Patricia(ipTree6, NULL);
         ipTree6 = 0;
     }
-    arkime_packet_log(arkime_mprotocol_get("tcp"));
+    arkime_packet_log(mProtocolTcp);
 }

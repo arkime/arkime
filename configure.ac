@@ -1,4 +1,4 @@
-AC_INIT([arkime],[6.9.4-GIT])
+AC_INIT([arkime],[7.0.0-rc4-GIT])
 AM_INIT_AUTOMAKE([-Wall -Werror foreign])
 AC_PROG_CC
 AC_PROG_CXX
@@ -16,7 +16,12 @@ AC_CONFIG_FILES([
   capture/plugins/napatech/Makefile
   capture/plugins/lua/Makefile
   capture/plugins/kafka/Makefile
+  capture/plugins/zeeklog/Makefile
+  capture/plugins/mongodb/Makefile
+  capture/plugins/mysqldb/Makefile
+  arkstore/Makefile
   capture/parsers/Makefile
+  capture/detections/Makefile
   db/Makefile
   tests/plugins/Makefile
   viewer/Makefile
@@ -28,7 +33,6 @@ AC_CONFIG_FILES([
   cont3xt/Makefile
 ])
 
-AC_CHECK_LIB(pcre, main,,AC_MSG_WARN(The pcre library wasn't found - this may cause issues))
 AC_CHECK_LIB(uuid, main,,AC_MSG_ERROR(please install uuid library))
 AC_CHECK_LIB(rt, main,,)
 AC_CHECK_LIB(net, main,,)
@@ -476,11 +480,35 @@ AC_ARG_WITH(lua,
     fi
     ;;
 esac ], [
-  LUA_CFLAGS=
-  LUA_LIBS=-llua
+  if test -z "$LUA_LIBS"; then
+    for lua_pc in lua lua5.4 lua-5.4 lua5.3 lua-5.3; do
+      if pkg-config --exists "$lua_pc >= 5.3" 2>/dev/null; then
+        LUA_CFLAGS=`pkg-config $lua_pc --cflags`
+        LUA_LIBS=`pkg-config $lua_pc --libs`
+        break
+      fi
+    done
+    test -z "$LUA_LIBS" && LUA_LIBS=-llua
+  fi
 AC_MSG_RESULT(yes) ])
 AC_SUBST(LUA_CFLAGS)
 AC_SUBST(LUA_LIBS)
+
+dnl easybutton uses --with-lua=no with LUA_CFLAGS/LUA_LIBS set, so what links decides if the lua plugin is built
+AC_MSG_CHECKING(whether to build the lua plugin)
+save_CFLAGS="$CFLAGS"
+save_LIBS="$LIBS"
+CFLAGS="$CFLAGS $LUA_CFLAGS"
+LIBS="$LUA_LIBS $LIBS $DL_LIB -lm"
+AC_LINK_IFELSE([AC_LANG_PROGRAM([[
+#include <lua.h>
+#include <lauxlib.h>
+]], [[lua_State *L = luaL_newstate(); return lua_isinteger(L, 1);]])],
+  [BUILD_LUA=yes], [BUILD_LUA=no])
+CFLAGS="$save_CFLAGS"
+LIBS="$save_LIBS"
+AC_MSG_RESULT($BUILD_LUA)
+AC_SUBST(BUILD_LUA)
 
 dnl Checks for libfile/magic
 AC_MSG_CHECKING(for magic)
@@ -649,6 +677,86 @@ AS_IF([test "x$with_python" != "xno"], [
 
 AC_SUBST([PYTHON_CFLAGS])
 AC_SUBST([PYTHON_LIBS])
+
+dnl Checks for libxdp, used by the afxdp reader. Optional, linux only.
+AC_ARG_WITH([libxdp],
+  AS_HELP_STRING([--with-libxdp], [Build the AF_XDP reader (requires libxdp)]))
+
+have_libxdp=no
+AS_IF([test "x$with_libxdp" != "xno"], [
+    PKG_CHECK_MODULES([LIBXDP], [libxdp >= 1.2.0], [
+        AC_DEFINE([HAVE_LIBXDP], [1], [Define to 1 if libxdp is available for the afxdp reader.])
+        dnl libxdp has no version macro or runtime call, pkg-config is the only source
+        LIBXDP_VERSION=`$PKG_CONFIG --modversion libxdp`
+        AC_DEFINE_UNQUOTED([LIBXDP_VERSION], ["$LIBXDP_VERSION"], [Version of libxdp capture was built against.])
+        have_libxdp=yes
+        AC_MSG_NOTICE([Found libxdp $LIBXDP_VERSION, afxdp reader enabled.])
+    ], [
+        AS_IF([test "x$with_libxdp" = "xyes"], [
+            AC_MSG_ERROR([libxdp was requested but not found via pkg-config. Install libxdp-dev.])
+        ], [
+            AC_MSG_WARN([libxdp not found via pkg-config, afxdp reader disabled.])
+        ])
+    ])
+])
+
+AC_SUBST([LIBXDP_CFLAGS])
+AC_SUBST([LIBXDP_LIBS])
+
+dnl Checks for libpq, lets capture write its cluster db metadata to Postgres. Optional.
+AC_ARG_WITH([libpq],
+  AS_HELP_STRING([--with-libpq], [Write capture metadata to a Postgres dbUrl (requires libpq 13 or newer)]))
+
+have_libpq=no
+AS_IF([test "x$with_libpq" != "xno"], [
+    PKG_CHECK_MODULES([LIBPQ], [libpq >= 13], [
+        AC_DEFINE([HAVE_LIBPQ], [1], [Define to 1 if libpq is available for a Postgres dbUrl.])
+        have_libpq=yes
+        LIBPQ_VERSION=`$PKG_CONFIG --modversion libpq`
+        AC_MSG_NOTICE([Found libpq $LIBPQ_VERSION, Postgres dbUrl enabled.])
+    ], [
+        AS_IF([test "x$with_libpq" = "xyes"], [
+            AC_MSG_ERROR([libpq 13 or newer was requested but not found via pkg-config. Install libpq-dev or libpq-devel.])
+        ], [
+            AC_MSG_WARN([libpq 13 or newer not found via pkg-config, Postgres dbUrl disabled.])
+        ])
+    ])
+])
+
+AC_SUBST([LIBPQ_CFLAGS])
+AC_SUBST([LIBPQ_LIBS])
+
+dnl Checks for SQLite. arkstore needs 3.22 or newer; capture writing its cluster db metadata to a SQLite dbUrl needs
+dnl 3.35 or newer (RETURNING), EL9 has 3.34.
+AC_ARG_WITH([sqlite],
+  AS_HELP_STRING([--with-sqlite], [Write capture metadata to a SQLite dbUrl (requires SQLite 3.35 or newer)]))
+
+have_sqlite=no
+AS_IF([test "x$with_sqlite" != "xno"], [
+    PKG_CHECK_MODULES([SQLITE], [sqlite3 >= 3.22], [
+        SQLITE_VERSION=`$PKG_CONFIG --modversion sqlite3`
+        AS_IF([$PKG_CONFIG --atleast-version=3.35 sqlite3], [
+            AC_DEFINE([HAVE_SQLITE], [1], [Define to 1 if SQLite is available for a SQLite dbUrl.])
+            have_sqlite=yes
+            AC_MSG_NOTICE([Found SQLite $SQLITE_VERSION, SQLite dbUrl enabled.])
+        ], [
+            AS_IF([test "x$with_sqlite" = "xyes"], [
+                AC_MSG_ERROR([SQLite 3.35 or newer was requested, found $SQLITE_VERSION.])
+            ], [
+                AC_MSG_WARN([SQLite $SQLITE_VERSION is older than 3.35, capture's SQLite dbUrl disabled, arkstore still builds.])
+            ])
+        ])
+    ], [
+        AS_IF([test "x$with_sqlite" = "xyes"], [
+            AC_MSG_ERROR([SQLite 3.35 or newer was requested but not found via pkg-config. Install libsqlite3-dev or sqlite-devel.])
+        ], [
+            AC_MSG_WARN([SQLite 3.22 or newer not found via pkg-config, SQLite dbUrl disabled and arkstore won't build.])
+        ])
+    ])
+])
+
+AC_SUBST([SQLITE_CFLAGS])
+AC_SUBST([SQLITE_LIBS])
 
 dnl jemalloc
 AC_ARG_WITH(jemalloc,

@@ -58,7 +58,27 @@
       "CN=xxxxxxxx,OU=Users,OU=Accounts,DC=xx,DC=xxx,DC=xxxxx,DC=net",
       "xxxxxxxxxxx@xx.xxx.xxxxx.net"
      ],
-     "bindnameCnt" : 2
+     "bindnameCnt" : 2,
+     "filter" : [
+      "(&(objectclass=*)(sAMAccountName=xxxxxxxx))"
+     ],
+     "filterCnt" : 1,
+     "object" : [
+      "DC=xx,DC=xxx,DC=xxxxx,DC=net"
+     ],
+     "objectCnt" : 1,
+     "op" : [
+      "bind",
+      "bind_response",
+      "search",
+      "search_entry",
+      "search_result"
+     ],
+     "opCnt" : 5,
+     "result" : [
+      "success"
+     ],
+     "resultCnt" : 1
     },
     "length" : 181520,
     "network" : {
@@ -110,6 +130,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "ldap"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 188

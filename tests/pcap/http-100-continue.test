@@ -58,6 +58,10 @@
      "requestBody" : [
       "aGVsbG8NCg=="
      ],
+     "requestBodyLen" : [
+      12
+     ],
+     "requestBodyLenCnt" : 1,
      "requestHeader" : [
       "connection",
       "content-length",
@@ -76,6 +80,11 @@
       "keep-alive"
      ],
      "requestHeaderValueCnt" : 3,
+     "responseBodyLen" : [
+      "0",
+      "445"
+     ],
+     "responseBodyLenCnt" : 2,
      "responseHeader" : [
       "cache-control",
       "content-length",
@@ -111,6 +120,11 @@
       "f3d1071c18e51d0f9e3012d35225b808e322da45ecdf48e94d058a4caf301cc4"
      ],
      "sha256Cnt" : 2,
+     "statusMsg" : [
+      "Continue",
+      "Not Found"
+     ],
+     "statusMsgCnt" : 2,
      "statuscode" : [
       100,
       404
@@ -176,6 +190,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 689

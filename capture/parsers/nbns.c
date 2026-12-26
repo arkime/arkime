@@ -194,6 +194,9 @@ LOCAL void nbns_parser(ArkimeSession_t *session, const uint8_t *data, int len)
         if (BSB_IS_ERROR(bsb) || rdlength > BSB_REMAINING(bsb))
             return;
 
+        if (qr)
+            arkime_session_confirm_protocol(session, "nbns");
+
         if (nameLen > 0) {
             arkime_field_string_add(nameField, session, name, nameLen, TRUE);
             arkime_field_string_add(hostField, session, name, nameLen, TRUE);

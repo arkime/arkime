@@ -2,3 +2,5 @@
 192.168.177.160;tags=wisebyip2;mysql.ver=wisebyip2mysqlversion;test.ip=21.21.21.21;asset=wtest2
 128.128.128.0/24;tags=wisebyip2;mysql.ver=wisebyip2mysqlversion;test.ip=21.21.21.21;asset=wtest3
 fe80::211:25ff:fe82:95b5;tags=wisebyip3;mysql.ver=wisebyip3mysqlversion;test.ip=22.22.22.22;asset=wtest4
+203.0.113.99;tags=claimedwise;_dontSaveSPI=1
+203.0.113.88;tags=claimedwise;_dontSaveSPI=1

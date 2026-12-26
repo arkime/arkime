@@ -1,0 +1,248 @@
+{
+  "name": "C12.22",
+  "description": "ANSI C12.22 smart meter sessions: protocols == c1222",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == c1222",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "c1222.securityMode",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "C12.22 sessions by c1222.securityMode"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "C12.22 sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "C12.22 bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "c1222.callingApTitle",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Calling AP titles"
+      },
+      {
+        "id": "w5",
+        "field": "c1222.securityMode",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Security modes"
+      },
+      {
+        "id": "w6",
+        "field": "c1222.calledApTitle",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Called AP titles"
+      },
+      {
+        "id": "w7",
+        "field": "c1222.responseControl",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Response controls"
+      },
+      {
+        "id": "w8",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w9",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w10",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "c1222.callingApTitle",
+          "c1222.calledApTitle",
+          "c1222.securityMode"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "C12.22": "C12.22",
+      "ANSI C12.22 smart meter sessions: protocols == c1222": "ANSI-C12.22-Smart-Meter-Sitzungen: protocols == c1222",
+      "Protocols": "Protokolle",
+      "C12.22 sessions by c1222.securityMode": "C12.22-Sitzungen nach c1222.securityMode",
+      "C12.22 sessions": "C12.22-Sitzungen",
+      "C12.22 bytes": "C12.22-Bytes",
+      "Calling AP titles": "Calling-AP-Titel",
+      "Security modes": "Sicherheitsmodi",
+      "Called AP titles": "Called-AP-Titel",
+      "Response controls": "Response-Controls",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "C12.22": "C12.22",
+      "ANSI C12.22 smart meter sessions: protocols == c1222": "Sesiones de medidores inteligentes ANSI C12.22: protocols == c1222",
+      "Protocols": "Protocolos",
+      "C12.22 sessions by c1222.securityMode": "Sesiones C12.22 por c1222.securityMode",
+      "C12.22 sessions": "Sesiones C12.22",
+      "C12.22 bytes": "Bytes C12.22",
+      "Calling AP titles": "Títulos AP llamantes",
+      "Security modes": "Modos de seguridad",
+      "Called AP titles": "Títulos AP llamados",
+      "Response controls": "Controles de respuesta",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "C12.22": "C12.22",
+      "ANSI C12.22 smart meter sessions: protocols == c1222": "ANSI C12.22 nutiarvestite seansid: protocols == c1222",
+      "Protocols": "Protokollid",
+      "C12.22 sessions by c1222.securityMode": "C12.22-seansid c1222.securityMode järgi",
+      "C12.22 sessions": "C12.22-seansid",
+      "C12.22 bytes": "C12.22-baidid",
+      "Calling AP titles": "Kutsuva poole AP-tiitlid",
+      "Security modes": "Turvarežiimid",
+      "Called AP titles": "Kutsutud poole AP-tiitlid",
+      "Response controls": "Vastuse juhtväljad",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "C12.22": "C12.22",
+      "ANSI C12.22 smart meter sessions: protocols == c1222": "Sessions de compteurs intelligents ANSI C12.22 : protocols == c1222",
+      "Protocols": "Protocoles",
+      "C12.22 sessions by c1222.securityMode": "Sessions C12.22 par c1222.securityMode",
+      "C12.22 sessions": "Sessions C12.22",
+      "C12.22 bytes": "Octets C12.22",
+      "Calling AP titles": "AP titles appelants",
+      "Security modes": "Modes de sécurité",
+      "Called AP titles": "AP titles appelés",
+      "Response controls": "Contrôles de réponse",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "C12.22": "C12.22",
+      "ANSI C12.22 smart meter sessions: protocols == c1222": "ANSI C12.22 スマートメーターセッション: protocols == c1222",
+      "Protocols": "プロトコル",
+      "C12.22 sessions by c1222.securityMode": "c1222.securityMode 別 C12.22 セッション",
+      "C12.22 sessions": "C12.22 セッション",
+      "C12.22 bytes": "C12.22 バイト",
+      "Calling AP titles": "発呼側 AP タイトル",
+      "Security modes": "セキュリティモード",
+      "Called AP titles": "着呼側 AP タイトル",
+      "Response controls": "レスポンス制御",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "C12.22": "C12.22",
+      "ANSI C12.22 smart meter sessions: protocols == c1222": "ANSI C12.22 스마트 미터 세션: protocols == c1222",
+      "Protocols": "프로토콜",
+      "C12.22 sessions by c1222.securityMode": "c1222.securityMode별 C12.22 세션",
+      "C12.22 sessions": "C12.22 세션",
+      "C12.22 bytes": "C12.22 바이트",
+      "Calling AP titles": "발신 AP 타이틀",
+      "Security modes": "보안 모드",
+      "Called AP titles": "착신 AP 타이틀",
+      "Response controls": "응답 제어",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "C12.22": "C12.22",
+      "ANSI C12.22 smart meter sessions: protocols == c1222": "Sessões de medidores inteligentes ANSI C12.22: protocols == c1222",
+      "Protocols": "Protocolos",
+      "C12.22 sessions by c1222.securityMode": "Sessões C12.22 por c1222.securityMode",
+      "C12.22 sessions": "Sessões C12.22",
+      "C12.22 bytes": "Bytes C12.22",
+      "Calling AP titles": "AP titles chamadores",
+      "Security modes": "Modos de segurança",
+      "Called AP titles": "AP titles chamados",
+      "Response controls": "Controles de resposta",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "C12.22": "C12.22",
+      "ANSI C12.22 smart meter sessions: protocols == c1222": "ANSI C12.22 智能电表会话：protocols == c1222",
+      "Protocols": "协议",
+      "C12.22 sessions by c1222.securityMode": "按 c1222.securityMode 的 C12.22 会话",
+      "C12.22 sessions": "C12.22 会话",
+      "C12.22 bytes": "C12.22 字节",
+      "Calling AP titles": "主叫 AP 标题",
+      "Security modes": "安全模式",
+      "Called AP titles": "被叫 AP 标题",
+      "Response controls": "响应控制",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "C12.22": "Cay12.22",
+      "ANSI C12.22 smart meter sessions: protocols == c1222": "ANSIway Cay12.22 artsmay etermay essionssay: otocolspray == cay1222",
+      "Protocols": "Otocolspray",
+      "C12.22 sessions by c1222.securityMode": "Cay12.22 essionssay byay cay1222.ecurityModesay",
+      "C12.22 sessions": "Cay12.22 essionssay",
+      "C12.22 bytes": "Cay12.22 esbytay",
+      "Calling AP titles": "Allingcay APway itlestay",
+      "Security modes": "Ecuritysay odesmay",
+      "Called AP titles": "Alledcay APway itlestay",
+      "Response controls": "Esponseray ontrolscay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
+  }
+}

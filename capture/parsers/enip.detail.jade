@@ -1,10 +1,11 @@
 if (session.enip)
-  div.sessionDetailMeta.bold ENIP/CIP
+  +sectionTitle("enip.title", "ENIP/CIP")
   dl.sessionDetailMeta
     +arrayList(session.enip, "command", "ENIP Command", "enip.command")
     +arrayList(session.enip, "status", "ENIP Status", "enip.status")
     +arrayList(session.enip, "service", "CIP Service", "enip.service")
     +arrayList(session.enip, "class", "CIP Class", "enip.class")
+    +arrayList(session.enip, "cipStatus", "CIP Status", "enip.cipStatus")
     +arrayList(session.enip, "vendor", "Vendor", "enip.vendor")
     +arrayList(session.enip, "product", "Product", "enip.product")
     +arrayList(session.enip, "deviceType", "Device Type", "enip.device-type")

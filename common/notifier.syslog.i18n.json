@@ -1,0 +1,245 @@
+{
+  "de": {
+    "syslog": {
+      "fields": {
+        "host": {
+          "help": "Hostname oder IP-Adresse des Syslog-Servers"
+        },
+        "port": {
+          "help": "Port des Syslog-Servers (üblicherweise 514 für UDP/TCP oder 6514 für TLS)"
+        },
+        "protocol": {
+          "help": "Transportprotokoll: udp, tcp oder tls"
+        },
+        "facility": {
+          "help": "Syslog-Facility (Standard: local0). Optionen: kern, user, mail, daemon, auth, syslog, lpr, news, uucp, cron, authpriv, ftp, local0-local7"
+        },
+        "severity": {
+          "help": "Syslog-Schweregrad (Standard: warning). Optionen: emerg, alert, crit, err, warning, notice, info, debug"
+        },
+        "tag": {
+          "help": "Syslog-App-Name / Tag (Standard: arkime)"
+        },
+        "insecure": {
+          "help": "TLS-Zertifikatsprüfung deaktivieren (nicht empfohlen)"
+        }
+      }
+    }
+  },
+  "es": {
+    "syslog": {
+      "fields": {
+        "host": {
+          "help": "Nombre de host o dirección IP del servidor syslog"
+        },
+        "port": {
+          "help": "Puerto del servidor syslog (normalmente 514 para UDP/TCP o 6514 para TLS)"
+        },
+        "protocol": {
+          "help": "Protocolo de transporte: udp, tcp o tls"
+        },
+        "facility": {
+          "help": "Facility de syslog (por defecto: local0). Opciones: kern, user, mail, daemon, auth, syslog, lpr, news, uucp, cron, authpriv, ftp, local0-local7"
+        },
+        "severity": {
+          "help": "Gravedad de syslog (por defecto: warning). Opciones: emerg, alert, crit, err, warning, notice, info, debug"
+        },
+        "tag": {
+          "help": "Nombre de aplicación / etiqueta de syslog (por defecto: arkime)"
+        },
+        "insecure": {
+          "help": "Desactivar la verificación del certificado TLS (no recomendado)"
+        }
+      }
+    }
+  },
+  "et": {
+    "syslog": {
+      "fields": {
+        "host": {
+          "help": "Syslogi serveri hostinimi või IP-aadress"
+        },
+        "port": {
+          "help": "Syslogi serveri port (tavaliselt 514 UDP/TCP või 6514 TLS-i jaoks)"
+        },
+        "protocol": {
+          "help": "Transpordiprotokoll: udp, tcp või tls"
+        },
+        "facility": {
+          "help": "Syslogi facility (vaikimisi: local0). Valikud: kern, user, mail, daemon, auth, syslog, lpr, news, uucp, cron, authpriv, ftp, local0-local7"
+        },
+        "severity": {
+          "help": "Syslogi raskusaste (vaikimisi: warning). Valikud: emerg, alert, crit, err, warning, notice, info, debug"
+        },
+        "tag": {
+          "help": "Syslogi rakenduse nimi / silt (vaikimisi: arkime)"
+        },
+        "insecure": {
+          "help": "Keela TLS-sertifikaadi kontroll (pole soovitatav)"
+        }
+      }
+    }
+  },
+  "fr": {
+    "syslog": {
+      "fields": {
+        "host": {
+          "help": "Nom d'hôte ou adresse IP du serveur syslog"
+        },
+        "port": {
+          "help": "Port du serveur syslog (généralement 514 pour UDP/TCP ou 6514 pour TLS)"
+        },
+        "protocol": {
+          "help": "Protocole de transport : udp, tcp ou tls"
+        },
+        "facility": {
+          "help": "Facility syslog (par défaut : local0). Options : kern, user, mail, daemon, auth, syslog, lpr, news, uucp, cron, authpriv, ftp, local0-local7"
+        },
+        "severity": {
+          "help": "Gravité syslog (par défaut : warning). Options : emerg, alert, crit, err, warning, notice, info, debug"
+        },
+        "tag": {
+          "help": "Nom d'application / étiquette syslog (par défaut : arkime)"
+        },
+        "insecure": {
+          "help": "Désactiver la vérification du certificat TLS (non recommandé)"
+        }
+      }
+    }
+  },
+  "ja": {
+    "syslog": {
+      "fields": {
+        "host": {
+          "help": "Syslog サーバーのホスト名または IP アドレス"
+        },
+        "port": {
+          "help": "Syslog サーバーのポート (通常は UDP/TCP が 514、TLS が 6514)"
+        },
+        "protocol": {
+          "help": "トランスポートプロトコル: udp、tcp、tls"
+        },
+        "facility": {
+          "help": "Syslog ファシリティ (デフォルト: local0)。選択肢: kern, user, mail, daemon, auth, syslog, lpr, news, uucp, cron, authpriv, ftp, local0-local7"
+        },
+        "severity": {
+          "help": "Syslog 重大度 (デフォルト: warning)。選択肢: emerg, alert, crit, err, warning, notice, info, debug"
+        },
+        "tag": {
+          "help": "Syslog のアプリ名 / タグ (デフォルト: arkime)"
+        },
+        "insecure": {
+          "help": "TLS 証明書の検証を無効にする (非推奨)"
+        }
+      }
+    }
+  },
+  "ko": {
+    "syslog": {
+      "fields": {
+        "host": {
+          "help": "Syslog 서버 호스트 이름 또는 IP 주소"
+        },
+        "port": {
+          "help": "Syslog 서버 포트 (보통 UDP/TCP는 514, TLS는 6514)"
+        },
+        "protocol": {
+          "help": "전송 프로토콜: udp, tcp 또는 tls"
+        },
+        "facility": {
+          "help": "Syslog 퍼실리티 (기본값: local0). 옵션: kern, user, mail, daemon, auth, syslog, lpr, news, uucp, cron, authpriv, ftp, local0-local7"
+        },
+        "severity": {
+          "help": "Syslog 심각도 (기본값: warning). 옵션: emerg, alert, crit, err, warning, notice, info, debug"
+        },
+        "tag": {
+          "help": "Syslog 앱 이름 / 태그 (기본값: arkime)"
+        },
+        "insecure": {
+          "help": "TLS 인증서 검증 사용 안 함 (권장하지 않음)"
+        }
+      }
+    }
+  },
+  "pt-BR": {
+    "syslog": {
+      "fields": {
+        "host": {
+          "help": "Nome de host ou endereço IP do servidor syslog"
+        },
+        "port": {
+          "help": "Porta do servidor syslog (normalmente 514 para UDP/TCP ou 6514 para TLS)"
+        },
+        "protocol": {
+          "help": "Protocolo de transporte: udp, tcp ou tls"
+        },
+        "facility": {
+          "help": "Facility do syslog (padrão: local0). Opções: kern, user, mail, daemon, auth, syslog, lpr, news, uucp, cron, authpriv, ftp, local0-local7"
+        },
+        "severity": {
+          "help": "Severidade do syslog (padrão: warning). Opções: emerg, alert, crit, err, warning, notice, info, debug"
+        },
+        "tag": {
+          "help": "Nome do aplicativo / tag do syslog (padrão: arkime)"
+        },
+        "insecure": {
+          "help": "Desativar a verificação do certificado TLS (não recomendado)"
+        }
+      }
+    }
+  },
+  "zh": {
+    "syslog": {
+      "fields": {
+        "host": {
+          "help": "Syslog 服务器主机名或 IP 地址"
+        },
+        "port": {
+          "help": "Syslog 服务器端口（UDP/TCP 通常为 514，TLS 通常为 6514）"
+        },
+        "protocol": {
+          "help": "传输协议：udp、tcp 或 tls"
+        },
+        "facility": {
+          "help": "Syslog facility（默认：local0）。选项：kern, user, mail, daemon, auth, syslog, lpr, news, uucp, cron, authpriv, ftp, local0-local7"
+        },
+        "severity": {
+          "help": "Syslog 严重性（默认：warning）。选项：emerg, alert, crit, err, warning, notice, info, debug"
+        },
+        "tag": {
+          "help": "Syslog 应用名称 / 标签（默认：arkime）"
+        },
+        "insecure": {
+          "help": "禁用 TLS 证书验证（不推荐）"
+        }
+      }
+    }
+  },
+  "x-pl": {
+    "syslog": {
+      "fields": {
+        "host": {
+          "help": "Ogsyslay erversay ostnamehay orway IPway addressway"
+        },
+        "port": {
+          "help": "Ogsyslay erversay ortpay (icallytypay 514 orfay UDPway/TCPay orway 6514 orfay TLSay)"
+        },
+        "protocol": {
+          "help": "Ansporttray otocolpray: udpway, tcpay, orway tlsay"
+        },
+        "facility": {
+          "help": "Ogsyslay acilityfay (efaultday: ocallay0). Optionsway: ernkay, userway, ailmay, aemonday, authway, ogsyslay, lpray, ewsnay, uucpway, oncray, authprivway, ftpay, ocallay0-ocallay7"
+        },
+        "severity": {
+          "help": "Ogsyslay everitysay (efaultday: arningway). Optionsway: emergway, alertway, itcray, errway, arningway, oticenay, infoway, ebugday"
+        },
+        "tag": {
+          "help": "Ogsyslay appway-amenay / agtay (efaultday: arkimeway)"
+        },
+        "insecure": {
+          "help": "Isableday TLSay ertificatecay erificationvay (otnay ecommendedray)"
+        }
+      }
+    }
+  }
+}

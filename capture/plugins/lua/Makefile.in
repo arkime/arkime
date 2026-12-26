@@ -6,8 +6,8 @@ LUA_LIBS = @LUA_LIBS@
 
 SRCS=$(wildcard *.c)
 
-../lua.so : $(SRCS) ../../arkime.h ../../hash.h ../../dll.h
-	$(CC) -pthread @SHARED_FLAGS@ -o $@ @CFLAGS@ -Wall -Wextra -D_GNU_SOURCE -std=gnu99 -fPIC $(INCLUDE_OTHER) $(LUA_CFLAGS) $(SRCS) $(LUA_LIBS)
+../lua.so : $(SRCS) molua.h ../../arkime.h ../../hash.h ../../dll.h ../../bsb.h
+	$(CC) -pthread @SHARED_FLAGS@ $(EXTRA_CFLAGS) -o $@ @CFLAGS@ -Wall -Wextra -D_GNU_SOURCE -std=gnu99 -fPIC $(INCLUDE_OTHER) $(LUA_CFLAGS) $(SRCS) $(LUA_LIBS)
 
 all:../lua.so
 

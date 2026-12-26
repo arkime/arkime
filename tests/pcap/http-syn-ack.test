@@ -38,9 +38,10 @@
      ],
      "hostCnt" : 1,
      "md5" : [
-      "38bf34783fc26180631a614a88301cab"
+      "38bf34783fc26180631a614a88301cab",
+      "4bfc10ea8aa9cd7e9bc1bb3033f1bb9b"
      ],
-     "md5Cnt" : 1,
+     "md5Cnt" : 2,
      "method" : [
       "GET"
      ],
@@ -54,6 +55,10 @@
       "http://xxxxxxx.xxxxx.xx/news/xxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
      ],
      "request-refererCnt" : 1,
+     "requestBodyLen" : [
+      0
+     ],
+     "requestBodyLenCnt" : 1,
      "requestHeader" : [
       "accept",
       "accept-encoding",
@@ -77,6 +82,10 @@
       "xx-xx,et;q=0.8,en-us;q=0.6,en;q=0.4"
      ],
      "requestHeaderValueCnt" : 4,
+     "responseBodyLen" : [
+      11905
+     ],
+     "responseBodyLenCnt" : 1,
      "responseHeader" : [
       "access-control-allow-origin",
       "cache-control",
@@ -123,9 +132,14 @@
      ],
      "serverVersionCnt" : 1,
      "sha256" : [
+      "504f4b79301e258536fc9e015e779648fb4ec671b1d2a5540bb25df0a3686415",
       "ac518a69ca82f4efbd3ea94d4d423d843582771127ef6d214c3d7a45acf7be04"
      ],
-     "sha256Cnt" : 1,
+     "sha256Cnt" : 2,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
      "statuscode" : [
       200
      ],
@@ -187,6 +201,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 12252

@@ -1,5 +1,5 @@
 if (session.arp)
-  div.sessionDetailMeta.bold ARP
+  +sectionTitle("arp.title", "ARP")
   dl.sessionDetailMeta
     +arrayList(session.arp, "opcode", "Opcode", "arp.opcode")
     +ipArrayList(session.arp, "ip", "Sender IP", "arp.ip")

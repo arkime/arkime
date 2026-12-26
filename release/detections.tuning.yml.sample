@@ -1,0 +1,75 @@
+# Copyright Andy Wick
+# SPDX-License-Identifier: Apache-2.0
+#
+# Sample detections tuning file. Copy it to /opt/arkime/etc/detections.tuning.yml,
+# or wherever detectionsTuning points, and uncomment what you want. Capture reloads
+# it when it changes, and logs a warning for an entry that matches no rule.
+#
+# Tuning turns detections off, back on, changes them, or leaves out some sessions,
+# without editing the rules files, so an upgrade or a new download of a ruleset
+# keeps your changes.
+#
+# Entries match on id, ruleset, file, name, category or severity, and for Sigma
+# rules sigma-level, sigma-status and sigma-tags. Values are case insensitive, can
+# use * and ?, or start with re: to be a regular expression.
+#
+# See https://arkime.com/detections#tuning-rules
+
+disable:
+  # The default detections in /opt/arkime/share/detections/arkime.rules.yml,
+  # uncomment one to turn it off. To turn them all off add arkime.rules.yml to
+  # disableDetections in config.ini instead.
+  # - id: arkime.cleartext-credentials    # HTTP basic, LDAP simple bind, FTP, telnet, POP3, IMAP logins
+  # - id: arkime.smb1                     # SMBv1 in use
+  # - id: arkime.exposed-remote-access    # internal hosts answering SMB, RDP, VNC, telnet or WinRM from the internet
+  # - id: arkime.smb-to-internet          # an internal host using SMB on the internet
+  # - id: arkime.remote-execution         # remote service or scheduled job creation, registry hive saves
+  # - id: arkime.auth-coercion            # PetitPotam and DFSCoerce style calls
+  # - id: arkime.cobaltstrike-cert        # the default Cobalt Strike team server certificate
+  # - id: arkime.compromised-ca           # a certificate from a CA whose private key is public
+  # - id: arkime.remote-access-service    # remote access tools and tunnel services
+  # exposed-remote-access and smb-to-internet tell internal from internet with the
+  # $internal system shortcut, your organization's own networks like HOME_NET, and
+  # private address space until an admin sets it. Set it to your networks rather
+  # than turning them off when internal hosts have public addresses.
+
+  # Every rule of a ruleset, or every rule below a severity
+  # - ruleset: et-policy
+  # - severity: info
+
+enable:
+  # Enable wins over disable, so a whole ruleset can be off with a few rules on
+  # - id: et-policy.2013028
+
+modify:
+  # Change a rule's severity, suppress, category, scope, name, session or tag.
+  # When several entries match a rule, the later ones win.
+
+  # Remote access tools are approved here, keep seeing them but as low
+  # - id: arkime.remote-access-service
+  #   set:
+  #     severity: low
+
+  # Hosts that still need SMBv1, one record a week for each pair instead of a day
+  # - id: arkime.smb1
+  #   set:
+  #     severity: low
+  #     suppress: 604800
+
+except:
+  # Don't raise a rule's detections on the sessions that match an expression, the same
+  # expressions as rules files. ip fields can use system ip shortcuts like $internal, a
+  # changed shortcut is used within 5 minutes. When several entries match a rule, any of
+  # them leaves the session out. Tags and fields the rule sets are still set.
+  #
+  # Only what is known when the detection is raised can match. The ips and ports always
+  # are, and Sigma rules are checked when the session is saved so have every field.
+
+  # Smart speakers send no user agent. Check where they connect to as well, so one doing
+  # something else is still seen
+  # - id: sigma.21e44d78-95e7-421b-a464-ffd8395659c4
+  #   expression: "ip.src == $smart-speakers && host.http == *.example.com"
+
+  # The vulnerability scanner sets off everything
+  # - id: "*"
+  #   expression: "ip.src == 192.0.2.10"

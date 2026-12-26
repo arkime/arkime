@@ -1,0 +1,23 @@
+{
+  "en": {
+    "groups": {
+      "wise": "WISE"
+    },
+    "fields": {
+      "wise.str": {
+        "name": "String",
+        "help": "A string from email.wise"
+      }
+    }
+  },
+  "de": {
+    "fields": {
+      "wise.str": {
+        "name": "Zeichenkette"
+      }
+    },
+    "strings": {
+      "file:email.title": "WISE-Test"
+    }
+  }
+}

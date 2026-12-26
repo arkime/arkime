@@ -13,7 +13,7 @@ SPDX-License-Identifier: Apache-2.0
           color="info"
           size="64"
           indeterminate />
-        <p>Rendering table...</p>
+        <p>{{ $t('cont3xt.card.renderingTable') }}</p>
       </div>
     </v-overlay>
 
@@ -26,14 +26,14 @@ SPDX-License-Identifier: Apache-2.0
           prepend-inner-icon="mdi-magnify"
           v-model="searchTerm"
           v-debounce="updateFilteredData"
-          placeholder="Search table values"
+          :placeholder="$t('cont3xt.card.searchTable')"
           clearable />
         <v-btn
           size="small"
           variant="text"
           color="secondary">
           <div class="text-none">
-            {{ `Searching ${!selectedFields.length || selectedFields.length === searchableFields.length ? 'all' : selectedFields.join(', ')} field${selectedFields.length === 1 ? '' : 's'}` }}
+            {{ !selectedFields.length || selectedFields.length === searchableFields.length ? $t('cont3xt.card.searchingAll') : $t('cont3xt.card.searchingFields', { fields: selectedFields.join(', ') }, selectedFields.length) }}
           </div>
           <v-menu
             activator="parent"
@@ -44,13 +44,13 @@ SPDX-License-Identifier: Apache-2.0
                 size="small"
                 variant="text"
                 class="justify-start"
-                text="Select All"
+                :text="$t('common.selectAll')"
                 @click.capture.stop.prevent="toggleAllFields(true)" />
               <v-btn
                 size="small"
                 variant="text"
                 class="justify-start"
-                text="Unselect All"
+                :text="$t('cont3xt.card.unselectAll')"
                 @click.capture.stop.prevent="toggleAllFields(false)" />
               <hr class="my-1">
               <v-checkbox
@@ -66,11 +66,11 @@ SPDX-License-Identifier: Apache-2.0
       </div>
     </div> <!-- /search -->
     <!-- data -->
-    <table class="table table-sm table-striped cont3xt-table small border-sm w-100">
+    <table class="arkime-table arkime-table--xs cont3xt-table text-caption w-100">
       <tbody>
         <tr>
           <th
-            class="text-left"
+            class="text-start"
             @click="sortBy(field, true)"
             v-for="field in fields"
             :key="`${field.label}-header`"
@@ -78,11 +78,11 @@ SPDX-License-Identifier: Apache-2.0
             {{ field.label }}
             <template v-if="isSortable(field)">
               <v-icon
-                icon="mdi-arrow-down"
+                icon="mdi-chevron-down"
                 :data-testid="`sort-desc-${field.label}`"
                 v-if="sortField === field.label && desc" />
               <v-icon
-                icon="mdi-arrow-up"
+                icon="mdi-chevron-up"
                 :data-testid="`sort-asc-${field.label}`"
                 v-else-if="sortField === field.label && !desc" />
             </template>
@@ -114,7 +114,7 @@ SPDX-License-Identifier: Apache-2.0
                 variant="text"
                 color="primary"
                 :disabled="tableLen <= size">
-                show less...
+                {{ $t('cont3xt.card.showLess') }}
               </v-btn>
               <v-btn
                 @click="showAll"
@@ -122,9 +122,9 @@ SPDX-License-Identifier: Apache-2.0
                 variant="text"
                 color="primary"
                 :disabled="tableLen >= filteredData.length">
-                show ALL
+                {{ $t('cont3xt.card.showAll') }}
                 <span v-if="filteredData.length > 2000">
-                  (careful)
+                  {{ $t('cont3xt.card.careful') }}
                 </span>
               </v-btn>
               <v-btn
@@ -133,7 +133,7 @@ SPDX-License-Identifier: Apache-2.0
                 variant="text"
                 color="primary"
                 :disabled="tableLen >= filteredData.length">
-                show more...
+                {{ $t('cont3xt.card.showMore') }}
               </v-btn>
             </div>
           </td>
@@ -404,7 +404,7 @@ export default {
 }
 
 .cont3xt-table th, .cont3xt-table td {
-  border: 1px solid rgb(var(--v-theme-cont3xt-table-border));
+  border: 1px solid rgb(var(--v-theme-surface-card-border));
   padding: 0.1rem 0.25rem;
   vertical-align: top;
 }

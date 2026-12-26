@@ -1,4 +1,4 @@
 if (session.sctp)
-  div.sessionDetailMeta.bold SCTP
+  +sectionTitle("sctp.title", "SCTP")
   dl.sessionDetailMeta
     +arrayList(session.sctp, "protoId", "Protocol Id", "sctp.protoId")

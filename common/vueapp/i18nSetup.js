@@ -5,6 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 import { createI18n } from 'vue-i18n';
 import { fetchWrapper } from '@common/fetchWrapper.js';
+import { setFiltersTranslator } from '@common/vueFilters.js';
 
 /**
  * Dynamically load all locale files from the backend API
@@ -46,6 +47,20 @@ async function loadLocales(apiUrl) {
   return messages;
 }
 
+// The app's i18n instance, for code outside a component (services, stores)
+let activeI18n;
+
+/**
+ * Translate a key in the page's language from code that has no component,
+ * like a service. Returns the key itself before the app's i18n is created.
+ * @param {string} key - The locale key
+ * @param {Object} [params] - The values for the message's {placeholders}
+ * @returns {string} The translated message
+ */
+export function globalT (key, params) {
+  return activeI18n ? activeI18n.global.t(key, params || {}) : key;
+}
+
 /**
  * Create and configure an i18n instance with dynamically loaded locales
  * @param {string} apiUrl - The API URL to fetch locales from
@@ -63,6 +78,7 @@ export async function createI18nInstance(apiUrl) {
     // Params are NOT escaped: escapeParameterHtml is ignored with legacy:false, and
     // escapeParameter would double escape every {{ $t() }}. Any user data passed to a
     // $t() rendered with v-html (the ...Html keys) must go through escapeHtml() first.
+    warnHtmlMessage: false, // allow hardcoded HTML in *Html-suffixed message keys (e.g. expressionTipHtml)
     messages: {
       en: { loading: 'Loading...' } // temporary placeholder
     }
@@ -89,5 +105,7 @@ export async function createI18nInstance(apiUrl) {
     // Continue with default configuration if locale loading fails
   }
 
+  activeI18n = i18n;
+  setFiltersTranslator(globalT);
   return i18n;
 }
