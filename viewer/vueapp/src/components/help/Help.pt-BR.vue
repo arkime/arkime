@@ -1625,6 +1625,10 @@ SPDX-License-Identifier: Apache-2.0
           Um <code>dbAdmin</code> pode encerrar uma consulta, otimizar ou excluir (com privilégios de remoção de dados) uma partição e executar vacuum em uma tabela.
         </p>
         <p>
+          As abas Consultas AS e Consultas CH podem mostrar as consultas em execução, ou as últimas 100 ou as 25 mais lentas que este viewer concluiu desde que iniciou.
+          Somente um <code>dbAdmin</code> vê o texto e os erros das consultas.
+        </p>
+        <p>
           Quando o banco de dados do cluster ou o de usuários é SQLite, a aba SQLite mostra o tamanho de cada arquivo, o espaço livre no disco dele e
           as linhas e o tamanho de cada tabela. As tabelas são contadas no máximo uma vez por minuto, com menos frequência em um banco de dados grande.
         </p>

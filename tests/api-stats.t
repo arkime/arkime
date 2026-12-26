@@ -1,4 +1,4 @@
-use Test::More tests => 213;
+use Test::More tests => 231;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -374,9 +374,30 @@ SKIP: {
     cmp_ok (@{$recovery->{data}}, "==", 0, "recovery array size");
 
 }
+# The recent and slowest finished queries of a sessions db, 9 tests
+sub testQueryLog {
+    my ($name) = @_;
+    viewerGet("/sessions.json?date=-1&expression=" . uri_escape("port==54321"));
+    my $log = viewerGet("/api/db/sessions/queries?show=recent&sortField=time&filter=54321");
+    cmp_ok (scalar @{$log->{data}}, ">", 0, "$name recent queries has the search");
+    is ($log->{data}->[0]->{state}, "finished", "$name recent queries state");
+    cmp_ok ($log->{data}->[0]->{time}, ">", (time() - 60) * 1000, "$name recent queries time");
+    cmp_ok ($log->{recordsTotal}, "<=", 100, "$name recent queries limit");
+
+    $log = viewerGet("/api/db/sessions/queries?show=slowest");
+    cmp_ok ($log->{recordsTotal}, "<=", 25, "$name slowest queries limit");
+    cmp_ok ($log->{data}->[0]->{elapsed}, ">=", $log->{data}->[-1]->{elapsed}, "$name slowest queries sorted");
+
+    $log = viewerGet("/api/db/sessions/queries?show=recent&arkimeRegressionUser=test1");
+    ok (!grep({ exists $_->{query} || exists $_->{error} } @{$log->{data}}), "$name recent queries text only for a dbAdmin");
+    $log = viewerGet("/api/db/sessions/queries?show=recent&filter=54321&arkimeRegressionUser=test1");
+    is ($log->{recordsFiltered}, 0, "$name recent queries text can't be filtered on without dbAdmin");
+
+    is (ref viewerGetToken("/api/user/config/${name}QueriesSlowest", $token)->{tableState}, "HASH", "$name slowest queries table state");
+}
 # db queries, the running queries of a sessions db that isn't OpenSearch/Elasticsearch
 SKIP: {
-    skip "the db queries apis need ClickHouse sessions", 15 if !$ArkimeTest::sessionsDbCH;
+    skip "the db queries apis need ClickHouse sessions", 24 if !$ArkimeTest::sessionsDbCH;
     my $dbq = viewerGet("/api/db/sessions/queries");
     is (ref $dbq->{data}, "ARRAY", "db queries data");
     cmp_ok ($dbq->{recordsTotal}, ">=", $dbq->{recordsFiltered}, "db queries recordsTotal");
@@ -405,19 +426,23 @@ SKIP: {
     is (viewerPostToken("/api/db/sessions/tables/$badId/vacuum", "", $token)->{success}, 0, "ch partitions has no vacuum");
     is (viewerPostToken("/api/db/sessions/tables/$badId/drop", "", $token)->{text}, "Unknown db or action", "ch partitions only drop with DELETE");
 
+    testQueryLog("ch");
+
     # each db tab saves its own table state
     is (ref viewerGetToken("/api/user/config/chPartitions", $token)->{tableState}, "HASH", "ch partitions table state");
     is (viewerGetToken("/api/user/config/dbTables", $token)->{i18n}, "api.users.unsupportedPage", "no table state shared by the db tabs");
 }
 # the same apis with sessions in arkstore, and its stats
 SKIP: {
-    skip "the arkstore admin apis need arkstore sessions", 27 if $ArkimeTest::sessionsDbUrl !~ m{^arkstore://};
+    skip "the arkstore admin apis need arkstore sessions", 36 if $ArkimeTest::sessionsDbUrl !~ m{^arkstore://};
     my $dbq = viewerGet("/api/db/sessions/queries");
     is (ref $dbq->{data}, "ARRAY", "arkstore queries data");
     is (viewerPostToken("/api/db/sessions/queries/nosuchquery/kill", "", $token)->{i18n}, "api.stats.queryNotFound", "arkstore queries kill unknown query");
     is (viewerPostToken("/api/db/sessions/queries/1/kill?arkimeRegressionUser=test1", "", $test1Token)->{i18n}, "api.viewer.noPermission", "arkstore queries kill needs dbAdmin");
     my $cancel = viewerPostToken("/api/estasks/nosuchcancel/cancelwith", "", $token);
     unlike ($cancel->{text} // "", qr/No OpenSearch/, "cancel reaches arkstore");
+
+    testQueryLog("as");
 
     my $indices = viewerGet("/api/db/sessions/tables?sortField=bytes&desc=true");
     my @data = @{$indices->{data}};

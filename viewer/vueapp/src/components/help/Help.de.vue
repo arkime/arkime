@@ -1625,6 +1625,10 @@ SPDX-License-Identifier: Apache-2.0
           Ein <code>dbAdmin</code> kann eine Abfrage abbrechen, eine Partition optimieren oder löschen (mit der Berechtigung zur Datenentfernung) und für eine Tabelle ein Vacuum ausführen.
         </p>
         <p>
+          Die Registerkarten „AS-Abfragen“ und „CH-Abfragen“ können die laufenden Abfragen zeigen oder die letzten 100 bzw. die 25 langsamsten Abfragen, die dieser Viewer seit seinem Start abgeschlossen hat.
+          Nur ein <code>dbAdmin</code> sieht den Text und die Fehler der Abfragen.
+        </p>
+        <p>
           Wenn die Cluster- oder Benutzerdatenbank SQLite ist, zeigt die Registerkarte „SQLite“ die Größe jeder Datei, den freien Platz auf ihrer Festplatte sowie
           Zeilen und Größe jeder Tabelle. Die Tabellen werden höchstens einmal pro Minute gezählt, bei einer großen Datenbank seltener.
         </p>

@@ -12,6 +12,7 @@ const fs = require('fs');
 const net = require('net');
 const path = require('path');
 const { LRUCache } = require('lru-cache');
+const QueryLog = require('./queryLog');
 
 const SEARCH_SLOTS = 2;
 const SEARCH_QUEUE = 100; // from everyone
@@ -704,6 +705,7 @@ class ArkimeDb {
   }
 
   static SearchSlots = SearchSlots;
+  static QueryLog = QueryLog;
   static #users = new AsyncLocalStorage();
 
   /**

@@ -861,6 +861,7 @@ Db.adminDbs = () => {
       name: label,
       tab: typeof impl.adminQueries === 'function' ? tab : undefined,
       fields: impl.adminFields,
+      logFields: impl.adminLogFields,
       statsTab: typeof impl.adminStats === 'function' ? tab.replace(/Queries$/, 'Stats') : undefined,
       tablesTab: tablesName ? tab.replace(/Queries$/, tablesName) : undefined,
       tablesName,

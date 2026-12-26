@@ -307,7 +307,7 @@ class UserAPIs {
     default: {
       // Each non OpenSearch/Elasticsearch db tab has its own columns
       const page = req.params.page;
-      if (Db.adminDbs().some(d => d.tab === page || d.tablesTab === page)) {
+      if (Db.adminDbs().some(d => d.tab === page || d.tablesTab === page || (d.logFields && [`${d.tab}Recent`, `${d.tab}Slowest`].includes(page)))) {
         const tableState = UserAPIs.findUserState(`${page}Cols`, req.user);
         const columnWidths = UserAPIs.findUserState(`${page}ColWidths`, req.user);
         return res.send({ tableState, columnWidths });

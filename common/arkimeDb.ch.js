@@ -16,6 +16,7 @@ const async = require('async');
 const ArkimeUtil = require('./arkimeUtil');
 const ArkimeConfig = require('./arkimeConfig');
 const EsQuery = require('./esQuery');
+const QueryLog = require('./queryLog');
 
 // Materialized typed columns (vs. JSON path subcolumns of `fields`).
 // Map field name -> { col: <SQL identifier>, type: 'String'|'DateTime64' }.
@@ -453,6 +454,8 @@ class DbCHImpl {
     const dbUrl = info.sessionsDbUrl;
     if (!dbUrl) { throw new Error('CH backend: sessionsDbUrl is required'); }
     this.fieldsMap = () => info.fieldsMap?.() || {};
+    this.requestUser = () => info.requestUser?.();
+    this.queryLog = new QueryLog();
     // capture reads the same clickhouse settings from the config
     info = { ...info };
     for (const opt of ['clickhouseUser', 'clickhousePassword', 'clickhouseDatabase', 'clickhouseSessionsTable']) {
@@ -515,7 +518,7 @@ class DbCHImpl {
 
   // The oldest supported LTS, lightweight UPDATEs need 25.8 and only 26.x is tested
   async checkVersion () {
-    const res = await this.query('SELECT version() AS v');
+    const res = await this.query('SELECT version() AS v', { log: false });
     const version = String(res?.data?.[0]?.v ?? '');
     const m = version.match(/^(\d+)\.(\d+)/);
     if (m && (+m[1] < 26 || (+m[1] === 26 && +m[2] < 3))) {
@@ -566,7 +569,32 @@ class DbCHImpl {
     }
   }
 
+  // log: false keeps the Stats page's own queries out of the ones it shows
   async query (sql, opts = {}) {
+    const tag = opts.cancelId ?? queryTag.getStore();
+    const id = `${QUERY_ID_PREFIX}${tag ? encodeURIComponent(tag) : ''}::${cryptoLib.randomUUID()}`;
+    opts = { ...opts, queryId: id };
+    if (opts.log === false) { return this.timedQuery(sql, opts); }
+
+    const user = this.requestUser() ?? (tag ? ArkimeUtil.splitRemain(String(tag), '::', 1)[0] : '');
+    const entry = { id, user, time: Date.now(), state: 'finished' };
+    const t0 = performance.now();
+    try {
+      const result = await this.timedQuery(sql, opts);
+      entry.rowsRead = result?.statistics?.rows_read;
+      entry.bytesRead = result?.statistics?.bytes_read;
+      return result;
+    } catch (err) {
+      entry.state = err.message.includes('QUERY_WAS_CANCELLED') ? 'cancelled' : 'failed';
+      entry.error = err.message;
+      throw err;
+    } finally {
+      // the rows of an insert aren't part of its statement
+      this.queryLog.add({ ...entry, elapsed: (performance.now() - t0) / 1000, query: opts.raw ? sql.slice(0, sql.indexOf('\n')) : sql });
+    }
+  }
+
+  async timedQuery (sql, opts) {
     if (ArkimeConfig.debug >= 1) { console.log('CH SQL:', sql); }
     // Opt-in per-query timing: ARKIME_CH_TIMING=<file> appends "<ms>\t<sql prefix>"
     if (process.env.ARKIME_CH_TIMING) {
@@ -595,8 +623,7 @@ class DbCHImpl {
     // metric values and field values match the ES response shape
     reqUrl.searchParams.set('output_format_json_quote_64bit_integers', '0');
     if (opts.mutationsSync) { reqUrl.searchParams.set('mutations_sync', '1'); }
-    const tag = opts.cancelId ?? queryTag.getStore();
-    reqUrl.searchParams.set('query_id', `${QUERY_ID_PREFIX}${tag ? encodeURIComponent(tag) : ''}::${cryptoLib.randomUUID()}`);
+    reqUrl.searchParams.set('query_id', opts.queryId);
 
     const body = opts.raw || opts.text ? sql : (opts.format === 'TabSeparated' ? sql : `${sql}\nFORMAT JSON`);
     // ClickHouse only parses max_query_size bytes of a statement, a long value list (ip == [1000 ips])
@@ -2034,7 +2061,7 @@ class DbCHImpl {
   get adminName () { return 'CH'; }
   get dbName () { return 'ClickHouse'; }
   async serverVersion () {
-    const res = await this.query('SELECT version() AS v');
+    const res = await this.query('SELECT version() AS v', { log: false });
     return String(res?.data?.[0]?.v ?? '');
   }
   get adminFields () { return ['user', 'elapsed', 'rowsRead', 'bytesRead', 'memory', 'query', 'dbUser', 'cancelled', 'id']; }
@@ -2042,14 +2069,14 @@ class DbCHImpl {
   // Kill every running query of the search with this <userId>::<cancelId>, true when there were any
   async cancelByOpaqueId (cancelId) {
     const prefix = `${QUERY_ID_PREFIX}${encodeURIComponent(cancelId)}::`;
-    const result = await this.query(`KILL QUERY WHERE startsWith(query_id, ${sqlLiteral(prefix)}) ASYNC`);
+    const result = await this.query(`KILL QUERY WHERE startsWith(query_id, ${sqlLiteral(prefix)}) ASYNC`, { log: false });
     return (result.data?.length ?? 0) > 0;
   }
 
   // Every query running on the server, ours with the Arkime user that started it
   async adminQueries () {
     const result = await this.query(`SELECT query_id, user, elapsed, read_rows, read_bytes, memory_usage, is_cancelled, substring(query, 1, 2000) AS query
-      FROM system.processes WHERE query_id != queryID()`);
+      FROM system.processes WHERE query_id != queryID()`, { log: false });
     return (result.data || []).map((row) => {
       let user = '';
       if (row.query_id.startsWith(QUERY_ID_PREFIX)) {
@@ -2070,8 +2097,12 @@ class DbCHImpl {
     });
   }
 
+  // This viewer's finished queries, elapsed includes waiting for the answer
+  get adminLogFields () { return ['time', 'user', 'state', 'elapsed', 'rowsRead', 'bytesRead', 'query', 'error', 'id']; }
+  adminQueryLog (which) { return this.queryLog.list(which); }
+
   async adminKillQuery (id) {
-    const result = await this.query(`KILL QUERY WHERE query_id = ${sqlLiteral(id)} ASYNC`);
+    const result = await this.query(`KILL QUERY WHERE query_id = ${sqlLiteral(id)} ASYNC`, { log: false });
     return (result.data?.length ?? 0) > 0;
   }
 
@@ -2095,7 +2126,7 @@ class DbCHImpl {
           data_compressed_bytes, data_uncompressed_bytes, secondary_indices_compressed_bytes,
           primary_key_bytes_in_memory_allocated, index_granularity_bytes_in_memory_allocated, min_time, max_time, modification_time
         FROM system.parts WHERE active AND lower(database) NOT IN ('system', 'information_schema'))
-      GROUP BY database, table, pid`);
+      GROUP BY database, table, pid`, { log: false });
     return (result.data || []).map(row => ({
       id: JSON.stringify([row.database, row.table, row.pid]),
       table: `${row.database}.${row.table}`,
@@ -2123,7 +2154,7 @@ class DbCHImpl {
     try { [database, table, pid] = JSON.parse(id); } catch (err) { return false; }
     if (![database, table, pid].every(v => typeof v === 'string')) { return false; }
     const found = await this.query(`SELECT 1 FROM system.parts WHERE active AND database = ${sqlLiteral(database)} AND table = ${sqlLiteral(table)}
-      AND (partition_id = ${sqlLiteral(pid)} OR (startsWith(partition_id, 'patch-') AND substring(partition_id, 40) = ${sqlLiteral(pid)})) LIMIT 1`);
+      AND (partition_id = ${sqlLiteral(pid)} OR (startsWith(partition_id, 'patch-') AND substring(partition_id, 40) = ${sqlLiteral(pid)})) LIMIT 1`, { log: false });
     if (!found.data?.length) { return false; }
     const target = `${quoteIdent(database)}.${quoteIdent(table)}`;
     if (action === 'optimize') {

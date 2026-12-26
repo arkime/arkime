@@ -47,7 +47,7 @@ function closeDir (h) {
 }
 
 exports.registerDb = (api) => {
-  const ArkstoreSessions = require('./arkstore.sessions.js').defineSessions({ arkstore, openDir, closeDir, ArkimeConfig: api.ArkimeConfig });
+  const ArkstoreSessions = require('./arkstore.sessions.js').defineSessions({ arkstore, openDir, closeDir, ArkimeConfig: api.ArkimeConfig, QueryLog: api.ArkimeDb.QueryLog });
   api.registerSessionsScheme('arkstore', ArkstoreSessions);
 };
 

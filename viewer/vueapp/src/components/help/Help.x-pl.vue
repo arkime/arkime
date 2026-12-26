@@ -1625,6 +1625,10 @@ SPDX-License-Identifier: Apache-2.0
           A <code>dbAdmin</code> ancay illkay a ueryqay, optimizeway orway opdray (ithway ataday emovalray ivilegespray) a artitionpay, andway acuumvay a abletay.
         </p>
         <p>
+          Ethay AS Ueriesqay andway CH Ueriesqay abstay ancay owshay ethay unningray ueriesqay, orway ethay astlay 100 orway 25 owestslay ueriesqay isthay iewervay inishedfay incesay itway artedstay.
+          Onlyway a <code>dbAdmin</code> eessay ethay exttay andway errorsway ofway ethay ueriesqay.
+        </p>
+        <p>
           Enwhay ethay usterclay orway usersway atabaseday isway Itesqlay, ethay Itesqlay abtay owsshay ethay izesay ofway eachway ilefay, ethay acespay eftlay onway itsway iskday, andway ethay
           owsray andway izesay ofway eachway abletay. Ethay ablestay areway ountedcay atway ostmay onceway a inutemay, esslay oftenway orfay a igbay atabaseday.
         </p>
