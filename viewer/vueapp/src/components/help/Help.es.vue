@@ -1625,6 +1625,10 @@ SPDX-License-Identifier: Apache-2.0
           Un <code>dbAdmin</code> puede detener una consulta, optimizar o eliminar (con privilegios de eliminación de datos) una partición, y aplicar vacuum a una tabla.
         </p>
         <p>
+          Las pestañas Consultas de AS y Consultas de CH pueden mostrar las consultas en ejecución, o las últimas 100 o las 25 más lentas que este visor ha terminado desde que se inició.
+          Solo un <code>dbAdmin</code> ve el texto y los errores de las consultas.
+        </p>
+        <p>
           Cuando la base de datos del clúster o la de usuarios es SQLite, la pestaña SQLite muestra el tamaño de cada archivo, el espacio libre en su disco y
           las filas y el tamaño de cada tabla. Las tablas se cuentan como máximo una vez por minuto, con menos frecuencia si la base de datos es grande.
         </p>

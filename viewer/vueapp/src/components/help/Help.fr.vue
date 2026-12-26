@@ -1625,6 +1625,10 @@ SPDX-License-Identifier: Apache-2.0
           Un <code>dbAdmin</code> peut arrêter une requête, optimiser ou supprimer (avec les privilèges de suppression de données) une partition, et lancer un vacuum sur une table.
         </p>
         <p>
+          Les onglets Requêtes AS et Requêtes CH peuvent afficher les requêtes en cours, ou les 100 dernières ou les 25 plus lentes terminées par ce viewer depuis son démarrage.
+          Seul un <code>dbAdmin</code> voit le texte et les erreurs des requêtes.
+        </p>
+        <p>
           Lorsque la base de données du cluster ou des utilisateurs est SQLite, l'onglet SQLite affiche la taille de chaque fichier, l'espace restant sur son disque ainsi que
           le nombre de lignes et la taille de chaque table. Les tables sont comptées au plus une fois par minute, moins souvent pour une grande base de données.
         </p>

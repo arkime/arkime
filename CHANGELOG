@@ -85,6 +85,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4634 uploadCommand=true allows uploads using a default capture command and uploadCommand=false disables them, any other value is still the command to run
   - #4638 With a SQLite dbUrl or usersDbUrl, the Stats page has a SQLite tab: disk, file size, and each table's rows and size
   - #4643 The packets of a session uncompress deflate and zstd HTTP bodies too, name HTTP bodies by their Content-Disposition header, and show attachments sent with SMTP BDAT
+  - #4644 The Stats page's AS Queries and CH Queries tabs can also show the last 100 and the 25 slowest queries the viewer finished since it started, with who ran them, how long they took and any error
 ## Multies
   - #4627 Fix a request multies doesn't support never being answered, which held the viewer's connection open and kept it from shutting down for 20 seconds, it gets a 404 now
   - #4627 Fix the names of a cluster's OpenSearch/Elasticsearch nodes not being saved through multies, and the viewer logging an unhandled rejection when they can't be

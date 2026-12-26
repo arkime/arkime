@@ -1625,6 +1625,10 @@ SPDX-License-Identifier: Apache-2.0
           <code>dbAdmin</code> saab päringu katkestada, partitsiooni optimeerida või kustutada (andmete eemaldamise õigusega) ning tabelit vaakumida.
         </p>
         <p>
+          Vahekaardid „AS päringud“ ja „CH päringud“ saavad näidata töötavaid päringuid või viimast 100 või 25 aeglaseimat päringut, mille see vaatur on pärast käivitumist lõpetanud.
+          Ainult <code>dbAdmin</code> näeb päringute teksti ja vigu.
+        </p>
+        <p>
           Kui klastri või kasutajate andmebaas on SQLite, näitab vahekaart „SQLite“ iga faili suurust, selle ketta vaba ruumi ning
           iga tabeli ridu ja suurust. Tabeleid loendatakse kõige rohkem kord minutis, suure andmebaasi puhul harvemini.
         </p>

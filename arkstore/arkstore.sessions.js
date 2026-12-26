@@ -65,7 +65,7 @@ const CACHE_SHARES = {
   setFilterCache: 1 / 16 // each segment's matching rows for a recent query, a dashboard's widgets share its filter
 };
 
-function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
+function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig, QueryLog }) {
   // Searches run on arkstore's own threads, as many at once as arkstoreSearchThreads (default all but two cores). A
   // cancelled one still queued stops as soon as it starts.
   const searchThreads = Math.max(1, parseInt(ArkimeConfig?.get('arkstoreSearchThreads', 0)) || Math.max(2, os.cpus().length - 2));
@@ -88,6 +88,11 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
   // segments are merged before anyone reads them. 0 reads the latest on every search.
   const refreshSec = parseFloat(ArkimeConfig?.get('arkstoreRefreshInterval', 60));
   const refreshMs = Number.isFinite(refreshSec) && refreshSec >= 0 ? refreshSec * 1000 : 60000;
+
+  // The indices can be thousands of names, only how many is shown
+  function queryText (req) {
+    return JSON.stringify({ ...req, indices: undefined });
+  }
 
   function cancelledError () {
     return Object.assign(new Error('arkstore sessions: search cancelled'), { statusCode: 499 });
@@ -134,6 +139,7 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
     #requestUser;
     #searches = new Map();   // id -> the searches running or waiting for a thread, for cancelling and the Stats page
     #searchId = 0;
+    #queryLog = QueryLog ? new QueryLog() : undefined;
     #searchTotals = { since: Date.now(), finished: 0, failed: 0, cancelled: 0, totalMs: 0, maxMs: 0 };
     // esProxy's tee writes: buffered by the library like capture's arkstore.so, a segment every flushMs or flushDocs
     // sessions, the small segments merged every mergeMs, the library calls one at a time
@@ -182,10 +188,11 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
     #isIp (field) { return this.#type(field) === 'ip' || field === 'ip' || /\.ip$/.test(field) || /Ip$/.test(field); }
 
     // The library's answer, an { error, status } one thrown like the ES client throws
-    async #call (fn, req, flag) {
+    async #call (fn, req, flag, info) {
       const t = Date.now();
       const text = await (flag ? fn(this.#db, JSON.stringify(req), flag) : fn(this.#db, JSON.stringify(req)));
       if (process.env.ARKSTORE_DEBUG) { console.log('ARKSTORE', Date.now() - t, 'ms', text.length, 'bytes', JSON.stringify(req).slice(0, +process.env.ARKSTORE_DEBUG > 1 ? 1e6 : 3000)); }
+      if (info) { info.responseBytes = Buffer.byteLength(text); }
       const out = JSON.parse(text);
       if (out?.error) {
         const err = new Error(`arkstore sessions: ${out.error.reason ?? out.error.type}`);
@@ -206,22 +213,28 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
       signal?.addEventListener('abort', cancel, { once: true });
       const id = String(++this.#searchId);
       const t0 = performance.now();
-      this.#searches.set(id, { cancelId: options?.cancelId, user: this.#requestUser(), flag, req, t0 });
+      // a cancelId is <userId>::<id>, all there is to go by without auth
+      const user = this.#requestUser() ?? options?.cancelId?.split('::')[0] ?? '';
+      this.#searches.set(id, { cancelId: options?.cancelId, user, flag, req, t0 });
+      const entry = { id, user, time: Date.now(), state: 'finished', indices: req.indices.length };
       const totals = this.#searchTotals;
       try {
-        const result = await this.#call(arkstore().search, req, flag);
+        const result = await this.#call(arkstore().search, req, flag, entry);
         const ms = performance.now() - t0;
         totals.finished++;
         totals.totalMs += ms;
         totals.maxMs = Math.max(totals.maxMs, ms);
         return result;
       } catch (err) {
-        totals[flag[0] ? 'cancelled' : 'failed']++;
+        entry.state = flag[0] ? 'cancelled' : 'failed';
+        entry.error = err.message;
+        totals[entry.state]++;
         throw err;
       } finally {
         if (process.env.ARKSTORE_TRACE) { console.log('ARKSTORE_TRACE', Math.round(performance.now() - t0), 'ms', JSON.stringify({ ...req, indices: req.indices?.length })); }
         signal?.removeEventListener('abort', cancel);
         this.#searches.delete(id);
+        this.#queryLog?.add({ ...entry, elapsed: (performance.now() - t0) / 1000, query: queryText(req) });
       }
     }
 
@@ -246,15 +259,17 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig }) {
       const now = performance.now();
       return [...this.#searches].map(([id, s]) => ({
         id,
-        // a cancelId is <userId>::<id>, all there is to go by without auth
-        user: s.user ?? s.cancelId?.split('::')[0] ?? '',
+        user: s.user,
         state: s.flag[1] ? 'running' : 'queued',
         elapsed: (now - s.t0) / 1000,
         indices: s.req.indices.length,
         cancelled: !!s.flag[0],
-        query: JSON.stringify({ ...s.req, indices: undefined }).slice(0, 2000)
+        query: queryText(s.req).slice(0, 2000)
       }));
     }
+
+    get adminLogFields () { return ['time', 'user', 'state', 'elapsed', 'indices', 'responseBytes', 'query', 'error', 'id']; }
+    adminQueryLog (which) { return this.#queryLog?.list(which) ?? []; }
 
     async adminKillQuery (id) {
       const search = this.#searches.get(id);
