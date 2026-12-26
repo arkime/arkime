@@ -154,20 +154,87 @@ LOCAL void sctp_add_data(ArkimeSCTP_t *sctp, uint32_t tsn, int which, BSB *const
 #endif
 }
 /******************************************************************************/
-/* Send the data to the right parser */
+// Limit the parser state one session can create
+#define SCTP_MAX_STREAMS 1024
+
+LOCAL ArkimeSctpStream_t *sctp_get_stream(ArkimeSession_t *session, uint16_t id)
+{
+    if (!session->sctpData.streams)
+        session->sctpData.streams = g_ptr_array_new();
+
+    GPtrArray *streams = session->sctpData.streams;
+    for (guint i = 0; i < streams->len; i++) {
+        ArkimeSctpStream_t *stream = g_ptr_array_index(streams, i);
+        if (stream->id == id)
+            return stream;
+    }
+
+    if (streams->len >= SCTP_MAX_STREAMS)
+        return NULL;
+
+    ArkimeSctpStream_t *stream = ARKIME_TYPE_ALLOC0(ArkimeSctpStream_t);
+    stream->id = id;
+    g_ptr_array_add(streams, stream);
+    return stream;
+}
+/******************************************************************************/
+/* Exchange the session's parsers with the stream's, call again to put them back */
+LOCAL void sctp_swap_parsers(ArkimeSession_t *session, ArkimeSctpStream_t *stream)
+{
+    ArkimeParserInfo_t *parserInfo = session->parserInfo;
+    const uint8_t       parserLen = session->parserLen;
+    const uint8_t       parserNum = session->parserNum;
+
+    session->parserInfo = stream->parserInfo;
+    session->parserLen = stream->parserLen;
+    session->parserNum = stream->parserNum;
+
+    stream->parserInfo = parserInfo;
+    stream->parserLen = parserLen;
+    stream->parserNum = parserNum;
+}
+/******************************************************************************/
+LOCAL void sctp_save_streams(ArkimeSession_t *session, int final)
+{
+    GPtrArray *streams = session->sctpData.streams;
+
+    for (guint s = 0; streams && s < streams->len; s++) {
+        ArkimeSctpStream_t *stream = g_ptr_array_index(streams, s);
+        sctp_swap_parsers(session, stream);
+        for (int i = 0; i < session->parserNum; i++) {
+            if (session->parserInfo[i].parserSaveFunc)
+                session->parserInfo[i].parserSaveFunc(session, session->parserInfo[i].uw, final);
+        }
+        sctp_swap_parsers(session, stream);
+    }
+}
+/******************************************************************************/
+/* Send the data to the session's parsers and then to the stream's */
 LOCAL void sctp_send_data(ArkimeSession_t *const session, const uint8_t *data, int len, uint32_t protoId, int which)
 {
     int dir = ARKIME_WHICH_GET_DIR(which);
-    // TODO dev7: multiplexed SCTP streams need per-stream sessions. For now flatten
-    // the packed stream id to direction so parsers don't OOB their [2] arrays.
     if (session->firstBytesLen[dir] == 0) {
         session->firstBytesLen[dir] = MIN(8, len);
         memcpy(session->firstBytes[dir], data, session->firstBytesLen[dir]);
-        arkime_parsers_classify_sctp(session, protoId, data, len, dir);
-        arkime_field_int_add(protoIdField, session, (int)protoId);
+    }
+    arkime_field_int_add(protoIdField, session, (int)protoId);
+
+    // Parsers get just the direction, they use it to index [2] arrays
+    arkime_packet_process_data(session, data, len, dir);
+
+    ArkimeSctpStream_t *stream = sctp_get_stream(session, ARKIME_WHICH_GET_ID(which));
+    if (!stream) {
+        arkime_session_add_tag(session, "sctp:too-many-streams");
+        return;
     }
 
+    sctp_swap_parsers(session, stream);
+    if ((stream->classified & (1 << dir)) == 0) {
+        stream->classified |= (1 << dir);
+        arkime_parsers_classify_sctp(session, protoId, data, len, dir);
+    }
     arkime_packet_process_data(session, data, len, dir);
+    sctp_swap_parsers(session, stream);
 }
 
 /******************************************************************************/
@@ -491,10 +558,39 @@ LOCAL void sctp_session_free(ArkimeSession_t *session)
         ARKIME_SIZE_FREE("sctp data", sd->data);
         ARKIME_TYPE_FREE(ArkimeSctpData_t, sd);
     }
+
+    GPtrArray *streams = session->sctpData.streams;
+    if (!streams)
+        return;
+
+    // The final save of the session's own parsers is right after this
+    sctp_save_streams(session, TRUE);
+
+    for (guint s = 0; s < streams->len; s++) {
+        ArkimeSctpStream_t *stream = g_ptr_array_index(streams, s);
+        for (int i = 0; i < stream->parserNum; i++) {
+            if (stream->parserInfo[i].parserFreeFunc)
+                stream->parserInfo[i].parserFreeFunc(session, stream->parserInfo[i].uw);
+        }
+        if (stream->parserInfo)
+            ARKIME_SIZE_FREE("parserInfo", stream->parserInfo);
+        ARKIME_TYPE_FREE(ArkimeSctpStream_t, stream);
+    }
+    g_ptr_array_free(streams, TRUE);
+    session->sctpData.streams = NULL;
+}
+/******************************************************************************/
+/* The midSave callback is after the record is written, this is before */
+LOCAL uint32_t sctp_pre_save(ArkimeSession_t *session, const uint8_t *UNUSED(data), int final, void *UNUSED(uw))
+{
+    if (!final && session->mProtocol == mProtocolSctp)
+        sctp_save_streams(session, FALSE);
+    return 0;
 }
 /******************************************************************************/
 void arkime_parser_init()
 {
+    arkime_parsers_add_named_func("arkime_session_pre_save", sctp_pre_save);
     sctp_raw_packet_func = arkime_parsers_get_named_func("sctp_raw_packet");
     maxSctpOutOfOrderPackets = arkime_config_int(NULL, "maxSctpOutOfOrderPackets", 256, 64, 10000);
 

@@ -503,6 +503,11 @@ void arkime_session_flip_src_dst(ArkimeSession_t *session)
         DLL_FOREACH(sd_, &session->sctpData, fsd) {
             fsd->which ^= 1;
         }
+
+        for (guint i = 0; session->sctpData.streams && i < session->sctpData.streams->len; i++) {
+            ArkimeSctpStream_t *stream = g_ptr_array_index(session->sctpData.streams, i);
+            FLIP_BITS(stream->classified);
+        }
     }
 
     arkime_packet_flip_src_dst(session);

@@ -1712,7 +1712,8 @@ LOCAL void http_free(ArkimeSession_t UNUSED(*session), void *uw)
 /******************************************************************************/
 LOCAL void http_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
-    if (arkime_session_has_protocol(session, "http"))
+    // Each SCTP stream has its own parsers, so the session having http isn't enough
+    if (session->mProtocol == mProtocolSctp ? arkime_parsers_has_registered(session, http_parse) : arkime_session_has_protocol(session, "http"))
         return;
 
     // SIP shares the method names, its request line ends in SIP/2.0

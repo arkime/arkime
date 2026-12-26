@@ -785,6 +785,15 @@ typedef struct arkime_sctp_data {
     uint8_t                  flags;
 } ArkimeSctpData_t;
 /******************************************************************************/
+// The parsers of one stream id, both directions share them
+typedef struct arkime_sctp_stream {
+    ArkimeParserInfo_t      *parserInfo;
+    uint16_t                 id;
+    uint8_t                  parserLen;
+    uint8_t                  parserNum;
+    uint8_t                  classified : 2; // per direction
+} ArkimeSctpStream_t;
+/******************************************************************************/
 typedef struct arkime_sctp {
     struct arkime_sctp_data *sd_next, *sd_prev;
     GPtrArray               *streams;

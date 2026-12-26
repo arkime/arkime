@@ -61,6 +61,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4608 Fix detections missing the http events of some h2c upgraded connections
   - #4609 A detection raised again on the same session, like one per pipelined HTTP request, or a certificate sent again, no longer grows the session record's size estimate, many of them made capture flush the bulk early and could drop the session record
   - #4629 Capture has room for 1536 fields instead of 1024, including the ones it uses internally, so custom parsers/plugins must be rebuilt
+  - #4642 SCTP streams active at the same time are each parsed on their own, and sctp.protoId has every payload protocol id of the session
   - #4643 New smb.fn.deleted, smb.fn.renamed, smb.status, dcerpc.operation, ldap.filter, ldap.object and krb5.replyEtype fields
   - #4643 New ntlm.result and ssh.auth fields with whether a login worked, and tls.handshake with whether a TLS session was full or resumed
   - #4643 New cert.issuer.dn, cert.subject.dn, clientcert.issuer.dn and clientcert.subject.dn fields with the whole distinguished name
