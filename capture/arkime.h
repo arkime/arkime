@@ -796,7 +796,6 @@ typedef struct arkime_sctp_stream {
 typedef struct arkime_sctp {
     struct arkime_sctp_data *sd_next, *sd_prev;
     GPtrArray               *streams;
-    ArkimeSctpStream_t      *classifying;    // stream whose parsers are swapped in for the classifiers
     int                      sd_count;
     uint32_t                 tsn[2];
     uint32_t                 initTag[2];
@@ -1730,7 +1729,6 @@ gboolean arkime_session_decr_outstanding(ArkimeSession_t *session);
 
 void     arkime_session_mark_for_close(ArkimeSession_t *session);
 void     arkime_session_flip_src_dst(ArkimeSession_t *session);
-void     arkime_session_register_sctp_parser(ArkimeSession_t *session, ArkimeParserFunc func, void *uw);
 void     arkime_session_swap_sctp_parsers(ArkimeSession_t *session, ArkimeSctpStream_t *stream);
 void     arkime_session_save_sctp_streams(ArkimeSession_t *session, int final);
 
