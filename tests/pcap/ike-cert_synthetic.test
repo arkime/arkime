@@ -10,6 +10,7 @@
       "issuerCN" : [
        "ikev1.example.com"
       ],
+      "issuerDN" : "CN=ikev1.example.com",
       "keyLength" : 512,
       "notAfter" : 1770140448000,
       "notBefore" : 1770054048000,
@@ -22,6 +23,7 @@
       "subjectCN" : [
        "ikev1.example.com"
       ],
+      "subjectDN" : "CN=ikev1.example.com",
       "validDays" : 1,
       "validSeconds" : 86400,
       "version" : 1
@@ -135,6 +137,7 @@
       "issuerCN" : [
        "ikev2.example.com"
       ],
+      "issuerDN" : "CN=ikev2.example.com",
       "keyLength" : 512,
       "notAfter" : 1770140448000,
       "notBefore" : 1770054048000,
@@ -147,6 +150,7 @@
       "subjectCN" : [
        "ikev2.example.com"
       ],
+      "subjectDN" : "CN=ikev2.example.com",
       "validDays" : 1,
       "validSeconds" : 86400,
       "version" : 1
@@ -254,6 +258,7 @@
       "issuerCN" : [
        "ikev1-ipv6.example.com"
       ],
+      "issuerDN" : "CN=ikev1-ipv6.example.com",
       "keyLength" : 512,
       "notAfter" : 1770140448000,
       "notBefore" : 1770054048000,
@@ -266,6 +271,7 @@
       "subjectCN" : [
        "ikev1-ipv6.example.com"
       ],
+      "subjectDN" : "CN=ikev1-ipv6.example.com",
       "validDays" : 1,
       "validSeconds" : 86400,
       "version" : 1
@@ -383,6 +389,7 @@
       "issuerCN" : [
        "ikev2-ipv6.example.com"
       ],
+      "issuerDN" : "CN=ikev2-ipv6.example.com",
       "keyLength" : 512,
       "notAfter" : 1770140448000,
       "notBefore" : 1770054048000,
@@ -395,6 +402,7 @@
       "subjectCN" : [
        "ikev2-ipv6.example.com"
       ],
+      "subjectDN" : "CN=ikev2-ipv6.example.com",
       "validDays" : 1,
       "validSeconds" : 86400,
       "version" : 1

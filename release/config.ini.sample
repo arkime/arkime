@@ -251,6 +251,15 @@ supportSha256=false
 # Only index HTTP request bodies less than this number of bytes
 maxReqBody=64
 
+# Should we decompress gzip, deflate and zstd HTTP bodies to also add the hashes and type of what they
+# decompress to, to http.md5, http.sha256 and http.bodymagic, this uses more CPU
+httpDecompressBodies=false
+
+# With httpDecompressBodies, bodies that decompress to more than this many bytes don't get those hashes,
+# it is for each body. Neither do those that decompress to more than 100 times their size,
+# or that are in a session where all of them together do
+#httpMaxDecompressedSize=67108864
+
 # Only store request bodies that are Utf-8?
 reqBodyOnlyUtf8=true
 

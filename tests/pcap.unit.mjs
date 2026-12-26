@@ -883,3 +883,80 @@ describe('Pcap.reassemble_tcp gaps', () => {
     assert.equal(bytes, 2000);
   });
 });
+
+describe('IP length of 0 from segmentation offload', () => {
+  test('ip4 uses all that was captured', () => {
+    const udp = Buffer.from('03e80035000c0000' + '41424344', 'hex');
+    const hdr = Buffer.from('45000000000100004011000001020304' + '05060708', 'hex');
+    const obj = {};
+    new Pcap('unit').ip4(Buffer.concat([hdr, udp]), obj, 0);
+    assert.equal(obj.ip.len, 32);
+    assert.equal(obj.udp?.dport, 53);
+    assert.equal(obj.udp?.data.toString(), 'ABCD');
+  });
+
+  test('ip6 uses all that was captured', () => {
+    for (const exts of [[], [0], [0, 60]]) {
+      const packet = ip6Packet(exts);
+      packet.writeUInt16BE(0, 4);
+      const obj = {};
+      new Pcap('unit').ip6(packet, obj, 0);
+      assert.equal(obj.ip.len, packet.length - 40);
+      assert.equal(obj.udp?.data.toString(), 'ABCD', exts.join(','));
+    }
+  });
+
+  test('ip6 with no next header has no payload', () => {
+    const packet = ip6Packet([]);
+    packet.writeUInt16BE(0, 4);
+    packet[6] = 59;
+    const obj = {};
+    new Pcap('unit').ip6(packet, obj, 0);
+    assert.equal(obj.ip.len, 0);
+    assert.equal(obj.udp, undefined);
+  });
+});
+
+describe('Wi-Fi frames with a radiotap header, like capture', () => {
+  const ip = Buffer.from('4500002000010000401100000102030405060708' + '03e80035000c0000' + '41424344', 'hex');
+  const snap = Buffer.from('aaaa030000000800', 'hex');
+  const frame = (type, flags, extra, { radiotap = '0000080000000000', llc = snap } = {}) => Buffer.concat([
+    Buffer.from(radiotap, 'hex'), Buffer.from([type, flags]), Buffer.alloc(22), Buffer.from(extra, 'hex'), llc, ip
+  ]);
+  const wifiData = (buffer) => {
+    const obj = {};
+    new Pcap('unit').radiotap(buffer, obj, 0);
+    return obj.udp?.data.toString();
+  };
+  // flags field with the pad bit, by itself and after more present bits and an aligned time
+  const padded = '000009000200000020';
+  const paddedTime = '00001900' + '03000080' + '00000000' + '00000000' + '0000000000000000' + '20';
+
+  test('data frames decode', () => {
+    assert.equal(wifiData(frame(0x08, 0x01, '')), 'ABCD', 'data');
+    assert.equal(wifiData(frame(0x88, 0x01, '0000')), 'ABCD', 'QoS');
+    assert.equal(wifiData(frame(0x88, 0x02, '0500')), 'ABCD', 'QoS with a priority');
+    assert.equal(wifiData(frame(0x98, 0x02, '0000')), 'ABCD', 'QoS with an ack');
+    assert.equal(wifiData(frame(0x08, 0x03, '000000000000')), 'ABCD', '4 addresses');
+    assert.equal(wifiData(frame(0x88, 0x03, '0000000000000000')), 'ABCD', 'QoS, 4 addresses');
+    assert.equal(wifiData(frame(0x88, 0x81, '000000000000')), 'ABCD', 'QoS, HT control');
+    assert.equal(wifiData(frame(0x88, 0x01, '00000000', { radiotap: padded })), 'ABCD', 'QoS, padded');
+    assert.equal(wifiData(frame(0x88, 0x01, '00000000', { radiotap: paddedTime })), 'ABCD', 'QoS, padded after a time');
+    assert.equal(wifiData(frame(0x08, 0x01, '', { radiotap: padded })), 'ABCD', 'nothing to pad');
+  });
+
+  test('frames without a packet or with more than one do not', () => {
+    assert.equal(wifiData(frame(0xc8, 0x01, '0000')), undefined, 'QoS null');
+    assert.equal(wifiData(frame(0x80, 0x00, '')), undefined, 'beacon');
+    assert.equal(wifiData(frame(0x88, 0x01, '8000')), undefined, 'A-MSDU');
+    assert.equal(wifiData(frame(0x88, 0x41, '0000', { llc: Buffer.alloc(8, 0x5a) })), undefined, 'encrypted');
+  });
+
+  test('a frame cut off anywhere does not throw', () => {
+    for (const buffer of [frame(0x88, 0x83, '000000000000000000000000'), frame(0x88, 0x01, '00000000', { radiotap: paddedTime })]) {
+      for (let len = 0; len < buffer.length - 4; len++) {
+        assert.notEqual(wifiData(buffer.subarray(0, len)), 'ABCD', len);
+      }
+    }
+  });
+});

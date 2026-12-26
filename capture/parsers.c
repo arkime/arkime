@@ -768,6 +768,7 @@ LOCAL int ntlmHostField;
 LOCAL int ntlmTargetField;
 LOCAL int ntlmVersionField;
 LOCAL int ntlmTypeField;
+LOCAL int ntlmResultField;
 LOCAL int ntlmAvFields[6];
 
 #define NTLM_NEGOTIATE_UNICODE   0x00000001
@@ -844,14 +845,15 @@ LOCAL void arkime_ntlm_add_version(ArkimeSession_t *session, BSB *vb)
 /******************************************************************************/
 /* Decode an NTLMSSP message (Type 1/2/3) starting at `data` of length `dlen`.
  * Safe to call on any buffer; if the signature/type/structure don't match,
- * the function returns without modifying the session. See [MS-NLMP]. */
-void arkime_parsers_ntlm_decode(ArkimeSession_t *session,
-                                const uint8_t *data, uint32_t dlen)
+ * the function returns without modifying the session. Returns the message type,
+ * or 0 when it isn't one. See [MS-NLMP]. */
+int arkime_parsers_ntlm_decode(ArkimeSession_t *session,
+                               const uint8_t *data, uint32_t dlen)
 {
     if (!data || dlen < 12)
-        return;
+        return 0;
     if (memcmp(data, "NTLMSSP\0", 8) != 0)
-        return;
+        return 0;
 
     BSB msg;
     BSB_INIT(msg, data, dlen);
@@ -860,7 +862,7 @@ void arkime_parsers_ntlm_decode(ArkimeSession_t *session,
     uint32_t mtype = 0;
     BSB_LIMPORT_u32(msg, mtype);
     if (BSB_IS_ERROR(msg) || mtype < 1 || mtype > 3)
-        return;
+        return 0;
 
     // Only the server sends the CHALLENGE
     if (mtype == 2)
@@ -916,7 +918,7 @@ void arkime_parsers_ntlm_decode(ArkimeSession_t *session,
     }
 
     if (BSB_IS_ERROR(msg))
-        return;
+        return mtype;
 
     int unicode = (flags & NTLM_NEGOTIATE_UNICODE) ? 1 : 0;
     if (mtype == 1)
@@ -951,16 +953,25 @@ void arkime_parsers_ntlm_decode(ArkimeSession_t *session,
         if (BSB_NOT_ERROR(vb) && BSB_REMAINING(vb) >= 8)
             arkime_ntlm_add_version(session, &vb);
     }
+    return mtype;
+}
+/******************************************************************************/
+/* The answer to an AUTHENTICATE_MESSAGE isn't part of NTLM, the protocol that
+ * carried it says if the login worked */
+void arkime_parsers_ntlm_result(ArkimeSession_t *session, gboolean success)
+{
+    arkime_field_string_add(ntlmResultField, session, success ? "success" : "failure", 7, TRUE);
 }
 /******************************************************************************/
 /* Detect and decode a base64-encoded NTLMSSP message from a text line.
  * Recognizes the base64 prefix of "NTLMSSP\0" ("TlRMTVNTUA"). Leading/trailing
- * whitespace and CR/LF are tolerated. Returns TRUE if a message was dispatched. */
-gboolean arkime_parsers_ntlm_decode_base64(ArkimeSession_t *session,
-                                           const char *b64, int b64len)
+ * whitespace and CR/LF are tolerated. Returns the message type, or 0 when
+ * there isn't one. */
+int arkime_parsers_ntlm_decode_base64(ArkimeSession_t *session,
+                                      const char *b64, int b64len)
 {
     if (!b64 || b64len < 11)
-        return FALSE;
+        return 0;
 
     while (b64len > 0 && (*b64 == ' ' || *b64 == '\t')) {
         b64++;
@@ -971,7 +982,7 @@ gboolean arkime_parsers_ntlm_decode_base64(ArkimeSession_t *session,
         b64len--;
 
     if (b64len < 11 || memcmp(b64, "TlRMTVNTUA", 10) != 0)
-        return FALSE;
+        return 0;
 
 #define NTLM_MAX_B64 16384
     if (b64len > NTLM_MAX_B64)
@@ -982,11 +993,7 @@ gboolean arkime_parsers_ntlm_decode_base64(ArkimeSession_t *session,
     guint save = 0;
     gsize out_len = g_base64_decode_step(b64, b64len, decoded, &state, &save);
 
-    if (out_len < 12)
-        return FALSE;
-
-    arkime_parsers_ntlm_decode(session, decoded, out_len);
-    return TRUE;
+    return arkime_parsers_ntlm_decode(session, decoded, out_len);
 }
 /******************************************************************************/
 /* Find the NTLMSSP message in a SPNEGO token: the mechToken [2] of a
@@ -1153,6 +1160,12 @@ void arkime_parsers_init()
                                         "NTLMSSP message type: 1=Negotiate, 2=Challenge, 3=Authenticate",
                                         ARKIME_FIELD_TYPE_INT_GHASH, ARKIME_FIELD_FLAG_CNT,
                                         (char *)NULL);
+
+    ntlmResultField = arkime_field_define("ntlm", "termfield",
+                                          "ntlm.result", "NTLM Result", "ntlm.result",
+                                          "If the NTLM login worked, success or failure, from the reply of the protocol that carried it",
+                                          ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                          (char *)NULL);
 
     int flags = MAGIC_MIME;
 

@@ -43,9 +43,10 @@
     "firstPacket" : 1407242224712,
     "http" : {
      "bodyMagic" : [
-      "application/x-gzip"
+      "application/x-gzip",
+      "text/xml"
      ],
-     "bodyMagicCnt" : 1,
+     "bodyMagicCnt" : 2,
      "clientVersion" : [
       "1.1"
      ],
@@ -63,9 +64,10 @@
      ],
      "hostCnt" : 1,
      "md5" : [
-      "5ff7b2c69c3b22826a717cd5ea4c9f32"
+      "5ff7b2c69c3b22826a717cd5ea4c9f32",
+      "859326e557f4d7d1501b9022c9225536"
      ],
-     "md5Cnt" : 1,
+     "md5Cnt" : 2,
      "method" : [
       "GET"
      ],
@@ -159,9 +161,10 @@
      ],
      "serverVersionCnt" : 1,
      "sha256" : [
-      "5f814421f0d932b8b082cdc539469c85ae89a09d4b01ea41c1ff0424e184206a"
+      "5f814421f0d932b8b082cdc539469c85ae89a09d4b01ea41c1ff0424e184206a",
+      "67f737adf804542ac15aedee7014ee7aee8f9ae2bd345fb5fa56a86f008a2b1e"
      ],
-     "sha256Cnt" : 1,
+     "sha256Cnt" : 2,
      "statusMsg" : [
       "OK"
      ],

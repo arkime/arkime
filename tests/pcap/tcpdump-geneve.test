@@ -346,6 +346,9 @@
     ],
     "srcTTLCnt" : 1,
     "ssh" : {
+     "auth" : [
+      "success"
+     ],
      "cipher" : [
       "aes128-ctr"
      ],

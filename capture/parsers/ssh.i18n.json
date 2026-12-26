@@ -4,6 +4,9 @@
       "ssh": "SSH"
     },
     "fields": {
+      "ssh.auth": {
+        "name": "Login Result"
+      },
       "ssh.cipher": {
         "name": "Cipher"
       },
@@ -44,6 +47,10 @@
       "ssh": "SSH"
     },
     "fields": {
+      "ssh.auth": {
+        "name": "Anmeldeergebnis",
+        "help": "SSH-Anmeldeergebnisse, success oder failure, aus den Größen der verschlüsselten Nachrichten abgeleitet"
+      },
       "ssh.cipher": {
         "name": "Cipher",
         "help": "Ausgehandelte SSH-Cipher vom Client zum Server"
@@ -98,6 +105,10 @@
       "ssh": "SSH"
     },
     "fields": {
+      "ssh.auth": {
+        "name": "Resultado del inicio de sesión",
+        "help": "Resultados de inicio de sesión SSH, success o failure, deducidos de los tamaños de los mensajes cifrados"
+      },
       "ssh.cipher": {
         "name": "Cifrado",
         "help": "Cifrado negociado de SSH de cliente a servidor"
@@ -152,6 +163,10 @@
       "ssh": "SSH"
     },
     "fields": {
+      "ssh.auth": {
+        "name": "Sisselogimise tulemus",
+        "help": "SSH sisselogimise tulemused, success või failure, tuletatud krüpteeritud sõnumite suurustest"
+      },
       "ssh.cipher": {
         "name": "Šiffer",
         "help": "SSH läbiräägitud kliendilt serverile šiffer"
@@ -206,6 +221,10 @@
       "ssh": "SSH"
     },
     "fields": {
+      "ssh.auth": {
+        "name": "Résultat de connexion",
+        "help": "Résultats de connexion SSH, success ou failure, déduits de la taille des messages chiffrés"
+      },
       "ssh.cipher": {
         "name": "Chiffrement",
         "help": "Algorithme de chiffrement client vers serveur négocié SSH"
@@ -260,6 +279,10 @@
       "ssh": "SSH"
     },
     "fields": {
+      "ssh.auth": {
+        "name": "ログイン結果",
+        "help": "SSH ログイン結果（success または failure）。暗号化されたメッセージのサイズから判定"
+      },
       "ssh.cipher": {
         "name": "暗号",
         "help": "SSH でネゴシエートされたクライアントからサーバーへの暗号"
@@ -314,6 +337,10 @@
       "ssh": "SSH"
     },
     "fields": {
+      "ssh.auth": {
+        "name": "로그인 결과",
+        "help": "SSH 로그인 결과, success 또는 failure, 암호화된 메시지의 크기로 판단"
+      },
       "ssh.cipher": {
         "name": "암호 알고리즘",
         "help": "협상된 SSH 클라이언트→서버 암호 알고리즘"
@@ -368,6 +395,10 @@
       "ssh": "SSH"
     },
     "fields": {
+      "ssh.auth": {
+        "name": "Resultado do login",
+        "help": "Resultados de login SSH, success ou failure, deduzidos dos tamanhos das mensagens criptografadas"
+      },
       "ssh.cipher": {
         "name": "Cifra",
         "help": "Cifra negociada do cliente para o servidor SSH"
@@ -422,6 +453,10 @@
       "ssh": "SSH"
     },
     "fields": {
+      "ssh.auth": {
+        "name": "登录结果",
+        "help": "SSH 登录结果，success 或 failure，根据加密消息的大小推断"
+      },
       "ssh.cipher": {
         "name": "加密算法",
         "help": "SSH 协商的客户端到服务器加密算法"
@@ -476,6 +511,10 @@
       "ssh": "SSHay"
     },
     "fields": {
+      "ssh.auth": {
+        "name": "Oginlay Esultray",
+        "help": "SSHay oginlay esultsray, success orway failure, orkedway outway omfray ethay izessay ofway ethay encryptedway essagesmay"
+      },
       "ssh.cipher": {
         "name": "Iphercay",
         "help": "SSHay egotiatednay ientclay otay erversay iphercay"

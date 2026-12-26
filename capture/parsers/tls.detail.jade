@@ -2,6 +2,7 @@ if (session.tls || session.cert || session.clientCert)
   +sectionTitle("tls.title", "TLS")
   dl.sessionDetailMeta
     +arrayList(session.tls, "version", "Version", "tls.version")
+    +arrayList(session.tls, "handshake", "Handshake", "tls.handshake")
     +arrayList(session.tls, "cipher", "Cipher", "tls.cipher")
     +arrayList(session.tls, "group", "Group", "tls.group")
     +arrayList(session.tls, "clientGroup", "Client Groups", "tls.group.src")
@@ -117,6 +118,10 @@ if (session.tls || session.cert || session.clientCert)
               strong.ms-1
                 +fieldText("cert.issuer.ou", "Issuer Org Unit")
               +clickableValue(peer.exp + '.issuer.ou', cert.issuerOU)
+          - if (cert.issuerDN)
+            strong.ms-1
+              +fieldText("cert.issuer.dn", "Issuer DN")
+            +clickableValue(peer.exp + '.issuer.dn', cert.issuerDN)
           - if (cert.subjectCN && Array.isArray(cert.subjectCN))
             strong.ms-1
               +viewText("tls.subjectCommon", "Subject Common")
@@ -153,6 +158,10 @@ if (session.tls || session.cert || session.clientCert)
               strong.ms-1
                 +fieldText("cert.subject.ou", "Subject Org Unit")
               +clickableValue(peer.exp + '.subject.ou', cert.subjectOU)
+          - if (cert.subjectDN)
+            strong.ms-1
+              +fieldText("cert.subject.dn", "Subject DN")
+            +clickableValue(peer.exp + '.subject.dn', cert.subjectDN)
           - if (cert.alt)
             span(style="display:inline-flex")
               |[

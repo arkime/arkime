@@ -190,12 +190,16 @@ LOCAL void stun_parse_address(ArkimeSession_t *session, BSB *bsb, int attrLen,
 }
 
 /******************************************************************************/
-LOCAL int stun_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t *data, int len, int UNUSED(which))
+LOCAL int stun_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t *data, int len, int which)
 {
     // A UDP 5-tuple also carries TURN ChannelData, and with WebRTC DTLS and RTP
-    // (RFC 7983), so a datagram that isn't STUN is skipped and the parser kept
-    if (len < 20 || data[0] > 3)
+    // (RFC 7983), so a datagram that isn't STUN is skipped and the parser kept.
+    // Only the first datagram of each side is classified, so hand over the DTLS handshake.
+    if (len < 20 || data[0] > 3) {
+        if (len >= 25 && data[0] == 0x16 && data[1] == 0xfe && data[2] >= 0xfd && session->ipProtocol == IPPROTO_UDP && !arkime_session_has_protocol(session, "dtls"))
+            arkime_parsers_classify_udp(session, data, len, which);
         return 0;
+    }
 
     BSB bsb;
     BSB_INIT(bsb, data, len);

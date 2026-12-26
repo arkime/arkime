@@ -131,7 +131,8 @@ user-agent, 7
 #
 $txt = get("date=-1&exp=http.md5&expression=$files");
 eq_or_diff($txt,
-"09b9c392dc1f6e914cea287cb6be34b0
+"0864566afa75da02c3b2e42789a13ef9
+09b9c392dc1f6e914cea287cb6be34b0
 2069181ae704855f29caf964ca52ec49
 222315d36e1313774cb1c2f0eb06864f
 27cb95a0c4fff954073bc23328021b96
@@ -141,7 +142,8 @@ b0cecae354b9eab1f04f70e46a612cb1
 #
 $txt = get("date=-1&exp=http.md5&expression=$files&counts=1");
 eq_or_diff($txt,
-"09b9c392dc1f6e914cea287cb6be34b0, 4
+"0864566afa75da02c3b2e42789a13ef9, 1
+09b9c392dc1f6e914cea287cb6be34b0, 4
 2069181ae704855f29caf964ca52ec49, 1
 222315d36e1313774cb1c2f0eb06864f, 1
 27cb95a0c4fff954073bc23328021b96, 1

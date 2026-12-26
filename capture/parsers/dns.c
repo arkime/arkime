@@ -16,6 +16,8 @@
 #define DNS_MAX_JSON_SIZE 200000
 #define DNS_MAX_MSG_JSON_SIZE 2000000 // well above any real message, bounds crafted answer floods
 #define DNS_MAX_NSEC_TYPES 256
+#define DNS_HEADER_LEN 12
+#define DNS_MIN_LEN 17 // header and the smallest question
 
 #define FNV_OFFSET ((uint32_t)0x811c9dc5)
 #define FNV_PRIME ((uint32_t)0x01000193)
@@ -784,10 +786,15 @@ LOCAL void dns_event_answer(ArkimeSession_t *session, const DNSAnswer_t *answer)
                       ARKIME_EVENT_CSTR(value), ARKIME_EVENT_INT(answer->ttl));
 }
 /******************************************************************************/
+// A server can answer a message it can't read with only the header, then every count is 0
+LOCAL gboolean dns_is_header_response(const uint8_t *data, int len)
+{
+    return len >= DNS_HEADER_LEN && (data[2] & 0x80) && memcmp(data + 4, "\0\0\0\0\0\0\0\0", 8) == 0;
+}
+/******************************************************************************/
 LOCAL void dns_parser(ArkimeSession_t *session, int kind, const uint8_t *data, int len)
 {
-
-    if (len < 17)
+    if (len < DNS_MIN_LEN && !dns_is_header_response(data, len))
         return;
 
     int jsonLen = 0;
@@ -1088,7 +1095,11 @@ LOCAL void dns_parser(ArkimeSession_t *session, int kind, const uint8_t *data, i
                 }
             }
 
-            if (anclass != CLASS_IN) {
+            // Chaosnet and Hesiod share the types that are only names or text with the internet class,
+            // like the version.bind TXT. Other classes are updates or not a class at all (OPT).
+            const gboolean otherClass = (anclass == CLASS_CH || anclass == CLASS_HS) &&
+                                        (antype == DNS_RR_TXT || antype == DNS_RR_NS || antype == DNS_RR_CNAME || antype == DNS_RR_PTR || antype == DNS_RR_MX);
+            if (anclass != CLASS_IN && !otherClass) {
                 BSB_IMPORT_skip(bsb, rdlength);
                 goto continueerr;
             }
@@ -1583,7 +1594,17 @@ LOCAL int dns_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data
         int dnslength = ((pb->buf[which][0] & 0xff) << 8) | (pb->buf[which][1] & 0xff);
         int frameLen = dnslength + 2;
 
-        if (dnslength < 17) {
+        if (dnslength < DNS_MIN_LEN) {
+            // Once a message has decoded a response can be only a header
+            if (dnslength >= DNS_HEADER_LEN && (pb->flags & ARKIME_PARSER_BUF_FLAG_DECODED)) {
+                if (pb->len[which] < frameLen)
+                    return 0;
+                if (dns_is_header_response(pb->buf[which] + 2, dnslength)) {
+                    dns_parser(session, 0, pb->buf[which] + 2, dnslength);
+                    arkime_parser_buf_del(pb, which, frameLen);
+                    continue;
+                }
+            }
             if (!(pb->flags & ARKIME_PARSER_BUF_FLAG_DECODED))
                 return ARKIME_PARSER_UNREGISTER;
             arkime_session_add_tag(session, "dns:tcp-message-too-short");

@@ -13,6 +13,9 @@
       "dnp3.funcName": {
         "name": "Function Name"
       },
+      "dnp3.object": {
+        "name": "Object"
+      },
       "dnp3.src": {
         "name": "Source Address"
       }
@@ -34,6 +37,10 @@
       "dnp3.funcName": {
         "name": "Funktionsname",
         "help": "DNP3-Funktionscodenamen (Read, Write, DirectOperate, Response usw.)"
+      },
+      "dnp3.object": {
+        "name": "Objekt",
+        "help": "DNP3-Objekte nach Gruppe und Variation, g12v1 ist ein Control Relay Output Block"
       },
       "dnp3.src": {
         "name": "Quelladresse",
@@ -61,6 +68,10 @@
         "name": "Nombre de función",
         "help": "Nombres de códigos de función de DNP3 (Read, Write, DirectOperate, Response, etc.)"
       },
+      "dnp3.object": {
+        "name": "Objeto",
+        "help": "Objetos DNP3 por grupo y variación, g12v1 es un control relay output block"
+      },
       "dnp3.src": {
         "name": "Dirección de origen",
         "help": "Direcciones de origen de DNP3"
@@ -86,6 +97,10 @@
       "dnp3.funcName": {
         "name": "Funktsiooni nimi",
         "help": "DNP3 funktsioonikoodide nimed (Read, Write, DirectOperate, Response jne)"
+      },
+      "dnp3.object": {
+        "name": "Objekt",
+        "help": "DNP3 objektid rühma ja variatsiooni järgi, g12v1 on control relay output block"
       },
       "dnp3.src": {
         "name": "Lähteaadress",
@@ -113,6 +128,10 @@
         "name": "Nom de fonction",
         "help": "Noms des codes de fonction DNP3 (Read, Write, DirectOperate, Response, etc.)"
       },
+      "dnp3.object": {
+        "name": "Objet",
+        "help": "Objets DNP3 par groupe et variation, g12v1 est un control relay output block"
+      },
       "dnp3.src": {
         "name": "Adresse source",
         "help": "Adresses source DNP3"
@@ -138,6 +157,10 @@
       "dnp3.funcName": {
         "name": "ファンクション名",
         "help": "DNP3 ファンクションコード名（Read、Write、DirectOperate、Response など）"
+      },
+      "dnp3.object": {
+        "name": "オブジェクト",
+        "help": "グループとバリエーション別の DNP3 オブジェクト。g12v1 は control relay output block"
       },
       "dnp3.src": {
         "name": "送信元アドレス",
@@ -165,6 +188,10 @@
         "name": "기능 이름",
         "help": "DNP3 기능 코드 이름 (Read, Write, DirectOperate, Response 등)"
       },
+      "dnp3.object": {
+        "name": "개체",
+        "help": "그룹 및 변형별 DNP3 개체, g12v1은 control relay output block"
+      },
       "dnp3.src": {
         "name": "출발지 주소",
         "help": "DNP3 출발지 주소"
@@ -190,6 +217,10 @@
       "dnp3.funcName": {
         "name": "Nome da função",
         "help": "Nomes dos códigos de função DNP3 (Read, Write, DirectOperate, Response, etc)"
+      },
+      "dnp3.object": {
+        "name": "Objeto",
+        "help": "Objetos DNP3 por grupo e variação, g12v1 é um control relay output block"
       },
       "dnp3.src": {
         "name": "Endereço de origem",
@@ -217,6 +248,10 @@
         "name": "功能名称",
         "help": "DNP3 功能码名称（Read、Write、DirectOperate、Response 等）"
       },
+      "dnp3.object": {
+        "name": "对象",
+        "help": "按组和变体表示的 DNP3 对象，g12v1 是 control relay output block"
+      },
       "dnp3.src": {
         "name": "源地址",
         "help": "DNP3 源地址"
@@ -242,6 +277,10 @@
       "dnp3.funcName": {
         "name": "Unctionfay Amenay",
         "help": "DNPay3 Unctionfay Odecay Amesnay (Eadray, Itewray, IrectOperateday, Esponseray, etcway)"
+      },
+      "dnp3.object": {
+        "name": "Objectway",
+        "help": "DNPay3 objectsway byay oupgray andway ariationvay, g12v1 isway away ontrolcay elayray outputway ockblay"
       },
       "dnp3.src": {
         "name": "Ourcesay Addressway",

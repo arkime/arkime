@@ -22,6 +22,9 @@
       "krb5.realm": {
         "name": "Realm"
       },
+      "krb5.replyEtype": {
+        "name": "Reply Encryption Type"
+      },
       "krb5.sname": {
         "name": "sname"
       },
@@ -58,6 +61,10 @@
       "krb5.realm": {
         "name": "Realm",
         "help": "Kerberos 5-Realm"
+      },
+      "krb5.replyEtype": {
+        "name": "Antwort-Verschlüsselungstyp",
+        "help": "Verschlüsselungstyp des Teils der KDC-Antwort, der für den Client bestimmt ist, rc4-hmac in einem AS-REP kann AS-REP-Roasting sein"
       },
       "krb5.sname": {
         "name": "sname",
@@ -101,6 +108,10 @@
         "name": "Reino",
         "help": "Reino de Kerberos 5"
       },
+      "krb5.replyEtype": {
+        "name": "Tipo de cifrado de la respuesta",
+        "help": "Tipo de cifrado de la parte de la respuesta del KDC destinada al cliente, rc4-hmac en un AS-REP puede ser AS-REP roasting"
+      },
       "krb5.sname": {
         "name": "sname",
         "help": "sname de Kerberos 5"
@@ -142,6 +153,10 @@
       "krb5.realm": {
         "name": "Valdkond",
         "help": "Kerberos 5 valdkond (realm)"
+      },
+      "krb5.replyEtype": {
+        "name": "Vastuse krüpteerimistüüp",
+        "help": "KDC vastuse kliendile mõeldud osa krüpteerimistüüp, rc4-hmac AS-REP sõnumis võib olla AS-REP roasting"
       },
       "krb5.sname": {
         "name": "sname",
@@ -185,6 +200,10 @@
         "name": "Royaume",
         "help": "Royaume Kerberos 5"
       },
+      "krb5.replyEtype": {
+        "name": "Type de chiffrement de la réponse",
+        "help": "Type de chiffrement de la partie de la réponse du KDC destinée au client, rc4-hmac dans un AS-REP peut être de l'AS-REP roasting"
+      },
       "krb5.sname": {
         "name": "sname",
         "help": "sname Kerberos 5"
@@ -226,6 +245,10 @@
       "krb5.realm": {
         "name": "レルム",
         "help": "Kerberos 5 レルム"
+      },
+      "krb5.replyEtype": {
+        "name": "応答の暗号化タイプ",
+        "help": "KDC 応答のうちクライアント向け部分の暗号化タイプ。AS-REP の rc4-hmac は AS-REP roasting の可能性があります"
       },
       "krb5.sname": {
         "name": "sname",
@@ -269,6 +292,10 @@
         "name": "영역",
         "help": "Kerberos 5 영역(Realm)"
       },
+      "krb5.replyEtype": {
+        "name": "응답 암호화 유형",
+        "help": "KDC 응답 중 클라이언트용 부분의 암호화 유형, AS-REP의 rc4-hmac은 AS-REP roasting일 수 있음"
+      },
       "krb5.sname": {
         "name": "sname",
         "help": "Kerberos 5 sname"
@@ -310,6 +337,10 @@
       "krb5.realm": {
         "name": "Realm",
         "help": "Realm do Kerberos 5"
+      },
+      "krb5.replyEtype": {
+        "name": "Tipo de criptografia da resposta",
+        "help": "Tipo de criptografia da parte da resposta do KDC destinada ao cliente, rc4-hmac em um AS-REP pode ser AS-REP roasting"
       },
       "krb5.sname": {
         "name": "sname",
@@ -353,6 +384,10 @@
         "name": "域",
         "help": "Kerberos 5 域（Realm）"
       },
+      "krb5.replyEtype": {
+        "name": "响应加密类型",
+        "help": "KDC 响应中给客户端的部分的加密类型，AS-REP 中的 rc4-hmac 可能是 AS-REP roasting"
+      },
       "krb5.sname": {
         "name": "sname",
         "help": "Kerberos 5 sname"
@@ -394,6 +429,10 @@
       "krb5.realm": {
         "name": "Ealmray",
         "help": "Erberoskay 5 Ealmray"
+      },
+      "krb5.replyEtype": {
+        "name": "Eplyray Encryptionway Etypay",
+        "help": "Encryptionway etypay ofway ethay artpay ofway ethay KDCay eplyray atthay isway orfay ethay ientclay, rc4-hmac inway anway AS-REP ancay ebay AS-REP oastingray"
       },
       "krb5.sname": {
         "name": "amesnay",

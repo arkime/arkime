@@ -25,6 +25,7 @@
       "issuerCN" : [
        "certum level iv ca"
       ],
+      "issuerDN" : "CN=Certum Level IV CA,OU=Certum Certification Authority,O=Unizeto Technologies S.A.,C=PL",
       "issuerON" : [
        "Unizeto Technologies S.A."
       ],
@@ -43,6 +44,7 @@
       "subjectCN" : [
        "mail.yandex.ru"
       ],
+      "subjectDN" : "emailAddress=pki@yandex-team.ru,CN=mail.yandex.ru,ST=Russian Federation,L=Moscow,OU=ITO,O=Yandex LLC,C=RU",
       "subjectON" : [
        "Yandex LLC"
       ],
@@ -59,6 +61,7 @@
       "issuerCN" : [
        "certum ca"
       ],
+      "issuerDN" : "CN=Certum CA,O=Unizeto Sp. z o.o.,C=PL",
       "issuerON" : [
        "Unizeto Sp. z o.o."
       ],
@@ -74,6 +77,7 @@
       "subjectCN" : [
        "certum level iv ca"
       ],
+      "subjectDN" : "CN=Certum Level IV CA,OU=Certum Certification Authority,O=Unizeto Technologies S.A.,C=PL",
       "subjectON" : [
        "Unizeto Technologies S.A."
       ],

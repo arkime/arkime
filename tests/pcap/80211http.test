@@ -62,11 +62,12 @@
      "hostCnt" : 1,
      "md5" : [
       "1546e06a87abc6e183260c970e0c3a46",
+      "186d8f9478960c04b96fb3f9456f0de1",
       "1f7b84b70902489a0eb663ce31b8c58a",
       "a4a7b8b5eaf4c2cf356b1052133c6cdb",
       "c90e0392fdda6b9091a886229c14bf66"
      ],
-     "md5Cnt" : 4,
+     "md5Cnt" : 5,
      "method" : [
       "GET",
       "POST"
@@ -343,12 +344,13 @@
      ],
      "serverVersionCnt" : 1,
      "sha256" : [
+      "1796558cceb5284ace52c21e9fe3fd022f253e8d28220490e2438757e1583f77",
       "7877f668f7e4d55d477a74b3c28b1356edba16c99c0891d95286f31436f6101d",
       "87b94c6c763d2ae6e47cfb9c35e6d54d8a84bf125cbc9430082a9f1b3e592bec",
       "cf99a90815d23b4706f8ab84be471da819091ada6c659144af0fbe471049cf06",
       "fd2e303330f2cf92a9a4b32425eb42b199ebf9b4604f69f467835a4a271b0fcd"
      ],
-     "sha256Cnt" : 4,
+     "sha256Cnt" : 5,
      "statusMsg" : [
       "Not Allowed",
       "Not Modified",

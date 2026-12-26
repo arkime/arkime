@@ -848,6 +848,55 @@ def session_imap_v4_ntlm_sasl_ir(pw):
     s.fin()
 
 
+def session_pop3_v4_failed(pw):
+    """POP3 IPv4 AUTH NTLM that the server refuses, ntlm.result failure."""
+    s = TCPSession(pw, '10.10.17.100', '10.10.17.1', 50017, 110)
+    s.handshake()
+    s.ssend(b'+OK POP3 server ready\r\n')
+    s.csend(b'AUTH NTLM\r\n')
+    s.ssend(b'+ \r\n')
+    s.csend(base64.b64encode(ntlm_type1(domain=b'POP3DOM', host=b'POP3HOST')) + b'\r\n')
+    s.ssend(b'+ ' + base64.b64encode(ntlm_type2(target=b'POP3TGT')) + b'\r\n')
+    s.csend(base64.b64encode(ntlm_type3(domain=b'POP3DOM', user=b'mallory', host=b'POP3HOST')) + b'\r\n')
+    s.ssend(b'-ERR Authentication failed\r\n')
+    s.csend(b'QUIT\r\n')
+    s.ssend(b'+OK Bye\r\n')
+    s.fin()
+
+
+def session_http_v4_no_result(pw):
+    """HTTP IPv4 NTLM answers the server didn't check, no ntlm.result. The first
+       has no challenge before it, the second is for a challenge but gets a 503."""
+    s = TCPSession(pw, '10.10.18.100', '10.10.18.1', 50018, 80)
+    s.handshake()
+    t2 = base64.b64encode(ntlm_type2(target=b'HTTPTGT')).decode()
+    t3 = base64.b64encode(ntlm_type3(domain=b'HTTPDOM', user=b'nobody',
+                                      host=b'HTTPHOST')).decode()
+    request = http_request('GET', '/public.html', 'srv.example.com', ['Authorization: NTLM ' + t3])
+    s.csend(request)
+    s.ssend(http_response(200, 'OK', ['Content-Type: text/plain'], b'OK\n'))
+    s.csend(http_request('GET', '/busy.html', 'srv.example.com', []))
+    s.ssend(http_response(401, 'Unauthorized', ['WWW-Authenticate: NTLM ' + t2]))
+    s.csend(request)
+    s.ssend(http_response(503, 'Service Unavailable', []))
+    s.fin()
+
+
+def session_imap_v4_other_tag(pw):
+    """IMAP IPv4 where a reply to an earlier command comes before the one to the
+       AUTHENTICATE, only the second counts. ntlm.result failure."""
+    s = TCPSession(pw, '10.10.19.100', '10.10.19.1', 50019, 143)
+    s.handshake()
+    s.ssend(b'* OK IMAP4rev1 ready\r\n')
+    s.csend(b'a1 NOOP\r\na2 AUTHENTICATE NTLM\r\n')
+    s.ssend(b'+ \r\n')
+    s.csend(base64.b64encode(ntlm_type1(domain=b'IMAPDOM', host=b'IMAPHOST')) + b'\r\n')
+    s.ssend(b'+ ' + base64.b64encode(ntlm_type2(target=b'IMAPTGT')) + b'\r\n')
+    s.csend(base64.b64encode(ntlm_type3(domain=b'IMAPDOM', user=b'trudy', host=b'IMAPHOST')) + b'\r\n')
+    s.ssend(b'a1 OK NOOP done\r\na2 NO AUTHENTICATE failed\r\n')
+    s.fin()
+
+
 def main():
     outpath = sys.argv[1] if len(sys.argv) > 1 else 'pcap/ntlm_synthetic.pcap'
     pw = PcapWriter(outpath)
@@ -868,6 +917,9 @@ def main():
         session_tds_v6,
         session_imap_v4_ntlm_sasl_ir,
         session_dcerpc_v4_spnego,
+        session_pop3_v4_failed,
+        session_http_v4_no_result,
+        session_imap_v4_other_tag,
     ]
     for fn in builders:
         fn(pw)

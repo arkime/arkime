@@ -1,6 +1,6 @@
 # Test the zeekintel plugin matches both sides' certificates, runs capture in --tests mode
 # so no Elasticsearch is needed
-use Test::More tests => 3;
+use Test::More tests => 5;
 use File::Temp qw(tempdir);
 use JSON;
 use strict;
@@ -20,6 +20,10 @@ sub matches {
 
 my @server = matches("openssl-tls1.pcap");
 is(scalar(@server), 1, "server certificate alternative name");
-my @client = matches("client-cert_synthetic.pcap");
+my @both = matches("client-cert_synthetic.pcap");
+is(scalar(@both), 2, "sessions with the alternative name in client-cert_synthetic");
+my @client = grep { $_->{source}->{port} == 52011 } @both;
 is(scalar(@client), 1, "client certificate alternative name");
-is($client[0]->{source}->{port}, 52011, "the session with the name");
+my @second = grep { $_->{destination}->{port} == 52013 } @both;
+is(scalar(@second), 1, "alternative name of the server's second certificate, split over 2 records");
+is(scalar(@{$second[0]->{cert}}), 2, "both of the server's certificates");

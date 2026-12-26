@@ -1,6 +1,6 @@
 # Test the zeeklog plugin writes Zeek style logs, runs capture in --tests mode
 # so no Elasticsearch is needed
-use Test::More tests => 53;
+use Test::More tests => 62;
 use Cwd qw(getcwd);
 use File::Path qw(make_path remove_tree);
 use strict;
@@ -179,6 +179,28 @@ is((colValues($x509, "certificate.subject"))[1], "C=CH,O=LO,CN=MO", "x509 client
 remove_tree($dir); make_path($dir);
 runCapture("client-cert_synthetic.pcap");
 is(scalar(grep { $_ eq "T" } colValues(readLog("x509.log"), "client_cert")), 12, "x509 has the client certs of tls, dtls and tds sessions");
+
+# columns from what the parsers learn about logins, tickets and files
+remove_tree($dir); make_path($dir);
+runCapture("arkime_synthetic.pcap", "-o httpDecompressBodies=false");
+sub byOrig {
+    my ($log, $col) = @_;
+    my %h = map { col($log, $_, "id.orig_h") => col($log, $_, $col) } @{$log->{rows}};
+    return \%h;
+}
+my $krb = byOrig(readLog("kerberos.log"), "success");
+is($krb->{"10.9.214.1"}, "T", "kerberos success with a ticket");
+is($krb->{"10.20.15.100"}, "F", "kerberos success with an error");
+is($krb->{"10.9.192.2"}, "-", "kerberos success unset when only told to preauth");
+is(byOrig(readLog("smb_files.log"), "action")->{"10.9.221.1"}, "SMB::FILE_DELETE,SMB::FILE_RENAME", "smb_files action");
+is(byOrig(readLog("files.log"), "filename")->{"10.9.224.1"}, "h2.html", "files http filename");
+is(byOrig(readLog("files.log"), "filename")->{"10.9.223.1"}, "-", "files filename unset with several files");
+is(join(",", sort grep { $_ ne "-" } colValues(readLog("ssh.log"), "auth_success")), "F,T", "ssh auth_success");
+ok((grep { $_ ne "-" } colValues(readLog("dce_rpc.log"), "operation")), "dce_rpc operation");
+
+remove_tree($dir); make_path($dir);
+runCapture("ldap-and-search.pcap");
+like((colValues(readLog("ldap.log"), "argument"))[0], qr/^\(.*\)$/, "ldap argument has the filter");
 
 # scrubspi shortening a value zeeklog writes, zeeklog writes the string's length
 remove_tree($dir); make_path($dir);

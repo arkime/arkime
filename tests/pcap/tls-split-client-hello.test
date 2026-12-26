@@ -225,6 +225,9 @@
       "X25519MLKEM768"
      ],
      "groupCnt" : 1,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "35708a08e7be9f7aa5bce7f2d5c1cecb"
      ],

@@ -4,6 +4,9 @@
       "modbus": "Modbus"
     },
     "fields": {
+      "modbus.address": {
+        "name": "Address"
+      },
       "modbus.exccode": {
         "name": "Exception Code"
       },
@@ -18,6 +21,9 @@
       },
       "modbus.unitid": {
         "name": "Unit ID"
+      },
+      "modbus.value": {
+        "name": "Value"
       }
     }
   },
@@ -26,6 +32,10 @@
       "modbus": "Modbus"
     },
     "fields": {
+      "modbus.address": {
+        "name": "Adresse",
+        "help": "Erste Coil- oder Registeradresse jeder Modbus-Lese- und Schreibanfrage"
+      },
       "modbus.exccode": {
         "name": "Ausnahmecode",
         "help": "Modbus-Ausnahmecodes"
@@ -45,6 +55,10 @@
       "modbus.unitid": {
         "name": "Unit-ID",
         "help": "Modbus-Unit-ID"
+      },
+      "modbus.value": {
+        "name": "Wert",
+        "help": "In Modbus-Coils und -Register geschriebene Werte"
       }
     },
     "strings": {
@@ -56,6 +70,10 @@
       "modbus": "Modbus"
     },
     "fields": {
+      "modbus.address": {
+        "name": "Dirección",
+        "help": "Primera dirección de bobina o registro de cada solicitud de lectura y escritura Modbus"
+      },
       "modbus.exccode": {
         "name": "Código de excepción",
         "help": "Códigos de excepción de Modbus"
@@ -75,6 +93,10 @@
       "modbus.unitid": {
         "name": "ID de unidad",
         "help": "ID de unidad de Modbus"
+      },
+      "modbus.value": {
+        "name": "Valor",
+        "help": "Valores escritos en bobinas y registros Modbus"
       }
     },
     "strings": {
@@ -86,6 +108,10 @@
       "modbus": "Modbus"
     },
     "fields": {
+      "modbus.address": {
+        "name": "Aadress",
+        "help": "Iga Modbusi lugemis- ja kirjutuspäringu esimene mähise või registri aadress"
+      },
       "modbus.exccode": {
         "name": "Eranditingimuse kood",
         "help": "Modbusi eranditingimuste koodid"
@@ -105,6 +131,10 @@
       "modbus.unitid": {
         "name": "Üksuse ID",
         "help": "Modbusi üksuse ID"
+      },
+      "modbus.value": {
+        "name": "Väärtus",
+        "help": "Modbusi mähistesse ja registritesse kirjutatud väärtused"
       }
     },
     "strings": {
@@ -116,6 +146,10 @@
       "modbus": "Modbus"
     },
     "fields": {
+      "modbus.address": {
+        "name": "Adresse",
+        "help": "Première adresse de bobine ou de registre de chaque requête de lecture et d'écriture Modbus"
+      },
       "modbus.exccode": {
         "name": "Code d'exception",
         "help": "Codes d'exception Modbus"
@@ -135,6 +169,10 @@
       "modbus.unitid": {
         "name": "ID d'unité",
         "help": "ID d'unité Modbus"
+      },
+      "modbus.value": {
+        "name": "Valeur",
+        "help": "Valeurs écrites dans les bobines et registres Modbus"
       }
     },
     "strings": {
@@ -146,6 +184,10 @@
       "modbus": "Modbus"
     },
     "fields": {
+      "modbus.address": {
+        "name": "アドレス",
+        "help": "各 Modbus 読み取りおよび書き込みリクエストの最初のコイルまたはレジスタのアドレス"
+      },
       "modbus.exccode": {
         "name": "例外コード",
         "help": "Modbus 例外コード"
@@ -165,6 +207,10 @@
       "modbus.unitid": {
         "name": "ユニット ID",
         "help": "Modbus ユニット ID"
+      },
+      "modbus.value": {
+        "name": "値",
+        "help": "Modbus のコイルとレジスタに書き込まれた値"
       }
     },
     "strings": {
@@ -176,6 +222,10 @@
       "modbus": "Modbus"
     },
     "fields": {
+      "modbus.address": {
+        "name": "주소",
+        "help": "각 Modbus 읽기 및 쓰기 요청의 첫 번째 코일 또는 레지스터 주소"
+      },
       "modbus.exccode": {
         "name": "예외 코드",
         "help": "Modbus 예외 코드"
@@ -195,6 +245,10 @@
       "modbus.unitid": {
         "name": "유닛 ID",
         "help": "Modbus 유닛 ID"
+      },
+      "modbus.value": {
+        "name": "값",
+        "help": "Modbus 코일 및 레지스터에 기록된 값"
       }
     },
     "strings": {
@@ -206,6 +260,10 @@
       "modbus": "Modbus"
     },
     "fields": {
+      "modbus.address": {
+        "name": "Endereço",
+        "help": "Primeiro endereço de bobina ou registrador de cada solicitação de leitura e escrita Modbus"
+      },
       "modbus.exccode": {
         "name": "Código de exceção",
         "help": "Códigos de exceção Modbus"
@@ -225,6 +283,10 @@
       "modbus.unitid": {
         "name": "ID da unidade",
         "help": "ID da unidade Modbus"
+      },
+      "modbus.value": {
+        "name": "Valor",
+        "help": "Valores escritos em bobinas e registradores Modbus"
       }
     },
     "strings": {
@@ -236,6 +298,10 @@
       "modbus": "Modbus"
     },
     "fields": {
+      "modbus.address": {
+        "name": "地址",
+        "help": "每个 Modbus 读写请求的第一个线圈或寄存器地址"
+      },
       "modbus.exccode": {
         "name": "异常代码",
         "help": "Modbus 异常代码"
@@ -255,6 +321,10 @@
       "modbus.unitid": {
         "name": "单元 ID",
         "help": "Modbus 单元 ID"
+      },
+      "modbus.value": {
+        "name": "值",
+        "help": "写入 Modbus 线圈和寄存器的值"
       }
     },
     "strings": {
@@ -266,6 +336,10 @@
       "modbus": "Odbusmay"
     },
     "fields": {
+      "modbus.address": {
+        "name": "Addressway",
+        "help": "Irstfay oilcay orway egisterray addressway ofway eachway Odbusmay eadray andway itewray equestray"
+      },
       "modbus.exccode": {
         "name": "Exceptionway Odecay",
         "help": "Odbusmay Exceptionway Odescay"
@@ -285,6 +359,10 @@
       "modbus.unitid": {
         "name": "Unitway IDway",
         "help": "Odbusmay Unitway IDway"
+      },
+      "modbus.value": {
+        "name": "Aluevay",
+        "help": "Aluesvay ittenwray otay Odbusmay oilscay andway egistersray"
       }
     },
     "strings": {

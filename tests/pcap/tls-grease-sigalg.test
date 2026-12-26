@@ -192,6 +192,9 @@
       "X25519MLKEM768"
      ],
      "groupCnt" : 1,
+     "handshake" : [
+      "resumed"
+     ],
      "ja3" : [
       "2e458aa272e715ee356efdfff6a60e20"
      ],

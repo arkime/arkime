@@ -1,5 +1,5 @@
 # The clientcert.* fields, the server's certificate in these pcaps has the CN molochftw and the client's mo
-use Test::More tests => 52;
+use Test::More tests => 54;
 use Cwd;
 use JSON;
 use URI::Escape;
@@ -15,7 +15,9 @@ sub count {
 }
 
 # Every session but the client's SSLv2 ServerHello has the server's, that one and an empty Certificate have no client's
-count(14, "cert.cnt==1");
+count(13, "cert.cnt==1");
+# This one's Certificate is split over 2 records, the second certificate is in the second record
+count(1, "cert.cnt==2");
 count(13, "clientcert.cnt==1");
 count(2, "clientcert.cnt!=EXISTS!");
 

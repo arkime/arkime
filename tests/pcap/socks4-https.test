@@ -23,6 +23,7 @@
       "issuerCN" : [
        "verisign class 3 extended validation ssl sgc ca"
       ],
+      "issuerDN" : "CN=VeriSign Class 3 Extended Validation SSL SGC CA,OU=Terms of use at https://www.verisign.com/rpa (c)06,OU=VeriSign Trust Network,O=VeriSign\\, Inc.,C=US",
       "issuerON" : [
        "VeriSign, Inc."
       ],
@@ -42,6 +43,7 @@
       "subjectCN" : [
        "login.live.com"
       ],
+      "subjectDN" : "CN=login.live.com,OU=Passport,O=Microsoft Corporation,street=1 Microsoft Way,L=Redmond,ST=Washington,postalCode=98052,C=US,serialNumber=600413485,businessCategory=Private Organization,jurisdictionST=Washington,jurisdictionC=US",
       "subjectON" : [
        "Microsoft Corporation"
       ],
@@ -55,6 +57,7 @@
      {
       "exponent" : 65537,
       "hash" : "f4:a8:0a:0c:d1:e6:cf:19:0b:8c:bc:6f:bc:99:17:11:d4:82:c9:d0",
+      "issuerDN" : "OU=Class 3 Public Primary Certification Authority,O=VeriSign\\, Inc.,C=US",
       "issuerON" : [
        "VeriSign, Inc."
       ],
@@ -73,6 +76,7 @@
       "subjectCN" : [
        "verisign class 3 public primary certification authority - g5"
       ],
+      "subjectDN" : "CN=VeriSign Class 3 Public Primary Certification Authority - G5,OU=(c) 2006 VeriSign\\, Inc. - For authorized use only,OU=VeriSign Trust Network,O=VeriSign\\, Inc.,C=US",
       "subjectON" : [
        "VeriSign, Inc."
       ],
@@ -90,6 +94,7 @@
       "issuerCN" : [
        "verisign class 3 public primary certification authority - g5"
       ],
+      "issuerDN" : "CN=VeriSign Class 3 Public Primary Certification Authority - G5,OU=(c) 2006 VeriSign\\, Inc. - For authorized use only,OU=VeriSign Trust Network,O=VeriSign\\, Inc.,C=US",
       "issuerON" : [
        "VeriSign, Inc."
       ],
@@ -110,6 +115,7 @@
       "subjectCN" : [
        "verisign class 3 extended validation ssl sgc ca"
       ],
+      "subjectDN" : "CN=VeriSign Class 3 Extended Validation SSL SGC CA,OU=Terms of use at https://www.verisign.com/rpa (c)06,OU=VeriSign Trust Network,O=VeriSign\\, Inc.,C=US",
       "subjectON" : [
        "VeriSign, Inc."
       ],

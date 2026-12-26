@@ -10,6 +10,7 @@
       "issuerCN" : [
        "entrust.net certification authority (2048)"
       ],
+      "issuerDN" : "CN=Entrust.net Certification Authority (2048),OU=(c) 1999 Entrust.net Limited,OU=www.entrust.net/CPS_2048 incorp. by ref. (limits liab.),O=Entrust.net",
       "issuerON" : [
        "Entrust.net"
       ],
@@ -30,6 +31,7 @@
       "subjectCN" : [
        "entrust certification authority - l1c"
       ],
+      "subjectDN" : "CN=Entrust Certification Authority - L1C,OU=(c) 2009 Entrust\\, Inc.,OU=www.entrust.net/rpa is incorporated by reference,O=Entrust\\, Inc.,C=US",
       "subjectON" : [
        "Entrust, Inc."
       ],
@@ -112,6 +114,7 @@
       "issuerCN" : [
        "entrust certification authority - l1c"
       ],
+      "issuerDN" : "CN=Entrust Certification Authority - L1C,OU=(c) 2009 Entrust\\, Inc.,OU=www.entrust.net/rpa is incorporated by reference,O=Entrust\\, Inc.,C=US",
       "issuerON" : [
        "Entrust, Inc."
       ],
@@ -131,6 +134,7 @@
       "subjectCN" : [
        "www.aol.com"
       ],
+      "subjectDN" : "CN=www.aol.com,OU=Homepages,O=AOL Inc.,L=Dulles,ST=Virginia,C=US",
       "subjectON" : [
        "AOL Inc."
       ],
@@ -340,6 +344,9 @@
      "clientGroupCnt" : 2,
      "dstSessionId" : [
       "9938c44043b6f99f355b9381131c10d511608be1435144a0b0339d8d68aaf38e"
+     ],
+     "handshake" : [
+      "full"
      ],
      "ja3" : [
       "c1a36e1a870786cc75edddc0009eaf3a"

@@ -164,6 +164,10 @@
     "lastPacket" : 1700011000350,
     "length" : 350,
     "modbus" : {
+     "address" : [
+      0
+     ],
+     "addressCnt" : 1,
      "funccode" : [
       3
      ],
@@ -290,6 +294,10 @@
     "lastPacket" : 1700011000749,
     "length" : 349,
     "modbus" : {
+     "address" : [
+      16
+     ],
+     "addressCnt" : 1,
      "exccode" : [
       2
      ],
@@ -6514,6 +6522,11 @@
     "lastPacket" : 1700100290500,
     "length" : 500,
     "modbus" : {
+     "address" : [
+      "0",
+      "4"
+     ],
+     "addressCnt" : 2,
      "funccode" : [
       "3",
       "6"
@@ -6525,7 +6538,11 @@
       "3"
      ],
      "transactionidCnt" : 2,
-     "unitid" : 1
+     "unitid" : 1,
+     "value" : [
+      4660
+     ],
+     "valueCnt" : 1
     },
     "network" : {
      "bytes" : 655,
@@ -7556,6 +7573,10 @@
     ],
     "dstTTLCnt" : 1,
     "enip" : {
+     "cipStatus" : [
+      "Success"
+     ],
+     "cipStatusCnt" : 1,
      "class" : [
       "Assembly",
       "Class-0x67",
@@ -7803,6 +7824,10 @@
     "lastPacket" : 1737752449000,
     "length" : 3000,
     "modbus" : {
+     "address" : [
+      0
+     ],
+     "addressCnt" : 1,
      "funccode" : [
       3
      ],
@@ -7923,6 +7948,10 @@
     "lastPacket" : 1737752626000,
     "length" : 5000,
     "modbus" : {
+     "address" : [
+      0
+     ],
+     "addressCnt" : 1,
      "exccode" : [
       2
      ],
@@ -8214,6 +8243,10 @@
       "Response"
      ],
      "funcNameCnt" : 2,
+     "object" : [
+      "g60v1"
+     ],
+     "objectCnt" : 1,
      "src" : [
       "1",
       "10"
@@ -8800,6 +8833,11 @@
     ],
     "dstTTLCnt" : 1,
     "enip" : {
+     "cipStatus" : [
+      "Path segment error",
+      "Success"
+     ],
+     "cipStatusCnt" : 2,
      "class" : [
       "Class-0x6b",
       "Class-0x8e",
@@ -9374,6 +9412,10 @@
      "port" : 44818
     },
     "enip" : {
+     "cipStatus" : [
+      "Service not supported"
+     ],
+     "cipStatusCnt" : 1,
      "command" : [
       "ListIdentity",
       "SendRRData"

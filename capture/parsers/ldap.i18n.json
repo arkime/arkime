@@ -10,6 +10,12 @@
       "ldap.bindname": {
         "name": "Bind Name"
       },
+      "ldap.filter": {
+        "name": "Search Filter"
+      },
+      "ldap.object": {
+        "name": "Object"
+      },
       "ldap.op": {
         "name": "Operation"
       },
@@ -30,6 +36,14 @@
       "ldap.bindname": {
         "name": "Bind-Name",
         "help": "Der Bind-Name des LDAP-Binds"
+      },
+      "ldap.filter": {
+        "name": "Suchfilter",
+        "help": "LDAP-Suchfilter, z. B. (&(objectClass=user)(cn=a*))"
+      },
+      "ldap.object": {
+        "name": "Objekt",
+        "help": "Die Einträge, um die es in LDAP-Anfragen geht, die Basis einer Suche oder was hinzugefügt, geändert, umbenannt, verglichen oder gelöscht wird"
       },
       "ldap.op": {
         "name": "Operation",
@@ -57,6 +71,14 @@
         "name": "Nombre de bind",
         "help": "El nombre de bind del bind LDAP"
       },
+      "ldap.filter": {
+        "name": "Filtro de búsqueda",
+        "help": "Filtros de búsqueda LDAP, como (&(objectClass=user)(cn=a*))"
+      },
+      "ldap.object": {
+        "name": "Objeto",
+        "help": "Las entradas a las que se refieren las solicitudes LDAP, la base de una búsqueda o lo que se añade, modifica, renombra, compara o elimina"
+      },
       "ldap.op": {
         "name": "Operación",
         "help": "Operaciones del protocolo LDAP observadas"
@@ -82,6 +104,14 @@
       "ldap.bindname": {
         "name": "Bind-nimi",
         "help": "LDAP bind-toimingu nimi"
+      },
+      "ldap.filter": {
+        "name": "Otsingufilter",
+        "help": "LDAP otsingufiltrid, näiteks (&(objectClass=user)(cn=a*))"
+      },
+      "ldap.object": {
+        "name": "Objekt",
+        "help": "Kirjed, mida LDAP päringud puudutavad, otsingu alus või see, mida lisatakse, muudetakse, ümber nimetatakse, võrreldakse või kustutatakse"
       },
       "ldap.op": {
         "name": "Toiming",
@@ -109,6 +139,14 @@
         "name": "Nom de bind",
         "help": "Nom de bind du bind LDAP"
       },
+      "ldap.filter": {
+        "name": "Filtre de recherche",
+        "help": "Filtres de recherche LDAP, comme (&(objectClass=user)(cn=a*))"
+      },
+      "ldap.object": {
+        "name": "Objet",
+        "help": "Les entrées visées par les requêtes LDAP, la base d'une recherche ou ce qui est ajouté, modifié, renommé, comparé ou supprimé"
+      },
       "ldap.op": {
         "name": "Opération",
         "help": "Opérations du protocole LDAP observées"
@@ -134,6 +172,14 @@
       "ldap.bindname": {
         "name": "バインド名",
         "help": "LDAP バインドのバインド名"
+      },
+      "ldap.filter": {
+        "name": "検索フィルター",
+        "help": "LDAP 検索フィルター（(&(objectClass=user)(cn=a*)) など）"
+      },
+      "ldap.object": {
+        "name": "オブジェクト",
+        "help": "LDAP リクエストの対象エントリ。検索のベース、または追加、変更、名前変更、比較、削除される対象"
       },
       "ldap.op": {
         "name": "オペレーション",
@@ -161,6 +207,14 @@
         "name": "바인드 이름",
         "help": "LDAP 바인드의 바인드 이름"
       },
+      "ldap.filter": {
+        "name": "검색 필터",
+        "help": "LDAP 검색 필터(예: (&(objectClass=user)(cn=a*)))"
+      },
+      "ldap.object": {
+        "name": "개체",
+        "help": "LDAP 요청의 대상 항목, 검색의 기준 또는 추가, 수정, 이름 변경, 비교, 삭제되는 대상"
+      },
       "ldap.op": {
         "name": "연산",
         "help": "관찰된 LDAP 프로토콜 연산"
@@ -186,6 +240,14 @@
       "ldap.bindname": {
         "name": "Nome do bind",
         "help": "O nome do bind LDAP"
+      },
+      "ldap.filter": {
+        "name": "Filtro de pesquisa",
+        "help": "Filtros de pesquisa LDAP, como (&(objectClass=user)(cn=a*))"
+      },
+      "ldap.object": {
+        "name": "Objeto",
+        "help": "As entradas a que as solicitações LDAP se referem, a base de uma pesquisa ou o que é adicionado, modificado, renomeado, comparado ou excluído"
       },
       "ldap.op": {
         "name": "Operação",
@@ -213,6 +275,14 @@
         "name": "绑定名称",
         "help": "LDAP 绑定的绑定名称"
       },
+      "ldap.filter": {
+        "name": "搜索过滤器",
+        "help": "LDAP 搜索过滤器，例如 (&(objectClass=user)(cn=a*))"
+      },
+      "ldap.object": {
+        "name": "对象",
+        "help": "LDAP 请求涉及的条目，搜索的基准或被添加、修改、重命名、比较、删除的对象"
+      },
       "ldap.op": {
         "name": "操作",
         "help": "观察到的 LDAP 协议操作"
@@ -238,6 +308,14 @@
       "ldap.bindname": {
         "name": "Indbay Amenay",
         "help": "Ethay indbay amenay ofway aplday indbay"
+      },
+      "ldap.filter": {
+        "name": "Earchsay Ilterfay",
+        "help": "LDAPay earchsay iltersfay, ikelay (&(objectClass=user)(cn=a*))"
+      },
+      "ldap.object": {
+        "name": "Objectway",
+        "help": "Ethay entriesway LDAPay equestsray areway aboutway, ethay asebay ofway away earchsay orway atwhay isway addedway, odifiedmay, enamedray, omparedcay orway eletedday"
       },
       "ldap.op": {
         "name": "Operationway",

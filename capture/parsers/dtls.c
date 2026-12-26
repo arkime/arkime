@@ -16,6 +16,7 @@ LOCAL uint32_t tls_process_client_certificate_func;
 LOCAL uint32_t dtls_process_server_hello_func;
 LOCAL uint32_t dtls_process_client_hello_func;
 
+LOCAL  int                   hostField;
 LOCAL  int                   ja4Field;
 LOCAL  int                   ja4RawField;
 
@@ -199,7 +200,7 @@ LOCAL uint32_t dtls_process_client_hello(ArkimeSession_t *session, const uint8_t
                 if (sni != BSB_REMAINING(bsb))
                     continue;
 
-                //arkime_field_string_add(hostField, session, (char *)BSB_WORK_PTR(bsb), sni, TRUE);
+                arkime_field_string_add(hostField, session, (char *)BSB_WORK_PTR(bsb), sni, TRUE);
                 ja4HasSNI = 'd';
             } else if (etype == 0x000d) { // Signature Algorithms
                 BSB bsb;
@@ -493,6 +494,15 @@ void arkime_parser_init()
     tls_process_client_certificate_func = arkime_parsers_get_named_func("tls_process_client_certificate");
 
     ja4Raw = arkime_config_boolean(NULL, "ja4Raw", FALSE);
+
+    // Defined the same as in http.c, which is loaded after this parser
+    hostField = arkime_field_define("http", "lotermfield",
+                                    "host.http", "HTTP Host", "http.host",
+                                    "HTTP host header field",
+                                    ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                    "aliases", "[\"http.host\"]",
+                                    "category", "host",
+                                    (char *)NULL);
 
     ja4Field = arkime_field_define("tls", "lotermfield",
                                    "tls.ja4", "JA4", "tls.ja4",

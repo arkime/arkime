@@ -13,6 +13,7 @@
       "issuerCN" : [
        "snake oil ca"
       ],
+      "issuerDN" : "emailAddress=ca@snakeoil.dom,CN=Snake Oil CA,OU=Certificate Authority,O=Snake Oil\\, Ltd,L=Snake Town,ST=Snake Desert,C=XY",
       "issuerON" : [
        "Snake Oil, Ltd"
       ],
@@ -31,6 +32,7 @@
       "subjectCN" : [
        "www.snakeoil.dom"
       ],
+      "subjectDN" : "emailAddress=www@snakeoil.dom,CN=www.snakeoil.dom,OU=Webserver Team,O=Snake Oil\\, Ltd,L=Snake Town,ST=Snake Desert,C=XY",
       "subjectON" : [
        "Snake Oil, Ltd"
       ],

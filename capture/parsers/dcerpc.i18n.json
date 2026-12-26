@@ -13,6 +13,9 @@
       "dcerpc.msgType": {
         "name": "Message Type"
       },
+      "dcerpc.operation": {
+        "name": "Operation"
+      },
       "dcerpc.opnum": {
         "name": "Opnum"
       },
@@ -40,6 +43,10 @@
       "dcerpc.msgType": {
         "name": "Nachrichtentyp",
         "help": "DCE/RPC-Nachrichtentyp"
+      },
+      "dcerpc.operation": {
+        "name": "Operation",
+        "help": "DCE/RPC-Operationsname jeder Anfrage an eine bekannte Schnittstelle, z. B. CreateServiceW"
       },
       "dcerpc.opnum": {
         "name": "Opnum",
@@ -75,6 +82,10 @@
         "name": "Tipo de mensaje",
         "help": "Tipo de mensaje DCE/RPC"
       },
+      "dcerpc.operation": {
+        "name": "Operación",
+        "help": "Nombre de la operación DCE/RPC de cada solicitud en una interfaz conocida, como CreateServiceW"
+      },
       "dcerpc.opnum": {
         "name": "Opnum",
         "help": "Número de operación DCE/RPC"
@@ -108,6 +119,10 @@
       "dcerpc.msgType": {
         "name": "Sõnumi tüüp",
         "help": "DCE/RPC sõnumi tüüp"
+      },
+      "dcerpc.operation": {
+        "name": "Operatsioon",
+        "help": "Iga tuntud liidesele tehtud päringu DCE/RPC operatsiooni nimi, näiteks CreateServiceW"
       },
       "dcerpc.opnum": {
         "name": "Opnum",
@@ -143,6 +158,10 @@
         "name": "Type de message",
         "help": "Type de message DCE/RPC"
       },
+      "dcerpc.operation": {
+        "name": "Opération",
+        "help": "Nom de l'opération DCE/RPC de chaque requête sur une interface connue, comme CreateServiceW"
+      },
       "dcerpc.opnum": {
         "name": "Opnum",
         "help": "Numéro d'opération DCE/RPC"
@@ -176,6 +195,10 @@
       "dcerpc.msgType": {
         "name": "メッセージタイプ",
         "help": "DCE/RPC メッセージタイプ"
+      },
+      "dcerpc.operation": {
+        "name": "オペレーション",
+        "help": "既知のインターフェースへの各リクエストの DCE/RPC オペレーション名（CreateServiceW など）"
       },
       "dcerpc.opnum": {
         "name": "Opnum",
@@ -211,6 +234,10 @@
         "name": "메시지 유형",
         "help": "DCE/RPC 메시지 유형"
       },
+      "dcerpc.operation": {
+        "name": "작업",
+        "help": "알려진 인터페이스에 대한 각 요청의 DCE/RPC 작업 이름(예: CreateServiceW)"
+      },
       "dcerpc.opnum": {
         "name": "Opnum",
         "help": "DCE/RPC 연산 번호"
@@ -244,6 +271,10 @@
       "dcerpc.msgType": {
         "name": "Tipo de mensagem",
         "help": "Tipo de mensagem DCE/RPC"
+      },
+      "dcerpc.operation": {
+        "name": "Operação",
+        "help": "Nome da operação DCE/RPC de cada solicitação em uma interface conhecida, como CreateServiceW"
       },
       "dcerpc.opnum": {
         "name": "Opnum",
@@ -279,6 +310,10 @@
         "name": "消息类型",
         "help": "DCE/RPC 消息类型"
       },
+      "dcerpc.operation": {
+        "name": "操作",
+        "help": "已知接口上每个请求的 DCE/RPC 操作名称，例如 CreateServiceW"
+      },
       "dcerpc.opnum": {
         "name": "操作号",
         "help": "DCE/RPC 操作号"
@@ -312,6 +347,10 @@
       "dcerpc.msgType": {
         "name": "Essagemay Etypay",
         "help": "Edcay/RPCay essagemay etypay"
+      },
+      "dcerpc.operation": {
+        "name": "Operationway",
+        "help": "DCEay/RPCay operationway amenay ofway eachway equestray onway away ownknay interfaceway, ikelay CreateServiceW"
       },
       "dcerpc.opnum": {
         "name": "Opnumway",

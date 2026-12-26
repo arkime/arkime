@@ -1382,8 +1382,9 @@ const char *arkime_parsers_asn_sequence_to_string(ArkimeASNSeq_t *seq, int *len)
 int arkime_parsers_asn_sequence_to_int(ArkimeASNSeq_t *seq);
 void arkime_parsers_asn_decode_oid(char *buf, int bufsz, const uint8_t *oid, int len);
 uint64_t arkime_parsers_asn_parse_time(ArkimeSession_t *session, uint32_t tag, uint8_t *value, uint32_t len);
-void arkime_parsers_ntlm_decode(ArkimeSession_t *session, const uint8_t *buf, uint32_t len);
-gboolean arkime_parsers_ntlm_decode_base64(ArkimeSession_t *session, const char *b64, int b64len);
+int  arkime_parsers_ntlm_decode(ArkimeSession_t *session, const uint8_t *buf, uint32_t len);
+void arkime_parsers_ntlm_result(ArkimeSession_t *session, gboolean success);
+int  arkime_parsers_ntlm_decode_base64(ArkimeSession_t *session, const char *b64, int b64len);
 const uint8_t *arkime_parsers_spnego_ntlmssp(const uint8_t *data, uint32_t len, uint32_t *ntlmLen);
 void arkime_parsers_classify_tcp(ArkimeSession_t *session, const uint8_t *data, int remaining, int which);
 void arkime_parsers_classify_udp(ArkimeSession_t *session, const uint8_t *data, int remaining, int which);
@@ -1507,6 +1508,18 @@ char         *arkime_nets_rules_use(const char *name);
 void          arkime_nets_rules_unuse();
 void          arkime_nets_init();
 void          arkime_nets_exit();
+
+/******************************************************************************/
+/*
+ * decompress.c
+ */
+typedef struct arkime_decompress ArkimeDecompress_t;
+typedef gboolean (*ArkimeDecompress_cb)(const uint8_t *data, int len, void *uw);
+
+ArkimeDecompress_t *arkime_decompress_new(const char *encoding, int len);
+gboolean arkime_decompress_data(ArkimeDecompress_t *d, const uint8_t *data, int len, ArkimeDecompress_cb cb, void *uw);
+gboolean arkime_decompress_finished(const ArkimeDecompress_t *d);
+void     arkime_decompress_free(ArkimeDecompress_t *d);
 
 /******************************************************************************/
 /*

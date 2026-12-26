@@ -10,6 +10,7 @@ Interfaces (one IDB each, interface_id = order below):
    3  RAW      (linktype 101)
    4  NULL     (linktype 0, BSD loopback)
    5  NULL     (linktype 0, BSD loopback)
+   6  IEEE802_11_RADIO (linktype 127, Wi-Fi)
 
 Sessions are keyed by 5-tuple, NOT by interface, so the same tuple seen on
 different interfaces/DLTs is one Arkime session. Flows:
@@ -22,6 +23,11 @@ different interfaces/DLTs is one Arkime session. Flows:
    F single RAW DNS     10.20.0.11:40006 <-> 10.20.0.12:53  on iface 3
    G single NULL HTTP   10.20.0.13:40007 <-> 10.20.0.14:80  on iface 4
    H single NULL DNS    10.20.0.15:40008 <-> 10.20.0.16:53  on iface 5
+   I Wi-Fi HTTP         10.20.0.17:40009 <-> 10.20.0.18:80  on iface 6, plain and QoS data frames in
+                        both directions, one between access points, one with HT control and one
+                        with a padded header
+   J Wi-Fi DNS          10.20.0.19:40010 <-> 10.20.0.20:53  on iface 6, QoS data frames, along with
+                        frames that have nothing to decode: QoS null, encrypted and A-MSDU
 """
 
 import socket
@@ -37,6 +43,7 @@ SMAC = bytes.fromhex('66778899aabb')
 LT_NULL = 0
 LT_EN10MB = 1
 LT_RAW = 101
+LT_RADIOTAP = 127
 
 # ---------------------------------------------------------------------------
 # checksum + L3/L4 builders
@@ -141,6 +148,42 @@ def frame(linktype, ip_pkt, to_server):
     raise ValueError(linktype)
 
 
+def wifi(ip_pkt, to_server, qos=True, wds=False, ht=False, padded=False, tsft=False, subtype=0, protected=False, amsdu=False):
+    """Radiotap, 802.11 data frame, LLC/SNAP"""
+    ap = bytes.fromhex('0200000000aa')
+    present = (0x01 if tsft else 0) | (0x02 if padded else 0) | 0x04
+    fields = b''
+    if tsft:
+        # Another word of present bits, then the time is 8 byte aligned
+        present |= 0x80000000
+        fields += struct.pack('<I', 0) + bytes(4) + struct.pack('<Q', 123456789)
+    if padded:
+        fields += b'\x20'
+    fields += b'\x0c'  # rate
+    radiotap = struct.pack('<BBHI', 0, 0, 8 + len(fields), present) + fields
+    flags = (0x03 if wds else 0x01 if to_server else 0x02) | (0x80 if ht else 0) | (0x40 if protected else 0)
+    src, dst = (CMAC, SMAC) if to_server else (SMAC, CMAC)
+    hdr = bytes([0x08 | (0x80 if qos else 0) | subtype, flags]) + b'\x00\x00'
+    hdr += (ap + ap + dst) if wds else (ap + src + dst) if to_server else (dst + ap + src)
+    hdr += b'\x10\x00'
+    if wds:
+        hdr += src
+    if qos:
+        hdr += bytes([0x80 if amsdu else 0, 0])
+    if ht:
+        hdr += b'\x01\x02\x03\x04'
+    if padded:
+        hdr += bytes(-len(hdr) % 4)
+    if subtype & 0x40:
+        return radiotap + hdr
+    body = b'\xaa\xaa\x03\x00\x00\x00\x08\x00' + ip_pkt
+    if protected:
+        body = b'\x01\x00\x00\x20\x00\x00\x00\x00' + bytes(b ^ 0x5a for b in body)
+    if amsdu:
+        body = dst + src + struct.pack('>H', len(body)) + body
+    return radiotap + hdr + body
+
+
 # ---------------------------------------------------------------------------
 # pcapng writer
 # ---------------------------------------------------------------------------
@@ -215,7 +258,7 @@ def dns_session(pw, qstep, rstep, c_ip, s_ip, sport, host, answer_ip):
 def main():
     outpath = sys.argv[1] if len(sys.argv) > 1 else 'pcap/multidlt_synthetic.pcapng'
 
-    interfaces = [LT_EN10MB, LT_EN10MB, LT_RAW, LT_RAW, LT_NULL, LT_NULL]
+    interfaces = [LT_EN10MB, LT_EN10MB, LT_RAW, LT_RAW, LT_NULL, LT_NULL, LT_RADIOTAP]
     pw = PcapNGWriter(outpath, interfaces)
 
     EN0 = (0, LT_EN10MB)
@@ -249,6 +292,23 @@ def main():
 
     # H: single NULL DNS on iface 5
     dns_session(pw, NULL5, NULL5, '10.20.0.15', '10.20.0.16', 40008, 'h.example.com', '10.20.0.16')
+
+    # I: Wi-Fi HTTP on iface 6
+    c_ip, s_ip, req, resp = '10.20.0.17', '10.20.0.18', http_request('i.example.com'), http_response()
+    pw.write(6, wifi(tcp(c_ip, s_ip, 40009, 80, 1000, 0, 0x02), True, tsft=True))
+    pw.write(6, wifi(tcp(s_ip, c_ip, 80, 40009, 5000, 1001, 0x12), False, wds=True))
+    pw.write(6, wifi(tcp(c_ip, s_ip, 40009, 80, 1001, 5001, 0x10), True, qos=False))
+    pw.write(6, wifi(tcp(c_ip, s_ip, 40009, 80, 1001, 5001, 0x18, req), True, ht=True, padded=True))
+    pw.write(6, wifi(tcp(s_ip, c_ip, 80, 40009, 5001, 1001 + len(req), 0x18, resp), False, padded=True, tsft=True))
+
+    # J: Wi-Fi DNS on iface 6 between frames that aren't decoded
+    c_ip, s_ip = '10.20.0.19', '10.20.0.20'
+    query = udp(c_ip, s_ip, 40010, 53, dns_query(0x1234, 'j.example.com'))
+    pw.write(6, wifi(b'', True, subtype=0x40))
+    pw.write(6, wifi(query, True))
+    pw.write(6, wifi(query, True, protected=True))
+    pw.write(6, wifi(query, True, amsdu=True))
+    pw.write(6, wifi(udp(s_ip, c_ip, 53, 40010, dns_response(0x1234, 'j.example.com', '10.20.0.20')), False))
 
     pw.close()
     print(f'Created {outpath} with {len(interfaces)} interfaces')

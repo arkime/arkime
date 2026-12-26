@@ -149,7 +149,7 @@ enum {
     ZS_X509_FINGERPRINT, ZS_X509_SERIAL, ZS_X509_SUBJECT, ZS_X509_ISSUER, ZS_X509_NOT_VALID_BEFORE, ZS_X509_NOT_VALID_AFTER,
     ZS_X509_KEY_ALG, ZS_X509_KEY_TYPE, ZS_X509_CURVE, ZS_X509_SAN_DNS, ZS_X509_CA, ZS_X509_HOST_CERT, ZS_X509_CLIENT_CERT,
     ZS_X509_VERSION, ZS_X509_SIG_ALG, ZS_X509_KEY_LENGTH, ZS_X509_EXPONENT, ZS_X509_PATH_LEN, ZS_X509_SAN_EMAIL, ZS_X509_SAN_URI, ZS_X509_SAN_IP,
-    ZS_KRB_REQUEST_TYPE, ZS_HTTP_STATUS_CODE, ZS_HTTP_INFO_CODE, ZS_NTP_MODE, ZS_NTP_POLL, ZS_NTP_PRECISION, ZS_NTP_ROOT_DELAY, ZS_NTP_ROOT_DISP,
+    ZS_KRB_REQUEST_TYPE, ZS_KRB_SUCCESS, ZS_SMB_ACTION, ZS_HTTP_STATUS_CODE, ZS_HTTP_INFO_CODE, ZS_NTP_MODE, ZS_NTP_POLL, ZS_NTP_PRECISION, ZS_NTP_ROOT_DELAY, ZS_NTP_ROOT_DISP,
     ZS_SOCKS_STATUS, ZS_LDAP_RESULT, ZS_LDAP_OPCODE, ZS_SNMP_VERSION, ZS_MODBUS_FUNC, ZS_MODBUS_EXCEPTION,
     ZS_FILE_FUID, ZS_FILE_SOURCE, ZS_FILE_MIME_TYPE, ZS_FILE_MD5, ZS_FILE_SHA256, ZS_FILE_FILENAME, ZS_FILE_IS_ORIG,
     ZS_MAX
@@ -239,6 +239,8 @@ LOCAL const ZeekSpecialDef_t zeekSpecials[ZS_MAX] = {
     [ZS_X509_SAN_URI]             = {"x509.san_uri", ZB_STRING, ZC_VECTOR},
     [ZS_X509_SAN_IP]              = {"x509.san_ip", ZB_ADDR, ZC_VECTOR},
     [ZS_KRB_REQUEST_TYPE]         = {"krb.request_type", ZB_STRING, ZC_SCALAR},
+    [ZS_KRB_SUCCESS]              = {"krb.success", ZB_BOOL, ZC_SCALAR},
+    [ZS_SMB_ACTION]               = {"smb.action", ZB_ENUM, ZC_SCALAR},
     [ZS_HTTP_STATUS_CODE]         = {"http.status_code", ZB_COUNT, ZC_SCALAR},
     [ZS_HTTP_INFO_CODE]           = {"http.info_code", ZB_COUNT, ZC_SCALAR},
     [ZS_NTP_MODE]                 = {"ntp.mode", ZB_COUNT, ZC_SCALAR},
@@ -313,7 +315,7 @@ LOCAL const ZeekBuiltin_t zeekBuiltins[] = {
     },
     {
         "ssh", "ssh", ZITER_SESSION,
-        CONN_ID "version=@ssh.version auth_success=@none:bool auth_attempts=@none:count direction=@none:enum client=ssh.ver.src:string "
+        CONN_ID "version=@ssh.version auth_success=ssh.auth?success auth_attempts=@none:count direction=@none:enum client=ssh.ver.src:string "
                 "server=ssh.ver.dst:string cipher_alg=ssh.cipher:string mac_alg=ssh.mac:string compression_alg=ssh.compression:string kex_alg=ssh.kex:string "
                 "host_key_alg=ssh.hostKeyAlg:string host_key_fingerprint=@ssh.host_key_fingerprint"
     },
@@ -339,14 +341,14 @@ LOCAL const ZeekBuiltin_t zeekBuiltins[] = {
     },
     {
         "kerberos", "krb5", ZITER_SESSION,
-        CONN_ID "request_type=@krb.request_type client=@krb.client service=krb5.sname:string success=@none:bool error_msg=krb5.error:string "
+        CONN_ID "request_type=@krb.request_type client=@krb.client service=krb5.sname:string success=@krb.success error_msg=krb5.error:string "
                 "from=@none:time till=@none:time cipher=krb5.ticketEtype:string forwardable=krb5.options?forwardable renewable=krb5.options?renewable "
                 "client_cert_subject=@none:string client_cert_fuid=@none:string server_cert_subject=@none:string server_cert_fuid=@none:string"
     },
     {
         "ntlm", "ntlm", ZITER_SESSION,
         CONN_ID "username=user:string hostname=ntlm.host:string domainname=ntlm.domain:string server_nb_computer_name=ntlm.nbComputerName:string "
-                "server_dns_computer_name=ntlm.dnsComputerName:string server_tree_name=ntlm.dnsTreeName:string success=@none:bool"
+                "server_dns_computer_name=ntlm.dnsComputerName:string server_tree_name=ntlm.dnsTreeName:string success=ntlm.result?success"
     },
     {
         "smb_mapping", "smb", ZITER_SESSION,
@@ -354,12 +356,12 @@ LOCAL const ZeekBuiltin_t zeekBuiltins[] = {
     },
     {
         "smb_files", "smb", ZITER_SESSION,
-        CONN_ID "fuid=@none:string action=@none:enum path=smb.share:string name=smb.fn:string size=@none:count prev_name=@none:string "
+        CONN_ID "fuid=@none:string action=@smb.action path=smb.share:string name=smb.fn:string size=@none:count prev_name=@none:string "
                 "times.modified=@none:time times.accessed=@none:time times.created=@none:time times.changed=@none:time"
     },
     {
         "dce_rpc", "dcerpc", ZITER_SESSION,
-        CONN_ID "rtt=@none:interval named_pipe=@none:string endpoint=dcerpc.interface:string operation=@none:string"
+        CONN_ID "rtt=@none:interval named_pipe=@none:string endpoint=dcerpc.interface:string operation=dcerpc.operation:string"
     },
     {
         "rdp", "rdp", ZITER_SESSION,
@@ -422,7 +424,7 @@ LOCAL const ZeekBuiltin_t zeekBuiltins[] = {
     {
         "ldap", "ldap", ZITER_SESSION,
         CONN_ID "message_id=@none:int version=@none:int opcode=@ldap.opcode result=@ldap.result diagnostic_message=@none:string "
-                "object=ldap.bindname:string argument=@none:string"
+                "object=ldap.object:string argument=ldap.filter:string"
     },
     {
         "mqtt_connect", "mqtt", ZITER_SESSION,
@@ -451,7 +453,7 @@ LOCAL const ZeekBuiltin_t zeekBuiltins[] = {
 };
 
 LOCAL ZeekFileSource_t zeekFileSources[] = {
-    {"HTTP", "http.md5", "http.sha256", "http.bodymagic", NULL, -1, -1, -1, -1, -1},
+    {"HTTP", "http.md5", "http.sha256", "http.bodymagic", "http.filename", -1, -1, -1, -1, -1},
     {"SMTP", "email.md5", "email.sha256", "email.bodymagic", "email.fn", 1, -1, -1, -1, -1},
 };
 
@@ -468,8 +470,7 @@ LOCAL int protocolField;
 LOCAL int certsField;
 LOCAL int clientCertsField;
 LOCAL int dnsField;
-LOCAL int tlsSrcSessionIdField;
-LOCAL int tlsDstSessionIdField;
+LOCAL int tlsHandshakeField;
 LOCAL int tlsCipherField;
 LOCAL int tlsVersionField;
 LOCAL int httpHostField;
@@ -478,6 +479,9 @@ LOCAL int sshKeyField;
 LOCAL int krbCnameField;
 LOCAL int krbRealmField;
 LOCAL int krbMsgTypeField;
+LOCAL int krbErrorField;
+LOCAL int smbDeletedField;
+LOCAL int smbRenamedField;
 LOCAL int httpStatusField;
 LOCAL int ntpModeField;
 LOCAL int ntpPollField;
@@ -814,7 +818,7 @@ LOCAL void zeeklog_dn(ZeekItems_t *items, const char *dn, const ArkimeCertInfo_t
         return;
     }
 
-    // OpenSSL couldn't parse the cert, use the parts Arkime keeps in RFC 2253 order
+    // OpenSSL couldn't read the name, use the parts Arkime keeps in RFC 2253 order
 
     char  buf[4096];
     BSB   bsb;
@@ -833,41 +837,6 @@ LOCAL void zeeklog_dn(ZeekItems_t *items, const char *dn, const ArkimeCertInfo_t
     if (BSB_IS_ERROR(bsb) || BSB_LENGTH(bsb) == 0)
         return;
     zeeklog_items_add(items, buf, BSB_LENGTH(bsb) - 1);
-}
-/******************************************************************************/
-LOCAL char *zeeklog_x509_name(const X509_NAME *name)
-{
-    BIO *bio = BIO_new(BIO_s_mem());
-    if (!bio)
-        return NULL;
-
-    char *str = NULL;
-    if (X509_NAME_print_ex(bio, name, 0, XN_FLAG_RFC2253) >= 0) {
-        char *data;
-        long  len = BIO_get_mem_data(bio, &data);
-        // An empty name (RFC 5280 allows a SAN-only subject) is still a name, Zeek logs ""
-        str = g_strndup(data, MAX(len, 0));
-    }
-    BIO_free(bio);
-    return str;
-}
-/******************************************************************************/
-// Arkime only keeps CN/O/OU, Zeek logs the whole name the way OpenSSL prints it
-LOCAL uint32_t zeeklog_cert_dn(ArkimeSession_t *UNUSED(session), const uint8_t *data, int len, void *uw)
-{
-    ArkimeCertsInfo_t   *certs = uw;
-    const unsigned char *p = data;
-    X509                *x509 = d2i_X509(NULL, &p, len);
-
-    if (!x509)
-        return 0;
-
-    if (!certs->subjectDN)
-        certs->subjectDN = zeeklog_x509_name(X509_get_subject_name(x509));
-    if (!certs->issuerDN)
-        certs->issuerDN = zeeklog_x509_name(X509_get_issuer_name(x509));
-    X509_free(x509);
-    return 0;
 }
 /******************************************************************************/
 LOCAL const char *modbusFuncNames[0x80] = {
@@ -1320,26 +1289,14 @@ LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_
     case ZS_FALSE:
         zeeklog_items_add_bool(items, FALSE);
         break;
-    case ZS_TLS_RESUMED: {
-        gboolean resumed = FALSE;
+    case ZS_TLS_RESUMED:
         zeeklog_items_reset(scratch);
-        if (zeeklog_field_items(scratch, session, tlsSrcSessionIdField, ZB_STRING) && scratch->num > 0) {
-            int srcNum = scratch->num;
-            zeeklog_field_items(scratch, session, tlsDstSessionIdField, ZB_STRING);
-            for (int i = srcNum; i < scratch->num && !resumed; i++) {
-                for (int j = 0; j < srcNum; j++) {
-                    if (strcmp(scratch->items[i], scratch->items[j]) == 0) {
-                        resumed = TRUE;
-                        break;
-                    }
-                }
-            }
-        }
-        zeeklog_items_add_bool(items, resumed);
+        zeeklog_field_items(scratch, session, tlsHandshakeField, ZB_STRING);
+        zeeklog_items_add_bool(items, zeeklog_items_contains(scratch, "resumed"));
         break;
-    }
     case ZS_TLS_ESTABLISHED:
-        zeeklog_items_add_bool(items, zeeklog_session_field(session, tlsCipherField) != NULL);
+        // Only the tls parser follows the handshake to its end
+        zeeklog_items_add_bool(items, zeeklog_session_field(session, arkime_session_has_protocol((ArkimeSession_t *)session, "tls") ? tlsHandshakeField : tlsCipherField) != NULL);
         break;
     case ZS_TLS_VERSION:
         zeeklog_tls_version(items, session, scratch);
@@ -1500,7 +1457,8 @@ LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_
         break;
 
     case ZS_X509_FINGERPRINT:
-        if (cert)
+        // Not set when the end of the certificate wasn't captured
+        if (cert && cert->sha256[0])
             zeeklog_items_add_str(items, cert->sha256);
         break;
     case ZS_X509_SERIAL:
@@ -1604,6 +1562,30 @@ LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_
             items->present = TRUE;
             zeeklog_items_add_string_head(items, &cert->altIp);
         }
+        break;
+    case ZS_KRB_SUCCESS:
+        zeeklog_items_reset(scratch);
+        zeeklog_field_items(scratch, session, krbMsgTypeField, ZB_STRING);
+        if (zeeklog_items_contains(scratch, "AS-REP") || zeeklog_items_contains(scratch, "TGS-REP")) {
+            zeeklog_items_add_bool(items, TRUE);
+            break;
+        }
+        // Being told to send preauth is a normal step, not a failure
+        zeeklog_items_reset(scratch);
+        zeeklog_field_items(scratch, session, krbErrorField, ZB_STRING);
+        for (int i = 0; i < scratch->num; i++) {
+            if (strcmp(scratch->items[i], "KDC_ERR_PREAUTH_REQUIRED") != 0) {
+                zeeklog_items_add_bool(items, FALSE);
+                break;
+            }
+        }
+        break;
+    case ZS_SMB_ACTION:
+        // Only the ones the server said worked, smb.fn also has files that failed to open
+        if (zeeklog_session_field(session, smbDeletedField))
+            zeeklog_items_add_str(items, "SMB::FILE_DELETE");
+        if (zeeklog_session_field(session, smbRenamedField))
+            zeeklog_items_add_str(items, "SMB::FILE_RENAME");
         break;
     case ZS_KRB_REQUEST_TYPE: {
         zeeklog_items_reset(scratch);
@@ -1787,8 +1769,9 @@ LOCAL void zeeklog_column_items(ZeekItems_t *items, const ZeekColumn_t *col, con
             break;
         case ZSRC_CONTAINS:
             zeeklog_items_reset(scratch);
-            zeeklog_field_items(scratch, row->session, src->pos, ZB_STRING);
-            zeeklog_items_add_bool(items, zeeklog_items_contains(scratch, src->value));
+            // Without the field there is nothing to say yes or no about
+            if (zeeklog_field_items(scratch, row->session, src->pos, ZB_STRING))
+                zeeklog_items_add_bool(items, zeeklog_items_contains(scratch, src->value));
             break;
         }
     }
@@ -2621,8 +2604,7 @@ void arkime_plugin_init()
     certsField           = arkime_field_by_exp_ignore_error("cert");
     clientCertsField     = arkime_field_by_exp_ignore_error("clientCert");
     dnsField             = arkime_field_by_exp_ignore_error("dns");
-    tlsSrcSessionIdField = arkime_field_by_exp_ignore_error("tls.sessionid.src");
-    tlsDstSessionIdField = arkime_field_by_exp_ignore_error("tls.sessionid.dst");
+    tlsHandshakeField    = arkime_field_by_exp_ignore_error("tls.handshake");
     tlsCipherField       = arkime_field_by_exp_ignore_error("tls.cipher");
     tlsVersionField      = arkime_field_by_exp_ignore_error("tls.version");
     httpHostField        = arkime_field_by_exp_ignore_error("host.http");
@@ -2632,6 +2614,9 @@ void arkime_plugin_init()
     krbCnameField        = arkime_field_by_exp_ignore_error("krb5.cname");
     krbRealmField        = arkime_field_by_exp_ignore_error("krb5.realm");
     krbMsgTypeField      = arkime_field_by_exp_ignore_error("krb5.msgType");
+    krbErrorField        = arkime_field_by_exp_ignore_error("krb5.error");
+    smbDeletedField      = arkime_field_by_exp_ignore_error("smb.fn.deleted");
+    smbRenamedField      = arkime_field_by_exp_ignore_error("smb.fn.renamed");
     httpStatusField      = arkime_field_by_exp_ignore_error("http.statuscode");
     ntpModeField         = arkime_field_by_exp_ignore_error("ntp.mode");
     ntpPollField         = arkime_field_by_exp_ignore_error("ntp.poll");
@@ -2694,23 +2679,6 @@ void arkime_plugin_init()
 
     if (config.debug)
         zeeklog_dump_schema();
-
-    gboolean wantCertDN = FALSE;
-    for (guint l = 0; l < zeekLogs->len && !wantCertDN; l++) {
-        const ZeekLog_t *log = g_ptr_array_index(zeekLogs, l);
-        for (guint c = 0; log->enabled && c < log->columns->len && !wantCertDN; c++) {
-            const ZeekColumn_t *col = g_ptr_array_index(log->columns, c);
-            for (int s = 0; s < col->numSources; s++) {
-                int sp = col->sources[s].special;
-                if (col->sources[s].kind == ZSRC_SPECIAL &&
-                    (sp == ZS_SSL_SUBJECT || sp == ZS_SSL_ISSUER || sp == ZS_SSL_CLIENT_SUBJECT || sp == ZS_SSL_CLIENT_ISSUER ||
-                     sp == ZS_X509_SUBJECT || sp == ZS_X509_ISSUER))
-                    wantCertDN = TRUE;
-            }
-        }
-    }
-    if (wantCertDN)
-        arkime_parsers_add_named_func("tls_process_certificate_wInfo", zeeklog_cert_dn);
 
     arkime_parsers_add_named_func2("arkime_session_save", zeeklog_session_save, NULL);
     arkime_plugins_set_cb("zeeklog",

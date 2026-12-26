@@ -7,6 +7,7 @@
 #include "arkime.h"
 #include <inttypes.h>
 #include "openssl/objects.h"
+#include <openssl/x509.h>
 #include <openssl/ec.h>
 #include <arpa/inet.h>
 #include <sys/socket.h>
@@ -16,7 +17,8 @@ extern ArkimeConfig_t        config;
 // The cert fields rules can read, the expressions are these after cert. or clientcert.
 LOCAL const char *certStrExps[] = {"hash", "sha256", "issuer.cn", "issuer.on", "issuer.ou",
                                    "subject.cn", "subject.on", "subject.ou", "publicAlgorithm",
-                                   "signatureAlgorithm", "curve", "alt.email", "alt.uri"
+                                   "signatureAlgorithm", "curve", "alt.email", "alt.uri",
+                                   "issuer.dn", "subject.dn"
                                   };
 LOCAL const char *certIntExps[] = {"version", "keyLength", "exponent", "pathLen", "validfor",
                                    "validforSeconds", "remainingDays", "remainingSeconds"
@@ -98,7 +100,8 @@ LOCAL void certinfo_save(BSB *jbsb, ArkimeFieldObject_t *object, ArkimeSession_t
 
     BSB_EXPORT_u08(*jbsb, '{');
 
-    BSB_EXPORT_sprintf(*jbsb, "\"hash\":\"%s\",", ci->hash);
+    if (ci->hash[0])
+        BSB_EXPORT_sprintf(*jbsb, "\"hash\":\"%s\",", ci->hash);
 
     if (ci->publicAlgorithm)
         BSB_EXPORT_sprintf(*jbsb, "\"publicAlgorithm\":\"%s\",", ci->publicAlgorithm);
@@ -106,7 +109,8 @@ LOCAL void certinfo_save(BSB *jbsb, ArkimeFieldObject_t *object, ArkimeSession_t
         BSB_EXPORT_sprintf(*jbsb, "\"curve\":\"%s\",", ci->curve);
     if (ci->signatureAlgorithm)
         BSB_EXPORT_sprintf(*jbsb, "\"signatureAlgorithm\":\"%s\",", ci->signatureAlgorithm);
-    BSB_EXPORT_sprintf(*jbsb, "\"sha256\":\"%s\",", ci->sha256);
+    if (ci->sha256[0])
+        BSB_EXPORT_sprintf(*jbsb, "\"sha256\":\"%s\",", ci->sha256);
     BSB_EXPORT_sprintf(*jbsb, "\"version\":%u,", ci->version);
     if (ci->keyLength)
         BSB_EXPORT_sprintf(*jbsb, "\"keyLength\":%u,", ci->keyLength);
@@ -121,6 +125,17 @@ LOCAL void certinfo_save(BSB *jbsb, ArkimeFieldObject_t *object, ArkimeSession_t
     SAVE_STRING_HEAD(ci->subject.commonName, "subjectCN");
     SAVE_STRING_HEAD(ci->subject.orgName, "subjectON");
     SAVE_STRING_HEAD(ci->subject.orgUnit, "subjectOU");
+
+    if (ci->issuerDN && ci->issuerDN[0]) {
+        BSB_EXPORT_cstr(*jbsb, "\"issuerDN\":");
+        arkime_db_js0n_str(jbsb, (uint8_t *)ci->issuerDN, TRUE);
+        BSB_EXPORT_u08(*jbsb, ',');
+    }
+    if (ci->subjectDN && ci->subjectDN[0]) {
+        BSB_EXPORT_cstr(*jbsb, "\"subjectDN\":");
+        arkime_db_js0n_str(jbsb, (uint8_t *)ci->subjectDN, TRUE);
+        BSB_EXPORT_u08(*jbsb, ',');
+    }
 
     if (ci->serialNumber) {
         uint32_t k;
@@ -625,10 +640,12 @@ LOCAL void certs_str_values(const ArkimeCertsInfo_t *ci, guint i, GPtrArray *arr
 {
     switch (i) {
     case 0:
-        g_ptr_array_add(array, (char *)ci->hash);
+        if (ci->hash[0])
+            g_ptr_array_add(array, (char *)ci->hash);
         break;
     case 1:
-        g_ptr_array_add(array, (char *)ci->sha256);
+        if (ci->sha256[0])
+            g_ptr_array_add(array, (char *)ci->sha256);
         break;
     case 2:
         certs_add_head(array, &ci->issuer.commonName);
@@ -665,6 +682,14 @@ LOCAL void certs_str_values(const ArkimeCertsInfo_t *ci, guint i, GPtrArray *arr
         break;
     case 12:
         certs_add_head(array, &ci->altUri);
+        break;
+    case 13:
+        if (ci->issuerDN && ci->issuerDN[0])
+            g_ptr_array_add(array, ci->issuerDN);
+        break;
+    case 14:
+        if (ci->subjectDN && ci->subjectDN[0])
+            g_ptr_array_add(array, ci->subjectDN);
         break;
     case CERT_ALT_SLOT:
         certs_add_head(array, &ci->alt);
@@ -758,9 +783,34 @@ LOCAL void certs_run_field_set(ArkimeSession_t *session, const CertPeer_t *peer,
     }
 }
 /******************************************************************************/
+#define CERT_MAX_DN 4096
+// The whole name as RFC 2253 text, all ASCII, the way OpenSSL writes it. der is the name's SEQUENCE.
+LOCAL char *certinfo_dn(const uint8_t *der, int len)
+{
+    if (len > CERT_MAX_DN * 2)
+        return NULL;
+
+    X509_NAME *name = d2i_X509_NAME(NULL, &der, len);
+    if (!name)
+        return NULL;
+
+    char *str = NULL;
+    BIO  *bio = BIO_new(BIO_s_mem());
+    if (bio && X509_NAME_print_ex(bio, name, 0, XN_FLAG_RFC2253) >= 0) {
+        char *data;
+        long  dlen = BIO_get_mem_data(bio, &data);
+        // An empty name (RFC 5280 allows a subject with only alt names) is still a name
+        str = g_strndup(data, CLAMP(dlen, 0, CERT_MAX_DN));
+    }
+    BIO_free(bio);
+    X509_NAME_free(name);
+    return str;
+}
+/******************************************************************************/
 // Process a single raw DER-encoded X.509 certificate
 // Returns 0 on success, -1 on failure
-LOCAL int certinfo_process_single_cert(ArkimeSession_t *session, const CertPeer_t *peer, const uint8_t *data, int clen)
+// complete is FALSE when the end of the certificate is missing, what there is of it can't be hashed
+LOCAL int certinfo_process_single_cert(ArkimeSession_t *session, const CertPeer_t *peer, const uint8_t *data, int clen, gboolean complete)
 {
     int            badreason;
 
@@ -794,23 +844,23 @@ LOCAL int certinfo_process_single_cert(ArkimeSession_t *session, const CertPeer_
     BSB            bsb;
     BSB_INIT(bsb, data, clen);
 
-    uint8_t digest[SHA_DIGEST_LENGTH];
-
-    SHA1(data, clen, digest);
-    for (int i = 0; i < SHA_DIGEST_LENGTH; i++) {
-        certs->hash[i * 3] = arkime_char_to_hexstr[digest[i]][0];
-        certs->hash[i * 3 + 1] = arkime_char_to_hexstr[digest[i]][1];
-        certs->hash[i * 3 + 2] = ':';
+    if (complete) {
+        uint8_t digest[SHA_DIGEST_LENGTH];
+        SHA1(data, clen, digest);
+        for (int i = 0; i < SHA_DIGEST_LENGTH; i++) {
+            certs->hash[i * 3] = arkime_char_to_hexstr[digest[i]][0];
+            certs->hash[i * 3 + 1] = arkime_char_to_hexstr[digest[i]][1];
+            certs->hash[i * 3 + 2] = ':';
+        }
+        certs->hash[59] = 0;
+        uint8_t digest256[SHA256_DIGEST_LENGTH];
+        SHA256(data, clen, digest256);
+        for (int i = 0; i < SHA256_DIGEST_LENGTH; i++) {
+            certs->sha256[i * 2] = arkime_char_to_hexstr[digest256[i]][0];
+            certs->sha256[i * 2 + 1] = arkime_char_to_hexstr[digest256[i]][1];
+        }
+        certs->sha256[64] = 0;
     }
-    certs->hash[59] = 0;
-
-    uint8_t digest256[SHA256_DIGEST_LENGTH];
-    SHA256(data, clen, digest256);
-    for (int i = 0; i < SHA256_DIGEST_LENGTH; i++) {
-        certs->sha256[i * 2] = arkime_char_to_hexstr[digest256[i]][0];
-        certs->sha256[i * 2 + 1] = arkime_char_to_hexstr[digest256[i]][1];
-    }
-    certs->sha256[64] = 0;
 
     /* Certificate */
     if (!(value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen))) {
@@ -869,6 +919,7 @@ LOCAL int certinfo_process_single_cert(ArkimeSession_t *session, const CertPeer_
     }
 
     /* issuer */
+    const uint8_t *der = BSB_WORK_PTR(bsb);
     if (!(value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen))) {
         badreason = 6;
         goto bad_cert;
@@ -876,6 +927,7 @@ LOCAL int certinfo_process_single_cert(ArkimeSession_t *session, const CertPeer_
     BSB tbsb;
     BSB_INIT(tbsb, value, alen);
     certinfo_process_depth(session, &certs->issuer, &tbsb, 0);
+    certs->issuerDN = certinfo_dn(der, BSB_WORK_PTR(bsb) - der);
 
     /* validity */
     if (!(value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen))) {
@@ -897,12 +949,14 @@ LOCAL int certinfo_process_single_cert(ArkimeSession_t *session, const CertPeer_
     certs->notAfter = arkime_parsers_asn_parse_time(session, atag, value, alen);
 
     /* subject */
+    der = BSB_WORK_PTR(bsb);
     if (!(value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen))) {
         badreason = 8;
         goto bad_cert;
     }
     BSB_INIT(tbsb, value, alen);
     certinfo_process_depth(session, &certs->subject, &tbsb, 0);
+    certs->subjectDN = certinfo_dn(der, BSB_WORK_PTR(bsb) - der);
 
     /* subjectPublicKeyInfo */
     if (!(value = arkime_parsers_asn_get_tlv(&bsb, &apc, &atag, &alen))) {
@@ -948,12 +1002,13 @@ LOCAL int certinfo_process_single_cert(ArkimeSession_t *session, const CertPeer_
                       ARKIME_EVENT_INT(certs->notAfter * 1000),
                       ARKIME_EVENT_INT(selfSigned),
                       ARKIME_EVENT_INT(certs->isCA ? 1 : 0),
-                      ARKIME_EVENT_CSTR((char *)certs->hash),
+                      ARKIME_EVENT_CSTR(complete ? (char *)certs->hash : NULL),
                       ARKIME_EVENT_BYTES(data, clen));
 
 
     // certinfo_save writes up to ~450 fixed bytes per cert plus escaped strings
-    if (!arkime_field_object_add(peer->field, session, fobject, clen * 3 + 600)) {
+    const int dnLen = (certs->issuerDN ? strlen(certs->issuerDN) : 0) + (certs->subjectDN ? strlen(certs->subjectDN) : 0);
+    if (!arkime_field_object_add(peer->field, session, fobject, clen * 3 + dnLen * 2 + 650)) {
         certinfo_free(fobject);
         certs = 0;
     }
@@ -983,9 +1038,10 @@ LOCAL void certinfo_process_chain(ArkimeSession_t *session, const CertPeer_t *pe
 
     while (BSB_REMAINING(cbsb) > 3) {
         const uint8_t *cdata = BSB_WORK_PTR(cbsb);
-        int clen = MIN(BSB_REMAINING(cbsb) - 3, (cdata[0] << 16 | cdata[1] << 8 | cdata[2]));
+        const int certLen = cdata[0] << 16 | cdata[1] << 8 | cdata[2];
+        const int clen = MIN(BSB_REMAINING(cbsb) - 3, certLen);
 
-        if (certinfo_process_single_cert(session, peer, cdata + 3, clen) < 0)
+        if (certinfo_process_single_cert(session, peer, cdata + 3, clen, clen == certLen) < 0)
             break;
 
         BSB_IMPORT_skip(cbsb, clen + 3);
@@ -1010,7 +1066,7 @@ LOCAL uint32_t tls_process_single_certificate(ArkimeSession_t *session, const ui
     if (len < 10)
         return 0;
 
-    certinfo_process_single_cert(session, &certPeers[CERT_SERVER], data, len);
+    certinfo_process_single_cert(session, &certPeers[CERT_SERVER], data, len, TRUE);
     return 0;
 }
 /******************************************************************************/
@@ -1150,6 +1206,8 @@ LOCAL const CertFieldDef_t certFieldDefs[] = {
     {"termfield", "subject.on", "Subject ON", "subjectON", 0, "Subject's organization name", "Client certificate subject's organization name"},
     {"termfield", "issuer.ou", "Issuer Org Unit", "issuerOU", 0, "Issuer's organizational unit", "Client certificate issuer's organizational unit"},
     {"termfield", "subject.ou", "Subject Org Unit", "subjectOU", 0, "Subject's organizational unit", "Client certificate subject's organizational unit"},
+    {"termfield", "issuer.dn", "Issuer DN", "issuerDN", 0, "Issuer's full distinguished name (RFC 2253)", "Client certificate issuer's full distinguished name (RFC 2253)"},
+    {"termfield", "subject.dn", "Subject DN", "subjectDN", 0, "Subject's full distinguished name (RFC 2253)", "Client certificate subject's full distinguished name (RFC 2253)"},
     {"lotermfield", "hash", "Hash", "hash", 0, "SHA1 hash of entire certificate", "SHA1 hash of entire client certificate"},
     {"date", "notbefore", "Not Before", "notBefore", 0, "Certificate is not valid before this date", "Client certificate is not valid before this date"},
     {"date", "notafter", "Not After", "notAfter", 0, "Certificate is not valid after this date", "Client certificate is not valid after this date"},

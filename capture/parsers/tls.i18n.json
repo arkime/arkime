@@ -23,6 +23,9 @@
       "tls.group.src": {
         "name": "Client Groups"
       },
+      "tls.handshake": {
+        "name": "Handshake"
+      },
       "tls.ja3": {
         "name": "JA3"
       },
@@ -77,6 +80,10 @@
       "tls.group.src": {
         "name": "Client-Gruppen",
         "help": "Vom Client angebotene SSL/TLS-Schlüsselaustauschgruppen"
+      },
+      "tls.handshake": {
+        "name": "Handshake",
+        "help": "SSL/TLS-Handshake, full oder resumed, gesetzt, sobald beide Seiten zur Verschlüsselung gewechselt haben"
       },
       "tls.ja3": {
         "name": "JA3",
@@ -158,6 +165,10 @@
         "name": "Grupos del cliente",
         "help": "Grupos de intercambio de claves SSL/TLS ofrecidos por el cliente"
       },
+      "tls.handshake": {
+        "name": "Handshake",
+        "help": "Handshake SSL/TLS, full o resumed, se establece cuando ambos lados han pasado al cifrado"
+      },
       "tls.ja3": {
         "name": "JA3",
         "help": "Campo JA3 de SSL/TLS"
@@ -237,6 +248,10 @@
       "tls.group.src": {
         "name": "Kliendi grupid",
         "help": "Kliendi pakutud SSL/TLS võtmevahetusgrupid"
+      },
+      "tls.handshake": {
+        "name": "Kätlus",
+        "help": "SSL/TLS kätlus, full või resumed, määratakse, kui mõlemad pooled on krüpteerimisele üle läinud"
       },
       "tls.ja3": {
         "name": "JA3",
@@ -318,6 +333,10 @@
         "name": "Groupes client",
         "help": "Groupes d'échange de clés SSL/TLS proposés par le client"
       },
+      "tls.handshake": {
+        "name": "Handshake",
+        "help": "Handshake SSL/TLS, full ou resumed, défini une fois que les deux côtés sont passés au chiffrement"
+      },
       "tls.ja3": {
         "name": "JA3",
         "help": "Champ JA3 SSL/TLS"
@@ -397,6 +416,10 @@
       "tls.group.src": {
         "name": "クライアントグループ",
         "help": "クライアントが提示した SSL/TLS 鍵交換グループ"
+      },
+      "tls.handshake": {
+        "name": "ハンドシェイク",
+        "help": "SSL/TLS ハンドシェイク（full または resumed）。両側が暗号化に切り替わった時点で設定されます"
       },
       "tls.ja3": {
         "name": "JA3",
@@ -478,6 +501,10 @@
         "name": "클라이언트 그룹",
         "help": "클라이언트가 제안한 SSL/TLS 키 교환 그룹"
       },
+      "tls.handshake": {
+        "name": "핸드셰이크",
+        "help": "SSL/TLS 핸드셰이크, full 또는 resumed, 양쪽이 모두 암호화로 전환되면 설정됨"
+      },
       "tls.ja3": {
         "name": "JA3",
         "help": "SSL/TLS JA3 필드"
@@ -557,6 +584,10 @@
       "tls.group.src": {
         "name": "Grupos do cliente",
         "help": "Grupos de troca de chaves SSL/TLS oferecidos pelo cliente"
+      },
+      "tls.handshake": {
+        "name": "Handshake",
+        "help": "Handshake SSL/TLS, full ou resumed, definido quando os dois lados passaram para a criptografia"
       },
       "tls.ja3": {
         "name": "JA3",
@@ -638,6 +669,10 @@
         "name": "客户端组",
         "help": "客户端提供的 SSL/TLS 密钥交换组"
       },
+      "tls.handshake": {
+        "name": "握手",
+        "help": "SSL/TLS 握手，full 或 resumed，双方都切换到加密后设置"
+      },
       "tls.ja3": {
         "name": "JA3",
         "help": "SSL/TLS JA3 字段"
@@ -717,6 +752,10 @@
       "tls.group.src": {
         "name": "Ientclay Oupsgray",
         "help": "SSLay/TLSay eykay exchangeway oupsgray offeredway byay ethay ientclay"
+      },
+      "tls.handshake": {
+        "name": "Andshakehay",
+        "help": "SSLay/TLSay andshakehay, full or resumed, etsay onceway othbay idessay avehay itchedsway otay encryptionway"
       },
       "tls.ja3": {
         "name": "Ajay3",
